@@ -3,9 +3,10 @@ import { dbGetWeeklyDiscoverySnapshot } from "@/lib/data/weekly";
 import { getWeeklyDiscoverySettings } from "@/lib/data/weekly-discovery-settings";
 import { getCurrentWeeklyPeriod } from "@/lib/data/weekly-period";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 const WEEKLY_SETTINGS_TIMEOUT_MS = 4000;
+const PUBLIC_CACHE_CONTROL = "public, s-maxage=60, stale-while-revalidate=300";
 
 async function getBoundedWeeklySettings() {
   const task = getWeeklyDiscoverySettings();
@@ -24,6 +25,15 @@ async function getBoundedWeeklySettings() {
   });
 }
 
+function json(body: unknown, status = 200) {
+  return NextResponse.json(body, {
+    status,
+    headers: {
+      "Cache-Control": PUBLIC_CACHE_CONTROL,
+    },
+  });
+}
+
 export async function GET() {
   const requestId = crypto.randomUUID().slice(0, 8).toUpperCase();
 
@@ -38,7 +48,7 @@ export async function GET() {
         requestId,
         failedSources: snapshot.failedSources,
       });
-      return NextResponse.json(
+      return json(
         {
           status: "error",
           error: "داده‌های جعبه کشف فعلاً در دسترس نیستند.",
@@ -46,23 +56,26 @@ export async function GET() {
           items: [],
           settings: { displayLimit: settings.displayLimit },
           period: getCurrentWeeklyPeriod(),
+          generatedAt: snapshot.generatedAt,
         },
-        { status: 503 },
+        503,
       );
     }
 
-    return NextResponse.json({
+    return json({
       status: "ok",
-      // آمار و کارت اشتراک باید از همهٔ داده‌های واقعی محاسبه شوند؛
-      // محدودیت نمایش فقط در کلاینت اعمال می‌شود.
+      // Ranking is already normalized and ordered on the server. The client
+      // only applies the administrator's display limit and visual filters.
       items: snapshot.items,
       settings: { displayLimit: settings.displayLimit },
       period: getCurrentWeeklyPeriod(),
+      generatedAt: snapshot.generatedAt,
       degraded: snapshot.failedSources.length > 0,
+      failedSources: snapshot.failedSources,
     });
   } catch (error) {
     console.error("Weekly discovery request failed", { requestId, error });
-    return NextResponse.json(
+    return json(
       {
         status: "error",
         error: "بارگذاری جعبه کشف انجام نشد.",
@@ -71,7 +84,7 @@ export async function GET() {
         settings: { displayLimit: 10 },
         period: getCurrentWeeklyPeriod(),
       },
-      { status: 503 },
+      503,
     );
   }
 }

@@ -1,8 +1,11 @@
+import { Prisma, ReviewStatus } from "@prisma/client";
+import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/db/prisma";
 import {
   getWeeklyDiscoverySettings,
   MAX_WEEKLY_DISCOVERY_DISPLAY_LIMIT,
 } from "@/lib/data/weekly-discovery-settings";
+import { getCurrentWeeklyWindow } from "@/lib/data/weekly-period";
 import {
   resolveProductCover,
   type PublicProductMetadata,
@@ -17,10 +20,14 @@ export type WeeklyDiscoveryItem = {
   title: string;
   creator: string;
   description: string;
+  // Compatibility name used by the existing client. This is now the number
+  // of meaningful weekly engagement signals, not a lifetime "like" counter.
   likes: number;
   views: number;
   comments: number;
+  buyIntent: number;
   growth: number;
+  score: number;
   emoji: string;
   image: string;
   imageTone: string;
@@ -30,15 +37,18 @@ export type WeeklyDiscoverySnapshot = {
   items: WeeklyDiscoveryItem[];
   failedSources: WeeklyDiscoverySource[];
   primarySourcesAvailable: number;
+  generatedAt: string;
 };
 
 type WeeklyDiscoverySource =
+  | "analytics"
+  | "interactions"
+  | "reactions"
+  | "discussions"
+  | "campaign-orders"
   | "products"
   | "needs"
-  | "campaigns"
-  | "product-discussions"
-  | "need-discussions"
-  | "campaign-discussions";
+  | "campaigns";
 
 type CapturedSource<T> = {
   source: WeeklyDiscoverySource;
@@ -46,7 +56,63 @@ type CapturedSource<T> = {
   available: boolean;
 };
 
+type PeriodMetric = {
+  current: number;
+  previous: number;
+};
+
+type EntityMetrics = {
+  views: PeriodMetric;
+  engagements: PeriodMetric;
+  comments: PeriodMetric;
+  buyIntent: PeriodMetric;
+  amount: PeriodMetric;
+};
+
+type EntityType = "product" | "need" | "campaign";
+
+type AnalyticsMetricRow = {
+  entityType: string | null;
+  entityId: string | null;
+  entitySlug: string | null;
+  eventType: string;
+  currentCount: bigint | number;
+  previousCount: bigint | number;
+};
+
+type InteractionMetricRow = {
+  entityType: string;
+  slug: string;
+  type: string;
+  currentCount: bigint | number;
+  previousCount: bigint | number;
+};
+
+type ReactionMetricRow = {
+  productId: string;
+  currentCount: bigint | number;
+  previousCount: bigint | number;
+};
+
+type DiscussionMetricRow = {
+  productId: string | null;
+  needId: string | null;
+  campaignId: string | null;
+  currentCount: bigint | number;
+  previousCount: bigint | number;
+};
+
+type CampaignOrderMetricRow = {
+  campaignId: string;
+  currentCount: bigint | number;
+  previousCount: bigint | number;
+  currentAmount: bigint | number | null;
+  previousAmount: bigint | number | null;
+};
+
 const WEEKLY_SOURCE_TIMEOUT_MS = 4_000;
+const WEEKLY_CACHE_SECONDS = 5 * 60;
+const ACTIVE_IDENTIFIER_LIMIT = 100;
 
 const weeklyProductSelect = {
   id: true,
@@ -58,9 +124,6 @@ const weeklyProductSelect = {
   coverImage: true,
   gallery: true,
   metadata: true,
-  viewCount: true,
-  reactionCount: true,
-  saveCount: true,
 } as const;
 
 const weeklyNeedSelect = {
@@ -69,8 +132,6 @@ const weeklyNeedSelect = {
   title: true,
   description: true,
   metadata: true,
-  wantsCount: true,
-  followerCount: true,
 } as const;
 
 const weeklyCampaignSelect = {
@@ -80,9 +141,26 @@ const weeklyCampaignSelect = {
   summary: true,
   description: true,
   metadata: true,
-  supporterCount: true,
-  currentAmount: true,
 } as const;
+
+function zeroMetric(): PeriodMetric {
+  return { current: 0, previous: 0 };
+}
+
+function zeroEntityMetrics(): EntityMetrics {
+  return {
+    views: zeroMetric(),
+    engagements: zeroMetric(),
+    comments: zeroMetric(),
+    buyIntent: zeroMetric(),
+    amount: zeroMetric(),
+  };
+}
+
+function toNumber(value: bigint | number | null | undefined) {
+  if (typeof value === "bigint") return Number(value);
+  return Number.isFinite(value) ? Number(value) : 0;
+}
 
 function withSourceTimeout<T>(task: Promise<T>, source: WeeklyDiscoverySource): Promise<T> {
   return new Promise<T>((resolve, reject) => {
@@ -146,26 +224,328 @@ function metadataCover(value: unknown): string {
   return "";
 }
 
-function discussionCountMap<T extends { _count: { _all: number } }>(
-  rows: T[],
-  keyOf: (row: T) => string | null,
-) {
-  const counts = new Map<string, number>();
-  for (const row of rows) {
-    const key = keyOf(row);
-    if (key) counts.set(key, row._count._all);
-  }
-  return counts;
+function metricKey(kind: "id" | "slug", value: string) {
+  return `${kind}:${value}`;
 }
 
-export async function dbGetWeeklyDiscoverySnapshot(): Promise<WeeklyDiscoverySnapshot> {
-  const [products, needs, campaigns, productDiscussions, needDiscussions, campaignDiscussions] = await Promise.all([
+function getMetrics(map: Map<string, EntityMetrics>, id: string, slug: string) {
+  const byId = map.get(metricKey("id", id));
+  const bySlug = map.get(metricKey("slug", slug));
+  if (!byId && !bySlug) return zeroEntityMetrics();
+  if (!byId) return bySlug ?? zeroEntityMetrics();
+  if (!bySlug) return byId;
+
+  return {
+    views: {
+      current: byId.views.current + bySlug.views.current,
+      previous: byId.views.previous + bySlug.views.previous,
+    },
+    engagements: {
+      current: byId.engagements.current + bySlug.engagements.current,
+      previous: byId.engagements.previous + bySlug.engagements.previous,
+    },
+    comments: {
+      current: byId.comments.current + bySlug.comments.current,
+      previous: byId.comments.previous + bySlug.comments.previous,
+    },
+    buyIntent: {
+      current: byId.buyIntent.current + bySlug.buyIntent.current,
+      previous: byId.buyIntent.previous + bySlug.buyIntent.previous,
+    },
+    amount: {
+      current: byId.amount.current + bySlug.amount.current,
+      previous: byId.amount.previous + bySlug.amount.previous,
+    },
+  } satisfies EntityMetrics;
+}
+
+function mutateMetrics(
+  maps: Record<EntityType, Map<string, EntityMetrics>>,
+  entityType: EntityType,
+  key: string,
+  mutate: (metrics: EntityMetrics) => void,
+) {
+  const map = maps[entityType];
+  const metrics = map.get(key) ?? zeroEntityMetrics();
+  mutate(metrics);
+  map.set(key, metrics);
+}
+
+function addPeriod(metric: PeriodMetric, current: number, previous: number) {
+  metric.current += current;
+  metric.previous += previous;
+}
+
+function rawActivityScore(metrics: EntityMetrics, period: "current" | "previous") {
+  const views = metrics.views[period];
+  const engagements = metrics.engagements[period];
+  const comments = metrics.comments[period];
+  const buyIntent = metrics.buyIntent[period];
+  const amount = metrics.amount[period];
+
+  // Logarithmic view/amount contributions stop raw traffic or campaign price
+  // from overwhelming higher-intent user actions. The same semantic weights
+  // are applied to all three content types.
+  const viewPoints = Math.log1p(Math.max(0, views)) * 4;
+  const engagementPoints = Math.max(0, engagements) * 6;
+  const commentPoints = Math.max(0, comments) * 8;
+  const intentPoints = Math.max(0, buyIntent) * 14;
+  const amountPoints = Math.min(20, Math.log1p(Math.max(0, amount) / 100_000) * 4);
+
+  return viewPoints + engagementPoints + commentPoints + intentPoints + amountPoints;
+}
+
+function growthPercent(current: number, previous: number) {
+  if (current <= 0 && previous <= 0) return 0;
+  if (previous <= 0) return 100;
+  const value = Math.round(((current - previous) / previous) * 100);
+  return Math.max(-99, Math.min(999, value));
+}
+
+function typeNormalizedScores<T extends { type: WeeklyDiscoveryItem["type"]; rawScore: number }>(rows: T[]) {
+  const result = new Map<T, number>();
+  const groups = new Map<WeeklyDiscoveryItem["type"], T[]>();
+
+  for (const row of rows) {
+    const group = groups.get(row.type) ?? [];
+    group.push(row);
+    groups.set(row.type, group);
+  }
+
+  for (const group of groups.values()) {
+    const sorted = [...group].sort((a, b) => b.rawScore - a.rawScore);
+    sorted.forEach((row, index) => {
+      if (row.rawScore <= 0) {
+        result.set(row, 0);
+        return;
+      }
+      const absolute = 100 * (1 - Math.exp(-row.rawScore / 80));
+      const percentile = sorted.length === 1
+        ? 50
+        : ((sorted.length - 1 - index) / (sorted.length - 1)) * 100;
+      result.set(row, Math.round((absolute * 0.8) + (percentile * 0.2)));
+    });
+  }
+
+  return result;
+}
+
+function topIdentifierValues(scores: Map<string, number>, prefix: "id:" | "slug:") {
+  return [...scores.entries()]
+    .filter(([key]) => key.startsWith(prefix))
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, ACTIVE_IDENTIFIER_LIMIT)
+    .map(([key]) => key.slice(prefix.length));
+}
+
+function registerCandidateScore(
+  scores: Record<EntityType, Map<string, number>>,
+  entityType: EntityType,
+  key: string,
+  current: number,
+) {
+  const map = scores[entityType];
+  map.set(key, (map.get(key) ?? 0) + current);
+}
+
+async function computeWeeklyDiscoverySnapshot(
+  periodKey: string,
+  startIso: string,
+  asOfIso: string,
+  previousStartIso: string,
+  previousAsOfIso: string,
+): Promise<WeeklyDiscoverySnapshot> {
+  void periodKey;
+  const startAt = new Date(startIso);
+  const asOf = new Date(asOfIso);
+  const previousStartAt = new Date(previousStartIso);
+  const previousAsOf = new Date(previousAsOfIso);
+
+  const [analytics, interactions, reactions, discussions, campaignOrders] = await Promise.all([
+    captureSource(
+      "analytics",
+      () => prisma.$queryRaw<AnalyticsMetricRow[]>(Prisma.sql`
+        SELECT
+          "entityType",
+          "entityId",
+          "entitySlug",
+          "eventType",
+          COUNT(*) FILTER (WHERE "createdAt" >= ${startAt} AND "createdAt" < ${asOf})::bigint AS "currentCount",
+          COUNT(*) FILTER (WHERE "createdAt" >= ${previousStartAt} AND "createdAt" < ${previousAsOf})::bigint AS "previousCount"
+        FROM "analytics_events"
+        WHERE "createdAt" >= ${previousStartAt}
+          AND "createdAt" < ${asOf}
+          AND "eventType" IN ('PRODUCT_VIEW', 'NEED_VIEW', 'CAMPAIGN_VIEW')
+          AND "entityType" IN ('product', 'need', 'campaign')
+        GROUP BY "entityType", "entityId", "entitySlug", "eventType"
+      `),
+      [],
+    ),
+    captureSource(
+      "interactions",
+      () => prisma.$queryRaw<InteractionMetricRow[]>(Prisma.sql`
+        SELECT
+          "entityType",
+          "slug",
+          "type",
+          COUNT(*) FILTER (WHERE "createdAt" >= ${startAt} AND "createdAt" < ${asOf})::bigint AS "currentCount",
+          COUNT(*) FILTER (WHERE "createdAt" >= ${previousStartAt} AND "createdAt" < ${previousAsOf})::bigint AS "previousCount"
+        FROM "entity_interactions"
+        WHERE "createdAt" >= ${previousStartAt}
+          AND "createdAt" < ${asOf}
+          AND "entityType" IN ('product', 'need', 'campaign')
+        GROUP BY "entityType", "slug", "type"
+      `),
+      [],
+    ),
+    captureSource(
+      "reactions",
+      () => prisma.$queryRaw<ReactionMetricRow[]>(Prisma.sql`
+        SELECT
+          "productId",
+          COUNT(*) FILTER (WHERE "createdAt" >= ${startAt} AND "createdAt" < ${asOf})::bigint AS "currentCount",
+          COUNT(*) FILTER (WHERE "createdAt" >= ${previousStartAt} AND "createdAt" < ${previousAsOf})::bigint AS "previousCount"
+        FROM "reactions"
+        WHERE "createdAt" >= ${previousStartAt}
+          AND "createdAt" < ${asOf}
+        GROUP BY "productId"
+      `),
+      [],
+    ),
+    captureSource(
+      "discussions",
+      () => prisma.$queryRaw<DiscussionMetricRow[]>(Prisma.sql`
+        SELECT
+          "productId",
+          "needId",
+          "campaignId",
+          COUNT(*) FILTER (WHERE "createdAt" >= ${startAt} AND "createdAt" < ${asOf})::bigint AS "currentCount",
+          COUNT(*) FILTER (WHERE "createdAt" >= ${previousStartAt} AND "createdAt" < ${previousAsOf})::bigint AS "previousCount"
+        FROM "discussions"
+        WHERE "createdAt" >= ${previousStartAt}
+          AND "createdAt" < ${asOf}
+          AND "deletedAt" IS NULL
+          AND "moderationStatus" = 'published'
+        GROUP BY "productId", "needId", "campaignId"
+      `),
+      [],
+    ),
+    captureSource(
+      "campaign-orders",
+      () => prisma.$queryRaw<CampaignOrderMetricRow[]>(Prisma.sql`
+        SELECT
+          "campaignId",
+          COUNT(*) FILTER (WHERE "createdAt" >= ${startAt} AND "createdAt" < ${asOf})::bigint AS "currentCount",
+          COUNT(*) FILTER (WHERE "createdAt" >= ${previousStartAt} AND "createdAt" < ${previousAsOf})::bigint AS "previousCount",
+          COALESCE(SUM("amount") FILTER (WHERE "createdAt" >= ${startAt} AND "createdAt" < ${asOf}), 0)::bigint AS "currentAmount",
+          COALESCE(SUM("amount") FILTER (WHERE "createdAt" >= ${previousStartAt} AND "createdAt" < ${previousAsOf}), 0)::bigint AS "previousAmount"
+        FROM "campaign_orders"
+        WHERE "createdAt" >= ${previousStartAt}
+          AND "createdAt" < ${asOf}
+        GROUP BY "campaignId"
+      `),
+      [],
+    ),
+  ]);
+
+  const maps: Record<EntityType, Map<string, EntityMetrics>> = {
+    product: new Map(),
+    need: new Map(),
+    campaign: new Map(),
+  };
+  const candidateScores: Record<EntityType, Map<string, number>> = {
+    product: new Map(),
+    need: new Map(),
+    campaign: new Map(),
+  };
+
+  for (const row of analytics.data) {
+    const entityType = row.entityType as EntityType;
+    if (!maps[entityType]) continue;
+    const key = row.entityId
+      ? metricKey("id", row.entityId)
+      : row.entitySlug
+        ? metricKey("slug", row.entitySlug)
+        : null;
+    if (!key) continue;
+    const current = toNumber(row.currentCount);
+    const previous = toNumber(row.previousCount);
+    mutateMetrics(maps, entityType, key, (metrics) => addPeriod(metrics.views, current, previous));
+    registerCandidateScore(candidateScores, entityType, key, current);
+  }
+
+  for (const row of interactions.data) {
+    const entityType = row.entityType as EntityType;
+    if (!maps[entityType] || !row.slug) continue;
+    const key = metricKey("slug", row.slug);
+    const current = toNumber(row.currentCount);
+    const previous = toNumber(row.previousCount);
+    const type = row.type;
+
+    mutateMetrics(maps, entityType, key, (metrics) => {
+      if (entityType === "need" && (type === "tester" || type === "willing_to_pay")) {
+        addPeriod(metrics.buyIntent, current, previous);
+      } else if (entityType === "product" && type === "support") {
+        addPeriod(metrics.buyIntent, current, previous);
+      } else if (entityType === "campaign" && type === "support") {
+        // A successful campaign order also creates this interaction. Orders are
+        // the durable source of truth, so do not double-count it here.
+      } else {
+        addPeriod(metrics.engagements, current, previous);
+      }
+    });
+    registerCandidateScore(candidateScores, entityType, key, current * 4);
+  }
+
+  for (const row of reactions.data) {
+    const key = metricKey("id", row.productId);
+    const current = toNumber(row.currentCount);
+    const previous = toNumber(row.previousCount);
+    mutateMetrics(maps, "product", key, (metrics) => addPeriod(metrics.engagements, current, previous));
+    registerCandidateScore(candidateScores, "product", key, current * 5);
+  }
+
+  for (const row of discussions.data) {
+    const current = toNumber(row.currentCount);
+    const previous = toNumber(row.previousCount);
+    const target: [EntityType, string] | null = row.productId
+      ? ["product", metricKey("id", row.productId)]
+      : row.needId
+        ? ["need", metricKey("id", row.needId)]
+        : row.campaignId
+          ? ["campaign", metricKey("id", row.campaignId)]
+          : null;
+    if (!target) continue;
+    mutateMetrics(maps, target[0], target[1], (metrics) => addPeriod(metrics.comments, current, previous));
+    registerCandidateScore(candidateScores, target[0], target[1], current * 6);
+  }
+
+  for (const row of campaignOrders.data) {
+    const key = metricKey("id", row.campaignId);
+    const current = toNumber(row.currentCount);
+    const previous = toNumber(row.previousCount);
+    const currentAmount = toNumber(row.currentAmount);
+    const previousAmount = toNumber(row.previousAmount);
+    mutateMetrics(maps, "campaign", key, (metrics) => {
+      addPeriod(metrics.buyIntent, current, previous);
+      addPeriod(metrics.amount, currentAmount, previousAmount);
+    });
+    registerCandidateScore(candidateScores, "campaign", key, current * 10);
+  }
+
+  const [products, needs, campaigns] = await Promise.all([
     captureSource(
       "products",
       () => prisma.product.findMany({
-        where: { status: { in: ["approved", "published"] } },
-        orderBy: [{ viewCount: "desc" }, { reactionCount: "desc" }],
-        take: MAX_WEEKLY_DISCOVERY_DISPLAY_LIMIT,
+        where: {
+          status: { in: [ReviewStatus.approved, ReviewStatus.published] },
+          OR: [
+            { id: { in: topIdentifierValues(candidateScores.product, "id:") } },
+            { slug: { in: topIdentifierValues(candidateScores.product, "slug:") } },
+          ],
+        },
+        orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
+        take: ACTIVE_IDENTIFIER_LIMIT * 2,
         select: weeklyProductSelect,
       }),
       [],
@@ -173,9 +553,15 @@ export async function dbGetWeeklyDiscoverySnapshot(): Promise<WeeklyDiscoverySna
     captureSource(
       "needs",
       () => prisma.need.findMany({
-        where: { status: { in: ["approved", "published"] } },
-        orderBy: [{ wantsCount: "desc" }, { followerCount: "desc" }],
-        take: MAX_WEEKLY_DISCOVERY_DISPLAY_LIMIT,
+        where: {
+          status: { in: [ReviewStatus.approved, ReviewStatus.published] },
+          OR: [
+            { id: { in: topIdentifierValues(candidateScores.need, "id:") } },
+            { slug: { in: topIdentifierValues(candidateScores.need, "slug:") } },
+          ],
+        },
+        orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
+        take: ACTIVE_IDENTIFIER_LIMIT * 2,
         select: weeklyNeedSelect,
       }),
       [],
@@ -183,63 +569,42 @@ export async function dbGetWeeklyDiscoverySnapshot(): Promise<WeeklyDiscoverySna
     captureSource(
       "campaigns",
       () => prisma.campaign.findMany({
-        where: { status: { in: ["approved", "published"] } },
-        orderBy: [{ supporterCount: "desc" }, { currentAmount: "desc" }],
-        take: MAX_WEEKLY_DISCOVERY_DISPLAY_LIMIT,
+        where: {
+          status: { in: [ReviewStatus.approved, ReviewStatus.published] },
+          OR: [
+            { id: { in: topIdentifierValues(candidateScores.campaign, "id:") } },
+            { slug: { in: topIdentifierValues(candidateScores.campaign, "slug:") } },
+          ],
+        },
+        orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
+        take: ACTIVE_IDENTIFIER_LIMIT * 2,
         select: weeklyCampaignSelect,
-      }),
-      [],
-    ),
-    captureSource(
-      "product-discussions",
-      () => prisma.discussion.groupBy({
-        by: ["productId"],
-        where: { productId: { not: null } },
-        _count: { _all: true },
-      }),
-      [],
-    ),
-    captureSource(
-      "need-discussions",
-      () => prisma.discussion.groupBy({
-        by: ["needId"],
-        where: { needId: { not: null } },
-        _count: { _all: true },
-      }),
-      [],
-    ),
-    captureSource(
-      "campaign-discussions",
-      () => prisma.discussion.groupBy({
-        by: ["campaignId"],
-        where: { campaignId: { not: null } },
-        _count: { _all: true },
       }),
       [],
     ),
   ]);
 
-  const productCommentOf = discussionCountMap(productDiscussions.data, (row) => row.productId);
-  const needCommentOf = discussionCountMap(needDiscussions.data, (row) => row.needId);
-  const campaignCommentOf = discussionCountMap(campaignDiscussions.data, (row) => row.campaignId);
-
-  const items: WeeklyDiscoveryItem[] = [];
-  let id = 1;
+  type Candidate = Omit<WeeklyDiscoveryItem, "id" | "score"> & { rawScore: number };
+  const candidates: Candidate[] = [];
 
   for (const product of products.data) {
     const meta = (product.metadata ?? {}) as PublicProductMetadata;
-    items.push({
-      id: id++,
+    const metrics = getMetrics(maps.product, product.id, product.slug);
+    const rawScore = rawActivityScore(metrics, "current");
+    const previousRawScore = rawActivityScore(metrics, "previous");
+    candidates.push({
       type: "product",
       slug: product.slug,
       href: `/products/${product.slug}`,
       title: product.title,
       creator: product.creatorName ?? "سازندهٔ رواج",
       description: product.tagline || product.description?.slice(0, 90) || "محصول رواج",
-      likes: product.reactionCount + product.saveCount,
-      views: product.viewCount,
-      comments: productCommentOf.get(product.id) ?? 0,
-      growth: 0,
+      likes: metrics.engagements.current,
+      views: metrics.views.current,
+      comments: metrics.comments.current,
+      buyIntent: metrics.buyIntent.current,
+      growth: growthPercent(rawScore, previousRawScore),
+      rawScore,
       emoji: "📦",
       image: resolveProductCover(product.coverImage, product.gallery, meta),
       imageTone: "from-violet-100 via-fuchsia-50 to-emerald-50",
@@ -247,18 +612,22 @@ export async function dbGetWeeklyDiscoverySnapshot(): Promise<WeeklyDiscoverySna
   }
 
   for (const need of needs.data) {
-    items.push({
-      id: id++,
+    const metrics = getMetrics(maps.need, need.id, need.slug);
+    const rawScore = rawActivityScore(metrics, "current");
+    const previousRawScore = rawActivityScore(metrics, "previous");
+    candidates.push({
       type: "idea",
       slug: need.slug,
       href: `/needs/${need.slug}`,
       title: need.title,
       creator: "جامعهٔ رواج",
       description: need.description?.slice(0, 90) || "نیاز کاربران",
-      likes: need.wantsCount,
-      views: need.wantsCount + need.followerCount,
-      comments: needCommentOf.get(need.id) ?? 0,
-      growth: 0,
+      likes: metrics.engagements.current,
+      views: metrics.views.current,
+      comments: metrics.comments.current,
+      buyIntent: metrics.buyIntent.current,
+      growth: growthPercent(rawScore, previousRawScore),
+      rawScore,
       emoji: "💡",
       image: metadataCover(need.metadata),
       imageTone: "from-sky-100 via-violet-50 to-fuchsia-50",
@@ -267,8 +636,10 @@ export async function dbGetWeeklyDiscoverySnapshot(): Promise<WeeklyDiscoverySna
 
   for (const campaign of campaigns.data) {
     const metadata = (campaign.metadata ?? {}) as Record<string, unknown>;
-    items.push({
-      id: id++,
+    const metrics = getMetrics(maps.campaign, campaign.id, campaign.slug);
+    const rawScore = rawActivityScore(metrics, "current");
+    const previousRawScore = rawActivityScore(metrics, "previous");
+    candidates.push({
       type: "campaign",
       slug: campaign.slug,
       href: `/hamrahi/${campaign.slug}`,
@@ -277,17 +648,38 @@ export async function dbGetWeeklyDiscoverySnapshot(): Promise<WeeklyDiscoverySna
         ? metadata.maker.trim()
         : "سازندهٔ رواج",
       description: campaign.summary || campaign.description?.slice(0, 90) || "کمپین همراهی",
-      likes: campaign.supporterCount,
-      views: campaign.supporterCount,
-      comments: campaignCommentOf.get(campaign.id) ?? 0,
-      growth: 0,
+      likes: metrics.engagements.current,
+      views: metrics.views.current,
+      comments: metrics.comments.current,
+      buyIntent: metrics.buyIntent.current,
+      growth: growthPercent(rawScore, previousRawScore),
+      rawScore,
       emoji: "🚀",
       image: metadataCover(campaign.metadata),
       imageTone: "from-emerald-100 via-violet-50 to-sky-50",
     });
   }
 
-  const captures = [products, needs, campaigns, productDiscussions, needDiscussions, campaignDiscussions];
+  const activeCandidates = candidates.filter((candidate) => candidate.rawScore > 0);
+  const scoreByCandidate = typeNormalizedScores(activeCandidates);
+  const items = activeCandidates
+    .map((candidate, index) => ({
+      ...candidate,
+      id: index + 1,
+      score: scoreByCandidate.get(candidate) ?? 0,
+    }))
+    .map(({ rawScore: _rawScore, ...item }) => item)
+    .sort((a, b) =>
+      b.score - a.score
+      || b.buyIntent - a.buyIntent
+      || b.likes - a.likes
+      || b.comments - a.comments
+      || b.views - a.views
+      || a.title.localeCompare(b.title, "fa"),
+    )
+    .slice(0, MAX_WEEKLY_DISCOVERY_DISPLAY_LIMIT);
+
+  const captures = [analytics, interactions, reactions, discussions, campaignOrders, products, needs, campaigns];
   const failedSources = captures
     .filter((capture) => !capture.available)
     .map((capture) => capture.source);
@@ -296,13 +688,45 @@ export async function dbGetWeeklyDiscoverySnapshot(): Promise<WeeklyDiscoverySna
     .length;
 
   return {
-    items: items.sort((a, b) => b.likes - a.likes || b.views - a.views || a.id - b.id),
+    items,
     failedSources,
     primarySourcesAvailable,
+    generatedAt: new Date().toISOString(),
   };
 }
 
-// کاندیدهای کامل «جعبه کشف هفتگی» را از دادهٔ واقعی می‌سازد.
+const getCachedWeeklyDiscoverySnapshot = unstable_cache(
+  computeWeeklyDiscoverySnapshot,
+  ["weekly-discovery-ranking-v2"],
+  { revalidate: WEEKLY_CACHE_SECONDS },
+);
+
+export async function dbGetWeeklyDiscoverySnapshot(): Promise<WeeklyDiscoverySnapshot> {
+  const window = getCurrentWeeklyWindow();
+  const bucketMs = WEEKLY_CACHE_SECONDS * 1000;
+  const nowMs = Date.now();
+  const asOfMs = Math.min(
+    window.endAtExclusive.getTime(),
+    Math.max(window.startAt.getTime(), Math.floor(nowMs / bucketMs) * bucketMs),
+  );
+  const elapsedMs = Math.max(0, asOfMs - window.startAt.getTime());
+  const previousAsOfMs = Math.min(
+    window.previousEndAtExclusive.getTime(),
+    window.previousStartAt.getTime() + elapsedMs,
+  );
+
+  return getCachedWeeklyDiscoverySnapshot(
+    window.key,
+    window.startAt.toISOString(),
+    new Date(asOfMs).toISOString(),
+    window.previousStartAt.toISOString(),
+    new Date(previousAsOfMs).toISOString(),
+  );
+}
+
+// Complete weekly candidates are shared by the public page and admin settings.
+// They come from the same cached, normalized ranking so the admin preview cannot
+// disagree with what users actually see.
 export async function dbGetWeeklyDiscoveryCandidates(): Promise<WeeklyDiscoveryItem[]> {
   const snapshot = await dbGetWeeklyDiscoverySnapshot();
   return snapshot.items;

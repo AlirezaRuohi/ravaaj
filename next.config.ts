@@ -17,20 +17,7 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
-  // @sparticuz/chromium resolves its compressed binaries with relative paths.
-  // Keeping it external prevents Turbopack/Webpack from rewriting those paths.
-  serverExternalPackages: ["@sparticuz/chromium"],
-  // Vercel deploys only files found by Next.js output tracing. The Chromium
-  // Brotli archives are runtime assets rather than regular imports, so include
-  // them explicitly in the weekly-card function bundle.
-  outputFileTracingIncludes: {
-    "/api/weekly-card-image": [
-      "./node_modules/@sparticuz/chromium/bin/**/*",
-      "./node_modules/@sparticuz/chromium/build/**/*",
-      "./node_modules/@sparticuz/chromium/package.json",
-      "./node_modules/playwright-core/**/*",
-    ],
-  },
+  // Weekly share cards are rendered client-side; no Chromium runtime bundle is needed.
   poweredByHeader: false,
   images: {
     qualities: [72, 75],

@@ -9,7 +9,7 @@ import {
   CalendarDays,
   Download,
   Eye,
-  Heart,
+  Activity,
   Lightbulb,
   LoaderCircle,
   Megaphone,
@@ -23,7 +23,6 @@ import {
   Users,
   WalletCards,
 } from "lucide-react";
-import { serializeJsonLd } from "@/lib/seo/json-ld";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import type { WeeklyPeriod } from "@/lib/data/weekly-period";
 
@@ -51,13 +50,13 @@ export type WeeklyItem = {
   comments: number;
   buyIntent: number;
   growth: number;
+  score: number;
   emoji: string;
   image: string;
   imageTone: string;
   href?: string;
 };
 
-const weeklyItems: WeeklyItem[] = [];
 
 const filters: Array<{ key: FilterType; label: string; icon: LucideIcon }> = [
   { key: "all", label: "همه", icon: Trophy },
@@ -95,107 +94,10 @@ const typeMeta: Record<
   },
 };
 
-const weeklyDiscoveryUrl = "https://rawag.ir/weekly-discovery";
-const weeklyDiscoveryTitle = "جعبه کشف هفتگی رواج";
-const weeklyDiscoveryDescription =
-  "کشف‌های این هفته رواج؛ منتخب محصول‌ها، نیازها و همراهی‌هایی که این هفته بیشتر دیده شده‌اند و بیشترین واکنش کاربران را گرفته‌اند.";
-
 function getWeeklyItemTypeLabel(type: ItemType) {
   if (type === "product") return "محصول";
   if (type === "idea") return "نیاز";
   return "همراهی";
-}
-
-const weeklyDiscoveryJsonLd = {
-  "@context": "https://schema.org",
-  "@graph": [
-    {
-      "@type": "WebPage",
-      "@id": `${weeklyDiscoveryUrl}#webpage`,
-      url: weeklyDiscoveryUrl,
-      name: weeklyDiscoveryTitle,
-      description: weeklyDiscoveryDescription,
-      inLanguage: "fa-IR",
-      isPartOf: {
-        "@type": "WebSite",
-        "@id": "https://rawag.ir/#website",
-        name: "رواج",
-        url: "https://rawag.ir/",
-      },
-      mainEntity: {
-        "@id": `${weeklyDiscoveryUrl}#weekly-ranking`,
-      },
-    },
-    {
-      "@type": "BreadcrumbList",
-      "@id": `${weeklyDiscoveryUrl}#breadcrumb`,
-      itemListElement: [
-        {
-          "@type": "ListItem",
-          position: 1,
-          name: "رواج",
-          item: "https://rawag.ir/",
-        },
-        {
-          "@type": "ListItem",
-          position: 2,
-          name: weeklyDiscoveryTitle,
-          item: weeklyDiscoveryUrl,
-        },
-      ],
-    },
-    {
-      "@type": "CollectionPage",
-      "@id": `${weeklyDiscoveryUrl}#weekly-ranking`,
-      name: "کشف‌های این هفته رواج",
-      description: weeklyDiscoveryDescription,
-      inLanguage: "fa-IR",
-      hasPart: {
-        "@type": "ItemList",
-        name: "جدول رقابت هفتگی رواج",
-        numberOfItems: weeklyItems.length,
-        itemListOrder: "https://schema.org/ItemListOrderDescending",
-        itemListElement: [...weeklyItems]
-          .sort((a, b) => b.likes - a.likes)
-          .map((item, index) => ({
-            "@type": "ListItem",
-            position: index + 1,
-            item: {
-              "@type": "CreativeWork",
-              name: item.title,
-              description: item.description,
-              image: `https://rawag.ir${item.image}`,
-              genre: getWeeklyItemTypeLabel(item.type),
-              creator: {
-                "@type": item.type === "idea" ? "Person" : "Organization",
-                name: item.creator,
-              },
-              interactionStatistic: [
-                {
-                  "@type": "InteractionCounter",
-                  interactionType: { "@type": "LikeAction" },
-                  userInteractionCount: item.likes,
-                },
-                {
-                  "@type": "InteractionCounter",
-                  interactionType: { "@type": "ViewAction" },
-                  userInteractionCount: item.views,
-                },
-                {
-                  "@type": "InteractionCounter",
-                  interactionType: { "@type": "CommentAction" },
-                  userInteractionCount: item.comments,
-                },
-              ],
-            },
-          })),
-      },
-    },
-  ],
-};
-
-function toJsonLd(value: unknown) {
-  return serializeJsonLd(value);
 }
 
 function cn(...classes: Array<string | false | null | undefined>) {
@@ -209,6 +111,18 @@ function fa(value: number) {
 function compact(value: number) {
   if (value >= 1000) return `${(value / 1000).toFixed(1)}K`;
   return String(value);
+}
+
+function growthLabel(value: number) {
+  if (value > 0) return `+${fa(value)}٪`;
+  if (value < 0) return `−${fa(Math.abs(value))}٪`;
+  return `${fa(0)}٪`;
+}
+
+function growthTone(value: number) {
+  if (value > 0) return "text-emerald-600";
+  if (value < 0) return "text-rose-600";
+  return "text-slate-500";
 }
 
 function getWeeklyItemHref(item: WeeklyItem) {
@@ -369,7 +283,7 @@ function drawWeeklyWinner(
   setWeeklyCardFont(context, 18, 700);
   drawRightText(
     context,
-    `${fa(item.likes)} پسند  •  ${fa(item.views)} بازدید  •  ${fa(item.comments)} نظر`,
+    `${fa(item.likes)} تعامل  •  ${fa(item.views)} بازدید  •  ${fa(item.comments)} نظر`,
     690,
     y + 120,
     "#64748B",
@@ -438,7 +352,7 @@ async function renderWeeklyCardImage(payload: WeeklyCardExportPayload) {
     "#6D28D9",
   );
 
-  drawWeeklyStat(context, 92, "لایک کل", payload.totalLikes, "#FFF1F2", "#E11D48");
+  drawWeeklyStat(context, 92, "تعامل هفته", payload.totalLikes, "#FFF1F2", "#E11D48");
   drawWeeklyStat(context, 276, "محصول", payload.productCount, "#F5F3FF", "#6D28D9");
   drawWeeklyStat(context, 460, "نیاز", payload.ideaCount, "#ECFDF5", "#059669");
   drawWeeklyStat(context, 644, "همراهی", payload.campaignCount, "#FFFBEB", "#D97706");
@@ -492,6 +406,7 @@ type WeeklyDiscoveryClientProps = {
   initialDisplayLimit: number;
   initialPeriod: WeeklyPeriod;
   initialError?: string;
+  initialDegraded?: boolean;
 };
 
 export default function WeeklyDiscoveryClient({
@@ -499,6 +414,7 @@ export default function WeeklyDiscoveryClient({
   initialDisplayLimit,
   initialPeriod,
   initialError = "",
+  initialDegraded = false,
 }: WeeklyDiscoveryClientProps) {
   const [activeFilter, setActiveFilter] = useState<FilterType>("all");
   const [isExportMode, setIsExportMode] = useState(false);
@@ -508,6 +424,7 @@ export default function WeeklyDiscoveryClient({
   const [period, setPeriod] = useState(initialPeriod);
   const [isLoadingItems, setIsLoadingItems] = useState(false);
   const [loadError, setLoadError] = useState(initialError);
+  const [isDegraded, setIsDegraded] = useState(initialDegraded);
   const [reloadToken, setReloadToken] = useState(0);
 
   useEffect(() => scheduleEffectTask(() => {
@@ -549,18 +466,17 @@ export default function WeeklyDiscoveryClient({
         if (payload?.period && typeof payload.period === "object") {
           setPeriod(payload.period as WeeklyPeriod);
         }
+        setIsDegraded(Boolean(payload?.degraded));
         setLoadError("");
       })
       .catch((error) => {
         if (!active) return;
         if (error instanceof DOMException && error.name === "AbortError") {
           if (timedOut) {
-            setRealItems([]);
-            setLoadError("دریافت اطلاعات بیش از حد طول کشید. دوباره تلاش کن.");
+            setLoadError("دریافت اطلاعات بیش از حد طول کشید. آخرین رتبه‌بندی معتبر همچنان نمایش داده می‌شود.");
           }
           return;
         }
-        setRealItems([]);
         setLoadError(error instanceof Error ? error.message : "بارگذاری جعبه کشف انجام نشد.");
       })
       .finally(() => {
@@ -580,11 +496,11 @@ export default function WeeklyDiscoveryClient({
   const ranked = useMemo(() => {
     return [...data]
       .filter((item) => activeFilter === "all" || item.type === activeFilter)
-      .sort((a, b) => b.likes - a.likes);
+      .sort((a, b) => b.score - a.score || b.buyIntent - a.buyIntent || b.likes - a.likes);
   }, [activeFilter, data]);
 
   const allRanked = useMemo(() => {
-    return [...realItems].sort((a, b) => b.likes - a.likes);
+    return [...realItems].sort((a, b) => b.score - a.score || b.buyIntent - a.buyIntent || b.likes - a.likes);
   }, [realItems]);
 
   const rankById = useMemo(() => {
@@ -631,10 +547,6 @@ export default function WeeklyDiscoveryClient({
 
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: toJsonLd(weeklyDiscoveryJsonLd) }}
-      />
       <style jsx global>{`
         .ravaj-week-pill {
           animation: ravaj-week-pill-breathe 3.2s ease-in-out infinite;
@@ -773,12 +685,20 @@ export default function WeeklyDiscoveryClient({
             </div>
           </div>
 
+          {(isDegraded || (loadError && realItems.length > 0)) ? (
+            <div className="mb-5 rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-right text-xs font-bold leading-6 text-amber-900">
+              {isDegraded
+                ? "بخشی از منابع آماری این هفته موقتاً در دسترس نیست؛ رتبه‌بندی با داده‌های معتبر باقی‌مانده نمایش داده می‌شود."
+                : "بروزرسانی تازه دریافت نشد؛ آخرین رتبه‌بندی معتبر همچنان نمایش داده می‌شود."}
+            </div>
+          ) : null}
+
           {isLoadingItems ? (
             <div className="flex min-h-56 flex-col items-center justify-center gap-3 rounded-[24px] border border-slate-100 bg-slate-50/70 text-center">
               <LoaderCircle className="h-7 w-7 animate-spin text-violet-600" />
               <p className="text-sm font-black text-slate-600">در حال دریافت کشف‌های این هفته…</p>
             </div>
-          ) : loadError ? (
+          ) : loadError && realItems.length === 0 ? (
             <div className="flex min-h-56 flex-col items-center justify-center gap-4 rounded-[24px] border border-rose-100 bg-rose-50/60 px-5 text-center">
               <div>
                 <p className="text-base font-black text-slate-800">جعبه کشف بارگذاری نشد</p>
@@ -800,8 +720,8 @@ export default function WeeklyDiscoveryClient({
           ) : ranked.length === 0 ? (
             <div className="flex min-h-56 flex-col items-center justify-center gap-2 rounded-[24px] border border-slate-100 bg-slate-50/70 px-5 text-center">
               <Box className="h-8 w-8 text-slate-300" />
-              <p className="text-base font-black text-slate-700">هنوز مورد منتشرشده‌ای برای این هفته وجود ندارد.</p>
-              <p className="text-sm font-bold text-slate-400">بعد از انتشار محصول، نیاز یا همراهی، رتبه‌بندی اینجا نمایش داده می‌شود.</p>
+              <p className="text-base font-black text-slate-700">هنوز فعالیت کافی برای رتبه‌بندی این هفته ثبت نشده است.</p>
+              <p className="text-sm font-bold text-slate-400">با ثبت بازدید و تعامل واقعی در این هفته، رتبه‌بندی اینجا شکل می‌گیرد.</p>
             </div>
           ) : (
             <>
@@ -904,8 +824,8 @@ function HeroSection({
         </h1>
 
         <p id="weekly-discovery-description" itemProp="description" className="mt-3 max-w-[700px] text-base font-semibold leading-8 text-slate-600 sm:text-lg md:max-w-[520px] md:text-[16px] md:leading-8 lg:max-w-[560px] lg:text-[17px] lg:leading-8 xl:mt-4 xl:max-w-[760px] xl:text-[21px] xl:leading-9">
-          محصول‌ها، نیازها و همراهی‌هایی که این هفته بیشترین لایک را گرفته‌اند،
-          اینجا <span className="font-black text-[#7c3aed]">روبه‌روی هم</span> رقابت می‌کنند.
+          محصول‌ها، نیازها و همراهی‌هایی که در همین هفته بیشترین بازدید، تعامل و اقدام واقعی را داشته‌اند،
+          اینجا با یک <span className="font-black text-[#7c3aed]">امتیاز هفتگی منصفانه</span> رتبه‌بندی می‌شوند.
         </p>
 
         <div className="mt-5 grid w-full gap-3 sm:flex sm:flex-wrap sm:justify-center md:justify-start xl:mt-7">
@@ -955,30 +875,30 @@ function HeroStatsStrip({
     <div className="mt-5 w-full max-w-[700px] overflow-hidden rounded-[26px] border border-slate-200 bg-white px-1.5 py-1.5 shadow-[0_10px_28px_rgba(15,23,42,0.06)] sm:px-2 sm:py-2 md:max-w-[520px] lg:max-w-[560px] xl:mt-6 xl:max-w-[820px] xl:rounded-[28px]">
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4">
         <HeroStatItem
-          icon={Heart}
+          icon={Activity}
           value={fa(totalLikes)}
-          label="لایک در این هفته"
+          label="تعامل در این هفته"
           tone="rose"
           itemClassName="border-b border-slate-200 sm:border-l xl:border-b-0"
         />
         <HeroStatItem
           icon={Megaphone}
           value={fa(campaignCount)}
-          label="همراهی در رقابت"
+          label="همراهی در رتبه‌بندی"
           tone="amber"
           itemClassName="border-b border-slate-200 xl:border-b-0 xl:border-l"
         />
         <HeroStatItem
           icon={Lightbulb}
           value={fa(ideaCount)}
-          label="نیاز در رقابت"
+          label="نیاز در رتبه‌بندی"
           tone="emerald"
           itemClassName="border-b border-slate-200 sm:border-b-0 sm:border-l xl:border-l"
         />
         <HeroStatItem
           icon={Box}
           value={fa(productCount)}
-          label="محصول در رقابت"
+          label="محصول در رتبه‌بندی"
           tone="violet"
         />
       </div>
@@ -1091,7 +1011,8 @@ function rankBadgeClass(rank: number) {
 function WeeklyRankBadge({ rank, compact = false }: { rank: number; compact?: boolean }) {
   return (
     <span
-      aria-label={`رتبه ${fa(rank)}`}
+      aria-label={`رتبه کلی هفته ${fa(rank)}`}
+      title="رتبه کلی هفته"
       className={cn(
         "inline-flex shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br font-black ring-1 ring-white/80",
         compact ? "h-10 min-w-10 px-3 text-base" : "h-12 min-w-12 px-3.5 text-[20px]",
@@ -1197,17 +1118,17 @@ function TopRankCard({ item, rank, featured, isCompact }: { item: WeeklyItem; ra
         <div className="mt-auto pt-4">
           <div className="mb-3 flex items-center justify-between gap-3 rounded-3xl bg-slate-50 px-4 py-3 ring-1 ring-slate-100">
             <span className="inline-flex items-center gap-2 text-[20px] font-black text-rose-500">
-              <Heart className="h-5 w-5 fill-current" />
+              <Activity className="h-5 w-5 fill-current" />
               {fa(item.likes)}
             </span>
-            <span className="rounded-full bg-emerald-50 px-3 py-1.5 text-sm font-black text-emerald-600 ring-1 ring-emerald-100">
-              +{fa(item.growth)}٪ رشد
+            <span className={cn("rounded-full bg-slate-50 px-3 py-1.5 text-sm font-black ring-1 ring-slate-100", growthTone(item.growth))}>
+              {growthLabel(item.growth)} رشد
             </span>
           </div>
 
           <div className="grid grid-cols-3 gap-2 rounded-[22px] bg-slate-50/80 p-2 ring-1 ring-slate-100">
             <CardStat icon={Eye} value={compact(item.views)} label="بازدید" />
-            <CardStat icon={ShoppingCart} value={item.buyIntent ? fa(item.buyIntent) : "—"} label="قصد خرید" />
+            <CardStat icon={ShoppingCart} value={item.buyIntent ? fa(item.buyIntent) : "—"} label="اقدام جدی" />
             <CardStat icon={MessageCircle} value={fa(item.comments)} label="نظر" />
           </div>
         </div>
@@ -1256,10 +1177,10 @@ function SmallRankCard({ item, rank, className }: { item: WeeklyItem; rank: numb
         <div className="mt-auto pt-3">
           <div className="flex items-center justify-between rounded-2xl bg-slate-50 px-3 py-2 ring-1 ring-slate-100">
             <span className="inline-flex items-center gap-1 text-[13px] font-black text-rose-500">
-              <Heart className="h-3.5 w-3.5 fill-current" />
+              <Activity className="h-3.5 w-3.5 fill-current" />
               {fa(item.likes)}
             </span>
-            <span className="text-[11px] font-black text-emerald-600">+{fa(item.growth)}٪</span>
+            <span className={cn("text-[11px] font-black", growthTone(item.growth))}>{growthLabel(item.growth)}</span>
           </div>
 
           <div className="mt-2 grid grid-cols-3 gap-1.5 text-[10.5px] font-black text-slate-400">
@@ -1432,7 +1353,7 @@ function WeeklyShareCardSection({
           <div className="text-[13px] font-black text-violet-700">کارت آماده اشتراک</div>
 
           <h2 id="weekly-share-card-title" className="mt-2 text-[26px] font-black leading-[1.15] tracking-[-0.05em] text-slate-950 md:text-[34px]">
-            ببین این هفته چی ترکونده!
+            کشف‌های برتر این هفته
           </h2>
 
           <p className="mt-3 max-w-[640px] text-[14px] font-semibold leading-7 text-slate-600">
@@ -1444,7 +1365,7 @@ function WeeklyShareCardSection({
               {fa(topThree.length)} کشف برتر واقعی
             </span>
             <span className="rounded-full bg-rose-50 px-3 py-1.5 text-rose-600">
-              {fa(totalLikes)} پسند ثبت‌شده
+              {fa(totalLikes)} تعامل ثبت‌شده
             </span>
             <span className="rounded-full bg-amber-50 px-3 py-1.5 text-amber-700">
               {period.dateRange}
@@ -1516,7 +1437,7 @@ function SharePreview({
   const third = topThree[2];
 
   const stats = [
-    { icon: Heart, label: 'لایک کل', value: fa(totalLikes), tone: 'rose' as const },
+    { icon: Activity, label: 'تعامل هفتگی', value: fa(totalLikes), tone: 'rose' as const },
     { icon: Box, label: 'محصول', value: fa(productCount), tone: 'violet' as const },
     { icon: Lightbulb, label: 'نیاز', value: fa(ideaCount), tone: 'emerald' as const },
     { icon: Megaphone, label: 'همراهی', value: fa(campaignCount), tone: 'amber' as const },
@@ -1663,10 +1584,10 @@ function ExportFeaturedWinner({
           </p>
 
           <div className="mt-4 grid grid-cols-2 gap-2 md:grid-cols-4">
-            <ExportMetric icon={Heart} label="لایک" value={fa(item.likes)} tone="rose" />
+            <ExportMetric icon={Activity} label="تعامل" value={fa(item.likes)} tone="rose" />
             <ExportMetric icon={Eye} label="بازدید" value={fa(item.views)} tone="violet" />
-            <ExportMetric icon={ShoppingCart} label="می‌خرم" value={item.buyIntent ? fa(item.buyIntent) : '—'} tone="amber" />
-            <ExportMetric icon={TrendingUp} label="رشد" value={`+${fa(item.growth)}%`} tone="emerald" />
+            <ExportMetric icon={ShoppingCart} label="اقدام جدی" value={item.buyIntent ? fa(item.buyIntent) : '—'} tone="amber" />
+            <ExportMetric icon={TrendingUp} label="رشد" value={growthLabel(item.growth)} tone="emerald" />
           </div>
         </div>
       </div>
@@ -1715,9 +1636,9 @@ function ExportCompactWinner({
           <h5 className="mt-2 text-[16px] font-black leading-6 tracking-[-0.03em] text-slate-950">{item.title}</h5>
           <div className="mt-0.5 text-[12px] font-black text-slate-400">{item.creator}</div>
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[12px] font-black">
-            <span className="inline-flex items-center gap-1 text-rose-500"><Heart className="h-3.5 w-3.5 fill-current" />{fa(item.likes)}</span>
+            <span className="inline-flex items-center gap-1 text-rose-500"><Activity className="h-3.5 w-3.5 fill-current" />{fa(item.likes)}</span>
             <span className="inline-flex items-center gap-1 text-slate-500"><Eye className="h-3.5 w-3.5" />{fa(item.views)}</span>
-            <span className="inline-flex items-center gap-1 text-emerald-600"><TrendingUp className="h-3.5 w-3.5" />+{fa(item.growth)}%</span>
+            <span className={cn("inline-flex items-center gap-1", growthTone(item.growth))}><TrendingUp className="h-3.5 w-3.5" />{growthLabel(item.growth)}</span>
           </div>
         </div>
       </div>

@@ -1,3 +1,4 @@
+import { unstable_cache, revalidateTag } from "next/cache";
 import { prisma } from "@/lib/db/prisma";
 import { writeAdminAudit } from "@/lib/admin/audit-service";
 
@@ -27,7 +28,7 @@ export function normalizeWeeklyDiscoveryDisplayLimit(value: unknown) {
   return Math.min(MAX_WEEKLY_DISCOVERY_DISPLAY_LIMIT, Math.max(MIN_WEEKLY_DISCOVERY_DISPLAY_LIMIT, rounded));
 }
 
-export async function getWeeklyDiscoverySettings(): Promise<WeeklyDiscoverySettings> {
+async function readWeeklyDiscoverySettings(): Promise<WeeklyDiscoverySettings> {
   const record = await prisma.adminRecord.findUnique({
     where: {
       entity_recordId: {
@@ -47,11 +48,17 @@ export async function getWeeklyDiscoverySettings(): Promise<WeeklyDiscoverySetti
   };
 }
 
+export const getWeeklyDiscoverySettings = unstable_cache(
+  readWeeklyDiscoverySettings,
+  ["weekly-discovery-settings-v2"],
+  { revalidate: 300, tags: ["weekly-discovery-settings"] },
+);
+
 export async function saveWeeklyDiscoverySettings(
   input: { displayLimit: unknown; note?: unknown },
   ctx: { actorAdminId?: string; actorEmail?: string; ipAddress?: string; userAgent?: string },
 ) {
-  const before = await getWeeklyDiscoverySettings();
+  const before = await readWeeklyDiscoverySettings();
   const displayLimit = normalizeWeeklyDiscoveryDisplayLimit(input.displayLimit);
   const note = typeof input.note === "string" ? input.note.trim() : "";
   const now = new Date();
@@ -83,6 +90,8 @@ export async function saveWeeklyDiscoverySettings(
       riskLevel: "low",
     },
   });
+
+  revalidateTag("weekly-discovery-settings", "max");
 
   await writeAdminAudit(ctx, {
     actionType: "weekly_discovery_settings_update",
