@@ -131,7 +131,7 @@ function ServiceRow({ service }: { service: PublicStatusService }) {
   const Icon = serviceIcons[service.id] ?? Cloud;
 
   return (
-    <article className="border-b border-slate-100 px-4 py-5 last:border-b-0 sm:px-6 sm:py-6">
+    <article className="rounded-[20px] border border-slate-200/80 bg-white px-4 py-5 shadow-[0_10px_34px_rgba(15,23,42,.035)] sm:px-5 sm:py-5">
       <div className="flex items-start gap-3.5">
         <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-violet-100 bg-violet-50/70 text-violet-700">
           <Icon className="h-[18px] w-[18px]" />
@@ -284,7 +284,7 @@ export default function StatusPageClient({ initialStatus }: Props) {
             </div>
           </div>
 
-          <div className="overflow-hidden rounded-[24px] border border-slate-200/80 bg-white shadow-[0_14px_50px_rgba(15,23,42,.04)]">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {data.services.map((service) => <ServiceRow key={service.id} service={service} />)}
           </div>
         </section>
