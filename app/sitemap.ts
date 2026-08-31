@@ -44,6 +44,11 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 0.5,
     },
     {
+      url: `${SITE_URL}/status`,
+      changeFrequency: "hourly",
+      priority: 0.5,
+    },
+    {
       url: `${SITE_URL}/terms`,
       changeFrequency: "monthly",
       priority: 0.3,

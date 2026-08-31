@@ -2,6 +2,7 @@
 
 
 import { RuntimeImage } from "@/components/media/RuntimeImage";
+import ServiceStatusBadge from "@/components/status/ServiceStatusBadge";
 import Link from "next/link";
 import { useState } from "react";
 import {
@@ -84,6 +85,7 @@ const footerColumns: FooterColumn[] = [
       { label: "تماس با ما", href: "/contact" },
       { label: "حریم خصوصی", href: "/privacy" },
       { label: "شرایط استفاده", href: "/terms" },
+      { label: "وضعیت سرویس‌ها", href: "/status" },
     ],
   },
 ];
@@ -506,13 +508,7 @@ function FooterBottom() {
           );
         })}
 
-        <a
-          href="/contact"
-          className="inline-flex h-10 items-center gap-2 rounded-2xl border border-emerald-100 bg-emerald-50 px-3 text-[12px] font-black text-emerald-700 no-underline"
-        >
-          <span className="h-2 w-2 rounded-full bg-emerald-500 shadow-[0_0_0_5px_rgba(16,185,129,0.12)]" />
-          <span>همه سرویس‌ها فعال</span>
-        </a>
+        <ServiceStatusBadge />
       </div>
     </div>
   );

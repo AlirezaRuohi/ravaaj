@@ -1,0 +1,10 @@
+./FILES.txt
+./app/api/status/route.ts
+./app/sitemap.ts
+./app/status/layout.tsx
+./app/status/page.tsx
+./components/layout/Footer.tsx
+./components/status/ServiceStatusBadge.tsx
+./components/status/StatusPageClient.tsx
+./lib/observability/public-system-status.ts
+./lib/release/public-status-page.test.mjs
