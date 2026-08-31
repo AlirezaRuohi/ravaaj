@@ -2266,12 +2266,13 @@ export default function AccountDashboardPanel() {
       }
 
       const now = Date.now();
-      const expiresIn = Math.max(60, Number(data.expiresIn) || 300);
+      const expiresIn = Math.max(60, Number(data.expiresIn) || 90);
+      const resendAfter = Math.max(1, Number(data.resendAfter) || 90);
       setEmailDraft(normalizedEmail);
       setEmailStep("code");
       setEmailCode(typeof data.devCode === "string" ? data.devCode : "");
       setEmailExpiresAt(now + expiresIn * 1000);
-      setEmailResendAt(now + 45 * 1000);
+      setEmailResendAt(now + resendAfter * 1000);
       setEmailClock(now);
       showDashboardToast({
         type: "success",

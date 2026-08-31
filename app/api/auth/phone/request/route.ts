@@ -6,6 +6,7 @@ import { issueOtpChallenge } from "@/lib/auth/otp-challenge";
 import { validatePhone } from "@/lib/auth/phone";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
 import { prisma } from "@/lib/db/prisma";
+import { OTP_POLICY } from "@/lib/auth/otp-policy";
 
 const otpIdentity = (userId: string, phone: string) => `account-phone:${userId}:${phone}`;
 
@@ -49,13 +50,14 @@ export async function POST(request: Request) {
         { status: 503, headers: issued.retryAfter ? { "Retry-After": String(issued.retryAfter) } : undefined },
       );
     }
-    return rateLimitResponse(issued.retryAfter ?? 60, "برای ارسال دوباره کد کمی صبر کن.");
+    return rateLimitResponse(issued.retryAfter ?? OTP_POLICY.resendCooldownSeconds, "برای ارسال دوباره کد کمی صبر کن.");
   }
 
   return NextResponse.json({
     ok: true,
     requestId: crypto.randomUUID(),
     expiresIn: issued.expiresIn,
+    resendAfter: issued.resendAfter,
     ...(exposeDevCode ? { devCode: issued.code } : {}),
     message: "کد تأیید به شماره موبایل ارسال شد.",
   });

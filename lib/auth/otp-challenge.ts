@@ -7,6 +7,7 @@ import {
   reserveOtpProviderCapacity,
   reserveOtpSend,
   OTP_DELIVERY_UNCERTAIN_SECONDS,
+  OTP_SEND_COOLDOWN_SECONDS,
 } from "@/lib/auth/otp";
 import { isOtpDeliveryError } from "@/lib/auth/delivery";
 
@@ -16,6 +17,7 @@ export type OtpChallengeIssueResult =
       code: string;
       expiresIn: number;
       reusedChallenge: boolean;
+      resendAfter: number;
     }
   | {
       ok: false;
@@ -113,6 +115,7 @@ export async function issueOtpChallenge({
       code: challenge.code,
       expiresIn: challenge.expiresIn,
       reusedChallenge: !challenge.createdNew,
+      resendAfter: OTP_SEND_COOLDOWN_SECONDS,
     };
   } catch (error) {
     // Never delete a challenge after the provider call started: a network

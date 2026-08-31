@@ -12,6 +12,7 @@ import {
 } from "@/lib/security/rate-limit";
 import { isEmailLoginEnabled } from "@/lib/config/email-features";
 import { isRedisDependencyError, redisUnavailableResponse } from "@/lib/redis-errors";
+import { OTP_POLICY } from "@/lib/auth/otp-policy";
 
 function dependencyResponse(message: string, retryAfter?: number) {
   return NextResponse.json(
@@ -33,8 +34,8 @@ export async function POST(request: Request) {
     const localBurst = consumeLocalBurstLimit({
       namespace: "otp-request-edge-burst",
       identifier: ip,
-      limit: 8,
-      windowSeconds: 10,
+      limit: OTP_POLICY.requestLocalBurstLimit,
+      windowSeconds: OTP_POLICY.requestLocalBurstWindowSeconds,
     });
     if (!localBurst.allowed) return rateLimitResponse(localBurst.retryAfter);
 
@@ -60,8 +61,8 @@ export async function POST(request: Request) {
     const ipLimit = await consumeRateLimit({
       namespace: "otp-request-ip",
       identifier: ip,
-      limit: 12,
-      windowSeconds: 15 * 60,
+      limit: OTP_POLICY.requestIpLimit,
+      windowSeconds: OTP_POLICY.requestIpWindowSeconds,
     });
     if (!ipLimit.allowed) return rateLimitResponse(ipLimit.retryAfter);
 
@@ -111,22 +112,22 @@ export async function POST(request: Request) {
       }
       if (issued.reason === "recipient-limit") {
         return rateLimitResponse(
-          issued.retryAfter ?? 60,
+          issued.retryAfter ?? OTP_POLICY.resendCooldownSeconds,
           `تعداد کدهای ارسال‌شده به این ${identityLabel} زیاد شده است. بعداً دوباره تلاش کن.`,
         );
       }
       if (issued.reason === "delivery-unknown") {
         return rateLimitResponse(
-          issued.retryAfter ?? 60,
+          issued.retryAfter ?? OTP_POLICY.resendCooldownSeconds,
           "وضعیت ارسال قبلی هنوز مشخص نیست. ممکن است کد در راه باشد؛ کمی صبر کن.",
         );
       }
       if (issued.reason === "cooldown") {
-        return rateLimitResponse(issued.retryAfter ?? 60, "برای ارسال دوباره کد، کمی صبر کن.");
+        return rateLimitResponse(issued.retryAfter ?? OTP_POLICY.resendCooldownSeconds, "برای ارسال دوباره کد، کمی صبر کن.");
       }
       if (issued.reason === "blocked") {
         return rateLimitResponse(
-          issued.retryAfter ?? 60,
+          issued.retryAfter ?? OTP_POLICY.resendCooldownSeconds,
           `درخواست‌های این ${identityLabel} موقتاً مسدود شده است. کمی بعد دوباره تلاش کن.`,
         );
       }
@@ -140,6 +141,7 @@ export async function POST(request: Request) {
       ok: true,
       requestId: crypto.randomUUID(),
       expiresIn: issued.expiresIn,
+      resendAfter: issued.resendAfter,
       ...(exposeDevCode ? { devCode: issued.code } : {}),
       channel: result.channel,
       message: result.channel === "email" ? "کد تایید ایمیل شد." : "کد تایید پیامک شد.",

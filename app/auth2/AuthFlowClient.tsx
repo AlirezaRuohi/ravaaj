@@ -266,18 +266,19 @@ export default function AuthFlowClient() {
       const data = await res.json();
       if (!res.ok || !data.ok) throw new Error(data.message || "ارسال کد با خطا روبه‌رو شد.");
       const now = Date.now();
-      const expiresIn = Math.max(60, Number(data.expiresIn) || 300);
+      const expiresIn = Math.max(60, Number(data.expiresIn) || 90);
+      const resendAfter = Math.max(1, Number(data.resendAfter) || 90);
       setDevCode(data.devCode ?? "");
       autoVerifyAvailableRef.current = true;
       autoVerifyInFlightRef.current = false;
       setCode(Array(OTP_LENGTH).fill(""));
-      setResendIn(60);
+      setResendIn(resendAfter);
       setStep("verify");
       if (mode === "email") {
         savePendingEmailCodeSession(SIGN_IN_EMAIL_CODE_SESSION_KEY, {
           email: identifier,
           expiresAt: now + expiresIn * 1_000,
-          resendAt: now + 60_000,
+          resendAt: now + resendAfter * 1_000,
           requestId: typeof data.requestId === "string" ? data.requestId : undefined,
         });
       } else {

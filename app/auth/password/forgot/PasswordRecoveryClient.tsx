@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, CheckCircle2, Eye, EyeOff, Loader2, Mail, Phone } from "lucide-react";
 
 type RecoveryStep = "request" | "code" | "reset";
@@ -29,9 +29,16 @@ export default function PasswordRecoveryClient({ emailEnabled = true }: { emailE
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [devCode, setDevCode] = useState("");
+  const [resendIn, setResendIn] = useState(0);
   const requestCodeInFlightRef = useRef(false);
 
   const channel = mode === "email" ? "email" : "sms";
+
+  useEffect(() => {
+    if (resendIn <= 0) return;
+    const timer = window.setInterval(() => setResendIn((value) => Math.max(0, value - 1)), 1_000);
+    return () => window.clearInterval(timer);
+  }, [resendIn]);
 
   function clearError() {
     if (error) setError("");
@@ -56,6 +63,7 @@ export default function PasswordRecoveryClient({ emailEnabled = true }: { emailE
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.message || "ارسال کد بازیابی انجام نشد.");
       setDevCode(payload.devCode || "");
+      setResendIn(Math.max(1, Number(payload.resendAfter) || 90));
       setStep("code");
     } catch (err) {
       setError(err instanceof Error ? err.message : "ارسال کد بازیابی انجام نشد.");
@@ -146,7 +154,7 @@ export default function PasswordRecoveryClient({ emailEnabled = true }: { emailE
               <button type="button" dir="ltr" onClick={continueToReset} className="inline-flex h-14 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-violet-700 px-4 text-sm font-black text-white transition hover:bg-violet-800"><ArrowLeft className="h-5 w-5" /><span dir="rtl">ادامه و تعیین رمز</span></button>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <button type="button" onClick={() => { setStep("request"); setError(""); }} className="ravaj-back-link">تغییر مشخصات دریافت کد</button>
-                <button type="button" onClick={() => void requestCode()} disabled={loading} className="cursor-pointer text-xs font-black text-violet-700 transition hover:text-violet-900 disabled:cursor-not-allowed disabled:opacity-60">ارسال دوباره کد</button>
+                <button type="button" onClick={() => void requestCode()} disabled={loading || resendIn > 0} className="cursor-pointer text-xs font-black text-violet-700 transition hover:text-violet-900 disabled:cursor-not-allowed disabled:opacity-60">{resendIn > 0 ? `ارسال دوباره تا ${resendIn} ثانیه` : "ارسال دوباره کد"}</button>
               </div>
               <p className="text-center text-xs font-bold leading-6 text-slate-400">کد نیامد؟ همان شماره یا ایمیل ثبت‌شده روی حساب را وارد کن.</p>
             </div>

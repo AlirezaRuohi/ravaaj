@@ -23,20 +23,87 @@ export function getClientIp(request: Request) {
   return forwarded || request.headers.get("x-real-ip")?.trim() || "unknown";
 }
 
+type LocalDenyEntry = { resetAt: number; remaining: 0 };
+type LocalBurstEntry = { count: number; resetAt: number };
+
+const globalRateLimitState = globalThis as unknown as {
+  rawagLocalRateLimitDenials?: Map<string, LocalDenyEntry>;
+  rawagLocalBurstLimits?: Map<string, LocalBurstEntry>;
+};
+
+const localRateLimitDenials = globalRateLimitState.rawagLocalRateLimitDenials ?? new Map<string, LocalDenyEntry>();
+const localBurstLimits = globalRateLimitState.rawagLocalBurstLimits ?? new Map<string, LocalBurstEntry>();
+if (!globalRateLimitState.rawagLocalRateLimitDenials) globalRateLimitState.rawagLocalRateLimitDenials = localRateLimitDenials;
+if (!globalRateLimitState.rawagLocalBurstLimits) globalRateLimitState.rawagLocalBurstLimits = localBurstLimits;
+
+const MAX_LOCAL_RATE_LIMIT_ENTRIES = 10_000;
+
+function trimMap<T extends { resetAt: number }>(map: Map<string, T>, now: number) {
+  if (map.size <= MAX_LOCAL_RATE_LIMIT_ENTRIES) return;
+  for (const [candidate, value] of map) {
+    if (value.resetAt <= now) map.delete(candidate);
+  }
+  while (map.size > MAX_LOCAL_RATE_LIMIT_ENTRIES) {
+    const oldest = map.keys().next().value as string | undefined;
+    if (!oldest) break;
+    map.delete(oldest);
+  }
+}
+
+function localDenyKey(namespace: string, identifier: string) {
+  return `${namespace}:${safeKeyPart(identifier)}`;
+}
+
+/**
+ * Distributed fixed-window limiter with a zero-network deny cache.
+ *
+ * Once Redis says an actor is blocked, repeated requests from the same warm
+ * serverless instance are rejected locally until Redis' existing TTL expires.
+ * This is fail-closed only: local memory can deny traffic, but can never grant
+ * traffic that Redis denied. It therefore reduces Redis cost during floods
+ * without weakening the distributed security boundary.
+ */
 export async function consumeRateLimit({
   namespace,
   identifier,
   limit,
   windowSeconds,
 }: RateLimitOptions): Promise<RateLimitResult> {
+  const now = Date.now();
+  const denyKey = localDenyKey(namespace, identifier);
+  const localDeny = localRateLimitDenials.get(denyKey);
+  if (localDeny) {
+    if (localDeny.resetAt > now) {
+      return {
+        allowed: false,
+        remaining: 0,
+        retryAfter: Math.max(1, Math.ceil((localDeny.resetAt - now) / 1000)),
+      };
+    }
+    localRateLimitDenials.delete(denyKey);
+  }
+
+  const safeWindow = Math.max(1, Math.floor(windowSeconds));
+  const safeLimit = Math.max(1, Math.floor(limit));
   const key = `rate:${namespace}:${safeKeyPart(identifier)}`;
   const result = (await redis.eval(
     `
+      local current = tonumber(redis.call('GET', KEYS[1]) or '0')
+      local ttl = redis.call('TTL', KEYS[1])
+
+      -- Requests already over budget must not keep mutating Redis. Keep the
+      -- original fixed-window deadline and return it without another INCR.
+      if current >= tonumber(ARGV[2]) then
+        if ttl < 1 then
+          redis.call('EXPIRE', KEYS[1], ARGV[1])
+          ttl = tonumber(ARGV[1])
+        end
+        return { tonumber(ARGV[2]) + 1, ttl }
+      end
+
       local count = redis.call('INCR', KEYS[1])
       if count == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]) end
-      local ttl = redis.call('TTL', KEYS[1])
-      -- Repair legacy counters left without an expiry by the old two-command
-      -- implementation if the process died between INCR and EXPIRE.
+      ttl = redis.call('TTL', KEYS[1])
       if ttl < 0 then
         redis.call('EXPIRE', KEYS[1], ARGV[1])
         ttl = tonumber(ARGV[1])
@@ -45,14 +112,23 @@ export async function consumeRateLimit({
     `,
     1,
     key,
-    Math.max(1, Math.floor(windowSeconds)),
+    safeWindow,
+    safeLimit,
   )) as [number | string, number | string];
+
   const count = Number(result?.[0] ?? 0);
-  const ttl = Number(result?.[1] ?? 0);
+  const ttl = Math.max(1, Number(result?.[1] ?? safeWindow));
+  const allowed = count <= safeLimit;
+
+  if (!allowed) {
+    localRateLimitDenials.set(denyKey, { resetAt: now + ttl * 1000, remaining: 0 });
+    trimMap(localRateLimitDenials, now);
+  }
+
   return {
-    allowed: count <= limit,
-    remaining: Math.max(0, limit - count),
-    retryAfter: ttl > 0 ? ttl : windowSeconds,
+    allowed,
+    remaining: Math.max(0, safeLimit - count),
+    retryAfter: ttl,
   };
 }
 
@@ -63,15 +139,6 @@ type LocalBurstOptions = {
   limit: number;
   windowSeconds: number;
 };
-
-type LocalBurstEntry = { count: number; resetAt: number };
-
-const globalForLocalBurst = globalThis as unknown as {
-  rawagLocalBurstLimits?: Map<string, LocalBurstEntry>;
-};
-
-const localBurstLimits = globalForLocalBurst.rawagLocalBurstLimits ?? new Map<string, LocalBurstEntry>();
-if (!globalForLocalBurst.rawagLocalBurstLimits) globalForLocalBurst.rawagLocalBurstLimits = localBurstLimits;
 
 /**
  * Zero-network burst shield. This is deliberately only a first line of defense:
@@ -95,18 +162,7 @@ export function consumeLocalBurstLimit({
   entry.count += 1;
   localBurstLimits.set(key, entry);
 
-  // Bound per-instance memory under high-cardinality bot traffic. Expired keys
-  // are removed first; if still oversized, discard oldest insertion entries.
-  if (localBurstLimits.size > 10_000) {
-    for (const [candidate, value] of localBurstLimits) {
-      if (value.resetAt <= now) localBurstLimits.delete(candidate);
-    }
-    while (localBurstLimits.size > 10_000) {
-      const oldest = localBurstLimits.keys().next().value as string | undefined;
-      if (!oldest) break;
-      localBurstLimits.delete(oldest);
-    }
-  }
+  trimMap(localBurstLimits, now);
 
   const retryAfter = Math.max(1, Math.ceil((entry.resetAt - now) / 1000));
   return {
@@ -119,7 +175,7 @@ export function consumeLocalBurstLimit({
 export function rateLimitResponse(retryAfter: number, message = "تعداد درخواست‌ها زیاد است. کمی بعد دوباره تلاش کن.") {
   return Response.json(
     { ok: false, message, retryAfter },
-    { status: 429, headers: { "Retry-After": String(retryAfter) } }
+    { status: 429, headers: { "Retry-After": String(retryAfter), "Cache-Control": "no-store" } }
   );
 }
 

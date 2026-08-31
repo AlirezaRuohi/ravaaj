@@ -53,6 +53,7 @@ type RequestOtpResponse = {
   ok: boolean;
   requestId?: string;
   expiresIn?: number;
+  resendAfter?: number;
   devCode?: string;
   message?: string;
 };
@@ -66,7 +67,8 @@ type AuthModalProps = {
 };
 
 const OTP_LENGTH = 5;
-const DEFAULT_EXPIRES_IN = 300;
+const DEFAULT_EXPIRES_IN = 90;
+const DEFAULT_RESEND_AFTER = 90;
 const EXIT_ANIMATION_MS = 280;
 
 function cn(...classes: Array<string | false | null | undefined>) {
@@ -275,8 +277,9 @@ export default function AuthModal({
 
       const now = Date.now();
       const expiresIn = Math.max(60, Number(data.expiresIn) || DEFAULT_EXPIRES_IN);
+      const resendAfter = Math.max(1, Number(data.resendAfter) || DEFAULT_RESEND_AFTER);
       setRequestId(data.requestId);
-      setSecondsLeft(expiresIn);
+      setSecondsLeft(resendAfter);
       autoVerifyAvailableRef.current = true;
       autoVerifyInFlightRef.current = false;
       setOtp(Array(OTP_LENGTH).fill(""));
@@ -286,7 +289,7 @@ export default function AuthModal({
         savePendingEmailCodeSession(SIGN_IN_EMAIL_CODE_SESSION_KEY, {
           email: normalizedEmail,
           expiresAt: now + expiresIn * 1_000,
-          resendAt: now + 60_000,
+          resendAt: now + resendAfter * 1_000,
           requestId: data.requestId,
         });
       } else {

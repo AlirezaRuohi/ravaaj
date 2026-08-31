@@ -8,6 +8,7 @@ import {
   LEGACY_ADMIN_LOGIN_API,
   LEGACY_ADMIN_LOGIN_PAGE,
 } from "@/lib/auth/admin-entry-path";
+import { OTP_POLICY } from "@/lib/auth/otp-policy";
 
 // Next 16 renamed `middleware` → `proxy`. This performs coarse cookie-presence
 // gating only; authoritative session validation still happens in layouts and API
@@ -21,7 +22,7 @@ const CONCEALED_NOT_FOUND_PATH = "/__concealed-not-found";
 type ProxyBurstEntry = { count: number; resetAt: number };
 const proxyBurstState = new Map<string, ProxyBurstEntry>();
 const SENSITIVE_AUTH_BURST_LIMITS = new Map<string, { limit: number; windowMs: number }>([
-  ["/api/auth/request-otp", { limit: 12, windowMs: 10_000 }],
+  ["/api/auth/request-otp", { limit: OTP_POLICY.requestProxyBurstLimit, windowMs: OTP_POLICY.requestProxyBurstWindowSeconds * 1_000 }],
   ["/api/auth/verify-otp", { limit: 20, windowMs: 10_000 }],
   ["/api/auth/password-login", { limit: 16, windowMs: 10_000 }],
   ["/api/auth/password-recovery", { limit: 12, windowMs: 10_000 }],

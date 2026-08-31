@@ -2,40 +2,26 @@ import crypto from "crypto";
 import { redis } from "@/lib/redis";
 import { sessionSigningSecret } from "@/lib/security/runtime-secrets";
 import type { AuthChannel } from "@/lib/auth/identity";
+import { OTP_POLICY, otpProviderLimits } from "@/lib/auth/otp-policy";
 
 // OTP challenges are short-lived security state. Redis remains the fast store,
-// but request traffic is separated from delivery traffic: rejected requests do
-// not extend recipient cooldowns or consume recipient SMS/email delivery budget.
-const OTP_TTL_SECONDS = Math.min(600, Math.max(180, Number(process.env.OTP_TTL_SECONDS) || 300));
-const MAX_ATTEMPTS = 5;
+// but the user-facing 90-second lifecycle is intentionally independent from
+// longer anti-abuse budgets. Rejected/denied traffic never refreshes the TTL
+// of recipient cooldowns, blocks, or delivery budgets.
+const OTP_TTL_SECONDS = OTP_POLICY.challengeTtlSeconds;
+const MAX_ATTEMPTS = OTP_POLICY.maxVerificationAttempts;
 
-// The reservation is intentionally longer than the provider HTTP timeout. If a
-// function dies after dispatching a request, this lease prevents an immediate
-// duplicate send while the provider outcome is unknown.
-export const OTP_SEND_RESERVATION_SECONDS = Math.max(
-  60,
-  Math.min(180, Number(process.env.OTP_SEND_LOCK_SECONDS) || 120),
-);
-export const OTP_SEND_COOLDOWN_SECONDS = Math.max(
-  30,
-  Math.min(300, Number(process.env.OTP_SEND_COOLDOWN_SECONDS) || 60),
-);
-export const OTP_DELIVERY_UNCERTAIN_SECONDS = Math.max(
-  OTP_SEND_COOLDOWN_SECONDS,
-  Math.min(300, Number(process.env.OTP_DELIVERY_UNCERTAIN_SECONDS) || 90),
-);
+export const OTP_SEND_RESERVATION_SECONDS = OTP_POLICY.sendReservationSeconds;
+export const OTP_SEND_COOLDOWN_SECONDS = OTP_POLICY.resendCooldownSeconds;
+export const OTP_DELIVERY_UNCERTAIN_SECONDS = OTP_POLICY.deliveryUncertainSeconds;
 
-const OTP_RECIPIENT_SHORT_WINDOW_SECONDS = 15 * 60;
-const OTP_RECIPIENT_DAILY_WINDOW_SECONDS = 24 * 60 * 60;
-const OTP_RECIPIENT_SHORT_LIMIT = Math.max(1, Number(process.env.OTP_RECIPIENT_15M_LIMIT) || 3);
-const OTP_RECIPIENT_DAILY_LIMIT = Math.max(
-  OTP_RECIPIENT_SHORT_LIMIT,
-  Number(process.env.OTP_RECIPIENT_24H_LIMIT) || 8,
-);
+const OTP_RECIPIENT_SHORT_WINDOW_SECONDS = OTP_POLICY.recipientShortWindowSeconds;
+const OTP_RECIPIENT_DAILY_WINDOW_SECONDS = OTP_POLICY.recipientDailyWindowSeconds;
+const OTP_RECIPIENT_SHORT_LIMIT = OTP_POLICY.recipientShortLimit;
+const OTP_RECIPIENT_DAILY_LIMIT = OTP_POLICY.recipientDailyLimit;
 
-// Manual blocks are still supported for incident response, but unlike the old
-// implementation they are absolute: denied traffic never refreshes the TTL.
-export const OTP_SEND_BLOCK_SECONDS = Math.max(15 * 60, OTP_TTL_SECONDS);
+// Manual blocks are incident-response controls, not resend timers.
+export const OTP_SEND_BLOCK_SECONDS = OTP_POLICY.manualBlockSeconds;
 
 function challengeKey(identifier: string) {
   const digest = crypto.createHash("sha256").update(identifier).digest("hex");
@@ -337,22 +323,9 @@ type OtpProviderCapacityResult =
   | { allowed: true; retryAfter: 0 }
   | { allowed: false; retryAfter: number };
 
-function providerLimits(channel: AuthChannel) {
-  if (channel === "sms") {
-    return {
-      minute: Math.max(10, Number(process.env.OTP_SMS_GLOBAL_PER_MINUTE) || 200),
-      hour: Math.max(100, Number(process.env.OTP_SMS_GLOBAL_PER_HOUR) || 5_000),
-    };
-  }
-  return {
-    minute: Math.max(20, Number(process.env.OTP_EMAIL_GLOBAL_PER_MINUTE) || 400),
-    hour: Math.max(200, Number(process.env.OTP_EMAIL_GLOBAL_PER_HOUR) || 10_000),
-  };
-}
-
 /** Last-resort global circuit breaker before an external OTP provider call. */
 export async function reserveOtpProviderCapacity(channel: AuthChannel): Promise<OtpProviderCapacityResult> {
-  const limits = providerLimits(channel);
+  const limits = otpProviderLimits(channel);
   const slot = channel === "sms" ? "sms" : "email";
   const result = (await redis.eval(
     `

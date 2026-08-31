@@ -6,6 +6,7 @@ import {
   deliverAccountEmailVerification,
 } from "@/lib/auth/delivery";
 import { issueOtpChallenge } from "@/lib/auth/otp-challenge";
+import { OTP_POLICY } from "@/lib/auth/otp-policy";
 import {
   consumeRateLimit,
   getClientIp,
@@ -132,13 +133,14 @@ export async function POST(request: Request) {
         { status: 503 },
       );
     }
-    return rateLimitResponse(issued.retryAfter ?? 60, "برای ارسال دوباره کد کمی صبر کن.");
+    return rateLimitResponse(issued.retryAfter ?? OTP_POLICY.resendCooldownSeconds, "برای ارسال دوباره کد کمی صبر کن.");
   }
 
   return NextResponse.json({
     ok: true,
     requestId: crypto.randomUUID(),
     expiresIn: issued.expiresIn,
+    resendAfter: issued.resendAfter,
     ...(exposeDevCode ? { devCode: issued.code } : {}),
     message: "کد تأیید به ایمیل ارسال شد.",
   });

@@ -8,6 +8,7 @@ import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security
 import { verifyOtp } from "@/lib/auth/otp";
 import { deliverOtp } from "@/lib/auth/delivery";
 import { issueOtpChallenge } from "@/lib/auth/otp-challenge";
+import { OTP_POLICY } from "@/lib/auth/otp-policy";
 import { createGuestReminderCancelToken, verifyGuestReminderCancelToken } from "@/lib/communications/launch-reminder-token";
 
 export const dynamic = "force-dynamic";
@@ -94,9 +95,9 @@ export async function POST(req: Request) {
             { status: 503, headers: issued.retryAfter ? { "Retry-After": String(issued.retryAfter) } : undefined },
           );
         }
-        return rateLimitResponse(issued.retryAfter ?? 60, "برای ارسال دوباره کد کمی صبر کن.");
+        return rateLimitResponse(issued.retryAfter ?? OTP_POLICY.resendCooldownSeconds, "برای ارسال دوباره کد کمی صبر کن.");
       }
-      return NextResponse.json({ ok: true, requiresVerification: true, expiresIn: issued.expiresIn, message: "کد تأیید برایت پیامک شد." });
+      return NextResponse.json({ ok: true, requiresVerification: true, expiresIn: issued.expiresIn, resendAfter: issued.resendAfter, message: "کد تأیید برایت پیامک شد." });
     }
     if (action !== "verify") return NextResponse.json({ message: "عملیات تأیید معتبر نیست." }, { status: 400 });
     const code = String(body.code ?? "").replace(/\D/g, "").slice(0, 5);

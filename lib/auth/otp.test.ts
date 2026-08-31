@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test, { after, beforeEach } from "node:test";
 import { redis } from "@/lib/redis";
 import { POST as requestOtp } from "../../app/api/auth/request-otp/route";
+import { consumeRateLimit } from "@/lib/security/rate-limit";
+import { OTP_POLICY, OTP_TIMING_SECONDS } from "@/lib/auth/otp-policy";
 import {
   blockOtpSend,
   completeOtpSend,
@@ -17,10 +19,12 @@ const env = process.env as Record<string, string | undefined>;
 class FakeRedis {
   private readonly entries = new Map<string, Entry>();
   private now = 0;
+  private evalCalls = 0;
 
   reset() {
     this.entries.clear();
     this.now = 0;
+    this.evalCalls = 0;
   }
 
   advance(seconds: number) {
@@ -57,6 +61,7 @@ class FakeRedis {
   }
 
   eval(script: string, numKeys: number, ...args: unknown[]) {
+    this.evalCalls += 1;
     this.removeExpired();
     const keys = args.slice(0, numKeys).map(String);
     const argv = args.slice(numKeys).map(String);
@@ -124,16 +129,20 @@ class FakeRedis {
       return Promise.resolve(requested);
     }
 
-    // Application Redis rate limiter.
-    if (script.includes("local count = redis.call('INCR', KEYS[1])")) {
-      const current = Number(this.entries.get(keys[0])?.value ?? 0) + 1;
-      const existing = this.entries.get(keys[0]);
+    // Application Redis rate limiter: once a fixed-window budget is exhausted,
+    // denied requests read the existing deadline without incrementing it.
+    if (script.includes("current >= tonumber(ARGV[2])") && script.includes("local count = redis.call('INCR', KEYS[1])")) {
       const windowSeconds = Math.max(1, Number(argv[0] ?? 1));
+      const limit = Math.max(1, Number(argv[1] ?? 1));
+      const existing = this.entries.get(keys[0]);
+      const current = Number(existing?.value ?? 0);
+      if (current >= limit) return Promise.resolve([limit + 1, Math.max(1, this.ttlValue(keys[0]))]);
+      const next = current + 1;
       this.entries.set(keys[0], {
-        value: String(current),
+        value: String(next),
         expiresAt: existing?.expiresAt ?? this.now + windowSeconds * 1000,
       });
-      return Promise.resolve([current, Math.max(1, this.ttlValue(keys[0]))]);
+      return Promise.resolve([next, Math.max(1, this.ttlValue(keys[0]))]);
     }
 
     // releaseOtpSend compare-and-delete.
@@ -146,6 +155,10 @@ class FakeRedis {
     }
 
     throw new Error(`Unexpected Redis script in OTP test fake: ${script.slice(0, 80)}`);
+  }
+
+  getEvalCalls() {
+    return this.evalCalls;
   }
 
   private put(key: string, value: string, seconds: number) {
@@ -259,50 +272,76 @@ test("manual recipient blocks are absolute and denied traffic never refreshes th
   assert.equal((await reserveOtpSend(recipient, 120)).acquired, true);
 });
 
-test("accepted sends create a fixed cooldown that rejected retries do not extend", async () => {
+test("authentication OTP timing is one clean 90-second lifecycle", async () => {
+  assert.equal(OTP_TIMING_SECONDS, 90);
+  assert.equal(OTP_POLICY.challengeTtlSeconds, 90);
+  assert.equal(OTP_POLICY.resendCooldownSeconds, 90);
+  assert.equal(OTP_POLICY.deliveryUncertainSeconds, 90);
+  assert.equal(OTP_POLICY.sendReservationSeconds, 90);
+
+  const first = await createOtp("09120000005");
+  assert.equal(first.createdNew, true);
+  assert.equal(first.expiresIn, 90);
+  fakeRedis.advance(89);
+  const stillLive = await createOtp("09120000005");
+  assert.equal(stillLive.createdNew, false);
+  assert.equal(stillLive.code, first.code);
+  fakeRedis.advance(2);
+  const fresh = await createOtp("09120000005");
+  assert.equal(fresh.createdNew, true);
+  assert.notEqual(fresh.code, first.code);
+});
+
+test("accepted sends create a fixed 90-second cooldown that rejected retries do not extend", async () => {
   const recipient = "sms:09120000003";
-  const first = await reserveOtpSend(recipient, 120);
+  const first = await reserveOtpSend(recipient);
   assert.equal(first.acquired, true);
   if (!first.acquired) return;
   await completeOtpSend(recipient, first.token, "accepted");
 
-  fakeRedis.advance(30);
-  const denied = await reserveOtpSend(recipient, 120);
+  fakeRedis.advance(45);
+  const denied = await reserveOtpSend(recipient);
   assert.equal(denied.acquired, false);
   if (!denied.acquired) {
     assert.equal(denied.reason, "cooldown");
-    assert.ok(denied.retryAfter <= 30);
+    assert.ok(denied.retryAfter <= 45);
   }
   // Repeated denied requests do not touch the deadline.
-  await Promise.all(Array.from({ length: 20 }, () => reserveOtpSend(recipient, 120)));
-  fakeRedis.advance(31);
-  assert.equal((await reserveOtpSend(recipient, 120)).acquired, true);
+  await Promise.all(Array.from({ length: 20 }, () => reserveOtpSend(recipient)));
+  fakeRedis.advance(46);
+  assert.equal((await reserveOtpSend(recipient)).acquired, true);
 });
 
 test("recipient budget counts completed deliveries rather than incoming requests", async () => {
   const recipient = "sms:09120000004";
-  for (let sent = 0; sent < 3; sent += 1) {
-    const reservation = await reserveOtpSend(recipient, 120);
+  for (let sent = 0; sent < OTP_POLICY.recipientShortLimit; sent += 1) {
+    const reservation = await reserveOtpSend(recipient);
     assert.equal(reservation.acquired, true);
     if (!reservation.acquired) return;
     await completeOtpSend(recipient, reservation.token, "accepted");
     // Hammering during cooldown must not consume extra delivery budget.
-    await Promise.all(Array.from({ length: 20 }, () => reserveOtpSend(recipient, 120)));
-    fakeRedis.advance(61);
+    await Promise.all(Array.from({ length: 20 }, () => reserveOtpSend(recipient)));
+    fakeRedis.advance(OTP_TIMING_SECONDS + 1);
   }
-  const limited = await reserveOtpSend(recipient, 120);
+  const limited = await reserveOtpSend(recipient);
   assert.equal(limited.acquired, false);
   if (!limited.acquired) assert.equal(limited.reason, "recipient-limit");
 });
 
-test("OTP resend reuses the same live challenge and code", async () => {
-  const first = await createOtp("09120000005");
-  assert.equal(first.createdNew, true);
-  fakeRedis.advance(61);
-  const resend = await createOtp("09120000005");
-  assert.equal(resend.createdNew, false);
-  assert.equal(resend.code, first.code);
-  assert.ok(resend.expiresIn < first.expiresIn);
+test("distributed rate-limit denials are cached locally and stop repeated Redis calls", async () => {
+  const namespace = `otp-cost-test-${Date.now()}`;
+  const identifier = "203.0.113.90";
+  const first = await consumeRateLimit({ namespace, identifier, limit: 1, windowSeconds: 120 });
+  assert.equal(first.allowed, true);
+  const second = await consumeRateLimit({ namespace, identifier, limit: 1, windowSeconds: 120 });
+  assert.equal(second.allowed, false);
+  const callsAfterRedisDenial = fakeRedis.getEvalCalls();
+
+  const repeated = await Promise.all(
+    Array.from({ length: 25 }, () => consumeRateLimit({ namespace, identifier, limit: 1, windowSeconds: 120 })),
+  );
+  assert.ok(repeated.every((item) => !item.allowed));
+  assert.equal(fakeRedis.getEvalCalls(), callsAfterRedisDenial);
 });
 
 test("request-otp sends once under a 50-request burst without globally blocking the victim", async () => {

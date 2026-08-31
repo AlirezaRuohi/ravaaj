@@ -9,7 +9,7 @@ import {
 } from "@/lib/auth/user-password-recovery";
 import { toEnglishDigits } from "@/lib/auth/phone";
 import { validateAuthIdentity } from "@/lib/auth/identity";
-import { completeOtpSend, releaseOtpSend, reserveOtpProviderCapacity, reserveOtpSend, OTP_DELIVERY_UNCERTAIN_SECONDS } from "@/lib/auth/otp";
+import { completeOtpSend, releaseOtpSend, reserveOtpProviderCapacity, reserveOtpSend, OTP_DELIVERY_UNCERTAIN_SECONDS, OTP_SEND_COOLDOWN_SECONDS } from "@/lib/auth/otp";
 import { validateUserPassword } from "@/lib/auth/user-password";
 import { accountAccessMessage } from "@/lib/auth/users";
 import { consumeLocalBurstLimit, consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
@@ -123,6 +123,7 @@ async function handlePost(request: Request) {
     return NextResponse.json({
       ok: true,
       expiresIn: result.expiresIn,
+      resendAfter: OTP_SEND_COOLDOWN_SECONDS,
       channel: result.channel,
       message: "اگر این مشخصات روی حسابی فعال باشد، کد بازیابی ارسال شد.",
       ...(result.eligible && exposeDevCode ? { devCode: result.code } : {}),
