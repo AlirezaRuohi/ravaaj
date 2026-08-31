@@ -28,9 +28,9 @@ const HAMRAHI_CTA_IMAGE = "/images/hamrahi/cta-section.webp";
 
 const ENAMAD_CODE = "CDP9g93A5qH7XuThjjSmxBtt0XbKCmUy";
 const ENAMAD_SEAL_URL =
-  `https://trustseal.enamad.ir/?id=7323139&Code=${ENAMAD_CODE}`;
+  `https://trustseal.enamad.ir/?id=774754&Code=${ENAMAD_CODE}`;
 const ENAMAD_LOGO_URL =
-  `https://trustseal.enamad.ir/logo.aspx?id=7323139&Code=${ENAMAD_CODE}`;
+  `https://trustseal.enamad.ir/logo.aspx?id=774754&Code=${ENAMAD_CODE}`;
 
 type RavajFooterProps = {
   /** نمایش یا عدم نمایش CTA پیش‌فرض معرفی محصول */
@@ -486,6 +486,9 @@ function FooterBottom() {
           alt="نماد اعتماد الکترونیکی رواج"
           width={88}
           height={88}
+          loading="lazy"
+          decoding="async"
+          fetchPriority="low"
           referrerPolicy="origin"
           {...{ code: ENAMAD_CODE }}
           className="h-[88px] w-[88px] object-contain transition-transform duration-200 group-hover:scale-[1.03]"
