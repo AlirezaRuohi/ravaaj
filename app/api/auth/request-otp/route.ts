@@ -1,21 +1,43 @@
 import { NextResponse } from "next/server";
 import crypto from "crypto";
-import {
-  blockOtpSend,
-  createOtp,
-  deleteOtp,
-  releaseOtpSend,
-  reserveOtpSend,
-} from "@/lib/auth/otp";
 import { validateAuthIdentity } from "@/lib/auth/identity";
 import { checkIdentityLoginEligibility } from "@/lib/auth/users";
 import { canExposeDevelopmentOtp, deliverOtp } from "@/lib/auth/delivery";
-import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
+import { issueOtpChallenge } from "@/lib/auth/otp-challenge";
+import {
+  consumeLocalBurstLimit,
+  consumeRateLimit,
+  getClientIp,
+  rateLimitResponse,
+} from "@/lib/security/rate-limit";
 import { isEmailLoginEnabled } from "@/lib/config/email-features";
 import { isRedisDependencyError, redisUnavailableResponse } from "@/lib/redis-errors";
 
+function dependencyResponse(message: string, retryAfter?: number) {
+  return NextResponse.json(
+    { ok: false, message, ...(retryAfter ? { retryAfter } : {}) },
+    {
+      status: 503,
+      headers: retryAfter ? { "Retry-After": String(retryAfter) } : undefined,
+    },
+  );
+}
+
 export async function POST(request: Request) {
   try {
+    const ip = getClientIp(request);
+
+    // Cheap per-instance shield first: a 50-request burst should not become 50
+    // Redis commands on the same warm function. Authoritative distributed
+    // limits still run below and Edge/WAF remains the outer production layer.
+    const localBurst = consumeLocalBurstLimit({
+      namespace: "otp-request-edge-burst",
+      identifier: ip,
+      limit: 8,
+      windowSeconds: 10,
+    });
+    if (!localBurst.allowed) return rateLimitResponse(localBurst.retryAfter);
+
     const body = await request.json();
     const rawIdentifier = body.identifier ?? body.email ?? body.phone;
     const result = validateAuthIdentity(rawIdentifier, body.channel);
@@ -31,125 +53,94 @@ export async function POST(request: Request) {
       );
     }
 
-    // متن خطا باید همان کانالی را بگوید که کاربر انتخاب کرده؛
-    // وگرنه کاربر ایمیلی پیام مربوط به شماره می‌گیرد.
     const identityLabel = result.channel === "email" ? "ایمیل" : "شماره";
 
-    // Evaluate this before taking the distributed reservation so an unusual
-    // runtime/configuration failure cannot strand a reservation until TTL.
-    const exposeDevCode = canExposeDevelopmentOtp();
-    const reservation = await reserveOtpSend(result.identifier);
-    if (!reservation.acquired) {
-      if (reservation.reason === "blocked") {
-        // reserveOtpSend already renewed the deny window atomically while it
-        // checked the block, so there is no expiry gap before this response.
-        return rateLimitResponse(reservation.retryAfter, `درخواست‌های این ${identityLabel} موقتاً مسدود شده است. کمی بعد دوباره تلاش کن.`);
-      }
+    // Distributed IP limit MUST run before any recipient reservation/cooldown.
+    // A blocked attacker therefore cannot refresh or mutate victim state.
+    const ipLimit = await consumeRateLimit({
+      namespace: "otp-request-ip",
+      identifier: ip,
+      limit: 12,
+      windowSeconds: 15 * 60,
+    });
+    if (!ipLimit.allowed) return rateLimitResponse(ipLimit.retryAfter);
 
-      const burstLimit = await consumeRateLimit({
-        namespace: "otp-request-cooldown-abuse",
-        identifier: result.identifier,
-        limit: 3,
-        windowSeconds: 60,
-      });
-      const retryAfter = !burstLimit.allowed
-        ? await blockOtpSend(result.identifier)
-        : reservation.retryAfter;
-      return rateLimitResponse(retryAfter, "ارسال کد موقتاً در حال انجام است. کمی بعد دوباره تلاش کن.");
+    // Account state is checked only after anti-abuse controls to avoid turning
+    // this endpoint into a cheap account-enumeration oracle.
+    const eligibility = await checkIdentityLoginEligibility({
+      phone: result.phone,
+      email: result.email,
+    });
+    if (!eligibility.allowed) {
+      return NextResponse.json(
+        {
+          ok: false,
+          errorCode: "ACCOUNT_BLOCKED",
+          accountStatus: eligibility.status,
+          message: eligibility.message,
+        },
+        { status: 403 },
+      );
     }
 
-    let code = "";
-    let expiresIn = 0;
-    let otpCreated = false;
-    let keepReservation = false;
+    const exposeDevCode = canExposeDevelopmentOtp();
+    const issued = await issueOtpChallenge({
+      channel: result.channel,
+      destination: result.identifier,
+      challengeIdentifier: result.identifier,
+      exposeDevelopmentCode: exposeDevCode,
+      deliver: (code) => deliverOtp(result.channel, result.identifier, code),
+    });
 
-    try {
-      // Only the reservation owner evaluates the normal request limits. Other
-      // members of the same burst are handled above, so they cannot exhaust
-      // the winner's IP/identity counters before the first OTP is delivered.
-      const ipLimit = await consumeRateLimit({
-        namespace: "otp-request-ip",
-        identifier: getClientIp(request),
-        limit: 12,
-        windowSeconds: 15 * 60,
-      });
-      // An abusive IP must not be able to globally block an arbitrary victim
-      // identity. The IP gets its own 429; only identity-specific abuse below
-      // creates the shared phone/email deny key.
-      if (!ipLimit.allowed) return rateLimitResponse(ipLimit.retryAfter);
-
-      const identityLimit = await consumeRateLimit({
-        namespace: "otp-request-identity",
-        identifier: result.identifier,
-        limit: 5,
-        windowSeconds: 15 * 60,
-      });
-      if (!identityLimit.allowed) {
-        const retryAfter = await blockOtpSend(result.identifier);
-        return rateLimitResponse(retryAfter, `درخواست‌های این ${identityLabel} زیاد بود. کمی بعد دوباره تلاش کن.`);
-      }
-
-      // حساب مسدود، حذف‌شده یا ادغام‌شده نباید کد بگیرد و بعد از وارد
-      // کردن کد رد شود؛ همین‌جا جواب روشن می‌گیرد. این بررسی بعد از
-      // محدودیت IP و هویت انجام می‌شود تا وسیله‌ای برای حدس وضعیت
-      // حساب‌ها نشود، و قبل از cooldown ۶۰ ثانیه‌ای که معنایی ندارد.
-      const eligibility = await checkIdentityLoginEligibility({
-        phone: result.phone,
-        email: result.email,
-      });
-      if (!eligibility.allowed) {
-        return NextResponse.json(
-          {
-            ok: false,
-            errorCode: "ACCOUNT_BLOCKED",
-            accountStatus: eligibility.status,
-            message: eligibility.message,
-          },
-          { status: 403 },
+    if (!issued.ok) {
+      if (issued.reason === "provider-circuit") {
+        console.warn("OTP provider circuit breaker is open", { channel: result.channel });
+        return dependencyResponse(
+          "ارسال کد موقتاً به دلیل حجم بالای درخواست‌ها متوقف شده است. کمی بعد دوباره تلاش کن.",
+          issued.retryAfter,
         );
       }
-
-      const cooldown = await consumeRateLimit({
-        namespace: "otp-request-cooldown",
-        identifier: result.identifier,
-        limit: 1,
-        windowSeconds: 60,
-      });
-      if (!cooldown.allowed) {
-        const burstLimit = await consumeRateLimit({
-          namespace: "otp-request-cooldown-abuse",
-          identifier: result.identifier,
-          limit: 3,
-          windowSeconds: 60,
-        });
-        const retryAfter = !burstLimit.allowed
-          ? await blockOtpSend(result.identifier)
-          : cooldown.retryAfter;
-        return rateLimitResponse(retryAfter, "برای ارسال دوباره کد، یک دقیقه صبر کن.");
+      if (issued.reason === "delivery-failed") {
+        return dependencyResponse("ارسال کد انجام نشد. لطفاً کمی بعد دوباره تلاش کن.");
       }
-
-      const created = await createOtp(result.identifier);
-      code = created.code;
-      expiresIn = created.expiresIn;
-      otpCreated = true;
-      if (!exposeDevCode) await deliverOtp(result.channel, result.identifier, code);
-      keepReservation = true;
-    } catch (error) {
-      if (otpCreated) await deleteOtp(result.identifier);
-      console.error("OTP delivery failed", error instanceof Error ? error.message : "unknown error");
-      return NextResponse.json(
-        { ok: false, message: "ارسال کد انجام نشد. لطفاً کمی بعد دوباره تلاش کن." },
-        { status: 503 }
+      if (issued.reason === "delivery-uncertain") {
+        return dependencyResponse(
+          "وضعیت ارسال کد قبلی هنوز قطعی نیست. ممکن است پیامک در راه باشد؛ کمی صبر کن و دوباره درخواست نده.",
+          issued.retryAfter,
+        );
+      }
+      if (issued.reason === "recipient-limit") {
+        return rateLimitResponse(
+          issued.retryAfter ?? 60,
+          `تعداد کدهای ارسال‌شده به این ${identityLabel} زیاد شده است. بعداً دوباره تلاش کن.`,
+        );
+      }
+      if (issued.reason === "delivery-unknown") {
+        return rateLimitResponse(
+          issued.retryAfter ?? 60,
+          "وضعیت ارسال قبلی هنوز مشخص نیست. ممکن است کد در راه باشد؛ کمی صبر کن.",
+        );
+      }
+      if (issued.reason === "cooldown") {
+        return rateLimitResponse(issued.retryAfter ?? 60, "برای ارسال دوباره کد، کمی صبر کن.");
+      }
+      if (issued.reason === "blocked") {
+        return rateLimitResponse(
+          issued.retryAfter ?? 60,
+          `درخواست‌های این ${identityLabel} موقتاً مسدود شده است. کمی بعد دوباره تلاش کن.`,
+        );
+      }
+      return rateLimitResponse(
+        issued.retryAfter ?? 10,
+        "ارسال کد قبلی هنوز در حال انجام است. چند لحظه دیگر دوباره بررسی کن.",
       );
-    } finally {
-      if (!keepReservation) await releaseOtpSend(result.identifier, reservation.token);
     }
 
     return NextResponse.json({
       ok: true,
       requestId: crypto.randomUUID(),
-      expiresIn,
-      ...(exposeDevCode ? { devCode: code } : {}),
+      expiresIn: issued.expiresIn,
+      ...(exposeDevCode ? { devCode: issued.code } : {}),
       channel: result.channel,
       message: result.channel === "email" ? "کد تایید ایمیل شد." : "کد تایید پیامک شد.",
     });
@@ -164,7 +155,7 @@ export async function POST(request: Request) {
     console.error("OTP request failed", error instanceof Error ? error.message : "unknown error");
     return NextResponse.json(
       { ok: false, message: "مشکلی پیش آمد. لطفاً دوباره تلاش کن." },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

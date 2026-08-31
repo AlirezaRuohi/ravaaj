@@ -5,8 +5,9 @@ import { prisma } from "@/lib/db/prisma";
 import { getCurrentUser } from "@/lib/auth/session";
 import { validatePhone } from "@/lib/auth/phone";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
-import { createOtp, deleteOtp, verifyOtp } from "@/lib/auth/otp";
+import { verifyOtp } from "@/lib/auth/otp";
 import { deliverOtp } from "@/lib/auth/delivery";
+import { issueOtpChallenge } from "@/lib/auth/otp-challenge";
 import { createGuestReminderCancelToken, verifyGuestReminderCancelToken } from "@/lib/communications/launch-reminder-token";
 
 export const dynamic = "force-dynamic";
@@ -74,19 +75,28 @@ export async function POST(req: Request) {
   const phoneIsVerified = Boolean(user?.phone === phone && user.phoneVerifiedAt);
   const action = String(body.action ?? "request");
   if (!phoneIsVerified) {
-    const phoneLimit = await consumeRateLimit({ namespace: "launch-reminder-phone", identifier: phone, limit: 4, windowSeconds: 15 * 60 });
-    if (!phoneLimit.allowed) return rateLimitResponse(phoneLimit.retryAfter);
     const identity = reminderOtpIdentity(launchKey, phone);
     if (action === "request") {
-      const { code, expiresIn } = await createOtp(identity);
-      try {
-        await deliverOtp("sms", phone, code);
-      } catch (error) {
-        await deleteOtp(identity);
-        console.error("Launch reminder OTP delivery failed", error instanceof Error ? error.message : "unknown");
-        return NextResponse.json({ message: "ارسال پیامک تأیید انجام نشد؛ کمی بعد دوباره تلاش کن." }, { status: 503 });
+      const issued = await issueOtpChallenge({
+        channel: "sms",
+        destination: phone,
+        challengeIdentifier: identity,
+        exposeDevelopmentCode: false,
+        deliver: (code) => deliverOtp("sms", phone, code),
+      });
+      if (!issued.ok) {
+        if (issued.reason === "delivery-failed") {
+          return NextResponse.json({ message: "ارسال پیامک تأیید انجام نشد؛ کمی بعد دوباره تلاش کن." }, { status: 503 });
+        }
+        if (issued.reason === "provider-circuit" || issued.reason === "delivery-uncertain") {
+          return NextResponse.json(
+            { message: "ارسال پیامک موقتاً در دسترس نیست؛ کمی بعد دوباره تلاش کن.", retryAfter: issued.retryAfter },
+            { status: 503, headers: issued.retryAfter ? { "Retry-After": String(issued.retryAfter) } : undefined },
+          );
+        }
+        return rateLimitResponse(issued.retryAfter ?? 60, "برای ارسال دوباره کد کمی صبر کن.");
       }
-      return NextResponse.json({ ok: true, requiresVerification: true, expiresIn, message: "کد تأیید برایت پیامک شد." });
+      return NextResponse.json({ ok: true, requiresVerification: true, expiresIn: issued.expiresIn, message: "کد تأیید برایت پیامک شد." });
     }
     if (action !== "verify") return NextResponse.json({ message: "عملیات تأیید معتبر نیست." }, { status: 400 });
     const code = String(body.code ?? "").replace(/\D/g, "").slice(0, 5);

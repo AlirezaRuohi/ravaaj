@@ -1,11 +1,11 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth/session";
-import { createOtp, deleteOtp } from "@/lib/auth/otp";
 import {
   canExposeDevelopmentOtp,
   deliverAccountEmailVerification,
 } from "@/lib/auth/delivery";
+import { issueOtpChallenge } from "@/lib/auth/otp-challenge";
 import {
   consumeRateLimit,
   getClientIp,
@@ -97,32 +97,49 @@ export async function POST(request: Request) {
     return rateLimitResponse(identityLimit.retryAfter);
 
   const identity = otpIdentity(userId, email);
-  const { code, expiresIn } = await createOtp(identity);
   const exposeDevCode = canExposeDevelopmentOtp();
-  try {
-    if (!exposeDevCode) await deliverAccountEmailVerification(email, code, expiresIn);
-  } catch (error) {
-    await deleteOtp(identity);
-    console.error(
-      "Email link OTP delivery failed",
-      error instanceof Error ? error.message : error,
-    );
-    return NextResponse.json(
-      {
-        title: "کد ارسال نشد",
-        message: "در ارسال ایمیل مشکلی پیش آمد.",
-        suggestion: "کمی بعد دوباره تلاش کن.",
-        errorCode: "EMAIL_DELIVERY_FAILED",
-      },
-      { status: 503 },
-    );
+  const issued = await issueOtpChallenge({
+    channel: "email",
+    destination: email,
+    challengeIdentifier: identity,
+    exposeDevelopmentCode: exposeDevCode,
+    deliver: (code, expiresIn) => deliverAccountEmailVerification(email, code, expiresIn),
+  });
+
+  if (!issued.ok) {
+    if (issued.reason === "provider-circuit" || issued.reason === "delivery-uncertain") {
+      return NextResponse.json(
+        {
+          title: "ارسال موقتاً متوقف است",
+          message: issued.reason === "delivery-uncertain"
+            ? "وضعیت ارسال قبلی هنوز قطعی نیست؛ ممکن است ایمیل در راه باشد."
+            : "به دلیل حجم بالای درخواست‌ها، ارسال کد موقتاً متوقف شده است.",
+          suggestion: "کمی صبر کن و دوباره درخواست نده.",
+          errorCode: "EMAIL_DELIVERY_TEMPORARILY_UNAVAILABLE",
+          retryAfter: issued.retryAfter,
+        },
+        { status: 503, headers: issued.retryAfter ? { "Retry-After": String(issued.retryAfter) } : undefined },
+      );
+    }
+    if (issued.reason === "delivery-failed") {
+      return NextResponse.json(
+        {
+          title: "کد ارسال نشد",
+          message: "در ارسال ایمیل مشکلی پیش آمد.",
+          suggestion: "کمی بعد دوباره تلاش کن.",
+          errorCode: "EMAIL_DELIVERY_FAILED",
+        },
+        { status: 503 },
+      );
+    }
+    return rateLimitResponse(issued.retryAfter ?? 60, "برای ارسال دوباره کد کمی صبر کن.");
   }
 
   return NextResponse.json({
     ok: true,
     requestId: crypto.randomUUID(),
-    expiresIn,
-    ...(exposeDevCode ? { devCode: code } : {}),
+    expiresIn: issued.expiresIn,
+    ...(exposeDevCode ? { devCode: issued.code } : {}),
     message: "کد تأیید به ایمیل ارسال شد.",
   });
 }

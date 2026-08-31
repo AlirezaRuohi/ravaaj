@@ -1,8 +1,8 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth/session";
-import { createOtp, deleteOtp } from "@/lib/auth/otp";
 import { canExposeDevelopmentOtp, deliverOtp } from "@/lib/auth/delivery";
+import { issueOtpChallenge } from "@/lib/auth/otp-challenge";
 import { validatePhone } from "@/lib/auth/phone";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
 import { prisma } from "@/lib/db/prisma";
@@ -30,21 +30,33 @@ export async function POST(request: Request) {
   if (!accountLimit.allowed) return rateLimitResponse(accountLimit.retryAfter);
 
   const identity = otpIdentity(userId, phone);
-  const { code, expiresIn } = await createOtp(identity);
   const exposeDevCode = canExposeDevelopmentOtp();
-  try {
-    if (!exposeDevCode) await deliverOtp("sms", phone, code);
-  } catch (error) {
-    await deleteOtp(identity);
-    console.error("Phone link OTP delivery failed", error instanceof Error ? error.message : error);
-    return NextResponse.json({ message: "ارسال کد پیامک انجام نشد." }, { status: 503 });
+  const issued = await issueOtpChallenge({
+    channel: "sms",
+    destination: phone,
+    challengeIdentifier: identity,
+    exposeDevelopmentCode: exposeDevCode,
+    deliver: (code) => deliverOtp("sms", phone, code),
+  });
+
+  if (!issued.ok) {
+    if (issued.reason === "delivery-failed") {
+      return NextResponse.json({ message: "ارسال کد پیامک انجام نشد." }, { status: 503 });
+    }
+    if (issued.reason === "provider-circuit" || issued.reason === "delivery-uncertain") {
+      return NextResponse.json(
+        { message: "ارسال پیامک موقتاً در دسترس نیست. کمی بعد دوباره تلاش کن.", retryAfter: issued.retryAfter },
+        { status: 503, headers: issued.retryAfter ? { "Retry-After": String(issued.retryAfter) } : undefined },
+      );
+    }
+    return rateLimitResponse(issued.retryAfter ?? 60, "برای ارسال دوباره کد کمی صبر کن.");
   }
 
   return NextResponse.json({
     ok: true,
     requestId: crypto.randomUUID(),
-    expiresIn,
-    ...(exposeDevCode ? { devCode: code } : {}),
+    expiresIn: issued.expiresIn,
+    ...(exposeDevCode ? { devCode: issued.code } : {}),
     message: "کد تأیید به شماره موبایل ارسال شد.",
   });
 }

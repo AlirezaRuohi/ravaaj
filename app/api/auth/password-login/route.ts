@@ -2,15 +2,18 @@ import { NextResponse } from "next/server";
 import { authenticateUserPassword } from "@/lib/auth/user-password";
 import { UserAccessBlockedError } from "@/lib/auth/users";
 import { createSession } from "@/lib/auth/session";
-import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
+import { consumeLocalBurstLimit, consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
 import { dbCreateNotification } from "@/lib/data/notifications";
 import { isRedisDependencyError, redisUnavailableResponse } from "@/lib/redis-errors";
 
 export async function POST(request: Request) {
   try {
+    const ip = getClientIp(request);
+    const localBurst = consumeLocalBurstLimit({ namespace: "password-login-burst", identifier: ip, limit: 12, windowSeconds: 10 });
+    if (!localBurst.allowed) return rateLimitResponse(localBurst.retryAfter);
+
     const body = await request.json().catch(() => ({}));
     const identifier = String(body.identifier ?? body.email ?? body.phone ?? "").trim().toLowerCase();
-    const ip = getClientIp(request);
 
     const [ipLimit, identityLimit] = await Promise.all([
       consumeRateLimit({ namespace: "password-login-ip", identifier: ip, limit: 30, windowSeconds: 15 * 60 }),

@@ -56,6 +56,66 @@ export async function consumeRateLimit({
   };
 }
 
+
+type LocalBurstOptions = {
+  namespace: string;
+  identifier: string;
+  limit: number;
+  windowSeconds: number;
+};
+
+type LocalBurstEntry = { count: number; resetAt: number };
+
+const globalForLocalBurst = globalThis as unknown as {
+  rawagLocalBurstLimits?: Map<string, LocalBurstEntry>;
+};
+
+const localBurstLimits = globalForLocalBurst.rawagLocalBurstLimits ?? new Map<string, LocalBurstEntry>();
+if (!globalForLocalBurst.rawagLocalBurstLimits) globalForLocalBurst.rawagLocalBurstLimits = localBurstLimits;
+
+/**
+ * Zero-network burst shield. This is deliberately only a first line of defense:
+ * serverless instances do not share memory, so authoritative limits still live
+ * in Redis/Edge WAF. Its purpose is to make a same-instance burst cheap instead
+ * of turning every rejected request into a Redis command.
+ */
+export function consumeLocalBurstLimit({
+  namespace,
+  identifier,
+  limit,
+  windowSeconds,
+}: LocalBurstOptions): RateLimitResult {
+  const now = Date.now();
+  const windowMs = Math.max(1, Math.floor(windowSeconds)) * 1000;
+  const key = `${namespace}:${safeKeyPart(identifier)}`;
+  const current = localBurstLimits.get(key);
+  const entry = !current || current.resetAt <= now
+    ? { count: 0, resetAt: now + windowMs }
+    : current;
+  entry.count += 1;
+  localBurstLimits.set(key, entry);
+
+  // Bound per-instance memory under high-cardinality bot traffic. Expired keys
+  // are removed first; if still oversized, discard oldest insertion entries.
+  if (localBurstLimits.size > 10_000) {
+    for (const [candidate, value] of localBurstLimits) {
+      if (value.resetAt <= now) localBurstLimits.delete(candidate);
+    }
+    while (localBurstLimits.size > 10_000) {
+      const oldest = localBurstLimits.keys().next().value as string | undefined;
+      if (!oldest) break;
+      localBurstLimits.delete(oldest);
+    }
+  }
+
+  const retryAfter = Math.max(1, Math.ceil((entry.resetAt - now) / 1000));
+  return {
+    allowed: entry.count <= limit,
+    remaining: Math.max(0, limit - entry.count),
+    retryAfter,
+  };
+}
+
 export function rateLimitResponse(retryAfter: number, message = "تعداد درخواست‌ها زیاد است. کمی بعد دوباره تلاش کن.") {
   return Response.json(
     { ok: false, message, retryAfter },

@@ -40,6 +40,15 @@ function hashCode(identifier: string, code: string) {
   return crypto.createHmac("sha256", sessionSigningSecret()).update(`${identifier}:${code}`).digest("hex");
 }
 
+function deriveRecoveryCode(identifier: string, challengeId: string) {
+  const digest = crypto
+    .createHmac("sha256", sessionSigningSecret())
+    .update(`password-recovery:${identifier}:${challengeId}`)
+    .digest("hex");
+  const value = Number.parseInt(digest.slice(0, 12), 16) % 900_000;
+  return String(100_000 + value);
+}
+
 export async function createUserPasswordRecovery(identifier: unknown, channel?: unknown) {
   const identity = validateAuthIdentity(identifier, channel);
   if (!identity.ok) return identity;
@@ -58,14 +67,43 @@ export async function createUserPasswordRecovery(identifier: unknown, channel?: 
   const eligible = Boolean(user) && !blocked;
   // وضعیت حساب برمی‌گردد تا مسیر بازیابی هم مثل ورود، جای سکوت جواب بدهد.
   const accountStatus = user ? (user.mergedIntoUserId ? "merged" : user.status) : null;
-  const code = String(crypto.randomInt(100000, 1000000));
+  let code = String(crypto.randomInt(100000, 1000000));
+  let expiresIn = TTL_SECONDS;
+  let createdNew = false;
+
   if (eligible && user) {
-    await redis.set(
+    const proposedChallengeId = crypto.randomBytes(24).toString("hex");
+    const proposedCode = deriveRecoveryCode(identity.identifier, proposedChallengeId);
+    const result = await redis.eval(
+      `
+        local raw = redis.call('GET', KEYS[1])
+        if raw then
+          local ok, data = pcall(cjson.decode, raw)
+          if ok and data.challengeId and data.userId == ARGV[1] then
+            local ttl = redis.call('TTL', KEYS[1])
+            if ttl < 1 then ttl = 1 end
+            return {0, data.challengeId, ttl}
+          end
+        end
+        redis.call('SET', KEYS[1], cjson.encode({
+          userId = ARGV[1],
+          challengeId = ARGV[2],
+          codeHash = ARGV[3],
+          attempts = 0
+        }), 'EX', ARGV[4])
+        return {1, ARGV[2], tonumber(ARGV[4])}
+      `,
+      1,
       recoveryKey(identity.identifier),
-      JSON.stringify({ userId: user.id, codeHash: hashCode(identity.identifier, code), attempts: 0 }),
-      "EX",
+      user.id,
+      proposedChallengeId,
+      hashCode(identity.identifier, proposedCode),
       TTL_SECONDS,
-    );
+    ) as [number | string, string, number | string];
+    createdNew = Number(result?.[0] ?? 0) === 1;
+    const challengeId = String(result?.[1] || proposedChallengeId);
+    expiresIn = Math.max(1, Number(result?.[2] ?? TTL_SECONDS));
+    code = deriveRecoveryCode(identity.identifier, challengeId);
   }
 
   return {
@@ -76,7 +114,8 @@ export async function createUserPasswordRecovery(identifier: unknown, channel?: 
     identifier: identity.identifier,
     channel: identity.channel as AuthChannel,
     code,
-    expiresIn: TTL_SECONDS,
+    expiresIn,
+    createdNew,
   };
 }
 

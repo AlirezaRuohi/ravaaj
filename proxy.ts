@@ -17,6 +17,52 @@ const USER_COOKIE = "ravaj_session";
 const ADMIN_COOKIE = "ravaj_admin_session";
 const CONCEALED_NOT_FOUND_PATH = "/__concealed-not-found";
 
+
+type ProxyBurstEntry = { count: number; resetAt: number };
+const proxyBurstState = new Map<string, ProxyBurstEntry>();
+const SENSITIVE_AUTH_BURST_LIMITS = new Map<string, { limit: number; windowMs: number }>([
+  ["/api/auth/request-otp", { limit: 12, windowMs: 10_000 }],
+  ["/api/auth/verify-otp", { limit: 20, windowMs: 10_000 }],
+  ["/api/auth/password-login", { limit: 16, windowMs: 10_000 }],
+  ["/api/auth/password-recovery", { limit: 12, windowMs: 10_000 }],
+  ["/api/launch-reminders", { limit: 12, windowMs: 10_000 }],
+]);
+
+function proxyClientIp(request: NextRequest) {
+  return request.headers.get("x-forwarded-for")?.split(",")[0]?.trim()
+    || request.headers.get("x-real-ip")?.trim()
+    || "unknown";
+}
+
+function consumeProxyBurst(pathname: string, request: NextRequest) {
+  const policy = SENSITIVE_AUTH_BURST_LIMITS.get(pathname);
+  if (!policy || request.method !== "POST") return null;
+  const now = Date.now();
+  const key = `${pathname}:${proxyClientIp(request)}`;
+  const current = proxyBurstState.get(key);
+  const entry = !current || current.resetAt <= now
+    ? { count: 0, resetAt: now + policy.windowMs }
+    : current;
+  entry.count += 1;
+  proxyBurstState.set(key, entry);
+
+  if (proxyBurstState.size > 5_000) {
+    for (const [candidate, value] of proxyBurstState) {
+      if (value.resetAt <= now) proxyBurstState.delete(candidate);
+    }
+    // High-cardinality botnets can keep all entries live. Keep this defensive
+    // cache bounded so the protection itself cannot become a memory DoS vector.
+    while (proxyBurstState.size > 5_000) {
+      const oldestKey = proxyBurstState.keys().next().value as string | undefined;
+      if (!oldestKey) break;
+      proxyBurstState.delete(oldestKey);
+    }
+  }
+
+  if (entry.count <= policy.limit) return null;
+  return Math.max(1, Math.ceil((entry.resetAt - now) / 1000));
+}
+
 function contentSecurityPolicy(nonce: string) {
   const production = process.env.NODE_ENV === "production";
   return [
@@ -77,6 +123,14 @@ export function proxy(request: NextRequest) {
   };
 
   if (normalizedPath === CONCEALED_NOT_FOUND_PATH) return pass();
+
+  const proxyRetryAfter = consumeProxyBurst(normalizedPath, request);
+  if (proxyRetryAfter) {
+    return finalize(NextResponse.json(
+      { ok: false, message: "تعداد درخواست‌ها زیاد است. کمی بعد دوباره تلاش کن.", retryAfter: proxyRetryAfter },
+      { status: 429, headers: { "Retry-After": String(proxyRetryAfter), "Cache-Control": "no-store" } },
+    ));
+  }
 
   // Force the configured admin entry GET request to render the login page.
   // This prevents accidental rewrites to the session API when the public gate
@@ -149,5 +203,10 @@ export const config = {
     "/((?!api|_next/static|_next/image|sitemap.xml|robots.txt|74277773\\.txt|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
     "/api/system/admin-session",
     "/api/admin/auth/login",
+    "/api/auth/request-otp",
+    "/api/auth/verify-otp",
+    "/api/auth/password-login",
+    "/api/auth/password-recovery",
+    "/api/launch-reminders",
   ],
 };

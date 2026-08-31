@@ -3,32 +3,60 @@ import { getSmsIrConfig } from "@/lib/communications/sms-ir-config";
 
 const SMS_IR_VERIFY_URL = "https://api.sms.ir/v1/send/verify";
 
-function deliveryError(message: string) {
-  const error = new Error(message);
-  error.name = "OtpDeliveryError";
-  return error;
+export type OtpDeliveryFailureKind = "configuration" | "rejected" | "unknown";
+
+export class OtpDeliveryError extends Error {
+  readonly kind: OtpDeliveryFailureKind;
+
+  constructor(kind: OtpDeliveryFailureKind, message: string, options?: { cause?: unknown }) {
+    super(message, options);
+    this.name = "OtpDeliveryError";
+    this.kind = kind;
+  }
+}
+
+export function isOtpDeliveryError(error: unknown): error is OtpDeliveryError {
+  return error instanceof OtpDeliveryError;
+}
+
+function deliveryError(kind: OtpDeliveryFailureKind, message: string, cause?: unknown) {
+  return new OtpDeliveryError(kind, message, cause === undefined ? undefined : { cause });
+}
+
+function unknownTransportFailure(error: unknown) {
+  if (isOtpDeliveryError(error)) return error;
+  const message = error instanceof Error ? error.message : "خطای ارتباط با سرویس ارسال";
+  return deliveryError("unknown", message, error);
 }
 
 async function sendSmsOtp(phone: string, code: string) {
   const { apiKey, templateId, codeParameter } = getSmsIrConfig();
 
-  if (!apiKey) throw deliveryError("SMS_IR_API_KEY تنظیم نشده است.");
-  if (!templateId) throw deliveryError("SMS_IR_TEMPLATE_ID معتبر نیست.");
+  if (!apiKey) throw deliveryError("configuration", "SMS_IR_API_KEY تنظیم نشده است.");
+  if (!templateId) throw deliveryError("configuration", "SMS_IR_TEMPLATE_ID معتبر نیست.");
 
-  const response = await fetch(SMS_IR_VERIFY_URL, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Accept: "application/json",
-      "x-api-key": apiKey,
-    },
-    body: JSON.stringify({
-      mobile: phone,
-      templateId,
-      parameters: [{ name: codeParameter, value: code }],
-    }),
-    signal: AbortSignal.timeout(10_000),
-  });
+  let response: Response;
+  try {
+    response = await fetch(SMS_IR_VERIFY_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+        "x-api-key": apiKey,
+      },
+      body: JSON.stringify({
+        mobile: phone,
+        templateId,
+        parameters: [{ name: codeParameter, value: code }],
+      }),
+      signal: AbortSignal.timeout(10_000),
+    });
+  } catch (error) {
+    // A timeout/network failure does NOT prove that SMS.ir rejected the send.
+    // The provider may already have accepted the message. Callers must put the
+    // recipient into a short uncertainty window instead of retrying immediately.
+    throw unknownTransportFailure(error);
+  }
 
   const payload = (await response.json().catch(() => null)) as
     | { status?: number; message?: string }
@@ -39,7 +67,10 @@ async function sendSmsOtp(phone: string, code: string) {
       providerStatus: payload?.status,
       providerMessage: payload?.message,
     });
-    throw deliveryError(payload?.message || "ارسال پیامک از سمت سرویس‌دهنده ناموفق بود.");
+    // 5xx responses are treated conservatively: the provider may have accepted
+    // the request before failing to return a reliable acknowledgement.
+    const kind: OtpDeliveryFailureKind = response.status >= 500 ? "unknown" : "rejected";
+    throw deliveryError(kind, payload?.message || "ارسال پیامک از سمت سرویس‌دهنده ناموفق بود.");
   }
 }
 
@@ -213,8 +244,8 @@ async function sendEmailOtp(
     : process.env.NODE_ENV === "production"
       ? ""
       : "رواج <login@rawag.ir>";
-  if (!apiKey) throw deliveryError("RESEND_API_KEY تنظیم نشده است.");
-  if (!from) throw deliveryError("EMAIL_OTP_FROM در محیط Production تنظیم نشده است.");
+  if (!apiKey) throw deliveryError("configuration", "RESEND_API_KEY تنظیم نشده است.");
+  if (!from) throw deliveryError("configuration", "EMAIL_OTP_FROM در محیط Production تنظیم نشده است.");
 
   const purpose: EmailOtpPurpose = options?.admin
     ? "admin"
@@ -225,25 +256,31 @@ async function sendEmailOtp(
     validFor: formatEmailOtpValidity(options?.expiresInSeconds, options?.validFor),
   });
 
-  const response = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${apiKey}`,
-    },
-    body: JSON.stringify({
-      from,
-      to: [email],
-      subject: content.subject,
-      text: content.text,
-      html: content.html,
-    }),
-    signal: AbortSignal.timeout(10_000),
-  });
+  let response: Response;
+  try {
+    response = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        from,
+        to: [email],
+        subject: content.subject,
+        text: content.text,
+        html: content.html,
+      }),
+      signal: AbortSignal.timeout(10_000),
+    });
+  } catch (error) {
+    throw unknownTransportFailure(error);
+  }
 
   if (!response.ok) {
     const payload = (await response.json().catch(() => null)) as { message?: string } | null;
-    throw deliveryError(payload?.message || "ارسال ایمیل از سمت سرویس‌دهنده ناموفق بود.");
+    const kind: OtpDeliveryFailureKind = response.status >= 500 ? "unknown" : "rejected";
+    throw deliveryError(kind, payload?.message || "ارسال ایمیل از سمت سرویس‌دهنده ناموفق بود.");
   }
 }
 

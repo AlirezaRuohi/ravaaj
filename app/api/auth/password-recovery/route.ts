@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { canExposeDevelopmentOtp, deliverUserPasswordRecoveryCode } from "@/lib/auth/delivery";
+import { canExposeDevelopmentOtp, deliverUserPasswordRecoveryCode, isOtpDeliveryError } from "@/lib/auth/delivery";
 import {
   createUserPasswordRecovery,
   deleteUserPasswordRecovery,
@@ -8,9 +8,12 @@ import {
   verifyUserPasswordRecovery,
 } from "@/lib/auth/user-password-recovery";
 import { toEnglishDigits } from "@/lib/auth/phone";
+import { validateAuthIdentity } from "@/lib/auth/identity";
+import { completeOtpSend, releaseOtpSend, reserveOtpProviderCapacity, reserveOtpSend, OTP_DELIVERY_UNCERTAIN_SECONDS } from "@/lib/auth/otp";
 import { validateUserPassword } from "@/lib/auth/user-password";
 import { accountAccessMessage } from "@/lib/auth/users";
-import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
+import { consumeLocalBurstLimit, consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
+import { isRedisDependencyError, redisUnavailableResponse } from "@/lib/redis-errors";
 
 const requestSchema = z.object({
   action: z.literal("request"),
@@ -27,23 +30,45 @@ const resetSchema = z.object({
   confirmPassword: z.string().min(1).max(256),
 });
 
-export async function POST(request: Request) {
+async function handlePost(request: Request) {
   const ip = getClientIp(request);
+  const localBurst = consumeLocalBurstLimit({
+    namespace: "password-recovery-burst",
+    identifier: ip,
+    limit: 10,
+    windowSeconds: 10,
+  });
+  if (!localBurst.allowed) return rateLimitResponse(localBurst.retryAfter);
+
   const body = await request.json().catch(() => ({}));
   const requestBody = requestSchema.safeParse(body);
 
   if (requestBody.success) {
+    const normalized = validateAuthIdentity(requestBody.data.identifier, requestBody.data.channel);
+    if (!normalized.ok) return NextResponse.json({ message: normalized.message }, { status: 400 });
+
     const ipLimit = await consumeRateLimit({ namespace: "user-password-recovery-ip", identifier: ip, limit: 10, windowSeconds: 15 * 60 });
     if (!ipLimit.allowed) return rateLimitResponse(ipLimit.retryAfter);
-    const identityLabel = requestBody.data.channel === "email" ? "ایمیل" : "شماره";
-    const identityLimit = await consumeRateLimit({ namespace: "user-password-recovery-identity", identifier: requestBody.data.identifier.toLowerCase(), limit: 4, windowSeconds: 15 * 60 });
-    if (!identityLimit.allowed) return rateLimitResponse(identityLimit.retryAfter, `درخواست‌های این ${identityLabel} زیاد بود. کمی بعد دوباره تلاش کن.`);
+    const recipient = `${normalized.channel}:${normalized.identifier}`;
+    const reservation = await reserveOtpSend(recipient);
+    if (!reservation.acquired) {
+      return rateLimitResponse(
+        reservation.retryAfter,
+        reservation.reason === "delivery-unknown"
+          ? "وضعیت ارسال قبلی هنوز مشخص نیست. ممکن است کد در راه باشد؛ کمی صبر کن."
+          : "برای ارسال دوباره کد بازیابی کمی صبر کن.",
+      );
+    }
 
-    const result = await createUserPasswordRecovery(requestBody.data.identifier, requestBody.data.channel);
-    if (!result.ok) return NextResponse.json({ message: result.message }, { status: 400 });
+    const result = await createUserPasswordRecovery(normalized.identifier, normalized.channel);
+    if (!result.ok) {
+      await releaseOtpSend(recipient, reservation.token);
+      return NextResponse.json({ message: result.message }, { status: 400 });
+    }
 
-    // حساب مسدود، حذف‌شده یا ادغام‌شده نباید منتطر کدی بماند که هرگز نمی‌رسد.
+    // حساب مسدود، حذف‌شده یا ادغام‌شده نباید منتظر کدی بماند که هرگز نمی‌رسد.
     if (result.reason === "blocked" && result.accountStatus) {
+      await releaseOtpSend(recipient, reservation.token);
       return NextResponse.json(
         {
           ok: false,
@@ -55,16 +80,41 @@ export async function POST(request: Request) {
       );
     }
 
+    const exposeDevCode = canExposeDevelopmentOtp();
     if (result.eligible) {
-      try {
-        if (!canExposeDevelopmentOtp()) {
-          await deliverUserPasswordRecoveryCode(result.channel, result.identifier, result.code);
+      if (!exposeDevCode) {
+        const capacity = await reserveOtpProviderCapacity(result.channel);
+        if (!capacity.allowed) {
+          if (result.createdNew) await deleteUserPasswordRecovery(result.identifier, result.channel);
+          await releaseOtpSend(recipient, reservation.token);
+          return NextResponse.json(
+            { message: "ارسال کد بازیابی موقتاً به دلیل حجم بالای درخواست‌ها متوقف شده است.", retryAfter: capacity.retryAfter },
+            { status: 503, headers: { "Retry-After": String(capacity.retryAfter) } },
+          );
         }
-      } catch (error) {
-        console.error("User password recovery delivery failed", error instanceof Error ? error.message : "unknown error");
-        return NextResponse.json({ message: "ارسال کد بازیابی انجام نشد. کمی بعد دوباره تلاش کن." }, { status: 503 });
+
+        try {
+          await deliverUserPasswordRecoveryCode(result.channel, result.identifier, result.code);
+          await completeOtpSend(recipient, reservation.token, "accepted");
+        } catch (error) {
+          if (isOtpDeliveryError(error) && error.kind === "unknown") {
+            await completeOtpSend(recipient, reservation.token, "unknown");
+            console.warn("User password recovery delivery outcome is uncertain", { channel: result.channel });
+            return NextResponse.json(
+              { message: "وضعیت ارسال کد بازیابی هنوز قطعی نیست. ممکن است پیام در راه باشد؛ کمی صبر کن.", retryAfter: OTP_DELIVERY_UNCERTAIN_SECONDS },
+              { status: 503, headers: { "Retry-After": String(OTP_DELIVERY_UNCERTAIN_SECONDS) } },
+            );
+          }
+          if (result.createdNew) await deleteUserPasswordRecovery(result.identifier, result.channel);
+          await releaseOtpSend(recipient, reservation.token);
+          console.error("User password recovery delivery failed", error instanceof Error ? error.message : "unknown error");
+          return NextResponse.json({ message: "ارسال کد بازیابی انجام نشد. کمی بعد دوباره تلاش کن." }, { status: 503 });
+        }
+      } else {
+        await completeOtpSend(recipient, reservation.token, "accepted");
       }
     } else {
+      await releaseOtpSend(recipient, reservation.token);
       // کدی ارسال نشده؛ پاسخ برای جلوگیری از افشای حساب‌ها یکسان می‌ماند، ولی
       // دلیلش ثبت می‌شود تا گزارش «کد نیامد» قابل پیگیری باشد.
       console.warn("Password recovery request skipped", { reason: result.reason, channel: result.channel });
@@ -75,10 +125,9 @@ export async function POST(request: Request) {
       expiresIn: result.expiresIn,
       channel: result.channel,
       message: "اگر این مشخصات روی حسابی فعال باشد، کد بازیابی ارسال شد.",
-      ...(result.eligible && canExposeDevelopmentOtp() ? { devCode: result.code } : {}),
+      ...(result.eligible && exposeDevCode ? { devCode: result.code } : {}),
     });
   }
-
   const resetBody = resetSchema.safeParse(body);
   if (!resetBody.success) return NextResponse.json({ message: "اطلاعات بازیابی رمز معتبر نیست." }, { status: 400 });
   const code = toEnglishDigits(resetBody.data.code).trim();
@@ -98,4 +147,21 @@ export async function POST(request: Request) {
   await deleteUserPasswordRecovery(resetBody.data.identifier, resetBody.data.channel);
 
   return NextResponse.json({ ok: true, message: "رمز عبور با موفقیت تغییر کرد. حالا با رمز جدید وارد شو.", redirectTo: "/auth/password" });
+}
+
+
+export async function POST(request: Request) {
+  try {
+    return await handlePost(request);
+  } catch (error) {
+    if (isRedisDependencyError(error)) {
+      console.warn("Password recovery blocked by Redis dependency", error instanceof Error ? error.message : String(error));
+      return redisUnavailableResponse({
+        code: "PASSWORD_RECOVERY_STATE_STORE_UNAVAILABLE",
+        message: "بازیابی رمز موقتاً به‌دلیل اختلال سرویس احراز هویت در دسترس نیست. کمی بعد دوباره تلاش کن.",
+      });
+    }
+    console.error("Password recovery failed", error instanceof Error ? error.message : String(error));
+    return NextResponse.json({ message: "بازیابی رمز موقتاً با مشکل روبه‌رو شده است. کمی بعد دوباره تلاش کن." }, { status: 500 });
+  }
 }
