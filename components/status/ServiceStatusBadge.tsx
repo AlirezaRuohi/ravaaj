@@ -46,10 +46,13 @@ export default function ServiceStatusBadge() {
       }
     }
 
-    void load();
+    const initialTimer = window.setTimeout(() => {
+      void load();
+    }, 0);
     const timer = window.setInterval(load, 60_000);
     return () => {
       active = false;
+      window.clearTimeout(initialTimer);
       window.clearInterval(timer);
     };
   }, []);
