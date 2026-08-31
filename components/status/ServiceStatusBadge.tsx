@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { PublicSystemStatus } from "@/lib/observability/public-system-status";
+import type { PublicStatusSummary } from "@/lib/observability/public-system-status";
 
 const initial = {
   label: "وضعیت سرویس‌ها",
@@ -17,9 +17,9 @@ export default function ServiceStatusBadge() {
 
     async function load() {
       try {
-        const response = await fetch("/api/status");
+        const response = await fetch("/api/status/summary", { cache: "no-store" });
         if (!response.ok) return;
-        const data = (await response.json()) as PublicSystemStatus;
+        const data = (await response.json()) as PublicStatusSummary;
         if (!active) return;
 
         if (data.status === "operational") {
@@ -42,14 +42,15 @@ export default function ServiceStatusBadge() {
           });
         }
       } catch {
-        // Keep a neutral badge when the public status endpoint itself cannot be reached.
+        // Keep a neutral badge when the lightweight status summary cannot be reached.
       }
     }
 
     const initialTimer = window.setTimeout(() => {
       void load();
     }, 0);
-    const timer = window.setInterval(load, 60_000);
+    const timer = window.setInterval(load, 5 * 60_000);
+
     return () => {
       active = false;
       window.clearTimeout(initialTimer);
@@ -60,7 +61,7 @@ export default function ServiceStatusBadge() {
   return (
     <a
       href="/status"
-      className={`inline-flex h-10 items-center gap-2 rounded-2xl border px-3 text-[12px] font-black no-underline transition hover:-translate-y-0.5 ${view.wrapper}`}
+      className={`inline-flex h-10 cursor-pointer items-center gap-2 rounded-2xl border px-3 text-[12px] font-black no-underline transition hover:-translate-y-0.5 ${view.wrapper}`}
       aria-label={`مشاهده وضعیت سرویس‌های رواج؛ ${view.label}`}
     >
       <span className={`h-2 w-2 rounded-full ${view.dot}`} />

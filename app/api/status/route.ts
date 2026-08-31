@@ -9,7 +9,9 @@ export async function GET() {
   return NextResponse.json(status, {
     status: 200,
     headers: {
-      "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",
+      // The expensive probes are cached inside getPublicSystemStatus. Do not let
+      // a CDN stale-while-revalidate layer keep checkedAt frozen for minutes.
+      "Cache-Control": "private, no-store, max-age=0",
       "X-Robots-Tag": "noindex",
     },
   });

@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { list } from "@vercel/blob";
 import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/db/prisma";
@@ -7,6 +8,12 @@ import { publicBlobCommandOptions } from "@/lib/media/blob-config";
 import { IMPLEMENTED_PAYMENT_GATEWAY_PROVIDERS } from "@/lib/payments/gateways";
 
 export type PublicServiceStatus = "operational" | "degraded" | "outage" | "maintenance";
+export type PublicHistoryStatus = PublicServiceStatus | "unknown";
+
+export type PublicStatusHistoryPoint = {
+  at: string;
+  status: PublicHistoryStatus;
+};
 
 export type PublicStatusService = {
   id: string;
@@ -15,6 +22,7 @@ export type PublicStatusService = {
   status: PublicServiceStatus;
   latencyMs: number | null;
   detail: string;
+  history: PublicStatusHistoryPoint[];
 };
 
 export type PublicSystemStatus = {
@@ -25,13 +33,31 @@ export type PublicSystemStatus = {
   services: PublicStatusService[];
   checkedAt: string;
   responseTimeMs: number;
+  historyWindowHours: number;
 };
+
+export type PublicStatusSummary = Pick<PublicSystemStatus, "ok" | "status" | "headline" | "summary" | "checkedAt">;
 
 type ProbeResult<T = unknown> = {
   ok: boolean;
   latencyMs: number | null;
   value?: T;
 };
+
+type SnapshotRow = {
+  bucketStart: Date;
+  checkedAt: Date;
+  overallStatus: string;
+  services: Prisma.JsonValue;
+};
+
+const SNAPSHOT_BUCKET_MS = 5 * 60_000;
+const HISTORY_INTERVAL_MS = 15 * 60_000;
+const HISTORY_SEGMENTS = 96;
+const HISTORY_WINDOW_HOURS = 24;
+const SUMMARY_FRESH_MS = 5 * 60_000;
+const SERVICE_STATUSES = new Set<PublicServiceStatus>(["operational", "degraded", "outage", "maintenance"]);
+const OVERALL_STATUSES = new Set<PublicSystemStatus["status"]>(["operational", "degraded", "major_outage"]);
 
 async function probe<T>(task: () => Promise<T>, timeoutMs: number): Promise<ProbeResult<T>> {
   const startedAt = Date.now();
@@ -61,8 +87,129 @@ function serviceStatus(ok: boolean, degraded = false): PublicServiceStatus {
   return degraded ? "degraded" : "operational";
 }
 
+function normalizeServiceMap(value: Prisma.JsonValue): Record<string, PublicServiceStatus> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const result: Record<string, PublicServiceStatus> = {};
+  for (const [key, raw] of Object.entries(value)) {
+    if (typeof raw === "string" && SERVICE_STATUSES.has(raw as PublicServiceStatus)) {
+      result[key] = raw as PublicServiceStatus;
+    }
+  }
+  return result;
+}
+
+function severity(status: PublicServiceStatus) {
+  if (status === "outage") return 3;
+  if (status === "degraded") return 2;
+  if (status === "maintenance") return 1;
+  return 0;
+}
+
+function worstStatus(values: PublicServiceStatus[]): PublicHistoryStatus {
+  if (!values.length) return "unknown";
+  return values.reduce((worst, current) => severity(current) > severity(worst) ? current : worst, values[0]);
+}
+
+function buildHistory(
+  serviceId: string,
+  currentStatus: PublicServiceStatus,
+  checkedAt: Date,
+  snapshots: SnapshotRow[],
+): PublicStatusHistoryPoint[] {
+  const currentIntervalStart = Math.floor(checkedAt.getTime() / HISTORY_INTERVAL_MS) * HISTORY_INTERVAL_MS;
+  const firstIntervalStart = currentIntervalStart - ((HISTORY_SEGMENTS - 1) * HISTORY_INTERVAL_MS);
+  const parsedSnapshots = snapshots.map((snapshot) => ({
+    at: snapshot.checkedAt.getTime(),
+    services: normalizeServiceMap(snapshot.services),
+  }));
+
+  return Array.from({ length: HISTORY_SEGMENTS }, (_, index) => {
+    const intervalStart = firstIntervalStart + (index * HISTORY_INTERVAL_MS);
+    const intervalEnd = intervalStart + HISTORY_INTERVAL_MS;
+    const values = parsedSnapshots
+      .filter((snapshot) => snapshot.at >= intervalStart && snapshot.at < intervalEnd)
+      .map((snapshot) => snapshot.services[serviceId])
+      .filter((status): status is PublicServiceStatus => Boolean(status));
+
+    if (checkedAt.getTime() >= intervalStart && checkedAt.getTime() < intervalEnd) {
+      values.push(currentStatus);
+    }
+
+    return {
+      at: new Date(intervalStart).toISOString(),
+      status: worstStatus(values),
+    };
+  });
+}
+
+async function readStatusSnapshots(checkedAt: Date): Promise<SnapshotRow[]> {
+  const since = new Date(checkedAt.getTime() - (HISTORY_WINDOW_HOURS * 60 * 60_000) - HISTORY_INTERVAL_MS);
+  try {
+    return await prisma.serviceStatusSnapshot.findMany({
+      where: { checkedAt: { gte: since } },
+      orderBy: { checkedAt: "asc" },
+      select: {
+        bucketStart: true,
+        checkedAt: true,
+        overallStatus: true,
+        services: true,
+      },
+    });
+  } catch {
+    // History is non-critical. During a rolling deploy the application may run
+    // briefly before the migration reaches the database; live status must still work.
+    return [];
+  }
+}
+
+async function recordStatusSnapshot(input: {
+  checkedAt: Date;
+  overallStatus: PublicSystemStatus["status"];
+  services: Array<Pick<PublicStatusService, "id" | "status">>;
+  responseTimeMs: number;
+}) {
+  const bucketStart = new Date(Math.floor(input.checkedAt.getTime() / SNAPSHOT_BUCKET_MS) * SNAPSHOT_BUCKET_MS);
+  const serviceMap = Object.fromEntries(input.services.map((service) => [service.id, service.status]));
+
+  try {
+    await prisma.serviceStatusSnapshot.create({
+      data: {
+        bucketStart,
+        checkedAt: input.checkedAt,
+        overallStatus: input.overallStatus,
+        services: serviceMap as Prisma.InputJsonValue,
+        responseTimeMs: input.responseTimeMs,
+      },
+    });
+  } catch {
+    // The bucket is unique on purpose: at most one tiny row is stored every five
+    // minutes, regardless of page views. Duplicate buckets and telemetry failures
+    // must never make the public status endpoint fail.
+  }
+}
+
+function overallCopy(status: PublicSystemStatus["status"]) {
+  if (status === "operational") {
+    return {
+      headline: "همه سرویس‌های اصلی فعال‌اند",
+      summary: "در حال حاضر اختلال فعالی در سرویس‌های اصلی رواج مشاهده نمی‌شود.",
+    };
+  }
+  if (status === "degraded") {
+    return {
+      headline: "برخی سرویس‌ها با اختلال جزئی روبه‌رو هستند",
+      summary: "در بخشی از سرویس‌ها کاهش کیفیت مشاهده شده است. تیم فنی وضعیت را زیر نظر دارد.",
+    };
+  }
+  return {
+    headline: "اختلال در بخشی از سرویس‌های رواج",
+    summary: "دسترسی به برخی قابلیت‌ها با اختلال روبه‌رو است. تیم فنی در حال پیگیری و بازیابی سرویس‌هاست.",
+  };
+}
+
 async function buildPublicSystemStatus(): Promise<PublicSystemStatus> {
   const startedAt = Date.now();
+  const checkedAt = new Date();
   const production = process.env.NODE_ENV === "production";
   const storageProvider = (process.env.MEDIA_STORAGE_PROVIDER || (production ? "vercel-blob" : "local")).trim();
   const blobOptions = publicBlobCommandOptions();
@@ -96,8 +243,8 @@ async function buildPublicSystemStatus(): Promise<PublicSystemStatus> {
   const dbOk = database.ok;
   const redisOk = redisProbe.ok;
 
-  // Dependent probes are deliberately skipped when their core dependency is down.
-  // This keeps the status page itself from amplifying an outage or consuming avoidable quota.
+  // Dependent probes are skipped when their core dependency is down. This keeps
+  // the monitoring endpoint from amplifying an outage or consuming avoidable quota.
   const [smsProvider, paymentRegistry, backgroundJobs] = await Promise.all([
     redisOk
       ? probe(async () => {
@@ -140,13 +287,14 @@ async function buildPublicSystemStatus(): Promise<PublicSystemStatus> {
         )
       : Promise.resolve<ProbeResult<number>>({ ok: false, latencyMs: null }),
   ]);
+
   const smsOk = smsProvider.ok;
   const storageOk = storage.ok;
   const paymentCount = paymentRegistry.ok ? Number(paymentRegistry.value ?? 0) : 0;
   const backgroundIssueCount = backgroundJobs.ok ? Number(backgroundJobs.value ?? 0) : 1;
   const emailIsDisabled = emailProvider.ok && emailProvider.value === "disabled";
 
-  const services: PublicStatusService[] = [
+  const servicesWithoutHistory: Array<Omit<PublicStatusService, "history">> = [
     {
       id: "web",
       name: "وب‌سایت و API",
@@ -167,7 +315,7 @@ async function buildPublicSystemStatus(): Promise<PublicSystemStatus> {
       id: "auth",
       name: "ورود و نشست کاربران",
       description: "ورود، نشست، محدودسازی درخواست و وضعیت‌های کوتاه‌عمر امنیتی",
-      status: dbOk && redisOk ? "operational" : dbOk ? "outage" : "outage",
+      status: dbOk && redisOk ? "operational" : "outage",
       latencyMs: redisProbe.latencyMs,
       detail: dbOk && redisOk
         ? "زیرساخت ورود و نشست در دسترس است."
@@ -233,7 +381,7 @@ async function buildPublicSystemStatus(): Promise<PublicSystemStatus> {
     },
   ];
 
-  const coreServices = services.filter((item) => item.status !== "maintenance");
+  const coreServices = servicesWithoutHistory.filter((item) => item.status !== "maintenance");
   const outageCount = coreServices.filter((item) => item.status === "outage").length;
   const degradedCount = coreServices.filter((item) => item.status === "degraded").length;
   const overallStatus: PublicSystemStatus["status"] = outageCount >= 2 || !dbOk
@@ -241,30 +389,74 @@ async function buildPublicSystemStatus(): Promise<PublicSystemStatus> {
     : outageCount > 0 || degradedCount > 0
       ? "degraded"
       : "operational";
+  const copy = overallCopy(overallStatus);
+  const responseTimeMs = Date.now() - startedAt;
 
-  const headline = overallStatus === "operational"
-    ? "همه سرویس‌های اصلی فعال‌اند"
-    : overallStatus === "degraded"
-      ? "بخشی از سرویس‌ها با اختلال روبه‌رو هستند"
-      : "اختلال گسترده در سرویس‌های رواج";
+  await recordStatusSnapshot({
+    checkedAt,
+    overallStatus,
+    services: servicesWithoutHistory,
+    responseTimeMs,
+  });
 
-  const summary = overallStatus === "operational"
-    ? "در حال حاضر اختلال فعالی در سرویس‌های اصلی رواج مشاهده نمی‌شود."
-    : `${outageCount} سرویس از دسترس خارج و ${degradedCount} سرویس در وضعیت محدود قرار دارد.`;
+  const snapshots = await readStatusSnapshots(checkedAt);
+  const services: PublicStatusService[] = servicesWithoutHistory.map((service) => ({
+    ...service,
+    history: buildHistory(service.id, service.status, checkedAt, snapshots),
+  }));
 
   return {
     ok: overallStatus === "operational",
     status: overallStatus,
-    headline,
-    summary,
+    headline: copy.headline,
+    summary: copy.summary,
     services,
-    checkedAt: new Date().toISOString(),
-    responseTimeMs: Date.now() - startedAt,
+    checkedAt: checkedAt.toISOString(),
+    responseTimeMs,
+    historyWindowHours: HISTORY_WINDOW_HOURS,
   };
 }
 
 export const getPublicSystemStatus = unstable_cache(
   buildPublicSystemStatus,
-  ["public-system-status-v1"],
+  ["public-system-status-v2"],
   { revalidate: 60 },
+);
+
+async function buildPublicStatusSummary(): Promise<PublicStatusSummary> {
+  try {
+    const latest = await prisma.serviceStatusSnapshot.findFirst({
+      orderBy: { checkedAt: "desc" },
+      select: { overallStatus: true, checkedAt: true },
+    });
+
+    if (latest && Date.now() - latest.checkedAt.getTime() <= SUMMARY_FRESH_MS && OVERALL_STATUSES.has(latest.overallStatus as PublicSystemStatus["status"])) {
+      const status = latest.overallStatus as PublicSystemStatus["status"];
+      const copy = overallCopy(status);
+      return {
+        ok: status === "operational",
+        status,
+        headline: copy.headline,
+        summary: copy.summary,
+        checkedAt: latest.checkedAt.toISOString(),
+      };
+    }
+  } catch {
+    // Fall back to the cached live probe during rolling migrations or telemetry failures.
+  }
+
+  const live = await getPublicSystemStatus();
+  return {
+    ok: live.ok,
+    status: live.status,
+    headline: live.headline,
+    summary: live.summary,
+    checkedAt: live.checkedAt,
+  };
+}
+
+export const getPublicStatusSummary = unstable_cache(
+  buildPublicStatusSummary,
+  ["public-status-summary-v1"],
+  { revalidate: 300 },
 );

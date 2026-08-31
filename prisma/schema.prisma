@@ -1782,3 +1782,18 @@ model MediaMetricEvent {
   @@index([sessionId])
   @@map("media_metric_events")
 }
+
+// Compact, public-safe availability telemetry used by /status. One observation
+// is stored at most every five minutes; raw errors and secrets never live here.
+model ServiceStatusSnapshot {
+  id             String   @id @default(cuid())
+  bucketStart    DateTime @unique
+  checkedAt      DateTime
+  overallStatus  String
+  services       Json
+  responseTimeMs Int?
+  createdAt      DateTime @default(now())
+
+  @@index([checkedAt])
+  @@map("service_status_snapshots")
+}
