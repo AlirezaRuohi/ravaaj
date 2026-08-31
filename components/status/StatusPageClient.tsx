@@ -105,13 +105,17 @@ function OverallIcon({ status }: { status: PublicSystemStatus["status"] }) {
 function StatusHistory({ service }: { service: PublicStatusService }) {
   return (
     <div className="mt-5">
-      <div dir="ltr" className="flex h-8 w-full items-stretch gap-[3px]" aria-label={`تاریخچه وضعیت ${service.name}`}>
+      <div
+        dir="ltr"
+        className="flex h-9 w-full items-stretch gap-0.5 overflow-visible sm:gap-[3px]"
+        aria-label={`تاریخچه وضعیت ${service.name}`}
+      >
         {service.history.map((point) => {
           const meta = historyMeta[point.status];
           return (
             <span
               key={`${service.id}-${point.at}`}
-              className={`min-w-[2px] flex-1 rounded-[3px] transition-colors ${meta.className}`}
+              className={`relative min-w-[3px] flex-1 cursor-pointer rounded-[4px] transition-all duration-200 ease-out will-change-transform hover:z-10 hover:-translate-y-0.5 hover:scale-x-[1.14] hover:scale-y-[1.18] hover:rounded-[2px] hover:shadow-[0_8px_18px_rgba(15,23,42,.14)] focus-visible:z-10 focus-visible:-translate-y-0.5 focus-visible:scale-x-[1.14] focus-visible:scale-y-[1.18] focus-visible:rounded-[2px] focus-visible:shadow-[0_8px_18px_rgba(15,23,42,.14)] ${meta.className}`}
               title={`${formatHistoryAt(point.at)} — ${meta.label}`}
               aria-label={`${formatHistoryAt(point.at)}: ${meta.label}`}
             />
@@ -131,7 +135,7 @@ function ServiceRow({ service }: { service: PublicStatusService }) {
   const Icon = serviceIcons[service.id] ?? Cloud;
 
   return (
-    <article className="rounded-[20px] border border-slate-200/80 bg-white px-4 py-5 shadow-[0_10px_34px_rgba(15,23,42,.035)] sm:px-5 sm:py-5">
+    <article className="rounded-[20px] border border-slate-200/80 bg-white px-4 py-5 shadow-[0_10px_34px_rgba(15,23,42,.035)] transition-shadow duration-200 hover:shadow-[0_16px_40px_rgba(15,23,42,.055)] sm:px-5 sm:py-5">
       <div className="flex items-start gap-3.5">
         <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-violet-100 bg-violet-50/70 text-violet-700">
           <Icon className="h-[18px] w-[18px]" />
@@ -223,7 +227,7 @@ export default function StatusPageClient({ initialStatus }: Props) {
 
   return (
     <main dir="rtl" className="min-h-[70vh] bg-[#fbfcff] px-4 pb-16 pt-24 text-right sm:px-6 lg:px-8 lg:pb-24 lg:pt-28">
-      <div className="mx-auto w-full max-w-[1040px]">
+      <div className="mx-auto w-full max-w-[1560px]">
         <section className={`relative overflow-hidden rounded-[30px] border px-5 py-7 shadow-[0_24px_80px_rgba(15,23,42,.06)] sm:px-8 sm:py-8 ${overallTone}`}>
           <div className="pointer-events-none absolute -left-20 -top-20 h-52 w-52 rounded-full bg-violet-300/15 blur-3xl" />
 
@@ -284,7 +288,7 @@ export default function StatusPageClient({ initialStatus }: Props) {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 xl:gap-5 md:grid-cols-2">
             {data.services.map((service) => <ServiceRow key={service.id} service={service} />)}
           </div>
         </section>
