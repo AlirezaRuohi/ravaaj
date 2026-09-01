@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth/session";
+import { readBoundedJsonObject } from "@/lib/http/bounded-json";
 import { isSameOriginMutation } from "@/lib/http/same-origin";
 import { authenticatedWriteRateLimit } from "@/lib/security/rate-limit";
 import {
@@ -33,21 +34,20 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   if (!userId) return json({ message: "ابتدا وارد رواج شو." }, 401);
   const limited = await authenticatedWriteRateLimit("workspace-public-team", userId, { limit: 40, windowSeconds: 10 * 60 });
   if (limited) return limited;
-  const raw = await request.text().catch(() => "");
-  if (new TextEncoder().encode(raw).byteLength > MAX_BODY_BYTES) return json({ message: "حجم درخواست بیش از حد مجاز است." }, 413);
-  let body: { memberId?: unknown; managerVisible?: unknown; publicOrder?: unknown; remove?: unknown };
-  try {
-    body = JSON.parse(raw || "{}") as typeof body;
-  } catch {
-    return json({ message: "اطلاعات ارسالی معتبر نیست." }, 400);
-  }
+
+  const bodyResult = await readBoundedJsonObject(request, MAX_BODY_BYTES);
+  if (!bodyResult.ok) return json({ message: bodyResult.message }, bodyResult.status);
+  const body = bodyResult.value;
   if (typeof body.memberId !== "string" || !body.memberId.trim()) return json({ message: "عضو تیم مشخص نشده است." }, 400);
   const { id } = await params;
+
   try {
     const result = await updateManagedPublicTeamMember({
       actorUserId: userId,
       workspaceId: id,
       memberId: body.memberId.trim(),
+      publicTitle: body.publicTitle,
+      publicBio: body.publicBio,
       managerVisible: body.managerVisible,
       publicOrder: body.publicOrder,
       remove: body.remove === true,

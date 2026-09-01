@@ -1,15 +1,34 @@
 import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth/session";
+import { readBoundedJsonObject } from "@/lib/http/bounded-json";
 import { isSameOriginMutation } from "@/lib/http/same-origin";
+import { authenticatedWriteRateLimit } from "@/lib/security/rate-limit";
 import { publicTeamErrorResponse, updateMyPublicTeamConsent } from "@/lib/workspaces/public-team";
+
 export const dynamic = "force-dynamic";
+const MAX_BODY_BYTES = 8 * 1024;
+
+function json(body: unknown, status = 200) {
+  return NextResponse.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
+}
+
 export async function PATCH(request: Request, { params }: { params: Promise<{ memberId: string }> }) {
-  if (!isSameOriginMutation(request)) return NextResponse.json({ message: "Origin درخواست معتبر نیست." }, { status: 403 });
+  if (!isSameOriginMutation(request)) return json({ message: "Origin درخواست معتبر نیست." }, 403);
   const userId = await getSessionUserId();
-  if (!userId) return NextResponse.json({ message: "ابتدا وارد رواج شو." }, { status: 401 });
+  if (!userId) return json({ message: "ابتدا وارد رواج شو." }, 401);
+  const limited = await authenticatedWriteRateLimit("team-membership-consent", userId, { limit: 30, windowSeconds: 10 * 60 });
+  if (limited) return limited;
+
+  const bodyResult = await readBoundedJsonObject(request, MAX_BODY_BYTES);
+  if (!bodyResult.ok) return json({ message: bodyResult.message }, bodyResult.status);
+  const body = bodyResult.value;
+  if (typeof body.visible !== "boolean") return json({ message: "وضعیت نمایش معتبر نیست." }, 400);
   const { memberId } = await params;
-  const body = await request.json().catch(() => ({})) as { visible?: unknown };
-  if (typeof body.visible !== "boolean") return NextResponse.json({ message: "وضعیت نمایش معتبر نیست." }, { status: 400 });
-  try { return NextResponse.json({ ok: true, member: await updateMyPublicTeamConsent(userId, memberId, body.visible) }, { headers: { "Cache-Control": "private, no-store" } }); }
-  catch (error) { const r = publicTeamErrorResponse(error); return NextResponse.json(r.body, { status: r.status }); }
+
+  try {
+    return json({ ok: true, member: await updateMyPublicTeamConsent(userId, memberId, body.visible) });
+  } catch (error) {
+    const response = publicTeamErrorResponse(error);
+    return json(response.body, response.status);
+  }
 }

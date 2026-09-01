@@ -1,6 +1,7 @@
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth/session";
+import { readBoundedJsonObject } from "@/lib/http/bounded-json";
 import { isSameOriginMutation } from "@/lib/http/same-origin";
 import { authenticatedWriteRateLimit } from "@/lib/security/rate-limit";
 import { listMyPublicTeamMemberships, publicTeamErrorResponse, updateMyPublicTeamConsent } from "@/lib/workspaces/public-team";
@@ -29,17 +30,16 @@ export async function PATCH(request: Request) {
   if (!userId) return json({ message: "ابتدا وارد رواج شو." }, 401);
   const limited = await authenticatedWriteRateLimit("team-membership-consent", userId, { limit: 30, windowSeconds: 10 * 60 });
   if (limited) return limited;
-  const raw = await request.text().catch(() => "");
-  if (new TextEncoder().encode(raw).byteLength > MAX_BODY_BYTES) return json({ message: "حجم درخواست بیش از حد مجاز است." }, 413);
-  let body: { memberId?: unknown; visible?: unknown };
-  try {
-    body = JSON.parse(raw || "{}") as typeof body;
-  } catch {
-    return json({ message: "اطلاعات ارسالی معتبر نیست." }, 400);
+
+  const bodyResult = await readBoundedJsonObject(request, MAX_BODY_BYTES);
+  if (!bodyResult.ok) return json({ message: bodyResult.message }, bodyResult.status);
+  const body = bodyResult.value;
+  if (typeof body.memberId !== "string" || !body.memberId.trim() || typeof body.visible !== "boolean") {
+    return json({ message: "اطلاعات رضایت معتبر نیست." }, 400);
   }
-  if (typeof body.memberId !== "string" || typeof body.visible !== "boolean") return json({ message: "اطلاعات رضایت معتبر نیست." }, 400);
+
   try {
-    const result = await updateMyPublicTeamConsent(userId, body.memberId, body.visible);
+    const result = await updateMyPublicTeamConsent(userId, body.memberId.trim(), body.visible);
     revalidatePath(`/makers/${result.workspaceSlug}`);
     return json({ ok: true, result });
   } catch (error) {

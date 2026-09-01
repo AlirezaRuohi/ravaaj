@@ -13,6 +13,7 @@ import { prisma } from "@/lib/db/prisma";
 import { dbCreateNotification } from "@/lib/data/notifications";
 import {
   PUBLIC_PROFILE_LIMITS,
+  cleanPublicMultilineText,
   cleanPublicText,
   normalizePublicHttpUrl,
   normalizePublicImageUrl,
@@ -96,11 +97,11 @@ async function findVerifiedRecipientUser(recipient: Recipient) {
   const user = recipient.isEmail
     ? await prisma.user.findUnique({
         where: { email: recipient.identifier },
-        select: { id: true, name: true, username: true, avatar: true, email: true, emailVerifiedAt: true, phone: true, phoneVerifiedAt: true, status: true, mergedIntoUserId: true },
+        select: { id: true, email: true, emailVerifiedAt: true, phone: true, phoneVerifiedAt: true, status: true, mergedIntoUserId: true },
       })
     : await prisma.user.findUnique({
         where: { phone: recipient.identifier },
-        select: { id: true, name: true, username: true, avatar: true, email: true, emailVerifiedAt: true, phone: true, phoneVerifiedAt: true, status: true, mergedIntoUserId: true },
+        select: { id: true, email: true, emailVerifiedAt: true, phone: true, phoneVerifiedAt: true, status: true, mergedIntoUserId: true },
       });
   if (!user || user.status !== "active" || user.mergedIntoUserId) return null;
   if (recipient.isEmail && !user.emailVerifiedAt) return null;
@@ -289,7 +290,7 @@ export async function createCollaborationInvite(input: CreateCollaborationInvite
   const publicTitle = cleanPublicText(input.publicTitle, PUBLIC_PROFILE_LIMITS.headline);
   if (!displayName) throw new CollaborationInviteError("DISPLAY_NAME_REQUIRED", "نام همکار را وارد کن.");
   if (!publicTitle) throw new CollaborationInviteError("PUBLIC_TITLE_REQUIRED", "عنوان عمومی همکار را وارد کن.");
-  const publicBio = cleanPublicText(input.publicBio, PUBLIC_PROFILE_LIMITS.bio);
+  const publicBio = cleanPublicMultilineText(input.publicBio, PUBLIC_PROFILE_LIMITS.bio);
   const avatarUrl = normalizePublicImageUrl(input.avatarUrl);
   const portfolioUrl = normalizePublicHttpUrl(input.portfolioUrl);
   const websiteUrl = normalizePublicHttpUrl(input.websiteUrl);
@@ -352,7 +353,10 @@ export async function createCollaborationInvite(input: CreateCollaborationInvite
       memberType: targetUser ? WorkspaceTeamMemberType.registered : WorkspaceTeamMemberType.external,
       userId: targetUser?.id ?? null,
       displayName,
-      avatarUrl: avatarUrl ?? targetUser?.avatar ?? null,
+      // Never copy a registered user's private account avatar into a public-team row.
+      // The invite may carry an explicitly public, validated avatar; otherwise the
+      // collaborator can publish an avatar through their own public profile later.
+      avatarUrl,
       publicTitle,
       publicBio,
       portfolioUrl,

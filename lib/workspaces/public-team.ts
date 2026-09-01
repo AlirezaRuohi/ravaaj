@@ -1,5 +1,6 @@
 import { Prisma, WorkspaceMemberRole, WorkspaceTeamMemberStatus, WorkspaceTeamMemberType } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
+import { cleanPublicMultilineText, cleanPublicText, PUBLIC_PROFILE_LIMITS } from "@/lib/public-profiles/validation";
 import { assertWorkspaceMemberAdminAccess } from "@/lib/workspaces/service";
 
 export class PublicTeamError extends Error {
@@ -67,11 +68,12 @@ export async function updateManagedPublicTeamMember(input: {
   actorUserId: string;
   workspaceId: string;
   memberId: string;
+  publicTitle?: unknown;
+  publicBio?: unknown;
   managerVisible?: unknown;
   publicOrder?: unknown;
   remove?: boolean;
 }) {
-  await assertWorkspaceMemberAdminAccess(input.actorUserId, input.workspaceId);
   return prisma.$transaction(async (tx) => {
     await assertAdminInTx(tx, input.actorUserId, input.workspaceId);
     if (input.remove) {
@@ -83,8 +85,21 @@ export async function updateManagedPublicTeamMember(input: {
       return { id: input.memberId, status: WorkspaceTeamMemberStatus.revoked, removed: true };
     }
 
-    const data: { managerVisible?: boolean; publicOrder?: number } = {};
-    if (typeof input.managerVisible === "boolean") data.managerVisible = input.managerVisible;
+    const data: { publicTitle?: string; publicBio?: string | null; managerVisible?: boolean; publicOrder?: number } = {};
+    if (input.publicTitle !== undefined) {
+      if (typeof input.publicTitle !== "string") throw new PublicTeamError("INVALID_PUBLIC_TITLE", "عنوان عمومی همکار معتبر نیست.");
+      const publicTitle = cleanPublicText(input.publicTitle, PUBLIC_PROFILE_LIMITS.headline);
+      if (!publicTitle) throw new PublicTeamError("PUBLIC_TITLE_REQUIRED", "عنوان عمومی همکار نمی‌تواند خالی باشد.");
+      data.publicTitle = publicTitle;
+    }
+    if (input.publicBio !== undefined) {
+      if (input.publicBio !== null && typeof input.publicBio !== "string") throw new PublicTeamError("INVALID_PUBLIC_BIO", "معرفی عمومی همکار معتبر نیست.");
+      data.publicBio = cleanPublicMultilineText(input.publicBio, PUBLIC_PROFILE_LIMITS.bio);
+    }
+    if (input.managerVisible !== undefined) {
+      if (typeof input.managerVisible !== "boolean") throw new PublicTeamError("INVALID_MANAGER_VISIBILITY", "وضعیت نمایش مدیر معتبر نیست.");
+      data.managerVisible = input.managerVisible;
+    }
     if (input.publicOrder !== undefined) data.publicOrder = normalizeOrder(input.publicOrder);
     if (!Object.keys(data).length) throw new PublicTeamError("NO_CHANGES", "تغییری برای ذخیره ارسال نشده است.");
 
@@ -95,7 +110,7 @@ export async function updateManagedPublicTeamMember(input: {
     if (claimed.count !== 1) throw new PublicTeamError("TEAM_MEMBER_NOT_ACTIVE", "فقط عضو تأییدشده قابل مدیریت عمومی است.", 409);
     const updated = await tx.workspaceTeamMember.findUnique({
       where: { id: input.memberId },
-      select: { id: true, status: true, consentVisible: true, managerVisible: true, publicOrder: true, consentAt: true },
+      select: { id: true, status: true, publicTitle: true, publicBio: true, consentVisible: true, managerVisible: true, publicOrder: true, consentAt: true },
     });
     if (!updated) throw new PublicTeamError("TEAM_MEMBER_NOT_FOUND", "عضو تیم پیدا نشد.", 404);
     return { ...updated, effectivelyVisible: Boolean(updated.consentAt) && updated.consentVisible && updated.managerVisible };
