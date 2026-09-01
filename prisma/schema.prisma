@@ -412,7 +412,7 @@ model UserPublicProfile {
   userId       String                  @id
   user         User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
   displayName  String?
-  avatarUrl    String?
+  avatarRef    String?                  @map("avatarUrl")
   headline     String?
   bio          String?
   publicCity   String?
@@ -460,7 +460,11 @@ model WorkspaceTeamMember {
   publicBio         String?
   portfolioUrl      String?
   websiteUrl        String?
+  // Final denormalized visibility. It is true only when both the collaborator
+  // and a workspace manager allow public presentation.
   publicVisible     Boolean                   @default(false)
+  consentVisible    Boolean                   @default(false)
+  managerVisible    Boolean                   @default(true)
   publicOrder       Int                       @default(0)
   status            WorkspaceTeamMemberStatus @default(pending)
   consentAt         DateTime?
@@ -471,6 +475,7 @@ model WorkspaceTeamMember {
 
   @@unique([workspaceId, userId])
   @@index([workspaceId, status, publicVisible, publicOrder])
+  @@index([workspaceId, status, consentVisible, managerVisible, publicOrder])
   @@index([userId, status])
   @@map("workspace_team_members")
 }
@@ -490,6 +495,7 @@ model WorkspaceCollaborationInvite {
   recipientKey          String
   accessRole            WorkspaceMemberRole?
   tokenHash             String                             @unique
+  nextTokenHash         String?                            @unique
   status                WorkspaceCollaborationInviteStatus @default(pending)
   expiresAt             DateTime
   acceptedAt            DateTime?

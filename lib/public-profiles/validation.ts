@@ -1,3 +1,5 @@
+import { normalizeReadyAvatarId } from "@/lib/avatars";
+
 export const PUBLIC_PROFILE_LIMITS = {
   displayName: 100,
   headline: 140,
@@ -24,6 +26,15 @@ export type PublicSocialLinkKind = (typeof PUBLIC_SOCIAL_LINK_KINDS)[number];
 export type PublicSocialLink = { kind: PublicSocialLinkKind; url: string };
 
 const socialKinds = new Set<string>(PUBLIC_SOCIAL_LINK_KINDS);
+const SOCIAL_HOST_RULES: Partial<Record<PublicSocialLinkKind, readonly string[]>> = {
+  instagram: ["instagram.com", "www.instagram.com"],
+  linkedin: ["linkedin.com", "www.linkedin.com"],
+  github: ["github.com", "www.github.com"],
+  x: ["x.com", "www.x.com", "twitter.com", "www.twitter.com"],
+  telegram: ["t.me", "telegram.me", "www.telegram.me"],
+  youtube: ["youtube.com", "www.youtube.com", "youtu.be"],
+  aparat: ["aparat.com", "www.aparat.com"],
+};
 const unsafeBidiControls = /[\u202A-\u202E\u2066-\u2069]/g;
 
 export function cleanPublicText(value: unknown, max: number) {
@@ -147,9 +158,50 @@ export function normalizePublicSocialLinks(value: unknown): PublicSocialLink[] {
     if (!socialKinds.has(kind) || usedKinds.has(kind)) continue;
     const url = normalizePublicHttpUrl(candidate.url);
     if (!url) continue;
+    const typedKind = kind as PublicSocialLinkKind;
+    const allowedHosts = SOCIAL_HOST_RULES[typedKind];
+    if (allowedHosts) {
+      try {
+        const host = new URL(url).hostname.toLowerCase().replace(/\.$/, "");
+        if (!allowedHosts.includes(host)) continue;
+      } catch {
+        continue;
+      }
+    }
     usedKinds.add(kind);
-    result.push({ kind: kind as PublicSocialLinkKind, url });
+    result.push({ kind: typedKind, url });
     if (result.length >= PUBLIC_PROFILE_LIMITS.socialLinks) break;
   }
   return result;
+}
+
+
+/**
+ * A person's public avatar can be one of Ravaj's non-secret preset avatar IDs
+ * or a trusted HTTPS media URL. Arbitrary external image hosts and data URLs
+ * are deliberately rejected because profile images load without a click.
+ */
+export function normalizePublicAvatarRef(value: unknown) {
+  if (typeof value !== "string") return null;
+  const raw = value.trim();
+  if (!raw) return null;
+
+  const readyAvatar = normalizeReadyAvatarId(raw);
+  if (readyAvatar) return readyAvatar;
+
+  return normalizePublicImageUrl(raw);
+}
+
+export function cleanPublicMultilineText(value: unknown, max: number) {
+  if (typeof value !== "string") return null;
+  const cleaned = value
+    .replace(/\r\n?/g, "\n")
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, " ")
+    .replace(unsafeBidiControls, "")
+    .split("\n")
+    .map((line) => line.replace(/[\t ]+/g, " ").trim())
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  return cleaned ? cleaned.slice(0, max) : null;
 }

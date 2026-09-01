@@ -4,7 +4,7 @@ import type { PublicSocialLink } from "@/lib/public-profiles/validation";
 export type PublicPersonProfile = {
   username: string;
   displayName: string;
-  avatarUrl: string | null;
+  avatarRef: string | null;
   headline: string | null;
   bio: string | null;
   publicCity: string | null;

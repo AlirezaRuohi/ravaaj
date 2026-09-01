@@ -1,0 +1,258 @@
+import { NextResponse } from "next/server";
+import { Prisma, PublicProfileVisibility } from "@prisma/client";
+import { revalidatePath } from "next/cache";
+import { prisma } from "@/lib/db/prisma";
+import { getSessionUserId } from "@/lib/auth/session";
+import { isSameOriginMutation } from "@/lib/http/same-origin";
+import { authenticatedWriteRateLimit } from "@/lib/security/rate-limit";
+import {
+  PUBLIC_PROFILE_LIMITS,
+  PUBLIC_SOCIAL_LINK_KINDS,
+  cleanPublicMultilineText,
+  cleanPublicText,
+  normalizePublicAvatarRef,
+  normalizePublicHttpUrl,
+  normalizePublicSocialLinks,
+  type PublicSocialLink,
+} from "@/lib/public-profiles/validation";
+
+export const dynamic = "force-dynamic";
+
+const MAX_BODY_BYTES = 32 * 1024;
+const VISIBILITIES = new Set<string>(Object.values(PublicProfileVisibility));
+const SOCIAL_KINDS = new Set<string>(PUBLIC_SOCIAL_LINK_KINDS);
+
+function privateJson(data: unknown, init?: ResponseInit) {
+  const headers = new Headers(init?.headers);
+  headers.set("Cache-Control", "private, no-store, max-age=0, must-revalidate");
+  headers.set("Pragma", "no-cache");
+  return NextResponse.json(data, { ...init, headers });
+}
+
+function emptyProfile() {
+  return {
+    displayName: "",
+    avatarRef: null as string | null,
+    headline: "",
+    bio: "",
+    publicCity: "",
+    websiteUrl: "",
+    portfolioUrl: "",
+    socialLinks: [] as PublicSocialLink[],
+    visibility: PublicProfileVisibility.private,
+  };
+}
+
+function publicProfilePayload(profile: {
+  displayName: string | null;
+  avatarRef: string | null;
+  headline: string | null;
+  bio: string | null;
+  publicCity: string | null;
+  websiteUrl: string | null;
+  portfolioUrl: string | null;
+  socialLinks: Prisma.JsonValue | null;
+  visibility: PublicProfileVisibility;
+} | null) {
+  if (!profile) return emptyProfile();
+  return {
+    displayName: profile.displayName ?? "",
+    avatarRef: normalizePublicAvatarRef(profile.avatarRef),
+    headline: profile.headline ?? "",
+    bio: profile.bio ?? "",
+    publicCity: profile.publicCity ?? "",
+    websiteUrl: normalizePublicHttpUrl(profile.websiteUrl) ?? "",
+    portfolioUrl: normalizePublicHttpUrl(profile.portfolioUrl) ?? "",
+    socialLinks: normalizePublicSocialLinks(profile.socialLinks),
+    visibility: profile.visibility,
+  };
+}
+
+async function ownerSnapshot(userId: string) {
+  return prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      username: true,
+      name: true,
+      avatar: true,
+      bio: true,
+      city: true,
+      publicProfile: {
+        select: {
+          displayName: true,
+          avatarRef: true,
+          headline: true,
+          bio: true,
+          publicCity: true,
+          websiteUrl: true,
+          portfolioUrl: true,
+          socialLinks: true,
+          visibility: true,
+        },
+      },
+    },
+  });
+}
+
+export async function GET() {
+  const userId = await getSessionUserId();
+  if (!userId) return privateJson({ ok: false, loggedIn: false }, { status: 401 });
+
+  const user = await ownerSnapshot(userId);
+  if (!user) return privateJson({ ok: false, message: "حساب پیدا نشد." }, { status: 404 });
+
+  const profile = publicProfilePayload(user.publicProfile);
+  return privateJson({
+    ok: true,
+    loggedIn: true,
+    username: user.username,
+    publicUrl: user.username && profile.visibility !== PublicProfileVisibility.private ? `/people/${encodeURIComponent(user.username)}` : null,
+    profile,
+    // These are owner-only suggestions. They never become public unless the
+    // user explicitly copies them into the form and saves the public profile.
+    accountSuggestions: {
+      displayName: cleanPublicText(user.name, PUBLIC_PROFILE_LIMITS.displayName) ?? "",
+      avatarRef: normalizePublicAvatarRef(user.avatar),
+      bio: cleanPublicMultilineText(user.bio, PUBLIC_PROFILE_LIMITS.bio) ?? "",
+      publicCity: cleanPublicText(user.city, PUBLIC_PROFILE_LIMITS.location) ?? "",
+    },
+  });
+}
+
+function parseStrictSocialLinks(value: unknown): { ok: true; links: PublicSocialLink[] } | { ok: false; message: string } {
+  if (value == null) return { ok: true, links: [] };
+  if (!Array.isArray(value)) return { ok: false, message: "ساختار شبکه‌های اجتماعی معتبر نیست." };
+  if (value.length > PUBLIC_PROFILE_LIMITS.socialLinks) return { ok: false, message: `حداکثر ${PUBLIC_PROFILE_LIMITS.socialLinks} لینک اجتماعی مجاز است.` };
+
+  const usedKinds = new Set<string>();
+  const links: PublicSocialLink[] = [];
+  for (const raw of value) {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { ok: false, message: "یکی از لینک‌های اجتماعی معتبر نیست." };
+    const item = raw as { kind?: unknown; url?: unknown };
+    const kind = typeof item.kind === "string" ? item.kind.trim().toLowerCase() : "";
+    if (!SOCIAL_KINDS.has(kind) || usedKinds.has(kind)) return { ok: false, message: "نوع شبکه اجتماعی نامعتبر یا تکراری است." };
+    if (typeof item.url !== "string" || !item.url.trim()) return { ok: false, message: "آدرس شبکه اجتماعی را کامل وارد کن." };
+    if (item.url.trim().length > PUBLIC_PROFILE_LIMITS.externalUrl) return { ok: false, message: "یکی از آدرس‌های شبکه اجتماعی بیش از حد طولانی است." };
+    const url = normalizePublicHttpUrl(item.url);
+    if (!url) return { ok: false, message: "یکی از آدرس‌های شبکه اجتماعی معتبر یا عمومی نیست." };
+    usedKinds.add(kind);
+    links.push({ kind: kind as PublicSocialLink["kind"], url });
+  }
+  return { ok: true, links };
+}
+
+function strictOptionalUrl(value: unknown, label: string) {
+  if (value == null) return { ok: true as const, value: null as string | null };
+  if (typeof value !== "string") return { ok: false as const, message: `${label} معتبر نیست.` };
+  const raw = value.trim();
+  if (!raw) return { ok: true as const, value: null as string | null };
+  if (raw.length > PUBLIC_PROFILE_LIMITS.externalUrl) return { ok: false as const, message: `${label} بیش از حد طولانی است.` };
+  const normalized = normalizePublicHttpUrl(raw);
+  return normalized ? { ok: true as const, value: normalized } : { ok: false as const, message: `${label} باید یک آدرس عمومی معتبر با http یا https باشد.` };
+}
+
+export async function PATCH(request: Request) {
+  if (!isSameOriginMutation(request)) return privateJson({ ok: false, message: "درخواست نامعتبر است." }, { status: 403 });
+
+  const userId = await getSessionUserId();
+  if (!userId) return privateJson({ ok: false, message: "برای ویرایش پروفایل ابتدا وارد حساب شو." }, { status: 401 });
+
+  const limited = await authenticatedWriteRateLimit("public-profile", userId, { limit: 20, windowSeconds: 10 * 60 });
+  if (limited) return limited;
+
+  const rawBody = await request.text().catch(() => "");
+  if (new TextEncoder().encode(rawBody).byteLength > MAX_BODY_BYTES) {
+    return privateJson({ ok: false, message: "حجم اطلاعات پروفایل بیش از حد مجاز است." }, { status: 413 });
+  }
+
+  let body: Record<string, unknown>;
+  try {
+    const parsed = JSON.parse(rawBody || "{}");
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("invalid");
+    body = parsed as Record<string, unknown>;
+  } catch {
+    return privateJson({ ok: false, message: "اطلاعات ارسالی معتبر نیست." }, { status: 400 });
+  }
+
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { username: true, publicProfile: { select: { visibility: true } } } });
+  if (!user) return privateJson({ ok: false, message: "حساب پیدا نشد." }, { status: 404 });
+
+  const rawVisibility = typeof body.visibility === "string" ? body.visibility.trim() : "";
+  if (!VISIBILITIES.has(rawVisibility)) return privateJson({ ok: false, message: "وضعیت انتشار پروفایل معتبر نیست." }, { status: 400 });
+  const visibility = rawVisibility as PublicProfileVisibility;
+
+  const displayName = cleanPublicText(body.displayName, PUBLIC_PROFILE_LIMITS.displayName);
+  const headline = cleanPublicText(body.headline, PUBLIC_PROFILE_LIMITS.headline);
+  const bio = cleanPublicMultilineText(body.bio, PUBLIC_PROFILE_LIMITS.bio);
+  const publicCity = cleanPublicText(body.publicCity, PUBLIC_PROFILE_LIMITS.location);
+
+  const website = strictOptionalUrl(body.websiteUrl, "وب‌سایت");
+  if (!website.ok) return privateJson({ ok: false, message: website.message }, { status: 400 });
+  const portfolio = strictOptionalUrl(body.portfolioUrl, "لینک نمونه‌کار");
+  if (!portfolio.ok) return privateJson({ ok: false, message: portfolio.message }, { status: 400 });
+
+  let avatarRef: string | null = null;
+  if (body.avatarRef != null && body.avatarRef !== "") {
+    avatarRef = normalizePublicAvatarRef(body.avatarRef);
+    if (!avatarRef) return privateJson({ ok: false, message: "آواتار عمومی انتخاب‌شده معتبر نیست." }, { status: 400 });
+  }
+
+  const socials = parseStrictSocialLinks(body.socialLinks);
+  if (!socials.ok) return privateJson({ ok: false, message: socials.message }, { status: 400 });
+
+  if (visibility !== PublicProfileVisibility.private) {
+    if (!user.username || !/^[a-zA-Z0-9_]{3,24}$/.test(user.username)) {
+      return privateJson({ ok: false, code: "USERNAME_REQUIRED", message: "برای انتشار پروفایل عمومی ابتدا یک نام کاربری معتبر برای حسابت ثبت کن." }, { status: 409 });
+    }
+    if (!displayName) {
+      return privateJson({ ok: false, code: "DISPLAY_NAME_REQUIRED", message: "برای انتشار پروفایل، نام نمایشی عمومی را وارد کن." }, { status: 409 });
+    }
+  }
+
+  const saved = await prisma.userPublicProfile.upsert({
+    where: { userId },
+    create: {
+      userId,
+      displayName,
+      avatarRef,
+      headline,
+      bio,
+      publicCity,
+      websiteUrl: website.value,
+      portfolioUrl: portfolio.value,
+      socialLinks: socials.links as unknown as Prisma.InputJsonValue,
+      visibility,
+    },
+    update: {
+      displayName,
+      avatarRef,
+      headline,
+      bio,
+      publicCity,
+      websiteUrl: website.value,
+      portfolioUrl: portfolio.value,
+      socialLinks: socials.links as unknown as Prisma.InputJsonValue,
+      visibility,
+    },
+    select: {
+      displayName: true,
+      avatarRef: true,
+      headline: true,
+      bio: true,
+      publicCity: true,
+      websiteUrl: true,
+      portfolioUrl: true,
+      socialLinks: true,
+      visibility: true,
+    },
+  });
+
+  if (user.username) revalidatePath(`/people/${encodeURIComponent(user.username)}`);
+
+  return privateJson({
+    ok: true,
+    profile: publicProfilePayload(saved),
+    publicUrl: user.username && visibility !== PublicProfileVisibility.private ? `/people/${encodeURIComponent(user.username)}` : null,
+    message: visibility === PublicProfileVisibility.private ? "پیش‌نویس خصوصی ذخیره شد." : visibility === PublicProfileVisibility.unlisted ? "پروفایل با لینک قابل مشاهده است و برای موتورهای جستجو منتشر نمی‌شود." : "پروفایل عمومی منتشر شد.",
+  });
+}

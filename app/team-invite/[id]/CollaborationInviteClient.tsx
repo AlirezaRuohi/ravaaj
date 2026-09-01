@@ -11,9 +11,12 @@ type InviteView = {
   status: string;
   expiresAt: string;
   workspace: { displayName: string; slug: string };
-  collaborator: { displayName: string; publicTitle: string; publicBio: string | null; avatarUrl: string | null };
+  collaborator: { displayName: string; publicTitle: string; publicBio: string | null; avatarUrl: string | null; portfolioUrl: string | null; websiteUrl: string | null };
   requestsWorkspaceAccess: boolean;
+  accessRole: string | null;
 };
+
+type ExternalConsentView = { consentVisible: boolean; managerVisible: boolean; publicVisible: boolean; workspace: { displayName: string; slug: string }; collaborator: { displayName: string; publicTitle: string; portfolioUrl?: string | null; websiteUrl?: string | null } };
 
 type Props = { inviteId: string };
 
@@ -33,6 +36,7 @@ export default function CollaborationInviteClient({ inviteId }: Props) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState<"accepted" | "declined" | null>(null);
+  const [externalConsent, setExternalConsent] = useState<ExternalConsentView | null>(null);
 
   const call = useCallback(async (action: "inspect" | "accept" | "decline") => {
     const response = await fetch(`/api/team-invites/${encodeURIComponent(inviteId)}`, {
@@ -54,6 +58,13 @@ export default function CollaborationInviteClient({ inviteId }: Props) {
         const data = await call("inspect");
         setInvite(data.invite ?? null);
       } catch (requestError) {
+        if (tokenRef.current) {
+          try {
+            const response = await fetch(`/api/team-invites/${encodeURIComponent(inviteId)}`, { method: "POST", credentials: "include", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "external-consent", token: tokenRef.current }) });
+            const data = await response.json().catch(() => ({})) as { result?: ExternalConsentView };
+            if (response.ok && data.result) { setExternalConsent(data.result); setError(""); return; }
+          } catch {}
+        }
         setError(requestError instanceof Error ? requestError.message : "دعوت در دسترس نیست.");
       } finally {
         setLoading(false);
@@ -76,6 +87,17 @@ export default function CollaborationInviteClient({ inviteId }: Props) {
     }
   }
 
+  async function toggleExternalConsent() {
+    if (!externalConsent || saving) return;
+    setSaving(true); setError("");
+    try {
+      const response = await fetch(`/api/team-invites/${encodeURIComponent(inviteId)}`, { method: "POST", credentials: "include", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "external-consent", token: tokenRef.current, visible: !externalConsent.consentVisible }) });
+      const data = await response.json().catch(() => ({})) as { result?: ExternalConsentView; message?: string };
+      if (!response.ok || !data.result) throw new Error(data.message || "تغییر وضعیت نمایش ناموفق بود.");
+      setExternalConsent(data.result);
+    } catch (requestError) { setError(requestError instanceof Error ? requestError.message : "خطا"); } finally { setSaving(false); }
+  }
+
   return (
     <main dir="rtl" className="min-h-[70vh] bg-[#fbfaff] px-4 pb-20 pt-28 text-right sm:px-6">
       <div className="mx-auto w-full max-w-[720px]">
@@ -84,6 +106,8 @@ export default function CollaborationInviteClient({ inviteId }: Props) {
             <div className="flex min-h-64 items-center justify-center gap-3 text-sm font-black text-slate-600">
               <Loader2 className="h-5 w-5 animate-spin text-violet-600" /> در حال بررسی دعوت...
             </div>
+          ) : externalConsent ? (
+            <div className="py-6"><ShieldCheck className="h-10 w-10 text-violet-600" /><p className="mt-4 text-xs font-black text-violet-600">مدیریت رضایت همکاری</p><h1 className="mt-1 text-2xl font-black text-slate-950">{externalConsent.workspace.displayName}</h1><p className="mt-3 text-sm font-bold leading-7 text-slate-500">{externalConsent.collaborator.displayName} · {externalConsent.collaborator.publicTitle}</p><div className="mt-5 rounded-2xl bg-slate-50 p-4 text-xs font-bold leading-6 text-slate-600">نمایش عمومی فقط وقتی فعال است که هم تو اجازه بدهی و هم مدیر Workspace آن را برای صفحه عمومی فعال نگه دارد.</div>{error ? <div className="mt-4 rounded-xl bg-rose-50 p-3 text-xs font-bold text-rose-700">{error}</div> : null}<button type="button" disabled={saving} onClick={() => void toggleExternalConsent()} className="mt-6 h-11 rounded-xl bg-violet-700 px-5 text-xs font-black text-white disabled:opacity-50">{externalConsent.consentVisible ? "عدم نمایش من در تیم" : "اجازه نمایش من در تیم"}</button>{externalConsent.consentVisible && !externalConsent.managerVisible ? <p className="mt-3 text-[11px] font-bold text-amber-700">اجازه تو فعال است، اما مدیر Workspace فعلاً این کارت را مخفی کرده است.</p> : null}</div>
           ) : done ? (
             <div className="py-10 text-center">
               {done === "accepted" ? <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-500" /> : <XCircle className="mx-auto h-12 w-12 text-slate-400" />}
@@ -121,13 +145,13 @@ export default function CollaborationInviteClient({ inviteId }: Props) {
                     <p className="mt-0.5 text-xs font-bold text-slate-500">{invite.collaborator.publicTitle}</p>
                   </div>
                 </div>
-                {invite.collaborator.publicBio ? <p className="mt-4 text-xs font-bold leading-6 text-slate-600">{invite.collaborator.publicBio}</p> : null}
+                {invite.collaborator.publicBio ? <p className="mt-4 text-xs font-bold leading-6 text-slate-600">{invite.collaborator.publicBio}</p> : null}{invite.collaborator.portfolioUrl ? <p dir="ltr" className="mt-3 truncate text-left text-[11px] font-bold text-violet-700">Portfolio: {invite.collaborator.portfolioUrl}</p> : null}{invite.collaborator.websiteUrl ? <p dir="ltr" className="mt-1 truncate text-left text-[11px] font-bold text-violet-700">Website: {invite.collaborator.websiteUrl}</p> : null}
               </div>
 
               <div className="mt-5 flex flex-wrap gap-2 text-[11px] font-bold text-slate-500">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-50 px-3 py-1.5 text-violet-700"><ShieldCheck className="h-3.5 w-3.5" /> نمایش عمومی فقط بعد از تأیید تو</span>
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1.5"><Clock3 className="h-3.5 w-3.5" /> اعتبار دعوت تا {new Date(invite.expiresAt).toLocaleDateString("fa-IR")}</span>
-                {invite.requestsWorkspaceAccess ? <span className="rounded-full bg-amber-50 px-3 py-1.5 text-amber-700">این دعوت شامل دسترسی داخلی Workspace هم هست</span> : null}
+                {invite.requestsWorkspaceAccess ? <span className="rounded-full bg-amber-50 px-3 py-1.5 text-amber-700">دسترسی داخلی درخواستی: {invite.accessRole === "admin" ? "Admin" : invite.accessRole === "finance" ? "Finance" : "Content"}</span> : null}
               </div>
 
               {error ? <div className="mt-5 rounded-xl border border-rose-100 bg-rose-50 px-4 py-3 text-xs font-bold text-rose-700">{error}</div> : null}

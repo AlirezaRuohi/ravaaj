@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { Prisma } from "@prisma/client";
+import { revalidatePath } from "next/cache";
+import { Prisma, PublicProfileVisibility } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { getSessionUserId } from "@/lib/auth/session";
 import { publicUser } from "@/lib/auth/user-payload";
@@ -19,6 +20,12 @@ export async function POST(request: Request) {
   }
   const limit = await consumeRateLimit({ namespace: "profile-update", identifier: userId, limit: 30, windowSeconds: 60 * 60 });
   if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
+
+  const existingAccount = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { username: true, email: true },
+  });
+  if (!existingAccount) return NextResponse.json({ message: "حساب پیدا نشد." }, { status: 404 });
 
   const body = (await request.json().catch(() => ({}))) as {
     name?: string;
@@ -49,9 +56,8 @@ export async function POST(request: Request) {
   }
 
   if (body.email !== undefined) {
-    const current = await prisma.user.findUnique({ where: { id: userId }, select: { email: true } });
     const requestedEmail = String(body.email).trim().toLowerCase() || null;
-    if (requestedEmail !== current?.email) {
+    if (requestedEmail !== existingAccount.email) {
       return NextResponse.json(
         { message: "تغییر ایمیل فقط با کد تأیید انجام می‌شود." },
         { status: 400 },
@@ -154,8 +160,22 @@ export async function POST(request: Request) {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`user-addresses:${userId}`}))`;
         await tx.userAddress.deleteMany({ where: { userId } });
       }
+
+      // A public person page has no stable address without a username. If the
+      // user explicitly removes it, fail closed by returning the public profile
+      // to private instead of silently republishing it under a future username.
+      if (body.username !== undefined && !updated.username) {
+        await tx.userPublicProfile.updateMany({
+          where: { userId, visibility: { not: PublicProfileVisibility.private } },
+          data: { visibility: PublicProfileVisibility.private },
+        });
+      }
       return updated;
     });
+    if (body.username !== undefined && existingAccount.username !== user.username) {
+      if (existingAccount.username) revalidatePath(`/people/${encodeURIComponent(existingAccount.username)}`);
+      if (user.username) revalidatePath(`/people/${encodeURIComponent(user.username)}`);
+    }
     return NextResponse.json({ ok: true, user: publicUser(user), message: "تغییرات ذخیره شد." });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {

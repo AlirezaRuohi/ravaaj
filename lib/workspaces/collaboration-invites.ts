@@ -84,6 +84,10 @@ function tokenMatches(rawToken: string, expectedHash: string) {
   return actual.length === expected.length && crypto.timingSafeEqual(actual, expected);
 }
 
+function inviteTokenMatches(rawToken: string, invite: { tokenHash: string; nextTokenHash?: string | null }) {
+  return tokenMatches(rawToken, invite.tokenHash) || Boolean(invite.nextTokenHash && tokenMatches(rawToken, invite.nextTokenHash));
+}
+
 function inviteHref(id: string, rawToken?: string | null) {
   const base = `/team-invite/${encodeURIComponent(id)}`;
   // Keep external magic tokens in the URL fragment. Fragments are not sent in
@@ -152,7 +156,7 @@ async function expireStalePendingInvite(workspaceId: string, recipientKey: strin
     });
     await tx.workspaceTeamMember.updateMany({
       where: { id: { in: stale.map((item) => item.teamMemberId) }, status: WorkspaceTeamMemberStatus.pending },
-      data: { status: WorkspaceTeamMemberStatus.expired, publicVisible: false },
+      data: { status: WorkspaceTeamMemberStatus.expired, publicVisible: false, consentVisible: false },
     });
   });
 }
@@ -301,11 +305,38 @@ export async function createCollaborationInvite(input: CreateCollaborationInvite
   let created: { invite: { id: string; status: WorkspaceCollaborationInviteStatus; expiresAt: Date }; teamMember: { id: string } };
   try {
     created = await prisma.$transaction(async (tx) => {
+    // Preflight limits above improve UX; these advisory locks + repeated counts
+    // are the authoritative anti-abuse boundary under concurrent requests.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`collaboration-invite:workspace:${input.workspaceId}`}))`;
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`collaboration-invite:actor:${input.actorUserId}`}))`;
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`collaboration-invite:recipient:${input.workspaceId}:${recipient.recipientKey}`}))`;
+
+    const now = Date.now();
+    const hourAgo = new Date(now - 60 * 60 * 1000);
+    const dayAgo = new Date(now - 24 * 60 * 60 * 1000);
+    const [actorHourly, recipientDaily, workspaceDelivery, freshWorkspace, freshPending, freshAccepted] = await Promise.all([
+      tx.workspaceCollaborationInvite.count({ where: { invitedByUserId: input.actorUserId, createdAt: { gte: hourAgo } } }),
+      tx.workspaceCollaborationInvite.count({ where: { recipientKey: recipient.recipientKey, createdAt: { gte: dayAgo } } }),
+      tx.workspaceCollaborationInvite.aggregate({ where: { workspaceId: input.workspaceId, lastDeliveryAttemptAt: { gte: dayAgo } }, _sum: { deliveryAttempts: true } }),
+      tx.workspace.findUnique({ where: { id: input.workspaceId }, select: { status: true } }),
+      tx.workspaceCollaborationInvite.findFirst({ where: { workspaceId: input.workspaceId, recipientKey: recipient.recipientKey, status: WorkspaceCollaborationInviteStatus.pending, expiresAt: { gt: new Date(now) } }, select: { id: true } }),
+      tx.workspaceCollaborationInvite.findFirst({ where: { workspaceId: input.workspaceId, recipientKey: recipient.recipientKey, status: WorkspaceCollaborationInviteStatus.accepted, teamMember: { status: WorkspaceTeamMemberStatus.active } }, select: { id: true } }),
+    ]);
+    if (!freshWorkspace || freshWorkspace.status !== "active") throw new CollaborationInviteError("WORKSPACE_UNAVAILABLE", "فضای کاری در دسترس نیست.", 404);
+    if (actorHourly >= ACTOR_HOURLY_CREATE_BUDGET) throw new CollaborationInviteError("ACTOR_INVITE_RATE_LIMIT", "تعداد دعوت‌های جدید این حساب در یک ساعت اخیر بیش از حد مجاز است.", 429);
+    if (recipientDaily >= RECIPIENT_DAILY_CREATE_BUDGET) throw new CollaborationInviteError("RECIPIENT_INVITE_RATE_LIMIT", "برای این مقصد در ۲۴ ساعت اخیر دعوت‌های زیادی ارسال شده است.", 429);
+    if ((workspaceDelivery._sum.deliveryAttempts ?? 0) >= WORKSPACE_DAILY_DELIVERY_BUDGET) throw new CollaborationInviteError("WORKSPACE_DELIVERY_BUDGET", "سقف ارسال دعوت این فضای کاری در ۲۴ ساعت اخیر پر شده است.", 429);
+    if (freshPending) throw new CollaborationInviteError("INVITE_ALREADY_PENDING", "برای این همکار یک دعوت فعال وجود دارد.", 409);
+    if (freshAccepted) throw new CollaborationInviteError("ALREADY_TEAM_MEMBER", "این همکار از قبل عضو تأییدشده تیم است.", 409);
+
     let teamMember = targetUser
       ? await tx.workspaceTeamMember.findUnique({
           where: { workspaceId_userId: { workspaceId: input.workspaceId, userId: targetUser.id } },
         })
       : null;
+    if (teamMember?.status === WorkspaceTeamMemberStatus.active) {
+      throw new CollaborationInviteError("ALREADY_TEAM_MEMBER", "این کاربر از قبل عضو تأییدشده تیم است.", 409);
+    }
 
     if (!teamMember && !targetUser) {
       const previous = await tx.workspaceCollaborationInvite.findFirst({
@@ -322,12 +353,14 @@ export async function createCollaborationInvite(input: CreateCollaborationInvite
       memberType: targetUser ? WorkspaceTeamMemberType.registered : WorkspaceTeamMemberType.external,
       userId: targetUser?.id ?? null,
       displayName,
-      avatarUrl: avatarUrl ?? targetUser?.avatar ?? null,
+      avatarUrl: avatarUrl ?? normalizePublicImageUrl(targetUser?.avatar) ?? null,
       publicTitle,
       publicBio,
       portfolioUrl,
       websiteUrl,
       publicVisible: false,
+      consentVisible: false,
+      managerVisible: true,
       status: WorkspaceTeamMemberStatus.pending,
       consentAt: null,
     };
@@ -396,15 +429,23 @@ function publicInviteView(invite: {
   expiresAt: Date;
   accessRole: WorkspaceMemberRole | null;
   workspace: { displayName: string; slug: string };
-  teamMember: { displayName: string; publicTitle: string; publicBio: string | null; avatarUrl: string | null };
+  teamMember: { displayName: string; publicTitle: string; publicBio: string | null; avatarUrl: string | null; portfolioUrl: string | null; websiteUrl: string | null };
 }) {
   return {
     id: invite.id,
     status: invite.status,
     expiresAt: invite.expiresAt.toISOString(),
-    workspace: invite.workspace,
-    collaborator: invite.teamMember,
+    workspace: { displayName: invite.workspace.displayName, slug: invite.workspace.slug },
+    collaborator: {
+      displayName: invite.teamMember.displayName,
+      publicTitle: invite.teamMember.publicTitle,
+      publicBio: invite.teamMember.publicBio,
+      avatarUrl: invite.teamMember.avatarUrl,
+      portfolioUrl: invite.teamMember.portfolioUrl,
+      websiteUrl: invite.teamMember.websiteUrl,
+    },
     requestsWorkspaceAccess: Boolean(invite.accessRole),
+    accessRole: invite.accessRole,
   };
 }
 
@@ -413,7 +454,7 @@ async function loadInviteForResponse(id: string) {
     where: { id },
     include: {
       workspace: { select: { displayName: true, slug: true, status: true } },
-      teamMember: { select: { id: true, displayName: true, publicTitle: true, publicBio: true, avatarUrl: true, status: true } },
+      teamMember: { select: { id: true, displayName: true, publicTitle: true, publicBio: true, avatarUrl: true, portfolioUrl: true, websiteUrl: true, status: true } },
     },
   });
   if (!invite || invite.workspace.status !== "active") return null;
@@ -425,7 +466,7 @@ async function loadInviteForResponse(id: string) {
       }),
       prisma.workspaceTeamMember.updateMany({
         where: { id: invite.teamMemberId, status: WorkspaceTeamMemberStatus.pending },
-        data: { status: WorkspaceTeamMemberStatus.expired, publicVisible: false },
+        data: { status: WorkspaceTeamMemberStatus.expired, publicVisible: false, consentVisible: false },
       }),
     ]);
     return null;
@@ -460,7 +501,7 @@ async function authorizeInviteResponse(input: { id: string; sessionUserId?: stri
   if (sessionMatches) return { invite, matchedUserId: input.sessionUserId! };
 
   const rawToken = String(input.rawToken ?? "").trim();
-  if (!rawToken || !tokenMatches(rawToken, invite.tokenHash)) {
+  if (!rawToken || !inviteTokenMatches(rawToken, invite)) {
     throw new CollaborationInviteError("INVITE_NOT_FOUND", "این دعوت معتبر نیست یا دیگر فعال نیست.", 404);
   }
   return { invite, matchedUserId: null };
@@ -512,7 +553,7 @@ export async function acceptCollaborationInvite(input: { id: string; sessionUser
       await assertFreshMatchedRecipient(tx, invite, authorized.matchedUserId);
     } else {
       const rawToken = String(input.rawToken ?? "").trim();
-      if (!rawToken || !tokenMatches(rawToken, invite.tokenHash)) {
+      if (!rawToken || !inviteTokenMatches(rawToken, invite)) {
         throw new CollaborationInviteError("INVITE_NOT_FOUND", "این دعوت معتبر نیست یا دیگر فعال نیست.", 404);
       }
     }
@@ -523,6 +564,9 @@ export async function acceptCollaborationInvite(input: { id: string; sessionUser
         where: { workspaceId_userId: { workspaceId: invite.workspaceId, userId: authorized.matchedUserId } },
       });
       if (duplicate && duplicate.id !== invite.teamMemberId) {
+        if (duplicate.status === WorkspaceTeamMemberStatus.active) {
+          throw new CollaborationInviteError("ALREADY_TEAM_MEMBER", "این کاربر هم‌زمان به عضو فعال تیم تبدیل شده است؛ دعوت تازه‌ای لازم نیست.", 409);
+        }
         const invited = await tx.workspaceTeamMember.findUnique({ where: { id: invite.teamMemberId } });
         if (!invited) throw new CollaborationInviteError("TEAM_MEMBER_MISSING", "رکورد همکار پیدا نشد.", 409);
         await tx.workspaceTeamMember.update({
@@ -539,6 +583,8 @@ export async function acceptCollaborationInvite(input: { id: string; sessionUser
             status: WorkspaceTeamMemberStatus.active,
             consentAt: now,
             publicVisible: true,
+            consentVisible: true,
+            managerVisible: true,
           },
         });
         await tx.workspaceCollaborationInvite.updateMany({
@@ -556,6 +602,8 @@ export async function acceptCollaborationInvite(input: { id: string; sessionUser
             status: WorkspaceTeamMemberStatus.active,
             consentAt: now,
             publicVisible: true,
+            consentVisible: true,
+            managerVisible: true,
           },
         });
       }
@@ -579,13 +627,14 @@ export async function acceptCollaborationInvite(input: { id: string; sessionUser
     } else {
       await tx.workspaceTeamMember.update({
         where: { id: invite.teamMemberId },
-        data: { status: WorkspaceTeamMemberStatus.active, consentAt: now, publicVisible: true },
+        data: { status: WorkspaceTeamMemberStatus.active, consentAt: now, publicVisible: true, consentVisible: true, managerVisible: true },
       });
     }
 
+    const acceptedTokenHash = authorized.matchedUserId ? invite.tokenHash : tokenHash(String(input.rawToken ?? "").trim());
     const claimed = await tx.workspaceCollaborationInvite.updateMany({
       where: { id: invite.id, status: WorkspaceCollaborationInviteStatus.pending, expiresAt: { gt: now } },
-      data: { status: WorkspaceCollaborationInviteStatus.accepted, acceptedAt: now, teamMemberId: finalTeamMemberId },
+      data: { status: WorkspaceCollaborationInviteStatus.accepted, acceptedAt: now, teamMemberId: finalTeamMemberId, tokenHash: acceptedTokenHash, nextTokenHash: null },
     });
     if (claimed.count !== 1) throw new CollaborationInviteError("INVITE_NOT_FOUND", "این دعوت دیگر فعال نیست.", 409);
     return { workspaceId: invite.workspaceId, teamMemberId: finalTeamMemberId, invitedByUserId: invite.invitedByUserId, grantedAccess: Boolean(invite.accessRole && authorized.matchedUserId) };
@@ -615,18 +664,18 @@ export async function declineCollaborationInvite(input: { id: string; sessionUse
       await assertFreshMatchedRecipient(tx, fresh, authorized.matchedUserId);
     } else {
       const rawToken = String(input.rawToken ?? "").trim();
-      if (!rawToken || !tokenMatches(rawToken, fresh.tokenHash)) {
+      if (!rawToken || !inviteTokenMatches(rawToken, fresh)) {
         throw new CollaborationInviteError("INVITE_NOT_FOUND", "این دعوت دیگر فعال نیست.", 404);
       }
     }
     const claimed = await tx.workspaceCollaborationInvite.updateMany({
       where: { id: authorized.invite.id, status: WorkspaceCollaborationInviteStatus.pending, expiresAt: { gt: now } },
-      data: { status: WorkspaceCollaborationInviteStatus.declined, declinedAt: now },
+      data: { status: WorkspaceCollaborationInviteStatus.declined, declinedAt: now, nextTokenHash: null },
     });
     if (claimed.count !== 1) throw new CollaborationInviteError("INVITE_NOT_FOUND", "این دعوت دیگر فعال نیست.", 409);
     await tx.workspaceTeamMember.updateMany({
       where: { id: authorized.invite.teamMemberId, status: WorkspaceTeamMemberStatus.pending },
-      data: { status: WorkspaceTeamMemberStatus.declined, publicVisible: false },
+      data: { status: WorkspaceTeamMemberStatus.declined, publicVisible: false, consentVisible: false },
     });
     return { invitedByUserId: authorized.invite.invitedByUserId };
   });
@@ -655,7 +704,7 @@ export async function listManagedCollaborationInvites(actorUserId: string, works
       }),
       prisma.workspaceTeamMember.updateMany({
         where: { id: { in: expired.map((item) => item.teamMemberId) }, status: WorkspaceTeamMemberStatus.pending },
-        data: { status: WorkspaceTeamMemberStatus.expired, publicVisible: false },
+        data: { status: WorkspaceTeamMemberStatus.expired, publicVisible: false, consentVisible: false },
       }),
     ]);
   }
@@ -703,20 +752,37 @@ export async function resendCollaborationInvite(actorUserId: string, workspaceId
   }
 
   const rawToken = makeRawToken();
+  const stagedHash = tokenHash(rawToken);
   const claimBefore = new Date(Date.now() - DELIVERY_COOLDOWN_MS);
-  const claimed = await prisma.workspaceCollaborationInvite.updateMany({
-    where: {
-      id: invite.id,
-      status: WorkspaceCollaborationInviteStatus.pending,
-      deliveryAttempts: { lt: MAX_DELIVERY_ATTEMPTS },
-      OR: [{ lastDeliveryAttemptAt: null }, { lastDeliveryAttemptAt: { lte: claimBefore } }],
-    },
-    data: {
-      tokenHash: tokenHash(rawToken),
-      expiresAt: new Date(Date.now() + INVITE_TTL_MS),
-      deliveryAttempts: { increment: 1 },
-      lastDeliveryAttemptAt: new Date(),
-    },
+  const renewedExpiresAt = new Date(Date.now() + INVITE_TTL_MS);
+  const claimed = await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`collaboration-invite:workspace:${workspaceId}`}))`;
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`collaboration-invite:resend:${invite.id}`}))`;
+    const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const aggregate = await tx.workspaceCollaborationInvite.aggregate({
+      where: { workspaceId, lastDeliveryAttemptAt: { gte: dayAgo } },
+      _sum: { deliveryAttempts: true },
+    });
+    if ((aggregate._sum.deliveryAttempts ?? 0) >= WORKSPACE_DAILY_DELIVERY_BUDGET) {
+      throw new CollaborationInviteError("WORKSPACE_DELIVERY_BUDGET", "سقف ارسال دعوت این فضای کاری در ۲۴ ساعت اخیر پر شده است.", 429);
+    }
+    return tx.workspaceCollaborationInvite.updateMany({
+      where: {
+        id: invite.id,
+        status: WorkspaceCollaborationInviteStatus.pending,
+        deliveryAttempts: { lt: MAX_DELIVERY_ATTEMPTS },
+        OR: [{ lastDeliveryAttemptAt: null }, { lastDeliveryAttemptAt: { lte: claimBefore } }],
+      },
+      data: {
+        // Keep the currently working token valid until the newly generated link
+        // is actually delivered. Both hashes are accepted during this short
+        // hand-off window, so a provider failure never burns the old link.
+        nextTokenHash: stagedHash,
+        expiresAt: renewedExpiresAt,
+        deliveryAttempts: { increment: 1 },
+        lastDeliveryAttemptAt: new Date(),
+      },
+    });
   });
   if (claimed.count !== 1) {
     throw new CollaborationInviteError("RESEND_COOLDOWN", "ارسال مجدد هنوز مجاز نیست یا سقف ارسال پر شده است.", 429);
@@ -730,6 +796,15 @@ export async function resendCollaborationInvite(actorUserId: string, workspaceId
     rawToken,
     attemptAlreadyClaimed: true,
   });
+  if (delivered) {
+    await prisma.workspaceCollaborationInvite.updateMany({
+      where: { id: invite.id, status: WorkspaceCollaborationInviteStatus.pending, nextTokenHash: stagedHash },
+      data: { tokenHash: stagedHash, nextTokenHash: null },
+    });
+  }
+  // If delivery is unknown/failed, nextTokenHash intentionally remains valid
+  // alongside the old token: neither a previously delivered link nor a link
+  // that may have left the provider during a timeout is invalidated.
   return { ok: true, deliveryStatus: delivered ? "delivered" as const : "failed" as const };
 }
 
@@ -743,12 +818,12 @@ export async function revokeCollaborationInvite(actorUserId: string, workspaceId
   await prisma.$transaction(async (tx) => {
     const claimed = await tx.workspaceCollaborationInvite.updateMany({
       where: { id: invite.id, workspaceId, status: WorkspaceCollaborationInviteStatus.pending, expiresAt: { gt: now } },
-      data: { status: WorkspaceCollaborationInviteStatus.revoked, revokedAt: now },
+      data: { status: WorkspaceCollaborationInviteStatus.revoked, revokedAt: now, nextTokenHash: null },
     });
     if (claimed.count !== 1) throw new CollaborationInviteError("INVITE_NOT_FOUND", "دعوت دیگر فعال نیست.", 409);
     await tx.workspaceTeamMember.updateMany({
       where: { id: invite.teamMemberId, status: WorkspaceTeamMemberStatus.pending },
-      data: { status: WorkspaceTeamMemberStatus.revoked, publicVisible: false },
+      data: { status: WorkspaceTeamMemberStatus.revoked, publicVisible: false, consentVisible: false },
     });
   });
   return { ok: true };
@@ -819,6 +894,8 @@ export async function claimExternalTeamMembershipsForUser(userId: string) {
               status: WorkspaceTeamMemberStatus.active,
               consentAt: external.consentAt,
               publicVisible: external.publicVisible,
+              consentVisible: external.consentVisible,
+              managerVisible: external.managerVisible,
             },
           });
         }
@@ -835,4 +912,67 @@ export async function claimExternalTeamMembershipsForUser(userId: string) {
     });
   }
   return { claimed };
+}
+
+/** External collaborators can revisit the original magic-link to review or
+ * withdraw their own public-team consent after accepting. The raw token is
+ * never stored server-side and remains the sole credential for this operation.
+ */
+export async function manageExternalCollaborationVisibility(input: { id: string; rawToken?: string | null; visible?: boolean }) {
+  const rawToken = String(input.rawToken ?? "").trim();
+  if (!rawToken) throw new CollaborationInviteError("INVITE_NOT_FOUND", "لینک امن همکاری معتبر نیست.", 404);
+  const invite = await prisma.workspaceCollaborationInvite.findUnique({
+    where: { id: input.id },
+    select: {
+      id: true,
+      status: true,
+      targetUserId: true,
+      tokenHash: true,
+      nextTokenHash: true,
+      teamMember: {
+        select: {
+          id: true,
+          status: true,
+          consentAt: true,
+          consentVisible: true,
+          managerVisible: true,
+          publicVisible: true,
+          displayName: true,
+          publicTitle: true,
+          portfolioUrl: true,
+          websiteUrl: true,
+          workspace: { select: { displayName: true, slug: true } },
+        },
+      },
+    },
+  });
+  if (!invite || invite.status !== WorkspaceCollaborationInviteStatus.accepted || invite.targetUserId || !inviteTokenMatches(rawToken, invite)) {
+    throw new CollaborationInviteError("INVITE_NOT_FOUND", "لینک امن همکاری معتبر نیست.", 404);
+  }
+  if (invite.teamMember.status !== WorkspaceTeamMemberStatus.active || !invite.teamMember.consentAt) {
+    throw new CollaborationInviteError("TEAM_MEMBER_NOT_FOUND", "همکاری فعال پیدا نشد.", 404);
+  }
+  if (typeof input.visible === "boolean") {
+    const updated = await prisma.workspaceTeamMember.update({
+      where: { id: invite.teamMember.id },
+      data: {
+        consentVisible: input.visible,
+        publicVisible: Boolean(input.visible && invite.teamMember.managerVisible),
+      },
+      select: { consentVisible: true, managerVisible: true, publicVisible: true },
+    });
+    return { ...updated, workspace: invite.teamMember.workspace, collaborator: { displayName: invite.teamMember.displayName, publicTitle: invite.teamMember.publicTitle } };
+  }
+  return {
+    consentVisible: invite.teamMember.consentVisible,
+    managerVisible: invite.teamMember.managerVisible,
+    publicVisible: invite.teamMember.publicVisible,
+    workspace: invite.teamMember.workspace,
+    collaborator: {
+      displayName: invite.teamMember.displayName,
+      publicTitle: invite.teamMember.publicTitle,
+      portfolioUrl: invite.teamMember.portfolioUrl,
+      websiteUrl: invite.teamMember.websiteUrl,
+    },
+  };
 }

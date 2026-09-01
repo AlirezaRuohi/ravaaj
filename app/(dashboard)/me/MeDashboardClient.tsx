@@ -8275,6 +8275,20 @@ function DashboardTopbar({
                     <HeaderMenuRow key={item.title} item={item} onClick={() => navigateTo(item.view)} />
                   ))}
 
+                  <Link
+                    href="/me/public-profile"
+                    onClick={() => closePanel()}
+                    className="flex w-full items-center gap-3 rounded-[18px] px-3 py-3 text-right text-sm font-extrabold text-slate-700 no-underline transition hover:bg-violet-50 hover:text-violet-700"
+                  >
+                    <span className="grid h-9 w-9 place-items-center rounded-2xl bg-violet-50 text-violet-700">
+                      <Globe2 className="h-4 w-4" />
+                    </span>
+                    <span>
+                      <span className="block">پروفایل عمومی من</span>
+                      <span className="mt-0.5 block text-[10px] font-bold text-slate-400">صفحه شخصی، نمونه‌کار و لینک‌ها</span>
+                    </span>
+                  </Link>
+
                   <button
                     type="button"
                     onClick={() => {

@@ -359,7 +359,7 @@ async function mergePublicProfileAndTeamState(
         where: { userId: targetUserId },
         data: {
           displayName: targetProfile.displayName ?? sourceProfile.displayName,
-          avatarUrl: targetProfile.avatarUrl ?? sourceProfile.avatarUrl,
+          avatarRef: targetProfile.avatarRef ?? sourceProfile.avatarRef,
           headline: targetProfile.headline ?? sourceProfile.headline,
           bio: targetProfile.bio ?? sourceProfile.bio,
           publicCity: targetProfile.publicCity ?? sourceProfile.publicCity,
@@ -400,6 +400,8 @@ async function mergePublicProfileAndTeamState(
           status: sourceTeam.status,
           consentAt: sourceTeam.consentAt,
           publicVisible: sourceTeam.publicVisible,
+          consentVisible: sourceTeam.consentVisible,
+          managerVisible: sourceTeam.managerVisible,
           publicOrder: Math.min(sourceTeam.publicOrder, targetTeam.publicOrder),
         },
       });
