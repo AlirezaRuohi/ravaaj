@@ -6,7 +6,9 @@ type PublicTeamDestinationInput = {
   websiteUrl?: string | null;
 };
 
-export function resolvePublicTeamDestination(input: PublicTeamDestinationInput) {
+export function resolvePublicTeamDestination(
+  input: PublicTeamDestinationInput,
+) {
   if (input.memberType === "registered") {
     return input.registeredProfilePublic && input.registeredUsername
       ? `/people/${input.registeredUsername}`
