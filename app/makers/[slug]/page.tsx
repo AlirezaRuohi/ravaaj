@@ -7,6 +7,7 @@ import { RuntimeImage } from "@/components/media/RuntimeImage";
 import MakerFollowButton from "@/components/workspaces/MakerFollowButton";
 import AnalyticsTracker from "@/components/analytics/AnalyticsTracker";
 import { getPublicMakerProfile } from "@/lib/public-profiles/makers";
+import type { PublicMakerProfileData } from "@/lib/public-profiles/types";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +15,7 @@ type Props = { params: Promise<{ slug: string }> };
 
 // Prisma calls are not automatically memoized by Next.js. React cache keeps
 // metadata generation and the page render on one shared public-profile read.
-const getMakerPageData = cache((slug: string) => getPublicMakerProfile(slug));
+const getMakerPageData = cache((slug: string): Promise<PublicMakerProfileData | null> => getPublicMakerProfile(slug));
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const profile = await getMakerPageData((await params).slug);
