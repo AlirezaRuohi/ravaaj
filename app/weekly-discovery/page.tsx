@@ -103,45 +103,45 @@ function weeklyDiscoveryJsonLd(items: WeeklyItem[]) {
 export default async function WeeklyDiscoveryPage() {
   const period = getCurrentWeeklyPeriod();
 
+  let initialItems: WeeklyItem[] = [];
+  let initialDisplayLimit = 10;
+  let initialError = "";
+  let initialDegraded = false;
+
   try {
     const [snapshot, settings] = await Promise.all([
       dbGetWeeklyDiscoverySnapshot(),
       getWeeklyDiscoverySettings(),
     ]);
 
-    const initialItems = snapshot.primarySourcesAvailable > 0
+    initialItems = snapshot.primarySourcesAvailable > 0
       ? snapshot.items
       : [];
-    const visibleInitialItems = initialItems.slice(0, settings.displayLimit);
-    const initialError = snapshot.primarySourcesAvailable > 0
+    initialDisplayLimit = settings.displayLimit;
+    initialError = snapshot.primarySourcesAvailable > 0
       ? ""
       : "داده‌های جعبه کشف فعلاً در دسترس نیستند.";
-
-    return (
-      <>
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: serializeJsonLd(weeklyDiscoveryJsonLd(visibleInitialItems)) }}
-        />
-        <WeeklyDiscoveryClient
-          initialItems={initialItems}
-          initialDisplayLimit={settings.displayLimit}
-          initialPeriod={period}
-          initialError={initialError}
-          initialDegraded={snapshot.failedSources.length > 0}
-        />
-      </>
-    );
+    initialDegraded = snapshot.failedSources.length > 0;
   } catch (error) {
     console.error("Weekly discovery server render failed", { error });
-    return (
-      <WeeklyDiscoveryClient
-        initialItems={[]}
-        initialDisplayLimit={10}
-        initialPeriod={period}
-        initialError="بارگذاری جعبه کشف انجام نشد. دوباره تلاش کن."
-        initialDegraded={false}
-      />
-    );
+    initialError = "بارگذاری جعبه کشف انجام نشد. دوباره تلاش کن.";
   }
+
+  const visibleInitialItems = initialItems.slice(0, initialDisplayLimit);
+
+  return (
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(weeklyDiscoveryJsonLd(visibleInitialItems)) }}
+      />
+      <WeeklyDiscoveryClient
+        initialItems={initialItems}
+        initialDisplayLimit={initialDisplayLimit}
+        initialPeriod={period}
+        initialError={initialError}
+        initialDegraded={initialDegraded}
+      />
+    </>
+  );
 }
