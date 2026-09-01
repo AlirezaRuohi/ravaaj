@@ -6,7 +6,7 @@ import { ArrowRight, Check, ExternalLink, Eye, EyeOff, Globe2, Loader2, MapPin, 
 import { UserAvatar } from "@/components/UserAvatar";
 import { readyAvatars } from "@/lib/avatars";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
-import OwnTeamVisibility from "@/components/workspaces/OwnTeamVisibility";
+import MyTeamMembershipsPanel from "./MyTeamMembershipsPanel";
 
 type Visibility = "private" | "unlisted" | "public";
 type SocialKind = "instagram" | "linkedin" | "github" | "x" | "telegram" | "youtube" | "aparat" | "other";
@@ -153,15 +153,14 @@ export default function PublicProfileEditorClient() {
 
             <section className="rounded-[30px] border border-violet-100 bg-white p-5 shadow-sm sm:p-6"><div className="flex items-center gap-2"><ShieldCheck className="h-5 w-5 text-violet-700" /><h2 className="text-base font-black text-slate-950">وضعیت انتشار</h2></div><div className="mt-4 grid gap-3 sm:grid-cols-3"><VisibilityCard active={profile.visibility === "private"} icon={EyeOff} title="خصوصی" text="فقط خودت در تنظیمات می‌بینی." onClick={() => setProfile((p) => ({ ...p, visibility: "private" }))} /><VisibilityCard active={profile.visibility === "unlisted"} icon={Eye} title="فقط با لینک" text="با URL دیده می‌شود، اما noindex است." onClick={() => setProfile((p) => ({ ...p, visibility: "unlisted" }))} /><VisibilityCard active={profile.visibility === "public"} icon={Globe2} title="عمومی" text="صفحه عمومی و قابل ایندکس." onClick={() => setProfile((p) => ({ ...p, visibility: "public" }))} /></div></section>
 
-            <OwnTeamVisibility />
-
             <div className="flex flex-col gap-3 sm:flex-row"><button type="button" onClick={() => void save()} disabled={saving || !dirty} className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-[18px] bg-gradient-to-l from-violet-700 to-purple-500 px-5 text-sm font-black text-white shadow-[0_16px_34px_rgba(109,40,217,.22)] transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}{saving ? "در حال ذخیره…" : "ذخیره پروفایل عمومی"}</button><button type="button" onClick={() => setProfile(savedProfile)} disabled={!dirty || saving} className="min-h-12 flex-1 rounded-[18px] border border-violet-100 bg-white px-5 text-sm font-black text-slate-600 disabled:opacity-50">لغو تغییرات</button></div>
           </div>
 
           <aside className="sticky top-5 rounded-[30px] border border-violet-100 bg-white p-5 shadow-sm"><p className="text-xs font-black text-violet-700">پیش‌نمایش</p><div className="mt-4 overflow-hidden rounded-[26px] border border-violet-100"><div className="h-20 bg-[radial-gradient(circle_at_70%_20%,rgba(124,58,237,.25),transparent_42%),linear-gradient(120deg,#ede9fe,#fff)]" /><div className="px-4 pb-5"><UserAvatar avatar={profile.avatarRef} name={profile.displayName} className="-mt-8 h-16 w-16 rounded-[22px] border-4 border-white text-sm shadow" /><h3 className="mt-3 text-lg font-black text-slate-950">{profile.displayName || "نام نمایشی"}</h3><p dir="ltr" className="mt-1 w-fit text-xs font-black text-violet-700">{username ? `@${username}` : "@username"}</p><p className="mt-3 text-xs font-bold leading-6 text-slate-500">{profile.headline || "عنوان کوتاه پروفایل در اینجا دیده می‌شود."}</p>{profile.publicCity ? <p className="mt-3 flex items-center gap-1 text-[11px] font-bold text-slate-400"><MapPin className="h-3.5 w-3.5" />{profile.publicCity}</p> : null}<div className="mt-4 flex gap-2">{profile.portfolioUrl ? <span className="rounded-xl bg-violet-700 px-3 py-2 text-[10px] font-black text-white">نمونه‌کار</span> : null}{profile.websiteUrl ? <span className="rounded-xl border border-violet-100 px-3 py-2 text-[10px] font-black text-violet-700">وب‌سایت</span> : null}</div></div></div><div className="mt-4 rounded-[22px] bg-violet-50/60 p-4"><div className="flex items-center gap-2 text-xs font-black text-slate-700"><Check className="h-4 w-4 text-emerald-600" />مرز حریم خصوصی</div><p className="mt-2 text-[11px] font-bold leading-6 text-slate-500">ایمیل، موبایل، نشانی، کد پستی، آخرین ورود و نقش‌های داخلی Workspace در این پروفایل منتشر نمی‌شوند.</p></div></aside>
         </div>
       </div>
-    </main>
+          <div className="mx-auto mt-4 w-full max-w-[920px]"><MyTeamMembershipsPanel /></div>
+</main>
   );
 }
 

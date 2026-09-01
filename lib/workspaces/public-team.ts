@@ -1,6 +1,5 @@
-import { PublicProfileVisibility, WorkspaceTeamMemberStatus } from "@prisma/client";
+import { Prisma, WorkspaceMemberRole, WorkspaceTeamMemberStatus, WorkspaceTeamMemberType } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
-import { resolvePublicTeamDestination } from "@/lib/public-profiles/navigation";
 import { assertWorkspaceMemberAdminAccess } from "@/lib/workspaces/service";
 
 export class PublicTeamError extends Error {
@@ -10,10 +9,31 @@ export class PublicTeamError extends Error {
   }
 }
 
-export async function listManagedPublicTeam(actorUserId: string, workspaceId: string) {
+const PUBLIC_ORDER_MAX = 10_000;
+
+async function assertAdminInTx(tx: Prisma.TransactionClient, actorUserId: string, workspaceId: string) {
+  const membership = await tx.workspaceMember.findUnique({
+    where: { workspaceId_userId: { workspaceId, userId: actorUserId } },
+    select: { role: true, status: true, workspace: { select: { status: true } } },
+  });
+  const allowed = new Set<WorkspaceMemberRole>([WorkspaceMemberRole.owner, WorkspaceMemberRole.admin]);
+  if (!membership || membership.status !== "active" || membership.workspace.status !== "active" || !allowed.has(membership.role)) {
+    throw new PublicTeamError("FORBIDDEN", "اجازه مدیریت تیم عمومی این فضای کاری را نداری.", 403);
+  }
+}
+
+function normalizeOrder(value: unknown) {
+  const number = typeof value === "number" ? value : Number(value);
+  if (!Number.isInteger(number) || number < 0 || number > PUBLIC_ORDER_MAX) {
+    throw new PublicTeamError("INVALID_ORDER", "ترتیب نمایش عضو معتبر نیست.");
+  }
+  return number;
+}
+
+export async function listManagedPublicTeamMembers(actorUserId: string, workspaceId: string) {
   await assertWorkspaceMemberAdminAccess(actorUserId, workspaceId);
   const members = await prisma.workspaceTeamMember.findMany({
-    where: { workspaceId, status: WorkspaceTeamMemberStatus.active, consentAt: { not: null } },
+    where: { workspaceId },
     orderBy: [{ publicOrder: "asc" }, { createdAt: "asc" }],
     take: 100,
     select: {
@@ -25,7 +45,8 @@ export async function listManagedPublicTeam(actorUserId: string, workspaceId: st
       publicBio: true,
       portfolioUrl: true,
       websiteUrl: true,
-      publicVisible: true,
+      status: true,
+      consentAt: true,
       consentVisible: true,
       managerVisible: true,
       publicOrder: true,
@@ -34,12 +55,11 @@ export async function listManagedPublicTeam(actorUserId: string, workspaceId: st
   });
   return members.map((member) => ({
     ...member,
-    destination: resolvePublicTeamDestination({
-      registeredUsername: member.user?.username,
-      registeredProfileVisible: member.user?.publicProfile?.visibility === PublicProfileVisibility.public,
-      portfolioUrl: member.portfolioUrl,
-      websiteUrl: member.websiteUrl,
-    }),
+    consentAt: member.consentAt?.toISOString() ?? null,
+    effectivelyVisible: member.status === WorkspaceTeamMemberStatus.active && Boolean(member.consentAt) && member.consentVisible && member.managerVisible,
+    registeredUsername: member.user?.username ?? null,
+    registeredProfilePublic: member.user?.publicProfile?.visibility === "public",
+    user: undefined,
   }));
 }
 
@@ -49,47 +69,43 @@ export async function updateManagedPublicTeamMember(input: {
   memberId: string;
   managerVisible?: unknown;
   publicOrder?: unknown;
+  remove?: boolean;
 }) {
   await assertWorkspaceMemberAdminAccess(input.actorUserId, input.workspaceId);
-  const existing = await prisma.workspaceTeamMember.findFirst({
-    where: { id: input.memberId, workspaceId: input.workspaceId, status: WorkspaceTeamMemberStatus.active, consentAt: { not: null } },
-    select: { id: true, consentVisible: true, managerVisible: true },
-  });
-  if (!existing) throw new PublicTeamError("TEAM_MEMBER_NOT_FOUND", "همکار فعال پیدا نشد.", 404);
+  return prisma.$transaction(async (tx) => {
+    await assertAdminInTx(tx, input.actorUserId, input.workspaceId);
+    if (input.remove) {
+      const removed = await tx.workspaceTeamMember.updateMany({
+        where: { id: input.memberId, workspaceId: input.workspaceId, status: WorkspaceTeamMemberStatus.active, consentAt: { not: null } },
+        data: { status: WorkspaceTeamMemberStatus.revoked, managerVisible: false, consentVisible: false, externalConsentTokenHash: null },
+      });
+      if (removed.count !== 1) throw new PublicTeamError("TEAM_MEMBER_NOT_FOUND", "عضو فعال تیم پیدا نشد.", 404);
+      return { id: input.memberId, status: WorkspaceTeamMemberStatus.revoked, removed: true };
+    }
 
-  const data: Record<string, unknown> = {};
-  if (input.publicOrder !== undefined) {
-    const value = Number(input.publicOrder);
-    if (!Number.isInteger(value) || value < 0 || value > 9999) throw new PublicTeamError("INVALID_ORDER", "ترتیب نمایش معتبر نیست.");
-    data.publicOrder = value;
-  }
-  if (input.managerVisible !== undefined && typeof input.managerVisible !== "boolean") {
-    throw new PublicTeamError("INVALID_VISIBILITY", "وضعیت نمایش معتبر نیست.");
-  }
-  const managerVisible = input.managerVisible === undefined ? existing.managerVisible : input.managerVisible;
-  data.managerVisible = managerVisible;
-  data.publicVisible = Boolean(existing.consentVisible && managerVisible);
+    const data: { managerVisible?: boolean; publicOrder?: number } = {};
+    if (typeof input.managerVisible === "boolean") data.managerVisible = input.managerVisible;
+    if (input.publicOrder !== undefined) data.publicOrder = normalizeOrder(input.publicOrder);
+    if (!Object.keys(data).length) throw new PublicTeamError("NO_CHANGES", "تغییری برای ذخیره ارسال نشده است.");
 
-  return prisma.workspaceTeamMember.update({ where: { id: existing.id }, data });
-}
-
-export async function setOwnTeamVisibility(input: { userId: string; memberId: string; visible: boolean }) {
-  const member = await prisma.workspaceTeamMember.findFirst({
-    where: { id: input.memberId, userId: input.userId, status: WorkspaceTeamMemberStatus.active, consentAt: { not: null } },
-    select: { id: true, managerVisible: true },
-  });
-  if (!member) throw new PublicTeamError("TEAM_MEMBER_NOT_FOUND", "همکاری عمومی پیدا نشد.", 404);
-  return prisma.workspaceTeamMember.update({
-    where: { id: member.id },
-    data: { consentVisible: input.visible, publicVisible: Boolean(input.visible && member.managerVisible) },
-    select: { id: true, consentVisible: true, managerVisible: true, publicVisible: true },
+    const claimed = await tx.workspaceTeamMember.updateMany({
+      where: { id: input.memberId, workspaceId: input.workspaceId, status: WorkspaceTeamMemberStatus.active, consentAt: { not: null } },
+      data,
+    });
+    if (claimed.count !== 1) throw new PublicTeamError("TEAM_MEMBER_NOT_ACTIVE", "فقط عضو تأییدشده قابل مدیریت عمومی است.", 409);
+    const updated = await tx.workspaceTeamMember.findUnique({
+      where: { id: input.memberId },
+      select: { id: true, status: true, consentVisible: true, managerVisible: true, publicOrder: true, consentAt: true },
+    });
+    if (!updated) throw new PublicTeamError("TEAM_MEMBER_NOT_FOUND", "عضو تیم پیدا نشد.", 404);
+    return { ...updated, effectivelyVisible: Boolean(updated.consentAt) && updated.consentVisible && updated.managerVisible };
   });
 }
 
-export async function listOwnTeamMemberships(userId: string) {
-  return prisma.workspaceTeamMember.findMany({
+export async function listMyPublicTeamMemberships(userId: string) {
+  const rows = await prisma.workspaceTeamMember.findMany({
     where: { userId, status: WorkspaceTeamMemberStatus.active, consentAt: { not: null } },
-    orderBy: [{ createdAt: "desc" }],
+    orderBy: { updatedAt: "desc" },
     take: 100,
     select: {
       id: true,
@@ -97,15 +113,40 @@ export async function listOwnTeamMemberships(userId: string) {
       publicTitle: true,
       consentVisible: true,
       managerVisible: true,
-      publicVisible: true,
-      workspace: { select: { displayName: true, slug: true, status: true } },
+      publicOrder: true,
+      workspace: { select: { id: true, slug: true, displayName: true, status: true } },
     },
+  });
+  return rows.map((row) => ({ ...row, effectivelyVisible: row.consentVisible && row.managerVisible && row.workspace.status === "active" }));
+}
+
+export async function updateMyPublicTeamConsent(userId: string, memberId: string, visible: boolean) {
+  return prisma.$transaction(async (tx) => {
+    const claimed = await tx.workspaceTeamMember.updateMany({
+      where: { id: memberId, userId, memberType: WorkspaceTeamMemberType.registered, status: WorkspaceTeamMemberStatus.active, consentAt: { not: null } },
+      data: { consentVisible: visible },
+    });
+    if (claimed.count !== 1) throw new PublicTeamError("TEAM_MEMBER_NOT_FOUND", "همکاری فعال پیدا نشد.", 404);
+    const updated = await tx.workspaceTeamMember.findUnique({
+      where: { id: memberId },
+      select: { id: true, consentVisible: true, managerVisible: true, workspace: { select: { slug: true, status: true } } },
+    });
+    if (!updated) throw new PublicTeamError("TEAM_MEMBER_NOT_FOUND", "همکاری فعال پیدا نشد.", 404);
+    return {
+      id: updated.id,
+      consentVisible: updated.consentVisible,
+      managerVisible: updated.managerVisible,
+      effectivelyVisible: updated.consentVisible && updated.managerVisible && updated.workspace.status === "active",
+      workspaceSlug: updated.workspace.slug,
+    };
   });
 }
 
 export function publicTeamErrorResponse(error: unknown) {
   if (error instanceof PublicTeamError) return { status: error.httpStatus, body: { message: error.message, code: error.code } };
-  const message = error instanceof Error ? error.message : "";
-  if (message.includes("WORKSPACE_MEMBER_ADMIN_FORBIDDEN")) return { status: 403, body: { message: "اجازه مدیریت تیم را نداری.", code: "FORBIDDEN" } };
-  return { status: 500, body: { message: "مدیریت تیم موقتاً ناموفق بود.", code: "INTERNAL_ERROR" } };
+  const message = error instanceof Error ? error.message : "عملیات تیم عمومی ناموفق بود.";
+  if (message.includes("WORKSPACE_MEMBER_ADMIN_FORBIDDEN") || message.includes("WORKSPACE_MEMBERS_FORBIDDEN")) {
+    return { status: 403, body: { message: "اجازه مدیریت تیم عمومی این فضای کاری را نداری.", code: "FORBIDDEN" } };
+  }
+  return { status: 500, body: { message: "عملیات تیم عمومی موقتاً ناموفق بود.", code: "INTERNAL_ERROR" } };
 }

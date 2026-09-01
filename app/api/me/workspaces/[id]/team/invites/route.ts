@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth/session";
 import { isSameOriginMutation } from "@/lib/http/same-origin";
+import { authenticatedWriteRateLimit } from "@/lib/security/rate-limit";
 import {
   collaborationInviteErrorResponse,
   createCollaborationInvite,
@@ -8,6 +9,7 @@ import {
 } from "@/lib/workspaces/collaboration-invites";
 
 export const dynamic = "force-dynamic";
+const MAX_BODY_BYTES = 16 * 1024;
 
 function json(body: unknown, status = 200) {
   return NextResponse.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
@@ -30,8 +32,19 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!isSameOriginMutation(request)) return json({ message: "Origin درخواست معتبر نیست." }, 403);
   const userId = await getSessionUserId();
   if (!userId) return json({ message: "ابتدا وارد رواج شو." }, 401);
+  const limited = await authenticatedWriteRateLimit("workspace-collaboration-invite", userId, { limit: 30, windowSeconds: 10 * 60 });
+  if (limited) return limited;
+  const raw = await request.text().catch(() => "");
+  if (new TextEncoder().encode(raw).byteLength > MAX_BODY_BYTES) return json({ message: "حجم درخواست بیش از حد مجاز است." }, 413);
+  let body: Record<string, unknown>;
+  try {
+    const parsed = JSON.parse(raw || "{}");
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("invalid");
+    body = parsed as Record<string, unknown>;
+  } catch {
+    return json({ message: "اطلاعات ارسالی معتبر نیست." }, 400);
+  }
   const { id } = await params;
-  const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
   try {
     const invite = await createCollaborationInvite({
       actorUserId: userId,

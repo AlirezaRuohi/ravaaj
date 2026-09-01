@@ -332,6 +332,7 @@ model Workspace {
   members         WorkspaceMember[]
   invites         WorkspaceInvite[]
   collaborationInvites WorkspaceCollaborationInvite[]
+  collaborationDeliveryAttempts WorkspaceCollaborationDeliveryAttempt[]
   publicProfile   WorkspacePublicProfile?
   teamMembers     WorkspaceTeamMember[]
   organization    OrganizationProfile?
@@ -460,12 +461,10 @@ model WorkspaceTeamMember {
   publicBio         String?
   portfolioUrl      String?
   websiteUrl        String?
-  // Final denormalized visibility. It is true only when both the collaborator
-  // and a workspace manager allow public presentation.
-  publicVisible     Boolean                   @default(false)
-  consentVisible    Boolean                   @default(false)
-  managerVisible    Boolean                   @default(true)
-  publicOrder       Int                       @default(0)
+  consentVisible           Boolean                   @default(false)
+  managerVisible           Boolean                   @default(true)
+  externalConsentTokenHash String?                   @unique
+  publicOrder              Int                       @default(0)
   status            WorkspaceTeamMemberStatus @default(pending)
   consentAt         DateTime?
   createdAt         DateTime                  @default(now())
@@ -474,9 +473,8 @@ model WorkspaceTeamMember {
   collaborationInvites WorkspaceCollaborationInvite[]
 
   @@unique([workspaceId, userId])
-  @@index([workspaceId, status, publicVisible, publicOrder])
   @@index([workspaceId, status, consentVisible, managerVisible, publicOrder])
-  @@index([userId, status])
+  @@index([userId, status, consentVisible])
   @@map("workspace_team_members")
 }
 
@@ -495,7 +493,6 @@ model WorkspaceCollaborationInvite {
   recipientKey          String
   accessRole            WorkspaceMemberRole?
   tokenHash             String                             @unique
-  nextTokenHash         String?                            @unique
   status                WorkspaceCollaborationInviteStatus @default(pending)
   expiresAt             DateTime
   acceptedAt            DateTime?
@@ -507,11 +504,26 @@ model WorkspaceCollaborationInvite {
   createdAt             DateTime                           @default(now())
   updatedAt             DateTime                           @updatedAt
 
+  deliveryAttemptLog WorkspaceCollaborationDeliveryAttempt[]
+
   @@index([workspaceId, status, createdAt])
   @@index([workspaceId, recipientKey, createdAt])
   @@index([targetUserId, status, createdAt])
   @@index([teamMemberId, status, createdAt])
   @@map("workspace_collaboration_invites")
+}
+
+model WorkspaceCollaborationDeliveryAttempt {
+  id          String                       @id @default(cuid())
+  workspaceId String
+  workspace   Workspace                    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  inviteId    String
+  invite      WorkspaceCollaborationInvite @relation(fields: [inviteId], references: [id], onDelete: Cascade)
+  createdAt   DateTime                     @default(now())
+
+  @@index([workspaceId, createdAt])
+  @@index([inviteId, createdAt])
+  @@map("workspace_collaboration_delivery_attempts")
 }
 
 model OrganizationProfile {

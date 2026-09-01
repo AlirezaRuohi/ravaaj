@@ -71,7 +71,6 @@ export const getPublicPersonProfileByUsername = cache(async (rawUsername: string
       publicTeamMemberships: {
         where: {
           status: "active",
-          publicVisible: true,
           consentVisible: true,
           managerVisible: true,
           consentAt: { not: null },

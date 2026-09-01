@@ -27,14 +27,31 @@ export type PublicSocialLink = { kind: PublicSocialLinkKind; url: string };
 
 const socialKinds = new Set<string>(PUBLIC_SOCIAL_LINK_KINDS);
 const SOCIAL_HOST_RULES: Partial<Record<PublicSocialLinkKind, readonly string[]>> = {
-  instagram: ["instagram.com", "www.instagram.com"],
-  linkedin: ["linkedin.com", "www.linkedin.com"],
-  github: ["github.com", "www.github.com"],
-  x: ["x.com", "www.x.com", "twitter.com", "www.twitter.com"],
-  telegram: ["t.me", "telegram.me", "www.telegram.me"],
-  youtube: ["youtube.com", "www.youtube.com", "youtu.be"],
-  aparat: ["aparat.com", "www.aparat.com"],
+  instagram: ["instagram.com"],
+  linkedin: ["linkedin.com"],
+  github: ["github.com"],
+  x: ["x.com", "twitter.com"],
+  telegram: ["t.me", "telegram.me"],
+  youtube: ["youtube.com", "youtu.be"],
+  aparat: ["aparat.com"],
 };
+
+function hostnameMatchesAllowedDomain(hostname: string, allowedDomain: string) {
+  const host = hostname.toLowerCase().replace(/\.$/, "");
+  const allowed = allowedDomain.toLowerCase();
+  return host === allowed || host.endsWith(`.${allowed}`);
+}
+
+export function normalizePublicSocialUrl(kind: PublicSocialLinkKind, value: unknown) {
+  const normalized = normalizePublicHttpUrl(value);
+  if (!normalized) return null;
+  const rules = SOCIAL_HOST_RULES[kind];
+  if (!rules?.length) return normalized;
+  try {
+    const hostname = new URL(normalized).hostname;
+    return rules.some((domain) => hostnameMatchesAllowedDomain(hostname, domain)) ? normalized : null;
+  } catch { return null; }
+}
 const unsafeBidiControls = /[\u202A-\u202E\u2066-\u2069]/g;
 
 export function cleanPublicText(value: unknown, max: number) {
@@ -156,20 +173,10 @@ export function normalizePublicSocialLinks(value: unknown): PublicSocialLink[] {
     const candidate = entry as { kind?: unknown; url?: unknown };
     const kind = typeof candidate.kind === "string" ? candidate.kind.trim().toLowerCase() : "";
     if (!socialKinds.has(kind) || usedKinds.has(kind)) continue;
-    const url = normalizePublicHttpUrl(candidate.url);
+    const url = normalizePublicSocialUrl(kind as PublicSocialLinkKind, candidate.url);
     if (!url) continue;
-    const typedKind = kind as PublicSocialLinkKind;
-    const allowedHosts = SOCIAL_HOST_RULES[typedKind];
-    if (allowedHosts) {
-      try {
-        const host = new URL(url).hostname.toLowerCase().replace(/\.$/, "");
-        if (!allowedHosts.includes(host)) continue;
-      } catch {
-        continue;
-      }
-    }
     usedKinds.add(kind);
-    result.push({ kind: typedKind, url });
+    result.push({ kind: kind as PublicSocialLinkKind, url });
     if (result.length >= PUBLIC_PROFILE_LIMITS.socialLinks) break;
   }
   return result;

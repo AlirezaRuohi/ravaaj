@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Children, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Building2, CheckCircle2, ExternalLink, Lightbulb, Package, Rocket, UserRound, Users } from "lucide-react";
@@ -8,7 +8,6 @@ import { RuntimeImage } from "@/components/media/RuntimeImage";
 import { decodeSlug } from "@/lib/slugify";
 import MakerFollowButton from "@/components/workspaces/MakerFollowButton";
 import AnalyticsTracker from "@/components/analytics/AnalyticsTracker";
-import { PublicProfileVisibility } from "@prisma/client";
 import { resolvePublicTeamDestination } from "@/lib/public-profiles/navigation";
 
 export const dynamic = "force-dynamic";
@@ -35,20 +34,20 @@ async function getMaker(slug: string) {
           products: { where: { status: { in: ["approved", "published"] } } },
           needs: { where: { status: { in: ["approved", "published"] }, contentKind: "need" } },
           campaigns: { where: { status: { in: ["approved", "published"] } } },
-          teamMembers: { where: { status: "active", publicVisible: true, consentVisible: true, managerVisible: true, consentAt: { not: null } } },
+          teamMembers: { where: { status: "active", consentAt: { not: null }, consentVisible: true, managerVisible: true } },
         },
       },
       products: { where: { status: { in: ["approved", "published"] } }, select: { id: true, slug: true, title: true, tagline: true, description: true, coverImage: true }, orderBy: { publishedAt: "desc" }, take: 12 },
       needs: { where: { status: { in: ["approved", "published"] }, contentKind: "need" }, select: { id: true, slug: true, title: true, description: true, wantsCount: true }, orderBy: { publishedAt: "desc" }, take: 12 },
       campaigns: { where: { status: { in: ["approved", "published"] } }, select: { id: true, slug: true, title: true, summary: true, currentAmount: true, targetAmount: true, lifecycleStatus: true }, orderBy: { publishedAt: "desc" }, take: 12 },
       teamMembers: {
-        where: { status: "active", publicVisible: true, consentVisible: true, managerVisible: true, consentAt: { not: null } },
-        orderBy: [{ publicOrder: "asc" }, { createdAt: "asc" }],
-        take: 24,
+        where: { status: "active", consentAt: { not: null }, consentVisible: true, managerVisible: true },
         select: {
-          id: true, displayName: true, avatarUrl: true, publicTitle: true, publicBio: true, portfolioUrl: true, websiteUrl: true, memberType: true,
+          id: true, displayName: true, avatarUrl: true, publicTitle: true, publicBio: true, portfolioUrl: true, websiteUrl: true, publicOrder: true,
           user: { select: { username: true, publicProfile: { select: { visibility: true } } } },
         },
+        orderBy: [{ publicOrder: "asc" }, { createdAt: "asc" }],
+        take: 24,
       },
     },
   });
@@ -79,27 +78,29 @@ export default async function MakerPage({ params }: Props) {
             <div className="flex flex-wrap gap-2"><MakerFollowButton slug={maker.slug} />{maker.websiteUrl ? <a href={maker.websiteUrl} target="_blank" rel="noreferrer" className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-violet-100 px-4 text-xs font-black text-violet-700 no-underline"><ExternalLink className="h-4 w-4" /> وب‌سایت</a> : null}</div>
           </div>
           {maker.bio ? <p className="mt-5 max-w-3xl text-sm font-bold leading-8 text-slate-600">{maker.bio}</p> : null}
-          <div className="mt-5 flex flex-wrap gap-2 text-[11px] font-black text-slate-600"><Badge icon={Package} value={maker._count.products} label="محصول" /><Badge icon={Rocket} value={maker._count.campaigns} label="همراهی" /><Badge icon={Lightbulb} value={maker._count.needs} label="نیاز" />{maker._count.teamMembers > 0 ? <Badge icon={Users} value={maker._count.teamMembers} label="عضو تیم" /> : null}</div>
+          <div className="mt-5 flex flex-wrap gap-2 text-[11px] font-black text-slate-600"><Badge icon={Package} value={maker._count.products} label="محصول" /><Badge icon={Rocket} value={maker._count.campaigns} label="همراهی" /><Badge icon={Lightbulb} value={maker._count.needs} label="نیاز" />{maker._count.teamMembers > 0 ? <Badge icon={Users} value={maker._count.teamMembers} label="همکار" /> : null}</div>
         </div>
       </section>
 
-      <ContentSection title="محصولات" icon={Package} empty="هنوز محصول عمومی ندارد.">{maker.products.map((item) => <Link key={item.id} href={`/products/${item.slug}`} className="rounded-[24px] border border-violet-100 bg-white p-4 text-right no-underline transition hover:-translate-y-0.5 hover:shadow-md"><div className="flex gap-3">{item.coverImage ? <RuntimeImage src={item.coverImage} alt="" width={64} height={64} className="h-16 w-16 shrink-0 rounded-2xl object-cover" /> : <div className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl bg-violet-50"><Package className="h-6 w-6 text-violet-600" /></div>}<div><h3 className="text-sm font-black text-slate-900">{item.title}</h3><p className="mt-1 line-clamp-2 text-xs font-bold leading-6 text-slate-500">{item.tagline || item.description || "مشاهده محصول در رواج"}</p></div></div></Link>)}</ContentSection>
-      <ContentSection title="همراهی‌ها" icon={Rocket} empty="هنوز همراهی عمومی ندارد.">{maker.campaigns.map((item) => <Link key={item.id} href={`/hamrahi/${item.slug}`} className="rounded-[24px] border border-violet-100 bg-white p-4 no-underline"><h3 className="text-sm font-black text-slate-900">{item.title}</h3><p className="mt-1 line-clamp-2 text-xs font-bold leading-6 text-slate-500">{item.summary || "مشاهده همراهی"}</p><p className="mt-3 text-[11px] font-black text-violet-700">{item.currentAmount.toLocaleString("fa-IR")} تومان جذب‌شده</p></Link>)}</ContentSection>
-      <ContentSection title="نیازها" icon={Lightbulb} empty="هنوز نیاز عمومی ندارد.">{maker.needs.map((item) => <Link key={item.id} href={`/needs/${item.slug}`} className="rounded-[24px] border border-violet-100 bg-white p-4 no-underline"><h3 className="text-sm font-black text-slate-900">{item.title}</h3><p className="mt-1 line-clamp-2 text-xs font-bold leading-6 text-slate-500">{item.description}</p><p className="mt-3 text-[11px] font-black text-violet-700">{item.wantsCount.toLocaleString("fa-IR")} علاقه‌مند</p></Link>)}</ContentSection>
 
-      <ContentSection title="تیم" icon={Users} empty="هنوز عضوی برای نمایش عمومی تیم ثبت نشده است.">{maker.teamMembers.map((member) => {
+      <ContentSection title="تیم" icon={Users} empty="هنوز همکار عمومی معرفی نشده است.">{maker.teamMembers.map((member) => {
         const destination = resolvePublicTeamDestination({
-          registeredUsername: member.user?.username,
-          registeredProfileVisible: member.user?.publicProfile?.visibility === PublicProfileVisibility.public,
+          registeredUsername: member.user?.username ?? null,
+          registeredProfilePublic: member.user?.publicProfile?.visibility === "public",
           portfolioUrl: member.portfolioUrl,
           websiteUrl: member.websiteUrl,
         });
-        const content = <div className="rounded-[24px] border border-violet-100 bg-white p-4 transition hover:-translate-y-0.5 hover:shadow-md"><div className="flex items-center gap-3">{member.avatarUrl ? <RuntimeImage src={member.avatarUrl} alt={member.displayName} width={56} height={56} className="h-14 w-14 shrink-0 rounded-2xl object-cover" /> : <div className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-violet-50"><UserRound className="h-6 w-6 text-violet-600" /></div>}<div className="min-w-0"><h3 className="truncate text-sm font-black text-slate-900">{member.displayName}</h3><p className="mt-1 text-xs font-bold text-violet-700">{member.publicTitle}</p></div></div>{member.publicBio ? <p className="mt-3 line-clamp-2 text-xs font-bold leading-6 text-slate-500">{member.publicBio}</p> : null}{destination ? <span className="mt-4 inline-flex items-center gap-1.5 text-[11px] font-black text-violet-700">{destination.kind === "internal" ? "مشاهده پروفایل در رواج" : destination.kind === "portfolio" ? "مشاهده نمونه‌کار" : "مشاهده وب‌سایت"}<ExternalLink className="h-3.5 w-3.5" /></span> : null}</div>;
-        return destination ? <Link key={member.id} href={destination.href} target={destination.kind === "internal" ? undefined : "_blank"} rel={destination.kind === "internal" ? undefined : "noopener noreferrer ugc nofollow"} className="no-underline">{content}</Link> : <div key={member.id}>{content}</div>;
+        const card = <div className="rounded-[24px] border border-violet-100 bg-white p-4 text-right transition hover:-translate-y-0.5 hover:shadow-md"><div className="flex items-center gap-3">{member.avatarUrl ? <RuntimeImage src={member.avatarUrl} alt={member.displayName} width={56} height={56} className="h-14 w-14 shrink-0 rounded-2xl object-cover" /> : <div className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-violet-50"><UserRound className="h-6 w-6 text-violet-600" /></div>}<div className="min-w-0"><h3 className="truncate text-sm font-black text-slate-900">{member.displayName}</h3><p className="mt-1 text-xs font-bold text-violet-700">{member.publicTitle}</p>{member.publicBio ? <p className="mt-1 line-clamp-2 text-[11px] font-bold leading-5 text-slate-500">{member.publicBio}</p> : null}</div></div></div>;
+        if (!destination) return <div key={member.id}>{card}</div>;
+        if (destination.kind === "internal") return <Link key={member.id} href={destination.href} className="no-underline">{card}</Link>;
+        return <a key={member.id} href={destination.href} target="_blank" rel="noopener noreferrer nofollow" referrerPolicy="no-referrer" className="no-underline">{card}</a>;
       })}</ContentSection>
+      <ContentSection title="محصولات" icon={Package} empty="هنوز محصول عمومی ندارد.">{maker.products.map((item) => <Link key={item.id} href={`/products/${item.slug}`} className="rounded-[24px] border border-violet-100 bg-white p-4 text-right no-underline transition hover:-translate-y-0.5 hover:shadow-md"><div className="flex gap-3">{item.coverImage ? <RuntimeImage src={item.coverImage} alt="" width={64} height={64} className="h-16 w-16 shrink-0 rounded-2xl object-cover" /> : <div className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl bg-violet-50"><Package className="h-6 w-6 text-violet-600" /></div>}<div><h3 className="text-sm font-black text-slate-900">{item.title}</h3><p className="mt-1 line-clamp-2 text-xs font-bold leading-6 text-slate-500">{item.tagline || item.description || "مشاهده محصول در رواج"}</p></div></div></Link>)}</ContentSection>
+      <ContentSection title="همراهی‌ها" icon={Rocket} empty="هنوز همراهی عمومی ندارد.">{maker.campaigns.map((item) => <Link key={item.id} href={`/hamrahi/${item.slug}`} className="rounded-[24px] border border-violet-100 bg-white p-4 no-underline"><h3 className="text-sm font-black text-slate-900">{item.title}</h3><p className="mt-1 line-clamp-2 text-xs font-bold leading-6 text-slate-500">{item.summary || "مشاهده همراهی"}</p><p className="mt-3 text-[11px] font-black text-violet-700">{item.currentAmount.toLocaleString("fa-IR")} تومان جذب‌شده</p></Link>)}</ContentSection>
+      <ContentSection title="نیازها" icon={Lightbulb} empty="هنوز نیاز عمومی ندارد.">{maker.needs.map((item) => <Link key={item.id} href={`/needs/${item.slug}`} className="rounded-[24px] border border-violet-100 bg-white p-4 no-underline"><h3 className="text-sm font-black text-slate-900">{item.title}</h3><p className="mt-1 line-clamp-2 text-xs font-bold leading-6 text-slate-500">{item.description}</p><p className="mt-3 text-[11px] font-black text-violet-700">{item.wantsCount.toLocaleString("fa-IR")} علاقه‌مند</p></Link>)}</ContentSection>
     </div>
   </main>;
 }
 
 function Badge({ icon: Icon, value, label }: { icon: typeof Package; value: number; label: string }) { return <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-50 px-3 py-2"><Icon className="h-3.5 w-3.5 text-violet-600" />{value.toLocaleString("fa-IR")} {label}</span>; }
-function ContentSection({ title, icon: Icon, empty, children }: { title: string; icon: typeof Package; empty: string; children?: ReactNode }) { const items = Children.toArray(children); return <section className="mt-8"><div className="mb-3 flex items-center gap-2"><Icon className="h-5 w-5 text-violet-700" /><h2 className="text-lg font-black text-slate-950">{title}</h2></div>{items.length ? <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{items}</div> : <div className="rounded-[24px] border border-dashed border-violet-200 bg-white/60 p-8 text-center text-xs font-bold text-slate-400">{empty}</div>}</section>; }
+function ContentSection({ title, icon: Icon, empty, children }: { title: string; icon: typeof Package; empty: string; children: ReactNode[] }) { return <section className="mt-8"><div className="mb-3 flex items-center gap-2"><Icon className="h-5 w-5 text-violet-700" /><h2 className="text-lg font-black text-slate-950">{title}</h2></div>{children.length ? <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{children}</div> : <div className="rounded-[24px] border border-dashed border-violet-200 bg-white/60 p-8 text-center text-xs font-bold text-slate-400">{empty}</div>}</section>; }

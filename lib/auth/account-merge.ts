@@ -382,7 +382,10 @@ async function mergePublicProfileAndTeamState(
       where: { workspaceId_userId: { workspaceId: sourceTeam.workspaceId, userId: targetUserId } },
     });
     if (!targetTeam) {
-      await tx.workspaceTeamMember.update({ where: { id: sourceTeam.id }, data: { userId: targetUserId } });
+      await tx.workspaceTeamMember.update({
+        where: { id: sourceTeam.id },
+        data: { userId: targetUserId, memberType: "registered", externalConsentTokenHash: null },
+      });
       continue;
     }
 
@@ -397,11 +400,12 @@ async function mergePublicProfileAndTeamState(
           publicBio: sourceTeam.publicBio,
           portfolioUrl: sourceTeam.portfolioUrl,
           websiteUrl: sourceTeam.websiteUrl,
+          memberType: "registered",
           status: sourceTeam.status,
           consentAt: sourceTeam.consentAt,
-          publicVisible: sourceTeam.publicVisible,
           consentVisible: sourceTeam.consentVisible,
           managerVisible: sourceTeam.managerVisible,
+          externalConsentTokenHash: null,
           publicOrder: Math.min(sourceTeam.publicOrder, targetTeam.publicOrder),
         },
       });
