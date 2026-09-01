@@ -104,16 +104,18 @@ export default async function WeeklyDiscoveryPage() {
   const period = getCurrentWeeklyPeriod();
 
   let initialItems: WeeklyItem[] = [];
-  let initialDisplayLimit = 10;
+  let settings = { displayLimit: 10 };
+  let initialDisplayLimit = settings.displayLimit;
   let initialError = "";
   let initialDegraded = false;
 
   try {
-    const [snapshot, settings] = await Promise.all([
+    const [snapshot, loadedSettings] = await Promise.all([
       dbGetWeeklyDiscoverySnapshot(),
       getWeeklyDiscoverySettings(),
     ]);
 
+    settings = loadedSettings;
     initialItems = snapshot.primarySourcesAvailable > 0
       ? snapshot.items
       : [];
@@ -127,7 +129,7 @@ export default async function WeeklyDiscoveryPage() {
     initialError = "بارگذاری جعبه کشف انجام نشد. دوباره تلاش کن.";
   }
 
-  const visibleInitialItems = initialItems.slice(0, initialDisplayLimit);
+  const visibleInitialItems = initialItems.slice(0, settings.displayLimit);
 
   return (
     <>
