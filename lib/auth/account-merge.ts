@@ -344,6 +344,79 @@ async function mergeUserWorkspaceState(
   }
 }
 
+async function mergePublicProfileAndTeamState(
+  tx: Prisma.TransactionClient,
+  sourceUserId: string,
+  targetUserId: string,
+) {
+  const [sourceProfile, targetProfile] = await Promise.all([
+    tx.userPublicProfile.findUnique({ where: { userId: sourceUserId } }),
+    tx.userPublicProfile.findUnique({ where: { userId: targetUserId } }),
+  ]);
+  if (sourceProfile) {
+    if (targetProfile) {
+      await tx.userPublicProfile.update({
+        where: { userId: targetUserId },
+        data: {
+          displayName: targetProfile.displayName ?? sourceProfile.displayName,
+          avatarUrl: targetProfile.avatarUrl ?? sourceProfile.avatarUrl,
+          headline: targetProfile.headline ?? sourceProfile.headline,
+          bio: targetProfile.bio ?? sourceProfile.bio,
+          publicCity: targetProfile.publicCity ?? sourceProfile.publicCity,
+          websiteUrl: targetProfile.websiteUrl ?? sourceProfile.websiteUrl,
+          portfolioUrl: targetProfile.portfolioUrl ?? sourceProfile.portfolioUrl,
+          socialLinks: targetProfile.socialLinks ?? sourceProfile.socialLinks ?? undefined,
+          // The target account's privacy choice always wins when both profiles exist.
+          visibility: targetProfile.visibility,
+        },
+      });
+      await tx.userPublicProfile.delete({ where: { userId: sourceUserId } });
+    } else {
+      await tx.userPublicProfile.update({ where: { userId: sourceUserId }, data: { userId: targetUserId } });
+    }
+  }
+
+  const sourceTeamRows = await tx.workspaceTeamMember.findMany({ where: { userId: sourceUserId } });
+  for (const sourceTeam of sourceTeamRows) {
+    const targetTeam = await tx.workspaceTeamMember.findUnique({
+      where: { workspaceId_userId: { workspaceId: sourceTeam.workspaceId, userId: targetUserId } },
+    });
+    if (!targetTeam) {
+      await tx.workspaceTeamMember.update({ where: { id: sourceTeam.id }, data: { userId: targetUserId } });
+      continue;
+    }
+
+    const sourceIsMoreAuthoritative = sourceTeam.status === "active" && targetTeam.status !== "active";
+    if (sourceIsMoreAuthoritative) {
+      await tx.workspaceTeamMember.update({
+        where: { id: targetTeam.id },
+        data: {
+          displayName: sourceTeam.displayName,
+          avatarUrl: sourceTeam.avatarUrl ?? targetTeam.avatarUrl,
+          publicTitle: sourceTeam.publicTitle,
+          publicBio: sourceTeam.publicBio,
+          portfolioUrl: sourceTeam.portfolioUrl,
+          websiteUrl: sourceTeam.websiteUrl,
+          status: sourceTeam.status,
+          consentAt: sourceTeam.consentAt,
+          publicVisible: sourceTeam.publicVisible,
+          publicOrder: Math.min(sourceTeam.publicOrder, targetTeam.publicOrder),
+        },
+      });
+    }
+    await tx.workspaceCollaborationInvite.updateMany({
+      where: { teamMemberId: sourceTeam.id },
+      data: { teamMemberId: targetTeam.id },
+    });
+    await tx.workspaceTeamMember.delete({ where: { id: sourceTeam.id } });
+  }
+
+  await Promise.all([
+    tx.workspaceCollaborationInvite.updateMany({ where: { invitedByUserId: sourceUserId }, data: { invitedByUserId: targetUserId } }),
+    tx.workspaceCollaborationInvite.updateMany({ where: { targetUserId: sourceUserId }, data: { targetUserId: targetUserId } }),
+  ]);
+}
+
 async function mergeWorkspaceUserReferences(
   tx: Prisma.TransactionClient,
   sourceUserId: string,
@@ -479,6 +552,7 @@ export async function mergeUserAccounts(input: {
     await mergeAdminRecordUserReferences(tx, source.id, target.id);
     await mergeUserWorkspaceState(tx, source.id, target.id);
     await mergeWorkspaceUserReferences(tx, source.id, target.id);
+    await mergePublicProfileAndTeamState(tx, source.id, target.id);
     await mergeWalletAccounts(tx, source.id, target.id);
 
     await Promise.all([

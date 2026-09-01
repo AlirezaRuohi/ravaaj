@@ -1,0 +1,155 @@
+export const PUBLIC_PROFILE_LIMITS = {
+  displayName: 100,
+  headline: 140,
+  bio: 1200,
+  location: 100,
+  specialty: 48,
+  specialties: 12,
+  socialLinks: 8,
+  externalUrl: 500,
+} as const;
+
+export const PUBLIC_SOCIAL_LINK_KINDS = [
+  "instagram",
+  "linkedin",
+  "github",
+  "x",
+  "telegram",
+  "youtube",
+  "aparat",
+  "other",
+] as const;
+
+export type PublicSocialLinkKind = (typeof PUBLIC_SOCIAL_LINK_KINDS)[number];
+export type PublicSocialLink = { kind: PublicSocialLinkKind; url: string };
+
+const socialKinds = new Set<string>(PUBLIC_SOCIAL_LINK_KINDS);
+const unsafeBidiControls = /[\u202A-\u202E\u2066-\u2069]/g;
+
+export function cleanPublicText(value: unknown, max: number) {
+  if (typeof value !== "string") return null;
+  const cleaned = value
+    .replace(/[\u0000-\u001f\u007f]/g, " ")
+    .replace(unsafeBidiControls, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  return cleaned ? cleaned.slice(0, max) : null;
+}
+
+function isPrivateIpv4(hostname: string) {
+  const parts = hostname.split(".");
+  if (parts.length !== 4 || parts.some((part) => !/^\d{1,3}$/.test(part))) return false;
+  const octets = parts.map(Number);
+  if (octets.some((value) => value < 0 || value > 255)) return false;
+  const [a, b] = octets;
+  return (
+    a === 0 ||
+    a === 10 ||
+    a === 127 ||
+    (a === 169 && b === 254) ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168) ||
+    a >= 224
+  );
+}
+
+function isUnsafePublicHostname(hostname: string) {
+  const host = hostname.toLowerCase().replace(/\.$/, "");
+  if (!host) return true;
+  if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) return true;
+  if (isPrivateIpv4(host)) return true;
+  // URL.hostname keeps IPv6 literals bracketed in current Node/browser implementations.
+  const ipv6 = host.replace(/^\[/, "").replace(/\]$/, "");
+  if (ipv6.includes(":")) {
+    if (ipv6 === "::" || ipv6 === "::1") return true;
+    const normalized = ipv6.toLowerCase();
+    if (normalized.startsWith("fc") || normalized.startsWith("fd") || /^fe[89ab]/.test(normalized)) return true;
+  }
+  return false;
+}
+
+/**
+ * Accept only user-clickable public HTTP(S) destinations. URLs are never
+ * fetched by the backend. Local/private destinations are also rejected so a
+ * public profile cannot entice visitors into requests against localhost/LAN.
+ */
+export function normalizePublicHttpUrl(value: unknown) {
+  if (typeof value !== "string") return null;
+  const raw = value.trim().slice(0, PUBLIC_PROFILE_LIMITS.externalUrl);
+  if (!raw) return null;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(raw) && !/^https?:\/\//i.test(raw)) return null;
+  const candidate = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+  try {
+    const url = new URL(candidate);
+    if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+    if (!url.hostname || url.username || url.password || isUnsafePublicHostname(url.hostname)) return null;
+    url.hash = "";
+    return url.toString().slice(0, PUBLIC_PROFILE_LIMITS.externalUrl);
+  } catch {
+    return null;
+  }
+}
+
+
+const TRUSTED_PUBLIC_IMAGE_HOSTS = [
+  "rawag.ir",
+  "www.rawag.ir",
+  "public.blob.vercel-storage.com",
+] as const;
+
+function isTrustedPublicImageHostname(hostname: string) {
+  const host = hostname.toLowerCase().replace(/\.$/, "");
+  if (TRUSTED_PUBLIC_IMAGE_HOSTS.includes(host as (typeof TRUSTED_PUBLIC_IMAGE_HOSTS)[number])) return true;
+  return host.endsWith(".public.blob.vercel-storage.com");
+}
+
+/**
+ * Public profile images are intentionally stricter than clickable links.
+ * Images are fetched automatically by visitors' browsers, so arbitrary external
+ * hosts would create a tracking-pixel/privacy surface on invite/profile pages.
+ */
+export function normalizePublicImageUrl(value: unknown) {
+  const url = normalizePublicHttpUrl(value);
+  if (!url) return null;
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== "https:" || !isTrustedPublicImageHostname(parsed.hostname)) return null;
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
+export function normalizePublicSpecialties(value: unknown) {
+  if (!Array.isArray(value)) return [] as string[];
+  const result: string[] = [];
+  const seen = new Set<string>();
+  for (const entry of value) {
+    const specialty = cleanPublicText(entry, PUBLIC_PROFILE_LIMITS.specialty);
+    if (!specialty) continue;
+    const key = specialty.toLocaleLowerCase("fa-IR");
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(specialty);
+    if (result.length >= PUBLIC_PROFILE_LIMITS.specialties) break;
+  }
+  return result;
+}
+
+export function normalizePublicSocialLinks(value: unknown): PublicSocialLink[] {
+  if (!Array.isArray(value)) return [];
+  const result: PublicSocialLink[] = [];
+  const usedKinds = new Set<string>();
+  for (const entry of value) {
+    if (!entry || typeof entry !== "object") continue;
+    const candidate = entry as { kind?: unknown; url?: unknown };
+    const kind = typeof candidate.kind === "string" ? candidate.kind.trim().toLowerCase() : "";
+    if (!socialKinds.has(kind) || usedKinds.has(kind)) continue;
+    const url = normalizePublicHttpUrl(candidate.url);
+    if (!url) continue;
+    usedKinds.add(kind);
+    result.push({ kind: kind as PublicSocialLinkKind, url });
+    if (result.length >= PUBLIC_PROFILE_LIMITS.socialLinks) break;
+  }
+  return result;
+}

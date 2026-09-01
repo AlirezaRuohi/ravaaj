@@ -255,38 +255,64 @@ export async function inviteWorkspaceMember(input: {
   const identifier = isEmail ? rawIdentifier.toLowerCase() : normalizeIranPhone(rawIdentifier);
   if (!isEmail && !/^09\d{9}$/.test(identifier)) throw new Error("شماره موبایل دعوت معتبر نیست.");
   if (isEmail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(identifier)) throw new Error("ایمیل دعوت معتبر نیست.");
+
   const user = isEmail
     ? await prisma.user.findUnique({ where: { email: identifier }, select: { id: true } })
     : await prisma.user.findUnique({ where: { phone: identifier }, select: { id: true } });
   if (user) {
     const existingMembership = await prisma.workspaceMember.findUnique({
       where: { workspaceId_userId: { workspaceId: input.workspaceId, userId: user.id } },
-      select: { id: true, role: true },
+      select: { id: true, role: true, status: true },
     });
-    if (existingMembership?.role === WorkspaceMemberRole.owner) {
-      throw new Error("نقش Owner از مسیر دعوت قابل تغییر نیست.");
+    if (existingMembership?.status === "active") {
+      throw new Error("این کاربر از قبل عضو فعال فضای کاری است؛ تغییر سطح دسترسی از مسیر مدیریت اعضا انجام می‌شود.");
     }
-    return prisma.workspaceMember.upsert({
-      where: { workspaceId_userId: { workspaceId: input.workspaceId, userId: user.id } },
-      create: { workspaceId: input.workspaceId, userId: user.id, role: input.role },
-      update: { role: input.role, status: "active" },
-    });
   }
+
+  const now = new Date();
+  await prisma.workspaceInvite.updateMany({
+    where: {
+      workspaceId: input.workspaceId,
+      status: "pending",
+      expiresAt: { lte: now },
+      ...(isEmail ? { email: identifier } : { phone: identifier }),
+    },
+    data: { status: "expired" },
+  });
 
   const rawToken = crypto.randomBytes(24).toString("hex");
   const tokenHash = crypto.createHash("sha256").update(rawToken).digest("hex");
   const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-  const invite = await prisma.workspaceInvite.create({
-    data: {
+  const existingPending = await prisma.workspaceInvite.findFirst({
+    where: {
       workspaceId: input.workspaceId,
-      invitedByUserId: input.actorUserId,
-      email: isEmail ? identifier : null,
-      phone: isEmail ? null : identifier,
-      role: input.role,
-      tokenHash,
-      expiresAt,
+      status: "pending",
+      expiresAt: { gt: now },
+      ...(isEmail ? { email: identifier } : { phone: identifier }),
     },
+    orderBy: { createdAt: "desc" },
   });
+
+  const invite = existingPending
+    ? await prisma.workspaceInvite.update({
+        where: { id: existingPending.id },
+        data: { invitedByUserId: input.actorUserId, role: input.role, tokenHash, expiresAt },
+      })
+    : await prisma.workspaceInvite.create({
+        data: {
+          workspaceId: input.workspaceId,
+          invitedByUserId: input.actorUserId,
+          email: isEmail ? identifier : null,
+          phone: isEmail ? null : identifier,
+          role: input.role,
+          tokenHash,
+          expiresAt,
+        },
+      });
+
+  // Even when the recipient already has a Ravaj account, membership is never
+  // activated here. The recipient must explicitly accept using their own
+  // verified identity in /api/me/workspaces/invites.
   return { ...invite, inviteToken: rawToken };
 }
 

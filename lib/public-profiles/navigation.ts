@@ -1,0 +1,27 @@
+import { normalizePublicHttpUrl } from "@/lib/public-profiles/validation";
+import type { PublicTeamDestination } from "@/lib/public-profiles/types";
+
+/**
+ * A registered Ravaj profile wins only after that person has explicitly made
+ * their public profile visible. A private/unpublished person profile never
+ * overrides an external portfolio link merely because a username exists.
+ */
+export function resolvePublicTeamDestination(input: {
+  registeredUsername?: string | null;
+  registeredProfileVisible?: boolean;
+  portfolioUrl?: string | null;
+  websiteUrl?: string | null;
+}): PublicTeamDestination {
+  const username = typeof input.registeredUsername === "string" ? input.registeredUsername.trim() : "";
+  if (username && input.registeredProfileVisible) {
+    return { kind: "internal", href: `/people/${encodeURIComponent(username)}` };
+  }
+
+  const portfolioUrl = normalizePublicHttpUrl(input.portfolioUrl);
+  if (portfolioUrl) return { kind: "portfolio", href: portfolioUrl };
+
+  const websiteUrl = normalizePublicHttpUrl(input.websiteUrl);
+  if (websiteUrl) return { kind: "website", href: websiteUrl };
+
+  return null;
+}

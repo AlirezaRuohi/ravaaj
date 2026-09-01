@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { WorkspaceMemberRole } from "@prisma/client";
 import { getSessionUserId } from "@/lib/auth/session";
+import { isSameOriginMutation } from "@/lib/http/same-origin";
 import { prisma } from "@/lib/db/prisma";
 import { getWorkspaceMembership, inviteWorkspaceMember } from "@/lib/workspaces/service";
 import { canManageWorkspaceMembers } from "@/lib/workspaces/types";
@@ -27,6 +28,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
 }
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  if (!isSameOriginMutation(request)) return NextResponse.json({ message: "Origin درخواست معتبر نیست." }, { status: 403 });
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ message: "ابتدا وارد رواج شو." }, { status: 401 });
   const { id } = await params;

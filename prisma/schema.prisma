@@ -86,6 +86,33 @@ enum WorkspaceMemberRole {
   finance
 }
 
+enum PublicProfileVisibility {
+  public
+  unlisted
+  private
+}
+
+enum WorkspaceTeamMemberType {
+  registered
+  external
+}
+
+enum WorkspaceTeamMemberStatus {
+  pending
+  active
+  declined
+  revoked
+  expired
+}
+
+enum WorkspaceCollaborationInviteStatus {
+  pending
+  accepted
+  declined
+  revoked
+  expired
+}
+
 enum OrganizationType {
   startup
   company
@@ -212,6 +239,10 @@ model User {
   createdWorkspaces      Workspace[]             @relation("WorkspaceCreatedBy")
   workspaceMemberships   WorkspaceMember[]
   workspaceInvitesSent   WorkspaceInvite[]       @relation("WorkspaceInviteSender")
+  collaborationInvitesSent WorkspaceCollaborationInvite[] @relation("WorkspaceCollaborationInviteSender")
+  collaborationInvitesReceived WorkspaceCollaborationInvite[] @relation("WorkspaceCollaborationInviteTarget")
+  publicProfile          UserPublicProfile?
+  publicTeamMemberships  WorkspaceTeamMember[]
   productsCreated        Product[]               @relation("ProductCreatedBy")
   needsCreated           Need[]                  @relation("NeedCreatedBy")
   campaignsCreated       Campaign[]              @relation("CampaignCreatedBy")
@@ -300,6 +331,9 @@ model Workspace {
 
   members         WorkspaceMember[]
   invites         WorkspaceInvite[]
+  collaborationInvites WorkspaceCollaborationInvite[]
+  publicProfile   WorkspacePublicProfile?
+  teamMembers     WorkspaceTeamMember[]
   organization    OrganizationProfile?
   creatorProfile  Creator?
   products        Product[]
@@ -370,6 +404,108 @@ model WorkspaceInvite {
   @@index([email, status])
   @@index([phone, status])
   @@map("workspace_invites")
+}
+
+// Explicitly public, opt-in profile fields for a human identity. Authentication
+// and private account data stay on User and are never sourced from this model.
+model UserPublicProfile {
+  userId       String                  @id
+  user         User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  displayName  String?
+  avatarUrl    String?
+  headline     String?
+  bio          String?
+  publicCity   String?
+  websiteUrl   String?
+  portfolioUrl String?
+  socialLinks  Json?
+  visibility   PublicProfileVisibility @default(private)
+  createdAt    DateTime                @default(now())
+  updatedAt    DateTime                @updatedAt
+
+  @@index([visibility, updatedAt])
+  @@map("user_public_profiles")
+}
+
+// Public presentation metadata for a Workspace. Core identity fields such as
+// displayName, avatar, bio and websiteUrl remain on Workspace for compatibility.
+model WorkspacePublicProfile {
+  workspaceId    String                  @id
+  workspace      Workspace               @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  headline       String?
+  coverImageUrl  String?
+  publicLocation String?
+  specialties    Json?
+  socialLinks    Json?
+  visibility     PublicProfileVisibility @default(private)
+  createdAt      DateTime                @default(now())
+  updatedAt      DateTime                @updatedAt
+
+  @@index([visibility, updatedAt])
+  @@map("workspace_public_profiles")
+}
+
+// Public team presentation is deliberately separate from WorkspaceMember.
+// WorkspaceMember controls authorization; this model controls what visitors see.
+model WorkspaceTeamMember {
+  id                String                    @id @default(cuid())
+  workspaceId       String
+  workspace         Workspace                 @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  userId            String?
+  user              User?                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  memberType        WorkspaceTeamMemberType
+  displayName       String
+  avatarUrl         String?
+  publicTitle       String
+  publicBio         String?
+  portfolioUrl      String?
+  websiteUrl        String?
+  publicVisible     Boolean                   @default(false)
+  publicOrder       Int                       @default(0)
+  status            WorkspaceTeamMemberStatus @default(pending)
+  consentAt         DateTime?
+  createdAt         DateTime                  @default(now())
+  updatedAt         DateTime                  @updatedAt
+
+  collaborationInvites WorkspaceCollaborationInvite[]
+
+  @@unique([workspaceId, userId])
+  @@index([workspaceId, status, publicVisible, publicOrder])
+  @@index([userId, status])
+  @@map("workspace_team_members")
+}
+
+model WorkspaceCollaborationInvite {
+  id                    String                             @id @default(cuid())
+  workspaceId           String
+  workspace             Workspace                          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  teamMemberId          String
+  teamMember            WorkspaceTeamMember                @relation(fields: [teamMemberId], references: [id], onDelete: Cascade)
+  invitedByUserId       String
+  invitedBy             User                               @relation("WorkspaceCollaborationInviteSender", fields: [invitedByUserId], references: [id], onDelete: Cascade)
+  targetUserId          String?
+  targetUser            User?                              @relation("WorkspaceCollaborationInviteTarget", fields: [targetUserId], references: [id], onDelete: SetNull)
+  email                 String?
+  phone                 String?
+  recipientKey          String
+  accessRole            WorkspaceMemberRole?
+  tokenHash             String                             @unique
+  status                WorkspaceCollaborationInviteStatus @default(pending)
+  expiresAt             DateTime
+  acceptedAt            DateTime?
+  declinedAt            DateTime?
+  revokedAt             DateTime?
+  deliveryAttempts      Int                                @default(0)
+  lastDeliveryAttemptAt DateTime?
+  lastDeliveredAt       DateTime?
+  createdAt             DateTime                           @default(now())
+  updatedAt             DateTime                           @updatedAt
+
+  @@index([workspaceId, status, createdAt])
+  @@index([workspaceId, recipientKey, createdAt])
+  @@index([targetUserId, status, createdAt])
+  @@index([teamMemberId, status, createdAt])
+  @@map("workspace_collaboration_invites")
 }
 
 model OrganizationProfile {

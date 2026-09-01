@@ -6,17 +6,13 @@ import { validateAuthIdentity } from "@/lib/auth/identity";
 import { findOrCreateUserByIdentity, UserAccessBlockedError } from "@/lib/auth/users";
 import { createSession } from "@/lib/auth/session";
 import { applyReferralOnSignup, REFERRAL_COOKIE } from "@/lib/auth/referrals";
-import { consumeLocalBurstLimit, consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
+import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
 import { dbCreateNotification } from "@/lib/data/notifications";
 import { findUserPasswordCredential } from "@/lib/auth/user-password-compat";
-import { isRedisDependencyError, redisUnavailableResponse } from "@/lib/redis-errors";
+import { claimExternalTeamMembershipsForUser } from "@/lib/workspaces/collaboration-invites";
 
 export async function POST(request: Request) {
   try {
-    const ip = getClientIp(request);
-    const localBurst = consumeLocalBurstLimit({ namespace: "otp-verify-burst", identifier: ip, limit: 16, windowSeconds: 10 });
-    if (!localBurst.allowed) return rateLimitResponse(localBurst.retryAfter);
-
     const body = await request.json();
 
     const identityResult = validateAuthIdentity(
@@ -34,7 +30,7 @@ export async function POST(request: Request) {
 
     const ipLimit = await consumeRateLimit({
       namespace: "otp-verify-ip",
-      identifier: ip,
+      identifier: getClientIp(request),
       limit: 30,
       windowSeconds: 15 * 60,
     });
@@ -62,7 +58,13 @@ export async function POST(request: Request) {
 
     await createSession(user.id, {
       userAgent: request.headers.get("user-agent"),
-      ip,
+      ip: getClientIp(request),
+    });
+
+    // A person who previously accepted an external team invitation is linked
+    // to their newly verified Ravaj identity without changing public-profile privacy.
+    await claimExternalTeamMembershipsForUser(user.id).catch((error) => {
+      console.error("External collaborator claim failed", { userId: user.id, error: error instanceof Error ? error.message : String(error) });
     });
 
     const credential = await findUserPasswordCredential(user.id);
@@ -102,13 +104,6 @@ export async function POST(request: Request) {
   } catch (error) {
     if (error instanceof UserAccessBlockedError) {
       return NextResponse.json({ message: error.message }, { status: 403 });
-    }
-    if (isRedisDependencyError(error)) {
-      console.warn("OTP verification blocked by Redis dependency", error instanceof Error ? error.message : String(error));
-      return redisUnavailableResponse({
-        code: "OTP_STATE_STORE_UNAVAILABLE",
-        message: "تأیید کد موقتاً به‌دلیل اختلال سرویس احراز هویت در دسترس نیست. کمی بعد دوباره تلاش کن.",
-      });
     }
     return NextResponse.json(
       { message: "مشکلی پیش آمد. لطفاً دوباره تلاش کن." },
