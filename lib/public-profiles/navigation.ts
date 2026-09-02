@@ -12,7 +12,7 @@ export function resolvePublicTeamDestination(
   input: PublicTeamDestinationInput,
 ): PublicTeamDestination {
   if (input.memberType === "registered") {
-    return input.registeredProfilePublic && input.registeredUsername
+    return input.registeredUsername && input.registeredProfilePublic
       ? { kind: "internal", href: `/people/${input.registeredUsername}` }
       : null;
   }

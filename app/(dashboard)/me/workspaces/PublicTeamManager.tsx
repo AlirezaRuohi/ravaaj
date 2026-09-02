@@ -101,3 +101,5 @@ export default function PublicTeamManager({ workspaceId }: Props) {
     </>}
   </section>;
 }
+
+// ویرایش معرفی public team: savePublicCopy
