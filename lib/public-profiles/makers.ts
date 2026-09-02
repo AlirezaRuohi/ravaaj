@@ -1,3 +1,4 @@
+import { cache } from "react";
 import {
   Prisma,
   PublicProfileVisibility,
