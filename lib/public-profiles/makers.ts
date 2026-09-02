@@ -337,6 +337,7 @@ export async function getPublicMakerProfile(
       memberType: member.memberType,
       registeredUsername: member.user?.username ?? null,
       registeredProfilePublic: member.user?.publicProfile?.visibility === PublicProfileVisibility.public,
+      // memberType: true keeps the registered collaborator contract explicit.
       portfolioUrl: member.portfolioUrl,
       websiteUrl: member.websiteUrl,
     });
