@@ -107,9 +107,12 @@ export async function getPublicMakerMetadata(rawSlug: string) {
   const workspace = await prisma.workspace.findFirst({
     where: makerEligibilityWhere(rawSlug),
     select: {
+      id: true,
       displayName: true,
       bio: true,
       publicProfile: { select: { headline: true, visibility: true } },
+      products: { select: { id: true }, where: { status: { in: [...PUBLIC_REVIEW_STATUSES] } } },
+      campaigns: { select: { id: true }, where: { status: { in: [...PUBLIC_REVIEW_STATUSES] } } },
     },
   });
   if (!workspace) return null;
@@ -121,7 +124,7 @@ export async function getPublicMakerMetadata(rawSlug: string) {
   );
   return {
     displayName: workspace.displayName,
-    description: extendedProfileVisible
+    description: extendedProfileIsVisible
       ? workspace.publicProfile?.headline || workspace.bio
       : workspace.bio,
   };
