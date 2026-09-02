@@ -319,6 +319,7 @@ export async function getPublicMakerProfile(
   ]);
 
   const publicNeedCount = Number(publicNeedRows[0]?.publicCount ?? 0);
+  if (!baseEligible && publicNeedCount === 0) return null;
   const viewerIsMember = viewerMembership?.status === "active";
   const viewerCanManage = Boolean(
     viewerIsMember &&

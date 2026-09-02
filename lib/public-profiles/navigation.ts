@@ -1,7 +1,8 @@
+import type { WorkspaceTeamMemberType } from "@prisma/client";
 import type { PublicTeamDestination } from "./types";
 
 type PublicTeamDestinationInput = {
-  memberType?: "registered" | "external" | null;
+  memberType: WorkspaceTeamMemberType;
   registeredUsername?: string | null;
   registeredProfilePublic?: boolean;
   portfolioUrl?: string | null;
@@ -11,20 +12,22 @@ type PublicTeamDestinationInput = {
 export function resolvePublicTeamDestination(
   input: PublicTeamDestinationInput,
 ): PublicTeamDestination {
+  const username = input.registeredUsername;
+
   if (input.memberType === "registered") {
-    return input.registeredUsername && input.registeredProfilePublic
-      ? { kind: "internal", href: `/people/${input.registeredUsername}` }
+    return username && input.registeredProfilePublic
+      ? { kind: "internal", href: `/people/${encodeURIComponent(username)}` }
       : null;
   }
 
-  if (input.memberType === "external") {
-    if (input.portfolioUrl) {
-      return { kind: "portfolio", href: input.portfolioUrl };
-    }
+  if (input.memberType !== "external") return null;
 
-    if (input.websiteUrl) {
-      return { kind: "website", href: input.websiteUrl };
-    }
+  if (input.portfolioUrl) {
+    return { kind: "portfolio", href: input.portfolioUrl };
+  }
+
+  if (input.websiteUrl) {
+    return { kind: "website", href: input.websiteUrl };
   }
 
   return null;
