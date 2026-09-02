@@ -253,7 +253,7 @@ function MakerHero({ profile, kind }: { profile: PublicMakerProfileData; kind: s
               </Link>
             ) : null}
             {maker.websiteUrl ? (
-              <a href={maker.websiteUrl} target="_blank" rel="ugc nofollow noopener noreferrer" className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-violet-100 bg-white px-4 text-xs font-black text-violet-700 no-underline transition hover:-translate-y-0.5 hover:bg-violet-50">
+              <a href={maker.websiteUrl} target="_blank" rel="ugc nofollow noopener noreferrer" referrerPolicy="no-referrer" className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-violet-100 bg-white px-4 text-xs font-black text-violet-700 no-underline transition hover:-translate-y-0.5 hover:bg-violet-50">
                 <ExternalLink className="h-4 w-4" aria-hidden="true" /> وب‌سایت
               </a>
             ) : null}
@@ -485,7 +485,7 @@ function AboutPanel({ profile }: { profile: PublicMakerProfileData }) {
 }
 
 function ExternalAboutLink({ href, label }: { href: string; label: string }) {
-  return <a href={href} target="_blank" rel="ugc nofollow noopener noreferrer" className="group flex items-center justify-between gap-3 rounded-2xl bg-white px-3 py-3 text-xs font-black text-violet-700 no-underline ring-1 ring-violet-50 transition hover:ring-violet-200"><span className="inline-flex items-center gap-2"><Globe2 className="h-4 w-4" aria-hidden="true" />{label}</span><ExternalLink className="h-3.5 w-3.5 text-slate-300 transition group-hover:text-violet-600" aria-hidden="true" /></a>;
+  return <a href={href} target="_blank" rel="ugc nofollow noopener noreferrer" referrerPolicy="no-referrer" className="group flex items-center justify-between gap-3 rounded-2xl bg-white px-3 py-3 text-xs font-black text-violet-700 no-underline ring-1 ring-violet-50 transition hover:ring-violet-200"><span className="inline-flex items-center gap-2"><Globe2 className="h-4 w-4" aria-hidden="true" />{label}</span><ExternalLink className="h-3.5 w-3.5 text-slate-300 transition group-hover:text-violet-600" aria-hidden="true" /></a>;
 }
 
 function EmptyState({ icon: Icon, title, description }: { icon: LucideIcon; title: string; description: string }) {

@@ -143,6 +143,9 @@ export async function getPublicMakerProfile(
   const contentQueryLimit = Math.max(collectionLimit, activityLimit);
   const now = new Date();
 
+  // This is a whitelist-only public read. Private workspace/user fields such
+  // as email, phone, roles, risk, identity, banking and settlement data are
+  // intentionally absent so schema growth cannot silently expand this DTO.
   const workspace = await prisma.workspace.findFirst({
     where: makerEligibilityWhere(rawSlug),
     select: {

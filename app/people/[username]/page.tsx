@@ -123,7 +123,7 @@ export default async function PersonProfilePage({ params }: Props) {
             {person.profile.socialLinks.length ? (
               <div className="mt-6 flex flex-wrap gap-2 border-t border-violet-50 pt-5">
                 {person.profile.socialLinks.map((social) => (
-                  <a key={social.kind} href={social.url} target="_blank" rel="ugc nofollow noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-full border border-violet-100 bg-violet-50/50 px-3 py-2 text-[11px] font-black text-violet-700 no-underline transition hover:-translate-y-0.5 hover:bg-violet-100">
+                  <a key={social.kind} href={social.url} target="_blank" rel="ugc nofollow noopener noreferrer" referrerPolicy="no-referrer" className="inline-flex items-center gap-1.5 rounded-full border border-violet-100 bg-violet-50/50 px-3 py-2 text-[11px] font-black text-violet-700 no-underline transition hover:-translate-y-0.5 hover:bg-violet-100">
                     <Globe2 className="h-3.5 w-3.5" />{SOCIAL_LABELS[social.kind] ?? "لینک"}
                   </a>
                 ))}
@@ -181,5 +181,5 @@ export default async function PersonProfilePage({ params }: Props) {
 }
 
 function ExternalAction({ href, label, primary = false }: { href: string; label: string; primary?: boolean }) {
-  return <a href={href} target="_blank" rel="ugc nofollow noopener noreferrer" className={primary ? "inline-flex h-11 items-center gap-2 rounded-2xl bg-gradient-to-l from-violet-700 to-purple-500 px-4 text-xs font-black text-white no-underline shadow-[0_12px_28px_rgba(109,40,217,.22)] transition hover:-translate-y-0.5" : "inline-flex h-11 items-center gap-2 rounded-2xl border border-violet-100 bg-white px-4 text-xs font-black text-violet-700 no-underline transition hover:-translate-y-0.5 hover:bg-violet-50"}><ExternalLink className="h-4 w-4" />{label}</a>;
+  return <a href={href} target="_blank" rel="ugc nofollow noopener noreferrer" referrerPolicy="no-referrer" className={primary ? "inline-flex h-11 items-center gap-2 rounded-2xl bg-gradient-to-l from-violet-700 to-purple-500 px-4 text-xs font-black text-white no-underline shadow-[0_12px_28px_rgba(109,40,217,.22)] transition hover:-translate-y-0.5" : "inline-flex h-11 items-center gap-2 rounded-2xl border border-violet-100 bg-white px-4 text-xs font-black text-violet-700 no-underline transition hover:-translate-y-0.5 hover:bg-violet-50"}><ExternalLink className="h-4 w-4" />{label}</a>;
 }

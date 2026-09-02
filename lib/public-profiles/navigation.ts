@@ -1,5 +1,6 @@
 import type { WorkspaceTeamMemberType } from "@prisma/client";
 import type { PublicTeamDestination } from "./types";
+import { normalizePublicHttpUrl } from "./validation";
 
 type PublicTeamDestinationInput = {
   memberType: WorkspaceTeamMemberType;
@@ -22,12 +23,14 @@ export function resolvePublicTeamDestination(
 
   if (input.memberType !== "external") return null;
 
-  if (input.portfolioUrl) {
-    return { kind: "portfolio", href: input.portfolioUrl };
+  const portfolioUrl = normalizePublicHttpUrl(input.portfolioUrl);
+  if (portfolioUrl) {
+    return { kind: "portfolio", href: portfolioUrl };
   }
 
-  if (input.websiteUrl) {
-    return { kind: "website", href: input.websiteUrl };
+  const websiteUrl = normalizePublicHttpUrl(input.websiteUrl);
+  if (websiteUrl) {
+    return { kind: "website", href: websiteUrl };
   }
 
   return null;
