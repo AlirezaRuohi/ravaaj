@@ -27,6 +27,30 @@ const MAX_COLLECTION_LIMIT = 60;
 const DEFAULT_ACTIVITY_LIMIT = 12;
 const MAX_ACTIVITY_LIMIT = 30;
 
+const hasPublicNeed = async (workspaceId: string) => {
+  const row = await prisma.$queryRaw<{ count: bigint }[]>(
+    Prisma.sql`SELECT COUNT(*)::bigint AS count FROM "Need" WHERE "ownerWorkspaceId" = ${workspaceId} AND "status" IN ('approved','published') AND "contentKind" = 'need' AND ("metadata"->>'allowPublic') IS DISTINCT FROM 'false'`,
+  );
+  return Number(row[0]?.count ?? 0) > 0;
+};
+
+async function loadPublicNeeds(workspaceId: string, limit: number) {
+  return prisma.$queryRaw<Array<{
+    id: string; slug: string; title: string; description: string; category: string | null;
+    wantsCount: number; followerCount: number; publishedAt: Date | null; publicCount: bigint;
+  }>>(Prisma.sql`
+    SELECT "id","slug","title","description","category","wantsCount","followerCount","publishedAt",
+      COUNT(*) OVER() AS "publicCount"
+    FROM "Need"
+    WHERE "ownerWorkspaceId" = ${workspaceId}
+      AND "status" IN ('approved','published')
+      AND "contentKind" = 'need'
+      AND ("metadata"->>'allowPublic') IS DISTINCT FROM 'false'
+    ORDER BY "publishedAt" DESC, "id" ASC
+    LIMIT ${limit}
+  `);
+}
+
 function boundedInteger(value: unknown, fallback: number, maximum: number) {
   const parsed = typeof value === "number" ? value : Number(value);
   if (!Number.isInteger(parsed) || parsed <= 0) return fallback;
@@ -89,7 +113,9 @@ export async function getPublicMakerMetadata(rawSlug: string) {
     },
   });
   if (!workspace) return null;
-  const extendedProfileVisible = Boolean(
+  const baseEligible = Boolean(workspace.products.length || workspace.campaigns.length || workspace.publicProfile);
+  if (!baseEligible && !(await hasPublicNeed(workspace.id))) return null;
+  const extendedProfileIsVisible = Boolean(
     workspace.publicProfile &&
       (VISIBLE_PROFILE_STATES as readonly PublicProfileVisibility[]).includes(workspace.publicProfile.visibility),
   );
@@ -246,13 +272,16 @@ export async function getPublicMakerProfile(
   });
 
   if (!workspace) return null;
+  const baseEligible = Boolean(workspace.products.length || workspace.campaigns.length || workspace.publicProfile);
+  if (!baseEligible && !(await hasPublicNeed(workspace.id))) return null;
 
   const visibleNeeds = workspace.needs.filter((need) => needMetadataIsPublic(need.metadata)).slice(0, collectionLimit);
-  const extendedProfileVisible = Boolean(
+  const extendedProfileIsVisible = Boolean(
     workspace.publicProfile && (VISIBLE_PROFILE_STATES as readonly PublicProfileVisibility[]).includes(workspace.publicProfile.visibility),
   );
+  const extendedProfileVisible = extendedProfileIsVisible;
 
-  const [viewerMembership, viewerFollow, needVisibilityRows, campaignUpdates] = await Promise.all([
+  const [viewerMembership, viewerFollow, publicNeedRows, campaignUpdates] = await Promise.all([
     options.viewerUserId
       ? prisma.workspaceMember.findUnique({
           where: { workspaceId_userId: { workspaceId: workspace.id, userId: options.viewerUserId } },
@@ -265,14 +294,7 @@ export async function getPublicMakerProfile(
           select: { id: true },
         })
       : null,
-    prisma.need.findMany({
-      where: {
-        ownerWorkspaceId: workspace.id,
-        status: { in: [...PUBLIC_REVIEW_STATUSES] },
-        contentKind: "need",
-      },
-      select: { id: true, metadata: true },
-    }),
+    loadPublicNeeds(workspace.id, contentQueryLimit),
     prisma.campaignUpdate.findMany({
       where: {
         publishedAt: { lte: now },
@@ -293,7 +315,7 @@ export async function getPublicMakerProfile(
     }),
   ]);
 
-  const publicNeedCount = needVisibilityRows.filter((need) => needMetadataIsPublic(need.metadata)).length;
+  const publicNeedCount = Number(publicNeedRows[0]?.publicCount ?? 0);
   const viewerIsMember = viewerMembership?.status === "active";
   const viewerCanManage = Boolean(
     viewerIsMember &&
