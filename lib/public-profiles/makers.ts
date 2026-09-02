@@ -39,7 +39,7 @@ function jsonRecord(value: Prisma.JsonValue | null | undefined): Record<string, 
 }
 
 function needMetadataIsPublic(value: Prisma.JsonValue | null | undefined) {
-  return jsonRecord(value).allowPublic !== false;
+  return jsonRecord(value).allowPublic !== false && jsonRecord(value).allowPublic !== "false";
 }
 
 function makerEligibilityWhere(rawSlug: string): Prisma.WorkspaceWhereInput {
@@ -110,6 +110,7 @@ export async function getPublicMakerProfile(
 ): Promise<PublicMakerProfileData | null> {
   const collectionLimit = boundedInteger(options.collectionLimit, DEFAULT_COLLECTION_LIMIT, MAX_COLLECTION_LIMIT);
   const activityLimit = boundedInteger(options.activityLimit, DEFAULT_ACTIVITY_LIMIT, MAX_ACTIVITY_LIMIT);
+  const contentQueryLimit = Math.max(collectionLimit, activityLimit);
   const now = new Date();
 
   const workspace = await prisma.workspace.findFirst({
@@ -174,7 +175,7 @@ export async function getPublicMakerProfile(
           createdAt: true,
         },
         orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }, { id: "asc" }],
-        take: collectionLimit,
+        take: contentQueryLimit,
       },
       campaigns: {
         where: {
@@ -194,7 +195,7 @@ export async function getPublicMakerProfile(
           createdAt: true,
         },
         orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }, { id: "asc" }],
-        take: collectionLimit,
+        take: contentQueryLimit,
       },
       needs: {
         where: { status: { in: [...PUBLIC_REVIEW_STATUSES] }, contentKind: "need" },
@@ -211,7 +212,7 @@ export async function getPublicMakerProfile(
           createdAt: true,
         },
         orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }, { id: "asc" }],
-        take: Math.min(collectionLimit * 2, MAX_COLLECTION_LIMIT),
+        take: contentQueryLimit,
       },
       teamMembers: {
         where: {
@@ -446,3 +447,6 @@ export async function getPublicMakerProfile(
     },
   };
 }
+
+
+export const getMakerPageData = cache((slug: string) => getPublicMakerProfile(slug));
