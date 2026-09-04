@@ -30,6 +30,7 @@ export default function PasswordRecoveryClient({ emailEnabled = true }: { emailE
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [devCode, setDevCode] = useState("");
+  const [resendAfter, setResendAfter] = useState(90);
   const requestCodeInFlightRef = useRef(false);
 
   const channel = mode === "email" ? "email" : "sms";
@@ -57,6 +58,7 @@ export default function PasswordRecoveryClient({ emailEnabled = true }: { emailE
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.message || "ارسال کد بازیابی انجام نشد.");
       setDevCode(payload.devCode || "");
+      setResendAfter(Math.max(1, Number(payload.resendAfter) || 90));
       setStep("code");
     } catch (err) {
       setError(err instanceof Error ? err.message : "ارسال کد بازیابی انجام نشد.");
