@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, CheckCircle2, Eye, EyeOff, Loader2, Mail, Phone } from "lucide-react";
 
 type RecoveryStep = "request" | "code" | "reset";
@@ -29,16 +29,9 @@ export default function PasswordRecoveryClient({ emailEnabled = true }: { emailE
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [devCode, setDevCode] = useState("");
-  const [resendIn, setResendIn] = useState(0);
   const requestCodeInFlightRef = useRef(false);
 
   const channel = mode === "email" ? "email" : "sms";
-
-  useEffect(() => {
-    if (resendIn <= 0) return;
-    const timer = window.setInterval(() => setResendIn((value) => Math.max(0, value - 1)), 1_000);
-    return () => window.clearInterval(timer);
-  }, [resendIn]);
 
   function clearError() {
     if (error) setError("");
@@ -63,7 +56,6 @@ export default function PasswordRecoveryClient({ emailEnabled = true }: { emailE
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.message || "ارسال کد بازیابی انجام نشد.");
       setDevCode(payload.devCode || "");
-      setResendIn(Math.max(1, Number(payload.resendAfter) || 90));
       setStep("code");
     } catch (err) {
       setError(err instanceof Error ? err.message : "ارسال کد بازیابی انجام نشد.");
@@ -154,7 +146,7 @@ export default function PasswordRecoveryClient({ emailEnabled = true }: { emailE
               <button type="button" dir="ltr" onClick={continueToReset} className="inline-flex h-14 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-violet-700 px-4 text-sm font-black text-white transition hover:bg-violet-800"><ArrowLeft className="h-5 w-5" /><span dir="rtl">ادامه و تعیین رمز</span></button>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <button type="button" onClick={() => { setStep("request"); setError(""); }} className="ravaj-back-link">تغییر مشخصات دریافت کد</button>
-                <button type="button" onClick={() => void requestCode()} disabled={loading || resendIn > 0} className="cursor-pointer text-xs font-black text-violet-700 transition hover:text-violet-900 disabled:cursor-not-allowed disabled:opacity-60">{resendIn > 0 ? `ارسال دوباره تا ${resendIn} ثانیه` : "ارسال دوباره کد"}</button>
+                <button type="button" onClick={() => void requestCode()} disabled={loading} className="cursor-pointer text-xs font-black text-violet-700 transition hover:text-violet-900 disabled:cursor-not-allowed disabled:opacity-60">ارسال دوباره کد</button>
               </div>
               <p className="text-center text-xs font-bold leading-6 text-slate-400">کد نیامد؟ همان شماره یا ایمیل ثبت‌شده روی حساب را وارد کن.</p>
             </div>
@@ -164,7 +156,7 @@ export default function PasswordRecoveryClient({ emailEnabled = true }: { emailE
                 <label className="mb-2 block text-sm font-black text-slate-700" htmlFor="password-recovery-new">رمز جدید</label>
                 <div className="flex h-14 items-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 transition focus-within:border-violet-400 focus-within:ring-4 focus-within:ring-violet-100"><input id="password-recovery-new" value={password} onChange={(event) => { setPassword(event.target.value); clearError(); }} type={showPassword ? "text" : "password"} autoComplete="new-password" dir="rtl" placeholder="رمز جدید" className="min-w-0 flex-1 bg-transparent text-right text-sm font-bold text-slate-900 outline-none placeholder:text-right placeholder:text-slate-400" /><button type="button" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? "پنهان کردن رمز" : "نمایش رمز"} className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-xl text-slate-400 hover:bg-slate-100 hover:text-violet-700">{showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button></div>
               </div>
-              <div><label className="mb-2 block text-sm font-black text-slate-700" htmlFor="password-recovery-confirm">تکرار رمز جدید</label><input id="password-recovery-confirm" value={confirmPassword} onChange={(event) => { setConfirmPassword(event.target.value); clearError(); }} type={showPassword ? "text" : "password"} autoComplete="new-password" dir="rtl" placeholder="تکرار رمز جدید" className="h-14 w-full rounded-2xl border border-slate-200 bg-white px-4 text-right text-sm font-bold text-slate-900 outline-none transition placeholder:text-right placeholder:text-slate-400 focus:border-violet-400 focus:ring-4 focus:ring-violet-100" /></div>
+              <div><label className="mb-2 block text-sm font-black text-slate-700" htmlFor="password-recovery-confirm">تکرار رمز جدید</label><div className="flex h-14 items-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 transition focus-within:border-violet-400 focus-within:ring-4 focus-within:ring-violet-100"><input id="password-recovery-confirm" value={confirmPassword} onChange={(event) => { setConfirmPassword(event.target.value); clearError(); }} type={showPassword ? "text" : "password"} autoComplete="new-password" dir="rtl" placeholder="تکرار رمز جدید" className="min-w-0 flex-1 bg-transparent text-right text-sm font-bold text-slate-900 outline-none placeholder:text-right placeholder:text-slate-400" /><button type="button" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? "پنهان کردن رمز" : "نمایش رمز"} className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-xl text-slate-400 hover:bg-slate-100 hover:text-violet-700">{showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button></div></div>
               <button type="button" onClick={() => void resetPassword()} disabled={loading} className="mt-2 inline-flex h-14 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-violet-700 px-4 text-sm font-black text-white transition hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-60">{loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <CheckCircle2 className="h-5 w-5" />} ثبت رمز جدید</button>
             </div>
           )}

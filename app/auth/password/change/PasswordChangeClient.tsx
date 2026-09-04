@@ -9,6 +9,7 @@ export default function PasswordChangeClient() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -37,7 +38,7 @@ export default function PasswordChangeClient() {
   }
 
   return (
-    <main dir="rtl" className="grid min-h-dvh place-items-center bg-[#fbf9ff] px-4 py-8">
+    <main dir="rtl" className="min-h-dvh bg-[#fbf9ff] px-4 py-4 sm:grid sm:place-items-center sm:py-6">
       <section className="w-full max-w-md rounded-[2rem] border border-violet-100 bg-white p-6 shadow-xl shadow-violet-100/50 sm:p-8">
         <div className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-violet-50 text-violet-700">
           <Image src="/icons/ravaj.svg" alt="لوگوی رواج" width={54} height={54} unoptimized className="h-12 w-12 object-contain" />
@@ -53,7 +54,7 @@ export default function PasswordChangeClient() {
         <p className="mt-1.5 text-[11px] font-bold text-slate-400">حداقل ۸ کاراکتر، شامل یک حرف و یک عدد</p>
 
         <label className="mt-4 block text-sm font-black text-slate-700" htmlFor="password-change-confirm">تکرار رمز جدید</label>
-        <input id="password-change-confirm" type={showPassword ? "text" : "password"} value={confirmPassword} onChange={(event) => { setConfirmPassword(event.target.value); setError(""); }} autoComplete="new-password" minLength={8} maxLength={128} dir="rtl" placeholder="تکرار رمز جدید" className="mt-2 h-13 w-full rounded-2xl border border-slate-200 bg-white px-3 py-3 text-right text-sm font-bold text-slate-900 outline-none placeholder:text-right placeholder:text-slate-400 focus:border-violet-300 focus:ring-4 focus:ring-violet-100" />
+        <div className="mt-2 flex h-13 items-center gap-2 rounded-2xl border border-slate-200 px-3 focus-within:border-violet-300 focus-within:ring-4 focus-within:ring-violet-100"><input id="password-change-confirm" type={showConfirmPassword ? "text" : "password"} value={confirmPassword} onChange={(event) => { setConfirmPassword(event.target.value); setError(""); }} autoComplete="new-password" minLength={8} maxLength={128} dir="rtl" placeholder="تکرار رمز جدید" className="min-w-0 flex-1 bg-transparent py-3 text-right text-sm font-bold text-slate-900 outline-none placeholder:text-right placeholder:text-slate-400" /><button type="button" onClick={() => setShowConfirmPassword((value) => !value)} aria-label={showConfirmPassword ? "پنهان کردن تکرار رمز" : "نمایش تکرار رمز"} className="grid h-9 w-9 place-items-center rounded-xl text-slate-400 hover:bg-slate-100 hover:text-violet-700">{showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button></div>
         {error ? <p role="alert" className="mt-4 rounded-2xl border border-rose-100 bg-rose-50 px-4 py-3 text-xs font-bold leading-6 text-rose-700">{error}</p> : null}
         <button type="button" onClick={() => void submit()} disabled={loading} className="mt-5 inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-violet-700 px-4 text-sm font-black text-white transition hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-60">
           {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <KeyRound className="h-4 w-4" />}
