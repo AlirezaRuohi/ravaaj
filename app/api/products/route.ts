@@ -5,6 +5,8 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { consumeRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
 import { getActiveWorkspaceForUser } from "@/lib/workspaces/context";
 import { canManageWorkspaceContent } from "@/lib/workspaces/types";
+import { productMutationFailure } from "@/lib/products/mutation-errors";
+import { productSubmissionSchema } from "@/lib/products/submission-schema";
 
 export const dynamic = "force-dynamic";
 
@@ -29,6 +31,14 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  try {
+    return await createProduct(request);
+  } catch (error) {
+    return productMutationFailure(error, "create");
+  }
+}
+
+async function createProduct(request: Request) {
   const user = await getCurrentUser();
   if (!user) {
     return NextResponse.json({ message: "برای ثبت محصول ابتدا وارد شو." }, { status: 401 });
@@ -42,10 +52,14 @@ export async function POST(request: Request) {
   }
   const activeWorkspace = activeMembership.workspace;
 
-  const body = (await request.json().catch(() => ({}))) as Partial<ProductSubmission> & { draftSlug?: string };
+  const parsed = productSubmissionSchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) {
+    return NextResponse.json({ message: "اطلاعات ارسالی محصول معتبر نیست. فرم را بررسی کن." }, { status: 400 });
+  }
+  const body = parsed.data;
   const isDraft = body.publishMode === "draft";
 
-  if (!isDraft && (!body.name || !body.tagline || !body.shortDescription || !body.description || !body.category)) {
+  if (!isDraft && (!body.name?.trim() || !body.tagline?.trim() || !body.shortDescription?.trim() || !body.description?.trim() || !body.category?.trim())) {
     return NextResponse.json({ message: "اطلاعات اصلی محصول کامل نیست." }, { status: 400 });
   }
 
@@ -58,13 +72,14 @@ export async function POST(request: Request) {
     category: body.category?.trim() || "وب‌سایت و SaaS",
     stage: body.stage?.trim() || "ایده اولیه",
     tags: Array.isArray(body.tags) ? body.tags : [],
-  } as ProductSubmission;
+  } satisfies ProductSubmission;
 
-  if (body.draftSlug) {
-    const updated = await dbUpdateProduct(body.draftSlug, user.id, { ...submission, publishMode: body.publishMode });
+  const draftSlug = body.draftSlug?.trim();
+  if (draftSlug) {
+    const updated = await dbUpdateProduct(draftSlug, user.id, { ...submission, publishMode: body.publishMode });
     if (updated.ok) {
       return NextResponse.json(
-        { ok: true, slug: body.draftSlug, message: isDraft ? "پیش‌نویس ذخیره شد." : "محصول برای بررسی ارسال شد." },
+        { ok: true, slug: draftSlug, message: isDraft ? "پیش‌نویس ذخیره شد." : "محصول برای بررسی ارسال شد." },
         { status: 200 },
       );
     }
@@ -73,17 +88,13 @@ export async function POST(request: Request) {
     }
   }
 
-  try {
-    const product = await dbCreateProduct(
-      submission,
-      { id: user.id, name: user.name, avatar: user.avatar, bio: user.bio, workspaceId: activeWorkspace.id, workspaceName: activeWorkspace.displayName },
-      { status: isDraft ? ReviewStatus.draft : ReviewStatus.pending_review },
-    );
-    return NextResponse.json(
-      { ok: true, slug: product.slug, message: isDraft ? "پیش‌نویس ذخیره شد." : "محصول ثبت شد و برای بررسی ارسال شد." },
-      { status: 201 }
-    );
-  } catch (error) {
-    return NextResponse.json({ message: error instanceof Error ? error.message : "ثبت محصول ناموفق بود." }, { status: 400 });
-  }
+  const product = await dbCreateProduct(
+    submission,
+    { id: user.id, name: user.name, avatar: user.avatar, bio: user.bio, workspaceId: activeWorkspace.id, workspaceName: activeWorkspace.displayName },
+    { status: isDraft ? ReviewStatus.draft : ReviewStatus.pending_review },
+  );
+  return NextResponse.json(
+    { ok: true, slug: product.slug, message: isDraft ? "پیش‌نویس ذخیره شد." : "محصول ثبت شد و برای بررسی ارسال شد." },
+    { status: 201 }
+  );
 }

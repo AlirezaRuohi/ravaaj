@@ -14,6 +14,7 @@ import { dbCreateNotification, dbUnreadReplyDiscussionIds } from "@/lib/data/not
 import { slugify as makeSlug, decodeSlug } from "@/lib/slugify";
 import { queueContentEditRequest } from "@/lib/data/content-review";
 import { userCanManageOwnedEntity } from "@/lib/workspaces/service";
+import { ProductValidationError } from "@/lib/products/mutation-errors";
 
 export type ProductSummary = {
   name: string;
@@ -791,7 +792,7 @@ export type ProductSubmission = {
   competitiveAdvantage?: string;
   businessModel?: string;
   targetMarkets?: string;
-  faq?: string;
+  faq?: string | { question: string; answer: string }[];
   relatedLinks?: string;
   notes?: string;
   allowVotes?: boolean;
@@ -907,17 +908,17 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
     ...(input.galleryUrls ?? []),
   ].map(textValue).filter(Boolean);
   const unsafeMediaUrl = submittedMediaUrls.find((url) => !isTrustedPersistedMediaUrl(url));
-  if (unsafeMediaUrl) throw new Error("یکی از آدرس‌های رسانه برای محیط عمومی معتبر نیست. فایل را دوباره با آپلودر رواج بارگذاری کن.");
+  if (unsafeMediaUrl) throw new ProductValidationError("یکی از آدرس‌های رسانه برای محیط عمومی معتبر نیست. فایل را دوباره با آپلودر رواج بارگذاری کن.");
   const submittedLinks = [input.website, input.demoUrl, input.purchaseUrl].map(textValue).filter(Boolean);
   if (submittedLinks.some((url) => !isDeploySafeMediaUrl(url))) {
-    throw new Error("لینک‌های محصول باید آدرس عمومی و امن HTTPS باشند.");
+    throw new ProductValidationError("لینک‌های محصول باید آدرس عمومی و امن HTTPS باشند.");
   }
   const needSlug = textValue(input.needSlug);
   if (needSlug) {
     const need = await prisma.need.findUnique({ where: { slug: needSlug }, select: { status: true, metadata: true } });
     const needMeta = (need?.metadata ?? {}) as Record<string, unknown>;
     if (!need || !PUBLIC_REVIEW_STATUSES.includes(need.status) || needMeta.allowPublic === false) {
-      throw new Error("نیاز مبدا معتبر یا منتشرشده نیست.");
+      throw new ProductValidationError("نیاز مبدا معتبر یا منتشرشده نیست.");
     }
   }
   const slug = await uniqueSlug(slugify(input.slug?.trim() ? input.slug : input.name));

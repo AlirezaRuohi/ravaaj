@@ -3,6 +3,7 @@ import { dbGetProductBySlug, dbUpdateProduct, dbDeleteProduct } from "@/lib/data
 import { getSessionUserId } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
 import { authenticatedWriteRateLimit } from "@/lib/security/rate-limit";
+import { productMutationFailure } from "@/lib/products/mutation-errors";
 
 export const dynamic = "force-dynamic";
 
@@ -22,6 +23,14 @@ export async function GET(_request: Request, { params }: { params: Promise<{ slu
 }
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ slug: string }> }) {
+  try {
+    return await updateProduct(request, params);
+  } catch (error) {
+    return productMutationFailure(error, "update");
+  }
+}
+
+async function updateProduct(request: Request, params: Promise<{ slug: string }>) {
   const { slug } = await params;
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ message: "ابتدا وارد شو." }, { status: 401 });
