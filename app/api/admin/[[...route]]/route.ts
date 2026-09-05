@@ -1,3 +1,4 @@
+import { databaseFailure } from "@/lib/db/error-policy";
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
@@ -1487,40 +1488,17 @@ function adminRequestFailure(req: Request, error: unknown) {
     error: rawMessage,
   });
 
-  if (prismaCode === "P2021" || prismaCode === "P2022") {
-    return json({
-      status: "error",
-      error_code: "ADMIN_DATABASE_SCHEMA_OUTDATED",
-      error: "داده‌های این بخش با نسخه فعلی پنل هماهنگ نیستند. شناسه پیگیری را برای بررسی فنی نگه دار.",
-      request_id: requestId,
-    }, { status: 503 });
-  }
-
-  if (["P1001", "P1002", "P1008", "P2024"].includes(prismaCode)) {
-    return json({
-      status: "error",
-      error_code: "ADMIN_DATABASE_UNAVAILABLE",
-      error: "ارتباط پنل مدیریت با دیتابیس برقرار نشد. چند لحظه بعد دوباره تلاش کن.",
-      request_id: requestId,
-    }, { status: 503 });
-  }
-
-  if (prismaCode === "P2002") {
-    return json({
-      status: "error",
-      error_code: "ADMIN_DUPLICATE_RECORD",
-      error: "رکوردی با همین اطلاعات قبلاً ثبت شده است.",
-      request_id: requestId,
-    }, { status: 409 });
-  }
-
-  if (prismaCode === "P2003") {
-    return json({
-      status: "error",
-      error_code: "ADMIN_RELATION_CONFLICT",
-      error: "این تغییر با اطلاعات مرتبط سازگار نیست. ابتدا وابستگی‌های رکورد را بررسی کن.",
-      request_id: requestId,
-    }, { status: 409 });
+  const failure = databaseFailure(error);
+  if (failure) {
+    const codes: Record<string, string> = {
+      DATABASE_SCHEMA_PENDING: "ADMIN_DATABASE_SCHEMA_OUTDATED",
+      DATABASE_UNAVAILABLE: "ADMIN_DATABASE_UNAVAILABLE",
+      DUPLICATE_RECORD: "ADMIN_DUPLICATE_RECORD",
+      RELATED_RECORD_CONFLICT: "ADMIN_RELATION_CONFLICT",
+    };
+    return json({ status: "error", error_code: codes[failure.body.code] ?? failure.body.code,
+      error: failure.body.message, request_id: requestId,
+    }, { status: failure.status });
   }
 
   return json({

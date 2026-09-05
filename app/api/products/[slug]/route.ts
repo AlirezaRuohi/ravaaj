@@ -1,3 +1,4 @@
+import { withApiErrors } from "@/lib/http/api-errors";
 import { NextResponse } from "next/server";
 import { dbGetProductBySlug, dbUpdateProduct, dbDeleteProduct } from "@/lib/data/products";
 import { getSessionUserId } from "@/lib/auth/session";
@@ -7,96 +8,103 @@ import { authenticatedWriteRateLimit } from "@/lib/security/rate-limit";
 export const dynamic = "force-dynamic";
 
 export async function GET(_request: Request, { params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = await params;
-  const product = await dbGetProductBySlug(slug);
+  return withApiErrors("app/api/products/[slug]/route.ts:GET", "دریافت محصول", async () => {
+    const { slug } = await params;
+    const product = await dbGetProductBySlug(slug);
 
-  if (!product) {
-    const existing = await prisma.product.findUnique({ where: { slug }, select: { status: true } });
-    if (existing?.status === "removed") {
-      return NextResponse.json({ error: "این محصول حذف شده است.", code: "removed" }, { status: 410 });
+    if (!product) {
+      const existing = await prisma.product.findUnique({ where: { slug }, select: { status: true } });
+      if (existing?.status === "removed") {
+        return NextResponse.json({ error: "این محصول حذف شده است.", code: "removed" }, { status: 410 });
+      }
+      return NextResponse.json({ error: "محصول انتخاب‌شده پیدا نشد." }, { status: 404 });
     }
-    return NextResponse.json({ error: "Product not found" }, { status: 404 });
-  }
 
-  return NextResponse.json({ product });
+    return NextResponse.json({ product });
+  });
 }
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = await params;
-  const userId = await getSessionUserId();
-  if (!userId) return NextResponse.json({ message: "ابتدا وارد شو." }, { status: 401 });
-  const limited = await authenticatedWriteRateLimit("product-update", userId, { limit: 30 });
-  if (limited) return limited;
-  const body = (await request.json().catch(() => ({}))) as {
-    name?: string;
-    tagline?: string;
-    shortDescription?: string;
-    description?: string;
-    category?: string;
-    stage?: string;
-    tags?: unknown;
-    iconUrl?: string;
-    coverUrl?: string;
-    videoUrl?: string;
-    videoFileUrl?: string;
-    demoUrl?: string;
-    gallery?: unknown;
-    galleryUrls?: unknown;
-    galleryNames?: unknown;
-    documents?: unknown;
-    badges?: unknown;
-    relatedProducts?: unknown;
-    updates?: unknown;
-    features?: unknown;
-    suitableFor?: unknown;
-    problem?: string;
-    solution?: string;
-    competitiveAdvantage?: string;
-    faq?: unknown;
-    relatedLinks?: string;
-    price?: string;
-    priceLabel?: string;
-    priceNote?: string;
-    website?: string;
-    contactMethods?: unknown;
-    email?: string;
-    telegram?: string;
-    socialNetwork?: string;
-    socialUrl?: string;
-    phone?: string;
-    purchaseUrl?: string;
-    businessModel?: string;
-    targetMarkets?: string;
-    allowVotes?: boolean;
-    allowDiscussions?: boolean;
-    allowSupport?: boolean;
-    scheduledAt?: string;
-    platform?: string;
-    language?: string;
-    accessModel?: string;
-    launchAt?: string;
-    iconImageUrl?: string;
-    iconImageName?: string;
-    coverImageUrl?: string;
-    coverImageName?: string;
-  };
-  const result = await dbUpdateProduct(slug, userId, body);
-  if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
-  return NextResponse.json({
-    ok: true,
-    pendingReview: result.pendingReview,
-    requestId: result.requestId,
-    message: result.pendingReview ? "تغییرات برای بررسی ادمین ارسال شد." : "تغییرات محصول ذخیره شد.",
+  return withApiErrors("app/api/products/[slug]/route.ts:PATCH", "ویرایش محصول", async () => {
+    const { slug } = await params;
+    const userId = await getSessionUserId();
+    if (!userId) return NextResponse.json({ message: "ابتدا وارد شو." }, { status: 401 });
+    const limited = await authenticatedWriteRateLimit("product-update", userId, { limit: 30 });
+    if (limited) return limited;
+    const body = (await request.json().catch(() => null)) as {
+      name?: string;
+      tagline?: string;
+      shortDescription?: string;
+      description?: string;
+      category?: string;
+      stage?: string;
+      tags?: unknown;
+      iconUrl?: string;
+      coverUrl?: string;
+      videoUrl?: string;
+      videoFileUrl?: string;
+      demoUrl?: string;
+      gallery?: unknown;
+      galleryUrls?: unknown;
+      galleryNames?: unknown;
+      documents?: unknown;
+      badges?: unknown;
+      relatedProducts?: unknown;
+      updates?: unknown;
+      features?: unknown;
+      suitableFor?: unknown;
+      problem?: string;
+      solution?: string;
+      competitiveAdvantage?: string;
+      faq?: unknown;
+      relatedLinks?: string;
+      price?: string;
+      priceLabel?: string;
+      priceNote?: string;
+      website?: string;
+      contactMethods?: unknown;
+      email?: string;
+      telegram?: string;
+      socialNetwork?: string;
+      socialUrl?: string;
+      phone?: string;
+      purchaseUrl?: string;
+      businessModel?: string;
+      targetMarkets?: string;
+      allowVotes?: boolean;
+      allowDiscussions?: boolean;
+      allowSupport?: boolean;
+      scheduledAt?: string;
+      platform?: string;
+      language?: string;
+      accessModel?: string;
+      launchAt?: string;
+      iconImageUrl?: string;
+      iconImageName?: string;
+      coverImageUrl?: string;
+      coverImageName?: string;
+    };
+    if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ message: "اطلاعات فرم معتبر نیست. فرم را بررسی و دوباره ارسال کن." }, { status: 400 });
+    const result = await dbUpdateProduct(slug, userId, body);
+    if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
+    return NextResponse.json({
+      ok: true,
+      pendingReview: result.pendingReview,
+      requestId: result.requestId,
+      message: result.pendingReview ? "تغییرات برای بررسی ادمین ارسال شد." : "تغییرات محصول ذخیره شد.",
+    });
   });
 }
 
 export async function DELETE(_req: Request, { params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = await params;
-  const userId = await getSessionUserId();
-  if (!userId) return NextResponse.json({ message: "ابتدا وارد شو." }, { status: 401 });
-  const limited = await authenticatedWriteRateLimit("product-delete", userId, { limit: 10, windowSeconds: 60 * 60 });
-  if (limited) return limited;
-  const result = await dbDeleteProduct(slug, userId);
-  if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
-  return NextResponse.json({ ok: true });
+  return withApiErrors("app/api/products/[slug]/route.ts:DELETE", "حذف محصول", async () => {
+    const { slug } = await params;
+    const userId = await getSessionUserId();
+    if (!userId) return NextResponse.json({ message: "ابتدا وارد شو." }, { status: 401 });
+    const limited = await authenticatedWriteRateLimit("product-delete", userId, { limit: 10, windowSeconds: 60 * 60 });
+    if (limited) return limited;
+    const result = await dbDeleteProduct(slug, userId);
+    if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
+    return NextResponse.json({ ok: true });
+  });
 }

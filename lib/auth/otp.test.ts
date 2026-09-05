@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test, { after, beforeEach } from "node:test";
 import { redis } from "@/lib/redis";
+import { prisma } from "@/lib/db/prisma";
 import { POST as requestOtp } from "../../app/api/auth/request-otp/route";
 import { consumeRateLimit } from "@/lib/security/rate-limit";
 import { OTP_POLICY, OTP_TIMING_SECONDS } from "@/lib/auth/otp-policy";
@@ -344,7 +345,11 @@ test("distributed rate-limit denials are cached locally and stop repeated Redis 
   assert.equal(fakeRedis.getEvalCalls(), callsAfterRedisDenial);
 });
 
-test("request-otp sends once under a 50-request burst without globally blocking the victim", async () => {
+test("request-otp sends once under a 50-request burst without globally blocking the victim", async (t) => {
+  // This unit test exercises throttling, not a live account lookup.
+  const originalFindUnique = prisma.user.findUnique;
+  prisma.user.findUnique = (async () => null) as unknown as typeof originalFindUnique;
+  t.after(() => { prisma.user.findUnique = originalFindUnique; });
   const previousExposeDevOtp = process.env.AUTH_EXPOSE_DEV_OTP;
   const previousNodeEnv = process.env.NODE_ENV;
   process.env.AUTH_EXPOSE_DEV_OTP = "true";

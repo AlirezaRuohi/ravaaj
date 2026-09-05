@@ -1,3 +1,4 @@
+import { withApiErrors } from "@/lib/http/api-errors";
 import { NextResponse } from "next/server";
 import { ReviewStatus } from "@prisma/client";
 import { dbCountProducts, dbCreateProduct, dbListProducts, dbUpdateProduct, type ProductSubmission } from "@/lib/data/products";
@@ -9,81 +10,94 @@ import { canManageWorkspaceContent } from "@/lib/workspaces/types";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
-  const search = new URL(request.url).searchParams;
-  const page = Math.max(1, Number(search.get("page")) || 1);
-  const pageSize = Math.min(60, Math.max(1, Number(search.get("pageSize")) || 24));
-  const query = search.get("q")?.trim() || undefined;
-  const category = search.get("category")?.trim() || undefined;
-  const kindValue = search.get("kind");
-  const kindGroup = kindValue === "website" || kindValue === "app" || kindValue === "digital" || kindValue === "physical" ? kindValue : undefined;
-  const allowedStatus = new Set(["ready", "sale", "beta", "building"] as const);
-  const statusGroups = (search.get("status") || "").split(",").filter((value): value is "ready" | "sale" | "beta" | "building" => allowedStatus.has(value as "ready" | "sale" | "beta" | "building"));
-  const sortValue = search.get("sort");
-  const sort = sortValue === "oldest" || sortValue === "popular" || sortValue === "support" ? sortValue : "newest";
-  const options = { page, pageSize, query, category, kindGroup, statusGroups, sort } as const;
-  const [products, total] = await Promise.all([dbListProducts(options), dbCountProducts(options)]);
-  return NextResponse.json({
-    products,
-    pagination: { page, pageSize, total, totalPages: Math.max(1, Math.ceil(total / pageSize)), hasMore: page * pageSize < total },
+  return withApiErrors("app/api/products/route.ts:GET", "دریافت محصول", async () => {
+    const search = new URL(request.url).searchParams;
+    const page = Math.max(1, Number(search.get("page")) || 1);
+    const pageSize = Math.min(60, Math.max(1, Number(search.get("pageSize")) || 24));
+    const query = search.get("q")?.trim() || undefined;
+    const category = search.get("category")?.trim() || undefined;
+    const kindValue = search.get("kind");
+    const kindGroup = kindValue === "website" || kindValue === "app" || kindValue === "digital" || kindValue === "physical" ? kindValue : undefined;
+    const allowedStatus = new Set(["ready", "sale", "beta", "building"] as const);
+    const statusGroups = (search.get("status") || "").split(",").filter((value): value is "ready" | "sale" | "beta" | "building" => allowedStatus.has(value as "ready" | "sale" | "beta" | "building"));
+    const sortValue = search.get("sort");
+    const sort = sortValue === "oldest" || sortValue === "popular" || sortValue === "support" ? sortValue : "newest";
+    const options = { page, pageSize, query, category, kindGroup, statusGroups, sort } as const;
+    const [products, total] = await Promise.all([dbListProducts(options), dbCountProducts(options)]);
+    return NextResponse.json({
+      products,
+      pagination: { page, pageSize, total, totalPages: Math.max(1, Math.ceil(total / pageSize)), hasMore: page * pageSize < total },
+    });
   });
 }
 
 export async function POST(request: Request) {
-  const user = await getCurrentUser();
-  if (!user) {
-    return NextResponse.json({ message: "برای ثبت محصول ابتدا وارد شو." }, { status: 401 });
-  }
-  const limit = await consumeRateLimit({ namespace: "product-create", identifier: user.id, limit: 12, windowSeconds: 60 * 60 });
-  if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
+  return withApiErrors("app/api/products/route.ts:POST", "ثبت محصول", async () => {
+    const user = await getCurrentUser();
+    if (!user) {
+      return NextResponse.json({ message: "برای ثبت محصول ابتدا وارد شو." }, { status: 401 });
+    }
+    const limit = await consumeRateLimit({ namespace: "product-create", identifier: user.id, limit: 12, windowSeconds: 60 * 60 });
+    if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
 
-  const activeMembership = await getActiveWorkspaceForUser(user.id);
-  if (!canManageWorkspaceContent(activeMembership.role)) {
-    return NextResponse.json({ message: "در این حساب اجازه ثبت یا ویرایش محتوا نداری." }, { status: 403 });
-  }
-  const activeWorkspace = activeMembership.workspace;
+    const activeMembership = await getActiveWorkspaceForUser(user.id);
+    if (!canManageWorkspaceContent(activeMembership.role)) {
+      return NextResponse.json({ message: "در این حساب اجازه ثبت یا ویرایش محتوا نداری." }, { status: 403 });
+    }
+    const activeWorkspace = activeMembership.workspace;
 
-  const body = (await request.json().catch(() => ({}))) as Partial<ProductSubmission> & { draftSlug?: string };
-  const isDraft = body.publishMode === "draft";
+    const body = (await request.json().catch(() => null)) as Partial<ProductSubmission> & { draftSlug?: string };
+    if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ message: "اطلاعات فرم معتبر نیست. فرم را بررسی و دوباره ارسال کن." }, { status: 400 });
+    const textFields = { name: "نام محصول", tagline: "شعار محصول", shortDescription: "توضیح کوتاه", description: "توضیحات", category: "دسته‌بندی", stage: "مرحله محصول", draftSlug: "شناسه پیش‌نویس" };
+    const invalidField = Object.entries(textFields).find(([key]) => {
+      const value = (body as Record<string, unknown>)[key];
+      return value !== undefined && value !== null && typeof value !== "string";
+    });
+    if (invalidField) return NextResponse.json({ message: invalidField[1] + " باید به‌صورت متن وارد شود." }, { status: 400 });
+    const isDraft = body.publishMode === "draft";
 
-  if (!isDraft && (!body.name || !body.tagline || !body.shortDescription || !body.description || !body.category)) {
-    return NextResponse.json({ message: "اطلاعات اصلی محصول کامل نیست." }, { status: 400 });
-  }
+    const requiredFields = ["name", "tagline", "shortDescription", "description", "category"] as const;
+    const missingFields = requiredFields.filter((field) => !body[field]?.trim());
+    if (!isDraft && missingFields.length) {
+      return NextResponse.json({ message: "این بخش‌ها را کامل کن: " + missingFields.map((field) => textFields[field]).join("، ") + ".", fields: missingFields }, { status: 400 });
+    }
 
-  const submission = {
-    ...body,
-    name: body.name?.trim() || "پیش‌نویس بدون عنوان",
-    tagline: body.tagline?.trim() || "پیش‌نویس محصول",
-    shortDescription: body.shortDescription?.trim() || body.tagline?.trim() || "پیش‌نویس محصول",
-    description: body.description?.trim() || body.tagline?.trim() || "پیش‌نویس محصول",
-    category: body.category?.trim() || "وب‌سایت و SaaS",
-    stage: body.stage?.trim() || "ایده اولیه",
-    tags: Array.isArray(body.tags) ? body.tags : [],
-  } as ProductSubmission;
+    const submission = {
+      ...body,
+      name: body.name?.trim() || "پیش‌نویس بدون عنوان",
+      tagline: body.tagline?.trim() || "پیش‌نویس محصول",
+      shortDescription: body.shortDescription?.trim() || body.tagline?.trim() || "پیش‌نویس محصول",
+      description: body.description?.trim() || body.tagline?.trim() || "پیش‌نویس محصول",
+      category: body.category?.trim() || "وب‌سایت و SaaS",
+      stage: body.stage?.trim() || "ایده اولیه",
+      tags: Array.isArray(body.tags) ? body.tags : [],
+    } as ProductSubmission;
 
-  if (body.draftSlug) {
-    const updated = await dbUpdateProduct(body.draftSlug, user.id, { ...submission, publishMode: body.publishMode });
-    if (updated.ok) {
-      return NextResponse.json(
-        { ok: true, slug: body.draftSlug, message: isDraft ? "پیش‌نویس ذخیره شد." : "محصول برای بررسی ارسال شد." },
-        { status: 200 },
+    if (body.draftSlug) {
+      const updated = await dbUpdateProduct(body.draftSlug, user.id, { ...submission, publishMode: body.publishMode });
+      if (updated.ok) {
+        return NextResponse.json(
+          { ok: true, slug: body.draftSlug, message: isDraft ? "پیش‌نویس ذخیره شد." : "محصول برای بررسی ارسال شد." },
+          { status: 200 },
+        );
+      }
+      if (updated.status !== 404) {
+        return NextResponse.json({ message: updated.error }, { status: updated.status });
+      }
+    }
+
+    try {
+      const product = await dbCreateProduct(
+        submission,
+        { id: user.id, name: user.name, avatar: user.avatar, bio: user.bio, workspaceId: activeWorkspace.id, workspaceName: activeWorkspace.displayName },
+        { status: isDraft ? ReviewStatus.draft : ReviewStatus.pending_review },
       );
+      return NextResponse.json(
+        { ok: true, slug: product.slug, message: isDraft ? "پیش‌نویس ذخیره شد." : "محصول ثبت شد و برای بررسی ارسال شد." },
+        { status: 201 }
+      );
+    } catch (error) {
+      throw error;
     }
-    if (updated.status !== 404) {
-      return NextResponse.json({ message: updated.error }, { status: updated.status });
-    }
-  }
-
-  try {
-    const product = await dbCreateProduct(
-      submission,
-      { id: user.id, name: user.name, avatar: user.avatar, bio: user.bio, workspaceId: activeWorkspace.id, workspaceName: activeWorkspace.displayName },
-      { status: isDraft ? ReviewStatus.draft : ReviewStatus.pending_review },
-    );
-    return NextResponse.json(
-      { ok: true, slug: product.slug, message: isDraft ? "پیش‌نویس ذخیره شد." : "محصول ثبت شد و برای بررسی ارسال شد." },
-      { status: 201 }
-    );
-  } catch (error) {
-    return NextResponse.json({ message: error instanceof Error ? error.message : "ثبت محصول ناموفق بود." }, { status: 400 });
-  }
+  });
 }

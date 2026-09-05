@@ -1,3 +1,4 @@
+import { PublicRequestError } from "@/lib/http/public-request-error";
 import { PaymentStatus, Prisma, ReviewStatus, type Need } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { isDatabaseSchemaDriftError } from "@/lib/db/schema-compat";
@@ -16,14 +17,14 @@ type JsonRecord = Record<string, unknown>;
 type ManagedProductRef = { title?: string; slug: string; subtitle?: string };
 type ManagedNeedRef = { title?: string; slug: string };
 
-export class NeedReferenceValidationError extends Error {
+export class NeedReferenceValidationError extends PublicRequestError {
   constructor(message: string) {
     super(message);
     this.name = "NeedReferenceValidationError";
   }
 }
 
-export class NeedValidationError extends Error {
+export class NeedValidationError extends PublicRequestError {
   constructor(message: string) {
     super(message);
     this.name = "NeedValidationError";

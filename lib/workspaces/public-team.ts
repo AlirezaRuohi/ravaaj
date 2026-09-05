@@ -1,3 +1,4 @@
+import { databaseFailure } from "@/lib/db/error-policy";
 import { Prisma, WorkspaceMemberRole, WorkspaceTeamMemberStatus, WorkspaceTeamMemberType } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { cleanPublicMultilineText, cleanPublicText, PUBLIC_PROFILE_LIMITS } from "@/lib/public-profiles/validation";
@@ -159,8 +160,10 @@ export async function updateMyPublicTeamConsent(userId: string, memberId: string
 
 export function publicTeamErrorResponse(error: unknown) {
   if (error instanceof PublicTeamError) return { status: error.httpStatus, body: { message: error.message, code: error.code } };
+  const failure = databaseFailure(error);
+  if (failure) return failure;
   const message = error instanceof Error ? error.message : "عملیات تیم عمومی ناموفق بود.";
-  if (message.includes("WORKSPACE_MEMBER_ADMIN_FORBIDDEN") || message.includes("WORKSPACE_MEMBERS_FORBIDDEN")) {
+  if (message.includes("WORKSPACE_MEMBER_ADMIN_FORBIDDEN") || message.includes("WORKSPACE_MEMBERS_FORBIDDEN") || (error && typeof error === "object" && "code" in error && error.code === "WORKSPACE_MEMBERS_FORBIDDEN")) {
     return { status: 403, body: { message: "اجازه مدیریت تیم عمومی این فضای کاری را نداری.", code: "FORBIDDEN" } };
   }
   return { status: 500, body: { message: "عملیات تیم عمومی موقتاً ناموفق بود.", code: "INTERNAL_ERROR" } };

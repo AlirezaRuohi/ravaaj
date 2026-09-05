@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import { WorkspaceError } from "@/lib/workspaces/errors";
 import { OrganizationType, Prisma, WorkspaceMemberRole, WorkspaceType } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { normalizeIranPhone } from "@/lib/auth/phone";
@@ -65,7 +66,7 @@ export async function ensurePersonalWorkspaceForUser(userId: string, db: Prisma.
     where: { id: userId },
     select: { id: true, name: true, username: true, phone: true, email: true, avatar: true, bio: true, createdAt: true },
   });
-  if (!user) throw new Error("USER_NOT_FOUND");
+  if (!user) throw new WorkspaceError("USER_NOT_FOUND", "حساب کاربری پیدا نشد. دوباره وارد رواج شو.", 401);
 
   const id = personalWorkspaceId(user.id);
   const foundById = await db.workspace.findUnique({ where: { id } });
@@ -128,11 +129,11 @@ export async function createOrganizationWorkspace(input: {
   city?: string | null;
 }, db: Prisma.TransactionClient = prisma) {
   const displayName = clean(input.displayName, 100);
-  if (displayName.length < 2) throw new Error("نام مجموعه را کامل وارد کن.");
+  if (displayName.length < 2) throw new WorkspaceError("INVALID_WORKSPACE_INPUT", "نام مجموعه را کامل وارد کن.");
   const organizationType = input.organizationType as OrganizationType;
-  if (!ORGANIZATION_TYPES.has(organizationType)) throw new Error("نوع مجموعه معتبر نیست.");
+  if (!ORGANIZATION_TYPES.has(organizationType)) throw new WorkspaceError("INVALID_WORKSPACE_INPUT", "نوع مجموعه معتبر نیست.");
   const user = await db.user.findUnique({ where: { id: input.userId }, select: { id: true } });
-  if (!user) throw new Error("USER_NOT_FOUND");
+  if (!user) throw new WorkspaceError("USER_NOT_FOUND", "حساب کاربری پیدا نشد. دوباره وارد رواج شو.", 401);
   const slug = await uniqueWorkspaceSlug(input.slug ?? "", displayName.replace(/\s+/g, "-"), db);
 
   return db.workspace.create({
@@ -200,30 +201,30 @@ export async function resolveWorkspaceForUser(userId: string, requestedWorkspace
     where: { userId, status: "active", workspace: { type: WorkspaceType.personal, status: "active" } },
     include: { workspace: { include: { organization: true, creatorProfile: true } } },
   });
-  if (!personal) throw new Error("WORKSPACE_NOT_FOUND");
+  if (!personal) throw new WorkspaceError("WORKSPACE_NOT_FOUND", "فضای کاری فعال پیدا نشد. از فهرست حساب‌ها یک فضای کاری انتخاب کن.", 404);
   return personal;
 }
 
 export async function assertWorkspaceContentAccess(userId: string, workspaceId: string) {
   const membership = await getWorkspaceMembership(userId, workspaceId);
-  if (!membership || membership.status !== "active" || !canManageWorkspaceContent(membership.role)) {
-    throw new Error("WORKSPACE_CONTENT_FORBIDDEN");
+  if (!membership || membership.status !== "active" || membership.workspace.status !== "active" || !canManageWorkspaceContent(membership.role)) {
+    throw new WorkspaceError("WORKSPACE_CONTENT_FORBIDDEN", "اجازه مدیریت محتوای این فضای کاری را نداری.", 403);
   }
   return membership;
 }
 
 export async function assertWorkspaceFinanceAccess(userId: string, workspaceId: string) {
   const membership = await getWorkspaceMembership(userId, workspaceId);
-  if (!membership || membership.status !== "active" || !canManageWorkspaceFinance(membership.role)) {
-    throw new Error("WORKSPACE_FINANCE_FORBIDDEN");
+  if (!membership || membership.status !== "active" || membership.workspace.status !== "active" || !canManageWorkspaceFinance(membership.role)) {
+    throw new WorkspaceError("WORKSPACE_FINANCE_FORBIDDEN", "برای مشاهده یا تغییر اطلاعات مالی این فضای کاری، دسترسی مالک، مدیر یا مسئول مالی لازم است.", 403);
   }
   return membership;
 }
 
 export async function assertWorkspaceMemberAdminAccess(userId: string, workspaceId: string) {
   const membership = await getWorkspaceMembership(userId, workspaceId);
-  if (!membership || membership.status !== "active" || !canManageWorkspaceMembers(membership.role)) {
-    throw new Error("WORKSPACE_MEMBERS_FORBIDDEN");
+  if (!membership || membership.status !== "active" || membership.workspace.status !== "active" || !canManageWorkspaceMembers(membership.role)) {
+    throw new WorkspaceError("WORKSPACE_MEMBERS_FORBIDDEN", "فقط مالک یا مدیر فعال فضای کاری می‌تواند اعضا را مدیریت کند.", 403);
   }
   return membership;
 }
@@ -237,7 +238,7 @@ export async function userCanManageOwnedEntity(input: {
   if (input.legacyOwnerUserId && input.legacyOwnerUserId === input.userId) return true;
   if (!input.ownerWorkspaceId) return false;
   const membership = await getWorkspaceMembership(input.userId, input.ownerWorkspaceId);
-  if (!membership || membership.status !== "active") return false;
+  if (!membership || membership.status !== "active" || membership.workspace.status !== "active") return false;
   return input.finance ? canManageWorkspaceFinance(membership.role) : canManageWorkspaceContent(membership.role);
 }
 
@@ -248,13 +249,13 @@ export async function inviteWorkspaceMember(input: {
   role: WorkspaceMemberRole;
 }) {
   await assertWorkspaceMemberAdminAccess(input.actorUserId, input.workspaceId);
-  if (input.role === WorkspaceMemberRole.owner) throw new Error("نقش Owner از مسیر دعوت قابل واگذاری نیست.");
+  if (input.role === WorkspaceMemberRole.owner) throw new WorkspaceError("INVALID_WORKSPACE_INPUT", "نقش Owner از مسیر دعوت قابل واگذاری نیست.");
   const rawIdentifier = clean(input.identifier, 160);
-  if (!rawIdentifier) throw new Error("ایمیل یا شماره موبایل عضو را وارد کن.");
+  if (!rawIdentifier) throw new WorkspaceError("INVALID_WORKSPACE_INPUT", "ایمیل یا شماره موبایل عضو را وارد کن.");
   const isEmail = rawIdentifier.includes("@");
   const identifier = isEmail ? rawIdentifier.toLowerCase() : normalizeIranPhone(rawIdentifier);
-  if (!isEmail && !/^09\d{9}$/.test(identifier)) throw new Error("شماره موبایل دعوت معتبر نیست.");
-  if (isEmail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(identifier)) throw new Error("ایمیل دعوت معتبر نیست.");
+  if (!isEmail && !/^09\d{9}$/.test(identifier)) throw new WorkspaceError("INVALID_WORKSPACE_INPUT", "شماره موبایل دعوت معتبر نیست.");
+  if (isEmail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(identifier)) throw new WorkspaceError("INVALID_WORKSPACE_INPUT", "ایمیل دعوت معتبر نیست.");
 
   const user = isEmail
     ? await prisma.user.findUnique({ where: { email: identifier }, select: { id: true } })
@@ -265,7 +266,7 @@ export async function inviteWorkspaceMember(input: {
       select: { id: true, role: true, status: true },
     });
     if (existingMembership?.status === "active") {
-      throw new Error("این کاربر از قبل عضو فعال فضای کاری است؛ تغییر سطح دسترسی از مسیر مدیریت اعضا انجام می‌شود.");
+      throw new WorkspaceError("INVALID_WORKSPACE_INPUT", "این کاربر از قبل عضو فعال فضای کاری است؛ تغییر سطح دسترسی از مسیر مدیریت اعضا انجام می‌شود.");
     }
   }
 

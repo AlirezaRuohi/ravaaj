@@ -23,7 +23,7 @@
     "media:repair": "tsx scripts/media-audit.ts --apply",
     "media:inventory": "tsx scripts/media-inventory.ts",
     "test": "yarn test:unit && yarn test:payments",
-    "test:unit": "yarn test:campaigns && yarn test:auth && yarn test:media && yarn test:maintenance && yarn test:payments-unit && yarn test:release",
+    "test:unit": "yarn test:campaigns && yarn test:auth && yarn test:media && yarn test:maintenance && yarn test:payments-unit && yarn test:release && yarn test:database-contracts",
     "test:campaigns": "node --import tsx --test lib/campaign-finance.test.ts lib/campaign-publication.test.ts lib/campaign-rules.test.ts lib/campaign-schema.test.ts lib/campaign-operations.test.ts lib/campaign-access-policy.test.ts lib/admin/campaign-stop-policy.test.ts",
     "test:auth": "node --import tsx --test lib/auth/identity.test.ts lib/auth/otp.test.ts lib/auth/password-policy.test.ts lib/auth/admin-entry-path.test.ts lib/auth/admin-rbac.test.ts lib/auth/admin-session-side-effects.test.ts lib/communications/newsletter.test.ts lib/communications/normalized-storage.test.ts lib/data/discussion-security.test.ts app/manifest.test.ts",
     "test:media": "node --import tsx --test lib/media/*.test.ts tests/integration/media-upload-flow.test.ts",
@@ -50,10 +50,11 @@
     "postdeploy:smoke": "node scripts/postdeploy-smoke.mjs",
     "load:smoke": "node scripts/load-smoke.mjs",
     "release:gate": "yarn auth:normalize && yarn db:generate && yarn quality:phase5 && yarn lint:ci && yarn typecheck && yarn test:unit && yarn quality:phase6",
-    "db:doctor": "tsx scripts/database-doctor.ts",
-    "db:release": "prisma migrate deploy && tsx scripts/database-doctor.ts && yarn admin:ensure",
+    "db:doctor": "prisma generate && tsx scripts/database-doctor.ts",
+    "db:release": "prisma generate && prisma migrate deploy && tsx scripts/database-doctor.ts && yarn admin:ensure",
     "media:worker": "tsx scripts/media-processing-worker.ts",
-    "media:worker:once": "tsx scripts/media-processing-worker.ts --once"
+    "media:worker:once": "tsx scripts/media-processing-worker.ts --once",
+    "test:database-contracts": "node --import tsx --test lib/db/*.test.ts lib/workspaces/*.test.ts"
   },
   "dependencies": {
     "@prisma/client": "6.19.3",

@@ -1,3 +1,4 @@
+import { databaseFailure } from "@/lib/db/error-policy";
 import { NextResponse } from "next/server";
 import { WorkspaceType } from "@prisma/client";
 import { getSessionUserId } from "@/lib/auth/session";
@@ -137,8 +138,8 @@ export async function GET() {
       : "";
     const rawMessage = error instanceof Error ? error.message : String(error ?? "");
     const missingNeedsTable = prismaCode === "P2021" && /(?:public\.)?needs/i.test(rawMessage);
-    const outdatedNeedSchema = prismaCode === "P2022" || /contentKind|collectedAmount/i.test(rawMessage);
-    const databaseUnavailable = /^P10(?:01|02|08|17)$/.test(prismaCode);
+    const outdatedNeedSchema = isDatabaseSchemaDriftError(error);
+    const databaseUnavailable = databaseFailure(error)?.body.code === "DATABASE_UNAVAILABLE";
 
     const code = missingNeedsTable
       ? "NEEDS_TABLE_MISSING"
@@ -148,17 +149,17 @@ export async function GET() {
           ? "DATABASE_UNAVAILABLE"
           : "MY_NEEDS_QUERY_FAILED";
     const message = missingNeedsTable
-      ? "جدول نیازها روی دیتابیس سرور ساخته نشده است. Migrationهای دیتابیس باید اجرا شوند."
+      ? "بخش نیازهای حساب هنوز آماده دریافت اطلاعات نیست. کمی بعد دوباره تلاش کن؛ اگر مشکل ادامه داشت، به پشتیبانی اطلاع بده."
       : outdatedNeedSchema
-        ? "ساختار جدول نیازها روی دیتابیس سرور قدیمی است. Migrationهای contentKind و collectedAmount باید اجرا شوند."
+        ? "اطلاعات نیازهای حساب با نسخه جدید هماهنگ نیست. کمی بعد دوباره تلاش کن؛ اگر مشکل ادامه داشت، به پشتیبانی اطلاع بده."
         : databaseUnavailable
           ? "ارتباط با دیتابیس برقرار نشد. چند لحظه بعد دوباره تلاش کن."
-          : "دریافت نیازهای حساب انجام نشد. دوباره تلاش کن؛ اگر مشکل ادامه داشت، لاگ API نیازهای من بررسی شود.";
+          : "دریافت نیازهای حساب انجام نشد. صفحه را تازه کن؛ اگر مشکل ادامه داشت، به پشتیبانی اطلاع بده.";
 
     console.error("[me:needs] failed", { code, prismaCode, error });
     return NextResponse.json(
       { needs: [], loggedIn: true, code, message },
-      { status: databaseUnavailable ? 503 : 500, headers: { "Cache-Control": "private, no-store, max-age=0, must-revalidate" } },
+      { status: databaseUnavailable || missingNeedsTable || outdatedNeedSchema ? 503 : 500, headers: { "Cache-Control": "private, no-store, max-age=0, must-revalidate" } },
     );
   }
 }

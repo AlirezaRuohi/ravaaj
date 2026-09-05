@@ -1,3 +1,4 @@
+import { PublicRequestError } from "@/lib/http/public-request-error";
 import { PaymentStatus, Prisma, ReviewStatus } from "@prisma/client";
 import type { HamrahiAudienceItem, HamrahiMedia, HamrahiSummary, HamrahiSupportPackage } from "@/lib/ravaj-hamrahi";
 import { prisma } from "@/lib/db/prisma";
@@ -114,7 +115,7 @@ function validatedCampaignMediaUrl(value: unknown, label: string, strict: boolea
   const url = cleanText(value);
   if (!url) return "";
   if (isTrustedPersistedMediaUrl(url)) return url;
-  if (strict) throw new Error(`آدرس ${label} برای محیط عمومی معتبر نیست؛ فایل را دوباره آپلود کن.`);
+  if (strict) throw new PublicRequestError(`آدرس ${label} برای محیط عمومی معتبر نیست؛ فایل را دوباره آپلود کن.`);
   return "";
 }
 
@@ -669,23 +670,23 @@ async function resolveCampaignConnections(input: Pick<CampaignSubmission, "needI
   if (needSlug) {
     const need = await prisma.need.findUnique({ where: { slug: decodeSlug(needSlug) }, select: { id: true, status: true, metadata: true } });
     const meta = asJsonRecord(need?.metadata);
-    if (!need || !isPublicCampaignStatus(need.status) || meta.allowPublic === false) throw new Error("نیاز انتخاب‌شده معتبر یا منتشرشده نیست.");
+    if (!need || !isPublicCampaignStatus(need.status) || meta.allowPublic === false) throw new PublicRequestError("نیاز انتخاب‌شده معتبر یا منتشرشده نیست.");
     needId = need.id;
   } else if (needId) {
     const need = await prisma.need.findUnique({ where: { id: needId }, select: { status: true, metadata: true } });
     const meta = asJsonRecord(need?.metadata);
-    if (!need || !isPublicCampaignStatus(need.status) || meta.allowPublic === false) throw new Error("نیاز انتخاب‌شده معتبر یا منتشرشده نیست.");
+    if (!need || !isPublicCampaignStatus(need.status) || meta.allowPublic === false) throw new PublicRequestError("نیاز انتخاب‌شده معتبر یا منتشرشده نیست.");
   }
 
   if (productSlug) {
     const product = await prisma.product.findUnique({ where: { slug: decodeSlug(productSlug) }, select: { id: true, creatorId: true, ownerWorkspaceId: true, status: true } });
-    if (!product || product.status === ReviewStatus.removed || product.status === ReviewStatus.rejected) throw new Error("محصول انتخاب‌شده معتبر نیست.");
-    if (ownerWorkspaceId ? product.ownerWorkspaceId !== ownerWorkspaceId : creatorId && product.creatorId !== creatorId) throw new Error("فقط محصولی که متعلق به حساب فعال است قابل اتصال است.");
+    if (!product || product.status === ReviewStatus.removed || product.status === ReviewStatus.rejected) throw new PublicRequestError("محصول انتخاب‌شده معتبر نیست.");
+    if (ownerWorkspaceId ? product.ownerWorkspaceId !== ownerWorkspaceId : creatorId && product.creatorId !== creatorId) throw new PublicRequestError("فقط محصولی که متعلق به حساب فعال است قابل اتصال است.");
     productId = product.id;
   } else if (productId) {
     const product = await prisma.product.findUnique({ where: { id: productId }, select: { creatorId: true, ownerWorkspaceId: true, status: true } });
-    if (!product || product.status === ReviewStatus.removed || product.status === ReviewStatus.rejected) throw new Error("محصول انتخاب‌شده معتبر نیست.");
-    if (ownerWorkspaceId ? product.ownerWorkspaceId !== ownerWorkspaceId : creatorId && product.creatorId !== creatorId) throw new Error("فقط محصولی که متعلق به حساب فعال است قابل اتصال است.");
+    if (!product || product.status === ReviewStatus.removed || product.status === ReviewStatus.rejected) throw new PublicRequestError("محصول انتخاب‌شده معتبر نیست.");
+    if (ownerWorkspaceId ? product.ownerWorkspaceId !== ownerWorkspaceId : creatorId && product.creatorId !== creatorId) throw new PublicRequestError("فقط محصولی که متعلق به حساب فعال است قابل اتصال است.");
   }
 
   return { needId, productId };
@@ -704,10 +705,10 @@ function validateCampaign(input: CampaignSubmission, requireIban = true, hasProd
     rewards: input.rewards,
     hasProduct,
   });
-  if (title.length < 4) throw new Error("عنوان همراهی باید حداقل ۴ نویسه باشد.");
-  if (description.length < 30) throw new Error("شرح همراهی باید حداقل ۳۰ نویسه باشد.");
-  if (!financial.ok) throw new Error(financial.errors[0] || "شرایط مالی همراهی معتبر نیست.");
-  if (requireIban && !isValidIranIban(iban)) throw new Error("شماره شبای معتبر ۲۶ کاراکتری وارد کن.");
+  if (title.length < 4) throw new PublicRequestError("عنوان همراهی باید حداقل ۴ نویسه باشد.");
+  if (description.length < 30) throw new PublicRequestError("شرح همراهی باید حداقل ۳۰ نویسه باشد.");
+  if (!financial.ok) throw new PublicRequestError(financial.errors[0] || "شرایط مالی همراهی معتبر نیست.");
+  if (requireIban && !isValidIranIban(iban)) throw new PublicRequestError("شماره شبای معتبر ۲۶ کاراکتری وارد کن.");
   return { title, description, iban, ...financial };
 }
 
@@ -715,11 +716,11 @@ function campaignDateOrNull(value: unknown, requireFuture = false): Date | null 
   const raw = cleanText(value);
   if (!raw) return null;
   const date = new Date(raw);
-  if (Number.isNaN(date.getTime())) throw new Error("تاریخ تحویل معتبر نیست.");
+  if (Number.isNaN(date.getTime())) throw new PublicRequestError("تاریخ تحویل معتبر نیست.");
   if (requireFuture) {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-    if (date.getTime() < today.getTime()) throw new Error("تاریخ تحویل نمی‌تواند در گذشته باشد.");
+    if (date.getTime() < today.getTime()) throw new PublicRequestError("تاریخ تحویل نمی‌تواند در گذشته باشد.");
   }
   return date;
 }
@@ -766,21 +767,21 @@ export async function dbCreateCampaign(input: CampaignSubmission, creator?: stri
   const creatorName = (typeof creator === "object" ? creator?.workspaceName?.trim() || creator?.name : null) || "سازنده رواج";
   const connections = await resolveCampaignConnections(input, creatorId, ownerWorkspaceId);
   const platformFeeBps = campaignPlatformFeeBps();
-  if (!input.acceptPlatformFee) throw new Error("برای ارسال همراهی، پذیرش کارمزد موفقیت و شرایط مالی الزامی است.");
+  if (!input.acceptPlatformFee) throw new PublicRequestError("برای ارسال همراهی، پذیرش کارمزد موفقیت و شرایط مالی الزامی است.");
   const valid = validateCampaign(input, false, Boolean(connections.productId));
   const slug = await uniqueSlug(slugify(cleanText(input.slug) || valid.title));
   const gallery = normalizeCampaignMedia(input.gallery, input.image, input.videoUrl, input.videoPosterUrl, true);
-  if (!cleanText(input.category)) throw new Error("دسته‌بندی همراهی را انتخاب کن.");
-  if (!cleanText(input.image) || !gallery.some((item) => item.type === "image")) throw new Error("کاور همراهی را بارگذاری کن.");
+  if (!cleanText(input.category)) throw new PublicRequestError("دسته‌بندی همراهی را انتخاب کن.");
+  if (!cleanText(input.image) || !gallery.some((item) => item.type === "image")) throw new PublicRequestError("کاور همراهی را بارگذاری کن.");
   const durationDays = normalizeCampaignDuration(input.durationDays);
   const category = normalizeCampaignCategory(input.category);
   const stage = normalizeCampaignStage(input.stage);
   const campaignType = valid.campaignType;
   const fundingModel = normalizeFundingModel(input.fundingModel);
   const deliveryDate = campaignDateOrNull(input.deliveryDate, true);
-  if (campaignType === "pre-order" && !deliveryDate) throw new Error("برای پیش‌خرید، زمان تقریبی تکمیل پروژه را وارد کن.");
+  if (campaignType === "pre-order" && !deliveryDate) throw new PublicRequestError("برای پیش‌خرید، زمان تقریبی تکمیل پروژه را وارد کن.");
   const earliestCampaignEnd = calculateEndAt(new Date(), durationDays);
-  if (deliveryDate && !deliveryDateIsAfterEnd(deliveryDate, earliestCampaignEnd)) throw new Error("زمان تکمیل پروژه باید حداقل از روز بعد از پایان همراهی باشد.");
+  if (deliveryDate && !deliveryDateIsAfterEnd(deliveryDate, earliestCampaignEnd)) throw new PublicRequestError("زمان تکمیل پروژه باید حداقل از روز بعد از پایان همراهی باشد.");
   const refundPolicyNote = cleanText(input.refundPolicyNote ?? input.refundPolicy);
   const refundPolicy = [campaignFundingPolicyText(fundingModel), refundPolicyNote].filter(Boolean).join("\n\n");
   const rewards = valid.rewards.map((reward) => ({
@@ -1006,13 +1007,13 @@ export async function dbUpdateCampaign(
       rewards: rewardsSource,
       hasProduct: Boolean(connections.productId),
     });
-    if (!financial.ok) throw new Error(financial.errors[0] || "شرایط مالی همراهی معتبر نیست.");
+    if (!financial.ok) throw new PublicRequestError(financial.errors[0] || "شرایط مالی همراهی معتبر نیست.");
     const rewards = normalizeRewardStorage(financial.rewards, campaignType);
 
     const title = fields.title !== undefined ? cleanText(fields.title) : c.title;
     const description = fields.description !== undefined ? cleanText(fields.description) : c.description ?? "";
-    if (title.length < 4) throw new Error("عنوان همراهی باید حداقل ۴ نویسه باشد.");
-    if (description.length < 30) throw new Error("شرح همراهی باید حداقل ۳۰ نویسه باشد.");
+    if (title.length < 4) throw new PublicRequestError("عنوان همراهی باید حداقل ۴ نویسه باشد.");
+    if (description.length < 30) throw new PublicRequestError("شرح همراهی باید حداقل ۳۰ نویسه باشد.");
     const durationDays = fields.durationDays !== undefined ? normalizeCampaignDuration(fields.durationDays) : normalizeCampaignDuration(meta.durationDays);
     const refundPolicyNote = fields.refundPolicyNote !== undefined || fields.refundPolicy !== undefined
       ? cleanText(fields.refundPolicyNote ?? fields.refundPolicy)
@@ -1023,10 +1024,10 @@ export async function dbUpdateCampaign(
     const deliveryDate = requestedDelivery
       ? (requestedDelivery === currentDelivery ? c.deliveryDate : campaignDateOrNull(requestedDelivery, true))
       : null;
-    if (campaignType === "pre-order" && !deliveryDate) throw new Error("برای پیش‌خرید، زمان تقریبی تکمیل پروژه را وارد کن.");
+    if (campaignType === "pre-order" && !deliveryDate) throw new PublicRequestError("برای پیش‌خرید، زمان تقریبی تکمیل پروژه را وارد کن.");
     const endAt = c.publishedAt ? calculateEndAt(c.publishedAt, durationDays) : null;
     const deliveryBoundary = endAt ?? calculateEndAt(new Date(), durationDays);
-    if (deliveryDate && !deliveryDateIsAfterEnd(deliveryDate, deliveryBoundary)) throw new Error("زمان تکمیل پروژه باید حداقل از روز بعد از پایان همراهی باشد.");
+    if (deliveryDate && !deliveryDateIsAfterEnd(deliveryDate, deliveryBoundary)) throw new PublicRequestError("زمان تکمیل پروژه باید حداقل از روز بعد از پایان همراهی باشد.");
 
     const currentMedia = normalizeCampaignMedia(c.mediaItems.map((media) => ({ id: media.id, type: media.type, src: media.url, poster: media.posterUrl, title: media.title, alt: media.alt })));
     const currentCover = c.mediaItems.find((media) => media.role === "cover" && media.type === "image")?.url
@@ -1044,7 +1045,7 @@ export async function dbUpdateCampaign(
         )
       : undefined;
     const nextCover = fields.image !== undefined ? cleanText(fields.image) : currentCover;
-    if (!nextCover || !(gallery ?? currentMedia).some((item) => item.type === "image")) throw new Error("کاور همراهی را بارگذاری کن.");
+    if (!nextCover || !(gallery ?? currentMedia).some((item) => item.type === "image")) throw new PublicRequestError("کاور همراهی را بارگذاری کن.");
 
     const successfulPaymentCount = await prisma.payment.count({ where: { campaignId: c.id, status: PaymentStatus.success } });
     if (successfulPaymentCount > 0) {
@@ -1061,7 +1062,7 @@ export async function dbUpdateCampaign(
       };
       const nextFinancial = { targetAmount, campaignType, fundingModel, durationDays, allowOpenSupport: financial.allowOpenSupport, openSupportMinAmount: financial.openSupportMinAmount, rewards, refundPolicyNote, deliveryDate: requestedDelivery };
       if (JSON.stringify(currentFinancial) !== JSON.stringify(nextFinancial)) {
-        throw new Error("پس از ثبت اولین پرداخت موفق، نوع همراهی، هدف، مدل تأمین مالی، حمایت آزاد، سطح‌ها و شرایط تحویل قابل تغییر نیستند.");
+        throw new PublicRequestError("پس از ثبت اولین پرداخت موفق، نوع همراهی، هدف، مدل تأمین مالی، حمایت آزاد، سطح‌ها و شرایط تحویل قابل تغییر نیستند.");
       }
     }
 
@@ -1151,7 +1152,8 @@ export async function dbUpdateCampaign(
     });
     return { ok: true as const, slug: newSlug, pendingReview: false as const };
   } catch (error) {
-    const message = error instanceof Error ? error.message : "ذخیره همراهی ناموفق بود.";
+    if (!(error instanceof PublicRequestError)) throw error;
+    const message = error.message;
     return { ok: false as const, status: message.startsWith("پس از ثبت اولین پرداخت موفق") ? 409 : 400, error: message };
   }
 }
@@ -1461,14 +1463,14 @@ export async function dbMutateCampaignSubcontent(slug: string, userId: string, c
 
 function campaignMediaInput(item: Partial<CampaignMediaItem>) {
   const src = cleanText(item.src);
-  if (!src || !isTrustedPersistedMediaUrl(src)) throw new Error("نشانی رسانه پایدار نیست؛ فایل را با آپلودر رواج بارگذاری کن.");
+  if (!src || !isTrustedPersistedMediaUrl(src)) throw new PublicRequestError("نشانی رسانه پایدار نیست؛ فایل را با آپلودر رواج بارگذاری کن.");
   const type: CampaignMediaItem["type"] = item.type === "video" ? "video" : "image";
   const title = cleanText(item.title) || (type === "video" ? "ویدیو معرفی" : "تصویر همراهی");
   const requestedRole = cleanText(item.role);
   const role: "cover" | "intro_video" | "gallery" | "update" =
     requestedRole === "cover" || requestedRole === "intro_video" || requestedRole === "update" ? requestedRole : "gallery";
   const poster = cleanText(item.poster);
-  if (poster && !isTrustedPersistedMediaUrl(poster)) throw new Error("نشانی پوستر پایدار نیست؛ فایل را با آپلودر رواج بارگذاری کن.");
+  if (poster && !isTrustedPersistedMediaUrl(poster)) throw new PublicRequestError("نشانی پوستر پایدار نیست؛ فایل را با آپلودر رواج بارگذاری کن.");
   return { type, role, src, poster: poster || null, title, alt: cleanText(item.alt) || title };
 }
 

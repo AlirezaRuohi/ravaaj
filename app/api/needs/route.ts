@@ -1,5 +1,6 @@
+import { withApiErrors } from "@/lib/http/api-errors";
 import { NextResponse } from "next/server";
-import { dbCreateNeed, dbListNeeds, dbListNeedsForWorkspace, deriveNeedSolutionStatuses, NeedReferenceValidationError, NeedValidationError, type NeedSubmission } from "@/lib/data/needs";
+import { dbCreateNeed, dbListNeeds, dbListNeedsForWorkspace, deriveNeedSolutionStatuses, type NeedSubmission } from "@/lib/data/needs";
 import { listRankedNeeds } from "@/lib/data/ranking";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getEntityStatesForSlugs, type InteractionState } from "@/lib/data/interactions";
@@ -10,153 +11,162 @@ import { canManageWorkspaceContent } from "@/lib/workspaces/types";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
-  try {
-    const url = new URL(request.url);
-    const user = await getCurrentUser();
-    const includeMine = url.searchParams.get("includeMine") === "1" && Boolean(user);
-    // The listing itself is drift-tolerant (`listNeedsWithSchemaCompatibility`),
-    // so a missing workspace table must only cost the "mine" enrichment — not the
-    // whole public list.
-    const activeMembership = user && includeMine ? await tryGetActiveWorkspaceForUser(user.id) : null;
-    const [baseRows, activeWorkspaceRows] = await Promise.all([
-      dbListNeeds({
-        viewerUserId: user?.id,
-        includeOwnerNonPublic: Boolean(includeMine && activeMembership?.workspace.type === "personal"),
-      }),
-      activeMembership && includeMine && activeMembership.workspace.type === "organization"
-        ? dbListNeedsForWorkspace(activeMembership.workspace.id)
-        : Promise.resolve([]),
-    ]);
-    const rows = [...new Map([...baseRows, ...activeWorkspaceRows]
-      .filter((row) => row.status !== "removed")
-      .map((row) => [row.id, row] as const)).values()];
+  return withApiErrors("app/api/needs/route.ts:GET", "دریافت نیاز", async () => {
+    try {
+      const url = new URL(request.url);
+      const user = await getCurrentUser();
+      const includeMine = url.searchParams.get("includeMine") === "1" && Boolean(user);
+      // The listing itself is drift-tolerant (`listNeedsWithSchemaCompatibility`),
+      // so a missing workspace table must only cost the "mine" enrichment — not the
+      // whole public list.
+      const activeMembership = user && includeMine ? await tryGetActiveWorkspaceForUser(user.id) : null;
+      const [baseRows, activeWorkspaceRows] = await Promise.all([
+        dbListNeeds({
+          viewerUserId: user?.id,
+          includeOwnerNonPublic: Boolean(includeMine && activeMembership?.workspace.type === "personal"),
+        }),
+        activeMembership && includeMine && activeMembership.workspace.type === "organization"
+          ? dbListNeedsForWorkspace(activeMembership.workspace.id)
+          : Promise.resolve([]),
+      ]);
+      const rows = [...new Map([...baseRows, ...activeWorkspaceRows]
+        .filter((row) => row.status !== "removed")
+        .map((row) => [row.id, row] as const)).values()];
 
-    // Ranking, viewer reactions and solution labels improve the cards, but none
-    // of them is authoritative enough to turn a healthy needs table into a 500.
-    const rankingResult = await Promise.allSettled([listRankedNeeds()]);
-    const ranking = rankingResult[0].status === "fulfilled" ? rankingResult[0].value : [];
-    const degradedReasons: string[] = [];
-    if (rankingResult[0].status === "rejected") {
-      degradedReasons.push("ranking");
-      console.error("[needs:list] ranking enrichment failed", rankingResult[0].reason);
-    }
+      // Ranking, viewer reactions and solution labels improve the cards, but none
+      // of them is authoritative enough to turn a healthy needs table into a 500.
+      const rankingResult = await Promise.allSettled([listRankedNeeds()]);
+      const ranking = rankingResult[0].status === "fulfilled" ? rankingResult[0].value : [];
+      const degradedReasons: string[] = [];
+      if (rankingResult[0].status === "rejected") {
+        degradedReasons.push("ranking");
+        console.error("[needs:list] ranking enrichment failed", rankingResult[0].reason);
+      }
 
-    const rankBySlug = new Map<string, { slug: string; rank: number; score: number }>(
-      ranking.map((item) => [item.slug, item]),
-    );
-    const isOwnerOnly = (row: (typeof rows)[number]) => {
-      const meta = (row.metadata ?? {}) as Record<string, unknown>;
-      const isPublic = ["approved", "published"].includes(String(row.status)) && meta.allowPublic !== false;
-      const ownedByActiveWorkspace = Boolean(activeMembership && row.ownerWorkspaceId === activeMembership.workspace.id);
-      const legacyPersonalOwner = Boolean(activeMembership?.workspace.type === "personal" && user && !row.ownerWorkspaceId && row.authorUserId === user.id);
-      return Boolean((ownedByActiveWorkspace || legacyPersonalOwner) && !isPublic);
-    };
-    const sortedRows = [...rows].sort((a, b) => {
-      const ownerPriority = Number(isOwnerOnly(b)) - Number(isOwnerOnly(a));
-      if (ownerPriority) return ownerPriority;
-      const rankA = rankBySlug.get(a.slug)?.rank;
-      const rankB = rankBySlug.get(b.slug)?.rank;
-      if (rankA != null || rankB != null) return (rankA ?? 999_999) - (rankB ?? 999_999);
-      return b.createdAt.getTime() - a.createdAt.getTime();
-    });
-
-    const [interactionResult, solutionResult] = await Promise.allSettled([
-      user
-        ? getEntityStatesForSlugs(user.id, "need", sortedRows.map((row) => row.slug))
-        : Promise.resolve({} as Record<string, InteractionState>),
-      deriveNeedSolutionStatuses(sortedRows),
-    ]);
-    const interactionStates: Record<string, InteractionState> = interactionResult.status === "fulfilled" ? interactionResult.value : {};
-    const solutionStatuses = solutionResult.status === "fulfilled" ? solutionResult.value : new Map<string, "بدون راه‌حل">();
-    if (interactionResult.status === "rejected") {
-      degradedReasons.push("viewer_interactions");
-      console.error("[needs:list] viewer interaction enrichment failed", interactionResult.reason);
-    }
-    if (solutionResult.status === "rejected") {
-      degradedReasons.push("solution_status");
-      console.error("[needs:list] solution enrichment failed", solutionResult.reason);
-    }
-
-    const needs = sortedRows.map((n) => {
-      const meta = (n.metadata ?? {}) as Record<string, unknown>;
-      const solutionStatus = solutionStatuses.get(n.slug) ?? "بدون راه‌حل";
-      return {
-        slug: n.slug,
-        title: n.title,
-        description: n.description,
-        summary: typeof meta.summary === "string" ? meta.summary : typeof meta.subtitle === "string" ? meta.subtitle : null,
-        category: n.category ?? null,
-        cover: (typeof meta.coverImage === "string" && meta.coverImage) || (typeof meta.cover === "string" && meta.cover) || (typeof meta.image === "string" && meta.image) || null,
-        supportCount: n.wantsCount,
-        readyCount: n.testersCount,
-        collectedAmount: n.collectedAmount,
-        hasSolution: solutionStatus !== "بدون راه‌حل",
-        hasRelatedProduct: solutionStatus === "محصول مرتبط دارد",
-        solutionStatus,
-        createdAt: n.createdAt.toISOString(),
-        rank: rankBySlug.get(n.slug)?.rank ?? null,
-        rankScore: rankBySlug.get(n.slug)?.score ?? 0,
-        supported: interactionStates[n.slug]?.support ?? false,
-        loggedIn: Boolean(user),
-        reviewStatus: n.status,
-        isOwner: Boolean(activeMembership && (n.ownerWorkspaceId === activeMembership.workspace.id || (activeMembership.workspace.type === "personal" && !n.ownerWorkspaceId && user && n.authorUserId === user.id))),
-        visibility: ["approved", "published"].includes(String(n.status)) && meta.allowPublic !== false ? "public" : "owner_only",
+      const rankBySlug = new Map<string, { slug: string; rank: number; score: number }>(
+        ranking.map((item) => [item.slug, item]),
+      );
+      const isOwnerOnly = (row: (typeof rows)[number]) => {
+        const meta = (row.metadata ?? {}) as Record<string, unknown>;
+        const isPublic = ["approved", "published"].includes(String(row.status)) && meta.allowPublic !== false;
+        const ownedByActiveWorkspace = Boolean(activeMembership && row.ownerWorkspaceId === activeMembership.workspace.id);
+        const legacyPersonalOwner = Boolean(activeMembership?.workspace.type === "personal" && user && !row.ownerWorkspaceId && row.authorUserId === user.id);
+        return Boolean((ownedByActiveWorkspace || legacyPersonalOwner) && !isPublic);
       };
-    });
-    return NextResponse.json(
-      { needs, degraded: degradedReasons.length > 0, degradedReasons },
-      { headers: { "Cache-Control": "private, no-store, max-age=0, must-revalidate" } },
-    );
-  } catch (error) {
-    const prismaCode = typeof error === "object" && error !== null && "code" in error
-      ? String((error as { code?: unknown }).code ?? "")
-      : "";
-    const databaseCode = typeof error === "object" && error !== null && "meta" in error
-      ? String(((error as { meta?: { code?: unknown } }).meta?.code) ?? "")
-      : "";
-    const schemaDrift = prismaCode === "P2021"
-      || prismaCode === "P2022"
-      || (prismaCode === "P2010" && ["42P01", "42703", "42804", "42883"].includes(databaseCode));
-    const code = schemaDrift
-      ? "NEEDS_SCHEMA_OUT_OF_DATE"
-      : prismaCode.startsWith("P10")
-        ? "DATABASE_UNAVAILABLE"
-        : "NEEDS_QUERY_FAILED";
-    console.error("[needs:list] failed", { code, prismaCode, databaseCode, error });
-    return NextResponse.json(
-      { needs: [], code, message: "دریافت نیازها از دیتابیس ناموفق بود. لطفاً دوباره تلاش کنید." },
-      { status: 500, headers: { "Cache-Control": "private, no-store, max-age=0, must-revalidate" } },
-    );
-  }
+      const sortedRows = [...rows].sort((a, b) => {
+        const ownerPriority = Number(isOwnerOnly(b)) - Number(isOwnerOnly(a));
+        if (ownerPriority) return ownerPriority;
+        const rankA = rankBySlug.get(a.slug)?.rank;
+        const rankB = rankBySlug.get(b.slug)?.rank;
+        if (rankA != null || rankB != null) return (rankA ?? 999_999) - (rankB ?? 999_999);
+        return b.createdAt.getTime() - a.createdAt.getTime();
+      });
+
+      const [interactionResult, solutionResult] = await Promise.allSettled([
+        user
+          ? getEntityStatesForSlugs(user.id, "need", sortedRows.map((row) => row.slug))
+          : Promise.resolve({} as Record<string, InteractionState>),
+        deriveNeedSolutionStatuses(sortedRows),
+      ]);
+      const interactionStates: Record<string, InteractionState> = interactionResult.status === "fulfilled" ? interactionResult.value : {};
+      const solutionStatuses = solutionResult.status === "fulfilled" ? solutionResult.value : new Map<string, "بدون راه‌حل">();
+      if (interactionResult.status === "rejected") {
+        degradedReasons.push("viewer_interactions");
+        console.error("[needs:list] viewer interaction enrichment failed", interactionResult.reason);
+      }
+      if (solutionResult.status === "rejected") {
+        degradedReasons.push("solution_status");
+        console.error("[needs:list] solution enrichment failed", solutionResult.reason);
+      }
+
+      const needs = sortedRows.map((n) => {
+        const meta = (n.metadata ?? {}) as Record<string, unknown>;
+        const solutionStatus = solutionStatuses.get(n.slug) ?? "بدون راه‌حل";
+        return {
+          slug: n.slug,
+          title: n.title,
+          description: n.description,
+          summary: typeof meta.summary === "string" ? meta.summary : typeof meta.subtitle === "string" ? meta.subtitle : null,
+          category: n.category ?? null,
+          cover: (typeof meta.coverImage === "string" && meta.coverImage) || (typeof meta.cover === "string" && meta.cover) || (typeof meta.image === "string" && meta.image) || null,
+          supportCount: n.wantsCount,
+          readyCount: n.testersCount,
+          collectedAmount: n.collectedAmount,
+          hasSolution: solutionStatus !== "بدون راه‌حل",
+          hasRelatedProduct: solutionStatus === "محصول مرتبط دارد",
+          solutionStatus,
+          createdAt: n.createdAt.toISOString(),
+          rank: rankBySlug.get(n.slug)?.rank ?? null,
+          rankScore: rankBySlug.get(n.slug)?.score ?? 0,
+          supported: interactionStates[n.slug]?.support ?? false,
+          loggedIn: Boolean(user),
+          reviewStatus: n.status,
+          isOwner: Boolean(activeMembership && (n.ownerWorkspaceId === activeMembership.workspace.id || (activeMembership.workspace.type === "personal" && !n.ownerWorkspaceId && user && n.authorUserId === user.id))),
+          visibility: ["approved", "published"].includes(String(n.status)) && meta.allowPublic !== false ? "public" : "owner_only",
+        };
+      });
+      return NextResponse.json(
+        { needs, degraded: degradedReasons.length > 0, degradedReasons },
+        { headers: { "Cache-Control": "private, no-store, max-age=0, must-revalidate" } },
+      );
+    } catch (error) {
+      const prismaCode = typeof error === "object" && error !== null && "code" in error
+        ? String((error as { code?: unknown }).code ?? "")
+        : "";
+      const databaseCode = typeof error === "object" && error !== null && "meta" in error
+        ? String(((error as { meta?: { code?: unknown } }).meta?.code) ?? "")
+        : "";
+      const schemaDrift = prismaCode === "P2021"
+        || prismaCode === "P2022"
+        || (prismaCode === "P2010" && ["42P01", "42703", "42804", "42883"].includes(databaseCode));
+      const code = schemaDrift
+        ? "NEEDS_SCHEMA_OUT_OF_DATE"
+        : prismaCode.startsWith("P10")
+          ? "DATABASE_UNAVAILABLE"
+          : "NEEDS_QUERY_FAILED";
+      console.error("[needs:list] failed", { code, prismaCode, databaseCode, error });
+      return NextResponse.json(
+        { needs: [], code, message: "دریافت نیازها از دیتابیس ناموفق بود. لطفاً دوباره تلاش کنید." },
+        { status: 500, headers: { "Cache-Control": "private, no-store, max-age=0, must-revalidate" } },
+      );
+    }
+  });
 }
 
 export async function POST(request: Request) {
-  const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ message: "برای ثبت نیاز ابتدا وارد شو." }, { status: 401 });
-  const limit = await consumeRateLimit({ namespace: "need-create", identifier: user.id, limit: 12, windowSeconds: 60 * 60 });
-  if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
+  return withApiErrors("app/api/needs/route.ts:POST", "ثبت نیاز", async () => {
+    const user = await getCurrentUser();
+    if (!user) return NextResponse.json({ message: "برای ثبت نیاز ابتدا وارد شو." }, { status: 401 });
+    const limit = await consumeRateLimit({ namespace: "need-create", identifier: user.id, limit: 12, windowSeconds: 60 * 60 });
+    if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
 
-  const activeMembership = await getActiveWorkspaceForUser(user.id);
-  if (!canManageWorkspaceContent(activeMembership.role)) {
-    return NextResponse.json({ message: "در این حساب اجازه ثبت نیاز نداری." }, { status: 403 });
-  }
+    const activeMembership = await getActiveWorkspaceForUser(user.id);
+    if (!canManageWorkspaceContent(activeMembership.role)) {
+      return NextResponse.json({ message: "در این حساب اجازه ثبت نیاز نداری." }, { status: 403 });
+    }
 
-  const body = (await request.json().catch(() => ({}))) as Partial<NeedSubmission>;
-  const isIdea = body.contentKind === "idea";
-  const missingBase = !body.title?.trim() || !body.summary?.trim() || !body.category?.trim() || !body.problem?.trim() || !body.description?.trim();
-  if (missingBase || (isIdea && !body.solution?.trim())) {
-    const message = isIdea
-      ? "عنوان، دسته‌بندی، مسئله و راه‌حل پیشنهادی ایده را کامل کن."
-      : "عنوان، توضیح کوتاه، دسته‌بندی، صورت مسئله و زمینه و تجربه آن را وارد کن.";
-    return NextResponse.json({ message }, { status: 400 });
-  }
+    const body = (await request.json().catch(() => null)) as Partial<NeedSubmission>;
+    if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ message: "اطلاعات فرم معتبر نیست. فرم را بررسی و دوباره ارسال کن." }, { status: 400 });
+    const textFields = { title: "عنوان", summary: "توضیح کوتاه", category: "دسته‌بندی", problem: "صورت مسئله", description: "شرح نیاز", solution: "راه‌حل پیشنهادی" };
+    const invalidField = Object.entries(textFields).find(([key]) => {
+      const value = (body as Record<string, unknown>)[key];
+      return value !== undefined && value !== null && typeof value !== "string";
+    });
+    if (invalidField) return NextResponse.json({ message: invalidField[1] + " باید به‌صورت متن وارد شود." }, { status: 400 });
+    const isIdea = body.contentKind === "idea";
+    const missingBase = !body.title?.trim() || !body.summary?.trim() || !body.category?.trim() || !body.problem?.trim() || !body.description?.trim();
+    if (missingBase || (isIdea && !body.solution?.trim())) {
+      const message = isIdea
+        ? "عنوان، دسته‌بندی، مسئله و راه‌حل پیشنهادی ایده را کامل کن."
+        : "عنوان، توضیح کوتاه، دسته‌بندی، صورت مسئله و زمینه و تجربه آن را وارد کن.";
+      return NextResponse.json({ message }, { status: 400 });
+    }
 
-  try {
-    const need = await dbCreateNeed(body as NeedSubmission, { userId: user.id, workspaceId: activeMembership.workspace.id });
-    return NextResponse.json({ ok: true, slug: need.slug, message: "نیاز ثبت شد و برای بررسی ارسال شد." }, { status: 201 });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "ثبت نیاز ناموفق بود.";
-    const status = error instanceof NeedReferenceValidationError || error instanceof NeedValidationError ? 400 : 500;
-    return NextResponse.json({ message }, { status });
-  }
+    try {
+      const need = await dbCreateNeed(body as NeedSubmission, { userId: user.id, workspaceId: activeMembership.workspace.id });
+      return NextResponse.json({ ok: true, slug: need.slug, message: "نیاز ثبت شد و برای بررسی ارسال شد." }, { status: 201 });
+    } catch (error) {
+      throw error;
+    }
+  });
 }

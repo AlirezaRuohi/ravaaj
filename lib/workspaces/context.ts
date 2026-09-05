@@ -14,7 +14,7 @@ const ACTIVE_WORKSPACE_MAX_AGE = 60 * 60 * 24 * 365;
  * which turned that window into a stream of P2021 500 responses.
  */
 export const WORKSPACE_SCHEMA_PENDING_CODE = "WORKSPACE_SCHEMA_PENDING";
-export const WORKSPACE_SCHEMA_PENDING_MESSAGE = "این بخش تا اعمال آخرین migration پایگاه‌داده در دسترس نیست. کمی بعد دوباره تلاش کن.";
+export const WORKSPACE_SCHEMA_PENDING_MESSAGE = "اطلاعات فضای کاری هنوز با نسخه جدید این بخش هماهنگ نشده است. کمی بعد دوباره تلاش کن؛ اگر مشکل ادامه داشت، به پشتیبانی اطلاع بده.";
 
 export async function getRequestedWorkspaceId() {
   const store = await cookies();

@@ -1,3 +1,4 @@
+import { databaseFailure } from "@/lib/db/error-policy";
 import crypto from "node:crypto";
 import {
   Prisma,
@@ -878,8 +879,10 @@ export function collaborationInviteErrorResponse(error: unknown) {
   if (error instanceof CollaborationInviteError) {
     return { status: error.httpStatus, body: { message: error.message, code: error.code } };
   }
+  const failure = databaseFailure(error);
+  if (failure) return failure;
   const message = error instanceof Error ? error.message : "عملیات دعوت همکاری ناموفق بود.";
-  if (message.includes("WORKSPACE_MEMBER_ADMIN_FORBIDDEN")) {
+  if (message.includes("WORKSPACE_MEMBER_ADMIN_FORBIDDEN") || (error && typeof error === "object" && "code" in error && error.code === "WORKSPACE_MEMBERS_FORBIDDEN")) {
     return { status: 403, body: { message: "اجازه مدیریت اعضای این فضای کاری را نداری.", code: "FORBIDDEN" } };
   }
   return { status: 500, body: { message: "عملیات دعوت همکاری موقتاً ناموفق بود.", code: "INTERNAL_ERROR" } };

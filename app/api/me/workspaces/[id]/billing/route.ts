@@ -1,3 +1,4 @@
+import { withWorkspaceErrors } from "@/lib/workspaces/errors";
 import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
@@ -6,39 +7,48 @@ import { assertWorkspaceFinanceAccess } from "@/lib/workspaces/service";
 function clean(value: unknown, max = 500) { return typeof value === "string" ? value.trim().slice(0, max) : ""; }
 
 export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }) {
-  const userId = await getSessionUserId();
-  if (!userId) return NextResponse.json({ message: "ابتدا وارد رواج شو." }, { status: 401 });
-  const { id } = await params;
-  try { await assertWorkspaceFinanceAccess(userId, id); } catch { return NextResponse.json({ message: "دسترسی مالی نداری." }, { status: 403 }); }
-  const profile = await prisma.billingProfile.findUnique({ where: { workspaceId: id } });
-  return NextResponse.json({ billingProfile: profile }, { headers: { "Cache-Control": "private, no-store" } });
+  return withWorkspaceErrors("app/api/me/workspaces/[id]/billing/route.ts:GET", "دریافت اطلاعات فضای کاری", async () => {
+    const userId = await getSessionUserId();
+    if (!userId) return NextResponse.json({ message: "ابتدا وارد رواج شو." }, { status: 401 });
+    const { id } = await params;
+    await assertWorkspaceFinanceAccess(userId, id);
+    const profile = await prisma.billingProfile.findUnique({ where: { workspaceId: id } });
+    return NextResponse.json({ billingProfile: profile }, { headers: { "Cache-Control": "private, no-store" } });
+  });
 }
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const userId = await getSessionUserId();
-  if (!userId) return NextResponse.json({ message: "ابتدا وارد رواج شو." }, { status: 401 });
-  const { id } = await params;
-  try { await assertWorkspaceFinanceAccess(userId, id); } catch { return NextResponse.json({ message: "دسترسی مالی نداری." }, { status: 403 }); }
-  const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
-  const profile = await prisma.billingProfile.upsert({
-    where: { workspaceId: id },
-    create: {
-      workspaceId: id,
-      legalName: clean(body.legalName, 160) || null,
-      registrationNumber: clean(body.registrationNumber, 80) || null,
-      nationalId: clean(body.nationalId, 80) || null,
-      economicCode: clean(body.economicCode, 80) || null,
-      billingAddress: clean(body.billingAddress, 800) || null,
-      financeEmail: clean(body.financeEmail, 160) || null,
-    },
-    update: {
-      legalName: clean(body.legalName, 160) || null,
-      registrationNumber: clean(body.registrationNumber, 80) || null,
-      nationalId: clean(body.nationalId, 80) || null,
-      economicCode: clean(body.economicCode, 80) || null,
-      billingAddress: clean(body.billingAddress, 800) || null,
-      financeEmail: clean(body.financeEmail, 160) || null,
-    },
+  return withWorkspaceErrors("app/api/me/workspaces/[id]/billing/route.ts:PATCH", "ذخیره اطلاعات صورتحساب", async () => {
+    const userId = await getSessionUserId();
+    if (!userId) return NextResponse.json({ message: "ابتدا وارد رواج شو." }, { status: 401 });
+    const { id } = await params;
+    await assertWorkspaceFinanceAccess(userId, id);
+    const body = (await request.json().catch(() => null)) as Record<string, unknown>;
+    if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ message: "اطلاعات ارسالی معتبر نیست. فرم را بررسی و دوباره ارسال کن." }, { status: 400 });
+    const fields = ["legalName", "registrationNumber", "nationalId", "economicCode", "billingAddress", "financeEmail"];
+    if (fields.some((field) => body[field] !== undefined && body[field] !== null && typeof body[field] !== "string")) {
+      return NextResponse.json({ message: "اطلاعات صورتحساب باید به‌صورت متن ارسال شود. فیلدهای فرم را بررسی کن." }, { status: 400 });
+    }
+    const profile = await prisma.billingProfile.upsert({
+      where: { workspaceId: id },
+      create: {
+        workspaceId: id,
+        legalName: clean(body.legalName, 160) || null,
+        registrationNumber: clean(body.registrationNumber, 80) || null,
+        nationalId: clean(body.nationalId, 80) || null,
+        economicCode: clean(body.economicCode, 80) || null,
+        billingAddress: clean(body.billingAddress, 800) || null,
+        financeEmail: clean(body.financeEmail, 160) || null,
+      },
+      update: {
+        ...(body.legalName !== undefined ? { legalName: clean(body.legalName, 160) || null } : {}),
+        ...(body.registrationNumber !== undefined ? { registrationNumber: clean(body.registrationNumber, 80) || null } : {}),
+        ...(body.nationalId !== undefined ? { nationalId: clean(body.nationalId, 80) || null } : {}),
+        ...(body.economicCode !== undefined ? { economicCode: clean(body.economicCode, 80) || null } : {}),
+        ...(body.billingAddress !== undefined ? { billingAddress: clean(body.billingAddress, 800) || null } : {}),
+        ...(body.financeEmail !== undefined ? { financeEmail: clean(body.financeEmail, 160) || null } : {}),
+      },
+    });
+    return NextResponse.json({ ok: true, billingProfile: profile });
   });
-  return NextResponse.json({ ok: true, billingProfile: profile });
 }

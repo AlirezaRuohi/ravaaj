@@ -1,3 +1,4 @@
+import "dotenv/config";
 import { Prisma } from "@prisma/client";
 import { prisma } from "../lib/db/prisma";
 
@@ -24,17 +25,12 @@ type ArchitectureStats = {
   campaignsWithLegacyFeeOnly: bigint;
 };
 
-const REQUIRED_ENUM_VALUES: Record<string, string[]> = {
-  PaymentPurpose: ["promotion_purchase", "subscription_payment", "b2b_purchase"],
-  WorkspaceType: ["personal", "organization"],
-  WorkspaceStatus: ["active", "suspended", "archived"],
-  WorkspaceMemberRole: ["owner", "admin", "content", "finance"],
-  OrganizationType: ["startup", "company", "brand", "team", "other"],
-  VerificationStatus: ["unverified", "pending", "verified", "rejected"],
-  PromotionStatus: ["draft", "pending_payment", "scheduled", "active", "completed", "canceled", "failed"],
-  SubscriptionStatus: ["trialing", "active", "past_due", "canceled", "expired"],
-  BillingCycle: ["monthly", "yearly"],
-};
+const REQUIRED_ENUM_VALUES: Record<string, string[]> = Object.fromEntries(
+  Prisma.dmmf.datamodel.enums.map((item) => [
+    item.dbName ?? item.name,
+    item.values.map((value) => value.dbName ?? value.name),
+  ]),
+);
 
 type MigrationIssue = {
   migrationName: string;
@@ -101,15 +97,17 @@ async function main() {
     return missing.length ? [{ enumName, values: missing }] : [];
   });
 
-  const hasArchitectureColumns =
-    actual.has("workspaces")
-    && actual.has("workspace_members")
-    && actual.get("products")?.has("ownerWorkspaceId")
-    && actual.get("needs")?.has("ownerWorkspaceId")
-    && actual.get("campaigns")?.has("ownerWorkspaceId")
-    && actual.get("creators")?.has("workspaceId")
-    && actual.get("payments")?.has("billingWorkspaceId")
-    && actual.get("campaigns")?.has("platformFeeBps");
+  const architectureColumns: Record<string, string[]> = {
+    users: ["id"], workspaces: ["id"],
+    workspace_members: ["workspaceId", "userId", "role", "status"],
+    products: ["creatorId", "ownerWorkspaceId"],
+    needs: ["authorUserId", "ownerWorkspaceId"],
+    campaigns: ["creatorId", "ownerWorkspaceId", "feePercent", "platformFeeBps"],
+    creators: ["userId", "workspaceId"], payments: ["userId", "billingWorkspaceId"],
+  };
+  const hasArchitectureColumns = Object.entries(architectureColumns).every(
+    ([table, columns]) => columns.every((column) => actual.get(table)?.has(column)),
+  );
 
   const [architectureStats] = hasArchitectureColumns
     ? await prisma.$queryRaw<ArchitectureStats[]>(Prisma.sql`
@@ -193,6 +191,7 @@ async function main() {
       && Number(needStats?.invalidCounters ?? ZERO_BIGINT) === 0
       && Number(needStats?.blankIdentity ?? ZERO_BIGINT) === 0,
     checkedModels: contract.length,
+    checkedEnums: Object.keys(REQUIRED_ENUM_VALUES).length,
     migrationTableExists,
     missingTables,
     missingColumns,
