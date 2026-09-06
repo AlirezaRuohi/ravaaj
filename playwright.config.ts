@@ -26,11 +26,9 @@ export default defineConfig({
     timeout: 120_000,
     env: {
       ...webServerEnv,
-      // E2E درخواست ارسال ایمیل را mock می‌کند؛ این مقادیر فقط قابلیت UI را
-      // در سرور تست فعال می‌کنند و هیچ credential واقعی نیستند.
-      EMAIL_LOGIN_ENABLED: "true",
-      RESEND_API_KEY: "playwright-e2e-placeholder",
-      EMAIL_OTP_FROM: "e2e@rawag.invalid",
+      // فقط UI ورود با ایمیل را برای fixtureهای E2E گیت‌هاب فعال می‌کند.
+      // هیچ provider یا credential جعلی برای ارسال ایمیل تعریف نمی‌شود.
+      AUTH_E2E_EMAIL_LOGIN_ENABLED: "true",
     },
   },
 });

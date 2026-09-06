@@ -42,6 +42,7 @@ jobs:
       ADMIN_REQUIRE_MFA: "false"
       MEDIA_STORAGE_PROVIDER: local
       NEXT_PUBLIC_SITE_URL: http://127.0.0.1:3005
+      AUTH_E2E_EMAIL_LOGIN_ENABLED: "true"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -53,15 +54,8 @@ jobs:
       - run: yarn prisma migrate deploy
       - name: Verify quality and release gates
         run: yarn ci:quality
-        env:
-          EMAIL_LOGIN_ENABLED: "true"
-          RESEND_API_KEY: playwright-e2e-placeholder
-          EMAIL_OTP_FROM: e2e@rawag.invalid
       - run: yarn ci:integration
       - run: yarn playwright install --with-deps chromium
       - run: yarn ci:e2e
         env:
           CI: "true"
-          EMAIL_LOGIN_ENABLED: "true"
-          RESEND_API_KEY: playwright-e2e-placeholder
-          EMAIL_OTP_FROM: e2e@rawag.invalid
