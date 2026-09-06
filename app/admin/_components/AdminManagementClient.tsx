@@ -11,7 +11,7 @@ type AdminRow = { id: string; userId: string | null; email: string; name: string
 // types. The whole user list is deliberately not fetched here — it leaked every
 // account into the form and only one of them was ever needed.
 type Draft = { id?: string; userId: string; linkMode: "standalone" | "existing"; name: string; email: string; role: string; status: "active" | "disabled"; mfaEnabled: boolean; password: string };
-const ROLE_OPTIONS = ["super_admin", "admin", "ادمین محتوا", "ادمین کمپین", "ادمین مالی", "ادمین احراز و اعتماد", "ادمین پشتیبانی", "ادمین رشد و لانچ", "تحلیل‌گر", "ممیز/Auditor"];
+const ROLE_OPTIONS = ["super_admin", "admin", "ادمین عملیات", "ادمین محتوا", "ادمین کمپین", "ادمین مالی", "ادمین احراز و اعتماد", "ادمین پشتیبانی", "ادمین رشد و لانچ", "تحلیل‌گر", "ممیز/Auditor"];
 const EMPTY: Draft = { userId: "", linkMode: "standalone", name: "", email: "", role: "admin", status: "active", mfaEnabled: true, password: "" };
 
 export function AdminManagementClient() {

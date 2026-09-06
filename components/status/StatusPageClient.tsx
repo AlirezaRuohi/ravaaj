@@ -63,6 +63,25 @@ const statusMeta: Record<PublicServiceStatus, { label: string; dot: string; badg
   },
 };
 
+const serviceTone: Record<PublicServiceStatus, { icon: string; accent: string }> = {
+  operational: {
+    icon: "border-emerald-100 bg-emerald-50/80 text-emerald-700",
+    accent: "before:bg-emerald-400",
+  },
+  degraded: {
+    icon: "border-amber-100 bg-amber-50/80 text-amber-700",
+    accent: "before:bg-amber-400",
+  },
+  outage: {
+    icon: "border-rose-100 bg-rose-50/80 text-rose-700",
+    accent: "before:bg-rose-500",
+  },
+  maintenance: {
+    icon: "border-slate-200 bg-slate-50 text-slate-600",
+    accent: "before:bg-slate-400",
+  },
+};
+
 const historyMeta: Record<PublicHistoryStatus, { label: string; className: string }> = {
   operational: { label: "عملیاتی", className: "bg-emerald-500/70 hover:bg-emerald-500" },
   degraded: { label: "اختلال جزئی", className: "bg-amber-400/90 hover:bg-amber-500" },
@@ -96,16 +115,20 @@ function formatHistoryAt(value: string) {
 }
 
 function OverallIcon({ status }: { status: PublicSystemStatus["status"] }) {
-  if (status === "operational") return <Check className="h-7 w-7" strokeWidth={2.6} />;
-  if (status === "degraded") return <TriangleAlert className="h-7 w-7" />;
-  return <WifiOff className="h-7 w-7" />;
+  if (status === "operational") {
+    return <Check className="block h-6 w-6 translate-y-px sm:h-7 sm:w-7" strokeWidth={2.6} />;
+  }
+  if (status === "degraded") {
+    return <TriangleAlert className="block h-6 w-6 sm:h-7 sm:w-7" />;
+  }
+  return <WifiOff className="block h-6 w-6 sm:h-7 sm:w-7" />;
 }
 
 function StatusHistory({ service }: { service: PublicStatusService }) {
   const columns = Math.max(service.history.length, 1);
 
   return (
-    <div className="mt-4 sm:mt-5">
+    <div className="mt-4 rounded-[14px] border border-slate-100 bg-slate-50/70 p-2.5 sm:mt-5 sm:rounded-2xl sm:p-3">
       <div
         dir="ltr"
         className="grid h-7 w-full gap-px overflow-visible sm:h-9 sm:gap-[3px]"
@@ -117,14 +140,14 @@ function StatusHistory({ service }: { service: PublicStatusService }) {
           return (
             <span
               key={`${service.id}-${point.at}`}
-              className={`relative block h-full min-w-0 cursor-default rounded-[2px] transition-all duration-200 ease-out motion-safe:md:hover:z-10 motion-safe:md:hover:-translate-y-0.5 motion-safe:md:hover:scale-x-[1.14] motion-safe:md:hover:scale-y-[1.18] motion-safe:md:hover:rounded-[2px] motion-safe:md:hover:shadow-[0_8px_18px_rgba(15,23,42,.14)] ${meta.className}`}
+              className={`relative block h-full min-w-0 cursor-default rounded-[3px] ring-1 ring-black/[0.02] transition-all duration-200 ease-out motion-safe:md:hover:z-10 motion-safe:md:hover:-translate-y-0.5 motion-safe:md:hover:scale-x-[1.12] motion-safe:md:hover:scale-y-[1.15] motion-safe:md:hover:shadow-[0_8px_18px_rgba(15,23,42,.14)] ${meta.className}`}
               title={`${formatHistoryAt(point.at)} — ${meta.label}`}
               aria-label={`${formatHistoryAt(point.at)}: ${meta.label}`}
             />
           );
         })}
       </div>
-      <div dir="ltr" className="mt-2 flex items-center justify-between text-[9px] font-bold text-slate-400 sm:text-[11px]">
+      <div dir="ltr" className="mt-2 flex items-center justify-between text-[9px] font-bold text-slate-400 sm:text-[10.5px]">
         <span dir="rtl">۳۰ روز گذشته</span>
         <span dir="rtl">امروز</span>
       </div>
@@ -134,23 +157,24 @@ function StatusHistory({ service }: { service: PublicStatusService }) {
 
 function ServiceRow({ service }: { service: PublicStatusService }) {
   const meta = statusMeta[service.status];
+  const tone = serviceTone[service.status];
   const Icon = serviceIcons[service.id] ?? Cloud;
 
   return (
-    <article className="min-w-0 rounded-[18px] border border-slate-200/80 bg-white p-4 shadow-[0_8px_28px_rgba(15,23,42,.035)] transition-shadow duration-200 hover:shadow-[0_16px_40px_rgba(15,23,42,.055)] sm:rounded-[20px] sm:p-5">
+    <article className={`group relative min-w-0 overflow-hidden rounded-[20px] border border-slate-200/80 bg-white p-4 shadow-[0_10px_35px_rgba(15,23,42,.04)] transition-all duration-300 before:absolute before:inset-y-5 before:right-0 before:w-[3px] before:rounded-l-full before:opacity-70 hover:-translate-y-0.5 hover:border-violet-200/70 hover:shadow-[0_20px_55px_rgba(76,29,149,.075)] sm:rounded-[24px] sm:p-5 ${tone.accent}`}>
       <div className="flex min-w-0 items-start gap-3 sm:gap-3.5">
-        <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-violet-100 bg-violet-50/70 text-violet-700 sm:h-11 sm:w-11">
-          <Icon className="h-[18px] w-[18px] sm:h-5 sm:w-5" />
+        <div className={`grid h-11 w-11 shrink-0 place-items-center rounded-[14px] border shadow-[0_7px_18px_rgba(15,23,42,.04)] transition-transform duration-300 group-hover:scale-105 sm:h-12 sm:w-12 sm:rounded-2xl ${tone.icon}`}>
+          <Icon className="block h-[19px] w-[19px] sm:h-[21px] sm:w-[21px]" strokeWidth={2.1} />
         </div>
 
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-start justify-between gap-2.5">
             <div className="min-w-0 flex-1">
-              <h3 className="text-[14px] font-black leading-6 text-slate-950 sm:text-base">{service.name}</h3>
+              <h3 className="text-[14px] font-black leading-6 tracking-[-.01em] text-slate-950 sm:text-base">{service.name}</h3>
               <p className="mt-0.5 text-[10.5px] font-bold leading-5 text-slate-500 sm:mt-1 sm:text-xs">{service.description}</p>
             </div>
-            <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-1 text-[9px] font-black sm:gap-2 sm:px-2.5 sm:text-[11px] ${meta.badge}`}>
-              <span className={`h-1.5 w-1.5 rounded-full ${meta.dot}`} />
+            <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-1 text-[9px] font-black shadow-[0_3px_10px_rgba(15,23,42,.025)] sm:gap-2 sm:px-2.5 sm:text-[10.5px] ${meta.badge}`}>
+              <span className={`h-1.5 w-1.5 rounded-full shadow-[0_0_0_3px_rgba(255,255,255,.7)] ${meta.dot}`} />
               {meta.label}
             </span>
           </div>
@@ -159,10 +183,10 @@ function ServiceRow({ service }: { service: PublicStatusService }) {
 
       <StatusHistory service={service} />
 
-      <div className="mt-3 flex min-w-0 items-end justify-between gap-3 text-[10px] font-bold leading-5 text-slate-500 sm:text-[11px]">
+      <div className="mt-3 flex min-w-0 items-center justify-between gap-3 border-t border-slate-100 pt-3 text-[10px] font-bold leading-5 text-slate-500 sm:text-[11px]">
         <span className="min-w-0 flex-1">{service.detail}</span>
         {typeof service.latencyMs === "number" ? (
-          <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-slate-400">
+          <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-slate-50 px-2 py-1 text-slate-400 ring-1 ring-slate-100">
             <Clock3 className="h-3.5 w-3.5" />
             {service.latencyMs}ms
           </span>
@@ -221,35 +245,61 @@ export default function StatusPageClient({ initialStatus }: Props) {
     [data.services],
   );
 
+  const operationalCount = useMemo(
+    () => data.services.filter((service) => service.status === "operational").length,
+    [data.services],
+  );
+
   const overallTone = data.status === "operational"
-    ? "border-emerald-200 bg-[linear-gradient(135deg,#f0fdf4_0%,#ffffff_52%,#faf8ff_100%)] text-emerald-700"
+    ? "border-emerald-200/80 bg-[linear-gradient(135deg,#effdf5_0%,#ffffff_48%,#faf8ff_100%)] text-emerald-700"
     : data.status === "degraded"
-      ? "border-amber-200 bg-[linear-gradient(135deg,#fffbeb_0%,#ffffff_52%,#faf8ff_100%)] text-amber-700"
-      : "border-rose-200 bg-[linear-gradient(135deg,#fff1f2_0%,#ffffff_52%,#faf8ff_100%)] text-rose-700";
+      ? "border-amber-200/80 bg-[linear-gradient(135deg,#fff9e8_0%,#ffffff_48%,#faf8ff_100%)] text-amber-700"
+      : "border-rose-200/80 bg-[linear-gradient(135deg,#fff1f3_0%,#ffffff_48%,#faf8ff_100%)] text-rose-700";
+
+  const overallLabel = data.status === "operational"
+    ? "همه سیستم‌ها عملیاتی هستند"
+    : data.status === "degraded"
+      ? "بخشی از سیستم با اختلال روبه‌رو است"
+      : "اختلال در سرویس‌های رواج";
 
   return (
-    <main dir="rtl" className="min-h-[70vh] bg-[#fbfcff] px-3 pb-12 pt-20 text-right sm:px-6 sm:pb-16 sm:pt-24 lg:px-8 lg:pb-24 lg:pt-28">
-      <div className="mx-auto w-full max-w-[1560px]">
-        <section className={`relative overflow-hidden rounded-[22px] border px-4 py-5 shadow-[0_18px_54px_rgba(15,23,42,.055)] sm:rounded-[30px] sm:px-8 sm:py-8 sm:shadow-[0_24px_80px_rgba(15,23,42,.06)] ${overallTone}`}>
-          <div className="pointer-events-none absolute -left-20 -top-20 h-52 w-52 rounded-full bg-violet-300/15 blur-3xl" />
+    <main dir="rtl" className="relative min-h-[70vh] overflow-hidden bg-[#fafbff] px-3 pb-12 pt-20 text-right sm:px-6 sm:pb-16 sm:pt-24 lg:px-8 lg:pb-24 lg:pt-28">
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-[460px] bg-[radial-gradient(circle_at_78%_8%,rgba(124,58,237,.09),transparent_34%),radial-gradient(circle_at_12%_24%,rgba(16,185,129,.06),transparent_28%)]" />
+
+      <div className="relative mx-auto w-full max-w-[1560px]">
+        <section className={`relative overflow-hidden rounded-[24px] border px-4 py-5 shadow-[0_24px_70px_-28px_rgba(15,23,42,.18)] sm:rounded-[32px] sm:px-8 sm:py-8 ${overallTone}`}>
+          <div className="pointer-events-none absolute -left-16 -top-24 h-64 w-64 rounded-full bg-violet-300/15 blur-3xl" />
+          <div className="pointer-events-none absolute -bottom-24 right-[18%] h-56 w-56 rounded-full bg-emerald-300/10 blur-3xl" />
+          <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(110deg,rgba(255,255,255,.52),transparent_35%,rgba(255,255,255,.25))]" />
 
           <div className="relative">
-            <div className="relative flex min-h-11 items-center justify-center sm:hidden">
-              <p className="absolute right-0 text-[9px] font-black tracking-[.2em] text-slate-400">RAWAG STATUS</p>
-              <div className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] bg-white/90 p-2.5 shadow-[0_8px_24px_rgba(15,23,42,.07)]">
-                <OverallIcon status={data.status} />
+            <div className="flex items-center justify-between gap-3 sm:hidden">
+              <p className="text-[9px] font-black tracking-[.2em] text-slate-400">RAWAG STATUS</p>
+              <div className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] border border-white/90 bg-white/90 text-current shadow-[0_8px_24px_rgba(15,23,42,.08)]">
+                <span className="grid h-8 w-8 place-items-center leading-none">
+                  <OverallIcon status={data.status} />
+                </span>
               </div>
             </div>
 
-            <div className="mt-3 sm:mt-0 sm:flex sm:items-center sm:justify-between sm:gap-6">
+            <div className="mt-3 sm:mt-0 sm:flex sm:items-start sm:justify-between sm:gap-6">
               <div className="min-w-0 sm:flex sm:items-start sm:gap-4">
-                <div className="hidden h-14 w-14 shrink-0 place-items-center rounded-[18px] bg-white/90 p-3 shadow-[0_10px_30px_rgba(15,23,42,.07)] sm:grid">
-                  <OverallIcon status={data.status} />
+                <div className="hidden h-14 w-14 shrink-0 place-items-center rounded-[18px] border border-white/90 bg-white/90 text-current shadow-[0_10px_30px_rgba(15,23,42,.08)] sm:grid">
+                  <span className="grid h-9 w-9 place-items-center leading-none">
+                    <OverallIcon status={data.status} />
+                  </span>
                 </div>
+
                 <div className="min-w-0">
                   <p className="hidden text-[10px] font-black tracking-[.18em] text-slate-400 sm:block">RAWAG STATUS</p>
-                  <h1 className="text-[22px] font-black leading-[1.55] tracking-[-.025em] text-slate-950 sm:mt-1.5 sm:text-[30px] sm:leading-normal sm:tracking-[-.035em]">{data.headline}</h1>
-                  <p className="mt-2 max-w-[700px] text-[11px] font-bold leading-6 text-slate-600 sm:text-sm">{data.summary}</p>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-2 sm:mt-2">
+                    <h1 className="text-[22px] font-black leading-[1.55] tracking-[-.025em] text-slate-950 sm:text-[30px] sm:leading-normal sm:tracking-[-.035em]">{data.headline}</h1>
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-current/10 bg-white/70 px-2.5 py-1 text-[9px] font-black shadow-sm backdrop-blur-sm sm:text-[10.5px]">
+                      <span className={`h-1.5 w-1.5 rounded-full ${data.status === "operational" ? "bg-emerald-500" : data.status === "degraded" ? "bg-amber-500" : "bg-rose-500"}`} />
+                      {overallLabel}
+                    </span>
+                  </div>
+                  <p className="mt-2 max-w-[760px] text-[11px] font-bold leading-6 text-slate-600 sm:text-sm sm:leading-7">{data.summary}</p>
                 </div>
               </div>
 
@@ -257,41 +307,60 @@ export default function StatusPageClient({ initialStatus }: Props) {
                 type="button"
                 onClick={() => void refresh()}
                 disabled={refreshing}
-                className="mt-4 inline-flex h-10 w-full shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-[11px] font-black text-slate-700 shadow-sm transition hover:-translate-y-0.5 hover:border-violet-200 hover:text-violet-700 hover:shadow-md disabled:cursor-wait disabled:opacity-60 sm:mt-0 sm:h-11 sm:w-auto sm:text-xs"
+                className="mt-4 inline-flex h-10 w-full shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl border border-white/90 bg-white/90 px-4 text-[11px] font-black text-slate-700 shadow-[0_8px_24px_rgba(15,23,42,.06)] backdrop-blur-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-violet-200 hover:text-violet-700 hover:shadow-[0_12px_30px_rgba(76,29,149,.10)] disabled:cursor-wait disabled:opacity-60 sm:mt-0 sm:h-11 sm:w-auto sm:rounded-[14px] sm:text-xs"
               >
                 <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
                 {refreshing ? "در حال بررسی..." : "بروزرسانی وضعیت"}
               </button>
             </div>
+
+            <div className="mt-5 grid grid-cols-3 gap-2 sm:mt-7 sm:max-w-[620px] sm:gap-3">
+              <div className="rounded-[14px] border border-white/80 bg-white/55 px-3 py-2.5 shadow-[0_8px_24px_rgba(15,23,42,.035)] backdrop-blur-sm sm:rounded-2xl sm:px-4 sm:py-3">
+                <p className="text-[9px] font-black text-slate-400 sm:text-[10px]">کل سرویس‌ها</p>
+                <p className="mt-1 text-lg font-black leading-none text-slate-900 sm:text-xl">{data.services.length}</p>
+              </div>
+              <div className="rounded-[14px] border border-white/80 bg-white/55 px-3 py-2.5 shadow-[0_8px_24px_rgba(15,23,42,.035)] backdrop-blur-sm sm:rounded-2xl sm:px-4 sm:py-3">
+                <p className="text-[9px] font-black text-slate-400 sm:text-[10px]">عملیاتی</p>
+                <p className="mt-1 text-lg font-black leading-none text-emerald-600 sm:text-xl">{operationalCount}</p>
+              </div>
+              <div className="rounded-[14px] border border-white/80 bg-white/55 px-3 py-2.5 shadow-[0_8px_24px_rgba(15,23,42,.035)] backdrop-blur-sm sm:rounded-2xl sm:px-4 sm:py-3">
+                <p className="text-[9px] font-black text-slate-400 sm:text-[10px]">اختلال فعال</p>
+                <p className={`mt-1 text-lg font-black leading-none sm:text-xl ${activeIssues.length ? "text-amber-600" : "text-slate-900"}`}>{activeIssues.length}</p>
+              </div>
+            </div>
           </div>
 
-          <div className="relative mt-4 grid grid-cols-2 gap-2 border-t border-slate-900/5 pt-4 text-[9px] font-bold leading-5 text-slate-500 sm:mt-6 sm:flex sm:flex-wrap sm:items-center sm:gap-x-5 sm:gap-y-2 sm:text-[11px]">
+          <div className="relative mt-5 grid grid-cols-2 gap-2 border-t border-slate-900/5 pt-4 text-[9px] font-bold leading-5 text-slate-500 sm:mt-7 sm:flex sm:flex-wrap sm:items-center sm:gap-x-5 sm:gap-y-2 sm:text-[11px]">
             <span className="inline-flex min-w-0 items-center gap-1.5 rounded-lg bg-white/55 px-2 py-1.5 sm:bg-transparent sm:px-0 sm:py-0">
               <Clock3 className="h-3.5 w-3.5" />
-              آخرین بررسی زیرساخت: {formatClock(data.checkedAt)}
+              آخرین بررسی: {formatClock(data.checkedAt)}
             </span>
             <span className="inline-flex min-w-0 items-center gap-1.5 rounded-lg bg-white/55 px-2 py-1.5 sm:bg-transparent sm:px-0 sm:py-0">
               <Gauge className="h-3.5 w-3.5" />
               زمان بررسی: {data.responseTimeMs}ms
             </span>
             <span className="rounded-lg bg-white/55 px-2 py-1.5 sm:bg-transparent sm:px-0 sm:py-0">بروزرسانی خودکار هر ۶۰ ثانیه</span>
-            {lastSyncedAt ? <span className="rounded-lg bg-white/55 px-2 py-1.5 text-slate-400 sm:bg-transparent sm:px-0 sm:py-0">آخرین همگام‌سازی صفحه: {formatClock(lastSyncedAt)}</span> : null}
+            {lastSyncedAt ? <span className="rounded-lg bg-white/55 px-2 py-1.5 text-slate-400 sm:bg-transparent sm:px-0 sm:py-0">همگام‌سازی صفحه: {formatClock(lastSyncedAt)}</span> : null}
           </div>
 
           {refreshError ? (
-            <div className="relative mt-4 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-bold text-amber-800" role="status">
+            <div className="relative mt-4 rounded-xl border border-amber-200 bg-amber-50/90 px-3 py-2 text-[11px] font-bold text-amber-800 shadow-sm" role="status">
               بروزرسانی جدید دریافت نشد؛ آخرین وضعیت معتبر همچنان نمایش داده می‌شود.
             </div>
           ) : null}
         </section>
 
-        <section className="mt-6 sm:mt-8">
-          <div className="mb-3 flex flex-col gap-3 px-1 sm:mb-4 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
+        <section className="mt-7 sm:mt-10">
+          <div className="mb-4 flex flex-col gap-3 px-1 sm:mb-5 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
             <div>
-              <h2 className="text-[17px] font-black text-slate-950 sm:text-xl">وضعیت سیستم</h2>
-              <p className="mt-1 text-[10.5px] font-bold leading-5 text-slate-500 sm:text-xs">وضعیت زنده و تاریخچه واقعی ۳۰ روز گذشته سرویس‌های اصلی رواج</p>
+              <div className="flex items-center gap-2">
+                <span className="h-2 w-2 rounded-full bg-violet-500 shadow-[0_0_0_5px_rgba(139,92,246,.10)]" />
+                <h2 className="text-[17px] font-black tracking-[-.02em] text-slate-950 sm:text-xl">وضعیت سیستم</h2>
+              </div>
+              <p className="mt-1.5 text-[10.5px] font-bold leading-5 text-slate-500 sm:text-xs">وضعیت زنده و تاریخچه واقعی ۳۰ روز گذشته سرویس‌های اصلی رواج</p>
             </div>
-            <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-[9.5px] font-bold text-slate-500 sm:flex sm:flex-wrap sm:items-center sm:gap-3 sm:text-[10px]">
+
+            <div className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-2xl border border-slate-200/70 bg-white/80 px-3 py-2.5 text-[9.5px] font-bold text-slate-500 shadow-[0_8px_24px_rgba(15,23,42,.03)] sm:flex sm:flex-wrap sm:items-center sm:gap-3 sm:text-[10px]">
               <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-sm bg-emerald-500" /> عملیاتی</span>
               <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-sm bg-amber-400" /> اختلال جزئی</span>
               <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-sm bg-rose-500" /> اختلال</span>
@@ -299,26 +368,32 @@ export default function StatusPageClient({ initialStatus }: Props) {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4 xl:gap-5">
+          <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 md:gap-4 xl:gap-5">
             {data.services.map((service) => <ServiceRow key={service.id} service={service} />)}
           </div>
         </section>
 
-        <section className="mt-6 rounded-[20px] border border-slate-200/80 bg-white p-4 shadow-[0_12px_40px_rgba(15,23,42,.04)] sm:mt-8 sm:rounded-[24px] sm:p-6 sm:shadow-[0_14px_50px_rgba(15,23,42,.04)]">
-          <div className="flex items-center gap-3">
-            <div className={`grid h-10 w-10 place-items-center rounded-xl ${activeIssues.length ? "bg-amber-50 text-amber-600" : "bg-emerald-50 text-emerald-600"}`}>
-              {activeIssues.length ? <CircleAlert className="h-5 w-5" /> : <Check className="h-5 w-5" />}
+        <section className="mt-7 overflow-hidden rounded-[22px] border border-slate-200/80 bg-white shadow-[0_16px_50px_rgba(15,23,42,.045)] sm:mt-9 sm:rounded-[26px]">
+          <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-4 sm:px-6 sm:py-5">
+            <div className="flex items-center gap-3">
+              <div className={`grid h-10 w-10 shrink-0 place-items-center rounded-[13px] border sm:h-11 sm:w-11 sm:rounded-[15px] ${activeIssues.length ? "border-amber-100 bg-amber-50 text-amber-600" : "border-emerald-100 bg-emerald-50 text-emerald-600"}`}>
+                {activeIssues.length ? <CircleAlert className="h-5 w-5" /> : <Check className="h-5 w-5 translate-y-px" />}
+              </div>
+              <div>
+                <h2 className="text-[15px] font-black text-slate-950 sm:text-base">اختلال‌های فعال</h2>
+                <p className="mt-0.5 text-[10px] font-bold leading-5 text-slate-500 sm:text-[11px]">آخرین وضعیت تاییدشده سرویس‌های رواج</p>
+              </div>
             </div>
-            <div>
-              <h2 className="text-[15px] font-black text-slate-950 sm:text-base">اختلال‌های فعال</h2>
-              <p className="mt-0.5 text-[10px] font-bold leading-5 text-slate-500 sm:text-[11px]">آخرین وضعیت تاییدشده سرویس‌های رواج</p>
-            </div>
+
+            <span className={`inline-flex h-7 min-w-7 items-center justify-center rounded-full px-2 text-[10px] font-black ${activeIssues.length ? "bg-amber-50 text-amber-700" : "bg-emerald-50 text-emerald-700"}`}>
+              {activeIssues.length}
+            </span>
           </div>
 
           {activeIssues.length ? (
-            <div className="mt-5 space-y-2.5">
+            <div className="space-y-2.5 p-4 sm:p-6">
               {activeIssues.map((issue) => (
-                <div key={issue.id} className="flex items-start gap-3 rounded-xl border border-amber-100 bg-amber-50/60 px-4 py-3">
+                <div key={issue.id} className="flex items-start gap-3 rounded-[14px] border border-amber-100 bg-amber-50/55 px-4 py-3.5">
                   <CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
                   <div>
                     <p className="text-xs font-black text-slate-800">{issue.name}</p>
@@ -328,8 +403,16 @@ export default function StatusPageClient({ initialStatus }: Props) {
               ))}
             </div>
           ) : (
-            <div className="mt-5 rounded-xl border border-emerald-100 bg-emerald-50/55 px-4 py-4 text-xs font-bold leading-6 text-emerald-800">
-              در حال حاضر اختلال فعالی گزارش نشده است.
+            <div className="p-4 sm:p-6">
+              <div className="flex items-start gap-3 rounded-[16px] border border-emerald-100 bg-[linear-gradient(135deg,rgba(236,253,245,.9),rgba(255,255,255,.9))] px-4 py-4 text-emerald-800">
+                <div className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-emerald-100/80">
+                  <Check className="h-4 w-4 translate-y-px" strokeWidth={2.6} />
+                </div>
+                <div>
+                  <p className="text-xs font-black">همه‌چیز عادی است</p>
+                  <p className="mt-1 text-[11px] font-bold leading-6 text-emerald-700/80">در حال حاضر اختلال فعالی گزارش نشده و سرویس‌ها در وضعیت پایدار قرار دارند.</p>
+                </div>
+              </div>
             </div>
           )}
         </section>

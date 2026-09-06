@@ -27,6 +27,7 @@ const ROLE_DEFAULT_PERMISSIONS: Record<string, string[]> = {
   "super admin": ["*"],
   "سوپر ادمین": ["*"],
   admin: ["queues.view", "products.*", "needs.*", "ideas.*", "campaigns.view", "users.view", "users.credentials_reset", "organizations.view", "comments.*", "tickets.manage", "complaints.manage", "reports.view", "audit.view"],
+  "ادمین عملیات": ["system_status.view", "queues.view", "audit.view", "reports.view"],
   "ادمین محتوا": ["queues.view", "products.*", "product_media.*", "media.*", "comments.*", "needs.*", "ideas.*", "campaigns.view", "organizations.view", "reports.view"],
   "ادمین کمپین": ["queues.view", "campaigns.*", "products.view", "needs.view", "ideas.view", "organizations.view", "payments.view", "refunds.update", "settlements.view", "reports.view"],
   "ادمین مالی": ["queues.view", "payments.*", "manual_payments.*", "manualPayments.*", "refunds.*", "settlements.*", "reconciliation.*", "ledger.*", "campaigns.view", "users.view", "organizations.view", "organizations.manage_payout", "reports.financial", "audit.view"],
@@ -39,6 +40,7 @@ const ROLE_DEFAULT_PERMISSIONS: Record<string, string[]> = {
 
 export const ROUTE_POLICIES: Record<string, RoutePolicy> = {
   admins: { title: "مدیریت ادمین‌ها", entity: "admins", read: ["admins.manage"], create: ["admins.manage"], update: ["admins.manage"], delete: ["admins.manage"], sensitive: ["admins.manage"] },
+  "system-status": { title: "وضعیت سرویس‌ها", entity: "incidents", read: ["system_status.view"] },
   queues: { title: "صف‌های کاری", entity: "reviewQueues", read: ["queues.view"], update: ["queues.assign", "queues.lock"] },
   products: { title: "محصولات", entity: "products", read: ["products.view"], create: ["products.create_on_behalf", "products.edit_review"], update: ["products.edit_review", "products.approve", "products.reject", "products.pause"], delete: ["products.reject", "products.delete"] },
   "product-edits": { title: "درخواست ویرایش محتوا", entity: "productEditRequests", read: ["products.view", "products.edit_review"], update: ["products.edit_review"] },
