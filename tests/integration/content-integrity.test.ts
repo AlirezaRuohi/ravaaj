@@ -152,9 +152,18 @@ test(
     });
 
     const forbiddenUpload = await saveMediaUpload(
-      new File([new Uint8Array([137, 80, 78, 71])], "foreign.png", {
-        type: "image/png",
-      }),
+      new File(
+        [
+          new Uint8Array([
+            137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0,
+            0, 1, 0, 0, 0, 1, 8, 4, 0, 0, 0, 181, 28, 12, 2, 0, 0, 0, 11, 73,
+            68, 65, 84, 120, 218, 99, 100, 248, 15, 0, 1, 5, 1, 1, 39, 24, 227, 102,
+            0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130,
+          ]),
+        ],
+        "foreign.png",
+        { type: "image/png" },
+      ),
       {
         kind: "image",
         usage: "cover",
@@ -189,8 +198,7 @@ test(
       true,
     );
     assert.deepEqual(
-      (await prisma.product.findUniqueOrThrow({ where: { id: product.id } }))
-        .metadata,
+      (await prisma.product.findUniqueOrThrow({ where: { id: product.id } })).metadata,
       { updates: [] },
     );
 
@@ -245,8 +253,7 @@ test(
       true,
     );
     assert.equal(
-      (await prisma.campaign.findUniqueOrThrow({ where: { id: campaign.id } }))
-        .discussionsClosed,
+      (await prisma.campaign.findUniqueOrThrow({ where: { id: campaign.id } })).discussionsClosed,
       false,
     );
 
@@ -273,8 +280,7 @@ test(
     });
     assert.equal(
       String(
-        (productAfterQueuedConnection.metadata as Record<string, unknown> | null)
-          ?.needSlug ?? "",
+        (productAfterQueuedConnection.metadata as Record<string, unknown> | null)?.needSlug ?? "",
       ),
       "",
     );
@@ -302,8 +308,7 @@ test(
     });
 
     assert.equal(
-      (await prisma.product.findUniqueOrThrow({ where: { id: product.id } }))
-        .status,
+      (await prisma.product.findUniqueOrThrow({ where: { id: product.id } })).status,
       ReviewStatus.removed,
     );
     assert.equal(
@@ -399,7 +404,12 @@ test(
       ],
     });
     await prisma.paymentGateway.create({
-      data: { id: ids.gateway, key: `gateway-${suffix}`, displayName: "درگاه تست ادغام", active: true },
+      data: {
+        id: ids.gateway,
+        key: `gateway-${suffix}`,
+        displayName: "درگاه تست ادغام",
+        active: true,
+      },
     });
     await prisma.paymentGatewayAccess.create({
       data: { gatewayId: ids.gateway, userId: ids.source },
@@ -437,8 +447,7 @@ test(
     assert.equal(source.mergedIntoUserId, ids.target);
     assert.equal(source.email, null);
     assert.equal(
-      (await prisma.product.findUniqueOrThrow({ where: { id: product.id } }))
-        .creatorId,
+      (await prisma.product.findUniqueOrThrow({ where: { id: product.id } })).creatorId,
       ids.target,
     );
     assert.equal(
@@ -469,11 +478,15 @@ test(
       1,
     );
     assert.equal(
-      await prisma.paymentGatewayAccess.count({ where: { gatewayId: ids.gateway, userId: ids.target } }),
+      await prisma.paymentGatewayAccess.count({
+        where: { gatewayId: ids.gateway, userId: ids.target },
+      }),
       1,
     );
     assert.equal(
-      await prisma.paymentGatewayAccess.count({ where: { gatewayId: ids.gateway, userId: ids.source } }),
+      await prisma.paymentGatewayAccess.count({
+        where: { gatewayId: ids.gateway, userId: ids.source },
+      }),
       0,
     );
     assert.equal(await resolveMergedUserId(ids.source), ids.target);
@@ -491,12 +504,36 @@ test(
 
     await prisma.adminUser.createMany({
       data: [
-        { id: ids.adminOne, email: `admin-one-${suffix}@example.test`, passwordHash: "test", name: "Admin One", role: "super_admin", permissions: ["settlements.pay"] },
-        { id: ids.adminTwo, email: `admin-two-${suffix}@example.test`, passwordHash: "test", name: "Admin Two", role: "super_admin", permissions: ["settlements.pay"] },
+        {
+          id: ids.adminOne,
+          email: `admin-one-${suffix}@example.test`,
+          passwordHash: "test",
+          name: "Admin One",
+          role: "super_admin",
+          permissions: ["settlements.pay"],
+        },
+        {
+          id: ids.adminTwo,
+          email: `admin-two-${suffix}@example.test`,
+          passwordHash: "test",
+          name: "Admin Two",
+          role: "super_admin",
+          permissions: ["settlements.pay"],
+        },
       ],
     });
-    const requester = { adminId: ids.adminOne, email: `admin-one-${suffix}@example.test`, role: "super_admin", permissions: ["settlements.pay"] };
-    const approver = { adminId: ids.adminTwo, email: `admin-two-${suffix}@example.test`, role: "super_admin", permissions: ["settlements.pay"] };
+    const requester = {
+      adminId: ids.adminOne,
+      email: `admin-one-${suffix}@example.test`,
+      role: "super_admin",
+      permissions: ["settlements.pay"],
+    };
+    const approver = {
+      adminId: ids.adminTwo,
+      email: `admin-two-${suffix}@example.test`,
+      role: "super_admin",
+      permissions: ["settlements.pay"],
+    };
     const approval = await createApprovalRequest({
       actionKind: "campaign.settlement_process",
       targetEntity: "settlements",
@@ -546,7 +583,11 @@ test(
       targetEntity: "settlements",
       targetId: `settlement-${suffix}`,
       actionType: "settlement_settled",
-      payload: { id: `settlement-${suffix}`, status: "settled", reference: `REF-${suffix}` },
+      payload: {
+        id: `settlement-${suffix}`,
+        status: "settled",
+        reference: `REF-${suffix}`,
+      },
       requiredPermissions: ["settlements.pay"],
       requestedByAdminId: requester.adminId,
       requestedByEmail: requester.email,
@@ -566,18 +607,29 @@ test(
     });
     assert.equal(completed.status, "executed");
     const staleSibling = await prisma.adminRecord.findUniqueOrThrow({
-      where: { entity_recordId: { entity: "approvals", recordId: conflictingApproval.id } },
+      where: {
+        entity_recordId: { entity: "approvals", recordId: conflictingApproval.id },
+      },
     });
     assert.equal(staleSibling.status, "expired");
     assert.equal((staleSibling.data as { status?: string }).status, "expired");
 
     await prisma.user.create({
-      data: { id: ids.sessionUser, phone: `0990${suffix.replace(/\D/g, "").slice(-7).padStart(7, "8")}`, phoneVerifiedAt: new Date() },
+      data: {
+        id: ids.sessionUser,
+        phone: `0990${suffix.replace(/\D/g, "").slice(-7).padStart(7, "8")}`,
+        phoneVerifiedAt: new Date(),
+      },
     });
     const sourceSession = `integration-session-${suffix}`;
     await redis
       .pipeline()
-      .set(`sess:${sourceSession}`, JSON.stringify({ userId: ids.sessionUser, sessionVersion: "0" }), "EX", 600)
+      .set(
+        `sess:${sourceSession}`,
+        JSON.stringify({ userId: ids.sessionUser, sessionVersion: "0" }),
+        "EX",
+        600,
+      )
       .sadd(`user-sessions:${ids.sessionUser}`, sourceSession)
       .exec();
     await revokeUserSessions(ids.sessionUser);
