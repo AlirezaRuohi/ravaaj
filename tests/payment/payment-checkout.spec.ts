@@ -8,7 +8,9 @@ test.describe("safe payment entry page", () => {
     await expect(page.getByText("اشتراک ویژه ۳۰ روزه")).toHaveCount(0);
     await expect(page.getByRole("link", { name: /شارژ کیف پول/ })).toBeVisible();
     await expect(page.getByRole("link", { name: /همراهی‌ها/ })).toBeVisible();
-    await expect(page.getByRole("link", { name: /نیازها/ })).toBeVisible();
+    await expect(page.getByRole("link", { name: /خدمات حرفه‌ای/ })).toBeVisible();
+    await expect(page.getByRole("link", { name: /نیازها/ })).toHaveCount(0);
+    await expect(page.getByText(/برای نیازها وجهی جابه‌جا نمی‌شود/)).toBeVisible();
   });
 
   test("does not overflow horizontally on mobile", async ({ page }) => {
