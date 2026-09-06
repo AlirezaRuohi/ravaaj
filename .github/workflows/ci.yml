@@ -53,8 +53,15 @@ jobs:
       - run: yarn prisma migrate deploy
       - name: Verify quality and release gates
         run: yarn ci:quality
+        env:
+          EMAIL_LOGIN_ENABLED: "true"
+          RESEND_API_KEY: playwright-e2e-placeholder
+          EMAIL_OTP_FROM: e2e@rawag.invalid
       - run: yarn ci:integration
       - run: yarn playwright install --with-deps chromium
       - run: yarn ci:e2e
         env:
           CI: "true"
+          EMAIL_LOGIN_ENABLED: "true"
+          RESEND_API_KEY: playwright-e2e-placeholder
+          EMAIL_OTP_FROM: e2e@rawag.invalid
