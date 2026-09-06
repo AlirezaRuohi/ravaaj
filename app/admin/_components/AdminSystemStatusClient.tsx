@@ -351,7 +351,7 @@ function AlertItem({
 
   return (
     <article className={cn(
-      "rounded-xl border p-3.5 sm:p-4",
+      "rounded-2xl border p-3.5 sm:p-4",
       alert.severity === "critical"
         ? "border-rose-200 bg-rose-50/40"
         : alert.severity === "warning"
@@ -435,7 +435,7 @@ function ServicePanel({
 
   return (
     <section className={cn(
-      "overflow-hidden rounded-xl border",
+      "overflow-hidden rounded-2xl border",
       critical ? "border-rose-200" : problem ? "border-amber-200" : "border-slate-200",
     )}>
       <div className="flex items-stretch bg-white">
@@ -554,16 +554,19 @@ function GroupAccordion({
 
   return (
     <Card className={cn(
-      "overflow-visible border shadow-none",
+      "relative overflow-visible rounded-2xl border bg-white shadow-none",
       critical ? "border-rose-200" : warning ? "border-amber-200" : "border-slate-200",
     )}>
-      <div className="flex items-stretch">
+      <div className={cn("flex items-stretch rounded-2xl bg-white", open && "rounded-b-none")}>
         <button
           type="button"
           aria-expanded={open}
           aria-controls={panelId}
           onClick={onToggleGroup}
-          className="flex min-h-[84px] min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-r-[inherit] px-4 py-3 text-right transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-violet-500 sm:px-5"
+          className={cn(
+            "flex min-h-[84px] min-w-0 flex-1 cursor-pointer items-center gap-3 px-4 py-3 text-right transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-violet-500 sm:px-5",
+            open ? "rounded-tr-2xl" : "rounded-r-2xl",
+          )}
         >
           <span className={cn(
             "grid h-11 w-11 shrink-0 place-items-center rounded-xl",
@@ -587,7 +590,15 @@ function GroupAccordion({
           <ChevronDown className={cn("h-5 w-5 shrink-0 text-slate-400 transition", open && "rotate-180")} />
         </button>
 
-        <div className="hidden items-center gap-2 border-r border-slate-100 px-3 sm:flex">
+        <div className={cn(
+          "flex shrink-0 items-center gap-2 border-r border-slate-100 px-2 sm:px-3",
+          open ? "rounded-tl-2xl" : "rounded-l-2xl",
+        )}>
+          <ExportMenu
+            label="خروجی"
+            onTxt={() => onExport("txt", group, services, alerts)}
+            onJson={() => onExport("json", group, services, alerts)}
+          />
           <button
             type="button"
             onClick={() => onCopy(`group:${group.id}`, groupReport)}
@@ -606,26 +617,7 @@ function GroupAccordion({
       </div>
 
       {open ? (
-        <div id={panelId} className="border-t border-slate-100 bg-slate-50/50 p-3 sm:p-4">
-          <div className="mb-3 flex flex-wrap items-center justify-end gap-2">
-            <div className="flex flex-wrap gap-2 sm:hidden">
-              <CopyButton
-                compact
-                copyKey={`group:${group.id}`}
-                copiedKey={copiedKey}
-                label="کپی بخش"
-                onCopy={() => onCopy(`group:${group.id}`, groupReport)}
-              />
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <ExportMenu
-                label="خروجی بخش"
-                onTxt={() => onExport("txt", group, services, alerts)}
-                onJson={() => onExport("json", group, services, alerts)}
-              />
-            </div>
-          </div>
-
+        <div id={panelId} className="rounded-b-2xl border-t border-slate-100 bg-slate-50/50 p-3 sm:p-4">
           <div className="space-y-2.5">
             {services.map((service) => (
               <ServicePanel
@@ -801,7 +793,7 @@ export function AdminSystemStatusClient({ initialData }: { initialData: AdminSys
         </div>
       ) : null}
 
-      <Card className="overflow-visible p-0 shadow-none">
+      <Card className="overflow-visible rounded-2xl p-0 shadow-none">
         <div className="flex flex-col gap-4 p-4 sm:p-5 xl:flex-row xl:items-center xl:justify-between">
           <div className="flex min-w-0 items-center gap-3">
             <div className={cn(
