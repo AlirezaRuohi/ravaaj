@@ -93,16 +93,48 @@ const jsonLd = [
   },
 ];
 
+const authViewportCss = `
+  [data-auth-viewport] {
+    height: 100dvh;
+    min-height: 100dvh;
+    overflow: hidden;
+  }
+
+  [data-auth-viewport] > main {
+    box-sizing: border-box;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  [data-auth-viewport] > main > section {
+    max-height: calc(100dvh - 2.5rem);
+  }
+
+  @media (min-width: 640px) {
+    [data-auth-viewport] > main > section {
+      max-height: calc(100dvh - 4rem);
+    }
+  }
+
+  @media (min-width: 1024px) {
+    [data-auth-viewport] > main > section {
+      max-height: calc(100dvh - 2rem);
+    }
+  }
+`;
+
 export default function AuthPage() {
   const emailEnabled = isEmailLoginEnabled();
 
   return (
-    <>
+    <div data-auth-viewport>
+      <style dangerouslySetInnerHTML={{ __html: authViewportCss }} />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
       <AuthFlowClient emailEnabled={emailEnabled} />
-    </>
+    </div>
   );
 }
