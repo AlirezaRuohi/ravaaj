@@ -42,7 +42,6 @@ jobs:
       ADMIN_REQUIRE_MFA: "false"
       MEDIA_STORAGE_PROVIDER: local
       NEXT_PUBLIC_SITE_URL: http://127.0.0.1:3005
-      AUTH_E2E_EMAIL_LOGIN_ENABLED: "true"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

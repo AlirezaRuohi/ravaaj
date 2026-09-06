@@ -6,7 +6,7 @@ test("auth supports email and keeps long profile state inside the viewport shell
   await page.route("**/api/auth/verify-otp", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ user: { profileCompleted: false }, isNewUser: true }) }));
   await page.goto("/auth");
 
-  await page.getByRole("button", { name: "ایمیل" }).click();
+  await page.getByRole("tab", { name: "ایمیل" }).click();
   await page.getByPlaceholder("email@example.com").fill("user@example.com");
   await page.getByRole("button", { name: /دریافت کد ورود/ }).click();
   await expect(page.getByRole("heading", { name: /کد تایید/ })).toBeVisible();

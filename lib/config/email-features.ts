@@ -11,8 +11,8 @@ export function isEmailDeliveryConfigured() {
   );
 }
 
-function isGitHubActionsEmailLoginFixtureEnabled() {
-  return process.env.GITHUB_ACTIONS === "true"
+function isE2eEmailLoginFixtureEnabled() {
+  return process.env.NODE_ENV !== "production"
     && envFlag("AUTH_E2E_EMAIL_LOGIN_ENABLED", false);
 }
 
@@ -20,11 +20,12 @@ function isGitHubActionsEmailLoginFixtureEnabled() {
  * Login by email is enabled as soon as Resend is configured, unless it is
  * explicitly disabled with EMAIL_LOGIN_ENABLED=false.
  *
- * GitHub Actions may opt into the UI-only E2E fixture without configuring a
- * real delivery provider. The override is ignored everywhere else.
+ * Browser E2E tests may opt into the email UI while running the development
+ * server. The fixture flag is ignored in production and does not configure or
+ * bypass the real delivery provider.
  */
 export function isEmailLoginEnabled() {
-  if (isGitHubActionsEmailLoginFixtureEnabled()) return true;
+  if (isE2eEmailLoginFixtureEnabled()) return true;
   return isEmailDeliveryConfigured() && envFlag("EMAIL_LOGIN_ENABLED", true);
 }
 
