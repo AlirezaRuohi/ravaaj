@@ -1,4 +1,5 @@
 const LOCAL_UPLOAD_PREFIX = "/uploads/media/";
+const CANONICAL_MEDIA_HOST = "rawag.ir";
 
 export function isLocalRuntimeUploadUrl(value: unknown): boolean {
   return typeof value === "string" && value.trim().startsWith(LOCAL_UPLOAD_PREFIX);
@@ -44,15 +45,19 @@ export function isDeploySafeMediaUrl(value: unknown, production = isProductionRu
 }
 
 function configuredMediaHosts() {
-  const values = (process.env.MEDIA_EXTERNAL_HOST_ALLOWLIST ?? "")
-    .split(",")
-    .map((value) => value.trim().toLowerCase())
-    .filter(Boolean);
+  const values = [
+    CANONICAL_MEDIA_HOST,
+    ...(process.env.MEDIA_EXTERNAL_HOST_ALLOWLIST ?? "")
+      .split(",")
+      .map((value) => value.trim().toLowerCase())
+      .filter(Boolean),
+  ];
   try {
-    const siteHost = new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").hostname.toLowerCase();
+    const siteHost = new URL(process.env.NEXT_PUBLIC_SITE_URL || `https://${CANONICAL_MEDIA_HOST}`).hostname.toLowerCase();
     values.push(siteHost);
   } catch {
-    values.push("rawag.ir");
+    // The canonical production host remains trusted even if an environment-specific
+    // site URL is malformed (for example in a local/CI configuration).
   }
   return [...new Set(values)];
 }
@@ -67,9 +72,10 @@ function hostMatches(hostname: string, pattern: string) {
 
 /**
  * Persisted media needs stronger guarantees than a normal public hyperlink.
- * Production accepts bundled `/public` assets, Vercel Blob, the site origin,
- * and explicitly allowlisted CDNs only. This prevents a product banner from
- * depending on an expiring/private URL that works on the uploader's device.
+ * Production accepts bundled `/public` assets, Vercel Blob, the canonical site
+ * origin, the configured site origin, and explicitly allowlisted CDNs only.
+ * This prevents a product banner from depending on an expiring/private URL that
+ * works on the uploader's device.
  */
 export function isTrustedPersistedMediaUrl(value: unknown, production = isProductionRuntime()): boolean {
   if (!isDeploySafeMediaUrl(value, production)) return false;
