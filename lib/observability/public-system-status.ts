@@ -52,9 +52,9 @@ type SnapshotRow = {
 };
 
 const SNAPSHOT_BUCKET_MS = 5 * 60_000;
-const HISTORY_INTERVAL_MS = 15 * 60_000;
-const HISTORY_SEGMENTS = 96;
-const HISTORY_WINDOW_HOURS = 24;
+const HISTORY_INTERVAL_MS = 24 * 60 * 60_000;
+const HISTORY_SEGMENTS = 30;
+const HISTORY_WINDOW_HOURS = HISTORY_SEGMENTS * 24;
 const SUMMARY_FRESH_MS = 5 * 60_000;
 const SERVICE_STATUSES = new Set<PublicServiceStatus>(["operational", "degraded", "outage", "maintenance"]);
 const OVERALL_STATUSES = new Set<PublicSystemStatus["status"]>(["operational", "degraded", "major_outage"]);
@@ -172,9 +172,16 @@ async function recordStatusSnapshot(input: {
   const serviceMap = Object.fromEntries(input.services.map((service) => [service.id, service.status]));
 
   try {
-    await prisma.serviceStatusSnapshot.create({
-      data: {
+    await prisma.serviceStatusSnapshot.upsert({
+      where: { bucketStart },
+      create: {
         bucketStart,
+        checkedAt: input.checkedAt,
+        overallStatus: input.overallStatus,
+        services: serviceMap as Prisma.InputJsonValue,
+        responseTimeMs: input.responseTimeMs,
+      },
+      update: {
         checkedAt: input.checkedAt,
         overallStatus: input.overallStatus,
         services: serviceMap as Prisma.InputJsonValue,
@@ -182,9 +189,8 @@ async function recordStatusSnapshot(input: {
       },
     });
   } catch {
-    // The bucket is unique on purpose: at most one tiny row is stored every five
-    // minutes, regardless of page views. Duplicate buckets and telemetry failures
-    // must never make the public status endpoint fail.
+    // Status telemetry is non-critical. The page must keep working during rolling
+    // migrations or a temporary persistence failure.
   }
 }
 
@@ -415,6 +421,22 @@ async function buildPublicSystemStatus(): Promise<PublicSystemStatus> {
     responseTimeMs,
     historyWindowHours: HISTORY_WINDOW_HOURS,
   };
+}
+
+export async function capturePublicSystemStatus() {
+  return buildPublicSystemStatus();
+}
+
+export async function prunePublicStatusSnapshots(now = new Date()) {
+  const before = new Date(now.getTime() - ((HISTORY_WINDOW_HOURS + 24 * 7) * 60 * 60_000));
+  try {
+    const result = await prisma.serviceStatusSnapshot.deleteMany({
+      where: { checkedAt: { lt: before } },
+    });
+    return result.count;
+  } catch {
+    return 0;
+  }
 }
 
 export const getPublicSystemStatus = unstable_cache(

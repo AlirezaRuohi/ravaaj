@@ -86,10 +86,9 @@ function formatClock(value: string) {
 function formatHistoryAt(value: string) {
   try {
     return new Intl.DateTimeFormat("fa-IR", {
+      weekday: "short",
       month: "short",
       day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
     }).format(new Date(value));
   } catch {
     return "زمان نامشخص";
@@ -126,8 +125,8 @@ function StatusHistory({ service }: { service: PublicStatusService }) {
         })}
       </div>
       <div dir="ltr" className="mt-2 flex items-center justify-between text-[9px] font-bold text-slate-400 sm:text-[11px]">
-        <span dir="rtl">۲۴ ساعت پیش</span>
-        <span dir="rtl">اکنون</span>
+        <span dir="rtl">۳۰ روز گذشته</span>
+        <span dir="rtl">امروز</span>
       </div>
     </div>
   );
@@ -235,8 +234,8 @@ export default function StatusPageClient({ initialStatus }: Props) {
           <div className="pointer-events-none absolute -left-20 -top-20 h-52 w-52 rounded-full bg-violet-300/15 blur-3xl" />
 
           <div className="relative">
-            <div className="flex items-center justify-between gap-3 sm:hidden">
-              <p className="text-[9px] font-black tracking-[.2em] text-slate-400">RAWAG STATUS</p>
+            <div className="relative flex min-h-11 items-center justify-center sm:hidden">
+              <p className="absolute right-0 text-[9px] font-black tracking-[.2em] text-slate-400">RAWAG STATUS</p>
               <div className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] bg-white/90 p-2.5 shadow-[0_8px_24px_rgba(15,23,42,.07)]">
                 <OverallIcon status={data.status} />
               </div>
@@ -290,7 +289,7 @@ export default function StatusPageClient({ initialStatus }: Props) {
           <div className="mb-3 flex flex-col gap-3 px-1 sm:mb-4 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
             <div>
               <h2 className="text-[17px] font-black text-slate-950 sm:text-xl">وضعیت سیستم</h2>
-              <p className="mt-1 text-[10.5px] font-bold leading-5 text-slate-500 sm:text-xs">وضعیت زنده و تاریخچه واقعی ۲۴ ساعت گذشته سرویس‌های اصلی رواج</p>
+              <p className="mt-1 text-[10.5px] font-bold leading-5 text-slate-500 sm:text-xs">وضعیت زنده و تاریخچه واقعی ۳۰ روز گذشته سرویس‌های اصلی رواج</p>
             </div>
             <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-[9.5px] font-bold text-slate-500 sm:flex sm:flex-wrap sm:items-center sm:gap-3 sm:text-[10px]">
               <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-sm bg-emerald-500" /> عملیاتی</span>

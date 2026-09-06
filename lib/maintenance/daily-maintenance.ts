@@ -20,6 +20,10 @@ import { sweepIncomingMedia } from "@/lib/media/incoming-sweep";
 import { enforceMediaRetentionPolicy } from "@/lib/media/retention";
 import { reportOperationalError } from "@/lib/observability/operations";
 import {
+  capturePublicSystemStatus,
+  prunePublicStatusSnapshots,
+} from "@/lib/observability/public-system-status";
+import {
   DAILY_MAINTENANCE_JOB as CHECKPOINT_JOB,
   ensureDailyMaintenanceCheckpoint,
 } from "@/lib/maintenance/checkpoint";
@@ -45,6 +49,7 @@ type DailyTaskResult = {
 };
 
 const JOBS = [
+  { type: "maintenance.status-snapshot", name: "statusSnapshot", priority: 120, budgetMs: 10_000 },
   { type: "maintenance.incoming-media-sweep", name: "incomingMediaSweep", priority: 110, budgetMs: 6_000 },
   { type: "maintenance.approval-expiry", name: "approvalExpiry", priority: 100, budgetMs: 4_000 },
   { type: "maintenance.wallet-reservations", name: "walletReservations", priority: 95, budgetMs: 4_000 },
@@ -174,6 +179,16 @@ async function executeDailyJob(input: {
 }) {
   const { job, now, deadlineAt, lease, checkpoint } = input;
   switch (job.type as DailyJobType) {
+    case "maintenance.status-snapshot": {
+      const status = await capturePublicSystemStatus();
+      const prunedSnapshots = await prunePublicStatusSnapshots(now);
+      return {
+        status: status.status,
+        checkedAt: status.checkedAt,
+        responseTimeMs: status.responseTimeMs,
+        prunedSnapshots,
+      };
+    }
     case "maintenance.incoming-media-sweep":
       return sweepIncomingMedia({
         limit: boundedEnv("DAILY_CRON_INCOMING_MEDIA_LIMIT", 250, 1, 1000),
