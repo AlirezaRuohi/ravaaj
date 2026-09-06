@@ -288,9 +288,10 @@ test(
     const reviewRows = await prisma.adminRecord.findMany({
       where: { entity: "productEditRequests" },
     });
-    const reviewedSlugs = reviewRows.map((row) =>
-      String((row.data as Record<string, unknown>).contentSlug ?? ""),
-    );
+    const reviewedSlugs = reviewRows.map((row) => {
+      const data = row.data as Record<string, unknown>;
+      return String(data.contentSlug ?? data.productSlug ?? "");
+    });
     assert.ok(reviewedSlugs.includes(ids.needSlug));
     assert.ok(reviewedSlugs.includes(ids.productSlug));
 
