@@ -49,6 +49,7 @@ import {
 } from "@/components/media/UploadRulesDialog";
 import { showDashboardToast } from "@/components/dashboard/DashboardToast";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
+import { requestProductMutation } from "@/lib/products/mutation-client";
 
 type ProductMediaBusy = "" | "icon" | "cover" | "gallery" | "video" | "docs";
 
@@ -2407,17 +2408,14 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
 
     setDraftSaving(true);
     try {
-      const res = await fetch("/api/products", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify(buildSubmissionPayload("draft")),
-      });
-      const data = await res.json().catch(() => ({})) as { slug?: string; message?: string };
-      if (!res.ok) throw new Error(data.message || "پیش‌نویس ذخیره نشد.");
+      const data = await requestProductMutation("/api/products", "POST", buildSubmissionPayload("draft"));
       if (data.slug) {
         setDraftSlug(data.slug);
-        window.localStorage.setItem(DRAFT_SLUG_STORAGE_KEY, data.slug);
+        try {
+          window.localStorage.setItem(DRAFT_SLUG_STORAGE_KEY, data.slug);
+        } catch {
+          // The server draft and the in-memory slug are already saved.
+        }
       }
       if (showToast) showDashboardToast({ type: "success", title: "پیش‌نویس ذخیره شد" });
     } catch (error) {
@@ -2457,25 +2455,15 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
         const payload = buildSubmissionPayload(form.publishMode) as Record<string, unknown>;
         delete payload.draftSlug;
         delete payload.publishMode;
-        const res = await fetch(`/api/products/${encodeURIComponent(productSlug)}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          credentials: "include",
-          body: JSON.stringify(payload),
-        });
-        const data = await res.json().catch(() => ({})) as { message?: string; error?: string; pendingReview?: boolean };
-        if (!res.ok) {
-          setError(data.message || data.error || "ذخیره تغییرات محصول ناموفق بود.");
-          return;
-        }
+        const data = await requestProductMutation(`/api/products/${encodeURIComponent(productSlug)}`, "PATCH", payload);
         showDashboardToast({
           type: "success",
           title: data.pendingReview ? "درخواست ویرایش ثبت شد" : "تغییرات محصول ذخیره شد",
           description: data.message,
         });
         setSubmitted(true);
-      } catch {
-        setError("ذخیره تغییرات محصول ناموفق بود. اتصال اینترنت را بررسی کن.");
+      } catch (error) {
+        setError(error instanceof Error ? error.message : "ذخیره تغییرات محصول ناموفق بود.");
       } finally {
         setLoading(false);
       }
@@ -2496,22 +2484,16 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
     try {
       const payload = buildSubmissionPayload(form.publishMode);
 
-      const res = await fetch("/api/products", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify(payload),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.message || "ثبت محصول ناموفق بود.");
-        return;
+      await requestProductMutation("/api/products", "POST", payload);
+      try {
+        window.localStorage.removeItem(DRAFT_STORAGE_KEY);
+        window.localStorage.removeItem(DRAFT_SLUG_STORAGE_KEY);
+      } catch {
+        // Browser storage cleanup must not turn a successful write into an error.
       }
-      window.localStorage.removeItem(DRAFT_STORAGE_KEY);
-      window.localStorage.removeItem(DRAFT_SLUG_STORAGE_KEY);
       setSubmitted(true);
-    } catch {
-      setError("ثبت محصول ناموفق بود. اتصال اینترنت را بررسی کن.");
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "ثبت محصول ناموفق بود.");
     } finally {
       setLoading(false);
     }

@@ -4,6 +4,7 @@ import { dbGetProductBySlug, dbUpdateProduct, dbDeleteProduct } from "@/lib/data
 import { getSessionUserId } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
 import { authenticatedWriteRateLimit } from "@/lib/security/rate-limit";
+import { productMutationFailure } from "@/lib/products/mutation-errors";
 
 export const dynamic = "force-dynamic";
 
@@ -25,74 +26,80 @@ export async function GET(_request: Request, { params }: { params: Promise<{ slu
 }
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ slug: string }> }) {
-  return withApiErrors("app/api/products/[slug]/route.ts:PATCH", "ویرایش محصول", async () => {
-    const { slug } = await params;
-    const userId = await getSessionUserId();
-    if (!userId) return NextResponse.json({ message: "ابتدا وارد شو." }, { status: 401 });
-    const limited = await authenticatedWriteRateLimit("product-update", userId, { limit: 30 });
-    if (limited) return limited;
-    const body = (await request.json().catch(() => null)) as {
-      name?: string;
-      tagline?: string;
-      shortDescription?: string;
-      description?: string;
-      category?: string;
-      stage?: string;
-      tags?: unknown;
-      iconUrl?: string;
-      coverUrl?: string;
-      videoUrl?: string;
-      videoFileUrl?: string;
-      demoUrl?: string;
-      gallery?: unknown;
-      galleryUrls?: unknown;
-      galleryNames?: unknown;
-      documents?: unknown;
-      badges?: unknown;
-      relatedProducts?: unknown;
-      updates?: unknown;
-      features?: unknown;
-      suitableFor?: unknown;
-      problem?: string;
-      solution?: string;
-      competitiveAdvantage?: string;
-      faq?: unknown;
-      relatedLinks?: string;
-      price?: string;
-      priceLabel?: string;
-      priceNote?: string;
-      website?: string;
-      contactMethods?: unknown;
-      email?: string;
-      telegram?: string;
-      socialNetwork?: string;
-      socialUrl?: string;
-      phone?: string;
-      purchaseUrl?: string;
-      businessModel?: string;
-      targetMarkets?: string;
-      allowVotes?: boolean;
-      allowDiscussions?: boolean;
-      allowSupport?: boolean;
-      scheduledAt?: string;
-      platform?: string;
-      language?: string;
-      accessModel?: string;
-      launchAt?: string;
-      iconImageUrl?: string;
-      iconImageName?: string;
-      coverImageUrl?: string;
-      coverImageName?: string;
-    };
-    if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ message: "اطلاعات فرم معتبر نیست. فرم را بررسی و دوباره ارسال کن." }, { status: 400 });
-    const result = await dbUpdateProduct(slug, userId, body);
-    if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
-    return NextResponse.json({
-      ok: true,
-      pendingReview: result.pendingReview,
-      requestId: result.requestId,
-      message: result.pendingReview ? "تغییرات برای بررسی ادمین ارسال شد." : "تغییرات محصول ذخیره شد.",
-    });
+  try {
+    return await updateProduct(request, params);
+  } catch (error) {
+    return productMutationFailure(error, "update");
+  }
+}
+
+async function updateProduct(request: Request, params: Promise<{ slug: string }>) {
+  const { slug } = await params;
+  const userId = await getSessionUserId();
+  if (!userId) return NextResponse.json({ message: "ابتدا وارد شو." }, { status: 401 });
+  const limited = await authenticatedWriteRateLimit("product-update", userId, { limit: 30 });
+  if (limited) return limited;
+  const body = (await request.json().catch(() => null)) as {
+    name?: string;
+    tagline?: string;
+    shortDescription?: string;
+    description?: string;
+    category?: string;
+    stage?: string;
+    tags?: unknown;
+    iconUrl?: string;
+    coverUrl?: string;
+    videoUrl?: string;
+    videoFileUrl?: string;
+    demoUrl?: string;
+    gallery?: unknown;
+    galleryUrls?: unknown;
+    galleryNames?: unknown;
+    documents?: unknown;
+    badges?: unknown;
+    relatedProducts?: unknown;
+    updates?: unknown;
+    features?: unknown;
+    suitableFor?: unknown;
+    problem?: string;
+    solution?: string;
+    competitiveAdvantage?: string;
+    faq?: unknown;
+    relatedLinks?: string;
+    price?: string;
+    priceLabel?: string;
+    priceNote?: string;
+    website?: string;
+    contactMethods?: unknown;
+    email?: string;
+    telegram?: string;
+    socialNetwork?: string;
+    socialUrl?: string;
+    phone?: string;
+    purchaseUrl?: string;
+    businessModel?: string;
+    targetMarkets?: string;
+    allowVotes?: boolean;
+    allowDiscussions?: boolean;
+    allowSupport?: boolean;
+    scheduledAt?: string;
+    platform?: string;
+    language?: string;
+    accessModel?: string;
+    launchAt?: string;
+    iconImageUrl?: string;
+    iconImageName?: string;
+    coverImageUrl?: string;
+    coverImageName?: string;
+  };
+  if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ message: "اطلاعات فرم معتبر نیست. فرم را بررسی و دوباره ارسال کن." }, { status: 400 });
+  const result = await dbUpdateProduct(slug, userId, body);
+  if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
+  return NextResponse.json({
+    ok: true,
+    pendingReview: result.pendingReview,
+    requestId: result.requestId,
+    message: result.pendingReview ? "تغییرات برای بررسی ادمین ارسال شد." : "تغییرات محصول ذخیره شد.",
   });
 }
 

@@ -6,6 +6,8 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { consumeRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
 import { getActiveWorkspaceForUser } from "@/lib/workspaces/context";
 import { canManageWorkspaceContent } from "@/lib/workspaces/types";
+import { productMutationFailure } from "@/lib/products/mutation-errors";
+import { productSubmissionSchema } from "@/lib/products/submission-schema";
 
 export const dynamic = "force-dynamic";
 
@@ -32,72 +34,75 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  return withApiErrors("app/api/products/route.ts:POST", "ثبت محصول", async () => {
-    const user = await getCurrentUser();
-    if (!user) {
-      return NextResponse.json({ message: "برای ثبت محصول ابتدا وارد شو." }, { status: 401 });
-    }
-    const limit = await consumeRateLimit({ namespace: "product-create", identifier: user.id, limit: 12, windowSeconds: 60 * 60 });
-    if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
+  try {
+    return await createProduct(request);
+  } catch (error) {
+    return productMutationFailure(error, "create");
+  }
+}
 
-    const activeMembership = await getActiveWorkspaceForUser(user.id);
-    if (!canManageWorkspaceContent(activeMembership.role)) {
-      return NextResponse.json({ message: "در این حساب اجازه ثبت یا ویرایش محتوا نداری." }, { status: 403 });
-    }
-    const activeWorkspace = activeMembership.workspace;
+async function createProduct(request: Request) {
+  const user = await getCurrentUser();
+  if (!user) {
+    return NextResponse.json({ message: "برای ثبت محصول ابتدا وارد شو." }, { status: 401 });
+  }
+  const limit = await consumeRateLimit({ namespace: "product-create", identifier: user.id, limit: 12, windowSeconds: 60 * 60 });
+  if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
 
-    const body = (await request.json().catch(() => null)) as Partial<ProductSubmission> & { draftSlug?: string };
-    if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ message: "اطلاعات فرم معتبر نیست. فرم را بررسی و دوباره ارسال کن." }, { status: 400 });
-    const textFields = { name: "نام محصول", tagline: "شعار محصول", shortDescription: "توضیح کوتاه", description: "توضیحات", category: "دسته‌بندی", stage: "مرحله محصول", draftSlug: "شناسه پیش‌نویس" };
-    const invalidField = Object.entries(textFields).find(([key]) => {
-      const value = (body as Record<string, unknown>)[key];
-      return value !== undefined && value !== null && typeof value !== "string";
-    });
-    if (invalidField) return NextResponse.json({ message: invalidField[1] + " باید به‌صورت متن وارد شود." }, { status: 400 });
-    const isDraft = body.publishMode === "draft";
+  const activeMembership = await getActiveWorkspaceForUser(user.id);
+  if (!canManageWorkspaceContent(activeMembership.role)) {
+    return NextResponse.json({ message: "در این حساب اجازه ثبت یا ویرایش محتوا نداری." }, { status: 403 });
+  }
+  const activeWorkspace = activeMembership.workspace;
 
-    const requiredFields = ["name", "tagline", "shortDescription", "description", "category"] as const;
-    const missingFields = requiredFields.filter((field) => !body[field]?.trim());
-    if (!isDraft && missingFields.length) {
-      return NextResponse.json({ message: "این بخش‌ها را کامل کن: " + missingFields.map((field) => textFields[field]).join("، ") + ".", fields: missingFields }, { status: 400 });
-    }
+  const textFields: Record<string, string> = { name: "نام محصول", tagline: "شعار محصول", shortDescription: "توضیح کوتاه", description: "توضیحات", category: "دسته‌بندی", stage: "مرحله محصول", draftSlug: "شناسه پیش‌نویس" };
+  const parsed = productSubmissionSchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) {
+    const field = String(parsed.error.issues[0]?.path[0] ?? "");
+    const message = textFields[field] ? textFields[field] + " باید به‌صورت متن وارد شود." : "اطلاعات ارسالی محصول معتبر نیست. فرم را بررسی کن.";
+    return NextResponse.json({ message, fields: field ? [field] : [] }, { status: 400 });
+  }
+  const body = parsed.data;
+  const isDraft = body.publishMode === "draft";
 
-    const submission = {
-      ...body,
-      name: body.name?.trim() || "پیش‌نویس بدون عنوان",
-      tagline: body.tagline?.trim() || "پیش‌نویس محصول",
-      shortDescription: body.shortDescription?.trim() || body.tagline?.trim() || "پیش‌نویس محصول",
-      description: body.description?.trim() || body.tagline?.trim() || "پیش‌نویس محصول",
-      category: body.category?.trim() || "وب‌سایت و SaaS",
-      stage: body.stage?.trim() || "ایده اولیه",
-      tags: Array.isArray(body.tags) ? body.tags : [],
-    } as ProductSubmission;
+  const requiredFields = ["name", "tagline", "shortDescription", "description", "category"] as const;
+  const missingFields = requiredFields.filter((field) => !body[field]?.trim());
+  if (!isDraft && missingFields.length) {
+    return NextResponse.json({ message: "این بخش‌ها را کامل کن: " + missingFields.map((field) => textFields[field]).join("، ") + ".", fields: missingFields }, { status: 400 });
+  }
 
-    if (body.draftSlug) {
-      const updated = await dbUpdateProduct(body.draftSlug, user.id, { ...submission, publishMode: body.publishMode });
-      if (updated.ok) {
-        return NextResponse.json(
-          { ok: true, slug: body.draftSlug, message: isDraft ? "پیش‌نویس ذخیره شد." : "محصول برای بررسی ارسال شد." },
-          { status: 200 },
-        );
-      }
-      if (updated.status !== 404) {
-        return NextResponse.json({ message: updated.error }, { status: updated.status });
-      }
-    }
+  const submission = {
+    ...body,
+    name: body.name?.trim() || "پیش‌نویس بدون عنوان",
+    tagline: body.tagline?.trim() || "پیش‌نویس محصول",
+    shortDescription: body.shortDescription?.trim() || body.tagline?.trim() || "پیش‌نویس محصول",
+    description: body.description?.trim() || body.tagline?.trim() || "پیش‌نویس محصول",
+    category: body.category?.trim() || "وب‌سایت و SaaS",
+    stage: body.stage?.trim() || "ایده اولیه",
+    tags: Array.isArray(body.tags) ? body.tags : [],
+  } satisfies ProductSubmission;
 
-    try {
-      const product = await dbCreateProduct(
-        submission,
-        { id: user.id, name: user.name, avatar: user.avatar, bio: user.bio, workspaceId: activeWorkspace.id, workspaceName: activeWorkspace.displayName },
-        { status: isDraft ? ReviewStatus.draft : ReviewStatus.pending_review },
-      );
+  const draftSlug = body.draftSlug?.trim();
+  if (draftSlug) {
+    const updated = await dbUpdateProduct(draftSlug, user.id, { ...submission, publishMode: body.publishMode });
+    if (updated.ok) {
       return NextResponse.json(
-        { ok: true, slug: product.slug, message: isDraft ? "پیش‌نویس ذخیره شد." : "محصول ثبت شد و برای بررسی ارسال شد." },
-        { status: 201 }
+        { ok: true, slug: draftSlug, message: isDraft ? "پیش‌نویس ذخیره شد." : "محصول برای بررسی ارسال شد." },
+        { status: 200 },
       );
-    } catch (error) {
-      throw error;
     }
-  });
+    if (updated.status !== 404) {
+      return NextResponse.json({ message: updated.error }, { status: updated.status });
+    }
+  }
+
+  const product = await dbCreateProduct(
+    submission,
+    { id: user.id, name: user.name, avatar: user.avatar, bio: user.bio, workspaceId: activeWorkspace.id, workspaceName: activeWorkspace.displayName },
+    { status: isDraft ? ReviewStatus.draft : ReviewStatus.pending_review },
+  );
+  return NextResponse.json(
+    { ok: true, slug: product.slug, message: isDraft ? "پیش‌نویس ذخیره شد." : "محصول ثبت شد و برای بررسی ارسال شد." },
+    { status: 201 }
+  );
 }

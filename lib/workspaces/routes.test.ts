@@ -7,6 +7,8 @@ import ts from "typescript";
 import { withWorkspaceErrors, WorkspaceError } from "./errors";
 import { withApiErrors } from "../http/api-errors";
 import { PublicRequestError } from "../http/public-request-error";
+import { productMutationFailure } from "../products/mutation-errors";
+import { productSubmissionSchema } from "../products/submission-schema";
 import { prisma } from "../db/prisma";
 import { assertWorkspaceContentAccess, assertWorkspaceFinanceAccess, assertWorkspaceMemberAdminAccess } from "./service";
 
@@ -18,6 +20,8 @@ function loadRoute(file: string, prisma: unknown, access: () => Promise<unknown>
   const bindings: Record<string, unknown> = {
     "@/lib/workspaces/errors": { withWorkspaceErrors },
     "@/lib/http/api-errors": { withApiErrors },
+    "@/lib/products/mutation-errors": { productMutationFailure },
+    "@/lib/products/submission-schema": { productSubmissionSchema },
     "@/lib/auth/session": { getSessionUserId: async () => "user-1" },
     "@/lib/db/prisma": { prisma },
     "@/lib/workspaces/service": { assertWorkspaceFinanceAccess: access },

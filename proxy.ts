@@ -73,7 +73,8 @@ function contentSecurityPolicy(nonce: string) {
     "img-src 'self' data: blob: https:",
     "media-src 'self' blob: https:",
     "font-src 'self' data:",
-    "connect-src 'self' https://vitals.vercel-insights.com https://*.vercel-insights.com",
+    // Presigned uploads use the Blob API; object URLs may use a store subdomain.
+    "connect-src 'self' https://vitals.vercel-insights.com https://*.vercel-insights.com https://vercel.com/api/blob/ https://blob.vercel-storage.com https://*.blob.vercel-storage.com",
     "frame-ancestors 'none'",
     "base-uri 'self'",
     "form-action 'self'",
