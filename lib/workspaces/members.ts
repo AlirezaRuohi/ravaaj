@@ -1,4 +1,10 @@
-import { Prisma, WorkspaceMemberRole, WorkspaceType } from "@prisma/client";
+import {
+  Prisma,
+  WorkspaceCollaborationInviteStatus,
+  WorkspaceMemberRole,
+  WorkspaceTeamMemberStatus,
+  WorkspaceType,
+} from "@prisma/client";
 import { dbCreateNotification } from "@/lib/data/notifications";
 import { prisma } from "@/lib/db/prisma";
 import { WorkspaceError } from "@/lib/workspaces/errors";
@@ -13,6 +19,61 @@ function roleLabel(role: WorkspaceMemberRole) {
   if (role === WorkspaceMemberRole.content) return "مسئول محتوا";
   if (role === WorkspaceMemberRole.finance) return "مسئول مالی";
   return "مالک";
+}
+
+async function revokePendingDelegationsByUser(
+  tx: Prisma.TransactionClient,
+  workspaceId: string,
+  userId: string,
+) {
+  const now = new Date();
+  const collaborationInvites = await tx.workspaceCollaborationInvite.findMany({
+    where: {
+      workspaceId,
+      invitedByUserId: userId,
+      status: WorkspaceCollaborationInviteStatus.pending,
+    },
+    select: { id: true, teamMemberId: true },
+  });
+
+  if (collaborationInvites.length) {
+    await tx.workspaceCollaborationInvite.updateMany({
+      where: {
+        id: { in: collaborationInvites.map((invite) => invite.id) },
+        status: WorkspaceCollaborationInviteStatus.pending,
+      },
+      data: {
+        status: WorkspaceCollaborationInviteStatus.revoked,
+        revokedAt: now,
+        email: null,
+        phone: null,
+      },
+    });
+    await tx.workspaceTeamMember.updateMany({
+      where: {
+        id: { in: collaborationInvites.map((invite) => invite.teamMemberId) },
+        status: WorkspaceTeamMemberStatus.pending,
+      },
+      data: {
+        status: WorkspaceTeamMemberStatus.revoked,
+        consentVisible: false,
+        managerVisible: false,
+      },
+    });
+  }
+
+  // Legacy internal invitations are authorizations too. Once the inviter loses
+  // member-management authority, their still-pending grants must no longer be
+  // redeemable. The status column is intentionally string-backed for backwards
+  // compatibility with the legacy invitation flow.
+  await tx.workspaceInvite.updateMany({
+    where: {
+      workspaceId,
+      invitedByUserId: userId,
+      status: "pending",
+    },
+    data: { status: "revoked" },
+  });
 }
 
 async function loadMemberManagementContext(
@@ -98,6 +159,11 @@ export async function updateWorkspaceMemberRole(input: {
     if (updated.count !== 1) {
       throw new WorkspaceError("WORKSPACE_MEMBER_CONFLICT", "دسترسی این عضو هم‌زمان تغییر کرده است؛ صفحه را تازه کن.", 409);
     }
+
+    if (context.target.role === WorkspaceMemberRole.admin && input.role !== WorkspaceMemberRole.admin) {
+      await revokePendingDelegationsByUser(tx, input.workspaceId, context.target.userId);
+    }
+
     return {
       id: context.target.id,
       userId: context.target.userId,
@@ -141,6 +207,11 @@ export async function revokeWorkspaceMember(input: {
     if (revoked.count !== 1) {
       throw new WorkspaceError("WORKSPACE_MEMBER_CONFLICT", "دسترسی این عضو هم‌زمان تغییر کرده است؛ صفحه را تازه کن.", 409);
     }
+
+    if (context.target.role === WorkspaceMemberRole.admin) {
+      await revokePendingDelegationsByUser(tx, input.workspaceId, context.target.userId);
+    }
+
     return {
       id: context.target.id,
       userId: context.target.userId,
