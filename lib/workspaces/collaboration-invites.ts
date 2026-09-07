@@ -20,6 +20,11 @@ import {
   normalizePublicImageUrl,
 } from "@/lib/public-profiles/validation";
 import { assertWorkspaceMemberAdminAccess } from "@/lib/workspaces/service";
+import {
+  canAssignWorkspaceRole,
+  workspaceRoleSatisfies,
+  workspaceSupportsInternalMembers,
+} from "@/lib/workspaces/member-policy";
 
 const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const DELIVERY_COOLDOWN_MS = 60 * 1000;
@@ -126,16 +131,16 @@ async function assertCreateInviteBudget(actorUserId: string, recipientKey: strin
   }
 }
 
-
 async function assertWorkspaceAdminInTx(tx: Prisma.TransactionClient, actorUserId: string, workspaceId: string) {
   const membership = await tx.workspaceMember.findUnique({
     where: { workspaceId_userId: { workspaceId, userId: actorUserId } },
-    select: { role: true, status: true, workspace: { select: { status: true } } },
+    select: { role: true, status: true, workspace: { select: { status: true, type: true } } },
   });
   const allowedRoles = new Set<WorkspaceMemberRole>([WorkspaceMemberRole.owner, WorkspaceMemberRole.admin]);
   if (!membership || membership.status !== "active" || membership.workspace.status !== "active" || !allowedRoles.has(membership.role)) {
     throw new CollaborationInviteError("FORBIDDEN", "اجازه مدیریت اعضای این فضای کاری را نداری.", 403);
   }
+  return membership;
 }
 
 async function assertCreateInviteBudgetTx(tx: Prisma.TransactionClient, actorUserId: string, recipientKey: string) {
@@ -285,7 +290,7 @@ export type CreateCollaborationInviteInput = {
 };
 
 export async function createCollaborationInvite(input: CreateCollaborationInviteInput) {
-  await assertWorkspaceMemberAdminAccess(input.actorUserId, input.workspaceId);
+  const actorMembership = await assertWorkspaceMemberAdminAccess(input.actorUserId, input.workspaceId);
   const recipient = normalizeRecipient(input.identifier);
   const displayName = cleanPublicText(input.displayName, PUBLIC_PROFILE_LIMITS.displayName);
   const publicTitle = cleanPublicText(input.publicTitle, PUBLIC_PROFILE_LIMITS.headline);
@@ -296,6 +301,12 @@ export async function createCollaborationInvite(input: CreateCollaborationInvite
   const portfolioUrl = normalizePublicHttpUrl(input.portfolioUrl);
   const websiteUrl = normalizePublicHttpUrl(input.websiteUrl);
   const accessRole = normalizeAccessRole(input.accessRole);
+  if (accessRole && !workspaceSupportsInternalMembers(actorMembership.workspace.type)) {
+    throw new CollaborationInviteError("PERSONAL_WORKSPACE_MEMBERS_FORBIDDEN", "حساب شخصی قابل اشتراک‌گذاری با دسترسی داخلی نیست.", 409);
+  }
+  if (accessRole && !canAssignWorkspaceRole(actorMembership.role, accessRole)) {
+    throw new CollaborationInviteError("ROLE_ASSIGNMENT_FORBIDDEN", "اجازه واگذاری این سطح دسترسی را نداری.", 403);
+  }
 
   await Promise.all([
     assertWorkspaceDeliveryBudget(input.workspaceId),
@@ -320,12 +331,27 @@ export async function createCollaborationInvite(input: CreateCollaborationInvite
 
   const targetUser = await findVerifiedRecipientUser(recipient);
   if (targetUser) {
-    const activeTeamMember = await prisma.workspaceTeamMember.findUnique({
-      where: { workspaceId_userId: { workspaceId: input.workspaceId, userId: targetUser.id } },
-      select: { id: true, status: true, consentAt: true },
-    });
+    const [activeTeamMember, activeAccessMembership] = await Promise.all([
+      prisma.workspaceTeamMember.findUnique({
+        where: { workspaceId_userId: { workspaceId: input.workspaceId, userId: targetUser.id } },
+        select: { id: true, status: true, consentAt: true },
+      }),
+      accessRole
+        ? prisma.workspaceMember.findUnique({
+            where: { workspaceId_userId: { workspaceId: input.workspaceId, userId: targetUser.id } },
+            select: { role: true, status: true },
+          })
+        : Promise.resolve(null),
+    ]);
     if (activeTeamMember?.status === WorkspaceTeamMemberStatus.active) {
       throw new CollaborationInviteError("ALREADY_TEAM_MEMBER", "این کاربر از قبل عضو تأییدشده تیم است.", 409);
+    }
+    if (accessRole && activeAccessMembership?.status === "active" && !workspaceRoleSatisfies(activeAccessMembership.role, accessRole)) {
+      throw new CollaborationInviteError(
+        "MEMBERSHIP_ROLE_CONFLICT",
+        "این کاربر از قبل نقش فعال متفاوتی در مجموعه دارد؛ نقش او را از مدیریت اعضا تغییر بده.",
+        409,
+      );
     }
   }
 
@@ -342,53 +368,56 @@ export async function createCollaborationInvite(input: CreateCollaborationInvite
   let created: { invite: { id: string; status: WorkspaceCollaborationInviteStatus; expiresAt: Date }; teamMember: { id: string } };
   try {
     created = await prisma.$transaction(async (tx) => {
-    await assertWorkspaceAdminInTx(tx, input.actorUserId, input.workspaceId);
-    await assertCreateInviteBudgetTx(tx, input.actorUserId, recipient.recipientKey);
-    let teamMember = targetUser
-      ? await tx.workspaceTeamMember.findUnique({
-          where: { workspaceId_userId: { workspaceId: input.workspaceId, userId: targetUser.id } },
-        })
-      : null;
+      const freshActor = await assertWorkspaceAdminInTx(tx, input.actorUserId, input.workspaceId);
+      if (accessRole && (!workspaceSupportsInternalMembers(freshActor.workspace.type) || !canAssignWorkspaceRole(freshActor.role, accessRole))) {
+        throw new CollaborationInviteError("ROLE_ASSIGNMENT_FORBIDDEN", "اجازه واگذاری این سطح دسترسی را نداری.", 403);
+      }
+      await assertCreateInviteBudgetTx(tx, input.actorUserId, recipient.recipientKey);
+      let teamMember = targetUser
+        ? await tx.workspaceTeamMember.findUnique({
+            where: { workspaceId_userId: { workspaceId: input.workspaceId, userId: targetUser.id } },
+          })
+        : null;
 
-    const teamData = {
-      memberType: targetUser ? WorkspaceTeamMemberType.registered : WorkspaceTeamMemberType.external,
-      userId: targetUser?.id ?? null,
-      displayName,
-      // Never copy a registered user's private account avatar into a public-team row.
-      // The invite may carry an explicitly public, validated avatar; otherwise the
-      // collaborator can publish an avatar through their own public profile later.
-      avatarUrl,
-      publicTitle,
-      publicBio,
-      portfolioUrl,
-      websiteUrl,
-      consentVisible: false,
-      managerVisible: true,
-      externalConsentTokenHash: null,
-      status: WorkspaceTeamMemberStatus.pending,
-      consentAt: null,
-    };
-    teamMember = teamMember
-      ? await tx.workspaceTeamMember.update({ where: { id: teamMember.id }, data: teamData })
-      : await tx.workspaceTeamMember.create({ data: { workspaceId: input.workspaceId, ...teamData } });
+      const teamData = {
+        memberType: targetUser ? WorkspaceTeamMemberType.registered : WorkspaceTeamMemberType.external,
+        userId: targetUser?.id ?? null,
+        displayName,
+        // Never copy a registered user's private account avatar into a public-team row.
+        // The invite may carry an explicitly public, validated avatar; otherwise the
+        // collaborator can publish an avatar through their own public profile later.
+        avatarUrl,
+        publicTitle,
+        publicBio,
+        portfolioUrl,
+        websiteUrl,
+        consentVisible: false,
+        managerVisible: true,
+        externalConsentTokenHash: null,
+        status: WorkspaceTeamMemberStatus.pending,
+        consentAt: null,
+      };
+      teamMember = teamMember
+        ? await tx.workspaceTeamMember.update({ where: { id: teamMember.id }, data: teamData })
+        : await tx.workspaceTeamMember.create({ data: { workspaceId: input.workspaceId, ...teamData } });
 
-    const invite = await tx.workspaceCollaborationInvite.create({
-      data: {
-        workspaceId: input.workspaceId,
-        teamMemberId: teamMember.id,
-        invitedByUserId: input.actorUserId,
-        targetUserId: targetUser?.id ?? null,
-        // Once a verified Ravaj user is resolved, recipient PII is not duplicated
-        // on the invitation row. targetUserId becomes the recipient identity.
-        email: targetUser ? null : recipient.isEmail ? recipient.identifier : null,
-        phone: targetUser ? null : recipient.isEmail ? null : recipient.identifier,
-        recipientKey: recipient.recipientKey,
-        accessRole,
-        tokenHash: tokenHash(rawToken),
-        expiresAt,
-      },
-    });
-    return { invite, teamMember };
+      const invite = await tx.workspaceCollaborationInvite.create({
+        data: {
+          workspaceId: input.workspaceId,
+          teamMemberId: teamMember.id,
+          invitedByUserId: input.actorUserId,
+          targetUserId: targetUser?.id ?? null,
+          // Once a verified Ravaj user is resolved, recipient PII is not duplicated
+          // on the invitation row. targetUserId becomes the recipient identity.
+          email: targetUser ? null : recipient.isEmail ? recipient.identifier : null,
+          phone: targetUser ? null : recipient.isEmail ? null : recipient.identifier,
+          recipientKey: recipient.recipientKey,
+          accessRole,
+          tokenHash: tokenHash(rawToken),
+          expiresAt,
+        },
+      });
+      return { invite, teamMember };
     });
   } catch (error) {
     const code = error && typeof error === "object" && "code" in error ? String((error as { code?: unknown }).code ?? "") : "";
@@ -617,6 +646,7 @@ export async function acceptCollaborationInvite(input: { id: string; sessionUser
     }
 
     let finalTeamMemberId = invite.teamMemberId;
+    let grantedAccess = false;
     if (authorized.matchedUserId) {
       const duplicate = await tx.workspaceTeamMember.findUnique({
         where: { workspaceId_userId: { workspaceId: invite.workspaceId, userId: authorized.matchedUserId } },
@@ -671,13 +701,25 @@ export async function acceptCollaborationInvite(input: { id: string; sessionUser
           await tx.workspaceMember.create({
             data: { workspaceId: invite.workspaceId, userId: authorized.matchedUserId, role: invite.accessRole },
           });
-        } else if (existingMembership.status !== "active" && existingMembership.role !== WorkspaceMemberRole.owner) {
+          grantedAccess = true;
+        } else if (existingMembership.status === "active") {
+          if (!workspaceRoleSatisfies(existingMembership.role, invite.accessRole)) {
+            throw new CollaborationInviteError(
+              "MEMBERSHIP_ROLE_CONFLICT",
+              "در این مجموعه از قبل نقش فعالی داری که با دسترسی این دعوت متفاوت است؛ مدیر مجموعه باید نقش را جداگانه تغییر دهد.",
+              409,
+            );
+          }
+          grantedAccess = true;
+        } else if (existingMembership.role === WorkspaceMemberRole.owner) {
+          throw new CollaborationInviteError("OWNER_STATE_CONFLICT", "وضعیت مالکیت مجموعه از مسیر دعوت همکاری قابل تغییر نیست.", 409);
+        } else {
           await tx.workspaceMember.update({
             where: { id: existingMembership.id },
             data: { status: "active", role: invite.accessRole },
           });
+          grantedAccess = true;
         }
-        // Never silently downgrade/change an already-active permission role.
       }
     } else {
       await tx.workspaceTeamMember.update({
@@ -691,7 +733,7 @@ export async function acceptCollaborationInvite(input: { id: string; sessionUser
       data: { status: WorkspaceCollaborationInviteStatus.accepted, acceptedAt: now, teamMemberId: finalTeamMemberId, email: null, phone: null },
     });
     if (claimed.count !== 1) throw new CollaborationInviteError("INVITE_NOT_FOUND", "این دعوت دیگر فعال نیست.", 409);
-    return { workspaceId: invite.workspaceId, teamMemberId: finalTeamMemberId, invitedByUserId: invite.invitedByUserId, grantedAccess: Boolean(invite.accessRole && authorized.matchedUserId) };
+    return { workspaceId: invite.workspaceId, teamMemberId: finalTeamMemberId, invitedByUserId: invite.invitedByUserId, grantedAccess };
   });
 
   await dbCreateNotification({
@@ -781,7 +823,7 @@ export async function listManagedCollaborationInvites(actorUserId: string, works
 }
 
 export async function resendCollaborationInvite(actorUserId: string, workspaceId: string, inviteId: string) {
-  await assertWorkspaceMemberAdminAccess(actorUserId, workspaceId);
+  const actorMembership = await assertWorkspaceMemberAdminAccess(actorUserId, workspaceId);
   await assertWorkspaceDeliveryBudget(workspaceId);
   const invite = await prisma.workspaceCollaborationInvite.findFirst({
     where: { id: inviteId, workspaceId },
@@ -789,6 +831,9 @@ export async function resendCollaborationInvite(actorUserId: string, workspaceId
   });
   if (!invite || invite.status !== WorkspaceCollaborationInviteStatus.pending || invite.workspace.status !== "active") {
     throw new CollaborationInviteError("INVITE_NOT_FOUND", "دعوت فعال پیدا نشد.", 404);
+  }
+  if (invite.accessRole && !canAssignWorkspaceRole(actorMembership.role, invite.accessRole)) {
+    throw new CollaborationInviteError("ROLE_ASSIGNMENT_FORBIDDEN", "با نقش فعلی اجازه ارسال مجدد این دعوت دسترسی را نداری.", 403);
   }
   if (invite.expiresAt <= new Date()) {
     await prisma.$transaction([
@@ -811,7 +856,10 @@ export async function resendCollaborationInvite(actorUserId: string, workspaceId
   const previousExpiresAt = invite.expiresAt;
   const claimBefore = new Date(Date.now() - DELIVERY_COOLDOWN_MS);
   await prisma.$transaction(async (tx) => {
-    await assertWorkspaceAdminInTx(tx, actorUserId, workspaceId);
+    const freshActor = await assertWorkspaceAdminInTx(tx, actorUserId, workspaceId);
+    if (invite.accessRole && !canAssignWorkspaceRole(freshActor.role, invite.accessRole)) {
+      throw new CollaborationInviteError("ROLE_ASSIGNMENT_FORBIDDEN", "با نقش فعلی اجازه ارسال مجدد این دعوت دسترسی را نداری.", 403);
+    }
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`collab-delivery:${workspaceId}`}))`;
     const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
     const workspaceAttempts = await tx.workspaceCollaborationDeliveryAttempt.count({ where: { workspaceId, createdAt: { gte: dayAgo } } });
