@@ -1,0 +1,352 @@
+name: One-shot harden workspace role logic
+
+on:
+  push:
+    paths:
+      - ".github/workflows/one-shot-harden-workspace-role-logic.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  patch-role-logic:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Apply guarded role and public identity fixes
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          def replace_once(path_str: str, old: str, new: str, label: str):
+              path = Path(path_str)
+              text = path.read_text()
+              count = text.count(old)
+              if count != 1:
+                  raise SystemExit(f"{path_str}: expected exactly one {label}, found {count}")
+              path.write_text(text.replace(old, new, 1))
+
+          # Internal member invitations use the same hierarchy as role edits.
+          replace_once(
+              "lib/workspaces/service.ts",
+              'import { canManageWorkspaceContent, canManageWorkspaceFinance, canManageWorkspaceMembers, type WorkspaceSummary } from "@/lib/workspaces/types";\n',
+              'import { canManageWorkspaceContent, canManageWorkspaceFinance, canManageWorkspaceMembers, type WorkspaceSummary } from "@/lib/workspaces/types";\nimport { canAssignWorkspaceRole, workspaceSupportsInternalMembers } from "@/lib/workspaces/member-policy";\n',
+              "member policy import",
+          )
+          replace_once(
+              "lib/workspaces/service.ts",
+              '''  await assertWorkspaceMemberAdminAccess(input.actorUserId, input.workspaceId);
+  if (input.role === WorkspaceMemberRole.owner) throw new WorkspaceError("INVALID_WORKSPACE_INPUT", "نقش Owner از مسیر دعوت قابل واگذاری نیست.");
+''',
+              '''  const actorMembership = await assertWorkspaceMemberAdminAccess(input.actorUserId, input.workspaceId);
+  if (!workspaceSupportsInternalMembers(actorMembership.workspace.type)) {
+    throw new WorkspaceError("PERSONAL_WORKSPACE_MEMBERS_FORBIDDEN", "حساب شخصی قابل اشتراک‌گذاری با عضو داخلی نیست.", 409);
+  }
+  if (!canAssignWorkspaceRole(actorMembership.role, input.role)) {
+    throw new WorkspaceError("WORKSPACE_ROLE_ASSIGNMENT_FORBIDDEN", "اجازه واگذاری این نقش را نداری.", 403);
+  }
+''',
+              "legacy invite hierarchy",
+          )
+
+          # Member listing exposes policy-derived management affordances, never a
+          # duplicated client-side role matrix.
+          replace_once(
+              "app/api/me/workspaces/[id]/members/route.ts",
+              'import { canManageWorkspaceMembers } from "@/lib/workspaces/types";\n',
+              'import { canManageWorkspaceMembers } from "@/lib/workspaces/types";\nimport { assignableWorkspaceRolesForActor, canManageWorkspaceMemberRole } from "@/lib/workspaces/member-policy";\n',
+              "member listing policy import",
+          )
+          replace_once(
+              "app/api/me/workspaces/[id]/members/route.ts",
+              '''    const safeMembers = members.map((member) => ({
+      ...member,
+      user: canSeeContactDetails ? member.user : { ...member.user, email: null, phone: null, lastLoginAt: null },
+    }));
+''',
+              '''    const safeMembers = members.map((member) => {
+      const manageable = member.userId !== userId && canManageWorkspaceMemberRole(membership.role, member.role);
+      return {
+        ...member,
+        manageable,
+        assignableRoles: manageable ? assignableWorkspaceRolesForActor(membership.role) : [],
+        user: canSeeContactDetails ? member.user : { ...member.user, email: null, phone: null, lastLoginAt: null },
+      };
+    });
+''',
+              "member listing policy fields",
+          )
+
+          # Collaboration invites may optionally grant internal access, but that
+          # grant follows the same hierarchy and must never report fake success.
+          replace_once(
+              "lib/workspaces/collaboration-invites.ts",
+              'import { assertWorkspaceMemberAdminAccess } from "@/lib/workspaces/service";\n',
+              'import { assertWorkspaceMemberAdminAccess } from "@/lib/workspaces/service";\nimport { canAssignWorkspaceRole, workspaceRoleSatisfies, workspaceSupportsInternalMembers } from "@/lib/workspaces/member-policy";\n',
+              "collaboration policy import",
+          )
+          replace_once(
+              "lib/workspaces/collaboration-invites.ts",
+              'select: { role: true, status: true, workspace: { select: { status: true } } },',
+              'select: { role: true, status: true, workspace: { select: { status: true, type: true } } },',
+              "transaction actor workspace type",
+          )
+          replace_once(
+              "lib/workspaces/collaboration-invites.ts",
+              '''  if (!membership || membership.status !== "active" || membership.workspace.status !== "active" || !allowedRoles.has(membership.role)) {
+    throw new CollaborationInviteError("FORBIDDEN", "اجازه مدیریت اعضای این فضای کاری را نداری.", 403);
+  }
+}
+''',
+              '''  if (!membership || membership.status !== "active" || membership.workspace.status !== "active" || !allowedRoles.has(membership.role)) {
+    throw new CollaborationInviteError("FORBIDDEN", "اجازه مدیریت اعضای این فضای کاری را نداری.", 403);
+  }
+  return membership;
+}
+''',
+              "transaction actor return",
+          )
+          replace_once(
+              "lib/workspaces/collaboration-invites.ts",
+              '''export async function createCollaborationInvite(input: CreateCollaborationInviteInput) {
+  await assertWorkspaceMemberAdminAccess(input.actorUserId, input.workspaceId);
+  const recipient = normalizeRecipient(input.identifier);
+''',
+              '''export async function createCollaborationInvite(input: CreateCollaborationInviteInput) {
+  const actorMembership = await assertWorkspaceMemberAdminAccess(input.actorUserId, input.workspaceId);
+  const recipient = normalizeRecipient(input.identifier);
+''',
+              "collaboration actor membership",
+          )
+          replace_once(
+              "lib/workspaces/collaboration-invites.ts",
+              '''  const accessRole = normalizeAccessRole(input.accessRole);
+
+  await Promise.all([
+''',
+              '''  const accessRole = normalizeAccessRole(input.accessRole);
+  if (accessRole && !workspaceSupportsInternalMembers(actorMembership.workspace.type)) {
+    throw new CollaborationInviteError("PERSONAL_WORKSPACE_MEMBERS_FORBIDDEN", "حساب شخصی قابل اشتراک‌گذاری با دسترسی داخلی نیست.", 409);
+  }
+  if (accessRole && !canAssignWorkspaceRole(actorMembership.role, accessRole)) {
+    throw new CollaborationInviteError("ROLE_ASSIGNMENT_FORBIDDEN", "اجازه واگذاری این سطح دسترسی را نداری.", 403);
+  }
+
+  await Promise.all([
+''',
+              "collaboration access role policy",
+          )
+          replace_once(
+              "lib/workspaces/collaboration-invites.ts",
+              '''  if (targetUser) {
+    const activeTeamMember = await prisma.workspaceTeamMember.findUnique({
+      where: { workspaceId_userId: { workspaceId: input.workspaceId, userId: targetUser.id } },
+      select: { id: true, status: true, consentAt: true },
+    });
+    if (activeTeamMember?.status === WorkspaceTeamMemberStatus.active) {
+      throw new CollaborationInviteError("ALREADY_TEAM_MEMBER", "این کاربر از قبل عضو تأییدشده تیم است.", 409);
+    }
+  }
+''',
+              '''  if (targetUser) {
+    const [activeTeamMember, activeAccessMembership] = await Promise.all([
+      prisma.workspaceTeamMember.findUnique({
+        where: { workspaceId_userId: { workspaceId: input.workspaceId, userId: targetUser.id } },
+        select: { id: true, status: true, consentAt: true },
+      }),
+      accessRole
+        ? prisma.workspaceMember.findUnique({
+            where: { workspaceId_userId: { workspaceId: input.workspaceId, userId: targetUser.id } },
+            select: { role: true, status: true },
+          })
+        : null,
+    ]);
+    if (activeTeamMember?.status === WorkspaceTeamMemberStatus.active) {
+      throw new CollaborationInviteError("ALREADY_TEAM_MEMBER", "این کاربر از قبل عضو تأییدشده تیم است.", 409);
+    }
+    if (accessRole && activeAccessMembership?.status === "active" && !workspaceRoleSatisfies(activeAccessMembership.role, accessRole)) {
+      throw new CollaborationInviteError(
+        "MEMBERSHIP_ROLE_CONFLICT",
+        "این کاربر از قبل نقش فعال متفاوتی در مجموعه دارد؛ نقش او را از مدیریت اعضا تغییر بده.",
+        409,
+      );
+    }
+  }
+''',
+              "collaboration existing access conflict",
+          )
+          replace_once(
+              "lib/workspaces/collaboration-invites.ts",
+              '''    created = await prisma.$transaction(async (tx) => {
+    await assertWorkspaceAdminInTx(tx, input.actorUserId, input.workspaceId);
+    await assertCreateInviteBudgetTx(tx, input.actorUserId, recipient.recipientKey);
+''',
+              '''    created = await prisma.$transaction(async (tx) => {
+    const freshActor = await assertWorkspaceAdminInTx(tx, input.actorUserId, input.workspaceId);
+    if (accessRole && (!workspaceSupportsInternalMembers(freshActor.workspace.type) || !canAssignWorkspaceRole(freshActor.role, accessRole))) {
+      throw new CollaborationInviteError("ROLE_ASSIGNMENT_FORBIDDEN", "اجازه واگذاری این سطح دسترسی را نداری.", 403);
+    }
+    await assertCreateInviteBudgetTx(tx, input.actorUserId, recipient.recipientKey);
+''',
+              "collaboration transaction hierarchy",
+          )
+          replace_once(
+              "lib/workspaces/collaboration-invites.ts",
+              '''    let finalTeamMemberId = invite.teamMemberId;
+    if (authorized.matchedUserId) {
+''',
+              '''    let finalTeamMemberId = invite.teamMemberId;
+    let grantedAccess = false;
+    if (authorized.matchedUserId) {
+''',
+              "granted access state",
+          )
+          replace_once(
+              "lib/workspaces/collaboration-invites.ts",
+              '''      if (invite.accessRole) {
+        const existingMembership = await tx.workspaceMember.findUnique({
+          where: { workspaceId_userId: { workspaceId: invite.workspaceId, userId: authorized.matchedUserId } },
+        });
+        if (!existingMembership) {
+          await tx.workspaceMember.create({
+            data: { workspaceId: invite.workspaceId, userId: authorized.matchedUserId, role: invite.accessRole },
+          });
+        } else if (existingMembership.status !== "active" && existingMembership.role !== WorkspaceMemberRole.owner) {
+          await tx.workspaceMember.update({
+            where: { id: existingMembership.id },
+            data: { status: "active", role: invite.accessRole },
+          });
+        }
+        // Never silently downgrade/change an already-active permission role.
+      }
+''',
+              '''      if (invite.accessRole) {
+        const existingMembership = await tx.workspaceMember.findUnique({
+          where: { workspaceId_userId: { workspaceId: invite.workspaceId, userId: authorized.matchedUserId } },
+        });
+        if (!existingMembership) {
+          await tx.workspaceMember.create({
+            data: { workspaceId: invite.workspaceId, userId: authorized.matchedUserId, role: invite.accessRole },
+          });
+          grantedAccess = true;
+        } else if (existingMembership.status === "active") {
+          if (!workspaceRoleSatisfies(existingMembership.role, invite.accessRole)) {
+            throw new CollaborationInviteError(
+              "MEMBERSHIP_ROLE_CONFLICT",
+              "در این مجموعه از قبل نقش فعالی داری که با دسترسی این دعوت متفاوت است؛ مدیر مجموعه باید نقش را جداگانه تغییر دهد.",
+              409,
+            );
+          }
+          grantedAccess = true;
+        } else if (existingMembership.role === WorkspaceMemberRole.owner) {
+          throw new CollaborationInviteError("OWNER_STATE_CONFLICT", "وضعیت مالکیت مجموعه از مسیر دعوت همکاری قابل تغییر نیست.", 409);
+        } else {
+          await tx.workspaceMember.update({
+            where: { id: existingMembership.id },
+            data: { status: "active", role: invite.accessRole },
+          });
+          grantedAccess = true;
+        }
+      }
+''',
+              "collaboration real access grant",
+          )
+          replace_once(
+              "lib/workspaces/collaboration-invites.ts",
+              '''    return { workspaceId: invite.workspaceId, teamMemberId: finalTeamMemberId, invitedByUserId: invite.invitedByUserId, grantedAccess: Boolean(invite.accessRole && authorized.matchedUserId) };
+''',
+              '''    return { workspaceId: invite.workspaceId, teamMemberId: finalTeamMemberId, invitedByUserId: invite.invitedByUserId, grantedAccess };
+''',
+              "collaboration truthful grant result",
+          )
+
+          # Public discussion identity must be derived from consented public-team
+          # membership, never private WorkspaceMember authorization.
+          replace_once(
+              "lib/data/products.ts",
+              'import { Prisma, ReviewStatus } from "@prisma/client";',
+              'import { Prisma, ReviewStatus, WorkspaceTeamMemberStatus } from "@prisma/client";',
+              "public team status import",
+          )
+          replace_once(
+              "lib/data/products.ts",
+              '''  const makerMemberRows = p.ownerWorkspaceId
+    ? await prisma.workspaceMember.findMany({
+        where: { workspaceId: p.ownerWorkspaceId, status: "active" },
+        select: { userId: true },
+      })
+    : [];
+  const makerUserIds = new Set([
+    ...makerMemberRows.map((item) => item.userId),
+    ...(p.creatorId ? [p.creatorId] : []),
+  ]);
+''',
+              '''  const publicMakerMembers = p.ownerWorkspaceId
+    ? await prisma.workspaceTeamMember.findMany({
+        where: {
+          workspaceId: p.ownerWorkspaceId,
+          userId: { not: null },
+          status: WorkspaceTeamMemberStatus.active,
+          consentAt: { not: null },
+          consentVisible: true,
+          managerVisible: true,
+        },
+        select: { userId: true },
+      })
+    : [];
+  const makerUserIds = new Set(
+    p.ownerWorkspaceId
+      ? publicMakerMembers.flatMap((item) => item.userId ? [item.userId] : [])
+      : p.creatorId ? [p.creatorId] : [],
+  );
+''',
+              "public maker discussion identities",
+          )
+
+          # Guard the exact architecture against future accidental regression.
+          test_path = Path("lib/workspaces/role-logic-source.test.ts")
+          test_path.write_text(r'''import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+test("accepting a legacy workspace invite never changes active acting identity", () => {
+  const source = readFileSync("app/api/me/workspaces/invites/route.ts", "utf8");
+  assert.doesNotMatch(source, /setActiveWorkspaceCookie/);
+  assert.match(source, /workspaceRoleSatisfies/);
+});
+
+test("active identity mutation is same-origin protected", () => {
+  const source = readFileSync("app/api/me/workspaces/active/route.ts", "utf8");
+  assert.match(source, /isSameOriginMutation/);
+});
+
+test("public product maker labels never enumerate private workspace authorization", () => {
+  const source = readFileSync("lib/data/products.ts", "utf8");
+  const start = source.indexOf("const publicMakerMembers");
+  const end = source.indexOf("const [discussions", start);
+  assert.ok(start >= 0 && end > start);
+  const block = source.slice(start, end);
+  assert.match(block, /workspaceTeamMember\.findMany/);
+  assert.match(block, /consentVisible:\s*true/);
+  assert.match(block, /managerVisible:\s*true/);
+  assert.doesNotMatch(block, /workspaceMember\.findMany/);
+});
+''')
+          PY
+
+          git diff --check
+
+      - name: Commit role logic hardening and remove one-shot workflow
+        shell: bash
+        run: |
+          rm -f .github/workflows/one-shot-harden-workspace-role-logic.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "fix: harden workspace roles and public teammate identity"
+          git push origin HEAD:${GITHUB_REF_NAME}
