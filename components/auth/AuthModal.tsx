@@ -902,7 +902,7 @@ function AuthSide({
           ) : (
             <>
               <SideStat value="۵ رقم" label="کد تأیید" />
-              <SideStat value="۵ دقیقه" label="اعتبار کد" />
+              <SideStat value="۹۰ ثانیه" label="اعتبار کد" />
               <SideStat value="یک کد" label="ورود سریع" />
             </>
           )}
