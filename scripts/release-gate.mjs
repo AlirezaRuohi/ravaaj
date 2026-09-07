@@ -48,8 +48,8 @@ expectText(
 );
 expectText(
   "scripts/vercel-build.mjs",
-  /if \(isProductionDeployment\) \{[\s\S]*?"migrate", "deploy"[\s\S]*?database-doctor\.ts[\s\S]*?"migrate", "status"[\s\S]*?\}/,
-  "Production migration must deploy, verify the runtime contract, then verify migration status",
+  /if \(isProductionDeployment\) \{[\s\S]*?reconcile-production-migrations\.mjs[\s\S]*?"migrate", "deploy"[\s\S]*?database-doctor\.ts[\s\S]*?"migrate", "status"[\s\S]*?\}/,
+  "Production migration must reconcile reviewed history drift, deploy, verify the runtime contract, then verify migration status",
 );
 expectAbsent(
   "scripts/vercel-build.mjs",
@@ -57,8 +57,28 @@ expectAbsent(
   "Vercel build must never run destructive database commands or seed Production",
 );
 
+const reconcileScript = "scripts/reconcile-production-migrations.mjs";
+expectText(reconcileScript, /VERCEL_ENV !== "production"/, "migration reconciliation must fail closed outside Vercel Production");
+for (const migration of [
+  "20260822120000_link_admin_users_to_users",
+  "20260822200000_admin_first_login_password",
+  "20260823000000_admin_session_history",
+]) {
+  expectText(reconcileScript, new RegExp(migration), `reconciler must remain scoped to ${migration}`);
+}
+expectText(reconcileScript, /assertNoDuplicateAdminLinks/, "reconciler must reject duplicate admin-user links");
+expectText(reconcileScript, /assertNoOrphanAdminLinks/, "reconciler must reject orphan admin-user links");
+expectText(reconcileScript, /assertNoOrphanAdminSessions/, "reconciler must reject orphan admin sessions");
+expectText(reconcileScript, /"migrate", "resolve", "--applied"/, "reconciler must use Prisma migrate resolve after verification");
+expectAbsent(
+  reconcileScript,
+  /(?:UPDATE|DELETE\s+FROM)\s+["']?_prisma_migrations/i,
+  "reconciler must never edit Prisma migration history with raw SQL",
+);
+
 const unitIndex = vercelBuild.indexOf('run(yarn, ["test:unit"])');
 const phase6Index = vercelBuild.indexOf('run(yarn, ["quality:phase6"])');
+const reconcileIndex = vercelBuild.indexOf('run(process.execPath, ["scripts/reconcile-production-migrations.mjs"])');
 const migrateIndex = vercelBuild.indexOf('run(executable("prisma"), ["migrate", "deploy"])');
 const doctorIndex = vercelBuild.indexOf('run(executable("tsx"), ["scripts/database-doctor.ts"])');
 const migrationStatusBuildIndex = vercelBuild.indexOf('run(executable("prisma"), ["migrate", "status"])');
@@ -67,8 +87,11 @@ if (unitIndex < 0) failures.push("scripts/vercel-build.mjs: unit tests must run 
 if (phase6Index < 0 || (unitIndex >= 0 && phase6Index <= unitIndex)) {
   failures.push("scripts/vercel-build.mjs: Phase 6 must run after unit tests and before Production migration");
 }
-if (migrateIndex < 0 || (phase6Index >= 0 && migrateIndex <= phase6Index)) {
-  failures.push("scripts/vercel-build.mjs: Production migration must run only after all application gates pass");
+if (reconcileIndex < 0 || (phase6Index >= 0 && reconcileIndex <= phase6Index)) {
+  failures.push("scripts/vercel-build.mjs: reviewed migration-history reconciliation must run only after all application gates pass");
+}
+if (migrateIndex < 0 || (reconcileIndex >= 0 && migrateIndex <= reconcileIndex)) {
+  failures.push("scripts/vercel-build.mjs: Production migration must run only after migration-history reconciliation");
 }
 if (doctorIndex < 0 || (migrateIndex >= 0 && doctorIndex <= migrateIndex)) {
   failures.push("scripts/vercel-build.mjs: database doctor must run immediately after migration deployment");
