@@ -4,6 +4,7 @@ import { OrganizationType, Prisma, WorkspaceMemberRole, WorkspaceType } from "@p
 import { prisma } from "@/lib/db/prisma";
 import { normalizeIranPhone } from "@/lib/auth/phone";
 import { canManageWorkspaceContent, canManageWorkspaceFinance, canManageWorkspaceMembers, type WorkspaceSummary } from "@/lib/workspaces/types";
+import { canAssignWorkspaceRole, workspaceSupportsInternalMembers } from "@/lib/workspaces/member-policy";
 
 const ORGANIZATION_TYPES = new Set<OrganizationType>([
   OrganizationType.startup,
@@ -248,8 +249,13 @@ export async function inviteWorkspaceMember(input: {
   identifier: string;
   role: WorkspaceMemberRole;
 }) {
-  await assertWorkspaceMemberAdminAccess(input.actorUserId, input.workspaceId);
-  if (input.role === WorkspaceMemberRole.owner) throw new WorkspaceError("INVALID_WORKSPACE_INPUT", "نقش Owner از مسیر دعوت قابل واگذاری نیست.");
+  const actorMembership = await assertWorkspaceMemberAdminAccess(input.actorUserId, input.workspaceId);
+  if (!workspaceSupportsInternalMembers(actorMembership.workspace.type)) {
+    throw new WorkspaceError("PERSONAL_WORKSPACE_MEMBERS_FORBIDDEN", "حساب شخصی قابل اشتراک‌گذاری با عضو داخلی نیست.", 409);
+  }
+  if (!canAssignWorkspaceRole(actorMembership.role, input.role)) {
+    throw new WorkspaceError("WORKSPACE_ROLE_ASSIGNMENT_FORBIDDEN", "اجازه واگذاری این نقش را نداری.", 403);
+  }
   const rawIdentifier = clean(input.identifier, 160);
   if (!rawIdentifier) throw new WorkspaceError("INVALID_WORKSPACE_INPUT", "ایمیل یا شماره موبایل عضو را وارد کن.");
   const isEmail = rawIdentifier.includes("@");
