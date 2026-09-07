@@ -1,4 +1,4 @@
-import { WorkspaceMemberRole, WorkspaceType } from "@prisma/client";
+import { Prisma, WorkspaceMemberRole, WorkspaceType } from "@prisma/client";
 import { dbCreateNotification } from "@/lib/data/notifications";
 import { prisma } from "@/lib/db/prisma";
 import { WorkspaceError } from "@/lib/workspaces/errors";
@@ -16,7 +16,7 @@ function roleLabel(role: WorkspaceMemberRole) {
 }
 
 async function loadMemberManagementContext(
-  tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0],
+  tx: Prisma.TransactionClient,
   actorUserId: string,
   workspaceId: string,
   memberId: string,
