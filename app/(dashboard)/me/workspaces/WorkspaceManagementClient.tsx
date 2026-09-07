@@ -187,8 +187,6 @@ export default function WorkspaceManagementClient() {
 
   useEffect(() => {
     if (!selectedId) return;
-    setDetail(null);
-    setMembers([]);
     return scheduleEffectTask(() => loadDetail(selectedId));
   }, [selectedId, loadDetail]);
 
