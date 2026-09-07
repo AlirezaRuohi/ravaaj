@@ -43,7 +43,7 @@ export async function GET() {
           sponsored: true,
         })),
       },
-      { headers: { "Cache-Control": "public, max-age=30, stale-while-revalidate=60" } },
+      { headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" } },
     );
   } catch (error) {
     if (!isDatabaseSchemaDriftError(error)) throw error;
@@ -61,7 +61,7 @@ export async function GET() {
         degraded: true,
         degradedReason: "DATABASE_MIGRATION_REQUIRED",
       },
-      { headers: { "Cache-Control": "public, max-age=15, stale-while-revalidate=30" } },
+      { headers: { "Cache-Control": "public, s-maxage=30, stale-while-revalidate=60" } },
     );
   }
 }

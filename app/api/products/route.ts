@@ -26,10 +26,13 @@ export async function GET(request: Request) {
     const sort = sortValue === "oldest" || sortValue === "popular" || sortValue === "support" ? sortValue : "newest";
     const options = { page, pageSize, query, category, kindGroup, statusGroups, sort } as const;
     const [products, total] = await Promise.all([dbListProducts(options), dbCountProducts(options)]);
-    return NextResponse.json({
-      products,
-      pagination: { page, pageSize, total, totalPages: Math.max(1, Math.ceil(total / pageSize)), hasMore: page * pageSize < total },
-    });
+    return NextResponse.json(
+      {
+        products,
+        pagination: { page, pageSize, total, totalPages: Math.max(1, Math.ceil(total / pageSize)), hasMore: page * pageSize < total },
+      },
+      { headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" } },
+    );
   });
 }
 

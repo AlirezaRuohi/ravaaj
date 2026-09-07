@@ -1,9 +1,9 @@
 import { Prisma } from "@prisma/client";
+import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/db/prisma";
 import {
-  capturePublicSystemStatus,
+  buildLiveSystemStatus,
   type PublicServiceStatus,
-  type PublicStatusHistoryPoint,
   type PublicSystemStatus,
 } from "@/lib/observability/public-system-status";
 
@@ -30,7 +30,6 @@ export type AdminStatusService = {
   status: PublicServiceStatus;
   latencyMs: number | null;
   detail: string;
-  history: PublicStatusHistoryPoint[];
   alertCount: number;
   criticalAlertCount: number;
 };
@@ -59,6 +58,13 @@ type JsonObject = Record<string, Prisma.JsonValue>;
 const SENSITIVE_KEY = /authorization|cookie|token|secret|password|api[-_]?key|merchant|credential|private|signature/i;
 const CLOSED_INCIDENT_STATUSES = new Set(["resolved", "closed", "dismissed", "archived", "repaired"]);
 const ACTIVE_INCIDENT_WINDOW_MS = 30 * 24 * 60 * 60_000;
+const ADMIN_LIVE_REVALIDATE_SECONDS = 30;
+
+const getCachedAdminLiveSystemStatus = unstable_cache(
+  buildLiveSystemStatus,
+  ["admin-system-live-v1"],
+  { revalidate: ADMIN_LIVE_REVALIDATE_SECONDS },
+);
 
 function objectValue(value: Prisma.JsonValue | null | undefined): JsonObject {
   return value && typeof value === "object" && !Array.isArray(value) ? value as JsonObject : {};
@@ -330,7 +336,7 @@ async function readOperationalAlerts(now: Date): Promise<AdminOperationalAlert[]
 }
 
 export async function getAdminSystemStatus(): Promise<AdminSystemStatus> {
-  const publicStatus = await capturePublicSystemStatus();
+  const publicStatus = await getCachedAdminLiveSystemStatus();
   const persistedAlerts = await readOperationalAlerts(new Date());
   const liveServiceAlerts: AdminOperationalAlert[] = publicStatus.services
     .filter((service) => service.status !== "operational")

@@ -16,8 +16,9 @@ export default function ServiceStatusBadge() {
     let active = true;
 
     async function load() {
+      if (document.visibilityState === "hidden") return;
       try {
-        const response = await fetch("/api/status/summary", { cache: "no-store" });
+        const response = await fetch("/api/status/summary");
         if (!response.ok) return;
         const data = (await response.json()) as PublicStatusSummary;
         if (!active) return;
@@ -46,7 +47,9 @@ export default function ServiceStatusBadge() {
       }
     }
 
-    const initialTimer = window.setTimeout(() => void load(), 0);
+    // The footer badge is not part of the critical rendering path. Give the
+    // landing page's images and interaction code the first network turn.
+    const initialTimer = window.setTimeout(() => void load(), 1_200);
     const timer = window.setInterval(load, 5 * 60_000);
 
     return () => {

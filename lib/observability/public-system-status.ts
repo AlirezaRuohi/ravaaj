@@ -44,8 +44,8 @@ type ProbeResult<T = unknown> = {
   value?: T;
 };
 
-type LiveStatusService = Omit<PublicStatusService, "history">;
-type LiveSystemStatus = Omit<PublicSystemStatus, "services" | "historyWindowHours"> & {
+export type LiveStatusService = Omit<PublicStatusService, "history">;
+export type LiveSystemStatus = Omit<PublicSystemStatus, "services" | "historyWindowHours"> & {
   services: LiveStatusService[];
 };
 
@@ -169,7 +169,7 @@ function overallCopy(status: PublicSystemStatus["status"]) {
   };
 }
 
-async function buildLiveSystemStatus(): Promise<LiveSystemStatus> {
+export async function buildLiveSystemStatus(): Promise<LiveSystemStatus> {
   const startedAt = Date.now();
   const checkedAt = new Date();
   const production = process.env.NODE_ENV === "production";

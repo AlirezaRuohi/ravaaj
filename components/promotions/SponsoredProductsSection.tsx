@@ -19,7 +19,14 @@ function record(item: Item, eventType: "PROMOTION_IMPRESSION" | "PROMOTION_CLICK
 export default function SponsoredProductsSection() {
   const [items, setItems] = useState<Item[]>([]);
   const seen = useRef(new Set<string>());
-  useEffect(() => { fetch("/api/promotions/active", { cache: "no-store" }).then((r) => r.ok ? r.json() : null).then((d) => setItems(Array.isArray(d?.items) ? d.items : [])).catch(() => {}); }, []);
+  useEffect(() => {
+    let active = true;
+    fetch("/api/promotions/active")
+      .then((r) => r.ok ? r.json() : null)
+      .then((d) => { if (active) setItems(Array.isArray(d?.items) ? d.items : []); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
   useEffect(() => { items.forEach((item) => { if (!seen.current.has(item.orderId)) { seen.current.add(item.orderId); record(item, "PROMOTION_IMPRESSION"); } }); }, [items]);
   if (!items.length) return null;
   return <section dir="rtl" className="mx-auto w-full max-w-7xl px-4 py-5 sm:px-6 lg:px-8" aria-labelledby="sponsored-products-title">

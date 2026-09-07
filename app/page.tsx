@@ -106,7 +106,9 @@ const structuredData = {
   ],
 };
 
-export const dynamic = "force-dynamic";
+// Public landing data may be up to one minute old so the rendered page can be
+// served from ISR/CDN instead of rebuilding the full DB-backed landing on every request.
+export const revalidate = 60;
 
 function HomeAmbientBand({
   tone,
