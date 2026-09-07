@@ -120,8 +120,12 @@ expectText("app/api/campaign-stop-requests/[id]/review/route.ts", /campaignStopR
 expectText("app/api/campaign-stop-requests/[id]/review/route.ts", /hasEveryPermission/, "campaign stop review must verify every required permission");
 expectText("app/api/payments/route.ts", /idempotencyKey/, "payment creation must enforce idempotency");
 expectText("app/api/cron/daily-maintenance/route.ts", /Bearer\s*\$\{secret\}/, "daily maintenance must verify the bearer secret");
-expectText("app/api/cron/status-snapshot/route.ts", /Bearer\s*\$\{secret\}/, "status snapshot cron must verify the bearer secret");
-expectText("app/api/cron/status-snapshot/route.ts", /serviceStatusSnapshot\.findFirst/, "status snapshot cron must verify persistence after capture");
+expectText("lib/maintenance/daily-maintenance.ts", /maintenance\.status-snapshot/, "daily maintenance must retain durable public status capture");
+expectText("lib/maintenance/daily-maintenance.ts", /priority:\s*120/, "status snapshot must remain the highest-priority maintenance job");
+expectText("lib/maintenance/daily-maintenance.ts", /capturePublicSystemStatus/, "daily maintenance must capture public status history");
+if (fs.existsSync(path.join(root, "app/api/cron/status-snapshot/route.ts"))) {
+  failures.push("app/api/cron/status-snapshot/route.ts: dedicated status cron must stay removed on Vercel Hobby");
+}
 
 const vercel = JSON.parse(read("vercel.json") || "{}");
 const installCommand = String(vercel.installCommand ?? "");
@@ -129,15 +133,11 @@ if (!installCommand.includes("rm -f package-lock.json") || !installCommand.inclu
   failures.push("vercel.json: installCommand must remove stale package-lock.json and use frozen Yarn install");
 }
 const crons = Array.isArray(vercel.crons) ? vercel.crons : [];
-const cronByPath = new Map(crons.map((cron) => [cron?.path, cron?.schedule]));
-if (crons.length !== 2) {
-  failures.push("vercel.json: exactly two durable daily cron jobs must be configured");
+if (crons.length !== 1) {
+  failures.push("vercel.json: Vercel Hobby must keep exactly one durable daily cron job");
 }
-if (cronByPath.get("/api/cron/daily-maintenance") !== "23 2 * * *") {
-  failures.push("vercel.json: daily-maintenance cron schedule changed unexpectedly");
-}
-if (cronByPath.get("/api/cron/status-snapshot") !== "17 14 * * *") {
-  failures.push("vercel.json: status-snapshot must run as a dedicated daily Hobby-safe cron");
+if (crons[0]?.path !== "/api/cron/daily-maintenance" || crons[0]?.schedule !== "23 2 * * *") {
+  failures.push("vercel.json: the single Hobby cron must remain daily-maintenance at 23 2 * * *");
 }
 
 const migrationRoot = path.join(root, "prisma", "migrations");
