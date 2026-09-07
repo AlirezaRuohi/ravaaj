@@ -43,22 +43,24 @@ test("Vercel Production migrations are gated and non-destructive", () => {
 
   const unitIndex = buildScript.indexOf('run(yarn, ["test:unit"])');
   const phase6Index = buildScript.indexOf('run(yarn, ["quality:phase6"])');
+  const nextBuildIndex = buildScript.indexOf('run(executable("next"), ["build"])');
+  const reconcileIndex = buildScript.indexOf('run(process.execPath, ["scripts/reconcile-production-migrations.mjs"])');
   const migrateIndex = buildScript.indexOf('run(executable("prisma"), ["migrate", "deploy"])');
   const doctorIndex = buildScript.indexOf('run(executable("tsx"), ["scripts/database-doctor.ts"])');
   const statusIndex = buildScript.indexOf('run(executable("prisma"), ["migrate", "status"])');
-  const nextBuildIndex = buildScript.indexOf('run(executable("next"), ["build"])');
 
   assert.equal(packageJson.scripts?.["vercel-build"], "node scripts/vercel-build.mjs");
   assert.match(buildScript, /const isProductionDeployment = process\.env\.VERCEL_ENV === "production"/);
   assert.doesNotMatch(buildScript, /process\.env\.(?:DATABASE_URL|DIRECT_URL)\s*=/);
   assert.match(buildScript, /validate-production-env/);
-  assert.match(buildScript, /if \(isProductionDeployment\) \{[\s\S]*?"migrate", "deploy"[\s\S]*?database-doctor\.ts[\s\S]*?"migrate", "status"[\s\S]*?\}/);
+  assert.match(buildScript, /if \(isProductionDeployment\) \{[\s\S]*?reconcile-production-migrations\.mjs[\s\S]*?"migrate", "deploy"[\s\S]*?database-doctor\.ts[\s\S]*?"migrate", "status"[\s\S]*?\}/);
   assert.ok(unitIndex >= 0, "unit gate must exist before production database changes");
   assert.ok(phase6Index > unitIndex, "release gate must follow unit tests");
-  assert.ok(migrateIndex > phase6Index, "migration must run only after all application gates");
+  assert.ok(nextBuildIndex > phase6Index, "the deploy artifact must build before any Production database mutation");
+  assert.ok(reconcileIndex > nextBuildIndex, "reviewed migration-history reconciliation must wait for a successful artifact build");
+  assert.ok(migrateIndex > reconcileIndex, "Production migration must run only after verified history reconciliation");
   assert.ok(doctorIndex > migrateIndex, "database doctor must verify the migrated runtime contract");
   assert.ok(statusIndex > doctorIndex, "Prisma migration status must be checked after the doctor");
-  assert.ok(nextBuildIndex > statusIndex, "the deploy artifact must build only after database verification");
   assert.doesNotMatch(buildScript, /migrate", "reset|db", "push|db:repair/);
 
   assert.match(releaseScript, /prisma migrate deploy/);

@@ -34,15 +34,15 @@ if (isProductionDeployment || process.env.VALIDATE_PRODUCTION_ENV === "true") {
 run(process.execPath, ["scripts/normalize-auth-effect-state.mjs"]);
 run(executable("prisma"), ["generate"]);
 
-// Never mutate Production before the entire application quality suite passes.
-// All production migrations follow the expand/repair pattern, so if the later
-// Next build fails the currently deployed application remains compatible with
-// the already-expanded schema.
+// Prove the application is releasable before Production can mutate its database.
+// Vercel publishes build output only after this script exits successfully, so a
+// failed compile/type/bundle step cannot advance the Production schema.
 run(yarn, ["quality:phase5"]);
 run(yarn, ["lint:ci"]);
 run(yarn, ["typecheck"]);
 run(yarn, ["test:unit"]);
 run(yarn, ["quality:phase6"]);
+run(executable("next"), ["build"]);
 
 if (isProductionDeployment) {
   // A historical admin repair was previously applied to Production without its
@@ -54,4 +54,5 @@ if (isProductionDeployment) {
   run(executable("prisma"), ["migrate", "status"]);
 }
 
-run(executable("next"), ["build"]);
+// Database verification is the final Production release gate. If it fails,
+// vercel-build exits non-zero and the already-built output is never published.

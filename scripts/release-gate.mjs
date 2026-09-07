@@ -78,17 +78,20 @@ expectAbsent(
 
 const unitIndex = vercelBuild.indexOf('run(yarn, ["test:unit"])');
 const phase6Index = vercelBuild.indexOf('run(yarn, ["quality:phase6"])');
+const nextBuildIndex = vercelBuild.indexOf('run(executable("next"), ["build"])');
 const reconcileIndex = vercelBuild.indexOf('run(process.execPath, ["scripts/reconcile-production-migrations.mjs"])');
 const migrateIndex = vercelBuild.indexOf('run(executable("prisma"), ["migrate", "deploy"])');
 const doctorIndex = vercelBuild.indexOf('run(executable("tsx"), ["scripts/database-doctor.ts"])');
 const migrationStatusBuildIndex = vercelBuild.indexOf('run(executable("prisma"), ["migrate", "status"])');
-const nextBuildIndex = vercelBuild.indexOf('run(executable("next"), ["build"])');
 if (unitIndex < 0) failures.push("scripts/vercel-build.mjs: unit tests must run before Production migration");
 if (phase6Index < 0 || (unitIndex >= 0 && phase6Index <= unitIndex)) {
-  failures.push("scripts/vercel-build.mjs: Phase 6 must run after unit tests and before Production migration");
+  failures.push("scripts/vercel-build.mjs: Phase 6 must run after unit tests and before Production release");
 }
-if (reconcileIndex < 0 || (phase6Index >= 0 && reconcileIndex <= phase6Index)) {
-  failures.push("scripts/vercel-build.mjs: reviewed migration-history reconciliation must run only after all application gates pass");
+if (nextBuildIndex < 0 || (phase6Index >= 0 && nextBuildIndex <= phase6Index)) {
+  failures.push("scripts/vercel-build.mjs: Next artifact must build successfully before any Production database mutation");
+}
+if (reconcileIndex < 0 || (nextBuildIndex >= 0 && reconcileIndex <= nextBuildIndex)) {
+  failures.push("scripts/vercel-build.mjs: reviewed migration-history reconciliation must run only after the application artifact is proven");
 }
 if (migrateIndex < 0 || (reconcileIndex >= 0 && migrateIndex <= reconcileIndex)) {
   failures.push("scripts/vercel-build.mjs: Production migration must run only after migration-history reconciliation");
@@ -98,9 +101,6 @@ if (doctorIndex < 0 || (migrateIndex >= 0 && doctorIndex <= migrateIndex)) {
 }
 if (migrationStatusBuildIndex < 0 || (doctorIndex >= 0 && migrationStatusBuildIndex <= doctorIndex)) {
   failures.push("scripts/vercel-build.mjs: Prisma migration status must be checked after database doctor");
-}
-if (nextBuildIndex < 0 || (migrationStatusBuildIndex >= 0 && nextBuildIndex <= migrationStatusBuildIndex)) {
-  failures.push("scripts/vercel-build.mjs: Next build must run only after Production database verification");
 }
 
 const databaseReleaseWorkflow = read(".github/workflows/release-database.yml");
