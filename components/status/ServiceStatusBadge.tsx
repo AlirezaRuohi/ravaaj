@@ -24,31 +24,29 @@ export default function ServiceStatusBadge() {
 
         if (data.status === "operational") {
           setView({
-            label: "همه سرویس‌ها فعال",
+            label: "سرویس‌ها عادی‌اند",
             dot: "bg-emerald-500 shadow-[0_0_0_5px_rgba(16,185,129,0.12)]",
             wrapper: "border-emerald-100 bg-emerald-50 text-emerald-700",
           });
         } else if (data.status === "degraded") {
           setView({
-            label: "اختلال جزئی در سرویس‌ها",
+            label: "چند سرویس نیاز به بررسی دارد",
             dot: "bg-amber-500 shadow-[0_0_0_5px_rgba(245,158,11,0.12)]",
-            wrapper: "border-amber-100 bg-amber-50 text-amber-700",
+            wrapper: "border-amber-100 bg-amber-50 text-amber-800",
           });
         } else {
           setView({
-            label: "اختلال در سرویس‌ها",
+            label: "اختلال در بعضی سرویس‌ها",
             dot: "bg-rose-500 shadow-[0_0_0_5px_rgba(244,63,94,0.12)]",
             wrapper: "border-rose-100 bg-rose-50 text-rose-700",
           });
         }
       } catch {
-        // Keep a neutral badge when the lightweight status summary cannot be reached.
+        // Keep a neutral navigation badge when the summary endpoint is unavailable.
       }
     }
 
-    const initialTimer = window.setTimeout(() => {
-      void load();
-    }, 0);
+    const initialTimer = window.setTimeout(() => void load(), 0);
     const timer = window.setInterval(load, 5 * 60_000);
 
     return () => {
@@ -61,10 +59,13 @@ export default function ServiceStatusBadge() {
   return (
     <a
       href="/status"
-      className={`inline-flex h-10 cursor-pointer items-center gap-2 rounded-2xl border px-3 text-[12px] font-black no-underline transition hover:-translate-y-0.5 ${view.wrapper}`}
+      className={`group inline-flex h-10 cursor-pointer items-center gap-2 rounded-2xl border px-3 text-[12px] font-black no-underline shadow-[0_8px_24px_rgba(15,23,42,.035)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_30px_rgba(15,23,42,.06)] ${view.wrapper}`}
       aria-label={`مشاهده وضعیت سرویس‌های رواج؛ ${view.label}`}
     >
-      <span className={`h-2 w-2 rounded-full ${view.dot}`} />
+      <span className="relative flex h-2.5 w-2.5 items-center justify-center">
+        <span className={`absolute h-full w-full rounded-full opacity-20 motion-safe:group-hover:animate-ping ${view.dot.split(" ")[0]}`} />
+        <span className={`relative h-2 w-2 rounded-full ${view.dot}`} />
+      </span>
       <span>{view.label}</span>
     </a>
   );

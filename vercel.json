@@ -4,6 +4,10 @@
   "buildCommand": "yarn vercel-build",
   "crons": [
     {
+      "path": "/api/cron/status-snapshot",
+      "schedule": "17 14 * * *"
+    },
+    {
       "path": "/api/cron/daily-maintenance",
       "schedule": "23 2 * * *"
     }
