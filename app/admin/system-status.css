@@ -1,0 +1,165 @@
+/*
+ * Admin system status surfaces
+ *
+ * The generic .admin-card uses --admin-radius-md (20px), while some of the
+ * status-page children use Tailwind rounded-2xl (16px). That mismatch leaves
+ * visible square wedges at the outer corners. Keep the card token as the
+ * single source of truth and make each segmented surface inherit its curve.
+ *
+ * These cards intentionally keep overflow visible because their export menus
+ * can extend outside the card. The ::after ring therefore owns the interactive
+ * perimeter and stays above child backgrounds without clipping the menu.
+ */
+
+/* Overall system summary card. */
+.admin-card:has([role="group"][aria-label="نحوه نمایش منابع"]) {
+  position: relative;
+  isolation: isolate;
+  border-radius: var(--admin-radius-md);
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.admin-card:has([role="group"][aria-label="نحوه نمایش منابع"]) > div:first-child {
+  border-top-left-radius: inherit;
+  border-top-right-radius: inherit;
+  background-clip: padding-box;
+}
+
+.admin-card:has([role="group"][aria-label="نحوه نمایش منابع"]) > div:last-child {
+  border-bottom-left-radius: inherit;
+  border-bottom-right-radius: inherit;
+  background-clip: padding-box;
+}
+
+.admin-card:has([role="group"][aria-label="نحوه نمایش منابع"])::after,
+section[aria-label="منابع سیستم به تفکیک دسته"] > .admin-card::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  z-index: 20;
+  pointer-events: none;
+  border: 1px solid transparent;
+  border-radius: inherit;
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.admin-card:has([role="group"][aria-label="نحوه نمایش منابع"]):hover,
+.admin-card:has([role="group"][aria-label="نحوه نمایش منابع"]):focus-within {
+  border-color: #c4b5fd;
+}
+
+.admin-card:has([role="group"][aria-label="نحوه نمایش منابع"]):hover::after,
+.admin-card:has([role="group"][aria-label="نحوه نمایش منابع"]):focus-within::after {
+  border-color: #a78bfa;
+  box-shadow: 0 0 0 1px rgba(167, 139, 250, 0.08);
+}
+
+/* Group accordion shell: outer border owns state/hover, inner rows inherit it. */
+section[aria-label="منابع سیستم به تفکیک دسته"] > .admin-card {
+  position: relative;
+  isolation: isolate;
+  border-radius: var(--admin-radius-md);
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+section[aria-label="منابع سیستم به تفکیک دسته"] > .admin-card > div:first-child {
+  border-radius: inherit;
+  background-clip: padding-box;
+}
+
+section[aria-label="منابع سیستم به تفکیک دسته"] > .admin-card > div:first-child > button:first-child {
+  border-top-right-radius: inherit;
+  border-bottom-right-radius: inherit;
+  background-clip: padding-box;
+}
+
+section[aria-label="منابع سیستم به تفکیک دسته"] > .admin-card > div:first-child > div:last-child {
+  border-top-left-radius: inherit;
+  border-bottom-left-radius: inherit;
+  background-clip: padding-box;
+}
+
+/* When open, the header only owns the upper curve; the panel owns the lower. */
+section[aria-label="منابع سیستم به تفکیک دسته"] > .admin-card:has(> div:first-child > button[aria-expanded="true"]) > div:first-child {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+section[aria-label="منابع سیستم به تفکیک دسته"] > .admin-card:has(> div:first-child > button[aria-expanded="true"]) > div:first-child > button:first-child {
+  border-bottom-right-radius: 0;
+}
+
+section[aria-label="منابع سیستم به تفکیک دسته"] > .admin-card:has(> div:first-child > button[aria-expanded="true"]) > div:first-child > div:last-child {
+  border-bottom-left-radius: 0;
+}
+
+section[aria-label="منابع سیستم به تفکیک دسته"] > .admin-card > [id^="system-group-"] {
+  border-bottom-left-radius: inherit;
+  border-bottom-right-radius: inherit;
+  background-clip: padding-box;
+}
+
+/* Paint the complete curved perimeter on hover/focus, above inner surfaces. */
+section[aria-label="منابع سیستم به تفکیک دسته"] > .admin-card.border-rose-200:hover,
+section[aria-label="منابع سیستم به تفکیک دسته"] > .admin-card.border-rose-200:focus-within {
+  border-color: #fb7185;
+}
+
+section[aria-label="منابع سیستم به تفکیک دسته"] > .admin-card.border-rose-200:hover::after,
+section[aria-label="منابع سیستم به تفکیک دسته"] > .admin-card.border-rose-200:focus-within::after {
+  border-color: #f43f5e;
+  box-shadow: 0 0 0 1px rgba(244, 63, 94, 0.08);
+}
+
+section[aria-label="منابع سیستم به تفکیک دسته"] > .admin-card.border-amber-200:hover,
+section[aria-label="منابع سیستم به تفکیک دسته"] > .admin-card.border-amber-200:focus-within {
+  border-color: #fbbf24;
+}
+
+section[aria-label="منابع سیستم به تفکیک دسته"] > .admin-card.border-amber-200:hover::after,
+section[aria-label="منابع سیستم به تفکیک دسته"] > .admin-card.border-amber-200:focus-within::after {
+  border-color: #f59e0b;
+  box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.08);
+}
+
+section[aria-label="منابع سیستم به تفکیک دسته"] > .admin-card.border-slate-200:hover,
+section[aria-label="منابع سیستم به تفکیک دسته"] > .admin-card.border-slate-200:focus-within {
+  border-color: #c4b5fd;
+}
+
+section[aria-label="منابع سیستم به تفکیک دسته"] > .admin-card.border-slate-200:hover::after,
+section[aria-label="منابع سیستم به تفکیک دسته"] > .admin-card.border-slate-200:focus-within::after {
+  border-color: #a78bfa;
+  box-shadow: 0 0 0 1px rgba(167, 139, 250, 0.08);
+}
+
+/* Nested service accordions use the same 20px radius language and real border hover. */
+section[aria-label="منابع سیستم به تفکیک دسته"] [id^="system-group-"] > div > section {
+  border-radius: var(--admin-radius-md);
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+section[aria-label="منابع سیستم به تفکیک دسته"] [id^="system-group-"] > div > section.border-rose-200:hover,
+section[aria-label="منابع سیستم به تفکیک دسته"] [id^="system-group-"] > div > section.border-rose-200:focus-within {
+  border-color: #fb7185;
+}
+
+section[aria-label="منابع سیستم به تفکیک دسته"] [id^="system-group-"] > div > section.border-amber-200:hover,
+section[aria-label="منابع سیستم به تفکیک دسته"] [id^="system-group-"] > div > section.border-amber-200:focus-within {
+  border-color: #fbbf24;
+}
+
+section[aria-label="منابع سیستم به تفکیک دسته"] [id^="system-group-"] > div > section.border-slate-200:hover,
+section[aria-label="منابع سیستم به تفکیک دسته"] [id^="system-group-"] > div > section.border-slate-200:focus-within {
+  border-color: #c4b5fd;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-card:has([role="group"][aria-label="نحوه نمایش منابع"]),
+  .admin-card:has([role="group"][aria-label="نحوه نمایش منابع"])::after,
+  section[aria-label="منابع سیستم به تفکیک دسته"] > .admin-card,
+  section[aria-label="منابع سیستم به تفکیک دسته"] > .admin-card::after,
+  section[aria-label="منابع سیستم به تفکیک دسته"] [id^="system-group-"] > div > section {
+    transition: none;
+  }
+}

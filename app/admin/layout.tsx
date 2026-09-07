@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import "./admin.css";
+import "./system-status.css";
 import { AdminShell } from "./_components/AdminShell";
 import { getAdminSession } from "@/lib/auth/admin-auth";
 import { adminLoginPath } from "@/lib/auth/admin-entry-path";
