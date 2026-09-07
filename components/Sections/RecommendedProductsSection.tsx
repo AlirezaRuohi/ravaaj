@@ -221,6 +221,7 @@ function cn(...classes: Array<string | false | undefined>) {
   return classes.filter(Boolean).join(" ");
 }
 
+
 function ProductFallbackIcon({ product, className, size }: { product: Product; className?: string; size: number }) {
   const tone = getProductFallbackIconTone(product.slug || product.title);
   const label = getProductFallbackIconText(product.title);
@@ -259,6 +260,8 @@ function ProductIcon({ product, className, size = 40 }: {
   return <ProductFallbackIcon product={product} className={className} size={size} />;
 }
 
+
+
 function ProductVisual({ imageSrc, imageAlt, title }: { type: Product["visual"]; imageSrc?: string; imageAlt?: string; title: string }) {
   if (imageSrc) {
     return (
@@ -286,7 +289,17 @@ function ProductVisual({ imageSrc, imageAlt, title }: { type: Product["visual"];
   );
 }
 
-function Metric({ label, value, icon: Icon, positive = false }: { label: string; value: string; icon?: React.ElementType; positive?: boolean }) {
+function Metric({
+  label,
+  value,
+  icon: Icon,
+  positive = false,
+}: {
+  label: string;
+  value: string;
+  icon?: React.ElementType;
+  positive?: boolean;
+}) {
   return (
     <div className="flex min-w-0 flex-1 flex-col items-center justify-center border-l border-slate-100 px-1 last:border-l-0 sm:px-2">
       <div className={cn("flex items-center gap-1 text-[13px] font-black sm:text-sm", positive ? "text-emerald-600" : "text-slate-950")}>
@@ -302,13 +315,25 @@ function Metric({ label, value, icon: Icon, positive = false }: { label: string;
 function ParticipantStack({ participants, total }: { participants: ProductParticipant[]; total: number }) {
   const visible = participants.slice(0, 3);
   if (!visible.length) return null;
+
   const overflow = Math.max(0, total - visible.length);
+
   return (
     <div className="flex -space-x-2 space-x-reverse" aria-label="کاربرانی که از این محصول حمایت یا گفت‌وگو ثبت کرده‌اند">
       {visible.map((participant, index) => (
-        <UserAvatar key={`${participant.name}-${participant.avatar ?? index}`} name={participant.name} avatar={participant.avatar || undefined} className="h-8 w-8 rounded-full border-2 border-white text-[10px] shadow-sm ring-1 ring-slate-100" imgClassName="h-full w-full object-cover" />
+        <UserAvatar
+          key={`${participant.name}-${participant.avatar ?? index}`}
+          name={participant.name}
+          avatar={participant.avatar || undefined}
+          className="h-8 w-8 rounded-full border-2 border-white text-[10px] shadow-sm ring-1 ring-slate-100"
+          imgClassName="h-full w-full object-cover"
+        />
       ))}
-      {overflow > 0 ? <span className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-slate-100 text-[10px] font-black text-slate-500 shadow-sm ring-1 ring-slate-100">+{overflow.toLocaleString("fa-IR")}</span> : null}
+      {overflow > 0 ? (
+        <span className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-slate-100 text-[10px] font-black text-slate-500 shadow-sm ring-1 ring-slate-100">
+          +{overflow.toLocaleString("fa-IR")}
+        </span>
+      ) : null}
     </div>
   );
 }
@@ -320,59 +345,486 @@ function ProductCard({ product, variant = "regular" }: { product: Product; varia
 
   if (isFeatured) {
     return (
-      <article dir="rtl" itemScope itemType="https://schema.org/Product" aria-labelledby={`${product.slug}-title`} aria-describedby={`${product.slug}-description`} className="group relative flex h-full flex-col overflow-hidden rounded-[24px] border border-amber-300 bg-white p-3 shadow-[0_18px_50px_rgba(124,58,237,0.14)] transition-all duration-500 ease-out xl:hover:-translate-y-1 xl:hover:shadow-[0_28px_70px_rgba(124,58,237,0.20)] sm:rounded-[30px] sm:p-4">
-        <meta itemProp="name" content={product.title} /><meta itemProp="description" content={product.subtitle} /><meta itemProp="category" content={product.category} /><meta itemProp="url" content={product.productHref} />{product.imageSrc ? <meta itemProp="image" content={product.imageSrc} /> : null}
+      <article
+        dir="rtl"
+        itemScope
+        itemType="https://schema.org/Product"
+        aria-labelledby={`${product.slug}-title`}
+        aria-describedby={`${product.slug}-description`}
+        className="group relative flex h-full flex-col overflow-hidden rounded-[24px] border border-amber-300 bg-white p-3 shadow-[0_18px_50px_rgba(124,58,237,0.14)] transition-all duration-500 ease-out xl:hover:-translate-y-1 xl:hover:shadow-[0_28px_70px_rgba(124,58,237,0.20)] sm:rounded-[30px] sm:p-4"
+      >
+        <meta itemProp="name" content={product.title} />
+        <meta itemProp="description" content={product.subtitle} />
+        <meta itemProp="category" content={product.category} />
+        <meta itemProp="url" content={product.productHref} />
+        {product.imageSrc ? <meta itemProp="image" content={product.imageSrc} /> : null}
         <Link href={product.productHref} aria-label={`مشاهده محصول ${product.title}`} className="relative block h-[152px] overflow-visible rounded-[22px] transition-transform duration-500 group-hover:scale-[1.01] sm:h-[168px] sm:rounded-[28px] xl:h-[184px]">
           <ProductVisual type={product.visual} imageSrc={product.imageSrc} imageAlt={product.imageAlt} title={product.title} />
-          <div className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-violet-600 px-3 py-1.5 text-[11px] font-black text-white shadow-lg shadow-violet-500/25 sm:left-5 sm:top-5 sm:gap-2 sm:px-4 sm:py-2 sm:text-xs"><Flame className="h-4 w-4" />ترند</div>
-          <div className="absolute right-3 top-3 flex items-center gap-1.5 rounded-full bg-yellow-400 px-3 py-1.5 text-[11px] font-black text-slate-950 shadow-lg shadow-yellow-400/25 sm:right-5 sm:top-5 sm:gap-2 sm:px-4 sm:py-2 sm:text-xs"><Star className="h-4 w-4 fill-current" />{product.badge === "منتخب امروز" ? "منتخب امروز" : "برگزیده"}</div>
-          <div className="absolute -bottom-7 right-5 flex h-14 w-14 items-center justify-center overflow-hidden rounded-[20px] border-[5px] border-white bg-violet-700 text-white shadow-xl shadow-violet-700/35 sm:-bottom-8 sm:right-6 sm:h-16 sm:w-16 sm:rounded-[22px] sm:border-[6px]"><ProductIcon product={product} size={72} className="h-[118%] w-[118%] scale-[1.06]" /></div>
+
+          <div className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-violet-600 px-3 py-1.5 text-[11px] font-black text-white shadow-lg shadow-violet-500/25 sm:left-5 sm:top-5 sm:gap-2 sm:px-4 sm:py-2 sm:text-xs">
+            <Flame className="h-4 w-4" />
+            ترند
+          </div>
+
+          <div className="absolute right-3 top-3 flex items-center gap-1.5 rounded-full bg-yellow-400 px-3 py-1.5 text-[11px] font-black text-slate-950 shadow-lg shadow-yellow-400/25 sm:right-5 sm:top-5 sm:gap-2 sm:px-4 sm:py-2 sm:text-xs">
+            <Star className="h-4 w-4 fill-current" />
+            {product.badge === "منتخب امروز" ? "منتخب امروز" : "برگزیده"}
+          </div>
+
+          <div className="absolute -bottom-7 right-5 flex h-14 w-14 items-center justify-center overflow-hidden rounded-[20px] border-[5px] border-white bg-violet-700 text-white shadow-xl shadow-violet-700/35 sm:-bottom-8 sm:right-6 sm:h-16 sm:w-16 sm:rounded-[22px] sm:border-[6px]">
+            <ProductIcon product={product} size={72} className="h-[118%] w-[118%] scale-[1.06]" />
+          </div>
         </Link>
-        <div className="flex flex-1 flex-col pt-12 text-right sm:pt-14"><div><h3 id={`${product.slug}-title`} itemProp="name" data-tooltip={product.title} className="text-xl font-black text-slate-950 sm:text-2xl"><Link href={product.productHref} className="transition-colors hover:text-violet-700">{product.title}</Link></h3><p id={`${product.slug}-description`} itemProp="description" data-tooltip={product.subtitle} className="mt-2 text-xs font-semibold leading-6 text-slate-500 sm:mt-3 sm:text-sm sm:leading-7">{product.subtitle}</p></div><div className="mt-auto pt-5 sm:pt-6"><div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"><ParticipantStack participants={product.participants} total={product.participantCount} /><div className="grid w-full flex-1 grid-cols-3 gap-0"><Metric label="رشد" value={product.growth} positive /><Metric label="نظر" value={String(product.comments)} icon={MessageCircle} /><Metric label="حمایت" value={product.votes} icon={ThumbsUp} /></div></div><Link href={product.productHref} aria-label={`مشاهده محصول ${product.title}`} title={`مشاهده محصول ${product.title}`} itemProp="url" className="group/cta mt-5 flex h-12 w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-l from-violet-700 to-violet-500 text-sm font-black text-white shadow-lg shadow-violet-600/25 ring-1 ring-white/15 transition-[box-shadow,transform] duration-300 ease-out hover:shadow-xl hover:shadow-violet-600/35 active:scale-[0.98]"><span className="relative">مشاهده محصول</span><ChevronLeft className="h-5 w-5 transform-gpu will-change-transform transition-transform duration-300 ease-out group-hover/cta:-translate-x-1.5" /></Link></div></div>
+
+        <div className="flex flex-1 flex-col pt-12 text-right sm:pt-14">
+          <div>
+            <h3 id={`${product.slug}-title`} itemProp="name" data-tooltip={product.title} className="text-xl font-black text-slate-950 sm:text-2xl"><Link href={product.productHref} className="transition-colors hover:text-violet-700">{product.title}</Link></h3>
+            <p id={`${product.slug}-description`} itemProp="description" data-tooltip={product.subtitle} className="mt-2 text-xs font-semibold leading-6 text-slate-500 sm:mt-3 sm:text-sm sm:leading-7">{product.subtitle}</p>
+          </div>
+
+          <div className="mt-auto pt-5 sm:pt-6">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <ParticipantStack participants={product.participants} total={product.participantCount} />
+
+              <div className="grid w-full flex-1 grid-cols-3 gap-0">
+                <Metric label="رشد" value={product.growth} positive />
+                <Metric label="نظر" value={String(product.comments)} icon={MessageCircle} />
+                <Metric label="حمایت" value={product.votes} icon={ThumbsUp} />
+              </div>
+            </div>
+
+            <Link href={product.productHref} aria-label={`مشاهده محصول ${product.title}`} title={`مشاهده محصول ${product.title}`} itemProp="url" className="group/cta mt-5 flex h-12 w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-l from-violet-700 to-violet-500 text-sm font-black text-white shadow-lg shadow-violet-600/25 ring-1 ring-white/15 transition-[box-shadow,transform] duration-300 ease-out hover:shadow-xl hover:shadow-violet-600/35 active:scale-[0.98]">
+              <span className="relative">مشاهده محصول</span>
+              <ChevronLeft className="h-5 w-5 transform-gpu will-change-transform transition-transform duration-300 ease-out group-hover/cta:-translate-x-1.5" />
+            </Link>
+          </div>
+        </div>
       </article>
     );
   }
 
   return (
-    <article dir="rtl" itemScope itemType="https://schema.org/Product" aria-labelledby={`${product.slug}-title`} aria-describedby={`${product.slug}-description`} className={cn("group relative flex h-full flex-col overflow-hidden rounded-[22px] bg-white shadow-[0_14px_40px_rgba(15,23,42,0.055)] ring-1 ring-slate-100 transition-all duration-500 ease-out xl:hover:-translate-y-1 xl:hover:shadow-[0_24px_60px_rgba(124,58,237,0.16)] xl:hover:ring-violet-200 sm:rounded-[26px]", isCompact ? "p-3 sm:p-4" : "p-3 sm:p-4")}>
-      <meta itemProp="name" content={product.title} /><meta itemProp="description" content={product.subtitle} /><meta itemProp="category" content={product.category} /><meta itemProp="url" content={product.productHref} />{product.imageSrc ? <meta itemProp="image" content={product.imageSrc} /> : null}
-      <Link href={product.productHref} aria-label={`مشاهده محصول ${product.title}`} className={cn("relative block overflow-hidden rounded-[22px] transition-transform duration-500 group-hover:scale-[1.02]", isCompact ? "h-36 sm:h-40 lg:h-36 xl:h-44" : "h-32 sm:h-36 xl:h-40")}><ProductVisual type={product.visual} imageSrc={product.imageSrc} imageAlt={product.imageAlt} title={product.title} />{product.badge && <span className={cn("absolute left-3 top-3 rounded-full px-3 py-1.5 text-[10px] font-black", product.badgeTone === "green" && "bg-emerald-50 text-emerald-600", product.badgeTone === "orange" && "bg-orange-50 text-orange-600", product.badgeTone === "blue" && "bg-sky-50 text-blue-600", product.badgeTone === "purple" && "bg-white text-violet-600")}>{product.badge}</span>}</Link>
-      <div className="flex flex-1 flex-col px-1 pb-1 pt-3 text-center sm:px-2 sm:pt-4"><div><div className="mx-auto inline-flex max-w-full items-center gap-1.5 truncate rounded-full bg-slate-50 px-3 py-1.5 text-[10px] font-bold text-slate-500 ring-1 ring-slate-100">{product.category}<CategoryIcon className="h-3.5 w-3.5 text-violet-500" /></div><div className={cn("flex items-center justify-center gap-3", isCompact ? "mt-4" : "mt-4")}><span className={cn("flex items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-violet-700 to-violet-600 text-white shadow-lg shadow-violet-500/25", isCompact ? "h-10 w-10" : "h-10 w-10")}><ProductIcon product={product} size={46} className="h-[118%] w-[118%] scale-[1.06]" /></span><h3 id={`${product.slug}-title`} itemProp="name" data-tooltip={product.title} className={cn("font-black text-slate-950", isCompact ? "text-base sm:text-[18px]" : "text-base sm:text-lg")}><Link href={product.productHref} className="transition-colors hover:text-violet-700">{product.title}</Link></h3></div><p id={`${product.slug}-description`} itemProp="description" data-tooltip={product.subtitle} className={cn("mx-auto font-semibold leading-7 text-slate-500", isCompact ? "mt-2 min-h-[50px] max-w-[260px] text-[11px] sm:mt-3 sm:min-h-[56px] sm:text-[12px] lg:min-h-[50px] xl:min-h-[56px]" : "mt-2 min-h-[46px] max-w-[230px] text-[11px] sm:mt-3 sm:min-h-[52px] sm:text-xs")}>{product.subtitle}</p></div><div className={cn("mt-auto -mx-2 grid grid-cols-3 gap-0 border-t border-slate-50 px-1 pt-4", isCompact ? "pt-4 xl:pt-5" : "pt-4")}><Metric label="رشد" value={product.growth} positive /><Metric label="نظر" value={String(product.comments)} icon={MessageCircle} /><Metric label="حمایت" value={product.votes} icon={ThumbsUp} /></div><Link href={product.productHref} aria-label={`مشاهده محصول ${product.title}`} title={`مشاهده محصول ${product.title}`} itemProp="url" className="group/cta mt-4 flex h-11 w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-l from-violet-700 to-violet-500 text-xs font-black text-white shadow-lg shadow-violet-600/25 ring-1 ring-white/15 transition-[box-shadow,transform] duration-300 ease-out active:scale-[0.98] sm:h-12 sm:text-sm lg:hidden"><span className="relative">مشاهده محصول</span><ChevronLeft className="relative h-5 w-5 transform-gpu transition-transform duration-300 ease-out group-hover/cta:-translate-x-1.5" /></Link></div>
-      <Link href={product.productHref} aria-label={`مشاهده محصول ${product.title}`} title={`مشاهده محصول ${product.title}`} itemProp="url" className="group/cta pointer-events-none absolute bottom-6 left-1/2 z-30 hidden h-12 w-[78%] lg:flex -translate-x-1/2 cursor-pointer items-center justify-center gap-2 overflow-hidden whitespace-nowrap rounded-2xl bg-gradient-to-l from-violet-700 to-violet-500 px-5 text-sm font-black text-white opacity-0 shadow-lg shadow-violet-600/25 ring-1 ring-white/15 [clip-path:inset(0_50%_0_50%_round_1rem)] will-change-[clip-path,opacity] transition-[clip-path,opacity,box-shadow] duration-300 ease-out group-hover:pointer-events-auto group-hover:opacity-100 group-hover:[clip-path:inset(0_0%_0_0%_round_1rem)] hover:shadow-xl hover:shadow-violet-600/35 active:scale-[0.98]"><span className="relative">مشاهده محصول</span><ChevronLeft className="relative h-5 w-5 transform-gpu will-change-transform transition-transform duration-300 ease-out group-hover/cta:-translate-x-1.5" /></Link>
+    <article
+      dir="rtl"
+      itemScope
+      itemType="https://schema.org/Product"
+      aria-labelledby={`${product.slug}-title`}
+      aria-describedby={`${product.slug}-description`}
+      className={cn(
+        "group relative flex h-full flex-col overflow-hidden rounded-[22px] bg-white shadow-[0_14px_40px_rgba(15,23,42,0.055)] ring-1 ring-slate-100 transition-all duration-500 ease-out xl:hover:-translate-y-1 xl:hover:shadow-[0_24px_60px_rgba(124,58,237,0.16)] xl:hover:ring-violet-200 sm:rounded-[26px]",
+        isCompact ? "p-3 sm:p-4" : "p-3 sm:p-4"
+      )}
+    >
+      <meta itemProp="name" content={product.title} />
+      <meta itemProp="description" content={product.subtitle} />
+      <meta itemProp="category" content={product.category} />
+      <meta itemProp="url" content={product.productHref} />
+      {product.imageSrc ? <meta itemProp="image" content={product.imageSrc} /> : null}
+      <Link href={product.productHref} aria-label={`مشاهده محصول ${product.title}`} className={cn("relative block overflow-hidden rounded-[22px] transition-transform duration-500 group-hover:scale-[1.02]", isCompact ? "h-36 sm:h-40 lg:h-36 xl:h-44" : "h-32 sm:h-36 xl:h-40")}>
+        <ProductVisual type={product.visual} imageSrc={product.imageSrc} imageAlt={product.imageAlt} title={product.title} />
+        {product.badge && (
+          <span
+            className={cn(
+              "absolute left-3 top-3 rounded-full px-3 py-1.5 text-[10px] font-black",
+              product.badgeTone === "green" && "bg-emerald-50 text-emerald-600",
+              product.badgeTone === "orange" && "bg-orange-50 text-orange-600",
+              product.badgeTone === "blue" && "bg-sky-50 text-blue-600",
+              product.badgeTone === "purple" && "bg-white text-violet-600"
+            )}
+          >
+            {product.badge}
+          </span>
+        )}
+      </Link>
+
+      <div className="flex flex-1 flex-col px-1 pb-1 pt-3 text-center sm:px-2 sm:pt-4">
+        <div>
+          <div className="mx-auto inline-flex max-w-full items-center gap-1.5 truncate rounded-full bg-slate-50 px-3 py-1.5 text-[10px] font-bold text-slate-500 ring-1 ring-slate-100">
+            {product.category}
+            <CategoryIcon className="h-3.5 w-3.5 text-violet-500" />
+          </div>
+
+          <div className={cn("flex items-center justify-center gap-3", isCompact ? "mt-4" : "mt-4")}>
+            <span
+              className={cn(
+                "flex items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-violet-700 to-violet-600 text-white shadow-lg shadow-violet-500/25",
+                isCompact ? "h-10 w-10" : "h-10 w-10"
+              )}
+            >
+              <ProductIcon product={product} size={46} className="h-[118%] w-[118%] scale-[1.06]" />
+            </span>
+            <h3 id={`${product.slug}-title`} itemProp="name" data-tooltip={product.title} className={cn("font-black text-slate-950", isCompact ? "text-base sm:text-[18px]" : "text-base sm:text-lg")}><Link href={product.productHref} className="transition-colors hover:text-violet-700">{product.title}</Link></h3>
+          </div>
+
+          <p
+            id={`${product.slug}-description`}
+            itemProp="description"
+            data-tooltip={product.subtitle}
+            className={cn(
+              "mx-auto font-semibold leading-7 text-slate-500",
+              isCompact ? "mt-2 min-h-[50px] max-w-[260px] text-[11px] sm:mt-3 sm:min-h-[56px] sm:text-[12px] lg:min-h-[50px] xl:min-h-[56px]" : "mt-2 min-h-[46px] max-w-[230px] text-[11px] sm:mt-3 sm:min-h-[52px] sm:text-xs"
+            )}
+          >
+            {product.subtitle}
+          </p>
+        </div>
+
+        <div className={cn("mt-auto -mx-2 grid grid-cols-3 gap-0 border-t border-slate-50 px-1 pt-4", isCompact ? "pt-4 xl:pt-5" : "pt-4")}>
+          <Metric label="رشد" value={product.growth} positive />
+          <Metric label="نظر" value={String(product.comments)} icon={MessageCircle} />
+          <Metric label="حمایت" value={product.votes} icon={ThumbsUp} />
+        </div>
+
+        <Link
+          href={product.productHref}
+          aria-label={`مشاهده محصول ${product.title}`}
+          title={`مشاهده محصول ${product.title}`}
+          itemProp="url"
+          className="group/cta mt-4 flex h-11 w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-l from-violet-700 to-violet-500 text-xs font-black text-white shadow-lg shadow-violet-600/25 ring-1 ring-white/15 transition-[box-shadow,transform] duration-300 ease-out active:scale-[0.98] sm:h-12 sm:text-sm lg:hidden"
+        >
+          <span className="relative">مشاهده محصول</span>
+          <ChevronLeft className="relative h-5 w-5 transform-gpu transition-transform duration-300 ease-out group-hover/cta:-translate-x-1.5" />
+        </Link>
+      </div>
+
+        <Link
+          href={product.productHref}
+          aria-label={`مشاهده محصول ${product.title}`}
+          title={`مشاهده محصول ${product.title}`}
+          itemProp="url"
+          className="group/cta pointer-events-none absolute bottom-6 left-1/2 z-30 hidden h-12 w-[78%] lg:flex -translate-x-1/2 cursor-pointer items-center justify-center gap-2 overflow-hidden whitespace-nowrap rounded-2xl bg-gradient-to-l from-violet-700 to-violet-500 px-5 text-sm font-black text-white opacity-0 shadow-lg shadow-violet-600/25 ring-1 ring-white/15 [clip-path:inset(0_50%_0_50%_round_1rem)] will-change-[clip-path,opacity] transition-[clip-path,opacity,box-shadow] duration-300 ease-out group-hover:pointer-events-auto group-hover:opacity-100 group-hover:[clip-path:inset(0_0%_0_0%_round_1rem)] hover:shadow-xl hover:shadow-violet-600/35 active:scale-[0.98]"
+        >
+          <span className="relative">مشاهده محصول</span>
+          <ChevronLeft className="relative h-5 w-5 transform-gpu will-change-transform transition-transform duration-300 ease-out group-hover/cta:-translate-x-1.5" />
+        </Link>
     </article>
   );
 }
 
-function HoverFullText({ text, className }: { text: string; className?: string; tooltipClassName?: string }) { return <span className={cn("block truncate", className)}>{text}</span>; }
+
+function HoverFullText({
+  text,
+  className,
+}: {
+  text: string;
+  className?: string;
+  tooltipClassName?: string;
+}) {
+  return <span className={cn("block truncate", className)}>{text}</span>;
+}
 
 function LeadersCard({ products }: { products: Product[] }) {
   const items = products.slice(0, 5);
   if (!items.length) return null;
-  const colors = ["from-violet-600 to-fuchsia-600", "from-purple-700 to-violet-600", "from-emerald-500 to-green-600", "from-indigo-600 to-violet-700", "from-blue-600 to-indigo-600"];
-  const medals = ["bg-amber-400 text-amber-950", "bg-slate-100 text-slate-500", "bg-orange-200 text-orange-600", "bg-violet-100 text-violet-500", "bg-slate-100 text-slate-500"];
-  return <aside dir="rtl" aria-labelledby="products-leaders-title" className="rounded-[24px] bg-white p-4 shadow-[0_18px_50px_rgba(15,23,42,0.07)] ring-1 ring-slate-100 sm:rounded-[30px] sm:p-5 lg:sticky lg:top-24"><div className="mb-5 flex flex-wrap items-center justify-between gap-3 sm:mb-6"><h3 id="products-leaders-title" className="text-base font-black text-slate-950 sm:text-lg">محصولات برتر</h3><span className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-orange-50 px-3 py-2 text-xs font-black text-orange-500 ring-1 ring-orange-100 transition-all duration-300 hover:-translate-y-0.5 hover:bg-orange-100 hover:shadow-lg hover:shadow-orange-500/10">زنده<BarChart3 className="h-4 w-4 transition-transform duration-200 group-hover/tab:scale-110" /></span></div><div className="space-y-3 sm:space-y-4">{items.map((item,index)=><Link key={item.slug} href={item.productHref} dir="ltr" className={cn("group/leader relative grid cursor-pointer grid-cols-[minmax(0,1fr)_44px_28px] items-center gap-2 rounded-2xl px-2 py-2.5 transition-all duration-300 ease-out hover:-translate-y-0.5 hover:bg-white hover:shadow-[0_16px_40px_rgba(124,58,237,0.12)] hover:ring-1 hover:ring-violet-100 sm:grid-cols-[minmax(0,1fr)_48px_30px]",index===0&&"bg-amber-50 ring-1 ring-amber-200 hover:bg-amber-50 hover:ring-amber-300")}><div dir="rtl" className="min-w-0 text-right"><HoverFullText text={item.title} className="text-sm font-black text-slate-950 sm:text-[15px]"/><HoverFullText text={item.category} className="mt-1 text-[10px] font-bold text-slate-500 sm:text-[11px]"/></div><div className={cn("flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[16px] bg-gradient-to-br text-white shadow-lg transition-all duration-300 group-hover/leader:scale-105 group-hover/leader:shadow-xl sm:h-11 sm:w-11 sm:rounded-[18px]",colors[index]??colors[0])}><ProductIcon product={item} size={48} className="h-[118%] w-[118%] scale-[1.06] transition-transform duration-300 group-hover/leader:-translate-y-0.5 group-hover/leader:scale-110"/></div><span className={cn("flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-black transition-transform duration-300 group-hover/leader:scale-110 sm:h-[30px] sm:w-[30px]",medals[index]??medals[4])}>{index+1}</span></Link>)}</div><Link href="/products?sort=top" aria-label="مشاهده همه محصولات برتر" title="مشاهده همه محصولات برتر" className="group/all mt-6 flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-violet-300 text-sm font-black text-violet-700 transition-all duration-300 hover:-translate-y-0.5 hover:border-violet-500 hover:bg-violet-50 hover:shadow-lg hover:shadow-violet-500/15 active:scale-[0.98]">مشاهده همه برترین‌ها<ChevronLeft className="h-4 w-4 transition-transform duration-300 group-hover/all:-translate-x-1"/></Link></aside>;
+
+  const colors = [
+    "from-violet-600 to-fuchsia-600",
+    "from-purple-700 to-violet-600",
+    "from-emerald-500 to-green-600",
+    "from-indigo-600 to-violet-700",
+    "from-blue-600 to-indigo-600",
+  ];
+  const medals = [
+    "bg-amber-400 text-amber-950",
+    "bg-slate-100 text-slate-500",
+    "bg-orange-200 text-orange-600",
+    "bg-violet-100 text-violet-500",
+    "bg-slate-100 text-slate-500",
+  ];
+
+  return (
+    <aside dir="rtl" aria-labelledby="products-leaders-title" className="rounded-[24px] bg-white p-4 shadow-[0_18px_50px_rgba(15,23,42,0.07)] ring-1 ring-slate-100 sm:rounded-[30px] sm:p-5 lg:sticky lg:top-24">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3 sm:mb-6">
+        <h3 id="products-leaders-title" className="text-base font-black text-slate-950 sm:text-lg">محصولات برتر</h3>
+        <span className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-orange-50 px-3 py-2 text-xs font-black text-orange-500 ring-1 ring-orange-100 transition-all duration-300 hover:-translate-y-0.5 hover:bg-orange-100 hover:shadow-lg hover:shadow-orange-500/10">
+          زنده
+          <BarChart3 className="h-4 w-4 transition-transform duration-200 group-hover/tab:scale-110" />
+        </span>
+      </div>
+
+      <div className="space-y-3 sm:space-y-4">
+        {items.map((item, index) => (
+          <Link
+            key={item.slug}
+            href={item.productHref}
+            dir="ltr"
+            className={cn(
+              "group/leader relative grid cursor-pointer grid-cols-[minmax(0,1fr)_44px_28px] items-center gap-2 rounded-2xl px-2 py-2.5 transition-all duration-300 ease-out hover:-translate-y-0.5 hover:bg-white hover:shadow-[0_16px_40px_rgba(124,58,237,0.12)] hover:ring-1 hover:ring-violet-100 sm:grid-cols-[minmax(0,1fr)_48px_30px]",
+              index === 0 && "bg-amber-50 ring-1 ring-amber-200 hover:bg-amber-50 hover:ring-amber-300"
+            )}
+          >
+            <div dir="rtl" className="min-w-0 text-right">
+              <HoverFullText text={item.title} className="text-sm font-black text-slate-950 sm:text-[15px]" />
+              <HoverFullText text={item.category} className="mt-1 text-[10px] font-bold text-slate-500 sm:text-[11px]" />
+            </div>
+
+            <div
+              className={cn(
+                "flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[16px] bg-gradient-to-br text-white shadow-lg transition-all duration-300 group-hover/leader:scale-105 group-hover/leader:shadow-xl sm:h-11 sm:w-11 sm:rounded-[18px]",
+                colors[index] ?? colors[0]
+              )}
+            >
+              <ProductIcon product={item} size={48} className="h-[118%] w-[118%] scale-[1.06] transition-transform duration-300 group-hover/leader:-translate-y-0.5 group-hover/leader:scale-110" />
+            </div>
+
+            <span className={cn("flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-black transition-transform duration-300 group-hover/leader:scale-110 sm:h-[30px] sm:w-[30px]", medals[index] ?? medals[4])}>
+              {index + 1}
+            </span>
+          </Link>
+        ))}
+      </div>
+
+      <Link href="/products?sort=top" aria-label="مشاهده همه محصولات برتر" title="مشاهده همه محصولات برتر" className="group/all mt-6 flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-violet-300 text-sm font-black text-violet-700 transition-all duration-300 hover:-translate-y-0.5 hover:border-violet-500 hover:bg-violet-50 hover:shadow-lg hover:shadow-violet-500/15 active:scale-[0.98]">
+        مشاهده همه برترین‌ها
+        <ChevronLeft className="h-4 w-4 transition-transform duration-300 group-hover/all:-translate-x-1" />
+      </Link>
+    </aside>
+  );
 }
 
-function HeaderBlock({ activeTab, onSelect, mobileContentBeforeFilters }: { activeTab: string; onSelect: (label: string) => void; mobileContentBeforeFilters?: React.ReactNode }) {
-  return <><header className="text-center"><h2 id={SECTION_TITLE_ID} className="inline-flex max-w-full items-center justify-center gap-2 text-center text-[22px] font-black leading-tight text-slate-950 sm:text-2xl md:text-3xl"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-amber-50 text-amber-400 shadow-sm ring-1 ring-amber-100 sm:h-10 sm:w-10"><Star className="h-5 w-5 fill-current sm:h-6 sm:w-6" /></span>تازه‌های رواج</h2><p id={SECTION_DESCRIPTION_ID} className="mx-auto mt-3 max-w-xl text-xs font-semibold leading-6 text-slate-500 sm:text-sm">تازه‌ترین محصول‌های منتشرشده در رواج که بیشترین شانس دیده‌شدن و رشد را دارند</p></header>{mobileContentBeforeFilters?<div className="mt-6 lg:hidden">{mobileContentBeforeFilters}</div>:null}<div className="mx-auto mt-5 max-w-full sm:mt-7"><nav aria-label="دسته‌بندی محصولات پیشنهادی" className="mx-auto flex max-w-full flex-nowrap items-center justify-start gap-2 overflow-x-auto overflow-y-hidden scroll-smooth rounded-[26px] px-5 pb-4 pt-3 snap-x snap-mandatory scroll-px-5 [scrollbar-color:#7c3aed_#ede9fe] [scrollbar-width:thin] sm:flex-wrap sm:justify-center sm:gap-3 sm:overflow-visible sm:rounded-none sm:px-0 sm:py-0 [&::-webkit-scrollbar]:h-2 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-violet-100/90 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-violet-600 [&::-webkit-scrollbar-thumb:hover]:bg-violet-700">{tabs.map(tab=>{const Icon=tab.icon;const isActive=tab.label===activeTab;return <button key={tab.label} type="button" onClick={()=>onSelect(tab.label)} aria-pressed={isActive} className={cn("group/tab flex h-10 shrink-0 snap-start cursor-pointer items-center gap-2 rounded-2xl px-4 text-xs font-black shadow-sm ring-1 transition-all duration-300 hover:shadow-lg active:scale-[0.97] sm:h-11 sm:px-5 sm:hover:-translate-y-0.5",isActive?"bg-gradient-to-l from-violet-700 to-violet-500 text-white shadow-violet-500/25 ring-violet-500":"bg-white text-slate-500 ring-slate-100 hover:text-violet-700")}>{tab.label}<Icon className="h-4 w-4 transform-gpu will-change-transform transition-transform duration-200 ease-out group-hover/tab:scale-110 group-active/tab:scale-95 sm:group-hover/tab:-translate-y-0.5"/></button>})}</nav></div></>;
+function HeaderBlock({
+  activeTab,
+  onSelect,
+  mobileContentBeforeFilters,
+}: {
+  activeTab: string;
+  onSelect: (label: string) => void;
+  mobileContentBeforeFilters?: React.ReactNode;
+}) {
+  return (
+    <>
+      <header className="text-center">
+        <h2 id={SECTION_TITLE_ID} className="inline-flex max-w-full items-center justify-center gap-2 text-center text-[22px] font-black leading-tight text-slate-950 sm:text-2xl md:text-3xl">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-amber-50 text-amber-400 shadow-sm ring-1 ring-amber-100 sm:h-10 sm:w-10"><Star className="h-5 w-5 fill-current sm:h-6 sm:w-6" /></span>
+          تازه‌های رواج
+        </h2>
+        <p id={SECTION_DESCRIPTION_ID} className="mx-auto mt-3 max-w-xl text-xs font-semibold leading-6 text-slate-500 sm:text-sm">
+          تازه‌ترین محصول‌های منتشرشده در رواج که بیشترین شانس دیده‌شدن و رشد را دارند
+        </p>
+      </header>
+
+      {mobileContentBeforeFilters ? (
+        <div className="mt-6 lg:hidden">{mobileContentBeforeFilters}</div>
+      ) : null}
+
+      <div className="mx-auto mt-5 max-w-full sm:mt-7">
+        <nav aria-label="دسته‌بندی محصولات پیشنهادی" className="mx-auto flex max-w-full flex-nowrap items-center justify-start gap-2 overflow-x-auto overflow-y-hidden scroll-smooth rounded-[26px] px-5 pb-4 pt-3 snap-x snap-mandatory scroll-px-5 [scrollbar-color:#7c3aed_#ede9fe] [scrollbar-width:thin] sm:flex-wrap sm:justify-center sm:gap-3 sm:overflow-visible sm:rounded-none sm:px-0 sm:py-0 [&::-webkit-scrollbar]:h-2 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-violet-100/90 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-violet-600 [&::-webkit-scrollbar-thumb:hover]:bg-violet-700">
+          {tabs.map((tab) => {
+            const Icon = tab.icon;
+            const isActive = tab.label === activeTab;
+            return (
+              <button
+                key={tab.label}
+                type="button"
+                onClick={() => onSelect(tab.label)}
+                aria-pressed={isActive}
+                className={cn(
+                  "group/tab flex h-10 shrink-0 snap-start cursor-pointer items-center gap-2 rounded-2xl px-4 text-xs font-black shadow-sm ring-1 transition-all duration-300 hover:shadow-lg active:scale-[0.97] sm:h-11 sm:px-5 sm:hover:-translate-y-0.5",
+                  isActive
+                    ? "bg-gradient-to-l from-violet-700 to-violet-500 text-white shadow-violet-500/25 ring-violet-500"
+                    : "bg-white text-slate-500 ring-slate-100 hover:text-violet-700"
+                )}
+              >
+                {tab.label}
+                <Icon className="h-4 w-4 transform-gpu will-change-transform transition-transform duration-200 ease-out group-hover/tab:scale-110 group-active/tab:scale-95 sm:group-hover/tab:-translate-y-0.5" />
+              </button>
+            );
+          })}
+        </nav>
+      </div>
+    </>
+  );
 }
 
-type ApiProduct = { slug:string; name:string; tagline:string; description:string; kind?:string; status?:string; category:string; cover:string; icon:string; supportCount?:number; voteCount?:number; discussionCount?:number; followerCount?:number; growthRank?:number; growthScore?:number; growthPercent?:number; participants?:ProductParticipant[]; participantCount?:number; rank?:number; tags?:string[]; badges?:string[]; isLandingFeatured?:boolean };
-const SLOT_ORDER=["taskino","fitness","lesson","codesnap","smartbox","landino","factorino"] as const;
-const VISUAL_ORDER:Product["visual"][]=["taskino","fitness","lesson","code","box","landing","invoice"];
-const TAB_ICON:Record<string,React.ElementType>={"اپلیکیشن":MonitorSmartphone,"محصول فیزیکی":Package,"وبسایت":AppWindow,"ابزار":PenTool};
-function compactCount(value?:number){const n=Number(value??0);if(!Number.isFinite(n)||n<=0)return"0";return n.toLocaleString("fa-IR");}
-function tabForRealProduct(product:Pick<ApiProduct,"kind"|"category">){const kind=(product.kind||"").toLowerCase();const category=product.category||"";if(["physical","hardware"].some(x=>kind.includes(x))||category.includes("فیزیکی")||category.includes("سخت‌افزار"))return"محصول فیزیکی";if(["app","mobile","application"].some(x=>kind.includes(x))||category.includes("اپلیکیشن")||category.includes("موبایل"))return"اپلیکیشن";if(["tool","digital"].some(x=>kind.includes(x))||category.includes("ابزار")||category.includes("دیجیتال"))return"ابزار";return"وبسایت";}
-function normalizedLabel(value:string){return value.replace(/[ي]/g,"ی").replace(/[ك]/g,"ک").replace(/‌/g," ").replace(/\s+/g," ").trim().toLowerCase();}
-function landingBadgeFromProduct(real:ApiProduct):{badge?:string;badgeTone?:Product["badgeTone"];isLandingFeatured:boolean}{const labels=[...(real.tags??[]),...(real.badges??[])].map(normalizedLabel);const hasTrend=labels.some(item=>["ترند","trend"].includes(item));const hasSelected=labels.some(item=>["منتخب امروز","selected today","selected_today"].includes(item));if(hasTrend)return{badge:"ترند",badgeTone:"purple",isLandingFeatured:true};if(hasSelected)return{badge:"منتخب امروز",badgeTone:"orange",isLandingFeatured:true};return{isLandingFeatured:Boolean(real.isLandingFeatured)};}
-function mergeRealProduct(slot:Product,real:ApiProduct,index:number):Product{const tab=tabForRealProduct(real);const Icon=TAB_ICON[tab]??slot.icon;const supportCount=Number(real.supportCount??0);const discussionCount=Number(real.discussionCount??0);const growthPercent=Number.isFinite(Number(real.growthPercent))?Math.round(Number(real.growthPercent)):0;const growth=growthPercent>0?`+${Math.max(0,Math.min(100,growthPercent))}%`:"—";const landingBadge=landingBadgeFromProduct(real);return{...slot,slug:real.slug,title:real.name,subtitle:real.tagline||real.description||"بدون توضیح",category:real.category||tab,categoryIcon:Icon,icon:Icon,iconSrc:real.icon||undefined,iconAlt:real.icon?`آیکون ${real.name}`:undefined,imageSrc:real.cover||undefined,imageAlt:real.name,productHref:`/products/${encodeURIComponent(real.slug)}`,votes:compactCount(supportCount),comments:Number.isFinite(discussionCount)?discussionCount:0,growth,participants:real.participants??[],participantCount:Number(real.participantCount??real.participants?.length??0),badge:landingBadge.badge,badgeTone:landingBadge.badgeTone,isLandingFeatured:landingBadge.isLandingFeatured,visual:VISUAL_ORDER[index%VISUAL_ORDER.length]};}
+// محصول‌های واقعی از /api/products مستقیماً روی لندینگ می‌آیند؛ دیگر لازم نیست ۷ محصول داشته باشیم
+// و هیچ کارت نمونه‌ای به‌جای دیتای واقعی نمایش داده نمی‌شود.
+type ApiProduct = {
+  slug: string;
+  name: string;
+  tagline: string;
+  description: string;
+  kind?: string;
+  status?: string;
+  category: string;
+  cover: string;
+  icon: string;
+  supportCount?: number;
+  voteCount?: number;
+  discussionCount?: number;
+  followerCount?: number;
+  growthRank?: number;
+  growthScore?: number;
+  growthPercent?: number;
+  participants?: ProductParticipant[];
+  participantCount?: number;
+  rank?: number;
+  tags?: string[];
+  badges?: string[];
+  isLandingFeatured?: boolean;
+};
+const SLOT_ORDER = ["taskino", "fitness", "lesson", "codesnap", "smartbox", "landino", "factorino"] as const;
+const VISUAL_ORDER: Product["visual"][] = ["taskino", "fitness", "lesson", "code", "box", "landing", "invoice"];
+const TAB_ICON: Record<string, React.ElementType> = {
+  "اپلیکیشن": MonitorSmartphone,
+  "محصول فیزیکی": Package,
+  "وبسایت": AppWindow,
+  "ابزار": PenTool,
+};
 
-export default function RecommendedProductsSection(){
-  const[activeTab,setActiveTab]=useState("همه");const[realProducts,setRealProducts]=useState<ApiProduct[]>([]);
-  useEffect(()=>{let active=true;const timer=window.setTimeout(()=>{fetch("/api/products").then(r=>r.json()).then(d=>{if(active&&Array.isArray(d.products))setRealProducts(d.products as ApiProduct[]);}).catch(()=>{});},300);return()=>{active=false;window.clearTimeout(timer);};},[]);
-  const rankedProducts=useMemo(()=>[...realProducts].sort((a,b)=>(Number(a.growthRank??999)-Number(b.growthRank??999))||(Number(b.growthScore??0)-Number(a.growthScore??0))||(Number(a.rank??999)-Number(b.rank??999))),[realProducts]);
-  const displayProducts=useMemo(()=>rankedProducts.slice(0,12).map((real,i)=>mergeRealProduct(products[SLOT_ORDER[i%SLOT_ORDER.length]],real,i)),[rankedProducts]);
-  const filtered=useMemo(()=>activeTab==="همه"?displayProducts:displayProducts.filter(p=>tabForRealProduct({kind:undefined,category:p.category})===activeTab||p.category===activeTab),[activeTab,displayProducts]);
-  const featuredIndex=displayProducts.findIndex(product=>product.isLandingFeatured);const featured=featuredIndex>=0?displayProducts[featuredIndex]:null;const restProducts=featured?displayProducts.filter((_,index)=>index!==featuredIndex):displayProducts;if(!displayProducts.length)return null;const compactProducts=featured?restProducts.slice(0,2):[];const regularProducts=featured?restProducts.slice(2):restProducts;
-  return <section id="recommended-products" dir="rtl" aria-labelledby={SECTION_TITLE_ID} aria-describedby={SECTION_DESCRIPTION_ID} className="bg-transparent px-3 py-6 text-slate-900 sm:px-5 sm:py-8 lg:px-6 2xl:px-8"><div className="mx-auto w-full max-w-[1720px]"><div className="grid grid-cols-1 gap-5 sm:gap-6 lg:grid-cols-[300px_minmax(0,1fr)] lg:items-start 2xl:grid-cols-[340px_minmax(0,1fr)]"><div className="hidden h-fit lg:sticky lg:top-24 lg:block lg:self-start"><LeadersCard products={displayProducts}/></div><div><HeaderBlock activeTab={activeTab} onSelect={setActiveTab} mobileContentBeforeFilters={<LeadersCard products={displayProducts}/>}/>{activeTab==="همه"?<div className="mt-6 space-y-4 sm:mt-8 sm:space-y-5">{featured?<div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:auto-rows-fr xl:grid-cols-[repeat(14,minmax(0,1fr))] 2xl:gap-5"><div className="md:col-span-2 xl:col-span-6"><ProductCard product={featured} variant="featured"/></div>{compactProducts.map(p=><div key={p.slug} className="xl:col-span-4"><ProductCard product={p} variant="compact"/></div>)}</div>:null}{regularProducts.length?<div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:auto-rows-fr xl:grid-cols-4 2xl:gap-5">{regularProducts.map(p=><ProductCard key={p.slug} product={p} variant="regular"/>)}</div>:null}</div>:filtered.length>0?<div className="mt-6 grid grid-cols-1 gap-4 sm:mt-8 sm:grid-cols-2 lg:auto-rows-fr xl:grid-cols-3 2xl:gap-5">{filtered.map(p=><ProductCard key={p.slug} product={p} variant="regular"/>)}</div>:<div className="mt-8 rounded-[24px] border border-dashed border-violet-200 bg-white px-6 py-12 text-center"><p className="text-sm font-black text-slate-500">فعلاً محصولی در دستهٔ «{activeTab}» منتشر نشده است.</p><button type="button" onClick={()=>setActiveTab("همه")} className="mt-4 inline-flex h-10 items-center justify-center rounded-2xl bg-violet-700 px-5 text-xs font-black text-white transition hover:bg-violet-800">دیدن همه</button></div>}</div></div></div></section>;
+function compactCount(value?: number) {
+  const n = Number(value ?? 0);
+  if (!Number.isFinite(n) || n <= 0) return "0";
+  return n.toLocaleString("fa-IR");
+}
+
+function tabForRealProduct(product: Pick<ApiProduct, "kind" | "category">) {
+  const kind = (product.kind || "").toLowerCase();
+  const category = product.category || "";
+  if (["physical", "hardware"].some((x) => kind.includes(x)) || category.includes("فیزیکی") || category.includes("سخت‌افزار")) return "محصول فیزیکی";
+  if (["app", "mobile", "application"].some((x) => kind.includes(x)) || category.includes("اپلیکیشن") || category.includes("موبایل")) return "اپلیکیشن";
+  if (["tool", "digital"].some((x) => kind.includes(x)) || category.includes("ابزار") || category.includes("دیجیتال")) return "ابزار";
+  return "وبسایت";
+}
+
+function normalizedLabel(value: string) {
+  return value.replace(/[ي]/g, "ی").replace(/[ك]/g, "ک").replace(/‌/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
+}
+
+function landingBadgeFromProduct(real: ApiProduct): { badge?: string; badgeTone?: Product["badgeTone"]; isLandingFeatured: boolean } {
+  const labels = [...(real.tags ?? []), ...(real.badges ?? [])].map(normalizedLabel);
+  const hasTrend = labels.some((item) => ["ترند", "trend"].includes(item));
+  const hasSelected = labels.some((item) => ["منتخب امروز", "selected today", "selected_today"].includes(item));
+  if (hasTrend) return { badge: "ترند", badgeTone: "purple", isLandingFeatured: true };
+  if (hasSelected) return { badge: "منتخب امروز", badgeTone: "orange", isLandingFeatured: true };
+  return { isLandingFeatured: Boolean(real.isLandingFeatured) };
+}
+
+function mergeRealProduct(slot: Product, real: ApiProduct, index: number): Product {
+  const tab = tabForRealProduct(real);
+  const Icon = TAB_ICON[tab] ?? slot.icon;
+  const supportCount = Number(real.supportCount ?? 0);
+  const discussionCount = Number(real.discussionCount ?? 0);
+  const growthPercent = Number.isFinite(Number(real.growthPercent)) ? Math.round(Number(real.growthPercent)) : 0;
+  const growth = growthPercent > 0 ? `+${Math.max(0, Math.min(100, growthPercent))}%` : "—";
+  const landingBadge = landingBadgeFromProduct(real);
+
+  return {
+    ...slot,
+    slug: real.slug,
+    title: real.name,
+    subtitle: real.tagline || real.description || "بدون توضیح",
+    category: real.category || tab,
+    categoryIcon: Icon,
+    icon: Icon,
+    iconSrc: real.icon || undefined,
+    iconAlt: real.icon ? `آیکون ${real.name}` : undefined,
+    imageSrc: real.cover || undefined,
+    imageAlt: real.name,
+    productHref: `/products/${encodeURIComponent(real.slug)}`,
+    votes: compactCount(supportCount),
+    comments: Number.isFinite(discussionCount) ? discussionCount : 0,
+    growth,
+    participants: real.participants ?? [],
+    participantCount: Number(real.participantCount ?? real.participants?.length ?? 0),
+    badge: landingBadge.badge,
+    badgeTone: landingBadge.badgeTone,
+    isLandingFeatured: landingBadge.isLandingFeatured,
+    visual: VISUAL_ORDER[index % VISUAL_ORDER.length],
+  };
+}
+
+export default function RecommendedProductsSection() {
+  const [activeTab, setActiveTab] = useState("همه");
+  const [realProducts, setRealProducts] = useState<ApiProduct[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/products", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d) => { if (active && Array.isArray(d.products)) setRealProducts(d.products as ApiProduct[]); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
+
+  const rankedProducts = useMemo(
+    () => [...realProducts].sort((a, b) => (Number(a.growthRank ?? 999) - Number(b.growthRank ?? 999)) || (Number(b.growthScore ?? 0) - Number(a.growthScore ?? 0)) || (Number(a.rank ?? 999) - Number(b.rank ?? 999))),
+    [realProducts],
+  );
+
+  const displayProducts = useMemo(
+    () => rankedProducts.slice(0, 12).map((real, i) => mergeRealProduct(products[SLOT_ORDER[i % SLOT_ORDER.length]], real, i)),
+    [rankedProducts],
+  );
+
+  const filtered = useMemo(
+    () => activeTab === "همه" ? displayProducts : displayProducts.filter((p) => tabForRealProduct({ kind: undefined, category: p.category }) === activeTab || p.category === activeTab),
+    [activeTab, displayProducts],
+  );
+
+  const featuredIndex = displayProducts.findIndex((product) => product.isLandingFeatured);
+  const featured = featuredIndex >= 0 ? displayProducts[featuredIndex] : null;
+  const restProducts = featured ? displayProducts.filter((_, index) => index !== featuredIndex) : displayProducts;
+  if (!displayProducts.length) return null;
+
+  const compactProducts = featured ? restProducts.slice(0, 2) : [];
+  const regularProducts = featured ? restProducts.slice(2) : restProducts;
+
+  return (
+    <section id="recommended-products" dir="rtl" aria-labelledby={SECTION_TITLE_ID} aria-describedby={SECTION_DESCRIPTION_ID} className="bg-transparent px-3 py-6 text-slate-900 sm:px-5 sm:py-8 lg:px-6 2xl:px-8">
+      <div className="mx-auto w-full max-w-[1720px]">
+        <div className="grid grid-cols-1 gap-5 sm:gap-6 lg:grid-cols-[300px_minmax(0,1fr)] lg:items-start 2xl:grid-cols-[340px_minmax(0,1fr)]">
+          <div className="hidden h-fit lg:sticky lg:top-24 lg:block lg:self-start">
+            <LeadersCard products={displayProducts} />
+          </div>
+
+          <div>
+            <HeaderBlock
+              activeTab={activeTab}
+              onSelect={setActiveTab}
+              mobileContentBeforeFilters={<LeadersCard products={displayProducts} />}
+            />
+
+            {activeTab === "همه" ? (
+              <div className="mt-6 space-y-4 sm:mt-8 sm:space-y-5">
+                {featured ? (
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:auto-rows-fr xl:grid-cols-[repeat(14,minmax(0,1fr))] 2xl:gap-5">
+                    <div className="md:col-span-2 xl:col-span-6">
+                      <ProductCard product={featured} variant="featured" />
+                    </div>
+
+                    {compactProducts.map((p) => (
+                      <div key={p.slug} className="xl:col-span-4">
+                        <ProductCard product={p} variant="compact" />
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+
+                {regularProducts.length ? (
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:auto-rows-fr xl:grid-cols-4 2xl:gap-5">
+                    {regularProducts.map((p) => (
+                      <ProductCard key={p.slug} product={p} variant="regular" />
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+            ) : filtered.length > 0 ? (
+              <div className="mt-6 grid grid-cols-1 gap-4 sm:mt-8 sm:grid-cols-2 lg:auto-rows-fr xl:grid-cols-3 2xl:gap-5">
+                {filtered.map((p) => (
+                  <ProductCard key={p.slug} product={p} variant="regular" />
+                ))}
+              </div>
+            ) : (
+              <div className="mt-8 rounded-[24px] border border-dashed border-violet-200 bg-white px-6 py-12 text-center">
+                <p className="text-sm font-black text-slate-500">فعلاً محصولی در دستهٔ «{activeTab}» منتشر نشده است.</p>
+                <button type="button" onClick={() => setActiveTab("همه")} className="mt-4 inline-flex h-10 items-center justify-center rounded-2xl bg-violet-700 px-5 text-xs font-black text-white transition hover:bg-violet-800">
+                  دیدن همه
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
 }
