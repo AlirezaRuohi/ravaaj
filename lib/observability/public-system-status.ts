@@ -44,20 +44,28 @@ type ProbeResult<T = unknown> = {
   value?: T;
 };
 
+type LiveStatusService = Omit<PublicStatusService, "history">;
+type LiveSystemStatus = Omit<PublicSystemStatus, "services" | "historyWindowHours"> & {
+  services: LiveStatusService[];
+};
+
 type SnapshotRow = {
-  bucketStart: Date;
-  checkedAt: Date;
+  bucketStart: string;
+  checkedAt: string;
   overallStatus: string;
   services: Prisma.JsonValue;
 };
 
-const SNAPSHOT_BUCKET_MS = 5 * 60_000;
 const HISTORY_INTERVAL_MS = 24 * 60 * 60_000;
 const HISTORY_SEGMENTS = 30;
 const HISTORY_WINDOW_HOURS = HISTORY_SEGMENTS * 24;
-const SUMMARY_FRESH_MS = 5 * 60_000;
+const LIVE_REVALIDATE_SECONDS = 5 * 60;
+const HISTORY_REVALIDATE_SECONDS = 60 * 60;
 const SERVICE_STATUSES = new Set<PublicServiceStatus>(["operational", "degraded", "outage", "maintenance"]);
-const OVERALL_STATUSES = new Set<PublicSystemStatus["status"]>(["operational", "degraded", "major_outage"]);
+
+function utcDayStart(value: Date) {
+  return new Date(Date.UTC(value.getUTCFullYear(), value.getUTCMonth(), value.getUTCDate()));
+}
 
 async function probe<T>(task: () => Promise<T>, timeoutMs: number): Promise<ProbeResult<T>> {
   const startedAt = Date.now();
@@ -116,10 +124,10 @@ function buildHistory(
   checkedAt: Date,
   snapshots: SnapshotRow[],
 ): PublicStatusHistoryPoint[] {
-  const currentIntervalStart = Math.floor(checkedAt.getTime() / HISTORY_INTERVAL_MS) * HISTORY_INTERVAL_MS;
+  const currentIntervalStart = utcDayStart(checkedAt).getTime();
   const firstIntervalStart = currentIntervalStart - ((HISTORY_SEGMENTS - 1) * HISTORY_INTERVAL_MS);
   const parsedSnapshots = snapshots.map((snapshot) => ({
-    at: snapshot.checkedAt.getTime(),
+    at: new Date(snapshot.checkedAt).getTime(),
     services: normalizeServiceMap(snapshot.services),
   }));
 
@@ -142,58 +150,6 @@ function buildHistory(
   });
 }
 
-async function readStatusSnapshots(checkedAt: Date): Promise<SnapshotRow[]> {
-  const since = new Date(checkedAt.getTime() - (HISTORY_WINDOW_HOURS * 60 * 60_000) - HISTORY_INTERVAL_MS);
-  try {
-    return await prisma.serviceStatusSnapshot.findMany({
-      where: { checkedAt: { gte: since } },
-      orderBy: { checkedAt: "asc" },
-      select: {
-        bucketStart: true,
-        checkedAt: true,
-        overallStatus: true,
-        services: true,
-      },
-    });
-  } catch {
-    // History is non-critical. During a rolling deploy the application may run
-    // briefly before the migration reaches the database; live status must still work.
-    return [];
-  }
-}
-
-async function recordStatusSnapshot(input: {
-  checkedAt: Date;
-  overallStatus: PublicSystemStatus["status"];
-  services: Array<Pick<PublicStatusService, "id" | "status">>;
-  responseTimeMs: number;
-}) {
-  const bucketStart = new Date(Math.floor(input.checkedAt.getTime() / SNAPSHOT_BUCKET_MS) * SNAPSHOT_BUCKET_MS);
-  const serviceMap = Object.fromEntries(input.services.map((service) => [service.id, service.status]));
-
-  try {
-    await prisma.serviceStatusSnapshot.upsert({
-      where: { bucketStart },
-      create: {
-        bucketStart,
-        checkedAt: input.checkedAt,
-        overallStatus: input.overallStatus,
-        services: serviceMap as Prisma.InputJsonValue,
-        responseTimeMs: input.responseTimeMs,
-      },
-      update: {
-        checkedAt: input.checkedAt,
-        overallStatus: input.overallStatus,
-        services: serviceMap as Prisma.InputJsonValue,
-        responseTimeMs: input.responseTimeMs,
-      },
-    });
-  } catch {
-    // Status telemetry is non-critical. The page must keep working during rolling
-    // migrations or a temporary persistence failure.
-  }
-}
-
 function overallCopy(status: PublicSystemStatus["status"]) {
   if (status === "operational") {
     return {
@@ -213,7 +169,7 @@ function overallCopy(status: PublicSystemStatus["status"]) {
   };
 }
 
-async function buildPublicSystemStatus(): Promise<PublicSystemStatus> {
+async function buildLiveSystemStatus(): Promise<LiveSystemStatus> {
   const startedAt = Date.now();
   const checkedAt = new Date();
   const production = process.env.NODE_ENV === "production";
@@ -249,8 +205,8 @@ async function buildPublicSystemStatus(): Promise<PublicSystemStatus> {
   const dbOk = database.ok;
   const redisOk = redisProbe.ok;
 
-  // Dependent probes are skipped when their core dependency is down. This keeps
-  // the monitoring endpoint from amplifying an outage or consuming avoidable quota.
+  // Dependent probes are skipped when their core dependency is down. This avoids
+  // turning a single outage into a burst of avoidable downstream requests.
   const [smsProvider, paymentRegistry, backgroundJobs] = await Promise.all([
     redisOk
       ? probe(async () => {
@@ -300,7 +256,7 @@ async function buildPublicSystemStatus(): Promise<PublicSystemStatus> {
   const backgroundIssueCount = backgroundJobs.ok ? Number(backgroundJobs.value ?? 0) : 1;
   const emailIsDisabled = emailProvider.ok && emailProvider.value === "disabled";
 
-  const servicesWithoutHistory: Array<Omit<PublicStatusService, "history">> = [
+  const services: LiveStatusService[] = [
     {
       id: "web",
       name: "وب‌سایت و API",
@@ -387,7 +343,7 @@ async function buildPublicSystemStatus(): Promise<PublicSystemStatus> {
     },
   ];
 
-  const coreServices = servicesWithoutHistory.filter((item) => item.status !== "maintenance");
+  const coreServices = services.filter((item) => item.status !== "maintenance");
   const outageCount = coreServices.filter((item) => item.status === "outage").length;
   const degradedCount = coreServices.filter((item) => item.status === "degraded").length;
   const overallStatus: PublicSystemStatus["status"] = outageCount >= 2 || !dbOk
@@ -396,20 +352,6 @@ async function buildPublicSystemStatus(): Promise<PublicSystemStatus> {
       ? "degraded"
       : "operational";
   const copy = overallCopy(overallStatus);
-  const responseTimeMs = Date.now() - startedAt;
-
-  await recordStatusSnapshot({
-    checkedAt,
-    overallStatus,
-    services: servicesWithoutHistory,
-    responseTimeMs,
-  });
-
-  const snapshots = await readStatusSnapshots(checkedAt);
-  const services: PublicStatusService[] = servicesWithoutHistory.map((service) => ({
-    ...service,
-    history: buildHistory(service.id, service.status, checkedAt, snapshots),
-  }));
 
   return {
     ok: overallStatus === "operational",
@@ -418,56 +360,134 @@ async function buildPublicSystemStatus(): Promise<PublicSystemStatus> {
     summary: copy.summary,
     services,
     checkedAt: checkedAt.toISOString(),
-    responseTimeMs,
+    responseTimeMs: Date.now() - startedAt,
+  };
+}
+
+const getCachedLiveSystemStatus = unstable_cache(
+  buildLiveSystemStatus,
+  ["public-system-live-v4"],
+  { revalidate: LIVE_REVALIDATE_SECONDS },
+);
+
+async function readStatusSnapshots(): Promise<SnapshotRow[]> {
+  const now = new Date();
+  const since = new Date(utcDayStart(now).getTime() - ((HISTORY_SEGMENTS - 1) * HISTORY_INTERVAL_MS));
+  try {
+    const rows = await prisma.serviceStatusSnapshot.findMany({
+      where: { checkedAt: { gte: since } },
+      orderBy: { checkedAt: "asc" },
+      select: {
+        bucketStart: true,
+        checkedAt: true,
+        overallStatus: true,
+        services: true,
+      },
+    });
+    return rows.map((row) => ({
+      bucketStart: row.bucketStart.toISOString(),
+      checkedAt: row.checkedAt.toISOString(),
+      overallStatus: row.overallStatus,
+      services: row.services,
+    }));
+  } catch {
+    // Historical telemetry must never take the public status page down.
+    return [];
+  }
+}
+
+const getCachedStatusSnapshots = unstable_cache(
+  readStatusSnapshots,
+  ["public-status-history-v4"],
+  { revalidate: HISTORY_REVALIDATE_SECONDS },
+);
+
+async function recordDailyStatusSnapshot(live: LiveSystemStatus) {
+  const checkedAt = new Date(live.checkedAt);
+  const bucketStart = utcDayStart(checkedAt);
+  const serviceMap = Object.fromEntries(live.services.map((service) => [service.id, service.status]));
+
+  await prisma.serviceStatusSnapshot.upsert({
+    where: { bucketStart },
+    create: {
+      bucketStart,
+      checkedAt,
+      overallStatus: live.status,
+      services: serviceMap as Prisma.InputJsonValue,
+      responseTimeMs: live.responseTimeMs,
+    },
+    update: {
+      checkedAt,
+      overallStatus: live.status,
+      services: serviceMap as Prisma.InputJsonValue,
+      responseTimeMs: live.responseTimeMs,
+    },
+  });
+}
+
+export async function prunePublicStatusSnapshots(now = new Date()) {
+  const keepFrom = new Date(utcDayStart(now).getTime() - ((HISTORY_SEGMENTS - 1) * HISTORY_INTERVAL_MS));
+
+  const [oldRows, recentRows] = await Promise.all([
+    prisma.serviceStatusSnapshot.deleteMany({ where: { checkedAt: { lt: keepFrom } } }),
+    prisma.serviceStatusSnapshot.findMany({
+      where: { checkedAt: { gte: keepFrom } },
+      orderBy: { checkedAt: "desc" },
+      select: { bucketStart: true, checkedAt: true },
+    }),
+  ]);
+
+  // Compact legacy five-minute buckets left by earlier versions. In steady state
+  // there is exactly one row per UTC day and at most 30 rows in this table.
+  const grouped = new Map<string, typeof recentRows>();
+  for (const row of recentRows) {
+    const dayKey = utcDayStart(row.checkedAt).toISOString();
+    const items = grouped.get(dayKey) ?? [];
+    items.push(row);
+    grouped.set(dayKey, items);
+  }
+
+  const duplicateBuckets: Date[] = [];
+  for (const rows of grouped.values()) {
+    const canonical = rows.find((row) => row.bucketStart.getTime() === utcDayStart(row.checkedAt).getTime()) ?? rows.at(0);
+    if (!canonical) continue;
+    for (const row of rows) {
+      if (row.bucketStart.getTime() !== canonical.bucketStart.getTime()) duplicateBuckets.push(row.bucketStart);
+    }
+  }
+
+  const duplicates = duplicateBuckets.length
+    ? await prisma.serviceStatusSnapshot.deleteMany({ where: { bucketStart: { in: duplicateBuckets } } })
+    : { count: 0 };
+
+  return oldRows.count + duplicates.count;
+}
+
+export async function capturePublicSystemStatus() {
+  const live = await buildLiveSystemStatus();
+  await recordDailyStatusSnapshot(live);
+  return live;
+}
+
+export async function getPublicSystemStatus(): Promise<PublicSystemStatus> {
+  const [live, snapshots] = await Promise.all([
+    getCachedLiveSystemStatus(),
+    getCachedStatusSnapshots(),
+  ]);
+  const checkedAt = new Date(live.checkedAt);
+
+  return {
+    ...live,
+    services: live.services.map((service) => ({
+      ...service,
+      history: buildHistory(service.id, service.status, checkedAt, snapshots),
+    })),
     historyWindowHours: HISTORY_WINDOW_HOURS,
   };
 }
 
-export async function capturePublicSystemStatus() {
-  return buildPublicSystemStatus();
-}
-
-export async function prunePublicStatusSnapshots(now = new Date()) {
-  const before = new Date(now.getTime() - ((HISTORY_WINDOW_HOURS + 24 * 7) * 60 * 60_000));
-  try {
-    const result = await prisma.serviceStatusSnapshot.deleteMany({
-      where: { checkedAt: { lt: before } },
-    });
-    return result.count;
-  } catch {
-    return 0;
-  }
-}
-
-export const getPublicSystemStatus = unstable_cache(
-  buildPublicSystemStatus,
-  ["public-system-status-v2"],
-  { revalidate: 60 },
-);
-
-async function buildPublicStatusSummary(): Promise<PublicStatusSummary> {
-  try {
-    const latest = await prisma.serviceStatusSnapshot.findFirst({
-      orderBy: { checkedAt: "desc" },
-      select: { overallStatus: true, checkedAt: true },
-    });
-
-    if (latest && Date.now() - latest.checkedAt.getTime() <= SUMMARY_FRESH_MS && OVERALL_STATUSES.has(latest.overallStatus as PublicSystemStatus["status"])) {
-      const status = latest.overallStatus as PublicSystemStatus["status"];
-      const copy = overallCopy(status);
-      return {
-        ok: status === "operational",
-        status,
-        headline: copy.headline,
-        summary: copy.summary,
-        checkedAt: latest.checkedAt.toISOString(),
-      };
-    }
-  } catch {
-    // Fall back to the cached live probe during rolling migrations or telemetry failures.
-  }
-
-  const live = await getPublicSystemStatus();
+export async function getPublicStatusSummary(): Promise<PublicStatusSummary> {
+  const live = await getCachedLiveSystemStatus();
   return {
     ok: live.ok,
     status: live.status,
@@ -476,9 +496,3 @@ async function buildPublicStatusSummary(): Promise<PublicStatusSummary> {
     checkedAt: live.checkedAt,
   };
 }
-
-export const getPublicStatusSummary = unstable_cache(
-  buildPublicStatusSummary,
-  ["public-status-summary-v1"],
-  { revalidate: 300 },
-);

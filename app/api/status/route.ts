@@ -9,9 +9,9 @@ export async function GET() {
   return NextResponse.json(status, {
     status: 200,
     headers: {
-      // The expensive probes are cached inside getPublicSystemStatus. Do not let
-      // a CDN stale-while-revalidate layer keep checkedAt frozen for minutes.
-      "Cache-Control": "private, no-store, max-age=0",
+      // Status data is public and already deduplicated by the server Data Cache.
+      // Let Vercel's edge absorb repeated visitors instead of waking the origin.
+      "Cache-Control": "public, s-maxage=300, stale-while-revalidate=300",
       "X-Robots-Tag": "noindex",
     },
   });

@@ -218,7 +218,7 @@ export default function StatusPageClient({ initialStatus }: Props) {
     setRefreshError(false);
 
     try {
-      const response = await fetch("/api/status", { cache: "no-store" });
+      const response = await fetch("/api/status");
       if (!response.ok) throw new Error("status-refresh-failed");
       const next = (await response.json()) as PublicSystemStatus;
       setData(next);
@@ -233,12 +233,12 @@ export default function StatusPageClient({ initialStatus }: Props) {
 
   useEffect(() => {
     const initialTimer = window.setTimeout(() => void refresh(), 1_000);
-    const timer = window.setInterval(() => void refresh(), 60_000);
+    const timer = window.setInterval(() => void refresh(), 5 * 60_000);
     return () => {
       window.clearTimeout(initialTimer);
       window.clearInterval(timer);
     };
-    // The live endpoint already deduplicates expensive probes for one minute.
+    // The edge response and server Data Cache absorb repeated checks for five minutes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -332,7 +332,7 @@ export default function StatusPageClient({ initialStatus }: Props) {
           <div className="relative mt-5 grid grid-cols-2 gap-2 border-t border-slate-900/5 pt-4 text-[9px] font-bold leading-5 text-slate-500 sm:mt-7 sm:flex sm:flex-wrap sm:items-center sm:gap-x-5 sm:gap-y-2 sm:text-[11px]">
             <span className="inline-flex min-w-0 items-center gap-1.5 rounded-lg bg-white/55 px-2 py-1.5 sm:bg-transparent sm:px-0 sm:py-0"><Clock3 className="h-3.5 w-3.5" /> آخرین بررسی: {formatClock(data.checkedAt)}</span>
             <span className="inline-flex min-w-0 items-center gap-1.5 rounded-lg bg-white/55 px-2 py-1.5 sm:bg-transparent sm:px-0 sm:py-0"><Gauge className="h-3.5 w-3.5" /> زمان پاسخ: {data.responseTimeMs}ms</span>
-            <span className="rounded-lg bg-white/55 px-2 py-1.5 sm:bg-transparent sm:px-0 sm:py-0">بررسی خودکار هر ۶۰ ثانیه</span>
+            <span className="rounded-lg bg-white/55 px-2 py-1.5 sm:bg-transparent sm:px-0 sm:py-0">بررسی خودکار هر ۵ دقیقه</span>
             {lastSyncedAt ? <span className="rounded-lg bg-white/55 px-2 py-1.5 text-slate-400 sm:bg-transparent sm:px-0 sm:py-0">بروزرسانی صفحه: {formatClock(lastSyncedAt)}</span> : null}
           </div>
 
