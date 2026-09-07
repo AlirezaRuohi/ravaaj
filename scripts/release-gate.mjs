@@ -37,15 +37,48 @@ if (packageJson.packageManager !== "yarn@1.22.22") {
   failures.push("package.json: packageManager must remain yarn@1.22.22");
 }
 
+const vercelBuild = read("scripts/vercel-build.mjs");
 expectText("scripts/vercel-build.mjs", /normalize-auth-effect-state\.mjs/, "auth normalization must run before lint");
 expectText("scripts/vercel-build.mjs", /quality:phase5/, "Phase 5 quality guard must run in Vercel build");
 expectText("scripts/vercel-build.mjs", /quality:phase6/, "Phase 6 release gate must run in Vercel build");
-
+expectText(
+  "scripts/vercel-build.mjs",
+  /const isProductionDeployment = process\.env\.VERCEL_ENV === "production"/,
+  "database migration must be restricted to Vercel Production",
+);
+expectText(
+  "scripts/vercel-build.mjs",
+  /if \(isProductionDeployment\) \{[\s\S]*?"migrate", "deploy"[\s\S]*?database-doctor\.ts[\s\S]*?"migrate", "status"[\s\S]*?\}/,
+  "Production migration must deploy, verify the runtime contract, then verify migration status",
+);
 expectAbsent(
   "scripts/vercel-build.mjs",
-  /migrate\s+(?:deploy|dev|reset)|db:(?:repair|release|migrate)|database-doctor|db\s+push|prisma\/seed/i,
-  "Vercel build must never mutate or diagnose the production database",
+  /"migrate",\s*"reset"|"db",\s*"push"|db:repair|prisma\/seed|seed\.ts/i,
+  "Vercel build must never run destructive database commands or seed Production",
 );
+
+const unitIndex = vercelBuild.indexOf('run(yarn, ["test:unit"])');
+const phase6Index = vercelBuild.indexOf('run(yarn, ["quality:phase6"])');
+const migrateIndex = vercelBuild.indexOf('run(executable("prisma"), ["migrate", "deploy"])');
+const doctorIndex = vercelBuild.indexOf('run(executable("tsx"), ["scripts/database-doctor.ts"])');
+const migrationStatusBuildIndex = vercelBuild.indexOf('run(executable("prisma"), ["migrate", "status"])');
+const nextBuildIndex = vercelBuild.indexOf('run(executable("next"), ["build"])');
+if (unitIndex < 0) failures.push("scripts/vercel-build.mjs: unit tests must run before Production migration");
+if (phase6Index < 0 || (unitIndex >= 0 && phase6Index <= unitIndex)) {
+  failures.push("scripts/vercel-build.mjs: Phase 6 must run after unit tests and before Production migration");
+}
+if (migrateIndex < 0 || (phase6Index >= 0 && migrateIndex <= phase6Index)) {
+  failures.push("scripts/vercel-build.mjs: Production migration must run only after all application gates pass");
+}
+if (doctorIndex < 0 || (migrateIndex >= 0 && doctorIndex <= migrateIndex)) {
+  failures.push("scripts/vercel-build.mjs: database doctor must run immediately after migration deployment");
+}
+if (migrationStatusBuildIndex < 0 || (doctorIndex >= 0 && migrationStatusBuildIndex <= doctorIndex)) {
+  failures.push("scripts/vercel-build.mjs: Prisma migration status must be checked after database doctor");
+}
+if (nextBuildIndex < 0 || (migrationStatusBuildIndex >= 0 && nextBuildIndex <= migrationStatusBuildIndex)) {
+  failures.push("scripts/vercel-build.mjs: Next build must run only after Production database verification");
+}
 
 const databaseReleaseWorkflow = read(".github/workflows/release-database.yml");
 const deployMigrationIndex = databaseReleaseWorkflow.indexOf("yarn db:release");
