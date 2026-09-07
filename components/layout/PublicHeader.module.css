@@ -1,0 +1,56 @@
+/*
+ * Public pages keep account identity out of the header chrome. The authenticated
+ * state still controls access to the dashboard, notifications and workspace
+ * switcher, but the user's avatar/name belong to the account dashboard itself.
+ */
+.publicHeader :global(a[aria-label="داشبورد من"]) {
+  height: 3rem;
+  min-width: 6.25rem;
+  gap: 0;
+  border-radius: 18px;
+  padding-inline: 1rem;
+  color: #6d28d9;
+  box-shadow: 0 14px 34px rgba(17, 24, 39, 0.06);
+}
+
+.publicHeader :global(a[aria-label="داشبورد من"] > :first-child),
+.publicHeader :global(a[aria-label="داشبورد من"] strong) {
+  display: none;
+}
+
+.publicHeader :global(a[aria-label="داشبورد من"] > span) {
+  text-align: center;
+  line-height: 1;
+}
+
+.publicHeader :global(a[aria-label="داشبورد من"] > span > span) {
+  margin-top: 0;
+  color: inherit;
+  font-size: 0.75rem;
+}
+
+@media (max-width: 1023px) {
+  .publicHeader :global(#ravaj-mobile-menu a[href="/me"]) {
+    width: 100%;
+    justify-content: center;
+    gap: 0;
+    padding: 0.875rem 1rem;
+    background: #f5efff;
+    color: #6d28d9;
+  }
+
+  .publicHeader :global(#ravaj-mobile-menu a[href="/me"] > :first-child),
+  .publicHeader :global(#ravaj-mobile-menu a[href="/me"] strong),
+  .publicHeader :global(#ravaj-mobile-menu a[href="/me"] ~ svg) {
+    display: none;
+  }
+
+  .publicHeader :global(#ravaj-mobile-menu a[href="/me"] div) {
+    text-align: center;
+  }
+
+  .publicHeader :global(#ravaj-mobile-menu a[href="/me"] div > span) {
+    color: inherit;
+    font-size: 0.875rem;
+  }
+}

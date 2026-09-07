@@ -31,7 +31,7 @@ export default function ServiceStatusBadge() {
           });
         } else if (data.status === "degraded") {
           setView({
-            label: "چند سرویس نیاز به بررسی دارد",
+            label: "اختلال جزئی در سرویس‌ها",
             dot: "bg-amber-500 shadow-[0_0_0_5px_rgba(245,158,11,0.12)]",
             wrapper: "border-amber-100 bg-amber-50 text-amber-800",
           });
