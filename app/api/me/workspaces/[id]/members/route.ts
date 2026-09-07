@@ -6,6 +6,7 @@ import { isSameOriginMutation } from "@/lib/http/same-origin";
 import { prisma } from "@/lib/db/prisma";
 import { getWorkspaceMembership, inviteWorkspaceMember } from "@/lib/workspaces/service";
 import { canManageWorkspaceMembers } from "@/lib/workspaces/types";
+import { assignableWorkspaceRolesForActor, canManageWorkspaceMemberRole } from "@/lib/workspaces/member-policy";
 
 export const dynamic = "force-dynamic";
 
@@ -22,10 +23,15 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
       orderBy: [{ role: "asc" }, { joinedAt: "asc" }],
     });
     const canSeeContactDetails = canManageWorkspaceMembers(membership.role);
-    const safeMembers = members.map((member) => ({
-      ...member,
-      user: canSeeContactDetails ? member.user : { ...member.user, email: null, phone: null, lastLoginAt: null },
-    }));
+    const safeMembers = members.map((member) => {
+      const manageable = member.userId !== userId && canManageWorkspaceMemberRole(membership.role, member.role);
+      return {
+        ...member,
+        manageable,
+        assignableRoles: manageable ? assignableWorkspaceRolesForActor(membership.role) : [],
+        user: canSeeContactDetails ? member.user : { ...member.user, email: null, phone: null, lastLoginAt: null },
+      };
+    });
     return NextResponse.json({ members: safeMembers }, { headers: { "Cache-Control": "private, no-store" } });
   });
 }
