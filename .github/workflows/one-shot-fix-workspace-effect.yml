@@ -1,0 +1,32 @@
+name: One-shot workspace effect guard fix
+
+on:
+  push:
+    paths:
+      - ".github/workflows/one-shot-fix-workspace-effect.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Remove synchronous effect state resets
+        shell: bash
+        run: |
+          python3 -c 'from pathlib import Path; p=Path("app/(dashboard)/me/workspaces/WorkspaceManagementClient.tsx"); s=p.read_text(); a="    setDetail(null);\n    setMembers([]);\n"; assert s.count(a)==1, f"expected one state reset block, found {s.count(a)}"; p.write_text(s.replace(a,"",1))'
+          git diff --check
+      - name: Commit fix and remove workflow
+        shell: bash
+        run: |
+          rm -f .github/workflows/one-shot-fix-workspace-effect.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "fix: keep workspace detail effect guard-safe"
+          git push
