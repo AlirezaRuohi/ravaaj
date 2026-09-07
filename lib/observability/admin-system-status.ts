@@ -57,7 +57,8 @@ export type AdminSystemStatus = {
 type JsonObject = Record<string, Prisma.JsonValue>;
 
 const SENSITIVE_KEY = /authorization|cookie|token|secret|password|api[-_]?key|merchant|credential|private|signature/i;
-const CLOSED_INCIDENT_STATUSES = new Set(["resolved", "closed", "dismissed", "archived"]);
+const CLOSED_INCIDENT_STATUSES = new Set(["resolved", "closed", "dismissed", "archived", "repaired"]);
+const ACTIVE_INCIDENT_WINDOW_MS = 30 * 24 * 60 * 60_000;
 
 function objectValue(value: Prisma.JsonValue | null | undefined): JsonObject {
   return value && typeof value === "object" && !Array.isArray(value) ? value as JsonObject : {};
@@ -86,15 +87,25 @@ function safeDetails(value: unknown): Record<string, string | number | boolean |
   return Object.fromEntries(entries);
 }
 
-function inferServiceId(value: string): string {
-  const text = value.toLowerCase();
+function inferServiceId(scope: string, message: string): string {
+  const scopeText = scope.toLowerCase();
+  // Scope describes the affected subsystem more reliably than a generic Prisma
+  // error message. Keep media/queue failures out of the database service card.
+  if (/blob|media|upload|storage|image|video/.test(scopeText)) return "storage";
+  if (/payment|gateway|refund|settlement|wallet|ledger/.test(scopeText)) return "payments";
+  if (/redis|session|auth|login|password|security/.test(scopeText)) return "auth";
+  if (/sms|otp|sms\.ir/.test(scopeText)) return "otp";
+  if (/email|resend|newsletter|mail/.test(scopeText)) return "email";
+  if (/cron|job|queue|worker|maintenance|sweep|lifecycle/.test(scopeText)) return "jobs";
+
+  const text = `${scopeText} ${message.toLowerCase()}`;
   if (/postgres|prisma|database|db\b|sql/.test(text)) return "database";
-  if (/redis|session|auth|login|password|security/.test(text)) return "auth";
-  if (/sms|otp|sms\.ir/.test(text)) return "otp";
   if (/blob|media|upload|storage|image|video/.test(text)) return "storage";
   if (/payment|gateway|refund|settlement|wallet|ledger/.test(text)) return "payments";
-  if (/cron|job|queue|worker|maintenance|sweep/.test(text)) return "jobs";
+  if (/redis|session|auth|login|password|security/.test(text)) return "auth";
+  if (/sms|otp|sms\.ir/.test(text)) return "otp";
   if (/email|resend|newsletter|mail/.test(text)) return "email";
+  if (/cron|job|queue|worker|maintenance|sweep|lifecycle/.test(text)) return "jobs";
   return "web";
 }
 
@@ -116,15 +127,16 @@ async function safeQuery<T>(task: () => Promise<T>, fallback: T): Promise<T> {
 async function readOperationalAlerts(now: Date): Promise<AdminOperationalAlert[]> {
   const oneDayAgo = new Date(now.getTime() - 24 * 60 * 60_000);
   const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60_000);
+  const incidentCutoff = new Date(now.getTime() - ACTIVE_INCIDENT_WINDOW_MS);
   const staleLockBefore = new Date(now.getTime() - 30 * 60_000);
   const overdueBefore = new Date(now.getTime() - 24 * 60 * 60_000);
 
   const [incidentRows, backgroundRows, cronRows, mediaRows, uploadRows] = await Promise.all([
     safeQuery(
       () => prisma.adminRecord.findMany({
-        where: { entity: "incidents" },
+        where: { entity: "incidents", updatedAt: { gte: incidentCutoff } },
         orderBy: { updatedAt: "desc" },
-        take: 30,
+        take: 40,
         select: { recordId: true, status: true, riskLevel: true, data: true, createdAt: true, updatedAt: true },
       }),
       [],
@@ -157,10 +169,10 @@ async function readOperationalAlerts(now: Date): Promise<AdminOperationalAlert[]
     ),
     safeQuery(
       () => prisma.cronRun.findMany({
-        where: { ok: false, finishedAt: { gte: sevenDaysAgo } },
+        where: { finishedAt: { gte: sevenDaysAgo } },
         orderBy: { finishedAt: "desc" },
-        take: 20,
-        select: { id: true, job: true, startedAt: true, finishedAt: true, durationMs: true, error: true },
+        take: 50,
+        select: { id: true, job: true, ok: true, startedAt: true, finishedAt: true, durationMs: true, error: true },
       }),
       [],
     ),
@@ -193,15 +205,17 @@ async function readOperationalAlerts(now: Date): Promise<AdminOperationalAlert[]
     const scope = safeText(data.scope ?? "incident", 180) || "incident";
     const message = safeText(data.message ?? data.summary ?? "رخداد عملیاتی نیازمند بررسی است.");
     const severity = incidentSeverity(data.severity ?? row.riskLevel);
+    const occurredAt = safeText(data.lastSeenAt ?? row.updatedAt.toISOString(), 80);
+    if (Date.parse(occurredAt) < incidentCutoff.getTime()) continue;
     alerts.push({
       id: row.recordId,
       kind: "incident",
       severity,
-      serviceId: inferServiceId(`${scope} ${message}`),
+      serviceId: inferServiceId(scope, message),
       source: scope,
       title: safeText(data.title ?? `رخداد عملیاتی ${scope}`, 220),
       message,
-      occurredAt: safeText(data.lastSeenAt ?? row.updatedAt.toISOString(), 80),
+      occurredAt,
       count: Math.max(1, Number(data.count) || 1),
       details: {
         fingerprint: safeScalar(data.fingerprint),
@@ -243,7 +257,12 @@ async function readOperationalAlerts(now: Date): Promise<AdminOperationalAlert[]
     });
   }
 
+  const latestCronByJob = new Map<string, (typeof cronRows)[number]>();
   for (const row of cronRows) {
+    if (!latestCronByJob.has(row.job)) latestCronByJob.set(row.job, row);
+  }
+  for (const row of latestCronByJob.values()) {
+    if (row.ok) continue;
     alerts.push({
       id: `cron:${row.id}`,
       kind: "cron",

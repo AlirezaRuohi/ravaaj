@@ -34,9 +34,20 @@ if (isProductionDeployment || process.env.VALIDATE_PRODUCTION_ENV === "true") {
 run(process.execPath, ["scripts/normalize-auth-effect-state.mjs"]);
 run(executable("prisma"), ["generate"]);
 
+// Never mutate Production before the entire application quality suite passes.
+// All production migrations follow the expand/repair pattern, so if the later
+// Next build fails the currently deployed application remains compatible with
+// the already-expanded schema.
 run(yarn, ["quality:phase5"]);
 run(yarn, ["lint:ci"]);
 run(yarn, ["typecheck"]);
 run(yarn, ["test:unit"]);
 run(yarn, ["quality:phase6"]);
+
+if (isProductionDeployment) {
+  run(executable("prisma"), ["migrate", "deploy"]);
+  run(executable("tsx"), ["scripts/database-doctor.ts"]);
+  run(executable("prisma"), ["migrate", "status"]);
+}
+
 run(executable("next"), ["build"]);

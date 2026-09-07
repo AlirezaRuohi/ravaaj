@@ -1,13 +1,6 @@
 name: Release database
 
 on:
-  push:
-    branches:
-      - master
-    paths:
-      - "prisma/**"
-      - "scripts/database-doctor.ts"
-      - ".github/workflows/release-database.yml"
   workflow_dispatch:
     inputs:
       release_ref:
@@ -41,7 +34,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.release_ref || github.sha }}
+          ref: ${{ inputs.release_ref }}
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -57,9 +50,9 @@ jobs:
     needs: verify-application
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    # Production mutations stay separated from the Vercel build and keep the
-    # GitHub Environment gate. Prisma changes on master trigger this workflow
-    # automatically so schema releases cannot be forgotten.
+    # Manual fallback for controlled releases when the production-database
+    # environment has its own database credentials configured. The automatic
+    # path runs inside Vercel Production, where runtime DB credentials live.
     environment: production-database
     env:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
@@ -67,11 +60,11 @@ jobs:
       ADMIN_SEED_EMAIL: ${{ secrets.ADMIN_SEED_EMAIL }}
       ADMIN_SEED_PASSWORD: ${{ secrets.ADMIN_SEED_PASSWORD }}
       ADMIN_SEED_NAME: ${{ secrets.ADMIN_SEED_NAME }}
-      ADMIN_ROTATE_PASSWORD: ${{ inputs.rotate_admin_password || false }}
+      ADMIN_ROTATE_PASSWORD: ${{ inputs.rotate_admin_password }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.release_ref || github.sha }}
+          ref: ${{ inputs.release_ref }}
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -82,9 +75,5 @@ jobs:
         run: corepack enable && corepack prepare yarn@1.22.22 --activate && yarn install --frozen-lockfile --non-interactive
       - name: Deploy migrations and verify runtime contract
         run: yarn db:release
-      # `prisma migrate status` exits with code 1 when migrations are pending,
-      # which is the normal precondition for this release job. Run it only
-      # after deploy so it becomes a postcondition check instead of preventing
-      # `migrate deploy` from ever applying a new migration.
       - name: Confirm database migration status
         run: yarn prisma migrate status

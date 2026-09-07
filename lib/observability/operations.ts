@@ -28,6 +28,41 @@ function sanitizedDetails(value: unknown, depth = 0): unknown {
   return String(value).slice(0, 500);
 }
 
+function successfulMaintenanceScopes(input: CronRunInput): string[] {
+  if (input.job !== "daily-maintenance") return [];
+  const scopes = new Set<string>(["cron:daily-maintenance:record"]);
+  const tasks = input.result?.tasks;
+  if (tasks && typeof tasks === "object" && !Array.isArray(tasks)) {
+    for (const [name, value] of Object.entries(tasks)) {
+      if (value && typeof value === "object" && !Array.isArray(value) && (value as Record<string, unknown>).ok === true) {
+        scopes.add(`cron:daily-maintenance:${name}`);
+      }
+    }
+  }
+  if (input.ok) scopes.add("cron:daily-maintenance");
+  return [...scopes];
+}
+
+export async function resolveOperationalScope(scope: string, resolvedAt = new Date()) {
+  const normalizedScope = scope.trim().slice(0, 180);
+  if (!normalizedScope) return 0;
+  const resolvedAtIso = resolvedAt.toISOString();
+  return prisma.$executeRaw`
+    UPDATE "admin_records"
+    SET
+      "status" = 'resolved',
+      "data" = "data" || jsonb_build_object(
+        'status', 'resolved',
+        'resolvedAt', ${resolvedAtIso},
+        'resolution', 'scope-recovered'
+      ),
+      "updatedAt" = ${resolvedAt}
+    WHERE "entity" = 'incidents'
+      AND "status" = 'open'
+      AND "data"->>'scope' = ${normalizedScope}
+  `;
+}
+
 export async function recordCronRun(input: CronRunInput) {
   const durationMs = Math.max(0, input.finishedAt.getTime() - input.startedAt.getTime());
   await prisma.cronRun.create({
@@ -43,6 +78,14 @@ export async function recordCronRun(input: CronRunInput) {
       error: input.error?.slice(0, 2000) ?? null,
     },
   });
+
+  // A successful task is the recovery signal for operational incidents created
+  // by that exact scope. Resolve atomically after durable cron telemetry exists.
+  const recoveryScopes = successfulMaintenanceScopes(input);
+  if (recoveryScopes.length) {
+    await Promise.all(recoveryScopes.map((scope) => resolveOperationalScope(scope, input.finishedAt)))
+      .catch((error) => console.error("[observability:resolve-failed]", safeError(error)));
+  }
 
   // Keep the telemetry table bounded without making the cron path depend on a
   // generic JSON history document. Detailed runs remain queryable by time/job.
