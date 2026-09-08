@@ -46,7 +46,7 @@ export function useEntityInteraction(entityType: EntityType, slug: string, init?
           } catch {}
           setNeedLogin(true);
           const next = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-          window.location.assign(`/auth2?next=${encodeURIComponent(next)}`);
+          window.location.assign(`/auth?next=${encodeURIComponent(next)}`);
           return;
         }
         const data = await res.json();

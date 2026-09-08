@@ -1,7 +1,17 @@
-import AuthFlowClient from "@/components/auth/AuthFlowClient";
-import { isEmailLoginEnabled } from "@/lib/config/email-features";
+import { permanentRedirect } from "next/navigation";
 
-// Legacy URL compatibility only. The implementation source of truth lives in components/auth/AuthFlowClient.
-export default function Auth2Page() {
-  return <AuthFlowClient emailEnabled={isEmailLoginEnabled()} />;
+function safeNextPath(value: string | string[] | undefined) {
+  const candidate = Array.isArray(value) ? value[0] : value;
+  if (!candidate || !candidate.startsWith("/") || candidate.startsWith("//")) return null;
+  return candidate;
+}
+
+export default async function LegacyAuthPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string | string[] }>;
+}) {
+  const { next } = await searchParams;
+  const target = safeNextPath(next);
+  permanentRedirect(target ? `/auth?next=${encodeURIComponent(target)}` : "/auth");
 }
