@@ -159,6 +159,18 @@ async function loadEntitySource(entityType: PublicEntityType, rawSlug: string): 
   });
 }
 
+function publicTeamFilter(entity: EntityContributorSource) {
+  const refs = normalizeEntityContributorRefs(entity.metadata);
+  return {
+    workspaceId: entity.ownerWorkspaceId!,
+    status: WorkspaceTeamMemberStatus.active,
+    consentAt: { not: null },
+    consentVisible: true,
+    managerVisible: true,
+    ...(refs.length ? { id: { in: refs.map((item) => item.teamMemberId) } } : {}),
+  } satisfies Prisma.WorkspaceTeamMemberWhereInput;
+}
+
 export async function getPublicEntityContributors(
   entityType: PublicEntityType,
   rawSlug: string,
@@ -267,6 +279,30 @@ export async function getPublicEntityContributors(
 }
 
 /**
+ * User ids are used only to derive public presentation badges. Internal access
+ * roles are deliberately absent from this query so authorization can never leak
+ * into the public "سازنده" label.
+ */
+export async function getPublicEntityContributorUserIds(
+  entityType: PublicEntityType,
+  rawSlug: string,
+): Promise<Set<string>> {
+  try {
+    const entity = await loadEntitySource(entityType, rawSlug);
+    if (!entity?.ownerWorkspaceId) return new Set();
+    const rows = await prisma.workspaceTeamMember.findMany({
+      where: { ...publicTeamFilter(entity), userId: { not: null } },
+      select: { userId: true },
+      take: MAX_ENTITY_CONTRIBUTORS,
+    });
+    return new Set(rows.flatMap((row) => row.userId ? [row.userId] : []));
+  } catch (error) {
+    if (isDatabaseSchemaDriftError(error)) return new Set();
+    throw error;
+  }
+}
+
+/**
  * Public discussion badges must never be inferred from private WorkspaceMember
  * authorization. If explicit entity attribution exists it wins; otherwise the
  * consented public team is the safe fallback.
@@ -276,20 +312,19 @@ export async function isPublicEntityContributorUser(input: {
   entitySlug: string;
   userId: string;
 }) {
-  const entity = await loadEntitySource(input.entityType, input.entitySlug);
-  if (!entity?.ownerWorkspaceId) return false;
-  const refs = normalizeEntityContributorRefs(entity.metadata);
-  const row = await prisma.workspaceTeamMember.findFirst({
-    where: {
-      workspaceId: entity.ownerWorkspaceId,
-      userId: input.userId,
-      status: WorkspaceTeamMemberStatus.active,
-      consentAt: { not: null },
-      consentVisible: true,
-      managerVisible: true,
-      ...(refs.length ? { id: { in: refs.map((item) => item.teamMemberId) } } : {}),
-    },
-    select: { id: true },
-  });
-  return Boolean(row);
+  try {
+    const entity = await loadEntitySource(input.entityType, input.entitySlug);
+    if (!entity?.ownerWorkspaceId) return false;
+    const row = await prisma.workspaceTeamMember.findFirst({
+      where: {
+        ...publicTeamFilter(entity),
+        userId: input.userId,
+      },
+      select: { id: true },
+    });
+    return Boolean(row);
+  } catch (error) {
+    if (isDatabaseSchemaDriftError(error)) return false;
+    throw error;
+  }
 }
