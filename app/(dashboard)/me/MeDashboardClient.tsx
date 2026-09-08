@@ -36,6 +36,7 @@ import { discussionAnchorId } from "@/lib/discussion-deep-link";
 import { fetchDashboardJson } from "@/lib/dashboard/client-request";
 import { emojiFor } from "@/lib/emoji-icon";
 import { UserAvatar } from "@/components/UserAvatar";
+import WorkspaceSwitcher from "@/components/workspaces/WorkspaceSwitcher";
 import { CONTENT_CATEGORIES, NEED_TAG_LIMIT, NEED_TAG_SUGGESTIONS, NEED_URGENCY_OPTIONS, normalizeNeedTags, normalizeNeedUrgency } from "@/lib/content-taxonomy";
 import {
   ArrowLeft,
@@ -8095,6 +8096,10 @@ function DashboardTopbar({
       <div className="rounded-[24px] border border-violet-100/80 bg-white/92 p-2 shadow-[0_14px_46px_rgba(76,29,149,0.07)] backdrop-blur-xl sm:rounded-[30px] sm:p-3 sm:shadow-[0_18px_70px_rgba(76,29,149,0.08)]">
         <div className="flex items-center justify-between gap-2 sm:gap-3" dir="rtl">
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+            <div className="hidden sm:block">
+              <WorkspaceSwitcher compact />
+            </div>
+
             <button
               type="button"
               onClick={() => navigateTo("products")}
@@ -8496,13 +8501,6 @@ function SidebarContent({
             onSelect={() => selectDirect(sidebarGrowthItem)}
           />
 
-          <SidebarRouteButton
-            href="/me/workspaces"
-            title="حساب‌ها و مجموعه‌ها"
-            icon={Users}
-            onNavigate={onClose}
-          />
-
         </nav>
 
         <div className="my-3 h-px shrink-0 bg-violet-100/80" />
@@ -8597,34 +8595,6 @@ function SidebarHomeButton({
         <span className="min-w-0 flex-1 whitespace-nowrap text-[14px] font-black leading-none">{item.title}</span>
       </span>
     </button>
-  );
-}
-
-function SidebarRouteButton({
-  href,
-  title,
-  icon: Icon,
-  onNavigate,
-}: {
-  href: string;
-  title: string;
-  icon: LucideIcon;
-  onNavigate?: () => void;
-}) {
-  return (
-    <Link
-      href={href}
-      onClick={onNavigate}
-      className="group relative flex h-[54px] w-full items-center justify-between gap-2 overflow-visible rounded-[18px] border border-transparent px-3 text-right text-slate-500 no-underline transition-all duration-300 ease-out before:absolute before:inset-y-3 before:right-0 before:w-1 before:rounded-full before:bg-transparent before:transition-all before:duration-300 hover:-translate-x-1 hover:border-violet-100 hover:bg-violet-50 hover:text-violet-700 hover:shadow-[0_10px_26px_rgba(124,58,237,0.08)] hover:before:bg-violet-400"
-    >
-      <span className="flex min-w-0 flex-1 items-center gap-2.5">
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[14px] bg-slate-50 text-slate-500 transition-all duration-300 ease-out group-hover:scale-105 group-hover:bg-white group-hover:text-violet-700">
-          <Icon className="h-5 w-5" strokeWidth={2.35} />
-        </span>
-        <span className="min-w-0 flex-1 whitespace-nowrap text-[14px] font-black leading-none">{title}</span>
-      </span>
-      <ArrowLeft className="h-4 w-4 shrink-0 text-slate-300 transition group-hover:-translate-x-0.5 group-hover:text-violet-500" />
-    </Link>
   );
 }
 
