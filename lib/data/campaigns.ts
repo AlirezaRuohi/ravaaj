@@ -31,6 +31,7 @@ import { campaignFeePolicyVersion, campaignPlatformFeeBps, campaignPlatformFeePe
 import { campaignPaymentContributionAmount } from "@/lib/payments/reconciliation";
 import { campaignDeliveryLeadDays, campaignInitialFundStatus } from "@/lib/campaign-publication";
 import { userCanManageOwnedEntity } from "@/lib/workspaces/service";
+import { getPublicEntityContributorUserIds, isPublicEntityContributorUser } from "@/lib/public-profiles/entity-contributors";
 
 export const PUBLIC_CAMPAIGN_STATUSES: ReviewStatus[] = [ReviewStatus.approved, ReviewStatus.published];
 type JsonRecord = Record<string, unknown>;
@@ -1296,7 +1297,7 @@ export async function dbGetCampaignDiscussions(
   if (!access.canView || !access.campaign) return { discussions: [], nextCursor: null };
   const limit = Math.min(50, Math.max(1, Math.trunc(resolved.limit ?? 20)));
   const replyLimit = Math.min(20, Math.max(1, Math.trunc(resolved.replyLimit ?? 5)));
-  const campaignCreatorId = access.campaign.creatorId;
+  const publicContributorUserIds = await getPublicEntityContributorUserIds("campaign", slug);
   let discussionCursor = decodeDateIdCursor(resolved.cursor);
   if (!discussionCursor && resolved.cursor) {
     const legacy = await prisma.discussion.findUnique({ where: { id: resolved.cursor }, select: { id: true, createdAt: true } });
@@ -1325,14 +1326,14 @@ export async function dbGetCampaignDiscussions(
     return {
       id: discussion.id,
       user: discussion.userName ?? "کاربر رواج",
-      role: discussion.userId === campaignCreatorId ? "سازنده" : "کاربر",
+      role: discussion.userId && publicContributorUserIds.has(discussion.userId) ? "سازنده" : "کاربر",
       question: discussion.question,
       tags: discussion.tag ? [discussion.tag] : ["سوال"],
       likes: info?.likes ?? 0,
       likedByMe: info?.likedByMe ?? false,
       isMine: Boolean(resolved.userId) && discussion.userId === resolved.userId,
       time: relativeFa(discussion.createdAt),
-      replies: orderedReplies.map((reply) => ({ id: reply.id, user: reply.userName ?? "کاربر رواج", role: reply.userId === campaignCreatorId ? "سازنده" : "کاربر", text: reply.text, time: relativeFa(reply.createdAt) })),
+      replies: orderedReplies.map((reply) => ({ id: reply.id, user: reply.userName ?? "کاربر رواج", role: reply.userId && publicContributorUserIds.has(reply.userId) ? "سازنده" : "کاربر", text: reply.text, time: relativeFa(reply.createdAt) })),
       replyCount: discussion._count.replies,
       hasMoreReplies: discussion._count.replies > orderedReplies.length,
     };
@@ -1346,6 +1347,9 @@ export async function dbAddCampaignDiscussion(slug: string, input: { question?: 
   const campaign = access.campaign ? await prisma.campaign.findUnique({ where: { id: access.campaign.id }, select: { id: true, slug: true, title: true, creatorId: true, ownerWorkspaceId: true, status: true, lifecycleStatus: true, discussionsClosed: true } }) : null;
   if (!campaign || !access.canInteract) return { ok: false as const, error: "این همراهی در حال حاضر فقط قابل مشاهده است و گفت‌وگوی جدید نمی‌پذیرد.", status: 409 };
   const actorCanManage = input.userId ? await canManageCampaignEntity(campaign, input.userId) : false;
+  const isPublicContributor = input.userId
+    ? await isPublicEntityContributorUser({ entityType: "campaign", entitySlug: campaign.slug, userId: input.userId })
+    : false;
   if (campaign.discussionsClosed && !actorCanManage && !input.isAdmin) return { ok: false as const, error: "سازنده گفت‌وگوهای جدید را بسته است.", status: 409 };
   const question = cleanText(input.question);
   if (question.length < 3) return { ok: false as const, error: "متن گفت‌وگو را کامل‌تر بنویس.", status: 400 };
@@ -1358,7 +1362,7 @@ export async function dbAddCampaignDiscussion(slug: string, input: { question?: 
   if (recentCount >= 5) return { ok: false as const, error: "تعداد پیام‌های شما زیاد است؛ چند دقیقه دیگر دوباره تلاش کن.", status: 429 };
   if (duplicate) return { ok: false as const, error: "این پیام قبلاً ثبت شده است.", status: 409 };
   const userName = await resolveUserName(input.userId, input.user);
-  const discussion = await prisma.discussion.create({ data: { campaignId: campaign.id, userId: input.userId, userName, userRole: input.isAdmin ? "ادمین" : actorCanManage ? "سازنده" : "کاربر", question, tag: cleanText(input.tag).slice(0, 40) || "سوال", moderationStatus: "published" } });
+  const discussion = await prisma.discussion.create({ data: { campaignId: campaign.id, userId: input.userId, userName, userRole: input.isAdmin ? "ادمین" : isPublicContributor ? "سازنده" : "کاربر", question, tag: cleanText(input.tag).slice(0, 40) || "سوال", moderationStatus: "published" } });
   if (!actorCanManage) {
     const recipients = campaign.ownerWorkspaceId
       ? (await prisma.workspaceMember.findMany({ where: { workspaceId: campaign.ownerWorkspaceId, status: "active", role: { in: ["owner", "admin", "content"] }, userId: { not: input.userId ?? undefined } }, select: { userId: true } })).map((item) => item.userId)

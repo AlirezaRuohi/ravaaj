@@ -14,6 +14,7 @@ import { dbCreateNotification, dbUnreadReplyDiscussionIds } from "@/lib/data/not
 import { slugify as makeSlug, decodeSlug } from "@/lib/slugify";
 import { queueContentEditRequest } from "@/lib/data/content-review";
 import { userCanManageOwnedEntity } from "@/lib/workspaces/service";
+import { getPublicEntityContributorUserIds, isPublicEntityContributorUser } from "@/lib/public-profiles/entity-contributors";
 import { ProductValidationError } from "@/lib/products/mutation-errors";
 
 export type ProductSummary = {
@@ -618,16 +619,7 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
   const meta = rawMeta as ProductDetail;
   const detailGallery = mergeGallerySources(p.gallery, rawMeta.gallery, p.coverImage, p.title);
   const detailVideoUrl = p.videoUrl ?? textValue(rawMeta.videoUrl);
-  const makerMemberRows = p.ownerWorkspaceId
-    ? await prisma.workspaceMember.findMany({
-        where: { workspaceId: p.ownerWorkspaceId, status: "active" },
-        select: { userId: true },
-      })
-    : [];
-  const makerUserIds = new Set([
-    ...makerMemberRows.map((item) => item.userId),
-    ...(p.creatorId ? [p.creatorId] : []),
-  ]);
+  const makerUserIds = await getPublicEntityContributorUserIds("product", p.slug);
 
   const [discussions, reactionCounts, rankInfo, resolvedSimilarProducts, supportCount, followerCount] = await Promise.all([
     prisma.discussion.findMany({
@@ -1547,10 +1539,10 @@ export async function dbAddDiscussion(
 
   const userDisplay = await resolveUserDisplay(input.userId, input.user);
   const userName = userDisplay.name;
-  const isMaker = Boolean(input.userId) && await userCanManageOwnedEntity({
+  const isMaker = Boolean(input.userId) && await isPublicEntityContributorUser({
+    entityType: "product",
+    entitySlug: product.slug ?? slug,
     userId: input.userId!,
-    ownerWorkspaceId: product.ownerWorkspaceId,
-    legacyOwnerUserId: product.creatorId,
   });
   const discussion = await prisma.discussion.create({
     data: {
@@ -1762,13 +1754,7 @@ export async function dbGetNeedDiscussions(slug: string, userId?: string): Promi
   const need = await prisma.need.findUnique({ where: { slug }, select: { id: true, authorUserId: true, ownerWorkspaceId: true, status: true, metadata: true } });
   const needMeta = need?.metadata && typeof need.metadata === "object" && !Array.isArray(need.metadata) ? need.metadata as Record<string, unknown> : {};
   if (!need || !PUBLIC_REVIEW_STATUSES.includes(need.status) || needMeta.allowPublic === false || needMeta.allowDiscussions === false) return [];
-  const makerMembers = need.ownerWorkspaceId
-    ? await prisma.workspaceMember.findMany({ where: { workspaceId: need.ownerWorkspaceId, status: "active" }, select: { userId: true } })
-    : [];
-  const makerUserIds = new Set([
-    ...makerMembers.map((item) => item.userId),
-    ...(need.authorUserId ? [need.authorUserId] : []),
-  ]);
+  const makerUserIds = await getPublicEntityContributorUserIds("need", slug);
   const rows = await prisma.discussion.findMany({
     where: { needId: need.id, moderationStatus: "published", deletedAt: null },
     orderBy: { createdAt: "desc" },
@@ -1807,10 +1793,10 @@ export async function dbAddNeedDiscussion(
   const question = input.question?.trim();
   if (!question || question.length < 3 || question.length > 1000) return { ok: false as const, error: "متن گفت‌وگو باید بین ۳ تا ۱۰۰۰ نویسه باشد.", status: 400 };
   const userName = await resolveUserName(input.userId, input.user);
-  const isMaker = Boolean(input.userId) && await userCanManageOwnedEntity({
+  const isMaker = Boolean(input.userId) && await isPublicEntityContributorUser({
+    entityType: "need",
+    entitySlug: slug,
     userId: input.userId!,
-    ownerWorkspaceId: need.ownerWorkspaceId,
-    legacyOwnerUserId: need.authorUserId,
   });
   const d = await prisma.discussion.create({
     data: { needId: need.id, userId: input.userId ?? null, userName, userRole: isMaker ? "سازنده" : "کاربر", question, tag: input.tag?.trim().slice(0, 40) || "سوال", moderationStatus: "published" },
@@ -1844,12 +1830,17 @@ export async function dbAddReply(
 
   const ownerWorkspaceId = discussion.product?.ownerWorkspaceId ?? discussion.need?.ownerWorkspaceId ?? discussion.campaign?.ownerWorkspaceId ?? null;
   const legacyOwnerUserId = discussion.product?.creatorId ?? discussion.need?.authorUserId ?? discussion.campaign?.creatorId ?? null;
-  const isMaker = await userCanManageOwnedEntity({
+  const canManageEntity = await userCanManageOwnedEntity({
     userId: input.userId,
     ownerWorkspaceId,
     legacyOwnerUserId,
   });
-  if (discussion.campaign && (!discussion.campaign.status || !PUBLIC_REVIEW_STATUSES.includes(discussion.campaign.status) || (discussion.campaign.discussionsClosed && !isMaker))) return { ok: false as const, error: "گفت‌وگوهای این همراهی بسته هستند.", status: 409 };
+  const isMaker = await isPublicEntityContributorUser({
+    entityType: entity.entityType,
+    entitySlug: entity.entitySlug,
+    userId: input.userId,
+  });
+  if (discussion.campaign && (!discussion.campaign.status || !PUBLIC_REVIEW_STATUSES.includes(discussion.campaign.status) || (discussion.campaign.discussionsClosed && !canManageEntity))) return { ok: false as const, error: "گفت‌وگوهای این همراهی بسته هستند.", status: 409 };
 
   const userDisplay = await resolveUserDisplay(input.userId, input.user);
   const userName = userDisplay.name;
