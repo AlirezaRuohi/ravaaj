@@ -57,7 +57,7 @@ export default function PublicEntityContributors({
   entityLabel,
 }: {
   data: PublicEntityContributors;
-  entityLabel: "محصول" | "ایده" | "نیاز" | "همراهی";
+  entityLabel: string;
 }) {
   if (!data.workspace || !data.contributors.length) return null;
 
