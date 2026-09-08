@@ -1,0 +1,34 @@
+name: Apply public contributor discussion labels
+
+on:
+  push:
+    paths:
+      - ".github/workflows/apply-public-contributor-discussion-labels.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Apply deterministic patch
+        run: node scripts/patch-public-contributor-discussion-labels.mjs
+      - name: Commit patched discussion logic
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add lib/data/products.ts lib/data/campaigns.ts
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+            exit 0
+          fi
+          git commit -m "fix: use public contributor consent for discussion labels"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
