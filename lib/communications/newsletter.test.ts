@@ -11,6 +11,13 @@ import {
 } from "./newsletter";
 import { createGuestReminderCancelToken, verifyGuestReminderCancelToken } from "./launch-reminder-token";
 
+// Signing-token unit tests must be hermetic. Vercel Preview intentionally may
+// not expose production secrets to unmerged branches, while runtime code must
+// continue to fail closed when a real production deployment lacks a secret.
+if (!process.env.SESSION_SECRET?.trim() || process.env.SESSION_SECRET.trim().length < 32) {
+  process.env.SESSION_SECRET = "newsletter-unit-test-signing-secret-2026";
+}
+
 test("newsletter confirmation tokens are random and verifiable", () => {
   const first = createNewsletterToken();
   const second = createNewsletterToken();
