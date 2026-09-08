@@ -15,7 +15,7 @@ const writeMode = !process.argv.includes("--check");
 
 const targets = [
   {
-    file: "components/auth/AuthFlowClient.tsx",
+    file: "app/auth2/AuthFlowClient.tsx",
     matchEffect: (text) => text.includes("ravaj_ref") && text.includes("setReferralCode"),
     minimumMatchedEffects: 1,
   },
