@@ -1,7 +1,11 @@
 import type { ReactNode } from "react";
 import type { Metadata } from "next";
+import PublicEntityContributors from "@/components/public-profiles/PublicEntityContributors";
 import { dbGetNeedDetailBySlug } from "@/lib/data/needs";
+import { prisma } from "@/lib/db/prisma";
+import { getPublicEntityContributors } from "@/lib/public-profiles/entity-contributors";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
+import { decodeSlug } from "@/lib/slugify";
 
 const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").replace(/\/$/, "");
 
@@ -35,8 +39,17 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 export default async function NeedDetailLayout({ children, params }: { children: ReactNode; params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const need = await dbGetNeedDetailBySlug(slug).catch(() => null);
+  const decodedSlug = decodeSlug(slug);
+  const [need, contributorData, kindRow] = await Promise.all([
+    dbGetNeedDetailBySlug(slug).catch(() => null),
+    getPublicEntityContributors("need", slug).catch(() => null),
+    prisma.need.findUnique({ where: { slug: decodedSlug }, select: { contentKind: true } }).catch(() => null),
+  ]);
+  const entityLabel = kindRow?.contentKind === "idea" ? "ایده" : "نیاز";
   const needUrl = need ? `${siteUrl}/needs/${need.slug}` : "";
+  const attributedContributors = contributorData?.mode === "entity"
+    ? contributorData.contributors
+    : [];
   const schema = need
     ? {
         "@context": "https://schema.org",
@@ -49,6 +62,16 @@ export default async function NeedDetailLayout({ children, params }: { children:
             image: need.cover || undefined,
             url: needUrl,
             creator: need.author ? { "@type": "Person", name: need.author } : undefined,
+            contributor: attributedContributors.length
+              ? attributedContributors.map((person) => ({
+                  "@type": "Person",
+                  name: person.displayName,
+                  jobTitle: person.roleTitle,
+                  url: person.destination?.kind === "internal"
+                    ? `${siteUrl}${person.destination.href}`
+                    : person.destination?.href,
+                }))
+              : undefined,
             about: need.category,
             additionalProperty: [
               { "@type": "PropertyValue", name: "وضعیت راه‌حل", value: need.tag },
@@ -70,6 +93,9 @@ export default async function NeedDetailLayout({ children, params }: { children:
     <>
       {schema ? <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(schema) }} /> : null}
       {children}
+      {contributorData ? (
+        <PublicEntityContributors data={contributorData} entityLabel={entityLabel} />
+      ) : null}
     </>
   );
 }
