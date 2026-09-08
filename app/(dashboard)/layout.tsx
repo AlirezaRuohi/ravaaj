@@ -1,9 +1,19 @@
 import type { ReactNode } from "react";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/session";
 
+function dashboardNextPath(pathname: string | null) {
+  if (!pathname || !pathname.startsWith("/me") || pathname.startsWith("//")) return "/me";
+  return pathname;
+}
+
 export default async function DashboardLayout({ children }: { children: ReactNode }) {
   const user = await getCurrentUser();
-  if (user?.passwordCredential?.mustChangePassword) redirect("/auth/password/change");
+  if (!user) {
+    const pathname = (await headers()).get("x-pathname");
+    redirect(`/auth?next=${encodeURIComponent(dashboardNextPath(pathname))}`);
+  }
+  if (user.passwordCredential?.mustChangePassword) redirect("/auth/password/change");
   return <>{children}</>;
 }

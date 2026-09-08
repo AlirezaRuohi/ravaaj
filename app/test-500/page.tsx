@@ -1,3 +1,5 @@
+import { notFound } from "next/navigation";
+
 export const metadata = {
   robots: {
     index: false,
@@ -7,7 +9,7 @@ export const metadata = {
 
 export default function Test500Page() {
   if (process.env.NODE_ENV === "production") {
-    return null;
+    notFound();
   }
 
   throw new Error("Test 500 error");
