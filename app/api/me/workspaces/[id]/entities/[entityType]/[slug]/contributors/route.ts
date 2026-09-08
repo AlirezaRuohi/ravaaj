@@ -3,6 +3,7 @@ import { getSessionUserId } from "@/lib/auth/session";
 import { isSameOriginMutation } from "@/lib/http/same-origin";
 import { authenticatedWriteRateLimit } from "@/lib/security/rate-limit";
 import {
+  ENTITY_CONTRIBUTOR_ROLE_SUGGESTIONS,
   PUBLIC_ENTITY_TYPES,
   type PublicEntityType,
 } from "@/lib/public-profiles/entity-contributors";
@@ -40,7 +41,10 @@ export async function GET(
         entityType,
         entitySlug: slug,
       });
-      return NextResponse.json(state, { headers: { "Cache-Control": "private, no-store" } });
+      return NextResponse.json(
+        { ...state, roleSuggestions: ENTITY_CONTRIBUTOR_ROLE_SUGGESTIONS },
+        { headers: { "Cache-Control": "private, no-store" } },
+      );
     },
   );
 }
