@@ -149,9 +149,10 @@ export default function EntityContributorManager({ workspaceId }: { workspaceId:
 
   useEffect(() => {
     if (!selectedEntity) {
-      setState(null);
-      setDraft([]);
-      return;
+      return scheduleEffectTask(() => {
+        setState(null);
+        setDraft([]);
+      });
     }
     return scheduleEffectTask(() => loadEntity(selectedEntity));
   }, [selectedEntity, loadEntity]);
