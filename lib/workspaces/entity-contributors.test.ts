@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { normalizeEntityContributorInput } from "@/lib/public-profiles/entity-contributors";
+import {
+  hasEntityContributorConfiguration,
+  normalizeEntityContributorInput,
+} from "@/lib/public-profiles/entity-contributors";
 
 test("entity contributors support multiple public roles per person", () => {
   const rows = normalizeEntityContributorInput([
@@ -60,4 +63,10 @@ test("duplicate team members are collapsed and invalid references are ignored", 
   assert.equal(rows[0].teamMemberId, "tm-2");
   assert.deepEqual(rows[0].roles, ["برنامه‌نویسی"]);
   assert.equal(rows[0].order, 4);
+});
+
+test("an explicitly empty contributor list differs from an unset list", () => {
+  assert.equal(hasEntityContributorConfiguration({}), false);
+  assert.equal(hasEntityContributorConfiguration({ contributors: [] }), true);
+  assert.equal(normalizeEntityContributorInput([]).length, 0);
 });
