@@ -83,6 +83,10 @@ function asRecord(value: unknown): JsonRecord {
     : {};
 }
 
+export function hasEntityContributorConfiguration(metadata: unknown) {
+  return Array.isArray(asRecord(metadata).contributors);
+}
+
 function finiteOrder(value: unknown, fallback: number) {
   const parsed = Number(value);
   return Number.isInteger(parsed) && parsed >= 0 && parsed <= 10_000 ? parsed : fallback;
@@ -161,13 +165,14 @@ async function loadEntitySource(entityType: PublicEntityType, rawSlug: string): 
 
 function publicTeamFilter(entity: EntityContributorSource) {
   const refs = normalizeEntityContributorRefs(entity.metadata);
+  const configured = hasEntityContributorConfiguration(entity.metadata);
   return {
     workspaceId: entity.ownerWorkspaceId!,
     status: WorkspaceTeamMemberStatus.active,
     consentAt: { not: null },
     consentVisible: true,
     managerVisible: true,
-    ...(refs.length ? { id: { in: refs.map((item) => item.teamMemberId) } } : {}),
+    ...(configured ? { id: { in: refs.map((item) => item.teamMemberId) } } : {}),
   } satisfies Prisma.WorkspaceTeamMemberWhereInput;
 }
 
@@ -187,6 +192,7 @@ export async function getPublicEntityContributors(
     const entity = await loadEntitySource(entityType, rawSlug);
     if (!entity?.ownerWorkspaceId) return { ...empty, entitySlug: entity?.slug ?? empty.entitySlug };
 
+    const configured = hasEntityContributorConfiguration(entity.metadata);
     const explicitRefs = normalizeEntityContributorRefs(entity.metadata);
     const explicitById = new Map(explicitRefs.map((item) => [item.teamMemberId, item]));
     const explicitIds = explicitRefs.map((item) => item.teamMemberId);
@@ -202,7 +208,7 @@ export async function getPublicEntityContributors(
             consentAt: { not: null },
             consentVisible: true,
             managerVisible: true,
-            ...(explicitIds.length ? { id: { in: explicitIds } } : {}),
+            ...(configured ? { id: { in: explicitIds } } : {}),
           },
           select: {
             id: true,
@@ -227,9 +233,9 @@ export async function getPublicEntityContributors(
         },
       },
     });
-    if (!workspace) return { ...empty, entitySlug: entity.slug };
+    if (!workspace) return { ...empty, entitySlug: entity.slug, mode: configured ? "entity" : "workspace" };
 
-    const rows = explicitRefs.length
+    const rows = configured
       ? [...workspace.teamMembers].sort((a, b) => {
           const aOrder = explicitById.get(a.id)?.order ?? Number.MAX_SAFE_INTEGER;
           const bOrder = explicitById.get(b.id)?.order ?? Number.MAX_SAFE_INTEGER;
@@ -266,7 +272,7 @@ export async function getPublicEntityContributors(
     return {
       entityType,
       entitySlug: entity.slug,
-      mode: explicitRefs.length ? "entity" : "workspace",
+      mode: configured ? "entity" : "workspace",
       workspace: { slug: workspace.slug, displayName: workspace.displayName },
       contributors,
     };
