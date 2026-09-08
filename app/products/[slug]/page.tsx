@@ -5,6 +5,7 @@ import { getSessionUserId } from "@/lib/auth/session";
 import { decodeSlug } from "@/lib/slugify";
 import { notFound, permanentRedirect } from "next/navigation";
 import { prisma } from "@/lib/db/prisma";
+import { getPublicEntityContributors } from "@/lib/public-profiles/entity-contributors";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
 import AnalyticsTracker from "@/components/analytics/AnalyticsTracker";
 
@@ -61,13 +62,17 @@ export default async function ProductPage({ params }: ProductPageProps) {
   // بازدیدِ این صفحه را بشمار (بازدیدِ خودِ سازنده نادیده گرفته می‌شود)
   await dbIncrementProductView(slug, userId ?? undefined);
 
-  const [counts, state] = await Promise.all([
+  const [counts, state, contributorData] = await Promise.all([
     getEntityCounts("product", slug),
     userId ? getEntityState(userId, "product", slug) : Promise.resolve(undefined),
+    getPublicEntityContributors("product", slug).catch(() => null),
   ]);
 
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").replace(/\/$/, "");
   const productUrl = `${siteUrl}/products/${encodeURIComponent(product.slug)}`;
+  const attributedContributors = contributorData?.mode === "entity"
+    ? contributorData.contributors
+    : [];
   const structuredData = {
     "@context": "https://schema.org",
     "@graph": [
@@ -81,6 +86,16 @@ export default async function ProductPage({ params }: ProductPageProps) {
         image: product.gallery.map((image) => image.src).filter(Boolean),
         brand: product.creator.name
           ? { "@type": "Brand", name: product.creator.name }
+          : undefined,
+        contributor: attributedContributors.length
+          ? attributedContributors.map((person) => ({
+              "@type": "Person",
+              name: person.displayName,
+              jobTitle: person.roleTitle,
+              url: person.destination?.kind === "internal"
+                ? `${siteUrl}${person.destination.href}`
+                : person.destination?.href,
+            }))
           : undefined,
         additionalProperty: [
           { "@type": "PropertyValue", name: "وضعیت محصول", value: product.status },
