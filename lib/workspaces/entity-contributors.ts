@@ -2,6 +2,7 @@ import { Prisma, WorkspaceTeamMemberStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { WorkspaceError } from "@/lib/workspaces/errors";
 import {
+  hasEntityContributorConfiguration,
   normalizeEntityContributorInput,
   normalizeEntityContributorRefs,
   type EntityContributorRef,
@@ -55,6 +56,66 @@ async function updateEntityMetadata(
   await prisma.campaign.update({ where: { id: entityId }, data: { metadata } });
 }
 
+export async function listManagedWorkspaceAttributableEntities(input: {
+  actorUserId: string;
+  workspaceId: string;
+}) {
+  await assertWorkspaceMemberAdminAccess(input.actorUserId, input.workspaceId);
+  const [products, needs, campaigns] = await Promise.all([
+    prisma.product.findMany({
+      where: { ownerWorkspaceId: input.workspaceId },
+      orderBy: { updatedAt: "desc" },
+      take: 150,
+      select: { slug: true, title: true, status: true, metadata: true, updatedAt: true },
+    }),
+    prisma.need.findMany({
+      where: { ownerWorkspaceId: input.workspaceId },
+      orderBy: { updatedAt: "desc" },
+      take: 150,
+      select: { slug: true, title: true, status: true, contentKind: true, metadata: true, updatedAt: true },
+    }),
+    prisma.campaign.findMany({
+      where: { ownerWorkspaceId: input.workspaceId },
+      orderBy: { updatedAt: "desc" },
+      take: 150,
+      select: { slug: true, title: true, status: true, metadata: true, updatedAt: true },
+    }),
+  ]);
+
+  return [
+    ...products.map((row) => ({
+      type: "product" as const,
+      slug: row.slug,
+      title: row.title,
+      label: "محصول",
+      status: row.status,
+      configured: hasEntityContributorConfiguration(row.metadata),
+      contributorCount: normalizeEntityContributorRefs(row.metadata).length,
+      updatedAt: row.updatedAt.toISOString(),
+    })),
+    ...needs.map((row) => ({
+      type: "need" as const,
+      slug: row.slug,
+      title: row.title,
+      label: row.contentKind === "idea" ? "ایده" : "نیاز",
+      status: row.status,
+      configured: hasEntityContributorConfiguration(row.metadata),
+      contributorCount: normalizeEntityContributorRefs(row.metadata).length,
+      updatedAt: row.updatedAt.toISOString(),
+    })),
+    ...campaigns.map((row) => ({
+      type: "campaign" as const,
+      slug: row.slug,
+      title: row.title,
+      label: "همراهی",
+      status: row.status,
+      configured: hasEntityContributorConfiguration(row.metadata),
+      contributorCount: normalizeEntityContributorRefs(row.metadata).length,
+      updatedAt: row.updatedAt.toISOString(),
+    })),
+  ].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+}
+
 export async function getManagedEntityContributorState(input: {
   actorUserId: string;
   workspaceId: string;
@@ -87,6 +148,7 @@ export async function getManagedEntityContributorState(input: {
 
   return {
     entity: { type: input.entityType, slug: entity.slug, title: entity.title },
+    configured: hasEntityContributorConfiguration(entity.metadata),
     contributors: normalizeEntityContributorRefs(entity.metadata),
     teamMembers: teamMembers.map((member) => ({
       ...member,
@@ -145,6 +207,7 @@ export async function setManagedEntityContributors(input: {
   return {
     ok: true as const,
     entity: { type: input.entityType, slug: entity.slug, title: entity.title },
+    configured: true,
     contributors,
   };
 }
