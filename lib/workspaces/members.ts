@@ -105,7 +105,11 @@ async function loadMemberManagementContext(
   if (!workspaceSupportsInternalMembers(workspace.type)) {
     throw new WorkspaceError("PERSONAL_WORKSPACE_MEMBERS_FORBIDDEN", "حساب شخصی قابل اشتراک‌گذاری با عضو داخلی نیست.", 409);
   }
-  if (!actor || actor.status !== "active" || ![WorkspaceMemberRole.owner, WorkspaceMemberRole.admin].includes(actor.role)) {
+  if (
+    !actor
+    || actor.status !== "active"
+    || (actor.role !== WorkspaceMemberRole.owner && actor.role !== WorkspaceMemberRole.admin)
+  ) {
     throw new WorkspaceError("WORKSPACE_MEMBERS_FORBIDDEN", "اجازه مدیریت اعضای این مجموعه را نداری.", 403);
   }
   if (!target || target.status !== "active") {
