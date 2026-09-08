@@ -1541,7 +1541,7 @@ export async function dbAddDiscussion(
   const userName = userDisplay.name;
   const isMaker = Boolean(input.userId) && await isPublicEntityContributorUser({
     entityType: "product",
-    entitySlug: product.slug ?? slug,
+    entitySlug: slug,
     userId: input.userId!,
   });
   const discussion = await prisma.discussion.create({
