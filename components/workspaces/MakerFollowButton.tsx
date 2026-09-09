@@ -109,7 +109,7 @@ export default function MakerFollowButton({
     });
     const data = await response.json().catch(() => ({}));
     if (response.status === 401) {
-      window.location.href = `/auth2?next=${encodeURIComponent(`/makers/${slug}`)}`;
+      window.location.assign(`/auth2?next=${encodeURIComponent(`/makers/${slug}`)}`);
       return null;
     }
     if (!response.ok) throw new Error(data.message || "تغییر دنبال‌کردن انجام نشد.");
