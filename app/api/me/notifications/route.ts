@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth/session";
+import { dbSyncMakerFollowNotifications } from "@/lib/data/maker-follow-notifications";
 import { dbListNotifications, dbMarkNotificationsRead } from "@/lib/data/notifications";
 import { authenticatedWriteRateLimit } from "@/lib/security/rate-limit";
 
@@ -10,6 +11,9 @@ export async function GET() {
   if (!userId) return NextResponse.json({ notifications: [], unread: 0, loggedIn: false });
 
   try {
+    // Follow notifications are materialized from public Maker activity before
+    // reading the bell. The sync is idempotent through Notification.dedupeKey.
+    await dbSyncMakerFollowNotifications(userId);
     const data = await dbListNotifications(userId, { unreadOnly: true });
     return NextResponse.json({ ...data, loggedIn: true }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
