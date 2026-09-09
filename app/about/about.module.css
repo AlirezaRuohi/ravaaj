@@ -97,7 +97,6 @@
 }
 
 .teamCard {
-  min-height: 280px;
   transition:
     transform 350ms ease,
     box-shadow 350ms ease,
@@ -110,19 +109,14 @@
   box-shadow: 0 28px 80px rgba(76, 29, 149, 0.11);
 }
 
-.teamLayout {
-  display: grid;
-  grid-template-columns: 176px minmax(0, 1fr);
-  gap: 22px;
-  align-items: stretch;
-  direction: ltr;
-}
-
 .memberPhotoSlot {
   position: relative;
   display: grid;
-  min-height: 238px;
+  width: 100%;
+  min-height: 290px;
+  place-content: center;
   place-items: center;
+  gap: 12px;
   overflow: hidden;
   border-radius: 24px;
   border: 1px solid rgba(124, 58, 237, 0.12);
@@ -145,21 +139,32 @@
 .memberPhotoSlot::after {
   content: "";
   position: absolute;
-  width: 120px;
-  height: 120px;
-  left: -22px;
-  bottom: -35px;
+  width: 180px;
+  height: 180px;
+  left: -40px;
+  bottom: -60px;
   z-index: -2;
   border-radius: 999px;
-  filter: blur(18px);
+  filter: blur(20px);
 }
 
 .memberPhotoSlot > span {
-  font-size: clamp(3.5rem, 6vw, 5rem);
+  font-size: clamp(4rem, 8vw, 6.25rem);
   font-weight: 900;
   line-height: 1;
   letter-spacing: -0.08em;
+  opacity: 0.44;
+}
+
+.memberPhotoSlot > svg {
   opacity: 0.42;
+}
+
+.memberPhotoSlot > small {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  opacity: 0.55;
 }
 
 .memberPhotoViolet {
@@ -246,18 +251,8 @@
 }
 
 @media (max-width: 639px) {
-  .teamCard {
-    min-height: 0;
-  }
-
-  .teamLayout {
-    grid-template-columns: 1fr;
-    gap: 16px;
-    direction: rtl;
-  }
-
   .memberPhotoSlot {
-    min-height: 210px;
+    min-height: 220px;
   }
 }
 

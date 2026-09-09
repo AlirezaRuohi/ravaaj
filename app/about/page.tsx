@@ -6,8 +6,11 @@ import {
   BarChart3,
   CheckCircle2,
   Code2,
+  Github,
+  Globe2,
   Heart,
   Lightbulb,
+  Linkedin,
   Rocket,
   ShieldCheck,
   Target,
@@ -21,7 +24,7 @@ import AboutMotion from "./AboutMotion";
 import styles from "./about.module.css";
 
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").replace(/\/$/, "");
-const HERO_IMAGE = "/images/about/about-hero.webp";
+const HERO_IMAGE = "/images/about/hero.webp";
 
 export const metadata: Metadata = {
   title: "درباره رواج | داستان و آدم‌های پشت رواج",
@@ -106,6 +109,33 @@ const storyPoints = [
   { title: "اطلاعات روشن", icon: CheckCircle2, tone: "text-violet-700 bg-violet-50" },
   { title: "رشد و یادگیری", icon: BarChart3, tone: "text-emerald-600 bg-emerald-50" },
 ];
+
+const memberSocialLinks = [
+  { label: "LinkedIn", icon: Linkedin },
+  { label: "GitHub", icon: Github },
+  { label: "وب‌سایت", icon: Globe2 },
+];
+
+function MemberLinks() {
+  return (
+    <div className="mt-5 border-t border-violet-100/80 pt-4">
+      <p className="mb-3 text-[11px] font-black text-slate-400">لینک‌های شخصی</p>
+      <div className="flex flex-wrap gap-2">
+        {memberSocialLinks.map(({ label, icon: Icon }) => (
+          <span
+            key={label}
+            aria-disabled="true"
+            title="پس از دریافت آدرس، این لینک فعال می‌شود"
+            className="inline-flex h-10 cursor-default items-center gap-2 rounded-xl border border-violet-100 bg-white/90 px-3 text-xs font-black text-slate-500 shadow-sm"
+          >
+            <Icon className="h-4 w-4 text-violet-600" aria-hidden="true" />
+            {label}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 export default function AboutPage() {
   return (
@@ -233,12 +263,13 @@ export default function AboutPage() {
                 data-about-reveal
                 className={`${styles.reveal} ${styles.glassCard} ${styles.teamCard} rounded-[30px] p-4 sm:p-5`}
               >
-                <div className={`${styles.teamLayout} relative z-10 h-full`}>
+                <div className="relative z-10">
                   <div className={`${styles.memberPhotoSlot} ${styles.memberPhotoViolet}`} aria-label="جای عکس علیرضا">
                     <span aria-hidden="true">ع</span>
+                    <small>عکس سازنده</small>
                   </div>
 
-                  <div dir="rtl" className="flex min-w-0 flex-col justify-center py-2 sm:py-3">
+                  <div dir="rtl" className="px-1 pb-1 pt-5 sm:px-2 sm:pt-6">
                     <h3 className="text-xl font-black text-slate-950 sm:text-2xl">علیرضا</h3>
                     <p className="mt-1 text-xs font-black text-violet-700 sm:text-sm">بنیان‌گذار و توسعه‌دهنده رواج</p>
                     <p className="mt-4 text-sm font-semibold leading-8 text-slate-600 sm:text-base">
@@ -254,6 +285,7 @@ export default function AboutPage() {
                         محصول و تجربه
                       </span>
                     </div>
+                    <MemberLinks />
                   </div>
                 </div>
               </article>
@@ -262,12 +294,13 @@ export default function AboutPage() {
                 data-about-reveal
                 className={`${styles.reveal} ${styles.glassCard} ${styles.teamCard} rounded-[30px] p-4 sm:p-5`}
               >
-                <div className={`${styles.teamLayout} relative z-10 h-full`}>
+                <div className="relative z-10">
                   <div className={`${styles.memberPhotoSlot} ${styles.memberPhotoAmber}`} aria-label="جای عکس همکار امنیت">
-                    <span aria-hidden="true">هـ</span>
+                    <ShieldCheck className="h-16 w-16" aria-hidden="true" />
+                    <small>عکس سازنده</small>
                   </div>
 
-                  <div dir="rtl" className="flex min-w-0 flex-col justify-center py-2 sm:py-3">
+                  <div dir="rtl" className="px-1 pb-1 pt-5 sm:px-2 sm:pt-6">
                     <h3 className="text-xl font-black text-slate-950 sm:text-2xl">همکار امنیت</h3>
                     <p className="mt-1 text-xs font-black text-amber-700 sm:text-sm">همکاری در تست‌های امنیتی</p>
                     <p className="mt-4 text-sm font-semibold leading-8 text-slate-600 sm:text-base">
@@ -283,6 +316,7 @@ export default function AboutPage() {
                         بررسی کیفیت
                       </span>
                     </div>
+                    <MemberLinks />
                   </div>
                 </div>
               </article>
