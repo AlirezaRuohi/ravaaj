@@ -1,5 +1,12 @@
+import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth/session";
+import {
+  DEFAULT_MAKER_FOLLOW_NOTIFICATION_PREFERENCES,
+  getMakerFollowNotificationPreferences,
+  mergeMakerFollowNotificationPreferences,
+  removeMakerFollowNotificationPreferences,
+} from "@/lib/account/preferences";
 import { prisma } from "@/lib/db/prisma";
 import { readBoundedJsonObject } from "@/lib/http/bounded-json";
 import { isSameOriginMutation } from "@/lib/http/same-origin";
@@ -13,12 +20,16 @@ function json(body: unknown, status = 200) {
   return NextResponse.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
 }
 
+function isPreferencePatch(value: unknown) {
+  return value === undefined || (!!value && typeof value === "object" && !Array.isArray(value));
+}
+
 export async function GET(_request: Request, { params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const workspace = await getPublicMakerIdentity(slug);
   if (!workspace) return json({ message: "سازنده پیدا نشد." }, 404);
   const userId = await getSessionUserId();
-  const [row, count] = await Promise.all([
+  const [row, count, user] = await Promise.all([
     userId
       ? prisma.workspaceFollower.findUnique({
           where: { workspaceId_userId: { workspaceId: workspace.id, userId } },
@@ -26,8 +37,18 @@ export async function GET(_request: Request, { params }: { params: Promise<{ slu
         })
       : null,
     prisma.workspaceFollower.count({ where: { workspaceId: workspace.id } }),
+    userId
+      ? prisma.user.findUnique({ where: { id: userId }, select: { notificationSettings: true } })
+      : null,
   ]);
-  return json({ active: Boolean(row), count, loggedIn: Boolean(userId) });
+  return json({
+    active: Boolean(row),
+    count,
+    loggedIn: Boolean(userId),
+    preferences: row && user
+      ? getMakerFollowNotificationPreferences(user.notificationSettings, workspace.id)
+      : DEFAULT_MAKER_FOLLOW_NOTIFICATION_PREFERENCES,
+  });
 }
 
 export async function POST(request: Request, { params }: { params: Promise<{ slug: string }> }) {
@@ -41,7 +62,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
   const bodyResult = await readBoundedJsonObject(request, MAX_BODY_BYTES);
   if (!bodyResult.ok) return json({ message: bodyResult.message }, bodyResult.status);
   const desiredActive = bodyResult.value.active;
+  const preferencePatch = bodyResult.value.preferences;
   if (typeof desiredActive !== "boolean") return json({ message: "وضعیت دنبال‌کردن معتبر نیست." }, 400);
+  if (!isPreferencePatch(preferencePatch)) return json({ message: "تنظیمات اعلان معتبر نیست." }, 400);
 
   const { slug } = await params;
   const workspace = await getPublicMakerIdentity(slug);
@@ -56,6 +79,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
   }
 
   const result = await prisma.$transaction(async (tx) => {
+    const currentUser = await tx.user.findUnique({
+      where: { id: userId },
+      select: { notificationSettings: true },
+    });
+    if (!currentUser) throw new Error("FOLLOW_USER_NOT_FOUND");
+
     const change = desiredActive
       ? await tx.workspaceFollower.createMany({
           data: [{ workspaceId: workspace.id, userId }],
@@ -64,9 +93,31 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
       : await tx.workspaceFollower.deleteMany({
           where: { workspaceId: workspace.id, userId },
         });
+
+    const nextSettings = desiredActive
+      ? mergeMakerFollowNotificationPreferences(currentUser.notificationSettings, workspace.id, preferencePatch)
+      : removeMakerFollowNotificationPreferences(currentUser.notificationSettings, workspace.id);
+
+    await tx.user.update({
+      where: { id: userId },
+      data: { notificationSettings: nextSettings as Prisma.InputJsonValue },
+    });
+
     const count = await tx.workspaceFollower.count({ where: { workspaceId: workspace.id } });
-    return { active: desiredActive, count, changed: change.count === 1 };
+    return {
+      active: desiredActive,
+      count,
+      changed: change.count === 1,
+      preferences: desiredActive
+        ? getMakerFollowNotificationPreferences(nextSettings, workspace.id)
+        : DEFAULT_MAKER_FOLLOW_NOTIFICATION_PREFERENCES,
+    };
+  }).catch((error) => {
+    if (error instanceof Error && error.message === "FOLLOW_USER_NOT_FOUND") return null;
+    throw error;
   });
+
+  if (!result) return json({ message: "حساب کاربری پیدا نشد. دوباره وارد شو." }, 404);
 
   // Analytics is intentionally best-effort and outside the state transaction:
   // telemetry must never roll back a successful follow/unfollow mutation.
@@ -90,5 +141,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
     });
   }
 
-  return json({ ok: true, active: result.active, count: result.count });
+  return json({
+    ok: true,
+    active: result.active,
+    count: result.count,
+    preferences: result.preferences,
+  });
 }
