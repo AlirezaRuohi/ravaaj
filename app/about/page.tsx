@@ -10,7 +10,6 @@ import {
   Lightbulb,
   Rocket,
   ShieldCheck,
-  Sparkles,
   Target,
   UserRound,
   UsersRound,
@@ -143,7 +142,7 @@ export default function AboutPage() {
               className={`${styles.reveal} order-1 min-w-0 text-center lg:order-2 lg:text-right`}
             >
               <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-amber-200 bg-amber-50/90 px-4 py-2 text-xs font-black text-amber-700 shadow-sm shadow-amber-100/70 sm:text-sm">
-                <Sparkles className="h-4 w-4" aria-hidden="true" />
+                <span className="h-2 w-2 rounded-full bg-amber-400 shadow-[0_0_0_5px_rgba(251,191,36,.14)]" aria-hidden="true" />
                 درباره رواج
               </div>
 
@@ -232,60 +231,58 @@ export default function AboutPage() {
             <div className="mt-9 grid gap-5 lg:grid-cols-2">
               <article
                 data-about-reveal
-                className={`${styles.reveal} ${styles.glassCard} ${styles.teamCard} rounded-[30px] p-5 sm:p-7`}
+                className={`${styles.reveal} ${styles.glassCard} ${styles.teamCard} rounded-[30px] p-4 sm:p-5`}
               >
-                <div className="relative z-10 flex h-full flex-col">
-                  <div className="flex items-center gap-4">
-                    <span className="grid h-16 w-16 shrink-0 place-items-center rounded-[22px] bg-gradient-to-br from-violet-700 to-violet-500 text-2xl font-black text-white shadow-[0_14px_34px_rgba(109,40,217,.24)]">
-                      ع
-                    </span>
-                    <div>
-                      <h3 className="text-xl font-black text-slate-950 sm:text-2xl">علیرضا</h3>
-                      <p className="mt-1 text-xs font-black text-violet-700 sm:text-sm">بنیان‌گذار و توسعه‌دهنده رواج</p>
-                    </div>
+                <div className={`${styles.teamLayout} relative z-10 h-full`}>
+                  <div className={`${styles.memberPhotoSlot} ${styles.memberPhotoViolet}`} aria-label="جای عکس علیرضا">
+                    <span aria-hidden="true">ع</span>
                   </div>
-                  <p className="mt-5 text-sm font-semibold leading-8 text-slate-600 sm:text-base">
-                    ایده، طراحی محصول، توسعه و تصمیم‌های اصلی رواج را پیش می‌برم؛ با تمرکز روی ساخت تجربه‌ای ساده، سریع و قابل اعتماد.
-                  </p>
-                  <div className="mt-6 flex flex-wrap gap-2">
-                    <span className="inline-flex items-center gap-1.5 rounded-xl bg-violet-50 px-3 py-2 text-xs font-black text-violet-700 ring-1 ring-violet-100">
-                      <Code2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      توسعه محصول
-                    </span>
-                    <span className="inline-flex items-center gap-1.5 rounded-xl bg-amber-50 px-3 py-2 text-xs font-black text-amber-700 ring-1 ring-amber-100">
-                      <Lightbulb className="h-3.5 w-3.5" aria-hidden="true" />
-                      محصول و تجربه
-                    </span>
+
+                  <div dir="rtl" className="flex min-w-0 flex-col justify-center py-2 sm:py-3">
+                    <h3 className="text-xl font-black text-slate-950 sm:text-2xl">علیرضا</h3>
+                    <p className="mt-1 text-xs font-black text-violet-700 sm:text-sm">بنیان‌گذار و توسعه‌دهنده رواج</p>
+                    <p className="mt-4 text-sm font-semibold leading-8 text-slate-600 sm:text-base">
+                      ایده، طراحی محصول، توسعه و تصمیم‌های اصلی رواج را پیش می‌برم؛ با تمرکز روی ساخت تجربه‌ای ساده، سریع و قابل اعتماد.
+                    </p>
+                    <div className="mt-5 flex flex-wrap gap-2">
+                      <span className="inline-flex items-center gap-1.5 rounded-xl bg-violet-50 px-3 py-2 text-xs font-black text-violet-700 ring-1 ring-violet-100">
+                        <Code2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        توسعه محصول
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 rounded-xl bg-amber-50 px-3 py-2 text-xs font-black text-amber-700 ring-1 ring-amber-100">
+                        <Lightbulb className="h-3.5 w-3.5" aria-hidden="true" />
+                        محصول و تجربه
+                      </span>
+                    </div>
                   </div>
                 </div>
               </article>
 
               <article
                 data-about-reveal
-                className={`${styles.reveal} ${styles.glassCard} ${styles.teamCard} rounded-[30px] p-5 sm:p-7`}
+                className={`${styles.reveal} ${styles.glassCard} ${styles.teamCard} rounded-[30px] p-4 sm:p-5`}
               >
-                <div className="relative z-10 flex h-full flex-col">
-                  <div className="flex items-center gap-4">
-                    <span className="grid h-16 w-16 shrink-0 place-items-center rounded-[22px] bg-gradient-to-br from-amber-400 to-orange-500 text-white shadow-[0_14px_34px_rgba(245,158,11,.24)]">
-                      <ShieldCheck className="h-8 w-8" aria-hidden="true" />
-                    </span>
-                    <div>
-                      <h3 className="text-xl font-black text-slate-950 sm:text-2xl">همکار امنیت</h3>
-                      <p className="mt-1 text-xs font-black text-amber-700 sm:text-sm">همکاری در تست‌های امنیتی</p>
-                    </div>
+                <div className={`${styles.teamLayout} relative z-10 h-full`}>
+                  <div className={`${styles.memberPhotoSlot} ${styles.memberPhotoAmber}`} aria-label="جای عکس همکار امنیت">
+                    <span aria-hidden="true">هـ</span>
                   </div>
-                  <p className="mt-5 text-sm font-semibold leading-8 text-slate-600 sm:text-base">
-                    در بررسی و تست امنیتی بخش‌های حساس رواج کمک می‌کند تا مسیر رشد محصول با دقت و اطمینان بیشتری پیش برود.
-                  </p>
-                  <div className="mt-6 flex flex-wrap gap-2">
-                    <span className="inline-flex items-center gap-1.5 rounded-xl bg-amber-50 px-3 py-2 text-xs font-black text-amber-700 ring-1 ring-amber-100">
-                      <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                      تست امنیت
-                    </span>
-                    <span className="inline-flex items-center gap-1.5 rounded-xl bg-rose-50 px-3 py-2 text-xs font-black text-rose-600 ring-1 ring-rose-100">
-                      <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      بررسی کیفیت
-                    </span>
+
+                  <div dir="rtl" className="flex min-w-0 flex-col justify-center py-2 sm:py-3">
+                    <h3 className="text-xl font-black text-slate-950 sm:text-2xl">همکار امنیت</h3>
+                    <p className="mt-1 text-xs font-black text-amber-700 sm:text-sm">همکاری در تست‌های امنیتی</p>
+                    <p className="mt-4 text-sm font-semibold leading-8 text-slate-600 sm:text-base">
+                      در بررسی و تست امنیتی بخش‌های حساس رواج کمک می‌کند تا مسیر رشد محصول با دقت و اطمینان بیشتری پیش برود.
+                    </p>
+                    <div className="mt-5 flex flex-wrap gap-2">
+                      <span className="inline-flex items-center gap-1.5 rounded-xl bg-amber-50 px-3 py-2 text-xs font-black text-amber-700 ring-1 ring-amber-100">
+                        <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                        تست امنیت
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 rounded-xl bg-rose-50 px-3 py-2 text-xs font-black text-rose-600 ring-1 ring-rose-100">
+                        <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        بررسی کیفیت
+                      </span>
+                    </div>
                   </div>
                 </div>
               </article>
