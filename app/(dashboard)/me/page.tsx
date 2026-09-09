@@ -1,4 +1,5 @@
 import MeDashboardClient from "./MeDashboardClient";
+import AccountDataExportPortal from "./_components/AccountDataExportPortal";
 
 type MePageSearchParams = Record<string, string | string[] | undefined>;
 
@@ -16,9 +17,12 @@ export default async function MePage({ searchParams }: MePageProps) {
   const initialSourceNeedSlug = firstQueryValue(params.need)?.trim() ?? null;
 
   return (
-    <MeDashboardClient
-      initialView={initialView}
-      initialSourceNeedSlug={initialSourceNeedSlug}
-    />
+    <>
+      <AccountDataExportPortal />
+      <MeDashboardClient
+        initialView={initialView}
+        initialSourceNeedSlug={initialSourceNeedSlug}
+      />
+    </>
   );
 }
