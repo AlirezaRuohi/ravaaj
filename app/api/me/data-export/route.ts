@@ -35,7 +35,7 @@ export async function GET() {
       );
     }
 
-    const bundle = simplifyUserDataExportPresentation(sourceBundle);
+    const bundle = await simplifyUserDataExportPresentation(sourceBundle);
     return new Response(new Uint8Array(bundle.bytes), {
       status: 200,
       headers: {
