@@ -12,6 +12,75 @@ type ExportBundle = {
   bytes: Buffer;
 };
 
+type ReportEntity = {
+  title: string;
+  slug: string;
+  category?: string | null;
+  status?: string | null;
+  lifecycleStatus?: string | null;
+  createdAt?: string | null;
+};
+
+type ReportFollow = {
+  displayName: string;
+  slug: string;
+  followedAt?: string | null;
+};
+
+type ReportSavedItem = {
+  title?: string | null;
+  slug: string;
+  entityLabel: string;
+  savedAt?: string | null;
+  href?: string | null;
+};
+
+type ReportPayment = {
+  title: string;
+  amount: number;
+  currency: string;
+  status: string;
+  orderCode: string;
+  createdAt?: string | null;
+};
+
+type ReportActivity = {
+  title: string;
+  body?: string | null;
+  label?: string | null;
+  type: string;
+  createdAt?: string | null;
+  targetHref?: string | null;
+};
+
+type ReportData = {
+  generatedAt: string;
+  summary: {
+    savedItems: number;
+    follows: number;
+    needs: number;
+    products: number;
+    campaigns: number;
+    payments: number;
+    activity: number;
+  };
+  account: {
+    name?: string | null;
+    username?: string | null;
+    email?: string | null;
+    phone?: string | null;
+    city?: string | null;
+    createdAt?: string | null;
+  };
+  products: ReportEntity[];
+  needs: ReportEntity[];
+  campaigns: ReportEntity[];
+  follows: ReportFollow[];
+  savedItems: ReportSavedItem[];
+  payments: ReportPayment[];
+  activity: ReportActivity[];
+};
+
 function iso(value: Date | null | undefined) {
   return value ? value.toISOString() : null;
 }
@@ -78,46 +147,47 @@ function renderRows(
     .join("")}</div>`;
 }
 
-function reportHtml(data: any) {
+function reportHtml(value: unknown) {
+  const data = value as ReportData;
   const account = data.account;
   const counts = data.summary;
   const generatedAt = data.generatedAt;
-  const products = data.products.map((item: any) => ({
+  const products = data.products.map((item) => ({
     title: item.title,
     subtitle: [item.category, item.status].filter(Boolean).join(" • "),
     meta: item.createdAt ? formatFaDate(item.createdAt) : null,
     href: `${RAWAG_ORIGIN}/products/${encodeURIComponent(item.slug)}`,
   }));
-  const needs = data.needs.map((item: any) => ({
+  const needs = data.needs.map((item) => ({
     title: item.title,
     subtitle: [item.category, item.status].filter(Boolean).join(" • "),
     meta: item.createdAt ? formatFaDate(item.createdAt) : null,
     href: `${RAWAG_ORIGIN}/needs/${encodeURIComponent(item.slug)}`,
   }));
-  const campaigns = data.campaigns.map((item: any) => ({
+  const campaigns = data.campaigns.map((item) => ({
     title: item.title,
     subtitle: [item.lifecycleStatus, item.status].filter(Boolean).join(" • "),
     meta: item.createdAt ? formatFaDate(item.createdAt) : null,
     href: `${RAWAG_ORIGIN}/hamrahi/${encodeURIComponent(item.slug)}`,
   }));
-  const follows = data.follows.map((item: any) => ({
+  const follows = data.follows.map((item) => ({
     title: item.displayName,
     subtitle: `@${item.slug}`,
     meta: item.followedAt ? formatFaDate(item.followedAt) : null,
     href: `${RAWAG_ORIGIN}/makers/${encodeURIComponent(item.slug)}`,
   }));
-  const saved = data.savedItems.map((item: any) => ({
+  const saved = data.savedItems.map((item) => ({
     title: item.title || item.slug,
     subtitle: item.entityLabel,
     meta: item.savedAt ? formatFaDate(item.savedAt) : null,
     href: item.href,
   }));
-  const payments = data.payments.map((item: any) => ({
+  const payments = data.payments.map((item) => ({
     title: item.title,
     subtitle: `${formatAmount(item.amount, item.currency)} • ${item.status}`,
     meta: `${item.orderCode} • ${formatFaDate(item.createdAt)}`,
   }));
-  const activity = data.activity.slice(0, 150).map((item: any) => ({
+  const activity = data.activity.slice(0, 150).map((item) => ({
     title: item.title,
     subtitle: item.body || item.label || item.type,
     meta: formatFaDate(item.createdAt),
