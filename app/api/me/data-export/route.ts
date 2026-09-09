@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth/session";
 import { authenticatedWriteRateLimit } from "@/lib/security/rate-limit";
 import { buildUserDataExport } from "@/lib/account/data-export";
+import { simplifyUserDataExportPresentation } from "@/lib/account/data-export-presentation";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -17,7 +18,7 @@ export async function GET() {
   const userId = await getSessionUserId();
   if (!userId) {
     return privateJson(
-      { ok: false, title: "نیاز به ورود", message: "برای دریافت نسخه داده‌ها ابتدا وارد حساب شو." },
+      { ok: false, title: "نیاز به ورود", message: "برای دریافت داده‌ها وارد حساب شو." },
       { status: 401 },
     );
   }
@@ -26,14 +27,15 @@ export async function GET() {
   if (limited) return limited;
 
   try {
-    const bundle = await buildUserDataExport(userId);
-    if (!bundle) {
+    const sourceBundle = await buildUserDataExport(userId);
+    if (!sourceBundle) {
       return privateJson(
         { ok: false, title: "حساب پیدا نشد", message: "دوباره وارد حساب شو و تلاش کن." },
         { status: 404 },
       );
     }
 
+    const bundle = simplifyUserDataExportPresentation(sourceBundle);
     return new Response(new Uint8Array(bundle.bytes), {
       status: 200,
       headers: {
@@ -54,8 +56,8 @@ export async function GET() {
     return privateJson(
       {
         ok: false,
-        title: "ساخت فایل انجام نشد",
-        message: "نسخه داده‌ها ساخته نشد. چند لحظه بعد دوباره تلاش کن.",
+        title: "دانلود انجام نشد",
+        message: "فایل آماده نشد. دوباره تلاش کن.",
       },
       { status: 500 },
     );
