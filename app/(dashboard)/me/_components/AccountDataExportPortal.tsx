@@ -17,6 +17,7 @@ import {
   Sparkles,
   UserRound,
 } from "lucide-react";
+import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 
 function cn(...classes: Array<string | false | null | undefined>) {
   return classes.filter(Boolean).join(" ");
@@ -52,10 +53,13 @@ export default function AccountDataExportPortal() {
       setHost((current) => (current === nextHost ? current : nextHost));
     };
 
-    locate();
+    const cancelInitialLocate = scheduleEffectTask(locate);
     const observer = new MutationObserver(locate);
     observer.observe(document.body, { childList: true, subtree: true });
-    return () => observer.disconnect();
+    return () => {
+      cancelInitialLocate();
+      observer.disconnect();
+    };
   }, []);
 
   async function downloadExport() {
