@@ -6,11 +6,9 @@ import {
   BarChart3,
   CheckCircle2,
   Code2,
-  Github,
   Globe2,
   Heart,
   Lightbulb,
-  Linkedin,
   Rocket,
   ShieldCheck,
   Target,
@@ -111,8 +109,8 @@ const storyPoints = [
 ];
 
 const memberSocialLinks = [
-  { label: "LinkedIn", icon: Linkedin },
-  { label: "GitHub", icon: Github },
+  { label: "LinkedIn", icon: UsersRound },
+  { label: "GitHub", icon: Code2 },
   { label: "وب‌سایت", icon: Globe2 },
 ];
 
