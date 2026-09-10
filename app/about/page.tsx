@@ -26,7 +26,8 @@ const HERO_IMAGE = "/images/about/hero.webp";
 
 export const metadata: Metadata = {
   title: "درباره رواج | داستان و آدم‌های پشت رواج",
-  description: "رواج جایی برای کشف محصولات تازه، مطرح کردن نیازها و نزدیک‌تر شدن کاربران و سازنده‌هاست.",
+  description:
+    "رواج جایی برای کشف محصولات تازه، مطرح کردن نیازها و نزدیک‌تر شدن کاربران و سازنده‌هاست.",
   alternates: { canonical: "/about" },
   openGraph: {
     title: "درباره رواج",
@@ -59,7 +60,8 @@ const structuredData = {
   name: "درباره رواج",
   url: `${SITE_URL}/about`,
   inLanguage: "fa-IR",
-  description: "درباره رواج؛ فضایی برای کشف محصولات تازه، ثبت نیاز و ارتباط نزدیک‌تر با سازنده‌ها.",
+  description:
+    "درباره رواج؛ فضایی برای کشف محصولات تازه، ثبت نیاز و ارتباط نزدیک‌تر با سازنده‌ها.",
   isPartOf: {
     "@type": "WebSite",
     name: "رواج",
@@ -76,25 +78,29 @@ const structuredData = {
 const values = [
   {
     title: "کشف ساده‌تر",
-    description: "محصول‌های تازه باید راحت‌تر پیدا و مقایسه شوند.",
+    description:
+      "رواج باید پیدا کردن محصول‌های تازه و مقایسه گزینه‌ها را سریع‌تر کند، نه اینکه یک لایه پیچیدگی تازه به مسیر کاربر اضافه کند.",
     icon: BarChart3,
     tone: "bg-emerald-50 text-emerald-600 ring-emerald-100",
   },
   {
     title: "سادگی محصول",
-    description: "هر قابلیت باید واقعاً به کار کاربر یا سازنده بیاید.",
+    description:
+      "هر قابلیت باید دلیل مشخصی داشته باشد و واقعاً به کار کاربر یا سازنده بیاید؛ چیزهای اضافه فقط تجربه را شلوغ می‌کنند.",
     icon: Heart,
     tone: "bg-rose-50 text-rose-500 ring-rose-100",
   },
   {
     title: "اعتماد و امنیت",
-    description: "کیفیت و امنیت برای ما بخشی از خود تجربه رواج است.",
+    description:
+      "کیفیت و امنیت را جدا از تجربه محصول نمی‌بینیم. چیزی که سریع کار کند اما قابل اعتماد نباشد، برای رواج کافی نیست.",
     icon: ShieldCheck,
     tone: "bg-amber-50 text-amber-600 ring-amber-100",
   },
   {
     title: "بازخورد واقعی",
-    description: "رواج با استفاده و بازخورد کاربران بهتر می‌شود.",
+    description:
+      "رواج با استفاده واقعی بهتر می‌شود. رفتار و بازخورد کاربران کمک می‌کند بفهمیم چه چیزی باید بماند، تغییر کند یا اصلاً ساخته نشود.",
     icon: UserRound,
     tone: "bg-violet-50 text-violet-700 ring-violet-100",
   },
@@ -103,19 +109,22 @@ const values = [
 const storyPoints = [
   {
     title: "محصول‌های تازه",
-    description: "کشف محصول‌هایی که ارزش دیدن و امتحان کردن دارند.",
+    description:
+      "محصول‌هایی را یک‌جا ببینید که شاید در جست‌وجوهای معمول یا شبکه‌های اجتماعی به‌راحتی پیدایشان نکنید.",
     icon: Target,
     tone: "text-rose-500 bg-rose-50",
   },
   {
     title: "نزدیک‌تر به سازنده",
-    description: "بازخورد مستقیم‌تر و مسیر روشن‌تر برای ساخت محصول.",
+    description:
+      "سازنده محصولش را معرفی می‌کند و می‌تواند از نظر، رأی و رفتار کاربران بازخورد مستقیم‌تری بگیرد.",
     icon: CheckCircle2,
     tone: "text-violet-700 bg-violet-50",
   },
   {
     title: "نیاز قبل از راه‌حل",
-    description: "اول مسئله را ببینیم، بعد سراغ ساختن برویم.",
+    description:
+      "کاربر می‌تواند مسئله‌ای را که واقعاً دارد مطرح کند تا قبل از ساختن، خود نیاز دیده و سنجیده شود.",
     icon: BarChart3,
     tone: "text-emerald-600 bg-emerald-50",
   },
@@ -227,11 +236,11 @@ export default function AboutPage() {
               </div>
 
               <h1 className="text-[clamp(2.25rem,4.7vw,4rem)] font-black leading-[1.18] tracking-[-0.05em] text-slate-950">
-                <span className="text-violet-700">رواج</span> برای پیدا کردن انتخاب‌های بهتر ساخته شد.
+                <span className="text-violet-700">رواج</span>؛ انتخاب بهتر، ساده‌تر.
               </h1>
 
-              <p className="mx-auto mt-5 max-w-[650px] text-sm font-semibold leading-8 text-slate-600 sm:text-base md:text-lg lg:mx-0">
-                محصول‌های تازه را کشف کنید، نیازهایتان را مطرح کنید و به سازنده‌ها نزدیک‌تر شوید.
+              <p className="mx-auto mt-5 max-w-[680px] text-sm font-semibold leading-8 text-slate-600 sm:text-base md:text-lg md:leading-9 lg:mx-0">
+                رواج را ساختیم تا محصول‌های تازه را راحت‌تر پیدا کنید، نیازتان را مطرح کنید و مستقیم‌تر به سازنده‌ها برسید. هدف ما این است که مسیر کشف، مقایسه و تصمیم‌گیری کمتر پراکنده و کاربردی‌تر باشد.
               </p>
 
               <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row sm:flex-wrap lg:justify-start">
@@ -278,7 +287,7 @@ export default function AboutPage() {
                   همه‌چیز از <span className="text-violet-700">پراکندگی</span> شروع شد.
                 </h2>
                 <p className="mt-5 max-w-2xl text-sm font-semibold leading-8 text-slate-600 sm:text-base sm:leading-9">
-                  پیدا کردن محصولات تازه و رسیدن به سازنده‌شان معمولاً بین چندین سایت و شبکه اجتماعی پخش است. رواج را ساختیم تا این مسیر ساده‌تر و یک‌جا باشد.
+                  پیدا کردن محصول‌های تازه، فهمیدن اینکه برای چه کسی مناسب‌اند و رسیدن به خود سازنده معمولاً بین سایت‌ها و شبکه‌های اجتماعی پخش است. رواج از همین مسئله شروع شد؛ یک جای مشخص برای کشف محصول، مطرح کردن نیاز و گرفتن بازخورد واقعی. می‌خواهیم فاصله بین کسی که چیزی می‌سازد و کسی که از آن استفاده می‌کند کمتر شود.
                 </p>
               </div>
 
@@ -295,7 +304,9 @@ export default function AboutPage() {
                       />
                     </span>
                     <div>
-                      <strong className="block text-sm font-black text-slate-900 sm:text-base">{title}</strong>
+                      <strong className="block text-sm font-black text-slate-900 sm:text-base">
+                        {title}
+                      </strong>
                       <span className="mt-1 block text-xs font-semibold leading-6 text-slate-500">
                         {description}
                       </span>
@@ -320,8 +331,8 @@ export default function AboutPage() {
               <h2 className="mt-4 text-3xl font-black tracking-[-0.04em] sm:text-4xl lg:text-5xl">
                 فعلاً دو نفریم.
               </h2>
-              <p className="mx-auto mt-4 max-w-2xl text-sm font-semibold leading-8 text-slate-500 sm:text-base">
-                رواج را من می‌سازم و دوستم در تست‌های امنیتی کمک می‌کند.
+              <p className="mx-auto mt-4 max-w-3xl text-sm font-semibold leading-8 text-slate-500 sm:text-base sm:leading-9">
+                بخش اصلی رواج را من می‌سازم و دوستم در تست‌های امنیتی کمک می‌کند. تیم کوچک است، اما همین باعث شده تصمیم‌ها نزدیک به خود محصول و بر اساس چیزی که واقعاً در استفاده می‌بینیم گرفته شوند.
               </p>
             </div>
 
@@ -344,10 +355,10 @@ export default function AboutPage() {
                     <p className="mt-1 text-xs font-black text-violet-700 sm:text-sm">
                       بنیان‌گذار و توسعه‌دهنده رواج
                     </p>
-                    <p className="mt-4 text-sm font-semibold leading-8 text-slate-600 sm:text-base">
-                      رواج را از صفر ساخته‌ام و طراحی محصول و بخش فنی آن را پیش می‌برم. هدفم این است که رواج ساده بماند و هر قابلیت واقعاً به کار کاربر یا سازنده بیاید.
+                    <p className="mt-4 text-sm font-semibold leading-8 text-slate-600 sm:text-base sm:leading-9">
+                      رواج را از صفر شروع کردم و طراحی محصول و بخش فنی آن را پیش می‌برم؛ از تجربه کاربری و معماری تا پیاده‌سازی و نگهداری. سعی می‌کنم هر قابلیت قبل از اضافه شدن یک دلیل روشن داشته باشد و واقعاً بخشی از مسیر کاربر را بهتر کند. هدفم این است که رواج با رشدش همچنان ساده، سریع و قابل فهم بماند.
                     </p>
-                    <div className="mt-5 flex flex-wrap gap-2">
+                    <div className="mb-8 mt-5 flex flex-wrap gap-2 sm:mb-9">
                       <span className="inline-flex items-center gap-1.5 rounded-xl bg-violet-50 px-3 py-2 text-xs font-black text-violet-700 ring-1 ring-violet-100">
                         <Code2 className="h-3.5 w-3.5" aria-hidden="true" />
                         توسعه محصول
@@ -380,10 +391,10 @@ export default function AboutPage() {
                     <p className="mt-1 text-xs font-black text-amber-700 sm:text-sm">
                       همکاری در تست‌های امنیتی رواج
                     </p>
-                    <p className="mt-4 text-sm font-semibold leading-8 text-slate-600 sm:text-base">
-                      دوستم بخش‌های حساس رواج را با نگاه مستقل بررسی می‌کند تا ایرادها زودتر پیدا شوند. تمرکز این همکاری روی امنیت و کیفیت نسخه‌هایی است که منتشر می‌کنیم.
+                    <p className="mt-4 text-sm font-semibold leading-8 text-slate-600 sm:text-base sm:leading-9">
+                      دوستم بخش‌های حساس رواج را با یک نگاه مستقل بررسی می‌کند تا ایرادهایی که ممکن است در روند توسعه دیده نشوند، زودتر پیدا شوند. تمرکز این همکاری روی سناریوهای امنیتی، رفتارهای غیرمنتظره و کیفیت نسخه‌هایی است که منتشر می‌کنیم. هدف ساده است: مشکلات را قبل از رسیدن به کاربر پیدا کنیم.
                     </p>
-                    <div className="mt-5 flex flex-wrap gap-2">
+                    <div className="mb-8 mt-5 flex flex-wrap gap-2 sm:mb-9">
                       <span className="inline-flex items-center gap-1.5 rounded-xl bg-amber-50 px-3 py-2 text-xs font-black text-amber-700 ring-1 ring-amber-100">
                         <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
                         تست امنیت
@@ -414,6 +425,9 @@ export default function AboutPage() {
               <h2 className="mt-4 text-3xl font-black tracking-[-0.04em] sm:text-4xl">
                 اصولی که رواج را با آن‌ها جلو می‌بریم
               </h2>
+              <p className="mx-auto mt-4 max-w-2xl text-sm font-semibold leading-8 text-slate-500 sm:text-base">
+                این‌ها شعار جدا از محصول نیستند؛ بیشتر تصمیم‌های طراحی و توسعه رواج با همین چند معیار سنجیده می‌شوند.
+              </p>
             </div>
 
             <div className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -448,8 +462,8 @@ export default function AboutPage() {
                 <h2 className="mt-4 text-2xl font-black leading-tight tracking-[-0.04em] sm:text-3xl lg:text-4xl">
                   رواج را با استفاده واقعی بهتر می‌کنیم.
                 </h2>
-                <p className="mt-3 max-w-2xl text-sm font-semibold leading-7 text-white/78 sm:text-base">
-                  محصول‌ها را ببینید و اگر نظری داشتید به ما بگویید.
+                <p className="mt-3 max-w-2xl text-sm font-semibold leading-7 text-white/78 sm:text-base sm:leading-8">
+                  محصول‌ها را ببینید، نیازتان را مطرح کنید و اگر چیزی در تجربه رواج خوب یا بد بود به ما بگویید. بخش مهمی از تصمیم‌های بعدی از همین استفاده و بازخورد واقعی می‌آید.
                 </p>
               </div>
 
