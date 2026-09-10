@@ -21,6 +21,16 @@
   scroll-margin-top: 96px;
 }
 
+/* Keep the story section visually connected to the hero on every breakpoint. */
+.page > section:first-of-type {
+  padding-bottom: 0.75rem;
+}
+
+.page > section:nth-of-type(2) {
+  margin-top: -0.25rem;
+  padding-top: 1rem;
+}
+
 .heroVisual {
   position: relative;
   isolation: isolate;
@@ -313,6 +323,28 @@
   }
   50% {
     transform: translate3d(0, -11px, 0) rotate(0.35deg);
+  }
+}
+
+@media (min-width: 640px) {
+  .page > section:first-of-type {
+    padding-bottom: 1rem;
+  }
+
+  .page > section:nth-of-type(2) {
+    margin-top: -0.5rem;
+    padding-top: 1.25rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .page > section:first-of-type {
+    padding-bottom: 1.25rem;
+  }
+
+  .page > section:nth-of-type(2) {
+    margin-top: -1rem;
+    padding-top: 1.25rem;
   }
 }
 
