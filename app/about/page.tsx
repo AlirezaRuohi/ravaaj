@@ -26,13 +26,11 @@ const HERO_IMAGE = "/images/about/hero.webp";
 
 export const metadata: Metadata = {
   title: "درباره رواج | داستان و آدم‌های پشت رواج",
-  description:
-    "رواج جایی برای کشف و معرفی محصولات تازه، ثبت نیازها و همراه شدن با سازنده‌هاست. اینجا از دلیل ساخت رواج و آدم‌های پشت آن می‌گوییم.",
+  description: "رواج جایی برای کشف محصولات تازه، مطرح کردن نیازها و نزدیک‌تر شدن کاربران و سازنده‌هاست.",
   alternates: { canonical: "/about" },
   openGraph: {
     title: "درباره رواج",
-    description:
-      "رواج را ساختیم تا کشف محصولات تازه، دنبال کردن سازنده‌ها و رسیدن به انتخاب بهتر، ساده‌تر و یک‌جا باشد.",
+    description: "داستان رواج و آدم‌هایی که پشت ساخت آن هستند.",
     url: "/about",
     type: "website",
     siteName: "رواج",
@@ -61,8 +59,7 @@ const structuredData = {
   name: "درباره رواج",
   url: `${SITE_URL}/about`,
   inLanguage: "fa-IR",
-  description:
-    "درباره رواج؛ سکویی برای کشف و معرفی محصولات تازه، ثبت نیاز و همراه شدن با سازنده‌ها.",
+  description: "درباره رواج؛ فضایی برای کشف محصولات تازه، ثبت نیاز و ارتباط نزدیک‌تر با سازنده‌ها.",
   isPartOf: {
     "@type": "WebSite",
     name: "رواج",
@@ -78,29 +75,26 @@ const structuredData = {
 
 const values = [
   {
-    title: "کشف باید ساده باشد",
-    description: "کاربر نباید برای پیدا کردن یک محصول تازه بین ده‌ها صفحه و منبع پراکنده بچرخد.",
+    title: "کشف ساده‌تر",
+    description: "محصول‌های تازه باید راحت‌تر پیدا و مقایسه شوند.",
     icon: BarChart3,
     tone: "bg-emerald-50 text-emerald-600 ring-emerald-100",
   },
   {
-    title: "جزئیات اضافه نمی‌خواهیم",
-    description:
-      "هر بخش رواج باید دلیل مشخصی داشته باشد؛ اگر به انتخاب یا کشف بهتر کمک نکند، جایش در محصول نیست.",
+    title: "سادگی محصول",
+    description: "هر قابلیت باید واقعاً به کار کاربر یا سازنده بیاید.",
     icon: Heart,
     tone: "bg-rose-50 text-rose-500 ring-rose-100",
   },
   {
-    title: "اعتماد با دقت ساخته می‌شود",
-    description:
-      "از کیفیت تجربه تا امنیت بخش‌های حساس، ترجیح می‌دهیم آهسته‌تر پیش برویم اما چیزی را سرسری تحویل ندهیم.",
+    title: "اعتماد و امنیت",
+    description: "کیفیت و امنیت برای ما بخشی از خود تجربه رواج است.",
     icon: ShieldCheck,
     tone: "bg-amber-50 text-amber-600 ring-amber-100",
   },
   {
-    title: "بازخورد بخشی از ساختن است",
-    description:
-      "رواج را پشت درهای بسته نمی‌سازیم؛ استفاده واقعی کاربران و بازخورد آن‌ها مسیر نسخه‌های بعدی را شکل می‌دهد.",
+    title: "بازخورد واقعی",
+    description: "رواج با استفاده و بازخورد کاربران بهتر می‌شود.",
     icon: UserRound,
     tone: "bg-violet-50 text-violet-700 ring-violet-100",
   },
@@ -108,23 +102,20 @@ const values = [
 
 const storyPoints = [
   {
-    title: "محصول‌های تازه در یک جا",
-    description:
-      "جایی برای دیدن محصول‌های جدید، دنبال کردنشان و پیدا کردن چیزهایی که ارزش امتحان کردن دارند.",
+    title: "محصول‌های تازه",
+    description: "کشف محصول‌هایی که ارزش دیدن و امتحان کردن دارند.",
     icon: Target,
     tone: "text-rose-500 bg-rose-50",
   },
   {
-    title: "سازنده و کاربر نزدیک‌تر",
-    description:
-      "سازنده محصولش را معرفی می‌کند و به‌جای حدس زدن، از رأی، نظر و رفتار واقعی کاربران بازخورد می‌گیرد.",
+    title: "نزدیک‌تر به سازنده",
+    description: "بازخورد مستقیم‌تر و مسیر روشن‌تر برای ساخت محصول.",
     icon: CheckCircle2,
     tone: "text-violet-700 bg-violet-50",
   },
   {
     title: "نیاز قبل از راه‌حل",
-    description:
-      "کاربر می‌تواند چیزی را که واقعاً به آن نیاز دارد مطرح کند و سازنده‌ها ببینند چه مسئله‌ای ارزش ساختن دارد.",
+    description: "اول مسئله را ببینیم، بعد سراغ ساختن برویم.",
     icon: BarChart3,
     tone: "text-emerald-600 bg-emerald-50",
   },
@@ -150,7 +141,7 @@ function MemberLinks({ github, linkedin, website }: MemberLinksProps) {
   };
 
   return (
-    <div className="mt-6 border-t border-violet-100/80 pt-5">
+    <div className={`${styles.memberLinks} border-t border-violet-100/80 pt-5`}>
       <p className="mb-3 text-[11px] font-black text-slate-400">لینک‌های شخصی</p>
       <div className="flex flex-wrap gap-2.5">
         {memberSocialLinks.map(({ label, icon: Icon, key }) => {
@@ -235,20 +226,20 @@ export default function AboutPage() {
                 درباره رواج
               </div>
 
-              <h1 className="text-[clamp(2.35rem,5.6vw,5rem)] font-black leading-[1.16] tracking-[-0.055em] text-slate-950">
-                <span className="text-violet-700">رواج</span> از یک سؤال ساده شروع شد؛ چرا پیدا کردن یک محصول خوب باید این‌قدر پراکنده باشد؟
+              <h1 className="text-[clamp(2.25rem,4.7vw,4rem)] font-black leading-[1.18] tracking-[-0.05em] text-slate-950">
+                <span className="text-violet-700">رواج</span> برای پیدا کردن انتخاب‌های بهتر ساخته شد.
               </h1>
 
-              <p className="mx-auto mt-6 max-w-[700px] text-sm font-semibold leading-8 text-slate-600 sm:text-base md:text-lg md:leading-9 lg:mx-0">
-                رواج را ساختیم تا محصول‌های تازه را یک‌جا کشف کنید، سازنده‌ها را دنبال کنید، نیازهایی که واقعاً دارید مطرح کنید و اگر محصولی ارزش ادامه دادن داشت، کنار سازنده‌اش باشید. هنوز در شروع مسیر هستیم و خود رواج هم هر روز در حال تغییر و بهتر شدن است.
+              <p className="mx-auto mt-5 max-w-[650px] text-sm font-semibold leading-8 text-slate-600 sm:text-base md:text-lg lg:mx-0">
+                محصول‌های تازه را کشف کنید، نیازهایتان را مطرح کنید و به سازنده‌ها نزدیک‌تر شوید.
               </p>
 
-              <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row sm:flex-wrap lg:justify-start">
+              <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row sm:flex-wrap lg:justify-start">
                 <Link
                   href="#story"
                   className="group inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-2xl bg-violet-700 px-6 py-3 text-sm font-black text-white no-underline shadow-[0_18px_45px_rgba(109,40,217,.24)] transition duration-300 hover:-translate-y-1 hover:bg-violet-800 hover:shadow-[0_24px_60px_rgba(109,40,217,.3)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200"
                 >
-                  چرا رواج را ساختیم؟
+                  داستان رواج
                   <ArrowLeft
                     className="h-4 w-4 transition-transform duration-300 group-hover:-translate-x-1"
                     aria-hidden="true"
@@ -284,10 +275,10 @@ export default function AboutPage() {
                   داستان رواج
                 </span>
                 <h2 className="mt-5 text-3xl font-black leading-tight tracking-[-0.04em] sm:text-4xl lg:text-5xl">
-                  قرار نبود رواج فقط یک <span className="text-violet-700">فهرست محصول</span> باشد.
+                  همه‌چیز از <span className="text-violet-700">پراکندگی</span> شروع شد.
                 </h2>
                 <p className="mt-5 max-w-2xl text-sm font-semibold leading-8 text-slate-600 sm:text-base sm:leading-9">
-                  ایده از جایی جدی شد که دیدیم پیدا کردن محصول‌های تازه، فهمیدن اینکه واقعاً به درد چه کسی می‌خورند و رسیدن به خود سازنده معمولاً بین شبکه‌های اجتماعی، سایت‌ها و پیام‌های پراکنده گم می‌شود. رواج را برای جمع کردن همین مسیر ساختیم: سازنده بتواند محصولش را معرفی کند و بازخورد بگیرد، کاربر بتواند محصول‌های تازه را کشف و دنبال کند و حتی قبل از ساخته شدن یک راه‌حل، نیازش را مطرح کند. بخش «همراهی» هم از همین نگاه آمده؛ اینکه بعضی محصول‌ها برای ادامه مسیر فقط به دیده‌شدن نیاز ندارند و به آدم‌هایی نیاز دارند که واقعاً بخواهند کنارشان باشند.
+                  پیدا کردن محصولات تازه و رسیدن به سازنده‌شان معمولاً بین چندین سایت و شبکه اجتماعی پخش است. رواج را ساختیم تا این مسیر ساده‌تر و یک‌جا باشد.
                 </p>
               </div>
 
@@ -295,7 +286,7 @@ export default function AboutPage() {
                 {storyPoints.map(({ title, description, icon: Icon, tone }) => (
                   <div
                     key={title}
-                    className="group flex min-h-28 items-center gap-4 rounded-[24px] border border-white/80 bg-white/82 p-4 shadow-[0_16px_42px_rgba(76,29,149,.06)] backdrop-blur transition duration-300 hover:-translate-y-1 hover:shadow-[0_22px_56px_rgba(76,29,149,.1)]"
+                    className="group flex min-h-24 items-center gap-4 rounded-[24px] border border-white/80 bg-white/82 p-4 shadow-[0_16px_42px_rgba(76,29,149,.06)] backdrop-blur transition duration-300 hover:-translate-y-1 hover:shadow-[0_22px_56px_rgba(76,29,149,.1)]"
                   >
                     <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-2xl ${tone}`}>
                       <Icon
@@ -327,19 +318,19 @@ export default function AboutPage() {
                 آدم‌های پشت رواج
               </span>
               <h2 className="mt-4 text-3xl font-black tracking-[-0.04em] sm:text-4xl lg:text-5xl">
-                پشت رواج فعلاً دو نفریم.
+                فعلاً دو نفریم.
               </h2>
-              <p className="mx-auto mt-4 max-w-3xl text-sm font-semibold leading-8 text-slate-500 sm:text-base">
-                بخش اصلی محصول را من می‌سازم و در تست‌های امنیتی از کمک دوستم استفاده می‌کنم. تیم بزرگی نداریم؛ بیشتر تصمیم‌ها هنوز مستقیم و نزدیک به خود محصول گرفته می‌شوند و همین باعث می‌شود سریع‌تر بفهمیم چه چیزی واقعاً برای رواج لازم است و چه چیزی فقط شلوغش می‌کند.
+              <p className="mx-auto mt-4 max-w-2xl text-sm font-semibold leading-8 text-slate-500 sm:text-base">
+                رواج را من می‌سازم و دوستم در تست‌های امنیتی کمک می‌کند.
               </p>
             </div>
 
-            <div className="mt-9 grid gap-5 lg:grid-cols-2">
+            <div className="mt-9 grid items-stretch gap-5 lg:grid-cols-2">
               <article
                 data-about-reveal
-                className={`${styles.reveal} ${styles.glassCard} ${styles.teamCard} rounded-[30px] p-4 sm:p-5`}
+                className={`${styles.reveal} ${styles.glassCard} ${styles.teamCard} h-full rounded-[30px] p-4 sm:p-5`}
               >
-                <div className="relative z-10">
+                <div className={`${styles.memberCardInner} relative z-10 h-full`}>
                   <div
                     className={`${styles.memberPhotoSlot} ${styles.memberPhotoViolet}`}
                     aria-label="جای عکس علیرضا"
@@ -348,13 +339,13 @@ export default function AboutPage() {
                     <small>عکس سازنده</small>
                   </div>
 
-                  <div dir="rtl" className="px-1 pb-1 pt-5 sm:px-2 sm:pt-6">
+                  <div dir="rtl" className={`${styles.memberContent} px-1 pb-1 pt-5 sm:px-2 sm:pt-6`}>
                     <h3 className="text-xl font-black text-slate-950 sm:text-2xl">علیرضا</h3>
                     <p className="mt-1 text-xs font-black text-violet-700 sm:text-sm">
                       بنیان‌گذار و توسعه‌دهنده رواج
                     </p>
-                    <p className="mt-4 text-sm font-semibold leading-8 text-slate-600 sm:text-base sm:leading-9">
-                      رواج را از صفر شروع کردم و هنوز بخش اصلی ساخت محصول را خودم پیش می‌برم؛ از شکل دادن ایده و طراحی تجربه کاربری گرفته تا معماری فنی، پیاده‌سازی فرانت‌اند و بک‌اند، دیتابیس، استقرار و نگهداری سرویس. برای من رواج فقط یک پروژه برنامه‌نویسی نیست؛ محصولی است که باید در استفاده روزمره ساده و قابل فهم بماند. به همین خاطر خیلی از تصمیم‌ها را با این سؤال می‌سنجم که آیا این قابلیت واقعاً کار کاربر یا سازنده را راحت‌تر می‌کند، یا فقط یک امکان دیگر به محصول اضافه می‌کند. بخش زیادی از مسیر رواج هم با همین آزمون و خطا جلو رفته: ساختن، استفاده کردن، دیدن مشکل و دوباره بهتر کردن.
+                    <p className="mt-4 text-sm font-semibold leading-8 text-slate-600 sm:text-base">
+                      رواج را از صفر ساخته‌ام و طراحی محصول و بخش فنی آن را پیش می‌برم. هدفم این است که رواج ساده بماند و هر قابلیت واقعاً به کار کاربر یا سازنده بیاید.
                     </p>
                     <div className="mt-5 flex flex-wrap gap-2">
                       <span className="inline-flex items-center gap-1.5 rounded-xl bg-violet-50 px-3 py-2 text-xs font-black text-violet-700 ring-1 ring-violet-100">
@@ -363,7 +354,7 @@ export default function AboutPage() {
                       </span>
                       <span className="inline-flex items-center gap-1.5 rounded-xl bg-amber-50 px-3 py-2 text-xs font-black text-amber-700 ring-1 ring-amber-100">
                         <Lightbulb className="h-3.5 w-3.5" aria-hidden="true" />
-                        طراحی و تصمیم محصول
+                        طراحی محصول
                       </span>
                     </div>
                     <MemberLinks github="https://github.com/AlirezaRuohi" />
@@ -373,9 +364,9 @@ export default function AboutPage() {
 
               <article
                 data-about-reveal
-                className={`${styles.reveal} ${styles.glassCard} ${styles.teamCard} rounded-[30px] p-4 sm:p-5`}
+                className={`${styles.reveal} ${styles.glassCard} ${styles.teamCard} h-full rounded-[30px] p-4 sm:p-5`}
               >
-                <div className="relative z-10">
+                <div className={`${styles.memberCardInner} relative z-10 h-full`}>
                   <div
                     className={`${styles.memberPhotoSlot} ${styles.memberPhotoAmber}`}
                     aria-label="جای عکس همکار امنیت"
@@ -384,13 +375,13 @@ export default function AboutPage() {
                     <small>عکس سازنده</small>
                   </div>
 
-                  <div dir="rtl" className="px-1 pb-1 pt-5 sm:px-2 sm:pt-6">
+                  <div dir="rtl" className={`${styles.memberContent} px-1 pb-1 pt-5 sm:px-2 sm:pt-6`}>
                     <h3 className="text-xl font-black text-slate-950 sm:text-2xl">همکار امنیت</h3>
                     <p className="mt-1 text-xs font-black text-amber-700 sm:text-sm">
                       همکاری در تست‌های امنیتی رواج
                     </p>
-                    <p className="mt-4 text-sm font-semibold leading-8 text-slate-600 sm:text-base sm:leading-9">
-                      در بخش‌هایی که نیاز به نگاه مستقل‌تری دارند، دوستم در تست‌های امنیتی رواج کمک می‌کند. این همکاری بیشتر برای این است که مسیرهای حساس فقط از نگاه کسی که آن‌ها را ساخته بررسی نشوند. سناریوهای مختلف امتحان می‌شوند، رفتارهای غیرمنتظره پیدا می‌شوند و هر جا ایرادی ببینیم قبل از اینکه تبدیل به مشکل واقعی شود برمی‌گردیم سراغش. قرار نیست از این همکاری یک عنوان بزرگ بسازیم؛ همین که رواج با دقت بیشتری جلو برود و چیزی که به کاربر تحویل می‌دهیم قابل اعتمادتر باشد، برای ما کافی است.
+                    <p className="mt-4 text-sm font-semibold leading-8 text-slate-600 sm:text-base">
+                      دوستم بخش‌های حساس رواج را با نگاه مستقل بررسی می‌کند تا ایرادها زودتر پیدا شوند. تمرکز این همکاری روی امنیت و کیفیت نسخه‌هایی است که منتشر می‌کنیم.
                     </p>
                     <div className="mt-5 flex flex-wrap gap-2">
                       <span className="inline-flex items-center gap-1.5 rounded-xl bg-amber-50 px-3 py-2 text-xs font-black text-amber-700 ring-1 ring-amber-100">
@@ -421,7 +412,7 @@ export default function AboutPage() {
                 چیزی که برایمان مهم است
               </span>
               <h2 className="mt-4 text-3xl font-black tracking-[-0.04em] sm:text-4xl">
-                چند اصل ساده که رواج را با آن‌ها جلو می‌بریم
+                اصولی که رواج را با آن‌ها جلو می‌بریم
               </h2>
             </div>
 
@@ -455,10 +446,10 @@ export default function AboutPage() {
                   رواج هنوز اول راه است
                 </div>
                 <h2 className="mt-4 text-2xl font-black leading-tight tracking-[-0.04em] sm:text-3xl lg:text-4xl">
-                  بهترین راه شناختن رواج، استفاده کردن از خود رواج است.
+                  رواج را با استفاده واقعی بهتر می‌کنیم.
                 </h2>
                 <p className="mt-3 max-w-2xl text-sm font-semibold leading-7 text-white/78 sm:text-base">
-                  محصول‌های تازه را ببینید، نیازتان را مطرح کنید و اگر چیزی در تجربه رواج خوب یا بد بود، به ما بگویید. بخش مهمی از چیزهایی که بعداً می‌سازیم از همین استفاده واقعی می‌آید.
+                  محصول‌ها را ببینید و اگر نظری داشتید به ما بگویید.
                 </p>
               </div>
 

@@ -101,6 +101,7 @@
 }
 
 .teamCard {
+  display: flex;
   transition:
     transform 350ms ease,
     box-shadow 350ms ease,
@@ -111,6 +112,23 @@
   transform: translateY(-5px);
   border-color: rgba(124, 58, 237, 0.22);
   box-shadow: 0 28px 80px rgba(76, 29, 149, 0.11);
+}
+
+.memberCardInner {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+}
+
+.memberContent {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.memberLinks {
+  margin-top: auto;
+  padding-top: 20px;
 }
 
 .memberPhotoSlot {
