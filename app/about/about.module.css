@@ -17,6 +17,10 @@
   mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.18), transparent 38%);
 }
 
+.anchorSection {
+  scroll-margin-top: 96px;
+}
+
 .heroVisual {
   position: relative;
   isolation: isolate;
@@ -189,6 +193,57 @@
   background: rgba(245, 158, 11, 0.2);
 }
 
+.socialLink {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  cursor: pointer;
+  transition:
+    transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    border-color 260ms ease,
+    background-color 260ms ease,
+    color 260ms ease,
+    box-shadow 260ms ease;
+  will-change: transform;
+}
+
+.socialLink::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(120deg, transparent 10%, rgba(124, 58, 237, 0.08) 50%, transparent 90%);
+  transform: translateX(115%);
+  transition: transform 420ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.socialLink:hover {
+  transform: translateY(-3px) scale(1.02);
+  border-color: rgba(124, 58, 237, 0.28);
+  background: rgba(250, 247, 255, 0.98);
+  color: #5b21b6;
+  box-shadow: 0 14px 32px rgba(76, 29, 149, 0.12);
+}
+
+.socialLink:hover::before {
+  transform: translateX(-115%);
+}
+
+.socialLink > svg {
+  transition: transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.socialLink:hover > svg {
+  transform: translateY(-1px) scale(1.14) rotate(-4deg);
+}
+
+.socialLink:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 4px rgba(124, 58, 237, 0.12),
+    0 14px 32px rgba(76, 29, 149, 0.12);
+}
+
 .valueCard {
   transition:
     transform 320ms ease,
@@ -251,6 +306,10 @@
 }
 
 @media (max-width: 639px) {
+  .anchorSection {
+    scroll-margin-top: 82px;
+  }
+
   .memberPhotoSlot {
     min-height: 220px;
   }
@@ -268,7 +327,10 @@
   }
 
   .teamCard,
-  .valueCard {
+  .valueCard,
+  .socialLink,
+  .socialLink::before,
+  .socialLink > svg {
     transition: none;
   }
 }
