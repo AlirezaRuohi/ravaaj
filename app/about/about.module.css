@@ -10,25 +10,26 @@
 .page::before {
   content: "";
   position: absolute;
-  inset: 0;
+  inset: 0 0 auto;
+  height: min(900px, 100svh);
   pointer-events: none;
   background-image: radial-gradient(rgba(109, 40, 217, 0.075) 0.7px, transparent 0.7px);
   background-size: 22px 22px;
-  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.18), transparent 38%);
+  opacity: 0.55;
+}
+
+.page :global(.backdrop-blur) {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
 }
 
 .anchorSection {
   scroll-margin-top: 96px;
 }
 
-/* Keep the story section visually connected to the hero on every breakpoint. */
-.page > section:first-of-type {
-  padding-bottom: 0.75rem;
-}
-
-.page > section:nth-of-type(2) {
-  margin-top: -0.25rem;
-  padding-top: 1rem;
+.firstContentSection {
+  margin-top: -10px;
+  padding-top: 16px;
 }
 
 .heroVisual {
@@ -46,7 +47,7 @@
   top: 9%;
   border-radius: 999px;
   background: radial-gradient(circle, rgba(124, 58, 237, 0.18), rgba(124, 58, 237, 0.04) 56%, transparent 72%);
-  filter: blur(22px);
+  opacity: 0.9;
 }
 
 .heroVisual::after {
@@ -59,16 +60,17 @@
   bottom: 5%;
   border-radius: 999px;
   background: radial-gradient(circle, rgba(245, 158, 11, 0.2), transparent 70%);
-  filter: blur(24px);
+  opacity: 0.85;
 }
 
 .heroImage {
   width: 100%;
   height: auto;
   object-fit: contain;
-  filter: drop-shadow(0 28px 38px rgba(76, 29, 149, 0.13));
   animation: aboutFloat 6s ease-in-out infinite;
   transform-origin: center;
+  backface-visibility: hidden;
+  transform: translateZ(0);
   will-change: transform;
 }
 
@@ -90,9 +92,10 @@
   position: relative;
   overflow: hidden;
   border: 1px solid rgba(124, 58, 237, 0.11);
-  background: rgba(255, 255, 255, 0.82);
-  box-shadow: 0 22px 70px rgba(76, 29, 149, 0.07);
-  backdrop-filter: blur(18px);
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 18px 52px rgba(76, 29, 149, 0.065);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 .glassCard::after {
@@ -121,7 +124,7 @@
 .teamCard:hover {
   transform: translateY(-5px);
   border-color: rgba(124, 58, 237, 0.22);
-  box-shadow: 0 28px 80px rgba(76, 29, 149, 0.11);
+  box-shadow: 0 24px 60px rgba(76, 29, 149, 0.09);
 }
 
 .memberCardInner {
@@ -154,7 +157,7 @@
   border: 1px solid rgba(124, 58, 237, 0.12);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.82),
-    0 18px 42px rgba(76, 29, 149, 0.08);
+    0 16px 36px rgba(76, 29, 149, 0.07);
   isolation: isolate;
 }
 
@@ -177,7 +180,7 @@
   bottom: -60px;
   z-index: -2;
   border-radius: 999px;
-  filter: blur(20px);
+  opacity: 0.55;
 }
 
 .memberPhotoSlot > span {
@@ -232,7 +235,6 @@
     background-color 260ms ease,
     color 260ms ease,
     box-shadow 260ms ease;
-  will-change: transform;
 }
 
 .socialLink::before {
@@ -250,7 +252,7 @@
   border-color: rgba(124, 58, 237, 0.28);
   background: rgba(250, 247, 255, 0.98);
   color: #5b21b6;
-  box-shadow: 0 14px 32px rgba(76, 29, 149, 0.12);
+  box-shadow: 0 12px 28px rgba(76, 29, 149, 0.1);
 }
 
 .socialLink:hover::before {
@@ -269,7 +271,7 @@
   outline: none;
   box-shadow:
     0 0 0 4px rgba(124, 58, 237, 0.12),
-    0 14px 32px rgba(76, 29, 149, 0.12);
+    0 12px 28px rgba(76, 29, 149, 0.1);
 }
 
 .valueCard {
@@ -282,7 +284,7 @@
 .valueCard:hover {
   transform: translateY(-5px);
   border-color: rgba(124, 58, 237, 0.2);
-  box-shadow: 0 24px 58px rgba(76, 29, 149, 0.09);
+  box-shadow: 0 20px 48px rgba(76, 29, 149, 0.08);
 }
 
 .cta {
@@ -327,31 +329,27 @@
 }
 
 @media (min-width: 640px) {
-  .page > section:first-of-type {
-    padding-bottom: 1rem;
-  }
-
-  .page > section:nth-of-type(2) {
-    margin-top: -0.5rem;
-    padding-top: 1.25rem;
+  .firstContentSection {
+    margin-top: -26px;
+    padding-top: 24px;
   }
 }
 
 @media (min-width: 1024px) {
-  .page > section:first-of-type {
-    padding-bottom: 1.25rem;
-  }
-
-  .page > section:nth-of-type(2) {
-    margin-top: -1rem;
-    padding-top: 1.25rem;
-  }
-}
-
-@media (max-width: 1023px) {
   .heroVisual::before {
     width: 68%;
     left: 16%;
+  }
+
+  .firstContentSection {
+    margin-top: -40px;
+    padding-top: 28px;
+  }
+}
+
+@media (min-width: 1280px) {
+  .firstContentSection {
+    margin-top: -54px;
   }
 }
 
@@ -362,6 +360,14 @@
 
   .memberPhotoSlot {
     min-height: 220px;
+  }
+}
+
+@media (hover: none) {
+  .teamCard:hover,
+  .valueCard:hover,
+  .socialLink:hover {
+    transform: none;
   }
 }
 
