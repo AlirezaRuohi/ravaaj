@@ -152,9 +152,10 @@ function MemberLinks({ github, linkedin, website }: MemberLinksProps) {
   return (
     <div className={`${styles.memberLinks} border-t border-violet-100/80 pt-5`}>
       <p className="mb-3 text-[11px] font-black text-slate-400">لینک‌های شخصی</p>
-      <div className="flex flex-wrap gap-2.5">
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
         {memberSocialLinks.map(({ label, icon: Icon, key }) => {
           const href = urls[key];
+          const responsiveSpan = key === "website" ? "col-span-2 sm:col-span-1" : "";
           const content = (
             <>
               <Icon className="h-4 w-4 text-violet-600" aria-hidden="true" />
@@ -169,7 +170,7 @@ function MemberLinks({ github, linkedin, website }: MemberLinksProps) {
                 href={href}
                 target="_blank"
                 rel="noreferrer noopener"
-                className={`${styles.socialLink} inline-flex h-11 items-center gap-2 rounded-xl border border-violet-100 bg-white/95 px-3.5 text-xs font-black text-slate-600 no-underline shadow-sm`}
+                className={`${styles.socialLink} ${responsiveSpan} inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-violet-100 bg-white/95 px-2.5 text-xs font-black text-slate-600 no-underline shadow-sm sm:px-3.5`}
               >
                 {content}
               </a>
@@ -182,7 +183,7 @@ function MemberLinks({ github, linkedin, website }: MemberLinksProps) {
               role="link"
               aria-disabled="true"
               title="آدرس این لینک هنوز اضافه نشده"
-              className={`${styles.socialLink} inline-flex h-11 items-center gap-2 rounded-xl border border-violet-100 bg-white/95 px-3.5 text-xs font-black text-slate-600 shadow-sm`}
+              className={`${styles.socialLink} ${responsiveSpan} inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-violet-100 bg-white/95 px-2.5 text-xs font-black text-slate-600 shadow-sm sm:px-3.5`}
             >
               {content}
             </span>
@@ -204,12 +205,12 @@ export default function AboutPage() {
       <AboutMotion />
 
       <main dir="rtl" lang="fa" className={`${styles.page} text-right text-slate-950`}>
-        <section className="relative px-4 pb-12 pt-20 sm:px-6 sm:pb-16 sm:pt-24 lg:px-8 lg:pb-20 lg:pt-28">
-          <div className="relative mx-auto grid w-full max-w-[1440px] items-center gap-10 lg:grid-cols-[1.02fr_.98fr] lg:gap-12 lg:[direction:ltr] xl:gap-16">
+        <section className="relative px-4 pb-8 pt-16 sm:px-6 sm:pb-12 sm:pt-20 lg:px-8 lg:pb-16 lg:pt-24">
+          <div className="relative mx-auto grid w-full max-w-[1440px] items-center gap-7 sm:gap-8 lg:grid-cols-[1.02fr_.98fr] lg:gap-12 lg:[direction:ltr] xl:gap-16">
             <div
               dir="rtl"
               data-about-reveal
-              className={`${styles.reveal} ${styles.heroVisual} order-2 mx-auto w-full max-w-[720px] lg:order-1`}
+              className={`${styles.reveal} ${styles.heroVisual} order-2 mx-auto w-[92%] max-w-[680px] sm:w-full lg:order-1 lg:max-w-[720px]`}
             >
               <Image
                 src={HERO_IMAGE}
@@ -217,7 +218,7 @@ export default function AboutPage() {
                 width={1672}
                 height={941}
                 priority
-                sizes="(max-width: 1024px) 92vw, 50vw"
+                sizes="(max-width: 639px) 86vw, (max-width: 1024px) 92vw, 50vw"
                 className={styles.heroImage}
               />
             </div>
@@ -227,7 +228,7 @@ export default function AboutPage() {
               data-about-reveal
               className={`${styles.reveal} order-1 min-w-0 text-center lg:order-2 lg:text-right`}
             >
-              <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-amber-200 bg-amber-50/90 px-4 py-2 text-xs font-black text-amber-700 shadow-sm shadow-amber-100/70 sm:text-sm">
+              <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-amber-200 bg-amber-50/90 px-4 py-2 text-xs font-black text-amber-700 shadow-sm shadow-amber-100/70 sm:mb-5 sm:text-sm">
                 <span
                   className="h-2 w-2 rounded-full bg-amber-400 shadow-[0_0_0_5px_rgba(251,191,36,.14)]"
                   aria-hidden="true"
@@ -235,15 +236,15 @@ export default function AboutPage() {
                 درباره رواج
               </div>
 
-              <h1 className="text-[clamp(2.25rem,4.7vw,4rem)] font-black leading-[1.18] tracking-[-0.05em] text-slate-950">
+              <h1 className="text-[2rem] font-black leading-[1.2] tracking-[-0.05em] text-slate-950 sm:text-[2.4rem] md:text-[2.8rem] lg:text-[clamp(2.75rem,4.7vw,4rem)] lg:leading-[1.18]">
                 <span className="text-violet-700">رواج</span>؛ انتخاب بهتر، ساده‌تر.
               </h1>
 
-              <p className="mx-auto mt-5 max-w-[680px] text-sm font-semibold leading-8 text-slate-600 sm:text-base md:text-lg md:leading-9 lg:mx-0">
+              <p className="mx-auto mt-4 max-w-[680px] text-sm font-semibold leading-7 text-slate-600 sm:mt-5 sm:text-base sm:leading-8 md:text-lg md:leading-9 lg:mx-0">
                 رواج را ساختیم تا محصول‌های تازه را راحت‌تر پیدا کنید، نیازتان را مطرح کنید و مستقیم‌تر به سازنده‌ها برسید. هدف ما این است که مسیر کشف، مقایسه و تصمیم‌گیری کمتر پراکنده و کاربردی‌تر باشد.
               </p>
 
-              <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row sm:flex-wrap lg:justify-start">
+              <div className="mt-6 flex flex-col justify-center gap-3 sm:mt-7 sm:flex-row sm:flex-wrap lg:justify-start">
                 <Link
                   href="#story"
                   className="group inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-2xl bg-violet-700 px-6 py-3 text-sm font-black text-white no-underline shadow-[0_18px_45px_rgba(109,40,217,.24)] transition duration-300 hover:-translate-y-1 hover:bg-violet-800 hover:shadow-[0_24px_60px_rgba(109,40,217,.3)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200"
@@ -271,11 +272,11 @@ export default function AboutPage() {
 
         <section
           id="story"
-          className={`${styles.anchorSection} relative px-4 py-12 sm:px-6 sm:py-16 lg:px-8 lg:py-20`}
+          className={`${styles.anchorSection} ${styles.firstContentSection} relative px-4 pb-12 sm:px-6 sm:pb-16 lg:px-8 lg:pb-20`}
         >
           <div
             data-about-reveal
-            className={`${styles.reveal} ${styles.storyPanel} mx-auto max-w-[1320px] overflow-hidden rounded-[34px] border border-violet-100 p-5 shadow-[0_24px_80px_rgba(76,29,149,.08)] sm:p-8 lg:p-10`}
+            className={`${styles.reveal} ${styles.storyPanel} mx-auto max-w-[1320px] overflow-hidden rounded-[30px] border border-violet-100 p-5 shadow-[0_24px_80px_rgba(76,29,149,.08)] sm:rounded-[34px] sm:p-8 lg:p-10`}
           >
             <div className="grid gap-8 lg:grid-cols-[1fr_.95fr] lg:items-center lg:gap-14">
               <div>
@@ -291,11 +292,11 @@ export default function AboutPage() {
                 </p>
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-1">
-                {storyPoints.map(({ title, description, icon: Icon, tone }) => (
+              <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-1">
+                {storyPoints.map(({ title, description, icon: Icon, tone }, index) => (
                   <div
                     key={title}
-                    className="group flex min-h-24 items-center gap-4 rounded-[24px] border border-white/80 bg-white/82 p-4 shadow-[0_16px_42px_rgba(76,29,149,.06)] backdrop-blur transition duration-300 hover:-translate-y-1 hover:shadow-[0_22px_56px_rgba(76,29,149,.1)]"
+                    className={`group flex min-h-24 items-center gap-4 rounded-[24px] border border-white/80 bg-white/82 p-4 shadow-[0_16px_42px_rgba(76,29,149,.06)] backdrop-blur transition duration-300 hover:-translate-y-1 hover:shadow-[0_22px_56px_rgba(76,29,149,.1)] ${index === storyPoints.length - 1 ? "md:col-span-2 lg:col-span-1" : ""}`}
                   >
                     <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-2xl ${tone}`}>
                       <Icon
@@ -303,7 +304,7 @@ export default function AboutPage() {
                         aria-hidden="true"
                       />
                     </span>
-                    <div>
+                    <div className="min-w-0">
                       <strong className="block text-sm font-black text-slate-900 sm:text-base">
                         {title}
                       </strong>
