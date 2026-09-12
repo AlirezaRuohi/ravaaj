@@ -8,9 +8,26 @@ import { getActiveWorkspaceForUser } from "@/lib/workspaces/context";
 import { canManageWorkspaceContent } from "@/lib/workspaces/types";
 import { productMutationFailure } from "@/lib/products/mutation-errors";
 import { productSubmissionSchema } from "@/lib/products/submission-schema";
-import { resolveProductCategoryQuery } from "@/lib/product-categories";
 
 export const dynamic = "force-dynamic";
+
+const PRODUCT_CATEGORY_TITLES: Record<string, string> = {
+  ai: "هوش مصنوعی",
+  web: "وب‌سایت و SaaS",
+  development: "ابزار توسعه",
+  marketing: "بازاریابی",
+  design: "طراحی",
+  productivity: "بهره‌وری",
+  finance: "مالی",
+  education: "آموزش",
+};
+
+function resolveProductCategoryQuery(value?: string | null) {
+  if (!value) return undefined;
+  const trimmed = value.trim();
+  if (!trimmed) return undefined;
+  return PRODUCT_CATEGORY_TITLES[trimmed.toLowerCase()] ?? trimmed;
+}
 
 function getCategoryFromSameOriginReferrer(request: Request) {
   const referrer = request.headers.get("referer");
