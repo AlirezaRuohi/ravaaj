@@ -12,9 +12,23 @@ const PUBLIC_REVIEW_STATUSES: ReviewStatus[] = [ReviewStatus.approved, ReviewSta
 const CACHE_HEADERS = {
   "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",
 } as const;
+const PRODUCTION_ORIGIN = "https://rawag.ir";
 
 type ExplorerKind = "products" | "needs" | "hamrahi";
 type JsonRecord = Record<string, unknown>;
+
+type ExplorerItem = {
+  kind: ExplorerKind;
+  slug: string;
+  href: string;
+  title: string;
+  summary: string;
+  category: string;
+  image: string | null;
+  badge: string;
+  progress?: number | null;
+  stats: Array<{ label: string; value: number }>;
+};
 
 function asRecord(value: unknown): JsonRecord {
   return value && typeof value === "object" && !Array.isArray(value) ? (value as JsonRecord) : {};
@@ -22,6 +36,11 @@ function asRecord(value: unknown): JsonRecord {
 
 function text(value: unknown) {
   return typeof value === "string" ? value.trim() : "";
+}
+
+function numberValue(value: unknown) {
+  const parsed = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(parsed) ? parsed : 0;
 }
 
 function boundedInt(value: string | null, fallback: number, min: number, max: number) {
@@ -44,6 +63,138 @@ function needSummary(meta: unknown, description: string) {
   return text(record.summary) || text(record.subtitle) || description;
 }
 
+function contentCategoryVariants(category: string) {
+  if (category === "وب‌سایت و SaaS") return [category, "وب‌سایت", "SaaS"];
+  if (category === "فروش و بازاریابی") return [category, "بازاریابی", "فروش"];
+  return [category];
+}
+
+function shouldUseProductionFallback() {
+  return process.env.VERCEL_ENV === "preview" && !process.env.DATABASE_URL;
+}
+
+async function fetchProductionJson(path: string) {
+  const response = await fetch(`${PRODUCTION_ORIGIN}${path}`, {
+    headers: { Accept: "application/json", "User-Agent": "rawag-category-preview/1.0" },
+    next: { revalidate: 60 },
+  });
+  if (!response.ok) throw new Error(`Production fallback failed with ${response.status}.`);
+  return (await response.json()) as unknown;
+}
+
+function mapProductRecord(value: unknown, fallbackCategory: string): ExplorerItem | null {
+  const product = asRecord(value);
+  const slug = text(product.slug);
+  const title = text(product.name);
+  if (!slug || !title) return null;
+  return {
+    kind: "products",
+    slug,
+    href: `/products/${encodeURIComponent(slug)}`,
+    title,
+    summary: text(product.tagline) || text(product.shortDescription) || text(product.description),
+    category: text(product.category) || fallbackCategory,
+    image: text(product.icon) || text(product.cover) || null,
+    badge: text(product.status) || "محصول",
+    stats: [
+      { label: "حمایت", value: numberValue(product.supportCount) },
+      { label: "گفت‌وگو", value: numberValue(product.discussionCount) },
+    ],
+  };
+}
+
+function mapNeedRecord(value: unknown, fallbackCategory: string): ExplorerItem | null {
+  const need = asRecord(value);
+  const slug = text(need.slug);
+  const title = text(need.title);
+  if (!slug || !title) return null;
+  return {
+    kind: "needs",
+    slug,
+    href: `/needs/${encodeURIComponent(slug)}`,
+    title,
+    summary: text(need.summary) || text(need.description),
+    category: text(need.category) || fallbackCategory,
+    image: text(need.cover) || null,
+    badge: "نیاز واقعی",
+    stats: [
+      { label: "می‌خواهم", value: numberValue(need.supportCount) },
+      { label: "آماده تست", value: numberValue(need.readyCount) },
+    ],
+  };
+}
+
+function mapHamrahiRecord(value: unknown, fallbackCategory: string): ExplorerItem | null {
+  const item = asRecord(value);
+  const slug = text(item.slug);
+  const title = text(item.title);
+  if (!slug || !title) return null;
+  const goal = numberValue(item.goal);
+  const collected = numberValue(item.collected);
+  return {
+    kind: "hamrahi",
+    slug,
+    href: `/hamrahi/${encodeURIComponent(slug)}`,
+    title,
+    summary: text(item.subtitle) || text(item.description),
+    category: text(item.category) || fallbackCategory,
+    image: text(item.image) || null,
+    badge: text(item.stage) || "همراهی",
+    progress: goal > 0 ? Math.max(0, Math.min(100, Math.round((collected / goal) * 100))) : null,
+    stats: [
+      { label: "همراه", value: numberValue(item.companions) },
+      { label: "روز باقی‌مانده", value: numberValue(item.daysLeft) },
+    ],
+  };
+}
+
+async function loadFromProduction(kind: ExplorerKind, category: string, page: number, limit: number) {
+  if (kind === "products") {
+    const resolvedCategory = resolveProductCategoryQuery(category) ?? category;
+    const params = new URLSearchParams({
+      page: String(page),
+      pageSize: String(limit),
+      category: resolvedCategory,
+      sort: "newest",
+    });
+    const payload = asRecord(await fetchProductionJson(`/api/products?${params.toString()}`));
+    const products = Array.isArray(payload.products) ? payload.products : [];
+    const pagination = asRecord(payload.pagination);
+    return {
+      items: products.map((value) => mapProductRecord(value, resolvedCategory)).filter((value): value is ExplorerItem => Boolean(value)),
+      hasMore: Boolean(pagination.hasMore),
+      total: numberValue(pagination.total),
+    };
+  }
+
+  if (kind === "needs") {
+    const payload = asRecord(await fetchProductionJson("/api/needs"));
+    const variants = new Set(contentCategoryVariants(category));
+    const needs = (Array.isArray(payload.needs) ? payload.needs : [])
+      .filter((value) => variants.has(text(asRecord(value).category)))
+      .map((value) => mapNeedRecord(value, category))
+      .filter((value): value is ExplorerItem => Boolean(value));
+    const start = (page - 1) * limit;
+    const rows = needs.slice(start, start + limit);
+    return { items: rows, hasMore: start + limit < needs.length, total: needs.length };
+  }
+
+  const params = new URLSearchParams({
+    page: String(page),
+    limit: String(limit),
+    category,
+    sort: "newest",
+  });
+  const payload = asRecord(await fetchProductionJson(`/api/hamrahi?${params.toString()}`));
+  const rows = Array.isArray(payload.items) ? payload.items : [];
+  const pages = Math.max(1, numberValue(payload.pages));
+  return {
+    items: rows.map((value) => mapHamrahiRecord(value, category)).filter((value): value is ExplorerItem => Boolean(value)),
+    hasMore: page < pages,
+    total: numberValue(payload.total),
+  };
+}
+
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const kind = url.searchParams.get("kind") as ExplorerKind | null;
@@ -59,6 +210,11 @@ export async function GET(request: Request) {
   }
 
   try {
+    if (shouldUseProductionFallback()) {
+      const fallback = await loadFromProduction(kind, category, page, limit);
+      return NextResponse.json(fallback, { headers: CACHE_HEADERS });
+    }
+
     if (kind === "products") {
       const resolvedCategory = resolveProductCategoryQuery(category) ?? category;
       const [rows, total] = await Promise.all([
@@ -97,7 +253,7 @@ export async function GET(request: Request) {
       const candidates = await prisma.need.findMany({
         where: {
           status: { in: PUBLIC_REVIEW_STATUSES },
-          category,
+          category: { in: contentCategoryVariants(category) },
         },
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         skip: offset,
