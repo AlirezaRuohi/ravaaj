@@ -10,6 +10,30 @@
   margin-top: 0 !important;
 }
 
+/* Category artwork should always be visible in full. The source assets have
+   different aspect ratios, so keep them inside a safe inset instead of
+   scaling/cropping them on hover. */
+.finalPage :global(section[aria-labelledby="category-explorer-title"] button[aria-label^="نمایش"] > span:first-child) {
+  padding: 10px !important;
+  box-sizing: border-box !important;
+}
+
+.finalPage :global(section[aria-labelledby="category-explorer-title"] button[aria-label^="نمایش"] > span:first-child img) {
+  width: 100% !important;
+  height: 100% !important;
+  max-width: 100% !important;
+  max-height: 100% !important;
+  box-sizing: border-box !important;
+  padding: 8px !important;
+  object-fit: contain !important;
+  object-position: center !important;
+  transform: none !important;
+}
+
+.finalPage :global(section[aria-labelledby="category-explorer-title"] button[aria-label^="نمایش"]:hover > span:first-child img) {
+  transform: none !important;
+}
+
 @media (min-width: 901px) {
   .finalPage :global(section[aria-labelledby="categories-hero-title"]),
   .finalPage :global(section[aria-labelledby="category-explorer-title"]) {
@@ -33,5 +57,13 @@
   .finalPage :global(section[aria-labelledby="category-explorer-title"] [role="tab"] svg) {
     width: 16px !important;
     height: 16px !important;
+  }
+
+  .finalPage :global(section[aria-labelledby="category-explorer-title"] button[aria-label^="نمایش"] > span:first-child) {
+    padding: 8px !important;
+  }
+
+  .finalPage :global(section[aria-labelledby="category-explorer-title"] button[aria-label^="نمایش"] > span:first-child img) {
+    padding: 6px !important;
   }
 }
