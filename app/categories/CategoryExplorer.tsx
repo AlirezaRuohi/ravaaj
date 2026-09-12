@@ -18,7 +18,6 @@ import {
   Shapes,
   Smartphone,
   Sparkles,
-  Users,
   WalletCards,
   Wrench,
   X,
@@ -192,6 +191,7 @@ export default function CategoryExplorer() {
   const requestIdRef = useRef(0);
 
   const activeConfig = kindConfig[kind];
+  const ActiveKindIcon = activeConfig.icon;
   const categories = categoriesFor(kind);
 
   function cancelPending() {
@@ -446,10 +446,10 @@ export default function CategoryExplorer() {
                               src={item.image}
                               alt={`تصویر ${item.title}`}
                               loading="lazy"
-                              fallback={<activeConfig.icon aria-hidden="true" />}
+                              fallback={<ActiveKindIcon aria-hidden="true" />}
                             />
                           ) : (
-                            <activeConfig.icon aria-hidden="true" />
+                            <ActiveKindIcon aria-hidden="true" />
                           )}
                         </span>
                         <div className={styles.resultBadges}>
