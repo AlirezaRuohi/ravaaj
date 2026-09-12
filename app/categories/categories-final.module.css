@@ -10,21 +10,43 @@
   margin-top: 0 !important;
 }
 
-/* Category artwork should always be visible in full. The source assets have
-   different aspect ratios, so keep them inside a safe inset instead of
-   scaling/cropping them on hover. */
+/* Compact horizontal category cards: artwork stays small and fully visible,
+   while the title, description and live count get the visual priority. */
+.finalPage :global(section[aria-labelledby="category-explorer-title"] button[aria-label^="نمایش"]) {
+  display: flex !important;
+  min-height: 154px !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 16px !important;
+  overflow: hidden !important;
+  border-radius: 22px !important;
+  padding: 14px !important;
+  text-align: right !important;
+}
+
 .finalPage :global(section[aria-labelledby="category-explorer-title"] button[aria-label^="نمایش"] > span:first-child) {
-  padding: 10px !important;
+  position: static !important;
+  width: 108px !important;
+  height: 108px !important;
+  flex: 0 0 108px !important;
   box-sizing: border-box !important;
+  overflow: hidden !important;
+  border-radius: 20px !important;
+  padding: 10px !important;
+}
+
+.finalPage :global(section[aria-labelledby="category-explorer-title"] button[aria-label^="نمایش"] > span:first-child > span:first-child) {
+  display: none !important;
 }
 
 .finalPage :global(section[aria-labelledby="category-explorer-title"] button[aria-label^="نمایش"] > span:first-child img) {
+  display: block !important;
   width: 100% !important;
   height: 100% !important;
   max-width: 100% !important;
   max-height: 100% !important;
   box-sizing: border-box !important;
-  padding: 8px !important;
+  padding: 4px !important;
   object-fit: contain !important;
   object-position: center !important;
   transform: none !important;
@@ -34,10 +56,74 @@
   transform: none !important;
 }
 
+.finalPage :global(section[aria-labelledby="category-explorer-title"] button[aria-label^="نمایش"] > span:first-child > span:last-child) {
+  position: absolute !important;
+  top: auto !important;
+  right: auto !important;
+  bottom: 14px !important;
+  left: 14px !important;
+  min-height: 27px !important;
+  padding: 0 9px !important;
+  font-size: 9.5px !important;
+  line-height: 1 !important;
+}
+
+.finalPage :global(section[aria-labelledby="category-explorer-title"] button[aria-label^="نمایش"] > span:nth-child(2)) {
+  min-width: 0 !important;
+  min-height: 112px !important;
+  flex: 1 1 auto !important;
+  box-sizing: border-box !important;
+  padding: 4px 0 30px !important;
+}
+
+.finalPage :global(section[aria-labelledby="category-explorer-title"] button[aria-label^="نمایش"] > span:nth-child(2) > span:first-child strong) {
+  font-size: 16px !important;
+  line-height: 1.5 !important;
+}
+
+.finalPage :global(section[aria-labelledby="category-explorer-title"] button[aria-label^="نمایش"] > span:nth-child(2) > small) {
+  min-height: 0 !important;
+  margin-top: 6px !important;
+  font-size: 10.5px !important;
+  line-height: 1.8 !important;
+  -webkit-line-clamp: 2 !important;
+}
+
+.finalPage :global(section[aria-labelledby="category-explorer-title"] button[aria-label^="نمایش"] > span:nth-child(2) > span:last-child) {
+  margin-top: auto !important;
+  padding-top: 8px !important;
+  font-size: 9.5px !important;
+}
+
 @media (min-width: 901px) {
   .finalPage :global(section[aria-labelledby="categories-hero-title"]),
   .finalPage :global(section[aria-labelledby="category-explorer-title"]) {
     scroll-margin-top: 96px;
+  }
+}
+
+@media (max-width: 820px) {
+  .finalPage :global(section[aria-labelledby="category-explorer-title"] button[aria-label^="نمایش"]) {
+    min-height: 144px !important;
+    gap: 14px !important;
+    padding: 12px !important;
+  }
+
+  .finalPage :global(section[aria-labelledby="category-explorer-title"] button[aria-label^="نمایش"] > span:first-child) {
+    width: 96px !important;
+    height: 96px !important;
+    flex-basis: 96px !important;
+    border-radius: 18px !important;
+    padding: 8px !important;
+  }
+
+  .finalPage :global(section[aria-labelledby="category-explorer-title"] button[aria-label^="نمایش"] > span:first-child > span:last-child) {
+    bottom: 12px !important;
+    left: 12px !important;
+  }
+
+  .finalPage :global(section[aria-labelledby="category-explorer-title"] button[aria-label^="نمایش"] > span:nth-child(2)) {
+    min-height: 102px !important;
   }
 }
 
@@ -59,11 +145,48 @@
     height: 16px !important;
   }
 
+  .finalPage :global(section[aria-labelledby="category-explorer-title"] button[aria-label^="نمایش"]) {
+    min-height: 132px !important;
+    gap: 12px !important;
+    border-radius: 19px !important;
+    padding: 11px !important;
+  }
+
   .finalPage :global(section[aria-labelledby="category-explorer-title"] button[aria-label^="نمایش"] > span:first-child) {
-    padding: 8px !important;
+    width: 84px !important;
+    height: 84px !important;
+    flex-basis: 84px !important;
+    border-radius: 16px !important;
+    padding: 7px !important;
   }
 
   .finalPage :global(section[aria-labelledby="category-explorer-title"] button[aria-label^="نمایش"] > span:first-child img) {
-    padding: 6px !important;
+    padding: 3px !important;
+  }
+
+  .finalPage :global(section[aria-labelledby="category-explorer-title"] button[aria-label^="نمایش"] > span:first-child > span:last-child) {
+    bottom: 11px !important;
+    left: 11px !important;
+    min-height: 25px !important;
+    padding-inline: 8px !important;
+    font-size: 9px !important;
+  }
+
+  .finalPage :global(section[aria-labelledby="category-explorer-title"] button[aria-label^="نمایش"] > span:nth-child(2)) {
+    min-height: 94px !important;
+    padding-bottom: 27px !important;
+  }
+
+  .finalPage :global(section[aria-labelledby="category-explorer-title"] button[aria-label^="نمایش"] > span:nth-child(2) > span:first-child strong) {
+    font-size: 14px !important;
+  }
+
+  .finalPage :global(section[aria-labelledby="category-explorer-title"] button[aria-label^="نمایش"] > span:nth-child(2) > small) {
+    font-size: 10px !important;
+    -webkit-line-clamp: 1 !important;
+  }
+
+  .finalPage :global(section[aria-labelledby="category-explorer-title"] button[aria-label^="نمایش"] > span:nth-child(2) > span:last-child) {
+    display: none !important;
   }
 }
