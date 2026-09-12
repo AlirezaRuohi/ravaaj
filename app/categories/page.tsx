@@ -42,10 +42,10 @@ export default function CategoriesPage() {
               <span>دسته‌بندی‌های رواج</span>
             </div>
 
-            <h1 id="categories-hero-title">محصول، نیاز یا همراهی را بر اساس موضوع پیدا کن</h1>
+            <h1 id="categories-hero-title">از موضوع شروع کن</h1>
 
             <p className={polish.heroLead}>
-              نوع محتوا و موضوع را انتخاب کن تا نتیجه‌های مرتبط را مستقیم در همین صفحه ببینی.
+              محصول، نیاز یا همراهی موردنظرت را سریع‌تر پیدا کن.
             </p>
           </div>
 
@@ -56,7 +56,7 @@ export default function CategoriesPage() {
               width={1234}
               height={1017}
               priority
-              sizes="(max-width: 820px) 92vw, 42vw"
+              sizes="(max-width: 820px) 88vw, 38vw"
             />
           </div>
         </section>
