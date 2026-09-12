@@ -5,6 +5,7 @@ import RavajFooter from "@/components/layout/Footer";
 import RavajHeader from "@/components/layout/PublicHeader";
 import styles from "./categories.module.css";
 import polish from "./categories-polish.module.css";
+import finalStyles from "./categories-final.module.css";
 
 export const metadata: Metadata = {
   title: "دسته‌بندی و کشف | رواج",
@@ -28,7 +29,7 @@ export default function CategoriesPage() {
       <RavajHeader />
       <main
         dir="rtl"
-        className={`${styles.page} ${polish.polishedPage}`}
+        className={`${styles.page} ${polish.polishedPage} ${finalStyles.finalPage}`}
         style={{ direction: "rtl", textAlign: "right" }}
       >
         <section
