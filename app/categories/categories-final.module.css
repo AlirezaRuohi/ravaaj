@@ -95,10 +95,80 @@
   font-size: 9.5px !important;
 }
 
+/* Result cards should grow with their content instead of reserving a tall,
+   mostly empty 300px panel. Keep three compact columns on wide screens. */
+.finalPage :global([class*="resultsArea"]) {
+  min-height: 0 !important;
+  padding-bottom: 24px !important;
+}
+
+.finalPage :global([class*="resultGrid"]),
+.finalPage :global([class*="skeletonGrid"]) {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  align-items: start !important;
+  gap: 14px !important;
+}
+
+.finalPage :global([class*="resultCard"]) {
+  min-height: 0 !important;
+  height: auto !important;
+  align-self: start !important;
+  border-radius: 20px !important;
+  padding: 14px !important;
+  contain-intrinsic-size: 210px !important;
+}
+
+.finalPage :global([class*="resultMedia"]) {
+  width: 56px !important;
+  height: 56px !important;
+  flex-basis: 56px !important;
+  border-radius: 16px !important;
+}
+
+.finalPage :global([class*="resultCard"] h3) {
+  margin-top: 12px !important;
+  font-size: 15px !important;
+  line-height: 1.5 !important;
+}
+
+.finalPage :global([class*="resultCard"] > p) {
+  min-height: 0 !important;
+  margin: 6px 0 10px !important;
+  font-size: 10.5px !important;
+  line-height: 1.8 !important;
+  -webkit-line-clamp: 2 !important;
+}
+
+.finalPage :global([class*="progressWrap"]) {
+  margin: 4px 0 10px !important;
+}
+
+.finalPage :global([class*="resultFooter"]) {
+  margin-top: 4px !important;
+  padding-top: 10px !important;
+}
+
+.finalPage :global([class*="skeletonCard"]) {
+  min-height: 190px !important;
+  border-radius: 20px !important;
+  padding: 14px !important;
+}
+
+.finalPage :global([class*="stateCard"]) {
+  min-height: 220px !important;
+}
+
 @media (min-width: 901px) {
   .finalPage :global(section[aria-labelledby="categories-hero-title"]),
   .finalPage :global(section[aria-labelledby="category-explorer-title"]) {
     scroll-margin-top: 96px;
+  }
+}
+
+@media (max-width: 980px) {
+  .finalPage :global([class*="resultGrid"]),
+  .finalPage :global([class*="skeletonGrid"]) {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
   }
 }
 
@@ -188,5 +258,27 @@
 
   .finalPage :global([class*="categoryAction"]) {
     display: none !important;
+  }
+
+  .finalPage :global([class*="resultGrid"]),
+  .finalPage :global([class*="skeletonGrid"]) {
+    grid-template-columns: 1fr !important;
+    gap: 12px !important;
+  }
+
+  .finalPage :global([class*="resultCard"]),
+  .finalPage :global([class*="skeletonCard"]) {
+    border-radius: 18px !important;
+    padding: 12px !important;
+  }
+
+  .finalPage :global([class*="resultCard"] h3) {
+    margin-top: 10px !important;
+    font-size: 14px !important;
+  }
+
+  .finalPage :global([class*="resultCard"] > p) {
+    margin-bottom: 8px !important;
+    -webkit-line-clamp: 2 !important;
   }
 }
