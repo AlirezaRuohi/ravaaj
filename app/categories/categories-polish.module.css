@@ -1,0 +1,371 @@
+.polishedPage {
+  --polish-violet: #6d28d9;
+  --polish-violet-strong: #5218c7;
+  --polish-amber: #f59e0b;
+}
+
+/* Hero */
+.heroEntrance {
+  isolation: isolate;
+}
+
+.heroEntrance > :first-child {
+  animation: heroCopyEnter 760ms cubic-bezier(0.22, 1, 0.36, 1) 90ms both;
+}
+
+.heroEntrance > :last-child {
+  animation: heroVisualEnter 880ms cubic-bezier(0.22, 1, 0.36, 1) 170ms both;
+}
+
+.heroCopy h1 {
+  max-width: 660px !important;
+  margin-top: 18px !important;
+  font-size: clamp(2.45rem, 4.9vw, 4.35rem) !important;
+  line-height: 1.18 !important;
+  letter-spacing: -0.058em !important;
+}
+
+.heroTitleAccent,
+.heroTitleLine {
+  display: block;
+}
+
+.heroTitleAccent {
+  width: fit-content;
+  background: linear-gradient(110deg, #4f18bf 0%, #7c3aed 46%, #f59e0b 100%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 10px 28px rgba(109, 40, 217, 0.1));
+}
+
+.heroTitleLine {
+  margin-top: 5px;
+  color: #181225;
+}
+
+.heroLead {
+  max-width: 570px !important;
+  margin-top: 17px !important;
+  color: #687388 !important;
+  font-size: clamp(0.98rem, 1.22vw, 1.08rem) !important;
+  line-height: 1.95 !important;
+}
+
+.heroBenefits {
+  gap: 12px !important;
+  margin-top: 25px !important;
+}
+
+.benefitCard {
+  min-height: 76px !important;
+  border-color: rgba(227, 218, 243, 0.95) !important;
+  background: rgba(255, 255, 255, 0.93) !important;
+  box-shadow: 0 13px 35px rgba(64, 37, 112, 0.06) !important;
+  transition: transform 220ms ease, border-color 220ms ease, box-shadow 220ms ease !important;
+}
+
+.benefitCard:hover {
+  transform: translateY(-3px);
+  border-color: #d8c7f7 !important;
+  box-shadow: 0 20px 42px rgba(83, 43, 155, 0.1) !important;
+}
+
+.heroVisual img {
+  filter: drop-shadow(0 28px 52px rgba(64, 38, 116, 0.12)) !important;
+}
+
+/* Explorer entrance */
+.polishedPage :global(section[aria-labelledby="category-explorer-title"]) {
+  animation: explorerEnter 760ms cubic-bezier(0.22, 1, 0.36, 1) 260ms both;
+}
+
+.polishedPage :global(section[aria-labelledby="category-explorer-title"] > div:first-child) {
+  max-width: 720px !important;
+  margin-bottom: 22px !important;
+}
+
+.polishedPage :global(section[aria-labelledby="category-explorer-title"] > div:first-child h2) {
+  font-size: clamp(1.7rem, 2.8vw, 2.45rem) !important;
+  line-height: 1.38 !important;
+}
+
+.polishedPage :global(section[aria-labelledby="category-explorer-title"] > div:first-child p) {
+  max-width: 650px !important;
+  font-size: 13px !important;
+  line-height: 1.9 !important;
+}
+
+/* Main explorer shell */
+.polishedPage :global(section[aria-labelledby="category-explorer-title"] > div:nth-child(2)) {
+  border-color: #e5def0 !important;
+  border-radius: 32px !important;
+  box-shadow: 0 30px 90px rgba(54, 31, 93, 0.1) !important;
+}
+
+.polishedPage :global(section[aria-labelledby="category-explorer-title"] [role="tablist"]) {
+  width: min(100% - 32px, 690px) !important;
+  gap: 9px !important;
+  border-radius: 22px !important;
+  padding: 7px !important;
+}
+
+.polishedPage :global(section[aria-labelledby="category-explorer-title"] [role="tab"]) {
+  min-height: 56px !important;
+  border-radius: 16px !important;
+  font-size: 13.5px !important;
+}
+
+/* Remove the unwanted separator under the explorer title. */
+.polishedPage :global(section[aria-labelledby="category-explorer-title"] [role="tablist"] + div) {
+  min-height: 92px !important;
+  padding: 19px 28px 10px !important;
+  border-bottom: 0 !important;
+  background: transparent !important;
+}
+
+.polishedPage :global(section[aria-labelledby="category-explorer-title"] [role="tablist"] + div strong) {
+  font-size: clamp(1.2rem, 1.9vw, 1.55rem) !important;
+}
+
+.polishedPage :global(section[aria-labelledby="category-explorer-title"] [role="tablist"] + div > div > span) {
+  margin-top: 5px !important;
+  font-size: 12px !important;
+}
+
+/* Return category cards to the previous, more visual format. */
+.polishedPage :global(section[aria-labelledby="category-explorer-title"] div:has(> button[aria-label^="نمایش"])) {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 18px !important;
+  padding: 24px 26px 30px !important;
+}
+
+.polishedPage :global(section[aria-labelledby="category-explorer-title"] button[aria-label^="نمایش"]) {
+  display: flex !important;
+  min-height: 315px !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 0 !important;
+  border-radius: 25px !important;
+  padding: 11px !important;
+  background: rgba(255, 255, 255, 0.98) !important;
+  box-shadow: 0 14px 38px rgba(48, 30, 80, 0.055) !important;
+  animation: categoryCardEnter 620ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.polishedPage :global(section[aria-labelledby="category-explorer-title"] button[aria-label^="نمایش"]:nth-child(2)) { animation-delay: 45ms; }
+.polishedPage :global(section[aria-labelledby="category-explorer-title"] button[aria-label^="نمایش"]:nth-child(3)) { animation-delay: 90ms; }
+.polishedPage :global(section[aria-labelledby="category-explorer-title"] button[aria-label^="نمایش"]:nth-child(4)) { animation-delay: 135ms; }
+.polishedPage :global(section[aria-labelledby="category-explorer-title"] button[aria-label^="نمایش"]:nth-child(5)) { animation-delay: 180ms; }
+.polishedPage :global(section[aria-labelledby="category-explorer-title"] button[aria-label^="نمایش"]:nth-child(6)) { animation-delay: 225ms; }
+.polishedPage :global(section[aria-labelledby="category-explorer-title"] button[aria-label^="نمایش"]:nth-child(n+7)) { animation-delay: 270ms; }
+
+.polishedPage :global(section[aria-labelledby="category-explorer-title"] button[aria-label^="نمایش"]:hover) {
+  transform: translateY(-5px) !important;
+  border-color: color-mix(in srgb, var(--accent) 34%, white) !important;
+  box-shadow: 0 25px 55px color-mix(in srgb, var(--accent) 12%, transparent) !important;
+}
+
+.polishedPage :global(section[aria-labelledby="category-explorer-title"] button[aria-label^="نمایش"] > span:first-child) {
+  width: 100% !important;
+  height: 172px !important;
+  flex: 0 0 172px !important;
+  border-radius: 20px !important;
+  background:
+    radial-gradient(circle at 72% 25%, color-mix(in srgb, var(--accent) 15%, transparent), transparent 34%),
+    linear-gradient(145deg, #fcfaff 0%, var(--accent-soft) 100%) !important;
+}
+
+.polishedPage :global(section[aria-labelledby="category-explorer-title"] button[aria-label^="نمایش"] > span:first-child img) {
+  width: 78% !important;
+  height: 78% !important;
+  object-fit: contain !important;
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+.polishedPage :global(section[aria-labelledby="category-explorer-title"] button[aria-label^="نمایش"]:hover > span:first-child img) {
+  transform: translateY(-2px) scale(1.04);
+}
+
+.polishedPage :global(section[aria-labelledby="category-explorer-title"] button[aria-label^="نمایش"] > span:first-child svg) {
+  width: 48px !important;
+  height: 48px !important;
+}
+
+.polishedPage :global(section[aria-labelledby="category-explorer-title"] button[aria-label^="نمایش"] > span:nth-child(2)) {
+  width: 100%;
+  padding: 16px 8px 4px !important;
+  text-align: right;
+}
+
+.polishedPage :global(section[aria-labelledby="category-explorer-title"] button[aria-label^="نمایش"] > span:nth-child(2) strong) {
+  overflow: visible !important;
+  color: #21172f !important;
+  font-size: 17px !important;
+  line-height: 1.55 !important;
+  text-overflow: initial !important;
+  white-space: normal !important;
+}
+
+.polishedPage :global(section[aria-labelledby="category-explorer-title"] button[aria-label^="نمایش"] > span:nth-child(2) small) {
+  margin-top: 7px !important;
+  color: #7f899b !important;
+  font-size: 11.5px !important;
+  line-height: 1.85 !important;
+  -webkit-line-clamp: 2 !important;
+}
+
+.polishedPage :global(section[aria-labelledby="category-explorer-title"] button[aria-label^="نمایش"] > svg:last-child) {
+  width: 38px !important;
+  height: 38px !important;
+  margin: auto 8px 4px 0 !important;
+  border-radius: 50% !important;
+  background: var(--accent-soft) !important;
+  padding: 10px !important;
+  color: var(--accent) !important;
+}
+
+/* Result cards also get more breathing room once a category is selected. */
+.polishedPage :global(section[aria-labelledby="category-explorer-title"] div:has(> a[href^="/products/"])),
+.polishedPage :global(section[aria-labelledby="category-explorer-title"] div:has(> a[href^="/needs/"])),
+.polishedPage :global(section[aria-labelledby="category-explorer-title"] div:has(> a[href^="/hamrahi/"])) {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 16px !important;
+}
+
+.polishedPage :global(section[aria-labelledby="category-explorer-title"] a[href^="/products/"]),
+.polishedPage :global(section[aria-labelledby="category-explorer-title"] a[href^="/needs/"]),
+.polishedPage :global(section[aria-labelledby="category-explorer-title"] a[href^="/hamrahi/"]) {
+  min-height: 310px !important;
+  border-radius: 23px !important;
+  padding: 17px !important;
+  animation: resultCardEnter 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes heroCopyEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(28px, 20px, 0);
+    filter: blur(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    filter: blur(0);
+  }
+}
+
+@keyframes heroVisualEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(-30px, 24px, 0) scale(0.96);
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0);
+  }
+}
+
+@keyframes explorerEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 30px, 0) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes categoryCardEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes resultCardEnter {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 1050px) {
+  .polishedPage :global(section[aria-labelledby="category-explorer-title"] div:has(> button[aria-label^="نمایش"])) {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  .polishedPage :global(section[aria-labelledby="category-explorer-title"] div:has(> a[href^="/products/"])),
+  .polishedPage :global(section[aria-labelledby="category-explorer-title"] div:has(> a[href^="/needs/"])),
+  .polishedPage :global(section[aria-labelledby="category-explorer-title"] div:has(> a[href^="/hamrahi/"])) {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+@media (max-width: 760px) {
+  .heroCopy h1 {
+    font-size: clamp(2rem, 10.5vw, 3.1rem) !important;
+    line-height: 1.25 !important;
+  }
+
+  .heroLead {
+    font-size: 0.94rem !important;
+    line-height: 1.9 !important;
+  }
+
+  .heroBenefits {
+    grid-template-columns: 1fr !important;
+  }
+
+  .polishedPage :global(section[aria-labelledby="category-explorer-title"] [role="tablist"] + div) {
+    padding-inline: 18px !important;
+  }
+
+  .polishedPage :global(section[aria-labelledby="category-explorer-title"] div:has(> button[aria-label^="نمایش"])) {
+    grid-template-columns: 1fr !important;
+    gap: 14px !important;
+    padding: 18px !important;
+  }
+
+  .polishedPage :global(section[aria-labelledby="category-explorer-title"] button[aria-label^="نمایش"]) {
+    min-height: 286px !important;
+  }
+
+  .polishedPage :global(section[aria-labelledby="category-explorer-title"] button[aria-label^="نمایش"] > span:first-child) {
+    height: 152px !important;
+    flex-basis: 152px !important;
+  }
+
+  .polishedPage :global(section[aria-labelledby="category-explorer-title"] div:has(> a[href^="/products/"])),
+  .polishedPage :global(section[aria-labelledby="category-explorer-title"] div:has(> a[href^="/needs/"])),
+  .polishedPage :global(section[aria-labelledby="category-explorer-title"] div:has(> a[href^="/hamrahi/"])) {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .heroEntrance > :first-child,
+  .heroEntrance > :last-child,
+  .polishedPage :global(section[aria-labelledby="category-explorer-title"]),
+  .polishedPage :global(section[aria-labelledby="category-explorer-title"] button[aria-label^="نمایش"]),
+  .polishedPage :global(section[aria-labelledby="category-explorer-title"] a[href^="/products/"]),
+  .polishedPage :global(section[aria-labelledby="category-explorer-title"] a[href^="/needs/"]),
+  .polishedPage :global(section[aria-labelledby="category-explorer-title"] a[href^="/hamrahi/"]) {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+  }
+}
