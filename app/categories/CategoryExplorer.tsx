@@ -24,7 +24,7 @@ import {
   Zap,
   type LucideIcon,
 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ResilientImage } from "@/components/media/ResilientImage";
 import { CONTENT_CATEGORIES } from "@/lib/content-taxonomy";
 import { productCategories } from "@/lib/product-categories";
@@ -59,6 +59,11 @@ type ExplorerPayload = {
   message?: string;
 };
 
+type CountsPayload = {
+  counts?: Record<string, number>;
+  message?: string;
+};
+
 type CacheEntry = {
   items: ExplorerItem[];
   hasMore: boolean;
@@ -70,6 +75,7 @@ const kindConfig: Record<
   {
     label: string;
     shortLabel: string;
+    countLabel: string;
     description: string;
     icon: LucideIcon;
     accent: string;
@@ -78,6 +84,7 @@ const kindConfig: Record<
   products: {
     label: "محصولات",
     shortLabel: "محصول",
+    countLabel: "محصول",
     description: "محصول‌های منتشرشده را بر اساس موضوع پیدا کن.",
     icon: Box,
     accent: "violet",
@@ -85,13 +92,15 @@ const kindConfig: Record<
   needs: {
     label: "نیازها",
     shortLabel: "نیاز",
-    description: "مسئله‌ها و نیازهای واقعی کاربران را موضوعی ببین.",
+    countLabel: "نیاز/ایده",
+    description: "نیازها و ایده‌های واقعی را موضوعی ببین.",
     icon: Lightbulb,
     accent: "amber",
   },
   hamrahi: {
     label: "همراهی‌ها",
     shortLabel: "همراهی",
+    countLabel: "همراهی",
     description: "فرصت‌های همراهی با تیم‌ها و محصول‌های در حال ساخت را کشف کن.",
     icon: Handshake,
     accent: "mint",
@@ -102,7 +111,7 @@ const legacyProductCategories: ExplorerCategory[] = [
   {
     query: "ابزار دیجیتال",
     title: "ابزار دیجیتال",
-    description: "ابزارهای دیجیتال برای ساده‌تر و سریع‌تر کردن کارهای روزمره.",
+    description: "ابزارهای دیجیتال برای ساده‌تر کردن کارهای روزمره.",
     image: "/images/categories/tools.png",
   },
   {
@@ -124,15 +133,15 @@ const productCatalog: ExplorerCategory[] = [
 ];
 
 const contentDescriptions: Record<string, string> = {
-  "اپلیکیشن موبایل": "اپ‌ها، تجربه‌های موبایلی و مسئله‌هایی که روی گوشی حل می‌شوند.",
-  "وب‌سایت و SaaS": "سرویس‌های آنلاین، نرم‌افزارهای اشتراکی و تجربه‌های تحت وب.",
-  "ابزار دیجیتال": "ابزارهای نرم‌افزاری برای انجام سریع‌تر و ساده‌تر کارها.",
-  خدمات: "خدمات، سرویس‌ها و تجربه‌هایی که برای کاربران یا کسب‌وکارها ساخته می‌شوند.",
-  سلامت: "راهکارها، نیازها و فرصت‌های مرتبط با سلامت و سبک زندگی.",
-  مالی: "پرداخت، حسابداری، مدیریت پول و تجربه‌های مالی بهتر.",
-  "فروش و بازاریابی": "جذب کاربر، فروش، رشد، محتوا و بهتر دیده‌شدن.",
-  "بهره‌وری": "مدیریت زمان، تیم، وظایف و جریان بهتر کار.",
-  سایر: "موضوع‌هایی که در دسته‌های اصلی جا نمی‌گیرند اما ارزش کشف دارند.",
+  "اپلیکیشن موبایل": "اپ‌ها و تجربه‌های موبایلی.",
+  "وب‌سایت و SaaS": "سرویس‌های آنلاین و نرم‌افزارهای تحت وب.",
+  "ابزار دیجیتال": "ابزارهای نرم‌افزاری برای انجام سریع‌تر کارها.",
+  خدمات: "خدمات و تجربه‌های کاربردی برای افراد و کسب‌وکارها.",
+  سلامت: "سلامت، سبک زندگی و راهکارهای مرتبط.",
+  مالی: "پرداخت، حسابداری و مدیریت بهتر پول.",
+  "فروش و بازاریابی": "فروش، رشد، محتوا و جذب کاربر.",
+  "بهره‌وری": "مدیریت زمان، تیم و جریان کار.",
+  سایر: "موضوع‌های متنوع خارج از دسته‌های اصلی.",
 };
 
 const contentCatalog: ExplorerCategory[] = CONTENT_CATEGORIES.map((title) => ({
@@ -177,6 +186,12 @@ async function readPayload(response: Response): Promise<ExplorerPayload> {
   return payload;
 }
 
+async function readCountsPayload(response: Response): Promise<Record<string, number>> {
+  const payload = (await response.json().catch(() => ({}))) as CountsPayload;
+  if (!response.ok) throw new Error(payload.message || "شمارش دسته‌ها ناموفق بود.");
+  return payload.counts && typeof payload.counts === "object" ? payload.counts : {};
+}
+
 export default function CategoryExplorer() {
   const [kind, setKind] = useState<ExplorerKind>("products");
   const [selectedCategory, setSelectedCategory] = useState<ExplorerCategory | null>(null);
@@ -186,13 +201,54 @@ export default function CategoryExplorer() {
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
+  const [counts, setCounts] = useState<Record<string, number>>({});
+  const [countsLoading, setCountsLoading] = useState(true);
   const cacheRef = useRef(new Map<string, CacheEntry>());
+  const countsCacheRef = useRef(new Map<ExplorerKind, Record<string, number>>());
   const controllerRef = useRef<AbortController | null>(null);
+  const countsControllerRef = useRef<AbortController | null>(null);
   const requestIdRef = useRef(0);
 
   const activeConfig = kindConfig[kind];
   const ActiveKindIcon = activeConfig.icon;
   const categories = categoriesFor(kind);
+
+  useEffect(() => {
+    const cached = countsCacheRef.current.get(kind);
+    if (cached) {
+      setCounts(cached);
+      setCountsLoading(false);
+      return;
+    }
+
+    countsControllerRef.current?.abort();
+    const controller = new AbortController();
+    countsControllerRef.current = controller;
+    setCounts({});
+    setCountsLoading(true);
+
+    const params = new URLSearchParams({ kind, mode: "counts" });
+    categoriesFor(kind).forEach((category) => params.append("category", category.query));
+
+    fetch(`/api/categories/explore?${params.toString()}`, {
+      signal: controller.signal,
+      headers: { Accept: "application/json" },
+    })
+      .then(readCountsPayload)
+      .then((nextCounts) => {
+        if (controller.signal.aborted) return;
+        countsCacheRef.current.set(kind, nextCounts);
+        setCounts(nextCounts);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setCounts({});
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setCountsLoading(false);
+      });
+
+    return () => controller.abort();
+  }, [kind]);
 
   function cancelPending() {
     requestIdRef.current += 1;
@@ -329,40 +385,40 @@ export default function CategoryExplorer() {
 
   return (
     <section className={styles.section} aria-labelledby="category-explorer-title">
-      <div className={styles.heading}>
-        <span className={styles.eyebrow}>همه‌چیز در یک مسیر</span>
-        <h2 id="category-explorer-title">موضوع را انتخاب کن، نتیجه را همین‌جا ببین</h2>
-        <p>
-          اول مشخص کن دنبال محصول، نیاز یا فرصت همراهی هستی؛ بعد یک موضوع را انتخاب کن تا نتیجه بدون رفتن به صفحه دیگر داخل همین باکس نمایش داده شود.
-        </p>
-      </div>
+      <h2 id="category-explorer-title" className={styles.srOnly}>کشف دسته‌بندی‌های رواج</h2>
 
       <div className={styles.shell} data-accent={activeConfig.accent}>
-        <div className={styles.tabs} role="tablist" aria-label="نوع محتوای دسته‌بندی">
-          {(Object.keys(kindConfig) as ExplorerKind[]).map((itemKind) => {
-            const config = kindConfig[itemKind];
-            const Icon = config.icon;
-            const active = itemKind === kind;
-            return (
-              <button
-                key={itemKind}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                className={`${styles.tab} ${active ? styles.tabActive : ""}`}
-                onClick={() => changeKind(itemKind)}
-              >
-                <Icon aria-hidden="true" />
-                <span>{config.label}</span>
-              </button>
-            );
-          })}
+        <div className={styles.tabsWrap}>
+          <div className={styles.tabs} role="tablist" aria-label="نوع محتوای دسته‌بندی">
+            {(Object.keys(kindConfig) as ExplorerKind[]).map((itemKind) => {
+              const config = kindConfig[itemKind];
+              const Icon = config.icon;
+              const active = itemKind === kind;
+              return (
+                <button
+                  key={itemKind}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  className={`${styles.tab} ${active ? styles.tabActive : ""}`}
+                  onClick={() => changeKind(itemKind)}
+                >
+                  <Icon aria-hidden="true" />
+                  <span>{config.label}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         <div className={styles.panelHeader}>
           <div>
-            <strong>{selectedCategory ? `${activeConfig.label} در «${selectedCategory.title}»` : `دسته‌بندی ${activeConfig.label}`}</strong>
-            <span>{selectedCategory ? "نتیجه‌های این موضوع در همین باکس نمایش داده می‌شوند." : activeConfig.description}</span>
+            <span className={styles.panelEyebrow}>{selectedCategory ? "نتایج دسته" : "موضوع‌ها"}</span>
+            <strong>
+              {selectedCategory
+                ? `${activeConfig.label} در «${selectedCategory.title}»`
+                : `دسته‌بندی ${activeConfig.label}`}
+            </strong>
           </div>
 
           {selectedCategory ? (
@@ -375,13 +431,16 @@ export default function CategoryExplorer() {
               <span>{selectedCategory.title}</span>
               <X aria-hidden="true" />
             </button>
-          ) : null}
+          ) : (
+            <span className={styles.panelHint}>یک دسته را انتخاب کن</span>
+          )}
         </div>
 
         {!selectedCategory ? (
           <div className={styles.categoryGrid}>
             {categories.map((category) => {
               const Icon = categoryIcon(category.title);
+              const count = counts[category.query];
               return (
                 <button
                   key={`${kind}-${category.query}`}
@@ -391,17 +450,27 @@ export default function CategoryExplorer() {
                   aria-label={`نمایش ${activeConfig.label} دسته ${category.title}`}
                 >
                   <span className={styles.categoryVisual} aria-hidden="true">
+                    <span className={styles.categoryGlow} />
                     {category.image ? (
                       <ResilientImage src={category.image} alt="" loading="lazy" />
                     ) : (
                       <Icon />
                     )}
+                    <span className={`${styles.categoryCount} ${countsLoading && count === undefined ? styles.categoryCountLoading : ""}`}>
+                      {count === undefined ? "—" : formatNumber(count)} {activeConfig.countLabel}
+                    </span>
                   </span>
-                  <span className={styles.categoryCopy}>
-                    <strong>{category.title}</strong>
+
+                  <span className={styles.categoryBody}>
+                    <span className={styles.categoryTitleRow}>
+                      <strong>{category.title}</strong>
+                      <span className={styles.categoryArrowWrap}>
+                        <ArrowLeft className={styles.categoryArrow} aria-hidden="true" />
+                      </span>
+                    </span>
                     <small>{category.description}</small>
+                    <span className={styles.categoryAction}>مشاهده {activeConfig.label}</span>
                   </span>
-                  <ArrowLeft className={styles.categoryArrow} aria-hidden="true" />
                 </button>
               );
             })}
@@ -432,7 +501,7 @@ export default function CategoryExplorer() {
               <div className={styles.stateCard}>
                 <Sparkles aria-hidden="true" />
                 <strong>هنوز چیزی در این دسته منتشر نشده</strong>
-                <span>دسته سر جایش می‌ماند و به محض انتشار محتوای جدید، نتیجه اینجا ظاهر می‌شود.</span>
+                <span>این دسته فعال می‌ماند و با انتشار محتوای جدید، نتیجه همین‌جا ظاهر می‌شود.</span>
               </div>
             ) : (
               <>
