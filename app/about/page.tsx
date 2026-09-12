@@ -237,11 +237,11 @@ export default function AboutPage() {
               </div>
 
               <h1 className="text-[2rem] font-black leading-[1.2] tracking-[-0.05em] text-slate-950 sm:text-[2.4rem] md:text-[2.8rem] lg:text-[clamp(2.75rem,4.7vw,4rem)] lg:leading-[1.18]">
-                <span className="text-violet-700">رواج</span>؛ انتخاب بهتر، ساده‌تر.
+                <span className="text-violet-700">رواج</span> از یک مشکل ساده شروع شد: پراکندگی
               </h1>
 
               <p className="mx-auto mt-4 max-w-[680px] text-sm font-semibold leading-7 text-slate-600 sm:mt-5 sm:text-base sm:leading-8 md:text-lg md:leading-9 lg:mx-0">
-                رواج را ساختیم تا محصول‌های تازه را راحت‌تر پیدا کنید، نیازتان را مطرح کنید و مستقیم‌تر به سازنده‌ها برسید. هدف ما این است که مسیر کشف، مقایسه و تصمیم‌گیری کمتر پراکنده و کاربردی‌تر باشد.
+                پیدا کردن یک محصول تازه، رسیدن به سازنده‌اش و فهمیدن اینکه واقعاً به درد می‌خورد یا نه، معمولاً در چند جای مختلف اتفاق می‌افتد. رواج قرار است این مسیر را یک‌جا جمع کند.
               </p>
 
               <div className="mt-6 flex flex-col justify-center gap-3 sm:mt-7 sm:flex-row sm:flex-wrap lg:justify-start">
