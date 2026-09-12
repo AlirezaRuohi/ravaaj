@@ -4,261 +4,94 @@
 
 .heroEntrance {
   isolation: isolate;
-  grid-template-columns: minmax(330px, 0.86fr) minmax(0, 1.14fr) !important;
-  gap: clamp(24px, 3.5vw, 48px) !important;
-  padding-top: 112px !important;
-  padding-bottom: 24px !important;
+  min-height: 620px !important;
+  grid-template-columns: minmax(430px, 0.98fr) minmax(0, 1.02fr) !important;
+  gap: clamp(38px, 5vw, 78px) !important;
+  padding-top: 132px !important;
+  padding-bottom: 56px !important;
 }
 
 .heroEntrance > :first-child {
-  animation: heroCopyEnter 520ms cubic-bezier(0.22, 1, 0.36, 1) 70ms both;
+  animation: heroCopyEnter 640ms cubic-bezier(0.22, 1, 0.36, 1) 70ms both;
 }
 
 .heroEntrance > :last-child {
-  animation: heroVisualEnter 580ms cubic-bezier(0.22, 1, 0.36, 1) 110ms both;
+  animation: heroVisualEnter 720ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
 }
 
 .heroCopy h1 {
-  max-width: 560px !important;
-  margin-top: 16px !important;
+  max-width: 670px !important;
+  margin-top: 20px !important;
   color: #191247 !important;
-  font-size: clamp(2.45rem, 4vw, 3.85rem) !important;
+  font-size: clamp(3rem, 5vw, 4.8rem) !important;
   font-weight: 950 !important;
-  line-height: 1.18 !important;
-  letter-spacing: -0.05em !important;
+  line-height: 1.14 !important;
+  letter-spacing: -0.06em !important;
 }
 
 .heroLead {
-  max-width: 500px !important;
-  margin-top: 14px !important;
-  color: #70798a !important;
-  font-size: clamp(0.96rem, 1vw, 1.05rem) !important;
+  max-width: 570px !important;
+  margin-top: 20px !important;
+  color: #6d7688 !important;
+  font-size: clamp(1rem, 1.2vw, 1.15rem) !important;
   font-weight: 650 !important;
-  line-height: 1.85 !important;
+  line-height: 1.95 !important;
 }
 
 .heroVisual img {
-  width: min(100%, 480px) !important;
-  filter: drop-shadow(0 16px 30px rgba(64, 38, 116, 0.07)) !important;
+  width: min(100%, 610px) !important;
+  filter: drop-shadow(0 28px 50px rgba(64, 38, 116, 0.1)) !important;
 }
 
 .polishedPage :global(section[aria-labelledby="category-explorer-title"]) {
-  padding-top: 6px !important;
-  animation: explorerEnter 520ms cubic-bezier(0.22, 1, 0.36, 1) 150ms both;
-}
-
-.polishedPage :global(section[aria-labelledby="category-explorer-title"] > div:first-child) {
-  max-width: 620px !important;
-  margin-bottom: 16px !important;
-}
-
-.polishedPage :global(section[aria-labelledby="category-explorer-title"] > div:first-child h2) {
-  margin-top: 10px !important;
-  font-size: clamp(1.55rem, 2.3vw, 2.1rem) !important;
-  line-height: 1.35 !important;
-}
-
-.polishedPage :global(section[aria-labelledby="category-explorer-title"] > div:first-child p) {
-  display: none !important;
-}
-
-.polishedPage :global(section[aria-labelledby="category-explorer-title"] > div:nth-child(2)) {
-  border-color: #e8e3ef !important;
-  border-radius: 26px !important;
-  box-shadow: 0 16px 44px rgba(54, 31, 93, 0.055) !important;
-}
-
-.polishedPage :global(section[aria-labelledby="category-explorer-title"] [role="tablist"]) {
-  width: min(100% - 28px, 620px) !important;
-  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-  gap: 6px !important;
-  margin-top: 14px !important;
-  border-radius: 17px !important;
-  padding: 5px !important;
-}
-
-.polishedPage :global(section[aria-labelledby="category-explorer-title"] [role="tab"]) {
-  width: 100% !important;
-  min-height: 48px !important;
-  border-radius: 12px !important;
-  font-size: 12.5px !important;
-}
-
-.polishedPage :global(section[aria-labelledby="category-explorer-title"] [role="tablist"] + div) {
-  min-height: 68px !important;
-  margin-top: 6px !important;
-  padding: 14px 22px 8px !important;
-  border-bottom: 0 !important;
-  background: transparent !important;
-}
-
-.polishedPage :global(section[aria-labelledby="category-explorer-title"] [role="tablist"] + div strong) {
-  font-size: clamp(1.05rem, 1.5vw, 1.3rem) !important;
-}
-
-.polishedPage :global(section[aria-labelledby="category-explorer-title"] [role="tablist"] + div > div > span) {
-  display: none !important;
-}
-
-.polishedPage :global(section[aria-labelledby="category-explorer-title"] div:has(> button[aria-label^="نمایش"])) {
-  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
-  gap: 12px !important;
-  padding: 18px !important;
-}
-
-.polishedPage :global(section[aria-labelledby="category-explorer-title"] button[aria-label^="نمایش"]) {
-  display: flex !important;
-  min-height: 220px !important;
-  flex-direction: column !important;
-  align-items: stretch !important;
-  gap: 0 !important;
-  border-color: #ebe7f1 !important;
-  border-radius: 20px !important;
-  background: #fff !important;
-  padding: 9px !important;
-  box-shadow: 0 8px 22px rgba(48, 30, 80, 0.035) !important;
-  animation: categoryCardEnter 440ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease !important;
-}
-
-.polishedPage :global(section[aria-labelledby="category-explorer-title"] button[aria-label^="نمایش"]:hover) {
-  transform: translateY(-2px) !important;
-  border-color: #d9cef0 !important;
-  box-shadow: 0 13px 30px rgba(75, 46, 126, 0.06) !important;
-}
-
-.polishedPage :global(section[aria-labelledby="category-explorer-title"] button[aria-label^="نمایش"] > span:first-child) {
-  width: 100% !important;
-  height: 110px !important;
-  flex: 0 0 110px !important;
-  border-radius: 15px !important;
-  background: #faf8fd !important;
-  color: var(--accent) !important;
-}
-
-.polishedPage :global(section[aria-labelledby="category-explorer-title"] button[aria-label^="نمایش"] > span:first-child img) {
-  width: 68% !important;
-  height: 68% !important;
-  object-fit: contain !important;
-  transition: transform 180ms ease !important;
-}
-
-.polishedPage :global(section[aria-labelledby="category-explorer-title"] button[aria-label^="نمایش"]:hover > span:first-child img) {
-  transform: scale(1.02);
-}
-
-.polishedPage :global(section[aria-labelledby="category-explorer-title"] button[aria-label^="نمایش"] > span:first-child svg) {
-  width: 34px !important;
-  height: 34px !important;
-}
-
-.polishedPage :global(section[aria-labelledby="category-explorer-title"] button[aria-label^="نمایش"] > span:nth-child(2)) {
-  width: 100% !important;
-  padding: 12px 6px 2px !important;
-  text-align: right !important;
-}
-
-.polishedPage :global(section[aria-labelledby="category-explorer-title"] button[aria-label^="نمایش"] > span:nth-child(2) strong) {
-  overflow: hidden !important;
-  color: #241a34 !important;
-  font-size: 14px !important;
-  line-height: 1.5 !important;
-  text-overflow: ellipsis !important;
-  white-space: nowrap !important;
-}
-
-.polishedPage :global(section[aria-labelledby="category-explorer-title"] button[aria-label^="نمایش"] > span:nth-child(2) small) {
-  margin-top: 5px !important;
-  color: #858e9e !important;
-  font-size: 10px !important;
-  line-height: 1.7 !important;
-  -webkit-line-clamp: 1 !important;
-}
-
-.polishedPage :global(section[aria-labelledby="category-explorer-title"] button[aria-label^="نمایش"] > svg:last-child) {
-  width: 28px !important;
-  height: 28px !important;
-  margin: auto 6px 2px 0 !important;
-  border-radius: 50% !important;
-  background: var(--accent-soft) !important;
-  padding: 7px !important;
-  color: var(--accent) !important;
-}
-
-.polishedPage :global(section[aria-labelledby="category-explorer-title"] div:has(> a[href^="/products/"])),
-.polishedPage :global(section[aria-labelledby="category-explorer-title"] div:has(> a[href^="/needs/"])),
-.polishedPage :global(section[aria-labelledby="category-explorer-title"] div:has(> a[href^="/hamrahi/"])) {
-  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
-  gap: 12px !important;
-}
-
-.polishedPage :global(section[aria-labelledby="category-explorer-title"] a[href^="/products/"]),
-.polishedPage :global(section[aria-labelledby="category-explorer-title"] a[href^="/needs/"]),
-.polishedPage :global(section[aria-labelledby="category-explorer-title"] a[href^="/hamrahi/"]) {
-  border-radius: 20px !important;
-  animation: categoryCardEnter 400ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: explorerEnter 620ms cubic-bezier(0.22, 1, 0.36, 1) 180ms both;
 }
 
 @keyframes heroCopyEnter {
   from {
     opacity: 0;
-    transform: translateY(12px);
+    transform: translate3d(26px, 18px, 0);
+    filter: blur(4px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translate3d(0, 0, 0);
+    filter: blur(0);
   }
 }
 
 @keyframes heroVisualEnter {
   from {
     opacity: 0;
-    transform: translateY(14px) scale(0.988);
+    transform: translate3d(-26px, 20px, 0) scale(0.975);
+    filter: blur(5px);
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0);
   }
 }
 
 @keyframes explorerEnter {
   from {
     opacity: 0;
-    transform: translateY(16px);
+    transform: translateY(22px);
   }
   to {
     opacity: 1;
     transform: translateY(0);
-  }
-}
-
-@keyframes categoryCardEnter {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@media (max-width: 1180px) {
-  .polishedPage :global(section[aria-labelledby="category-explorer-title"] div:has(> button[aria-label^="نمایش"])),
-  .polishedPage :global(section[aria-labelledby="category-explorer-title"] div:has(> a[href^="/products/"])),
-  .polishedPage :global(section[aria-labelledby="category-explorer-title"] div:has(> a[href^="/needs/"])),
-  .polishedPage :global(section[aria-labelledby="category-explorer-title"] div:has(> a[href^="/hamrahi/"])) {
-    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
   }
 }
 
 @media (max-width: 900px) {
   .heroEntrance {
+    min-height: 0 !important;
     grid-template-columns: 1fr !important;
     grid-template-areas: "copy" "visual" !important;
-    gap: 14px !important;
-    padding-top: 104px !important;
-    padding-bottom: 18px !important;
+    gap: 26px !important;
+    padding-top: 112px !important;
+    padding-bottom: 42px !important;
   }
 
   .heroCopy {
@@ -270,79 +103,39 @@
     margin-inline: auto !important;
   }
 
-  .heroCopy :global(.heroBadge) {
-    margin-inline: auto;
-  }
-
   .heroVisual img {
-    width: min(82vw, 430px) !important;
-  }
-
-  .polishedPage :global(section[aria-labelledby="category-explorer-title"] div:has(> button[aria-label^="نمایش"])),
-  .polishedPage :global(section[aria-labelledby="category-explorer-title"] div:has(> a[href^="/products/"])),
-  .polishedPage :global(section[aria-labelledby="category-explorer-title"] div:has(> a[href^="/needs/"])),
-  .polishedPage :global(section[aria-labelledby="category-explorer-title"] div:has(> a[href^="/hamrahi/"])) {
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    width: min(88vw, 540px) !important;
   }
 }
 
 @media (max-width: 600px) {
   .heroEntrance {
     width: min(100% - 24px, 1280px) !important;
-    padding-top: 96px !important;
-    padding-bottom: 12px !important;
+    gap: 20px !important;
+    padding-top: 98px !important;
+    padding-bottom: 32px !important;
   }
 
   .heroCopy h1 {
-    font-size: clamp(2rem, 9vw, 2.65rem) !important;
-    line-height: 1.24 !important;
+    font-size: clamp(2.45rem, 12vw, 3.35rem) !important;
+    line-height: 1.18 !important;
   }
 
   .heroLead {
-    max-width: 330px !important;
-    font-size: 0.92rem !important;
-    line-height: 1.75 !important;
+    max-width: 360px !important;
+    font-size: 0.96rem !important;
+    line-height: 1.85 !important;
   }
 
-  .polishedPage :global(section[aria-labelledby="category-explorer-title"] > div:first-child) {
-    margin-bottom: 12px !important;
-  }
-
-  .polishedPage :global(section[aria-labelledby="category-explorer-title"] [role="tablist"]) {
-    width: calc(100% - 20px) !important;
-  }
-
-  .polishedPage :global(section[aria-labelledby="category-explorer-title"] [role="tablist"] + div) {
-    min-height: 58px !important;
-    padding-inline: 16px !important;
-  }
-
-  .polishedPage :global(section[aria-labelledby="category-explorer-title"] div:has(> button[aria-label^="نمایش"])),
-  .polishedPage :global(section[aria-labelledby="category-explorer-title"] div:has(> a[href^="/products/"])),
-  .polishedPage :global(section[aria-labelledby="category-explorer-title"] div:has(> a[href^="/needs/"])),
-  .polishedPage :global(section[aria-labelledby="category-explorer-title"] div:has(> a[href^="/hamrahi/"])) {
-    grid-template-columns: 1fr !important;
-    padding: 14px !important;
-  }
-
-  .polishedPage :global(section[aria-labelledby="category-explorer-title"] button[aria-label^="نمایش"]) {
-    min-height: 202px !important;
-  }
-
-  .polishedPage :global(section[aria-labelledby="category-explorer-title"] button[aria-label^="نمایش"] > span:first-child) {
-    height: 100px !important;
-    flex-basis: 100px !important;
+  .heroVisual img {
+    width: min(92vw, 470px) !important;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .heroEntrance > :first-child,
   .heroEntrance > :last-child,
-  .polishedPage :global(section[aria-labelledby="category-explorer-title"]),
-  .polishedPage :global(section[aria-labelledby="category-explorer-title"] button[aria-label^="نمایش"]),
-  .polishedPage :global(section[aria-labelledby="category-explorer-title"] a[href^="/products/"]),
-  .polishedPage :global(section[aria-labelledby="category-explorer-title"] a[href^="/needs/"]),
-  .polishedPage :global(section[aria-labelledby="category-explorer-title"] a[href^="/hamrahi/"]) {
+  .polishedPage :global(section[aria-labelledby="category-explorer-title"]) {
     animation: none !important;
   }
 }
