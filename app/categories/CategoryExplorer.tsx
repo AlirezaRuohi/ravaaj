@@ -201,8 +201,7 @@ export default function CategoryExplorer() {
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
-  const [counts, setCounts] = useState<Record<string, number>>({});
-  const [countsLoading, setCountsLoading] = useState(true);
+  const [countsByKind, setCountsByKind] = useState<Partial<Record<ExplorerKind, Record<string, number>>>>({});
   const cacheRef = useRef(new Map<string, CacheEntry>());
   const countsCacheRef = useRef(new Map<ExplorerKind, Record<string, number>>());
   const controllerRef = useRef<AbortController | null>(null);
@@ -212,20 +211,15 @@ export default function CategoryExplorer() {
   const activeConfig = kindConfig[kind];
   const ActiveKindIcon = activeConfig.icon;
   const categories = categoriesFor(kind);
+  const counts = countsByKind[kind] ?? {};
+  const countsLoading = countsByKind[kind] === undefined;
 
   useEffect(() => {
-    const cached = countsCacheRef.current.get(kind);
-    if (cached) {
-      setCounts(cached);
-      setCountsLoading(false);
-      return;
-    }
+    if (countsCacheRef.current.has(kind)) return;
 
     countsControllerRef.current?.abort();
     const controller = new AbortController();
     countsControllerRef.current = controller;
-    setCounts({});
-    setCountsLoading(true);
 
     const params = new URLSearchParams({ kind, mode: "counts" });
     categoriesFor(kind).forEach((category) => params.append("category", category.query));
@@ -238,13 +232,13 @@ export default function CategoryExplorer() {
       .then((nextCounts) => {
         if (controller.signal.aborted) return;
         countsCacheRef.current.set(kind, nextCounts);
-        setCounts(nextCounts);
+        setCountsByKind((current) => ({ ...current, [kind]: nextCounts }));
       })
       .catch(() => {
-        if (!controller.signal.aborted) setCounts({});
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setCountsLoading(false);
+        if (!controller.signal.aborted) {
+          countsCacheRef.current.set(kind, {});
+          setCountsByKind((current) => ({ ...current, [kind]: {} }));
+        }
       });
 
     return () => controller.abort();
