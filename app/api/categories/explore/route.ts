@@ -12,6 +12,9 @@ const PUBLIC_REVIEW_STATUSES: ReviewStatus[] = [ReviewStatus.approved, ReviewSta
 const CACHE_HEADERS = {
   "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",
 } as const;
+const COUNTS_CACHE_HEADERS = {
+  "Cache-Control": "public, s-maxage=300, stale-while-revalidate=3600",
+} as const;
 const PRODUCTION_ORIGIN = "https://rawag.ir";
 
 type ExplorerKind = "products" | "needs" | "hamrahi";
@@ -67,6 +70,10 @@ function contentCategoryVariants(category: string) {
   if (category === "وب‌سایت و SaaS") return [category, "وب‌سایت", "SaaS"];
   if (category === "فروش و بازاریابی") return [category, "بازاریابی", "فروش"];
   return [category];
+}
+
+function normalizeCategories(values: string[]) {
+  return [...new Set(values.map((value) => value.trim()).filter(Boolean))].slice(0, 20);
 }
 
 function shouldUseProductionFallback() {
@@ -148,6 +155,76 @@ function mapHamrahiRecord(value: unknown, fallbackCategory: string): ExplorerIte
   };
 }
 
+async function loadCountsFromProduction(kind: ExplorerKind, categories: string[]) {
+  if (kind === "products") {
+    const entries = await Promise.all(
+      categories.map(async (category) => {
+        const resolvedCategory = resolveProductCategoryQuery(category) ?? category;
+        const params = new URLSearchParams({ page: "1", pageSize: "1", category: resolvedCategory, sort: "newest" });
+        const payload = asRecord(await fetchProductionJson(`/api/products?${params.toString()}`));
+        const pagination = asRecord(payload.pagination);
+        return [category, numberValue(pagination.total)] as const;
+      }),
+    );
+    return Object.fromEntries(entries);
+  }
+
+  if (kind === "needs") {
+    const payload = asRecord(await fetchProductionJson("/api/needs"));
+    const rows = Array.isArray(payload.needs) ? payload.needs : [];
+    const entries = categories.map((category) => {
+      const variants = new Set(contentCategoryVariants(category));
+      const count = rows.filter((value) => variants.has(text(asRecord(value).category))).length;
+      return [category, count] as const;
+    });
+    return Object.fromEntries(entries);
+  }
+
+  const entries = await Promise.all(
+    categories.map(async (category) => {
+      const params = new URLSearchParams({ page: "1", limit: "1", category, sort: "newest" });
+      const payload = asRecord(await fetchProductionJson(`/api/hamrahi?${params.toString()}`));
+      return [category, numberValue(payload.total)] as const;
+    }),
+  );
+  return Object.fromEntries(entries);
+}
+
+async function loadCountsFromDatabase(kind: ExplorerKind, categories: string[]) {
+  if (kind === "products") {
+    const entries = await Promise.all(
+      categories.map(async (category) => {
+        const resolvedCategory = resolveProductCategoryQuery(category) ?? category;
+        const count = await dbCountProducts({ category: resolvedCategory });
+        return [category, count] as const;
+      }),
+    );
+    return Object.fromEntries(entries);
+  }
+
+  if (kind === "needs") {
+    const rows = await prisma.need.findMany({
+      where: { status: { in: PUBLIC_REVIEW_STATUSES } },
+      select: { category: true, metadata: true },
+    });
+    const visible = rows.filter((row) => publicNeed(row.metadata));
+    const entries = categories.map((category) => {
+      const variants = new Set(contentCategoryVariants(category));
+      const count = visible.filter((row) => variants.has(row.category ?? "")).length;
+      return [category, count] as const;
+    });
+    return Object.fromEntries(entries);
+  }
+
+  const entries = await Promise.all(
+    categories.map(async (category) => {
+      const result = await dbListHamrahiPage({ page: 1, limit: 1, category, sort: "newest" });
+      return [category, result.total] as const;
+    }),
+  );
+  return Object.fromEntries(entries);
+}
+
 async function loadFromProduction(kind: ExplorerKind, category: string, page: number, limit: number) {
   if (kind === "products") {
     const resolvedCategory = resolveProductCategoryQuery(category) ?? category;
@@ -198,13 +275,44 @@ async function loadFromProduction(kind: ExplorerKind, category: string, page: nu
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const kind = url.searchParams.get("kind") as ExplorerKind | null;
+  const mode = url.searchParams.get("mode") ?? "items";
+  const requestedCategories = normalizeCategories(url.searchParams.getAll("category"));
   const category = url.searchParams.get("category")?.trim() ?? "";
   const page = boundedInt(url.searchParams.get("page"), 1, 1, 200);
   const limit = boundedInt(url.searchParams.get("limit"), 8, 1, 12);
 
-  if (!kind || !["products", "needs", "hamrahi"].includes(kind) || !category) {
+  if (!kind || !["products", "needs", "hamrahi"].includes(kind)) {
     return NextResponse.json(
-      { message: "نوع محتوا و دسته‌بندی معتبر لازم است.", items: [], hasMore: false },
+      { message: "نوع محتوای معتبر لازم است.", items: [], hasMore: false },
+      { status: 400, headers: CACHE_HEADERS },
+    );
+  }
+
+  if (mode === "counts") {
+    if (!requestedCategories.length) {
+      return NextResponse.json(
+        { message: "برای شمارش، حداقل یک دسته‌بندی لازم است.", counts: {} },
+        { status: 400, headers: COUNTS_CACHE_HEADERS },
+      );
+    }
+
+    try {
+      const counts = shouldUseProductionFallback()
+        ? await loadCountsFromProduction(kind, requestedCategories)
+        : await loadCountsFromDatabase(kind, requestedCategories);
+      return NextResponse.json({ counts }, { headers: COUNTS_CACHE_HEADERS });
+    } catch (error) {
+      console.error("[categories:counts] failed", { kind, categories: requestedCategories, error });
+      return NextResponse.json(
+        { message: "شمارش محتوای دسته‌ها فعلاً ممکن نیست.", counts: {} },
+        { status: 500, headers: { "Cache-Control": "no-store" } },
+      );
+    }
+  }
+
+  if (!category) {
+    return NextResponse.json(
+      { message: "دسته‌بندی معتبر لازم است.", items: [], hasMore: false },
       { status: 400, headers: CACHE_HEADERS },
     );
   }
