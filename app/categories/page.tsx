@@ -4,6 +4,7 @@ import CategoryExplorer from "./CategoryExplorer";
 import RavajFooter from "@/components/layout/Footer";
 import RavajHeader from "@/components/layout/PublicHeader";
 import styles from "./categories.module.css";
+import polish from "./categories-polish.module.css";
 
 export const metadata: Metadata = {
   title: "دسته‌بندی و کشف | رواج",
@@ -53,44 +54,57 @@ export default function CategoriesPage() {
   return (
     <>
       <RavajHeader />
-      <main dir="rtl" className={styles.page} style={{ direction: "rtl", textAlign: "right" }}>
-        <section dir="ltr" className={styles.hero} aria-labelledby="categories-hero-title">
-          <div dir="rtl" className={styles.heroCopy}>
+      <main
+        dir="rtl"
+        className={`${styles.page} ${polish.polishedPage}`}
+        style={{ direction: "rtl", textAlign: "right" }}
+      >
+        <section
+          dir="ltr"
+          className={`${styles.hero} ${polish.heroEntrance}`}
+          aria-labelledby="categories-hero-title"
+        >
+          <div dir="rtl" className={`${styles.heroCopy} ${polish.heroCopy}`}>
             <div className={styles.heroBadge}>
               <GridIcon />
-              <span>کشف موضوعی رواج</span>
+              <span>کشف سریع در رواج</span>
             </div>
-            <h1 id="categories-hero-title">از یک موضوع شروع کن؛ محصول، نیاز یا همراهی را همان‌جا پیدا کن</h1>
-            <p>
-              در رواج لازم نیست بین چند صفحه بگردی. نوع محتوا را انتخاب کن، موضوع را بزن و نتیجه‌های مرتبط را داخل همان باکس ببین؛ سریع، روشن و بدون رفت‌وبرگشت.
+
+            <h1 id="categories-hero-title">
+              <span className={polish.heroTitleAccent}>محصول، نیاز یا همراهی</span>
+              <span className={polish.heroTitleLine}>را بر اساس موضوع پیدا کن</span>
+            </h1>
+
+            <p className={polish.heroLead}>
+              نوع محتوا را انتخاب کن، یک موضوع را بزن و نتیجه‌های مرتبط را همان‌جا ببین.
             </p>
 
-            <div dir="rtl" className={styles.heroBenefits}>
-              <div className={styles.benefitCard}>
+            <div dir="rtl" className={`${styles.heroBenefits} ${polish.heroBenefits}`}>
+              <div className={`${styles.benefitCard} ${polish.benefitCard}`}>
                 <LayersIcon />
                 <div>
-                  <strong>سه مسیر، یک تجربه</strong>
-                  <span>محصول‌ها، نیازها و همراهی‌ها با یک منطق مشترک در دسترس‌اند</span>
+                  <strong>همه‌چیز یک‌جا</strong>
+                  <span>محصول، نیاز و همراهی در یک مسیر</span>
                 </div>
               </div>
-              <div className={styles.benefitCard}>
+              <div className={`${styles.benefitCard} ${polish.benefitCard}`}>
                 <TargetIcon />
                 <div>
-                  <strong>موضوع‌محور، نه پراکنده</strong>
-                  <span>موضوع را مشخص کن و فقط نتیجه‌هایی را ببین که واقعاً مرتبط‌اند</span>
+                  <strong>دسته‌بندی روشن</strong>
+                  <span>از موضوع به نتیجه برس، بدون پراکندگی</span>
                 </div>
               </div>
-              <div className={styles.benefitCard}>
+              <div className={`${styles.benefitCard} ${polish.benefitCard}`}>
                 <BoltIcon />
                 <div>
-                  <strong>سبک و سریع</strong>
-                  <span>اطلاعات فقط هنگام انتخاب دسته بارگذاری می‌شود، نه همه‌چیز از ابتدا</span>
+                  <strong>بارگذاری هوشمند</strong>
+                  <span>فقط داده‌ای که لازم داری دریافت می‌شود</span>
                 </div>
               </div>
             </div>
           </div>
 
-          <div className={styles.heroVisual}>
+          <div className={`${styles.heroVisual} ${polish.heroVisual}`}>
             <Image
               src="/images/banner/categories-hero.webp"
               alt="کشف محصولات، نیازها و همراهی‌ها در رواج"
