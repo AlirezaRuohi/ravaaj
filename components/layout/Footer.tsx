@@ -16,7 +16,6 @@ import {
   Plus,
   Rocket,
   Send,
-  Sparkles,
   UsersRound,
 } from "lucide-react";
 
@@ -57,7 +56,7 @@ const footerColumns: FooterColumn[] = [
     links: [
       { label: "محصولات تازه", href: "/products" },
       { label: "همراهی‌ها", href: "/hamrahi" },
-      { label: "دسته‌بندی‌ها", href: "/products" },
+      { label: "دسته‌بندی‌ها", href: "/categories" },
       { label: "رتبه‌بندی‌ها", href: "/search?sort=popular" },
     ],
   },
@@ -91,8 +90,8 @@ const footerColumns: FooterColumn[] = [
 ];
 
 const categoryPills = [
-  { label: "هوش مصنوعی", href: "/search?category=ai", icon: Sparkles },
-  { label: "SaaS", href: "/search?category=websites&q=SaaS", icon: Layers3 },
+  { label: "هوش مصنوعی", href: "/products?category=هوش%20مصنوعی", icon: Layers3 },
+  { label: "SaaS", href: "/products?category=وب%E2%80%8Cسایت%20و%20SaaS", icon: Layers3 },
   { label: "توسعه‌دهندگان", href: "/search?q=توسعه‌دهندگان", icon: Code2 },
 ];
 

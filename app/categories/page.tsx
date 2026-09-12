@@ -1,10 +1,11 @@
+import { ReviewStatus } from "@prisma/client";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import RavajFooter from "@/components/layout/Footer";
 import RavajHeader from "@/components/layout/PublicHeader";
-import { dbCountProducts, dbListProducts, type ProductSummary } from "@/lib/data/products";
-import { productCategories } from "@/lib/product-categories";
+import { dbListProducts, type ProductSummary } from "@/lib/data/products";
+import { prisma } from "@/lib/db/prisma";
 import styles from "./categories.module.css";
 
 export const dynamic = "force-dynamic";
@@ -13,56 +14,23 @@ export const runtime = "nodejs";
 export const metadata: Metadata = {
   title: "دسته‌بندی محصولات | رواج",
   description:
-    "محصول‌های رواج را بر اساس موضوع پیدا کن؛ از هوش مصنوعی و SaaS تا طراحی، ابزار توسعه، مالی و آموزش.",
+    "محصول‌های منتشرشده در رواج را بر اساس دسته‌های واقعی مرور کن و سریع‌تر به گزینه‌های مرتبط برس.",
 };
 
-const CATEGORY_DISPLAY: Record<
-  string,
-  { title: string; description: string; accent: "violet" | "amber" | "mint" }
-> = {
-  ai: {
-    title: "ابزارهای هوش مصنوعی",
-    description: "ابزارهای هوشمند برای کار و زندگی",
-    accent: "violet",
-  },
-  web: {
-    title: "وب‌اپ‌ها",
-    description: "اپلیکیشن‌های تحت وب و کاربردی",
-    accent: "violet",
-  },
-  development: {
-    title: "ابزارهای توسعه",
-    description: "ابزارهای برنامه‌نویسی و توسعه",
-    accent: "violet",
-  },
-  marketing: {
-    title: "فروش و مارکتینگ",
-    description: "ابزارهای بازاریابی و رشد کسب‌وکار",
-    accent: "amber",
-  },
-  design: {
-    title: "طراحی و خلاقیت",
-    description: "ابزارهای طراحی و تولید محتوا",
-    accent: "violet",
-  },
-  productivity: {
-    title: "بهره‌وری",
-    description: "ابزارهایی برای کار هوشمندانه‌تر",
-    accent: "mint",
-  },
-  finance: {
-    title: "فین‌تک",
-    description: "ابزارهای مالی و پرداخت",
-    accent: "violet",
-  },
-  education: {
-    title: "آموزش و یادگیری",
-    description: "ابزار یادگیری و ارتقای مهارت",
-    accent: "violet",
-  },
+type CategoryAccent = "violet" | "amber" | "mint";
+
+type CategorySummary = {
+  name: string;
+  count: number;
+  image: string;
+  description: string;
+  accent: CategoryAccent;
 };
 
-const POPULAR_CATEGORY_SLUGS = ["productivity", "ai", "marketing"] as const;
+const PUBLIC_PRODUCT_STATUSES: ReviewStatus[] = [
+  ReviewStatus.approved,
+  ReviewStatus.published,
+];
 
 function ArrowIcon() {
   return (
@@ -91,21 +59,22 @@ function HeartIcon() {
   );
 }
 
-function SparkleIcon() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M12 2l1.6 5.2L19 9l-5.4 1.8L12 16l-1.6-5.2L5 9l5.4-1.8L12 2Z" />
-      <path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15Z" />
-    </svg>
-  );
-}
-
 function TargetIcon() {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <circle cx="12" cy="12" r="8" />
       <circle cx="12" cy="12" r="3" />
       <path d="M15 9l5-5M16.5 4H20v3.5" />
+    </svg>
+  );
+}
+
+function PackageIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="m4 7 8-4 8 4-8 4-8-4Z" />
+      <path d="m4 7 8 4 8-4v10l-8 4-8-4V7Z" />
+      <path d="M12 11v10" />
     </svg>
   );
 }
@@ -136,14 +105,117 @@ function MessageIcon() {
   );
 }
 
-async function getCategoryCounts() {
-  const counts = await Promise.all(
-    productCategories.map((category) =>
-      dbCountProducts({ category: category.title }).catch(() => 0),
-    ),
-  );
+function normalizeCategory(value: string) {
+  return value
+    .replace(/[ي]/g, "ی")
+    .replace(/[ك]/g, "ک")
+    .replace(/‌/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+}
 
-  return new Map(productCategories.map((category, index) => [category.slug, counts[index] ?? 0]));
+function categoryPresentation(name: string): Omit<CategorySummary, "name" | "count"> {
+  const normalized = normalizeCategory(name);
+
+  if (normalized.includes("فیزیک") || normalized.includes("سخت افزار") || normalized.includes("سخت‌افزار")) {
+    return {
+      image: "/images/categories/physical.png",
+      description: "محصول‌های فیزیکی منتشرشده در رواج",
+      accent: "amber",
+    };
+  }
+
+  if (normalized.includes("وب") || normalized.includes("saas") || normalized.includes("سرویس")) {
+    return {
+      image: "/images/categories/websites.png",
+      description: "وب‌سایت‌ها و سرویس‌های آنلاین این دسته",
+      accent: "violet",
+    };
+  }
+
+  if (normalized.includes("اپ") || normalized.includes("موبایل")) {
+    return {
+      image: "/images/categories/apps.png",
+      description: "اپلیکیشن‌ها و محصول‌های موبایلی این دسته",
+      accent: "mint",
+    };
+  }
+
+  if (
+    normalized.includes("ابزار") ||
+    normalized.includes("دیجیتال") ||
+    normalized.includes("توسعه") ||
+    normalized.includes("هوش مصنوعی")
+  ) {
+    return {
+      image: "/images/categories/tools.png",
+      description: "ابزارها و محصول‌های دیجیتال این دسته",
+      accent: "violet",
+    };
+  }
+
+  if (normalized.includes("مالی") || normalized.includes("فین")) {
+    return {
+      image: "/images/categories/physical.png",
+      description: "محصول‌ها و سرویس‌های مالی این دسته",
+      accent: "mint",
+    };
+  }
+
+  if (
+    normalized.includes("آموزش") ||
+    normalized.includes("محتوا") ||
+    normalized.includes("بازاریابی") ||
+    normalized.includes("مارکت")
+  ) {
+    return {
+      image: "/images/categories/articles.png",
+      description: `محصول‌های منتشرشده در دسته ${name}`,
+      accent: "amber",
+    };
+  }
+
+  if (normalized.includes("طراحی") || normalized.includes("خلاق")) {
+    return {
+      image: "/images/categories/apps.png",
+      description: `محصول‌های منتشرشده در دسته ${name}`,
+      accent: "violet",
+    };
+  }
+
+  return {
+    image: "/images/categories/tools.png",
+    description: `محصول‌های منتشرشده در دسته ${name}`,
+    accent: "violet",
+  };
+}
+
+async function getPublishedCategories(): Promise<CategorySummary[]> {
+  try {
+    const rows = await prisma.product.groupBy({
+      by: ["category"],
+      where: { status: { in: PUBLIC_PRODUCT_STATUSES } },
+      _count: { _all: true },
+    });
+
+    return rows
+      .map((row) => {
+        const name = row.category?.trim() ?? "";
+        if (!name) return null;
+        const presentation = categoryPresentation(name);
+        return {
+          name,
+          count: row._count._all,
+          ...presentation,
+        } satisfies CategorySummary;
+      })
+      .filter((category): category is CategorySummary => category !== null)
+      .sort((left, right) => right.count - left.count || left.name.localeCompare(right.name, "fa"));
+  } catch (error) {
+    console.error("[categories:page] category aggregation failed", error);
+    return [];
+  }
 }
 
 async function getNewestProducts(): Promise<ProductSummary[]> {
@@ -155,28 +227,61 @@ async function getNewestProducts(): Promise<ProductSummary[]> {
   }
 }
 
-function categoryDisplay(slug: string, fallbackTitle: string, fallbackDescription: string) {
-  return (
-    CATEGORY_DISPLAY[slug] ?? {
-      title: fallbackTitle,
-      description: fallbackDescription,
-      accent: "violet" as const,
-    }
-  );
+function categoryHref(name: string) {
+  return {
+    pathname: "/products",
+    query: { category: name },
+  } as const;
 }
 
 export default async function CategoriesPage() {
-  const [counts, newestProducts] = await Promise.all([getCategoryCounts(), getNewestProducts()]);
-
-  const popularCategories = POPULAR_CATEGORY_SLUGS.map((slug) =>
-    productCategories.find((category) => category.slug === slug),
-  ).filter((category): category is (typeof productCategories)[number] => Boolean(category));
+  const [categories, newestProducts] = await Promise.all([
+    getPublishedCategories(),
+    getNewestProducts(),
+  ]);
+  const mostActiveCategories = categories.slice(0, 3);
 
   return (
     <>
       <RavajHeader />
       <main dir="rtl" className={styles.page}>
         <section className={styles.hero}>
+          <div className={styles.heroCopy}>
+            <div className={styles.heroBadge}>
+              <GridIcon />
+              <span>دسته‌بندی محصولات</span>
+            </div>
+            <h1>محصول‌ها را از مسیر درست پیدا کن</h1>
+            <p>
+              این صفحه مستقیماً از دسته‌های محصول‌های منتشرشده در رواج ساخته می‌شود؛
+              هر دسته را که انتخاب کنی، همان محصولات واقعی را در صفحه محصولات می‌بینی.
+            </p>
+
+            <div className={styles.heroBenefits}>
+              <div className={styles.benefitCard}>
+                <TargetIcon />
+                <div>
+                  <strong>دسته‌های واقعی</strong>
+                  <span>برگرفته از محصولات منتشرشده</span>
+                </div>
+              </div>
+              <div className={styles.benefitCard}>
+                <PackageIcon />
+                <div>
+                  <strong>مستقیم به محصول</strong>
+                  <span>بدون مسیر و فیلتر ساختگی</span>
+                </div>
+              </div>
+              <div className={styles.benefitCard}>
+                <GridIcon />
+                <div>
+                  <strong>مرور ساده‌تر</strong>
+                  <span>چیدمان مناسب محتوای فارسی</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
           <div className={styles.heroVisual} aria-hidden="true">
             <div className={styles.orbit} />
             <div className={`${styles.orbit} ${styles.orbitTwo}`} />
@@ -190,169 +295,156 @@ export default async function CategoriesPage() {
                 sizes="(max-width: 820px) 45vw, 320px"
               />
             </div>
-            <div className={`${styles.heroSatellite} ${styles.heroSatelliteAi}`}>
-              <Image src="/images/categories/ai.png" alt="" width={720} height={720} priority sizes="160px" />
+            <div className={`${styles.heroSatellite} ${styles.heroSatellitePrimary}`}>
+              <Image
+                src="/images/categories/physical.png"
+                alt=""
+                width={720}
+                height={720}
+                priority
+                sizes="160px"
+              />
             </div>
             <div className={`${styles.heroSatellite} ${styles.heroSatelliteWeb}`}>
-              <Image src="/images/categories/websites.png" alt="" width={720} height={720} priority sizes="160px" />
+              <Image
+                src="/images/categories/websites.png"
+                alt=""
+                width={720}
+                height={720}
+                priority
+                sizes="160px"
+              />
             </div>
             <div className={`${styles.heroSatellite} ${styles.heroSatelliteTools}`}>
-              <Image src="/images/categories/tools.png" alt="" width={720} height={720} priority sizes="160px" />
+              <Image
+                src="/images/categories/tools.png"
+                alt=""
+                width={720}
+                height={720}
+                priority
+                sizes="160px"
+              />
             </div>
-            <div className={`${styles.heroSatellite} ${styles.heroSatelliteLearning}`}>
-              <Image src="/images/categories/articles.png" alt="" width={720} height={720} priority sizes="160px" />
+            <div className={`${styles.heroSatellite} ${styles.heroSatelliteApps}`}>
+              <Image
+                src="/images/categories/apps.png"
+                alt=""
+                width={720}
+                height={720}
+                priority
+                sizes="160px"
+              />
             </div>
             <span className={`${styles.heroOrb} ${styles.heroOrbOne}`} />
             <span className={`${styles.heroOrb} ${styles.heroOrbTwo}`} />
             <span className={`${styles.heroOrb} ${styles.heroOrbThree}`} />
-          </div>
-
-          <div className={styles.heroCopy}>
-            <div className={styles.heroBadge}>
-              <GridIcon />
-              <span>دسته‌بندی‌ها</span>
-            </div>
-            <h1>هاب دسته‌بندی‌های رواج</h1>
-            <p>
-              محصولات را بر اساس دسته‌بندی‌ها مرور کنید و ابزارهای مرتبط با نیازتان را
-              سریع‌تر و آسان‌تر پیدا کنید.
-            </p>
-
-            <div className={styles.heroBenefits}>
-              <div className={styles.benefitCard}>
-                <HeartIcon />
-                <div>
-                  <strong>انتخاب مطمئن</strong>
-                  <span>با نظر دیگران</span>
-                </div>
-              </div>
-              <div className={styles.benefitCard}>
-                <TargetIcon />
-                <div>
-                  <strong>کشف آسان‌تر</strong>
-                  <span>پیدا کردن بهتر</span>
-                </div>
-              </div>
-              <div className={styles.benefitCard}>
-                <SparkleIcon />
-                <div>
-                  <strong>دسته‌بندی منظم</strong>
-                  <span>دسترسی سریع‌تر</span>
-                </div>
-              </div>
-            </div>
           </div>
         </section>
 
         <section className={styles.categoriesSection} aria-labelledby="categories-title">
           <div className={styles.sectionHeadingCompact}>
             <div>
-              <span className={styles.sectionLabel}>دسته موردنظرت را انتخاب کن</span>
+              <span className={styles.sectionLabel}>بر اساس محصولات منتشرشده</span>
               <h2 id="categories-title">دسته‌بندی‌های رواج</h2>
             </div>
           </div>
 
-          <div className={styles.categoryGrid}>
-            {productCategories.map((category) => {
-              const count = counts.get(category.slug) ?? 0;
-              const display = categoryDisplay(category.slug, category.title, category.description);
-
-              return (
-                <Link
-                  key={category.slug}
-                  href={`/products?category=${category.slug}`}
-                  className={styles.categoryCard}
-                  aria-label={`مشاهده محصولات دسته ${display.title}`}
-                >
-                  <div className={styles.categoryMedia}>
-                    <Image
-                      src={category.image}
-                      alt=""
-                      width={720}
-                      height={720}
-                      sizes="(max-width: 640px) 44vw, (max-width: 1024px) 22vw, 220px"
-                    />
-                  </div>
-                  <div className={styles.categoryContent}>
-                    <h3>{display.title}</h3>
-                    <p>{display.description}</p>
-                    <div className={styles.categoryMeta}>
-                      <span className={styles.productCount}>
-                        <span className={styles.cubeMark}>◇</span>
-                        {count.toLocaleString("fa-IR")} محصول
-                      </span>
-                      <span className={styles.categoryArrow} aria-hidden="true">
-                        <ArrowIcon />
-                      </span>
+          {categories.length > 0 ? (
+            <>
+              <div className={styles.categoryGrid}>
+                {categories.map((category) => (
+                  <Link
+                    key={category.name}
+                    href={categoryHref(category.name)}
+                    className={styles.categoryCard}
+                    aria-label={`مشاهده محصولات دسته ${category.name}`}
+                  >
+                    <div className={styles.categoryMedia}>
+                      <Image
+                        src={category.image}
+                        alt=""
+                        width={720}
+                        height={720}
+                        sizes="(max-width: 640px) 88vw, (max-width: 1024px) 42vw, 260px"
+                      />
                     </div>
-                  </div>
-                </Link>
-              );
-            })}
-          </div>
+                    <div className={styles.categoryContent}>
+                      <h3>{category.name}</h3>
+                      <p>{category.description}</p>
+                      <div className={styles.categoryMeta}>
+                        <span className={styles.productCount}>
+                          <PackageIcon />
+                          {category.count.toLocaleString("fa-IR")} محصول
+                        </span>
+                        <span className={styles.categoryArrow} aria-hidden="true">
+                          <ArrowIcon />
+                        </span>
+                      </div>
+                    </div>
+                  </Link>
+                ))}
+              </div>
 
-          <div className={styles.filterPills} aria-label="میانبرهای محصولات">
-            <Link href="/products" className={`${styles.filterPill} ${styles.filterPillActive}`}>
-              <GridIcon /> همه
-            </Link>
-            <Link href="/products?sort=popular" className={styles.filterPill}>
-              <HeartIcon /> محبوب
-            </Link>
-            <Link href="/products?sort=newest" className={styles.filterPill}>
-              <SparkleIcon /> تازه
-            </Link>
-            <Link href="/products?sort=support" className={styles.filterPill}>
-              <TrendIcon /> در حال رشد
-            </Link>
-            <Link href="/products" className={styles.filterPill}>
-              <span className={styles.peopleGlyph}>◌◌</span> برای تیم‌ها
-            </Link>
-            <Link href="/products" className={styles.filterPill}>
-              <span className={styles.personGlyph}>♙</span> برای سازنده‌ها
-            </Link>
-          </div>
+              <nav className={styles.categoryPills} aria-label="میانبر دسته‌های محصولات">
+                <Link href="/products" className={`${styles.categoryPill} ${styles.categoryPillActive}`}>
+                  <GridIcon /> همه محصولات
+                </Link>
+                {categories.slice(0, 6).map((category) => (
+                  <Link key={category.name} href={categoryHref(category.name)} className={styles.categoryPill}>
+                    <PackageIcon /> {category.name}
+                  </Link>
+                ))}
+              </nav>
+            </>
+          ) : (
+            <div className={styles.emptyCategories}>
+              <PackageIcon />
+              <div>
+                <strong>هنوز دسته‌ای با محصول منتشرشده وجود ندارد.</strong>
+                <span>با انتشار اولین محصول، دسته آن به‌صورت خودکار همین‌جا نمایش داده می‌شود.</span>
+              </div>
+            </div>
+          )}
         </section>
 
-        <section className={styles.popularSection} aria-labelledby="popular-title">
-          <div className={styles.sectionRow}>
-            <div>
-              <div className={styles.sectionTitleLine}>
-                <span className={styles.fireGlyph}>🔥</span>
-                <h2 id="popular-title">دسته‌های پرطرفدار</h2>
+        {mostActiveCategories.length > 0 ? (
+          <section className={styles.popularSection} aria-labelledby="active-categories-title">
+            <div className={styles.sectionRow}>
+              <div>
+                <div className={styles.sectionTitleLine}>
+                  <TrendIcon />
+                  <h2 id="active-categories-title">دسته‌های پرمحصول</h2>
+                </div>
+                <p>دسته‌هایی که در حال حاضر محصول‌های منتشرشده بیشتری دارند.</p>
               </div>
-              <p>دسته‌هایی که این روزها بیشتر دیده و دنبال می‌شوند.</p>
+              <Link href="/products" className={styles.textLink}>
+                مشاهده همه محصولات
+                <ArrowIcon />
+              </Link>
             </div>
-            <Link href="/products" className={styles.textLink}>
-              مشاهده همه دسته‌ها
-              <ArrowIcon />
-            </Link>
-          </div>
 
-          <div className={styles.popularGrid}>
-            {popularCategories.map((category) => {
-              const display = categoryDisplay(category.slug, category.title, category.description);
-              const count = counts.get(category.slug) ?? 0;
-              return (
+            <div className={styles.popularGrid}>
+              {mostActiveCategories.map((category) => (
                 <Link
-                  href={`/products?category=${category.slug}`}
-                  key={category.slug}
-                  className={`${styles.popularCard} ${styles[`popularCard_${display.accent}`]}`}
+                  href={categoryHref(category.name)}
+                  key={category.name}
+                  className={`${styles.popularCard} ${styles[`popularCard_${category.accent}`]}`}
                 >
                   <div className={styles.popularCopy}>
-                    <h3>{display.title}</h3>
-                    <p>{display.description}</p>
+                    <h3>{category.name}</h3>
+                    <p>{category.description}</p>
                     <span>
-                      <TrendIcon /> {count.toLocaleString("fa-IR")} محصول
+                      <PackageIcon /> {category.count.toLocaleString("fa-IR")} محصول
                     </span>
                   </div>
                   <div className={styles.popularImageWrap}>
                     <Image src={category.image} alt="" width={720} height={720} sizes="180px" />
                   </div>
                 </Link>
-              );
-            })}
-          </div>
-        </section>
+              ))}
+            </div>
+          </section>
+        ) : null}
 
         <section className={styles.latestSection} aria-labelledby="latest-title">
           <div className={styles.sectionRow}>
@@ -361,7 +453,7 @@ export default async function CategoriesPage() {
                 <ClockIcon />
                 <h2 id="latest-title">محصولات تازه در دسته‌ها</h2>
               </div>
-              <p>آخرین محصولاتی که به دسته‌های مختلف رواج اضافه شده‌اند.</p>
+              <p>آخرین محصول‌هایی که در رواج منتشر شده‌اند.</p>
             </div>
             <Link href="/products" className={styles.textLink}>
               مشاهده همه محصولات
@@ -377,7 +469,7 @@ export default async function CategoriesPage() {
                     <span className={styles.productCategory}>{product.category || "محصول"}</span>
                     <div className={styles.productLogo}>
                       <Image
-                        src={product.icon || product.cover || "/images/categories/apps.png"}
+                        src={product.icon || product.cover || "/images/categories/tools.png"}
                         alt=""
                         width={84}
                         height={84}
@@ -403,7 +495,7 @@ export default async function CategoriesPage() {
             </div>
           ) : (
             <div className={styles.emptyProducts}>
-              <SparkleIcon />
+              <PackageIcon />
               <div>
                 <strong>محصول تازه‌ای برای نمایش نیست.</strong>
                 <span>با انتشار محصولات جدید، این بخش به‌صورت خودکار پر می‌شود.</span>
