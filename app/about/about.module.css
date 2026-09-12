@@ -23,13 +23,22 @@
   backdrop-filter: none !important;
 }
 
+.page > section:first-of-type {
+  padding-top: 96px;
+}
+
+.page > section:first-of-type span[aria-hidden="true"] {
+  transform-origin: center;
+  animation: aboutBadgePulse 1.8s ease-in-out infinite;
+}
+
 .anchorSection {
   scroll-margin-top: 96px;
 }
 
 .firstContentSection {
-  margin-top: -10px;
-  padding-top: 16px;
+  margin-top: 0;
+  padding-top: 28px;
 }
 
 .heroVisual {
@@ -67,11 +76,6 @@
   width: 100%;
   height: auto;
   object-fit: contain;
-  animation: aboutFloat 6s ease-in-out infinite;
-  transform-origin: center;
-  backface-visibility: hidden;
-  transform: translateZ(0);
-  will-change: transform;
 }
 
 .reveal {
@@ -318,38 +322,51 @@
   bottom: -160px;
 }
 
-@keyframes aboutFloat {
+@keyframes aboutBadgePulse {
   0%,
   100% {
-    transform: translate3d(0, 0, 0) rotate(-0.4deg);
+    transform: scale(0.78);
   }
   50% {
-    transform: translate3d(0, -11px, 0) rotate(0.35deg);
+    transform: scale(1.22);
   }
 }
 
 @media (min-width: 640px) {
+  .page > section:first-of-type {
+    padding-top: 104px;
+  }
+
   .firstContentSection {
-    margin-top: -26px;
-    padding-top: 24px;
+    margin-top: 0;
+    padding-top: 36px;
   }
 }
 
 @media (min-width: 1024px) {
+  .page > section:first-of-type {
+    padding-top: 112px;
+  }
+
   .heroVisual::before {
     width: 68%;
     left: 16%;
   }
 
   .firstContentSection {
-    margin-top: -40px;
-    padding-top: 28px;
+    margin-top: 0;
+    padding-top: 44px;
   }
 }
 
 @media (min-width: 1280px) {
+  .page > section:first-of-type {
+    padding-top: 112px;
+  }
+
   .firstContentSection {
-    margin-top: -54px;
+    margin-top: 0;
+    padding-top: 48px;
   }
 }
 
@@ -372,7 +389,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .heroImage {
+  .page > section:first-of-type span[aria-hidden="true"] {
     animation: none;
   }
 
