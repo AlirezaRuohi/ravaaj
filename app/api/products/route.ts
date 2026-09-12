@@ -8,8 +8,23 @@ import { getActiveWorkspaceForUser } from "@/lib/workspaces/context";
 import { canManageWorkspaceContent } from "@/lib/workspaces/types";
 import { productMutationFailure } from "@/lib/products/mutation-errors";
 import { productSubmissionSchema } from "@/lib/products/submission-schema";
+import { resolveProductCategoryQuery } from "@/lib/product-categories";
 
 export const dynamic = "force-dynamic";
+
+function getCategoryFromSameOriginReferrer(request: Request) {
+  const referrer = request.headers.get("referer");
+  if (!referrer) return undefined;
+
+  try {
+    const requestUrl = new URL(request.url);
+    const referrerUrl = new URL(referrer);
+    if (requestUrl.origin !== referrerUrl.origin) return undefined;
+    return referrerUrl.searchParams.get("category")?.trim() || undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 export async function GET(request: Request) {
   return withApiErrors("app/api/products/route.ts:GET", "دریافت محصول", async () => {
@@ -17,7 +32,9 @@ export async function GET(request: Request) {
     const page = Math.max(1, Number(search.get("page")) || 1);
     const pageSize = Math.min(60, Math.max(1, Number(search.get("pageSize")) || 24));
     const query = search.get("q")?.trim() || undefined;
-    const category = search.get("category")?.trim() || undefined;
+    const explicitCategory = search.get("category")?.trim() || undefined;
+    const referrerCategory = explicitCategory ? undefined : getCategoryFromSameOriginReferrer(request);
+    const category = resolveProductCategoryQuery(explicitCategory ?? referrerCategory);
     const kindValue = search.get("kind");
     const kindGroup = kindValue === "website" || kindValue === "app" || kindValue === "digital" || kindValue === "physical" ? kindValue : undefined;
     const allowedStatus = new Set(["ready", "sale", "beta", "building"] as const);
@@ -31,7 +48,13 @@ export async function GET(request: Request) {
         products,
         pagination: { page, pageSize, total, totalPages: Math.max(1, Math.ceil(total / pageSize)), hasMore: page * pageSize < total },
       },
-      { headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" } },
+      {
+        headers: {
+          "Cache-Control": referrerCategory
+            ? "private, no-store"
+            : "public, s-maxage=60, stale-while-revalidate=300",
+        },
+      },
     );
   });
 }
