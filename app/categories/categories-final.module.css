@@ -163,6 +163,11 @@
   .finalPage :global(section[aria-labelledby="category-explorer-title"]) {
     scroll-margin-top: 96px;
   }
+
+  .finalPage :global(section[aria-labelledby="categories-hero-title"] [class*="heroCopy"]) {
+    align-self: start !important;
+    padding-top: 0 !important;
+  }
 }
 
 @media (max-width: 980px) {
