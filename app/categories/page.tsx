@@ -6,6 +6,7 @@ import RavajFooter from "@/components/layout/Footer";
 import RavajHeader from "@/components/layout/PublicHeader";
 import { dbListProducts, type ProductSummary } from "@/lib/data/products";
 import { prisma } from "@/lib/db/prisma";
+import { productCategories } from "@/lib/product-categories";
 import styles from "./categories.module.css";
 
 export const dynamic = "force-dynamic";
@@ -20,20 +21,22 @@ type CategoryAccent = "violet" | "amber" | "mint";
 
 type CategorySummary = {
   name: string;
+  query: string;
   count: number;
   image: string;
   description: string;
   accent: CategoryAccent;
 };
 
+type CategoryCount = {
+  name: string;
+  count: number;
+};
+
 type PublicProductsResponse = {
   products?: ProductSummary[];
   pagination?: {
-    page?: number;
-    pageSize?: number;
-    total?: number;
     totalPages?: number;
-    hasMore?: boolean;
   };
 };
 
@@ -123,7 +126,23 @@ function normalizeCategory(value: string) {
     .toLowerCase();
 }
 
-function categoryPresentation(name: string): Omit<CategorySummary, "name" | "count"> {
+function findCatalogCategory(value: string) {
+  const normalized = normalizeCategory(value);
+  return productCategories.find(
+    (category) => category.slug === normalized || normalizeCategory(category.title) === normalized,
+  );
+}
+
+function canonicalCategory(value: string) {
+  const catalogCategory = findCatalogCategory(value);
+  const name = catalogCategory?.title ?? value.trim();
+  return {
+    key: normalizeCategory(name),
+    name,
+  };
+}
+
+function categoryPresentation(name: string): Omit<CategorySummary, "name" | "query" | "count"> {
   const normalized = normalizeCategory(name);
 
   if (normalized.includes("فیزیک") || normalized.includes("سخت افزار") || normalized.includes("سخت‌افزار")) {
@@ -142,31 +161,16 @@ function categoryPresentation(name: string): Omit<CategorySummary, "name" | "cou
     };
   }
 
-  if (normalized.includes("اپ") || normalized.includes("موبایل")) {
-    return {
-      image: "/images/categories/apps.png",
-      description: "اپلیکیشن‌ها و محصول‌هایی که روی موبایل همراهت هستند.",
-      accent: "mint",
-    };
-  }
-
   if (
-    normalized.includes("ابزار") ||
-    normalized.includes("دیجیتال") ||
-    normalized.includes("توسعه") ||
-    normalized.includes("هوش مصنوعی")
+    normalized.includes("اپ") ||
+    normalized.includes("موبایل") ||
+    normalized.includes("طراحی") ||
+    normalized.includes("بهره وری") ||
+    normalized.includes("بهره‌وری")
   ) {
     return {
-      image: "/images/categories/tools.png",
-      description: "ابزارهای دیجیتال برای انجام سریع‌تر و ساده‌تر کارها.",
-      accent: "violet",
-    };
-  }
-
-  if (normalized.includes("مالی") || normalized.includes("فین")) {
-    return {
       image: "/images/categories/apps.png",
-      description: "محصول‌ها و سرویس‌های مالی برای مدیریت بهتر کارها.",
+      description: `محصول‌های مرتبط با ${name} را یک‌جا ببین.`,
       accent: "mint",
     };
   }
@@ -184,33 +188,72 @@ function categoryPresentation(name: string): Omit<CategorySummary, "name" | "cou
     };
   }
 
-  if (normalized.includes("طراحی") || normalized.includes("خلاق")) {
+  if (normalized.includes("مالی") || normalized.includes("فین")) {
     return {
-      image: "/images/categories/apps.png",
-      description: `محصول‌های مرتبط با ${name} را یک‌جا ببین.`,
-      accent: "violet",
+      image: "/images/categories/physical.png",
+      description: "محصول‌ها و سرویس‌های مالی برای مدیریت بهتر کارها.",
+      accent: "mint",
     };
   }
 
   return {
     image: "/images/categories/tools.png",
-    description: `محصول‌های مرتبط با ${name} را یک‌جا ببین.`,
+    description: "ابزارهای دیجیتال برای انجام سریع‌تر و ساده‌تر کارها.",
     accent: "violet",
   };
 }
 
-function categoriesFromProducts(products: ProductSummary[]): CategorySummary[] {
-  const counts = new Map<string, number>();
+function addCount(counts: Map<string, CategoryCount>, rawName: string, amount = 1) {
+  const name = rawName.trim();
+  if (!name) return;
+
+  const canonical = canonicalCategory(name);
+  const current = counts.get(canonical.key);
+  counts.set(canonical.key, {
+    name: current?.name ?? canonical.name,
+    count: (current?.count ?? 0) + amount,
+  });
+}
+
+function buildCategories(counts: Map<string, CategoryCount>): CategorySummary[] {
+  const catalogKeys = new Set(productCategories.map((category) => normalizeCategory(category.title)));
+
+  const catalog = productCategories.map((category, index) => {
+    const key = normalizeCategory(category.title);
+    const live = counts.get(key);
+    return {
+      name: category.title,
+      query: category.slug,
+      count: live?.count ?? 0,
+      image: category.image,
+      description: category.description,
+      accent: (index % 3 === 1 ? "amber" : index % 3 === 2 ? "mint" : "violet") as CategoryAccent,
+    };
+  });
+
+  const extras = Array.from(counts.entries())
+    .filter(([key]) => !catalogKeys.has(key))
+    .map(([, value]) => ({
+      name: value.name,
+      query: value.name,
+      count: value.count,
+      ...categoryPresentation(value.name),
+    }))
+    .sort((left, right) => right.count - left.count || left.name.localeCompare(right.name, "fa"));
+
+  return [...catalog, ...extras];
+}
+
+function countsFromProducts(products: ProductSummary[]) {
+  const counts = new Map<string, CategoryCount>();
 
   for (const product of products) {
     const name = product.category?.trim();
     if (!name) continue;
-    counts.set(name, (counts.get(name) ?? 0) + 1);
+    addCount(counts, name);
   }
 
-  return Array.from(counts.entries())
-    .map(([name, count]) => ({ name, count, ...categoryPresentation(name) }))
-    .sort((left, right) => right.count - left.count || left.name.localeCompare(right.name, "fa"));
+  return counts;
 }
 
 async function fetchPublicProducts(): Promise<ProductSummary[]> {
@@ -249,31 +292,31 @@ async function fetchPublicProducts(): Promise<ProductSummary[]> {
   }
 }
 
-async function getDatabaseCategories(): Promise<CategorySummary[]> {
+async function getDatabaseCounts() {
   const rows = await prisma.product.groupBy({
     by: ["category"],
     where: { status: { in: PUBLIC_PRODUCT_STATUSES } },
     _count: { _all: true },
   });
 
-  return rows
-    .map((row) => {
-      const name = row.category?.trim() ?? "";
-      if (!name) return null;
-      return { name, count: row._count._all, ...categoryPresentation(name) } satisfies CategorySummary;
-    })
-    .filter((category): category is CategorySummary => category !== null)
-    .sort((left, right) => right.count - left.count || left.name.localeCompare(right.name, "fa"));
+  const counts = new Map<string, CategoryCount>();
+  for (const row of rows) {
+    const name = row.category?.trim() ?? "";
+    if (!name) continue;
+    addCount(counts, name, row._count._all);
+  }
+
+  return counts;
 }
 
 async function getCategoryHubData() {
   if (process.env.DATABASE_URL) {
     try {
-      const [categories, newestProducts] = await Promise.all([
-        getDatabaseCategories(),
+      const [counts, newestProducts] = await Promise.all([
+        getDatabaseCounts(),
         dbListProducts({ page: 1, pageSize: 4, sort: "newest" }),
       ]);
-      return { categories, newestProducts };
+      return { categories: buildCategories(counts), newestProducts };
     } catch (error) {
       console.error("[categories:page] database read failed; using public feed", error);
     }
@@ -281,28 +324,31 @@ async function getCategoryHubData() {
 
   const products = await fetchPublicProducts();
   return {
-    categories: categoriesFromProducts(products),
+    categories: buildCategories(countsFromProducts(products)),
     newestProducts: products.slice(0, 4),
   };
 }
 
-function categoryHref(name: string) {
+function categoryHref(query: string) {
   return {
     pathname: "/products",
-    query: { category: name },
+    query: { category: query },
   } as const;
 }
 
 export default async function CategoriesPage() {
   const { categories, newestProducts } = await getCategoryHubData();
-  const highlightedCategories = categories.slice(0, 3);
+  const highlightedCategories = categories
+    .filter((category) => category.count > 0)
+    .sort((left, right) => right.count - left.count || left.name.localeCompare(right.name, "fa"))
+    .slice(0, 3);
 
   return (
     <>
       <RavajHeader />
-      <main dir="rtl" className={styles.page}>
-        <section className={styles.hero} aria-labelledby="categories-hero-title">
-          <div className={styles.heroCopy}>
+      <main dir="rtl" className={styles.page} style={{ direction: "rtl", textAlign: "right" }}>
+        <section dir="rtl" className={styles.hero} aria-labelledby="categories-hero-title">
+          <div dir="rtl" className={styles.heroCopy}>
             <div className={styles.heroBadge}>
               <GridIcon />
               <span>دسته‌بندی‌ها</span>
@@ -310,7 +356,7 @@ export default async function CategoriesPage() {
             <h1 id="categories-hero-title">محصول موردنظرت را راحت‌تر پیدا کن</h1>
             <p>محصول‌های رواج را بر اساس موضوع ببین و سریع‌تر به گزینه‌هایی برس که به کارت می‌آیند.</p>
 
-            <div className={styles.heroBenefits}>
+            <div dir="rtl" className={styles.heroBenefits}>
               <div className={styles.benefitCard}>
                 <GridIcon />
                 <div>
@@ -322,14 +368,14 @@ export default async function CategoriesPage() {
                 <PackageIcon />
                 <div>
                   <strong>محصول‌های واقعی</strong>
-                  <span>هر دسته به محصولات منتشرشده وصل است</span>
+                  <span>تعداد هر دسته از داده واقعی رواج می‌آید</span>
                 </div>
               </div>
               <div className={styles.benefitCard}>
                 <TargetIcon />
                 <div>
                   <strong>دسترسی سریع‌تر</strong>
-                  <span>با یک انتخاب به گزینه‌های مرتبط برس</span>
+                  <span>دسته‌های بدون محصول هم قابل مشاهده‌اند</span>
                 </div>
               </div>
             </div>
@@ -347,76 +393,64 @@ export default async function CategoriesPage() {
           </div>
         </section>
 
-        <section className={styles.categoriesSection} aria-labelledby="categories-title">
-          <div className={styles.sectionHeading}>
+        <section dir="rtl" className={styles.categoriesSection} aria-labelledby="categories-title">
+          <div dir="rtl" className={styles.sectionHeading}>
             <div className={styles.sectionTitleLine}>
               <GridIcon />
               <h2 id="categories-title">دسته‌بندی‌های رواج</h2>
             </div>
-            <p>از بین دسته‌ها انتخاب کن و محصول‌های مرتبط را یک‌جا ببین.</p>
+            <p>همه دسته‌ها را ببین؛ حتی دسته‌هایی که هنوز محصولی در آن‌ها منتشر نشده است.</p>
           </div>
 
-          {categories.length > 0 ? (
-            <>
-              <div className={styles.categoryGrid}>
-                {categories.map((category) => (
-                  <Link
-                    key={category.name}
-                    href={categoryHref(category.name)}
-                    className={styles.categoryCard}
-                    aria-label={`مشاهده محصولات دسته ${category.name}`}
-                  >
-                    <div className={styles.categoryMedia}>
-                      <Image
-                        src={category.image}
-                        alt=""
-                        width={720}
-                        height={720}
-                        sizes="(max-width: 640px) 116px, (max-width: 1024px) 38vw, 230px"
-                      />
-                    </div>
-                    <div className={styles.categoryContent}>
-                      <h3>{category.name}</h3>
-                      <p>{category.description}</p>
-                      <div className={styles.categoryMeta}>
-                        <span className={styles.productCount}>
-                          <PackageIcon />
-                          {category.count.toLocaleString("fa-IR")} محصول
-                        </span>
-                        <span className={styles.categoryArrow} aria-hidden="true">
-                          <ArrowIcon />
-                        </span>
-                      </div>
-                    </div>
-                  </Link>
-                ))}
-              </div>
+          <div dir="rtl" className={styles.categoryGrid}>
+            {categories.map((category) => (
+              <Link
+                key={category.name}
+                href={categoryHref(category.query)}
+                className={styles.categoryCard}
+                aria-label={`مشاهده محصولات دسته ${category.name}`}
+              >
+                <div className={styles.categoryMedia}>
+                  <Image
+                    src={category.image}
+                    alt=""
+                    width={720}
+                    height={720}
+                    sizes="(max-width: 640px) 116px, (max-width: 1024px) 38vw, 230px"
+                  />
+                </div>
+                <div dir="rtl" className={styles.categoryContent}>
+                  <h3>{category.name}</h3>
+                  <p>{category.description}</p>
+                  <div className={styles.categoryMeta}>
+                    <span className={styles.productCount}>
+                      <PackageIcon />
+                      {category.count.toLocaleString("fa-IR")} محصول
+                    </span>
+                    <span className={styles.categoryArrow} aria-hidden="true">
+                      <ArrowIcon />
+                    </span>
+                  </div>
+                </div>
+              </Link>
+            ))}
+          </div>
 
-              <nav className={styles.categoryPills} aria-label="میانبر دسته‌های محصولات">
-                <Link href="/products" className={`${styles.categoryPill} ${styles.categoryPillActive}`}>
-                  <GridIcon /> همه محصولات
-                </Link>
-                {categories.slice(0, 6).map((category) => (
-                  <Link key={category.name} href={categoryHref(category.name)} className={styles.categoryPill}>
-                    <PackageIcon /> {category.name}
-                  </Link>
-                ))}
-              </nav>
-            </>
-          ) : (
-            <div className={styles.emptyState}>
-              <PackageIcon />
-              <div>
-                <strong>فعلاً محصولی برای دسته‌بندی نمایش داده نمی‌شود.</strong>
-                <span>به‌محض انتشار محصول جدید، دسته آن همین‌جا اضافه می‌شود.</span>
-              </div>
-            </div>
-          )}
+          <nav dir="rtl" className={styles.categoryPills} aria-label="میانبر دسته‌های محصولات">
+            <Link href="/products" className={`${styles.categoryPill} ${styles.categoryPillActive}`}>
+              <GridIcon /> همه محصولات
+            </Link>
+            {categories.map((category) => (
+              <Link key={category.name} href={categoryHref(category.query)} className={styles.categoryPill}>
+                <PackageIcon /> {category.name}
+              </Link>
+            ))}
+          </nav>
         </section>
 
         {highlightedCategories.length > 0 ? (
-          <section className={styles.highlightSection} aria-labelledby="highlight-title">
-            <div className={styles.sectionRow}>
+          <section dir="rtl" className={styles.highlightSection} aria-labelledby="highlight-title">
+            <div dir="rtl" className={styles.sectionRow}>
               <div>
                 <div className={styles.sectionTitleLine}>
                   <TrendIcon />
@@ -430,14 +464,14 @@ export default async function CategoriesPage() {
               </Link>
             </div>
 
-            <div className={styles.highlightGrid}>
+            <div dir="rtl" className={styles.highlightGrid}>
               {highlightedCategories.map((category) => (
                 <Link
-                  href={categoryHref(category.name)}
+                  href={categoryHref(category.query)}
                   key={category.name}
                   className={`${styles.highlightCard} ${styles[`highlightCard_${category.accent}`]}`}
                 >
-                  <div className={styles.highlightCopy}>
+                  <div dir="rtl" className={styles.highlightCopy}>
                     <h3>{category.name}</h3>
                     <p>{category.description}</p>
                     <span>
@@ -453,8 +487,8 @@ export default async function CategoriesPage() {
           </section>
         ) : null}
 
-        <section className={styles.latestSection} aria-labelledby="latest-title">
-          <div className={styles.sectionRow}>
+        <section dir="rtl" className={styles.latestSection} aria-labelledby="latest-title">
+          <div dir="rtl" className={styles.sectionRow}>
             <div>
               <div className={styles.sectionTitleLine}>
                 <ClockIcon />
@@ -469,7 +503,7 @@ export default async function CategoriesPage() {
           </div>
 
           {newestProducts.length > 0 ? (
-            <div className={styles.productGrid}>
+            <div dir="rtl" className={styles.productGrid}>
               {newestProducts.map((product) => (
                 <Link href={`/products/${product.slug}`} key={product.slug} className={styles.productCard}>
                   <div className={styles.productTopRow}>
