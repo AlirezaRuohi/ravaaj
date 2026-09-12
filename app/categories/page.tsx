@@ -13,8 +13,7 @@ export const runtime = "nodejs";
 
 export const metadata: Metadata = {
   title: "دسته‌بندی محصولات | رواج",
-  description:
-    "محصول‌های منتشرشده در رواج را بر اساس دسته‌های واقعی مرور کن و سریع‌تر به گزینه‌های مرتبط برس.",
+  description: "محصول‌های رواج را بر اساس موضوع ببین و سریع‌تر به گزینه‌های مرتبط برس.",
 };
 
 type CategoryAccent = "violet" | "amber" | "mint";
@@ -27,10 +26,19 @@ type CategorySummary = {
   accent: CategoryAccent;
 };
 
-const PUBLIC_PRODUCT_STATUSES: ReviewStatus[] = [
-  ReviewStatus.approved,
-  ReviewStatus.published,
-];
+type PublicProductsResponse = {
+  products?: ProductSummary[];
+  pagination?: {
+    page?: number;
+    pageSize?: number;
+    total?: number;
+    totalPages?: number;
+    hasMore?: boolean;
+  };
+};
+
+const PUBLIC_PRODUCT_STATUSES: ReviewStatus[] = [ReviewStatus.approved, ReviewStatus.published];
+const PUBLIC_PRODUCTS_ENDPOINT = "https://rawag.ir/api/products";
 
 function ArrowIcon() {
   return (
@@ -121,7 +129,7 @@ function categoryPresentation(name: string): Omit<CategorySummary, "name" | "cou
   if (normalized.includes("فیزیک") || normalized.includes("سخت افزار") || normalized.includes("سخت‌افزار")) {
     return {
       image: "/images/categories/physical.png",
-      description: "محصول‌های فیزیکی منتشرشده در رواج",
+      description: "کالاها و محصول‌های فیزیکی را یک‌جا ببین.",
       accent: "amber",
     };
   }
@@ -129,7 +137,7 @@ function categoryPresentation(name: string): Omit<CategorySummary, "name" | "cou
   if (normalized.includes("وب") || normalized.includes("saas") || normalized.includes("سرویس")) {
     return {
       image: "/images/categories/websites.png",
-      description: "وب‌سایت‌ها و سرویس‌های آنلاین این دسته",
+      description: "وب‌سایت‌ها و سرویس‌های آنلاین برای کار و کسب‌وکار.",
       accent: "violet",
     };
   }
@@ -137,7 +145,7 @@ function categoryPresentation(name: string): Omit<CategorySummary, "name" | "cou
   if (normalized.includes("اپ") || normalized.includes("موبایل")) {
     return {
       image: "/images/categories/apps.png",
-      description: "اپلیکیشن‌ها و محصول‌های موبایلی این دسته",
+      description: "اپلیکیشن‌ها و محصول‌هایی که روی موبایل همراهت هستند.",
       accent: "mint",
     };
   }
@@ -150,15 +158,15 @@ function categoryPresentation(name: string): Omit<CategorySummary, "name" | "cou
   ) {
     return {
       image: "/images/categories/tools.png",
-      description: "ابزارها و محصول‌های دیجیتال این دسته",
+      description: "ابزارهای دیجیتال برای انجام سریع‌تر و ساده‌تر کارها.",
       accent: "violet",
     };
   }
 
   if (normalized.includes("مالی") || normalized.includes("فین")) {
     return {
-      image: "/images/categories/physical.png",
-      description: "محصول‌ها و سرویس‌های مالی این دسته",
+      image: "/images/categories/apps.png",
+      description: "محصول‌ها و سرویس‌های مالی برای مدیریت بهتر کارها.",
       accent: "mint",
     };
   }
@@ -171,7 +179,7 @@ function categoryPresentation(name: string): Omit<CategorySummary, "name" | "cou
   ) {
     return {
       image: "/images/categories/articles.png",
-      description: `محصول‌های منتشرشده در دسته ${name}`,
+      description: `محصول‌های مرتبط با ${name} را یک‌جا ببین.`,
       accent: "amber",
     };
   }
@@ -179,52 +187,103 @@ function categoryPresentation(name: string): Omit<CategorySummary, "name" | "cou
   if (normalized.includes("طراحی") || normalized.includes("خلاق")) {
     return {
       image: "/images/categories/apps.png",
-      description: `محصول‌های منتشرشده در دسته ${name}`,
+      description: `محصول‌های مرتبط با ${name} را یک‌جا ببین.`,
       accent: "violet",
     };
   }
 
   return {
     image: "/images/categories/tools.png",
-    description: `محصول‌های منتشرشده در دسته ${name}`,
+    description: `محصول‌های مرتبط با ${name} را یک‌جا ببین.`,
     accent: "violet",
   };
 }
 
-async function getPublishedCategories(): Promise<CategorySummary[]> {
-  try {
-    const rows = await prisma.product.groupBy({
-      by: ["category"],
-      where: { status: { in: PUBLIC_PRODUCT_STATUSES } },
-      _count: { _all: true },
-    });
+function categoriesFromProducts(products: ProductSummary[]): CategorySummary[] {
+  const counts = new Map<string, number>();
 
-    return rows
-      .map((row) => {
-        const name = row.category?.trim() ?? "";
-        if (!name) return null;
-        const presentation = categoryPresentation(name);
-        return {
-          name,
-          count: row._count._all,
-          ...presentation,
-        } satisfies CategorySummary;
-      })
-      .filter((category): category is CategorySummary => category !== null)
-      .sort((left, right) => right.count - left.count || left.name.localeCompare(right.name, "fa"));
+  for (const product of products) {
+    const name = product.category?.trim();
+    if (!name) continue;
+    counts.set(name, (counts.get(name) ?? 0) + 1);
+  }
+
+  return Array.from(counts.entries())
+    .map(([name, count]) => ({ name, count, ...categoryPresentation(name) }))
+    .sort((left, right) => right.count - left.count || left.name.localeCompare(right.name, "fa"));
+}
+
+async function fetchPublicProducts(): Promise<ProductSummary[]> {
+  try {
+    const firstResponse = await fetch(`${PUBLIC_PRODUCTS_ENDPOINT}?page=1&pageSize=60&sort=newest`, {
+      cache: "no-store",
+      headers: { Accept: "application/json" },
+    });
+    if (!firstResponse.ok) return [];
+
+    const firstPayload = (await firstResponse.json()) as PublicProductsResponse;
+    const firstProducts = Array.isArray(firstPayload.products) ? firstPayload.products : [];
+    const totalPages = Math.min(Math.max(firstPayload.pagination?.totalPages ?? 1, 1), 10);
+    if (totalPages === 1) return firstProducts;
+
+    const remaining = await Promise.all(
+      Array.from({ length: totalPages - 1 }, (_, index) => index + 2).map(async (page) => {
+        try {
+          const response = await fetch(`${PUBLIC_PRODUCTS_ENDPOINT}?page=${page}&pageSize=60&sort=newest`, {
+            cache: "no-store",
+            headers: { Accept: "application/json" },
+          });
+          if (!response.ok) return [] as ProductSummary[];
+          const payload = (await response.json()) as PublicProductsResponse;
+          return Array.isArray(payload.products) ? payload.products : [];
+        } catch {
+          return [] as ProductSummary[];
+        }
+      }),
+    );
+
+    return [...firstProducts, ...remaining.flat()];
   } catch (error) {
-    console.error("[categories:page] category aggregation failed", error);
+    console.error("[categories:page] public product feed failed", error);
     return [];
   }
 }
 
-async function getNewestProducts(): Promise<ProductSummary[]> {
-  try {
-    return await dbListProducts({ page: 1, pageSize: 4, sort: "newest" });
-  } catch (error) {
-    console.error("[categories:page] newest products failed", error);
-    return [];
+async function getDatabaseCategories(): Promise<CategorySummary[]> {
+  const rows = await prisma.product.groupBy({
+    by: ["category"],
+    where: { status: { in: PUBLIC_PRODUCT_STATUSES } },
+    _count: { _all: true },
+  });
+
+  return rows
+    .map((row) => {
+      const name = row.category?.trim() ?? "";
+      if (!name) return null;
+      return { name, count: row._count._all, ...categoryPresentation(name) } satisfies CategorySummary;
+    })
+    .filter((category): category is CategorySummary => category !== null)
+    .sort((left, right) => right.count - left.count || left.name.localeCompare(right.name, "fa"));
+}
+
+async function getCategoryHubData() {
+  if (process.env.DATABASE_URL) {
+    try {
+      const [categories, newestProducts] = await Promise.all([
+        getDatabaseCategories(),
+        dbListProducts({ page: 1, pageSize: 4, sort: "newest" }),
+      ]);
+      return { categories, newestProducts };
+    } catch (error) {
+      console.error("[categories:page] database read failed; using public feed", error);
+    }
   }
+
+  const products = await fetchPublicProducts();
+  return {
+    categories: categoriesFromProducts(products),
+    newestProducts: products.slice(0, 4),
+  };
 }
 
 function categoryHref(name: string) {
@@ -235,118 +294,66 @@ function categoryHref(name: string) {
 }
 
 export default async function CategoriesPage() {
-  const [categories, newestProducts] = await Promise.all([
-    getPublishedCategories(),
-    getNewestProducts(),
-  ]);
-  const mostActiveCategories = categories.slice(0, 3);
+  const { categories, newestProducts } = await getCategoryHubData();
+  const highlightedCategories = categories.slice(0, 3);
 
   return (
     <>
       <RavajHeader />
       <main dir="rtl" className={styles.page}>
-        <section className={styles.hero}>
+        <section className={styles.hero} aria-labelledby="categories-hero-title">
           <div className={styles.heroCopy}>
             <div className={styles.heroBadge}>
               <GridIcon />
-              <span>دسته‌بندی محصولات</span>
+              <span>دسته‌بندی‌ها</span>
             </div>
-            <h1>محصول‌ها را از مسیر درست پیدا کن</h1>
-            <p>
-              این صفحه مستقیماً از دسته‌های محصول‌های منتشرشده در رواج ساخته می‌شود؛
-              هر دسته را که انتخاب کنی، همان محصولات واقعی را در صفحه محصولات می‌بینی.
-            </p>
+            <h1 id="categories-hero-title">محصول موردنظرت را راحت‌تر پیدا کن</h1>
+            <p>محصول‌های رواج را بر اساس موضوع ببین و سریع‌تر به گزینه‌هایی برس که به کارت می‌آیند.</p>
 
             <div className={styles.heroBenefits}>
               <div className={styles.benefitCard}>
-                <TargetIcon />
+                <GridIcon />
                 <div>
-                  <strong>دسته‌های واقعی</strong>
-                  <span>برگرفته از محصولات منتشرشده</span>
+                  <strong>دسته‌بندی مشخص</strong>
+                  <span>محصول‌ها بر اساس موضوع مرتب شده‌اند</span>
                 </div>
               </div>
               <div className={styles.benefitCard}>
                 <PackageIcon />
                 <div>
-                  <strong>مستقیم به محصول</strong>
-                  <span>بدون مسیر و فیلتر ساختگی</span>
+                  <strong>محصول‌های واقعی</strong>
+                  <span>هر دسته به محصولات منتشرشده وصل است</span>
                 </div>
               </div>
               <div className={styles.benefitCard}>
-                <GridIcon />
+                <TargetIcon />
                 <div>
-                  <strong>مرور ساده‌تر</strong>
-                  <span>چیدمان مناسب محتوای فارسی</span>
+                  <strong>دسترسی سریع‌تر</strong>
+                  <span>با یک انتخاب به گزینه‌های مرتبط برس</span>
                 </div>
               </div>
             </div>
           </div>
 
-          <div className={styles.heroVisual} aria-hidden="true">
-            <div className={styles.orbit} />
-            <div className={`${styles.orbit} ${styles.orbitTwo}`} />
-            <div className={styles.heroCenter}>
-              <Image
-                src="/icons/ravaj.svg"
-                alt=""
-                width={420}
-                height={420}
-                priority
-                sizes="(max-width: 820px) 45vw, 320px"
-              />
-            </div>
-            <div className={`${styles.heroSatellite} ${styles.heroSatellitePrimary}`}>
-              <Image
-                src="/images/categories/physical.png"
-                alt=""
-                width={720}
-                height={720}
-                priority
-                sizes="160px"
-              />
-            </div>
-            <div className={`${styles.heroSatellite} ${styles.heroSatelliteWeb}`}>
-              <Image
-                src="/images/categories/websites.png"
-                alt=""
-                width={720}
-                height={720}
-                priority
-                sizes="160px"
-              />
-            </div>
-            <div className={`${styles.heroSatellite} ${styles.heroSatelliteTools}`}>
-              <Image
-                src="/images/categories/tools.png"
-                alt=""
-                width={720}
-                height={720}
-                priority
-                sizes="160px"
-              />
-            </div>
-            <div className={`${styles.heroSatellite} ${styles.heroSatelliteApps}`}>
-              <Image
-                src="/images/categories/apps.png"
-                alt=""
-                width={720}
-                height={720}
-                priority
-                sizes="160px"
-              />
-            </div>
-            <span className={`${styles.heroOrb} ${styles.heroOrbOne}`} />
-            <span className={`${styles.heroOrb} ${styles.heroOrbTwo}`} />
-            <span className={`${styles.heroOrb} ${styles.heroOrbThree}`} />
+          <div className={styles.heroVisual}>
+            <Image
+              src="/images/banner/categories-hero.webp"
+              alt="تصویر دسته‌بندی محصولات رواج"
+              width={1234}
+              height={1017}
+              priority
+              sizes="(max-width: 820px) 92vw, 46vw"
+            />
           </div>
         </section>
 
         <section className={styles.categoriesSection} aria-labelledby="categories-title">
-          <div className={styles.sectionHeadingCompact}>
-            <div>
-              <span className={styles.sectionLabel}>بر اساس محصولات منتشرشده</span>
+          <div className={styles.sectionHeading}>
+            <div className={styles.sectionTitleLine}>
+              <GridIcon />
               <h2 id="categories-title">دسته‌بندی‌های رواج</h2>
             </div>
+            <p>از بین دسته‌ها انتخاب کن و محصول‌های مرتبط را یک‌جا ببین.</p>
           </div>
 
           {categories.length > 0 ? (
@@ -365,7 +372,7 @@ export default async function CategoriesPage() {
                         alt=""
                         width={720}
                         height={720}
-                        sizes="(max-width: 640px) 88vw, (max-width: 1024px) 42vw, 260px"
+                        sizes="(max-width: 640px) 116px, (max-width: 1024px) 38vw, 230px"
                       />
                     </div>
                     <div className={styles.categoryContent}>
@@ -397,48 +404,48 @@ export default async function CategoriesPage() {
               </nav>
             </>
           ) : (
-            <div className={styles.emptyCategories}>
+            <div className={styles.emptyState}>
               <PackageIcon />
               <div>
-                <strong>هنوز دسته‌ای با محصول منتشرشده وجود ندارد.</strong>
-                <span>با انتشار اولین محصول، دسته آن به‌صورت خودکار همین‌جا نمایش داده می‌شود.</span>
+                <strong>فعلاً محصولی برای دسته‌بندی نمایش داده نمی‌شود.</strong>
+                <span>به‌محض انتشار محصول جدید، دسته آن همین‌جا اضافه می‌شود.</span>
               </div>
             </div>
           )}
         </section>
 
-        {mostActiveCategories.length > 0 ? (
-          <section className={styles.popularSection} aria-labelledby="active-categories-title">
+        {highlightedCategories.length > 0 ? (
+          <section className={styles.highlightSection} aria-labelledby="highlight-title">
             <div className={styles.sectionRow}>
               <div>
                 <div className={styles.sectionTitleLine}>
                   <TrendIcon />
-                  <h2 id="active-categories-title">دسته‌های پرمحصول</h2>
+                  <h2 id="highlight-title">دسته‌هایی با انتخاب بیشتر</h2>
                 </div>
-                <p>دسته‌هایی که در حال حاضر محصول‌های منتشرشده بیشتری دارند.</p>
+                <p>دسته‌هایی که در حال حاضر محصول‌های بیشتری برای دیدن دارند.</p>
               </div>
               <Link href="/products" className={styles.textLink}>
-                مشاهده همه محصولات
+                همه محصولات
                 <ArrowIcon />
               </Link>
             </div>
 
-            <div className={styles.popularGrid}>
-              {mostActiveCategories.map((category) => (
+            <div className={styles.highlightGrid}>
+              {highlightedCategories.map((category) => (
                 <Link
                   href={categoryHref(category.name)}
                   key={category.name}
-                  className={`${styles.popularCard} ${styles[`popularCard_${category.accent}`]}`}
+                  className={`${styles.highlightCard} ${styles[`highlightCard_${category.accent}`]}`}
                 >
-                  <div className={styles.popularCopy}>
+                  <div className={styles.highlightCopy}>
                     <h3>{category.name}</h3>
                     <p>{category.description}</p>
                     <span>
                       <PackageIcon /> {category.count.toLocaleString("fa-IR")} محصول
                     </span>
                   </div>
-                  <div className={styles.popularImageWrap}>
-                    <Image src={category.image} alt="" width={720} height={720} sizes="180px" />
+                  <div className={styles.highlightImage}>
+                    <Image src={category.image} alt="" width={720} height={720} sizes="150px" />
                   </div>
                 </Link>
               ))}
@@ -451,12 +458,12 @@ export default async function CategoriesPage() {
             <div>
               <div className={styles.sectionTitleLine}>
                 <ClockIcon />
-                <h2 id="latest-title">محصولات تازه در دسته‌ها</h2>
+                <h2 id="latest-title">تازه‌ترین محصولات</h2>
               </div>
-              <p>آخرین محصول‌هایی که در رواج منتشر شده‌اند.</p>
+              <p>آخرین محصول‌هایی که به رواج اضافه شده‌اند.</p>
             </div>
             <Link href="/products" className={styles.textLink}>
-              مشاهده همه محصولات
+              مشاهده همه
               <ArrowIcon />
             </Link>
           </div>
@@ -470,15 +477,15 @@ export default async function CategoriesPage() {
                     <div className={styles.productLogo}>
                       <Image
                         src={product.icon || product.cover || "/images/categories/tools.png"}
-                        alt=""
+                        alt={`لوگوی ${product.name}`}
                         width={84}
                         height={84}
-                        sizes="56px"
+                        sizes="58px"
                       />
                     </div>
                   </div>
                   <h3>{product.name}</h3>
-                  <p>{product.tagline || product.description}</p>
+                  <p>{product.tagline || product.shortDescription || product.description}</p>
                   <div className={styles.productStats}>
                     <span>
                       <HeartIcon /> {product.supportCount.toLocaleString("fa-IR")}
@@ -494,11 +501,11 @@ export default async function CategoriesPage() {
               ))}
             </div>
           ) : (
-            <div className={styles.emptyProducts}>
+            <div className={styles.emptyState}>
               <PackageIcon />
               <div>
-                <strong>محصول تازه‌ای برای نمایش نیست.</strong>
-                <span>با انتشار محصولات جدید، این بخش به‌صورت خودکار پر می‌شود.</span>
+                <strong>فعلاً محصول تازه‌ای برای نمایش نیست.</strong>
+                <span>با انتشار محصول جدید، این بخش خودکار به‌روز می‌شود.</span>
               </div>
             </div>
           )}
