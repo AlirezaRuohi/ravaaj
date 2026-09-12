@@ -22,34 +22,6 @@ function GridIcon() {
   );
 }
 
-function LayersIcon() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path d="m12 3 8 4-8 4-8-4 8-4Z" />
-      <path d="m4 12 8 4 8-4" />
-      <path d="m4 17 8 4 8-4" />
-    </svg>
-  );
-}
-
-function TargetIcon() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <circle cx="12" cy="12" r="8" />
-      <circle cx="12" cy="12" r="3" />
-      <path d="M15 9l5-5M16.5 4H20v3.5" />
-    </svg>
-  );
-}
-
-function BoltIcon() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M13 2 5 13h6l-1 9 9-12h-6V2Z" />
-    </svg>
-  );
-}
-
 export default function CategoriesPage() {
   return (
     <>
@@ -67,41 +39,14 @@ export default function CategoriesPage() {
           <div dir="rtl" className={`${styles.heroCopy} ${polish.heroCopy}`}>
             <div className={styles.heroBadge}>
               <GridIcon />
-              <span>کشف سریع در رواج</span>
+              <span>دسته‌بندی‌های رواج</span>
             </div>
 
-            <h1 id="categories-hero-title">
-              <span className={polish.heroTitleAccent}>محصول، نیاز یا همراهی</span>
-              <span className={polish.heroTitleLine}>را بر اساس موضوع پیدا کن</span>
-            </h1>
+            <h1 id="categories-hero-title">محصول، نیاز یا همراهی را بر اساس موضوع پیدا کن</h1>
 
             <p className={polish.heroLead}>
-              نوع محتوا را انتخاب کن، یک موضوع را بزن و نتیجه‌های مرتبط را همان‌جا ببین.
+              نوع محتوا و موضوع را انتخاب کن تا نتیجه‌های مرتبط را مستقیم در همین صفحه ببینی.
             </p>
-
-            <div dir="rtl" className={`${styles.heroBenefits} ${polish.heroBenefits}`}>
-              <div className={`${styles.benefitCard} ${polish.benefitCard}`}>
-                <LayersIcon />
-                <div>
-                  <strong>همه‌چیز یک‌جا</strong>
-                  <span>محصول، نیاز و همراهی در یک مسیر</span>
-                </div>
-              </div>
-              <div className={`${styles.benefitCard} ${polish.benefitCard}`}>
-                <TargetIcon />
-                <div>
-                  <strong>دسته‌بندی روشن</strong>
-                  <span>از موضوع به نتیجه برس، بدون پراکندگی</span>
-                </div>
-              </div>
-              <div className={`${styles.benefitCard} ${polish.benefitCard}`}>
-                <BoltIcon />
-                <div>
-                  <strong>بارگذاری هوشمند</strong>
-                  <span>فقط داده‌ای که لازم داری دریافت می‌شود</span>
-                </div>
-              </div>
-            </div>
           </div>
 
           <div className={`${styles.heroVisual} ${polish.heroVisual}`}>
@@ -111,7 +56,7 @@ export default function CategoriesPage() {
               width={1234}
               height={1017}
               priority
-              sizes="(max-width: 820px) 92vw, 46vw"
+              sizes="(max-width: 820px) 92vw, 42vw"
             />
           </div>
         </section>
