@@ -1,0 +1,37 @@
+.finalPage :global(section[aria-labelledby="category-explorer-title"]) {
+  padding-top: 0 !important;
+}
+
+.finalPage :global(section[aria-labelledby="category-explorer-title"] > div:first-child) {
+  display: none !important;
+}
+
+.finalPage :global(section[aria-labelledby="category-explorer-title"] [role="tablist"]) {
+  margin-top: 0 !important;
+}
+
+@media (min-width: 901px) {
+  .finalPage :global(section[aria-labelledby="categories-hero-title"]),
+  .finalPage :global(section[aria-labelledby="category-explorer-title"]) {
+    scroll-margin-top: 96px;
+  }
+}
+
+@media (max-width: 600px) {
+  .finalPage :global(section[aria-labelledby="category-explorer-title"] [role="tablist"]) {
+    gap: 4px !important;
+    padding: 4px !important;
+  }
+
+  .finalPage :global(section[aria-labelledby="category-explorer-title"] [role="tab"]) {
+    min-height: 44px !important;
+    gap: 5px !important;
+    padding-inline: 5px !important;
+    font-size: 11px !important;
+  }
+
+  .finalPage :global(section[aria-labelledby="category-explorer-title"] [role="tab"] svg) {
+    width: 16px !important;
+    height: 16px !important;
+  }
+}
