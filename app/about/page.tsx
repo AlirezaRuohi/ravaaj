@@ -148,47 +148,26 @@ function MemberLinks({ github, linkedin, website }: MemberLinksProps) {
     linkedin,
     website,
   };
+  const availableLinks = memberSocialLinks.filter(({ key }) => Boolean(urls[key]));
+
+  if (!availableLinks.length) return null;
 
   return (
     <div className={`${styles.memberLinks} border-t border-violet-100/80 pt-5`}>
       <p className="mb-3 text-[11px] font-black text-slate-400">لینک‌های شخصی</p>
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-        {memberSocialLinks.map(({ label, icon: Icon, key }) => {
-          const href = urls[key];
-          const responsiveSpan = key === "website" ? "col-span-2 sm:col-span-1" : "";
-          const content = (
-            <>
-              <Icon className="h-4 w-4 text-violet-600" aria-hidden="true" />
-              <span>{label}</span>
-            </>
-          );
-
-          if (href) {
-            return (
-              <a
-                key={label}
-                href={href}
-                target="_blank"
-                rel="noreferrer noopener"
-                className={`${styles.socialLink} ${responsiveSpan} inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-violet-100 bg-white/95 px-2.5 text-xs font-black text-slate-600 no-underline shadow-sm sm:px-3.5`}
-              >
-                {content}
-              </a>
-            );
-          }
-
-          return (
-            <span
-              key={label}
-              role="link"
-              aria-disabled="true"
-              title="آدرس این لینک هنوز اضافه نشده"
-              className={`${styles.socialLink} ${responsiveSpan} inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-violet-100 bg-white/95 px-2.5 text-xs font-black text-slate-600 shadow-sm sm:px-3.5`}
-            >
-              {content}
-            </span>
-          );
-        })}
+      <div className={`grid gap-2.5 ${availableLinks.length === 1 ? "grid-cols-1" : "grid-cols-2 sm:grid-cols-3"}`}>
+        {availableLinks.map(({ label, icon: Icon, key }) => (
+          <a
+            key={label}
+            href={urls[key]}
+            target="_blank"
+            rel="noreferrer noopener"
+            className={`${styles.socialLink} inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-violet-100 bg-white/95 px-3.5 text-xs font-black text-slate-600 no-underline shadow-sm`}
+          >
+            <Icon className="h-4 w-4 text-violet-600" aria-hidden="true" />
+            <span>{label}</span>
+          </a>
+        ))}
       </div>
     </div>
   );
@@ -333,7 +312,7 @@ export default function AboutPage() {
                 فعلاً دو نفریم.
               </h2>
               <p className="mx-auto mt-4 max-w-3xl text-sm font-semibold leading-8 text-slate-500 sm:text-base sm:leading-9">
-                بخش اصلی رواج را من می‌سازم و دوستم در تست‌های امنیتی کمک می‌کند. تیم کوچک است، اما همین باعث شده تصمیم‌ها نزدیک به خود محصول و بر اساس چیزی که واقعاً در استفاده می‌بینیم گرفته شوند.
+                بخش اصلی رواج را من می‌سازم و مهدیار در تست‌های امنیتی و ارزیابی امنیت سامانه کمک می‌کند. تیم کوچک است، اما همین باعث شده تصمیم‌ها نزدیک به خود محصول و بر اساس چیزی که واقعاً در استفاده می‌بینیم گرفته شوند.
               </p>
             </div>
 
@@ -345,14 +324,14 @@ export default function AboutPage() {
                 <div className={`${styles.memberCardInner} relative z-10 h-full`}>
                   <div
                     className={`${styles.memberPhotoSlot} ${styles.memberPhotoViolet}`}
-                    aria-label="جای عکس علیرضا"
+                    aria-label="جای عکس علیرضا روحی"
                   >
                     <span aria-hidden="true">ع</span>
                     <small>عکس سازنده</small>
                   </div>
 
                   <div dir="rtl" className={`${styles.memberContent} px-1 pb-1 pt-5 sm:px-2 sm:pt-6`}>
-                    <h3 className="text-xl font-black text-slate-950 sm:text-2xl">علیرضا</h3>
+                    <h3 className="text-xl font-black text-slate-950 sm:text-2xl">علیرضا روحی</h3>
                     <p className="mt-1 text-xs font-black text-violet-700 sm:text-sm">
                       بنیان‌گذار و توسعه‌دهنده رواج
                     </p>
@@ -381,31 +360,31 @@ export default function AboutPage() {
                 <div className={`${styles.memberCardInner} relative z-10 h-full`}>
                   <div
                     className={`${styles.memberPhotoSlot} ${styles.memberPhotoAmber}`}
-                    aria-label="جای عکس همکار امنیت"
+                    aria-label="جای عکس مهدیار شعبان‌نیا"
                   >
                     <ShieldCheck className="h-16 w-16" aria-hidden="true" />
                     <small>عکس سازنده</small>
                   </div>
 
                   <div dir="rtl" className={`${styles.memberContent} px-1 pb-1 pt-5 sm:px-2 sm:pt-6`}>
-                    <h3 className="text-xl font-black text-slate-950 sm:text-2xl">همکار امنیت</h3>
+                    <h3 className="text-xl font-black text-slate-950 sm:text-2xl">مهدیار شعبان‌نیا</h3>
                     <p className="mt-1 text-xs font-black text-amber-700 sm:text-sm">
-                      همکاری در تست‌های امنیتی رواج
+                      امنیت سایبری و تست نفوذ وب
                     </p>
                     <p className="mt-4 text-sm font-semibold leading-8 text-slate-600 sm:text-base sm:leading-9">
-                      دوستم بخش‌های حساس رواج را با یک نگاه مستقل بررسی می‌کند تا ایرادهایی که ممکن است در روند توسعه دیده نشوند، زودتر پیدا شوند. تمرکز این همکاری روی سناریوهای امنیتی، رفتارهای غیرمنتظره و کیفیت نسخه‌هایی است که منتشر می‌کنیم. هدف ساده است: مشکلات را قبل از رسیدن به کاربر پیدا کنیم.
+                      فعال در حوزه امنیت سایبری و تست نفوذ برنامه‌های وب، با تمرکز بر شناسایی، تحلیل و ارزیابی آسیب‌پذیری‌های امنیتی سامانه‌ها و ارائه راهکارهای مناسب برای رفع و کاهش ریسک‌های امنیتی.
                     </p>
                     <div className="mb-8 mt-5 flex flex-wrap gap-2 sm:mb-9">
                       <span className="inline-flex items-center gap-1.5 rounded-xl bg-amber-50 px-3 py-2 text-xs font-black text-amber-700 ring-1 ring-amber-100">
                         <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                        تست امنیت
+                        امنیت سایبری
                       </span>
                       <span className="inline-flex items-center gap-1.5 rounded-xl bg-rose-50 px-3 py-2 text-xs font-black text-rose-600 ring-1 ring-rose-100">
                         <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        بررسی مستقل
+                        تست نفوذ وب
                       </span>
                     </div>
-                    <MemberLinks />
+                    <MemberLinks linkedin="https://www.linkedin.com/in/mahdiar-shabannia-59bb96376?utm_source=share_via&utm_content=profile&utm_medium=member_android" />
                   </div>
                 </div>
               </article>
