@@ -3,6 +3,10 @@
 import { useEffect } from "react";
 import responsiveStyles from "./about-responsive.module.css";
 
+const MAHDIAR_LINKEDIN = "https://www.linkedin.com/in/mahdiar-shabannia-59bb96376";
+const MAHDIAR_BIO =
+  "فعال در حوزه امنیت سایبری و تست نفوذ برنامه‌های وب، با تمرکز بر شناسایی، تحلیل و ارزیابی آسیب‌پذیری‌های امنیتی سامانه‌ها و ارائه راهکارهای مناسب برای رفع و کاهش ریسک‌های امنیتی.";
+
 export default function AboutMotion() {
   useEffect(() => {
     const items = Array.from(
@@ -12,17 +16,38 @@ export default function AboutMotion() {
     let observer: IntersectionObserver | null = null;
 
     const team = document.getElementById("team");
+    const memberCards = team?.querySelectorAll<HTMLElement>("article");
     const memberHeadings = team?.querySelectorAll<HTMLElement>("article h3");
     const photoSlots = team?.querySelectorAll<HTMLElement>("[aria-label^='جای عکس']");
     const teamIntro = team?.querySelector<HTMLElement>("div[data-about-reveal] > p");
 
     if (memberHeadings?.[0]) memberHeadings[0].textContent = "علیرضا روحی";
-    if (memberHeadings?.[1]) memberHeadings[1].textContent = "مهدیار";
+    if (memberHeadings?.[1]) memberHeadings[1].textContent = "مهدیار شعبان‌نیا";
     if (photoSlots?.[0]) photoSlots[0].setAttribute("aria-label", "جای عکس علیرضا روحی");
-    if (photoSlots?.[1]) photoSlots[1].setAttribute("aria-label", "جای عکس مهدیار");
+    if (photoSlots?.[1]) photoSlots[1].setAttribute("aria-label", "جای عکس مهدیار شعبان‌نیا");
     if (teamIntro) {
       teamIntro.textContent =
-        "علیرضا بخش اصلی رواج را می‌سازد و مهدیار در تست‌های امنیتی و بررسی مستقل نسخه‌ها همراه رواج است. تیم کوچک است، اما همین باعث شده تصمیم‌ها نزدیک به خود محصول و بر اساس چیزی که واقعاً در استفاده می‌بینیم گرفته شوند.";
+        "علیرضا بخش اصلی رواج را می‌سازد و مهدیار شعبان‌نیا در امنیت سایبری، تست نفوذ و بررسی مستقل نسخه‌ها همراه رواج است. تیم کوچک است، اما همین باعث شده تصمیم‌ها نزدیک به خود محصول و بر اساس چیزی که واقعاً در استفاده می‌بینیم گرفته شوند.";
+    }
+
+    const mahdiarCard = memberCards?.[1];
+    if (mahdiarCard) {
+      const paragraphs = mahdiarCard.querySelectorAll<HTMLParagraphElement>("p");
+      if (paragraphs[0]) paragraphs[0].textContent = "امنیت سایبری و تست نفوذ";
+      if (paragraphs[1]) paragraphs[1].textContent = MAHDIAR_BIO;
+
+      const disabledLinks = mahdiarCard.querySelectorAll<HTMLElement>("[role='link'][aria-disabled='true']");
+      const linkedInPlaceholder = disabledLinks[0];
+
+      if (linkedInPlaceholder && linkedInPlaceholder.textContent?.includes("LinkedIn")) {
+        const anchor = document.createElement("a");
+        anchor.href = MAHDIAR_LINKEDIN;
+        anchor.target = "_blank";
+        anchor.rel = "noreferrer noopener";
+        anchor.className = linkedInPlaceholder.className;
+        anchor.innerHTML = linkedInPlaceholder.innerHTML;
+        linkedInPlaceholder.replaceWith(anchor);
+      }
     }
 
     if (reduceMotion) {
