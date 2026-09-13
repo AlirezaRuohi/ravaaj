@@ -22,12 +22,12 @@
 
 .photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberPhotoViolet"]) {
   background-image: url("/images/about/team/alireza-rohi.webp") !important;
-  background-position: center 34% !important;
+  background-position: center 43% !important;
 }
 
 .photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberPhotoAmber"]) {
   background-image: url("/images/about/team/mahyar-shabannia.webp") !important;
-  background-position: center 28% !important;
+  background-position: center 15% !important;
 }
 
 .photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberPhotoSlot"]::before),
@@ -49,25 +49,65 @@
   }
 
   .photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberPhotoViolet"]) {
-    background-position: center 32% !important;
+    background-position: center 45% !important;
   }
 
   .photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberPhotoAmber"]) {
-    background-position: center 28% !important;
+    background-position: center 13% !important;
   }
 }
 
-@media (min-width: 640px) and (max-width: 899px) {
+/* Tablet gets its own horizontal member-card composition. A portrait image
+   should not be forced into the very wide 300px banner used by the old layout. */
+@media (min-width: 720px) and (max-width: 899px) {
+  .photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="teamCard"]) {
+    padding: 14px !important;
+  }
+
+  .photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberCardInner"]) {
+    flex-direction: row !important;
+    align-items: stretch !important;
+    gap: 16px !important;
+  }
+
   .photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberPhotoSlot"]) {
-    height: 300px !important;
+    width: 42% !important;
+    min-width: 250px !important;
+    height: auto !important;
+    min-height: 360px !important;
+    flex: 0 0 42% !important;
+    align-self: stretch !important;
+    border-radius: 22px !important;
+  }
+
+  .photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberContent"]) {
+    min-width: 0 !important;
+    padding: 12px 8px 6px 4px !important;
   }
 
   .photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberPhotoViolet"]) {
-    background-position: center 34% !important;
+    background-position: center 45% !important;
   }
 
   .photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberPhotoAmber"]) {
-    background-position: center 28% !important;
+    background-position: center 12% !important;
+  }
+}
+
+/* Small tablets stay stacked, but the frame is taller so portrait photos keep
+   a natural crop instead of becoming a shallow landscape strip. */
+@media (min-width: 640px) and (max-width: 719px) {
+  .photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberPhotoSlot"]) {
+    height: 340px !important;
+    min-height: 340px !important;
+  }
+
+  .photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberPhotoViolet"]) {
+    background-position: center 44% !important;
+  }
+
+  .photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberPhotoAmber"]) {
+    background-position: center 12% !important;
   }
 }
 
