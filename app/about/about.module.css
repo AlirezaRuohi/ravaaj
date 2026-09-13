@@ -407,3 +407,14 @@
     transition: none;
   }
 }
+
+/* Real team photos: remove every decorative placeholder layer. */
+.teamCard::after,
+.memberPhotoSlot::before,
+.memberPhotoSlot::after {
+  content: none !important;
+  display: none !important;
+  background: none !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
