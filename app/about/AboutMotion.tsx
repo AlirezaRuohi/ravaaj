@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import responsiveStyles from "./about-responsive.module.css";
+import photoStyles from "./about-team-photos.module.css";
 
 const MAHDIAR_LINKEDIN = "https://www.linkedin.com/in/mahdiar-shabannia-59bb96376";
 const MAHDIAR_BIO =
@@ -23,8 +24,14 @@ export default function AboutMotion() {
 
     if (memberHeadings?.[0]) memberHeadings[0].textContent = "علیرضا روحی";
     if (memberHeadings?.[1]) memberHeadings[1].textContent = "مهدیار شعبان‌نیا";
-    if (photoSlots?.[0]) photoSlots[0].setAttribute("aria-label", "جای عکس علیرضا روحی");
-    if (photoSlots?.[1]) photoSlots[1].setAttribute("aria-label", "جای عکس مهدیار شعبان‌نیا");
+    if (photoSlots?.[0]) {
+      photoSlots[0].setAttribute("aria-label", "عکس علیرضا روحی");
+      photoSlots[0].setAttribute("role", "img");
+    }
+    if (photoSlots?.[1]) {
+      photoSlots[1].setAttribute("aria-label", "عکس مهدیار شعبان‌نیا");
+      photoSlots[1].setAttribute("role", "img");
+    }
     if (teamIntro) {
       teamIntro.textContent =
         "علیرضا بخش اصلی رواج را می‌سازد و مهدیار شعبان‌نیا در امنیت سایبری، تست نفوذ و بررسی مستقل نسخه‌ها همراه رواج است. تیم کوچک است، اما همین باعث شده تصمیم‌ها نزدیک به خود محصول و بر اساس چیزی که واقعاً در استفاده می‌بینیم گرفته شوند.";
@@ -98,5 +105,10 @@ export default function AboutMotion() {
     };
   }, []);
 
-  return <span className={responsiveStyles.responsiveHook} aria-hidden="true" />;
+  return (
+    <span
+      className={`${responsiveStyles.responsiveHook} ${photoStyles.photoHook}`}
+      aria-hidden="true"
+    />
+  );
 }
