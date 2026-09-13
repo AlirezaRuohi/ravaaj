@@ -28,6 +28,7 @@ import { useEffect, useRef, useState } from "react";
 import { ResilientImage } from "@/components/media/ResilientImage";
 import { CONTENT_CATEGORIES } from "@/lib/content-taxonomy";
 import { productCategories } from "@/lib/product-categories";
+import type { ManagedContentCategory } from "@/lib/content-category-registry";
 import styles from "./CategoryExplorer.module.css";
 
 type ExplorerKind = "products" | "needs" | "hamrahi";
@@ -64,11 +65,17 @@ type CountsPayload = {
   message?: string;
 };
 
+type RegistryPayload = {
+  categories?: ManagedContentCategory[];
+};
+
 type CacheEntry = {
   items: ExplorerItem[];
   hasMore: boolean;
   page: number;
 };
+
+type Catalogs = Record<ExplorerKind, ExplorerCategory[]>;
 
 const kindConfig: Record<
   ExplorerKind,
@@ -150,8 +157,27 @@ const contentCatalog: ExplorerCategory[] = CONTENT_CATEGORIES.map((title) => ({
   description: contentDescriptions[title] ?? `موضوع‌های مرتبط با ${title}.`,
 }));
 
-function categoriesFor(kind: ExplorerKind) {
-  return kind === "products" ? productCatalog : contentCatalog;
+const fallbackCatalogs: Catalogs = {
+  products: productCatalog,
+  needs: contentCatalog,
+  hamrahi: contentCatalog,
+};
+
+function managedCatalogs(categories: ManagedContentCategory[]): Catalogs {
+  const build = (kind: ExplorerKind): ExplorerCategory[] => categories
+    .filter((category) => category.active && category.scopes.includes(kind))
+    .sort((a, b) => a.sortOrder - b.sortOrder || a.title.localeCompare(b.title, "fa"))
+    .map((category) => ({
+      query: category.title,
+      title: category.title,
+      description: category.description || `موضوع‌های مرتبط با ${category.title}.`,
+      image: category.image ?? undefined,
+    }));
+  return {
+    products: build("products"),
+    needs: build("needs"),
+    hamrahi: build("hamrahi"),
+  };
 }
 
 function categoryIcon(title: string): LucideIcon {
@@ -194,6 +220,7 @@ async function readCountsPayload(response: Response): Promise<Record<string, num
 
 export default function CategoryExplorer() {
   const [kind, setKind] = useState<ExplorerKind>("products");
+  const [catalogs, setCatalogs] = useState<Catalogs>(fallbackCatalogs);
   const [selectedCategory, setSelectedCategory] = useState<ExplorerCategory | null>(null);
   const [items, setItems] = useState<ExplorerItem[]>([]);
   const [page, setPage] = useState(1);
@@ -210,9 +237,30 @@ export default function CategoryExplorer() {
 
   const activeConfig = kindConfig[kind];
   const ActiveKindIcon = activeConfig.icon;
-  const categories = categoriesFor(kind);
+  const categories = catalogs[kind];
   const counts = countsByKind[kind] ?? {};
   const countsLoading = countsByKind[kind] === undefined;
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/categories/registry", {
+      signal: controller.signal,
+      headers: { Accept: "application/json" },
+    })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("registry");
+        return (await response.json()) as RegistryPayload;
+      })
+      .then((payload) => {
+        if (controller.signal.aborted || !Array.isArray(payload.categories)) return;
+        countsCacheRef.current.clear();
+        cacheRef.current.clear();
+        setCountsByKind({});
+        setCatalogs(managedCatalogs(payload.categories));
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, []);
 
   useEffect(() => {
     if (countsCacheRef.current.has(kind)) return;
@@ -222,7 +270,7 @@ export default function CategoryExplorer() {
     countsControllerRef.current = controller;
 
     const params = new URLSearchParams({ kind, mode: "counts" });
-    categoriesFor(kind).forEach((category) => params.append("category", category.query));
+    categories.forEach((category) => params.append("category", category.query));
 
     fetch(`/api/categories/explore?${params.toString()}`, {
       signal: controller.signal,
@@ -242,7 +290,7 @@ export default function CategoryExplorer() {
       });
 
     return () => controller.abort();
-  }, [kind]);
+  }, [kind, categories]);
 
   function cancelPending() {
     requestIdRef.current += 1;
@@ -432,7 +480,7 @@ export default function CategoryExplorer() {
 
         {!selectedCategory ? (
           <div className={styles.categoryGrid}>
-            {categories.map((category) => {
+            {categories.length ? categories.map((category) => {
               const Icon = categoryIcon(category.title);
               const count = counts[category.query];
               return (
@@ -467,7 +515,13 @@ export default function CategoryExplorer() {
                   </span>
                 </button>
               );
-            })}
+            }) : (
+              <div className={styles.stateCard}>
+                <Sparkles aria-hidden="true" />
+                <strong>دسته فعالی برای این بخش وجود ندارد</strong>
+                <span>ادمین می‌تواند دسته‌های این نوع محتوا را از پنل مدیریت فعال کند.</span>
+              </div>
+            )}
           </div>
         ) : (
           <div className={styles.resultsArea} aria-live="polite">
