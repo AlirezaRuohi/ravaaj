@@ -1,37 +1,25 @@
 import { NextResponse } from "next/server";
-import { readContentCategories } from "@/lib/data/content-categories";
-import { productCategories } from "@/lib/product-categories";
+import { listContentCategories } from "@/lib/data/content-categories";
 import type { ManagedContentCategory } from "@/lib/content-category-registry";
 
 export const dynamic = "force-dynamic";
 
-const audienceScopes = {
-  PRODUCTS: "products",
-  NEEDS: "needs",
-  CAMPAIGNS: "hamrahi",
-} as const;
-
 export async function GET() {
-  const categories = await readContentCategories({ includeInactive: false });
+  const categories = await listContentCategories();
 
-  const mapped: ManagedContentCategory[] = categories.map((category) => {
-    const productMatch = productCategories.find((item) =>
-      item.title === category.title ||
-      item.slug === category.slug ||
-      category.aliases.includes(item.title) ||
-      category.aliases.includes(item.slug),
-    );
-
-    return {
-      id: category.id,
-      title: category.title,
-      description: category.description,
-      image: productMatch?.image ?? null,
-      scopes: category.audiences.map((audience) => audienceScopes[audience]),
-      active: category.status === "ACTIVE",
-      sortOrder: category.sortOrder,
-    };
-  });
+  const mapped: ManagedContentCategory[] = categories.map((category) => ({
+    id: category.id,
+    title: category.title,
+    description: category.description,
+    image: category.image || null,
+    scopes: [
+      ...(category.scopes.includes("product") ? ["products" as const] : []),
+      ...(category.scopes.includes("need") || category.scopes.includes("idea") ? ["needs" as const] : []),
+      ...(category.scopes.includes("campaign") ? ["hamrahi" as const] : []),
+    ],
+    active: category.isActive,
+    sortOrder: category.sortOrder,
+  }));
 
   return NextResponse.json(
     { categories: mapped },
