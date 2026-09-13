@@ -1,0 +1,128 @@
+.photoHook {
+  display: none;
+}
+
+.photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="teamCard"])::after {
+  display: none !important;
+}
+
+.photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberPhotoSlot"]) {
+  min-height: 0 !important;
+  height: clamp(280px, 24vw, 340px) !important;
+  overflow: hidden !important;
+  border-style: solid !important;
+  background-repeat: no-repeat !important;
+  background-size: cover !important;
+  background-color: transparent !important;
+  background-blend-mode: normal !important;
+  opacity: 1 !important;
+  filter: none !important;
+  box-shadow: 0 16px 38px rgba(76, 29, 149, 0.08) !important;
+}
+
+.photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberPhotoViolet"]) {
+  background-image: url("/images/about/team/alireza-rohi.webp") !important;
+  background-position: center 43% !important;
+}
+
+.photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberPhotoAmber"]) {
+  background-image: url("/images/about/team/mahyar-shabannia.webp") !important;
+  background-position: center 15% !important;
+}
+
+.photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberPhotoSlot"]::before),
+.photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberPhotoSlot"]::after),
+.photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberPhotoSlot"] > span),
+.photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberPhotoSlot"] > svg),
+.photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberPhotoSlot"] > small) {
+  display: none !important;
+}
+
+@media (min-width: 900px) and (max-width: 1100px) {
+  .photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberPhotoSlot"]) {
+    width: 34% !important;
+    min-width: 260px !important;
+    height: auto !important;
+    min-height: 300px !important;
+    flex: 0 0 34% !important;
+    align-self: stretch !important;
+  }
+
+  .photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberPhotoViolet"]) {
+    background-position: center 45% !important;
+  }
+
+  .photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberPhotoAmber"]) {
+    background-position: center 13% !important;
+  }
+}
+
+/* Tablet gets its own horizontal member-card composition. A portrait image
+   should not be forced into the very wide 300px banner used by the old layout. */
+@media (min-width: 720px) and (max-width: 899px) {
+  .photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="teamCard"]) {
+    padding: 14px !important;
+  }
+
+  .photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberCardInner"]) {
+    flex-direction: row !important;
+    align-items: stretch !important;
+    gap: 16px !important;
+  }
+
+  .photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberPhotoSlot"]) {
+    width: 42% !important;
+    min-width: 250px !important;
+    height: auto !important;
+    min-height: 360px !important;
+    flex: 0 0 42% !important;
+    align-self: stretch !important;
+    border-radius: 22px !important;
+  }
+
+  .photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberContent"]) {
+    min-width: 0 !important;
+    padding: 12px 8px 6px 4px !important;
+  }
+
+  .photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberPhotoViolet"]) {
+    background-position: center 45% !important;
+  }
+
+  .photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberPhotoAmber"]) {
+    background-position: center 12% !important;
+  }
+}
+
+/* Small tablets stay stacked, but the frame is taller so portrait photos keep
+   a natural crop instead of becoming a shallow landscape strip. */
+@media (min-width: 640px) and (max-width: 719px) {
+  .photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberPhotoSlot"]) {
+    height: 340px !important;
+    min-height: 340px !important;
+  }
+
+  .photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberPhotoViolet"]) {
+    background-position: center 44% !important;
+  }
+
+  .photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberPhotoAmber"]) {
+    background-position: center 12% !important;
+  }
+}
+
+@media (max-width: 639px) {
+  .photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberPhotoSlot"]) {
+    height: clamp(240px, 72vw, 290px) !important;
+    min-height: 0 !important;
+    border-radius: 19px !important;
+  }
+
+  .photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberPhotoViolet"]) {
+    background-position: center 36% !important;
+  }
+
+  .photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberPhotoAmber"]) {
+    background-position: center 26% !important;
+  }
+}
