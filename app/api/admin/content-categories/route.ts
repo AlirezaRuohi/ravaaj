@@ -1,59 +1,84 @@
-import crypto from "crypto";
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/db/prisma";
+import { z } from "zod";
 import { getAdminSession } from "@/lib/auth/admin-auth";
 import { hasPermission } from "@/lib/auth/admin-rbac";
-import { writeAdminAudit } from "@/lib/admin/audit-service";
 import { getClientIp } from "@/lib/security/rate-limit";
-import { CONTENT_CATEGORY_ENTITY, readManagedContentCategories } from "@/lib/data/content-category-registry";
-import { normalizeCategoryScopes } from "@/lib/content-category-registry";
+import {
+  CONTENT_CATEGORY_SCOPES,
+  createContentCategory,
+  deleteContentCategory,
+  listContentCategoriesWithUsage,
+  updateContentCategory,
+} from "@/lib/data/content-categories";
 
 export const dynamic = "force-dynamic";
 
-type CategoryInput = {
-  id?: unknown;
-  title?: unknown;
-  description?: unknown;
-  image?: unknown;
-  scopes?: unknown;
-  active?: unknown;
-  sortOrder?: unknown;
-};
+const READ_PERMISSIONS = [
+  "products.view",
+  "needs.view",
+  "ideas.view",
+  "campaigns.view",
+  "growth.manage",
+  "tags.manage",
+];
 
-function clean(value: unknown, max: number) {
-  return String(value ?? "").trim().slice(0, max);
-}
+const WRITE_PERMISSIONS = [
+  "products.edit_review",
+  "needs.approve",
+  "ideas.approve",
+  "campaigns.manage_status",
+  "growth.manage",
+  "tags.manage",
+];
 
-function parseInput(body: CategoryInput) {
-  const title = clean(body.title, 100);
-  const description = clean(body.description, 500);
-  const image = clean(body.image, 500);
-  const scopes = normalizeCategoryScopes(body.scopes);
-  const sortOrder = Math.max(0, Math.min(100_000, Number(body.sortOrder) || 0));
-  if (title.length < 2) return { error: "نام دسته‌بندی را کامل وارد کن." } as const;
-  if (!scopes.length) return { error: "حداقل یک نوع محتوا برای این دسته انتخاب کن." } as const;
-  if (image && !image.startsWith("/") && !/^https:\/\//i.test(image)) {
-    return { error: "آدرس تصویر باید مسیر داخلی یا HTTPS باشد." } as const;
-  }
-  return {
-    data: {
-      title,
-      description,
-      image: image || null,
-      scopes,
-      active: body.active !== false,
-      sortOrder,
+const categoryInputSchema = z.object({
+  slug: z.string().trim().min(2).max(80),
+  title: z.string().trim().min(2).max(100),
+  description: z.string().trim().max(600).optional().default(""),
+  image: z.string().trim().max(500).optional().default(""),
+  aliases: z.array(z.string().trim().min(1).max(80)).max(20).optional().default([]),
+  scopes: z.array(z.enum(CONTENT_CATEGORY_SCOPES)).min(1).max(CONTENT_CATEGORY_SCOPES.length),
+  sortOrder: z.number().int().min(0).max(10_000).optional().default(100),
+  isActive: z.boolean().optional().default(true),
+}).strict();
+
+const updateSchema = categoryInputSchema.partial().extend({
+  id: z.string().trim().min(1).max(120),
+}).strict();
+
+const deleteSchema = z.object({
+  id: z.string().trim().min(1).max(120),
+}).strict();
+
+function json(data: unknown, init?: ResponseInit) {
+  return NextResponse.json(data, {
+    ...init,
+    headers: {
+      "Cache-Control": "no-store",
+      ...(init?.headers ?? {}),
     },
-  } as const;
+  });
 }
 
-async function requireAdmin() {
+async function requirePermission(mode: "read" | "write") {
   const session = await getAdminSession();
-  if (!session || !hasPermission(session, "settings.manage")) return null;
-  return session;
+  if (!session) {
+    return { ok: false as const, response: json({ error: "برای ادامه باید وارد پنل ادمین شوید." }, { status: 401 }) };
+  }
+  const permissions = mode === "read" ? READ_PERMISSIONS : WRITE_PERMISSIONS;
+  if (!hasPermission(session, permissions)) {
+    return {
+      ok: false as const,
+      response: json({
+        error: "دسترسی مدیریت دسته‌بندی‌ها برای این حساب فعال نیست.",
+        required_permissions: permissions,
+      }, { status: 403 }),
+    };
+  }
+  return { ok: true as const, session };
 }
 
-function auditContext(request: Request, session: NonNullable<Awaited<ReturnType<typeof requireAdmin>>>) {
+function auditContext(request: Request, session: NonNullable<Awaited<ReturnType<typeof getAdminSession>>>) {
   return {
     actorAdminId: session.adminId,
     actorEmail: session.email,
@@ -62,110 +87,81 @@ function auditContext(request: Request, session: NonNullable<Awaited<ReturnType<
   };
 }
 
+function parseError(error: unknown) {
+  if (error instanceof z.ZodError) {
+    return {
+      status: 400,
+      body: {
+        error: "اطلاعات دسته‌بندی کامل یا معتبر نیست.",
+        fields: error.flatten().fieldErrors,
+      },
+    };
+  }
+  const maybe = error as Error & { code?: string; usage?: unknown };
+  if (maybe?.code === "CATEGORY_IN_USE") {
+    return {
+      status: 409,
+      body: { error: maybe.message, code: maybe.code, usage: maybe.usage },
+    };
+  }
+  const message = error instanceof Error ? error.message : "عملیات مدیریت دسته‌بندی انجام نشد.";
+  const status = /پیدا نشد/.test(message) ? 404 : /اسلاگ|عنوان|نوع محتوا|قبلاً/.test(message) ? 400 : 500;
+  return { status, body: { error: message } };
+}
+
 export async function GET() {
-  const session = await requireAdmin();
-  if (!session) return NextResponse.json({ message: "دسترسی مدیریت دسته‌بندی‌ها را نداری." }, { status: 403 });
-  const categories = await readManagedContentCategories({ includeInactive: true });
-  return NextResponse.json({ categories });
+  const auth = await requirePermission("read");
+  if (!auth.ok) return auth.response;
+  try {
+    const categories = await listContentCategoriesWithUsage({ includeInactive: true });
+    return json({
+      data: categories,
+      scopes: CONTENT_CATEGORY_SCOPES,
+      total: categories.length,
+      active: categories.filter((item) => item.isActive).length,
+    });
+  } catch (error) {
+    const parsed = parseError(error);
+    return json(parsed.body, { status: parsed.status });
+  }
 }
 
 export async function POST(request: Request) {
-  const session = await requireAdmin();
-  if (!session) return NextResponse.json({ message: "دسترسی مدیریت دسته‌بندی‌ها را نداری." }, { status: 403 });
-  const parsed = parseInput((await request.json().catch(() => ({}))) as CategoryInput);
-  if ("error" in parsed) return NextResponse.json({ message: parsed.error }, { status: 400 });
-
-  const existing = await readManagedContentCategories({ includeInactive: true });
-  if (existing.some((category) => category.title.toLocaleLowerCase("fa") === parsed.data.title.toLocaleLowerCase("fa"))) {
-    return NextResponse.json({ message: "دسته‌بندی دیگری با همین نام وجود دارد." }, { status: 409 });
+  const auth = await requirePermission("write");
+  if (!auth.ok) return auth.response;
+  try {
+    const body = categoryInputSchema.parse(await request.json());
+    const category = await createContentCategory(body, auditContext(request, auth.session));
+    return json({ data: category, message: "دسته‌بندی ساخته شد." }, { status: 201 });
+  } catch (error) {
+    const parsed = parseError(error);
+    return json(parsed.body, { status: parsed.status });
   }
-
-  const id = `category-${crypto.randomUUID()}`;
-  await prisma.adminRecord.create({
-    data: {
-      entity: CONTENT_CATEGORY_ENTITY,
-      recordId: id,
-      status: parsed.data.active ? "active" : "inactive",
-      data: parsed.data,
-    },
-  });
-  await writeAdminAudit(auditContext(request, session), {
-    actionType: "content_category_create",
-    targetEntity: CONTENT_CATEGORY_ENTITY,
-    targetId: id,
-    after: parsed.data,
-  });
-  return NextResponse.json({ ok: true, id }, { status: 201 });
 }
 
 export async function PATCH(request: Request) {
-  const session = await requireAdmin();
-  if (!session) return NextResponse.json({ message: "دسترسی مدیریت دسته‌بندی‌ها را نداری." }, { status: 403 });
-  const body = (await request.json().catch(() => ({}))) as CategoryInput;
-  const id = clean(body.id, 120);
-  if (!id) return NextResponse.json({ message: "شناسه دسته‌بندی لازم است." }, { status: 400 });
-  const parsed = parseInput(body);
-  if ("error" in parsed) return NextResponse.json({ message: parsed.error }, { status: 400 });
-
-  const categories = await readManagedContentCategories({ includeInactive: true });
-  const before = categories.find((category) => category.id === id);
-  if (!before) return NextResponse.json({ message: "دسته‌بندی پیدا نشد." }, { status: 404 });
-  if (categories.some((category) => category.id !== id && category.title.toLocaleLowerCase("fa") === parsed.data.title.toLocaleLowerCase("fa"))) {
-    return NextResponse.json({ message: "دسته‌بندی دیگری با همین نام وجود دارد." }, { status: 409 });
+  const auth = await requirePermission("write");
+  if (!auth.ok) return auth.response;
+  try {
+    const body = updateSchema.parse(await request.json());
+    const { id, ...changes } = body;
+    const category = await updateContentCategory(id, changes, auditContext(request, auth.session));
+    return json({ data: category, message: "تغییرات دسته‌بندی ذخیره شد." });
+  } catch (error) {
+    const parsed = parseError(error);
+    return json(parsed.body, { status: parsed.status });
   }
-
-  await prisma.adminRecord.upsert({
-    where: { entity_recordId: { entity: CONTENT_CATEGORY_ENTITY, recordId: id } },
-    create: {
-      entity: CONTENT_CATEGORY_ENTITY,
-      recordId: id,
-      status: parsed.data.active ? "active" : "inactive",
-      data: parsed.data,
-    },
-    update: {
-      status: parsed.data.active ? "active" : "inactive",
-      data: parsed.data,
-    },
-  });
-  await writeAdminAudit(auditContext(request, session), {
-    actionType: "content_category_update",
-    targetEntity: CONTENT_CATEGORY_ENTITY,
-    targetId: id,
-    before,
-    after: parsed.data,
-  });
-  return NextResponse.json({ ok: true });
 }
 
 export async function DELETE(request: Request) {
-  const session = await requireAdmin();
-  if (!session) return NextResponse.json({ message: "دسترسی مدیریت دسته‌بندی‌ها را نداری." }, { status: 403 });
-  const id = clean(new URL(request.url).searchParams.get("id"), 120);
-  if (!id) return NextResponse.json({ message: "شناسه دسته‌بندی لازم است." }, { status: 400 });
-
-  const categories = await readManagedContentCategories({ includeInactive: true });
-  const before = categories.find((category) => category.id === id);
-  if (!before) return NextResponse.json({ message: "دسته‌بندی پیدا نشد." }, { status: 404 });
-
-  await prisma.adminRecord.upsert({
-    where: { entity_recordId: { entity: CONTENT_CATEGORY_ENTITY, recordId: id } },
-    create: {
-      entity: CONTENT_CATEGORY_ENTITY,
-      recordId: id,
-      status: "inactive",
-      data: { ...before, active: false },
-    },
-    update: {
-      status: "inactive",
-      data: { ...before, active: false },
-    },
-  });
-  await writeAdminAudit(auditContext(request, session), {
-    actionType: "content_category_deactivate",
-    targetEntity: CONTENT_CATEGORY_ENTITY,
-    targetId: id,
-    before,
-    after: { ...before, active: false },
-  });
-  return NextResponse.json({ ok: true });
+  const auth = await requirePermission("write");
+  if (!auth.ok) return auth.response;
+  try {
+    const body = deleteSchema.parse(await request.json());
+    const result = await deleteContentCategory(body.id, auditContext(request, auth.session));
+    return json({ data: result, message: "دسته‌بندی حذف شد." });
+  } catch (error) {
+    const parsed = parseError(error);
+    return json(parsed.body, { status: parsed.status });
+  }
 }
