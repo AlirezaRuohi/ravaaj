@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import responsiveStyles from "./about-responsive.module.css";
 
 export default function AboutMotion() {
   useEffect(() => {
@@ -9,6 +10,20 @@ export default function AboutMotion() {
     );
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let observer: IntersectionObserver | null = null;
+
+    const team = document.getElementById("team");
+    const memberHeadings = team?.querySelectorAll<HTMLElement>("article h3");
+    const photoSlots = team?.querySelectorAll<HTMLElement>("[aria-label^='جای عکس']");
+    const teamIntro = team?.querySelector<HTMLElement>("div[data-about-reveal] > p");
+
+    if (memberHeadings?.[0]) memberHeadings[0].textContent = "علیرضا روحی";
+    if (memberHeadings?.[1]) memberHeadings[1].textContent = "مهدیار";
+    if (photoSlots?.[0]) photoSlots[0].setAttribute("aria-label", "جای عکس علیرضا روحی");
+    if (photoSlots?.[1]) photoSlots[1].setAttribute("aria-label", "جای عکس مهدیار");
+    if (teamIntro) {
+      teamIntro.textContent =
+        "علیرضا بخش اصلی رواج را می‌سازد و مهدیار در تست‌های امنیتی و بررسی مستقل نسخه‌ها همراه رواج است. تیم کوچک است، اما همین باعث شده تصمیم‌ها نزدیک به خود محصول و بر اساس چیزی که واقعاً در استفاده می‌بینیم گرفته شوند.";
+    }
 
     if (reduceMotion) {
       items.forEach((item) => item.setAttribute("data-visible", "true"));
@@ -58,5 +73,5 @@ export default function AboutMotion() {
     };
   }, []);
 
-  return null;
+  return <span className={responsiveStyles.responsiveHook} aria-hidden="true" />;
 }
