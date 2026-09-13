@@ -372,7 +372,7 @@ export default function AboutPage() {
                       امنیت سایبری و تست نفوذ وب
                     </p>
                     <p className="mt-4 text-sm font-semibold leading-8 text-slate-600 sm:text-base sm:leading-9">
-                      در حوزه امنیت سایبری و تست نفوذ وب فعالیت می‌کنم. در رواج بیشتر روی بررسی آسیب‌پذیری‌ها و پیدا کردن نقاط ضعف احتمالی تمرکز دارم تا مشکلات امنیتی قبل از جدی شدن شناسایی و برطرف شوند.
+                      در حوزه امنیت سایبری و تست نفوذ وب کار می‌کنم. در رواج بیشتر بر بررسی آسیب‌پذیری‌ها و پیدا کردن نقاط ضعف احتمالی تمرکز دارم تا مشکلات امنیتی قبل از جدی شدن شناسایی و برطرف شوند.
                     </p>
                     <div className="mb-8 mt-5 flex flex-wrap gap-2 sm:mb-9">
                       <span className="inline-flex items-center gap-1.5 rounded-xl bg-amber-50 px-3 py-2 text-xs font-black text-amber-700 ring-1 ring-amber-100">
