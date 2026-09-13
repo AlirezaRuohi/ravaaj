@@ -62,10 +62,6 @@ function auditContext(request: Request, session: NonNullable<Awaited<ReturnType<
   };
 }
 
-function storedData(category: ReturnType<typeof parseInput> extends { data: infer T } ? T : never) {
-  return category;
-}
-
 export async function GET() {
   const session = await requireAdmin();
   if (!session) return NextResponse.json({ message: "دسترسی مدیریت دسته‌بندی‌ها را نداری." }, { status: 403 });
@@ -90,7 +86,7 @@ export async function POST(request: Request) {
       entity: CONTENT_CATEGORY_ENTITY,
       recordId: id,
       status: parsed.data.active ? "active" : "inactive",
-      data: storedData(parsed.data),
+      data: parsed.data,
     },
   });
   await writeAdminAudit(auditContext(request, session), {
@@ -124,11 +120,11 @@ export async function PATCH(request: Request) {
       entity: CONTENT_CATEGORY_ENTITY,
       recordId: id,
       status: parsed.data.active ? "active" : "inactive",
-      data: storedData(parsed.data),
+      data: parsed.data,
     },
     update: {
       status: parsed.data.active ? "active" : "inactive",
-      data: storedData(parsed.data),
+      data: parsed.data,
     },
   });
   await writeAdminAudit(auditContext(request, session), {
