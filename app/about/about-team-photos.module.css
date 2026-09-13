@@ -22,12 +22,12 @@
 
 .photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberPhotoViolet"]) {
   background-image: url("/images/about/team/alireza-rohi.webp") !important;
-  background-position: center 22% !important;
+  background-position: center 34% !important;
 }
 
 .photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberPhotoAmber"]) {
   background-image: url("/images/about/team/mahyar-shabannia.webp") !important;
-  background-position: center 46% !important;
+  background-position: center 28% !important;
 }
 
 .photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberPhotoSlot"]::before),
@@ -49,11 +49,11 @@
   }
 
   .photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberPhotoViolet"]) {
-    background-position: center 20% !important;
+    background-position: center 32% !important;
   }
 
   .photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberPhotoAmber"]) {
-    background-position: center center !important;
+    background-position: center 28% !important;
   }
 }
 
@@ -63,7 +63,11 @@
   }
 
   .photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberPhotoViolet"]) {
-    background-position: center 21% !important;
+    background-position: center 34% !important;
+  }
+
+  .photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberPhotoAmber"]) {
+    background-position: center 28% !important;
   }
 }
 
@@ -75,10 +79,10 @@
   }
 
   .photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberPhotoViolet"]) {
-    background-position: center 20% !important;
+    background-position: center 36% !important;
   }
 
   .photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberPhotoAmber"]) {
-    background-position: center center !important;
+    background-position: center 26% !important;
   }
 }
