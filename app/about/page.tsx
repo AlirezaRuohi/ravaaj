@@ -336,7 +336,7 @@ export default function AboutPage() {
                       بنیان‌گذار و توسعه‌دهنده رواج
                     </p>
                     <p className="mt-4 text-sm font-semibold leading-8 text-slate-600 sm:text-base sm:leading-9">
-                      رواج را از صفر شروع کردم و طراحی محصول و بخش فنی آن را پیش می‌برم؛ از تجربه کاربری و معماری تا پیاده‌سازی و نگهداری. سعی می‌کنم هر قابلیت قبل از اضافه شدن یک دلیل روشن داشته باشد و واقعاً بخشی از مسیر کاربر را بهتر کند. هدفم این است که رواج با رشدش همچنان ساده، سریع و قابل فهم بماند.
+                      رواج را از صفر شروع کردم و طراحی محصول و توسعه فنی آن را پیش می‌برم؛ از تجربه کاربری و معماری تا پیاده‌سازی و نگهداری. هدفم این است که رواج ساده، سریع، کاربردی و قابل فهم بماند.
                     </p>
                     <div className="mb-8 mt-5 flex flex-wrap gap-2 sm:mb-9">
                       <span className="inline-flex items-center gap-1.5 rounded-xl bg-violet-50 px-3 py-2 text-xs font-black text-violet-700 ring-1 ring-violet-100">
