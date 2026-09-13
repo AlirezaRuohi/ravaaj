@@ -6,6 +6,7 @@ import RavajHeader from "@/components/layout/PublicHeader";
 import styles from "./categories.module.css";
 import polish from "./categories-polish.module.css";
 import finalStyles from "./categories-final.module.css";
+import tabletStyles from "./categories-tablet.module.css";
 
 export const metadata: Metadata = {
   title: "دسته‌بندی و کشف | رواج",
@@ -29,7 +30,7 @@ export default function CategoriesPage() {
       <RavajHeader />
       <main
         dir="rtl"
-        className={`${styles.page} ${polish.polishedPage} ${finalStyles.finalPage}`}
+        className={`${styles.page} ${polish.polishedPage} ${finalStyles.finalPage} ${tabletStyles.tabletPage}`}
         style={{ direction: "rtl", textAlign: "right" }}
       >
         <section
@@ -57,7 +58,7 @@ export default function CategoriesPage() {
               width={1234}
               height={1017}
               priority
-              sizes="(max-width: 820px) 88vw, 38vw"
+              sizes="(max-width: 820px) 88vw, (max-width: 1100px) 44vw, 38vw"
             />
           </div>
         </section>
