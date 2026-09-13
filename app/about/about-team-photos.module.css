@@ -1,0 +1,61 @@
+.photoHook {
+  display: none;
+}
+
+.photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberPhotoSlot"]) {
+  min-height: 0 !important;
+  height: clamp(280px, 24vw, 340px) !important;
+  overflow: hidden !important;
+  border-style: solid !important;
+  background-repeat: no-repeat, no-repeat !important;
+  background-position: center, center !important;
+  background-size: contain, cover !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.88),
+    0 16px 38px rgba(76, 29, 149, 0.08) !important;
+}
+
+.photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberPhotoViolet"]) {
+  background-image:
+    url("/images/about/team/alireza-rohi.webp"),
+    linear-gradient(145deg, #ffffff 0%, #f3efff 100%) !important;
+}
+
+.photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberPhotoAmber"]) {
+  background-image:
+    url("/images/about/team/mahyar-shabannia.webp"),
+    linear-gradient(145deg, #ffffff 0%, #fff8e8 100%) !important;
+}
+
+.photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberPhotoSlot"]::before),
+.photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberPhotoSlot"]::after),
+.photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberPhotoSlot"] > span),
+.photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberPhotoSlot"] > svg),
+.photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberPhotoSlot"] > small) {
+  display: none !important;
+}
+
+@media (min-width: 900px) and (max-width: 1100px) {
+  .photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberPhotoSlot"]) {
+    width: 34% !important;
+    min-width: 260px !important;
+    height: auto !important;
+    min-height: 300px !important;
+    flex: 0 0 34% !important;
+    align-self: stretch !important;
+  }
+}
+
+@media (min-width: 640px) and (max-width: 899px) {
+  .photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberPhotoSlot"]) {
+    height: 300px !important;
+  }
+}
+
+@media (max-width: 639px) {
+  .photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberPhotoSlot"]) {
+    height: clamp(240px, 72vw, 290px) !important;
+    min-height: 0 !important;
+    border-radius: 19px !important;
+  }
+}
