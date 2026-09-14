@@ -1,0 +1,152 @@
+.tabletPage {
+  --tablet-max: 1000px;
+}
+
+/* Dedicated landscape-tablet / small-laptop composition. This range gets its
+   own rhythm instead of inheriting the wide desktop layout. */
+@media (min-width: 901px) and (max-width: 1100px) {
+  .tabletPage :global(section[aria-labelledby="categories-hero-title"]) {
+    width: min(calc(100% - 32px), var(--tablet-max)) !important;
+    min-height: 0 !important;
+    grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr) !important;
+    grid-template-areas: "visual copy" !important;
+    align-items: start !important;
+    gap: 24px !important;
+    padding-top: 112px !important;
+    padding-bottom: 46px !important;
+  }
+
+  .tabletPage :global(section[aria-labelledby="categories-hero-title"] [class*="heroCopy"]) {
+    align-self: start !important;
+    padding-top: 0 !important;
+  }
+
+  .tabletPage :global(section[aria-labelledby="categories-hero-title"] [class*="heroBadge"]) {
+    gap: 7px !important;
+    padding: 7px 11px !important;
+    font-size: 11px !important;
+  }
+
+  .tabletPage :global(section[aria-labelledby="categories-hero-title"] h1) {
+    max-width: 500px !important;
+    margin-top: 16px !important;
+    font-size: clamp(3rem, 5.3vw, 3.55rem) !important;
+    line-height: 1.13 !important;
+    letter-spacing: -0.055em !important;
+  }
+
+  .tabletPage :global(section[aria-labelledby="categories-hero-title"] [class*="heroLead"]) {
+    max-width: 500px !important;
+    margin-top: 16px !important;
+    font-size: 0.96rem !important;
+    line-height: 1.9 !important;
+  }
+
+  .tabletPage :global(section[aria-labelledby="categories-hero-title"] [class*="heroVisual"]) {
+    align-self: start !important;
+    padding-top: 30px !important;
+  }
+
+  .tabletPage :global(section[aria-labelledby="categories-hero-title"] [class*="heroVisual"] img) {
+    width: min(100%, 445px) !important;
+    filter: drop-shadow(0 22px 38px rgba(64, 38, 116, 0.09)) !important;
+  }
+
+  .tabletPage :global(section[aria-labelledby="category-explorer-title"]) {
+    width: min(calc(100% - 32px), var(--tablet-max)) !important;
+    padding-bottom: 76px !important;
+  }
+
+  .tabletPage :global(section[aria-labelledby="category-explorer-title"] [class*="shell"]) {
+    border-radius: 27px !important;
+    box-shadow: 0 22px 58px rgba(48, 31, 78, 0.07) !important;
+  }
+
+  .tabletPage :global(section[aria-labelledby="category-explorer-title"] [class*="tabsWrap"]) {
+    padding: 18px 18px 0 !important;
+  }
+
+  .tabletPage :global(section[aria-labelledby="category-explorer-title"] [role="tablist"]) {
+    width: min(100%, 620px) !important;
+    gap: 6px !important;
+    border-radius: 19px !important;
+    padding: 5px !important;
+  }
+
+  .tabletPage :global(section[aria-labelledby="category-explorer-title"] [role="tab"]) {
+    min-height: 50px !important;
+    border-radius: 14px !important;
+    font-size: 12px !important;
+  }
+
+  .tabletPage :global(section[aria-labelledby="category-explorer-title"] [class*="panelHeader"]) {
+    min-height: 92px !important;
+    padding: 20px 22px 14px !important;
+  }
+
+  .tabletPage :global(section[aria-labelledby="category-explorer-title"] [class*="panelHeader"] strong) {
+    font-size: 1.48rem !important;
+  }
+
+  .tabletPage :global(section[aria-labelledby="category-explorer-title"] [class*="categoryGrid"]) {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 14px !important;
+    padding: 8px 18px 24px !important;
+  }
+
+  .tabletPage :global(section[aria-labelledby="category-explorer-title"] [class*="categoryCard"]) {
+    min-height: 142px !important;
+    gap: 12px !important;
+    border-radius: 20px !important;
+    padding: 12px !important;
+  }
+
+  .tabletPage :global(section[aria-labelledby="category-explorer-title"] [class*="categoryVisual"]) {
+    width: 96px !important;
+    height: 96px !important;
+    flex-basis: 96px !important;
+    border-radius: 18px !important;
+    padding: 8px !important;
+  }
+
+  .tabletPage :global(section[aria-labelledby="category-explorer-title"] [class*="categoryCount"]) {
+    bottom: 12px !important;
+    left: 12px !important;
+  }
+
+  .tabletPage :global(section[aria-labelledby="category-explorer-title"] [class*="categoryBody"]) {
+    min-height: 100px !important;
+    padding: 2px 0 28px !important;
+  }
+
+  .tabletPage :global(section[aria-labelledby="category-explorer-title"] [class*="categoryTitleRow"] strong) {
+    font-size: 15px !important;
+  }
+
+  .tabletPage :global(section[aria-labelledby="category-explorer-title"] [class*="categoryBody"] small) {
+    margin-top: 5px !important;
+    font-size: 10px !important;
+    line-height: 1.75 !important;
+  }
+
+  .tabletPage :global(section[aria-labelledby="category-explorer-title"] [class*="categoryAction"]) {
+    padding-top: 6px !important;
+    font-size: 9px !important;
+  }
+
+  .tabletPage :global(section[aria-labelledby="category-explorer-title"] [class*="resultsArea"]) {
+    padding: 8px 18px 24px !important;
+  }
+
+  .tabletPage :global(section[aria-labelledby="category-explorer-title"] [class*="resultGrid"]),
+  .tabletPage :global(section[aria-labelledby="category-explorer-title"] [class*="skeletonGrid"]) {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 14px !important;
+  }
+
+  .tabletPage :global(section[aria-labelledby="category-explorer-title"] [class*="resultCard"]),
+  .tabletPage :global(section[aria-labelledby="category-explorer-title"] [class*="skeletonCard"]) {
+    border-radius: 18px !important;
+    padding: 13px !important;
+  }
+}

@@ -1,0 +1,420 @@
+.page {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 10% 7%, rgba(124, 58, 237, 0.09), transparent 25rem),
+    radial-gradient(circle at 90% 3%, rgba(245, 158, 11, 0.08), transparent 22rem),
+    linear-gradient(180deg, #ffffff 0%, #fdfcff 45%, #faf8ff 100%);
+}
+
+.page::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: min(900px, 100svh);
+  pointer-events: none;
+  background-image: radial-gradient(rgba(109, 40, 217, 0.075) 0.7px, transparent 0.7px);
+  background-size: 22px 22px;
+  opacity: 0.55;
+}
+
+.page :global(.backdrop-blur) {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+.page > section:first-of-type {
+  padding-top: 96px;
+}
+
+.page > section:first-of-type span[aria-hidden="true"] {
+  transform-origin: center;
+  animation: aboutBadgePulse 1.8s ease-in-out infinite;
+}
+
+.anchorSection {
+  scroll-margin-top: 96px;
+}
+
+.firstContentSection {
+  margin-top: 0;
+  padding-top: 28px;
+}
+
+.heroVisual {
+  position: relative;
+  isolation: isolate;
+}
+
+.heroVisual::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: 78%;
+  aspect-ratio: 1;
+  left: 9%;
+  top: 9%;
+  border-radius: 999px;
+  background: radial-gradient(circle, rgba(124, 58, 237, 0.18), rgba(124, 58, 237, 0.04) 56%, transparent 72%);
+  opacity: 0.9;
+}
+
+.heroVisual::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: 36%;
+  aspect-ratio: 1;
+  right: 4%;
+  bottom: 5%;
+  border-radius: 999px;
+  background: radial-gradient(circle, rgba(245, 158, 11, 0.2), transparent 70%);
+  opacity: 0.85;
+}
+
+.heroImage {
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+}
+
+.reveal {
+  opacity: 0;
+  transform: translateY(24px) scale(0.99);
+  transition:
+    opacity 700ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    transform 700ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition-delay: var(--about-delay, 0ms);
+}
+
+.reveal[data-visible="true"] {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+.glassCard {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgba(124, 58, 237, 0.11);
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 18px 52px rgba(76, 29, 149, 0.065);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.glassCard::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(130deg, rgba(255, 255, 255, 0.72), transparent 42%);
+}
+
+.storyPanel {
+  background:
+    radial-gradient(circle at 86% 10%, rgba(124, 58, 237, 0.14), transparent 38%),
+    radial-gradient(circle at 8% 92%, rgba(245, 158, 11, 0.12), transparent 34%),
+    linear-gradient(145deg, rgba(255, 255, 255, 0.98), rgba(249, 247, 255, 0.95));
+}
+
+.teamCard {
+  display: flex;
+  transition:
+    transform 350ms ease,
+    box-shadow 350ms ease,
+    border-color 350ms ease;
+}
+
+.teamCard:hover {
+  transform: translateY(-5px);
+  border-color: rgba(124, 58, 237, 0.22);
+  box-shadow: 0 24px 60px rgba(76, 29, 149, 0.09);
+}
+
+.memberCardInner {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+}
+
+.memberContent {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.memberLinks {
+  margin-top: auto;
+  padding-top: 20px;
+}
+
+.memberPhotoSlot {
+  position: relative;
+  display: grid;
+  width: 100%;
+  min-height: 290px;
+  place-content: center;
+  place-items: center;
+  gap: 12px;
+  overflow: hidden;
+  border-radius: 24px;
+  border: 1px solid rgba(124, 58, 237, 0.12);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.82),
+    0 16px 36px rgba(76, 29, 149, 0.07);
+  isolation: isolate;
+}
+
+.memberPhotoSlot::before {
+  content: "";
+  position: absolute;
+  inset: 12px;
+  z-index: -1;
+  border-radius: 18px;
+  border: 1px dashed rgba(124, 58, 237, 0.18);
+  background: rgba(255, 255, 255, 0.45);
+}
+
+.memberPhotoSlot::after {
+  content: "";
+  position: absolute;
+  width: 180px;
+  height: 180px;
+  left: -40px;
+  bottom: -60px;
+  z-index: -2;
+  border-radius: 999px;
+  opacity: 0.55;
+}
+
+.memberPhotoSlot > span {
+  font-size: clamp(4rem, 8vw, 6.25rem);
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.08em;
+  opacity: 0.44;
+}
+
+.memberPhotoSlot > svg {
+  opacity: 0.42;
+}
+
+.memberPhotoSlot > small {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  opacity: 0.55;
+}
+
+.memberPhotoViolet {
+  color: #6d28d9;
+  background:
+    radial-gradient(circle at 20% 18%, rgba(167, 139, 250, 0.28), transparent 36%),
+    linear-gradient(145deg, #ffffff 0%, #f3efff 100%);
+}
+
+.memberPhotoViolet::after {
+  background: rgba(124, 58, 237, 0.2);
+}
+
+.memberPhotoAmber {
+  color: #d97706;
+  background:
+    radial-gradient(circle at 80% 20%, rgba(251, 191, 36, 0.3), transparent 34%),
+    linear-gradient(145deg, #ffffff 0%, #fff8e8 100%);
+}
+
+.memberPhotoAmber::after {
+  background: rgba(245, 158, 11, 0.2);
+}
+
+.socialLink {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  cursor: pointer;
+  transition:
+    transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    border-color 260ms ease,
+    background-color 260ms ease,
+    color 260ms ease,
+    box-shadow 260ms ease;
+}
+
+.socialLink::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(120deg, transparent 10%, rgba(124, 58, 237, 0.08) 50%, transparent 90%);
+  transform: translateX(115%);
+  transition: transform 420ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.socialLink:hover {
+  transform: translateY(-3px) scale(1.02);
+  border-color: rgba(124, 58, 237, 0.28);
+  background: rgba(250, 247, 255, 0.98);
+  color: #5b21b6;
+  box-shadow: 0 12px 28px rgba(76, 29, 149, 0.1);
+}
+
+.socialLink:hover::before {
+  transform: translateX(-115%);
+}
+
+.socialLink > svg {
+  transition: transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.socialLink:hover > svg {
+  transform: translateY(-1px) scale(1.14) rotate(-4deg);
+}
+
+.socialLink:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 4px rgba(124, 58, 237, 0.12),
+    0 12px 28px rgba(76, 29, 149, 0.1);
+}
+
+.valueCard {
+  transition:
+    transform 320ms ease,
+    box-shadow 320ms ease,
+    border-color 320ms ease;
+}
+
+.valueCard:hover {
+  transform: translateY(-5px);
+  border-color: rgba(124, 58, 237, 0.2);
+  box-shadow: 0 20px 48px rgba(76, 29, 149, 0.08);
+}
+
+.cta {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 15% 35%, rgba(251, 191, 36, 0.25), transparent 24%),
+    radial-gradient(circle at 86% 12%, rgba(255, 255, 255, 0.18), transparent 26%),
+    linear-gradient(120deg, #5120b7 0%, #6d28d9 44%, #8b5cf6 100%);
+}
+
+.cta::before,
+.cta::after {
+  content: "";
+  position: absolute;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.cta::before {
+  width: 360px;
+  height: 360px;
+  left: -150px;
+  top: -210px;
+}
+
+.cta::after {
+  width: 260px;
+  height: 260px;
+  right: -90px;
+  bottom: -160px;
+}
+
+@keyframes aboutBadgePulse {
+  0%,
+  100% {
+    transform: scale(0.78);
+  }
+  50% {
+    transform: scale(1.22);
+  }
+}
+
+@media (min-width: 640px) {
+  .page > section:first-of-type {
+    padding-top: 104px;
+  }
+
+  .firstContentSection {
+    margin-top: 0;
+    padding-top: 36px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .page > section:first-of-type {
+    padding-top: 112px;
+  }
+
+  .heroVisual::before {
+    width: 68%;
+    left: 16%;
+  }
+
+  .firstContentSection {
+    margin-top: 0;
+    padding-top: 44px;
+  }
+}
+
+@media (min-width: 1280px) {
+  .page > section:first-of-type {
+    padding-top: 112px;
+  }
+
+  .firstContentSection {
+    margin-top: 0;
+    padding-top: 48px;
+  }
+}
+
+@media (max-width: 639px) {
+  .anchorSection {
+    scroll-margin-top: 82px;
+  }
+
+  .memberPhotoSlot {
+    min-height: 220px;
+  }
+}
+
+@media (hover: none) {
+  .teamCard:hover,
+  .valueCard:hover,
+  .socialLink:hover {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page > section:first-of-type span[aria-hidden="true"] {
+    animation: none;
+  }
+
+  .reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+
+  .teamCard,
+  .valueCard,
+  .socialLink,
+  .socialLink::before,
+  .socialLink > svg {
+    transition: none;
+  }
+}
+
+/* Real team photos: remove every decorative placeholder layer. */
+.teamCard::after,
+.memberPhotoSlot::before,
+.memberPhotoSlot::after {
+  content: none !important;
+  display: none !important;
+  background: none !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}

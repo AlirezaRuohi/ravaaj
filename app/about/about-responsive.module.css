@@ -1,0 +1,205 @@
+.responsiveHook {
+  display: none;
+}
+
+@media (min-width: 900px) and (max-width: 1100px) {
+  .responsiveHook + :global(main[lang="fa"][dir="rtl"]) > section:first-of-type {
+    padding: 104px 28px 48px !important;
+  }
+
+  .responsiveHook + :global(main[lang="fa"][dir="rtl"]) > section:first-of-type > div {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr) !important;
+    align-items: start !important;
+    gap: 32px !important;
+    direction: ltr !important;
+  }
+
+  .responsiveHook + :global(main[lang="fa"][dir="rtl"]) > section:first-of-type > div > div:first-child {
+    align-self: center !important;
+    width: 100% !important;
+    max-width: 480px !important;
+    margin-inline: auto !important;
+  }
+
+  .responsiveHook + :global(main[lang="fa"][dir="rtl"]) > section:first-of-type > div > div:last-child {
+    align-self: start !important;
+    padding-top: 10px !important;
+    text-align: right !important;
+  }
+
+  .responsiveHook + :global(main[lang="fa"][dir="rtl"]) > section:first-of-type h1 {
+    max-width: 520px !important;
+    font-size: clamp(2.35rem, 4.25vw, 3rem) !important;
+    line-height: 1.2 !important;
+  }
+
+  .responsiveHook + :global(main[lang="fa"][dir="rtl"]) > section:first-of-type p {
+    max-width: 540px !important;
+    margin-inline: 0 !important;
+    font-size: 0.96rem !important;
+    line-height: 2 !important;
+  }
+
+  .responsiveHook + :global(main[lang="fa"][dir="rtl"]) :global([class*="storyPanel"]) {
+    padding: 28px !important;
+  }
+
+  .responsiveHook + :global(main[lang="fa"][dir="rtl"]) :global([class*="storyPanel"]) > div {
+    grid-template-columns: minmax(0, 1.04fr) minmax(330px, 0.96fr) !important;
+    align-items: center !important;
+    gap: 32px !important;
+  }
+
+  .responsiveHook + :global(main[lang="fa"][dir="rtl"]) :global(#team) {
+    padding-top: 56px !important;
+    padding-bottom: 56px !important;
+  }
+
+  .responsiveHook + :global(main[lang="fa"][dir="rtl"]) :global(#team > div > div:nth-child(2)) {
+    grid-template-columns: 1fr !important;
+    gap: 18px !important;
+    max-width: 980px !important;
+    margin-inline: auto !important;
+  }
+
+  .responsiveHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="teamCard"]) {
+    padding: 16px !important;
+  }
+
+  .responsiveHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberCardInner"]) {
+    flex-direction: row !important;
+    align-items: stretch !important;
+    gap: 18px !important;
+  }
+
+  .responsiveHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberPhotoSlot"]) {
+    width: 34% !important;
+    min-width: 260px !important;
+    min-height: 300px !important;
+    flex: 0 0 34% !important;
+  }
+
+  .responsiveHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberContent"]) {
+    min-width: 0 !important;
+    padding: 14px 12px 6px 6px !important;
+  }
+
+  .responsiveHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberContent"] > p:nth-of-type(2)) {
+    margin-top: 12px !important;
+    font-size: 0.9rem !important;
+    line-height: 2 !important;
+  }
+
+  .responsiveHook + :global(main[lang="fa"][dir="rtl"]) :global(#values) {
+    padding-top: 56px !important;
+    padding-bottom: 56px !important;
+  }
+
+  .responsiveHook + :global(main[lang="fa"][dir="rtl"]) :global(#values > div > div:nth-child(2)) {
+    gap: 14px !important;
+  }
+
+  .responsiveHook + :global(main[lang="fa"][dir="rtl"]) > section:last-of-type {
+    padding-top: 24px !important;
+    padding-bottom: 72px !important;
+  }
+}
+
+@media (min-width: 640px) and (max-width: 899px) {
+  .responsiveHook + :global(main[lang="fa"][dir="rtl"]) > section:first-of-type {
+    padding-top: 96px !important;
+    padding-bottom: 42px !important;
+  }
+
+  .responsiveHook + :global(main[lang="fa"][dir="rtl"]) > section:first-of-type > div {
+    gap: 24px !important;
+  }
+
+  .responsiveHook + :global(main[lang="fa"][dir="rtl"]) > section:first-of-type > div > div:first-child {
+    width: min(78vw, 620px) !important;
+  }
+
+  .responsiveHook + :global(main[lang="fa"][dir="rtl"]) > section:first-of-type h1 {
+    max-width: 680px !important;
+    margin-inline: auto !important;
+    font-size: clamp(2.35rem, 6.2vw, 3rem) !important;
+  }
+
+  .responsiveHook + :global(main[lang="fa"][dir="rtl"]) > section:first-of-type p {
+    max-width: 650px !important;
+  }
+
+  .responsiveHook + :global(main[lang="fa"][dir="rtl"]) :global([class*="storyPanel"]) {
+    padding: 26px !important;
+  }
+
+  .responsiveHook + :global(main[lang="fa"][dir="rtl"]) :global(#team > div > div:nth-child(2)) {
+    max-width: 760px !important;
+    margin-inline: auto !important;
+  }
+
+  .responsiveHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberPhotoSlot"]) {
+    min-height: 250px !important;
+  }
+}
+
+@media (max-width: 639px) {
+  .responsiveHook + :global(main[lang="fa"][dir="rtl"]) > section:first-of-type {
+    padding-top: 86px !important;
+    padding-bottom: 30px !important;
+  }
+
+  .responsiveHook + :global(main[lang="fa"][dir="rtl"]) > section:first-of-type > div {
+    gap: 18px !important;
+  }
+
+  .responsiveHook + :global(main[lang="fa"][dir="rtl"]) > section:first-of-type h1 {
+    font-size: clamp(1.95rem, 9.7vw, 2.45rem) !important;
+    line-height: 1.25 !important;
+  }
+
+  .responsiveHook + :global(main[lang="fa"][dir="rtl"]) > section:first-of-type p {
+    margin-top: 14px !important;
+    font-size: 0.88rem !important;
+    line-height: 1.9 !important;
+  }
+
+  .responsiveHook + :global(main[lang="fa"][dir="rtl"]) :global([class*="storyPanel"]) {
+    border-radius: 24px !important;
+    padding: 18px !important;
+  }
+
+  .responsiveHook + :global(main[lang="fa"][dir="rtl"]) :global(#team) {
+    padding-top: 42px !important;
+    padding-bottom: 42px !important;
+  }
+
+  .responsiveHook + :global(main[lang="fa"][dir="rtl"]) :global(#team > div > div:nth-child(2)) {
+    margin-top: 26px !important;
+    gap: 14px !important;
+  }
+
+  .responsiveHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="teamCard"]) {
+    border-radius: 24px !important;
+    padding: 12px !important;
+  }
+
+  .responsiveHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberPhotoSlot"]) {
+    min-height: 190px !important;
+    border-radius: 19px !important;
+  }
+
+  .responsiveHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberContent"]) {
+    padding-top: 18px !important;
+  }
+
+  .responsiveHook + :global(main[lang="fa"][dir="rtl"]) :global(#values) {
+    padding-top: 42px !important;
+    padding-bottom: 42px !important;
+  }
+
+  .responsiveHook + :global(main[lang="fa"][dir="rtl"]) > section:last-of-type {
+    padding-top: 16px !important;
+    padding-bottom: 56px !important;
+  }
+}
