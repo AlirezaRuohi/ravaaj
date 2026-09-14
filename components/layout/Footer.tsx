@@ -57,7 +57,7 @@ const footerColumns: FooterColumn[] = [
     links: [
       { label: "محصولات تازه", href: "/products" },
       { label: "همراهی‌ها", href: "/hamrahi" },
-      { label: "دسته‌بندی‌ها", href: "/products" },
+      { label: "دسته‌بندی‌ها", href: "/categories" },
       { label: "رتبه‌بندی‌ها", href: "/search?sort=popular" },
     ],
   },
