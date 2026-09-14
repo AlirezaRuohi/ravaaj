@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { useDeferredValue, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ChevronLeft, ChevronRight, Search, X } from "lucide-react";
 import type { BlogArticle, BlogCategory, BlogCategoryKey } from "./articles";
 import styles from "./BlogExplorer.module.css";
@@ -49,10 +49,6 @@ export default function BlogExplorer({ articles, categories }: BlogExplorerProps
     });
   }, [activeCategory, articles, deferredQuery]);
 
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [activeCategory, deferredQuery]);
-
   const totalPages = Math.max(1, Math.ceil(filteredArticles.length / ARTICLES_PER_PAGE));
   const safePage = Math.min(currentPage, totalPages);
   const visibleArticles = filteredArticles.slice(
@@ -68,7 +64,17 @@ export default function BlogExplorer({ articles, categories }: BlogExplorerProps
     });
   };
 
-  const clearSearch = () => setQuery("");
+  const updateQuery = (value: string) => {
+    setQuery(value);
+    setCurrentPage(1);
+  };
+
+  const updateCategory = (category: CategoryFilter) => {
+    setActiveCategory(category);
+    setCurrentPage(1);
+  };
+
+  const clearSearch = () => updateQuery("");
 
   return (
     <section id="articles" ref={resultsRef} className={styles.explorer} aria-labelledby="blog-articles-title">
@@ -89,7 +95,7 @@ export default function BlogExplorer({ articles, categories }: BlogExplorerProps
             <input
               type="search"
               value={query}
-              onChange={(event) => setQuery(event.target.value)}
+              onChange={(event) => updateQuery(event.target.value)}
               placeholder="جست‌وجو در عنوان، موضوع یا متن مقاله..."
               autoComplete="off"
             />
@@ -105,7 +111,7 @@ export default function BlogExplorer({ articles, categories }: BlogExplorerProps
               type="button"
               className={styles.filterButton}
               data-active={activeCategory === "all" ? "true" : "false"}
-              onClick={() => setActiveCategory("all")}
+              onClick={() => updateCategory("all")}
             >
               همه
             </button>
@@ -116,7 +122,7 @@ export default function BlogExplorer({ articles, categories }: BlogExplorerProps
                 className={styles.filterButton}
                 data-category={category.key}
                 data-active={activeCategory === category.key ? "true" : "false"}
-                onClick={() => setActiveCategory(category.key)}
+                onClick={() => updateCategory(category.key)}
               >
                 <span className={styles.filterDot} aria-hidden="true" />
                 {category.label}
@@ -173,8 +179,8 @@ export default function BlogExplorer({ articles, categories }: BlogExplorerProps
           <button
             type="button"
             onClick={() => {
-              setQuery("");
-              setActiveCategory("all");
+              updateQuery("");
+              updateCategory("all");
             }}
           >
             نمایش همه مقاله‌ها
