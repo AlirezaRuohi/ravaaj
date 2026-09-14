@@ -82,7 +82,7 @@ export default async function BlogArticlePage({
       />
       <RavajHeader />
       <main dir="rtl" lang="fa" className={`${styles.page} ${styles.articlePage}`}>
-        <article className={styles.articleShell}>
+        <article className={styles.articleShell} data-category={article.categoryKey}>
           <Link href="/blog" className={styles.backLink}>
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
             برگشت به مجله
@@ -96,6 +96,8 @@ export default async function BlogArticlePage({
             <h1>{article.title}</h1>
             <p className={styles.articleIntro}>{article.excerpt}</p>
           </header>
+
+          <div className={styles.articleImagePlaceholder} aria-hidden="true" />
 
           <div className={styles.articleBody}>
             {article.sections.map((section, index) => (
