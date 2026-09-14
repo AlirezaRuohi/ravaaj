@@ -7,6 +7,32 @@
   display: none;
 }
 
+/*
+ * usePathname resolves the active item after the client header hydrates. On the
+ * landing page we also provide a first-paint fallback so Home is visibly active
+ * before hydration. :has() is already part of this module's browser contract.
+ */
+:global(body:has(main.home-landing-canvas)) .publicHeader :global(nav[aria-label="ناوبری اصلی رواج"] > ul > li:first-child > a) {
+  color: #6d28d9 !important;
+}
+
+:global(body:has(main.home-landing-canvas)) .publicHeader :global(nav[aria-label="ناوبری اصلی رواج"] > ul > li:first-child > a > span:first-child) {
+  transform: scale(1) !important;
+  background: #f5efff !important;
+  opacity: 1 !important;
+  box-shadow: inset 0 0 0 1px rgba(212, 187, 255, .75);
+}
+
+:global(body:has(main.home-landing-canvas)) .publicHeader :global(#ravaj-mobile-menu nav[aria-label="منوی موبایل رواج"] > ul > li:first-child > a) {
+  background: #f5efff !important;
+  color: #6d28d9 !important;
+}
+
+:global(body:has(main.home-landing-canvas)) .publicHeader :global(#ravaj-mobile-menu nav[aria-label="منوی موبایل رواج"] > ul > li:first-child > a > span:last-child) {
+  background: #6d28d9 !important;
+  box-shadow: 0 0 0 5px rgba(109, 40, 217, .1);
+}
+
 @media (max-width: 1023px) {
   .publicHeader :global(#ravaj-mobile-menu .space-y-2 > div.relative.min-w-0:first-child) {
     display: none;
