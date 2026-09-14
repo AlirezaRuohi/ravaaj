@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight, CalendarDays } from "lucide-react";
 import { notFound } from "next/navigation";
 import RavajFooter from "@/components/layout/Footer";
 import RavajHeader from "@/components/layout/PublicHeader";
+import { RuntimeImage } from "@/components/media/RuntimeImage";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
 import { getBlogArticleImagePath, getBlogArticlePublishedAt } from "../articleSeo";
 import { blogArticles, getBlogArticle } from "../articles";
@@ -188,7 +189,7 @@ export default async function BlogArticlePage({
             </div>
           </header>
 
-          <img
+          <RuntimeImage
             src={imagePath}
             alt={`کاور مقاله «${article.title}»`}
             width={1200}
