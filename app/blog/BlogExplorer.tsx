@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useDeferredValue, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Search, X } from "lucide-react";
 import { RuntimeImage } from "@/components/media/RuntimeImage";
+import { getBlogArticleImagePath } from "./articleSeo";
 import type { BlogArticle, BlogCategory, BlogCategoryKey } from "./articles";
 import styles from "./BlogExplorer.module.css";
 
@@ -203,7 +204,7 @@ export default function BlogExplorer({ articles, categories }: BlogExplorerProps
               data-category={article.categoryKey}
             >
               <RuntimeImage
-                src={`/blog/${encodeURIComponent(article.slug)}/opengraph-image`}
+                src={getBlogArticleImagePath(article.slug)}
                 alt={`کاور مقاله «${article.title}»`}
                 width={1200}
                 height={630}
