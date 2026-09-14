@@ -12,5 +12,5 @@ export function getBlogArticlePublishedAt(slug: string) {
 }
 
 export function getBlogArticleImagePath(slug: string) {
-  return `/blog/${encodeURIComponent(slug)}/opengraph-image`;
+  return `/blog/${encodeURIComponent(slug)}/cover`;
 }
