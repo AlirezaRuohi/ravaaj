@@ -13,35 +13,35 @@
   color: var(--text);
 }
 
-[data-category="product"] {
+.page [data-category="product"] {
   --category: #6d28d9;
   --category-strong: #5b21b6;
   --category-soft: #f5f0ff;
   --category-border: #dfd1fb;
 }
 
-[data-category="marketing"] {
+.page [data-category="marketing"] {
   --category: #d97706;
   --category-strong: #b45309;
   --category-soft: #fff8e8;
   --category-border: #f4d59a;
 }
 
-[data-category="users"] {
+.page [data-category="users"] {
   --category: #059669;
   --category-strong: #047857;
   --category-soft: #ecfdf5;
   --category-border: #b9ead7;
 }
 
-[data-category="growth"] {
+.page [data-category="growth"] {
   --category: #2563eb;
   --category-strong: #1d4ed8;
   --category-soft: #eff6ff;
   --category-border: #c9dcff;
 }
 
-[data-category="operations"] {
+.page [data-category="operations"] {
   --category: #e11d48;
   --category-strong: #be123c;
   --category-soft: #fff1f4;
