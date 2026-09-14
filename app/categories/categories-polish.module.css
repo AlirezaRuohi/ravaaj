@@ -1,0 +1,141 @@
+.polishedPage {
+  --polish-violet: #6d28d9;
+}
+
+.heroEntrance {
+  isolation: isolate;
+  min-height: 620px !important;
+  grid-template-columns: minmax(430px, 0.98fr) minmax(0, 1.02fr) !important;
+  gap: clamp(38px, 5vw, 78px) !important;
+  padding-top: 132px !important;
+  padding-bottom: 56px !important;
+}
+
+.heroEntrance > :first-child {
+  animation: heroCopyEnter 640ms cubic-bezier(0.22, 1, 0.36, 1) 70ms both;
+}
+
+.heroEntrance > :last-child {
+  animation: heroVisualEnter 720ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
+}
+
+.heroCopy h1 {
+  max-width: 670px !important;
+  margin-top: 20px !important;
+  color: #191247 !important;
+  font-size: clamp(3rem, 5vw, 4.8rem) !important;
+  font-weight: 950 !important;
+  line-height: 1.14 !important;
+  letter-spacing: -0.06em !important;
+}
+
+.heroLead {
+  max-width: 570px !important;
+  margin-top: 20px !important;
+  color: #6d7688 !important;
+  font-size: clamp(1rem, 1.2vw, 1.15rem) !important;
+  font-weight: 650 !important;
+  line-height: 1.95 !important;
+}
+
+.heroVisual img {
+  width: min(100%, 610px) !important;
+  filter: drop-shadow(0 28px 50px rgba(64, 38, 116, 0.1)) !important;
+}
+
+.polishedPage :global(section[aria-labelledby="category-explorer-title"]) {
+  animation: explorerEnter 620ms cubic-bezier(0.22, 1, 0.36, 1) 180ms both;
+}
+
+@keyframes heroCopyEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(26px, 18px, 0);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    filter: blur(0);
+  }
+}
+
+@keyframes heroVisualEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(-26px, 20px, 0) scale(0.975);
+    filter: blur(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0);
+  }
+}
+
+@keyframes explorerEnter {
+  from {
+    opacity: 0;
+    transform: translateY(22px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 900px) {
+  .heroEntrance {
+    min-height: 0 !important;
+    grid-template-columns: 1fr !important;
+    grid-template-areas: "copy" "visual" !important;
+    gap: 26px !important;
+    padding-top: 112px !important;
+    padding-bottom: 42px !important;
+  }
+
+  .heroCopy {
+    text-align: center !important;
+  }
+
+  .heroCopy h1,
+  .heroLead {
+    margin-inline: auto !important;
+  }
+
+  .heroVisual img {
+    width: min(88vw, 540px) !important;
+  }
+}
+
+@media (max-width: 600px) {
+  .heroEntrance {
+    width: min(100% - 24px, 1280px) !important;
+    gap: 20px !important;
+    padding-top: 98px !important;
+    padding-bottom: 32px !important;
+  }
+
+  .heroCopy h1 {
+    font-size: clamp(2.45rem, 12vw, 3.35rem) !important;
+    line-height: 1.18 !important;
+  }
+
+  .heroLead {
+    max-width: 360px !important;
+    font-size: 0.96rem !important;
+    line-height: 1.85 !important;
+  }
+
+  .heroVisual img {
+    width: min(92vw, 470px) !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .heroEntrance > :first-child,
+  .heroEntrance > :last-child,
+  .polishedPage :global(section[aria-labelledby="category-explorer-title"]) {
+    animation: none !important;
+  }
+}

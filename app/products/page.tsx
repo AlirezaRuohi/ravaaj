@@ -1,14 +1,22 @@
+import type { Metadata } from "next";
 import ProductListClient, { type ApiProduct } from "./ProductListClient";
 import { dbCountProducts, dbListProducts } from "@/lib/data/products";
+import { resolveProductCategoryQuery } from "@/lib/product-categories";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
+
+export const metadata: Metadata = {
+  title: "محصولات | رواج",
+  description: "فهرست کامل محصولات ثبت‌شده در رواج",
+  referrer: "same-origin",
+};
 
 const PRODUCTS_PER_PAGE = 16;
 const FEATURED_PLACEMENT_ENABLED = false;
 const FEATURED_PLACEMENT_AUTO_LIMIT = 8;
 
-async function getInitialProducts(): Promise<{
+async function getInitialProducts(category?: string): Promise<{
   products: ApiProduct[];
   topProducts: ApiProduct[];
   sponsoredProducts: ApiProduct[];
@@ -20,6 +28,7 @@ async function getInitialProducts(): Promise<{
       page: 1,
       pageSize: PRODUCTS_PER_PAGE,
       sort: "popular" as const,
+      category,
     };
     const [products, total] = await Promise.all([
       dbListProducts(options),
@@ -41,8 +50,16 @@ async function getInitialProducts(): Promise<{
   }
 }
 
-export default async function ProductsPage() {
-  const initial = await getInitialProducts();
+export default async function ProductsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ category?: string | string[] }>;
+}) {
+  const params = await searchParams;
+  const rawCategory = Array.isArray(params.category) ? params.category[0] : params.category;
+  const category = resolveProductCategoryQuery(rawCategory);
+  const initial = await getInitialProducts(category);
+
   return (
     <ProductListClient
       initialProducts={initial.products}

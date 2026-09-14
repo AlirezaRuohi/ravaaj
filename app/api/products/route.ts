@@ -11,13 +11,47 @@ import { productSubmissionSchema } from "@/lib/products/submission-schema";
 
 export const dynamic = "force-dynamic";
 
+const PRODUCT_CATEGORY_TITLES: Record<string, string> = {
+  ai: "هوش مصنوعی",
+  web: "وب‌سایت و SaaS",
+  development: "ابزار توسعه",
+  marketing: "بازاریابی",
+  design: "طراحی",
+  productivity: "بهره‌وری",
+  finance: "مالی",
+  education: "آموزش",
+};
+
+function resolveProductCategoryQuery(value?: string | null) {
+  if (!value) return undefined;
+  const trimmed = value.trim();
+  if (!trimmed) return undefined;
+  return PRODUCT_CATEGORY_TITLES[trimmed.toLowerCase()] ?? trimmed;
+}
+
+function getCategoryFromSameOriginReferrer(request: Request) {
+  const referrer = request.headers.get("referer");
+  if (!referrer) return undefined;
+
+  try {
+    const requestUrl = new URL(request.url);
+    const referrerUrl = new URL(referrer);
+    if (requestUrl.origin !== referrerUrl.origin) return undefined;
+    return referrerUrl.searchParams.get("category")?.trim() || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function GET(request: Request) {
   return withApiErrors("app/api/products/route.ts:GET", "دریافت محصول", async () => {
     const search = new URL(request.url).searchParams;
     const page = Math.max(1, Number(search.get("page")) || 1);
     const pageSize = Math.min(60, Math.max(1, Number(search.get("pageSize")) || 24));
     const query = search.get("q")?.trim() || undefined;
-    const category = search.get("category")?.trim() || undefined;
+    const explicitCategory = search.get("category")?.trim() || undefined;
+    const referrerCategory = explicitCategory ? undefined : getCategoryFromSameOriginReferrer(request);
+    const category = resolveProductCategoryQuery(explicitCategory ?? referrerCategory);
     const kindValue = search.get("kind");
     const kindGroup = kindValue === "website" || kindValue === "app" || kindValue === "digital" || kindValue === "physical" ? kindValue : undefined;
     const allowedStatus = new Set(["ready", "sale", "beta", "building"] as const);
@@ -31,7 +65,13 @@ export async function GET(request: Request) {
         products,
         pagination: { page, pageSize, total, totalPages: Math.max(1, Math.ceil(total / pageSize)), hasMore: page * pageSize < total },
       },
-      { headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" } },
+      {
+        headers: {
+          "Cache-Control": referrerCategory
+            ? "private, no-store"
+            : "public, s-maxage=60, stale-while-revalidate=300",
+        },
+      },
     );
   });
 }
