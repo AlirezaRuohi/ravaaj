@@ -201,7 +201,14 @@ export default function BlogExplorer({ articles, categories }: BlogExplorerProps
               className={styles.articleCard}
               data-category={article.categoryKey}
             >
-              <div className={styles.cardImagePlaceholder} aria-hidden="true" />
+              <img
+                src={`/blog/${encodeURIComponent(article.slug)}/opengraph-image`}
+                alt={`کاور مقاله «${article.title}»`}
+                width={1200}
+                height={630}
+                loading="lazy"
+                className={styles.cardImagePlaceholder}
+              />
               <div className={styles.cardContent}>
                 <div className={styles.cardMeta}>
                   <span className={styles.cardCategory}>{article.category}</span>
