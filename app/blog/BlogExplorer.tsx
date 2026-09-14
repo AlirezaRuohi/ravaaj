@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useDeferredValue, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ChevronLeft, ChevronRight, Search, X } from "lucide-react";
+import { ArrowLeft, Search, X } from "lucide-react";
 import type { BlogArticle, BlogCategory, BlogCategoryKey } from "./articles";
 import styles from "./BlogExplorer.module.css";
 
@@ -27,6 +27,10 @@ function normalizeSearchValue(value: string) {
     .replace(/ي/g, "ی")
     .replace(/ك/g, "ک")
     .replace(/\s+/g, " ");
+}
+
+function toPersianNumber(value: number) {
+  return value.toLocaleString("fa-IR");
 }
 
 export default function BlogExplorer({ articles, categories }: BlogExplorerProps) {
@@ -55,6 +59,15 @@ export default function BlogExplorer({ articles, categories }: BlogExplorerProps
     (safePage - 1) * ARTICLES_PER_PAGE,
     safePage * ARTICLES_PER_PAGE,
   );
+  const activeCategoryData =
+    activeCategory === "all"
+      ? null
+      : categories.find((category) => category.key === activeCategory) ?? null;
+  const hasActiveControls = query.trim().length > 0 || activeCategory !== "all";
+  const startItem = filteredArticles.length
+    ? (safePage - 1) * ARTICLES_PER_PAGE + 1
+    : 0;
+  const endItem = Math.min(safePage * ARTICLES_PER_PAGE, filteredArticles.length);
 
   const changePage = (page: number) => {
     const nextPage = Math.min(Math.max(page, 1), totalPages);
@@ -74,21 +87,25 @@ export default function BlogExplorer({ articles, categories }: BlogExplorerProps
     setCurrentPage(1);
   };
 
-  const clearSearch = () => updateQuery("");
+  const clearControls = () => {
+    setQuery("");
+    setActiveCategory("all");
+    setCurrentPage(1);
+  };
 
   return (
-    <section id="articles" ref={resultsRef} className={styles.explorer} aria-labelledby="blog-articles-title">
-      <div className={styles.panel}>
-        <div className={styles.panelHeading}>
-          <div>
-            <span className={styles.eyebrow}>همه مقاله‌ها</span>
-            <h2 id="blog-articles-title">جست‌وجو و فیلتر بین نوشته‌های مجله</h2>
-            <p>همه مقاله‌ها در یک گرید واحد هستند؛ موضوعت را انتخاب کن یا با چند کلمه پیدایش کن.</p>
-          </div>
-          <span className={styles.totalCount}>{articles.length.toLocaleString("fa-IR")} مقاله</span>
-        </div>
+    <section
+      id="articles"
+      ref={resultsRef}
+      className={styles.explorer}
+      aria-labelledby="blog-articles-title"
+    >
+      <h2 id="blog-articles-title" className="sr-only">
+        همه مقاله‌های مجله رواج
+      </h2>
 
-        <div className={styles.controls}>
+      <div className={styles.panel}>
+        <div className={styles.panelBody}>
           <label className={styles.searchBox}>
             <Search className={styles.searchIcon} aria-hidden="true" />
             <span className="sr-only">جست‌وجو در مقاله‌ها</span>
@@ -96,54 +113,83 @@ export default function BlogExplorer({ articles, categories }: BlogExplorerProps
               type="search"
               value={query}
               onChange={(event) => updateQuery(event.target.value)}
-              placeholder="جست‌وجو در عنوان، موضوع یا متن مقاله..."
+              placeholder="جستجوی مقاله، موضوع، دسته‌بندی..."
               autoComplete="off"
             />
             {query ? (
-              <button type="button" onClick={clearSearch} className={styles.clearButton} aria-label="پاک کردن جست‌وجو">
+              <button
+                type="button"
+                onClick={() => updateQuery("")}
+                className={styles.clearButton}
+                aria-label="پاک کردن جست‌وجو"
+              >
                 <X aria-hidden="true" />
               </button>
             ) : null}
           </label>
 
-          <div className={styles.filterRow} aria-label="فیلتر دسته‌بندی مقاله‌ها">
-            <button
-              type="button"
-              className={styles.filterButton}
-              data-active={activeCategory === "all" ? "true" : "false"}
-              onClick={() => updateCategory("all")}
-            >
-              همه
-            </button>
-            {categories.map((category) => (
+          <div className={styles.filterBlock}>
+            <div className={styles.filterHeader}>
+              <span className={styles.filterLabel}>دسته‌بندی مقاله‌ها</span>
+              <span className={styles.filterHint}>موضوع موردنظرت را انتخاب کن</span>
+            </div>
+
+            <div className={styles.filterRow} aria-label="فیلتر دسته‌بندی مقاله‌ها">
               <button
-                key={category.key}
                 type="button"
                 className={styles.filterButton}
-                data-category={category.key}
-                data-active={activeCategory === category.key ? "true" : "false"}
-                onClick={() => updateCategory(category.key)}
+                data-active={activeCategory === "all" ? "true" : "false"}
+                onClick={() => updateCategory("all")}
               >
-                <span className={styles.filterDot} aria-hidden="true" />
-                {category.label}
+                همه مقاله‌ها
               </button>
-            ))}
+              {categories.map((category) => (
+                <button
+                  key={category.key}
+                  type="button"
+                  className={styles.filterButton}
+                  data-category={category.key}
+                  data-active={activeCategory === category.key ? "true" : "false"}
+                  onClick={() => updateCategory(category.key)}
+                >
+                  <span className={styles.filterDot} aria-hidden="true" />
+                  {category.label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
-      </div>
 
-      <div className={styles.resultsToolbar}>
-        <p aria-live="polite">
-          {filteredArticles.length.toLocaleString("fa-IR")} نتیجه
-          {activeCategory !== "all"
-            ? ` در ${categories.find((category) => category.key === activeCategory)?.label ?? "دسته انتخاب‌شده"}`
-            : ""}
-        </p>
-        {totalPages > 1 ? (
-          <span>
-            صفحه {safePage.toLocaleString("fa-IR")} از {totalPages.toLocaleString("fa-IR")}
-          </span>
-        ) : null}
+        <div className={styles.summaryBar} aria-live="polite">
+          <div className={styles.summaryText}>
+            <span className={styles.resultCount}>
+              <strong>{toPersianNumber(filteredArticles.length)}</strong> مقاله
+            </span>
+            {activeCategoryData ? (
+              <span
+                className={styles.activeCategoryTag}
+                data-category={activeCategoryData.key}
+              >
+                <span className={styles.filterDot} aria-hidden="true" />
+                {activeCategoryData.label}
+              </span>
+            ) : null}
+            {query.trim() ? (
+              <span className={styles.activeQueryTag}>
+                جستجو: <b>{query.trim()}</b>
+              </span>
+            ) : null}
+          </div>
+
+          {hasActiveControls ? (
+            <button type="button" onClick={clearControls} className={styles.resetButton}>
+              پاک کردن فیلترها
+              <X aria-hidden="true" />
+            </button>
+          ) : (
+            <span className={styles.noFilterText}>همه نوشته‌های مجله</span>
+          )}
+        </div>
       </div>
 
       {visibleArticles.length ? (
@@ -176,13 +222,7 @@ export default function BlogExplorer({ articles, categories }: BlogExplorerProps
           <Search aria-hidden="true" />
           <h3>مقاله‌ای با این فیلتر پیدا نشد</h3>
           <p>عبارت جست‌وجو را کوتاه‌تر کن یا یک دسته دیگر را انتخاب کن.</p>
-          <button
-            type="button"
-            onClick={() => {
-              updateQuery("");
-              updateCategory("all");
-            }}
-          >
+          <button type="button" onClick={clearControls}>
             نمایش همه مقاله‌ها
           </button>
         </div>
@@ -190,40 +230,48 @@ export default function BlogExplorer({ articles, categories }: BlogExplorerProps
 
       {totalPages > 1 ? (
         <nav className={styles.pagination} aria-label="صفحه‌بندی مقاله‌ها">
-          <button
-            type="button"
-            onClick={() => changePage(safePage - 1)}
-            disabled={safePage === 1}
-            aria-label="صفحه قبلی"
-            className={styles.pageArrow}
-          >
-            <ChevronRight aria-hidden="true" />
-          </button>
+          <span className={styles.paginationSummary}>
+            نمایش {toPersianNumber(startItem)} تا {toPersianNumber(endItem)} از{" "}
+            {toPersianNumber(filteredArticles.length)} مقاله
+          </span>
 
-          <div className={styles.pageNumbers}>
-            {Array.from({ length: totalPages }, (_, index) => index + 1).map((page) => (
-              <button
-                key={page}
-                type="button"
-                className={styles.pageNumber}
-                data-active={safePage === page ? "true" : "false"}
-                aria-current={safePage === page ? "page" : undefined}
-                onClick={() => changePage(page)}
-              >
-                {page.toLocaleString("fa-IR")}
-              </button>
-            ))}
+          <div className={styles.paginationControls}>
+            <button
+              type="button"
+              onClick={() => changePage(safePage - 1)}
+              disabled={safePage === 1}
+              className={styles.paginationDirection}
+            >
+              قبلی
+            </button>
+
+            <div className={styles.pageNumbers}>
+              {Array.from({ length: totalPages }, (_, index) => index + 1).map((page) => {
+                const isActive = safePage === page;
+                return (
+                  <button
+                    key={page}
+                    type="button"
+                    className={styles.pageNumber}
+                    data-active={isActive ? "true" : "false"}
+                    aria-current={isActive ? "page" : undefined}
+                    onClick={() => changePage(page)}
+                  >
+                    {toPersianNumber(page)}
+                  </button>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => changePage(safePage + 1)}
+              disabled={safePage === totalPages}
+              className={styles.paginationDirection}
+            >
+              بعدی
+            </button>
           </div>
-
-          <button
-            type="button"
-            onClick={() => changePage(safePage + 1)}
-            disabled={safePage === totalPages}
-            aria-label="صفحه بعدی"
-            className={styles.pageArrow}
-          >
-            <ChevronLeft aria-hidden="true" />
-          </button>
         </nav>
       ) : null}
     </section>
