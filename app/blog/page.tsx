@@ -5,6 +5,7 @@ import { ArrowLeft, BookOpenText, Rocket } from "lucide-react";
 import RavajFooter from "@/components/layout/Footer";
 import RavajHeader from "@/components/layout/PublicHeader";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
+import BlogExplorer, { type BlogArticleCard } from "./BlogExplorer";
 import { blogArticles, blogCategories } from "./articles";
 import styles from "./blog.module.css";
 
@@ -49,6 +50,15 @@ const structuredData = {
   })),
 };
 
+const articleCards: BlogArticleCard[] = blogArticles.map((article) => ({
+  slug: article.slug,
+  title: article.title,
+  excerpt: article.excerpt,
+  category: article.category,
+  categoryKey: article.categoryKey,
+  readTime: article.readTime,
+}));
+
 export default function BlogPage() {
   return (
     <>
@@ -72,7 +82,7 @@ export default function BlogPage() {
             </p>
 
             <div className={styles.heroActions}>
-              <Link href="#categories" className={styles.primaryAction}>
+              <Link href="#articles" className={styles.primaryAction}>
                 دیدن مقاله‌ها
                 <ArrowLeft className="h-4 w-4" aria-hidden="true" />
               </Link>
@@ -95,90 +105,7 @@ export default function BlogPage() {
           </div>
         </section>
 
-        <section id="categories" className={styles.categorySection} aria-labelledby="blog-categories-title">
-          <div className={styles.sectionHeader}>
-            <span className={styles.sectionEyebrow}>دسته‌بندی‌های مجله</span>
-            <h2 id="blog-categories-title">موضوعی که لازم داری را مستقیم پیدا کن</h2>
-            <p>
-              هر دسته رنگ مخصوص خودش را دارد تا هم در فهرست مقاله‌ها و هم داخل خود مقاله سریع‌تر قابل تشخیص باشد.
-            </p>
-          </div>
-
-          <div className={styles.categoryGrid}>
-            {blogCategories.map((category) => {
-              const count = blogArticles.filter((article) => article.categoryKey === category.key).length;
-
-              return (
-                <a
-                  key={category.key}
-                  href={`#category-${category.key}`}
-                  className={styles.categoryCard}
-                  data-category={category.key}
-                >
-                  <div className={styles.categoryCardTopline}>
-                    <span className={styles.categoryDot} aria-hidden="true" />
-                    <span>{count.toLocaleString("fa-IR")} مقاله</span>
-                  </div>
-                  <strong>{category.label}</strong>
-                  <p>{category.description}</p>
-                </a>
-              );
-            })}
-          </div>
-        </section>
-
-        <section className={styles.articlesSection} aria-label="مقاله‌های مجله رواج">
-          {blogCategories.map((category) => {
-            const categoryArticles = blogArticles.filter(
-              (article) => article.categoryKey === category.key,
-            );
-
-            return (
-              <section
-                key={category.key}
-                id={`category-${category.key}`}
-                className={styles.categoryArticles}
-                data-category={category.key}
-                aria-labelledby={`category-${category.key}-title`}
-              >
-                <div className={styles.categoryHeading}>
-                  <div>
-                    <span className={styles.categoryHeadingLabel}>{category.label}</span>
-                    <h2 id={`category-${category.key}-title`}>{category.description}</h2>
-                  </div>
-                  <span className={styles.categoryCount}>
-                    {categoryArticles.length.toLocaleString("fa-IR")} مقاله
-                  </span>
-                </div>
-
-                <div className={styles.articleGrid}>
-                  {categoryArticles.map((article) => (
-                    <Link
-                      key={article.slug}
-                      href={`/blog/${article.slug}`}
-                      className={styles.articleCard}
-                      data-category={article.categoryKey}
-                    >
-                      <div className={styles.cardImagePlaceholder} aria-hidden="true" />
-                      <div className={styles.cardContent}>
-                        <div className={styles.cardMeta}>
-                          <span className={styles.cardCategory}>{article.category}</span>
-                          <span>{article.readTime}</span>
-                        </div>
-                        <h3>{article.title}</h3>
-                        <p>{article.excerpt}</p>
-                        <div className={styles.cardFooter}>
-                          خواندن مقاله
-                          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                        </div>
-                      </div>
-                    </Link>
-                  ))}
-                </div>
-              </section>
-            );
-          })}
-        </section>
+        <BlogExplorer articles={articleCards} categories={blogCategories} />
       </main>
       <RavajFooter />
     </>
