@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useDeferredValue, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Search, X } from "lucide-react";
+import { RuntimeImage } from "@/components/media/RuntimeImage";
 import type { BlogArticle, BlogCategory, BlogCategoryKey } from "./articles";
 import styles from "./BlogExplorer.module.css";
 
@@ -201,7 +202,7 @@ export default function BlogExplorer({ articles, categories }: BlogExplorerProps
               className={styles.articleCard}
               data-category={article.categoryKey}
             >
-              <img
+              <RuntimeImage
                 src={`/blog/${encodeURIComponent(article.slug)}/opengraph-image`}
                 alt={`کاور مقاله «${article.title}»`}
                 width={1200}
