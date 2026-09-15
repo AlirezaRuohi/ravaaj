@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowLeft, ArrowRight, CalendarDays } from "lucide-react";
 import { notFound } from "next/navigation";
 import RavajFooter from "@/components/layout/Footer";
 import RavajHeader from "@/components/layout/PublicHeader";
+import { RuntimeImage } from "@/components/media/RuntimeImage";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
+import { getBlogArticleImagePath, getBlogArticlePublishedAt } from "../articleSeo";
 import { blogArticles, getBlogArticle } from "../articles";
 import styles from "../blog.module.css";
 
@@ -24,9 +26,13 @@ export async function generateMetadata({
 
   if (!article) return {};
 
+  const imagePath = getBlogArticleImagePath(article.slug);
+  const publishedAt = getBlogArticlePublishedAt(article.slug);
+
   return {
     title: `${article.title} | مجله رواج`,
     description: article.excerpt,
+    keywords: [article.category, "مجله رواج", "ساخت محصول", "رواج"],
     alternates: { canonical: `/blog/${article.slug}` },
     openGraph: {
       title: article.title,
@@ -35,11 +41,23 @@ export async function generateMetadata({
       type: "article",
       siteName: "رواج",
       locale: "fa_IR",
+      publishedTime: publishedAt,
+      modifiedTime: publishedAt,
+      authors: [SITE_URL],
+      images: [
+        {
+          url: imagePath,
+          width: 1200,
+          height: 630,
+          alt: `کاور مقاله «${article.title}» در مجله رواج`,
+        },
+      ],
     },
     twitter: {
-      card: "summary",
+      card: "summary_large_image",
       title: article.title,
       description: article.excerpt,
+      images: [imagePath],
     },
     robots: { index: true, follow: true },
   };
@@ -55,23 +73,79 @@ export default async function BlogArticlePage({
 
   if (!article) notFound();
 
+  const imagePath = getBlogArticleImagePath(article.slug);
+  const imageUrl = `${SITE_URL}${imagePath}`;
+  const publishedAt = getBlogArticlePublishedAt(article.slug);
+  const publishedLabel = new Intl.DateTimeFormat("fa-IR", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    timeZone: "Asia/Tehran",
+  }).format(new Date(publishedAt));
+
+  const relatedArticles = [
+    ...blogArticles.filter(
+      (candidate) =>
+        candidate.slug !== article.slug && candidate.categoryKey === article.categoryKey,
+    ),
+    ...blogArticles.filter(
+      (candidate) =>
+        candidate.slug !== article.slug && candidate.categoryKey !== article.categoryKey,
+    ),
+  ].slice(0, 3);
+
   const structuredData = {
     "@context": "https://schema.org",
-    "@type": "Article",
-    headline: article.title,
-    description: article.excerpt,
-    inLanguage: "fa-IR",
-    mainEntityOfPage: `${SITE_URL}/blog/${article.slug}`,
-    author: {
-      "@type": "Organization",
-      name: "رواج",
-      url: SITE_URL,
-    },
-    publisher: {
-      "@type": "Organization",
-      name: "رواج",
-      url: SITE_URL,
-    },
+    "@graph": [
+      {
+        "@type": "Article",
+        headline: article.title,
+        description: article.excerpt,
+        image: [imageUrl],
+        datePublished: publishedAt,
+        dateModified: publishedAt,
+        inLanguage: "fa-IR",
+        mainEntityOfPage: `${SITE_URL}/blog/${article.slug}`,
+        articleSection: article.category,
+        author: {
+          "@type": "Organization",
+          name: "رواج",
+          url: SITE_URL,
+        },
+        publisher: {
+          "@type": "Organization",
+          name: "رواج",
+          url: SITE_URL,
+          logo: {
+            "@type": "ImageObject",
+            url: `${SITE_URL}/ravaj2.svg`,
+          },
+        },
+      },
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          {
+            "@type": "ListItem",
+            position: 1,
+            name: "خانه",
+            item: SITE_URL,
+          },
+          {
+            "@type": "ListItem",
+            position: 2,
+            name: "مجله رواج",
+            item: `${SITE_URL}/blog`,
+          },
+          {
+            "@type": "ListItem",
+            position: 3,
+            name: article.title,
+            item: `${SITE_URL}/blog/${article.slug}`,
+          },
+        ],
+      },
+    ],
   };
 
   return (
@@ -83,6 +157,20 @@ export default async function BlogArticlePage({
       <RavajHeader />
       <main dir="rtl" lang="fa" className={`${styles.page} ${styles.articlePage}`}>
         <article className={styles.articleShell} data-category={article.categoryKey}>
+          <nav aria-label="مسیر صفحه" className="mb-5 flex flex-wrap items-center gap-2 text-xs font-bold text-slate-500">
+            <Link href="/" className="transition hover:text-violet-700">
+              خانه
+            </Link>
+            <span aria-hidden="true">/</span>
+            <Link href="/blog" className="transition hover:text-violet-700">
+              مجله رواج
+            </Link>
+            <span aria-hidden="true">/</span>
+            <span className="max-w-full truncate text-slate-700" aria-current="page">
+              {article.title}
+            </span>
+          </nav>
+
           <Link href="/blog" className={styles.backLink}>
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
             برگشت به مجله
@@ -95,9 +183,20 @@ export default async function BlogArticlePage({
             </div>
             <h1>{article.title}</h1>
             <p className={styles.articleIntro}>{article.excerpt}</p>
+            <div className="mt-5 flex items-center gap-2 text-xs font-extrabold text-slate-500">
+              <CalendarDays className="h-4 w-4" aria-hidden="true" />
+              <time dateTime={publishedAt}>انتشار: {publishedLabel}</time>
+            </div>
           </header>
 
-          <div className={styles.articleImagePlaceholder} aria-hidden="true" />
+          <RuntimeImage
+            src={imagePath}
+            alt={`کاور مقاله «${article.title}»`}
+            width={1200}
+            height={630}
+            className={styles.articleImagePlaceholder}
+            fetchPriority="high"
+          />
 
           <div className={styles.articleBody}>
             {article.sections.map((section, index) => (
@@ -109,6 +208,51 @@ export default async function BlogArticlePage({
               </section>
             ))}
           </div>
+
+          <aside className="mt-14 border-t border-[#ebe7f3] pt-9" aria-labelledby="related-articles-title">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <span className="text-xs font-black text-violet-700">ادامه مطالعه</span>
+                <h2 id="related-articles-title" className="mt-2 text-2xl font-black tracking-[-0.035em] text-slate-950">
+                  مقاله‌های مرتبط
+                </h2>
+              </div>
+              <Link href="/blog" className="inline-flex items-center gap-2 text-xs font-black text-violet-700">
+                همه مقاله‌ها
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            </div>
+
+            <div className="mt-5 grid gap-3 sm:grid-cols-3">
+              {relatedArticles.map((related) => (
+                <Link
+                  key={related.slug}
+                  href={`/blog/${related.slug}`}
+                  className="rounded-2xl border border-violet-100 bg-white p-4 text-sm font-black leading-7 text-slate-800 shadow-[0_10px_28px_rgba(43,31,93,.04)] transition hover:-translate-y-0.5 hover:border-violet-300 hover:text-violet-700"
+                >
+                  {related.title}
+                </Link>
+              ))}
+            </div>
+
+            <nav
+              aria-label="مسیرهای مرتبط در رواج"
+              className="mt-6 flex flex-wrap gap-2 rounded-2xl border border-violet-100 bg-violet-50/60 p-4"
+            >
+              <span className="ml-1 text-xs font-black text-slate-600">مسیرهای مرتبط:</span>
+              <Link href="/products" className="text-xs font-black text-violet-700 underline-offset-4 hover:underline">
+                کشف محصولات تازه
+              </Link>
+              <span aria-hidden="true" className="text-violet-300">•</span>
+              <Link href="/needs" className="text-xs font-black text-violet-700 underline-offset-4 hover:underline">
+                نیازهای واقعی کاربران
+              </Link>
+              <span aria-hidden="true" className="text-violet-300">•</span>
+              <Link href="/weekly-discovery" className="text-xs font-black text-violet-700 underline-offset-4 hover:underline">
+                جعبه کشف هفتگی
+              </Link>
+            </nav>
+          </aside>
         </article>
       </main>
       <RavajFooter />

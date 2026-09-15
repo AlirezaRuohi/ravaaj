@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useDeferredValue, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Search, X } from "lucide-react";
+import { RuntimeImage } from "@/components/media/RuntimeImage";
+import { getBlogArticleImagePath } from "./articleSeo";
 import type { BlogArticle, BlogCategory, BlogCategoryKey } from "./articles";
 import styles from "./BlogExplorer.module.css";
 
@@ -201,7 +203,14 @@ export default function BlogExplorer({ articles, categories }: BlogExplorerProps
               className={styles.articleCard}
               data-category={article.categoryKey}
             >
-              <div className={styles.cardImagePlaceholder} aria-hidden="true" />
+              <RuntimeImage
+                src={getBlogArticleImagePath(article.slug)}
+                alt={`کاور مقاله «${article.title}»`}
+                width={1200}
+                height={630}
+                loading="lazy"
+                className={styles.cardImagePlaceholder}
+              />
               <div className={styles.cardContent}>
                 <div className={styles.cardMeta}>
                   <span className={styles.cardCategory}>{article.category}</span>
