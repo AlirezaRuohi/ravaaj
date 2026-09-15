@@ -1,19 +1,24 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, CalendarDays } from "lucide-react";
+import { ArrowLeft, ArrowRight, CalendarDays, ExternalLink } from "lucide-react";
 import { notFound } from "next/navigation";
 import RavajFooter from "@/components/layout/Footer";
 import RavajHeader from "@/components/layout/PublicHeader";
 import { RuntimeImage } from "@/components/media/RuntimeImage";
+import {
+  getBlogArticleCoverPath,
+  getPublicBlogArticleBySlug,
+  listPublishedBlogArticles,
+} from "@/lib/blog/article-store";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
-import { getBlogArticleImagePath, getBlogArticlePublishedAt } from "../articleSeo";
-import { blogArticles, getBlogArticle } from "../articles";
 import styles from "../blog.module.css";
 
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").replace(/\/$/, "");
 
-export function generateStaticParams() {
-  return blogArticles.map((article) => ({ slug: article.slug }));
+export const dynamic = "force-dynamic";
+
+function absoluteUrl(path: string) {
+  return /^https?:\/\//i.test(path) ? path : `${SITE_URL}${path.startsWith("/") ? path : `/${path}`}`;
 }
 
 export async function generateMetadata({
@@ -22,27 +27,26 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const article = getBlogArticle(slug);
+  const article = await getPublicBlogArticleBySlug(slug);
 
   if (!article) return {};
 
-  const imagePath = getBlogArticleImagePath(article.slug);
-  const publishedAt = getBlogArticlePublishedAt(article.slug);
+  const imagePath = getBlogArticleCoverPath(article);
 
   return {
-    title: `${article.title} | مجله رواج`,
-    description: article.excerpt,
-    keywords: [article.category, "مجله رواج", "ساخت محصول", "رواج"],
+    title: `${article.seoTitle || article.title} | مجله رواج`,
+    description: article.seoDescription || article.excerpt,
+    keywords: article.seoKeywords,
     alternates: { canonical: `/blog/${article.slug}` },
     openGraph: {
-      title: article.title,
-      description: article.excerpt,
+      title: article.seoTitle || article.title,
+      description: article.seoDescription || article.excerpt,
       url: `/blog/${article.slug}`,
       type: "article",
       siteName: "رواج",
       locale: "fa_IR",
-      publishedTime: publishedAt,
-      modifiedTime: publishedAt,
+      publishedTime: article.publishedAt,
+      modifiedTime: article.updatedAt,
       authors: [SITE_URL],
       images: [
         {
@@ -55,8 +59,8 @@ export async function generateMetadata({
     },
     twitter: {
       card: "summary_large_image",
-      title: article.title,
-      description: article.excerpt,
+      title: article.seoTitle || article.title,
+      description: article.seoDescription || article.excerpt,
       images: [imagePath],
     },
     robots: { index: true, follow: true },
@@ -69,26 +73,26 @@ export default async function BlogArticlePage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const article = getBlogArticle(slug);
+  const article = await getPublicBlogArticleBySlug(slug);
 
   if (!article) notFound();
 
-  const imagePath = getBlogArticleImagePath(article.slug);
-  const imageUrl = `${SITE_URL}${imagePath}`;
-  const publishedAt = getBlogArticlePublishedAt(article.slug);
+  const imagePath = getBlogArticleCoverPath(article);
+  const imageUrl = absoluteUrl(imagePath);
   const publishedLabel = new Intl.DateTimeFormat("fa-IR", {
     year: "numeric",
     month: "long",
     day: "numeric",
     timeZone: "Asia/Tehran",
-  }).format(new Date(publishedAt));
+  }).format(new Date(article.publishedAt));
 
+  const allArticles = await listPublishedBlogArticles();
   const relatedArticles = [
-    ...blogArticles.filter(
+    ...allArticles.filter(
       (candidate) =>
         candidate.slug !== article.slug && candidate.categoryKey === article.categoryKey,
     ),
-    ...blogArticles.filter(
+    ...allArticles.filter(
       (candidate) =>
         candidate.slug !== article.slug && candidate.categoryKey !== article.categoryKey,
     ),
@@ -100,13 +104,14 @@ export default async function BlogArticlePage({
       {
         "@type": "Article",
         headline: article.title,
-        description: article.excerpt,
+        description: article.seoDescription || article.excerpt,
         image: [imageUrl],
-        datePublished: publishedAt,
-        dateModified: publishedAt,
+        datePublished: article.publishedAt,
+        dateModified: article.updatedAt,
         inLanguage: "fa-IR",
         mainEntityOfPage: `${SITE_URL}/blog/${article.slug}`,
         articleSection: article.category,
+        keywords: article.seoKeywords.join(", "),
         author: {
           "@type": "Organization",
           name: "رواج",
@@ -125,24 +130,9 @@ export default async function BlogArticlePage({
       {
         "@type": "BreadcrumbList",
         itemListElement: [
-          {
-            "@type": "ListItem",
-            position: 1,
-            name: "خانه",
-            item: SITE_URL,
-          },
-          {
-            "@type": "ListItem",
-            position: 2,
-            name: "مجله رواج",
-            item: `${SITE_URL}/blog`,
-          },
-          {
-            "@type": "ListItem",
-            position: 3,
-            name: article.title,
-            item: `${SITE_URL}/blog/${article.slug}`,
-          },
+          { "@type": "ListItem", position: 1, name: "خانه", item: SITE_URL },
+          { "@type": "ListItem", position: 2, name: "مجله رواج", item: `${SITE_URL}/blog` },
+          { "@type": "ListItem", position: 3, name: article.title, item: `${SITE_URL}/blog/${article.slug}` },
         ],
       },
     ],
@@ -158,17 +148,11 @@ export default async function BlogArticlePage({
       <main dir="rtl" lang="fa" className={`${styles.page} ${styles.articlePage}`}>
         <article className={styles.articleShell} data-category={article.categoryKey}>
           <nav aria-label="مسیر صفحه" className="mb-5 flex flex-wrap items-center gap-2 text-xs font-bold text-slate-500">
-            <Link href="/" className="transition hover:text-violet-700">
-              خانه
-            </Link>
+            <Link href="/" className="transition hover:text-violet-700">خانه</Link>
             <span aria-hidden="true">/</span>
-            <Link href="/blog" className="transition hover:text-violet-700">
-              مجله رواج
-            </Link>
+            <Link href="/blog" className="transition hover:text-violet-700">مجله رواج</Link>
             <span aria-hidden="true">/</span>
-            <span className="max-w-full truncate text-slate-700" aria-current="page">
-              {article.title}
-            </span>
+            <span className="max-w-full truncate text-slate-700" aria-current="page">{article.title}</span>
           </nav>
 
           <Link href="/blog" className={styles.backLink}>
@@ -185,7 +169,7 @@ export default async function BlogArticlePage({
             <p className={styles.articleIntro}>{article.excerpt}</p>
             <div className="mt-5 flex items-center gap-2 text-xs font-extrabold text-slate-500">
               <CalendarDays className="h-4 w-4" aria-hidden="true" />
-              <time dateTime={publishedAt}>انتشار: {publishedLabel}</time>
+              <time dateTime={article.publishedAt}>انتشار: {publishedLabel}</time>
             </div>
           </header>
 
@@ -202,9 +186,28 @@ export default async function BlogArticlePage({
             {article.sections.map((section, index) => (
               <section key={`${article.slug}-${index}`} className={styles.articleSection}>
                 {section.heading ? <h2>{section.heading}</h2> : null}
-                {section.paragraphs.map((paragraph) => (
-                  <p key={paragraph}>{paragraph}</p>
+                {section.paragraphs.map((paragraph, paragraphIndex) => (
+                  <p key={`${article.slug}-${index}-${paragraphIndex}`}>{paragraph}</p>
                 ))}
+                {section.links.length ? (
+                  <div className="mt-5 flex flex-wrap gap-2" aria-label="لینک‌های مرتبط با این بخش">
+                    {section.links.map((link) => {
+                      const external = /^https?:\/\//i.test(link.url);
+                      return (
+                        <Link
+                          key={`${link.label}-${link.url}`}
+                          href={link.url}
+                          target={external ? "_blank" : undefined}
+                          rel={external ? "noopener noreferrer" : undefined}
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-violet-100 bg-violet-50/70 px-3 py-2 text-xs font-black text-violet-700 transition hover:border-violet-300 hover:bg-violet-100"
+                        >
+                          {link.label}
+                          {external ? <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" /> : <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />}
+                        </Link>
+                      );
+                    })}
+                  </div>
+                ) : null}
               </section>
             ))}
           </div>
@@ -213,9 +216,7 @@ export default async function BlogArticlePage({
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
                 <span className="text-xs font-black text-violet-700">ادامه مطالعه</span>
-                <h2 id="related-articles-title" className="mt-2 text-2xl font-black tracking-[-0.035em] text-slate-950">
-                  مقاله‌های مرتبط
-                </h2>
+                <h2 id="related-articles-title" className="mt-2 text-2xl font-black tracking-[-0.035em] text-slate-950">مقاله‌های مرتبط</h2>
               </div>
               <Link href="/blog" className="inline-flex items-center gap-2 text-xs font-black text-violet-700">
                 همه مقاله‌ها
@@ -235,22 +236,13 @@ export default async function BlogArticlePage({
               ))}
             </div>
 
-            <nav
-              aria-label="مسیرهای مرتبط در رواج"
-              className="mt-6 flex flex-wrap gap-2 rounded-2xl border border-violet-100 bg-violet-50/60 p-4"
-            >
+            <nav aria-label="مسیرهای مرتبط در رواج" className="mt-6 flex flex-wrap gap-2 rounded-2xl border border-violet-100 bg-violet-50/60 p-4">
               <span className="ml-1 text-xs font-black text-slate-600">مسیرهای مرتبط:</span>
-              <Link href="/products" className="text-xs font-black text-violet-700 underline-offset-4 hover:underline">
-                کشف محصولات تازه
-              </Link>
+              <Link href="/products" className="text-xs font-black text-violet-700 underline-offset-4 hover:underline">کشف محصولات تازه</Link>
               <span aria-hidden="true" className="text-violet-300">•</span>
-              <Link href="/needs" className="text-xs font-black text-violet-700 underline-offset-4 hover:underline">
-                نیازهای واقعی کاربران
-              </Link>
+              <Link href="/needs" className="text-xs font-black text-violet-700 underline-offset-4 hover:underline">نیازهای واقعی کاربران</Link>
               <span aria-hidden="true" className="text-violet-300">•</span>
-              <Link href="/weekly-discovery" className="text-xs font-black text-violet-700 underline-offset-4 hover:underline">
-                جعبه کشف هفتگی
-              </Link>
+              <Link href="/weekly-discovery" className="text-xs font-black text-violet-700 underline-offset-4 hover:underline">جعبه کشف هفتگی</Link>
             </nav>
           </aside>
         </article>

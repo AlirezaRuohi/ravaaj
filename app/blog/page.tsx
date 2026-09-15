@@ -4,13 +4,16 @@ import Link from "next/link";
 import { ArrowLeft, BookOpenText, Rocket } from "lucide-react";
 import RavajFooter from "@/components/layout/Footer";
 import RavajHeader from "@/components/layout/PublicHeader";
+import { listPublishedBlogArticles } from "@/lib/blog/article-store";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
 import BlogExplorer, { type BlogArticleCard } from "./BlogExplorer";
-import { blogArticles, blogCategories } from "./articles";
+import { blogCategories } from "./articles";
 import styles from "./blog.module.css";
 
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").replace(/\/$/, "");
 const HERO_IMAGE = "/images/blog/rawag-blog-hero.webp";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "مجله رواج | مقاله‌ها و راهنماهای ساخت محصول",
@@ -36,30 +39,32 @@ export const metadata: Metadata = {
   robots: { index: true, follow: true },
 };
 
-const structuredData = {
-  "@context": "https://schema.org",
-  "@type": "CollectionPage",
-  name: "مجله رواج",
-  url: `${SITE_URL}/blog`,
-  inLanguage: "fa-IR",
-  description: "مقاله‌ها و راهنماهای کاربردی رواج درباره ساخت و معرفی محصول.",
-  hasPart: blogArticles.map((article) => ({
-    "@type": "Article",
-    headline: article.title,
-    url: `${SITE_URL}/blog/${article.slug}`,
-  })),
-};
+export default async function BlogPage() {
+  const articles = await listPublishedBlogArticles();
+  const structuredData = {
+    "@context": "https://schema.org",
+    "@type": "CollectionPage",
+    name: "مجله رواج",
+    url: `${SITE_URL}/blog`,
+    inLanguage: "fa-IR",
+    description: "مقاله‌ها و راهنماهای کاربردی رواج درباره ساخت و معرفی محصول.",
+    hasPart: articles.map((article) => ({
+      "@type": "Article",
+      headline: article.title,
+      url: `${SITE_URL}/blog/${article.slug}`,
+    })),
+  };
 
-const articleCards: BlogArticleCard[] = blogArticles.map((article) => ({
-  slug: article.slug,
-  title: article.title,
-  excerpt: article.excerpt,
-  category: article.category,
-  categoryKey: article.categoryKey,
-  readTime: article.readTime,
-}));
+  const articleCards: BlogArticleCard[] = articles.map((article) => ({
+    slug: article.slug,
+    title: article.title,
+    excerpt: article.excerpt,
+    category: article.category,
+    categoryKey: article.categoryKey,
+    readTime: article.readTime,
+    coverImage: article.coverImage,
+  }));
 
-export default function BlogPage() {
   return (
     <>
       <script

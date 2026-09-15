@@ -1,9 +1,8 @@
 import type { MetadataRoute } from "next";
 import { PublicProfileVisibility, ReviewStatus } from "@prisma/client";
 import { PUBLIC_CAMPAIGN_LIFECYCLES } from "@/lib/campaign-access-policy";
+import { listPublishedBlogArticles } from "@/lib/blog/article-store";
 import { prisma } from "@/lib/db/prisma";
-import { getBlogArticlePublishedAt } from "@/app/blog/articleSeo";
-import { blogArticles } from "@/app/blog/articles";
 
 const SITE_URL = (
   process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir"
@@ -45,9 +44,10 @@ function metadataAllowsPublic(value: unknown) {
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = staticEntries();
+  const blogArticles = await listPublishedBlogArticles();
   const blogEntries: MetadataRoute.Sitemap = blogArticles.map((article) => ({
     url: encodedPath("/blog/", article.slug),
-    lastModified: new Date(getBlogArticlePublishedAt(article.slug)),
+    lastModified: new Date(article.updatedAt || article.publishedAt),
     changeFrequency: "monthly" as const,
     priority: 0.7,
   }));
