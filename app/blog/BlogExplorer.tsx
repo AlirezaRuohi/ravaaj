@@ -5,13 +5,18 @@ import { useDeferredValue, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Search, X } from "lucide-react";
 import { RuntimeImage } from "@/components/media/RuntimeImage";
 import { getBlogArticleImagePath } from "./articleSeo";
-import type { BlogArticle, BlogCategory, BlogCategoryKey } from "./articles";
+import type { BlogCategory, BlogCategoryKey } from "./articles";
 import styles from "./BlogExplorer.module.css";
 
-export type BlogArticleCard = Pick<
-  BlogArticle,
-  "slug" | "title" | "excerpt" | "category" | "categoryKey" | "readTime"
->;
+export type BlogArticleCard = {
+  slug: string;
+  title: string;
+  excerpt: string;
+  category: string;
+  categoryKey: BlogCategoryKey;
+  readTime: string;
+  coverImage?: string;
+};
 
 type BlogExplorerProps = {
   articles: BlogArticleCard[];
@@ -204,7 +209,7 @@ export default function BlogExplorer({ articles, categories }: BlogExplorerProps
               data-category={article.categoryKey}
             >
               <RuntimeImage
-                src={getBlogArticleImagePath(article.slug)}
+                src={article.coverImage?.trim() || getBlogArticleImagePath(article.slug)}
                 alt={`کاور مقاله «${article.title}»`}
                 width={1200}
                 height={630}
