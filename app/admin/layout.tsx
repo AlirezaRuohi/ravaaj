@@ -6,21 +6,13 @@ import "./system-status.css";
 import { AdminShell } from "./_components/AdminShell";
 import { getAdminSession } from "@/lib/auth/admin-auth";
 import { adminLoginPath } from "@/lib/auth/admin-entry-path";
-import { allowedAdminSlugs, canAccessAdminRoute, hasPermission } from "@/lib/auth/admin-rbac";
-
-const BLOG_READ_PERMISSIONS = ["products.view", "growth.manage", "reports.view"];
+import { allowedAdminSlugs, canAccessAdminRoute } from "@/lib/auth/admin-rbac";
 
 function adminSlugFromPath(pathname: string) {
   const clean = pathname.split("?")[0] ?? "";
   const parts = clean.split("/").filter(Boolean);
   if (parts[0] !== "admin") return undefined;
   return parts[1];
-}
-
-function allowedSlugsWithBlog(session: NonNullable<Awaited<ReturnType<typeof getAdminSession>>>) {
-  const slugs = allowedAdminSlugs(session);
-  if (hasPermission(session, BLOG_READ_PERMISSIONS) && !slugs.includes("blog")) slugs.push("blog");
-  return slugs;
 }
 
 export default async function AdminLayout({ children }: { children: ReactNode }) {
@@ -31,7 +23,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
     redirect(adminLoginPath());
   }
 
-  const allowedSlugs = allowedSlugsWithBlog(session);
+  const allowedSlugs = allowedAdminSlugs(session);
   const slug = adminSlugFromPath(pathname);
   if (slug === "account") {
     return <AdminShell admin={{ name: session.name, email: session.email, role: session.role }} allowedSlugs={allowedSlugs}>{children}</AdminShell>;
@@ -39,9 +31,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
   if (session.mustChangePassword) {
     redirect("/admin/account?firstLogin=1");
   }
-  if (slug === "blog") {
-    if (!hasPermission(session, BLOG_READ_PERMISSIONS)) redirect("/403");
-  } else if (slug && !canAccessAdminRoute(session, slug, "read")) {
+  if (slug && !canAccessAdminRoute(session, slug, "read")) {
     redirect("/403");
   }
 

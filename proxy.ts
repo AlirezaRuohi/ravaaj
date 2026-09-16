@@ -17,6 +17,8 @@ import { OTP_POLICY } from "@/lib/auth/otp-policy";
 const USER_COOKIE = "ravaj_session";
 const ADMIN_COOKIE = "ravaj_admin_session";
 const CONCEALED_NOT_FOUND_PATH = "/__concealed-not-found";
+const BLOG_ADMIN_PATH = "/blog-admin";
+const LEGACY_BLOG_ADMIN_PATH = "/admin/blog";
 
 
 type ProxyBurstEntry = { count: number; resetAt: number };
@@ -179,6 +181,22 @@ export function proxy(request: NextRequest) {
 
   if (normalizedPath === loginEndpoint) {
     return request.method === "POST" ? rewriteAdminEntry(INTERNAL_ADMIN_LOGIN_API) : conceal();
+  }
+
+  if (normalizedPath === LEGACY_BLOG_ADMIN_PATH || normalizedPath.startsWith(`${LEGACY_BLOG_ADMIN_PATH}/`)) {
+    if (!request.cookies.has(ADMIN_COOKIE)) {
+      return conceal();
+    }
+    const url = request.nextUrl.clone();
+    url.pathname = `${BLOG_ADMIN_PATH}${normalizedPath.slice(LEGACY_BLOG_ADMIN_PATH.length)}`;
+    return finalize(NextResponse.redirect(url, 307));
+  }
+
+  if (normalizedPath === BLOG_ADMIN_PATH || normalizedPath.startsWith(`${BLOG_ADMIN_PATH}/`)) {
+    if (!request.cookies.has(ADMIN_COOKIE)) {
+      return conceal();
+    }
+    return pass();
   }
 
   if (normalizedPath === "/admin" || normalizedPath.startsWith("/admin/")) {
