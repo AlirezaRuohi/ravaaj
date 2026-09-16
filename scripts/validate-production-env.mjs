@@ -38,9 +38,10 @@ if (publicBlobToken.length < 20 && publicBlobStoreId.length < 8) {
     "Public Blob is not configured: set BLOB_PUBLIC_READ_WRITE_TOKEN (or legacy BLOB_READ_WRITE_TOKEN) or BLOB_PUBLIC_STORE_ID",
   );
 }
+const vercelNativeVideo = valueOf("VERCEL") === "1";
 if (valueOf("MEDIA_VIDEO_UPLOADS_ENABLED").toLowerCase() === "true") {
-  if (valueOf("MEDIA_VIDEO_WORKER_ENABLED").toLowerCase() !== "true") {
-    errors.push("MEDIA_VIDEO_UPLOADS_ENABLED=true requires a deployed worker and MEDIA_VIDEO_WORKER_ENABLED=true");
+  if (!vercelNativeVideo && valueOf("MEDIA_VIDEO_WORKER_ENABLED").toLowerCase() !== "true") {
+    errors.push("MEDIA_VIDEO_UPLOADS_ENABLED=true requires a deployed worker and MEDIA_VIDEO_WORKER_ENABLED=true outside Vercel-native deployments");
   }
 }
 
