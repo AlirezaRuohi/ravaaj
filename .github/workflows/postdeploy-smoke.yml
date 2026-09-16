@@ -7,9 +7,6 @@ on:
         description: Deployment base URL
         required: true
         default: https://rawag.ir
-  push:
-    branches:
-      - fix/otp-production
 
 permissions:
   contents: read
@@ -17,36 +14,16 @@ permissions:
 jobs:
   smoke:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     env:
+      SMOKE_BASE_URL: ${{ inputs.base_url }}
       HEALTHCHECK_SECRET: ${{ secrets.HEALTHCHECK_SECRET }}
     steps:
-      - name: Inspect production OTP dependencies
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [ -z "${HEALTHCHECK_SECRET:-}" ]; then
-            echo "HEALTHCHECK_SECRET is not configured in GitHub Actions."
-            exit 2
-          fi
-          response_file="$(mktemp)"
-          status="$(curl --silent --show-error --output "$response_file" --write-out '%{http_code}' \
-            --header "Accept: application/json" \
-            --header "Authorization: Bearer ${HEALTHCHECK_SECRET}" \
-            https://rawag.ir/api/health/ready)"
-          node - "$response_file" "$status" <<'NODE'
-          const fs = require('node:fs');
-          const [file, httpStatus] = process.argv.slice(2);
-          const body = JSON.parse(fs.readFileSync(file, 'utf8'));
-          const checks = body.checks || {};
-          const summary = {
-            httpStatus: Number(httpStatus),
-            readiness: body.status || null,
-            redis: checks.redis || null,
-            smsIr: checks.smsIr || null,
-            sessionSecret: checks.sessionSecret || null,
-          };
-          console.log(JSON.stringify(summary, null, 2));
-          if (summary.httpStatus === 404) process.exit(3);
-          if (!summary.redis?.ok || !summary.smsIr?.ok || !summary.sessionSecret?.ok) process.exit(1);
-          NODE
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: yarn
+      - run: corepack enable
+      - run: yarn install --frozen-lockfile --ignore-engines
+      - run: yarn postdeploy:smoke
