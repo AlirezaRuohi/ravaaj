@@ -82,6 +82,7 @@ const footerColumns: FooterColumn[] = [
     title: "رواج",
     links: [
       { label: "درباره ما", href: "/about" },
+      { label: "مجله رواج", href: "/blog" },
       { label: "تماس با ما", href: "/contact" },
       { label: "حریم خصوصی", href: "/privacy" },
       { label: "شرایط استفاده", href: "/terms" },
