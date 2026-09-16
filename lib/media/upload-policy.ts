@@ -113,6 +113,9 @@ export function mediaUploadPolicyError(input: {
   bytes: unknown;
   kind?: unknown;
   production?: boolean;
+  // Browser callers use the authenticated server's capabilities response;
+  // server-only environment variables are not present in client bundles.
+  videoEnabled?: boolean;
 }) {
   const mimeType = clean(input.mimeType);
   if (!enabledByEnvironment("MEDIA_UPLOADS_ENABLED", true)) {
@@ -143,7 +146,11 @@ export function mediaUploadPolicyError(input: {
   ) {
     return "آپلود تصویر موقتاً غیرفعال است.";
   }
-  if (policy.kind === "video" && input.production && !videoProcessingEnabled()) {
+  if (
+    policy.kind === "video" &&
+    input.production &&
+    !(input.videoEnabled ?? videoProcessingEnabled())
+  ) {
     return "آپلود ویدیو موقتاً غیرفعال است.";
   }
 

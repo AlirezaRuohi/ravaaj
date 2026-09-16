@@ -193,10 +193,11 @@ export async function retryManagedMediaUpload(sessionId: string) {
   return uploadManagedMedia(retry.form, retry.options);
 }
 
-async function status(sessionId: string) {
+async function status(sessionId: string, signal?: AbortSignal) {
   const response = await fetch(
     `/api/upload/status/${encodeURIComponent(sessionId)}`,
     {
+      signal,
       credentials: "include",
       cache: "no-store",
     },
@@ -230,13 +231,17 @@ async function pollUntilTerminal(
 ) {
   const deadline = Date.now() + 10 * 60_000;
   while (Date.now() < deadline) {
-    const current = await status(pending.sessionId);
+    const current = await status(pending.sessionId, options.signal);
     if (!current.response.ok) {
       if (current.response.status === 404) {
+        removePending(pending.sessionId);
         return jsonResponse(
           { ok: false, code: "session_lost", message: "جلسه آپلود پیدا نشد." },
           404,
         );
+      }
+      if ([401, 403].includes(current.response.status) || current.body.retryable === true) {
+        return jsonResponse(current.body, current.response.status);
       }
       await wait(1500, options.signal);
       continue;
@@ -298,6 +303,7 @@ async function finalizeUpload(
         updatePhase(pending, "queued", options);
         return pollUntilTerminal(pending, options);
       }
+      updatePhase(pending, "completed", options);
       removePending(pending.sessionId);
       return response;
     }
@@ -378,6 +384,7 @@ export async function uploadManagedMedia(
     bytes: file.size,
     kind: requestedKind,
     production: true,
+    videoEnabled: serverCapabilities.videos,
   });
   if (policyError) {
     return jsonResponse({ ok: false, code: "policy", message: policyError }, 400);
@@ -410,73 +417,74 @@ export async function uploadManagedMedia(
     : controller.signal;
   const effectiveOptions = { ...options, signal };
 
-  if (previous) {
-    const current = await status(sessionId);
-    if (current.response.ok) {
-      const phase = String(current.body.status || previous.phase) as ManagedUploadPhase;
-      updatePhase(pending, phase, options);
-      if (phase === "completed") {
-        removePending(sessionId);
-        return jsonResponse(current.body, 200);
-      }
-      if (
-        phase === "uploaded" ||
-        (policy.kind === "image" && ["queued", "processing"].includes(phase))
-      ) {
-        const finalized = await finalizeUpload(
-          pending,
-          uploadDeviceId(),
-          effectiveOptions,
-        );
-        if (finalized.ok && finalized.status !== 202) {
-          activeControllers.delete(sessionId);
+  try {
+    if (previous) {
+      const current = await status(sessionId, signal);
+      if (current.response.ok) {
+        const phase = String(current.body.status || previous.phase) as ManagedUploadPhase;
+        updatePhase(pending, phase, options);
+        if (phase === "completed") {
+          removePending(sessionId);
           retryPayloads.delete(sessionId);
+          return jsonResponse(current.body, 200);
         }
-        return finalized;
-      }
-      if (phase === "queued" || phase === "processing") {
-        return pollUntilTerminal(pending, effectiveOptions);
-      }
-      if (["rejected", "failed"].includes(phase)) {
-        removePending(sessionId);
+        if (["uploaded", "queued", "processing"].includes(phase)) {
+          const finalized = await finalizeUpload(
+            pending,
+            uploadDeviceId(),
+            effectiveOptions,
+          );
+          if (finalized.ok && finalized.status !== 202) {
+            activeControllers.delete(sessionId);
+            retryPayloads.delete(sessionId);
+          }
+          return finalized;
+        }
+        if (["rejected", "failed"].includes(phase)) {
+          removePending(sessionId);
+          return jsonResponse(
+            {
+              ok: false,
+              code: current.body.code ?? phase,
+              message: current.body.message ?? "آپلود قبلی قابل ادامه نیست.",
+            },
+            422,
+          );
+        }
+      } else if (current.response.status !== 404) {
         return jsonResponse(
           {
             ok: false,
-            code: current.body.code ?? phase,
-            message: current.body.message ?? "آپلود قبلی قابل ادامه نیست.",
+            code: "status_unavailable",
+            message: "وضعیت آپلود قبلی قابل بررسی نیست.",
+            retryable: true,
+            ...current.body,
           },
-          422,
+          current.response.status,
         );
       }
-    } else if (current.response.status !== 404) {
-      return jsonResponse(
-        { ok: false, code: "status_unavailable", message: "وضعیت آپلود قبلی قابل بررسی نیست." },
-        503,
-      );
     }
-  }
 
-  const pathname = incomingPathnameFor(sessionId, policy);
-  const deviceId = uploadDeviceId();
-  const clientPayload = JSON.stringify({
-    sessionId,
-    expectedBytes: file.size,
-    mimeType: file.type,
-    originalName: file.name,
-    kind: requestedKind || policy.kind,
-    metadata: {
-      kind: policy.kind,
-      usage: value(form, "usage", "usageContext"),
-      entityType: value(form, "entityType", "ownerType") || "user",
-      entityId: value(form, "entityId", "ownerId") || "self",
-      title: value(form, "title"),
-      altText: value(form, "altText"),
-      caption: value(form, "caption"),
-      tags: value(form, "tags"),
-    },
-  });
+    const pathname = incomingPathnameFor(sessionId, policy);
+    const deviceId = uploadDeviceId();
+    const clientPayload = JSON.stringify({
+      sessionId,
+      expectedBytes: file.size,
+      mimeType: file.type,
+      originalName: file.name,
+      kind: requestedKind || policy.kind,
+      metadata: {
+        kind: policy.kind,
+        usage: value(form, "usage", "usageContext"),
+        entityType: value(form, "entityType", "ownerType") || "user",
+        entityId: value(form, "entityId", "ownerId") || "self",
+        title: value(form, "title"),
+        altText: value(form, "altText"),
+        caption: value(form, "caption"),
+        tags: value(form, "tags"),
+      },
+    });
 
-  try {
     updatePhase(pending, "uploading", effectiveOptions);
     const startedAt = performance.now();
     await uploadPresigned(pathname, file, {
@@ -540,5 +548,7 @@ export async function uploadManagedMedia(
       },
       503,
     );
+  } finally {
+    activeControllers.delete(sessionId);
   }
 }
