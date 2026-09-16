@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { LoaderCircle, RefreshCw, X } from "lucide-react";
 import {
   cancelManagedMediaUpload,
@@ -42,6 +42,21 @@ function speed(value: number) {
 
 export function MediaUploadProgress() {
   const [uploads, setUploads] = useState<Record<string, UploadView>>({});
+  const dismissTimers = useRef(new Map<string, number>());
+
+  const scheduleDismiss = useCallback((sessionId: string, delay: number) => {
+    const previous = dismissTimers.current.get(sessionId);
+    if (previous) window.clearTimeout(previous);
+    const timer = window.setTimeout(() => {
+      dismissTimers.current.delete(sessionId);
+      setUploads((latest) => {
+        const copy = { ...latest };
+        delete copy[sessionId];
+        return copy;
+      });
+    }, delay);
+    dismissTimers.current.set(sessionId, timer);
+  }, []);
 
   useEffect(() => {
     const listener = (event: Event) => {
@@ -59,21 +74,74 @@ export function MediaUploadProgress() {
           retryable: Boolean(detail.retryable ?? previous?.retryable),
           message: String(detail.message ?? previous?.message ?? "") || undefined,
         };
-        if (next.phase === "completed") {
-          window.setTimeout(() => {
-            setUploads((latest) => {
-              const copy = { ...latest };
-              delete copy[sessionId];
-              return copy;
-            });
-          }, 2500);
-        }
+        if (next.phase === "completed") scheduleDismiss(sessionId, 2500);
+        if (next.phase === "failed" || next.phase === "rejected") scheduleDismiss(sessionId, 12000);
         return { ...current, [sessionId]: next };
       });
     };
     window.addEventListener("rawag:media-upload", listener);
-    return () => window.removeEventListener("rawag:media-upload", listener);
-  }, []);
+    return () => {
+      window.removeEventListener("rawag:media-upload", listener);
+      for (const timer of dismissTimers.current.values()) window.clearTimeout(timer);
+      dismissTimers.current.clear();
+    };
+  }, [scheduleDismiss]);
+
+  const retry = useCallback(async (sessionId: string) => {
+    const timer = dismissTimers.current.get(sessionId);
+    if (timer) {
+      window.clearTimeout(timer);
+      dismissTimers.current.delete(sessionId);
+    }
+    setUploads((current) => {
+      const existing = current[sessionId];
+      if (!existing) return current;
+      return {
+        ...current,
+        [sessionId]: {
+          ...existing,
+          phase: "uploading",
+          retryable: false,
+          message: "در حال تلاش دوباره...",
+        },
+      };
+    });
+
+    try {
+      const response = await retryManagedMediaUpload(sessionId);
+      if (response.ok) return;
+      const body = (await response.json().catch(() => ({}))) as { message?: string; retryable?: boolean };
+      setUploads((current) => {
+        const existing = current[sessionId];
+        if (!existing) return current;
+        return {
+          ...current,
+          [sessionId]: {
+            ...existing,
+            phase: "failed",
+            retryable: body.retryable !== false && response.status !== 410,
+            message: body.message || "تلاش دوباره ناموفق بود.",
+          },
+        };
+      });
+      scheduleDismiss(sessionId, 12000);
+    } catch (error) {
+      setUploads((current) => {
+        const existing = current[sessionId];
+        if (!existing) return current;
+        return {
+          ...current,
+          [sessionId]: {
+            ...existing,
+            phase: "failed",
+            retryable: true,
+            message: error instanceof Error ? error.message : "تلاش دوباره ناموفق بود.",
+          },
+        };
+      });
+      scheduleDismiss(sessionId, 12000);
+    }
+  }, [scheduleDismiss]);
 
   const rows = Object.values(uploads);
   if (!rows.length) return null;
@@ -96,7 +164,7 @@ export function MediaUploadProgress() {
                   <X className="h-4 w-4" />
                 </button>
               ) : upload.retryable ? (
-                <button type="button" onClick={() => void retryManagedMediaUpload(upload.sessionId)} className="inline-flex items-center gap-1 rounded-lg bg-violet-50 px-2 py-1 text-[10px] font-black text-violet-700">
+                <button type="button" onClick={() => void retry(upload.sessionId)} className="inline-flex items-center gap-1 rounded-lg bg-violet-50 px-2 py-1 text-[10px] font-black text-violet-700">
                   <RefreshCw className="h-3 w-3" /> تلاش دوباره
                 </button>
               ) : null}
