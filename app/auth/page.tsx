@@ -111,6 +111,43 @@ const authViewportCss = `
     max-height: calc(100dvh - 2.5rem);
   }
 
+  [data-auth-viewport] .ravaj-back-link--violet svg {
+    display: none;
+  }
+
+  @keyframes rawag-auth-error-dismiss {
+    0%, 78% {
+      opacity: 1;
+      transform: translateY(0);
+      max-height: 8rem;
+      margin-top: 1rem;
+      padding-top: 0.75rem;
+      padding-bottom: 0.75rem;
+      visibility: visible;
+    }
+    100% {
+      opacity: 0;
+      transform: translateY(-4px);
+      max-height: 0;
+      margin-top: 0;
+      padding-top: 0;
+      padding-bottom: 0;
+      visibility: hidden;
+      overflow: hidden;
+    }
+  }
+
+  [data-auth-viewport] .border-rose-100.bg-rose-50.text-rose-600 {
+    animation: rawag-auth-error-dismiss 6s ease forwards;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    [data-auth-viewport] .border-rose-100.bg-rose-50.text-rose-600 {
+      animation-duration: 0.01ms;
+      animation-delay: 6s;
+    }
+  }
+
   @media (min-width: 640px) {
     [data-auth-viewport] > main > section {
       max-height: calc(100dvh - 4rem);
