@@ -419,10 +419,23 @@ export async function uploadManagedMedia(
         removePending(sessionId);
         return jsonResponse(current.body, 200);
       }
-      if (["uploaded", "queued", "processing"].includes(phase)) {
-        return phase === "uploaded"
-          ? finalizeUpload(pending, uploadDeviceId(), effectiveOptions)
-          : pollUntilTerminal(pending, effectiveOptions);
+      if (
+        phase === "uploaded" ||
+        (policy.kind === "image" && ["queued", "processing"].includes(phase))
+      ) {
+        const finalized = await finalizeUpload(
+          pending,
+          uploadDeviceId(),
+          effectiveOptions,
+        );
+        if (finalized.ok && finalized.status !== 202) {
+          activeControllers.delete(sessionId);
+          retryPayloads.delete(sessionId);
+        }
+        return finalized;
+      }
+      if (phase === "queued" || phase === "processing") {
+        return pollUntilTerminal(pending, effectiveOptions);
       }
       if (["rejected", "failed"].includes(phase)) {
         removePending(sessionId);
