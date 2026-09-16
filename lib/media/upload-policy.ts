@@ -144,7 +144,7 @@ export function mediaUploadPolicyError(input: {
     return "آپلود تصویر موقتاً غیرفعال است.";
   }
   if (policy.kind === "video" && input.production && !videoProcessingEnabled()) {
-    return "آپلود ویدیو تا زمان فعال‌سازی FFprobe/FFmpeg امن روی سرور غیرفعال است.";
+    return "آپلود ویدیو موقتاً غیرفعال است.";
   }
 
   return null;
@@ -152,13 +152,10 @@ export function mediaUploadPolicyError(input: {
 
 export function videoProcessingEnabled() {
   const uploads = enabledByEnvironment("MEDIA_UPLOADS_ENABLED", true);
+  const vercelNative = process.env.VERCEL === "1";
   const video = enabledByEnvironment(
     "MEDIA_VIDEO_UPLOADS_ENABLED",
-    process.env.NODE_ENV !== "production",
+    vercelNative || process.env.NODE_ENV !== "production",
   );
-  const worker = enabledByEnvironment(
-    "MEDIA_VIDEO_WORKER_ENABLED",
-    process.env.NODE_ENV !== "production",
-  );
-  return uploads && video && worker;
+  return uploads && video;
 }

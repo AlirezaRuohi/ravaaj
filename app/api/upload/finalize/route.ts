@@ -1,14 +1,22 @@
-import { del, get, head } from "@vercel/blob";
+import { createWriteStream } from "fs";
+import { mkdtemp, rm } from "fs/promises";
+import { tmpdir } from "os";
+import path from "path";
+import { Readable } from "stream";
+import { pipeline } from "stream/promises";
+import { del, get } from "@vercel/blob";
 import { NextResponse } from "next/server";
-import { savePreparedMediaUpload } from "@/lib/admin/media-management";
+import {
+  savePreparedMediaUpload,
+  saveProcessedMediaPath,
+  type ProcessedMediaPath,
+} from "@/lib/admin/media-management";
 import { getSessionUserId } from "@/lib/auth/session";
 import {
   type BlobAuthOptions,
   requirePrivateBlobCommandOptions,
 } from "@/lib/media/blob-config";
 import { prepareMediaUpload } from "@/lib/media/prepare-media-upload";
-import { enqueueMediaProcessingJob } from "@/lib/media/processing-queue";
-import { queueVerifiedUpload } from "@/lib/media/upload-flow";
 import {
   acquireUploadFinalizeLock,
   completeUploadSession,
@@ -19,11 +27,12 @@ import {
   type SecureUploadSession,
 } from "@/lib/media/upload-session";
 import { isValidUploadSessionId } from "@/lib/media/upload-policy";
+import { verifyVideoContainerFile } from "@/lib/media/video-container";
 import { consumeRateLimit, getClientIp } from "@/lib/security/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 function json(data: unknown, init?: ResponseInit) {
   return NextResponse.json(data, {
@@ -63,7 +72,7 @@ async function tryDeleteIncomingBlob(pathname: string, auth: BlobAuthOptions) {
   }
 }
 
-async function rejectImageAndDelete(input: {
+async function rejectMediaAndDelete(input: {
   session: SecureUploadSession;
   privateBlobOptions: BlobAuthOptions;
   code: string;
@@ -80,7 +89,7 @@ async function rejectImageAndDelete(input: {
         ok: false,
         code: "incoming_delete_failed",
         message:
-          "فایل نامعتبر تشخیص داده شد اما حذف قرنطینه کامل نشد؛ برای جلوگیری از دوباره‌کاری، فایل در وضعیت قابل بررسی باقی ماند.",
+          "فایل نامعتبر تشخیص داده شد اما حذف قرنطینه کامل نشد؛ فایل برای بررسی مجدد نگه داشته شد.",
       },
       { status: 503 },
     );
@@ -96,30 +105,17 @@ async function rejectImageAndDelete(input: {
   );
 }
 
-async function finalizeImageInline(input: {
-  request: Request;
-  userId: string;
-  session: SecureUploadSession;
-  privateBlobOptions: BlobAuthOptions;
-}) {
-  const { request, userId, session, privateBlobOptions } = input;
+async function getVerifiedIncomingBlob(
+  session: SecureUploadSession,
+  privateBlobOptions: BlobAuthOptions,
+) {
   const blobResult = await get(session.pathname, {
     access: "private",
     ...privateBlobOptions,
     useCache: false,
-    abortSignal: AbortSignal.timeout(30_000),
+    abortSignal: AbortSignal.timeout(60_000),
   });
-
-  if (!blobResult || blobResult.statusCode !== 200) {
-    return json(
-      {
-        ok: false,
-        code: "upload_not_visible",
-        message: "فایل هنوز در فضای قرنطینه کامل نشده است.",
-      },
-      { status: 409, headers: { "Retry-After": "3" } },
-    );
-  }
+  if (!blobResult || blobResult.statusCode !== 200) return null;
 
   const actualType = blobResult.blob.contentType
     .split(";", 1)[0]
@@ -129,9 +125,29 @@ async function finalizeImageInline(input: {
     blobResult.blob.pathname === session.pathname &&
     blobResult.blob.size === session.expectedBytes &&
     actualType === session.mimeType;
+  return exactMatch ? blobResult : false;
+}
 
-  if (!exactMatch) {
-    return rejectImageAndDelete({
+async function finalizeImageInline(input: {
+  request: Request;
+  userId: string;
+  session: SecureUploadSession;
+  privateBlobOptions: BlobAuthOptions;
+}) {
+  const { request, userId, session, privateBlobOptions } = input;
+  const incoming = await getVerifiedIncomingBlob(session, privateBlobOptions);
+  if (incoming === null) {
+    return json(
+      {
+        ok: false,
+        code: "upload_not_visible",
+        message: "فایل هنوز در فضای قرنطینه کامل نشده است.",
+      },
+      { status: 409, headers: { "Retry-After": "3" } },
+    );
+  }
+  if (incoming === false) {
+    return rejectMediaAndDelete({
       session,
       privateBlobOptions,
       code: "blob_contract_mismatch",
@@ -144,15 +160,13 @@ async function finalizeImageInline(input: {
   await markUploadSessionUploaded({
     id: session.id,
     pathname: session.pathname,
-    url: blobResult.blob.url,
-    contentType: blobResult.blob.contentType,
+    url: incoming.blob.url,
+    contentType: incoming.blob.contentType,
   });
 
-  const sourceBuffer = Buffer.from(
-    await new Response(blobResult.stream).arrayBuffer(),
-  );
+  const sourceBuffer = Buffer.from(await new Response(incoming.stream).arrayBuffer());
   if (sourceBuffer.length !== session.expectedBytes) {
-    return rejectImageAndDelete({
+    return rejectMediaAndDelete({
       session,
       privateBlobOptions,
       code: "blob_size_mismatch",
@@ -171,7 +185,7 @@ async function finalizeImageInline(input: {
   );
   const prepared = await prepareMediaUpload(sourceFile, { production: true });
   if (!prepared.ok) {
-    return rejectImageAndDelete({
+    return rejectMediaAndDelete({
       session,
       privateBlobOptions,
       code: "unsafe_image",
@@ -215,7 +229,7 @@ async function finalizeImageInline(input: {
 
   const completed = await completeUploadSession({
     id: session.id,
-    actualBytes: blobResult.blob.size,
+    actualBytes: incoming.blob.size,
     result: responseBody,
   });
   if (!completed) {
@@ -234,6 +248,148 @@ async function finalizeImageInline(input: {
     console.warn("Incoming image cleanup deferred to sweep", error);
   });
   return json(responseBody, { status: saved.status ?? 200 });
+}
+
+async function finalizeVideoInline(input: {
+  request: Request;
+  userId: string;
+  session: SecureUploadSession;
+  privateBlobOptions: BlobAuthOptions;
+}) {
+  const { request, userId, session, privateBlobOptions } = input;
+  const incoming = await getVerifiedIncomingBlob(session, privateBlobOptions);
+  if (incoming === null) {
+    return json(
+      {
+        ok: false,
+        code: "upload_not_visible",
+        message: "ویدیو هنوز در فضای قرنطینه کامل نشده است.",
+      },
+      { status: 409, headers: { "Retry-After": "3" } },
+    );
+  }
+  if (incoming === false) {
+    return rejectMediaAndDelete({
+      session,
+      privateBlobOptions,
+      code: "blob_contract_mismatch",
+      message:
+        "اندازه، مسیر یا نوع واقعی ویدیو با رزرو اولیه سازگار نیست؛ فایل حذف شد.",
+      status: 400,
+    });
+  }
+
+  await markUploadSessionUploaded({
+    id: session.id,
+    pathname: session.pathname,
+    url: incoming.blob.url,
+    contentType: incoming.blob.contentType,
+  });
+
+  const dir = await mkdtemp(path.join(tmpdir(), "rawag-video-finalize-"));
+  const sourcePath = path.join(dir, session.mimeType === "video/webm" ? "source.webm" : "source.mp4");
+  try {
+    await pipeline(
+      Readable.fromWeb(incoming.stream as never),
+      createWriteStream(sourcePath, { flags: "wx" }),
+    );
+
+    let verified;
+    try {
+      verified = await verifyVideoContainerFile({
+        filePath: sourcePath,
+        mimeType: session.mimeType,
+        expectedBytes: session.expectedBytes,
+      });
+    } catch (error) {
+      console.warn(
+        "Vercel-native video verification rejected upload",
+        error instanceof Error ? error.message : error,
+      );
+      return rejectMediaAndDelete({
+        session,
+        privateBlobOptions,
+        code: "unsafe_video_container",
+        message:
+          "ساختار واقعی ویدیو با فرمت مجاز MP4/WebM سازگار نیست؛ فایل ذخیره نشد.",
+        status: 400,
+      });
+    }
+
+    const processed = {
+      filePath: sourcePath,
+      size: verified.size,
+      sha256: verified.sha256,
+      kind: "video",
+      mimeType: session.mimeType,
+      outputName: session.originalName,
+      sourceOriginalName: session.originalName,
+      sourceMimeType: session.mimeType,
+      sourceSize: verified.size,
+      scanStatus: "container_structure_verified_vercel",
+      metadata: {
+        format: verified.format,
+        container: verified.container,
+        ...(verified.majorBrand ? { majorBrand: verified.majorBrand } : {}),
+      },
+    } satisfies ProcessedMediaPath;
+
+    const saved = await saveProcessedMediaPath(
+      processed,
+      { ...session.metadata },
+      {
+        userId,
+        uploadedByType: "user",
+        ipAddress: getClientIp(request),
+        userAgent: request.headers.get("user-agent") ?? undefined,
+        uploadSessionId: session.id,
+      },
+    );
+    if (!saved.ok) {
+      return json(
+        {
+          ok: false,
+          code: "video_save_failed",
+          message: saved.error,
+          retryable: saved.status >= 500,
+        },
+        { status: saved.status },
+      );
+    }
+
+    const responseBody = {
+      ok: true,
+      message: saved.message ?? "ویدیو بررسی و ذخیره شد.",
+      url: saved.data.url,
+      name: saved.data.originalName ?? saved.data.title,
+      size: saved.data.size,
+      kind: saved.data.assetType ?? saved.data.kind,
+      media: saved.data,
+    };
+    const completed = await completeUploadSession({
+      id: session.id,
+      actualBytes: verified.size,
+      result: responseBody,
+    });
+    if (!completed) {
+      return json(
+        {
+          ok: false,
+          code: "session_complete_failed",
+          message: "ویدیو ذخیره شد اما ثبت نهایی جلسه کامل نشد؛ دوباره تلاش کن.",
+          retryable: true,
+        },
+        { status: 500 },
+      );
+    }
+
+    await deleteIncomingBlob(session.pathname, privateBlobOptions).catch((error) => {
+      console.warn("Incoming video cleanup deferred to sweep", error);
+    });
+    return json(responseBody, { status: saved.status ?? 200 });
+  } finally {
+    await rm(dir, { recursive: true, force: true }).catch(() => undefined);
+  }
 }
 
 export async function POST(request: Request) {
@@ -352,10 +508,6 @@ export async function POST(request: Request) {
     }
 
     const privateBlobOptions = requirePrivateBlobCommandOptions();
-
-    // Images are small enough to finish inside the request. Keeping them out of
-    // the durable worker queue removes an unnecessary always-on dependency and
-    // restores the immediate upload behavior used before the worker migration.
     if (session.metadata.kind === "image") {
       return await finalizeImageInline({
         request,
@@ -364,83 +516,22 @@ export async function POST(request: Request) {
         privateBlobOptions,
       });
     }
+    if (session.metadata.kind === "video") {
+      return await finalizeVideoInline({
+        request,
+        userId,
+        session,
+        privateBlobOptions,
+      });
+    }
 
-    // Video remains asynchronous because FFprobe/FFmpeg processing is intentionally
-    // isolated in the media worker and can exceed a normal request lifetime.
-    const queued = await queueVerifiedUpload({
+    return rejectMediaAndDelete({
       session,
-      inspectIncoming: async (pathname) => {
-        try {
-          const blob = await head(pathname, {
-            ...privateBlobOptions,
-            abortSignal: AbortSignal.timeout(8_000),
-          });
-          return {
-            pathname: blob.pathname,
-            url: blob.url,
-            contentType: blob.contentType,
-            size: blob.size,
-          };
-        } catch (error) {
-          const message = error instanceof Error ? error.message : String(error);
-          if (/404|not found/i.test(message)) return null;
-          throw error;
-        }
-      },
-      enqueue: async (current) => {
-        await markUploadSessionUploaded({
-          id: current.id,
-          pathname: current.pathname,
-          url: current.blob?.url ?? "",
-          contentType: current.mimeType,
-        });
-        return enqueueMediaProcessingJob({
-          sessionId: current.id,
-          userId: current.userId,
-        });
-      },
-      deleteIncoming: (pathname) =>
-        deleteIncomingBlob(pathname, privateBlobOptions),
-      reject: (message) =>
-        rejectUploadSession({
-          id: sessionId,
-          code: "blob_contract_mismatch",
-          message,
-        }),
+      privateBlobOptions,
+      code: "unsupported_media_kind",
+      message: "نوع فایل توسط مسیر امن ثبت رسانه پشتیبانی نمی‌شود.",
+      status: 400,
     });
-
-    if (!queued.ok) {
-      if (queued.status === 409) {
-        return json(
-          {
-            ok: false,
-            code: "upload_not_visible",
-            message: "فایل هنوز در فضای قرنطینه کامل نشده است.",
-          },
-          { status: 409, headers: { "Retry-After": "3" } },
-        );
-      }
-      return json(
-        { ok: false, code: "queue_failed", message: queued.message },
-        { status: queued.status },
-      );
-    }
-    if (queued.completed) {
-      return json(queued.result ?? { ok: true, status: "completed" });
-    }
-    return json(
-      {
-        ok: true,
-        sessionId,
-        status: "queued",
-        message: "فایل دریافت شد و در صف پردازش قرار گرفت.",
-        statusUrl: `/api/upload/status/${encodeURIComponent(sessionId)}`,
-      },
-      {
-        status: 202,
-        headers: { "Retry-After": "2" },
-      },
-    );
   } catch (error) {
     console.error("Secure media finalize failed", error);
     return json(

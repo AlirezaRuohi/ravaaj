@@ -36,16 +36,26 @@ function positiveInt(value: unknown, fallback: number, maximum: number) {
 export function environmentUploadSwitches() {
   const uploads = envBoolean("MEDIA_UPLOADS_ENABLED", true);
   const images = uploads && envBoolean("MEDIA_IMAGE_UPLOADS_ENABLED", true);
-  const videoFlag = uploads && envBoolean("MEDIA_VIDEO_UPLOADS_ENABLED", false);
-  const workerReady = envBoolean("MEDIA_VIDEO_WORKER_ENABLED", false);
+  const vercelNativeVideo = process.env.VERCEL === "1";
+  const videoFlag =
+    uploads &&
+    envBoolean(
+      "MEDIA_VIDEO_UPLOADS_ENABLED",
+      vercelNativeVideo || process.env.NODE_ENV !== "production",
+    );
+  // Kept for compatibility with operational/admin diagnostics. Vercel-native
+  // finalization no longer requires an external always-on worker.
+  const workerReady =
+    vercelNativeVideo || envBoolean("MEDIA_VIDEO_WORKER_ENABLED", false);
   return {
     uploads,
     images,
-    videos: videoFlag && workerReady,
+    videos: videoFlag,
     pdf: false,
     gif: false,
     videoFlag,
     workerReady,
+    vercelNativeVideo,
   };
 }
 
@@ -63,7 +73,7 @@ export async function getMediaUploadCapabilities(options: {
 
   const uploads = env.uploads && (config?.uploadsEnabled ?? true);
   const images = uploads && env.images && (config?.imagesEnabled ?? true);
-  const videos = uploads && env.videos && (config?.videosEnabled ?? false);
+  const videos = uploads && env.videos && (config?.videosEnabled ?? true);
   const value: MediaUploadCapabilities = {
     uploads,
     images,
@@ -84,9 +94,7 @@ export async function getMediaUploadCapabilities(options: {
     ),
     ...(!uploads
       ? { reason: "آپلود رسانه موقتاً توسط مدیریت غیرفعال شده است." }
-      : env.videoFlag && !env.workerReady
-        ? { reason: "ویدیو تا آماده‌شدن Worker پردازشی غیرفعال است." }
-        : {}),
+      : {}),
   };
   cached = { value, expiresAt: Date.now() + CACHE_MS };
   return value;
@@ -111,7 +119,7 @@ export async function assertMediaUploadAllowed(input: {
     return {
       ok: false as const,
       status: 503,
-      message: "آپلود ویدیو تا آماده‌بودن Worker پردازشی غیرفعال است.",
+      message: "آپلود ویدیو موقتاً غیرفعال است.",
     };
   }
   const maximum =
