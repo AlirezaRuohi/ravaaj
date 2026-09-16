@@ -1,4 +1,4 @@
-import { BlogAdminClient } from "@/app/admin/_components/BlogAdminClient";
+import { BlogAdminClient } from "./_components/BlogAdminClient";
 
 export default function BlogAdminPage() {
   return <BlogAdminClient mode="list" />;

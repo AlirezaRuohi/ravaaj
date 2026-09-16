@@ -16,10 +16,10 @@ import {
   X,
 } from "lucide-react";
 import { getBlogArticleImagePath } from "@/app/blog/articleSeo";
+import { AdminPagination } from "@/app/admin/_components/AdminPagination";
+import { Badge, Button, Card, MetricCard, PageHeader, StatusBadge } from "@/app/admin/_components/AdminPrimitives";
 import { RuntimeImage } from "@/components/media/RuntimeImage";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
-import { AdminPagination } from "./AdminPagination";
-import { Badge, Button, Card, MetricCard, PageHeader, StatusBadge } from "./AdminPrimitives";
 
 type BlogCategoryKey = "product" | "marketing" | "users" | "growth" | "operations";
 type BlogStatus = "draft" | "published" | "paused" | "removed";
@@ -218,7 +218,7 @@ function BlogList() {
         description="ساخت، ویرایش، پیش‌نویس و انتشار مقاله‌های مجله رواج همراه با تنظیمات SEO و محتوای ساختاریافته."
         badge="CMS"
         action={
-          <Link href="/admin/blog/new" className="inline-flex h-11 items-center gap-2 rounded-xl bg-violet-700 px-4 text-sm font-black text-white hover:bg-violet-800">
+          <Link href="/blog-admin/new" className="inline-flex h-11 items-center gap-2 rounded-xl bg-violet-700 px-4 text-sm font-black text-white hover:bg-violet-800">
             <FilePlus2 className="h-4 w-4" /> مقاله جدید
           </Link>
         }
@@ -282,7 +282,7 @@ function BlogList() {
                       {article.status === "published" ? (
                         <Link href={`/blog/${article.slug}`} target="_blank" className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-black text-slate-600 hover:bg-slate-50"><ExternalLink className="h-3.5 w-3.5" /> مشاهده</Link>
                       ) : null}
-                      <Link href={`/admin/blog/${encodeURIComponent(article.id)}`} className="inline-flex h-9 items-center rounded-xl bg-violet-700 px-3 text-xs font-black text-white hover:bg-violet-800">ویرایش مقاله</Link>
+                      <Link href={`/blog-admin/${encodeURIComponent(article.id)}`} className="inline-flex h-9 items-center rounded-xl bg-violet-700 px-3 text-xs font-black text-white hover:bg-violet-800">ویرایش مقاله</Link>
                     </div>
                   </div>
                 </div>
@@ -363,7 +363,7 @@ function BlogEditor({ id, isNew }: { id?: string; isNew: boolean }) {
       setArticle(saved);
       setDraft(articleToDraft(saved));
       setMessage(String(body.message ?? "تغییرات ذخیره شد."));
-      if (isNew) router.replace(`/admin/blog/${encodeURIComponent(saved.id)}`);
+      if (isNew) router.replace(`/blog-admin/${encodeURIComponent(saved.id)}`);
       router.refresh();
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : "ذخیره مقاله انجام نشد.");
@@ -380,7 +380,7 @@ function BlogEditor({ id, isNew }: { id?: string; isNew: boolean }) {
       const response = await fetch(`/api/admin/blog/${encodeURIComponent(id)}`, { method: "DELETE" });
       const body = await response.json();
       if (!response.ok) throw new Error(errorMessage(body));
-      router.push("/admin/blog");
+      router.push("/blog-admin");
       router.refresh();
     } catch (removeError) {
       setError(removeError instanceof Error ? removeError.message : "حذف مقاله انجام نشد.");
@@ -397,7 +397,7 @@ function BlogEditor({ id, isNew }: { id?: string; isNew: boolean }) {
         title={isNew ? "مقاله جدید" : "ویرایش مقاله"}
         description="متن مقاله، بخش‌ها، لینک‌ها، تصویر کاور و اطلاعات SEO را از همین صفحه مدیریت کنید."
         badge={article?.source === "legacy" ? "ورود محتوای فعلی به CMS" : undefined}
-        back={{ href: "/admin/blog", label: "برگشت به مقالات" }}
+        back={{ href: "/blog-admin", label: "برگشت به مقالات" }}
         action={article?.status === "published" ? <Link href={`/blog/${article.slug}`} target="_blank" className="inline-flex h-11 items-center gap-2 rounded-xl border border-violet-200 bg-white px-4 text-sm font-black text-violet-700 hover:bg-violet-50"><ExternalLink className="h-4 w-4" /> مشاهده عمومی</Link> : undefined}
       />
       {error ? <Notice tone="error">{error}</Notice> : null}
@@ -456,7 +456,7 @@ function BlogEditor({ id, isNew }: { id?: string; isNew: boolean }) {
             {article ? <div className="mt-3 flex flex-wrap gap-2"><StatusBadge status={article.status} /><Badge tone={article.source === "legacy" ? "slate" : "blue"}>{article.source === "legacy" ? "محتوای فعلی" : "CMS"}</Badge></div> : null}
             <Button className="mt-4 w-full" onClick={save} disabled={saving || deleting}>{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}{isNew ? "ساخت مقاله" : "ذخیره تغییرات"}</Button>
             {!isNew ? <Button className="mt-2 w-full" variant="danger" onClick={remove} disabled={saving || deleting}>{deleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}حذف مقاله</Button> : null}
-            <Link href="/admin/blog" className="mt-2 inline-flex h-10 w-full items-center justify-center rounded-xl text-xs font-black text-slate-500 hover:bg-slate-50">انصراف</Link>
+            <Link href="/blog-admin" className="mt-2 inline-flex h-10 w-full items-center justify-center rounded-xl text-xs font-black text-slate-500 hover:bg-slate-50">انصراف</Link>
           </Card>
         </div>
       </div>
