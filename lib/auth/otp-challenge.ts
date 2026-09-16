@@ -88,6 +88,20 @@ export async function issueOtpChallenge({
       try {
         await deliver(challenge.code, challenge.expiresIn);
       } catch (error) {
+        if (isOtpDeliveryError(error)) {
+          console.error("OTP provider delivery failed", {
+            channel,
+            kind: error.kind,
+            message: error.message,
+          });
+        } else {
+          console.error("OTP provider delivery failed", {
+            channel,
+            kind: "unexpected",
+            message: error instanceof Error ? error.message : String(error),
+          });
+        }
+
         if (isOtpDeliveryError(error) && error.kind === "unknown") {
           // The provider may already have accepted the message. Keep the same
           // challenge and suppress retries long enough for a late SMS/email to
