@@ -296,6 +296,7 @@ async function buildReadiness() {
   const incomingSweepFresh = isIncomingSweepFresh(incomingSweepFinishedAt);
   const videoUploadsRequested =
     process.env.MEDIA_VIDEO_UPLOADS_ENABLED?.trim().toLowerCase() === "true";
+  const vercelNativeVideo = process.env.VERCEL === "1";
   const mediaWorkerFresh = Boolean(
     mediaWorker.status === "fulfilled" &&
       mediaWorker.value?.status === "healthy" &&
@@ -386,8 +387,8 @@ async function buildReadiness() {
         : "هیچ اجرای موفقی برای Sweep ساعتی incoming ثبت نشده است.",
     },
     mediaProcessingWorker: {
-      ok: !videoUploadsRequested || mediaWorkerFresh,
-      required: production && videoUploadsRequested,
+      ok: vercelNativeVideo || !videoUploadsRequested || mediaWorkerFresh,
+      required: production && videoUploadsRequested && !vercelNativeVideo,
       message: "Heartbeat مربوط به Worker پردازش ویدیو در دو دقیقه اخیر ثبت نشده است.",
     },
     smsIr: {
