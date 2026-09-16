@@ -7,6 +7,8 @@ on:
         description: Deployment base URL
         required: true
         default: https://rawag.ir
+  push:
+    branches: [fix/otp-production]
 
 permissions:
   contents: read
@@ -16,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      SMOKE_BASE_URL: ${{ inputs.base_url }}
+      SMOKE_BASE_URL: ${{ inputs.base_url || 'https://rawag.ir' }}
       HEALTHCHECK_SECRET: ${{ secrets.HEALTHCHECK_SECRET }}
     steps:
       - uses: actions/checkout@v4
@@ -24,6 +26,29 @@ jobs:
         with:
           node-version: 24
           cache: yarn
+      - name: Inspect production OTP dependencies
+        run: |
+          node <<'NODE'
+          const baseUrl = (process.env.SMOKE_BASE_URL || 'https://rawag.ir').replace(/\/$/, '');
+          const secret = (process.env.HEALTHCHECK_SECRET || '').trim();
+          if (!secret) {
+            console.error('HEALTHCHECK_SECRET is not configured in GitHub Actions.');
+            process.exit(1);
+          }
+          const response = await fetch(`${baseUrl}/api/health/ready`, {
+            headers: { Authorization: `Bearer ${secret}`, Accept: 'application/json' },
+            cache: 'no-store',
+          });
+          const body = await response.json().catch(() => ({}));
+          const checks = body.checks || {};
+          const otpChecks = {
+            redis: checks.redis || null,
+            smsIr: checks.smsIr || null,
+            sessionSecret: checks.sessionSecret || null,
+          };
+          console.log(JSON.stringify({ httpStatus: response.status, status: body.status, otpChecks }, null, 2));
+          if (!otpChecks.redis?.ok || !otpChecks.smsIr?.ok || !otpChecks.sessionSecret?.ok) process.exit(1);
+          NODE
       - run: corepack enable
       - run: yarn install --frozen-lockfile --ignore-engines
       - run: yarn postdeploy:smoke
