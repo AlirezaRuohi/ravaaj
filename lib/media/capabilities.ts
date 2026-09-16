@@ -73,7 +73,14 @@ export async function getMediaUploadCapabilities(options: {
 
   const uploads = env.uploads && (config?.uploadsEnabled ?? true);
   const images = uploads && env.images && (config?.imagesEnabled ?? true);
-  const videos = uploads && env.videos && (config?.videosEnabled ?? true);
+  // An explicit deployment flag must be able to enable video even when an
+  // older database row still carries the historical videosEnabled=false
+  // default. An explicit false remains fail-closed through env.videos.
+  const hasExplicitVideoFlag = Boolean(process.env.MEDIA_VIDEO_UPLOADS_ENABLED?.trim());
+  const videos =
+    uploads &&
+    env.videos &&
+    (hasExplicitVideoFlag ? true : (config?.videosEnabled ?? true));
   const value: MediaUploadCapabilities = {
     uploads,
     images,
