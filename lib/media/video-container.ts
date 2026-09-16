@@ -121,7 +121,7 @@ function readEbmlVint(buffer: Buffer, offset: number) {
   if (width > 8 || offset + width > buffer.length) return null;
   let value = BigInt(first & (mask - 1));
   for (let index = 1; index < width; index += 1) {
-    value = (value << 8n) | BigInt(buffer[offset + index]);
+    value = value * BigInt(256) + BigInt(buffer[offset + index]);
   }
   if (value > BigInt(Number.MAX_SAFE_INTEGER)) return null;
   return { width, value: Number(value) };
@@ -147,12 +147,11 @@ async function verifyWebmStructure(filePath: string, size: number) {
       0x82,
     ]);
     if (docTypeId < 0) throw new Error("webm_doctype_missing");
-    const absoluteDocType = docTypeId;
-    const vint = readEbmlVint(header, absoluteDocType + 2);
+    const vint = readEbmlVint(header, docTypeId + 2);
     if (!vint || vint.value <= 0 || vint.value > 32) {
       throw new Error("webm_invalid_doctype_size");
     }
-    const start = absoluteDocType + 2 + vint.width;
+    const start = docTypeId + 2 + vint.width;
     const end = start + vint.value;
     if (end > header.length) throw new Error("webm_doctype_truncated");
     const docType = header.subarray(start, end).toString("ascii").toLowerCase();
