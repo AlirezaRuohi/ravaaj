@@ -98,13 +98,18 @@ export default function RankingLayout({ children }: Readonly<{ children: ReactNo
       />
       <style>{`
         .ravaj-ranking-main button[aria-pressed] {
+          position: relative;
           border-radius: 9999px !important;
           overflow: hidden;
           background-clip: padding-box;
-          cursor: pointer !important;
-          outline: none !important;
-          box-shadow: none !important;
-          -webkit-tap-highlight-color: transparent;
+          cursor: pointer;
+          transform: translate3d(0, 0, 0);
+          transition:
+            transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
+            background-color 360ms ease,
+            border-color 360ms ease,
+            color 360ms ease,
+            box-shadow 360ms ease;
         }
 
         .ravaj-ranking-main button[aria-pressed]::before,
@@ -115,25 +120,57 @@ export default function RankingLayout({ children }: Readonly<{ children: ReactNo
         .ravaj-ranking-main button[aria-pressed="true"] {
           --tw-ring-offset-shadow: 0 0 #0000 !important;
           --tw-ring-shadow: 0 0 #0000 !important;
-          box-shadow: none !important;
         }
 
-        .ravaj-ranking-main button[aria-pressed]:focus,
+        .ravaj-ranking-main button[aria-pressed] svg {
+          transition:
+            transform 360ms cubic-bezier(0.22, 1, 0.36, 1),
+            color 360ms ease;
+          transform-origin: center;
+        }
+
+        @media (hover: hover) and (pointer: fine) {
+          .ravaj-ranking-main button[aria-pressed]:hover {
+            transform: translate3d(0, -2px, 0);
+          }
+
+          .ravaj-ranking-main button[aria-pressed="false"]:hover {
+            border-color: rgb(196 181 253 / 0.95) !important;
+            background-color: rgb(245 243 255 / 0.96) !important;
+            color: #6426f3 !important;
+            box-shadow: 0 10px 24px rgba(100, 38, 243, 0.09);
+          }
+
+          .ravaj-ranking-main button[aria-pressed="true"]:hover {
+            border-color: #5b21b6 !important;
+            background-color: #5b21b6 !important;
+            box-shadow: 0 12px 28px rgba(91, 33, 182, 0.22) !important;
+          }
+
+          .ravaj-ranking-main button[aria-pressed]:hover svg {
+            transform: translate3d(0, -1px, 0) rotate(-4deg) scale(1.06);
+          }
+        }
+
         .ravaj-ranking-main button[aria-pressed]:focus-visible {
-          outline: none !important;
-          box-shadow: none !important;
+          outline: 2px solid rgba(124, 58, 237, 0.48);
+          outline-offset: 3px;
         }
 
         .ravaj-ranking-main input[type="search"] {
           border-radius: 9999px !important;
         }
 
-        .ravaj-ranking-main a.group img {
-          display: block;
-          width: 100%;
-          height: 100%;
-          object-fit: cover !important;
-          padding: 0 !important;
+        @media (prefers-reduced-motion: reduce) {
+          .ravaj-ranking-main button[aria-pressed],
+          .ravaj-ranking-main button[aria-pressed] svg {
+            transition-duration: 0.01ms !important;
+          }
+
+          .ravaj-ranking-main button[aria-pressed]:hover,
+          .ravaj-ranking-main button[aria-pressed]:hover svg {
+            transform: none !important;
+          }
         }
       `}</style>
       <RavajHeader />
