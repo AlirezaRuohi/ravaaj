@@ -220,7 +220,7 @@ export default function RankingClient({
                   رتبه‌بندی هفتگی
                 </div>
 
-                <h1 className="mt-5 max-w-4xl text-[34px] font-black leading-[1.5] tracking-[-0.045em] text-[#191247] sm:text-[46px] lg:text-[54px] lg:leading-[1.35]">
+                <h1 className="mt-5 max-w-4xl text-[34px] font-black leading-[1.5] tracking-[-0.045em] text-[#191247] sm:text-[44px] lg:text-[50px] lg:leading-[1.4]">
                   این هفته چه چیزهایی بیشتر
                   <span className="mr-2 text-[#6426f3]">توجه گرفته‌اند؟</span>
                 </h1>
@@ -252,7 +252,7 @@ export default function RankingClient({
                 </div>
               </div>
 
-              <div className="border-t border-violet-100 bg-[#FAF8FF] p-4 sm:p-5 lg:border-r lg:border-t-0 lg:p-6">
+              <div className="border-t border-violet-100 bg-[#FAF8FF] p-5 sm:p-6 lg:border-r lg:border-t-0 lg:p-7">
                 <div className="flex items-center justify-between gap-3 px-1">
                   <div>
                     <div className="text-xs font-black text-violet-700">این هفته در یک نگاه</div>
@@ -270,13 +270,13 @@ export default function RankingClient({
                     <Link
                       key={`hero-${item.type}-${item.id}`}
                       href={getItemHref(item)}
-                      className="group grid grid-cols-[42px_52px_minmax(0,1fr)_auto] items-center gap-3 rounded-[18px] border border-violet-100/80 bg-white px-3 py-3 transition duration-200 hover:border-violet-200 hover:shadow-[0_10px_28px_rgba(100,38,243,0.07)]"
+                      className="group grid w-full grid-cols-[40px_48px_minmax(0,1fr)_auto] items-center gap-3 rounded-[18px] border border-violet-100/80 bg-white px-3 py-3 transition duration-200 hover:border-violet-200 hover:shadow-[0_10px_28px_rgba(100,38,243,0.07)]"
                     >
-                      <span className="grid h-10 w-10 place-items-center rounded-[13px] bg-violet-50 text-sm font-black text-violet-700">
+                      <span className="flex h-10 w-10 items-center justify-center rounded-[13px] bg-violet-50 text-sm font-black leading-none text-violet-700">
                         {fa(index + 1)}
                       </span>
 
-                      <span className="relative h-11 w-13 overflow-hidden rounded-[12px] bg-violet-50">
+                      <span className="relative h-12 w-12 overflow-hidden rounded-[12px] bg-violet-50">
                         {item.image ? (
                           <RuntimeImage
                             src={item.image}
@@ -674,7 +674,7 @@ function ItemVisual({
         />
       ) : (
         <div className="grid h-full w-full place-items-center text-4xl">
-          {item.emoji || "ر"}
+          {item.title.slice(0, 1)}
         </div>
       )}
     </div>
