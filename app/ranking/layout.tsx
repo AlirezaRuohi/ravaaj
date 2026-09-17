@@ -219,26 +219,6 @@ export default function RankingLayout({ children }: Readonly<{ children: ReactNo
           animation: rankingHeroEnter .72s .08s cubic-bezier(.22,1,.36,1) both;
         }
 
-        .ravaj-ranking-main > div > div > section:first-child h1 span {
-          position: relative;
-          z-index: 0;
-        }
-
-        .ravaj-ranking-main > div > div > section:first-child h1 span::after {
-          content: "";
-          position: absolute;
-          right: -.08em;
-          left: -.08em;
-          bottom: .14em;
-          z-index: -1;
-          height: .3em;
-          border-radius: 9999px;
-          background: linear-gradient(90deg, rgba(245,158,11,.18), rgba(100,38,243,.16));
-          transform: scaleX(0);
-          transform-origin: right center;
-          animation: rankingHeroUnderline .82s .58s cubic-bezier(.22,1,.36,1) forwards;
-        }
-
         .ravaj-ranking-main > div > div > section:first-child h1 + p {
           animation: rankingHeroEnter .76s .16s cubic-bezier(.22,1,.36,1) both;
         }
@@ -278,10 +258,6 @@ export default function RankingLayout({ children }: Readonly<{ children: ReactNo
         @keyframes rankingHeroEnter {
           from { opacity: 0; transform: translateY(18px); }
           to { opacity: 1; transform: translateY(0); }
-        }
-
-        @keyframes rankingHeroUnderline {
-          to { transform: scaleX(1); }
         }
 
         @keyframes rankingHeroGrid {
@@ -341,7 +317,6 @@ export default function RankingLayout({ children }: Readonly<{ children: ReactNo
           .ravaj-ranking-main > div > div > section:first-child::after,
           .ravaj-ranking-main > div > div > section:first-child > div:last-child > div:first-child,
           .ravaj-ranking-main > div > div > section:first-child h1,
-          .ravaj-ranking-main > div > div > section:first-child h1 span::after,
           .ravaj-ranking-main > div > div > section:first-child h1 + p,
           .ravaj-ranking-main > div > div > section:first-child h1 + p + div,
           .ravaj-ranking-main > div > div > section:first-child h1 + p + div + div,
@@ -349,10 +324,6 @@ export default function RankingLayout({ children }: Readonly<{ children: ReactNo
             animation: none !important;
             transform: none !important;
             opacity: 1 !important;
-          }
-
-          .ravaj-ranking-main > div > div > section:first-child h1 span::after {
-            transform: scaleX(1) !important;
           }
         }
       `}</style>
