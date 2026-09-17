@@ -148,13 +148,11 @@ export default function RankingLayout({ children }: Readonly<{ children: ReactNo
           border-radius: 9999px !important;
         }
 
-        .ravaj-ranking-main a[href^="/products/"] img,
-        .ravaj-ranking-main a[href^="/needs/"] img,
-        .ravaj-ranking-main a[href^="/hamrahi/"] img {
+        /* Ranking media should use the same cover treatment as Rawag product cards.
+           Keep this scoped to main content so header/footer branding is untouched. */
+        .ravaj-ranking-main img {
           object-fit: cover !important;
           padding: 0 !important;
-          width: 100% !important;
-          height: 100% !important;
         }
 
         @media (prefers-reduced-motion: reduce) {
