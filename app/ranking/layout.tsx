@@ -101,6 +101,10 @@ export default function RankingLayout({ children }: Readonly<{ children: ReactNo
           border-radius: 9999px !important;
           overflow: hidden;
           background-clip: padding-box;
+          cursor: pointer !important;
+          outline: none !important;
+          box-shadow: none !important;
+          -webkit-tap-highlight-color: transparent;
         }
 
         .ravaj-ranking-main button[aria-pressed]::before,
@@ -111,10 +115,25 @@ export default function RankingLayout({ children }: Readonly<{ children: ReactNo
         .ravaj-ranking-main button[aria-pressed="true"] {
           --tw-ring-offset-shadow: 0 0 #0000 !important;
           --tw-ring-shadow: 0 0 #0000 !important;
+          box-shadow: none !important;
+        }
+
+        .ravaj-ranking-main button[aria-pressed]:focus,
+        .ravaj-ranking-main button[aria-pressed]:focus-visible {
+          outline: none !important;
+          box-shadow: none !important;
         }
 
         .ravaj-ranking-main input[type="search"] {
           border-radius: 9999px !important;
+        }
+
+        .ravaj-ranking-main a.group img {
+          display: block;
+          width: 100%;
+          height: 100%;
+          object-fit: cover !important;
+          padding: 0 !important;
         }
       `}</style>
       <RavajHeader />
