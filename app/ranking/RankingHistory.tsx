@@ -205,7 +205,7 @@ export default function RankingHistory({
                             className="h-full w-full object-cover p-0 transition-transform duration-500 group-hover:scale-[1.025]"
                           />
                         ) : (
-                          <div className="grid h-full w-full place-items-center text-4xl">{item.emoji || "📦"}</div>
+                          <div className="grid h-full w-full place-items-center text-4xl">{item.title.slice(0, 1)}</div>
                         )}
                         <span className="absolute right-3 top-3 grid h-8 w-8 place-items-center rounded-full bg-white/95 text-xs font-black text-[#6426f3] shadow-sm backdrop-blur">
                           {fa(index + 1)}
