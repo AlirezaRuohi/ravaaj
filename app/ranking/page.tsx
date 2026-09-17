@@ -5,6 +5,9 @@ import { getCurrentWeeklyPeriod } from "@/lib/data/weekly-period";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
+// Preview deployments can intentionally have restricted database access. Keep
+// the page useful there by reading the same public weekly feed from production
+// only when the local snapshot is unavailable. Production still prefers the DB.
 const PRODUCTION_WEEKLY_API = "https://rawag.ir/api/weekly-discovery";
 
 type WeeklyApiResponse = {
