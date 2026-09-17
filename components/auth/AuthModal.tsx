@@ -677,7 +677,6 @@ export default function AuthModal({
                   </button>
                   <div className="mt-3 flex justify-center">
                     <button type="button" onClick={() => { setStep("password"); setError(""); }} className="ravaj-back-link ravaj-back-link--violet">
-                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>ورود با رمز عبور</span>
                     </button>
                   </div>
