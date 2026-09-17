@@ -1,6 +1,8 @@
 import RankingClient, { type RankingItem } from "./RankingClient";
+import RankingHistory from "./RankingHistory";
 import { dbGetWeeklyDiscoverySnapshot } from "@/lib/data/weekly";
 import { getCurrentWeeklyPeriod } from "@/lib/data/weekly-period";
+import { getRankingHistoryWeeks } from "@/lib/data/ranking-history";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -45,21 +47,23 @@ async function loadProductionFallback() {
 async function loadRankingData() {
   const currentPeriod = getCurrentWeeklyPeriod();
 
-  try {
-    const snapshot = await dbGetWeeklyDiscoverySnapshot();
-    if (snapshot.primarySourcesAvailable > 0 && snapshot.items.length > 0) {
-      return {
-        items: snapshot.items as RankingItem[],
-        period: {
-          label: currentPeriod.label,
-          dateRange: currentPeriod.dateRange,
-        },
-        degraded: snapshot.failedSources.length > 0,
-        loadError: "",
-      };
+  if (process.env.DATABASE_URL) {
+    try {
+      const snapshot = await dbGetWeeklyDiscoverySnapshot();
+      if (snapshot.primarySourcesAvailable > 0 && snapshot.items.length > 0) {
+        return {
+          items: snapshot.items as RankingItem[],
+          period: {
+            label: currentPeriod.label,
+            dateRange: currentPeriod.dateRange,
+          },
+          degraded: snapshot.failedSources.length > 0,
+          loadError: "",
+        };
+      }
+    } catch (error) {
+      console.error("[ranking:page] local weekly ranking failed", error);
     }
-  } catch (error) {
-    console.error("[ranking:page] local weekly ranking failed", error);
   }
 
   const fallback = await loadProductionFallback();
@@ -67,7 +71,7 @@ async function loadRankingData() {
     return {
       items: fallback.items,
       period: fallback.period,
-      degraded: true,
+      degraded: !process.env.DATABASE_URL,
       loadError: "",
     };
   }
@@ -84,14 +88,20 @@ async function loadRankingData() {
 }
 
 export default async function RankingPage() {
-  const ranking = await loadRankingData();
+  const [ranking, initialHistory] = await Promise.all([
+    loadRankingData(),
+    getRankingHistoryWeeks(1, 5),
+  ]);
 
   return (
-    <RankingClient
-      initialItems={ranking.items}
-      period={ranking.period}
-      degraded={ranking.degraded}
-      loadError={ranking.loadError}
-    />
+    <>
+      <RankingClient
+        initialItems={ranking.items}
+        period={ranking.period}
+        degraded={ranking.degraded}
+        loadError={ranking.loadError}
+      />
+      <RankingHistory initialWeeks={initialHistory} />
+    </>
   );
 }
