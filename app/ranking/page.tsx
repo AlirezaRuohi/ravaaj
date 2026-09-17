@@ -1,70 +1,94 @@
-import RankingClient, { type RankingProduct } from "./RankingClient";
-import { dbCountProducts, dbListProducts, type ProductSummary } from "@/lib/data/products";
+import RankingClient, { type RankingItem } from "./RankingClient";
+import { dbGetWeeklyDiscoverySnapshot } from "@/lib/data/weekly";
+import { getCurrentWeeklyPeriod } from "@/lib/data/weekly-period";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-const LEADERBOARD_LIMIT = 60;
+const PRODUCTION_WEEKLY_API = "https://rawag.ir/api/weekly-discovery";
 
-function toRankingProduct(product: ProductSummary): RankingProduct {
-  return {
-    slug: product.slug,
-    name: product.name,
-    tagline: product.tagline,
-    description: product.shortDescription || product.description,
-    kind: product.kind,
-    status: product.status,
-    category: product.category,
-    cover: product.cover,
-    icon: product.icon,
-    supportCount: product.supportCount,
-    discussionCount: product.discussionCount,
-    followerCount: product.followerCount,
-    voteCount: product.voteCount,
-    rank: product.rank,
-    growthRank: product.growthRank,
-    growthScore: product.growthScore,
-    growthPercent: product.growthPercent,
-    releasedAt: product.releasedAt,
-    tags: product.tags || [],
+type WeeklyApiResponse = {
+  status?: string;
+  items?: RankingItem[];
+  period?: {
+    label?: string;
+    dateRange?: string;
   };
-}
+};
 
-async function loadRankingData(): Promise<{
-  products: RankingProduct[];
-  totalProducts: number;
-  loadError: string;
-}> {
+async function loadProductionFallback() {
   try {
-    const [products, totalProducts] = await Promise.all([
-      dbListProducts({ page: 1, pageSize: LEADERBOARD_LIMIT, sort: "popular" }),
-      dbCountProducts(),
-    ]);
-
+    const response = await fetch(PRODUCTION_WEEKLY_API, {
+      cache: "no-store",
+      headers: { Accept: "application/json" },
+    });
+    if (!response.ok) return null;
+    const payload = (await response.json()) as WeeklyApiResponse;
+    const items = Array.isArray(payload.items) ? payload.items : [];
+    if (!items.length) return null;
     return {
-      products: products.map(toRankingProduct),
-      totalProducts,
-      loadError: "",
+      items,
+      period: {
+        label: payload.period?.label || "این هفته",
+        dateRange: payload.period?.dateRange || "",
+      },
     };
   } catch (error) {
-    console.error("[ranking:page] failed to load leaderboard", error);
-    return {
-      products: [],
-      totalProducts: 0,
-      loadError: "بارگذاری رتبه‌بندی انجام نشد. لطفاً کمی بعد دوباره تلاش کن.",
-    };
+    console.error("[ranking:page] production weekly fallback failed", error);
+    return null;
   }
 }
 
+async function loadRankingData() {
+  const currentPeriod = getCurrentWeeklyPeriod();
+
+  try {
+    const snapshot = await dbGetWeeklyDiscoverySnapshot();
+    if (snapshot.primarySourcesAvailable > 0 && snapshot.items.length > 0) {
+      return {
+        items: snapshot.items as RankingItem[],
+        period: {
+          label: currentPeriod.label,
+          dateRange: currentPeriod.dateRange,
+        },
+        degraded: snapshot.failedSources.length > 0,
+        loadError: "",
+      };
+    }
+  } catch (error) {
+    console.error("[ranking:page] local weekly ranking failed", error);
+  }
+
+  const fallback = await loadProductionFallback();
+  if (fallback) {
+    return {
+      items: fallback.items,
+      period: fallback.period,
+      degraded: true,
+      loadError: "",
+    };
+  }
+
+  return {
+    items: [] as RankingItem[],
+    period: {
+      label: currentPeriod.label,
+      dateRange: currentPeriod.dateRange,
+    },
+    degraded: true,
+    loadError: "داده‌های رتبه‌بندی فعلاً در دسترس نیستند. کمی بعد دوباره تلاش کن.",
+  };
+}
+
 export default async function RankingPage() {
-  const { products, totalProducts, loadError } = await loadRankingData();
+  const ranking = await loadRankingData();
 
   return (
     <RankingClient
-      initialProducts={products}
-      totalProducts={totalProducts}
-      loadError={loadError}
-      leaderboardLimit={LEADERBOARD_LIMIT}
+      initialItems={ranking.items}
+      period={ranking.period}
+      degraded={ranking.degraded}
+      loadError={ranking.loadError}
     />
   );
 }
