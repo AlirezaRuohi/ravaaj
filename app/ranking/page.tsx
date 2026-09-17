@@ -101,7 +101,7 @@ export default async function RankingPage() {
         degraded={ranking.degraded}
         loadError={ranking.loadError}
       />
-      <RankingHistory initialWeeks={initialHistory} />
+      <RankingHistory initialWeeks={initialHistory} templateItems={ranking.items} />
     </>
   );
 }
