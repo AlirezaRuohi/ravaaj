@@ -13,7 +13,6 @@ import {
   MessageCircle,
   Search,
   ShieldCheck,
-  Target,
   TrendingUp,
   Trophy,
   Users,
@@ -202,7 +201,7 @@ export default function RankingClient({
         className="pointer-events-none absolute inset-x-0 top-0 h-[680px] bg-[radial-gradient(circle_at_10%_0%,rgba(167,139,250,0.28)_0%,rgba(255,255,255,0)_34%),radial-gradient(circle_at_90%_18%,rgba(196,181,253,0.26)_0%,rgba(255,255,255,0)_31%),linear-gradient(180deg,#F6F1FF_0%,#FFFFFF_58%,rgba(251,250,255,0)_100%)]"
       />
 
-      <div className="relative mx-auto w-full max-w-[1760px] px-3 pb-16 sm:px-5 lg:px-8 xl:px-10">
+      <div className="relative mx-auto w-full max-w-[1760px] px-3 pb-4 pt-0 sm:px-5 sm:pb-5 sm:pt-0 lg:px-8 xl:px-10">
         <section className="relative isolate min-h-[360px] px-0 pb-5 pt-24 sm:min-h-[420px] sm:px-3 sm:pb-7 sm:pt-28 lg:min-h-[500px] lg:px-6 lg:pb-9 lg:pt-32 xl:pt-36">
           <div className="pointer-events-none absolute inset-x-[-22vw] top-[-135px] bottom-[-2px] -z-10">
             <div className="absolute inset-0 bg-[radial-gradient(circle_at_18%_28%,rgba(167,139,250,0.34)_0%,rgba(167,139,250,0)_30%),radial-gradient(circle_at_82%_24%,rgba(221,214,254,0.54)_0%,rgba(221,214,254,0)_34%),radial-gradient(circle_at_50%_18%,rgba(255,255,255,0.92)_0%,rgba(255,255,255,0)_44%)]" />
@@ -328,16 +327,20 @@ export default function RankingClient({
             </div>
           </section>
 
-          <div className="mt-9 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <div className="flex items-center gap-2 text-[#6426f3]">
-                <activeMode.icon className="h-5 w-5" aria-hidden="true" />
-                <span className="text-sm font-black">{activeMode.label}</span>
+          <div className="mt-7 flex flex-col gap-2 sm:mt-9 sm:flex-row sm:items-end sm:justify-between">
+            <div className="min-w-0 text-right">
+              <div className="flex items-center gap-2">
+                <span
+                  aria-hidden="true"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-amber-50 text-amber-600 ring-1 ring-amber-100 sm:h-10 sm:w-10"
+                >
+                  <Trophy className="h-5 w-5" />
+                </span>
+                <h2 className="text-xl font-black tracking-[-0.035em] text-slate-950 sm:text-2xl lg:text-[2rem]">
+                  برترین‌های این هفته
+                </h2>
               </div>
-              <h2 className="mt-2 text-[25px] font-black tracking-[-0.035em] text-[#171421] sm:text-[31px]">
-                سه رتبه اول این هفته
-              </h2>
-              <p className="mt-2 text-sm font-medium leading-7 text-slate-500">
+              <p className="mt-2 max-w-2xl text-xs font-bold leading-6 text-slate-500 sm:text-sm sm:leading-7">
                 {activeMode.description}
               </p>
             </div>
@@ -402,34 +405,7 @@ export default function RankingClient({
             </>
           )}
 
-          <section className="mt-12 overflow-hidden rounded-[26px] border border-violet-100 bg-[linear-gradient(135deg,#ffffff_0%,#faf7ff_55%,#fffaf0_100%)] p-5 shadow-[0_22px_65px_rgba(73,47,126,0.07)] sm:p-8 lg:p-9">
-            <div className="grid gap-7 lg:grid-cols-[1fr_.8fr] lg:items-center">
-              <div>
-                <div className="inline-flex items-center gap-2 rounded-full bg-violet-100/70 px-3 py-1.5 text-xs font-black text-[#6426f3]">
-                  <Target className="h-4 w-4" aria-hidden="true" />
-                  رتبه‌بندی چطور کار می‌کند؟
-                </div>
-                <h2 className="mt-4 text-[24px] font-black tracking-[-0.03em] text-[#171421] sm:text-[30px]">
-                  فقط تعداد بازدید مهم نیست
-                </h2>
-                <p className="mt-3 max-w-3xl text-sm font-medium leading-8 text-slate-600 sm:text-base">
-                  رتبه هر مورد با توجه به میزان دیده‌شدن، واکنش کاربران،
-                  گفت‌وگوها و رشد آن در طول هفته تغییر می‌کند.
-                </p>
-              </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <Signal icon={Eye} title="بازدید" text="چند بار دیده شده" />
-                <Signal icon={Users} title="تعامل" text="واکنش کاربران" />
-                <Signal
-                  icon={MessageCircle}
-                  title="گفت‌وگو"
-                  text="نظرها و مشارکت‌ها"
-                />
-                <Signal icon={TrendingUp} title="رشد" text="رشد در همین هفته" />
-              </div>
-            </div>
-          </section>
         </section>
       </div>
     </div>
@@ -757,28 +733,6 @@ function RowMetric({
         {value}
       </div>
       <div className="mt-1 text-[10px] font-bold text-slate-400">{label}</div>
-    </div>
-  );
-}
-
-function Signal({
-  icon: Icon,
-  title,
-  text,
-}: {
-  icon: LucideIcon;
-  title: string;
-  text: string;
-}) {
-  return (
-    <div className="rounded-[18px] border border-violet-100 bg-white/90 p-4 shadow-[0_10px_30px_rgba(49,31,94,0.045)]">
-      <div className="grid h-9 w-9 place-items-center rounded-xl bg-violet-50 text-[#6426f3]">
-        <Icon className="h-4 w-4" aria-hidden="true" />
-      </div>
-      <div className="mt-3 text-sm font-black text-[#171421]">{title}</div>
-      <div className="mt-1 text-[11px] font-bold leading-6 text-slate-400">
-        {text}
-      </div>
     </div>
   );
 }
