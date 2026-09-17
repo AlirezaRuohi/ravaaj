@@ -68,19 +68,19 @@ const rankingModes: Array<{
   {
     key: "score",
     label: "امتیاز رواج",
-    description: "ترکیبی از دیده‌شدن و تعامل کاربران در همین هفته",
+    description: "بر اساس میزان دیده‌شدن و واکنش‌هایی که همین هفته گرفته‌اند",
     icon: Trophy,
   },
   {
     key: "growth",
     label: "بیشترین رشد",
-    description: "مواردی که در روزهای اخیر سریع‌تر رشد کرده‌اند",
+    description: "مواردی که نسبت به قبل بیشتر بالا آمده‌اند",
     icon: TrendingUp,
   },
   {
     key: "engagement",
     label: "بیشترین تعامل",
-    description: "مواردی که کاربران بیشتر با آن‌ها درگیر شده‌اند",
+    description: "مواردی که بیشتر حمایت، گفت‌وگو و واکنش گرفته‌اند",
     icon: Users,
   },
 ];
@@ -189,6 +189,10 @@ export default function RankingClient({
   const campaignCount = initialItems.filter(
     (item) => item.type === "campaign",
   ).length;
+  const heroPreview = useMemo(
+    () => sortItems(initialItems, "score").slice(0, 3),
+    [initialItems],
+  );
 
   return (
     <div
@@ -202,58 +206,117 @@ export default function RankingClient({
       />
 
       <div className="relative mx-auto w-full max-w-[1760px] px-3 pb-4 pt-0 sm:px-5 sm:pb-5 sm:pt-0 lg:px-8 xl:px-10">
-        <section className="relative isolate min-h-[360px] px-0 pb-5 pt-24 sm:min-h-[420px] sm:px-3 sm:pb-7 sm:pt-28 lg:min-h-[500px] lg:px-6 lg:pb-9 lg:pt-32 xl:pt-36">
-          <div className="pointer-events-none absolute inset-x-[-22vw] top-[-135px] bottom-[-2px] -z-10">
-            <div className="absolute inset-0 bg-[radial-gradient(circle_at_18%_28%,rgba(167,139,250,0.34)_0%,rgba(167,139,250,0)_30%),radial-gradient(circle_at_82%_24%,rgba(221,214,254,0.54)_0%,rgba(221,214,254,0)_34%),radial-gradient(circle_at_50%_18%,rgba(255,255,255,0.92)_0%,rgba(255,255,255,0)_44%)]" />
-            <div className="absolute inset-0 opacity-45 [mask-image:radial-gradient(circle_at_center,black_38%,transparent_86%)] bg-[radial-gradient(circle,rgba(124,58,237,0.14)_2.1px,transparent_2.1px)] bg-[size:42px_42px]" />
-            <div className="absolute left-[4%] top-[58px] h-[330px] w-[330px] rounded-full border border-violet-200/35 opacity-60" />
-            <div className="absolute right-[3%] top-[150px] h-[300px] w-[300px] rounded-full border border-violet-100/65 opacity-65" />
-          </div>
+        <section className="relative px-0 pb-8 pt-24 sm:px-3 sm:pb-10 sm:pt-28 lg:px-6 lg:pb-12 lg:pt-32 xl:pt-36">
+          <div className="mx-auto max-w-[1500px] overflow-hidden rounded-[28px] border border-violet-100/90 bg-white/92 shadow-[0_24px_70px_rgba(61,42,108,0.07)] sm:rounded-[34px]">
+            <div className="grid lg:grid-cols-[minmax(0,1.08fr)_minmax(340px,.92fr)]">
+              <div className="relative px-5 py-9 text-right sm:px-8 sm:py-11 lg:px-10 lg:py-14 xl:px-12">
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(circle_at_88%_12%,rgba(124,58,237,0.10),transparent_34%),linear-gradient(180deg,#fff_0%,#fdfcff_100%)]"
+                />
 
-          <div className="pointer-events-none absolute inset-0 -z-10">
-            <span className="absolute left-[9%] top-[27%] h-4 w-4 rotate-45 rounded-[4px] bg-violet-300/60" />
-            <span className="absolute right-[13%] top-[24%] h-4 w-4 rounded-full bg-violet-600/55" />
-            <span className="absolute left-[20%] bottom-[22%] h-3.5 w-3.5 rounded-full bg-violet-200/85" />
-            <span className="absolute right-[24%] bottom-[19%] hidden h-4 w-4 rotate-45 rounded-[4px] bg-violet-200/75 sm:block" />
-          </div>
+                <div className="inline-flex items-center gap-2 rounded-full border border-violet-100 bg-violet-50/75 px-4 py-2 text-xs font-black text-violet-700 sm:text-sm">
+                  <Trophy className="h-4 w-4" aria-hidden="true" />
+                  رتبه‌بندی هفتگی
+                </div>
 
-          <div className="relative z-10 mx-auto max-w-6xl text-center">
-            <div className="relative mx-auto inline-flex items-center gap-2 overflow-hidden rounded-full border border-violet-100 bg-white/68 px-4 py-2 text-xs font-black text-violet-700 sm:text-sm">
-              <Trophy className="h-4 w-4" aria-hidden="true" />
-              رتبه‌بندی هفتگی رواج
-            </div>
+                <h1 className="mt-5 max-w-4xl text-[34px] font-black leading-[1.5] tracking-[-0.045em] text-[#191247] sm:text-[46px] lg:text-[54px] lg:leading-[1.35]">
+                  این هفته چه چیزهایی بیشتر
+                  <span className="mr-2 text-[#6426f3]">توجه گرفته‌اند؟</span>
+                </h1>
 
-            <h1 className="mt-5 text-[2.25rem] font-black leading-[1.16] tracking-[-0.055em] text-[#191247] sm:text-5xl md:text-6xl lg:text-[5rem] lg:leading-[1.07] xl:text-[5.7rem]">
-              ببین چه چیزهایی{" "}
-              <span className="bg-[linear-gradient(90deg,#5B21B6,#7C3AED,#4C1D95)] bg-clip-text text-transparent">
-                این هفته جلو افتاده‌اند
-              </span>
-            </h1>
+                <p className="mt-4 max-w-2xl text-sm font-semibold leading-8 text-slate-500 sm:text-base sm:leading-9">
+                  هر هفته محصول‌ها، نیازها و همراهی‌هایی را که بیشتر دیده
+                  شده‌اند و واکنش گرفته‌اند، یک‌جا جمع می‌کنیم.
+                </p>
 
-            <p className="mx-auto mt-5 max-w-3xl text-sm font-bold leading-7 text-slate-500 sm:text-lg sm:leading-8 lg:text-[1.35rem] lg:leading-10 xl:text-[1.55rem]">
-              محصول‌ها، نیازها و همراهی‌هایی که این هفته بیشتر دیده شده‌اند،
-              تعامل گرفته‌اند و رشد کرده‌اند.
-            </p>
+                <div className="mt-6 flex flex-wrap items-center gap-2 text-[11px] font-bold text-slate-500 sm:text-xs">
+                  <span className="rounded-full border border-slate-200 bg-white px-3 py-2">
+                    {period.label}
+                  </span>
+                  {period.dateRange ? (
+                    <span className="rounded-full border border-slate-200 bg-white px-3 py-2">
+                      {period.dateRange}
+                    </span>
+                  ) : null}
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-100 bg-emerald-50 px-3 py-2 text-emerald-700">
+                    <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                    به‌روزرسانی هفتگی
+                  </span>
+                </div>
 
-            <div className="mx-auto mt-5 grid max-w-[390px] grid-cols-3 gap-2 px-2 sm:mt-7 sm:flex sm:max-w-none sm:flex-wrap sm:items-center sm:justify-center sm:gap-4 sm:px-0 lg:gap-5">
-              <HeroStat value={fa(productCount)} label="محصول" icon={Box} />
-              <HeroStat value={fa(ideaCount)} label="نیاز" icon={Lightbulb} />
-              <HeroStat value={fa(campaignCount)} label="همراهی" icon={Megaphone} />
-            </div>
+                <div className="mt-7 grid max-w-xl grid-cols-3 gap-2 sm:gap-3">
+                  <HeroStat value={fa(productCount)} label="محصول" icon={Box} />
+                  <HeroStat value={fa(ideaCount)} label="نیاز" icon={Lightbulb} />
+                  <HeroStat value={fa(campaignCount)} label="همراهی" icon={Megaphone} />
+                </div>
+              </div>
 
-            <div className="mt-5 flex flex-wrap items-center justify-center gap-2 text-[11px] font-bold text-slate-500 sm:text-xs">
-              <span className="rounded-full border border-violet-100 bg-white/80 px-3 py-2">
-                {period.label}
-              </span>
-              {period.dateRange ? (
-                <span className="rounded-full border border-violet-100 bg-white/80 px-3 py-2">
-                  {period.dateRange}
-                </span>
-              ) : null}
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-100 bg-emerald-50 px-3 py-2 text-emerald-700">
-                <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                داده واقعی رواج
-              </span>
+              <div className="border-t border-violet-100 bg-[#FAF8FF] p-4 sm:p-5 lg:border-r lg:border-t-0 lg:p-6">
+                <div className="flex items-center justify-between gap-3 px-1">
+                  <div>
+                    <div className="text-xs font-black text-violet-700">این هفته در یک نگاه</div>
+                    <div className="mt-1 text-sm font-black text-slate-900 sm:text-base">
+                      سه مورد اول
+                    </div>
+                  </div>
+                  <span className="rounded-full bg-white px-3 py-1.5 text-[10px] font-bold text-slate-400 ring-1 ring-violet-100">
+                    {fa(initialItems.length)} مورد
+                  </span>
+                </div>
+
+                <div className="mt-4 space-y-2.5">
+                  {heroPreview.map((item, index) => (
+                    <Link
+                      key={`hero-${item.type}-${item.id}`}
+                      href={getItemHref(item)}
+                      className="group grid grid-cols-[42px_52px_minmax(0,1fr)_auto] items-center gap-3 rounded-[18px] border border-violet-100/80 bg-white px-3 py-3 transition duration-200 hover:border-violet-200 hover:shadow-[0_10px_28px_rgba(100,38,243,0.07)]"
+                    >
+                      <span className="grid h-10 w-10 place-items-center rounded-[13px] bg-violet-50 text-sm font-black text-violet-700">
+                        {fa(index + 1)}
+                      </span>
+
+                      <span className="relative h-11 w-13 overflow-hidden rounded-[12px] bg-violet-50">
+                        {item.image ? (
+                          <RuntimeImage
+                            src={item.image}
+                            alt=""
+                            loading="lazy"
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          <span className="grid h-full w-full place-items-center text-sm font-black text-violet-700">
+                            {item.title.slice(0, 1)}
+                          </span>
+                        )}
+                      </span>
+
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-black text-slate-900">
+                          {item.title}
+                        </span>
+                        <span className="mt-1 block truncate text-[10px] font-bold text-slate-400">
+                          {typeMeta[item.type].label}
+                          {item.creator ? ` · ${item.creator}` : ""}
+                        </span>
+                      </span>
+
+                      <span className="shrink-0 text-left">
+                        <b className="block text-xs font-black text-violet-700">
+                          {fa(Math.round(item.score))}
+                        </b>
+                        <span className="text-[9px] font-bold text-slate-400">امتیاز</span>
+                      </span>
+                    </Link>
+                  ))}
+
+                  {heroPreview.length === 0 ? (
+                    <div className="rounded-[18px] border border-dashed border-violet-200 bg-white/70 px-4 py-8 text-center text-sm font-bold text-slate-400">
+                      هنوز چیزی برای رتبه‌بندی این هفته ثبت نشده.
+                    </div>
+                  ) : null}
+                </div>
+              </div>
             </div>
           </div>
         </section>
@@ -288,7 +351,7 @@ export default function RankingClient({
                         type="button"
                         onClick={() => setFilter(item.key)}
                         aria-pressed={active}
-                        className={`inline-flex h-10 shrink-0 items-center gap-2 rounded-2xl border px-3.5 text-xs font-black transition-all duration-200 active:scale-[0.98] sm:px-4 ${
+                        className={`inline-flex h-10 shrink-0 items-center gap-2 rounded-full border px-3.5 text-xs font-black transition-all duration-200 active:scale-[0.98] sm:px-4 ${
                           active
                             ? "border-violet-300 bg-violet-50 text-violet-700 ring-4 ring-violet-100/60"
                             : "border-slate-200/90 bg-white text-slate-600 hover:border-violet-200 hover:bg-violet-50/45 hover:text-violet-700"
@@ -311,7 +374,7 @@ export default function RankingClient({
                         type="button"
                         onClick={() => setMode(item.key)}
                         aria-pressed={active}
-                        className={`inline-flex h-10 shrink-0 items-center gap-2 rounded-2xl border px-3.5 text-xs font-black transition-all duration-200 active:scale-[0.98] sm:px-4 ${
+                        className={`inline-flex h-10 shrink-0 items-center gap-2 rounded-full border px-3.5 text-xs font-black transition-all duration-200 active:scale-[0.98] sm:px-4 ${
                           active
                             ? "border-violet-700 bg-violet-700 text-white shadow-[0_10px_24px_rgba(109,40,217,0.18)]"
                             : "border-slate-200/90 bg-slate-50/70 text-slate-600 hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700"
@@ -337,7 +400,7 @@ export default function RankingClient({
                   <Trophy className="h-5 w-5" />
                 </span>
                 <h2 className="text-xl font-black tracking-[-0.035em] text-slate-950 sm:text-2xl lg:text-[2rem]">
-                  برترین‌های این هفته
+                  سه رتبه اول این هفته
                 </h2>
               </div>
               <p className="mt-2 max-w-2xl text-xs font-bold leading-6 text-slate-500 sm:text-sm sm:leading-7">
@@ -359,7 +422,7 @@ export default function RankingClient({
             <EmptyState hasFilter={filter !== "all" || Boolean(query.trim())} />
           ) : (
             <>
-              <div className="mt-5 grid grid-cols-1 gap-3 overflow-visible sm:mt-6 sm:grid-cols-2 sm:gap-4 lg:mt-10 lg:grid-cols-3 lg:items-end lg:gap-5 xl:gap-6">
+              <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 lg:gap-5">
                 {podium.map((item, index) => (
                   <PodiumCard
                     key={`${item.type}-${item.id}`}
@@ -375,7 +438,7 @@ export default function RankingClient({
                   <div className="mb-5 flex items-center justify-between gap-3">
                     <div>
                       <h2 className="text-[23px] font-black tracking-[-0.03em] text-[#171421] sm:text-[28px]">
-                        ادامه رتبه‌بندی
+                        بقیه رتبه‌ها
                       </h2>
                       <p className="mt-1 text-sm font-medium text-slate-500">
                         {fa(visibleItems.length)} مورد در این فهرست
@@ -386,7 +449,7 @@ export default function RankingClient({
                         className="h-4 w-4 text-amber-500"
                         aria-hidden="true"
                       />
-                      رتبه‌ها با فعالیت کاربران تغییر می‌کنند
+                      این فهرست تا پایان هفته می‌تواند جابه‌جا شود
                     </div>
                   </div>
 
@@ -422,14 +485,14 @@ function HeroStat({
   icon: LucideIcon;
 }) {
   return (
-    <div className="group relative isolate flex min-h-[76px] cursor-default flex-col items-center justify-center gap-1.5 overflow-hidden rounded-[1.35rem] border border-violet-100/80 bg-white/65 px-2 py-2.5 text-center shadow-[0_8px_20px_rgba(76,29,149,.045)] transition-all duration-300 ease-out hover:-translate-y-0.5 hover:border-violet-200 hover:bg-white/82 sm:min-h-[50px] sm:flex-row sm:gap-3 sm:rounded-full sm:px-5 sm:py-2.5 lg:px-7">
-      <span className="relative z-10 flex h-8 w-8 items-center justify-center rounded-2xl bg-violet-100 text-violet-700 transition-colors duration-300 group-hover:bg-violet-50 sm:h-9 sm:w-9 sm:rounded-full">
-        <Icon className="h-[18px] w-[18px] sm:h-5 sm:w-5" aria-hidden="true" />
-      </span>
-      <span className="relative z-10 flex items-baseline gap-1.5">
-        <b className="text-base font-black text-[#191247] sm:text-lg">{value}</b>
-        <span className="text-[10px] font-black text-slate-600 sm:text-sm">{label}</span>
-      </span>
+    <div className="rounded-[18px] border border-violet-100 bg-white px-3 py-3.5 text-center shadow-[0_8px_24px_rgba(76,29,149,0.04)]">
+      <div className="flex items-center justify-center gap-1.5 text-violet-700">
+        <Icon className="h-4 w-4" aria-hidden="true" />
+        <span className="text-base font-black sm:text-lg">{value}</span>
+      </div>
+      <div className="mt-1 text-[10px] font-bold text-slate-500 sm:text-xs">
+        {label}
+      </div>
     </div>
   );
 }
@@ -445,149 +508,71 @@ function PodiumCard({
 }) {
   const metric = metricFor(item, mode);
   const meta = typeMeta[item.type];
-  const first = position === 1;
-  const rankLabel =
+
+  const rankTone =
     position === 1
-      ? "رتبه اول"
+      ? "bg-amber-400 text-amber-950"
       : position === 2
-        ? "رتبه دوم"
-        : "رتبه سوم";
-
-  const podiumPosition = first
-    ? "sm:col-span-2 lg:col-span-1 lg:order-2 lg:-translate-y-5"
-    : position === 2
-      ? "lg:order-1"
-      : "lg:order-3";
-
-  const shellTone = first
-    ? "border-violet-200/90 shadow-[0_20px_55px_rgba(109,40,217,0.13)] hover:shadow-[0_24px_65px_rgba(109,40,217,0.18)]"
-    : position === 2
-      ? "border-slate-200/90 shadow-[0_14px_38px_rgba(15,23,42,0.07)] hover:shadow-[0_20px_48px_rgba(15,23,42,0.11)]"
-      : "border-[#E8C0AA] shadow-[0_14px_38px_rgba(154,77,45,0.09)] hover:shadow-[0_20px_48px_rgba(154,77,45,0.14)]";
-
-  const badgeTone = first
-    ? "border-amber-200 bg-amber-400 text-amber-950 shadow-[0_8px_22px_rgba(245,158,11,0.28)]"
-    : position === 2
-      ? "border-slate-200 bg-slate-200 text-slate-700 shadow-[0_8px_20px_rgba(100,116,139,0.18)]"
-      : "border-[#C8754D] bg-[#D98A62] text-white shadow-[0_8px_20px_rgba(180,83,45,0.22)]";
-
-  const mediaHeight = first
-    ? "h-[230px] min-[420px]:h-[250px] sm:h-[292px] lg:h-[300px] xl:h-[325px]"
-    : "h-[220px] sm:h-[235px] lg:h-[250px] xl:h-[270px]";
+        ? "bg-slate-200 text-slate-700"
+        : "bg-[#D98A62] text-white";
 
   return (
-    <article
-      className={[
-        "group relative overflow-visible transition-transform duration-300 ease-out hover:-translate-y-1",
-        podiumPosition,
-      ].join(" ")}
+    <Link
+      href={getItemHref(item)}
+      className="group flex h-full min-h-[420px] flex-col overflow-hidden rounded-[24px] border border-violet-100 bg-white p-3.5 text-right shadow-[0_16px_48px_rgba(49,31,94,0.055)] transition-all duration-300 hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-[0_22px_56px_rgba(100,38,243,0.09)] sm:p-4"
     >
-      <Link
-        href={getItemHref(item)}
-        aria-label={`${rankLabel}: ${item.title}`}
-        className={[
-          "block overflow-hidden rounded-[1.55rem] border bg-white transition-all duration-300 sm:rounded-[1.8rem]",
-          shellTone,
-        ].join(" ")}
-      >
-        <div className={["relative overflow-hidden bg-slate-100", mediaHeight].join(" ")}>
-          {item.image ? (
-            <RuntimeImage
-              src={item.image}
-              alt={item.title}
-              loading="lazy"
-              className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.035]"
-            />
-          ) : (
-            <div className="grid h-full w-full place-items-center bg-gradient-to-br from-violet-100 to-violet-50 text-5xl font-black text-violet-700">
-              {item.emoji || "ر"}
+      <div className="flex items-center justify-between gap-3 px-0.5 pb-3">
+        <div className="flex items-center gap-2">
+          <span className={`grid h-9 w-9 place-items-center rounded-[12px] text-sm font-black ${rankTone}`}>
+            {fa(position)}
+          </span>
+          <div>
+            <div className="text-xs font-black text-slate-900">
+              رتبه {fa(position)}
             </div>
-          )}
-
-          <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(15,23,42,0.02)_32%,rgba(15,23,42,0.62)_100%)]" />
-          <div className="absolute inset-x-0 top-0 h-24 bg-[linear-gradient(180deg,rgba(255,255,255,0.34),transparent)]" />
-
-          <div className="absolute inset-x-3 top-3 flex items-start justify-between gap-3 sm:inset-x-4 sm:top-4">
-            <span
-              className={[
-                "inline-flex h-11 min-w-11 items-center justify-center rounded-2xl border-2 px-2.5 text-lg font-black backdrop-blur-sm sm:h-12 sm:min-w-12 sm:text-xl",
-                badgeTone,
-              ].join(" ")}
-            >
-              {fa(position)}
-            </span>
-
-            {first ? (
-              <span className="inline-flex items-center gap-1 rounded-full border border-white/65 bg-white/88 px-2.5 py-1.5 text-[10px] font-black text-amber-700 shadow-sm backdrop-blur sm:text-[11px]">
-                <Trophy className="h-3.5 w-3.5" aria-hidden="true" />
-                انتخاب اول این هفته
-              </span>
-            ) : null}
-          </div>
-
-          <div className="absolute inset-x-4 bottom-3.5 flex items-end justify-between gap-3 sm:inset-x-5 sm:bottom-4">
-            <span className="rounded-full border border-white/25 bg-slate-950/35 px-2.5 py-1 text-[10px] font-black text-white backdrop-blur-md sm:text-[11px]">
-              {meta.label}
-            </span>
-            <span className="text-[11px] font-black text-white/95 drop-shadow sm:text-xs">
-              {rankLabel}
-            </span>
-          </div>
-        </div>
-
-        <div className={first ? "p-4 sm:p-5 lg:px-6 lg:pb-4 lg:pt-5" : "p-4 sm:p-5"}>
-          <div className="flex min-w-0 items-start justify-between gap-3">
-            <div className="min-w-0">
-              <h3
-                className={[
-                  "truncate font-black tracking-[-0.025em] text-slate-950",
-                  first ? "text-xl sm:text-2xl" : "text-lg sm:text-xl",
-                ].join(" ")}
-              >
-                {item.title}
-              </h3>
-              <p className="mt-1.5 line-clamp-2 text-xs font-bold leading-6 text-slate-500 sm:text-sm">
-                {item.description}
-              </p>
-            </div>
-
-            <span className="mt-0.5 shrink-0 rounded-full bg-violet-50 px-2.5 py-1 text-[10px] font-black text-violet-700 ring-1 ring-violet-100 sm:text-[11px]">
+            <div className="mt-0.5 text-[10px] font-bold text-slate-400">
               {metric.value} {metric.label}
-            </span>
-          </div>
-
-          <div className="mt-4 flex items-center justify-between gap-3 border-t border-slate-100 pt-3.5">
-            <div className="flex min-w-0 items-center gap-4 text-[11px] font-black text-slate-500 sm:text-xs">
-              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                <Eye className="h-4 w-4 text-violet-500" aria-hidden="true" />
-                <b className="text-slate-800">{compact(item.views)}</b> بازدید
-              </span>
-              <span className="hidden items-center gap-1.5 whitespace-nowrap min-[420px]:inline-flex">
-                <MessageCircle className="h-4 w-4 text-violet-500" aria-hidden="true" />
-                <b className="text-slate-800">{compact(item.comments)}</b> گفت‌وگو
-              </span>
             </div>
-
-            <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-black text-violet-700 transition group-hover:text-violet-900 sm:text-xs">
-              مشاهده
-              <ArrowLeft className="h-3.5 w-3.5 transition-transform group-hover:-translate-x-1" />
-            </span>
           </div>
         </div>
-      </Link>
 
-      <div
-        aria-hidden="true"
-        className={[
-          "mx-auto h-1.5 rounded-b-full opacity-80 transition-opacity duration-300 group-hover:opacity-100",
-          first
-            ? "w-[84%] bg-amber-300/85"
-            : position === 2
-              ? "w-[72%] bg-slate-300/85"
-              : "w-[62%] bg-[#CF7B55]/80",
-        ].join(" ")}
-      />
-    </article>
+        <span className={`rounded-full border px-2.5 py-1 text-[10px] font-black ${meta.badge}`}>
+          {meta.label}
+        </span>
+      </div>
+
+      <div className="relative h-[190px] overflow-hidden rounded-[19px] bg-violet-50 sm:h-[210px]">
+        {item.image ? (
+          <RuntimeImage
+            src={item.image}
+            alt={item.title}
+            loading="lazy"
+            className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.025]"
+          />
+        ) : (
+          <div className="grid h-full w-full place-items-center bg-gradient-to-br from-violet-100 to-violet-50 text-4xl font-black text-violet-700">
+            {item.title.slice(0, 1)}
+          </div>
+        )}
+        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/20 via-transparent to-transparent" />
+      </div>
+
+      <h3 className="mt-4 line-clamp-1 text-lg font-black tracking-[-0.025em] text-slate-950 sm:text-xl">
+        {item.title}
+      </h3>
+      <p className="mt-1 line-clamp-1 text-xs font-bold text-slate-400">
+        {item.creator || "جامعه رواج"}
+      </p>
+      <p className="mt-2.5 line-clamp-2 min-h-[52px] text-sm font-medium leading-6 text-slate-500">
+        {item.description}
+      </p>
+
+      <div className="mt-auto grid grid-cols-3 gap-2 border-t border-slate-100 pt-4">
+        <MiniStat label="بازدید" value={compact(item.views)} />
+        <MiniStat label="واکنش" value={compact(item.likes)} />
+        <MiniStat label={metric.label} value={metric.value} accent />
+      </div>
+    </Link>
   );
 }
 
