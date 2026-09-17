@@ -70,43 +70,42 @@ const rankingModes: Array<{
   {
     key: "score",
     label: "امتیاز رواج",
-    description: "ترکیب تعامل، بازدید، گفت‌وگو و قصد اقدام در همین هفته",
+    description: "ترکیبی از دیده‌شدن و تعامل کاربران در همین هفته",
     icon: Trophy,
   },
   {
     key: "growth",
     label: "بیشترین رشد",
-    description: "کشف‌هایی که در روزهای اخیر شتاب بیشتری گرفته‌اند",
+    description: "مواردی که در روزهای اخیر سریع‌تر رشد کرده‌اند",
     icon: TrendingUp,
   },
   {
     key: "engagement",
     label: "بیشترین تعامل",
-    description: "بر اساس مجموع حمایت، گفت‌وگو و قصد اقدام کاربران",
+    description: "مواردی که کاربران بیشتر با آن‌ها درگیر شده‌اند",
     icon: Users,
   },
 ];
 
-const typeMeta: Record<RankingItemType, { label: string; badge: string; soft: string }> = {
+const typeMeta: Record<RankingItemType, { label: string; badge: string }> = {
   product: {
     label: "محصول",
     badge: "border-violet-200 bg-violet-50 text-violet-700",
-    soft: "bg-violet-50 text-violet-700",
   },
   idea: {
     label: "نیاز",
     badge: "border-emerald-200 bg-emerald-50 text-emerald-700",
-    soft: "bg-emerald-50 text-emerald-700",
   },
   campaign: {
     label: "همراهی",
     badge: "border-amber-200 bg-amber-50 text-amber-700",
-    soft: "bg-amber-50 text-amber-700",
   },
 };
 
 function fa(value: number) {
-  return new Intl.NumberFormat("fa-IR").format(Math.max(0, Number.isFinite(value) ? value : 0));
+  return new Intl.NumberFormat("fa-IR").format(
+    Math.max(0, Number.isFinite(value) ? value : 0),
+  );
 }
 
 function compact(value: number) {
@@ -133,7 +132,9 @@ function sortItems(items: RankingItem[], mode: RankingMode) {
     return copy.sort((a, b) => b.growth - a.growth || b.score - a.score);
   }
   if (mode === "engagement") {
-    return copy.sort((a, b) => engagementScore(b) - engagementScore(a) || b.score - a.score);
+    return copy.sort(
+      (a, b) => engagementScore(b) - engagementScore(a) || b.score - a.score,
+    );
   }
   return copy.sort((a, b) => b.score - a.score || b.likes - a.likes);
 }
@@ -181,10 +182,15 @@ export default function RankingClient({
 
   const podium = visibleItems.slice(0, 3);
   const leaderboard = visibleItems.slice(3);
-  const activeMode = rankingModes.find((item) => item.key === mode) || rankingModes[0];
-  const productCount = initialItems.filter((item) => item.type === "product").length;
+  const activeMode =
+    rankingModes.find((item) => item.key === mode) || rankingModes[0];
+  const productCount = initialItems.filter(
+    (item) => item.type === "product",
+  ).length;
   const ideaCount = initialItems.filter((item) => item.type === "idea").length;
-  const campaignCount = initialItems.filter((item) => item.type === "campaign").length;
+  const campaignCount = initialItems.filter(
+    (item) => item.type === "campaign",
+  ).length;
 
   return (
     <div
@@ -207,24 +213,31 @@ export default function RankingClient({
           </div>
 
           <div className="mx-auto max-w-5xl text-center">
-            <div className="relative mx-auto inline-flex items-center gap-2 overflow-hidden rounded-full border border-violet-200/80 bg-white/85 px-4 py-2 text-[12px] font-black text-[#6426f3] shadow-[0_12px_34px_rgba(100,38,243,0.08)] backdrop-blur-xl sm:text-[13px]">
+            <div className="relative mx-auto inline-flex items-center gap-2 overflow-hidden rounded-full border border-violet-100 bg-white/70 px-4 py-2 text-xs font-black text-violet-700 sm:text-sm">
               <Sparkles className="h-4 w-4" aria-hidden="true" />
               رتبه‌بندی این هفته رواج
             </div>
 
             <h1 className="mx-auto mt-5 max-w-4xl text-[34px] font-black leading-[1.55] tracking-[-0.045em] text-[#171421] sm:text-[44px] lg:text-[54px] xl:text-[60px]">
-              ببین این هفته چه چیزهایی
-              <span className="mx-2 inline-block text-[#6426f3]">بیشتر رواج گرفته‌اند</span>
+              این هفته چه چیزهایی
+              <span className="mx-2 inline-block text-[#6426f3]">
+                بیشتر دیده شده‌اند؟
+              </span>
             </h1>
 
             <p className="mx-auto mt-5 max-w-3xl text-[14px] font-medium leading-8 text-slate-600 sm:text-[16px] sm:leading-9">
-              رتبه‌بندی واقعی محصول‌ها، نیازها و همراهی‌های رواج بر اساس سیگنال‌های همین جامعه؛ بازدید، تعامل، گفت‌وگو، قصد اقدام و رشد هفتگی.
+              محصول‌ها، نیازها و همراهی‌هایی که این هفته بیشتر مورد توجه
+              کاربران رواج بوده‌اند.
             </p>
 
             <div className="mt-5 flex flex-wrap items-center justify-center gap-2 text-xs font-bold text-slate-500">
-              <span className="rounded-full border border-violet-100 bg-white/80 px-3 py-2 shadow-sm">{period.label}</span>
+              <span className="rounded-full border border-violet-100 bg-white/80 px-3 py-2 shadow-sm">
+                {period.label}
+              </span>
               {period.dateRange ? (
-                <span className="rounded-full border border-violet-100 bg-white/80 px-3 py-2 shadow-sm">{period.dateRange}</span>
+                <span className="rounded-full border border-violet-100 bg-white/80 px-3 py-2 shadow-sm">
+                  {period.dateRange}
+                </span>
               ) : null}
               <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-100 bg-emerald-50 px-3 py-2 text-emerald-700">
                 <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
@@ -235,73 +248,84 @@ export default function RankingClient({
             <div className="mx-auto mt-7 grid max-w-2xl grid-cols-3 gap-2 sm:gap-3">
               <HeroStat value={fa(productCount)} label="محصول" icon={Box} />
               <HeroStat value={fa(ideaCount)} label="نیاز" icon={Lightbulb} />
-              <HeroStat value={fa(campaignCount)} label="همراهی" icon={Megaphone} />
+              <HeroStat
+                value={fa(campaignCount)}
+                label="همراهی"
+                icon={Megaphone}
+              />
             </div>
           </div>
         </section>
 
         <section className="mx-auto max-w-[1500px]">
-          <div className="rounded-[24px] border border-violet-100/90 bg-white/90 p-3 shadow-[0_22px_70px_rgba(49,31,94,0.08)] backdrop-blur-xl sm:rounded-[28px] sm:p-4">
-            <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-              <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                {rankingModes.map((item) => {
-                  const Icon = item.icon;
-                  const active = item.key === mode;
-                  return (
-                    <button
-                      key={item.key}
-                      type="button"
-                      onClick={() => setMode(item.key)}
-                      aria-pressed={active}
-                      className={`inline-flex h-11 shrink-0 items-center gap-2 rounded-[13px] px-4 text-sm font-black transition duration-300 ${
-                        active
-                          ? "bg-[#6426f3] text-white shadow-[0_12px_28px_rgba(100,38,243,0.24)]"
-                          : "bg-[#F7F4FC] text-slate-600 hover:bg-violet-50 hover:text-[#6426f3]"
-                      }`}
-                    >
-                      <Icon className="h-4 w-4" aria-hidden="true" />
-                      {item.label}
-                    </button>
-                  );
-                })}
-              </div>
+          <section className="relative z-20 isolate overflow-visible rounded-[2rem] border border-violet-100/80 bg-white/95 sm:rounded-[2.5rem]">
+            <div className="pointer-events-none absolute inset-0 rounded-[inherit] bg-[radial-gradient(circle_at_8%_0%,rgba(167,139,250,0.07)_0%,transparent_34%),radial-gradient(circle_at_92%_100%,rgba(124,58,237,0.055)_0%,transparent_32%)]" />
 
-              <div className="relative w-full xl:max-w-[380px]">
-                <Search className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+            <div className="relative space-y-3 px-3 py-3 sm:px-4 sm:py-4 lg:px-6 lg:py-4">
+              <div className="relative min-w-0">
+                <Search
+                  className="pointer-events-none absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400"
+                  aria-hidden="true"
+                />
                 <input
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
                   type="search"
                   dir="rtl"
                   placeholder="جست‌وجو در رتبه‌بندی..."
-                  className="h-11 w-full rounded-[13px] border border-slate-200 bg-white pr-11 pl-4 text-right text-sm font-semibold text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-violet-300 focus:ring-4 focus:ring-violet-100/70"
+                  className="h-11 w-full rounded-2xl border border-slate-200/90 bg-white pr-12 pl-4 text-xs font-extrabold text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-violet-300 focus:ring-4 focus:ring-violet-100/80 sm:h-12 sm:text-sm"
                 />
               </div>
-            </div>
 
-            <div className="mt-3 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              {filterOptions.map((item) => {
-                const Icon = item.icon;
-                const active = item.key === filter;
-                return (
-                  <button
-                    key={item.key}
-                    type="button"
-                    onClick={() => setFilter(item.key)}
-                    aria-pressed={active}
-                    className={`inline-flex shrink-0 items-center gap-2 rounded-full border px-4 py-2 text-xs font-black transition duration-300 ${
-                      active
-                        ? "border-violet-200 bg-violet-50 text-[#6426f3]"
-                        : "border-slate-200 bg-white text-slate-500 hover:border-violet-200 hover:text-[#6426f3]"
-                    }`}
-                  >
-                    <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-                    {item.label}
-                  </button>
-                );
-              })}
+              <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                  {filterOptions.map((item) => {
+                    const Icon = item.icon;
+                    const active = item.key === filter;
+                    return (
+                      <button
+                        key={item.key}
+                        type="button"
+                        onClick={() => setFilter(item.key)}
+                        aria-pressed={active}
+                        className={`inline-flex h-10 shrink-0 items-center gap-2 rounded-2xl border px-3.5 text-xs font-black transition-all duration-200 active:scale-[0.98] sm:px-4 ${
+                          active
+                            ? "border-violet-300 bg-violet-50 text-violet-700 ring-4 ring-violet-100/60"
+                            : "border-slate-200/90 bg-white text-slate-600 hover:border-violet-200 hover:bg-violet-50/45 hover:text-violet-700"
+                        }`}
+                      >
+                        <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                        {item.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:justify-end">
+                  {rankingModes.map((item) => {
+                    const Icon = item.icon;
+                    const active = item.key === mode;
+                    return (
+                      <button
+                        key={item.key}
+                        type="button"
+                        onClick={() => setMode(item.key)}
+                        aria-pressed={active}
+                        className={`inline-flex h-10 shrink-0 items-center gap-2 rounded-2xl border px-3.5 text-xs font-black transition-all duration-200 active:scale-[0.98] sm:px-4 ${
+                          active
+                            ? "border-violet-700 bg-violet-700 text-white shadow-[0_10px_24px_rgba(109,40,217,0.18)]"
+                            : "border-slate-200/90 bg-slate-50/70 text-slate-600 hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700"
+                        }`}
+                      >
+                        <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                        {item.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
-          </div>
+          </section>
 
           <div className="mt-9 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
             <div>
@@ -312,11 +336,13 @@ export default function RankingClient({
               <h2 className="mt-2 text-[25px] font-black tracking-[-0.035em] text-[#171421] sm:text-[31px]">
                 سه رتبه اول این هفته
               </h2>
-              <p className="mt-2 text-sm font-medium leading-7 text-slate-500">{activeMode.description}</p>
+              <p className="mt-2 text-sm font-medium leading-7 text-slate-500">
+                {activeMode.description}
+              </p>
             </div>
             {degraded ? (
               <span className="self-start rounded-full border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-700 sm:self-auto">
-                داده از مسیر پشتیبان بارگذاری شده است
+                داده‌ها از مسیر پشتیبان نمایش داده می‌شوند
               </span>
             ) : null}
           </div>
@@ -329,9 +355,14 @@ export default function RankingClient({
             <EmptyState hasFilter={filter !== "all" || Boolean(query.trim())} />
           ) : (
             <>
-              <div className="mt-7 grid gap-4 md:grid-cols-3 md:items-end">
+              <div className="mt-7 grid gap-4 md:grid-cols-3 md:items-stretch">
                 {podium.map((item, index) => (
-                  <PodiumCard key={`${item.type}-${item.id}`} item={item} position={index + 1} mode={mode} />
+                  <PodiumCard
+                    key={`${item.type}-${item.id}`}
+                    item={item}
+                    position={index + 1}
+                    mode={mode}
+                  />
                 ))}
               </div>
 
@@ -339,18 +370,30 @@ export default function RankingClient({
                 <div className="mt-11">
                   <div className="mb-5 flex items-center justify-between gap-3">
                     <div>
-                      <h2 className="text-[23px] font-black tracking-[-0.03em] text-[#171421] sm:text-[28px]">ادامه رتبه‌بندی</h2>
-                      <p className="mt-1 text-sm font-medium text-slate-500">{fa(visibleItems.length)} مورد در این فهرست</p>
+                      <h2 className="text-[23px] font-black tracking-[-0.03em] text-[#171421] sm:text-[28px]">
+                        ادامه رتبه‌بندی
+                      </h2>
+                      <p className="mt-1 text-sm font-medium text-slate-500">
+                        {fa(visibleItems.length)} مورد در این فهرست
+                      </p>
                     </div>
                     <div className="hidden items-center gap-2 text-xs font-bold text-slate-400 sm:flex">
-                      <Flame className="h-4 w-4 text-amber-500" aria-hidden="true" />
-                      رتبه‌ها با تعامل کاربران تغییر می‌کنند
+                      <Flame
+                        className="h-4 w-4 text-amber-500"
+                        aria-hidden="true"
+                      />
+                      رتبه‌ها با فعالیت کاربران تغییر می‌کنند
                     </div>
                   </div>
 
                   <div className="space-y-3">
                     {leaderboard.map((item, index) => (
-                      <RankingRow key={`${item.type}-${item.id}`} item={item} position={index + 4} mode={mode} />
+                      <RankingRow
+                        key={`${item.type}-${item.id}`}
+                        item={item}
+                        position={index + 4}
+                        mode={mode}
+                      />
                     ))}
                   </div>
                 </div>
@@ -363,21 +406,26 @@ export default function RankingClient({
               <div>
                 <div className="inline-flex items-center gap-2 rounded-full bg-violet-100/70 px-3 py-1.5 text-xs font-black text-[#6426f3]">
                   <Target className="h-4 w-4" aria-hidden="true" />
-                  رتبه‌بندی چطور ساخته می‌شود؟
+                  رتبه‌بندی چطور کار می‌کند؟
                 </div>
                 <h2 className="mt-4 text-[24px] font-black tracking-[-0.03em] text-[#171421] sm:text-[30px]">
-                  فقط تعداد بازدید تعیین‌کننده نیست
+                  فقط تعداد بازدید مهم نیست
                 </h2>
                 <p className="mt-3 max-w-3xl text-sm font-medium leading-8 text-slate-600 sm:text-base">
-                  امتیاز رواج چند سیگنال واقعی را کنار هم می‌گذارد تا یک مورد صرفاً به خاطر بازدید بالا صدرنشین نشود. تعامل، گفت‌وگو، قصد اقدام و رشد تازه هم در دیده‌شدن رتبه‌ها نقش دارند.
+                  رتبه هر مورد با توجه به میزان دیده‌شدن، واکنش کاربران،
+                  گفت‌وگوها و رشد آن در طول هفته تغییر می‌کند.
                 </p>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
-                <Signal icon={Eye} title="بازدید" text="میزان دیده‌شدن" />
-                <Signal icon={Users} title="تعامل" text="حمایت و واکنش" />
-                <Signal icon={MessageCircle} title="گفت‌وگو" text="نظر و مشارکت" />
-                <Signal icon={TrendingUp} title="رشد" text="شتاب هفته جاری" />
+                <Signal icon={Eye} title="بازدید" text="چند بار دیده شده" />
+                <Signal icon={Users} title="تعامل" text="واکنش کاربران" />
+                <Signal
+                  icon={MessageCircle}
+                  title="گفت‌وگو"
+                  text="نظرها و مشارکت‌ها"
+                />
+                <Signal icon={TrendingUp} title="رشد" text="رشد در همین هفته" />
               </div>
             </div>
           </section>
@@ -387,19 +435,37 @@ export default function RankingClient({
   );
 }
 
-function HeroStat({ value, label, icon: Icon }: { value: string; label: string; icon: LucideIcon }) {
+function HeroStat({
+  value,
+  label,
+  icon: Icon,
+}: {
+  value: string;
+  label: string;
+  icon: LucideIcon;
+}) {
   return (
     <div className="rounded-[16px] border border-white/90 bg-white/80 px-3 py-3 text-center shadow-[0_12px_32px_rgba(49,31,94,0.06)] backdrop-blur-xl">
       <div className="mx-auto flex items-center justify-center gap-1.5 text-[#6426f3]">
         <Icon className="h-4 w-4" aria-hidden="true" />
         <span className="text-lg font-black">{value}</span>
       </div>
-      <div className="mt-1 text-[10px] font-bold text-slate-500 sm:text-xs">{label}</div>
+      <div className="mt-1 text-[10px] font-bold text-slate-500 sm:text-xs">
+        {label}
+      </div>
     </div>
   );
 }
 
-function PodiumCard({ item, position, mode }: { item: RankingItem; position: number; mode: RankingMode }) {
+function PodiumCard({
+  item,
+  position,
+  mode,
+}: {
+  item: RankingItem;
+  position: number;
+  mode: RankingMode;
+}) {
   const metric = metricFor(item, mode);
   const meta = typeMeta[item.type];
   const first = position === 1;
@@ -407,26 +473,42 @@ function PodiumCard({ item, position, mode }: { item: RankingItem; position: num
   return (
     <Link
       href={getItemHref(item)}
-      className={`group relative block overflow-hidden rounded-[24px] border bg-white p-4 text-right shadow-[0_18px_55px_rgba(35,21,85,0.075)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_26px_70px_rgba(100,38,243,0.13)] sm:p-5 ${
-        first ? "border-amber-200 md:-translate-y-3" : "border-violet-100"
+      className={`group relative flex h-full min-h-[430px] flex-col overflow-hidden rounded-[24px] border bg-white p-4 text-right shadow-[0_18px_55px_rgba(35,21,85,0.075)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_26px_70px_rgba(100,38,243,0.13)] sm:p-5 ${
+        first ? "border-amber-200" : "border-violet-100"
       }`}
     >
-      <div className="flex items-start justify-between gap-3">
-        <span className={`inline-flex items-center rounded-full border px-3 py-1.5 text-xs font-black ${meta.badge}`}>{meta.label}</span>
-        <div className={`grid h-11 w-11 shrink-0 place-items-center rounded-[14px] text-base font-black ${
-          first ? "bg-amber-400 text-white" : position === 2 ? "bg-slate-200 text-slate-700" : "bg-orange-100 text-orange-700"
-        }`}>
+      <div className="flex items-center justify-between gap-3">
+        <span
+          className={`inline-flex items-center rounded-full border px-3 py-1.5 text-xs font-black ${meta.badge}`}
+        >
+          {meta.label}
+        </span>
+        <div
+          className={`grid h-11 w-11 shrink-0 place-items-center rounded-[14px] text-base font-black ${
+            first
+              ? "bg-amber-400 text-white"
+              : position === 2
+                ? "bg-slate-200 text-slate-700"
+                : "bg-orange-100 text-orange-700"
+          }`}
+        >
           {fa(position)}
         </div>
       </div>
 
-      <ItemVisual item={item} large={first} />
+      <ItemVisual item={item} />
 
-      <h3 className="mt-4 line-clamp-1 text-[19px] font-black tracking-[-0.03em] text-[#171421] sm:text-[21px]">{item.title}</h3>
-      <p className="mt-1 line-clamp-1 text-xs font-bold text-slate-400">{item.creator || "جامعه رواج"}</p>
-      <p className="mt-3 line-clamp-2 min-h-14 text-sm font-medium leading-7 text-slate-500">{item.description}</p>
+      <h3 className="mt-4 line-clamp-1 text-[19px] font-black tracking-[-0.03em] text-[#171421] sm:text-[21px]">
+        {item.title}
+      </h3>
+      <p className="mt-1 line-clamp-1 text-xs font-bold text-slate-400">
+        {item.creator || "جامعه رواج"}
+      </p>
+      <p className="mt-3 line-clamp-2 min-h-14 text-sm font-medium leading-7 text-slate-500">
+        {item.description}
+      </p>
 
-      <div className="mt-4 grid grid-cols-3 gap-2 border-t border-slate-100 pt-4">
+      <div className="mt-auto grid grid-cols-3 gap-2 border-t border-slate-100 pt-4">
         <MiniStat label="بازدید" value={compact(item.views)} />
         <MiniStat label="تعامل" value={compact(item.likes)} />
         <MiniStat label={metric.label} value={metric.value} accent />
@@ -435,7 +517,15 @@ function PodiumCard({ item, position, mode }: { item: RankingItem; position: num
   );
 }
 
-function RankingRow({ item, position, mode }: { item: RankingItem; position: number; mode: RankingMode }) {
+function RankingRow({
+  item,
+  position,
+  mode,
+}: {
+  item: RankingItem;
+  position: number;
+  mode: RankingMode;
+}) {
   const metric = metricFor(item, mode);
   const meta = typeMeta[item.type];
 
@@ -444,40 +534,78 @@ function RankingRow({ item, position, mode }: { item: RankingItem; position: num
       href={getItemHref(item)}
       className="group grid grid-cols-[48px_1fr] gap-3 rounded-[20px] border border-violet-100/80 bg-white p-3 text-right shadow-[0_10px_36px_rgba(35,21,85,0.045)] transition duration-300 hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-[0_18px_48px_rgba(100,38,243,0.09)] sm:grid-cols-[56px_76px_minmax(0,1fr)_auto] sm:items-center sm:p-4"
     >
-      <div className="grid h-12 w-12 place-items-center rounded-[14px] bg-[#F6F2FF] text-base font-black text-[#6426f3] sm:h-14 sm:w-14">{fa(position)}</div>
-      <div className="hidden sm:block"><ItemVisual item={item} compactVisual /></div>
+      <div className="grid h-12 w-12 place-items-center rounded-[14px] bg-[#F6F2FF] text-base font-black text-[#6426f3] sm:h-14 sm:w-14">
+        {fa(position)}
+      </div>
+      <div className="hidden sm:block">
+        <ItemVisual item={item} compactVisual />
+      </div>
 
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
-          <h3 className="truncate text-[15px] font-black text-[#171421] sm:text-base">{item.title}</h3>
-          <span className={`rounded-full border px-2 py-1 text-[10px] font-black ${meta.badge}`}>{meta.label}</span>
+          <h3 className="truncate text-[15px] font-black text-[#171421] sm:text-base">
+            {item.title}
+          </h3>
+          <span
+            className={`rounded-full border px-2 py-1 text-[10px] font-black ${meta.badge}`}
+          >
+            {meta.label}
+          </span>
         </div>
-        <p className="mt-1 truncate text-xs font-bold text-slate-400">{item.creator || "جامعه رواج"}</p>
-        <p className="mt-2 line-clamp-1 text-xs font-medium text-slate-500 sm:text-sm">{item.description}</p>
+        <p className="mt-1 truncate text-xs font-bold text-slate-400">
+          {item.creator || "جامعه رواج"}
+        </p>
+        <p className="mt-2 line-clamp-1 text-xs font-medium text-slate-500 sm:text-sm">
+          {item.description}
+        </p>
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-bold text-slate-400 sm:hidden">
           <span>{compact(item.views)} بازدید</span>
           <span>{compact(item.likes)} تعامل</span>
-          <span className="text-[#6426f3]">{metric.value} {metric.label}</span>
+          <span className="text-[#6426f3]">
+            {metric.value} {metric.label}
+          </span>
         </div>
       </div>
 
       <div className="col-span-2 hidden items-center gap-5 sm:col-span-1 sm:flex">
         <RowMetric icon={Eye} value={compact(item.views)} label="بازدید" />
-        <RowMetric icon={MessageCircle} value={compact(item.comments)} label="گفت‌وگو" />
+        <RowMetric
+          icon={MessageCircle}
+          value={compact(item.comments)}
+          label="گفت‌وگو"
+        />
         <div className="min-w-[88px] rounded-[14px] bg-violet-50 px-3 py-2 text-center">
-          <div className="text-sm font-black text-[#6426f3]">{metric.value}</div>
-          <div className="mt-0.5 text-[10px] font-bold text-violet-500">{metric.label}</div>
+          <div className="text-sm font-black text-[#6426f3]">
+            {metric.value}
+          </div>
+          <div className="mt-0.5 text-[10px] font-bold text-violet-500">
+            {metric.label}
+          </div>
         </div>
-        <ArrowLeft className="h-4 w-4 text-slate-300 transition duration-300 group-hover:-translate-x-1 group-hover:text-[#6426f3]" aria-hidden="true" />
+        <ArrowLeft
+          className="h-4 w-4 text-slate-300 transition duration-300 group-hover:-translate-x-1 group-hover:text-[#6426f3]"
+          aria-hidden="true"
+        />
       </div>
     </Link>
   );
 }
 
-function ItemVisual({ item, large = false, compactVisual = false }: { item: RankingItem; large?: boolean; compactVisual?: boolean }) {
-  const sizeClass = compactVisual ? "h-[68px] w-[68px] rounded-[16px]" : large ? "h-[190px] sm:h-[220px]" : "h-[175px] sm:h-[200px]";
+function ItemVisual({
+  item,
+  compactVisual = false,
+}: {
+  item: RankingItem;
+  compactVisual?: boolean;
+}) {
+  const sizeClass = compactVisual
+    ? "h-[68px] w-[68px] rounded-[16px]"
+    : "h-[190px] rounded-[20px] sm:h-[205px]";
+
   return (
-    <div className={`relative mt-4 overflow-hidden bg-[radial-gradient(circle_at_50%_18%,rgba(255,255,255,.95),rgba(245,243,255,.72)_48%,rgba(124,58,237,.08)_100%)] ${sizeClass} ${compactVisual ? "mt-0" : "rounded-[20px]"}`}>
+    <div
+      className={`relative mt-4 overflow-hidden bg-[radial-gradient(circle_at_50%_18%,rgba(255,255,255,.95),rgba(245,243,255,.72)_48%,rgba(124,58,237,.08)_100%)] ${sizeClass} ${compactVisual ? "mt-0" : ""}`}
+    >
       {item.image ? (
         <RuntimeImage
           src={item.image}
@@ -486,22 +614,44 @@ function ItemVisual({ item, large = false, compactVisual = false }: { item: Rank
           className="h-full w-full object-contain p-3 transition duration-500 group-hover:scale-[1.03]"
         />
       ) : (
-        <div className="grid h-full w-full place-items-center text-4xl">{item.emoji || "✨"}</div>
+        <div className="grid h-full w-full place-items-center text-4xl">
+          {item.emoji || "✨"}
+        </div>
       )}
     </div>
   );
 }
 
-function MiniStat({ label, value, accent = false }: { label: string; value: string; accent?: boolean }) {
+function MiniStat({
+  label,
+  value,
+  accent = false,
+}: {
+  label: string;
+  value: string;
+  accent?: boolean;
+}) {
   return (
     <div className="text-center">
-      <div className={`text-sm font-black ${accent ? "text-[#6426f3]" : "text-[#171421]"}`}>{value}</div>
+      <div
+        className={`text-sm font-black ${accent ? "text-[#6426f3]" : "text-[#171421]"}`}
+      >
+        {value}
+      </div>
       <div className="mt-1 text-[10px] font-bold text-slate-400">{label}</div>
     </div>
   );
 }
 
-function RowMetric({ icon: Icon, value, label }: { icon: LucideIcon; value: string; label: string }) {
+function RowMetric({
+  icon: Icon,
+  value,
+  label,
+}: {
+  icon: LucideIcon;
+  value: string;
+  label: string;
+}) {
   return (
     <div className="min-w-[62px] text-center">
       <div className="flex items-center justify-center gap-1 text-sm font-black text-slate-700">
@@ -513,14 +663,24 @@ function RowMetric({ icon: Icon, value, label }: { icon: LucideIcon; value: stri
   );
 }
 
-function Signal({ icon: Icon, title, text }: { icon: LucideIcon; title: string; text: string }) {
+function Signal({
+  icon: Icon,
+  title,
+  text,
+}: {
+  icon: LucideIcon;
+  title: string;
+  text: string;
+}) {
   return (
     <div className="rounded-[18px] border border-violet-100 bg-white/90 p-4 shadow-[0_10px_30px_rgba(49,31,94,0.045)]">
       <div className="grid h-9 w-9 place-items-center rounded-xl bg-violet-50 text-[#6426f3]">
         <Icon className="h-4 w-4" aria-hidden="true" />
       </div>
       <div className="mt-3 text-sm font-black text-[#171421]">{title}</div>
-      <div className="mt-1 text-[11px] font-bold leading-6 text-slate-400">{text}</div>
+      <div className="mt-1 text-[11px] font-bold leading-6 text-slate-400">
+        {text}
+      </div>
     </div>
   );
 }
@@ -531,8 +691,12 @@ function EmptyState({ hasFilter }: { hasFilter: boolean }) {
       <div className="mx-auto grid h-14 w-14 place-items-center rounded-[18px] bg-violet-50 text-[#6426f3]">
         <Search className="h-6 w-6" aria-hidden="true" />
       </div>
-      <h3 className="mt-4 text-lg font-black text-[#171421]">{hasFilter ? "موردی با این فیلتر پیدا نشد" : "هنوز رتبه‌ای ثبت نشده"}</h3>
-      <p className="mx-auto mt-2 max-w-md text-sm font-medium leading-7 text-slate-500">فیلترها را تغییر بده یا کمی بعد دوباره این صفحه را بررسی کن.</p>
+      <h3 className="mt-4 text-lg font-black text-[#171421]">
+        {hasFilter ? "چیزی با این فیلتر پیدا نشد" : "هنوز رتبه‌ای ثبت نشده"}
+      </h3>
+      <p className="mx-auto mt-2 max-w-md text-sm font-medium leading-7 text-slate-500">
+        فیلترها را تغییر بده یا کمی بعد دوباره سر بزن.
+      </p>
     </div>
   );
 }
