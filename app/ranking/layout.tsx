@@ -102,17 +102,15 @@ export default function RankingLayout({ children }: Readonly<{ children: ReactNo
           cursor: pointer;
           overflow: hidden;
           outline: none;
-          transform: translateZ(0);
           box-shadow: none !important;
           transition:
-            background-color 420ms cubic-bezier(.22,1,.36,1),
-            border-color 420ms cubic-bezier(.22,1,.36,1),
-            color 360ms ease,
-            filter 420ms ease !important;
+            background-color 320ms cubic-bezier(.22,1,.36,1),
+            border-color 320ms cubic-bezier(.22,1,.36,1),
+            color 280ms ease !important;
         }
 
         .ravaj-ranking-main button[aria-pressed] svg {
-          transition: transform 420ms cubic-bezier(.22,1,.36,1), color 360ms ease;
+          transition: transform 320ms cubic-bezier(.22,1,.36,1), color 280ms ease;
         }
 
         .ravaj-ranking-main button[aria-pressed="true"] {
@@ -125,22 +123,20 @@ export default function RankingLayout({ children }: Readonly<{ children: ReactNo
             border-color: #c4b5fd !important;
             background-color: #f4f0ff !important;
             color: #6426f3 !important;
-            filter: brightness(1.01);
           }
 
           .ravaj-ranking-main button[aria-pressed="true"]:hover {
             border-color: #5b21b6 !important;
             background-color: #5b21b6 !important;
-            filter: saturate(1.08) brightness(.98);
           }
 
           .ravaj-ranking-main button[aria-pressed]:hover svg {
-            transform: translateX(-2px) scale(1.04);
+            transform: translateX(-2px);
           }
         }
 
         .ravaj-ranking-main button[aria-pressed]:focus-visible {
-          outline: 3px solid rgba(124,58,237,.24);
+          outline: 3px solid rgba(124,58,237,.22);
           outline-offset: 3px;
         }
 
@@ -148,131 +144,51 @@ export default function RankingLayout({ children }: Readonly<{ children: ReactNo
           border-radius: 9999px !important;
         }
 
-        /* Ranking hero: data-led motion, no decorative stars/sparkles. */
-        .ravaj-ranking-main > div > div > section:first-child {
-          position: relative;
-          min-height: 610px;
-          display: flex;
-          align-items: center;
-          overflow: hidden;
-          border-radius: 0 0 42px 42px;
-        }
-
-        .ravaj-ranking-main > div > div > section:first-child::before {
-          content: "";
-          position: absolute;
-          inset: 5.5rem 0 0;
-          z-index: -2;
-          border: 1px solid rgba(124,58,237,.08);
-          border-radius: 40px;
+        .ranking-hero-panel {
           background:
-            linear-gradient(90deg, rgba(124,58,237,.045) 1px, transparent 1px),
-            linear-gradient(rgba(124,58,237,.04) 1px, transparent 1px),
-            radial-gradient(circle at 18% 24%, rgba(124,58,237,.13), transparent 30%),
-            radial-gradient(circle at 82% 72%, rgba(245,158,11,.08), transparent 24%),
-            linear-gradient(145deg, rgba(255,255,255,.94), rgba(249,246,255,.9));
-          background-size: 58px 58px, 58px 58px, auto, auto, auto;
-          box-shadow: 0 28px 90px rgba(78,54,126,.075);
-          animation: rankingHeroGrid 18s linear infinite;
+            radial-gradient(circle at 86% 10%, rgba(124,58,237,.085), transparent 29%),
+            linear-gradient(180deg, #ffffff 0%, #fcfaff 100%);
+          animation: rankingHeroIn 460ms cubic-bezier(.22,1,.36,1) both;
+          will-change: auto;
         }
 
-        .ravaj-ranking-main > div > div > section:first-child::after {
-          content: "";
-          position: absolute;
-          left: 7%;
-          top: 30%;
-          z-index: -1;
-          width: 280px;
-          height: 280px;
-          border-radius: 9999px;
-          border: 1px solid rgba(124,58,237,.1);
-          box-shadow:
-            0 0 0 42px rgba(124,58,237,.025),
-            0 0 0 84px rgba(124,58,237,.018);
-          opacity: .8;
-          animation: rankingHeroOrbit 10s cubic-bezier(.45,0,.55,1) infinite alternate;
+        .ranking-hero-kicker,
+        .ranking-hero-title,
+        .ranking-hero-copy,
+        .ranking-hero-meta,
+        .ranking-hero-stats {
+          animation: rankingHeroContentIn 420ms cubic-bezier(.22,1,.36,1) both;
         }
 
-        .ravaj-ranking-main > div > div > section:first-child > div:first-child {
-          display: none !important;
-        }
+        .ranking-hero-title { animation-delay: 45ms; }
+        .ranking-hero-copy { animation-delay: 80ms; }
+        .ranking-hero-meta { animation-delay: 115ms; }
+        .ranking-hero-stats { animation-delay: 150ms; }
 
-        .ravaj-ranking-main > div > div > section:first-child > div:last-child {
-          position: relative;
-          z-index: 2;
-          max-width: 980px;
-          padding: 2rem 1rem 1.5rem;
-        }
-
-        .ravaj-ranking-main > div > div > section:first-child > div:last-child > div:first-child {
-          border-color: rgba(124,58,237,.16) !important;
-          background: rgba(255,255,255,.88) !important;
-          box-shadow: 0 10px 30px rgba(87,58,152,.08);
-          animation: rankingHeroEnter .62s cubic-bezier(.22,1,.36,1) both;
-        }
-
-        .ravaj-ranking-main > div > div > section:first-child > div:last-child > div:first-child svg {
-          display: none !important;
-        }
-
-        .ravaj-ranking-main > div > div > section:first-child h1 {
-          animation: rankingHeroEnter .72s .08s cubic-bezier(.22,1,.36,1) both;
-        }
-
-        .ravaj-ranking-main > div > div > section:first-child h1 + p {
-          animation: rankingHeroEnter .76s .16s cubic-bezier(.22,1,.36,1) both;
-        }
-
-        .ravaj-ranking-main > div > div > section:first-child h1 + p + div {
-          animation: rankingHeroEnter .78s .24s cubic-bezier(.22,1,.36,1) both;
-        }
-
-        .ravaj-ranking-main > div > div > section:first-child h1 + p + div + div {
-          animation: rankingHeroEnter .8s .32s cubic-bezier(.22,1,.36,1) both;
-        }
-
-        .ravaj-ranking-main > div > div > section:first-child h1 + p + div + div > div {
-          transition: transform 360ms cubic-bezier(.22,1,.36,1), border-color 360ms ease, box-shadow 360ms ease;
-        }
-
-        .ravaj-ranking-main > div > div > section:first-child h1 + p + div + div > div:nth-child(1) {
-          animation: rankingStatFloat 5.8s .4s ease-in-out infinite alternate;
-        }
-
-        .ravaj-ranking-main > div > div > section:first-child h1 + p + div + div > div:nth-child(2) {
-          animation: rankingStatFloat 6.2s 1.1s ease-in-out infinite alternate;
-        }
-
-        .ravaj-ranking-main > div > div > section:first-child h1 + p + div + div > div:nth-child(3) {
-          animation: rankingStatFloat 5.5s .75s ease-in-out infinite alternate;
+        .ranking-hero-stats > div {
+          border-color: rgba(124,58,237,.08);
+          background: rgba(255,255,255,.92);
+          box-shadow: 0 8px 24px rgba(49,31,94,.045);
+          transition:
+            border-color 240ms ease,
+            background-color 240ms ease;
         }
 
         @media (hover: hover) and (pointer: fine) {
-          .ravaj-ranking-main > div > div > section:first-child h1 + p + div + div > div:hover {
-            transform: translateY(-4px);
+          .ranking-hero-stats > div:hover {
             border-color: rgba(124,58,237,.18);
-            box-shadow: 0 18px 42px rgba(100,38,243,.1);
+            background-color: #fbf9ff;
           }
         }
 
-        @keyframes rankingHeroEnter {
-          from { opacity: 0; transform: translateY(18px); }
+        @keyframes rankingHeroIn {
+          from { opacity: 0; transform: translateY(10px); }
           to { opacity: 1; transform: translateY(0); }
         }
 
-        @keyframes rankingHeroGrid {
-          from { background-position: 0 0, 0 0, 0 0, 0 0, 0 0; }
-          to { background-position: 58px 0, 0 58px, 0 0, 0 0, 0 0; }
-        }
-
-        @keyframes rankingHeroOrbit {
-          from { transform: translate3d(0, -10px, 0) scale(.96); opacity: .55; }
-          to { transform: translate3d(24px, 14px, 0) scale(1.04); opacity: .9; }
-        }
-
-        @keyframes rankingStatFloat {
-          from { transform: translateY(0); }
-          to { transform: translateY(-5px); }
+        @keyframes rankingHeroContentIn {
+          from { opacity: 0; transform: translateY(8px); }
+          to { opacity: 1; transform: translateY(0); }
         }
 
         /* The explanatory panel was intentionally removed from the ranking page. */
@@ -280,50 +196,29 @@ export default function RankingLayout({ children }: Readonly<{ children: ReactNo
           display: none !important;
         }
 
-        /* Ranking media should use the same cover treatment as Rawag product cards.
-           Keep this scoped to main content so header/footer branding is untouched. */
+        /* Ranking media should use the same cover treatment as Rawag product cards. */
         .ravaj-ranking-main img {
           object-fit: cover !important;
           padding: 0 !important;
         }
 
         @media (max-width: 767px) {
-          .ravaj-ranking-main > div > div > section:first-child {
-            min-height: 560px;
-            border-radius: 0 0 28px 28px;
-          }
-
-          .ravaj-ranking-main > div > div > section:first-child::before {
-            inset: 5rem 0 0;
-            border-radius: 28px;
-            background-size: 44px 44px, 44px 44px, auto, auto, auto;
-          }
-
-          .ravaj-ranking-main > div > div > section:first-child::after {
-            width: 180px;
-            height: 180px;
-            left: -10%;
-            top: 35%;
+          .ranking-hero-panel {
+            border-radius: 26px;
           }
         }
 
         @media (prefers-reduced-motion: reduce) {
           .ravaj-ranking-main button[aria-pressed],
-          .ravaj-ranking-main button[aria-pressed] svg {
-            transition-duration: .01ms !important;
-          }
-
-          .ravaj-ranking-main > div > div > section:first-child::before,
-          .ravaj-ranking-main > div > div > section:first-child::after,
-          .ravaj-ranking-main > div > div > section:first-child > div:last-child > div:first-child,
-          .ravaj-ranking-main > div > div > section:first-child h1,
-          .ravaj-ranking-main > div > div > section:first-child h1 + p,
-          .ravaj-ranking-main > div > div > section:first-child h1 + p + div,
-          .ravaj-ranking-main > div > div > section:first-child h1 + p + div + div,
-          .ravaj-ranking-main > div > div > section:first-child h1 + p + div + div > div {
+          .ravaj-ranking-main button[aria-pressed] svg,
+          .ranking-hero-panel,
+          .ranking-hero-kicker,
+          .ranking-hero-title,
+          .ranking-hero-copy,
+          .ranking-hero-meta,
+          .ranking-hero-stats {
             animation: none !important;
-            transform: none !important;
-            opacity: 1 !important;
+            transition-duration: .01ms !important;
           }
         }
       `}</style>
