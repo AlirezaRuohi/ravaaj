@@ -4,6 +4,8 @@ import { getRankingHistoryWeeks } from "@/lib/data/ranking-history";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+const PREVIEW_TEMPLATE_WEEK_LIMIT = 20;
+
 function parsePositiveInteger(value: string | null, fallback: number) {
   const parsed = Number.parseInt(value || "", 10);
   return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
@@ -16,15 +18,17 @@ export async function GET(request: NextRequest) {
   try {
     const weeks = await getRankingHistoryWeeks(offset, limit);
     const allEmpty = weeks.every((week) => week.items.length === 0);
+    const nextOffset = offset + weeks.length;
 
     return NextResponse.json(
       {
         weeks,
-        nextOffset: offset + weeks.length,
-        // In preview environments the database is intentionally unavailable,
-        // so empty weeks do not prove the archive has ended. Production can
-        // stop once a full batch contains no activity.
-        hasMore: process.env.DATABASE_URL ? weeks.length === limit && !allEmpty : weeks.length === limit,
+        nextOffset,
+        // Production stops after a full batch with no historical activity.
+        // Preview has no DB, so keep a finite 20-week template archive for UI review.
+        hasMore: process.env.DATABASE_URL
+          ? weeks.length === limit && !allEmpty
+          : weeks.length === limit && nextOffset <= PREVIEW_TEMPLATE_WEEK_LIMIT,
       },
       { headers: { "Cache-Control": "private, no-store" } },
     );
