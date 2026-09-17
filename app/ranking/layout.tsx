@@ -96,8 +96,29 @@ export default function RankingLayout({ children }: Readonly<{ children: ReactNo
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(structuredData) }}
       />
+      <style>{`
+        .ravaj-ranking-main button[aria-pressed] {
+          border-radius: 9999px !important;
+          overflow: hidden;
+          background-clip: padding-box;
+        }
+
+        .ravaj-ranking-main button[aria-pressed]::before,
+        .ravaj-ranking-main button[aria-pressed]::after {
+          border-radius: inherit !important;
+        }
+
+        .ravaj-ranking-main button[aria-pressed="true"] {
+          --tw-ring-offset-shadow: 0 0 #0000 !important;
+          --tw-ring-shadow: 0 0 #0000 !important;
+        }
+
+        .ravaj-ranking-main input[type="search"] {
+          border-radius: 9999px !important;
+        }
+      `}</style>
       <RavajHeader />
-      <main dir="rtl" className="relative isolate text-right">{children}</main>
+      <main dir="rtl" className="ravaj-ranking-main relative isolate text-right">{children}</main>
       <RavajFooter />
     </section>
   );
