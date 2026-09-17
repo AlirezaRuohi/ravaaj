@@ -98,23 +98,21 @@ export default function RankingLayout({ children }: Readonly<{ children: ReactNo
       />
       <style>{`
         .ravaj-ranking-main button[aria-pressed] {
-          position: relative;
           border-radius: 9999px !important;
-          overflow: hidden;
-          background-clip: padding-box;
           cursor: pointer;
-          transform: translate3d(0, 0, 0);
+          overflow: hidden;
+          outline: none;
+          transform: translateZ(0);
+          box-shadow: none !important;
           transition:
-            transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
-            background-color 360ms ease,
-            border-color 360ms ease,
+            background-color 420ms cubic-bezier(.22,1,.36,1),
+            border-color 420ms cubic-bezier(.22,1,.36,1),
             color 360ms ease,
-            box-shadow 360ms ease;
+            filter 420ms ease !important;
         }
 
-        .ravaj-ranking-main button[aria-pressed]::before,
-        .ravaj-ranking-main button[aria-pressed]::after {
-          border-radius: inherit !important;
+        .ravaj-ranking-main button[aria-pressed] svg {
+          transition: transform 420ms cubic-bezier(.22,1,.36,1), color 360ms ease;
         }
 
         .ravaj-ranking-main button[aria-pressed="true"] {
@@ -122,38 +120,27 @@ export default function RankingLayout({ children }: Readonly<{ children: ReactNo
           --tw-ring-shadow: 0 0 #0000 !important;
         }
 
-        .ravaj-ranking-main button[aria-pressed] svg {
-          transition:
-            transform 360ms cubic-bezier(0.22, 1, 0.36, 1),
-            color 360ms ease;
-          transform-origin: center;
-        }
-
         @media (hover: hover) and (pointer: fine) {
-          .ravaj-ranking-main button[aria-pressed]:hover {
-            transform: translate3d(0, -2px, 0);
-          }
-
           .ravaj-ranking-main button[aria-pressed="false"]:hover {
-            border-color: rgb(196 181 253 / 0.95) !important;
-            background-color: rgb(245 243 255 / 0.96) !important;
+            border-color: #c4b5fd !important;
+            background-color: #f4f0ff !important;
             color: #6426f3 !important;
-            box-shadow: 0 10px 24px rgba(100, 38, 243, 0.09);
+            filter: brightness(1.01);
           }
 
           .ravaj-ranking-main button[aria-pressed="true"]:hover {
             border-color: #5b21b6 !important;
             background-color: #5b21b6 !important;
-            box-shadow: 0 12px 28px rgba(91, 33, 182, 0.22) !important;
+            filter: saturate(1.08) brightness(.98);
           }
 
           .ravaj-ranking-main button[aria-pressed]:hover svg {
-            transform: translate3d(0, -1px, 0) rotate(-4deg) scale(1.06);
+            transform: translateX(-2px) scale(1.04);
           }
         }
 
         .ravaj-ranking-main button[aria-pressed]:focus-visible {
-          outline: 2px solid rgba(124, 58, 237, 0.48);
+          outline: 3px solid rgba(124,58,237,.24);
           outline-offset: 3px;
         }
 
@@ -161,15 +148,19 @@ export default function RankingLayout({ children }: Readonly<{ children: ReactNo
           border-radius: 9999px !important;
         }
 
+        .ravaj-ranking-main a[href^="/products/"] img,
+        .ravaj-ranking-main a[href^="/needs/"] img,
+        .ravaj-ranking-main a[href^="/hamrahi/"] img {
+          object-fit: cover !important;
+          padding: 0 !important;
+          width: 100% !important;
+          height: 100% !important;
+        }
+
         @media (prefers-reduced-motion: reduce) {
           .ravaj-ranking-main button[aria-pressed],
           .ravaj-ranking-main button[aria-pressed] svg {
-            transition-duration: 0.01ms !important;
-          }
-
-          .ravaj-ranking-main button[aria-pressed]:hover,
-          .ravaj-ranking-main button[aria-pressed]:hover svg {
-            transform: none !important;
+            transition-duration: .01ms !important;
           }
         }
       `}</style>
