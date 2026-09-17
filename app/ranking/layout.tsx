@@ -148,6 +148,11 @@ export default function RankingLayout({ children }: Readonly<{ children: ReactNo
           border-radius: 9999px !important;
         }
 
+        /* The explanatory panel was intentionally removed from the ranking page. */
+        .ravaj-ranking-main section.mt-12 {
+          display: none !important;
+        }
+
         /* Ranking media should use the same cover treatment as Rawag product cards.
            Keep this scoped to main content so header/footer branding is untouched. */
         .ravaj-ranking-main img {
