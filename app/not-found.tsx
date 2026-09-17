@@ -88,28 +88,28 @@ export default function NotFound() {
         <div className="absolute bottom-[5%] left-[28%] h-72 w-72 rounded-full bg-amber-100/45 blur-[105px]" />
       </div>
 
-      <div className="mx-auto w-full max-w-[1400px] px-4 pb-8 pt-7 sm:px-6 sm:pt-9 lg:px-9 lg:pt-10 xl:px-10 xl:pt-12">
+      <div className="mx-auto w-full max-w-[1460px] px-4 pb-8 pt-7 sm:px-6 sm:pt-9 lg:px-9 lg:pt-10 xl:px-10 xl:pt-12">
         <section
           dir="ltr"
-          className="grid items-center gap-7 md:gap-9 xl:grid-cols-[0.96fr_1.04fr] xl:gap-10 2xl:gap-14"
+          className="grid items-center gap-7 md:gap-9 xl:grid-cols-[1.08fr_0.92fr] xl:gap-8 2xl:gap-10"
         >
           <div className="order-2 flex w-full justify-center xl:order-1 xl:justify-start">
-            <div className="relative w-full max-w-[420px] sm:max-w-[500px] md:max-w-[560px] lg:max-w-[620px] xl:max-w-[690px] 2xl:max-w-[730px]">
+            <div className="relative w-full max-w-[460px] sm:max-w-[550px] md:max-w-[620px] lg:max-w-[690px] xl:-ml-4 xl:max-w-[790px] 2xl:max-w-[850px]">
               <Image
                 src={HERO_IMAGE_SRC}
                 alt="صفحه ۴۰۴ رواج"
                 width={1240}
                 height={920}
                 priority
-                className="h-auto w-full select-none object-contain drop-shadow-[0_30px_64px_rgba(91,39,220,0.17)]"
-                sizes="(max-width: 639px) 420px, (max-width: 767px) 500px, (max-width: 1023px) 560px, (max-width: 1279px) 620px, (max-width: 1535px) 48vw, 730px"
+                className="h-auto w-full select-none object-contain drop-shadow-[0_34px_72px_rgba(91,39,220,0.18)]"
+                sizes="(max-width: 639px) 460px, (max-width: 767px) 550px, (max-width: 1023px) 620px, (max-width: 1279px) 690px, (max-width: 1535px) 54vw, 850px"
               />
             </div>
           </div>
 
           <div
             dir="rtl"
-            className="order-1 mx-auto w-full max-w-[650px] text-center xl:order-2 xl:mx-0 xl:max-w-[610px] xl:justify-self-end xl:text-right"
+            className="order-1 mx-auto w-full max-w-[650px] text-center xl:order-2 xl:mx-0 xl:max-w-[590px] xl:justify-self-end xl:text-right"
           >
             <div className="mx-auto mb-3 inline-flex select-none items-center justify-center text-[72px] font-black leading-none tracking-[-0.07em] text-[#6426f3] drop-shadow-[0_14px_30px_rgba(100,38,243,0.14)] sm:text-[86px] lg:text-[96px] xl:mx-0 xl:text-[104px]">
               ۴۰۴
@@ -130,21 +130,21 @@ export default function NotFound() {
               className="mx-auto mt-7 flex max-w-[650px] flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-center xl:mx-0 xl:justify-start"
             >
               <Link
-                href="/products"
-                className="group inline-flex h-[58px] w-full cursor-pointer items-center justify-center gap-3 rounded-[18px] border-2 border-[#d9a13d] bg-white px-6 text-[15px] font-black text-[#c58a24] shadow-[0_12px_30px_rgba(214,150,45,0.10)] transition-[transform,box-shadow,background-color,border-color,color] duration-200 ease-out hover:-translate-y-0.5 hover:border-[#c88b22] hover:bg-[#fff9ed] hover:text-[#ad7217] hover:shadow-[0_16px_34px_rgba(214,150,45,0.18)] active:translate-y-0 sm:w-[230px] sm:text-base"
+                href="/"
+                className="error-home-link group inline-flex min-h-[58px] w-full items-center justify-center gap-2 rounded-[18px] px-5 text-[15px] font-black text-slate-500 sm:w-[190px] sm:text-base"
               >
-                <span className="inline-flex transition-transform duration-200 ease-out group-hover:-translate-x-0.5">
-                  <BagIcon />
-                </span>
-                <span>کشف محصولات</span>
+                <ArrowRight className="h-5 w-5 transition-transform duration-500 ease-[cubic-bezier(.16,1,.3,1)] group-hover:translate-x-1" aria-hidden="true" />
+                <span>برگشت به خانه</span>
               </Link>
 
               <Link
-                href="/"
-                className="ravaj-back-link ravaj-back-link--wide min-h-[58px] justify-center sm:min-w-[180px]"
+                href="/products"
+                className="error-primary-cta group inline-flex h-[58px] w-full cursor-pointer items-center justify-center gap-3 rounded-[18px] border-2 border-[#d9a13d] bg-white px-6 text-[15px] font-black text-[#c58a24] shadow-[0_12px_30px_rgba(214,150,45,0.10)] sm:w-[230px] sm:text-base"
               >
-                <ArrowRight className="h-5 w-5" aria-hidden="true" />
-                <span>برگشت به خانه</span>
+                <span className="error-primary-cta__icon inline-flex">
+                  <BagIcon />
+                </span>
+                <span className="relative z-[2]">کشف محصولات</span>
               </Link>
             </div>
           </div>
@@ -305,9 +305,101 @@ function PageAnimations() {
         animation: ravajSoftFloat 4s ease-in-out infinite;
       }
 
+      .error-primary-cta {
+        position: relative;
+        isolation: isolate;
+        overflow: hidden;
+        transition:
+          transform .5s cubic-bezier(.16, 1, .3, 1),
+          color .52s ease,
+          border-color .52s ease,
+          box-shadow .52s cubic-bezier(.16, 1, .3, 1);
+      }
+
+      .error-primary-cta::before {
+        content: "";
+        position: absolute;
+        inset: -1px;
+        z-index: 1;
+        border-radius: inherit;
+        background: linear-gradient(135deg, #f6c45c 0%, #e6a12e 48%, #ce8315 100%);
+        transform: scaleX(0);
+        transform-origin: right center;
+        transition: transform .58s cubic-bezier(.16, 1, .3, 1);
+        pointer-events: none;
+      }
+
+      .error-primary-cta__icon {
+        position: relative;
+        z-index: 2;
+        transition: transform .52s cubic-bezier(.16, 1, .3, 1);
+      }
+
+      .error-primary-cta:hover {
+        color: #fff;
+        border-color: #d48c1f;
+        transform: translateY(-3px);
+        box-shadow: 0 22px 48px rgba(214, 150, 45, .28);
+      }
+
+      .error-primary-cta:hover::before {
+        transform: scaleX(1);
+      }
+
+      .error-primary-cta:hover .error-primary-cta__icon {
+        transform: translateX(-3px) rotate(-5deg) scale(1.04);
+      }
+
+      .error-primary-cta:active {
+        transform: translateY(-1px) scale(.99);
+      }
+
+      .error-home-link {
+        position: relative;
+        background: transparent !important;
+        box-shadow: none !important;
+        transition:
+          color .48s ease,
+          transform .48s cubic-bezier(.16, 1, .3, 1);
+      }
+
+      .error-home-link::after {
+        content: "";
+        position: absolute;
+        right: 22px;
+        left: 22px;
+        bottom: 8px;
+        height: 2px;
+        border-radius: 999px;
+        background: linear-gradient(90deg, rgba(100,38,243,0), #6426f3, rgba(100,38,243,0));
+        opacity: 0;
+        transform: scaleX(.35);
+        transition:
+          opacity .42s ease,
+          transform .5s cubic-bezier(.16, 1, .3, 1);
+      }
+
+      .error-home-link:hover {
+        color: #6426f3;
+        background: transparent !important;
+        transform: translateY(-2px);
+      }
+
+      .error-home-link:hover::after {
+        opacity: .75;
+        transform: scaleX(1);
+      }
+
       @media (prefers-reduced-motion: reduce) {
         .ravaj-float {
           animation: none;
+        }
+        .error-primary-cta,
+        .error-primary-cta::before,
+        .error-primary-cta__icon,
+        .error-home-link,
+        .error-home-link::after {
+          transition-duration: .01ms;
         }
       }
     `}</style>
