@@ -3,22 +3,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 
-/**
- * فایل پیشنهادی:
- * app/not-found.tsx
- *
- * مسیر تصاویر:
- * public/images/errors/404.webp
- * public/images/illustrations/products.webp
- * public/images/illustrations/wishes.webp
- * public/images/illustrations/needs.webp
- * public/images/illustrations/profile.webp
- *
- * این فایل هدر ندارد و برایش فاصله مخصوص هدر هم در نظر گرفته نشده است.
- * بنر 404 هم بدون انیمیشن است.
- */
-
-
 export const metadata: Metadata = {
   title: "صفحه پیدا نشد | رواج",
   description:
@@ -95,10 +79,7 @@ const suggestedRoutes = [
 
 export default function NotFound() {
   return (
-    <div
-      dir="rtl"
-      className="relative overflow-hidden bg-[#fbf9ff] text-[#15121d]"
-    >
+    <div dir="rtl" className="relative overflow-hidden bg-[#fbf9ff] text-[#15121d]">
       <PageAnimations />
 
       <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
@@ -107,69 +88,69 @@ export default function NotFound() {
         <div className="absolute bottom-[5%] left-[28%] h-72 w-72 rounded-full bg-amber-100/45 blur-[105px]" />
       </div>
 
-      <div className="mx-auto w-full max-w-[1500px] px-4 pb-8 pt-6 sm:px-6 sm:pt-8 lg:px-9 lg:pt-10 xl:px-10 xl:pt-12">
+      <div className="mx-auto w-full max-w-[1400px] px-4 pb-8 pt-7 sm:px-6 sm:pt-9 lg:px-9 lg:pt-10 xl:px-10 xl:pt-12">
         <section
           dir="ltr"
-          className="grid items-center gap-8 md:gap-9 xl:grid-cols-[1.1fr_0.9fr] xl:gap-12"
+          className="grid items-center gap-7 md:gap-9 xl:grid-cols-[0.96fr_1.04fr] xl:gap-10 2xl:gap-14"
         >
           <div className="order-2 flex w-full justify-center xl:order-1 xl:justify-start">
-            <div className="relative w-full max-w-[430px] sm:max-w-[520px] md:max-w-[600px] lg:max-w-[660px] xl:-ml-14 xl:max-w-[1080px] 2xl:max-w-[1140px]">
+            <div className="relative w-full max-w-[420px] sm:max-w-[500px] md:max-w-[560px] lg:max-w-[620px] xl:max-w-[690px] 2xl:max-w-[730px]">
               <Image
                 src={HERO_IMAGE_SRC}
                 alt="صفحه ۴۰۴ رواج"
                 width={1240}
                 height={920}
                 priority
-                className="h-auto w-full select-none object-contain drop-shadow-[0_44px_86px_rgba(91,39,220,0.22)] xl:scale-[1.14] 2xl:scale-[1.17]"
-                sizes="(max-width: 639px) 430px, (max-width: 767px) 520px, (max-width: 1023px) 600px, (max-width: 1279px) 660px, (max-width: 1535px) 56vw, 920px"
+                className="h-auto w-full select-none object-contain drop-shadow-[0_30px_64px_rgba(91,39,220,0.17)]"
+                sizes="(max-width: 639px) 420px, (max-width: 767px) 500px, (max-width: 1023px) 560px, (max-width: 1279px) 620px, (max-width: 1535px) 48vw, 730px"
               />
             </div>
           </div>
 
           <div
             dir="rtl"
-            className="order-1 mx-auto w-full max-w-[650px] text-center xl:order-2 xl:mx-0 xl:mr-6 xl:max-w-[590px] xl:justify-self-end xl:text-right 2xl:max-w-[620px]"
+            className="order-1 mx-auto w-full max-w-[650px] text-center xl:order-2 xl:mx-0 xl:max-w-[610px] xl:justify-self-end xl:text-right"
           >
-            <div className="mx-auto mb-2 inline-flex select-none items-center justify-center text-[76px] font-black leading-none tracking-[-0.08em] text-[#6426f3] drop-shadow-[0_18px_42px_rgba(100,38,243,0.18)] sm:text-[92px] lg:text-[110px] xl:mx-0 xl:text-[118px]">
+            <div className="mx-auto mb-3 inline-flex select-none items-center justify-center text-[72px] font-black leading-none tracking-[-0.07em] text-[#6426f3] drop-shadow-[0_14px_30px_rgba(100,38,243,0.14)] sm:text-[86px] lg:text-[96px] xl:mx-0 xl:text-[104px]">
               ۴۰۴
             </div>
 
-            <h1 className="mx-auto max-w-[620px] text-[30px] font-black leading-[1.65] tracking-[-0.045em] text-[#171421] sm:text-[36px] md:text-[42px] xl:mx-0 xl:max-w-[560px] xl:text-[40px]">
+            <h1 className="mx-auto max-w-[610px] text-[29px] font-black leading-[1.6] tracking-[-0.04em] text-[#171421] sm:text-[35px] md:text-[39px] xl:mx-0 xl:text-[40px] xl:leading-[1.55]">
               این مسیر هنوز در رواج ساخته نشده!
             </h1>
 
-            <p className="mx-auto mt-4 max-w-[470px] text-[15px] font-medium leading-8 text-slate-500 sm:text-base lg:text-[17px] xl:mx-0 xl:text-base">
+            <p className="mx-auto mt-4 max-w-[520px] text-[15px] font-medium leading-8 text-slate-500 sm:text-base lg:text-[17px] xl:mx-0 xl:text-base">
               شاید صفحه جابه‌جا شده، حذف شده یا هنوز آماده انتشار نیست.
               <br className="hidden sm:block" />
               اما می‌توانی از همین‌جا دوباره وارد مسیر کشف محصولات و همراهی‌ها شوی.
             </p>
 
-            <div dir="ltr" className="mx-auto mt-7 grid max-w-[650px] gap-4 sm:grid-cols-2 xl:mx-0">
+            <div
+              dir="rtl"
+              className="mx-auto mt-7 flex max-w-[650px] flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-center xl:mx-0 xl:justify-start"
+            >
               <Link
-                dir="rtl"
                 href="/products"
-                className="secondary-cta group inline-flex h-[60px] cursor-pointer items-center justify-center gap-3 overflow-hidden rounded-[18px] border-2 border-transparent bg-white px-5 text-[15px] font-black text-[#d6962d] shadow-[0_18px_42px_rgba(255,168,0,0.10)] transition-all duration-300 active:translate-y-0 sm:h-[62px] sm:px-6 sm:text-base xl:px-5 xl:text-[15px] 2xl:px-6 2xl:text-base"
+                className="group inline-flex h-[58px] w-full cursor-pointer items-center justify-center gap-3 rounded-[18px] border-2 border-[#d9a13d] bg-white px-6 text-[15px] font-black text-[#c58a24] shadow-[0_12px_30px_rgba(214,150,45,0.10)] transition-[transform,box-shadow,background-color,border-color,color] duration-200 ease-out hover:-translate-y-0.5 hover:border-[#c88b22] hover:bg-[#fff9ed] hover:text-[#ad7217] hover:shadow-[0_16px_34px_rgba(214,150,45,0.18)] active:translate-y-0 sm:w-[230px] sm:text-base"
               >
-                <span className="secondary-fill" aria-hidden="true" />
-                <span className="secondary-shine" aria-hidden="true" />
-                <span className="secondary-pulse" aria-hidden="true" />
-                <span className="cta-icon">
+                <span className="inline-flex transition-transform duration-200 ease-out group-hover:-translate-x-0.5">
                   <BagIcon />
                 </span>
-                <span className="cta-label">کشف محصولات</span>
+                <span>کشف محصولات</span>
               </Link>
 
-              <div dir="rtl" className="flex justify-start">
-                <Link href="/" className="ravaj-back-link ravaj-back-link--wide">
-                  <ArrowRight className="h-5 w-5" aria-hidden="true" />
-                  <span>برگشت به خانه</span>
-                </Link>
-              </div>
+              <Link
+                href="/"
+                className="ravaj-back-link ravaj-back-link--wide min-h-[58px] justify-center sm:min-w-[180px]"
+              >
+                <ArrowRight className="h-5 w-5" aria-hidden="true" />
+                <span>برگشت به خانه</span>
+              </Link>
             </div>
           </div>
         </section>
 
-        <section className="mx-auto mt-10 w-full max-w-[820px] sm:mt-12 xl:mt-10">
+        <section className="mx-auto mt-9 w-full max-w-[820px] sm:mt-11 xl:mt-9">
           <form
             dir="rtl"
             action="/search"
@@ -199,20 +180,14 @@ export default function NotFound() {
             </p>
           </div>
 
-          <div
-            dir="ltr"
-            className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4 xl:gap-6"
-          >
+          <div dir="ltr" className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4 xl:gap-6">
             {suggestedRoutes.map((item) => (
               <SuggestedCard key={item.title} item={item} />
             ))}
           </div>
 
           <div className="mt-8 rounded-[22px] border border-[#efe7ff] bg-white/80 px-5 py-6 shadow-[0_26px_80px_rgba(93,52,180,0.08)] backdrop-blur-xl sm:px-8">
-            <div
-              dir="ltr"
-              className="grid items-center gap-5 lg:grid-cols-[1fr_1.45fr_90px]"
-            >
+            <div dir="ltr" className="grid items-center gap-5 lg:grid-cols-[1fr_1.45fr_90px]">
               <Link
                 href="/contact"
                 className="group order-3 inline-flex h-[58px] cursor-pointer items-center justify-center gap-3 justify-self-center rounded-[15px] border-2 border-[#6426f3] bg-white px-8 text-base font-black text-[#6426f3] transition-all duration-300 hover:-translate-y-1 hover:bg-[#f5efff] hover:shadow-[0_22px_48px_rgba(100,38,243,0.14)] active:translate-y-0 lg:order-1 lg:justify-self-start"
@@ -330,178 +305,10 @@ function PageAnimations() {
         animation: ravajSoftFloat 4s ease-in-out infinite;
       }
 
-      .primary-cta,
-      .secondary-cta {
-        position: relative;
-        isolation: isolate;
-        transition:
-          transform .36s cubic-bezier(.16, 1, .3, 1),
-          color .26s ease,
-          box-shadow .36s ease,
-          filter .36s ease;
-      }
-
-      .primary-cta {
-        background:
-          linear-gradient(135deg, #8a35ff 0%, #6426f3 48%, #4b14d6 100%) padding-box,
-          linear-gradient(135deg, #9f63ff, #6e2bff, #4b14d6) border-box;
-      }
-
-      .secondary-cta {
-        background:
-          linear-gradient(#fff, #fff) padding-box,
-          linear-gradient(135deg, #d4972f, #f4c65f 46%, #d28014) border-box;
-      }
-
-      .primary-cta > .cta-icon,
-      .primary-cta > .cta-label,
-      .secondary-cta > .cta-icon,
-      .secondary-cta > .cta-label {
-        position: relative;
-        z-index: 4;
-      }
-
-      .primary-fill,
-      .secondary-fill {
-        position: absolute;
-        inset: -2px;
-        border-radius: inherit;
-        z-index: 1;
-      }
-
-      .primary-fill {
-        background:
-          radial-gradient(circle at 78% 50%, rgba(255,255,255,.34), transparent 18%),
-          linear-gradient(135deg, #a855f7 0%, #7c3aed 46%, #4c1d95 100%);
-        clip-path: circle(0% at 78% 50%);
-        transition: clip-path .58s cubic-bezier(.16, 1, .3, 1);
-      }
-
-      .secondary-fill {
-        background:
-          radial-gradient(circle at 78% 50%, rgba(255,255,255,.34), transparent 18%),
-          linear-gradient(135deg, #ffbf36 0%, #f59e0b 44%, #d97706 100%);
-        clip-path: circle(0% at 78% 50%);
-        transition: clip-path .58s cubic-bezier(.16, 1, .3, 1);
-      }
-
-      .primary-shine,
-      .secondary-shine {
-        position: absolute;
-        top: -40%;
-        bottom: -40%;
-        right: -34%;
-        width: 30%;
-        transform: rotate(18deg) translateX(0);
-        background: linear-gradient(90deg, transparent, rgba(255,255,255,.72), transparent);
-        opacity: 0;
-        z-index: 2;
-      }
-
-      .primary-pulse,
-      .secondary-pulse {
-        position: absolute;
-        right: 24%;
-        top: 50%;
-        height: 14px;
-        width: 14px;
-        border-radius: 999px;
-        border: 2px solid rgba(255,255,255,.75);
-        opacity: 0;
-        transform: translateY(-50%) scale(.4);
-        z-index: 2;
-      }
-
-      .primary-cta .cta-label,
-      .secondary-cta .cta-label {
-        transition:
-          transform .36s cubic-bezier(.16, 1, .3, 1),
-          letter-spacing .36s ease;
-      }
-
-      .primary-cta .cta-icon,
-      .secondary-cta .cta-icon {
-        display: inline-flex;
-        transition: transform .36s cubic-bezier(.16, 1, .3, 1);
-      }
-
-      .primary-cta:hover,
-      .secondary-cta:hover {
-        transform: translateY(-6px) scale(1.025);
-        filter: saturate(1.08);
-      }
-
-      .primary-cta:hover {
-        box-shadow:
-          0 34px 78px rgba(100, 38, 243, .42),
-          0 12px 28px rgba(76, 29, 149, .22),
-          inset 0 1px 0 rgba(255,255,255,.45);
-      }
-
-      .secondary-cta:hover {
-        color: #fff;
-        box-shadow:
-          0 32px 72px rgba(245, 158, 11, .34),
-          0 10px 24px rgba(217, 119, 6, .18),
-          inset 0 1px 0 rgba(255,255,255,.45);
-      }
-
-      .primary-cta:hover .primary-fill,
-      .secondary-cta:hover .secondary-fill {
-        clip-path: circle(145% at 78% 50%);
-      }
-
-      .primary-cta:hover .primary-shine,
-      .secondary-cta:hover .secondary-shine {
-        opacity: 1;
-        animation: ctaShine .72s ease forwards;
-      }
-
-      .primary-cta:hover .primary-pulse,
-      .secondary-cta:hover .secondary-pulse {
-        animation: ctaPulse .72s ease-out forwards;
-      }
-
-      .primary-cta:hover .cta-label,
-      .secondary-cta:hover .cta-label {
-        transform: translateX(-3px);
-        letter-spacing: -0.02em;
-      }
-
-      .primary-cta:hover .cta-icon {
-        animation: loginPop .58s cubic-bezier(.16, 1, .3, 1) forwards;
-      }
-
-      .secondary-cta:hover .cta-icon {
-        animation: bagPop .58s cubic-bezier(.16, 1, .3, 1) forwards;
-      }
-
-      .primary-cta:active,
-      .secondary-cta:active {
-        transform: translateY(-2px) scale(.99);
-      }
-
-      @keyframes ctaShine {
-        0% { right: -34%; }
-        100% { right: 116%; }
-      }
-
-      @keyframes ctaPulse {
-        0% { opacity: .85; transform: translateY(-50%) scale(.35); }
-        80% { opacity: 0; transform: translateY(-50%) scale(4.8); }
-        100% { opacity: 0; transform: translateY(-50%) scale(4.8); }
-      }
-
-      @keyframes loginPop {
-        0% { transform: translateX(0) scale(1); }
-        42% { transform: translateX(9px) scale(1.22); }
-        100% { transform: translateX(5px) scale(1.13); }
-      }
-
-      @keyframes bagPop {
-        0% { transform: translateX(0) rotate(0) scale(1); }
-        42% { transform: translateX(8px) rotate(-8deg) scale(1.22); }
-        100% { transform: translateX(5px) rotate(-4deg) scale(1.13); }
+      @media (prefers-reduced-motion: reduce) {
+        .ravaj-float {
+          animation: none;
+        }
       }
     `}</style>
   );
