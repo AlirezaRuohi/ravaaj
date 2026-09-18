@@ -13,6 +13,7 @@ import {
   MessageCircle,
   Search,
   ShieldCheck,
+  Sparkles,
   Target,
   TrendingUp,
   Trophy,
@@ -203,54 +204,59 @@ export default function RankingClient({
       />
 
       <div className="relative mx-auto w-full max-w-[1760px] px-3 pb-16 sm:px-5 lg:px-8 xl:px-10">
-        <section className="ranking-hero px-0 pb-8 pt-24 sm:px-3 sm:pb-10 sm:pt-28 lg:px-6 lg:pb-12 lg:pt-32">
-          <div className="ranking-hero-panel relative mx-auto max-w-[1500px] overflow-hidden rounded-[28px] border border-violet-100 bg-white shadow-[0_20px_60px_rgba(67,45,118,0.07)] sm:rounded-[34px]">
-            <div className="absolute inset-y-0 right-0 w-1 bg-[#6426f3]" aria-hidden="true" />
-            <div className="relative mx-auto max-w-5xl px-5 py-10 text-center sm:px-8 sm:py-12 lg:px-10 lg:py-14">
-              <div className="ranking-hero-kicker mx-auto inline-flex items-center gap-2 rounded-full border border-violet-100 bg-violet-50/70 px-4 py-2 text-xs font-black text-violet-700 sm:text-sm">
-                <Trophy className="h-4 w-4" aria-hidden="true" />
-                رتبه‌بندی هفتگی رواج
-              </div>
+        <section className="relative isolate px-0 pb-8 pt-24 sm:px-3 sm:pb-10 sm:pt-28 lg:px-6 lg:pb-12 lg:pt-32 xl:pt-36">
+          <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
+            <span className="absolute left-[9%] top-[30%] h-5 w-5 rotate-45 rounded-[5px] bg-violet-300/70" />
+            <span className="absolute right-[13%] top-[24%] h-4 w-4 rounded-full bg-violet-600/55" />
+            <span className="absolute left-[18%] top-[18%] h-3 w-3 rotate-45 rounded-[3px] bg-amber-300/80 shadow-[0_0_20px_rgba(251,191,36,.32)]" />
+            <span className="absolute right-[23%] bottom-[20%] hidden h-3 w-3 rotate-45 rounded-[3px] bg-amber-200/80 sm:block" />
+          </div>
 
-              <h1 className="ranking-hero-title mx-auto mt-5 max-w-4xl text-[34px] font-black leading-[1.55] tracking-[-0.045em] text-[#171421] sm:text-[44px] lg:text-[54px]">
-                این هفته چه چیزهایی
-                <span className="mx-2 inline-block text-[#6426f3]">
-                  بیشتر دیده شده‌اند؟
+          <div className="mx-auto max-w-5xl text-center">
+            <div className="relative mx-auto inline-flex items-center gap-2 overflow-hidden rounded-full border border-violet-100 bg-white/70 px-4 py-2 text-xs font-black text-violet-700 sm:text-sm">
+              <Sparkles className="h-4 w-4" aria-hidden="true" />
+              رتبه‌بندی این هفته رواج
+            </div>
+
+            <h1 className="mx-auto mt-5 max-w-4xl text-[34px] font-black leading-[1.55] tracking-[-0.045em] text-[#171421] sm:text-[44px] lg:text-[54px] xl:text-[60px]">
+              این هفته چه چیزهایی
+              <span className="mx-2 inline-block text-[#6426f3]">
+                بیشتر دیده شده‌اند؟
+              </span>
+            </h1>
+
+            <p className="mx-auto mt-5 max-w-3xl text-[14px] font-medium leading-8 text-slate-600 sm:text-[16px] sm:leading-9">
+              محصول‌ها، نیازها و همراهی‌هایی که این هفته بیشتر مورد توجه
+              کاربران رواج بوده‌اند.
+            </p>
+
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-2 text-xs font-bold text-slate-500">
+              <span className="rounded-full border border-violet-100 bg-white/80 px-3 py-2 shadow-sm">
+                {period.label}
+              </span>
+              {period.dateRange ? (
+                <span className="rounded-full border border-violet-100 bg-white/80 px-3 py-2 shadow-sm">
+                  {period.dateRange}
                 </span>
-              </h1>
+              ) : null}
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-100 bg-emerald-50 px-3 py-2 text-emerald-700">
+                <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                داده واقعی رواج
+              </span>
+            </div>
 
-              <p className="ranking-hero-copy mx-auto mt-4 max-w-2xl text-[14px] font-medium leading-8 text-slate-600 sm:text-[16px] sm:leading-9">
-                محصول‌ها، نیازها و همراهی‌هایی که این هفته بیشتر مورد توجه
-                کاربران رواج بوده‌اند.
-              </p>
-
-              <div className="ranking-hero-meta mt-5 flex flex-wrap items-center justify-center gap-2 text-xs font-bold text-slate-500">
-                <span className="rounded-full border border-slate-200 bg-white px-3 py-2">
-                  {period.label}
-                </span>
-                {period.dateRange ? (
-                  <span className="rounded-full border border-slate-200 bg-white px-3 py-2">
-                    {period.dateRange}
-                  </span>
-                ) : null}
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-100 bg-emerald-50 px-3 py-2 text-emerald-700">
-                  <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                  داده واقعی رواج
-                </span>
-              </div>
-
-              <div className="ranking-hero-stats mx-auto mt-7 grid max-w-2xl grid-cols-3 gap-2 sm:gap-3">
-                <HeroStat value={fa(productCount)} label="محصول" icon={Box} />
-                <HeroStat value={fa(ideaCount)} label="نیاز" icon={Lightbulb} />
-                <HeroStat
-                  value={fa(campaignCount)}
-                  label="همراهی"
-                  icon={Megaphone}
-                />
-              </div>
+            <div className="mx-auto mt-7 grid max-w-2xl grid-cols-3 gap-2 sm:gap-3">
+              <HeroStat value={fa(productCount)} label="محصول" icon={Box} />
+              <HeroStat value={fa(ideaCount)} label="نیاز" icon={Lightbulb} />
+              <HeroStat
+                value={fa(campaignCount)}
+                label="همراهی"
+                icon={Megaphone}
+              />
             </div>
           </div>
         </section>
+
         <section className="mx-auto max-w-[1500px]">
           <section className="relative z-20 isolate overflow-visible rounded-[2rem] border border-violet-100/80 bg-white/95 sm:rounded-[2.5rem]">
             <div className="pointer-events-none absolute inset-0 rounded-[inherit] bg-[radial-gradient(circle_at_8%_0%,rgba(167,139,250,0.07)_0%,transparent_34%),radial-gradient(circle_at_92%_100%,rgba(124,58,237,0.055)_0%,transparent_32%)]" />
@@ -609,7 +615,7 @@ function ItemVisual({
         />
       ) : (
         <div className="grid h-full w-full place-items-center text-4xl">
-          {item.emoji || "ر"}
+          {item.emoji || "✨"}
         </div>
       )}
     </div>
