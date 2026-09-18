@@ -10,7 +10,7 @@ const OG_IMAGE = "/images/rawag-og.webp";
 
 const pageTitle = "رتبه‌بندی رواج | محصول‌ها، نیازها و همراهی‌های برتر";
 const pageDescription =
-  "رتبه‌بندی هفتگی رواج بر اساس بازدید، تعامل، گفت‌وگو، قصد اقدام و رشد واقعی محصول‌ها، نیازها و همراهی‌ها.";
+  "رتبه‌بندی هفتگی رواج؛ محصول‌ها، نیازها و همراهی‌هایی که این هفته بیشتر دیده شده‌اند و واکنش گرفته‌اند.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
