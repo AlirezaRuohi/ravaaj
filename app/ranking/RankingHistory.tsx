@@ -7,6 +7,7 @@ import {
   ChevronDown,
   Eye,
   Loader2,
+  Sparkles,
   Trophy,
 } from "lucide-react";
 import { RuntimeImage } from "@/components/media/RuntimeImage";
@@ -145,13 +146,13 @@ export default function RankingHistory({
           <div>
             <div className="inline-flex items-center gap-2 text-sm font-black text-[#6426f3]">
               <CalendarDays className="h-5 w-5" aria-hidden="true" />
-              هفته‌های قبل
+              آرشیو رتبه‌بندی
             </div>
             <h2 className="mt-2 text-[25px] font-black tracking-[-0.035em] text-[#171421] sm:text-[31px]">
-              برترین‌های هفته‌های قبل
+              محصولات برتر هفته‌های قبل
             </h2>
             <p className="mt-2 max-w-2xl text-sm font-medium leading-7 text-slate-500">
-              پنج هفته اخیر از همان ابتدا دیده می‌شوند. برای هفته‌های قدیمی‌تر، کافی است ادامه فهرست را باز کنی.
+              در هر هفته چند محصول برتر را یک‌جا ببین؛ پنج هفته اول نمایش داده می‌شوند و هفته‌های قدیمی‌تر با دکمه پایین اضافه می‌شوند.
             </p>
           </div>
           <span className="self-start rounded-full border border-violet-100 bg-white px-3 py-2 text-xs font-bold text-slate-500 sm:self-auto">
@@ -178,8 +179,9 @@ export default function RankingHistory({
 
                 <div className="flex flex-wrap items-center gap-2">
                   {week.template && week.items.length > 0 ? (
-                    <span className="inline-flex items-center rounded-full border border-violet-100 bg-violet-50 px-2.5 py-1.5 text-[10px] font-black text-violet-600">
-                      نمونه آرشیو
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-violet-100 bg-violet-50 px-2.5 py-1.5 text-[10px] font-black text-violet-600">
+                      <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                      تمپلیت نمایشی
                     </span>
                   ) : null}
                   <span className="text-xs font-bold text-slate-400">
@@ -205,7 +207,7 @@ export default function RankingHistory({
                             className="h-full w-full object-cover p-0 transition-transform duration-500 group-hover:scale-[1.025]"
                           />
                         ) : (
-                          <div className="grid h-full w-full place-items-center text-4xl">{item.title.slice(0, 1)}</div>
+                          <div className="grid h-full w-full place-items-center text-4xl">{item.emoji || "📦"}</div>
                         )}
                         <span className="absolute right-3 top-3 grid h-8 w-8 place-items-center rounded-full bg-white/95 text-xs font-black text-[#6426f3] shadow-sm backdrop-blur">
                           {fa(index + 1)}
@@ -246,7 +248,7 @@ export default function RankingHistory({
               className="group inline-flex h-12 cursor-pointer items-center justify-center gap-2 rounded-full border border-violet-200 bg-white px-6 text-sm font-black text-[#6426f3] transition-all duration-300 hover:border-violet-300 hover:bg-violet-50 disabled:cursor-wait disabled:opacity-60"
             >
               {loading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <ChevronDown className="h-4 w-4 transition-transform duration-300 group-hover:translate-y-0.5" aria-hidden="true" />}
-              {loading ? "در حال دریافت..." : "هفته‌های قدیمی‌تر"}
+              {loading ? "در حال دریافت..." : "نمایش هفته‌های بیشتر"}
             </button>
           </div>
         ) : null}
