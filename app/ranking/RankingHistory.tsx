@@ -209,9 +209,9 @@ export default function RankingHistory({
                     <span className="text-xs font-bold text-slate-400">
                       {week.items.length > 0 ? `${fa(week.items.length)} محصول برتر` : "بدون محصول ثبت‌شده"}
                     </span>
-                    <span className="grid h-8 w-8 place-items-center rounded-full border border-violet-100 bg-white text-violet-600 shadow-sm transition-all duration-300 ease-out group-hover/week:-translate-y-0.5 group-hover/week:scale-110 group-hover/week:border-violet-500 group-hover/week:bg-violet-600 group-hover/week:text-white group-hover/week:shadow-[0_10px_24px_rgba(109,40,217,.24)] group-active/week:scale-95">
+                    <span className="group/toggle grid h-8 w-8 place-items-center rounded-full border border-violet-100 bg-white text-violet-600 shadow-sm transition-all duration-300 ease-out hover:-translate-y-0.5 hover:scale-110 hover:border-[#7C3AED] hover:bg-[#7C3AED] hover:text-white hover:shadow-[0_10px_24px_rgba(124,58,237,.28)] active:scale-95">
                       <ChevronDown
-                        className={`h-4 w-4 transition-transform duration-300 ease-out group-hover/week:scale-110 ${expanded ? "rotate-180" : ""}`}
+                        className={`h-4 w-4 transition-transform duration-300 ease-out group-hover/toggle:scale-[1.15] ${expanded ? "rotate-180" : ""}`}
                         aria-hidden="true"
                       />
                     </span>
