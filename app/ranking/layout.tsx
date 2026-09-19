@@ -223,13 +223,17 @@ export default function RankingLayout({ children }: Readonly<{ children: ReactNo
         }
 
         .ranking-hero-float-a,
-        .ranking-hero-float-c {
+        .ranking-hero-float-c,
+        .ranking-hero-float-e,
+        .ranking-hero-float-g {
           transform: translate3d(var(--hero-float-x), var(--hero-float-y), 0) rotate(45deg);
           transition: transform 260ms cubic-bezier(.22,1,.36,1);
           will-change: transform;
         }
 
-        .ranking-hero-float-b {
+        .ranking-hero-float-b,
+        .ranking-hero-float-f,
+        .ranking-hero-float-h {
           transform: translate3d(var(--hero-float-x-reverse), var(--hero-float-y-reverse), 0);
           transition: transform 280ms cubic-bezier(.22,1,.36,1);
           will-change: transform;
@@ -258,6 +262,22 @@ export default function RankingLayout({ children }: Readonly<{ children: ReactNo
             animation: rankingFloatD 11.5s ease-in-out -2s infinite;
           }
 
+          .ranking-hero-float-e {
+            animation: rankingFloatB 12.5s ease-in-out -4s infinite;
+          }
+
+          .ranking-hero-float-f {
+            animation: rankingFloatC 9.8s ease-in-out -2.5s infinite;
+          }
+
+          .ranking-hero-float-g {
+            animation: rankingFloatD 13.25s ease-in-out -5.5s infinite;
+          }
+
+          .ranking-hero-float-h {
+            animation: rankingFloatA 14s ease-in-out -6s infinite;
+          }
+
           .ranking-hero-pointer-glow {
             animation: rankingGlowBreath 6.5s ease-in-out infinite;
           }
@@ -266,6 +286,36 @@ export default function RankingLayout({ children }: Readonly<{ children: ReactNo
         @media (hover: hover) and (pointer: fine) {
           .ranking-interactive-hero:hover .ranking-hero-motion-content {
             filter: saturate(1.015);
+          }
+        }
+
+        @media (max-width: 639px) {
+          .ranking-interactive-hero {
+            perspective: none;
+          }
+
+          .ranking-hero-motion-content {
+            transform: translate3d(var(--hero-content-x), var(--hero-content-y), 0);
+          }
+
+          .ranking-hero-motion-bg {
+            scale: 1.01;
+          }
+
+          .ranking-hero-pointer-glow {
+            width: 300px;
+            height: 300px;
+            opacity: .16;
+          }
+        }
+
+        @media (min-width: 640px) and (max-width: 1023px) {
+          .ranking-hero-motion-content {
+            transform:
+              perspective(1200px)
+              rotateX(calc(var(--hero-rotate-x) * .55))
+              rotateY(calc(var(--hero-rotate-y) * .55))
+              translate3d(var(--hero-content-x), var(--hero-content-y), 0);
           }
         }
 
@@ -290,7 +340,11 @@ export default function RankingLayout({ children }: Readonly<{ children: ReactNo
           .ranking-hero-float-a,
           .ranking-hero-float-b,
           .ranking-hero-float-c,
-          .ranking-hero-float-d {
+          .ranking-hero-float-d,
+          .ranking-hero-float-e,
+          .ranking-hero-float-f,
+          .ranking-hero-float-g,
+          .ranking-hero-float-h {
             transition-duration: .01ms !important;
           }
 
@@ -300,7 +354,11 @@ export default function RankingLayout({ children }: Readonly<{ children: ReactNo
           .ranking-hero-float-a,
           .ranking-hero-float-b,
           .ranking-hero-float-c,
-          .ranking-hero-float-d {
+          .ranking-hero-float-d,
+          .ranking-hero-float-e,
+          .ranking-hero-float-f,
+          .ranking-hero-float-g,
+          .ranking-hero-float-h {
             transform: none !important;
             animation: none !important;
             translate: none !important;
