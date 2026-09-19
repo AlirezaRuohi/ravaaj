@@ -139,7 +139,7 @@ export default function RankingHistory({
   }
 
   return (
-    <section dir="rtl" className="mx-auto w-full max-w-[1500px] px-3 pb-20 sm:px-5 lg:px-8 xl:px-10">
+    <section dir="rtl" className="mx-auto w-full max-w-[1500px] px-3 pb-20 sm:px-5 lg:px-6 xl:px-10">
       <div className="mt-8 border-t border-violet-100 pt-8 sm:mt-12 sm:pt-12">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
@@ -147,7 +147,7 @@ export default function RankingHistory({
               <CalendarDays className="h-5 w-5" aria-hidden="true" />
               آرشیو رتبه‌بندی
             </div>
-            <h2 className="mt-2 text-[23px] font-black tracking-[-0.03em] text-[#171421] min-[390px]:text-[25px] sm:text-[31px]">
+            <h2 className="mt-2 text-[23px] font-black tracking-[-0.03em] text-[#171421] min-[390px]:text-[25px] sm:text-[28px] lg:text-[30px] xl:text-[31px]">
               محصولات برتر هفته‌های قبل
             </h2>
             <p className="mt-2 max-w-2xl text-[13px] font-medium leading-7 text-slate-500 sm:text-sm">
@@ -195,9 +195,9 @@ export default function RankingHistory({
                     <Link
                       key={`${week.key}-${item.id}-${index}`}
                       href={item.href || "/products"}
-                      className="group min-w-0 overflow-hidden rounded-[16px] border border-violet-100/80 bg-white transition-all duration-300 hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-[0_14px_34px_rgba(100,38,243,0.08)] sm:rounded-[20px]"
+                      className="group min-w-0 overflow-hidden rounded-[16px] border border-violet-100/80 bg-white transition-all duration-300 hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-[0_14px_34px_rgba(100,38,243,0.08)] sm:flex sm:min-h-[156px] sm:rounded-[20px] xl:block xl:min-h-0"
                     >
-                      <div className="relative aspect-[16/9] overflow-hidden bg-slate-100 sm:aspect-[16/10]">
+                      <div className="relative aspect-[16/9] overflow-hidden bg-slate-100 sm:aspect-auto sm:w-[42%] sm:shrink-0 sm:self-stretch xl:aspect-[16/10] xl:w-full">
                         {item.image ? (
                           <RuntimeImage
                             src={item.image}
@@ -213,10 +213,10 @@ export default function RankingHistory({
                         </span>
                       </div>
 
-                      <div className="p-3.5">
+                      <div className="flex min-w-0 flex-1 flex-col justify-center p-3.5 sm:p-3 xl:p-3.5">
                         <h4 className="truncate text-sm font-black text-[#171421]">{item.title}</h4>
                         <p className="mt-1 truncate text-xs font-bold text-slate-400">{item.creator || "سازنده رواج"}</p>
-                        <div className="mt-3 flex items-center justify-between gap-3 border-t border-slate-100 pt-3 text-[11px] font-bold">
+                        <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-slate-100 pt-3 text-[10px] font-bold sm:mt-auto sm:pt-2 xl:mt-3 xl:pt-3 xl:text-[11px]">
                           <span className="inline-flex items-center gap-1 text-slate-400">
                             <Eye className="h-3.5 w-3.5" aria-hidden="true" />
                             {compact(item.views)} بازدید

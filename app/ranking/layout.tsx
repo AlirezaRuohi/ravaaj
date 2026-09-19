@@ -289,7 +289,7 @@ export default function RankingLayout({ children }: Readonly<{ children: ReactNo
           }
         }
 
-        @media (max-width: 1023px) {
+        @media (max-width: 1199px) {
           .ranking-interactive-hero {
             perspective: none;
           }
@@ -320,7 +320,7 @@ export default function RankingLayout({ children }: Readonly<{ children: ReactNo
           }
         }
 
-        @media (min-width: 640px) and (max-width: 1023px) {
+        @media (min-width: 640px) and (max-width: 1199px) {
           .ranking-hero-pointer-glow {
             width: 360px;
             height: 360px;

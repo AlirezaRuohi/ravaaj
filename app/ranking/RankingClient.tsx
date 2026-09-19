@@ -265,7 +265,7 @@ export default function RankingClient({
         className="pointer-events-none absolute inset-x-0 top-0 h-[680px] bg-[radial-gradient(circle_at_10%_0%,rgba(167,139,250,0.28)_0%,rgba(255,255,255,0)_34%),radial-gradient(circle_at_90%_18%,rgba(196,181,253,0.26)_0%,rgba(255,255,255,0)_31%),linear-gradient(180deg,#F6F1FF_0%,#FFFFFF_58%,rgba(251,250,255,0)_100%)]"
       />
 
-      <div className="relative mx-auto w-full max-w-[1760px] px-3 pb-16 sm:px-5 lg:px-8 xl:px-10">
+      <div className="relative mx-auto w-full max-w-[1760px] px-3 pb-16 sm:px-5 lg:px-6 xl:px-10">
         <section
           ref={heroRef}
           onPointerMove={(event) => updateHeroMotion(event.clientX, event.clientY, event.pointerType)}
@@ -332,10 +332,10 @@ export default function RankingClient({
         </section>
 
         <section className="mx-auto max-w-[1500px]">
-          <section className="relative z-20 isolate overflow-visible rounded-[2rem] border border-violet-100/80 bg-white/95 sm:rounded-[2.5rem]">
+          <section className="relative z-20 isolate overflow-visible rounded-[24px] border border-violet-100/80 bg-white/95 sm:rounded-[28px] xl:rounded-[2.5rem]">
             <div className="pointer-events-none absolute inset-0 rounded-[inherit] bg-[radial-gradient(circle_at_8%_0%,rgba(167,139,250,0.07)_0%,transparent_34%),radial-gradient(circle_at_92%_100%,rgba(124,58,237,0.055)_0%,transparent_32%)]" />
 
-            <div className="relative space-y-3 px-3 py-3 sm:px-4 sm:py-4 lg:px-6 lg:py-4">
+            <div className="relative space-y-3 px-3 py-3 sm:px-4 sm:py-4 lg:px-5 lg:py-4 xl:px-6">
               <div className="relative min-w-0">
                 <Search
                   className="pointer-events-none absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400"
@@ -351,8 +351,8 @@ export default function RankingClient({
                 />
               </div>
 
-              <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-                <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+              <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:flex xl:flex-wrap">
                   {filterOptions.map((item) => {
                     const Icon = item.icon;
                     const active = item.key === filter;
@@ -362,7 +362,7 @@ export default function RankingClient({
                         type="button"
                         onClick={() => setFilter(item.key)}
                         aria-pressed={active}
-                        className={`inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-2xl border px-2 text-[11px] font-black transition-all duration-200 active:scale-[0.98] sm:w-auto sm:justify-start sm:gap-2 sm:px-4 sm:text-xs ${
+                        className={`inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-2xl border px-2 text-[11px] font-black transition-all duration-200 active:scale-[0.98] sm:w-full sm:justify-center sm:gap-2 sm:px-3 sm:text-xs xl:w-auto xl:justify-start xl:px-4 ${
                           active
                             ? "border-violet-300 bg-violet-50 text-violet-700 ring-4 ring-violet-100/60"
                             : "border-slate-200/90 bg-white text-slate-600 hover:border-violet-200 hover:bg-violet-50/45 hover:text-violet-700"
@@ -375,7 +375,7 @@ export default function RankingClient({
                   })}
                 </div>
 
-                <div className="grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap sm:gap-2 lg:justify-end">
+                <div className="grid grid-cols-3 gap-2 xl:flex xl:flex-wrap xl:justify-end">
                   {rankingModes.map((item) => {
                     const Icon = item.icon;
                     const active = item.key === mode;
@@ -385,7 +385,7 @@ export default function RankingClient({
                         type="button"
                         onClick={() => setMode(item.key)}
                         aria-pressed={active}
-                        className={`inline-flex h-10 w-full items-center justify-center gap-1 rounded-2xl border px-1.5 text-[10px] font-black leading-4 transition-all duration-200 active:scale-[0.98] sm:w-auto sm:gap-2 sm:px-4 sm:text-xs ${
+                        className={`inline-flex h-10 w-full items-center justify-center gap-1 rounded-2xl border px-1.5 text-[10px] font-black leading-4 transition-all duration-200 active:scale-[0.98] sm:w-full sm:gap-2 sm:px-2 sm:text-[11px] md:text-xs xl:w-auto xl:px-4 ${
                           active
                             ? "border-violet-700 bg-violet-700 text-white shadow-[0_10px_24px_rgba(109,40,217,0.18)]"
                             : "border-slate-200/90 bg-slate-50/70 text-slate-600 hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700"
@@ -429,7 +429,7 @@ export default function RankingClient({
             <EmptyState hasFilter={filter !== "all" || Boolean(query.trim())} />
           ) : (
             <>
-              <div className="mt-7 grid gap-4 md:grid-cols-3 md:items-stretch">
+              <div className="mt-7 grid gap-4 md:grid-cols-2 md:items-stretch xl:grid-cols-3">
                 {podium.map((item, index) => (
                   <PodiumCard
                     key={`${item.type}-${item.id}`}
@@ -547,7 +547,7 @@ function PodiumCard({
   return (
     <Link
       href={getItemHref(item)}
-      className={`group relative flex h-full min-h-[370px] flex-col overflow-hidden rounded-[22px] border bg-white p-3.5 text-right sm:min-h-[390px] sm:rounded-[24px] sm:p-4 md:min-h-[410px] lg:min-h-[430px] lg:p-5 shadow-[0_18px_55px_rgba(35,21,85,0.075)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_26px_70px_rgba(100,38,243,0.13)] ${
+      className={`group relative flex h-full min-h-[370px] flex-col overflow-hidden rounded-[22px] border bg-white p-3.5 text-right sm:min-h-[390px] sm:rounded-[24px] sm:p-4 md:min-h-[410px] xl:min-h-[430px] xl:p-5 shadow-[0_18px_55px_rgba(35,21,85,0.075)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_26px_70px_rgba(100,38,243,0.13)] ${first ? "md:col-span-2 xl:col-span-1" : ""} ${
         first ? "border-amber-200" : "border-violet-100"
       }`}
     >
@@ -606,12 +606,12 @@ function RankingRow({
   return (
     <Link
       href={getItemHref(item)}
-      className="group grid grid-cols-[40px_minmax(0,1fr)] gap-3 rounded-[18px] border border-violet-100/80 bg-white p-3 text-right shadow-[0_10px_36px_rgba(35,21,85,0.045)] transition duration-300 hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-[0_18px_48px_rgba(100,38,243,0.09)] sm:grid-cols-[48px_minmax(0,1fr)] sm:rounded-[20px] sm:p-4 lg:grid-cols-[56px_76px_minmax(0,1fr)_auto] lg:items-center"
+      className="group grid grid-cols-[40px_minmax(0,1fr)] gap-3 rounded-[18px] border border-violet-100/80 bg-white p-3 text-right shadow-[0_10px_36px_rgba(35,21,85,0.045)] transition duration-300 hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-[0_18px_48px_rgba(100,38,243,0.09)] sm:grid-cols-[48px_minmax(0,1fr)] sm:rounded-[20px] sm:p-4 xl:grid-cols-[56px_76px_minmax(0,1fr)_auto] xl:items-center
     >
-      <div className="grid h-10 w-10 place-items-center rounded-[12px] bg-[#F6F2FF] text-sm font-black text-[#6426f3] sm:h-12 sm:w-12 sm:rounded-[14px] sm:text-base lg:h-14 lg:w-14">
+      <div className="grid h-10 w-10 place-items-center rounded-[12px] bg-[#F6F2FF] text-sm font-black text-[#6426f3] sm:h-12 sm:w-12 sm:rounded-[14px] sm:text-base xl:h-14 xl:w-14">
         {fa(position)}
       </div>
-      <div className="hidden lg:block">
+      <div className="hidden xl:block">
         <ItemVisual item={item} compactVisual />
       </div>
 
@@ -632,7 +632,7 @@ function RankingRow({
         <p className="mt-2 line-clamp-1 text-xs font-medium text-slate-500 sm:text-sm">
           {item.description}
         </p>
-        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] font-bold text-slate-400 min-[390px]:text-[11px] lg:hidden">
+        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] font-bold text-slate-400 min-[390px]:text-[11px] xl:hidden">
           <span>{compact(item.views)} بازدید</span>
           <span>{compact(item.likes)} تعامل</span>
           <span className="text-[#6426f3]">
@@ -641,7 +641,7 @@ function RankingRow({
         </div>
       </div>
 
-      <div className="col-span-2 hidden items-center gap-4 lg:col-span-1 lg:flex xl:gap-5">
+      <div className="col-span-2 hidden items-center gap-4 xl:col-span-1 xl:flex xl:gap-5">
         <RowMetric icon={Eye} value={compact(item.views)} label="بازدید" />
         <RowMetric
           icon={MessageCircle}
@@ -674,7 +674,7 @@ function ItemVisual({
 }) {
   const sizeClass = compactVisual
     ? "h-[68px] w-[68px] rounded-[16px]"
-    : "h-[160px] rounded-[18px] min-[390px]:h-[175px] sm:h-[185px] sm:rounded-[20px] md:h-[170px] lg:h-[205px]";
+    : "h-[160px] rounded-[18px] min-[390px]:h-[175px] sm:h-[185px] sm:rounded-[20px] md:h-[170px] xl:h-[205px]";
 
   return (
     <div
