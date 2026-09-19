@@ -270,27 +270,29 @@ export default function RankingClient({
           ref={heroRef}
           onPointerMove={(event) => updateHeroMotion(event.clientX, event.clientY, event.pointerType)}
           onPointerLeave={resetHeroMotion}
-          className="ranking-interactive-hero relative isolate px-0 pb-8 pt-24 sm:px-3 sm:pb-10 sm:pt-28 lg:px-6 lg:pb-12 lg:pt-32 xl:pt-36"
+          className="ranking-interactive-hero relative isolate overflow-hidden px-0 pb-10 pt-[104px] sm:px-3 sm:pb-12 sm:pt-[120px] lg:px-6 lg:pb-14 lg:pt-[136px] xl:pt-[152px]"
         >
-          <div className="ranking-hero-motion-bg pointer-events-none absolute inset-0 -z-10 overflow-hidden">
-            <span className="ranking-hero-pointer-glow absolute left-1/2 top-1/2 h-[420px] w-[420px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-violet-300/20 blur-3xl" />
-            <span className="ranking-hero-float-a absolute left-[9%] top-[30%] h-5 w-5 rotate-45 rounded-[5px] bg-violet-300/70" />
-            <span className="ranking-hero-float-b absolute right-[13%] top-[24%] h-4 w-4 rounded-full bg-violet-600/55" />
-            <span className="ranking-hero-float-c absolute left-[18%] top-[18%] h-3 w-3 rotate-45 rounded-[3px] bg-amber-300/80 shadow-[0_0_20px_rgba(251,191,36,.32)]" />
-            <span className="ranking-hero-float-d absolute right-[23%] bottom-[20%] hidden h-3 w-3 rotate-45 rounded-[3px] bg-amber-200/80 sm:block" />
-            <span className="ranking-hero-float-e absolute right-[5%] top-[49%] h-5 w-5 rounded-[6px] border border-violet-300/70 bg-white/70 shadow-[0_8px_20px_rgba(124,58,237,.10)] sm:h-6 sm:w-6" />
-            <span className="ranking-hero-float-f absolute bottom-[14%] left-[27%] h-3.5 w-3.5 rounded-full bg-violet-400/40 shadow-[0_0_18px_rgba(139,92,246,.20)]" />
-            <span className="ranking-hero-float-g absolute right-[32%] top-[12%] hidden h-4 w-4 rotate-45 rounded-[4px] border border-violet-300/80 bg-white/75 sm:block" />
-            <span className="ranking-hero-float-h absolute bottom-[10%] left-[6%] hidden h-5 w-5 rounded-full border border-amber-300/60 bg-amber-100/70 shadow-[0_8px_22px_rgba(251,191,36,.12)] md:block" />
+          <div className="ranking-hero-motion-bg pointer-events-none absolute inset-x-0 bottom-0 top-[84px] z-0 overflow-hidden sm:top-[96px] lg:top-[106px] xl:top-[118px]">
+            <span className="ranking-hero-pointer-glow absolute left-1/2 top-[46%] h-[380px] w-[380px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-violet-300/18 blur-3xl sm:h-[460px] sm:w-[460px]" />
+
+            <span className="ranking-hero-float-a absolute left-[3%] top-[23%] h-4 w-4 rotate-45 rounded-[4px] bg-violet-300/80 sm:left-[6%] sm:h-5 sm:w-5" />
+            <span className="ranking-hero-float-b absolute right-[4%] top-[30%] h-3.5 w-3.5 rounded-full bg-violet-600/60 sm:right-[7%] sm:h-4 sm:w-4" />
+            <span className="ranking-hero-float-c absolute bottom-[26%] left-[6%] h-3 w-3 rotate-45 rounded-[3px] bg-amber-300/90 shadow-[0_0_20px_rgba(251,191,36,.28)] sm:left-[10%]" />
+            <span className="ranking-hero-float-d absolute bottom-[18%] right-[6%] h-3 w-3 rotate-45 rounded-[3px] bg-amber-200/90 sm:right-[12%]" />
+
+            <span className="ranking-hero-float-e absolute left-[1.5%] top-[58%] hidden h-6 w-6 rounded-[7px] border border-violet-300/70 bg-white/90 shadow-[0_10px_24px_rgba(124,58,237,.12)] sm:block lg:left-[4%]" />
+            <span className="ranking-hero-float-f absolute bottom-[8%] left-[20%] hidden h-3.5 w-3.5 rounded-full bg-violet-400/55 shadow-[0_0_18px_rgba(139,92,246,.20)] sm:block lg:left-[24%]" />
+            <span className="ranking-hero-float-g absolute right-[1.5%] top-[58%] hidden h-5 w-5 rotate-45 rounded-[5px] border border-violet-300/80 bg-white/90 shadow-[0_10px_24px_rgba(124,58,237,.10)] sm:block lg:right-[4%]" />
+            <span className="ranking-hero-float-h absolute bottom-[8%] right-[20%] hidden h-5 w-5 rounded-full border border-amber-300/65 bg-amber-100/85 shadow-[0_8px_22px_rgba(251,191,36,.14)] md:block lg:right-[24%]" />
           </div>
 
-          <div className="ranking-hero-motion-content mx-auto max-w-5xl px-1 text-center sm:px-0">
+          <div className="ranking-hero-motion-content relative z-10 mx-auto max-w-[920px] px-2 text-center sm:px-4 lg:px-0">
             <div className="relative mx-auto inline-flex items-center gap-2 overflow-hidden rounded-full border border-violet-100 bg-white/70 px-4 py-2 text-xs font-black text-violet-700 sm:text-sm">
               <Trophy className="h-4 w-4" aria-hidden="true" />
               رتبه‌بندی این هفته رواج
             </div>
 
-            <h1 className="mx-auto mt-5 max-w-4xl text-[30px] font-black leading-[1.5] tracking-[-0.04em] text-[#171421] min-[390px]:text-[33px] sm:text-[44px] sm:leading-[1.55] lg:text-[54px] xl:text-[60px]">
+            <h1 className="mx-auto mt-5 max-w-4xl text-[28px] font-black leading-[1.48] tracking-[-0.035em] text-[#171421] min-[380px]:text-[31px] sm:text-[40px] sm:leading-[1.5] md:text-[46px] lg:text-[54px] xl:text-[60px]">
               این هفته چه چیزهایی
               <span className="mx-2 inline-block text-[#6426f3]">
                 بیشتر دیده شده‌اند؟
@@ -302,7 +304,7 @@ export default function RankingClient({
               کاربران رواج بوده‌اند.
             </p>
 
-            <div className="mt-5 flex flex-wrap items-center justify-center gap-2 text-xs font-bold text-slate-500">
+            <div className="mx-auto mt-5 flex max-w-[720px] flex-wrap items-center justify-center gap-2 text-[11px] font-bold text-slate-500 sm:text-xs">
               <span className="rounded-full border border-violet-100 bg-white/80 px-3 py-2 shadow-sm">
                 {period.label}
               </span>
@@ -317,7 +319,7 @@ export default function RankingClient({
               </span>
             </div>
 
-            <div className="mx-auto mt-6 grid max-w-2xl grid-cols-3 gap-1.5 sm:mt-7 sm:gap-3">
+            <div className="mx-auto mt-6 grid max-w-[620px] grid-cols-3 gap-1.5 sm:mt-7 sm:gap-3">
               <HeroStat value={fa(productCount)} label="محصول" icon={Box} />
               <HeroStat value={fa(ideaCount)} label="نیاز" icon={Lightbulb} />
               <HeroStat
@@ -350,7 +352,7 @@ export default function RankingClient({
               </div>
 
               <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-                <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
                   {filterOptions.map((item) => {
                     const Icon = item.icon;
                     const active = item.key === filter;
@@ -360,7 +362,7 @@ export default function RankingClient({
                         type="button"
                         onClick={() => setFilter(item.key)}
                         aria-pressed={active}
-                        className={`inline-flex h-10 shrink-0 items-center gap-2 rounded-2xl border px-3.5 text-xs font-black transition-all duration-200 active:scale-[0.98] sm:px-4 ${
+                        className={`inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-2xl border px-2 text-[11px] font-black transition-all duration-200 active:scale-[0.98] sm:w-auto sm:justify-start sm:gap-2 sm:px-4 sm:text-xs ${
                           active
                             ? "border-violet-300 bg-violet-50 text-violet-700 ring-4 ring-violet-100/60"
                             : "border-slate-200/90 bg-white text-slate-600 hover:border-violet-200 hover:bg-violet-50/45 hover:text-violet-700"
@@ -373,7 +375,7 @@ export default function RankingClient({
                   })}
                 </div>
 
-                <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:justify-end">
+                <div className="grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap sm:gap-2 lg:justify-end">
                   {rankingModes.map((item) => {
                     const Icon = item.icon;
                     const active = item.key === mode;
@@ -383,7 +385,7 @@ export default function RankingClient({
                         type="button"
                         onClick={() => setMode(item.key)}
                         aria-pressed={active}
-                        className={`inline-flex h-10 shrink-0 items-center gap-2 rounded-2xl border px-3.5 text-xs font-black transition-all duration-200 active:scale-[0.98] sm:px-4 ${
+                        className={`inline-flex h-10 w-full items-center justify-center gap-1 rounded-2xl border px-1.5 text-[10px] font-black leading-4 transition-all duration-200 active:scale-[0.98] sm:w-auto sm:gap-2 sm:px-4 sm:text-xs ${
                           active
                             ? "border-violet-700 bg-violet-700 text-white shadow-[0_10px_24px_rgba(109,40,217,0.18)]"
                             : "border-slate-200/90 bg-slate-50/70 text-slate-600 hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700"
@@ -399,7 +401,7 @@ export default function RankingClient({
             </div>
           </section>
 
-          <div className="mt-9 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+          <div className="mt-8 flex flex-col gap-3 sm:mt-9 md:flex-row md:items-end md:justify-between">
             <div>
               <div className="flex items-center gap-2 text-[#6426f3]">
                 <activeMode.icon className="h-5 w-5" aria-hidden="true" />
@@ -413,7 +415,7 @@ export default function RankingClient({
               </p>
             </div>
             {degraded ? (
-              <span className="self-start rounded-full border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-700 sm:self-auto">
+              <span className="self-start rounded-full border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-bold text-amber-700 md:self-auto md:text-xs">
                 رتبه‌بندی با آخرین داده‌های در دسترس
               </span>
             ) : null}
@@ -427,7 +429,7 @@ export default function RankingClient({
             <EmptyState hasFilter={filter !== "all" || Boolean(query.trim())} />
           ) : (
             <>
-              <div className="mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:items-stretch">
+              <div className="mt-7 grid gap-4 md:grid-cols-3 md:items-stretch">
                 {podium.map((item, index) => (
                   <PodiumCard
                     key={`${item.type}-${item.id}`}
@@ -473,7 +475,7 @@ export default function RankingClient({
             </>
           )}
 
-          <section className="mt-12 overflow-hidden rounded-[26px] border border-violet-100 bg-[linear-gradient(135deg,#ffffff_0%,#faf7ff_55%,#fffaf0_100%)] p-5 shadow-[0_22px_65px_rgba(73,47,126,0.07)] sm:p-8 lg:p-9">
+          <section className="mt-10 overflow-hidden rounded-[22px] border border-violet-100 bg-[linear-gradient(135deg,#ffffff_0%,#faf7ff_55%,#fffaf0_100%)] p-4 shadow-[0_22px_65px_rgba(73,47,126,0.07)] sm:mt-12 sm:rounded-[26px] sm:p-7 lg:p-9">
             <div className="grid gap-7 lg:grid-cols-[1fr_.8fr] lg:items-center">
               <div>
                 <div className="inline-flex items-center gap-2 rounded-full bg-violet-100/70 px-3 py-1.5 text-xs font-black text-[#6426f3]">
@@ -545,7 +547,7 @@ function PodiumCard({
   return (
     <Link
       href={getItemHref(item)}
-      className={`group relative flex h-full min-h-[400px] flex-col overflow-hidden rounded-[22px] border bg-white p-3.5 text-right sm:min-h-[420px] sm:rounded-[24px] sm:p-5 lg:min-h-[430px] shadow-[0_18px_55px_rgba(35,21,85,0.075)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_26px_70px_rgba(100,38,243,0.13)] sm:p-5 ${
+      className={`group relative flex h-full min-h-[370px] flex-col overflow-hidden rounded-[22px] border bg-white p-3.5 text-right sm:min-h-[390px] sm:rounded-[24px] sm:p-4 md:min-h-[410px] lg:min-h-[430px] lg:p-5 shadow-[0_18px_55px_rgba(35,21,85,0.075)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_26px_70px_rgba(100,38,243,0.13)] ${
         first ? "border-amber-200" : "border-violet-100"
       }`}
     >
@@ -604,9 +606,9 @@ function RankingRow({
   return (
     <Link
       href={getItemHref(item)}
-      className="group grid grid-cols-[44px_minmax(0,1fr)] gap-3 rounded-[18px] border border-violet-100/80 bg-white p-3 text-right shadow-[0_10px_36px_rgba(35,21,85,0.045)] transition duration-300 hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-[0_18px_48px_rgba(100,38,243,0.09)] sm:grid-cols-[48px_minmax(0,1fr)] sm:rounded-[20px] sm:p-4 lg:grid-cols-[56px_76px_minmax(0,1fr)_auto] lg:items-center"
+      className="group grid grid-cols-[40px_minmax(0,1fr)] gap-3 rounded-[18px] border border-violet-100/80 bg-white p-3 text-right shadow-[0_10px_36px_rgba(35,21,85,0.045)] transition duration-300 hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-[0_18px_48px_rgba(100,38,243,0.09)] sm:grid-cols-[48px_minmax(0,1fr)] sm:rounded-[20px] sm:p-4 lg:grid-cols-[56px_76px_minmax(0,1fr)_auto] lg:items-center"
     >
-      <div className="grid h-12 w-12 place-items-center rounded-[14px] bg-[#F6F2FF] text-base font-black text-[#6426f3] sm:h-14 sm:w-14">
+      <div className="grid h-10 w-10 place-items-center rounded-[12px] bg-[#F6F2FF] text-sm font-black text-[#6426f3] sm:h-12 sm:w-12 sm:rounded-[14px] sm:text-base lg:h-14 lg:w-14">
         {fa(position)}
       </div>
       <div className="hidden lg:block">
@@ -672,7 +674,7 @@ function ItemVisual({
 }) {
   const sizeClass = compactVisual
     ? "h-[68px] w-[68px] rounded-[16px]"
-    : "h-[170px] rounded-[18px] min-[390px]:h-[185px] sm:h-[195px] sm:rounded-[20px] lg:h-[205px]";
+    : "h-[160px] rounded-[18px] min-[390px]:h-[175px] sm:h-[185px] sm:rounded-[20px] md:h-[170px] lg:h-[205px]";
 
   return (
     <div
