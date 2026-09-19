@@ -279,7 +279,7 @@ export default function RankingClient({
             <span className="ranking-hero-float-c absolute bottom-[26%] left-[6%] h-3 w-3 rotate-45 rounded-[3px] bg-amber-300/90 shadow-[0_0_20px_rgba(251,191,36,.28)] sm:left-[10%]" />
             <span className="ranking-hero-float-d absolute bottom-[18%] right-[6%] h-3 w-3 rotate-45 rounded-[3px] bg-amber-200/90 sm:right-[12%]" />
 
-            <span className="ranking-hero-float-e absolute left-[1.5%] top-[58%] hidden h-6 w-6 rounded-[7px] border border-violet-300/70 bg-white/90 shadow-[0_10px_24px_rgba(124,58,237,.12)] sm:block lg:left-[4%]" />
+            <span className="ranking-hero-float-e absolute left-[5%] top-[58%] hidden h-6 w-6 rounded-[7px] border border-violet-300/70 bg-white/90 shadow-[0_10px_24px_rgba(124,58,237,.12)] sm:left-[8%] sm:block lg:left-[7%] xl:left-[6%]" />
             <span className="ranking-hero-float-f absolute bottom-[8%] left-[20%] hidden h-3.5 w-3.5 rounded-full bg-violet-400/55 shadow-[0_0_18px_rgba(139,92,246,.20)] sm:block lg:left-[24%]" />
             <span className="ranking-hero-float-g absolute right-[1.5%] top-[58%] hidden h-5 w-5 rotate-45 rounded-[5px] border border-violet-300/80 bg-white/90 shadow-[0_10px_24px_rgba(124,58,237,.10)] sm:block lg:right-[4%]" />
             <span className="ranking-hero-float-h absolute bottom-[8%] right-[20%] hidden h-5 w-5 rounded-full border border-amber-300/65 bg-amber-100/85 shadow-[0_8px_22px_rgba(251,191,36,.14)] md:block lg:right-[24%]" />
