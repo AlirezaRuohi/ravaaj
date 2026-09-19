@@ -606,7 +606,7 @@ function RankingRow({
   return (
     <Link
       href={getItemHref(item)}
-      className="group grid grid-cols-[40px_minmax(0,1fr)] gap-3 rounded-[18px] border border-violet-100/80 bg-white p-3 text-right shadow-[0_10px_36px_rgba(35,21,85,0.045)] transition duration-300 hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-[0_18px_48px_rgba(100,38,243,0.09)] sm:grid-cols-[48px_minmax(0,1fr)] sm:rounded-[20px] sm:p-4 xl:grid-cols-[56px_76px_minmax(0,1fr)_auto] xl:items-center
+      className="group grid grid-cols-[40px_minmax(0,1fr)] gap-3 rounded-[18px] border border-violet-100/80 bg-white p-3 text-right shadow-[0_10px_36px_rgba(35,21,85,0.045)] transition duration-300 hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-[0_18px_48px_rgba(100,38,243,0.09)] sm:grid-cols-[48px_minmax(0,1fr)] sm:rounded-[20px] sm:p-4 xl:grid-cols-[56px_76px_minmax(0,1fr)_auto] xl:items-center"
     >
       <div className="grid h-10 w-10 place-items-center rounded-[12px] bg-[#F6F2FF] text-sm font-black text-[#6426f3] sm:h-12 sm:w-12 sm:rounded-[14px] sm:text-base xl:h-14 xl:w-14">
         {fa(position)}
