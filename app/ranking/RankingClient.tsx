@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { LucideIcon } from "lucide-react";
 import {
   ArrowLeft,
@@ -13,7 +13,6 @@ import {
   MessageCircle,
   Search,
   ShieldCheck,
-  Sparkles,
   Target,
   TrendingUp,
   Trophy,
@@ -167,6 +166,70 @@ export default function RankingClient({
   const [filter, setFilter] = useState<FilterType>("all");
   const [mode, setMode] = useState<RankingMode>("score");
   const [query, setQuery] = useState("");
+  const heroRef = useRef<HTMLElement | null>(null);
+  const heroFrameRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (heroFrameRef.current !== null) {
+        cancelAnimationFrame(heroFrameRef.current);
+      }
+    };
+  }, []);
+
+  function updateHeroMotion(clientX: number, clientY: number, pointerType: string) {
+    if (pointerType === "touch") return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    if (heroFrameRef.current !== null) {
+      cancelAnimationFrame(heroFrameRef.current);
+    }
+
+    heroFrameRef.current = requestAnimationFrame(() => {
+      const hero = heroRef.current;
+      if (!hero) return;
+
+      const rect = hero.getBoundingClientRect();
+      const x = Math.max(-1, Math.min(1, ((clientX - rect.left) / rect.width - 0.5) * 2));
+      const y = Math.max(-1, Math.min(1, ((clientY - rect.top) / rect.height - 0.5) * 2));
+
+      hero.style.setProperty("--hero-content-x", `${x * 5}px`);
+      hero.style.setProperty("--hero-content-y", `${y * 4}px`);
+      hero.style.setProperty("--hero-bg-x", `${x * -16}px`);
+      hero.style.setProperty("--hero-bg-y", `${y * -12}px`);
+      hero.style.setProperty("--hero-float-x", `${x * 12}px`);
+      hero.style.setProperty("--hero-float-y", `${y * 10}px`);
+      hero.style.setProperty("--hero-float-x-reverse", `${x * -10}px`);
+      hero.style.setProperty("--hero-float-y-reverse", `${y * -8}px`);
+      hero.style.setProperty("--hero-glow-x", `${x * 72}px`);
+      hero.style.setProperty("--hero-glow-y", `${y * 44}px`);
+      hero.style.setProperty("--hero-rotate-x", `${y * -1.25}deg`);
+      hero.style.setProperty("--hero-rotate-y", `${x * 1.6}deg`);
+    });
+  }
+
+  function resetHeroMotion() {
+    if (heroFrameRef.current !== null) {
+      cancelAnimationFrame(heroFrameRef.current);
+      heroFrameRef.current = null;
+    }
+
+    const hero = heroRef.current;
+    if (!hero) return;
+
+    hero.style.setProperty("--hero-content-x", "0px");
+    hero.style.setProperty("--hero-content-y", "0px");
+    hero.style.setProperty("--hero-bg-x", "0px");
+    hero.style.setProperty("--hero-bg-y", "0px");
+    hero.style.setProperty("--hero-float-x", "0px");
+    hero.style.setProperty("--hero-float-y", "0px");
+    hero.style.setProperty("--hero-float-x-reverse", "0px");
+    hero.style.setProperty("--hero-float-y-reverse", "0px");
+    hero.style.setProperty("--hero-glow-x", "0px");
+    hero.style.setProperty("--hero-glow-y", "0px");
+    hero.style.setProperty("--hero-rotate-x", "0deg");
+    hero.style.setProperty("--hero-rotate-y", "0deg");
+  }
 
   const visibleItems = useMemo(() => {
     const normalizedQuery = query.trim().toLocaleLowerCase("fa-IR");
@@ -204,17 +267,23 @@ export default function RankingClient({
       />
 
       <div className="relative mx-auto w-full max-w-[1760px] px-3 pb-16 sm:px-5 lg:px-8 xl:px-10">
-        <section className="relative isolate px-0 pb-8 pt-24 sm:px-3 sm:pb-10 sm:pt-28 lg:px-6 lg:pb-12 lg:pt-32 xl:pt-36">
-          <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
-            <span className="absolute left-[9%] top-[30%] h-5 w-5 rotate-45 rounded-[5px] bg-violet-300/70" />
-            <span className="absolute right-[13%] top-[24%] h-4 w-4 rounded-full bg-violet-600/55" />
-            <span className="absolute left-[18%] top-[18%] h-3 w-3 rotate-45 rounded-[3px] bg-amber-300/80 shadow-[0_0_20px_rgba(251,191,36,.32)]" />
-            <span className="absolute right-[23%] bottom-[20%] hidden h-3 w-3 rotate-45 rounded-[3px] bg-amber-200/80 sm:block" />
+        <section
+          ref={heroRef}
+          onPointerMove={(event) => updateHeroMotion(event.clientX, event.clientY, event.pointerType)}
+          onPointerLeave={resetHeroMotion}
+          className="ranking-interactive-hero relative isolate px-0 pb-8 pt-24 sm:px-3 sm:pb-10 sm:pt-28 lg:px-6 lg:pb-12 lg:pt-32 xl:pt-36"
+        >
+          <div className="ranking-hero-motion-bg pointer-events-none absolute inset-0 -z-10 overflow-hidden">
+            <span className="ranking-hero-pointer-glow absolute left-1/2 top-1/2 h-[420px] w-[420px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-violet-300/20 blur-3xl" />
+            <span className="ranking-hero-float-a absolute left-[9%] top-[30%] h-5 w-5 rotate-45 rounded-[5px] bg-violet-300/70" />
+            <span className="ranking-hero-float-b absolute right-[13%] top-[24%] h-4 w-4 rounded-full bg-violet-600/55" />
+            <span className="ranking-hero-float-c absolute left-[18%] top-[18%] h-3 w-3 rotate-45 rounded-[3px] bg-amber-300/80 shadow-[0_0_20px_rgba(251,191,36,.32)]" />
+            <span className="ranking-hero-float-d absolute right-[23%] bottom-[20%] hidden h-3 w-3 rotate-45 rounded-[3px] bg-amber-200/80 sm:block" />
           </div>
 
-          <div className="mx-auto max-w-5xl text-center">
+          <div className="ranking-hero-motion-content mx-auto max-w-5xl text-center">
             <div className="relative mx-auto inline-flex items-center gap-2 overflow-hidden rounded-full border border-violet-100 bg-white/70 px-4 py-2 text-xs font-black text-violet-700 sm:text-sm">
-              <Sparkles className="h-4 w-4" aria-hidden="true" />
+              <Trophy className="h-4 w-4" aria-hidden="true" />
               رتبه‌بندی این هفته رواج
             </div>
 
