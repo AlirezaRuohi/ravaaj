@@ -3,6 +3,7 @@ import RankingHistory from "./RankingHistory";
 import { dbGetWeeklyDiscoverySnapshot } from "@/lib/data/weekly";
 import { getCurrentWeeklyPeriod } from "@/lib/data/weekly-period";
 import { getRankingHistoryWeeks } from "@/lib/data/ranking-history";
+import { dbListProducts } from "@/lib/data/products";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -11,6 +12,7 @@ export const runtime = "nodejs";
 // the page useful there by reading the same public weekly feed from production
 // only when the local snapshot is unavailable. Production still prefers the DB.
 const PRODUCTION_WEEKLY_API = "https://rawag.ir/api/weekly-discovery";
+const PRODUCTION_PRODUCTS_API = "https://rawag.ir/api/products?page=1&pageSize=12&sort=popular";
 
 type WeeklyApiResponse = {
   status?: string;
@@ -21,27 +23,105 @@ type WeeklyApiResponse = {
   };
 };
 
+type PublicProductFallback = {
+  name?: string;
+  slug?: string;
+  tagline?: string;
+  description?: string;
+  cover?: string;
+  supportCount?: number;
+  voteCount?: number;
+  discussionCount?: number;
+  rank?: number;
+  growthScore?: number;
+  growthPercent?: number;
+};
+
+type ProductsApiResponse = {
+  products?: PublicProductFallback[];
+};
+
+function mapProductsToRanking(products: PublicProductFallback[]): RankingItem[] {
+  return products
+    .filter((product) => Boolean(product.name?.trim() && product.slug?.trim()))
+    .map((product, index) => ({
+      id: index + 1,
+      type: "product" as const,
+      title: product.name!.trim(),
+      creator: "محصول رواج",
+      description: product.tagline?.trim() || product.description?.trim() || "محصول ثبت‌شده در رواج",
+      likes: Math.max(0, Number(product.supportCount || 0) + Number(product.voteCount || 0)),
+      views: 0,
+      comments: Math.max(0, Number(product.discussionCount || 0)),
+      buyIntent: Math.max(0, Number(product.supportCount || 0)),
+      growth: Number.isFinite(Number(product.growthPercent)) ? Number(product.growthPercent) : 0,
+      score: Math.max(0, Math.round(Number(product.growthScore || 0))),
+      emoji: "",
+      image: product.cover?.trim() || "",
+      imageTone: "from-violet-100 via-fuchsia-50 to-emerald-50",
+      href: `/products/${product.slug!.trim()}`,
+    }));
+}
+
+async function loadLocalPopularProducts() {
+  if (!process.env.DATABASE_URL) return [] as RankingItem[];
+  try {
+    const products = await dbListProducts({ page: 1, pageSize: 12, sort: "popular" });
+    return mapProductsToRanking(products);
+  } catch (error) {
+    console.error("[ranking:page] popular product fallback failed", error);
+    return [] as RankingItem[];
+  }
+}
+
+async function loadProductionPopularProducts() {
+  try {
+    const response = await fetch(PRODUCTION_PRODUCTS_API, {
+      cache: "no-store",
+      headers: { Accept: "application/json" },
+    });
+    if (!response.ok) return [] as RankingItem[];
+    const payload = (await response.json()) as ProductsApiResponse;
+    return mapProductsToRanking(Array.isArray(payload.products) ? payload.products : []);
+  } catch (error) {
+    console.error("[ranking:page] production product fallback failed", error);
+    return [] as RankingItem[];
+  }
+}
+
 async function loadProductionFallback() {
   try {
     const response = await fetch(PRODUCTION_WEEKLY_API, {
       cache: "no-store",
       headers: { Accept: "application/json" },
     });
-    if (!response.ok) return null;
-    const payload = (await response.json()) as WeeklyApiResponse;
-    const items = Array.isArray(payload.items) ? payload.items : [];
-    if (!items.length) return null;
-    return {
-      items,
-      period: {
-        label: payload.period?.label || "این هفته",
-        dateRange: payload.period?.dateRange || "",
-      },
-    };
+    if (response.ok) {
+      const payload = (await response.json()) as WeeklyApiResponse;
+      const items = Array.isArray(payload.items) ? payload.items : [];
+      if (items.length) {
+        return {
+          items,
+          period: {
+            label: payload.period?.label || "این هفته",
+            dateRange: payload.period?.dateRange || "",
+          },
+        };
+      }
+    }
   } catch (error) {
     console.error("[ranking:page] production weekly fallback failed", error);
-    return null;
   }
+
+  const popularItems = await loadProductionPopularProducts();
+  if (!popularItems.length) return null;
+  const period = getCurrentWeeklyPeriod();
+  return {
+    items: popularItems,
+    period: {
+      label: period.label,
+      dateRange: period.dateRange,
+    },
+  };
 }
 
 async function loadRankingData() {
@@ -58,6 +138,22 @@ async function loadRankingData() {
             dateRange: currentPeriod.dateRange,
           },
           degraded: snapshot.failedSources.length > 0,
+          loadError: "",
+        };
+      }
+
+      // A new weekly window can legitimately start with no activity yet. In that
+      // case keep the ranking page populated with real public Rawag products
+      // instead of rendering an empty screen until the first weekly event lands.
+      const popularItems = await loadLocalPopularProducts();
+      if (popularItems.length) {
+        return {
+          items: popularItems,
+          period: {
+            label: currentPeriod.label,
+            dateRange: currentPeriod.dateRange,
+          },
+          degraded: true,
           loadError: "",
         };
       }
@@ -88,10 +184,11 @@ async function loadRankingData() {
 }
 
 export default async function RankingPage() {
-  const [ranking, initialHistory] = await Promise.all([
-    loadRankingData(),
-    getRankingHistoryWeeks(1, 5),
-  ]);
+  const ranking = await loadRankingData();
+  const initialHistory = await getRankingHistoryWeeks(1, 5).catch((error) => {
+    console.error("[ranking:page] history preload failed", error);
+    return [];
+  });
 
   return (
     <>
