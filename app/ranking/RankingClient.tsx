@@ -519,12 +519,12 @@ function HeroStat({
   icon: LucideIcon;
 }) {
   return (
-    <div className="rounded-[16px] border border-white/90 bg-white/80 px-3 py-3 text-center shadow-[0_12px_32px_rgba(49,31,94,0.06)] backdrop-blur-xl">
+    <div className="rounded-[14px] border border-white/90 bg-white/85 px-1.5 py-2.5 text-center shadow-[0_12px_32px_rgba(49,31,94,0.06)] backdrop-blur-xl sm:rounded-[16px] sm:px-3 sm:py-3">
       <div className="mx-auto flex items-center justify-center gap-1.5 text-[#6426f3]">
-        <Icon className="h-4 w-4" aria-hidden="true" />
-        <span className="text-lg font-black">{value}</span>
+        <Icon className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
+        <span className="text-base font-black sm:text-lg">{value}</span>
       </div>
-      <div className="mt-1 text-[10px] font-bold text-slate-500 sm:text-xs">
+      <div className="mt-1 text-[9px] font-bold text-slate-500 min-[380px]:text-[10px] sm:text-xs">
         {label}
       </div>
     </div>
