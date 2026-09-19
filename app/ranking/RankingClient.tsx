@@ -12,7 +12,6 @@ import {
   Megaphone,
   MessageCircle,
   Search,
-  ShieldCheck,
   Target,
   TrendingUp,
   Trophy,
@@ -279,22 +278,26 @@ export default function RankingClient({
             <span className="ranking-hero-float-b absolute right-[13%] top-[24%] h-4 w-4 rounded-full bg-violet-600/55" />
             <span className="ranking-hero-float-c absolute left-[18%] top-[18%] h-3 w-3 rotate-45 rounded-[3px] bg-amber-300/80 shadow-[0_0_20px_rgba(251,191,36,.32)]" />
             <span className="ranking-hero-float-d absolute right-[23%] bottom-[20%] hidden h-3 w-3 rotate-45 rounded-[3px] bg-amber-200/80 sm:block" />
+            <span className="ranking-hero-float-e absolute right-[5%] top-[49%] h-5 w-5 rounded-[6px] border border-violet-300/70 bg-white/70 shadow-[0_8px_20px_rgba(124,58,237,.10)] sm:h-6 sm:w-6" />
+            <span className="ranking-hero-float-f absolute bottom-[14%] left-[27%] h-3.5 w-3.5 rounded-full bg-violet-400/40 shadow-[0_0_18px_rgba(139,92,246,.20)]" />
+            <span className="ranking-hero-float-g absolute right-[32%] top-[12%] hidden h-4 w-4 rotate-45 rounded-[4px] border border-violet-300/80 bg-white/75 sm:block" />
+            <span className="ranking-hero-float-h absolute bottom-[10%] left-[6%] hidden h-5 w-5 rounded-full border border-amber-300/60 bg-amber-100/70 shadow-[0_8px_22px_rgba(251,191,36,.12)] md:block" />
           </div>
 
-          <div className="ranking-hero-motion-content mx-auto max-w-5xl text-center">
+          <div className="ranking-hero-motion-content mx-auto max-w-5xl px-1 text-center sm:px-0">
             <div className="relative mx-auto inline-flex items-center gap-2 overflow-hidden rounded-full border border-violet-100 bg-white/70 px-4 py-2 text-xs font-black text-violet-700 sm:text-sm">
               <Trophy className="h-4 w-4" aria-hidden="true" />
               رتبه‌بندی این هفته رواج
             </div>
 
-            <h1 className="mx-auto mt-5 max-w-4xl text-[34px] font-black leading-[1.55] tracking-[-0.045em] text-[#171421] sm:text-[44px] lg:text-[54px] xl:text-[60px]">
+            <h1 className="mx-auto mt-5 max-w-4xl text-[30px] font-black leading-[1.5] tracking-[-0.04em] text-[#171421] min-[390px]:text-[33px] sm:text-[44px] sm:leading-[1.55] lg:text-[54px] xl:text-[60px]">
               این هفته چه چیزهایی
               <span className="mx-2 inline-block text-[#6426f3]">
                 بیشتر دیده شده‌اند؟
               </span>
             </h1>
 
-            <p className="mx-auto mt-5 max-w-3xl text-[14px] font-medium leading-8 text-slate-600 sm:text-[16px] sm:leading-9">
+            <p className="mx-auto mt-4 max-w-3xl px-2 text-[13px] font-medium leading-7 text-slate-600 min-[390px]:text-[14px] sm:mt-5 sm:px-0 sm:text-[16px] sm:leading-9">
               محصول‌ها، نیازها و همراهی‌هایی که این هفته بیشتر مورد توجه
               کاربران رواج بوده‌اند.
             </p>
@@ -309,12 +312,12 @@ export default function RankingClient({
                 </span>
               ) : null}
               <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-100 bg-emerald-50 px-3 py-2 text-emerald-700">
-                <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                داده واقعی رواج
+                <Users className="h-3.5 w-3.5" aria-hidden="true" />
+                بر پایه فعالیت کاربران
               </span>
             </div>
 
-            <div className="mx-auto mt-7 grid max-w-2xl grid-cols-3 gap-2 sm:gap-3">
+            <div className="mx-auto mt-6 grid max-w-2xl grid-cols-3 gap-1.5 sm:mt-7 sm:gap-3">
               <HeroStat value={fa(productCount)} label="محصول" icon={Box} />
               <HeroStat value={fa(ideaCount)} label="نیاز" icon={Lightbulb} />
               <HeroStat
@@ -411,7 +414,7 @@ export default function RankingClient({
             </div>
             {degraded ? (
               <span className="self-start rounded-full border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-700 sm:self-auto">
-                داده‌ها از مسیر پشتیبان نمایش داده می‌شوند
+                رتبه‌بندی با آخرین داده‌های در دسترس
               </span>
             ) : null}
           </div>
@@ -424,7 +427,7 @@ export default function RankingClient({
             <EmptyState hasFilter={filter !== "all" || Boolean(query.trim())} />
           ) : (
             <>
-              <div className="mt-7 grid gap-4 md:grid-cols-3 md:items-stretch">
+              <div className="mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:items-stretch">
                 {podium.map((item, index) => (
                   <PodiumCard
                     key={`${item.type}-${item.id}`}
@@ -542,7 +545,7 @@ function PodiumCard({
   return (
     <Link
       href={getItemHref(item)}
-      className={`group relative flex h-full min-h-[430px] flex-col overflow-hidden rounded-[24px] border bg-white p-4 text-right shadow-[0_18px_55px_rgba(35,21,85,0.075)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_26px_70px_rgba(100,38,243,0.13)] sm:p-5 ${
+      className={`group relative flex h-full min-h-[400px] flex-col overflow-hidden rounded-[22px] border bg-white p-3.5 text-right sm:min-h-[420px] sm:rounded-[24px] sm:p-5 lg:min-h-[430px] shadow-[0_18px_55px_rgba(35,21,85,0.075)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_26px_70px_rgba(100,38,243,0.13)] sm:p-5 ${
         first ? "border-amber-200" : "border-violet-100"
       }`}
     >
@@ -601,12 +604,12 @@ function RankingRow({
   return (
     <Link
       href={getItemHref(item)}
-      className="group grid grid-cols-[48px_1fr] gap-3 rounded-[20px] border border-violet-100/80 bg-white p-3 text-right shadow-[0_10px_36px_rgba(35,21,85,0.045)] transition duration-300 hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-[0_18px_48px_rgba(100,38,243,0.09)] sm:grid-cols-[56px_76px_minmax(0,1fr)_auto] sm:items-center sm:p-4"
+      className="group grid grid-cols-[44px_minmax(0,1fr)] gap-3 rounded-[18px] border border-violet-100/80 bg-white p-3 text-right shadow-[0_10px_36px_rgba(35,21,85,0.045)] transition duration-300 hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-[0_18px_48px_rgba(100,38,243,0.09)] sm:grid-cols-[48px_minmax(0,1fr)] sm:rounded-[20px] sm:p-4 lg:grid-cols-[56px_76px_minmax(0,1fr)_auto] lg:items-center"
     >
       <div className="grid h-12 w-12 place-items-center rounded-[14px] bg-[#F6F2FF] text-base font-black text-[#6426f3] sm:h-14 sm:w-14">
         {fa(position)}
       </div>
-      <div className="hidden sm:block">
+      <div className="hidden lg:block">
         <ItemVisual item={item} compactVisual />
       </div>
 
@@ -627,7 +630,7 @@ function RankingRow({
         <p className="mt-2 line-clamp-1 text-xs font-medium text-slate-500 sm:text-sm">
           {item.description}
         </p>
-        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-bold text-slate-400 sm:hidden">
+        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] font-bold text-slate-400 min-[390px]:text-[11px] lg:hidden">
           <span>{compact(item.views)} بازدید</span>
           <span>{compact(item.likes)} تعامل</span>
           <span className="text-[#6426f3]">
@@ -636,7 +639,7 @@ function RankingRow({
         </div>
       </div>
 
-      <div className="col-span-2 hidden items-center gap-5 sm:col-span-1 sm:flex">
+      <div className="col-span-2 hidden items-center gap-4 lg:col-span-1 lg:flex xl:gap-5">
         <RowMetric icon={Eye} value={compact(item.views)} label="بازدید" />
         <RowMetric
           icon={MessageCircle}
@@ -669,7 +672,7 @@ function ItemVisual({
 }) {
   const sizeClass = compactVisual
     ? "h-[68px] w-[68px] rounded-[16px]"
-    : "h-[190px] rounded-[20px] sm:h-[205px]";
+    : "h-[170px] rounded-[18px] min-[390px]:h-[185px] sm:h-[195px] sm:rounded-[20px] lg:h-[205px]";
 
   return (
     <div
@@ -680,11 +683,11 @@ function ItemVisual({
           src={item.image}
           alt={item.title}
           loading="lazy"
-          className="h-full w-full object-contain p-3 transition duration-500 group-hover:scale-[1.03]"
+          className="h-full w-full object-cover p-0 transition duration-500 group-hover:scale-[1.03]"
         />
       ) : (
-        <div className="grid h-full w-full place-items-center text-4xl">
-          {item.emoji || "✨"}
+        <div className="grid h-full w-full place-items-center bg-violet-50 text-3xl font-black text-violet-600">
+          {item.title.slice(0, 1)}
         </div>
       )}
     </div>
