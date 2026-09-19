@@ -289,23 +289,49 @@ export default function RankingLayout({ children }: Readonly<{ children: ReactNo
           }
         }
 
-        @media (max-width: 639px) {
+        @media (max-width: 1023px) {
           .ranking-interactive-hero {
             perspective: none;
           }
 
           .ranking-hero-motion-content {
-            transform: translate3d(var(--hero-content-x), var(--hero-content-y), 0);
+            transform: none !important;
+            transition: none !important;
           }
 
           .ranking-hero-motion-bg {
-            scale: 1.01;
+            transform: none !important;
+            transition: none !important;
+          }
+        }
+
+        @media (max-width: 639px) {
+          .ranking-hero-pointer-glow {
+            width: 280px;
+            height: 280px;
+            opacity: .14;
           }
 
+          .ranking-hero-float-a,
+          .ranking-hero-float-b,
+          .ranking-hero-float-c,
+          .ranking-hero-float-d {
+            opacity: .82;
+          }
+        }
+
+        @media (min-width: 640px) and (max-width: 1023px) {
           .ranking-hero-pointer-glow {
-            width: 300px;
-            height: 300px;
+            width: 360px;
+            height: 360px;
             opacity: .16;
+          }
+
+          .ranking-hero-float-e,
+          .ranking-hero-float-f,
+          .ranking-hero-float-g,
+          .ranking-hero-float-h {
+            opacity: .78;
           }
         }
 
