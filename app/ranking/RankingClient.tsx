@@ -12,7 +12,6 @@ import {
   Megaphone,
   MessageCircle,
   Search,
-  Target,
   TrendingUp,
   Trophy,
   Users,
@@ -318,7 +317,10 @@ export default function RankingClient({
                 className="group inline-flex items-center gap-1.5 rounded-full border border-violet-200 bg-white px-3 py-2 text-violet-700 shadow-sm transition hover:border-violet-300 hover:bg-violet-50"
                 aria-label="نحوه محاسبه امتیاز رواج"
               >
-                <Trophy className="h-3.5 w-3.5" aria-hidden="true" />
+                <Trophy
+                  className="h-3.5 w-3.5 transition-transform duration-200 ease-out group-hover:-rotate-12 group-hover:scale-105"
+                  aria-hidden="true"
+                />
                 نحوه محاسبه امتیاز
                 <ArrowLeft className="h-3.5 w-3.5 transition-transform duration-300 group-hover:-translate-x-0.5" aria-hidden="true" />
               </Link>
@@ -367,13 +369,16 @@ export default function RankingClient({
                         type="button"
                         onClick={() => setFilter(item.key)}
                         aria-pressed={active}
-                        className={`inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-2xl border px-2 text-[11px] font-black transition-all duration-200 active:scale-[0.98] sm:w-full sm:justify-center sm:gap-2 sm:px-3 sm:text-xs xl:w-auto xl:justify-start xl:px-4 ${
+                        className={`group inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-2xl border px-2 text-[11px] font-black transition-all duration-200 active:scale-[0.98] sm:w-full sm:justify-center sm:gap-2 sm:px-3 sm:text-xs xl:w-auto xl:justify-start xl:px-4 ${
                           active
                             ? "border-violet-300 bg-violet-50 text-violet-700 ring-4 ring-violet-100/60"
                             : "border-slate-200/90 bg-white text-slate-600 hover:border-violet-200 hover:bg-violet-50/45 hover:text-violet-700"
                         }`}
                       >
-                        <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                        <Icon
+                          className="h-3.5 w-3.5 transition-transform duration-200 ease-out group-hover:-rotate-12"
+                          aria-hidden="true"
+                        />
                         {item.label}
                       </button>
                     );
@@ -480,34 +485,6 @@ export default function RankingClient({
             </>
           )}
 
-          <section className="mt-10 overflow-hidden rounded-[22px] border border-violet-100 bg-[linear-gradient(135deg,#ffffff_0%,#faf7ff_55%,#fffaf0_100%)] p-4 shadow-[0_22px_65px_rgba(73,47,126,0.07)] sm:mt-12 sm:rounded-[26px] sm:p-7 lg:p-9">
-            <div className="grid gap-7 lg:grid-cols-[1fr_.8fr] lg:items-center">
-              <div>
-                <div className="inline-flex items-center gap-2 rounded-full bg-violet-100/70 px-3 py-1.5 text-xs font-black text-[#6426f3]">
-                  <Target className="h-4 w-4" aria-hidden="true" />
-                  رتبه‌بندی چطور کار می‌کند؟
-                </div>
-                <h2 className="mt-4 text-[24px] font-black tracking-[-0.03em] text-[#171421] sm:text-[30px]">
-                  فقط تعداد بازدید مهم نیست
-                </h2>
-                <p className="mt-3 max-w-3xl text-sm font-medium leading-8 text-slate-600 sm:text-base">
-                  رتبه هر مورد با توجه به میزان دیده‌شدن، واکنش کاربران،
-                  گفت‌وگوها و رشد آن در طول هفته تغییر می‌کند.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <Signal icon={Eye} title="بازدید" text="چند بار دیده شده" />
-                <Signal icon={Users} title="تعامل" text="واکنش کاربران" />
-                <Signal
-                  icon={MessageCircle}
-                  title="گفت‌وگو"
-                  text="نظرها و مشارکت‌ها"
-                />
-                <Signal icon={TrendingUp} title="رشد" text="رشد در همین هفته" />
-              </div>
-            </div>
-          </section>
         </section>
       </div>
     </div>
@@ -765,28 +742,6 @@ function RowMetric({
         {value}
       </div>
       <div className="mt-1 text-[10px] font-bold text-slate-400">{label}</div>
-    </div>
-  );
-}
-
-function Signal({
-  icon: Icon,
-  title,
-  text,
-}: {
-  icon: LucideIcon;
-  title: string;
-  text: string;
-}) {
-  return (
-    <div className="rounded-[18px] border border-violet-100 bg-white/90 p-4 shadow-[0_10px_30px_rgba(49,31,94,0.045)]">
-      <div className="grid h-9 w-9 place-items-center rounded-xl bg-violet-50 text-[#6426f3]">
-        <Icon className="h-4 w-4" aria-hidden="true" />
-      </div>
-      <div className="mt-3 text-sm font-black text-[#171421]">{title}</div>
-      <div className="mt-1 text-[11px] font-bold leading-6 text-slate-400">
-        {text}
-      </div>
     </div>
   );
 }
