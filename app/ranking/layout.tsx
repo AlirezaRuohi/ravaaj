@@ -148,6 +148,39 @@ export default function RankingLayout({ children }: Readonly<{ children: ReactNo
           border-radius: 9999px !important;
         }
 
+        @keyframes rankingFloatA {
+          0%, 100% { translate: 0 0; }
+          24% { translate: 22px -18px; }
+          52% { translate: -10px -30px; }
+          76% { translate: -20px 12px; }
+        }
+
+        @keyframes rankingFloatB {
+          0%, 100% { translate: 0 0; }
+          28% { translate: -24px 14px; }
+          56% { translate: 12px 28px; }
+          82% { translate: 18px -12px; }
+        }
+
+        @keyframes rankingFloatC {
+          0%, 100% { translate: 0 0; }
+          30% { translate: 16px 18px; }
+          58% { translate: 30px -10px; }
+          80% { translate: -12px -22px; }
+        }
+
+        @keyframes rankingFloatD {
+          0%, 100% { translate: 0 0; }
+          22% { translate: -18px -16px; }
+          50% { translate: -30px 10px; }
+          78% { translate: 14px 20px; }
+        }
+
+        @keyframes rankingGlowBreath {
+          0%, 100% { opacity: .16; scale: .92; }
+          50% { opacity: .28; scale: 1.08; }
+        }
+
         .ranking-interactive-hero {
           --hero-content-x: 0px;
           --hero-content-y: 0px;
@@ -208,6 +241,28 @@ export default function RankingLayout({ children }: Readonly<{ children: ReactNo
           will-change: transform;
         }
 
+        @media (prefers-reduced-motion: no-preference) {
+          .ranking-hero-float-a {
+            animation: rankingFloatA 8.5s ease-in-out infinite;
+          }
+
+          .ranking-hero-float-b {
+            animation: rankingFloatB 10.5s ease-in-out -1.5s infinite;
+          }
+
+          .ranking-hero-float-c {
+            animation: rankingFloatC 9.25s ease-in-out -3s infinite;
+          }
+
+          .ranking-hero-float-d {
+            animation: rankingFloatD 11.5s ease-in-out -2s infinite;
+          }
+
+          .ranking-hero-pointer-glow {
+            animation: rankingGlowBreath 6.5s ease-in-out infinite;
+          }
+        }
+
         @media (hover: hover) and (pointer: fine) {
           .ranking-interactive-hero:hover .ranking-hero-motion-content {
             filter: saturate(1.015);
@@ -247,6 +302,9 @@ export default function RankingLayout({ children }: Readonly<{ children: ReactNo
           .ranking-hero-float-c,
           .ranking-hero-float-d {
             transform: none !important;
+            animation: none !important;
+            translate: none !important;
+            scale: none !important;
           }
         }
       `}</style>
