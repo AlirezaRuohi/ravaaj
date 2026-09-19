@@ -547,11 +547,17 @@ function PodiumCard({
   return (
     <Link
       href={getItemHref(item)}
-      className={`group relative flex h-full min-h-[370px] flex-col overflow-hidden rounded-[22px] border bg-white p-3.5 text-right sm:min-h-[390px] sm:rounded-[24px] sm:p-4 md:min-h-[410px] xl:min-h-[430px] xl:p-5 shadow-[0_18px_55px_rgba(35,21,85,0.075)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_26px_70px_rgba(100,38,243,0.13)] ${first ? "md:col-span-2 xl:col-span-1" : ""} ${
-        first ? "border-amber-200" : "border-violet-100"
-      }`}
+      className={`group relative h-full overflow-hidden rounded-[22px] border bg-white p-3.5 text-right shadow-[0_18px_55px_rgba(35,21,85,0.075)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_26px_70px_rgba(100,38,243,0.13)] sm:rounded-[24px] sm:p-4 ${
+        first
+          ? "flex min-h-[370px] flex-col md:col-span-2 md:grid md:min-h-[320px] md:grid-cols-[minmax(0,1.12fr)_minmax(280px,.88fr)] md:grid-rows-[auto_auto_auto_1fr_auto] md:gap-x-5 lg:min-h-[330px] xl:col-span-1 xl:flex xl:min-h-[430px] xl:flex-col xl:p-5"
+          : "flex min-h-[370px] flex-col sm:min-h-[390px] md:min-h-[410px] xl:min-h-[430px] xl:p-5"
+      } ${first ? "border-amber-200" : "border-violet-100"}`}
     >
-      <div className="flex items-center justify-between gap-3">
+      <div
+        className={`flex items-center justify-between gap-3 ${
+          first ? "md:col-start-2 md:row-start-1 xl:col-auto xl:row-auto" : ""
+        }`}
+      >
         <span
           className={`inline-flex items-center rounded-full border px-3 py-1.5 text-xs font-black ${meta.badge}`}
         >
@@ -570,19 +576,35 @@ function PodiumCard({
         </div>
       </div>
 
-      <ItemVisual item={item} />
+      <ItemVisual item={item} featured={first} />
 
-      <h3 className="mt-4 line-clamp-1 text-[19px] font-black tracking-[-0.03em] text-[#171421] sm:text-[21px]">
+      <h3
+        className={`mt-4 line-clamp-1 text-[19px] font-black tracking-[-0.03em] text-[#171421] sm:text-[21px] ${
+          first ? "md:col-start-2 md:row-start-2 md:mt-4 xl:col-auto xl:row-auto" : ""
+        }`}
+      >
         {item.title}
       </h3>
-      <p className="mt-1 line-clamp-1 text-xs font-bold text-slate-400">
+      <p
+        className={`mt-1 line-clamp-1 text-xs font-bold text-slate-400 ${
+          first ? "md:col-start-2 md:row-start-3 xl:col-auto xl:row-auto" : ""
+        }`}
+      >
         {item.creator || "جامعه رواج"}
       </p>
-      <p className="mt-3 line-clamp-2 min-h-14 text-sm font-medium leading-7 text-slate-500">
+      <p
+        className={`mt-3 line-clamp-2 min-h-14 text-sm font-medium leading-7 text-slate-500 ${
+          first ? "md:col-start-2 md:row-start-4 md:self-center xl:col-auto xl:row-auto xl:self-auto" : ""
+        }`}
+      >
         {item.description}
       </p>
 
-      <div className="mt-auto grid grid-cols-3 gap-2 border-t border-slate-100 pt-4">
+      <div
+        className={`mt-auto grid grid-cols-3 gap-2 border-t border-slate-100 pt-4 ${
+          first ? "md:col-start-2 md:row-start-5 md:mt-4 xl:col-auto xl:row-auto xl:mt-auto" : ""
+        }`}
+      >
         <MiniStat label="بازدید" value={compact(item.views)} />
         <MiniStat label="تعامل" value={compact(item.likes)} />
         <MiniStat label={metric.label} value={metric.value} accent />
@@ -606,12 +628,13 @@ function RankingRow({
   return (
     <Link
       href={getItemHref(item)}
-      className="group grid grid-cols-[40px_minmax(0,1fr)] gap-3 rounded-[18px] border border-violet-100/80 bg-white p-3 text-right shadow-[0_10px_36px_rgba(35,21,85,0.045)] transition duration-300 hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-[0_18px_48px_rgba(100,38,243,0.09)] sm:grid-cols-[48px_minmax(0,1fr)] sm:rounded-[20px] sm:p-4 xl:grid-cols-[56px_76px_minmax(0,1fr)_auto] xl:items-center"
+      className="group grid grid-cols-[40px_minmax(0,1fr)] gap-3 rounded-[18px] border border-violet-100/80 bg-white p-3 text-right shadow-[0_10px_36px_rgba(35,21,85,0.045)] transition duration-300 hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-[0_18px_48px_rgba(100,38,243,0.09)] sm:grid-cols-[48px_minmax(0,1fr)] sm:rounded-[20px] sm:p-4 lg:grid-cols-[52px_72px_minmax(0,1fr)_auto] lg:items-center xl:grid-cols-[56px_76px_minmax(0,1fr)_auto]"
     >
-      <div className="grid h-10 w-10 place-items-center rounded-[12px] bg-[#F6F2FF] text-sm font-black text-[#6426f3] sm:h-12 sm:w-12 sm:rounded-[14px] sm:text-base xl:h-14 xl:w-14">
+      <div className="grid h-10 w-10 place-items-center rounded-[12px] bg-[#F6F2FF] text-sm font-black text-[#6426f3] sm:h-12 sm:w-12 sm:rounded-[14px] sm:text-base lg:h-[52px] lg:w-[52px] xl:h-14 xl:w-14">
         {fa(position)}
       </div>
-      <div className="hidden xl:block">
+
+      <div className="hidden lg:block">
         <ItemVisual item={item} compactVisual />
       </div>
 
@@ -632,7 +655,7 @@ function RankingRow({
         <p className="mt-2 line-clamp-1 text-xs font-medium text-slate-500 sm:text-sm">
           {item.description}
         </p>
-        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] font-bold text-slate-400 min-[390px]:text-[11px] xl:hidden">
+        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] font-bold text-slate-400 min-[390px]:text-[11px] lg:hidden">
           <span>{compact(item.views)} بازدید</span>
           <span>{compact(item.likes)} تعامل</span>
           <span className="text-[#6426f3]">
@@ -641,14 +664,14 @@ function RankingRow({
         </div>
       </div>
 
-      <div className="col-span-2 hidden items-center gap-4 xl:col-span-1 xl:flex xl:gap-5">
+      <div className="col-span-2 hidden items-center gap-3 lg:col-span-1 lg:flex xl:gap-5">
         <RowMetric icon={Eye} value={compact(item.views)} label="بازدید" />
         <RowMetric
           icon={MessageCircle}
           value={compact(item.comments)}
           label="گفت‌وگو"
         />
-        <div className="min-w-[88px] rounded-[14px] bg-violet-50 px-3 py-2 text-center">
+        <div className="min-w-[76px] rounded-[14px] bg-violet-50 px-2.5 py-2 text-center xl:min-w-[88px] xl:px-3">
           <div className="text-sm font-black text-[#6426f3]">
             {metric.value}
           </div>
@@ -668,13 +691,17 @@ function RankingRow({
 function ItemVisual({
   item,
   compactVisual = false,
+  featured = false,
 }: {
   item: RankingItem;
   compactVisual?: boolean;
+  featured?: boolean;
 }) {
   const sizeClass = compactVisual
     ? "h-[68px] w-[68px] rounded-[16px]"
-    : "h-[160px] rounded-[18px] min-[390px]:h-[175px] sm:h-[185px] sm:rounded-[20px] md:h-[170px] xl:h-[205px]";
+    : featured
+      ? "h-[160px] rounded-[18px] min-[390px]:h-[175px] sm:h-[185px] sm:rounded-[20px] md:col-start-1 md:row-start-1 md:row-span-5 md:mt-0 md:h-full md:min-h-[280px] lg:min-h-[300px] xl:col-auto xl:row-auto xl:mt-4 xl:h-[205px] xl:min-h-0"
+      : "h-[160px] rounded-[18px] min-[390px]:h-[175px] sm:h-[185px] sm:rounded-[20px] md:h-[170px] xl:h-[205px]";
 
   return (
     <div
