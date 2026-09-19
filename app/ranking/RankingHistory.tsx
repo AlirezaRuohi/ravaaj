@@ -187,7 +187,7 @@ export default function RankingHistory({
                   onClick={() => toggleWeek(week.key)}
                   aria-expanded={expanded}
                   aria-controls={panelId}
-                  className="flex w-full cursor-pointer flex-col gap-3 border-b border-violet-50 bg-[linear-gradient(90deg,#fff,#fbf9ff)] px-3.5 py-3.5 text-right transition hover:bg-violet-50/40 focus-visible:outline focus-visible:outline-4 focus-visible:outline-violet-200 sm:flex-row sm:items-center sm:justify-between sm:px-5 sm:py-4"
+                  className="group/week flex w-full cursor-pointer flex-col gap-3 border-b border-violet-50 bg-[linear-gradient(90deg,#fff,#fbf9ff)] px-3.5 py-3.5 text-right transition hover:bg-violet-50/40 focus-visible:outline focus-visible:outline-4 focus-visible:outline-violet-200 sm:flex-row sm:items-center sm:justify-between sm:px-5 sm:py-4"
                 >
                   <div className="flex items-center gap-3">
                     <div className="grid h-10 w-10 shrink-0 place-items-center rounded-[14px] bg-violet-50 text-[#6426f3]">
@@ -209,9 +209,9 @@ export default function RankingHistory({
                     <span className="text-xs font-bold text-slate-400">
                       {week.items.length > 0 ? `${fa(week.items.length)} محصول برتر` : "بدون محصول ثبت‌شده"}
                     </span>
-                    <span className="grid h-8 w-8 place-items-center rounded-full border border-violet-100 bg-white text-violet-600 shadow-sm">
+                    <span className="grid h-8 w-8 place-items-center rounded-full border border-violet-100 bg-white text-violet-600 shadow-sm transition-all duration-300 ease-out group-hover/week:-translate-y-0.5 group-hover/week:scale-110 group-hover/week:border-violet-500 group-hover/week:bg-violet-600 group-hover/week:text-white group-hover/week:shadow-[0_10px_24px_rgba(109,40,217,.24)] group-active/week:scale-95">
                       <ChevronDown
-                        className={`h-4 w-4 transition-transform duration-300 ${expanded ? "rotate-180" : ""}`}
+                        className={`h-4 w-4 transition-transform duration-300 ease-out group-hover/week:scale-110 ${expanded ? "rotate-180" : ""}`}
                         aria-hidden="true"
                       />
                     </span>
