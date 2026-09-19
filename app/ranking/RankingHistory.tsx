@@ -140,7 +140,7 @@ export default function RankingHistory({
 
   return (
     <section dir="rtl" className="mx-auto w-full max-w-[1500px] px-3 pb-20 sm:px-5 lg:px-8 xl:px-10">
-      <div className="mt-10 border-t border-violet-100 pt-10 sm:mt-12 sm:pt-12">
+      <div className="mt-8 border-t border-violet-100 pt-8 sm:mt-12 sm:pt-12">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <div className="inline-flex items-center gap-2 text-sm font-black text-[#6426f3]">
@@ -150,7 +150,7 @@ export default function RankingHistory({
             <h2 className="mt-2 text-[23px] font-black tracking-[-0.03em] text-[#171421] min-[390px]:text-[25px] sm:text-[31px]">
               محصولات برتر هفته‌های قبل
             </h2>
-            <p className="mt-2 max-w-2xl text-sm font-medium leading-7 text-slate-500">
+            <p className="mt-2 max-w-2xl text-[13px] font-medium leading-7 text-slate-500 sm:text-sm">
               در هر هفته چند محصول برتر را یک‌جا ببین؛ پنج هفته اول نمایش داده می‌شوند و هفته‌های قدیمی‌تر با دکمه پایین اضافه می‌شوند.
             </p>
           </div>
@@ -165,7 +165,7 @@ export default function RankingHistory({
               key={week.key}
               className="overflow-hidden rounded-[22px] border border-violet-100/90 bg-white shadow-[0_14px_46px_rgba(49,31,94,0.055)] sm:rounded-[28px]"
             >
-              <div className="flex flex-col gap-3 border-b border-violet-50 bg-[linear-gradient(90deg,#fff,#fbf9ff)] px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+              <div className="flex flex-col gap-3 border-b border-violet-50 bg-[linear-gradient(90deg,#fff,#fbf9ff)] px-3.5 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5 sm:py-4">
                 <div className="flex items-center gap-3">
                   <div className="grid h-10 w-10 shrink-0 place-items-center rounded-[14px] bg-violet-50 text-[#6426f3]">
                     <Trophy className="h-5 w-5" aria-hidden="true" />
@@ -195,9 +195,9 @@ export default function RankingHistory({
                     <Link
                       key={`${week.key}-${item.id}-${index}`}
                       href={item.href || "/products"}
-                      className="group min-w-0 overflow-hidden rounded-[20px] border border-violet-100/80 bg-white transition-all duration-300 hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-[0_14px_34px_rgba(100,38,243,0.08)]"
+                      className="group min-w-0 overflow-hidden rounded-[16px] border border-violet-100/80 bg-white transition-all duration-300 hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-[0_14px_34px_rgba(100,38,243,0.08)] sm:rounded-[20px]"
                     >
-                      <div className="relative aspect-[16/10] overflow-hidden bg-slate-100">
+                      <div className="relative aspect-[16/9] overflow-hidden bg-slate-100 sm:aspect-[16/10]">
                         {item.image ? (
                           <RuntimeImage
                             src={item.image}
