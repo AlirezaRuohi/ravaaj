@@ -309,16 +309,6 @@ export default function RankingLayout({ children }: Readonly<{ children: ReactNo
           }
         }
 
-        @media (min-width: 640px) and (max-width: 1023px) {
-          .ranking-hero-motion-content {
-            transform:
-              perspective(1200px)
-              rotateX(calc(var(--hero-rotate-x) * .55))
-              rotateY(calc(var(--hero-rotate-y) * .55))
-              translate3d(var(--hero-content-x), var(--hero-content-y), 0);
-          }
-        }
-
         /* The explanatory panel was intentionally removed from the ranking page. */
         .ravaj-ranking-main section.mt-12 {
           display: none !important;
