@@ -22,6 +22,7 @@ function staticEntries(): MetadataRoute.Sitemap {
     { url: `${SITE_URL}/categories`, changeFrequency: "daily", priority: 0.8 },
     { url: `${SITE_URL}/weekly-discovery`, changeFrequency: "weekly", priority: 0.8 },
     { url: `${SITE_URL}/guide`, changeFrequency: "weekly", priority: 0.8 },
+    { url: `${SITE_URL}/guide/ranking-score`, changeFrequency: "monthly", priority: 0.75 },
     { url: `${SITE_URL}/blog`, changeFrequency: "weekly", priority: 0.8 },
     { url: `${SITE_URL}/about`, changeFrequency: "monthly", priority: 0.6 },
     { url: `${SITE_URL}/faq`, changeFrequency: "monthly", priority: 0.6 },

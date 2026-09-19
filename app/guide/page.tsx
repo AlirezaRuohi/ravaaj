@@ -24,7 +24,7 @@ import { serializeJsonLd } from "@/lib/seo/json-ld";
 export const metadata: Metadata = {
   title: "راهنمای رواج",
   description:
-    "راهنمای کامل و مرحله‌به‌مرحله رواج برای ثبت‌نام، ثبت نیاز، ثبت محصول، ساخت همراهی، گفت‌وگو، همراهی با محصولات، پرداخت‌ها و مدیریت فعالیت‌ها.",
+    "راهنمای کامل و مرحله‌به‌مرحله رواج برای ثبت‌نام، ثبت نیاز، ثبت محصول، ساخت همراهی، گفت‌وگو، پرداخت‌ها، رتبه‌بندی و مدیریت فعالیت‌ها.",
   alternates: {
     canonical: "/guide",
   },
@@ -122,6 +122,14 @@ const guideCards: GuideCard[] = [
     href: "/guide/payments",
     steps: "۶ مرحله",
     tone: "violet",
+  },
+  {
+    title: "امتیاز و رتبه‌بندی رواج",
+    description: "ببین امتیاز هفتگی چطور از بازدید، تعامل، گفت‌وگو، قصد اقدام و رشد ساخته می‌شود.",
+    icon: BarChart3,
+    href: "/guide/ranking-score",
+    steps: "فرمول و منطق",
+    tone: "green",
   },
 ];
 

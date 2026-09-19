@@ -313,10 +313,15 @@ export default function RankingClient({
                   {period.dateRange}
                 </span>
               ) : null}
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-100 bg-emerald-50 px-3 py-2 text-emerald-700">
-                <Users className="h-3.5 w-3.5" aria-hidden="true" />
-                بر پایه فعالیت کاربران
-              </span>
+              <Link
+                href="/guide/ranking-score"
+                className="group inline-flex items-center gap-1.5 rounded-full border border-violet-200 bg-white px-3 py-2 text-violet-700 shadow-sm transition hover:border-violet-300 hover:bg-violet-50"
+                aria-label="نحوه محاسبه امتیاز رواج"
+              >
+                <Trophy className="h-3.5 w-3.5" aria-hidden="true" />
+                نحوه محاسبه امتیاز
+                <ArrowLeft className="h-3.5 w-3.5 transition-transform duration-300 group-hover:-translate-x-0.5" aria-hidden="true" />
+              </Link>
             </div>
 
             <div className="mx-auto mt-6 grid max-w-[620px] grid-cols-3 gap-1.5 sm:mt-7 sm:gap-3">
