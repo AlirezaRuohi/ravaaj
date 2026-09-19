@@ -148,6 +148,72 @@ export default function RankingLayout({ children }: Readonly<{ children: ReactNo
           border-radius: 9999px !important;
         }
 
+        .ranking-interactive-hero {
+          --hero-content-x: 0px;
+          --hero-content-y: 0px;
+          --hero-bg-x: 0px;
+          --hero-bg-y: 0px;
+          --hero-float-x: 0px;
+          --hero-float-y: 0px;
+          --hero-float-x-reverse: 0px;
+          --hero-float-y-reverse: 0px;
+          --hero-glow-x: 0px;
+          --hero-glow-y: 0px;
+          --hero-rotate-x: 0deg;
+          --hero-rotate-y: 0deg;
+          perspective: 1200px;
+        }
+
+        .ranking-hero-motion-content {
+          transform:
+            perspective(1200px)
+            rotateX(var(--hero-rotate-x))
+            rotateY(var(--hero-rotate-y))
+            translate3d(var(--hero-content-x), var(--hero-content-y), 0);
+          transform-style: preserve-3d;
+          transition: transform 180ms cubic-bezier(.22,1,.36,1);
+          will-change: transform;
+        }
+
+        .ranking-hero-motion-bg {
+          transform: translate3d(var(--hero-bg-x), var(--hero-bg-y), 0) scale(1.04);
+          transition: transform 220ms cubic-bezier(.22,1,.36,1);
+          will-change: transform;
+        }
+
+        .ranking-hero-pointer-glow {
+          transform:
+            translate3d(var(--hero-glow-x), var(--hero-glow-y), 0)
+            translate(-50%, -50%);
+          transition: transform 240ms cubic-bezier(.22,1,.36,1);
+          will-change: transform;
+        }
+
+        .ranking-hero-float-a,
+        .ranking-hero-float-c {
+          transform: translate3d(var(--hero-float-x), var(--hero-float-y), 0) rotate(45deg);
+          transition: transform 260ms cubic-bezier(.22,1,.36,1);
+          will-change: transform;
+        }
+
+        .ranking-hero-float-b {
+          transform: translate3d(var(--hero-float-x-reverse), var(--hero-float-y-reverse), 0);
+          transition: transform 280ms cubic-bezier(.22,1,.36,1);
+          will-change: transform;
+        }
+
+        .ranking-hero-float-d {
+          transform: translate3d(var(--hero-float-x-reverse), var(--hero-float-y-reverse), 0) rotate(45deg);
+          transition: transform 300ms cubic-bezier(.22,1,.36,1);
+          will-change: transform;
+        }
+
+        @media (hover: hover) and (pointer: fine) {
+          .ranking-interactive-hero:hover .ranking-hero-motion-content {
+            filter: saturate(1.015);
+          }
+        }
+
         /* The explanatory panel was intentionally removed from the ranking page. */
         .ravaj-ranking-main section.mt-12 {
           display: none !important;
@@ -162,8 +228,25 @@ export default function RankingLayout({ children }: Readonly<{ children: ReactNo
 
         @media (prefers-reduced-motion: reduce) {
           .ravaj-ranking-main button[aria-pressed],
-          .ravaj-ranking-main button[aria-pressed] svg {
+          .ravaj-ranking-main button[aria-pressed] svg,
+          .ranking-hero-motion-content,
+          .ranking-hero-motion-bg,
+          .ranking-hero-pointer-glow,
+          .ranking-hero-float-a,
+          .ranking-hero-float-b,
+          .ranking-hero-float-c,
+          .ranking-hero-float-d {
             transition-duration: .01ms !important;
+          }
+
+          .ranking-hero-motion-content,
+          .ranking-hero-motion-bg,
+          .ranking-hero-pointer-glow,
+          .ranking-hero-float-a,
+          .ranking-hero-float-b,
+          .ranking-hero-float-c,
+          .ranking-hero-float-d {
+            transform: none !important;
           }
         }
       `}</style>
