@@ -12,7 +12,6 @@ import {
   Globe2,
   Layers3,
   Mail,
-  MessageCircle,
   Plus,
   Rocket,
   Send,
@@ -71,14 +70,6 @@ const footerColumns: FooterColumn[] = [
     ],
   },
   {
-    title: "جامعه",
-    links: [
-      { label: "جامعه رواج", href: "/weekly-discovery" },
-      { label: "نظرات کاربران", href: "/weekly-discovery" },
-      { label: "قوانین جامعه", href: "/terms" },
-    ],
-  },
-  {
     title: "رواج",
     links: [
       { label: "درباره ما", href: "/about" },
@@ -98,7 +89,6 @@ const categoryPills = [
 
 const socials = [
   { label: "وب‌سایت", href: "/", icon: Globe2 },
-  { label: "جامعه", href: "/weekly-discovery", icon: MessageCircle },
   { label: "تماس", href: "/contact", icon: Mail },
 ];
 
@@ -410,7 +400,7 @@ function NewsletterForm() {
 function LinksBlock() {
   return (
     <div>
-      <div className="grid grid-cols-2 gap-x-6 gap-y-7 md:grid-cols-4 lg:gap-x-10 xl:gap-x-12">
+      <div className="grid grid-cols-2 gap-x-6 gap-y-7 md:grid-cols-3 lg:gap-x-10 xl:gap-x-12">
         {footerColumns.map((column) => (
           <nav
             key={column.title}
