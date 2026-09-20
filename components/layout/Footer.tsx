@@ -70,11 +70,18 @@ const footerColumns: FooterColumn[] = [
     ],
   },
   {
+    title: "راهنما و پشتیبانی",
+    links: [
+      { label: "مرکز راهنما", href: "/guide" },
+      { label: "پرسش‌های متداول", href: "/faq" },
+      { label: "تماس با ما", href: "/contact" },
+    ],
+  },
+  {
     title: "رواج",
     links: [
       { label: "درباره ما", href: "/about" },
       { label: "مجله رواج", href: "/blog" },
-      { label: "تماس با ما", href: "/contact" },
       { label: "حریم خصوصی", href: "/privacy" },
       { label: "شرایط استفاده", href: "/terms" },
     ],
@@ -400,7 +407,7 @@ function NewsletterForm() {
 function LinksBlock() {
   return (
     <div>
-      <div className="grid grid-cols-2 gap-x-6 gap-y-7 md:grid-cols-3 lg:gap-x-10 xl:gap-x-12">
+      <div className="grid grid-cols-2 gap-x-6 gap-y-7 md:grid-cols-4 lg:gap-x-10 xl:gap-x-12">
         {footerColumns.map((column) => (
           <nav
             key={column.title}
