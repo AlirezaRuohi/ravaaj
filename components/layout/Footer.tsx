@@ -63,10 +63,10 @@ const footerColumns: FooterColumn[] = [
   {
     title: "سازنده‌ها",
     links: [
-      { label: "معرفی محصول", href: "/me?view=product-submit" },
-      { label: "راهنمای معرفی", href: "/guide" },
+      { label: "ثبت محصول", href: "/me?view=product-submit" },
+      { label: "ثبت همراهی", href: "/creator/campaigns/new" },
+      { label: "ثبت نیاز", href: "/needs/submit" },
       { label: "داشبورد", href: "/me" },
-      { label: "پرسش‌های متداول", href: "/faq" },
     ],
   },
   {
