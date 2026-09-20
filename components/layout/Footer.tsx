@@ -86,7 +86,6 @@ const footerColumns: FooterColumn[] = [
       { label: "تماس با ما", href: "/contact" },
       { label: "حریم خصوصی", href: "/privacy" },
       { label: "شرایط استفاده", href: "/terms" },
-      { label: "وضعیت سرویس‌ها", href: "/status" },
     ],
   },
 ];
