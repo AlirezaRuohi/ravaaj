@@ -384,7 +384,6 @@ export default function AboutPage() {
                         تست نفوذ وب
                       </span>
                     </div>
-                    <MemberLinks linkedin="https://www.linkedin.com/in/mahdiar-shabannia-59bb96376?utm_source=share_via&utm_content=profile&utm_medium=member_android" />
                   </div>
                 </div>
               </article>
