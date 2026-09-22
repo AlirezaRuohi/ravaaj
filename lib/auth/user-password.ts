@@ -115,7 +115,7 @@ export async function changeUserPassword(userId: string, rawPassword: unknown) {
       data: { passwordHash, mustChangePassword: false, temporaryExpiresAt: null, changedAt },
     });
   });
-  await revokeOtherUserSessions(userId).catch(() => undefined);
+  await revokeUserSessions(userId).catch(() => undefined);
   return { ok: true as const, changedAt };
 }
 
