@@ -238,7 +238,6 @@ export async function createAdminSession(admin: {
   mustChangePassword?: boolean;
   mfaEnabled?: boolean;
 }, metadata: AdminSessionMetadata = {}) {
-  await clearConflictingUserSession();
   const id = crypto.randomBytes(24).toString("hex");
   const now = new Date();
   const expiresAt = new Date(now.getTime() + TTL_SECONDS * 1000);
@@ -285,6 +284,7 @@ export async function createAdminSession(admin: {
       path: "/",
       maxAge: TTL_SECONDS,
     });
+    await clearConflictingUserSession();
   } catch (error) {
     await cleanupCachedAdminSession(id, admin.id);
     console.error("Admin session creation failed", {
