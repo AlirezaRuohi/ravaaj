@@ -339,8 +339,20 @@ async function resolveAdminSession(allowPasswordChange: boolean): Promise<AdminS
   const id = store.get(ADMIN_SESSION_COOKIE)?.value;
   if (!id) return null;
   const raw = await redis.get(key(id));
-  if (!raw) return null;
-  const cached = JSON.parse(raw) as AdminSession;
+  if (!raw) {
+    store.delete(ADMIN_SESSION_COOKIE);
+    return null;
+  }
+
+  let cached: AdminSession;
+  try {
+    cached = JSON.parse(raw) as AdminSession;
+  } catch {
+    await redis.del(key(id)).catch(() => undefined);
+    store.delete(ADMIN_SESSION_COOKIE);
+    return null;
+  }
+
   const now = Date.now();
   const createdAt = sessionDeadline(cached.createdAt, now);
   const expiresAt = sessionDeadline(cached.expiresAt, createdAt + TTL_SECONDS * 1000);
