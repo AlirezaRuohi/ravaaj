@@ -4,6 +4,7 @@ import {
   listAdminSessions,
   revokeAdminSession,
 } from "@/lib/auth/admin-auth";
+import { ADMIN_SESSION_IDLE_SECONDS } from "@/lib/auth/session-policy";
 
 function unauthorized() {
   return NextResponse.json({ ok: false, message: "نشست ادمین معتبر نیست." }, { status: 401 });
@@ -24,7 +25,8 @@ function serializeSession(
   currentSessionId: string | undefined,
   now: number,
 ) {
-  const active = !session.revokedAt && session.expiresAt.getTime() > now;
+  const active = !session.revokedAt && session.expiresAt.getTime() > now &&
+    now - session.lastSeenAt.getTime() <= ADMIN_SESSION_IDLE_SECONDS * 1000;
   return {
     id: session.id,
     ipAddress: session.ipAddress,
