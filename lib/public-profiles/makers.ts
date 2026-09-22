@@ -29,7 +29,7 @@ const MAX_ACTIVITY_LIMIT = 30;
 
 const hasPublicNeed = async (workspaceId: string) => {
   const row = await prisma.$queryRaw<{ count: bigint }[]>(
-    Prisma.sql`SELECT COUNT(*)::bigint AS count FROM "Need" WHERE "ownerWorkspaceId" = ${workspaceId} AND "status" IN ('approved','published') AND "contentKind" = 'need' AND ("metadata"->>'allowPublic') IS DISTINCT FROM 'false'`,
+    Prisma.sql`SELECT COUNT(*)::bigint AS count FROM "needs" WHERE "ownerWorkspaceId" = ${workspaceId} AND "status" IN ('approved','published') AND "contentKind" = 'need' AND ("metadata"->>'allowPublic') IS DISTINCT FROM 'false'`,
   );
   return Number(row[0]?.count ?? 0) > 0;
 };
@@ -41,7 +41,7 @@ async function loadPublicNeeds(workspaceId: string, limit: number) {
   }>>(Prisma.sql`
     SELECT "id","slug","title","description","category","wantsCount","followerCount","publishedAt",
       COUNT(*) OVER() AS "publicCount"
-    FROM "Need"
+    FROM "needs"
     WHERE "ownerWorkspaceId" = ${workspaceId}
       AND "status" IN ('approved','published')
       AND "contentKind" = 'need'
