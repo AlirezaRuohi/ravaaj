@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getSessionUserId } from "@/lib/auth/session";
+import { destroySession, getSessionUserId } from "@/lib/auth/session";
 import { changeUserPassword } from "@/lib/auth/user-password";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
 
@@ -21,7 +21,8 @@ export async function POST(request: Request) {
   try {
     const result = await changeUserPassword(userId, password);
     if (!result.ok) return NextResponse.json({ message: result.message }, { status: 400 });
-    return NextResponse.json({ ok: true, redirectTo: "/me", message: "رمز عبور با موفقیت تغییر کرد." });
+    await destroySession();
+    return NextResponse.json({ ok: true, redirectTo: "/auth", message: "رمز عبور تغییر کرد. برای ادامه دوباره وارد شوید." });
   } catch (error) {
     if (error instanceof Error && error.message === "PASSWORD_RECENTLY_USED") {
       return NextResponse.json({ message: "رمز جدید نباید با پنج رمز قبلی یکسان باشد." }, { status: 409 });
