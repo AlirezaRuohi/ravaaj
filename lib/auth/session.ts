@@ -132,7 +132,6 @@ async function forgetSession(sessionId: string, userId?: string | null) {
 }
 
 export async function createSession(userId: string, metadata: SessionMetadata = {}) {
-  await clearConflictingAdminSession();
   const id = crypto.randomBytes(24).toString("hex");
   const sessionVersion = (await redis.get(userSessionVersionKey(userId))) ?? "0";
   const now = new Date();
@@ -160,6 +159,7 @@ export async function createSession(userId: string, metadata: SessionMetadata = 
     path: "/",
     maxAge: TTL_SECONDS,
   });
+  await clearConflictingAdminSession();
   return id;
 }
 
