@@ -6,6 +6,13 @@ import { redis } from "@/lib/redis";
 import { prisma } from "@/lib/db/prisma";
 import { isDatabaseSchemaDriftError } from "@/lib/db/schema-compat";
 import { ensureAdminAccountSchema, forgetAdminSchemaCapabilities, readAdminSchemaCapabilities } from "@/lib/auth/admin-schema";
+import { clearConflictingUserSession } from "@/lib/auth/session-isolation";
+import {
+  ADMIN_SESSION_ABSOLUTE_SECONDS,
+  ADMIN_SESSION_COOKIE as ADMIN_SESSION_COOKIE_NAME,
+  ADMIN_SESSION_IDLE_SECONDS,
+  sessionDeadline,
+} from "@/lib/auth/session-policy";
 import {
   runAdminSessionSideEffects,
   type AdminSessionSideEffectStage,
@@ -13,8 +20,8 @@ import {
 
 // Admin login is separate from the user OTP flow: email + password, with its
 // own Redis-backed session and its own cookie.
-export const ADMIN_SESSION_COOKIE = "ravaj_admin_session";
-const TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days
+export const ADMIN_SESSION_COOKIE = ADMIN_SESSION_COOKIE_NAME;
+const TTL_SECONDS = ADMIN_SESSION_ABSOLUTE_SECONDS;
 
 export type AdminSession = {
   adminId: string;
@@ -231,6 +238,7 @@ export async function createAdminSession(admin: {
   mustChangePassword?: boolean;
   mfaEnabled?: boolean;
 }, metadata: AdminSessionMetadata = {}) {
+  await clearConflictingUserSession();
   const id = crypto.randomBytes(24).toString("hex");
   const now = new Date();
   const expiresAt = new Date(now.getTime() + TTL_SECONDS * 1000);
@@ -333,11 +341,23 @@ async function resolveAdminSession(allowPasswordChange: boolean): Promise<AdminS
   const raw = await redis.get(key(id));
   if (!raw) return null;
   const cached = JSON.parse(raw) as AdminSession;
-
-  const parsedExpiry = cached.expiresAt ? Date.parse(cached.expiresAt) : Number.NaN;
-  if (Number.isFinite(parsedExpiry) && parsedExpiry <= Date.now()) {
+  const now = Date.now();
+  const createdAt = sessionDeadline(cached.createdAt, now);
+  const expiresAt = sessionDeadline(cached.expiresAt, createdAt + TTL_SECONDS * 1000);
+  const lastSeenAt = sessionDeadline(cached.lastSeenAt, createdAt);
+  const absoluteExpired = now >= expiresAt;
+  const idleExpired = now - lastSeenAt > ADMIN_SESSION_IDLE_SECONDS * 1000;
+  if (absoluteExpired || idleExpired) {
     await cleanupCachedAdminSession(id, cached.adminId);
     store.delete(ADMIN_SESSION_COOKIE);
+    await prisma.adminSession.update({
+      where: { id },
+      data: {
+        revokedAt: new Date(now),
+        revokedReason: idleExpired ? "idle_timeout" : "absolute_timeout",
+      },
+      select: { id: true },
+    }).catch(() => undefined);
     return null;
   }
 
@@ -351,10 +371,6 @@ async function resolveAdminSession(allowPasswordChange: boolean): Promise<AdminS
     return null;
   }
 
-  const now = Date.now();
-  const expiresAt = Number.isFinite(parsedExpiry)
-    ? parsedExpiry
-    : now + TTL_SECONDS * 1000;
   const fresh: AdminSession = {
     adminId: admin.id,
     email: admin.email,
@@ -364,7 +380,7 @@ async function resolveAdminSession(allowPasswordChange: boolean): Promise<AdminS
     mustChangePassword: admin.mustChangePassword,
     mfaEnabled: admin.mfaEnabled,
     sessionId: id,
-    createdAt: cached.createdAt ?? new Date().toISOString(),
+    createdAt: cached.createdAt ?? new Date(createdAt).toISOString(),
     lastSeenAt: new Date(now).toISOString(),
     expiresAt: new Date(expiresAt).toISOString(),
     ipAddress: cached.ipAddress ?? null,
@@ -378,8 +394,7 @@ async function resolveAdminSession(allowPasswordChange: boolean): Promise<AdminS
   const remainingSeconds = Math.max(1, Math.ceil((expiresAt - now) / 1000));
   await redis.set(key(id), JSON.stringify(fresh), "EX", remainingSeconds);
 
-  const cachedLastSeen = cached.lastSeenAt ? Date.parse(cached.lastSeenAt) : 0;
-  if (!cachedLastSeen || now - cachedLastSeen > 60_000) {
+  if (!cached.lastSeenAt || now - lastSeenAt > 60_000) {
     await runAdminSessionSideEffects(
       [{
         stage: "history_touch",
