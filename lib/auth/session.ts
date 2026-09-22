@@ -4,10 +4,18 @@ import { cookies } from "next/headers";
 import { redis } from "@/lib/redis";
 import { prisma } from "@/lib/db/prisma";
 import { findUserPasswordCredential } from "@/lib/auth/user-password-compat";
+import { clearConflictingAdminSession } from "@/lib/auth/session-isolation";
+import {
+  USER_SESSION_ABSOLUTE_SECONDS,
+  USER_SESSION_COOKIE as USER_SESSION_COOKIE_NAME,
+  USER_SESSION_IDLE_SECONDS,
+  sessionDeadline,
+} from "@/lib/auth/session-policy";
 
 // User sessions are stored in Redis; the cookie only carries an opaque id.
-export const USER_SESSION_COOKIE = "ravaj_session";
-const TTL_SECONDS = 60 * 60 * 24 * 30; // 30 days
+export const USER_SESSION_COOKIE = USER_SESSION_COOKIE_NAME;
+const TTL_SECONDS = USER_SESSION_ABSOLUTE_SECONDS;
+const LAST_SEEN_WRITE_INTERVAL_MS = 60_000;
 
 export type SessionMetadata = {
   userAgent?: string | null;
@@ -18,6 +26,8 @@ type StoredUserSession = {
   userId: string;
   sessionVersion: string;
   createdAt?: string;
+  lastSeenAt?: string;
+  expiresAt?: string;
   userAgent?: string;
   ip?: string;
 };
@@ -57,6 +67,8 @@ function parseStoredSession(raw: string | null): StoredUserSession | null {
       userId: parsed.userId,
       sessionVersion: String(parsed.sessionVersion ?? "0"),
       createdAt: typeof parsed.createdAt === "string" ? parsed.createdAt : undefined,
+      lastSeenAt: typeof parsed.lastSeenAt === "string" ? parsed.lastSeenAt : undefined,
+      expiresAt: typeof parsed.expiresAt === "string" ? parsed.expiresAt : undefined,
       userAgent: typeof parsed.userAgent === "string" ? parsed.userAgent : undefined,
       ip: typeof parsed.ip === "string" ? parsed.ip : undefined,
     };
@@ -120,12 +132,16 @@ async function forgetSession(sessionId: string, userId?: string | null) {
 }
 
 export async function createSession(userId: string, metadata: SessionMetadata = {}) {
+  await clearConflictingAdminSession();
   const id = crypto.randomBytes(24).toString("hex");
   const sessionVersion = (await redis.get(userSessionVersionKey(userId))) ?? "0";
+  const now = new Date();
   const stored: StoredUserSession = {
     userId,
     sessionVersion: String(sessionVersion),
-    createdAt: new Date().toISOString(),
+    createdAt: now.toISOString(),
+    lastSeenAt: now.toISOString(),
+    expiresAt: new Date(now.getTime() + TTL_SECONDS * 1000).toISOString(),
     userAgent: metadata.userAgent?.trim() || undefined,
     ip: metadata.ip?.trim() || undefined,
   };
@@ -159,6 +175,17 @@ async function resolveSessionUserId(): Promise<string | null> {
     return null;
   }
 
+  const now = Date.now();
+  const createdAt = sessionDeadline(parsed.createdAt, now);
+  const expiresAt = sessionDeadline(parsed.expiresAt, createdAt + TTL_SECONDS * 1000);
+  const lastSeenAt = sessionDeadline(parsed.lastSeenAt, createdAt);
+  const idleExpired = now - lastSeenAt > USER_SESSION_IDLE_SECONDS * 1000;
+  if (now >= expiresAt || idleExpired) {
+    await forgetSession(id, parsed.userId);
+    store.delete(USER_SESSION_COOKIE);
+    return null;
+  }
+
   const currentSessionVersion = (await redis.get(userSessionVersionKey(parsed.userId))) ?? "0";
   if (parsed.sessionVersion !== currentSessionVersion) {
     await forgetSession(id, parsed.userId);
@@ -174,6 +201,21 @@ async function resolveSessionUserId(): Promise<string | null> {
     await forgetSession(id, parsed.userId);
     store.delete(USER_SESSION_COOKIE);
     return null;
+  }
+
+  if (now - lastSeenAt >= LAST_SEEN_WRITE_INTERVAL_MS) {
+    const remainingSeconds = Math.max(1, Math.ceil((expiresAt - now) / 1000));
+    await redis.set(
+      key(id),
+      JSON.stringify({
+        ...parsed,
+        createdAt: new Date(createdAt).toISOString(),
+        lastSeenAt: new Date(now).toISOString(),
+        expiresAt: new Date(expiresAt).toISOString(),
+      }),
+      "EX",
+      remainingSeconds,
+    );
   }
   return user.id;
 }
