@@ -11,7 +11,6 @@ import { toEnglishDigits } from "@/lib/auth/phone";
 import { validateAuthIdentity } from "@/lib/auth/identity";
 import { completeOtpSend, releaseOtpSend, reserveOtpProviderCapacity, reserveOtpSend, OTP_DELIVERY_UNCERTAIN_SECONDS, OTP_SEND_COOLDOWN_SECONDS } from "@/lib/auth/otp";
 import { validateUserPassword } from "@/lib/auth/user-password";
-import { accountAccessMessage } from "@/lib/auth/users";
 import { consumeLocalBurstLimit, consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
 import { isRedisDependencyError, redisUnavailableResponse } from "@/lib/redis-errors";
 
@@ -66,20 +65,6 @@ async function handlePost(request: Request) {
       return NextResponse.json({ message: result.message }, { status: 400 });
     }
 
-    // حساب مسدود، حذف‌شده یا ادغام‌شده نباید منتظر کدی بماند که هرگز نمی‌رسد.
-    if (result.reason === "blocked" && result.accountStatus) {
-      await releaseOtpSend(recipient, reservation.token);
-      return NextResponse.json(
-        {
-          ok: false,
-          errorCode: "ACCOUNT_BLOCKED",
-          accountStatus: result.accountStatus,
-          message: accountAccessMessage(result.accountStatus),
-        },
-        { status: 403 },
-      );
-    }
-
     const exposeDevCode = canExposeDevelopmentOtp();
     if (result.eligible) {
       if (!exposeDevCode) {
@@ -114,10 +99,15 @@ async function handlePost(request: Request) {
         await completeOtpSend(recipient, reservation.token, "accepted");
       }
     } else {
-      await releaseOtpSend(recipient, reservation.token);
-      // کدی ارسال نشده؛ پاسخ برای جلوگیری از افشای حساب‌ها یکسان می‌ماند، ولی
-      // دلیلش ثبت می‌شود تا گزارش «کد نیامد» قابل پیگیری باشد.
-      console.warn("Password recovery request skipped", { reason: result.reason, channel: result.channel });
+      // Charge the same recipient cooldown/budget as an actual accepted send.
+      // Releasing the reservation here would let repeated requests distinguish
+      // an ineligible/nonexistent account from an eligible one.
+      await completeOtpSend(recipient, reservation.token, "accepted");
+      console.warn("Password recovery request suppressed", {
+        reason: result.reason,
+        channel: result.channel,
+        accountStatus: result.accountStatus ?? undefined,
+      });
     }
 
     return NextResponse.json({

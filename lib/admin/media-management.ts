@@ -83,6 +83,17 @@ type MediaResult<T> =
   | { ok: true; status?: number; message?: string; data: T }
   | { ok: false; status: number; error: string };
 
+function mediaInternalFailure(
+  operation: string,
+  error: unknown,
+  publicMessage: string,
+): MediaResult<never> {
+  console.error(`[media:${operation}] failed`, {
+    message: error instanceof Error ? error.message : String(error),
+  });
+  return { ok: false, status: 500, error: publicMessage };
+}
+
 type JsonRecord = Record<string, unknown>;
 
 const MEDIA_ENTITY = "mediaAssets";
@@ -1198,11 +1209,11 @@ export async function saveProcessedMediaPath(
       access,
     });
   } catch (error) {
-    return {
-      ok: false,
-      status: 500,
-      error: error instanceof Error ? error.message : "ذخیره خروجی Worker ناموفق بود.",
-    };
+    return mediaInternalFailure(
+      "worker-primary-storage",
+      error,
+      "ذخیره خروجی پردازش‌شده انجام نشد. کمی بعد دوباره تلاش کنید.",
+    );
   }
 
   const storeVariant = async (
@@ -1239,11 +1250,11 @@ export async function saveProcessedMediaPath(
       pathname: stored.pathname,
       url: stored.url,
     });
-    return {
-      ok: false,
-      status: 500,
-      error: error instanceof Error ? error.message : "ذخیره Poster/Thumbnail ناموفق بود.",
-    };
+    return mediaInternalFailure(
+      "worker-variant-storage",
+      error,
+      "ذخیره نسخه‌های پردازش‌شده رسانه انجام نشد. کمی بعد دوباره تلاش کنید.",
+    );
   }
 
   const riskLevel =
@@ -1334,11 +1345,11 @@ export async function saveProcessedMediaPath(
     });
   } catch (error) {
     await deleteStoredMedia(record);
-    return {
-      ok: false,
-      status: 500,
-      error: error instanceof Error ? `ثبت خروجی Worker کامل نشد: ${error.message}` : "ثبت خروجی Worker کامل نشد.",
-    };
+    return mediaInternalFailure(
+      "worker-record-persist",
+      error,
+      "ثبت خروجی پردازش‌شده کامل نشد. جزئیات فنی فقط در لاگ سرور ثبت شده است.",
+    );
   }
   return {
     ok: true,
@@ -1469,12 +1480,11 @@ export async function savePreparedMediaUpload(
       persistedNewObject = true;
     }
   } catch (error) {
-    return {
-      ok: false,
-      status: 500,
-      error:
-        error instanceof Error ? error.message : "ذخیره‌سازی فایل ناموفق بود.",
-    };
+    return mediaInternalFailure(
+      "upload-storage",
+      error,
+      "ذخیره‌سازی فایل انجام نشد. کمی بعد دوباره تلاش کنید.",
+    );
   }
 
   const url = stored.url;
@@ -1607,14 +1617,11 @@ export async function savePreparedMediaUpload(
     } else {
       await upsertMediaRecord(base).catch(() => undefined);
     }
-    return {
-      ok: false,
-      status: 500,
-      error:
-        error instanceof Error
-          ? `ثبت رسانه کامل نشد: ${error.message}`
-          : "ثبت رسانه کامل نشد.",
-    };
+    return mediaInternalFailure(
+      "upload-record-persist",
+      error,
+      "ثبت رسانه کامل نشد. جزئیات فنی فقط در لاگ سرور ثبت شده است.",
+    );
   }
   return {
     ok: true,
@@ -1893,12 +1900,11 @@ export async function deleteMediaAssetByUrl(
         data: { url, deleted: true, recordFound: false },
       };
     } catch (error) {
-      return {
-        ok: false,
-        status: 500,
-        error:
-          error instanceof Error ? error.message : "حذف فایل Blob ناموفق بود.",
-      };
+      return mediaInternalFailure(
+        "blob-delete",
+        error,
+        "حذف فایل از فضای ذخیره‌سازی انجام نشد. کمی بعد دوباره تلاش کنید.",
+      );
     }
   }
 

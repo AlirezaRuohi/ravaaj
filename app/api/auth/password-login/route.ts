@@ -6,6 +6,8 @@ import { consumeLocalBurstLimit, consumeRateLimit, getClientIp, rateLimitRespons
 import { dbCreateNotification } from "@/lib/data/notifications";
 import { isRedisDependencyError, redisUnavailableResponse } from "@/lib/redis-errors";
 
+const INVALID_LOGIN_MESSAGE = "ایمیل/موبایل یا رمز عبور صحیح نیست.";
+
 export async function POST(request: Request) {
   try {
     const ip = getClientIp(request);
@@ -28,7 +30,7 @@ export async function POST(request: Request) {
       password: body.password,
     });
     if (!result.ok) {
-      return NextResponse.json({ message: result.message }, { status: 401 });
+      return NextResponse.json({ message: INVALID_LOGIN_MESSAGE }, { status: 401 });
     }
 
     await createSession(result.user.id, {
@@ -55,7 +57,8 @@ export async function POST(request: Request) {
     });
   } catch (error) {
     if (error instanceof UserAccessBlockedError) {
-      return NextResponse.json({ message: error.message }, { status: 403 });
+      console.warn("[auth:password-login] access denied", { accountStatus: error.status });
+      return NextResponse.json({ message: INVALID_LOGIN_MESSAGE }, { status: 401 });
     }
     if (isRedisDependencyError(error)) {
       console.warn("[auth:password-login] Redis dependency unavailable", error instanceof Error ? error.message : String(error));

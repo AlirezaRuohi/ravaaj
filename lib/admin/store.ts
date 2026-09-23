@@ -499,20 +499,39 @@ function normalizeOptionalString(value: unknown): string | undefined {
   const next = cleanStr(value);
   return next ? next : undefined;
 }
+class AdminUserInputError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "AdminUserInputError";
+  }
+}
+
 function normalizeEmail(value: unknown): string | null {
   const email = cleanStr(value).toLowerCase();
   if (!email) return null;
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("ایمیل معتبر نیست.");
+  if (
+    email.length > 254 ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+  ) {
+    throw new AdminUserInputError("ایمیل معتبر نیست.");
+  }
   return email;
 }
 function normalizeAdminPhone(value: unknown): string {
   const result = validatePhone(cleanStr(value));
-  if (!result.ok) throw new Error(result.message);
+  if (!result.ok) throw new AdminUserInputError(result.message);
   return result.phone;
 }
 function normalizeOptionalAdminPhone(value: unknown): string | null {
   const phone = cleanStr(value);
   return phone ? normalizeAdminPhone(phone) : null;
+}
+function adminUsernameValidationError(value: unknown): string | null {
+  const username = cleanStr(value);
+  if (!username) return null;
+  return /^[a-zA-Z0-9_]{3,24}$/.test(username)
+    ? null
+    : "نام کاربری باید انگلیسی و بین ۳ تا ۲۴ کاراکتر و فقط شامل حرف، عدد یا _ باشد.";
 }
 function prismaKnownError(error: unknown): Prisma.PrismaClientKnownRequestError | null {
   return error instanceof Prisma.PrismaClientKnownRequestError ? error : null;
@@ -529,6 +548,28 @@ function uniqueConflictMessage(error: unknown) {
   if (fields.includes("username")) return "این نام کاربری قبلاً گرفته شده است.";
   if (fields.includes("referralCode")) return "این کد معرفی قبلاً استفاده شده است.";
   return "یکی از فیلدهای یکتا قبلاً ثبت شده است.";
+}
+
+function adminUserMutationFailure(
+  operation: string,
+  ctx: AdminRecordMutationContext,
+  error: unknown,
+  fallback: string,
+): MutationResult {
+  if (error instanceof AdminUserInputError) {
+    return { ok: false, status: 400, error: error.message };
+  }
+  if (isUniqueConflict(error)) {
+    return { ok: false, status: 409, error: uniqueConflictMessage(error) };
+  }
+
+  const known = prismaKnownError(error);
+  console.error(`[admin:user-${operation}] failed`, {
+    actorAdminId: ctx.actorAdminId,
+    prismaCode: known?.code,
+    message: error instanceof Error ? error.message : String(error),
+  });
+  return { ok: false, status: 500, error: fallback };
 }
 
 function buildUserProfileRecord(id: string, body: Record<string, unknown>, before?: AnyRecord): AnyRecord {
@@ -686,6 +727,8 @@ async function getMergedUser(id: string): Promise<AnyRecord | undefined> {
 export async function createAdminUser(body: Record<string, unknown>, ctx: AdminRecordMutationContext): Promise<MutationResult> {
   const name = cleanStr(body.name);
   if (!name) return { ok: false, status: 400, error: "نام کاربر الزامی است." };
+  const usernameError = adminUsernameValidationError(body.username);
+  if (usernameError) return { ok: false, status: 400, error: usernameError };
 
   let profile: AnyRecord;
   try {
@@ -721,8 +764,12 @@ export async function createAdminUser(body: Record<string, unknown>, ctx: AdminR
 
     return { ok: true, status: 201, message: "کاربر واقعی با موفقیت ساخته شد.", data: profile };
   } catch (error) {
-    if (isUniqueConflict(error)) return { ok: false, status: 409, error: uniqueConflictMessage(error) };
-    return { ok: false, status: 400, error: error instanceof Error ? error.message : "ساخت کاربر ناموفق بود." };
+    return adminUserMutationFailure(
+      "create",
+      ctx,
+      error,
+      "ساخت کاربر انجام نشد. دوباره تلاش کنید؛ اگر مشکل ادامه داشت شناسه درخواست را از لاگ سرور بررسی کنید.",
+    );
   }
 }
 
@@ -751,6 +798,10 @@ async function isAdminLinkedUser(id: string) {
 export async function updateAdminUser(id: string, body: Record<string, unknown>, ctx: AdminRecordMutationContext): Promise<MutationResult> {
   const recordId = cleanStr(id);
   if (!recordId) return { ok: false, status: 400, error: "شناسه کاربر معتبر نیست." };
+  if (Object.prototype.hasOwnProperty.call(body, "username")) {
+    const usernameError = adminUsernameValidationError(body.username);
+    if (usernameError) return { ok: false, status: 400, error: usernameError };
+  }
 
   const before = await getMergedUser(recordId) ?? await findUserProfile(recordId);
   if (!before) return { ok: false, status: 404, error: "کاربر پیدا نشد." };
@@ -796,8 +847,12 @@ export async function updateAdminUser(id: string, body: Record<string, unknown>,
 
     return { ok: true, message: "اطلاعات واقعی کاربر با موفقیت ذخیره شد.", data: next };
   } catch (error) {
-    if (isUniqueConflict(error)) return { ok: false, status: 409, error: uniqueConflictMessage(error) };
-    return { ok: false, status: 400, error: error instanceof Error ? error.message : "ویرایش کاربر ناموفق بود." };
+    return adminUserMutationFailure(
+      "update",
+      ctx,
+      error,
+      "ویرایش کاربر انجام نشد. دوباره تلاش کنید؛ جزئیات فنی فقط در لاگ سرور ثبت شده است.",
+    );
   }
 }
 
@@ -822,7 +877,12 @@ export async function deleteAdminUser(id: string, ctx: AdminRecordMutationContex
     try {
       await prisma.user.update({ where: { id: recordId }, data: { status: "removed" } });
     } catch (error) {
-      return { ok: false, status: 500, error: error instanceof Error ? error.message : "حذف نمایشی کاربر در دیتابیس ناموفق بود." };
+      return adminUserMutationFailure(
+        "soft-delete",
+        ctx,
+        error,
+        "حذف نمایشی کاربر انجام نشد. دوباره تلاش کنید؛ جزئیات فنی فقط در لاگ سرور ثبت شده است.",
+      );
     }
   }
   await revokeUserSessions(recordId).catch(() => undefined);

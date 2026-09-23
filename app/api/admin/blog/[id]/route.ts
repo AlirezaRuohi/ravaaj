@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { databaseFailure } from "@/lib/db/error-policy";
 import { getAdminSession } from "@/lib/auth/admin-auth";
 import { hasPermission } from "@/lib/auth/admin-rbac";
 import { getClientIp } from "@/lib/security/rate-limit";
@@ -44,6 +45,15 @@ function auditContext(request: Request, session: NonNullable<Awaited<ReturnType<
   };
 }
 
+const SAFE_ARTICLE_ERRORS = new Map<string, number>([
+  ["اسلاگ مقاله معتبر نیست.", 400],
+  ["این اسلاگ قبلاً برای مقاله دیگری استفاده شده است.", 409],
+  ["این اسلاگ متعلق به یکی از مقاله‌های فعلی مجله است. همان مقاله را از پنل ویرایش کنید.", 409],
+  ["مقاله پیدا نشد.", 404],
+  ["این مقاله قبلاً وارد مدیریت محتوای پنل شده است. صفحه را تازه‌سازی کنید.", 409],
+  ["داده مقاله قابل خواندن نیست.", 409],
+]);
+
 function parseError(error: unknown) {
   if (error instanceof z.ZodError) {
     return {
@@ -54,9 +64,36 @@ function parseError(error: unknown) {
       },
     };
   }
-  const message = error instanceof Error ? error.message : "عملیات مدیریت مقاله انجام نشد.";
-  const status = /پیدا نشد/.test(message) ? 404 : /اسلاگ|عنوان|معتبر|قبلاً|متعلق/.test(message) ? 400 : 500;
-  return { status, body: { error: message } };
+
+  const requestId = crypto.randomUUID().slice(0, 8).toUpperCase();
+  const failure = databaseFailure(error);
+  if (failure) {
+    console.error("[admin:blog] database failure", {
+      requestId,
+      code: failure.body.code,
+      message: error instanceof Error ? error.message : String(error),
+    });
+    return {
+      status: failure.status,
+      body: { error: failure.body.message, request_id: requestId },
+    };
+  }
+
+  const message = error instanceof Error ? error.message : "";
+  const safeStatus = SAFE_ARTICLE_ERRORS.get(message);
+  if (safeStatus) return { status: safeStatus, body: { error: message } };
+
+  console.error("[admin:blog] unexpected failure", {
+    requestId,
+    message: error instanceof Error ? error.message : String(error),
+  });
+  return {
+    status: 500,
+    body: {
+      error: "عملیات مدیریت مقاله انجام نشد. دوباره تلاش کنید.",
+      request_id: requestId,
+    },
+  };
 }
 
 export async function GET(
