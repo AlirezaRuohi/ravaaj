@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { databaseFailure } from "@/lib/db/error-policy";
 import { getAdminSession } from "@/lib/auth/admin-auth";
 import { hasPermission } from "@/lib/auth/admin-rbac";
 import { getClientIp } from "@/lib/security/rate-limit";
@@ -87,6 +88,14 @@ function auditContext(request: Request, session: NonNullable<Awaited<ReturnType<
   };
 }
 
+const SAFE_CATEGORY_ERRORS = new Map<string, number>([
+  ["اسلاگ دسته‌بندی باید حداقل ۲ کاراکتر باشد.", 400],
+  ["عنوان دسته‌بندی باید حداقل ۲ کاراکتر باشد.", 400],
+  ["حداقل یک نوع محتوا باید برای دسته‌بندی انتخاب شود.", 400],
+  ["این اسلاگ قبلاً برای یک دسته‌بندی دیگر استفاده شده است.", 409],
+  ["دسته‌بندی پیدا نشد.", 404],
+]);
+
 function parseError(error: unknown) {
   if (error instanceof z.ZodError) {
     return {
@@ -104,9 +113,36 @@ function parseError(error: unknown) {
       body: { error: maybe.message, code: maybe.code, usage: maybe.usage },
     };
   }
-  const message = error instanceof Error ? error.message : "عملیات مدیریت دسته‌بندی انجام نشد.";
-  const status = /پیدا نشد/.test(message) ? 404 : /اسلاگ|عنوان|نوع محتوا|قبلاً/.test(message) ? 400 : 500;
-  return { status, body: { error: message } };
+
+  const requestId = crypto.randomUUID().slice(0, 8).toUpperCase();
+  const failure = databaseFailure(error);
+  if (failure) {
+    console.error("[admin:content-categories] database failure", {
+      requestId,
+      code: failure.body.code,
+      message: error instanceof Error ? error.message : String(error),
+    });
+    return {
+      status: failure.status,
+      body: { error: failure.body.message, request_id: requestId },
+    };
+  }
+
+  const message = error instanceof Error ? error.message : "";
+  const safeStatus = SAFE_CATEGORY_ERRORS.get(message);
+  if (safeStatus) return { status: safeStatus, body: { error: message } };
+
+  console.error("[admin:content-categories] unexpected failure", {
+    requestId,
+    message: error instanceof Error ? error.message : String(error),
+  });
+  return {
+    status: 500,
+    body: {
+      error: "عملیات مدیریت دسته‌بندی انجام نشد. دوباره تلاش کنید.",
+      request_id: requestId,
+    },
+  };
 }
 
 export async function GET() {
