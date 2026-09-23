@@ -2130,6 +2130,10 @@ export default function AccountDashboardPanel() {
         setPasswordFeedback({ type: "error", text: typeof payload.message === "string" ? payload.message : "تغییر رمز عبور انجام نشد." });
         return;
       }
+      if (typeof payload.redirectTo === "string" && payload.redirectTo.startsWith("/")) {
+        window.location.assign(payload.redirectTo);
+        return;
+      }
       setPasswordModalOpen(false);
       setPasswordForm({ current: "", next: "", confirm: "" });
       setPasswordVisible(false);

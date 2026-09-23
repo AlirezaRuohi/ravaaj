@@ -180,6 +180,28 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   try {
     const admin = await updateAdminForMutation(id, data);
     await writeAdminAudit({ actorAdminId: session.adminId, actorEmail: session.email, ipAddress: request.headers.get("x-forwarded-for") ?? undefined, userAgent: request.headers.get("user-agent") ?? undefined }, { actionType: "admin_updated", targetEntity: "admin_users", targetId: id, before: { email: before.email, name: before.name, role: before.role, status: before.status, mfaEnabled: before.mfaEnabled }, after: { email: admin.email, name: admin.name, role: admin.role, status: admin.status, mfaEnabled: admin.mfaEnabled }, reason: "ویرایش تنظیمات ادمین" });
+
+    const permissionsChanged =
+      [...before.permissions].map(String).sort().join("\u0000") !==
+      [...admin.permissions].map(String).sort().join("\u0000");
+    const securityContextChanged = Boolean(body.password) ||
+      before.email !== admin.email ||
+      before.role !== admin.role ||
+      before.status !== admin.status ||
+      before.mfaEnabled !== admin.mfaEnabled ||
+      permissionsChanged;
+
+    // A changed credential or authorization context must not leave any old
+    // browser session usable. This is intentionally stronger than relying on
+    // per-request RBAC refresh alone because password changes have no DB role
+    // delta for the session resolver to notice.
+    if (securityContextChanged) {
+      await revokeAllAdminSessions(
+        id,
+        body.password ? "password_changed_by_admin" : "admin_security_context_changed",
+      );
+    }
+
     return NextResponse.json({ data: safeAdmin(admin), message: "تنظیمات ادمین ذخیره شد." });
   } catch (error) {
     if (typeof error === "object" && error && "code" in error && (error as { code?: string }).code === "P2002") return NextResponse.json({ error: "این ایمیل قبلاً برای یک ادمین ثبت شده است." }, { status: 409 });

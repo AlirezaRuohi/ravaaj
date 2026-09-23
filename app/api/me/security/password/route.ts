@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getSessionUserId } from "@/lib/auth/session";
+import { destroySession, getSessionUserId } from "@/lib/auth/session";
 import { readUserPasswordCredentialState } from "@/lib/auth/user-password-compat";
 import {
   changeUserPassword,
@@ -96,10 +96,12 @@ export async function POST(request: Request) {
 
     const changed = await changeUserPassword(userId, password);
     if (!changed.ok) return NextResponse.json({ ok: false, message: changed.message }, { status: 400 });
+    await destroySession();
     return NextResponse.json({
       ok: true,
       hasPassword: true,
-      message: "رمز عبور تغییر کرد. دستگاه‌های دیگر خارج شدند.",
+      redirectTo: "/auth",
+      message: "رمز عبور تغییر کرد. همه نشست‌ها بسته شدند؛ دوباره وارد شو.",
     });
   } catch (error) {
     if (error instanceof Error && error.message === "PASSWORD_RECENTLY_USED") {

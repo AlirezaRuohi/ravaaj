@@ -772,7 +772,12 @@ export async function updateAdminUser(id: string, body: Record<string, unknown>,
       await prisma.user.update({ where: { id: recordId }, data: { ...coreData, ...identityResets } as never });
       if ("emailVerifiedAt" in identityResets) next.emailVerified = false;
       if ("phoneVerifiedAt" in identityResets) next.phoneVerified = false;
-      if (cleanStr(next.status) !== "active") await revokeUserSessions(recordId).catch(() => undefined);
+      const authenticationContextChanged =
+        Object.keys(identityResets).length > 0 ||
+        cleanStr(next.status) !== cleanStr(before.status);
+      if (authenticationContextChanged) {
+        await revokeUserSessions(recordId).catch(() => undefined);
+      }
     } else {
       // Converts old admin-only records from the previous panel versions into real auth users.
       await prisma.user.create({ data: { id: recordId, ...coreData, role: "explorer" } as never });
