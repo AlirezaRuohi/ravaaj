@@ -65,7 +65,8 @@ export async function createUserPasswordRecovery(identifier: unknown, channel?: 
 
   const blocked = Boolean(user && (user.status !== "active" || user.mergedIntoUserId));
   const eligible = Boolean(user) && !blocked;
-  // وضعیت حساب برمی‌گردد تا مسیر بازیابی هم مثل ورود، جای سکوت جواب بدهد.
+  // Account status is retained only for server-side diagnostics. Public recovery
+  // responses deliberately do not expose existence or status of the account.
   const accountStatus = user ? (user.mergedIntoUserId ? "merged" : user.status) : null;
   const challengeUserId = eligible && user
     ? user.id
