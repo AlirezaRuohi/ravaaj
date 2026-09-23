@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { normalizeIranPhone, toEnglishDigits, validatePhone } from "@/lib/auth/phone";
 import { normalizeEmail, validateEmail } from "@/lib/auth/identity";
+import { validateUsernamePolicy } from "@/lib/auth/username-policy";
 import {
   clearPendingEmailCodeSession,
   readPendingEmailCodeSession,
@@ -294,11 +295,22 @@ export default function AuthFlowClient({ initialStep = "login", initialProfile, 
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || "کد واردشده صحیح نیست.");
       if (mode === "email") clearPendingEmailCodeSession(SIGN_IN_EMAIL_CODE_SESSION_KEY);
-      if (data.user?.profileCompleted) {
+      const serverRedirect =
+        typeof data.redirectTo === "string" &&
+        data.redirectTo.startsWith("/") &&
+        !data.redirectTo.startsWith("//")
+          ? data.redirectTo
+          : data.user?.profileCompleted
+            ? "/me"
+            : "/complete-profile";
+
+      if (serverRedirect === "/complete-profile") {
+        setStep("profile");
+      } else if (serverRedirect !== "/me") {
+        window.location.assign(serverRedirect);
+      } else {
         setStep("success");
         window.setTimeout(() => (window.location.href = redirectTo), 900);
-      } else {
-        setStep("profile");
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "کد واردشده صحیح نیست.");
@@ -308,6 +320,12 @@ export default function AuthFlowClient({ initialStep = "login", initialProfile, 
   }
 
   async function completeProfile() {
+    const usernameResult = validateUsernamePolicy(username, { optional: true });
+    if (!usernameResult.ok) {
+      setError(usernameResult.message);
+      return;
+    }
+
     setLoading(true);
     setError("");
     try {
@@ -317,7 +335,7 @@ export default function AuthFlowClient({ initialStep = "login", initialProfile, 
         credentials: "include",
         body: JSON.stringify({
           name,
-          username: username || undefined,
+          username: usernameResult.username ?? undefined,
           referralCode: referralCode.trim() || undefined,
           accountMode,
           ...(accountMode === "business"
@@ -455,7 +473,7 @@ export default function AuthFlowClient({ initialStep = "login", initialProfile, 
                   <label className="mb-1.5 block text-xs font-extrabold text-slate-700">نام کاربری</label>
                   <div className="flex h-11 items-center gap-3 rounded-2xl border border-violet-100 bg-white px-4 shadow-sm shadow-violet-100 focus-within:border-violet-300">
                     <AtSign className="h-5 w-5 shrink-0 text-slate-400" />
-                    <input dir="ltr" value={username} onChange={(e) => setUsername(e.target.value)} placeholder="اختیاری (انگلیسی)" className="w-full bg-transparent text-left text-sm font-bold text-slate-800 outline-none placeholder:text-right placeholder:text-slate-300" />
+                    <input dir="ltr" value={username} onChange={(e) => setUsername(e.target.value)} placeholder="اختیاری؛ حداقل یک حرف انگلیسی" className="w-full bg-transparent text-left text-sm font-bold text-slate-800 outline-none placeholder:text-right placeholder:text-slate-300" />
                   </div>
                 </div>
                 <div>

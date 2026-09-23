@@ -4,6 +4,7 @@ import { createAdminPasswordRecovery, resetAdminPassword, verifyAdminPasswordRec
 import { deliverAdminPasswordRecoveryCode } from "@/lib/auth/delivery";
 import { isDatabaseSchemaDriftError } from "@/lib/db/schema-compat";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
+import { completeOtpSend, releaseOtpSend, reserveOtpSend, OTP_SEND_COOLDOWN_SECONDS } from "@/lib/auth/otp";
 
 const requestSchema = z.object({ action: z.literal("request"), email: z.string().trim().email().max(254) });
 const resetSchema = z.object({ action: z.literal("reset"), email: z.string().trim().email().max(254), code: z.string().regex(/^\d{6}$/), password: z.string().min(1).max(256), confirmPassword: z.string().min(1).max(256) });
@@ -16,12 +17,38 @@ export async function POST(request: Request) {
 
   const requestBody = requestSchema.safeParse(body);
   if (requestBody.success) {
-    const result = await createAdminPasswordRecovery(requestBody.data.email);
-    if (result.adminId) {
-      try { await deliverAdminPasswordRecoveryCode(requestBody.data.email, result.code); }
-      catch (error) { console.error("Admin password recovery delivery failed", error); }
+    const normalizedEmail = requestBody.data.email.toLowerCase().trim();
+    const recipient = `email:${normalizedEmail}`;
+    const reservation = await reserveOtpSend(recipient);
+    if (!reservation.acquired) {
+      return rateLimitResponse(
+        reservation.retryAfter,
+        "برای ارسال دوباره کد بازیابی کمی صبر کنید.",
+      );
     }
-    return NextResponse.json({ ok: true, message: "اگر این ایمیل مربوط به یک ادمین فعال باشد، کد بازیابی ارسال شد." });
+
+    try {
+      const result = await createAdminPasswordRecovery(normalizedEmail);
+      if (result.adminId) {
+        try {
+          await deliverAdminPasswordRecoveryCode(normalizedEmail, result.code);
+        } catch (error) {
+          // Keep the public response indistinguishable from a missing/disabled
+          // admin while still charging the recipient cooldown. Repeated retries
+          // must not turn a provider outage into an email flood.
+          console.error("Admin password recovery delivery failed", error);
+        }
+      }
+      await completeOtpSend(recipient, reservation.token, "accepted");
+      return NextResponse.json({
+        ok: true,
+        resendAfter: OTP_SEND_COOLDOWN_SECONDS,
+        message: "اگر این ایمیل مربوط به یک ادمین فعال باشد، کد بازیابی ارسال شد.",
+      });
+    } catch (error) {
+      await releaseOtpSend(recipient, reservation.token).catch(() => undefined);
+      throw error;
+    }
   }
 
   const resetBody = resetSchema.safeParse(body);

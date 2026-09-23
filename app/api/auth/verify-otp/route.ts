@@ -10,6 +10,7 @@ import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security
 import { dbCreateNotification } from "@/lib/data/notifications";
 import { findUserPasswordCredential } from "@/lib/auth/user-password-compat";
 import { claimExternalTeamMembershipsForUser } from "@/lib/workspaces/collaboration-invites";
+import { resolvePostLoginState } from "@/lib/auth/post-login-state";
 
 export async function POST(request: Request) {
   try {
@@ -82,9 +83,10 @@ export async function POST(request: Request) {
     }
 
     const mustChangePassword = Boolean(credential?.mustChangePassword);
-    const redirectTo = mustChangePassword
-      ? "/auth/password/change"
-      : user.profileCompleted ? "/me" : "/complete-profile";
+    const postLogin = resolvePostLoginState({
+      profileCompleted: user.profileCompleted,
+      mustChangePassword,
+    });
 
     return NextResponse.json({
       user: {
@@ -95,8 +97,8 @@ export async function POST(request: Request) {
         mustChangePassword,
       },
       isNewUser,
-      next: mustChangePassword ? "password-change" : user.profileCompleted ? "me" : "complete-profile",
-      redirectTo,
+      next: postLogin.next,
+      redirectTo: postLogin.redirectTo,
       message: user.profileCompleted
         ? "ورود با موفقیت انجام شد."
         : "راه ارتباطی شما تایید شد. حالا مشخصاتت را کامل کن.",

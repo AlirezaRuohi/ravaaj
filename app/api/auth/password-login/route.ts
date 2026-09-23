@@ -5,6 +5,7 @@ import { createSession } from "@/lib/auth/session";
 import { consumeLocalBurstLimit, consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
 import { dbCreateNotification } from "@/lib/data/notifications";
 import { isRedisDependencyError, redisUnavailableResponse } from "@/lib/redis-errors";
+import { resolvePostLoginState } from "@/lib/auth/post-login-state";
 
 const INVALID_LOGIN_MESSAGE = "ایمیل/موبایل یا رمز عبور صحیح نیست.";
 
@@ -45,14 +46,12 @@ export async function POST(request: Request) {
       targetHref: "/me?view=account",
     }).catch(() => undefined);
 
-    const redirectTo = result.user.mustChangePassword
-      ? "/auth/password/change"
-      : result.user.profileCompleted ? "/me" : "/complete-profile";
+    const postLogin = resolvePostLoginState(result.user);
     return NextResponse.json({
       ok: true,
       user: result.user,
-      next: result.user.mustChangePassword ? "password-change" : result.user.profileCompleted ? "me" : "complete-profile",
-      redirectTo,
+      next: postLogin.next,
+      redirectTo: postLogin.redirectTo,
       message: "ورود با موفقیت انجام شد.",
     });
   } catch (error) {

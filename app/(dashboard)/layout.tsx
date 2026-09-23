@@ -15,5 +15,6 @@ export default async function DashboardLayout({ children }: { children: ReactNod
     redirect(`/auth?next=${encodeURIComponent(dashboardNextPath(pathname))}`);
   }
   if (user.passwordCredential?.mustChangePassword) redirect("/auth/password/change");
+  if (!user.profileCompleted) redirect("/complete-profile");
   return <>{children}</>;
 }

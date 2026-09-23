@@ -46,7 +46,6 @@ export type UserForm = {
   postalCode: string;
   avatarUrl: string;
   bio: string;
-  accessLevel: string;
   status: string;
   riskLevel: string;
   kycStatus: string;
@@ -76,14 +75,6 @@ const STATUS_OPTIONS = [
   { value: "removed", label: "حذف نمایشی", hint: "حساب از پنل عادی حذف شده" },
 ];
 
-
-const ACCESS_OPTIONS = [
-  { value: "standard", label: "استاندارد" },
-  { value: "trusted", label: "قابل اعتماد" },
-  { value: "staff", label: "داخلی/Staff" },
-  { value: "admin", label: "ادمین" },
-  { value: "owner", label: "مالک سیستم" },
-];
 
 const KYC_OPTIONS = [
   { value: "not_started", label: "شروع نشده" },
@@ -141,7 +132,6 @@ function emptyForm(): UserForm {
     postalCode: "",
     avatarUrl: "",
     bio: "",
-    accessLevel: "standard",
     status: "active",
     riskLevel: "low",
     kycStatus: "not_started",
@@ -180,7 +170,6 @@ export function userToForm(record: AnyRecord): UserForm {
     postalCode: String(record.postalCode ?? ""),
     avatarUrl: String(record.avatarUrl ?? ""),
     bio: String(record.bio ?? ""),
-    accessLevel: String(record.accessLevel ?? "standard"),
     status: String(record.status ?? "active"),
     riskLevel: String(record.riskLevel ?? "low"),
     kycStatus: String(record.kycStatus ?? "not_started"),
@@ -551,7 +540,7 @@ export function UserFormFields({ form, onChange, onToggleRestriction, mode = "ed
   const [activeTab, setActiveTab] = useState<UserFormTab>("basic");
   const tabs: Array<{ id: UserFormTab; label: string; icon: ReactNode }> = [
     { id: "basic", label: "اطلاعات اصلی", icon: <Fingerprint className="h-4 w-4" /> },
-    { id: "access", label: "نقش و امنیت", icon: <UserCog className="h-4 w-4" /> },
+    { id: "access", label: "وضعیت و امنیت", icon: <UserCog className="h-4 w-4" /> },
     { id: "finance", label: "مالی و اعتماد", icon: <WalletCards className="h-4 w-4" /> },
     { id: "moderation", label: "محدودیت و یادداشت", icon: <ShieldAlert className="h-4 w-4" /> },
   ];
@@ -593,9 +582,21 @@ export function UserFormFields({ form, onChange, onToggleRestriction, mode = "ed
       ) : null}
 
       {activeTab === "access" ? (
-        <FormSection title="دسترسی و امنیت" description="فیلدهای حساس حساب در یک بخش جدا نگه داشته شده‌اند." icon={<UserCog className="h-5 w-5" />}>
+        <FormSection
+          title="وضعیت و امنیت"
+          description="این بخش وضعیت و محدودیت‌های حساب کاربری را مدیریت می‌کند؛ مجوزهای پنل مدیریت فقط از حساب‌های مستقل ادمین اعمال می‌شوند."
+          icon={<UserCog className="h-5 w-5" />}
+        >
+          <div className="rounded-2xl border border-violet-200 bg-violet-50/70 p-4">
+            <p className="text-xs font-black text-violet-900">دسترسی مدیریتی از این پرونده قابل اعطا نیست.</p>
+            <p className="mt-1 text-[11px] font-bold leading-6 text-violet-800/80">
+              برای ساخت یا تغییر نقش مدیریتی، از بخش ادمین‌ها استفاده کن. نقش ادمین و مالک سیستم به رکورد کاربر عادی وابسته نیست.
+            </p>
+            <Link href="/admin/admins" className="mt-2 inline-flex text-xs font-black text-violet-700 hover:text-violet-900">
+              مدیریت ادمین‌ها
+            </Link>
+          </div>
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-            <FilterSelect label="سطح دسترسی" value={form.accessLevel} onChange={(value) => onChange({ ...form, accessLevel: value })} options={ACCESS_OPTIONS} />
             <FilterSelect label="وضعیت حساب" value={form.status} onChange={(value) => onChange({ ...form, status: value })} options={STATUS_OPTIONS.filter((item) => item.value !== "all")} />
             <FilterSelect label="سطح ریسک" value={form.riskLevel} onChange={(value) => onChange({ ...form, riskLevel: value })} options={RISK_OPTIONS.filter((item) => item.value !== "all")} />
             <FilterSelect label="وضعیت احراز" value={form.kycStatus} onChange={(value) => onChange({ ...form, kycStatus: value })} options={KYC_OPTIONS} />

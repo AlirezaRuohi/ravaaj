@@ -6,20 +6,12 @@ import { rewardReferrer } from "@/lib/auth/referrals";
 import { createOrganizationWorkspace, ensurePersonalWorkspaceForUser, syncPersonalWorkspaceProfile } from "@/lib/workspaces/service";
 import { setActiveWorkspaceCookie } from "@/lib/workspaces/context";
 import { consumeRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
+import { validateUsernamePolicy } from "@/lib/auth/username-policy";
 
 function validateName(value: unknown) {
   if (typeof value !== "string" || !value.trim()) return "نام و نام خانوادگی را وارد کن.";
   if (value.trim().length < 3) return "نام را کمی کامل‌تر وارد کن.";
   if (/\d/.test(value)) return "نام نباید شامل عدد باشد.";
-  return null;
-}
-
-function validateUsername(value: unknown) {
-  if (value === undefined || value === null || value === "") return null;
-  if (typeof value !== "string") return "نام کاربری معتبر نیست.";
-  if (!/^[a-zA-Z0-9_]{3,24}$/.test(value)) {
-    return "نام کاربری باید انگلیسی باشد و فقط شامل حروف، عدد یا _ باشد.";
-  }
   return null;
 }
 
@@ -47,8 +39,8 @@ export async function POST(request: Request) {
     const nameError = validateName(body.name);
     if (nameError) return NextResponse.json({ message: nameError }, { status: 400 });
 
-    const usernameError = validateUsername(body.username);
-    if (usernameError) return NextResponse.json({ message: usernameError }, { status: 400 });
+    const username = validateUsernamePolicy(body.username, { optional: true });
+    if (!username.ok) return NextResponse.json({ message: username.message }, { status: 400 });
 
     const businessError = validateBusinessProfile(body);
     if (businessError) return NextResponse.json({ message: businessError }, { status: 400 });
@@ -60,9 +52,13 @@ export async function POST(request: Request) {
     });
     if (!before) return NextResponse.json({ message: "حساب کاربری پیدا نشد." }, { status: 404 });
 
-    if (body.accountMode === "business" && before.profileCompleted) {
+    if (before.profileCompleted) {
       return NextResponse.json(
-        { message: "برای ساخت مجموعه جدید از بخش مدیریت حساب‌ها استفاده کن." },
+        {
+          code: "PROFILE_ALREADY_COMPLETED",
+          message: "مشخصات اولیه این حساب قبلاً تکمیل شده است.",
+          redirectTo: "/me",
+        },
         { status: 409 },
       );
     }
@@ -84,7 +80,7 @@ export async function POST(request: Request) {
         where: { id: userId },
         data: {
           name: String(body.name).trim(),
-          username: typeof body.username === "string" && body.username.trim() ? body.username.trim() : null,
+          username: username.username,
           role: "explorer",
           profileCompleted: true,
           ...(!before.referredById && inviterId ? { referredById: inviterId } : {}),
