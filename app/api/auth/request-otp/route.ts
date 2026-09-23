@@ -4,7 +4,7 @@ import { validateAuthIdentity } from "@/lib/auth/identity";
 import { checkIdentityLoginEligibility } from "@/lib/auth/users";
 import { canExposeDevelopmentOtp, deliverOtp } from "@/lib/auth/delivery";
 import { issueOtpChallenge } from "@/lib/auth/otp-challenge";
-import { completeOtpSend, reserveOtpSend } from "@/lib/auth/otp";
+import { completeOtpSend, createOtp, reserveOtpSend } from "@/lib/auth/otp";
 import {
   consumeLocalBurstLimit,
   consumeRateLimit,
@@ -157,6 +157,7 @@ export async function POST(request: Request) {
           identityLabel,
         );
       }
+      const decoyChallenge = await createOtp(result.identifier);
       await completeOtpSend(recipient, reservation.token, "accepted");
       const requestId = crypto.randomUUID();
       console.warn("OTP request suppressed for ineligible account", {
@@ -167,7 +168,7 @@ export async function POST(request: Request) {
       return acceptedOtpResponse({
         requestId,
         channel: result.channel,
-        expiresIn: OTP_POLICY.challengeTtlSeconds,
+        expiresIn: decoyChallenge.expiresIn,
         resendAfter: OTP_POLICY.resendCooldownSeconds,
       });
     }
