@@ -392,8 +392,8 @@ async function prepareVideo(file: File, buffer: Buffer): Promise<PrepareMediaRes
       ok: false,
       status: unavailable ? 503 : 400,
       error: unavailable
-        ? "FFprobe/FFmpeg روی محیط اجرا در دسترس نیست؛ ویدیو از قرنطینه خارج نشد."
-        : `ویدیو سالم یا مطابق سیاست پردازش نیست: ${message}`,
+        ? "پردازش امن ویدیو موقتاً در دسترس نیست."
+        : "ویدیو سالم یا مطابق سیاست پردازش نیست.",
     };
   } finally {
     await rm(dir, { recursive: true, force: true }).catch(() => undefined);
