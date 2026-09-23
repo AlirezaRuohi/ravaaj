@@ -103,7 +103,11 @@ export async function POST(request: Request) {
     });
   } catch (error) {
     if (error instanceof UserAccessBlockedError) {
-      return NextResponse.json({ message: error.message }, { status: 403 });
+      console.warn("[auth:verify-otp] access denied", { accountStatus: error.status });
+      return NextResponse.json(
+        { message: "امکان تکمیل ورود با این مشخصات وجود ندارد. دوباره درخواست کد بده." },
+        { status: 401 },
+      );
     }
     return NextResponse.json(
       { message: "مشکلی پیش آمد. لطفاً دوباره تلاش کن." },
