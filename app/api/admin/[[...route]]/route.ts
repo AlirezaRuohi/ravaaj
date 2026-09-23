@@ -1181,7 +1181,19 @@ async function handlePATCH(req: Request) {
       return json({ request_id: crypto.randomUUID(), status: "ok", message: "عملیات پس از تأیید دوم اجرا شد.", data: completed });
     } catch (error) {
       await failApprovalRequest({ rowId: claimed.rowId, approval: claimed.approval, error });
-      return json({ status: "error", error_code: "APPROVAL_EXECUTION_FAILED", error: error instanceof Error ? error.message : "اجرای عملیات ناموفق بود." }, { status: 409 });
+      const requestId = crypto.randomUUID().slice(0, 8).toUpperCase();
+      console.error("[admin:approval-execution] failed", {
+        requestId,
+        approvalId: claimed.approval.id,
+        actionKind: claimed.approval.actionKind,
+        message: error instanceof Error ? error.message : String(error),
+      });
+      return json({
+        status: "error",
+        error_code: "APPROVAL_EXECUTION_FAILED",
+        error: "اجرای عملیات تأییدشده انجام نشد. شناسه پیگیری را در لاگ سرور بررسی کنید.",
+        request_id: requestId,
+      }, { status: 409 });
     }
   }
 
