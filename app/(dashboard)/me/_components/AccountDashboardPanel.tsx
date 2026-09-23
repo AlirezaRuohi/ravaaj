@@ -1485,7 +1485,7 @@ function AccountPasswordModal({
                 {hasPassword ? "تغییر رمز عبور" : "تعیین رمز عبور"}
               </h2>
               <p className="mt-1 text-xs font-bold leading-6 text-slate-500">
-                {hasPassword ? "رمز فعلی را وارد کن، بعد رمز جدید." : "حداقل ۸ کاراکتر، شامل حرف و عدد."}
+                {hasPassword ? "رمز فعلی را وارد کن؛ رمز جدید باید شامل حرف کوچک، حرف بزرگ، عدد و کاراکتر ویژه باشد." : "حداقل ۸ کاراکتر، شامل حرف کوچک، حرف بزرگ، عدد و کاراکتر ویژه."}
               </p>
             </div>
           </div>
@@ -1523,7 +1523,7 @@ function AccountPasswordModal({
             id="account-password-new"
             label={hasPassword ? "رمز جدید" : "رمز عبور"}
             value={newPassword}
-            placeholder="حداقل ۸ کاراکتر"
+            placeholder="۸+ کاراکتر؛ کوچک، بزرگ، عدد و ویژه"
             autoComplete="new-password"
             visible={visible}
             onChange={onNewPasswordChange}

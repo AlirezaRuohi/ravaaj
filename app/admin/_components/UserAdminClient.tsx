@@ -26,6 +26,7 @@ import {
 import { AdminToast, Badge, Button, Card, FilterSelect, PageHeader, PermissionNotice, RiskBadge, StatusBadge, cn } from "./AdminPrimitives";
 import { formatMoney, getRisk, getStatus, type AnyRecord } from "../_lib/admin-config";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
+import { normalizeNationalCode } from "@/lib/auth/national-code";
 
 type ToastMessage = { type: "ok" | "error" | "warning"; text: string } | null;
 type UserFormTab = "basic" | "access" | "finance" | "moderation";
@@ -566,7 +567,7 @@ export function UserFormFields({ form, onChange, onToggleRestriction, mode = "ed
             <Field label="نام کاربری"><input className="admin-input" value={form.username} onChange={(e) => onChange({ ...form, username: e.target.value })} placeholder="username" dir="ltr" /></Field>
             <Field label="موبایل"><input className="admin-input" value={form.phone} onChange={(e) => onChange({ ...form, phone: e.target.value })} placeholder="0912…" dir="ltr" /></Field>
             <Field label="ایمیل"><input className="admin-input" value={form.email} onChange={(e) => onChange({ ...form, email: e.target.value })} placeholder="user@example.com" dir="ltr" /></Field>
-            <Field label="کد ملی"><input className="admin-input" value={form.nationalCode} onChange={(e) => onChange({ ...form, nationalCode: e.target.value })} dir="ltr" /></Field>
+            <Field label="کد ملی"><input className="admin-input" value={form.nationalCode} onChange={(e) => onChange({ ...form, nationalCode: normalizeNationalCode(e.target.value).slice(0, 10) })} inputMode="numeric" maxLength={10} placeholder="۱۰ رقم و یکتا" dir="ltr" /></Field>
             <Field label="تاریخ تولد"><input className="admin-input" value={form.birthDate} onChange={(e) => onChange({ ...form, birthDate: e.target.value })} placeholder="۱۳۷۸/۰۴/۲۱" /></Field>
             <FilterSelect label="جنسیت" value={form.gender} onChange={(value) => onChange({ ...form, gender: value })} options={[{ value: "not_set", label: "ثبت نشده" }, { value: "male", label: "مرد" }, { value: "female", label: "زن" }, { value: "other", label: "سایر" }]} />
             <Field label="استان"><input className="admin-input" value={form.province} onChange={(e) => onChange({ ...form, province: e.target.value })} /></Field>
