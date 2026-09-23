@@ -11,7 +11,39 @@ const healthSecret = (process.env.HEALTHCHECK_SECRET || process.env.CRON_SECRET 
 
 const checks = [
   { path: "/api/health", kind: "json", statuses: [200] },
-  { path: "/", kind: "html", statuses: [200] },
+  {
+    path: "/",
+    kind: "html",
+    statuses: [200],
+    requiredHeaders: {
+      "x-content-type-options": "nosniff",
+      "x-frame-options": "DENY",
+      "referrer-policy": "strict-origin-when-cross-origin",
+    },
+    absentHeaders: ["x-powered-by"],
+  },
+  { path: "/", method: "HEAD", kind: "none", statuses: [200] },
+  {
+    path: "/me",
+    method: "OPTIONS",
+    kind: "none",
+    statuses: [405],
+    requiredHeaders: { allow: "GET, HEAD" },
+  },
+  {
+    path: "/me",
+    method: "POST",
+    kind: "none",
+    statuses: [405],
+    requiredHeaders: { allow: "GET, HEAD" },
+  },
+  {
+    path: "/admin",
+    method: "PUT",
+    kind: "none",
+    statuses: [405],
+    requiredHeaders: { allow: "GET, HEAD" },
+  },
   { path: "/products", kind: "html", statuses: [200] },
   { path: "/needs", kind: "html", statuses: [200] },
   { path: "/hamrahi", kind: "html", statuses: [200] },
@@ -38,14 +70,36 @@ async function execute(check) {
     const startedAt = performance.now();
     try {
       const response = await fetch(`${baseUrl}${check.path}`, {
-        headers: { Accept: check.kind === "json" ? "application/json" : "text/html", ...(check.headers ?? {}) },
-        redirect: "follow",
+        method: check.method ?? "GET",
+        headers: {
+          Accept:
+            check.kind === "json"
+              ? "application/json"
+              : check.kind === "html"
+                ? "text/html"
+                : "*/*",
+          ...(check.headers ?? {}),
+        },
+        redirect: check.redirect ?? "manual",
         cache: "no-store",
         signal: AbortSignal.timeout(timeoutMs),
       });
       const durationMs = Math.round(performance.now() - startedAt);
       const contentType = response.headers.get("content-type") || "";
       if (!check.statuses.includes(response.status)) throw new Error(`HTTP ${response.status}`);
+
+      for (const [name, expected] of Object.entries(check.requiredHeaders ?? {})) {
+        const actual = response.headers.get(name);
+        if (actual !== expected) {
+          throw new Error(`header '${name}' expected '${expected}', got '${actual ?? "<missing>"}'`);
+        }
+      }
+      for (const name of check.absentHeaders ?? []) {
+        if (response.headers.has(name)) {
+          throw new Error(`header '${name}' must be absent`);
+        }
+      }
+
       if (check.kind === "json") {
         if (!contentType.includes("application/json")) throw new Error(`expected JSON, got '${contentType}'`);
         await response.json();
@@ -54,7 +108,13 @@ async function execute(check) {
         const body = await response.text();
         if (!body.toLowerCase().includes("<!doctype html")) throw new Error("HTML document marker missing");
       }
-      return { ok: true, path: check.path, status: response.status, durationMs };
+      return {
+        ok: true,
+        path: check.path,
+        method: check.method ?? "GET",
+        status: response.status,
+        durationMs,
+      };
     } catch (error) {
       lastError = error;
       if (attempt < attempts) await sleep(500 * attempt);
@@ -66,7 +126,7 @@ async function execute(check) {
 const results = [];
 for (const check of checks) results.push(await execute(check));
 for (const result of results) {
-  if (result.ok) console.log(`✓ ${result.path} · ${result.status} · ${result.durationMs}ms`);
+  if (result.ok) console.log(`✓ ${result.method} ${result.path} · ${result.status} · ${result.durationMs}ms`);
   else console.error(`✖ ${result.path} · ${result.error}`);
 }
 const failed = results.filter((result) => !result.ok);

@@ -102,6 +102,16 @@ export function proxy(request: NextRequest) {
     response.headers.set("Content-Security-Policy", csp);
     return response;
   };
+  const methodNotAllowed = (allowed: readonly string[]) => finalize(
+    new NextResponse(null, {
+      status: 405,
+      headers: {
+        Allow: allowed.join(", "),
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+      },
+    }),
+  );
   const pass = () => finalize(NextResponse.next({ request: { headers: requestHeaders } }));
   const conceal = () => {
     const url = request.nextUrl.clone();
@@ -139,7 +149,7 @@ export function proxy(request: NextRequest) {
   // Force the configured admin entry GET request to render the login page.
   // This prevents accidental rewrites to the session API when the public gate
   // path is opened directly in a browser.
-  if (normalizedPath === loginPath && request.method === "GET") {
+  if (normalizedPath === loginPath && (request.method === "GET" || request.method === "HEAD")) {
     const response = NextResponse.rewrite(new URL(INTERNAL_ADMIN_LOGIN_PAGE, request.url), {
       request: { headers: requestHeaders },
     });
@@ -168,19 +178,20 @@ export function proxy(request: NextRequest) {
   }
 
   if (normalizedPath === loginPath) {
-    if (request.method === "POST") {
-      return rewriteAdminEntry(INTERNAL_ADMIN_LOGIN_API);
-    }
-
-    const response = rewriteAdminEntry(INTERNAL_ADMIN_LOGIN_PAGE);
-    response.headers.set("Cache-Control", "no-store");
-    response.headers.set("Referrer-Policy", "no-referrer");
-    response.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
-    return response;
+    return methodNotAllowed(["GET", "HEAD", "POST"]);
   }
 
   if (normalizedPath === loginEndpoint) {
     return request.method === "POST" ? rewriteAdminEntry(INTERNAL_ADMIN_LOGIN_API) : conceal();
+  }
+
+  // App Router pages are navigation resources, not mutation endpoints. HEAD is
+  // intentionally allowed alongside GET per HTTP semantics; every other method
+  // is rejected before route rendering so protected and public pages behave
+  // consistently and cannot accidentally acquire method handlers.
+  const isPageRequest = !normalizedPath.startsWith("/api/");
+  if (isPageRequest && request.method !== "GET" && request.method !== "HEAD") {
+    return methodNotAllowed(["GET", "HEAD"]);
   }
 
   if (normalizedPath === LEGACY_BLOG_ADMIN_PATH || normalizedPath.startsWith(`${LEGACY_BLOG_ADMIN_PATH}/`)) {
