@@ -7,6 +7,7 @@ import { revokeUserSessions } from "@/lib/auth/session";
 import { permissionRequirementForEntityAction } from "@/lib/auth/admin-rbac";
 import { dbCreateNotification } from "@/lib/data/notifications";
 import { validatePhone } from "@/lib/auth/phone";
+import { validateUsernamePolicy } from "@/lib/auth/username-policy";
 import { type EntityKind } from "@/app/api/admin/_mock/ravaj-template-db";
 import { getStatus, nextStatusFor, type AnyRecord } from "@/app/admin/_lib/admin-config";
 import {
@@ -527,11 +528,22 @@ function normalizeOptionalAdminPhone(value: unknown): string | null {
   return phone ? normalizeAdminPhone(phone) : null;
 }
 function adminUsernameValidationError(value: unknown): string | null {
-  const username = cleanStr(value);
-  if (!username) return null;
-  return /^[a-zA-Z0-9_]{3,24}$/.test(username)
-    ? null
-    : "نام کاربری باید انگلیسی و بین ۳ تا ۲۴ کاراکتر و فقط شامل حرف، عدد یا _ باشد.";
+  const result = validateUsernamePolicy(value, { optional: true });
+  return result.ok ? null : result.message;
+}
+
+const USER_AUTHORIZATION_FIELDS = new Set([
+  "accessLevel",
+  "role",
+  "userRole",
+  "userRoleLabel",
+]);
+
+function adminUserAuthorizationFieldError(body: Record<string, unknown>) {
+  const field = Object.keys(body).find((key) => USER_AUTHORIZATION_FIELDS.has(key));
+  return field
+    ? "دسترسی مدیریتی از پرونده کاربر قابل تغییر نیست. برای اعطای دسترسی از بخش «ادمین‌ها» و حساب مدیریتی مستقل استفاده کنید."
+    : null;
 }
 function prismaKnownError(error: unknown): Prisma.PrismaClientKnownRequestError | null {
   return error instanceof Prisma.PrismaClientKnownRequestError ? error : null;
@@ -640,6 +652,7 @@ function buildUserProfileRecord(id: string, body: Record<string, unknown>, befor
     updatedAt: now,
     stats: before?.stats ?? { payments: 0, refunds: 0, comments: 0, signals: 0 },
   };
+  delete data.accessLevel;
   delete data.role;
   delete data.userRole;
   delete data.userRoleLabel;
@@ -725,6 +738,8 @@ async function getMergedUser(id: string): Promise<AnyRecord | undefined> {
 }
 
 export async function createAdminUser(body: Record<string, unknown>, ctx: AdminRecordMutationContext): Promise<MutationResult> {
+  const authorizationFieldError = adminUserAuthorizationFieldError(body);
+  if (authorizationFieldError) return { ok: false, status: 400, error: authorizationFieldError };
   const name = cleanStr(body.name);
   if (!name) return { ok: false, status: 400, error: "نام کاربر الزامی است." };
   const usernameError = adminUsernameValidationError(body.username);
@@ -798,6 +813,8 @@ async function isAdminLinkedUser(id: string) {
 export async function updateAdminUser(id: string, body: Record<string, unknown>, ctx: AdminRecordMutationContext): Promise<MutationResult> {
   const recordId = cleanStr(id);
   if (!recordId) return { ok: false, status: 400, error: "شناسه کاربر معتبر نیست." };
+  const authorizationFieldError = adminUserAuthorizationFieldError(body);
+  if (authorizationFieldError) return { ok: false, status: 400, error: authorizationFieldError };
   if (Object.prototype.hasOwnProperty.call(body, "username")) {
     const usernameError = adminUsernameValidationError(body.username);
     if (usernameError) return { ok: false, status: 400, error: usernameError };

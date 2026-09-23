@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState, type ElementType, type FormEvent } from "react";
+import { validateUsernamePolicy } from "@/lib/auth/username-policy";
 import {
   ArrowLeft,
   ArrowRight,
@@ -29,15 +30,8 @@ function validateName(value: string) {
 }
 
 function validateUsername(value: string) {
-  const trimmedValue = value.trim();
-
-  if (!trimmedValue) return "";
-
-  if (!/^[a-zA-Z0-9_]{3,24}$/.test(trimmedValue)) {
-    return "نام کاربری باید انگلیسی باشد و فقط شامل حروف، عدد یا _ باشد.";
-  }
-
-  return "";
+  const result = validateUsernamePolicy(value, { optional: true });
+  return result.ok ? "" : result.message;
 }
 
 export default function CompleteProfileForm({
@@ -189,7 +183,7 @@ export default function CompleteProfileForm({
                     setUsername(value);
                     if (error) setError("");
                   }}
-                  placeholder="مثلاً sara"
+                  placeholder="مثلاً sara_78"
                   icon={AtSign}
                   dir="ltr"
                   optional

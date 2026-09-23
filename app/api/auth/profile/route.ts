@@ -7,6 +7,7 @@ import { publicUser } from "@/lib/auth/user-payload";
 import { isTrustedPersistedMediaUrl } from "@/lib/media/public-url";
 import { validateUserOwnedMediaUrl } from "@/lib/admin/media-management";
 import { consumeRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
+import { validateUsernamePolicy } from "@/lib/auth/username-policy";
 import { normalizeReadyAvatarId } from "@/lib/avatars";
 import { citiesForProvince, formatIranLocation, parseIranLocation } from "@/lib/iran-locations";
 
@@ -48,11 +49,11 @@ export async function POST(request: Request) {
   }
 
   if (body.username !== undefined) {
-    const username = String(body.username).trim();
-    if (username && !/^[a-zA-Z0-9_]{3,24}$/.test(username)) {
-      return NextResponse.json({ message: "نام کاربری باید انگلیسی و ۳ تا ۲۴ کاراکتر باشد." }, { status: 400 });
+    const username = validateUsernamePolicy(body.username, { optional: true });
+    if (!username.ok) {
+      return NextResponse.json({ message: username.message }, { status: 400 });
     }
-    data.username = username || null;
+    data.username = username.username;
   }
 
   if (body.email !== undefined) {

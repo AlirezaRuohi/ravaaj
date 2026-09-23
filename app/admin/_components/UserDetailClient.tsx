@@ -15,7 +15,7 @@ type DetailTab = "overview" | "edit" | "security" | "activity";
 
 const DETAIL_TABS: Array<{ id: DetailTab; label: string; description: string; icon: typeof LayoutDashboard }> = [
   { id: "overview", label: "خلاصه پرونده", description: "وضعیت و عملیات اصلی", icon: LayoutDashboard },
-  { id: "edit", label: "ویرایش اطلاعات", description: "مشخصات و دسترسی‌ها", icon: Edit3 },
+  { id: "edit", label: "ویرایش اطلاعات", description: "مشخصات و وضعیت حساب", icon: Edit3 },
   { id: "security", label: "امنیت و محدودیت‌ها", description: "رمز عبور و کنترل حساب", icon: ShieldAlert },
   { id: "activity", label: "فعالیت‌ها", description: "رکوردهای مرتبط کاربر", icon: Activity },
 ];
