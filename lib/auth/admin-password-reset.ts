@@ -7,7 +7,12 @@ import { validateUserPassword } from "@/lib/auth/user-password";
 
 export const TEMPORARY_PASSWORD_TTL_MINUTES = 30;
 const BCRYPT_ROUNDS = 12;
-const TEMPORARY_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
+const TEMPORARY_UPPERCASE = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+const TEMPORARY_LOWERCASE = "abcdefghijkmnopqrstuvwxyz";
+const TEMPORARY_DIGITS = "23456789";
+const TEMPORARY_SPECIAL = "!@#$%*-_+=";
+const TEMPORARY_ALPHABET =
+  TEMPORARY_UPPERCASE + TEMPORARY_LOWERCASE + TEMPORARY_DIGITS + TEMPORARY_SPECIAL;
 
 export const PASSWORD_CREDENTIAL_SCHEMA_PENDING_MESSAGE =
   "ذخیره‌سازی رمز کاربران هنوز روی پایگاه‌داده ساخته نشده است. ابتدا workflow «Release database» را اجرا کنید و بعد رمز را تغییر دهید.";
@@ -25,11 +30,27 @@ export type AdminPasswordResetResult =
     }
   | { ok: false; status: 400 | 404 | 409 | 503; message: string };
 
+function randomCharacter(alphabet: string) {
+  return alphabet[crypto.randomInt(alphabet.length)];
+}
+
+function shuffleWithCrypto(values: string[]) {
+  for (let index = values.length - 1; index > 0; index -= 1) {
+    const swapIndex = crypto.randomInt(index + 1);
+    [values[index], values[swapIndex]] = [values[swapIndex], values[index]];
+  }
+  return values;
+}
+
 function randomTemporaryPassword() {
-  const chars = Array.from({ length: 14 }, () => TEMPORARY_ALPHABET[crypto.randomInt(TEMPORARY_ALPHABET.length)]);
-  chars[0] = "A";
-  chars[1] = String(crypto.randomInt(2, 10));
-  return chars.join("");
+  const chars = [
+    randomCharacter(TEMPORARY_UPPERCASE),
+    randomCharacter(TEMPORARY_LOWERCASE),
+    randomCharacter(TEMPORARY_DIGITS),
+    randomCharacter(TEMPORARY_SPECIAL),
+  ];
+  while (chars.length < 14) chars.push(randomCharacter(TEMPORARY_ALPHABET));
+  return shuffleWithCrypto(chars).join("");
 }
 
 export async function resetUserPasswordByAdmin(input: {

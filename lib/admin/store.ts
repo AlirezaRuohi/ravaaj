@@ -8,6 +8,7 @@ import { permissionRequirementForEntityAction } from "@/lib/auth/admin-rbac";
 import { dbCreateNotification } from "@/lib/data/notifications";
 import { validatePhone } from "@/lib/auth/phone";
 import { validateUsernamePolicy } from "@/lib/auth/username-policy";
+import { normalizeNationalCode, validateNationalCode } from "@/lib/auth/national-code";
 import { type EntityKind } from "@/app/api/admin/_mock/ravaj-template-db";
 import { getStatus, nextStatusFor, type AnyRecord } from "@/app/admin/_lib/admin-config";
 import {
@@ -507,6 +508,13 @@ class AdminUserInputError extends Error {
   }
 }
 
+class AdminUserConflictError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "AdminUserConflictError";
+  }
+}
+
 function normalizeEmail(value: unknown): string | null {
   const email = cleanStr(value).toLowerCase();
   if (!email) return null;
@@ -570,6 +578,9 @@ function adminUserMutationFailure(
 ): MutationResult {
   if (error instanceof AdminUserInputError) {
     return { ok: false, status: 400, error: error.message };
+  }
+  if (error instanceof AdminUserConflictError) {
+    return { ok: false, status: 409, error: error.message };
   }
   if (isUniqueConflict(error)) {
     return { ok: false, status: 409, error: uniqueConflictMessage(error) };
@@ -684,6 +695,141 @@ async function upsertUserProfile(id: string, profile: AnyRecord) {
     await prisma.adminRecord.create({ data: { entity: "userAdminProfiles", recordId: id, data: profile, status: String(profile.status ?? "active"), riskLevel: String(profile.riskLevel ?? "low") } });
   }
 }
+
+async function upsertUserProfileInTransaction(
+  tx: Prisma.TransactionClient,
+  id: string,
+  profile: AnyRecord,
+) {
+  const rec = await tx.adminRecord.findFirst({
+    where: { entity: "userAdminProfiles", recordId: { equals: id, mode: "insensitive" } },
+  });
+  if (rec) {
+    await tx.adminRecord.update({
+      where: { id: rec.id },
+      data: {
+        data: profile,
+        status: String(profile.status ?? "active"),
+        riskLevel: String(profile.riskLevel ?? "low"),
+      },
+    });
+  } else {
+    await tx.adminRecord.create({
+      data: {
+        entity: "userAdminProfiles",
+        recordId: id,
+        data: profile,
+        status: String(profile.status ?? "active"),
+        riskLevel: String(profile.riskLevel ?? "low"),
+      },
+    });
+  }
+}
+
+const NATIONAL_CODE_CLAIM_ENTITY = "userNationalCodeClaims";
+
+async function legacyNationalCodeOwner(
+  tx: Prisma.TransactionClient,
+  nationalCode: string,
+  excludeUserId: string | null,
+) {
+  const rows = await tx.$queryRaw<Array<{ recordId: string }>>`
+    SELECT "recordId"
+    FROM "admin_records"
+    WHERE "entity" = 'userAdminProfiles'
+      AND (${excludeUserId}::text IS NULL OR lower("recordId") <> lower(${excludeUserId}))
+      AND regexp_replace(
+        translate(
+          COALESCE(NULLIF("data"->>'nationalCode', ''), "data"->>'idNumber', ''),
+          '۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩',
+          '01234567890123456789'
+        ),
+        '[^0-9]',
+        '',
+        'g'
+      ) = ${nationalCode}
+    LIMIT 1
+  `;
+  return rows[0]?.recordId ?? null;
+}
+
+async function replaceNationalCodeClaim(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  previousNationalCode: string | null,
+  nextNationalCode: string | null,
+) {
+  if (nextNationalCode) {
+    const legacyOwner = await legacyNationalCodeOwner(tx, nextNationalCode, userId);
+    if (legacyOwner) {
+      throw new AdminUserConflictError("این کد ملی قبلاً برای کاربر دیگری ثبت شده است.");
+    }
+
+    const existingClaim = await tx.adminRecord.findUnique({
+      where: {
+        entity_recordId: {
+          entity: NATIONAL_CODE_CLAIM_ENTITY,
+          recordId: nextNationalCode,
+        },
+      },
+      select: { id: true, data: true },
+    });
+    const existingUserId =
+      existingClaim?.data &&
+      typeof existingClaim.data === "object" &&
+      !Array.isArray(existingClaim.data)
+        ? String((existingClaim.data as Record<string, unknown>).userId ?? "")
+        : "";
+
+    if (existingClaim && existingUserId !== userId) {
+      throw new AdminUserConflictError("این کد ملی قبلاً برای کاربر دیگری ثبت شده است.");
+    }
+
+    if (!existingClaim) {
+      try {
+        await tx.adminRecord.create({
+          data: {
+            entity: NATIONAL_CODE_CLAIM_ENTITY,
+            recordId: nextNationalCode,
+            data: {
+              userId,
+              nationalCode: nextNationalCode,
+              claimedAt: new Date().toISOString(),
+            },
+            status: "active",
+          },
+          select: { id: true },
+        });
+      } catch (error) {
+        if (isUniqueConflict(error)) {
+          throw new AdminUserConflictError("این کد ملی قبلاً برای کاربر دیگری ثبت شده است.");
+        }
+        throw error;
+      }
+    }
+  }
+
+  if (previousNationalCode && previousNationalCode !== nextNationalCode) {
+    const previousClaim = await tx.adminRecord.findUnique({
+      where: {
+        entity_recordId: {
+          entity: NATIONAL_CODE_CLAIM_ENTITY,
+          recordId: previousNationalCode,
+        },
+      },
+      select: { id: true, data: true },
+    });
+    const previousUserId =
+      previousClaim?.data &&
+      typeof previousClaim.data === "object" &&
+      !Array.isArray(previousClaim.data)
+        ? String((previousClaim.data as Record<string, unknown>).userId ?? "")
+        : "";
+    if (previousClaim && previousUserId === userId) {
+      await tx.adminRecord.delete({ where: { id: previousClaim.id } });
+    }
+  }
+}
 async function findUserProfile(id: string): Promise<AnyRecord | undefined> {
   const rec = await prisma.adminRecord.findFirst({ where: { entity: "userAdminProfiles", recordId: { equals: id, mode: "insensitive" } } });
   return rec?.data as AnyRecord | undefined;
@@ -745,39 +891,76 @@ export async function createAdminUser(body: Record<string, unknown>, ctx: AdminR
   const usernameError = adminUsernameValidationError(body.username);
   if (usernameError) return { ok: false, status: 400, error: usernameError };
 
-  let profile: AnyRecord;
+  const nationalCodeValidation = validateNationalCode(
+    body.nationalCode ?? body.idNumber,
+    { optional: true },
+  );
+  if (!nationalCodeValidation.ok) {
+    return { ok: false, status: 400, error: nationalCodeValidation.message };
+  }
+  const normalizedBody: Record<string, unknown> = {
+    ...body,
+    nationalCode: nationalCodeValidation.nationalCode ?? "",
+  };
+
   try {
     const phone = normalizeOptionalAdminPhone(body.phone);
     const requestedId = cleanStr(body.id);
     const email = normalizeEmail(body.email);
-    if (!phone && !email) return { ok: false, status: 400, error: "برای ساخت کاربر حداقل یک موبایل یا ایمیل معتبر وارد کنید." };
-    const uniqueChecks = [
-      requestedId ? { id: requestedId } : null,
-      phone ? { phone } : null,
-      email ? { email } : null,
-      normalizeOptionalString(body.username) ? { username: normalizeOptionalString(body.username) } : null,
-      normalizeOptionalString(body.referralCode) ? { referralCode: normalizeOptionalString(body.referralCode) } : null,
-    ].filter(Boolean);
-    const duplicate = await prisma.user.findFirst({
-      where: { OR: uniqueChecks as never },
-      select: { id: true, phone: true, email: true, username: true },
-    }).catch(() => null);
-    if (duplicate) return { ok: false, status: 409, error: "کاربری با این شناسه، موبایل، ایمیل یا نام کاربری قبلاً وجود دارد." };
+    if (!phone && !email) {
+      return { ok: false, status: 400, error: "برای ساخت کاربر حداقل یک موبایل یا ایمیل معتبر وارد کنید." };
+    }
 
-    profile = buildUserProfileRecord(requestedId || `new-user`, { ...body, phone: phone ?? "", name });
-    const coreData = coreUserDataFromProfile(profile);
-    const user = await prisma.user.create({ data: { ...(requestedId ? { id: requestedId } : {}), ...coreData, role: "explorer" } as never });
-    profile = buildUserProfileRecord(user.id, { ...body, phone: phone ?? "", name }, { ...profile, id: user.id, createdAt: fa(user.createdAt), joinedAt: fa(user.createdAt) });
-    await upsertUserProfile(user.id, profile);
+    const result = await prisma.$transaction(async (tx) => {
+      const uniqueChecks = [
+        requestedId ? { id: requestedId } : null,
+        phone ? { phone } : null,
+        email ? { email } : null,
+        normalizeOptionalString(body.username) ? { username: normalizeOptionalString(body.username) } : null,
+        normalizeOptionalString(body.referralCode) ? { referralCode: normalizeOptionalString(body.referralCode) } : null,
+      ].filter(Boolean);
+
+      const duplicate = await tx.user.findFirst({
+        where: { OR: uniqueChecks as never },
+        select: { id: true },
+      });
+      if (duplicate) {
+        throw new AdminUserConflictError("کاربری با این شناسه، موبایل، ایمیل یا نام کاربری قبلاً وجود دارد.");
+      }
+
+      let profile = buildUserProfileRecord(
+        requestedId || "new-user",
+        { ...normalizedBody, phone: phone ?? "", name },
+      );
+      const coreData = coreUserDataFromProfile(profile);
+      const user = await tx.user.create({
+        data: { ...(requestedId ? { id: requestedId } : {}), ...coreData, role: "explorer" } as never,
+      });
+      profile = buildUserProfileRecord(
+        user.id,
+        { ...normalizedBody, phone: phone ?? "", name },
+        { ...profile, id: user.id, createdAt: fa(user.createdAt), joinedAt: fa(user.createdAt) },
+      );
+
+      await replaceNationalCodeClaim(
+        tx,
+        user.id,
+        null,
+        nationalCodeValidation.nationalCode,
+      );
+      await upsertUserProfileInTransaction(tx, user.id, profile);
+      return { user, profile };
+    });
+
     await writeAdminRecordAudit(ctx, {
       actionType: "user_create_real",
       targetEntity: "users",
-      targetId: user.id,
-      after: profile,
+      targetId: result.user.id,
+      after: result.profile,
       reason: cleanStr(body.internalNote) || "ساخت کاربر واقعی توسط ادمین",
     });
 
-    return { ok: true, status: 201, message: "کاربر واقعی با موفقیت ساخته شد.", data: profile };
+    return { ok: true, status: 201, message: "کاربر واقعی با موفقیت ساخته شد.", data: result.profile };
   } catch (error) {
     return adminUserMutationFailure(
       "create",
@@ -820,49 +1003,83 @@ export async function updateAdminUser(id: string, body: Record<string, unknown>,
     if (usernameError) return { ok: false, status: 400, error: usernameError };
   }
 
+  const hasNationalCode =
+    Object.prototype.hasOwnProperty.call(body, "nationalCode") ||
+    Object.prototype.hasOwnProperty.call(body, "idNumber");
+  const nationalCodeValidation = hasNationalCode
+    ? validateNationalCode(body.nationalCode ?? body.idNumber, { optional: true })
+    : null;
+  if (nationalCodeValidation && !nationalCodeValidation.ok) {
+    return { ok: false, status: 400, error: nationalCodeValidation.message };
+  }
+
   const before = await getMergedUser(recordId) ?? await findUserProfile(recordId);
   if (!before) return { ok: false, status: 404, error: "کاربر پیدا نشد." };
   if (await isAdminLinkedUser(recordId)) return { ok: false, status: 409, error: ADMIN_LINKED_USER_ERROR };
 
-  try {
-    const next = buildUserProfileRecord(recordId, body, before);
-    const coreData = coreUserDataFromProfile(next);
-    const existing = await prisma.user.findUnique({ where: { id: recordId } });
-    if (existing) {
-      const identityResets = {
-        ...(Object.prototype.hasOwnProperty.call(body, "email") && normalizeEmail(body.email) !== normalizeEmail(existing.email)
-          ? { emailVerifiedAt: null }
-          : {}),
-        ...(Object.prototype.hasOwnProperty.call(body, "phone") && cleanStr(body.phone) !== cleanStr(existing.phone)
-          ? { phoneVerifiedAt: null }
-          : {}),
-      };
-      await prisma.user.update({ where: { id: recordId }, data: { ...coreData, ...identityResets } as never });
-      if ("emailVerifiedAt" in identityResets) next.emailVerified = false;
-      if ("phoneVerifiedAt" in identityResets) next.phoneVerified = false;
-      const authenticationContextChanged =
-        Object.keys(identityResets).length > 0 ||
-        cleanStr(next.status) !== cleanStr(before.status);
-      if (authenticationContextChanged) {
-        await revokeUserSessions(recordId).catch(() => undefined);
-      }
-    } else {
-      // Converts old admin-only records from the previous panel versions into real auth users.
-      await prisma.user.create({ data: { id: recordId, ...coreData, role: "explorer" } as never });
-      next.convertedFromAdminOnly = true;
-    }
+  const previousNationalCode = normalizeNationalCode(before.nationalCode ?? before.idNumber) || null;
+  const nextNationalCode =
+    hasNationalCode && nationalCodeValidation?.ok
+      ? nationalCodeValidation.nationalCode
+      : previousNationalCode;
+  const nationalCodeChanged = hasNationalCode && previousNationalCode !== nextNationalCode;
+  const normalizedBody: Record<string, unknown> =
+    hasNationalCode && nationalCodeValidation?.ok
+      ? { ...body, nationalCode: nationalCodeValidation.nationalCode ?? "" }
+      : body;
 
-    await upsertUserProfile(recordId, next);
+  try {
+    const transactionResult = await prisma.$transaction(async (tx) => {
+      const next = buildUserProfileRecord(recordId, normalizedBody, before);
+      const coreData = coreUserDataFromProfile(next);
+      const existing = await tx.user.findUnique({ where: { id: recordId } });
+      let authenticationContextChanged = false;
+
+      if (existing) {
+        const identityResets = {
+          ...(Object.prototype.hasOwnProperty.call(body, "email") && normalizeEmail(body.email) !== normalizeEmail(existing.email)
+            ? { emailVerifiedAt: null }
+            : {}),
+          ...(Object.prototype.hasOwnProperty.call(body, "phone") && cleanStr(body.phone) !== cleanStr(existing.phone)
+            ? { phoneVerifiedAt: null }
+            : {}),
+        };
+        await tx.user.update({ where: { id: recordId }, data: { ...coreData, ...identityResets } as never });
+        if ("emailVerifiedAt" in identityResets) next.emailVerified = false;
+        if ("phoneVerifiedAt" in identityResets) next.phoneVerified = false;
+        authenticationContextChanged =
+          Object.keys(identityResets).length > 0 ||
+          cleanStr(next.status) !== cleanStr(before.status);
+      } else {
+        await tx.user.create({ data: { id: recordId, ...coreData, role: "explorer" } as never });
+        next.convertedFromAdminOnly = true;
+      }
+
+      if (nationalCodeChanged) {
+        await replaceNationalCodeClaim(
+          tx,
+          recordId,
+          previousNationalCode,
+          nextNationalCode,
+        );
+      }
+      await upsertUserProfileInTransaction(tx, recordId, next);
+      return { next, authenticationContextChanged };
+    });
+
+    if (transactionResult.authenticationContextChanged) {
+      await revokeUserSessions(recordId).catch(() => undefined);
+    }
     await writeAdminRecordAudit(ctx, {
       actionType: "user_update_real",
       targetEntity: "users",
       targetId: recordId,
       before,
-      after: next,
+      after: transactionResult.next,
       reason: cleanStr(body.restrictionReason) || cleanStr(body.internalNote) || "ویرایش واقعی کاربر توسط ادمین",
     });
 
-    return { ok: true, message: "اطلاعات واقعی کاربر با موفقیت ذخیره شد.", data: next };
+    return { ok: true, message: "اطلاعات واقعی کاربر با موفقیت ذخیره شد.", data: transactionResult.next };
   } catch (error) {
     return adminUserMutationFailure(
       "update",
