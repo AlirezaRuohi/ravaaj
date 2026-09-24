@@ -185,18 +185,12 @@ export function proxy(request: NextRequest) {
     return request.method === "POST" ? rewriteAdminEntry(INTERNAL_ADMIN_LOGIN_API) : conceal();
   }
 
-  // App Router pages are navigation resources, not mutation endpoints. HEAD is
-  // intentionally allowed alongside GET per HTTP semantics; every other method
-  // is rejected before route rendering so protected and public pages behave
-  // consistently and cannot accidentally acquire method handlers.
-  const isPageRequest = !normalizedPath.startsWith("/api/");
-  if (isPageRequest && request.method !== "GET" && request.method !== "HEAD") {
-    return methodNotAllowed(["GET", "HEAD"]);
-  }
-
   if (normalizedPath === LEGACY_BLOG_ADMIN_PATH || normalizedPath.startsWith(`${LEGACY_BLOG_ADMIN_PATH}/`)) {
     if (!request.cookies.has(ADMIN_COOKIE)) {
       return conceal();
+    }
+    if (request.method !== "GET" && request.method !== "HEAD") {
+      return methodNotAllowed(["GET", "HEAD"]);
     }
     const url = request.nextUrl.clone();
     url.pathname = `${BLOG_ADMIN_PATH}${normalizedPath.slice(LEGACY_BLOG_ADMIN_PATH.length)}`;
@@ -207,6 +201,9 @@ export function proxy(request: NextRequest) {
     if (!request.cookies.has(ADMIN_COOKIE)) {
       return conceal();
     }
+    if (request.method !== "GET" && request.method !== "HEAD") {
+      return methodNotAllowed(["GET", "HEAD"]);
+    }
     return pass();
   }
 
@@ -214,7 +211,18 @@ export function proxy(request: NextRequest) {
     if (!request.cookies.has(ADMIN_COOKIE)) {
       return conceal();
     }
+    if (request.method !== "GET" && request.method !== "HEAD") {
+      return methodNotAllowed(["GET", "HEAD"]);
+    }
     return pass();
+  }
+
+  // Public/user-facing App Router pages are navigation resources, not mutation
+  // endpoints. Admin routes above deliberately conceal unauthenticated access
+  // before method handling so the hardening does not weaken route concealment.
+  const isPageRequest = !normalizedPath.startsWith("/api/");
+  if (isPageRequest && request.method !== "GET" && request.method !== "HEAD") {
+    return methodNotAllowed(["GET", "HEAD"]);
   }
 
   if (pathname.startsWith("/me") || pathname.startsWith("/creator")) {

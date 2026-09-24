@@ -38,11 +38,20 @@ const checks = [
     requiredHeaders: { allow: "GET, HEAD" },
   },
   {
-    path: "/admin",
+    path: "/products",
     method: "PUT",
     kind: "none",
     statuses: [405],
     requiredHeaders: { allow: "GET, HEAD" },
+  },
+  {
+    path: "/admin",
+    kind: "html",
+    statuses: [404],
+    requiredHeaders: {
+      "cache-control": "no-store",
+      "x-robots-tag": "noindex, nofollow, noarchive",
+    },
   },
   { path: "/products", kind: "html", statuses: [200] },
   { path: "/needs", kind: "html", statuses: [200] },
@@ -103,10 +112,12 @@ async function execute(check) {
       if (check.kind === "json") {
         if (!contentType.includes("application/json")) throw new Error(`expected JSON, got '${contentType}'`);
         await response.json();
-      } else {
+      } else if (check.kind === "html") {
         if (!contentType.includes("text/html")) throw new Error(`expected HTML, got '${contentType}'`);
         const body = await response.text();
         if (!body.toLowerCase().includes("<!doctype html")) throw new Error("HTML document marker missing");
+      } else if (check.kind !== "none") {
+        throw new Error(`unsupported smoke kind '${check.kind}'`);
       }
       return {
         ok: true,
