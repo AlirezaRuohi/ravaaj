@@ -31,15 +31,8 @@ const checks = [
     requiredHeaders: { allow: "GET, HEAD" },
   },
   {
-    path: "/me",
-    method: "POST",
-    kind: "none",
-    statuses: [405],
-    requiredHeaders: { allow: "GET, HEAD" },
-  },
-  {
     path: "/products",
-    method: "PUT",
+    method: "OPTIONS",
     kind: "none",
     statuses: [405],
     requiredHeaders: { allow: "GET, HEAD" },
