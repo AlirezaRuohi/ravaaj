@@ -3,14 +3,79 @@ import Image from "next/image";
 import CategoryExplorer from "./CategoryExplorer";
 import RavajFooter from "@/components/layout/Footer";
 import RavajHeader from "@/components/layout/PublicHeader";
+import { serializeJsonLd } from "@/lib/seo/json-ld";
 import styles from "./categories.module.css";
 import polish from "./categories-polish.module.css";
 import finalStyles from "./categories-final.module.css";
 import tabletStyles from "./categories-tablet.module.css";
 
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").replace(/\/$/, "");
+const PAGE_TITLE = "دسته‌بندی‌های رواج | کشف محصول، نیاز و همراهی بر اساس موضوع";
+const PAGE_DESCRIPTION =
+  "محصول‌ها، نیازهای واقعی و فرصت‌های همراهی رواج را بر اساس موضوع پیدا کنید و سریع‌تر به سازنده‌ها و راه‌حل‌های مرتبط برسید.";
+const HERO_IMAGE = "/images/banner/categories-hero.webp";
+
 export const metadata: Metadata = {
-  title: "دسته‌بندی و کشف | رواج",
-  description: "محصول‌ها، نیازها و فرصت‌های همراهی رواج را بر اساس موضوع در یک مسیر واحد کشف کن.",
+  title: PAGE_TITLE,
+  description: PAGE_DESCRIPTION,
+  alternates: { canonical: "/categories" },
+  openGraph: {
+    title: PAGE_TITLE,
+    description: PAGE_DESCRIPTION,
+    url: "/categories",
+    type: "website",
+    siteName: "رواج",
+    locale: "fa_IR",
+    images: [
+      {
+        url: HERO_IMAGE,
+        width: 1234,
+        height: 1017,
+        alt: "دسته‌بندی‌های رواج برای کشف محصولات، نیازها و همراهی‌ها",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: PAGE_TITLE,
+    description: PAGE_DESCRIPTION,
+    images: [HERO_IMAGE],
+  },
+  robots: { index: true, follow: true },
+};
+
+const structuredData = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "CollectionPage",
+      "@id": `${SITE_URL}/categories#webpage`,
+      url: `${SITE_URL}/categories`,
+      name: PAGE_TITLE,
+      description: PAGE_DESCRIPTION,
+      inLanguage: "fa-IR",
+      isPartOf: { "@id": `${SITE_URL}#website` },
+      about: { "@id": `${SITE_URL}#organization` },
+      breadcrumb: { "@id": `${SITE_URL}/categories#breadcrumb` },
+      mainEntity: {
+        "@type": "ItemList",
+        name: "مسیرهای دسته‌بندی‌شده رواج",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "محصولات", url: `${SITE_URL}/products` },
+          { "@type": "ListItem", position: 2, name: "نیازها", url: `${SITE_URL}/needs` },
+          { "@type": "ListItem", position: 3, name: "همراهی‌ها", url: `${SITE_URL}/hamrahi` },
+        ],
+      },
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": `${SITE_URL}/categories#breadcrumb`,
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "رواج", item: SITE_URL },
+        { "@type": "ListItem", position: 2, name: "دسته‌بندی‌ها", item: `${SITE_URL}/categories` },
+      ],
+    },
+  ],
 };
 
 function GridIcon() {
@@ -27,6 +92,10 @@ function GridIcon() {
 export default function CategoriesPage() {
   return (
     <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(structuredData) }}
+      />
       <RavajHeader />
       <main
         dir="rtl"
@@ -53,7 +122,7 @@ export default function CategoriesPage() {
 
           <div className={`${styles.heroVisual} ${polish.heroVisual}`}>
             <Image
-              src="/images/banner/categories-hero.webp"
+              src={HERO_IMAGE}
               alt="کشف محصولات، نیازها و همراهی‌ها در رواج"
               width={1234}
               height={1017}

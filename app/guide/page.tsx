@@ -22,9 +22,9 @@ import {
 import { serializeJsonLd } from "@/lib/seo/json-ld";
 
 export const metadata: Metadata = {
-  title: "راهنمای رواج",
+  title: "راهنمای رواج | کشف محصول، ثبت نیاز و همراهی با سازنده‌ها",
   description:
-    "راهنمای کامل و مرحله‌به‌مرحله رواج برای ثبت‌نام، ثبت نیاز، ثبت محصول، ساخت همراهی، گفت‌وگو، پرداخت‌ها، رتبه‌بندی و مدیریت فعالیت‌ها.",
+    "راهنمای مرحله‌به‌مرحله استفاده از رواج برای کشف و معرفی محصول، ثبت نیاز، ساخت همراهی، دریافت بازخورد و مدیریت فعالیت‌ها.",
   alternates: {
     canonical: "/guide",
   },
@@ -143,18 +143,41 @@ const toneClasses: Record<GuideCard["tone"], string> = {
   amber: "bg-amber-50 text-amber-600 ring-amber-100",
 };
 
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").replace(/\/$/, "");
+
 const jsonLd = {
   "@context": "https://schema.org",
-  "@type": "WebPage",
-  name: "راهنمای رواج",
-  description:
-    "راهنمای کامل و مرحله‌به‌مرحله رواج برای شروع، ثبت محصول، ثبت همراهی، گفت‌وگو، پرداخت و مدیریت فعالیت‌ها.",
-  inLanguage: "fa-IR",
-  isPartOf: {
-    "@type": "WebSite",
-    name: "رواج",
-  },
-  dateModified: "2026-06-15",
+  "@graph": [
+    {
+      "@type": "CollectionPage",
+      "@id": `${SITE_URL}/guide#webpage`,
+      url: `${SITE_URL}/guide`,
+      name: "راهنمای رواج",
+      description:
+        "راهنمای مرحله‌به‌مرحله استفاده از رواج برای کشف و معرفی محصول، ثبت نیاز، ساخت همراهی، دریافت بازخورد و مدیریت فعالیت‌ها.",
+      inLanguage: "fa-IR",
+      isPartOf: { "@id": `${SITE_URL}#website` },
+      about: { "@id": `${SITE_URL}#organization` },
+      breadcrumb: { "@id": `${SITE_URL}/guide#breadcrumb` },
+      mainEntity: {
+        "@type": "ItemList",
+        itemListElement: guideCards.map((card, index) => ({
+          "@type": "ListItem",
+          position: index + 1,
+          name: card.title,
+          url: `${SITE_URL}${card.href}`,
+        })),
+      },
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": `${SITE_URL}/guide#breadcrumb`,
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "رواج", item: SITE_URL },
+        { "@type": "ListItem", position: 2, name: "راهنمای رواج", item: `${SITE_URL}/guide` },
+      ],
+    },
+  ],
 };
 
 function Badge({ children, icon: Icon }: { children: ReactNode; icon: LucideIcon }) {

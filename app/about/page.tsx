@@ -25,9 +25,9 @@ const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").replac
 const HERO_IMAGE = "/images/about/hero.webp";
 
 export const metadata: Metadata = {
-  title: "درباره رواج | داستان و آدم‌های پشت رواج",
+  title: "درباره رواج | پلتفرم کشف محصول، ثبت نیاز و همراهی",
   description:
-    "رواج جایی برای کشف محصولات تازه، مطرح کردن نیازها و نزدیک‌تر شدن کاربران و سازنده‌هاست.",
+    "با رواج، داستان شکل‌گیری پلتفرمی برای کشف و معرفی محصولات، ثبت نیازهای واقعی و نزدیک‌تر شدن کاربران و سازنده‌ها را بشناسید.",
   alternates: { canonical: "/about" },
   openGraph: {
     title: "درباره رواج",
@@ -62,17 +62,9 @@ const structuredData = {
   inLanguage: "fa-IR",
   description:
     "درباره رواج؛ فضایی برای کشف محصولات تازه، ثبت نیاز و ارتباط نزدیک‌تر با سازنده‌ها.",
-  isPartOf: {
-    "@type": "WebSite",
-    name: "رواج",
-    url: SITE_URL,
-  },
-  about: {
-    "@type": "Organization",
-    name: "رواج",
-    url: SITE_URL,
-    logo: `${SITE_URL}/icons/ravaj.svg`,
-  },
+  isPartOf: { "@id": `${SITE_URL}#website` },
+  about: { "@id": `${SITE_URL}#organization` },
+  mainEntity: { "@id": `${SITE_URL}#organization` },
 };
 
 const values = [

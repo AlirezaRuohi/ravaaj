@@ -44,10 +44,14 @@ export default async function BlogPage() {
   const structuredData = {
     "@context": "https://schema.org",
     "@type": "CollectionPage",
+    "@id": `${SITE_URL}/blog#webpage`,
     name: "مجله رواج",
     url: `${SITE_URL}/blog`,
     inLanguage: "fa-IR",
-    description: "مقاله‌ها و راهنماهای کاربردی رواج درباره ساخت و معرفی محصول.",
+    description: "مقاله‌ها و راهنماهای کاربردی رواج درباره پیدا کردن مسئله، ساخت محصول، معرفی، بازخورد و رشد.",
+    isPartOf: { "@id": `${SITE_URL}#website` },
+    about: { "@id": `${SITE_URL}#organization` },
+    publisher: { "@id": `${SITE_URL}#organization` },
     hasPart: articles.map((article) => ({
       "@type": "Article",
       headline: article.title,

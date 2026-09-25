@@ -15,24 +15,24 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   verification: { google: "o0xhVmx5hQ0-SZGG_XdhAChRz880rMSRsCOYdFGZNCI" },
   applicationName: "رواج",
-  title: "رواج | معرفی و کشف محصولات تازه",
-  description: "رواج سکویی برای معرفی و کشف محصولات، ثبت نیازها و همراهی با سازنده‌ها است.",
+  title: "رواج | کشف محصول، ثبت نیاز و همراهی با سازنده‌ها",
+  description: "رواج پلتفرمی برای کشف و معرفی محصولات، ثبت نیازهای واقعی و همراهی با سازنده‌هاست؛ جایی که نیاز، سازنده و محصول به هم نزدیک می‌شوند.",
   keywords: ["رواج", "rawag", "محصول", "معرفی محصول", "ثبت نیاز"],
   manifest: "/manifest.webmanifest",
   openGraph: {
-    title: "رواج | معرفی و کشف محصولات تازه",
-    description: "کشف محصولات جدید و ارتباط با سازنده‌ها در رواج.",
+    title: "رواج | کشف محصول، ثبت نیاز و همراهی با سازنده‌ها",
+    description: "محصولات تازه را کشف کنید، نیازهای واقعی را ببینید و با سازنده‌ها همراه شوید.",
     siteName: "رواج",
     locale: "fa_IR",
     type: "website",
     url: SITE_URL,
-    images: [{ url: "/ravaj2.svg", width: 1200, height: 630, alt: "رواج" }],
+    images: [{ url: "/images/rawag-og.webp", width: 1200, height: 630, alt: "رواج؛ کشف محصول، ثبت نیاز و همراهی با سازنده‌ها" }],
   },
   twitter: {
     card: "summary_large_image",
-    title: "رواج",
-    description: "معرفی و کشف محصولات تازه",
-    images: ["/ravaj2.svg"],
+    title: "رواج | کشف محصول، ثبت نیاز و همراهی با سازنده‌ها",
+    description: "محصولات تازه را کشف کنید، نیازهای واقعی را ببینید و با سازنده‌ها همراه شوید.",
+    images: ["/images/rawag-og.webp"],
   },
   robots: { index: true, follow: true },
 };
@@ -48,12 +48,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     "@type": "Organization",
     "@id": `${SITE_URL}#organization`,
     name: "رواج",
+    alternateName: "Rawag",
     url: SITE_URL,
+    description: "پلتفرمی برای کشف و معرفی محصولات، ثبت نیازهای واقعی و همراهی با سازنده‌ها.",
     logo: {
       "@type": "ImageObject",
       "@id": `${SITE_URL}#logo`,
-      url: `${SITE_URL}/ravaj2.svg`,
-      contentUrl: `${SITE_URL}/ravaj2.svg`,
+      url: `${SITE_URL}/icons/ravaj.svg`,
+      contentUrl: `${SITE_URL}/icons/ravaj.svg`,
       caption: "رواج",
     },
   };
@@ -63,8 +65,18 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     "@type": "WebSite",
     "@id": `${SITE_URL}#website`,
     name: "رواج",
+    alternateName: "Rawag",
     url: SITE_URL,
+    inLanguage: "fa-IR",
     publisher: { "@id": `${SITE_URL}#organization` },
+    potentialAction: {
+      "@type": "SearchAction",
+      target: {
+        "@type": "EntryPoint",
+        urlTemplate: `${SITE_URL}/search?q={search_term_string}`,
+      },
+      "query-input": "required name=search_term_string",
+    },
   };
 
   return (

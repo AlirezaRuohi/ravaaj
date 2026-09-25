@@ -19,9 +19,9 @@ import { dbListHamrahiPage } from "@/lib/data/campaigns";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
 
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").replace(/\/$/, "");
-const PAGE_TITLE = "رواج | معرفی و کشف محصولات تازه";
+const PAGE_TITLE = "رواج | کشف محصول، ثبت نیاز و همراهی با سازنده‌ها";
 const PAGE_DESCRIPTION =
-  "در رواج محصولات تازه را کشف کنید، نیازهای واقعی را ببینید و با سازنده‌ها همراه شوید. سازنده‌ها هم می‌توانند محصولشان را معرفی کنند و بازخورد بگیرند.";
+  "رواج پلتفرمی برای کشف و معرفی محصولات، ثبت نیازهای واقعی و همراهی با سازنده‌هاست؛ جایی که نیاز، سازنده و محصول به هم نزدیک می‌شوند.";
 const SOCIAL_IMAGE = "/images/rawag-og.webp";
 
 export const metadata: Metadata = {
@@ -66,44 +66,23 @@ export const metadata: Metadata = {
 
 const structuredData = {
   "@context": "https://schema.org",
-  "@graph": [
-    {
-      "@type": "Organization",
-      "@id": `${SITE_URL}#organization`,
-      name: "رواج",
-      url: SITE_URL,
-      logo: {
-        "@type": "ImageObject",
-        url: `${SITE_URL}/icons/ravaj.svg`,
-      },
-    },
-    {
-      "@type": "WebSite",
-      "@id": `${SITE_URL}#website`,
-      name: "رواج",
-      url: SITE_URL,
-      inLanguage: "fa-IR",
-      publisher: { "@id": `${SITE_URL}#organization` },
-      potentialAction: {
-        "@type": "SearchAction",
-        target: {
-          "@type": "EntryPoint",
-          urlTemplate: `${SITE_URL}/search?q={search_term_string}`,
-        },
-        "query-input": "required name=search_term_string",
-      },
-    },
-    {
-      "@type": "WebPage",
-      "@id": `${SITE_URL}#webpage`,
-      url: SITE_URL,
-      name: PAGE_TITLE,
-      description: PAGE_DESCRIPTION,
-      inLanguage: "fa-IR",
-      isPartOf: { "@id": `${SITE_URL}#website` },
-      about: ["معرفی و کشف محصولات", "ثبت نیاز", "همراهی با سازنده‌ها"],
-    },
-  ],
+  "@type": "WebPage",
+  "@id": `${SITE_URL}#webpage`,
+  url: SITE_URL,
+  name: PAGE_TITLE,
+  description: PAGE_DESCRIPTION,
+  inLanguage: "fa-IR",
+  isPartOf: { "@id": `${SITE_URL}#website` },
+  about: { "@id": `${SITE_URL}#organization` },
+  mainEntity: {
+    "@type": "ItemList",
+    name: "مسیرهای اصلی رواج",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "کشف محصولات", url: `${SITE_URL}/products` },
+      { "@type": "ListItem", position: 2, name: "نیازهای واقعی", url: `${SITE_URL}/needs` },
+      { "@type": "ListItem", position: 3, name: "همراهی با سازنده‌ها", url: `${SITE_URL}/hamrahi` },
+    ],
+  },
 };
 
 // Public landing data may be up to one minute old so the rendered page can be

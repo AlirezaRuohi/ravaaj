@@ -459,7 +459,7 @@ export default function RavajHero({
           <span className="ravaj-hero-badge mb-3 sm:mb-4 xl:mb-5">
             <span className="ravaj-hero-badge__shine" aria-hidden="true" />
             <span className="ravaj-hero-badge__text">
-              محصولای فردا رو همین امروز کشف کن
+              از یک نیاز واقعی تا محصولی که ارزش ساختن دارد
             </span>
           </span>
 
@@ -468,7 +468,7 @@ export default function RavajHero({
             dir="rtl"
             className="m-0 w-full max-w-[760px] text-[30px] font-black leading-[1.42] tracking-[-0.055em] text-[#11131A] sm:text-[42px] md:text-[48px] lg:max-w-[760px] lg:text-[52px] xl:max-w-[640px] xl:text-[56px]"
           >
-            <span className="block">رواج؛ سکوی معرفی و کشف محصولات تازه</span>
+            <span className="block">رواج؛ کشف محصول، ثبت نیاز و همراهی با سازنده‌ها</span>
           </h1>
 
           <p
@@ -476,9 +476,9 @@ export default function RavajHero({
             dir="rtl"
             className="mt-5 max-w-[720px] text-[15px] font-medium leading-[2] text-[#4B5563] sm:mt-6 sm:text-[17px] md:text-[18px] lg:max-w-[760px] lg:text-[18px] xl:max-w-[600px] xl:text-[18px]"
           >
-            در رواج، محصولات تازه رو زودتر از همه کشف می‌کنی، دنبالشون می‌کنی و نظرت رو می‌گی. اگه نیازی داری که هنوز راه‌حلش رو پیدا نکردی، مطرحش کن؛ شاید سازنده‌ی بعدی همین‌جا پیداش بشه. و اگه محصولی به دلت نشست، همراهش شو و از همون روزهای اول کنارش باش.{" "}
+            در رواج می‌توانی محصولات تازه را کشف کنی، نیازهایی را که هنوز راه‌حل خوبی ندارند مطرح کنی و با سازنده‌ها از مرحله ایده تا ساخت و عرضه همراه شوی.{" "}
             سازنده‌ای؟{" "}
-            محصولت رو همین‌جا معرفی کن، بازخورد واقعی از مخاطبان بگیر و برای ساخت، تکمیل یا عرضه‌ش همراه‌های اولیه‌ت رو پیدا کن.
+            محصولت را معرفی کن، از کاربران واقعی بازخورد بگیر و بفهم چه چیزی واقعاً ارزش ادامه‌دادن دارد.
           </p>
 
           <div className="mt-7 flex w-full max-w-[560px] flex-col-reverse gap-4 sm:mt-8 sm:max-w-[620px] sm:flex-row sm:gap-4 lg:max-w-[640px] xl:max-w-[560px]">

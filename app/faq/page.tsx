@@ -79,10 +79,12 @@ const structuredData = {
   "@graph": [
     {
       "@type": "WebSite",
-      "@id": `${SITE_URL}/#website`,
+      "@id": `${SITE_URL}#website`,
       url: `${SITE_URL}/`,
       name: "رواج",
+      alternateName: "Rawag",
       inLanguage: "fa-IR",
+      publisher: { "@id": `${SITE_URL}#organization` },
     },
     {
       "@type": "ImageObject",
@@ -121,7 +123,7 @@ const structuredData = {
       description: PAGE_DESCRIPTION,
       inLanguage: "fa-IR",
       isPartOf: {
-        "@id": `${SITE_URL}/#website`,
+        "@id": `${SITE_URL}#website`,
       },
       primaryImageOfPage: {
         "@id": `${FAQ_URL}#primary-image`,
