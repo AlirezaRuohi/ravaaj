@@ -22,7 +22,7 @@ import {
 import { serializeJsonLd } from "@/lib/seo/json-ld";
 
 export const metadata: Metadata = {
-  title: "راهنمای رواج | کشف محصول، ثبت نیاز و همراهی با سازنده‌ها",
+  title: { absolute: "راهنمای رواج | کشف محصول، ثبت نیاز و همراهی با سازنده‌ها" },
   description:
     "راهنمای مرحله‌به‌مرحله استفاده از رواج برای کشف و معرفی محصول، ثبت نیاز، ساخت همراهی، دریافت بازخورد و مدیریت فعالیت‌ها.",
   alternates: {
