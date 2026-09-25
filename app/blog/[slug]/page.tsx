@@ -112,20 +112,8 @@ export default async function BlogArticlePage({
         mainEntityOfPage: `${SITE_URL}/blog/${article.slug}`,
         articleSection: article.category,
         keywords: article.seoKeywords.join(", "),
-        author: {
-          "@type": "Organization",
-          name: "رواج",
-          url: SITE_URL,
-        },
-        publisher: {
-          "@type": "Organization",
-          name: "رواج",
-          url: SITE_URL,
-          logo: {
-            "@type": "ImageObject",
-            url: `${SITE_URL}/ravaj2.svg`,
-          },
-        },
+        author: { "@id": `${SITE_URL}#organization` },
+        publisher: { "@id": `${SITE_URL}#organization` },
       },
       {
         "@type": "BreadcrumbList",

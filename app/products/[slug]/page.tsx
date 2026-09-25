@@ -72,20 +72,25 @@ export default async function ProductPage({ params }: ProductPageProps) {
     "@context": "https://schema.org",
     "@graph": [
       {
-        "@type": "Product",
-        "@id": `${productUrl}#product`,
+        "@type": "ItemPage",
+        "@id": `${productUrl}#webpage`,
+        url: productUrl,
         name: product.name,
         description: product.description || product.tagline,
-        category: product.category,
+        inLanguage: "fa-IR",
+        mainEntity: { "@id": `${productUrl}#product` },
+      },
+      {
+        "@type": "Thing",
+        "@id": `${productUrl}#product`,
+        additionalType: "https://schema.org/Product",
+        name: product.name,
+        description: product.description || product.tagline,
         url: productUrl,
+        identifier: product.slug,
         image: product.gallery.map((image) => image.src).filter(Boolean),
-        brand: product.creator.name
-          ? { "@type": "Brand", name: product.creator.name }
-          : undefined,
-        additionalProperty: [
-          { "@type": "PropertyValue", name: "وضعیت محصول", value: product.status },
-          { "@type": "PropertyValue", name: "نوع محصول", value: product.kind },
-        ],
+        disambiguatingDescription:
+          [product.category, product.kind].filter(Boolean).join(" — ") || undefined,
       },
       {
         "@type": "BreadcrumbList",

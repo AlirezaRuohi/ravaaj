@@ -54,8 +54,15 @@ const contactPageJsonLd = {
     "صفحه تماس با تیم رواج برای راهنمایی، پیگیری درخواست، گزارش مشکل و همکاری.",
   mainEntity: {
     "@type": "Organization",
+    "@id": `${siteUrl}#organization`,
     name: "رواج",
     url: siteUrl,
+    logo: {
+      "@type": "ImageObject",
+      url: `${siteUrl}/ravaj2.svg`,
+      contentUrl: `${siteUrl}/ravaj2.svg`,
+      caption: "رواج",
+    },
     email: "support@ravaj.com",
     contactPoint: {
       "@type": "ContactPoint",
