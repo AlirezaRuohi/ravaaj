@@ -27,6 +27,7 @@ import {
 import { RuntimeImage } from "@/components/media/RuntimeImage";
 import { EntityBreadcrumb } from "@/components/shared/EntityBreadcrumb";
 import MakerFollowButton from "@/components/workspaces/MakerFollowButton";
+import { useProductCardAnalytics } from "@/lib/hooks/useProductCardAnalytics";
 import type {
   PublicMakerProfileData,
   PublicMakerRecentActivity,
@@ -363,19 +364,38 @@ function OverviewSection({ title, icon: Icon, count, onShowAll, children }: { ti
   );
 }
 
+function MakerProductCard({ item }: { item: PublicMakerProfileData["products"][number] }) {
+  const { setAnalyticsNode, trackClick } = useProductCardAnalytics({
+    productId: item.id,
+    productSlug: item.slug,
+    placement: "maker",
+    placementId: "maker-products",
+  });
+  return (
+    <Link
+      ref={setAnalyticsNode}
+      href={`/products/${encodeURIComponent(item.slug)}`}
+      onClick={trackClick}
+      onAuxClick={trackClick}
+      data-product-id={item.id}
+      data-product-placement="maker"
+      data-product-placement-id="maker-products"
+      className="group overflow-hidden rounded-[24px] border border-violet-100 bg-[#fdfcff] no-underline transition hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-lg"
+    >
+      <div className="relative aspect-[16/9] overflow-hidden bg-violet-50">
+        {item.coverImage ? <RuntimeImage src={item.coverImage} alt={item.title} className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]" /> : <div className="grid h-full place-items-center"><Package className="h-9 w-9 text-violet-300" aria-hidden="true" /></div>}
+        {item.category ? <span className="absolute right-3 top-3 rounded-full bg-white/90 px-2.5 py-1 text-[10px] font-black text-violet-700 shadow-sm backdrop-blur">{item.category}</span> : null}
+      </div>
+      <div className="p-4"><h3 className="line-clamp-1 text-sm font-black text-slate-900">{item.title}</h3><p className="mt-2 line-clamp-2 min-h-12 text-xs font-semibold leading-6 text-slate-500">{item.tagline || item.description || "مشاهده محصول در رواج"}</p><span className="mt-3 inline-flex items-center gap-1 text-[11px] font-black text-violet-700">مشاهده محصول <ArrowLeft className="h-3.5 w-3.5 transition group-hover:-translate-x-1" aria-hidden="true" /></span></div>
+    </Link>
+  );
+}
+
 function ProductsGrid({ items, compact = false }: { items: PublicMakerProfileData["products"]; compact?: boolean }) {
   if (!items.length) return <EmptyState icon={Package} title="هنوز محصول عمومی ندارد" description="محصولات تأییدشده و منتشرشده اینجا نمایش داده می‌شوند." />;
   return (
     <div className={compact ? "grid gap-3 md:grid-cols-3" : "grid gap-4 sm:grid-cols-2 xl:grid-cols-3"}>
-      {items.map((item) => (
-        <Link key={item.id} href={`/products/${encodeURIComponent(item.slug)}`} className="group overflow-hidden rounded-[24px] border border-violet-100 bg-[#fdfcff] no-underline transition hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-lg">
-          <div className="relative aspect-[16/9] overflow-hidden bg-violet-50">
-            {item.coverImage ? <RuntimeImage src={item.coverImage} alt={item.title} className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]" /> : <div className="grid h-full place-items-center"><Package className="h-9 w-9 text-violet-300" aria-hidden="true" /></div>}
-            {item.category ? <span className="absolute right-3 top-3 rounded-full bg-white/90 px-2.5 py-1 text-[10px] font-black text-violet-700 shadow-sm backdrop-blur">{item.category}</span> : null}
-          </div>
-          <div className="p-4"><h3 className="line-clamp-1 text-sm font-black text-slate-900">{item.title}</h3><p className="mt-2 line-clamp-2 min-h-12 text-xs font-semibold leading-6 text-slate-500">{item.tagline || item.description || "مشاهده محصول در رواج"}</p><span className="mt-3 inline-flex items-center gap-1 text-[11px] font-black text-violet-700">مشاهده محصول <ArrowLeft className="h-3.5 w-3.5 transition group-hover:-translate-x-1" aria-hidden="true" /></span></div>
-        </Link>
-      ))}
+      {items.map((item) => <MakerProductCard key={item.id} item={item} />)}
     </div>
   );
 }
