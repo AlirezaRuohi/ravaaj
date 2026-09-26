@@ -30,6 +30,7 @@ import {
   X,
 } from "lucide-react";
 import { useEntityInteraction } from "@/lib/hooks/useEntityInteraction";
+import { useProductCardAnalytics } from "@/lib/hooks/useProductCardAnalytics";
 import { ResilientImage } from "@/components/media/ResilientImage";
 
 type ProductType =
@@ -679,7 +680,7 @@ export default function ProductListClient({
             <>
               <section className="mt-5 grid grid-cols-1 gap-3 sm:mt-8 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
                 {paginatedProducts.map((product) => (
-                  <ProductCard key={product.id} product={product} onRankingSignalChange={refreshTopProducts} />
+                  <ProductCard key={product.id} product={product} placement={deferredSearch.trim() ? "search" : "products"} onRankingSignalChange={refreshTopProducts} />
                 ))}
               </section>
 
@@ -1460,10 +1461,19 @@ const SponsoredProductCard = memo(function SponsoredProductCard({
 }: {
   product: Product;
 }) {
+  const analytics = useProductCardAnalytics({
+    productSlug: product.slug,
+    placement: "products",
+    placementId: "products-special-rail",
+  });
   return (
-    <article className="group w-[82%] min-w-[82%] snap-start overflow-visible min-[430px]:w-[70%] min-[430px]:min-w-[70%] sm:w-[46%] sm:min-w-[46%] lg:w-[calc(25%-12px)] lg:min-w-[calc(25%-12px)]">
+    <article ref={analytics.ref} className="group w-[82%] min-w-[82%] snap-start overflow-visible min-[430px]:w-[70%] min-[430px]:min-w-[70%] sm:w-[46%] sm:min-w-[46%] lg:w-[calc(25%-12px)] lg:min-w-[calc(25%-12px)]">
       <Link
         href={`/products/${product.slug}`}
+        onClick={analytics.trackClick}
+        onAuxClick={analytics.trackClick}
+        data-product-placement="products"
+        data-product-placement-id="products-special-rail"
         aria-label={`مشاهده محصول ویژه ${product.name}`}
         className="flex h-full min-w-0 flex-col overflow-hidden rounded-[1.35rem] border border-violet-100 bg-white transition-all duration-300 ease-out hover:-translate-y-1 hover:border-violet-200 hover:shadow-[0_18px_44px_rgba(109,40,217,0.12)] sm:rounded-[1.55rem]"
       >
@@ -1560,6 +1570,11 @@ const TopProductPodiumCard = memo(function TopProductPodiumCard({
 }: {
   product: Product;
 }) {
+  const analytics = useProductCardAnalytics({
+    productSlug: product.slug,
+    placement: "products",
+    placementId: "products-top-podium",
+  });
   const rank = product.rank;
   const isFirst = rank === 1;
   const rankLabel = rank === 1 ? "رتبه اول" : rank === 2 ? "رتبه دوم" : rank === 3 ? "رتبه سوم" : `رتبه ${toPersianDigits(rank)}`;
@@ -1587,9 +1602,13 @@ const TopProductPodiumCard = memo(function TopProductPodiumCard({
     : "h-[220px] sm:h-[235px] lg:h-[250px] xl:h-[270px]";
 
   return (
-    <article className={["group relative overflow-visible transition-transform duration-300 ease-out hover:-translate-y-1", podiumPosition].join(" ")}>
+    <article ref={analytics.ref} className={["group relative overflow-visible transition-transform duration-300 ease-out hover:-translate-y-1", podiumPosition].join(" ")}>
       <Link
         href={`/products/${product.slug}`}
+        onClick={analytics.trackClick}
+        onAuxClick={analytics.trackClick}
+        data-product-placement="products"
+        data-product-placement-id="products-top-podium"
         aria-label={`${rankLabel}: ${product.name}`}
         className={[
           "block overflow-hidden rounded-[1.55rem] border bg-white transition-all duration-300 sm:rounded-[1.8rem]",
@@ -1693,11 +1712,18 @@ const TopProductPodiumCard = memo(function TopProductPodiumCard({
 
 const ProductCard = memo(function ProductCard({
   product,
+  placement,
   onRankingSignalChange,
 }: {
   product: Product;
+  placement: "products" | "search";
   onRankingSignalChange?: () => void | Promise<void>;
 }) {
+  const analytics = useProductCardAnalytics({
+    productSlug: product.slug,
+    placement,
+    placementId: "products-grid",
+  });
   const interaction = useEntityInteraction("product", product.slug);
   const isSupported = interaction.state.support;
   const isSaved = interaction.state.save;
@@ -1717,9 +1743,13 @@ const ProductCard = memo(function ProductCard({
   };
 
   return (
-    <article className="group flex h-full min-w-0 flex-col transform-gpu overflow-hidden rounded-[1.35rem] border border-violet-100 bg-white p-2.5 transition-all duration-300 ease-out [content-visibility:auto] [contain-intrinsic-size:430px] [contain:layout_paint_style] hover:-translate-y-[3px] hover:border-violet-200 hover:shadow-[0_18px_42px_rgba(109,40,217,0.10)] sm:rounded-[1.7rem] sm:p-3">
+    <article ref={analytics.ref} className="group flex h-full min-w-0 flex-col transform-gpu overflow-hidden rounded-[1.35rem] border border-violet-100 bg-white p-2.5 transition-all duration-300 ease-out [content-visibility:auto] [contain-intrinsic-size:430px] [contain:layout_paint_style] hover:-translate-y-[3px] hover:border-violet-200 hover:shadow-[0_18px_42px_rgba(109,40,217,0.10)] sm:rounded-[1.7rem] sm:p-3">
       <Link
         href={`/products/${product.slug}`}
+        onClick={analytics.trackClick}
+        onAuxClick={analytics.trackClick}
+        data-product-placement={placement}
+        data-product-placement-id="products-grid"
         aria-label={product.name}
         className="relative block h-36 overflow-hidden rounded-[1.15rem] sm:h-44 sm:rounded-[1.35rem]"
         style={{ background: product.imageFallback }}
@@ -1771,6 +1801,10 @@ const ProductCard = memo(function ProductCard({
             <h3 className="text-base font-black tracking-[-0.02em] text-slate-900 sm:text-xl">
               <Link
                 href={`/products/${product.slug}`}
+                onClick={analytics.trackClick}
+                onAuxClick={analytics.trackClick}
+                data-product-placement={placement}
+                data-product-placement-id="products-grid"
                 className="block truncate rounded-lg transition-colors duration-200 hover:text-violet-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-100"
               >
                 {product.name}
@@ -1841,6 +1875,10 @@ const ProductCard = memo(function ProductCard({
 
           <Link
             href={`/products/${product.slug}`}
+            onClick={analytics.trackClick}
+            onAuxClick={analytics.trackClick}
+            data-product-placement={placement}
+            data-product-placement-id="products-grid"
             className="ravaj-view-product-link ravaj-action-button flex h-11 min-w-0 items-center justify-center rounded-2xl border border-violet-300 bg-white px-3 text-xs font-black leading-none text-violet-700 transition-transform duration-200 active:scale-[0.98] sm:h-11 sm:px-3 sm:text-sm"
           >
             <span className="ravaj-action-label inline-block whitespace-nowrap sm:hidden">مشاهده</span>
