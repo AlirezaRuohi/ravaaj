@@ -202,7 +202,7 @@ async function executeDailyJob(input: {
       const result = await runDueProductSchedules(now, {
         cursor: checkpoint.productScheduleCursor,
         batchSize: boundedEnv("DAILY_CRON_PRODUCT_SCHEDULE_BATCH_SIZE", 100, 10, 250),
-        maxScanned: boundedEnv("DAILY_CRON_PRODUCT_SCHEDULE_SCAN_LIMIT", 5000, 100, 20000),
+        maxScanned: boundedEnv("DAILY_CRON_PRODUCT_SCHEDULE_SCAN_LIMIT", 10000, 100, 20000),
         deadlineAt,
       });
       checkpoint.productScheduleCursor = result.checkpoint.cursor;
