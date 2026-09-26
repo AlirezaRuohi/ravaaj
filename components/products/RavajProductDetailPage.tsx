@@ -41,7 +41,7 @@ import { ResilientImage } from "@/components/media/ResilientImage";
 import { EntityBreadcrumb } from "@/components/shared/EntityBreadcrumb";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { discussionAnchorId, readDiscussionDeepLinkId, scrollToDiscussionDeepLink } from "@/lib/discussion-deep-link";
-import { createProductAnalyticsEvent, ensureAnalyticsSession, sendProductAnalyticsEvent } from "@/lib/product-analytics/browser";
+import { createProductAnalyticsEvent, ensureAnalyticsSession, readProductAnalyticsContext, sendProductAnalyticsEvent } from "@/lib/product-analytics/browser";
 import { useProductCardAnalytics } from "@/lib/hooks/useProductCardAnalytics";
 
 export type ProductKind = "website" | "app" | "physical" | "saas" | "ai" | "plugin" | "api" | "mvp" | "digital";
@@ -865,7 +865,13 @@ function ReactionsBar({ reactions, slug }: { reactions: ProductReaction[]; slug:
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ reactionKey: reaction.key }),
+        body: JSON.stringify({
+          reactionKey: reaction.key,
+          analyticsContext: {
+            requestId: crypto.randomUUID(),
+            ...readProductAnalyticsContext(),
+          },
+        }),
       });
       const data = await response.json().catch(() => ({})) as { message?: string; error?: string };
       if (response.status === 401) {
@@ -1332,7 +1338,14 @@ function DiscussionsTab({ discussions, slug, onDiscussionAdded, onDiscussionRemo
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ question: normalizedQuestion, tag: selectedTag }),
+        body: JSON.stringify({
+          question: normalizedQuestion,
+          tag: selectedTag,
+          analyticsContext: {
+            requestId: crypto.randomUUID(),
+            ...readProductAnalyticsContext(),
+          },
+        }),
       });
       const data = await res.json();
       if (res.ok && data.discussion) {
@@ -1391,7 +1404,15 @@ function DiscussionsTab({ discussions, slug, onDiscussionAdded, onDiscussionRemo
     try {
       const res = await fetch(`/api/products/${encodeURIComponent(slug)}/discussions/${encodeURIComponent(discussion.id)}/like`, {
         method: "POST",
+        headers: { "Content-Type": "application/json" },
         credentials: "include",
+        body: JSON.stringify({
+          desiredState: willLike,
+          analyticsContext: {
+            requestId: crypto.randomUUID(),
+            ...readProductAnalyticsContext(),
+          },
+        }),
       });
       if (res.status === 401) {
         window.location.href = `/auth2?next=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}`;
