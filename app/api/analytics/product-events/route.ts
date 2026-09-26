@@ -3,9 +3,15 @@ import { getSessionUserId } from "@/lib/auth/session";
 import { getAdminSession } from "@/lib/auth/admin-auth";
 import { prisma } from "@/lib/db/prisma";
 import { productAnalyticsEventSchema } from "@/lib/product-analytics/validation";
+import { productAnalyticsIngestionEnabled } from "@/lib/product-analytics/flags";
+import { recordProductAnalyticsIngestion } from "@/lib/product-analytics/health";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
 
 export const dynamic = "force-dynamic";
+
+const MAX_BODY_BYTES = 32 * 1024;
+const KNOWN_BOT =
+  /(?:bot|crawler|spider|slurp|bingpreview|facebookexternalhit|twitterbot|linkedinbot|whatsapp|telegrambot|headlesschrome|lighthouse)/i;
 
 function isSameSiteOrigin(request: Request) {
   const origin = request.headers.get("origin");
@@ -13,25 +19,78 @@ function isSameSiteOrigin(request: Request) {
   try {
     const requestHost = new URL(request.url).host;
     const originHost = new URL(origin).host;
-    const expectedHost = new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").host;
+    const expectedHost = new URL(
+      process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir",
+    ).host;
     return originHost === requestHost || originHost === expectedHost;
   } catch {
     return false;
   }
 }
 
-function requestBodyTooLarge(request: Request) {
+function contentLengthTooLarge(request: Request) {
   const raw = request.headers.get("content-length");
   if (!raw) return false;
   const bytes = Number(raw);
-  return Number.isFinite(bytes) && bytes > 32 * 1024;
+  return Number.isFinite(bytes) && bytes > MAX_BODY_BYTES;
+}
+
+async function jsonBody(request: Request) {
+  const raw = await request.text();
+  if (new TextEncoder().encode(raw).byteLength > MAX_BODY_BYTES) {
+    return { tooLarge: true as const, value: null };
+  }
+  try {
+    return { tooLarge: false as const, value: JSON.parse(raw) as unknown };
+  } catch {
+    return { tooLarge: false as const, value: null };
+  }
+}
+
+async function trackedJson(
+  status: "accepted" | "duplicate" | "ignored" | "rejected",
+  reason: string,
+  httpStatus = 200,
+  extra: Record<string, unknown> = {},
+) {
+  await recordProductAnalyticsIngestion(status, reason);
+  return NextResponse.json(
+    {
+      ok: status !== "rejected",
+      ...(status === "rejected" ? {} : { status }),
+      reason,
+      ...extra,
+    },
+    { status: httpStatus },
+  );
 }
 
 export async function POST(request: Request) {
-  if (!isSameSiteOrigin(request)) return NextResponse.json({ ok: false }, { status: 403 });
-  if (requestBodyTooLarge(request)) return NextResponse.json({ ok: false }, { status: 413 });
-  const parsed = productAnalyticsEventSchema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ ok: false, message: "رویداد نامعتبر است." }, { status: 400 });
+  if (!productAnalyticsIngestionEnabled()) {
+    return trackedJson("ignored", "feature_disabled");
+  }
+  if (!isSameSiteOrigin(request)) {
+    return trackedJson("rejected", "origin_not_allowed", 403);
+  }
+  if (contentLengthTooLarge(request)) {
+    return trackedJson("rejected", "body_too_large", 413);
+  }
+
+  const rawBody = await jsonBody(request);
+  if (rawBody.tooLarge) {
+    return trackedJson("rejected", "body_too_large", 413);
+  }
+  const parsed = productAnalyticsEventSchema.safeParse(rawBody.value);
+  if (!parsed.success) {
+    return trackedJson("rejected", "validation_failed", 400, {
+      message: "رویداد نامعتبر است.",
+    });
+  }
+
+  const userAgent = request.headers.get("user-agent") || "";
+  if (KNOWN_BOT.test(userAgent)) {
+    return trackedJson("ignored", "known_bot");
+  }
 
   const actorUserId = await getSessionUserId();
   const rate = await consumeRateLimit({
@@ -40,20 +99,34 @@ export async function POST(request: Request) {
     limit: 360,
     windowSeconds: 60 * 60,
   });
-  if (!rate.allowed) return rateLimitResponse(rate.retryAfter);
+  if (!rate.allowed) {
+    await recordProductAnalyticsIngestion("rejected", "rate_limited");
+    return rateLimitResponse(rate.retryAfter);
+  }
 
   const body = parsed.data;
   const occurredAt = new Date(body.occurredAt);
   const now = Date.now();
   if (Math.abs(now - occurredAt.getTime()) > 24 * 60 * 60 * 1000) {
-    return NextResponse.json({ ok: true, status: "ignored", reason: "occurred_at_out_of_range" });
+    return trackedJson("ignored", "occurred_at_out_of_range");
   }
 
   const product = await prisma.product.findFirst({
     where: body.productId ? { id: body.productId } : { slug: body.productSlug || "" },
-    select: { id: true, slug: true, creatorId: true, ownerWorkspaceId: true, status: true },
+    select: {
+      id: true,
+      slug: true,
+      creatorId: true,
+      ownerWorkspaceId: true,
+      status: true,
+    },
   });
-  if (!product || !["approved", "published"].includes(product.status)) return NextResponse.json({ ok: false }, { status: 404 });
+  if (!product || !["approved", "published"].includes(product.status)) {
+    return trackedJson("rejected", "product_not_public", 404);
+  }
+  if (body.productId && body.productSlug && body.productSlug !== product.slug) {
+    return trackedJson("rejected", "product_identifier_mismatch", 400);
+  }
 
   const admin = await getAdminSession();
   let internalTraffic = Boolean(admin);
@@ -61,14 +134,19 @@ export async function POST(request: Request) {
     internalTraffic = product.creatorId === actorUserId;
     if (!internalTraffic && product.ownerWorkspaceId) {
       const member = await prisma.workspaceMember.findUnique({
-        where: { workspaceId_userId: { workspaceId: product.ownerWorkspaceId, userId: actorUserId } },
+        where: {
+          workspaceId_userId: {
+            workspaceId: product.ownerWorkspaceId,
+            userId: actorUserId,
+          },
+        },
         select: { status: true },
       });
       internalTraffic = member?.status === "active";
     }
   }
   if (internalTraffic) {
-    return NextResponse.json({ ok: true, status: "ignored", reason: "internal_traffic" });
+    return trackedJson("ignored", "internal_traffic");
   }
 
   const validPromotion = body.promotionOrderId
@@ -84,53 +162,74 @@ export async function POST(request: Request) {
       })
     : null;
 
+  if (body.promotionOrderId && !validPromotion) {
+    return trackedJson("ignored", "invalid_promotion");
+  }
+
   try {
     await prisma.$transaction(async (tx) => {
       await tx.productAnalyticsEvent.create({
         data: {
-        eventId: body.eventId,
-        schemaVersion: body.schemaVersion,
-        productId: product.id,
-        eventType: body.eventType,
-        actorUserId,
-        anonymousId: body.context.anonymousId,
-        sessionId: body.context.sessionId,
-        pageViewId: body.pageViewId ?? null,
-        exposureId: body.exposureId ?? null,
-        occurredAt,
-        entryPath: body.context.entryPath,
-        entryAt: new Date(body.context.entryAt),
-        referrerHost: body.context.referrerHost ?? null,
-        acquisitionChannel: body.context.acquisitionChannel,
-        utmSource: body.context.utmSource ?? null,
-        utmMedium: body.context.utmMedium ?? null,
-        utmCampaign: body.context.utmCampaign ?? null,
-        utmContent: body.context.utmContent ?? null,
-        utmTerm: body.context.utmTerm ?? null,
-        discoveryPlacement: body.context.discoveryPlacement ?? (body.eventType === "view_product" ? "direct" : null),
-        discoveryPath: body.context.discoveryPath ?? null,
-        placementId: body.context.placementId ?? null,
-        discoveryAt: body.context.discoveryAt ? new Date(body.context.discoveryAt) : null,
-        promotionOrderId: validPromotion?.id ?? null,
-        targetKind: body.targetKind ?? null,
-        attributionMethod: "session_entry_plus_explicit_discovery",
-        attributionVersion: 1,
+          eventId: body.eventId,
+          schemaVersion: body.schemaVersion,
+          productId: product.id,
+          eventType: body.eventType,
+          actorUserId,
+          anonymousId: body.context.anonymousId,
+          sessionId: body.context.sessionId,
+          pageViewId: body.pageViewId ?? null,
+          exposureId: body.exposureId ?? null,
+          occurredAt,
+          entryPath: body.context.entryPath,
+          entryAt: new Date(body.context.entryAt),
+          referrerHost: body.context.referrerHost ?? null,
+          acquisitionChannel: body.context.acquisitionChannel,
+          utmSource: body.context.utmSource ?? null,
+          utmMedium: body.context.utmMedium ?? null,
+          utmCampaign: body.context.utmCampaign ?? null,
+          utmContent: body.context.utmContent ?? null,
+          utmTerm: body.context.utmTerm ?? null,
+          discoveryPlacement:
+            body.context.discoveryPlacement ??
+            (body.eventType === "view_product" ? "direct" : null),
+          discoveryPath: body.context.discoveryPath ?? null,
+          placementId: body.context.placementId ?? null,
+          discoveryAt: body.context.discoveryAt
+            ? new Date(body.context.discoveryAt)
+            : null,
+          promotionOrderId: validPromotion?.id ?? null,
+          targetKind: body.targetKind ?? null,
+          attributionMethod: "session_entry_plus_explicit_discovery",
+          attributionVersion: 1,
           qualityStatus: "accepted",
         },
       });
+
       if (validPromotion?.id && body.eventType === "impression_card_product") {
-        await tx.promotionOrder.update({ where: { id: validPromotion.id }, data: { impressions: { increment: 1 } } });
+        await tx.promotionOrder.update({
+          where: { id: validPromotion.id },
+          data: { impressions: { increment: 1 } },
+        });
       }
       if (validPromotion?.id && body.eventType === "click_card_product") {
-        await tx.promotionOrder.update({ where: { id: validPromotion.id }, data: { clicks: { increment: 1 } } });
+        await tx.promotionOrder.update({
+          where: { id: validPromotion.id },
+          data: { clicks: { increment: 1 } },
+        });
       }
     });
   } catch (error) {
-    if (typeof error === "object" && error && "code" in error && String((error as { code?: unknown }).code) === "P2002") {
-      return NextResponse.json({ ok: true, status: "duplicate" });
+    if (
+      typeof error === "object" &&
+      error &&
+      "code" in error &&
+      String((error as { code?: unknown }).code) === "P2002"
+    ) {
+      return trackedJson("duplicate", "event_id_duplicate");
     }
+    await recordProductAnalyticsIngestion("error", "database_write_failed");
     throw error;
   }
 
-  return NextResponse.json({ ok: true, status: "accepted" }, { status: 201 });
+  return trackedJson("accepted", "none", 201);
 }

@@ -314,23 +314,29 @@ async function deliverProductAnalyticsEvent(event: ProductAnalyticsBrowserEvent)
 }
 
 export async function sendProductAnalyticsEvent(event: ProductAnalyticsBrowserEvent) {
+  let response: Response;
   try {
-    const response = await deliverProductAnalyticsEvent(event);
-    if (!response.ok) {
-      if (response.status === 429 || response.status >= 500) queuePendingEvent(event);
-      else removePendingEvent(event.eventId);
-      throw new Error(`product analytics ingestion failed: ${response.status}`);
-    }
-    removePendingEvent(event.eventId);
-    return response.json() as Promise<{
-      ok: boolean;
-      status: "accepted" | "duplicate" | "ignored";
-      reason?: string;
-    }>;
+    response = await deliverProductAnalyticsEvent(event);
   } catch (error) {
     queuePendingEvent(event);
     throw error;
   }
+
+  if (!response.ok) {
+    if (response.status === 429 || response.status >= 500) {
+      queuePendingEvent(event);
+    } else {
+      removePendingEvent(event.eventId);
+    }
+    throw new Error(`product analytics ingestion failed: ${response.status}`);
+  }
+
+  removePendingEvent(event.eventId);
+  return response.json() as Promise<{
+    ok: boolean;
+    status: "accepted" | "duplicate" | "ignored";
+    reason?: string;
+  }>;
 }
 
 export async function flushProductAnalyticsQueue(limit = 10) {

@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db/prisma";
 import { getAdminSession } from "@/lib/auth/admin-auth";
 import { hasPermission } from "@/lib/auth/admin-rbac";
 import { parseAnalyticsRange } from "@/lib/product-analytics/reports";
+import { productAnalyticsAdminEnabled } from "@/lib/product-analytics/flags";
 
 export const dynamic = "force-dynamic";
 
@@ -11,6 +12,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const session = await getAdminSession();
   if (!session) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
   if (!hasPermission(session, "view.analytics.products") || !hasPermission(session, "products.view")) return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
+  if (!productAnalyticsAdminEnabled()) return NextResponse.json({ error: "PRODUCT_ANALYTICS_ADMIN_DISABLED" }, { status: 503 });
   const url = new URL(request.url);
   let range;
   try {

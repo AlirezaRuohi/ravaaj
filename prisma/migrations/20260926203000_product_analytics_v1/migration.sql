@@ -70,6 +70,23 @@ CREATE TABLE IF NOT EXISTS "product_analytics_daily" (
   CONSTRAINT "product_analytics_daily_pkey" PRIMARY KEY ("id")
 );
 
+CREATE TABLE IF NOT EXISTS "product_analytics_ingestion_stats" (
+  "id" TEXT NOT NULL,
+  "bucketAt" TIMESTAMP(3) NOT NULL,
+  "status" TEXT NOT NULL,
+  "reason" TEXT NOT NULL,
+  "count" INTEGER NOT NULL DEFAULT 0,
+  "lastSeenAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT "product_analytics_ingestion_stats_pkey" PRIMARY KEY ("id")
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS "product_analytics_ingestion_stats_bucketAt_status_reason_key"
+ON "product_analytics_ingestion_stats"("bucketAt","status","reason");
+CREATE INDEX IF NOT EXISTS "product_analytics_ingestion_stats_bucketAt_status_idx"
+ON "product_analytics_ingestion_stats"("bucketAt","status");
+CREATE INDEX IF NOT EXISTS "product_analytics_ingestion_stats_lastSeenAt_idx"
+ON "product_analytics_ingestion_stats"("lastSeenAt");
+
 CREATE UNIQUE INDEX IF NOT EXISTS "product_analytics_events_eventId_key" ON "product_analytics_events"("eventId");
 CREATE UNIQUE INDEX IF NOT EXISTS "product_interaction_events_eventId_key" ON "product_interaction_events"("eventId");
 CREATE UNIQUE INDEX IF NOT EXISTS "product_interaction_events_requestId_key" ON "product_interaction_events"("requestId");

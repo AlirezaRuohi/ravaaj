@@ -2,9 +2,12 @@
 
 import { useEffect } from "react";
 import {
+  createProductAnalyticsEvent,
+  ensureAnalyticsSession,
   flushProductAnalyticsQueue,
   inferDiscoveryPlacement,
   rememberProductDiscovery,
+  sendProductAnalyticsEvent,
 } from "@/lib/product-analytics/browser";
 import { DISCOVERY_PLACEMENTS, type DiscoveryPlacement } from "@/lib/product-analytics/contract";
 
@@ -41,12 +44,33 @@ export default function ProductAnalyticsRuntime() {
         explicitPlacement(anchor) ??
         inferDiscoveryPlacement(window.location.pathname, window.location.search);
 
+      const productId = anchor.dataset.productId || undefined;
+      const placementId = anchor.dataset.productPlacementId || undefined;
       rememberProductDiscovery({
-        productId: anchor.dataset.productId || undefined,
+        productId,
         productSlug,
         placement,
-        placementId: anchor.dataset.productPlacementId || undefined,
+        placementId,
       });
+
+      if (event.button !== 0 && event.button !== 1) return;
+      const explicitManagedCard = anchor.closest("[data-product-placement]");
+      if (explicitManagedCard && placement !== "related") return;
+
+      const base = ensureAnalyticsSession();
+      const eventPayload = createProductAnalyticsEvent({
+        eventType: "click_card_product",
+        productId,
+        productSlug,
+        context: {
+          ...base,
+          discoveryPlacement: placement,
+          discoveryPath: window.location.pathname,
+          placementId: placementId ?? null,
+          discoveryAt: new Date().toISOString(),
+        },
+      });
+      void sendProductAnalyticsEvent(eventPayload).catch(() => {});
     };
 
     const flush = () => {

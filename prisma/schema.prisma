@@ -1656,6 +1656,20 @@ model ProductAnalyticsDaily {
   @@map("product_analytics_daily")
 }
 
+model ProductAnalyticsIngestionStat {
+  id         String   @id @default(cuid())
+  bucketAt   DateTime
+  status     String
+  reason     String
+  count      Int      @default(0)
+  lastSeenAt DateTime @default(now())
+
+  @@unique([bucketAt, status, reason])
+  @@index([bucketAt, status])
+  @@index([lastSeenAt])
+  @@map("product_analytics_ingestion_stats")
+}
+
 model AnalyticsEvent {
   id          String     @id @default(cuid())
   workspaceId String?
