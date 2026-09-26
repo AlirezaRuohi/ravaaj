@@ -35,11 +35,20 @@ function normalizeHost(value: string) {
   return value.toLowerCase().replace(/^www\./, "").replace(/\.$/, "");
 }
 
+function addCanonicalHostVariants(hosts: Set<string>, value: string) {
+  const host = normalizeHost(value);
+  if (!host) return;
+  hosts.add(host);
+  if (host.startsWith("www.")) hosts.add(host.slice(4));
+  else hosts.add(`www.${host}`);
+}
+
 function internalHosts() {
-  const hosts = new Set<string>([normalizeHost(window.location.hostname)]);
+  const hosts = new Set<string>();
+  addCanonicalHostVariants(hosts, window.location.hostname);
   try {
     const expected = new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir");
-    hosts.add(normalizeHost(expected.hostname));
+    addCanonicalHostVariants(hosts, expected.hostname);
   } catch {}
   return hosts;
 }
@@ -276,30 +285,68 @@ export function readProductAnalyticsContext() {
   };
 }
 
-function readPendingEvents(): ProductAnalyticsBrowserEvent[] {
+type PendingProductAnalyticsEvent = {
+  event: ProductAnalyticsBrowserEvent;
+  attempts: number;
+  nextAttemptAt: number;
+};
+
+function retryDelayMs(attempts: number) {
+  return Math.min(5 * 60 * 1000, 2000 * 2 ** Math.min(Math.max(attempts - 1, 0), 7));
+}
+
+function readPendingEvents(): PendingProductAnalyticsEvent[] {
   try {
     const raw = localStorage.getItem(PENDING_EVENTS_KEY);
     const value = raw ? JSON.parse(raw) : [];
-    return Array.isArray(value) ? value.slice(-MAX_PENDING_EVENTS) : [];
+    if (!Array.isArray(value)) return [];
+    return value
+      .map((item): PendingProductAnalyticsEvent | null => {
+        if (!item || typeof item !== "object") return null;
+        if ("event" in item) {
+          const stored = item as Partial<PendingProductAnalyticsEvent>;
+          if (!stored.event || typeof stored.event.eventId !== "string") return null;
+          return {
+            event: stored.event,
+            attempts: Number.isFinite(stored.attempts) ? Math.max(0, Number(stored.attempts)) : 0,
+            nextAttemptAt: Number.isFinite(stored.nextAttemptAt) ? Math.max(0, Number(stored.nextAttemptAt)) : 0,
+          };
+        }
+        const legacy = item as ProductAnalyticsBrowserEvent;
+        return typeof legacy.eventId === "string"
+          ? { event: legacy, attempts: 0, nextAttemptAt: 0 }
+          : null;
+      })
+      .filter((item): item is PendingProductAnalyticsEvent => Boolean(item))
+      .slice(-MAX_PENDING_EVENTS);
   } catch {
     return [];
   }
 }
 
-function writePendingEvents(events: ProductAnalyticsBrowserEvent[]) {
+function writePendingEvents(events: PendingProductAnalyticsEvent[]) {
   try {
     localStorage.setItem(PENDING_EVENTS_KEY, JSON.stringify(events.slice(-MAX_PENDING_EVENTS)));
   } catch {}
 }
 
 function queuePendingEvent(event: ProductAnalyticsBrowserEvent) {
-  const events = readPendingEvents().filter((item) => item.eventId !== event.eventId);
-  events.push(event);
-  writePendingEvents(events);
+  const events = readPendingEvents();
+  const existing = events.find((item) => item.event.eventId === event.eventId);
+  const attempts = (existing?.attempts ?? 0) + 1;
+  const next: PendingProductAnalyticsEvent = {
+    event,
+    attempts,
+    nextAttemptAt: Date.now() + retryDelayMs(attempts),
+  };
+  writePendingEvents([
+    ...events.filter((item) => item.event.eventId !== event.eventId),
+    next,
+  ]);
 }
 
 function removePendingEvent(eventId: string) {
-  const next = readPendingEvents().filter((item) => item.eventId !== eventId);
+  const next = readPendingEvents().filter((item) => item.event.eventId !== eventId);
   writePendingEvents(next);
 }
 
@@ -340,17 +387,20 @@ export async function sendProductAnalyticsEvent(event: ProductAnalyticsBrowserEv
 }
 
 export async function flushProductAnalyticsQueue(limit = 10) {
-  const events = readPendingEvents().slice(0, Math.max(1, Math.min(limit, 20)));
-  for (const event of events) {
+  const now = Date.now();
+  const events = readPendingEvents()
+    .filter((item) => item.nextAttemptAt <= now)
+    .slice(0, Math.max(1, Math.min(limit, 20)));
+  for (const pending of events) {
     try {
-      const response = await deliverProductAnalyticsEvent(event);
+      const response = await deliverProductAnalyticsEvent(pending.event);
       if (response.ok || (response.status >= 400 && response.status < 500 && response.status !== 429)) {
-        removePendingEvent(event.eventId);
+        removePendingEvent(pending.event.eventId);
         continue;
       }
-      break;
+      queuePendingEvent(pending.event);
     } catch {
-      break;
+      queuePendingEvent(pending.event);
     }
   }
 }
