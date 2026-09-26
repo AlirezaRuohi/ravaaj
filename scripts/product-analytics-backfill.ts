@@ -18,7 +18,7 @@ async function countPending() {
     JOIN "products" p ON p."slug" = ei."slug"
     WHERE ei."entityType" = 'product' AND ei."productId" IS NULL
   `);
-  return Number(rows[0]?.count ?? 0n);
+  return rows[0] ? Number(rows[0].count) : 0;
 }
 
 async function countOrphans() {
@@ -30,7 +30,7 @@ async function countOrphans() {
       AND ei."productId" IS NULL
       AND p."id" IS NULL
   `);
-  return Number(rows[0]?.count ?? 0n);
+  return rows[0] ? Number(rows[0].count) : 0;
 }
 
 async function sampleOrphans() {
