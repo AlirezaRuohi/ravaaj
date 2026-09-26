@@ -356,7 +356,7 @@ function ProductCard({ product, variant = "regular" }: { product: Product; varia
   if (isFeatured) {
     return (
       <article
-        ref={analytics.ref}
+        ref={analytics.setAnalyticsNode}
         onClickCapture={handleProductNavigation}
         onAuxClickCapture={handleProductNavigation}
         data-product-placement="home"
@@ -420,7 +420,7 @@ function ProductCard({ product, variant = "regular" }: { product: Product; varia
 
   return (
     <article
-      ref={analytics.ref}
+      ref={analytics.setAnalyticsNode}
       onClickCapture={handleProductNavigation}
       onAuxClickCapture={handleProductNavigation}
       data-product-placement="home"
