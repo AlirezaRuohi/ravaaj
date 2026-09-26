@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { DiscoveryPlacement } from "@/lib/product-analytics/contract";
 import {
   createProductAnalyticsEvent,
@@ -18,7 +18,7 @@ type ProductCardAnalyticsInput = {
 };
 
 export function useProductCardAnalytics(input: ProductCardAnalyticsInput) {
-  const ref = useRef<HTMLElement | null>(null);
+  const [observedNode, setObservedNode] = useState<HTMLElement | null>(null);
   const exposureId = useRef<string | null>(null);
   const impressionSent = useRef(false);
 
@@ -28,7 +28,7 @@ export function useProductCardAnalytics(input: ProductCardAnalyticsInput) {
   }, []);
 
   useEffect(() => {
-    const node = ref.current;
+    const node = observedNode;
     if (!node || typeof IntersectionObserver === "undefined") return;
 
     let timer: number | undefined;
@@ -70,6 +70,7 @@ export function useProductCardAnalytics(input: ProductCardAnalyticsInput) {
       if (timer) window.clearTimeout(timer);
     };
   }, [
+    observedNode,
     currentExposureId,
     input.productId,
     input.productSlug,
@@ -101,5 +102,9 @@ export function useProductCardAnalytics(input: ProductCardAnalyticsInput) {
     input.promotionOrderId,
   ]);
 
-  return { ref, trackClick };
+  const setAnalyticsNode = useCallback((node: HTMLElement | null) => {
+    setObservedNode(node);
+  }, []);
+
+  return { setAnalyticsNode, trackClick };
 }
