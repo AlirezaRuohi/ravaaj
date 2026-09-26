@@ -346,10 +346,6 @@ model Workspace {
   payoutAccounts  PayoutAccount[]
   subscriptions   Subscription[]
   promotionOrders PromotionOrder[]
-  entityInteractions EntityInteraction[]
-  analyticsEvents ProductAnalyticsEvent[]
-  interactionEvents ProductInteractionEvent[]
-  analyticsDaily ProductAnalyticsDaily[]
   analyticsEvents AnalyticsEvent[]
   mediaAssets     MediaAsset[]
   billedPayments  Payment[]            @relation("PaymentBillingWorkspace")
@@ -914,6 +910,10 @@ model Product {
   reactions       Reaction[]
   campaigns       Campaign[]
   promotionOrders PromotionOrder[]
+  entityInteractions EntityInteraction[]
+  analyticsEvents ProductAnalyticsEvent[]
+  interactionEvents ProductInteractionEvent[]
+  analyticsDaily ProductAnalyticsDaily[]
 
   @@index([status])
   @@index([ownerWorkspaceId, status, updatedAt])
