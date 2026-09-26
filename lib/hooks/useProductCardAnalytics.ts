@@ -11,15 +11,17 @@ import {
 
 type ProductCardAnalyticsInput = {
   productId?: string;
-  productSlug: string;
+  productSlug?: string;
   placement: DiscoveryPlacement;
   placementId?: string;
   promotionOrderId?: string;
+  enabled?: boolean;
 };
 
 export function useProductCardAnalytics(input: ProductCardAnalyticsInput) {
   const [observedNode, setObservedNode] = useState<HTMLElement | null>(null);
   const exposureId = useRef<string | null>(null);
+  const enabled = input.enabled !== false && Boolean(input.productId || input.productSlug);
   const impressionSent = useRef(false);
 
   const currentExposureId = useCallback(() => {
@@ -29,7 +31,7 @@ export function useProductCardAnalytics(input: ProductCardAnalyticsInput) {
 
   useEffect(() => {
     const node = observedNode;
-    if (!node || typeof IntersectionObserver === "undefined") return;
+    if (!enabled || !node || typeof IntersectionObserver === "undefined") return;
 
     let timer: number | undefined;
     const observer = new IntersectionObserver(
@@ -48,16 +50,24 @@ export function useProductCardAnalytics(input: ProductCardAnalyticsInput) {
           timer = undefined;
           if (impressionSent.current) return;
           impressionSent.current = true;
+          const base = ensureAnalyticsSession();
           const event = createProductAnalyticsEvent({
             eventType: "impression_card_product",
             productId: input.productId,
             productSlug: input.productSlug,
             exposureId: currentExposureId(),
             promotionOrderId: input.promotionOrderId,
-            context: ensureAnalyticsSession(),
+            context: {
+              ...base,
+              discoveryPlacement: input.placement,
+              discoveryPath: window.location.pathname,
+              placementId: input.placementId ?? null,
+              discoveryAt: new Date().toISOString(),
+            },
           });
           void sendProductAnalyticsEvent(event).catch(() => {
-            impressionSent.current = false;
+            // The browser queue keeps the same eventId for retry. Do not emit
+            // a second impression for the same rendered exposure.
           });
         }, 1000);
       },
@@ -72,28 +82,40 @@ export function useProductCardAnalytics(input: ProductCardAnalyticsInput) {
   }, [
     observedNode,
     currentExposureId,
+    enabled,
+    input.placement,
+    input.placementId,
     input.productId,
     input.productSlug,
     input.promotionOrderId,
   ]);
 
   const trackClick = useCallback(() => {
+    if (!enabled) return;
     rememberProductDiscovery({
       productId: input.productId,
       productSlug: input.productSlug,
       placement: input.placement,
       placementId: input.placementId,
     });
+    const base = ensureAnalyticsSession();
     const event = createProductAnalyticsEvent({
       eventType: "click_card_product",
       productId: input.productId,
       productSlug: input.productSlug,
       exposureId: currentExposureId(),
       promotionOrderId: input.promotionOrderId,
-      context: ensureAnalyticsSession(),
+      context: {
+        ...base,
+        discoveryPlacement: input.placement,
+        discoveryPath: window.location.pathname,
+        placementId: input.placementId ?? null,
+        discoveryAt: new Date().toISOString(),
+      },
     });
     void sendProductAnalyticsEvent(event).catch(() => {});
   }, [
+    enabled,
     currentExposureId,
     input.placement,
     input.placementId,
