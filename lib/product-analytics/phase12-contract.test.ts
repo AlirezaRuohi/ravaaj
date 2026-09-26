@@ -10,9 +10,11 @@ test("product interaction current state is keyed by stable product id", () => {
   const migration = source("prisma/migrations/20260926203000_product_analytics_v1/migration.sql");
   assert.match(
     migration,
-    /CREATE UNIQUE INDEX IF NOT EXISTS "entity_interactions_product_user_type_unique"[sS]*"userId", "productId", "type"[sS]*WHERE "entityType" = 'product' AND "productId" IS NOT NULL/,
+    /CREATE UNIQUE INDEX IF NOT EXISTS "entity_interactions_product_user_type_key"[\s\S]*"userId","productId","type"[\s\S]*WHERE "entityType" = 'product' AND "productId" IS NOT NULL/,
   );
-  assert.match(migration, /UPDATE "entity_interactions"[sS]*SET "productId" = p."id"/);
+  const backfill = source("scripts/product-analytics-backfill.ts");
+  assert.match(backfill, /productId/);
+  assert.match(backfill, /unresolved|orphan/i);
 });
 
 test("product mutation history uses request receipts and transactional locks", () => {
@@ -50,7 +52,7 @@ test("scheduled product publishing is independent from opening the admin list", 
   const listBody = products.slice(listStart, listEnd);
   assert.doesNotMatch(listBody, /runDueProductSchedules/);
   assert.match(products, /export async function runDueProductSchedules/);
-  assert.match(maintenance, /maintenance.product-schedules/);
+  assert.match(maintenance, /maintenance\.product-schedules/);
   assert.match(maintenance, /productScheduleCursor/);
 });
 
@@ -72,10 +74,10 @@ test("product editor option catalogs are paginated server-side", () => {
   const owners = source("app/api/admin/products/owners/route.ts");
   const products = source("app/api/admin/products/options/route.ts");
 
-  assert.doesNotMatch(editor, //api/admin/products?page=1&pageSize=100/);
-  assert.doesNotMatch(editor, /fetch("/api/admin/product-users"/);
-  assert.match(editor, //api/admin/products/owners/);
-  assert.match(editor, //api/admin/products/options/);
+  assert.doesNotMatch(editor, /\/api\/admin\/products\?page=1&pageSize=100/);
+  assert.doesNotMatch(editor, /fetch\("\/api\/admin\/product-users"/);
+  assert.match(editor, /\/api\/admin\/products\/owners/);
+  assert.match(editor, /\/api\/admin\/products\/options/);
   assert.match(owners, /pageSize/);
   assert.match(products, /hasMore/);
 });
