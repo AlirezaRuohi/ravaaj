@@ -3,10 +3,21 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
+type SummaryPayload = {
+  product: { id: string; slug: string; title: string; status: string; ownerName: string | null };
+  summary: {
+    validViews: number; uniqueVisitors: number; sessions: number; outboundClicks: number;
+    active?: Record<string, number>; growth: { state: string; delta: number; percent: number | null };
+  };
+  metadata: { coverage: string; dataStartAt: string | null };
+};
+type SourceRow = { acquisitionChannel: string | null; referrerHost: string | null; discoveryPlacement: string | null; sessions: number; views: number; outboundClicks: number };
+type AudienceRow = { id: string; type: string; createdAt: string; user?: { id: string; name?: string | null; username?: string | null } | null };
+
 export default function ProductAnalyticsDetailClient({ id }: { id: string }) {
-  const [data,setData]=useState<any>(null);
-  const [sources,setSources]=useState<any[]>([]);
-  const [audience,setAudience]=useState<any[]>([]);
+  const [data,setData]=useState<SummaryPayload|null>(null);
+  const [sources,setSources]=useState<SourceRow[]>([]);
+  const [audience,setAudience]=useState<AudienceRow[]>([]);
   const [tab,setTab]=useState<"performance"|"sources"|"audience">("performance");
   const [audienceForbidden,setAudienceForbidden]=useState(false);
 
@@ -24,6 +35,6 @@ export default function ProductAnalyticsDetailClient({ id }: { id: string }) {
     <div className="flex gap-2 border-b pb-2">{(["performance","sources","audience"] as const).map(k=><button key={k} onClick={()=>setTab(k)} className={`rounded-xl px-4 py-2 text-sm font-black ${tab===k?"bg-violet-600 text-white":"bg-slate-100 text-slate-600"}`}>{k==="performance"?"عملکرد":k==="sources"?"منابع ورود":"تعامل‌کنندگان"}</button>)}</div>
     {tab==="performance"?<section className="grid gap-4 md:grid-cols-2"><div className="rounded-2xl border bg-white p-5"><h2 className="font-black">رشد بازه</h2><p className="mt-3 text-3xl font-black">{s.growth.state==="new"?"جدید":s.growth.percent==null?"—":`${s.growth.percent>0?"+":""}${s.growth.percent.toFixed(1)}٪`}</p><p className="mt-2 text-xs font-bold text-slate-500">اختلاف مطلق: {s.growth.delta.toLocaleString("fa-IR")}</p></div><div className="rounded-2xl border bg-white p-5"><h2 className="font-black">کیفیت داده</h2><p className="mt-3 text-sm font-bold text-slate-600">پوشش: {data.metadata.coverage}</p><p className="mt-2 text-xs text-slate-500">شروع داده: {data.metadata.dataStartAt?new Date(data.metadata.dataStartAt).toLocaleString("fa-IR"):"—"}</p></div></section>:null}
     {tab==="sources"?<div className="overflow-x-auto rounded-2xl border bg-white"><table className="min-w-[700px] w-full text-sm"><thead className="bg-slate-50"><tr><th className="p-3">منبع ورود</th><th className="p-3">referrer</th><th className="p-3">جایگاه داخلی</th><th className="p-3">نشست</th><th className="p-3">بازدید</th><th className="p-3">خروجی</th></tr></thead><tbody>{sources.map((x,i)=><tr key={i} className="border-t"><td className="p-3">{x.acquisitionChannel||"unknown"}</td><td className="p-3">{x.referrerHost||"—"}</td><td className="p-3">{x.discoveryPlacement||"unknown"}</td><td className="p-3">{x.sessions}</td><td className="p-3">{x.views}</td><td className="p-3">{x.outboundClicks}</td></tr>)}</tbody></table></div>:null}
-    {tab==="audience"?(audienceForbidden?<div className="rounded-2xl border bg-amber-50 p-5 text-sm font-bold text-amber-800">نقش فعلی مجوز مشاهده فهرست اشخاص را ندارد.</div>:<div className="overflow-x-auto rounded-2xl border bg-white"><table className="min-w-[650px] w-full text-sm"><thead className="bg-slate-50"><tr><th className="p-3">کاربر</th><th className="p-3">نوع تعامل</th><th className="p-3">زمان</th></tr></thead><tbody>{audience.map((x:any)=><tr key={x.id} className="border-t"><td className="p-3 font-bold">{x.user?.name||x.user?.username||x.user?.id}</td><td className="p-3">{x.type}</td><td className="p-3">{new Date(x.createdAt).toLocaleString("fa-IR")}</td></tr>)}</tbody></table></div>):null}
+    {tab==="audience"?(audienceForbidden?<div className="rounded-2xl border bg-amber-50 p-5 text-sm font-bold text-amber-800">نقش فعلی مجوز مشاهده فهرست اشخاص را ندارد.</div>:<div className="overflow-x-auto rounded-2xl border bg-white"><table className="min-w-[650px] w-full text-sm"><thead className="bg-slate-50"><tr><th className="p-3">کاربر</th><th className="p-3">نوع تعامل</th><th className="p-3">زمان</th></tr></thead><tbody>{audience.map((x)=><tr key={x.id} className="border-t"><td className="p-3 font-bold">{x.user?.name||x.user?.username||x.user?.id}</td><td className="p-3">{x.type}</td><td className="p-3">{new Date(x.createdAt).toLocaleString("fa-IR")}</td></tr>)}</tbody></table></div>):null}
   </div></main>;
 }

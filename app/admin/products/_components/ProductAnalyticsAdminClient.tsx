@@ -34,10 +34,9 @@ export default function ProductAnalyticsAdminClient() {
 
   useEffect(() => {
     const c = new AbortController();
-    setLoading(true); setError("");
     fetch(`/api/admin/products/analytics?${params.toString()}`,{signal:c.signal,credentials:"include"})
       .then(async r => { if(!r.ok) throw new Error((await r.json().catch(()=>({}))).error||"خطا در دریافت گزارش"); return r.json(); })
-      .then(setData).catch(e=>{if(e.name!=="AbortError") setError(String(e.message||e));}).finally(()=>setLoading(false));
+      .then(d=>{setError("");setData(d);}).catch(e=>{if(e.name!=="AbortError") setError(String(e.message||e));}).finally(()=>setLoading(false));
     return ()=>c.abort();
   },[params]);
 
