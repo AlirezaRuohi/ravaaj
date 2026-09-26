@@ -1,19 +1,15 @@
 import { Prisma, ReviewStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
+import { calculateGrowth } from "./metrics";
+import {
+  parseProductAnalyticsRange,
+  type ProductAnalyticsRange,
+} from "./time";
 
-export type ProductAnalyticsRange = { from: Date; to: Date; previousFrom: Date; previousTo: Date; timezone: string };
+export type { ProductAnalyticsRange } from "./time";
+export { parseProductAnalyticsRange as parseAnalyticsRange } from "./time";
 
 const allowedStatuses = new Set(Object.values(ReviewStatus));
-
-export function parseAnalyticsRange(search: URLSearchParams): ProductAnalyticsRange {
-  const timezone = search.get("timezone") || "Asia/Tehran";
-  const to = search.get("to") ? new Date(String(search.get("to"))) : new Date();
-  const from = search.get("from") ? new Date(String(search.get("from"))) : new Date(to.getTime() - 30 * 86400000);
-  if (!Number.isFinite(from.getTime()) || !Number.isFinite(to.getTime()) || from >= to) throw new Error("INVALID_RANGE");
-  const duration = to.getTime() - from.getTime();
-  if (duration > 180 * 86400000) throw new Error("RANGE_TOO_LARGE");
-  return { from, to, previousFrom: new Date(from.getTime() - duration), previousTo: from, timezone };
-}
 
 export function coverageStatus(dataStartAt: Date | null, range: ProductAnalyticsRange) {
   if (!dataStartAt) return "no_data";
@@ -22,34 +18,113 @@ export function coverageStatus(dataStartAt: Date | null, range: ProductAnalytics
 }
 
 type ListRow = {
-  id: string; slug: string; title: string; coverImage: string | null; category: string | null; status: string;
-  publishedAt: Date | null; updatedAt: Date; ownerName: string | null;
-  validViews: bigint; uniqueVisitors: bigint; sessions: bigint; outboundClicks: bigint; cardImpressions: bigint; cardClicks: bigint;
-  previousViews: bigint; activeFollowers: bigint;
+  id: string;
+  slug: string;
+  title: string;
+  coverImage: string | null;
+  category: string | null;
+  status: string;
+  publishedAt: Date | null;
+  updatedAt: Date;
+  ownerName: string | null;
+  validViews: bigint;
+  uniqueVisitors: bigint;
+  sessions: bigint;
+  outboundClicks: bigint;
+  cardImpressions: bigint;
+  cardClicks: bigint;
+  previousViews: bigint;
+  activeFollowers: bigint;
 };
 
+type SummaryRow = {
+  validViews: bigint;
+  uniqueVisitors: bigint;
+  sessions: bigint;
+  outboundClicks: bigint;
+};
+
+async function analyticsMetadata(range: ProductAnalyticsRange) {
+  const [dataStart, lastEvent, lastAggregate] = await Promise.all([
+    prisma.productAnalyticsEvent.findFirst({
+      orderBy: { occurredAt: "asc" },
+      select: { occurredAt: true },
+    }),
+    prisma.productAnalyticsEvent.findFirst({
+      orderBy: { receivedAt: "desc" },
+      select: { receivedAt: true },
+    }),
+    prisma.productAnalyticsDaily.findFirst({
+      orderBy: { lastAggregatedAt: "desc" },
+      select: { lastAggregatedAt: true },
+    }),
+  ]);
+
+  return {
+    coverageStartAt: dataStart?.occurredAt ?? null,
+    metadata: {
+      timezone: range.timezone,
+      range: { from: range.from.toISOString(), to: range.to.toISOString() },
+      comparisonRange: {
+        from: range.previousFrom.toISOString(),
+        to: range.previousTo.toISOString(),
+      },
+      dataStartAt: dataStart?.occurredAt.toISOString() ?? null,
+      lastEventReceivedAt: lastEvent?.receivedAt.toISOString() ?? null,
+      lastAggregatedAt: lastAggregate?.lastAggregatedAt.toISOString() ?? null,
+      coverage: coverageStatus(dataStart?.occurredAt ?? null, range),
+    },
+  };
+}
+
 export async function listProductAnalytics(input: {
-  q?: string; status?: string; category?: string; page: number; pageSize: number;
-  sort: string; direction: "asc" | "desc"; range: ProductAnalyticsRange;
+  q?: string;
+  status?: string;
+  category?: string;
+  owner?: string;
+  metricFilter?: string;
+  page: number;
+  pageSize: number;
+  sort: string;
+  direction: "asc" | "desc";
+  range: ProductAnalyticsRange;
 }) {
   const q = (input.q || "").trim().slice(0, 120);
   const status = allowedStatuses.has(input.status as ReviewStatus) ? input.status! : "";
   const category = (input.category || "").trim().slice(0, 120);
+  const owner = (input.owner || "").trim().slice(0, 120);
   const offset = (input.page - 1) * input.pageSize;
   const sortMap: Record<string, string> = {
-    title: 'p."title"', publishedAt: 'p."publishedAt"', updatedAt: 'p."updatedAt"',
-    views: 'COALESCE(cm."validViews",0)', outbound: 'COALESCE(cm."outboundClicks",0)',
+    title: 'p."title"',
+    publishedAt: 'p."publishedAt"',
+    updatedAt: 'p."updatedAt"',
+    views: 'COALESCE(cm."validViews",0)',
+    outbound: 'COALESCE(cm."outboundClicks",0)',
     followers: 'COALESCE(ai."activeFollowers",0)',
     growth: '(COALESCE(cm."validViews",0) - COALESCE(pm."previousViews",0))',
   };
   const sortExpr = sortMap[input.sort] || sortMap.updatedAt;
   const dir = input.direction === "asc" ? Prisma.raw("ASC") : Prisma.raw("DESC");
-  const where = Prisma.sql`
+
+  const productWhere = Prisma.sql`
     WHERE (${q} = '' OR p."title" ILIKE ${"%" + q + "%"} OR p."slug" ILIKE ${"%" + q + "%"} OR p."id" = ${q})
       AND (${status} = '' OR p."status"::text = ${status})
       AND (${category} = '' OR p."category" = ${category})
+      AND (${owner} = '' OR w."displayName" ILIKE ${"%" + owner + "%"} OR w."slug" ILIKE ${"%" + owner + "%"})
   `;
-  const rows = await prisma.$queryRaw<ListRow[]>(Prisma.sql`
+
+  const metricWhere =
+    input.metricFilter === "no_views"
+      ? Prisma.sql`AND COALESCE(cm."validViews",0) = 0`
+      : input.metricFilter === "no_clicks"
+        ? Prisma.sql`AND COALESCE(cm."outboundClicks",0) = 0`
+        : input.metricFilter === "growing"
+          ? Prisma.sql`AND COALESCE(cm."validViews",0) > COALESCE(pm."previousViews",0)`
+          : input.metricFilter === "declining"
+            ? Prisma.sql`AND COALESCE(cm."validViews",0) < COALESCE(pm."previousViews",0)`
+            : Prisma.empty;
+
+  const commonCtes = Prisma.sql`
     WITH cm AS (
       SELECT "productId",
         COUNT(*) FILTER (WHERE "eventType"='view_product')::bigint AS "validViews",
@@ -68,33 +143,68 @@ export async function listProductAnalytics(input: {
       GROUP BY "productId"
     ), ai AS (
       SELECT "productId", COUNT(*) FILTER (WHERE "type"='follow')::bigint AS "activeFollowers"
-      FROM "entity_interactions" WHERE "entityType"='product' AND "productId" IS NOT NULL GROUP BY "productId"
+      FROM "entity_interactions"
+      WHERE "entityType"='product' AND "productId" IS NOT NULL
+      GROUP BY "productId"
     )
-    SELECT p."id", p."slug", p."title", p."coverImage", p."category", p."status"::text AS "status",
-      p."publishedAt", p."updatedAt", w."displayName" AS "ownerName",
-      COALESCE(cm."validViews",0)::bigint AS "validViews",
-      COALESCE(cm."uniqueVisitors",0)::bigint AS "uniqueVisitors",
-      COALESCE(cm."sessions",0)::bigint AS "sessions",
-      COALESCE(cm."outboundClicks",0)::bigint AS "outboundClicks",
-      COALESCE(cm."cardImpressions",0)::bigint AS "cardImpressions",
-      COALESCE(cm."cardClicks",0)::bigint AS "cardClicks",
-      COALESCE(pm."previousViews",0)::bigint AS "previousViews",
-      COALESCE(ai."activeFollowers",0)::bigint AS "activeFollowers"
-    FROM "products" p
-    LEFT JOIN "workspaces" w ON w."id"=p."ownerWorkspaceId"
-    LEFT JOIN cm ON cm."productId"=p."id"
-    LEFT JOIN pm ON pm."productId"=p."id"
-    LEFT JOIN ai ON ai."productId"=p."id"
-    ${where}
-    ORDER BY ${Prisma.raw(sortExpr)} ${dir}, p."id" ASC
-    LIMIT ${input.pageSize} OFFSET ${offset}
-  `);
+  `;
 
-  const [countRow, dataStart, lastEvent] = await Promise.all([
-    prisma.$queryRaw<Array<{ total: bigint }>>(Prisma.sql`SELECT COUNT(*)::bigint AS total FROM "products" p ${where}`),
-    prisma.productAnalyticsEvent.findFirst({ orderBy: { occurredAt: "asc" }, select: { occurredAt: true } }),
-    prisma.productAnalyticsEvent.findFirst({ orderBy: { receivedAt: "desc" }, select: { receivedAt: true } }),
+  const [rows, countRow, summaryRows, meta] = await Promise.all([
+    prisma.$queryRaw<ListRow[]>(Prisma.sql`
+      ${commonCtes}
+      SELECT p."id", p."slug", p."title", p."coverImage", p."category", p."status"::text AS "status",
+        p."publishedAt", p."updatedAt", w."displayName" AS "ownerName",
+        COALESCE(cm."validViews",0)::bigint AS "validViews",
+        COALESCE(cm."uniqueVisitors",0)::bigint AS "uniqueVisitors",
+        COALESCE(cm."sessions",0)::bigint AS "sessions",
+        COALESCE(cm."outboundClicks",0)::bigint AS "outboundClicks",
+        COALESCE(cm."cardImpressions",0)::bigint AS "cardImpressions",
+        COALESCE(cm."cardClicks",0)::bigint AS "cardClicks",
+        COALESCE(pm."previousViews",0)::bigint AS "previousViews",
+        COALESCE(ai."activeFollowers",0)::bigint AS "activeFollowers"
+      FROM "products" p
+      LEFT JOIN "workspaces" w ON w."id"=p."ownerWorkspaceId"
+      LEFT JOIN cm ON cm."productId"=p."id"
+      LEFT JOIN pm ON pm."productId"=p."id"
+      LEFT JOIN ai ON ai."productId"=p."id"
+      ${productWhere}
+      ${metricWhere}
+      ORDER BY ${Prisma.raw(sortExpr)} ${dir}, p."id" ASC
+      LIMIT ${input.pageSize} OFFSET ${offset}
+    `),
+    prisma.$queryRaw<Array<{ total: bigint }>>(Prisma.sql`
+      ${commonCtes}
+      SELECT COUNT(*)::bigint AS total
+      FROM "products" p
+      LEFT JOIN "workspaces" w ON w."id"=p."ownerWorkspaceId"
+      LEFT JOIN cm ON cm."productId"=p."id"
+      LEFT JOIN pm ON pm."productId"=p."id"
+      ${productWhere}
+      ${metricWhere}
+    `),
+    prisma.$queryRaw<SummaryRow[]>(Prisma.sql`
+      WITH filtered AS (
+        SELECT p."id"
+        FROM "products" p
+        LEFT JOIN "workspaces" w ON w."id"=p."ownerWorkspaceId"
+        ${productWhere}
+      )
+      SELECT
+        COUNT(*) FILTER (WHERE e."eventType"='view_product')::bigint AS "validViews",
+        COUNT(DISTINCT e."anonymousId") FILTER (WHERE e."eventType"='view_product')::bigint AS "uniqueVisitors",
+        COUNT(DISTINCT e."sessionId") FILTER (WHERE e."eventType"='view_product')::bigint AS "sessions",
+        COUNT(*) FILTER (WHERE e."eventType"='click_outbound_product')::bigint AS "outboundClicks"
+      FROM filtered f
+      LEFT JOIN "product_analytics_events" e
+        ON e."productId"=f."id"
+        AND e."occurredAt">=${input.range.from}
+        AND e."occurredAt"<${input.range.to}
+        AND e."qualityStatus"='accepted'
+    `),
+    analyticsMetadata(input.range),
   ]);
+
+  const summary = summaryRows[0];
 
   return {
     items: rows.map((row) => {
@@ -117,56 +227,148 @@ export async function listProductAnalytics(input: {
         cardImpressions: Number(row.cardImpressions),
         cardClicks: Number(row.cardClicks),
         activeFollowers: Number(row.activeFollowers),
-        growth: previous === 0 ? (current > 0 ? { state: "new", delta: current, percent: null } : { state: "unchanged", delta: 0, percent: 0 }) : { state: "comparable", delta: current - previous, percent: ((current - previous) / previous) * 100 },
+        growth: calculateGrowth({
+          current,
+          previous,
+          coverageStartAt: meta.coverageStartAt,
+          publishedAt: row.publishedAt,
+          range: input.range,
+        }),
       };
     }),
     totalFiltered: Number(countRow[0]?.total || 0),
-    metadata: {
-      timezone: input.range.timezone,
-      range: { from: input.range.from.toISOString(), to: input.range.to.toISOString() },
-      comparisonRange: { from: input.range.previousFrom.toISOString(), to: input.range.previousTo.toISOString() },
-      dataStartAt: dataStart?.occurredAt.toISOString() ?? null,
-      lastAggregatedAt: lastEvent?.receivedAt.toISOString() ?? null,
-      coverage: coverageStatus(dataStart?.occurredAt ?? null, input.range),
+    summary: {
+      validViews: Number(summary?.validViews || 0),
+      uniqueVisitors: Number(summary?.uniqueVisitors || 0),
+      sessions: Number(summary?.sessions || 0),
+      outboundClicks: Number(summary?.outboundClicks || 0),
     },
+    metadata: meta.metadata,
   };
 }
+
+type ProductSummaryRow = {
+  validViews: bigint;
+  uniqueVisitors: bigint;
+  sessions: bigint;
+  outboundClicks: bigint;
+  outboundSessions: bigint;
+  cardImpressions: bigint;
+  cardClicks: bigint;
+};
+
+type SeriesRow = {
+  day: string;
+  validViews: bigint;
+  outboundClicks: bigint;
+};
 
 export async function getProductAnalyticsSummary(productId: string, range: ProductAnalyticsRange) {
   const product = await prisma.product.findUnique({
     where: { id: productId },
-    select: { id: true, slug: true, title: true, status: true, ownerWorkspace: { select: { displayName: true } }, publishedAt: true },
+    select: {
+      id: true,
+      slug: true,
+      title: true,
+      status: true,
+      ownerWorkspace: { select: { displayName: true } },
+      publishedAt: true,
+    },
   });
   if (!product) return null;
-  const [current, previous, active, reactions, dataStart, lastEvent] = await Promise.all([
-    prisma.productAnalyticsEvent.findMany({ where: { productId, occurredAt: { gte: range.from, lt: range.to }, qualityStatus: "accepted" }, select: { eventType: true, anonymousId: true, sessionId: true, occurredAt: true } }),
-    prisma.productAnalyticsEvent.count({ where: { productId, eventType: "view_product", occurredAt: { gte: range.previousFrom, lt: range.previousTo }, qualityStatus: "accepted" } }),
-    prisma.entityInteraction.groupBy({ by: ["type"], where: { productId, entityType: "product" }, _count: { _all: true } }),
-    prisma.reaction.groupBy({ by: ["reactionType"], where: { productId }, _count: { _all: true } }),
-    prisma.productAnalyticsEvent.findFirst({ where: { productId }, orderBy: { occurredAt: "asc" }, select: { occurredAt: true } }),
-    prisma.productAnalyticsEvent.findFirst({ where: { productId }, orderBy: { receivedAt: "desc" }, select: { receivedAt: true } }),
+
+  const [currentRows, previous, active, reactions, meta, seriesRows] = await Promise.all([
+    prisma.$queryRaw<ProductSummaryRow[]>(Prisma.sql`
+      SELECT
+        COUNT(*) FILTER (WHERE "eventType"='view_product')::bigint AS "validViews",
+        COUNT(DISTINCT "anonymousId") FILTER (WHERE "eventType"='view_product')::bigint AS "uniqueVisitors",
+        COUNT(DISTINCT "sessionId") FILTER (WHERE "eventType"='view_product')::bigint AS "sessions",
+        COUNT(*) FILTER (WHERE "eventType"='click_outbound_product')::bigint AS "outboundClicks",
+        COUNT(DISTINCT "sessionId") FILTER (WHERE "eventType"='click_outbound_product')::bigint AS "outboundSessions",
+        COUNT(*) FILTER (WHERE "eventType"='impression_card_product')::bigint AS "cardImpressions",
+        COUNT(*) FILTER (WHERE "eventType"='click_card_product')::bigint AS "cardClicks"
+      FROM "product_analytics_events"
+      WHERE "productId"=${productId}
+        AND "occurredAt">=${range.from}
+        AND "occurredAt"<${range.to}
+        AND "qualityStatus"='accepted'
+    `),
+    prisma.productAnalyticsEvent.count({
+      where: {
+        productId,
+        eventType: "view_product",
+        occurredAt: { gte: range.previousFrom, lt: range.previousTo },
+        qualityStatus: "accepted",
+      },
+    }),
+    prisma.entityInteraction.groupBy({
+      by: ["type"],
+      where: { productId, entityType: "product" },
+      _count: { _all: true },
+    }),
+    prisma.reaction.groupBy({
+      by: ["reactionType"],
+      where: { productId },
+      _count: { _all: true },
+    }),
+    analyticsMetadata(range),
+    prisma.$queryRaw<SeriesRow[]>(Prisma.sql`
+      SELECT
+        to_char(date_trunc('day', "occurredAt" AT TIME ZONE ${range.timezone}), 'YYYY-MM-DD') AS day,
+        COUNT(*) FILTER (WHERE "eventType"='view_product')::bigint AS "validViews",
+        COUNT(*) FILTER (WHERE "eventType"='click_outbound_product')::bigint AS "outboundClicks"
+      FROM "product_analytics_events"
+      WHERE "productId"=${productId}
+        AND "occurredAt">=${range.from}
+        AND "occurredAt"<${range.to}
+        AND "qualityStatus"='accepted'
+      GROUP BY 1
+      ORDER BY 1 ASC
+    `),
   ]);
-  const views = current.filter((e) => e.eventType === "view_product");
-  const outbound = current.filter((e) => e.eventType === "click_outbound_product").length;
-  const impressions = current.filter((e) => e.eventType === "impression_card_product").length;
-  const cardClicks = current.filter((e) => e.eventType === "click_card_product").length;
-  const activeMap = Object.fromEntries(active.map((x) => [x.type, x._count._all]));
-  const growth = previous === 0 ? (views.length > 0 ? { state: "new", delta: views.length, percent: null } : { state: "unchanged", delta: 0, percent: 0 }) : { state: "comparable", delta: views.length - previous, percent: ((views.length - previous) / previous) * 100 };
+
+  const current = currentRows[0];
+  const views = Number(current?.validViews || 0);
+  const sessions = Number(current?.sessions || 0);
+  const outboundClicks = Number(current?.outboundClicks || 0);
+  const outboundSessions = Number(current?.outboundSessions || 0);
+  const impressions = Number(current?.cardImpressions || 0);
+  const cardClicks = Number(current?.cardClicks || 0);
+  const activeMap = Object.fromEntries(active.map((item) => [item.type, item._count._all]));
+
   return {
-    product: { ...product, ownerName: product.ownerWorkspace?.displayName ?? null },
+    product: {
+      ...product,
+      ownerName: product.ownerWorkspace?.displayName ?? null,
+    },
     summary: {
-      validViews: views.length,
-      uniqueVisitors: new Set(views.map((v) => v.anonymousId).filter(Boolean)).size,
-      sessions: new Set(views.map((v) => v.sessionId).filter(Boolean)).size,
-      outboundClicks: outbound,
+      validViews: views,
+      uniqueVisitors: Number(current?.uniqueVisitors || 0),
+      sessions,
+      outboundClicks,
       cardImpressions: impressions,
       cardClicks,
       cardCtr: impressions ? cardClicks / impressions : null,
-      sessionOutboundRate: new Set(current.filter((e) => e.eventType === "click_outbound_product").map((e) => e.sessionId).filter(Boolean)).size / Math.max(1, new Set(views.map((v) => v.sessionId).filter(Boolean)).size),
+      sessionOutboundRate: sessions ? outboundSessions / sessions : null,
       active: activeMap,
-      reactions: Object.fromEntries(reactions.map((x) => [x.reactionType, x._count._all])),
-      growth,
+      reactions: Object.fromEntries(reactions.map((item) => [item.reactionType, item._count._all])),
+      growth: calculateGrowth({
+        current: views,
+        previous,
+        coverageStartAt: meta.coverageStartAt,
+        publishedAt: product.publishedAt,
+        range,
+      }),
     },
-    metadata: { timezone: range.timezone, range: { from: range.from.toISOString(), to: range.to.toISOString() }, comparisonRange: { from: range.previousFrom.toISOString(), to: range.previousTo.toISOString() }, dataStartAt: dataStart?.occurredAt.toISOString() ?? null, lastAggregatedAt: lastEvent?.receivedAt.toISOString() ?? null, coverage: coverageStatus(dataStart?.occurredAt ?? null, range) },
+    series: seriesRows.map((row) => ({
+      day: row.day,
+      validViews: Number(row.validViews),
+      outboundClicks: Number(row.outboundClicks),
+    })),
+    metadata: meta.metadata,
   };
 }
+
+// Keep the parser referenced from this module so consumers can continue importing
+// from reports.ts while the time contract remains independently testable.
+void parseProductAnalyticsRange;
