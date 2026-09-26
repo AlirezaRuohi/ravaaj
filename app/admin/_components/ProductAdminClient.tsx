@@ -917,25 +917,19 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
           nextTotal = rows.length;
         }
       } else {
-        const productsUrl = "/api/admin/products?page=1&pageSize=100";
-        const requests: Promise<Response>[] = [
-          fetch(productsUrl, { cache: "no-store", signal }),
-          fetch("/api/admin/product-users", { cache: "no-store", signal }),
-        ];
+        // The editor no longer preloads the first 100 products/users. Owner and
+        // related-product pickers search their dedicated paginated endpoints,
+        // while edit mode fetches only the product being edited.
         if (initialId && mode === "edit") {
-          requests.push(fetch(`/api/admin/products/${encodeURIComponent(initialId)}`, { cache: "no-store", signal }));
-        }
-        const [productsRes, ownersRes, singleRes] = await Promise.all(requests);
-        const productsJson = await readJson(productsRes);
-        const ownersJson = await readJson(ownersRes);
-        rows = (productsJson.data ?? []) as AdminProduct[];
-        ownerRows = (ownersJson.data ?? []) as Owner[];
-        nextTotal = Number(productsJson.total ?? rows.length);
-
-        if (singleRes) {
-          const singleJson = await readJson(singleRes);
+          const singleJson = await readJson(
+            await fetch(`/api/admin/products/${encodeURIComponent(initialId)}`, {
+              cache: "no-store",
+              signal,
+            }),
+          );
           item = singleJson.data as AdminProduct;
-          if (item && !rows.some((product) => product.id === item?.id)) rows = [item, ...rows];
+          rows = item ? [item] : [];
+          nextTotal = rows.length;
         }
       }
 
