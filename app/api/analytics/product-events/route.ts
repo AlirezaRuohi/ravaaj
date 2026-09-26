@@ -13,15 +13,23 @@ function isSameSiteOrigin(request: Request) {
   try {
     const requestHost = new URL(request.url).host;
     const originHost = new URL(origin).host;
-    const expected = new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir");
-    return originHost === requestHost || originHost === expected.host || originHost.endsWith(".vercel.app");
+    const expectedHost = new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").host;
+    return originHost === requestHost || originHost === expectedHost;
   } catch {
     return false;
   }
 }
 
+function requestBodyTooLarge(request: Request) {
+  const raw = request.headers.get("content-length");
+  if (!raw) return false;
+  const bytes = Number(raw);
+  return Number.isFinite(bytes) && bytes > 32 * 1024;
+}
+
 export async function POST(request: Request) {
   if (!isSameSiteOrigin(request)) return NextResponse.json({ ok: false }, { status: 403 });
+  if (requestBodyTooLarge(request)) return NextResponse.json({ ok: false }, { status: 413 });
   const parsed = productAnalyticsEventSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ ok: false, message: "رویداد نامعتبر است." }, { status: 400 });
 
@@ -59,7 +67,7 @@ export async function POST(request: Request) {
       internalTraffic = member?.status === "active";
     }
   }
-  if (internalTraffic && body.eventType === "view_product") {
+  if (internalTraffic) {
     return NextResponse.json({ ok: true, status: "ignored", reason: "internal_traffic" });
   }
 
