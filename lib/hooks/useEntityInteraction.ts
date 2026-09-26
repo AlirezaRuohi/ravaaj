@@ -50,7 +50,7 @@ export function useEntityInteraction(entityType: EntityType, slug: string, init?
             type,
             desiredState,
             requestId,
-            analyticsContext: readProductAnalyticsContext(),
+            analyticsContext: readProductAnalyticsContext(entityType === "product" ? { productSlug: slug } : undefined),
           }),
         });
         if (res.status === 401) {
