@@ -41,8 +41,7 @@ test("does not accept a fabricated organic acquisition channel", () => {
 });
 
 test("requires a stable product identifier or slug", () => {
-  const event = validEvent() as ReturnType<typeof validEvent> & { productSlug?: string };
-  delete event.productSlug;
+  const event = { ...validEvent(), productSlug: undefined };
   assert.equal(productAnalyticsEventSchema.safeParse(event).success, false);
 });
 
