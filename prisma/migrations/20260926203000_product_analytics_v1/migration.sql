@@ -82,6 +82,7 @@ CREATE INDEX IF NOT EXISTS "product_analytics_events_productId_acquisitionChanne
 CREATE INDEX IF NOT EXISTS "product_analytics_events_productId_discoveryPlacement_occurredAt_idx" ON "product_analytics_events"("productId","discoveryPlacement","occurredAt");
 CREATE INDEX IF NOT EXISTS "product_interaction_events_productId_interactionType_occurredAt_idx" ON "product_interaction_events"("productId","interactionType","occurredAt");
 CREATE INDEX IF NOT EXISTS "entity_interactions_productId_type_createdAt_idx" ON "entity_interactions"("productId","type","createdAt");
+CREATE UNIQUE INDEX IF NOT EXISTS "entity_interactions_product_user_type_key" ON "entity_interactions"("userId","productId","type") WHERE "entityType" = 'product' AND "productId" IS NOT NULL;
 
 ALTER TABLE "entity_interactions" ADD CONSTRAINT "entity_interactions_productId_fkey" FOREIGN KEY ("productId") REFERENCES "products"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 ALTER TABLE "product_analytics_events" ADD CONSTRAINT "product_analytics_events_productId_fkey" FOREIGN KEY ("productId") REFERENCES "products"("id") ON DELETE CASCADE ON UPDATE CASCADE;
@@ -90,11 +91,6 @@ ALTER TABLE "product_interaction_events" ADD CONSTRAINT "product_interaction_eve
 ALTER TABLE "product_interaction_events" ADD CONSTRAINT "product_interaction_events_userId_fkey" FOREIGN KEY ("userId") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 ALTER TABLE "product_analytics_daily" ADD CONSTRAINT "product_analytics_daily_productId_fkey" FOREIGN KEY ("productId") REFERENCES "products"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Backfill stable product IDs for active product interactions. This is intentionally
--- not converted into historical "added" events.
-UPDATE "entity_interactions" ei
-SET "productId" = p."id"
-FROM "products" p
-WHERE ei."entityType" = 'product'
-  AND ei."productId" IS NULL
-  AND ei."slug" = p."slug";
+-- Existing active product interactions are backfilled by the resumable
+-- scripts/product-analytics-backfill.ts command after this additive migration.
+-- The script never fabricates historical "added" events and reports unresolved slugs.
