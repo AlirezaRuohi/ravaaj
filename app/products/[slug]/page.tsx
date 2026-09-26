@@ -1,12 +1,12 @@
 import RavajProductDetailPage from "@/components/products/RavajProductDetailPage";
-import { dbGetProductBySlug, dbIncrementProductView } from "@/lib/data/products";
+import { dbGetProductBySlug } from "@/lib/data/products";
 import { getEntityCounts, getEntityState } from "@/lib/data/interactions";
 import { getSessionUserId } from "@/lib/auth/session";
 import { decodeSlug } from "@/lib/slugify";
 import { notFound, permanentRedirect } from "next/navigation";
 import { prisma } from "@/lib/db/prisma";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
-import AnalyticsTracker from "@/components/analytics/AnalyticsTracker";
+import ProductViewTracker from "@/components/analytics/ProductViewTracker";
 
 export const dynamic = "force-dynamic";
 
@@ -58,8 +58,6 @@ export default async function ProductPage({ params }: ProductPageProps) {
     notFound();
   }
 
-  // بازدیدِ این صفحه را بشمار (بازدیدِ خودِ سازنده نادیده گرفته می‌شود)
-  await dbIncrementProductView(slug, userId ?? undefined);
 
   const [counts, state] = await Promise.all([
     getEntityCounts("product", slug),
@@ -107,7 +105,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(structuredData) }} />
-      <AnalyticsTracker eventType="PRODUCT_VIEW" entityType="product" entitySlug={product.slug} />
+      <ProductViewTracker productSlug={product.slug} />
       <RavajProductDetailPage
         key={product.slug}
         product={product}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { readProductAnalyticsContext } from "@/lib/product-analytics/browser";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 
 export type InteractionType = "save" | "support" | "follow" | "vote";
@@ -38,7 +39,14 @@ export function useEntityInteraction(entityType: EntityType, slug: string, init?
           method: "POST",
           headers: { "Content-Type": "application/json" },
           credentials: "include",
-          body: JSON.stringify({ entityType, slug, type }),
+          body: JSON.stringify({
+            entityType,
+            slug,
+            type,
+            desiredState: !state[type],
+            requestId: crypto.randomUUID(),
+            analyticsContext: readProductAnalyticsContext(),
+          }),
         });
         if (res.status === 401) {
           try {
@@ -61,7 +69,7 @@ export function useEntityInteraction(entityType: EntityType, slug: string, init?
         setPending("");
       }
     },
-    [entityType, slug],
+    [entityType, slug, state],
   );
 
   useEffect(() => {

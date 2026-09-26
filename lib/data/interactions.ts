@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { ReviewStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { decodeSlug } from "@/lib/slugify";
@@ -103,20 +104,74 @@ export async function getNeedViewerSignalState(userId: string, slug: string): Pr
   return { tester: types.has("tester"), willingToPay: types.has("willing_to_pay") };
 }
 
-export async function toggleEntityInteraction(
+export async function setEntityInteractionState(
   userId: string,
   entityType: EntityType,
   slug: string,
   type: InteractionType,
+  desiredState: boolean,
+  requestId?: string,
+  analyticsContext?: {
+    sessionId?: string | null;
+    anonymousId?: string | null;
+    acquisitionChannel?: string | null;
+    discoveryPlacement?: string | null;
+  },
 ) {
   slug = decodeSlug(slug);
   return prisma.$transaction(async (tx) => {
     const existing = await tx.entityInteraction.findUnique({
       where: { userId_entityType_slug_type: { userId, entityType, slug, type } },
     });
-    const active = !existing;
-    if (existing) await tx.entityInteraction.delete({ where: { id: existing.id } });
-    else await tx.entityInteraction.create({ data: { userId, entityType, slug, type } });
+
+    const product = entityType === "product"
+      ? await tx.product.findUnique({ where: { slug }, select: { id: true } })
+      : null;
+
+    if (requestId && product) {
+      const previous = await tx.productInteractionEvent.findUnique({ where: { requestId } });
+      if (previous) {
+        const rows = await tx.entityInteraction.groupBy({
+          by: ["type"],
+          where: { entityType, slug },
+          _count: { _all: true },
+        });
+        const counts: InteractionCounts = { save: 0, support: 0, follow: 0, vote: 0 };
+        for (const row of rows) {
+          const interactionType = String(row.type);
+          if (isInteractionType(interactionType)) counts[interactionType] = row._count._all;
+        }
+        return { active: existing !== null, type, counts, duplicate: true };
+      }
+    }
+
+    const isActive = Boolean(existing);
+    if (desiredState !== isActive) {
+      if (desiredState) {
+        await tx.entityInteraction.create({
+          data: { userId, entityType, slug, type, productId: product?.id ?? null },
+        });
+      } else if (existing) {
+        await tx.entityInteraction.delete({ where: { id: existing.id } });
+      }
+
+      if (product) {
+        await tx.productInteractionEvent.create({
+          data: {
+            eventId: crypto.randomUUID(),
+            requestId: requestId || crypto.randomUUID(),
+            productId: product.id,
+            userId,
+            interactionType: type,
+            transition: desiredState ? "added" : "removed",
+            sessionId: analyticsContext?.sessionId?.slice(0, 96) || null,
+            anonymousId: analyticsContext?.anonymousId?.slice(0, 96) || null,
+            acquisitionChannel: analyticsContext?.acquisitionChannel?.slice(0, 48) || null,
+            discoveryPlacement: analyticsContext?.discoveryPlacement?.slice(0, 64) || null,
+          },
+        });
+      }
+    }
 
     const rows = await tx.entityInteraction.groupBy({
       by: ["type"],
@@ -129,15 +184,29 @@ export async function toggleEntityInteraction(
       if (isInteractionType(interactionType)) counts[interactionType] = row._count._all;
     }
 
-    // شمارنده‌های denormalized همیشه از جدول تعامل‌ها بازسازی می‌شوند؛ بنابراین با لغو، پرداخت یا درخواست همزمان از مسیر خارج نمی‌شوند.
     if (entityType === "need") {
       await tx.need.updateMany({ where: { slug }, data: { wantsCount: counts.support, followerCount: counts.follow } });
     } else if (entityType === "product") {
       await tx.product.updateMany({ where: { slug }, data: { saveCount: counts.save, followCount: counts.follow } });
     }
 
-    return { active, type, counts };
+    return { active: desiredState, type, counts, duplicate: false };
   });
+}
+
+/** @deprecated New callers should send desiredState and requestId. */
+export async function toggleEntityInteraction(
+  userId: string,
+  entityType: EntityType,
+  slug: string,
+  type: InteractionType,
+) {
+  slug = decodeSlug(slug);
+  const existing = await prisma.entityInteraction.findUnique({
+    where: { userId_entityType_slug_type: { userId, entityType, slug, type } },
+    select: { id: true },
+  });
+  return setEntityInteractionState(userId, entityType, slug, type, !existing);
 }
 
 export async function getEntityState(userId: string, entityType: EntityType, slug: string): Promise<InteractionState> {

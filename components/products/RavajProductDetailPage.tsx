@@ -41,6 +41,7 @@ import { ResilientImage } from "@/components/media/ResilientImage";
 import { EntityBreadcrumb } from "@/components/shared/EntityBreadcrumb";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { discussionAnchorId, readDiscussionDeepLinkId, scrollToDiscussionDeepLink } from "@/lib/discussion-deep-link";
+import { createProductAnalyticsEvent, ensureAnalyticsSession, rememberProductDiscovery, sendProductAnalyticsEvent } from "@/lib/product-analytics/browser";
 
 export type ProductKind = "website" | "app" | "physical" | "saas" | "ai" | "plugin" | "api" | "mvp" | "digital";
 export type ProductStatus = "active" | "beta" | "building" | "ready" | "preorder" | "out-of-stock" | "prototype" | "stopped";
@@ -219,6 +220,16 @@ function normalizeExternalUrl(value: string | undefined) {
 
 function getPrimaryCtaUrl(product: ProductDetail) {
   return normalizeExternalUrl(product.demoUrl || product.primaryCtaUrl || product.officialUrl);
+}
+
+function recordProductBrowserEvent(product: ProductDetail, eventType: "click_outbound_product" | "intent_share_product" | "success_copy_share_product" | "success_native_share_product", targetKind?: "website" | "demo" | "primary" | "share") {
+  const event = createProductAnalyticsEvent({
+    eventType,
+    productSlug: product.slug,
+    targetKind,
+    context: ensureAnalyticsSession(),
+  });
+  void sendProductAnalyticsEvent(event).catch(() => {});
 }
 
 function ProductGallery({ images, videoUrl }: { images: ProductImage[]; videoUrl?: string }) {
@@ -597,6 +608,7 @@ function ProductHeroCard({ product, onVoteClick, hasVoted, interaction }: { prod
           href={getPrimaryCtaUrl(product)}
           target="_blank"
           rel="noreferrer"
+          onClick={() => recordProductBrowserEvent(product, "click_outbound_product", product.demoUrl ? "demo" : "primary")}
           className="group relative inline-flex h-14 cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-l from-violet-700 to-violet-500 px-5 text-sm font-black text-white no-underline shadow-[0_8px_20px_rgba(109,40,217,0.16)] transition-all duration-300 ease-out hover:-translate-y-1 hover:scale-[1.02] hover:shadow-[0_12px_26px_rgba(109,40,217,0.20)] active:translate-y-0 active:scale-[0.98] focus:outline-none focus:ring-4 focus:ring-violet-200"
         >
           <span className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/25 to-transparent transition-transform duration-700 ease-out group-hover:translate-x-full" />
@@ -1978,7 +1990,7 @@ function SimilarProductsTab({ products }: { products: SimilarProduct[] }) {
                 </div>
               </article>
             );
-            return product.slug ? <a key={product.slug} href={`/products/${encodeURIComponent(product.slug)}`} className="block h-full">{card}</a> : <div key={product.name} className="h-full">{card}</div>;
+            return product.slug ? <a key={product.slug} href={`/products/${encodeURIComponent(product.slug)}`} onClick={() => rememberProductDiscovery({ productSlug: product.slug, placement: "related" })} className="block h-full">{card}</a> : <div key={product.name} className="h-full">{card}</div>;
           })}
         </div>
       )}
@@ -1995,6 +2007,7 @@ function ShareCard({ product }: { product: ProductDetail }) {
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(url);
+      recordProductBrowserEvent(product, "success_copy_share_product", "share");
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1400);
     } catch {
@@ -2007,6 +2020,7 @@ function ShareCard({ product }: { product: ProductDetail }) {
       share?: (data: { title?: string; text?: string; url?: string }) => Promise<void>;
     };
 
+    recordProductBrowserEvent(product, "intent_share_product", "share");
     if (shareNavigator.share) {
       try {
         await shareNavigator.share({
@@ -2014,6 +2028,7 @@ function ShareCard({ product }: { product: ProductDetail }) {
           text: product.tagline,
           url,
         });
+        recordProductBrowserEvent(product, "success_native_share_product", "share");
       } catch {
         // User cancelled the native share sheet.
       }

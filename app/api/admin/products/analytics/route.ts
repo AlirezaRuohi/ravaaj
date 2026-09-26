@@ -1,0 +1,33 @@
+import { NextResponse } from "next/server";
+import { getAdminSession } from "@/lib/auth/admin-auth";
+import { hasPermission } from "@/lib/auth/admin-rbac";
+import { listProductAnalytics, parseAnalyticsRange } from "@/lib/product-analytics/reports";
+
+export const dynamic = "force-dynamic";
+
+export async function GET(request: Request) {
+  const session = await getAdminSession();
+  if (!session) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
+  if (!hasPermission(session, ["view.analytics.products", "products.view"])) return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
+  const url = new URL(request.url);
+  const page = Math.max(1, Number(url.searchParams.get("page") || 1));
+  const pageSize = [25, 50, 100].includes(Number(url.searchParams.get("pageSize"))) ? Number(url.searchParams.get("pageSize")) : 25;
+  const direction = url.searchParams.get("direction") === "asc" ? "asc" : "desc";
+  try {
+    const range = parseAnalyticsRange(url.searchParams);
+    const data = await listProductAnalytics({
+      q: url.searchParams.get("q") || "",
+      status: url.searchParams.get("status") || "",
+      category: url.searchParams.get("category") || "",
+      sort: url.searchParams.get("sort") || "updatedAt",
+      direction,
+      page,
+      pageSize,
+      range,
+    });
+    return NextResponse.json({ ...data, page, pageSize });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "INVALID_REQUEST";
+    return NextResponse.json({ error: message }, { status: 400 });
+  }
+}
