@@ -291,7 +291,7 @@ type PendingProductAnalyticsEvent = {
   nextAttemptAt: number;
 };
 
-function retryDelayMs(attempts: number) {
+export function productAnalyticsRetryDelayMs(attempts: number) {
   return Math.min(5 * 60 * 1000, 2000 * 2 ** Math.min(Math.max(attempts - 1, 0), 7));
 }
 
@@ -343,7 +343,7 @@ function queuePendingEvent(event: ProductAnalyticsBrowserEvent) {
   const next: PendingProductAnalyticsEvent = {
     event,
     attempts,
-    nextAttemptAt: Date.now() + retryDelayMs(attempts),
+    nextAttemptAt: Date.now() + productAnalyticsRetryDelayMs(attempts),
   };
   writePendingEvents([
     ...events.filter((item) => item.event.eventId !== event.eventId),
