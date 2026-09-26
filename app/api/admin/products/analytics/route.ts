@@ -23,6 +23,8 @@ export async function GET(request: Request) {
       category: url.searchParams.get("category") || "",
       owner: url.searchParams.get("owner") || "",
       metricFilter: url.searchParams.get("metricFilter") || "",
+      source: url.searchParams.get("source") || "",
+      coverageFilter: url.searchParams.get("coverage") || "",
       publishedFrom: url.searchParams.get("publishedFrom") || "",
       publishedTo: url.searchParams.get("publishedTo") || "",
       sort: url.searchParams.get("sort") || "updatedAt",
