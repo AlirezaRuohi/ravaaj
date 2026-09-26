@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db/prisma";
 import { cleanupOrphanMediaAssets } from "@/lib/admin/media-management";
 import { expireStaleApprovalRequests } from "@/lib/admin/approval-service";
 import { runDueProductSchedules } from "@/lib/admin/product-management";
+import { runProductAnalyticsAggregation } from "@/lib/product-analytics/aggregation";
 import { runCampaignLifecycle } from "@/lib/data/campaign-lifecycle";
 import { runLaunchReminderDelivery } from "@/lib/data/launch-reminder-delivery";
 import { runNewsletterCampaignDelivery } from "@/lib/data/newsletter-delivery";
@@ -40,6 +41,7 @@ type DailyCheckpoint = {
   campaignReconcileCursor: string | null;
   mediaCursor: string | null;
   productScheduleCursor: string | null;
+  productAnalyticsDateCursor: string | null;
 };
 
 type DailyTaskResult = {
@@ -54,6 +56,7 @@ const JOBS = [
   { type: "maintenance.status-snapshot", name: "statusSnapshot", priority: 120, budgetMs: 10_000 },
   { type: "maintenance.incoming-media-sweep", name: "incomingMediaSweep", priority: 110, budgetMs: 6_000 },
   { type: "maintenance.product-schedules", name: "productSchedules", priority: 105, budgetMs: 8_000 },
+  { type: "maintenance.product-analytics-aggregation", name: "productAnalyticsAggregation", priority: 103, budgetMs: 8_000 },
   { type: "maintenance.approval-expiry", name: "approvalExpiry", priority: 100, budgetMs: 4_000 },
   { type: "maintenance.wallet-reservations", name: "walletReservations", priority: 95, budgetMs: 4_000 },
   { type: "maintenance.campaign-lifecycle", name: "campaignLifecycle", priority: 90, budgetMs: 14_000 },
@@ -85,6 +88,7 @@ function checkpointFromJson(value: unknown): DailyCheckpoint {
     campaignReconcileCursor: textOrNull(data.campaignReconcileCursor),
     mediaCursor: textOrNull(data.mediaCursor),
     productScheduleCursor: textOrNull(data.productScheduleCursor),
+    productAnalyticsDateCursor: textOrNull(data.productAnalyticsDateCursor),
   };
 }
 
@@ -206,6 +210,16 @@ async function executeDailyJob(input: {
         deadlineAt,
       });
       checkpoint.productScheduleCursor = result.checkpoint.cursor;
+      await persistCheckpointCursors(lease, checkpoint);
+      return result;
+    }
+    case "maintenance.product-analytics-aggregation": {
+      const result = await runProductAnalyticsAggregation(now, {
+        cursor: checkpoint.productAnalyticsDateCursor,
+        maxDays: boundedEnv("DAILY_CRON_PRODUCT_ANALYTICS_DAYS", 7, 1, 31),
+        deadlineAt,
+      });
+      checkpoint.productAnalyticsDateCursor = result.checkpoint.cursor;
       await persistCheckpointCursors(lease, checkpoint);
       return result;
     }

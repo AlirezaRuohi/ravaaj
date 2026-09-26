@@ -181,6 +181,15 @@ Unique visitors are not calculated by summing daily unique values. Sources and a
 
 Aggregation/backfill jobs must expose a checkpoint/watermark or deterministic bucket rebuild strategy and publish their last successful time/lag to report metadata.
 
+The v1 daily worker rebuilds complete Asia/Tehran day buckets deterministically from raw accepted product events plus committed ProductInteractionEvent rows. It persists a date cursor in the existing daily-maintenance checkpoint, processes a bounded number of complete days per run, and can safely rebuild the same day after retry without double-counting. The current local day is never placed into ProductAnalyticsDaily; live/current-day reporting continues to read raw events so aggregate and raw windows do not overlap.
+
+## Retention policy
+
+- Raw ProductAnalyticsEvent and ProductInteractionEvent retention target is **400 days** so 90-day comparisons have enough history plus operational buffer.
+- ProductAnalyticsDaily retention target is **730 days**.
+- v1 does **not** automatically delete analytics rows. Destructive retention cleanup remains disabled until a separate approved release explicitly enables and verifies it.
+- If retention is reduced later, report range limits and exact-unique semantics must be updated before deletion is enabled.
+
 ## Feature controls
 
 Ingestion and admin reporting are separate controls. A release may collect while the admin UI is disabled. If reporting schema is unavailable, APIs must fail clearly rather than return synthetic zeros.

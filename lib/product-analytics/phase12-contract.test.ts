@@ -81,3 +81,15 @@ test("product editor option catalogs are paginated server-side", () => {
   assert.match(owners, /pageSize/);
   assert.match(products, /hasMore/);
 });
+
+
+test("daily product analytics aggregation is resumable and idempotent", () => {
+  const aggregation = source("lib/product-analytics/aggregation.ts");
+  const maintenance = source("lib/maintenance/daily-maintenance.ts");
+  assert.match(aggregation, /rebuildProductAnalyticsDailyBucket/);
+  assert.match(aggregation, /productAnalyticsDaily\.deleteMany/);
+  assert.match(aggregation, /productAnalyticsDaily\.createMany/);
+  assert.match(aggregation, /latestCompleteDate/);
+  assert.match(maintenance, /maintenance\.product-analytics-aggregation/);
+  assert.match(maintenance, /productAnalyticsDateCursor/);
+});

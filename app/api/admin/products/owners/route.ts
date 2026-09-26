@@ -13,7 +13,13 @@ export async function GET(request: Request) {
   }
 
   const url = new URL(request.url);
-  const q = (url.searchParams.get("q") || "").trim().slice(0, 100);
+  const q = (url.searchParams.get("q") || "")
+    .replace(/[ي]/g, "ی")
+    .replace(/[ك]/g, "ک")
+    .replace(/‌/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 100);
   const selectedId = (url.searchParams.get("selectedId") || "").trim();
   const page = Math.max(1, Number(url.searchParams.get("page") || 1));
   const pageSize = Math.min(25, Math.max(5, Number(url.searchParams.get("pageSize") || 12)));
