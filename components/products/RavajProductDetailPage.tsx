@@ -1990,7 +1990,7 @@ function SimilarProductsTab({ products }: { products: SimilarProduct[] }) {
                 </div>
               </article>
             );
-            return product.slug ? <a key={product.slug} href={`/products/${encodeURIComponent(product.slug)}`} onClick={() => rememberProductDiscovery({ productSlug: product.slug, placement: "related" })} className="block h-full">{card}</a> : <div key={product.name} className="h-full">{card}</div>;
+            return product.slug ? <a key={product.slug} href={`/products/${encodeURIComponent(product.slug)}`} onClick={() => rememberProductDiscovery({ productSlug: product.slug, placement: "related" })} data-product-placement="related" className="block h-full">{card}</a> : <div key={product.name} className="h-full">{card}</div>;
           })}
         </div>
       )}
