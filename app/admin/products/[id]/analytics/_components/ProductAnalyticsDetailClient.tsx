@@ -14,7 +14,7 @@ type SummaryPayload = {
 type SourceRow = { acquisitionChannel: string | null; referrerHost: string | null; discoveryPlacement: string | null; sessions: number; views: number; outboundClicks: number };
 type AudienceRow = { id: string; type: string; createdAt: string; user?: { id: string; name?: string | null; username?: string | null } | null };
 
-export default function ProductAnalyticsDetailClient({ id }: { id: string }) {
+export default function ProductAnalyticsDetailClient({ id, returnTo }: { id: string; returnTo: string }) {
   const [data,setData]=useState<SummaryPayload|null>(null);
   const [sources,setSources]=useState<SourceRow[]>([]);
   const [audience,setAudience]=useState<AudienceRow[]>([]);
@@ -28,7 +28,7 @@ export default function ProductAnalyticsDetailClient({ id }: { id: string }) {
   if(!data)return <div dir="rtl" className="p-8 font-bold text-slate-500">در حال دریافت گزارش…</div>;
   const s=data.summary;
   return <main dir="rtl" className="p-4 sm:p-6 lg:p-8"><div className="mx-auto max-w-6xl space-y-5">
-    <div className="flex items-center justify-between gap-4"><div><Link href="/admin/products" className="text-xs font-black text-violet-600">بازگشت به محصولات</Link><h1 className="mt-2 text-2xl font-black">{data.product.title}</h1><p className="mt-1 text-sm font-bold text-slate-500">{data.product.ownerName||"بدون مالک"} · {data.product.status}</p></div><a href={`/products/${data.product.slug}`} target="_blank" className="rounded-xl border px-4 py-2 text-sm font-black">صفحه عمومی</a></div>
+    <div className="flex items-center justify-between gap-4"><div><Link href={returnTo} className="text-xs font-black text-violet-600">بازگشت به محصولات</Link><h1 className="mt-2 text-2xl font-black">{data.product.title}</h1><p className="mt-1 text-sm font-bold text-slate-500">{data.product.ownerName||"بدون مالک"} · {data.product.status}</p></div><a href={`/products/${data.product.slug}`} target="_blank" className="rounded-xl border px-4 py-2 text-sm font-black">صفحه عمومی</a></div>
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">{[
       ["بازدید معتبر",s.validViews],["بازدیدکننده یکتا",s.uniqueVisitors],["نشست",s.sessions],["کلیک خروجی",s.outboundClicks],["دنبال‌کننده فعال",s.active?.follow||0]
     ].map(([l,v])=><div key={String(l)} className="rounded-2xl border bg-white p-4"><div className="text-xs font-bold text-slate-500">{l}</div><div className="mt-2 text-2xl font-black">{Number(v).toLocaleString("fa-IR")}</div></div>)}</div>
