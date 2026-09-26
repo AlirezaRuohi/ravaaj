@@ -41,7 +41,8 @@ import { ResilientImage } from "@/components/media/ResilientImage";
 import { EntityBreadcrumb } from "@/components/shared/EntityBreadcrumb";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { discussionAnchorId, readDiscussionDeepLinkId, scrollToDiscussionDeepLink } from "@/lib/discussion-deep-link";
-import { createProductAnalyticsEvent, ensureAnalyticsSession, rememberProductDiscovery, sendProductAnalyticsEvent } from "@/lib/product-analytics/browser";
+import { createProductAnalyticsEvent, ensureAnalyticsSession, sendProductAnalyticsEvent } from "@/lib/product-analytics/browser";
+import { useProductCardAnalytics } from "@/lib/hooks/useProductCardAnalytics";
 
 export type ProductKind = "website" | "app" | "physical" | "saas" | "ai" | "plugin" | "api" | "mvp" | "digital";
 export type ProductStatus = "active" | "beta" | "building" | "ready" | "preorder" | "out-of-stock" | "prototype" | "stopped";
@@ -1955,6 +1956,56 @@ function BadgesTab({ product }: { product: ProductDetail }) {
   );
 }
 
+function RelatedProductCard({ product, index }: { product: SimilarProduct; index: number }) {
+  const { setAnalyticsNode, trackClick } = useProductCardAnalytics({
+    productSlug: product.slug,
+    placement: "related",
+    placementId: "product-related",
+    enabled: Boolean(product.slug),
+  });
+  const thumb = product.icon;
+  const card = (
+    <article className="group relative h-full overflow-hidden rounded-[1.75rem] border border-violet-100 bg-gradient-to-br from-white via-white to-violet-50/70 p-3 text-right shadow-[0_16px_42px_rgba(88,28,135,0.06)] transition duration-300 hover:-translate-y-1 hover:border-violet-200 hover:shadow-[0_24px_60px_rgba(88,28,135,0.12)]">
+      <div className="absolute -left-10 -top-10 h-28 w-28 rounded-full bg-violet-100/70 blur-2xl transition duration-300 group-hover:bg-violet-200/80" />
+      <div className="relative flex items-start gap-3">
+        <span className={cn("grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-[1.35rem] bg-gradient-to-br text-sm font-black text-white shadow-lg transition duration-300 group-hover:scale-105 group-hover:rotate-2", product.accent || "from-violet-500 to-fuchsia-500")}>
+          {thumb ? <RuntimeImage src={thumb} alt={`آیکون ${product.name}`} className="h-full w-full object-contain p-1.5" onError={(event) => { event.currentTarget.style.display = "none"; }} /> : product.name.slice(0, 2)}
+        </span>
+        <div className="min-w-0 flex-1 pt-1">
+          <div className="mb-2 flex flex-wrap items-center gap-1.5">
+            <span className="rounded-full bg-white/90 px-2.5 py-1 text-[10px] font-black text-violet-700 ring-1 ring-violet-100">{product.rating === "—" ? `مرتبط ${index + 1}` : product.rating}</span>
+          </div>
+          <h3 className="line-clamp-1 text-sm font-black text-slate-950 transition group-hover:text-violet-700 sm:text-base">{product.name}</h3>
+          <p className="mt-1.5 line-clamp-2 text-[11px] font-bold leading-6 text-slate-500">{product.tagline}</p>
+        </div>
+      </div>
+      <div className="relative mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
+        <span className="text-[10px] font-black text-slate-400">پیشنهاد مرتبط</span>
+        {product.slug ? (
+          <span className="inline-flex items-center gap-1 rounded-full bg-violet-600 px-3 py-1.5 text-[10px] font-black text-white shadow-lg shadow-violet-100 transition duration-300 group-hover:-translate-x-1">
+            مشاهده
+            <ChevronLeft className="h-3.5 w-3.5" />
+          </span>
+        ) : null}
+      </div>
+    </article>
+  );
+  if (!product.slug) return <div className="h-full">{card}</div>;
+  return (
+    <a
+      ref={setAnalyticsNode}
+      href={`/products/${encodeURIComponent(product.slug)}`}
+      onClick={trackClick}
+      onAuxClick={trackClick}
+      data-product-placement="related"
+      data-product-placement-id="product-related"
+      className="block h-full"
+    >
+      {card}
+    </a>
+  );
+}
+
 function SimilarProductsTab({ products }: { products: SimilarProduct[] }) {
   return (
     <Card title="محصولات مرتبط">
@@ -1962,36 +2013,9 @@ function SimilarProductsTab({ products }: { products: SimilarProduct[] }) {
         <EmptyTabState text="فعلاً محصول مرتبطی برای نمایش ثبت نشده است." />
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {products.map((product, index) => {
-            const thumb = product.icon;
-            const card = (
-              <article className="group relative h-full overflow-hidden rounded-[1.75rem] border border-violet-100 bg-gradient-to-br from-white via-white to-violet-50/70 p-3 text-right shadow-[0_16px_42px_rgba(88,28,135,0.06)] transition duration-300 hover:-translate-y-1 hover:border-violet-200 hover:shadow-[0_24px_60px_rgba(88,28,135,0.12)]">
-                <div className="absolute -left-10 -top-10 h-28 w-28 rounded-full bg-violet-100/70 blur-2xl transition duration-300 group-hover:bg-violet-200/80" />
-                <div className="relative flex items-start gap-3">
-                  <span className={cn("grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-[1.35rem] bg-gradient-to-br text-sm font-black text-white shadow-lg transition duration-300 group-hover:scale-105 group-hover:rotate-2", product.accent || "from-violet-500 to-fuchsia-500")}>
-                    {thumb ? <RuntimeImage src={thumb} alt={`آیکون ${product.name}`} className="h-full w-full object-contain p-1.5" onError={(event) => { event.currentTarget.style.display = "none"; }} /> : product.name.slice(0, 2)}
-                  </span>
-                  <div className="min-w-0 flex-1 pt-1">
-                    <div className="mb-2 flex flex-wrap items-center gap-1.5">
-                      <span className="rounded-full bg-white/90 px-2.5 py-1 text-[10px] font-black text-violet-700 ring-1 ring-violet-100">{product.rating === "—" ? `مرتبط ${index + 1}` : product.rating}</span>
-                    </div>
-                    <h3 className="line-clamp-1 text-sm font-black text-slate-950 transition group-hover:text-violet-700 sm:text-base">{product.name}</h3>
-                    <p className="mt-1.5 line-clamp-2 text-[11px] font-bold leading-6 text-slate-500">{product.tagline}</p>
-                  </div>
-                </div>
-                <div className="relative mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
-                  <span className="text-[10px] font-black text-slate-400">پیشنهاد مرتبط</span>
-                  {product.slug ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-violet-600 px-3 py-1.5 text-[10px] font-black text-white shadow-lg shadow-violet-100 transition duration-300 group-hover:-translate-x-1">
-                      مشاهده
-                      <ChevronLeft className="h-3.5 w-3.5" />
-                    </span>
-                  ) : null}
-                </div>
-              </article>
-            );
-            return product.slug ? <a key={product.slug} href={`/products/${encodeURIComponent(product.slug)}`} onClick={() => rememberProductDiscovery({ productSlug: product.slug, placement: "related" })} data-product-placement="related" className="block h-full">{card}</a> : <div key={product.name} className="h-full">{card}</div>;
-          })}
+          {products.map((product, index) => (
+            <RelatedProductCard key={product.slug || product.name} product={product} index={index} />
+          ))}
         </div>
       )}
     </Card>
