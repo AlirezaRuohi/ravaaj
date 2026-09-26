@@ -87,6 +87,16 @@ type Owner = {
   city?: string | null;
 };
 
+type RelatedProductOption = {
+  id: string;
+  slug: string;
+  title: string;
+  tagline?: string;
+  category?: string;
+  coverImage?: string;
+  iconImage?: string;
+};
+
 type AdminProduct = {
   id: string;
   title: string;
@@ -692,6 +702,20 @@ function TextArea({ value, onChange, placeholder, rows = 4, maxLength, invalid =
       {maxLength ? <span className="pointer-events-none absolute bottom-2 left-3 rounded-full bg-white/90 px-2 py-0.5 text-xs font-black text-slate-400">{value.length}/{maxLength}</span> : null}
     </div>
   );
+}
+
+async function readAdminOptionResponse<T>(response: Response): Promise<T> {
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(
+      typeof payload?.error === "string"
+        ? payload.error
+        : typeof payload?.message === "string"
+          ? payload.message
+          : "دریافت گزینه‌های مدیریتی ناموفق بود.",
+    );
+  }
+  return payload as T;
 }
 
 function nodeText(value: ReactNode): string {
@@ -2111,6 +2135,25 @@ function ProductEditor({
   const [editingUpdateIndex, setEditingUpdateIndex] = useState<number | null>(null);
   const [updateDeleteCandidate, setUpdateDeleteCandidate] = useState<{ update: ProductUpdateItem; index: number } | null>(null);
   const [relatedProductSearch, setRelatedProductSearch] = useState("");
+  const [ownerSearch, setOwnerSearch] = useState("");
+  const [ownerOptions, setOwnerOptions] = useState<Owner[]>(() => owners);
+  const [ownerPage, setOwnerPage] = useState(1);
+  const [ownerHasMore, setOwnerHasMore] = useState(false);
+  const [remoteProductOptions, setRemoteProductOptions] = useState<RelatedProductOption[]>(() =>
+    productOptions.map((item) => ({
+      id: item.id,
+      slug: item.slug,
+      title: item.title,
+      tagline: item.tagline,
+      category: item.category,
+      coverImage: item.coverImage,
+      iconImage: item.iconImage,
+    })),
+  );
+  const [relatedPage, setRelatedPage] = useState(1);
+  const [relatedHasMore, setRelatedHasMore] = useState(false);
+  const debouncedOwnerSearch = useDebouncedValue(ownerSearch.trim(), 300);
+  const debouncedRelatedProductSearch = useDebouncedValue(relatedProductSearch.trim(), 300);
   const [faqDraft, setFaqDraft] = useState<ProductFaqItem>({ question: "", answer: "" });
   const [editingFaqIndex, setEditingFaqIndex] = useState<number | null>(null);
   const [showValidation, setShowValidation] = useState(false);
@@ -2200,15 +2243,102 @@ function ProductEditor({
     return error;
   }
 
-  const visibleProductOptions = useMemo(() => {
-    const query = relatedProductSearch.trim().toLowerCase();
-    const filtered = productOptions.filter((item) => {
-      if (item.id === draft.id || item.slug === draft.slug || item.id === selectedProduct?.id) return false;
-      if (!query) return true;
-      return [item.title, item.tagline, item.category, item.slug].filter(Boolean).join(" ").toLowerCase().includes(query);
+  useEffect(() => {
+    const controller = new AbortController();
+    const params = new URLSearchParams({
+      page: "1",
+      pageSize: "12",
+      q: debouncedOwnerSearch,
     });
-    return query ? filtered : filtered.slice(0, 4);
-  }, [draft.id, draft.slug, productOptions, relatedProductSearch, selectedProduct?.id]);
+    if (draft.creatorId) params.set("selectedId", draft.creatorId);
+    fetch(`/api/admin/products/owners?${params.toString()}`, {
+      cache: "no-store",
+      signal: controller.signal,
+      credentials: "include",
+    })
+      .then((response) => readAdminOptionResponse<{ data?: Owner[]; hasMore?: boolean }>(response))
+      .then((payload) => {
+        setOwnerOptions(Array.isArray(payload.data) ? payload.data : []);
+        setOwnerPage(1);
+        setOwnerHasMore(Boolean(payload.hasMore));
+      })
+      .catch((error) => {
+        if (!(error instanceof DOMException && error.name === "AbortError")) {
+          setOwnerOptions((current) => current.length ? current : owners);
+        }
+      });
+    return () => controller.abort();
+  }, [debouncedOwnerSearch, draft.creatorId, owners]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const params = new URLSearchParams({
+      page: "1",
+      pageSize: "12",
+      q: debouncedRelatedProductSearch,
+    });
+    if (draft.id) params.set("excludeId", draft.id);
+    if (draft.relatedProducts.length) params.set("selected", draft.relatedProducts.map(encodeURIComponent).join(","));
+    fetch(`/api/admin/products/options?${params.toString()}`, {
+      cache: "no-store",
+      signal: controller.signal,
+      credentials: "include",
+    })
+      .then((response) => readAdminOptionResponse<{ data?: RelatedProductOption[]; hasMore?: boolean }>(response))
+      .then((payload) => {
+        setRemoteProductOptions(Array.isArray(payload.data) ? payload.data : []);
+        setRelatedPage(1);
+        setRelatedHasMore(Boolean(payload.hasMore));
+      })
+      .catch((error) => {
+        if (!(error instanceof DOMException && error.name === "AbortError")) {
+          setRemoteProductOptions((current) => current.length ? current : productOptions);
+        }
+      });
+    return () => controller.abort();
+  }, [debouncedRelatedProductSearch, draft.id, draft.relatedProducts, productOptions]);
+
+  const visibleProductOptions = useMemo(
+    () => remoteProductOptions.filter(
+      (item) => item.id !== draft.id && item.slug !== draft.slug && item.id !== selectedProduct?.id,
+    ),
+    [draft.id, draft.slug, remoteProductOptions, selectedProduct?.id],
+  );
+
+  async function loadMoreOwners() {
+    const nextPage = ownerPage + 1;
+    const params = new URLSearchParams({
+      page: String(nextPage),
+      pageSize: "12",
+      q: debouncedOwnerSearch,
+    });
+    if (draft.creatorId) params.set("selectedId", draft.creatorId);
+    const payload = await readAdminOptionResponse<{ data?: Owner[]; hasMore?: boolean }>(
+      await fetch(`/api/admin/products/owners?${params.toString()}`, { cache: "no-store", credentials: "include" }),
+    );
+    const nextRows = Array.isArray(payload.data) ? payload.data : [];
+    setOwnerOptions((current) => [...current, ...nextRows].filter((item, index, all) => all.findIndex((candidate) => candidate.id === item.id) === index));
+    setOwnerPage(nextPage);
+    setOwnerHasMore(Boolean(payload.hasMore));
+  }
+
+  async function loadMoreRelatedProducts() {
+    const nextPage = relatedPage + 1;
+    const params = new URLSearchParams({
+      page: String(nextPage),
+      pageSize: "12",
+      q: debouncedRelatedProductSearch,
+    });
+    if (draft.id) params.set("excludeId", draft.id);
+    if (draft.relatedProducts.length) params.set("selected", draft.relatedProducts.map(encodeURIComponent).join(","));
+    const payload = await readAdminOptionResponse<{ data?: RelatedProductOption[]; hasMore?: boolean }>(
+      await fetch(`/api/admin/products/options?${params.toString()}`, { cache: "no-store", credentials: "include" }),
+    );
+    const nextRows = Array.isArray(payload.data) ? payload.data : [];
+    setRemoteProductOptions((current) => [...current, ...nextRows].filter((item, index, all) => all.findIndex((candidate) => candidate.id === item.id) === index));
+    setRelatedPage(nextPage);
+    setRelatedHasMore(Boolean(payload.hasMore));
+  }
 
   function resetAdminBadgeEditor() {
     setBadgeDraft({ title: "", type: "", imageUrl: "", link: "", description: "" });
@@ -2274,11 +2404,11 @@ function ProductEditor({
     setBadgeDeleteCandidate(null);
   }
 
-  function isRelatedProductSelected(option: AdminProduct) {
+  function isRelatedProductSelected(option: RelatedProductOption) {
     return draft.relatedProducts.includes(option.slug) || draft.relatedProducts.includes(option.id);
   }
 
-  function toggleRelatedProduct(option: AdminProduct) {
+  function toggleRelatedProduct(option: RelatedProductOption) {
     const slug = option.slug.trim();
     if (!slug) return;
     const selected = isRelatedProductSelected(option);
@@ -2529,14 +2659,26 @@ function ProductEditor({
               تغییر مالک، ریسک یا زمان‌بندی انتشار از عملیات مدیریتی حساس است و در Audit ثبت می‌شود. وضعیت محصول فقط از صفحه Review تغییر می‌کند.
             </div>
             <div className="grid gap-3 md:grid-cols-2">
-              <Field label="ثبت/انتساب به نام کاربر" hint="برای ساخت محصول جدید اجباری است؛ برای ویرایش هم مالک را تغییر می‌دهد." error={showValidation ? validationErrors.creatorId : ""}>
-                <Select value={draft.creatorId} invalid={showValidation && Boolean(validationErrors.creatorId)} onChange={(v) => {
-                  const owner = owners.find((o) => o.id === v);
-                  setDraft((prev) => ({ ...prev, creatorId: v, creatorName: owner?.label ?? prev.creatorName }));
-                }}>
-                  <option value="">انتخاب کاربر…</option>
-                  {owners.map((o) => <option key={o.id} value={o.id}>{o.label} {o.phone ? `· ${o.phone}` : ""}</option>)}
-                </Select>
+              <Field label="ثبت/انتساب به نام کاربر" hint="جست‌وجو سمت سرور است و مالک انتخاب‌شده حتی خارج از صفحه اول حفظ می‌شود." error={showValidation ? validationErrors.creatorId : ""}>
+                <div className="space-y-2">
+                  <div className="relative">
+                    <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-violet-500" />
+                    <input value={ownerSearch} onChange={(event) => setOwnerSearch(event.target.value)} placeholder="نام، نام کاربری، موبایل یا ایمیل…" className={cn("admin-input pr-9", showValidation && validationErrors.creatorId && "admin-input-error")} />
+                  </div>
+                  <div className="max-h-56 space-y-1 overflow-auto rounded-2xl border border-slate-100 bg-white p-2 admin-scrollbar">
+                    {ownerOptions.map((owner) => {
+                      const active = draft.creatorId === owner.id;
+                      return (
+                        <button key={owner.id} type="button" onClick={() => setDraft((prev) => ({ ...prev, creatorId: owner.id, creatorName: owner.label || prev.creatorName }))} className={cn("flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-right text-xs font-black transition", active ? "bg-violet-600 text-white" : "text-slate-600 hover:bg-violet-50 hover:text-violet-700")}>
+                          <span className="min-w-0 truncate">{owner.label}</span>
+                          <span dir="ltr" className={cn("shrink-0 text-[10px]", active ? "text-violet-100" : "text-slate-400")}>{owner.phone || owner.email || ""}</span>
+                        </button>
+                      );
+                    })}
+                    {!ownerOptions.length ? <p className="p-3 text-center text-xs font-bold text-slate-400">کاربری پیدا نشد.</p> : null}
+                    {ownerHasMore ? <button type="button" onClick={() => void loadMoreOwners()} className="w-full rounded-xl bg-slate-50 px-3 py-2 text-xs font-black text-violet-700">نمایش کاربران بیشتر</button> : null}
+                  </div>
+                </div>
               </Field>
               <Field label="نام نمایشی سازنده">
                 <TextInput value={draft.creatorName} onChange={(v) => set("creatorName", v)} placeholder="مثلاً تیم رزرویار" />
@@ -2961,8 +3103,11 @@ function ProductEditor({
                     }) : <p className="p-4 text-center text-xs font-black text-slate-400">محصولی مطابق جست‌وجو پیدا نشد.</p>}
                   </div>
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-[11px] font-bold text-blue-700">{draft.relatedProducts.length ? `${draft.relatedProducts.length.toLocaleString("fa-IR")} محصول مرتبط انتخاب شده است.` : "هنوز محصولی انتخاب نشده است."}</p>
-                    <p className="text-[10px] font-bold text-slate-400">تغییرات این بخش با دکمه اصلی ذخیره محصول ثبت می‌شود.</p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-[11px] font-bold text-blue-700">{draft.relatedProducts.length ? `${draft.relatedProducts.length.toLocaleString("fa-IR")} محصول مرتبط انتخاب شده است.` : "هنوز محصولی انتخاب نشده است."}</p>
+                      {relatedHasMore ? <button type="button" onClick={() => void loadMoreRelatedProducts()} className="rounded-xl bg-blue-50 px-3 py-1.5 text-[10px] font-black text-blue-700 ring-1 ring-blue-100">نمایش محصولات بیشتر</button> : null}
+                    </div>
+                    <p className="text-[10px] font-bold text-slate-400">جست‌وجو و صفحه‌بندی از سرور انجام می‌شود؛ انتخاب‌های فعلی همیشه در نتایج نگه داشته می‌شوند.</p>
                   </div>
                 </div>
               </div>
