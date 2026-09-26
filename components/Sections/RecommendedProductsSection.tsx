@@ -5,6 +5,7 @@ import Link from "next/link";
 import React, { useEffect, useMemo, useState } from "react";
 import { getProductFallbackIconText, getProductFallbackIconTone } from "@/lib/product-fallback-icon";
 import { UserAvatar } from "@/components/UserAvatar";
+import { useProductCardAnalytics } from "@/lib/hooks/useProductCardAnalytics";
 import {
   AppWindow,
   ArrowUpRight,
@@ -339,6 +340,15 @@ function ParticipantStack({ participants, total }: { participants: ProductPartic
 }
 
 function ProductCard({ product, variant = "regular" }: { product: Product; variant?: CardVariant }) {
+  const analytics = useProductCardAnalytics({
+    productSlug: product.slug,
+    placement: "home",
+    placementId: "home-recommended-products",
+  });
+  const handleProductNavigation = (event: React.SyntheticEvent<HTMLElement>) => {
+    const target = event.target;
+    if (target instanceof Element && target.closest("a[href]")) analytics.trackClick();
+  };
   const CategoryIcon = product.categoryIcon;
   const isFeatured = variant === "featured";
   const isCompact = variant === "compact";
@@ -346,6 +356,11 @@ function ProductCard({ product, variant = "regular" }: { product: Product; varia
   if (isFeatured) {
     return (
       <article
+        ref={analytics.ref}
+        onClickCapture={handleProductNavigation}
+        onAuxClickCapture={handleProductNavigation}
+        data-product-placement="home"
+        data-product-placement-id="home-recommended-products"
         dir="rtl"
         itemScope
         itemType="https://schema.org/Product"
@@ -405,6 +420,11 @@ function ProductCard({ product, variant = "regular" }: { product: Product; varia
 
   return (
     <article
+      ref={analytics.ref}
+      onClickCapture={handleProductNavigation}
+      onAuxClickCapture={handleProductNavigation}
+      data-product-placement="home"
+      data-product-placement-id="home-recommended-products"
       dir="rtl"
       itemScope
       itemType="https://schema.org/Product"
