@@ -2,6 +2,7 @@ import { Prisma, ReviewStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { calculateGrowth } from "./metrics";
 import {
+  addCalendarDays,
   parseProductAnalyticsRange,
   type ProductAnalyticsRange,
 } from "./time";
@@ -83,6 +84,8 @@ export async function listProductAnalytics(input: {
   category?: string;
   owner?: string;
   metricFilter?: string;
+  publishedFrom?: string;
+  publishedTo?: string;
   page: number;
   pageSize: number;
   sort: string;
@@ -93,6 +96,25 @@ export async function listProductAnalytics(input: {
   const status = allowedStatuses.has(input.status as ReviewStatus) ? input.status! : "";
   const category = (input.category || "").trim().slice(0, 120);
   const owner = (input.owner || "").trim().slice(0, 120);
+  const publishedFromRaw = (input.publishedFrom || "").trim();
+  const publishedToRaw = (input.publishedTo || "").trim();
+  const publishedFrom = publishedFromRaw
+    ? parseProductAnalyticsRange(new URLSearchParams({
+        timezone: input.range.timezone,
+        from: publishedFromRaw,
+        to: addCalendarDays(publishedFromRaw, 1),
+      })).from
+    : null;
+  const publishedTo = publishedToRaw
+    ? parseProductAnalyticsRange(new URLSearchParams({
+        timezone: input.range.timezone,
+        from: publishedToRaw,
+        to: addCalendarDays(publishedToRaw, 1),
+      })).to
+    : null;
+  if (publishedFrom && publishedTo && publishedFrom >= publishedTo) {
+    throw new Error("INVALID_PUBLISHED_RANGE");
+  }
   const offset = (input.page - 1) * input.pageSize;
   const sortMap: Record<string, string> = {
     title: 'p."title"',
@@ -111,6 +133,8 @@ export async function listProductAnalytics(input: {
       AND (${status} = '' OR p."status"::text = ${status})
       AND (${category} = '' OR p."category" = ${category})
       AND (${owner} = '' OR w."displayName" ILIKE ${"%" + owner + "%"} OR w."slug" ILIKE ${"%" + owner + "%"})
+      AND (${publishedFrom}::timestamp IS NULL OR p."publishedAt" >= ${publishedFrom})
+      AND (${publishedTo}::timestamp IS NULL OR p."publishedAt" < ${publishedTo})
   `;
 
   const metricWhere =
