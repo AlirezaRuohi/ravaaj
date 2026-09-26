@@ -313,6 +313,134 @@ export async function listProductAnalytics(input: {
   };
 }
 
+
+export async function resolveProductAnalyticsSelectionIds(input: {
+  q?: string;
+  status?: string;
+  category?: string;
+  owner?: string;
+  metricFilter?: string;
+  source?: string;
+  coverageFilter?: string;
+  publishedFrom?: string;
+  publishedTo?: string;
+  range: ProductAnalyticsRange;
+  limit?: number;
+}) {
+  const q = (input.q || "").trim().slice(0, 120);
+  const normalizedQuery = q
+    .replace(/[ي]/g, "ی")
+    .replace(/[ك]/g, "ک")
+    .replace(/‌/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+  const status = allowedStatuses.has(input.status as ReviewStatus) ? input.status! : "";
+  const category = (input.category || "").trim().slice(0, 120);
+  const owner = (input.owner || "").trim().slice(0, 120);
+  const allowedSources = new Set(["search", "social", "referral", "campaign", "direct_or_unknown"]);
+  const source = allowedSources.has(input.source || "") ? input.source! : "";
+  const coverageFilter = input.coverageFilter === "insufficient" ? "insufficient" : "";
+  const publishedFromRaw = (input.publishedFrom || "").trim();
+  const publishedToRaw = (input.publishedTo || "").trim();
+  const publishedFrom = publishedFromRaw
+    ? parseProductAnalyticsRange(new URLSearchParams({
+        timezone: input.range.timezone,
+        from: publishedFromRaw,
+        to: addCalendarDays(publishedFromRaw, 1),
+      })).from
+    : null;
+  const publishedTo = publishedToRaw
+    ? parseProductAnalyticsRange(new URLSearchParams({
+        timezone: input.range.timezone,
+        from: publishedToRaw,
+        to: addCalendarDays(publishedToRaw, 1),
+      })).to
+    : null;
+  const limit = Math.min(10_000, Math.max(1, Math.floor(input.limit ?? 10_000)));
+
+  const metricWhere =
+    input.metricFilter === "no_views"
+      ? Prisma.sql`AND COALESCE(cm."validViews",0) = 0`
+      : input.metricFilter === "no_clicks"
+        ? Prisma.sql`AND COALESCE(cm."outboundClicks",0) = 0`
+        : input.metricFilter === "growing"
+          ? Prisma.sql`AND COALESCE(cm."validViews",0) > COALESCE(pm."previousViews",0)`
+          : input.metricFilter === "declining"
+            ? Prisma.sql`AND COALESCE(cm."validViews",0) < COALESCE(pm."previousViews",0)`
+            : Prisma.empty;
+
+  const rows = await prisma.$queryRaw<Array<{ id: string }>>(Prisma.sql`
+    WITH cm AS (
+      SELECT "productId",
+        COUNT(*) FILTER (WHERE "eventType"='view_product')::bigint AS "validViews",
+        COUNT(*) FILTER (WHERE "eventType"='click_outbound_product')::bigint AS "outboundClicks"
+      FROM "product_analytics_events"
+      WHERE "occurredAt" >= ${input.range.from}
+        AND "occurredAt" < ${input.range.to}
+        AND "qualityStatus"='accepted'
+      GROUP BY "productId"
+    ), pm AS (
+      SELECT "productId",
+        COUNT(*) FILTER (WHERE "eventType"='view_product')::bigint AS "previousViews"
+      FROM "product_analytics_events"
+      WHERE "occurredAt" >= ${input.range.previousFrom}
+        AND "occurredAt" < ${input.range.previousTo}
+        AND "qualityStatus"='accepted'
+      GROUP BY "productId"
+    )
+    SELECT p."id"
+    FROM "products" p
+    LEFT JOIN "workspaces" w ON w."id"=p."ownerWorkspaceId"
+    LEFT JOIN cm ON cm."productId"=p."id"
+    LEFT JOIN pm ON pm."productId"=p."id"
+    WHERE (
+      ${normalizedQuery} = ''
+      OR lower(regexp_replace(translate(COALESCE(p."title", ''), 'يك', 'یک'), '[‌[:space:]]+', ' ', 'g')) ILIKE ${"%" + normalizedQuery + "%"}
+      OR lower(p."slug") ILIKE ${"%" + normalizedQuery + "%"}
+      OR p."id" = ${q}
+    )
+      AND (${status} = '' OR p."status"::text = ${status})
+      AND (${category} = '' OR p."category" = ${category})
+      AND (${owner} = '' OR w."displayName" ILIKE ${"%" + owner + "%"} OR w."slug" ILIKE ${"%" + owner + "%"})
+      AND (${publishedFrom}::timestamp IS NULL OR p."publishedAt" >= ${publishedFrom})
+      AND (${publishedTo}::timestamp IS NULL OR p."publishedAt" < ${publishedTo})
+      AND (
+        ${source} = ''
+        OR EXISTS (
+          SELECT 1 FROM "product_analytics_events" source_event
+          WHERE source_event."productId" = p."id"
+            AND source_event."occurredAt" >= ${input.range.from}
+            AND source_event."occurredAt" < ${input.range.to}
+            AND source_event."qualityStatus" = 'accepted'
+            AND source_event."acquisitionChannel" = ${source}
+        )
+      )
+      AND (
+        ${coverageFilter} = ''
+        OR (
+          SELECT MIN(coverage_event."occurredAt")
+          FROM "product_analytics_events" coverage_event
+          WHERE coverage_event."qualityStatus" = 'accepted'
+        ) IS NULL
+        OR (
+          SELECT MIN(coverage_event."occurredAt")
+          FROM "product_analytics_events" coverage_event
+          WHERE coverage_event."qualityStatus" = 'accepted'
+        ) > ${input.range.previousFrom}
+      )
+      ${metricWhere}
+    ORDER BY p."id" ASC
+    LIMIT ${limit + 1}
+  `);
+
+  return {
+    ids: rows.slice(0, limit).map((row) => row.id),
+    truncated: rows.length > limit,
+    limit,
+  };
+}
+
 type ProductSummaryRow = {
   validViews: bigint;
   uniqueVisitors: bigint;
