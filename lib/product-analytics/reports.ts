@@ -84,6 +84,8 @@ export async function listProductAnalytics(input: {
   category?: string;
   owner?: string;
   metricFilter?: string;
+  source?: string;
+  coverageFilter?: string;
   publishedFrom?: string;
   publishedTo?: string;
   page: number;
@@ -96,6 +98,16 @@ export async function listProductAnalytics(input: {
   const status = allowedStatuses.has(input.status as ReviewStatus) ? input.status! : "";
   const category = (input.category || "").trim().slice(0, 120);
   const owner = (input.owner || "").trim().slice(0, 120);
+  const normalizedQuery = q
+    .replace(/[ي]/g, "ی")
+    .replace(/[ك]/g, "ک")
+    .replace(/‌/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+  const allowedSources = new Set(["search", "social", "referral", "campaign", "direct_or_unknown"]);
+  const source = allowedSources.has(input.source || "") ? input.source! : "";
+  const coverageFilter = input.coverageFilter === "insufficient" ? "insufficient" : "";
   const publishedFromRaw = (input.publishedFrom || "").trim();
   const publishedToRaw = (input.publishedTo || "").trim();
   const publishedFrom = publishedFromRaw
@@ -129,12 +141,42 @@ export async function listProductAnalytics(input: {
   const dir = input.direction === "asc" ? Prisma.raw("ASC") : Prisma.raw("DESC");
 
   const productWhere = Prisma.sql`
-    WHERE (${q} = '' OR p."title" ILIKE ${"%" + q + "%"} OR p."slug" ILIKE ${"%" + q + "%"} OR p."id" = ${q})
+    WHERE (
+      ${normalizedQuery} = ''
+      OR lower(regexp_replace(translate(COALESCE(p."title", ''), 'يك', 'یک'), '[‌[:space:]]+', ' ', 'g')) ILIKE ${"%" + normalizedQuery + "%"}
+      OR lower(p."slug") ILIKE ${"%" + normalizedQuery + "%"}
+      OR p."id" = ${q}
+    )
       AND (${status} = '' OR p."status"::text = ${status})
       AND (${category} = '' OR p."category" = ${category})
       AND (${owner} = '' OR w."displayName" ILIKE ${"%" + owner + "%"} OR w."slug" ILIKE ${"%" + owner + "%"})
       AND (${publishedFrom}::timestamp IS NULL OR p."publishedAt" >= ${publishedFrom})
       AND (${publishedTo}::timestamp IS NULL OR p."publishedAt" < ${publishedTo})
+      AND (
+        ${source} = ''
+        OR EXISTS (
+          SELECT 1
+          FROM "product_analytics_events" source_event
+          WHERE source_event."productId" = p."id"
+            AND source_event."occurredAt" >= ${input.range.from}
+            AND source_event."occurredAt" < ${input.range.to}
+            AND source_event."qualityStatus" = 'accepted'
+            AND source_event."acquisitionChannel" = ${source}
+        )
+      )
+      AND (
+        ${coverageFilter} = ''
+        OR (
+          SELECT MIN(coverage_event."occurredAt")
+          FROM "product_analytics_events" coverage_event
+          WHERE coverage_event."qualityStatus" = 'accepted'
+        ) IS NULL
+        OR (
+          SELECT MIN(coverage_event."occurredAt")
+          FROM "product_analytics_events" coverage_event
+          WHERE coverage_event."qualityStatus" = 'accepted'
+        ) > ${input.range.previousFrom}
+      )
   `;
 
   const metricWhere =
