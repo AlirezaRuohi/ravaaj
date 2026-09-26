@@ -308,8 +308,14 @@ function readPendingEvents(): PendingProductAnalyticsEvent[] {
           if (!stored.event || typeof stored.event.eventId !== "string") return null;
           return {
             event: stored.event,
-            attempts: Number.isFinite(stored.attempts) ? Math.max(0, Number(stored.attempts)) : 0,
-            nextAttemptAt: Number.isFinite(stored.nextAttemptAt) ? Math.max(0, Number(stored.nextAttemptAt)) : 0,
+            attempts:
+              typeof stored.attempts === "number" && Number.isFinite(stored.attempts)
+                ? Math.max(0, stored.attempts)
+                : 0,
+            nextAttemptAt:
+              typeof stored.nextAttemptAt === "number" && Number.isFinite(stored.nextAttemptAt)
+                ? Math.max(0, stored.nextAttemptAt)
+                : 0,
           };
         }
         const legacy = item as ProductAnalyticsBrowserEvent;
