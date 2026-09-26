@@ -63,6 +63,7 @@ const footerColumns: FooterColumn[] = [
   {
     title: "سازنده‌ها",
     links: [
+      { label: "لانچ و رشد محصول", href: "/launch" },
       { label: "ثبت محصول", href: "/me?view=product-submit" },
       { label: "ثبت همراهی", href: "/creator/campaigns/new" },
       { label: "ثبت نیاز", href: "/needs/submit" },
@@ -152,12 +153,12 @@ function FooterCta() {
           </div>
 
           <h2 className="text-[23px] font-black leading-tight sm:text-[30px] lg:text-[34px]">
-            محصولت آماده دیده‌شدن است؟
+            محصولت آماده لانچ و دیده‌شدن است؟
           </h2>
 
           <p className="mx-auto mt-3 max-w-[760px] text-[13px] font-semibold leading-7 text-white/85 lg:mx-0">
-            محصولت را معرفی کن، رأی بگیر و از جامعه رواج بازخورد واقعی دریافت
-            کن.
+            محصولت را معرفی کن، بازخورد واقعی بگیر، کاربران اولیه را پیدا کن و
+            مسیر رشد محصول را با داده و تعامل واقعی جلو ببر.
           </p>
         </div>
 
@@ -171,10 +172,10 @@ function FooterCta() {
           </Link>
 
           <Link
-            href="/products"
+            href="/launch"
             className="group inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-white/25 bg-white/10 px-5 text-[13px] font-black text-white no-underline backdrop-blur transition-all duration-300 hover:-translate-y-0.5 hover:bg-white/15"
           >
-            <span>دیدن همه محصولات</span>
+            <span>راهنمای لانچ و رشد</span>
             <ArrowLeft className="h-4 w-4 transition-transform duration-300 group-hover:-translate-x-1" />
           </Link>
         </div>

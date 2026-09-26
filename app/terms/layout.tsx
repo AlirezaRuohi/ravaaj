@@ -104,18 +104,18 @@ const jsonLd = {
   "@graph": [
     {
       "@type": "Organization",
-      "@id": `${SITE_URL}/#organization`,
+      "@id": `${SITE_URL}#organization`,
       name: "رواج",
       url: SITE_URL,
     },
     {
       "@type": "WebSite",
-      "@id": `${SITE_URL}/#website`,
+      "@id": `${SITE_URL}#website`,
       url: SITE_URL,
       name: "رواج",
       inLanguage: "fa-IR",
       publisher: {
-        "@id": `${SITE_URL}/#organization`,
+        "@id": `${SITE_URL}#organization`,
       },
     },
     {
@@ -144,12 +144,11 @@ const jsonLd = {
       headline: SEO_TITLE,
       description: SEO_DESCRIPTION,
       inLanguage: "fa-IR",
-      dateModified: "2026-06-11",
       isPartOf: {
-        "@id": `${SITE_URL}/#website`,
+        "@id": `${SITE_URL}#website`,
       },
       publisher: {
-        "@id": `${SITE_URL}/#organization`,
+        "@id": `${SITE_URL}#organization`,
       },
       breadcrumb: {
         "@id": `${PAGE_URL}#breadcrumb`,

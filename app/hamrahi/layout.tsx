@@ -10,15 +10,16 @@ export const dynamic = "force-dynamic";
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").replace(/\/$/, "");
 const PAGE_PATH = "/hamrahi";
 const PAGE_URL = `${SITE_URL}${PAGE_PATH}`;
-const pageTitle = "همراهی‌ها | مشارکت در ساخت و عرضه محصولات — رواج";
+const pageTitle = "همراهی‌ها | کاربران اولیه، بازخورد و رشد محصول — رواج";
 const pageDescription =
-  "همراهی‌های منتخب رواج را ببینید و با محصولاتی که برای ساخت، تکمیل یا عرضه به مشارکت کاربران نیاز دارند همراه شوید.";
+  "همراهی‌های رواج را ببینید و با محصولات در حال ساخت یا عرضه همراه شوید؛ سازنده‌ها می‌توانند بازخورد واقعی، کاربران اولیه و سیگنال‌های رشد محصول را زودتر جمع کنند.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   applicationName: "رواج",
   title: pageTitle,
   description: pageDescription,
+  keywords: ["رواج", "کاربران اولیه", "بازخورد واقعی", "رشد محصول", "پیش لانچ", "تست محصول", "همراهی با محصول"],
   alternates: { canonical: PAGE_PATH },
   openGraph: {
     title: pageTitle,
@@ -58,7 +59,10 @@ export default async function Layout({ children }: { children: ReactNode }) {
         name: pageTitle,
         description: pageDescription,
         inLanguage: "fa-IR",
-        isPartOf: { "@type": "WebSite", "@id": `${SITE_URL}#website`, name: "رواج", url: SITE_URL },
+        isPartOf: { "@id": `${SITE_URL}#website` },
+        about: { "@id": `${SITE_URL}#organization` },
+        mainEntity: { "@id": `${PAGE_URL}#item-list` },
+        keywords: ["کاربران اولیه", "بازخورد واقعی", "رشد محصول", "پیش‌لانچ", "تست محصول"],
       },
       {
         "@type": "ItemList",

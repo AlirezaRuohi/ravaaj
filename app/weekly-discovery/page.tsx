@@ -7,9 +7,9 @@ import { serializeJsonLd } from "@/lib/seo/json-ld";
 export const revalidate = 300;
 
 const weeklyDiscoveryUrl = "https://rawag.ir/weekly-discovery";
-const weeklyDiscoveryTitle = "جعبه کشف هفتگی رواج";
+const weeklyDiscoveryTitle = "کشف هفتگی رواج؛ محصولات تازه، لانچ‌ها و ترندهای رشد";
 const weeklyDiscoveryDescription =
-  "کشف‌های این هفته رواج؛ رتبه‌بندی واقعی محصول‌ها، نیازها و همراهی‌ها بر اساس بازدید و تعامل ثبت‌شده در همین هفته.";
+  "محصولات تازه، نیازها و همراهی‌های در حال رشد رواج را بر اساس بازدید و تعامل واقعی این هفته کشف کنید و لانچ‌های تازه را زودتر ببینید.";
 
 function typeLabel(type: WeeklyItem["type"]) {
   if (type === "product") return "محصول";
@@ -34,12 +34,8 @@ function weeklyDiscoveryJsonLd(items: WeeklyItem[]) {
         name: weeklyDiscoveryTitle,
         description: weeklyDiscoveryDescription,
         inLanguage: "fa-IR",
-        isPartOf: {
-          "@type": "WebSite",
-          "@id": "https://rawag.ir/#website",
-          name: "رواج",
-          url: "https://rawag.ir/",
-        },
+        isPartOf: { "@id": "https://rawag.ir#website" },
+        about: { "@id": "https://rawag.ir#organization" },
         mainEntity: { "@id": `${weeklyDiscoveryUrl}#weekly-ranking` },
       },
       {

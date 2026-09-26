@@ -8,16 +8,16 @@ const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").replac
 const PAGE_PATH = "/needs";
 const PAGE_URL = `${SITE_URL}${PAGE_PATH}`;
 const OG_IMAGE = "/images/og/needs.png";
-const pageTitle = "نیازها | ثبت و بررسی نیازهای واقعی — رواج";
+const pageTitle = "نیازهای واقعی بازار | اعتبارسنجی ایده و کشف مسئله — رواج";
 const pageDescription =
-  "نیازهای ثبت‌شده در رواج را ببینید و درباره آن‌ها نظر بدهید؛ اگر برای مسئله یا خواسته‌ای راه‌حل مناسبی پیدا نکرده‌اید، نیاز خود را ثبت کنید.";
+  "نیازهای واقعی کاربران را در رواج ببینید، مسئله‌های تکرارشونده را کشف کنید و قبل از ساخت MVP یا لانچ محصول، ایده را با تقاضای واقعی بازار اعتبارسنجی کنید.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   applicationName: "رواج",
   title: pageTitle,
   description: pageDescription,
-  keywords: ["رواج", "نیازهای رواج", "ثبت نیاز", "نیاز کاربران", "درخواست محصول", "حل مسئله"],
+  keywords: ["رواج", "نیاز واقعی بازار", "ثبت نیاز", "اعتبارسنجی ایده", "کشف مسئله", "MVP", "نیاز کاربران", "درخواست محصول", "حل مسئله"],
   alternates: { canonical: PAGE_PATH },
   openGraph: {
     title: pageTitle,
@@ -57,8 +57,9 @@ const structuredData = {
       name: pageTitle,
       description: pageDescription,
       inLanguage: "fa-IR",
-      isPartOf: { "@type": "WebSite", "@id": `${SITE_URL}#website`, name: "رواج", url: SITE_URL },
-      about: ["ثبت نیاز کاربران", "بررسی نیازهای واقعی", "درخواست راه‌حل یا محصول"],
+      isPartOf: { "@id": `${SITE_URL}#website` },
+      about: { "@id": `${SITE_URL}#organization` },
+      keywords: ["نیاز واقعی بازار", "اعتبارسنجی ایده", "کشف مسئله", "MVP", "درخواست محصول"],
     },
     {
       "@type": "BreadcrumbList",
