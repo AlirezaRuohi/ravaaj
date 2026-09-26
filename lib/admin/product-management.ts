@@ -272,28 +272,89 @@ async function writeProductAudit(
   });
 }
 
-async function applyDueProductSchedules() {
-  const candidates = await prisma.product.findMany({
-    where: { status: { in: ADMIN_REVIEW_QUEUE_STATUSES } },
-    select: { id: true, metadata: true, status: true },
-    take: 500,
-  });
-  const now = Date.now();
-  await Promise.all(
-    candidates.map(async (p) => {
-      const meta = asRecord(p.metadata);
-      const dueAt = dateOrNull(meta.scheduledApprovalAt);
-      if (!dueAt || dueAt.getTime() > now) return;
-      await prisma.product.update({
-        where: { id: p.id },
+export async function runDueProductSchedules(
+  now = new Date(),
+  options: {
+    cursor?: string | null;
+    batchSize?: number;
+    maxScanned?: number;
+    deadlineAt?: number;
+  } = {},
+) {
+  const batchSize = Math.min(250, Math.max(10, Math.floor(options.batchSize ?? 100)));
+  const maxScanned = Math.min(20_000, Math.max(batchSize, Math.floor(options.maxScanned ?? 5_000)));
+  const deadlineAt = options.deadlineAt ?? Date.now() + 10_000;
+  let cursor = options.cursor ?? null;
+  let scanned = 0;
+  let published = 0;
+  let complete = false;
+
+  while (scanned < maxScanned && Date.now() < deadlineAt - 250) {
+    const candidates = await prisma.product.findMany({
+      where: { status: { in: ADMIN_REVIEW_QUEUE_STATUSES } },
+      orderBy: { id: "asc" },
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+      select: { id: true, metadata: true, status: true },
+      take: Math.min(batchSize, maxScanned - scanned),
+    });
+    if (!candidates.length) {
+      cursor = null;
+      complete = true;
+      break;
+    }
+
+    for (const product of candidates) {
+      cursor = product.id;
+      scanned += 1;
+      if (Date.now() >= deadlineAt - 250) break;
+      const metadata = asRecord(product.metadata);
+      const dueAt = dateOrNull(metadata.scheduledApprovalAt);
+      if (!dueAt || dueAt > now) continue;
+
+      const approvedAt = new Date();
+      const updated = await prisma.product.updateMany({
+        where: {
+          id: product.id,
+          status: product.status,
+        },
         data: {
           status: ReviewStatus.approved,
           publishedAt: dueAt,
-          metadata: { ...meta, scheduledApprovalAt: "", approvedByScheduleAt: new Date().toISOString(), previousScheduledStatus: p.status } as Prisma.InputJsonValue,
+          metadata: {
+            ...metadata,
+            scheduledApprovalAt: "",
+            approvedByScheduleAt: approvedAt.toISOString(),
+            previousScheduledStatus: product.status,
+          } as Prisma.InputJsonValue,
         },
       });
-    }),
-  );
+      if (!updated.count) continue;
+      published += 1;
+      await writeProductAudit(
+        { actorEmail: "system:scheduled-products" },
+        {
+          actionType: "product_scheduled_publish",
+          targetId: product.id,
+          before: { status: product.status, scheduledApprovalAt: dueAt.toISOString() },
+          after: { status: ReviewStatus.approved, publishedAt: dueAt.toISOString() },
+          reason: "انتشار زمان‌بندی‌شده توسط worker نگهداری",
+        },
+      );
+    }
+
+    if (candidates.length < batchSize) {
+      cursor = null;
+      complete = true;
+      break;
+    }
+  }
+
+  return {
+    scanned,
+    published,
+    complete,
+    checkpoint: { cursor },
+  };
 }
 
 function publicStatusFromReview(status: string): "active" | "building" | "stopped" {
@@ -660,7 +721,6 @@ function productOrderBy(sort: string): Prisma.ProductOrderByWithRelationInput[] 
 }
 
 export async function listAdminProducts(params?: { q?: string; status?: string; risk?: string; sort?: string; page?: number; pageSize?: number }) {
-  await applyDueProductSchedules();
   const q = str(params?.q);
   const status = str(params?.status);
   const risk = str(params?.risk);
@@ -690,7 +750,6 @@ export async function listAdminProducts(params?: { q?: string; status?: string; 
 }
 
 export async function getAdminProduct(idOrSlug: string) {
-  await applyDueProductSchedules();
   const lookup = decodeSlug(idOrSlug);
   const p = await prisma.product.findFirst({
     where: { OR: [{ id: lookup }, { slug: lookup }] },
