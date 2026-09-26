@@ -790,31 +790,46 @@ export async function updateAdminProduct(idOrSlug: string, payload: ProductSaveP
   const meta = buildMetadata({ payload, existingMeta: current.metadata, title, slug, status, category, kind, stage, creatorName, contact, coverImage, gallery, iconImage });
   const publishAt = dateOrNull(payload.publishedAt) ?? (["approved", "published"].includes(status) ? current.publishedAt ?? new Date() : current.publishedAt);
 
-  await prisma.product.update({
-    where: { id: current.id },
-    data: {
-      slug,
-      title,
-      tagline: payload.tagline !== undefined ? nullable(payload.tagline) : current.tagline,
-      description: payload.description !== undefined ? nullable(payload.description) : current.description,
-      category,
-      kind,
-      stage,
-      status: status as ReviewStatus,
-      riskLevel: normalizeRisk(payload.riskLevel ?? current.riskLevel) as RiskLevel,
-      website: payload.website !== undefined ? nullable(payload.website) : current.website,
-      demoUrl: payload.demoUrl !== undefined ? nullable(payload.demoUrl) : current.demoUrl,
-      videoUrl: payload.videoUrl !== undefined ? nullable(payload.videoUrl) : current.videoUrl,
-      coverImage: coverImage || null,
-      gallery: gallery as Prisma.InputJsonValue,
-      tags: stringArray(payload.tags ?? current.tags) as Prisma.InputJsonValue,
-      contact: contact as Prisma.InputJsonValue,
-      creatorId: creatorId || null,
-      creatorName,
-      metadata: meta,
-      publishedAt: publishAt,
-    },
-    select: { id: true },
+  await prisma.$transaction(async (tx) => {
+    await tx.product.update({
+      where: { id: current.id },
+      data: {
+        slug,
+        title,
+        tagline: payload.tagline !== undefined ? nullable(payload.tagline) : current.tagline,
+        description: payload.description !== undefined ? nullable(payload.description) : current.description,
+        category,
+        kind,
+        stage,
+        status: status as ReviewStatus,
+        riskLevel: normalizeRisk(payload.riskLevel ?? current.riskLevel) as RiskLevel,
+        website: payload.website !== undefined ? nullable(payload.website) : current.website,
+        demoUrl: payload.demoUrl !== undefined ? nullable(payload.demoUrl) : current.demoUrl,
+        videoUrl: payload.videoUrl !== undefined ? nullable(payload.videoUrl) : current.videoUrl,
+        coverImage: coverImage || null,
+        gallery: gallery as Prisma.InputJsonValue,
+        tags: stringArray(payload.tags ?? current.tags) as Prisma.InputJsonValue,
+        contact: contact as Prisma.InputJsonValue,
+        creatorId: creatorId || null,
+        creatorName,
+        metadata: meta,
+        publishedAt: publishAt,
+      },
+      select: { id: true },
+    });
+
+    if (slug !== current.slug) {
+      await tx.entityInteraction.updateMany({
+        where: {
+          entityType: "product",
+          OR: [
+            { productId: current.id },
+            { productId: null, slug: current.slug },
+          ],
+        },
+        data: { slug, productId: current.id },
+      });
+    }
   });
 
   await writeProductAudit(ctx, {
