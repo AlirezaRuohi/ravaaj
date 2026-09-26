@@ -55,7 +55,9 @@
     "media:worker": "tsx scripts/media-processing-worker.ts",
     "media:worker:once": "tsx scripts/media-processing-worker.ts --once",
     "test:database-contracts": "node --import tsx --test lib/db/*.test.ts lib/workspaces/*.test.ts",
-    "test:product-analytics": "node --import tsx --test lib/product-analytics/*.test.ts"
+    "test:product-analytics": "node --import tsx --test lib/product-analytics/*.test.ts",
+    "product-analytics:backfill": "tsx scripts/product-analytics-backfill.ts",
+    "product-analytics:backfill:check": "tsx scripts/product-analytics-backfill.ts --dry-run"
   },
   "dependencies": {
     "@prisma/client": "6.19.3",
