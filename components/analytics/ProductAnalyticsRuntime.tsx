@@ -55,7 +55,7 @@ export default function ProductAnalyticsRuntime() {
 
       if (event.button !== 0 && event.button !== 1) return;
       const explicitManagedCard = anchor.closest("[data-product-placement]");
-      if (explicitManagedCard && placement !== "related") return;
+      if (explicitManagedCard) return;
 
       const base = ensureAnalyticsSession();
       const eventPayload = createProductAnalyticsEvent({
