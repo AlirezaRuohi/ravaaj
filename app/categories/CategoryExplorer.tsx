@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ResilientImage } from "@/components/media/ResilientImage";
+import { useProductCardAnalytics } from "@/lib/hooks/useProductCardAnalytics";
 import { CONTENT_CATEGORIES } from "@/lib/content-taxonomy";
 import { productCategories } from "@/lib/product-categories";
 import type { ManagedContentCategory } from "@/lib/content-category-registry";
@@ -204,6 +205,76 @@ function formatNumber(value: number) {
 
 function cacheKey(kind: ExplorerKind, category: ExplorerCategory) {
   return `${kind}:${category.query}`;
+}
+
+
+function ExplorerResultCard({
+  item,
+  ActiveKindIcon,
+  placementId,
+}: {
+  item: ExplorerItem;
+  ActiveKindIcon: LucideIcon;
+  placementId: string;
+}) {
+  const { setAnalyticsNode, trackClick } = useProductCardAnalytics({
+    productSlug: item.kind === "products" ? item.slug : undefined,
+    placement: "category",
+    placementId,
+    enabled: item.kind === "products",
+  });
+
+  return (
+    <Link
+      ref={setAnalyticsNode}
+      href={item.href}
+      onClick={trackClick}
+      onAuxClick={trackClick}
+      data-product-placement={item.kind === "products" ? "category" : undefined}
+      data-product-placement-id={item.kind === "products" ? placementId : undefined}
+      className={styles.resultCard}
+    >
+      <div className={styles.resultTop}>
+        <span className={styles.resultMedia}>
+          {item.image ? (
+            <ResilientImage
+              src={item.image}
+              alt={`تصویر ${item.title}`}
+              loading="lazy"
+              fallback={<ActiveKindIcon aria-hidden="true" />}
+            />
+          ) : (
+            <ActiveKindIcon aria-hidden="true" />
+          )}
+        </span>
+        <div className={styles.resultBadges}>
+          <span>{item.category}</span>
+          {item.badge ? <span>{item.badge}</span> : null}
+        </div>
+      </div>
+
+      <h3>{item.title}</h3>
+      <p>{item.summary}</p>
+
+      {typeof item.progress === "number" ? (
+        <div className={styles.progressWrap} aria-label={`پیشرفت ${formatNumber(item.progress)} درصد`}>
+          <span><i style={{ width: `${item.progress}%` }} /></span>
+          <small>{formatNumber(item.progress)}٪ پیشرفت</small>
+        </div>
+      ) : null}
+
+      <div className={styles.resultFooter}>
+        <div className={styles.stats}>
+          {(item.stats ?? []).slice(0, 2).map((stat) => (
+            <span key={stat.label}>
+              {stat.label}: <strong>{formatNumber(stat.value)}</strong>
+            </span>
+          ))}
+        </div>
+        <ArrowLeft aria-hidden="true" />
+      </div>
+    </Link>
+  );
 }
 
 async function readPayload(response: Response): Promise<ExplorerPayload> {
@@ -555,47 +626,12 @@ export default function CategoryExplorer() {
               <>
                 <div className={styles.resultGrid}>
                   {items.map((item) => (
-                    <Link href={item.href} key={`${item.kind}-${item.slug}`} className={styles.resultCard}>
-                      <div className={styles.resultTop}>
-                        <span className={styles.resultMedia}>
-                          {item.image ? (
-                            <ResilientImage
-                              src={item.image}
-                              alt={`تصویر ${item.title}`}
-                              loading="lazy"
-                              fallback={<ActiveKindIcon aria-hidden="true" />}
-                            />
-                          ) : (
-                            <ActiveKindIcon aria-hidden="true" />
-                          )}
-                        </span>
-                        <div className={styles.resultBadges}>
-                          <span>{item.category}</span>
-                          {item.badge ? <span>{item.badge}</span> : null}
-                        </div>
-                      </div>
-
-                      <h3>{item.title}</h3>
-                      <p>{item.summary}</p>
-
-                      {typeof item.progress === "number" ? (
-                        <div className={styles.progressWrap} aria-label={`پیشرفت ${formatNumber(item.progress)} درصد`}>
-                          <span><i style={{ width: `${item.progress}%` }} /></span>
-                          <small>{formatNumber(item.progress)}٪ پیشرفت</small>
-                        </div>
-                      ) : null}
-
-                      <div className={styles.resultFooter}>
-                        <div className={styles.stats}>
-                          {(item.stats ?? []).slice(0, 2).map((stat) => (
-                            <span key={stat.label}>
-                              {stat.label}: <strong>{formatNumber(stat.value)}</strong>
-                            </span>
-                          ))}
-                        </div>
-                        <ArrowLeft aria-hidden="true" />
-                      </div>
-                    </Link>
+                    <ExplorerResultCard
+                      key={`${item.kind}-${item.slug}`}
+                      item={item}
+                      ActiveKindIcon={ActiveKindIcon}
+                      placementId={`category:${selectedCategory.query}`}
+                    />
                   ))}
                 </div>
 
