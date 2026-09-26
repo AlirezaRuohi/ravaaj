@@ -869,7 +869,7 @@ function ReactionsBar({ reactions, slug }: { reactions: ProductReaction[]; slug:
           reactionKey: reaction.key,
           analyticsContext: {
             requestId: crypto.randomUUID(),
-            ...readProductAnalyticsContext(),
+            ...readProductAnalyticsContext({ productSlug: slug }),
           },
         }),
       });
@@ -1343,7 +1343,7 @@ function DiscussionsTab({ discussions, slug, onDiscussionAdded, onDiscussionRemo
           tag: selectedTag,
           analyticsContext: {
             requestId: crypto.randomUUID(),
-            ...readProductAnalyticsContext(),
+            ...readProductAnalyticsContext({ productSlug: slug }),
           },
         }),
       });
@@ -1410,7 +1410,7 @@ function DiscussionsTab({ discussions, slug, onDiscussionAdded, onDiscussionRemo
           desiredState: willLike,
           analyticsContext: {
             requestId: crypto.randomUUID(),
-            ...readProductAnalyticsContext(),
+            ...readProductAnalyticsContext({ productSlug: slug }),
           },
         }),
       });
