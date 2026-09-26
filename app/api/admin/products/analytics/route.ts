@@ -33,7 +33,20 @@ export async function GET(request: Request) {
       pageSize,
       range,
     });
-    return NextResponse.json({ ...data, page, pageSize });
+    return NextResponse.json({
+      ...data,
+      page,
+      pageSize,
+      capabilities: {
+        bulkApprove:
+          hasPermission(session, "products.approve") &&
+          hasPermission(session, "products.edit_review"),
+        bulkPause:
+          hasPermission(session, "products.pause") &&
+          hasPermission(session, "products.edit_review"),
+        bulkCategory: hasPermission(session, "products.edit_review"),
+      },
+    });
   } catch (error) {
     const message = error instanceof Error ? error.message : "INVALID_REQUEST";
     return NextResponse.json({ error: message }, { status: 400 });
