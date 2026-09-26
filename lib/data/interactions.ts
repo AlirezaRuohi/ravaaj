@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { ReviewStatus } from "@prisma/client";
+import { Prisma, ReviewStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { decodeSlug } from "@/lib/slugify";
 
@@ -120,77 +120,134 @@ export async function setEntityInteractionState(
 ) {
   slug = decodeSlug(slug);
   return prisma.$transaction(async (tx) => {
-    const existing = await tx.entityInteraction.findUnique({
-      where: { userId_entityType_slug_type: { userId, entityType, slug, type } },
-    });
+    const product =
+      entityType === "product"
+        ? await tx.product.findUnique({ where: { slug }, select: { id: true } })
+        : null;
 
-    const product = entityType === "product"
-      ? await tx.product.findUnique({ where: { slug }, select: { id: true } })
-      : null;
+    if (product) {
+      const lockKey = `product-interaction:${product.id}:${userId}:${type}`;
+      await tx.$queryRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`);
+    }
+
+    const activeWhere = product
+      ? {
+          userId,
+          entityType: "product",
+          type,
+          OR: [{ productId: product.id }, { productId: null, slug }],
+        }
+      : { userId, entityType, slug, type };
+
+    const countWhere = product
+      ? {
+          entityType: "product",
+          OR: [{ productId: product.id }, { productId: null, slug }],
+        }
+      : { entityType, slug };
+
+    const readCounts = async () => {
+      const rows = await tx.entityInteraction.groupBy({
+        by: ["type"],
+        where: countWhere,
+        _count: { _all: true },
+      });
+      const counts: InteractionCounts = { save: 0, support: 0, follow: 0, vote: 0 };
+      for (const row of rows) {
+        const interactionType = String(row.type);
+        if (isInteractionType(interactionType)) counts[interactionType] = row._count._all;
+      }
+      return counts;
+    };
 
     if (requestId && product) {
       const previous = await tx.productInteractionEvent.findUnique({ where: { requestId } });
       if (previous) {
-        const rows = await tx.entityInteraction.groupBy({
-          by: ["type"],
-          where: { entityType, slug },
-          _count: { _all: true },
-        });
-        const counts: InteractionCounts = { save: 0, support: 0, follow: 0, vote: 0 };
-        for (const row of rows) {
-          const interactionType = String(row.type);
-          if (isInteractionType(interactionType)) counts[interactionType] = row._count._all;
-        }
-        return { active: existing !== null, type, counts, duplicate: true };
+        return {
+          active: previous.transition === "added",
+          type,
+          counts: await readCounts(),
+          duplicate: true,
+          requestId: previous.requestId,
+        };
       }
     }
 
-    const isActive = Boolean(existing);
-    if (desiredState !== isActive) {
-      if (desiredState) {
-        await tx.entityInteraction.create({
-          data: { userId, entityType, slug, type, productId: product?.id ?? null },
-        });
-      } else if (existing) {
-        await tx.entityInteraction.delete({ where: { id: existing.id } });
-      }
+    let existing = await tx.entityInteraction.findFirst({ where: activeWhere });
+    if (existing && product && existing.productId !== product.id) {
+      existing = await tx.entityInteraction.update({
+        where: { id: existing.id },
+        data: { productId: product.id, slug },
+      });
+    }
 
+    let changed = false;
+    if (desiredState && !existing) {
       if (product) {
-        await tx.productInteractionEvent.create({
-          data: {
-            eventId: crypto.randomUUID(),
-            requestId: requestId || crypto.randomUUID(),
-            productId: product.id,
-            userId,
-            interactionType: type,
-            transition: desiredState ? "added" : "removed",
-            sessionId: analyticsContext?.sessionId?.slice(0, 96) || null,
-            anonymousId: analyticsContext?.anonymousId?.slice(0, 96) || null,
-            acquisitionChannel: analyticsContext?.acquisitionChannel?.slice(0, 48) || null,
-            discoveryPlacement: analyticsContext?.discoveryPlacement?.slice(0, 64) || null,
-          },
+        const result = await tx.entityInteraction.createMany({
+          data: [{ userId, entityType: "product", slug, type, productId: product.id }],
+          skipDuplicates: true,
         });
+        changed = result.count > 0;
+      } else {
+        await tx.entityInteraction.create({
+          data: { userId, entityType, slug, type },
+        });
+        changed = true;
+      }
+    } else if (!desiredState && existing) {
+      if (product) {
+        const result = await tx.entityInteraction.deleteMany({ where: activeWhere });
+        changed = result.count > 0;
+      } else {
+        await tx.entityInteraction.delete({ where: { id: existing.id } });
+        changed = true;
       }
     }
 
-    const rows = await tx.entityInteraction.groupBy({
-      by: ["type"],
-      where: { entityType, slug },
-      _count: { _all: true },
-    });
-    const counts: InteractionCounts = { save: 0, support: 0, follow: 0, vote: 0 };
-    for (const row of rows) {
-      const interactionType = String(row.type);
-      if (isInteractionType(interactionType)) counts[interactionType] = row._count._all;
+    if (product && changed) {
+      await tx.productInteractionEvent.create({
+        data: {
+          eventId: crypto.randomUUID(),
+          requestId: requestId || crypto.randomUUID(),
+          productId: product.id,
+          userId,
+          interactionType: type,
+          transition: desiredState ? "added" : "removed",
+          sessionId: analyticsContext?.sessionId?.slice(0, 96) || null,
+          anonymousId: analyticsContext?.anonymousId?.slice(0, 96) || null,
+          acquisitionChannel: analyticsContext?.acquisitionChannel?.slice(0, 48) || null,
+          discoveryPlacement: analyticsContext?.discoveryPlacement?.slice(0, 64) || null,
+        },
+      });
     }
+
+    const counts = await readCounts();
 
     if (entityType === "need") {
-      await tx.need.updateMany({ where: { slug }, data: { wantsCount: counts.support, followerCount: counts.follow } });
-    } else if (entityType === "product") {
-      await tx.product.updateMany({ where: { slug }, data: { saveCount: counts.save, followCount: counts.follow } });
+      await tx.need.updateMany({
+        where: { slug },
+        data: { wantsCount: counts.support, followerCount: counts.follow },
+      });
+    } else if (product) {
+      await tx.product.update({
+        where: { id: product.id },
+        data: { saveCount: counts.save, followCount: counts.follow },
+      });
     }
 
-    return { active: desiredState, type, counts, duplicate: false };
+    const finalActive = Boolean(await tx.entityInteraction.findFirst({
+      where: activeWhere,
+      select: { id: true },
+    }));
+
+    return {
+      active: finalActive,
+      type,
+      counts,
+      duplicate: !changed && finalActive === desiredState,
+      requestId: requestId ?? null,
+    };
   });
 }
 
