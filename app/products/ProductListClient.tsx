@@ -1467,7 +1467,7 @@ const SponsoredProductCard = memo(function SponsoredProductCard({
     placementId: "products-special-rail",
   });
   return (
-    <article ref={analytics.ref} className="group w-[82%] min-w-[82%] snap-start overflow-visible min-[430px]:w-[70%] min-[430px]:min-w-[70%] sm:w-[46%] sm:min-w-[46%] lg:w-[calc(25%-12px)] lg:min-w-[calc(25%-12px)]">
+    <article ref={analytics.setAnalyticsNode} className="group w-[82%] min-w-[82%] snap-start overflow-visible min-[430px]:w-[70%] min-[430px]:min-w-[70%] sm:w-[46%] sm:min-w-[46%] lg:w-[calc(25%-12px)] lg:min-w-[calc(25%-12px)]">
       <Link
         href={`/products/${product.slug}`}
         onClick={analytics.trackClick}
@@ -1602,7 +1602,7 @@ const TopProductPodiumCard = memo(function TopProductPodiumCard({
     : "h-[220px] sm:h-[235px] lg:h-[250px] xl:h-[270px]";
 
   return (
-    <article ref={analytics.ref} className={["group relative overflow-visible transition-transform duration-300 ease-out hover:-translate-y-1", podiumPosition].join(" ")}>
+    <article ref={analytics.setAnalyticsNode} className={["group relative overflow-visible transition-transform duration-300 ease-out hover:-translate-y-1", podiumPosition].join(" ")}>
       <Link
         href={`/products/${product.slug}`}
         onClick={analytics.trackClick}
@@ -1743,7 +1743,7 @@ const ProductCard = memo(function ProductCard({
   };
 
   return (
-    <article ref={analytics.ref} className="group flex h-full min-w-0 flex-col transform-gpu overflow-hidden rounded-[1.35rem] border border-violet-100 bg-white p-2.5 transition-all duration-300 ease-out [content-visibility:auto] [contain-intrinsic-size:430px] [contain:layout_paint_style] hover:-translate-y-[3px] hover:border-violet-200 hover:shadow-[0_18px_42px_rgba(109,40,217,0.10)] sm:rounded-[1.7rem] sm:p-3">
+    <article ref={analytics.setAnalyticsNode} className="group flex h-full min-w-0 flex-col transform-gpu overflow-hidden rounded-[1.35rem] border border-violet-100 bg-white p-2.5 transition-all duration-300 ease-out [content-visibility:auto] [contain-intrinsic-size:430px] [contain:layout_paint_style] hover:-translate-y-[3px] hover:border-violet-200 hover:shadow-[0_18px_42px_rgba(109,40,217,0.10)] sm:rounded-[1.7rem] sm:p-3">
       <Link
         href={`/products/${product.slug}`}
         onClick={analytics.trackClick}
