@@ -532,6 +532,23 @@ export default function ProductAnalyticsAdminClient() {
                 <span>موفق: {bulkState.updated.toLocaleString("fa-IR")} · درخواست تأیید دوم: {bulkState.approvalRequested.toLocaleString("fa-IR")} · خطا: {bulkState.failed.toLocaleString("fa-IR")}</span>
               </div>
               <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-200"><div className="h-full bg-violet-600" style={{ width: `${bulkState.total ? Math.round((bulkState.processed / bulkState.total) * 100) : 0}%` }} /></div>
+              {bulkState.results.length ? (
+                <details className="mt-3 rounded-xl border border-slate-200 bg-white p-2">
+                  <summary className="cursor-pointer text-[11px] font-black text-slate-600">
+                    نتیجه ردیف‌ها ({bulkState.results.length.toLocaleString("fa-IR")})
+                  </summary>
+                  <div className="mt-2 max-h-52 space-y-1 overflow-auto">
+                    {bulkState.results.slice(-100).map((result) => (
+                      <div key={`${result.id}-${result.status}`} className="flex items-start justify-between gap-3 rounded-lg bg-slate-50 px-2.5 py-2">
+                        <span dir="ltr" className="font-mono text-[10px] text-slate-500">{result.id}</span>
+                        <span className={`text-[10px] font-black ${result.status === "failed" ? "text-rose-600" : result.status === "approval_requested" ? "text-amber-600" : "text-emerald-600"}`}>
+                          {result.status === "failed" ? `خطا${result.message ? `: ${result.message}` : ""}` : result.status === "approval_requested" ? "درخواست تأیید دوم ثبت شد" : "اعمال شد"}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </details>
+              ) : null}
               {bulkState.failed > 0 && bulkState.status === "completed" ? <button type="button" disabled={bulkBusy} onClick={() => void retryBulkFailures()} className="mt-2 rounded-lg border border-rose-200 bg-white px-3 py-1.5 font-black text-rose-600">تلاش دوباره فقط برای خطاها</button> : null}
             </div>
           ) : null}
