@@ -32,15 +32,24 @@ function SponsoredCard({ item }: { item: Item }) {
       timer = window.setTimeout(() => {
         if (sent.current) return;
         sent.current = true;
+        const base = ensureAnalyticsSession();
         const event = createProductAnalyticsEvent({
           eventType: "impression_card_product",
           productId: item.product.id,
           productSlug: item.product.slug,
           exposureId: currentExposureId(),
           promotionOrderId: item.orderId,
-          context: ensureAnalyticsSession(),
+          context: {
+            ...base,
+            discoveryPlacement: "sponsored",
+            discoveryPath: window.location.pathname,
+            placementId: item.orderId,
+            discoveryAt: new Date().toISOString(),
+          },
         });
-        void sendProductAnalyticsEvent(event).catch(() => { sent.current = false; });
+        void sendProductAnalyticsEvent(event).catch(() => {
+          // The queued event is retried with the same eventId.
+        });
       }, 1000);
     }, { threshold: [0, 0.5, 1] });
     observer.observe(node);
@@ -52,13 +61,20 @@ function SponsoredCard({ item }: { item: Item }) {
 
   const onClick = () => {
     rememberProductDiscovery({ productId: item.product.id, productSlug: item.product.slug, placement: "sponsored", placementId: item.orderId });
+    const base = ensureAnalyticsSession();
     const event = createProductAnalyticsEvent({
       eventType: "click_card_product",
       productId: item.product.id,
       productSlug: item.product.slug,
       exposureId: currentExposureId(),
       promotionOrderId: item.orderId,
-      context: ensureAnalyticsSession(),
+      context: {
+        ...base,
+        discoveryPlacement: "sponsored",
+        discoveryPath: window.location.pathname,
+        placementId: item.orderId,
+        discoveryAt: new Date().toISOString(),
+      },
     });
     void sendProductAnalyticsEvent(event).catch(() => {});
   };
