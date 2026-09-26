@@ -1,0 +1,105 @@
+"use client";
+
+import { useCallback, useEffect, useRef } from "react";
+import type { DiscoveryPlacement } from "@/lib/product-analytics/contract";
+import {
+  createProductAnalyticsEvent,
+  ensureAnalyticsSession,
+  rememberProductDiscovery,
+  sendProductAnalyticsEvent,
+} from "@/lib/product-analytics/browser";
+
+type ProductCardAnalyticsInput = {
+  productId?: string;
+  productSlug: string;
+  placement: DiscoveryPlacement;
+  placementId?: string;
+  promotionOrderId?: string;
+};
+
+export function useProductCardAnalytics(input: ProductCardAnalyticsInput) {
+  const ref = useRef<HTMLElement | null>(null);
+  const exposureId = useRef<string | null>(null);
+  const impressionSent = useRef(false);
+
+  const currentExposureId = useCallback(() => {
+    if (!exposureId.current) exposureId.current = crypto.randomUUID();
+    return exposureId.current;
+  }, []);
+
+  useEffect(() => {
+    const node = ref.current;
+    if (!node || typeof IntersectionObserver === "undefined") return;
+
+    let timer: number | undefined;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries.some(
+          (entry) => entry.isIntersecting && entry.intersectionRatio >= 0.5,
+        );
+        if (!visible) {
+          if (timer) window.clearTimeout(timer);
+          timer = undefined;
+          return;
+        }
+        if (impressionSent.current || timer) return;
+
+        timer = window.setTimeout(() => {
+          timer = undefined;
+          if (impressionSent.current) return;
+          impressionSent.current = true;
+          const event = createProductAnalyticsEvent({
+            eventType: "impression_card_product",
+            productId: input.productId,
+            productSlug: input.productSlug,
+            exposureId: currentExposureId(),
+            promotionOrderId: input.promotionOrderId,
+            context: ensureAnalyticsSession(),
+          });
+          void sendProductAnalyticsEvent(event).catch(() => {
+            impressionSent.current = false;
+          });
+        }, 1000);
+      },
+      { threshold: [0, 0.5, 1] },
+    );
+
+    observer.observe(node);
+    return () => {
+      observer.disconnect();
+      if (timer) window.clearTimeout(timer);
+    };
+  }, [
+    currentExposureId,
+    input.productId,
+    input.productSlug,
+    input.promotionOrderId,
+  ]);
+
+  const trackClick = useCallback(() => {
+    rememberProductDiscovery({
+      productId: input.productId,
+      productSlug: input.productSlug,
+      placement: input.placement,
+      placementId: input.placementId,
+    });
+    const event = createProductAnalyticsEvent({
+      eventType: "click_card_product",
+      productId: input.productId,
+      productSlug: input.productSlug,
+      exposureId: currentExposureId(),
+      promotionOrderId: input.promotionOrderId,
+      context: ensureAnalyticsSession(),
+    });
+    void sendProductAnalyticsEvent(event).catch(() => {});
+  }, [
+    currentExposureId,
+    input.placement,
+    input.placementId,
+    input.productId,
+    input.productSlug,
+    input.promotionOrderId,
+  ]);
+
+  return { ref, trackClick };
+}
