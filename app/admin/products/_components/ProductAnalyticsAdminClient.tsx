@@ -51,7 +51,7 @@ export default function ProductAnalyticsAdminClient() {
     return ()=>clearTimeout(t);
   },[query,pathname,router,sp]);
 
-  const setParam=(key:string,value:string)=>{const p=new URLSearchParams(sp.toString()); if(value)p.set(key,value);else p.delete(key); p.set("page","1"); router.replace(`${pathname}?${p.toString()}`,{scroll:false});};
+  const setParam=(key:string,value:string)=>{const p=new URLSearchParams(sp.toString()); if(value)p.set(key,value);else p.delete(key); if(key!=="page") p.set("page","1"); router.replace(`${pathname}?${p.toString()}`,{scroll:false});};
   const page=Number(sp.get("page")||1), pageSize=Number(sp.get("pageSize")||25), pages=Math.max(1,Math.ceil((data?.totalFiltered||0)/pageSize));
 
   return <main dir="rtl" className="p-4 sm:p-6 lg:p-8">
@@ -61,9 +61,10 @@ export default function ProductAnalyticsAdminClient() {
         <div className="flex gap-2"><Link href="/admin/products/new" className="rounded-xl bg-violet-600 px-4 py-2.5 text-sm font-black text-white no-underline">افزودن محصول</Link></div>
       </div>
 
-      <section className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 md:grid-cols-2 xl:grid-cols-5">
+      <section className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 md:grid-cols-2 xl:grid-cols-6">
         <input value={query} onChange={e=>setQuery(e.target.value)} placeholder="جست‌وجو نام، slug یا ID" className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-violet-400 xl:col-span-2" />
         <select value={sp.get("status")||""} onChange={e=>setParam("status",e.target.value)} className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm"><option value="">همه وضعیت‌ها</option>{Object.entries(statusLabel).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select>
+        <input value={sp.get("category")||""} onChange={e=>setParam("category",e.target.value)} placeholder="دسته‌بندی" className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm" />
         <select value={sp.get("sort")||"updatedAt"} onChange={e=>setParam("sort",e.target.value)} className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm"><option value="updatedAt">آخرین ویرایش</option><option value="views">بازدید بازه</option><option value="outbound">کلیک خروجی</option><option value="followers">دنبال‌کننده فعال</option><option value="growth">رشد/افت</option><option value="title">نام محصول</option></select>
         <select value={String(pageSize)} onChange={e=>setParam("pageSize",e.target.value)} className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm">{[25,50,100].map(v=><option key={v} value={v}>{v.toLocaleString("fa-IR")} ردیف</option>)}</select>
       </section>

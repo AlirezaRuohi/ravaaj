@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const session = await getAdminSession();
   if (!session) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
-  if (!hasPermission(session, ["view.analytics.products", "products.view"])) return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
+  if (!hasPermission(session, "view.analytics.products") || !hasPermission(session, "products.view")) return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
   try {
     const range = parseAnalyticsRange(new URL(request.url).searchParams);
     const data = await getProductAnalyticsSummary((await params).id, range);

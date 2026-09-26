@@ -2005,6 +2005,7 @@ function ShareCard({ product }: { product: ProductDetail }) {
   const telegramUrl = `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(product.name)}`;
 
   const handleCopy = async () => {
+    recordProductBrowserEvent(product, "intent_share_product", "share");
     try {
       await navigator.clipboard.writeText(url);
       recordProductBrowserEvent(product, "success_copy_share_product", "share");
@@ -2092,6 +2093,7 @@ function ShareCard({ product }: { product: ProductDetail }) {
             target="_blank"
             rel="noreferrer"
             aria-label="اشتراک‌گذاری در تلگرام"
+            onClick={() => recordProductBrowserEvent(product, "intent_share_product", "share")}
             className="group/telegram grid h-11 w-11 cursor-pointer place-items-center rounded-2xl bg-sky-50 text-sky-600 transition-all duration-300 hover:-translate-y-0.5 hover:bg-sky-100 hover:text-sky-700 hover:shadow-[0_12px_26px_rgba(2,132,199,0.12)] focus:outline-none focus:ring-4 focus:ring-sky-100"
           >
             <Send className="h-4 w-4 transition-transform duration-300 group-hover/telegram:-translate-y-0.5" />

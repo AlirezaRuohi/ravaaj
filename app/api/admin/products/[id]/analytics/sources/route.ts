@@ -10,9 +10,14 @@ export const dynamic = "force-dynamic";
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const session = await getAdminSession();
   if (!session) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
-  if (!hasPermission(session, ["view.analytics.products", "products.view"])) return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
+  if (!hasPermission(session, "view.analytics.products") || !hasPermission(session, "products.view")) return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
   const url = new URL(request.url);
-  const range = parseAnalyticsRange(url.searchParams);
+  let range;
+  try {
+    range = parseAnalyticsRange(url.searchParams);
+  } catch (error) {
+    return NextResponse.json({ error: error instanceof Error ? error.message : "INVALID_RANGE" }, { status: 400 });
+  }
   const page = Math.max(1, Number(url.searchParams.get("page") || 1));
   const pageSize = Math.min(100, Math.max(10, Number(url.searchParams.get("pageSize") || 25)));
   const offset = (page - 1) * pageSize;

@@ -11,8 +11,10 @@ function isSameSiteOrigin(request: Request) {
   const origin = request.headers.get("origin");
   if (!origin) return true;
   try {
+    const requestHost = new URL(request.url).host;
+    const originHost = new URL(origin).host;
     const expected = new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir");
-    return new URL(origin).host === expected.host || new URL(origin).host.endsWith(".vercel.app");
+    return originHost === requestHost || originHost === expected.host || originHost.endsWith(".vercel.app");
   } catch {
     return false;
   }
@@ -75,8 +77,9 @@ export async function POST(request: Request) {
     : null;
 
   try {
-    await prisma.productAnalyticsEvent.create({
-      data: {
+    await prisma.$transaction(async (tx) => {
+      await tx.productAnalyticsEvent.create({
+        data: {
         eventId: body.eventId,
         schemaVersion: body.schemaVersion,
         productId: product.id,
@@ -104,8 +107,15 @@ export async function POST(request: Request) {
         targetKind: body.targetKind ?? null,
         attributionMethod: "session_entry_plus_explicit_discovery",
         attributionVersion: 1,
-        qualityStatus: "accepted",
-      },
+          qualityStatus: "accepted",
+        },
+      });
+      if (validPromotion?.id && body.eventType === "impression_card_product") {
+        await tx.promotionOrder.update({ where: { id: validPromotion.id }, data: { impressions: { increment: 1 } } });
+      }
+      if (validPromotion?.id && body.eventType === "click_card_product") {
+        await tx.promotionOrder.update({ where: { id: validPromotion.id }, data: { clicks: { increment: 1 } } });
+      }
     });
   } catch (error) {
     if (typeof error === "object" && error && "code" in error && String((error as { code?: unknown }).code) === "P2002") {
