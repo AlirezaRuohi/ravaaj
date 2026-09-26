@@ -64,7 +64,7 @@ function SponsoredCard({ item }: { item: Item }) {
   };
 
   return (
-    <Link ref={ref} href={`/products/${item.product.slug}`} onClick={onClick} className="group rounded-[24px] border border-amber-100 bg-white p-3 no-underline shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+    <Link ref={ref} href={`/products/${item.product.slug}`} onClick={onClick} data-product-id={item.product.id} data-product-placement="sponsored" data-product-placement-id={item.orderId} className="group rounded-[24px] border border-amber-100 bg-white p-3 no-underline shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
       <div className="relative aspect-[16/10] overflow-hidden rounded-[18px] bg-slate-50">
         {item.product.coverImage ? <RuntimeImage src={item.product.coverImage} alt={item.product.title} className="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" /> : <div className="grid h-full place-items-center"><Package className="h-8 w-8 text-violet-300" /></div>}
         <span className="absolute right-2 top-2 rounded-full bg-white/95 px-2 py-1 text-[9px] font-black text-amber-700 shadow">ویژه</span>
