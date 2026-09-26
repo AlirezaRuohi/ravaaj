@@ -101,7 +101,15 @@ export async function listProductAnalytics(input: {
       const current = Number(row.validViews);
       const previous = Number(row.previousViews);
       return {
-        ...row,
+        id: row.id,
+        slug: row.slug,
+        title: row.title,
+        coverImage: row.coverImage,
+        category: row.category,
+        status: row.status,
+        publishedAt: row.publishedAt,
+        updatedAt: row.updatedAt,
+        ownerName: row.ownerName,
         validViews: current,
         uniqueVisitors: Number(row.uniqueVisitors),
         sessions: Number(row.sessions),

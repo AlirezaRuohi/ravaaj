@@ -10,8 +10,12 @@ type Item = { orderId: string; product: { id: string; slug: string; title: strin
 
 function SponsoredCard({ item }: { item: Item }) {
   const ref = useRef<HTMLAnchorElement | null>(null);
-  const exposureId = useRef(crypto.randomUUID());
+  const exposureId = useRef<string | null>(null);
   const sent = useRef(false);
+  const currentExposureId = () => {
+    if (!exposureId.current) exposureId.current = crypto.randomUUID();
+    return exposureId.current;
+  };
 
   useEffect(() => {
     const node = ref.current;
@@ -32,7 +36,7 @@ function SponsoredCard({ item }: { item: Item }) {
           eventType: "impression_card_product",
           productId: item.product.id,
           productSlug: item.product.slug,
-          exposureId: exposureId.current,
+          exposureId: currentExposureId(),
           promotionOrderId: item.orderId,
           context: ensureAnalyticsSession(),
         });
@@ -52,7 +56,7 @@ function SponsoredCard({ item }: { item: Item }) {
       eventType: "click_card_product",
       productId: item.product.id,
       productSlug: item.product.slug,
-      exposureId: exposureId.current,
+      exposureId: currentExposureId(),
       promotionOrderId: item.orderId,
       context: ensureAnalyticsSession(),
     });
