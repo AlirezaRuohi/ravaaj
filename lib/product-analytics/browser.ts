@@ -11,6 +11,7 @@ const ANON_KEY = "rawag.analytics.anonymous.v1";
 const SESSION_KEY = "rawag.analytics.session.v1";
 const DISCOVERY_KEY = "rawag.analytics.discovery.v2";
 const PENDING_EVENTS_KEY = "rawag.analytics.pending-events.v1";
+const CURRENT_PRODUCT_CONTEXT_KEY = "rawag.analytics.current-product.v1";
 const SESSION_IDLE_MS = 30 * 60 * 1000;
 const DISCOVERY_TTL_MS = 10 * 60 * 1000;
 const MAX_VALUE = 160;
@@ -244,6 +245,64 @@ export function inferDiscoveryPlacement(pathname: string, search = ""): Discover
   return "unknown";
 }
 
+type CurrentProductContext = {
+  productId: string | null;
+  productSlug: string | null;
+  sessionId: string;
+  discoveryPlacement: DiscoveryPlacement | null;
+  discoveryPath: string | null;
+  placementId: string | null;
+  discoveryAt: string | null;
+  expiresAt: number;
+};
+
+function rememberCurrentProductContext(
+  input: { productId?: string; productSlug?: string },
+  context: ProductAnalyticsContext,
+) {
+  const value: CurrentProductContext = {
+    productId: clean(input.productId ?? null, 120),
+    productSlug: clean(input.productSlug ?? null, 180),
+    sessionId: context.sessionId,
+    discoveryPlacement: context.discoveryPlacement ?? null,
+    discoveryPath: context.discoveryPath ?? null,
+    placementId: context.placementId ?? null,
+    discoveryAt: context.discoveryAt ?? null,
+    expiresAt: Date.now() + SESSION_IDLE_MS,
+  };
+  try {
+    localStorage.setItem(CURRENT_PRODUCT_CONTEXT_KEY, JSON.stringify(value));
+  } catch {}
+}
+
+function readCurrentProductContext(
+  context: ProductAnalyticsContext,
+  productId?: string,
+  productSlug?: string,
+) {
+  if (!productId && !productSlug) return null;
+  try {
+    const raw = localStorage.getItem(CURRENT_PRODUCT_CONTEXT_KEY);
+    if (!raw) return null;
+    const value = JSON.parse(raw) as Partial<CurrentProductContext>;
+    if (
+      typeof value.sessionId !== "string" ||
+      value.sessionId !== context.sessionId ||
+      typeof value.expiresAt !== "number" ||
+      value.expiresAt < Date.now()
+    ) {
+      localStorage.removeItem(CURRENT_PRODUCT_CONTEXT_KEY);
+      return null;
+    }
+    const idMatches = Boolean(productId && value.productId === productId);
+    const slugMatches = Boolean(productSlug && value.productSlug === productSlug);
+    if (!idMatches && !slugMatches) return null;
+    return value;
+  } catch {
+    return null;
+  }
+}
+
 export function createProductAnalyticsEvent(input: {
   eventType: ProductAnalyticsEventType;
   productId?: string;
@@ -259,7 +318,23 @@ export function createProductAnalyticsEvent(input: {
     input.eventType === "view_product"
       ? consumeDiscovery(input.productId, input.productSlug)
       : null;
-  const context = discovery ? { ...base, ...discovery } : base;
+  const context: ProductAnalyticsContext =
+    input.eventType === "view_product"
+      ? discovery
+        ? { ...base, ...discovery }
+        : {
+            ...base,
+            discoveryPlacement: "direct",
+            discoveryPath: pathOnly(window.location.href),
+            placementId: null,
+            discoveryAt: new Date().toISOString(),
+          }
+      : base;
+
+  if (input.eventType === "view_product") {
+    rememberCurrentProductContext(input, context);
+  }
+
   return {
     eventId: crypto.randomUUID(),
     schemaVersion: 1,
@@ -275,13 +350,23 @@ export function createProductAnalyticsEvent(input: {
   };
 }
 
-export function readProductAnalyticsContext() {
+export function readProductAnalyticsContext(input?: {
+  productId?: string;
+  productSlug?: string;
+}) {
   const context = ensureAnalyticsSession();
+  const currentProduct = readCurrentProductContext(
+    context,
+    input?.productId,
+    input?.productSlug,
+  );
   return {
     sessionId: context.sessionId,
     anonymousId: context.anonymousId,
     acquisitionChannel: context.acquisitionChannel,
-    discoveryPlacement: context.discoveryPlacement ?? null,
+    discoveryPlacement:
+      currentProduct?.discoveryPlacement ??
+      (input?.productId || input?.productSlug ? "direct" : null),
   };
 }
 
