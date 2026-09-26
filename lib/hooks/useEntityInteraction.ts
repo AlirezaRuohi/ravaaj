@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { readProductAnalyticsContext } from "@/lib/product-analytics/browser";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 
@@ -29,9 +29,14 @@ export function useEntityInteraction(entityType: EntityType, slug: string, init?
   const [pending, setPending] = useState<InteractionType | "">("");
   const [needLogin, setNeedLogin] = useState(false);
   const [loggedIn, setLoggedIn] = useState(init?.loggedIn ?? false);
+  const latestRequestByType = useRef<Partial<Record<InteractionType, string>>>({});
 
   const toggle = useCallback(
     async (type: InteractionType) => {
+      if (pending === type) return;
+      const requestId = crypto.randomUUID();
+      const desiredState = !state[type];
+      latestRequestByType.current[type] = requestId;
       setPending(type);
       setNeedLogin(false);
       try {
@@ -43,8 +48,8 @@ export function useEntityInteraction(entityType: EntityType, slug: string, init?
             entityType,
             slug,
             type,
-            desiredState: !state[type],
-            requestId: crypto.randomUUID(),
+            desiredState,
+            requestId,
             analyticsContext: readProductAnalyticsContext(),
           }),
         });
@@ -58,18 +63,20 @@ export function useEntityInteraction(entityType: EntityType, slug: string, init?
           return;
         }
         const data = await res.json();
-        if (res.ok) {
-          setState((s) => ({ ...s, [type]: data.active }));
-          if (data.counts) {
-            setCounts(data.counts);
-            setCountsReady(true);
-          }
+        if (!res.ok || latestRequestByType.current[type] !== requestId) return;
+
+        setState((s) => ({ ...s, [type]: Boolean(data.active) }));
+        if (data.counts) {
+          setCounts(data.counts);
+          setCountsReady(true);
         }
       } finally {
-        setPending("");
+        if (latestRequestByType.current[type] === requestId) {
+          setPending("");
+        }
       }
     },
-    [entityType, slug, state],
+    [entityType, pending, slug, state],
   );
 
   useEffect(() => {
