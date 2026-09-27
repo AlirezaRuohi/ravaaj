@@ -1,6 +1,7 @@
 import { Prisma, ReviewStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { calculateGrowth } from "./metrics";
+import { getProductAnalyticsCollectionSignals } from "./health";
 import {
   addCalendarDays,
   localDateString,
@@ -13,9 +14,15 @@ export { parseProductAnalyticsRange as parseAnalyticsRange } from "./time";
 
 const allowedStatuses = new Set(Object.values(ReviewStatus));
 
-export function coverageStatus(dataStartAt: Date | null, range: ProductAnalyticsRange) {
-  if (!dataStartAt) return "no_data";
-  if (dataStartAt > range.from) return "partial";
+export type ProductAnalyticsCoverageState = "complete" | "partial" | "no_data";
+
+export function coverageStatus(
+  dataStartAt: Date | null,
+  from: Date,
+  to: Date,
+): ProductAnalyticsCoverageState {
+  if (!dataStartAt || dataStartAt >= to) return "no_data";
+  if (dataStartAt > from) return "partial";
   return "complete";
 }
 
@@ -56,24 +63,38 @@ type SummaryRow = {
   outboundClicks: bigint;
 };
 
-async function analyticsMetadata(range: ProductAnalyticsRange) {
-  const [dataStart, lastEvent, lastAggregate] = await Promise.all([
+async function analyticsMetadata(range: ProductAnalyticsRange, now = new Date()) {
+  const [dataStart, collectionSignals] = await Promise.all([
     prisma.productAnalyticsEvent.findFirst({
       orderBy: { occurredAt: "asc" },
       select: { occurredAt: true },
     }),
-    prisma.productAnalyticsEvent.findFirst({
-      orderBy: { receivedAt: "desc" },
-      select: { receivedAt: true },
-    }),
-    prisma.productAnalyticsDaily.findFirst({
-      orderBy: { lastAggregatedAt: "desc" },
-      select: { lastAggregatedAt: true },
-    }),
+    getProductAnalyticsCollectionSignals(now),
   ]);
 
+  const coverageStartAt = dataStart?.occurredAt ?? null;
+  const coverage = coverageStatus(coverageStartAt, range.from, range.to);
+  const comparisonCoverage = coverageStatus(
+    coverageStartAt,
+    range.previousFrom,
+    range.previousTo,
+  );
+  const qualityReasons: string[] = [];
+  if (coverage === "partial") qualityReasons.push("current_range_partial");
+  if (coverage === "no_data") qualityReasons.push("current_range_uncovered");
+  if (comparisonCoverage === "partial") qualityReasons.push("comparison_range_partial");
+  if (comparisonCoverage === "no_data") qualityReasons.push("comparison_range_uncovered");
+  if (collectionSignals.health.state === "degraded") qualityReasons.push("ingestion_errors");
+
+  const lastAggregatedAt = collectionSignals.lastAggregatedAt
+    ? new Date(collectionSignals.lastAggregatedAt)
+    : null;
+  const aggregationLagMinutes = lastAggregatedAt
+    ? Math.max(0, Math.floor((now.getTime() - lastAggregatedAt.getTime()) / 60000))
+    : null;
+
   return {
-    coverageStartAt: dataStart?.occurredAt ?? null,
+    coverageStartAt,
     metadata: {
       timezone: range.timezone,
       range: { from: range.from.toISOString(), to: range.to.toISOString() },
@@ -81,10 +102,22 @@ async function analyticsMetadata(range: ProductAnalyticsRange) {
         from: range.previousFrom.toISOString(),
         to: range.previousTo.toISOString(),
       },
-      dataStartAt: dataStart?.occurredAt.toISOString() ?? null,
-      lastEventReceivedAt: lastEvent?.receivedAt.toISOString() ?? null,
-      lastAggregatedAt: lastAggregate?.lastAggregatedAt.toISOString() ?? null,
-      coverage: coverageStatus(dataStart?.occurredAt ?? null, range),
+      dataStartAt: coverageStartAt?.toISOString() ?? null,
+      lastEventReceivedAt: collectionSignals.lastEventReceivedAt,
+      lastAggregatedAt: collectionSignals.lastAggregatedAt,
+      aggregationLagMinutes,
+      coverage,
+      comparisonCoverage,
+      dataQuality: {
+        state:
+          coverage === "no_data"
+            ? "no_data"
+            : qualityReasons.length > 0
+              ? "incomplete"
+              : "complete",
+        reasons: qualityReasons,
+      },
+      collectionHealth: collectionSignals.health,
     },
   };
 }
@@ -118,7 +151,10 @@ export async function listProductAnalytics(input: {
     .toLowerCase();
   const allowedSources = new Set(["search", "social", "referral", "campaign", "direct_or_unknown"]);
   const source = allowedSources.has(input.source || "") ? input.source! : "";
-  const coverageFilter = input.coverageFilter === "insufficient" ? "insufficient" : "";
+  const allowedCoverageFilters = new Set(["insufficient", "partial", "no_data"]);
+  const coverageFilter = allowedCoverageFilters.has(input.coverageFilter || "")
+    ? input.coverageFilter!
+    : "";
   const publishedFromRaw = (input.publishedFrom || "").trim();
   const publishedToRaw = (input.publishedTo || "").trim();
   const publishedFrom = publishedFromRaw
@@ -153,6 +189,8 @@ export async function listProductAnalytics(input: {
     input.sort === "growth"
       ? Prisma.sql`
           CASE
+            WHEN p."publishedAt" >= ${input.range.from} AND p."publishedAt" < ${input.range.to} THEN NULL
+            WHEN p."publishedAt" > ${input.range.previousFrom} AND p."publishedAt" < ${input.range.from} THEN NULL
             WHEN COALESCE(pm."previousViews",0) = 0 THEN NULL
             WHEN (
               SELECT MIN(growth_coverage."occurredAt")
@@ -207,20 +245,59 @@ export async function listProductAnalytics(input: {
       AND (
         ${coverageFilter} = ''
         OR (
-          SELECT MIN(coverage_event."occurredAt")
-          FROM "product_analytics_events" coverage_event
-          WHERE coverage_event."qualityStatus" = 'accepted'
-        ) IS NULL
+          ${coverageFilter} = 'insufficient'
+          AND (
+            (
+              SELECT MIN(coverage_event."occurredAt")
+              FROM "product_analytics_events" coverage_event
+              WHERE coverage_event."qualityStatus" = 'accepted'
+            ) IS NULL
+            OR (
+              SELECT MIN(coverage_event."occurredAt")
+              FROM "product_analytics_events" coverage_event
+              WHERE coverage_event."qualityStatus" = 'accepted'
+            ) > ${input.range.previousFrom}
+            OR (
+              p."publishedAt" > ${input.range.previousFrom}
+              AND p."publishedAt" < ${input.range.from}
+            )
+          )
+        )
         OR (
-          SELECT MIN(coverage_event."occurredAt")
-          FROM "product_analytics_events" coverage_event
-          WHERE coverage_event."qualityStatus" = 'accepted'
-        ) > ${input.range.previousFrom}
+          ${coverageFilter} = 'partial'
+          AND (
+            SELECT MIN(coverage_event."occurredAt")
+            FROM "product_analytics_events" coverage_event
+            WHERE coverage_event."qualityStatus" = 'accepted'
+          ) > ${input.range.from}
+          AND (
+            SELECT MIN(coverage_event."occurredAt")
+            FROM "product_analytics_events" coverage_event
+            WHERE coverage_event."qualityStatus" = 'accepted'
+          ) < ${input.range.to}
+        )
+        OR (
+          ${coverageFilter} = 'no_data'
+          AND (
+            (
+              SELECT MIN(coverage_event."occurredAt")
+              FROM "product_analytics_events" coverage_event
+              WHERE coverage_event."qualityStatus" = 'accepted'
+            ) IS NULL
+            OR (
+              SELECT MIN(coverage_event."occurredAt")
+              FROM "product_analytics_events" coverage_event
+              WHERE coverage_event."qualityStatus" = 'accepted'
+            ) >= ${input.range.to}
+          )
+        )
       )
   `;
 
   const comparisonCoverage = Prisma.sql`
     AND COALESCE(pm."previousViews",0) > 0
+    AND (p."publishedAt" IS NULL OR p."publishedAt" <= ${input.range.previousFrom})
+    AND (p."publishedAt" IS NULL OR p."publishedAt" <= ${input.range.previousFrom})
     AND (
       SELECT MIN(metric_coverage."occurredAt")
       FROM "product_analytics_events" metric_coverage
@@ -523,7 +600,10 @@ export async function resolveProductAnalyticsSelectionIds(input: {
   const owner = (input.owner || "").trim().slice(0, 120);
   const allowedSources = new Set(["search", "social", "referral", "campaign", "direct_or_unknown"]);
   const source = allowedSources.has(input.source || "") ? input.source! : "";
-  const coverageFilter = input.coverageFilter === "insufficient" ? "insufficient" : "";
+  const allowedCoverageFilters = new Set(["insufficient", "partial", "no_data"]);
+  const coverageFilter = allowedCoverageFilters.has(input.coverageFilter || "")
+    ? input.coverageFilter!
+    : "";
   const publishedFromRaw = (input.publishedFrom || "").trim();
   const publishedToRaw = (input.publishedTo || "").trim();
   const publishedFrom = publishedFromRaw
@@ -626,15 +706,52 @@ export async function resolveProductAnalyticsSelectionIds(input: {
       AND (
         ${coverageFilter} = ''
         OR (
-          SELECT MIN(coverage_event."occurredAt")
-          FROM "product_analytics_events" coverage_event
-          WHERE coverage_event."qualityStatus" = 'accepted'
-        ) IS NULL
+          ${coverageFilter} = 'insufficient'
+          AND (
+            (
+              SELECT MIN(coverage_event."occurredAt")
+              FROM "product_analytics_events" coverage_event
+              WHERE coverage_event."qualityStatus" = 'accepted'
+            ) IS NULL
+            OR (
+              SELECT MIN(coverage_event."occurredAt")
+              FROM "product_analytics_events" coverage_event
+              WHERE coverage_event."qualityStatus" = 'accepted'
+            ) > ${input.range.previousFrom}
+            OR (
+              p."publishedAt" > ${input.range.previousFrom}
+              AND p."publishedAt" < ${input.range.from}
+            )
+          )
+        )
         OR (
-          SELECT MIN(coverage_event."occurredAt")
-          FROM "product_analytics_events" coverage_event
-          WHERE coverage_event."qualityStatus" = 'accepted'
-        ) > ${input.range.previousFrom}
+          ${coverageFilter} = 'partial'
+          AND (
+            SELECT MIN(coverage_event."occurredAt")
+            FROM "product_analytics_events" coverage_event
+            WHERE coverage_event."qualityStatus" = 'accepted'
+          ) > ${input.range.from}
+          AND (
+            SELECT MIN(coverage_event."occurredAt")
+            FROM "product_analytics_events" coverage_event
+            WHERE coverage_event."qualityStatus" = 'accepted'
+          ) < ${input.range.to}
+        )
+        OR (
+          ${coverageFilter} = 'no_data'
+          AND (
+            (
+              SELECT MIN(coverage_event."occurredAt")
+              FROM "product_analytics_events" coverage_event
+              WHERE coverage_event."qualityStatus" = 'accepted'
+            ) IS NULL
+            OR (
+              SELECT MIN(coverage_event."occurredAt")
+              FROM "product_analytics_events" coverage_event
+              WHERE coverage_event."qualityStatus" = 'accepted'
+            ) >= ${input.range.to}
+          )
+        )
       )
       ${metricWhere}
     ORDER BY p."id" ASC

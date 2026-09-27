@@ -55,10 +55,19 @@ type Payload = {
     timezone: string;
     range: { from: string; to: string };
     comparisonRange: { from: string; to: string };
-    coverage: string;
+    coverage: "complete" | "partial" | "no_data";
+    comparisonCoverage: "complete" | "partial" | "no_data";
     dataStartAt: string | null;
     lastEventReceivedAt: string | null;
     lastAggregatedAt: string | null;
+    aggregationLagMinutes: number | null;
+    dataQuality: { state: "complete" | "incomplete" | "no_data"; reasons: string[] };
+    collectionHealth: {
+      state: "healthy" | "degraded" | "unknown";
+      reason: string;
+      errorCount: number;
+      observedCount: number;
+    };
   };
   capabilities: {
     bulkApprove: boolean;
@@ -148,6 +157,24 @@ function growthLabel(growth: Growth) {
 
 function formatRate(value: number | null) {
   return value == null ? "—" : `${(value * 100).toLocaleString("fa-IR", { maximumFractionDigits: 1 })}٪`;
+}
+
+function coverageLabel(value: "complete" | "partial" | "no_data") {
+  if (value === "complete") return "کامل";
+  if (value === "partial") return "داده ناقص";
+  return "فاقد پوشش";
+}
+
+function qualityLabel(value: "complete" | "incomplete" | "no_data") {
+  if (value === "complete") return "کامل";
+  if (value === "incomplete") return "داده ناقص";
+  return "فاقد داده";
+}
+
+function healthLabel(value: "healthy" | "degraded" | "unknown") {
+  if (value === "healthy") return "سالم";
+  if (value === "degraded") return "اختلال ثبت‌شده";
+  return "نامشخص";
 }
 
 function dominantSourceLabel(value: string | null) {
@@ -557,16 +584,30 @@ export default function ProductAnalyticsAdminClient() {
         ) : null}
 
         {data?.metadata ? (
-          <div className="flex flex-wrap gap-2 text-xs font-bold text-slate-500">
-            <span className="rounded-full bg-slate-100 px-3 py-1.5">
-              پوشش: {data.metadata.coverage === "complete" ? "کامل" : data.metadata.coverage === "partial" ? "ناقص" : "هنوز داده‌ای نیست"}
-            </span>
-            <span className="rounded-full bg-slate-100 px-3 py-1.5">بازه: {formatDate(data.metadata.range.from)} تا {formatDate(data.metadata.range.to)}</span>
-            <span className="rounded-full bg-slate-100 px-3 py-1.5">مقایسه: {formatDate(data.metadata.comparisonRange.from)} تا {formatDate(data.metadata.comparisonRange.to)}</span>
-            <span className="rounded-full bg-slate-100 px-3 py-1.5">منطقه زمانی: {data.metadata.timezone}</span>
-            {data.metadata.dataStartAt ? <span className="rounded-full bg-slate-100 px-3 py-1.5">شروع داده معتبر: {formatDate(data.metadata.dataStartAt)}</span> : null}
-            {data.metadata.lastEventReceivedAt ? <span className="rounded-full bg-slate-100 px-3 py-1.5">آخرین رویداد: {formatDate(data.metadata.lastEventReceivedAt)}</span> : null}
-            {data.metadata.lastAggregatedAt ? <span className="rounded-full bg-slate-100 px-3 py-1.5">آخرین تجمیع: {formatDate(data.metadata.lastAggregatedAt)}</span> : null}
+          <div className="space-y-2">
+            <div className="flex flex-wrap gap-2 text-xs font-bold text-slate-500">
+              <span className="rounded-full bg-slate-100 px-3 py-1.5">کیفیت داده: {qualityLabel(data.metadata.dataQuality.state)}</span>
+              <span className="rounded-full bg-slate-100 px-3 py-1.5">پوشش بازه: {coverageLabel(data.metadata.coverage)}</span>
+              <span className="rounded-full bg-slate-100 px-3 py-1.5">پوشش مقایسه: {coverageLabel(data.metadata.comparisonCoverage)}</span>
+              <span className="rounded-full bg-slate-100 px-3 py-1.5">سلامت ثبت: {healthLabel(data.metadata.collectionHealth.state)}</span>
+              <span className="rounded-full bg-slate-100 px-3 py-1.5">بازه: {formatDate(data.metadata.range.from)} تا {formatDate(data.metadata.range.to)}</span>
+              <span className="rounded-full bg-slate-100 px-3 py-1.5">مقایسه: {formatDate(data.metadata.comparisonRange.from)} تا {formatDate(data.metadata.comparisonRange.to)}</span>
+              <span className="rounded-full bg-slate-100 px-3 py-1.5">منطقه زمانی: {data.metadata.timezone}</span>
+              {data.metadata.dataStartAt ? <span className="rounded-full bg-slate-100 px-3 py-1.5">شروع داده معتبر: {formatDate(data.metadata.dataStartAt)}</span> : null}
+              {data.metadata.lastEventReceivedAt ? <span className="rounded-full bg-slate-100 px-3 py-1.5">آخرین رویداد: {formatDate(data.metadata.lastEventReceivedAt)}</span> : null}
+              {data.metadata.lastAggregatedAt ? <span className="rounded-full bg-slate-100 px-3 py-1.5">آخرین تجمیع: {formatDate(data.metadata.lastAggregatedAt)}</span> : null}
+              {data.metadata.aggregationLagMinutes != null ? <span className="rounded-full bg-slate-100 px-3 py-1.5">فاصله از آخرین تجمیع: {data.metadata.aggregationLagMinutes.toLocaleString("fa-IR")} دقیقه</span> : null}
+            </div>
+            {data.metadata.dataQuality.state === "incomplete" ? (
+              <div role="status" className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-bold leading-6 text-amber-800">
+                داده ناقص است؛ درصد رشد فقط برای ردیف‌هایی نمایش داده می‌شود که بازه قبلی واقعاً قابل مقایسه باشد. صفر برای بخش‌های قبل از شروع جمع‌آوری ساخته نمی‌شود.
+              </div>
+            ) : null}
+            {data.metadata.collectionHealth.state === "degraded" ? (
+              <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-bold text-rose-700">
+                در ۲۴ ساعت اخیر خطای ingestion ثبت شده است ({data.metadata.collectionHealth.errorCount.toLocaleString("fa-IR")} مورد). نبود رویداد به‌تنهایی به‌عنوان قطعی تفسیر نمی‌شود.
+              </div>
+            ) : null}
           </div>
         ) : null}
 
@@ -610,6 +651,8 @@ export default function ProductAnalyticsAdminClient() {
             <select value={sp.get("coverage") || ""} onChange={(event) => setParam("coverage", event.target.value)} className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm">
               <option value="">همه وضعیت‌های پوشش</option>
               <option value="insufficient">پوشش ناکافی برای مقایسه</option>
+              <option value="partial">داده ناقص در بازه فعلی</option>
+              <option value="no_data">فاقد پوشش در بازه فعلی</option>
             </select>
             <select value={sp.get("sort") || "updatedAt"} onChange={(event) => setParam("sort", event.target.value)} className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm">
               <option value="updatedAt">آخرین ویرایش</option>
@@ -633,7 +676,7 @@ export default function ProductAnalyticsAdminClient() {
               {[25, 50, 100].map((value) => <option key={value} value={value}>{value.toLocaleString("fa-IR")} ردیف</option>)}
             </select>
             <label className="grid gap-1 text-xs font-black text-slate-500">شروع بازه گزارش<input type="date" value={sp.get("from") || ""} onChange={(event) => setParam("from", event.target.value)} className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal text-slate-800" /></label>
-            <label className="grid gap-1 text-xs font-black text-slate-500">پایان بازه گزارش<input type="date" value={sp.get("to") || ""} onChange={(event) => setParam("to", event.target.value)} className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal text-slate-800" /></label>
+            <label className="grid gap-1 text-xs font-black text-slate-500">پایان بازه گزارش (غیرشامل)<input type="date" value={sp.get("to") || ""} onChange={(event) => setParam("to", event.target.value)} className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal text-slate-800" /></label>
             <label className="grid gap-1 text-xs font-black text-slate-500">انتشار از<input type="date" value={sp.get("publishedFrom") || ""} onChange={(event) => setParam("publishedFrom", event.target.value)} className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal text-slate-800" /></label>
             <label className="grid gap-1 text-xs font-black text-slate-500">انتشار تا<input type="date" value={sp.get("publishedTo") || ""} onChange={(event) => setParam("publishedTo", event.target.value)} className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal text-slate-800" /></label>
             <button type="button" onClick={clearFilters} className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-black text-slate-600 hover:bg-slate-50">پاک کردن فیلترها</button>

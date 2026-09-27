@@ -48,10 +48,19 @@ type SummaryPayload = {
     timezone: string;
     range: { from: string; to: string };
     comparisonRange: { from: string; to: string };
-    coverage: string;
+    coverage: "complete" | "partial" | "no_data";
+    comparisonCoverage: "complete" | "partial" | "no_data";
     dataStartAt: string | null;
     lastEventReceivedAt: string | null;
     lastAggregatedAt: string | null;
+    aggregationLagMinutes: number | null;
+    dataQuality: { state: "complete" | "incomplete" | "no_data"; reasons: string[] };
+    collectionHealth: {
+      state: "healthy" | "degraded" | "unknown";
+      reason: string;
+      errorCount: number;
+      observedCount: number;
+    };
   };
 };
 
@@ -152,6 +161,24 @@ function formatDateTime(value: string | null | undefined) {
 
 function formatDate(value: string) {
   return new Date(`${value}T12:00:00Z`).toLocaleDateString("fa-IR", { timeZone: "Asia/Tehran" });
+}
+
+function coverageLabel(value: "complete" | "partial" | "no_data") {
+  if (value === "complete") return "کامل";
+  if (value === "partial") return "داده ناقص";
+  return "فاقد پوشش";
+}
+
+function qualityLabel(value: "complete" | "incomplete" | "no_data") {
+  if (value === "complete") return "کامل";
+  if (value === "incomplete") return "داده ناقص";
+  return "فاقد داده";
+}
+
+function healthLabel(value: "healthy" | "degraded" | "unknown") {
+  if (value === "healthy") return "سالم";
+  if (value === "degraded") return "اختلال ثبت‌شده";
+  return "نامشخص";
 }
 
 function addOneDay(value: string) {
@@ -531,7 +558,7 @@ export default function ProductAnalyticsDetailClient({ id, returnTo }: { id: str
                 <input type="date" value={rangeFromDraft} onChange={(event) => setRangeFromDraft(event.target.value)} className="mt-1 block h-10 w-full rounded-xl border border-slate-200 px-3 font-bold" />
               </label>
               <label className="text-xs font-black text-slate-600">
-                تا تاریخ
+                تا تاریخ (شامل)
                 <input type="date" value={rangeToDraft} onChange={(event) => setRangeToDraft(event.target.value)} className="mt-1 block h-10 w-full rounded-xl border border-slate-200 px-3 font-bold" />
               </label>
             </div>
@@ -542,11 +569,25 @@ export default function ProductAnalyticsDetailClient({ id, returnTo }: { id: str
           </div>
 
           <div className="mt-4 grid gap-2 rounded-2xl bg-slate-50 p-3 text-[11px] font-bold text-slate-500 sm:grid-cols-2 xl:grid-cols-4">
-            <span>بازه: {formatDateTime(data.metadata.range.from)} تا {formatDateTime(data.metadata.range.to)}</span>
+            <span>بازه فعلی: {formatDateTime(data.metadata.range.from)} تا {formatDateTime(data.metadata.range.to)}</span>
+            <span>بازه مقایسه: {formatDateTime(data.metadata.comparisonRange.from)} تا {formatDateTime(data.metadata.comparisonRange.to)}</span>
             <span>منطقه زمانی: {data.metadata.timezone}</span>
             <span>آخرین رویداد: {formatDateTime(data.metadata.lastEventReceivedAt)}</span>
             <span>آخرین تجمیع: {formatDateTime(data.metadata.lastAggregatedAt)}</span>
+            <span>پوشش فعلی: {coverageLabel(data.metadata.coverage)}</span>
+            <span>پوشش مقایسه: {coverageLabel(data.metadata.comparisonCoverage)}</span>
+            <span>سلامت ثبت: {healthLabel(data.metadata.collectionHealth.state)}</span>
           </div>
+          {data.metadata.dataQuality.state === "incomplete" ? (
+            <div role="status" className="mt-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-bold leading-6 text-amber-800">
+              وضعیت «داده ناقص» فعال است. روزهای قبل از شروع پوشش به‌صورت شکاف باقی می‌مانند و درصد رشد برای مقایسه ناکافی ساخته نمی‌شود.
+            </div>
+          ) : null}
+          {data.metadata.collectionHealth.state === "degraded" ? (
+            <div role="alert" className="mt-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-bold text-rose-700">
+              در ۲۴ ساعت اخیر {data.metadata.collectionHealth.errorCount.toLocaleString("fa-IR")} خطای ingestion ثبت شده است. این شاهد مستقل سلامت pipeline است؛ صرف نبود رویداد قطعی تلقی نمی‌شود.
+            </div>
+          ) : null}
         </header>
 
         <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
@@ -593,11 +634,15 @@ export default function ProductAnalyticsDetailClient({ id, returnTo }: { id: str
                 <h2 className="font-black">رشد بازه</h2>
                 <p className="mt-3 text-3xl font-black">{growthLabel}</p>
                 <p className="mt-2 text-xs font-bold text-slate-500">اختلاف مطلق: {summary.growth.delta.toLocaleString("fa-IR")}</p>
+                {summary.growth.state === "new" ? <p className="mt-2 text-[11px] font-bold text-violet-600">خط مبنا صفر است؛ درصد عددی ساخته نمی‌شود.</p> : null}
+                {summary.growth.state === "insufficient" ? <p className="mt-2 text-[11px] font-bold text-amber-700">بازه قبلی پوشش یا عمر محصول کافی ندارد؛ درصد رشد نمایش داده نمی‌شود.</p> : null}
               </div>
               <div className="rounded-2xl border border-slate-200 bg-white p-5">
                 <h2 className="font-black">کیفیت و پوشش داده</h2>
-                <p className="mt-3 text-sm font-bold text-slate-600">پوشش: {data.metadata.coverage}</p>
+                <p className="mt-3 text-sm font-bold text-slate-700">وضعیت: {qualityLabel(data.metadata.dataQuality.state)}</p>
+                <p className="mt-2 text-xs text-slate-500">پوشش بازه فعلی: {coverageLabel(data.metadata.coverage)} · بازه مقایسه: {coverageLabel(data.metadata.comparisonCoverage)}</p>
                 <p className="mt-2 text-xs text-slate-500">شروع داده: {formatDateTime(data.metadata.dataStartAt)}</p>
+                <p className="mt-2 text-xs text-slate-500">آخرین تجمیع: {formatDateTime(data.metadata.lastAggregatedAt)}{data.metadata.aggregationLagMinutes != null ? ` · ${data.metadata.aggregationLagMinutes.toLocaleString("fa-IR")} دقیقه قبل` : ""}</p>
                 <p className="mt-2 text-xs text-slate-500">CTR کارت: {formatRate(summary.cardCtr)} · نرخ خروج نشست: {formatRate(summary.sessionOutboundRate)}</p>
               </div>
             </div>

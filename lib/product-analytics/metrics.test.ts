@@ -47,3 +47,43 @@ test("calculates comparable temporal growth", () => {
     { state: "comparable", delta: 40, percent: 50 },
   );
 });
+
+
+test("does not compare a full current range against a partial previous product lifetime", () => {
+  assert.deepEqual(
+    calculateGrowth({
+      current: 60,
+      previous: 10,
+      coverageStartAt: new Date("2026-07-01T00:00:00.000Z"),
+      publishedAt: new Date("2026-08-20T00:00:00.000Z"),
+      range,
+    }),
+    { state: "insufficient", delta: 50, percent: null },
+  );
+});
+
+test("marks zero-to-positive as new only when the previous range is actually covered", () => {
+  assert.deepEqual(
+    calculateGrowth({
+      current: 20,
+      previous: 0,
+      coverageStartAt: new Date("2026-07-01T00:00:00.000Z"),
+      publishedAt: new Date("2026-07-01T00:00:00.000Z"),
+      range,
+    }),
+    { state: "new", delta: 20, percent: null },
+  );
+});
+
+test("keeps a fully-covered zero-to-zero range unchanged", () => {
+  assert.deepEqual(
+    calculateGrowth({
+      current: 0,
+      previous: 0,
+      coverageStartAt: new Date("2026-07-01T00:00:00.000Z"),
+      publishedAt: new Date("2026-07-01T00:00:00.000Z"),
+      range,
+    }),
+    { state: "unchanged", delta: 0, percent: 0 },
+  );
+});

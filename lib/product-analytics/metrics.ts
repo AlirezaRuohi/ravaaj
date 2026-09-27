@@ -24,6 +24,14 @@ export function calculateGrowth(input: {
     return { state: "insufficient", delta, percent: null };
   }
 
+  if (
+    publishedAt &&
+    publishedAt > range.previousFrom &&
+    publishedAt < range.from
+  ) {
+    return { state: "insufficient", delta, percent: null };
+  }
+
   if (previous === 0) {
     return current > 0
       ? { state: "new", delta: current, percent: null }

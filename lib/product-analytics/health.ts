@@ -6,6 +6,46 @@ export type ProductAnalyticsIngestionStatus =
   | "ignored"
   | "rejected"
   | "error";
+export type ProductAnalyticsCollectionHealth = {
+  state: "healthy" | "degraded" | "unknown";
+  reason: "recent_signals_ok" | "ingestion_errors" | "no_recent_ingestion_signal";
+  errorCount: number;
+  observedCount: number;
+};
+
+export function classifyProductAnalyticsCollectionHealth(
+  totals: Record<string, number>,
+): ProductAnalyticsCollectionHealth {
+  const errorCount = Math.max(0, Number(totals.error || 0));
+  const observedCount = Object.values(totals).reduce(
+    (sum, value) => sum + Math.max(0, Number(value || 0)),
+    0,
+  );
+
+  if (errorCount > 0) {
+    return {
+      state: "degraded",
+      reason: "ingestion_errors",
+      errorCount,
+      observedCount,
+    };
+  }
+  if (observedCount === 0) {
+    return {
+      state: "unknown",
+      reason: "no_recent_ingestion_signal",
+      errorCount: 0,
+      observedCount: 0,
+    };
+  }
+  return {
+    state: "healthy",
+    reason: "recent_signals_ok",
+    errorCount: 0,
+    observedCount,
+  };
+}
+
 
 function fiveMinuteBucket(date: Date) {
   const bucket = new Date(date);
@@ -83,6 +123,7 @@ export async function getProductAnalyticsCollectionSignals(now = new Date()) {
   return {
     window: { from: since.toISOString(), to: now.toISOString() },
     totals,
+    health: classifyProductAnalyticsCollectionHealth(totals),
     lastEventReceivedAt: lastEvent?.receivedAt.toISOString() ?? null,
     lastAggregatedAt: lastAggregate?.lastAggregatedAt.toISOString() ?? null,
     buckets: stats.map((row) => ({
