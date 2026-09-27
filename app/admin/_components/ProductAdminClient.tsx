@@ -896,7 +896,7 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
     try {
       let rows: AdminProduct[] = [];
       let item: AdminProduct | undefined;
-      let ownerRows: Owner[] = [];
+      const ownerRows: Owner[] = [];
       let nextTotal = 0;
 
       if (mode === "list") {

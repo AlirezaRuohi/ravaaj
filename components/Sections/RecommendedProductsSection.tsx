@@ -340,14 +340,14 @@ function ParticipantStack({ participants, total }: { participants: ProductPartic
 }
 
 function ProductCard({ product, variant = "regular" }: { product: Product; variant?: CardVariant }) {
-  const analytics = useProductCardAnalytics({
+  const { setAnalyticsNode, trackClick } = useProductCardAnalytics({
     productSlug: product.slug,
     placement: "home",
     placementId: "home-recommended-products",
   });
   const handleProductNavigation = (event: React.SyntheticEvent<HTMLElement>) => {
     const target = event.target;
-    if (target instanceof Element && target.closest("a[href]")) analytics.trackClick();
+    if (target instanceof Element && target.closest("a[href]")) trackClick();
   };
   const CategoryIcon = product.categoryIcon;
   const isFeatured = variant === "featured";
@@ -356,7 +356,7 @@ function ProductCard({ product, variant = "regular" }: { product: Product; varia
   if (isFeatured) {
     return (
       <article
-        ref={analytics.setAnalyticsNode}
+        ref={setAnalyticsNode}
         onClickCapture={handleProductNavigation}
         onAuxClickCapture={handleProductNavigation}
         data-product-placement="home"
@@ -420,7 +420,7 @@ function ProductCard({ product, variant = "regular" }: { product: Product; varia
 
   return (
     <article
-      ref={analytics.setAnalyticsNode}
+      ref={setAnalyticsNode}
       onClickCapture={handleProductNavigation}
       onAuxClickCapture={handleProductNavigation}
       data-product-placement="home"
