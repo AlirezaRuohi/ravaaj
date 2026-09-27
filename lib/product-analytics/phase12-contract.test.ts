@@ -47,7 +47,7 @@ test("scheduled product publishing is independent from opening the admin list", 
   const products = source("lib/admin/product-management.ts");
   const maintenance = source("lib/maintenance/daily-maintenance.ts");
   const listStart = products.indexOf("export async function listAdminProducts");
-  const listEnd = products.indexOf("export async function listProductOwners", listStart);
+  const listEnd = products.indexOf("export async function getAdminProduct", listStart);
   assert.ok(listStart >= 0 && listEnd > listStart);
   const listBody = products.slice(listStart, listEnd);
   assert.doesNotMatch(listBody, /runDueProductSchedules/);
@@ -92,4 +92,94 @@ test("daily product analytics aggregation is resumable and idempotent", () => {
   assert.match(aggregation, /latestCompleteDate/);
   assert.match(maintenance, /maintenance\.product-analytics-aggregation/);
   assert.match(maintenance, /productAnalyticsDateCursor/);
+});
+
+
+test("phase 2 list exposes the documented optional operational columns", () => {
+  const list = source("app/admin/products/_components/ProductAnalyticsAdminClient.tsx");
+  const reports = source("lib/product-analytics/reports.ts");
+  for (const key of [
+    "cardImpressions",
+    "cardClicks",
+    "cardCtr",
+    "activeSaves",
+    "activeSupports",
+    "activeVotes",
+    "reactions",
+    "discussions",
+    "dominantSource",
+    "sessionOutboundRate",
+  ]) {
+    assert.match(list, new RegExp(key));
+  }
+  assert.match(reports, /clickedQualifiedExposures/);
+  assert.match(reports, /dominant_source/);
+  assert.match(reports, /activeSupports/);
+  assert.match(reports, /discussionCount/);
+});
+
+test("compatibility counters do not advance product content-edit time", () => {
+  const interactions = source("lib/data/interactions.ts");
+  const products = source("lib/data/products.ts");
+  assert.match(interactions, /UPDATE "products"[\s\S]*"saveCount"[\s\S]*"followCount"/);
+  assert.match(products, /UPDATE "products"[\s\S]*"viewCount"/);
+  assert.match(products, /UPDATE "products"[\s\S]*"reactionCount"/);
+});
+
+test("scheduled publishing queries only due rows through the indexed metadata path", () => {
+  const products = source("lib/admin/product-management.ts");
+  const migration = source("prisma/migrations/20260926203000_product_analytics_v1/migration.sql");
+  assert.match(products, /scheduledApprovalAt\'[^\n]*<=/);
+  assert.match(products, /ORDER BY p\."metadata"->>'scheduledApprovalAt'/);
+  assert.match(migration, /products_scheduledApprovalAt_id_idx/);
+});
+
+
+test("owner picker keeps product access while redacting sensitive user fields", () => {
+  const owners = source("app/api/admin/products/owners/route.ts");
+  assert.match(owners, /hasPermission\(session, "products\.view"\)/);
+  assert.match(owners, /canViewSensitiveUsers = hasPermission\(session, "users\.view"\)/);
+  assert.match(owners, /phone: canViewSensitiveUsers \? user\.phone : null/);
+  assert.match(owners, /email: canViewSensitiveUsers \? user\.email : null/);
+});
+
+
+test("interaction command receipts reject requestId reuse for a different command", () => {
+  const interactions = source("lib/data/interactions.ts");
+  const route = source("app/api/interactions/route.ts");
+  assert.match(interactions, /PRODUCT_INTERACTION_REQUEST_ID_CONFLICT/);
+  assert.match(interactions, /previous\.productId !== product\.id/);
+  assert.match(interactions, /previous\.transition !== expectedTransition/);
+  assert.match(route, /status: 409/);
+});
+
+test("growth sorting and filters exclude incomparable baselines", () => {
+  const reports = source("lib/product-analytics/reports.ts");
+  assert.match(reports, /NULLS LAST/);
+  assert.match(reports, /NULLIF\(COALESCE\(pm\."previousViews",0\),0\)/);
+  assert.match(reports, /comparisonCoverage/);
+});
+
+test("bulk jobs can be resumed without rebuilding the target snapshot", () => {
+  const list = source("app/admin/products/_components/ProductAnalyticsAdminClient.tsx");
+  assert.match(list, /resumableBulkJobId/);
+  assert.match(list, /resumePersistedBulkJob/);
+  assert.match(list, /postBulk\(\{ jobId: resumableBulkJobId \}\)/);
+});
+
+
+test("phase 1 analytics preserves public SEO contracts", () => {
+  const layout = source("app/layout.tsx");
+  const productPage = source("app/products/[slug]/page.tsx");
+  const runtime = source("components/analytics/ProductAnalyticsRuntime.tsx");
+
+  assert.match(layout, /robots:\s*\{\s*index:\s*true,\s*follow:\s*true\s*\}/);
+  assert.match(layout, /"@type": "Organization"/);
+  assert.match(layout, /"@type": "WebSite"/);
+  assert.match(productPage, /export async function generateMetadata/);
+  assert.match(productPage, /alternates:\s*\{\s*canonical:/);
+  assert.match(productPage, /application\/ld\+json/);
+  assert.match(productPage, /<ProductViewTracker productSlug=/);
+  assert.match(runtime, /"use client"/);
+  assert.match(runtime, /return null/);
 });

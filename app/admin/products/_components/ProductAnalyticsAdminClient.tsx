@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { RuntimeImage } from "@/components/media/RuntimeImage";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 type Growth = {
@@ -14,16 +15,28 @@ type Row = {
   id: string;
   slug: string;
   title: string;
+  coverImage: string | null;
   category: string | null;
   status: string;
   ownerName: string | null;
   publishedAt?: string | null;
   updatedAt?: string;
+  scheduledApprovalAt?: string | null;
   validViews: number;
   uniqueVisitors: number;
   sessions: number;
   outboundClicks: number;
+  cardImpressions: number;
+  cardClicks: number;
+  cardCtr: number | null;
+  sessionOutboundRate: number | null;
   activeFollowers: number;
+  activeSaves: number;
+  activeSupports: number;
+  activeVotes: number;
+  reactionCount: number;
+  discussionCount: number;
+  dominantSource: string | null;
   growth: Growth;
 };
 
@@ -54,10 +67,24 @@ type Payload = {
   };
 };
 
-type SavedView = { id: string; name: string; query: string };
+type OptionalColumn =
+  | "uniqueVisitors"
+  | "sessions"
+  | "cardImpressions"
+  | "cardClicks"
+  | "cardCtr"
+  | "activeSaves"
+  | "activeSupports"
+  | "activeVotes"
+  | "reactions"
+  | "discussions"
+  | "dominantSource"
+  | "sessionOutboundRate";
+
+type SavedView = { id: string; name: string; query: string; version: 1 };
 type TablePrefs = {
   density: "compact" | "comfortable";
-  optionalColumns: Array<"uniqueVisitors" | "sessions">;
+  optionalColumns: OptionalColumn[];
 };
 type BulkState = {
   id: string;
@@ -71,8 +98,29 @@ type BulkState = {
   results: Array<{ id: string; status: string; message?: string }>;
 };
 
-const SAVED_VIEWS_KEY = "rawag.admin.products.saved-views.v1";
-const TABLE_PREFS_KEY = "rawag.admin.products.table-prefs.v1";
+const SAVED_VIEWS_KEY = "rawag.admin.products.saved-views.v2";
+const TABLE_PREFS_KEY = "rawag.admin.products.table-prefs.v2";
+
+const OPTIONAL_COLUMNS: ReadonlyArray<{ key: OptionalColumn; label: string }> = [
+  { key: "uniqueVisitors", label: "بازدیدکننده یکتا" },
+  { key: "sessions", label: "نشست" },
+  { key: "cardImpressions", label: "نمایش کارت" },
+  { key: "cardClicks", label: "کلیک کارت" },
+  { key: "cardCtr", label: "CTR کارت" },
+  { key: "activeSaves", label: "ذخیره فعال" },
+  { key: "activeSupports", label: "حمایت فعال" },
+  { key: "activeVotes", label: "رأی فعال" },
+  { key: "reactions", label: "واکنش" },
+  { key: "discussions", label: "بحث" },
+  { key: "dominantSource", label: "منبع غالب" },
+  { key: "sessionOutboundRate", label: "نرخ خروج از نشست" },
+];
+
+const OPTIONAL_COLUMN_KEYS = new Set<OptionalColumn>(OPTIONAL_COLUMNS.map((item) => item.key));
+const SAVED_VIEW_QUERY_KEYS = new Set([
+  "q", "status", "category", "owner", "metricFilter", "source", "coverage",
+  "publishedFrom", "publishedTo", "from", "to", "sort", "direction", "pageSize", "timeField",
+]);
 
 const statusLabel: Record<string, string> = {
   draft: "پیش‌نویس",
@@ -98,12 +146,59 @@ function growthLabel(growth: Growth) {
   return `${growth.percent > 0 ? "+" : ""}${growth.percent.toFixed(1)}٪`;
 }
 
+function formatRate(value: number | null) {
+  return value == null ? "—" : `${(value * 100).toLocaleString("fa-IR", { maximumFractionDigits: 1 })}٪`;
+}
+
+function dominantSourceLabel(value: string | null) {
+  const labels: Record<string, string> = {
+    search: "جست‌وجو",
+    social: "شبکه اجتماعی",
+    referral: "ارجاع",
+    campaign: "کمپین",
+    direct_or_unknown: "مستقیم/نامشخص",
+  };
+  return value ? labels[value] || value : "—";
+}
+
+function displayStatus(row: Row) {
+  return row.scheduledApprovalAt ? "زمان‌بندی‌شده" : statusLabel[row.status] || row.status;
+}
+
+function sanitizeSavedViewQuery(query: string) {
+  const source = new URLSearchParams(query);
+  const safe = new URLSearchParams();
+  for (const [key, value] of source.entries()) {
+    if (!SAVED_VIEW_QUERY_KEYS.has(key)) continue;
+    const normalized = value.trim().slice(0, 160);
+    if (normalized) safe.set(key, normalized);
+  }
+  safe.set("page", "1");
+  return safe.toString();
+}
+
+function isOptionalColumn(value: unknown): value is OptionalColumn {
+  return typeof value === "string" && OPTIONAL_COLUMN_KEYS.has(value as OptionalColumn);
+}
+
 function loadSavedViews(): SavedView[] {
   if (typeof window === "undefined") return [];
   try {
     const value = JSON.parse(window.localStorage.getItem(SAVED_VIEWS_KEY) || "[]");
     return Array.isArray(value)
-      ? value.filter((item) => item && typeof item.id === "string" && typeof item.name === "string" && typeof item.query === "string").slice(0, 12)
+      ? value
+          .filter(
+            (item): item is SavedView =>
+              Boolean(
+                item &&
+                item.version === 1 &&
+                typeof item.id === "string" &&
+                typeof item.name === "string" &&
+                typeof item.query === "string",
+              ),
+          )
+          .map((item) => ({ ...item, query: sanitizeSavedViewQuery(item.query) }))
+          .slice(0, 12)
       : [];
   } catch {
     return [];
@@ -116,8 +211,8 @@ function loadTablePrefs(): TablePrefs {
   }
   try {
     const value = JSON.parse(window.localStorage.getItem(TABLE_PREFS_KEY) || "{}") as Partial<TablePrefs>;
-    const columns = Array.isArray(value.optionalColumns)
-      ? value.optionalColumns.filter((item): item is "uniqueVisitors" | "sessions" => item === "uniqueVisitors" || item === "sessions")
+    const columns: OptionalColumn[] = Array.isArray(value.optionalColumns)
+      ? Array.from(new Set(value.optionalColumns.filter(isOptionalColumn)))
       : ["uniqueVisitors", "sessions"];
     return {
       density: value.density === "compact" ? "compact" : "comfortable",
@@ -251,7 +346,8 @@ export default function ProductAnalyticsAdminClient() {
     const view: SavedView = {
       id: crypto.randomUUID(),
       name: name.slice(0, 60),
-      query: p.toString(),
+      query: sanitizeSavedViewQuery(p.toString()),
+      version: 1,
     };
     setSavedViews((current) => [view, ...current].slice(0, 12));
   };
@@ -269,15 +365,19 @@ export default function ProductAnalyticsAdminClient() {
   const pageSize = Number(sp.get("pageSize") || 25);
   const pages = Math.max(1, Math.ceil((data?.totalFiltered || 0) / pageSize));
   const returnTo = `${pathname}?${sp.toString()}`;
+  const resumableBulkJobId = sp.get("bulkJob") || "";
   const pageIds = (data?.items || []).map((row) => row.id);
   const allPageSelected = pageIds.length > 0 && pageIds.every((id) => selectedIds.has(id));
   const selectionCount = allFilteredSelected ? data?.totalFiltered || 0 : selectedIds.size;
-  const hasActiveFilter = ["q", "status", "category", "owner", "metricFilter", "source", "coverage", "publishedFrom", "publishedTo"]
+  const hasActiveFilter = ["q", "status", "category", "owner", "metricFilter", "source", "coverage", "publishedFrom", "publishedTo", "from", "to"]
     .some((key) => Boolean(sp.get(key)));
-  const showUnique = tablePrefs.optionalColumns.includes("uniqueVisitors");
-  const showSessions = tablePrefs.optionalColumns.includes("sessions");
-  const tableColumnCount = 11 + Number(showUnique) + Number(showSessions);
+  const showOptional = (key: OptionalColumn) => tablePrefs.optionalColumns.includes(key);
+  const tableColumnCount = 11 + tablePrefs.optionalColumns.length;
   const cellPadding = tablePrefs.density === "compact" ? "px-3 py-2" : "px-4 py-3";
+  const analyticsAvailable = data?.metadata.coverage !== "no_data";
+  const timeField = sp.get("timeField") === "publishedAt" ? "publishedAt" : "updatedAt";
+  const metricNumber = (value: number) =>
+    analyticsAvailable ? value.toLocaleString("fa-IR") : "هنوز داده‌ای نیست";
 
   const togglePageSelection = () => {
     setAllFilteredSelected(false);
@@ -311,6 +411,13 @@ export default function ProductAnalyticsAdminClient() {
     return payload as BulkState;
   }
 
+  const setBulkJobUrl = (jobId: string | null) => {
+    const p = new URLSearchParams(sp.toString());
+    if (jobId) p.set("bulkJob", jobId);
+    else p.delete("bulkJob");
+    router.replace(`${pathname}?${p.toString()}`, { scroll: false });
+  };
+
   async function finishBulkJob(initial: BulkState) {
     let state = initial;
     setBulkState(state);
@@ -323,6 +430,7 @@ export default function ProductAnalyticsAdminClient() {
     if (state.status === "completed") {
       setSelectedIds(new Set());
       setAllFilteredSelected(false);
+      setBulkJobUrl(null);
       setReloadKey((value) => value + 1);
     }
     return state;
@@ -352,9 +460,38 @@ export default function ProductAnalyticsAdminClient() {
         ids: allFilteredSelected ? undefined : Array.from(selectedIds),
         filters,
       });
+      setBulkJobUrl(initial.id);
       await finishBulkJob(initial);
     } catch (cause) {
       setBulkError(cause instanceof Error ? cause.message : "عملیات گروهی ناموفق بود.");
+    } finally {
+      setBulkBusy(false);
+    }
+  }
+
+  async function resumePersistedBulkJob() {
+    if (!resumableBulkJobId || bulkBusy) return;
+    setBulkBusy(true);
+    setBulkError("");
+    try {
+      const current = await postBulk({ jobId: resumableBulkJobId });
+      await finishBulkJob(current);
+    } catch (cause) {
+      setBulkError(cause instanceof Error ? cause.message : "ادامه عملیات ذخیره‌شده ناموفق بود.");
+    } finally {
+      setBulkBusy(false);
+    }
+  }
+
+  async function resumeBulkJob() {
+    if (!bulkState?.id || bulkBusy || bulkState.status === "completed") return;
+    setBulkBusy(true);
+    setBulkError("");
+    try {
+      const current = await postBulk({ jobId: bulkState.id });
+      await finishBulkJob(current);
+    } catch (cause) {
+      setBulkError(cause instanceof Error ? cause.message : "ادامه عملیات گروهی ناموفق بود.");
     } finally {
       setBulkBusy(false);
     }
@@ -369,6 +506,7 @@ export default function ProductAnalyticsAdminClient() {
         retryFailedJobId: bulkState.id,
         requestId: crypto.randomUUID(),
       });
+      setBulkJobUrl(initial.id);
       await finishBulkJob(initial);
     } catch (cause) {
       setBulkError(cause instanceof Error ? cause.message : "تلاش دوباره ناموفق بود.");
@@ -400,15 +538,19 @@ export default function ProductAnalyticsAdminClient() {
         {data ? (
           <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
             {[
-              ["محصولات نتیجه", data.totalFiltered],
-              ["بازدید معتبر", data.summary.validViews],
-              ["بازدیدکننده یکتا", data.summary.uniqueVisitors],
-              ["نشست", data.summary.sessions],
-              ["کلیک خروجی", data.summary.outboundClicks],
-            ].map(([label, value]) => (
-              <div key={String(label)} className="rounded-2xl border border-slate-200 bg-white p-4">
-                <div className="text-xs font-black text-slate-500">{label}</div>
-                <div className="mt-2 text-2xl font-black text-slate-950">{Number(value).toLocaleString("fa-IR")}</div>
+              { label: "محصولات نتیجه", value: data.totalFiltered, analytics: false },
+              { label: "بازدید معتبر", value: data.summary.validViews, analytics: true },
+              { label: "بازدیدکننده یکتا", value: data.summary.uniqueVisitors, analytics: true },
+              { label: "نشست", value: data.summary.sessions, analytics: true },
+              { label: "کلیک خروجی", value: data.summary.outboundClicks, analytics: true },
+            ].map((item) => (
+              <div key={item.label} className="rounded-2xl border border-slate-200 bg-white p-4">
+                <div className="text-xs font-black text-slate-500">{item.label}</div>
+                <div className="mt-2 text-2xl font-black text-slate-950">
+                  {item.analytics && data.metadata.coverage === "no_data"
+                    ? "هنوز داده‌ای نیست"
+                    : item.value.toLocaleString("fa-IR")}
+                </div>
               </div>
             ))}
           </section>
@@ -483,6 +625,10 @@ export default function ProductAnalyticsAdminClient() {
               <option value="desc">نزولی</option>
               <option value="asc">صعودی</option>
             </select>
+            <select value={timeField} onChange={(event) => setParam("timeField", event.target.value)} className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm">
+              <option value="updatedAt">ستون زمان: آخرین ویرایش</option>
+              <option value="publishedAt">ستون زمان: انتشار</option>
+            </select>
             <select value={String(pageSize)} onChange={(event) => setParam("pageSize", event.target.value)} className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm">
               {[25, 50, 100].map((value) => <option key={value} value={value}>{value.toLocaleString("fa-IR")} ردیف</option>)}
             </select>
@@ -511,6 +657,18 @@ export default function ProductAnalyticsAdminClient() {
               {allFilteredSelected ? "حالت انتخاب: snapshot همه نتایج فیلترشده" : "حالت انتخاب: ردیف‌های انتخاب‌شده"}
             </span>
           </div>
+
+          {resumableBulkJobId && !bulkState ? (
+            <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
+              <span className="text-xs font-bold text-slate-500">یک عملیات گروهی ناتمام برای این صفحه ذخیره شده است.</span>
+              <button type="button" disabled={bulkBusy} onClick={() => void resumePersistedBulkJob()} className="rounded-xl border border-violet-200 bg-violet-50 px-3 py-2 text-xs font-black text-violet-700 disabled:opacity-50">
+                ادامه عملیات قبلی
+              </button>
+              <button type="button" disabled={bulkBusy} onClick={() => setBulkJobUrl(null)} className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-black text-slate-500 disabled:opacity-50">
+                فراموش کردن شناسه job
+              </button>
+            </div>
+          ) : null}
 
           {selectionCount > 0 ? (
             <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
@@ -549,6 +707,11 @@ export default function ProductAnalyticsAdminClient() {
                   </div>
                 </details>
               ) : null}
+              {bulkState.status !== "completed" ? (
+                <button type="button" disabled={bulkBusy} onClick={() => void resumeBulkJob()} className="mt-2 rounded-lg border border-violet-200 bg-white px-3 py-1.5 font-black text-violet-700">
+                  ادامه پردازش همین job
+                </button>
+              ) : null}
               {bulkState.failed > 0 && bulkState.status === "completed" ? <button type="button" disabled={bulkBusy} onClick={() => void retryBulkFailures()} className="mt-2 rounded-lg border border-rose-200 bg-white px-3 py-1.5 font-black text-rose-600">تلاش دوباره فقط برای خطاها</button> : null}
             </div>
           ) : null}
@@ -564,12 +727,20 @@ export default function ProductAnalyticsAdminClient() {
                 {(["comfortable", "compact"] as const).map((density) => <button key={density} type="button" onClick={() => setTablePrefs((current) => ({ ...current, density }))} className={`rounded-lg px-2 py-1.5 text-xs font-black ${tablePrefs.density === density ? "bg-violet-600 text-white" : "bg-slate-100 text-slate-600"}`}>{density === "compact" ? "فشرده" : "راحت"}</button>)}
               </div>
               <p className="mb-2 mt-3 text-xs font-black text-slate-500">ستون‌های اختیاری</p>
-              {([
-                ["uniqueVisitors", "بازدیدکننده یکتا"],
-                ["sessions", "نشست"],
-              ] as const).map(([key, label]) => (
+              {OPTIONAL_COLUMNS.map(({ key, label }) => (
                 <label key={key} className="flex items-center gap-2 py-1 text-xs font-bold text-slate-600">
-                  <input type="checkbox" checked={tablePrefs.optionalColumns.includes(key)} onChange={() => setTablePrefs((current) => ({ ...current, optionalColumns: current.optionalColumns.includes(key) ? current.optionalColumns.filter((item) => item !== key) : [...current.optionalColumns, key] }))} />
+                  <input
+                    type="checkbox"
+                    checked={tablePrefs.optionalColumns.includes(key)}
+                    onChange={() =>
+                      setTablePrefs((current) => ({
+                        ...current,
+                        optionalColumns: current.optionalColumns.includes(key)
+                          ? current.optionalColumns.filter((item) => item !== key)
+                          : [...current.optionalColumns, key],
+                      }))
+                    }
+                  />
                   {label}
                 </label>
               ))}
@@ -595,12 +766,22 @@ export default function ProductAnalyticsAdminClient() {
                   <th className={cellPadding}>مالک</th>
                   <th className={cellPadding}>دسته</th>
                   <th className={cellPadding}>بازدید معتبر</th>
-                  {showUnique ? <th className={cellPadding}>یکتا</th> : null}
-                  {showSessions ? <th className={cellPadding}>نشست</th> : null}
+                  {showOptional("uniqueVisitors") ? <th className={cellPadding}>یکتا</th> : null}
+                  {showOptional("sessions") ? <th className={cellPadding}>نشست</th> : null}
+                  {showOptional("cardImpressions") ? <th className={cellPadding}>نمایش کارت</th> : null}
+                  {showOptional("cardClicks") ? <th className={cellPadding}>کلیک کارت</th> : null}
+                  {showOptional("cardCtr") ? <th className={cellPadding}>CTR کارت</th> : null}
+                  {showOptional("activeSaves") ? <th className={cellPadding}>ذخیره فعال</th> : null}
+                  {showOptional("activeSupports") ? <th className={cellPadding}>حمایت فعال</th> : null}
+                  {showOptional("activeVotes") ? <th className={cellPadding}>رأی فعال</th> : null}
+                  {showOptional("reactions") ? <th className={cellPadding}>واکنش</th> : null}
+                  {showOptional("discussions") ? <th className={cellPadding}>بحث</th> : null}
+                  {showOptional("dominantSource") ? <th className={cellPadding}>منبع غالب</th> : null}
+                  {showOptional("sessionOutboundRate") ? <th className={cellPadding}>نرخ خروج نشست</th> : null}
                   <th className={cellPadding}>کلیک خروجی</th>
                   <th className={cellPadding}>رشد/افت</th>
                   <th className={cellPadding}>دنبال‌کننده فعال</th>
-                  <th className={cellPadding}>زمان مرتبط</th>
+                  <th className={cellPadding}>{timeField === "publishedAt" ? "زمان انتشار" : "آخرین ویرایش"}</th>
                   <th className={cellPadding}>عملیات</th>
                 </tr>
               </thead>
@@ -617,17 +798,41 @@ export default function ProductAnalyticsAdminClient() {
                 ) : (data?.items || []).map((row) => (
                   <tr key={row.id} className="hover:bg-slate-50/70">
                     <td className={cellPadding}><input type="checkbox" aria-label={`انتخاب ${row.title}`} checked={allFilteredSelected || selectedIds.has(row.id)} onChange={() => toggleRow(row.id)} /></td>
-                    <td className={cellPadding}><div className="font-black text-slate-900">{row.title}</div><div className="mt-1 text-[11px] font-mono text-slate-400">{row.slug}</div></td>
-                    <td className={`${cellPadding} font-bold`}>{statusLabel[row.status] || row.status}</td>
+                    <td className={cellPadding}>
+                      <div className="flex min-w-0 items-center gap-3">
+                        {row.coverImage ? (
+                          <RuntimeImage src={row.coverImage} alt="" width={40} height={40} className="h-10 w-10 shrink-0 rounded-xl object-cover" />
+                        ) : (
+                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-xs font-black text-slate-500">
+                            {row.title.slice(0, 1)}
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          <div className="truncate font-black text-slate-900">{row.title}</div>
+                          <div className="mt-1 truncate text-[11px] font-mono text-slate-400">{row.slug}</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td className={`${cellPadding} font-bold`}>{displayStatus(row)}</td>
                     <td className={cellPadding}>{row.ownerName || "—"}</td>
                     <td className={cellPadding}>{row.category || "—"}</td>
-                    <td className={`${cellPadding} font-black`}>{row.validViews.toLocaleString("fa-IR")}</td>
-                    {showUnique ? <td className={cellPadding}>{row.uniqueVisitors.toLocaleString("fa-IR")}</td> : null}
-                    {showSessions ? <td className={cellPadding}>{row.sessions.toLocaleString("fa-IR")}</td> : null}
-                    <td className={cellPadding}>{row.outboundClicks.toLocaleString("fa-IR")}</td>
+                    <td className={`${cellPadding} font-black`}>{metricNumber(row.validViews)}</td>
+                    {showOptional("uniqueVisitors") ? <td className={cellPadding}>{metricNumber(row.uniqueVisitors)}</td> : null}
+                    {showOptional("sessions") ? <td className={cellPadding}>{metricNumber(row.sessions)}</td> : null}
+                    {showOptional("cardImpressions") ? <td className={cellPadding}>{metricNumber(row.cardImpressions)}</td> : null}
+                    {showOptional("cardClicks") ? <td className={cellPadding}>{metricNumber(row.cardClicks)}</td> : null}
+                    {showOptional("cardCtr") ? <td className={cellPadding}>{analyticsAvailable ? formatRate(row.cardCtr) : "هنوز داده‌ای نیست"}</td> : null}
+                    {showOptional("activeSaves") ? <td className={cellPadding}>{row.activeSaves.toLocaleString("fa-IR")}</td> : null}
+                    {showOptional("activeSupports") ? <td className={cellPadding}>{row.activeSupports.toLocaleString("fa-IR")}</td> : null}
+                    {showOptional("activeVotes") ? <td className={cellPadding}>{row.activeVotes.toLocaleString("fa-IR")}</td> : null}
+                    {showOptional("reactions") ? <td className={cellPadding}>{row.reactionCount.toLocaleString("fa-IR")}</td> : null}
+                    {showOptional("discussions") ? <td className={cellPadding}>{row.discussionCount.toLocaleString("fa-IR")}</td> : null}
+                    {showOptional("dominantSource") ? <td className={cellPadding}>{analyticsAvailable ? dominantSourceLabel(row.dominantSource) : "هنوز داده‌ای نیست"}</td> : null}
+                    {showOptional("sessionOutboundRate") ? <td className={cellPadding}>{analyticsAvailable ? formatRate(row.sessionOutboundRate) : "هنوز داده‌ای نیست"}</td> : null}
+                    <td className={cellPadding}>{metricNumber(row.outboundClicks)}</td>
                     <td className={cellPadding}>{growthLabel(row.growth)}</td>
                     <td className={cellPadding}>{row.activeFollowers.toLocaleString("fa-IR")}</td>
-                    <td className={cellPadding}>{formatDate(row.publishedAt || row.updatedAt)}</td>
+                    <td className={cellPadding}>{formatDate(timeField === "publishedAt" ? row.publishedAt : row.updatedAt)}</td>
                     <td className={cellPadding}>
                       <div className="flex gap-2">
                         <Link href={`/admin/products/${row.id}/analytics?returnTo=${encodeURIComponent(returnTo)}`} className="font-black text-violet-700">تحلیل</Link>

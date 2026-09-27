@@ -163,6 +163,15 @@ export async function setEntityInteractionState(
     if (requestId && product) {
       const previous = await tx.productInteractionEvent.findUnique({ where: { requestId } });
       if (previous) {
+        const expectedTransition = desiredState ? "added" : "removed";
+        if (
+          previous.productId !== product.id ||
+          previous.userId !== userId ||
+          previous.interactionType !== type ||
+          previous.transition !== expectedTransition
+        ) {
+          throw new Error("PRODUCT_INTERACTION_REQUEST_ID_CONFLICT");
+        }
         return {
           active: previous.transition === "added",
           type,
@@ -230,10 +239,14 @@ export async function setEntityInteractionState(
         data: { wantsCount: counts.support, followerCount: counts.follow },
       });
     } else if (product) {
-      await tx.product.update({
-        where: { id: product.id },
-        data: { saveCount: counts.save, followCount: counts.follow },
-      });
+      // Engagement counters are compatibility snapshots, not content edits.
+      // Raw SQL deliberately avoids Prisma's @updatedAt mutation so analytics
+      // activity cannot masquerade as "last content edit" in the admin list.
+      await tx.$executeRaw(Prisma.sql`
+        UPDATE "products"
+        SET "saveCount"=${counts.save}, "followCount"=${counts.follow}
+        WHERE "id"=${product.id}
+      `);
     }
 
     const finalActive = Boolean(await tx.entityInteraction.findFirst({

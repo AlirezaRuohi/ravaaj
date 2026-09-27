@@ -52,15 +52,33 @@ export async function POST(req: Request) {
   const desiredState = typeof body.desiredState === "boolean"
     ? body.desiredState
     : !(await getEntityState(userId, body.entityType, body.slug))[body.type];
-  const requestId = typeof body.requestId === "string" && /^[0-9a-f-]{36}$/i.test(body.requestId) ? body.requestId : undefined;
-  const result = await setEntityInteractionState(
-    userId,
-    body.entityType,
-    body.slug,
-    body.type,
-    desiredState,
-    requestId,
-    body.analyticsContext,
-  );
-  return NextResponse.json({ ok: true, active: result.active, type: result.type, counts: result.counts });
+  const requestId =
+    typeof body.requestId === "string" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.requestId)
+      ? body.requestId
+      : undefined;
+  try {
+    const result = await setEntityInteractionState(
+      userId,
+      body.entityType,
+      body.slug,
+      body.type,
+      desiredState,
+      requestId,
+      body.analyticsContext,
+    );
+    return NextResponse.json({
+      ok: true,
+      active: result.active,
+      type: result.type,
+      counts: result.counts,
+      duplicate: result.duplicate,
+      requestId: result.requestId,
+    });
+  } catch (error) {
+    if (error instanceof Error && error.message === "PRODUCT_INTERACTION_REQUEST_ID_CONFLICT") {
+      return NextResponse.json({ message: "requestId قبلاً برای فرمان دیگری استفاده شده است." }, { status: 409 });
+    }
+    throw error;
+  }
 }

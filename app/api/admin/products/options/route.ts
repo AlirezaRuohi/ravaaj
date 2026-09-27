@@ -23,8 +23,12 @@ export async function GET(request: Request) {
 
   const url = new URL(request.url);
   const q = normalize(url.searchParams.get("q") || "").slice(0, 100);
-  const page = Math.max(1, Number(url.searchParams.get("page") || 1));
-  const pageSize = Math.min(25, Math.max(5, Number(url.searchParams.get("pageSize") || 12)));
+  const rawPage = Number(url.searchParams.get("page") || 1);
+  const page = Number.isInteger(rawPage) && rawPage > 0 ? rawPage : 1;
+  const rawPageSize = Number(url.searchParams.get("pageSize") || 12);
+  const pageSize = Number.isInteger(rawPageSize)
+    ? Math.min(25, Math.max(5, rawPageSize))
+    : 12;
   const excludeId = (url.searchParams.get("excludeId") || "").trim();
   const selected = (url.searchParams.get("selected") || "")
     .split(",")

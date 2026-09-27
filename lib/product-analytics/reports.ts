@@ -34,8 +34,18 @@ type ListRow = {
   outboundClicks: bigint;
   cardImpressions: bigint;
   cardClicks: bigint;
+  qualifyingExposures: bigint;
+  clickedQualifiedExposures: bigint;
+  outboundSessions: bigint;
   previousViews: bigint;
   activeFollowers: bigint;
+  activeSaves: bigint;
+  activeSupports: bigint;
+  activeVotes: bigint;
+  reactionCount: bigint;
+  discussionCount: bigint;
+  dominantSource: string | null;
+  scheduledApprovalAt: string | null;
 };
 
 type SummaryRow = {
@@ -135,10 +145,32 @@ export async function listProductAnalytics(input: {
     views: 'COALESCE(cm."validViews",0)',
     outbound: 'COALESCE(cm."outboundClicks",0)',
     followers: 'COALESCE(ai."activeFollowers",0)',
-    growth: '(COALESCE(cm."validViews",0) - COALESCE(pm."previousViews",0))',
   };
   const sortExpr = sortMap[input.sort] || sortMap.updatedAt;
   const dir = input.direction === "asc" ? Prisma.raw("ASC") : Prisma.raw("DESC");
+  const growthOrder =
+    input.sort === "growth"
+      ? Prisma.sql`
+          CASE
+            WHEN COALESCE(pm."previousViews",0) = 0 THEN NULL
+            WHEN (
+              SELECT MIN(growth_coverage."occurredAt")
+              FROM "product_analytics_events" growth_coverage
+              WHERE growth_coverage."qualityStatus"='accepted'
+            ) IS NULL THEN NULL
+            WHEN (
+              SELECT MIN(growth_coverage."occurredAt")
+              FROM "product_analytics_events" growth_coverage
+              WHERE growth_coverage."qualityStatus"='accepted'
+            ) > ${input.range.previousFrom} THEN NULL
+            ELSE (
+              (COALESCE(cm."validViews",0) - COALESCE(pm."previousViews",0))::numeric
+              / NULLIF(COALESCE(pm."previousViews",0),0)
+            )
+          END ${dir} NULLS LAST,
+          p."id" ASC
+        `
+      : Prisma.sql`${Prisma.raw(sortExpr)} ${dir}, p."id" ASC`;
 
   const productWhere = Prisma.sql`
     WHERE (
@@ -149,7 +181,14 @@ export async function listProductAnalytics(input: {
     )
       AND (${status} = '' OR p."status"::text = ${status})
       AND (${category} = '' OR p."category" = ${category})
-      AND (${owner} = '' OR w."displayName" ILIKE ${"%" + owner + "%"} OR w."slug" ILIKE ${"%" + owner + "%"})
+      AND (
+        ${owner} = ''
+        OR w."displayName" ILIKE ${"%" + owner + "%"}
+        OR w."slug" ILIKE ${"%" + owner + "%"}
+        OR COALESCE(p."creatorName",'') ILIKE ${"%" + owner + "%"}
+        OR COALESCE(u."name",'') ILIKE ${"%" + owner + "%"}
+        OR COALESCE(u."username",'') ILIKE ${"%" + owner + "%"}
+      )
       AND (${publishedFrom}::timestamp IS NULL OR p."publishedAt" >= ${publishedFrom})
       AND (${publishedTo}::timestamp IS NULL OR p."publishedAt" < ${publishedTo})
       AND (
@@ -179,18 +218,31 @@ export async function listProductAnalytics(input: {
       )
   `;
 
+  const comparisonCoverage = Prisma.sql`
+    AND COALESCE(pm."previousViews",0) > 0
+    AND (
+      SELECT MIN(metric_coverage."occurredAt")
+      FROM "product_analytics_events" metric_coverage
+      WHERE metric_coverage."qualityStatus"='accepted'
+    ) IS NOT NULL
+    AND (
+      SELECT MIN(metric_coverage."occurredAt")
+      FROM "product_analytics_events" metric_coverage
+      WHERE metric_coverage."qualityStatus"='accepted'
+    ) <= ${input.range.previousFrom}
+  `;
   const metricWhere =
     input.metricFilter === "no_views"
       ? Prisma.sql`AND COALESCE(cm."validViews",0) = 0`
       : input.metricFilter === "no_clicks"
         ? Prisma.sql`AND COALESCE(cm."outboundClicks",0) = 0`
         : input.metricFilter === "growing"
-          ? Prisma.sql`AND COALESCE(cm."validViews",0) > COALESCE(pm."previousViews",0)`
+          ? Prisma.sql`${comparisonCoverage} AND COALESCE(cm."validViews",0) > COALESCE(pm."previousViews",0)`
           : input.metricFilter === "declining"
-            ? Prisma.sql`AND COALESCE(cm."validViews",0) < COALESCE(pm."previousViews",0)`
+            ? Prisma.sql`${comparisonCoverage} AND COALESCE(cm."validViews",0) < COALESCE(pm."previousViews",0)`
             : Prisma.empty;
 
-  const commonCtes = Prisma.sql`
+  const metricCtes = Prisma.sql`
     WITH cm AS (
       SELECT "productId",
         COUNT(*) FILTER (WHERE "eventType"='view_product')::bigint AS "validViews",
@@ -207,62 +259,179 @@ export async function listProductAnalytics(input: {
       FROM "product_analytics_events"
       WHERE "occurredAt" >= ${input.range.previousFrom} AND "occurredAt" < ${input.range.previousTo} AND "qualityStatus"='accepted'
       GROUP BY "productId"
+    )
+  `;
+
+  const listCtes = Prisma.sql`
+    WITH cm AS (
+      SELECT "productId",
+        COUNT(*) FILTER (WHERE "eventType"='view_product')::bigint AS "validViews",
+        COUNT(DISTINCT "anonymousId") FILTER (WHERE "eventType"='view_product')::bigint AS "uniqueVisitors",
+        COUNT(DISTINCT "sessionId") FILTER (WHERE "eventType"='view_product')::bigint AS "sessions",
+        COUNT(*) FILTER (WHERE "eventType"='click_outbound_product')::bigint AS "outboundClicks",
+        COUNT(*) FILTER (WHERE "eventType"='impression_card_product')::bigint AS "cardImpressions",
+        COUNT(*) FILTER (WHERE "eventType"='click_card_product')::bigint AS "cardClicks"
+      FROM "product_analytics_events"
+      WHERE "occurredAt" >= ${input.range.from} AND "occurredAt" < ${input.range.to} AND "qualityStatus"='accepted'
+      GROUP BY "productId"
+    ), pm AS (
+      SELECT "productId", COUNT(*) FILTER (WHERE "eventType"='view_product')::bigint AS "previousViews"
+      FROM "product_analytics_events"
+      WHERE "occurredAt" >= ${input.range.previousFrom} AND "occurredAt" < ${input.range.previousTo} AND "qualityStatus"='accepted'
+      GROUP BY "productId"
+    ), viewed_sessions AS (
+      SELECT DISTINCT "productId", "sessionId"
+      FROM "product_analytics_events"
+      WHERE "occurredAt" >= ${input.range.from}
+        AND "occurredAt" < ${input.range.to}
+        AND "qualityStatus"='accepted'
+        AND "eventType"='view_product'
+        AND "sessionId" IS NOT NULL
+    ), outbound_session_counts AS (
+      SELECT vs."productId", COUNT(*)::bigint AS "outboundSessions"
+      FROM viewed_sessions vs
+      WHERE EXISTS (
+        SELECT 1
+        FROM "product_analytics_events" outbound_event
+        WHERE outbound_event."productId"=vs."productId"
+          AND outbound_event."sessionId"=vs."sessionId"
+          AND outbound_event."eventType"='click_outbound_product'
+          AND outbound_event."qualityStatus"='accepted'
+          AND outbound_event."occurredAt" >= ${input.range.from}
+          AND outbound_event."occurredAt" < ${input.range.to}
+      )
+      GROUP BY vs."productId"
+    ), qualified_exposures AS (
+      SELECT DISTINCT "productId", "exposureId"
+      FROM "product_analytics_events"
+      WHERE "occurredAt" >= ${input.range.from}
+        AND "occurredAt" < ${input.range.to}
+        AND "qualityStatus"='accepted'
+        AND "eventType"='impression_card_product'
+        AND "exposureId" IS NOT NULL
+    ), clicked_exposures AS (
+      SELECT DISTINCT "productId", "exposureId"
+      FROM "product_analytics_events"
+      WHERE "occurredAt" >= ${input.range.from}
+        AND "occurredAt" < ${input.range.to}
+        AND "qualityStatus"='accepted'
+        AND "eventType"='click_card_product'
+        AND "exposureId" IS NOT NULL
+    ), card_rates AS (
+      SELECT q."productId",
+        COUNT(*)::bigint AS "qualifyingExposures",
+        COUNT(c."exposureId")::bigint AS "clickedQualifiedExposures"
+      FROM qualified_exposures q
+      LEFT JOIN clicked_exposures c
+        ON c."productId"=q."productId" AND c."exposureId"=q."exposureId"
+      GROUP BY q."productId"
+    ), source_counts AS (
+      SELECT "productId", "acquisitionChannel",
+        COUNT(DISTINCT "sessionId")::bigint AS "sourceSessions"
+      FROM "product_analytics_events"
+      WHERE "occurredAt" >= ${input.range.from}
+        AND "occurredAt" < ${input.range.to}
+        AND "qualityStatus"='accepted'
+        AND "eventType"='view_product'
+        AND "sessionId" IS NOT NULL
+        AND "acquisitionChannel" IS NOT NULL
+      GROUP BY "productId", "acquisitionChannel"
+    ), dominant_source AS (
+      SELECT DISTINCT ON ("productId")
+        "productId", "acquisitionChannel" AS "dominantSource"
+      FROM source_counts
+      ORDER BY "productId", "sourceSessions" DESC, "acquisitionChannel" ASC
     ), ai AS (
-      SELECT "productId", COUNT(*) FILTER (WHERE "type"='follow')::bigint AS "activeFollowers"
+      SELECT "productId",
+        COUNT(*) FILTER (WHERE "type"='follow')::bigint AS "activeFollowers",
+        COUNT(*) FILTER (WHERE "type"='save')::bigint AS "activeSaves",
+        COUNT(*) FILTER (WHERE "type"='support')::bigint AS "activeSupports",
+        COUNT(*) FILTER (WHERE "type"='vote')::bigint AS "activeVotes"
       FROM "entity_interactions"
       WHERE "entityType"='product' AND "productId" IS NOT NULL
+      GROUP BY "productId"
+    ), rc AS (
+      SELECT "productId", COUNT(*)::bigint AS "reactionCount"
+      FROM "reactions"
+      GROUP BY "productId"
+    ), dc AS (
+      SELECT "productId", COUNT(*)::bigint AS "discussionCount"
+      FROM "discussions"
+      WHERE "productId" IS NOT NULL AND "deletedAt" IS NULL
       GROUP BY "productId"
     )
   `;
 
   const [rows, countRow, summaryRows, meta] = await Promise.all([
     prisma.$queryRaw<ListRow[]>(Prisma.sql`
-      ${commonCtes}
+      ${listCtes}
       SELECT p."id", p."slug", p."title", p."coverImage", p."category", p."status"::text AS "status",
-        p."publishedAt", p."updatedAt", w."displayName" AS "ownerName",
+        p."publishedAt", p."updatedAt",
+        COALESCE(w."displayName", NULLIF(p."creatorName",''), u."name", u."username") AS "ownerName",
+        NULLIF(p."metadata"->>'scheduledApprovalAt','') AS "scheduledApprovalAt",
         COALESCE(cm."validViews",0)::bigint AS "validViews",
         COALESCE(cm."uniqueVisitors",0)::bigint AS "uniqueVisitors",
         COALESCE(cm."sessions",0)::bigint AS "sessions",
         COALESCE(cm."outboundClicks",0)::bigint AS "outboundClicks",
         COALESCE(cm."cardImpressions",0)::bigint AS "cardImpressions",
         COALESCE(cm."cardClicks",0)::bigint AS "cardClicks",
+        COALESCE(cr."qualifyingExposures",0)::bigint AS "qualifyingExposures",
+        COALESCE(cr."clickedQualifiedExposures",0)::bigint AS "clickedQualifiedExposures",
+        COALESCE(osc."outboundSessions",0)::bigint AS "outboundSessions",
         COALESCE(pm."previousViews",0)::bigint AS "previousViews",
-        COALESCE(ai."activeFollowers",0)::bigint AS "activeFollowers"
+        COALESCE(ai."activeFollowers",0)::bigint AS "activeFollowers",
+        COALESCE(ai."activeSaves",0)::bigint AS "activeSaves",
+        COALESCE(ai."activeSupports",0)::bigint AS "activeSupports",
+        COALESCE(ai."activeVotes",0)::bigint AS "activeVotes",
+        COALESCE(rc."reactionCount",0)::bigint AS "reactionCount",
+        COALESCE(dc."discussionCount",0)::bigint AS "discussionCount",
+        ds."dominantSource"
       FROM "products" p
       LEFT JOIN "workspaces" w ON w."id"=p."ownerWorkspaceId"
+      LEFT JOIN "users" u ON u."id"=p."creatorId"
       LEFT JOIN cm ON cm."productId"=p."id"
       LEFT JOIN pm ON pm."productId"=p."id"
       LEFT JOIN ai ON ai."productId"=p."id"
+      LEFT JOIN outbound_session_counts osc ON osc."productId"=p."id"
+      LEFT JOIN card_rates cr ON cr."productId"=p."id"
+      LEFT JOIN dominant_source ds ON ds."productId"=p."id"
+      LEFT JOIN rc ON rc."productId"=p."id"
+      LEFT JOIN dc ON dc."productId"=p."id"
       ${productWhere}
       ${metricWhere}
-      ORDER BY ${Prisma.raw(sortExpr)} ${dir}, p."id" ASC
+      ORDER BY ${growthOrder}
       LIMIT ${input.pageSize} OFFSET ${offset}
     `),
     prisma.$queryRaw<Array<{ total: bigint }>>(Prisma.sql`
-      ${commonCtes}
+      ${metricCtes}
       SELECT COUNT(*)::bigint AS total
       FROM "products" p
       LEFT JOIN "workspaces" w ON w."id"=p."ownerWorkspaceId"
+      LEFT JOIN "users" u ON u."id"=p."creatorId"
       LEFT JOIN cm ON cm."productId"=p."id"
       LEFT JOIN pm ON pm."productId"=p."id"
       ${productWhere}
       ${metricWhere}
     `),
     prisma.$queryRaw<SummaryRow[]>(Prisma.sql`
-      WITH filtered AS (
-        SELECT p."id"
-        FROM "products" p
-        LEFT JOIN "workspaces" w ON w."id"=p."ownerWorkspaceId"
-        ${productWhere}
-      )
+      ${metricCtes}
       SELECT
         COUNT(*) FILTER (WHERE e."eventType"='view_product')::bigint AS "validViews",
         COUNT(DISTINCT e."anonymousId") FILTER (WHERE e."eventType"='view_product')::bigint AS "uniqueVisitors",
         COUNT(DISTINCT e."sessionId") FILTER (WHERE e."eventType"='view_product')::bigint AS "sessions",
         COUNT(*) FILTER (WHERE e."eventType"='click_outbound_product')::bigint AS "outboundClicks"
-      FROM filtered f
+      FROM (
+        SELECT p."id"
+        FROM "products" p
+        LEFT JOIN "workspaces" w ON w."id"=p."ownerWorkspaceId"
+      LEFT JOIN "users" u ON u."id"=p."creatorId"
+        LEFT JOIN cm ON cm."productId"=p."id"
+        LEFT JOIN pm ON pm."productId"=p."id"
+        ${productWhere}
+        ${metricWhere}
+      ) filtered
       LEFT JOIN "product_analytics_events" e
-        ON e."productId"=f."id"
+        ON e."productId"=filtered."id"
         AND e."occurredAt">=${input.range.from}
         AND e."occurredAt"<${input.range.to}
         AND e."qualityStatus"='accepted'
@@ -286,13 +455,26 @@ export async function listProductAnalytics(input: {
         publishedAt: row.publishedAt,
         updatedAt: row.updatedAt,
         ownerName: row.ownerName,
+        scheduledApprovalAt: row.scheduledApprovalAt,
         validViews: current,
         uniqueVisitors: Number(row.uniqueVisitors),
         sessions: Number(row.sessions),
         outboundClicks: Number(row.outboundClicks),
         cardImpressions: Number(row.cardImpressions),
         cardClicks: Number(row.cardClicks),
+        cardCtr: Number(row.qualifyingExposures)
+          ? Number(row.clickedQualifiedExposures) / Number(row.qualifyingExposures)
+          : null,
+        sessionOutboundRate: Number(row.sessions)
+          ? Number(row.outboundSessions) / Number(row.sessions)
+          : null,
         activeFollowers: Number(row.activeFollowers),
+        activeSaves: Number(row.activeSaves),
+        activeSupports: Number(row.activeSupports),
+        activeVotes: Number(row.activeVotes),
+        reactionCount: Number(row.reactionCount),
+        discussionCount: Number(row.discussionCount),
+        dominantSource: row.dominantSource,
         growth: calculateGrowth({
           current,
           previous,
@@ -357,17 +539,33 @@ export async function resolveProductAnalyticsSelectionIds(input: {
         to: addCalendarDays(publishedToRaw, 1),
       })).to
     : null;
+  if (publishedFrom && publishedTo && publishedFrom >= publishedTo) {
+    throw new Error("INVALID_PUBLISHED_RANGE");
+  }
   const limit = Math.min(10_000, Math.max(1, Math.floor(input.limit ?? 10_000)));
 
+  const comparisonCoverage = Prisma.sql`
+    AND COALESCE(pm."previousViews",0) > 0
+    AND (
+      SELECT MIN(metric_coverage."occurredAt")
+      FROM "product_analytics_events" metric_coverage
+      WHERE metric_coverage."qualityStatus"='accepted'
+    ) IS NOT NULL
+    AND (
+      SELECT MIN(metric_coverage."occurredAt")
+      FROM "product_analytics_events" metric_coverage
+      WHERE metric_coverage."qualityStatus"='accepted'
+    ) <= ${input.range.previousFrom}
+  `;
   const metricWhere =
     input.metricFilter === "no_views"
       ? Prisma.sql`AND COALESCE(cm."validViews",0) = 0`
       : input.metricFilter === "no_clicks"
         ? Prisma.sql`AND COALESCE(cm."outboundClicks",0) = 0`
         : input.metricFilter === "growing"
-          ? Prisma.sql`AND COALESCE(cm."validViews",0) > COALESCE(pm."previousViews",0)`
+          ? Prisma.sql`${comparisonCoverage} AND COALESCE(cm."validViews",0) > COALESCE(pm."previousViews",0)`
           : input.metricFilter === "declining"
-            ? Prisma.sql`AND COALESCE(cm."validViews",0) < COALESCE(pm."previousViews",0)`
+            ? Prisma.sql`${comparisonCoverage} AND COALESCE(cm."validViews",0) < COALESCE(pm."previousViews",0)`
             : Prisma.empty;
 
   const rows = await prisma.$queryRaw<Array<{ id: string }>>(Prisma.sql`
@@ -392,6 +590,7 @@ export async function resolveProductAnalyticsSelectionIds(input: {
     SELECT p."id"
     FROM "products" p
     LEFT JOIN "workspaces" w ON w."id"=p."ownerWorkspaceId"
+      LEFT JOIN "users" u ON u."id"=p."creatorId"
     LEFT JOIN cm ON cm."productId"=p."id"
     LEFT JOIN pm ON pm."productId"=p."id"
     WHERE (
@@ -402,7 +601,14 @@ export async function resolveProductAnalyticsSelectionIds(input: {
     )
       AND (${status} = '' OR p."status"::text = ${status})
       AND (${category} = '' OR p."category" = ${category})
-      AND (${owner} = '' OR w."displayName" ILIKE ${"%" + owner + "%"} OR w."slug" ILIKE ${"%" + owner + "%"})
+      AND (
+        ${owner} = ''
+        OR w."displayName" ILIKE ${"%" + owner + "%"}
+        OR w."slug" ILIKE ${"%" + owner + "%"}
+        OR COALESCE(p."creatorName",'') ILIKE ${"%" + owner + "%"}
+        OR COALESCE(u."name",'') ILIKE ${"%" + owner + "%"}
+        OR COALESCE(u."username",'') ILIKE ${"%" + owner + "%"}
+      )
       AND (${publishedFrom}::timestamp IS NULL OR p."publishedAt" >= ${publishedFrom})
       AND (${publishedTo}::timestamp IS NULL OR p."publishedAt" < ${publishedTo})
       AND (
@@ -449,6 +655,8 @@ type ProductSummaryRow = {
   outboundSessions: bigint;
   cardImpressions: bigint;
   cardClicks: bigint;
+  qualifyingExposures: bigint;
+  clickedQualifiedExposures: bigint;
 };
 
 type SeriesRow = {
@@ -473,19 +681,49 @@ export async function getProductAnalyticsSummary(productId: string, range: Produ
 
   const [currentRows, previous, active, reactions, meta, seriesRows] = await Promise.all([
     prisma.$queryRaw<ProductSummaryRow[]>(Prisma.sql`
+      WITH product_events AS (
+        SELECT *
+        FROM "product_analytics_events"
+        WHERE "productId"=${productId}
+          AND "occurredAt">=${range.from}
+          AND "occurredAt"<${range.to}
+          AND "qualityStatus"='accepted'
+      ), viewed_sessions AS (
+        SELECT DISTINCT "sessionId"
+        FROM product_events
+        WHERE "eventType"='view_product' AND "sessionId" IS NOT NULL
+      ), qualified_exposures AS (
+        SELECT DISTINCT "exposureId"
+        FROM product_events
+        WHERE "eventType"='impression_card_product' AND "exposureId" IS NOT NULL
+      )
       SELECT
         COUNT(*) FILTER (WHERE "eventType"='view_product')::bigint AS "validViews",
         COUNT(DISTINCT "anonymousId") FILTER (WHERE "eventType"='view_product')::bigint AS "uniqueVisitors",
-        COUNT(DISTINCT "sessionId") FILTER (WHERE "eventType"='view_product')::bigint AS "sessions",
+        (SELECT COUNT(*)::bigint FROM viewed_sessions) AS "sessions",
         COUNT(*) FILTER (WHERE "eventType"='click_outbound_product')::bigint AS "outboundClicks",
-        COUNT(DISTINCT "sessionId") FILTER (WHERE "eventType"='click_outbound_product')::bigint AS "outboundSessions",
+        (
+          SELECT COUNT(*)::bigint
+          FROM viewed_sessions viewed
+          WHERE EXISTS (
+            SELECT 1 FROM product_events outbound_event
+            WHERE outbound_event."sessionId"=viewed."sessionId"
+              AND outbound_event."eventType"='click_outbound_product'
+          )
+        ) AS "outboundSessions",
         COUNT(*) FILTER (WHERE "eventType"='impression_card_product')::bigint AS "cardImpressions",
-        COUNT(*) FILTER (WHERE "eventType"='click_card_product')::bigint AS "cardClicks"
-      FROM "product_analytics_events"
-      WHERE "productId"=${productId}
-        AND "occurredAt">=${range.from}
-        AND "occurredAt"<${range.to}
-        AND "qualityStatus"='accepted'
+        COUNT(*) FILTER (WHERE "eventType"='click_card_product')::bigint AS "cardClicks",
+        (SELECT COUNT(*)::bigint FROM qualified_exposures) AS "qualifyingExposures",
+        (
+          SELECT COUNT(*)::bigint
+          FROM qualified_exposures qualified
+          WHERE EXISTS (
+            SELECT 1 FROM product_events clicked
+            WHERE clicked."exposureId"=qualified."exposureId"
+              AND clicked."eventType"='click_card_product'
+          )
+        ) AS "clickedQualifiedExposures"
+      FROM product_events
     `),
     prisma.productAnalyticsEvent.count({
       where: {
@@ -542,7 +780,9 @@ export async function getProductAnalyticsSummary(productId: string, range: Produ
       outboundClicks,
       cardImpressions: impressions,
       cardClicks,
-      cardCtr: impressions ? cardClicks / impressions : null,
+      cardCtr: Number(current?.qualifyingExposures || 0)
+        ? Number(current?.clickedQualifiedExposures || 0) / Number(current?.qualifyingExposures || 0)
+        : null,
       sessionOutboundRate: sessions ? outboundSessions / sessions : null,
       active: activeMap,
       reactions: Object.fromEntries(reactions.map((item) => [item.reactionType, item._count._all])),

@@ -16,7 +16,8 @@ Product analytics is currently an **admin-only reporting capability**. Browser c
 - Report ranges are [from, to) (inclusive start, exclusive end).
 - Default comparisons use complete, equal-length local-day ranges. An incomplete current day is not silently compared with a complete day.
 - Anonymous identity is a first-party random UUID. IP and User-Agent are never visitor identity.
-- Session timeout is 30 minutes of inactivity. Login does not replace the browser/session identity.
+- The v1 anonymous browser UUID is stored in first-party localStorage and remains stable until the user/browser clears site storage. No hidden fingerprint or cross-device identity merge is introduced.
+- Session timeout is 30 minutes of inactivity. Login does not replace the browser/session identity. A newly opened external/UTM-tagged document starts a new analytics session even when another tab still has an active session; ordinary internal tabs reuse the active first-party session.
 
 ## Product event contract
 
@@ -181,7 +182,7 @@ Unique visitors are not calculated by summing daily unique values. Sources and a
 
 Aggregation/backfill jobs must expose a checkpoint/watermark or deterministic bucket rebuild strategy and publish their last successful time/lag to report metadata.
 
-The v1 daily worker rebuilds complete Asia/Tehran day buckets deterministically from raw accepted product events plus committed ProductInteractionEvent rows. It persists a date cursor in the existing daily-maintenance checkpoint, processes a bounded number of complete days per run, and can safely rebuild the same day after retry without double-counting. The current local day is never placed into ProductAnalyticsDaily; live/current-day reporting continues to read raw events so aggregate and raw windows do not overlap.
+The v1 daily worker rebuilds complete Asia/Tehran day buckets deterministically from raw accepted product events plus committed ProductInteractionEvent rows. The product-list range scans have a global accepted-event/time index, while scheduled publishing uses a migration-owned expression index over the normalized metadata scheduledApprovalAt value so due work does not depend on opening or scanning the admin list. It persists a date cursor in the existing daily-maintenance checkpoint, processes a bounded number of complete days per run, and can safely rebuild the same day after retry without double-counting. The current local day is never placed into ProductAnalyticsDaily; live/current-day reporting continues to read raw events so aggregate and raw windows do not overlap.
 
 ## Retention policy
 

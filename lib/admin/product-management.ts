@@ -78,7 +78,6 @@ type ProductSavePayload = {
 };
 
 const REVIEW_STATUSES = new Set<string>(Object.values(ReviewStatus));
-const ADMIN_REVIEW_QUEUE_STATUSES: ReviewStatus[] = [ReviewStatus.draft, ReviewStatus.pending_review, ReviewStatus.needs_edit, ReviewStatus.paused];
 const RISK_LEVELS = new Set<string>(Object.values(RiskLevel));
 
 function str(value: unknown): string {
@@ -284,29 +283,42 @@ export async function runDueProductSchedules(
   const batchSize = Math.min(250, Math.max(10, Math.floor(options.batchSize ?? 100)));
   const maxScanned = Math.min(20_000, Math.max(batchSize, Math.floor(options.maxScanned ?? 5_000)));
   const deadlineAt = options.deadlineAt ?? Date.now() + 10_000;
-  let cursor = options.cursor ?? null;
+  const nowIso = now.toISOString();
   let scanned = 0;
   let published = 0;
   let complete = false;
 
+  // Due rows leave this predicate as soon as they are successfully published.
+  // That makes the worker resumable without depending on list reads or a
+  // fragile offset: after a timeout/retry, the next run starts with the oldest
+  // still-due rows. The migration adds an expression index for this exact path.
+  void options.cursor;
+
   while (scanned < maxScanned && Date.now() < deadlineAt - 250) {
-    const candidates = await prisma.product.findMany({
-      where: { status: { in: ADMIN_REVIEW_QUEUE_STATUSES } },
-      orderBy: { id: "asc" },
-      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
-      select: { id: true, metadata: true, status: true },
-      take: Math.min(batchSize, maxScanned - scanned),
-    });
+    const take = Math.min(batchSize, maxScanned - scanned);
+    const candidates = await prisma.$queryRaw<Array<{
+      id: string;
+      metadata: Prisma.JsonValue | null;
+      status: ReviewStatus;
+    }>>(Prisma.sql`
+      SELECT p."id", p."metadata", p."status"
+      FROM "products" p
+      WHERE p."status" IN ('draft', 'pending_review', 'needs_edit', 'paused')
+        AND COALESCE(p."metadata"->>'scheduledApprovalAt', '') <> ''
+        AND p."metadata"->>'scheduledApprovalAt' <= ${nowIso}
+      ORDER BY p."metadata"->>'scheduledApprovalAt' ASC, p."id" ASC
+      LIMIT ${take}
+    `);
+
     if (!candidates.length) {
-      cursor = null;
       complete = true;
       break;
     }
 
     for (const product of candidates) {
-      cursor = product.id;
       scanned += 1;
       if (Date.now() >= deadlineAt - 250) break;
+
       const metadata = asRecord(product.metadata);
       const dueAt = dateOrNull(metadata.scheduledApprovalAt);
       if (!dueAt || dueAt > now) continue;
@@ -329,6 +341,7 @@ export async function runDueProductSchedules(
         },
       });
       if (!updated.count) continue;
+
       published += 1;
       await writeProductAudit(
         { actorEmail: "system:scheduled-products" },
@@ -342,8 +355,7 @@ export async function runDueProductSchedules(
       );
     }
 
-    if (candidates.length < batchSize) {
-      cursor = null;
+    if (candidates.length < take) {
       complete = true;
       break;
     }
@@ -353,7 +365,7 @@ export async function runDueProductSchedules(
     scanned,
     published,
     complete,
-    checkpoint: { cursor },
+    checkpoint: { cursor: null as string | null },
   };
 }
 

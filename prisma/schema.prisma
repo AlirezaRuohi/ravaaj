@@ -916,6 +916,8 @@ model Product {
   analyticsDaily ProductAnalyticsDaily[]
 
   @@index([status])
+  @@index([status, publishedAt, id])
+  @@index([category, status, updatedAt, id])
   @@index([ownerWorkspaceId, status, updatedAt])
   @@index([createdByUserId, createdAt])
   @@map("products")
@@ -1608,6 +1610,7 @@ model ProductAnalyticsEvent {
   @@index([productId, anonymousId, occurredAt])
   @@index([productId, acquisitionChannel, occurredAt])
   @@index([productId, discoveryPlacement, occurredAt])
+  @@index([qualityStatus, occurredAt, productId])
   @@index([actorUserId, occurredAt])
   @@index([receivedAt])
   @@map("product_analytics_events")

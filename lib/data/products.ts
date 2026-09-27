@@ -604,7 +604,7 @@ export async function dbIncrementProductView(rawSlug: string, viewerId?: string)
     const p = await prisma.product.findUnique({ where: { slug }, select: { creatorId: true, ownerWorkspaceId: true } });
     if (!p) return;
     if (viewerId && await userCanManageOwnedEntity({ userId: viewerId, ownerWorkspaceId: p.ownerWorkspaceId, legacyOwnerUserId: p.creatorId })) return; // بازدیدِ اعضای تیم سازنده از محصولِ خودشان شمرده نشود
-    await prisma.product.update({ where: { slug }, data: { viewCount: { increment: 1 } }, select: { id: true } });
+    await prisma.$executeRaw(Prisma.sql`UPDATE "products" SET "viewCount"="viewCount"+1 WHERE "slug"=${slug}`);
   } catch (error) {
     console.error("Failed to increment product view:", error);
     // بی‌خطر: شمارشِ بازدید نباید رندرِ صفحه را خراب کند
@@ -1534,10 +1534,13 @@ export async function dbAddReaction(
       await tx.reaction.create({
         data: { productId: product.id, reactionType: reactionKey, userId },
       });
-      await tx.product.update({
-        where: { id: product.id },
-        data: { reactionCount: { increment: 1 } },
-      });
+      // Reaction counters are compatibility snapshots and must not advance
+      // Product.updatedAt, which the admin list treats as content-edit time.
+      await tx.$executeRaw(Prisma.sql`
+        UPDATE "products"
+        SET "reactionCount"="reactionCount"+1
+        WHERE "id"=${product.id}
+      `);
       await appendProductMutationEvent(tx, {
         requestId,
         productId: product.id,

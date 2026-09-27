@@ -12,6 +12,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
   }
 
+  const canViewSensitiveUsers = hasPermission(session, "users.view");
   const url = new URL(request.url);
   const q = (url.searchParams.get("q") || "")
     .replace(/[ي]/g, "ی")
@@ -21,15 +22,23 @@ export async function GET(request: Request) {
     .trim()
     .slice(0, 100);
   const selectedId = (url.searchParams.get("selectedId") || "").trim();
-  const page = Math.max(1, Number(url.searchParams.get("page") || 1));
-  const pageSize = Math.min(25, Math.max(5, Number(url.searchParams.get("pageSize") || 12)));
+  const rawPage = Number(url.searchParams.get("page") || 1);
+  const page = Number.isInteger(rawPage) && rawPage > 0 ? rawPage : 1;
+  const rawPageSize = Number(url.searchParams.get("pageSize") || 12);
+  const pageSize = Number.isInteger(rawPageSize)
+    ? Math.min(25, Math.max(5, rawPageSize))
+    : 12;
   const where = q
     ? {
         OR: [
           { name: { contains: q, mode: "insensitive" as const } },
           { username: { contains: q, mode: "insensitive" as const } },
-          { phone: { contains: q, mode: "insensitive" as const } },
-          { email: { contains: q, mode: "insensitive" as const } },
+          ...(canViewSensitiveUsers
+            ? [
+                { phone: { contains: q, mode: "insensitive" as const } },
+                { email: { contains: q, mode: "insensitive" as const } },
+              ]
+            : []),
         ],
       }
     : {};
@@ -58,11 +67,15 @@ export async function GET(request: Request) {
   return NextResponse.json({
     data: merged.map((user) => ({
       id: user.id,
-      label: user.name || user.username || user.phone || user.email || user.id,
+      label:
+        user.name ||
+        user.username ||
+        (canViewSensitiveUsers ? user.phone || user.email : null) ||
+        user.id,
       name: user.name,
       username: user.username,
-      phone: user.phone,
-      email: user.email,
+      phone: canViewSensitiveUsers ? user.phone : null,
+      email: canViewSensitiveUsers ? user.email : null,
       city: user.city,
     })),
     total,

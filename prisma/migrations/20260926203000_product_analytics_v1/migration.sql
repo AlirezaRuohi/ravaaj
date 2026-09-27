@@ -97,6 +97,12 @@ CREATE INDEX IF NOT EXISTS "product_analytics_events_productId_sessionId_occurre
 CREATE INDEX IF NOT EXISTS "product_analytics_events_productId_anonymousId_occurredAt_idx" ON "product_analytics_events"("productId","anonymousId","occurredAt");
 CREATE INDEX IF NOT EXISTS "product_analytics_events_productId_acquisitionChannel_occurredAt_idx" ON "product_analytics_events"("productId","acquisitionChannel","occurredAt");
 CREATE INDEX IF NOT EXISTS "product_analytics_events_productId_discoveryPlacement_occurredAt_idx" ON "product_analytics_events"("productId","discoveryPlacement","occurredAt");
+CREATE INDEX IF NOT EXISTS "product_analytics_events_qualityStatus_occurredAt_productId_idx" ON "product_analytics_events"("qualityStatus","occurredAt","productId");
+CREATE INDEX IF NOT EXISTS "products_status_publishedAt_id_idx" ON "products"("status","publishedAt","id");
+CREATE INDEX IF NOT EXISTS "products_category_status_updatedAt_id_idx" ON "products"("category","status","updatedAt","id");
+CREATE INDEX IF NOT EXISTS "products_scheduledApprovalAt_id_idx"
+ON "products"((("metadata"->>'scheduledApprovalAt')), "id")
+WHERE COALESCE("metadata"->>'scheduledApprovalAt','') <> '';
 CREATE INDEX IF NOT EXISTS "product_interaction_events_productId_interactionType_occurredAt_idx" ON "product_interaction_events"("productId","interactionType","occurredAt");
 CREATE INDEX IF NOT EXISTS "entity_interactions_productId_type_createdAt_idx" ON "entity_interactions"("productId","type","createdAt");
 CREATE UNIQUE INDEX IF NOT EXISTS "entity_interactions_product_user_type_key" ON "entity_interactions"("userId","productId","type") WHERE "entityType" = 'product' AND "productId" IS NOT NULL;

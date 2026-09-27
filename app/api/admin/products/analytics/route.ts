@@ -12,8 +12,10 @@ export async function GET(request: Request) {
   if (!hasPermission(session, "view.analytics.products") || !hasPermission(session, "products.view")) return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
   if (!productAnalyticsAdminEnabled()) return NextResponse.json({ error: "PRODUCT_ANALYTICS_ADMIN_DISABLED" }, { status: 503 });
   const url = new URL(request.url);
-  const page = Math.max(1, Number(url.searchParams.get("page") || 1));
-  const pageSize = [25, 50, 100].includes(Number(url.searchParams.get("pageSize"))) ? Number(url.searchParams.get("pageSize")) : 25;
+  const rawPage = Number(url.searchParams.get("page") || 1);
+  const page = Number.isInteger(rawPage) && rawPage > 0 ? rawPage : 1;
+  const rawPageSize = Number(url.searchParams.get("pageSize"));
+  const pageSize = [25, 50, 100].includes(rawPageSize) ? rawPageSize : 25;
   const direction = url.searchParams.get("direction") === "asc" ? "asc" : "desc";
   try {
     const range = parseAnalyticsRange(url.searchParams);

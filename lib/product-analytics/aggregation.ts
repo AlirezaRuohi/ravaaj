@@ -9,7 +9,7 @@ import {
 
 const TIMEZONE: ProductAnalyticsTimezone = "Asia/Tehran";
 const SCHEMA_VERSION = 1;
-const DATE_ONLY = /^\\d{4}-\\d{2}-\\d{2}$/;
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
 type AggregateRow = {
   productId: string;
@@ -77,6 +77,9 @@ export async function rebuildProductAnalyticsDailyBucket(reportDate: string, agg
   `);
 
   await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw(Prisma.sql`
+      SELECT pg_advisory_xact_lock(hashtext(${`product-analytics-daily:${reportDate}:${SCHEMA_VERSION}`}))
+    `);
     await tx.productAnalyticsDaily.deleteMany({ where: { reportDate: from, schemaVersion: SCHEMA_VERSION } });
     if (!rows.length) return;
     await tx.productAnalyticsDaily.createMany({
@@ -92,21 +95,48 @@ export async function rebuildProductAnalyticsDailyBucket(reportDate: string, agg
   return { reportDate, products: rows.length, lastAggregatedAt: aggregatedAt.toISOString() };
 }
 
-export async function runProductAnalyticsAggregation(now = new Date(), options: { cursor?: string | null; maxDays?: number; deadlineAt?: number } = {}) {
+export async function runProductAnalyticsAggregation(
+  now = new Date(),
+  options: { cursor?: string | null; maxDays?: number; deadlineAt?: number } = {},
+) {
   const latestCompleteDate = addCalendarDays(localDateString(now, TIMEZONE), -1);
   const earliest = await firstAnalyticsLocalDate();
-  let cursor = options.cursor && DATE_ONLY.test(options.cursor) ? options.cursor : earliest;
+  let cursor =
+    options.cursor && DATE_ONLY.test(options.cursor)
+      ? options.cursor
+      : earliest ?? latestCompleteDate;
   const maxDays = Math.max(1, Math.min(31, Math.floor(options.maxDays ?? 7)));
   const deadlineAt = options.deadlineAt ?? Number.POSITIVE_INFINITY;
-  if (!cursor || cursor > latestCompleteDate) return { processedDays: 0, products: 0, complete: true, latestCompleteDate, checkpoint: { cursor: null as string | null } };
+
+  if (cursor > latestCompleteDate) {
+    return {
+      processedDays: 0,
+      products: 0,
+      complete: true,
+      latestCompleteDate,
+      checkpoint: { cursor },
+    };
+  }
+
   let processedDays = 0;
   let products = 0;
-  while (processedDays < maxDays && cursor <= latestCompleteDate && Date.now() < deadlineAt - 500) {
+  while (
+    processedDays < maxDays &&
+    cursor <= latestCompleteDate &&
+    Date.now() < deadlineAt - 500
+  ) {
     const result = await rebuildProductAnalyticsDailyBucket(cursor, now);
     products += result.products;
     processedDays += 1;
     cursor = addCalendarDays(cursor, 1);
   }
+
   const complete = cursor > latestCompleteDate;
-  return { processedDays, products, complete, latestCompleteDate, checkpoint: { cursor: complete ? null : cursor } };
+  return {
+    processedDays,
+    products,
+    complete,
+    latestCompleteDate,
+    checkpoint: { cursor },
+  };
 }
