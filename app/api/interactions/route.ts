@@ -6,7 +6,7 @@ import {
   isEntityType,
   isInteractionType,
   publicEntityExists,
-  toggleEntityInteraction,
+  setEntityInteractionState,
 } from "@/lib/data/interactions";
 import { consumeRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
 
@@ -41,7 +41,7 @@ export async function POST(req: Request) {
   const limit = await consumeRateLimit({ namespace: "interaction-user", identifier: userId, limit: 60, windowSeconds: 10 * 60 });
   if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
 
-  const body = (await req.json().catch(() => ({}))) as { entityType?: string; slug?: string; type?: string };
+  const body = (await req.json().catch(() => ({}))) as { entityType?: string; slug?: string; type?: string; desiredState?: boolean; requestId?: string; analyticsContext?: { sessionId?: string; anonymousId?: string; acquisitionChannel?: string; discoveryPlacement?: string } };
   if (!isEntityType(body.entityType) || !body.slug || !isInteractionType(body.type)) {
     return NextResponse.json({ message: "درخواست نامعتبر است." }, { status: 400 });
   }
@@ -49,6 +49,36 @@ export async function POST(req: Request) {
     return NextResponse.json({ message: "مورد عمومی پیدا نشد." }, { status: 404 });
   }
 
-  const result = await toggleEntityInteraction(userId, body.entityType, body.slug, body.type);
-  return NextResponse.json({ ok: true, active: result.active, type: result.type, counts: result.counts });
+  const desiredState = typeof body.desiredState === "boolean"
+    ? body.desiredState
+    : !(await getEntityState(userId, body.entityType, body.slug))[body.type];
+  const requestId =
+    typeof body.requestId === "string" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.requestId)
+      ? body.requestId
+      : undefined;
+  try {
+    const result = await setEntityInteractionState(
+      userId,
+      body.entityType,
+      body.slug,
+      body.type,
+      desiredState,
+      requestId,
+      body.analyticsContext,
+    );
+    return NextResponse.json({
+      ok: true,
+      active: result.active,
+      type: result.type,
+      counts: result.counts,
+      duplicate: result.duplicate,
+      requestId: result.requestId,
+    });
+  } catch (error) {
+    if (error instanceof Error && error.message === "PRODUCT_INTERACTION_REQUEST_ID_CONFLICT") {
+      return NextResponse.json({ message: "requestId قبلاً برای فرمان دیگری استفاده شده است." }, { status: 409 });
+    }
+    throw error;
+  }
 }

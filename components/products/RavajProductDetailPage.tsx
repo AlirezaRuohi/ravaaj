@@ -41,6 +41,8 @@ import { ResilientImage } from "@/components/media/ResilientImage";
 import { EntityBreadcrumb } from "@/components/shared/EntityBreadcrumb";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { discussionAnchorId, readDiscussionDeepLinkId, scrollToDiscussionDeepLink } from "@/lib/discussion-deep-link";
+import { createProductAnalyticsEvent, ensureAnalyticsSession, readProductAnalyticsContext, sendProductAnalyticsEvent } from "@/lib/product-analytics/browser";
+import { useProductCardAnalytics } from "@/lib/hooks/useProductCardAnalytics";
 
 export type ProductKind = "website" | "app" | "physical" | "saas" | "ai" | "plugin" | "api" | "mvp" | "digital";
 export type ProductStatus = "active" | "beta" | "building" | "ready" | "preorder" | "out-of-stock" | "prototype" | "stopped";
@@ -219,6 +221,16 @@ function normalizeExternalUrl(value: string | undefined) {
 
 function getPrimaryCtaUrl(product: ProductDetail) {
   return normalizeExternalUrl(product.demoUrl || product.primaryCtaUrl || product.officialUrl);
+}
+
+function recordProductBrowserEvent(product: ProductDetail, eventType: "click_outbound_product" | "intent_share_product" | "success_copy_share_product" | "success_native_share_product", targetKind?: "website" | "demo" | "primary" | "share") {
+  const event = createProductAnalyticsEvent({
+    eventType,
+    productSlug: product.slug,
+    targetKind,
+    context: ensureAnalyticsSession(),
+  });
+  void sendProductAnalyticsEvent(event).catch(() => {});
 }
 
 function ProductGallery({ images, videoUrl }: { images: ProductImage[]; videoUrl?: string }) {
@@ -597,6 +609,7 @@ function ProductHeroCard({ product, onVoteClick, hasVoted, interaction }: { prod
           href={getPrimaryCtaUrl(product)}
           target="_blank"
           rel="noreferrer"
+          onClick={() => recordProductBrowserEvent(product, "click_outbound_product", product.demoUrl ? "demo" : "primary")}
           className="group relative inline-flex h-14 cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-l from-violet-700 to-violet-500 px-5 text-sm font-black text-white no-underline shadow-[0_8px_20px_rgba(109,40,217,0.16)] transition-all duration-300 ease-out hover:-translate-y-1 hover:scale-[1.02] hover:shadow-[0_12px_26px_rgba(109,40,217,0.20)] active:translate-y-0 active:scale-[0.98] focus:outline-none focus:ring-4 focus:ring-violet-200"
         >
           <span className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/25 to-transparent transition-transform duration-700 ease-out group-hover:translate-x-full" />
@@ -852,7 +865,13 @@ function ReactionsBar({ reactions, slug }: { reactions: ProductReaction[]; slug:
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ reactionKey: reaction.key }),
+        body: JSON.stringify({
+          reactionKey: reaction.key,
+          analyticsContext: {
+            requestId: crypto.randomUUID(),
+            ...readProductAnalyticsContext({ productSlug: slug }),
+          },
+        }),
       });
       const data = await response.json().catch(() => ({})) as { message?: string; error?: string };
       if (response.status === 401) {
@@ -1319,7 +1338,14 @@ function DiscussionsTab({ discussions, slug, onDiscussionAdded, onDiscussionRemo
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ question: normalizedQuestion, tag: selectedTag }),
+        body: JSON.stringify({
+          question: normalizedQuestion,
+          tag: selectedTag,
+          analyticsContext: {
+            requestId: crypto.randomUUID(),
+            ...readProductAnalyticsContext({ productSlug: slug }),
+          },
+        }),
       });
       const data = await res.json();
       if (res.ok && data.discussion) {
@@ -1378,7 +1404,15 @@ function DiscussionsTab({ discussions, slug, onDiscussionAdded, onDiscussionRemo
     try {
       const res = await fetch(`/api/products/${encodeURIComponent(slug)}/discussions/${encodeURIComponent(discussion.id)}/like`, {
         method: "POST",
+        headers: { "Content-Type": "application/json" },
         credentials: "include",
+        body: JSON.stringify({
+          desiredState: willLike,
+          analyticsContext: {
+            requestId: crypto.randomUUID(),
+            ...readProductAnalyticsContext({ productSlug: slug }),
+          },
+        }),
       });
       if (res.status === 401) {
         window.location.href = `/auth2?next=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}`;
@@ -1943,6 +1977,56 @@ function BadgesTab({ product }: { product: ProductDetail }) {
   );
 }
 
+function RelatedProductCard({ product, index }: { product: SimilarProduct; index: number }) {
+  const { setAnalyticsNode, trackClick } = useProductCardAnalytics({
+    productSlug: product.slug,
+    placement: "related",
+    placementId: "product-related",
+    enabled: Boolean(product.slug),
+  });
+  const thumb = product.icon;
+  const card = (
+    <article className="group relative h-full overflow-hidden rounded-[1.75rem] border border-violet-100 bg-gradient-to-br from-white via-white to-violet-50/70 p-3 text-right shadow-[0_16px_42px_rgba(88,28,135,0.06)] transition duration-300 hover:-translate-y-1 hover:border-violet-200 hover:shadow-[0_24px_60px_rgba(88,28,135,0.12)]">
+      <div className="absolute -left-10 -top-10 h-28 w-28 rounded-full bg-violet-100/70 blur-2xl transition duration-300 group-hover:bg-violet-200/80" />
+      <div className="relative flex items-start gap-3">
+        <span className={cn("grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-[1.35rem] bg-gradient-to-br text-sm font-black text-white shadow-lg transition duration-300 group-hover:scale-105 group-hover:rotate-2", product.accent || "from-violet-500 to-fuchsia-500")}>
+          {thumb ? <RuntimeImage src={thumb} alt={`آیکون ${product.name}`} className="h-full w-full object-contain p-1.5" onError={(event) => { event.currentTarget.style.display = "none"; }} /> : product.name.slice(0, 2)}
+        </span>
+        <div className="min-w-0 flex-1 pt-1">
+          <div className="mb-2 flex flex-wrap items-center gap-1.5">
+            <span className="rounded-full bg-white/90 px-2.5 py-1 text-[10px] font-black text-violet-700 ring-1 ring-violet-100">{product.rating === "—" ? `مرتبط ${index + 1}` : product.rating}</span>
+          </div>
+          <h3 className="line-clamp-1 text-sm font-black text-slate-950 transition group-hover:text-violet-700 sm:text-base">{product.name}</h3>
+          <p className="mt-1.5 line-clamp-2 text-[11px] font-bold leading-6 text-slate-500">{product.tagline}</p>
+        </div>
+      </div>
+      <div className="relative mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
+        <span className="text-[10px] font-black text-slate-400">پیشنهاد مرتبط</span>
+        {product.slug ? (
+          <span className="inline-flex items-center gap-1 rounded-full bg-violet-600 px-3 py-1.5 text-[10px] font-black text-white shadow-lg shadow-violet-100 transition duration-300 group-hover:-translate-x-1">
+            مشاهده
+            <ChevronLeft className="h-3.5 w-3.5" />
+          </span>
+        ) : null}
+      </div>
+    </article>
+  );
+  if (!product.slug) return <div className="h-full">{card}</div>;
+  return (
+    <a
+      ref={setAnalyticsNode}
+      href={`/products/${encodeURIComponent(product.slug)}`}
+      onClick={trackClick}
+      onAuxClick={trackClick}
+      data-product-placement="related"
+      data-product-placement-id="product-related"
+      className="block h-full"
+    >
+      {card}
+    </a>
+  );
+}
+
 function SimilarProductsTab({ products }: { products: SimilarProduct[] }) {
   return (
     <Card title="محصولات مرتبط">
@@ -1950,36 +2034,9 @@ function SimilarProductsTab({ products }: { products: SimilarProduct[] }) {
         <EmptyTabState text="فعلاً محصول مرتبطی برای نمایش ثبت نشده است." />
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {products.map((product, index) => {
-            const thumb = product.icon;
-            const card = (
-              <article className="group relative h-full overflow-hidden rounded-[1.75rem] border border-violet-100 bg-gradient-to-br from-white via-white to-violet-50/70 p-3 text-right shadow-[0_16px_42px_rgba(88,28,135,0.06)] transition duration-300 hover:-translate-y-1 hover:border-violet-200 hover:shadow-[0_24px_60px_rgba(88,28,135,0.12)]">
-                <div className="absolute -left-10 -top-10 h-28 w-28 rounded-full bg-violet-100/70 blur-2xl transition duration-300 group-hover:bg-violet-200/80" />
-                <div className="relative flex items-start gap-3">
-                  <span className={cn("grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-[1.35rem] bg-gradient-to-br text-sm font-black text-white shadow-lg transition duration-300 group-hover:scale-105 group-hover:rotate-2", product.accent || "from-violet-500 to-fuchsia-500")}>
-                    {thumb ? <RuntimeImage src={thumb} alt={`آیکون ${product.name}`} className="h-full w-full object-contain p-1.5" onError={(event) => { event.currentTarget.style.display = "none"; }} /> : product.name.slice(0, 2)}
-                  </span>
-                  <div className="min-w-0 flex-1 pt-1">
-                    <div className="mb-2 flex flex-wrap items-center gap-1.5">
-                      <span className="rounded-full bg-white/90 px-2.5 py-1 text-[10px] font-black text-violet-700 ring-1 ring-violet-100">{product.rating === "—" ? `مرتبط ${index + 1}` : product.rating}</span>
-                    </div>
-                    <h3 className="line-clamp-1 text-sm font-black text-slate-950 transition group-hover:text-violet-700 sm:text-base">{product.name}</h3>
-                    <p className="mt-1.5 line-clamp-2 text-[11px] font-bold leading-6 text-slate-500">{product.tagline}</p>
-                  </div>
-                </div>
-                <div className="relative mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
-                  <span className="text-[10px] font-black text-slate-400">پیشنهاد مرتبط</span>
-                  {product.slug ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-violet-600 px-3 py-1.5 text-[10px] font-black text-white shadow-lg shadow-violet-100 transition duration-300 group-hover:-translate-x-1">
-                      مشاهده
-                      <ChevronLeft className="h-3.5 w-3.5" />
-                    </span>
-                  ) : null}
-                </div>
-              </article>
-            );
-            return product.slug ? <a key={product.slug} href={`/products/${encodeURIComponent(product.slug)}`} className="block h-full">{card}</a> : <div key={product.name} className="h-full">{card}</div>;
-          })}
+          {products.map((product, index) => (
+            <RelatedProductCard key={product.slug || product.name} product={product} index={index} />
+          ))}
         </div>
       )}
     </Card>
@@ -1993,8 +2050,10 @@ function ShareCard({ product }: { product: ProductDetail }) {
   const telegramUrl = `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(product.name)}`;
 
   const handleCopy = async () => {
+    recordProductBrowserEvent(product, "intent_share_product", "share");
     try {
       await navigator.clipboard.writeText(url);
+      recordProductBrowserEvent(product, "success_copy_share_product", "share");
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1400);
     } catch {
@@ -2007,6 +2066,7 @@ function ShareCard({ product }: { product: ProductDetail }) {
       share?: (data: { title?: string; text?: string; url?: string }) => Promise<void>;
     };
 
+    recordProductBrowserEvent(product, "intent_share_product", "share");
     if (shareNavigator.share) {
       try {
         await shareNavigator.share({
@@ -2014,6 +2074,7 @@ function ShareCard({ product }: { product: ProductDetail }) {
           text: product.tagline,
           url,
         });
+        recordProductBrowserEvent(product, "success_native_share_product", "share");
       } catch {
         // User cancelled the native share sheet.
       }
@@ -2077,6 +2138,7 @@ function ShareCard({ product }: { product: ProductDetail }) {
             target="_blank"
             rel="noreferrer"
             aria-label="اشتراک‌گذاری در تلگرام"
+            onClick={() => recordProductBrowserEvent(product, "intent_share_product", "share")}
             className="group/telegram grid h-11 w-11 cursor-pointer place-items-center rounded-2xl bg-sky-50 text-sky-600 transition-all duration-300 hover:-translate-y-0.5 hover:bg-sky-100 hover:text-sky-700 hover:shadow-[0_12px_26px_rgba(2,132,199,0.12)] focus:outline-none focus:ring-4 focus:ring-sky-100"
           >
             <Send className="h-4 w-4 transition-transform duration-300 group-hover/telegram:-translate-y-0.5" />

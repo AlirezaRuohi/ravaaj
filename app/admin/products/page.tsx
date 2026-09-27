@@ -1,5 +1,5 @@
-import { ProductAdminClient } from "../_components/ProductAdminClient";
+import ProductAnalyticsAdminClient from "./_components/ProductAnalyticsAdminClient";
 
 export default function Page() {
-  return <ProductAdminClient mode="list" />;
+  return <ProductAnalyticsAdminClient />;
 }

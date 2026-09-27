@@ -26,15 +26,15 @@ const ROLE_DEFAULT_PERMISSIONS: Record<string, string[]> = {
   super_admin: ["*"],
   "super admin": ["*"],
   "سوپر ادمین": ["*"],
-  admin: ["queues.view", "products.*", "needs.*", "ideas.*", "campaigns.view", "users.view", "users.credentials_reset", "organizations.view", "comments.*", "tickets.manage", "complaints.manage", "reports.view", "audit.view"],
+  admin: ["queues.view", "view.analytics.products", "products.*", "needs.*", "ideas.*", "campaigns.view", "users.view", "users.credentials_reset", "organizations.view", "comments.*", "tickets.manage", "complaints.manage", "reports.view", "audit.view"],
   "ادمین عملیات": ["system_status.view", "queues.view", "audit.view", "reports.view"],
-  "ادمین محتوا": ["queues.view", "products.*", "product_media.*", "media.*", "comments.*", "needs.*", "ideas.*", "campaigns.view", "organizations.view", "reports.view"],
+  "ادمین محتوا": ["queues.view", "view.analytics.products", "products.*", "product_media.*", "media.*", "comments.*", "needs.*", "ideas.*", "campaigns.view", "organizations.view", "reports.view"],
   "ادمین کمپین": ["queues.view", "campaigns.*", "products.view", "needs.view", "ideas.view", "organizations.view", "payments.view", "refunds.update", "settlements.view", "reports.view"],
   "ادمین مالی": ["queues.view", "payments.*", "manual_payments.*", "manualPayments.*", "refunds.*", "settlements.*", "reconciliation.*", "ledger.*", "campaigns.view", "users.view", "organizations.view", "organizations.manage_payout", "reports.financial", "audit.view"],
   "ادمین احراز و اعتماد": ["queues.view", "organizations.*", "evidence.*", "trust.*", "risk.*", "risks.*", "comments.view", "complaints.view", "users.view", "audit.view"],
   "ادمین پشتیبانی": ["queues.view", "tickets.*", "tickets.manage", "complaints.*", "comments.view", "comments.hide", "comments.redact", "comments.remove", "users.view", "organizations.view", "users.assisted_action", "communications.send_single", "messages.view_sensitive"],
   "ادمین رشد و لانچ": ["growth.*", "banners.*", "promotions.*", "communications.*", "today.*", "badges.view", "tags.*", "reports.view"],
-  "تحلیل‌گر": ["reports.view", "products.view", "needs.view", "ideas.view", "campaigns.view", "users.view", "organizations.view"],
+  "تحلیل‌گر": ["reports.view", "view.analytics.products", "view.audience.products", "products.view", "needs.view", "ideas.view", "campaigns.view", "users.view", "organizations.view"],
   "ممیز/Auditor": ["audit.*", "audit.view", "audit.view_sensitive", "sensitive_logs.view", "reports.view"],
 };
 

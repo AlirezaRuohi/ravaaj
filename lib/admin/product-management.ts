@@ -78,7 +78,6 @@ type ProductSavePayload = {
 };
 
 const REVIEW_STATUSES = new Set<string>(Object.values(ReviewStatus));
-const ADMIN_REVIEW_QUEUE_STATUSES: ReviewStatus[] = [ReviewStatus.draft, ReviewStatus.pending_review, ReviewStatus.needs_edit, ReviewStatus.paused];
 const RISK_LEVELS = new Set<string>(Object.values(RiskLevel));
 
 function str(value: unknown): string {
@@ -272,28 +271,102 @@ async function writeProductAudit(
   });
 }
 
-async function applyDueProductSchedules() {
-  const candidates = await prisma.product.findMany({
-    where: { status: { in: ADMIN_REVIEW_QUEUE_STATUSES } },
-    select: { id: true, metadata: true, status: true },
-    take: 500,
-  });
-  const now = Date.now();
-  await Promise.all(
-    candidates.map(async (p) => {
-      const meta = asRecord(p.metadata);
-      const dueAt = dateOrNull(meta.scheduledApprovalAt);
-      if (!dueAt || dueAt.getTime() > now) return;
-      await prisma.product.update({
-        where: { id: p.id },
+export async function runDueProductSchedules(
+  now = new Date(),
+  options: {
+    cursor?: string | null;
+    batchSize?: number;
+    maxScanned?: number;
+    deadlineAt?: number;
+  } = {},
+) {
+  const batchSize = Math.min(250, Math.max(10, Math.floor(options.batchSize ?? 100)));
+  const maxScanned = Math.min(20_000, Math.max(batchSize, Math.floor(options.maxScanned ?? 5_000)));
+  const deadlineAt = options.deadlineAt ?? Date.now() + 10_000;
+  const nowIso = now.toISOString();
+  let scanned = 0;
+  let published = 0;
+  let complete = false;
+
+  // Due rows leave this predicate as soon as they are successfully published.
+  // That makes the worker resumable without depending on list reads or a
+  // fragile offset: after a timeout/retry, the next run starts with the oldest
+  // still-due rows. The migration adds an expression index for this exact path.
+  void options.cursor;
+
+  while (scanned < maxScanned && Date.now() < deadlineAt - 250) {
+    const take = Math.min(batchSize, maxScanned - scanned);
+    const candidates = await prisma.$queryRaw<Array<{
+      id: string;
+      metadata: Prisma.JsonValue | null;
+      status: ReviewStatus;
+    }>>(Prisma.sql`
+      SELECT p."id", p."metadata", p."status"
+      FROM "products" p
+      WHERE p."status" IN ('draft', 'pending_review', 'needs_edit', 'paused')
+        AND COALESCE(p."metadata"->>'scheduledApprovalAt', '') <> ''
+        AND p."metadata"->>'scheduledApprovalAt' <= ${nowIso}
+      ORDER BY p."metadata"->>'scheduledApprovalAt' ASC, p."id" ASC
+      LIMIT ${take}
+    `);
+
+    if (!candidates.length) {
+      complete = true;
+      break;
+    }
+
+    for (const product of candidates) {
+      scanned += 1;
+      if (Date.now() >= deadlineAt - 250) break;
+
+      const metadata = asRecord(product.metadata);
+      const dueAt = dateOrNull(metadata.scheduledApprovalAt);
+      if (!dueAt || dueAt > now) continue;
+
+      const approvedAt = new Date();
+      const updated = await prisma.product.updateMany({
+        where: {
+          id: product.id,
+          status: product.status,
+        },
         data: {
           status: ReviewStatus.approved,
           publishedAt: dueAt,
-          metadata: { ...meta, scheduledApprovalAt: "", approvedByScheduleAt: new Date().toISOString(), previousScheduledStatus: p.status } as Prisma.InputJsonValue,
+          metadata: {
+            ...metadata,
+            scheduledApprovalAt: "",
+            approvedByScheduleAt: approvedAt.toISOString(),
+            previousScheduledStatus: product.status,
+          } as Prisma.InputJsonValue,
         },
       });
-    }),
-  );
+      if (!updated.count) continue;
+
+      published += 1;
+      await writeProductAudit(
+        { actorEmail: "system:scheduled-products" },
+        {
+          actionType: "product_scheduled_publish",
+          targetId: product.id,
+          before: { status: product.status, scheduledApprovalAt: dueAt.toISOString() },
+          after: { status: ReviewStatus.approved, publishedAt: dueAt.toISOString() },
+          reason: "انتشار زمان‌بندی‌شده توسط worker نگهداری",
+        },
+      );
+    }
+
+    if (candidates.length < take) {
+      complete = true;
+      break;
+    }
+  }
+
+  return {
+    scanned,
+    published,
+    complete,
+    checkpoint: { cursor: null as string | null },
+  };
 }
 
 function publicStatusFromReview(status: string): "active" | "building" | "stopped" {
@@ -660,7 +733,6 @@ function productOrderBy(sort: string): Prisma.ProductOrderByWithRelationInput[] 
 }
 
 export async function listAdminProducts(params?: { q?: string; status?: string; risk?: string; sort?: string; page?: number; pageSize?: number }) {
-  await applyDueProductSchedules();
   const q = str(params?.q);
   const status = str(params?.status);
   const risk = str(params?.risk);
@@ -690,7 +762,6 @@ export async function listAdminProducts(params?: { q?: string; status?: string; 
 }
 
 export async function getAdminProduct(idOrSlug: string) {
-  await applyDueProductSchedules();
   const lookup = decodeSlug(idOrSlug);
   const p = await prisma.product.findFirst({
     where: { OR: [{ id: lookup }, { slug: lookup }] },
@@ -790,31 +861,46 @@ export async function updateAdminProduct(idOrSlug: string, payload: ProductSaveP
   const meta = buildMetadata({ payload, existingMeta: current.metadata, title, slug, status, category, kind, stage, creatorName, contact, coverImage, gallery, iconImage });
   const publishAt = dateOrNull(payload.publishedAt) ?? (["approved", "published"].includes(status) ? current.publishedAt ?? new Date() : current.publishedAt);
 
-  await prisma.product.update({
-    where: { id: current.id },
-    data: {
-      slug,
-      title,
-      tagline: payload.tagline !== undefined ? nullable(payload.tagline) : current.tagline,
-      description: payload.description !== undefined ? nullable(payload.description) : current.description,
-      category,
-      kind,
-      stage,
-      status: status as ReviewStatus,
-      riskLevel: normalizeRisk(payload.riskLevel ?? current.riskLevel) as RiskLevel,
-      website: payload.website !== undefined ? nullable(payload.website) : current.website,
-      demoUrl: payload.demoUrl !== undefined ? nullable(payload.demoUrl) : current.demoUrl,
-      videoUrl: payload.videoUrl !== undefined ? nullable(payload.videoUrl) : current.videoUrl,
-      coverImage: coverImage || null,
-      gallery: gallery as Prisma.InputJsonValue,
-      tags: stringArray(payload.tags ?? current.tags) as Prisma.InputJsonValue,
-      contact: contact as Prisma.InputJsonValue,
-      creatorId: creatorId || null,
-      creatorName,
-      metadata: meta,
-      publishedAt: publishAt,
-    },
-    select: { id: true },
+  await prisma.$transaction(async (tx) => {
+    await tx.product.update({
+      where: { id: current.id },
+      data: {
+        slug,
+        title,
+        tagline: payload.tagline !== undefined ? nullable(payload.tagline) : current.tagline,
+        description: payload.description !== undefined ? nullable(payload.description) : current.description,
+        category,
+        kind,
+        stage,
+        status: status as ReviewStatus,
+        riskLevel: normalizeRisk(payload.riskLevel ?? current.riskLevel) as RiskLevel,
+        website: payload.website !== undefined ? nullable(payload.website) : current.website,
+        demoUrl: payload.demoUrl !== undefined ? nullable(payload.demoUrl) : current.demoUrl,
+        videoUrl: payload.videoUrl !== undefined ? nullable(payload.videoUrl) : current.videoUrl,
+        coverImage: coverImage || null,
+        gallery: gallery as Prisma.InputJsonValue,
+        tags: stringArray(payload.tags ?? current.tags) as Prisma.InputJsonValue,
+        contact: contact as Prisma.InputJsonValue,
+        creatorId: creatorId || null,
+        creatorName,
+        metadata: meta,
+        publishedAt: publishAt,
+      },
+      select: { id: true },
+    });
+
+    if (slug !== current.slug) {
+      await tx.entityInteraction.updateMany({
+        where: {
+          entityType: "product",
+          OR: [
+            { productId: current.id },
+            { productId: null, slug: current.slug },
+          ],
+        },
+        data: { slug, productId: current.id },
+      });
+    }
   });
 
   await writeProductAudit(ctx, {

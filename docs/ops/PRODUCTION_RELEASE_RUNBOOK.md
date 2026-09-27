@@ -27,17 +27,14 @@ docs/ops/predeploy-audit.sql
 
 ## ۲. Migration
 
-Migration را داخل Build ورسل اجرا نکن. Migration باید یک‌بار و در Job محافظت‌شده انجام شود:
+مسیر فعلی Production در `scripts/vercel-build.mjs` بعد از عبور کامل build، تست‌ها و release gate، migration را یک‌بار داخل Vercel Production اجرا و سپس database doctor و `prisma migrate status` را بررسی می‌کند. بنابراین هم‌زمان workflow دستی دیتابیس را برای همان release اجرا نکن.
 
-```bash
-yarn db:deploy
-yarn admin:ensure
-```
+Workflow `.github/workflows/release-database.yml` فقط مسیر fallback کنترل‌شده است؛ اگر از آن استفاده شد، migration نباید دوباره در یک deployment هم‌زمان اجرا شود.
 
-Workflow آماده:
+برای Product Analytics، قبل از هر migration تولیدی باید runbook فاز پنج اجرا شده باشد:
 
 ```text
-.github/workflows/release-database.yml
+docs/ops/PRODUCT_ANALYTICS_PHASE5_RUNBOOK.md
 ```
 
 ## ۳. Deployment

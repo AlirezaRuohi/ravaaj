@@ -30,7 +30,7 @@ if (fs.existsSync(path.join(root, "package-lock.json"))) {
 
 const packageJson = JSON.parse(read("package.json") || "{}");
 const scripts = packageJson.scripts ?? {};
-for (const script of ["auth:normalize", "quality:phase5", "quality:phase6", "lint:ci", "typecheck", "test:unit", "postdeploy:smoke"]) {
+for (const script of ["auth:normalize", "quality:phase5", "quality:phase6", "lint:ci", "typecheck", "test:unit", "postdeploy:smoke", "db:assert-production-provider"]) {
   if (!scripts[script]) failures.push(`package.json: missing script '${script}'`);
 }
 if (packageJson.packageManager !== "yarn@1.22.22") {
@@ -50,6 +50,16 @@ expectText(
   "scripts/vercel-build.mjs",
   /if \(isProductionDeployment\) \{[\s\S]*?reconcile-production-migrations\.mjs[\s\S]*?"migrate", "deploy"[\s\S]*?database-doctor\.ts[\s\S]*?"migrate", "status"[\s\S]*?\}/,
   "Production migration must reconcile reviewed history drift, deploy, verify the runtime contract, then verify migration status",
+);
+expectText(
+  "scripts/vercel-build.mjs",
+  /assert-production-database-provider\.mjs[\s\S]*?reconcile-production-migrations\.mjs/,
+  "Production database provider must be checked before migration reconciliation",
+);
+expectText(
+  "scripts/assert-production-database-provider.mjs",
+  /railway\.internal[\s\S]*?railway\.app[\s\S]*?rlwy\.net/,
+  "Production database guard must block Railway hosts",
 );
 expectAbsent(
   "scripts/vercel-build.mjs",
@@ -79,6 +89,7 @@ expectAbsent(
 const unitIndex = vercelBuild.indexOf('run(yarn, ["test:unit"])');
 const phase6Index = vercelBuild.indexOf('run(yarn, ["quality:phase6"])');
 const nextBuildIndex = vercelBuild.indexOf('run(executable("next"), ["build"])');
+const providerGuardIndex = vercelBuild.indexOf('run(process.execPath, ["scripts/assert-production-database-provider.mjs"])');
 const reconcileIndex = vercelBuild.indexOf('run(process.execPath, ["scripts/reconcile-production-migrations.mjs"])');
 const migrateIndex = vercelBuild.indexOf('run(executable("prisma"), ["migrate", "deploy"])');
 const doctorIndex = vercelBuild.indexOf('run(executable("tsx"), ["scripts/database-doctor.ts"])');
@@ -90,8 +101,11 @@ if (phase6Index < 0 || (unitIndex >= 0 && phase6Index <= unitIndex)) {
 if (nextBuildIndex < 0 || (phase6Index >= 0 && nextBuildIndex <= phase6Index)) {
   failures.push("scripts/vercel-build.mjs: Next artifact must build successfully before any Production database mutation");
 }
-if (reconcileIndex < 0 || (nextBuildIndex >= 0 && reconcileIndex <= nextBuildIndex)) {
-  failures.push("scripts/vercel-build.mjs: reviewed migration-history reconciliation must run only after the application artifact is proven");
+if (providerGuardIndex < 0 || (nextBuildIndex >= 0 && providerGuardIndex <= nextBuildIndex)) {
+  failures.push("scripts/vercel-build.mjs: Production database provider guard must run only after the application artifact is proven");
+}
+if (reconcileIndex < 0 || (providerGuardIndex >= 0 && reconcileIndex <= providerGuardIndex)) {
+  failures.push("scripts/vercel-build.mjs: migration-history reconciliation must run after the Production database provider guard");
 }
 if (migrateIndex < 0 || (reconcileIndex >= 0 && migrateIndex <= reconcileIndex)) {
   failures.push("scripts/vercel-build.mjs: Production migration must run only after migration-history reconciliation");

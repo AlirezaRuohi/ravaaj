@@ -1,4 +1,5 @@
-import { ReviewStatus } from "@prisma/client";
+import crypto from "node:crypto";
+import { Prisma, ReviewStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { decodeSlug } from "@/lib/slugify";
 
@@ -103,6 +104,167 @@ export async function getNeedViewerSignalState(userId: string, slug: string): Pr
   return { tester: types.has("tester"), willingToPay: types.has("willing_to_pay") };
 }
 
+export async function setEntityInteractionState(
+  userId: string,
+  entityType: EntityType,
+  slug: string,
+  type: InteractionType,
+  desiredState: boolean,
+  requestId?: string,
+  analyticsContext?: {
+    sessionId?: string | null;
+    anonymousId?: string | null;
+    acquisitionChannel?: string | null;
+    discoveryPlacement?: string | null;
+  },
+) {
+  slug = decodeSlug(slug);
+  return prisma.$transaction(async (tx) => {
+    const product =
+      entityType === "product"
+        ? await tx.product.findUnique({ where: { slug }, select: { id: true } })
+        : null;
+
+    if (product) {
+      const lockKey = `product-interaction:${product.id}:${userId}:${type}`;
+      await tx.$queryRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`);
+    }
+
+    const activeWhere = product
+      ? {
+          userId,
+          entityType: "product",
+          type,
+          OR: [{ productId: product.id }, { productId: null, slug }],
+        }
+      : { userId, entityType, slug, type };
+
+    const countWhere = product
+      ? {
+          entityType: "product",
+          OR: [{ productId: product.id }, { productId: null, slug }],
+        }
+      : { entityType, slug };
+
+    const readCounts = async () => {
+      const rows = await tx.entityInteraction.groupBy({
+        by: ["type"],
+        where: countWhere,
+        _count: { _all: true },
+      });
+      const counts: InteractionCounts = { save: 0, support: 0, follow: 0, vote: 0 };
+      for (const row of rows) {
+        const interactionType = String(row.type);
+        if (isInteractionType(interactionType)) counts[interactionType] = row._count._all;
+      }
+      return counts;
+    };
+
+    if (requestId && product) {
+      const previous = await tx.productInteractionEvent.findUnique({ where: { requestId } });
+      if (previous) {
+        const expectedTransition = desiredState ? "added" : "removed";
+        if (
+          previous.productId !== product.id ||
+          previous.userId !== userId ||
+          previous.interactionType !== type ||
+          previous.transition !== expectedTransition
+        ) {
+          throw new Error("PRODUCT_INTERACTION_REQUEST_ID_CONFLICT");
+        }
+        return {
+          active: previous.transition === "added",
+          type,
+          counts: await readCounts(),
+          duplicate: true,
+          requestId: previous.requestId,
+        };
+      }
+    }
+
+    let existing = await tx.entityInteraction.findFirst({ where: activeWhere });
+    if (existing && product && existing.productId !== product.id) {
+      existing = await tx.entityInteraction.update({
+        where: { id: existing.id },
+        data: { productId: product.id, slug },
+      });
+    }
+
+    let changed = false;
+    if (desiredState && !existing) {
+      if (product) {
+        const result = await tx.entityInteraction.createMany({
+          data: [{ userId, entityType: "product", slug, type, productId: product.id }],
+          skipDuplicates: true,
+        });
+        changed = result.count > 0;
+      } else {
+        await tx.entityInteraction.create({
+          data: { userId, entityType, slug, type },
+        });
+        changed = true;
+      }
+    } else if (!desiredState && existing) {
+      if (product) {
+        const result = await tx.entityInteraction.deleteMany({ where: activeWhere });
+        changed = result.count > 0;
+      } else {
+        await tx.entityInteraction.delete({ where: { id: existing.id } });
+        changed = true;
+      }
+    }
+
+    if (product && changed) {
+      await tx.productInteractionEvent.create({
+        data: {
+          eventId: crypto.randomUUID(),
+          requestId: requestId || crypto.randomUUID(),
+          productId: product.id,
+          userId,
+          interactionType: type,
+          transition: desiredState ? "added" : "removed",
+          sessionId: analyticsContext?.sessionId?.slice(0, 96) || null,
+          anonymousId: analyticsContext?.anonymousId?.slice(0, 96) || null,
+          acquisitionChannel: analyticsContext?.acquisitionChannel?.slice(0, 48) || null,
+          discoveryPlacement: analyticsContext?.discoveryPlacement?.slice(0, 64) || null,
+        },
+      });
+    }
+
+    const counts = await readCounts();
+
+    if (entityType === "need") {
+      await tx.need.updateMany({
+        where: { slug },
+        data: { wantsCount: counts.support, followerCount: counts.follow },
+      });
+    } else if (product) {
+      // Engagement counters are compatibility snapshots, not content edits.
+      // Raw SQL deliberately avoids Prisma's @updatedAt mutation so analytics
+      // activity cannot masquerade as "last content edit" in the admin list.
+      await tx.$executeRaw(Prisma.sql`
+        UPDATE "products"
+        SET "saveCount"=${counts.save}, "followCount"=${counts.follow}
+        WHERE "id"=${product.id}
+      `);
+    }
+
+    const finalActive = Boolean(await tx.entityInteraction.findFirst({
+      where: activeWhere,
+      select: { id: true },
+    }));
+
+    return {
+      active: finalActive,
+      type,
+      counts,
+      duplicate: !changed && finalActive === desiredState,
+      requestId: requestId ?? null,
+    };
+  });
+}
+
+/** @deprecated New callers should send desiredState and requestId. */
 export async function toggleEntityInteraction(
   userId: string,
   entityType: EntityType,
@@ -110,34 +272,11 @@ export async function toggleEntityInteraction(
   type: InteractionType,
 ) {
   slug = decodeSlug(slug);
-  return prisma.$transaction(async (tx) => {
-    const existing = await tx.entityInteraction.findUnique({
-      where: { userId_entityType_slug_type: { userId, entityType, slug, type } },
-    });
-    const active = !existing;
-    if (existing) await tx.entityInteraction.delete({ where: { id: existing.id } });
-    else await tx.entityInteraction.create({ data: { userId, entityType, slug, type } });
-
-    const rows = await tx.entityInteraction.groupBy({
-      by: ["type"],
-      where: { entityType, slug },
-      _count: { _all: true },
-    });
-    const counts: InteractionCounts = { save: 0, support: 0, follow: 0, vote: 0 };
-    for (const row of rows) {
-      const interactionType = String(row.type);
-      if (isInteractionType(interactionType)) counts[interactionType] = row._count._all;
-    }
-
-    // شمارنده‌های denormalized همیشه از جدول تعامل‌ها بازسازی می‌شوند؛ بنابراین با لغو، پرداخت یا درخواست همزمان از مسیر خارج نمی‌شوند.
-    if (entityType === "need") {
-      await tx.need.updateMany({ where: { slug }, data: { wantsCount: counts.support, followerCount: counts.follow } });
-    } else if (entityType === "product") {
-      await tx.product.updateMany({ where: { slug }, data: { saveCount: counts.save, followCount: counts.follow } });
-    }
-
-    return { active, type, counts };
+  const existing = await prisma.entityInteraction.findUnique({
+    where: { userId_entityType_slug_type: { userId, entityType, slug, type } },
+    select: { id: true },
   });
+  return setEntityInteractionState(userId, entityType, slug, type, !existing);
 }
 
 export async function getEntityState(userId: string, entityType: EntityType, slug: string): Promise<InteractionState> {

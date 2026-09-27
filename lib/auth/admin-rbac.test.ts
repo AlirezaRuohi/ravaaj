@@ -80,3 +80,29 @@ test("user suspension permission cannot be reused as delete permission", () => {
   assert.equal(checkEntityActionAccess(superAdmin, "users", "delete"), true);
   assert.notEqual(checkEntityActionAccess(suspensionOnly, "users", "delete"), true);
 });
+
+
+test("product analytics permissions keep audience access stricter than summary access", () => {
+  const contentAdmin: AdminSession = {
+    adminId: "admin-content",
+    email: "content@example.test",
+    name: "Content",
+    role: "ادمین محتوا",
+    permissions: [],
+  };
+  const analyst: AdminSession = {
+    adminId: "admin-analyst",
+    email: "analyst@example.test",
+    name: "Analyst",
+    role: "تحلیل‌گر",
+    permissions: [],
+  };
+  assert.equal(hasPermission(contentAdmin, "view.analytics.products"), true);
+  assert.equal(hasPermission(contentAdmin, "view.audience.products"), false);
+  assert.equal(hasPermission(contentAdmin, "users.view"), false);
+  assert.equal(hasPermission(analyst, "view.analytics.products"), true);
+  assert.equal(hasPermission(analyst, "view.audience.products"), true);
+  assert.equal(hasPermission(analyst, "users.view"), true);
+  assert.equal(hasPermission(superAdmin, "view.analytics.products"), true);
+  assert.equal(hasPermission(superAdmin, "view.audience.products"), true);
+});

@@ -29,6 +29,7 @@ export default defineConfig({
       // فقط UI ورود با ایمیل را برای fixtureهای E2E گیت‌هاب فعال می‌کند.
       // هیچ provider یا credential جعلی برای ارسال ایمیل تعریف نمی‌شود.
       AUTH_E2E_EMAIL_LOGIN_ENABLED: "true",
+      PRODUCT_ANALYTICS_E2E_FIXTURE_ENABLED: "true",
     },
   },
 });

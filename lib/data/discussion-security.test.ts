@@ -19,3 +19,14 @@ test("discussion roles are derived from workspace ownership instead of request b
   assert.doesNotMatch(campaigns, /userRole: cleanText\(input\.role\)/);
 });
 
+
+
+test("product discussion edit and delete routes reject discussion ids from another product slug", () => {
+  const route = readFileSync(
+    new URL("../../app/api/products/[slug]/discussions/[discussionId]/route.ts", import.meta.url),
+    "utf8",
+  );
+  const products = readFileSync(new URL("./products.ts", import.meta.url), "utf8");
+  assert.match(route, /dbProductDiscussionMatches\(slug, discussionId\)/);
+  assert.match(products, /product: \{ is: \{ slug \} \}/);
+});

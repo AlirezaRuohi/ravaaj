@@ -15,6 +15,14 @@ import { slugify as makeSlug, decodeSlug } from "@/lib/slugify";
 import { queueContentEditRequest } from "@/lib/data/content-review";
 import { userCanManageOwnedEntity } from "@/lib/workspaces/service";
 import { ProductValidationError } from "@/lib/products/mutation-errors";
+import {
+  appendProductMutationEvent,
+  findProductMutationReceipt,
+  lockProductMutationRequest,
+  mutationRequestId,
+  receiptMetadata,
+  type ProductMutationAnalyticsContext,
+} from "@/lib/product-analytics/server-mutations";
 
 export type ProductSummary = {
   name: string;
@@ -596,7 +604,7 @@ export async function dbIncrementProductView(rawSlug: string, viewerId?: string)
     const p = await prisma.product.findUnique({ where: { slug }, select: { creatorId: true, ownerWorkspaceId: true } });
     if (!p) return;
     if (viewerId && await userCanManageOwnedEntity({ userId: viewerId, ownerWorkspaceId: p.ownerWorkspaceId, legacyOwnerUserId: p.creatorId })) return; // بازدیدِ اعضای تیم سازنده از محصولِ خودشان شمرده نشود
-    await prisma.product.update({ where: { slug }, data: { viewCount: { increment: 1 } }, select: { id: true } });
+    await prisma.$executeRaw(Prisma.sql`UPDATE "products" SET "viewCount"="viewCount"+1 WHERE "slug"=${slug}`);
   } catch (error) {
     console.error("Failed to increment product view:", error);
     // بی‌خطر: شمارشِ بازدید نباید رندرِ صفحه را خراب کند
@@ -1472,7 +1480,12 @@ export async function dbDeleteProduct(slug: string, userId: string) {
 }
 
 // emoji quick-reactions on products (one per logged-in user per product)
-export async function dbAddReaction(slug: string, reactionKey: string, userId?: string) {
+export async function dbAddReaction(
+  slug: string,
+  reactionKey: string,
+  userId?: string,
+  analyticsContext?: ProductMutationAnalyticsContext,
+) {
   const product = await prisma.product.findUnique({ where: { slug }, select: { id: true } });
   if (!product) return { ok: false as const, error: "Product not found", status: 404 };
   if (!userId) return { ok: false as const, error: "Authentication required", status: 401 };
@@ -1480,17 +1493,74 @@ export async function dbAddReaction(slug: string, reactionKey: string, userId?: 
     return { ok: false as const, error: "Reaction key is not allowed", status: 400 };
   }
 
+  const requestId = mutationRequestId(analyticsContext);
   try {
     const result = await prisma.$transaction(async (tx) => {
+      await lockProductMutationRequest(tx, requestId);
+      const receipt = await findProductMutationReceipt(tx, requestId);
+      if (receipt) {
+        if (
+          receipt.productId !== product.id ||
+          receipt.userId !== userId ||
+          receipt.interactionType !== "reaction"
+        ) {
+          return { conflict: true as const };
+        }
+        const metadata = receiptMetadata(receipt.metadata);
+        const savedReaction = typeof metadata.reactionType === "string"
+          ? metadata.reactionType
+          : reactionKey;
+        return {
+          conflict: false as const,
+          alreadyReacted: true,
+          reactionKey: savedReaction,
+          duplicateCommand: true,
+        };
+      }
+
       const existing = await tx.reaction.findUnique({
         where: { productId_userId: { productId: product.id, userId } },
         select: { reactionType: true },
       });
-      if (existing) return { alreadyReacted: true, reactionKey: existing.reactionType };
-      await tx.reaction.create({ data: { productId: product.id, reactionType: reactionKey, userId } });
-      await tx.product.update({ where: { id: product.id }, data: { reactionCount: { increment: 1 } } });
-      return { alreadyReacted: false, reactionKey };
+      if (existing) {
+        return {
+          conflict: false as const,
+          alreadyReacted: true,
+          reactionKey: existing.reactionType,
+          duplicateCommand: false,
+        };
+      }
+
+      await tx.reaction.create({
+        data: { productId: product.id, reactionType: reactionKey, userId },
+      });
+      // Reaction counters are compatibility snapshots and must not advance
+      // Product.updatedAt, which the admin list treats as content-edit time.
+      await tx.$executeRaw(Prisma.sql`
+        UPDATE "products"
+        SET "reactionCount"="reactionCount"+1
+        WHERE "id"=${product.id}
+      `);
+      await appendProductMutationEvent(tx, {
+        requestId,
+        productId: product.id,
+        userId,
+        interactionType: "reaction",
+        transition: "created",
+        context: analyticsContext,
+        metadata: { reactionType: reactionKey },
+      });
+      return {
+        conflict: false as const,
+        alreadyReacted: false,
+        reactionKey,
+        duplicateCommand: false,
+      };
     });
+
+    if (result.conflict) {
+      return { ok: false as const, error: "requestId already belongs to another command", status: 409 };
+    }
     return { ok: true as const, ...result };
   } catch (error) {
     const code = error && typeof error === "object" && "code" in error ? String(error.code) : "";
@@ -1499,7 +1569,14 @@ export async function dbAddReaction(slug: string, reactionKey: string, userId?: 
         where: { productId_userId: { productId: product.id, userId } },
         select: { reactionType: true },
       });
-      if (existing) return { ok: true as const, alreadyReacted: true, reactionKey: existing.reactionType };
+      if (existing) {
+        return {
+          ok: true as const,
+          alreadyReacted: true,
+          reactionKey: existing.reactionType,
+          duplicateCommand: true,
+        };
+      }
     }
     throw error;
   }
@@ -1536,34 +1613,113 @@ async function resolveUserDisplay(userId: string | undefined, fallbackName?: str
 
 export async function dbAddDiscussion(
   slug: string,
-  input: { question?: string; tag?: string; user?: string; role?: string; userId?: string }
+  input: {
+    question?: string;
+    tag?: string;
+    user?: string;
+    role?: string;
+    userId?: string;
+    analyticsContext?: ProductMutationAnalyticsContext;
+  },
 ) {
-  const product = await prisma.product.findUnique({ where: { slug }, select: { id: true, creatorId: true, ownerWorkspaceId: true, status: true, metadata: true } });
+  const product = await prisma.product.findUnique({
+    where: { slug },
+    select: {
+      id: true,
+      creatorId: true,
+      ownerWorkspaceId: true,
+      status: true,
+      metadata: true,
+    },
+  });
   if (!product) return { ok: false as const, error: "Product not found", status: 404 };
+  if (!input.userId) return { ok: false as const, error: "Authentication required", status: 401 };
+  const userId = input.userId;
   const question = input.question?.trim();
-  const meta = product.metadata && typeof product.metadata === "object" && !Array.isArray(product.metadata) ? product.metadata as Record<string, unknown> : {};
-  if (!PUBLIC_REVIEW_STATUSES.includes(product.status) || meta.allowDiscussions === false) return { ok: false as const, error: "گفت‌وگوی این محصول در دسترس نیست.", status: 409 };
-  if (!question || question.length < 3 || question.length > 1000) return { ok: false as const, error: "متن گفت‌وگو باید بین ۳ تا ۱۰۰۰ نویسه باشد.", status: 400 };
+  const meta =
+    product.metadata && typeof product.metadata === "object" && !Array.isArray(product.metadata)
+      ? (product.metadata as Record<string, unknown>)
+      : {};
+  if (!PUBLIC_REVIEW_STATUSES.includes(product.status) || meta.allowDiscussions === false) {
+    return { ok: false as const, error: "گفت‌وگوی این محصول در دسترس نیست.", status: 409 };
+  }
+  if (!question || question.length < 3 || question.length > 1000) {
+    return { ok: false as const, error: "متن گفت‌وگو باید بین ۳ تا ۱۰۰۰ نویسه باشد.", status: 400 };
+  }
 
-  const userDisplay = await resolveUserDisplay(input.userId, input.user);
+  const userDisplay = await resolveUserDisplay(userId, input.user);
   const userName = userDisplay.name;
-  const isMaker = Boolean(input.userId) && await userCanManageOwnedEntity({
-    userId: input.userId!,
+  const isMaker = await userCanManageOwnedEntity({
+    userId: userId,
     ownerWorkspaceId: product.ownerWorkspaceId,
     legacyOwnerUserId: product.creatorId,
   });
-  const discussion = await prisma.discussion.create({
-    data: {
+  const requestId = mutationRequestId(input.analyticsContext);
+
+  const result = await prisma.$transaction(async (tx) => {
+    await lockProductMutationRequest(tx, requestId);
+    const receipt = await findProductMutationReceipt(tx, requestId);
+    if (receipt) {
+      if (
+        receipt.productId !== product.id ||
+        receipt.userId !== userId ||
+        receipt.interactionType !== "discussion"
+      ) {
+        return { conflict: true as const, discussion: null };
+      }
+      const metadata = receiptMetadata(receipt.metadata);
+      const discussionId = typeof metadata.discussionId === "string" ? metadata.discussionId : "";
+      const existing = discussionId
+        ? await tx.discussion.findFirst({
+            where: { id: discussionId, productId: product.id },
+            select: {
+              id: true,
+              userName: true,
+              userRole: true,
+              question: true,
+              tag: true,
+              createdAt: true,
+            },
+          })
+        : null;
+      if (existing) return { conflict: false as const, discussion: existing };
+    }
+
+    const discussion = await tx.discussion.create({
+      data: {
+        productId: product.id,
+        userId: userId,
+        userName,
+        userRole: isMaker ? "سازنده" : "کاربر",
+        question,
+        tag: input.tag?.trim().slice(0, 40) || "سوال",
+        moderationStatus: "published",
+      },
+      select: {
+        id: true,
+        userName: true,
+        userRole: true,
+        question: true,
+        tag: true,
+        createdAt: true,
+      },
+    });
+    await appendProductMutationEvent(tx, {
+      requestId,
       productId: product.id,
-      userId: input.userId ?? null,
-      userName,
-      userRole: isMaker ? "سازنده" : "کاربر",
-      question,
-      tag: input.tag?.trim().slice(0, 40) || "سوال",
-      moderationStatus: "published",
-    },
+      userId: userId,
+      interactionType: "discussion",
+      transition: "created",
+      context: input.analyticsContext,
+      metadata: { discussionId: discussion.id },
+    });
+    return { conflict: false as const, discussion };
   });
 
+  if (result.conflict || !result.discussion) {
+    return { ok: false as const, error: "requestId already belongs to another command", status: 409 };
+  }
+  const discussion = result.discussion;
   return {
     ok: true as const,
     data: {
@@ -1624,18 +1780,107 @@ export async function dbListUserDiscussions(userId: string) {
 // ── لایک گفت‌وگو (با EntityInteraction، بدون migration) ──────────────
 const DISCUSSION_LIKE = { entityType: "discussion", type: "like" } as const;
 
-export async function dbToggleDiscussionLike(userId: string, discussionId: string) {
-  if (!discussionId) return { ok: false as const, status: 400, error: "Discussion id required" };
-  const discussion = await prisma.discussion.findFirst({ where: { id: discussionId, moderationStatus: "published", deletedAt: null }, select: { id: true } });
-  if (!discussion) return { ok: false as const, status: 404, error: "Discussion not found" };
-  const existing = await prisma.entityInteraction.findFirst({ where: { userId, ...DISCUSSION_LIKE, slug: discussionId } });
-  if (existing) {
-    await prisma.entityInteraction.delete({ where: { id: existing.id } });
-  } else {
-    await prisma.entityInteraction.create({ data: { userId, ...DISCUSSION_LIKE, slug: discussionId } });
+export async function dbToggleDiscussionLike(
+  userId: string,
+  discussionId: string,
+  input: {
+    productSlug?: string;
+    desiredState?: boolean;
+    analyticsContext?: ProductMutationAnalyticsContext;
+  } = {},
+) {
+  if (!discussionId) {
+    return { ok: false as const, status: 400, error: "Discussion id required" };
   }
-  const likes = await prisma.entityInteraction.count({ where: { ...DISCUSSION_LIKE, slug: discussionId } });
-  return { ok: true as const, liked: !existing, likes };
+
+  const requestId = mutationRequestId(input.analyticsContext);
+  const result = await prisma.$transaction(async (tx) => {
+    await lockProductMutationRequest(tx, requestId);
+
+    const discussion = await tx.discussion.findFirst({
+      where: { id: discussionId, moderationStatus: "published", deletedAt: null },
+      select: { id: true, productId: true, product: { select: { slug: true } } },
+    });
+    if (
+      !discussion ||
+      !discussion.productId ||
+      (input.productSlug && discussion.product?.slug !== input.productSlug)
+    ) {
+      return { missing: true as const };
+    }
+
+    const receipt = await findProductMutationReceipt(tx, requestId);
+    if (receipt) {
+      if (
+        receipt.productId !== discussion.productId ||
+        receipt.userId !== userId ||
+        receipt.interactionType !== "discussion_like"
+      ) {
+        return { conflict: true as const };
+      }
+      const active = await tx.entityInteraction.findFirst({
+        where: { userId, ...DISCUSSION_LIKE, slug: discussionId },
+        select: { id: true },
+      });
+      const likes = await tx.entityInteraction.count({
+        where: { ...DISCUSSION_LIKE, slug: discussionId },
+      });
+      return {
+        ok: true as const,
+        liked: Boolean(active),
+        likes,
+        duplicateCommand: true,
+      };
+    }
+
+    await tx.$queryRaw(
+      Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${`discussion-like:${userId}:${discussionId}`}))`,
+    );
+    const existing = await tx.entityInteraction.findFirst({
+      where: { userId, ...DISCUSSION_LIKE, slug: discussionId },
+      select: { id: true },
+    });
+    const desiredState =
+      typeof input.desiredState === "boolean" ? input.desiredState : !existing;
+    let transition = "unchanged";
+
+    if (desiredState && !existing) {
+      await tx.entityInteraction.create({
+        data: { userId, ...DISCUSSION_LIKE, slug: discussionId },
+      });
+      transition = "added";
+    } else if (!desiredState && existing) {
+      await tx.entityInteraction.delete({ where: { id: existing.id } });
+      transition = "removed";
+    }
+
+    await appendProductMutationEvent(tx, {
+      requestId,
+      productId: discussion.productId,
+      userId,
+      interactionType: "discussion_like",
+      transition,
+      context: input.analyticsContext,
+      metadata: { discussionId, desiredState },
+    });
+    const likes = await tx.entityInteraction.count({
+      where: { ...DISCUSSION_LIKE, slug: discussionId },
+    });
+    return {
+      ok: true as const,
+      liked: desiredState,
+      likes,
+      duplicateCommand: false,
+    };
+  });
+
+  if ("missing" in result) {
+    return { ok: false as const, status: 404, error: "Discussion not found for this product" };
+  }
+  if ("conflict" in result) {
+    return { ok: false as const, status: 409, error: "requestId already belongs to another command" };
+  }
+  return result;
 }
 
 // شمار لایک هر گفت‌وگو + لایک‌شدن توسط کاربر فعلی
@@ -1654,6 +1899,19 @@ export async function dbDiscussionLikeInfo(discussionIds: string[], userId?: str
     for (const m of mine) { const e = info.get(m.slug); if (e) e.likedByMe = true; }
   }
   return info;
+}
+
+export async function dbProductDiscussionMatches(productSlug: string, discussionId: string) {
+  const slug = decodeSlug(productSlug);
+  if (!slug || !discussionId) return false;
+  const row = await prisma.discussion.findFirst({
+    where: {
+      id: discussionId,
+      product: { is: { slug } },
+    },
+    select: { id: true },
+  });
+  return Boolean(row);
 }
 
 export async function dbUpdateDiscussion(userId: string, discussionId: string, question: string) {

@@ -1,11 +1,28 @@
+"use client";
+
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { ReactNode, SyntheticEvent } from "react";
 import { ArrowLeft, BadgeCheck, Heart, Star } from "lucide-react";
 import { numberFa } from "./config";
 import { getCardMetrics, getContentMeta, getItemHref, highlightMatch } from "./utils";
 import { VisualIcon } from "./visuals";
 import type { RavajSearchItem } from "./types";
 import { ResilientImage } from "@/components/media/ResilientImage";
+import { useProductCardAnalytics } from "@/lib/hooks/useProductCardAnalytics";
+
+
+function productSlugForItem(item: RavajSearchItem) {
+  const match = /^\/products\/([^/?#]+)/.exec(getItemHref(item));
+  return match ? decodeURIComponent(match[1]) : undefined;
+}
+
+function trackProductAnchor(
+  event: SyntheticEvent<HTMLElement>,
+  trackClick: () => void,
+) {
+  const target = event.target;
+  if (target instanceof Element && target.closest("a[href]")) trackClick();
+}
 
 export function Metric({
   icon,
@@ -83,9 +100,21 @@ export function FeaturedResultCard({
 }) {
   const meta = getContentMeta(item);
   const metrics = getCardMetrics(item);
+  const { setAnalyticsNode, trackClick } = useProductCardAnalytics({
+    productSlug: productSlugForItem(item),
+    placement: "search",
+    placementId: "search-featured",
+  });
 
   return (
-    <article className="group/featured relative overflow-hidden rounded-[1.55rem] border border-amber-300/90 bg-white p-2 sm:rounded-[2.15rem] sm:p-3 shadow-[0_28px_85px_rgba(109,40,217,0.10)] transition-all duration-500 ease-out hover:shadow-[0_34px_100px_rgba(109,40,217,0.18)]">
+    <article
+      ref={setAnalyticsNode}
+      onClickCapture={(event) => trackProductAnchor(event, trackClick)}
+      onAuxClickCapture={(event) => trackProductAnchor(event, trackClick)}
+      data-product-placement="search"
+      data-product-placement-id="search-featured"
+      className="group/featured relative overflow-hidden rounded-[1.55rem] border border-amber-300/90 bg-white p-2 sm:rounded-[2.15rem] sm:p-3 shadow-[0_28px_85px_rgba(109,40,217,0.10)] transition-all duration-500 ease-out hover:shadow-[0_34px_100px_rgba(109,40,217,0.18)]"
+    >
       <div className="pointer-events-none absolute inset-0 rounded-[1.55rem] bg-[linear-gradient(135deg,rgba(250,204,21,0.13),transparent_35%,rgba(124,58,237,0.08))]" />
       <div
         className={`relative overflow-hidden rounded-[1.35rem] bg-gradient-to-l ${item.visual.from} ${item.visual.to} p-4 text-white sm:rounded-[1.8rem] sm:p-6`}
@@ -188,9 +217,19 @@ export function ProductCard({
 }) {
   const meta = getContentMeta(item);
   const metrics = getCardMetrics(item);
+  const { setAnalyticsNode, trackClick } = useProductCardAnalytics({
+    productSlug: productSlugForItem(item),
+    placement: "search",
+    placementId: "search-results",
+  });
 
   return (
     <article
+      ref={setAnalyticsNode}
+      onClickCapture={(event) => trackProductAnchor(event, trackClick)}
+      onAuxClickCapture={(event) => trackProductAnchor(event, trackClick)}
+      data-product-placement="search"
+      data-product-placement-id="search-results"
       className={`group relative overflow-visible rounded-[1.9rem] border border-white/80 bg-white/95 p-2 shadow-none transition-[border-color,background-color] duration-500 ease-out xl:hover:border-violet-200 ${
         listView
           ? "grid gap-x-4 gap-y-0 md:grid-cols-[280px_1fr] md:items-stretch"

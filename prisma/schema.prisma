@@ -248,6 +248,8 @@ model User {
   campaignsCreated       Campaign[]              @relation("CampaignCreatedBy")
   promotionOrdersCreated PromotionOrder[]        @relation("PromotionOrderCreatedBy")
   analyticsEvents        AnalyticsEvent[]
+  productAnalyticsEvents ProductAnalyticsEvent[]
+  productInteractionEvents ProductInteractionEvent[]
   b2bPurchasesCreated    B2BPurchase[]           @relation("B2BPurchaseCreatedBy")
   needDemandSignals      NeedDemandSignal[]
   followedWorkspaces     WorkspaceFollower[]
@@ -824,11 +826,15 @@ model EntityInteraction {
   user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   entityType String // "product" | "need" | "campaign"
   slug       String
+  productId  String?
+  product    Product? @relation(fields: [productId], references: [id], onDelete: Cascade)
   type       String // "save" | "support" | "follow" | "vote"
   createdAt  DateTime @default(now())
 
   @@unique([userId, entityType, slug, type])
   @@index([entityType, slug, type])
+  @@index([productId, type, createdAt])
+  @@index([userId, productId, type])
   @@map("entity_interactions")
 }
 
@@ -904,8 +910,14 @@ model Product {
   reactions       Reaction[]
   campaigns       Campaign[]
   promotionOrders PromotionOrder[]
+  entityInteractions EntityInteraction[]
+  analyticsEvents ProductAnalyticsEvent[]
+  interactionEvents ProductInteractionEvent[]
+  analyticsDaily ProductAnalyticsDaily[]
 
   @@index([status])
+  @@index([status, publishedAt, id])
+  @@index([category, status, updatedAt, id])
   @@index([ownerWorkspaceId, status, updatedAt])
   @@index([createdByUserId, createdAt])
   @@map("products")
@@ -1553,6 +1565,112 @@ model B2BPurchase {
 
   @@index([workspaceId, createdAt])
   @@map("b2b_purchases")
+}
+
+
+model ProductAnalyticsEvent {
+  id                 String   @id @default(cuid())
+  eventId            String   @unique
+  schemaVersion      Int      @default(1)
+  productId          String
+  product            Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  eventType          String
+  actorUserId        String?
+  actor              User?    @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+  anonymousId        String?
+  sessionId          String?
+  pageViewId         String?
+  exposureId         String?
+  occurredAt         DateTime
+  receivedAt         DateTime @default(now())
+  entryPath          String?
+  entryAt            DateTime?
+  referrerHost       String?
+  acquisitionChannel String?
+  utmSource          String?
+  utmMedium          String?
+  utmCampaign        String?
+  utmContent         String?
+  utmTerm            String?
+  discoveryPlacement String?
+  discoveryPath      String?
+  placementId        String?
+  discoveryAt        DateTime?
+  promotionOrderId   String?
+  targetKind         String?
+  attributionMethod  String?
+  attributionVersion Int      @default(1)
+  qualityStatus      String   @default("accepted")
+  qualityReason      String?
+  metadata           Json?
+
+  @@index([productId, occurredAt])
+  @@index([productId, eventType, occurredAt])
+  @@index([productId, sessionId, occurredAt])
+  @@index([productId, anonymousId, occurredAt])
+  @@index([productId, acquisitionChannel, occurredAt])
+  @@index([productId, discoveryPlacement, occurredAt])
+  @@index([qualityStatus, occurredAt, productId])
+  @@index([actorUserId, occurredAt])
+  @@index([receivedAt])
+  @@map("product_analytics_events")
+}
+
+model ProductInteractionEvent {
+  id                 String   @id @default(cuid())
+  eventId            String   @unique
+  requestId          String   @unique
+  productId          String
+  product            Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  userId             String
+  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  interactionType    String
+  transition         String
+  sessionId          String?
+  anonymousId        String?
+  acquisitionChannel String?
+  discoveryPlacement String?
+  occurredAt         DateTime @default(now())
+  metadata           Json?
+
+  @@index([productId, interactionType, occurredAt])
+  @@index([productId, userId, interactionType, occurredAt])
+  @@index([userId, occurredAt])
+  @@map("product_interaction_events")
+}
+
+model ProductAnalyticsDaily {
+  id                 String   @id @default(cuid())
+  productId          String
+  product            Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  reportDate         DateTime
+  schemaVersion      Int      @default(1)
+  validViews         Int      @default(0)
+  sessions           Int      @default(0)
+  outboundClicks     Int      @default(0)
+  cardImpressions    Int      @default(0)
+  cardClicks         Int      @default(0)
+  interactionAdds    Int      @default(0)
+  interactionRemoves Int      @default(0)
+  lastAggregatedAt   DateTime @default(now())
+
+  @@unique([productId, reportDate, schemaVersion])
+  @@index([reportDate, productId])
+  @@map("product_analytics_daily")
+}
+
+model ProductAnalyticsIngestionStat {
+  id         String   @id @default(cuid())
+  bucketAt   DateTime
+  status     String
+  reason     String
+  count      Int      @default(0)
+  lastSeenAt DateTime @default(now())
+
+  @@unique([bucketAt, status, reason])
+  @@index([bucketAt, status])
+  @@index([lastSeenAt])
+  @@map("product_analytics_ingestion_stats")
 }
 
 model AnalyticsEvent {
