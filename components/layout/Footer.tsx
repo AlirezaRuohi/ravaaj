@@ -442,7 +442,7 @@ function LinksBlock() {
       </div>
 
       <div className="mt-7 border-t border-violet-100 pt-5">
-        <div className="flex flex-wrap gap-2">
+        <div className="grid grid-cols-[1.05fr_.72fr_1.3fr] gap-2 sm:flex sm:flex-wrap">
           {categoryPills.map((category) => {
             const Icon = category.icon;
 
@@ -450,10 +450,10 @@ function LinksBlock() {
               <a
                 key={category.href}
                 href={category.href}
-                className="group inline-flex h-10 items-center gap-2 rounded-2xl border border-violet-100 bg-white px-3 text-[12px] font-black text-slate-700 no-underline shadow-[0_10px_28px_rgba(43,31,93,0.04)] transition-all duration-300 hover:-translate-y-0.5 hover:border-violet-300 hover:bg-violet-50 hover:text-violet-700"
+                className="group flex h-10 min-w-0 items-center justify-center gap-1 overflow-hidden rounded-2xl border border-violet-100 bg-white px-1 text-[9px] font-black text-slate-700 no-underline shadow-[0_10px_28px_rgba(43,31,93,0.04)] transition-all duration-300 hover:-translate-y-0.5 hover:border-violet-300 hover:bg-violet-50 hover:text-violet-700 min-[360px]:gap-1.5 min-[360px]:px-1.5 min-[360px]:text-[10px] sm:inline-flex sm:w-auto sm:gap-2 sm:px-3 sm:text-[12px]"
               >
-                <Icon className="h-4 w-4 text-violet-600 transition-transform duration-300 group-hover:scale-110" />
-                <span>{category.label}</span>
+                <Icon className="hidden h-3.5 w-3.5 shrink-0 text-violet-600 transition-transform duration-300 group-hover:scale-110 min-[350px]:block sm:h-4 sm:w-4" />
+                <span className="whitespace-nowrap">{category.label}</span>
               </a>
             );
           })}

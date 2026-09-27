@@ -383,8 +383,8 @@ export default function PerformantCardCarousel({
 
         {itemCount > 1 ? (
           <div dir="rtl" className="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1.5 text-[11px] font-black text-slate-500 ring-1 ring-slate-100">
-            <span className="relative h-5 w-9 overflow-hidden rounded-full border border-slate-200 bg-white">
-              <span className="ravaj-card-deck-swipe-knob absolute left-[7px] top-1/2 h-2.5 w-2.5 -translate-y-1/2 rounded-full bg-slate-300" />
+            <span className="relative flex h-5 w-9 items-center overflow-hidden rounded-full border border-slate-200 bg-white">
+              <span className="ravaj-card-deck-swipe-knob absolute inset-y-0 left-[7px] my-auto h-2.5 w-2.5 rounded-full bg-slate-300" />
             </span>
             <span>{swipeHint}</span>
             <ChevronRight className="ravaj-card-deck-swipe-arrow h-3.5 w-3.5" />
