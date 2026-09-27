@@ -297,7 +297,6 @@ export async function listProductAnalytics(input: {
   const comparisonCoverage = Prisma.sql`
     AND COALESCE(pm."previousViews",0) > 0
     AND (p."publishedAt" IS NULL OR p."publishedAt" <= ${input.range.previousFrom})
-    AND (p."publishedAt" IS NULL OR p."publishedAt" <= ${input.range.previousFrom})
     AND (
       SELECT MIN(metric_coverage."occurredAt")
       FROM "product_analytics_events" metric_coverage
@@ -627,6 +626,7 @@ export async function resolveProductAnalyticsSelectionIds(input: {
 
   const comparisonCoverage = Prisma.sql`
     AND COALESCE(pm."previousViews",0) > 0
+    AND (p."publishedAt" IS NULL OR p."publishedAt" <= ${input.range.previousFrom})
     AND (
       SELECT MIN(metric_coverage."occurredAt")
       FROM "product_analytics_events" metric_coverage
