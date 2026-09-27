@@ -365,9 +365,11 @@ export default function ProductAnalyticsDetailClient({ id, returnTo }: { id: str
 
   useEffect(() => {
     const controller = new AbortController();
-    setSummaryError("");
     getJson<SummaryPayload>(`/api/admin/products/${id}/analytics?${analyticsRange}`, controller.signal)
-      .then(setData)
+      .then((payload) => {
+        setData(payload);
+        setSummaryError("");
+      })
       .catch((error: unknown) => {
         if (error instanceof DOMException && error.name === "AbortError") return;
         setSummaryError(error instanceof Error ? error.message : "REPORT_LOAD_FAILED");
@@ -383,9 +385,11 @@ export default function ProductAnalyticsDetailClient({ id, returnTo }: { id: str
     params.set("dimension", sourceView === "discovery" ? "placement" : sourceDimension);
     params.set("page", String(sourcePage));
     params.set("pageSize", "25");
-    setSourceError("");
     getJson<SourcePayload>(`/api/admin/products/${id}/analytics/sources?${params.toString()}`, controller.signal)
-      .then(setSourceData)
+      .then((payload) => {
+        setSourceData(payload);
+        setSourceError("");
+      })
       .catch((error: unknown) => {
         if (error instanceof DOMException && error.name === "AbortError") return;
         setSourceError(error instanceof Error ? error.message : "SOURCE_LOAD_FAILED");
@@ -402,8 +406,6 @@ export default function ProductAnalyticsDetailClient({ id, returnTo }: { id: str
     if (audienceType === "reaction" && audienceReaction) params.set("reactionType", audienceReaction);
     params.set("page", String(audiencePage));
     params.set("pageSize", "25");
-    setAudienceError("");
-    setAudienceForbidden(false);
     fetch(`/api/admin/products/${id}/analytics/audience?${params.toString()}`, { credentials: "include", signal: controller.signal })
       .then(async (response) => {
         if (response.status === 403) {
@@ -414,7 +416,10 @@ export default function ProductAnalyticsDetailClient({ id, returnTo }: { id: str
         return response.json() as Promise<AudiencePayload>;
       })
       .then((payload) => {
-        if (payload) setAudienceData(payload);
+        if (!payload) return;
+        setAudienceForbidden(false);
+        setAudienceData(payload);
+        setAudienceError("");
       })
       .catch((error: unknown) => {
         if (error instanceof DOMException && error.name === "AbortError") return;
@@ -430,8 +435,6 @@ export default function ProductAnalyticsDetailClient({ id, returnTo }: { id: str
     if (discussionStatus) params.set("status", discussionStatus);
     params.set("page", String(discussionPage));
     params.set("pageSize", "20");
-    setDiscussionError("");
-    setDiscussionForbidden(false);
     fetch(`/api/admin/products/${id}/analytics/discussions?${params.toString()}`, { credentials: "include", signal: controller.signal })
       .then(async (response) => {
         if (response.status === 403) {
@@ -442,7 +445,10 @@ export default function ProductAnalyticsDetailClient({ id, returnTo }: { id: str
         return response.json() as Promise<DiscussionPayload>;
       })
       .then((payload) => {
-        if (payload) setDiscussionData(payload);
+        if (!payload) return;
+        setDiscussionForbidden(false);
+        setDiscussionData(payload);
+        setDiscussionError("");
       })
       .catch((error: unknown) => {
         if (error instanceof DOMException && error.name === "AbortError") return;
