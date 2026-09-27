@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { useProductCardAnalytics } from "@/lib/hooks/useProductCardAnalytics";
 
 function TrackedCard({
@@ -36,6 +38,12 @@ function TrackedCard({
 }
 
 export default function ProductAnalyticsE2EFixtureClient() {
+  const router = useRouter();
+
+  useEffect(() => {
+    router.prefetch("/__e2e/product-analytics/prefetch-target");
+  }, [router]);
+
   return (
     <main className="min-h-[2200px] bg-slate-50 p-4">
       <section className="mx-auto max-w-xl space-y-4">

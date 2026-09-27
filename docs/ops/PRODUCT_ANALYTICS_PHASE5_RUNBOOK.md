@@ -113,6 +113,8 @@ Run the focused browser checks:
 
 ```bash
 yarn playwright test tests/product-analytics/product-analytics-browser.spec.ts
+
+The guarded suite currently covers the browser-facing parts of T01, T02, T04, T05, T08, T09, T10, T11, T12, T13 and T14. Database assertions still remain required for deduplication, aggregation, authorization, interaction concurrency and scale behavior.
 ```
 
 Then use the Preview application connected to the isolated database and verify the guide scenarios, especially:

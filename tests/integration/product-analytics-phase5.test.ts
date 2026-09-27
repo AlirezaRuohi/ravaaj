@@ -85,6 +85,34 @@ test("concurrent desired-state commands serialize to one active row and one hist
   );
 });
 
+test("product discussion ownership is scoped by product slug", { skip: !enabled }, async () => {
+  const product = await fixture();
+  const otherSlug = `${productSlug}-other`;
+  const other = await prisma.product.create({
+    data: {
+      slug: otherSlug,
+      title: "محصول دیگر تست فاز پنج",
+      creatorId: userId,
+      status: "published",
+    },
+  });
+  try {
+    const discussion = await prisma.discussion.create({
+      data: {
+        productId: product.id,
+        userId,
+        question: "گفت‌وگوی تست مالکیت مسیر",
+        moderationStatus: "published",
+      },
+    });
+    const { dbProductDiscussionMatches } = await import("@/lib/data/products");
+    assert.equal(await dbProductDiscussionMatches(productSlug, discussion.id), true);
+    assert.equal(await dbProductDiscussionMatches(otherSlug, discussion.id), false);
+  } finally {
+    await prisma.product.delete({ where: { id: other.id } });
+  }
+});
+
 test("old request retry cannot mutate a newer desired state", { skip: !enabled }, async () => {
   const product = await fixture();
   const { setEntityInteractionState } = await import("@/lib/data/interactions");

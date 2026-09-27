@@ -5,6 +5,13 @@ type CapturedEvent = {
   eventType: string;
   productSlug?: string;
   exposureId?: string;
+  context?: {
+    anonymousId?: string;
+    sessionId?: string;
+    referrerHost?: string | null;
+    acquisitionChannel?: string;
+    discoveryPlacement?: string | null;
+  };
 };
 
 async function captureAnalytics(
@@ -125,4 +132,186 @@ test("network retry reuses the same product view eventId", async ({ page }) => {
       .map((event) => event.eventId),
   );
   expect(viewIds.size).toBe(1);
+});
+
+
+test("prefetching the guarded product target does not create a product view", async ({ page }) => {
+  const events = await captureAnalytics(page);
+  await page.goto("/__e2e/product-analytics");
+  await page.getByTestId("prefetch-target-link").hover();
+  await page.waitForTimeout(1200);
+
+  expect(
+    events.some(
+      (event) =>
+        event.eventType === "view_product" &&
+        event.productSlug === "fixture-prefetch-product",
+    ),
+  ).toBe(false);
+});
+
+test("hidden product page waits until visible before emitting the valid view", async ({ page }) => {
+  await page.addInitScript(() => {
+    let visibility = "hidden";
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      get: () => visibility,
+    });
+    Object.defineProperty(window, "__rawagSetVisibility", {
+      configurable: true,
+      value: (value: string) => {
+        visibility = value;
+      },
+    });
+  });
+
+  const events = await captureAnalytics(page);
+  await page.goto("/__e2e/product-analytics");
+  await page.waitForTimeout(250);
+  expect(events.filter((event) => event.eventType === "view_product")).toHaveLength(0);
+
+  await page.evaluate(() => {
+    const target = window as Window & { __rawagSetVisibility?: (value: string) => void };
+    target.__rawagSetVisibility?.("visible");
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+
+  await expect.poll(
+    () => events.filter((event) => event.eventType === "view_product").length,
+  ).toBe(1);
+});
+
+test("three product views in one active browser session keep one session identity", async ({ page }) => {
+  const events = await captureAnalytics(page);
+
+  for (let index = 1; index <= 3; index += 1) {
+    await page.goto("/__e2e/product-analytics");
+    await expect.poll(
+      () =>
+        events.filter(
+          (event) =>
+            event.eventType === "view_product" &&
+            event.productSlug === "fixture-detail-product",
+        ).length,
+    ).toBe(index);
+  }
+
+  const views = events.filter(
+    (event) =>
+      event.eventType === "view_product" &&
+      event.productSlug === "fixture-detail-product",
+  );
+  expect(new Set(views.map((event) => event.eventId)).size).toBe(3);
+  expect(new Set(views.map((event) => event.context?.sessionId)).size).toBe(1);
+  expect(new Set(views.map((event) => event.context?.anonymousId)).size).toBe(1);
+});
+
+test("UTM acquisition and internal discovery remain independent", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      "rawag.analytics.discovery.v2",
+      JSON.stringify([
+        {
+          productId: null,
+          productSlug: "fixture-detail-product",
+          discoveryPlacement: "search",
+          discoveryPath: "/search",
+          placementId: "search-result-1",
+          discoveryAt: new Date().toISOString(),
+          expiresAt: Date.now() + 60_000,
+        },
+      ]),
+    );
+  });
+
+  const events = await captureAnalytics(page);
+  await page.goto("/__e2e/product-analytics?utm_source=launch&utm_medium=cpc");
+
+  await expect.poll(
+    () => events.filter((event) => event.eventType === "view_product").length,
+  ).toBe(1);
+  const view = events.find((event) => event.eventType === "view_product");
+  expect(view?.context?.acquisitionChannel).toBe("campaign");
+  expect(view?.context?.discoveryPlacement).toBe("search");
+});
+
+test("no referrer and no UTM stays direct_or_unknown", async ({ page }) => {
+  const events = await captureAnalytics(page);
+  await page.goto("/__e2e/product-analytics");
+  await expect.poll(
+    () => events.filter((event) => event.eventType === "view_product").length,
+  ).toBe(1);
+  const view = events.find((event) => event.eventType === "view_product");
+  expect(view?.context?.referrerHost).toBeNull();
+  expect(view?.context?.acquisitionChannel).toBe("direct_or_unknown");
+});
+
+test("www.rawag.ir referrer is treated as the configured internal site", async ({ page }) => {
+  const events = await captureAnalytics(page);
+  await page.goto("/__e2e/product-analytics", {
+    referer: "https://www.rawag.ir/products",
+  });
+  await expect.poll(
+    () => events.filter((event) => event.eventType === "view_product").length,
+  ).toBe(1);
+  const view = events.find((event) => event.eventType === "view_product");
+  expect(view?.context?.referrerHost).toBeNull();
+  expect(view?.context?.acquisitionChannel).toBe("direct_or_unknown");
+});
+
+test("middle click captures product discovery without fabricating a card click", async ({ page }) => {
+  const events = await captureAnalytics(page);
+  await page.goto("/__e2e/product-analytics");
+
+  await page.getByTestId("fixture-visible-card").dispatchEvent("pointerdown", {
+    button: 1,
+    bubbles: true,
+  });
+  await page.waitForTimeout(100);
+
+  const discovery = await page.evaluate(() => {
+    const raw = localStorage.getItem("rawag.analytics.discovery.v2");
+    return raw ? JSON.parse(raw) as Array<Record<string, unknown>> : [];
+  });
+  expect(
+    discovery.some(
+      (item) =>
+        item.productSlug === "fixture-visible-product" &&
+        item.discoveryPlacement === "products",
+    ),
+  ).toBe(true);
+  expect(
+    events.some(
+      (event) =>
+        event.eventType === "click_card_product" &&
+        event.productSlug === "fixture-visible-product",
+    ),
+  ).toBe(false);
+});
+
+test("expired discovery context is ignored instead of being attributed to a new view", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      "rawag.analytics.discovery.v2",
+      JSON.stringify([
+        {
+          productId: null,
+          productSlug: "fixture-detail-product",
+          discoveryPlacement: "search",
+          discoveryPath: "/search",
+          placementId: "expired-search-result",
+          discoveryAt: new Date(Date.now() - 60_000).toISOString(),
+          expiresAt: Date.now() - 1,
+        },
+      ]),
+    );
+  });
+
+  const events = await captureAnalytics(page);
+  await page.goto("/__e2e/product-analytics");
+  await expect.poll(
+    () => events.filter((event) => event.eventType === "view_product").length,
+  ).toBe(1);
+  const view = events.find((event) => event.eventType === "view_product");
+  expect(view?.context?.discoveryPlacement).toBe("direct");
 });

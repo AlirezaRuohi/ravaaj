@@ -1901,6 +1901,19 @@ export async function dbDiscussionLikeInfo(discussionIds: string[], userId?: str
   return info;
 }
 
+export async function dbProductDiscussionMatches(productSlug: string, discussionId: string) {
+  const slug = decodeSlug(productSlug);
+  if (!slug || !discussionId) return false;
+  const row = await prisma.discussion.findFirst({
+    where: {
+      id: discussionId,
+      product: { is: { slug } },
+    },
+    select: { id: true },
+  });
+  return Boolean(row);
+}
+
 export async function dbUpdateDiscussion(userId: string, discussionId: string, question: string) {
   const d = await prisma.discussion.findUnique({ where: { id: discussionId }, select: { userId: true } });
   if (!d) return { ok: false as const, status: 404, error: "Discussion not found" };
