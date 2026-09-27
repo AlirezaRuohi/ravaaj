@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db/prisma";
 import { calculateGrowth } from "./metrics";
 import {
   addCalendarDays,
+  localDateString,
   parseProductAnalyticsRange,
   type ProductAnalyticsRange,
 } from "./time";
@@ -665,6 +666,21 @@ type SeriesRow = {
   outboundClicks: bigint;
 };
 
+type InteractionSeriesRow = {
+  day: string;
+  interactionEvents: bigint;
+};
+
+type DiscussionSummaryRow = {
+  published: bigint;
+  pending: bigint;
+  deleted: bigint;
+};
+
+type DiscussionLikesRow = {
+  likes: bigint;
+};
+
 export async function getProductAnalyticsSummary(productId: string, range: ProductAnalyticsRange) {
   const product = await prisma.product.findUnique({
     where: { id: productId },
@@ -674,12 +690,26 @@ export async function getProductAnalyticsSummary(productId: string, range: Produ
       title: true,
       status: true,
       ownerWorkspace: { select: { displayName: true } },
+      creatorName: true,
+      creator: { select: { name: true, username: true } },
       publishedAt: true,
     },
   });
   if (!product) return null;
 
-  const [currentRows, previous, active, reactions, meta, seriesRows] = await Promise.all([
+  const [
+    currentRows,
+    previous,
+    active,
+    reactions,
+    discussionSummaryRows,
+    discussionLikesRows,
+    meta,
+    seriesRows,
+    previousSeriesRows,
+    interactionSeriesRows,
+    previousInteractionSeriesRows,
+  ] = await Promise.all([
     prisma.$queryRaw<ProductSummaryRow[]>(Prisma.sql`
       WITH product_events AS (
         SELECT *
@@ -743,6 +773,26 @@ export async function getProductAnalyticsSummary(productId: string, range: Produ
       where: { productId },
       _count: { _all: true },
     }),
+    prisma.$queryRaw<DiscussionSummaryRow[]>(Prisma.sql`
+      SELECT
+        COUNT(*) FILTER (
+          WHERE "deletedAt" IS NULL AND "moderationStatus"='published'
+        )::bigint AS published,
+        COUNT(*) FILTER (
+          WHERE "deletedAt" IS NULL AND "moderationStatus"<>'published'
+        )::bigint AS pending,
+        COUNT(*) FILTER (WHERE "deletedAt" IS NOT NULL)::bigint AS deleted
+      FROM "discussions"
+      WHERE "productId"=${productId}
+    `),
+    prisma.$queryRaw<DiscussionLikesRow[]>(Prisma.sql`
+      SELECT COUNT(*)::bigint AS likes
+      FROM "entity_interactions" ei
+      INNER JOIN "discussions" d ON d."id"=ei."slug"
+      WHERE ei."entityType"='discussion'
+        AND ei."type"='like'
+        AND d."productId"=${productId}
+    `),
     analyticsMetadata(range),
     prisma.$queryRaw<SeriesRow[]>(Prisma.sql`
       SELECT
@@ -757,6 +807,41 @@ export async function getProductAnalyticsSummary(productId: string, range: Produ
       GROUP BY 1
       ORDER BY 1 ASC
     `),
+    prisma.$queryRaw<SeriesRow[]>(Prisma.sql`
+      SELECT
+        to_char(date_trunc('day', "occurredAt" AT TIME ZONE ${range.timezone}), 'YYYY-MM-DD') AS day,
+        COUNT(*) FILTER (WHERE "eventType"='view_product')::bigint AS "validViews",
+        COUNT(*) FILTER (WHERE "eventType"='click_outbound_product')::bigint AS "outboundClicks"
+      FROM "product_analytics_events"
+      WHERE "productId"=${productId}
+        AND "occurredAt">=${range.previousFrom}
+        AND "occurredAt"<${range.previousTo}
+        AND "qualityStatus"='accepted'
+      GROUP BY 1
+      ORDER BY 1 ASC
+    `),
+    prisma.$queryRaw<InteractionSeriesRow[]>(Prisma.sql`
+      SELECT
+        to_char(date_trunc('day', "occurredAt" AT TIME ZONE ${range.timezone}), 'YYYY-MM-DD') AS day,
+        COUNT(*) FILTER (WHERE "transition"<>'unchanged')::bigint AS "interactionEvents"
+      FROM "product_interaction_events"
+      WHERE "productId"=${productId}
+        AND "occurredAt">=${range.from}
+        AND "occurredAt"<${range.to}
+      GROUP BY 1
+      ORDER BY 1 ASC
+    `),
+    prisma.$queryRaw<InteractionSeriesRow[]>(Prisma.sql`
+      SELECT
+        to_char(date_trunc('day', "occurredAt" AT TIME ZONE ${range.timezone}), 'YYYY-MM-DD') AS day,
+        COUNT(*) FILTER (WHERE "transition"<>'unchanged')::bigint AS "interactionEvents"
+      FROM "product_interaction_events"
+      WHERE "productId"=${productId}
+        AND "occurredAt">=${range.previousFrom}
+        AND "occurredAt"<${range.previousTo}
+      GROUP BY 1
+      ORDER BY 1 ASC
+    `),
   ]);
 
   const current = currentRows[0];
@@ -767,11 +852,84 @@ export async function getProductAnalyticsSummary(productId: string, range: Produ
   const impressions = Number(current?.cardImpressions || 0);
   const cardClicks = Number(current?.cardClicks || 0);
   const activeMap = Object.fromEntries(active.map((item) => [item.type, item._count._all]));
+  const reactionMap = Object.fromEntries(reactions.map((item) => [item.reactionType, item._count._all]));
+  const reactionTotal = Object.values(reactionMap).reduce((sum, value) => sum + Number(value), 0);
+  const discussionSummary = discussionSummaryRows[0] ?? { published: 0n, pending: 0n, deleted: 0n };
+  const discussionLikes = Number(discussionLikesRows[0]?.likes ?? 0n);
+
+  const currentSeriesMap = new Map(
+    seriesRows.map((row) => [
+      row.day,
+      { validViews: Number(row.validViews), outboundClicks: Number(row.outboundClicks) },
+    ]),
+  );
+  const previousSeriesMap = new Map(
+    previousSeriesRows.map((row) => [
+      row.day,
+      { validViews: Number(row.validViews), outboundClicks: Number(row.outboundClicks) },
+    ]),
+  );
+  const currentInteractionMap = new Map(
+    interactionSeriesRows.map((row) => [row.day, Number(row.interactionEvents)]),
+  );
+  const previousInteractionMap = new Map(
+    previousInteractionSeriesRows.map((row) => [row.day, Number(row.interactionEvents)]),
+  );
+
+  const coverageDate = meta.coverageStartAt
+    ? localDateString(meta.coverageStartAt, range.timezone)
+    : null;
+  const currentEnd = localDateString(range.to, range.timezone);
+  const previousEnd = localDateString(range.previousTo, range.timezone);
+  let currentDay = localDateString(range.from, range.timezone);
+  let previousDay = localDateString(range.previousFrom, range.timezone);
+  const denseSeries: Array<{
+    day: string;
+    covered: boolean;
+    validViews: number | null;
+    outboundClicks: number | null;
+    interactionEvents: number | null;
+    previous: {
+      day: string;
+      covered: boolean;
+      validViews: number | null;
+      outboundClicks: number | null;
+      interactionEvents: number | null;
+    };
+  }> = [];
+
+  while (currentDay < currentEnd && previousDay < previousEnd) {
+    const currentCovered = Boolean(coverageDate && currentDay >= coverageDate);
+    const previousCovered = Boolean(coverageDate && previousDay >= coverageDate);
+    const currentValues = currentSeriesMap.get(currentDay);
+    const previousValues = previousSeriesMap.get(previousDay);
+    denseSeries.push({
+      day: currentDay,
+      covered: currentCovered,
+      validViews: currentCovered ? currentValues?.validViews ?? 0 : null,
+      outboundClicks: currentCovered ? currentValues?.outboundClicks ?? 0 : null,
+      interactionEvents: currentCovered ? currentInteractionMap.get(currentDay) ?? 0 : null,
+      previous: {
+        day: previousDay,
+        covered: previousCovered,
+        validViews: previousCovered ? previousValues?.validViews ?? 0 : null,
+        outboundClicks: previousCovered ? previousValues?.outboundClicks ?? 0 : null,
+        interactionEvents: previousCovered ? previousInteractionMap.get(previousDay) ?? 0 : null,
+      },
+    });
+    currentDay = addCalendarDays(currentDay, 1);
+    previousDay = addCalendarDays(previousDay, 1);
+  }
 
   return {
     product: {
       ...product,
-      ownerName: product.ownerWorkspace?.displayName ?? null,
+      ownerName:
+        product.ownerWorkspace?.displayName
+        ?? product.creatorName
+        ?? product.creator?.name
+        ?? product.creator?.username
+        ?? null,
     },
     summary: {
       validViews: views,
@@ -784,8 +942,14 @@ export async function getProductAnalyticsSummary(productId: string, range: Produ
         ? Number(current?.clickedQualifiedExposures || 0) / Number(current?.qualifyingExposures || 0)
         : null,
       sessionOutboundRate: sessions ? outboundSessions / sessions : null,
-      active: activeMap,
-      reactions: Object.fromEntries(reactions.map((item) => [item.reactionType, item._count._all])),
+      active: { ...activeMap, reaction: reactionTotal },
+      reactions: reactionMap,
+      discussions: {
+        published: Number(discussionSummary.published),
+        pending: Number(discussionSummary.pending),
+        deleted: Number(discussionSummary.deleted),
+        likes: discussionLikes,
+      },
       growth: calculateGrowth({
         current: views,
         previous,
@@ -794,11 +958,7 @@ export async function getProductAnalyticsSummary(productId: string, range: Produ
         range,
       }),
     },
-    series: seriesRows.map((row) => ({
-      day: row.day,
-      validViews: Number(row.validViews),
-      outboundClicks: Number(row.outboundClicks),
-    })),
+    series: denseSeries,
     metadata: meta.metadata,
   };
 }
