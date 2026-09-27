@@ -115,6 +115,8 @@ Run the focused browser checks:
 yarn playwright test tests/product-analytics/product-analytics-browser.spec.ts
 
 The guarded suite currently covers the browser-facing parts of T01, T02, T04, T05, T08, T09, T10, T11, T12, T13 and T14. Database assertions still remain required for deduplication, aggregation, authorization, interaction concurrency and scale behavior.
+
+The PostgreSQL integration suite also contains executable cases for duplicate event IDs, follow add/remove/add history, concurrent reaction uniqueness, stale command retry, stable product identity across slug changes, product-scoped discussion IDs, and deterministic daily aggregation. These are test definitions only until they are executed against the isolated PostgreSQL environment.
 ```
 
 Then use the Preview application connected to the isolated database and verify the guide scenarios, especially:

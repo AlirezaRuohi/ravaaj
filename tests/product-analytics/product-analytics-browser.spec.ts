@@ -11,6 +11,10 @@ type CapturedEvent = {
     referrerHost?: string | null;
     acquisitionChannel?: string;
     discoveryPlacement?: string | null;
+    entryPath?: string;
+    discoveryPath?: string | null;
+    utmSource?: string | null;
+    utmCampaign?: string | null;
   };
 };
 
@@ -314,4 +318,26 @@ test("expired discovery context is ignored instead of being attributed to a new 
   ).toBe(1);
   const view = events.find((event) => event.eventType === "view_product");
   expect(view?.context?.discoveryPlacement).toBe("direct");
+});
+
+
+test("sensitive query parameters never enter analytics paths or payload", async ({ page }) => {
+  const events = await captureAnalytics(page);
+  await page.goto(
+    "/__e2e/product-analytics?token=super-secret-token&email=user%40example.com&utm_source=launch&utm_campaign=phase5",
+  );
+
+  await expect.poll(
+    () => events.filter((event) => event.eventType === "view_product").length,
+  ).toBe(1);
+
+  const view = events.find((event) => event.eventType === "view_product");
+  expect(view?.context?.entryPath).toBe("/__e2e/product-analytics");
+  expect(view?.context?.discoveryPath).toBe("/__e2e/product-analytics");
+  expect(view?.context?.utmSource).toBe("launch");
+  expect(view?.context?.utmCampaign).toBe("phase5");
+
+  const serialized = JSON.stringify(view);
+  expect(serialized).not.toContain("super-secret-token");
+  expect(serialized).not.toContain("user@example.com");
 });

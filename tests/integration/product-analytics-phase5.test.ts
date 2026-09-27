@@ -139,3 +139,102 @@ test("old request retry cannot mutate a newer desired state", { skip: !enabled }
     ["added", "removed"],
   );
 });
+
+
+test("follow lifecycle keeps two adds, one removal and one active row", { skip: !enabled }, async () => {
+  const product = await fixture();
+  const { setEntityInteractionState } = await import("@/lib/data/interactions");
+
+  await prisma.entityInteraction.deleteMany({
+    where: { productId: product.id, userId, type: "follow" },
+  });
+  await prisma.productInteractionEvent.deleteMany({
+    where: { productId: product.id, userId, interactionType: "follow" },
+  });
+
+  await setEntityInteractionState(userId, "product", productSlug, "follow", true, randomUUID());
+  await setEntityInteractionState(userId, "product", productSlug, "follow", false, randomUUID());
+  await setEntityInteractionState(userId, "product", productSlug, "follow", true, randomUUID());
+
+  assert.equal(
+    await prisma.entityInteraction.count({
+      where: { productId: product.id, userId, type: "follow" },
+    }),
+    1,
+  );
+  assert.deepEqual(
+    (
+      await prisma.productInteractionEvent.findMany({
+        where: { productId: product.id, userId, interactionType: "follow" },
+        orderBy: { occurredAt: "asc" },
+        select: { transition: true },
+      })
+    ).map((row) => row.transition),
+    ["added", "removed", "added"],
+  );
+});
+
+test("concurrent product reactions create one active reaction and one history row", { skip: !enabled }, async () => {
+  const product = await fixture();
+  const { dbAddReaction } = await import("@/lib/data/products");
+
+  await prisma.reaction.deleteMany({ where: { productId: product.id, userId } });
+  await prisma.productInteractionEvent.deleteMany({
+    where: { productId: product.id, userId, interactionType: "reaction" },
+  });
+  await prisma.product.update({ where: { id: product.id }, data: { reactionCount: 0 } });
+
+  const [first, second] = await Promise.all([
+    dbAddReaction(productSlug, "interesting", userId, { requestId: randomUUID() }),
+    dbAddReaction(productSlug, "want", userId, { requestId: randomUUID() }),
+  ]);
+
+  assert.equal(first.ok, true);
+  assert.equal(second.ok, true);
+  assert.equal(await prisma.reaction.count({ where: { productId: product.id, userId } }), 1);
+  assert.equal(
+    await prisma.productInteractionEvent.count({
+      where: { productId: product.id, userId, interactionType: "reaction", transition: "created" },
+    }),
+    1,
+  );
+  assert.equal(
+    (await prisma.product.findUnique({ where: { id: product.id }, select: { reactionCount: true } }))?.reactionCount,
+    1,
+  );
+});
+
+test("product slug changes keep active interaction and history bound to stable productId", { skip: !enabled }, async () => {
+  const product = await fixture();
+  const { setEntityInteractionState } = await import("@/lib/data/interactions");
+  const renamedSlug = `${productSlug}-renamed`;
+
+  await prisma.entityInteraction.deleteMany({
+    where: { productId: product.id, userId, type: "vote" },
+  });
+  await prisma.productInteractionEvent.deleteMany({
+    where: { productId: product.id, userId, interactionType: "vote" },
+  });
+
+  await setEntityInteractionState(userId, "product", productSlug, "vote", true, randomUUID());
+  await prisma.product.update({ where: { id: product.id }, data: { slug: renamedSlug } });
+  try {
+    await setEntityInteractionState(userId, "product", renamedSlug, "vote", false, randomUUID());
+
+    assert.equal(
+      await prisma.entityInteraction.count({
+        where: { productId: product.id, userId, type: "vote" },
+      }),
+      0,
+    );
+    const history = await prisma.productInteractionEvent.findMany({
+      where: { productId: product.id, userId, interactionType: "vote" },
+      orderBy: { occurredAt: "asc" },
+      select: { productId: true, transition: true },
+    });
+    assert.deepEqual(history.map((row) => row.transition), ["added", "removed"]);
+    assert.ok(history.every((row) => row.productId === product.id));
+  } finally {
+    await prisma.product.update({ where: { id: product.id }, data: { slug: productSlug } });
+  }
+});

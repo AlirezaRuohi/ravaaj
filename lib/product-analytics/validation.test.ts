@@ -50,3 +50,9 @@ test("rejects arbitrary commercial interaction events from the browser", () => {
   event.eventType = "added_follow_product";
   assert.equal(productAnalyticsEventSchema.safeParse(event).success, false);
 });
+
+
+test("rejects a forged browser userId because identity is server-derived", () => {
+  const event = { ...validEvent(), userId: "forged-user-id" };
+  assert.equal(productAnalyticsEventSchema.safeParse(event).success, false);
+});
