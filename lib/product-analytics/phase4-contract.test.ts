@@ -50,8 +50,8 @@ test("phase 4 list exposes comparison coverage, incomplete data states and serve
   assert.match(reports, /comparisonCoverage/);
   assert.match(reports, /dataQuality/);
   assert.match(reports, /collectionHealth/);
-  assert.match(reports, /coverageFilter.*partial/s);
-  assert.match(reports, /coverageFilter.*no_data/s);
+  assert.match(reports, /coverageFilter[\\s\\S]*partial/);
+  assert.match(reports, /coverageFilter[\\s\\S]*no_data/);
   assert.match(client, /داده ناقص/);
   assert.match(client, /پوشش ناکافی برای مقایسه/);
   assert.match(client, /پایان بازه گزارش \(غیرشامل\)/);
