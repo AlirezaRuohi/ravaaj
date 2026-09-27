@@ -95,7 +95,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       ...item,
       likes: Number(item.likes),
     })),
-    total: Number(countRows[0]?.total ?? 0n),
+    total: Number(countRows[0]?.total ?? BigInt(0)),
     page,
     pageSize,
     status: status || "all",

@@ -854,8 +854,8 @@ export async function getProductAnalyticsSummary(productId: string, range: Produ
   const activeMap = Object.fromEntries(active.map((item) => [item.type, item._count._all]));
   const reactionMap = Object.fromEntries(reactions.map((item) => [item.reactionType, item._count._all]));
   const reactionTotal = Object.values(reactionMap).reduce((sum, value) => sum + Number(value), 0);
-  const discussionSummary = discussionSummaryRows[0] ?? { published: 0n, pending: 0n, deleted: 0n };
-  const discussionLikes = Number(discussionLikesRows[0]?.likes ?? 0n);
+  const discussionSummary = discussionSummaryRows[0] ?? { published: BigInt(0), pending: BigInt(0), deleted: BigInt(0) };
+  const discussionLikes = Number(discussionLikesRows[0]?.likes ?? BigInt(0));
 
   const currentSeriesMap = new Map(
     seriesRows.map((row) => [

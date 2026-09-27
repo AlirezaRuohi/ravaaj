@@ -95,7 +95,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       LIMIT ${pageSize} OFFSET ${skip}
     `);
 
-    const total = Number(items[0]?.total ?? 0n);
+    const total = Number(items[0]?.total ?? BigInt(0));
     return NextResponse.json({
       items: items.map((item) => ({
         id: item.id,

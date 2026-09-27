@@ -142,8 +142,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     LIMIT ${pageSize} OFFSET ${offset}
   `);
 
-  const total = Number(rows[0]?.totalRows ?? 0n);
-  const totalSessions = Number(rows[0]?.totalSessions ?? 0n);
+  const total = Number(rows[0]?.totalRows ?? BigInt(0));
+  const totalSessions = Number(rows[0]?.totalSessions ?? BigInt(0));
   return NextResponse.json({
     items: rows.map((row) => {
       const sessions = Number(row.sessions);
