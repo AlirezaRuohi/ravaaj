@@ -1634,6 +1634,7 @@ export async function dbAddDiscussion(
   });
   if (!product) return { ok: false as const, error: "Product not found", status: 404 };
   if (!input.userId) return { ok: false as const, error: "Authentication required", status: 401 };
+  const userId = input.userId;
   const question = input.question?.trim();
   const meta =
     product.metadata && typeof product.metadata === "object" && !Array.isArray(product.metadata)
@@ -1646,10 +1647,10 @@ export async function dbAddDiscussion(
     return { ok: false as const, error: "متن گفت‌وگو باید بین ۳ تا ۱۰۰۰ نویسه باشد.", status: 400 };
   }
 
-  const userDisplay = await resolveUserDisplay(input.userId, input.user);
+  const userDisplay = await resolveUserDisplay(userId, input.user);
   const userName = userDisplay.name;
   const isMaker = await userCanManageOwnedEntity({
-    userId: input.userId,
+    userId: userId,
     ownerWorkspaceId: product.ownerWorkspaceId,
     legacyOwnerUserId: product.creatorId,
   });
@@ -1661,7 +1662,7 @@ export async function dbAddDiscussion(
     if (receipt) {
       if (
         receipt.productId !== product.id ||
-        receipt.userId !== input.userId ||
+        receipt.userId !== userId ||
         receipt.interactionType !== "discussion"
       ) {
         return { conflict: true as const, discussion: null };
@@ -1687,7 +1688,7 @@ export async function dbAddDiscussion(
     const discussion = await tx.discussion.create({
       data: {
         productId: product.id,
-        userId: input.userId,
+        userId: userId,
         userName,
         userRole: isMaker ? "سازنده" : "کاربر",
         question,
@@ -1706,7 +1707,7 @@ export async function dbAddDiscussion(
     await appendProductMutationEvent(tx, {
       requestId,
       productId: product.id,
-      userId: input.userId,
+      userId: userId,
       interactionType: "discussion",
       transition: "created",
       context: input.analyticsContext,
