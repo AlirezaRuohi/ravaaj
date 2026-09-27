@@ -48,6 +48,7 @@ if (isProductionDeployment) {
   // A historical admin repair was previously applied to Production without its
   // three original migration records. Reconcile only that reviewed drift and
   // prove its full postconditions before Prisma is allowed to continue.
+  run(process.execPath, ["scripts/assert-production-database-provider.mjs"]);
   run(process.execPath, ["scripts/reconcile-production-migrations.mjs"]);
   run(executable("prisma"), ["migrate", "deploy"]);
   run(executable("tsx"), ["scripts/database-doctor.ts"]);

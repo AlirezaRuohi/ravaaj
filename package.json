@@ -60,7 +60,8 @@
     "product-analytics:backfill:check": "tsx scripts/product-analytics-backfill.ts --dry-run",
     "product-analytics:phase5:fixture": "node scripts/product-analytics-phase5-fixture.mjs",
     "product-analytics:phase5:benchmark": "node scripts/product-analytics-phase5-benchmark.mjs",
-    "product-analytics:phase5:integration": "RUN_DB_INTEGRATION_TESTS=1 node --import tsx --test tests/integration/product-analytics-phase12.test.ts tests/integration/product-analytics-phase5.test.ts"
+    "product-analytics:phase5:integration": "RUN_DB_INTEGRATION_TESTS=1 node --import tsx --test tests/integration/product-analytics-phase12.test.ts tests/integration/product-analytics-phase5.test.ts",
+    "db:assert-production-provider": "node scripts/assert-production-database-provider.mjs"
   },
   "dependencies": {
     "@prisma/client": "6.19.3",

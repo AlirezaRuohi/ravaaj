@@ -6,6 +6,11 @@ This runbook is the release-evidence path for product analytics. It must be exec
 
 Product analytics includes an additive database migration and new public ingestion paths. A green Vercel Preview proves the application build, but it does not prove PostgreSQL migration/backfill behavior, real concurrency constraints, or the requested 10k/1m/100k scale target. Production enablement therefore remains blocked until the evidence below is recorded.
 
+### Railway boundary
+
+Railway may be used only as a temporary isolated Phase 5 test resource. Rawag Production, its runtime, cron jobs, and Production database connections must never depend on Railway. The Production build runs `scripts/assert-production-database-provider.mjs` before migration reconciliation and fails if `DATABASE_URL` or `DIRECT_URL` points at a Railway host. Test fixtures must contain synthetic data only; do not copy Production user/product/event data into Railway.
+
+
 ## 1. Isolated staging database
 
 Provision an isolated PostgreSQL database. Never point the Phase 5 fixture scripts at Production.
@@ -102,7 +107,15 @@ The first run is not labeled a true OS-level cold-cache result because this scri
 
 ## 6. Browser scenarios
 
-Use the Preview application connected to the isolated database and verify the guide scenarios, especially:
+The repository includes a guarded Playwright fixture at `/__e2e/product-analytics`; it returns 404 unless `PRODUCT_ANALYTICS_E2E_FIXTURE_ENABLED=true`. The Playwright web server enables it only for E2E and intercepts ingestion requests, so these browser-behavior checks do not need Production data.
+
+Run the focused browser checks:
+
+```bash
+yarn playwright test tests/product-analytics/product-analytics-browser.spec.ts
+```
+
+Then use the Preview application connected to the isolated database and verify the guide scenarios, especially:
 
 - prefetch does not create a view;
 - hidden tab does not create a valid view before visibility;
