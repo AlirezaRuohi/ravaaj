@@ -345,11 +345,11 @@ button:focus-visible svg.lucide-x {
 
 @keyframes ravaj-card-deck-swipe-knob {
   0%, 100% {
-    transform: translate3d(0, -50%, 0);
+    transform: translate3d(0, 0, 0);
     opacity: 0.55;
   }
   50% {
-    transform: translate3d(13px, -50%, 0);
+    transform: translate3d(13px, 0, 0);
     opacity: 1;
   }
 }
