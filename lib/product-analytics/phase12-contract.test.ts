@@ -149,7 +149,8 @@ test("interaction command receipts reject requestId reuse for a different comman
   const route = source("app/api/interactions/route.ts");
   assert.match(interactions, /PRODUCT_INTERACTION_REQUEST_ID_CONFLICT/);
   assert.match(interactions, /previous\.productId !== product\.id/);
-  assert.match(interactions, /previous\.transition !== expectedTransition/);
+  assert.match(interactions, /recordedDesiredState !== desiredState/);
+  assert.match(interactions, /transition: changed \? \(desiredState \? "added" : "removed"\) : "unchanged"/);
   assert.match(route, /status: 409/);
 });
 
