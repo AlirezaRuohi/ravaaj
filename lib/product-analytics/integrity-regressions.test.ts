@@ -78,3 +78,22 @@ test("scale acceptance benchmark measures real admin HTTP APIs", () => {
   assert.match(benchmark, /\/analytics\/audience\?/);
   assert.doesNotMatch(benchmark, /EXPLAIN \(ANALYZE/);
 });
+
+
+test("unknown collection continuity becomes incomplete rather than trusted zero coverage", () => {
+  const health = source("lib/product-analytics/health.ts");
+  const reports = source("lib/product-analytics/reports.ts");
+  assert.match(health, /health\.state === "unknown" && lastEvent\?\.receivedAt/);
+  assert.match(health, /coverageGapStartedAt = lastEvent\.receivedAt/);
+  assert.match(reports, /collectionSignals\.health\.state !== "healthy"/);
+});
+
+test("admin UI explains disabled and unknown collection states without calling them ingestion errors", () => {
+  const list = source("app/admin/products/_components/ProductAnalyticsAdminClient.tsx");
+  const detail = source("app/admin/products/[id]/analytics/_components/ProductAnalyticsDetailClient.tsx");
+  for (const client of [list, detail]) {
+    assert.match(client, /ingestion_disabled/);
+    assert.match(client, /no_recent_accepted_signal/);
+    assert.match(client, /collectionHealthMessage/);
+  }
+});
