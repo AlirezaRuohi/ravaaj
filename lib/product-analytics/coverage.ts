@@ -13,6 +13,7 @@ export type ProductAnalyticsCoverageIncidentView = {
   status: string;
   startedAt: Date;
   startUpperBoundAt: Date | null;
+  lastProblemAt: Date | null;
   endedAt: Date | null;
   startPrecision: string;
   endPrecision: string | null;
@@ -100,12 +101,73 @@ export function coverageValue<T>(
   return observed === undefined ? null : observed;
 }
 
+const COVERAGE_STATE_LOCK = "product-analytics-coverage-state";
+
+async function lockCoverageState(tx: Prisma.TransactionClient) {
+  await tx.$queryRaw(
+    Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${COVERAGE_STATE_LOCK}))`,
+  );
+}
+
 function reasonForSignal(status: string, reason: string) {
   if (status === "error") return "ingestion_error";
   if (status === "ignored" && reason === "feature_disabled") {
     return "ingestion_disabled";
   }
   return null;
+}
+
+function problemSignalKey(incidentReason: string, signalAt: Date) {
+  return `problem:${PRODUCT_ANALYTICS_EVENT_SCOPE}:${incidentReason}:${signalAt.toISOString()}`;
+}
+
+function laterDate(left: Date | null, right: Date) {
+  return !left || right.getTime() > left.getTime() ? right : left;
+}
+
+async function latestAcceptedSignalAt(tx: Prisma.TransactionClient) {
+  const row = await tx.productAnalyticsIngestionStat.findFirst({
+    where: { status: "accepted" },
+    orderBy: [{ lastSeenAt: "desc" }, { id: "desc" }],
+    select: { lastSeenAt: true },
+  });
+  return row?.lastSeenAt ?? null;
+}
+
+async function closeRecoverableIncidents(
+  tx: Prisma.TransactionClient,
+  signalAt: Date,
+  reason?: string,
+  endPrecision = "exact_signal",
+) {
+  const where: Prisma.ProductAnalyticsCoverageIncidentWhereInput = {
+    scope: PRODUCT_ANALYTICS_EVENT_SCOPE,
+    status: "open",
+    affectsCoverage: true,
+    ...(reason ? { reason } : {}),
+    OR: [
+      { lastProblemAt: { lt: signalAt } },
+      {
+        lastProblemAt: null,
+        startUpperBoundAt: { lt: signalAt },
+      },
+      {
+        lastProblemAt: null,
+        startUpperBoundAt: null,
+        startedAt: { lt: signalAt },
+      },
+    ],
+  };
+
+  return tx.productAnalyticsCoverageIncident.updateMany({
+    where,
+    data: {
+      status: "closed",
+      endedAt: signalAt,
+      endPrecision,
+      resolvedAt: signalAt,
+    },
+  });
 }
 
 export async function applyProductAnalyticsCoverageSignal(
@@ -118,70 +180,154 @@ export async function applyProductAnalyticsCoverageSignal(
     signalAt: Date;
   },
 ) {
-  await tx.$queryRaw(
-    Prisma.sql`SELECT pg_advisory_xact_lock(hashtext('product-analytics-coverage-signal'))`,
-  );
+  await lockCoverageState(tx);
 
   if (input.status === "accepted") {
-    await tx.productAnalyticsCoverageIncident.updateMany({
-      where: {
-        scope: PRODUCT_ANALYTICS_EVENT_SCOPE,
-        status: "open",
-        affectsCoverage: true,
-        OR: [
-          { startUpperBoundAt: { lte: input.signalAt } },
-          {
-            startUpperBoundAt: null,
-            startedAt: { lte: input.signalAt },
-          },
-        ],
-      },
-      data: {
-        status: "closed",
-        endedAt: input.signalAt,
-        endPrecision: "exact_signal",
-        resolvedAt: input.signalAt,
-      },
-    });
+    // Recovery must be strictly newer than the last problem signal. Equal
+    // timestamps are intentionally treated as ambiguous and do not recover.
+    await closeRecoverableIncidents(tx, input.signalAt);
     return;
   }
 
   const incidentReason = reasonForSignal(input.status, input.reason);
   if (!incidentReason) return;
 
-  const existing = await tx.productAnalyticsCoverageIncident.findFirst({
+  const signalKey = problemSignalKey(incidentReason, input.signalAt);
+  const duplicateSignal = await tx.productAnalyticsCoverageProblemSignal.findUnique({
+    where: { signalKey },
+    select: { id: true },
+  });
+  if (duplicateSignal) return;
+
+  const signal = await tx.productAnalyticsCoverageProblemSignal.create({
+    data: {
+      scope: PRODUCT_ANALYTICS_EVENT_SCOPE,
+      incidentReason,
+      sourceReason: input.reason,
+      signalKey,
+      signalAt: input.signalAt,
+      bucketAt: input.bucketAt,
+      statId: input.statId,
+    },
+    select: { id: true },
+  });
+
+  const openIncident = await tx.productAnalyticsCoverageIncident.findFirst({
     where: {
       scope: PRODUCT_ANALYTICS_EVENT_SCOPE,
       reason: incidentReason,
       status: "open",
       affectsCoverage: true,
     },
-    orderBy: { startedAt: "desc" },
-    select: { id: true },
+    orderBy: [{ lastProblemAt: "desc" }, { startedAt: "desc" }],
+    select: {
+      id: true,
+      startedAt: true,
+      startUpperBoundAt: true,
+      lastProblemAt: true,
+    },
   });
-  if (existing) return;
 
-  await tx.productAnalyticsCoverageIncident.create({
+  if (openIncident) {
+    const currentLastProblemAt =
+      openIncident.lastProblemAt ??
+      openIncident.startUpperBoundAt ??
+      openIncident.startedAt;
+    const nextLastProblemAt = laterDate(currentLastProblemAt, input.signalAt);
+
+    if (nextLastProblemAt.getTime() !== currentLastProblemAt.getTime()) {
+      await tx.productAnalyticsCoverageIncident.update({
+        where: { id: openIncident.id },
+        data: { lastProblemAt: nextLastProblemAt },
+      });
+    }
+    await tx.productAnalyticsCoverageProblemSignal.update({
+      where: { id: signal.id },
+      data: { incidentId: openIncident.id },
+    });
+    return;
+  }
+
+  // A delayed problem signal may belong to a historical episode that was
+  // already closed by a strictly newer recovery. Attach it rather than
+  // creating a duplicate episode.
+  const historicalIncident = await tx.productAnalyticsCoverageIncident.findFirst({
+    where: {
+      scope: PRODUCT_ANALYTICS_EVENT_SCOPE,
+      reason: incidentReason,
+      status: "closed",
+      affectsCoverage: true,
+      startedAt: { lte: input.signalAt },
+      endedAt: { gt: input.signalAt },
+    },
+    orderBy: [{ endedAt: "asc" }, { startedAt: "desc" }],
+    select: {
+      id: true,
+      startedAt: true,
+      startUpperBoundAt: true,
+      lastProblemAt: true,
+    },
+  });
+
+  if (historicalIncident) {
+    const currentLastProblemAt =
+      historicalIncident.lastProblemAt ??
+      historicalIncident.startUpperBoundAt ??
+      historicalIncident.startedAt;
+    const nextLastProblemAt = laterDate(currentLastProblemAt, input.signalAt);
+    if (nextLastProblemAt.getTime() !== currentLastProblemAt.getTime()) {
+      await tx.productAnalyticsCoverageIncident.update({
+        where: { id: historicalIncident.id },
+        data: { lastProblemAt: nextLastProblemAt },
+      });
+    }
+    await tx.productAnalyticsCoverageProblemSignal.update({
+      where: { id: signal.id },
+      data: { incidentId: historicalIncident.id },
+    });
+    return;
+  }
+
+  const latestAcceptedAt = await latestAcceptedSignalAt(tx);
+  const recoveredByKnownNewerSignal = Boolean(
+    latestAcceptedAt &&
+      latestAcceptedAt.getTime() > input.signalAt.getTime(),
+  );
+
+  const incident = await tx.productAnalyticsCoverageIncident.create({
     data: {
       scope: PRODUCT_ANALYTICS_EVENT_SCOPE,
       reason: incidentReason,
-      status: "open",
-      startedAt: input.bucketAt,
+      status: recoveredByKnownNewerSignal ? "closed" : "open",
+      // Live signals carry their own exact timestamp. Five-minute precision is
+      // reserved for historical backfill reconstructed only from bucket data.
+      startedAt: input.signalAt,
       startUpperBoundAt: input.signalAt,
-      startPrecision: "bucket_5m",
+      lastProblemAt: input.signalAt,
+      endedAt: recoveredByKnownNewerSignal ? latestAcceptedAt : null,
+      startPrecision: "exact_signal",
+      endPrecision: recoveredByKnownNewerSignal ? "exact_signal" : null,
       certainty: "high",
       affectsCoverage: true,
-      source: "ingestion_stat",
-      sourceKey: `ingestion-stat:${input.statId}`,
+      source: "ingestion_signal",
+      sourceKey: `ingestion-episode:${signalKey}`,
       detectedAt: input.signalAt,
+      resolvedAt: recoveredByKnownNewerSignal ? latestAcceptedAt : null,
       evidence: {
         statId: input.statId,
         status: input.status,
         reason: input.reason,
         bucketAt: input.bucketAt.toISOString(),
-        signalAt: input.signalAt.toISOString(),
+        firstProblemAt: input.signalAt.toISOString(),
+        latestAcceptedAtAtCreation: latestAcceptedAt?.toISOString() ?? null,
       },
     },
+    select: { id: true },
+  });
+
+  await tx.productAnalyticsCoverageProblemSignal.update({
+    where: { id: signal.id },
+    data: { incidentId: incident.id },
   });
 }
 
@@ -190,9 +336,7 @@ export async function syncProductAnalyticsRuntimeCoverageState(
   now = new Date(),
 ) {
   await prisma.$transaction(async (tx) => {
-    await tx.$queryRaw(
-      Prisma.sql`SELECT pg_advisory_xact_lock(hashtext('product-analytics-runtime-coverage-state'))`,
-    );
+    await lockCoverageState(tx);
 
     const openDisabled = await tx.productAnalyticsCoverageIncident.findFirst({
       where: {
@@ -201,51 +345,70 @@ export async function syncProductAnalyticsRuntimeCoverageState(
         status: "open",
         affectsCoverage: true,
       },
-      orderBy: { startedAt: "desc" },
-      select: { id: true },
+      orderBy: [{ lastProblemAt: "desc" }, { startedAt: "desc" }],
+      select: {
+        id: true,
+        startedAt: true,
+        startUpperBoundAt: true,
+        lastProblemAt: true,
+      },
     });
 
     if (!ingestionEnabled) {
-      if (!openDisabled) {
-        await tx.productAnalyticsCoverageIncident.create({
-          data: {
-            scope: PRODUCT_ANALYTICS_EVENT_SCOPE,
-            reason: "ingestion_disabled",
-            status: "open",
-            startedAt: now,
-            startUpperBoundAt: now,
-            startPrecision: "detected_at",
-            certainty: "medium",
-            affectsCoverage: true,
-            source: "runtime_flag",
-            sourceKey: `runtime-flag:${now.toISOString()}:${crypto.randomUUID()}`,
-            detectedAt: now,
-            evidence: {
-              ingestionEnabled: false,
-              boundaryMeaning: "first observed disabled state; actual historical toggle may be earlier",
-            },
-          },
-        });
+      if (openDisabled) {
+        const currentLastProblemAt =
+          openDisabled.lastProblemAt ??
+          openDisabled.startUpperBoundAt ??
+          openDisabled.startedAt;
+        if (now.getTime() > currentLastProblemAt.getTime()) {
+          await tx.productAnalyticsCoverageIncident.update({
+            where: { id: openDisabled.id },
+            data: { lastProblemAt: now },
+          });
+        }
+        return;
       }
-      return;
-    }
 
-    if (openDisabled) {
-      await tx.productAnalyticsCoverageIncident.updateMany({
-        where: {
+      const sourceKey = `runtime-flag:${now.toISOString()}`;
+      const duplicateObservation =
+        await tx.productAnalyticsCoverageIncident.findUnique({
+          where: { sourceKey },
+          select: { id: true },
+        });
+      if (duplicateObservation) return;
+
+      await tx.productAnalyticsCoverageIncident.create({
+        data: {
           scope: PRODUCT_ANALYTICS_EVENT_SCOPE,
           reason: "ingestion_disabled",
           status: "open",
+          startedAt: now,
+          startUpperBoundAt: now,
+          lastProblemAt: now,
+          startPrecision: "detected_at",
+          certainty: "medium",
           affectsCoverage: true,
-        },
-        data: {
-          status: "closed",
-          endedAt: now,
-          endPrecision: "detected_at",
-          resolvedAt: now,
+          source: "runtime_flag",
+          sourceKey,
+          detectedAt: now,
+          evidence: {
+            ingestionEnabled: false,
+            boundaryMeaning:
+              "first observed disabled state; actual historical toggle may be earlier",
+          },
         },
       });
+      return;
     }
+
+    // Runtime flag recovery follows the same strict ordering rule as accepted
+    // ingestion: equal timestamps are not enough to prove recovery.
+    await closeRecoverableIncidents(
+      tx,
+      now,
+      "ingestion_disabled",
+      "detected_at",
+    );
   });
 }
 
@@ -278,6 +441,7 @@ export async function getProductAnalyticsCoverageSnapshot(
         status: true,
         startedAt: true,
         startUpperBoundAt: true,
+        lastProblemAt: true,
         endedAt: true,
         startPrecision: true,
         endPrecision: true,

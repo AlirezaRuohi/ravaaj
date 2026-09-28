@@ -140,3 +140,42 @@ test("Tehran midnight boundaries can split an incident into the correct local da
     "partial",
   );
 });
+
+
+test("equal accepted/error timestamps remain degraded because ordering is ambiguous", () => {
+  const health = classifyProductAnalyticsCollectionHealth(
+    { accepted: 1, error: 1 },
+    {
+      ingestionEnabled: true,
+      latestAcceptedAt: d("2026-09-28T10:04:00.000Z"),
+      latestErrorAt: d("2026-09-28T10:04:00.000Z"),
+    },
+  );
+  assert.equal(health.state, "degraded");
+  assert.equal(health.reason, "ingestion_errors");
+});
+
+test("current and comparison coverage are evaluated independently", () => {
+  const incident = {
+    startedAt: d("2026-09-10T02:00:00.000Z"),
+    endedAt: d("2026-09-10T03:00:00.000Z"),
+    affectsCoverage: true,
+  };
+  const dataStartAt = d("2026-09-01T00:00:00.000Z");
+
+  const comparison = coverageStateForRange({
+    dataStartAt,
+    from: d("2026-09-10T00:00:00.000Z"),
+    to: d("2026-09-11T00:00:00.000Z"),
+    incidents: [incident],
+  });
+  const current = coverageStateForRange({
+    dataStartAt,
+    from: d("2026-09-11T00:00:00.000Z"),
+    to: d("2026-09-12T00:00:00.000Z"),
+    incidents: [incident],
+  });
+
+  assert.equal(comparison, "partial");
+  assert.equal(current, "complete");
+});

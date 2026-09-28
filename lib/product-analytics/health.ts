@@ -52,7 +52,7 @@ export function classifyProductAnalyticsCollectionHealth(
   const latestErrorAt = options.latestErrorAt ?? null;
   if (
     latestErrorAt &&
-    (!latestAcceptedAt || latestErrorAt.getTime() > latestAcceptedAt.getTime())
+    (!latestAcceptedAt || latestErrorAt.getTime() >= latestAcceptedAt.getTime())
   ) {
     return {
       state: "degraded",
@@ -107,38 +107,37 @@ export async function recordProductAnalyticsIngestion(
   const bucketAt = fiveMinuteBucket(now);
   try {
     await prisma.$transaction(async (tx) => {
-      const stat = await tx.productAnalyticsIngestionStat.upsert({
-        where: {
-          bucketAt_status_reason: {
-            bucketAt,
-            status,
-            reason: safeReason,
-          },
-        },
-        create: {
-          bucketAt,
-          status,
-          reason: safeReason,
-          count: 1,
-          lastSeenAt: now,
-        },
-        update: {
-          count: { increment: 1 },
-          lastSeenAt: now,
-        },
-        select: {
-          id: true,
-          bucketAt: true,
-          lastSeenAt: true,
-        },
-      });
+      const candidateId = crypto.randomUUID();
+      const rows = await tx.$queryRaw<Array<{
+        id: string;
+        bucketAt: Date;
+        lastSeenAt: Date;
+      }>>`
+        INSERT INTO "product_analytics_ingestion_stats"
+          ("id","bucketAt","status","reason","count","lastSeenAt")
+        VALUES
+          (${candidateId}, ${bucketAt}, ${status}, ${safeReason}, 1, ${now})
+        ON CONFLICT ("bucketAt","status","reason")
+        DO UPDATE SET
+          "count" = "product_analytics_ingestion_stats"."count" + 1,
+          "lastSeenAt" = GREATEST(
+            "product_analytics_ingestion_stats"."lastSeenAt",
+            EXCLUDED."lastSeenAt"
+          )
+        RETURNING "id","bucketAt","lastSeenAt"
+      `;
+      const stat = rows[0];
+      if (!stat) throw new Error("PRODUCT_ANALYTICS_INGESTION_STAT_UPSERT_FAILED");
 
       await applyProductAnalyticsCoverageSignal(tx, {
         statId: stat.id,
         status,
         reason: safeReason,
         bucketAt: stat.bucketAt,
-        signalAt: stat.lastSeenAt,
+        // Use the actual signal timestamp, not the bucket row's monotonic
+        // lastSeenAt. The latter may belong to a newer concurrently processed
+        // signal.
+        signalAt: now,
       });
     });
   } catch (error) {
@@ -167,7 +166,7 @@ export async function getProductAnalyticsCollectionSignals(now = new Date()) {
 
   const [stats, lastEvent, lastAggregate, openIncidents] = await Promise.all([
     prisma.productAnalyticsIngestionStat.findMany({
-      where: { bucketAt: { gte: since } },
+      where: { lastSeenAt: { gte: since } },
       orderBy: [{ lastSeenAt: "desc" }, { bucketAt: "desc" }, { id: "desc" }],
       select: {
         id: true,
@@ -198,6 +197,7 @@ export async function getProductAnalyticsCollectionSignals(now = new Date()) {
         reason: true,
         startedAt: true,
         startUpperBoundAt: true,
+        lastProblemAt: true,
         startPrecision: true,
         certainty: true,
       },
@@ -238,6 +238,7 @@ export async function getProductAnalyticsCollectionSignals(now = new Date()) {
       ...incident,
       startedAt: incident.startedAt.toISOString(),
       startUpperBoundAt: incident.startUpperBoundAt?.toISOString() ?? null,
+      lastProblemAt: incident.lastProblemAt?.toISOString() ?? null,
     })),
     buckets: stats.map((row) => ({
       ...row,

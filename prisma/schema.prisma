@@ -1681,6 +1681,7 @@ model ProductAnalyticsCoverageIncident {
   status            String   @default("open")
   startedAt         DateTime
   startUpperBoundAt DateTime?
+  lastProblemAt     DateTime?
   endedAt           DateTime?
   startPrecision    String
   endPrecision      String?
@@ -1696,8 +1697,26 @@ model ProductAnalyticsCoverageIncident {
 
   @@index([scope, status, startedAt])
   @@index([scope, startedAt, endedAt])
+  @@index([scope, status, lastProblemAt])
   @@index([reason, startedAt])
   @@map("product_analytics_coverage_incidents")
+}
+
+model ProductAnalyticsCoverageProblemSignal {
+  id             String   @id @default(cuid())
+  scope          String
+  incidentReason String
+  sourceReason   String
+  signalKey      String   @unique
+  signalAt       DateTime
+  bucketAt       DateTime
+  statId         String?
+  incidentId     String?
+  createdAt      DateTime @default(now())
+
+  @@index([scope, incidentReason, signalAt])
+  @@index([incidentId, signalAt])
+  @@map("product_analytics_coverage_problem_signals")
 }
 
 model AnalyticsEvent {
