@@ -341,3 +341,80 @@ test("sensitive query parameters never enter analytics paths or payload", async 
   expect(serialized).not.toContain("super-secret-token");
   expect(serialized).not.toContain("user@example.com");
 });
+
+
+test("site-entry UTM survives a non-product route before the first product view", async ({ page }) => {
+  const events = await captureAnalytics(page);
+  await page.goto("/__e2e/product-analytics/entry?utm_source=blog-launch&utm_medium=email&utm_campaign=entry-test");
+  await page.getByTestId("entry-to-product").click();
+
+  await expect.poll(
+    () =>
+      events.filter(
+        (event) =>
+          event.eventType === "view_product" &&
+          event.productSlug === "fixture-prefetch-product",
+      ).length,
+  ).toBe(1);
+
+  const view = events.find(
+    (event) =>
+      event.eventType === "view_product" &&
+      event.productSlug === "fixture-prefetch-product",
+  );
+  expect(view?.context?.acquisitionChannel).toBe("campaign");
+  expect(view?.context?.utmSource).toBe("blog-launch");
+  expect(view?.context?.utmCampaign).toBe("entry-test");
+  expect(view?.context?.entryPath).toBe("/__e2e/product-analytics/entry");
+});
+
+test("card impression clock pauses while the document is hidden", async ({ page }) => {
+  await page.addInitScript(() => {
+    let visibility = "visible";
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      get: () => visibility,
+    });
+    Object.defineProperty(window, "__rawagSetVisibility", {
+      configurable: true,
+      value: (value: string) => {
+        visibility = value;
+      },
+    });
+  });
+
+  const events = await captureAnalytics(page);
+  await page.goto("/__e2e/product-analytics");
+  await page.waitForTimeout(450);
+
+  await page.evaluate(() => {
+    const target = window as Window & { __rawagSetVisibility?: (value: string) => void };
+    target.__rawagSetVisibility?.("hidden");
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+
+  await page.waitForTimeout(1100);
+  expect(
+    events.some(
+      (event) =>
+        event.eventType === "impression_card_product" &&
+        event.productSlug === "fixture-visible-product",
+    ),
+  ).toBe(false);
+
+  await page.evaluate(() => {
+    const target = window as Window & { __rawagSetVisibility?: (value: string) => void };
+    target.__rawagSetVisibility?.("visible");
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+
+  await expect.poll(
+    () =>
+      events.filter(
+        (event) =>
+          event.eventType === "impression_card_product" &&
+          event.productSlug === "fixture-visible-product",
+      ).length,
+    { timeout: 2500 },
+  ).toBe(1);
+});

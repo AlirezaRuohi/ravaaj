@@ -163,17 +163,32 @@ export async function setEntityInteractionState(
     if (requestId && product) {
       const previous = await tx.productInteractionEvent.findUnique({ where: { requestId } });
       if (previous) {
-        const expectedTransition = desiredState ? "added" : "removed";
+        const metadata =
+          previous.metadata && typeof previous.metadata === "object" && !Array.isArray(previous.metadata)
+            ? previous.metadata as Record<string, unknown>
+            : {};
+        const recordedDesiredState =
+          typeof metadata.desiredState === "boolean"
+            ? metadata.desiredState
+            : previous.transition === "added"
+              ? true
+              : previous.transition === "removed"
+                ? false
+                : null;
         if (
           previous.productId !== product.id ||
           previous.userId !== userId ||
           previous.interactionType !== type ||
-          previous.transition !== expectedTransition
+          recordedDesiredState !== desiredState
         ) {
           throw new Error("PRODUCT_INTERACTION_REQUEST_ID_CONFLICT");
         }
+        const currentActive = Boolean(await tx.entityInteraction.findFirst({
+          where: activeWhere,
+          select: { id: true },
+        }));
         return {
-          active: previous.transition === "added",
+          active: currentActive,
           type,
           counts: await readCounts(),
           duplicate: true,
@@ -214,7 +229,7 @@ export async function setEntityInteractionState(
       }
     }
 
-    if (product && changed) {
+    if (product && (changed || requestId)) {
       await tx.productInteractionEvent.create({
         data: {
           eventId: crypto.randomUUID(),
@@ -222,11 +237,16 @@ export async function setEntityInteractionState(
           productId: product.id,
           userId,
           interactionType: type,
-          transition: desiredState ? "added" : "removed",
+          transition: changed ? (desiredState ? "added" : "removed") : "unchanged",
           sessionId: analyticsContext?.sessionId?.slice(0, 96) || null,
           anonymousId: analyticsContext?.anonymousId?.slice(0, 96) || null,
           acquisitionChannel: analyticsContext?.acquisitionChannel?.slice(0, 48) || null,
           discoveryPlacement: analyticsContext?.discoveryPlacement?.slice(0, 64) || null,
+          metadata: {
+            desiredState,
+            stateAfter: desiredState,
+            receiptOnly: !changed,
+          },
         },
       });
     }

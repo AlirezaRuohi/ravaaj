@@ -20,9 +20,11 @@ export function coverageStatus(
   dataStartAt: Date | null,
   from: Date,
   to: Date,
+  dataEndAt: Date | null = null,
 ): ProductAnalyticsCoverageState {
   if (!dataStartAt || dataStartAt >= to) return "no_data";
-  if (dataStartAt > from) return "partial";
+  if (dataEndAt && dataEndAt <= from) return "no_data";
+  if (dataStartAt > from || (dataEndAt && dataEndAt < to)) return "partial";
   return "complete";
 }
 
@@ -73,18 +75,24 @@ async function analyticsMetadata(range: ProductAnalyticsRange, now = new Date())
   ]);
 
   const coverageStartAt = dataStart?.occurredAt ?? null;
-  const coverage = coverageStatus(coverageStartAt, range.from, range.to);
+  const coverageEndAt = collectionSignals.coverageGapStartedAt
+    ? new Date(collectionSignals.coverageGapStartedAt)
+    : null;
+  const coverage = coverageStatus(coverageStartAt, range.from, range.to, coverageEndAt);
   const comparisonCoverage = coverageStatus(
     coverageStartAt,
     range.previousFrom,
     range.previousTo,
+    coverageEndAt,
   );
   const qualityReasons: string[] = [];
   if (coverage === "partial") qualityReasons.push("current_range_partial");
   if (coverage === "no_data") qualityReasons.push("current_range_uncovered");
   if (comparisonCoverage === "partial") qualityReasons.push("comparison_range_partial");
   if (comparisonCoverage === "no_data") qualityReasons.push("comparison_range_uncovered");
-  if (collectionSignals.health.state === "degraded") qualityReasons.push("ingestion_errors");
+  if (collectionSignals.health.state === "degraded") {
+    qualityReasons.push(collectionSignals.health.reason);
+  }
 
   const lastAggregatedAt = collectionSignals.lastAggregatedAt
     ? new Date(collectionSignals.lastAggregatedAt)
@@ -95,6 +103,7 @@ async function analyticsMetadata(range: ProductAnalyticsRange, now = new Date())
 
   return {
     coverageStartAt,
+    coverageEndAt,
     metadata: {
       timezone: range.timezone,
       range: { from: range.from.toISOString(), to: range.to.toISOString() },
@@ -103,6 +112,7 @@ async function analyticsMetadata(range: ProductAnalyticsRange, now = new Date())
         to: range.previousTo.toISOString(),
       },
       dataStartAt: coverageStartAt?.toISOString() ?? null,
+      dataEndAt: coverageEndAt?.toISOString() ?? null,
       lastEventReceivedAt: collectionSignals.lastEventReceivedAt,
       lastAggregatedAt: collectionSignals.lastAggregatedAt,
       aggregationLagMinutes,
@@ -552,13 +562,19 @@ export async function listProductAnalytics(input: {
         reactionCount: Number(row.reactionCount),
         discussionCount: Number(row.discussionCount),
         dominantSource: row.dominantSource,
-        growth: calculateGrowth({
-          current,
-          previous,
-          coverageStartAt: meta.coverageStartAt,
-          publishedAt: row.publishedAt,
-          range: input.range,
-        }),
+        growth: (() => {
+          const calculated = calculateGrowth({
+            current,
+            previous,
+            coverageStartAt: meta.coverageStartAt,
+            publishedAt: row.publishedAt,
+            range: input.range,
+          });
+          return meta.metadata.coverage === "complete" &&
+            meta.metadata.comparisonCoverage === "complete"
+            ? calculated
+            : { state: "insufficient" as const, delta: calculated.delta, percent: null };
+        })(),
       };
     }),
     totalFiltered: Number(countRow[0]?.total || 0),
@@ -913,7 +929,7 @@ export async function getProductAnalyticsSummary(productId: string, range: Produ
     analyticsMetadata(range),
     prisma.$queryRaw<SeriesRow[]>(Prisma.sql`
       SELECT
-        to_char(date_trunc('day', "occurredAt" AT TIME ZONE ${range.timezone}), 'YYYY-MM-DD') AS day,
+        to_char(date_trunc('day', ("occurredAt" AT TIME ZONE 'UTC') AT TIME ZONE ${range.timezone}), 'YYYY-MM-DD') AS day,
         COUNT(*) FILTER (WHERE "eventType"='view_product')::bigint AS "validViews",
         COUNT(*) FILTER (WHERE "eventType"='click_outbound_product')::bigint AS "outboundClicks"
       FROM "product_analytics_events"
@@ -926,7 +942,7 @@ export async function getProductAnalyticsSummary(productId: string, range: Produ
     `),
     prisma.$queryRaw<SeriesRow[]>(Prisma.sql`
       SELECT
-        to_char(date_trunc('day', "occurredAt" AT TIME ZONE ${range.timezone}), 'YYYY-MM-DD') AS day,
+        to_char(date_trunc('day', ("occurredAt" AT TIME ZONE 'UTC') AT TIME ZONE ${range.timezone}), 'YYYY-MM-DD') AS day,
         COUNT(*) FILTER (WHERE "eventType"='view_product')::bigint AS "validViews",
         COUNT(*) FILTER (WHERE "eventType"='click_outbound_product')::bigint AS "outboundClicks"
       FROM "product_analytics_events"
@@ -939,7 +955,7 @@ export async function getProductAnalyticsSummary(productId: string, range: Produ
     `),
     prisma.$queryRaw<InteractionSeriesRow[]>(Prisma.sql`
       SELECT
-        to_char(date_trunc('day', "occurredAt" AT TIME ZONE ${range.timezone}), 'YYYY-MM-DD') AS day,
+        to_char(date_trunc('day', ("occurredAt" AT TIME ZONE 'UTC') AT TIME ZONE ${range.timezone}), 'YYYY-MM-DD') AS day,
         COUNT(*) FILTER (WHERE "transition"<>'unchanged')::bigint AS "interactionEvents"
       FROM "product_interaction_events"
       WHERE "productId"=${productId}
@@ -950,7 +966,7 @@ export async function getProductAnalyticsSummary(productId: string, range: Produ
     `),
     prisma.$queryRaw<InteractionSeriesRow[]>(Prisma.sql`
       SELECT
-        to_char(date_trunc('day', "occurredAt" AT TIME ZONE ${range.timezone}), 'YYYY-MM-DD') AS day,
+        to_char(date_trunc('day', ("occurredAt" AT TIME ZONE 'UTC') AT TIME ZONE ${range.timezone}), 'YYYY-MM-DD') AS day,
         COUNT(*) FILTER (WHERE "transition"<>'unchanged')::bigint AS "interactionEvents"
       FROM "product_interaction_events"
       WHERE "productId"=${productId}
@@ -996,6 +1012,9 @@ export async function getProductAnalyticsSummary(productId: string, range: Produ
   const coverageDate = meta.coverageStartAt
     ? localDateString(meta.coverageStartAt, range.timezone)
     : null;
+  const coverageEndDate = meta.coverageEndAt
+    ? localDateString(meta.coverageEndAt, range.timezone)
+    : null;
   const currentEnd = localDateString(range.to, range.timezone);
   const previousEnd = localDateString(range.previousTo, range.timezone);
   let currentDay = localDateString(range.from, range.timezone);
@@ -1016,8 +1035,16 @@ export async function getProductAnalyticsSummary(productId: string, range: Produ
   }> = [];
 
   while (currentDay < currentEnd && previousDay < previousEnd) {
-    const currentCovered = Boolean(coverageDate && currentDay >= coverageDate);
-    const previousCovered = Boolean(coverageDate && previousDay >= coverageDate);
+    const currentCovered = Boolean(
+      coverageDate &&
+      currentDay >= coverageDate &&
+      (!coverageEndDate || currentDay < coverageEndDate),
+    );
+    const previousCovered = Boolean(
+      coverageDate &&
+      previousDay >= coverageDate &&
+      (!coverageEndDate || previousDay < coverageEndDate),
+    );
     const currentValues = currentSeriesMap.get(currentDay);
     const previousValues = previousSeriesMap.get(previousDay);
     denseSeries.push({
@@ -1067,13 +1094,19 @@ export async function getProductAnalyticsSummary(productId: string, range: Produ
         deleted: Number(discussionSummary.deleted),
         likes: discussionLikes,
       },
-      growth: calculateGrowth({
-        current: views,
-        previous,
-        coverageStartAt: meta.coverageStartAt,
-        publishedAt: product.publishedAt,
-        range,
-      }),
+      growth: (() => {
+        const calculated = calculateGrowth({
+          current: views,
+          previous,
+          coverageStartAt: meta.coverageStartAt,
+          publishedAt: product.publishedAt,
+          range,
+        });
+        return meta.metadata.coverage === "complete" &&
+          meta.metadata.comparisonCoverage === "complete"
+          ? calculated
+          : { state: "insufficient" as const, delta: calculated.delta, percent: null };
+      })(),
     },
     series: denseSeries,
     metadata: meta.metadata,

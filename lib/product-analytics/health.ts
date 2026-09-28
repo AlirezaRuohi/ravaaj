@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db/prisma";
+import { productAnalyticsIngestionEnabled } from "./flags";
 
 export type ProductAnalyticsIngestionStatus =
   | "accepted"
@@ -6,22 +7,37 @@ export type ProductAnalyticsIngestionStatus =
   | "ignored"
   | "rejected"
   | "error";
+
 export type ProductAnalyticsCollectionHealth = {
   state: "healthy" | "degraded" | "unknown";
-  reason: "recent_signals_ok" | "ingestion_errors" | "no_recent_ingestion_signal";
+  reason:
+    | "recent_accepted_signals"
+    | "ingestion_errors"
+    | "ingestion_disabled"
+    | "no_recent_accepted_signal";
   errorCount: number;
   observedCount: number;
 };
 
 export function classifyProductAnalyticsCollectionHealth(
   totals: Record<string, number>,
+  options: { ingestionEnabled?: boolean } = {},
 ): ProductAnalyticsCollectionHealth {
   const errorCount = Math.max(0, Number(totals.error || 0));
   const observedCount = Object.values(totals).reduce(
     (sum, value) => sum + Math.max(0, Number(value || 0)),
     0,
   );
+  const acceptedCount = Math.max(0, Number(totals.accepted || 0));
 
+  if (options.ingestionEnabled === false) {
+    return {
+      state: "degraded",
+      reason: "ingestion_disabled",
+      errorCount,
+      observedCount,
+    };
+  }
   if (errorCount > 0) {
     return {
       state: "degraded",
@@ -30,22 +46,23 @@ export function classifyProductAnalyticsCollectionHealth(
       observedCount,
     };
   }
-  if (observedCount === 0) {
+  // Ignored/rejected/duplicate requests prove the endpoint was reached, not
+  // that analytics data was successfully collected.
+  if (acceptedCount === 0) {
     return {
       state: "unknown",
-      reason: "no_recent_ingestion_signal",
+      reason: "no_recent_accepted_signal",
       errorCount: 0,
-      observedCount: 0,
+      observedCount,
     };
   }
   return {
     state: "healthy",
-    reason: "recent_signals_ok",
+    reason: "recent_accepted_signals",
     errorCount: 0,
     observedCount,
   };
 }
-
 
 function fiveMinuteBucket(date: Date) {
   const bucket = new Date(date);
@@ -91,6 +108,18 @@ export async function recordProductAnalyticsIngestion(
   }
 }
 
+function earliestDate(values: Date[]) {
+  return values.length
+    ? new Date(Math.min(...values.map((value) => value.getTime())))
+    : null;
+}
+
+function latestDate(values: Date[]) {
+  return values.length
+    ? new Date(Math.max(...values.map((value) => value.getTime())))
+    : null;
+}
+
 export async function getProductAnalyticsCollectionSignals(now = new Date()) {
   const since = new Date(now.getTime() - 24 * 60 * 60 * 1000);
   const [stats, lastEvent, lastAggregate] = await Promise.all([
@@ -120,10 +149,39 @@ export async function getProductAnalyticsCollectionSignals(now = new Date()) {
     totals[row.status] = (totals[row.status] ?? 0) + row.count;
   }
 
+  const ingestionEnabled = productAnalyticsIngestionEnabled();
+  const acceptedSignals = stats
+    .filter((row) => row.status === "accepted")
+    .map((row) => row.lastSeenAt);
+  const errorSignals = stats
+    .filter((row) => row.status === "error")
+    .map((row) => row.bucketAt);
+  const disabledSignals = stats
+    .filter((row) => row.status === "ignored" && row.reason === "feature_disabled")
+    .map((row) => row.bucketAt);
+
+  const latestAcceptedAt = latestDate(acceptedSignals);
+  const unrecoveredErrors = errorSignals.filter(
+    (value) => !latestAcceptedAt || value.getTime() > latestAcceptedAt.getTime(),
+  );
+
+  let coverageGapStartedAt: Date | null = null;
+  if (!ingestionEnabled) {
+    coverageGapStartedAt =
+      earliestDate(disabledSignals) ??
+      lastEvent?.receivedAt ??
+      now;
+  } else {
+    coverageGapStartedAt = earliestDate(unrecoveredErrors);
+  }
+
   return {
     window: { from: since.toISOString(), to: now.toISOString() },
     totals,
-    health: classifyProductAnalyticsCollectionHealth(totals),
+    ingestionEnabled,
+    health: classifyProductAnalyticsCollectionHealth(totals, { ingestionEnabled }),
+    coverageGapStartedAt: coverageGapStartedAt?.toISOString() ?? null,
+    lastAcceptedSignalAt: latestAcceptedAt?.toISOString() ?? null,
     lastEventReceivedAt: lastEvent?.receivedAt.toISOString() ?? null,
     lastAggregatedAt: lastAggregate?.lastAggregatedAt.toISOString() ?? null,
     buckets: stats.map((row) => ({

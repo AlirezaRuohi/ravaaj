@@ -33,51 +33,102 @@ export function useProductCardAnalytics(input: ProductCardAnalyticsInput) {
     const node = observedNode;
     if (!enabled || !node || typeof IntersectionObserver === "undefined") return;
 
+    const requiredVisibleMs = 1000;
     let timer: number | undefined;
+    let visibleInViewport = false;
+    let visibleStartedAt: number | null = null;
+    let remainingVisibleMs = requiredVisibleMs;
+
+    const stopVisibleClock = (reset: boolean) => {
+      if (timer) window.clearTimeout(timer);
+      timer = undefined;
+      if (visibleStartedAt != null) {
+        remainingVisibleMs = Math.max(
+          0,
+          remainingVisibleMs - (performance.now() - visibleStartedAt),
+        );
+      }
+      visibleStartedAt = null;
+      if (reset) remainingVisibleMs = requiredVisibleMs;
+    };
+
+    const emitImpression = () => {
+      timer = undefined;
+      visibleStartedAt = null;
+      if (
+        impressionSent.current ||
+        !visibleInViewport ||
+        document.visibilityState !== "visible"
+      ) {
+        return;
+      }
+      impressionSent.current = true;
+      const base = ensureAnalyticsSession();
+      const event = createProductAnalyticsEvent({
+        eventType: "impression_card_product",
+        productId: input.productId,
+        productSlug: input.productSlug,
+        exposureId: currentExposureId(),
+        promotionOrderId: input.promotionOrderId,
+        context: {
+          ...base,
+          discoveryPlacement: input.placement,
+          discoveryPath: window.location.pathname,
+          placementId: input.placementId ?? null,
+          discoveryAt: new Date().toISOString(),
+        },
+      });
+      void sendProductAnalyticsEvent(event).catch(() => {
+        // The browser queue keeps the same eventId for retry. Do not emit
+        // a second impression for the same rendered exposure.
+      });
+    };
+
+    const startVisibleClock = () => {
+      if (
+        impressionSent.current ||
+        timer ||
+        !visibleInViewport ||
+        document.visibilityState !== "visible"
+      ) {
+        return;
+      }
+      if (remainingVisibleMs <= 0) {
+        emitImpression();
+        return;
+      }
+      visibleStartedAt = performance.now();
+      timer = window.setTimeout(emitImpression, remainingVisibleMs);
+    };
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        startVisibleClock();
+      } else {
+        stopVisibleClock(false);
+      }
+    };
+
     const observer = new IntersectionObserver(
       (entries) => {
-        const visible = entries.some(
+        visibleInViewport = entries.some(
           (entry) => entry.isIntersecting && entry.intersectionRatio >= 0.5,
         );
-        if (!visible) {
-          if (timer) window.clearTimeout(timer);
-          timer = undefined;
+        if (!visibleInViewport) {
+          stopVisibleClock(true);
           return;
         }
-        if (impressionSent.current || timer) return;
-
-        timer = window.setTimeout(() => {
-          timer = undefined;
-          if (impressionSent.current) return;
-          impressionSent.current = true;
-          const base = ensureAnalyticsSession();
-          const event = createProductAnalyticsEvent({
-            eventType: "impression_card_product",
-            productId: input.productId,
-            productSlug: input.productSlug,
-            exposureId: currentExposureId(),
-            promotionOrderId: input.promotionOrderId,
-            context: {
-              ...base,
-              discoveryPlacement: input.placement,
-              discoveryPath: window.location.pathname,
-              placementId: input.placementId ?? null,
-              discoveryAt: new Date().toISOString(),
-            },
-          });
-          void sendProductAnalyticsEvent(event).catch(() => {
-            // The browser queue keeps the same eventId for retry. Do not emit
-            // a second impression for the same rendered exposure.
-          });
-        }, 1000);
+        startVisibleClock();
       },
       { threshold: [0, 0.5, 1] },
     );
 
+    document.addEventListener("visibilitychange", onVisibilityChange);
     observer.observe(node);
     return () => {
       observer.disconnect();
-      if (timer) window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      stopVisibleClock(false);
     };
   }, [
     observedNode,
