@@ -73,19 +73,28 @@ test("no-op product commands persist idempotency receipts", () => {
 test("scale acceptance benchmark measures real admin HTTP APIs", () => {
   const benchmark = source("scripts/product-analytics-phase5-benchmark.mjs");
   assert.match(benchmark, /PRODUCT_ANALYTICS_BENCHMARK_BASE_URL/);
-  assert.match(benchmark, /\/api\/admin\/products\/analytics\?page=200/);
+  assert.match(benchmark, /\/api\/admin\/products\/analytics\?[^`]*page=200/);
   assert.match(benchmark, /\/analytics\/sources\?/);
   assert.match(benchmark, /\/analytics\/audience\?/);
   assert.doesNotMatch(benchmark, /EXPLAIN \(ANALYZE/);
 });
 
 
-test("unknown collection continuity becomes incomplete rather than trusted zero coverage", () => {
+test("historical coverage is durable and independent from the rolling health window", () => {
   const health = source("lib/product-analytics/health.ts");
+  const coverage = source("lib/product-analytics/coverage.ts");
+  const migration = source(
+    "prisma/migrations/20260928150000_product_analytics_coverage_incidents/migration.sql",
+  );
   const reports = source("lib/product-analytics/reports.ts");
-  assert.match(health, /health\.state === "unknown" && lastEvent\?\.receivedAt/);
-  assert.match(health, /coverageGapStartedAt = lastEvent\.receivedAt/);
-  assert.match(reports, /collectionSignals\.health\.state !== "healthy"/);
+  assert.match(health, /applyProductAnalyticsCoverageSignal/);
+  assert.match(coverage, /productAnalyticsCoverageIncident/);
+  // Five-minute precision belongs to the historical backfill migration.
+  // Live coverage signals now preserve their exact signal timestamp.
+  assert.match(migration, /'bucket_5m'/);
+  assert.match(coverage, /startPrecision: "exact_signal"/);
+  assert.match(reports, /getProductAnalyticsCoverageSnapshot/);
+  assert.match(reports, /coverageIncidents/);
 });
 
 test("admin UI explains disabled and unknown collection states without calling them ingestion errors", () => {

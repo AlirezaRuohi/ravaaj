@@ -3,9 +3,16 @@ import { prisma } from "@/lib/db/prisma";
 import { calculateGrowth } from "./metrics";
 import { getProductAnalyticsCollectionSignals } from "./health";
 import {
+  coverageStateForRange,
+  coverageValue,
+  getProductAnalyticsCoverageSnapshot,
+  type ProductAnalyticsCoverageState,
+} from "./coverage";
+import {
   addCalendarDays,
   localDateString,
   parseProductAnalyticsRange,
+  zonedMidnightToUtc,
   type ProductAnalyticsRange,
 } from "./time";
 
@@ -14,7 +21,7 @@ export { parseProductAnalyticsRange as parseAnalyticsRange } from "./time";
 
 const allowedStatuses = new Set(Object.values(ReviewStatus));
 
-export type ProductAnalyticsCoverageState = "complete" | "partial" | "no_data";
+export type { ProductAnalyticsCoverageState } from "./coverage";
 
 export function coverageStatus(
   dataStartAt: Date | null,
@@ -22,10 +29,14 @@ export function coverageStatus(
   to: Date,
   dataEndAt: Date | null = null,
 ): ProductAnalyticsCoverageState {
-  if (!dataStartAt || dataStartAt >= to) return "no_data";
-  if (dataEndAt && dataEndAt <= from) return "no_data";
-  if (dataStartAt > from || (dataEndAt && dataEndAt < to)) return "partial";
-  return "complete";
+  return coverageStateForRange({
+    dataStartAt,
+    from,
+    to,
+    incidents: dataEndAt
+      ? [{ startedAt: dataEndAt, endedAt: null, affectsCoverage: true }]
+      : [],
+  });
 }
 
 type ListRow = {
@@ -65,33 +76,33 @@ type SummaryRow = {
   outboundClicks: bigint;
 };
 
-async function analyticsMetadata(range: ProductAnalyticsRange, now = new Date()) {
-  const [dataStart, collectionSignals] = await Promise.all([
-    prisma.productAnalyticsEvent.findFirst({
-      orderBy: { occurredAt: "asc" },
-      select: { occurredAt: true },
-    }),
+export async function getProductAnalyticsMetadata(
+  range: ProductAnalyticsRange,
+  now = new Date(),
+) {
+  const [coverageSnapshot, collectionSignals] = await Promise.all([
+    getProductAnalyticsCoverageSnapshot(range),
     getProductAnalyticsCollectionSignals(now),
   ]);
 
-  const coverageStartAt = dataStart?.occurredAt ?? null;
-  const coverageEndAt = collectionSignals.coverageGapStartedAt
-    ? new Date(collectionSignals.coverageGapStartedAt)
-    : null;
-  const coverage = coverageStatus(coverageStartAt, range.from, range.to, coverageEndAt);
-  const comparisonCoverage = coverageStatus(
-    coverageStartAt,
-    range.previousFrom,
-    range.previousTo,
-    coverageEndAt,
-  );
   const qualityReasons: string[] = [];
-  if (coverage === "partial") qualityReasons.push("current_range_partial");
-  if (coverage === "no_data") qualityReasons.push("current_range_uncovered");
-  if (comparisonCoverage === "partial") qualityReasons.push("comparison_range_partial");
-  if (comparisonCoverage === "no_data") qualityReasons.push("comparison_range_uncovered");
-  if (collectionSignals.health.state !== "healthy") {
-    qualityReasons.push(collectionSignals.health.reason);
+  if (coverageSnapshot.eventCoverage === "partial") {
+    qualityReasons.push("current_event_range_partial");
+  }
+  if (coverageSnapshot.eventCoverage === "no_data") {
+    qualityReasons.push("current_event_range_uncovered");
+  }
+  if (coverageSnapshot.eventComparisonCoverage === "partial") {
+    qualityReasons.push("comparison_event_range_partial");
+  }
+  if (coverageSnapshot.eventComparisonCoverage === "no_data") {
+    qualityReasons.push("comparison_event_range_uncovered");
+  }
+  if (coverageSnapshot.interactionCoverage === "partial") {
+    qualityReasons.push("current_interaction_range_partial");
+  }
+  if (coverageSnapshot.interactionCoverage === "no_data") {
+    qualityReasons.push("current_interaction_range_uncovered");
   }
 
   const lastAggregatedAt = collectionSignals.lastAggregatedAt
@@ -101,9 +112,30 @@ async function analyticsMetadata(range: ProductAnalyticsRange, now = new Date())
     ? Math.max(0, Math.floor((now.getTime() - lastAggregatedAt.getTime()) / 60000))
     : null;
 
+  const serializeIncident = (
+    incident: (typeof coverageSnapshot.incidents)[number],
+  ) => ({
+    id: incident.id,
+    scope: incident.scope,
+    reason: incident.reason,
+    status: incident.status,
+    startedAt: incident.startedAt.toISOString(),
+    startUpperBoundAt: incident.startUpperBoundAt?.toISOString() ?? null,
+    endedAt: incident.endedAt?.toISOString() ?? null,
+    startPrecision: incident.startPrecision,
+    endPrecision: incident.endPrecision,
+    certainty: incident.certainty,
+    source: incident.source,
+  });
+
+  const bothNoData =
+    coverageSnapshot.eventCoverage === "no_data" &&
+    coverageSnapshot.interactionCoverage === "no_data";
+
   return {
-    coverageStartAt,
-    coverageEndAt,
+    coverageStartAt: coverageSnapshot.eventDataStartAt,
+    interactionDataStartAt: coverageSnapshot.interactionDataStartAt,
+    eventIncidents: coverageSnapshot.incidents,
     metadata: {
       timezone: range.timezone,
       range: { from: range.from.toISOString(), to: range.to.toISOString() },
@@ -111,16 +143,24 @@ async function analyticsMetadata(range: ProductAnalyticsRange, now = new Date())
         from: range.previousFrom.toISOString(),
         to: range.previousTo.toISOString(),
       },
-      dataStartAt: coverageStartAt?.toISOString() ?? null,
-      dataEndAt: coverageEndAt?.toISOString() ?? null,
+      dataStartAt: coverageSnapshot.eventDataStartAt?.toISOString() ?? null,
+      interactionDataStartAt:
+        coverageSnapshot.interactionDataStartAt?.toISOString() ?? null,
       lastEventReceivedAt: collectionSignals.lastEventReceivedAt,
       lastAggregatedAt: collectionSignals.lastAggregatedAt,
       aggregationLagMinutes,
-      coverage,
-      comparisonCoverage,
+      coverage: coverageSnapshot.eventCoverage,
+      comparisonCoverage: coverageSnapshot.eventComparisonCoverage,
+      interactionCoverage: coverageSnapshot.interactionCoverage,
+      interactionComparisonCoverage:
+        coverageSnapshot.interactionComparisonCoverage,
+      coverageIncidents: {
+        current: coverageSnapshot.currentIncidents.map(serializeIncident),
+        comparison: coverageSnapshot.comparisonIncidents.map(serializeIncident),
+      },
       dataQuality: {
         state:
-          coverage === "no_data"
+          bothNoData
             ? "no_data"
             : qualityReasons.length > 0
               ? "incomplete"
@@ -131,6 +171,8 @@ async function analyticsMetadata(range: ProductAnalyticsRange, now = new Date())
     },
   };
 }
+
+const analyticsMetadata = getProductAnalyticsMetadata;
 
 export async function listProductAnalytics(input: {
   q?: string;
@@ -185,6 +227,11 @@ export async function listProductAnalytics(input: {
     throw new Error("INVALID_PUBLISHED_RANGE");
   }
   const offset = (input.page - 1) * input.pageSize;
+  const meta = await analyticsMetadata(input.range);
+  const eventComparable =
+    meta.metadata.coverage === "complete" &&
+    meta.metadata.comparisonCoverage === "complete";
+  const currentEventComplete = meta.metadata.coverage === "complete";
   const sortMap: Record<string, string> = {
     title: 'p."title"',
     publishedAt: 'p."publishedAt"',
@@ -199,6 +246,7 @@ export async function listProductAnalytics(input: {
     input.sort === "growth"
       ? Prisma.sql`
           CASE
+            WHEN ${!eventComparable} THEN NULL
             WHEN p."publishedAt" >= ${input.range.from} AND p."publishedAt" < ${input.range.to} THEN NULL
             WHEN p."publishedAt" > ${input.range.previousFrom} AND p."publishedAt" < ${input.range.from} THEN NULL
             WHEN COALESCE(pm."previousViews",0) = 0 THEN NULL
@@ -254,75 +302,31 @@ export async function listProductAnalytics(input: {
       )
       AND (
         ${coverageFilter} = ''
+        OR (${coverageFilter} = 'partial' AND ${meta.metadata.coverage === "partial"})
+        OR (${coverageFilter} = 'no_data' AND ${meta.metadata.coverage === "no_data"})
         OR (
           ${coverageFilter} = 'insufficient'
           AND (
-            (
-              SELECT MIN(coverage_event."occurredAt")
-              FROM "product_analytics_events" coverage_event
-              WHERE coverage_event."qualityStatus" = 'accepted'
-            ) IS NULL
-            OR (
-              SELECT MIN(coverage_event."occurredAt")
-              FROM "product_analytics_events" coverage_event
-              WHERE coverage_event."qualityStatus" = 'accepted'
-            ) > ${input.range.previousFrom}
+            ${!eventComparable}
             OR (
               p."publishedAt" > ${input.range.previousFrom}
               AND p."publishedAt" < ${input.range.from}
             )
           )
         )
-        OR (
-          ${coverageFilter} = 'partial'
-          AND (
-            SELECT MIN(coverage_event."occurredAt")
-            FROM "product_analytics_events" coverage_event
-            WHERE coverage_event."qualityStatus" = 'accepted'
-          ) > ${input.range.from}
-          AND (
-            SELECT MIN(coverage_event."occurredAt")
-            FROM "product_analytics_events" coverage_event
-            WHERE coverage_event."qualityStatus" = 'accepted'
-          ) < ${input.range.to}
-        )
-        OR (
-          ${coverageFilter} = 'no_data'
-          AND (
-            (
-              SELECT MIN(coverage_event."occurredAt")
-              FROM "product_analytics_events" coverage_event
-              WHERE coverage_event."qualityStatus" = 'accepted'
-            ) IS NULL
-            OR (
-              SELECT MIN(coverage_event."occurredAt")
-              FROM "product_analytics_events" coverage_event
-              WHERE coverage_event."qualityStatus" = 'accepted'
-            ) >= ${input.range.to}
-          )
-        )
       )
   `;
 
   const comparisonCoverage = Prisma.sql`
+    AND ${eventComparable}
     AND COALESCE(pm."previousViews",0) > 0
     AND (p."publishedAt" IS NULL OR p."publishedAt" <= ${input.range.previousFrom})
-    AND (
-      SELECT MIN(metric_coverage."occurredAt")
-      FROM "product_analytics_events" metric_coverage
-      WHERE metric_coverage."qualityStatus"='accepted'
-    ) IS NOT NULL
-    AND (
-      SELECT MIN(metric_coverage."occurredAt")
-      FROM "product_analytics_events" metric_coverage
-      WHERE metric_coverage."qualityStatus"='accepted'
-    ) <= ${input.range.previousFrom}
   `;
   const metricWhere =
     input.metricFilter === "no_views"
-      ? Prisma.sql`AND COALESCE(cm."validViews",0) = 0`
+      ? Prisma.sql`AND ${currentEventComplete} AND COALESCE(cm."validViews",0) = 0`
       : input.metricFilter === "no_clicks"
-        ? Prisma.sql`AND COALESCE(cm."outboundClicks",0) = 0`
+        ? Prisma.sql`AND ${currentEventComplete} AND COALESCE(cm."outboundClicks",0) = 0`
         : input.metricFilter === "growing"
           ? Prisma.sql`${comparisonCoverage} AND COALESCE(cm."validViews",0) > COALESCE(pm."previousViews",0)`
           : input.metricFilter === "declining"
@@ -449,7 +453,7 @@ export async function listProductAnalytics(input: {
     )
   `;
 
-  const [rows, countRow, summaryRows, meta] = await Promise.all([
+  const [rows, countRow, summaryRows] = await Promise.all([
     prisma.$queryRaw<ListRow[]>(Prisma.sql`
       ${listCtes}
       SELECT p."id", p."slug", p."title", p."coverImage", p."category", p."status"::text AS "status",
@@ -523,7 +527,6 @@ export async function listProductAnalytics(input: {
         AND e."occurredAt"<${input.range.to}
         AND e."qualityStatus"='accepted'
     `),
-    analyticsMetadata(input.range),
   ]);
 
   const summary = summaryRows[0];
@@ -639,26 +642,22 @@ export async function resolveProductAnalyticsSelectionIds(input: {
     throw new Error("INVALID_PUBLISHED_RANGE");
   }
   const limit = Math.min(10_000, Math.max(1, Math.floor(input.limit ?? 10_000)));
+  const meta = await analyticsMetadata(input.range);
+  const eventComparable =
+    meta.metadata.coverage === "complete" &&
+    meta.metadata.comparisonCoverage === "complete";
+  const currentEventComplete = meta.metadata.coverage === "complete";
 
   const comparisonCoverage = Prisma.sql`
+    AND ${eventComparable}
     AND COALESCE(pm."previousViews",0) > 0
     AND (p."publishedAt" IS NULL OR p."publishedAt" <= ${input.range.previousFrom})
-    AND (
-      SELECT MIN(metric_coverage."occurredAt")
-      FROM "product_analytics_events" metric_coverage
-      WHERE metric_coverage."qualityStatus"='accepted'
-    ) IS NOT NULL
-    AND (
-      SELECT MIN(metric_coverage."occurredAt")
-      FROM "product_analytics_events" metric_coverage
-      WHERE metric_coverage."qualityStatus"='accepted'
-    ) <= ${input.range.previousFrom}
   `;
   const metricWhere =
     input.metricFilter === "no_views"
-      ? Prisma.sql`AND COALESCE(cm."validViews",0) = 0`
+      ? Prisma.sql`AND ${currentEventComplete} AND COALESCE(cm."validViews",0) = 0`
       : input.metricFilter === "no_clicks"
-        ? Prisma.sql`AND COALESCE(cm."outboundClicks",0) = 0`
+        ? Prisma.sql`AND ${currentEventComplete} AND COALESCE(cm."outboundClicks",0) = 0`
         : input.metricFilter === "growing"
           ? Prisma.sql`${comparisonCoverage} AND COALESCE(cm."validViews",0) > COALESCE(pm."previousViews",0)`
           : input.metricFilter === "declining"
@@ -721,51 +720,16 @@ export async function resolveProductAnalyticsSelectionIds(input: {
       )
       AND (
         ${coverageFilter} = ''
+        OR (${coverageFilter} = 'partial' AND ${meta.metadata.coverage === "partial"})
+        OR (${coverageFilter} = 'no_data' AND ${meta.metadata.coverage === "no_data"})
         OR (
           ${coverageFilter} = 'insufficient'
           AND (
-            (
-              SELECT MIN(coverage_event."occurredAt")
-              FROM "product_analytics_events" coverage_event
-              WHERE coverage_event."qualityStatus" = 'accepted'
-            ) IS NULL
-            OR (
-              SELECT MIN(coverage_event."occurredAt")
-              FROM "product_analytics_events" coverage_event
-              WHERE coverage_event."qualityStatus" = 'accepted'
-            ) > ${input.range.previousFrom}
+            ${!eventComparable}
             OR (
               p."publishedAt" > ${input.range.previousFrom}
               AND p."publishedAt" < ${input.range.from}
             )
-          )
-        )
-        OR (
-          ${coverageFilter} = 'partial'
-          AND (
-            SELECT MIN(coverage_event."occurredAt")
-            FROM "product_analytics_events" coverage_event
-            WHERE coverage_event."qualityStatus" = 'accepted'
-          ) > ${input.range.from}
-          AND (
-            SELECT MIN(coverage_event."occurredAt")
-            FROM "product_analytics_events" coverage_event
-            WHERE coverage_event."qualityStatus" = 'accepted'
-          ) < ${input.range.to}
-        )
-        OR (
-          ${coverageFilter} = 'no_data'
-          AND (
-            (
-              SELECT MIN(coverage_event."occurredAt")
-              FROM "product_analytics_events" coverage_event
-              WHERE coverage_event."qualityStatus" = 'accepted'
-            ) IS NULL
-            OR (
-              SELECT MIN(coverage_event."occurredAt")
-              FROM "product_analytics_events" coverage_event
-              WHERE coverage_event."qualityStatus" = 'accepted'
-            ) >= ${input.range.to}
           )
         )
       )
@@ -791,6 +755,9 @@ type ProductSummaryRow = {
   cardClicks: bigint;
   qualifyingExposures: bigint;
   clickedQualifiedExposures: bigint;
+  shareIntents: bigint;
+  shareCopySuccess: bigint;
+  shareNativeSuccess: bigint;
 };
 
 type SeriesRow = {
@@ -802,6 +769,14 @@ type SeriesRow = {
 type InteractionSeriesRow = {
   day: string;
   interactionEvents: bigint;
+};
+
+type InteractionSummaryRow = {
+  interactionType: string;
+  adds: bigint;
+  removes: bigint;
+  uniqueAddUsers: bigint;
+  uniqueRemoveUsers: bigint;
 };
 
 type DiscussionSummaryRow = {
@@ -834,6 +809,7 @@ export async function getProductAnalyticsSummary(productId: string, range: Produ
     currentRows,
     previous,
     active,
+    interactionSummaryRows,
     reactions,
     discussionSummaryRows,
     discussionLikesRows,
@@ -876,6 +852,9 @@ export async function getProductAnalyticsSummary(productId: string, range: Produ
         ) AS "outboundSessions",
         COUNT(*) FILTER (WHERE "eventType"='impression_card_product')::bigint AS "cardImpressions",
         COUNT(*) FILTER (WHERE "eventType"='click_card_product')::bigint AS "cardClicks",
+        COUNT(*) FILTER (WHERE "eventType"='intent_share_product')::bigint AS "shareIntents",
+        COUNT(*) FILTER (WHERE "eventType"='success_copy_share_product')::bigint AS "shareCopySuccess",
+        COUNT(*) FILTER (WHERE "eventType"='success_native_share_product')::bigint AS "shareNativeSuccess",
         (SELECT COUNT(*)::bigint FROM qualified_exposures) AS "qualifyingExposures",
         (
           SELECT COUNT(*)::bigint
@@ -901,6 +880,24 @@ export async function getProductAnalyticsSummary(productId: string, range: Produ
       where: { productId, entityType: "product" },
       _count: { _all: true },
     }),
+    prisma.$queryRaw<InteractionSummaryRow[]>(Prisma.sql`
+      SELECT
+        "interactionType",
+        COUNT(*) FILTER (WHERE "transition" IN ('added','created'))::bigint AS adds,
+        COUNT(*) FILTER (WHERE "transition"='removed')::bigint AS removes,
+        COUNT(DISTINCT "userId") FILTER (
+          WHERE "transition" IN ('added','created')
+        )::bigint AS "uniqueAddUsers",
+        COUNT(DISTINCT "userId") FILTER (
+          WHERE "transition"='removed'
+        )::bigint AS "uniqueRemoveUsers"
+      FROM "product_interaction_events"
+      WHERE "productId"=${productId}
+        AND "occurredAt">=${range.from}
+        AND "occurredAt"<${range.to}
+        AND "transition"<>'unchanged'
+      GROUP BY "interactionType"
+    `),
     prisma.reaction.groupBy({
       by: ["reactionType"],
       where: { productId },
@@ -985,6 +982,17 @@ export async function getProductAnalyticsSummary(productId: string, range: Produ
   const impressions = Number(current?.cardImpressions || 0);
   const cardClicks = Number(current?.cardClicks || 0);
   const activeMap = Object.fromEntries(active.map((item) => [item.type, item._count._all]));
+  const interactionSummaryMap = Object.fromEntries(
+    interactionSummaryRows.map((item) => [
+      item.interactionType,
+      {
+        adds: Number(item.adds),
+        removes: Number(item.removes),
+        uniqueAddUsers: Number(item.uniqueAddUsers),
+        uniqueRemoveUsers: Number(item.uniqueRemoveUsers),
+      },
+    ]),
+  );
   const reactionMap = Object.fromEntries(reactions.map((item) => [item.reactionType, item._count._all]));
   const reactionTotal = Object.values(reactionMap).reduce((sum, value) => sum + Number(value), 0);
   const discussionSummary = discussionSummaryRows[0] ?? { published: BigInt(0), pending: BigInt(0), deleted: BigInt(0) };
@@ -1009,12 +1017,6 @@ export async function getProductAnalyticsSummary(productId: string, range: Produ
     previousInteractionSeriesRows.map((row) => [row.day, Number(row.interactionEvents)]),
   );
 
-  const coverageDate = meta.coverageStartAt
-    ? localDateString(meta.coverageStartAt, range.timezone)
-    : null;
-  const coverageEndDate = meta.coverageEndAt
-    ? localDateString(meta.coverageEndAt, range.timezone)
-    : null;
   const currentEnd = localDateString(range.to, range.timezone);
   const previousEnd = localDateString(range.previousTo, range.timezone);
   let currentDay = localDateString(range.from, range.timezone);
@@ -1022,12 +1024,16 @@ export async function getProductAnalyticsSummary(productId: string, range: Produ
   const denseSeries: Array<{
     day: string;
     covered: boolean;
+    eventCoverage: ProductAnalyticsCoverageState;
+    interactionCoverage: ProductAnalyticsCoverageState;
     validViews: number | null;
     outboundClicks: number | null;
     interactionEvents: number | null;
     previous: {
       day: string;
       covered: boolean;
+      eventCoverage: ProductAnalyticsCoverageState;
+      interactionCoverage: ProductAnalyticsCoverageState;
       validViews: number | null;
       outboundClicks: number | null;
       interactionEvents: number | null;
@@ -1035,30 +1041,78 @@ export async function getProductAnalyticsSummary(productId: string, range: Produ
   }> = [];
 
   while (currentDay < currentEnd && previousDay < previousEnd) {
-    const currentCovered = Boolean(
-      coverageDate &&
-      currentDay >= coverageDate &&
-      (!coverageEndDate || currentDay < coverageEndDate),
-    );
-    const previousCovered = Boolean(
-      coverageDate &&
-      previousDay >= coverageDate &&
-      (!coverageEndDate || previousDay < coverageEndDate),
-    );
+    const currentFrom = zonedMidnightToUtc(currentDay, range.timezone);
+    const currentTo = zonedMidnightToUtc(addCalendarDays(currentDay, 1), range.timezone);
+    const previousFrom = zonedMidnightToUtc(previousDay, range.timezone);
+    const previousTo = zonedMidnightToUtc(addCalendarDays(previousDay, 1), range.timezone);
+
+    const currentEventCoverage = coverageStateForRange({
+      dataStartAt: meta.coverageStartAt,
+      from: currentFrom,
+      to: currentTo,
+      incidents: meta.eventIncidents,
+    });
+    const previousEventCoverage = coverageStateForRange({
+      dataStartAt: meta.coverageStartAt,
+      from: previousFrom,
+      to: previousTo,
+      incidents: meta.eventIncidents,
+    });
+    const currentInteractionCoverage = coverageStateForRange({
+      dataStartAt: meta.interactionDataStartAt,
+      from: currentFrom,
+      to: currentTo,
+      incidents: [],
+    });
+    const previousInteractionCoverage = coverageStateForRange({
+      dataStartAt: meta.interactionDataStartAt,
+      from: previousFrom,
+      to: previousTo,
+      incidents: [],
+    });
+
     const currentValues = currentSeriesMap.get(currentDay);
     const previousValues = previousSeriesMap.get(previousDay);
     denseSeries.push({
       day: currentDay,
-      covered: currentCovered,
-      validViews: currentCovered ? currentValues?.validViews ?? 0 : null,
-      outboundClicks: currentCovered ? currentValues?.outboundClicks ?? 0 : null,
-      interactionEvents: currentCovered ? currentInteractionMap.get(currentDay) ?? 0 : null,
+      covered: currentEventCoverage === "complete",
+      eventCoverage: currentEventCoverage,
+      interactionCoverage: currentInteractionCoverage,
+      validViews: coverageValue(
+        currentEventCoverage,
+        currentValues?.validViews,
+        0,
+      ),
+      outboundClicks: coverageValue(
+        currentEventCoverage,
+        currentValues?.outboundClicks,
+        0,
+      ),
+      interactionEvents: coverageValue(
+        currentInteractionCoverage,
+        currentInteractionMap.get(currentDay),
+        0,
+      ),
       previous: {
         day: previousDay,
-        covered: previousCovered,
-        validViews: previousCovered ? previousValues?.validViews ?? 0 : null,
-        outboundClicks: previousCovered ? previousValues?.outboundClicks ?? 0 : null,
-        interactionEvents: previousCovered ? previousInteractionMap.get(previousDay) ?? 0 : null,
+        covered: previousEventCoverage === "complete",
+        eventCoverage: previousEventCoverage,
+        interactionCoverage: previousInteractionCoverage,
+        validViews: coverageValue(
+          previousEventCoverage,
+          previousValues?.validViews,
+          0,
+        ),
+        outboundClicks: coverageValue(
+          previousEventCoverage,
+          previousValues?.outboundClicks,
+          0,
+        ),
+        interactionEvents: coverageValue(
+          previousInteractionCoverage,
+          previousInteractionMap.get(previousDay),
+          0,
+        ),
       },
     });
     currentDay = addCalendarDays(currentDay, 1);
@@ -1087,6 +1141,30 @@ export async function getProductAnalyticsSummary(productId: string, range: Produ
         : null,
       sessionOutboundRate: sessions ? outboundSessions / sessions : null,
       active: { ...activeMap, reaction: reactionTotal },
+      interactions: Object.fromEntries(
+        ["save", "support", "follow", "vote"].map((type) => {
+          const item = interactionSummaryMap[type] ?? {
+            adds: 0,
+            removes: 0,
+            uniqueAddUsers: 0,
+            uniqueRemoveUsers: 0,
+          };
+          return [
+            type,
+            {
+              ...item,
+              net: item.adds - item.removes,
+              activeCurrent: Number(activeMap[type] || 0),
+            },
+          ];
+        }),
+      ),
+      shares: {
+        intents: Number(current?.shareIntents || 0),
+        copySuccess: Number(current?.shareCopySuccess || 0),
+        nativeSuccess: Number(current?.shareNativeSuccess || 0),
+        successful: Number(current?.shareCopySuccess || 0) + Number(current?.shareNativeSuccess || 0),
+      },
       reactions: reactionMap,
       discussions: {
         published: Number(discussionSummary.published),

@@ -63,5 +63,5 @@ test("phase 4 detail shows exact current and comparison ranges and refuses fake 
   assert.match(client, /بازه مقایسه/);
   assert.match(client, /خط مبنا صفر است؛ درصد عددی ساخته نمی‌شود/);
   assert.match(client, /بازه قبلی پوشش یا عمر محصول کافی ندارد/);
-  assert.match(client, /روزهای قبل از شروع پوشش به‌صورت شکاف باقی می‌مانند/);
+  assert.match(client, /بخش فاقد پوشش صفر واقعی محسوب نمی‌شود/);
 });

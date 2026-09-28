@@ -214,3 +214,49 @@ Phase 5 requires PostgreSQL integration tests, the documented browser scenarios,
 ## Release safety
 
 Do not run production migration, merge to the production branch, or deploy production solely because this document exists. Prepare evidence first and use the explicit release authorization of the active session.
+
+
+## Historical coverage contract
+
+Current ingestion health and historical report completeness are separate concepts.
+
+- `product_analytics_ingestion_stats` remains a rolling operational signal.
+- `product_analytics_coverage_incidents` is the durable history of browser-event collection gaps and uncertainty.
+- Each incident stores a scope, reason, lower-bound start, optional upper-bound start, optional end, timestamp precision, certainty, source/evidence, and whether it currently invalidates coverage.
+- Browser-event incidents do **not** automatically invalidate server-side interaction history. Interaction coverage is computed independently from the first real interaction-history row; `unchanged` command receipts are excluded.
+- A later accepted browser event may close the current incident for the `browser_events` scope, but the incident row remains historical evidence. It is never deleted merely because collection recovered.
+- An incident is removed from coverage only after a real backfill/recovery process records evidence and marks it `backfilled`; the row itself remains.
+- Five-minute ingestion buckets are not presented as exact failure timestamps. For bucket-derived incidents, `startedAt` is the conservative bucket lower bound and `startUpperBoundAt` carries the latest observed bound.
+- Report coverage is calculated by interval overlap for the selected range and comparison range independently. A partial day keeps observed values but missing values are `null`, never fabricated zero.
+- Growth/decline is eligible only when both browser-event periods are complete and product lifetime is comparable.
+
+### Current-health policy
+
+Current health compares accepted/error signals using the same timestamp semantics (`lastSeenAt`). A later accepted signal can restore current health for the browser-ingestion path. This is deliberately different from historical coverage: closing the current incident does not erase the earlier gap.
+
+A single accepted signal is treated as recovery evidence only for the same `browser_events` ingestion scope. It does not prove unrelated collection paths healthy.
+
+### Full database outage limitation
+
+If the application cannot write to PostgreSQL at all, it may be impossible to persist an ingestion-error stat or coverage incident in that same database. Absence of traffic alone is not treated as proof of outage. External monitoring/operator evidence can be recorded later with the guarded coverage-maintenance command and an explicit precision/certainty. The system does not claim to detect every full database outage automatically.
+
+## Product interaction and share reporting
+
+For `follow`, `save`, `support`, and `vote`, detail reporting separates:
+
+- adds in the selected range;
+- removes in the selected range;
+- unique users who added;
+- unique users who removed;
+- net change (`adds - removes`);
+- current active inventory.
+
+`transition='unchanged'` is an idempotency receipt only. It is excluded from action counts, unique-action users, conversion metrics, aggregation, and interaction charts.
+
+Share reporting uses the existing browser event contract:
+
+- `intent_share_product`: user started a share action;
+- `success_copy_share_product`: clipboard write resolved successfully;
+- `success_native_share_product`: Web Share API resolved successfully.
+
+Opening a social-network link is intent only and is never presented as proof that content was actually published.

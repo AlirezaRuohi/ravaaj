@@ -3,7 +3,10 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { getAdminSession } from "@/lib/auth/admin-auth";
 import { hasPermission } from "@/lib/auth/admin-rbac";
-import { parseAnalyticsRange } from "@/lib/product-analytics/reports";
+import {
+  getProductAnalyticsMetadata,
+  parseAnalyticsRange,
+} from "@/lib/product-analytics/reports";
 import { productAnalyticsAdminEnabled } from "@/lib/product-analytics/flags";
 
 export const dynamic = "force-dynamic";
@@ -52,6 +55,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "INVALID_RANGE" }, { status: 400 });
   }
+
+  const reportMeta = await getProductAnalyticsMetadata(range);
 
   const view = url.searchParams.get("view") === "discovery" ? "discovery" : "acquisition";
   const requestedDimension = url.searchParams.get("dimension") || "";
@@ -165,5 +170,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     totalSessions,
     view,
     dimension,
+    metadata: {
+      coverage: reportMeta.metadata.coverage,
+      dataQuality: reportMeta.metadata.dataQuality,
+      coverageIncidents: reportMeta.metadata.coverageIncidents.current,
+    },
   });
 }

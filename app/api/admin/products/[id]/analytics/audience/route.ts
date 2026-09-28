@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db/prisma";
 import { getAdminSession } from "@/lib/auth/admin-auth";
 import { hasPermission } from "@/lib/auth/admin-rbac";
 import { parseAnalyticsRange } from "@/lib/product-analytics/reports";
+import { getProductAnalyticsCoverageSnapshot } from "@/lib/product-analytics/coverage";
 import { productAnalyticsAdminEnabled } from "@/lib/product-analytics/flags";
 
 export const dynamic = "force-dynamic";
@@ -126,6 +127,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "INVALID_RANGE" }, { status: 400 });
   }
+  const coverageSnapshot = await getProductAnalyticsCoverageSnapshot(range);
 
   const historyTypes = type ? [type] : [...INTERACTION_TYPES];
   const [items, total] = await Promise.all([
@@ -185,5 +187,6 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     state,
     type: type || "all",
     reactionType: null,
+    coverage: coverageSnapshot.interactionCoverage,
   });
 }

@@ -418,3 +418,80 @@ test("card impression clock pauses while the document is hidden", async ({ page 
     { timeout: 2500 },
   ).toBe(1);
 });
+
+
+test("share copy success records intent and copy success only after clipboard resolves", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: async () => undefined },
+    });
+  });
+  const events = await captureAnalytics(page);
+  await page.goto("/__e2e/product-analytics");
+  await page.getByTestId("share-copy").click();
+
+  await expect.poll(
+    () => events.filter((event) => event.productSlug === "fixture-share-product").length,
+  ).toBe(2);
+  expect(
+    events
+      .filter((event) => event.productSlug === "fixture-share-product")
+      .map((event) => event.eventType),
+  ).toEqual(["intent_share_product", "success_copy_share_product"]);
+});
+
+test("share copy failure records intent without fabricating success", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: async () => { throw new Error("denied"); } },
+    });
+  });
+  const events = await captureAnalytics(page);
+  await page.goto("/__e2e/product-analytics");
+  await page.getByTestId("share-copy").click();
+  await page.waitForTimeout(250);
+
+  const shareEvents = events.filter((event) => event.productSlug === "fixture-share-product");
+  expect(shareEvents.map((event) => event.eventType)).toEqual(["intent_share_product"]);
+});
+
+test("native share success and cancellation are distinguished", async ({ page }) => {
+  await page.addInitScript(() => {
+    let shouldResolve = true;
+    Object.defineProperty(window, "__setShareResult", {
+      configurable: true,
+      value: (value: boolean) => { shouldResolve = value; },
+    });
+    Object.defineProperty(navigator, "share", {
+      configurable: true,
+      value: async () => {
+        if (!shouldResolve) throw new DOMException("cancelled", "AbortError");
+      },
+    });
+  });
+  const events = await captureAnalytics(page);
+  await page.goto("/__e2e/product-analytics");
+
+  await page.getByTestId("share-native").click();
+  await expect.poll(
+    () =>
+      events.filter(
+        (event) =>
+          event.productSlug === "fixture-share-product" &&
+          event.eventType === "success_native_share_product",
+      ).length,
+  ).toBe(1);
+
+  await page.evaluate(() => {
+    const target = window as Window & { __setShareResult?: (value: boolean) => void };
+    target.__setShareResult?.(false);
+  });
+  await page.getByTestId("share-native").click();
+  await page.waitForTimeout(250);
+
+  const shareEvents = events.filter((event) => event.productSlug === "fixture-share-product");
+  expect(shareEvents.filter((event) => event.eventType === "intent_share_product")).toHaveLength(2);
+  expect(shareEvents.filter((event) => event.eventType === "success_native_share_product")).toHaveLength(1);
+});
