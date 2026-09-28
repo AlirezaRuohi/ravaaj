@@ -150,12 +150,6 @@ export async function recordProductAnalyticsIngestion(
   }
 }
 
-function earliestDate(values: Date[]) {
-  return values.length
-    ? new Date(Math.min(...values.map((value) => value.getTime())))
-    : null;
-}
-
 function latestDate(values: Date[]) {
   return values.length
     ? new Date(Math.max(...values.map((value) => value.getTime())))

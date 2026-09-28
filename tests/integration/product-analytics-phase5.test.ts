@@ -511,3 +511,47 @@ test("admin summary reports follow net/current state, excludes unchanged receipt
     }
   }
 });
+
+
+test("an out-of-order older accepted signal cannot close a later same-bucket error", { skip: !enabled }, async () => {
+  const { applyProductAnalyticsCoverageSignal } = await import("@/lib/product-analytics/coverage");
+  const key = `phase5-${suffix}-signal-order`;
+
+  await prisma.$transaction((tx) =>
+    applyProductAnalyticsCoverageSignal(tx, {
+      statId: `${key}-error`,
+      status: "error",
+      reason: "database_write_failed",
+      bucketAt: new Date("2026-09-28T15:00:00.000Z"),
+      signalAt: new Date("2026-09-28T15:04:00.000Z"),
+    }),
+  );
+  await prisma.$transaction((tx) =>
+    applyProductAnalyticsCoverageSignal(tx, {
+      statId: `${key}-older-accepted`,
+      status: "accepted",
+      reason: "none",
+      bucketAt: new Date("2026-09-28T15:00:00.000Z"),
+      signalAt: new Date("2026-09-28T15:01:00.000Z"),
+    }),
+  );
+
+  const incident = await prisma.productAnalyticsCoverageIncident.findUnique({
+    where: { sourceKey: `ingestion-stat:${key}-error` },
+  });
+  assert.equal(incident?.status, "open");
+  assert.equal(incident?.endedAt, null);
+
+  await prisma.$transaction((tx) =>
+    applyProductAnalyticsCoverageSignal(tx, {
+      statId: `${key}-newer-accepted`,
+      status: "accepted",
+      reason: "none",
+      bucketAt: new Date("2026-09-28T15:10:00.000Z"),
+      signalAt: new Date("2026-09-28T15:11:00.000Z"),
+    }),
+  );
+  await prisma.productAnalyticsCoverageIncident.deleteMany({
+    where: { sourceKey: { startsWith: `ingestion-stat:${key}` } },
+  });
+});

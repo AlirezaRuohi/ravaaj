@@ -10,7 +10,9 @@ function arg(name: string) {
   return item ? item.slice(prefix.length).trim() : "";
 }
 
-function parsedDate(name: string, required = true) {
+function parsedDate(name: string): Date;
+function parsedDate(name: string, required: false): Date | null;
+function parsedDate(name: string, required = true): Date | null {
   const raw = arg(name);
   if (!raw && !required) return null;
   const value = new Date(raw);

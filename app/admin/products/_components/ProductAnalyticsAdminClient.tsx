@@ -419,9 +419,18 @@ export default function ProductAnalyticsAdminClient() {
   const tableColumnCount = 11 + tablePrefs.optionalColumns.length;
   const cellPadding = tablePrefs.density === "compact" ? "px-3 py-2" : "px-4 py-3";
   const analyticsAvailable = data?.metadata.coverage !== "no_data";
+  const analyticsPartial = data?.metadata.coverage === "partial";
   const timeField = sp.get("timeField") === "publishedAt" ? "publishedAt" : "updatedAt";
-  const metricNumber = (value: number) =>
-    analyticsAvailable ? value.toLocaleString("fa-IR") : "هنوز داده‌ای نیست";
+  const metricNumber = (value: number) => {
+    if (!analyticsAvailable) return "فاقد پوشش";
+    const formatted = value.toLocaleString("fa-IR");
+    return analyticsPartial ? `${formatted} · ناقص` : formatted;
+  };
+  const metricRate = (value: number | null) => {
+    if (!analyticsAvailable) return "فاقد پوشش";
+    const formatted = formatRate(value);
+    return analyticsPartial && value != null ? `${formatted} · ناقص` : formatted;
+  };
 
   const togglePageSelection = () => {
     setAllFilteredSelected(false);
@@ -888,14 +897,14 @@ export default function ProductAnalyticsAdminClient() {
                     {showOptional("sessions") ? <td className={cellPadding}>{metricNumber(row.sessions)}</td> : null}
                     {showOptional("cardImpressions") ? <td className={cellPadding}>{metricNumber(row.cardImpressions)}</td> : null}
                     {showOptional("cardClicks") ? <td className={cellPadding}>{metricNumber(row.cardClicks)}</td> : null}
-                    {showOptional("cardCtr") ? <td className={cellPadding}>{analyticsAvailable ? formatRate(row.cardCtr) : "هنوز داده‌ای نیست"}</td> : null}
+                    {showOptional("cardCtr") ? <td className={cellPadding}>{metricRate(row.cardCtr)}</td> : null}
                     {showOptional("activeSaves") ? <td className={cellPadding}>{row.activeSaves.toLocaleString("fa-IR")}</td> : null}
                     {showOptional("activeSupports") ? <td className={cellPadding}>{row.activeSupports.toLocaleString("fa-IR")}</td> : null}
                     {showOptional("activeVotes") ? <td className={cellPadding}>{row.activeVotes.toLocaleString("fa-IR")}</td> : null}
                     {showOptional("reactions") ? <td className={cellPadding}>{row.reactionCount.toLocaleString("fa-IR")}</td> : null}
                     {showOptional("discussions") ? <td className={cellPadding}>{row.discussionCount.toLocaleString("fa-IR")}</td> : null}
-                    {showOptional("dominantSource") ? <td className={cellPadding}>{analyticsAvailable ? dominantSourceLabel(row.dominantSource) : "هنوز داده‌ای نیست"}</td> : null}
-                    {showOptional("sessionOutboundRate") ? <td className={cellPadding}>{analyticsAvailable ? formatRate(row.sessionOutboundRate) : "هنوز داده‌ای نیست"}</td> : null}
+                    {showOptional("dominantSource") ? <td className={cellPadding}>{analyticsAvailable ? `${dominantSourceLabel(row.dominantSource)}${analyticsPartial ? " · ناقص" : ""}` : "فاقد پوشش"}</td> : null}
+                    {showOptional("sessionOutboundRate") ? <td className={cellPadding}>{metricRate(row.sessionOutboundRate)}</td> : null}
                     <td className={cellPadding}>{metricNumber(row.outboundClicks)}</td>
                     <td className={cellPadding}>{growthLabel(row.growth)}</td>
                     <td className={cellPadding}>{row.activeFollowers.toLocaleString("fa-IR")}</td>

@@ -128,7 +128,13 @@ export async function applyProductAnalyticsCoverageSignal(
         scope: PRODUCT_ANALYTICS_EVENT_SCOPE,
         status: "open",
         affectsCoverage: true,
-        startedAt: { lte: input.signalAt },
+        OR: [
+          { startUpperBoundAt: { lte: input.signalAt } },
+          {
+            startUpperBoundAt: null,
+            startedAt: { lte: input.signalAt },
+          },
+        ],
       },
       data: {
         status: "closed",
