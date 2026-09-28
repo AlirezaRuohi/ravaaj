@@ -165,21 +165,28 @@ export async function getProductAnalyticsCollectionSignals(now = new Date()) {
     (value) => !latestAcceptedAt || value.getTime() > latestAcceptedAt.getTime(),
   );
 
+  const health = classifyProductAnalyticsCollectionHealth(totals, { ingestionEnabled });
+
   let coverageGapStartedAt: Date | null = null;
   if (!ingestionEnabled) {
     coverageGapStartedAt =
       earliestDate(disabledSignals) ??
       lastEvent?.receivedAt ??
       now;
-  } else {
+  } else if (unrecoveredErrors.length > 0) {
     coverageGapStartedAt = earliestDate(unrecoveredErrors);
+  } else if (health.state === "unknown" && lastEvent?.receivedAt) {
+    // Without an accepted collection signal in the health window we cannot
+    // prove continuity after the last stored event. Prefer an explicit
+    // incomplete gap over fabricating zero traffic.
+    coverageGapStartedAt = lastEvent.receivedAt;
   }
 
   return {
     window: { from: since.toISOString(), to: now.toISOString() },
     totals,
     ingestionEnabled,
-    health: classifyProductAnalyticsCollectionHealth(totals, { ingestionEnabled }),
+    health,
     coverageGapStartedAt: coverageGapStartedAt?.toISOString() ?? null,
     lastAcceptedSignalAt: latestAcceptedAt?.toISOString() ?? null,
     lastEventReceivedAt: lastEvent?.receivedAt.toISOString() ?? null,

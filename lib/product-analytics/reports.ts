@@ -90,7 +90,7 @@ async function analyticsMetadata(range: ProductAnalyticsRange, now = new Date())
   if (coverage === "no_data") qualityReasons.push("current_range_uncovered");
   if (comparisonCoverage === "partial") qualityReasons.push("comparison_range_partial");
   if (comparisonCoverage === "no_data") qualityReasons.push("comparison_range_uncovered");
-  if (collectionSignals.health.state === "degraded") {
+  if (collectionSignals.health.state !== "healthy") {
     qualityReasons.push(collectionSignals.health.reason);
   }
 

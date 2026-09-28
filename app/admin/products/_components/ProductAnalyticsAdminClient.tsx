@@ -177,6 +177,23 @@ function healthLabel(value: "healthy" | "degraded" | "unknown") {
   return "نامشخص";
 }
 
+function collectionHealthMessage(health: {
+  state: "healthy" | "degraded" | "unknown";
+  reason: string;
+  errorCount: number;
+}) {
+  if (health.reason === "ingestion_disabled") {
+    return "جمع‌آوری Analytics در حال حاضر غیرفعال است؛ بخش بدون پوشش به‌عنوان صفر واقعی تفسیر نمی‌شود.";
+  }
+  if (health.reason === "ingestion_errors") {
+    return `در ۲۴ ساعت اخیر ${health.errorCount.toLocaleString("fa-IR")} خطای ingestion ثبت شده است؛ بخش مشکوک از پوشش داده خارج می‌شود.`;
+  }
+  if (health.reason === "no_recent_accepted_signal") {
+    return "در ۲۴ ساعت اخیر سیگنال پذیرفته‌شده‌ای برای اثبات تداوم جمع‌آوری نداریم؛ داده پس از آخرین رویداد معتبر ناقص در نظر گرفته می‌شود.";
+  }
+  return null;
+}
+
 function dominantSourceLabel(value: string | null) {
   const labels: Record<string, string> = {
     search: "جست‌وجو",
@@ -603,9 +620,16 @@ export default function ProductAnalyticsAdminClient() {
                 داده ناقص است؛ درصد رشد فقط برای ردیف‌هایی نمایش داده می‌شود که بازه قبلی واقعاً قابل مقایسه باشد. صفر برای بخش‌های قبل از شروع جمع‌آوری ساخته نمی‌شود.
               </div>
             ) : null}
-            {data.metadata.collectionHealth.state === "degraded" ? (
-              <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-bold text-rose-700">
-                در ۲۴ ساعت اخیر خطای ingestion ثبت شده است ({data.metadata.collectionHealth.errorCount.toLocaleString("fa-IR")} مورد). نبود رویداد به‌تنهایی به‌عنوان قطعی تفسیر نمی‌شود.
+            {collectionHealthMessage(data.metadata.collectionHealth) ? (
+              <div
+                role={data.metadata.collectionHealth.state === "degraded" ? "alert" : "status"}
+                className={`rounded-2xl border px-4 py-3 text-xs font-bold leading-6 ${
+                  data.metadata.collectionHealth.state === "degraded"
+                    ? "border-rose-200 bg-rose-50 text-rose-700"
+                    : "border-amber-200 bg-amber-50 text-amber-800"
+                }`}
+              >
+                {collectionHealthMessage(data.metadata.collectionHealth)}
               </div>
             ) : null}
           </div>
