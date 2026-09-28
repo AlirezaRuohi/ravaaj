@@ -187,3 +187,93 @@ Phase 5 is complete only when the repository/release record contains:
 - Preview/public compatibility smoke;
 - feature-flag rollout state;
 - rollback instructions and observed limitations.
+
+
+## 10. Durable coverage incident operations
+
+The additive migration `20260928150000_product_analytics_coverage_incidents` creates `product_analytics_coverage_incidents` and backfills explicit historical error/disabled episodes from durable ingestion stats.
+
+The migration intentionally preserves time uncertainty:
+
+- bucket-derived start: conservative five-minute lower bound in `startedAt`;
+- latest possible observed start: `startUpperBoundAt`;
+- recovery from an accepted signal: exact signal time when available;
+- runtime flag boundary first observed by the app: `detected_at`, not invented historical time.
+
+Current recovery closes an incident but does not delete it. Reports continue to mark the historical overlap incomplete.
+
+For an externally observed outage/uncertainty that the database could not record itself:
+
+```bash
+export ALLOW_PRODUCT_ANALYTICS_COVERAGE_MAINTENANCE=true
+export PRODUCT_ANALYTICS_COVERAGE_ENV=isolated-staging # or production-manual with change approval
+
+yarn product-analytics:coverage:maintenance create \
+  --reason=continuity_unknown \
+  --source=external_monitor \
+  --source-key=monitor-incident-20260928-001 \
+  --started-at=2026-09-28T10:00:00Z \
+  --precision=external_evidence \
+  --certainty=medium \
+  --evidence="monitor alert reference"
+```
+
+Close with real recovery evidence:
+
+```bash
+yarn product-analytics:coverage:maintenance close \
+  --id=<incident-id> \
+  --ended-at=2026-09-28T10:15:00Z \
+  --precision=external_evidence \
+  --evidence="recovery alert reference"
+```
+
+Only after missing analytics data is actually backfilled and verified may the incident stop invalidating coverage:
+
+```bash
+yarn product-analytics:coverage:maintenance backfilled \
+  --id=<incident-id> \
+  --evidence="backfill job/evidence reference"
+```
+
+This changes `affectsCoverage` to false while preserving the incident and resolution evidence. Never delete real incident history to make a report look complete.
+
+## 11. Real API scale evidence
+
+The fixture is intentionally skewed (hot/medium/long-tail products), includes share events and some `unchanged` receipts, and still enforces the minimum 10k/1m/100k counts.
+
+The acceptance benchmark validates every HTTP response and rejects:
+- empty deep-list/filtered-list responses;
+- rows outside the fixture;
+- wrong detail product;
+- missing 90-day series;
+- missing interaction/share summary;
+- empty source/audience history;
+- missing coverage metadata.
+
+Run with an isolated staging app connected to the **same database** that contains the fixture:
+
+```bash
+export PRODUCT_ANALYTICS_SCALE_ENV=isolated-staging
+export PRODUCT_ANALYTICS_BENCHMARK_BASE_URL=https://<isolated-staging-app>
+export PRODUCT_ANALYTICS_BENCHMARK_COOKIE='<staging admin cookie>'
+export PRODUCT_ANALYTICS_BENCHMARK_COMMIT=<commit-sha>
+export PRODUCT_ANALYTICS_BENCHMARK_ITERATIONS=20
+export PRODUCT_ANALYTICS_BENCHMARK_CONCURRENCY=4
+
+yarn product-analytics:phase5:benchmark > phase5-product-analytics-benchmark.json
+```
+
+Evidence contains the commit, fixture counts, concurrency, warmup, response validation, p50/p95/max, and endpoint response shape. Do not report success if this command was not actually executed.
+
+Optional `EXPLAIN ANALYZE` investigation may be recorded when a real endpoint misses its budget, but it is supplementary and must not replace the HTTP acceptance benchmark.
+
+## 12. Rollback with coverage data
+
+The coverage migration is additive. Application rollback must not drop:
+- product analytics events;
+- interaction history;
+- ingestion stats;
+- durable coverage incidents.
+
+If a release regression occurs, disable the relevant feature flag and roll application code back. Preserve coverage incidents. If a migration has already been applied, older application code can ignore the additive table. A later forward fix can reuse the same incident evidence.

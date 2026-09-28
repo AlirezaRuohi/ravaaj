@@ -1673,6 +1673,33 @@ model ProductAnalyticsIngestionStat {
   @@map("product_analytics_ingestion_stats")
 }
 
+
+model ProductAnalyticsCoverageIncident {
+  id                String   @id @default(cuid())
+  scope             String
+  reason            String
+  status            String   @default("open")
+  startedAt         DateTime
+  startUpperBoundAt DateTime?
+  endedAt           DateTime?
+  startPrecision    String
+  endPrecision      String?
+  certainty         String   @default("high")
+  affectsCoverage   Boolean  @default(true)
+  source            String
+  sourceKey         String   @unique
+  detectedAt        DateTime @default(now())
+  resolvedAt        DateTime?
+  evidence          Json?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([scope, status, startedAt])
+  @@index([scope, startedAt, endedAt])
+  @@index([reason, startedAt])
+  @@map("product_analytics_coverage_incidents")
+}
+
 model AnalyticsEvent {
   id          String     @id @default(cuid())
   workspaceId String?

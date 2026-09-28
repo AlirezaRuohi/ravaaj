@@ -6,15 +6,21 @@ import { useEffect, useMemo, useState } from "react";
 type MetricKey = "validViews" | "outboundClicks" | "interactionEvents";
 type DetailTab = "performance" | "sources" | "audience" | "discussions";
 
+type CoverageState = "complete" | "partial" | "no_data";
+
 type SeriesPoint = {
   day: string;
   covered: boolean;
+  eventCoverage: CoverageState;
+  interactionCoverage: CoverageState;
   validViews: number | null;
   outboundClicks: number | null;
   interactionEvents: number | null;
   previous: {
     day: string;
     covered: boolean;
+    eventCoverage: CoverageState;
+    interactionCoverage: CoverageState;
     validViews: number | null;
     outboundClicks: number | null;
     interactionEvents: number | null;
@@ -39,6 +45,20 @@ type SummaryPayload = {
     cardCtr: number | null;
     sessionOutboundRate: number | null;
     active: Record<string, number>;
+    interactions: Record<string, {
+      adds: number;
+      removes: number;
+      uniqueAddUsers: number;
+      uniqueRemoveUsers: number;
+      net: number;
+      activeCurrent: number;
+    }>;
+    shares: {
+      intents: number;
+      copySuccess: number;
+      nativeSuccess: number;
+      successful: number;
+    };
     reactions: Record<string, number>;
     discussions: { published: number; pending: number; deleted: number; likes: number };
     growth: { state: string; delta: number; percent: number | null };
@@ -48,9 +68,38 @@ type SummaryPayload = {
     timezone: string;
     range: { from: string; to: string };
     comparisonRange: { from: string; to: string };
-    coverage: "complete" | "partial" | "no_data";
-    comparisonCoverage: "complete" | "partial" | "no_data";
+    coverage: CoverageState;
+    comparisonCoverage: CoverageState;
+    interactionCoverage: CoverageState;
+    interactionComparisonCoverage: CoverageState;
     dataStartAt: string | null;
+    interactionDataStartAt: string | null;
+    coverageIncidents: {
+      current: Array<{
+        id: string;
+        reason: string;
+        status: string;
+        startedAt: string;
+        startUpperBoundAt: string | null;
+        endedAt: string | null;
+        startPrecision: string;
+        endPrecision: string | null;
+        certainty: string;
+        source: string;
+      }>;
+      comparison: Array<{
+        id: string;
+        reason: string;
+        status: string;
+        startedAt: string;
+        startUpperBoundAt: string | null;
+        endedAt: string | null;
+        startPrecision: string;
+        endPrecision: string | null;
+        certainty: string;
+        source: string;
+      }>;
+    };
     lastEventReceivedAt: string | null;
     lastAggregatedAt: string | null;
     aggregationLagMinutes: number | null;
@@ -83,6 +132,11 @@ type SourcePayload = {
   pageSize: number;
   view: "acquisition" | "discovery";
   dimension: string;
+  metadata: {
+    coverage: CoverageState;
+    dataQuality: { state: "complete" | "incomplete" | "no_data"; reasons: string[] };
+    coverageIncidents: Array<{ id: string; reason: string; startedAt: string; endedAt: string | null }>;
+  };
 };
 
 type AudienceRow = {
@@ -102,6 +156,7 @@ type AudiencePayload = {
   page: number;
   pageSize: number;
   state: "active" | "history";
+  coverage?: CoverageState;
 };
 
 type DiscussionRow = {
@@ -196,6 +251,24 @@ function collectionHealthMessage(health: {
     return "در ۲۴ ساعت اخیر سیگنال پذیرفته‌شده‌ای برای اثبات تداوم جمع‌آوری نداریم؛ داده پس از آخرین رویداد معتبر ناقص در نظر گرفته می‌شود.";
   }
   return null;
+}
+
+function coverageValueLabel(
+  coverage: CoverageState,
+  value: number | null | undefined,
+) {
+  if (coverage === "no_data") return "فاقد پوشش";
+  if (coverage === "partial") {
+    return value == null ? "داده ناقص" : `${formatNumber(value)} · ناقص`;
+  }
+  return formatNumber(value);
+}
+
+function incidentReasonLabel(reason: string) {
+  if (reason === "ingestion_disabled") return "ثبت غیرفعال بوده";
+  if (reason === "ingestion_error") return "خطای ثبت";
+  if (reason === "continuity_unknown") return "تداوم نامشخص";
+  return reason;
 }
 
 function addOneDay(value: string) {
@@ -297,6 +370,10 @@ function MetricChart({ series, metric }: { series: SeriesPoint[]; metric: Metric
   const width = 860;
   const height = 280;
   const padding = 30;
+  const coverageFor = (item: SeriesPoint | SeriesPoint["previous"]) =>
+    metric === "interactionEvents"
+      ? item.interactionCoverage
+      : item.eventCoverage;
   const current = series.map((item) => item[metric]);
   const previous = series.map((item) => item.previous[metric]);
   const max = Math.max(1, ...current.filter((value): value is number => value != null), ...previous.filter((value): value is number => value != null));
@@ -344,7 +421,7 @@ function MetricChart({ series, metric }: { series: SeriesPoint[]; metric: Metric
                 className="text-violet-600"
               >
                 <title>
-                  {formatDate(item.day)}: {formatNumber(value)} · دوره قبل ({formatDate(item.previous.day)}): {formatNumber(previousValue)}
+                  {formatDate(item.day)}: {coverageValueLabel(coverageFor(item), value)} · دوره قبل ({formatDate(item.previous.day)}): {coverageValueLabel(coverageFor(item.previous), previousValue)}
                 </title>
               </circle>
             );
@@ -361,9 +438,9 @@ function MetricChart({ series, metric }: { series: SeriesPoint[]; metric: Metric
               {series.map((item) => (
                 <tr key={item.day} className="border-t border-slate-200">
                   <td className="p-2">{formatDate(item.day)}</td>
-                  <td className="p-2">{item.covered ? formatNumber(item[metric]) : "فاقد داده"}</td>
+                  <td className="p-2">{coverageValueLabel(coverageFor(item), item[metric])}</td>
                   <td className="p-2">{formatDate(item.previous.day)}</td>
-                  <td className="p-2">{item.previous.covered ? formatNumber(item.previous[metric]) : "فاقد داده"}</td>
+                  <td className="p-2">{coverageValueLabel(coverageFor(item.previous), item.previous[metric])}</td>
                 </tr>
               ))}
             </tbody>
@@ -591,13 +668,24 @@ export default function ProductAnalyticsDetailClient({ id, returnTo }: { id: str
             <span>منطقه زمانی: {data.metadata.timezone}</span>
             <span>آخرین رویداد: {formatDateTime(data.metadata.lastEventReceivedAt)}</span>
             <span>آخرین تجمیع: {formatDateTime(data.metadata.lastAggregatedAt)}</span>
-            <span>پوشش فعلی: {coverageLabel(data.metadata.coverage)}</span>
-            <span>پوشش مقایسه: {coverageLabel(data.metadata.comparisonCoverage)}</span>
-            <span>سلامت ثبت: {healthLabel(data.metadata.collectionHealth.state)}</span>
+            <span>پوشش رویداد فعلی: {coverageLabel(data.metadata.coverage)}</span>
+            <span>پوشش رویداد مقایسه: {coverageLabel(data.metadata.comparisonCoverage)}</span>
+            <span>پوشش تعامل فعلی: {coverageLabel(data.metadata.interactionCoverage)}</span>
+            <span>سلامت جاری ثبت: {healthLabel(data.metadata.collectionHealth.state)}</span>
           </div>
           {data.metadata.dataQuality.state === "incomplete" ? (
             <div role="status" className="mt-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-bold leading-6 text-amber-800">
-              وضعیت «داده ناقص» فعال است. روزهای قبل از شروع پوشش به‌صورت شکاف باقی می‌مانند و درصد رشد برای مقایسه ناکافی ساخته نمی‌شود.
+              وضعیت «داده ناقص» فعال است. بخش فاقد پوشش صفر واقعی محسوب نمی‌شود و درصد رشد فقط وقتی هر دو دوره کامل باشند نمایش داده می‌شود.
+              {data.metadata.coverageIncidents.current.length ? (
+                <div className="mt-2 space-y-1">
+                  {data.metadata.coverageIncidents.current.slice(0, 4).map((incident) => (
+                    <div key={incident.id}>
+                      {incidentReasonLabel(incident.reason)}: {formatDateTime(incident.startedAt)} تا {formatDateTime(incident.endedAt)}
+                      {incident.startPrecision === "bucket_5m" ? " · شروع با دقت پنج‌دقیقه‌ای" : ""}
+                    </div>
+                  ))}
+                </div>
+              ) : null}
             </div>
           ) : null}
           {collectionHealthMessage(data.metadata.collectionHealth) ? (
@@ -653,6 +741,20 @@ export default function ProductAnalyticsDetailClient({ id, returnTo }: { id: str
               ))}
             </div>
             <MetricChart series={data.series} metric={metric} />
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {[
+                ["قصد اشتراک", summary.shares.intents, "کلیک/اقدام شروع اشتراک"],
+                ["موفقیت کپی", summary.shares.copySuccess, "کپی لینک موفق"],
+                ["موفقیت اشتراک مرورگر", summary.shares.nativeSuccess, "Web Share API موفق"],
+                ["اشتراک موفق ثبت‌شده", summary.shares.successful, "کپی + Web Share؛ لینک شبکه اجتماعی موفقیت محسوب نمی‌شود"],
+              ].map(([label, value, scope]) => (
+                <div key={String(label)} className="rounded-2xl border border-slate-200 bg-white p-4">
+                  <div className="text-xs font-bold text-slate-500">{label}</div>
+                  <div className="mt-2 text-2xl font-black">{Number(value).toLocaleString("fa-IR")}</div>
+                  <div className="mt-2 text-[10px] font-bold leading-5 text-slate-400">{scope}</div>
+                </div>
+              ))}
+            </div>
             <div className="grid gap-4 md:grid-cols-2">
               <div className="rounded-2xl border border-slate-200 bg-white p-5">
                 <h2 className="font-black">رشد بازه</h2>
@@ -664,8 +766,9 @@ export default function ProductAnalyticsDetailClient({ id, returnTo }: { id: str
               <div className="rounded-2xl border border-slate-200 bg-white p-5">
                 <h2 className="font-black">کیفیت و پوشش داده</h2>
                 <p className="mt-3 text-sm font-bold text-slate-700">وضعیت: {qualityLabel(data.metadata.dataQuality.state)}</p>
-                <p className="mt-2 text-xs text-slate-500">پوشش بازه فعلی: {coverageLabel(data.metadata.coverage)} · بازه مقایسه: {coverageLabel(data.metadata.comparisonCoverage)}</p>
-                <p className="mt-2 text-xs text-slate-500">شروع داده: {formatDateTime(data.metadata.dataStartAt)}</p>
+                <p className="mt-2 text-xs text-slate-500">رویدادها: {coverageLabel(data.metadata.coverage)} · مقایسه: {coverageLabel(data.metadata.comparisonCoverage)}</p>
+                <p className="mt-2 text-xs text-slate-500">تعامل‌های سروری: {coverageLabel(data.metadata.interactionCoverage)} · مقایسه: {coverageLabel(data.metadata.interactionComparisonCoverage)}</p>
+                <p className="mt-2 text-xs text-slate-500">شروع رویدادها: {formatDateTime(data.metadata.dataStartAt)} · شروع تاریخچه تعامل: {formatDateTime(data.metadata.interactionDataStartAt)}</p>
                 <p className="mt-2 text-xs text-slate-500">آخرین تجمیع: {formatDateTime(data.metadata.lastAggregatedAt)}{data.metadata.aggregationLagMinutes != null ? ` · ${data.metadata.aggregationLagMinutes.toLocaleString("fa-IR")} دقیقه قبل` : ""}</p>
                 <p className="mt-2 text-xs text-slate-500">CTR کارت: {formatRate(summary.cardCtr)} · نرخ خروج نشست: {formatRate(summary.sessionOutboundRate)}</p>
               </div>
@@ -697,7 +800,12 @@ export default function ProductAnalyticsDetailClient({ id, returnTo }: { id: str
               </p>
             </div>
 
-            {sourceError ? <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm font-bold text-rose-700">{sourceError}</div> : null}
+            {sourceData?.metadata.coverage && sourceData.metadata.coverage !== "complete" ? (
+              <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs font-bold leading-6 text-amber-800">
+                گزارش منابع در این بازه {coverageLabel(sourceData.metadata.coverage)} است؛ نرخ‌ها فقط از داده مشاهده‌شده محاسبه شده‌اند و بخش فاقد پوشش صفر فرض نشده است.
+              </div>
+            ) : null}
+                        {sourceError ? <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm font-bold text-rose-700">{sourceError}</div> : null}
             <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[900px] text-sm">
@@ -726,6 +834,57 @@ export default function ProductAnalyticsDetailClient({ id, returnTo }: { id: str
 
         {tab === "audience" ? (
           <section className="space-y-3">
+            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+              <div className="border-b border-slate-100 px-4 py-3">
+                <h2 className="text-sm font-black text-slate-900">تعامل‌های بازه و موجودی فعال فعلی</h2>
+                <p className="mt-1 text-[11px] font-bold text-slate-500">رسیدهای unchanged در این اعداد شمرده نمی‌شوند. «کاربر یکتا» برای اضافه و حذف جدا محاسبه شده است.</p>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[760px] text-xs">
+                  <thead className="bg-slate-50 text-slate-600">
+                    <tr>
+                      <th className="p-3 text-right">نوع</th>
+                      <th className="p-3">اضافه‌شدن</th>
+                      <th className="p-3">حذف‌شدن</th>
+                      <th className="p-3">کاربر یکتای اضافه</th>
+                      <th className="p-3">کاربر یکتای حذف</th>
+                      <th className="p-3">تغییر خالص</th>
+                      <th className="p-3">فعال فعلی</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {["follow", "save", "support", "vote"].map((type) => {
+                      const item = summary.interactions[type] || {
+                        adds: 0,
+                        removes: 0,
+                        uniqueAddUsers: 0,
+                        uniqueRemoveUsers: 0,
+                        net: 0,
+                        activeCurrent: 0,
+                      };
+                      return (
+                        <tr key={type} className="border-t border-slate-100">
+                          <td className="p-3 font-black">{TYPE_LABELS[type] || type}</td>
+                          <td className="p-3 text-center">{formatNumber(item.adds)}</td>
+                          <td className="p-3 text-center">{formatNumber(item.removes)}</td>
+                          <td className="p-3 text-center">{formatNumber(item.uniqueAddUsers)}</td>
+                          <td className="p-3 text-center">{formatNumber(item.uniqueRemoveUsers)}</td>
+                          <td className="p-3 text-center">{item.net > 0 ? "+" : ""}{formatNumber(item.net)}</td>
+                          <td className="p-3 text-center font-black">{formatNumber(item.activeCurrent)}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {audienceState === "history" && audienceData?.coverage && audienceData.coverage !== "complete" ? (
+              <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs font-bold text-amber-800">
+                تاریخچه تعامل در این بازه {coverageLabel(audienceData.coverage)} است؛ این وضعیت مستقل از قطعی جمع‌آوری بازدید محاسبه می‌شود.
+              </div>
+            ) : null}
+
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
               {Object.keys(REACTION_LABELS).map((key) => (
                 <div key={key} className="rounded-2xl border border-slate-200 bg-white p-3">

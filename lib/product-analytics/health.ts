@@ -1,5 +1,10 @@
 import { prisma } from "@/lib/db/prisma";
 import { productAnalyticsIngestionEnabled } from "./flags";
+import {
+  applyProductAnalyticsCoverageSignal,
+  PRODUCT_ANALYTICS_EVENT_SCOPE,
+  syncProductAnalyticsRuntimeCoverageState,
+} from "./coverage";
 
 export type ProductAnalyticsIngestionStatus =
   | "accepted"
@@ -21,7 +26,11 @@ export type ProductAnalyticsCollectionHealth = {
 
 export function classifyProductAnalyticsCollectionHealth(
   totals: Record<string, number>,
-  options: { ingestionEnabled?: boolean } = {},
+  options: {
+    ingestionEnabled?: boolean;
+    latestAcceptedAt?: Date | null;
+    latestErrorAt?: Date | null;
+  } = {},
 ): ProductAnalyticsCollectionHealth {
   const errorCount = Math.max(0, Number(totals.error || 0));
   const observedCount = Object.values(totals).reduce(
@@ -38,7 +47,13 @@ export function classifyProductAnalyticsCollectionHealth(
       observedCount,
     };
   }
-  if (errorCount > 0) {
+
+  const latestAcceptedAt = options.latestAcceptedAt ?? null;
+  const latestErrorAt = options.latestErrorAt ?? null;
+  if (
+    latestErrorAt &&
+    (!latestAcceptedAt || latestErrorAt.getTime() > latestAcceptedAt.getTime())
+  ) {
     return {
       state: "degraded",
       reason: "ingestion_errors",
@@ -46,16 +61,28 @@ export function classifyProductAnalyticsCollectionHealth(
       observedCount,
     };
   }
+  // Pure/unit callers may only have aggregate counts. Keep the conservative
+  // legacy behavior in that case; runtime health passes exact signal times.
+  if (!latestErrorAt && !latestAcceptedAt && errorCount > 0) {
+    return {
+      state: "degraded",
+      reason: "ingestion_errors",
+      errorCount,
+      observedCount,
+    };
+  }
+
   // Ignored/rejected/duplicate requests prove the endpoint was reached, not
   // that analytics data was successfully collected.
   if (acceptedCount === 0) {
     return {
       state: "unknown",
       reason: "no_recent_accepted_signal",
-      errorCount: 0,
+      errorCount,
       observedCount,
     };
   }
+
   return {
     state: "healthy",
     reason: "recent_accepted_signals",
@@ -79,25 +106,40 @@ export async function recordProductAnalyticsIngestion(
   const safeReason = String(reason || "none").slice(0, 80);
   const bucketAt = fiveMinuteBucket(now);
   try {
-    await prisma.productAnalyticsIngestionStat.upsert({
-      where: {
-        bucketAt_status_reason: {
+    await prisma.$transaction(async (tx) => {
+      const stat = await tx.productAnalyticsIngestionStat.upsert({
+        where: {
+          bucketAt_status_reason: {
+            bucketAt,
+            status,
+            reason: safeReason,
+          },
+        },
+        create: {
           bucketAt,
           status,
           reason: safeReason,
+          count: 1,
+          lastSeenAt: now,
         },
-      },
-      create: {
-        bucketAt,
+        update: {
+          count: { increment: 1 },
+          lastSeenAt: now,
+        },
+        select: {
+          id: true,
+          bucketAt: true,
+          lastSeenAt: true,
+        },
+      });
+
+      await applyProductAnalyticsCoverageSignal(tx, {
+        statId: stat.id,
         status,
         reason: safeReason,
-        count: 1,
-        lastSeenAt: now,
-      },
-      update: {
-        count: { increment: 1 },
-        lastSeenAt: now,
-      },
+        bucketAt: stat.bucketAt,
+        signalAt: stat.lastSeenAt,
+      });
     });
   } catch (error) {
     console.warn("product_analytics_ingestion_stat_failed", {
@@ -122,11 +164,19 @@ function latestDate(values: Date[]) {
 
 export async function getProductAnalyticsCollectionSignals(now = new Date()) {
   const since = new Date(now.getTime() - 24 * 60 * 60 * 1000);
-  const [stats, lastEvent, lastAggregate] = await Promise.all([
+  const ingestionEnabled = productAnalyticsIngestionEnabled();
+
+  // This persists only the boundary that we actually observe. If the flag
+  // changed earlier while there was no traffic, the stored precision remains
+  // "detected_at" rather than inventing a historical timestamp.
+  await syncProductAnalyticsRuntimeCoverageState(ingestionEnabled, now);
+
+  const [stats, lastEvent, lastAggregate, openIncidents] = await Promise.all([
     prisma.productAnalyticsIngestionStat.findMany({
       where: { bucketAt: { gte: since } },
-      orderBy: [{ bucketAt: "desc" }, { status: "asc" }, { reason: "asc" }],
+      orderBy: [{ lastSeenAt: "desc" }, { bucketAt: "desc" }, { id: "desc" }],
       select: {
+        id: true,
         bucketAt: true,
         status: true,
         reason: true,
@@ -142,6 +192,22 @@ export async function getProductAnalyticsCollectionSignals(now = new Date()) {
       orderBy: { lastAggregatedAt: "desc" },
       select: { lastAggregatedAt: true },
     }),
+    prisma.productAnalyticsCoverageIncident.findMany({
+      where: {
+        scope: PRODUCT_ANALYTICS_EVENT_SCOPE,
+        status: "open",
+        affectsCoverage: true,
+      },
+      orderBy: [{ startedAt: "asc" }, { id: "asc" }],
+      select: {
+        id: true,
+        reason: true,
+        startedAt: true,
+        startUpperBoundAt: true,
+        startPrecision: true,
+        certainty: true,
+      },
+    }),
   ]);
 
   const totals: Record<string, number> = {};
@@ -149,48 +215,36 @@ export async function getProductAnalyticsCollectionSignals(now = new Date()) {
     totals[row.status] = (totals[row.status] ?? 0) + row.count;
   }
 
-  const ingestionEnabled = productAnalyticsIngestionEnabled();
   const acceptedSignals = stats
     .filter((row) => row.status === "accepted")
     .map((row) => row.lastSeenAt);
   const errorSignals = stats
     .filter((row) => row.status === "error")
-    .map((row) => row.bucketAt);
-  const disabledSignals = stats
-    .filter((row) => row.status === "ignored" && row.reason === "feature_disabled")
-    .map((row) => row.bucketAt);
+    .map((row) => row.lastSeenAt);
 
   const latestAcceptedAt = latestDate(acceptedSignals);
-  const unrecoveredErrors = errorSignals.filter(
-    (value) => !latestAcceptedAt || value.getTime() > latestAcceptedAt.getTime(),
-  );
-
-  const health = classifyProductAnalyticsCollectionHealth(totals, { ingestionEnabled });
-
-  let coverageGapStartedAt: Date | null = null;
-  if (!ingestionEnabled) {
-    coverageGapStartedAt =
-      earliestDate(disabledSignals) ??
-      lastEvent?.receivedAt ??
-      now;
-  } else if (unrecoveredErrors.length > 0) {
-    coverageGapStartedAt = earliestDate(unrecoveredErrors);
-  } else if (health.state === "unknown" && lastEvent?.receivedAt) {
-    // Without an accepted collection signal in the health window we cannot
-    // prove continuity after the last stored event. Prefer an explicit
-    // incomplete gap over fabricating zero traffic.
-    coverageGapStartedAt = lastEvent.receivedAt;
-  }
+  const latestErrorAt = latestDate(errorSignals);
+  const currentHealth = classifyProductAnalyticsCollectionHealth(totals, {
+    ingestionEnabled,
+    latestAcceptedAt,
+    latestErrorAt,
+  });
 
   return {
     window: { from: since.toISOString(), to: now.toISOString() },
     totals,
     ingestionEnabled,
-    health,
-    coverageGapStartedAt: coverageGapStartedAt?.toISOString() ?? null,
+    health: currentHealth,
+    coverageGapStartedAt: openIncidents[0]?.startedAt.toISOString() ?? null,
     lastAcceptedSignalAt: latestAcceptedAt?.toISOString() ?? null,
+    lastErrorSignalAt: latestErrorAt?.toISOString() ?? null,
     lastEventReceivedAt: lastEvent?.receivedAt.toISOString() ?? null,
     lastAggregatedAt: lastAggregate?.lastAggregatedAt.toISOString() ?? null,
+    openIncidents: openIncidents.map((incident) => ({
+      ...incident,
+      startedAt: incident.startedAt.toISOString(),
+      startUpperBoundAt: incident.startUpperBoundAt?.toISOString() ?? null,
+    })),
     buckets: stats.map((row) => ({
       ...row,
       bucketAt: row.bucketAt.toISOString(),

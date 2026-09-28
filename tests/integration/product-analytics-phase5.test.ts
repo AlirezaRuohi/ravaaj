@@ -294,3 +294,220 @@ test("a no-op requestId remains a receipt and cannot reactivate follow after a n
     1,
   );
 });
+
+
+test("coverage incident persistence keeps a later same-bucket error open", { skip: !enabled }, async () => {
+  const { applyProductAnalyticsCoverageSignal } = await import("@/lib/product-analytics/coverage");
+  const key = `phase5-${suffix}-same-bucket`;
+  await prisma.productAnalyticsCoverageIncident.deleteMany({
+    where: { sourceKey: { startsWith: `ingestion-stat:${key}` } },
+  });
+
+  await prisma.$transaction((tx) =>
+    applyProductAnalyticsCoverageSignal(tx, {
+      statId: `${key}-accepted`,
+      status: "accepted",
+      reason: "none",
+      bucketAt: new Date("2026-09-28T10:00:00.000Z"),
+      signalAt: new Date("2026-09-28T10:01:00.000Z"),
+    }),
+  );
+  await prisma.$transaction((tx) =>
+    applyProductAnalyticsCoverageSignal(tx, {
+      statId: `${key}-error`,
+      status: "error",
+      reason: "database_write_failed",
+      bucketAt: new Date("2026-09-28T10:00:00.000Z"),
+      signalAt: new Date("2026-09-28T10:04:00.000Z"),
+    }),
+  );
+
+  const incident = await prisma.productAnalyticsCoverageIncident.findUnique({
+    where: { sourceKey: `ingestion-stat:${key}-error` },
+  });
+  assert.equal(incident?.status, "open");
+  assert.equal(incident?.startedAt.toISOString(), "2026-09-28T10:00:00.000Z");
+  assert.equal(incident?.startUpperBoundAt?.toISOString(), "2026-09-28T10:04:00.000Z");
+  assert.equal(incident?.startPrecision, "bucket_5m");
+
+  await prisma.productAnalyticsCoverageIncident.deleteMany({
+    where: { sourceKey: { startsWith: `ingestion-stat:${key}` } },
+  });
+});
+
+test("recovery closes an incident but preserves the historical gap", { skip: !enabled }, async () => {
+  const { applyProductAnalyticsCoverageSignal } = await import("@/lib/product-analytics/coverage");
+  const key = `phase5-${suffix}-recovery`;
+
+  await prisma.$transaction((tx) =>
+    applyProductAnalyticsCoverageSignal(tx, {
+      statId: `${key}-error`,
+      status: "error",
+      reason: "database_write_failed",
+      bucketAt: new Date("2026-09-28T11:00:00.000Z"),
+      signalAt: new Date("2026-09-28T11:03:00.000Z"),
+    }),
+  );
+  await prisma.$transaction((tx) =>
+    applyProductAnalyticsCoverageSignal(tx, {
+      statId: `${key}-accepted`,
+      status: "accepted",
+      reason: "none",
+      bucketAt: new Date("2026-09-28T11:10:00.000Z"),
+      signalAt: new Date("2026-09-28T11:11:00.000Z"),
+    }),
+  );
+
+  const incident = await prisma.productAnalyticsCoverageIncident.findUnique({
+    where: { sourceKey: `ingestion-stat:${key}-error` },
+  });
+  assert.equal(incident?.status, "closed");
+  assert.equal(incident?.endedAt?.toISOString(), "2026-09-28T11:11:00.000Z");
+  assert.equal(incident?.affectsCoverage, true);
+
+  await prisma.productAnalyticsCoverageIncident.deleteMany({
+    where: { sourceKey: { startsWith: `ingestion-stat:${key}` } },
+  });
+});
+
+test("separate outages remain separate and repeated concurrent signals are idempotent", { skip: !enabled }, async () => {
+  const { applyProductAnalyticsCoverageSignal } = await import("@/lib/product-analytics/coverage");
+  const key = `phase5-${suffix}-episodes`;
+  const signal = (statId: string, status: string, at: string) =>
+    prisma.$transaction((tx) =>
+      applyProductAnalyticsCoverageSignal(tx, {
+        statId,
+        status,
+        reason: status === "error" ? "database_write_failed" : "none",
+        bucketAt: new Date(at.replace(/:\d{2}\.000Z$/, ":00.000Z")),
+        signalAt: new Date(at),
+      }),
+    );
+
+  await Promise.all([
+    signal(`${key}-error-1`, "error", "2026-09-28T12:04:00.000Z"),
+    signal(`${key}-error-1`, "error", "2026-09-28T12:04:00.000Z"),
+  ]);
+  await signal(`${key}-ok-1`, "accepted", "2026-09-28T12:10:00.000Z");
+  await signal(`${key}-error-2`, "error", "2026-09-28T13:04:00.000Z");
+
+  const rows = await prisma.productAnalyticsCoverageIncident.findMany({
+    where: { sourceKey: { startsWith: `ingestion-stat:${key}` } },
+    orderBy: { startedAt: "asc" },
+  });
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0]?.status, "closed");
+  assert.equal(rows[1]?.status, "open");
+
+  await signal(`${key}-ok-2`, "accepted", "2026-09-28T13:10:00.000Z");
+  await prisma.productAnalyticsCoverageIncident.deleteMany({
+    where: { sourceKey: { startsWith: `ingestion-stat:${key}` } },
+  });
+});
+
+test("disabled collection is persisted as a historical interval and closed on accepted recovery", { skip: !enabled }, async () => {
+  const { applyProductAnalyticsCoverageSignal } = await import("@/lib/product-analytics/coverage");
+  const key = `phase5-${suffix}-disabled`;
+
+  await prisma.$transaction((tx) =>
+    applyProductAnalyticsCoverageSignal(tx, {
+      statId: `${key}-disabled`,
+      status: "ignored",
+      reason: "feature_disabled",
+      bucketAt: new Date("2026-09-28T14:00:00.000Z"),
+      signalAt: new Date("2026-09-28T14:02:00.000Z"),
+    }),
+  );
+  await prisma.$transaction((tx) =>
+    applyProductAnalyticsCoverageSignal(tx, {
+      statId: `${key}-ok`,
+      status: "accepted",
+      reason: "none",
+      bucketAt: new Date("2026-09-28T14:10:00.000Z"),
+      signalAt: new Date("2026-09-28T14:11:00.000Z"),
+    }),
+  );
+
+  const incident = await prisma.productAnalyticsCoverageIncident.findUnique({
+    where: { sourceKey: `ingestion-stat:${key}-disabled` },
+  });
+  assert.equal(incident?.reason, "ingestion_disabled");
+  assert.equal(incident?.status, "closed");
+  assert.equal(incident?.endedAt?.toISOString(), "2026-09-28T14:11:00.000Z");
+
+  await prisma.productAnalyticsCoverageIncident.deleteMany({
+    where: { sourceKey: { startsWith: `ingestion-stat:${key}` } },
+  });
+});
+
+test("admin summary reports follow net/current state, excludes unchanged receipts, and separates share outcomes", { skip: !enabled }, async () => {
+  const product = await fixture();
+  const { setEntityInteractionState } = await import("@/lib/data/interactions");
+  const { getProductAnalyticsSummary } = await import("@/lib/product-analytics/reports");
+
+  await prisma.entityInteraction.deleteMany({
+    where: { productId: product.id, userId, type: "follow" },
+  });
+  await prisma.productInteractionEvent.deleteMany({
+    where: { productId: product.id, userId, interactionType: "follow" },
+  });
+  await prisma.productAnalyticsEvent.deleteMany({
+    where: { productId: product.id },
+  });
+
+  await setEntityInteractionState(userId, "product", productSlug, "follow", true, randomUUID());
+  await setEntityInteractionState(userId, "product", productSlug, "follow", false, randomUUID());
+  await setEntityInteractionState(userId, "product", productSlug, "follow", true, randomUUID());
+  await setEntityInteractionState(userId, "product", productSlug, "follow", true, randomUUID());
+
+  const now = new Date();
+  const eventBase = {
+    schemaVersion: 1,
+    productId: product.id,
+    actorUserId: userId,
+    anonymousId: `anon-${suffix}`,
+    sessionId: `session-${suffix}`,
+    occurredAt: now,
+    receivedAt: now,
+    qualityStatus: "accepted",
+  };
+  await prisma.productAnalyticsEvent.createMany({
+    data: [
+      { ...eventBase, eventId: randomUUID(), eventType: "intent_share_product" },
+      { ...eventBase, eventId: randomUUID(), eventType: "success_copy_share_product" },
+      { ...eventBase, eventId: randomUUID(), eventType: "intent_share_product" },
+    ],
+  });
+
+  const previousFlag = process.env.PRODUCT_ANALYTICS_INGESTION_ENABLED;
+  process.env.PRODUCT_ANALYTICS_INGESTION_ENABLED = "true";
+  try {
+    const range = {
+      from: new Date(now.getTime() - 24 * 60 * 60 * 1000),
+      to: new Date(now.getTime() + 24 * 60 * 60 * 1000),
+      previousFrom: new Date(now.getTime() - 3 * 24 * 60 * 60 * 1000),
+      previousTo: new Date(now.getTime() - 24 * 60 * 60 * 1000),
+      timezone: "Asia/Tehran" as const,
+    };
+    const report = await getProductAnalyticsSummary(product.id, range);
+    assert.ok(report);
+    assert.deepEqual(report.summary.interactions.follow, {
+      adds: 2,
+      removes: 1,
+      uniqueAddUsers: 1,
+      uniqueRemoveUsers: 1,
+      net: 1,
+      activeCurrent: 1,
+    });
+    assert.equal(report.summary.shares.intents, 2);
+    assert.equal(report.summary.shares.copySuccess, 1);
+    assert.equal(report.summary.shares.nativeSuccess, 0);
+    assert.equal(report.summary.shares.successful, 1);
+  } finally {
+    if (previousFlag === undefined) {
+      delete process.env.PRODUCT_ANALYTICS_INGESTION_ENABLED;
+    } else {
+      process.env.PRODUCT_ANALYTICS_INGESTION_ENABLED = previousFlag;
+    }
+  }
+});
