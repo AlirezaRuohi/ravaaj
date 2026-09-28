@@ -238,3 +238,59 @@ test("product slug changes keep active interaction and history bound to stable p
     await prisma.product.update({ where: { id: product.id }, data: { slug: productSlug } });
   }
 });
+
+
+test("a no-op requestId remains a receipt and cannot reactivate follow after a newer unfollow", { skip: !enabled }, async () => {
+  const product = await fixture();
+  const { setEntityInteractionState } = await import("@/lib/data/interactions");
+
+  await prisma.entityInteraction.deleteMany({
+    where: { productId: product.id, userId, type: "follow" },
+  });
+  await prisma.productInteractionEvent.deleteMany({
+    where: { productId: product.id, userId, interactionType: "follow" },
+  });
+
+  await setEntityInteractionState(userId, "product", productSlug, "follow", true, randomUUID());
+  const staleNoopRequestId = randomUUID();
+  const noop = await setEntityInteractionState(
+    userId,
+    "product",
+    productSlug,
+    "follow",
+    true,
+    staleNoopRequestId,
+  );
+  assert.equal(noop.active, true);
+
+  const receipt = await prisma.productInteractionEvent.findUnique({
+    where: { requestId: staleNoopRequestId },
+    select: { transition: true },
+  });
+  assert.equal(receipt?.transition, "unchanged");
+
+  await setEntityInteractionState(userId, "product", productSlug, "follow", false, randomUUID());
+  const retried = await setEntityInteractionState(
+    userId,
+    "product",
+    productSlug,
+    "follow",
+    true,
+    staleNoopRequestId,
+  );
+
+  assert.equal(retried.duplicate, true);
+  assert.equal(retried.active, false);
+  assert.equal(
+    await prisma.entityInteraction.count({
+      where: { productId: product.id, userId, type: "follow" },
+    }),
+    0,
+  );
+  assert.equal(
+    await prisma.productInteractionEvent.count({
+      where: { requestId: staleNoopRequestId },
+    }),
+    1,
+  );
+});

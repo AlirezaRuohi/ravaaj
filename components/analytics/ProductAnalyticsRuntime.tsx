@@ -32,6 +32,10 @@ function explicitPlacement(anchor: HTMLAnchorElement): DiscoveryPlacement | null
 
 export default function ProductAnalyticsRuntime() {
   useEffect(() => {
+    // Create acquisition/session context on the first site entry, before any
+    // product interaction can happen. This preserves UTM/referrer attribution
+    // across routes such as blog -> products -> product detail.
+    ensureAnalyticsSession();
     const captureProductDiscovery = (event: PointerEvent) => {
       const target = event.target;
       if (!(target instanceof Element)) return;

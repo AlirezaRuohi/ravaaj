@@ -133,6 +133,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       where: {
         productId: id,
         interactionType: { in: historyTypes },
+        transition: { not: "unchanged" },
         occurredAt: { gte: range.from, lt: range.to },
       },
       orderBy: [{ occurredAt: "desc" }, { id: "desc" }],
@@ -153,6 +154,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       where: {
         productId: id,
         interactionType: { in: historyTypes },
+        transition: { not: "unchanged" },
         occurredAt: { gte: range.from, lt: range.to },
       },
     }),

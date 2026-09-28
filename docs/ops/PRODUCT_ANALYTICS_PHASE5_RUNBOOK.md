@@ -91,13 +91,14 @@ yarn product-analytics:phase5:benchmark > phase5-product-analytics-benchmark.jso
 
 The benchmark records:
 - fixture counts;
-- first measured run;
-- repeated-run p50/p95/max;
-- EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON);
-- deep list page;
-- 90-day product series;
-- sources;
-- audience history.
+- authenticated real-admin-API warmup timings;
+- repeated-run p50/p95/max for the actual HTTP endpoints;
+- deep list page (page 200 at pageSize 50);
+- 90-day product detail report;
+- sources endpoint;
+- audience-history endpoint.
+
+The acceptance benchmark no longer uses simplified SQL stand-ins. Set `PRODUCT_ANALYTICS_BENCHMARK_BASE_URL` to the isolated staging app and `PRODUCT_ANALYTICS_BENCHMARK_COOKIE` to a staging admin session cookie. The script refuses `rawag.ir`, `www.rawag.ir`, and `mah.rawag.ir`.
 
 Default budgets:
 - list p95 <= 500ms;
