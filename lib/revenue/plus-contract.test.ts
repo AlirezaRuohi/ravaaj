@@ -1,0 +1,84 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { BillingCycle } from "@prisma/client";
+import {
+  addBillingPeriod,
+  getPlanLimits,
+  getRawagRevenueConfig,
+  isPeriodEffective,
+  isRawagPlusSaleAllowed,
+} from "./plus-contract";
+
+test("plan limits keep the launch defaults in one typed contract", () => {
+  assert.equal(getPlanLimits("free").analyticsHistoryDays, 30);
+  assert.equal(getPlanLimits("pro").analyticsHistoryDays, 365);
+  assert.equal(getPlanLimits("free").workspaceStorageBytes, 500 * 1024 * 1024);
+  assert.equal(getPlanLimits("pro").workspaceStorageBytes, 2 * 1024 * 1024 * 1024);
+});
+
+test("commercial plus sales are disabled until explicitly enabled and monthly-only", () => {
+  assert.equal(isRawagPlusSaleAllowed({
+    planKey: "pro",
+    billingCycle: BillingCycle.monthly,
+    env: {},
+  }), false);
+
+  assert.equal(isRawagPlusSaleAllowed({
+    planKey: "pro",
+    billingCycle: BillingCycle.yearly,
+    env: { RAWAG_PLUS_SALES_ENABLED: "true" },
+  }), false);
+
+  assert.equal(isRawagPlusSaleAllowed({
+    planKey: "pro",
+    billingCycle: BillingCycle.monthly,
+    env: { RAWAG_PLUS_SALES_ENABLED: "true" },
+  }), true);
+});
+
+test("gift campaign cannot become active with missing or invalid dates", () => {
+  const invalid = getRawagRevenueConfig({
+    RAWAG_PLUS_GIFT_ENABLED: "true",
+    RAWAG_PLUS_GIFT_CAMPAIGN_KEY: "launch",
+    RAWAG_PLUS_GIFT_CAMPAIGN_START: "not-a-date",
+    RAWAG_PLUS_GIFT_CAMPAIGN_END: "2026-12-01T00:00:00Z",
+  });
+  assert.equal(invalid.giftCampaign.enabled, false);
+  assert.equal(invalid.giftCampaign.valid, false);
+
+  const valid = getRawagRevenueConfig({
+    RAWAG_PLUS_GIFT_ENABLED: "true",
+    RAWAG_PLUS_GIFT_CAMPAIGN_KEY: "launch",
+    RAWAG_PLUS_GIFT_CAMPAIGN_START: "2026-10-01T00:00:00Z",
+    RAWAG_PLUS_GIFT_CAMPAIGN_END: "2026-12-30T00:00:00Z",
+  });
+  assert.equal(valid.giftCampaign.enabled, true);
+  assert.equal(valid.giftCampaign.giftDays, 30);
+});
+
+test("effective period requires start <= now < end", () => {
+  const now = new Date("2026-09-30T12:00:00Z");
+  assert.equal(isPeriodEffective({
+    currentPeriodStart: new Date("2026-09-01T00:00:00Z"),
+    currentPeriodEnd: new Date("2026-10-01T00:00:00Z"),
+  }, now), true);
+  assert.equal(isPeriodEffective({
+    currentPeriodStart: new Date("2026-10-01T00:00:00Z"),
+    currentPeriodEnd: new Date("2026-11-01T00:00:00Z"),
+  }, now), false);
+});
+
+test("monthly billing clamps end-of-month instead of rolling into the following month", () => {
+  assert.equal(
+    addBillingPeriod(new Date("2027-01-31T10:20:30.000Z"), BillingCycle.monthly).toISOString(),
+    "2027-02-28T10:20:30.000Z",
+  );
+  assert.equal(
+    addBillingPeriod(new Date("2028-01-31T10:20:30.000Z"), BillingCycle.monthly).toISOString(),
+    "2028-02-29T10:20:30.000Z",
+  );
+  assert.equal(
+    addBillingPeriod(new Date("2028-02-29T10:20:30.000Z"), BillingCycle.yearly).toISOString(),
+    "2029-02-28T10:20:30.000Z",
+  );
+});
