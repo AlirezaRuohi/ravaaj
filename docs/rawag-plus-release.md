@@ -68,3 +68,17 @@ rollback این مرحله با خاموش‌کردن flag فروش و بازگ�
 - Coverage، شروع دادهٔ قابل اتکا و lag تجمیع در UI نمایش داده می‌شوند.
 - خروجی CSV فقط برای data_export + advanced_analytics فعال است و فقط دادهٔ تجمیعی بدون PII صادر می‌کند.
 - منابع ورودی با first valid product-view per session محاسبه می‌شوند.
+
+
+## فاز ۳ — ابزارهای رشد
+
+وضعیت: پیاده‌سازی‌شده.
+
+- Feedback Form: فعال‌سازی اتمیک بر اساس quota پلن، پاسخ عمومی rate-limited و نمایش پاسخ‌های اخیر برای مدیر محصول.
+- Performance Alerts: بازدید معتبر، کلیک خروجی و نشست با آستانه >= / <=، بازه‌های ۱/۷/۳۰ روز و cooldown قابل تنظیم.
+- Daily maintenance پیشنهادهای منقضی را expire و هشدارهای فعال را ارزیابی می‌کند.
+- اعلان هشدار به اعضای owner/admin/content Workspace ارسال می‌شود و dedupe/cooldown دارد.
+- Special Offers: Free تا ۱ پیشنهاد فعال و Plus تا ۵ پیشنهاد فعال برای هر محصول؛ بازه زمانی و CTA امن HTTP(S).
+- همهٔ create/update/archiveها audit event ثبت می‌کنند و activation quota زیر advisory lock + Serializable transaction enforce می‌شود.
+- downgrade هیچ فرم، هشدار، پاسخ یا پیشنهاد قبلی را حذف نمی‌کند؛ فقط activation جدیدِ بالاتر از سقف را می‌بندد.
+- Preview بدون migration جدید با graceful fallback صفحه عمومی محصول را نمی‌شکند؛ Production migration در release pipeline اجرا می‌شود.

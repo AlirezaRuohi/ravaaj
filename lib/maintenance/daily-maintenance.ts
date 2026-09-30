@@ -8,6 +8,7 @@ import { runCampaignLifecycle } from "@/lib/data/campaign-lifecycle";
 import { runLaunchReminderDelivery } from "@/lib/data/launch-reminder-delivery";
 import { runNewsletterCampaignDelivery } from "@/lib/data/newsletter-delivery";
 import { runWeeklyUserDigest } from "@/lib/data/weekly-user-digest";
+import { runGrowthToolsMaintenance } from "@/lib/revenue/performance-alerts";
 import { releaseExpiredWalletReservations } from "@/lib/wallet/service";
 import {
   claimNextBackgroundJob,
@@ -57,6 +58,7 @@ const JOBS = [
   { type: "maintenance.incoming-media-sweep", name: "incomingMediaSweep", priority: 110, budgetMs: 6_000 },
   { type: "maintenance.product-schedules", name: "productSchedules", priority: 105, budgetMs: 8_000 },
   { type: "maintenance.product-analytics-aggregation", name: "productAnalyticsAggregation", priority: 103, budgetMs: 8_000 },
+  { type: "maintenance.growth-tools", name: "growthTools", priority: 102, budgetMs: 8_000 },
   { type: "maintenance.approval-expiry", name: "approvalExpiry", priority: 100, budgetMs: 4_000 },
   { type: "maintenance.wallet-reservations", name: "walletReservations", priority: 95, budgetMs: 4_000 },
   { type: "maintenance.campaign-lifecycle", name: "campaignLifecycle", priority: 90, budgetMs: 14_000 },
@@ -223,6 +225,11 @@ async function executeDailyJob(input: {
       await persistCheckpointCursors(lease, checkpoint);
       return result;
     }
+    case "maintenance.growth-tools":
+      return runGrowthToolsMaintenance(now, {
+        limit: boundedEnv("DAILY_CRON_GROWTH_ALERT_LIMIT", 40, 1, 100),
+        deadlineAt,
+      });
     case "maintenance.wallet-reservations":
       return releaseExpiredWalletReservations({
         now,

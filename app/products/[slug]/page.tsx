@@ -7,6 +7,8 @@ import { notFound, permanentRedirect } from "next/navigation";
 import { prisma } from "@/lib/db/prisma";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
 import ProductViewTracker from "@/components/analytics/ProductViewTracker";
+import ProductGrowthToolsPublic from "@/components/products/ProductGrowthToolsPublic";
+import { getPublicProductGrowthTools } from "@/lib/revenue/growth-tools";
 
 export const dynamic = "force-dynamic";
 
@@ -59,9 +61,10 @@ export default async function ProductPage({ params }: ProductPageProps) {
   }
 
 
-  const [counts, state] = await Promise.all([
+  const [counts, state, growthTools] = await Promise.all([
     getEntityCounts("product", slug),
     userId ? getEntityState(userId, "product", slug) : Promise.resolve(undefined),
+    getPublicProductGrowthTools(slug),
   ]);
 
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").replace(/\/$/, "");
@@ -110,6 +113,11 @@ export default async function ProductPage({ params }: ProductPageProps) {
         key={product.slug}
         product={product}
         initialInteraction={{ state, counts, loggedIn: Boolean(userId) }}
+      />
+      <ProductGrowthToolsPublic
+        productSlug={product.slug}
+        offers={growthTools.offers}
+        feedbackForm={growthTools.feedbackForm}
       />
     </>
   );

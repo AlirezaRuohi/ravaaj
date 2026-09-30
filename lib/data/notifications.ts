@@ -243,6 +243,7 @@ const NOTIF_TYPE_TO_VIEW: Record<string, string> = {
   reminder: "reminders",
   campaign: "campaign-tracking",
   product: "products",
+  performance_alert: "products",
   need: "needs",
 };
 

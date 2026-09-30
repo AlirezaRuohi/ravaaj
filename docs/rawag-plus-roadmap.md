@@ -18,7 +18,9 @@ Baseline، schema، migrationها، نقش‌ها، payment/subscription flow، 
 تاریخچهٔ تحلیل ۳۰ روز برای رایگان و تا ۳۶۵ روز دادهٔ موجود برای پلاس، maker-facing analytics، range guard، usage/coverage UX و exportهای مجاز. روز جاری ناقص از گزارش حذف می‌شود و comparison فقط داخل history همان پلن اجرا می‌شود.
 
 ## فاز ۳ — ابزارهای رشد پلاس
-فرم بازخورد فعال، هشدارهای عملکرد، پیشنهادهای ویژه و quotaهای مربوط به هرکدام با mutationهای اتمیک و audit trail.
+وضعیت: انجام‌شده.
+
+فرم بازخورد، هشدارهای عملکرد و پیشنهادهای ویژه با quotaهای پلن، mutationهای Serializable، advisory lock و audit event پیاده‌سازی شدند. پیشنهادها روی صفحه عمومی محصول نمایش داده می‌شوند، بازخوردها داخل داشبورد سازنده قابل مشاهده‌اند و هشدارها از daily-maintenance ارزیابی و به اعضای مدیریتی Workspace اعلان می‌شوند.
 
 ## فاز ۴ — تجربهٔ خرید، مدیریت و عملیات
 paywall/upsell، usage meter، billing UX، admin controls، campaign controls، observability مالی و مدیریت موارد نیازمند review.
