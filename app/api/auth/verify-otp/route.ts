@@ -11,6 +11,7 @@ import { dbCreateNotification } from "@/lib/data/notifications";
 import { findUserPasswordCredential } from "@/lib/auth/user-password-compat";
 import { claimExternalTeamMembershipsForUser } from "@/lib/workspaces/collaboration-invites";
 import { resolvePostLoginState } from "@/lib/auth/post-login-state";
+import { grantEligibleSignupPlusGift } from "@/lib/revenue/plus-gift";
 
 export async function POST(request: Request) {
   try {
@@ -66,6 +67,13 @@ export async function POST(request: Request) {
     // to their newly verified Ravaj identity without changing public-profile privacy.
     await claimExternalTeamMembershipsForUser(user.id).catch((error) => {
       console.error("External collaborator claim failed", { userId: user.id, error: error instanceof Error ? error.message : String(error) });
+    });
+
+    await grantEligibleSignupPlusGift(user.id).catch((error) => {
+      console.error("Rawag Plus signup gift grant failed", {
+        userId: user.id,
+        error: error instanceof Error ? error.message : String(error),
+      });
     });
 
     const credential = await findUserPasswordCredential(user.id);
