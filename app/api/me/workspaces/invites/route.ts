@@ -6,6 +6,7 @@ import { getSessionUserId } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
 import { isSameOriginMutation } from "@/lib/http/same-origin";
 import { setActiveWorkspaceCookie } from "@/lib/workspaces/context";
+import { assertReservedWorkspaceMemberCapacity, WorkspaceQuotaExceededError } from "@/lib/revenue/quotas";
 
 export const dynamic = "force-dynamic";
 
@@ -30,24 +31,40 @@ export async function POST(request: Request) {
     }
 
     const now = new Date();
-    const accepted = await prisma.$transaction(async (tx) => {
-      const claimed = await tx.workspaceInvite.updateMany({
-        where: { id: invite.id, status: "pending", expiresAt: { gt: now } },
-        data: { status: "accepted", acceptedAt: now },
-      });
-      if (claimed.count !== 1) return false;
+    let accepted = false;
+    try {
+      accepted = await prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`rawag-workspace-members:${invite.workspaceId}`}))`;
+        await assertReservedWorkspaceMemberCapacity(tx, invite.workspaceId, now);
 
-      const existing = await tx.workspaceMember.findUnique({
-        where: { workspaceId_userId: { workspaceId: invite.workspaceId, userId } },
-      });
-      if (!existing) {
-        await tx.workspaceMember.create({ data: { workspaceId: invite.workspaceId, userId, role: invite.role } });
-      } else if (existing.status !== "active" && existing.role !== WorkspaceMemberRole.owner) {
-        await tx.workspaceMember.update({ where: { id: existing.id }, data: { role: invite.role, status: "active" } });
+        const claimed = await tx.workspaceInvite.updateMany({
+          where: { id: invite.id, status: "pending", expiresAt: { gt: now } },
+          data: { status: "accepted", acceptedAt: now },
+        });
+        if (claimed.count !== 1) return false;
+
+        const existing = await tx.workspaceMember.findUnique({
+          where: { workspaceId_userId: { workspaceId: invite.workspaceId, userId } },
+        });
+        if (!existing) {
+          await tx.workspaceMember.create({ data: { workspaceId: invite.workspaceId, userId, role: invite.role } });
+        } else if (existing.status !== "active" && existing.role !== WorkspaceMemberRole.owner) {
+          await tx.workspaceMember.update({ where: { id: existing.id }, data: { role: invite.role, status: "active" } });
+        }
+        // An already-active role is never silently changed by accepting another invite.
+        return true;
+      }, { isolationLevel: "Serializable" });
+    } catch (error) {
+      if (error instanceof WorkspaceQuotaExceededError) {
+        return NextResponse.json({
+          message: error.message,
+          code: error.code,
+          limit: error.limit,
+          used: error.used,
+        }, { status: 409 });
       }
-      // An already-active role is never silently changed by accepting another invite.
-      return true;
-    });
+      throw error;
+    }
     if (!accepted) return NextResponse.json({ message: "این دعوت قبلاً استفاده شده است." }, { status: 409 });
 
     await setActiveWorkspaceCookie(invite.workspaceId);
