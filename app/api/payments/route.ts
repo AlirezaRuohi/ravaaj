@@ -764,6 +764,7 @@ export async function POST(request: Request) {
             billingCycle: subscriptionTarget.billingCycle,
             currentPeriodStart: periodStart,
             currentPeriodEnd: periodEnd,
+            accessSource: "paid",
             metadata: {
               purchasedByUserId: userId,
               paymentId: created.id,
