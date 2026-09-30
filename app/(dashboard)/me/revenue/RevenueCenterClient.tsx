@@ -26,8 +26,8 @@ type PromotionProduct = { id: string; slug: string; title: string; status: strin
 type PromotionOrder = { id: string; price: number; status: string; product: { slug: string; title: string }; package: { title: string; placement: string; durationDays: number } };
 type PromotionsResponse = { ok: true; canPurchase: boolean; pricingConfigured: boolean; packages: PromotionPackage[]; products: PromotionProduct[]; orders: PromotionOrder[] };
 type PlanRow = { id: string; key: string; name: string; description?: string | null; monthlyPrice: number; yearlyPrice: number; active: boolean; entitlements: unknown };
-type SubscriptionRow = { id: string; status: string; billingCycle: "monthly" | "yearly"; currentPeriodStart: string; currentPeriodEnd: string; cancelAtPeriodEnd: boolean; plan: PlanRow };
-type SubscriptionsResponse = { ok: true; canPurchase: boolean; pricingConfigured: boolean; plans: PlanRow[]; current: SubscriptionRow | null };
+type SubscriptionRow = { id: string; status: string; accessSource: string; billingCycle: "monthly" | "yearly"; currentPeriodStart: string; currentPeriodEnd: string; cancelAtPeriodEnd: boolean; plan: PlanRow };
+type SubscriptionsResponse = { ok: true; canPurchase: boolean; pricingConfigured: boolean; salesEnabled: boolean; plans: PlanRow[]; current: SubscriptionRow | null; upcoming: SubscriptionRow | null };
 type InsightProduct = { id: string; slug: string; title: string; description?: string | null; price: number; status: string };
 type InsightPurchase = { id: string; insightProductId: string; accessExpiresAt?: string | null; insightProduct: InsightProduct };
 type InsightsResponse = { ok: true; eligible: boolean; canPurchase: boolean; products: InsightProduct[]; purchases: InsightPurchase[] };
@@ -154,8 +154,8 @@ export default function RevenueCenterClient() {
   const tabs: Array<{ id: View; label: string; icon: typeof Rocket }> = [
     { id: "overview", label: "نمای کلی", icon: BarChart3 },
     { id: "promotions", label: "افزایش دیده‌شدن", icon: Rocket },
-    { id: "pro", label: "Ravaj Pro", icon: Sparkles },
-    { id: "insights", label: "بینش بازار", icon: BriefcaseBusiness },
+    { id: "pro", label: "رواج پلاس", icon: Sparkles },
+    ...(insights?.purchases?.length ? [{ id: "insights" as const, label: "گزارش‌های قبلی", icon: BriefcaseBusiness }] : []),
   ];
 
   return (
@@ -165,7 +165,7 @@ export default function RevenueCenterClient() {
           <div>
             <Link href="/me" className="inline-flex items-center gap-1 text-xs font-black text-violet-700 no-underline"><ArrowRight className="h-4 w-4" /> داشبورد</Link>
             <h1 className="mt-2 text-2xl font-black text-slate-950 sm:text-3xl">رشد و درآمد</h1>
-            <p className="mt-1 text-sm font-bold text-slate-500">Promotion، اشتراک حرفه‌ای، بینش بازار و وضعیت مالی حساب فعال.</p>
+            <p className="mt-1 text-sm font-bold text-slate-500">خدمات رشد، رواج پلاس و وضعیت مالی فضای کاری فعال.</p>
           </div>
           <WorkspaceSwitcher compact />
         </header>
@@ -192,7 +192,7 @@ export default function RevenueCenterClient() {
               <Metric label="بازپرداخت" value={money(metrics?.refundedAmount)} />
               <Metric label="هزینه Promotion" value={money(metrics?.promotionSpend)} />
               <Metric label="هزینه اشتراک" value={money(metrics?.subscriptionSpend)} />
-              <Metric label="خرید بینش بازار" value={money(metrics?.b2bSpend)} />
+              <Metric label="خریدهای قبلی بینش بازار" value={money(metrics?.b2bSpend)} />
               <Metric label="سفارش Promotion" value={Number(metrics?.promotionOrders ?? 0).toLocaleString("fa-IR")} />
             </div>
             <div className="rounded-[28px] border border-emerald-100 bg-emerald-50/60 p-5 text-sm font-bold leading-7 text-emerald-900"><strong className="font-black">شفافیت مالی:</strong> مبلغ جذب‌شده همراهی (GMV) درآمد رواج نیست. درآمد رواج فقط از کارمزد موفقیت و خرید خدمات رشد محاسبه می‌شود.</div>
@@ -220,36 +220,129 @@ export default function RevenueCenterClient() {
           <section className="mt-5 space-y-4">
             {subscriptions?.current ? (
               <div className="rounded-[28px] border border-emerald-100 bg-emerald-50/60 p-5">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div><p className="text-xs font-black text-emerald-700">اشتراک فعال</p><h2 className="mt-1 text-lg font-black text-slate-950">{subscriptions.current.plan.name}</h2><p className="mt-1 text-xs font-bold text-slate-500">اعتبار تا {faDate(subscriptions.current.currentPeriodEnd)} · {subscriptions.current.billingCycle === "yearly" ? "سالانه" : "ماهانه"}</p></div>{subscriptions.canPurchase ? <button type="button" disabled={actionBusy} onClick={() => void updateSubscription(subscriptions.current!.cancelAtPeriodEnd ? "resume" : "cancel")} className="h-10 rounded-xl border border-emerald-200 bg-white px-4 text-xs font-black text-emerald-800 disabled:opacity-50">{subscriptions.current.cancelAtPeriodEnd ? "ادامه تمدید اشتراک" : "لغو در پایان دوره"}</button> : null}</div>
-                {subscriptions.current.cancelAtPeriodEnd ? <p className="mt-3 rounded-xl bg-white/80 p-3 text-xs font-black leading-6 text-amber-700">لغو برای پایان دوره ثبت شده است؛ تا تاریخ بالا دسترسی‌ها فعال می‌مانند.</p> : null}
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <p className="text-xs font-black text-emerald-700">
+                      {subscriptions.current.accessSource === "gift"
+                        ? "رواج پلاس هدیه"
+                        : subscriptions.current.accessSource === "paid"
+                          ? "رواج پلاس پرداخت‌شده"
+                          : "اشتراک فعال"}
+                    </p>
+                    <h2 className="mt-1 text-lg font-black text-slate-950">{subscriptions.current.plan.name}</h2>
+                    <p className="mt-1 text-xs font-bold text-slate-500">
+                      اعتبار تا {faDate(subscriptions.current.currentPeriodEnd)}
+                    </p>
+                  </div>
+                  {subscriptions.current.accessSource === "paid" ? (
+                    <span className="rounded-xl bg-white px-3 py-2 text-xs font-black text-slate-600">
+                      تمدید به‌صورت دستی انجام می‌شود
+                    </span>
+                  ) : null}
+                </div>
               </div>
             ) : null}
+
+            {subscriptions?.upcoming ? (
+              <div className="rounded-[24px] border border-violet-100 bg-violet-50/60 p-4">
+                <p className="text-xs font-black text-violet-800">دورهٔ خریداری‌شدهٔ بعدی</p>
+                <p className="mt-1 text-xs font-bold leading-6 text-slate-600">
+                  از {faDate(subscriptions.upcoming.currentPeriodStart)} تا {faDate(subscriptions.upcoming.currentPeriodEnd)} فعال می‌شود؛
+                  اعتبار فعلی تا آن زمان حفظ می‌شود.
+                </p>
+              </div>
+            ) : null}
+
             <div className="grid gap-4 md:grid-cols-2">
               {(subscriptions?.plans ?? []).map((plan) => {
                 const entitlements = listEntitlements(plan.entitlements);
-                return <article key={plan.id} className="rounded-[28px] border border-violet-100 bg-white p-5"><div className="flex items-center justify-between"><h2 className="text-lg font-black">{plan.name}</h2>{plan.key === "pro" ? <Sparkles className="h-5 w-5 text-violet-700" /> : null}</div><p className="mt-1 text-xs font-bold leading-6 text-slate-500">{plan.description || "ابزارهای متناسب با مرحله رشد حساب شما"}</p><div className="mt-4 space-y-2">{entitlements.slice(0, 8).map((key) => <p key={key} className="flex items-center gap-2 text-xs font-bold text-slate-600"><Check className="h-4 w-4 text-emerald-600" />{entitlementLabels[key] || key}</p>)}</div>{plan.key !== "free" ? <div className="mt-5 grid grid-cols-2 gap-2"><a aria-disabled={!plan.active || plan.monthlyPrice <= 0 || !subscriptions?.canPurchase} href={plan.active && plan.monthlyPrice > 0 && subscriptions?.canPurchase ? `/payment/gateway?purpose=subscription_payment&plan=${encodeURIComponent(plan.key)}&cycle=monthly` : undefined} className="rounded-xl border border-violet-200 px-3 py-3 text-center text-xs font-black text-violet-700 no-underline aria-disabled:pointer-events-none aria-disabled:opacity-40">ماهانه<br />{plan.monthlyPrice > 0 ? money(plan.monthlyPrice) : "تنظیم نشده"}</a><a aria-disabled={!plan.active || plan.yearlyPrice <= 0 || !subscriptions?.canPurchase} href={plan.active && plan.yearlyPrice > 0 && subscriptions?.canPurchase ? `/payment/gateway?purpose=subscription_payment&plan=${encodeURIComponent(plan.key)}&cycle=yearly` : undefined} className="rounded-xl bg-violet-700 px-3 py-3 text-center text-xs font-black text-white no-underline aria-disabled:pointer-events-none aria-disabled:opacity-40">سالانه<br />{plan.yearlyPrice > 0 ? money(plan.yearlyPrice) : "تنظیم نشده"}</a></div> : <div className="mt-5 rounded-xl bg-slate-50 p-3 text-center text-xs font-black text-slate-600">پلن پایه همه Workspaceها</div>}</article>;
+                const canBuyPlus = plan.key === "pro"
+                  && plan.active
+                  && plan.monthlyPrice > 0
+                  && Boolean(subscriptions?.canPurchase)
+                  && Boolean(subscriptions?.pricingConfigured)
+                  && Boolean(subscriptions?.salesEnabled);
+                return (
+                  <article key={plan.id} className="rounded-[28px] border border-violet-100 bg-white p-5">
+                    <div className="flex items-center justify-between">
+                      <h2 className="text-lg font-black">{plan.name}</h2>
+                      {plan.key === "pro" ? <Sparkles className="h-5 w-5 text-violet-700" /> : null}
+                    </div>
+                    <p className="mt-1 text-xs font-bold leading-6 text-slate-500">
+                      {plan.description || "امکانات متناسب با مرحله رشد فضای کاری"}
+                    </p>
+                    <div className="mt-4 space-y-2">
+                      {entitlements.slice(0, 8).map((key) => (
+                        <p key={key} className="flex items-center gap-2 text-xs font-bold text-slate-600">
+                          <Check className="h-4 w-4 text-emerald-600" />
+                          {entitlementLabels[key] || key}
+                        </p>
+                      ))}
+                    </div>
+                    {plan.key !== "free" ? (
+                      <a
+                        aria-disabled={!canBuyPlus}
+                        href={canBuyPlus ? `/payment/gateway?purpose=subscription_payment&plan=${encodeURIComponent(plan.key)}&cycle=monthly` : undefined}
+                        className="mt-5 block rounded-xl bg-violet-700 px-3 py-3 text-center text-xs font-black text-white no-underline aria-disabled:pointer-events-none aria-disabled:opacity-40"
+                      >
+                        خرید / تمدید یک‌ماهه
+                        <br />
+                        {plan.monthlyPrice > 0 ? money(plan.monthlyPrice) : "قیمت هنوز تنظیم نشده"}
+                      </a>
+                    ) : (
+                      <div className="mt-5 rounded-xl bg-slate-50 p-3 text-center text-xs font-black text-slate-600">
+                        پلن پایهٔ همهٔ فضاهای کاری
+                      </div>
+                    )}
+                  </article>
+                );
               })}
             </div>
-            {!subscriptions?.pricingConfigured ? <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs font-black leading-6 text-amber-800">پلن Free فعال است. قیمت Pro قبل از فروش باید با تصمیم تجاری واقعی تنظیم شود؛ سیستم مبلغ فرضی تولید نمی‌کند.</div> : null}
+
+            {!subscriptions?.salesEnabled ? (
+              <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs font-black leading-6 text-amber-800">
+                فروش رواج پلاس هنوز برای این محیط فعال نشده است. تا تعیین قیمت واقعی و فعال‌سازی عملیاتی، خرید جدید بسته می‌ماند.
+              </div>
+            ) : !subscriptions?.pricingConfigured ? (
+              <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs font-black leading-6 text-amber-800">
+                قیمت ماهانهٔ رواج پلاس هنوز تنظیم نشده است؛ مبلغ فرضی ثبت نمی‌شود.
+              </div>
+            ) : null}
           </section>
         ) : null}
 
         {view === "insights" ? (
           <section className="mt-5">
             <div className="rounded-[28px] border border-violet-100 bg-white p-5">
-              <div className="flex items-center gap-2"><BriefcaseBusiness className="h-5 w-5 text-violet-700" /><h2 className="font-black">بینش بازار برای کسب‌وکار</h2></div>
-              <p className="mt-1 text-xs font-bold leading-6 text-slate-500">این بخش فقط داده‌های تجمیعی و ناشناس از تقاضای بازار را عرضه می‌کند؛ اطلاعات شخصی کاربران محصول فروشی رواج نیست.</p>
-              {!insights?.eligible ? <p className="mt-4 rounded-xl bg-violet-50 p-3 text-xs font-black text-violet-800">برای دسترسی به محصولات B2B به یک Workspace شرکتی/استارتاپی سوییچ کن.</p> : (
-                <div className="mt-4 grid gap-3 md:grid-cols-2">
-                  {(insights.products ?? []).length ? insights.products.map((report) => {
-                    const bought = purchasedIds.has(report.id);
-                    return <article key={report.id} className="rounded-2xl border border-slate-100 p-4"><h3 className="font-black">{report.title}</h3><p className="mt-1 text-xs font-bold leading-6 text-slate-500">{report.description || "گزارش تجمیعی بازار رواج"}</p><div className="mt-3 flex items-center justify-between gap-2"><strong className="text-sm font-black text-violet-700">{money(report.price)}</strong>{bought ? <Link href={`/me/revenue/insights/${encodeURIComponent(report.slug)}`} className="rounded-xl bg-emerald-50 px-3 py-2 text-xs font-black text-emerald-700 no-underline">مشاهده گزارش</Link> : <a href={report.price > 0 ? `/payment/gateway?purpose=b2b_purchase&insight=${encodeURIComponent(report.slug)}` : undefined} aria-disabled={report.price <= 0 || !insights.canPurchase} className="rounded-xl bg-slate-950 px-3 py-2 text-xs font-black text-white no-underline aria-disabled:pointer-events-none aria-disabled:opacity-40">خرید گزارش</a>}</div></article>;
-                  }) : <p className="text-xs font-bold text-slate-400">هنوز گزارش تجاری منتشرشده‌ای وجود ندارد.</p>}
-                </div>
-              )}
+              <div className="flex items-center gap-2">
+                <BriefcaseBusiness className="h-5 w-5 text-violet-700" />
+                <h2 className="font-black">گزارش‌های قبلاً خریداری‌شده</h2>
+              </div>
+              <p className="mt-1 text-xs font-bold leading-6 text-slate-500">
+                فروش جدید گزارش‌های B2B در برنامهٔ فعلی رواج متوقف است. دسترسی خریدهای قبلی حفظ می‌شود.
+              </p>
+              <div className="mt-4 grid gap-3 md:grid-cols-2">
+                {(insights?.purchases ?? []).length ? insights!.purchases.map((purchase) => (
+                  <article key={purchase.id} className="rounded-2xl border border-slate-100 p-4">
+                    <h3 className="font-black">{purchase.insightProduct.title}</h3>
+                    <p className="mt-1 text-xs font-bold leading-6 text-slate-500">
+                      {purchase.insightProduct.description || "گزارش تجمیعی بازار رواج"}
+                    </p>
+                    <Link
+                      href={`/me/revenue/insights/${encodeURIComponent(purchase.insightProduct.slug)}`}
+                      className="mt-3 inline-flex rounded-xl bg-emerald-50 px-3 py-2 text-xs font-black text-emerald-700 no-underline"
+                    >
+                      مشاهده گزارش
+                    </Link>
+                  </article>
+                )) : (
+                  <p className="text-xs font-bold text-slate-400">خرید قبلی برای این فضای کاری وجود ندارد.</p>
+                )}
+              </div>
             </div>
           </section>
         ) : null}
+
       </div>
     </main>
   );
