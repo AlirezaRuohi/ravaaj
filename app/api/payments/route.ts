@@ -19,6 +19,7 @@ import { verifyWalletTopupAttemptToken } from "@/lib/payments/topup-attempt";
 import { planWalletPayment } from "@/lib/wallet/allocation";
 import { getActiveWorkspaceForUser } from "@/lib/workspaces/context";
 import { canManageWorkspaceFinance } from "@/lib/workspaces/types";
+import { addBillingPeriod, isRawagPlusSaleAllowed, RAWAG_PLAN_DISPLAY_NAMES, RAWAG_PLUS_PLAN_KEY } from "@/lib/revenue/plus-contract";
 
 export const dynamic = "force-dynamic";
 
@@ -274,26 +275,33 @@ export async function POST(request: Request) {
 
     if (isSubscriptionPayment) {
       const planKey = clean(body.planKey, 80).toLowerCase();
-      const cycle = clean(body.billingCycle, 20) === BillingCycle.yearly ? BillingCycle.yearly : BillingCycle.monthly;
+      const requestedCycle = clean(body.billingCycle, 20).toLowerCase();
+      if (planKey !== RAWAG_PLUS_PLAN_KEY) {
+        return NextResponse.json({ message: "در این دوره فقط خرید رواج پلاس ارائه می‌شود." }, { status: 409 });
+      }
+      if (requestedCycle && requestedCycle !== BillingCycle.monthly) {
+        return NextResponse.json({ message: "عرضهٔ جدید رواج پلاس فعلاً فقط ماهانه است." }, { status: 409 });
+      }
+      const cycle = BillingCycle.monthly;
+      if (!isRawagPlusSaleAllowed({ planKey, billingCycle: cycle })) {
+        return NextResponse.json({ message: "فروش رواج پلاس هنوز برای این محیط فعال نشده است." }, { status: 409 });
+      }
       const plan = await prisma.plan.findUnique({ where: { key: planKey } });
       if (!plan || !plan.active) return NextResponse.json({ message: "پلن انتخاب‌شده فعال نیست." }, { status: 404 });
-      const periodAmount = cycle === BillingCycle.yearly ? plan.yearlyPrice : plan.monthlyPrice;
+      const periodAmount = plan.monthlyPrice;
       if (periodAmount <= 0) return NextResponse.json({ message: "قیمت این پلن هنوز برای فروش تنظیم نشده است." }, { status: 409 });
-      const current = await prisma.subscription.findFirst({
-        where: { workspaceId: billingWorkspaceId, status: { in: [SubscriptionStatus.active, SubscriptionStatus.trialing] }, currentPeriodEnd: { gt: new Date() } },
-        include: { plan: { select: { key: true } } },
-        orderBy: { currentPeriodEnd: "desc" },
-      });
-      if (current?.plan.key === plan.key && current.billingCycle === cycle && !current.cancelAtPeriodEnd) {
-        return NextResponse.json({ message: "این پلن برای حساب فعال است و هنوز اعتبار دارد." }, { status: 409 });
-      }
       amount = periodAmount;
-      title = `اشتراک ${plan.name} رواج — ${cycle === BillingCycle.yearly ? "سالانه" : "ماهانه"}`;
+      title = `اشتراک ${RAWAG_PLAN_DISPLAY_NAMES.pro} — ماهانه`;
       amountLockedByTarget = true;
-      subscriptionTarget = { planId: plan.id, planKey: plan.key, planName: plan.name, billingCycle: cycle, periodAmount };
+      subscriptionTarget = { planId: plan.id, planKey: plan.key, planName: RAWAG_PLAN_DISPLAY_NAMES.pro, billingCycle: cycle, periodAmount };
     }
 
     if (isB2BPurchase) {
+      return NextResponse.json(
+        { message: "فروش جدید گزارش‌های B2B در برنامهٔ فعلی رواج ارائه نمی‌شود." },
+        { status: 410 },
+      );
+      /*
       if (activeMembership.workspace.type !== WorkspaceType.organization) {
         return NextResponse.json({ message: "گزارش‌های B2B فقط برای حساب شرکت، استارتاپ، برند یا تیم قابل خرید هستند." }, { status: 403 });
       }
@@ -311,6 +319,7 @@ export async function POST(request: Request) {
       title = `گزارش بازار رواج — ${insight.title}`;
       amountLockedByTarget = true;
       b2bTarget = { id: insight.id, slug: insight.slug, title: insight.title, price: insight.price };
+      */
     }
   }
 
@@ -747,14 +756,25 @@ export async function POST(request: Request) {
       }
 
       if (subscriptionTarget && paymentSucceeded && billingWorkspaceId) {
-        const periodStart = new Date();
-        const periodEnd = new Date(periodStart);
-        if (subscriptionTarget.billingCycle === BillingCycle.yearly) periodEnd.setFullYear(periodEnd.getFullYear() + 1);
-        else periodEnd.setMonth(periodEnd.getMonth() + 1);
-        await tx.subscription.updateMany({
-          where: { workspaceId: billingWorkspaceId, status: { in: [SubscriptionStatus.active, SubscriptionStatus.trialing] } },
-          data: { status: SubscriptionStatus.canceled, cancelAtPeriodEnd: false },
+        // Serialize the subscription timeline per Workspace. This prevents two
+        // concurrent successful payments from choosing the same next start.
+        await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`rawag-subscription:${billingWorkspaceId}`}))`;
+
+        const now = new Date();
+        const latestUsablePeriod = await tx.subscription.findFirst({
+          where: {
+            workspaceId: billingWorkspaceId,
+            status: { in: [SubscriptionStatus.active, SubscriptionStatus.trialing] },
+            currentPeriodEnd: { gt: now },
+          },
+          select: { currentPeriodEnd: true },
+          orderBy: [{ currentPeriodEnd: "desc" }, { createdAt: "desc" }],
         });
+        const periodStart = latestUsablePeriod?.currentPeriodEnd && latestUsablePeriod.currentPeriodEnd > now
+          ? latestUsablePeriod.currentPeriodEnd
+          : now;
+        const periodEnd = addBillingPeriod(periodStart, subscriptionTarget.billingCycle);
+
         const subscription = await tx.subscription.create({
           data: {
             workspaceId: billingWorkspaceId,
@@ -763,7 +783,12 @@ export async function POST(request: Request) {
             billingCycle: subscriptionTarget.billingCycle,
             currentPeriodStart: periodStart,
             currentPeriodEnd: periodEnd,
-            metadata: { purchasedByUserId: userId, paymentId: created.id } as Prisma.InputJsonValue,
+            metadata: {
+              purchasedByUserId: userId,
+              paymentId: created.id,
+              accessSource: "paid",
+              queuedAt: now.toISOString(),
+            } as Prisma.InputJsonValue,
           },
         });
         await tx.subscriptionPayment.create({
@@ -777,7 +802,14 @@ export async function POST(request: Request) {
             entityType: "subscription",
             entityId: subscription.id,
             source: "revenue_checkout",
-            metadata: { planKey: subscriptionTarget.planKey, billingCycle: subscriptionTarget.billingCycle, amount } as Prisma.InputJsonValue,
+            metadata: {
+              planKey: subscriptionTarget.planKey,
+              billingCycle: subscriptionTarget.billingCycle,
+              amount,
+              periodStart: periodStart.toISOString(),
+              periodEnd: periodEnd.toISOString(),
+              queued: periodStart > now,
+            } as Prisma.InputJsonValue,
           },
         });
       }
