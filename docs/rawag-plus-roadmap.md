@@ -1,0 +1,28 @@
+# نقشهٔ اجرای رواج پلاس
+
+این roadmap از وضعیت واقعی کد در ۳۰ سپتامبر ۲۰۲۶ ساخته شده و برای جلوگیری از rollout بزرگ و پرریسک، به ۶ فاز (۰ تا ۵) تقسیم می‌شود.
+
+## فاز ۰ — تطبیق و قرارداد
+وضعیت: انجام‌شده.
+
+Baseline، schema، migrationها، نقش‌ها، payment/subscription flow، قرارداد Free/Plus، policy فروش و rollback بررسی و تثبیت شدند.
+
+## فاز ۱ — هستهٔ پلاس و quotaهای پایه
+وضعیت: در حال بسته‌شدن.
+
+اشتراک، هدیه، timeline خرید، منشأ access، فروش ماهانه، سقف اعضا، گالری محصول و فضای Workspace در این فاز قرار دارند. downgrade نباید داده را حذف کند.
+
+## فاز ۲ — تحلیل سازنده و history پلن
+تاریخچهٔ تحلیل ۳۰ روز برای رایگان و تا ۳۶۵ روز دادهٔ موجود برای پلاس، maker-facing analytics، range guard، usage/coverage UX و exportهای مجاز.
+
+## فاز ۳ — ابزارهای رشد پلاس
+فرم بازخورد فعال، هشدارهای عملکرد، پیشنهادهای ویژه و quotaهای مربوط به هرکدام با mutationهای اتمیک و audit trail.
+
+## فاز ۴ — تجربهٔ خرید، مدیریت و عملیات
+paywall/upsell، usage meter، billing UX، admin controls، campaign controls، observability مالی و مدیریت موارد نیازمند review.
+
+## فاز ۵ — hardening و انتشار Production
+migration rehearsal، integration/E2E، تست concurrency و downgrade، security review، backup/rollback drill، rollout مرحله‌ای، smoke test و سپس release نهایی.
+
+## تعریف Done
+هر فاز فقط وقتی Done است که کد، migration لازم، تست‌های regression، مستندات rollout/rollback و build سبز داشته باشد. Preview موفق به‌تنهایی جای تست دیتابیس Production را نمی‌گیرد.

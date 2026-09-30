@@ -36,3 +36,19 @@
 - `RAWAG_PLUS_SALES_ENABLED=false` مگر بعد از تعیین قیمت معتبر و تأیید عرضه.
 
 rollback این مرحله با خاموش‌کردن flag فروش و بازگرداندن کد ممکن است و دادهٔ مالی حذف نمی‌شود.
+
+
+## فاز ۱ — هستهٔ رواج پلاس و quotaهای پایه
+
+وضعیت: پیاده‌سازی‌شده روی شاخهٔ `feat/rawag-plus-phase1-core-20260930`.
+
+- entitlement فقط برای دورهٔ واقعاً جاری محاسبه می‌شود.
+- خرید ماهانهٔ جدید اعتبار باقی‌مانده را حذف نمی‌کند و دورهٔ بعدی در timeline صف می‌شود.
+- هدیهٔ ثبت‌نام provenance مستقل، idempotency و merge-safety دارد.
+- فروش جدید سالانه و B2B در دورهٔ فعلی بسته است.
+- سقف اعضای مدیریتی Workspace در invite و accept به‌صورت تراکنشی enforce می‌شود.
+- سقف گالری محصول در create/edit و اتصال مستقیم رسانه enforce می‌شود.
+- سقف فضای Workspace روی MediaAsset با advisory lock enforce می‌شود؛ downgrade دادهٔ موجود را حذف نمی‌کند و فقط افزایش over-quota را می‌بندد.
+- API entitlement اکنون usage اعضا و storage را همراه limits برمی‌گرداند.
+
+فاز ۱ هنوز به معنی اجرای migration روی Production نیست؛ migration فقط در release production و پس از gateهای build اجرا می‌شود.

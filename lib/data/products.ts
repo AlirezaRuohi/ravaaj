@@ -15,6 +15,9 @@ import { slugify as makeSlug, decodeSlug } from "@/lib/slugify";
 import { queueContentEditRequest } from "@/lib/data/content-review";
 import { userCanManageOwnedEntity } from "@/lib/workspaces/service";
 import { ProductValidationError } from "@/lib/products/mutation-errors";
+import { getWorkspaceEntitlementState } from "@/lib/revenue/entitlements";
+import { getPlanLimits } from "@/lib/revenue/plus-contract";
+import { isQuotaIncreaseBlocked } from "@/lib/revenue/quotas";
 import {
   appendProductMutationEvent,
   findProductMutationReceipt,
@@ -758,6 +761,34 @@ const CATEGORY_TO_KIND: Record<string, ProductKind> = {
   "خدمات": "saas",
 };
 
+async function productGalleryLimitForWorkspace(workspaceId?: string | null) {
+  if (!workspaceId) return getPlanLimits("free").productGalleryImages;
+  const state = await getWorkspaceEntitlementState(workspaceId);
+  return state.limits.productGalleryImages;
+}
+
+function countProductGalleryImages(value: unknown) {
+  const urls = new Set<string>();
+  for (const item of normalizeGallery(value)) {
+    const type = textValue(item.type).toLowerCase();
+    if (type && type !== "image") continue;
+    const url = textValue(item.src) || textValue(item.url);
+    if (url) urls.add(url);
+  }
+  return urls.size;
+}
+
+function countSubmittedProductGalleryImages(input: ProductSubmission) {
+  const urls = new Set<string>();
+  const cover = textValue(input.coverImageUrl);
+  if (cover) urls.add(cover);
+  for (const raw of input.galleryUrls ?? []) {
+    const url = textValue(raw);
+    if (url) urls.add(url);
+  }
+  return urls.size;
+}
+
 export type ProductSubmission = {
   name: string;
   slug?: string;
@@ -908,6 +939,14 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
     description: textValue(input.description) || textValue(input.tagline) || "پیش‌نویس محصول",
     tags: Array.isArray(input.tags) ? input.tags : [],
   };
+  const galleryLimit = await productGalleryLimitForWorkspace(owner.workspaceId);
+  const galleryImageCount = countSubmittedProductGalleryImages(input);
+  if (isQuotaIncreaseBlocked({ current: 0, next: galleryImageCount, limit: galleryLimit })) {
+    throw new ProductValidationError(
+      `گالری محصول در پلن فعلی حداکثر ${galleryLimit.toLocaleString("fa-IR")} تصویر دارد.`,
+    );
+  }
+
   const submittedMediaUrls = [
     input.iconImageUrl,
     input.coverImageUrl,
@@ -1084,6 +1123,10 @@ export async function dbUpdateProduct(
 
   const beforeMeta = structuredClone((p.metadata ?? {}) as Record<string, unknown>);
   const meta = structuredClone(beforeMeta);
+  const galleryLimit = await productGalleryLimitForWorkspace(p.ownerWorkspaceId);
+  const currentGalleryCount = countProductGalleryImages(
+    mergeGallerySources(p.gallery, beforeMeta.gallery, p.coverImage, p.title),
+  );
   const data: Prisma.ProductUpdateInput = {};
   if (typeof fields.name === "string" && fields.name.trim()) { data.title = fields.name.trim(); meta.name = data.title; }
   if (typeof fields.tagline === "string") { data.tagline = fields.tagline.trim() || null; meta.tagline = data.tagline || ""; }
@@ -1279,6 +1322,19 @@ export async function dbUpdateProduct(
     }));
     meta.gallery = nextGallery;
     data.gallery = nextGallery as Prisma.InputJsonValue;
+  }
+
+  const nextGalleryCount = countProductGalleryImages(meta.gallery);
+  if (isQuotaIncreaseBlocked({
+    current: currentGalleryCount,
+    next: nextGalleryCount,
+    limit: galleryLimit,
+  })) {
+    return {
+      ok: false as const,
+      status: 409,
+      error: `گالری محصول در پلن فعلی حداکثر ${galleryLimit.toLocaleString("fa-IR")} تصویر دارد. تصاویر موجود حذف نمی‌شوند؛ ابتدا تعداد تصاویر را کاهش بده یا پلن را ارتقا بده.`,
+    };
   }
 
   if (fields.badges !== undefined) {
