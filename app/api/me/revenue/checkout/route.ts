@@ -4,6 +4,7 @@ import { getSessionUserId } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
 import { getActiveWorkspaceForUser, withWorkspaceSchemaFallback, workspaceSchemaPendingResponse } from "@/lib/workspaces/context";
 import { canManageWorkspaceFinance } from "@/lib/workspaces/types";
+import { isRawagPlusSaleAllowed, RAWAG_PLAN_DISPLAY_NAMES, RAWAG_PLUS_PLAN_KEY } from "@/lib/revenue/plus-contract";
 
 export const dynamic = "force-dynamic";
 
@@ -35,20 +36,29 @@ async function resolveRevenueCheckout(userId: string, search: URLSearchParams) {
 
   if (purpose === PaymentPurpose.subscription_payment) {
     const planKey = search.get("plan")?.trim().toLowerCase() ?? "";
-    const cycle = search.get("cycle") === BillingCycle.yearly ? BillingCycle.yearly : BillingCycle.monthly;
+    const requestedCycle = search.get("cycle")?.trim().toLowerCase() ?? "";
+    if (planKey !== RAWAG_PLUS_PLAN_KEY) {
+      return NextResponse.json({ ok: false, message: "در این دوره فقط خرید رواج پلاس ارائه می‌شود." }, { status: 409 });
+    }
+    if (requestedCycle && requestedCycle !== BillingCycle.monthly) {
+      return NextResponse.json({ ok: false, message: "عرضهٔ جدید رواج پلاس فعلاً فقط ماهانه است." }, { status: 409 });
+    }
+    const cycle = BillingCycle.monthly;
+    if (!isRawagPlusSaleAllowed({ planKey, billingCycle: cycle })) {
+      return NextResponse.json({ ok: false, message: "فروش رواج پلاس هنوز برای این محیط فعال نشده است." }, { status: 409 });
+    }
     const plan = await prisma.plan.findUnique({ where: { key: planKey } });
     if (!plan || !plan.active) return NextResponse.json({ ok: false, message: "پلن انتخاب‌شده فعال نیست." }, { status: 404 });
-    const amount = cycle === BillingCycle.yearly ? plan.yearlyPrice : plan.monthlyPrice;
+    const amount = plan.monthlyPrice;
     if (amount <= 0) return NextResponse.json({ ok: false, message: "قیمت این پلن هنوز تنظیم نشده است." }, { status: 409 });
-    return NextResponse.json({ ok: true, amount, title: `اشتراک ${plan.name} رواج — ${cycle === BillingCycle.yearly ? "سالانه" : "ماهانه"}`, walletAllowed: false });
+    return NextResponse.json({ ok: true, amount, title: `اشتراک ${RAWAG_PLAN_DISPLAY_NAMES.pro} — ماهانه`, walletAllowed: false });
   }
 
   if (purpose === PaymentPurpose.b2b_purchase) {
-    if (membership.workspace.type !== WorkspaceType.organization) return NextResponse.json({ ok: false, message: "این خرید فقط برای حساب کسب‌وکار در دسترس است." }, { status: 403 });
-    const slug = search.get("insight")?.trim() ?? "";
-    const insight = await prisma.b2BInsightProduct.findUnique({ where: { slug } });
-    if (!insight || insight.status !== "published" || insight.price <= 0) return NextResponse.json({ ok: false, message: "گزارش انتخاب‌شده قابل خرید نیست." }, { status: 404 });
-    return NextResponse.json({ ok: true, amount: insight.price, title: `گزارش بازار رواج — ${insight.title}`, walletAllowed: false });
+    return NextResponse.json(
+      { ok: false, message: "فروش جدید گزارش‌های B2B در برنامهٔ فعلی رواج ارائه نمی‌شود." },
+      { status: 410 },
+    );
   }
 
   return NextResponse.json({ ok: false, message: "هدف پرداخت تجاری معتبر نیست." }, { status: 400 });
