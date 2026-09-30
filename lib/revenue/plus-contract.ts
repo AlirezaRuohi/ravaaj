@@ -1,0 +1,138 @@
+import { BillingCycle } from "@prisma/client";
+
+export const RAWAG_FREE_PLAN_KEY = "free" as const;
+export const RAWAG_PLUS_PLAN_KEY = "pro" as const;
+
+export type RawagPlanKey = typeof RAWAG_FREE_PLAN_KEY | typeof RAWAG_PLUS_PLAN_KEY;
+
+export const RAWAG_PLAN_DISPLAY_NAMES: Record<RawagPlanKey, string> = {
+  free: "رایگان",
+  pro: "رواج پلاس",
+};
+
+export type RawagPlanLimits = {
+  analyticsHistoryDays: number;
+  productGalleryImages: number;
+  workspaceStorageBytes: number;
+  managingMembers: number;
+  activeFeedbackFormsPerEntity: number;
+  activePerformanceAlertRules: number;
+  activeSpecialOffersPerProduct: number;
+};
+
+const MEBIBYTE = 1024 * 1024;
+const GIBIBYTE = 1024 * MEBIBYTE;
+
+export const RAWAG_PLAN_LIMITS: Record<RawagPlanKey, Readonly<RawagPlanLimits>> = {
+  free: Object.freeze({
+    analyticsHistoryDays: 30,
+    productGalleryImages: 10,
+    workspaceStorageBytes: 500 * MEBIBYTE,
+    managingMembers: 2,
+    activeFeedbackFormsPerEntity: 0,
+    activePerformanceAlertRules: 0,
+    activeSpecialOffersPerProduct: 1,
+  }),
+  pro: Object.freeze({
+    analyticsHistoryDays: 365,
+    productGalleryImages: 20,
+    workspaceStorageBytes: 2 * GIBIBYTE,
+    managingMembers: 5,
+    activeFeedbackFormsPerEntity: 1,
+    activePerformanceAlertRules: 5,
+    activeSpecialOffersPerProduct: 5,
+  }),
+};
+
+export type RawagRevenueConfig = {
+  plusSalesEnabled: boolean;
+  giftCampaign: {
+    enabled: boolean;
+    key: string | null;
+    startsAt: Date | null;
+    endsAt: Date | null;
+    giftDays: number;
+    valid: boolean;
+  };
+};
+
+function parseOptionalDate(value: string | undefined) {
+  if (!value?.trim()) return null;
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+function parsePositiveInt(value: string | undefined, fallback: number) {
+  const parsed = Number(value);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+export function getRawagRevenueConfig(env: NodeJS.ProcessEnv = process.env): RawagRevenueConfig {
+  const key = env.RAWAG_PLUS_GIFT_CAMPAIGN_KEY?.trim() || null;
+  const startsAt = parseOptionalDate(env.RAWAG_PLUS_GIFT_CAMPAIGN_START);
+  const endsAt = parseOptionalDate(env.RAWAG_PLUS_GIFT_CAMPAIGN_END);
+  const giftDays = parsePositiveInt(env.RAWAG_PLUS_GIFT_DAYS, 30);
+  const valid = Boolean(key && startsAt && endsAt && startsAt.getTime() < endsAt.getTime());
+
+  return {
+    plusSalesEnabled: env.RAWAG_PLUS_SALES_ENABLED === "true",
+    giftCampaign: {
+      enabled: env.RAWAG_PLUS_GIFT_ENABLED === "true" && valid,
+      key,
+      startsAt,
+      endsAt,
+      giftDays,
+      valid,
+    },
+  };
+}
+
+export function isRawagPlusSaleAllowed(input: {
+  planKey: string;
+  billingCycle: BillingCycle;
+  env?: NodeJS.ProcessEnv;
+}) {
+  const config = getRawagRevenueConfig(input.env);
+  return config.plusSalesEnabled
+    && input.planKey === RAWAG_PLUS_PLAN_KEY
+    && input.billingCycle === BillingCycle.monthly;
+}
+
+export function getPlanLimits(planKey: string | null | undefined): Readonly<RawagPlanLimits> {
+  return planKey === RAWAG_PLUS_PLAN_KEY ? RAWAG_PLAN_LIMITS.pro : RAWAG_PLAN_LIMITS.free;
+}
+
+export function isPeriodEffective(
+  period: { currentPeriodStart: Date; currentPeriodEnd: Date },
+  now = new Date(),
+) {
+  return period.currentPeriodStart.getTime() <= now.getTime()
+    && now.getTime() < period.currentPeriodEnd.getTime();
+}
+
+function daysInUtcMonth(year: number, monthIndex: number) {
+  return new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
+}
+
+function addUtcCalendarMonths(start: Date, months: number) {
+  const sourceYear = start.getUTCFullYear();
+  const sourceMonth = start.getUTCMonth();
+  const targetMonthIndex = sourceMonth + months;
+  const targetYear = sourceYear + Math.floor(targetMonthIndex / 12);
+  const targetMonth = ((targetMonthIndex % 12) + 12) % 12;
+  const targetDay = Math.min(start.getUTCDate(), daysInUtcMonth(targetYear, targetMonth));
+
+  return new Date(Date.UTC(
+    targetYear,
+    targetMonth,
+    targetDay,
+    start.getUTCHours(),
+    start.getUTCMinutes(),
+    start.getUTCSeconds(),
+    start.getUTCMilliseconds(),
+  ));
+}
+
+export function addBillingPeriod(start: Date, billingCycle: BillingCycle) {
+  return addUtcCalendarMonths(start, billingCycle === BillingCycle.yearly ? 12 : 1);
+}
