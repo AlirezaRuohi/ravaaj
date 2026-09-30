@@ -137,14 +137,14 @@ async function main() {
         AND a."currentPeriodStart" < b."currentPeriodEnd"
         AND b."currentPeriodStart" < a."currentPeriodEnd"
     `);
-    overlappingPeriods = Number(overlap?.count ?? 0n);
+    overlappingPeriods = Number(overlap?.count ?? BigInt(0));
 
     const [review] = await prisma.$queryRaw<CountRow[]>(Prisma.sql`
       SELECT count(*)::bigint AS "count"
       FROM "plus_gift_grants"
       WHERE "status" IN ('needs_review', 'merged_duplicate')
     `);
-    unresolvedGiftReviews = Number(review?.count ?? 0n);
+    unresolvedGiftReviews = Number(review?.count ?? BigInt(0));
   }
 
   if (production && overlappingPeriods > 0) {
