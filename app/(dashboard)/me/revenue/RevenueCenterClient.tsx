@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ArrowRight, BarChart3, BriefcaseBusiness, Check, Loader2, Rocket, Sparkles } from "lucide-react";
@@ -114,7 +114,6 @@ export default function RevenueCenterClient() {
     }
   }, [requestedView]);
 
-  const purchasedIds = useMemo(() => new Set((insights?.purchases ?? []).map((purchase) => purchase.insightProductId)), [insights?.purchases]);
 
   async function createPromotion() {
     if (!productId || !packageKey || actionBusy) return;
@@ -131,21 +130,6 @@ export default function RevenueCenterClient() {
     }
   }
 
-  async function updateSubscription(action: "cancel" | "resume") {
-    if (actionBusy) return;
-    setActionBusy(true);
-    setMessage("");
-    try {
-      const res = await fetch("/api/me/revenue/subscriptions", { method: "PATCH", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action }) });
-      const data = await res.json() as { message?: string };
-      if (!res.ok) throw new Error(data.message || "به‌روزرسانی اشتراک ناموفق بود.");
-      await load();
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "به‌روزرسانی اشتراک ناموفق بود.");
-    } finally {
-      setActionBusy(false);
-    }
-  }
 
   if (busy) return <main dir="rtl" className="grid min-h-dvh place-items-center bg-[#fbf9ff]"><Loader2 className="h-7 w-7 animate-spin text-violet-700" /></main>;
 
