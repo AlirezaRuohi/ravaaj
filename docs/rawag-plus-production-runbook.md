@@ -89,9 +89,9 @@ Smoke عمومی علاوه بر health/pages بررسی می‌کند endpoint�
 5. اگر فقط quota/UX مشکل دارد، downgrade یا rollback کد نباید داده کاربر را حذف کند.
 6. restore دیتابیس فقط برای خرابی واقعی داده و بعد از تصمیم incident response انجام شود، نه برای rollback معمول application.
 
-## ۷. معیار Done
+## ۷. معیار Done برای انتشار Production
 
-فاز ۵ فقط وقتی Done است که برای SHA نهایی:
+فاز ۶ می‌تواند closure فنی شاخه را ثبت کند، اما انتشار Production فقط وقتی Done است که برای SHA نهایی:
 
 - Preview سبز باشد؛
 - GitHub CI کامل سبز باشد؛
@@ -99,4 +99,4 @@ Smoke عمومی علاوه بر health/pages بررسی می‌کند endpoint�
 - production preflight قبل از روشن‌شدن Sales/Gift موفق باشد؛
 - smoke بعد از deploy موفق باشد.
 
-تا آن زمان «کد آماده انتشار» است، نه «انتشار Production انجام‌شده».
+تا عبور همهٔ موارد بالا، وضعیت صحیح «کد و release package آمادهٔ انتشار» است، نه «انتشار Production انجام‌شده».

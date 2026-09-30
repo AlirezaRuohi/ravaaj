@@ -112,3 +112,30 @@ rollback این مرحله با خاموش‌کردن flag فروش و بازگ�
 - Production env validation کمپین هدیه ناقص را fail می‌کند.
 - post-deploy smoke دسترسی بدون session به endpointهای مالی و Admin Plus را نیز کنترل می‌کند.
 - راهنمای کامل rollout، rollback و معیار Done در `docs/rawag-plus-production-runbook.md` ثبت شده است.
+
+
+## فاز ۶ — Final Release Closure
+
+وضعیت: انجام‌شده روی شاخهٔ `feat/rawag-plus-phase1-core-20260930`.
+
+شواهد بسته‌شدن فنی:
+
+- آخرین Preview تأییدشده پیش از closure: `dpl_BsHP8nKsUZk4mgq9aFzrGE7fXccA`.
+- SHA تأییدشدهٔ قابلیت‌ها و hardening: `81ddf1421ced45ad941fc37306da99d0731a3892`.
+- Vercel Preview در وضعیت READY قرار گرفت و runtime log در سطح error/fatal خالی بود.
+- pipeline Preview شامل lint، typecheck، unit tests، quality guards و Next build است؛ در نتیجه همان SHA از gateهای build خود Vercel عبور کرده است.
+- GitHub Actions برای همان SHA قبل از اجرای هر step و بدون تخصیص runner fail شد (`steps=[]`، `runner_id=0`)؛ این failure به‌عنوان failure برنامه ثبت نمی‌شود، اما CI سبز قبل از Production همچنان الزامی است.
+- `master` در زمان closure روی `a7bc99fdf4acb30b6d8d47f62bb04f3b7f3705bb` بود و هیچ commit رواج پلاس به آن merge نشد.
+- migrationهای رواج پلاس روی Production اجرا نشده‌اند و Production DB در این closure تغییر نکرده است.
+- Sales/Gift flags از این closure فعال یا تغییر داده نمی‌شوند.
+
+### Gateهای باقی‌مانده برای Production
+
+1. rerun موفق GitHub CI برای SHA نهایی release.
+2. اجرای backup/restore migration rehearsal.
+3. اجرای `rawag-plus:preflight:production` روی دیتابیس release.
+4. اجرای workflow دیتابیس با SHA دقیق و بدون seed/reset.
+5. deploy application و اجرای post-deploy smoke.
+6. بررسی `/admin/rawag-plus` و سپس تصمیم مستقل برای فعال‌کردن Gift/Sales.
+
+با این closure، فازهای ۰ تا ۶ از نظر توسعه و آماده‌سازی release بسته‌اند؛ انتشار Production هنوز یک اقدام جدا و نیازمند مجوز و gateهای بالا است.
