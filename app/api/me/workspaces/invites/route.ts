@@ -1,7 +1,7 @@
 import { withWorkspaceErrors } from "@/lib/workspaces/errors";
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
-import { WorkspaceMemberRole } from "@prisma/client";
+import { Prisma, WorkspaceMemberRole } from "@prisma/client";
 import { getSessionUserId } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
 import { isSameOriginMutation } from "@/lib/http/same-origin";
@@ -53,7 +53,7 @@ export async function POST(request: Request) {
         }
         // An already-active role is never silently changed by accepting another invite.
         return true;
-      }, { isolationLevel: "Serializable" });
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
     } catch (error) {
       if (error instanceof WorkspaceQuotaExceededError) {
         return NextResponse.json({
