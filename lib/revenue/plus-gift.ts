@@ -65,24 +65,24 @@ async function collectMergedIdentityIds(canonicalUserId: string, tx: Prisma.Tran
 export async function grantEligibleSignupPlusGift(userId: string): Promise<GiftGrantResult> {
   const config = getRawagRevenueConfig();
   const campaign = config.giftCampaign;
-  if (!campaign.enabled || !campaign.valid || !campaign.key || !campaign.startsAt || !campaign.endsAt) {
+  if (!campaign.enabled || !campaign.valid || !campaignKey || !campaign.startsAt || !campaign.endsAt) {
     return { status: "disabled" };
   }
+  const campaignKey = campaignKey;
 
   return prisma.$transaction(async (tx) => {
     const canonical = await resolveCanonicalUser(userId, tx);
     if (!canonical) return { status: "not_eligible" };
 
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`rawag-plus-gift:${canonical.id}:${campaign.key}`}))`;
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`rawag-plus-gift:${canonical.id}:${campaignKey}`}))`;
 
     const personalWorkspace = await ensurePersonalWorkspaceForUser(canonical.id, tx);
     const identityIds = await collectMergedIdentityIds(canonical.id, tx);
     const existingGrants = await tx.plusGiftGrant.findMany({
       where: {
-        campaignKey: campaign.key,
+        campaignKey: campaignKey,
         canonicalUserId: { in: identityIds },
       },
-      include: { subscription: { select: { id: true } } },
       orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     });
 
@@ -110,10 +110,14 @@ export async function grantEligibleSignupPlusGift(userId: string): Promise<GiftG
           },
         });
       }
+      const existingSubscription = await tx.subscription.findFirst({
+        where: { giftGrantId: existing.id },
+        select: { id: true },
+      });
       return {
         status: "already_granted",
         grantId: existing.id,
-        subscriptionId: existing.subscription?.id ?? null,
+        subscriptionId: existingSubscription?.id ?? null,
       };
     }
 
@@ -148,7 +152,7 @@ export async function grantEligibleSignupPlusGift(userId: string): Promise<GiftG
 
     const grant = await tx.plusGiftGrant.create({
       data: {
-        campaignKey: campaign.key,
+        campaignKey: campaignKey,
         canonicalUserId: canonical.id,
         workspaceId: personalWorkspace.id,
         eligibleAt: eligibility.qualifiedAt,
@@ -175,7 +179,7 @@ export async function grantEligibleSignupPlusGift(userId: string): Promise<GiftG
         accessSource: "gift",
         giftGrantId: grant.id,
         metadata: {
-          giftCampaignKey: campaign.key,
+          giftCampaignKey: campaignKey,
           qualifiedAt: eligibility.qualifiedAt.toISOString(),
         } as Prisma.InputJsonValue,
       },

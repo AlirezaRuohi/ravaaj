@@ -44,6 +44,8 @@ export const RAWAG_PLAN_LIMITS: Record<RawagPlanKey, Readonly<RawagPlanLimits>> 
   }),
 };
 
+export type RawagRevenueEnv = Readonly<Record<string, string | undefined>>;
+
 export type RawagRevenueConfig = {
   plusSalesEnabled: boolean;
   giftCampaign: {
@@ -67,7 +69,7 @@ function parsePositiveInt(value: string | undefined, fallback: number) {
   return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
 }
 
-export function getRawagRevenueConfig(env: NodeJS.ProcessEnv = process.env): RawagRevenueConfig {
+export function getRawagRevenueConfig(env: RawagRevenueEnv = process.env): RawagRevenueConfig {
   const key = env.RAWAG_PLUS_GIFT_CAMPAIGN_KEY?.trim() || null;
   const startsAt = parseOptionalDate(env.RAWAG_PLUS_GIFT_CAMPAIGN_START);
   const endsAt = parseOptionalDate(env.RAWAG_PLUS_GIFT_CAMPAIGN_END);
@@ -90,7 +92,7 @@ export function getRawagRevenueConfig(env: NodeJS.ProcessEnv = process.env): Raw
 export function isRawagPlusSaleAllowed(input: {
   planKey: string;
   billingCycle: BillingCycle;
-  env?: NodeJS.ProcessEnv;
+  env?: RawagRevenueEnv;
 }) {
   const config = getRawagRevenueConfig(input.env);
   return config.plusSalesEnabled
