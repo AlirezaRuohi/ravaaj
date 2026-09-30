@@ -8,11 +8,16 @@ export const dynamic = "force-dynamic";
 export default async function ProductGrowthToolsPage({ params }: { params: Promise<{ slug: string }> }) {
   const userId = await getSessionUserId();
   if (!userId) redirect("/auth?next=/me");
+
+  const { slug } = await params;
+  let data;
+
   try {
-    const data = await getGrowthToolsForManager(userId, decodeURIComponent((await params).slug));
-    return <GrowthToolsClient initial={data} />;
+    data = await getGrowthToolsForManager(userId, decodeURIComponent(slug));
   } catch (error) {
     if (error instanceof GrowthToolError && (error.status === 403 || error.status === 404)) notFound();
     throw error;
   }
+
+  return <GrowthToolsClient initial={data} />;
 }
