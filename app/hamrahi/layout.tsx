@@ -10,16 +10,16 @@ export const dynamic = "force-dynamic";
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").replace(/\/$/, "");
 const PAGE_PATH = "/hamrahi";
 const PAGE_URL = `${SITE_URL}${PAGE_PATH}`;
-const pageTitle = "همراهی‌ها | کاربران اولیه، بازخورد و رشد محصول — رواج";
+const pageTitle = "همراهی و کرادفاندینگ محصول | پیش‌خرید، حمایت جمعی و کاربران اولیه — رواج";
 const pageDescription =
-  "همراهی‌های رواج را ببینید و با محصولات در حال ساخت یا عرضه همراه شوید؛ سازنده‌ها می‌توانند بازخورد واقعی، کاربران اولیه و سیگنال‌های رشد محصول را زودتر جمع کنند.";
+  "همراهی‌های رواج برای کرادفاندینگ محصول، پیش‌خرید، پیش‌دسترسی و حمایت جمعی از ساخت و عرضه محصول؛ همراه با کاربران اولیه و بازخورد واقعی.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   applicationName: "رواج",
   title: pageTitle,
   description: pageDescription,
-  keywords: ["رواج", "کاربران اولیه", "بازخورد واقعی", "رشد محصول", "پیش لانچ", "تست محصول", "همراهی با محصول"],
+  keywords: ["رواج", "کرادفاندینگ محصول", "کرادفاندینگ استارتاپ", "crowdfunding", "تامین مالی جمعی محصول", "حمایت مالی جمعی", "حمایت جمعی از محصول", "حمایت از ساخت محصول", "پیش خرید محصول", "پیش فروش محصول", "پیش دسترسی محصول", "حمایت با هدیه", "کمپین حمایت مالی", "کاربران اولیه", "بازخورد واقعی", "رشد محصول", "پیش لانچ", "تست محصول", "همراهی با محصول"],
   alternates: { canonical: PAGE_PATH },
   openGraph: {
     title: pageTitle,
@@ -62,7 +62,7 @@ export default async function Layout({ children }: { children: ReactNode }) {
         isPartOf: { "@id": `${SITE_URL}#website` },
         about: { "@id": `${SITE_URL}#organization` },
         mainEntity: { "@id": `${PAGE_URL}#item-list` },
-        keywords: ["کاربران اولیه", "بازخورد واقعی", "رشد محصول", "پیش‌لانچ", "تست محصول"],
+        keywords: ["کرادفاندینگ محصول", "کرادفاندینگ استارتاپ", "crowdfunding", "تامین مالی جمعی محصول", "حمایت مالی جمعی", "حمایت جمعی از محصول", "حمایت از ساخت محصول", "پیش‌خرید محصول", "پیش‌فروش محصول", "پیش‌دسترسی محصول", "حمایت با هدیه", "کمپین حمایت مالی", "کاربران اولیه", "بازخورد واقعی", "رشد محصول", "پیش‌لانچ", "تست محصول"],
       },
       {
         "@type": "ItemList",
