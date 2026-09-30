@@ -3,10 +3,12 @@ import test from "node:test";
 import { BillingCycle } from "@prisma/client";
 import {
   addBillingPeriod,
+  addGiftDuration,
   getPlanLimits,
   getRawagRevenueConfig,
   isPeriodEffective,
   isRawagPlusSaleAllowed,
+  resolveSignupGiftEligibility,
 } from "./plus-contract";
 
 test("plan limits keep the launch defaults in one typed contract", () => {
@@ -80,5 +82,50 @@ test("monthly billing clamps end-of-month instead of rolling into the following 
   assert.equal(
     addBillingPeriod(new Date("2028-02-29T10:20:30.000Z"), BillingCycle.yearly).toISOString(),
     "2029-02-28T10:20:30.000Z",
+  );
+});
+
+
+test("signup gift uses an inclusive start and exclusive campaign end", () => {
+  const config = getRawagRevenueConfig({
+    RAWAG_PLUS_GIFT_ENABLED: "true",
+    RAWAG_PLUS_GIFT_CAMPAIGN_KEY: "launch",
+    RAWAG_PLUS_GIFT_CAMPAIGN_START: "2026-10-01T00:00:00Z",
+    RAWAG_PLUS_GIFT_CAMPAIGN_END: "2026-12-30T00:00:00Z",
+  }).giftCampaign;
+
+  assert.equal(resolveSignupGiftEligibility({
+    userCreatedAt: new Date("2026-10-01T00:00:00Z"),
+    firstVerifiedAt: new Date("2026-10-01T00:00:00Z"),
+    config,
+  }).eligible, true);
+
+  assert.equal(resolveSignupGiftEligibility({
+    userCreatedAt: new Date("2026-12-30T00:00:00Z"),
+    firstVerifiedAt: new Date("2026-12-30T00:00:00Z"),
+    config,
+  }).eligible, false);
+});
+
+test("legacy account verification during campaign is not auto-enrolled", () => {
+  const config = getRawagRevenueConfig({
+    RAWAG_PLUS_GIFT_ENABLED: "true",
+    RAWAG_PLUS_GIFT_CAMPAIGN_KEY: "launch",
+    RAWAG_PLUS_GIFT_CAMPAIGN_START: "2026-10-01T00:00:00Z",
+    RAWAG_PLUS_GIFT_CAMPAIGN_END: "2026-12-30T00:00:00Z",
+  }).giftCampaign;
+
+  assert.equal(resolveSignupGiftEligibility({
+    userCreatedAt: new Date("2026-09-30T23:59:59Z"),
+    firstVerifiedAt: new Date("2026-10-01T00:00:01Z"),
+    config,
+  }).eligible, false);
+});
+
+test("gift duration is exactly 30 x 24 hours from qualification", () => {
+  const start = new Date("2026-12-29T23:00:00Z");
+  assert.equal(
+    addGiftDuration(start, 30).getTime() - start.getTime(),
+    30 * 24 * 60 * 60 * 1000,
   );
 });
