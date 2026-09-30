@@ -15,6 +15,12 @@ jobs:
     env:
       DIRECT_URL: ${{ secrets.BACKUP_SOURCE_DATABASE_URL }}
       BACKUP_ADMIN_DATABASE_URL: ${{ secrets.BACKUP_ADMIN_DATABASE_URL }}
+      RAWAG_PLUS_SALES_ENABLED: ${{ vars.RAWAG_PLUS_SALES_ENABLED }}
+      RAWAG_PLUS_GIFT_ENABLED: ${{ vars.RAWAG_PLUS_GIFT_ENABLED }}
+      RAWAG_PLUS_GIFT_CAMPAIGN_KEY: ${{ vars.RAWAG_PLUS_GIFT_CAMPAIGN_KEY }}
+      RAWAG_PLUS_GIFT_CAMPAIGN_START: ${{ vars.RAWAG_PLUS_GIFT_CAMPAIGN_START }}
+      RAWAG_PLUS_GIFT_CAMPAIGN_END: ${{ vars.RAWAG_PLUS_GIFT_CAMPAIGN_END }}
+      RAWAG_PLUS_GIFT_DAYS: ${{ vars.RAWAG_PLUS_GIFT_DAYS }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -27,6 +33,6 @@ jobs:
         run: corepack enable && corepack prepare yarn@1.22.22 --activate && yarn install --frozen-lockfile --non-interactive
       - name: Verify required secrets
         run: test -n "$DIRECT_URL" && test -n "$BACKUP_ADMIN_DATABASE_URL"
-      - name: Dump, restore and verify
-        run: yarn db:backup:verify
+      - name: Dump, restore, rehearse migrations and verify Rawag Plus
+        run: yarn rawag-plus:migration-rehearsal
 

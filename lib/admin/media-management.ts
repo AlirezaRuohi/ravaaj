@@ -17,6 +17,13 @@ import { prepareMediaUpload, type PreparedMediaUpload } from "@/lib/media/prepar
 import { isPrivateMediaUsage } from "@/lib/media/upload-policy";
 import { decideUserMediaOwnerAccess } from "@/lib/media/ownership-policy";
 import { userCanManageOwnedEntity } from "@/lib/workspaces/service";
+import { getPlanLimits } from "@/lib/revenue/plus-contract";
+import {
+  assertWorkspaceStorageCapacityInTransaction,
+  getEffectiveWorkspaceLimitsInTransaction,
+  isQuotaIncreaseBlocked,
+  WorkspaceQuotaExceededError,
+} from "@/lib/revenue/quotas";
 import {
   detachMediaReferences,
   findMediaReferences,
@@ -739,83 +746,96 @@ async function getMediaRecord(id: string): Promise<JsonRecord | null> {
 
 async function upsertMediaRecord(record: JsonRecord) {
   const id = cleanStr(record.id);
-  await prisma.adminRecord.upsert({
-    where: { entity_recordId: { entity: MEDIA_ENTITY, recordId: id } },
-    create: {
-      entity: MEDIA_ENTITY,
-      recordId: id,
-      data: record as Prisma.InputJsonValue,
-      status: cleanStr(record.status),
-      riskLevel: cleanStr(record.riskLevel) || "low",
-    },
-    update: {
-      data: record as Prisma.InputJsonValue,
-      status: cleanStr(record.status),
-      riskLevel: cleanStr(record.riskLevel) || "low",
-    },
-  });
   const pathname = cleanStr(record.pathname ?? record.storagePath);
   const mimeType = cleanStr(record.mimeType);
-  if (id && pathname && mimeType) {
-    const numeric = (value: unknown) => {
-      const parsed = Number(value);
-      return Number.isFinite(parsed) ? Math.max(0, Math.floor(parsed)) : 0;
-    };
-    const optionalNumeric = (value: unknown) => {
-      const parsed = Number(value);
-      return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
-    };
-    const assetData = {
-      uploadSessionId: cleanStr(record.uploadSessionId) || null,
-      uploaderUserId: cleanStr(record.uploaderUserId) || null,
-      workspaceId: cleanStr(record.workspaceId) || null,
-      ownerType: cleanStr(record.ownerType ?? record.entityType) || "none",
-      ownerId: cleanStr(record.ownerId ?? record.entityId),
-      assetType: cleanStr(record.assetType ?? record.kind) || "image",
-      usageContext: cleanStr(record.usageContext ?? record.usage) || "other",
-      storageProvider: cleanStr(record.storageProvider) || "local",
-      storageAccess:
-        cleanStr(record.storageAccess) === "private" ? "private" : "public",
-      pathname,
-      url: cleanStr(record.url),
-      publicUrl: cleanStr(record.publicUrl) || null,
-      posterUrl: cleanStr(record.posterUrl) || null,
-      thumbnailUrl: cleanStr(record.thumbnailUrl) || null,
-      mimeType,
-      originalName: cleanStr(record.originalName) || "upload",
-      storedName: cleanStr(record.storedName) || path.basename(pathname),
-      size: numeric(record.size),
-      sourceSize: numeric(record.sourceSize ?? record.size),
-      sha256: cleanStr(record.sha256) || "unknown",
-      width: optionalNumeric(record.width),
-      height: optionalNumeric(record.height),
-      durationSeconds: optionalNumeric(
-        record.durationSeconds ?? record.duration,
-      ),
-      status: cleanStr(record.status) || "pending_review",
-      reviewStatus: cleanStr(record.reviewStatus) || "pending_review",
-      riskLevel: cleanStr(record.riskLevel) || "low",
-      publicVisibility: cleanStr(record.publicVisibility) || "hidden",
-      reportCount: numeric(record.reportCount),
-      rejectionReason: cleanStr(record.rejectionReason) || null,
-      retentionUntil:
-        cleanStr(record.retentionUntil) &&
-        Number.isFinite(new Date(cleanStr(record.retentionUntil)).getTime())
-          ? new Date(cleanStr(record.retentionUntil))
-          : null,
-      deletedAt:
-        cleanStr(record.deletedAt) &&
-        Number.isFinite(new Date(cleanStr(record.deletedAt)).getTime())
-          ? new Date(cleanStr(record.deletedAt))
-          : null,
-      metadata: record as Prisma.InputJsonValue,
-    };
-    await prisma.mediaAsset.upsert({
-      where: { id },
-      create: { id, ...assetData },
-      update: assetData,
+  const numeric = (value: unknown) => {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? Math.max(0, Math.floor(parsed)) : 0;
+  };
+  const optionalNumeric = (value: unknown) => {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+  };
+  const workspaceId = cleanStr(record.workspaceId) || null;
+  const assetData = id && pathname && mimeType ? {
+    uploadSessionId: cleanStr(record.uploadSessionId) || null,
+    uploaderUserId: cleanStr(record.uploaderUserId) || null,
+    workspaceId,
+    ownerType: cleanStr(record.ownerType ?? record.entityType) || "none",
+    ownerId: cleanStr(record.ownerId ?? record.entityId),
+    assetType: cleanStr(record.assetType ?? record.kind) || "image",
+    usageContext: cleanStr(record.usageContext ?? record.usage) || "other",
+    storageProvider: cleanStr(record.storageProvider) || "local",
+    storageAccess:
+      cleanStr(record.storageAccess) === "private" ? "private" : "public",
+    pathname,
+    url: cleanStr(record.url),
+    publicUrl: cleanStr(record.publicUrl) || null,
+    posterUrl: cleanStr(record.posterUrl) || null,
+    thumbnailUrl: cleanStr(record.thumbnailUrl) || null,
+    mimeType,
+    originalName: cleanStr(record.originalName) || "upload",
+    storedName: cleanStr(record.storedName) || path.basename(pathname),
+    size: numeric(record.size),
+    sourceSize: numeric(record.sourceSize ?? record.size),
+    sha256: cleanStr(record.sha256) || "unknown",
+    width: optionalNumeric(record.width),
+    height: optionalNumeric(record.height),
+    durationSeconds: optionalNumeric(record.durationSeconds ?? record.duration),
+    status: cleanStr(record.status) || "pending_review",
+    reviewStatus: cleanStr(record.reviewStatus) || "pending_review",
+    riskLevel: cleanStr(record.riskLevel) || "low",
+    publicVisibility: cleanStr(record.publicVisibility) || "hidden",
+    reportCount: numeric(record.reportCount),
+    rejectionReason: cleanStr(record.rejectionReason) || null,
+    retentionUntil:
+      cleanStr(record.retentionUntil) &&
+      Number.isFinite(new Date(cleanStr(record.retentionUntil)).getTime())
+        ? new Date(cleanStr(record.retentionUntil))
+        : null,
+    deletedAt:
+      cleanStr(record.deletedAt) &&
+      Number.isFinite(new Date(cleanStr(record.deletedAt)).getTime())
+        ? new Date(cleanStr(record.deletedAt))
+        : null,
+    metadata: record as Prisma.InputJsonValue,
+  } : null;
+
+  await prisma.$transaction(async (tx) => {
+    if (assetData?.workspaceId && !assetData.deletedAt) {
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`rawag-workspace-storage:${assetData.workspaceId}`}))`;
+      await assertWorkspaceStorageCapacityInTransaction(tx, {
+        workspaceId: assetData.workspaceId,
+        nextAssetBytes: assetData.size,
+        replacingMediaId: id,
+      });
+    }
+
+    await tx.adminRecord.upsert({
+      where: { entity_recordId: { entity: MEDIA_ENTITY, recordId: id } },
+      create: {
+        entity: MEDIA_ENTITY,
+        recordId: id,
+        data: record as Prisma.InputJsonValue,
+        status: cleanStr(record.status),
+        riskLevel: cleanStr(record.riskLevel) || "low",
+      },
+      update: {
+        data: record as Prisma.InputJsonValue,
+        status: cleanStr(record.status),
+        riskLevel: cleanStr(record.riskLevel) || "low",
+      },
     });
-  }
+
+    if (assetData) {
+      await tx.mediaAsset.upsert({
+        where: { id },
+        create: { id, ...assetData },
+        update: assetData,
+      });
+    }
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+
   return record;
 }
 
@@ -844,6 +864,20 @@ function appendGallery(current: unknown, item: JsonRecord) {
   if (!gallery.some((x) => cleanStr(x.src) === cleanStr(item.src)))
     gallery.push(item);
   return gallery;
+}
+
+function mediaGalleryImageCount(value: unknown) {
+  if (!Array.isArray(value)) return 0;
+  const urls = new Set<string>();
+  for (const item of value) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+    const row = item as JsonRecord;
+    const type = cleanStr(row.type).toLowerCase();
+    if (type && type !== "image") continue;
+    const url = cleanStr(row.src ?? row.url);
+    if (url) urls.add(url);
+  }
+  return urls.size;
 }
 
 async function attachToEntity(record: JsonRecord) {
@@ -875,39 +909,77 @@ async function attachToEntity(record: JsonRecord) {
   if (ownerType === "product") {
     const product = await prisma.product.findFirst({
       where: { OR: [{ id: ownerId }, { slug: ownerId }] },
+      select: { id: true },
     });
     if (!product) return;
-    const meta = { ...((product.metadata ?? {}) as JsonRecord) };
-    if (usage === "icon") {
-      await prisma.product.update({
+
+    await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`rawag-product-gallery:${product.id}`}))`;
+      const current = await tx.product.findUnique({
         where: { id: product.id },
+        select: {
+          id: true,
+          gallery: true,
+          metadata: true,
+          coverImage: true,
+          videoUrl: true,
+          ownerWorkspaceId: true,
+        },
+      });
+      if (!current) return;
+      const meta = { ...((current.metadata ?? {}) as JsonRecord) };
+
+      if (usage === "icon") {
+        await tx.product.update({
+          where: { id: current.id },
+          data: {
+            metadata: {
+              ...meta,
+              iconImage: url,
+              icon: url,
+              logo: url,
+            } as Prisma.InputJsonValue,
+          },
+        });
+        return;
+      }
+      if (usage === "badge") return;
+
+      const nextGallery = appendGallery(current.gallery, galleryItem);
+      if (usage === "gallery" || usage === "cover") {
+        const limits = current.ownerWorkspaceId
+          ? await getEffectiveWorkspaceLimitsInTransaction(tx, current.ownerWorkspaceId)
+          : getPlanLimits("free");
+        const currentCount = mediaGalleryImageCount(current.gallery);
+        const nextCount = mediaGalleryImageCount(nextGallery);
+        if (isQuotaIncreaseBlocked({
+          current: currentCount,
+          next: nextCount,
+          limit: limits.productGalleryImages,
+        })) {
+          throw new WorkspaceQuotaExceededError(
+            `گالری محصول در پلن فعلی حداکثر ${limits.productGalleryImages.toLocaleString("fa-IR")} تصویر دارد.`,
+            limits.productGalleryImages,
+            currentCount,
+          );
+        }
+      }
+
+      await tx.product.update({
+        where: { id: current.id },
         data: {
+          coverImage: usage === "cover" ? url : current.coverImage,
+          videoUrl: usage === "video" ? url : current.videoUrl,
+          gallery: nextGallery as Prisma.InputJsonValue,
           metadata: {
             ...meta,
-            iconImage: url,
-            icon: url,
-            logo: url,
+            gallery: nextGallery,
+            coverImage: usage === "cover" ? url : current.coverImage,
+            videoUrl: usage === "video" ? url : current.videoUrl,
           } as Prisma.InputJsonValue,
         },
       });
-      return;
-    }
-    if (usage === "badge") return;
-    const nextGallery = appendGallery(product.gallery, galleryItem);
-    await prisma.product.update({
-      where: { id: product.id },
-      data: {
-        coverImage: usage === "cover" ? url : product.coverImage,
-        videoUrl: usage === "video" ? url : product.videoUrl,
-        gallery: nextGallery as Prisma.InputJsonValue,
-        metadata: {
-          ...meta,
-          gallery: nextGallery,
-          coverImage: usage === "cover" ? url : product.coverImage,
-          videoUrl: usage === "video" ? url : product.videoUrl,
-        } as Prisma.InputJsonValue,
-      },
-    });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
     return;
   }
 
@@ -1345,6 +1417,9 @@ export async function saveProcessedMediaPath(
     });
   } catch (error) {
     await deleteStoredMedia(record);
+    if (error instanceof WorkspaceQuotaExceededError) {
+      return { ok: false, status: 409, error: error.message };
+    }
     return mediaInternalFailure(
       "worker-record-persist",
       error,
@@ -1617,6 +1692,9 @@ export async function savePreparedMediaUpload(
     } else {
       await upsertMediaRecord(base).catch(() => undefined);
     }
+    if (error instanceof WorkspaceQuotaExceededError) {
+      return { ok: false, status: 409, error: error.message };
+    }
     return mediaInternalFailure(
       "upload-record-persist",
       error,
@@ -1690,7 +1768,14 @@ export async function updateMediaAsset(
     next.publicVisibility = "private";
     next.attachmentStatus = "private";
   }
-  await upsertMediaRecord(next);
+  try {
+    await upsertMediaRecord(next);
+  } catch (error) {
+    if (error instanceof WorkspaceQuotaExceededError) {
+      return { ok: false, status: 409, error: error.message };
+    }
+    throw error;
+  }
   if (
     body.attach === true ||
     body.entityId !== undefined ||

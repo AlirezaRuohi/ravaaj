@@ -789,7 +789,12 @@ type DiscussionLikesRow = {
   likes: bigint;
 };
 
-export async function getProductAnalyticsSummary(productId: string, range: ProductAnalyticsRange) {
+export async function getProductAnalyticsSummary(
+  productId: string,
+  range: ProductAnalyticsRange,
+  options: { includeComparison?: boolean } = {},
+) {
+  const includeComparison = options.includeComparison !== false;
   const product = await prisma.product.findUnique({
     where: { id: productId },
     select: {
@@ -867,14 +872,16 @@ export async function getProductAnalyticsSummary(productId: string, range: Produ
         ) AS "clickedQualifiedExposures"
       FROM product_events
     `),
-    prisma.productAnalyticsEvent.count({
-      where: {
-        productId,
-        eventType: "view_product",
-        occurredAt: { gte: range.previousFrom, lt: range.previousTo },
-        qualityStatus: "accepted",
-      },
-    }),
+    includeComparison
+      ? prisma.productAnalyticsEvent.count({
+          where: {
+            productId,
+            eventType: "view_product",
+            occurredAt: { gte: range.previousFrom, lt: range.previousTo },
+            qualityStatus: "accepted",
+          },
+        })
+      : Promise.resolve(0),
     prisma.entityInteraction.groupBy({
       by: ["type"],
       where: { productId, entityType: "product" },
@@ -937,19 +944,21 @@ export async function getProductAnalyticsSummary(productId: string, range: Produ
       GROUP BY 1
       ORDER BY 1 ASC
     `),
-    prisma.$queryRaw<SeriesRow[]>(Prisma.sql`
-      SELECT
-        to_char(date_trunc('day', ("occurredAt" AT TIME ZONE 'UTC') AT TIME ZONE ${range.timezone}), 'YYYY-MM-DD') AS day,
-        COUNT(*) FILTER (WHERE "eventType"='view_product')::bigint AS "validViews",
-        COUNT(*) FILTER (WHERE "eventType"='click_outbound_product')::bigint AS "outboundClicks"
-      FROM "product_analytics_events"
-      WHERE "productId"=${productId}
-        AND "occurredAt">=${range.previousFrom}
-        AND "occurredAt"<${range.previousTo}
-        AND "qualityStatus"='accepted'
-      GROUP BY 1
-      ORDER BY 1 ASC
-    `),
+    includeComparison
+      ? prisma.$queryRaw<SeriesRow[]>(Prisma.sql`
+          SELECT
+            to_char(date_trunc('day', ("occurredAt" AT TIME ZONE 'UTC') AT TIME ZONE ${range.timezone}), 'YYYY-MM-DD') AS day,
+            COUNT(*) FILTER (WHERE "eventType"='view_product')::bigint AS "validViews",
+            COUNT(*) FILTER (WHERE "eventType"='click_outbound_product')::bigint AS "outboundClicks"
+          FROM "product_analytics_events"
+          WHERE "productId"=${productId}
+            AND "occurredAt">=${range.previousFrom}
+            AND "occurredAt"<${range.previousTo}
+            AND "qualityStatus"='accepted'
+          GROUP BY 1
+          ORDER BY 1 ASC
+        `)
+      : Promise.resolve([] as SeriesRow[]),
     prisma.$queryRaw<InteractionSeriesRow[]>(Prisma.sql`
       SELECT
         to_char(date_trunc('day', ("occurredAt" AT TIME ZONE 'UTC') AT TIME ZONE ${range.timezone}), 'YYYY-MM-DD') AS day,
@@ -961,17 +970,19 @@ export async function getProductAnalyticsSummary(productId: string, range: Produ
       GROUP BY 1
       ORDER BY 1 ASC
     `),
-    prisma.$queryRaw<InteractionSeriesRow[]>(Prisma.sql`
-      SELECT
-        to_char(date_trunc('day', ("occurredAt" AT TIME ZONE 'UTC') AT TIME ZONE ${range.timezone}), 'YYYY-MM-DD') AS day,
-        COUNT(*) FILTER (WHERE "transition"<>'unchanged')::bigint AS "interactionEvents"
-      FROM "product_interaction_events"
-      WHERE "productId"=${productId}
-        AND "occurredAt">=${range.previousFrom}
-        AND "occurredAt"<${range.previousTo}
-      GROUP BY 1
-      ORDER BY 1 ASC
-    `),
+    includeComparison
+      ? prisma.$queryRaw<InteractionSeriesRow[]>(Prisma.sql`
+          SELECT
+            to_char(date_trunc('day', ("occurredAt" AT TIME ZONE 'UTC') AT TIME ZONE ${range.timezone}), 'YYYY-MM-DD') AS day,
+            COUNT(*) FILTER (WHERE "transition"<>'unchanged')::bigint AS "interactionEvents"
+          FROM "product_interaction_events"
+          WHERE "productId"=${productId}
+            AND "occurredAt">=${range.previousFrom}
+            AND "occurredAt"<${range.previousTo}
+          GROUP BY 1
+          ORDER BY 1 ASC
+        `)
+      : Promise.resolve([] as InteractionSeriesRow[]),
   ]);
 
   const current = currentRows[0];
@@ -981,7 +992,9 @@ export async function getProductAnalyticsSummary(productId: string, range: Produ
   const outboundSessions = Number(current?.outboundSessions || 0);
   const impressions = Number(current?.cardImpressions || 0);
   const cardClicks = Number(current?.cardClicks || 0);
-  const activeMap = Object.fromEntries(active.map((item) => [item.type, item._count._all]));
+  const activeMap: Record<string, number> = Object.fromEntries(
+    active.map((item) => [item.type, Number(item._count._all)]),
+  );
   const interactionSummaryMap = Object.fromEntries(
     interactionSummaryRows.map((item) => [
       item.interactionType,
@@ -995,6 +1008,10 @@ export async function getProductAnalyticsSummary(productId: string, range: Produ
   );
   const reactionMap = Object.fromEntries(reactions.map((item) => [item.reactionType, item._count._all]));
   const reactionTotal = Object.values(reactionMap).reduce((sum, value) => sum + Number(value), 0);
+  const activeSummary: Record<string, number> = {
+    ...activeMap,
+    reaction: reactionTotal,
+  };
   const discussionSummary = discussionSummaryRows[0] ?? { published: BigInt(0), pending: BigInt(0), deleted: BigInt(0) };
   const discussionLikes = Number(discussionLikesRows[0]?.likes ?? BigInt(0));
 
@@ -1140,7 +1157,7 @@ export async function getProductAnalyticsSummary(productId: string, range: Produ
         ? Number(current?.clickedQualifiedExposures || 0) / Number(current?.qualifyingExposures || 0)
         : null,
       sessionOutboundRate: sessions ? outboundSessions / sessions : null,
-      active: { ...activeMap, reaction: reactionTotal },
+      active: activeSummary,
       interactions: Object.fromEntries(
         ["save", "support", "follow", "vote"].map((type) => {
           const item = interactionSummaryMap[type] ?? {
@@ -1180,7 +1197,8 @@ export async function getProductAnalyticsSummary(productId: string, range: Produ
           publishedAt: product.publishedAt,
           range,
         });
-        return meta.metadata.coverage === "complete" &&
+        return includeComparison &&
+          meta.metadata.coverage === "complete" &&
           meta.metadata.comparisonCoverage === "complete"
           ? calculated
           : { state: "insufficient" as const, delta: calculated.delta, percent: null };

@@ -6,10 +6,16 @@ import { join } from "node:path";
 const databaseUrl = process.env.DIRECT_URL || process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error("DIRECT_URL یا DATABASE_URL تنظیم نشده است.");
 
-function run(command: string, args: string[], capture = false) {
+function run(
+  command: string,
+  args: string[],
+  capture = false,
+  env: NodeJS.ProcessEnv = process.env,
+) {
   return execFileSync(command, args, {
     stdio: capture ? ["ignore", "pipe", "inherit"] : "inherit",
     encoding: capture ? "utf8" : undefined,
+    env,
   }) as string | Buffer;
 }
 
@@ -52,6 +58,22 @@ try {
     restoreUrl.toString(),
     backupPath,
   ]);
+
+  const restoredEnv = {
+    ...process.env,
+    DATABASE_URL: restoreUrl.toString(),
+    DIRECT_URL: restoreUrl.toString(),
+  };
+  const yarn = process.platform === "win32" ? "yarn.cmd" : "yarn";
+
+  if (process.argv.includes("--migrate")) {
+    console.log("Running migration rehearsal on restored database...");
+    run(yarn, ["prisma", "migrate", "deploy"], false, restoredEnv);
+  }
+  if (process.argv.includes("--rawag-plus-preflight")) {
+    console.log("Running Rawag Plus production preflight on restored database...");
+    run(yarn, ["rawag-plus:preflight:production"], false, restoredEnv);
+  }
 
   const verification = String(
     run(

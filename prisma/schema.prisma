@@ -257,6 +257,11 @@ model User {
   adminAccount           AdminUser?
   passwordResetRequests  PasswordResetRequest[]
   passwordHistories      PasswordHistory[]
+  plusGiftGrants         PlusGiftGrant[]
+  growthFeedbackFormsCreated GrowthFeedbackForm[] @relation("GrowthFeedbackFormCreatedBy")
+  growthFeedbackResponses    GrowthFeedbackResponse[]
+  performanceAlertRulesCreated PerformanceAlertRule[] @relation("PerformanceAlertRuleCreatedBy")
+  productSpecialOffersCreated ProductSpecialOffer[] @relation("ProductSpecialOfferCreatedBy")
 
   @@index([mergedIntoUserId])
   @@map("users")
@@ -351,6 +356,10 @@ model Workspace {
   billedPayments  Payment[]            @relation("PaymentBillingWorkspace")
   b2bPurchases    B2BPurchase[]
   followers       WorkspaceFollower[]
+  plusGiftGrants  PlusGiftGrant[]
+  growthFeedbackForms GrowthFeedbackForm[]
+  performanceAlertRules PerformanceAlertRule[]
+  productSpecialOffers ProductSpecialOffer[]
 
   @@index([type, status, createdAt])
   @@index([createdByUserId])
@@ -914,6 +923,9 @@ model Product {
   analyticsEvents ProductAnalyticsEvent[]
   interactionEvents ProductInteractionEvent[]
   analyticsDaily ProductAnalyticsDaily[]
+  growthFeedbackForms GrowthFeedbackForm[]
+  performanceAlertRules PerformanceAlertRule[]
+  specialOffers ProductSpecialOffer[]
 
   @@index([status])
   @@index([status, publishedAt, id])
@@ -921,6 +933,91 @@ model Product {
   @@index([ownerWorkspaceId, status, updatedAt])
   @@index([createdByUserId, createdAt])
   @@map("products")
+}
+
+model GrowthFeedbackForm {
+  id              String    @id @default(cuid())
+  workspaceId     String
+  workspace       Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  productId       String
+  product         Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  title           String
+  prompt          String
+  status          String    @default("paused")
+  allowAnonymous  Boolean   @default(true)
+  createdByUserId String?
+  createdBy       User?     @relation("GrowthFeedbackFormCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  responses GrowthFeedbackResponse[]
+
+  @@index([workspaceId, status, updatedAt])
+  @@index([productId, status, updatedAt])
+  @@map("growth_feedback_forms")
+}
+
+model GrowthFeedbackResponse {
+  id        String             @id @default(cuid())
+  formId    String
+  form      GrowthFeedbackForm @relation(fields: [formId], references: [id], onDelete: Cascade)
+  userId    String?
+  user      User?              @relation(fields: [userId], references: [id], onDelete: SetNull)
+  rating    Int?
+  message   String?
+  createdAt DateTime           @default(now())
+
+  @@index([formId, createdAt])
+  @@index([userId, createdAt])
+  @@map("growth_feedback_responses")
+}
+
+model PerformanceAlertRule {
+  id              String    @id @default(cuid())
+  workspaceId     String
+  workspace       Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  productId       String
+  product         Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  metric          String
+  operator        String
+  threshold       Float
+  windowDays      Int       @default(7)
+  cooldownHours   Int       @default(24)
+  status          String    @default("paused")
+  lastEvaluatedAt DateTime?
+  lastTriggeredAt DateTime?
+  lastValue       Float?
+  createdByUserId String?
+  createdBy       User?     @relation("PerformanceAlertRuleCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([workspaceId, status, lastEvaluatedAt])
+  @@index([productId, status, updatedAt])
+  @@map("performance_alert_rules")
+}
+
+model ProductSpecialOffer {
+  id              String    @id @default(cuid())
+  workspaceId     String
+  workspace       Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  productId       String
+  product         Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  title           String
+  description     String?
+  ctaLabel        String?
+  ctaUrl          String?
+  startsAt        DateTime
+  endsAt          DateTime
+  status          String    @default("paused")
+  createdByUserId String?
+  createdBy       User?     @relation("ProductSpecialOfferCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([workspaceId, status, updatedAt])
+  @@index([productId, status, startsAt, endsAt])
+  @@map("product_special_offers")
 }
 
 model Discussion {
@@ -1495,6 +1592,31 @@ model Plan {
   @@map("plans")
 }
 
+model PlusGiftGrant {
+  id              String    @id @default(cuid())
+  campaignKey     String
+  canonicalUserId String
+  canonicalUser   User      @relation(fields: [canonicalUserId], references: [id], onDelete: Restrict)
+  workspaceId     String
+  workspace       Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  eligibleAt      DateTime
+  startsAt        DateTime
+  endsAt          DateTime
+  source          String    @default("verified_signup")
+  status          String    @default("granted")
+  adminReason     String?
+  metadata        Json?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  subscription Subscription?
+
+  @@unique([campaignKey, canonicalUserId])
+  @@index([workspaceId, status, endsAt])
+  @@index([canonicalUserId, createdAt])
+  @@map("plus_gift_grants")
+}
+
 model Subscription {
   id                 String             @id @default(cuid())
   workspaceId        String
@@ -1507,6 +1629,9 @@ model Subscription {
   currentPeriodEnd   DateTime
   cancelAtPeriodEnd  Boolean            @default(false)
   providerReference  String?
+  accessSource       String             @default("legacy")
+  giftGrantId        String?            @unique
+  giftGrant          PlusGiftGrant?     @relation(fields: [giftGrantId], references: [id], onDelete: SetNull)
   metadata           Json?
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
@@ -1514,6 +1639,7 @@ model Subscription {
   payments SubscriptionPayment[]
 
   @@index([workspaceId, status, currentPeriodEnd])
+  @@index([workspaceId, accessSource, currentPeriodStart, currentPeriodEnd])
   @@index([planId, status])
   @@map("subscriptions")
 }

@@ -91,6 +91,25 @@ if (contactEmailRequired) {
   }
 }
 
+const rawagPlusSalesEnabled = enabled("RAWAG_PLUS_SALES_ENABLED");
+const rawagPlusGiftEnabled = enabled("RAWAG_PLUS_GIFT_ENABLED");
+if (rawagPlusGiftEnabled) {
+  const giftKey = valueOf("RAWAG_PLUS_GIFT_CAMPAIGN_KEY");
+  const giftStart = new Date(valueOf("RAWAG_PLUS_GIFT_CAMPAIGN_START"));
+  const giftEnd = new Date(valueOf("RAWAG_PLUS_GIFT_CAMPAIGN_END"));
+  const giftDays = Number(valueOf("RAWAG_PLUS_GIFT_DAYS") || "30");
+  if (giftKey.length < 3) errors.push("RAWAG_PLUS_GIFT_CAMPAIGN_KEY must be configured when gift is enabled");
+  if (Number.isNaN(giftStart.getTime()) || Number.isNaN(giftEnd.getTime()) || giftStart >= giftEnd) {
+    errors.push("Rawag Plus gift campaign start/end must be valid and start before end");
+  }
+  if (!Number.isInteger(giftDays) || giftDays <= 0 || giftDays > 365) {
+    errors.push("RAWAG_PLUS_GIFT_DAYS must be an integer between 1 and 365");
+  }
+}
+if (rawagPlusSalesEnabled) {
+  warnings.push("RAWAG_PLUS_SALES_ENABLED=true: database price/catalog must pass rawag-plus:preflight:production before rollout");
+}
+
 if (warnings.length) {
   console.warn(`Production environment warnings:\n- ${warnings.join("\n- ")}`);
 }

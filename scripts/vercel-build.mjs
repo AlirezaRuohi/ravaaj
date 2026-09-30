@@ -53,6 +53,7 @@ if (isProductionDeployment) {
   run(executable("prisma"), ["migrate", "deploy"]);
   run(executable("tsx"), ["scripts/database-doctor.ts"]);
   run(executable("prisma"), ["migrate", "status"]);
+  run(yarn, ["rawag-plus:preflight:production"]);
 }
 
 // Database verification is the final Production release gate. If it fails,

@@ -61,6 +61,12 @@ jobs:
       ADMIN_SEED_PASSWORD: ${{ secrets.ADMIN_SEED_PASSWORD }}
       ADMIN_SEED_NAME: ${{ secrets.ADMIN_SEED_NAME }}
       ADMIN_ROTATE_PASSWORD: ${{ inputs.rotate_admin_password }}
+      RAWAG_PLUS_SALES_ENABLED: ${{ vars.RAWAG_PLUS_SALES_ENABLED }}
+      RAWAG_PLUS_GIFT_ENABLED: ${{ vars.RAWAG_PLUS_GIFT_ENABLED }}
+      RAWAG_PLUS_GIFT_CAMPAIGN_KEY: ${{ vars.RAWAG_PLUS_GIFT_CAMPAIGN_KEY }}
+      RAWAG_PLUS_GIFT_CAMPAIGN_START: ${{ vars.RAWAG_PLUS_GIFT_CAMPAIGN_START }}
+      RAWAG_PLUS_GIFT_CAMPAIGN_END: ${{ vars.RAWAG_PLUS_GIFT_CAMPAIGN_END }}
+      RAWAG_PLUS_GIFT_DAYS: ${{ vars.RAWAG_PLUS_GIFT_DAYS }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -75,5 +81,7 @@ jobs:
         run: corepack enable && corepack prepare yarn@1.22.22 --activate && yarn install --frozen-lockfile --non-interactive
       - name: Deploy migrations and verify runtime contract
         run: yarn db:release
+      - name: Rawag Plus production preflight
+        run: yarn rawag-plus:preflight:production
       - name: Confirm database migration status
         run: yarn prisma migrate status

@@ -1,5 +1,6 @@
 import { SubscriptionStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
+import { getPlanLimits } from "@/lib/revenue/plus-contract";
 
 export type WorkspaceEntitlements = Record<string, boolean>;
 
@@ -30,6 +31,7 @@ export async function getWorkspaceEntitlementState(workspaceId: string) {
       where: {
         workspaceId,
         status: { in: [SubscriptionStatus.active, SubscriptionStatus.trialing] },
+        currentPeriodStart: { lte: now },
         currentPeriodEnd: { gt: now },
       },
       include: { plan: { select: { id: true, key: true, name: true, entitlements: true } } },
@@ -45,6 +47,7 @@ export async function getWorkspaceEntitlementState(workspaceId: string) {
     plan: subscription?.plan ?? freePlan ?? { id: "fallback-free", key: "free", name: "رایگان", entitlements: FALLBACK_FREE_ENTITLEMENTS },
     subscription,
     entitlements,
+    limits: getPlanLimits(subscription?.plan.key ?? freePlan?.key),
   };
 }
 

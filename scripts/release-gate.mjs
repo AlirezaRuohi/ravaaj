@@ -30,7 +30,7 @@ if (fs.existsSync(path.join(root, "package-lock.json"))) {
 
 const packageJson = JSON.parse(read("package.json") || "{}");
 const scripts = packageJson.scripts ?? {};
-for (const script of ["auth:normalize", "quality:phase5", "quality:phase6", "lint:ci", "typecheck", "test:unit", "postdeploy:smoke", "db:assert-production-provider"]) {
+for (const script of ["auth:normalize", "quality:phase5", "quality:phase6", "lint:ci", "typecheck", "test:unit", "postdeploy:smoke", "db:assert-production-provider", "rawag-plus:preflight:production"]) {
   if (!scripts[script]) failures.push(`package.json: missing script '${script}'`);
 }
 if (packageJson.packageManager !== "yarn@1.22.22") {
@@ -48,8 +48,8 @@ expectText(
 );
 expectText(
   "scripts/vercel-build.mjs",
-  /if \(isProductionDeployment\) \{[\s\S]*?reconcile-production-migrations\.mjs[\s\S]*?"migrate", "deploy"[\s\S]*?database-doctor\.ts[\s\S]*?"migrate", "status"[\s\S]*?\}/,
-  "Production migration must reconcile reviewed history drift, deploy, verify the runtime contract, then verify migration status",
+  /if \(isProductionDeployment\) \{[\s\S]*?reconcile-production-migrations\.mjs[\s\S]*?"migrate", "deploy"[\s\S]*?database-doctor\.ts[\s\S]*?"migrate", "status"[\s\S]*?rawag-plus:preflight:production[\s\S]*?\}/,
+  "Production migration must reconcile reviewed history drift, deploy, verify the runtime contract, verify migration status, then run the Rawag Plus production preflight",
 );
 expectText(
   "scripts/vercel-build.mjs",
@@ -94,6 +94,7 @@ const reconcileIndex = vercelBuild.indexOf('run(process.execPath, ["scripts/reco
 const migrateIndex = vercelBuild.indexOf('run(executable("prisma"), ["migrate", "deploy"])');
 const doctorIndex = vercelBuild.indexOf('run(executable("tsx"), ["scripts/database-doctor.ts"])');
 const migrationStatusBuildIndex = vercelBuild.indexOf('run(executable("prisma"), ["migrate", "status"])');
+const rawagPlusPreflightIndex = vercelBuild.indexOf('run(yarn, ["rawag-plus:preflight:production"])');
 if (unitIndex < 0) failures.push("scripts/vercel-build.mjs: unit tests must run before Production migration");
 if (phase6Index < 0 || (unitIndex >= 0 && phase6Index <= unitIndex)) {
   failures.push("scripts/vercel-build.mjs: Phase 6 must run after unit tests and before Production release");
@@ -115,6 +116,9 @@ if (doctorIndex < 0 || (migrateIndex >= 0 && doctorIndex <= migrateIndex)) {
 }
 if (migrationStatusBuildIndex < 0 || (doctorIndex >= 0 && migrationStatusBuildIndex <= doctorIndex)) {
   failures.push("scripts/vercel-build.mjs: Prisma migration status must be checked after database doctor");
+}
+if (rawagPlusPreflightIndex < 0 || (migrationStatusBuildIndex >= 0 && rawagPlusPreflightIndex <= migrationStatusBuildIndex)) {
+  failures.push("scripts/vercel-build.mjs: Rawag Plus production preflight must run after Prisma migration status");
 }
 
 const databaseReleaseWorkflow = read(".github/workflows/release-database.yml");

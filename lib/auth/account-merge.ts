@@ -277,6 +277,7 @@ async function mergeUserWorkspaceState(
       tx.mediaAsset.updateMany({ where: { workspaceId: sourceWorkspaceId }, data: { workspaceId: targetWorkspaceId } }),
       tx.promotionOrder.updateMany({ where: { workspaceId: sourceWorkspaceId }, data: { workspaceId: targetWorkspaceId } }),
       tx.subscription.updateMany({ where: { workspaceId: sourceWorkspaceId }, data: { workspaceId: targetWorkspaceId } }),
+      tx.plusGiftGrant.updateMany({ where: { workspaceId: sourceWorkspaceId }, data: { workspaceId: targetWorkspaceId } }),
       tx.analyticsEvent.updateMany({ where: { workspaceId: sourceWorkspaceId }, data: { workspaceId: targetWorkspaceId } }),
       tx.payment.updateMany({ where: { billingWorkspaceId: sourceWorkspaceId }, data: { billingWorkspaceId: targetWorkspaceId } }),
     ]);
@@ -423,6 +424,47 @@ async function mergePublicProfileAndTeamState(
   ]);
 }
 
+async function mergePlusGiftGrantIdentity(
+  tx: Prisma.TransactionClient,
+  sourceUserId: string,
+  targetUserId: string,
+) {
+  const sourceGrants = await tx.plusGiftGrant.findMany({
+    where: { canonicalUserId: sourceUserId },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+  });
+
+  for (const grant of sourceGrants) {
+    const targetGrant = await tx.plusGiftGrant.findUnique({
+      where: {
+        campaignKey_canonicalUserId: {
+          campaignKey: grant.campaignKey,
+          canonicalUserId: targetUserId,
+        },
+      },
+      select: { id: true },
+    });
+
+    if (targetGrant) {
+      // Preserve both historical access periods. Mark the duplicate provenance
+      // for admin review instead of deleting financial/access history.
+      await tx.plusGiftGrant.update({
+        where: { id: grant.id },
+        data: {
+          status: "merged_duplicate",
+          adminReason: `identity merged into ${targetUserId}; canonical grant ${targetGrant.id} already exists`,
+        },
+      });
+      continue;
+    }
+
+    await tx.plusGiftGrant.update({
+      where: { id: grant.id },
+      data: { canonicalUserId: targetUserId },
+    });
+  }
+}
+
 async function mergeWorkspaceUserReferences(
   tx: Prisma.TransactionClient,
   sourceUserId: string,
@@ -557,6 +599,7 @@ export async function mergeUserAccounts(input: {
     await mergeLaunchReminderRows(tx, source.id, target.id);
     await mergeAdminRecordUserReferences(tx, source.id, target.id);
     await mergeUserWorkspaceState(tx, source.id, target.id);
+    await mergePlusGiftGrantIdentity(tx, source.id, target.id);
     await mergeWorkspaceUserReferences(tx, source.id, target.id);
     await mergePublicProfileAndTeamState(tx, source.id, target.id);
     await mergeWalletAccounts(tx, source.id, target.id);
