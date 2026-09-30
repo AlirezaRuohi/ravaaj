@@ -4,6 +4,7 @@ import { OrganizationType, Prisma, WorkspaceMemberRole, WorkspaceType } from "@p
 import { prisma } from "@/lib/db/prisma";
 import { normalizeIranPhone } from "@/lib/auth/phone";
 import { canManageWorkspaceContent, canManageWorkspaceFinance, canManageWorkspaceMembers, type WorkspaceSummary } from "@/lib/workspaces/types";
+import { assertCanReserveWorkspaceMember, WorkspaceQuotaExceededError } from "@/lib/revenue/quotas";
 
 const ORGANIZATION_TYPES = new Set<OrganizationType>([
   OrganizationType.startup,
@@ -270,36 +271,43 @@ export async function inviteWorkspaceMember(input: {
     }
   }
 
-  const now = new Date();
-  await prisma.workspaceInvite.updateMany({
-    where: {
-      workspaceId: input.workspaceId,
-      status: "pending",
-      expiresAt: { lte: now },
-      ...(isEmail ? { email: identifier } : { phone: identifier }),
-    },
-    data: { status: "expired" },
-  });
-
   const rawToken = crypto.randomBytes(24).toString("hex");
   const tokenHash = crypto.createHash("sha256").update(rawToken).digest("hex");
-  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-  const existingPending = await prisma.workspaceInvite.findFirst({
-    where: {
-      workspaceId: input.workspaceId,
-      status: "pending",
-      expiresAt: { gt: now },
-      ...(isEmail ? { email: identifier } : { phone: identifier }),
-    },
-    orderBy: { createdAt: "desc" },
-  });
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
 
-  const invite = existingPending
-    ? await prisma.workspaceInvite.update({
-        where: { id: existingPending.id },
-        data: { invitedByUserId: input.actorUserId, role: input.role, tokenHash, expiresAt },
-      })
-    : await prisma.workspaceInvite.create({
+  try {
+    const invite = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`rawag-workspace-members:${input.workspaceId}`}))`;
+
+      await tx.workspaceInvite.updateMany({
+        where: {
+          workspaceId: input.workspaceId,
+          status: "pending",
+          expiresAt: { lte: now },
+        },
+        data: { status: "expired" },
+      });
+
+      const existingPending = await tx.workspaceInvite.findFirst({
+        where: {
+          workspaceId: input.workspaceId,
+          status: "pending",
+          expiresAt: { gt: now },
+          ...(isEmail ? { email: identifier } : { phone: identifier }),
+        },
+        orderBy: { createdAt: "desc" },
+      });
+
+      if (existingPending) {
+        return tx.workspaceInvite.update({
+          where: { id: existingPending.id },
+          data: { invitedByUserId: input.actorUserId, role: input.role, tokenHash, expiresAt },
+        });
+      }
+
+      await assertCanReserveWorkspaceMember(tx, input.workspaceId, now);
+      return tx.workspaceInvite.create({
         data: {
           workspaceId: input.workspaceId,
           invitedByUserId: input.actorUserId,
@@ -310,11 +318,18 @@ export async function inviteWorkspaceMember(input: {
           expiresAt,
         },
       });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 
-  // Even when the recipient already has a Ravaj account, membership is never
-  // activated here. The recipient must explicitly accept using their own
-  // verified identity in /api/me/workspaces/invites.
-  return { ...invite, inviteToken: rawToken };
+    // Even when the recipient already has a Ravaj account, membership is never
+    // activated here. The recipient must explicitly accept using their own
+    // verified identity in /api/me/workspaces/invites.
+    return { ...invite, inviteToken: rawToken };
+  } catch (error) {
+    if (error instanceof WorkspaceQuotaExceededError) {
+      throw new WorkspaceError(error.code, error.message, 409);
+    }
+    throw error;
+  }
 }
 
 export type WorkspaceTransactionClient = Prisma.TransactionClient;
