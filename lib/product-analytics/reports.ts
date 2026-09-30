@@ -992,7 +992,9 @@ export async function getProductAnalyticsSummary(
   const outboundSessions = Number(current?.outboundSessions || 0);
   const impressions = Number(current?.cardImpressions || 0);
   const cardClicks = Number(current?.cardClicks || 0);
-  const activeMap = Object.fromEntries(active.map((item) => [item.type, item._count._all]));
+  const activeMap: Record<string, number> = Object.fromEntries(
+    active.map((item) => [item.type, Number(item._count._all)]),
+  );
   const interactionSummaryMap = Object.fromEntries(
     interactionSummaryRows.map((item) => [
       item.interactionType,
