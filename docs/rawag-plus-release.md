@@ -1,0 +1,38 @@
+# وضعیت تکمیل فنی رواج
+
+## Baseline
+
+- base: `master@c2b830ecddda8a9415d226e6c39cfdf91e561e57`
+- بررسی ۳۰ سپتامبر ۲۰۲۶: `master` با commit مبنا identical بود.
+- نسخه‌های package.json: Next.js 16.2.6، React 19.2.4، Prisma 6.19.3، PostgreSQL.
+
+## فاز ۰ — تطبیق
+
+یافته‌های تأییدشده:
+
+1. entitlement فعلی پایان دوره را بررسی می‌کند اما شروع دوره را نه.
+2. API اشتراک با بیشترین `currentPeriodEnd` رکورد را انتخاب می‌کند و دورهٔ آینده را از جاری تفکیک نمی‌کند.
+3. خرید اشتراکِ همان پلن در زمان اعتبار باقی‌مانده رد می‌شود.
+4. fulfillment فعلی اشتراک‌های active/trialing را cancel کرده و دورهٔ تازه را از لحظهٔ پرداخت شروع می‌کند؛ اعتبار باقی‌مانده از بین می‌رود.
+5. checkout جدید هنوز cycle سالانه و B2B را می‌پذیرد.
+6. seed اصلی destructive است و برای production نباید جهت تنظیم catalog اجرا شود.
+
+## تصمیم‌ها
+
+- کلید داخلی `pro` برای سازگاری نگه داشته می‌شود؛ نام نمایشی «رواج پلاس» است.
+- فروش جدید fail-closed و فقط monthly است.
+- دوره‌های خرید بعدی به انتهای timeline قابل استفاده صف می‌شوند؛ دورهٔ جاری cancel نمی‌شود.
+- محاسبهٔ billing calendar در UTC و clamp انتهای ماه انجام می‌شود.
+- مهاجرت gift/source/quota در PR جدا و افزایشی انجام می‌شود؛ هیچ seed/reset روی production اجرا نمی‌شود.
+
+## اجرا و تست
+
+در این شاخه ابتدا pure contract و regression testها اضافه می‌شوند. اجرای gate کامل نیازمند checkout محلی repository و env تست است. از GitHub connector امکان اجرای runtime/DB test وجود ندارد؛ نتیجهٔ تست اجرا‌نشده به‌عنوان pass گزارش نمی‌شود.
+
+## rollout / rollback
+
+تا قبل از migration هدیه:
+- `RAWAG_PLUS_GIFT_ENABLED=false`
+- `RAWAG_PLUS_SALES_ENABLED=false` مگر بعد از تعیین قیمت معتبر و تأیید عرضه.
+
+rollback این مرحله با خاموش‌کردن flag فروش و بازگرداندن کد ممکن است و دادهٔ مالی حذف نمی‌شود.
