@@ -97,6 +97,7 @@ function parseBoundary(raw: string, timezone: ProductAnalyticsTimezone) {
 export function parseProductAnalyticsRange(
   search: URLSearchParams,
   now = new Date(),
+  maxHistoryDays = 180,
 ): ProductAnalyticsRange {
   const timezone = assertTimezone(search.get("timezone") || "Asia/Tehran");
   const rawFrom = search.get("from");
@@ -120,7 +121,8 @@ export function parseProductAnalyticsRange(
   }
 
   const duration = to.getTime() - from.getTime();
-  if (duration > 180 * 86400000) throw new Error("RANGE_TOO_LARGE");
+  const safeMaxHistoryDays = Math.max(1, Math.min(365, Math.floor(maxHistoryDays)));
+  if (duration > safeMaxHistoryDays * 86400000) throw new Error("RANGE_TOO_LARGE");
 
   return {
     from,

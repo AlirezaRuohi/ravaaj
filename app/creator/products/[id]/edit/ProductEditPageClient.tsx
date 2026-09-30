@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRight, Loader2 } from "lucide-react";
+import { ArrowRight, BarChart3, Loader2 } from "lucide-react";
 import ProductSubmitForm, { type ProductCategory, type ProductStage, type ProductSubmitInitialData } from "@/components/creator/ProductSubmitForm";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 
@@ -279,11 +279,24 @@ export default function ProductEditPageClient({ slug }: { slug: string }) {
   }
 
   return (
-    <ProductSubmitForm
-      mode="edit"
-      productSlug={product.slug}
-      initialData={mapProductToInitialData(product)}
-      backHref="/me?view=products"
-    />
+    <>
+      <div dir="rtl" className="bg-slate-50 px-4 pt-5">
+        <div className="mx-auto flex max-w-6xl justify-end">
+          <Link
+            href={`/me/products/${encodeURIComponent(product.slug)}/analytics`}
+            className="inline-flex h-11 items-center gap-2 rounded-2xl border border-violet-100 bg-white px-4 text-xs font-black text-violet-700 no-underline shadow-sm transition hover:bg-violet-50"
+          >
+            <BarChart3 className="h-4 w-4" />
+            تحلیل محصول
+          </Link>
+        </div>
+      </div>
+      <ProductSubmitForm
+        mode="edit"
+        productSlug={product.slug}
+        initialData={mapProductToInitialData(product)}
+        backHref="/me?view=products"
+      />
+    </>
   );
 }

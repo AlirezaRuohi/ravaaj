@@ -8,12 +8,14 @@
 Baseline، schema، migrationها، نقش‌ها، payment/subscription flow، قرارداد Free/Plus، policy فروش و rollback بررسی و تثبیت شدند.
 
 ## فاز ۱ — هستهٔ پلاس و quotaهای پایه
-وضعیت: در حال بسته‌شدن.
+وضعیت: انجام‌شده.
 
 اشتراک، هدیه، timeline خرید، منشأ access، فروش ماهانه، سقف اعضا، گالری محصول و فضای Workspace در این فاز قرار دارند. downgrade نباید داده را حذف کند.
 
 ## فاز ۲ — تحلیل سازنده و history پلن
-تاریخچهٔ تحلیل ۳۰ روز برای رایگان و تا ۳۶۵ روز دادهٔ موجود برای پلاس، maker-facing analytics، range guard، usage/coverage UX و exportهای مجاز.
+وضعیت: پیاده‌سازی‌شده؛ عبور از Preview build شرط بسته‌شدن نهایی است.
+
+تاریخچهٔ تحلیل ۳۰ روز برای رایگان و تا ۳۶۵ روز دادهٔ موجود برای پلاس، maker-facing analytics، range guard، usage/coverage UX و exportهای مجاز. روز جاری ناقص از گزارش حذف می‌شود و comparison فقط داخل history همان پلن اجرا می‌شود.
 
 ## فاز ۳ — ابزارهای رشد پلاس
 فرم بازخورد فعال، هشدارهای عملکرد، پیشنهادهای ویژه و quotaهای مربوط به هرکدام با mutationهای اتمیک و audit trail.
