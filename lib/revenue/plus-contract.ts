@@ -136,3 +136,30 @@ function addUtcCalendarMonths(start: Date, months: number) {
 export function addBillingPeriod(start: Date, billingCycle: BillingCycle) {
   return addUtcCalendarMonths(start, billingCycle === BillingCycle.yearly ? 12 : 1);
 }
+
+
+export function resolveSignupGiftEligibility(input: {
+  userCreatedAt: Date;
+  firstVerifiedAt: Date | null;
+  config: RawagRevenueConfig["giftCampaign"];
+}) {
+  const { config, userCreatedAt, firstVerifiedAt } = input;
+  if (!config.enabled || !config.valid || !config.startsAt || !config.endsAt || !firstVerifiedAt) {
+    return { eligible: false as const, qualifiedAt: null };
+  }
+  const start = config.startsAt.getTime();
+  const end = config.endsAt.getTime();
+  const created = userCreatedAt.getTime();
+  const verified = firstVerifiedAt.getTime();
+
+  // Conservative launch policy: legacy accounts are not swept into the gift.
+  // Both account creation and the first verified identity must be in [start, end).
+  if (created < start || created >= end || verified < start || verified >= end) {
+    return { eligible: false as const, qualifiedAt: null };
+  }
+  return { eligible: true as const, qualifiedAt: firstVerifiedAt };
+}
+
+export function addGiftDuration(start: Date, giftDays: number) {
+  return new Date(start.getTime() + Math.max(1, Math.trunc(giftDays)) * 86_400_000);
+}
