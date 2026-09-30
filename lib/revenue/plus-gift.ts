@@ -65,10 +65,10 @@ async function collectMergedIdentityIds(canonicalUserId: string, tx: Prisma.Tran
 export async function grantEligibleSignupPlusGift(userId: string): Promise<GiftGrantResult> {
   const config = getRawagRevenueConfig();
   const campaign = config.giftCampaign;
-  if (!campaign.enabled || !campaign.valid || !campaignKey || !campaign.startsAt || !campaign.endsAt) {
+  if (!campaign.enabled || !campaign.valid || !campaign.key || !campaign.startsAt || !campaign.endsAt) {
     return { status: "disabled" };
   }
-  const campaignKey = campaignKey;
+  const campaignKey: string = campaign.key;
 
   return prisma.$transaction(async (tx) => {
     const canonical = await resolveCanonicalUser(userId, tx);
