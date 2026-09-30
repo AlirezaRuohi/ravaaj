@@ -195,7 +195,6 @@ export async function POST(request: Request) {
   let billingWorkspaceId: string | null = null;
   let promotionTarget: { id: string; price: number; productId: string; packageId: string; durationDays: number; packageTitle: string } | null = null;
   let subscriptionTarget: { planId: string; planKey: string; planName: string; billingCycle: BillingCycle; periodAmount: number } | null = null;
-  let b2bTarget: { id: string; slug: string; title: string; price: number } | null = null;
   let verifiedTopupAttempt: ReturnType<typeof verifyWalletTopupAttemptToken> = null;
   let campaignSettlementVerified = false;
   let amountLockedByTarget = false;
@@ -646,7 +645,6 @@ export async function POST(request: Request) {
             promotionOrderId: promotionTarget?.id ?? null,
             subscriptionPlanKey: subscriptionTarget?.planKey ?? null,
             subscriptionBillingCycle: subscriptionTarget?.billingCycle ?? null,
-            insightSlug: b2bTarget?.slug ?? null,
             rewardId: reward?.id ?? null,
             rewardTitle: reward?.title ?? null,
             rewardDescription: reward?.description ?? null,
@@ -792,29 +790,6 @@ export async function POST(request: Request) {
               periodEnd: periodEnd.toISOString(),
               queued: periodStart.getTime() > now.getTime(),
             } as Prisma.InputJsonValue,
-          },
-        });
-      }
-
-      if (b2bTarget && paymentSucceeded && billingWorkspaceId) {
-        const purchase = await tx.b2BPurchase.create({
-          data: {
-            workspaceId: billingWorkspaceId,
-            insightProductId: b2bTarget.id,
-            paymentId: created.id,
-            createdByUserId: userId,
-          },
-        });
-        await tx.analyticsEvent.create({
-          data: {
-            workspaceId: billingWorkspaceId,
-            actorUserId: userId,
-            eventType: "B2B_INSIGHT_PURCHASE",
-            entityType: "b2b_insight",
-            entityId: b2bTarget.id,
-            entitySlug: b2bTarget.slug,
-            source: "revenue_checkout",
-            metadata: { purchaseId: purchase.id, amount } as Prisma.InputJsonValue,
           },
         });
       }
