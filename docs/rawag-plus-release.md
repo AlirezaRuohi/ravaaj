@@ -82,3 +82,18 @@ rollback این مرحله با خاموش‌کردن flag فروش و بازگ�
 - همهٔ create/update/archiveها audit event ثبت می‌کنند و activation quota زیر advisory lock + Serializable transaction enforce می‌شود.
 - downgrade هیچ فرم، هشدار، پاسخ یا پیشنهاد قبلی را حذف نمی‌کند؛ فقط activation جدیدِ بالاتر از سقف را می‌بندد.
 - Preview بدون migration جدید با graceful fallback صفحه عمومی محصول را نمی‌شکند؛ Production migration در release pipeline اجرا می‌شود.
+
+
+## فاز ۴ — تجربه خرید، مدیریت و عملیات
+
+وضعیت: پیاده‌سازی‌شده؛ Preview build نهایی باید سبز شود.
+
+- Revenue Center اکنون usage واقعی اعضای مدیریتی و فضای Workspace را کنار سقف پلن نمایش می‌دهد و سقف گالری، تاریخچه Analytics و Growth Tools را شفاف می‌کند.
+- تاریخچهٔ پرداخت و دوره‌های Plus از SubscriptionPayment در سطح Workspace خوانده می‌شود؛ بنابراین پرداخت یک عضو برای اعضای مالی مجاز Workspace قابل مشاهده است.
+- UX تمدید همچنان دستی است و دورهٔ آینده جدا از دورهٔ جاری نمایش داده می‌شود.
+- پنل /admin/rawag-plus فقط با settings.manage قابل دسترسی است و قیمت ماهانه و active بودن Plan را با Audit تغییر می‌دهد.
+- RAWAG_PLUS_SALES_ENABLED و تنظیمات کمپین هدیه از پنل فقط خواندنی هستند؛ Feature Flagهای Production همچنان در Environment مدیریت می‌شوند.
+- پنل Admin تعداد اشتراک‌های paid/gift، دوره‌های آینده، درآمد و خطای پرداخت ۳۰ روز اخیر، پرداخت‌های اخیر و Gift Reviewهای باز را نمایش می‌دهد.
+- تعارض PAID_TIMELINE_EXISTS اکنون به‌صورت PlusGiftGrant با status=needs_review persist می‌شود تا از بین نرود و در صف عملیات دیده شود.
+- ثبت رسیدگی Admin فقط پرونده را acknowledge می‌کند و اشتراک یا پرداخت را خودکار تغییر نمی‌دهد.
+- همهٔ تغییرهای Admin مرتبط با Plan و Review در Admin Audit ثبت می‌شوند.

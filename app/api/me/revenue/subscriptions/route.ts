@@ -17,7 +17,8 @@ export async function GET() {
 async function listSubscriptions(userId: string) {
   const membership = await getActiveWorkspaceForUser(userId);
   const now = new Date();
-  const [plans, current, upcoming] = await Promise.all([
+  const canViewBillingHistory = canManageWorkspaceFinance(membership.role);
+  const [plans, current, upcoming, billingHistory] = await Promise.all([
     prisma.plan.findMany({
       where: { key: { in: [RAWAG_FREE_PLAN_KEY, RAWAG_PLUS_PLAN_KEY] } },
       orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
@@ -41,6 +42,31 @@ async function listSubscriptions(userId: string) {
       include: { plan: true },
       orderBy: [{ currentPeriodStart: "asc" }, { createdAt: "asc" }],
     }),
+    canViewBillingHistory
+      ? prisma.subscriptionPayment.findMany({
+          where: { subscription: { workspaceId: membership.workspace.id } },
+          include: {
+            payment: {
+              select: {
+                orderCode: true,
+                amount: true,
+                status: true,
+                gatewayRef: true,
+                createdAt: true,
+              },
+            },
+            subscription: {
+              select: {
+                id: true,
+                accessSource: true,
+                plan: { select: { key: true, name: true } },
+              },
+            },
+          },
+          orderBy: { createdAt: "desc" },
+          take: 12,
+        })
+      : Promise.resolve([]),
   ]);
   const config = getRawagRevenueConfig();
   const publicPlans = plans.map((plan) => ({
@@ -60,12 +86,32 @@ async function listSubscriptions(userId: string) {
   const plusPlan = plans.find((plan) => plan.key === RAWAG_PLUS_PLAN_KEY);
   return NextResponse.json({
     ok: true,
-    canPurchase: canManageWorkspaceFinance(membership.role),
+    canPurchase: canViewBillingHistory,
+    canViewBillingHistory,
     pricingConfigured: Boolean(config.plusSalesEnabled && plusPlan?.active && (plusPlan.monthlyPrice ?? 0) > 0),
     salesEnabled: config.plusSalesEnabled,
     plans: publicPlans,
     current: normalizeSubscription(current),
     upcoming: normalizeSubscription(upcoming),
+    billingHistory: billingHistory.map((row) => ({
+      id: row.id,
+      periodStart: row.periodStart.toISOString(),
+      periodEnd: row.periodEnd.toISOString(),
+      subscription: {
+        id: row.subscription.id,
+        accessSource: row.subscription.accessSource,
+        plan: {
+          ...row.subscription.plan,
+          name: row.subscription.plan.key === RAWAG_PLUS_PLAN_KEY
+            ? RAWAG_PLAN_DISPLAY_NAMES.pro
+            : row.subscription.plan.name,
+        },
+      },
+      payment: {
+        ...row.payment,
+        createdAt: row.payment.createdAt.toISOString(),
+      },
+    })),
   });
 }
 

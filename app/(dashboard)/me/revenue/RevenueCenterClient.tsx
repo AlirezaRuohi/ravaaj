@@ -27,7 +27,34 @@ type PromotionOrder = { id: string; price: number; status: string; product: { sl
 type PromotionsResponse = { ok: true; canPurchase: boolean; pricingConfigured: boolean; packages: PromotionPackage[]; products: PromotionProduct[]; orders: PromotionOrder[] };
 type PlanRow = { id: string; key: string; name: string; description?: string | null; monthlyPrice: number; yearlyPrice: number; active: boolean; entitlements: unknown };
 type SubscriptionRow = { id: string; status: string; accessSource: string; billingCycle: "monthly" | "yearly"; currentPeriodStart: string; currentPeriodEnd: string; cancelAtPeriodEnd: boolean; plan: PlanRow };
-type SubscriptionsResponse = { ok: true; canPurchase: boolean; pricingConfigured: boolean; salesEnabled: boolean; plans: PlanRow[]; current: SubscriptionRow | null; upcoming: SubscriptionRow | null };
+type BillingHistoryRow = {
+  id: string;
+  periodStart: string;
+  periodEnd: string;
+  subscription: { id: string; accessSource: string; plan: { key: string; name: string } };
+  payment: { orderCode: string; amount: number; status: string; gatewayRef: string | null; createdAt: string };
+};
+type SubscriptionsResponse = { ok: true; canPurchase: boolean; canViewBillingHistory: boolean; pricingConfigured: boolean; salesEnabled: boolean; plans: PlanRow[]; current: SubscriptionRow | null; upcoming: SubscriptionRow | null; billingHistory: BillingHistoryRow[] };
+type EntitlementsResponse = {
+  ok: true;
+  workspaceId: string;
+  plan: { key: string; name: string };
+  limits: {
+    analyticsHistoryDays: number;
+    productGalleryImages: number;
+    workspaceStorageBytes: number;
+    managingMembers: number;
+    activeFeedbackFormsPerEntity: number;
+    activePerformanceAlertRules: number;
+    activeSpecialOffersPerProduct: number;
+  };
+  usage: {
+    managingMembers: { active: number; pendingInvites: number; used: number; limit: number };
+    storageBytes: { used: number; limit: number };
+    productGalleryImages: { limit: number };
+    analyticsHistoryDays: { limit: number };
+  };
+};
 type InsightProduct = { id: string; slug: string; title: string; description?: string | null; price: number; status: string };
 type InsightPurchase = { id: string; insightProductId: string; accessExpiresAt?: string | null; insightProduct: InsightProduct };
 type InsightsResponse = { ok: true; eligible: boolean; canPurchase: boolean; products: InsightProduct[]; purchases: InsightPurchase[] };
@@ -56,6 +83,18 @@ function faDate(value: string | Date | null | undefined) {
   return Number.isNaN(date.getTime()) ? "—" : new Intl.DateTimeFormat("fa-IR", { dateStyle: "medium" }).format(date);
 }
 
+function formatBytes(value: number) {
+  const gib = value / (1024 * 1024 * 1024);
+  if (gib >= 1) return `${gib.toLocaleString("fa-IR", { maximumFractionDigits: 1 })} گیگابایت`;
+  const mib = value / (1024 * 1024);
+  return `${mib.toLocaleString("fa-IR", { maximumFractionDigits: 0 })} مگابایت`;
+}
+
+function usagePercent(used: number, limit: number) {
+  if (limit <= 0) return used > 0 ? 100 : 0;
+  return Math.max(0, Math.min(100, Math.round((used / limit) * 100)));
+}
+
 function listEntitlements(value: unknown) {
   if (Array.isArray(value)) return value.filter((item): item is string => typeof item === "string");
   if (!value || typeof value !== "object") return [];
@@ -78,6 +117,7 @@ export default function RevenueCenterClient() {
   const [promotions, setPromotions] = useState<PromotionsResponse | null>(null);
   const [subscriptions, setSubscriptions] = useState<SubscriptionsResponse | null>(null);
   const [insights, setInsights] = useState<InsightsResponse | null>(null);
+  const [entitlements, setEntitlements] = useState<EntitlementsResponse | null>(null);
   const [busy, setBusy] = useState(true);
   const [actionBusy, setActionBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -88,16 +128,18 @@ export default function RevenueCenterClient() {
     setBusy(true);
     setMessage("");
     try {
-      const [a, b, c, d] = await Promise.all([
+      const [a, b, c, d, e] = await Promise.all([
         getJson<OverviewResponse>("/api/me/revenue/overview"),
         getJson<PromotionsResponse>("/api/me/revenue/promotions"),
         getJson<SubscriptionsResponse>("/api/me/revenue/subscriptions"),
         getJson<InsightsResponse>("/api/me/revenue/insights"),
+        getJson<EntitlementsResponse>("/api/me/revenue/entitlements"),
       ]);
       setOverview(a);
       setPromotions(b);
       setSubscriptions(c);
       setInsights(d);
+      setEntitlements(e);
       setProductId((current) => current || b.products[0]?.id || "");
       setPackageKey((current) => current || b.packages.find((item) => item.active && item.price > 0)?.key || b.packages[0]?.key || "");
     } catch (error) {
@@ -237,6 +279,62 @@ export default function RevenueCenterClient() {
               </div>
             ) : null}
 
+            {entitlements ? (
+              <div className="rounded-[28px] border border-violet-100 bg-white p-5">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-black text-violet-700">مصرف و سقف‌های پلن</p>
+                    <h2 className="mt-1 text-lg font-black text-slate-950">{entitlements.plan.name}</h2>
+                  </div>
+                  {entitlements.plan.key !== "pro" ? (
+                    <span className="rounded-xl bg-violet-50 px-3 py-2 text-xs font-black text-violet-700">با Plus سقف‌های بالاتر فعال می‌شود</span>
+                  ) : null}
+                </div>
+                <div className="mt-4 grid gap-3 md:grid-cols-2">
+                  <UsageMeter
+                    label="اعضای مدیریتی و دعوت‌های رزروشده"
+                    value={`${entitlements.usage.managingMembers.used.toLocaleString("fa-IR")} از ${entitlements.usage.managingMembers.limit.toLocaleString("fa-IR")}`}
+                    percent={usagePercent(entitlements.usage.managingMembers.used, entitlements.usage.managingMembers.limit)}
+                  />
+                  <UsageMeter
+                    label="فضای ذخیره‌سازی Workspace"
+                    value={`${formatBytes(entitlements.usage.storageBytes.used)} از ${formatBytes(entitlements.usage.storageBytes.limit)}`}
+                    percent={usagePercent(entitlements.usage.storageBytes.used, entitlements.usage.storageBytes.limit)}
+                  />
+                  <UsageMeter
+                    label="تصویر در گالری هر محصول"
+                    value={`تا ${entitlements.limits.productGalleryImages.toLocaleString("fa-IR")} تصویر`}
+                    percent={0}
+                    informational
+                  />
+                  <UsageMeter
+                    label="تاریخچه تحلیل"
+                    value={`تا ${entitlements.limits.analyticsHistoryDays.toLocaleString("fa-IR")} روز`}
+                    percent={0}
+                    informational
+                  />
+                  <UsageMeter
+                    label="فرم بازخورد فعال"
+                    value={`تا ${entitlements.limits.activeFeedbackFormsPerEntity.toLocaleString("fa-IR")} برای هر محصول`}
+                    percent={0}
+                    informational
+                  />
+                  <UsageMeter
+                    label="هشدار عملکرد فعال"
+                    value={`تا ${entitlements.limits.activePerformanceAlertRules.toLocaleString("fa-IR")} قانون`}
+                    percent={0}
+                    informational
+                  />
+                  <UsageMeter
+                    label="پیشنهاد ویژه فعال"
+                    value={`تا ${entitlements.limits.activeSpecialOffersPerProduct.toLocaleString("fa-IR")} برای هر محصول`}
+                    percent={0}
+                    informational
+                  />
+                </div>
+              </div>
+            ) : null}
+
             <div className="grid gap-4 md:grid-cols-2">
               {(subscriptions?.plans ?? []).map((plan) => {
                 const entitlements = listEntitlements(plan.entitlements);
@@ -282,6 +380,36 @@ export default function RevenueCenterClient() {
                 );
               })}
             </div>
+
+            {(subscriptions?.billingHistory?.length ?? 0) > 0 ? (
+              <div className="rounded-[28px] border border-violet-100 bg-white p-5">
+                <h2 className="font-black text-slate-950">تاریخچه پرداخت و دوره‌های Plus</h2>
+                <p className="mt-1 text-xs font-bold leading-6 text-slate-500">دوره‌ها در سطح Workspace ثبت می‌شوند؛ خرید دورهٔ بعد اعتبار دورهٔ فعلی را از بین نمی‌برد.</p>
+                <div className="mt-4 overflow-x-auto">
+                  <table className="w-full min-w-[660px] text-right text-xs">
+                    <thead className="text-slate-400">
+                      <tr><th className="pb-3">تاریخ پرداخت</th><th className="pb-3">مبلغ</th><th className="pb-3">دوره</th><th className="pb-3">وضعیت</th><th className="pb-3">کد سفارش</th></tr>
+                    </thead>
+                    <tbody>
+                      {subscriptions!.billingHistory.map((row) => (
+                        <tr key={row.id} className="border-t border-slate-100 text-slate-700">
+                          <td className="py-3 font-bold">{faDate(row.payment.createdAt)}</td>
+                          <td className="py-3 font-black">{money(row.payment.amount)}</td>
+                          <td className="py-3 font-bold">{faDate(row.periodStart)} تا {faDate(row.periodEnd)}</td>
+                          <td className="py-3 font-bold">{row.payment.status}</td>
+                          <td className="py-3 font-mono text-[11px]" dir="ltr">{row.payment.orderCode}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            ) : null}
+            {!subscriptions?.canViewBillingHistory ? (
+              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-xs font-black leading-6 text-slate-600">
+                جزئیات مالی و کدهای سفارش فقط برای Owner، Admin یا Finance این Workspace نمایش داده می‌شود.
+              </div>
+            ) : null}
 
             {!subscriptions?.salesEnabled ? (
               <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs font-black leading-6 text-amber-800">
@@ -334,4 +462,20 @@ export default function RevenueCenterClient() {
 
 function Metric({ label, value }: { label: string; value: string }) {
   return <article className="rounded-[24px] border border-violet-100 bg-white p-4"><p className="text-[11px] font-black text-slate-400">{label}</p><p className="mt-2 text-lg font-black text-slate-950">{value}</p></article>;
+}
+
+function UsageMeter({ label, value, percent, informational = false }: { label: string; value: string; percent: number; informational?: boolean }) {
+  return (
+    <div className="rounded-2xl bg-slate-50 p-4">
+      <div className="flex items-start justify-between gap-3">
+        <p className="text-xs font-black text-slate-700">{label}</p>
+        <span className="text-[11px] font-black text-violet-700">{value}</span>
+      </div>
+      {!informational ? (
+        <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-200">
+          <div className="h-full rounded-full bg-violet-600 transition-[width]" style={{ width: `${percent}%` }} />
+        </div>
+      ) : null}
+    </div>
+  );
 }

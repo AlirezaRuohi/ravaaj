@@ -13,7 +13,7 @@ Baseline، schema، migrationها، نقش‌ها، payment/subscription flow، 
 اشتراک، هدیه، timeline خرید، منشأ access، فروش ماهانه، سقف اعضا، گالری محصول و فضای Workspace در این فاز قرار دارند. downgrade نباید داده را حذف کند.
 
 ## فاز ۲ — تحلیل سازنده و history پلن
-وضعیت: پیاده‌سازی‌شده؛ عبور از Preview build شرط بسته‌شدن نهایی است.
+وضعیت: انجام‌شده.
 
 تاریخچهٔ تحلیل ۳۰ روز برای رایگان و تا ۳۶۵ روز دادهٔ موجود برای پلاس، maker-facing analytics، range guard، usage/coverage UX و exportهای مجاز. روز جاری ناقص از گزارش حذف می‌شود و comparison فقط داخل history همان پلن اجرا می‌شود.
 
@@ -23,7 +23,9 @@ Baseline، schema، migrationها، نقش‌ها، payment/subscription flow، 
 فرم بازخورد، هشدارهای عملکرد و پیشنهادهای ویژه با quotaهای پلن، mutationهای Serializable، advisory lock و audit event پیاده‌سازی شدند. پیشنهادها روی صفحه عمومی محصول نمایش داده می‌شوند، بازخوردها داخل داشبورد سازنده قابل مشاهده‌اند و هشدارها از daily-maintenance ارزیابی و به اعضای مدیریتی Workspace اعلان می‌شوند.
 
 ## فاز ۴ — تجربهٔ خرید، مدیریت و عملیات
-paywall/upsell، usage meter، billing UX، admin controls، campaign controls، observability مالی و مدیریت موارد نیازمند review.
+وضعیت: پیاده‌سازی‌شده؛ عبور از Preview build شرط بسته‌شدن نهایی است.
+
+Usage Meter و سقف‌های پلن در Revenue Center، تاریخچه پرداخت و دوره‌های Workspace، UX خرید/تمدید دستی، پنل عملیاتی Admin برای قیمت Plus، وضعیت read-only Feature Flagها و کمپین هدیه، observability پرداخت/اشتراک و صف پرونده‌های Gift Review اضافه شده‌اند. تغییر Environment از داخل اپ عمداً مجاز نیست.
 
 ## فاز ۵ — hardening و انتشار Production
 migration rehearsal، integration/E2E، تست concurrency و downgrade، security review، backup/rollback drill، rollout مرحله‌ای، smoke test و سپس release نهایی.

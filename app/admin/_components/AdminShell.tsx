@@ -69,6 +69,7 @@ const routeIcons: Record<string, IconComponent> = {
   risks: Flag,
   payments: CreditCard,
   "payment-gateways": CreditCard,
+  "rawag-plus": TrendingUp,
   "manual-payments": WalletCards,
   refunds: CreditCard,
   settlements: WalletCards,

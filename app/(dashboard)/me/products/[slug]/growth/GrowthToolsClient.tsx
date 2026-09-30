@@ -117,6 +117,22 @@ export default function GrowthToolsClient({ initial }: { initial: GrowthToolsMan
           <p className="mt-2 text-sm font-bold leading-7 text-slate-500">بازخورد مستقیم، هشدار عملکرد و پیشنهادهای ویژه را از یک جا مدیریت کن.</p>
         </header>
 
+        {initial.plan.key !== "pro" ? (
+          <div className="mt-4 rounded-[24px] border border-violet-200 bg-gradient-to-l from-violet-50 to-white p-4 sm:p-5">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="text-sm font-black text-slate-950">فرم بازخورد و هشدار عملکرد با رواج پلاس</p>
+                <p className="mt-1 text-xs font-bold leading-6 text-slate-600">
+                  در پلن رایگان پیشنهاد ویژه محدود در دسترس است؛ فرم بازخورد، هشدارهای عملکرد و سقف‌های بالاتر با Plus فعال می‌شوند.
+                </p>
+              </div>
+              <Link href="/me/revenue?view=pro" className="inline-flex h-10 shrink-0 items-center justify-center rounded-xl bg-violet-700 px-4 text-xs font-black text-white no-underline">
+                مشاهده رواج پلاس
+              </Link>
+            </div>
+          </div>
+        ) : null}
+
         {!initial.schemaReady ? (
           <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs font-black leading-6 text-amber-900">
             مدل دیتابیس فاز ۳ در این Preview هنوز migrate نشده است. در Production migration قبل از انتشار اجرا می‌شود.

@@ -96,6 +96,18 @@ export async function grantEligibleSignupPlusGift(userId: string): Promise<GiftG
 
     if (existingGrants.length === 1) {
       const existing = existingGrants[0];
+      if (existing.status === "needs_review" || existing.status === "merged_duplicate") {
+        return {
+          status: "needs_review",
+          reason: existing.status === "merged_duplicate" || existing.adminReason === "MERGED_GIFT_CONFLICT"
+            ? "MERGED_GIFT_CONFLICT"
+            : "PAID_TIMELINE_EXISTS",
+          grantIds: [existing.id],
+        };
+      }
+      if (existing.status === "reviewed" || existing.status === "review_dismissed") {
+        return { status: "not_eligible" };
+      }
       if (existing.canonicalUserId !== canonical.id || existing.workspaceId !== personalWorkspace.id) {
         await tx.plusGiftGrant.update({
           where: { id: existing.id },
@@ -147,7 +159,29 @@ export async function grantEligibleSignupPlusGift(userId: string): Promise<GiftG
       select: { id: true },
     });
     if (paidTimeline) {
-      return { status: "needs_review", reason: "PAID_TIMELINE_EXISTS" };
+      const reviewGrant = await tx.plusGiftGrant.create({
+        data: {
+          campaignKey,
+          canonicalUserId: canonical.id,
+          workspaceId: personalWorkspace.id,
+          eligibleAt: eligibility.qualifiedAt,
+          startsAt,
+          endsAt,
+          source: "verified_signup",
+          status: "needs_review",
+          adminReason: "PAID_TIMELINE_EXISTS",
+          metadata: {
+            policy: "personal_workspace_only",
+            conflictSubscriptionId: paidTimeline.id,
+            durationHours: campaign.giftDays * 24,
+          } as Prisma.InputJsonValue,
+        },
+      });
+      return {
+        status: "needs_review",
+        reason: "PAID_TIMELINE_EXISTS",
+        grantIds: [reviewGrant.id],
+      };
     }
 
     const grant = await tx.plusGiftGrant.create({
