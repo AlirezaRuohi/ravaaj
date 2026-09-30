@@ -1008,6 +1008,10 @@ export async function getProductAnalyticsSummary(
   );
   const reactionMap = Object.fromEntries(reactions.map((item) => [item.reactionType, item._count._all]));
   const reactionTotal = Object.values(reactionMap).reduce((sum, value) => sum + Number(value), 0);
+  const activeSummary: Record<string, number> = {
+    ...activeMap,
+    reaction: reactionTotal,
+  };
   const discussionSummary = discussionSummaryRows[0] ?? { published: BigInt(0), pending: BigInt(0), deleted: BigInt(0) };
   const discussionLikes = Number(discussionLikesRows[0]?.likes ?? BigInt(0));
 
@@ -1153,7 +1157,7 @@ export async function getProductAnalyticsSummary(
         ? Number(current?.clickedQualifiedExposures || 0) / Number(current?.qualifyingExposures || 0)
         : null,
       sessionOutboundRate: sessions ? outboundSessions / sessions : null,
-      active: { ...activeMap, reaction: reactionTotal },
+      active: activeSummary,
       interactions: Object.fromEntries(
         ["save", "support", "follow", "vote"].map((type) => {
           const item = interactionSummaryMap[type] ?? {
