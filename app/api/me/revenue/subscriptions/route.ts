@@ -4,6 +4,7 @@ import { getSessionUserId } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
 import { getActiveWorkspaceForUser, withWorkspaceSchemaFallback, workspaceSchemaPendingResponse } from "@/lib/workspaces/context";
 import { canManageWorkspaceFinance } from "@/lib/workspaces/types";
+import { getRawagRevenueConfig, RAWAG_FREE_PLAN_KEY, RAWAG_PLAN_DISPLAY_NAMES, RAWAG_PLUS_PLAN_KEY } from "@/lib/revenue/plus-contract";
 
 export const dynamic = "force-dynamic";
 
@@ -15,20 +16,56 @@ export async function GET() {
 
 async function listSubscriptions(userId: string) {
   const membership = await getActiveWorkspaceForUser(userId);
-  const [plans, current] = await Promise.all([
-    prisma.plan.findMany({ orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] }),
+  const now = new Date();
+  const [plans, current, upcoming] = await Promise.all([
+    prisma.plan.findMany({
+      where: { key: { in: [RAWAG_FREE_PLAN_KEY, RAWAG_PLUS_PLAN_KEY] } },
+      orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+    }),
     prisma.subscription.findFirst({
-      where: { workspaceId: membership.workspace.id, status: { in: [SubscriptionStatus.active, SubscriptionStatus.trialing] }, currentPeriodEnd: { gt: new Date() } },
+      where: {
+        workspaceId: membership.workspace.id,
+        status: { in: [SubscriptionStatus.active, SubscriptionStatus.trialing] },
+        currentPeriodStart: { lte: now },
+        currentPeriodEnd: { gt: now },
+      },
       include: { plan: true },
-      orderBy: { currentPeriodEnd: "desc" },
+      orderBy: [{ currentPeriodEnd: "desc" }, { createdAt: "desc" }],
+    }),
+    prisma.subscription.findFirst({
+      where: {
+        workspaceId: membership.workspace.id,
+        status: { in: [SubscriptionStatus.active, SubscriptionStatus.trialing] },
+        currentPeriodStart: { gt: now },
+      },
+      include: { plan: true },
+      orderBy: [{ currentPeriodStart: "asc" }, { createdAt: "asc" }],
     }),
   ]);
+  const config = getRawagRevenueConfig();
+  const publicPlans = plans.map((plan) => ({
+    ...plan,
+    name: plan.key === RAWAG_PLUS_PLAN_KEY ? RAWAG_PLAN_DISPLAY_NAMES.pro : RAWAG_PLAN_DISPLAY_NAMES.free,
+  }));
+  const normalizeSubscription = <T extends { plan: { key: string; name: string } } | null>(subscription: T) => {
+    if (!subscription) return subscription;
+    return {
+      ...subscription,
+      plan: {
+        ...subscription.plan,
+        name: subscription.plan.key === RAWAG_PLUS_PLAN_KEY ? RAWAG_PLAN_DISPLAY_NAMES.pro : subscription.plan.name,
+      },
+    };
+  };
+  const plusPlan = plans.find((plan) => plan.key === RAWAG_PLUS_PLAN_KEY);
   return NextResponse.json({
     ok: true,
     canPurchase: canManageWorkspaceFinance(membership.role),
-    pricingConfigured: plans.some((plan) => plan.active && (plan.monthlyPrice > 0 || plan.yearlyPrice > 0)),
-    plans,
-    current,
+    pricingConfigured: Boolean(config.plusSalesEnabled && plusPlan?.active && (plusPlan.monthlyPrice ?? 0) > 0),
+    salesEnabled: config.plusSalesEnabled,
+    plans: publicPlans,
+    current: normalizeSubscription(current),
+    upcoming: normalizeSubscription(upcoming),
   });
 }
 
@@ -57,6 +94,7 @@ async function updateSubscriptionRenewal({ userId, action }: { userId: string; a
     where: {
       workspaceId: membership.workspace.id,
       status: { in: [SubscriptionStatus.active, SubscriptionStatus.trialing] },
+      currentPeriodStart: { lte: new Date() },
       currentPeriodEnd: { gt: new Date() },
     },
     include: { plan: { select: { key: true, name: true } } },
