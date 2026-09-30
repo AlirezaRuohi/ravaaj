@@ -6,6 +6,7 @@ import { consumeLocalBurstLimit, consumeRateLimit, getClientIp, rateLimitRespons
 import { dbCreateNotification } from "@/lib/data/notifications";
 import { isRedisDependencyError, redisUnavailableResponse } from "@/lib/redis-errors";
 import { resolvePostLoginState } from "@/lib/auth/post-login-state";
+import { grantEligibleSignupPlusGift } from "@/lib/revenue/plus-gift";
 
 const INVALID_LOGIN_MESSAGE = "ایمیل/موبایل یا رمز عبور صحیح نیست.";
 
@@ -37,6 +38,12 @@ export async function POST(request: Request) {
     await createSession(result.user.id, {
       userAgent: request.headers.get("user-agent"),
       ip,
+    });
+    await grantEligibleSignupPlusGift(result.user.id).catch((error) => {
+      console.error("Rawag Plus signup gift retry failed", {
+        userId: result.user.id,
+        error: error instanceof Error ? error.message : String(error),
+      });
     });
     await dbCreateNotification({
       userId: result.user.id,
