@@ -36,7 +36,7 @@ async function revenueOverview(userId: string) {
       _count: { _all: true },
     }),
     prisma.subscription.findFirst({
-      where: { workspaceId, status: { in: [SubscriptionStatus.active, SubscriptionStatus.trialing] }, currentPeriodEnd: { gt: new Date() } },
+      where: { workspaceId, status: { in: [SubscriptionStatus.active, SubscriptionStatus.trialing] }, currentPeriodStart: { lte: new Date() }, currentPeriodEnd: { gt: new Date() } },
       include: { plan: { select: { key: true, name: true } } },
       orderBy: { currentPeriodEnd: "desc" },
     }),
