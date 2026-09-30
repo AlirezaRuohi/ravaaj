@@ -86,7 +86,7 @@ rollback این مرحله با خاموش‌کردن flag فروش و بازگ�
 
 ## فاز ۴ — تجربه خرید، مدیریت و عملیات
 
-وضعیت: پیاده‌سازی‌شده؛ Preview build نهایی باید سبز شود.
+وضعیت: انجام‌شده.
 
 - Revenue Center اکنون usage واقعی اعضای مدیریتی و فضای Workspace را کنار سقف پلن نمایش می‌دهد و سقف گالری، تاریخچه Analytics و Growth Tools را شفاف می‌کند.
 - تاریخچهٔ پرداخت و دوره‌های Plus از SubscriptionPayment در سطح Workspace خوانده می‌شود؛ بنابراین پرداخت یک عضو برای اعضای مالی مجاز Workspace قابل مشاهده است.
@@ -97,3 +97,18 @@ rollback این مرحله با خاموش‌کردن flag فروش و بازگ�
 - تعارض PAID_TIMELINE_EXISTS اکنون به‌صورت PlusGiftGrant با status=needs_review persist می‌شود تا از بین نرود و در صف عملیات دیده شود.
 - ثبت رسیدگی Admin فقط پرونده را acknowledge می‌کند و اشتراک یا پرداخت را خودکار تغییر نمی‌دهد.
 - همهٔ تغییرهای Admin مرتبط با Plan و Review در Admin Audit ثبت می‌شوند.
+
+
+## فاز ۵ — Hardening و Production gates
+
+وضعیت: پیاده‌سازی‌شده؛ release فقط پس از عبور gateهای نهایی مجاز است.
+
+- grant هدیه روی P2034/P2002 تا سه تلاش retry می‌شود تا concurrency ثبت‌نام به 500 یا grant تکراری تبدیل نشود.
+- integration test واقعی PostgreSQL همزمانی gift، conflict با paid timeline، future entitlement و downgrade over-quota را پوشش می‌دهد.
+- `rawag-plus:preflight` migration/column contract را بعد از migrate deploy بررسی می‌کند.
+- حالت `rawag-plus:preflight:production` علاوه بر schema، catalog، currency، قیمت فروش، campaign config و overlap دوره‌ها را کنترل می‌کند.
+- backup verification قابلیت migration rehearsal روی دیتابیس restoreشده و اجرای production preflight را دارد.
+- workflowهای CI، backup و Release database به gateهای Plus متصل شده‌اند.
+- Production env validation کمپین هدیه ناقص را fail می‌کند.
+- post-deploy smoke دسترسی بدون session به endpointهای مالی و Admin Plus را نیز کنترل می‌کند.
+- راهنمای کامل rollout، rollback و معیار Done در `docs/rawag-plus-production-runbook.md` ثبت شده است.

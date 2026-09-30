@@ -35,7 +35,7 @@
     "db:backup:verify": "tsx scripts/verify-database-backup.ts",
     "test:integration": "RUN_DB_INTEGRATION_TESTS=1 node --import tsx --test tests/integration/*.test.ts",
     "ci:quality": "yarn auth:normalize && yarn db:generate && yarn quality:phase5 && yarn lint:ci && yarn typecheck && yarn test:unit && yarn quality:phase6 && next build",
-    "ci:integration": "yarn test:integration",
+    "ci:integration": "yarn rawag-plus:preflight && yarn test:integration",
     "ci:e2e": "yarn test:auth-e2e && yarn test:payments",
     "test:maintenance": "node --import tsx --test lib/maintenance/*.test.ts lib/data/homepage-cms.test.ts lib/pagination/date-id-cursor.test.ts lib/admin/list-query.test.ts lib/search/query-params.test.ts app/api/health/ready/route.test.ts",
     "typecheck:tests": "tsc --noEmit -p tsconfig.tests.json",
@@ -63,7 +63,11 @@
     "product-analytics:phase5:benchmark": "node scripts/product-analytics-phase5-benchmark.mjs",
     "product-analytics:phase5:integration": "RUN_DB_INTEGRATION_TESTS=1 node --import tsx --test tests/integration/product-analytics-phase12.test.ts tests/integration/product-analytics-phase5.test.ts",
     "db:assert-production-provider": "node scripts/assert-production-database-provider.mjs",
-    "product-analytics:coverage:maintenance": "tsx scripts/product-analytics-coverage-maintenance.ts"
+    "product-analytics:coverage:maintenance": "tsx scripts/product-analytics-coverage-maintenance.ts",
+    "rawag-plus:preflight": "tsx scripts/rawag-plus-release-preflight.ts",
+    "rawag-plus:preflight:production": "tsx scripts/rawag-plus-release-preflight.ts --production",
+    "rawag-plus:test:integration": "RUN_DB_INTEGRATION_TESTS=1 node --import tsx --test tests/integration/rawag-plus-phase5.test.ts",
+    "rawag-plus:migration-rehearsal": "tsx scripts/verify-database-backup.ts --migrate --rawag-plus-preflight"
   },
   "dependencies": {
     "@prisma/client": "6.19.3",

@@ -23,12 +23,14 @@ Baseline، schema، migrationها، نقش‌ها، payment/subscription flow، 
 فرم بازخورد، هشدارهای عملکرد و پیشنهادهای ویژه با quotaهای پلن، mutationهای Serializable، advisory lock و audit event پیاده‌سازی شدند. پیشنهادها روی صفحه عمومی محصول نمایش داده می‌شوند، بازخوردها داخل داشبورد سازنده قابل مشاهده‌اند و هشدارها از daily-maintenance ارزیابی و به اعضای مدیریتی Workspace اعلان می‌شوند.
 
 ## فاز ۴ — تجربهٔ خرید، مدیریت و عملیات
-وضعیت: پیاده‌سازی‌شده؛ عبور از Preview build شرط بسته‌شدن نهایی است.
+وضعیت: انجام‌شده.
 
 Usage Meter و سقف‌های پلن در Revenue Center، تاریخچه پرداخت و دوره‌های Workspace، UX خرید/تمدید دستی، پنل عملیاتی Admin برای قیمت Plus، وضعیت read-only Feature Flagها و کمپین هدیه، observability پرداخت/اشتراک و صف پرونده‌های Gift Review اضافه شده‌اند. تغییر Environment از داخل اپ عمداً مجاز نیست.
 
 ## فاز ۵ — hardening و انتشار Production
-migration rehearsal، integration/E2E، تست concurrency و downgrade، security review، backup/rollback drill، rollout مرحله‌ای، smoke test و سپس release نهایی.
+وضعیت: پیاده‌سازی‌شده؛ Preview، CI کامل، migration rehearsal و smoke نهایی شرط بسته‌شدن فاز هستند.
+
+Release gate دیتابیس، preflight قرارداد Plus، integration testهای concurrency/idempotency و downgrade، retry تراکنش هدیه، backup/restore migration rehearsal، validation تنظیمات Production، security smoke و runbook rollback/rollout در این فاز قرار دارند.
 
 ## تعریف Done
 هر فاز فقط وقتی Done است که کد، migration لازم، تست‌های regression، مستندات rollout/rollback و build سبز داشته باشد. Preview موفق به‌تنهایی جای تست دیتابیس Production را نمی‌گیرد.

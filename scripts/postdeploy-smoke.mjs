@@ -18,6 +18,9 @@ const checks = [
   { path: "/api/products?limit=1", kind: "json", statuses: [200] },
   { path: "/api/needs?limit=1", kind: "json", statuses: [200] },
   { path: "/api/hamrahi?limit=1", kind: "json", statuses: [200] },
+  { path: "/api/me/revenue/subscriptions", kind: "json", statuses: [401] },
+  { path: "/api/me/revenue/entitlements", kind: "json", statuses: [401] },
+  { path: "/api/admin/rawag-plus", kind: "json", statuses: [403] },
 ];
 if (healthSecret) {
   checks.unshift({

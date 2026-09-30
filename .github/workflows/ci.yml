@@ -53,7 +53,8 @@ jobs:
       - run: yarn prisma migrate deploy
       - name: Verify quality and release gates
         run: yarn ci:quality
-      - run: yarn ci:integration
+      - name: Verify Rawag Plus schema and integration contracts
+        run: yarn ci:integration
       - run: yarn playwright install --with-deps chromium
       - run: yarn ci:e2e
         env:

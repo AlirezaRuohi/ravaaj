@@ -70,7 +70,7 @@ export async function grantEligibleSignupPlusGift(userId: string): Promise<GiftG
   }
   const campaignKey: string = campaign.key;
 
-  return prisma.$transaction(async (tx) => {
+  const runAttempt = (): Promise<GiftGrantResult> => prisma.$transaction(async (tx): Promise<GiftGrantResult> => {
     const canonical = await resolveCanonicalUser(userId, tx);
     if (!canonical) return { status: "not_eligible" };
 
@@ -227,4 +227,17 @@ export async function grantEligibleSignupPlusGift(userId: string): Promise<GiftG
       endsAt,
     };
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      return await runAttempt();
+    } catch (error) {
+      const retryable =
+        error instanceof Prisma.PrismaClientKnownRequestError
+        && (error.code === "P2034" || error.code === "P2002");
+      if (!retryable || attempt === 2) throw error;
+    }
+  }
+
+  throw new Error("RAWAG_PLUS_GIFT_RETRY_EXHAUSTED");
 }
