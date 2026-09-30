@@ -751,7 +751,7 @@ export async function POST(request: Request) {
           select: { currentPeriodEnd: true },
           orderBy: [{ currentPeriodEnd: "desc" }, { createdAt: "desc" }],
         });
-        const periodStart = latestUsablePeriod?.currentPeriodEnd && latestUsablePeriod.currentPeriodEnd > now
+        const periodStart = latestUsablePeriod?.currentPeriodEnd && latestUsablePeriod.currentPeriodEnd.getTime() > now.getTime()
           ? latestUsablePeriod.currentPeriodEnd
           : now;
         const periodEnd = addBillingPeriod(periodStart, subscriptionTarget.billingCycle);
@@ -789,7 +789,7 @@ export async function POST(request: Request) {
               amount,
               periodStart: periodStart.toISOString(),
               periodEnd: periodEnd.toISOString(),
-              queued: periodStart > now,
+              queued: periodStart.getTime() > now.getTime(),
             } as Prisma.InputJsonValue,
           },
         });
