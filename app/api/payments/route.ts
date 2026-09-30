@@ -301,25 +301,6 @@ export async function POST(request: Request) {
         { message: "فروش جدید گزارش‌های B2B در برنامهٔ فعلی رواج ارائه نمی‌شود." },
         { status: 410 },
       );
-      /*
-      if (activeMembership.workspace.type !== WorkspaceType.organization) {
-        return NextResponse.json({ message: "گزارش‌های B2B فقط برای حساب شرکت، استارتاپ، برند یا تیم قابل خرید هستند." }, { status: 403 });
-      }
-      const insightSlug = clean(body.insightSlug, 160);
-      const insight = await prisma.b2BInsightProduct.findUnique({ where: { slug: insightSlug } });
-      if (!insight || insight.status !== "published" || insight.price <= 0) {
-        return NextResponse.json({ message: "گزارش انتخاب‌شده در حال حاضر برای خرید در دسترس نیست." }, { status: 404 });
-      }
-      const alreadyPurchased = await prisma.b2BPurchase.findFirst({
-        where: { workspaceId: billingWorkspaceId, insightProductId: insight.id, OR: [{ accessExpiresAt: null }, { accessExpiresAt: { gt: new Date() } }] },
-        select: { id: true },
-      });
-      if (alreadyPurchased) return NextResponse.json({ message: "این گزارش از قبل برای حساب شما فعال است." }, { status: 409 });
-      amount = insight.price;
-      title = `گزارش بازار رواج — ${insight.title}`;
-      amountLockedByTarget = true;
-      b2bTarget = { id: insight.id, slug: insight.slug, title: insight.title, price: insight.price };
-      */
     }
   }
 
