@@ -24,7 +24,13 @@ function loadRoute(file: string, prisma: unknown, access: () => Promise<unknown>
     "@/lib/products/submission-schema": { productSubmissionSchema },
     "@/lib/auth/session": { getSessionUserId: async () => "user-1" },
     "@/lib/db/prisma": { prisma },
-    "@/lib/workspaces/service": { assertWorkspaceFinanceAccess: access },
+    "@/lib/workspaces/service": {
+      assertWorkspaceFinanceAccess: access,
+      resolveContentWorkspaceForUser: async () => ({
+        role: "owner",
+        workspace: { id: "workspace-1", displayName: "حساب سازنده" },
+      }),
+    },
     "@/lib/campaign-taxonomy": {
       normalizeIranIban: (value: unknown) => String(value ?? ""),
       isValidIranIban: (value: string) => /^IR\d{24}$/.test(value),
@@ -147,8 +153,10 @@ test("product creation reports schema failure before the insert as a controlled 
   const route = loadRoute("app/api/products/route.ts", {}, undefined, {
     "@/lib/auth/session": { getCurrentUser: async () => ({ id: "user-1" }) },
     "@/lib/security/rate-limit": { consumeRateLimit: async () => ({ allowed: true }) },
-    "@/lib/workspaces/context": { getActiveWorkspaceForUser: async () => { throw { code: "P2021" }; } },
-    "@/lib/workspaces/types": {},
+    "@/lib/workspaces/service": {
+      assertWorkspaceFinanceAccess: async () => undefined,
+      resolveContentWorkspaceForUser: async () => { throw { code: "P2021" }; },
+    },
     "@/lib/data/products": {},
   });
   assert.equal((await route.POST(request({ publishMode: "draft" }, "POST"), context())).status, 503);
