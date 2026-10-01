@@ -11,7 +11,7 @@ export async function resolveWorkspacePlusBadges(
   now = new Date(),
 ): Promise<Map<string, boolean>> {
   const ids = [...new Set(workspaceIds.filter((id) => typeof id === "string" && id.length > 0))];
-  const result = new Map(ids.map((id) => [id, false] as const));
+  const result = new Map<string, boolean>(ids.map((id) => [id, false]));
   if (!ids.length) return result;
 
   try {
