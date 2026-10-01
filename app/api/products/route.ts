@@ -4,8 +4,7 @@ import { ReviewStatus } from "@prisma/client";
 import { dbCountProducts, dbCreateProduct, dbListProducts, dbUpdateProduct, type ProductSubmission } from "@/lib/data/products";
 import { getCurrentUser } from "@/lib/auth/session";
 import { consumeRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
-import { getActiveWorkspaceForUser } from "@/lib/workspaces/context";
-import { canManageWorkspaceContent } from "@/lib/workspaces/types";
+import { resolveContentWorkspaceForUser } from "@/lib/workspaces/service";
 import { productMutationFailure } from "@/lib/products/mutation-errors";
 import { productSubmissionSchema } from "@/lib/products/submission-schema";
 
@@ -92,12 +91,6 @@ async function createProduct(request: Request) {
   const limit = await consumeRateLimit({ namespace: "product-create", identifier: user.id, limit: 12, windowSeconds: 60 * 60 });
   if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
 
-  const activeMembership = await getActiveWorkspaceForUser(user.id);
-  if (!canManageWorkspaceContent(activeMembership.role)) {
-    return NextResponse.json({ message: "در این حساب اجازه ثبت یا ویرایش محتوا نداری." }, { status: 403 });
-  }
-  const activeWorkspace = activeMembership.workspace;
-
   const textFields: Record<string, string> = { name: "نام محصول", tagline: "شعار محصول", shortDescription: "توضیح کوتاه", description: "توضیحات", category: "دسته‌بندی", stage: "مرحله محصول", draftSlug: "شناسه پیش‌نویس" };
   const parsed = productSubmissionSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
@@ -106,6 +99,8 @@ async function createProduct(request: Request) {
     return NextResponse.json({ message, fields: field ? [field] : [] }, { status: 400 });
   }
   const body = parsed.data;
+  const activeMembership = await resolveContentWorkspaceForUser(user.id, body.ownerWorkspaceId);
+  const activeWorkspace = activeMembership.workspace;
   const isDraft = body.publishMode === "draft";
 
   const requiredFields = ["name", "tagline", "shortDescription", "description", "category"] as const;

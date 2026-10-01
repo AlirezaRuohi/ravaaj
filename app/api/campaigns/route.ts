@@ -6,8 +6,7 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { consumeRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
 import { prisma } from "@/lib/db/prisma";
 import { reassignUserManagedMediaOwnerFromValue } from "@/lib/admin/media-management";
-import { getActiveWorkspaceForUser } from "@/lib/workspaces/context";
-import { canManageWorkspaceContent } from "@/lib/workspaces/types";
+import { resolveContentWorkspaceForUser } from "@/lib/workspaces/service";
 
 export const dynamic = "force-dynamic";
 
@@ -18,10 +17,10 @@ export async function POST(request: Request) {
     const limit = await consumeRateLimit({ namespace: "campaign-create", identifier: user.id, limit: 8, windowSeconds: 60 * 60 });
     if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
 
-    const activeMembership = await getActiveWorkspaceForUser(user.id);
-    if (!canManageWorkspaceContent(activeMembership.role)) {
-      return NextResponse.json({ message: "در این حساب اجازه ساخت همراهی نداری." }, { status: 403 });
-    }
+    const body = (await request.json().catch(() => null)) as Partial<CampaignSubmission>;
+    if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ message: "اطلاعات فرم معتبر نیست. فرم را بررسی و دوباره ارسال کن." }, { status: 400 });
+
+    const activeMembership = await resolveContentWorkspaceForUser(user.id, body.ownerWorkspaceId);
     const activeWorkspace = activeMembership.workspace;
     const creator = await prisma.creator.findFirst({
       where: { OR: [{ workspaceId: activeWorkspace.id }, ...(activeWorkspace.type === WorkspaceType.personal ? [{ workspaceId: null, userId: user.id }] : [])] },
@@ -40,8 +39,6 @@ export async function POST(request: Request) {
       );
     }
 
-    const body = (await request.json().catch(() => null)) as Partial<CampaignSubmission>;
-    if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ message: "اطلاعات فرم معتبر نیست. فرم را بررسی و دوباره ارسال کن." }, { status: 400 });
     try {
       const campaign = await dbCreateCampaign(body as CampaignSubmission, { id: user.id, name: user.name, workspaceId: activeWorkspace.id, workspaceName: activeWorkspace.displayName });
       try {

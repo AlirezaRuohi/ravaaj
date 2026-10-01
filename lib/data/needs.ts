@@ -75,6 +75,7 @@ export type NeedSubmission = {
   // در «نیاز» نتیجه/ویژگی مورد انتظار از راه‌حل است؛ در «ایده» همان راه‌حل پیشنهادی است.
   solution?: string;
   demoUrl?: string;
+  ownerWorkspaceId?: string;
 };
 
 export type NeedDetailView = {

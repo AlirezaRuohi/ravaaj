@@ -646,6 +646,7 @@ export type CampaignSubmission = {
   needSlug?: string;
   bankAccountIban?: string;
   acceptPlatformFee?: boolean;
+  ownerWorkspaceId?: string;
 };
 
 function slugify(value: string): string {

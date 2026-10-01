@@ -5,8 +5,8 @@ import { listRankedNeeds } from "@/lib/data/ranking";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getEntityStatesForSlugs, type InteractionState } from "@/lib/data/interactions";
 import { consumeRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
-import { getActiveWorkspaceForUser, tryGetActiveWorkspaceForUser } from "@/lib/workspaces/context";
-import { canManageWorkspaceContent } from "@/lib/workspaces/types";
+import { tryGetActiveWorkspaceForUser } from "@/lib/workspaces/context";
+import { resolveContentWorkspaceForUser } from "@/lib/workspaces/service";
 
 export const dynamic = "force-dynamic";
 
@@ -140,13 +140,9 @@ export async function POST(request: Request) {
     const limit = await consumeRateLimit({ namespace: "need-create", identifier: user.id, limit: 12, windowSeconds: 60 * 60 });
     if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
 
-    const activeMembership = await getActiveWorkspaceForUser(user.id);
-    if (!canManageWorkspaceContent(activeMembership.role)) {
-      return NextResponse.json({ message: "در این حساب اجازه ثبت نیاز نداری." }, { status: 403 });
-    }
-
     const body = (await request.json().catch(() => null)) as Partial<NeedSubmission>;
     if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ message: "اطلاعات فرم معتبر نیست. فرم را بررسی و دوباره ارسال کن." }, { status: 400 });
+    const activeMembership = await resolveContentWorkspaceForUser(user.id, body.ownerWorkspaceId);
     const textFields = { title: "عنوان", summary: "توضیح کوتاه", category: "دسته‌بندی", problem: "صورت مسئله", description: "شرح نیاز", solution: "راه‌حل پیشنهادی" };
     const invalidField = Object.entries(textFields).find(([key]) => {
       const value = (body as Record<string, unknown>)[key];

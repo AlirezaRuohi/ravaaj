@@ -58,4 +58,5 @@ export const productSubmissionSchema = z.object({
   publishMode: z.enum(["draft", "review", "scheduled"]),
   scheduledAt: text,
   needSlug: text,
+  ownerWorkspaceId: text,
 }).partial();

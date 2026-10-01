@@ -206,6 +206,23 @@ export async function resolveWorkspaceForUser(userId: string, requestedWorkspace
   return personal;
 }
 
+/**
+ * Resolves the publisher identity for a new content mutation.
+ * An explicitly requested workspace is never allowed to fall back silently:
+ * it must be active and the current user must have content permission.
+ * Only legacy requests that omit the identity use the personal workspace default.
+ */
+export async function resolveContentWorkspaceForUser(userId: string, requestedWorkspaceId?: string | null) {
+  const requested = clean(requestedWorkspaceId, 160);
+  if (requested) return assertWorkspaceContentAccess(userId, requested);
+
+  const personal = await resolveWorkspaceForUser(userId, null);
+  if (!canManageWorkspaceContent(personal.role)) {
+    throw new WorkspaceError("WORKSPACE_CONTENT_FORBIDDEN", "در هویت پیش‌فرض اجازه ثبت یا ویرایش محتوا نداری.", 403);
+  }
+  return personal;
+}
+
 export async function assertWorkspaceContentAccess(userId: string, workspaceId: string) {
   const membership = await getWorkspaceMembership(userId, workspaceId);
   if (!membership || membership.status !== "active" || membership.workspace.status !== "active" || !canManageWorkspaceContent(membership.role)) {
