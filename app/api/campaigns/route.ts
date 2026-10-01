@@ -7,6 +7,7 @@ import { consumeRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
 import { prisma } from "@/lib/db/prisma";
 import { reassignUserManagedMediaOwnerFromValue } from "@/lib/admin/media-management";
 import { resolveContentWorkspaceForUser } from "@/lib/workspaces/service";
+import { resolvePublisherIdentity } from "@/lib/public-profiles/publisher-identity";
 
 export const dynamic = "force-dynamic";
 
@@ -22,6 +23,7 @@ export async function POST(request: Request) {
 
     const activeMembership = await resolveContentWorkspaceForUser(user.id, body.ownerWorkspaceId);
     const activeWorkspace = activeMembership.workspace;
+    const publisher = await resolvePublisherIdentity(activeWorkspace.id);
     const creator = await prisma.creator.findFirst({
       where: { OR: [{ workspaceId: activeWorkspace.id }, ...(activeWorkspace.type === WorkspaceType.personal ? [{ workspaceId: null, userId: user.id }] : [])] },
       select: { verification: true, status: true },
@@ -40,7 +42,7 @@ export async function POST(request: Request) {
     }
 
     try {
-      const campaign = await dbCreateCampaign(body as CampaignSubmission, { id: user.id, name: user.name, workspaceId: activeWorkspace.id, workspaceName: activeWorkspace.displayName });
+      const campaign = await dbCreateCampaign(body as CampaignSubmission, { id: user.id, name: publisher.displayName, workspaceId: activeWorkspace.id, workspaceName: publisher.displayName });
       try {
         await reassignUserManagedMediaOwnerFromValue({
           value: body,

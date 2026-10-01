@@ -1,0 +1,162 @@
+import { WorkspaceType } from "@prisma/client";
+import { prisma } from "@/lib/db/prisma";
+import { normalizePublicAvatarRef } from "@/lib/public-profiles/validation";
+import { resolveWorkspacePlusBadges } from "@/lib/public-profiles/plus-badge";
+
+export type PublicPublisherIdentity = {
+  workspaceId: string;
+  displayName: string;
+  image: string | null;
+  profileHref: string | null;
+  displayType: "person" | "organization";
+  organizationType: string | null;
+  headline: string | null;
+  bio: string | null;
+  publicLocation: string | null;
+  websiteUrl: string | null;
+  plusBadge: boolean;
+};
+
+const NEUTRAL_PUBLISHER_NAME = "سازنده رواج";
+
+function clean(value: string | null | undefined) {
+  return value?.trim() || null;
+}
+
+export async function resolvePublisherIdentities(
+  workspaceIds: readonly string[],
+): Promise<Map<string, PublicPublisherIdentity>> {
+  const ids = [...new Set(workspaceIds.map((id) => id.trim()).filter(Boolean))];
+  const result = new Map<string, PublicPublisherIdentity>();
+  if (!ids.length) return result;
+
+  const [workspaces, plusBadges] = await Promise.all([
+    prisma.workspace.findMany({
+      where: { id: { in: ids }, status: "active" },
+      select: {
+        id: true,
+        type: true,
+        displayName: true,
+        slug: true,
+        avatar: true,
+        bio: true,
+        websiteUrl: true,
+        createdByUserId: true,
+        organization: { select: { organizationType: true } },
+        publicProfile: {
+          select: {
+            headline: true,
+            publicLocation: true,
+            visibility: true,
+          },
+        },
+      },
+    }),
+    resolveWorkspacePlusBadges(ids),
+  ]);
+
+  const personalOwnerIds = [...new Set(
+    workspaces
+      .filter((workspace) => workspace.type === WorkspaceType.personal)
+      .map((workspace) => workspace.createdByUserId)
+      .filter((id): id is string => Boolean(id)),
+  )];
+
+  const personalOwners = personalOwnerIds.length
+    ? await prisma.user.findMany({
+        where: { id: { in: personalOwnerIds } },
+        select: {
+          id: true,
+          username: true,
+          publicProfile: {
+            select: {
+              displayName: true,
+              avatarRef: true,
+              headline: true,
+              bio: true,
+              publicCity: true,
+              websiteUrl: true,
+              visibility: true,
+            },
+          },
+        },
+      })
+    : [];
+  const ownerById = new Map(personalOwners.map((owner) => [owner.id, owner]));
+
+  for (const workspace of workspaces) {
+    const plusBadge = plusBadges.get(workspace.id) === true;
+
+    if (workspace.type === WorkspaceType.personal) {
+      const owner = workspace.createdByUserId ? ownerById.get(workspace.createdByUserId) : null;
+      const profile = owner?.publicProfile ?? null;
+      const username = clean(owner?.username);
+      const profileIsVisible = Boolean(profile && profile.visibility !== "private");
+      result.set(workspace.id, {
+        workspaceId: workspace.id,
+        displayName: clean(profile?.displayName) ?? NEUTRAL_PUBLISHER_NAME,
+        image: normalizePublicAvatarRef(profile?.avatarRef),
+        profileHref: profileIsVisible && username ? `/people/${encodeURIComponent(username)}` : null,
+        displayType: "person",
+        organizationType: null,
+        headline: clean(profile?.headline),
+        bio: clean(profile?.bio),
+        publicLocation: clean(profile?.publicCity),
+        websiteUrl: clean(profile?.websiteUrl),
+        plusBadge,
+      });
+      continue;
+    }
+
+    result.set(workspace.id, {
+      workspaceId: workspace.id,
+      displayName: clean(workspace.displayName) ?? NEUTRAL_PUBLISHER_NAME,
+      image: normalizePublicAvatarRef(workspace.avatar),
+      profileHref: clean(workspace.slug) ? `/makers/${encodeURIComponent(workspace.slug)}` : null,
+      displayType: "organization",
+      organizationType: workspace.organization?.organizationType ?? null,
+      headline: clean(workspace.publicProfile?.headline),
+      bio: clean(workspace.bio),
+      publicLocation: clean(workspace.publicProfile?.publicLocation),
+      websiteUrl: clean(workspace.websiteUrl),
+      plusBadge,
+    });
+  }
+
+  for (const id of ids) {
+    if (!result.has(id)) {
+      result.set(id, {
+        workspaceId: id,
+        displayName: NEUTRAL_PUBLISHER_NAME,
+        image: null,
+        profileHref: null,
+        displayType: "organization",
+        organizationType: null,
+        headline: null,
+        bio: null,
+        publicLocation: null,
+        websiteUrl: null,
+        plusBadge: false,
+      });
+    }
+  }
+
+  return result;
+}
+
+export async function resolvePublisherIdentity(workspaceId: string) {
+  const identities = await resolvePublisherIdentities([workspaceId]);
+  return identities.get(workspaceId) ?? {
+    workspaceId,
+    displayName: NEUTRAL_PUBLISHER_NAME,
+    image: null,
+    profileHref: null,
+    displayType: "organization" as const,
+    organizationType: null,
+    headline: null,
+    bio: null,
+    publicLocation: null,
+    websiteUrl: null,
+    plusBadge: false,
+  };
+}

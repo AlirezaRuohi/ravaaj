@@ -6,6 +6,7 @@ import { createOrganizationWorkspace, listUserWorkspaces } from "@/lib/workspace
 import { getRequestedWorkspaceId, setActiveWorkspaceCookie } from "@/lib/workspaces/context";
 import { consumeRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
 import { isDatabaseSchemaDriftError } from "@/lib/db/schema-compat";
+import { resolvePublisherIdentities } from "@/lib/public-profiles/publisher-identity";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +25,22 @@ export async function GET() {
         ? requested
         : workspaces.find((item) => item.type === "personal")?.id ?? workspaces[0]?.id ?? null;
       if (activeWorkspaceId && requested !== activeWorkspaceId) await setActiveWorkspaceCookie(activeWorkspaceId);
-      return noStore({ workspaces, activeWorkspaceId, loggedIn: true });
+
+      const publicIdentities = await resolvePublisherIdentities(workspaces.map((item) => item.id));
+      const safeWorkspaces = workspaces.map((workspace) => {
+        const publisher = publicIdentities.get(workspace.id);
+        return {
+          ...workspace,
+          displayName: publisher?.displayName ?? "سازنده رواج",
+          avatar: publisher?.image ?? null,
+          bio: publisher?.bio ?? null,
+          websiteUrl: publisher?.websiteUrl ?? null,
+          plusBadge: publisher?.plusBadge === true,
+          publicProfileHref: publisher?.profileHref ?? null,
+          displayType: publisher?.displayType ?? (workspace.type === "personal" ? "person" : "organization"),
+        };
+      });
+      return noStore({ workspaces: safeWorkspaces, activeWorkspaceId, loggedIn: true });
     } catch (error) {
       // Workspace tables arrive through an additive migration. During a rolling
       // deploy the new application can receive traffic before that migration is

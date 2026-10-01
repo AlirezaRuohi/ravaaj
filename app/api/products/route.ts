@@ -7,6 +7,7 @@ import { consumeRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
 import { resolveContentWorkspaceForUser } from "@/lib/workspaces/service";
 import { productMutationFailure } from "@/lib/products/mutation-errors";
 import { productSubmissionSchema } from "@/lib/products/submission-schema";
+import { resolvePublisherIdentity } from "@/lib/public-profiles/publisher-identity";
 
 export const dynamic = "force-dynamic";
 
@@ -101,6 +102,7 @@ async function createProduct(request: Request) {
   const body = parsed.data;
   const activeMembership = await resolveContentWorkspaceForUser(user.id, body.ownerWorkspaceId);
   const activeWorkspace = activeMembership.workspace;
+  const publisher = await resolvePublisherIdentity(activeWorkspace.id);
   const isDraft = body.publishMode === "draft";
 
   const requiredFields = ["name", "tagline", "shortDescription", "description", "category"] as const;
@@ -136,7 +138,7 @@ async function createProduct(request: Request) {
 
   const product = await dbCreateProduct(
     submission,
-    { id: user.id, name: user.name, avatar: user.avatar, bio: user.bio, workspaceId: activeWorkspace.id, workspaceName: activeWorkspace.displayName },
+    { id: user.id, name: publisher.displayName, avatar: publisher.image, bio: publisher.bio, workspaceId: activeWorkspace.id, workspaceName: publisher.displayName },
     { status: isDraft ? ReviewStatus.draft : ReviewStatus.pending_review },
   );
   return NextResponse.json(
