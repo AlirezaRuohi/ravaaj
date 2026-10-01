@@ -127,7 +127,10 @@ export async function setEntityInteractionState(
 
     if (product) {
       const lockKey = `product-interaction:${product.id}:${userId}:${type}`;
-      await tx.$queryRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`);
+      await tx.$queryRaw<Array<{ locked: number }>>(Prisma.sql`
+        SELECT 1::int AS "locked"
+        FROM pg_advisory_xact_lock(hashtext(${lockKey}))
+      `);
     }
 
     const activeWhere = product

@@ -104,8 +104,11 @@ export function coverageValue<T>(
 const COVERAGE_STATE_LOCK = "product-analytics-coverage-state";
 
 async function lockCoverageState(tx: Prisma.TransactionClient) {
-  await tx.$queryRaw(
-    Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${COVERAGE_STATE_LOCK}))`,
+  await tx.$queryRaw<Array<{ locked: number }>>(
+    Prisma.sql`
+      SELECT 1::int AS "locked"
+      FROM pg_advisory_xact_lock(hashtext(${COVERAGE_STATE_LOCK}))
+    `,
   );
 }
 

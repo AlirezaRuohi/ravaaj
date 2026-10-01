@@ -77,8 +77,9 @@ export async function rebuildProductAnalyticsDailyBucket(reportDate: string, agg
   `);
 
   await prisma.$transaction(async (tx) => {
-    await tx.$queryRaw(Prisma.sql`
-      SELECT pg_advisory_xact_lock(hashtext(${`product-analytics-daily:${reportDate}:${SCHEMA_VERSION}`}))
+    await tx.$queryRaw<Array<{ locked: number }>>(Prisma.sql`
+      SELECT 1::int AS "locked"
+      FROM pg_advisory_xact_lock(hashtext(${`product-analytics-daily:${reportDate}:${SCHEMA_VERSION}`}))
     `);
     await tx.productAnalyticsDaily.deleteMany({ where: { reportDate: from, schemaVersion: SCHEMA_VERSION } });
     if (!rows.length) return;

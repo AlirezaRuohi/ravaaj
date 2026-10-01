@@ -74,7 +74,10 @@ export async function grantEligibleSignupPlusGift(userId: string): Promise<GiftG
     const canonical = await resolveCanonicalUser(userId, tx);
     if (!canonical) return { status: "not_eligible" };
 
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`rawag-plus-gift:${canonical.id}:${campaignKey}`}))`;
+    await tx.$queryRaw<Array<{ locked: number }>>(Prisma.sql`
+      SELECT 1::int AS "locked"
+      FROM pg_advisory_xact_lock(hashtext(${`rawag-plus-gift:${canonical.id}:${campaignKey}`}))
+    `);
 
     const personalWorkspace = await ensurePersonalWorkspaceForUser(canonical.id, tx);
     const identityIds = await collectMergedIdentityIds(canonical.id, tx);

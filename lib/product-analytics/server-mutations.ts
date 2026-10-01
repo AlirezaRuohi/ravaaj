@@ -22,8 +22,11 @@ export async function lockProductMutationRequest(
   tx: Prisma.TransactionClient,
   requestId: string,
 ) {
-  await tx.$queryRaw(
-    Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${`product-analytics-command:${requestId}`}))`,
+  await tx.$queryRaw<Array<{ locked: number }>>(
+    Prisma.sql`
+      SELECT 1::int AS "locked"
+      FROM pg_advisory_xact_lock(hashtext(${`product-analytics-command:${requestId}`}))
+    `,
   );
 }
 
