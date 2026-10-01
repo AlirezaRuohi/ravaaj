@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { ExternalLink, Loader2, MapPin, Save, ShieldCheck } from "lucide-react";
+import { ExternalLink, Loader2, MapPin, Save } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { UserAvatar } from "@/components/UserAvatar";
+import { IdentityImpactPreview } from "@/components/identity/IdentityImpactPreview";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 
 type OrganizationType = "startup" | "company" | "brand" | "team" | "other";
@@ -214,23 +214,11 @@ export default function WorkspaceIdentityEditor({
         ) : null}
       </section>
 
-      <aside className="sticky top-24 rounded-[28px] border border-violet-100 bg-white p-5 shadow-sm">
-        <p className="text-xs font-black text-violet-700">پیش‌نمایش عمومی</p>
-        <div className="mt-4 overflow-hidden rounded-[24px] border border-violet-100">
-          <div className="h-20 bg-[radial-gradient(circle_at_70%_20%,rgba(124,58,237,.25),transparent_42%),linear-gradient(120deg,#ede9fe,#fff)]" />
-          <div className="px-4 pb-5">
-            <UserAvatar avatar={form.avatar || null} name={form.displayName} className="-mt-8 h-16 w-16 rounded-[22px] border-4 border-white text-sm shadow" />
-            <h3 className="mt-3 text-lg font-black text-slate-950">{form.displayName || "نام هویت"}</h3>
-            <p dir="ltr" className="mt-1 truncate text-left text-xs font-black text-violet-700">rawag.ir/makers/{slugPreview || "slug"}</p>
-            <p className="mt-3 text-xs font-bold leading-6 text-slate-500">{form.bio || "معرفی عمومی هویت در اینجا دیده می‌شود."}</p>
-            {form.city ? <p className="mt-3 flex items-center gap-1 text-[11px] font-bold text-slate-400"><MapPin className="h-3.5 w-3.5" />{form.city}</p> : null}
-          </div>
-        </div>
-        <div className="mt-4 rounded-[20px] bg-violet-50/60 p-4">
-          <div className="flex items-center gap-2 text-xs font-black text-slate-700"><ShieldCheck className="h-4 w-4 text-violet-700" /> مرز دسترسی</div>
-          <p className="mt-2 text-[11px] font-bold leading-6 text-slate-500">نقش‌های داخلی، اطلاعات مالی، اعضای مخفی و داده‌های billing در این پیش‌نمایش عمومی قرار نمی‌گیرند.</p>
-        </div>
-      </aside>
+      <IdentityImpactPreview
+        workspaceId={workspaceId}
+        displayName={form.displayName}
+        avatar={form.avatar || null}
+      />
     </div>
   );
 }
