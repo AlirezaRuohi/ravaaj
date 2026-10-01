@@ -177,7 +177,7 @@ export type GrowthToolsManagerView = {
   limits: { feedbackForms: number; performanceAlerts: number; specialOffers: number };
   usage: { feedbackForms: number; performanceAlerts: number; specialOffers: number };
   feedbackForms: Array<{ id: string; title: string; prompt: string; status: string; allowAnonymous: boolean; responseCount: number; createdAt: string }>;
-  feedbackResponses: Array<{ id: string; formId: string; formTitle: string; rating: number | null; message: string | null; createdAt: string }>;
+  feedbackResponses: Array<{ id: string; formId: string; formTitle: string; rating: number | null; message: string | null; seenAt: string | null; createdAt: string }>;
   alerts: Array<{ id: string; metric: string; operator: string; threshold: number; windowDays: number; cooldownHours: number; status: string; lastValue: number | null; lastEvaluatedAt: string | null; lastTriggeredAt: string | null }>;
   offers: Array<{ id: string; title: string; description: string | null; ctaLabel: string | null; ctaUrl: string | null; startsAt: string; endsAt: string; status: string }>;
 };
@@ -223,6 +223,16 @@ export async function getGrowthToolsForManager(userId: string, slug: string): Pr
       prisma.performanceAlertRule.count({ where: { workspaceId, status: "active" } }),
       prisma.productSpecialOffer.count({ where: { productId: product.id, status: "active" } }),
     ]);
+    const unseenResponseIds = feedbackResponses
+      .filter((response) => response.seenAt === null)
+      .map((response) => response.id);
+    if (unseenResponseIds.length) {
+      await prisma.growthFeedbackResponse.updateMany({
+        where: { id: { in: unseenResponseIds }, seenAt: null },
+        data: { seenAt: new Date() },
+      });
+    }
+
     return {
       schemaReady: true,
       ...base,
@@ -233,7 +243,9 @@ export async function getGrowthToolsForManager(userId: string, slug: string): Pr
       })),
       feedbackResponses: feedbackResponses.map((response) => ({
         id: response.id, formId: response.formId, formTitle: response.form.title,
-        rating: response.rating, message: response.message, createdAt: response.createdAt.toISOString(),
+        rating: response.rating, message: response.message,
+        seenAt: response.seenAt?.toISOString() ?? null,
+        createdAt: response.createdAt.toISOString(),
       })),
       alerts: alerts.map((rule) => ({
         id: rule.id, metric: rule.metric, operator: rule.operator, threshold: rule.threshold,

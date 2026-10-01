@@ -195,6 +195,9 @@ export async function getWorkspaceQuotaUsage(
       productGalleryImages: {
         limit: limits.productGalleryImages,
       },
+      specialOffers: {
+        limit: limits.activeSpecialOffersPerProduct,
+      },
       analyticsHistoryDays: {
         limit: limits.analyticsHistoryDays,
       },

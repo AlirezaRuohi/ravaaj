@@ -216,7 +216,12 @@ export default function GrowthToolsClient({ initial }: { initial: GrowthToolsMan
               <article key={response.id} className="rounded-2xl bg-slate-50 p-4">
                 <div className="flex items-center justify-between gap-3">
                   <p className="text-xs font-black text-violet-800">{response.formTitle}</p>
-                  <span className="text-[11px] font-bold text-slate-400">{new Date(response.createdAt).toLocaleDateString("fa-IR")}</span>
+                  <div className="flex items-center gap-2">
+                    {response.seenAt === null ? (
+                      <span className="rounded-full bg-violet-100 px-2 py-1 text-[10px] font-black text-violet-700">جدید</span>
+                    ) : null}
+                    <span className="text-[11px] font-bold text-slate-400">{new Date(response.createdAt).toLocaleDateString("fa-IR")}</span>
+                  </div>
                 </div>
                 <p className="mt-2 text-xs font-bold text-slate-600">{response.rating ? `امتیاز: ${response.rating.toLocaleString("fa-IR")} از ۵` : "بدون امتیاز"}</p>
                 {response.message ? <p className="mt-2 text-sm font-semibold leading-7 text-slate-700">{response.message}</p> : null}

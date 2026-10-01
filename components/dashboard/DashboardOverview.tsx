@@ -44,7 +44,7 @@ type OverviewPayload = {
     };
     actions: Array<{
       id: string;
-      kind: "draft" | "review-change";
+      kind: "draft" | "review-change" | "rejected" | "paused" | "feedback";
       title: string;
       detail: string;
       href: string;
@@ -57,12 +57,21 @@ type OverviewPayload = {
       rawStatus: string;
       stage: string | null;
       updatedAt: string;
-      supportCount: number;
+      supportCount: number | null;
+      galleryImagesUsed: number;
+      activeSpecialOffers: number | null;
       publicHref: string | null;
       manageHref: string;
       analyticsHref: string;
+      growthHref: string;
     }>;
+    partialErrors: {
+      feedback: string | null;
+      support: string | null;
+      offers: string | null;
+    };
   } | null;
+  contentError: string | null;
   plan:
     | {
         ok: true;
@@ -78,6 +87,7 @@ type OverviewPayload = {
           };
           storageBytes: { used: number; limit: number };
           productGalleryImages: { limit: number };
+          specialOffers: { limit: number };
           analyticsHistoryDays: { limit: number };
         };
       }
@@ -90,8 +100,10 @@ function fa(value: number) {
 
 function formatBytes(value: number) {
   const safe = Math.max(0, value);
-  if (safe >= 1024 ** 3) return (safe / 1024 ** 3).toLocaleString("fa-IR", { maximumFractionDigits: 1 }) + " گیگابایت";
-  return (safe / 1024 ** 2).toLocaleString("fa-IR", { maximumFractionDigits: 0 }) + " مگابایت";
+  if (safe >= 1024 ** 3) {
+    return (safe / 1024 ** 3).toLocaleString("fa-IR", { maximumFractionDigits: 1 }) + " GiB";
+  }
+  return (safe / 1024 ** 2).toLocaleString("fa-IR", { maximumFractionDigits: 0 }) + " MiB";
 }
 
 function faDate(value: string) {
@@ -146,6 +158,7 @@ export function DashboardOverview() {
   const [data, setData] = useState<OverviewPayload | null>(null);
   const [error, setError] = useState("");
   const [retryKey, setRetryKey] = useState(0);
+  const [selectedProductSlug, setSelectedProductSlug] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -231,7 +244,11 @@ export function DashboardOverview() {
   const productSubmitHref = withWorkspace("/me?view=product-submit", workspaceId);
   const needSubmitHref = withWorkspace("/me?view=need-submit", workspaceId);
   const campaignSubmitHref = withWorkspace("/me?view=hamrahi-submit", workspaceId);
-  const revenueHref = withWorkspace("/me/revenue", workspaceId);
+  const revenueHref = withWorkspace("/me/revenue?view=pro", workspaceId);
+  const selectedProduct =
+    content?.products.find((product) => product.slug === selectedProductSlug) ??
+    content?.products[0] ??
+    null;
 
   const quotaActions = data.plan.ok
     ? [
@@ -300,22 +317,30 @@ export function DashboardOverview() {
                 <Plus className="h-4 w-4" />
                 ثبت محصول
               </a>
-              <a
-                href={needSubmitHref}
-                onClick={(event) => navigateDashboard(needSubmitHref, event)}
-                className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl border border-violet-100 bg-white px-4 text-xs font-black text-violet-700 no-underline transition hover:bg-violet-50"
-              >
-                <Inbox className="h-4 w-4" />
-                ثبت نیاز
-              </a>
-              <a
-                href={campaignSubmitHref}
-                onClick={(event) => navigateDashboard(campaignSubmitHref, event)}
-                className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl border border-violet-100 bg-white px-4 text-xs font-black text-violet-700 no-underline transition hover:bg-violet-50"
-              >
-                <Rocket className="h-4 w-4" />
-                ساخت همراهی
-              </a>
+              <details className="relative">
+                <summary className="inline-flex h-11 cursor-pointer list-none items-center justify-center gap-2 rounded-2xl border border-violet-100 bg-white px-4 text-xs font-black text-violet-700 transition hover:bg-violet-50">
+                  ثبت مورد دیگر
+                  <ArrowLeft className="h-4 w-4 rotate-90" />
+                </summary>
+                <div className="absolute left-0 top-12 z-20 min-w-40 overflow-hidden rounded-2xl border border-violet-100 bg-white p-1.5 shadow-xl">
+                  <a
+                    href={needSubmitHref}
+                    onClick={(event) => navigateDashboard(needSubmitHref, event)}
+                    className="flex h-10 items-center gap-2 rounded-xl px-3 text-xs font-black text-slate-700 no-underline transition hover:bg-violet-50 hover:text-violet-700"
+                  >
+                    <Inbox className="h-4 w-4" />
+                    ثبت نیاز
+                  </a>
+                  <a
+                    href={campaignSubmitHref}
+                    onClick={(event) => navigateDashboard(campaignSubmitHref, event)}
+                    className="flex h-10 items-center gap-2 rounded-xl px-3 text-xs font-black text-slate-700 no-underline transition hover:bg-violet-50 hover:text-violet-700"
+                  >
+                    <Rocket className="h-4 w-4" />
+                    ساخت همراهی
+                  </a>
+                </div>
+              </details>
             </div>
           ) : null}
         </div>
@@ -362,7 +387,23 @@ export function DashboardOverview() {
         )}
       </section>
 
-      {content ? (
+      {data.contentError ? (
+        <section className="dashboard-card p-5">
+          <div className="flex flex-col gap-3 rounded-2xl bg-rose-50/70 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="text-sm font-black text-rose-700">اطلاعات محتوای این هویت دریافت نشد</h2>
+              <p className="mt-1 text-xs font-bold leading-6 text-rose-500">{data.contentError}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setRetryKey((value) => value + 1)}
+              className="h-10 rounded-2xl bg-white px-4 text-xs font-black text-rose-700 ring-1 ring-rose-100"
+            >
+              تلاش دوباره
+            </button>
+          </div>
+        </section>
+      ) : content ? (
         <section className="grid gap-3 md:grid-cols-3">
           {metrics.map((metric) => {
             const Icon = metric.icon;
@@ -414,6 +455,12 @@ export function DashboardOverview() {
                   <AlertCircle className="h-5 w-5 text-violet-500" />
                 </div>
 
+                {content.partialErrors.feedback ? (
+                  <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-xs font-bold leading-6 text-amber-800">
+                    {content.partialErrors.feedback}
+                  </div>
+                ) : null}
+
                 {content.actions.length === 0 && quotaActions.length === 0 ? (
                   <div className="mt-4 rounded-2xl border border-dashed border-emerald-200 bg-emerald-50/50 p-5 text-center">
                     <CheckCircle2 className="mx-auto h-6 w-6 text-emerald-500" />
@@ -429,7 +476,15 @@ export function DashboardOverview() {
                         className="flex items-start gap-3 rounded-2xl border border-violet-100 bg-white p-3.5 text-right no-underline transition hover:bg-violet-50/50"
                       >
                         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-amber-50 text-amber-600">
-                          {action.kind === "review-change" ? <AlertCircle className="h-4 w-4" /> : <Box className="h-4 w-4" />}
+                          {action.kind === "feedback" ? (
+                            <Inbox className="h-4 w-4" />
+                          ) : action.kind === "review-change" || action.kind === "rejected" ? (
+                            <AlertCircle className="h-4 w-4" />
+                          ) : action.kind === "paused" ? (
+                            <Clock3 className="h-4 w-4" />
+                          ) : (
+                            <Box className="h-4 w-4" />
+                          )}
                         </span>
                         <span className="min-w-0 flex-1">
                           <strong className="block text-xs font-black text-slate-800">{action.title}</strong>
@@ -516,7 +571,9 @@ export function DashboardOverview() {
                                 {" · آخرین تغییر " + faDate(product.updatedAt)}
                               </p>
                               <p className="mt-1 text-[10px] font-black text-violet-600">
-                                {fa(product.supportCount)} حمایت
+                                {product.supportCount === null
+                                  ? "شمار حمایت نامشخص"
+                                  : fa(product.supportCount) + " حمایت"}
                               </p>
                             </div>
                           </div>
@@ -560,7 +617,7 @@ export function DashboardOverview() {
               <Settings2 className="h-5 w-5 text-violet-600" />
               <div>
                 <h2 className="text-sm font-black text-slate-950">مصرف امکانات</h2>
-                <p className="mt-1 text-[10px] font-bold text-slate-400">مصرف واقعی همین هویت</p>
+                <p className="mt-1 text-[10px] font-bold text-slate-400">مصرف واقعی همین هویت و محصول انتخاب‌شده</p>
               </div>
             </div>
 
@@ -582,12 +639,61 @@ export function DashboardOverview() {
                   used={data.plan.usage.managingMembers.used}
                   max={data.plan.usage.managingMembers.limit}
                 />
-                <div className="rounded-2xl bg-slate-50 p-3">
-                  <p className="text-[10px] font-black text-slate-500">سقف گالری هر محصول</p>
-                  <p className="mt-1 text-xs font-black text-slate-800">
-                    {fa(data.plan.usage.productGalleryImages.limit)} تصویر برای هر محصول
-                  </p>
-                </div>
+
+                {content && selectedProduct ? (
+                  <div className="space-y-4 rounded-2xl border border-violet-100 bg-violet-50/35 p-3.5">
+                    <label className="block text-[10px] font-black text-slate-500">
+                      محصول برای مصرف محصولی
+                      <select
+                        value={selectedProduct.slug}
+                        onChange={(event) => setSelectedProductSlug(event.target.value)}
+                        className="mt-2 h-10 w-full rounded-xl border border-violet-100 bg-white px-3 text-xs font-black text-slate-700 outline-none focus:border-violet-300"
+                      >
+                        {content.products.map((product) => (
+                          <option key={product.slug} value={product.slug}>
+                            {product.title}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+
+                    <UsageRow
+                      icon={Box}
+                      label="گالری محصول"
+                      value={fa(selectedProduct.galleryImagesUsed)}
+                      limit={fa(data.plan.usage.productGalleryImages.limit)}
+                      used={selectedProduct.galleryImagesUsed}
+                      max={data.plan.usage.productGalleryImages.limit}
+                    />
+
+                    {selectedProduct.activeSpecialOffers === null ? (
+                      <div className="rounded-xl bg-amber-50 p-3 text-[10px] font-bold leading-5 text-amber-700">
+                        {content.partialErrors.offers ?? "مصرف پیشنهادهای ویژه دریافت نشد."}
+                      </div>
+                    ) : (
+                      <UsageRow
+                        icon={Rocket}
+                        label="پیشنهاد ویژه فعال"
+                        value={fa(selectedProduct.activeSpecialOffers)}
+                        limit={fa(data.plan.usage.specialOffers.limit)}
+                        used={selectedProduct.activeSpecialOffers}
+                        max={data.plan.usage.specialOffers.limit}
+                      />
+                    )}
+
+                    <Link
+                      href={selectedProduct.growthHref}
+                      className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-xl bg-white px-3 text-[10px] font-black text-violet-700 no-underline ring-1 ring-violet-100 transition hover:bg-violet-50"
+                    >
+                      مدیریت ابزارهای رشد این محصول
+                      <ArrowLeft className="h-3.5 w-3.5" />
+                    </Link>
+                  </div>
+                ) : content && content.products.length === 0 ? (
+                  <div className="rounded-2xl bg-slate-50 p-3 text-[10px] font-bold leading-5 text-slate-500">
+                    برای نمایش مصرف گالری و پیشنهاد ویژه، ابتدا یک محصول ثبت کن.
+                  </div>
+                ) : null}
               </div>
             ) : (
               <div className="mt-4 rounded-2xl bg-rose-50 p-4 text-xs font-bold leading-6 text-rose-600">

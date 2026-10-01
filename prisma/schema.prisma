@@ -966,9 +966,11 @@ model GrowthFeedbackResponse {
   user      User?              @relation(fields: [userId], references: [id], onDelete: SetNull)
   rating    Int?
   message   String?
+  seenAt    DateTime?
   createdAt DateTime           @default(now())
 
   @@index([formId, createdAt])
+  @@index([formId, seenAt, createdAt])
   @@index([userId, createdAt])
   @@map("growth_feedback_responses")
 }
