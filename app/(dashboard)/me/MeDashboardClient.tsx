@@ -40,6 +40,7 @@ import { UserAvatar } from "@/components/UserAvatar";
 import WorkspaceSwitcher from "@/components/workspaces/WorkspaceSwitcher";
 import { CONTENT_CATEGORIES, NEED_TAG_LIMIT, NEED_TAG_SUGGESTIONS, NEED_URGENCY_OPTIONS, normalizeNeedTags, normalizeNeedUrgency } from "@/lib/content-taxonomy";
 import {
+  AlertCircle,
   ArrowLeft,
   ArrowRight,
   Award,
