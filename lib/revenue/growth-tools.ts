@@ -223,16 +223,6 @@ export async function getGrowthToolsForManager(userId: string, slug: string): Pr
       prisma.performanceAlertRule.count({ where: { workspaceId, status: "active" } }),
       prisma.productSpecialOffer.count({ where: { productId: product.id, status: "active" } }),
     ]);
-    const unseenResponseIds = feedbackResponses
-      .filter((response) => response.seenAt === null)
-      .map((response) => response.id);
-    if (unseenResponseIds.length) {
-      await prisma.growthFeedbackResponse.updateMany({
-        where: { id: { in: unseenResponseIds }, seenAt: null },
-        data: { seenAt: new Date() },
-      });
-    }
-
     return {
       schemaReady: true,
       ...base,
@@ -266,6 +256,36 @@ export async function getGrowthToolsForManager(userId: string, slug: string): Pr
       usage: { feedbackForms: 0, performanceAlerts: 0, specialOffers: 0 },
       feedbackForms: [], feedbackResponses: [], alerts: [], offers: [],
     };
+  }
+}
+
+export async function markGrowthFeedbackSeenForManager(userId: string, slug: string) {
+  const { product, workspaceId } = await resolveManagedProduct(userId, slug);
+  try {
+    const unseen = await prisma.growthFeedbackResponse.findMany({
+      where: {
+        seenAt: null,
+        form: { productId: product.id, workspaceId },
+      },
+      select: { id: true },
+      take: 100,
+    });
+    if (!unseen.length) return { updated: 0 };
+
+    const result = await prisma.growthFeedbackResponse.updateMany({
+      where: { id: { in: unseen.map((response) => response.id) }, seenAt: null },
+      data: { seenAt: new Date() },
+    });
+    return { updated: result.count };
+  } catch (error) {
+    if (isGrowthSchemaUnavailable(error)) {
+      throw new GrowthToolError(
+        "GROWTH_SCHEMA_NOT_READY",
+        "وضعیت بازخوردها هنوز روی این محیط آماده نیست.",
+        503,
+      );
+    }
+    throw error;
   }
 }
 

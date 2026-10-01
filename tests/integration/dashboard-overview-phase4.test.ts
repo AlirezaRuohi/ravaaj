@@ -158,7 +158,7 @@ test("opening growth management marks feedback seen and removes the dashboard fe
   seeded ??= await fixture();
   const { response, workspaceType } = seeded;
 
-  const { getGrowthToolsForManager } = await import("@/lib/revenue/growth-tools");
+  const { getGrowthToolsForManager, markGrowthFeedbackSeenForManager } = await import("@/lib/revenue/growth-tools");
   const { loadDashboardOverviewContent } = await import("@/lib/dashboard/overview");
 
   const beforeSeen = await prisma.growthFeedbackResponse.findUnique({ where: { id: response.id } });
@@ -167,6 +167,7 @@ test("opening growth management marks feedback seen and removes the dashboard fe
   const managerView = await getGrowthToolsForManager(userId, productLiveSlug);
   assert.ok(managerView.feedbackResponses.some((item) => item.id === response.id && item.seenAt === null));
 
+  await markGrowthFeedbackSeenForManager(userId, productLiveSlug);
   const afterSeen = await prisma.growthFeedbackResponse.findUnique({ where: { id: response.id } });
   assert.ok(afterSeen?.seenAt);
 

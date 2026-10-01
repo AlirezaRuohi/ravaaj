@@ -1,7 +1,15 @@
 import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth/session";
 import { authenticatedWriteRateLimit } from "@/lib/security/rate-limit";
-import { archiveGrowthTool, createGrowthTool, getGrowthToolsForManager, GrowthToolError, isGrowthToolName, updateGrowthTool } from "@/lib/revenue/growth-tools";
+import {
+  archiveGrowthTool,
+  createGrowthTool,
+  getGrowthToolsForManager,
+  GrowthToolError,
+  isGrowthToolName,
+  markGrowthFeedbackSeenForManager,
+  updateGrowthTool,
+} from "@/lib/revenue/growth-tools";
 
 export const dynamic = "force-dynamic";
 
@@ -41,11 +49,25 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ sl
   const limited = await authenticatedWriteRateLimit("growth-tools-update", userId, { limit: 60 });
   if (limited) return limited;
   const body = await request.json().catch(() => null) as Record<string, unknown> | null;
+  const action = typeof body?.action === "string" ? body.action : "";
+  const slug = decodeURIComponent((await params).slug);
+
+  if (action === "mark-feedback-seen") {
+    try {
+      return NextResponse.json({
+        ok: true,
+        result: await markGrowthFeedbackSeenForManager(userId, slug),
+      });
+    } catch (error) {
+      return errorResponse(error);
+    }
+  }
+
   const tool = typeof body?.tool === "string" ? body.tool : "";
   const id = typeof body?.id === "string" ? body.id.trim() : "";
   if (!body || !id || !isGrowthToolName(tool)) return NextResponse.json({ ok: false, message: "درخواست معتبر نیست." }, { status: 400 });
   try {
-    return NextResponse.json({ ok: true, result: await updateGrowthTool({ userId, slug: decodeURIComponent((await params).slug), tool, id, body }) });
+    return NextResponse.json({ ok: true, result: await updateGrowthTool({ userId, slug, tool, id, body }) });
   } catch (error) { return errorResponse(error); }
 }
 

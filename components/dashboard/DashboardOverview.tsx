@@ -472,7 +472,10 @@ export function DashboardOverview() {
                       <a
                         key={action.id}
                         href={action.href}
-                        onClick={(event) => navigateDashboard(action.href, event)}
+                        onClick={(event) => {
+                          if (action.kind === "feedback") return;
+                          navigateDashboard(action.href, event);
+                        }}
                         className="flex items-start gap-3 rounded-2xl border border-violet-100 bg-white p-3.5 text-right no-underline transition hover:bg-violet-50/50"
                       >
                         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-amber-50 text-amber-600">

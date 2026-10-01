@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from "react";
+import { useEffect, useState, type FormEvent, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from "react";
 import {
   ArrowRight,
   BellRing,
@@ -26,6 +26,23 @@ export default function GrowthToolsClient({ initial }: { initial: GrowthToolsMan
   const router = useRouter();
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+  const hasUnreadFeedback = initial.feedbackResponses.some((response) => response.seenAt === null);
+
+  useEffect(() => {
+    if (!hasUnreadFeedback) return;
+    const controller = new AbortController();
+    void fetch(
+      `/api/me/products/${encodeURIComponent(initial.product.slug)}/growth`,
+      {
+        method: "PATCH",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "mark-feedback-seen" }),
+        signal: controller.signal,
+      },
+    ).catch(() => undefined);
+    return () => controller.abort();
+  }, [hasUnreadFeedback, initial.product.slug]);
 
   async function request(method: "POST" | "PATCH" | "DELETE", body?: Record<string, unknown>, query = "") {
     setError("");
