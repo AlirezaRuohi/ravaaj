@@ -2,9 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowRight, BarChart3, BriefcaseBusiness, Check, Loader2, Rocket, Sparkles } from "lucide-react";
-import WorkspaceSwitcher from "@/components/workspaces/WorkspaceSwitcher";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 
 type View = "overview" | "promotions" | "pro" | "insights";
@@ -109,6 +108,7 @@ async function getJson<T>(url: string): Promise<T> {
 }
 
 export default function RevenueCenterClient() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const requestedView = searchParams.get("view");
   const initialView: View = requestedView === "promotions" || requestedView === "pro" || requestedView === "insights" ? requestedView : "overview";
@@ -123,6 +123,16 @@ export default function RevenueCenterClient() {
   const [message, setMessage] = useState("");
   const [productId, setProductId] = useState("");
   const [packageKey, setPackageKey] = useState("");
+
+  useEffect(() => {
+    const next: View = requestedView === "promotions" || requestedView === "pro" || requestedView === "insights" ? requestedView : "overview";
+    setView(next);
+  }, [requestedView]);
+
+  const selectView = (next: View) => {
+    setView(next);
+    router.push(`/me/revenue?view=${encodeURIComponent(next)}`);
+  };
 
   const load = useCallback(async () => {
     setBusy(true);
@@ -173,7 +183,7 @@ export default function RevenueCenterClient() {
   }
 
 
-  if (busy) return <main dir="rtl" className="grid min-h-dvh place-items-center bg-[#fbf9ff]"><Loader2 className="h-7 w-7 animate-spin text-violet-700" /></main>;
+  if (busy) return <div dir="rtl" className="grid min-h-[45vh] place-items-center"><Loader2 className="h-7 w-7 animate-spin text-violet-700" /></div>;
 
   const metrics = overview?.metrics;
   const workspace = overview?.workspace;
@@ -185,20 +195,17 @@ export default function RevenueCenterClient() {
   ];
 
   return (
-    <main dir="rtl" className="min-h-dvh bg-[#fbf9ff] px-4 py-6 sm:px-6 lg:px-8">
+    <main dir="rtl" className="w-full">
       <div className="mx-auto max-w-6xl">
-        <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <Link href="/me" className="inline-flex items-center gap-1 text-xs font-black text-violet-700 no-underline"><ArrowRight className="h-4 w-4" /> داشبورد</Link>
-            <h1 className="mt-2 text-2xl font-black text-slate-950 sm:text-3xl">رشد و درآمد</h1>
-            <p className="mt-1 text-sm font-bold text-slate-500">خدمات رشد، رواج پلاس و وضعیت مالی فضای کاری فعال.</p>
-          </div>
-          <WorkspaceSwitcher compact />
+        <header>
+          <Link href="/me" className="inline-flex items-center gap-1 text-xs font-black text-violet-700 no-underline"><ArrowRight className="h-4 w-4" /> نمای کلی</Link>
+          <h1 className="mt-2 text-2xl font-black text-slate-950 sm:text-3xl">رشد و درآمد</h1>
+          <p className="mt-1 text-sm font-bold text-slate-500">خدمات رشد، رواج پلاس و وضعیت مالی فضای کاری.</p>
         </header>
 
         <div className="mt-5 flex gap-2 overflow-x-auto pb-2">
           {tabs.map(({ id, label, icon: Icon }) => (
-            <button key={id} type="button" onClick={() => setView(id)} className={`inline-flex h-11 shrink-0 items-center gap-2 rounded-2xl px-4 text-xs font-black transition ${view === id ? "bg-violet-700 text-white" : "border border-violet-100 bg-white text-slate-600"}`}>
+            <button key={id} type="button" onClick={() => selectView(id)} className={`inline-flex h-11 shrink-0 items-center gap-2 rounded-2xl px-4 text-xs font-black transition ${view === id ? "bg-violet-700 text-white" : "border border-violet-100 bg-white text-slate-600"}`}>
               <Icon className="h-4 w-4" />{label}
             </button>
           ))}

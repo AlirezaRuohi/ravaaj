@@ -546,11 +546,13 @@ function MascotImage() {
 type MeDashboardClientProps = {
   initialView?: string | null;
   initialSourceNeedSlug?: string | null;
+  embedded?: boolean;
 };
 
 export default function RavajDashboardTabletHeadersFixedPage({
   initialView,
   initialSourceNeedSlug,
+  embedded = false,
 }: MeDashboardClientProps) {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [activeView, setActiveView] = useState<DashboardView>(() => resolveDashboardView(initialView));
@@ -578,6 +580,10 @@ export default function RavajDashboardTabletHeadersFixedPage({
   // با هر تغییرِ تب دوباره می‌خوانیم تا بعد از خواندنِ اعلان‌ها به‌روز شود.
   const [navBadges, setNavBadges] = useState<Record<string, number>>({});
   useEffect(() => {
+    if (embedded) {
+      setNavBadges({});
+      return;
+    }
     let active = true;
     const loadBadges = () => {
       fetchDashboardJson<{ badges?: Record<string, number> }>("/api/me/nav-badges")
@@ -600,7 +606,7 @@ export default function RavajDashboardTabletHeadersFixedPage({
       window.removeEventListener("ravaj:notifications-changed", loadBadges);
       window.removeEventListener("ravaj:notifications-sync", handleNotificationSync as EventListener);
     };
-  }, [activeView]);
+  }, [activeView, embedded]);
 
   // فقط اسکلتِ بارگذاری (پیش از رسیدنِ متریک واقعی) — هیچ عددِ فیکی نشان داده نمی‌شود.
   const todayStats = useMemo(
@@ -625,28 +631,32 @@ export default function RavajDashboardTabletHeadersFixedPage({
 
   return (
     <main dir="rtl" className="min-h-screen overflow-x-hidden bg-[#fbf9ff] text-slate-950 [&_button:not(:disabled)]:cursor-pointer [font-family:var(--font-vazirmatn),var(--font-iransans),Tahoma,sans-serif]">
-      <DashboardSidebar activeView={activeView} badges={navBadges} onViewChange={handleViewChange} onLogoutClick={() => setLogoutModalOpen(true)} />
-      <MobileDrawer
-        open={mobileNavOpen}
-        activeView={activeView}
-        badges={navBadges}
-        onViewChange={handleViewChange}
-        onClose={() => setMobileNavOpen(false)}
-        onLogoutClick={() => {
-          setMobileNavOpen(false);
-          setLogoutModalOpen(true);
-        }}
-      />
-
-      <div className="lg:pr-[304px] xl:pr-[320px]">
-        <DashboardTopbar
+      {!embedded ? <DashboardSidebar activeView={activeView} badges={navBadges} onViewChange={handleViewChange} onLogoutClick={() => setLogoutModalOpen(true)} /> : null}
+      {!embedded ? (
+        <MobileDrawer
+          open={mobileNavOpen}
           activeView={activeView}
-          onOpenNav={() => setMobileNavOpen(true)}
+          badges={navBadges}
           onViewChange={handleViewChange}
-          onLogoutClick={() => setLogoutModalOpen(true)}
+          onClose={() => setMobileNavOpen(false)}
+          onLogoutClick={() => {
+            setMobileNavOpen(false);
+            setLogoutModalOpen(true);
+          }}
         />
+      ) : null}
 
-        <div className="mx-auto w-full max-w-[1560px] min-w-0 space-y-4 px-3 pb-8 pt-4 sm:space-y-5 sm:px-5 sm:pt-5 md:px-6 xl:px-8">
+      <div className={embedded ? "" : "lg:pr-[304px] xl:pr-[320px]"}>
+        {!embedded ? (
+          <DashboardTopbar
+            activeView={activeView}
+            onOpenNav={() => setMobileNavOpen(true)}
+            onViewChange={handleViewChange}
+            onLogoutClick={() => setLogoutModalOpen(true)}
+          />
+        ) : null}
+
+        <div className={embedded ? "w-full min-w-0 space-y-4 sm:space-y-5" : "mx-auto w-full max-w-[1560px] min-w-0 space-y-4 px-3 pb-8 pt-4 sm:space-y-5 sm:px-5 sm:pt-5 md:px-6 xl:px-8"}>
           <DashboardTabContent activeView={activeView} todayStats={todayStats} sourceNeedSlug={sourceNeedSlug} />
         </div>
       </div>
