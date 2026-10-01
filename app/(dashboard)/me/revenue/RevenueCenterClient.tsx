@@ -153,12 +153,6 @@ export default function RevenueCenterClient() {
   }, []);
 
   useEffect(() => scheduleEffectTask(() => load()), [load]);
-  useEffect(() => {
-    if (requestedView === "promotions" || requestedView === "pro" || requestedView === "insights" || requestedView === "overview") {
-      return scheduleEffectTask(() => setView(requestedView));
-    }
-  }, [requestedView]);
-
 
   async function createPromotion() {
     if (!productId || !packageKey || actionBusy) return;
