@@ -111,8 +111,7 @@ export default function RevenueCenterClient() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const requestedView = searchParams.get("view");
-  const initialView: View = requestedView === "promotions" || requestedView === "pro" || requestedView === "insights" ? requestedView : "overview";
-  const [view, setView] = useState<View>(initialView);
+  const view: View = requestedView === "promotions" || requestedView === "pro" || requestedView === "insights" ? requestedView : "overview";
   const [overview, setOverview] = useState<OverviewResponse | null>(null);
   const [promotions, setPromotions] = useState<PromotionsResponse | null>(null);
   const [subscriptions, setSubscriptions] = useState<SubscriptionsResponse | null>(null);
@@ -124,13 +123,7 @@ export default function RevenueCenterClient() {
   const [productId, setProductId] = useState("");
   const [packageKey, setPackageKey] = useState("");
 
-  useEffect(() => {
-    const next: View = requestedView === "promotions" || requestedView === "pro" || requestedView === "insights" ? requestedView : "overview";
-    setView(next);
-  }, [requestedView]);
-
   const selectView = (next: View) => {
-    setView(next);
     router.push(`/me/revenue?view=${encodeURIComponent(next)}`);
   };
 

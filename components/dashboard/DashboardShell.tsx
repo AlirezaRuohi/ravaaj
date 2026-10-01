@@ -234,8 +234,6 @@ export function DashboardShell({ children }: { children: ReactNode }) {
     };
   }, [refreshBadges, pathname, view]);
 
-  useEffect(() => setMobileOpen(false), [pathname, view]);
-
   async function logout() {
     try { await fetch("/api/auth/logout", { method: "POST", credentials: "include" }); }
     finally { window.location.href = "/"; }

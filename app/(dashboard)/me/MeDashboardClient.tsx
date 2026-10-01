@@ -580,10 +580,7 @@ export default function RavajDashboardTabletHeadersFixedPage({
   // با هر تغییرِ تب دوباره می‌خوانیم تا بعد از خواندنِ اعلان‌ها به‌روز شود.
   const [navBadges, setNavBadges] = useState<Record<string, number>>({});
   useEffect(() => {
-    if (embedded) {
-      setNavBadges({});
-      return;
-    }
+    if (embedded) return;
     let active = true;
     const loadBadges = () => {
       fetchDashboardJson<{ badges?: Record<string, number> }>("/api/me/nav-badges")
