@@ -22,6 +22,7 @@ import { useEffect, useMemo, useState, type MouseEvent } from "react";
 import { IdentityAvatar } from "@/components/identity/IdentityAvatar";
 import { RuntimeImage } from "@/components/media/RuntimeImage";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
+import { fetchDashboardJson } from "@/lib/dashboard/client-request";
 
 type OverviewPayload = {
   ok: true;
@@ -82,8 +83,6 @@ type OverviewPayload = {
       }
     | { ok: false; message: string };
 };
-
-type ErrorPayload = { ok?: false; message?: string };
 
 function fa(value: number) {
   return value.toLocaleString("fa-IR");
@@ -149,7 +148,7 @@ export function DashboardOverview() {
   const [retryKey, setRetryKey] = useState(0);
 
   useEffect(() => {
-    const controller = new AbortController();
+    let active = true;
     const cancelReset = scheduleEffectTask(() => {
       setData(null);
       setError("");
@@ -159,27 +158,13 @@ export function DashboardOverview() {
       ? "?workspaceId=" + encodeURIComponent(requestedWorkspaceId)
       : "";
 
-    fetch("/api/me/dashboard-overview" + query, {
-      credentials: "include",
-      cache: "no-store",
-      signal: controller.signal,
-    })
-      .then(async (response) => {
-        const payload = (await response.json().catch(() => ({}))) as
-          | OverviewPayload
-          | ErrorPayload;
-        if (!response.ok || payload.ok !== true) {
-          throw new Error(
-            "message" in payload && payload.message
-              ? payload.message
-              : "نمای کلی دریافت نشد.",
-          );
-        }
-        return payload;
+    fetchDashboardJson<OverviewPayload>("/api/me/dashboard-overview" + query)
+      .then((payload) => {
+        if (!active) return;
+        setData(payload);
       })
-      .then((payload) => setData(payload))
       .catch((fetchError) => {
-        if (controller.signal.aborted) return;
+        if (!active) return;
         setError(
           fetchError instanceof Error
             ? fetchError.message
@@ -188,8 +173,8 @@ export function DashboardOverview() {
       });
 
     return () => {
+      active = false;
       cancelReset();
-      controller.abort();
     };
   }, [requestedWorkspaceId, retryKey]);
 
