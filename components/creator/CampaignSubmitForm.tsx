@@ -41,6 +41,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { showDashboardToast } from "@/components/dashboard/DashboardToast";
+import { PublisherIdentitySelector } from "@/components/identity/PublisherIdentitySelector";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { DEFAULT_CAMPAIGN_FEE_PERCENT } from "@/lib/campaign-platform-constants";
 import {
@@ -845,6 +846,7 @@ export default function CampaignSubmitForm({
   const [uploadingVideo, setUploadingVideo] = useState(false);
   const [uploadError, setUploadError] = useState("");
   const [error, setError] = useState("");
+  const [ownerWorkspaceId, setOwnerWorkspaceId] = useState<string | null>(null);
   const [financialTermsLocked, setFinancialTermsLocked] = useState(false);
   const [platformFeePercent, setPlatformFeePercent] = useState(DEFAULT_CAMPAIGN_FEE_PERCENT);
   const [settlementAccount, setSettlementAccount] = useState<{ status: "loading" | "missing" | "pending" | "verified" | "rejected"; maskedIban: string }>({ status: "loading", maskedIban: "" });
@@ -1178,6 +1180,10 @@ export default function CampaignSubmitForm({
       setError("اطلاعات ضروری همراهی کامل نیست.");
       return;
     }
+    if (!isEditing && !ownerWorkspaceId) {
+      setError("برای ثبت همراهی، هویت منتشرکننده را از بخش «انتشار به نام» انتخاب کن.");
+      return;
+    }
     setLoading(true);
     setError("");
     try {
@@ -1186,6 +1192,7 @@ export default function CampaignSubmitForm({
         headers: { "Content-Type": "application/json" },
         credentials: "include",
         body: JSON.stringify({
+          ownerWorkspaceId: isEditing ? undefined : ownerWorkspaceId ?? undefined,
           title: form.title.trim(),
           slug: form.slug.trim() || undefined,
           subtitle: form.subtitle.trim() || undefined,
@@ -1304,6 +1311,17 @@ export default function CampaignSubmitForm({
           </div>
           <div className="relative mt-7"><StepBar step={step} onStepClick={changeStep} canNavigateTo={canNavigateTo} /></div>
         </div>
+
+        {!isEditing ? (
+          <div className="mb-5 max-w-xl rounded-[24px] border border-violet-100 bg-white p-4 shadow-sm">
+            <PublisherIdentitySelector
+              value={ownerWorkspaceId}
+              onChange={setOwnerWorkspaceId}
+              disabled={loading || uploadingCover || uploadingGallery || uploadingVideo}
+            />
+            <p className="mt-2 text-[11px] font-bold leading-5 text-slate-400">نام، تصویر و تاج Plus همراهی از هویت انتخاب‌شده می‌آید؛ حساب مالی و اعضای خصوصی نمایش داده نمی‌شوند.</p>
+          </div>
+        ) : null}
 
         {financialTermsLocked ? (
           <div className="mb-5 flex items-start gap-3 rounded-3xl border border-amber-200 bg-amber-50 px-4 py-4 text-right text-xs font-bold leading-7 text-amber-800 shadow-sm">

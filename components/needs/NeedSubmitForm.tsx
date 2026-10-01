@@ -3,6 +3,7 @@
 
 import { RuntimeImage } from "@/components/media/RuntimeImage";
 import { uploadManagedMedia } from "@/lib/media/client-upload";
+import { PublisherIdentitySelector } from "@/components/identity/PublisherIdentitySelector";
 import {
   useEffect,
   useRef,
@@ -391,6 +392,7 @@ export default function NeedSubmitForm({ embedded = false, onSuccess }: NeedSubm
   const [isUploading, setIsUploading] = useState(false);
   const [submitStatus, setSubmitStatus] = useState<"idle" | "success" | "error">("idle");
   const [errorMessage, setErrorMessage] = useState("");
+  const [ownerWorkspaceId, setOwnerWorkspaceId] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const formTopRef = useRef<HTMLDivElement>(null);
 
@@ -498,6 +500,11 @@ export default function NeedSubmitForm({ embedded = false, onSuccess }: NeedSubm
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!ownerWorkspaceId) {
+      setErrorMessage("برای ثبت نیاز، هویت منتشرکننده را از بخش «انتشار به نام» انتخاب کن.");
+      setSubmitStatus("error");
+      return;
+    }
     if (!title.trim() || !summary.trim() || !category || !problem.trim() || !description.trim()) {
       setErrorMessage("اطلاعات ضروری مراحل قبل کامل نیست.");
       setSubmitStatus("error");
@@ -520,6 +527,7 @@ export default function NeedSubmitForm({ embedded = false, onSuccess }: NeedSubm
         headers: { "Content-Type": "application/json" },
         credentials: "include",
         body: JSON.stringify({
+          ownerWorkspaceId,
           title: title.trim(),
           summary: summary.trim(),
           problem: problem.trim(),
@@ -586,6 +594,14 @@ export default function NeedSubmitForm({ embedded = false, onSuccess }: NeedSubm
           </span>
           <h1 className="mt-4 text-2xl font-black tracking-tight text-slate-950 sm:text-3xl">ثبت نیاز جدید</h1>
           <p className="mx-auto mt-3 max-w-xl text-sm font-bold leading-7 text-slate-500">نیاز را مرحله‌به‌مرحله ثبت کن تا برای کاربران و سازنده‌ها واضح و قابل ارزیابی باشد.</p>
+          <div className="mx-auto mt-5 max-w-xl text-right">
+            <PublisherIdentitySelector
+              value={ownerWorkspaceId}
+              onChange={setOwnerWorkspaceId}
+              disabled={isSubmitting || isUploading}
+            />
+            <p className="mt-2 text-[11px] font-bold leading-5 text-slate-400">نام، تصویر و تاج Plus نیاز از هویت انتخاب‌شده گرفته می‌شود.</p>
+          </div>
           <div className="mt-7">
             <StepBar step={step} completed={completedSteps} onSelect={selectStep} />
           </div>
