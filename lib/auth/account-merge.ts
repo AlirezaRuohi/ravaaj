@@ -367,7 +367,7 @@ async function mergePublicProfileAndTeamState(
           websiteUrl: targetProfile.websiteUrl ?? sourceProfile.websiteUrl,
           portfolioUrl: targetProfile.portfolioUrl ?? sourceProfile.portfolioUrl,
           socialLinks: targetProfile.socialLinks ?? sourceProfile.socialLinks ?? undefined,
-          // The target account's identity-source and privacy choices always win.
+          // The target account's privacy choice always wins; its explicit identity-source choice wins too.
           followAccountIdentity: targetProfile.followAccountIdentity,
           visibility: targetProfile.visibility,
         },
