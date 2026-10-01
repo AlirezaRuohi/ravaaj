@@ -183,13 +183,13 @@ export async function GET(request: Request) {
               : ("draft" as const),
           title:
             product.status === ReviewStatus.needs_edit
-              ? \`اصلاح «\${product.title}»\`
-              : \`تکمیل پیش‌نویس «\${product.title}»\`,
+              ? `اصلاح «${product.title}»`
+              : `تکمیل پیش‌نویس «${product.title}»`,
           detail:
             product.status === ReviewStatus.needs_edit
               ? "بازبینی برای این محصول اصلاح خواسته است."
               : "این محصول هنوز به مرحله ارسال برای بررسی نرسیده است.",
-          href: \`/me?view=products&tab=action&product=\${encodeURIComponent(product.slug)}&workspace=\${workspaceQuery}\`,
+          href: `/me?view=products&tab=action&product=${encodeURIComponent(product.slug)}&workspace=${workspaceQuery}`,
         })),
         products: products.map((product) => {
           const metadata =
@@ -209,10 +209,10 @@ export async function GET(request: Request) {
             updatedAt: product.updatedAt.toISOString(),
             supportCount: supportBySlug.get(product.slug) ?? 0,
             publicHref: isPublic
-              ? \`/products/\${encodeURIComponent(product.slug)}\`
+              ? `/products/${encodeURIComponent(product.slug)}`
               : null,
-            manageHref: \`/me?view=products&product=\${encodeURIComponent(product.slug)}&workspace=\${workspaceQuery}\`,
-            analyticsHref: \`/me/revenue/insights/\${encodeURIComponent(product.slug)}?workspace=\${workspaceQuery}\`,
+            manageHref: `/me?view=products&product=${encodeURIComponent(product.slug)}&workspace=${workspaceQuery}`,
+            analyticsHref: `/me/revenue/insights/${encodeURIComponent(product.slug)}?workspace=${workspaceQuery}`,
           };
         }),
       };

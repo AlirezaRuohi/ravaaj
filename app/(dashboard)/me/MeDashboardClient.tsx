@@ -3661,7 +3661,11 @@ function ProductsDashboardPanel() {
   const requestedProductSlug = searchParams.get("product")?.trim() || "";
   const [sortMode, setSortMode] = useState<ProductSortMode>("needsAction");
   const [productQuery, setProductQuery] = useState("");
-  const [productTab, setProductTab] = useState<ProductCollectionTab>("all");
+  const [productTab, setProductTab] = useState<ProductCollectionTab>(() =>
+    requestedProductTab && ["all", "live", "review", "action"].includes(requestedProductTab)
+      ? requestedProductTab as ProductCollectionTab
+      : "all",
+  );
   const [productView, setProductView] = usePersistentCollectionView("rawag-dashboard-products-view");
   const [page, setPage] = useState(1);
   const [editing, setEditing] = useState<ProductDashboardItem | null>(null);
@@ -3676,13 +3680,6 @@ function ProductsDashboardPanel() {
   const [productsReloadKey, setProductsReloadKey] = useState(0);
 
   useEffect(() => {
-    if (requestedProductTab && ["all", "live", "review", "action"].includes(requestedProductTab)) {
-      setProductTab(requestedProductTab as ProductCollectionTab);
-      setPage(1);
-    }
-  }, [requestedProductTab]);
-
-  useEffect(() => {
     if (!selectedProduct) return;
     window.requestAnimationFrame(() => {
       window.scrollTo({ top: 0, behavior: "auto" });
@@ -3691,9 +3688,6 @@ function ProductsDashboardPanel() {
 
   useEffect(() => {
     let active = true;
-    setProductsLoading(true);
-    setProductsError("");
-    setSelectedProduct(null);
     const STATUS_FA: Record<string, { label: string; tone: Tone; action: string }> = {
       published: { label: "منتشر شده", tone: "emerald", action: "مشاهده محصول" },
       approved: { label: "تأییدشده", tone: "emerald", action: "مشاهده محصول" },
@@ -3704,10 +3698,14 @@ function ProductsDashboardPanel() {
       rejected: { label: "ردشده", tone: "rose", action: "مشاهده دلیل" },
       removed: { label: "حذف‌شده", tone: "rose", action: "مشاهده" },
     };
-    const productsUrl = workspaceId
-      ? `/api/me/products?workspaceId=${encodeURIComponent(workspaceId)}`
-      : "/api/me/products";
-    fetch(productsUrl, { credentials: "include", cache: "no-store" })
+    const loadProducts = () => {
+      setProductsLoading(true);
+      setProductsError("");
+      setSelectedProduct(null);
+      const productsUrl = workspaceId
+        ? `/api/me/products?workspaceId=${encodeURIComponent(workspaceId)}`
+        : "/api/me/products";
+      fetch(productsUrl, { credentials: "include", cache: "no-store" })
       .then(async (response) => {
         const body = await response.json().catch(() => ({})) as { message?: string; products?: Array<{ slug: string; title: string; tagline?: string; shortDescription?: string; description?: string; category?: string; stage?: string; status: string; needsEditNote?: string; viewCount?: number; saveCount?: number; reactionCount?: number; discussionCount?: number; supportCount?: number; followerCount?: number; cover?: string; icon?: string; videoUrl?: string; gallery?: ProductGalleryItem[]; badges?: unknown; relatedProducts?: string[]; updates?: unknown; features?: unknown; suitableFor?: unknown; faq?: unknown; tags?: unknown; contactMethods?: unknown; email?: string; telegram?: string; socialNetwork?: string; socialUrl?: string; phone?: string; allowVotes?: boolean; allowDiscussions?: boolean; allowSupport?: boolean; website?: string; demoUrl?: string; purchaseUrl?: string; platform?: string; language?: string; accessModel?: string; launchAt?: string; scheduledAt?: string; price?: string; priceNote?: string; problem?: string; solution?: string; competitiveAdvantage?: string; businessModel?: string; targetMarkets?: string; relatedLinks?: string; notes?: string; createdAt?: string }> };
         if (!response.ok) throw new Error(body.message || "دریافت محصولات این هویت انجام نشد.");
@@ -3784,6 +3782,10 @@ function ProductsDashboardPanel() {
           };
         });
         setProducts(mapped);
+        if (requestedProductSlug) {
+          const target = mapped.find((product) => product.slug === requestedProductSlug);
+          if (target) setSelectedProduct(target);
+        }
         setProductsLoading(false);
       })
       .catch((error) => {
@@ -3792,16 +3794,13 @@ function ProductsDashboardPanel() {
         setProductsError(error instanceof Error ? error.message : "دریافت محصولات این هویت انجام نشد.");
         setProductsLoading(false);
       });
+    };
+    const cancelLoad = scheduleEffectTask(loadProducts);
     return () => {
       active = false;
+      cancelLoad();
     };
-  }, [productsReloadKey, workspaceId]);
-
-  useEffect(() => {
-    if (productsLoading || !requestedProductSlug) return;
-    const target = products.find((product) => product.slug === requestedProductSlug);
-    if (target) setSelectedProduct(target);
-  }, [products, productsLoading, requestedProductSlug]);
+  }, [productsReloadKey, requestedProductSlug, workspaceId]);
 
   const sortOptions: Array<{ value: ProductSortMode; label: string; hint: string }> = [
     { value: "needsAction", label: "نیازمند اقدام", hint: "اول نقص‌ها" },

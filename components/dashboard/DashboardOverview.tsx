@@ -20,6 +20,8 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState, type MouseEvent } from "react";
 import { IdentityAvatar } from "@/components/identity/IdentityAvatar";
+import { RuntimeImage } from "@/components/media/RuntimeImage";
+import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 
 type OverviewPayload = {
   ok: true;
@@ -148,8 +150,10 @@ export function DashboardOverview() {
 
   useEffect(() => {
     const controller = new AbortController();
-    setData(null);
-    setError("");
+    const cancelReset = scheduleEffectTask(() => {
+      setData(null);
+      setError("");
+    });
 
     const query = requestedWorkspaceId
       ? "?workspaceId=" + encodeURIComponent(requestedWorkspaceId)
@@ -183,7 +187,10 @@ export function DashboardOverview() {
         );
       });
 
-    return () => controller.abort();
+    return () => {
+      cancelReset();
+      controller.abort();
+    };
   }, [requestedWorkspaceId, retryKey]);
 
   const metrics = useMemo(() => {
@@ -506,8 +513,7 @@ export function DashboardOverview() {
                         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                           <div className="flex min-w-0 flex-1 items-center gap-3">
                             {product.icon ? (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img
+                              <RuntimeImage
                                 src={product.icon}
                                 alt=""
                                 className="h-11 w-11 shrink-0 rounded-2xl object-cover ring-1 ring-slate-100"
