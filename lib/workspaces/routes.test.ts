@@ -24,6 +24,21 @@ function loadRoute(file: string, prisma: unknown, access: () => Promise<unknown>
     "@/lib/products/submission-schema": { productSubmissionSchema },
     "@/lib/auth/session": { getSessionUserId: async () => "user-1" },
     "@/lib/db/prisma": { prisma },
+    "@/lib/public-profiles/publisher-identity": {
+      resolvePublisherIdentity: async () => ({
+        workspaceId: "workspace-1",
+        displayName: "حساب سازنده",
+        image: null,
+        profileHref: "/makers/account",
+        displayType: "organization",
+        organizationType: "brand",
+        headline: null,
+        bio: null,
+        publicLocation: null,
+        websiteUrl: null,
+        plusBadge: false,
+      }),
+    },
     "@/lib/workspaces/service": {
       assertWorkspaceFinanceAccess: access,
       resolveContentWorkspaceForUser: async () => ({
