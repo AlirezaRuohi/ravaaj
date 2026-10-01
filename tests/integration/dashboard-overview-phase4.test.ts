@@ -166,6 +166,7 @@ test("opening growth management marks feedback seen and removes the dashboard fe
 
   const managerView = await getGrowthToolsForManager(userId, productLiveSlug);
   assert.ok(managerView.feedbackResponses.some((item) => item.id === response.id && item.seenAt === null));
+  assert.equal(managerView.unreadFeedbackCount, 1);
 
   await markGrowthFeedbackSeenForManager(userId, productLiveSlug);
   const afterSeen = await prisma.growthFeedbackResponse.findUnique({ where: { id: response.id } });

@@ -26,7 +26,7 @@ export default function GrowthToolsClient({ initial }: { initial: GrowthToolsMan
   const router = useRouter();
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
-  const hasUnreadFeedback = initial.feedbackResponses.some((response) => response.seenAt === null);
+  const hasUnreadFeedback = initial.unreadFeedbackCount > 0;
 
   useEffect(() => {
     if (!hasUnreadFeedback) return;

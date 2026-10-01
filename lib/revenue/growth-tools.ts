@@ -176,6 +176,7 @@ export type GrowthToolsManagerView = {
   plan: { key: string; name: string };
   limits: { feedbackForms: number; performanceAlerts: number; specialOffers: number };
   usage: { feedbackForms: number; performanceAlerts: number; specialOffers: number };
+  unreadFeedbackCount: number;
   feedbackForms: Array<{ id: string; title: string; prompt: string; status: string; allowAnonymous: boolean; responseCount: number; createdAt: string }>;
   feedbackResponses: Array<{ id: string; formId: string; formTitle: string; rating: number | null; message: string | null; seenAt: string | null; createdAt: string }>;
   alerts: Array<{ id: string; metric: string; operator: string; threshold: number; windowDays: number; cooldownHours: number; status: string; lastValue: number | null; lastEvaluatedAt: string | null; lastTriggeredAt: string | null }>;
@@ -196,7 +197,7 @@ export async function getGrowthToolsForManager(userId: string, slug: string): Pr
   };
 
   try {
-    const [feedbackForms, feedbackResponses, alerts, offers, feedbackActive, alertsActive, offersActive] = await Promise.all([
+    const [feedbackForms, feedbackResponses, alerts, offers, feedbackActive, alertsActive, offersActive, unreadFeedbackCount] = await Promise.all([
       prisma.growthFeedbackForm.findMany({
         where: { productId: product.id, status: { not: "archived" } },
         include: { _count: { select: { responses: true } } },
@@ -222,11 +223,15 @@ export async function getGrowthToolsForManager(userId: string, slug: string): Pr
       prisma.growthFeedbackForm.count({ where: { productId: product.id, status: "active" } }),
       prisma.performanceAlertRule.count({ where: { workspaceId, status: "active" } }),
       prisma.productSpecialOffer.count({ where: { productId: product.id, status: "active" } }),
+      prisma.growthFeedbackResponse.count({
+        where: { seenAt: null, form: { productId: product.id, workspaceId } },
+      }),
     ]);
     return {
       schemaReady: true,
       ...base,
       usage: { feedbackForms: feedbackActive, performanceAlerts: alertsActive, specialOffers: offersActive },
+      unreadFeedbackCount,
       feedbackForms: feedbackForms.map((form) => ({
         id: form.id, title: form.title, prompt: form.prompt, status: form.status,
         allowAnonymous: form.allowAnonymous, responseCount: form._count.responses, createdAt: form.createdAt.toISOString(),
@@ -254,6 +259,7 @@ export async function getGrowthToolsForManager(userId: string, slug: string): Pr
       schemaReady: false,
       ...base,
       usage: { feedbackForms: 0, performanceAlerts: 0, specialOffers: 0 },
+      unreadFeedbackCount: 0,
       feedbackForms: [], feedbackResponses: [], alerts: [], offers: [],
     };
   }
@@ -262,18 +268,11 @@ export async function getGrowthToolsForManager(userId: string, slug: string): Pr
 export async function markGrowthFeedbackSeenForManager(userId: string, slug: string) {
   const { product, workspaceId } = await resolveManagedProduct(userId, slug);
   try {
-    const unseen = await prisma.growthFeedbackResponse.findMany({
+    const result = await prisma.growthFeedbackResponse.updateMany({
       where: {
         seenAt: null,
         form: { productId: product.id, workspaceId },
       },
-      select: { id: true },
-      take: 100,
-    });
-    if (!unseen.length) return { updated: 0 };
-
-    const result = await prisma.growthFeedbackResponse.updateMany({
-      where: { id: { in: unseen.map((response) => response.id) }, seenAt: null },
       data: { seenAt: new Date() },
     });
     return { updated: result.count };
