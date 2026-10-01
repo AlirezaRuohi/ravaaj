@@ -27,6 +27,7 @@ import {
 import { RuntimeImage } from "@/components/media/RuntimeImage";
 import { EntityBreadcrumb } from "@/components/shared/EntityBreadcrumb";
 import MakerFollowButton from "@/components/workspaces/MakerFollowButton";
+import { PlusBadge } from "@/components/identity/PlusBadge";
 import { useProductCardAnalytics } from "@/lib/hooks/useProductCardAnalytics";
 import type {
   PublicMakerProfileData,
@@ -224,6 +225,7 @@ function MakerHero({ profile, kind }: { profile: PublicMakerProfileData; kind: s
             <div className="min-w-0 pb-1">
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-2xl font-black tracking-tight text-slate-950 sm:text-4xl">{maker.displayName}</h1>
+                {maker.plusBadge ? <PlusBadge /> : null}
                 {maker.verified ? (
                   <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-black text-emerald-700 ring-1 ring-emerald-100">
                     <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> تأییدشده

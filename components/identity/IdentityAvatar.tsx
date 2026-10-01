@@ -6,6 +6,8 @@ type IdentityAvatarProps = {
   name?: string | null;
   plusBadge?: boolean;
   className?: string;
+  avatarClassName?: string;
+  imgClassName?: string;
 };
 
 export function IdentityAvatar({
@@ -13,14 +15,19 @@ export function IdentityAvatar({
   name,
   plusBadge = false,
   className = "",
+  avatarClassName = "",
+  imgClassName,
 }: IdentityAvatarProps) {
   return (
-    <span className={`relative inline-flex ${className}`}>
-      <UserAvatar avatar={avatar} name={name} className="h-full w-full" />
+    <span className={`relative inline-flex shrink-0 ${className}`} data-identity-avatar="true">
+      <UserAvatar
+        avatar={avatar}
+        name={name}
+        className={`h-full w-full ${avatarClassName}`}
+        imgClassName={imgClassName}
+      />
       {plusBadge ? (
-        <span className="absolute -right-1 -top-1">
-          <PlusBadge />
-        </span>
+        <PlusBadge compact className="absolute -right-1 -top-1 z-10 shadow-[0_4px_12px_rgba(180,83,9,0.22)]" />
       ) : null}
     </span>
   );

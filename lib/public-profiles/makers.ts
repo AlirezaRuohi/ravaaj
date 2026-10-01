@@ -15,6 +15,7 @@ import {
   normalizePublicSpecialties,
 } from "@/lib/public-profiles/validation";
 import { decodeSlug } from "@/lib/slugify";
+import { resolveWorkspacePlusBadges } from "@/lib/public-profiles/plus-badge";
 import type {
   PublicMakerProfileData,
   PublicMakerRecentActivity,
@@ -287,7 +288,7 @@ export async function getPublicMakerProfile(
   );
   const extendedProfileVisible = extendedProfileIsVisible;
 
-  const [viewerMembership, viewerFollow, publicNeedRows, campaignUpdates] = await Promise.all([
+  const [viewerMembership, viewerFollow, publicNeedRows, campaignUpdates, plusBadges] = await Promise.all([
     options.viewerUserId
       ? prisma.workspaceMember.findUnique({
           where: { workspaceId_userId: { workspaceId: workspace.id, userId: options.viewerUserId } },
@@ -319,6 +320,7 @@ export async function getPublicMakerProfile(
       orderBy: [{ publishedAt: "desc" }, { id: "desc" }],
       take: activityLimit,
     }),
+    resolveWorkspacePlusBadges([workspace.id], now),
   ]);
 
   const publicNeedCount = Number(publicNeedRows[0]?.publicCount ?? 0);
@@ -453,6 +455,7 @@ export async function getPublicMakerProfile(
       verified:
         workspace.creatorProfile?.verification === "verified" ||
         workspace.organization?.verificationStatus === "verified",
+      plusBadge: plusBadges.get(workspace.id) === true,
     },
     stats: {
       products: workspace._count.products,

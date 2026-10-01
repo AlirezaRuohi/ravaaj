@@ -3,7 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PublicProfileVisibility } from "@prisma/client";
 import { ArrowLeft, BriefcaseBusiness, CheckCircle2, ExternalLink, Globe2, MapPin, UserRound, UsersRound } from "lucide-react";
-import { UserAvatar } from "@/components/UserAvatar";
+import { IdentityAvatar } from "@/components/identity/IdentityAvatar";
+import { PlusBadge } from "@/components/identity/PlusBadge";
 import { RuntimeImage } from "@/components/media/RuntimeImage";
 import { getPublicPersonProfileByUsername } from "@/lib/public-profiles/people";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
@@ -96,10 +97,12 @@ export default async function PersonProfilePage({ params }: Props) {
           <div className="relative px-5 pb-7 pt-20 sm:px-8 sm:pb-9 sm:pt-24">
             <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
               <div className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-end">
-                <UserAvatar
+                <IdentityAvatar
                   avatar={person.profile.avatarRef}
                   name={person.profile.displayName}
-                  className="h-24 w-24 shrink-0 rounded-[30px] border-4 border-white text-xl shadow-[0_18px_46px_rgba(76,29,149,0.18)] sm:h-28 sm:w-28"
+                  plusBadge={person.profile.plusBadge}
+                  className="h-24 w-24 sm:h-28 sm:w-28"
+                  avatarClassName="rounded-[30px] border-4 border-white text-xl shadow-[0_18px_46px_rgba(76,29,149,0.18)]"
                 />
                 <div className="min-w-0 pb-1">
                   <div className="flex flex-wrap items-center gap-2">
@@ -155,7 +158,7 @@ export default async function PersonProfilePage({ params }: Props) {
                           {team.workspace.avatar ? <RuntimeImage src={team.workspace.avatar} alt={team.workspace.displayName} width={48} height={48} className="h-full w-full object-cover" /> : <BriefcaseBusiness className="h-5 w-5 text-violet-700" />}
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span className="flex flex-wrap items-center gap-1.5"><strong className="truncate text-sm font-black text-slate-900">{team.workspace.displayName}</strong>{team.workspace.verified ? <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" /> : null}</span>
+                          <span className="flex flex-wrap items-center gap-1.5"><strong className="truncate text-sm font-black text-slate-900">{team.workspace.displayName}</strong>{team.workspace.plusBadge ? <PlusBadge compact /> : null}{team.workspace.verified ? <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" /> : null}</span>
                           <span className="mt-1 block text-xs font-black text-violet-700">{team.title}</span>
                           {team.bio ? <span className="mt-2 line-clamp-2 block text-xs font-semibold leading-6 text-slate-500">{team.bio}</span> : null}
                         </span>

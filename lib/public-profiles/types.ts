@@ -80,6 +80,7 @@ export type PublicMakerProfileData = {
     organizationType: string | null;
     industry: string | null;
     verified: boolean;
+    plusBadge: boolean;
   };
   stats: {
     products: number;

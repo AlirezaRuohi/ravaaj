@@ -2,6 +2,7 @@ import { cache } from "react";
 import { PublicProfileVisibility } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { normalizePublicAvatarRef, normalizePublicHttpUrl, normalizePublicSocialLinks } from "@/lib/public-profiles/validation";
+import { resolveWorkspacePlusBadges } from "@/lib/public-profiles/plus-badge";
 
 const PUBLIC_VISIBILITIES = [PublicProfileVisibility.public, PublicProfileVisibility.unlisted] as const;
 
@@ -16,6 +17,7 @@ export type PublicPersonTeam = {
     avatar: string | null;
     type: "personal" | "organization";
     verified: boolean;
+    plusBadge: boolean;
   };
 };
 
@@ -32,6 +34,7 @@ export type PublicPersonPageData = {
     portfolioUrl: string | null;
     socialLinks: ReturnType<typeof normalizePublicSocialLinks>;
     visibility: PublicProfileVisibility;
+    plusBadge: boolean;
   };
   teams: PublicPersonTeam[];
 };
@@ -108,6 +111,14 @@ export const getPublicPersonProfileByUsername = cache(async (rawUsername: string
 
   if (!row?.username || !row.publicProfile) return null;
   const profile = row.publicProfile;
+  const personalWorkspace = await prisma.workspace.findFirst({
+    where: { type: "personal", status: "active", createdByUserId: row.id },
+    select: { id: true },
+  });
+  const plusBadges = await resolveWorkspacePlusBadges([
+    ...(personalWorkspace ? [personalWorkspace.id] : []),
+    ...row.publicTeamMemberships.map((membership) => membership.workspace.id),
+  ]);
 
   return {
     userId: row.id,
@@ -124,6 +135,7 @@ export const getPublicPersonProfileByUsername = cache(async (rawUsername: string
       portfolioUrl: normalizePublicHttpUrl(profile.portfolioUrl),
       socialLinks: normalizePublicSocialLinks(profile.socialLinks),
       visibility: profile.visibility,
+      plusBadge: personalWorkspace ? plusBadges.get(personalWorkspace.id) === true : false,
     },
     teams: row.publicTeamMemberships.map((membership) => ({
       id: membership.id,
@@ -138,6 +150,7 @@ export const getPublicPersonProfileByUsername = cache(async (rawUsername: string
         verified:
           membership.workspace.creatorProfile?.verification === "verified"
           || membership.workspace.organization?.verificationStatus === "verified",
+        plusBadge: plusBadges.get(membership.workspace.id) === true,
       },
     })),
   };

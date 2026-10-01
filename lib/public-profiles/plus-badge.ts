@@ -1,0 +1,50 @@
+import { SubscriptionStatus } from "@prisma/client";
+import { prisma } from "@/lib/db/prisma";
+import { isEffectivePlusSubscription } from "@/lib/public-profiles/plus-badge-policy";
+
+/**
+ * Public Plus badge resolver. Only a boolean leaves this server-side boundary.
+ * Subscription/payment details stay private, and failures fail closed.
+ */
+export async function resolveWorkspacePlusBadges(
+  workspaceIds: readonly string[],
+  now = new Date(),
+): Promise<Map<string, boolean>> {
+  const ids = [...new Set(workspaceIds.filter((id) => typeof id === "string" && id.length > 0))];
+  const result = new Map(ids.map((id) => [id, false] as const));
+  if (!ids.length) return result;
+
+  try {
+    const subscriptions = await prisma.subscription.findMany({
+      where: {
+        workspaceId: { in: ids },
+        status: { in: [SubscriptionStatus.active, SubscriptionStatus.trialing] },
+      },
+      select: {
+        workspaceId: true,
+        status: true,
+        currentPeriodStart: true,
+        currentPeriodEnd: true,
+        plan: { select: { key: true } },
+      },
+    });
+
+    for (const subscription of subscriptions) {
+      if (isEffectivePlusSubscription({
+        planKey: subscription.plan.key,
+        status: subscription.status,
+        currentPeriodStart: subscription.currentPeriodStart,
+        currentPeriodEnd: subscription.currentPeriodEnd,
+      }, now)) result.set(subscription.workspaceId, true);
+    }
+  } catch (error) {
+    console.error("[public-plus-badge] resolver failed closed", error);
+  }
+
+  return result;
+}
+
+export async function resolveWorkspacePlusBadge(workspaceId: string, now = new Date()) {
+  const badges = await resolveWorkspacePlusBadges([workspaceId], now);
+  return badges.get(workspaceId) === true;
+}

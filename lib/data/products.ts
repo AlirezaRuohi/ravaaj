@@ -17,6 +17,7 @@ import { userCanManageOwnedEntity } from "@/lib/workspaces/service";
 import { ProductValidationError } from "@/lib/products/mutation-errors";
 import { getWorkspaceEntitlementState } from "@/lib/revenue/entitlements";
 import { getPlanLimits } from "@/lib/revenue/plus-contract";
+import { resolveWorkspacePlusBadges } from "@/lib/public-profiles/plus-badge";
 import { isQuotaIncreaseBlocked } from "@/lib/revenue/quotas";
 import {
   appendProductMutationEvent,
@@ -640,7 +641,7 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
     ...(p.creatorId ? [p.creatorId] : []),
   ]);
 
-  const [discussions, reactionCounts, rankInfo, resolvedSimilarProducts, supportCount, followerCount] = await Promise.all([
+  const [discussions, reactionCounts, rankInfo, resolvedSimilarProducts, supportCount, followerCount, plusBadges] = await Promise.all([
     prisma.discussion.findMany({
       where: { productId: p.id, moderationStatus: "published", deletedAt: null },
       orderBy: { createdAt: "desc" },
@@ -654,6 +655,7 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
     resolveSimilarProducts(rawMeta.relatedProducts ?? meta.similarProducts, p.slug),
     prisma.entityInteraction.count({ where: { entityType: "product", slug: p.slug, type: "support" } }),
     prisma.entityInteraction.count({ where: { entityType: "product", slug: p.slug, type: "follow" } }),
+    p.ownerWorkspaceId ? resolveWorkspacePlusBadges([p.ownerWorkspaceId]) : Promise.resolve(new Map<string, boolean>()),
   ]);
 
   const isUserCreated = rawMeta._userCreated === true || meta.lastUpdate === "همین حالا";
@@ -721,6 +723,7 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
         products: typeof creatorProductCount === "number" ? new Intl.NumberFormat("fa-IR").format(creatorProductCount) : baseCreator.products,
         profileSlug: workspaceCreator?.slug || undefined,
         organizationType: workspaceCreator?.organization?.organizationType || undefined,
+        plusBadge: p.ownerWorkspaceId ? plusBadges.get(p.ownerWorkspaceId) === true : false,
       }
     : baseCreator;
 

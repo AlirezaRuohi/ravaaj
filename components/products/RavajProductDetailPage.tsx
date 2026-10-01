@@ -8,6 +8,7 @@ import type { PointerEvent, ReactNode } from "react";
 import { InteractionButtonsView } from "./InteractionButtons";
 import { useEntityInteraction } from "@/lib/hooks/useEntityInteraction";
 import { UserAvatar } from "@/components/UserAvatar";
+import { IdentityAvatar } from "@/components/identity/IdentityAvatar";
 import { getProductFallbackIconText, getProductFallbackIconTone } from "@/lib/product-fallback-icon";
 import {
   Award,
@@ -1213,10 +1214,12 @@ function Sidebar({ product, onCreatorChat }: { product: ProductDetail; onCreator
         <div className="flex items-start gap-3 px-0.5 py-1.5 sm:gap-4 sm:px-1 sm:py-2">
           <div className="relative shrink-0">
             <span className="absolute -inset-1.5 rounded-[1.45rem] bg-violet-500/10 opacity-75 blur-lg" />
-            <UserAvatar
+            <IdentityAvatar
               avatar={product.creator.avatarUrl || "ravag"}
               name={product.creator.name}
-              className="relative h-16 w-16 rounded-[1.2rem] text-xl shadow-[0_12px_28px_rgba(109,40,217,0.16)] ring-[3px] ring-violet-50 transition-shadow duration-300 hover:shadow-[0_16px_34px_rgba(109,40,217,0.22)]"
+              plusBadge={product.creator.plusBadge}
+              className="relative h-16 w-16"
+              avatarClassName="rounded-[1.2rem] text-xl shadow-[0_12px_28px_rgba(109,40,217,0.16)] ring-[3px] ring-violet-50 transition-shadow duration-300 hover:shadow-[0_16px_34px_rgba(109,40,217,0.22)]"
               imgClassName={product.creator.avatarUrl?.startsWith("http") || product.creator.avatarUrl?.startsWith("/") || product.creator.avatarUrl?.startsWith("data:") ? "h-full w-full object-cover" : "h-full w-full object-contain p-1"}
             />
           </div>
