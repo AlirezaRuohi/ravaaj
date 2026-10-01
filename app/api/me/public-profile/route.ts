@@ -39,6 +39,7 @@ function emptyProfile() {
     websiteUrl: "",
     portfolioUrl: "",
     socialLinks: [] as PublicSocialLink[],
+    followAccountIdentity: false,
     visibility: PublicProfileVisibility.private,
   };
 }
@@ -52,6 +53,7 @@ function publicProfilePayload(profile: {
   websiteUrl: string | null;
   portfolioUrl: string | null;
   socialLinks: Prisma.JsonValue | null;
+  followAccountIdentity: boolean;
   visibility: PublicProfileVisibility;
 } | null) {
   if (!profile) return emptyProfile();
@@ -64,6 +66,7 @@ function publicProfilePayload(profile: {
     websiteUrl: normalizePublicHttpUrl(profile.websiteUrl) ?? "",
     portfolioUrl: normalizePublicHttpUrl(profile.portfolioUrl) ?? "",
     socialLinks: normalizePublicSocialLinks(profile.socialLinks),
+    followAccountIdentity: profile.followAccountIdentity,
     visibility: profile.visibility,
   };
 }
@@ -87,6 +90,7 @@ async function ownerSnapshot(userId: string) {
           websiteUrl: true,
           portfolioUrl: true,
           socialLinks: true,
+          followAccountIdentity: true,
           visibility: true,
         },
       },
@@ -109,7 +113,8 @@ export async function GET() {
     publicUrl: user.username && profile.visibility !== PublicProfileVisibility.private ? `/people/${encodeURIComponent(user.username)}` : null,
     profile,
     // These are owner-only suggestions. They never become public unless the
-    // user explicitly copies them into the form and saves the public profile.
+    // user explicitly copies them into the form and saves the public profile,
+    // or explicitly enables followAccountIdentity for account name/avatar.
     accountSuggestions: {
       displayName: cleanPublicText(user.name, PUBLIC_PROFILE_LIMITS.displayName) ?? "",
       avatarRef: normalizePublicAvatarRef(user.avatar),
@@ -182,6 +187,10 @@ export async function PATCH(request: Request) {
   const visibility = rawVisibility as PublicProfileVisibility;
 
   const displayName = cleanPublicText(body.displayName, PUBLIC_PROFILE_LIMITS.displayName);
+  if (typeof body.followAccountIdentity !== "boolean") {
+    return privateJson({ ok: false, message: "سیاست همگام‌سازی هویت عمومی معتبر نیست." }, { status: 400 });
+  }
+  const followAccountIdentity = body.followAccountIdentity;
   const headline = cleanPublicText(body.headline, PUBLIC_PROFILE_LIMITS.headline);
   const bio = cleanPublicMultilineText(body.bio, PUBLIC_PROFILE_LIMITS.bio);
   const publicCity = cleanPublicText(body.publicCity, PUBLIC_PROFILE_LIMITS.location);
@@ -204,7 +213,7 @@ export async function PATCH(request: Request) {
     if (!user.username || !/^[a-zA-Z0-9_]{3,24}$/.test(user.username)) {
       return privateJson({ ok: false, code: "USERNAME_REQUIRED", message: "برای انتشار پروفایل عمومی ابتدا یک نام کاربری معتبر برای حسابت ثبت کن." }, { status: 409 });
     }
-    if (!displayName) {
+    if (!followAccountIdentity && !displayName) {
       return privateJson({ ok: false, code: "DISPLAY_NAME_REQUIRED", message: "برای انتشار پروفایل، نام نمایشی عمومی را وارد کن." }, { status: 409 });
     }
   }
@@ -221,6 +230,7 @@ export async function PATCH(request: Request) {
       websiteUrl: website.value,
       portfolioUrl: portfolio.value,
       socialLinks: socials.links as unknown as Prisma.InputJsonValue,
+      followAccountIdentity,
       visibility,
     },
     update: {
@@ -232,6 +242,7 @@ export async function PATCH(request: Request) {
       websiteUrl: website.value,
       portfolioUrl: portfolio.value,
       socialLinks: socials.links as unknown as Prisma.InputJsonValue,
+      followAccountIdentity,
       visibility,
     },
     select: {
@@ -243,6 +254,7 @@ export async function PATCH(request: Request) {
       websiteUrl: true,
       portfolioUrl: true,
       socialLinks: true,
+      followAccountIdentity: true,
       visibility: true,
     },
   });

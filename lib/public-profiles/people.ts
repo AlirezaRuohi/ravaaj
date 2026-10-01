@@ -40,9 +40,9 @@ export type PublicPersonPageData = {
 };
 
 /**
- * Public person reads are intentionally whitelist-only. We never select private
- * User fields (phone, email, account bio/city/avatar, risk or login metadata),
- * so adding a field to User later cannot accidentally expose it here.
+ * Public person reads are intentionally whitelist-only. Account name/avatar are
+ * selected only for the explicit followAccountIdentity policy; phone, email,
+ * account bio/city, risk and login metadata are never selected here.
  */
 export const getPublicPersonProfileByUsername = cache(async (rawUsername: string): Promise<PublicPersonPageData | null> => {
   const username = rawUsername.trim();
@@ -58,10 +58,13 @@ export const getPublicPersonProfileByUsername = cache(async (rawUsername: string
     select: {
       id: true,
       username: true,
+      name: true,
+      avatar: true,
       publicProfile: {
         select: {
           displayName: true,
           avatarRef: true,
+          followAccountIdentity: true,
           headline: true,
           bio: true,
           publicCity: true,
@@ -124,10 +127,14 @@ export const getPublicPersonProfileByUsername = cache(async (rawUsername: string
     userId: row.id,
     username: row.username,
     profile: {
-      // No fallback to User.name: displayName must have been explicitly saved
-      // into the public-profile table. Username is the only safe fallback.
-      displayName: profile.displayName?.trim() || `@${row.username}`,
-      avatarRef: normalizePublicAvatarRef(profile.avatarRef),
+      // No fallback to User.name unless followAccountIdentity was explicitly enabled.
+      // Account phone/email and other private identity fields never participate.
+      displayName: profile.followAccountIdentity
+        ? (row.name?.trim() || "سازنده رواج")
+        : (profile.displayName?.trim() || "سازنده رواج"),
+      avatarRef: profile.followAccountIdentity
+        ? normalizePublicAvatarRef(row.avatar)
+        : normalizePublicAvatarRef(profile.avatarRef),
       headline: profile.headline?.trim() || null,
       bio: profile.bio?.trim() || null,
       publicCity: profile.publicCity?.trim() || null,

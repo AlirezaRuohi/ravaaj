@@ -65,7 +65,7 @@ export async function ensurePersonalWorkspaceForUser(userId: string, db: Prisma.
 
   const user = await db.user.findUnique({
     where: { id: userId },
-    select: { id: true, name: true, username: true, phone: true, email: true, avatar: true, bio: true, createdAt: true },
+    select: { id: true, name: true, username: true, avatar: true, bio: true, createdAt: true },
   });
   if (!user) throw new WorkspaceError("USER_NOT_FOUND", "حساب کاربری پیدا نشد. دوباره وارد رواج شو.", 401);
 
@@ -80,7 +80,7 @@ export async function ensurePersonalWorkspaceForUser(userId: string, db: Prisma.
     return foundById;
   }
 
-  const displayName = clean(user.name) || clean(user.username) || clean(user.phone) || clean(user.email) || "کاربر رواج";
+  const displayName = clean(user.name) || "سازنده رواج";
   const slug = await uniqueWorkspaceSlug(user.username ?? "", `personal-${user.id}`, db);
   return db.workspace.create({
     data: {
@@ -99,8 +99,20 @@ export async function ensurePersonalWorkspaceForUser(userId: string, db: Prisma.
 
 export async function syncPersonalWorkspaceProfile(userId: string, db: Prisma.TransactionClient = prisma) {
   const workspace = await ensurePersonalWorkspaceForUser(userId, db);
-  const user = await db.user.findUnique({ where: { id: userId }, select: { name: true, username: true, avatar: true, bio: true } });
+  const user = await db.user.findUnique({
+    where: { id: userId },
+    select: {
+      name: true,
+      username: true,
+      avatar: true,
+      bio: true,
+      publicProfile: { select: { followAccountIdentity: true } },
+    },
+  });
   if (!user) return workspace;
+  // Before a public-profile row exists, keep the legacy internal account sync.
+  // Once it exists, the explicit public identity policy controls name/avatar sync.
+  const followsAccountIdentity = user.publicProfile?.followAccountIdentity ?? true;
 
   let slug = workspace.slug;
   const preferred = normalizeWorkspaceSlug(user.username);
@@ -112,9 +124,9 @@ export async function syncPersonalWorkspaceProfile(userId: string, db: Prisma.Tr
   return db.workspace.update({
     where: { id: workspace.id },
     data: {
-      displayName: clean(user.name) || workspace.displayName,
+      displayName: followsAccountIdentity ? (clean(user.name) || "سازنده رواج") : workspace.displayName,
       slug,
-      avatar: user.avatar,
+      avatar: followsAccountIdentity ? user.avatar : workspace.avatar,
       bio: user.bio,
     },
   });

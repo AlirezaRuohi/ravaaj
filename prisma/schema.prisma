@@ -430,9 +430,10 @@ model UserPublicProfile {
   publicCity   String?
   websiteUrl   String?
   portfolioUrl String?
-  socialLinks  Json?
-  visibility   PublicProfileVisibility @default(private)
-  createdAt    DateTime                @default(now())
+  socialLinks           Json?
+  followAccountIdentity Boolean                 @default(false)
+  visibility            PublicProfileVisibility @default(private)
+  createdAt             DateTime                @default(now())
   updatedAt    DateTime                @updatedAt
 
   @@index([visibility, updatedAt])

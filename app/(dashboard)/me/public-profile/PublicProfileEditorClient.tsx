@@ -22,6 +22,7 @@ type Profile = {
   websiteUrl: string;
   portfolioUrl: string;
   socialLinks: SocialLink[];
+  followAccountIdentity: boolean;
   visibility: Visibility;
 };
 
@@ -43,7 +44,7 @@ const SOCIALS: Array<{ kind: SocialKind; label: string; placeholder: string }> =
   { kind: "aparat", label: "آپارات", placeholder: "aparat.com/..." },
 ];
 
-const EMPTY_PROFILE: Profile = { displayName: "", avatarRef: null, headline: "", bio: "", publicCity: "", websiteUrl: "", portfolioUrl: "", socialLinks: [], visibility: "private" };
+const EMPTY_PROFILE: Profile = { displayName: "", avatarRef: null, headline: "", bio: "", publicCity: "", websiteUrl: "", portfolioUrl: "", socialLinks: [], followAccountIdentity: false, visibility: "private" };
 
 export default function PublicProfileEditorClient({ embedded = false }: { embedded?: boolean }) {
   const [loading, setLoading] = useState(true);
@@ -82,6 +83,8 @@ export default function PublicProfileEditorClient({ embedded = false }: { embedd
 
   const socialMap = useMemo(() => new Map(profile.socialLinks.map((item) => [item.kind, item.url])), [profile.socialLinks]);
   const dirty = JSON.stringify(profile) !== JSON.stringify(savedProfile);
+  const effectiveDisplayName = profile.followAccountIdentity ? (suggestions.displayName || "سازنده رواج") : profile.displayName;
+  const effectiveAvatar = profile.followAccountIdentity ? suggestions.avatarRef : profile.avatarRef;
 
   function setSocial(kind: SocialKind, url: string) {
     setProfile((current) => {
@@ -95,6 +98,7 @@ export default function PublicProfileEditorClient({ embedded = false }: { embedd
       ...current,
       displayName: current.displayName || suggestions.displayName,
       avatarRef: current.avatarRef || suggestions.avatarRef,
+      followAccountIdentity: false,
       bio: current.bio || suggestions.bio,
       publicCity: current.publicCity || suggestions.publicCity,
     }));
@@ -141,7 +145,18 @@ export default function PublicProfileEditorClient({ embedded = false }: { embedd
           <div className="space-y-5">
             <section className="rounded-[30px] border border-violet-100 bg-white p-5 shadow-sm sm:p-6">
               <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-base font-black text-slate-950">هویت عمومی</h2><p className="mt-1 text-xs font-bold text-slate-400">این بخش از اطلاعات خصوصی حساب جداست.</p></div><button type="button" onClick={copyAccountSuggestions} className="rounded-xl bg-violet-50 px-3 py-2 text-xs font-black text-violet-700">کپی از اطلاعات حساب</button></div>
-              <div className="mt-5 flex flex-wrap gap-2">
+              <div className="mt-5 grid gap-3 sm:grid-cols-2">
+                <button type="button" aria-pressed={profile.followAccountIdentity} onClick={() => setProfile((p) => ({ ...p, followAccountIdentity: true }))} className={`rounded-[20px] border p-4 text-right transition ${profile.followAccountIdentity ? "border-violet-400 bg-violet-50 ring-4 ring-violet-100" : "border-violet-100 bg-white hover:bg-violet-50/50"}`}>
+                  <strong className="block text-sm font-black text-slate-900">دنبال‌کردن پروفایل شخصی</strong>
+                  <span className="mt-1 block text-[11px] font-bold leading-5 text-slate-500">نام و تصویر عمومی با نام و آواتار حساب به‌روز می‌شوند؛ اگر نام حساب خالی باشد «سازنده رواج» نمایش داده می‌شود.</span>
+                </button>
+                <button type="button" aria-pressed={!profile.followAccountIdentity} onClick={() => setProfile((p) => ({ ...p, followAccountIdentity: false }))} className={`rounded-[20px] border p-4 text-right transition ${!profile.followAccountIdentity ? "border-violet-400 bg-violet-50 ring-4 ring-violet-100" : "border-violet-100 bg-white hover:bg-violet-50/50"}`}>
+                  <strong className="block text-sm font-black text-slate-900">تنظیم مستقل</strong>
+                  <span className="mt-1 block text-[11px] font-bold leading-5 text-slate-500">نام و تصویر ذخیره‌شده در این بخش مستقل می‌مانند و تغییرات حساب ورود آن‌ها را بازنویسی نمی‌کند.</span>
+                </button>
+              </div>
+              {profile.followAccountIdentity ? <div className="mt-4 rounded-2xl border border-violet-100 bg-violet-50/50 p-3 text-xs font-bold leading-6 text-violet-800">نام و تصویر مؤثر فعلی: <strong>{effectiveDisplayName || "سازنده رواج"}</strong>. ایمیل، موبایل و نام کاربری هرگز به‌عنوان نام عمومی fallback نمی‌شوند.</div> : null}
+              <div className={`mt-5 flex flex-wrap gap-2 ${profile.followAccountIdentity ? "opacity-50" : ""}`}>
                 {readyAvatars.map((avatar) => <button type="button" key={avatar.id} aria-label={`انتخاب آواتار ${avatar.label}`} onClick={() => setProfile((p) => ({ ...p, avatarRef: avatar.id }))} className={`rounded-[20px] border p-1.5 transition ${profile.avatarRef === avatar.id ? "border-violet-500 ring-4 ring-violet-100" : "border-violet-100"}`}><UserAvatar avatar={avatar.id} name={profile.displayName} className="h-12 w-12 rounded-2xl text-xs" /></button>)}
                 {suggestions.avatarRef && !readyAvatars.some((avatar) => avatar.id === suggestions.avatarRef) ? <button type="button" aria-label="استفاده از آواتار فعلی حساب" onClick={() => setProfile((p) => ({ ...p, avatarRef: suggestions.avatarRef }))} className={`rounded-[20px] border p-1.5 transition ${profile.avatarRef === suggestions.avatarRef ? "border-violet-500 ring-4 ring-violet-100" : "border-violet-100"}`} title="آواتار فعلی حساب"><UserAvatar avatar={suggestions.avatarRef} name={profile.displayName} className="h-12 w-12 rounded-2xl text-xs" /></button> : null}
                 <button type="button" aria-label="نمایش پروفایل بدون آواتار" onClick={() => setProfile((p) => ({ ...p, avatarRef: null }))} className={`grid h-[62px] w-[62px] place-items-center rounded-[20px] border text-xs font-black ${profile.avatarRef === null ? "border-violet-500 bg-violet-50 text-violet-700 ring-4 ring-violet-100" : "border-violet-100 text-slate-400"}`}>بدون<br/>عکس</button>
@@ -158,8 +173,8 @@ export default function PublicProfileEditorClient({ embedded = false }: { embedd
           </div>
 
           <IdentityImpactPreview
-            displayName={profile.displayName}
-            avatar={profile.avatarRef}
+            displayName={effectiveDisplayName}
+            avatar={effectiveAvatar}
           />
         </div>
       </div>

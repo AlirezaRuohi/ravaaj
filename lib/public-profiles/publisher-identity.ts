@@ -68,10 +68,13 @@ export async function resolvePublisherIdentities(
         select: {
           id: true,
           username: true,
+          name: true,
+          avatar: true,
           publicProfile: {
             select: {
               displayName: true,
               avatarRef: true,
+              followAccountIdentity: true,
               headline: true,
               bio: true,
               publicCity: true,
@@ -92,10 +95,15 @@ export async function resolvePublisherIdentities(
       const profile = owner?.publicProfile ?? null;
       const username = clean(owner?.username);
       const profileIsVisible = Boolean(profile && profile.visibility !== "private");
+      const followsAccountIdentity = profile?.followAccountIdentity === true;
       result.set(workspace.id, {
         workspaceId: workspace.id,
-        displayName: clean(profile?.displayName) ?? NEUTRAL_PUBLISHER_NAME,
-        image: normalizePublicAvatarRef(profile?.avatarRef),
+        displayName: followsAccountIdentity
+          ? (clean(owner?.name) ?? NEUTRAL_PUBLISHER_NAME)
+          : (clean(profile?.displayName) ?? NEUTRAL_PUBLISHER_NAME),
+        image: followsAccountIdentity
+          ? normalizePublicAvatarRef(owner?.avatar)
+          : normalizePublicAvatarRef(profile?.avatarRef),
         profileHref: profileIsVisible && username ? `/people/${encodeURIComponent(username)}` : null,
         displayType: "person",
         organizationType: null,
