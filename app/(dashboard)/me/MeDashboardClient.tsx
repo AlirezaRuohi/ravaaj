@@ -21,6 +21,7 @@ import { uploadManagedMedia } from "@/lib/media/client-upload";
 import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import DatePicker, { DateObject } from "react-multi-date-picker";
 import persian from "react-date-object/calendars/persian";
 import persian_fa from "react-date-object/locales/persian_fa";
@@ -111,6 +112,7 @@ import {
 import { SHORTCUT_VIEWS, DEFAULT_SHORTCUTS, MAX_SHORTCUTS, type ShortcutView } from "@/lib/dashboard/shortcuts";
 import { MEDIA_UPLOAD_RULES, UploadRulesDialog, isProbablyUploadedMediaUrl, mediaFileNameFromUrl, validateUploadFile, type UploadRule } from "@/components/media/UploadRulesDialog";
 import { DashboardToastHost, showDashboardToast } from "@/components/dashboard/DashboardToast";
+import { DashboardOverview } from "@/components/dashboard/DashboardOverview";
 import { ResilientImage } from "@/components/media/ResilientImage";
 import { CardGridSkeleton, DashboardCollectionToolbar, Paginator, usePaginated, usePersistentCollectionView, type DashboardCollectionView } from "./_components/DashboardCollectionUi";
 
@@ -386,7 +388,7 @@ const toneClasses: Record<Tone, {
   },
 };
 
-const sidebarHomeItem: NavItem = { id: "for-me", title: "برای من", icon: Home };
+const sidebarHomeItem: NavItem = { id: "for-me", title: "نمای کلی", icon: Home };
 const sidebarGrowthItem: NavItem = { id: "badges", title: "رشد و اعتبار", icon: Award };
 const sidebarAccountItem: NavItem = { id: "account", title: "حساب من", icon: User };
 
@@ -444,8 +446,20 @@ function getSidebarGroupId(view: DashboardView): SidebarGroupId | null {
 // <Link> به همان مسیرِ /me به‌تنهایی تبِ فعال را عوض نمی‌کرد چون فقط روی mount/popstate سینک می‌شود.)
 function goToDashboardView(view: DashboardView, extraQuery?: string) {
   if (typeof window === "undefined") return;
-  const base = view === "for-me" ? "/me" : `/me?view=${view}`;
-  const url = extraQuery ? `${base}${view === "for-me" ? "?" : "&"}${extraQuery}` : base;
+  const currentParams = new URLSearchParams(window.location.search);
+  const nextParams = new URLSearchParams();
+  if (view !== "for-me") nextParams.set("view", view);
+
+  const workspaceId = currentParams.get("workspace")?.trim();
+  if (workspaceId) nextParams.set("workspace", workspaceId);
+
+  if (extraQuery) {
+    const extra = new URLSearchParams(extraQuery);
+    extra.forEach((value, key) => nextParams.set(key, value));
+  }
+
+  const query = nextParams.toString();
+  const url = `/me${query ? `?${query}` : ""}`;
   // به ScrollManager بگو این popstateِ مصنوعی forward است (back نیست) تا موقعیت را بازنگرداند.
   (window as unknown as { __ravajSkipScrollPop?: boolean }).__ravajSkipScrollPop = true;
   window.history.pushState(null, "", url);
@@ -868,60 +882,8 @@ function ForMeDashboardPanel({
 }: {
   todayStats: Array<{ label: string; value: string; icon: LucideIcon; tone: Tone }>;
 }) {
-  const [metrics, setMetrics] = useState<OverviewMetrics | null>(null);
-  const [activity, setActivity] = useState<OverviewActivity[]>([]);
-
-  useEffect(() => {
-    let active = true;
-    const loadOverview = () => {
-      fetchDashboardJson<{ metrics?: OverviewMetrics; activity?: OverviewActivity[] }>("/api/me/overview")
-        .then((data) => {
-          if (!active) return;
-          setMetrics(data.metrics ?? EMPTY_OVERVIEW_METRICS);
-          setActivity(data.activity ?? []);
-        })
-        .catch(() => {
-          if (!active) return;
-          setMetrics(EMPTY_OVERVIEW_METRICS);
-          setActivity([]);
-        });
-    };
-    const cancelInitialLoad = scheduleEffectTask(loadOverview);
-    window.addEventListener("ravaj:notifications-changed", loadOverview);
-    window.addEventListener("ravaj:notifications-sync", loadOverview);
-    return () => {
-      active = false;
-      cancelInitialLoad();
-      window.removeEventListener("ravaj:notifications-changed", loadOverview);
-      window.removeEventListener("ravaj:notifications-sync", loadOverview);
-    };
-  }, []);
-
-  // متریک‌های واقعیِ نوار خوش‌آمد
-  const realStats = metrics
-    ? [
-        { label: "گفت‌وگوهای من", value: toFa(metrics.discussions), icon: MessageCircle, tone: "violet" as Tone },
-        { label: "اعلان نخوانده", value: toFa(metrics.unreadNotifications), icon: Bell, tone: "sky" as Tone },
-        { label: "پرداخت موفق", value: toFa(metrics.paymentsCount), icon: WalletCards, tone: "emerald" as Tone },
-        { label: "تعامل‌های من", value: toFa(metrics.interactions), icon: Heart, tone: "orange" as Tone },
-      ]
-    : todayStats;
-
-  return (
-    <div className="dashboard-panel-enter space-y-6">
-      <WelcomeHero stats={realStats} todayCount={metrics ? metrics.todayCount : null} />
-
-      <ForMeCompactActions />
-
-      <section className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_420px] 2xl:grid-cols-[minmax(0,1fr)_460px]">
-        <div className="space-y-5">
-          <ForMeOverviewCards metrics={metrics} />
-          <ForMeActivityFeed activity={activity} />
-        </div>
-        <ForMeSidePanel />
-      </section>
-    </div>
-  );
+  void todayStats;
+  return <DashboardOverview />;
 }
 
 function ForMeActivityFeed({ activity }: { activity: OverviewActivity[] }) {
@@ -3693,6 +3655,10 @@ function ProductManageDetail({
 }
 
 function ProductsDashboardPanel() {
+  const searchParams = useSearchParams();
+  const workspaceId = searchParams.get("workspace")?.trim() || "";
+  const requestedProductTab = searchParams.get("tab");
+  const requestedProductSlug = searchParams.get("product")?.trim() || "";
   const [sortMode, setSortMode] = useState<ProductSortMode>("needsAction");
   const [productQuery, setProductQuery] = useState("");
   const [productTab, setProductTab] = useState<ProductCollectionTab>("all");
@@ -3706,6 +3672,15 @@ function ProductsDashboardPanel() {
 
   const [products, setProducts] = useState<ProductDashboardItem[]>([]);
   const [productsLoading, setProductsLoading] = useState(true);
+  const [productsError, setProductsError] = useState("");
+  const [productsReloadKey, setProductsReloadKey] = useState(0);
+
+  useEffect(() => {
+    if (requestedProductTab && ["all", "live", "review", "action"].includes(requestedProductTab)) {
+      setProductTab(requestedProductTab as ProductCollectionTab);
+      setPage(1);
+    }
+  }, [requestedProductTab]);
 
   useEffect(() => {
     if (!selectedProduct) return;
@@ -3716,6 +3691,9 @@ function ProductsDashboardPanel() {
 
   useEffect(() => {
     let active = true;
+    setProductsLoading(true);
+    setProductsError("");
+    setSelectedProduct(null);
     const STATUS_FA: Record<string, { label: string; tone: Tone; action: string }> = {
       published: { label: "منتشر شده", tone: "emerald", action: "مشاهده محصول" },
       approved: { label: "تأییدشده", tone: "emerald", action: "مشاهده محصول" },
@@ -3726,9 +3704,16 @@ function ProductsDashboardPanel() {
       rejected: { label: "ردشده", tone: "rose", action: "مشاهده دلیل" },
       removed: { label: "حذف‌شده", tone: "rose", action: "مشاهده" },
     };
-    fetch("/api/me/products", { credentials: "include" })
-      .then((r) => r.json())
-      .then((d: { products?: Array<{ slug: string; title: string; tagline?: string; shortDescription?: string; description?: string; category?: string; stage?: string; status: string; needsEditNote?: string; viewCount?: number; saveCount?: number; reactionCount?: number; discussionCount?: number; supportCount?: number; followerCount?: number; cover?: string; icon?: string; videoUrl?: string; gallery?: ProductGalleryItem[]; badges?: unknown; relatedProducts?: string[]; updates?: unknown; features?: unknown; suitableFor?: unknown; faq?: unknown; tags?: unknown; contactMethods?: unknown; email?: string; telegram?: string; socialNetwork?: string; socialUrl?: string; phone?: string; allowVotes?: boolean; allowDiscussions?: boolean; allowSupport?: boolean; website?: string; demoUrl?: string; purchaseUrl?: string; platform?: string; language?: string; accessModel?: string; launchAt?: string; scheduledAt?: string; price?: string; priceNote?: string; problem?: string; solution?: string; competitiveAdvantage?: string; businessModel?: string; targetMarkets?: string; relatedLinks?: string; notes?: string; createdAt?: string }> }) => {
+    const productsUrl = workspaceId
+      ? `/api/me/products?workspaceId=${encodeURIComponent(workspaceId)}`
+      : "/api/me/products";
+    fetch(productsUrl, { credentials: "include", cache: "no-store" })
+      .then(async (response) => {
+        const body = await response.json().catch(() => ({})) as { message?: string; products?: Array<{ slug: string; title: string; tagline?: string; shortDescription?: string; description?: string; category?: string; stage?: string; status: string; needsEditNote?: string; viewCount?: number; saveCount?: number; reactionCount?: number; discussionCount?: number; supportCount?: number; followerCount?: number; cover?: string; icon?: string; videoUrl?: string; gallery?: ProductGalleryItem[]; badges?: unknown; relatedProducts?: string[]; updates?: unknown; features?: unknown; suitableFor?: unknown; faq?: unknown; tags?: unknown; contactMethods?: unknown; email?: string; telegram?: string; socialNetwork?: string; socialUrl?: string; phone?: string; allowVotes?: boolean; allowDiscussions?: boolean; allowSupport?: boolean; website?: string; demoUrl?: string; purchaseUrl?: string; platform?: string; language?: string; accessModel?: string; launchAt?: string; scheduledAt?: string; price?: string; priceNote?: string; problem?: string; solution?: string; competitiveAdvantage?: string; businessModel?: string; targetMarkets?: string; relatedLinks?: string; notes?: string; createdAt?: string }> };
+        if (!response.ok) throw new Error(body.message || "دریافت محصولات این هویت انجام نشد.");
+        return body;
+      })
+      .then((d) => {
         if (!active) return;
         const mapped: ProductDashboardItem[] = (d.products ?? []).map((p, i) => {
           const s = STATUS_FA[p.status] ?? { label: p.status, tone: "violet" as Tone, action: "مشاهده" };
@@ -3801,11 +3786,22 @@ function ProductsDashboardPanel() {
         setProducts(mapped);
         setProductsLoading(false);
       })
-      .catch(() => active && setProductsLoading(false));
+      .catch((error) => {
+        if (!active) return;
+        setProducts([]);
+        setProductsError(error instanceof Error ? error.message : "دریافت محصولات این هویت انجام نشد.");
+        setProductsLoading(false);
+      });
     return () => {
       active = false;
     };
-  }, []);
+  }, [productsReloadKey, workspaceId]);
+
+  useEffect(() => {
+    if (productsLoading || !requestedProductSlug) return;
+    const target = products.find((product) => product.slug === requestedProductSlug);
+    if (target) setSelectedProduct(target);
+  }, [products, productsLoading, requestedProductSlug]);
 
   const sortOptions: Array<{ value: ProductSortMode; label: string; hint: string }> = [
     { value: "needsAction", label: "نیازمند اقدام", hint: "اول نقص‌ها" },
@@ -4025,6 +4021,12 @@ function ProductsDashboardPanel() {
 
         {productsLoading ? (
           productView === "grid" ? <CardGridSkeleton count={6} /> : <CardGridSkeleton count={4} compact />
+        ) : productsError ? (
+          <div className="rounded-[1.4rem] border border-rose-100 bg-rose-50/60 px-4 py-8 text-center">
+            <AlertCircle className="mx-auto h-7 w-7 text-rose-500" />
+            <p className="mt-3 text-sm font-black text-rose-700">{productsError}</p>
+            <button type="button" onClick={() => setProductsReloadKey((value) => value + 1)} className="mt-3 rounded-2xl bg-white px-4 py-2 text-xs font-black text-rose-700 ring-1 ring-rose-100">تلاش دوباره</button>
+          </div>
         ) : products.length === 0 ? (
           <div className="rounded-[1.4rem] border border-dashed border-violet-200 bg-violet-50/40 px-4 py-10 text-center">
             <p className="text-sm font-black text-slate-700">هنوز محصولی ثبت نکرده‌ای.</p>

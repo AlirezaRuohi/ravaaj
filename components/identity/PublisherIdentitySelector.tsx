@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { Check, ChevronDown, Loader2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { IdentityAvatar } from "@/components/identity/IdentityAvatar";
@@ -31,6 +32,8 @@ export function PublisherIdentitySelector({
   onChange: (workspaceId: string) => void;
   disabled?: boolean;
 }) {
+  const searchParams = useSearchParams();
+  const preferredWorkspaceId = searchParams.get("workspace")?.trim() || null;
   const [items, setItems] = useState<PublisherWorkspace[]>([]);
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
@@ -48,6 +51,7 @@ export function PublisherIdentitySelector({
         setItems(allowed);
         if (!value) {
           const preferred =
+            allowed.find((item) => item.id === preferredWorkspaceId) ??
             allowed.find((item) => item.id === data.activeWorkspaceId) ??
             allowed.find((item) => item.type === "personal") ??
             allowed[0];
@@ -63,7 +67,7 @@ export function PublisherIdentitySelector({
     return () => {
       alive = false;
     };
-  }, [onChange, value]);
+  }, [onChange, preferredWorkspaceId, value]);
 
   const selected = useMemo(
     () => items.find((item) => item.id === value) ?? null,

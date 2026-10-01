@@ -137,9 +137,17 @@ function NavItem({
   const Icon = item.icon;
   const active = isActive(pathname, view, item);
   const count = item.badgeKey ? badges[item.badgeKey] ?? 0 : 0;
+  const searchParams = useSearchParams();
+  const workspaceId = searchParams.get("workspace")?.trim() || "";
+  const resolvedHref = useMemo(() => {
+    if (!workspaceId) return item.href;
+    const url = new URL(item.href, "https://rawag.ir");
+    url.searchParams.set("workspace", workspaceId);
+    return url.pathname + url.search;
+  }, [item.href, workspaceId]);
   return (
     <Link
-      href={item.href}
+      href={resolvedHref}
       onClick={onNavigate}
       className={[
         "group flex min-h-11 items-center gap-2.5 rounded-2xl px-3 py-2 text-right text-[13px] font-black no-underline transition",

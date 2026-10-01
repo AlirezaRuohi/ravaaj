@@ -5,6 +5,8 @@ import { isDatabaseSchemaDriftError } from "@/lib/db/schema-compat";
 import { normalizeProductBadges, resolveProductCover, resolveProductIcon, textValue, type PublicProductMetadata } from "@/lib/data/products";
 import { getSessionUserId } from "@/lib/auth/session";
 import { getActiveWorkspaceForUser } from "@/lib/workspaces/context";
+import { getWorkspaceMembership } from "@/lib/workspaces/service";
+import { canManageWorkspaceContent } from "@/lib/workspaces/types";
 
 export const dynamic = "force-dynamic";
 
@@ -44,13 +46,24 @@ function recordFromUnknown(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ products: [], loggedIn: false });
 
+  const requestedWorkspaceId = new URL(request.url).searchParams.get("workspaceId")?.trim() || null;
   let rows: Prisma.ProductGetPayload<{ select: typeof legacyMyProductSelect }>[];
   try {
-    const activeMembership = await getActiveWorkspaceForUser(userId);
+    const activeMembership = requestedWorkspaceId
+      ? await getWorkspaceMembership(userId, requestedWorkspaceId)
+      : await getActiveWorkspaceForUser(userId);
+
+    if (!activeMembership || activeMembership.status !== "active" || activeMembership.workspace.status !== "active") {
+      return NextResponse.json({ products: [], loggedIn: true, message: "به این هویت دسترسی نداری." }, { status: 403 });
+    }
+    if (!canManageWorkspaceContent(activeMembership.role)) {
+      return NextResponse.json({ products: [], loggedIn: true, message: "سطح دسترسی تو اجازه مدیریت محصولات این هویت را نمی‌دهد." }, { status: 403 });
+    }
+
     rows = await prisma.product.findMany({
       where: { OR: [
         { ownerWorkspaceId: activeMembership.workspace.id },
@@ -61,6 +74,12 @@ export async function GET() {
     });
   } catch (error) {
     if (!isDatabaseSchemaDriftError(error)) throw error;
+    if (requestedWorkspaceId) {
+      return NextResponse.json(
+        { products: [], loggedIn: true, code: "WORKSPACE_SCHEMA_PENDING", message: "اطلاعات این هویت هنوز با نسخه جدید هماهنگ نشده است." },
+        { status: 503 },
+      );
+    }
     console.warn("[me:products] workspace schema unavailable; using legacy creator ownership");
     rows = await prisma.product.findMany({
       where: { creatorId: userId },
