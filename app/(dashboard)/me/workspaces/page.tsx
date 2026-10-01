@@ -1,11 +1,14 @@
 import Link from "next/link";
-import { BriefcaseBusiness, CheckCircle2, ExternalLink, UserRound, UsersRound } from "lucide-react";
+import { BriefcaseBusiness, CheckCircle2, UserRound, UsersRound } from "lucide-react";
 import { redirect } from "next/navigation";
 import { getSessionUserId } from "@/lib/auth/session";
 import { isDatabaseSchemaDriftError } from "@/lib/db/schema-compat";
 import { listUserWorkspaces } from "@/lib/workspaces/service";
 import { canManageWorkspaceMembers } from "@/lib/workspaces/types";
 import PublicTeamManager from "@/components/workspaces/PublicTeamManager";
+import WorkspaceIdentityEditor from "@/components/identity/WorkspaceIdentityEditor";
+import IndependentIdentityCreator from "@/components/identity/IndependentIdentityCreator";
+import PublicProfileEditorClient from "../public-profile/PublicProfileEditorClient";
 
 export const metadata = { title: "هویت و همکاری | رواج" };
 export const dynamic = "force-dynamic";
@@ -75,19 +78,17 @@ export default async function WorkspaceManagementPage({ searchParams }: Props) {
       ) : null}
 
       {view === "identity" && selected ? (
-        <section className="mt-5 rounded-[28px] border border-violet-100 bg-white p-5 shadow-sm sm:p-6">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <p className="text-xs font-black text-violet-600">{selected.type === "personal" ? "هویت شخصی" : "هویت مستقل"}</p>
-              <h2 className="mt-1 text-lg font-black text-slate-950">{selected.displayName}</h2>
-              <p className="mt-1 text-xs font-bold text-slate-500">این صفحه در Phase 2 مقصد ثابت مدیریت هویت را حفظ می‌کند؛ ویرایش کامل نام، تصویر و معرفی در Phase 3 تکمیل می‌شود.</p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {selected.type === "personal" ? <Link href="/me/public-profile" className="inline-flex h-10 items-center gap-2 rounded-xl bg-violet-700 px-4 text-xs font-black text-white no-underline"><UserRound className="h-4 w-4" /> ویرایش پروفایل عمومی</Link> : null}
-              <Link href={`/makers/${encodeURIComponent(selected.slug)}`} className="inline-flex h-10 items-center gap-2 rounded-xl border border-violet-100 px-4 text-xs font-black text-violet-700 no-underline"><ExternalLink className="h-4 w-4" /> پیش‌نمایش عمومی</Link>
-            </div>
+        <>
+          {selected.type === "personal" ? (
+            <div className="mt-5"><PublicProfileEditorClient embedded /></div>
+          ) : (
+            <WorkspaceIdentityEditor workspaceId={selected.id} canEdit={canManageWorkspaceMembers(selected.role)} />
+          )}
+          <div className="mt-5 rounded-[24px] border border-violet-100 bg-white p-4 text-xs font-bold leading-6 text-slate-500">
+            همکاری اختیاری است. اگر این هویت به همکار نیاز دارد، از تب <Link href={`/me/workspaces?view=members&workspace=${encodeURIComponent(selected.id)}`} className="font-black text-violet-700 underline">همکاران و دسترسی‌ها</Link> استفاده کن؛ در غیر این صورت همین هویت بدون تیم هم کامل است.
           </div>
-        </section>
+          <IndependentIdentityCreator />
+        </>
       ) : null}
 
       {view === "members" && selected ? (

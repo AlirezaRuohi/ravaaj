@@ -44,7 +44,7 @@ const SOCIALS: Array<{ kind: SocialKind; label: string; placeholder: string }> =
 
 const EMPTY_PROFILE: Profile = { displayName: "", avatarRef: null, headline: "", bio: "", publicCity: "", websiteUrl: "", portfolioUrl: "", socialLinks: [], visibility: "private" };
 
-export default function PublicProfileEditorClient() {
+export default function PublicProfileEditorClient({ embedded = false }: { embedded?: boolean }) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [username, setUsername] = useState<string | null>(null);
@@ -123,13 +123,13 @@ export default function PublicProfileEditorClient() {
     }
   }
 
-  if (loading) return <main dir="rtl" className="min-h-dvh bg-[#fbf9ff] px-4 py-10"><div className="mx-auto flex max-w-5xl items-center justify-center rounded-[30px] border border-violet-100 bg-white p-12 text-sm font-black text-slate-500"><Loader2 className="ml-2 h-5 w-5 animate-spin text-violet-700" />در حال دریافت پروفایل عمومی…</div></main>;
+  if (loading) return <div dir="rtl" className={embedded ? "py-6" : "min-h-dvh bg-[#fbf9ff] px-4 py-10"}><div className="mx-auto flex max-w-5xl items-center justify-center rounded-[30px] border border-violet-100 bg-white p-12 text-sm font-black text-slate-500"><Loader2 className="ml-2 h-5 w-5 animate-spin text-violet-700" />در حال دریافت پروفایل عمومی…</div></div>;
 
   return (
-    <main dir="rtl" className="min-h-dvh bg-[#fbf9ff] px-4 py-7 sm:px-6 sm:py-10">
-      <div className="mx-auto max-w-6xl">
+    <div dir="rtl" className={embedded ? "w-full" : "min-h-dvh bg-[#fbf9ff] px-4 py-7 sm:px-6 sm:py-10"}>
+      <div className={embedded ? "mx-auto max-w-6xl" : "mx-auto max-w-6xl"}>
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3"><Link href="/me?view=account" className="grid h-10 w-10 place-items-center rounded-2xl border border-violet-100 bg-white text-violet-700 no-underline"><ArrowRight className="h-4 w-4" /></Link><div><h1 className="text-xl font-black text-slate-950 sm:text-2xl">پروفایل عمومی من</h1><p className="mt-1 text-xs font-bold text-slate-500">خودت مشخص می‌کنی چه اطلاعاتی بیرون از حساب نمایش داده شود.</p></div></div>
+          <div className="flex items-center gap-3">{!embedded ? <Link href="/me?view=account" className="grid h-10 w-10 place-items-center rounded-2xl border border-violet-100 bg-white text-violet-700 no-underline"><ArrowRight className="h-4 w-4" /></Link> : null}<div><h1 className="text-xl font-black text-slate-950 sm:text-2xl">پروفایل عمومی من</h1><p className="mt-1 text-xs font-bold text-slate-500">خودت مشخص می‌کنی چه اطلاعاتی بیرون از حساب نمایش داده شود.</p></div></div>
           {publicUrl ? <Link href={publicUrl} target="_blank" className="inline-flex h-10 items-center gap-2 rounded-xl border border-violet-100 bg-white px-3 text-xs font-black text-violet-700 no-underline"><ExternalLink className="h-4 w-4" />مشاهده صفحه عمومی</Link> : null}
         </div>
 
@@ -159,8 +159,8 @@ export default function PublicProfileEditorClient() {
           <aside className="sticky top-5 rounded-[30px] border border-violet-100 bg-white p-5 shadow-sm"><p className="text-xs font-black text-violet-700">پیش‌نمایش</p><div className="mt-4 overflow-hidden rounded-[26px] border border-violet-100"><div className="h-20 bg-[radial-gradient(circle_at_70%_20%,rgba(124,58,237,.25),transparent_42%),linear-gradient(120deg,#ede9fe,#fff)]" /><div className="px-4 pb-5"><UserAvatar avatar={profile.avatarRef} name={profile.displayName} className="-mt-8 h-16 w-16 rounded-[22px] border-4 border-white text-sm shadow" /><h3 className="mt-3 text-lg font-black text-slate-950">{profile.displayName || "نام نمایشی"}</h3><p dir="ltr" className="mt-1 w-fit text-xs font-black text-violet-700">{username ? `@${username}` : "@username"}</p><p className="mt-3 text-xs font-bold leading-6 text-slate-500">{profile.headline || "عنوان کوتاه پروفایل در اینجا دیده می‌شود."}</p>{profile.publicCity ? <p className="mt-3 flex items-center gap-1 text-[11px] font-bold text-slate-400"><MapPin className="h-3.5 w-3.5" />{profile.publicCity}</p> : null}<div className="mt-4 flex gap-2">{profile.portfolioUrl ? <span className="rounded-xl bg-violet-700 px-3 py-2 text-[10px] font-black text-white">نمونه‌کار</span> : null}{profile.websiteUrl ? <span className="rounded-xl border border-violet-100 px-3 py-2 text-[10px] font-black text-violet-700">وب‌سایت</span> : null}</div></div></div><div className="mt-4 rounded-[22px] bg-violet-50/60 p-4"><div className="flex items-center gap-2 text-xs font-black text-slate-700"><Check className="h-4 w-4 text-emerald-600" />مرز حریم خصوصی</div><p className="mt-2 text-[11px] font-bold leading-6 text-slate-500">ایمیل، موبایل، نشانی، کد پستی، آخرین ورود و نقش‌های داخلی Workspace در این پروفایل منتشر نمی‌شوند.</p></div></aside>
         </div>
       </div>
-          <div className="mx-auto mt-4 w-full max-w-[920px]"><MyTeamMembershipsPanel /></div>
-</main>
+          {!embedded ? <div className="mx-auto mt-4 w-full max-w-[920px]"><MyTeamMembershipsPanel /></div> : null}
+</div>
   );
 }
 
