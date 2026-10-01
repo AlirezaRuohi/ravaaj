@@ -48,6 +48,7 @@ import {
   type UploadRule,
 } from "@/components/media/UploadRulesDialog";
 import { showDashboardToast } from "@/components/dashboard/DashboardToast";
+import { PublisherIdentitySelector } from "@/components/identity/PublisherIdentitySelector";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { requestProductMutation } from "@/lib/products/mutation-client";
 
@@ -2253,6 +2254,7 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
   const [mediaBusy, setMediaBusy] = useState<ProductMediaBusy>("");
   const [draftSlug, setDraftSlug] = useState("");
   const [error, setError] = useState("");
+  const [ownerWorkspaceId, setOwnerWorkspaceId] = useState<string | null>(null);
   const sourceNeedSlug = (needSlugProp ?? "").trim();
   const sourceNeedHref = sourceNeedSlug ? `/needs/${encodeURIComponent(sourceNeedSlug)}` : "";
   const formTopRef = useRef<HTMLDivElement>(null);
@@ -2366,6 +2368,7 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
     return {
       ...form,
       draftSlug: draftSlug || undefined,
+      ownerWorkspaceId: ownerWorkspaceId || undefined,
       publishMode: mode,
       name: normalizeText(form.name),
       tagline: normalizeText(form.tagline),
@@ -2400,6 +2403,10 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
 
   async function saveDraft(showToast = true) {
     if (isEditMode) return;
+    if (!ownerWorkspaceId) {
+      if (showToast) showDashboardToast({ type: "error", title: "هویت منتشرکننده را انتخاب کن" });
+      return;
+    }
     try {
       window.localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(form));
     } catch {
@@ -2454,6 +2461,7 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
       try {
         const payload = buildSubmissionPayload(form.publishMode) as Record<string, unknown>;
         delete payload.draftSlug;
+        delete payload.ownerWorkspaceId;
         delete payload.publishMode;
         const data = await requestProductMutation(`/api/products/${encodeURIComponent(productSlug)}`, "PATCH", payload);
         showDashboardToast({
@@ -2467,6 +2475,11 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
       } finally {
         setLoading(false);
       }
+      return;
+    }
+
+    if (!ownerWorkspaceId) {
+      setError("برای ثبت محصول، هویت منتشرکننده را از بخش «انتشار به نام» انتخاب کن.");
       return;
     }
 
@@ -2578,6 +2591,18 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
             <div className="mx-auto mt-4 max-w-xl rounded-2xl border border-violet-200 bg-violet-50 px-4 py-3 text-xs font-black leading-6 text-violet-700">
               این محصول برای نیاز انتخاب‌شده ثبت می‌شود و بعد از تأیید در صفحه همان نیاز نمایش داده خواهد شد.
               <Link href={sourceNeedHref} className="mr-1 underline decoration-violet-300 underline-offset-4">مشاهده نیاز</Link>
+            </div>
+          ) : null}
+          {!isEditMode ? (
+            <div className="mx-auto mt-5 max-w-xl text-right">
+              <PublisherIdentitySelector
+                value={ownerWorkspaceId}
+                onChange={setOwnerWorkspaceId}
+                disabled={loading || draftSaving || Boolean(mediaBusy)}
+              />
+              <p className="mt-2 text-[11px] font-bold leading-5 text-slate-400">
+                نام، تصویر و تاج Plus عمومی محصول از همین هویت گرفته می‌شود؛ اطلاعات حساب ورود یا اعضای خصوصی منتشر نمی‌شوند.
+              </p>
             </div>
           ) : null}
           <div className="mt-7">
