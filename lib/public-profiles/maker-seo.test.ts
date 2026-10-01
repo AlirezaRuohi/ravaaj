@@ -25,6 +25,7 @@ const profile: PublicMakerProfileData = {
     organizationType: "studio",
     industry: "design",
     verified: true,
+    plusBadge: false,
   },
   stats: { products: 1, campaigns: 0, needs: 0, team: 2, followers: 3 },
   products: [],

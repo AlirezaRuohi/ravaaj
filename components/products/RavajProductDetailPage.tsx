@@ -156,6 +156,7 @@ export type ProductDetail = {
     responseTime: string;
     profileSlug?: string;
     organizationType?: string;
+    plusBadge?: boolean;
   };
   gallery: ProductImage[];
   /** ویدیوی محصول (آپلودی یا لینک) — در گالری کنار تصاویر نمایش داده می‌شود. */
