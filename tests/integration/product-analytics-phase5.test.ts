@@ -299,8 +299,15 @@ test("a no-op requestId remains a receipt and cannot reactivate follow after a n
 test("coverage incident persistence keeps a later same-bucket error open", { skip: !enabled }, async () => {
   const { applyProductAnalyticsCoverageSignal } = await import("@/lib/product-analytics/coverage");
   const key = `phase5-${suffix}-same-bucket`;
+  const staleSignals = await prisma.productAnalyticsCoverageProblemSignal.findMany({
+    where: { statId: { startsWith: key } },
+    select: { incidentId: true },
+  });
+  await prisma.productAnalyticsCoverageProblemSignal.deleteMany({
+    where: { statId: { startsWith: key } },
+  });
   await prisma.productAnalyticsCoverageIncident.deleteMany({
-    where: { sourceKey: { startsWith: `ingestion-stat:${key}` } },
+    where: { id: { in: staleSignals.flatMap((row) => row.incidentId ? [row.incidentId] : []) } },
   });
 
   await prisma.$transaction((tx) =>
@@ -322,17 +329,27 @@ test("coverage incident persistence keeps a later same-bucket error open", { ski
     }),
   );
 
+  const problemSignal = await prisma.productAnalyticsCoverageProblemSignal.findFirstOrThrow({
+    where: { statId: `${key}-error` },
+    select: { incidentId: true },
+  });
   const incident = await prisma.productAnalyticsCoverageIncident.findUnique({
-    where: { sourceKey: `ingestion-stat:${key}-error` },
+    where: { id: problemSignal.incidentId ?? "" },
   });
   assert.equal(incident?.status, "open");
-  assert.equal(incident?.startedAt.toISOString(), "2026-09-28T10:00:00.000Z");
+  assert.equal(incident?.startedAt.toISOString(), "2026-09-28T10:04:00.000Z");
   assert.equal(incident?.startUpperBoundAt?.toISOString(), "2026-09-28T10:04:00.000Z");
-  assert.equal(incident?.startPrecision, "bucket_5m");
+  assert.equal(incident?.lastProblemAt?.toISOString(), "2026-09-28T10:04:00.000Z");
+  assert.equal(incident?.startPrecision, "exact_signal");
 
-  await prisma.productAnalyticsCoverageIncident.deleteMany({
-    where: { sourceKey: { startsWith: `ingestion-stat:${key}` } },
+  await prisma.productAnalyticsCoverageProblemSignal.deleteMany({
+    where: { statId: { startsWith: key } },
   });
+  if (problemSignal.incidentId) {
+    await prisma.productAnalyticsCoverageIncident.deleteMany({
+      where: { id: problemSignal.incidentId },
+    });
+  }
 });
 
 test("recovery closes an incident but preserves the historical gap", { skip: !enabled }, async () => {
@@ -358,16 +375,25 @@ test("recovery closes an incident but preserves the historical gap", { skip: !en
     }),
   );
 
+  const problemSignal = await prisma.productAnalyticsCoverageProblemSignal.findFirstOrThrow({
+    where: { statId: `${key}-error` },
+    select: { incidentId: true },
+  });
   const incident = await prisma.productAnalyticsCoverageIncident.findUnique({
-    where: { sourceKey: `ingestion-stat:${key}-error` },
+    where: { id: problemSignal.incidentId ?? "" },
   });
   assert.equal(incident?.status, "closed");
   assert.equal(incident?.endedAt?.toISOString(), "2026-09-28T11:11:00.000Z");
   assert.equal(incident?.affectsCoverage, true);
 
-  await prisma.productAnalyticsCoverageIncident.deleteMany({
-    where: { sourceKey: { startsWith: `ingestion-stat:${key}` } },
+  await prisma.productAnalyticsCoverageProblemSignal.deleteMany({
+    where: { statId: { startsWith: key } },
   });
+  if (problemSignal.incidentId) {
+    await prisma.productAnalyticsCoverageIncident.deleteMany({
+      where: { id: problemSignal.incidentId },
+    });
+  }
 });
 
 test("separate outages remain separate and repeated concurrent signals are idempotent", { skip: !enabled }, async () => {
@@ -391,8 +417,13 @@ test("separate outages remain separate and repeated concurrent signals are idemp
   await signal(`${key}-ok-1`, "accepted", "2026-09-28T12:10:00.000Z");
   await signal(`${key}-error-2`, "error", "2026-09-28T13:04:00.000Z");
 
+  const problemSignals = await prisma.productAnalyticsCoverageProblemSignal.findMany({
+    where: { statId: { startsWith: key } },
+    select: { incidentId: true },
+  });
+  const incidentIds = [...new Set(problemSignals.flatMap((row) => row.incidentId ? [row.incidentId] : []))];
   const rows = await prisma.productAnalyticsCoverageIncident.findMany({
-    where: { sourceKey: { startsWith: `ingestion-stat:${key}` } },
+    where: { id: { in: incidentIds } },
     orderBy: { startedAt: "asc" },
   });
   assert.equal(rows.length, 2);
@@ -400,8 +431,11 @@ test("separate outages remain separate and repeated concurrent signals are idemp
   assert.equal(rows[1]?.status, "open");
 
   await signal(`${key}-ok-2`, "accepted", "2026-09-28T13:10:00.000Z");
+  await prisma.productAnalyticsCoverageProblemSignal.deleteMany({
+    where: { statId: { startsWith: key } },
+  });
   await prisma.productAnalyticsCoverageIncident.deleteMany({
-    where: { sourceKey: { startsWith: `ingestion-stat:${key}` } },
+    where: { id: { in: incidentIds } },
   });
 });
 
@@ -428,16 +462,25 @@ test("disabled collection is persisted as a historical interval and closed on ac
     }),
   );
 
+  const problemSignal = await prisma.productAnalyticsCoverageProblemSignal.findFirstOrThrow({
+    where: { statId: `${key}-disabled` },
+    select: { incidentId: true },
+  });
   const incident = await prisma.productAnalyticsCoverageIncident.findUnique({
-    where: { sourceKey: `ingestion-stat:${key}-disabled` },
+    where: { id: problemSignal.incidentId ?? "" },
   });
   assert.equal(incident?.reason, "ingestion_disabled");
   assert.equal(incident?.status, "closed");
   assert.equal(incident?.endedAt?.toISOString(), "2026-09-28T14:11:00.000Z");
 
-  await prisma.productAnalyticsCoverageIncident.deleteMany({
-    where: { sourceKey: { startsWith: `ingestion-stat:${key}` } },
+  await prisma.productAnalyticsCoverageProblemSignal.deleteMany({
+    where: { statId: { startsWith: key } },
   });
+  if (problemSignal.incidentId) {
+    await prisma.productAnalyticsCoverageIncident.deleteMany({
+      where: { id: problemSignal.incidentId },
+    });
+  }
 });
 
 test("admin summary reports follow net/current state, excludes unchanged receipts, and separates share outcomes", { skip: !enabled }, async () => {
@@ -536,8 +579,12 @@ test("an out-of-order older accepted signal cannot close a later same-bucket err
     }),
   );
 
+  const problemSignal = await prisma.productAnalyticsCoverageProblemSignal.findFirstOrThrow({
+    where: { statId: `${key}-error` },
+    select: { incidentId: true },
+  });
   const incident = await prisma.productAnalyticsCoverageIncident.findUnique({
-    where: { sourceKey: `ingestion-stat:${key}-error` },
+    where: { id: problemSignal.incidentId ?? "" },
   });
   assert.equal(incident?.status, "open");
   assert.equal(incident?.endedAt, null);
@@ -551,7 +598,12 @@ test("an out-of-order older accepted signal cannot close a later same-bucket err
       signalAt: new Date("2026-09-28T15:11:00.000Z"),
     }),
   );
-  await prisma.productAnalyticsCoverageIncident.deleteMany({
-    where: { sourceKey: { startsWith: `ingestion-stat:${key}` } },
+  await prisma.productAnalyticsCoverageProblemSignal.deleteMany({
+    where: { statId: { startsWith: key } },
   });
+  if (problemSignal.incidentId) {
+    await prisma.productAnalyticsCoverageIncident.deleteMany({
+      where: { id: problemSignal.incidentId },
+    });
+  }
 });
