@@ -47,6 +47,8 @@ type ProductType =
   | "اپلیکیشن"
   | "ابزار دیجیتال"
   | "محصول فیزیکی"
+  | "سخت‌افزار"
+  | "خدمات"
   | "نامشخص";
 type ProductStatus =
   | "فعال"
@@ -89,6 +91,8 @@ const productTypes: ProductType[] = [
   "اپلیکیشن",
   "ابزار دیجیتال",
   "محصول فیزیکی",
+  "سخت‌افزار",
+  "خدمات",
 ];
 const statusFilters: ProductStatus[] = [
   "آماده استفاده",
@@ -228,6 +232,8 @@ export default function ProductListClient({
       "اپلیکیشن": "app",
       "ابزار دیجیتال": "digital",
       "محصول فیزیکی": "physical",
+      "سخت‌افزار": "hardware",
+      "خدمات": "service",
     };
     const statusToGroup: Partial<Record<ProductStatus, string>> = {
       "فعال": "ready",

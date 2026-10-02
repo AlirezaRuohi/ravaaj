@@ -115,30 +115,12 @@ const kindConfig: Record<
   },
 };
 
-const legacyProductCategories: ExplorerCategory[] = [
-  {
-    query: "ابزار دیجیتال",
-    title: "ابزار دیجیتال",
-    description: "ابزارهای دیجیتال برای ساده‌تر کردن کارهای روزمره.",
-    image: "/images/categories/tools.png",
-  },
-  {
-    query: "محصول فیزیکی",
-    title: "محصول فیزیکی",
-    description: "کالاها و محصول‌های فیزیکی منتشرشده در رواج.",
-    image: "/images/categories/physical.png",
-  },
-];
-
-const productCatalog: ExplorerCategory[] = [
-  ...productCategories.map((category) => ({
-    query: category.slug,
-    title: category.title,
-    description: category.description,
-    image: category.image,
-  })),
-  ...legacyProductCategories,
-];
+const productCatalog: ExplorerCategory[] = productCategories.map((category) => ({
+  query: category.slug,
+  title: category.title,
+  description: category.description,
+  image: category.image,
+}));
 
 const contentDescriptions: Record<string, string> = {
   "اپلیکیشن موبایل": "اپ‌ها و تجربه‌های موبایلی.",

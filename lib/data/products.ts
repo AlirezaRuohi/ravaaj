@@ -33,7 +33,7 @@ import {
   resolveProductDiscoveryKind,
 } from "@/lib/products/presentation";
 import { isSafeProductExternalUrl, validateProductSubmission } from "@/lib/products/submission-validation";
-import { PRODUCT_PUBLICATION_TERMS_VERSION } from "@/lib/products/submission-policy";
+import { PRODUCT_PUBLICATION_TERMS_VERSION, resolveProductSubmissionKind } from "@/lib/products/submission-policy";
 import {
   appendProductMutationEvent,
   findProductMutationReceipt,
@@ -341,7 +341,7 @@ export type ProductListOptions = {
   pageSize?: number;
   query?: string;
   category?: string;
-  kindGroup?: "website" | "app" | "digital" | "physical";
+  kindGroup?: "website" | "app" | "digital" | "physical" | "hardware" | "service";
   statusGroups?: Array<"ready" | "sale" | "beta" | "building">;
   sort?: "newest" | "oldest" | "popular" | "support";
 };
@@ -811,15 +811,6 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
   };
 }
 
-const CATEGORY_TO_KIND: Record<string, ProductKind> = {
-  "اپلیکیشن موبایل": "app",
-  "وب‌سایت و SaaS": "saas",
-  "ابزار دیجیتال": "digital",
-  "محصول فیزیکی": "physical",
-  "سخت‌افزار": "physical",
-  "خدمات": "saas",
-};
-
 async function productGalleryLimitForWorkspace(workspaceId?: string | null) {
   if (!workspaceId) return getPlanLimits("free").productGalleryImages;
   const state = await getWorkspaceEntitlementState(workspaceId);
@@ -851,6 +842,7 @@ function countSubmittedProductGalleryImages(input: ProductSubmission) {
 export type ProductSubmission = {
   name: string;
   slug?: string;
+  kind?: string;
   category: string;
   stage: string;
   tagline: string;
@@ -979,7 +971,7 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
   input = {
     ...input,
     name: textValue(input.name) || "پیش‌نویس بدون عنوان",
-    category: textValue(input.category) || "وب‌سایت و SaaS",
+    category: textValue(input.category),
     stage: textValue(input.stage) || "ایده اولیه",
     tagline: textValue(input.tagline) || "پیش‌نویس محصول",
     shortDescription: textValue(input.shortDescription) || textValue(input.tagline) || "پیش‌نویس محصول",
@@ -1020,7 +1012,7 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
     }
   }
   const slug = await uniqueSlug(slugify(input.slug?.trim() ? input.slug : input.name));
-  const kind = CATEGORY_TO_KIND[input.category] ?? "website";
+  const kind = (resolveProductSubmissionKind(input.kind, input.category) ?? "unknown") as ProductKind;
   const creatorName = owner.workspaceName?.trim() || owner.name || "سازنده رواج";
 
   // Build a ProductDetail so the public detail page can render the submission.
@@ -1168,7 +1160,7 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
 export async function dbUpdateProduct(
   slug: string,
   userId: string,
-  fields: { name?: string; tagline?: string; shortDescription?: string; description?: string; category?: string; stage?: string; tags?: unknown; iconUrl?: string; iconImageUrl?: string; iconImageName?: string; coverUrl?: string; coverImageUrl?: string; coverImageName?: string; videoUrl?: string; videoFileUrl?: string; gallery?: unknown; galleryUrls?: unknown; galleryNames?: unknown; documents?: unknown; features?: unknown; suitableFor?: unknown; problem?: string; solution?: string; competitiveAdvantage?: string; businessModel?: string; targetMarkets?: string; faq?: unknown; relatedLinks?: string; notes?: string; allowVotes?: boolean; allowDiscussions?: boolean; allowSupport?: boolean; publishMode?: string; scheduledAt?: string; price?: string; priceLabel?: string; priceNote?: string; badges?: unknown; relatedProducts?: unknown; updates?: unknown; website?: string; demoUrl?: string; email?: string; telegram?: string; socialNetwork?: string; socialUrl?: string; phone?: string; purchaseUrl?: string; contactMethods?: unknown; platform?: string; language?: string; accessModel?: string; launchAt?: string; needSlug?: string; acceptedTerms?: boolean },
+  fields: { name?: string; tagline?: string; shortDescription?: string; description?: string; kind?: string; category?: string; stage?: string; tags?: unknown; iconUrl?: string; iconImageUrl?: string; iconImageName?: string; coverUrl?: string; coverImageUrl?: string; coverImageName?: string; videoUrl?: string; videoFileUrl?: string; gallery?: unknown; galleryUrls?: unknown; galleryNames?: unknown; documents?: unknown; features?: unknown; suitableFor?: unknown; problem?: string; solution?: string; competitiveAdvantage?: string; businessModel?: string; targetMarkets?: string; faq?: unknown; relatedLinks?: string; notes?: string; allowVotes?: boolean; allowDiscussions?: boolean; allowSupport?: boolean; publishMode?: string; scheduledAt?: string; price?: string; priceLabel?: string; priceNote?: string; badges?: unknown; relatedProducts?: unknown; updates?: unknown; website?: string; demoUrl?: string; email?: string; telegram?: string; socialNetwork?: string; socialUrl?: string; phone?: string; purchaseUrl?: string; contactMethods?: unknown; platform?: string; language?: string; accessModel?: string; launchAt?: string; needSlug?: string; acceptedTerms?: boolean },
   options?: { bypassReview?: boolean },
 ) {
   const p = await prisma.product.findUnique({ where: { slug }, select: { id: true, creatorId: true, ownerWorkspaceId: true, status: true, metadata: true, coverImage: true, gallery: true, title: true, tags: true, contact: true, website: true, demoUrl: true } });
@@ -1191,6 +1183,10 @@ export async function dbUpdateProduct(
   if (typeof fields.tagline === "string") { data.tagline = fields.tagline.trim() || null; meta.tagline = data.tagline || ""; }
   if (typeof fields.shortDescription === "string") { meta.shortDescription = fields.shortDescription.trim(); meta.heroDescription = meta.shortDescription; }
   if (typeof fields.description === "string") { data.description = fields.description.trim() || null; meta.description = data.description || ""; }
+  if (typeof fields.kind === "string") {
+    const kind = resolveProductSubmissionKind(fields.kind, fields.category ?? meta.category);
+    if (kind) { data.kind = kind; meta.kind = kind; }
+  }
   if (typeof fields.category === "string") { const c = fields.category.trim(); data.category = c || null; meta.category = c; }
   if (typeof fields.stage === "string") { const stage = fields.stage.trim(); data.stage = stage || null; meta.stage = stage; }
   if (Array.isArray(fields.tags)) { data.tags = fields.tags.filter((item) => typeof item === "string" && item.trim()).map((item) => String(item).trim()) as Prisma.InputJsonValue; meta.tags = data.tags; }
