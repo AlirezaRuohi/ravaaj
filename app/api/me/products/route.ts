@@ -52,6 +52,7 @@ export async function GET(request: Request) {
 
   const requestedWorkspaceId = new URL(request.url).searchParams.get("workspaceId")?.trim() || null;
   let rows: Prisma.ProductGetPayload<{ select: typeof legacyMyProductSelect }>[];
+  let resolvedWorkspaceId: string | null = null;
   try {
     const activeMembership = requestedWorkspaceId
       ? await getWorkspaceMembership(userId, requestedWorkspaceId)
@@ -64,6 +65,7 @@ export async function GET(request: Request) {
       return NextResponse.json({ products: [], loggedIn: true, message: "سطح دسترسی تو اجازه مدیریت محصولات این هویت را نمی‌دهد." }, { status: 403 });
     }
 
+    resolvedWorkspaceId = activeMembership.workspace.id;
     rows = await prisma.product.findMany({
       where: { OR: [
         { ownerWorkspaceId: activeMembership.workspace.id },
@@ -111,6 +113,7 @@ export async function GET(request: Request) {
 
   return NextResponse.json({
     loggedIn: true,
+    workspaceId: resolvedWorkspaceId,
     products: rows.map((p) => {
       const meta = (p.metadata ?? {}) as PublicProductMetadata & { stage?: unknown; tags?: unknown; platform?: unknown; language?: unknown; accessModel?: unknown; videoUrl?: unknown; badges?: unknown; relatedProducts?: unknown; updates?: unknown; features?: unknown; suitableFor?: unknown; problem?: unknown; solution?: unknown; competitiveAdvantage?: unknown; businessModel?: unknown; targetMarkets?: unknown; faq?: unknown; relatedLinks?: unknown; documents?: unknown; engagement?: unknown; publishMode?: unknown; scheduledAt?: unknown; launchAt?: unknown; iconImageName?: unknown; coverImageName?: unknown; demoUrl?: unknown; email?: unknown; phone?: unknown; telegram?: unknown; socialNetwork?: unknown; socialUrl?: unknown; reviewNote?: unknown; editReason?: unknown; needsEditNote?: unknown };
       const contact = recordFromUnknown(p.contact);

@@ -6,6 +6,8 @@ import { dbListNeedsForOwner, dbListNeedsForWorkspace, DEFAULT_NEED_TIMELINE_STE
 import { normalizeContentCategory, normalizeNeedTags, normalizeNeedUrgency } from "@/lib/content-taxonomy";
 import { getNeedSignalCountsForSlugs } from "@/lib/data/interactions";
 import { getActiveWorkspaceForUser } from "@/lib/workspaces/context";
+import { getWorkspaceMembership } from "@/lib/workspaces/service";
+import { canManageWorkspaceContent } from "@/lib/workspaces/types";
 import { isDatabaseSchemaDriftError } from "@/lib/db/schema-compat";
 
 export const dynamic = "force-dynamic";
@@ -64,9 +66,13 @@ function normalizeTimeline(value: unknown, hasStoredValue: boolean) {
   return hasStoredValue ? rows : DEFAULT_NEED_TIMELINE_STEPS.map((step) => ({ ...step }));
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ needs: [], loggedIn: false }, { status: 401 });
+
+  const requestedWorkspaceId =
+    new URL(request.url).searchParams.get("workspaceId")?.trim() || null;
+  let resolvedWorkspaceId: string | null = null;
 
   try {
     // This read intentionally uses the schema-compatible needs path. Prisma's
@@ -74,10 +80,45 @@ export async function GET() {
     // dashboard down when production is one migration behind.
     let rows;
     try {
-      const activeMembership = await getActiveWorkspaceForUser(userId);
-      rows = await dbListNeedsForWorkspace(activeMembership.workspace.id, activeMembership.workspace.type === WorkspaceType.personal ? userId : null);
+      const activeMembership = requestedWorkspaceId
+        ? await getWorkspaceMembership(userId, requestedWorkspaceId)
+        : await getActiveWorkspaceForUser(userId);
+
+      if (
+        !activeMembership ||
+        activeMembership.status !== "active" ||
+        activeMembership.workspace.status !== "active"
+      ) {
+        return NextResponse.json(
+          { needs: [], loggedIn: true, message: "به این هویت دسترسی نداری." },
+          { status: 403, headers: { "Cache-Control": "private, no-store, max-age=0, must-revalidate" } },
+        );
+      }
+      if (!canManageWorkspaceContent(activeMembership.role)) {
+        return NextResponse.json(
+          { needs: [], loggedIn: true, message: "سطح دسترسی تو اجازه مدیریت نیازهای این هویت را نمی‌دهد." },
+          { status: 403, headers: { "Cache-Control": "private, no-store, max-age=0, must-revalidate" } },
+        );
+      }
+
+      resolvedWorkspaceId = activeMembership.workspace.id;
+      rows = await dbListNeedsForWorkspace(
+        activeMembership.workspace.id,
+        activeMembership.workspace.type === WorkspaceType.personal ? userId : null,
+      );
     } catch (error) {
       if (!isDatabaseSchemaDriftError(error)) throw error;
+      if (requestedWorkspaceId) {
+        return NextResponse.json(
+          {
+            needs: [],
+            loggedIn: true,
+            code: "WORKSPACE_SCHEMA_PENDING",
+            message: "اطلاعات این هویت هنوز با نسخه جدید هماهنگ نشده است.",
+          },
+          { status: 503, headers: { "Cache-Control": "private, no-store, max-age=0, must-revalidate" } },
+        );
+      }
       console.warn("[me:needs] workspace schema unavailable; using legacy author ownership");
       rows = await dbListNeedsForOwner(userId);
     }
@@ -129,7 +170,7 @@ export async function GET() {
       };
     });
 
-    return NextResponse.json({ needs, loggedIn: true, degraded }, {
+    return NextResponse.json({ needs, loggedIn: true, degraded, workspaceId: resolvedWorkspaceId }, {
       headers: { "Cache-Control": "private, no-store, max-age=0, must-revalidate" },
     });
   } catch (error) {
