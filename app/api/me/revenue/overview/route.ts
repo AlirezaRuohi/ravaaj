@@ -2,18 +2,25 @@ import { NextResponse } from "next/server";
 import { PaymentPurpose, PaymentStatus, SubscriptionStatus, WorkspaceType } from "@prisma/client";
 import { getSessionUserId } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
-import { getActiveWorkspaceForUser, withWorkspaceSchemaFallback, workspaceSchemaPendingResponse } from "@/lib/workspaces/context";
+import { withWorkspaceSchemaFallback, workspaceSchemaPendingResponse } from "@/lib/workspaces/context";
+import {
+  assertRevenueFinanceRole,
+  requestedRevenueWorkspaceId,
+  resolveRevenueWorkspaceMembership,
+} from "@/lib/revenue/revenue-center";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: Request) {
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ ok: false, message: "ابتدا وارد حساب شو." }, { status: 401 });
-  return withWorkspaceSchemaFallback("me:revenue-overview", () => revenueOverview(userId), workspaceSchemaPendingResponse);
+  const workspaceId = requestedRevenueWorkspaceId(request);
+  return withWorkspaceSchemaFallback("me:revenue-overview", () => revenueOverview(userId, workspaceId), workspaceSchemaPendingResponse);
 }
 
-async function revenueOverview(userId: string) {
-  const membership = await getActiveWorkspaceForUser(userId);
+async function revenueOverview(userId: string, requestedWorkspaceId: string | null) {
+  const membership = await resolveRevenueWorkspaceMembership(userId, requestedWorkspaceId);
+  assertRevenueFinanceRole(membership.role);
   const workspaceId = membership.workspace.id;
 
   const [campaigns, settlements, revenuePayments, activeSubscription, promotionCount] = await Promise.all([

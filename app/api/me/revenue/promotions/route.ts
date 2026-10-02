@@ -3,19 +3,25 @@ import { PromotionStatus, WorkspaceType } from "@prisma/client";
 import { getSessionUserId } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
 import { authenticatedWriteRateLimit } from "@/lib/security/rate-limit";
-import { getActiveWorkspaceForUser, withWorkspaceSchemaFallback, workspaceSchemaPendingResponse } from "@/lib/workspaces/context";
-import { canManageWorkspaceFinance } from "@/lib/workspaces/types";
+import { withWorkspaceSchemaFallback, workspaceSchemaPendingResponse } from "@/lib/workspaces/context";
+import {
+  assertRevenueFinanceRole,
+  requestedRevenueWorkspaceId,
+  resolveRevenueWorkspaceMembership,
+} from "@/lib/revenue/revenue-center";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: Request) {
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ ok: false, message: "ابتدا وارد حساب شو." }, { status: 401 });
-  return withWorkspaceSchemaFallback("me:revenue-promotions", () => listPromotions(userId), workspaceSchemaPendingResponse);
+  const workspaceId = requestedRevenueWorkspaceId(request);
+  return withWorkspaceSchemaFallback("me:revenue-promotions", () => listPromotions(userId, workspaceId), workspaceSchemaPendingResponse);
 }
 
-async function listPromotions(userId: string) {
-  const membership = await getActiveWorkspaceForUser(userId);
+async function listPromotions(userId: string, requestedWorkspaceId: string | null) {
+  const membership = await resolveRevenueWorkspaceMembership(userId, requestedWorkspaceId);
+  assertRevenueFinanceRole(membership.role);
   const [packages, products, orders] = await Promise.all([
     prisma.promotionPackage.findMany({ orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] }),
     prisma.product.findMany({
@@ -41,7 +47,8 @@ async function listPromotions(userId: string) {
   ]);
   return NextResponse.json({
     ok: true,
-    canPurchase: canManageWorkspaceFinance(membership.role),
+    workspaceId: membership.workspace.id,
+    canPurchase: true,
     pricingConfigured: packages.some((item) => item.active && item.price > 0),
     packages,
     products,
@@ -54,19 +61,30 @@ export async function POST(request: Request) {
   if (!userId) return NextResponse.json({ ok: false, message: "ابتدا وارد حساب شو." }, { status: 401 });
   const limited = await authenticatedWriteRateLimit("promotion-order", userId, { limit: 20, windowSeconds: 60 * 60 });
   if (limited) return limited;
+  const requestedWorkspaceId = requestedRevenueWorkspaceId(request);
   const body = await request.json().catch(() => ({})) as { productId?: string; packageKey?: string };
   const packageKey = String(body.packageKey ?? "").trim().toLowerCase();
   const productId = String(body.productId ?? "").trim();
   return withWorkspaceSchemaFallback(
     "me:revenue-promotions",
-    () => createPromotionOrder({ userId, packageKey, productId }),
+    () => createPromotionOrder({ userId, requestedWorkspaceId, packageKey, productId }),
     workspaceSchemaPendingResponse,
   );
 }
 
-async function createPromotionOrder({ userId, packageKey, productId }: { userId: string; packageKey: string; productId: string }) {
-  const membership = await getActiveWorkspaceForUser(userId);
-  if (!canManageWorkspaceFinance(membership.role)) return NextResponse.json({ ok: false, message: "در این حساب دسترسی مالی نداری." }, { status: 403 });
+async function createPromotionOrder({
+  userId,
+  requestedWorkspaceId,
+  packageKey,
+  productId,
+}: {
+  userId: string;
+  requestedWorkspaceId: string | null;
+  packageKey: string;
+  productId: string;
+}) {
+  const membership = await resolveRevenueWorkspaceMembership(userId, requestedWorkspaceId);
+  assertRevenueFinanceRole(membership.role);
 
   const [promotionPackage, product] = await Promise.all([
     prisma.promotionPackage.findUnique({ where: { key: packageKey } }),
@@ -92,6 +110,6 @@ async function createPromotionOrder({ userId, packageKey, productId }: { userId:
       currency: promotionPackage.currency,
     },
   });
-  const checkoutHref = `/payment/gateway?purpose=promotion_purchase&promotion=${encodeURIComponent(order.id)}`;
+  const checkoutHref = `/payment/gateway?purpose=promotion_purchase&promotion=${encodeURIComponent(order.id)}&workspace=${encodeURIComponent(membership.workspace.id)}`;
   return NextResponse.json({ ok: true, orderId: order.id, checkoutHref }, { status: 201 });
 }

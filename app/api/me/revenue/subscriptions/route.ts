@@ -2,97 +2,186 @@ import { NextResponse } from "next/server";
 import { SubscriptionStatus } from "@prisma/client";
 import { getSessionUserId } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
-import { getActiveWorkspaceForUser, withWorkspaceSchemaFallback, workspaceSchemaPendingResponse } from "@/lib/workspaces/context";
-import { canManageWorkspaceFinance } from "@/lib/workspaces/types";
-import { getRawagRevenueConfig, RAWAG_FREE_PLAN_KEY, RAWAG_PLAN_DISPLAY_NAMES, RAWAG_PLUS_PLAN_KEY } from "@/lib/revenue/plus-contract";
+import { withWorkspaceSchemaFallback, workspaceSchemaPendingResponse } from "@/lib/workspaces/context";
+import {
+  assertRevenueFinanceRole,
+  requestedRevenueWorkspaceId,
+  resolveRevenueWorkspaceMembership,
+} from "@/lib/revenue/revenue-center";
+import {
+  getRawagRevenueConfig,
+  RAWAG_PLAN_DISPLAY_NAMES,
+  RAWAG_PLUS_PLAN_KEY,
+} from "@/lib/revenue/plus-contract";
+import { isGiftReviewStatus } from "@/lib/revenue/operations";
+import { WorkspaceError } from "@/lib/workspaces/errors";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
-  const userId = await getSessionUserId();
-  if (!userId) return NextResponse.json({ ok: false, message: "ابتدا وارد حساب شو." }, { status: 401 });
-  return withWorkspaceSchemaFallback("me:revenue-subscriptions", () => listSubscriptions(userId), workspaceSchemaPendingResponse);
+function privateJson(body: unknown, status = 200) {
+  return NextResponse.json(body, {
+    status,
+    headers: { "Cache-Control": "private, no-store, max-age=0, must-revalidate" },
+  });
 }
 
-async function listSubscriptions(userId: string) {
-  const membership = await getActiveWorkspaceForUser(userId);
+function errorResponse(error: unknown) {
+  if (error instanceof WorkspaceError) {
+    return privateJson({ ok: false, code: error.code, message: error.message }, error.httpStatus);
+  }
+  throw error;
+}
+
+export async function GET(request: Request) {
+  const userId = await getSessionUserId();
+  if (!userId) return privateJson({ ok: false, message: "ابتدا وارد حساب شو." }, 401);
+  const workspaceId = requestedRevenueWorkspaceId(request);
+  try {
+    return await withWorkspaceSchemaFallback(
+      "me:revenue-subscriptions",
+      () => listSubscriptions(userId, workspaceId),
+      workspaceSchemaPendingResponse,
+    );
+  } catch (error) {
+    return errorResponse(error);
+  }
+}
+
+async function listSubscriptions(userId: string, requestedWorkspaceId: string | null) {
+  const membership = await resolveRevenueWorkspaceMembership(userId, requestedWorkspaceId);
+  assertRevenueFinanceRole(membership.role);
+  const workspaceId = membership.workspace.id;
   const now = new Date();
-  const canViewBillingHistory = canManageWorkspaceFinance(membership.role);
-  const [plans, current, upcoming, billingHistory] = await Promise.all([
-    prisma.plan.findMany({
-      where: { key: { in: [RAWAG_FREE_PLAN_KEY, RAWAG_PLUS_PLAN_KEY] } },
-      orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
-    }),
-    prisma.subscription.findFirst({
-      where: {
-        workspaceId: membership.workspace.id,
-        status: { in: [SubscriptionStatus.active, SubscriptionStatus.trialing] },
-        currentPeriodStart: { lte: now },
-        currentPeriodEnd: { gt: now },
-      },
-      include: { plan: true },
-      orderBy: [{ currentPeriodEnd: "desc" }, { createdAt: "desc" }],
-    }),
-    prisma.subscription.findFirst({
-      where: {
-        workspaceId: membership.workspace.id,
-        status: { in: [SubscriptionStatus.active, SubscriptionStatus.trialing] },
-        currentPeriodStart: { gt: now },
-      },
-      include: { plan: true },
-      orderBy: [{ currentPeriodStart: "asc" }, { createdAt: "asc" }],
-    }),
-    canViewBillingHistory
-      ? prisma.subscriptionPayment.findMany({
-          where: { subscription: { workspaceId: membership.workspace.id } },
-          include: {
-            payment: {
-              select: {
-                orderCode: true,
-                amount: true,
-                status: true,
-                gatewayRef: true,
-                createdAt: true,
-              },
-            },
-            subscription: {
-              select: {
-                id: true,
-                accessSource: true,
-                plan: { select: { key: true, name: true } },
-              },
+
+  const [current, upcoming, lastEnded, billingHistory, unresolvedGiftGrants, plusPlan] =
+    await Promise.all([
+      prisma.subscription.findFirst({
+        where: {
+          workspaceId,
+          status: { in: [SubscriptionStatus.active, SubscriptionStatus.trialing] },
+          currentPeriodStart: { lte: now },
+          currentPeriodEnd: { gt: now },
+        },
+        include: { plan: { select: { key: true, name: true } } },
+        orderBy: [{ currentPeriodEnd: "desc" }, { createdAt: "desc" }],
+      }),
+      prisma.subscription.findFirst({
+        where: {
+          workspaceId,
+          status: { in: [SubscriptionStatus.active, SubscriptionStatus.trialing] },
+          currentPeriodStart: { gt: now },
+        },
+        include: { plan: { select: { key: true, name: true } } },
+        orderBy: [{ currentPeriodStart: "asc" }, { createdAt: "asc" }],
+      }),
+      prisma.subscription.findFirst({
+        where: {
+          workspaceId,
+          currentPeriodEnd: { lte: now },
+        },
+        include: { plan: { select: { key: true, name: true } } },
+        orderBy: [{ currentPeriodEnd: "desc" }, { createdAt: "desc" }],
+      }),
+      prisma.subscriptionPayment.findMany({
+        where: { subscription: { workspaceId } },
+        include: {
+          payment: {
+            select: {
+              orderCode: true,
+              amount: true,
+              status: true,
+              gatewayRef: true,
+              createdAt: true,
             },
           },
-          orderBy: { createdAt: "desc" },
-          take: 12,
-        })
-      : Promise.resolve([]),
-  ]);
+          subscription: {
+            select: {
+              id: true,
+              accessSource: true,
+              plan: { select: { key: true, name: true } },
+            },
+          },
+        },
+        orderBy: { createdAt: "desc" },
+        take: 12,
+      }),
+      prisma.plusGiftGrant.findMany({
+        where: { workspaceId, status: { in: ["needs_review", "merged_duplicate"] } },
+        select: {
+          id: true,
+          status: true,
+          adminReason: true,
+          eligibleAt: true,
+          startsAt: true,
+          endsAt: true,
+        },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        take: 5,
+      }),
+      prisma.plan.findUnique({
+        where: { key: RAWAG_PLUS_PLAN_KEY },
+        select: {
+          active: true,
+          monthlyPrice: true,
+          currency: true,
+        },
+      }),
+    ]);
+
   const config = getRawagRevenueConfig();
-  const publicPlans = plans.map((plan) => ({
-    ...plan,
-    name: plan.key === RAWAG_PLUS_PLAN_KEY ? RAWAG_PLAN_DISPLAY_NAMES.pro : RAWAG_PLAN_DISPLAY_NAMES.free,
-  }));
-  const normalizeSubscription = <T extends { plan: { key: string; name: string } } | null>(subscription: T) => {
-    if (!subscription) return subscription;
+  const pricingConfigured = Boolean(plusPlan?.active && (plusPlan?.monthlyPrice ?? 0) > 0);
+  const saleReady = Boolean(config.plusSalesEnabled && pricingConfigured);
+
+  const normalizeSubscription = (
+    subscription:
+      | (NonNullable<typeof current>)
+      | (NonNullable<typeof upcoming>)
+      | (NonNullable<typeof lastEnded>)
+      | null,
+  ) => {
+    if (!subscription) return null;
     return {
-      ...subscription,
+      id: subscription.id,
+      status: subscription.status,
+      accessSource: subscription.accessSource,
+      billingCycle: subscription.billingCycle,
+      currentPeriodStart: subscription.currentPeriodStart.toISOString(),
+      currentPeriodEnd: subscription.currentPeriodEnd.toISOString(),
+      cancelAtPeriodEnd: subscription.cancelAtPeriodEnd,
       plan: {
-        ...subscription.plan,
-        name: subscription.plan.key === RAWAG_PLUS_PLAN_KEY ? RAWAG_PLAN_DISPLAY_NAMES.pro : subscription.plan.name,
+        key: subscription.plan.key,
+        name: subscription.plan.key === RAWAG_PLUS_PLAN_KEY
+          ? RAWAG_PLAN_DISPLAY_NAMES.pro
+          : subscription.plan.name,
       },
     };
   };
-  const plusPlan = plans.find((plan) => plan.key === RAWAG_PLUS_PLAN_KEY);
-  return NextResponse.json({
+
+  return privateJson({
     ok: true,
-    canPurchase: canViewBillingHistory,
-    canViewBillingHistory,
-    pricingConfigured: Boolean(config.plusSalesEnabled && plusPlan?.active && (plusPlan.monthlyPrice ?? 0) > 0),
-    salesEnabled: config.plusSalesEnabled,
-    plans: publicPlans,
+    workspaceId,
+    role: membership.role,
     current: normalizeSubscription(current),
     upcoming: normalizeSubscription(upcoming),
+    lastEnded: normalizeSubscription(lastEnded),
+    giftReview: unresolvedGiftGrants
+      .filter((grant) => isGiftReviewStatus(grant.status))
+      .map((grant) => ({
+        id: grant.id,
+        status: grant.status,
+        reason: grant.adminReason,
+        eligibleAt: grant.eligibleAt.toISOString(),
+        startsAt: grant.startsAt.toISOString(),
+        endsAt: grant.endsAt.toISOString(),
+      })),
+    sale: {
+      enabled: config.plusSalesEnabled,
+      pricingConfigured,
+      ready: saleReady,
+      monthlyPrice: pricingConfigured ? plusPlan!.monthlyPrice : null,
+      currency: plusPlan?.currency ?? "IRT",
+      billingCycle: "monthly",
+    },
     billingHistory: billingHistory.map((row) => ({
       id: row.id,
       periodStart: row.periodStart.toISOString(),
@@ -101,7 +190,7 @@ async function listSubscriptions(userId: string) {
         id: row.subscription.id,
         accessSource: row.subscription.accessSource,
         plan: {
-          ...row.subscription.plan,
+          key: row.subscription.plan.key,
           name: row.subscription.plan.key === RAWAG_PLUS_PLAN_KEY
             ? RAWAG_PLAN_DISPLAY_NAMES.pro
             : row.subscription.plan.name,
@@ -115,40 +204,51 @@ async function listSubscriptions(userId: string) {
   });
 }
 
-
 export async function PATCH(request: Request) {
   const userId = await getSessionUserId();
-  if (!userId) return NextResponse.json({ ok: false, message: "ابتدا وارد حساب شو." }, { status: 401 });
+  if (!userId) return privateJson({ ok: false, message: "ابتدا وارد حساب شو." }, 401);
   const body = await request.json().catch(() => ({})) as { action?: string };
   const action = String(body.action ?? "").trim();
   if (action !== "cancel" && action !== "resume") {
-    return NextResponse.json({ ok: false, message: "عملیات اشتراک معتبر نیست." }, { status: 400 });
+    return privateJson({ ok: false, message: "عملیات اشتراک معتبر نیست." }, 400);
   }
-  return withWorkspaceSchemaFallback(
-    "me:revenue-subscriptions",
-    () => updateSubscriptionRenewal({ userId, action }),
-    workspaceSchemaPendingResponse,
-  );
+
+  const workspaceId = requestedRevenueWorkspaceId(request);
+  try {
+    return await withWorkspaceSchemaFallback(
+      "me:revenue-subscriptions",
+      () => updateSubscriptionRenewal({ userId, requestedWorkspaceId: workspaceId, action }),
+      workspaceSchemaPendingResponse,
+    );
+  } catch (error) {
+    return errorResponse(error);
+  }
 }
 
-async function updateSubscriptionRenewal({ userId, action }: { userId: string; action: "cancel" | "resume" }) {
-  const membership = await getActiveWorkspaceForUser(userId);
-  if (!canManageWorkspaceFinance(membership.role)) {
-    return NextResponse.json({ ok: false, message: "در این حساب دسترسی مالی نداری." }, { status: 403 });
-  }
+async function updateSubscriptionRenewal(input: {
+  userId: string;
+  requestedWorkspaceId: string | null;
+  action: "cancel" | "resume";
+}) {
+  const membership = await resolveRevenueWorkspaceMembership(input.userId, input.requestedWorkspaceId);
+  assertRevenueFinanceRole(membership.role);
+  const workspaceId = membership.workspace.id;
+  const now = new Date();
   const current = await prisma.subscription.findFirst({
     where: {
-      workspaceId: membership.workspace.id,
+      workspaceId,
       status: { in: [SubscriptionStatus.active, SubscriptionStatus.trialing] },
-      currentPeriodStart: { lte: new Date() },
-      currentPeriodEnd: { gt: new Date() },
+      currentPeriodStart: { lte: now },
+      currentPeriodEnd: { gt: now },
     },
     include: { plan: { select: { key: true, name: true } } },
     orderBy: { currentPeriodEnd: "desc" },
   });
-  if (!current) return NextResponse.json({ ok: false, message: "اشتراک فعالی برای این حساب وجود ندارد." }, { status: 404 });
+  if (!current) return privateJson({ ok: false, message: "اشتراک فعالی برای این هویت وجود ندارد." }, 404);
 
-  const cancelAtPeriodEnd = action === "cancel";
+  // Rawag Plus does not promise automatic renewal. cancelAtPeriodEnd is kept as
+  // existing provider state only; this endpoint never creates a renewal.
+  const cancelAtPeriodEnd = input.action === "cancel";
   const updated = await prisma.$transaction(async (tx) => {
     const subscription = await tx.subscription.update({
       where: { id: current.id },
@@ -157,16 +257,19 @@ async function updateSubscriptionRenewal({ userId, action }: { userId: string; a
     });
     await tx.analyticsEvent.create({
       data: {
-        workspaceId: membership.workspace.id,
-        actorUserId: userId,
+        workspaceId,
+        actorUserId: input.userId,
         eventType: cancelAtPeriodEnd ? "SUBSCRIPTION_CANCEL_SCHEDULED" : "SUBSCRIPTION_CANCEL_REVOKED",
         entityType: "subscription",
         entityId: current.id,
         source: "revenue_center",
-        metadata: { planKey: current.plan.key, currentPeriodEnd: current.currentPeriodEnd.toISOString() },
+        metadata: {
+          planKey: current.plan.key,
+          currentPeriodEnd: current.currentPeriodEnd.toISOString(),
+        },
       },
     });
     return subscription;
   });
-  return NextResponse.json({ ok: true, current: updated });
+  return privateJson({ ok: true, workspaceId, current: updated });
 }
