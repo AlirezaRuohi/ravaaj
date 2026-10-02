@@ -22,7 +22,6 @@ export default async function MePage({ searchParams }: MePageProps) {
       <MeDashboardClient
         initialView={initialView}
         initialSourceNeedSlug={initialSourceNeedSlug}
-        embedded
       />
     </>
   );
