@@ -182,6 +182,8 @@ export const kindLabel: Record<ProductKind, string> = {
   website: "وب‌سایت / سرویس",
   app: "اپلیکیشن",
   physical: "محصول فیزیکی",
+  hardware: "سخت‌افزار",
+  service: "خدمات",
   saas: "SaaS",
   ai: "ابزار هوش مصنوعی",
   plugin: "افزونه / پلاگین",
