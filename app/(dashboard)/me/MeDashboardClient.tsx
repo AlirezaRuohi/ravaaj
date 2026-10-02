@@ -580,10 +580,12 @@ export default function RavajDashboardTabletHeadersFixedPage({
   // Shared shell navigation, direct links and browser back/forward all change
   // search params without requiring this client component to remount.
   useEffect(() => {
-    const params = new URLSearchParams(dashboardQuery);
-    const view = params.get("view");
-    setActiveView(isDashboardView(view) ? view : "for-me");
-    setSourceNeedSlug(params.get("need")?.trim() ?? "");
+    return scheduleEffectTask(() => {
+      const params = new URLSearchParams(dashboardQuery);
+      const view = params.get("view");
+      setActiveView(isDashboardView(view) ? view : "for-me");
+      setSourceNeedSlug(params.get("need")?.trim() ?? "");
+    });
   }, [dashboardQuery]);
 
   // بَجِ اعلانِ منوهای سایدبار (مثلاً پاسخ‌های خوانده‌نشده روی «گفت‌وگوهای من»).
@@ -4569,13 +4571,6 @@ function NeedsDashboardPanel() {
   useEffect(() => {
     const requestId = ++loadRequestId.current;
     let active = true;
-
-    setNeeds([]);
-    setSelectedNeed(null);
-    setEditing(null);
-    setConfirmDel(null);
-    setRemoving(null);
-    setLoading(true);
 
     requestDashboardNeeds(workspaceId)
       .then((payload) => {

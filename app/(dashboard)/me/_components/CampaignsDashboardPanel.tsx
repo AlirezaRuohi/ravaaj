@@ -575,10 +575,6 @@ function CampaignsDashboardPanel() {
 
   useEffect(() => {
     let active = true;
-    setCampaigns([]);
-    setConfirmDel(null);
-    setRemoving(null);
-    setLoading(true);
     const query = workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : "";
     fetch("/api/me/campaigns" + query, { credentials: "include", cache: "no-store" })
       .then(async (r) => {
