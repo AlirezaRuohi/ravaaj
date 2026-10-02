@@ -577,8 +577,22 @@ export default function RavajDashboardTabletHeadersFixedPage({
   const [sourceNeedSlug, setSourceNeedSlug] = useState(() => initialSourceNeedSlug?.trim() ?? "");
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
 
-  // Shared shell navigation, direct links and browser back/forward all change
-  // search params without requiring this client component to remount.
+  // Shared shell navigation can update search params without remounting this
+  // client, while browser Back/Forward still needs the explicit history event.
+  useEffect(() => {
+    const syncFromUrl = () => {
+      const params = new URLSearchParams(window.location.search);
+      const view = params.get("view");
+      setActiveView(isDashboardView(view) ? view : "for-me");
+      setSourceNeedSlug(params.get("need")?.trim() ?? "");
+    };
+
+    window.addEventListener("popstate", syncFromUrl);
+    return () => {
+      window.removeEventListener("popstate", syncFromUrl);
+    };
+  }, []);
+
   useEffect(() => {
     return scheduleEffectTask(() => {
       const params = new URLSearchParams(dashboardQuery);
@@ -4511,7 +4525,10 @@ function needEditValuesSignature(values: NeedEditValues) {
 
 type MyNeedsResponse = { needs?: MyNeed[]; degraded?: boolean; workspaceId?: string | null };
 
-function requestDashboardNeeds(workspaceId: string) {
+function requestDashboardNeeds() {
+  const workspaceId = typeof window === "undefined"
+    ? ""
+    : new URLSearchParams(window.location.search).get("workspace")?.trim() || "";
   const query = workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : "";
   return fetchDashboardJson<MyNeedsResponse>(
     "/api/me/needs" + query,
@@ -4550,7 +4567,7 @@ function NeedsDashboardPanel() {
     setLoadError("");
 
     try {
-      const payload = await requestDashboardNeeds(workspaceId);
+      const payload = await requestDashboardNeeds();
       if (loadRequestId.current !== requestId) return;
       if (workspaceId && payload.workspaceId !== workspaceId) {
         throw new Error("پاسخ نیازها با هویت انتخاب‌شده هم‌خوان نیست.");
@@ -4574,7 +4591,7 @@ function NeedsDashboardPanel() {
     const requestId = ++loadRequestId.current;
     let active = true;
 
-    requestDashboardNeeds(workspaceId)
+    requestDashboardNeeds()
       .then((payload) => {
         if (!active || loadRequestId.current !== requestId) return;
         if (workspaceId && payload.workspaceId !== workspaceId) {
