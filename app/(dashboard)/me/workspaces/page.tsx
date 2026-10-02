@@ -8,6 +8,7 @@ import { canManageWorkspaceMembers } from "@/lib/workspaces/types";
 import PublicTeamManager from "@/components/workspaces/PublicTeamManager";
 import WorkspaceIdentityEditor from "@/components/identity/WorkspaceIdentityEditor";
 import IndependentIdentityCreator from "@/components/identity/IndependentIdentityCreator";
+import OwnershipTransferPanel from "@/components/identity/OwnershipTransferPanel";
 import PublicProfileEditorClient from "../public-profile/PublicProfileEditorClient";
 
 export const metadata = { title: "هویت و همکاری | رواج" };
@@ -59,7 +60,21 @@ export default async function WorkspaceManagementPage({ searchParams }: Props) {
 
       {!degraded && !workspaces.length ? <div className="mt-5 rounded-[28px] border border-dashed border-violet-200 bg-white p-8 text-center text-sm font-bold text-slate-500">هنوز هویت قابل مدیریتی پیدا نشد.</div> : null}
 
-      {workspaces.length ? (
+      {workspaces.length === 1 && selected ? (
+        <section className="mt-5 rounded-[24px] border border-violet-200 bg-violet-50/60 p-4">
+          <div className="flex items-center gap-3">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-white text-violet-700 ring-1 ring-violet-100">
+              {selected.type === "personal" ? <UserRound className="h-5 w-5" /> : <BriefcaseBusiness className="h-5 w-5" />}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[10px] font-black text-violet-600">هویت فعلی</span>
+              <strong className="mt-1 block truncate text-sm font-black text-slate-900">{selected.displayName}</strong>
+              <small className="mt-1 block text-[11px] font-bold text-slate-400">{selected.type === "personal" ? "هویت شخصی" : "هویت مستقل"} · {selected.role}</small>
+            </span>
+            <a href="#identity-editor" className="rounded-xl border border-violet-100 bg-white px-3 py-2 text-[10px] font-black text-violet-700 no-underline">ویرایش هویت</a>
+          </div>
+        </section>
+      ) : workspaces.length > 1 ? (
         <section className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {workspaces.map((workspace) => {
             const Icon = workspace.type === "personal" ? UserRound : BriefcaseBusiness;
@@ -79,11 +94,14 @@ export default async function WorkspaceManagementPage({ searchParams }: Props) {
 
       {view === "identity" && selected ? (
         <>
-          {selected.type === "personal" ? (
-            <div className="mt-5"><PublicProfileEditorClient embedded /></div>
-          ) : (
-            <WorkspaceIdentityEditor workspaceId={selected.id} canEdit={canManageWorkspaceMembers(selected.role)} />
-          )}
+          <div id="identity-editor">
+            {selected.type === "personal" ? (
+              <div className="mt-5"><PublicProfileEditorClient embedded /></div>
+            ) : (
+              <WorkspaceIdentityEditor workspaceId={selected.id} canEdit={canManageWorkspaceMembers(selected.role)} />
+            )}
+          </div>
+          <OwnershipTransferPanel sourceWorkspaceId={selected.id} canTransfer={canManageWorkspaceMembers(selected.role)} />
           <div className="mt-5 rounded-[24px] border border-violet-100 bg-white p-4 text-xs font-bold leading-6 text-slate-500">
             همکاری اختیاری است. اگر این هویت به همکار نیاز دارد، از تب <Link href={`/me/workspaces?view=members&workspace=${encodeURIComponent(selected.id)}`} className="font-black text-violet-700 underline">همکاران و دسترسی‌ها</Link> استفاده کن؛ در غیر این صورت همین هویت بدون تیم هم کامل است.
           </div>

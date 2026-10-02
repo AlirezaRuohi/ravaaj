@@ -13,11 +13,13 @@ function response(data: unknown, status = 200) {
   });
 }
 
-export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const userId = await getSessionUserId();
   if (!userId) return response({ message: "ابتدا وارد رواج شو." }, 401);
 
   const { id } = await params;
+  const requestedLimit = Number(new URL(request.url).searchParams.get("limit") ?? 5);
+  const limit = Number.isInteger(requestedLimit) ? Math.max(1, Math.min(50, requestedLimit)) : 5;
   const membership = await getWorkspaceMembership(userId, id);
   if (!membership || membership.status !== "active" || membership.workspace.status !== "active") {
     return response({ message: "دسترسی به این هویت را نداری." }, 403);
@@ -50,22 +52,22 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
     prisma.product.findMany({
       where: productWhere,
       orderBy: { createdAt: "desc" },
-      take: 5,
-      select: { slug: true, title: true, status: true },
+      take: limit,
+      select: { id: true, slug: true, title: true, status: true },
     }),
     prisma.need.count({ where: needWhere }),
     prisma.need.findMany({
       where: needWhere,
       orderBy: { createdAt: "desc" },
-      take: 5,
-      select: { slug: true, title: true, status: true },
+      take: limit,
+      select: { id: true, slug: true, title: true, status: true },
     }),
     prisma.campaign.count({ where: campaignWhere }),
     prisma.campaign.findMany({
       where: campaignWhere,
       orderBy: { createdAt: "desc" },
-      take: 5,
-      select: { slug: true, title: true, status: true },
+      take: limit,
+      select: { id: true, slug: true, title: true, status: true },
     }),
   ]);
 
