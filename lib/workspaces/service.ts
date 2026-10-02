@@ -6,6 +6,7 @@ import { normalizeIranPhone } from "@/lib/auth/phone";
 import { canManageWorkspaceContent, canManageWorkspaceFinance, canManageWorkspaceMembers, type WorkspaceSummary } from "@/lib/workspaces/types";
 import { assertCanReserveWorkspaceMember, WorkspaceQuotaExceededError } from "@/lib/revenue/quotas";
 import { isDatabaseSchemaDriftError } from "@/lib/db/schema-compat";
+import { acquireTransactionAdvisoryLock } from "@/lib/db/advisory-lock";
 
 const ORGANIZATION_TYPES = new Set<OrganizationType>([
   OrganizationType.startup,
@@ -166,7 +167,7 @@ export async function createOrganizationWorkspace(input: {
   const user = await db.user.findUnique({ where: { id: input.userId }, select: { id: true } });
   if (!user) throw new WorkspaceError("USER_NOT_FOUND", "حساب کاربری پیدا نشد. دوباره وارد رواج شو.", 401);
   const slug = await uniqueWorkspaceSlug(input.slug ?? "", displayName.replace(/\s+/g, "-"), db);
-  await db.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`rawag-workspace-slug:${slug}`}))`;
+  await acquireTransactionAdvisoryLock(db, `rawag-workspace-slug:${slug}`);
   if (await workspaceSlugTaken(slug, db)) {
     throw new WorkspaceError("WORKSPACE_SLUG_CONFLICT", "این شناسه عمومی قبلاً استفاده شده است.", 409);
   }
@@ -217,7 +218,7 @@ export async function renameWorkspaceSlug(input: {
   }
 
   return prisma.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`rawag-workspace-slug:${normalized}`}))`;
+    await acquireTransactionAdvisoryLock(tx, `rawag-workspace-slug:${normalized}`);
     const current = await tx.workspace.findUnique({
       where: { id: input.workspaceId },
       select: { id: true, slug: true, status: true },
@@ -387,7 +388,7 @@ export async function inviteWorkspaceMember(input: {
 
   try {
     const invite = await prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`rawag-workspace-members:${input.workspaceId}`}))`;
+      await acquireTransactionAdvisoryLock(tx, `rawag-workspace-members:${input.workspaceId}`);
 
       await tx.workspaceInvite.updateMany({
         where: {

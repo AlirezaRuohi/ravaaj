@@ -1,5 +1,6 @@
 import { Prisma, ReviewStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
+import { acquireTransactionAdvisoryLock } from "@/lib/db/advisory-lock";
 import { getActiveWorkspaceForUser } from "@/lib/workspaces/context";
 import { userCanManageOwnedEntity } from "@/lib/workspaces/service";
 import { getWorkspaceEntitlementState } from "@/lib/revenue/entitlements";
@@ -292,7 +293,7 @@ export async function createGrowthTool(input: { userId: string; slug: string; to
   const { product, workspaceId } = await resolveManagedProduct(input.userId, input.slug);
   try {
     return await prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`rawag-growth:${workspaceId}:${input.tool}:${product.id}`}))`;
+      await acquireTransactionAdvisoryLock(tx, `rawag-growth:${workspaceId}:${input.tool}:${product.id}`);
       if (input.tool === "feedback") {
         const status = mutableStatus(input.body.status);
         if (status === "active") await assertCanActivate(tx, { tool: "feedback", workspaceId, productId: product.id });
@@ -352,7 +353,7 @@ export async function updateGrowthTool(input: { userId: string; slug: string; to
   const { product, workspaceId } = await resolveManagedProduct(input.userId, input.slug);
   try {
     return await prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`rawag-growth:${workspaceId}:${input.tool}:${product.id}`}))`;
+      await acquireTransactionAdvisoryLock(tx, `rawag-growth:${workspaceId}:${input.tool}:${product.id}`);
       if (input.tool === "feedback") {
         const current = await tx.growthFeedbackForm.findFirst({ where: { id: input.id, productId: product.id, workspaceId, status: { not: "archived" } } });
         if (!current) throw new GrowthToolError("NOT_FOUND", "فرم پیدا نشد.", 404);
@@ -423,7 +424,7 @@ export async function archiveGrowthTool(input: { userId: string; slug: string; t
   const { product, workspaceId } = await resolveManagedProduct(input.userId, input.slug);
   try {
     return await prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`rawag-growth:${workspaceId}:${input.tool}:${product.id}`}))`;
+      await acquireTransactionAdvisoryLock(tx, `rawag-growth:${workspaceId}:${input.tool}:${product.id}`);
       const where = { id: input.id, productId: product.id, workspaceId };
       const result = input.tool === "feedback"
         ? await tx.growthFeedbackForm.updateMany({ where, data: { status: "archived" } })

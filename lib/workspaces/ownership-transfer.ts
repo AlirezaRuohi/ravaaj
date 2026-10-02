@@ -1,5 +1,6 @@
 import { Prisma, WorkspaceMemberRole, WorkspaceType } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
+import { acquireTransactionAdvisoryLock } from "@/lib/db/advisory-lock";
 import {
   getEffectiveWorkspaceLimitsInTransaction,
   getWorkspaceStorageUsageInTransaction,
@@ -185,7 +186,7 @@ async function lockTransferResources(
   }
 
   for (const key of [...keys].sort()) {
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${key}))`;
+    await acquireTransactionAdvisoryLock(tx, key);
   }
 }
 
@@ -306,7 +307,7 @@ export async function transferContentOwnership(input: {
       membershipForTransfer(tx, input.actorUserId, targetWorkspaceId),
     ]);
 
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`rawag-ownership:${input.entityType}:${slug}`}))`;
+    await acquireTransactionAdvisoryLock(tx, `rawag-ownership:${input.entityType}:${slug}`);
     const entity = await locateEntity(tx, input.entityType, slug);
     if (!entity) {
       throw new WorkspaceError("OWNERSHIP_ENTITY_NOT_FOUND", "محتوای انتخاب‌شده پیدا نشد.", 404);
