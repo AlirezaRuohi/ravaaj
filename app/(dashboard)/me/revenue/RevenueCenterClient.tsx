@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -309,7 +309,10 @@ export default function RevenueCenterClient() {
   const [actionMessage, setActionMessage] = useState("");
   const [productId, setProductId] = useState("");
   const [packageKey, setPackageKey] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
   const loadIdRef = useRef(0);
+
+  const retryAll = () => setReloadKey((value) => value + 1);
 
   const selectView = (next: View) => {
     const params = new URLSearchParams(searchQuery);
@@ -318,99 +321,93 @@ export default function RevenueCenterClient() {
     router.push(`/me/revenue?${params.toString()}`);
   };
 
-  const load = useCallback(async () => {
+  useEffect(() => {
     const loadId = ++loadIdRef.current;
     const controller = new AbortController();
+    const cancel = scheduleEffectTask(async () => {
+      setOverview(null);
+      setPromotions(null);
+      setSubscriptions(null);
+      setInsights(null);
+      setEntitlements(null);
+      setErrors(initialErrors);
+      setLoading(initialLoading);
+      setActionMessage("");
+      setProductId("");
+      setPackageKey("");
 
-    setOverview(null);
-    setPromotions(null);
-    setSubscriptions(null);
-    setInsights(null);
-    setEntitlements(null);
-    setErrors(initialErrors);
-    setLoading(initialLoading);
-    setActionMessage("");
-    setProductId("");
-    setPackageKey("");
-
-    const endpoints: Array<{
-      key: SectionKey;
-      url: string;
-      apply: (value: unknown) => void;
-    }> = [
-      {
-        key: "overview",
-        url: apiHref("/api/me/revenue/overview", workspaceId),
-        apply: (value) => setOverview(value as OverviewResponse),
-      },
-      {
-        key: "promotions",
-        url: apiHref("/api/me/revenue/promotions", workspaceId),
-        apply: (value) => {
-          const next = value as PromotionsResponse;
-          setPromotions(next);
-          setProductId(next.products[0]?.id || "");
-          setPackageKey(
-            next.packages.find((item) => item.active && item.price > 0)?.key
-              || next.packages[0]?.key
-              || "",
-          );
+      const endpoints: Array<{
+        key: SectionKey;
+        url: string;
+        apply: (value: unknown) => void;
+      }> = [
+        {
+          key: "overview",
+          url: apiHref("/api/me/revenue/overview", workspaceId),
+          apply: (value) => setOverview(value as OverviewResponse),
         },
-      },
-      {
-        key: "subscriptions",
-        url: apiHref("/api/me/revenue/subscriptions", workspaceId),
-        apply: (value) => setSubscriptions(value as SubscriptionsResponse),
-      },
-      {
-        key: "insights",
-        url: apiHref("/api/me/revenue/insights", workspaceId),
-        apply: (value) => setInsights(value as InsightsResponse),
-      },
-      {
-        key: "entitlements",
-        url: apiHref("/api/me/revenue/entitlements", workspaceId),
-        apply: (value) => setEntitlements(value as EntitlementsResponse),
-      },
-    ];
+        {
+          key: "promotions",
+          url: apiHref("/api/me/revenue/promotions", workspaceId),
+          apply: (value) => {
+            const next = value as PromotionsResponse;
+            setPromotions(next);
+            setProductId(next.products[0]?.id || "");
+            setPackageKey(
+              next.packages.find((item) => item.active && item.price > 0)?.key
+                || next.packages[0]?.key
+                || "",
+            );
+          },
+        },
+        {
+          key: "subscriptions",
+          url: apiHref("/api/me/revenue/subscriptions", workspaceId),
+          apply: (value) => setSubscriptions(value as SubscriptionsResponse),
+        },
+        {
+          key: "insights",
+          url: apiHref("/api/me/revenue/insights", workspaceId),
+          apply: (value) => setInsights(value as InsightsResponse),
+        },
+        {
+          key: "entitlements",
+          url: apiHref("/api/me/revenue/entitlements", workspaceId),
+          apply: (value) => setEntitlements(value as EntitlementsResponse),
+        },
+      ];
 
-    await Promise.all(
-      endpoints.map(async ({ key, url, apply }) => {
-        try {
-          const value = await getJson<unknown>(url, controller.signal);
-          if (controller.signal.aborted || loadIdRef.current !== loadId) return;
-          apply(value);
-          setErrors((current) => ({ ...current, [key]: null }));
-        } catch (error) {
-          if (controller.signal.aborted || loadIdRef.current !== loadId) return;
-          const failure = error instanceof ApiRequestError
-            ? { message: error.message, status: error.status }
-            : { message: error instanceof Error ? error.message : "دریافت اطلاعات ناموفق بود.", status: null };
-          setErrors((current) => ({ ...current, [key]: failure }));
-        } finally {
-          if (!controller.signal.aborted && loadIdRef.current === loadId) {
-            setLoading((current) => ({ ...current, [key]: false }));
+      await Promise.all(
+        endpoints.map(async ({ key, url, apply }) => {
+          try {
+            const value = await getJson<unknown>(url, controller.signal);
+            if (controller.signal.aborted || loadIdRef.current !== loadId) return;
+            apply(value);
+            setErrors((current) => ({ ...current, [key]: null }));
+          } catch (error) {
+            if (controller.signal.aborted || loadIdRef.current !== loadId) return;
+            const failure = error instanceof ApiRequestError
+              ? { message: error.message, status: error.status }
+              : {
+                  message: error instanceof Error ? error.message : "دریافت اطلاعات ناموفق بود.",
+                  status: null,
+                };
+            setErrors((current) => ({ ...current, [key]: failure }));
+          } finally {
+            if (!controller.signal.aborted && loadIdRef.current === loadId) {
+              setLoading((current) => ({ ...current, [key]: false }));
+            }
           }
-        }
-      }),
-    );
-
-    return () => controller.abort();
-  }, [workspaceId]);
-
-  useEffect(() => {
-    let cleanup: void | (() => void);
-    const cancel = scheduleEffectTask(() => {
-      void load().then((value) => {
-        cleanup = value;
-      });
+        }),
+      );
     });
+
     return () => {
       cancel();
-      cleanup?.();
+      controller.abort();
       loadIdRef.current += 1;
     };
-  }, [load]);
+  }, [workspaceId, reloadKey]);
 
   async function createPromotion() {
     if (!productId || !packageKey || actionBusy) return;
@@ -501,7 +498,7 @@ export default function RevenueCenterClient() {
             <SectionErrorCard
               title="پلن این هویت دریافت نشد"
               message={errors.entitlements.message}
-              onRetry={() => void load()}
+              onRetry={retryAll}
             />
           ) : (
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -538,7 +535,7 @@ export default function RevenueCenterClient() {
               <SectionErrorCard
                 title={errors.overview.status === 403 ? "دسترسی مالی محدود است" : "نمای مالی دریافت نشد"}
                 message={financialRoleMessage(errors.overview)}
-                onRetry={() => void load()}
+                onRetry={retryAll}
               />
             ) : metrics ? (
               <>
@@ -569,7 +566,7 @@ export default function RevenueCenterClient() {
               <SectionErrorCard
                 title={errors.promotions.status === 403 ? "دسترسی مالی لازم است" : "Promotion دریافت نشد"}
                 message={financialRoleMessage(errors.promotions)}
-                onRetry={() => void load()}
+                onRetry={retryAll}
               />
             ) : promotions ? (
               <div className="grid gap-5 lg:grid-cols-[1fr_.9fr]">
@@ -658,7 +655,7 @@ export default function RevenueCenterClient() {
               <SectionErrorCard
                 title="امکانات پلن دریافت نشد"
                 message={errors.entitlements.message}
-                onRetry={() => void load()}
+                onRetry={retryAll}
               />
             ) : entitlements ? (
               <>
@@ -744,7 +741,7 @@ export default function RevenueCenterClient() {
               <SectionErrorCard
                 title={errors.subscriptions.status === 403 ? "مدیریت مالی در دسترس نقش فعلی نیست" : "دوره‌های اشتراک دریافت نشد"}
                 message={financialRoleMessage(errors.subscriptions)}
-                onRetry={() => void load()}
+                onRetry={retryAll}
                 hideRetry={errors.subscriptions.status === 403}
               />
             ) : subscriptions ? (
@@ -869,7 +866,7 @@ export default function RevenueCenterClient() {
               <SectionErrorCard
                 title={errors.insights.status === 403 ? "دسترسی مالی لازم است" : "گزارش‌ها دریافت نشد"}
                 message={financialRoleMessage(errors.insights)}
-                onRetry={() => void load()}
+                onRetry={retryAll}
               />
             ) : insights ? (
               <div className="rounded-[28px] border border-violet-100 bg-white p-5">
