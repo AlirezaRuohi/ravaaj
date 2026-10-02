@@ -86,18 +86,21 @@ function writeScrollPosition(top: number) {
 
 export default function SmoothScroll() {
   const pathname = usePathname();
-  const isAdminRoute = pathname === "/admin" || pathname.startsWith("/admin/");
+  const usesNativeDocumentScroll =
+    pathname === "/admin"
+    || pathname.startsWith("/admin/")
+    || pathname === "/me"
+    || pathname.startsWith("/me/");
 
   useEffect(() => {
     const motionPreference = window.matchMedia(REDUCED_MOTION_QUERY);
     const root = document.documentElement;
     const ravajWindow = window as RavajWindow;
 
-    // Admin is an operations workspace with sticky chrome, dense tables and
-    // nested scrollers. Keep its document scrolling fully native: the public
-    // site's synthetic wheel interpolation makes those screens feel delayed
-    // and forces extra main-thread work on every wheel frame.
-    if (isAdminRoute) {
+    // Admin and the account dashboard use sticky chrome, dense cards and nested
+    // scrollers. Keep their document scrolling fully native: the public site's
+    // synthetic wheel interpolation adds main-thread work on every wheel frame.
+    if (usesNativeDocumentScroll) {
       root.classList.remove(ACTIVE_CLASS);
       ravajWindow.__ravajSmoothScrollTo = (top) => {
         window.scrollTo({ top, left: 0, behavior: "auto" });
@@ -338,7 +341,7 @@ export default function SmoothScroll() {
       document.removeEventListener("visibilitychange", onVisibilityChange);
       motionPreference.removeEventListener("change", onMotionPreferenceChange);
     };
-  }, [isAdminRoute]);
+  }, [usesNativeDocumentScroll]);
 
   return null;
 }
