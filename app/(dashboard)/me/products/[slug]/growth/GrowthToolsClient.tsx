@@ -168,7 +168,7 @@ export default function GrowthToolsClient({ initial }: { initial: GrowthToolsMan
   );
 
   return (
-    <main dir="rtl" className="min-h-dvh bg-[#fbf9ff] px-4 py-7 sm:px-6 lg:px-8">
+    <main dir="rtl" className="min-h-dvh bg-[#fbf9ff] px-3 py-5 sm:px-6 sm:py-7 lg:px-8">
       <div className="mx-auto max-w-6xl">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Link
@@ -193,17 +193,17 @@ export default function GrowthToolsClient({ initial }: { initial: GrowthToolsMan
                 بازخورد مستقیم، هشدار عملکرد و پیشنهادهای ویژه را با quota واقعی همین هویت مدیریت کن.
               </p>
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="grid w-full gap-2 sm:w-auto sm:grid-cols-2">
               <Link
                 href={analyticsHref}
-                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-violet-100 bg-white px-4 text-xs font-black text-violet-700 no-underline"
+                className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-violet-100 bg-white px-4 text-xs font-black text-violet-700 no-underline sm:w-auto"
               >
                 <BarChart3 className="h-4 w-4" />
                 تحلیل محصول
               </Link>
               <Link
                 href={editHref}
-                className="inline-flex min-h-11 items-center justify-center rounded-xl bg-violet-50 px-4 text-xs font-black text-violet-700 no-underline"
+                className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-violet-50 px-4 text-xs font-black text-violet-700 no-underline sm:w-auto"
               >
                 ویرایش محصول
               </Link>
@@ -305,14 +305,14 @@ export default function GrowthToolsClient({ initial }: { initial: GrowthToolsMan
                   <option value="outbound_clicks">کلیک خروجی</option>
                   <option value="sessions">نشست</option>
                 </select>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid gap-2 sm:grid-cols-2">
                   <select name="operator" className={fieldClass}>
                     <option value="gte">بیشتر یا مساوی</option>
                     <option value="lte">کمتر یا مساوی</option>
                   </select>
                   <Input name="threshold" type="number" min="0" step="1" placeholder="آستانه" required />
                 </div>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid gap-2 sm:grid-cols-2">
                   <select name="windowDays" defaultValue="7" className={fieldClass}>
                     <option value="1">۱ روز</option>
                     <option value="7">۷ روز</option>
@@ -359,7 +359,7 @@ export default function GrowthToolsClient({ initial }: { initial: GrowthToolsMan
               <fieldset disabled={!initial.gates.offer.canCreateActive || busy.startsWith("POST:offer")} className="space-y-3 disabled:opacity-60">
                 <Input name="title" placeholder="مثلاً ۲۰٪ تخفیف لانچ" required />
                 <Textarea name="description" placeholder="توضیح کوتاه پیشنهاد" />
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid gap-2 sm:grid-cols-2">
                   <Input name="ctaLabel" placeholder="متن دکمه" />
                   <Input name="ctaUrl" type="url" placeholder="https://..." />
                 </div>
@@ -442,7 +442,7 @@ export default function GrowthToolsClient({ initial }: { initial: GrowthToolsMan
 }
 
 const fieldClass =
-  "h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-800 outline-none transition focus:border-violet-400 focus:ring-4 focus:ring-violet-100 disabled:bg-slate-50";
+  "h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-base font-bold text-slate-800 outline-none transition focus:border-violet-400 focus:ring-4 focus:ring-violet-100 disabled:bg-slate-50 sm:text-xs";
 
 function Input(props: InputHTMLAttributes<HTMLInputElement>) {
   return <input {...props} className={fieldClass} />;
@@ -452,7 +452,7 @@ function Textarea(props: TextareaHTMLAttributes<HTMLTextAreaElement>) {
   return (
     <textarea
       {...props}
-      className="min-h-24 w-full rounded-xl border border-slate-200 bg-white p-3 text-xs font-bold text-slate-800 outline-none transition focus:border-violet-400 focus:ring-4 focus:ring-violet-100 disabled:bg-slate-50"
+      className="min-h-24 w-full rounded-xl border border-slate-200 bg-white p-3 text-base font-bold text-slate-800 outline-none transition focus:border-violet-400 focus:ring-4 focus:ring-violet-100 disabled:bg-slate-50 sm:text-xs"
     />
   );
 }
@@ -501,7 +501,7 @@ function ToolCard({
   children: ReactNode;
 }) {
   return (
-    <section className="rounded-[28px] border border-violet-100 bg-white p-5">
+    <section className="rounded-[24px] border border-violet-100 bg-white p-4 sm:rounded-[28px] sm:p-5">
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <span className="grid h-10 w-10 place-items-center rounded-2xl bg-violet-50 text-violet-700">
@@ -612,7 +612,7 @@ function ToggleButtons({
         disabled={activationBlocked}
         title={activationBlocked ? gate.message : undefined}
         onClick={() => void request("PATCH", { tool, id, status: active ? "paused" : "active" })}
-        className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-violet-50 px-2.5 py-1.5 text-[11px] font-black text-violet-700 disabled:cursor-not-allowed disabled:opacity-40"
+        className="inline-flex min-h-11 items-center gap-1 rounded-xl bg-violet-50 px-3 py-2 text-[11px] font-black text-violet-700 disabled:cursor-not-allowed disabled:opacity-40"
       >
         {active ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
         {active ? "توقف" : "فعال‌سازی"}
@@ -620,7 +620,7 @@ function ToggleButtons({
       <button
         type="button"
         onClick={() => void request("DELETE", undefined, `?tool=${tool}&id=${encodeURIComponent(id)}`)}
-        className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-rose-50 px-2.5 py-1.5 text-[11px] font-black text-rose-700"
+        className="inline-flex min-h-11 items-center gap-1 rounded-xl bg-rose-50 px-3 py-2 text-[11px] font-black text-rose-700"
       >
         <Trash2 className="h-3.5 w-3.5" />
         آرشیو

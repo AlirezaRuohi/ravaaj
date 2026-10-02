@@ -473,7 +473,7 @@ export default function RevenueCenterClient() {
           </p>
         </header>
 
-        <div className="mt-5 flex gap-2 overflow-x-auto pb-2">
+        <div className="-mx-1 mt-5 flex gap-2 overflow-x-auto px-1 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {tabs.map(({ id, label, icon: Icon }) => (
             <button
               key={id}
@@ -819,7 +819,40 @@ export default function RevenueCenterClient() {
                       <ReceiptText className="h-5 w-5 text-violet-700" />
                       <h2 className="font-black text-slate-950">رسیدها و تاریخچه دوره‌های Plus</h2>
                     </div>
-                    <div className="mt-4 overflow-x-auto">
+                    <div className="mt-4 space-y-3 md:hidden">
+                      {subscriptions.billingHistory.map((row) => (
+                        <article key={row.id} className="rounded-2xl border border-slate-100 bg-slate-50/70 p-4">
+                          <div className="flex items-start justify-between gap-3">
+                            <div>
+                              <p className="text-[11px] font-black text-slate-400">مبلغ</p>
+                              <p className="mt-1 text-sm font-black text-slate-900">{money(row.payment.amount)}</p>
+                            </div>
+                            <span className="rounded-xl bg-white px-2.5 py-1 text-[11px] font-black text-slate-600 ring-1 ring-slate-100">
+                              {row.payment.status}
+                            </span>
+                          </div>
+                          <dl className="mt-4 grid gap-3 text-xs">
+                            <div className="flex items-start justify-between gap-4">
+                              <dt className="shrink-0 font-bold text-slate-400">تاریخ پرداخت</dt>
+                              <dd className="text-left font-black text-slate-700">{faDate(row.payment.createdAt)}</dd>
+                            </div>
+                            <div className="flex items-start justify-between gap-4">
+                              <dt className="shrink-0 font-bold text-slate-400">دوره</dt>
+                              <dd className="text-left font-bold leading-6 text-slate-700">
+                                {faDate(row.periodStart)} تا {faDate(row.periodEnd)}
+                              </dd>
+                            </div>
+                            <div className="min-w-0">
+                              <dt className="font-bold text-slate-400">کد سفارش</dt>
+                              <dd className="mt-1 break-all rounded-xl bg-white px-3 py-2 font-mono text-[11px] font-bold text-slate-700 ring-1 ring-slate-100" dir="ltr">
+                                {row.payment.orderCode}
+                              </dd>
+                            </div>
+                          </dl>
+                        </article>
+                      ))}
+                    </div>
+                    <div className="mt-4 hidden overflow-x-auto md:block">
                       <table className="w-full min-w-[660px] text-right text-xs">
                         <thead className="text-slate-400">
                           <tr>
