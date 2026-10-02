@@ -60,7 +60,7 @@ for (const viewport of viewports) {
       const navBox = await mobileNav.boundingBox();
       expect(actionBox).not.toBeNull();
       expect(navBox).not.toBeNull();
-      expect(actionBox!.bottom).toBeLessThanOrEqual(navBox!.top + 1);
+      expect(actionBox!.y + actionBox!.height).toBeLessThanOrEqual(navBox!.y + 1);
     } else {
       await expect(mobileNav).toBeHidden();
       await expect(desktopSidebar).toBeVisible();
