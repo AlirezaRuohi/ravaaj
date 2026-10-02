@@ -42,11 +42,20 @@ test("gateway page shows only the API-authorized choices and submits the selecte
     submittedGateway = body.gatewayKey ?? "";
     await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, redirectTo: "/products" }) });
   });
+  // This test owns the payment hand-off contract, not the rendering cost of the
+  // public products page. Keep the redirect target deterministic in CI.
+  await page.route("**/products", (route) => route.fulfill({
+    status: 200,
+    contentType: "text/html",
+    body: "<!doctype html><html><body>products redirect target</body></html>",
+  }));
   await page.goto("/payment/gateway?amount=100000&title=test&need=test-need");
   await expect(page.getByText("درگاه پرداخت رواج")).toBeVisible();
   await expect(page.getByText("زرین‌پال")).toBeVisible();
   await page.getByText("زرین‌پال").click();
-  await page.getByRole("button", { name: "ادامه و پرداخت" }).click();
-  await expect(page).toHaveURL(/\/products$/);
-  expect(submittedGateway).toBe("zarinpal-main");
+  await Promise.all([
+    page.waitForURL(/\/products$/, { timeout: 15_000 }),
+    page.getByRole("button", { name: "ادامه و پرداخت" }).click(),
+  ]);
+  await expect.poll(() => submittedGateway).toBe("zarinpal-main");
 });
