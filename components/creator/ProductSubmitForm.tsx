@@ -473,7 +473,7 @@ function TextInput({
         placeholder={placeholder}
         maxLength={maxLength}
         className={classNames(
-          "h-12 w-full rounded-2xl border border-slate-200 bg-white px-4 text-sm font-bold text-slate-800 outline-none transition placeholder:text-slate-400 hover:border-violet-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-100",
+          "h-12 w-full rounded-2xl border border-slate-200 bg-white px-4 text-base font-bold text-slate-800 outline-none transition sm:text-sm placeholder:text-slate-400 hover:border-violet-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-100",
           icon ? "pr-10" : "",
         )}
         dir={dir}
@@ -503,7 +503,7 @@ function TextArea({
         placeholder={placeholder}
         rows={rows}
         maxLength={maxLength}
-        className="w-full resize-none rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold leading-7 text-slate-800 outline-none transition placeholder:text-slate-400 hover:border-violet-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-100"
+        className="w-full resize-none rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base font-bold leading-7 text-slate-800 outline-none transition sm:text-sm placeholder:text-slate-400 hover:border-violet-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-100"
         dir="rtl"
       />
       {maxLength ? (
@@ -562,7 +562,7 @@ function SelectInput({
               type="button"
               onClick={() => { onChange(""); setOpen(false); }}
               className={classNames(
-                "flex h-10 w-full items-center justify-between rounded-xl px-3 text-sm font-black transition",
+                "flex min-h-11 w-full items-center justify-between rounded-xl px-3 py-2 text-sm font-black transition",
                 !value ? "bg-violet-600 text-white" : "text-slate-500 hover:bg-violet-50 hover:text-violet-700",
               )}
               role="option"
@@ -578,7 +578,7 @@ function SelectInput({
                   type="button"
                   onClick={() => { onChange(option); setOpen(false); }}
                   className={classNames(
-                    "mt-1 flex h-10 w-full items-center justify-between rounded-xl px-3 text-sm font-black transition",
+                    "mt-1 flex min-h-11 w-full items-center justify-between rounded-xl px-3 py-2 text-sm font-black transition",
                     selected ? "bg-violet-600 text-white" : "text-slate-700 hover:bg-violet-50 hover:text-violet-700",
                   )}
                   role="option"
@@ -1288,12 +1288,12 @@ function Step2({ form, setForm }: { form: ProductFormData; setForm: Dispatch<Set
             <TextArea value={badgeDescriptionInput} onChange={setBadgeDescriptionInput} rows={2} maxLength={240} placeholder="توضیح کوتاه زیر نشان…" />
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <button type="button" onClick={saveBadge} disabled={badgeSubmitDisabled} className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-violet-700 px-4 text-[11px] font-black text-white transition hover:bg-violet-800 disabled:opacity-50">
+            <button type="button" onClick={saveBadge} disabled={badgeSubmitDisabled} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-violet-700 px-4 text-[11px] font-black text-white transition hover:bg-violet-800 disabled:opacity-50">
               {editingBadgeIndex === null ? <Plus className="h-3.5 w-3.5" /> : <Pencil className="h-3.5 w-3.5" />}
               {editingBadgeIndex === null ? "افزودن نشان" : "ذخیره ویرایش نشان"}
             </button>
             {editingBadgeIndex !== null ? (
-              <button type="button" onClick={resetBadgeEditor} className="inline-flex h-10 items-center rounded-xl bg-white px-4 text-[11px] font-black text-slate-500 ring-1 ring-violet-100 transition hover:bg-violet-50 hover:text-violet-700">انصراف از ویرایش</button>
+              <button type="button" onClick={resetBadgeEditor} className="inline-flex min-h-11 items-center rounded-xl bg-white px-4 text-[11px] font-black text-slate-500 ring-1 ring-violet-100 transition hover:bg-violet-50 hover:text-violet-700">انصراف از ویرایش</button>
             ) : null}
           </div>
 
@@ -1353,7 +1353,7 @@ function Step2({ form, setForm }: { form: ProductFormData; setForm: Dispatch<Set
               placeholder="نام یا slug محصول مرتبط را وارد کنید…"
               className="h-full min-w-0 flex-1 bg-transparent text-[12px] font-bold text-slate-700 outline-none placeholder:text-slate-400"
             />
-            <button type="button" onClick={addRelatedProduct} disabled={!normalizeText(relatedProductInput) || form.relatedProducts.length >= 8} className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-blue-600 px-3 text-[11px] font-black text-white transition hover:bg-blue-700 disabled:opacity-50">
+            <button type="button" onClick={addRelatedProduct} disabled={!normalizeText(relatedProductInput) || form.relatedProducts.length >= 8} className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl bg-blue-600 px-3 text-[11px] font-black text-white transition hover:bg-blue-700 disabled:opacity-50">
               <Plus className="h-3.5 w-3.5" />
               افزودن
             </button>
@@ -1689,7 +1689,7 @@ function Step3({ form, setForm, busy, setBusy }: { form: ProductFormData; setFor
               <button
                 type="button"
                 onClick={() => setForm((current) => ({ ...current, galleryUrls: current.galleryUrls.filter((_, itemIndex) => itemIndex !== index), galleryNames: current.galleryNames.filter((_, itemIndex) => itemIndex !== index) }))}
-                className="absolute right-2 top-2 grid h-7 w-7 place-items-center rounded-full bg-white/90 text-slate-500 shadow transition hover:bg-rose-50 hover:text-rose-500"
+                className="absolute right-2 top-2 grid h-11 w-11 place-items-center rounded-full bg-white/90 text-slate-500 shadow transition hover:bg-rose-50 hover:text-rose-500"
                 aria-label="حذف تصویر"
               >
                 <X className="h-3.5 w-3.5" />
@@ -2026,7 +2026,7 @@ function ReviewRow({ title, summary, icon, onEdit }: { title: string; summary: s
           <p className="mt-1 truncate text-xs font-bold text-slate-500">{summary}</p>
         </div>
       </div>
-      <button type="button" onClick={onEdit} className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-violet-100 bg-violet-50 px-3 text-xs font-black text-violet-700 transition hover:bg-violet-100 sm:w-auto">
+      <button type="button" onClick={onEdit} className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-violet-100 bg-violet-50 px-3 text-xs font-black text-violet-700 transition hover:bg-violet-100 sm:w-auto">
         <Pencil className="h-3.5 w-3.5" />
         ویرایش
       </button>

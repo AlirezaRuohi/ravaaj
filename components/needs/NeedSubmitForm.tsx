@@ -111,7 +111,7 @@ function TextInput({
         placeholder={placeholder}
         maxLength={maxLength}
         dir={dir}
-        className="h-12 w-full rounded-2xl border border-slate-200 bg-white px-4 text-sm font-bold text-slate-800 outline-none transition placeholder:text-slate-400 hover:border-violet-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-100"
+        className="h-12 w-full rounded-2xl border border-slate-200 bg-white px-4 text-base font-bold text-slate-800 outline-none transition sm:text-sm placeholder:text-slate-400 hover:border-violet-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-100"
       />
       {maxLength ? (
         <span className="pointer-events-none absolute bottom-1.5 left-3 rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-black text-slate-400">
@@ -143,7 +143,7 @@ function TextArea({
         placeholder={placeholder}
         rows={rows}
         maxLength={maxLength}
-        className="w-full resize-none rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold leading-7 text-slate-800 outline-none transition placeholder:text-slate-400 hover:border-violet-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-100"
+        className="w-full resize-none rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base font-bold leading-7 text-slate-800 outline-none transition sm:text-sm placeholder:text-slate-400 hover:border-violet-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-100"
       />
       {maxLength ? (
         <span className="pointer-events-none absolute bottom-2 left-3 rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-black text-slate-400">
@@ -218,7 +218,7 @@ function SelectInput({
                     setOpen(false);
                   }}
                   className={classNames(
-                    "mt-1 flex min-h-10 w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-sm font-black transition first:mt-0",
+                    "mt-1 flex min-h-11 w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-sm font-black transition first:mt-0",
                     active ? "bg-violet-600 text-white shadow-sm shadow-violet-100" : "text-slate-700 hover:bg-violet-50 hover:text-violet-700",
                   )}
                   role="option"
