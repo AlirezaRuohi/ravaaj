@@ -42,6 +42,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { UserAvatar } from "@/components/UserAvatar";
+import { IdentityAvatar } from "@/components/identity/IdentityAvatar";
 import { avatarById, normalizeReadyAvatarId, readyAvatars } from "@/lib/avatars";
 import { DEFAULT_ACCOUNT_PREFERENCES, type AccountPreferences } from "@/lib/account/preferences";
 import { validatePasswordPolicy } from "@/lib/auth/password-policy";
@@ -2643,13 +2644,15 @@ export default function AccountDashboardPanel() {
                   <button
                     type="button"
                     onClick={() => setAvatarModalOpen(true)}
-                    className="group relative grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-[28px] text-lg shadow-[0_18px_38px_rgba(124,58,237,0.22)] transition hover:-translate-y-1"
+                    className="group relative grid h-20 w-20 shrink-0 place-items-center overflow-visible rounded-[28px] text-lg shadow-[0_18px_38px_rgba(124,58,237,0.22)] transition hover:-translate-y-1"
                     aria-label="انتخاب تصویر پروفایل"
                   >
-                    <UserAvatar
+                    <IdentityAvatar
                       avatar={uploadedAvatar ?? selectedAvatarId}
                       name={avatarName}
-                      className="absolute inset-0 h-full w-full rounded-[28px] text-lg"
+                      plusBadge={user?.plusBadge === true}
+                      className="absolute inset-0 h-full w-full"
+                      avatarClassName="rounded-[28px] text-lg"
                       imgClassName={
                         uploadedAvatar
                           ? "h-full w-full object-cover"

@@ -18,6 +18,7 @@ export type CurrentUser = {
   postalCode: string | null;
   bio: string | null;
   avatar: string | null;
+  plusBadge: boolean;
   credit: number;
   profileCompleted: boolean;
   profileCompletion: number;

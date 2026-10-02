@@ -7,7 +7,7 @@ import { FormEvent, useCallback, useEffect, useRef, useState, type ReactNode, ty
 import { createPortal } from "react-dom";
 import { Bell, ChevronDown, Menu, Search, UserRound, X } from "lucide-react";
 import { useCurrentUser, type CurrentUser } from "@/lib/hooks/useCurrentUser";
-import { UserAvatar } from "@/components/UserAvatar";
+import { IdentityAvatar } from "@/components/identity/IdentityAvatar";
 import { useHasMounted } from "@/lib/hooks/useHasMounted";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import AuthModal from "@/components/auth/AuthModal";
@@ -948,10 +948,12 @@ export default function RavajHeader({
                     aria-label="داشبورد من"
                     className="group inline-flex h-14 cursor-pointer items-center justify-center gap-3 rounded-[20px] border border-[#EEF2F7] bg-white px-3 text-[#111827] shadow-[0_16px_38px_rgba(17,24,39,.08)] transition duration-300 hover:bg-[#FBFAFF] hover:shadow-[0_24px_60px_rgba(109,40,217,.14)] focus-visible:outline focus-visible:outline-4 focus-visible:outline-[#D4BBFF]"
                   >
-                    <UserAvatar
+                    <IdentityAvatar
                       avatar={user?.avatar}
                       name={displayName}
-                      className="h-10 w-10 rounded-2xl text-sm shadow-[0_10px_26px_rgba(109,40,217,.22)] transition duration-300 group-hover:scale-105"
+                      plusBadge={user?.plusBadge === true}
+                      className="h-10 w-10 transition duration-300 group-hover:scale-105"
+                      avatarClassName="rounded-2xl text-sm shadow-[0_10px_26px_rgba(109,40,217,.22)]"
                     />
                     <span dir="rtl" className="text-right leading-none">
                       <strong className="block max-w-[120px] truncate text-sm font-black text-[#111827]">
@@ -1138,10 +1140,12 @@ export default function RavajHeader({
                       <WorkspaceSwitcher />
                       <div className="flex items-center justify-between gap-2 rounded-2xl bg-[#F5EFFF] p-3">
                         <Link href="/me" onClick={() => setIsMenuOpen(false)} className="flex min-w-0 items-center gap-3">
-                          <UserAvatar
+                          <IdentityAvatar
                             avatar={user?.avatar}
                             name={displayName}
-                            className="h-10 w-10 rounded-2xl text-sm"
+                            plusBadge={user?.plusBadge === true}
+                            className="h-10 w-10"
+                            avatarClassName="rounded-2xl text-sm"
                           />
                           <div className="min-w-0 text-right">
                             <strong className="block max-w-[150px] truncate text-sm font-black text-[#111827]">

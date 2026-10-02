@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { BriefcaseBusiness, ChevronDown, Loader2, UserRound } from "lucide-react";
+import { ChevronDown, Loader2, UserRound } from "lucide-react";
+import { IdentityAvatar } from "@/components/identity/IdentityAvatar";
 import { useEffect, useMemo, useState } from "react";
 
 type WorkspaceItem = {
@@ -12,6 +13,8 @@ type WorkspaceItem = {
   slug: string;
   avatar: string | null;
   role: string;
+  plusBadge: boolean;
+  publicProfileHref?: string | null;
 };
 
 export default function WorkspaceSwitcher({ compact = false }: { compact?: boolean }) {
@@ -85,8 +88,6 @@ export default function WorkspaceSwitcher({ compact = false }: { compact?: boole
     );
   }
 
-  const SelectedIcon = selected.type === "personal" ? UserRound : BriefcaseBusiness;
-
   return (
     <div className="relative">
       <button
@@ -98,9 +99,13 @@ export default function WorkspaceSwitcher({ compact = false }: { compact?: boole
           (compact ? "h-10 px-2.5 text-[11px]" : "h-11 px-3 text-xs")
         }
       >
-        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-violet-50 text-violet-700">
-          <SelectedIcon className="h-4 w-4" />
-        </span>
+        <IdentityAvatar
+          avatar={selected.avatar}
+          name={selected.displayName}
+          plusBadge={selected.plusBadge}
+          className="h-8 w-8"
+          avatarClassName="rounded-xl bg-violet-50 text-[10px] font-black text-violet-700"
+        />
         <span className="min-w-0 flex-1 truncate">{selected.displayName}</span>
         <ChevronDown
           className={
@@ -116,7 +121,6 @@ export default function WorkspaceSwitcher({ compact = false }: { compact?: boole
           </p>
           <div className="max-h-64 space-y-1 overflow-y-auto">
             {items.map((item) => {
-              const Icon = item.type === "personal" ? UserRound : BriefcaseBusiness;
               return (
                 <Link
                   key={item.id}
@@ -127,9 +131,13 @@ export default function WorkspaceSwitcher({ compact = false }: { compact?: boole
                     (item.id === selected.id ? "bg-violet-50" : "")
                   }
                 >
-                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-white text-violet-700 ring-1 ring-violet-100">
-                    <Icon className="h-4 w-4" />
-                  </span>
+                  <IdentityAvatar
+                    avatar={item.avatar}
+                    name={item.displayName}
+                    plusBadge={item.plusBadge}
+                    className="h-8 w-8"
+                    avatarClassName="rounded-xl bg-white text-[10px] font-black text-violet-700 ring-1 ring-violet-100"
+                  />
                   <span className="min-w-0 flex-1">
                     <strong className="block truncate text-xs font-black text-slate-800">
                       {item.displayName}
