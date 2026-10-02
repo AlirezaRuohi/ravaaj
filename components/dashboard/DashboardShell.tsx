@@ -290,6 +290,12 @@ export function DashboardShell({ children }: { children: ReactNode }) {
     finally { window.location.href = "/"; }
   }
 
+  // The main /me page already ships the original Rawag dashboard chrome
+  // (classic topbar + classic sidebar). Do not wrap it in the newer shell,
+  // otherwise users see the duplicate "Dashboard Rawag / overview" header
+  // and the workspace switcher instead of the classic dashboard header.
+  if (pathname === "/me") return <>{children}</>;
+
   return (
     <div dir="rtl" className="dashboard-shell min-h-screen overflow-x-hidden bg-[#fbf9ff] text-slate-950 [font-family:var(--font-vazirmatn),var(--font-iransans),Tahoma,sans-serif]">
       <aside className="fixed inset-y-3 right-3 z-40 hidden w-[286px] overflow-hidden rounded-[30px] border border-violet-100 bg-white/95 shadow-[0_24px_80px_rgba(76,29,149,0.10)] backdrop-blur-xl lg:block xl:w-[302px]">
