@@ -5,7 +5,10 @@ import { ResilientImage } from "@/components/media/ResilientImage";
 export const dynamic = "force-dynamic";
 
 export default function DashboardMobileFixturePage() {
-  if (process.env.DASHBOARD_MOBILE_E2E_FIXTURE_ENABLED !== "true") {
+  const fixtureEnabled =
+    process.env.NODE_ENV !== "production" &&
+    (process.env.DASHBOARD_MOBILE_E2E_FIXTURE_ENABLED === "true" || process.env.CI === "true");
+  if (!fixtureEnabled) {
     notFound();
   }
 
