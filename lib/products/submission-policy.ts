@@ -1,13 +1,54 @@
 export const PRODUCT_PUBLICATION_TERMS_VERSION = "2026-10-02";
+export const PRODUCT_MAX_TAGS = 3;
 
-export const PRODUCT_SUBMISSION_CATEGORIES = [
-  "اپلیکیشن موبایل",
-  "وب‌سایت و SaaS",
-  "ابزار دیجیتال",
-  "محصول فیزیکی",
-  "خدمات",
-  "سخت‌افزار",
+export const PRODUCT_SUBMISSION_KINDS = [
+  { value: "app", label: "اپلیکیشن موبایل", digital: true },
+  { value: "website", label: "وب‌سایت و SaaS", digital: true },
+  { value: "digital", label: "ابزار دیجیتال", digital: true },
+  { value: "physical", label: "محصول فیزیکی", digital: false },
+  { value: "hardware", label: "سخت‌افزار", digital: false },
+  { value: "service", label: "خدمات", digital: false },
 ] as const;
+
+export type ProductSubmissionKind = (typeof PRODUCT_SUBMISSION_KINDS)[number]["value"];
+
+export const PRODUCT_APPLICATION_CATEGORIES = [
+  {
+    key: "productivity-business",
+    title: "بهره‌وری و مدیریت کسب‌وکار",
+    aliases: ["productivity", "بهره‌وری", "مدیریت کسب‌وکار", "مدیریت کسب و کار"],
+  },
+  {
+    key: "marketing-sales",
+    title: "بازاریابی و فروش",
+    aliases: ["marketing", "sales", "بازاریابی", "فروش", "فروش و بازاریابی"],
+  },
+  {
+    key: "development-product",
+    title: "برنامه‌نویسی و ساخت محصول",
+    aliases: ["development", "ابزار توسعه", "برنامه نویسی", "برنامه‌نویسی", "ساخت محصول"],
+  },
+  {
+    key: "design-content",
+    title: "طراحی و تولید محتوا",
+    aliases: ["design", "طراحی", "تولید محتوا"],
+  },
+  {
+    key: "finance-accounting",
+    title: "مالی و حسابداری",
+    aliases: ["finance", "مالی", "حسابداری"],
+  },
+  {
+    key: "education-learning",
+    title: "آموزش و یادگیری",
+    aliases: ["education", "آموزش", "یادگیری"],
+  },
+] as const;
+
+export type ProductApplicationCategoryKey = (typeof PRODUCT_APPLICATION_CATEGORIES)[number]["key"];
+export type ProductApplicationCategoryTitle = (typeof PRODUCT_APPLICATION_CATEGORIES)[number]["title"];
+
+export const PRODUCT_SUBMISSION_CATEGORIES = PRODUCT_APPLICATION_CATEGORIES.map((category) => category.title);
 
 export const PRODUCT_SUBMISSION_STAGES = [
   "ایده اولیه",
@@ -16,8 +57,68 @@ export const PRODUCT_SUBMISSION_STAGES = [
   "آماده عرضه",
 ] as const;
 
-export function isProductSubmissionCategory(value: unknown): value is (typeof PRODUCT_SUBMISSION_CATEGORIES)[number] {
-  return typeof value === "string" && (PRODUCT_SUBMISSION_CATEGORIES as readonly string[]).includes(value.trim());
+function clean(value: unknown) {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+export function resolveProductApplicationCategory(value: unknown): ProductApplicationCategoryTitle | undefined {
+  const raw = clean(value);
+  if (!raw) return undefined;
+  const normalized = raw.toLocaleLowerCase("fa-IR");
+  for (const category of PRODUCT_APPLICATION_CATEGORIES) {
+    if (category.title.toLocaleLowerCase("fa-IR") === normalized || category.key === normalized) return category.title;
+    if ((category.aliases as readonly string[]).some((alias) => alias.toLocaleLowerCase("fa-IR") === normalized)) return category.title;
+  }
+  return undefined;
+}
+
+export function isProductSubmissionCategory(value: unknown): value is ProductApplicationCategoryTitle {
+  return Boolean(resolveProductApplicationCategory(value) && PRODUCT_SUBMISSION_CATEGORIES.includes(resolveProductApplicationCategory(value)!));
+}
+
+export function resolveProductSubmissionKind(value: unknown, legacyCategory?: unknown): ProductSubmissionKind | undefined {
+  const raw = clean(value).toLowerCase();
+  const aliases: Record<string, ProductSubmissionKind> = {
+    app: "app",
+    application: "app",
+    mobile: "app",
+    "اپلیکیشن موبایل": "app",
+    website: "website",
+    web: "website",
+    saas: "website",
+    "وب‌سایت و saas": "website",
+    "وب سایت و saas": "website",
+    digital: "digital",
+    tool: "digital",
+    tools: "digital",
+    "ابزار دیجیتال": "digital",
+    physical: "physical",
+    "محصول فیزیکی": "physical",
+    hardware: "hardware",
+    "سخت‌افزار": "hardware",
+    "سخت افزار": "hardware",
+    service: "service",
+    services: "service",
+    "خدمات": "service",
+  };
+  if (raw && aliases[raw]) return aliases[raw];
+
+  const legacy = clean(legacyCategory).toLowerCase();
+  return legacy ? aliases[legacy] : undefined;
+}
+
+export function isProductSubmissionKind(value: unknown): value is ProductSubmissionKind {
+  return Boolean(resolveProductSubmissionKind(value));
+}
+
+export function isDigitalProductSubmissionKind(value: unknown) {
+  const kind = resolveProductSubmissionKind(value);
+  return kind === "app" || kind === "website" || kind === "digital";
+}
+
+export function productSubmissionKindLabel(value: unknown) {
+  const kind = resolveProductSubmissionKind(value);
+  return PRODUCT_SUBMISSION_KINDS.find((item) => item.value === kind)?.label ?? "نامشخص";
 }
 
 export function isProductSubmissionStage(value: unknown): value is (typeof PRODUCT_SUBMISSION_STAGES)[number] {

@@ -9,9 +9,9 @@ export type ProductLifecycleStage =
   | "stopped"
   | "unknown";
 
-export type ProductDiscoveryKind = "website" | "app" | "digital" | "physical" | "unknown";
+export type ProductDiscoveryKind = "website" | "app" | "digital" | "physical" | "hardware" | "service" | "unknown";
 export type ProductLifecycleStageLabel = "فعال" | "بتا" | "در حال ساخت" | "آماده استفاده" | "آماده فروش" | "ناموجود" | "نمونه اولیه" | "متوقف" | "نامشخص";
-export type ProductDiscoveryKindLabel = "وب‌سایت" | "اپلیکیشن" | "ابزار دیجیتال" | "محصول فیزیکی" | "نامشخص";
+export type ProductDiscoveryKindLabel = "وب‌سایت" | "اپلیکیشن" | "ابزار دیجیتال" | "محصول فیزیکی" | "سخت‌افزار" | "خدمات" | "نامشخص";
 
 function normalizedText(value: unknown) {
   return typeof value === "string" ? value.trim() : "";
@@ -50,14 +50,18 @@ export const PRODUCT_DISCOVERY_KIND_DB_VALUES: Record<Exclude<ProductDiscoveryKi
   website: ["website", "web", "saas"],
   app: ["mobile", "app", "application"],
   digital: ["tool", "digital"],
-  physical: ["physical", "hardware"],
+  physical: ["physical"],
+  hardware: ["hardware"],
+  service: ["service", "services"],
 };
 
 export const PRODUCT_DISCOVERY_KIND_CATEGORY_VALUES: Record<Exclude<ProductDiscoveryKind, "unknown">, readonly string[]> = {
   website: ["وب‌سایت و SaaS", "خدمات"],
   app: ["اپلیکیشن موبایل"],
   digital: ["ابزار دیجیتال"],
-  physical: ["محصول فیزیکی", "سخت‌افزار"],
+  physical: ["محصول فیزیکی"],
+  hardware: ["سخت‌افزار"],
+  service: ["خدمات"],
 };
 
 export function normalizeProductDiscoveryKind(value: unknown): ProductDiscoveryKind {
@@ -82,6 +86,8 @@ export function productDiscoveryKindLabelFa(kind: ProductDiscoveryKind): Product
     app: "اپلیکیشن",
     digital: "ابزار دیجیتال",
     physical: "محصول فیزیکی",
+    hardware: "سخت‌افزار",
+    service: "خدمات",
     unknown: "نامشخص",
   };
   return labels[kind];

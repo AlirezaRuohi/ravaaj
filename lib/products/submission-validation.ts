@@ -1,11 +1,17 @@
 import {
+  PRODUCT_MAX_TAGS,
+  isDigitalProductSubmissionKind,
   isProductSubmissionCategory,
+  isProductSubmissionKind,
   isProductSubmissionStage,
+  resolveProductSubmissionKind,
 } from "@/lib/products/submission-policy";
 
 export type ProductSubmissionValidationField =
   | "name"
+  | "kind"
   | "category"
+  | "tags"
   | "tagline"
   | "shortDescription"
   | "description"
@@ -82,7 +88,22 @@ export function validateProductSubmission(
 
   if (requirePublicationFields) {
     if (!text(input.name)) add("name", "نام محصول را وارد کن.", 0);
-    if (!text(input.category) || !isProductSubmissionCategory(input.category)) add("category", "یک دسته‌بندی معتبر انتخاب کن.", 0);
+    const kind = resolveProductSubmissionKind(input.kind, input.category);
+    if (!kind || !isProductSubmissionKind(kind)) {
+      add("kind", "نوع عرضه محصول را انتخاب کن.", 0);
+    }
+    if (kind && isDigitalProductSubmissionKind(kind) && (!text(input.category) || !isProductSubmissionCategory(input.category))) {
+      add("category", "برای محصول دیجیتال یک دسته کاربردی معتبر انتخاب کن.", 0);
+    }
+    const tags = Array.isArray(input.tags)
+      ? input.tags.map((item) => text(item)).filter(Boolean)
+      : [];
+    const uniqueTags = new Set(tags.map((item) => item.toLocaleLowerCase("fa-IR")));
+    if (tags.length > PRODUCT_MAX_TAGS) {
+      add("tags", `برای انتشار حداکثر ${PRODUCT_MAX_TAGS.toLocaleString("fa-IR")} برچسب کاربردی انتخاب کن.`, 0);
+    } else if (uniqueTags.size !== tags.length) {
+      add("tags", "برچسب‌های تکراری را حذف کن.", 0);
+    }
     if (!text(input.tagline)) add("tagline", "توضیح زیر عنوان را وارد کن.", 0);
     if (!text(input.shortDescription)) add("shortDescription", "توضیح کوتاه محصول را کامل کن.", 0);
     if (!text(input.description)) add("description", "معرفی محصول را کامل کن.", 0);
