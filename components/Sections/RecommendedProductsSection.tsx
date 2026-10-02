@@ -5,6 +5,8 @@ import Link from "next/link";
 import React, { useEffect, useMemo, useState } from "react";
 import { getProductFallbackIconText, getProductFallbackIconTone } from "@/lib/product-fallback-icon";
 import { UserAvatar } from "@/components/UserAvatar";
+import { MakerIdentity } from "@/components/identity/MakerIdentity";
+import type { PublicPublisherSummary } from "@/lib/public-profiles/publisher-types";
 import { useProductCardAnalytics } from "@/lib/hooks/useProductCardAnalytics";
 import {
   AppWindow,
@@ -52,6 +54,7 @@ type Product = {
   badge?: string;
   badgeTone?: "purple" | "green" | "blue" | "orange";
   isLandingFeatured?: boolean;
+  publisher?: PublicPublisherSummary;
   visual: "lesson" | "fitness" | "taskino" | "invoice" | "landing" | "box" | "code";
 };
 
@@ -395,6 +398,7 @@ function ProductCard({ product, variant = "regular" }: { product: Product; varia
           <div>
             <h3 id={`${product.slug}-title`} itemProp="name" data-tooltip={product.title} className="text-xl font-black text-slate-950 sm:text-2xl"><Link href={product.productHref} className="transition-colors hover:text-violet-700">{product.title}</Link></h3>
             <p id={`${product.slug}-description`} itemProp="description" data-tooltip={product.subtitle} className="mt-2 text-xs font-semibold leading-6 text-slate-500 sm:mt-3 sm:text-sm sm:leading-7">{product.subtitle}</p>
+            <MakerIdentity identity={product.publisher} compact className="mt-3" />
           </div>
 
           <div className="mt-auto pt-5 sm:pt-6">
@@ -487,6 +491,7 @@ function ProductCard({ product, variant = "regular" }: { product: Product; varia
           >
             {product.subtitle}
           </p>
+          <MakerIdentity identity={product.publisher} compact className="mt-2 justify-center" />
         </div>
 
         <div className={cn("mt-auto -mx-2 grid grid-cols-3 gap-0 border-t border-slate-50 px-1 pt-4", isCompact ? "pt-4 xl:pt-5" : "pt-4")}>
@@ -681,6 +686,7 @@ type ApiProduct = {
   tags?: string[];
   badges?: string[];
   isLandingFeatured?: boolean;
+  publisher: PublicPublisherSummary;
 };
 const SLOT_ORDER = ["taskino", "fitness", "lesson", "codesnap", "smartbox", "landino", "factorino"] as const;
 const VISUAL_ORDER: Product["visual"][] = ["taskino", "fitness", "lesson", "code", "box", "landing", "invoice"];
@@ -749,6 +755,7 @@ function mergeRealProduct(slot: Product, real: ApiProduct, index: number): Produ
     badge: landingBadge.badge,
     badgeTone: landingBadge.badgeTone,
     isLandingFeatured: landingBadge.isLandingFeatured,
+    publisher: real.publisher,
     visual: VISUAL_ORDER[index % VISUAL_ORDER.length],
   };
 }

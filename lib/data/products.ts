@@ -18,6 +18,13 @@ import { ProductValidationError } from "@/lib/products/mutation-errors";
 import { getWorkspaceEntitlementState } from "@/lib/revenue/entitlements";
 import { getPlanLimits } from "@/lib/revenue/plus-contract";
 import { resolveWorkspacePlusBadges } from "@/lib/public-profiles/plus-badge";
+import {
+  legacyPublicPublisherSummary,
+  resolvePublisherIdentities,
+  resolvePublisherIdentity,
+  toPublicPublisherSummary,
+} from "@/lib/public-profiles/publisher-identity";
+import type { PublicPublisherSummary } from "@/lib/public-profiles/publisher-types";
 import { isQuotaIncreaseBlocked } from "@/lib/revenue/quotas";
 import {
   appendProductMutationEvent,
@@ -52,6 +59,7 @@ export type ProductSummary = {
   tags?: string[];
   badges?: string[];
   isLandingFeatured?: boolean;
+  publisher: PublicPublisherSummary;
 };
 
 const PUBLIC_REVIEW_STATUSES: ReviewStatus[] = [ReviewStatus.approved, ReviewStatus.published];
@@ -453,6 +461,7 @@ const publicProductListSelect = {
   tagline: true,
   description: true,
   category: true,
+  creatorName: true,
   kind: true,
   stage: true,
   status: true,
@@ -507,6 +516,30 @@ export async function dbListProducts(options: ProductListOptions = {}): Promise<
     select: publicProductListSelect,
   });
   rows.sort((a, b) => (position.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (position.get(b.id) ?? Number.MAX_SAFE_INTEGER));
+
+  const publisherByProduct = new Map<string, PublicPublisherSummary>();
+  try {
+    const ownershipRows = await prisma.product.findMany({
+      where: { id: { in: rows.map((row) => row.id) } },
+      select: { id: true, ownerWorkspaceId: true },
+    });
+    const workspaceIds = ownershipRows
+      .map((row) => row.ownerWorkspaceId)
+      .filter((id): id is string => Boolean(id));
+    const identities = await resolvePublisherIdentities(workspaceIds);
+    for (const row of ownershipRows) {
+      if (!row.ownerWorkspaceId) continue;
+      const identity = identities.get(row.ownerWorkspaceId);
+      if (identity) publisherByProduct.set(row.id, toPublicPublisherSummary(identity));
+    }
+  } catch (error) {
+    if (isDatabaseSchemaDriftError(error)) {
+      console.warn("[products:list] publisher ownership schema unavailable; using legacy public publisher names");
+    } else {
+      console.error("[products:list] publisher enrichment failed closed", error);
+    }
+  }
+
   const slugs = rows.map((row) => row.slug);
   const [rankResult, growthResult, interactionsResult] = await Promise.allSettled([
     computeRanking(),
@@ -563,6 +596,9 @@ export async function dbListProducts(options: ProductListOptions = {}): Promise<
         tags,
         badges,
         isLandingFeatured,
+        publisher: publisherByProduct.get(p.id) ?? legacyPublicPublisherSummary({
+          displayName: p.creatorName,
+        }),
       };
     });
 }
@@ -641,7 +677,7 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
     ...(p.creatorId ? [p.creatorId] : []),
   ]);
 
-  const [discussions, reactionCounts, rankInfo, resolvedSimilarProducts, supportCount, followerCount, plusBadges] = await Promise.all([
+  const [discussions, reactionCounts, rankInfo, resolvedSimilarProducts, supportCount, followerCount, publisherIdentity] = await Promise.all([
     prisma.discussion.findMany({
       where: { productId: p.id, moderationStatus: "published", deletedAt: null },
       orderBy: { createdAt: "desc" },
@@ -655,7 +691,7 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
     resolveSimilarProducts(rawMeta.relatedProducts ?? meta.similarProducts, p.slug),
     prisma.entityInteraction.count({ where: { entityType: "product", slug: p.slug, type: "support" } }),
     prisma.entityInteraction.count({ where: { entityType: "product", slug: p.slug, type: "follow" } }),
-    p.ownerWorkspaceId ? resolveWorkspacePlusBadges([p.ownerWorkspaceId]) : Promise.resolve(new Map<string, boolean>()),
+    p.ownerWorkspaceId ? resolvePublisherIdentity(p.ownerWorkspaceId) : Promise.resolve(null),
   ]);
 
   const isUserCreated = rawMeta._userCreated === true || meta.lastUpdate === "همین حالا";
@@ -715,15 +751,16 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
   const creator = baseCreator
     ? {
         ...baseCreator,
-        name: workspaceCreator?.displayName || (isUserCreated ? p.creator?.name : baseCreator.name) || baseCreator.name,
-        bio: textValue(workspaceCreator?.bio ?? workspaceCreator?.creatorProfile?.bio)
+        name: publisherIdentity?.displayName || workspaceCreator?.displayName || (isUserCreated ? p.creator?.name : baseCreator.name) || baseCreator.name,
+        bio: publisherIdentity?.bio
+          || textValue(workspaceCreator?.bio ?? workspaceCreator?.creatorProfile?.bio)
           || (isUserCreated ? textValue(p.creator?.bio) : textValue(baseCreator.bio))
           || textValue(baseCreator.bio),
-        avatarUrl: workspaceCreator?.avatar || p.creator?.avatar || baseCreator.avatarUrl || "ravag",
+        avatarUrl: publisherIdentity?.image || workspaceCreator?.avatar || p.creator?.avatar || baseCreator.avatarUrl || "ravag",
         products: typeof creatorProductCount === "number" ? new Intl.NumberFormat("fa-IR").format(creatorProductCount) : baseCreator.products,
-        profileSlug: workspaceCreator?.slug || undefined,
-        organizationType: workspaceCreator?.organization?.organizationType || undefined,
-        plusBadge: p.ownerWorkspaceId ? plusBadges.get(p.ownerWorkspaceId) === true : false,
+        profileSlug: publisherIdentity?.profileHref?.split("/").filter(Boolean).at(-1) || workspaceCreator?.slug || undefined,
+        organizationType: publisherIdentity?.organizationType || workspaceCreator?.organization?.organizationType || undefined,
+        plusBadge: publisherIdentity?.plusBadge === true,
       }
     : baseCreator;
 

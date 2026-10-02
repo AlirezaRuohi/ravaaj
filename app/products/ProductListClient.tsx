@@ -32,6 +32,8 @@ import {
 import { useEntityInteraction } from "@/lib/hooks/useEntityInteraction";
 import { useProductCardAnalytics } from "@/lib/hooks/useProductCardAnalytics";
 import { ResilientImage } from "@/components/media/ResilientImage";
+import { MakerIdentity } from "@/components/identity/MakerIdentity";
+import type { PublicPublisherSummary } from "@/lib/public-profiles/publisher-types";
 
 type ProductType =
   | "همه"
@@ -67,6 +69,7 @@ type Product = {
   growthRank: number;
   growthScore: number;
   releasedAt: string;
+  publisher: PublicPublisherSummary;
 };
 
 const productTypes: ProductType[] = [
@@ -95,6 +98,7 @@ export type ApiProduct = {
   name: string; slug: string; tagline: string; description: string; kind: string;
   status: string; category: string; cover: string; supportCount: number; voteCount?: number;
   discussionCount: number; followerCount: number; rank: number; growthRank?: number; growthScore?: number; releasedAt: string;
+  publisher: PublicPublisherSummary;
 };
 
 const KIND_TO_TYPE: Record<string, Exclude<ProductType, "همه">> = {
@@ -134,6 +138,7 @@ function apiToProduct(p: ApiProduct, i: number): Product {
     growthRank: p.growthRank || 999,
     growthScore: p.growthScore || 0,
     releasedAt: p.releasedAt || new Date().toISOString(),
+    publisher: p.publisher,
   };
 }
 
@@ -1505,6 +1510,7 @@ const SponsoredProductCard = memo(function SponsoredProductCard({
           <p className="mt-1 line-clamp-2 min-h-10 text-[11px] font-bold leading-5 text-slate-500 sm:text-xs sm:leading-6">
             {product.subtitle}
           </p>
+          <MakerIdentity identity={product.publisher} linked={false} compact className="mt-2" />
 
           <div className="mt-auto flex items-center justify-between gap-3 border-t border-slate-100 pt-3">
             <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-[10px] font-black text-slate-500 sm:text-[11px]">
@@ -1672,6 +1678,7 @@ const TopProductPodiumCard = memo(function TopProductPodiumCard({
               <p className="mt-1.5 line-clamp-2 text-xs font-bold leading-6 text-slate-500 sm:text-sm">
                 {product.subtitle}
               </p>
+              <MakerIdentity identity={product.publisher} linked={false} compact className="mt-2" />
             </div>
 
             <span className="mt-0.5 shrink-0 rounded-full bg-violet-50 px-2.5 py-1 text-[10px] font-black text-violet-700 ring-1 ring-violet-100 sm:text-[11px]">
@@ -1810,6 +1817,7 @@ const ProductCard = memo(function ProductCard({
                 {product.name}
               </Link>
             </h3>
+            <MakerIdentity identity={product.publisher} compact className="mt-2" />
           </div>
 
           <span
