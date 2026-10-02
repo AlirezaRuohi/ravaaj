@@ -31,6 +31,7 @@ export type GatewayInitialParams = {
   plan?: string;
   cycle?: string;
   insight?: string;
+  workspace?: string;
   purpose?: string;
   attempt?: string;
 };
@@ -57,6 +58,7 @@ export default function GatewayClient({ initialParams }: { initialParams: Gatewa
   const planKey = initialParams.plan || "";
   const billingCycle = initialParams.cycle === "yearly" ? "yearly" : "monthly";
   const insightSlug = initialParams.insight || "";
+  const workspaceId = initialParams.workspace || "";
   const isPromotionPurchase = purpose === "promotion_purchase" && Boolean(promotionOrderId);
   const isSubscriptionPurchase = purpose === "subscription_payment" && Boolean(planKey);
   const isB2BPurchase = purpose === "b2b_purchase" && Boolean(insightSlug);
@@ -148,6 +150,7 @@ export default function GatewayClient({ initialParams }: { initialParams: Gatewa
     if (promotionOrderId) query.set("promotion", promotionOrderId);
     if (planKey) { query.set("plan", planKey); query.set("cycle", billingCycle); }
     if (insightSlug) query.set("insight", insightSlug);
+    if (workspaceId) query.set("workspaceId", workspaceId);
     const controller = new AbortController();
     fetch(`/api/me/revenue/checkout?${query.toString()}`, { credentials: "include", cache: "no-store", signal: controller.signal })
       .then(async (response) => {
@@ -164,7 +167,7 @@ export default function GatewayClient({ initialParams }: { initialParams: Gatewa
       cancelInitialState();
       controller.abort();
     };
-  }, [billingCycle, insightSlug, isRevenuePurchase, planKey, promotionOrderId, purpose]);
+  }, [billingCycle, insightSlug, isRevenuePurchase, planKey, promotionOrderId, purpose, workspaceId]);
 
   useEffect(() => {
     if (!campaignSlug || !rewardId) return;
@@ -248,7 +251,7 @@ export default function GatewayClient({ initialParams }: { initialParams: Gatewa
       const normalizedPostal = postalCode.replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit))).replace(/\D/g, "");
       if (normalizedPostal.length !== 10) { setError("کد پستی ۱۰ رقمی برای ارسال پستی الزامی است."); return; }
     }
-    const payload = JSON.stringify({ decision, attemptToken: topupAttempt || undefined, purpose: isWalletTopup || isRevenuePurchase ? purpose : undefined, promotionOrderId: promotionOrderId || undefined, planKey: planKey || undefined, billingCycle: isSubscriptionPurchase ? billingCycle : undefined, insightSlug: insightSlug || undefined, useWallet: useWallet && walletAllowed && !isWalletTopup && !isRevenuePurchase, gatewayKey: selectedGateway || undefined, amountLabel: verifiedAmount, title: verifiedTitle, orderReference, campaignSlug, rewardId, needSlug, privacyMode, hideAmount, publicDisplayName, recipientName, recipientPhone, shippingProvince, shippingCity, shippingAddress, postalCode, saveShippingAddress, savedAddressId: addressMode === "saved" ? selectedSavedAddressId : undefined, addressLabel });
+    const payload = JSON.stringify({ decision, attemptToken: topupAttempt || undefined, purpose: isWalletTopup || isRevenuePurchase ? purpose : undefined, workspaceId: isRevenuePurchase ? workspaceId || undefined : undefined, promotionOrderId: promotionOrderId || undefined, planKey: planKey || undefined, billingCycle: isSubscriptionPurchase ? billingCycle : undefined, insightSlug: insightSlug || undefined, useWallet: useWallet && walletAllowed && !isWalletTopup && !isRevenuePurchase, gatewayKey: selectedGateway || undefined, amountLabel: verifiedAmount, title: verifiedTitle, orderReference, campaignSlug, rewardId, needSlug, privacyMode, hideAmount, publicDisplayName, recipientName, recipientPhone, shippingProvince, shippingCity, shippingAddress, postalCode, saveShippingAddress, savedAddressId: addressMode === "saved" ? selectedSavedAddressId : undefined, addressLabel });
     // A deliberate new decision/body gets a fresh key. Only an ambiguous network
     // retry reuses the same key, so a lost response cannot create a duplicate.
     const previous = retryableAttempt.current;

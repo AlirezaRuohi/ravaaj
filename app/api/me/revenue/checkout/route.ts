@@ -3,6 +3,7 @@ import { BillingCycle, PaymentPurpose, PromotionStatus, WorkspaceType } from "@p
 import { getSessionUserId } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
 import { getActiveWorkspaceForUser, withWorkspaceSchemaFallback, workspaceSchemaPendingResponse } from "@/lib/workspaces/context";
+import { getWorkspaceMembership } from "@/lib/workspaces/service";
 import { canManageWorkspaceFinance } from "@/lib/workspaces/types";
 import { isRawagPlusSaleAllowed, RAWAG_PLAN_DISPLAY_NAMES, RAWAG_PLUS_PLAN_KEY } from "@/lib/revenue/plus-contract";
 
@@ -16,8 +17,20 @@ export async function GET(request: Request) {
 }
 
 async function resolveRevenueCheckout(userId: string, search: URLSearchParams) {
-  const membership = await getActiveWorkspaceForUser(userId);
-  if (!canManageWorkspaceFinance(membership.role)) return NextResponse.json({ ok: false, message: "در این حساب دسترسی مالی نداری." }, { status: 403 });
+  const requestedWorkspaceId = search.get("workspaceId")?.trim() || null;
+  const membership = requestedWorkspaceId
+    ? await getWorkspaceMembership(userId, requestedWorkspaceId)
+    : await getActiveWorkspaceForUser(userId);
+  if (
+    !membership ||
+    membership.status !== "active" ||
+    membership.workspace.status !== "active"
+  ) {
+    return NextResponse.json({ ok: false, message: "به هویت انتخاب‌شده دسترسی فعال نداری." }, { status: 403 });
+  }
+  if (!canManageWorkspaceFinance(membership.role)) {
+    return NextResponse.json({ ok: false, message: "در این هویت دسترسی مالی نداری." }, { status: 403 });
+  }
   const purpose = search.get("purpose")?.trim() ?? "";
 
   if (purpose === PaymentPurpose.promotion_purchase) {

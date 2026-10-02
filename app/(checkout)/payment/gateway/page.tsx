@@ -32,6 +32,7 @@ export default async function GatewayPage({ searchParams }: GatewayPageProps) {
     plan: firstValue(params.plan, 80),
     cycle: firstValue(params.cycle, 32),
     insight: firstValue(params.insight, 160),
+    workspace: firstValue(params.workspace, 160),
     purpose: firstValue(params.purpose, 80),
     attempt: firstValue(params.attempt, 4096),
   };

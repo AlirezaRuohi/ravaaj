@@ -18,6 +18,7 @@ import { callbackPayloadHash, claimGatewayCallback, deviceFingerprintFromRequest
 import { verifyWalletTopupAttemptToken } from "@/lib/payments/topup-attempt";
 import { planWalletPayment } from "@/lib/wallet/allocation";
 import { getActiveWorkspaceForUser } from "@/lib/workspaces/context";
+import { getWorkspaceMembership } from "@/lib/workspaces/service";
 import { canManageWorkspaceFinance } from "@/lib/workspaces/types";
 import { addBillingPeriod, isRawagPlusSaleAllowed, RAWAG_PLAN_DISPLAY_NAMES, RAWAG_PLUS_PLAN_KEY } from "@/lib/revenue/plus-contract";
 
@@ -42,6 +43,7 @@ type PaymentBody = {
   planKey?: string;
   billingCycle?: string;
   insightSlug?: string;
+  workspaceId?: string;
   privacyMode?: string;
   hideAmount?: boolean;
   publicDisplayName?: string;
@@ -241,9 +243,19 @@ export async function POST(request: Request) {
     if (body.useWallet) {
       return NextResponse.json({ message: "خریدهای تجاری از درگاه پرداخت می‌شوند و از کیف پول شخصی استفاده نمی‌کنند." }, { status: 409 });
     }
-    const activeMembership = await getActiveWorkspaceForUser(userId);
+    const requestedWorkspaceId = clean(body.workspaceId, 160) || null;
+    const activeMembership = requestedWorkspaceId
+      ? await getWorkspaceMembership(userId, requestedWorkspaceId)
+      : await getActiveWorkspaceForUser(userId);
+    if (
+      !activeMembership ||
+      activeMembership.status !== "active" ||
+      activeMembership.workspace.status !== "active"
+    ) {
+      return NextResponse.json({ message: "به هویت انتخاب‌شده دسترسی فعال نداری." }, { status: 403 });
+    }
     if (!canManageWorkspaceFinance(activeMembership.role)) {
-      return NextResponse.json({ message: "در حساب فعال دسترسی مالی نداری." }, { status: 403 });
+      return NextResponse.json({ message: "در هویت انتخاب‌شده دسترسی مالی نداری." }, { status: 403 });
     }
     billingWorkspaceId = activeMembership.workspace.id;
 
