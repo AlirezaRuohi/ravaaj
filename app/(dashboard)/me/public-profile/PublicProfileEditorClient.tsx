@@ -134,7 +134,7 @@ export default function PublicProfileEditorClient({ embedded = false }: { embedd
     <div dir="rtl" className={embedded ? "w-full" : "min-h-dvh bg-[#fbf9ff] px-4 py-7 sm:px-6 sm:py-10"}>
       <div className={embedded ? "mx-auto max-w-6xl" : "mx-auto max-w-6xl"}>
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">{!embedded ? <Link href="/me?view=account" className="grid h-10 w-10 place-items-center rounded-2xl border border-violet-100 bg-white text-violet-700 no-underline"><ArrowRight className="h-4 w-4" /></Link> : null}<div><h1 className="text-xl font-black text-slate-950 sm:text-2xl">پروفایل عمومی من</h1><p className="mt-1 text-xs font-bold text-slate-500">خودت مشخص می‌کنی چه اطلاعاتی بیرون از حساب نمایش داده شود.</p></div></div>
+          <div className="flex items-center gap-3">{!embedded ? <Link href="/me?view=account" aria-label="بازگشت به حساب من" title="بازگشت به حساب من" className="grid h-10 w-10 place-items-center rounded-2xl border border-violet-100 bg-white text-violet-700 no-underline"><ArrowRight className="h-4 w-4" /></Link> : null}<div><h1 className="text-xl font-black text-slate-950 sm:text-2xl">پروفایل عمومی من</h1><p className="mt-1 text-xs font-bold text-slate-500">خودت مشخص می‌کنی چه اطلاعاتی بیرون از حساب نمایش داده شود.</p></div></div>
           {publicUrl ? <Link href={publicUrl} target="_blank" className="inline-flex h-10 items-center gap-2 rounded-xl border border-violet-100 bg-white px-3 text-xs font-black text-violet-700 no-underline"><ExternalLink className="h-4 w-4" />مشاهده صفحه عمومی</Link> : null}
         </div>
 

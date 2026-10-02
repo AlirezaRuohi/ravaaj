@@ -648,7 +648,7 @@ export default function ProductListClient({
         }
       `}</style>
 
-      <main
+      <div
         dir="rtl"
         className="relative min-h-screen w-full overflow-x-hidden bg-[#FBFAFF] text-[#111827]"
       >
@@ -707,7 +707,7 @@ export default function ProductListClient({
           )}
 
         </div>
-      </main>
+      </div>
     </>
   );
 }
@@ -2032,7 +2032,7 @@ function EmptyState({ onClear }: { onClear: () => void }) {
         محصولی برای نمایش پیدا نشد
       </h2>
       <p className="mx-auto mt-3 max-w-md text-sm font-semibold leading-7 text-slate-500">
-        اگر محصولی در دیتابیس منتشر شده باشد اینجا دیده می‌شود؛ در غیر این صورت فقط حالت خالی نمایش داده می‌شود و داده نمونه نشان نمی‌دهیم.
+        با فیلترهای فعلی محصولی پیدا نشد. فیلترها را پاک کن یا عبارت دیگری را امتحان کن.
       </p>
       <button
         type="button"

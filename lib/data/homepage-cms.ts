@@ -187,7 +187,13 @@ async function loadHomeLandingConfig(): Promise<HomeLandingConfig> {
       prisma.user.count({ where: { status: "active" } }),
       prisma.product.count({ where: { status: { in: ["approved", "published"] } } }),
       prisma.need.count({ where: { status: { in: ["approved", "published"] } } }),
-      prisma.campaign.count({ where: { status: { in: ["approved", "published"] } } }),
+      prisma.campaign.count({
+        where: {
+          status: { in: ["approved", "published"] },
+          lifecycleStatus: "active",
+          OR: [{ endAt: null }, { endAt: { gt: new Date() } }],
+        },
+      }),
       prisma.entityInteraction.count(),
     ]);
 

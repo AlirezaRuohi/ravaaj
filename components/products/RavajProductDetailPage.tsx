@@ -450,7 +450,7 @@ function ProductGallery({ images, videoUrl }: { images: ProductImage[]; videoUrl
         </span>
         {!showVideo ? (
           <span className="absolute left-3 top-3 rounded-full bg-slate-950/80 px-2.5 py-1.5 text-[11px] font-black text-white sm:left-4 sm:top-4 sm:px-3 sm:text-xs">
-            {totalImages > 0 ? `${activeIndex + 1}/${totalImages}` : "0/0"}
+            {totalImages > 0 ? `${(activeIndex + 1).toLocaleString("fa-IR")}/${totalImages.toLocaleString("fa-IR")}` : "۰/۰"}
           </span>
         ) : null}
 
