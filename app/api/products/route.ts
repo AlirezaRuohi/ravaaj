@@ -8,7 +8,7 @@ import { resolveContentWorkspaceForUser } from "@/lib/workspaces/service";
 import { productMutationFailure } from "@/lib/products/mutation-errors";
 import { productSubmissionSchema } from "@/lib/products/submission-schema";
 import { resolvePublisherIdentity } from "@/lib/public-profiles/publisher-identity";
-import { isProductSubmissionCategory, isProductSubmissionStage } from "@/lib/products/submission-policy";
+import { validateProductSubmission } from "@/lib/products/submission-validation";
 
 export const dynamic = "force-dynamic";
 
@@ -96,8 +96,13 @@ async function createProduct(request: Request) {
   const textFields: Record<string, string> = { name: "نام محصول", tagline: "شعار محصول", shortDescription: "توضیح کوتاه", description: "توضیحات", category: "دسته‌بندی", stage: "مرحله محصول", draftSlug: "شناسه پیش‌نویس" };
   const parsed = productSubmissionSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
-    const field = String(parsed.error.issues[0]?.path[0] ?? "");
-    const message = textFields[field] ? textFields[field] + " باید به‌صورت متن وارد شود." : "اطلاعات ارسالی محصول معتبر نیست. فرم را بررسی کن.";
+    const issue = parsed.error.issues[0];
+    const field = String(issue?.path[0] ?? "");
+    const message = issue?.code === "custom"
+      ? issue.message
+      : textFields[field]
+        ? textFields[field] + " باید به‌صورت متن وارد شود."
+        : "اطلاعات ارسالی محصول معتبر نیست. فرم را بررسی کن.";
     return NextResponse.json({ message, fields: field ? [field] : [] }, { status: 400 });
   }
   const body = parsed.data;
@@ -106,19 +111,14 @@ async function createProduct(request: Request) {
   const publisher = await resolvePublisherIdentity(activeWorkspace.id);
   const isDraft = body.publishMode === "draft";
 
-  const requiredFields = ["name", "tagline", "shortDescription", "description", "category"] as const;
-  const missingFields = requiredFields.filter((field) => !body[field]?.trim());
-  if (!isDraft && missingFields.length) {
-    return NextResponse.json({ message: "این بخش‌ها را کامل کن: " + missingFields.map((field) => textFields[field]).join("، ") + ".", fields: missingFields }, { status: 400 });
-  }
-  if (!isDraft && !isProductSubmissionCategory(body.category)) {
-    return NextResponse.json({ message: "دسته‌بندی محصول معتبر نیست.", fields: ["category"] }, { status: 400 });
-  }
-  if (!isDraft && !isProductSubmissionStage(body.stage)) {
-    return NextResponse.json({ message: "مرحله محصول معتبر نیست.", fields: ["stage"] }, { status: 400 });
-  }
-  if (!isDraft && body.acceptedTerms !== true) {
-    return NextResponse.json({ message: "برای ارسال محصول باید قوانین و شرایط انتشار را تأیید کنی.", fields: ["acceptedTerms"] }, { status: 400 });
+  const publicationIssues = validateProductSubmission(body as Record<string, unknown>, {
+    requirePublicationFields: !isDraft,
+  });
+  if (publicationIssues.length) {
+    return NextResponse.json(
+      { message: publicationIssues[0].message, fields: publicationIssues.map((issue) => issue.field) },
+      { status: 400 },
+    );
   }
 
   const submission = {

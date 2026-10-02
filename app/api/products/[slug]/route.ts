@@ -5,6 +5,8 @@ import { getSessionUserId } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
 import { authenticatedWriteRateLimit } from "@/lib/security/rate-limit";
 import { productMutationFailure } from "@/lib/products/mutation-errors";
+import { productSubmissionSchema } from "@/lib/products/submission-schema";
+import { validateProductSubmission } from "@/lib/products/submission-validation";
 
 export const dynamic = "force-dynamic";
 
@@ -39,7 +41,20 @@ async function updateProduct(request: Request, params: Promise<{ slug: string }>
   if (!userId) return NextResponse.json({ message: "ابتدا وارد شو." }, { status: 401 });
   const limited = await authenticatedWriteRateLimit("product-update", userId, { limit: 30 });
   if (limited) return limited;
-  const body = (await request.json().catch(() => null)) as {
+  const rawBody = await request.json().catch(() => null);
+  const parsed = productSubmissionSchema.safeParse(rawBody);
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    const field = String(issue?.path[0] ?? "");
+    return NextResponse.json(
+      {
+        message: issue?.code === "custom" ? issue.message : "اطلاعات فرم معتبر نیست. فرم را بررسی و دوباره ارسال کن.",
+        fields: field ? [field] : [],
+      },
+      { status: 400 },
+    );
+  }
+  const body = rawBody as {
     name?: string;
     tagline?: string;
     shortDescription?: string;
@@ -91,8 +106,19 @@ async function updateProduct(request: Request, params: Promise<{ slug: string }>
     iconImageName?: string;
     coverImageUrl?: string;
     coverImageName?: string;
+    publishMode?: "draft" | "review" | "scheduled";
+    acceptedTerms?: boolean;
   };
   if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ message: "اطلاعات فرم معتبر نیست. فرم را بررسی و دوباره ارسال کن." }, { status: 400 });
+  const issues = validateProductSubmission(body as Record<string, unknown>, {
+    requirePublicationFields: body.publishMode === "review" || body.publishMode === "scheduled",
+  });
+  if (issues.length) {
+    return NextResponse.json(
+      { message: issues[0].message, fields: issues.map((issue) => issue.field) },
+      { status: 400 },
+    );
+  }
   const result = await dbUpdateProduct(slug, userId, body);
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
   return NextResponse.json({
