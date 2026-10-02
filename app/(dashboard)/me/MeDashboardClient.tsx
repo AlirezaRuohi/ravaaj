@@ -8732,8 +8732,8 @@ function SidebarHomeButton({
         "group relative flex h-[54px] w-full cursor-pointer items-center justify-between gap-2 overflow-visible rounded-[18px] px-3 text-right transition-all duration-300 ease-out",
         "before:absolute before:inset-y-3 before:right-0 before:w-1 before:rounded-full before:transition-all before:duration-300",
         active
-          ? "border border-violet-200 bg-violet-50 text-violet-700 shadow-[0_10px_26px_rgba(124,58,237,0.10)] before:bg-violet-600"
-          : "border border-slate-200 bg-white text-slate-600 shadow-[0_6px_18px_rgba(15,23,42,0.035)] before:bg-transparent hover:-translate-x-0.5 hover:border-violet-200 hover:text-violet-700 hover:shadow-[0_10px_24px_rgba(124,58,237,0.07)] hover:before:bg-violet-400",
+          ? "border border-violet-200 bg-violet-100 text-violet-700 shadow-[0_12px_30px_rgba(124,58,237,0.14)] before:bg-violet-600"
+          : "border border-transparent text-slate-500 before:bg-transparent hover:-translate-x-1 hover:border-violet-100 hover:bg-violet-50 hover:text-violet-700 hover:shadow-[0_10px_26px_rgba(124,58,237,0.08)] hover:before:bg-violet-400",
       )}
     >
       <span className="flex min-w-0 flex-1 items-center gap-2.5">
@@ -8778,14 +8778,14 @@ function SidebarSubmenuGroup({
   const groupCount = group.items.reduce((sum, item) => sum + (badges[item.id] ?? 0), 0);
 
   return (
-    <div className="rounded-[22px] border border-slate-200 bg-white p-1.5 shadow-[0_7px_20px_rgba(15,23,42,0.035)]">
+    <div>
       <div
         className={cn(
           "group relative flex h-[54px] w-full items-center justify-between gap-1 overflow-visible rounded-[18px] px-2 text-right transition-all duration-300 ease-out",
           "before:absolute before:inset-y-3 before:right-0 before:w-1 before:rounded-full before:transition-all before:duration-300",
           hasActiveChild
-            ? "border border-violet-200 bg-violet-50 text-violet-700 shadow-[0_8px_22px_rgba(124,58,237,0.08)] before:bg-violet-600"
-            : "border border-transparent bg-white text-slate-600 before:bg-transparent hover:-translate-x-0.5 hover:border-violet-100 hover:text-violet-700 hover:before:bg-violet-400",
+            ? "border border-violet-200 bg-violet-100 text-violet-700 shadow-[0_12px_30px_rgba(124,58,237,0.14)] before:bg-violet-600"
+            : "border border-transparent text-slate-500 before:bg-transparent hover:-translate-x-1 hover:border-violet-100 hover:bg-violet-50 hover:text-violet-700 hover:shadow-[0_10px_26px_rgba(124,58,237,0.08)] hover:before:bg-violet-400",
         )}
       >
         <button
@@ -8837,7 +8837,7 @@ function SidebarSubmenuGroup({
         )}
       >
         <div className="overflow-hidden">
-          <div className="mt-2 space-y-1.5 px-1 pb-1">
+          <div className="mr-5 mt-2 space-y-1.5 border-r border-violet-100 pr-2.5 pl-1">
             {group.items.map((child) => {
               const ChildIcon = child.icon;
               const active = comparableActiveView === child.id;
@@ -8848,10 +8848,10 @@ function SidebarSubmenuGroup({
                   type="button"
                   onClick={() => onSelectChild(child)}
                   className={cn(
-                    "group flex h-[44px] w-full cursor-pointer items-center justify-between rounded-[16px] border px-3 text-right text-[13px] font-black shadow-[0_4px_14px_rgba(15,23,42,0.025)] transition-all duration-200",
+                    "group flex h-[44px] w-full cursor-pointer items-center justify-between rounded-[16px] px-3 text-right text-[13px] font-black transition-all duration-300",
                     active
-                      ? "border-violet-200 bg-violet-50 text-violet-700"
-                      : "border-slate-200 bg-white text-slate-600 hover:-translate-x-0.5 hover:border-violet-200 hover:text-violet-700",
+                      ? "bg-violet-700 text-white"
+                      : "text-slate-500 hover:-translate-x-0.5 hover:bg-violet-50 hover:text-violet-700",
                   )}
                 >
                   <span className="flex min-w-0 items-center gap-2.5">
@@ -8859,8 +8859,8 @@ function SidebarSubmenuGroup({
                       className={cn(
                         "grid h-8 w-8 shrink-0 place-items-center rounded-[13px] transition-all duration-300",
                         active
-                          ? "bg-white text-violet-700 shadow-sm ring-1 ring-violet-100"
-                          : "bg-slate-50 text-slate-500 group-hover:bg-violet-50 group-hover:text-violet-700",
+                          ? "bg-white/18 text-white"
+                          : "bg-slate-50 text-slate-500 group-hover:bg-white group-hover:text-violet-700",
                       )}
                     >
                       <ChildIcon className="h-4 w-4" strokeWidth={2.35} />
@@ -8900,37 +8900,39 @@ function SidebarActionGrid({
   onLogoutClick: () => void;
 }) {
   return (
-    <div className="mt-auto shrink-0 pt-1">
-      <div className="grid w-full grid-cols-2 gap-3">
-        <SidebarActionTile
-          icon={Settings}
-          title="تنظیمات"
-          active={activeView === "account"}
-          onClick={onSelectSettings}
-          tone="violet"
-        />
-        <SidebarActionTile
-          icon={LifeBuoy}
-          title="پشتیبانی"
-          active={activeView === "support"}
-          onClick={onSelectTickets}
-          tone="emerald"
-          badge={badges.support}
-        />
-        <SidebarActionTile
-          icon={Share2}
-          title="دعوت دوستان"
-          active={activeView === "invite"}
-          onClick={onSelectInvite}
-          tone="amber"
-          badge={badges.invite}
-        />
-        <SidebarActionTile
-          icon={LogOut}
-          title="خروج"
-          onClick={onLogoutClick}
-          danger
-        />
+    <div className="mt-auto shrink-0 pt-3">
+      <div className="rounded-[24px] border border-violet-100 bg-white p-2 shadow-[0_12px_34px_rgba(76,29,149,0.055)]">
+        <div className="grid w-full grid-cols-2 gap-1.5">
+          <SidebarActionTile
+            icon={Settings}
+            title="تنظیمات"
+            active={activeView === "account"}
+            onClick={onSelectSettings}
+            tone="violet"
+          />
+          <SidebarActionTile
+            icon={LifeBuoy}
+            title="پشتیبانی"
+            active={activeView === "support"}
+            onClick={onSelectTickets}
+            tone="emerald"
+            badge={badges.support}
+          />
+          <SidebarActionTile
+            icon={Share2}
+            title="دعوت دوستان"
+            active={activeView === "invite"}
+            onClick={onSelectInvite}
+            tone="amber"
+            badge={badges.invite}
+          />
+          <SidebarActionTile
+            icon={LogOut}
+            title="خروج"
+            onClick={onLogoutClick}
+            danger
+          />
+        </div>
       </div>
     </div>
   );
@@ -9033,58 +9035,40 @@ function SidebarActionTile({
       type="button"
       onClick={onClick}
       className={cn(
-        "group relative flex h-[96px] w-full cursor-pointer flex-col items-start justify-between overflow-hidden rounded-[22px] border border-slate-200 bg-white p-3 text-right shadow-[0_8px_22px_rgba(15,23,42,0.045)] transition-all duration-300 ease-out",
+        "group relative flex h-[88px] w-full cursor-pointer flex-col items-center justify-center gap-2 overflow-hidden rounded-[18px] border border-transparent bg-transparent p-2 text-center transition-all duration-200",
         danger
-          ? "text-rose-600 hover:-translate-y-0.5 hover:border-rose-200 hover:text-rose-700 hover:shadow-[0_12px_28px_rgba(244,63,94,0.08)] active:scale-[0.98]"
+          ? "text-rose-600 hover:bg-rose-50/70 hover:text-rose-700"
           : cn(
               current.baseText,
               current.hoverText,
-              "hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-[0_12px_28px_rgba(124,58,237,0.08)] active:scale-[0.98]",
+              "hover:bg-slate-50/90",
             ),
-        active && !danger && "is-active border-violet-200 bg-white text-violet-700 shadow-[0_12px_28px_rgba(124,58,237,0.08)]",
-        active && danger && "is-active border-rose-200 bg-white text-rose-600",
+        active && !danger && "is-active bg-violet-50/80 text-violet-700",
       )}
     >
       {badge ? (
-        // هنگام فعال/هاورِ باکس، دایرهٔ اعلان با انیمیشن پایین‌تر و راست‌تر می‌رود
-        // (به‌سمتِ مرکزِ باکس) تا حسِ زنده‌بودن بدهد.
         <span
           className={cn(
-            "absolute left-2.5 top-2.5 z-20 grid h-5 min-w-5 place-items-center rounded-full px-1 text-[10px] font-black text-white transition-all duration-300 ease-out group-hover:translate-x-2.5 group-hover:translate-y-2.5 group-hover:scale-110 group-[.is-active]:translate-x-2.5 group-[.is-active]:translate-y-2.5 group-[.is-active]:scale-110",
-            danger ? "bg-rose-500 shadow-[0_4px_12px_rgba(244,63,94,0.35)]" : cn(current.badgeBg, current.badgeShadow),
+            "absolute left-2 top-2 grid h-5 min-w-5 place-items-center rounded-full px-1 text-[10px] font-black text-white",
+            danger ? "bg-rose-500" : current.badgeBg,
           )}
         >
           {toFa(badge)}
         </span>
       ) : null}
-      <span
-        className={cn(
-          "pointer-events-none absolute left-3 top-3 z-[3] h-4 w-4 rounded-tl-[8px] border-l-[3px] border-t-[3px] opacity-0 -translate-x-1.5 -translate-y-1.5 scale-75 rotate-[-12deg] transition-all duration-300 ease-out before:absolute before:inset-[-7px] before:rounded-tl-xl before:border-l before:border-t before:opacity-0 before:transition-all before:duration-300 group-hover:animate-[cornerQuiver_1.4s_ease-in-out_infinite] group-hover:translate-x-0 group-hover:translate-y-0 group-hover:scale-100 group-hover:rotate-0 group-hover:opacity-100 group-hover:before:scale-100 group-hover:before:opacity-30 group-[.is-active]:animate-[cornerQuiver_1.4s_ease-in-out_infinite] group-[.is-active]:translate-x-0 group-[.is-active]:translate-y-0 group-[.is-active]:scale-100 group-[.is-active]:rotate-0 group-[.is-active]:opacity-100 group-[.is-active]:before:scale-100 group-[.is-active]:before:opacity-30",
-          danger
-            ? "border-rose-400 before:border-rose-300"
-            : cn(current.corner, current.cornerSoft),
-        )}
-      />
 
       <span
         className={cn(
-          "pointer-events-none absolute bottom-3 left-3 z-[3] h-2 w-2 scale-25 rounded-full opacity-0 transition-all duration-300 ease-out group-hover:animate-[grayDotPulse_1.45s_ease-in-out_infinite] group-hover:scale-100 group-hover:opacity-100 group-[.is-active]:animate-[grayDotPulse_1.45s_ease-in-out_infinite] group-[.is-active]:scale-100 group-[.is-active]:opacity-100",
-          danger ? "bg-rose-500" : current.dot,
-        )}
-      />
-
-      <span
-        className={cn(
-          "relative z-10 grid h-[37px] w-[37px] place-items-center rounded-[15px] transition-all duration-300 ease-out group-hover:-translate-y-0.5 group-hover:scale-[1.07] group-hover:-rotate-3 group-[.is-active]:-translate-y-0.5 group-[.is-active]:scale-[1.07] group-[.is-active]:-rotate-3",
+          "grid h-10 w-10 place-items-center rounded-[15px] transition-all duration-200 group-hover:scale-105",
           danger
-            ? "bg-rose-50 text-rose-500 group-hover:bg-rose-100/80"
-            : cn(current.iconBg, current.iconText, current.iconShadow),
+            ? "bg-rose-50 text-rose-500"
+            : cn(current.iconBg, current.iconText),
         )}
       >
         <Icon className="h-5 w-5" strokeWidth={2.35} />
       </span>
 
-      <span className="relative z-10 max-w-full text-[12px] font-black leading-[1.45] transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100 group-[.is-active]:translate-y-0 group-[.is-active]:opacity-100">
+      <span className="max-w-full text-[12px] font-black leading-[1.45]">
         {title}
       </span>
     </button>
