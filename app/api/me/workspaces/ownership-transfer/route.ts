@@ -46,7 +46,7 @@ export async function POST(request: Request) {
     return json({ ok: true, result });
   } catch (error) {
     if (error instanceof WorkspaceError) {
-      return json({ message: error.message, code: error.code }, error.status);
+      return json({ message: error.message, code: error.code }, error.httpStatus);
     }
     throw error;
   }
