@@ -7,7 +7,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { PointerEvent, ReactNode } from "react";
 import { InteractionButtonsView } from "./InteractionButtons";
 import { useEntityInteraction } from "@/lib/hooks/useEntityInteraction";
-import { UserAvatar } from "@/components/UserAvatar";
 import { IdentityAvatar } from "@/components/identity/IdentityAvatar";
 import { getProductFallbackIconText, getProductFallbackIconTone } from "@/lib/product-fallback-icon";
 import {
@@ -1611,10 +1610,12 @@ function DiscussionsTab({ discussions, slug, onDiscussionAdded, onDiscussionRemo
                 )}
               >
                 <div className="flex items-start gap-2.5 sm:gap-3">
-                  <UserAvatar
+                  <IdentityAvatar
                     avatar={discussion.avatar}
                     name={discussion.user}
-                    className="h-9 w-9 shrink-0 rounded-xl text-xs shadow-sm ring-1 ring-violet-100/70 sm:h-11 sm:w-11 sm:rounded-2xl sm:text-sm"
+                    plusBadge={discussion.plusBadge === true}
+                    className="h-9 w-9 sm:h-11 sm:w-11"
+                    avatarClassName="rounded-xl text-xs shadow-sm ring-1 ring-violet-100/70 sm:rounded-2xl sm:text-sm"
                     imgClassName={discussion.avatar?.startsWith("http") || discussion.avatar?.startsWith("/") || discussion.avatar?.startsWith("data:") ? "h-full w-full object-cover" : "h-full w-full object-contain p-1"}
                   />
 
@@ -1667,10 +1668,12 @@ function DiscussionsTab({ discussions, slug, onDiscussionAdded, onDiscussionRemo
                         {extraReplies.map((reply, index) => (
                           <div key={`${discussionKey}-reply-${index}`} className="rounded-2xl bg-slate-50/80 p-3 ring-1 ring-slate-200/70">
                             <div className="flex items-start gap-2.5">
-                              <UserAvatar
+                              <IdentityAvatar
                                 avatar={reply.avatar}
                                 name={reply.user}
-                                className="h-8 w-8 shrink-0 rounded-xl text-[11px] shadow-sm ring-1 ring-slate-200/80"
+                                plusBadge={reply.plusBadge === true}
+                                className="h-8 w-8"
+                                avatarClassName="rounded-xl text-[11px] shadow-sm ring-1 ring-slate-200/80"
                                 imgClassName={reply.avatar?.startsWith("http") || reply.avatar?.startsWith("/") || reply.avatar?.startsWith("data:") ? "h-full w-full object-cover" : "h-full w-full object-contain p-1"}
                               />
                               <div className="min-w-0 flex-1">

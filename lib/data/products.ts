@@ -17,7 +17,7 @@ import { userCanManageOwnedEntity } from "@/lib/workspaces/service";
 import { ProductValidationError } from "@/lib/products/mutation-errors";
 import { getWorkspaceEntitlementState } from "@/lib/revenue/entitlements";
 import { getPlanLimits } from "@/lib/revenue/plus-contract";
-import { resolveWorkspacePlusBadges } from "@/lib/public-profiles/plus-badge";
+import { resolvePersonalUserPlusBadges } from "@/lib/public-profiles/plus-badge";
 import {
   legacyPublicPublisherSummary,
   resolvePublisherIdentities,
@@ -695,7 +695,15 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
   ]);
 
   const isUserCreated = rawMeta._userCreated === true || meta.lastUpdate === "همین حالا";
-  const likeInfo = await dbDiscussionLikeInfo(discussions.map((discussion) => discussion.id), userId);
+  const [likeInfo, personalPlusBadges] = await Promise.all([
+    dbDiscussionLikeInfo(discussions.map((discussion) => discussion.id), userId),
+    resolvePersonalUserPlusBadges(
+      discussions.flatMap((discussion) => [
+        ...(discussion.userId ? [discussion.userId] : []),
+        ...discussion.replies.flatMap((reply) => reply.userId ? [reply.userId] : []),
+      ]),
+    ),
+  ]);
 
   const liveDiscussions = discussions.map((d) => {
     const li = likeInfo.get(d.id);
@@ -703,6 +711,7 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
       id: d.id,
       user: d.userName ?? "کاربر رواج",
       avatar: d.user?.avatar ?? undefined,
+      plusBadge: Boolean(d.userId) && personalPlusBadges.get(d.userId ?? "") === true,
       role: d.userId && makerUserIds.has(d.userId) ? "سازنده" : "کاربر",
       question: d.question,
       tags: d.tag ? [d.tag] : ["سوال"],
@@ -713,6 +722,7 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
       replies: d.replies.map((r) => ({
         user: r.userName ?? "کاربر رواج",
         avatar: r.user?.avatar ?? undefined,
+        plusBadge: Boolean(r.userId) && personalPlusBadges.get(r.userId ?? "") === true,
         role: r.userId && makerUserIds.has(r.userId) ? "سازنده" : "کاربر",
         text: r.text,
         time: "همین الان",

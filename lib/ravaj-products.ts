@@ -40,14 +40,19 @@ export type ProductFaqItem = {
 
 export type DiscussionReply = {
   user: string;
+  avatar?: string | null;
+  plusBadge?: boolean;
   role?: string;
   text: string;
   time: string;
+  isMine?: boolean;
 };
 
 export type Discussion = {
   id?: string;
   user: string;
+  avatar?: string | null;
+  plusBadge?: boolean;
   role?: string;
   question: string;
   answer?: string;
