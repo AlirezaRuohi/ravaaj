@@ -31,6 +31,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
+import { canStartNeedFinalSubmission } from "@/lib/needs/submission-policy";
 import {
   CONTENT_CATEGORIES,
   NEED_TAG_LIMIT,
@@ -394,6 +395,7 @@ export default function NeedSubmitForm({ embedded = false, onSuccess }: NeedSubm
   const [submitStatus, setSubmitStatus] = useState<"idle" | "success" | "error">("idle");
   const [submittedSlug, setSubmittedSlug] = useState("");
   const submissionKeyRef = useRef("");
+  const submissionInFlightRef = useRef(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [ownerWorkspaceId, setOwnerWorkspaceId] = useState<string | null>(null);
   const [publisherIdentity, setPublisherIdentity] = useState<PublisherWorkspace | null>(null);
@@ -475,6 +477,7 @@ export default function NeedSubmitForm({ embedded = false, onSuccess }: NeedSubm
     setSubmitStatus("idle");
     setSubmittedSlug("");
     submissionKeyRef.current = "";
+    submissionInFlightRef.current = false;
     setErrorMessage("");
   };
 
@@ -506,6 +509,13 @@ export default function NeedSubmitForm({ embedded = false, onSuccess }: NeedSubm
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
+    if (!canStartNeedFinalSubmission({
+      step,
+      finalStep: STEPS.length - 1,
+      submitIntent: submitter?.dataset.submitIntent,
+      inFlight: submissionInFlightRef.current,
+    })) return;
     if (!ownerWorkspaceId) {
       setErrorMessage("برای ثبت نیاز، هویت منتشرکننده را از بخش «انتشار به نام» انتخاب کن.");
       setSubmitStatus("error");
@@ -517,6 +527,7 @@ export default function NeedSubmitForm({ embedded = false, onSuccess }: NeedSubm
       return;
     }
 
+    submissionInFlightRef.current = true;
     setIsSubmitting(true);
     setSubmitStatus("idle");
     setErrorMessage("");
@@ -571,6 +582,7 @@ export default function NeedSubmitForm({ embedded = false, onSuccess }: NeedSubm
       setSubmitStatus("error");
       setErrorMessage(error instanceof Error ? error.message : "ثبت نیاز ناموفق بود.");
     } finally {
+      submissionInFlightRef.current = false;
       setIsSubmitting(false);
     }
   }
@@ -794,6 +806,7 @@ export default function NeedSubmitForm({ embedded = false, onSuccess }: NeedSubm
             ) : (
               <button
                 type="submit"
+                data-submit-intent="final"
                 disabled={isSubmitting || isUploading || !title.trim() || !summary.trim() || !category || !problem.trim() || !description.trim()}
                 className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-violet-600 px-6 text-sm font-black text-white shadow-lg shadow-violet-200 transition hover:-translate-y-0.5 hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-45 sm:h-14 sm:w-auto"
               >

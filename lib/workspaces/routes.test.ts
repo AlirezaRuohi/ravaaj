@@ -9,6 +9,7 @@ import { withApiErrors } from "../http/api-errors";
 import { PublicRequestError } from "../http/public-request-error";
 import { productMutationFailure } from "../products/mutation-errors";
 import { productSubmissionSchema } from "../products/submission-schema";
+import { validateProductSubmission } from "../products/submission-validation";
 import { isProductSubmissionCategory, isProductSubmissionStage } from "../products/submission-policy";
 import { prisma } from "../db/prisma";
 import { assertWorkspaceContentAccess, assertWorkspaceFinanceAccess, assertWorkspaceMemberAdminAccess } from "./service";
@@ -23,6 +24,7 @@ function loadRoute(file: string, prisma: unknown, access: () => Promise<unknown>
     "@/lib/http/api-errors": { withApiErrors },
     "@/lib/products/mutation-errors": { productMutationFailure },
     "@/lib/products/submission-schema": { productSubmissionSchema },
+    "@/lib/products/submission-validation": { validateProductSubmission },
     "@/lib/products/submission-policy": { isProductSubmissionCategory, isProductSubmissionStage },
     "@/lib/auth/session": { getSessionUserId: async () => "user-1" },
     "@/lib/db/prisma": { prisma },

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { validateProductSubmission } from "@/lib/products/submission-validation";
 
 const text = z.string();
 const stringList = z.array(text);
@@ -6,7 +7,7 @@ const stringList = z.array(text);
 // Validate before trimming/spreading input or passing it to the data layer.
 // Drafts may omit the required publication fields; the route checks those
 // after normalization when a product is submitted for review.
-export const productSubmissionSchema = z.object({
+const productSubmissionObject = z.object({
   name: text,
   slug: text,
   draftSlug: text,
@@ -61,3 +62,13 @@ export const productSubmissionSchema = z.object({
   ownerWorkspaceId: text,
   acceptedTerms: z.boolean(),
 }).partial();
+
+export const productSubmissionSchema = productSubmissionObject.superRefine((value, ctx) => {
+  for (const issue of validateProductSubmission(value as Record<string, unknown>)) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: [issue.field],
+      message: issue.message,
+    });
+  }
+});

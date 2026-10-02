@@ -1,7 +1,7 @@
 import { Prisma, ReviewStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { isDatabaseSchemaDriftError } from "@/lib/db/schema-compat";
-import { isDeploySafeMediaUrl, isTrustedPersistedMediaUrl } from "@/lib/media/public-url";
+import { isTrustedPersistedMediaUrl } from "@/lib/media/public-url";
 import {
   type ProductDetail,
   type ProductKind,
@@ -28,6 +28,7 @@ import type { PublicPublisherSummary } from "@/lib/public-profiles/publisher-typ
 import { isQuotaIncreaseBlocked } from "@/lib/revenue/quotas";
 import { normalizeProductLifecycleStage } from "@/lib/products/presentation";
 import { PRODUCT_PUBLICATION_TERMS_VERSION } from "@/lib/products/submission-policy";
+import { isSafeProductExternalUrl, validateProductSubmission } from "@/lib/products/submission-validation";
 import {
   appendProductMutationEvent,
   findProductMutationReceipt,
@@ -170,7 +171,7 @@ export function normalizeProductBadges(value: unknown, productTags: unknown = []
       const rawImageUrl = textValue(record.imageUrl ?? record.image ?? record.src ?? record.url);
       const rawLink = textValue(record.link ?? record.href);
       const imageUrl = rawImageUrl && isTrustedPersistedMediaUrl(rawImageUrl) ? rawImageUrl : "";
-      const link = rawLink && isDeploySafeMediaUrl(rawLink) ? rawLink : "";
+      const link = rawLink && isSafeProductExternalUrl(rawLink) ? rawLink : "";
       const type = textValue(record.type);
 
       // ریشهٔ باگ: در نسخه‌های قبلی، تگ‌های محصول داخل metadata.badges ذخیره شده‌اند
@@ -998,9 +999,13 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
   ].map(textValue).filter(Boolean);
   const unsafeMediaUrl = submittedMediaUrls.find((url) => !isTrustedPersistedMediaUrl(url));
   if (unsafeMediaUrl) throw new ProductValidationError("یکی از آدرس‌های رسانه برای محیط عمومی معتبر نیست. فایل را دوباره با آپلودر رواج بارگذاری کن.");
+  const validationIssues = validateProductSubmission(input as unknown as Record<string, unknown>, {
+    requirePublicationFields: input.publishMode !== "draft",
+  });
+  if (validationIssues.length) throw new ProductValidationError(validationIssues[0].message);
   const submittedLinks = [input.website, input.demoUrl, input.purchaseUrl].map(textValue).filter(Boolean);
-  if (submittedLinks.some((url) => !isDeploySafeMediaUrl(url))) {
-    throw new ProductValidationError("لینک‌های محصول باید آدرس عمومی و امن HTTPS باشند.");
+  if (submittedLinks.some((url) => !isSafeProductExternalUrl(url))) {
+    throw new ProductValidationError("لینک‌های محصول باید آدرس عمومی و امن HTTPS بدون اطلاعات ورود باشند.");
   }
   const needSlug = textValue(input.needSlug);
   if (needSlug) {
@@ -1166,6 +1171,11 @@ export async function dbUpdateProduct(
   if (!p) return { ok: false as const, status: 404, error: "Product not found" };
   if (!(await userCanManageOwnedEntity({ userId, ownerWorkspaceId: p.ownerWorkspaceId, legacyOwnerUserId: p.creatorId }))) return { ok: false as const, status: 403, error: "Not your product" };
 
+  const validationIssues = validateProductSubmission(fields as Record<string, unknown>, {
+    requirePublicationFields: fields.publishMode === "review" || fields.publishMode === "scheduled",
+  });
+  if (validationIssues.length) return { ok: false as const, status: 400, error: validationIssues[0].message };
+
   const beforeMeta = structuredClone((p.metadata ?? {}) as Record<string, unknown>);
   const meta = structuredClone(beforeMeta);
   const galleryLimit = await productGalleryLimitForWorkspace(p.ownerWorkspaceId);
@@ -1190,20 +1200,18 @@ export async function dbUpdateProduct(
       }
     }
   }
-  if (p.status === ReviewStatus.needs_edit && typeof fields.publishMode !== "string") {
-    data.status = ReviewStatus.pending_review;
-    meta.status = "pending_review";
-  }
+  // A needs-edit product stays needs-edit until the client explicitly submits
+  // review/scheduled intent with the current publication consent.
   // اطلاعاتِ محصول (قابلِ ویرایش): لینک رسمی + پلتفرم + زبان + مدلِ دسترسی → در metadata.
   if (typeof fields.website === "string") {
     const w = fields.website.trim();
-    if (w && !isDeploySafeMediaUrl(w)) return { ok: false as const, status: 400, error: "لینک رسمی باید آدرس عمومی و امن HTTPS باشد." };
+    if (w && !isSafeProductExternalUrl(w)) return { ok: false as const, status: 400, error: "لینک رسمی باید آدرس عمومی و امن HTTPS باشد." };
     data.website = w || null;
     meta.officialUrl = w;
   }
   if (typeof fields.demoUrl === "string") {
     const d = fields.demoUrl.trim();
-    if (d && !isDeploySafeMediaUrl(d)) return { ok: false as const, status: 400, error: "لینک مشاهده محصول باید آدرس عمومی و امن HTTPS باشد." };
+    if (d && !isSafeProductExternalUrl(d)) return { ok: false as const, status: 400, error: "لینک مشاهده محصول باید آدرس عمومی و امن HTTPS باشد." };
     data.demoUrl = d || null;
     meta.demoUrl = d;
   }
@@ -1230,7 +1238,7 @@ export async function dbUpdateProduct(
       phone: typeof fields.phone === "string" ? fields.phone.trim() || null : currentContact.phone ?? null,
       purchaseUrl: typeof fields.purchaseUrl === "string" ? fields.purchaseUrl.trim() || null : currentContact.purchaseUrl ?? null,
     };
-    if (typeof nextContact.purchaseUrl === "string" && nextContact.purchaseUrl && !isDeploySafeMediaUrl(nextContact.purchaseUrl)) {
+    if (typeof nextContact.purchaseUrl === "string" && nextContact.purchaseUrl && !isSafeProductExternalUrl(nextContact.purchaseUrl)) {
       return { ok: false as const, status: 400, error: "لینک خرید باید آدرس عمومی و امن HTTPS باشد." };
     }
     data.contact = nextContact as Prisma.InputJsonValue;
