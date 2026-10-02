@@ -31,6 +31,13 @@ import { campaignFeePolicyVersion, campaignPlatformFeeBps, campaignPlatformFeePe
 import { campaignPaymentContributionAmount } from "@/lib/payments/reconciliation";
 import { campaignDeliveryLeadDays, campaignInitialFundStatus } from "@/lib/campaign-publication";
 import { userCanManageOwnedEntity } from "@/lib/workspaces/service";
+import {
+  legacyPublicPublisherSummary,
+  resolvePublisherIdentities,
+  resolvePublisherIdentity,
+  toPublicPublisherSummary,
+} from "@/lib/public-profiles/publisher-identity";
+import type { PublicPublisherSummary } from "@/lib/public-profiles/publisher-types";
 
 export const PUBLIC_CAMPAIGN_STATUSES: ReviewStatus[] = [ReviewStatus.approved, ReviewStatus.published];
 type JsonRecord = Record<string, unknown>;
@@ -310,15 +317,28 @@ async function linkedItemsForCampaigns(rows: CampaignRow[]) {
   return result;
 }
 
-async function buildHamrahi(c: CampaignRow, successfulPayments?: PaymentSignal[], preloadedLinked?: CampaignLinkedItems): Promise<HamrahiSummary> {
+async function buildHamrahi(
+  c: CampaignRow,
+  successfulPayments?: PaymentSignal[],
+  preloadedLinked?: CampaignLinkedItems,
+  resolvedPublisher?: PublicPublisherSummary | null,
+): Promise<HamrahiSummary> {
   const meta = asJsonRecord(c.metadata);
   const payments = successfulPayments ?? await prisma.payment.findMany({
     where: { campaignId: c.id, status: PaymentStatus.success },
     select: { campaignId: true, userId: true, amount: true, createdAt: true, metadata: true, campaignOrder: { select: { rewardShippingCost: true } } },
   });
   const aggregate = paymentAggregate(payments);
-  const ownerName = cleanText(c.ownerWorkspace?.displayName) || cleanText(c.creator?.name) || cleanText(meta.maker) || "تیم سازنده";
-  const ownerAvatar = cleanText(c.ownerWorkspace?.avatar) || cleanText(c.creator?.avatar);
+  const fallbackOwnerName = cleanText(c.ownerWorkspace?.displayName) || cleanText(c.creator?.name) || cleanText(meta.maker) || "تیم سازنده";
+  const fallbackOwnerAvatar = cleanText(c.ownerWorkspace?.avatar) || cleanText(c.creator?.avatar);
+  const publisher = resolvedPublisher ?? legacyPublicPublisherSummary({
+    displayName: fallbackOwnerName,
+    image: fallbackOwnerAvatar,
+    displayType: c.ownerWorkspace ? "organization" : "person",
+    organizationType: c.ownerWorkspace?.organization?.organizationType ?? null,
+  });
+  const ownerName = publisher.displayName;
+  const ownerAvatar = publisher.image || fallbackOwnerAvatar;
   const coverMedia = c.mediaItems.find((media) => media.role === "cover" && media.type === "image") ?? c.mediaItems.find((media) => media.type === "image");
   const introVideo = c.mediaItems.find((media) => media.role === "intro_video" && media.type === "video") ?? c.mediaItems.find((media) => media.type === "video");
   const image = coverMedia?.url || "";
@@ -352,6 +372,7 @@ async function buildHamrahi(c: CampaignRow, successfulPayments?: PaymentSignal[]
     makerRole: c.ownerWorkspace?.organization ? ({ startup: "استارتاپ", company: "شرکت", brand: "برند", team: "تیم", other: "کسب‌وکار" } as const)[c.ownerWorkspace.organization.organizationType] : publicCampaignMakerRole(meta.makerRole),
     avatar: ownerName.slice(0, 1),
     ownerAvatar: ownerAvatar || undefined,
+    publisher,
     collected: aggregate.collected,
     goal: Math.max(0, c.targetAmount ?? 0),
     companions: aggregate.companions,
@@ -564,7 +585,25 @@ export async function dbListHamrahiPage(query: CampaignListQuery) {
     paymentByCampaign.set(payment.campaignId, list);
   }
   const linked = await linkedItemsForCampaigns(orderedRows);
-  const items = await Promise.all(orderedRows.map((row) => buildHamrahi(row, paymentByCampaign.get(row.id) ?? [], linked.get(row.id))));
+  let publisherIdentities = new Map<string, Awaited<ReturnType<typeof resolvePublisherIdentity>> extends infer T ? Exclude<T, null> : never>();
+  if (workspaceAware) {
+    try {
+      publisherIdentities = await resolvePublisherIdentities(
+        orderedRows.map((row) => row.ownerWorkspaceId).filter((id): id is string => Boolean(id)),
+      );
+    } catch (error) {
+      console.error("[hamrahi:list] publisher identity enrichment failed closed", error);
+    }
+  }
+  const items = await Promise.all(orderedRows.map((row) => {
+    const identity = row.ownerWorkspaceId ? publisherIdentities.get(row.ownerWorkspaceId) : null;
+    return buildHamrahi(
+      row,
+      paymentByCampaign.get(row.id) ?? [],
+      linked.get(row.id),
+      identity ? toPublicPublisherSummary(identity) : null,
+    );
+  }));
   const total = countRows[0]?.count ? Number(countRows[0].count) : 0;
   return { items, total, page, limit, pages: Math.max(1, Math.ceil(total / limit)) };
 }
@@ -573,7 +612,8 @@ export async function dbGetHamrahiBySlug(rawSlug: string): Promise<HamrahiSummar
   const slug = decodeSlug(rawSlug);
   const campaign = await findPublicCampaignBySlugCompat(slug);
   if (!campaign || !isPublicCampaignStatus(campaign.status) || !isPublicCampaignLifecycle(campaign.lifecycleStatus)) return null;
-  return buildHamrahi(campaign);
+  const identity = campaign.ownerWorkspaceId ? await resolvePublisherIdentity(campaign.ownerWorkspaceId) : null;
+  return buildHamrahi(campaign, undefined, undefined, identity ? toPublicPublisherSummary(identity) : null);
 }
 
 export async function dbGetHamrahiBySlugForViewer(
@@ -594,7 +634,14 @@ export async function dbGetHamrahiBySlugForViewer(
     : baseAccess;
   if (!access.canView) return null;
   return {
-    item: await buildHamrahi(campaign),
+    item: await buildHamrahi(
+      campaign,
+      undefined,
+      undefined,
+      campaign.ownerWorkspaceId
+        ? await resolvePublisherIdentity(campaign.ownerWorkspaceId).then((identity) => identity ? toPublicPublisherSummary(identity) : null)
+        : null,
+    ),
     isOwner: access.isOwner,
     isAdmin: access.isAdmin,
     isPublic: access.isPublic,

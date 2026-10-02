@@ -1,3 +1,5 @@
+import type { PublicPublisherSummary } from "@/lib/public-profiles/publisher-types";
+
 // Shared public campaign contracts. Runtime campaign data always comes from
 // Prisma through lib/data/campaigns.ts; this module deliberately has no demo
 // records or secondary data source.
@@ -59,6 +61,7 @@ export type HamrahiSummary = {
   makerRole: string;
   avatar: string;
   ownerAvatar?: string;
+  publisher?: PublicPublisherSummary | null;
   collected: number;
   goal: number;
   companions: number;

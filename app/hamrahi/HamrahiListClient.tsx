@@ -3,7 +3,8 @@
 import { ResilientImage } from "@/components/media/ResilientImage";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { UserAvatar } from "@/components/UserAvatar";
+import { IdentityAvatar } from "@/components/identity/IdentityAvatar";
+import type { PublicPublisherSummary } from "@/lib/public-profiles/publisher-types";
 import { useEntityInteraction } from "@/lib/hooks/useEntityInteraction";
 import { CAMPAIGN_CATEGORIES, CAMPAIGN_STAGE_OPTIONS } from "@/lib/campaign-taxonomy";
 import { readJsonResponse } from "@/lib/http/read-json-response";
@@ -61,6 +62,7 @@ export type Invitation = {
   makerRole: string;
   avatar: string;
   ownerAvatar?: string;
+  publisher?: PublicPublisherSummary | null;
   collected: number;
   goal: number;
   companions: number;
@@ -1613,25 +1615,19 @@ function Badge({ label }: { label: string }) {
 }
 
 function OwnerAvatar({ invitation, size = "md" }: { invitation: Invitation; size?: "sm" | "md" }) {
-  const profileAvatar = invitation.ownerAvatar?.trim();
-  const fallbackText = (invitation.avatar || invitation.maker || "ر").slice(0, 2);
-  const className = cn(
-    "shrink-0 rounded-full border-2 border-white shadow-sm",
-    size === "sm" ? "h-8 w-8 text-xs" : "h-11 w-11 text-sm",
+  return (
+    <IdentityAvatar
+      avatar={invitation.publisher?.image ?? invitation.ownerAvatar}
+      name={invitation.publisher?.displayName ?? invitation.maker}
+      plusBadge={invitation.publisher?.plusBadge === true}
+      className={size === "sm" ? "h-8 w-8" : "h-11 w-11"}
+      avatarClassName={cn(
+        "rounded-full border-2 border-white bg-violet-50 font-black text-violet-700 shadow-sm",
+        size === "sm" ? "text-xs" : "text-sm",
+      )}
+      imgClassName="h-full w-full object-cover"
+    />
   );
-
-  if (profileAvatar) {
-    return (
-      <UserAvatar
-        avatar={profileAvatar}
-        name={invitation.maker}
-        className={className}
-        imgClassName="h-full w-full object-cover"
-      />
-    );
-  }
-
-  return <Avatar text={fallbackText} size={size} />;
 }
 
 function Avatar({ text, size = "md" }: { text: string; size?: "sm" | "md" }) {

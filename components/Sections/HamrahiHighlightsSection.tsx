@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { ResilientImage } from "@/components/media/ResilientImage";
 import PerformantCardCarousel from "@/components/shared/PerformantCardCarousel";
+import { MakerIdentity } from "@/components/identity/MakerIdentity";
+import type { PublicPublisherSummary } from "@/lib/public-profiles/publisher-types";
 import { type CSSProperties, type ElementType, type ReactNode } from "react";
 import {
   ArrowUpLeft,
@@ -41,6 +43,7 @@ type HamrahiCardItem = {
   badge: string;
   badgeIcon: ElementType;
   featured?: boolean;
+  publisher?: PublicPublisherSummary | null;
 };
 
 
@@ -56,6 +59,7 @@ export type HomeHamrahiItem = {
   companions?: number;
   gift?: string;
   badges?: string[];
+  publisher?: PublicPublisherSummary | null;
 };
 
 const faCompact = (value: number) => {
@@ -83,6 +87,7 @@ function apiHamrahiToCard(item: HomeHamrahiItem, index: number): HamrahiCardItem
     raisedAmount: raised ? faCompact(raised) : "۰",
     contributors: `${(item.companions ?? 0).toLocaleString("fa-IR")} نفر`,
     progress,
+    publisher: item.publisher ?? null,
     reward: item.gift || "هدیه همراهی",
     badge: item.badges?.[0] || "همراهی فعال",
     badgeIcon: index === 0 ? Handshake : index === 1 ? PackageCheck : Target,
@@ -299,6 +304,7 @@ function HamrahiCard({
           <p id={`${item.visual}-${position}-hamrahi-description`} itemProp="description" className="mt-1 line-clamp-2 text-[11px] font-semibold leading-5 text-slate-500 sm:text-[12px] md:text-[13px] md:leading-6 lg:text-[12px] lg:leading-6 xl:text-[13px] xl:leading-7">
             {item.description}
           </p>
+          <MakerIdentity identity={item.publisher} compact className="mt-2" />
 
           <div className="mt-2.5 rounded-[16px] border border-slate-100 bg-white p-2.5 lg:rounded-[22px] lg:p-3">
             <div className="mb-1.5 flex items-center justify-between gap-3 lg:mb-3">

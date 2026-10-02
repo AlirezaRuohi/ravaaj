@@ -15,6 +15,7 @@ import { readDiscussionDeepLinkId } from "@/lib/discussion-deep-link";
 import { CampaignOverview } from "@/components/hamrahi/CampaignOverview";
 import { ResilientImage } from "@/components/media/ResilientImage";
 import { EntityBreadcrumb } from "@/components/shared/EntityBreadcrumb";
+import { IdentityAvatar } from "@/components/identity/IdentityAvatar";
 import { CampaignDiscussions, QuestionsSection, RoadmapSection, UpdatesSection } from "@/components/hamrahi/CampaignCommunitySections";
 import {
   ArrowLeft,
@@ -614,7 +615,14 @@ function HeroSummary({ item, onShare, initialInteraction, onSupportChange }: { i
 
       <div className="mt-5 flex flex-col items-start gap-3 rounded-2xl border border-violet-100 bg-violet-50/55 p-3 min-[430px]:flex-row min-[430px]:items-center min-[430px]:justify-between">
         <div className="flex items-center gap-3">
-          <Avatar label={item.avatar} />
+          <IdentityAvatar
+            avatar={item.publisher?.image ?? item.ownerAvatar}
+            name={item.publisher?.displayName ?? item.maker}
+            plusBadge={item.publisher?.plusBadge === true}
+            className="h-10 w-10"
+            avatarClassName="rounded-full bg-violet-100 text-xs font-black text-violet-700 ring-1 ring-violet-200"
+            imgClassName="h-full w-full object-cover"
+          />
           <div className="text-right">
             <div className="flex items-center gap-1.5 text-sm font-black text-slate-900">
               {item.maker}
