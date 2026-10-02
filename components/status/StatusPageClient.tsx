@@ -256,8 +256,11 @@ export default function StatusPageClient({ initialStatus }: Props) {
   );
 
   const presentation = overallPresentation[data.status];
+  const hasIntentionallyDisabledService = data.services.some((service) => service.status === "maintenance");
   const friendlyCopy = data.status === "operational"
-    ? { headline: "همه سرویس‌ها در دسترس‌اند", summary: "در حال حاضر مشکلی در سرویس‌های اصلی رواج دیده نمی‌شود." }
+    ? hasIntentionallyDisabledService
+      ? { headline: "سرویس‌های فعال بدون اختلال‌اند", summary: "سرویس‌های فعال رواج در دسترس‌اند؛ برخی قابلیت‌ها طبق تنظیمات فعلی عمداً غیرفعال هستند." }
+      : { headline: "همه سرویس‌های پیکربندی‌شده در دسترس‌اند", summary: "در حال حاضر مشکلی در سرویس‌های فعال رواج دیده نمی‌شود." }
     : data.status === "degraded"
       ? { headline: "چند سرویس نیاز به بررسی دارد", summary: "ممکن است بعضی بخش‌ها کند یا ناپایدار باشند. وضعیت در حال بررسی است." }
       : { headline: "در بخشی از رواج اختلال داریم", summary: "بعضی قابلیت‌ها ممکن است موقتاً در دسترس نباشند. در حال رفع مشکل هستیم." };

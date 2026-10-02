@@ -79,7 +79,7 @@ const suggestedRoutes = [
     title: "همراهی با محصولات",
     description: "محصولاتی را ببین که برای ساخت، تکمیل یا عرضه همراه می‌خواهند",
     action: "دیدن همراهی‌ها",
-    href: "/needs",
+    href: "/hamrahi",
     tone: "purple" as const,
     imageSrc: "/images/illustrations/needs.webp",
   },

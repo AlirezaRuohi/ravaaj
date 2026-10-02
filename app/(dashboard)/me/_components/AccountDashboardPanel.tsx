@@ -397,6 +397,9 @@ function SettingsToggleRow({
   return (
     <button
       type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-busy={busy}
       onClick={onChange}
       disabled={disabled || busy}
       className={cn(

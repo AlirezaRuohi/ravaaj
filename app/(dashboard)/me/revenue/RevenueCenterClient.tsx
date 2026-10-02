@@ -983,12 +983,14 @@ function PlanCard({
       </p>
 
       <div className="mt-4 space-y-2">
-        {plan.features.map((key) => (
-          <p key={key} className="flex items-center gap-2 text-xs font-bold text-slate-600">
-            <Check className="h-4 w-4 text-emerald-600" />
-            {entitlementLabels[key] || key}
-          </p>
-        ))}
+        {plan.features
+          .filter((key) => Object.prototype.hasOwnProperty.call(entitlementLabels, key))
+          .map((key) => (
+            <p key={key} className="flex items-center gap-2 text-xs font-bold text-slate-600">
+              <Check className="h-4 w-4 text-emerald-600" />
+              {entitlementLabels[key]}
+            </p>
+          ))}
       </div>
 
       <div className="mt-4 grid grid-cols-2 gap-2 text-[10px] font-bold text-slate-500">

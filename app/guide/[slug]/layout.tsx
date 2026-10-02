@@ -1,5 +1,3 @@
-import RavajFooter from "@/components/layout/Footer";
-import RavajHeader from "@/components/layout/PublicHeader";
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 
@@ -50,9 +48,5 @@ export const viewport: Viewport = {
 };
 
 export default function GuideTrainingLayout({ children }: { children: ReactNode }) {
-   return <>
-  <RavajHeader />
-  {children}
-  <RavajFooter showCta={false} />
-  </>;
+  return children;
 }
