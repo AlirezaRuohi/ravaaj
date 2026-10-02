@@ -37,7 +37,6 @@ import { discussionAnchorId } from "@/lib/discussion-deep-link";
 import { fetchDashboardJson } from "@/lib/dashboard/client-request";
 import { emojiFor } from "@/lib/emoji-icon";
 import { IdentityAvatar } from "@/components/identity/IdentityAvatar";
-import WorkspaceSwitcher from "@/components/workspaces/WorkspaceSwitcher";
 import { CONTENT_CATEGORIES, NEED_TAG_LIMIT, NEED_TAG_SUGGESTIONS, NEED_URGENCY_OPTIONS, normalizeNeedTags, normalizeNeedUrgency } from "@/lib/content-taxonomy";
 import {
   AlertCircle,
@@ -227,6 +226,30 @@ type DashboardView =
   | "need-submit"
   | "idea-submit"
   | "hamrahi-submit";
+
+const DASHBOARD_VIEW_TITLE: Record<DashboardView, string> = {
+  "for-me": "نمای کلی",
+  products: "محصولات من",
+  needs: "نیازهای من",
+  campaigns: "همراهی‌های ساخته‌شده",
+  supports: "حمایت‌های من",
+  "campaign-tracking": "همراهی‌های حمایت‌شده",
+  messages: "گفت‌وگوهای من",
+  support: "پشتیبانی",
+  invite: "دعوت دوستان",
+  saved: "ذخیره‌شده‌ها",
+  following: "دنبال‌شده‌ها",
+  reminders: "یادآوری‌های لانچ",
+  rewards: "پاداش‌ها",
+  wallet: "کیف پول",
+  payments: "پرداخت‌ها و رسیدها",
+  badges: "رشد و اعتبار",
+  account: "حساب من",
+  "product-submit": "ثبت محصول",
+  "need-submit": "ثبت نیاز",
+  "idea-submit": "ثبت ایده",
+  "hamrahi-submit": "ساخت همراهی",
+};
 
 const DASHBOARD_VIEWS: DashboardView[] = [
   "for-me",
@@ -714,23 +737,19 @@ export default function RavajDashboardTabletHeadersFixedPage({
         }
 
         .dashboard-card {
-          border: 1px solid rgba(237, 233, 254, 0.95);
-          background: rgba(255, 255, 255, 0.88);
-          border-radius: 1.65rem;
-          box-shadow: 0 18px 60px rgba(76, 29, 149, 0.06);
-          backdrop-filter: blur(18px);
+          border: 1px solid rgba(226, 232, 240, 0.78);
+          background: #ffffff;
+          border-radius: 1.4rem;
+          box-shadow: 0 8px 28px rgba(15, 23, 42, 0.045);
         }
 
         .dashboard-panel-enter {
-          animation: dashboardPanelEnter 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
-          will-change: transform, opacity;
-          transform-origin: center bottom;
+          animation: dashboardPanelEnter 0.18s ease-out both;
         }
 
-        /* محوِ یکدست از پایین به بالا (با translate3d روی GPU؛ بدون reflow و پرش) */
         @keyframes dashboardPanelEnter {
-          from { opacity: 0; transform: translate3d(0, 14px, 0); }
-          to { opacity: 1; transform: translate3d(0, 0, 0); }
+          from { opacity: 0; }
+          to { opacity: 1; }
         }
 
         @media (prefers-reduced-motion: reduce) {
@@ -8201,12 +8220,15 @@ function DashboardTopbar({
   };
 
   return (
-    <header ref={topbarRootRef} className="sticky top-2 z-40 mx-auto w-full max-w-[1560px] px-2 sm:top-4 sm:px-5 md:px-6 xl:px-8">
-      <div className="rounded-[24px] border border-violet-100/80 bg-white/92 p-2 shadow-[0_14px_46px_rgba(76,29,149,0.07)] backdrop-blur-xl sm:rounded-[30px] sm:p-3 sm:shadow-[0_18px_70px_rgba(76,29,149,0.08)]">
+    <header ref={topbarRootRef} className="sticky top-2 z-40 mx-auto w-full max-w-[1560px] px-2 sm:top-3 sm:px-5 md:px-6 xl:px-8">
+      <div className="rounded-[22px] border border-slate-200/80 bg-white p-2 shadow-[0_10px_34px_rgba(15,23,42,0.065)] sm:rounded-[26px] sm:p-2.5">
         <div className="flex items-center justify-between gap-2 sm:gap-3" dir="rtl">
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-            <div className="hidden sm:block">
-              <WorkspaceSwitcher compact />
+            <div className="min-w-0 text-right">
+              <p className="text-[10px] font-black text-violet-600 sm:text-[11px]">داشبورد رواج</p>
+              <h1 className="mt-0.5 max-w-[150px] truncate text-sm font-black text-slate-950 sm:max-w-[220px] sm:text-base">
+                {DASHBOARD_VIEW_TITLE[activeView]}
+              </h1>
             </div>
 
             <button
@@ -8238,7 +8260,7 @@ function DashboardTopbar({
                 onClick={() => navigateTo("messages")}
                 className={cn(
                   "group relative grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-2xl border shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700 hover:shadow-[0_14px_30px_rgba(124,58,237,0.12)] sm:h-12 sm:w-12",
-                  activeView === "messages" ? "border-violet-200 bg-violet-50 text-violet-700 ring-4 ring-violet-100" : "border-slate-100 bg-slate-50 text-slate-700",
+                  activeView === "messages" ? "border-violet-200 bg-violet-50 text-violet-700 ring-4 ring-violet-100" : "border-slate-200/80 bg-white text-slate-700",
                 )}
                 aria-label="گفت‌وگوهای من"
               >
@@ -8259,7 +8281,7 @@ function DashboardTopbar({
                 }}
                 className={cn(
                   "group relative grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-2xl border shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700 hover:shadow-[0_14px_30px_rgba(124,58,237,0.12)] sm:h-12 sm:w-12",
-                  openPanel === "notifications" ? "border-violet-200 bg-violet-50 text-violet-700 ring-4 ring-violet-100" : "border-slate-100 bg-slate-50 text-slate-700",
+                  openPanel === "notifications" ? "border-violet-200 bg-violet-50 text-violet-700 ring-4 ring-violet-100" : "border-slate-200/80 bg-white text-slate-700",
                 )}
                 aria-label="مشاهده اعلان‌ها"
                 aria-expanded={openPanel === "notifications"}
@@ -8346,7 +8368,7 @@ function DashboardTopbar({
                 type="button"
                 onClick={() => setOpenPanel(openPanel === "profile" ? null : "profile")}
                 className={cn(
-                  "flex h-11 shrink-0 items-center gap-2 rounded-2xl border bg-slate-50 px-2 shadow-sm transition-all duration-300 hover:border-violet-200 hover:bg-white hover:shadow-[0_14px_30px_rgba(124,58,237,0.10)] sm:h-auto sm:gap-3 sm:rounded-[24px] sm:px-3 sm:py-2",
+                  "flex h-11 shrink-0 items-center gap-2 rounded-2xl border bg-white px-2 shadow-[0_6px_18px_rgba(15,23,42,0.05)] transition-colors duration-200 hover:border-violet-200 hover:bg-violet-50/40 sm:h-auto sm:gap-3 sm:rounded-[20px] sm:px-3 sm:py-2",
                   openPanel === "profile" ? "border-violet-200 bg-white ring-4 ring-violet-100" : "border-slate-100",
                 )}
                 aria-label="منوی پروفایل"
@@ -8355,7 +8377,7 @@ function DashboardTopbar({
                 <ChevronDown className={cn("hidden h-4 w-4 text-slate-400 transition-transform duration-300 sm:block", openPanel === "profile" && "rotate-180 text-violet-700")} />
                 <div className="hidden text-right sm:block">
                   <p className="max-w-[128px] truncate text-sm font-extrabold text-slate-800 lg:max-w-none">سلام، {userName}</p>
-                  <p className="text-xs font-medium text-slate-500">کاربر فعال</p>
+                  <p className="text-xs font-bold text-slate-400">حساب من</p>
                 </div>
                 <IdentityAvatar
                   avatar={user?.avatar}
@@ -8570,7 +8592,7 @@ function SidebarContent({
   return (
     <aside
       dir="rtl"
-      className="flex h-full min-h-0 max-h-full w-full flex-col overflow-hidden rounded-[24px] border border-violet-100/80 bg-white/95 shadow-[0_24px_80px_rgba(76,29,149,0.10)] backdrop-blur-xl sm:rounded-[30px]"
+      className="flex h-full min-h-0 max-h-full w-full flex-col overflow-hidden rounded-[24px] border border-slate-200/80 bg-white shadow-[0_16px_50px_rgba(15,23,42,0.07)] sm:rounded-[30px]"
     >
       <div className="shrink-0 px-5 pb-4 pt-5">
         <div className="flex items-start justify-between gap-3">
