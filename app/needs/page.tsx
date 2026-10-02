@@ -1,5 +1,6 @@
 import NeedsListClient, { type ApiNeed } from "./NeedsListClient";
 import { dbListNeeds, deriveNeedSolutionStatuses } from "@/lib/data/needs";
+import { resolvePublisherIdentities, toPublicPublisherSummary } from "@/lib/public-profiles/publisher-identity";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -17,7 +18,12 @@ function text(value: unknown) {
 async function getInitialNeeds(): Promise<ApiNeed[]> {
   try {
     const rows = await dbListNeeds();
-    const solutionStatuses = await deriveNeedSolutionStatuses(rows).catch(() => new Map());
+    const [solutionStatuses, publishers] = await Promise.all([
+      deriveNeedSolutionStatuses(rows).catch(() => new Map()),
+      resolvePublisherIdentities(
+        rows.map((need) => need.ownerWorkspaceId).filter((id): id is string => Boolean(id)),
+      ).catch(() => new Map()),
+    ]);
 
     return rows.map((need) => {
       const metadata = asRecord(need.metadata);
@@ -46,6 +52,9 @@ async function getInitialNeeds(): Promise<ApiNeed[]> {
         isOwner: false,
         visibility: "public",
         createdAt: need.createdAt.toISOString(),
+        publisher: need.ownerWorkspaceId && publishers.get(need.ownerWorkspaceId)
+          ? toPublicPublisherSummary(publishers.get(need.ownerWorkspaceId)!)
+          : null,
       };
     });
   } catch (error) {

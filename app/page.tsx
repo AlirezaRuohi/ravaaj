@@ -16,6 +16,7 @@ import UpcomingLaunchesSection from "@/components/Sections/UpcomingLaunchesSecti
 import { getHomeLandingConfig } from "@/lib/data/homepage-cms";
 import { dbListNeeds } from "@/lib/data/needs";
 import { dbListHamrahiPage } from "@/lib/data/campaigns";
+import { resolvePublisherIdentities, toPublicPublisherSummary } from "@/lib/public-profiles/publisher-identity";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
 
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").replace(/\/$/, "");
@@ -102,11 +103,14 @@ function HomeAmbientBand({
 async function getInitialHomeNeeds(): Promise<ApiNeedItem[]> {
   try {
     const rows = await dbListNeeds();
-    return rows
+    const selected = rows
       .slice()
       .sort((left, right) => right.createdAt.getTime() - left.createdAt.getTime())
-      .slice(0, 6)
-      .map((need) => {
+      .slice(0, 6);
+    const publishers = await resolvePublisherIdentities(
+      selected.map((need) => need.ownerWorkspaceId).filter((id): id is string => Boolean(id)),
+    ).catch(() => new Map());
+    return selected.map((need) => {
         const metadata = need.metadata && typeof need.metadata === "object" && !Array.isArray(need.metadata)
           ? need.metadata as Record<string, unknown>
           : {};
@@ -124,6 +128,9 @@ async function getInitialHomeNeeds(): Promise<ApiNeedItem[]> {
           reviewStatus: String(need.status),
           isOwner: false,
           visibility: "public" as const,
+          publisher: need.ownerWorkspaceId && publishers.get(need.ownerWorkspaceId)
+            ? toPublicPublisherSummary(publishers.get(need.ownerWorkspaceId)!)
+            : null,
         };
       });
   } catch (error) {

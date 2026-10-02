@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { ResilientImage } from "@/components/media/ResilientImage";
+import { MakerIdentity } from "@/components/identity/MakerIdentity";
+import type { PublicPublisherSummary } from "@/lib/public-profiles/publisher-types";
 import SupportButton from "@/components/shared/SupportButton";
 import PerformantCardCarousel from "@/components/shared/PerformantCardCarousel";
 
@@ -53,6 +55,7 @@ type NeedItem = {
   badgeIcon: ElementType;
   featured?: boolean;
   ownerOnly?: boolean;
+  publisher?: PublicPublisherSummary | null;
 };
 
 const SECTION_TITLE_ID = "wish-someone-built-title";
@@ -154,6 +157,7 @@ export type ApiNeedItem = {
   reviewStatus?: string;
   isOwner?: boolean;
   visibility?: "public" | "owner_only";
+  publisher?: PublicPublisherSummary | null;
 };
 const faNum = (n: number) => new Intl.NumberFormat("fa-IR").format(n);
 
@@ -179,6 +183,7 @@ function mergeRealNeed(slot: NeedItem, real: ApiNeedItem): NeedItem {
         : "نیاز منتشرشده",
     badgeIcon: real.visibility === "owner_only" ? FlaskConical : Number(real.supportCount ?? 0) > 0 ? Heart : BadgePlus,
     ownerOnly: real.visibility === "owner_only",
+    publisher: real.publisher ?? null,
   };
 }
 
@@ -387,6 +392,7 @@ function NeedCard({
         <p id={`${need.visual}-${position}-need-description`} itemProp="description" className="mx-auto mt-1 line-clamp-2 max-w-[92%] text-center text-[11px] font-semibold leading-5 text-slate-500 sm:text-[12px] md:col-start-2 md:mx-0 md:max-w-full md:text-right md:text-[13px] md:leading-6 lg:mx-auto lg:min-h-[38px] lg:max-w-[92%] lg:text-center lg:text-[10.8px] lg:leading-[1.75] xl:min-h-[44px] xl:text-[12px] xl:leading-[1.8]">
           {need.description}
         </p>
+        <MakerIdentity identity={need.publisher} compact className="mt-2 justify-center md:col-start-2 md:justify-start lg:justify-center" />
 
         <div className="mt-auto pt-3 md:col-start-2 md:pt-4 lg:pt-4 xl:pt-5">
           <StatsPanel need={need} />

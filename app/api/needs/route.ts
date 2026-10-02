@@ -7,6 +7,7 @@ import { getEntityStatesForSlugs, type InteractionState } from "@/lib/data/inter
 import { consumeRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
 import { tryGetActiveWorkspaceForUser } from "@/lib/workspaces/context";
 import { resolveContentWorkspaceForUser } from "@/lib/workspaces/service";
+import { resolvePublisherIdentities, toPublicPublisherSummary } from "@/lib/public-profiles/publisher-identity";
 
 export const dynamic = "force-dynamic";
 
@@ -62,14 +63,20 @@ export async function GET(request: Request) {
         return b.createdAt.getTime() - a.createdAt.getTime();
       });
 
-      const [interactionResult, solutionResult] = await Promise.allSettled([
+      const [interactionResult, solutionResult, publisherResult] = await Promise.allSettled([
         user
           ? getEntityStatesForSlugs(user.id, "need", sortedRows.map((row) => row.slug))
           : Promise.resolve({} as Record<string, InteractionState>),
         deriveNeedSolutionStatuses(sortedRows),
+        resolvePublisherIdentities(
+          sortedRows
+            .map((row) => row.ownerWorkspaceId)
+            .filter((id): id is string => Boolean(id)),
+        ),
       ]);
       const interactionStates: Record<string, InteractionState> = interactionResult.status === "fulfilled" ? interactionResult.value : {};
       const solutionStatuses = solutionResult.status === "fulfilled" ? solutionResult.value : new Map<string, "بدون راه‌حل">();
+      const publisherIdentities = publisherResult.status === "fulfilled" ? publisherResult.value : new Map();
       if (interactionResult.status === "rejected") {
         degradedReasons.push("viewer_interactions");
         console.error("[needs:list] viewer interaction enrichment failed", interactionResult.reason);
@@ -77,6 +84,10 @@ export async function GET(request: Request) {
       if (solutionResult.status === "rejected") {
         degradedReasons.push("solution_status");
         console.error("[needs:list] solution enrichment failed", solutionResult.reason);
+      }
+      if (publisherResult.status === "rejected") {
+        degradedReasons.push("publisher_identity");
+        console.error("[needs:list] publisher identity enrichment failed closed", publisherResult.reason);
       }
 
       const needs = sortedRows.map((n) => {
@@ -103,6 +114,9 @@ export async function GET(request: Request) {
           reviewStatus: n.status,
           isOwner: Boolean(activeMembership && (n.ownerWorkspaceId === activeMembership.workspace.id || (activeMembership.workspace.type === "personal" && !n.ownerWorkspaceId && user && n.authorUserId === user.id))),
           visibility: ["approved", "published"].includes(String(n.status)) && meta.allowPublic !== false ? "public" : "owner_only",
+          publisher: n.ownerWorkspaceId && publisherIdentities.get(n.ownerWorkspaceId)
+            ? toPublicPublisherSummary(publisherIdentities.get(n.ownerWorkspaceId)!)
+            : null,
         };
       });
       return NextResponse.json(

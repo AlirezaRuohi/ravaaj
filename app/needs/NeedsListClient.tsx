@@ -30,6 +30,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useEntityInteraction } from "@/lib/hooks/useEntityInteraction";
+import { MakerIdentity } from "@/components/identity/MakerIdentity";
+import type { PublicPublisherSummary } from "@/lib/public-profiles/publisher-types";
 import { CONTENT_CATEGORIES, NEED_SOLUTION_STATUS, normalizeContentCategory, type NeedSolutionStatus } from "@/lib/content-taxonomy";
 
 type NeedCategory = "همه نیازها" | (typeof CONTENT_CATEGORIES)[number];
@@ -58,6 +60,7 @@ type Need = {
   visibility?: "public" | "owner_only";
   hot?: boolean;
   createdAt: string;
+  publisher?: PublicPublisherSummary | null;
 };
 
 type CategoryItem = {
@@ -123,6 +126,7 @@ export type ApiNeed = {
   isOwner?: boolean;
   visibility?: "public" | "owner_only";
   createdAt: string;
+  publisher?: PublicPublisherSummary | null;
 };
 
 // نگاشتِ نیازِ دیتابیس به شکلِ نمایشیِ صفحه (با coercionِ دسته/وضعیت به مقادیر مجاز).
@@ -152,6 +156,7 @@ function apiToNeed(item: ApiNeed, index: number): Need {
     isOwner: item.isOwner === true,
     visibility: item.visibility,
     createdAt: item.createdAt ?? new Date().toISOString(),
+    publisher: item.publisher ?? null,
   };
 }
 
@@ -913,6 +918,7 @@ function NeedCard({ need, index }: { need: Need; index: number }) {
       <p className="mt-2 line-clamp-2 min-h-[48px] text-sm font-semibold leading-6 text-slate-500">
         {need.description}
       </p>
+      <MakerIdentity identity={need.publisher} compact className="relative z-[2] mt-2" />
 
       {/* فاصله‌گیرِ منعطف: آمار و دکمه‌ها را به کفِ کارت می‌چسباند وقتی توضیحات کوتاه است */}
       <div className="grow" aria-hidden />
