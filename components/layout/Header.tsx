@@ -11,7 +11,6 @@ import { IdentityAvatar } from "@/components/identity/IdentityAvatar";
 import { useHasMounted } from "@/lib/hooks/useHasMounted";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import AuthModal from "@/components/auth/AuthModal";
-import WorkspaceSwitcher from "@/components/workspaces/WorkspaceSwitcher";
 
 // Dropdowns must escape the header panel (it uses `contain: paint`, which clips
 // descendants), so they render through a portal positioned under the anchor.
@@ -942,7 +941,6 @@ export default function RavajHeader({
                 </button>
               ) : (
                 <div className="hidden items-center gap-2 lg:flex">
-                  <WorkspaceSwitcher compact />
                   <Link
                     href="/me"
                     aria-label="داشبورد من"
@@ -1137,7 +1135,6 @@ export default function RavajHeader({
                     </button>
                   ) : (
                     <div className="space-y-2">
-                      <WorkspaceSwitcher />
                       <div className="flex items-center justify-between gap-2 rounded-2xl bg-[#F5EFFF] p-3">
                         <Link href="/me" onClick={() => setIsMenuOpen(false)} className="flex min-w-0 items-center gap-3">
                           <IdentityAvatar
