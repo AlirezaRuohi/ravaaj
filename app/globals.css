@@ -402,7 +402,7 @@ button:focus-visible svg.lucide-x {
 
 /* Dashboard mobile ergonomics: iOS does not zoom focused form controls at 16px,
    and the fixed bottom navigation must never cover the last actionable control. */
-@media (max-width: 767px) {
+@media (max-width: 1023px) {
   .dashboard-shell input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
   .dashboard-shell textarea,
   .dashboard-shell select {

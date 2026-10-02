@@ -760,7 +760,7 @@ export default function NeedSubmitForm({ embedded = false, onSuccess }: NeedSubm
               type="button"
               onClick={() => changeStep(step - 1)}
               disabled={step === 0 || isSubmitting || isUploading}
-              className="ravaj-back-link ravaj-back-link--wide h-12 justify-self-start disabled:cursor-not-allowed disabled:opacity-40 sm:h-14"
+              className="ravaj-back-link ravaj-back-link--wide h-12 w-full justify-center disabled:cursor-not-allowed disabled:opacity-40 sm:h-14 sm:w-auto sm:justify-self-start"
             >
               <ArrowRight className="h-4 w-4" /> بازگشت
             </button>
@@ -769,7 +769,7 @@ export default function NeedSubmitForm({ embedded = false, onSuccess }: NeedSubm
                 type="button"
                 onClick={goNext}
                 disabled={!isStepComplete(step)}
-                className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-violet-600 px-6 text-sm font-black text-white shadow-lg shadow-violet-200 transition hover:-translate-y-0.5 hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-45 sm:h-14"
+                className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-violet-600 px-6 text-sm font-black text-white shadow-lg shadow-violet-200 transition hover:-translate-y-0.5 hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-45 sm:h-14 sm:w-auto"
               >
                 ادامه <ArrowLeft className="h-5 w-5" />
               </button>
@@ -777,7 +777,7 @@ export default function NeedSubmitForm({ embedded = false, onSuccess }: NeedSubm
               <button
                 type="submit"
                 disabled={isSubmitting || isUploading || !title.trim() || !summary.trim() || !category || !problem.trim() || !description.trim()}
-                className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-violet-600 px-6 text-sm font-black text-white shadow-lg shadow-violet-200 transition hover:-translate-y-0.5 hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-45 sm:h-14"
+                className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-violet-600 px-6 text-sm font-black text-white shadow-lg shadow-violet-200 transition hover:-translate-y-0.5 hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-45 sm:h-14 sm:w-auto"
               >
                 {isSubmitting ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}
                 {isSubmitting ? "در حال ثبت…" : "ارسال برای بررسی"}

@@ -308,17 +308,17 @@ export function DashboardOverview() {
           </div>
 
           {data.workspace.canManageContent ? (
-            <div className="flex flex-wrap gap-2">
+            <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
               <a
                 href={productSubmitHref}
                 onClick={(event) => navigateDashboard(productSubmitHref, event)}
-                className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-violet-700 px-5 text-sm font-black text-white no-underline shadow-[0_14px_32px_rgba(109,40,217,.20)] transition hover:bg-violet-800"
+                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-violet-700 px-4 text-sm font-black text-white no-underline shadow-[0_14px_32px_rgba(109,40,217,.20)] transition hover:bg-violet-800 sm:w-auto sm:px-5"
               >
                 <Plus className="h-4 w-4" />
                 ثبت محصول
               </a>
-              <details className="relative">
-                <summary className="inline-flex h-11 cursor-pointer list-none items-center justify-center gap-2 rounded-2xl border border-violet-100 bg-white px-4 text-xs font-black text-violet-700 transition hover:bg-violet-50">
+              <details className="relative w-full sm:w-auto">
+                <summary className="inline-flex h-11 w-full cursor-pointer list-none items-center justify-center gap-2 rounded-2xl border border-violet-100 bg-white px-4 text-xs font-black text-violet-700 transition hover:bg-violet-50 sm:w-auto">
                   ثبت مورد دیگر
                   <ArrowLeft className="h-4 w-4 rotate-90" />
                 </summary>
@@ -326,7 +326,7 @@ export function DashboardOverview() {
                   <a
                     href={needSubmitHref}
                     onClick={(event) => navigateDashboard(needSubmitHref, event)}
-                    className="flex h-10 items-center gap-2 rounded-xl px-3 text-xs font-black text-slate-700 no-underline transition hover:bg-violet-50 hover:text-violet-700"
+                    className="flex h-11 items-center gap-2 rounded-xl px-3 text-xs font-black text-slate-700 no-underline transition hover:bg-violet-50 hover:text-violet-700"
                   >
                     <Inbox className="h-4 w-4" />
                     ثبت نیاز
@@ -334,7 +334,7 @@ export function DashboardOverview() {
                   <a
                     href={campaignSubmitHref}
                     onClick={(event) => navigateDashboard(campaignSubmitHref, event)}
-                    className="flex h-10 items-center gap-2 rounded-xl px-3 text-xs font-black text-slate-700 no-underline transition hover:bg-violet-50 hover:text-violet-700"
+                    className="flex h-11 items-center gap-2 rounded-xl px-3 text-xs font-black text-slate-700 no-underline transition hover:bg-violet-50 hover:text-violet-700"
                   >
                     <Rocket className="h-4 w-4" />
                     ساخت همراهی
@@ -364,7 +364,7 @@ export function DashboardOverview() {
             </div>
             <Link
               href={revenueHref}
-              className="inline-flex h-10 items-center justify-center gap-2 rounded-2xl bg-violet-50 px-4 text-xs font-black text-violet-700 no-underline transition hover:bg-violet-100"
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-violet-50 px-4 text-xs font-black text-violet-700 no-underline transition hover:bg-violet-100"
             >
               مدیریت رواج پلاس
               <ArrowLeft className="h-4 w-4" />
@@ -379,7 +379,7 @@ export function DashboardOverview() {
             <button
               type="button"
               onClick={() => setRetryKey((value) => value + 1)}
-              className="h-10 rounded-2xl bg-white px-4 text-xs font-black text-rose-700 ring-1 ring-rose-100"
+              className="h-11 rounded-2xl bg-white px-4 text-xs font-black text-rose-700 ring-1 ring-rose-100"
             >
               تلاش دوباره
             </button>
@@ -397,7 +397,7 @@ export function DashboardOverview() {
             <button
               type="button"
               onClick={() => setRetryKey((value) => value + 1)}
-              className="h-10 rounded-2xl bg-white px-4 text-xs font-black text-rose-700 ring-1 ring-rose-100"
+              className="h-11 rounded-2xl bg-white px-4 text-xs font-black text-rose-700 ring-1 ring-rose-100"
             >
               تلاش دوباره
             </button>
