@@ -19,7 +19,7 @@ export default function DashboardMobileFixturePage() {
           این صفحه فقط در اجرای E2E فعال است و برای بررسی رفتار پوسته موبایل استفاده می‌شود.
         </p>
 
-        <form className="mt-6 space-y-4" onSubmit={(event) => event.preventDefault()}>
+        <form className="mt-6 space-y-4">
           <label className="block text-xs font-black text-slate-600">
             نام محصول
             <input
@@ -54,7 +54,7 @@ export default function DashboardMobileFixturePage() {
 
           <button
             data-testid="fixture-last-action"
-            type="submit"
+            type="button"
             className="h-12 w-full rounded-2xl bg-violet-700 px-5 text-sm font-black text-white sm:w-auto"
           >
             اقدام نهایی
