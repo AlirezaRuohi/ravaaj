@@ -22,7 +22,7 @@ export default function DashboardMobileFixturePage() {
         </p>
         <div className="mt-4 flex items-center gap-3 rounded-2xl border border-violet-100 bg-white p-3">
           <ResilientImage
-            src="/__e2e/missing-phase7-image.png"
+            src="file:///phase7-intentionally-broken-image.png"
             alt="تصویر خراب آزمایشی"
             className="h-12 w-12 rounded-xl object-cover"
             reportFailure={false}
