@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { Prisma } from "@prisma/client";
 import { withApiErrors } from "@/lib/http/api-errors";
 import { NextResponse } from "next/server";
 import { dbCreateNeed, dbListNeeds, dbListNeedsForWorkspace, deriveNeedSolutionStatuses, type NeedSubmission } from "@/lib/data/needs";
@@ -8,8 +10,46 @@ import { consumeRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
 import { tryGetActiveWorkspaceForUser } from "@/lib/workspaces/context";
 import { resolveContentWorkspaceForUser } from "@/lib/workspaces/service";
 import { resolvePublisherIdentities, toPublicPublisherSummary } from "@/lib/public-profiles/publisher-identity";
+import { prisma } from "@/lib/db/prisma";
 
 export const dynamic = "force-dynamic";
+
+function sha256(value: string) {
+  return createHash("sha256").update(value).digest("hex");
+}
+
+function stableJson(value: unknown): string {
+  if (Array.isArray(value)) return "[" + value.map((item) => stableJson(item)).join(",") + "]";
+  if (value && typeof value === "object") {
+    const record = value as Record<string, unknown>;
+    return "{" + Object.keys(record).sort().map((key) => JSON.stringify(key) + ":" + stableJson(record[key])).join(",") + "}";
+  }
+  return JSON.stringify(value) ?? "null";
+}
+
+function needIdempotency(input: { userId: string; workspaceId: string; clientKey: string | null; payload: NeedSubmission }) {
+  const clientKey = input.clientKey?.trim() ?? "";
+  if (!/^[A-Za-z0-9_-]{16,128}$/.test(clientKey)) return null;
+  return {
+    key: sha256(`${input.userId}\0${input.workspaceId}\0${clientKey}`),
+    payloadHash: sha256(stableJson({ ...input.payload, ownerWorkspaceId: input.workspaceId })),
+  };
+}
+
+async function replayedNeedResponse(idempotency: { key: string; payloadHash: string }) {
+  const existing = await prisma.need.findUnique({
+    where: { submissionKey: idempotency.key },
+    select: { slug: true, submissionPayloadHash: true },
+  });
+  if (!existing) return null;
+  if (existing.submissionPayloadHash !== idempotency.payloadHash) {
+    return NextResponse.json({ message: "این شناسه درخواست قبلاً با اطلاعات دیگری استفاده شده است." }, { status: 409 });
+  }
+  return NextResponse.json(
+    { ok: true, slug: existing.slug, idempotent: true, message: "این نیاز قبلاً با همین درخواست ثبت شده است." },
+    { status: 200 },
+  );
+}
 
 export async function GET(request: Request) {
   return withApiErrors("app/api/needs/route.ts:GET", "دریافت نیاز", async () => {
@@ -157,6 +197,15 @@ export async function POST(request: Request) {
     const body = (await request.json().catch(() => null)) as Partial<NeedSubmission>;
     if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ message: "اطلاعات فرم معتبر نیست. فرم را بررسی و دوباره ارسال کن." }, { status: 400 });
     const activeMembership = await resolveContentWorkspaceForUser(user.id, body.ownerWorkspaceId);
+    const idempotency = needIdempotency({
+      userId: user.id,
+      workspaceId: activeMembership.workspace.id,
+      clientKey: request.headers.get("idempotency-key"),
+      payload: body as NeedSubmission,
+    });
+    if (request.headers.has("idempotency-key") && !idempotency) {
+      return NextResponse.json({ message: "شناسه درخواست معتبر نیست." }, { status: 400 });
+    }
     const textFields = { title: "عنوان", summary: "توضیح کوتاه", category: "دسته‌بندی", problem: "صورت مسئله", description: "شرح نیاز", solution: "راه‌حل پیشنهادی" };
     const invalidField = Object.entries(textFields).find(([key]) => {
       const value = (body as Record<string, unknown>)[key];
@@ -173,9 +222,21 @@ export async function POST(request: Request) {
     }
 
     try {
-      const need = await dbCreateNeed(body as NeedSubmission, { userId: user.id, workspaceId: activeMembership.workspace.id });
+      if (idempotency) {
+        const replay = await replayedNeedResponse(idempotency);
+        if (replay) return replay;
+      }
+      const need = await dbCreateNeed(
+        body as NeedSubmission,
+        { userId: user.id, workspaceId: activeMembership.workspace.id },
+        idempotency ? { idempotency } : undefined,
+      );
       return NextResponse.json({ ok: true, slug: need.slug, message: "نیاز ثبت شد و برای بررسی ارسال شد." }, { status: 201 });
     } catch (error) {
+      if (idempotency && error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        const replay = await replayedNeedResponse(idempotency);
+        if (replay) return replay;
+      }
       throw error;
     }
   });

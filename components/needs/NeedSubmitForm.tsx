@@ -1,6 +1,7 @@
 "use client";
 
 
+import Link from "next/link";
 import { RuntimeImage } from "@/components/media/RuntimeImage";
 import { uploadManagedMedia } from "@/lib/media/client-upload";
 import { PublisherIdentitySelector, PublisherReviewCard, type PublisherWorkspace } from "@/components/identity/PublisherIdentitySelector";
@@ -391,6 +392,8 @@ export default function NeedSubmitForm({ embedded = false, onSuccess }: NeedSubm
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [submitStatus, setSubmitStatus] = useState<"idle" | "success" | "error">("idle");
+  const [submittedSlug, setSubmittedSlug] = useState("");
+  const submissionKeyRef = useRef("");
   const [errorMessage, setErrorMessage] = useState("");
   const [ownerWorkspaceId, setOwnerWorkspaceId] = useState<string | null>(null);
   const [publisherIdentity, setPublisherIdentity] = useState<PublisherWorkspace | null>(null);
@@ -470,6 +473,8 @@ export default function NeedSubmitForm({ embedded = false, onSuccess }: NeedSubm
     setTagInput("");
     setUrgency("medium");
     setSubmitStatus("idle");
+    setSubmittedSlug("");
+    submissionKeyRef.current = "";
     setErrorMessage("");
   };
 
@@ -516,6 +521,13 @@ export default function NeedSubmitForm({ embedded = false, onSuccess }: NeedSubm
     setSubmitStatus("idle");
     setErrorMessage("");
 
+    if (!submissionKeyRef.current) {
+      submissionKeyRef.current =
+        typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+          ? crypto.randomUUID()
+          : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
+    }
+
     try {
       const currentSolutions = currentSolutionsText
         .split("\n")
@@ -525,7 +537,10 @@ export default function NeedSubmitForm({ embedded = false, onSuccess }: NeedSubm
 
       const response = await fetch("/api/needs", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "Idempotency-Key": submissionKeyRef.current,
+        },
         credentials: "include",
         body: JSON.stringify({
           ownerWorkspaceId,
@@ -546,8 +561,10 @@ export default function NeedSubmitForm({ embedded = false, onSuccess }: NeedSubm
         }),
       });
 
-      const payload = (await response.json().catch(() => ({}))) as { message?: string };
+      const payload = (await response.json().catch(() => ({}))) as { message?: string; slug?: string };
       if (!response.ok) throw new Error(payload.message || "ثبت نیاز ناموفق بود.");
+      if (!payload.slug) throw new Error("شناسه نیاز ثبت‌شده از سرور دریافت نشد.");
+      setSubmittedSlug(payload.slug);
       setSubmitStatus("success");
       onSuccess?.();
     } catch (error) {
@@ -570,13 +587,14 @@ export default function NeedSubmitForm({ embedded = false, onSuccess }: NeedSubm
           <h1 className="mt-5 text-2xl font-black text-slate-950">نیاز با موفقیت ثبت شد</h1>
           <p className="mt-3 text-sm font-bold leading-7 text-slate-500">نیاز برای بررسی ارسال شد و نتیجه را می‌توانی از بخش «نیازهای من» پیگیری کنی.</p>
           <div className="mt-6 grid gap-3 sm:grid-cols-2">
-            <button
-              type="button"
-              onClick={() => embedded ? window.dispatchEvent(new CustomEvent("ravaj:view-change", { detail: { view: "needs" } })) : window.location.assign("/needs")}
-              className="inline-flex h-12 items-center justify-center rounded-2xl bg-violet-600 text-sm font-black text-white transition hover:bg-violet-700"
+            <Link
+              href={submittedSlug
+                ? `/me?view=needs&need=${encodeURIComponent(submittedSlug)}${ownerWorkspaceId ? `&workspace=${encodeURIComponent(ownerWorkspaceId)}` : ""}`
+                : "/me?view=needs"}
+              className="inline-flex h-12 items-center justify-center rounded-2xl bg-violet-600 text-sm font-black text-white no-underline transition hover:bg-violet-700"
             >
-              مشاهده نیازها
-            </button>
+              مشاهده نیاز ثبت‌شده
+            </Link>
             <button type="button" onClick={resetForm} className="inline-flex h-12 items-center justify-center rounded-2xl border border-violet-200 bg-white text-sm font-black text-violet-700 transition hover:bg-violet-50">
               ثبت نیاز جدید
             </button>

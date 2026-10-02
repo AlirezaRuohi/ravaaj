@@ -1144,8 +1144,10 @@ model Need {
   commentCount      Int @default(0)
   collectedAmount   Int @default(0)
 
-  metadata    Json?
-  publishedAt DateTime?
+  metadata              Json?
+  submissionKey         String?   @unique
+  submissionPayloadHash String?
+  publishedAt           DateTime?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 

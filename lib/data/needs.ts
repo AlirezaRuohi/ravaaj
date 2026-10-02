@@ -626,7 +626,11 @@ function buildNeedMetadata(input: NeedSubmission, refs: { productSlugs: string[]
   } as Prisma.InputJsonValue;
 }
 
-export async function dbCreateNeed(input: NeedSubmission, author?: string | { userId: string; workspaceId?: string | null }) {
+export async function dbCreateNeed(
+  input: NeedSubmission,
+  author?: string | { userId: string; workspaceId?: string | null },
+  options?: { idempotency?: { key: string; payloadHash: string } },
+) {
   const authorUserId = typeof author === "string" ? author : author?.userId;
   const ownerWorkspaceId = typeof author === "object" ? author.workspaceId ?? null : null;
   const title = str(input.title);
@@ -660,6 +664,8 @@ export async function dbCreateNeed(input: NeedSubmission, author?: string | { us
       authorUserId: authorUserId ?? null,
       ownerWorkspaceId,
       createdByUserId: authorUserId ?? null,
+      submissionKey: options?.idempotency?.key ?? null,
+      submissionPayloadHash: options?.idempotency?.payloadHash ?? null,
       metadata: buildNeedMetadata(input, refs),
     },
   });
