@@ -8250,8 +8250,8 @@ function DashboardTopbar({
   };
 
   return (
-    <header ref={topbarRootRef} className="sticky top-2 z-40 mx-auto w-full max-w-[1560px] px-2 sm:top-3 sm:px-5 md:px-6 xl:px-8">
-      <div className="rounded-[22px] border border-slate-200/80 bg-white p-2 shadow-[0_10px_34px_rgba(15,23,42,0.065)] sm:rounded-[26px] sm:p-2.5">
+    <header ref={topbarRootRef} className="sticky top-2 z-40 mx-auto w-full max-w-[1560px] px-2 sm:top-4 sm:px-5 md:px-6 xl:px-8">
+      <div className="rounded-[24px] border border-violet-100/80 bg-white p-2 shadow-[0_14px_46px_rgba(76,29,149,0.07)] sm:rounded-[30px] sm:p-3 sm:shadow-[0_18px_70px_rgba(76,29,149,0.08)]">
         <div className="flex items-center justify-between gap-2 sm:gap-3" dir="rtl">
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <button
@@ -8283,7 +8283,7 @@ function DashboardTopbar({
                 onClick={() => navigateTo("messages")}
                 className={cn(
                   "group relative grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-2xl border shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700 hover:shadow-[0_14px_30px_rgba(124,58,237,0.12)] sm:h-12 sm:w-12",
-                  activeView === "messages" ? "border-violet-200 bg-violet-50 text-violet-700 ring-4 ring-violet-100" : "border-slate-200/80 bg-white text-slate-700",
+                  activeView === "messages" ? "border-violet-200 bg-violet-50 text-violet-700 ring-4 ring-violet-100" : "border-slate-100 bg-slate-50 text-slate-700",
                 )}
                 aria-label="گفت‌وگوهای من"
               >
@@ -8304,7 +8304,7 @@ function DashboardTopbar({
                 }}
                 className={cn(
                   "group relative grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-2xl border shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700 hover:shadow-[0_14px_30px_rgba(124,58,237,0.12)] sm:h-12 sm:w-12",
-                  openPanel === "notifications" ? "border-violet-200 bg-violet-50 text-violet-700 ring-4 ring-violet-100" : "border-slate-200/80 bg-white text-slate-700",
+                  openPanel === "notifications" ? "border-violet-200 bg-violet-50 text-violet-700 ring-4 ring-violet-100" : "border-slate-100 bg-slate-50 text-slate-700",
                 )}
                 aria-label="مشاهده اعلان‌ها"
                 aria-expanded={openPanel === "notifications"}
@@ -8391,7 +8391,7 @@ function DashboardTopbar({
                 type="button"
                 onClick={() => setOpenPanel(openPanel === "profile" ? null : "profile")}
                 className={cn(
-                  "flex h-11 shrink-0 items-center gap-2 rounded-2xl border bg-white px-2 shadow-[0_6px_18px_rgba(15,23,42,0.05)] transition-colors duration-200 hover:border-violet-200 hover:bg-violet-50/40 sm:h-auto sm:gap-3 sm:rounded-[20px] sm:px-3 sm:py-2",
+                  "flex h-11 shrink-0 items-center gap-2 rounded-2xl border bg-white px-2 shadow-sm transition-all duration-300 hover:border-violet-200 hover:bg-white hover:shadow-[0_14px_30px_rgba(124,58,237,0.10)] sm:h-auto sm:gap-3 sm:rounded-[24px] sm:px-3 sm:py-2",
                   openPanel === "profile" ? "border-violet-200 bg-white ring-4 ring-violet-100" : "border-slate-100",
                 )}
                 aria-label="منوی پروفایل"
@@ -8615,7 +8615,7 @@ function SidebarContent({
   return (
     <aside
       dir="rtl"
-      className="flex h-full min-h-0 max-h-full w-full flex-col overflow-hidden rounded-[24px] border border-slate-200/80 bg-white shadow-[0_16px_50px_rgba(15,23,42,0.07)] sm:rounded-[30px]"
+      className="flex h-full min-h-0 max-h-full w-full flex-col overflow-hidden rounded-[24px] border border-violet-100/80 bg-white shadow-[0_24px_80px_rgba(76,29,149,0.10)] sm:rounded-[30px]"
     >
       <div className="shrink-0 px-5 pb-4 pt-5">
         <div className="flex items-start justify-between gap-3">
@@ -9033,18 +9033,16 @@ function SidebarActionTile({
       type="button"
       onClick={onClick}
       className={cn(
-        "group relative flex h-[96px] w-full cursor-pointer flex-col items-start justify-between overflow-hidden rounded-[22px] border-0 p-3 text-right transition-all duration-300 ease-out",
+        "group relative flex h-[96px] w-full cursor-pointer flex-col items-start justify-between overflow-hidden rounded-[22px] border border-slate-200 bg-white p-3 text-right shadow-[0_8px_22px_rgba(15,23,42,0.045)] transition-all duration-300 ease-out",
         danger
-          ? "bg-rose-50/80 text-rose-600 hover:-translate-y-0.5 hover:bg-rose-100/80 hover:text-rose-700 active:scale-[0.98]"
+          ? "text-rose-600 hover:-translate-y-0.5 hover:border-rose-200 hover:text-rose-700 hover:shadow-[0_12px_28px_rgba(244,63,94,0.08)] active:scale-[0.98]"
           : cn(
-              "bg-transparent",
               current.baseText,
-              current.hoverBg,
               current.hoverText,
-              "hover:-translate-y-0.5 active:scale-[0.98]",
+              "hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-[0_12px_28px_rgba(124,58,237,0.08)] active:scale-[0.98]",
             ),
-        active && !danger && current.activeBg,
-        active && danger && "is-active bg-rose-50/75 text-rose-600",
+        active && !danger && "is-active border-violet-200 bg-white text-violet-700 shadow-[0_12px_28px_rgba(124,58,237,0.08)]",
+        active && danger && "is-active border-rose-200 bg-white text-rose-600",
       )}
     >
       {badge ? (
@@ -9059,15 +9057,6 @@ function SidebarActionTile({
           {toFa(badge)}
         </span>
       ) : null}
-      <span
-        className={cn(
-          "pointer-events-none absolute inset-[-22px] z-0 bg-[length:230%_100%] bg-[position:130%_0] opacity-0 transition-opacity duration-300 group-hover:animate-[silverWave_1.65s_linear_infinite] group-hover:opacity-100 group-[.is-active]:animate-[silverWave_1.65s_linear_infinite] group-[.is-active]:opacity-100",
-          danger
-            ? "bg-[linear-gradient(115deg,transparent_0%,transparent_38%,rgba(244,63,94,0)_43%,rgba(244,63,94,0.22)_49%,rgba(255,255,255,0.44)_52%,rgba(244,63,94,0.18)_56%,transparent_64%,transparent_100%)]"
-            : current.wave,
-        )}
-      />
-
       <span
         className={cn(
           "pointer-events-none absolute left-3 top-3 z-[3] h-4 w-4 rounded-tl-[8px] border-l-[3px] border-t-[3px] opacity-0 -translate-x-1.5 -translate-y-1.5 scale-75 rotate-[-12deg] transition-all duration-300 ease-out before:absolute before:inset-[-7px] before:rounded-tl-xl before:border-l before:border-t before:opacity-0 before:transition-all before:duration-300 group-hover:animate-[cornerQuiver_1.4s_ease-in-out_infinite] group-hover:translate-x-0 group-hover:translate-y-0 group-hover:scale-100 group-hover:rotate-0 group-hover:opacity-100 group-hover:before:scale-100 group-hover:before:opacity-30 group-[.is-active]:animate-[cornerQuiver_1.4s_ease-in-out_infinite] group-[.is-active]:translate-x-0 group-[.is-active]:translate-y-0 group-[.is-active]:scale-100 group-[.is-active]:rotate-0 group-[.is-active]:opacity-100 group-[.is-active]:before:scale-100 group-[.is-active]:before:opacity-30",
