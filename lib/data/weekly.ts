@@ -11,6 +11,12 @@ import {
   type PublicProductMetadata,
 } from "@/lib/data/products";
 import { isTrustedPersistedMediaUrl } from "@/lib/media/public-url";
+import {
+  legacyPublicPublisherSummary,
+  resolvePublisherIdentities,
+  toPublicPublisherSummary,
+} from "@/lib/public-profiles/publisher-identity";
+import type { PublicPublisherSummary } from "@/lib/public-profiles/publisher-types";
 
 export type WeeklyDiscoveryItem = {
   id: number;
@@ -19,6 +25,7 @@ export type WeeklyDiscoveryItem = {
   href: string;
   title: string;
   creator: string;
+  publisher?: PublicPublisherSummary | null;
   description: string;
   // Compatibility name used by the existing client. This is now the number
   // of meaningful weekly engagement signals, not a lifetime "like" counter.
@@ -701,6 +708,73 @@ const getCachedWeeklyDiscoverySnapshot = unstable_cache(
   { revalidate: WEEKLY_CACHE_SECONDS },
 );
 
+async function enrichWeeklyPublishers(snapshot: WeeklyDiscoverySnapshot): Promise<WeeklyDiscoverySnapshot> {
+  if (!snapshot.items.length) return snapshot;
+
+  const productSlugs = snapshot.items.filter((item) => item.type === "product").map((item) => item.slug);
+  const needSlugs = snapshot.items.filter((item) => item.type === "idea").map((item) => item.slug);
+  const campaignSlugs = snapshot.items.filter((item) => item.type === "campaign").map((item) => item.slug);
+
+  const [productOwners, needOwners, campaignOwners] = await Promise.all([
+    productSlugs.length
+      ? prisma.product.findMany({
+          where: { slug: { in: productSlugs } },
+          select: { slug: true, ownerWorkspaceId: true },
+        }).catch((error) => {
+          console.error("[weekly-discovery] product publisher ownership unavailable", error);
+          return [];
+        })
+      : Promise.resolve([]),
+    needSlugs.length
+      ? prisma.need.findMany({
+          where: { slug: { in: needSlugs } },
+          select: { slug: true, ownerWorkspaceId: true },
+        }).catch((error) => {
+          console.error("[weekly-discovery] need publisher ownership unavailable", error);
+          return [];
+        })
+      : Promise.resolve([]),
+    campaignSlugs.length
+      ? prisma.campaign.findMany({
+          where: { slug: { in: campaignSlugs } },
+          select: { slug: true, ownerWorkspaceId: true },
+        }).catch((error) => {
+          console.error("[weekly-discovery] campaign publisher ownership unavailable", error);
+          return [];
+        })
+      : Promise.resolve([]),
+  ]);
+
+  const ownerByItem = new Map<string, string>();
+  for (const row of productOwners) if (row.ownerWorkspaceId) ownerByItem.set(`product:${row.slug}`, row.ownerWorkspaceId);
+  for (const row of needOwners) if (row.ownerWorkspaceId) ownerByItem.set(`idea:${row.slug}`, row.ownerWorkspaceId);
+  for (const row of campaignOwners) if (row.ownerWorkspaceId) ownerByItem.set(`campaign:${row.slug}`, row.ownerWorkspaceId);
+
+  const workspaceIds = [...new Set(ownerByItem.values())];
+  const identities = workspaceIds.length
+    ? await resolvePublisherIdentities(workspaceIds).catch((error) => {
+        console.error("[weekly-discovery] publisher identity enrichment failed closed", error);
+        return new Map();
+      })
+    : new Map();
+
+  return {
+    ...snapshot,
+    items: snapshot.items.map((item) => {
+      const workspaceId = ownerByItem.get(`${item.type}:${item.slug}`);
+      const identity = workspaceId ? identities.get(workspaceId) : null;
+      const publisher = identity
+        ? toPublicPublisherSummary(identity)
+        : legacyPublicPublisherSummary({ displayName: item.creator });
+      return {
+        ...item,
+        creator: publisher.displayName,
+        publisher,
+      };
+    }),
+  };
+}
+
 export async function dbGetWeeklyDiscoverySnapshot(): Promise<WeeklyDiscoverySnapshot> {
   const window = getCurrentWeeklyWindow();
   const bucketMs = WEEKLY_CACHE_SECONDS * 1000;
@@ -715,13 +789,16 @@ export async function dbGetWeeklyDiscoverySnapshot(): Promise<WeeklyDiscoverySna
     window.previousStartAt.getTime() + elapsedMs,
   );
 
-  return getCachedWeeklyDiscoverySnapshot(
+  const snapshot = await getCachedWeeklyDiscoverySnapshot(
     window.key,
     window.startAt.toISOString(),
     new Date(asOfMs).toISOString(),
     window.previousStartAt.toISOString(),
     new Date(previousAsOfMs).toISOString(),
   );
+  // Ranking stays cached, while public identity/Plus is resolved per request so
+  // an expired or newly activated badge does not inherit the five-minute rank cache.
+  return enrichWeeklyPublishers(snapshot);
 }
 
 // Complete weekly candidates are shared by the public page and admin settings.

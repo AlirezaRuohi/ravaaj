@@ -25,6 +25,8 @@ import {
 } from "lucide-react";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import type { WeeklyPeriod } from "@/lib/data/weekly-period";
+import { MakerIdentity } from "@/components/identity/MakerIdentity";
+import type { PublicPublisherSummary } from "@/lib/public-profiles/publisher-types";
 
 /**
  * نسخه v90: دکمه ساخت کارت اشتراک از بخش بنر حذف شد
@@ -44,6 +46,7 @@ export type WeeklyItem = {
   type: ItemType;
   title: string;
   creator: string;
+  publisher?: PublicPublisherSummary | null;
   description: string;
   likes: number;
   views: number;
@@ -1110,7 +1113,9 @@ function TopRankCard({ item, rank, featured, isCompact }: { item: WeeklyItem; ra
 
       <div className="flex flex-1 flex-col pt-4 text-right">
         <WeeklyTitleLink item={item} id={`weekly-item-${item.id}-title`} />
-        <p itemProp="creator" className="mt-1.5 text-sm font-bold text-slate-400">{item.creator}</p>
+        <div itemProp="creator" className="mt-1.5">
+          <MakerIdentity identity={item.publisher} prefix="" compact className="[&_strong]:max-w-[15rem]" />
+        </div>
         <p itemProp="description" className="weekly-line-clamp-2 mt-2 min-h-[52px] text-sm font-semibold leading-7 text-slate-500">
           {item.description}
         </p>
@@ -1169,7 +1174,9 @@ function SmallRankCard({ item, rank, className }: { item: WeeklyItem; rank: numb
 
       <div className="flex flex-1 flex-col pt-3 text-right">
         <WeeklyTitleLink item={item} id={`weekly-small-item-${item.id}-title`} compact />
-        <p itemProp="creator" className="mt-1 truncate text-[11px] font-bold text-slate-400">{item.creator}</p>
+        <div itemProp="creator" className="mt-1">
+          <MakerIdentity identity={item.publisher} prefix="" compact />
+        </div>
         <p itemProp="description" className="weekly-line-clamp-2 mt-2 min-h-[42px] text-[12px] font-semibold leading-5 text-slate-500">
           {item.description}
         </p>
