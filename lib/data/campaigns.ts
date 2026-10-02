@@ -3,7 +3,8 @@ import { PaymentStatus, Prisma, ReviewStatus } from "@prisma/client";
 import type { HamrahiAudienceItem, HamrahiMedia, HamrahiSummary, HamrahiSupportPackage } from "@/lib/ravaj-hamrahi";
 import { prisma } from "@/lib/db/prisma";
 import { isDatabaseSchemaDriftError } from "@/lib/db/schema-compat";
-import { dbDiscussionLikeInfo, resolveUserName } from "@/lib/data/products";
+import { dbDiscussionLikeInfo, resolveUserDisplay } from "@/lib/data/products";
+import { resolvePersonalUserPlusBadges } from "@/lib/public-profiles/plus-badge";
 import { dbCreateNotification } from "@/lib/data/notifications";
 import { dbGetCampaignAccess, resolveCampaignAccess } from "@/lib/data/campaign-access";
 import { syncCampaignRewards } from "@/lib/data/campaign-rewards";
@@ -1315,6 +1316,8 @@ export async function dbGetCampaignSupporters(
 export type CampaignDiscussion = {
   id: string;
   user: string;
+  avatar?: string | null;
+  plusBadge?: boolean;
   role: string;
   question: string;
   tags: string[];
@@ -1322,7 +1325,7 @@ export type CampaignDiscussion = {
   likedByMe: boolean;
   isMine: boolean;
   time: string;
-  replies: { id: string; user: string; role: string; text: string; time: string }[];
+  replies: { id: string; user: string; avatar?: string | null; plusBadge?: boolean; role: string; text: string; time: string }[];
   replyCount: number;
   hasMoreReplies: boolean;
 };
@@ -1360,19 +1363,34 @@ export async function dbGetCampaignDiscussions(
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: limit + 1,
     include: {
-      replies: { orderBy: { createdAt: "desc" }, take: replyLimit },
+      user: { select: { avatar: true } },
+      replies: {
+        orderBy: { createdAt: "desc" },
+        take: replyLimit,
+        include: { user: { select: { avatar: true } } },
+      },
       _count: { select: { replies: true } },
     },
   });
   const hasMore = rows.length > limit;
   const pageRows = hasMore ? rows.slice(0, limit) : rows;
-  const likeInfo = await dbDiscussionLikeInfo(pageRows.map((row) => row.id), resolved.userId ?? undefined);
+  const [likeInfo, personalPlusBadges] = await Promise.all([
+    dbDiscussionLikeInfo(pageRows.map((row) => row.id), resolved.userId ?? undefined),
+    resolvePersonalUserPlusBadges(
+      pageRows.flatMap((discussion) => [
+        ...(discussion.userId ? [discussion.userId] : []),
+        ...discussion.replies.flatMap((reply) => reply.userId ? [reply.userId] : []),
+      ]),
+    ),
+  ]);
   const discussions = pageRows.map((discussion) => {
     const info = likeInfo.get(discussion.id);
     const orderedReplies = [...discussion.replies].reverse();
     return {
       id: discussion.id,
       user: discussion.userName ?? "کاربر رواج",
+      avatar: discussion.user?.avatar ?? null,
+      plusBadge: Boolean(discussion.userId) && personalPlusBadges.get(discussion.userId ?? "") === true,
       role: discussion.userId === campaignCreatorId ? "سازنده" : "کاربر",
       question: discussion.question,
       tags: discussion.tag ? [discussion.tag] : ["سوال"],
@@ -1380,7 +1398,15 @@ export async function dbGetCampaignDiscussions(
       likedByMe: info?.likedByMe ?? false,
       isMine: Boolean(resolved.userId) && discussion.userId === resolved.userId,
       time: relativeFa(discussion.createdAt),
-      replies: orderedReplies.map((reply) => ({ id: reply.id, user: reply.userName ?? "کاربر رواج", role: reply.userId === campaignCreatorId ? "سازنده" : "کاربر", text: reply.text, time: relativeFa(reply.createdAt) })),
+      replies: orderedReplies.map((reply) => ({
+        id: reply.id,
+        user: reply.userName ?? "کاربر رواج",
+        avatar: reply.user?.avatar ?? null,
+        plusBadge: Boolean(reply.userId) && personalPlusBadges.get(reply.userId ?? "") === true,
+        role: reply.userId === campaignCreatorId ? "سازنده" : "کاربر",
+        text: reply.text,
+        time: relativeFa(reply.createdAt),
+      })),
       replyCount: discussion._count.replies,
       hasMoreReplies: discussion._count.replies > orderedReplies.length,
     };
@@ -1405,7 +1431,8 @@ export async function dbAddCampaignDiscussion(slug: string, input: { question?: 
   ]);
   if (recentCount >= 5) return { ok: false as const, error: "تعداد پیام‌های شما زیاد است؛ چند دقیقه دیگر دوباره تلاش کن.", status: 429 };
   if (duplicate) return { ok: false as const, error: "این پیام قبلاً ثبت شده است.", status: 409 };
-  const userName = await resolveUserName(input.userId, input.user);
+  const userDisplay = await resolveUserDisplay(input.userId, input.user);
+  const userName = userDisplay.name;
   const discussion = await prisma.discussion.create({ data: { campaignId: campaign.id, userId: input.userId, userName, userRole: input.isAdmin ? "ادمین" : actorCanManage ? "سازنده" : "کاربر", question, tag: cleanText(input.tag).slice(0, 40) || "سوال", moderationStatus: "published" } });
   if (!actorCanManage) {
     const recipients = campaign.ownerWorkspaceId
@@ -1413,7 +1440,28 @@ export async function dbAddCampaignDiscussion(slug: string, input: { question?: 
       : campaign.creatorId && campaign.creatorId !== input.userId ? [campaign.creatorId] : [];
     await Promise.all([...new Set(recipients)].map((recipientId) => dbCreateNotification({ userId: recipientId, type: "discussion", actorName: userName, title: "گفت‌وگوی جدید روی همراهی", body: campaign.title, entityType: "campaign", entitySlug: campaign.slug, discussionId: discussion.id, targetHref: campaignDiscussionTargetHref(campaign.slug, discussion.id) })));
   }
-  return { ok: true as const, data: { id: discussion.id, user: discussion.userName ?? "کاربر رواج", role: discussion.userRole ?? "کاربر", question: discussion.question, tags: [discussion.tag ?? "سوال"], likes: 0, likedByMe: false, isMine: true, time: "همین حالا", replies: [] as CampaignDiscussion["replies"], replyCount: 0, hasMoreReplies: false } };
+  const plusBadge = input.userId
+    ? (await resolvePersonalUserPlusBadges([input.userId])).get(input.userId) === true
+    : false;
+  return {
+    ok: true as const,
+    data: {
+      id: discussion.id,
+      user: discussion.userName ?? "کاربر رواج",
+      avatar: userDisplay.avatar,
+      plusBadge,
+      role: discussion.userRole ?? "کاربر",
+      question: discussion.question,
+      tags: [discussion.tag ?? "سوال"],
+      likes: 0,
+      likedByMe: false,
+      isMine: true,
+      time: "همین حالا",
+      replies: [] as CampaignDiscussion["replies"],
+      replyCount: 0,
+      hasMoreReplies: false,
+    },
+  };
 }
 
 async function canManageCampaignEntity(campaign: { creatorId?: string | null; ownerWorkspaceId?: string | null }, userId: string) {

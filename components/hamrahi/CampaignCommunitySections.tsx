@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { discussionAnchorId, readDiscussionDeepLinkId, scrollToDiscussionDeepLink } from "@/lib/discussion-deep-link";
+import { IdentityAvatar } from "@/components/identity/IdentityAvatar";
 
 function cn(...classes: Array<string | false | null | undefined>) {
   return classes.filter(Boolean).join(" ");
@@ -365,10 +366,12 @@ export function QuestionsSection({ slug, isOwner, fundingModel, refundPolicy, sh
   );
 }
 
-type CampaignDiscussionReply = { id: string; user: string; role: string; text: string; time: string };
+type CampaignDiscussionReply = { id: string; user: string; avatar?: string | null; plusBadge?: boolean; role: string; text: string; time: string };
 type CampaignDiscussionItem = {
   id: string;
   user: string;
+  avatar?: string | null;
+  plusBadge?: boolean;
   role: string;
   question: string;
   tags: string[];
@@ -494,7 +497,15 @@ export function CampaignDiscussions({ slug, isOwner = false, initialClosed = fal
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.error || "دریافت پاسخ‌ها انجام نشد.");
       const incoming: CampaignDiscussionReply[] = Array.isArray(payload.replies)
-        ? payload.replies.map((reply: Record<string, unknown>) => ({ id: String(reply.id ?? ""), user: String(reply.user ?? "کاربر رواج"), role: String(reply.role ?? "کاربر"), text: String(reply.text ?? ""), time: reply.time ? String(reply.time) : new Date(String(reply.createdAt ?? Date.now())).toLocaleDateString("fa-IR") }))
+        ? payload.replies.map((reply: Record<string, unknown>) => ({
+            id: String(reply.id ?? ""),
+            user: String(reply.user ?? "کاربر رواج"),
+            avatar: typeof reply.avatar === "string" ? reply.avatar : null,
+            plusBadge: reply.plusBadge === true,
+            role: String(reply.role ?? "کاربر"),
+            text: String(reply.text ?? ""),
+            time: reply.time ? String(reply.time) : new Date(String(reply.createdAt ?? Date.now())).toLocaleDateString("fa-IR"),
+          }))
         : [];
       setItems((current) => current.map((item) => {
         if (item.id !== discussion.id) return item;
@@ -536,7 +547,15 @@ export function CampaignDiscussions({ slug, isOwner = false, initialClosed = fal
       if (response.status === 401) { window.location.href = `/auth2?next=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}`; return; }
       const payload = await response.json().catch(() => ({}));
       if (!response.ok || !payload.reply) throw new Error(payload.error || "ثبت پاسخ انجام نشد.");
-      const reply: CampaignDiscussionReply = { id: String(payload.reply.id ?? `reply-${Date.now()}`), user: String(payload.reply.user ?? "شما"), role: String(payload.reply.role ?? "کاربر"), text: String(payload.reply.text ?? replyText), time: String(payload.reply.time ?? "همین حالا") };
+      const reply: CampaignDiscussionReply = {
+        id: String(payload.reply.id ?? `reply-${Date.now()}`),
+        user: String(payload.reply.user ?? "شما"),
+        avatar: typeof payload.reply.avatar === "string" ? payload.reply.avatar : null,
+        plusBadge: payload.reply.plusBadge === true,
+        role: String(payload.reply.role ?? "کاربر"),
+        text: String(payload.reply.text ?? replyText),
+        time: String(payload.reply.time ?? "همین حالا"),
+      };
       setItems((current) => current.map((item) => item.id === discussion.id ? { ...item, replies: [...item.replies, reply], replyCount: item.replyCount + 1 } : item));
       setReplyDrafts((current) => ({ ...current, [discussion.id]: "" }));
     } catch (cause) { setError(cause instanceof Error ? cause.message : "ثبت پاسخ انجام نشد."); }
@@ -595,11 +614,11 @@ export function CampaignDiscussions({ slug, isOwner = false, initialClosed = fal
 
       {loading ? <p className="text-center text-sm font-bold text-slate-400">در حال بارگذاری گفت‌وگوها…</p> : items.length === 0 ? <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm font-bold text-slate-400">هنوز گفت‌وگویی ثبت نشده. اولین نفر باش!</p> : <div className="space-y-3">
         {items.map((discussion) => <article key={discussion.id} id={discussionAnchorId(discussion.id)} tabIndex={highlightId === discussion.id ? -1 : undefined} className={cn("scroll-mt-28 rounded-2xl border bg-white p-3 transition-all duration-500 sm:p-4", highlightId === discussion.id ? "border-violet-300 bg-violet-50/60 ring-2 ring-violet-300" : "border-slate-200")}>
-          <div className="flex items-start gap-3"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-violet-50 text-xs font-black text-violet-700 ring-1 ring-violet-100">{discussion.user.slice(0, 1)}</span><div className="min-w-0 flex-1 text-right">
+          <div className="flex items-start gap-3"><IdentityAvatar avatar={discussion.avatar} name={discussion.user} plusBadge={discussion.plusBadge === true} className="h-9 w-9" avatarClassName="rounded-xl bg-violet-50 text-xs font-black text-violet-700 ring-1 ring-violet-100" imgClassName="h-full w-full object-cover" /><div className="min-w-0 flex-1 text-right">
             <div className="flex flex-wrap items-center justify-between gap-2"><div className="flex items-center gap-2"><p className="font-black text-slate-900">{discussion.isMine ? "شما" : discussion.user}</p><span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-black text-slate-500">{discussion.role}</span></div><div className="flex flex-wrap gap-1.5">{discussion.tags.map((discussionTag) => <span key={discussionTag} className="rounded-full bg-violet-50 px-2 py-0.5 text-[10px] font-black text-violet-600">{discussionTag}</span>)}</div></div>
             {editingId === discussion.id ? <div className="mt-2"><textarea value={editText} onChange={(e) => setEditText(e.target.value)} className="min-h-16 w-full resize-none rounded-2xl border border-violet-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 outline-none focus:ring-4 focus:ring-violet-100" /><div className="mt-2 flex gap-2"><button type="button" onClick={() => saveEdit(discussion)} className="rounded-xl bg-violet-700 px-4 py-2 text-xs font-black text-white">ذخیره</button><button type="button" onClick={() => setEditingId(null)} className="rounded-xl bg-slate-100 px-4 py-2 text-xs font-black text-slate-600">انصراف</button></div></div> : <p className="mt-2 text-sm font-semibold leading-7 text-slate-600">{discussion.question}</p>}
 
-            {discussion.replies.length ? <div className="mt-3 space-y-2 border-r-2 border-violet-100 pr-3">{discussion.replies.map((reply) => <div key={reply.id} className="rounded-xl bg-violet-50/50 p-3"><div className="flex flex-wrap gap-2 text-[11px] font-black text-slate-500"><span>{reply.user}</span><span>·</span><span>{reply.role}</span><span className="text-slate-400">{reply.time}</span></div><p className="mt-1 text-xs font-bold leading-6 text-slate-600">{reply.text}</p></div>)}</div> : null}
+            {discussion.replies.length ? <div className="mt-3 space-y-2 border-r-2 border-violet-100 pr-3">{discussion.replies.map((reply) => <div key={reply.id} className="rounded-xl bg-violet-50/50 p-3"><div className="flex items-center gap-2"><IdentityAvatar avatar={reply.avatar} name={reply.user} plusBadge={reply.plusBadge === true} className="h-7 w-7" avatarClassName="rounded-lg bg-white text-[10px] font-black text-violet-700 ring-1 ring-violet-100" imgClassName="h-full w-full object-cover" /><div className="flex flex-wrap gap-2 text-[11px] font-black text-slate-500"><span>{reply.user}</span><span>·</span><span>{reply.role}</span><span className="text-slate-400">{reply.time}</span></div></div><p className="mt-1 text-xs font-bold leading-6 text-slate-600">{reply.text}</p></div>)}</div> : null}
             {discussion.hasMoreReplies || replyCursors[discussion.id] ? <button type="button" disabled={replyBusy[discussion.id]} onClick={() => loadMoreReplies(discussion)} className="mt-2 inline-flex items-center gap-2 rounded-xl bg-violet-50 px-3 py-2 text-[11px] font-black text-violet-700 disabled:opacity-50">{replyBusy[discussion.id] ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}{replyFullLoaded[discussion.id] ? "پاسخ‌های بیشتر" : `نمایش همه پاسخ‌ها (${toPersianDigits(discussion.replyCount)})`}</button> : null}
 
             {(!closed || isOwner) ? <div className="mt-3 flex gap-2"><input value={replyDrafts[discussion.id] ?? ""} onChange={(e) => setReplyDrafts((current) => ({ ...current, [discussion.id]: e.target.value }))} maxLength={1000} placeholder="پاسخ خودت را بنویس…" className="h-10 min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-bold text-slate-700 outline-none focus:border-violet-300 focus:bg-white" /><button type="button" onClick={() => submitReply(discussion)} disabled={replyBusy[discussion.id] || !String(replyDrafts[discussion.id] ?? "").trim()} className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-violet-600 px-3 text-xs font-black text-white disabled:opacity-50">{replyBusy[discussion.id] ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <MessageCircle className="h-3.5 w-3.5" />} پاسخ</button></div> : null}

@@ -1706,7 +1706,7 @@ export async function resolveUserName(userId: string | undefined, fallbackName?:
   return fallbackName?.trim() || "کاربر رواج";
 }
 
-async function resolveUserDisplay(userId: string | undefined, fallbackName?: string) {
+export async function resolveUserDisplay(userId: string | undefined, fallbackName?: string) {
   if (userId) {
     const user = await prisma.user.findUnique({ where: { id: userId }, select: { name: true, avatar: true } });
     return {
@@ -1826,12 +1826,14 @@ export async function dbAddDiscussion(
     return { ok: false as const, error: "requestId already belongs to another command", status: 409 };
   }
   const discussion = result.discussion;
+  const plusBadge = (await resolvePersonalUserPlusBadges([userId])).get(userId) === true;
   return {
     ok: true as const,
     data: {
       id: discussion.id,
       user: discussion.userName,
       avatar: userDisplay.avatar,
+      plusBadge,
       role: discussion.userRole,
       question: discussion.question,
       tags: [discussion.tag ?? "سوال"],

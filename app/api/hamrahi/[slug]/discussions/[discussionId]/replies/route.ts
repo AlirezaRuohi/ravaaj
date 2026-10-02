@@ -6,6 +6,7 @@ import { decodeSlug } from "@/lib/slugify";
 import { dbGetCampaignAccess } from "@/lib/data/campaign-access";
 import { consumeRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
 import { decodeDateIdCursor, ascDateIdWhere, encodeDateIdCursor } from "@/lib/pagination/date-id-cursor";
+import { resolvePersonalUserPlusBadges } from "@/lib/public-profiles/plus-badge";
 
 export const dynamic = "force-dynamic";
 
@@ -30,6 +31,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
     },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     take: limit + 1,
+    include: { user: { select: { avatar: true } } },
   });
   const hasMore = rows.length > limit;
   const pageRows = hasMore ? rows.slice(0, limit) : rows;
@@ -40,8 +42,19 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
     ...makerMembers.map((item) => item.userId),
     ...(access.campaign.creatorId ? [access.campaign.creatorId] : []),
   ]);
+  const personalPlusBadges = await resolvePersonalUserPlusBadges(
+    pageRows.flatMap((reply) => reply.userId ? [reply.userId] : []),
+  );
   return NextResponse.json({
-    replies: pageRows.map((reply) => ({ id: reply.id, user: reply.userName ?? "کاربر رواج", role: reply.userId && makerUserIds.has(reply.userId) ? "سازنده" : "کاربر", text: reply.text, createdAt: reply.createdAt.toISOString() })),
+    replies: pageRows.map((reply) => ({
+      id: reply.id,
+      user: reply.userName ?? "کاربر رواج",
+      avatar: reply.user?.avatar ?? null,
+      plusBadge: Boolean(reply.userId) && personalPlusBadges.get(reply.userId ?? "") === true,
+      role: reply.userId && makerUserIds.has(reply.userId) ? "سازنده" : "کاربر",
+      text: reply.text,
+      createdAt: reply.createdAt.toISOString(),
+    })),
     nextCursor: hasMore && pageRows.at(-1) ? encodeDateIdCursor(pageRows.at(-1)!) : null,
   });
 }
