@@ -67,12 +67,13 @@ export default function OwnershipTransferPanel({
 
   useEffect(() => {
     let alive = true;
-    setLoading(true);
-    setMessage(null);
-    setSlug("");
-    setTargetWorkspaceId("");
-    setAcknowledged(false);
     const cancel = scheduleEffectTask(async () => {
+      if (!alive) return;
+      setLoading(true);
+      setMessage(null);
+      setSlug("");
+      setTargetWorkspaceId("");
+      setAcknowledged(false);
       try {
         await load();
       } catch (error) {
@@ -167,16 +168,24 @@ export default function OwnershipTransferPanel({
               </select>
             </label>
             <label className="block">
-              <span className="mb-2 block text-xs font-black text-slate-600">محتوا ({count.toLocaleString("fa-IR")})</span>
-              <select
+              <span className="mb-2 block text-xs font-black text-slate-600">محتوا / شناسه ({count.toLocaleString("fa-IR")})</span>
+              <input
+                list={`ownership-transfer-${entityType}-${sourceWorkspaceId}`}
                 value={slug}
-                onChange={(event) => { setSlug(event.target.value); setAcknowledged(false); }}
-                className="h-12 w-full rounded-[18px] border border-violet-100 bg-white px-3 text-sm font-bold text-slate-700 outline-none"
-              >
-                <option value="">انتخاب محتوا</option>
+                onChange={(event) => { setSlug(event.target.value.trim()); setAcknowledged(false); }}
+                placeholder="شناسه محتوا را انتخاب یا وارد کن"
+                autoComplete="off"
+                dir="ltr"
+                className="h-12 w-full rounded-[18px] border border-violet-100 bg-white px-3 text-left text-sm font-bold text-slate-700 outline-none"
+              />
+              <datalist id={`ownership-transfer-${entityType}-${sourceWorkspaceId}`}>
                 {items.map((item) => <option key={item.id} value={item.slug}>{item.title} — {item.status}</option>)}
-              </select>
-              {count > items.length ? <span className="mt-1 block text-[10px] font-bold text-slate-400">۵۰ مورد تازه نمایش داده می‌شود؛ برای موارد قدیمی‌تر ابتدا از داشبورد همان محتوا استفاده کن.</span> : null}
+              </datalist>
+              <span className="mt-1 block text-[10px] font-bold leading-5 text-slate-400">
+                {count > items.length
+                  ? "۵۰ مورد تازه پیشنهاد می‌شوند؛ شناسه محتوای قدیمی‌تر را هم می‌توانی مستقیم وارد کنی."
+                  : "از پیشنهادها انتخاب کن یا شناسه دقیق محتوا را وارد کن."}
+              </span>
             </label>
             <label className="block">
               <span className="mb-2 block text-xs font-black text-slate-600">هویت مقصد</span>

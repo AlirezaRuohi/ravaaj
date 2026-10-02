@@ -8,6 +8,7 @@ import {
 } from "@prisma/client";
 import { PUBLIC_CAMPAIGN_LIFECYCLES } from "@/lib/campaign-access-policy";
 import { prisma } from "@/lib/db/prisma";
+import { isDatabaseSchemaDriftError } from "@/lib/db/schema-compat";
 import { resolvePublicTeamDestination } from "@/lib/public-profiles/navigation";
 import {
   normalizePublicHttpUrl,
@@ -71,34 +72,41 @@ function needMetadataIsPublic(value: Prisma.JsonValue | null | undefined) {
   return jsonRecord(value).allowPublic !== false && jsonRecord(value).allowPublic !== "false";
 }
 
-function makerEligibilityWhere(rawSlug: string): Prisma.WorkspaceWhereInput {
+async function resolveMakerCanonicalSlug(rawSlug: string) {
   const slug = decodeSlug(rawSlug);
+  if (!slug) return "";
+
+  // Direct canonical reads stay compatible with the pre-alias schema during a
+  // rolling deployment. The additive alias table is touched only on a miss.
+  const direct = await prisma.workspace.findUnique({
+    where: { slug },
+    select: { slug: true },
+  });
+  if (direct) return direct.slug;
+
+  try {
+    const alias = await prisma.workspaceSlugAlias.findUnique({
+      where: { slug },
+      select: { workspace: { select: { slug: true } } },
+    });
+    return alias?.workspace.slug ?? slug;
+  } catch (error) {
+    if (isDatabaseSchemaDriftError(error)) return slug;
+    throw error;
+  }
+}
+
+function makerEligibilityWhere(slug: string): Prisma.WorkspaceWhereInput {
   return {
+    slug,
     status: "active",
-    AND: [
-      {
-        OR: [
-          { slug },
-          { slugAliases: { some: { slug } } },
-        ],
-      },
-      {
-        OR: [
+    OR: [
       { type: "organization" },
       { creatorProfile: { isNot: null } },
       { publicProfile: { is: { visibility: { in: [...VISIBLE_PROFILE_STATES] } } } },
       { products: { some: { status: { in: [...PUBLIC_REVIEW_STATUSES] } } } },
       { needs: { some: { status: { in: [...PUBLIC_REVIEW_STATUSES] }, contentKind: "need" } } },
-      {
-        campaigns: {
-          some: {
-            status: { in: [...PUBLIC_REVIEW_STATUSES] },
-            lifecycleStatus: { in: [...PUBLIC_CAMPAIGN_LIFECYCLES] },
-          },
-        },
-      },
-        ],
-      },
+      { campaigns: { some: { status: { in: [...PUBLIC_REVIEW_STATUSES] }, lifecycleStatus: { in: [...PUBLIC_CAMPAIGN_LIFECYCLES] } } } },
     ],
   };
 }
@@ -109,16 +117,20 @@ function makerEligibilityWhere(rawSlug: string): Prisma.WorkspaceWhereInput {
  * maker profile query so backend routes cannot disagree about whether a maker exists.
  */
 export async function getPublicMakerIdentity(rawSlug: string) {
+  const canonicalSlug = await resolveMakerCanonicalSlug(rawSlug);
+  if (!canonicalSlug) return null;
   return prisma.workspace.findFirst({
-    where: makerEligibilityWhere(rawSlug),
+    where: makerEligibilityWhere(canonicalSlug),
     select: { id: true, slug: true },
   });
 }
 
 
 export async function getPublicMakerMetadata(rawSlug: string) {
+  const canonicalSlug = await resolveMakerCanonicalSlug(rawSlug);
+  if (!canonicalSlug) return null;
   const workspace = await prisma.workspace.findFirst({
-    where: makerEligibilityWhere(rawSlug),
+    where: makerEligibilityWhere(canonicalSlug),
     select: {
       id: true,
       displayName: true,
@@ -155,12 +167,14 @@ export async function getPublicMakerProfile(
   const activityLimit = boundedInteger(options.activityLimit, DEFAULT_ACTIVITY_LIMIT, MAX_ACTIVITY_LIMIT);
   const contentQueryLimit = Math.max(collectionLimit, activityLimit);
   const now = new Date();
+  const canonicalSlug = await resolveMakerCanonicalSlug(rawSlug);
+  if (!canonicalSlug) return null;
 
   // This is a whitelist-only public read. Private workspace/user fields such
   // as email, phone, roles, risk, identity, banking and settlement data are
   // intentionally absent so schema growth cannot silently expand this DTO.
   const workspace = await prisma.workspace.findFirst({
-    where: makerEligibilityWhere(rawSlug),
+    where: makerEligibilityWhere(canonicalSlug),
     select: {
       id: true,
       slug: true,
