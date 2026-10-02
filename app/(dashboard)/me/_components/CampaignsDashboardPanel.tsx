@@ -558,8 +558,7 @@ const CAMPAIGN_VIEW_STORAGE_KEY = "rawag:dashboard:campaign-view";
 function CampaignsDashboardPanel() {
   const searchParams = useSearchParams();
   const workspaceId = searchParams.get("workspace")?.trim() || "";
-  const workspaceRef = useRef(workspaceId);
-  workspaceRef.current = workspaceId;
+  const campaignPanelActiveRef = useRef(true);
   const [campaigns, setCampaigns] = useState<MyCampaign[]>([]);
   const [loading, setLoading] = useState(true);
   const [confirmDel, setConfirmDel] = useState<MyCampaign | null>(null);
@@ -572,6 +571,10 @@ function CampaignsDashboardPanel() {
   const [campaignStatus, setCampaignStatus] = useState<"all" | "live" | "review">("all");
 
   // وقتی وضعیتِ هدیه از صفحهٔ مدیریت عوض می‌شود، فهرست و آیتمِ انتخاب‌شده را هم‌گام نگه می‌داریم.
+
+  useEffect(() => () => {
+    campaignPanelActiveRef.current = false;
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -604,14 +607,12 @@ function CampaignsDashboardPanel() {
 
   const doDelete = () => {
     if (!confirmDel) return;
-    const operationWorkspaceId = workspaceId;
     const slug = confirmDel.slug;
     const previousCampaigns = campaigns;
     setConfirmDel(null);
     setRemoving(slug);
     window.setTimeout(async () => {
-      const stillCurrent = workspaceRef.current === operationWorkspaceId;
-      if (stillCurrent) {
+      if (campaignPanelActiveRef.current) {
         setCampaigns((items) => items.filter((item) => item.slug !== slug));
         setRemoving(null);
       }
@@ -619,11 +620,11 @@ function CampaignsDashboardPanel() {
         const response = await fetch(`/api/campaigns/${encodeURIComponent(slug)}`, { method: "DELETE", credentials: "include" });
         const data = await response.json().catch(() => ({})) as { error?: string; message?: string };
         if (!response.ok) throw new Error(data.error || data.message || "حذف همراهی ناموفق بود.");
-        if (workspaceRef.current === operationWorkspaceId) {
+        if (campaignPanelActiveRef.current) {
           showDashboardToast({ type: "success", title: "همراهی حذف شد" });
         }
       } catch (deleteError) {
-        if (workspaceRef.current !== operationWorkspaceId) return;
+        if (!campaignPanelActiveRef.current) return;
         setCampaigns(previousCampaigns);
         showDashboardToast({
           type: "error",

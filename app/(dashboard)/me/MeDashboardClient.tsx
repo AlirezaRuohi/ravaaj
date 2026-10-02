@@ -3683,8 +3683,11 @@ function ProductsDashboardPanel() {
   const [productsLoading, setProductsLoading] = useState(true);
   const [productsError, setProductsError] = useState("");
   const [productsReloadKey, setProductsReloadKey] = useState(0);
-  const productWorkspaceRef = useRef(workspaceId);
-  productWorkspaceRef.current = workspaceId;
+  const productPanelActiveRef = useRef(true);
+
+  useEffect(() => () => {
+    productPanelActiveRef.current = false;
+  }, []);
 
   useEffect(() => {
     if (!selectedProduct) return;
@@ -3870,7 +3873,6 @@ function ProductsDashboardPanel() {
 
   const saveEdit = async (vals: Record<string, string>) => {
     if (!editing) return;
-    const operationWorkspaceId = workspaceId;
     const slug = editing.slug;
     const previousProducts = products;
     const previousSelectedProduct = selectedProduct;
@@ -3896,10 +3898,10 @@ function ProductsDashboardPanel() {
       });
       const responseBody = await res.json().catch(() => null) as { error?: string } | null;
       if (!res.ok) throw new Error(responseBody?.error || "ذخیره تغییرات نیاز ناموفق بود.");
-      if (productWorkspaceRef.current !== operationWorkspaceId) return;
+      if (!productPanelActiveRef.current) return;
       showDashboardToast({ type: "success", title: "تغییرات محصول ذخیره شد" });
     } catch {
-      if (productWorkspaceRef.current !== operationWorkspaceId) return;
+      if (!productPanelActiveRef.current) return;
       setProducts(previousProducts);
       setSelectedProduct(previousSelectedProduct);
       showDashboardToast({ type: "error", title: "ذخیره محصول ناموفق بود", description: "لطفاً اتصال اینترنت را بررسی کن و دوباره تلاش کن." });
@@ -3908,7 +3910,6 @@ function ProductsDashboardPanel() {
 
   const doDelete = () => {
     if (!confirmDel) return;
-    const operationWorkspaceId = workspaceId;
     const slug = confirmDel.slug;
     const previousProducts = products;
     const previousSelectedProduct = selectedProduct;
@@ -3916,20 +3917,19 @@ function ProductsDashboardPanel() {
     setSelectedProduct((sp) => (sp && sp.slug === slug ? null : sp));
     setRemoving(slug);
     window.setTimeout(() => {
-      const stillCurrent = productWorkspaceRef.current === operationWorkspaceId;
-      if (stillCurrent) {
+      if (productPanelActiveRef.current) {
         setProducts((ps) => ps.filter((p) => p.slug !== slug));
         setRemoving(null);
       }
       fetch(`/api/products/${encodeURIComponent(slug)}`, { method: "DELETE", credentials: "include" })
         .then((res) => {
           if (!res.ok) throw new Error("delete failed");
-          if (productWorkspaceRef.current === operationWorkspaceId) {
+          if (productPanelActiveRef.current) {
             showDashboardToast({ type: "success", title: "محصول حذف شد" });
           }
         })
         .catch(() => {
-          if (productWorkspaceRef.current !== operationWorkspaceId) return;
+          if (!productPanelActiveRef.current) return;
           setProducts(previousProducts);
           setSelectedProduct(previousSelectedProduct);
           showDashboardToast({ type: "error", title: "حذف محصول ناموفق بود" });
@@ -3980,8 +3980,7 @@ function ProductsDashboardPanel() {
           onBack={() => setSelectedProduct(null)}
           onDelete={() => setConfirmDel(selectedProduct)}
           onMediaSaved={(media) => {
-            const operationWorkspaceId = workspaceId;
-            if (productWorkspaceRef.current !== operationWorkspaceId) return;
+            if (!productPanelActiveRef.current) return;
             const slug = selectedProduct.slug;
             setProducts((ps) => ps.map((p) => (p.slug === slug ? { ...p, ...media } : p)));
             setSelectedProduct((sp) => (sp ? { ...sp, ...media } : sp));
@@ -4528,8 +4527,7 @@ function normalizeDashboardNeeds(payload: MyNeedsResponse) {
 function NeedsDashboardPanel() {
   const searchParams = useSearchParams();
   const workspaceId = searchParams.get("workspace")?.trim() || "";
-  const workspaceRef = useRef(workspaceId);
-  workspaceRef.current = workspaceId;
+  const needsPanelActiveRef = useRef(true);
   const [needs, setNeeds] = useState<MyNeed[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -4541,6 +4539,10 @@ function NeedsDashboardPanel() {
   const [needQuery, setNeedQuery] = useState("");
   const [needStatus, setNeedStatus] = useState<"all" | "live" | "review">("all");
   const [needView, setNeedView] = usePersistentCollectionView("rawag-dashboard-needs-view");
+
+  useEffect(() => () => {
+    needsPanelActiveRef.current = false;
+  }, []);
 
   const loadNeeds = useCallback(async () => {
     const requestId = ++loadRequestId.current;
@@ -4603,7 +4605,6 @@ function NeedsDashboardPanel() {
 
   const saveEdit = async (vals: Record<string, string>) => {
     if (!editing) return;
-    const operationWorkspaceId = workspaceId;
     const slug = editing.slug;
     const previousNeeds = needs;
     const previousSelectedNeed = selectedNeed;
@@ -4619,10 +4620,10 @@ function NeedsDashboardPanel() {
       });
       const responseBody = await res.json().catch(() => null) as { error?: string } | null;
       if (!res.ok) throw new Error(responseBody?.error || "ذخیره تغییرات نیاز ناموفق بود.");
-      if (workspaceRef.current !== operationWorkspaceId) return;
+      if (!needsPanelActiveRef.current) return;
       showDashboardToast({ type: "success", title: "نیاز ذخیره شد" });
     } catch {
-      if (workspaceRef.current !== operationWorkspaceId) return;
+      if (!needsPanelActiveRef.current) return;
       setNeeds(previousNeeds);
       setSelectedNeed(previousSelectedNeed);
       showDashboardToast({ type: "error", title: "ذخیره نیاز ناموفق بود" });
@@ -4631,15 +4632,13 @@ function NeedsDashboardPanel() {
 
   const doDelete = () => {
     if (!confirmDel) return;
-    const operationWorkspaceId = workspaceId;
     const slug = confirmDel.slug;
     const previousNeeds = needs;
     const previousSelectedNeed = selectedNeed;
     setConfirmDel(null);
     setRemoving(slug);
     window.setTimeout(() => {
-      const stillCurrent = workspaceRef.current === operationWorkspaceId;
-      if (stillCurrent) {
+      if (needsPanelActiveRef.current) {
         setNeeds((ns) => ns.filter((n) => n.slug !== slug));
         setSelectedNeed((s) => (s && s.slug === slug ? null : s));
         setRemoving(null);
@@ -4647,12 +4646,12 @@ function NeedsDashboardPanel() {
       fetch(`/api/needs/${encodeURIComponent(slug)}`, { method: "DELETE", credentials: "include" })
         .then((res) => {
           if (!res.ok) throw new Error("delete failed");
-          if (workspaceRef.current === operationWorkspaceId) {
+          if (needsPanelActiveRef.current) {
             showDashboardToast({ type: "success", title: "نیاز حذف شد" });
           }
         })
         .catch(() => {
-          if (workspaceRef.current !== operationWorkspaceId) return;
+          if (!needsPanelActiveRef.current) return;
           setNeeds(previousNeeds);
           setSelectedNeed(previousSelectedNeed);
           showDashboardToast({ type: "error", title: "حذف نیاز ناموفق بود" });
