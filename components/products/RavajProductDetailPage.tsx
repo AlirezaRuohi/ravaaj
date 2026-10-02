@@ -45,7 +45,7 @@ import { createProductAnalyticsEvent, ensureAnalyticsSession, readProductAnalyti
 import { useProductCardAnalytics } from "@/lib/hooks/useProductCardAnalytics";
 
 export type ProductKind = "website" | "app" | "physical" | "saas" | "ai" | "plugin" | "api" | "mvp" | "digital";
-export type ProductStatus = "active" | "beta" | "building" | "ready" | "preorder" | "out-of-stock" | "prototype" | "stopped";
+export type ProductStatus = "active" | "beta" | "building" | "ready" | "preorder" | "out-of-stock" | "prototype" | "stopped" | "unknown";
 type ActiveTab = "intro" | "faq" | "discussions" | "updates" | "badges" | "similar";
 
 export type ProductImage = {

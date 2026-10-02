@@ -10,6 +10,8 @@ export type ProductLifecycleStage =
   | "unknown";
 
 export type ProductDiscoveryKind = "website" | "app" | "digital" | "physical" | "unknown";
+export type ProductLifecycleStageLabel = "فعال" | "بتا" | "در حال ساخت" | "آماده استفاده" | "آماده فروش" | "ناموجود" | "نمونه اولیه" | "متوقف" | "نامشخص";
+export type ProductDiscoveryKindLabel = "وب‌سایت" | "اپلیکیشن" | "ابزار دیجیتال" | "محصول فیزیکی" | "نامشخص";
 
 function normalizedText(value: unknown) {
   return typeof value === "string" ? value.trim() : "";
@@ -29,8 +31,8 @@ export function normalizeProductLifecycleStage(value: unknown): ProductLifecycle
   return "unknown";
 }
 
-export function productLifecycleStageLabelFa(stage: ProductLifecycleStage) {
-  const labels: Record<ProductLifecycleStage, string> = {
+export function productLifecycleStageLabelFa(stage: ProductLifecycleStage): ProductLifecycleStageLabel {
+  const labels: Record<ProductLifecycleStage, ProductLifecycleStageLabel> = {
     active: "فعال",
     beta: "بتا",
     building: "در حال ساخت",
@@ -53,8 +55,8 @@ export function normalizeProductDiscoveryKind(value: unknown): ProductDiscoveryK
   return "unknown";
 }
 
-export function productDiscoveryKindLabelFa(kind: ProductDiscoveryKind) {
-  const labels: Record<ProductDiscoveryKind, string> = {
+export function productDiscoveryKindLabelFa(kind: ProductDiscoveryKind): ProductDiscoveryKindLabel {
+  const labels: Record<ProductDiscoveryKind, ProductDiscoveryKindLabel> = {
     website: "وب‌سایت",
     app: "اپلیکیشن",
     digital: "ابزار دیجیتال",
