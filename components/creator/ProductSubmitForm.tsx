@@ -48,7 +48,7 @@ import {
   type UploadRule,
 } from "@/components/media/UploadRulesDialog";
 import { showDashboardToast } from "@/components/dashboard/DashboardToast";
-import { PublisherIdentitySelector } from "@/components/identity/PublisherIdentitySelector";
+import { PublisherIdentitySelector, PublisherReviewCard, type PublisherWorkspace } from "@/components/identity/PublisherIdentitySelector";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { requestProductMutation } from "@/lib/products/mutation-client";
 
@@ -2255,6 +2255,7 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
   const [draftSlug, setDraftSlug] = useState("");
   const [error, setError] = useState("");
   const [ownerWorkspaceId, setOwnerWorkspaceId] = useState<string | null>(null);
+  const [publisherIdentity, setPublisherIdentity] = useState<PublisherWorkspace | null>(null);
   const sourceNeedSlug = (needSlugProp ?? "").trim();
   const sourceNeedHref = sourceNeedSlug ? `/needs/${encodeURIComponent(sourceNeedSlug)}` : "";
   const formTopRef = useRef<HTMLDivElement>(null);
@@ -2598,6 +2599,7 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
               <PublisherIdentitySelector
                 value={ownerWorkspaceId}
                 onChange={setOwnerWorkspaceId}
+                onIdentityChange={setPublisherIdentity}
                 disabled={loading || draftSaving || Boolean(mediaBusy)}
               />
               <p className="mt-2 text-[11px] font-bold leading-5 text-slate-400">
@@ -2614,7 +2616,12 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
           {step === 0 ? <Step1 form={form} setForm={setForm} /> : null}
           {step === 1 ? <Step2 form={form} setForm={setForm} /> : null}
           {step === 2 ? <Step3 form={form} setForm={setForm} busy={mediaBusy} setBusy={setMediaBusy} /> : null}
-          {step === 3 ? <Step4 form={form} setForm={setForm} goToStep={changeStep} /> : null}
+          {step === 3 ? (
+            <div className="space-y-4">
+              {!isEditMode ? <PublisherReviewCard identity={publisherIdentity} contentLabel="محصول" /> : null}
+              <Step4 form={form} setForm={setForm} goToStep={changeStep} />
+            </div>
+          ) : null}
 
           {error ? (
             <div className="mt-5 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-black text-rose-600">

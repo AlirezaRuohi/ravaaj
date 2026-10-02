@@ -41,7 +41,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { showDashboardToast } from "@/components/dashboard/DashboardToast";
-import { PublisherIdentitySelector } from "@/components/identity/PublisherIdentitySelector";
+import { PublisherIdentitySelector, PublisherReviewCard, type PublisherWorkspace } from "@/components/identity/PublisherIdentitySelector";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { DEFAULT_CAMPAIGN_FEE_PERCENT } from "@/lib/campaign-platform-constants";
 import {
@@ -847,6 +847,7 @@ export default function CampaignSubmitForm({
   const [uploadError, setUploadError] = useState("");
   const [error, setError] = useState("");
   const [ownerWorkspaceId, setOwnerWorkspaceId] = useState<string | null>(null);
+  const [publisherIdentity, setPublisherIdentity] = useState<PublisherWorkspace | null>(null);
   const [financialTermsLocked, setFinancialTermsLocked] = useState(false);
   const [platformFeePercent, setPlatformFeePercent] = useState(DEFAULT_CAMPAIGN_FEE_PERCENT);
   const [settlementAccount, setSettlementAccount] = useState<{ status: "loading" | "missing" | "pending" | "verified" | "rejected"; maskedIban: string }>({ status: "loading", maskedIban: "" });
@@ -1317,6 +1318,7 @@ export default function CampaignSubmitForm({
             <PublisherIdentitySelector
               value={ownerWorkspaceId}
               onChange={setOwnerWorkspaceId}
+              onIdentityChange={setPublisherIdentity}
               disabled={loading || uploadingCover || uploadingGallery || uploadingVideo}
             />
             <p className="mt-2 text-[11px] font-bold leading-5 text-slate-400">نام، تصویر و تاج Plus همراهی از هویت انتخاب‌شده می‌آید؛ حساب مالی و اعضای خصوصی نمایش داده نمی‌شوند.</p>
@@ -1587,6 +1589,11 @@ export default function CampaignSubmitForm({
 
           {step === 3 ? (
             <div className="grid gap-5 lg:grid-cols-[1.1fr_0.9fr]">
+              {!isEditing ? (
+                <div className="lg:col-span-2">
+                  <PublisherReviewCard identity={publisherIdentity} contentLabel="همراهی" />
+                </div>
+              ) : null}
               <SectionCard title="خلاصه همراهی" description="قبل از ارسال برای بررسی، اطلاعات کلیدی را مرور کن." icon={<Eye className="h-5 w-5" />}>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <ReviewItem label="عنوان" value={form.title} />

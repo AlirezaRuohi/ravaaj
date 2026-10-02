@@ -3,7 +3,7 @@
 
 import { RuntimeImage } from "@/components/media/RuntimeImage";
 import { uploadManagedMedia } from "@/lib/media/client-upload";
-import { PublisherIdentitySelector } from "@/components/identity/PublisherIdentitySelector";
+import { PublisherIdentitySelector, PublisherReviewCard, type PublisherWorkspace } from "@/components/identity/PublisherIdentitySelector";
 import {
   useEffect,
   useRef,
@@ -393,6 +393,7 @@ export default function NeedSubmitForm({ embedded = false, onSuccess }: NeedSubm
   const [submitStatus, setSubmitStatus] = useState<"idle" | "success" | "error">("idle");
   const [errorMessage, setErrorMessage] = useState("");
   const [ownerWorkspaceId, setOwnerWorkspaceId] = useState<string | null>(null);
+  const [publisherIdentity, setPublisherIdentity] = useState<PublisherWorkspace | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const formTopRef = useRef<HTMLDivElement>(null);
 
@@ -598,6 +599,7 @@ export default function NeedSubmitForm({ embedded = false, onSuccess }: NeedSubm
             <PublisherIdentitySelector
               value={ownerWorkspaceId}
               onChange={setOwnerWorkspaceId}
+              onIdentityChange={setPublisherIdentity}
               disabled={isSubmitting || isUploading}
             />
             <p className="mt-2 text-[11px] font-bold leading-5 text-slate-400">نام، تصویر و تاج Plus نیاز از هویت انتخاب‌شده گرفته می‌شود.</p>
@@ -688,6 +690,7 @@ export default function NeedSubmitForm({ embedded = false, onSuccess }: NeedSubm
 
           {step === 3 ? (
             <div className="space-y-5">
+              <PublisherReviewCard identity={publisherIdentity} contentLabel="نیاز" />
               <SectionCard title="کاور نیاز" description="کاور فقط روی کارت‌ها و فهرست نیازها نمایش داده می‌شود." icon={ImagePlus}>
                 <div className="grid gap-5 lg:grid-cols-[320px_minmax(0,1fr)] lg:items-center">
                   <div className="aspect-[16/10] overflow-hidden rounded-3xl border border-dashed border-violet-200 bg-violet-50/50">
