@@ -6,7 +6,7 @@ import { Check, ChevronDown, Loader2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { IdentityAvatar } from "@/components/identity/IdentityAvatar";
 
-type PublisherWorkspace = {
+export type PublisherWorkspace = {
   id: string;
   type: "personal" | "organization";
   displayName: string;
@@ -14,6 +14,7 @@ type PublisherWorkspace = {
   role: string;
   plusBadge?: boolean;
   displayType?: "person" | "organization";
+  publicProfileHref?: string | null;
 };
 
 type WorkspacesPayload = {
@@ -26,10 +27,12 @@ const CONTENT_ROLES = new Set(["owner", "admin", "content"]);
 export function PublisherIdentitySelector({
   value,
   onChange,
+  onIdentityChange,
   disabled = false,
 }: {
   value: string | null;
   onChange: (workspaceId: string) => void;
+  onIdentityChange?: (identity: PublisherWorkspace | null) => void;
   disabled?: boolean;
 }) {
   const searchParams = useSearchParams();
@@ -74,6 +77,12 @@ export function PublisherIdentitySelector({
     [items, value],
   );
 
+  useEffect(() => {
+    onIdentityChange?.(selected);
+  }, [onIdentityChange, selected]);
+
+  const planLabel = (item: PublisherWorkspace) => item.plusBadge ? "رواج پلاس" : "رایگان";
+
   if (loading) {
     return (
       <div className="flex min-h-12 items-center gap-2 rounded-2xl border border-violet-100 bg-white px-4 text-xs font-black text-slate-400">
@@ -91,6 +100,36 @@ export function PublisherIdentitySelector({
           مدیریت هویت‌ها
         </Link>{" "}
         یک هویت شخصی یا مستقل آماده کن.
+      </div>
+    );
+  }
+
+  if (items.length === 1) {
+    const only = items[0];
+    return (
+      <div className="rounded-2xl border border-violet-100 bg-white p-3 shadow-sm" dir="rtl">
+        <div className="flex items-center gap-3">
+          <IdentityAvatar
+            avatar={only.avatar}
+            name={only.displayName}
+            plusBadge={only.plusBadge === true}
+            className="h-10 w-10"
+            avatarClassName="rounded-xl"
+          />
+          <span className="min-w-0 flex-1 text-right">
+            <span className="block text-[10px] font-black text-slate-400">انتشار به نام</span>
+            <strong className="mt-0.5 block truncate text-sm font-black text-slate-900">{only.displayName}</strong>
+            <small className="mt-1 block text-[10px] font-bold text-slate-400">
+              {only.displayType === "person" || only.type === "personal" ? "هویت شخصی" : "هویت مستقل"} · {planLabel(only)}
+            </small>
+          </span>
+          <Link
+            href={`/me/workspaces?view=identity&workspace=${encodeURIComponent(only.id)}`}
+            className="shrink-0 rounded-xl border border-violet-100 px-3 py-2 text-[10px] font-black text-violet-700 no-underline"
+          >
+            ویرایش نام و تصویر
+          </Link>
+        </div>
       </div>
     );
   }
@@ -160,7 +199,7 @@ export function PublisherIdentitySelector({
                   <span className="min-w-0 flex-1">
                     <strong className="block truncate text-xs font-black text-slate-900">{item.displayName}</strong>
                     <small className="mt-0.5 block text-[10px] font-bold text-slate-400">
-                      {item.displayType === "person" || item.type === "personal" ? "هویت شخصی" : "هویت مستقل"} · {item.role}
+                      {item.displayType === "person" || item.type === "personal" ? "هویت شخصی" : "هویت مستقل"} · {planLabel(item)} · {item.role}
                     </small>
                   </span>
                   {active ? <Check className="h-4 w-4 shrink-0 text-violet-700" /> : null}
@@ -176,6 +215,52 @@ export function PublisherIdentitySelector({
           </Link>
         </div>
       ) : null}
+    </div>
+  );
+}
+
+
+export function PublisherReviewCard({
+  identity,
+  contentLabel,
+}: {
+  identity: PublisherWorkspace | null;
+  contentLabel: "محصول" | "نیاز" | "همراهی";
+}) {
+  if (!identity) {
+    return (
+      <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs font-black leading-6 text-amber-800">
+        هویت منتشرکننده هنوز مشخص نشده است.
+      </div>
+    );
+  }
+
+  return (
+    <div className="rounded-[22px] border border-violet-100 bg-violet-50/50 p-4 text-right" dir="rtl">
+      <p className="text-[11px] font-black text-violet-700">هویت منتشرکننده</p>
+      <div className="mt-3 flex items-center gap-3">
+        <IdentityAvatar
+          avatar={identity.avatar}
+          name={identity.displayName}
+          plusBadge={identity.plusBadge === true}
+          className="h-11 w-11"
+          avatarClassName="rounded-xl"
+        />
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-black leading-7 text-slate-900">
+            این {contentLabel} با نام <strong>{identity.displayName}</strong> منتشر می‌شود.
+          </p>
+          <p className="mt-0.5 text-[10px] font-bold text-slate-400">
+            {identity.plusBadge ? "رواج پلاس" : "رایگان"} · مالکیت همین هویت روی رکورد ذخیره می‌شود.
+          </p>
+        </div>
+        <Link
+          href={`/me/workspaces?view=identity&workspace=${encodeURIComponent(identity.id)}`}
+          className="shrink-0 rounded-xl border border-violet-100 bg-white px-3 py-2 text-[10px] font-black text-violet-700 no-underline"
+        >
+          ویرایش هویت
+        </Link>
+      </div>
     </div>
   );
 }
