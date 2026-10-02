@@ -318,6 +318,11 @@ test("independent personal identity survives account sync", { skip: !enabled }, 
     assert.equal(persisted?.avatar, "idea");
     assert.equal(persisted?.bio, "Independent public bio");
     assert.equal(persisted?.slug, personal.slug);
+
+    const { resolvePublisherIdentity } = await import("@/lib/public-profiles/publisher-identity");
+    const publicIdentity = await resolvePublisherIdentity(personal.id);
+    assert.equal(publicIdentity?.displayName, "Independent public name");
+    assert.equal(publicIdentity?.image, "idea");
   } finally {
     await prisma.userPublicProfile.deleteMany({ where: { userId: policyUserId } });
     if (personalWorkspaceId) {
