@@ -2,6 +2,7 @@ import { WorkspaceType } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { normalizePublicAvatarRef } from "@/lib/public-profiles/validation";
 import { resolveWorkspacePlusBadges } from "@/lib/public-profiles/plus-badge";
+import type { PublicPublisherSummary } from "@/lib/public-profiles/publisher-types";
 
 export type PublicPublisherIdentity = {
   workspaceId: string;
@@ -18,6 +19,34 @@ export type PublicPublisherIdentity = {
 };
 
 const NEUTRAL_PUBLISHER_NAME = "سازنده رواج";
+
+export function toPublicPublisherSummary(identity: PublicPublisherIdentity): PublicPublisherSummary {
+  return {
+    displayName: identity.displayName,
+    image: identity.image,
+    profileHref: identity.profileHref,
+    displayType: identity.displayType,
+    organizationType: identity.organizationType,
+    plusBadge: identity.plusBadge,
+  };
+}
+
+export function legacyPublicPublisherSummary(input: {
+  displayName?: string | null;
+  image?: string | null;
+  profileHref?: string | null;
+  displayType?: "person" | "organization";
+  organizationType?: string | null;
+}): PublicPublisherSummary {
+  return {
+    displayName: clean(input.displayName) ?? NEUTRAL_PUBLISHER_NAME,
+    image: normalizePublicAvatarRef(input.image),
+    profileHref: clean(input.profileHref),
+    displayType: input.displayType ?? "organization",
+    organizationType: clean(input.organizationType),
+    plusBadge: false,
+  };
+}
 
 function clean(value: string | null | undefined) {
   return value?.trim() || null;
