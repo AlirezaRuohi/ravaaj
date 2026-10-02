@@ -31,6 +31,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
+import { canStartNeedFinalSubmission } from "@/lib/needs/submission-policy";
 import {
   CONTENT_CATEGORIES,
   NEED_TAG_LIMIT,
@@ -509,8 +510,12 @@ export default function NeedSubmitForm({ embedded = false, onSuccess }: NeedSubm
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
-    if (step !== STEPS.length - 1 || submitter?.dataset.submitIntent !== "final") return;
-    if (submissionInFlightRef.current) return;
+    if (!canStartNeedFinalSubmission({
+      step,
+      finalStep: STEPS.length - 1,
+      submitIntent: submitter?.dataset.submitIntent,
+      inFlight: submissionInFlightRef.current,
+    })) return;
     if (!ownerWorkspaceId) {
       setErrorMessage("برای ثبت نیاز، هویت منتشرکننده را از بخش «انتشار به نام» انتخاب کن.");
       setSubmitStatus("error");
