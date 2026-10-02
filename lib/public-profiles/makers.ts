@@ -267,6 +267,7 @@ export async function getPublicMakerProfile(
           publicOrder: true,
           user: {
             select: {
+              id: true,
               username: true,
               publicProfile: { select: { visibility: true } },
             },
@@ -288,7 +289,11 @@ export async function getPublicMakerProfile(
   );
   const extendedProfileVisible = extendedProfileIsVisible;
 
-  const [viewerMembership, viewerFollow, publicNeedRows, campaignUpdates, plusBadges] = await Promise.all([
+  const registeredTeamUserIds = workspace.teamMembers
+    .filter((member) => member.memberType === "registered" && member.user?.id)
+    .map((member) => member.user!.id);
+
+  const [viewerMembership, viewerFollow, publicNeedRows, campaignUpdates, plusBadges, personalMemberships] = await Promise.all([
     options.viewerUserId
       ? prisma.workspaceMember.findUnique({
           where: { workspaceId_userId: { workspaceId: workspace.id, userId: options.viewerUserId } },
@@ -321,7 +326,23 @@ export async function getPublicMakerProfile(
       take: activityLimit,
     }),
     resolveWorkspacePlusBadges([workspace.id], now),
+    registeredTeamUserIds.length
+      ? prisma.workspaceMember.findMany({
+          where: {
+            userId: { in: registeredTeamUserIds },
+            status: "active",
+            workspace: { type: "personal", status: "active" },
+          },
+          select: { userId: true, workspaceId: true },
+        })
+      : Promise.resolve([]),
   ]);
+
+  const personalWorkspaceByUser = new Map(personalMemberships.map((membership) => [membership.userId, membership.workspaceId] as const));
+  const personalPlusBadges = await resolveWorkspacePlusBadges(
+    [...new Set(personalMemberships.map((membership) => membership.workspaceId))],
+    now,
+  );
 
   const publicNeedCount = Number(publicNeedRows[0]?.publicCount ?? 0);
   if (!baseEligible && publicNeedCount === 0) return null;
@@ -381,6 +402,9 @@ export async function getPublicMakerProfile(
       avatarUrl: member.avatarUrl,
       publicTitle: member.publicTitle,
       publicBio: member.publicBio,
+      plusBadge: member.memberType === "registered" && member.user?.id
+        ? personalPlusBadges.get(personalWorkspaceByUser.get(member.user.id) ?? "") === true
+        : false,
       destination: destination ?? null,
     };
   });

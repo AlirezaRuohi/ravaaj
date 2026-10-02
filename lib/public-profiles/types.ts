@@ -127,6 +127,7 @@ export type PublicMakerProfileData = {
     avatarUrl: string | null;
     publicTitle: string;
     publicBio: string | null;
+    plusBadge: boolean;
     destination: PublicTeamDestination;
   }>;
   followers: number;

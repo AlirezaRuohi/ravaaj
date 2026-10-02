@@ -28,6 +28,7 @@ import { RuntimeImage } from "@/components/media/RuntimeImage";
 import { EntityBreadcrumb } from "@/components/shared/EntityBreadcrumb";
 import MakerFollowButton from "@/components/workspaces/MakerFollowButton";
 import { PlusBadge } from "@/components/identity/PlusBadge";
+import { IdentityAvatar } from "@/components/identity/IdentityAvatar";
 import { useProductCardAnalytics } from "@/lib/hooks/useProductCardAnalytics";
 import type {
   PublicMakerProfileData,
@@ -445,7 +446,7 @@ function TeamGrid({ items, linkedCount, compact = false }: { items: PublicMakerP
         {items.map((member) => {
           const card = (
             <article className="h-full rounded-[24px] border border-violet-100 bg-white p-4 text-right transition group-hover:-translate-y-0.5 group-hover:border-violet-200 group-hover:shadow-lg">
-              <div className="flex items-start gap-3"><div className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-2xl bg-violet-50">{member.avatarUrl ? <RuntimeImage src={member.avatarUrl} alt={member.displayName} width={56} height={56} className="h-full w-full object-cover" /> : <UserRound className="h-6 w-6 text-violet-600" aria-hidden="true" />}</div><div className="min-w-0 flex-1"><h3 className="truncate text-sm font-black text-slate-900">{member.displayName}</h3><p className="mt-1 text-xs font-black text-violet-700">{member.publicTitle}</p><span className="mt-2 inline-flex rounded-full bg-slate-50 px-2 py-1 text-[9px] font-black text-slate-500">{member.memberType === "registered" ? "عضو رواج" : "همکار خارجی"}</span></div></div>
+              <div className="flex items-start gap-3"><IdentityAvatar avatar={member.avatarUrl} name={member.displayName} plusBadge={member.plusBadge} className="h-14 w-14" avatarClassName="rounded-2xl bg-violet-50 text-sm font-black text-violet-700" imgClassName="h-full w-full object-cover" /><div className="min-w-0 flex-1"><h3 className="truncate text-sm font-black text-slate-900">{member.displayName}</h3><p className="mt-1 text-xs font-black text-violet-700">{member.publicTitle}</p><span className="mt-2 inline-flex rounded-full bg-slate-50 px-2 py-1 text-[9px] font-black text-slate-500">{member.memberType === "registered" ? "عضو رواج" : "همکار خارجی"}</span></div></div>
               {member.publicBio ? <p className="mt-3 line-clamp-3 text-xs font-semibold leading-6 text-slate-500">{member.publicBio}</p> : null}
               {member.destination ? <span className="mt-4 inline-flex items-center gap-1 text-[10px] font-black text-violet-700">{destinationLabel(member.destination.kind)} <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /></span> : null}
             </article>
