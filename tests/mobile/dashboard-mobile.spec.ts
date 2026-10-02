@@ -42,14 +42,14 @@ for (const viewport of viewports) {
       );
       expect(inputFontSize).toBe("16px");
 
-      const moreButton = mobileNav.getByRole("button", { name: "بیشتر" });
+      const moreButton = mobileNav.getByRole("button", { name: "بیشتر", exact: true });
       await moreButton.click();
       const moreDialog = page.getByRole("dialog", { name: "منوی بیشتر داشبورد" });
       await expect(moreDialog).toBeVisible();
       await expect(moreDialog.getByText("رواج پلاس و اشتراک", { exact: true })).toBeVisible();
       await expect(moreDialog.getByText("هویت و نمایش عمومی", { exact: true })).toBeVisible();
       await expect(moreDialog.getByText("تنظیمات حساب", { exact: true })).toBeVisible();
-      await expect(page.getByRole("button", { name: "بستن منو" })).toBeFocused();
+      await expect(page.getByRole("button", { name: "بستن منو", exact: true })).toBeFocused();
 
       await page.keyboard.press("Escape");
       await expect(moreDialog).toBeHidden();
@@ -68,15 +68,16 @@ for (const viewport of viewports) {
   });
 }
 
-
 test("dashboard phase 7 survives a 200 percent zoom equivalent without horizontal overflow", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/e2e-fixtures/dashboard-mobile?workspace=workspace-fixture");
-  await page.evaluate(() => {
-    document.documentElement.style.zoom = "2";
-  });
-
   await expect(page.getByTestId("mobile-dashboard-fixture")).toBeVisible();
+
+  // Inject zoom through a stylesheet after the page is hydrated. Mutating the
+  // SSR-owned <html style> attribute directly can itself trigger Next's dev
+  // hydration overlay and invalidate the accessibility interaction checks.
+  await page.addStyleTag({ content: "html { zoom: 2; }" });
+
   await page.getByTestId("fixture-last-action").scrollIntoViewIfNeeded();
 
   const metrics = await page.evaluate(() => ({
