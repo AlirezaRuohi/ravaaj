@@ -149,6 +149,7 @@ type SubscriptionsResponse = {
   ok: true;
   workspaceId: string;
   role: string;
+  state: "free" | "active_plus" | "active_gift" | "future_period" | "gift_review" | "expired";
   current: SubscriptionRow | null;
   upcoming: SubscriptionRow | null;
   lastEnded: SubscriptionRow | null;

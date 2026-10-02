@@ -10,7 +10,11 @@ import {
   resolveRevenueWorkspaceMembership,
   revenueRoleSummary,
 } from "@/lib/revenue/revenue-center";
-import { RAWAG_FREE_PLAN_KEY, RAWAG_PLUS_PLAN_KEY } from "@/lib/revenue/plus-contract";
+import {
+  RAWAG_FREE_PLAN_KEY,
+  RAWAG_PLAN_DISPLAY_NAMES,
+  RAWAG_PLUS_PLAN_KEY,
+} from "@/lib/revenue/plus-contract";
 import { WorkspaceError } from "@/lib/workspaces/errors";
 
 export const dynamic = "force-dynamic";
@@ -58,7 +62,9 @@ export async function GET(request: Request) {
         ...revenueRoleSummary(membership.role),
         plan: {
           key: state.plan.key,
-          name: state.plan.name,
+          name: state.plan.key === RAWAG_PLUS_PLAN_KEY
+            ? RAWAG_PLAN_DISPLAY_NAMES.pro
+            : RAWAG_PLAN_DISPLAY_NAMES.free,
         },
         limits: state.limits,
         usage,

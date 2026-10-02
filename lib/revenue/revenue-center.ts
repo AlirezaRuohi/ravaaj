@@ -125,3 +125,26 @@ export function buildRevenuePlanCatalog(plans: PlanLike[]) {
     };
   });
 }
+
+
+export type RevenueSubscriptionUiState =
+  | "free"
+  | "active_plus"
+  | "active_gift"
+  | "future_period"
+  | "gift_review"
+  | "expired";
+
+export function resolveRevenueSubscriptionUiState(input: {
+  current: { accessSource: string } | null;
+  upcoming: unknown | null;
+  lastEnded: unknown | null;
+  giftReviewCount: number;
+}): RevenueSubscriptionUiState {
+  if (input.current?.accessSource === "gift") return "active_gift";
+  if (input.current) return "active_plus";
+  if (input.giftReviewCount > 0) return "gift_review";
+  if (input.upcoming) return "future_period";
+  if (input.lastEnded) return "expired";
+  return "free";
+}

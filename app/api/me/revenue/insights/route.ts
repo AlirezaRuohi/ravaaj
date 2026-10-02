@@ -21,9 +21,35 @@ export async function GET(request: Request) {
     const membership = await resolveRevenueWorkspaceMembership(userId, workspaceId);
     assertRevenueFinanceRole(membership.role);
     const eligible = membership.workspace.type === WorkspaceType.organization;
+    const publicInsightSelect = {
+      id: true,
+      slug: true,
+      title: true,
+      description: true,
+      price: true,
+      status: true,
+    } as const;
     const [products, purchases] = await Promise.all([
-      eligible ? prisma.b2BInsightProduct.findMany({ where: { status: "published" }, orderBy: { updatedAt: "desc" } }) : [],
-      eligible ? prisma.b2BPurchase.findMany({ where: { workspaceId: membership.workspace.id }, include: { insightProduct: true, payment: { select: { orderCode: true, status: true } } }, orderBy: { createdAt: "desc" } }) : [],
+      eligible
+        ? prisma.b2BInsightProduct.findMany({
+            where: { status: "published" },
+            select: publicInsightSelect,
+            orderBy: { updatedAt: "desc" },
+          })
+        : [],
+      eligible
+        ? prisma.b2BPurchase.findMany({
+            where: { workspaceId: membership.workspace.id },
+            select: {
+              id: true,
+              insightProductId: true,
+              accessExpiresAt: true,
+              insightProduct: { select: publicInsightSelect },
+              payment: { select: { orderCode: true, status: true } },
+            },
+            orderBy: { createdAt: "desc" },
+          })
+        : [],
     ]);
       return NextResponse.json({ ok: true, workspaceId: membership.workspace.id, eligible, canPurchase: eligible, products, purchases });
     }, workspaceSchemaPendingResponse);

@@ -6,6 +6,7 @@ import { withWorkspaceSchemaFallback, workspaceSchemaPendingResponse } from "@/l
 import {
   assertRevenueFinanceRole,
   requestedRevenueWorkspaceId,
+  resolveRevenueSubscriptionUiState,
   resolveRevenueWorkspaceMembership,
 } from "@/lib/revenue/revenue-center";
 import {
@@ -157,23 +158,34 @@ async function listSubscriptions(userId: string, requestedWorkspaceId: string | 
     };
   };
 
+  const currentDto = normalizeSubscription(current);
+  const upcomingDto = normalizeSubscription(upcoming);
+  const lastEndedDto = normalizeSubscription(lastEnded);
+  const giftReview = unresolvedGiftGrants
+    .filter((grant) => isGiftReviewStatus(grant.status))
+    .map((grant) => ({
+      id: grant.id,
+      status: grant.status,
+      reason: grant.adminReason,
+      eligibleAt: grant.eligibleAt.toISOString(),
+      startsAt: grant.startsAt.toISOString(),
+      endsAt: grant.endsAt.toISOString(),
+    }));
+
   return privateJson({
     ok: true,
     workspaceId,
+    state: resolveRevenueSubscriptionUiState({
+      current: currentDto,
+      upcoming: upcomingDto,
+      lastEnded: lastEndedDto,
+      giftReviewCount: giftReview.length,
+    }),
     role: membership.role,
-    current: normalizeSubscription(current),
-    upcoming: normalizeSubscription(upcoming),
-    lastEnded: normalizeSubscription(lastEnded),
-    giftReview: unresolvedGiftGrants
-      .filter((grant) => isGiftReviewStatus(grant.status))
-      .map((grant) => ({
-        id: grant.id,
-        status: grant.status,
-        reason: grant.adminReason,
-        eligibleAt: grant.eligibleAt.toISOString(),
-        startsAt: grant.startsAt.toISOString(),
-        endsAt: grant.endsAt.toISOString(),
-      })),
+    current: currentDto,
+    upcoming: upcomingDto,
+    lastEnded: lastEndedDto,
+    giftReview,
     sale: {
       enabled: config.plusSalesEnabled,
       pricingConfigured,
