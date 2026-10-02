@@ -2112,6 +2112,7 @@ export type EntityDiscussion = {
   id: string;
   user: string;
   avatar?: string | null;
+  plusBadge?: boolean;
   role: string;
   question: string;
   tags: string[];
@@ -2119,7 +2120,7 @@ export type EntityDiscussion = {
   likedByMe: boolean;
   isMine: boolean;
   time: string;
-  replies: { user: string; avatar?: string | null; role: string; text: string; time: string; isMine?: boolean }[];
+  replies: { id: string; user: string; avatar?: string | null; plusBadge?: boolean; role: string; text: string; time: string; isMine?: boolean }[];
 };
 
 export async function dbGetNeedDiscussions(slug: string, userId?: string): Promise<EntityDiscussion[]> {
@@ -2141,13 +2142,22 @@ export async function dbGetNeedDiscussions(slug: string, userId?: string): Promi
       replies: { orderBy: { createdAt: "asc" }, include: { user: { select: { avatar: true } } } },
     },
   });
-  const likeInfo = await dbDiscussionLikeInfo(rows.map((d) => d.id), userId);
+  const [likeInfo, personalPlusBadges] = await Promise.all([
+    dbDiscussionLikeInfo(rows.map((d) => d.id), userId),
+    resolvePersonalUserPlusBadges(
+      rows.flatMap((discussion) => [
+        ...(discussion.userId ? [discussion.userId] : []),
+        ...discussion.replies.flatMap((reply) => reply.userId ? [reply.userId] : []),
+      ]),
+    ),
+  ]);
   return rows.map((d) => {
     const li = likeInfo.get(d.id);
     return {
       id: d.id,
       user: d.userName ?? "کاربر رواج",
       avatar: d.user?.avatar ?? undefined,
+      plusBadge: Boolean(d.userId) && personalPlusBadges.get(d.userId ?? "") === true,
       role: d.userId && makerUserIds.has(d.userId) ? "سازنده" : "کاربر",
       question: d.question,
       tags: d.tag ? [d.tag] : ["سوال"],
@@ -2155,7 +2165,16 @@ export async function dbGetNeedDiscussions(slug: string, userId?: string): Promi
       likedByMe: li?.likedByMe ?? false,
       isMine: Boolean(userId) && d.userId === userId,
       time: "همین الان",
-      replies: d.replies.map((r) => ({ user: r.userName ?? "کاربر رواج", avatar: r.user?.avatar ?? undefined, role: r.userId && makerUserIds.has(r.userId) ? "سازنده" : "کاربر", text: r.text, time: "همین الان", isMine: Boolean(userId) && r.userId === userId })),
+      replies: d.replies.map((r) => ({
+        id: r.id,
+        user: r.userName ?? "کاربر رواج",
+        avatar: r.user?.avatar ?? undefined,
+        plusBadge: Boolean(r.userId) && personalPlusBadges.get(r.userId ?? "") === true,
+        role: r.userId && makerUserIds.has(r.userId) ? "سازنده" : "کاربر",
+        text: r.text,
+        time: "همین الان",
+        isMine: Boolean(userId) && r.userId === userId,
+      })),
     };
   });
 }
@@ -2170,7 +2189,8 @@ export async function dbAddNeedDiscussion(
   if (!PUBLIC_REVIEW_STATUSES.includes(need.status) || needMeta.allowPublic === false || needMeta.allowDiscussions === false) return { ok: false as const, error: "گفت‌وگوی این نیاز در دسترس نیست.", status: 409 };
   const question = input.question?.trim();
   if (!question || question.length < 3 || question.length > 1000) return { ok: false as const, error: "متن گفت‌وگو باید بین ۳ تا ۱۰۰۰ نویسه باشد.", status: 400 };
-  const userName = await resolveUserName(input.userId, input.user);
+  const userDisplay = await resolveUserDisplay(input.userId, input.user);
+  const userName = userDisplay.name;
   const isMaker = Boolean(input.userId) && await userCanManageOwnedEntity({
     userId: input.userId!,
     ownerWorkspaceId: need.ownerWorkspaceId,
@@ -2179,9 +2199,25 @@ export async function dbAddNeedDiscussion(
   const d = await prisma.discussion.create({
     data: { needId: need.id, userId: input.userId ?? null, userName, userRole: isMaker ? "سازنده" : "کاربر", question, tag: input.tag?.trim().slice(0, 40) || "سوال", moderationStatus: "published" },
   });
+  const plusBadge = input.userId
+    ? (await resolvePersonalUserPlusBadges([input.userId])).get(input.userId) === true
+    : false;
   return {
     ok: true as const,
-    data: { id: d.id, user: d.userName ?? "کاربر رواج", role: d.userRole ?? "کاربر", question: d.question, tags: [d.tag ?? "سوال"], likes: 0, likedByMe: false, isMine: true, time: "همین الان", replies: [] as EntityDiscussion["replies"] },
+    data: {
+      id: d.id,
+      user: d.userName ?? "کاربر رواج",
+      avatar: userDisplay.avatar,
+      plusBadge,
+      role: d.userRole ?? "کاربر",
+      question: d.question,
+      tags: [d.tag ?? "سوال"],
+      likes: 0,
+      likedByMe: false,
+      isMine: true,
+      time: "همین الان",
+      replies: [] as EntityDiscussion["replies"],
+    },
   };
 }
 
@@ -2242,5 +2278,18 @@ export async function dbAddReply(
     });
   }
 
-  return { ok: true as const, data: { id: reply.id, user: reply.userName, avatar: userDisplay.avatar, role: reply.userRole, text: reply.text, time: "همین الان", isMine: true } };
+  const plusBadge = (await resolvePersonalUserPlusBadges([input.userId])).get(input.userId) === true;
+  return {
+    ok: true as const,
+    data: {
+      id: reply.id,
+      user: reply.userName,
+      avatar: userDisplay.avatar,
+      plusBadge,
+      role: reply.userRole,
+      text: reply.text,
+      time: "همین الان",
+      isMine: true,
+    },
+  };
 }

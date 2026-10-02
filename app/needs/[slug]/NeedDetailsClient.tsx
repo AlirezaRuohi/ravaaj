@@ -166,13 +166,39 @@ type DiscussionSort = "newest" | "popular" | "answered";
 type DiscussionTag = "تجربه مشابه" | "پیشنهاد" | "سوال" | "گزارش مشکل";
 
 type DiscussionReply = {
-  id: number;
+  id: number | string;
   name: string;
   avatar: string;
+  avatarUrl?: string | null;
+  plusBadge?: boolean;
   time: string;
   text: string;
   likes: number;
   liked?: boolean;
+};
+
+type NeedDiscussionApiReply = {
+  id: string;
+  user: string;
+  avatar?: string | null;
+  plusBadge?: boolean;
+  role?: string;
+  text: string;
+  time: string;
+  isMine?: boolean;
+};
+
+type NeedDiscussionApiItem = {
+  id: string;
+  user: string;
+  avatar?: string | null;
+  plusBadge?: boolean;
+  question: string;
+  tags: string[];
+  likes: number;
+  likedByMe: boolean;
+  isMine: boolean;
+  replies?: NeedDiscussionApiReply[];
 };
 
 type Comment = {
@@ -183,6 +209,8 @@ type Comment = {
   badge: DiscussionTag;
   time: string;
   avatar: string;
+  avatarUrl?: string | null;
+  plusBadge?: boolean;
   text: string;
   likes: number;
   liked?: boolean;
@@ -1265,9 +1293,14 @@ function DiscussionCommentCard({
       )}
     >
       <div className="flex items-start gap-3">
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-violet-600 to-purple-700 text-sm font-black text-white shadow-lg shadow-violet-200 sm:h-10 sm:w-10">
-          {comment.avatar}
-        </span>
+        <IdentityAvatar
+          avatar={comment.avatarUrl}
+          name={comment.name}
+          plusBadge={comment.plusBadge === true}
+          className="h-9 w-9 sm:h-10 sm:w-10"
+          avatarClassName="rounded-full bg-gradient-to-br from-violet-600 to-purple-700 text-sm font-black text-white shadow-lg shadow-violet-200"
+          imgClassName="h-full w-full object-cover"
+        />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="safe-line text-sm font-black text-[#18133D] transition-colors duration-300 group-hover/comment:text-violet-700">{comment.isMine ? "شما" : comment.name}</h3>
@@ -1304,7 +1337,14 @@ function DiscussionCommentCard({
               {comment.replies.map((reply) => (
                 <div key={reply.id} className="rounded-2xl bg-slate-50/80 p-3">
                   <div className="flex items-center gap-2">
-                    <span className="grid h-7 w-7 place-items-center rounded-full bg-white text-xs font-black text-violet-700 ring-1 ring-violet-100">{reply.avatar}</span>
+                    <IdentityAvatar
+                      avatar={reply.avatarUrl}
+                      name={reply.name}
+                      plusBadge={reply.plusBadge === true}
+                      className="h-7 w-7"
+                      avatarClassName="rounded-full bg-white text-xs font-black text-violet-700 ring-1 ring-violet-100"
+                      imgClassName="h-full w-full object-cover"
+                    />
                     <span className="text-xs font-black text-[#18133D]">{reply.name}</span>
                     <span className="text-[10px] font-bold text-slate-400">{reply.time}</span>
                   </div>
@@ -1813,7 +1853,7 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
       .then((r) => r.json())
       .then((d) => {
         if (!active) return;
-        const real: Comment[] = (d.discussions ?? []).map((x: { id: string; user: string; question: string; tags: string[]; likes: number; likedByMe: boolean; isMine: boolean }, i: number) => ({
+        const real: Comment[] = ((d.discussions ?? []) as NeedDiscussionApiItem[]).map((x, i) => ({
           id: -(i + 1),
           dbId: x.id,
           isMine: x.isMine,
@@ -1821,10 +1861,22 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
           badge: asDiscussionTag(x.tags?.[0]),
           time: "همین حالا",
           avatar: x.user.slice(0, 1),
+          avatarUrl: x.avatar ?? null,
+          plusBadge: x.plusBadge === true,
           text: x.question,
           likes: x.likes,
           liked: x.likedByMe,
-          replies: [],
+          replies: (x.replies ?? []).map((reply) => ({
+            id: reply.id,
+            name: reply.user,
+            avatar: reply.user.slice(0, 1),
+            avatarUrl: reply.avatar ?? null,
+            plusBadge: reply.plusBadge === true,
+            time: reply.time,
+            text: reply.text,
+            likes: 0,
+            liked: false,
+          })),
         }));
         setDiscussionItems(real);
       })
@@ -1870,7 +1922,14 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
       }
       const data = await res.json();
       if (res.ok && data.discussion) {
-        setDiscussionItems((current) => current.map((c) => (c.id === tempId ? { ...c, dbId: data.discussion.id } : c)));
+        setDiscussionItems((current) => current.map((c) => (c.id === tempId ? {
+          ...c,
+          dbId: data.discussion.id,
+          name: data.discussion.user ?? c.name,
+          avatar: (data.discussion.user ?? c.name).slice(0, 1),
+          avatarUrl: data.discussion.avatar ?? null,
+          plusBadge: data.discussion.plusBadge === true,
+        } : c)));
       }
     } catch {
       /* keep optimistic */
@@ -1912,26 +1971,49 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
     );
   };
 
-  const submitReply = (commentId: number) => {
+  const submitReply = async (commentId: number) => {
     const text = replyText.trim();
-    if (!text) return;
-    const nextReply: DiscussionReply = {
-      id: Date.now(),
-      name: "کاربر رواج",
-      avatar: "ر",
-      time: "همین حالا",
-      text,
-      likes: 0,
-      liked: false,
-    };
-    setDiscussionItems((current) =>
-      current.map((comment) =>
-        comment.id === commentId ? { ...comment, replies: [...comment.replies, nextReply] } : comment,
-      ),
-    );
-    setReplyText("");
-    setReplyingToId(null);
-    setOpenReplyIds((current) => (current.includes(commentId) ? current : [...current, commentId]));
+    if (!text || !slug) return;
+    const target = discussionItems.find((comment) => comment.id === commentId);
+    if (!target?.dbId) return;
+    try {
+      const response = await fetch(
+        `/api/needs/${encodeURIComponent(slug)}/discussions/${encodeURIComponent(target.dbId)}/replies`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({ text }),
+        },
+      );
+      if (response.status === 401) {
+        window.location.href = `/auth2?next=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}`;
+        return;
+      }
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || !payload.reply) return;
+      const nextReply: DiscussionReply = {
+        id: payload.reply.id,
+        name: payload.reply.user ?? "کاربر رواج",
+        avatar: (payload.reply.user ?? "ر").slice(0, 1),
+        avatarUrl: payload.reply.avatar ?? null,
+        plusBadge: payload.reply.plusBadge === true,
+        time: payload.reply.time ?? "همین حالا",
+        text: payload.reply.text ?? text,
+        likes: 0,
+        liked: false,
+      };
+      setDiscussionItems((current) =>
+        current.map((comment) =>
+          comment.id === commentId ? { ...comment, replies: [...comment.replies, nextReply] } : comment,
+        ),
+      );
+      setReplyText("");
+      setReplyingToId(null);
+      setOpenReplyIds((current) => (current.includes(commentId) ? current : [...current, commentId]));
+    } catch {
+      // Keep the authored text in the composer so the user can retry.
+    }
   };
 
   const closeReplyForm = () => {
