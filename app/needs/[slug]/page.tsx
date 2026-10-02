@@ -8,7 +8,7 @@ import { useEntityInteraction } from "@/lib/hooks/useEntityInteraction";
 import { useHasMounted } from "@/lib/hooks/useHasMounted";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { discussionAnchorId, readDiscussionDeepLinkId, scrollToDiscussionDeepLink } from "@/lib/discussion-deep-link";
-import { UserAvatar } from "@/components/UserAvatar";
+import { IdentityAvatar } from "@/components/identity/IdentityAvatar";
 import { ResilientImage } from "@/components/media/ResilientImage";
 import { EntityBreadcrumb } from "@/components/shared/EntityBreadcrumb";
 import AnalyticsTracker from "@/components/analytics/AnalyticsTracker";
@@ -2056,10 +2056,12 @@ export default function NeedDetailsPage() {
 
               <div className="flex flex-wrap items-center gap-3 text-xs font-black text-slate-500 sm:text-sm">
                 <span className="safe-line inline-flex items-center gap-2 rounded-2xl bg-slate-50 px-3.5 py-2 ring-1 ring-slate-100">
-                  <UserAvatar
+                  <IdentityAvatar
                     avatar={need.authorAvatar}
                     name={need.author}
-                    className="h-8 w-8 shrink-0 rounded-full text-[11px] ring-2 ring-white shadow-sm"
+                    plusBadge={need.authorPlusBadge}
+                    className="h-8 w-8"
+                    avatarClassName="rounded-full text-[11px] ring-2 ring-white shadow-sm"
                     imgClassName="h-full w-full object-cover"
                   />
                   ثبت‌شده توسط: {need.author}

@@ -10,6 +10,7 @@ import { isTrustedPersistedMediaUrl } from "@/lib/media/public-url";
 import { queueContentEditRequest } from "@/lib/data/content-review";
 import { applyNeedConnectionCommand, type NeedConnectionCommand } from "@/lib/data/need-connections";
 import { userCanManageOwnedEntity } from "@/lib/workspaces/service";
+import { resolvePublisherIdentity } from "@/lib/public-profiles/publisher-identity";
 
 const PUBLIC_REVIEW_STATUSES: ReviewStatus[] = [ReviewStatus.approved, ReviewStatus.published];
 
@@ -89,6 +90,8 @@ export type NeedDetailView = {
   authorAvatar?: string | null;
   authorSlug?: string | null;
   authorOrganizationType?: string | null;
+  authorProfileHref?: string | null;
+  authorPlusBadge?: boolean;
   cover?: string | null;
   rank: string;
   supportCount: number;
@@ -504,13 +507,14 @@ export async function dbGetNeedDetailBySlug(
   if (!isPublic && !isOwner) return null;
 
   const introducedAt = faNeedDate(n.createdAt);
-  const [dist, relatedProducts, campaignRows, similarNeeds, rank, signalCounts] = await Promise.all([
+  const [dist, relatedProducts, campaignRows, similarNeeds, rank, signalCounts, publisherIdentity] = await Promise.all([
     needPaymentDistribution(n.id),
     resolveRelatedProducts(meta, slug),
     linkedCampaigns(n.id, n.slug),
     resolveSimilarNeeds(meta, n.category, slug),
     getNeedRank(slug),
     getNeedSignalCounts(slug),
+    n.ownerWorkspaceId ? resolvePublisherIdentity(n.ownerWorkspaceId) : Promise.resolve(null),
   ]);
   const relatedCampaigns = resolveRelatedCampaigns(campaignRows);
   const relatedCampaign = relatedCampaigns[0] ?? null;
@@ -541,10 +545,12 @@ export async function dbGetNeedDetailBySlug(
     title: n.title,
     summary,
     description: n.description,
-    author: n.ownerWorkspace?.displayName || n.author?.name?.trim() || n.author?.username?.trim() || n.author?.phone?.trim() || "کاربر رواج",
-    authorAvatar: n.ownerWorkspace?.avatar ?? n.author?.avatar ?? null,
-    authorSlug: n.ownerWorkspace?.slug ?? null,
-    authorOrganizationType: n.ownerWorkspace?.organization?.organizationType ?? null,
+    author: publisherIdentity?.displayName || n.ownerWorkspace?.displayName || n.author?.name?.trim() || n.author?.username?.trim() || "کاربر رواج",
+    authorAvatar: publisherIdentity?.image ?? n.ownerWorkspace?.avatar ?? n.author?.avatar ?? null,
+    authorSlug: publisherIdentity?.profileHref?.split("/").filter(Boolean).at(-1) ?? n.ownerWorkspace?.slug ?? null,
+    authorOrganizationType: publisherIdentity?.organizationType ?? n.ownerWorkspace?.organization?.organizationType ?? null,
+    authorProfileHref: publisherIdentity?.profileHref ?? null,
+    authorPlusBadge: publisherIdentity?.plusBadge === true,
     cover: [meta.coverImage, meta.cover, meta.image].map(str).find((url) => isTrustedPersistedMediaUrl(url)) || null,
     rank: rank ? `#${rank.rank.toLocaleString("fa-IR")}` : "—",
     supportCount: signalCounts.support,
