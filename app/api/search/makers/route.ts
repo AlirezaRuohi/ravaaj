@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
 import { isDatabaseSchemaDriftError } from "@/lib/db/schema-compat";
 import { MAX_PUBLIC_SEARCH_QUERY_LENGTH } from "@/lib/search/normalization";
+import { resolveWorkspacePlusBadges } from "@/lib/public-profiles/plus-badge";
 
 export const dynamic = "force-dynamic";
 
@@ -53,6 +54,7 @@ export async function GET(request: Request) {
       take: 8,
     });
 
+    const plusBadges = await resolveWorkspacePlusBadges(rows.map((row) => row.id));
     const items = rows.map((row) => ({
       id: row.id,
       slug: row.slug,
@@ -63,6 +65,7 @@ export async function GET(request: Request) {
       organizationType: row.organization?.organizationType ?? null,
       industry: row.organization?.industry ?? null,
       verified: row.organization?.verificationStatus === "verified" || row.creatorProfile?.verification === "verified",
+      plusBadge: plusBadges.get(row.id) === true,
       counts: row._count,
     }));
 

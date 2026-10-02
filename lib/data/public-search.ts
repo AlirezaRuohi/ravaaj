@@ -6,6 +6,8 @@ import {
   getSearchCategoryNormalizedAliases,
   searchCategoryKeyFromValue,
 } from "@/lib/search/category-taxonomy";
+import { resolvePublisherIdentities, toPublicPublisherSummary } from "@/lib/public-profiles/publisher-identity";
+import type { PublicPublisherSummary } from "@/lib/public-profiles/publisher-types";
 
 const PUBLIC_REVIEW_STATUSES: ReviewStatus[] = [ReviewStatus.approved, ReviewStatus.published];
 const PUBLIC_STATUS_TEXT = Prisma.sql`('approved', 'published')`;
@@ -553,13 +555,69 @@ async function candidateTotals(options: PublicSearchOptions) {
   return { products, ideas, campaigns, all: products + ideas + campaigns };
 }
 
+
+async function resolveSearchCandidatePublishers(input: {
+  productIds: string[];
+  needIds: string[];
+  campaignIds: string[];
+}) {
+  const [productOwners, needOwners, campaignOwners] = await Promise.all([
+    input.productIds.length
+      ? prisma.product.findMany({
+          where: { id: { in: input.productIds } },
+          select: { id: true, ownerWorkspaceId: true },
+        }).catch((error) => {
+          console.error("[search] product publisher ownership unavailable; omitting badge enrichment", error);
+          return [];
+        })
+      : Promise.resolve([]),
+    input.needIds.length
+      ? prisma.need.findMany({
+          where: { id: { in: input.needIds } },
+          select: { id: true, ownerWorkspaceId: true },
+        }).catch((error) => {
+          console.error("[search] need publisher ownership unavailable; omitting badge enrichment", error);
+          return [];
+        })
+      : Promise.resolve([]),
+    input.campaignIds.length
+      ? prisma.campaign.findMany({
+          where: { id: { in: input.campaignIds } },
+          select: { id: true, ownerWorkspaceId: true },
+        }).catch((error) => {
+          console.error("[search] campaign publisher ownership unavailable; omitting badge enrichment", error);
+          return [];
+        })
+      : Promise.resolve([]),
+  ]);
+
+  const ownerByCandidate = new Map<string, string>();
+  for (const row of productOwners) if (row.ownerWorkspaceId) ownerByCandidate.set(`products:${row.id}`, row.ownerWorkspaceId);
+  for (const row of needOwners) if (row.ownerWorkspaceId) ownerByCandidate.set(`ideas:${row.id}`, row.ownerWorkspaceId);
+  for (const row of campaignOwners) if (row.ownerWorkspaceId) ownerByCandidate.set(`campaigns:${row.id}`, row.ownerWorkspaceId);
+
+  const workspaceIds = [...new Set(ownerByCandidate.values())];
+  if (!workspaceIds.length) return new Map<string, PublicPublisherSummary>();
+  const identities = await resolvePublisherIdentities(workspaceIds).catch((error) => {
+    console.error("[search] publisher identity enrichment failed closed", error);
+    return new Map();
+  });
+
+  const result = new Map<string, PublicPublisherSummary>();
+  for (const [candidate, workspaceId] of ownerByCandidate) {
+    const identity = identities.get(workspaceId);
+    if (identity) result.set(candidate, toPublicPublisherSummary(identity));
+  }
+  return result;
+}
+
 async function hydrateCandidates(candidates: CandidateRow[]): Promise<SearchableItem[]> {
   if (!candidates.length) return [];
   const productIds = candidates.filter((row) => row.kind === "products").map((row) => row.id);
   const needIds = candidates.filter((row) => row.kind === "ideas").map((row) => row.id);
   const campaignIds = candidates.filter((row) => row.kind === "campaigns").map((row) => row.id);
 
-  const [products, needs, campaigns] = await Promise.all([
+  const [products, needs, campaigns, publishers] = await Promise.all([
     prisma.product.findMany({
       where: { id: { in: productIds }, status: { in: PUBLIC_REVIEW_STATUSES } },
       select: publicSearchProductSelect,
@@ -572,6 +630,7 @@ async function hydrateCandidates(candidates: CandidateRow[]): Promise<Searchable
       where: { id: { in: campaignIds }, status: { in: PUBLIC_REVIEW_STATUSES } },
       select: publicSearchCampaignSelect,
     }),
+    resolveSearchCandidatePublishers({ productIds, needIds, campaignIds }),
   ]);
 
   const itemMap = new Map<string, SearchableItem>();
@@ -609,6 +668,7 @@ async function hydrateCandidates(candidates: CandidateRow[]): Promise<Searchable
       isIranian: iranian,
       isFree: free,
       hasTrial: trial,
+      publisher: publishers.get(`products:${p.id}`) ?? null,
       statusGroup: testable ? "testable" : "ready",
       accessType,
       reception: normalizeReception(p.createdAt, popularity),
@@ -654,6 +714,7 @@ async function hydrateCandidates(candidates: CandidateRow[]): Promise<Searchable
       isFeatured: asBoolean(meta.isFeatured ?? meta.featured),
       isIranian: iranian,
       hasTrial: asBoolean(meta.hasTrial),
+      publisher: publishers.get(`ideas:${n.id}`) ?? null,
       ideaStage: stage ?? "raw",
       ideaPreview,
       hasDemo,
@@ -739,6 +800,7 @@ async function hydrateCandidates(candidates: CandidateRow[]): Promise<Searchable
       growth: percent,
       popularity,
       createdAt: iso(c.publishedAt ?? c.createdAt),
+      publisher: publishers.get(`campaigns:${c.id}`) ?? null,
       isVerified: creatorProfile?.verification === "verified" || ["verified", "approved"].includes(creatorProfile?.status ?? ""),
       isFeatured: asBoolean(meta.isFeatured ?? meta.featured),
       isIranian: iranian,

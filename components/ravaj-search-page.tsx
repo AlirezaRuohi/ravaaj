@@ -97,6 +97,7 @@ import type {
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { MAX_PUBLIC_SEARCH_QUERY_LENGTH } from "@/lib/search/normalization";
 import { RuntimeImage } from "@/components/media/RuntimeImage";
+import { IdentityAvatar } from "@/components/identity/IdentityAvatar";
 
 type MakerSearchResult = {
   id: string;
@@ -108,6 +109,7 @@ type MakerSearchResult = {
   organizationType: string | null;
   industry: string | null;
   verified: boolean;
+  plusBadge: boolean;
   counts: { products: number; needs: number; campaigns: number };
 };
 
@@ -1271,9 +1273,14 @@ export default function RavajSearchPage({
                   const kind = maker.type === "organization" ? makerTypeLabel[maker.organizationType ?? "other"] ?? "کسب‌وکار" : "سازنده مستقل";
                   return (
                     <Link key={maker.id} href={`/makers/${maker.slug}`} className="flex min-w-0 items-center gap-3 rounded-2xl border border-slate-100 bg-white p-3 text-right no-underline transition hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-md">
-                      <span className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-2xl bg-violet-50">
-                        {maker.avatar ? <RuntimeImage src={maker.avatar} alt="" width={48} height={48} className="h-full w-full object-cover" /> : maker.type === "organization" ? <Building2 className="h-5 w-5 text-violet-700" /> : <Users className="h-5 w-5 text-violet-700" />}
-                      </span>
+                      <IdentityAvatar
+                        avatar={maker.avatar}
+                        name={maker.displayName}
+                        plusBadge={maker.plusBadge}
+                        className="h-12 w-12"
+                        avatarClassName="rounded-2xl bg-violet-50 text-sm font-black text-violet-700"
+                        imgClassName="h-full w-full object-cover"
+                      />
                       <span className="min-w-0 flex-1">
                         <span className="flex min-w-0 items-center gap-1.5">
                           <strong className="truncate text-xs font-black text-slate-900 sm:text-sm">{maker.displayName}</strong>

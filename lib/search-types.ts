@@ -1,4 +1,5 @@
 import type { LucideIcon } from "lucide-react";
+import type { PublicPublisherSummary } from "@/lib/public-profiles/publisher-types";
 import type { CategoryKey } from "@/lib/search/category-taxonomy";
 
 export type { CategoryKey } from "@/lib/search/category-taxonomy";
@@ -102,6 +103,7 @@ export type SearchableItem = {
   isIranian?: boolean;
   isFree?: boolean;
   hasTrial?: boolean;
+  publisher?: PublicPublisherSummary | null;
   kind?: ContentTypeKey | "product" | "idea" | "campaign";
   type?: ContentTypeKey | "product" | "idea" | "campaign";
   itemType?: ContentTypeKey | "product" | "idea" | "campaign";

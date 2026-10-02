@@ -8,6 +8,7 @@ import { getCardMetrics, getContentMeta, getItemHref, highlightMatch } from "./u
 import { VisualIcon } from "./visuals";
 import type { RavajSearchItem } from "./types";
 import { ResilientImage } from "@/components/media/ResilientImage";
+import { MakerIdentity } from "@/components/identity/MakerIdentity";
 import { useProductCardAnalytics } from "@/lib/hooks/useProductCardAnalytics";
 
 
@@ -157,6 +158,7 @@ export function FeaturedResultCard({
             <p className="mt-3 line-clamp-3 max-w-md text-[13px] font-bold leading-7 text-white/90 sm:mt-4 sm:text-sm">
               {highlightMatch(item.description, query)}
             </p>
+            <MakerIdentity identity={item.publisher} compact className="mt-3 [&_strong]:text-white [&_.text-slate-400]:text-white/70" />
           </div>
 
           <div className="flex h-24 w-24 items-center justify-center rounded-[1.6rem] sm:h-28 sm:w-28 sm:rounded-[2rem] bg-white text-violet-700 shadow-2xl">
@@ -258,6 +260,7 @@ export function ProductCard({
             <p className="mt-1 truncate text-[12px] font-bold text-slate-400 sm:text-[13px]">
               {highlightMatch(item.subtitle, query)}
             </p>
+            <MakerIdentity identity={item.publisher} compact className="mt-2" />
             {item.tags.length ? (
               <div className="mt-1.5 flex min-h-6 flex-wrap gap-2 overflow-hidden">
                 {item.tags.slice(0, 2).map((tag) => (
