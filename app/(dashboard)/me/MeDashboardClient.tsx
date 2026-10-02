@@ -112,7 +112,6 @@ import {
 import { SHORTCUT_VIEWS, DEFAULT_SHORTCUTS, MAX_SHORTCUTS, type ShortcutView } from "@/lib/dashboard/shortcuts";
 import { MEDIA_UPLOAD_RULES, UploadRulesDialog, isProbablyUploadedMediaUrl, mediaFileNameFromUrl, validateUploadFile, type UploadRule } from "@/components/media/UploadRulesDialog";
 import { DashboardToastHost, showDashboardToast } from "@/components/dashboard/DashboardToast";
-import { DashboardOverview } from "@/components/dashboard/DashboardOverview";
 import { ResilientImage } from "@/components/media/ResilientImage";
 import { CardGridSkeleton, DashboardCollectionToolbar, Paginator, usePaginated, usePersistentCollectionView, type DashboardCollectionView } from "./_components/DashboardCollectionUi";
 
@@ -227,29 +226,6 @@ type DashboardView =
   | "idea-submit"
   | "hamrahi-submit";
 
-const DASHBOARD_VIEW_TITLE: Record<DashboardView, string> = {
-  "for-me": "نمای کلی",
-  products: "محصولات من",
-  needs: "نیازهای من",
-  campaigns: "همراهی‌های ساخته‌شده",
-  supports: "حمایت‌های من",
-  "campaign-tracking": "همراهی‌های حمایت‌شده",
-  messages: "گفت‌وگوهای من",
-  support: "پشتیبانی",
-  invite: "دعوت دوستان",
-  saved: "ذخیره‌شده‌ها",
-  following: "دنبال‌شده‌ها",
-  reminders: "یادآوری‌های لانچ",
-  rewards: "پاداش‌ها",
-  wallet: "کیف پول",
-  payments: "پرداخت‌ها و رسیدها",
-  badges: "رشد و اعتبار",
-  account: "حساب من",
-  "product-submit": "ثبت محصول",
-  "need-submit": "ثبت نیاز",
-  "idea-submit": "ثبت ایده",
-  "hamrahi-submit": "ساخت همراهی",
-};
 
 const DASHBOARD_VIEWS: DashboardView[] = [
   "for-me",
@@ -737,10 +713,10 @@ export default function RavajDashboardTabletHeadersFixedPage({
         }
 
         .dashboard-card {
-          border: 1px solid rgba(226, 232, 240, 0.78);
+          border: 1px solid rgba(237, 233, 254, 0.82);
           background: #ffffff;
-          border-radius: 1.4rem;
-          box-shadow: 0 8px 28px rgba(15, 23, 42, 0.045);
+          border-radius: 1.65rem;
+          box-shadow: 0 14px 42px rgba(76, 29, 149, 0.055);
         }
 
         .dashboard-panel-enter {
@@ -920,8 +896,62 @@ function ForMeDashboardPanel({
 }: {
   todayStats: Array<{ label: string; value: string; icon: LucideIcon; tone: Tone }>;
 }) {
-  void todayStats;
-  return <DashboardOverview />;
+  const [metrics, setMetrics] = useState<OverviewMetrics | null>(null);
+  const [activity, setActivity] = useState<OverviewActivity[]>([]);
+
+  const loadOverview = useCallback(() => {
+    return fetchDashboardJson<{ metrics?: OverviewMetrics; activity?: OverviewActivity[] }>("/api/me/overview")
+      .then((data) => {
+        setMetrics(data.metrics ?? EMPTY_OVERVIEW_METRICS);
+        setActivity(Array.isArray(data.activity) ? data.activity : []);
+      })
+      .catch(() => {
+        setMetrics(EMPTY_OVERVIEW_METRICS);
+        setActivity([]);
+      });
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    const run = () => {
+      if (!active) return;
+      void loadOverview();
+    };
+    const cancelInitialLoad = scheduleEffectTask(run);
+    window.addEventListener("ravaj:notifications-changed", run);
+    window.addEventListener("ravaj:notifications-sync", run);
+    return () => {
+      active = false;
+      cancelInitialLoad();
+      window.removeEventListener("ravaj:notifications-changed", run);
+      window.removeEventListener("ravaj:notifications-sync", run);
+    };
+  }, [loadOverview]);
+
+  const realStats = metrics
+    ? [
+        { label: "گفت‌وگوهای من", value: toFa(metrics.discussions), icon: MessageCircle, tone: "violet" as Tone },
+        { label: "اعلان نخوانده", value: toFa(metrics.unreadNotifications), icon: Bell, tone: "sky" as Tone },
+        { label: "پرداخت موفق", value: toFa(metrics.paymentsCount), icon: WalletCards, tone: "emerald" as Tone },
+        { label: "تعامل‌های من", value: toFa(metrics.interactions), icon: Heart, tone: "orange" as Tone },
+      ]
+    : todayStats;
+
+  return (
+    <div className="dashboard-panel-enter space-y-6">
+      <WelcomeHero stats={realStats} todayCount={metrics ? metrics.todayCount : null} />
+
+      <ForMeCompactActions />
+
+      <section className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_420px] 2xl:grid-cols-[minmax(0,1fr)_460px]">
+        <div className="space-y-5">
+          <ForMeOverviewCards metrics={metrics} />
+          <ForMeActivityFeed activity={activity} />
+        </div>
+        <ForMeSidePanel />
+      </section>
+    </div>
+  );
 }
 
 function ForMeActivityFeed({ activity }: { activity: OverviewActivity[] }) {
@@ -8224,13 +8254,6 @@ function DashboardTopbar({
       <div className="rounded-[22px] border border-slate-200/80 bg-white p-2 shadow-[0_10px_34px_rgba(15,23,42,0.065)] sm:rounded-[26px] sm:p-2.5">
         <div className="flex items-center justify-between gap-2 sm:gap-3" dir="rtl">
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-            <div className="min-w-0 text-right">
-              <p className="text-[10px] font-black text-violet-600 sm:text-[11px]">داشبورد رواج</p>
-              <h1 className="mt-0.5 max-w-[150px] truncate text-sm font-black text-slate-950 sm:max-w-[220px] sm:text-base">
-                {DASHBOARD_VIEW_TITLE[activeView]}
-              </h1>
-            </div>
-
             <button
               type="button"
               onClick={() => navigateTo("products")}
@@ -9097,9 +9120,9 @@ function WelcomeHero({
         ? `امروز ${toFa(todayCount)} اتفاق مهم در رواج داری. اینجا همه‌چیزِ مهم برای تو جمع شده.`
         : "امروز فعلاً اتفاق تازه‌ای نیست؛ هر خبری بشه، همین‌جا برات جمع می‌شه.";
   return (
-    <section className="dashboard-card overflow-hidden p-4 sm:p-6 xl:p-8">
-      <div className="grid items-center gap-6 xl:grid-cols-[340px_minmax(0,1fr)] xl:[direction:ltr] 2xl:grid-cols-[380px_minmax(0,1fr)]">
-        <div className="relative mx-auto h-[210px] w-full max-w-[min(280px,calc(100vw-24px))] sm:h-[250px] sm:max-w-[320px] xl:mx-0 xl:h-[300px] xl:max-w-none 2xl:h-[330px]">
+    <section className="dashboard-card overflow-hidden p-4 sm:p-5 xl:p-6">
+      <div className="grid items-center gap-5 xl:grid-cols-[280px_minmax(0,1fr)] xl:[direction:ltr] 2xl:grid-cols-[320px_minmax(0,1fr)]">
+        <div className="relative mx-auto h-[180px] w-full max-w-[min(250px,calc(100vw-24px))] sm:h-[220px] sm:max-w-[290px] xl:mx-0 xl:h-[250px] xl:max-w-none 2xl:h-[280px]">
           <MascotImage />
         </div>
 
