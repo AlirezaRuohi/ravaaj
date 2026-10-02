@@ -17,6 +17,12 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // Playwright exercises the real dashboard controls in Next dev. The built-in
+  // dev indicator is a framework overlay that can cover the bottom navigation
+  // on 320/390px viewports, so disable it only for the explicit E2E fixture.
+  ...(process.env.DASHBOARD_MOBILE_E2E_FIXTURE_ENABLED === "true"
+    ? { devIndicators: false as const }
+    : {}),
   // Weekly share cards are rendered client-side; no Chromium runtime bundle is needed.
   poweredByHeader: false,
   images: {
