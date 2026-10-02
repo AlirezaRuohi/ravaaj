@@ -44,7 +44,7 @@ import { discussionAnchorId, readDiscussionDeepLinkId, scrollToDiscussionDeepLin
 import { createProductAnalyticsEvent, ensureAnalyticsSession, readProductAnalyticsContext, sendProductAnalyticsEvent } from "@/lib/product-analytics/browser";
 import { useProductCardAnalytics } from "@/lib/hooks/useProductCardAnalytics";
 
-export type ProductKind = "website" | "app" | "physical" | "saas" | "ai" | "plugin" | "api" | "mvp" | "digital";
+export type ProductKind = "website" | "app" | "physical" | "saas" | "ai" | "plugin" | "api" | "mvp" | "digital" | "unknown";
 export type ProductStatus = "active" | "beta" | "building" | "ready" | "preorder" | "out-of-stock" | "prototype" | "stopped" | "unknown";
 type ActiveTab = "intro" | "faq" | "discussions" | "updates" | "badges" | "similar";
 

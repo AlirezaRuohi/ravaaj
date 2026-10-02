@@ -176,7 +176,7 @@ export function normalizeProductBadges(value: unknown, productTags: unknown = []
       const rawImageUrl = textValue(record.imageUrl ?? record.image ?? record.src ?? record.url);
       const rawLink = textValue(record.link ?? record.href);
       const imageUrl = rawImageUrl && isTrustedPersistedMediaUrl(rawImageUrl) ? rawImageUrl : "";
-      const link = rawLink && isDeploySafeMediaUrl(rawLink) ? rawLink : "";
+      const link = rawLink && isSafeProductExternalUrl(rawLink) ? rawLink : "";
       const type = textValue(record.type);
 
       // ریشهٔ باگ: در نسخه‌های قبلی، تگ‌های محصول داخل metadata.badges ذخیره شده‌اند
