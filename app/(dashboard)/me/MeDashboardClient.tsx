@@ -1061,7 +1061,7 @@ function ForMeCompactActions() {
       <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
         {views === null
           ? Array.from({ length: MAX_SHORTCUTS }).map((_, i) => (
-              <div key={i} className="h-[66px] animate-pulse rounded-2xl bg-slate-100" />
+              <div key={i} className="h-[66px] animate-pulse rounded-[20px] border border-slate-200 bg-slate-100/80" />
             ))
           : views.map((view) => {
               const meta = SHORTCUT_META[view];
@@ -1073,7 +1073,7 @@ function ForMeCompactActions() {
                   key={view}
                   type="button"
                   onClick={() => goToDashboardView(view)}
-                  className="group flex items-center gap-3 rounded-2xl px-3 py-3 text-right transition hover:bg-violet-50"
+                  className="group flex items-center gap-3 rounded-[20px] border border-slate-200 bg-white px-3 py-3 text-right shadow-[0_8px_22px_rgba(15,23,42,0.04)] transition-all duration-200 hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-[0_12px_28px_rgba(124,58,237,0.07)]"
                 >
                   <span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-2xl transition group-hover:scale-105", tone.soft, tone.text)}>
                     <Icon className="h-5 w-5" />
@@ -8732,8 +8732,8 @@ function SidebarHomeButton({
         "group relative flex h-[54px] w-full cursor-pointer items-center justify-between gap-2 overflow-visible rounded-[18px] px-3 text-right transition-all duration-300 ease-out",
         "before:absolute before:inset-y-3 before:right-0 before:w-1 before:rounded-full before:transition-all before:duration-300",
         active
-          ? "border border-violet-200 bg-violet-100 text-violet-700 shadow-[0_12px_30px_rgba(124,58,237,0.14)] before:bg-violet-600"
-          : "border border-transparent text-slate-500 before:bg-transparent hover:-translate-x-1 hover:border-violet-100 hover:bg-violet-50 hover:text-violet-700 hover:shadow-[0_10px_26px_rgba(124,58,237,0.08)] hover:before:bg-violet-400",
+          ? "border border-violet-200 bg-violet-50 text-violet-700 shadow-[0_10px_26px_rgba(124,58,237,0.10)] before:bg-violet-600"
+          : "border border-slate-200 bg-white text-slate-600 shadow-[0_6px_18px_rgba(15,23,42,0.035)] before:bg-transparent hover:-translate-x-0.5 hover:border-violet-200 hover:text-violet-700 hover:shadow-[0_10px_24px_rgba(124,58,237,0.07)] hover:before:bg-violet-400",
       )}
     >
       <span className="flex min-w-0 flex-1 items-center gap-2.5">
@@ -8778,14 +8778,14 @@ function SidebarSubmenuGroup({
   const groupCount = group.items.reduce((sum, item) => sum + (badges[item.id] ?? 0), 0);
 
   return (
-    <div>
+    <div className="rounded-[22px] border border-slate-200 bg-white p-1.5 shadow-[0_7px_20px_rgba(15,23,42,0.035)]">
       <div
         className={cn(
           "group relative flex h-[54px] w-full items-center justify-between gap-1 overflow-visible rounded-[18px] px-2 text-right transition-all duration-300 ease-out",
           "before:absolute before:inset-y-3 before:right-0 before:w-1 before:rounded-full before:transition-all before:duration-300",
           hasActiveChild
-            ? "border border-violet-200 bg-violet-100 text-violet-700 shadow-[0_12px_30px_rgba(124,58,237,0.14)] before:bg-violet-600"
-            : "border border-transparent text-slate-500 before:bg-transparent hover:-translate-x-1 hover:border-violet-100 hover:bg-violet-50 hover:text-violet-700 hover:shadow-[0_10px_26px_rgba(124,58,237,0.08)] hover:before:bg-violet-400",
+            ? "border border-violet-200 bg-violet-50 text-violet-700 shadow-[0_8px_22px_rgba(124,58,237,0.08)] before:bg-violet-600"
+            : "border border-transparent bg-white text-slate-600 before:bg-transparent hover:-translate-x-0.5 hover:border-violet-100 hover:text-violet-700 hover:before:bg-violet-400",
         )}
       >
         <button
@@ -8837,7 +8837,7 @@ function SidebarSubmenuGroup({
         )}
       >
         <div className="overflow-hidden">
-          <div className="mr-5 mt-2 space-y-1.5 border-r border-violet-100 pr-2.5 pl-1">
+          <div className="mt-2 space-y-1.5 px-1 pb-1">
             {group.items.map((child) => {
               const ChildIcon = child.icon;
               const active = comparableActiveView === child.id;
@@ -8848,10 +8848,10 @@ function SidebarSubmenuGroup({
                   type="button"
                   onClick={() => onSelectChild(child)}
                   className={cn(
-                    "group flex h-[44px] w-full cursor-pointer items-center justify-between rounded-[16px] px-3 text-right text-[13px] font-black transition-all duration-300",
+                    "group flex h-[44px] w-full cursor-pointer items-center justify-between rounded-[16px] border px-3 text-right text-[13px] font-black shadow-[0_4px_14px_rgba(15,23,42,0.025)] transition-all duration-200",
                     active
-                      ? "bg-violet-700 text-white"
-                      : "text-slate-500 hover:-translate-x-0.5 hover:bg-violet-50 hover:text-violet-700",
+                      ? "border-violet-200 bg-violet-50 text-violet-700"
+                      : "border-slate-200 bg-white text-slate-600 hover:-translate-x-0.5 hover:border-violet-200 hover:text-violet-700",
                   )}
                 >
                   <span className="flex min-w-0 items-center gap-2.5">
@@ -8859,8 +8859,8 @@ function SidebarSubmenuGroup({
                       className={cn(
                         "grid h-8 w-8 shrink-0 place-items-center rounded-[13px] transition-all duration-300",
                         active
-                          ? "bg-white/18 text-white"
-                          : "bg-slate-50 text-slate-500 group-hover:bg-white group-hover:text-violet-700",
+                          ? "bg-white text-violet-700 shadow-sm ring-1 ring-violet-100"
+                          : "bg-slate-50 text-slate-500 group-hover:bg-violet-50 group-hover:text-violet-700",
                       )}
                     >
                       <ChildIcon className="h-4 w-4" strokeWidth={2.35} />
