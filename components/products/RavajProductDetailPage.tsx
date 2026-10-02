@@ -86,6 +86,7 @@ export type Discussion = {
   id?: string;
   user: string;
   avatar?: string | null;
+  plusBadge?: boolean;
   role?: string;
   question: string;
   answer?: string;
@@ -100,6 +101,7 @@ export type Discussion = {
 export type DiscussionReply = {
   user: string;
   avatar?: string | null;
+  plusBadge?: boolean;
   role?: string;
   text: string;
   time: string;

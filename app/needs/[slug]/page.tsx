@@ -1280,7 +1280,7 @@ function DiscussionCommentCard({
   onReplyTextChange: (value: string) => void;
   onSubmitReply: (commentId: number) => void;
   onCancelReply: () => void;
-  onToggleLike: (commentId: number, replyId?: number) => void;
+  onToggleLike: (commentId: number, replyId?: number | string) => void;
   onToggleReplying: (commentId: number) => void;
   onToggleReplies: (commentId: number) => void;
 }) {
@@ -1950,7 +1950,7 @@ export default function NeedDetailsPage() {
     }
   };
 
-  const toggleDiscussionLike = (commentId: number, replyId?: number) => {
+  const toggleDiscussionLike = (commentId: number, replyId?: number | string) => {
     let target: Comment | undefined;
     setDiscussionItems((current) =>
       current.map((comment) => {
