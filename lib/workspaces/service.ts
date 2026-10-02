@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db/prisma";
 import { normalizeIranPhone } from "@/lib/auth/phone";
 import { canManageWorkspaceContent, canManageWorkspaceFinance, canManageWorkspaceMembers, type WorkspaceSummary } from "@/lib/workspaces/types";
 import { assertCanReserveWorkspaceMember, WorkspaceQuotaExceededError } from "@/lib/revenue/quotas";
+import { isDatabaseSchemaDriftError } from "@/lib/db/schema-compat";
 
 const ORGANIZATION_TYPES = new Set<OrganizationType>([
   OrganizationType.startup,
@@ -46,17 +47,30 @@ function personalWorkspaceId(userId: string) {
   return `ws_personal_${userId}`;
 }
 
-async function uniqueWorkspaceSlug(preferred: string, fallback: string, db: Prisma.TransactionClient = prisma) {
+async function workspaceSlugTaken(slug: string, db: Prisma.TransactionClient) {
+  const workspace = await db.workspace.findUnique({ where: { slug }, select: { id: true } });
+  if (workspace) return true;
+  try {
+    return Boolean(await db.workspaceSlugAlias.findUnique({ where: { slug }, select: { id: true } }));
+  } catch (error) {
+    // During a rolling additive migration, old databases do not have the alias
+    // table yet. Existing workspace creation must keep working until migration deploy.
+    if (isDatabaseSchemaDriftError(error)) return false;
+    throw error;
+  }
+}
+
+async function uniqueWorkspaceSlug(preferred: string, fallback: string, db: Prisma.TransactionClient) {
   const base = normalizeWorkspaceSlug(preferred) || normalizeWorkspaceSlug(fallback) || `workspace-${crypto.randomBytes(4).toString("hex")}`;
   let slug = base;
   let suffix = 2;
-  while (await db.workspace.findUnique({ where: { slug }, select: { id: true } })) {
+  while (await workspaceSlugTaken(slug, db)) {
     slug = `${base.slice(0, 42)}-${suffix++}`;
   }
   return slug;
 }
 
-export async function ensurePersonalWorkspaceForUser(userId: string, db: Prisma.TransactionClient = prisma) {
+export async function ensurePersonalWorkspaceForUser(userId: string, db: Prisma.TransactionClient = prisma as unknown as Prisma.TransactionClient) {
   const existing = await db.workspaceMember.findFirst({
     where: { userId, status: "active", workspace: { type: WorkspaceType.personal, status: "active" } },
     include: { workspace: { include: { organization: true } } },
@@ -114,20 +128,14 @@ export async function syncPersonalWorkspaceProfile(userId: string, db: Prisma.Tr
   // Once it exists, the explicit public identity policy controls name/avatar sync.
   const followsAccountIdentity = user.publicProfile?.followAccountIdentity ?? true;
 
-  let slug = workspace.slug;
-  const preferred = normalizeWorkspaceSlug(user.username);
-  if (preferred && preferred !== workspace.slug) {
-    const conflict = await db.workspace.findUnique({ where: { slug: preferred }, select: { id: true } });
-    if (!conflict || conflict.id === workspace.id) slug = preferred;
-  }
-
   return db.workspace.update({
     where: { id: workspace.id },
     data: {
+      // Public identity sync is opt-in and never changes the public URL.
+      // Slug changes have their own explicit audited mutation with aliases.
       displayName: followsAccountIdentity ? (clean(user.name) || "سازنده رواج") : workspace.displayName,
-      slug,
       avatar: followsAccountIdentity ? user.avatar : workspace.avatar,
-      bio: user.bio,
+      bio: followsAccountIdentity ? user.bio : workspace.bio,
     },
   });
 }
@@ -140,7 +148,13 @@ export async function createOrganizationWorkspace(input: {
   websiteUrl?: string | null;
   industry?: string | null;
   city?: string | null;
-}, db: Prisma.TransactionClient = prisma) {
+}, db?: Prisma.TransactionClient) {
+  if (!db) {
+    return prisma.$transaction(
+      (tx) => createOrganizationWorkspace(input, tx),
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
+  }
   const displayName = clean(input.displayName, 100);
   if (displayName.length < 2) throw new WorkspaceError("INVALID_WORKSPACE_INPUT", "نام مجموعه را کامل وارد کن.");
   const organizationType = input.organizationType as OrganizationType;
@@ -148,6 +162,10 @@ export async function createOrganizationWorkspace(input: {
   const user = await db.user.findUnique({ where: { id: input.userId }, select: { id: true } });
   if (!user) throw new WorkspaceError("USER_NOT_FOUND", "حساب کاربری پیدا نشد. دوباره وارد رواج شو.", 401);
   const slug = await uniqueWorkspaceSlug(input.slug ?? "", displayName.replace(/\s+/g, "-"), db);
+  await db.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`rawag-workspace-slug:${slug}`}))`;
+  if (await workspaceSlugTaken(slug, db)) {
+    throw new WorkspaceError("WORKSPACE_SLUG_CONFLICT", "این شناسه عمومی قبلاً استفاده شده است.", 409);
+  }
 
   return db.workspace.create({
     data: {
@@ -174,6 +192,64 @@ export async function createOrganizationWorkspace(input: {
     },
     include: { organization: true, creatorProfile: true },
   });
+}
+
+export async function renameWorkspaceSlug(input: {
+  actorUserId: string;
+  workspaceId: string;
+  slug: string;
+}) {
+  const normalized = normalizeWorkspaceSlug(input.slug);
+  if (!normalized) throw new WorkspaceError("INVALID_WORKSPACE_INPUT", "شناسه عمومی معتبر نیست.", 400);
+
+  const access = await getWorkspaceMembership(input.actorUserId, input.workspaceId);
+  if (
+    !access ||
+    access.status !== "active" ||
+    access.workspace.status !== "active" ||
+    ![WorkspaceMemberRole.owner, WorkspaceMemberRole.admin].includes(access.role)
+  ) {
+    throw new WorkspaceError("WORKSPACE_SLUG_FORBIDDEN", "اجازه تغییر آدرس عمومی این هویت را نداری.", 403);
+  }
+
+  return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`rawag-workspace-slug:${normalized}`}))`;
+    const current = await tx.workspace.findUnique({
+      where: { id: input.workspaceId },
+      select: { id: true, slug: true, status: true },
+    });
+    if (!current || current.status !== "active") {
+      throw new WorkspaceError("WORKSPACE_NOT_FOUND", "هویت فعال پیدا نشد.", 404);
+    }
+    if (current.slug === normalized) {
+      return { previousSlug: current.slug, slug: current.slug, changed: false };
+    }
+
+    const [workspaceConflict, aliasConflict] = await Promise.all([
+      tx.workspace.findUnique({ where: { slug: normalized }, select: { id: true } }),
+      tx.workspaceSlugAlias.findUnique({ where: { slug: normalized }, select: { workspaceId: true } }),
+    ]);
+    if (
+      (workspaceConflict && workspaceConflict.id !== current.id) ||
+      (aliasConflict && aliasConflict.workspaceId !== current.id)
+    ) {
+      throw new WorkspaceError("WORKSPACE_SLUG_CONFLICT", "این شناسه عمومی قبلاً استفاده شده است.", 409);
+    }
+
+    await tx.workspaceSlugAlias.upsert({
+      where: { slug: current.slug },
+      create: { workspaceId: current.id, slug: current.slug },
+      update: { workspaceId: current.id },
+    });
+    // If the requested canonical slug was historically owned by this same
+    // workspace, it stops being an alias once it becomes canonical again.
+    await tx.workspaceSlugAlias.deleteMany({
+      where: { workspaceId: current.id, slug: normalized },
+    });
+    await tx.workspace.update({ where: { id: current.id }, data: { slug: normalized } });
+
+    return { previousSlug: current.slug, slug: normalized, changed: true };
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 }
 
 export async function listUserWorkspaces(userId: string): Promise<WorkspaceSummary[]> {

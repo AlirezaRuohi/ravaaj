@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { OrganizationType } from "@prisma/client";
 import { getSessionUserId } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
-import { getWorkspaceMembership, normalizeWorkspaceSlug, normalizeWorkspaceWebsiteUrl } from "@/lib/workspaces/service";
+import { getWorkspaceMembership, normalizeWorkspaceWebsiteUrl } from "@/lib/workspaces/service";
 import { canManageWorkspaceFinance } from "@/lib/workspaces/types";
 
 export const dynamic = "force-dynamic";
@@ -45,8 +45,12 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ message: "اطلاعات ارسالی معتبر نیست. فرم را بررسی و دوباره ارسال کن." }, { status: 400 });
     const workspace = await prisma.workspace.findUnique({ where: { id }, include: { organization: true } });
     if (!workspace) return NextResponse.json({ message: "فضای کاری پیدا نشد." }, { status: 404 });
-    const requestedSlug = normalizeWorkspaceSlug(body.slug);
-    if (body.slug !== undefined && !requestedSlug) return NextResponse.json({ message: "شناسه عمومی معتبر نیست." }, { status: 400 });
+    if (body.slug !== undefined) {
+      return NextResponse.json(
+        { message: "تغییر آدرس عمومی یک عملیات مستقل است و از بخش «تغییر آدرس عمومی» انجام می‌شود." },
+        { status: 400 },
+      );
+    }
     const organizationType = clean(body.organizationType, 20) as OrganizationType;
 
     try {
@@ -54,7 +58,6 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         where: { id },
         data: {
           ...(body.displayName !== undefined ? { displayName: clean(body.displayName, 100) || workspace.displayName } : {}),
-          ...(body.slug !== undefined ? { slug: requestedSlug } : {}),
           ...(body.avatar !== undefined ? { avatar: clean(body.avatar, 500) || null } : {}),
           ...(body.bio !== undefined ? { bio: clean(body.bio, 1000) || null } : {}),
           ...(body.websiteUrl !== undefined ? { websiteUrl: normalizeWorkspaceWebsiteUrl(body.websiteUrl) } : {}),

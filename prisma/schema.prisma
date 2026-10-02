@@ -360,10 +360,22 @@ model Workspace {
   growthFeedbackForms GrowthFeedbackForm[]
   performanceAlertRules PerformanceAlertRule[]
   productSpecialOffers ProductSpecialOffer[]
+  slugAliases      WorkspaceSlugAlias[]
 
   @@index([type, status, createdAt])
   @@index([createdByUserId])
   @@map("workspaces")
+}
+
+model WorkspaceSlugAlias {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  slug        String    @unique
+  createdAt   DateTime  @default(now())
+
+  @@index([workspaceId, createdAt])
+  @@map("workspace_slug_aliases")
 }
 
 model WorkspaceMember {

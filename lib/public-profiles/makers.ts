@@ -74,9 +74,16 @@ function needMetadataIsPublic(value: Prisma.JsonValue | null | undefined) {
 function makerEligibilityWhere(rawSlug: string): Prisma.WorkspaceWhereInput {
   const slug = decodeSlug(rawSlug);
   return {
-    slug,
     status: "active",
-    OR: [
+    AND: [
+      {
+        OR: [
+          { slug },
+          { slugAliases: { some: { slug } } },
+        ],
+      },
+      {
+        OR: [
       { type: "organization" },
       { creatorProfile: { isNot: null } },
       { publicProfile: { is: { visibility: { in: [...VISIBLE_PROFILE_STATES] } } } },
@@ -89,6 +96,8 @@ function makerEligibilityWhere(rawSlug: string): Prisma.WorkspaceWhereInput {
             lifecycleStatus: { in: [...PUBLIC_CAMPAIGN_LIFECYCLES] },
           },
         },
+      },
+        ],
       },
     ],
   };

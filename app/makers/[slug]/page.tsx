@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { cache, type ReactNode } from "react";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { PublicProfileVisibility } from "@prisma/client";
 import AnalyticsTracker from "@/components/analytics/AnalyticsTracker";
 import {
@@ -64,8 +64,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function MakerPage({ params }: Props) {
-  const profile = await getMakerPageData((await params).slug);
+  const requestedSlug = (await params).slug;
+  const profile = await getMakerPageData(requestedSlug);
   if (!profile) notFound();
+  if (decodeURIComponent(requestedSlug) !== profile.maker.slug) {
+    permanentRedirect(`/makers/${encodeURIComponent(profile.maker.slug)}`);
+  }
   const linkedTeamMemberCount = profile.team.filter((member) => member.destination).length;
   const profileContent: ReactNode = <MakerProfileClient profile={profile} linkedTeamMemberCount={linkedTeamMemberCount} />;
   const structuredData = buildMakerJsonLd(profile, SITE_URL);

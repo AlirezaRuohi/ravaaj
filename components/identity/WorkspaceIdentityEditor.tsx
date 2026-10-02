@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ExternalLink, Loader2, MapPin, Save } from "lucide-react";
+import { ExternalLink, Link2, Loader2, MapPin, Save } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { IdentityImpactPreview } from "@/components/identity/IdentityImpactPreview";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
@@ -79,6 +79,8 @@ export default function WorkspaceIdentityEditor({
 }) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [slugSaving, setSlugSaving] = useState(false);
+  const [slugDraft, setSlugDraft] = useState("");
   const [form, setForm] = useState<FormState>(EMPTY);
   const [saved, setSaved] = useState<FormState>(EMPTY);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
@@ -93,6 +95,7 @@ export default function WorkspaceIdentityEditor({
     const next = fromWorkspace(data.workspace);
     setForm(next);
     setSaved(next);
+    setSlugDraft(next.slug);
   }, [workspaceId]);
 
   useEffect(() => {
@@ -109,18 +112,16 @@ export default function WorkspaceIdentityEditor({
     return () => { alive = false; cancel(); };
   }, [load]);
 
-  const dirty = JSON.stringify(form) !== JSON.stringify(saved);
-  const slugPreview = useMemo(() => normalizeSlugPreview(form.slug), [form.slug]);
+  const identityForm = useMemo(() => ({ ...form, slug: saved.slug }), [form, saved.slug]);
+  const savedIdentityForm = useMemo(() => ({ ...saved, slug: saved.slug }), [saved]);
+  const dirty = JSON.stringify(identityForm) !== JSON.stringify(savedIdentityForm);
+  const slugPreview = useMemo(() => normalizeSlugPreview(slugDraft), [slugDraft]);
 
   async function save() {
     if (!canEdit || saving) return;
     const displayName = form.displayName.trim();
     if (displayName.length < 2) {
       setMessage({ type: "error", text: "نام عمومی باید حداقل ۲ نویسه داشته باشد." });
-      return;
-    }
-    if (!slugPreview) {
-      setMessage({ type: "error", text: "شناسه عمومی معتبر نیست." });
       return;
     }
     if (form.websiteUrl.trim() && !/^https?:\/\//i.test(form.websiteUrl.trim())) {
@@ -138,7 +139,7 @@ export default function WorkspaceIdentityEditor({
         body: JSON.stringify({
           ...form,
           displayName,
-          slug: slugPreview,
+          slug: undefined,
           avatar: form.avatar.trim(),
           bio: form.bio.trim(),
           websiteUrl: form.websiteUrl.trim(),
@@ -156,6 +157,39 @@ export default function WorkspaceIdentityEditor({
       setMessage({ type: "error", text: error instanceof Error ? error.message : "ذخیره هویت ناموفق بود." });
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function saveSlug() {
+    if (!canEdit || slugSaving) return;
+    if (!slugPreview) {
+      setMessage({ type: "error", text: "شناسه عمومی معتبر نیست." });
+      return;
+    }
+    if (slugPreview === saved.slug) {
+      setSlugDraft(saved.slug);
+      return;
+    }
+
+    setSlugSaving(true);
+    setMessage(null);
+    try {
+      const response = await fetch(`/api/me/workspaces/${encodeURIComponent(workspaceId)}/slug`, {
+        method: "PATCH",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ slug: slugPreview }),
+      });
+      const data = await response.json().catch(() => ({})) as { ok?: boolean; slug?: string; previousSlug?: string; message?: string };
+      if (!response.ok || !data.ok || !data.slug) throw new Error(data.message || "تغییر آدرس عمومی ناموفق بود.");
+      setForm((current) => ({ ...current, slug: data.slug! }));
+      setSaved((current) => ({ ...current, slug: data.slug! }));
+      setSlugDraft(data.slug);
+      setMessage({ type: "success", text: "آدرس عمومی تغییر کرد؛ آدرس قبلی به نشانی جدید هدایت می‌شود." });
+    } catch (error) {
+      setMessage({ type: "error", text: error instanceof Error ? error.message : "تغییر آدرس عمومی ناموفق بود." });
+    } finally {
+      setSlugSaving(false);
     }
   }
 
@@ -182,7 +216,6 @@ export default function WorkspaceIdentityEditor({
 
         <div className="mt-5 grid gap-4 sm:grid-cols-2">
           <Field label="نام عمومی / برند" value={form.displayName} onChange={(displayName) => setForm((current) => ({ ...current, displayName }))} disabled={!canEdit} maxLength={100} />
-          <Field label="شناسه عمومی" value={form.slug} onChange={(slug) => setForm((current) => ({ ...current, slug }))} disabled={!canEdit} maxLength={64} dir="ltr" />
           <Field label="آدرس لوگو یا آواتار" value={form.avatar} onChange={(avatar) => setForm((current) => ({ ...current, avatar }))} disabled={!canEdit} maxLength={500} dir="ltr" placeholder="https://..." />
           <Field label="وب‌سایت" value={form.websiteUrl} onChange={(websiteUrl) => setForm((current) => ({ ...current, websiteUrl }))} disabled={!canEdit} maxLength={500} dir="ltr" placeholder="https://example.com" />
           <label className="block">
@@ -212,6 +245,35 @@ export default function WorkspaceIdentityEditor({
             <button type="button" disabled={!dirty || saving} onClick={() => setForm(saved)} className="min-h-12 flex-1 rounded-[18px] border border-violet-100 bg-white px-5 text-sm font-black text-slate-600 disabled:opacity-50">لغو تغییرات</button>
           </div>
         ) : null}
+      </section>
+
+      <section className="rounded-[28px] border border-violet-100 bg-white p-5 shadow-sm sm:p-6 xl:col-start-1">
+        <div className="flex items-start gap-3">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-700"><Link2 className="h-4 w-4" /></span>
+          <div>
+            <h3 className="text-sm font-black text-slate-950">تغییر آدرس عمومی</h3>
+            <p className="mt-1 text-xs font-bold leading-6 text-slate-500">
+              این عملیات از تغییر نام برند جداست. بعد از تغییر، آدرس قبلی به آدرس جدید هدایت می‌شود.
+            </p>
+          </div>
+        </div>
+        <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
+          <div className="min-w-0 flex-1">
+            <Field label="شناسه جدید" value={slugDraft} onChange={setSlugDraft} disabled={!canEdit || slugSaving} maxLength={64} dir="ltr" />
+            <p dir="ltr" className="mt-2 truncate text-left text-[10px] font-bold text-slate-400">/makers/{slugPreview || saved.slug}</p>
+          </div>
+          {canEdit ? (
+            <button
+              type="button"
+              disabled={slugSaving || !slugPreview || slugPreview === saved.slug}
+              onClick={() => void saveSlug()}
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-[18px] border border-violet-200 bg-violet-50 px-5 text-xs font-black text-violet-700 disabled:opacity-50"
+            >
+              {slugSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Link2 className="h-4 w-4" />}
+              تغییر آدرس
+            </button>
+          ) : null}
+        </div>
       </section>
 
       <IdentityImpactPreview
