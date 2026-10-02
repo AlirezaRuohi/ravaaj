@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { DashboardShell } from "@/components/dashboard/DashboardShell";
+import { ResilientImage } from "@/components/media/ResilientImage";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +19,22 @@ export default function DashboardMobileFixturePage() {
         <p className="mt-2 text-sm font-bold leading-7 text-slate-500">
           این صفحه فقط در اجرای E2E فعال است و برای بررسی رفتار پوسته موبایل استفاده می‌شود.
         </p>
+        <div className="mt-4 flex items-center gap-3 rounded-2xl border border-violet-100 bg-white p-3">
+          <ResilientImage
+            src="/__e2e/missing-phase7-image.png"
+            alt="تصویر خراب آزمایشی"
+            className="h-12 w-12 rounded-xl object-cover"
+            reportFailure={false}
+            fallback={
+              <span data-testid="broken-image-fallback" className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-violet-50 text-xs font-black text-violet-700">
+                بدون تصویر
+              </span>
+            }
+          />
+          <p className="min-w-0 break-words text-xs font-bold leading-6 text-slate-500">
+            تصویر خراب نباید عرض صفحه یا جریان محتوا را بشکند.
+          </p>
+        </div>
 
         <form className="mt-6 space-y-4">
           <label className="block text-xs font-black text-slate-600">

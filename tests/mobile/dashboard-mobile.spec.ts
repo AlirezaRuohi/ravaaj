@@ -12,7 +12,10 @@ for (const viewport of viewports) {
     await page.setViewportSize(viewport);
     await page.goto("/__e2e/dashboard-mobile?workspace=workspace-fixture");
 
-    await expect(page.getByTestId("mobile-dashboard-fixture")).toBeVisible();
+    const fixture = page.getByTestId("mobile-dashboard-fixture");
+    await expect(fixture).toBeVisible();
+    await expect(page.getByTestId("broken-image-fallback")).toBeVisible();
+    expect(await fixture.evaluate((element) => element.closest('[dir="rtl"]')?.getAttribute("dir"))).toBe("rtl");
 
     const overflow = await page.evaluate(() => ({
       documentScrollWidth: document.documentElement.scrollWidth,
@@ -64,3 +67,24 @@ for (const viewport of viewports) {
     }
   });
 }
+
+
+test("dashboard phase 7 survives a 200 percent zoom equivalent without horizontal overflow", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/__e2e/dashboard-mobile?workspace=workspace-fixture");
+  await page.evaluate(() => {
+    document.documentElement.style.zoom = "2";
+  });
+
+  await expect(page.getByTestId("mobile-dashboard-fixture")).toBeVisible();
+  await page.getByTestId("fixture-last-action").scrollIntoViewIfNeeded();
+
+  const metrics = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    clientWidth: document.documentElement.clientWidth,
+    bodyScrollWidth: document.body.scrollWidth,
+    bodyClientWidth: document.body.clientWidth,
+  }));
+  expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1);
+  expect(metrics.bodyScrollWidth).toBeLessThanOrEqual(metrics.bodyClientWidth + 1);
+});
