@@ -571,6 +571,7 @@ export default function RavajDashboardTabletHeadersFixedPage({
 }: MeDashboardClientProps) {
   const dashboardSearchParams = useSearchParams();
   const dashboardQuery = dashboardSearchParams.toString();
+  const dashboardWorkspaceKey = dashboardSearchParams.get("workspace")?.trim() || "default";
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [activeView, setActiveView] = useState<DashboardView>(() => resolveDashboardView(initialView));
   const [sourceNeedSlug, setSourceNeedSlug] = useState(() => initialSourceNeedSlug?.trim() ?? "");
@@ -663,7 +664,12 @@ export default function RavajDashboardTabletHeadersFixedPage({
         ) : null}
 
         <div className={embedded ? "w-full min-w-0 space-y-4 sm:space-y-5" : "mx-auto w-full max-w-[1560px] min-w-0 space-y-4 px-3 pb-8 pt-4 sm:space-y-5 sm:px-5 sm:pt-5 md:px-6 xl:px-8"}>
-          <DashboardTabContent activeView={activeView} todayStats={todayStats} sourceNeedSlug={sourceNeedSlug} />
+          <DashboardTabContent
+            activeView={activeView}
+            todayStats={todayStats}
+            sourceNeedSlug={sourceNeedSlug}
+            workspaceKey={dashboardWorkspaceKey}
+          />
         </div>
       </div>
 
@@ -804,18 +810,20 @@ function DashboardTabContent({
   activeView,
   todayStats,
   sourceNeedSlug,
+  workspaceKey,
 }: {
   activeView: DashboardView;
   todayStats: Array<{ label: string; value: string; icon: LucideIcon; tone: Tone }>;
   sourceNeedSlug: string;
+  workspaceKey: string;
 }) {
   switch (activeView) {
     case "products":
-      return <ProductsDashboardPanel />;
+      return <ProductsDashboardPanel key={workspaceKey} />;
     case "needs":
-      return <NeedsDashboardPanel />;
+      return <NeedsDashboardPanel key={workspaceKey} />;
     case "campaigns":
-      return <CampaignsDashboardPanel />;
+      return <CampaignsDashboardPanel key={workspaceKey} />;
     case "supports":
       return <SupportsDashboardPanel />;
     case "campaign-tracking":
@@ -843,16 +851,16 @@ function DashboardTabContent({
     case "account":
       return <AccountDashboardPanel />;
     case "product-submit":
-      return <ProductSubmitForm embedded needSlug={sourceNeedSlug || undefined} />;
+      return <ProductSubmitForm key={workspaceKey} embedded needSlug={sourceNeedSlug || undefined} />;
     case "need-submit":
-      return <NeedSubmitForm embedded />;
+      return <NeedSubmitForm key={workspaceKey} embedded />;
     case "idea-submit":
-      return <IdeaSubmitForm embedded />;
+      return <IdeaSubmitForm key={workspaceKey} embedded />;
     case "hamrahi-submit":
-      return <CampaignSubmitForm embedded needSlug={sourceNeedSlug || undefined} />;
+      return <CampaignSubmitForm key={workspaceKey} embedded needSlug={sourceNeedSlug || undefined} />;
     case "for-me":
     default:
-      return <ForMeDashboardPanel todayStats={todayStats} />;
+      return <ForMeDashboardPanel key={workspaceKey} todayStats={todayStats} />;
   }
 }
 
@@ -967,7 +975,7 @@ function ForMeCompactActions() {
     return () => {
       active = false;
     };
-  }, [workspaceId]);
+  }, []);
 
   return (
     <section className="dashboard-card p-3 sm:p-4">
@@ -4556,7 +4564,7 @@ function NeedsDashboardPanel() {
     } finally {
       if (loadRequestId.current === requestId) setLoading(false);
     }
-  }, []);
+  }, [workspaceId]);
 
   useEffect(() => {
     const requestId = ++loadRequestId.current;
