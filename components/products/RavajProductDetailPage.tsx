@@ -188,6 +188,7 @@ export const kindLabel: Record<ProductKind, string> = {
   api: "API / ابزار توسعه‌دهندگان",
   mvp: "MVP / نمونه اولیه",
   digital: "محصول دیجیتال",
+  unknown: "نوع نامشخص",
 };
 
 export const statusLabel: Record<ProductStatus, string> = {

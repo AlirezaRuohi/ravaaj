@@ -8,7 +8,7 @@ import {
 } from "@/lib/search/category-taxonomy";
 import { resolvePublisherIdentities, toPublicPublisherSummary } from "@/lib/public-profiles/publisher-identity";
 import type { PublicPublisherSummary } from "@/lib/public-profiles/publisher-types";
-import { normalizeProductLifecycleStage, productSearchStatusGroup } from "@/lib/products/presentation";
+import { normalizeProductLifecycleStage, productSearchStatusGroup, resolveProductDiscoveryKind } from "@/lib/products/presentation";
 
 const PUBLIC_REVIEW_STATUSES: ReviewStatus[] = [ReviewStatus.approved, ReviewStatus.published];
 const PUBLIC_STATUS_TEXT = Prisma.sql`('approved', 'published')`;
@@ -655,7 +655,7 @@ async function hydrateCandidates(candidates: CandidateRow[]): Promise<Searchable
       description: searchExcerpt(p.description, p.tagline ?? ""),
       imageUrl,
       imageAlt: `کاور ${p.title}`,
-      category: mapCategory(p.category ?? meta.category ?? p.kind ?? meta.kind),
+      category: mapCategory(resolveProductDiscoveryKind(p.kind ?? meta.kind, p.category ?? meta.category)),
       tags,
       keywords: [p.title, p.tagline, p.description, p.category, p.creatorName, ...tags].filter(Boolean).map(String),
       priceLabel: p.priceLabel ?? (p.priceAmount ? p.priceAmount.toLocaleString("fa-IR") : ""),
@@ -674,7 +674,7 @@ async function hydrateCandidates(candidates: CandidateRow[]): Promise<Searchable
       statusGroup: productSearchStatusGroup(lifecycleStage, hasDemo),
       accessType,
       reception: normalizeReception(p.createdAt, popularity),
-      visual: { from: "from-violet-700", to: "to-purple-500", icon: mapVisual(p.kind ?? p.category, "check") },
+      visual: { from: "from-violet-700", to: "to-purple-500", icon: mapVisual(resolveProductDiscoveryKind(p.kind ?? meta.kind, p.category ?? meta.category), "check") },
     });
   }
 
