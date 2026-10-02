@@ -956,7 +956,7 @@ export default function RavajSearchPage({
   };
 
   return (
-    <main
+    <div
       dir="rtl"
       className="ravaj-search-root min-h-screen overflow-x-hidden bg-[#fbf7ff] bg-[radial-gradient(circle_at_88%_0%,rgba(124,58,237,0.18),transparent_30%),radial-gradient(circle_at_12%_10%,rgba(251,191,36,0.16),transparent_24%),radial-gradient(circle_at_45%_55%,rgba(236,72,153,0.06),transparent_30%),linear-gradient(180deg,#ffffff_0%,#fbf7ff_34%,#f2f5ff_100%)] text-[#2b1b45]"
     >
@@ -1208,8 +1208,8 @@ export default function RavajSearchPage({
                 </>
               ) : (
                 <>
-                  در حال دیدن {selectedContentType.label} هستی؛ یک عبارت بنویس
-                  تا نزدیک‌ترین‌ها بالاتر بیایند.
+                  <span className="text-violet-700">{numberFa.format(resultCount)}</span>{" "}
+                  {selectedContentType.label} برای مرور آماده است؛ یک عبارت بنویس تا نتیجه‌ها دقیق‌تر شوند.
                 </>
               )}
             </p>
@@ -2456,6 +2456,6 @@ export default function RavajSearchPage({
           </SidebarFilter>
         </aside>
       </section>
-    </main>
+    </div>
   );
 }   

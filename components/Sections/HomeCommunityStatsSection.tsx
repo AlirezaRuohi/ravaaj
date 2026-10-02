@@ -17,7 +17,7 @@ export default function HomeCommunityStatsSection({
           </h2>
           <p className="mx-auto mt-2 max-w-3xl text-sm font-semibold leading-7 text-slate-500">
             {config?.description ||
-              "این آمار از داده‌های واقعی پلتفرم خوانده می‌شود و جایگزین اعداد و نظرهای نمایشی شده است."}
+              "نمایی از فعالیت‌های جاری جامعه رواج؛ از محصولات و نیازها تا همراهی‌های فعال."}
           </p>
         </div>
         <div className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-5">
