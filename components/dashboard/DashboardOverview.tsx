@@ -595,6 +595,13 @@ export function DashboardOverview() {
                               <BarChart3 className="h-3.5 w-3.5" />
                               تحلیل
                             </Link>
+                            <Link
+                              href={product.growthHref}
+                              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-violet-100 px-3 text-[10px] font-black text-violet-700 no-underline"
+                            >
+                              <Rocket className="h-3.5 w-3.5" />
+                              ابزارهای رشد
+                            </Link>
                             {product.publicHref ? (
                               <Link
                                 href={product.publicHref}
