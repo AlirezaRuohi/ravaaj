@@ -59,6 +59,7 @@ async function updateProduct(request: Request, params: Promise<{ slug: string }>
     tagline?: string;
     shortDescription?: string;
     description?: string;
+    kind?: string;
     category?: string;
     stage?: string;
     tags?: unknown;
