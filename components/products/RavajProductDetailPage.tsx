@@ -44,7 +44,7 @@ import { discussionAnchorId, readDiscussionDeepLinkId, scrollToDiscussionDeepLin
 import { createProductAnalyticsEvent, ensureAnalyticsSession, readProductAnalyticsContext, sendProductAnalyticsEvent } from "@/lib/product-analytics/browser";
 import { useProductCardAnalytics } from "@/lib/hooks/useProductCardAnalytics";
 
-export type ProductKind = "website" | "app" | "physical" | "saas" | "ai" | "plugin" | "api" | "mvp" | "digital";
+export type ProductKind = "website" | "app" | "physical" | "hardware" | "service" | "saas" | "ai" | "plugin" | "api" | "mvp" | "digital" | "unknown";
 export type ProductStatus = "active" | "beta" | "building" | "ready" | "preorder" | "out-of-stock" | "prototype" | "stopped" | "unknown";
 type ActiveTab = "intro" | "faq" | "discussions" | "updates" | "badges" | "similar";
 
@@ -182,12 +182,15 @@ export const kindLabel: Record<ProductKind, string> = {
   website: "وب‌سایت / سرویس",
   app: "اپلیکیشن",
   physical: "محصول فیزیکی",
+  hardware: "سخت‌افزار",
+  service: "خدمات",
   saas: "SaaS",
   ai: "ابزار هوش مصنوعی",
   plugin: "افزونه / پلاگین",
   api: "API / ابزار توسعه‌دهندگان",
   mvp: "MVP / نمونه اولیه",
   digital: "محصول دیجیتال",
+  unknown: "نوع نامشخص",
 };
 
 export const statusLabel: Record<ProductStatus, string> = {

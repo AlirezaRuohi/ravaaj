@@ -1,63 +1,66 @@
-export const productCategories = [
-  {
-    slug: "ai",
-    title: "هوش مصنوعی",
-    description: "ابزارها و محصول‌هایی که با هوش مصنوعی کار را سریع‌تر، ساده‌تر یا هوشمندتر می‌کنند.",
-    image: "/images/categories/ai.png",
+import {
+  PRODUCT_APPLICATION_CATEGORIES,
+  resolveProductApplicationCategory,
+  type ProductApplicationCategoryKey,
+} from "@/lib/products/submission-policy";
+
+const PRESENTATION: Record<ProductApplicationCategoryKey, { description: string; image: string }> = {
+  "productivity-business": {
+    description: "ابزارهایی برای مدیریت کارها، زمان، تیم، عملیات و جریان روزمره کسب‌وکار.",
+    image: "/images/categories/apps.png",
   },
-  {
-    slug: "web",
-    title: "وب‌سایت و SaaS",
-    description: "سرویس‌های آنلاین، نرم‌افزارهای اشتراکی و محصول‌هایی که مستقیم روی وب استفاده می‌شوند.",
-    image: "/images/categories/websites.png",
-  },
-  {
-    slug: "development",
-    title: "ابزار توسعه",
-    description: "ابزارهایی برای برنامه‌نویسی، ساخت، تست و نگهداری محصول‌های نرم‌افزاری.",
-    image: "/images/categories/tools.png",
-  },
-  {
-    slug: "marketing",
-    title: "بازاریابی",
-    description: "محصول‌هایی برای جذب کاربر، فروش، محتوا و بهتر دیده‌شدن یک کسب‌وکار.",
+  "marketing-sales": {
+    description: "محصول‌هایی برای جذب کاربر، فروش، رشد، ارتباط با مشتری و بازاریابی.",
     image: "/images/categories/articles.png",
   },
-  {
-    slug: "design",
-    title: "طراحی",
-    description: "ابزارها و سرویس‌هایی برای طراحی رابط، گرافیک، تجربه کاربری و کارهای خلاقانه.",
+  "development-product": {
+    description: "ابزارهایی برای برنامه‌نویسی، طراحی فنی، ساخت، تست و نگهداری محصول.",
+    image: "/images/categories/tools.png",
+  },
+  "design-content": {
+    description: "ابزارها و سرویس‌هایی برای طراحی، تجربه کاربری، گرافیک و تولید محتوا.",
     image: "/images/categories/apps.png",
   },
-  {
-    slug: "productivity",
-    title: "بهره‌وری",
-    description: "ابزارهایی برای مدیریت کارها، زمان، تیم و جریان روزمره کار.",
-    image: "/images/categories/apps.png",
-  },
-  {
-    slug: "finance",
-    title: "مالی",
+  "finance-accounting": {
     description: "محصول‌های مالی، پرداخت، حسابداری و ابزارهایی برای مدیریت بهتر پول.",
     image: "/images/categories/physical.png",
   },
-  {
-    slug: "education",
-    title: "آموزش",
-    description: "محصول‌هایی برای یادگیری، آموزش مهارت و ساخت تجربه‌های آموزشی بهتر.",
+  "education-learning": {
+    description: "محصول‌هایی برای آموزش، یادگیری مهارت و ساخت تجربه‌های آموزشی.",
     image: "/images/categories/articles.png",
   },
-] as const;
+};
 
-export type ProductCategorySlug = (typeof productCategories)[number]["slug"];
+export const productCategories = PRODUCT_APPLICATION_CATEGORIES.map((category) => ({
+  slug: category.key,
+  title: category.title,
+  description: PRESENTATION[category.key].description,
+  image: PRESENTATION[category.key].image,
+}));
+
+export type ProductCategorySlug = ProductApplicationCategoryKey;
+
+const AMBIGUOUS_LEGACY_QUERY_TITLES: Record<string, string> = {
+  ai: "هوش مصنوعی",
+  web: "وب‌سایت و SaaS",
+};
 
 export function getProductCategoryFromSlug(value?: string | null) {
   if (!value) return undefined;
   const normalized = value.trim().toLowerCase();
-  return productCategories.find((category) => category.slug === normalized);
+  const canonical = productCategories.find((category) => category.slug === normalized);
+  if (canonical) return canonical;
+
+  const resolvedTitle = resolveProductApplicationCategory(normalized);
+  return resolvedTitle ? productCategories.find((category) => category.title === resolvedTitle) : undefined;
 }
 
 export function resolveProductCategoryQuery(value?: string | null) {
   if (!value) return undefined;
-  return getProductCategoryFromSlug(value)?.title ?? (value.trim() || undefined);
+  const normalized = value.trim();
+  if (!normalized) return undefined;
+  return getProductCategoryFromSlug(normalized)?.title
+    ?? AMBIGUOUS_LEGACY_QUERY_TITLES[normalized.toLowerCase()]
+    ?? resolveProductApplicationCategory(normalized)
+    ?? normalized;
 }

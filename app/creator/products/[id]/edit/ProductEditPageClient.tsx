@@ -3,17 +3,9 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, BarChart3, Loader2, Sparkles } from "lucide-react";
-import ProductSubmitForm, { type ProductCategory, type ProductStage, type ProductSubmitInitialData } from "@/components/creator/ProductSubmitForm";
+import ProductSubmitForm, { type ProductCategory, type ProductKind, type ProductStage, type ProductSubmitInitialData } from "@/components/creator/ProductSubmitForm";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
-
-const PRODUCT_CATEGORY_VALUES: ProductCategory[] = [
-  "اپلیکیشن موبایل",
-  "وب‌سایت و SaaS",
-  "ابزار دیجیتال",
-  "محصول فیزیکی",
-  "خدمات",
-  "سخت‌افزار",
-];
+import { isProductSubmissionCategory, resolveProductSubmissionKind } from "@/lib/products/submission-policy";
 
 const PRODUCT_STAGE_VALUES: ProductStage[] = [
   "ایده اولیه",
@@ -28,6 +20,7 @@ type ProductEditApiItem = {
   tagline?: string;
   shortDescription?: string;
   description?: string;
+  kind?: string | null;
   category?: string | null;
   stage?: string | null;
   status?: string;
@@ -98,7 +91,10 @@ function objectListValue<T extends Record<string, unknown>>(value: unknown, mapp
 
 function categoryValue(value: unknown): ProductCategory {
   const raw = textValue(value).trim();
-  return PRODUCT_CATEGORY_VALUES.includes(raw as ProductCategory) ? raw as ProductCategory : "";
+  return isProductSubmissionCategory(raw) ? raw as ProductCategory : "";
+}
+function kindValue(value: unknown, legacyCategory?: unknown): ProductKind {
+  return resolveProductSubmissionKind(value, legacyCategory) ?? "";
 }
 
 function stageValue(value: unknown, status?: string): ProductStage {
@@ -139,6 +135,7 @@ function mapProductToInitialData(product: ProductEditApiItem): ProductSubmitInit
   return {
     name: product.title ?? "",
     slug: product.slug,
+    kind: kindValue(product.kind, product.category),
     category: categoryValue(product.category),
     stage: stageValue(product.stage, product.status),
     tagline: textValue(product.tagline),

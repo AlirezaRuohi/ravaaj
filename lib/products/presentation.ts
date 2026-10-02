@@ -9,9 +9,9 @@ export type ProductLifecycleStage =
   | "stopped"
   | "unknown";
 
-export type ProductDiscoveryKind = "website" | "app" | "digital" | "physical" | "unknown";
+export type ProductDiscoveryKind = "website" | "app" | "digital" | "physical" | "hardware" | "service" | "unknown";
 export type ProductLifecycleStageLabel = "فعال" | "بتا" | "در حال ساخت" | "آماده استفاده" | "آماده فروش" | "ناموجود" | "نمونه اولیه" | "متوقف" | "نامشخص";
-export type ProductDiscoveryKindLabel = "وب‌سایت" | "اپلیکیشن" | "ابزار دیجیتال" | "محصول فیزیکی" | "نامشخص";
+export type ProductDiscoveryKindLabel = "وب‌سایت" | "اپلیکیشن" | "ابزار دیجیتال" | "محصول فیزیکی" | "سخت‌افزار" | "خدمات" | "نامشخص";
 
 function normalizedText(value: unknown) {
   return typeof value === "string" ? value.trim() : "";
@@ -46,13 +46,38 @@ export function productLifecycleStageLabelFa(stage: ProductLifecycleStage): Prod
   return labels[stage];
 }
 
+export const PRODUCT_DISCOVERY_KIND_DB_VALUES: Record<Exclude<ProductDiscoveryKind, "unknown">, readonly string[]> = {
+  website: ["website", "web", "saas"],
+  app: ["mobile", "app", "application"],
+  digital: ["tool", "digital"],
+  physical: ["physical"],
+  hardware: ["hardware"],
+  service: ["service", "services"],
+};
+
+export const PRODUCT_DISCOVERY_KIND_CATEGORY_VALUES: Record<Exclude<ProductDiscoveryKind, "unknown">, readonly string[]> = {
+  website: ["وب‌سایت و SaaS", "خدمات"],
+  app: ["اپلیکیشن موبایل"],
+  digital: ["ابزار دیجیتال"],
+  physical: ["محصول فیزیکی"],
+  hardware: ["سخت‌افزار"],
+  service: ["خدمات"],
+};
+
 export function normalizeProductDiscoveryKind(value: unknown): ProductDiscoveryKind {
   const normalized = normalizedText(value).toLowerCase();
-  if (["website", "web", "saas"].includes(normalized)) return "website";
-  if (["mobile", "app", "application"].includes(normalized)) return "app";
-  if (["tool", "digital"].includes(normalized)) return "digital";
-  if (["physical", "hardware"].includes(normalized)) return "physical";
+  for (const [kind, aliases] of Object.entries(PRODUCT_DISCOVERY_KIND_DB_VALUES) as Array<[Exclude<ProductDiscoveryKind, "unknown">, readonly string[]]>) {
+    if (aliases.includes(normalized)) return kind;
+  }
   return "unknown";
+}
+
+export function resolveProductDiscoveryKind(kindValue: unknown, categoryValue?: unknown): ProductDiscoveryKind {
+  const category = normalizedText(categoryValue).toLowerCase();
+  for (const [kind, aliases] of Object.entries(PRODUCT_DISCOVERY_KIND_CATEGORY_VALUES) as Array<[Exclude<ProductDiscoveryKind, "unknown">, readonly string[]]>) {
+    if (aliases.some((alias) => alias.toLowerCase() === category)) return kind;
+  }
+  return normalizeProductDiscoveryKind(kindValue);
 }
 
 export function productDiscoveryKindLabelFa(kind: ProductDiscoveryKind): ProductDiscoveryKindLabel {
@@ -61,6 +86,8 @@ export function productDiscoveryKindLabelFa(kind: ProductDiscoveryKind): Product
     app: "اپلیکیشن",
     digital: "ابزار دیجیتال",
     physical: "محصول فیزیکی",
+    hardware: "سخت‌افزار",
+    service: "خدمات",
     unknown: "نامشخص",
   };
   return labels[kind];

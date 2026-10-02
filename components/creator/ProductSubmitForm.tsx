@@ -59,6 +59,15 @@ import {
   type ProductSubmissionValidationField,
   type ProductSubmissionValidationIssue,
 } from "@/lib/products/submission-validation";
+import { productCategories } from "@/lib/product-categories";
+import {
+  PRODUCT_MAX_TAGS,
+  PRODUCT_SUBMISSION_KINDS,
+  isDigitalProductSubmissionKind,
+  productSubmissionKindLabel,
+  type ProductApplicationCategoryTitle,
+  type ProductSubmissionKind,
+} from "@/lib/products/submission-policy";
 
 type ProductMediaBusy = "" | "icon" | "cover" | "gallery" | "video" | "docs";
 
@@ -84,14 +93,8 @@ export type ProductStage =
   | "نسخه آزمایشی"
   | "آماده عرضه";
 
-export type ProductCategory =
-  | ""
-  | "اپلیکیشن موبایل"
-  | "وب‌سایت و SaaS"
-  | "ابزار دیجیتال"
-  | "محصول فیزیکی"
-  | "خدمات"
-  | "سخت‌افزار";
+export type ProductCategory = "" | ProductApplicationCategoryTitle;
+export type ProductKind = "" | ProductSubmissionKind;
 
 export type PublishMode = "draft" | "review";
 
@@ -111,6 +114,7 @@ export type ProductBadgeItem = {
 export interface ProductFormData {
   name: string;
   slug: string;
+  kind: ProductKind;
   category: ProductCategory;
   stage: ProductStage;
   tagline: string;
@@ -166,6 +170,7 @@ export type ProductSubmitInitialData = Partial<ProductFormData>;
 const INITIAL_FORM: ProductFormData = {
   name: "",
   slug: "",
+  kind: "",
   category: "",
   stage: "ایده اولیه",
   tagline: "",
@@ -216,14 +221,8 @@ const INITIAL_FORM: ProductFormData = {
   acceptedTerms: false,
 };
 
-const CATEGORIES: ProductCategory[] = [
-  "اپلیکیشن موبایل",
-  "وب‌سایت و SaaS",
-  "ابزار دیجیتال",
-  "محصول فیزیکی",
-  "خدمات",
-  "سخت‌افزار",
-];
+const CATEGORIES: ProductCategory[] = productCategories.map((category) => category.title);
+const KIND_OPTIONS = PRODUCT_SUBMISSION_KINDS.map((item) => ({ value: item.value, label: item.label }));
 
 const STAGES: ProductStage[] = [
   "ایده اولیه",
@@ -242,21 +241,26 @@ const PRODUCT_BADGE_TYPE_OPTIONS: Array<{ label: string; hint: string; icon: Luc
 ];
 const DEFAULT_BADGE_TYPE = PRODUCT_BADGE_TYPE_OPTIONS[0]?.label ?? "مجوز";
 const LANGUAGE_OPTIONS = ["فارسی", "انگلیسی", "فارسی و انگلیسی", "چندزبانه", "وابسته به بازار هدف"];
-const PLATFORM_OPTIONS_BY_CATEGORY: Partial<Record<ProductCategory, string[]>> = {
-  "اپلیکیشن موبایل": ["Android", "iOS", "Android و iOS", "وب‌اپلیکیشن", "PWA"],
-  "وب‌سایت و SaaS": ["وب", "SaaS", "PWA", "API", "افزونه مرورگر"],
-  "ابزار دیجیتال": ["وب", "دسکتاپ", "موبایل", "افزونه مرورگر", "بات تلگرام", "API"],
+const PLATFORM_OPTIONS_BY_KIND: Partial<Record<ProductSubmissionKind, string[]>> = {
+  app: ["Android", "iOS", "Android و iOS", "وب‌اپلیکیشن", "PWA"],
+  website: ["وب", "SaaS", "PWA", "API", "افزونه مرورگر"],
+  digital: ["وب", "دسکتاپ", "موبایل", "افزونه مرورگر", "بات تلگرام", "API"],
 };
-const CATEGORY_HAS_LANGUAGE: ProductCategory[] = ["اپلیکیشن موبایل", "وب‌سایت و SaaS", "ابزار دیجیتال"];
-const CATEGORY_HAS_ACCESS_MODEL: ProductCategory[] = ["اپلیکیشن موبایل", "وب‌سایت و SaaS", "ابزار دیجیتال", "خدمات"];
+const KIND_HAS_LANGUAGE: ProductSubmissionKind[] = ["app", "website", "digital"];
+const KIND_HAS_ACCESS_MODEL: ProductSubmissionKind[] = ["app", "website", "digital", "service"];
 const DEFAULT_SUGGESTED_TAGS = ["نوآوری", "کسب‌وکار", "کاربردی"];
-const CATEGORY_TAG_SUGGESTIONS: Partial<Record<ProductCategory, string[]>> = {
-  "اپلیکیشن موبایل": ["اپلیکیشن", "موبایل", "اندروید"],
-  "وب‌سایت و SaaS": ["SaaS", "اتوماسیون", "ابزار کسب‌وکار"],
-  "ابزار دیجیتال": ["ابزار دیجیتال", "بهره‌وری", "تحلیل داده"],
-  "محصول فیزیکی": ["محصول فیزیکی", "طراحی صنعتی", "روزمره"],
-  "خدمات": ["خدمات", "مشاوره", "پشتیبانی"],
-  "سخت‌افزار": ["سخت‌افزار", "IoT", "نمونه اولیه"],
+const CATEGORY_TAG_SUGGESTIONS: Partial<Record<ProductApplicationCategoryTitle, string[]>> = {
+  "بهره‌وری و مدیریت کسب‌وکار": ["بهره‌وری", "مدیریت تیم", "اتوماسیون"],
+  "بازاریابی و فروش": ["بازاریابی", "فروش", "رشد"],
+  "برنامه‌نویسی و ساخت محصول": ["برنامه‌نویسی", "توسعه محصول", "ابزار توسعه"],
+  "طراحی و تولید محتوا": ["طراحی", "تولید محتوا", "خلاقیت"],
+  "مالی و حسابداری": ["مالی", "حسابداری", "پرداخت"],
+  "آموزش و یادگیری": ["آموزش", "یادگیری", "مهارت"],
+};
+const KIND_TAG_SUGGESTIONS: Partial<Record<ProductSubmissionKind, string[]>> = {
+  physical: ["محصول فیزیکی", "طراحی صنعتی", "روزمره"],
+  hardware: ["سخت‌افزار", "IoT", "نمونه اولیه"],
+  service: ["خدمات", "مشاوره", "پشتیبانی"],
 };
 
 const STEPS: { label: string; icon: LucideIcon }[] = [
@@ -313,21 +317,12 @@ function normalizeBadgeItems(items: ProductBadgeItem[]) {
     }));
 }
 
-function getPlatformOptions(category: ProductCategory) {
-  return PLATFORM_OPTIONS_BY_CATEGORY[category] ?? [];
+function getPlatformOptions(kind: ProductKind) {
+  return kind ? PLATFORM_OPTIONS_BY_KIND[kind] ?? [] : [];
 }
-
-function hasPlatformField(category: ProductCategory) {
-  return getPlatformOptions(category).length > 0;
-}
-
-function hasLanguageField(category: ProductCategory) {
-  return CATEGORY_HAS_LANGUAGE.includes(category);
-}
-
-function hasAccessModelField(category: ProductCategory) {
-  return CATEGORY_HAS_ACCESS_MODEL.includes(category);
-}
+function hasPlatformField(kind: ProductKind) { return getPlatformOptions(kind).length > 0; }
+function hasLanguageField(kind: ProductKind) { return Boolean(kind && KIND_HAS_LANGUAGE.includes(kind)); }
+function hasAccessModelField(kind: ProductKind) { return Boolean(kind && KIND_HAS_ACCESS_MODEL.includes(kind)); }
 
 function StepBar({
   step,
@@ -549,7 +544,7 @@ function SelectInput({
 }: {
   value: string;
   onChange: (value: string) => void;
-  options: string[];
+  options: Array<string | { value: string; label: string }>;
   placeholder: string;
   fieldName?: ProductSubmissionValidationField;
   error?: string;
@@ -582,7 +577,10 @@ function SelectInput({
         aria-haspopup="listbox"
         aria-expanded={open}
       >
-        <span className="truncate">{value || placeholder}</span>
+        <span className="truncate">{(() => {
+          const selectedOption = options.find((option) => typeof option === "string" ? option === value : option.value === value);
+          return selectedOption ? (typeof selectedOption === "string" ? selectedOption : selectedOption.label) : placeholder;
+        })()}</span>
         <ChevronDown className={classNames("h-4 w-4 shrink-0 text-slate-400 transition", open && "rotate-180 text-violet-600")} />
       </button>
 
@@ -604,12 +602,14 @@ function SelectInput({
               {placeholder}
             </button>
             {options.map((option) => {
-              const selected = option === value;
+              const optionValue = typeof option === "string" ? option : option.value;
+              const optionLabel = typeof option === "string" ? option : option.label;
+              const selected = optionValue === value;
               return (
                 <button
-                  key={option}
+                  key={optionValue}
                   type="button"
-                  onClick={() => { onChange(option); setOpen(false); }}
+                  onClick={() => { onChange(optionValue); setOpen(false); }}
                   className={classNames(
                     "mt-1 flex min-h-11 w-full items-center justify-between rounded-xl px-3 py-2 text-sm font-black transition",
                     selected ? "bg-violet-600 text-white" : "text-slate-700 hover:bg-violet-50 hover:text-violet-700",
@@ -617,7 +617,7 @@ function SelectInput({
                   role="option"
                   aria-selected={selected}
                 >
-                  <span>{option}</span>
+                  <span>{optionLabel}</span>
                   {selected ? <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-white/20"><Check className="h-3.5 w-3.5" /></span> : null}
                 </button>
               );
@@ -694,10 +694,11 @@ function StageChoiceGroup({ value, onChange }: { value: ProductStage; onChange: 
   );
 }
 
-function getSuggestedTags(category: ProductCategory, selected: string[]) {
-  return (CATEGORY_TAG_SUGGESTIONS[category] ?? DEFAULT_SUGGESTED_TAGS)
+function getSuggestedTags(category: ProductCategory, kind: ProductKind, selected: string[]) {
+  const suggestions = category ? CATEGORY_TAG_SUGGESTIONS[category] : kind ? KIND_TAG_SUGGESTIONS[kind] : undefined;
+  return (suggestions ?? DEFAULT_SUGGESTED_TAGS)
     .filter((tag) => !selected.includes(tag))
-    .slice(0, 3);
+    .slice(0, PRODUCT_MAX_TAGS);
 }
 
 
@@ -885,12 +886,12 @@ function Step1({ form, setForm, errors }: { form: ProductFormData; setForm: Disp
 
   function addTag(value = tagInput) {
     const tag = normalizeText(value);
-    if (!tag || form.tags.includes(tag) || form.tags.length >= 8) return;
+    if (!tag || form.tags.includes(tag) || form.tags.length >= PRODUCT_MAX_TAGS) return;
     setForm((current) => ({ ...current, tags: [...current.tags, tag] }));
     setTagInput("");
   }
 
-  const suggestedTags = getSuggestedTags(form.category, form.tags);
+  const suggestedTags = getSuggestedTags(form.category, form.kind, form.tags);
 
   return (
     <div className="space-y-5" dir="rtl">
@@ -909,17 +910,35 @@ function Step1({ form, setForm, errors }: { form: ProductFormData; setForm: Disp
             />
           </div>
           <div>
-            <FieldLabel required>نوع محصول / دسته‌بندی</FieldLabel>
+            <FieldLabel required>نوع عرضه</FieldLabel>
+            <SelectInput
+              value={form.kind}
+              onChange={(value) => setForm((current) => ({
+                ...current,
+                kind: value as ProductKind,
+                category: isDigitalProductSubmissionKind(value) ? current.category : "",
+              }))}
+              options={KIND_OPTIONS}
+              placeholder="انتخاب نوع عرضه"
+              fieldName="kind"
+              error={errors.kind}
+            />
+          </div>
+        </div>
+
+        {isDigitalProductSubmissionKind(form.kind) ? (
+          <div className="mt-4">
+            <FieldLabel required>دسته کاربردی</FieldLabel>
             <SelectInput
               value={form.category}
               onChange={(value) => setForm((current) => ({ ...current, category: value as ProductCategory }))}
               options={CATEGORIES}
-              placeholder="انتخاب دسته‌بندی"
+              placeholder="انتخاب دسته کاربردی"
               fieldName="category"
               error={errors.category}
             />
           </div>
-        </div>
+        ) : null}
 
         <div className="mt-4">
           <FieldLabel required>توضیح زیر عنوان</FieldLabel>
@@ -952,6 +971,7 @@ function Step1({ form, setForm, errors }: { form: ProductFormData; setForm: Disp
           <div className="rounded-3xl border border-slate-200 bg-white p-3 transition focus-within:border-violet-400 focus-within:ring-4 focus-within:ring-violet-100">
             <input
               value={tagInput}
+              disabled={form.tags.length >= PRODUCT_MAX_TAGS}
               onChange={(event) => setTagInput(event.target.value)}
               onKeyDown={(event) => {
                 if (event.key === "Enter") {
@@ -963,7 +983,7 @@ function Step1({ form, setForm, errors }: { form: ProductFormData; setForm: Disp
               className="mb-3 w-full border-none bg-transparent text-sm font-bold text-slate-800 outline-none placeholder:text-slate-400"
               dir="rtl"
             />
-            <div className="flex flex-wrap gap-2">
+            <div data-product-field="tags" tabIndex={-1} aria-invalid={Boolean(errors.tags)} className="flex flex-wrap gap-2">
               {form.tags.map((tag) => (
                 <Chip key={tag} onRemove={() => setForm((current) => ({ ...current, tags: current.tags.filter((item) => item !== tag) }))}>
                   {tag}
@@ -980,6 +1000,11 @@ function Step1({ form, setForm, errors }: { form: ProductFormData; setForm: Disp
                 </button>
               ))}
             </div>
+            <p className={classNames("mt-2 text-[11px] font-bold", form.tags.length > PRODUCT_MAX_TAGS || errors.tags ? "text-rose-600" : "text-slate-400")}>
+              {errors.tags ?? (form.tags.length > PRODUCT_MAX_TAGS
+                ? `این محصول قدیمی ${form.tags.length.toLocaleString("fa-IR")} برچسب دارد؛ برای ارسال دوباره حداکثر ${PRODUCT_MAX_TAGS.toLocaleString("fa-IR")} مورد را نگه دار.`
+                : `${form.tags.length.toLocaleString("fa-IR")} از ${PRODUCT_MAX_TAGS.toLocaleString("fa-IR")} برچسب`)}
+            </p>
           </div>
         </div>
 
@@ -1015,22 +1040,22 @@ function Step2({ form, setForm, errors }: { form: ProductFormData; setForm: Disp
   const [faqAnswerInput, setFaqAnswerInput] = useState("");
   const [uploadRule, setUploadRule] = useState<{ rule: UploadRule; onContinue: () => void } | null>(null);
   const badgeUploadInputRef = useRef<HTMLInputElement>(null);
-  const platformOptions = getPlatformOptions(form.category);
-  const showPlatform = hasPlatformField(form.category);
-  const showLanguage = hasLanguageField(form.category);
-  const showAccessModel = hasAccessModelField(form.category);
+  const platformOptions = getPlatformOptions(form.kind);
+  const showPlatform = hasPlatformField(form.kind);
+  const showLanguage = hasLanguageField(form.kind);
+  const showAccessModel = hasAccessModelField(form.kind);
   const activeBadgeImageUrl = badgeImageSource === "url" ? badgeImageInput.trim() : badgeImageInput;
   const badgeSubmitDisabled = !normalizeText(badgeTitleInput) || !normalizeText(badgeTypeInput) || form.badges.length >= 8 && editingBadgeIndex === null;
 
   useEffect(() => scheduleEffectTask(() => {
     setForm((current) => {
       const next = { ...current };
-      if (!hasPlatformField(current.category)) next.platform = "";
-      if (!hasLanguageField(current.category)) next.language = "";
-      if (!hasAccessModelField(current.category)) next.accessModel = "";
+      if (!hasPlatformField(current.kind)) next.platform = "";
+      if (!hasLanguageField(current.kind)) next.language = "";
+      if (!hasAccessModelField(current.kind)) next.accessModel = "";
       return next.platform === current.platform && next.language === current.language && next.accessModel === current.accessModel ? current : next;
     });
-  }), [form.category, setForm]);
+  }), [form.kind, setForm]);
 
   function openUploadRule(rule: UploadRule, onContinue: () => void) {
     setUploadRule({
@@ -2089,7 +2114,7 @@ function ReviewRow({ title, summary, icon, onEdit }: { title: string; summary: s
 
 function Step4({ form, setForm, goToStep, errors }: { form: ProductFormData; setForm: Dispatch<SetStateAction<ProductFormData>>; goToStep: (step: number) => void; errors: Partial<Record<ProductSubmissionValidationField, string>> }) {
   const readyItems = [
-    { label: "اطلاعات پایه تکمیل شده است", done: Boolean(form.name && form.category && form.tagline) },
+    { label: "اطلاعات پایه تکمیل شده است", done: Boolean(form.name && form.kind && (!isDigitalProductSubmissionKind(form.kind) || form.category) && form.tagline) },
     { label: "جزئیات محصول بررسی شده است", done: true },
     { label: "رسانه‌ها بررسی شده است", done: true },
     { label: "قوانین و شرایط تأیید شده است", done: form.acceptedTerms },
@@ -2118,7 +2143,7 @@ function Step4({ form, setForm, goToStep, errors }: { form: ProductFormData; set
           <div className="space-y-3" dir="rtl">
             <ReviewRow
               title="اطلاعات پایه"
-              summary={`${form.name || "نام محصول"} • ${form.category || "دسته‌بندی"} • ${form.stage}`}
+              summary={`${form.name || "نام محصول"} • ${productSubmissionKindLabel(form.kind)}${form.category ? ` • ${form.category}` : ""} • ${form.stage}`}
               icon={<Box className="h-5 w-5" />}
               onEdit={() => goToStep(0)}
             />
@@ -2437,7 +2462,8 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
   useEffect(() => {
     const stepZeroComplete = Boolean(
       normalizeText(form.name)
-      && form.category
+      && form.kind
+      && (!isDigitalProductSubmissionKind(form.kind) || form.category)
       && normalizeText(form.tagline)
       && normalizeText(form.description)
       && form.stage,
@@ -2449,7 +2475,7 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
         return current.map((item, index) => index === 0 || index === 1 || index === 2 ? false : item);
       });
     });
-  }, [form.name, form.category, form.tagline, form.description, form.stage]);
+  }, [form.name, form.kind, form.category, form.tagline, form.description, form.stage]);
 
   function buildSubmissionPayload(mode: PublishMode = form.publishMode) {
     const description = buildDescription(form);

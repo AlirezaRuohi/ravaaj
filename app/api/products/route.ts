@@ -9,26 +9,9 @@ import { productMutationFailure } from "@/lib/products/mutation-errors";
 import { productSubmissionSchema } from "@/lib/products/submission-schema";
 import { resolvePublisherIdentity } from "@/lib/public-profiles/publisher-identity";
 import { validateProductSubmission } from "@/lib/products/submission-validation";
+import { resolveProductCategoryQuery } from "@/lib/product-categories";
 
 export const dynamic = "force-dynamic";
-
-const PRODUCT_CATEGORY_TITLES: Record<string, string> = {
-  ai: "هوش مصنوعی",
-  web: "وب‌سایت و SaaS",
-  development: "ابزار توسعه",
-  marketing: "بازاریابی",
-  design: "طراحی",
-  productivity: "بهره‌وری",
-  finance: "مالی",
-  education: "آموزش",
-};
-
-function resolveProductCategoryQuery(value?: string | null) {
-  if (!value) return undefined;
-  const trimmed = value.trim();
-  if (!trimmed) return undefined;
-  return PRODUCT_CATEGORY_TITLES[trimmed.toLowerCase()] ?? trimmed;
-}
 
 function getCategoryFromSameOriginReferrer(request: Request) {
   const referrer = request.headers.get("referer");
@@ -54,7 +37,7 @@ export async function GET(request: Request) {
     const referrerCategory = explicitCategory ? undefined : getCategoryFromSameOriginReferrer(request);
     const category = resolveProductCategoryQuery(explicitCategory ?? referrerCategory);
     const kindValue = search.get("kind");
-    const kindGroup = kindValue === "website" || kindValue === "app" || kindValue === "digital" || kindValue === "physical" ? kindValue : undefined;
+    const kindGroup = kindValue === "website" || kindValue === "app" || kindValue === "digital" || kindValue === "physical" || kindValue === "hardware" || kindValue === "service" ? kindValue : undefined;
     const allowedStatus = new Set(["ready", "sale", "beta", "building"] as const);
     const statusGroups = (search.get("status") || "").split(",").filter((value): value is "ready" | "sale" | "beta" | "building" => allowedStatus.has(value as "ready" | "sale" | "beta" | "building"));
     const sortValue = search.get("sort");
@@ -93,7 +76,7 @@ async function createProduct(request: Request) {
   const limit = await consumeRateLimit({ namespace: "product-create", identifier: user.id, limit: 12, windowSeconds: 60 * 60 });
   if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
 
-  const textFields: Record<string, string> = { name: "نام محصول", tagline: "شعار محصول", shortDescription: "توضیح کوتاه", description: "توضیحات", category: "دسته‌بندی", stage: "مرحله محصول", draftSlug: "شناسه پیش‌نویس" };
+  const textFields: Record<string, string> = { name: "نام محصول", tagline: "شعار محصول", shortDescription: "توضیح کوتاه", description: "توضیحات", kind: "نوع عرضه", category: "دسته کاربردی", stage: "مرحله محصول", draftSlug: "شناسه پیش‌نویس" };
   const parsed = productSubmissionSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
@@ -127,7 +110,8 @@ async function createProduct(request: Request) {
     tagline: body.tagline?.trim() || "پیش‌نویس محصول",
     shortDescription: body.shortDescription?.trim() || body.tagline?.trim() || "پیش‌نویس محصول",
     description: body.description?.trim() || body.tagline?.trim() || "پیش‌نویس محصول",
-    category: body.category?.trim() || "وب‌سایت و SaaS",
+    kind: body.kind?.trim(),
+    category: body.category?.trim() || "",
     stage: body.stage?.trim() || "ایده اولیه",
     tags: Array.isArray(body.tags) ? body.tags : [],
   } satisfies ProductSubmission;

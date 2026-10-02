@@ -11,6 +11,7 @@ const productSubmissionObject = z.object({
   name: text,
   slug: text,
   draftSlug: text,
+  kind: text,
   category: text,
   stage: text,
   tagline: text,
