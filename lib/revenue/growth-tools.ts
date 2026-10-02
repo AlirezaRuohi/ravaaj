@@ -155,6 +155,35 @@ function quotaError(message: string, limit: number, used: number) {
   return new GrowthToolError("GROWTH_TOOL_QUOTA_EXCEEDED", message, 409, { limit, used });
 }
 
+function isRetryableSerializableConflict(error: unknown) {
+  return Boolean(
+    error
+    && typeof error === "object"
+    && "code" in error
+    && error.code === "P2034",
+  );
+}
+
+async function runGrowthSerializableTransaction<T>(
+  operation: (tx: Prisma.TransactionClient) => Promise<T>,
+) {
+  const maxAttempts = 3;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    try {
+      return await prisma.$transaction(operation, {
+        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+      });
+    } catch (error) {
+      if (!isRetryableSerializableConflict(error) || attempt === maxAttempts) {
+        throw error;
+      }
+    }
+  }
+
+  throw new Error("Growth transaction retry loop exited unexpectedly.");
+}
+
 async function activeCountForTool(tx: Prisma.TransactionClient, input: {
   tool: ToolName;
   workspaceId: string;
@@ -427,7 +456,7 @@ export async function markGrowthFeedbackSeenForManager(
 export async function createGrowthTool(input: { userId: string; slug: string; tool: ToolName; body: Record<string, unknown>; requestedWorkspaceId?: string | null }) {
   const { product, workspaceId } = await resolveManagedProduct(input.userId, input.slug, input.requestedWorkspaceId);
   try {
-    return await prisma.$transaction(async (tx) => {
+    return await runGrowthSerializableTransaction(async (tx) => {
       await acquireTransactionAdvisoryLock(tx, `rawag-growth:${workspaceId}:${input.tool}:${product.id}`);
       if (input.tool === "feedback") {
         const status = mutableStatus(input.body.status);
@@ -477,7 +506,7 @@ export async function createGrowthTool(input: { userId: string; slug: string; to
       });
       await audit(tx, { workspaceId, actorUserId: input.userId, productId: product.id, productSlug: product.slug, tool: "offer", action: "created", toolId: created.id, status: created.status });
       return { tool: input.tool, id: created.id, status: created.status };
-    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    });
   } catch (error) {
     if (isGrowthSchemaUnavailable(error)) throw new GrowthToolError("GROWTH_SCHEMA_NOT_READY", "زیرساخت ابزارهای رشد هنوز روی این محیط migrate نشده است.", 503);
     throw error;
@@ -487,7 +516,7 @@ export async function createGrowthTool(input: { userId: string; slug: string; to
 export async function updateGrowthTool(input: { userId: string; slug: string; tool: ToolName; id: string; body: Record<string, unknown>; requestedWorkspaceId?: string | null }) {
   const { product, workspaceId } = await resolveManagedProduct(input.userId, input.slug, input.requestedWorkspaceId);
   try {
-    return await prisma.$transaction(async (tx) => {
+    return await runGrowthSerializableTransaction(async (tx) => {
       await acquireTransactionAdvisoryLock(tx, `rawag-growth:${workspaceId}:${input.tool}:${product.id}`);
       if (input.tool === "feedback") {
         const current = await tx.growthFeedbackForm.findFirst({ where: { id: input.id, productId: product.id, workspaceId, status: { not: "archived" } } });
@@ -548,7 +577,7 @@ export async function updateGrowthTool(input: { userId: string; slug: string; to
       });
       await audit(tx, { workspaceId, actorUserId: input.userId, productId: product.id, productSlug: product.slug, tool: "offer", action: "updated", toolId: updated.id, status: updated.status });
       return { tool: input.tool, id: updated.id, status: updated.status };
-    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    });
   } catch (error) {
     if (isGrowthSchemaUnavailable(error)) throw new GrowthToolError("GROWTH_SCHEMA_NOT_READY", "زیرساخت ابزارهای رشد هنوز روی این محیط migrate نشده است.", 503);
     throw error;
@@ -558,7 +587,7 @@ export async function updateGrowthTool(input: { userId: string; slug: string; to
 export async function archiveGrowthTool(input: { userId: string; slug: string; tool: ToolName; id: string; requestedWorkspaceId?: string | null }) {
   const { product, workspaceId } = await resolveManagedProduct(input.userId, input.slug, input.requestedWorkspaceId);
   try {
-    return await prisma.$transaction(async (tx) => {
+    return await runGrowthSerializableTransaction(async (tx) => {
       await acquireTransactionAdvisoryLock(tx, `rawag-growth:${workspaceId}:${input.tool}:${product.id}`);
       const where = { id: input.id, productId: product.id, workspaceId };
       const result = input.tool === "feedback"
@@ -569,7 +598,7 @@ export async function archiveGrowthTool(input: { userId: string; slug: string; t
       if (!result.count) throw new GrowthToolError("NOT_FOUND", "ابزار رشد پیدا نشد.", 404);
       await audit(tx, { workspaceId, actorUserId: input.userId, productId: product.id, productSlug: product.slug, tool: input.tool, action: "archived", toolId: input.id, status: "archived" });
       return { tool: input.tool, id: input.id, status: "archived" };
-    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    });
   } catch (error) {
     if (isGrowthSchemaUnavailable(error)) throw new GrowthToolError("GROWTH_SCHEMA_NOT_READY", "زیرساخت ابزارهای رشد هنوز روی این محیط migrate نشده است.", 503);
     throw error;
