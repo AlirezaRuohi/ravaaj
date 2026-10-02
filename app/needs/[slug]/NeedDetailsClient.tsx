@@ -125,6 +125,8 @@ export type NeedDetail = {
   authorAvatar?: string | null;
   authorSlug?: string | null;
   authorOrganizationType?: string | null;
+  authorProfileHref?: string | null;
+  authorPlusBadge?: boolean;
   cover?: string | null;
   rank: string;
   supportCount: number;

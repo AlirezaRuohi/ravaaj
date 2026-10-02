@@ -39,6 +39,7 @@ const profile: PublicMakerProfileData = {
       avatarUrl: null,
       publicTitle: "مدیر محصول",
       publicBio: null,
+      plusBadge: false,
       destination: { kind: "internal", href: "/people/mina" },
     },
     {
@@ -48,6 +49,7 @@ const profile: PublicMakerProfileData = {
       avatarUrl: null,
       publicTitle: "توسعه‌دهنده",
       publicBio: null,
+      plusBadge: false,
       destination: { kind: "website", href: "javascript:alert(1)" },
     },
   ],
