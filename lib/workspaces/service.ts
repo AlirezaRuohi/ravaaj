@@ -140,6 +140,10 @@ export async function syncPersonalWorkspaceProfile(userId: string, db: Prisma.Tr
   });
 }
 
+type OrganizationWorkspaceRecord = Prisma.WorkspaceGetPayload<{
+  include: { organization: true; creatorProfile: true };
+}>;
+
 export async function createOrganizationWorkspace(input: {
   userId: string;
   displayName: string;
@@ -148,7 +152,7 @@ export async function createOrganizationWorkspace(input: {
   websiteUrl?: string | null;
   industry?: string | null;
   city?: string | null;
-}, db?: Prisma.TransactionClient) {
+}, db?: Prisma.TransactionClient): Promise<OrganizationWorkspaceRecord> {
   if (!db) {
     return prisma.$transaction(
       (tx) => createOrganizationWorkspace(input, tx),
@@ -207,7 +211,7 @@ export async function renameWorkspaceSlug(input: {
     !access ||
     access.status !== "active" ||
     access.workspace.status !== "active" ||
-    ![WorkspaceMemberRole.owner, WorkspaceMemberRole.admin].includes(access.role)
+    !canManageWorkspaceMembers(access.role)
   ) {
     throw new WorkspaceError("WORKSPACE_SLUG_FORBIDDEN", "اجازه تغییر آدرس عمومی این هویت را نداری.", 403);
   }
