@@ -4,5 +4,4 @@ ALTER TABLE "needs"
   ADD COLUMN IF NOT EXISTS "submissionPayloadHash" TEXT;
 
 CREATE UNIQUE INDEX IF NOT EXISTS "needs_submissionKey_key"
-  ON "needs"("submissionKey")
-  WHERE "submissionKey" IS NOT NULL;
+  ON "needs"("submissionKey");

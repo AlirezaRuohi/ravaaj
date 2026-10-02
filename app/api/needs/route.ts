@@ -11,6 +11,7 @@ import { tryGetActiveWorkspaceForUser } from "@/lib/workspaces/context";
 import { resolveContentWorkspaceForUser } from "@/lib/workspaces/service";
 import { resolvePublisherIdentities, toPublicPublisherSummary } from "@/lib/public-profiles/publisher-identity";
 import { prisma } from "@/lib/db/prisma";
+import { logServerError } from "@/lib/observability/safe-log";
 
 export const dynamic = "force-dynamic";
 
@@ -178,7 +179,7 @@ export async function GET(request: Request) {
         : prismaCode.startsWith("P10")
           ? "DATABASE_UNAVAILABLE"
           : "NEEDS_QUERY_FAILED";
-      console.error("[needs:list] failed", { code, prismaCode, databaseCode, error });
+      logServerError("needs_list_failed", error, { code, prismaCode, databaseCode });
       return NextResponse.json(
         { needs: [], code, message: "دریافت نیازها از دیتابیس ناموفق بود. لطفاً دوباره تلاش کنید." },
         { status: 500, headers: { "Cache-Control": "private, no-store, max-age=0, must-revalidate" } },

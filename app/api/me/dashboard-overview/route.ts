@@ -7,6 +7,7 @@ import { getWorkspaceQuotaUsage } from "@/lib/revenue/quotas";
 import { getActiveWorkspaceForUser } from "@/lib/workspaces/context";
 import { getWorkspaceMembership } from "@/lib/workspaces/service";
 import { canManageWorkspaceContent } from "@/lib/workspaces/types";
+import { logServerError } from "@/lib/observability/safe-log";
 
 export const dynamic = "force-dynamic";
 
@@ -53,7 +54,7 @@ export async function GET(request: Request) {
           userId,
         });
       } catch (error) {
-        console.error("[me:dashboard-overview] content failed", { workspaceId, error });
+        logServerError("dashboard_overview_content_failed", error, { workspaceId });
         contentError = "اطلاعات محصولات و اقدام‌های این هویت دریافت نشد. دوباره تلاش کن.";
       }
     }
@@ -81,10 +82,7 @@ export async function GET(request: Request) {
         usage,
       };
     } catch (error) {
-      console.error("[me:dashboard-overview] plan/usage failed", {
-        workspaceId,
-        error,
-      });
+      logServerError("dashboard_overview_plan_usage_failed", error, { workspaceId });
       plan = {
         ok: false,
         message: "اطلاعات پلن و مصرف امکانات دریافت نشد. دوباره تلاش کن.",
@@ -108,7 +106,7 @@ export async function GET(request: Request) {
       plan,
     });
   } catch (error) {
-    console.error("[me:dashboard-overview] failed", error);
+    logServerError("dashboard_overview_failed", error);
     return noStore(
       {
         ok: false,

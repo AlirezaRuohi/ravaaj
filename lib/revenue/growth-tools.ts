@@ -7,6 +7,7 @@ import { getWorkspaceEntitlementState } from "@/lib/revenue/entitlements";
 import { getEffectiveWorkspaceLimitsInTransaction } from "@/lib/revenue/quotas";
 import { buildRevenuePlanCatalog } from "@/lib/revenue/revenue-center";
 import { RAWAG_FREE_PLAN_KEY, RAWAG_PLUS_PLAN_KEY } from "@/lib/revenue/plus-contract";
+import { logServerError, logServerWarning } from "@/lib/observability/safe-log";
 import {
   PERFORMANCE_ALERT_METRICS,
   PERFORMANCE_ALERT_OPERATORS,
@@ -220,6 +221,13 @@ async function assertCanActivate(tx: Prisma.TransactionClient, input: {
   const activeCount = await activeCountForTool(tx, input);
   const limit = limitForTool(input.tool, limits);
   if (isGrowthActivationBlocked({ activeCount, limit })) {
+    logServerWarning("growth_tool_quota_rejected", {
+      workspaceId: input.workspaceId,
+      productId: input.productId,
+      tool: input.tool,
+      used: activeCount,
+      limit,
+    });
     const labels: Record<ToolName, string> = {
       feedback: "فرم بازخورد فعال",
       alert: "هشدار عملکرد فعال",
@@ -329,10 +337,7 @@ export async function getGrowthToolsForManager(
       };
     }
   } catch (error) {
-    console.error("[growth-tools] Plus purchase readiness unavailable; purchase CTA hidden", {
-      workspaceId,
-      error,
-    });
+    logServerError("growth_purchase_readiness_failed", error, { workspaceId });
   }
 
   const base = {

@@ -1,6 +1,7 @@
 import { SubscriptionStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { isEffectivePlusSubscription } from "@/lib/public-profiles/plus-badge-policy";
+import { logServerError } from "@/lib/observability/safe-log";
 
 /**
  * Public Plus badge resolver. Only a boolean leaves this server-side boundary.
@@ -38,7 +39,7 @@ export async function resolveWorkspacePlusBadges(
       }, now)) result.set(subscription.workspaceId, true);
     }
   } catch (error) {
-    console.error("[public-plus-badge] resolver failed closed", error);
+    logServerError("public_plus_badge_resolver_failed", error, { workspaceCount: ids.length });
   }
 
   return result;
@@ -82,7 +83,7 @@ export async function resolvePersonalUserPlusBadges(
       }
     }
   } catch (error) {
-    console.error("[public-plus-badge] personal resolver failed closed", error);
+    logServerError("personal_plus_badge_resolver_failed", error, { userCount: ids.length });
   }
 
   return result;
