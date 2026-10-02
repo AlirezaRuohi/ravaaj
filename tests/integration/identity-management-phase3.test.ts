@@ -145,6 +145,31 @@ test("ownership transfer moves public owner growth state and media without rewri
   });
 
   const { transferContentOwnership } = await import("@/lib/workspaces/ownership-transfer");
+  await assert.rejects(
+    () => transferContentOwnership({
+      actorUserId: ownerId,
+      sourceWorkspaceId: sourceId,
+      targetWorkspaceId: targetId,
+      entityType: "product",
+      slug: productSlug,
+    }),
+    (error: unknown) => Boolean(
+      error &&
+      typeof error === "object" &&
+      "code" in error &&
+      error.code === "OWNERSHIP_TARGET_QUOTA_EXCEEDED",
+    ),
+  );
+  assert.equal(
+    (await prisma.product.findUnique({ where: { id: product.id }, select: { ownerWorkspaceId: true } }))?.ownerWorkspaceId,
+    sourceId,
+  );
+
+  await Promise.all([
+    prisma.growthFeedbackForm.updateMany({ where: { productId: product.id }, data: { status: "paused" } }),
+    prisma.performanceAlertRule.updateMany({ where: { productId: product.id }, data: { status: "paused" } }),
+  ]);
+
   const result = await transferContentOwnership({
     actorUserId: ownerId,
     sourceWorkspaceId: sourceId,
@@ -155,8 +180,7 @@ test("ownership transfer moves public owner growth state and media without rewri
 
   assert.equal(result.targetWorkspaceId, targetId);
   assert.equal(result.mediaAssetsMoved, 1);
-  assert.ok(result.warnings.some((warning) => warning.includes("فرم بازخورد")));
-  assert.ok(result.warnings.some((warning) => warning.includes("قواعد هشدار")));
+  assert.deepEqual(result.warnings, []);
 
   const moved = await prisma.product.findUnique({
     where: { id: product.id },

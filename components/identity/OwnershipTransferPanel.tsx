@@ -203,7 +203,7 @@ export default function OwnershipTransferPanel({
           <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-2xl border border-amber-100 bg-amber-50/60 p-4">
             <input type="checkbox" checked={acknowledged} onChange={(event) => setAcknowledged(event.target.checked)} className="mt-1 h-4 w-4 accent-violet-700" />
             <span className="text-xs font-bold leading-6 text-amber-900">
-              می‌دانم که این عملیات مالک عمومی را تغییر می‌دهد. محتوای دارای سابقه مالی قابل انتقال نیست و رسانه/ابزارهای محصول همراه مالک جدید می‌روند.
+              می‌دانم که این عملیات مالک عمومی را تغییر می‌دهد. محتوای دارای سابقه مالی قابل انتقال نیست؛ ظرفیت سهمیه مقصد قبل از انتقال بررسی می‌شود و رسانه/ابزارهای محصول همراه مالک جدید می‌روند.
             </span>
           </label>
           <button

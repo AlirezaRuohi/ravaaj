@@ -48,6 +48,7 @@ type LocatedEntity = {
   ownerWorkspaceId: string | null;
   legacyOwnerUserId: string | null;
   financialLocked: boolean;
+  galleryImages: number;
 };
 
 async function locateEntity(
@@ -64,8 +65,16 @@ async function locateEntity(
         title: true,
         ownerWorkspaceId: true,
         creatorId: true,
+        gallery: true,
       },
     });
+    const galleryImages = Array.isArray(row?.gallery)
+      ? row.gallery.length
+      : row?.gallery && typeof row.gallery === "object" && !Array.isArray(row.gallery)
+        ? Array.isArray((row.gallery as Prisma.JsonObject).urls)
+          ? ((row.gallery as Prisma.JsonObject).urls as Prisma.JsonArray).length
+          : 0
+        : 0;
     return row ? {
       id: row.id,
       slug: row.slug,
@@ -73,6 +82,7 @@ async function locateEntity(
       ownerWorkspaceId: row.ownerWorkspaceId,
       legacyOwnerUserId: row.creatorId,
       financialLocked: false,
+      galleryImages,
     } : null;
   }
 
@@ -95,6 +105,7 @@ async function locateEntity(
       ownerWorkspaceId: row.ownerWorkspaceId,
       legacyOwnerUserId: row.authorUserId,
       financialLocked: row._count.payments > 0,
+      galleryImages: 0,
     } : null;
   }
 
@@ -118,6 +129,7 @@ async function locateEntity(
     ownerWorkspaceId: row.ownerWorkspaceId,
     legacyOwnerUserId: row.creatorId,
     financialLocked: row.currentAmount > 0 || row._count.payments > 0 || Boolean(row.settlement),
+    galleryImages: 0,
   } : null;
 }
 
@@ -150,73 +162,121 @@ function assertSourceOwnership(input: {
   }
 }
 
-async function quotaWarningsForTransfer(
+async function lockTransferResources(
   tx: Prisma.TransactionClient,
   input: {
+    sourceWorkspaceId: string;
     targetWorkspaceId: string;
     entityType: TransferableEntityType;
     entityId: string;
   },
 ) {
-  const mediaOwnerTypes =
-    input.entityType === "need"
-      ? ["need", "idea"]
-      : [input.entityType];
+  const keys = new Set<string>([
+    `rawag-workspace-storage:${input.sourceWorkspaceId}`,
+    `rawag-workspace-storage:${input.targetWorkspaceId}`,
+  ]);
+  if (input.entityType === "product") {
+    keys.add(`rawag-product-gallery:${input.entityId}`);
+    for (const workspaceId of [input.sourceWorkspaceId, input.targetWorkspaceId]) {
+      for (const tool of ["feedback", "alert", "offer"]) {
+        keys.add(`rawag-growth:${workspaceId}:${tool}:${input.entityId}`);
+      }
+    }
+  }
+
+  for (const key of [...keys].sort()) {
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${key}))`;
+  }
+}
+
+async function assertTargetCapacityForTransfer(
+  tx: Prisma.TransactionClient,
+  input: {
+    sourceWorkspaceId: string;
+    targetWorkspaceId: string;
+    entityType: TransferableEntityType;
+    entity: LocatedEntity;
+  },
+) {
+  await lockTransferResources(tx, {
+    sourceWorkspaceId: input.sourceWorkspaceId,
+    targetWorkspaceId: input.targetWorkspaceId,
+    entityType: input.entityType,
+    entityId: input.entity.id,
+  });
+
+  const mediaOwnerTypes = input.entityType === "need" ? ["need", "idea"] : [input.entityType];
   const media = await tx.mediaAsset.findMany({
     where: {
       ownerType: { in: mediaOwnerTypes },
-      ownerId: input.entityId,
+      ownerId: input.entity.id,
       deletedAt: null,
     },
     select: { id: true, size: true, workspaceId: true },
   });
-
   const movingMedia = media.filter((asset) => asset.workspaceId !== input.targetWorkspaceId);
   const movingBytes = movingMedia.reduce((total, asset) => total + asset.size, 0);
+
   const [limits, currentStorage] = await Promise.all([
     getEffectiveWorkspaceLimitsInTransaction(tx, input.targetWorkspaceId),
     getWorkspaceStorageUsageInTransaction(tx, input.targetWorkspaceId),
   ]);
-
-  const warnings: string[] = [];
-  const projectedStorage = currentStorage + movingBytes;
-  if (projectedStorage > limits.workspaceStorageBytes) {
-    warnings.push(
-      "پس از انتقال، مصرف فضای ذخیره‌سازی مقصد بالاتر از سقف پلن است؛ فایل‌های موجود حفظ می‌شوند اما آپلود تازه تا آزادشدن فضا یا ارتقای پلن محدود خواهد بود.",
+  if (movingBytes > 0 && currentStorage + movingBytes > limits.workspaceStorageBytes) {
+    throw new WorkspaceError(
+      "OWNERSHIP_TARGET_QUOTA_EXCEEDED",
+      "فضای ذخیره‌سازی هویت مقصد برای انتقال این محتوا کافی نیست. ابتدا فضا آزاد یا پلن مقصد را ارتقا بده.",
+      409,
     );
   }
 
   if (input.entityType === "product") {
+    if (input.entity.galleryImages > limits.productGalleryImages) {
+      throw new WorkspaceError(
+        "OWNERSHIP_TARGET_QUOTA_EXCEEDED",
+        `گالری این محصول از سقف ${limits.productGalleryImages.toLocaleString("fa-IR")} تصویر در پلن مقصد بیشتر است.`,
+        409,
+      );
+    }
+
     const [feedbackActive, alertsActive, offersActive, targetAlertsOutsideProduct] = await Promise.all([
-      tx.growthFeedbackForm.count({ where: { productId: input.entityId, status: "active" } }),
-      tx.performanceAlertRule.count({ where: { productId: input.entityId, status: "active" } }),
-      tx.productSpecialOffer.count({ where: { productId: input.entityId, status: "active" } }),
+      tx.growthFeedbackForm.count({ where: { productId: input.entity.id, status: "active" } }),
+      tx.performanceAlertRule.count({ where: { productId: input.entity.id, status: "active" } }),
+      tx.productSpecialOffer.count({ where: { productId: input.entity.id, status: "active" } }),
       tx.performanceAlertRule.count({
         where: {
           workspaceId: input.targetWorkspaceId,
           status: "active",
-          productId: { not: input.entityId },
+          productId: { not: input.entity.id },
         },
       }),
     ]);
 
     if (feedbackActive > limits.activeFeedbackFormsPerEntity) {
-      warnings.push("فرم بازخورد فعال محصول از سقف پلن مقصد بیشتر است؛ داده حفظ می‌شود اما ایجاد/فعال‌سازی بیشتر محدود خواهد بود.");
+      throw new WorkspaceError(
+        "OWNERSHIP_TARGET_QUOTA_EXCEEDED",
+        "پلن هویت مقصد ظرفیت فرم بازخورد فعال این محصول را ندارد. ابتدا فرم را متوقف یا پلن مقصد را ارتقا بده.",
+        409,
+      );
     }
     if (targetAlertsOutsideProduct + alertsActive > limits.activePerformanceAlertRules) {
-      warnings.push("قواعد هشدار فعال پس از انتقال از سقف پلن مقصد بیشتر می‌شوند؛ قواعد موجود حفظ می‌شوند اما رشد بیشتر محدود خواهد بود.");
+      throw new WorkspaceError(
+        "OWNERSHIP_TARGET_QUOTA_EXCEEDED",
+        "انتقال، تعداد هشدارهای فعال هویت مقصد را از سقف پلن عبور می‌دهد. ابتدا هشدارها را مدیریت کن.",
+        409,
+      );
     }
     if (offersActive > limits.activeSpecialOffersPerProduct) {
-      warnings.push("پیشنهادهای ویژه فعال محصول از سقف پلن مقصد بیشترند؛ داده موجود حفظ می‌شود اما فعال‌سازی بیشتر محدود خواهد بود.");
+      throw new WorkspaceError(
+        "OWNERSHIP_TARGET_QUOTA_EXCEEDED",
+        "تعداد پیشنهادهای ویژه فعال این محصول از سقف پلن هویت مقصد بیشتر است.",
+        409,
+      );
     }
   }
 
   return {
-    warnings,
     mediaIds: movingMedia.map((asset) => asset.id),
     movingBytes,
-    projectedStorage,
-    storageLimit: limits.workspaceStorageBytes,
   };
 }
 
@@ -265,10 +325,11 @@ export async function transferContentOwnership(input: {
       );
     }
 
-    const quota = await quotaWarningsForTransfer(tx, {
+    const quota = await assertTargetCapacityForTransfer(tx, {
+      sourceWorkspaceId,
       targetWorkspaceId,
       entityType: input.entityType,
-      entityId: entity.id,
+      entity,
     });
 
     if (input.entityType === "product") {
@@ -315,7 +376,7 @@ export async function transferContentOwnership(input: {
       sourceWorkspaceId,
       targetWorkspaceId,
       mediaAssetsMoved: quota.mediaIds.length,
-      quotaWarningCount: quota.warnings.length,
+      quotaWarningCount: 0,
     });
 
     return {
@@ -326,7 +387,7 @@ export async function transferContentOwnership(input: {
       sourceWorkspaceId,
       targetWorkspaceId,
       mediaAssetsMoved: quota.mediaIds.length,
-      warnings: quota.warnings,
+      warnings: [] as string[],
     };
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 }
