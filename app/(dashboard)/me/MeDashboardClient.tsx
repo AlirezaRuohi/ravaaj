@@ -5761,16 +5761,33 @@ function GiftCodeChip({ code }: { code: string }) {
 
 
 
-const supportFaqItems = [
-  { q: "چطور وارد حسابم شوم؟", a: "در صفحه ورود، شماره موبایل یا ایمیلت را وارد کن و کد تأیید ۵ رقمی ارسال‌شده را ثبت کن." },
-  { q: "پرداخت‌ها واقعی‌اند؟", a: "درگاه فعلی در محیط غیرعملیاتی اجرا می‌شود و پول بانکی واقعی جابه‌جا نمی‌کند؛ با این حال رسید، تراکنش و گزارش‌ها برای بررسی کامل جریان پرداخت ثبت می‌شوند و در «پرداخت‌ها» دیده می‌شوند." },
-  { q: "چطور محصول، نیاز یا کمپین ثبت کنم؟", a: "از داشبورد، «دسترسی سریع» یا منوی «ساخت و مدیریت» فرمِ ثبت را باز کن. نشانیِ صفحه (لینک) را هم می‌توانی خودت تعیین کنی؛ نامِ فارسی هم پشتیبانی می‌شود." },
-  { q: "محصولم را کجا مدیریت کنم؟", a: "در «محصولات من» روی کارت بزن تا صفحهٔ مدیریت باز شود؛ آنجا می‌توانی تصویر/ویدیو را عوض کنی، اطلاعات را کامل کنی و به پیام‌های کاربران پاسخ بدهی یا حذفشان کنی." },
-  { q: "چرا ثبتِ تازه‌ام هنوز عمومی نشده؟", a: "هر محصول/نیاز/کمپینِ تازه اول «در انتظار بررسی» است؛ بعد از تأیید در صفحاتِ عمومی نمایش داده می‌شود. وضعیت را روی کارتِ همان بخش می‌بینی." },
-  { q: "پاداش‌ها و دعوتِ دوستان چطور کار می‌کند؟", a: "با «دعوت دوستان» و کدِ اختصاصی‌ات اعتبار می‌گیری؛ پاداش‌های همراهی هم بعد از موفقیتِ کمپین در «پاداش‌ها» فعال می‌شوند." },
-  { q: "آواتار و نام کاربری‌ام را چطور تنظیم کنم؟", a: "از «حساب من» می‌توانی عکس آپلود و قابش را تنظیم کنی، آواتارِ آماده انتخاب کنی یا مخففِ نامت را رویش بگذاری. نام کاربری باید یکتا باشد." },
-  { q: "تیکتِ بسته‌شده را چطور دوباره باز کنم؟", a: "کافی است داخلِ همان تیکت یک پیامِ جدید بفرستی؛ تیکت خودکار دوباره «باز» می‌شود و به فهرستِ بازها برمی‌گردد." },
-];
+type SupportPaymentGatewayState = "loading" | "unavailable" | "sandbox" | "live";
+
+function supportPaymentFaqAnswer(state: SupportPaymentGatewayState) {
+  if (state === "live") {
+    return "حداقل یک درگاه عملیاتی فعال برای حساب در دسترس است. مبلغ واقعی فقط در مسیرهای مجاز پرداخت جابه‌جا می‌شود و رسید آن در «پرداخت‌ها» ثبت می‌شود.";
+  }
+  if (state === "sandbox") {
+    return "درگاه فعال فعلی در حالت آزمایشی است و پول بانکی واقعی جابه‌جا نمی‌کند؛ رسید و گزارش‌های این جریان برای بررسی در «پرداخت‌ها» ثبت می‌شوند.";
+  }
+  if (state === "unavailable") {
+    return "در حال حاضر درگاه قابل‌استفاده‌ای برای این حساب برنگشته است. وضعیت درگاه پیش از هر پرداخت دوباره از تنظیمات فعال رواج بررسی می‌شود.";
+  }
+  return "وضعیت درگاه از تنظیمات فعال رواج خوانده می‌شود و پیش از شروع پرداخت، حالت واقعی آن دوباره بررسی می‌شود.";
+}
+
+function supportFaqItems(paymentGatewayState: SupportPaymentGatewayState) {
+  return [
+    { q: "چطور وارد حسابم شوم؟", a: "در صفحه ورود، شماره موبایل یا ایمیلت را وارد کن و کد تأیید ۵ رقمی ارسال‌شده را ثبت کن." },
+    { q: "پرداخت‌ها واقعی‌اند؟", a: supportPaymentFaqAnswer(paymentGatewayState) },
+    { q: "چطور محصول، نیاز یا کمپین ثبت کنم؟", a: "از داشبورد، «دسترسی سریع» یا منوی «ساخت و مدیریت» فرمِ ثبت را باز کن. نشانیِ صفحه (لینک) را هم می‌توانی خودت تعیین کنی؛ نامِ فارسی هم پشتیبانی می‌شود." },
+    { q: "محصولم را کجا مدیریت کنم؟", a: "در «محصولات من» روی کارت بزن تا صفحهٔ مدیریت باز شود؛ آنجا می‌توانی تصویر/ویدیو را عوض کنی، اطلاعات را کامل کنی و به پیام‌های کاربران پاسخ بدهی یا حذفشان کنی." },
+    { q: "چرا ثبتِ تازه‌ام هنوز عمومی نشده؟", a: "هر محصول/نیاز/کمپینِ تازه اول «در انتظار بررسی» است؛ بعد از تأیید در صفحاتِ عمومی نمایش داده می‌شود. وضعیت را روی کارتِ همان بخش می‌بینی." },
+    { q: "پاداش‌ها و دعوتِ دوستان چطور کار می‌کند؟", a: "با «دعوت دوستان» و کدِ اختصاصی‌ات اعتبار می‌گیری؛ پاداش‌های همراهی هم بعد از موفقیتِ کمپین در «پاداش‌ها» فعال می‌شوند." },
+    { q: "آواتار و نام کاربری‌ام را چطور تنظیم کنم؟", a: "از «حساب من» می‌توانی عکس آپلود و قابش را تنظیم کنی، آواتارِ آماده انتخاب کنی یا مخففِ نامت را رویش بگذاری. نام کاربری باید یکتا باشد." },
+    { q: "تیکتِ بسته‌شده را چطور دوباره باز کنم؟", a: "کافی است داخلِ همان تیکت یک پیامِ جدید بفرستی؛ تیکت خودکار دوباره «باز» می‌شود و به فهرستِ بازها برمی‌گردد." },
+  ];
+}
 
 
 type StyledSelectOption = {
@@ -5884,7 +5901,31 @@ function SupportDashboardPanel() {
   const [ticketSubject, setTicketSubject] = useState("");
   const [ticketMessage, setTicketMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [paymentGatewayState, setPaymentGatewayState] = useState<SupportPaymentGatewayState>("loading");
   const threadScrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/payment-gateways", { credentials: "include" })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("gateway state unavailable");
+        return response.json();
+      })
+      .then((payload) => {
+        if (!active) return;
+        const gateways = Array.isArray(payload?.gateways) ? payload.gateways : [];
+        const modes = gateways
+          .map((gateway: { mode?: unknown }) => gateway.mode)
+          .filter((mode: unknown): mode is "sandbox" | "live" => mode === "sandbox" || mode === "live");
+        setPaymentGatewayState(modes.includes("live") ? "live" : modes.includes("sandbox") ? "sandbox" : "unavailable");
+      })
+      .catch(() => {
+        if (active) setPaymentGatewayState("unavailable");
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // با هر پیامِ تازه، گفت‌وگو را تا پایین اسکرول کن تا آخرین پیام دیده شود.
   useEffect(() => {
@@ -5915,7 +5956,8 @@ function SupportDashboardPanel() {
       showDashboardToast({ type: "error", title: "بستن تیکت ناموفق بود" });
     }
   };
-  const filteredFaq = supportFaqItems.filter((item) => `${item.q} ${item.a}`.includes(query.trim()));
+  const faqItems = supportFaqItems(paymentGatewayState);
+  const filteredFaq = faqItems.filter((item) => `${item.q} ${item.a}`.includes(query.trim()));
 
   function openTicket(ticketId: string) {
     setSelectedTicketId(ticketId);
@@ -6403,7 +6445,7 @@ function SupportDashboardPanel() {
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2">
-          {(query.trim() ? filteredFaq : supportFaqItems).map((item) => (
+          {(query.trim() ? filteredFaq : faqItems).map((item) => (
             <div key={item.q} className="rounded-2xl border border-violet-100 bg-white p-4 text-right transition hover:bg-violet-50/35">
               <h3 className="text-sm font-black text-slate-950">{item.q}</h3>
               <p className="mt-2 text-xs font-bold leading-6 text-slate-500">{item.a}</p>

@@ -27,7 +27,7 @@ export function IdentityAvatar({
         imgClassName={imgClassName}
       />
       {plusBadge ? (
-        <PlusBadge compact className="absolute -right-1 -top-1 z-10 shadow-[0_4px_12px_rgba(180,83,9,0.22)]" />
+        <PlusBadge avatar className="absolute -bottom-[6%] -end-[6%] z-10 shadow-[0_4px_12px_rgba(180,83,9,0.22)]" />
       ) : null}
     </span>
   );
