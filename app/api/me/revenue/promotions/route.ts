@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { WorkspaceError } from "@/lib/workspaces/errors";
 import { PromotionStatus, WorkspaceType } from "@prisma/client";
 import { getSessionUserId } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
@@ -15,8 +16,18 @@ export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ ok: false, message: "ابتدا وارد حساب شو." }, { status: 401 });
-  const workspaceId = requestedRevenueWorkspaceId(request);
-  return withWorkspaceSchemaFallback("me:revenue-promotions", () => listPromotions(userId, workspaceId), workspaceSchemaPendingResponse);
+  try {
+    const workspaceId = requestedRevenueWorkspaceId(request);
+    return await withWorkspaceSchemaFallback("me:revenue-promotions", () => listPromotions(userId, workspaceId), workspaceSchemaPendingResponse);
+  } catch (error) {
+    if (error instanceof WorkspaceError) {
+      return NextResponse.json(
+        { ok: false, code: error.code, message: error.message },
+        { status: error.httpStatus, headers: { "Cache-Control": "private, no-store" } },
+      );
+    }
+    throw error;
+  }
 }
 
 async function listPromotions(userId: string, requestedWorkspaceId: string | null) {
@@ -61,15 +72,25 @@ export async function POST(request: Request) {
   if (!userId) return NextResponse.json({ ok: false, message: "ابتدا وارد حساب شو." }, { status: 401 });
   const limited = await authenticatedWriteRateLimit("promotion-order", userId, { limit: 20, windowSeconds: 60 * 60 });
   if (limited) return limited;
-  const requestedWorkspaceId = requestedRevenueWorkspaceId(request);
-  const body = await request.json().catch(() => ({})) as { productId?: string; packageKey?: string };
-  const packageKey = String(body.packageKey ?? "").trim().toLowerCase();
-  const productId = String(body.productId ?? "").trim();
-  return withWorkspaceSchemaFallback(
-    "me:revenue-promotions",
-    () => createPromotionOrder({ userId, requestedWorkspaceId, packageKey, productId }),
-    workspaceSchemaPendingResponse,
-  );
+  try {
+    const requestedWorkspaceId = requestedRevenueWorkspaceId(request);
+    const body = await request.json().catch(() => ({})) as { productId?: string; packageKey?: string };
+    const packageKey = String(body.packageKey ?? "").trim().toLowerCase();
+    const productId = String(body.productId ?? "").trim();
+    return await withWorkspaceSchemaFallback(
+      "me:revenue-promotions",
+      () => createPromotionOrder({ userId, requestedWorkspaceId, packageKey, productId }),
+      workspaceSchemaPendingResponse,
+    );
+  } catch (error) {
+    if (error instanceof WorkspaceError) {
+      return NextResponse.json(
+        { ok: false, code: error.code, message: error.message },
+        { status: error.httpStatus, headers: { "Cache-Control": "private, no-store" } },
+      );
+    }
+    throw error;
+  }
 }
 
 async function createPromotionOrder({
