@@ -51,6 +51,14 @@ import { showDashboardToast } from "@/components/dashboard/DashboardToast";
 import { PublisherIdentitySelector, PublisherReviewCard, type PublisherWorkspace } from "@/components/identity/PublisherIdentitySelector";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { requestProductMutation } from "@/lib/products/mutation-client";
+import {
+  isSafeProductExternalUrl,
+  productSubmissionFieldErrors,
+  validateProductSubmission,
+  validateProductSubmissionStep,
+  type ProductSubmissionValidationField,
+  type ProductSubmissionValidationIssue,
+} from "@/lib/products/submission-validation";
 
 type ProductMediaBusy = "" | "icon" | "cover" | "gallery" | "video" | "docs";
 
@@ -454,6 +462,8 @@ function TextInput({
   type = "text",
   dir = "rtl",
   icon,
+  fieldName,
+  error,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -462,6 +472,8 @@ function TextInput({
   type?: string;
   dir?: "rtl" | "ltr";
   icon?: ReactNode;
+  fieldName?: ProductSubmissionValidationField;
+  error?: string;
 }) {
   return (
     <div className="relative">
@@ -469,6 +481,9 @@ function TextInput({
       <input
         type={type}
         value={value}
+        data-product-field={fieldName}
+        aria-invalid={Boolean(error)}
+        aria-describedby={error && fieldName ? `product-error-${fieldName}` : undefined}
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
         maxLength={maxLength}
@@ -478,6 +493,7 @@ function TextInput({
         )}
         dir={dir}
       />
+      {error && fieldName ? <p id={`product-error-${fieldName}`} className="mt-1.5 text-xs font-black text-rose-600">{error}</p> : null}
     </div>
   );
 }
@@ -488,17 +504,24 @@ function TextArea({
   placeholder,
   rows = 4,
   maxLength,
+  fieldName,
+  error,
 }: {
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
   rows?: number;
   maxLength?: number;
+  fieldName?: ProductSubmissionValidationField;
+  error?: string;
 }) {
   return (
     <div className="relative">
       <textarea
         value={value}
+        data-product-field={fieldName}
+        aria-invalid={Boolean(error)}
+        aria-describedby={error && fieldName ? `product-error-${fieldName}` : undefined}
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
         rows={rows}
@@ -511,6 +534,7 @@ function TextArea({
           {value.length}/{maxLength}
         </span>
       ) : null}
+      {error && fieldName ? <p id={`product-error-${fieldName}`} className="mt-1.5 text-xs font-black text-rose-600">{error}</p> : null}
     </div>
   );
 }
@@ -520,11 +544,15 @@ function SelectInput({
   onChange,
   options,
   placeholder,
+  fieldName,
+  error,
 }: {
   value: string;
   onChange: (value: string) => void;
   options: string[];
   placeholder: string;
+  fieldName?: ProductSubmissionValidationField;
+  error?: string;
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -542,6 +570,9 @@ function SelectInput({
     <div ref={ref} className={classNames("relative", open ? "z-[120]" : "z-10")} dir="rtl">
       <button
         type="button"
+        data-product-field={fieldName}
+        aria-invalid={Boolean(error)}
+        aria-describedby={error && fieldName ? `product-error-${fieldName}` : undefined}
         onClick={() => setOpen((current) => !current)}
         className={classNames(
           "flex h-12 w-full items-center justify-between gap-3 rounded-2xl border bg-white px-4 text-right text-sm font-bold outline-none transition",
@@ -554,6 +585,8 @@ function SelectInput({
         <span className="truncate">{value || placeholder}</span>
         <ChevronDown className={classNames("h-4 w-4 shrink-0 text-slate-400 transition", open && "rotate-180 text-violet-600")} />
       </button>
+
+      {error && fieldName ? <p id={`product-error-${fieldName}`} className="mt-1.5 text-xs font-black text-rose-600">{error}</p> : null}
 
       {open ? (
         <div className="absolute right-0 top-[calc(100%+8px)] z-[1000] w-full overflow-hidden rounded-2xl border border-violet-100 bg-white p-1.5 text-right shadow-[0_28px_70px_rgba(76,29,149,0.22)] ring-1 ring-violet-50">
@@ -847,7 +880,7 @@ function WizardActions({
   );
 }
 
-function Step1({ form, setForm }: { form: ProductFormData; setForm: Dispatch<SetStateAction<ProductFormData>> }) {
+function Step1({ form, setForm, errors }: { form: ProductFormData; setForm: Dispatch<SetStateAction<ProductFormData>>; errors: Partial<Record<ProductSubmissionValidationField, string>> }) {
   const [tagInput, setTagInput] = useState("");
 
   function addTag(value = tagInput) {
@@ -871,6 +904,8 @@ function Step1({ form, setForm }: { form: ProductFormData; setForm: Dispatch<Set
               placeholder="نام محصول خود را وارد کنید"
               maxLength={80}
               icon={<Tag className="h-4 w-4" />}
+              fieldName="name"
+              error={errors.name}
             />
           </div>
           <div>
@@ -880,6 +915,8 @@ function Step1({ form, setForm }: { form: ProductFormData; setForm: Dispatch<Set
               onChange={(value) => setForm((current) => ({ ...current, category: value as ProductCategory }))}
               options={CATEGORIES}
               placeholder="انتخاب دسته‌بندی"
+              fieldName="category"
+              error={errors.category}
             />
           </div>
         </div>
@@ -892,6 +929,8 @@ function Step1({ form, setForm }: { form: ProductFormData; setForm: Dispatch<Set
             placeholder="متنی که زیر عنوان محصول نمایش داده می‌شود"
             rows={3}
             maxLength={PRODUCT_TAGLINE_MAX_LENGTH}
+            fieldName="tagline"
+            error={errors.tagline}
           />
         </div>
 
@@ -903,6 +942,8 @@ function Step1({ form, setForm }: { form: ProductFormData; setForm: Dispatch<Set
             placeholder="محصول را معرفی کنید؛ برای چه کسی ساخته شده و چه کمکی می‌کند؟"
             rows={5}
             maxLength={PRODUCT_SHORT_DESCRIPTION_MAX_LENGTH * 6}
+            fieldName="description"
+            error={errors.description}
           />
         </div>
 
@@ -944,17 +985,20 @@ function Step1({ form, setForm }: { form: ProductFormData; setForm: Dispatch<Set
 
         <div className="mt-4">
           <FieldLabel required>وضعیت توسعه</FieldLabel>
-          <StageChoiceGroup
-            value={form.stage}
-            onChange={(value) => setForm((current) => ({ ...current, stage: value }))}
-          />
+          <div data-product-field="stage" tabIndex={-1} aria-invalid={Boolean(errors.stage)}>
+            <StageChoiceGroup
+              value={form.stage}
+              onChange={(value) => setForm((current) => ({ ...current, stage: value }))}
+            />
+            {errors.stage ? <p className="mt-1.5 text-xs font-black text-rose-600">{errors.stage}</p> : null}
+          </div>
         </div>
       </SectionCard>
     </div>
   );
 }
 
-function Step2({ form, setForm }: { form: ProductFormData; setForm: Dispatch<SetStateAction<ProductFormData>> }) {
+function Step2({ form, setForm, errors }: { form: ProductFormData; setForm: Dispatch<SetStateAction<ProductFormData>>; errors: Partial<Record<ProductSubmissionValidationField, string>> }) {
   const [featureInput, setFeatureInput] = useState("");
   const [audienceInput, setAudienceInput] = useState("");
   const [badgeTitleInput, setBadgeTitleInput] = useState("");
@@ -1065,11 +1109,16 @@ function Step2({ form, setForm }: { form: ProductFormData; setForm: Dispatch<Set
       showDashboardToast({ type: "warning", title: "این نشان قبلاً اضافه شده است" });
       return;
     }
+    const link = badgeLinkInput.trim();
+    if (link && !isSafeProductExternalUrl(link)) {
+      showDashboardToast({ type: "error", title: "لینک نشان معتبر نیست", description: "لینک مرجع باید یک آدرس عمومی HTTPS بدون اطلاعات ورود باشد." });
+      return;
+    }
     const nextBadge: ProductBadgeItem = {
       title,
       type,
       description: badgeDescriptionInput.trim(),
-      link: badgeLinkInput.trim(),
+      link,
       imageUrl: activeBadgeImageUrl,
     };
     setForm((current) => {
@@ -1214,6 +1263,8 @@ function Step2({ form, setForm }: { form: ProductFormData; setForm: Dispatch<Set
               placeholder="https://yourwebsite.com"
               dir="ltr"
               icon={<Link2 className="h-4 w-4" />}
+              fieldName="website"
+              error={errors.website}
             />
           </div>
           <div>
@@ -1224,12 +1275,14 @@ function Step2({ form, setForm }: { form: ProductFormData; setForm: Dispatch<Set
               placeholder="https://example.com/product"
               dir="ltr"
               icon={<ExternalLink className="h-4 w-4" />}
+              fieldName="demoUrl"
+              error={errors.demoUrl}
             />
             <p className="mt-2 text-xs font-bold leading-6 text-slate-500">این لینک دکمه اصلی «مشاهده محصول» در صفحه جزئیات محصول می‌شود.</p>
           </div>
           <div>
             <FieldLabel>ایمیل تماس</FieldLabel>
-            <TextInput value={form.email} onChange={(value) => setForm((current) => ({ ...current, email: value }))} placeholder="hello@example.com" dir="ltr" />
+            <TextInput value={form.email} onChange={(value) => setForm((current) => ({ ...current, email: value }))} placeholder="hello@example.com" dir="ltr" fieldName="email" error={errors.email} />
           </div>
           <div>
             <FieldLabel>تلفن تماس</FieldLabel>
@@ -1241,7 +1294,7 @@ function Step2({ form, setForm }: { form: ProductFormData; setForm: Dispatch<Set
           </div>
           <div>
             <FieldLabel>لینک یا آیدی شبکه اجتماعی</FieldLabel>
-            <TextInput value={form.socialUrl} onChange={(value) => setForm((current) => ({ ...current, socialUrl: value, telegram: value }))} placeholder="لینک یا آیدی" dir="ltr" />
+            <TextInput value={form.socialUrl} onChange={(value) => setForm((current) => ({ ...current, socialUrl: value, telegram: value }))} placeholder="لینک یا آیدی" dir="ltr" fieldName="socialUrl" error={errors.socialUrl} />
           </div>
         </div>
       </SectionCard>
@@ -1284,7 +1337,7 @@ function Step2({ form, setForm }: { form: ProductFormData; setForm: Dispatch<Set
                 </div>
               ) : null}
             </div>
-            <TextInput value={badgeLinkInput} onChange={setBadgeLinkInput} placeholder="لینک مدرک یا صفحه مرجع" dir="ltr" icon={<Link2 className="h-4 w-4" />} />
+            <TextInput value={badgeLinkInput} onChange={setBadgeLinkInput} placeholder="لینک مدرک یا صفحه مرجع" dir="ltr" icon={<Link2 className="h-4 w-4" />} fieldName="badges" error={errors.badges} />
             <TextArea value={badgeDescriptionInput} onChange={setBadgeDescriptionInput} rows={2} maxLength={240} placeholder="توضیح کوتاه زیر نشان…" />
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -2034,7 +2087,7 @@ function ReviewRow({ title, summary, icon, onEdit }: { title: string; summary: s
   );
 }
 
-function Step4({ form, setForm, goToStep }: { form: ProductFormData; setForm: Dispatch<SetStateAction<ProductFormData>>; goToStep: (step: number) => void }) {
+function Step4({ form, setForm, goToStep, errors }: { form: ProductFormData; setForm: Dispatch<SetStateAction<ProductFormData>>; goToStep: (step: number) => void; errors: Partial<Record<ProductSubmissionValidationField, string>> }) {
   const readyItems = [
     { label: "اطلاعات پایه تکمیل شده است", done: Boolean(form.name && form.category && form.tagline) },
     { label: "جزئیات محصول بررسی شده است", done: true },
@@ -2208,12 +2261,15 @@ function Step4({ form, setForm, goToStep }: { form: ProductFormData; setForm: Di
           <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 text-right transition hover:border-violet-200 hover:bg-violet-50/40">
             <input
               type="checkbox"
+              data-product-field="acceptedTerms"
+              aria-invalid={Boolean(errors.acceptedTerms)}
               checked={form.acceptedTerms}
               onChange={(event) => setForm((current) => ({ ...current, acceptedTerms: event.target.checked }))}
               className="mt-1 h-5 w-5 rounded border-slate-300 text-violet-600 focus:ring-violet-500"
             />
             <span className="text-xs font-bold leading-7 text-slate-600">اینجانب قوانین و شرایط انتشار را مطالعه کرده‌ام و تأیید می‌کنم که اطلاعات واردشده صحیح و متعلق به من است.</span>
           </label>
+          {errors.acceptedTerms ? <p className="mt-2 text-xs font-black text-rose-600">{errors.acceptedTerms}</p> : null}
           <Link href="/terms" target="_blank" className="mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl border border-violet-200 bg-white text-xs font-black text-violet-700 transition hover:bg-violet-50">
             <ExternalLink className="h-4 w-4" />
             مشاهده قوانین و شرایط
@@ -2254,6 +2310,7 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
   const [mediaBusy, setMediaBusy] = useState<ProductMediaBusy>("");
   const [draftSlug, setDraftSlug] = useState("");
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<ProductSubmissionValidationField, string>>>({});
   const [ownerWorkspaceId, setOwnerWorkspaceId] = useState<string | null>(null);
   const [publisherIdentity, setPublisherIdentity] = useState<PublisherWorkspace | null>(null);
   const sourceNeedSlug = (needSlugProp ?? "").trim();
@@ -2290,14 +2347,48 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
 
   function changeStep(nextStep: number) {
     setStep(Math.max(0, Math.min(nextStep, STEPS.length - 1)));
+    setFieldErrors({});
+    setError("");
     scrollToFormTop();
   }
 
+  function submissionPayloadForValidation(mode: PublishMode = form.publishMode) {
+    return {
+      ...form,
+      publishMode: mode,
+      shortDescription: normalizeText(form.shortDescription || form.tagline),
+      purchaseUrl: "",
+    } as unknown as Record<string, unknown>;
+  }
+
   function canNextStep(currentStep = step) {
-    if (currentStep === 0) return Boolean(normalizeText(form.name) && form.category && normalizeText(form.tagline) && normalizeText(form.description) && form.stage);
-    if (currentStep === 1) return true;
-    if (currentStep === 2) return true;
-    return Boolean(form.acceptedTerms);
+    return validateProductSubmissionStep(
+      submissionPayloadForValidation(),
+      currentStep,
+      { requirePublicationFields: true },
+    ).length === 0;
+  }
+
+  function presentValidationIssues(issues: ProductSubmissionValidationIssue[]) {
+    if (!issues.length) return false;
+    setFieldErrors(productSubmissionFieldErrors(issues));
+    setError(issues[0].message);
+    const field = issues[0].field;
+    window.requestAnimationFrame(() => {
+      const target = document.querySelector<HTMLElement>(`[data-product-field="${field}"]`);
+      target?.focus();
+      target?.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+    return true;
+  }
+
+  function validateStepForNavigation(currentStep = step) {
+    const issues = validateProductSubmissionStep(
+      submissionPayloadForValidation(),
+      currentStep,
+      { requirePublicationFields: true },
+    );
+    return !presentValidationIssues(issues);
   }
 
   function markStepComplete(stepIndex: number) {
@@ -2305,8 +2396,7 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
   }
 
   function isStepComplete(stepIndex: number) {
-    if (stepIndex === 0) return completedSteps[0] && canNextStep(0);
-    if (stepIndex === 1 || stepIndex === 2) return completedSteps[stepIndex];
+    if (stepIndex >= 0 && stepIndex <= 2) return completedSteps[stepIndex] && canNextStep(stepIndex);
     return false;
   }
 
@@ -2332,10 +2422,7 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
       return;
     }
     if (targetStep === step + 1) {
-      if (!canNextStep(step)) {
-        setError("برای رفتن به مرحله بعد، اطلاعات ضروری همین مرحله را کامل کن.");
-        return;
-      }
+      if (!validateStepForNavigation(step)) return;
       markStepComplete(step);
       changeStep(targetStep);
       return;
@@ -2434,7 +2521,7 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
   }
 
   function handleNext() {
-    if (!canNextStep()) return;
+    if (!validateStepForNavigation(step)) return;
     markStepComplete(step);
     changeStep(step + 1);
   }
@@ -2448,13 +2535,16 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
       setError("تا پایان آپلود فایل‌ها صبر کن.");
       return;
     }
+
+    const publicationIssues = validateProductSubmission(
+      submissionPayloadForValidation(form.publishMode),
+      { requirePublicationFields: form.publishMode !== "draft" },
+    );
+    if (form.publishMode !== "draft" && presentValidationIssues(publicationIssues)) return;
+
     if (isEditMode) {
       if (!productSlug) {
         setError("شناسه محصول برای ویرایش پیدا نشد.");
-        return;
-      }
-      if (!canNextStep(0) || !canNextStep(3)) {
-        setError("اطلاعات ضروری محصول کامل نیست.");
         return;
       }
       setLoading(true);
@@ -2463,7 +2553,6 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
         const payload = buildSubmissionPayload(form.publishMode) as Record<string, unknown>;
         delete payload.draftSlug;
         delete payload.ownerWorkspaceId;
-        delete payload.publishMode;
         const data = await requestProductMutation(`/api/products/${encodeURIComponent(productSlug)}`, "PATCH", payload);
         showDashboardToast({
           type: "success",
@@ -2489,10 +2578,6 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
       return;
     }
 
-    if (!canNextStep(0) || !canNextStep(3)) {
-      setError("اطلاعات ضروری محصول کامل نیست.");
-      return;
-    }
     setLoading(true);
     setError("");
     try {
@@ -2613,13 +2698,13 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
         </div>
 
         <div className="rounded-[2rem] border border-slate-200 bg-white/80 p-3 shadow-[0_24px_80px_rgba(15,23,42,0.06)] sm:p-5">
-          {step === 0 ? <Step1 form={form} setForm={setForm} /> : null}
-          {step === 1 ? <Step2 form={form} setForm={setForm} /> : null}
+          {step === 0 ? <Step1 form={form} setForm={setForm} errors={fieldErrors} /> : null}
+          {step === 1 ? <Step2 form={form} setForm={setForm} errors={fieldErrors} /> : null}
           {step === 2 ? <Step3 form={form} setForm={setForm} busy={mediaBusy} setBusy={setMediaBusy} /> : null}
           {step === 3 ? (
             <div className="space-y-4">
               {!isEditMode ? <PublisherReviewCard identity={publisherIdentity} contentLabel="محصول" /> : null}
-              <Step4 form={form} setForm={setForm} goToStep={changeStep} />
+              <Step4 form={form} setForm={setForm} goToStep={changeStep} errors={fieldErrors} />
             </div>
           ) : null}
 
