@@ -3,6 +3,7 @@ import { WorkspaceType } from "@prisma/client";
 import { getSessionUserId } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
 import { getWorkspaceMembership } from "@/lib/workspaces/service";
+import { canManageWorkspaceContent } from "@/lib/workspaces/types";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +24,12 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const membership = await getWorkspaceMembership(userId, id);
   if (!membership || membership.status !== "active" || membership.workspace.status !== "active") {
     return response({ message: "دسترسی به این هویت را نداری." }, 403);
+  }
+  if (!canManageWorkspaceContent(membership.role)) {
+    return response(
+      { message: "سطح دسترسی تو اجازه مشاهده محتوای خصوصی این هویت را نمی‌دهد." },
+      403,
+    );
   }
 
   const legacyOwnerId =
