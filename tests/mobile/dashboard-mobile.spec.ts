@@ -10,7 +10,7 @@ const viewports = [
 for (const viewport of viewports) {
   test(`dashboard phase 7 stays usable at ${viewport.width}px`, async ({ page }) => {
     await page.setViewportSize(viewport);
-    await page.goto("/__e2e/dashboard-mobile?workspace=workspace-fixture");
+    await page.goto("/e2e-fixtures/dashboard-mobile?workspace=workspace-fixture");
 
     const fixture = page.getByTestId("mobile-dashboard-fixture");
     await expect(fixture).toBeVisible();
@@ -71,7 +71,7 @@ for (const viewport of viewports) {
 
 test("dashboard phase 7 survives a 200 percent zoom equivalent without horizontal overflow", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/__e2e/dashboard-mobile?workspace=workspace-fixture");
+  await page.goto("/e2e-fixtures/dashboard-mobile?workspace=workspace-fixture");
   await page.evaluate(() => {
     document.documentElement.style.zoom = "2";
   });
