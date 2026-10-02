@@ -37,7 +37,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     const result = await renameWorkspaceSlug({ actorUserId: userId, workspaceId: id, slug });
     return json({ ok: true, ...result, publicHref: `/makers/${encodeURIComponent(result.slug)}` });
   } catch (error) {
-    if (error instanceof WorkspaceError) return json({ message: error.message, code: error.code }, error.status);
+    if (error instanceof WorkspaceError) return json({ message: error.message, code: error.code }, error.httpStatus);
     if (isDatabaseSchemaDriftError(error)) {
       return json({ message: "تغییر آدرس عمومی تا پایان به‌روزرسانی دیتابیس موقتاً در دسترس نیست.", code: "WORKSPACE_SCHEMA_PENDING" }, 503);
     }
