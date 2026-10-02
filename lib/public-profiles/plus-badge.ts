@@ -48,3 +48,47 @@ export async function resolveWorkspacePlusBadge(workspaceId: string, now = new D
   const badges = await resolveWorkspacePlusBadges([workspaceId], now);
   return badges.get(workspaceId) === true;
 }
+
+/**
+ * Resolve the Plus state of people from their personal workspace only.
+ * Organization/team subscriptions must never leak onto an individual's avatar.
+ */
+export async function resolvePersonalUserPlusBadges(
+  userIds: readonly string[],
+  now = new Date(),
+): Promise<Map<string, boolean>> {
+  const ids = [...new Set(userIds.filter((id) => typeof id === "string" && id.length > 0))];
+  const result = new Map<string, boolean>(ids.map((id) => [id, false]));
+  if (!ids.length) return result;
+
+  try {
+    const memberships = await prisma.workspaceMember.findMany({
+      where: {
+        userId: { in: ids },
+        status: "active",
+        workspace: { type: "personal", status: "active" },
+      },
+      select: { userId: true, workspaceId: true },
+    });
+    if (!memberships.length) return result;
+
+    const workspaceBadges = await resolveWorkspacePlusBadges(
+      memberships.map((membership) => membership.workspaceId),
+      now,
+    );
+    for (const membership of memberships) {
+      if (workspaceBadges.get(membership.workspaceId) === true) {
+        result.set(membership.userId, true);
+      }
+    }
+  } catch (error) {
+    console.error("[public-plus-badge] personal resolver failed closed", error);
+  }
+
+  return result;
+}
+
+export async function resolvePersonalUserPlusBadge(userId: string, now = new Date()) {
+  const badges = await resolvePersonalUserPlusBadges([userId], now);
+  return badges.get(userId) === true;
+}

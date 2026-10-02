@@ -36,7 +36,7 @@ import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { discussionAnchorId } from "@/lib/discussion-deep-link";
 import { fetchDashboardJson } from "@/lib/dashboard/client-request";
 import { emojiFor } from "@/lib/emoji-icon";
-import { UserAvatar } from "@/components/UserAvatar";
+import { IdentityAvatar } from "@/components/identity/IdentityAvatar";
 import WorkspaceSwitcher from "@/components/workspaces/WorkspaceSwitcher";
 import { CONTENT_CATEGORIES, NEED_TAG_LIMIT, NEED_TAG_SUGGESTIONS, NEED_URGENCY_OPTIONS, normalizeNeedTags, normalizeNeedUrgency } from "@/lib/content-taxonomy";
 import {
@@ -8257,10 +8257,12 @@ function DashboardTopbar({
                   <p className="max-w-[128px] truncate text-sm font-extrabold text-slate-800 lg:max-w-none">سلام، {userName}</p>
                   <p className="text-xs font-medium text-slate-500">کاربر فعال</p>
                 </div>
-                <UserAvatar
+                <IdentityAvatar
                   avatar={user?.avatar}
                   name={userName}
-                  className="h-9 w-9 rounded-2xl text-xs shadow-[0_10px_25px_rgba(124,58,237,0.18)] sm:h-10 sm:w-10 sm:text-sm"
+                  plusBadge={user?.plusBadge === true}
+                  className="h-9 w-9 sm:h-10 sm:w-10"
+                  avatarClassName="rounded-2xl text-xs shadow-[0_10px_25px_rgba(124,58,237,0.18)] sm:text-sm"
                 />
               </button>
 
