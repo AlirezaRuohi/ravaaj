@@ -258,3 +258,140 @@ test("financial campaigns and unauthorized target identities fail closed", { ski
     sourceId,
   );
 });
+
+
+test("independent personal identity survives account sync", { skip: !enabled }, async () => {
+  const policyUserId = `phase3-policy-user-${suffix}`;
+  let personalWorkspaceId: string | null = null;
+
+  await prisma.user.create({
+    data: {
+      id: policyUserId,
+      name: "Account name before",
+      avatar: "ravag",
+      status: "active",
+    },
+  });
+
+  try {
+    const {
+      ensurePersonalWorkspaceForUser,
+      syncPersonalWorkspaceProfile,
+    } = await import("@/lib/workspaces/service");
+
+    const personal = await ensurePersonalWorkspaceForUser(policyUserId);
+    personalWorkspaceId = personal.id;
+
+    await prisma.userPublicProfile.create({
+      data: {
+        userId: policyUserId,
+        displayName: "Independent public name",
+        avatarRef: "idea",
+        followAccountIdentity: false,
+        visibility: "private",
+      },
+    });
+    await prisma.workspace.update({
+      where: { id: personal.id },
+      data: {
+        displayName: "Independent public name",
+        avatar: "idea",
+        bio: "Independent public bio",
+      },
+    });
+    await prisma.user.update({
+      where: { id: policyUserId },
+      data: {
+        name: "Account name after",
+        avatar: "startup",
+        bio: "Private account bio changed",
+      },
+    });
+
+    await syncPersonalWorkspaceProfile(policyUserId);
+
+    const persisted = await prisma.workspace.findUnique({
+      where: { id: personal.id },
+      select: { displayName: true, avatar: true, bio: true, slug: true },
+    });
+    assert.equal(persisted?.displayName, "Independent public name");
+    assert.equal(persisted?.avatar, "idea");
+    assert.equal(persisted?.bio, "Independent public bio");
+    assert.equal(persisted?.slug, personal.slug);
+  } finally {
+    await prisma.userPublicProfile.deleteMany({ where: { userId: policyUserId } });
+    if (personalWorkspaceId) {
+      await prisma.workspace.deleteMany({ where: { id: personalWorkspaceId } });
+    }
+    await prisma.user.deleteMany({ where: { id: policyUserId } });
+  }
+});
+
+test("explicit unauthorized publisher selection fails closed without personal fallback", { skip: !enabled }, async () => {
+  const { resolveContentWorkspaceForUser } = await import("@/lib/workspaces/service");
+
+  await assert.rejects(
+    () => resolveContentWorkspaceForUser(ownerId, forbiddenId),
+    (error: unknown) => Boolean(
+      error &&
+      typeof error === "object" &&
+      "code" in error &&
+      error.code === "WORKSPACE_CONTENT_FORBIDDEN",
+    ),
+  );
+});
+
+test("a newly created independent identity does not inherit Plus or gift access", { skip: !enabled }, async () => {
+  const { BillingCycle, SubscriptionStatus } = await import("@prisma/client");
+  const { createOrganizationWorkspace } = await import("@/lib/workspaces/service");
+  const planKey = `phase3-plan-${suffix}`;
+  let newWorkspaceId: string | null = null;
+
+  const plan = await prisma.plan.create({
+    data: {
+      key: planKey,
+      name: "Phase 3 Plus fixture",
+      monthlyPrice: 1000,
+      yearlyPrice: 0,
+      currency: "IRT",
+      active: true,
+      entitlements: {},
+    },
+  });
+  const now = new Date();
+  const later = new Date(now.getTime() + 86_400_000);
+  const sourceSubscription = await prisma.subscription.create({
+    data: {
+      workspaceId: sourceId,
+      planId: plan.id,
+      status: SubscriptionStatus.active,
+      billingCycle: BillingCycle.monthly,
+      currentPeriodStart: now,
+      currentPeriodEnd: later,
+      accessSource: "phase3_test",
+    },
+  });
+
+  try {
+    const created = await createOrganizationWorkspace({
+      userId: ownerId,
+      displayName: "Phase 3 independent brand",
+      slug: `phase3-independent-${suffix}`,
+      organizationType: "brand",
+    });
+    newWorkspaceId = created.id;
+
+    assert.equal(
+      await prisma.subscription.count({ where: { workspaceId: sourceId, id: sourceSubscription.id } }),
+      1,
+    );
+    assert.equal(await prisma.subscription.count({ where: { workspaceId: created.id } }), 0);
+    assert.equal(await prisma.plusGiftGrant.count({ where: { workspaceId: created.id } }), 0);
+  } finally {
+    if (newWorkspaceId) {
+      await prisma.workspace.deleteMany({ where: { id: newWorkspaceId } });
+    }
+    await prisma.subscription.deleteMany({ where: { id: sourceSubscription.id } });
+    await prisma.plan.deleteMany({ where: { id: plan.id } });
+  }
+});
