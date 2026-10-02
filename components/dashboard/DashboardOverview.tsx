@@ -285,24 +285,24 @@ export function DashboardOverview() {
     : [];
 
   return (
-    <div className="dashboard-panel-enter space-y-5">
-      <section className="dashboard-card overflow-hidden p-5 sm:p-6">
-        <div className="flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between">
+    <div className="dashboard-panel-enter space-y-4">
+      <section className="dashboard-card overflow-hidden p-4 sm:p-5">
+        <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
           <div className="flex min-w-0 items-center gap-4">
             <IdentityAvatar
               avatar={data.workspace.image}
               name={data.workspace.displayName}
               plusBadge={data.workspace.plusBadge}
-              className="h-14 w-14 shrink-0"
+              className="h-12 w-12 shrink-0 sm:h-[52px] sm:w-[52px]"
               avatarClassName="rounded-2xl"
             />
             <div className="min-w-0">
               <p className="text-xs font-black text-violet-700">نمای کلی</p>
-              <h1 className="mt-1 truncate text-2xl font-black text-slate-950 sm:text-3xl">
+              <h1 className="mt-1 truncate text-xl font-black text-slate-950 sm:text-2xl">
                 {data.workspace.displayName}
               </h1>
               <p className="mt-1 text-xs font-bold text-slate-400">
-                {data.workspace.type === "personal" ? "هویت شخصی" : "هویت مستقل"} · {data.workspace.role}
+                {data.workspace.type === "personal" ? "هویت شخصی" : "هویت مستقل"}
               </p>
             </div>
           </div>
@@ -346,7 +346,7 @@ export function DashboardOverview() {
         </div>
       </section>
 
-      <section className="dashboard-card p-4 sm:p-5">
+      <section className="dashboard-card p-3.5 sm:p-4">
         {data.plan.ok ? (
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3">
@@ -404,7 +404,7 @@ export function DashboardOverview() {
           </div>
         </section>
       ) : content ? (
-        <section className="grid gap-3 md:grid-cols-3">
+        <section className="grid gap-2.5 md:grid-cols-3">
           {metrics.map((metric) => {
             const Icon = metric.icon;
             return (
@@ -412,15 +412,15 @@ export function DashboardOverview() {
                 key={metric.label}
                 href={metric.href}
                 onClick={(event) => navigateDashboard(metric.href, event)}
-                className="group rounded-[1.6rem] border border-violet-100 bg-white p-5 text-right no-underline shadow-[0_12px_34px_rgba(76,29,149,.045)] transition hover:-translate-y-0.5 hover:border-violet-200"
+                className="group rounded-[1.35rem] bg-white p-4 text-right no-underline shadow-[0_8px_24px_rgba(15,23,42,.045)] ring-1 ring-slate-100/90 transition hover:ring-violet-100 hover:shadow-[0_12px_28px_rgba(76,29,149,.06)]"
               >
                 <div className="flex items-center justify-between gap-3">
-                  <span className="grid h-11 w-11 place-items-center rounded-2xl bg-violet-50 text-violet-700">
+                  <span className="grid h-10 w-10 place-items-center rounded-[14px] bg-violet-50 text-violet-700">
                     <Icon className="h-5 w-5" />
                   </span>
-                  <strong className="text-3xl font-black text-slate-950">{fa(metric.value)}</strong>
+                  <strong className="text-2xl font-black text-slate-950">{fa(metric.value)}</strong>
                 </div>
-                <p className="mt-4 text-sm font-black text-slate-800">{metric.label}</p>
+                <p className="mt-3 text-sm font-black text-slate-800">{metric.label}</p>
                 <p className="mt-1 text-[11px] font-bold text-slate-400">{metric.detail}</p>
               </a>
             );
@@ -440,8 +440,8 @@ export function DashboardOverview() {
         </section>
       )}
 
-      <section className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="space-y-5">
+      <section className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_328px]">
+        <div className="space-y-4">
           {content ? (
             <>
               <section className="dashboard-card p-4 sm:p-5">
@@ -621,7 +621,7 @@ export function DashboardOverview() {
           ) : null}
         </div>
 
-        <aside className="space-y-5">
+        <aside className="space-y-4">
           <section className="dashboard-card p-4 sm:p-5">
             <div className="flex items-center gap-2">
               <Settings2 className="h-5 w-5 text-violet-600" />
