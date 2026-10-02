@@ -8,6 +8,7 @@ import {
 } from "@/lib/search/category-taxonomy";
 import { resolvePublisherIdentities, toPublicPublisherSummary } from "@/lib/public-profiles/publisher-identity";
 import type { PublicPublisherSummary } from "@/lib/public-profiles/publisher-types";
+import { normalizeProductLifecycleStage, productSearchStatusGroup } from "@/lib/products/presentation";
 
 const PUBLIC_REVIEW_STATUSES: ReviewStatus[] = [ReviewStatus.approved, ReviewStatus.published];
 const PUBLIC_STATUS_TEXT = Prisma.sql`('approved', 'published')`;
@@ -642,9 +643,9 @@ async function hydrateCandidates(candidates: CandidateRow[]): Promise<Searchable
     const iranian = isIranianMetadata(meta);
     const free = p.priceType === "free" || p.priceAmount === 0;
     const trial = asBoolean(meta.hasTrial);
-    const stageText = asString(p.stage ?? meta.stage).toLowerCase();
-    const testable = /test|demo|prototype|تست|دمو|نمونه/.test(stageText);
-    const accessType: SearchableItem["accessType"] = free ? "free" : trial ? "trial" : p.demoUrl ? "demo" : iranian ? "iranian" : undefined;
+    const lifecycleStage = normalizeProductLifecycleStage(p.stage ?? meta.stage);
+    const hasDemo = Boolean(p.demoUrl);
+    const accessType: SearchableItem["accessType"] = free ? "free" : trial ? "trial" : hasDemo ? "demo" : iranian ? "iranian" : undefined;
     const imageUrl = firstMediaUrl(p.coverImage) ?? firstMediaUrl(p.gallery) ?? firstMediaUrl(meta.coverImage ?? meta.cover ?? meta.image);
     itemMap.set(`products:${p.id}`, {
       id: p.slug,
@@ -669,7 +670,8 @@ async function hydrateCandidates(candidates: CandidateRow[]): Promise<Searchable
       isFree: free,
       hasTrial: trial,
       publisher: publishers.get(`products:${p.id}`) ?? null,
-      statusGroup: testable ? "testable" : "ready",
+      stage: lifecycleStage,
+      statusGroup: productSearchStatusGroup(lifecycleStage, hasDemo),
       accessType,
       reception: normalizeReception(p.createdAt, popularity),
       visual: { from: "from-violet-700", to: "to-purple-500", icon: mapVisual(p.kind ?? p.category, "check") },

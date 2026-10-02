@@ -26,6 +26,8 @@ import {
 } from "@/lib/public-profiles/publisher-identity";
 import type { PublicPublisherSummary } from "@/lib/public-profiles/publisher-types";
 import { isQuotaIncreaseBlocked } from "@/lib/revenue/quotas";
+import { normalizeProductLifecycleStage } from "@/lib/products/presentation";
+import { PRODUCT_PUBLICATION_TERMS_VERSION } from "@/lib/products/submission-policy";
 import {
   appendProductMutationEvent,
   findProductMutationReceipt,
@@ -165,8 +167,10 @@ export function normalizeProductBadges(value: unknown, productTags: unknown = []
       if (!title) return null;
 
       const description = textValue(record.description ?? record.desc);
-      const imageUrl = textValue(record.imageUrl ?? record.image ?? record.src ?? record.url);
-      const link = textValue(record.link ?? record.href);
+      const rawImageUrl = textValue(record.imageUrl ?? record.image ?? record.src ?? record.url);
+      const rawLink = textValue(record.link ?? record.href);
+      const imageUrl = rawImageUrl && isTrustedPersistedMediaUrl(rawImageUrl) ? rawImageUrl : "";
+      const link = rawLink && isDeploySafeMediaUrl(rawLink) ? rawLink : "";
       const type = textValue(record.type);
 
       // ریشهٔ باگ: در نسخه‌های قبلی، تگ‌های محصول داخل metadata.badges ذخیره شده‌اند
@@ -890,23 +894,11 @@ export type ProductSubmission = {
   publishMode?: string;
   scheduledAt?: string;
   needSlug?: string;
+  acceptedTerms?: boolean;
 };
 
 function normalizeProductDetailStatus(value: unknown): ProductDetail["status"] {
-  const raw = typeof value === "string" ? value.trim() : "";
-  const s = raw.toLowerCase();
-  if (["active", "beta", "building", "ready", "preorder", "out-of-stock", "prototype", "stopped"].includes(s)) {
-    return s as ProductDetail["status"];
-  }
-  if (["published", "approved", "فعال", "منتشر شده", "تأییدشده", "تاییدشده", "آماده استفاده"].includes(s)) return "active";
-  if (s.includes("beta") || raw.includes("بتا") || raw.includes("آزمایشی")) return "beta";
-  if (s.includes("prototype") || raw.includes("نمونه") || raw.includes("ایده")) return "prototype";
-  if (s.includes("preorder") || raw.includes("پیش‌فروش") || raw.includes("پیش فروش")) return "preorder";
-  if (s.includes("out-of-stock") || raw.includes("ناموجود")) return "out-of-stock";
-  if (s.includes("stopped") || raw.includes("متوقف") || raw.includes("paused")) return "stopped";
-  if (s.includes("ready") || raw.includes("آماده عرضه") || raw.includes("آماده انتشار") || raw.includes("آماده معرفی")) return "ready";
-  if (s.includes("building") || s.includes("pending_review") || s.includes("needs_edit") || s.includes("draft") || raw.includes("ساخت") || raw.includes("بررسی") || raw.includes("اصلاح")) return "building";
-  return "active";
+  return normalizeProductLifecycleStage(value);
 }
 
 // نگاشتِ وضعیتِ DB به برچسبِ فارسی برای «اطلاعات محصول».
@@ -1154,6 +1146,9 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
         publishMode: input.publishMode || "review",
         scheduledAt: input.scheduledAt || "",
         needSlug: needSlug || "",
+        publicationConsent: input.acceptedTerms === true
+          ? { version: PRODUCT_PUBLICATION_TERMS_VERSION, acceptedAt: new Date().toISOString() }
+          : null,
         _userCreated: true, // تا «اطلاعات محصول» در صفحهٔ جزئیات زنده ساخته شود
       } as Prisma.InputJsonValue,
     },
@@ -1164,7 +1159,7 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
 export async function dbUpdateProduct(
   slug: string,
   userId: string,
-  fields: { name?: string; tagline?: string; shortDescription?: string; description?: string; category?: string; stage?: string; tags?: unknown; iconUrl?: string; iconImageUrl?: string; iconImageName?: string; coverUrl?: string; coverImageUrl?: string; coverImageName?: string; videoUrl?: string; videoFileUrl?: string; gallery?: unknown; galleryUrls?: unknown; galleryNames?: unknown; documents?: unknown; features?: unknown; suitableFor?: unknown; problem?: string; solution?: string; competitiveAdvantage?: string; businessModel?: string; targetMarkets?: string; faq?: unknown; relatedLinks?: string; notes?: string; allowVotes?: boolean; allowDiscussions?: boolean; allowSupport?: boolean; publishMode?: string; scheduledAt?: string; price?: string; priceLabel?: string; priceNote?: string; badges?: unknown; relatedProducts?: unknown; updates?: unknown; website?: string; demoUrl?: string; email?: string; telegram?: string; socialNetwork?: string; socialUrl?: string; phone?: string; purchaseUrl?: string; contactMethods?: unknown; platform?: string; language?: string; accessModel?: string; launchAt?: string; needSlug?: string },
+  fields: { name?: string; tagline?: string; shortDescription?: string; description?: string; category?: string; stage?: string; tags?: unknown; iconUrl?: string; iconImageUrl?: string; iconImageName?: string; coverUrl?: string; coverImageUrl?: string; coverImageName?: string; videoUrl?: string; videoFileUrl?: string; gallery?: unknown; galleryUrls?: unknown; galleryNames?: unknown; documents?: unknown; features?: unknown; suitableFor?: unknown; problem?: string; solution?: string; competitiveAdvantage?: string; businessModel?: string; targetMarkets?: string; faq?: unknown; relatedLinks?: string; notes?: string; allowVotes?: boolean; allowDiscussions?: boolean; allowSupport?: boolean; publishMode?: string; scheduledAt?: string; price?: string; priceLabel?: string; priceNote?: string; badges?: unknown; relatedProducts?: unknown; updates?: unknown; website?: string; demoUrl?: string; email?: string; telegram?: string; socialNetwork?: string; socialUrl?: string; phone?: string; purchaseUrl?: string; contactMethods?: unknown; platform?: string; language?: string; accessModel?: string; launchAt?: string; needSlug?: string; acceptedTerms?: boolean },
   options?: { bypassReview?: boolean },
 ) {
   const p = await prisma.product.findUnique({ where: { slug }, select: { id: true, creatorId: true, ownerWorkspaceId: true, status: true, metadata: true, coverImage: true, gallery: true, title: true, tags: true, contact: true, website: true, demoUrl: true } });
@@ -1188,7 +1183,12 @@ export async function dbUpdateProduct(
   if (typeof fields.publishMode === "string") {
     meta.publishMode = fields.publishMode;
     if (fields.publishMode === "draft") data.status = ReviewStatus.draft;
-    if (fields.publishMode === "review" || fields.publishMode === "scheduled") data.status = ReviewStatus.pending_review;
+    if (fields.publishMode === "review" || fields.publishMode === "scheduled") {
+      data.status = ReviewStatus.pending_review;
+      if (fields.acceptedTerms === true) {
+        meta.publicationConsent = { version: PRODUCT_PUBLICATION_TERMS_VERSION, acceptedAt: new Date().toISOString() };
+      }
+    }
   }
   if (p.status === ReviewStatus.needs_edit && typeof fields.publishMode !== "string") {
     data.status = ReviewStatus.pending_review;

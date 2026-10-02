@@ -34,19 +34,30 @@ import { useProductCardAnalytics } from "@/lib/hooks/useProductCardAnalytics";
 import { ResilientImage } from "@/components/media/ResilientImage";
 import { MakerIdentity } from "@/components/identity/MakerIdentity";
 import type { PublicPublisherSummary } from "@/lib/public-profiles/publisher-types";
+import {
+  normalizeProductDiscoveryKind,
+  normalizeProductLifecycleStage,
+  productDiscoveryKindLabelFa,
+  productLifecycleStageLabelFa,
+} from "@/lib/products/presentation";
 
 type ProductType =
   | "همه"
   | "وب‌سایت"
   | "اپلیکیشن"
   | "ابزار دیجیتال"
-  | "محصول فیزیکی";
+  | "محصول فیزیکی"
+  | "نامشخص";
 type ProductStatus =
   | "فعال"
   | "آماده استفاده"
   | "آماده فروش"
   | "بتا"
-  | "در حال ساخت";
+  | "در حال ساخت"
+  | "نمونه اولیه"
+  | "ناموجود"
+  | "متوقف"
+  | "نامشخص";
 type SortKey = "hot" | "newest" | "support";
 
 type Product = {
@@ -101,20 +112,8 @@ export type ApiProduct = {
   publisher: PublicPublisherSummary;
 };
 
-const KIND_TO_TYPE: Record<string, Exclude<ProductType, "همه">> = {
-  website: "وب‌سایت", web: "وب‌سایت", saas: "وب‌سایت",
-  mobile: "اپلیکیشن", app: "اپلیکیشن", application: "اپلیکیشن",
-  tool: "ابزار دیجیتال", digital: "ابزار دیجیتال",
-  physical: "محصول فیزیکی", hardware: "محصول فیزیکی",
-};
-
 function mapApiStatus(stage: string): ProductStatus {
-  const s = (stage || "").toLowerCase();
-  if (s.includes("ساخت") || s.includes("build")) return "در حال ساخت";
-  if (s.includes("فروش") || s.includes("sale")) return "آماده فروش";
-  if (s.includes("بتا") || s.includes("beta")) return "بتا";
-  if (s.includes("استفاده") || s.includes("ready")) return "آماده استفاده";
-  return "فعال";
+  return productLifecycleStageLabelFa(normalizeProductLifecycleStage(stage));
 }
 
 function apiToProduct(p: ApiProduct, i: number): Product {
@@ -124,7 +123,7 @@ function apiToProduct(p: ApiProduct, i: number): Product {
     name: p.name,
     subtitle: p.tagline || p.category || "محصول رواج",
     description: p.description || p.tagline || "",
-    type: KIND_TO_TYPE[(p.kind || "").toLowerCase()] ?? "وب‌سایت",
+    type: productDiscoveryKindLabelFa(normalizeProductDiscoveryKind(p.kind)),
     status: mapApiStatus(p.status),
     category: p.category || "رواج",
     image: p.cover || "",
@@ -1734,7 +1733,7 @@ const ProductCard = memo(function ProductCard({
   const interaction = useEntityInteraction("product", product.slug);
   const isSupported = interaction.state.support;
   const isSaved = interaction.state.save;
-  const supportCount = product.supportCount + (interaction.counts.support || (isSupported ? 1 : 0));
+  const supportCount = interaction.countsReady ? interaction.counts.support : product.supportCount;
 
   // logged-out → ذخیره انتخاب و هدایت به ورود (بعد از ورود همان اعمال می‌شود)
   const act = async (type: "support" | "save") => {

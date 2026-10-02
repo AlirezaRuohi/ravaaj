@@ -199,6 +199,7 @@ export const statusLabel: Record<ProductStatus, string> = {
   "out-of-stock": "ناموجود",
   prototype: "نمونه اولیه",
   stopped: "متوقف شده",
+  unknown: "نامشخص",
 };
 
 
@@ -729,6 +730,11 @@ function StatusPill({ status, compact = false }: { status: ProductStatus; compac
       icon: "bg-[linear-gradient(180deg,#fb7185,#e11d48)] shadow-[0_6px_14px_rgba(225,29,72,0.20)]",
       shimmer: "via-rose-300/20",
     },
+    unknown: {
+      root: "border-slate-200/80 bg-white text-slate-600 shadow-[0_8px_22px_rgba(15,23,42,0.05)]",
+      icon: "bg-[linear-gradient(180deg,#94a3b8,#64748b)] shadow-[0_6px_14px_rgba(100,116,139,0.18)]",
+      shimmer: "via-slate-300/20",
+    },
   } as const;
 
   const current = tone[status] ?? tone.ready;
@@ -789,6 +795,7 @@ function ProductInfoRow({ item, product }: { item: ProductDetail["productInfo"][
             product.status === "out-of-stock" && "text-slate-500",
             product.status === "prototype" && "text-orange-600",
             product.status === "stopped" && "text-rose-600",
+            product.status === "unknown" && "text-slate-500",
           )}
         >
           <CheckCircle2 className="h-4 w-4" />

@@ -59,4 +59,5 @@ export const productSubmissionSchema = z.object({
   scheduledAt: text,
   needSlug: text,
   ownerWorkspaceId: text,
+  acceptedTerms: z.boolean(),
 }).partial();

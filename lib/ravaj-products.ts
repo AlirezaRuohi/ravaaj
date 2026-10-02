@@ -2,7 +2,7 @@ import { ravajSearchItems } from "@/data/ravaj-search-data";
 import { normalizeRavajBadge, normalizeRavajBadges } from "@/lib/ravaj-badges";
 
 export type ProductKind = "website" | "app" | "physical" | "saas" | "ai" | "plugin" | "api" | "mvp" | "digital";
-export type ProductStatus = "active" | "beta" | "building" | "ready" | "preorder" | "out-of-stock" | "prototype" | "stopped";
+export type ProductStatus = "active" | "beta" | "building" | "ready" | "preorder" | "out-of-stock" | "prototype" | "stopped" | "unknown";
 
 export type ProductImage = {
   src: string;

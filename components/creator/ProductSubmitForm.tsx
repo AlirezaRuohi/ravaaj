@@ -205,7 +205,7 @@ const INITIAL_FORM: ProductFormData = {
   allowSupport: false,
   publishMode: "review",
   scheduledAt: "",
-  acceptedTerms: true,
+  acceptedTerms: false,
 };
 
 const CATEGORIES: ProductCategory[] = [

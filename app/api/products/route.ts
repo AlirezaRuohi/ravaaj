@@ -8,6 +8,7 @@ import { resolveContentWorkspaceForUser } from "@/lib/workspaces/service";
 import { productMutationFailure } from "@/lib/products/mutation-errors";
 import { productSubmissionSchema } from "@/lib/products/submission-schema";
 import { resolvePublisherIdentity } from "@/lib/public-profiles/publisher-identity";
+import { isProductSubmissionCategory, isProductSubmissionStage } from "@/lib/products/submission-policy";
 
 export const dynamic = "force-dynamic";
 
@@ -109,6 +110,15 @@ async function createProduct(request: Request) {
   const missingFields = requiredFields.filter((field) => !body[field]?.trim());
   if (!isDraft && missingFields.length) {
     return NextResponse.json({ message: "این بخش‌ها را کامل کن: " + missingFields.map((field) => textFields[field]).join("، ") + ".", fields: missingFields }, { status: 400 });
+  }
+  if (!isDraft && !isProductSubmissionCategory(body.category)) {
+    return NextResponse.json({ message: "دسته‌بندی محصول معتبر نیست.", fields: ["category"] }, { status: 400 });
+  }
+  if (!isDraft && !isProductSubmissionStage(body.stage)) {
+    return NextResponse.json({ message: "مرحله محصول معتبر نیست.", fields: ["stage"] }, { status: 400 });
+  }
+  if (!isDraft && body.acceptedTerms !== true) {
+    return NextResponse.json({ message: "برای ارسال محصول باید قوانین و شرایط انتشار را تأیید کنی.", fields: ["acceptedTerms"] }, { status: 400 });
   }
 
   const submission = {
