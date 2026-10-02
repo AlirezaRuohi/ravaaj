@@ -1,10 +1,12 @@
 import { Prisma, ReviewStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { acquireTransactionAdvisoryLock } from "@/lib/db/advisory-lock";
-import { getActiveWorkspaceForUser } from "@/lib/workspaces/context";
-import { userCanManageOwnedEntity } from "@/lib/workspaces/service";
+import { ensurePersonalWorkspaceForUser, getWorkspaceMembership } from "@/lib/workspaces/service";
+import { canManageWorkspaceContent } from "@/lib/workspaces/types";
 import { getWorkspaceEntitlementState } from "@/lib/revenue/entitlements";
 import { getEffectiveWorkspaceLimitsInTransaction } from "@/lib/revenue/quotas";
+import { buildRevenuePlanCatalog } from "@/lib/revenue/revenue-center";
+import { RAWAG_FREE_PLAN_KEY, RAWAG_PLUS_PLAN_KEY } from "@/lib/revenue/plus-contract";
 import {
   PERFORMANCE_ALERT_METRICS,
   PERFORMANCE_ALERT_OPERATORS,
@@ -73,24 +75,51 @@ function isGrowthSchemaUnavailable(error: unknown) {
   return code === "P2021" || code === "P2022";
 }
 
-async function resolveManagedProduct(userId: string, slug: string) {
+async function resolveManagedProduct(
+  userId: string,
+  slug: string,
+  requestedWorkspaceId?: string | null,
+) {
   const product = await prisma.product.findUnique({
     where: { slug },
     select: { id: true, slug: true, title: true, creatorId: true, ownerWorkspaceId: true, status: true },
   });
   if (!product) throw new GrowthToolError("NOT_FOUND", "محصول پیدا نشد.", 404);
-  const allowed = await userCanManageOwnedEntity({
-    userId,
-    ownerWorkspaceId: product.ownerWorkspaceId,
-    legacyOwnerUserId: product.creatorId,
-  });
-  if (!allowed) throw new GrowthToolError("FORBIDDEN", "اجازه مدیریت این محصول را نداری.", 403);
-  let workspaceId = product.ownerWorkspaceId;
-  if (!workspaceId) {
-    const membership = await getActiveWorkspaceForUser(userId);
-    workspaceId = membership.workspace.id;
+
+  let workspaceId: string;
+  if (product.ownerWorkspaceId) {
+    workspaceId = product.ownerWorkspaceId;
+  } else {
+    if (product.creatorId !== userId) {
+      throw new GrowthToolError("FORBIDDEN", "اجازه مدیریت این محصول را نداری.", 403);
+    }
+    const personalWorkspace = await ensurePersonalWorkspaceForUser(userId);
+    workspaceId = personalWorkspace.id;
   }
-  return { product, workspaceId };
+
+  if (requestedWorkspaceId && requestedWorkspaceId !== workspaceId) {
+    throw new GrowthToolError(
+      "WORKSPACE_MISMATCH",
+      "این محصول به هویت انتخاب‌شده تعلق ندارد.",
+      409,
+    );
+  }
+
+  const membership = await getWorkspaceMembership(userId, workspaceId);
+  if (
+    !membership ||
+    membership.status !== "active" ||
+    membership.workspace.status !== "active" ||
+    !canManageWorkspaceContent(membership.role)
+  ) {
+    throw new GrowthToolError(
+      "ROLE_FORBIDDEN",
+      "مدیریت این بخش در اختیار مالک یا مدیر محتوای مجاز این هویت است.",
+      403,
+    );
+  }
+
+  return { product, workspaceId, role: membership.role };
 }
 
 async function audit(tx: Prisma.TransactionClient, input: {
@@ -171,12 +200,67 @@ async function assertCanActivate(tx: Prisma.TransactionClient, input: {
   }
 }
 
+export type GrowthGateReason = "available" | "plan" | "quota" | "schema";
+
+export type GrowthToolGate = {
+  reason: GrowthGateReason;
+  canCreateActive: boolean;
+  message: string;
+  used: number | null;
+  limit: number;
+};
+
+function buildGrowthToolGate(input: {
+  tool: ToolName;
+  schemaReady: boolean;
+  used: number | null;
+  limit: number;
+}): GrowthToolGate {
+  if (!input.schemaReady || input.used === null) {
+    return {
+      reason: "schema",
+      canCreateActive: false,
+      message: "اطلاعات این ابزار فعلاً در دسترس نیست. دوباره تلاش کن.",
+      used: null,
+      limit: input.limit,
+    };
+  }
+  if ((input.tool === "feedback" || input.tool === "alert") && input.limit <= 0) {
+    return {
+      reason: "plan",
+      canCreateActive: false,
+      message: "این امکان با رواج پلاس فعال می‌شود.",
+      used: input.used,
+      limit: input.limit,
+    };
+  }
+  if (input.used >= input.limit) {
+    return {
+      reason: "quota",
+      canCreateActive: false,
+      message: `${input.used.toLocaleString("fa-IR")} از ${input.limit.toLocaleString("fa-IR")} ظرفیت فعال استفاده شده است. موارد موجود را مدیریت کن.`,
+      used: input.used,
+      limit: input.limit,
+    };
+  }
+  return {
+    reason: "available",
+    canCreateActive: true,
+    message: "آماده استفاده",
+    used: input.used,
+    limit: input.limit,
+  };
+}
+
 export type GrowthToolsManagerView = {
   schemaReady: boolean;
+  workspaceId: string;
   product: { id: string; slug: string; title: string };
   plan: { key: string; name: string };
+  purchase: { saleAllowed: boolean; monthlyPrice: number | null; currency: string };
   limits: { feedbackForms: number; performanceAlerts: number; specialOffers: number };
-  usage: { feedbackForms: number; performanceAlerts: number; specialOffers: number };
+  usage: { feedbackForms: number | null; performanceAlerts: number | null; specialOffers: number | null };
+  gates: { feedback: GrowthToolGate; alert: GrowthToolGate; offer: GrowthToolGate };
   unreadFeedbackCount: number;
   feedbackForms: Array<{ id: string; title: string; prompt: string; status: string; allowAnonymous: boolean; responseCount: number; createdAt: string }>;
   feedbackResponses: Array<{ id: string; formId: string; formTitle: string; rating: number | null; message: string | null; seenAt: string | null; createdAt: string }>;
@@ -184,12 +268,49 @@ export type GrowthToolsManagerView = {
   offers: Array<{ id: string; title: string; description: string | null; ctaLabel: string | null; ctaUrl: string | null; startsAt: string; endsAt: string; status: string }>;
 };
 
-export async function getGrowthToolsForManager(userId: string, slug: string): Promise<GrowthToolsManagerView> {
-  const { product, workspaceId } = await resolveManagedProduct(userId, slug);
+export async function getGrowthToolsForManager(
+  userId: string,
+  slug: string,
+  requestedWorkspaceId?: string | null,
+): Promise<GrowthToolsManagerView> {
+  const { product, workspaceId } = await resolveManagedProduct(userId, slug, requestedWorkspaceId);
   const entitlement = await getWorkspaceEntitlementState(workspaceId);
+
+  let purchase = { saleAllowed: false, monthlyPrice: null as number | null, currency: "IRT" };
+  try {
+    const plans = await prisma.plan.findMany({
+      where: { key: { in: [RAWAG_FREE_PLAN_KEY, RAWAG_PLUS_PLAN_KEY] } },
+      select: {
+        id: true,
+        key: true,
+        name: true,
+        description: true,
+        monthlyPrice: true,
+        currency: true,
+        active: true,
+        entitlements: true,
+      },
+    });
+    const plus = buildRevenuePlanCatalog(plans).find((plan) => plan.key === RAWAG_PLUS_PLAN_KEY);
+    if (plus) {
+      purchase = {
+        saleAllowed: plus.saleAllowed,
+        monthlyPrice: plus.monthlyPrice,
+        currency: plus.currency,
+      };
+    }
+  } catch (error) {
+    console.error("[growth-tools] Plus purchase readiness unavailable; purchase CTA hidden", {
+      workspaceId,
+      error,
+    });
+  }
+
   const base = {
+    workspaceId,
     product: { id: product.id, slug: product.slug, title: product.title },
     plan: { key: entitlement.plan.key, name: entitlement.plan.name },
+    purchase,
     limits: {
       feedbackForms: entitlement.limits.activeFeedbackFormsPerEntity,
       performanceAlerts: entitlement.limits.activePerformanceAlertRules,
@@ -232,6 +353,11 @@ export async function getGrowthToolsForManager(userId: string, slug: string): Pr
       schemaReady: true,
       ...base,
       usage: { feedbackForms: feedbackActive, performanceAlerts: alertsActive, specialOffers: offersActive },
+      gates: {
+        feedback: buildGrowthToolGate({ tool: "feedback", schemaReady: true, used: feedbackActive, limit: base.limits.feedbackForms }),
+        alert: buildGrowthToolGate({ tool: "alert", schemaReady: true, used: alertsActive, limit: base.limits.performanceAlerts }),
+        offer: buildGrowthToolGate({ tool: "offer", schemaReady: true, used: offersActive, limit: base.limits.specialOffers }),
+      },
       unreadFeedbackCount,
       feedbackForms: feedbackForms.map((form) => ({
         id: form.id, title: form.title, prompt: form.prompt, status: form.status,
@@ -259,15 +385,24 @@ export async function getGrowthToolsForManager(userId: string, slug: string): Pr
     return {
       schemaReady: false,
       ...base,
-      usage: { feedbackForms: 0, performanceAlerts: 0, specialOffers: 0 },
+      usage: { feedbackForms: null, performanceAlerts: null, specialOffers: null },
+      gates: {
+        feedback: buildGrowthToolGate({ tool: "feedback", schemaReady: false, used: null, limit: base.limits.feedbackForms }),
+        alert: buildGrowthToolGate({ tool: "alert", schemaReady: false, used: null, limit: base.limits.performanceAlerts }),
+        offer: buildGrowthToolGate({ tool: "offer", schemaReady: false, used: null, limit: base.limits.specialOffers }),
+      },
       unreadFeedbackCount: 0,
       feedbackForms: [], feedbackResponses: [], alerts: [], offers: [],
     };
   }
 }
 
-export async function markGrowthFeedbackSeenForManager(userId: string, slug: string) {
-  const { product, workspaceId } = await resolveManagedProduct(userId, slug);
+export async function markGrowthFeedbackSeenForManager(
+  userId: string,
+  slug: string,
+  requestedWorkspaceId?: string | null,
+) {
+  const { product, workspaceId } = await resolveManagedProduct(userId, slug, requestedWorkspaceId);
   try {
     const result = await prisma.growthFeedbackResponse.updateMany({
       where: {
@@ -289,8 +424,8 @@ export async function markGrowthFeedbackSeenForManager(userId: string, slug: str
   }
 }
 
-export async function createGrowthTool(input: { userId: string; slug: string; tool: ToolName; body: Record<string, unknown> }) {
-  const { product, workspaceId } = await resolveManagedProduct(input.userId, input.slug);
+export async function createGrowthTool(input: { userId: string; slug: string; tool: ToolName; body: Record<string, unknown>; requestedWorkspaceId?: string | null }) {
+  const { product, workspaceId } = await resolveManagedProduct(input.userId, input.slug, input.requestedWorkspaceId);
   try {
     return await prisma.$transaction(async (tx) => {
       await acquireTransactionAdvisoryLock(tx, `rawag-growth:${workspaceId}:${input.tool}:${product.id}`);
@@ -349,8 +484,8 @@ export async function createGrowthTool(input: { userId: string; slug: string; to
   }
 }
 
-export async function updateGrowthTool(input: { userId: string; slug: string; tool: ToolName; id: string; body: Record<string, unknown> }) {
-  const { product, workspaceId } = await resolveManagedProduct(input.userId, input.slug);
+export async function updateGrowthTool(input: { userId: string; slug: string; tool: ToolName; id: string; body: Record<string, unknown>; requestedWorkspaceId?: string | null }) {
+  const { product, workspaceId } = await resolveManagedProduct(input.userId, input.slug, input.requestedWorkspaceId);
   try {
     return await prisma.$transaction(async (tx) => {
       await acquireTransactionAdvisoryLock(tx, `rawag-growth:${workspaceId}:${input.tool}:${product.id}`);
@@ -420,8 +555,8 @@ export async function updateGrowthTool(input: { userId: string; slug: string; to
   }
 }
 
-export async function archiveGrowthTool(input: { userId: string; slug: string; tool: ToolName; id: string }) {
-  const { product, workspaceId } = await resolveManagedProduct(input.userId, input.slug);
+export async function archiveGrowthTool(input: { userId: string; slug: string; tool: ToolName; id: string; requestedWorkspaceId?: string | null }) {
+  const { product, workspaceId } = await resolveManagedProduct(input.userId, input.slug, input.requestedWorkspaceId);
   try {
     return await prisma.$transaction(async (tx) => {
       await acquireTransactionAdvisoryLock(tx, `rawag-growth:${workspaceId}:${input.tool}:${product.id}`);
