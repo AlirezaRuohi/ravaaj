@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Award,
   BarChart3,
@@ -46,6 +46,12 @@ type DashboardNavGroup = {
 
 const primaryItems: DashboardNavItem[] = [
   { label: "نمای کلی", href: "/me?view=for-me", view: "for-me", icon: Home },
+];
+
+const mobilePrimaryItems: DashboardNavItem[] = [
+  { label: "نمای کلی", href: "/me?view=for-me", view: "for-me", icon: Home },
+  { label: "محصولات", href: "/me?view=products", view: "products", icon: Box, badgeKey: "products" },
+  { label: "گفت‌وگوها", href: "/me?view=messages", view: "messages", icon: MessageCircle, badgeKey: "messages" },
 ];
 
 const navGroups: DashboardNavGroup[] = [
@@ -113,6 +119,13 @@ const navGroups: DashboardNavGroup[] = [
   },
 ];
 
+function resolveDashboardHref(href: string, workspaceId: string) {
+  if (!workspaceId) return href;
+  const url = new URL(href, "https://rawag.ir");
+  url.searchParams.set("workspace", workspaceId);
+  return url.pathname + url.search;
+}
+
 function isActive(pathname: string, view: string, item: DashboardNavItem) {
   const url = new URL(item.href, "https://rawag.ir");
   if (url.pathname !== pathname) return false;
@@ -139,12 +152,10 @@ function NavItem({
   const count = item.badgeKey ? badges[item.badgeKey] ?? 0 : 0;
   const searchParams = useSearchParams();
   const workspaceId = searchParams.get("workspace")?.trim() || "";
-  const resolvedHref = useMemo(() => {
-    if (!workspaceId) return item.href;
-    const url = new URL(item.href, "https://rawag.ir");
-    url.searchParams.set("workspace", workspaceId);
-    return url.pathname + url.search;
-  }, [item.href, workspaceId]);
+  const resolvedHref = useMemo(
+    () => resolveDashboardHref(item.href, workspaceId),
+    [item.href, workspaceId],
+  );
   return (
     <Link
       href={resolvedHref}
@@ -220,8 +231,23 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const view = searchParams.get("view") ?? (pathname === "/me" ? "for-me" : "");
+  const workspaceId = searchParams.get("workspace")?.trim() || "";
   const [mobileOpen, setMobileOpen] = useState(false);
   const [badges, setBadges] = useState<Record<string, number>>({});
+  const mobileCloseRef = useRef<HTMLButtonElement | null>(null);
+  const lastMobileTriggerRef = useRef<HTMLButtonElement | null>(null);
+
+  const openMobileMenu = (trigger: HTMLButtonElement) => {
+    lastMobileTriggerRef.current = trigger;
+    setMobileOpen(true);
+  };
+
+  const closeMobileMenu = (restoreFocus = true) => {
+    setMobileOpen(false);
+    if (restoreFocus) {
+      window.requestAnimationFrame(() => lastMobileTriggerRef.current?.focus());
+    }
+  };
 
   const refreshBadges = useMemo(() => {
     return () => {
@@ -242,23 +268,64 @@ export function DashboardShell({ children }: { children: ReactNode }) {
     };
   }, [refreshBadges, pathname, view]);
 
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") closeMobileMenu();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    window.requestAnimationFrame(() => mobileCloseRef.current?.focus());
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [mobileOpen]);
+
+  const mobileMoreActive = !mobilePrimaryItems.some((item) => isActive(pathname, view, item));
+
   async function logout() {
     try { await fetch("/api/auth/logout", { method: "POST", credentials: "include" }); }
     finally { window.location.href = "/"; }
   }
 
   return (
-    <div dir="rtl" className="min-h-screen overflow-x-hidden bg-[#fbf9ff] text-slate-950 [font-family:var(--font-vazirmatn),var(--font-iransans),Tahoma,sans-serif]">
+    <div dir="rtl" className="dashboard-shell min-h-screen overflow-x-hidden bg-[#fbf9ff] text-slate-950 [font-family:var(--font-vazirmatn),var(--font-iransans),Tahoma,sans-serif]">
       <aside className="fixed inset-y-3 right-3 z-40 hidden w-[286px] overflow-hidden rounded-[30px] border border-violet-100 bg-white/95 shadow-[0_24px_80px_rgba(76,29,149,0.10)] backdrop-blur-xl lg:block xl:w-[302px]">
         <SidebarContent pathname={pathname} view={view} badges={badges} onLogout={() => void logout()} />
       </aside>
 
       {mobileOpen ? (
         <div className="fixed inset-0 z-[70] lg:hidden">
-          <button type="button" aria-label="بستن منو" onClick={() => setMobileOpen(false)} className="absolute inset-0 bg-slate-950/30 backdrop-blur-sm" />
-          <aside className="absolute inset-y-0 right-0 w-[min(90vw,330px)] overflow-hidden bg-white shadow-2xl">
-            <button type="button" onClick={() => setMobileOpen(false)} aria-label="بستن منو" className="absolute left-3 top-3 z-10 grid h-9 w-9 place-items-center rounded-xl bg-slate-50 text-slate-600"><X className="h-4 w-4" /></button>
-            <SidebarContent pathname={pathname} view={view} badges={badges} onNavigate={() => setMobileOpen(false)} onLogout={() => void logout()} />
+          <button
+            type="button"
+            aria-label="بستن منوی بیشتر"
+            onClick={() => closeMobileMenu()}
+            className="absolute inset-0 bg-slate-950/30 backdrop-blur-sm"
+          />
+          <aside
+            role="dialog"
+            aria-modal="true"
+            aria-label="منوی بیشتر داشبورد"
+            className="absolute inset-y-0 right-0 w-[min(92vw,340px)] overflow-hidden bg-white pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] shadow-2xl"
+          >
+            <button
+              ref={mobileCloseRef}
+              type="button"
+              onClick={() => closeMobileMenu()}
+              aria-label="بستن منو"
+              className="absolute left-3 top-[calc(.75rem+env(safe-area-inset-top))] z-10 grid h-11 w-11 place-items-center rounded-2xl bg-slate-50 text-slate-600 outline-none focus-visible:ring-2 focus-visible:ring-violet-400"
+            >
+              <X className="h-5 w-5" />
+            </button>
+            <SidebarContent
+              pathname={pathname}
+              view={view}
+              badges={badges}
+              onNavigate={() => closeMobileMenu(false)}
+              onLogout={() => void logout()}
+            />
           </aside>
         </div>
       ) : null}
@@ -267,17 +334,71 @@ export function DashboardShell({ children }: { children: ReactNode }) {
         <header className="sticky top-0 z-30 border-b border-violet-100/80 bg-[#fbf9ff]/90 px-3 py-3 backdrop-blur-xl sm:px-5 lg:px-7">
           <div className="mx-auto flex w-full max-w-[1560px] items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-2">
-              <button type="button" onClick={() => setMobileOpen(true)} className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-700 lg:hidden" aria-label="باز کردن منوی داشبورد"><Menu className="h-5 w-5" /></button>
+              <button
+                type="button"
+                onClick={(event) => openMobileMenu(event.currentTarget)}
+                className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-700 outline-none focus-visible:ring-2 focus-visible:ring-violet-400 lg:hidden"
+                aria-label="باز کردن منوی داشبورد"
+                aria-haspopup="dialog"
+                aria-expanded={mobileOpen}
+              >
+                <Menu className="h-5 w-5" />
+              </button>
               <div className="min-w-0"><p className="text-[10px] font-black text-violet-500">داشبورد رواج</p><p className="truncate text-sm font-black text-slate-800">{navGroups.flatMap((group) => group.items).concat(primaryItems).find((item) => isActive(pathname, view, item))?.label ?? "داشبورد"}</p></div>
             </div>
             <div className="max-w-[min(62vw,340px)]"><WorkspaceSwitcher compact /></div>
           </div>
         </header>
 
-        <div className="mx-auto w-full max-w-[1560px] min-w-0 px-3 pb-8 pt-4 sm:px-5 md:px-6 xl:px-8">
+        <div className="mx-auto w-full max-w-[1560px] min-w-0 px-3 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-4 sm:px-5 md:px-6 lg:pb-8 xl:px-8">
           {children}
         </div>
       </div>
+
+      <nav
+        aria-label="ناوبری اصلی موبایل"
+        className="fixed inset-x-0 bottom-0 z-[60] border-t border-violet-100 bg-white/95 px-2 pb-[max(.4rem,env(safe-area-inset-bottom))] pt-1.5 shadow-[0_-12px_36px_rgba(76,29,149,.10)] backdrop-blur-xl lg:hidden"
+      >
+        <div className="mx-auto grid max-w-md grid-cols-4 gap-1">
+          {mobilePrimaryItems.map((item) => {
+            const Icon = item.icon;
+            const active = isActive(pathname, view, item);
+            const count = item.badgeKey ? badges[item.badgeKey] ?? 0 : 0;
+            return (
+              <Link
+                key={item.href}
+                href={resolveDashboardHref(item.href, workspaceId)}
+                aria-current={active ? "page" : undefined}
+                className={[
+                  "relative flex min-h-12 flex-col items-center justify-center gap-1 rounded-2xl px-1 text-[10px] font-black no-underline outline-none transition focus-visible:ring-2 focus-visible:ring-violet-400",
+                  active ? "bg-violet-50 text-violet-800" : "text-slate-500",
+                ].join(" ")}
+              >
+                <Icon className="h-5 w-5" />
+                <span>{item.label}</span>
+                {count > 0 ? (
+                  <span className="absolute left-2 top-1 grid min-w-4 place-items-center rounded-full bg-violet-700 px-1 text-[9px] leading-4 text-white">
+                    {count > 99 ? "۹۹+" : count.toLocaleString("fa-IR")}
+                  </span>
+                ) : null}
+              </Link>
+            );
+          })}
+          <button
+            type="button"
+            onClick={(event) => openMobileMenu(event.currentTarget)}
+            aria-haspopup="dialog"
+            aria-expanded={mobileOpen}
+            className={[
+              "flex min-h-12 flex-col items-center justify-center gap-1 rounded-2xl px-1 text-[10px] font-black outline-none transition focus-visible:ring-2 focus-visible:ring-violet-400",
+              mobileMoreActive || mobileOpen ? "bg-violet-50 text-violet-800" : "text-slate-500",
+            ].join(" ")}
+          >
+            <Menu className="h-5 w-5" />
+            <span>بیشتر</span>
+          </button>
+        </div>
+      </nav>
     </div>
   );
 }

@@ -398,3 +398,29 @@ button:focus-visible svg.lucide-x {
   width: 0;
   height: 0;
 }
+
+
+/* Dashboard mobile ergonomics: iOS does not zoom focused form controls at 16px,
+   and the fixed bottom navigation must never cover the last actionable control. */
+@media (max-width: 767px) {
+  .dashboard-shell input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+  .dashboard-shell textarea,
+  .dashboard-shell select {
+    font-size: 16px !important;
+  }
+
+  .dashboard-shell input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+  .dashboard-shell select {
+    min-height: 44px;
+  }
+
+  .dashboard-shell textarea {
+    line-height: 1.75;
+  }
+}
+
+@supports (padding: max(0px)) {
+  .dashboard-shell {
+    --dashboard-safe-bottom: env(safe-area-inset-bottom);
+  }
+}
