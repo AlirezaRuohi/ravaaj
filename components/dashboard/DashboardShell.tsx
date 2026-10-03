@@ -862,7 +862,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
           onLogout={() => void logout()}
         />
 
-        <div className="mx-auto w-full max-w-[1560px] min-w-0 px-3 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-8 sm:px-5 sm:pt-10 md:px-6 lg:pb-8 xl:px-8">
+        <div className="dashboard-content-surface mx-auto w-full max-w-[1560px] min-w-0 px-3 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-8 sm:px-5 sm:pt-10 md:px-6 lg:pb-8 xl:px-8">
           {children}
         </div>
       </div>
