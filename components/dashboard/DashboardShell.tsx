@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -10,6 +11,7 @@ import {
   Bookmark,
   Box,
   CalendarCheck,
+  ChevronDown,
   CreditCard,
   Gift,
   Heart,
@@ -17,39 +19,56 @@ import {
   Inbox,
   LayoutGrid,
   LifeBuoy,
+  LogOut,
   Menu,
   MessageCircle,
+  Plus,
   Rocket,
   Settings,
+  Share2,
   Sparkles,
   UserRound,
   UsersRound,
   WalletCards,
   X,
-  LogOut,
+  type LucideIcon,
 } from "lucide-react";
-import WorkspaceSwitcher from "@/components/workspaces/WorkspaceSwitcher";
+import { IdentityAvatar } from "@/components/identity/IdentityAvatar";
+import { useCurrentUser } from "@/lib/hooks/useCurrentUser";
 
 type DashboardNavItem = {
   label: string;
   href: string;
   view?: string;
-  icon: typeof Home;
+  icon: LucideIcon;
   badgeKey?: string;
 };
 
 type DashboardNavGroup = {
   label: string;
-  icon: typeof Home;
+  icon: LucideIcon;
   items: DashboardNavItem[];
 };
 
+type HeaderNotification = {
+  id: string;
+  title: string;
+  body?: string | null;
+  read?: boolean;
+  targetHref?: string | null;
+  createdAt?: string;
+};
+
+function cn(...classes: Array<string | false | null | undefined>) {
+  return classes.filter(Boolean).join(" ");
+}
+
 const primaryItems: DashboardNavItem[] = [
-  { label: "نمای کلی", href: "/me?view=for-me", view: "for-me", icon: Home },
+  { label: "برای من", href: "/me?view=for-me", view: "for-me", icon: Home },
 ];
 
 const mobilePrimaryItems: DashboardNavItem[] = [
-  { label: "نمای کلی", href: "/me?view=for-me", view: "for-me", icon: Home },
+  { label: "برای من", href: "/me?view=for-me", view: "for-me", icon: Home },
   { label: "محصولات", href: "/me?view=products", view: "products", icon: Box, badgeKey: "products" },
   { label: "گفت‌وگوها", href: "/me?view=messages", view: "messages", icon: MessageCircle, badgeKey: "messages" },
 ];
@@ -65,24 +84,23 @@ const navGroups: DashboardNavGroup[] = [
     ],
   },
   {
-    label: "پیگیری‌ها",
+    label: "پیگیری‌های من",
     icon: Inbox,
     items: [
       { label: "حمایت‌های من", href: "/me?view=supports", view: "supports", icon: Heart },
       { label: "همراهی‌های حمایت‌شده", href: "/me?view=campaign-tracking", view: "campaign-tracking", icon: Rocket, badgeKey: "campaign-tracking" },
-      { label: "گفت‌وگوها", href: "/me?view=messages", view: "messages", icon: MessageCircle, badgeKey: "messages" },
+      { label: "گفت‌وگوهای من", href: "/me?view=messages", view: "messages", icon: MessageCircle, badgeKey: "messages" },
       { label: "ذخیره‌شده‌ها", href: "/me?view=saved", view: "saved", icon: Bookmark },
       { label: "دنبال‌شده‌ها", href: "/me?view=following", view: "following", icon: Bell },
-      { label: "یادآوری‌ها", href: "/me?view=reminders", view: "reminders", icon: CalendarCheck, badgeKey: "reminders" },
+      { label: "یادآوری‌های لانچ", href: "/me?view=reminders", view: "reminders", icon: CalendarCheck, badgeKey: "reminders" },
     ],
   },
   {
     label: "رشد",
     icon: BarChart3,
     items: [
-      { label: "تحلیل محصولات", href: "/me?view=products", view: "products", icon: BarChart3 },
+      { label: "رشد و اعتبار", href: "/me?view=badges", view: "badges", icon: Award, badgeKey: "badges" },
       { label: "ابزارهای رشد", href: "/me/revenue?view=promotions", icon: Rocket },
-      { label: "نشان‌ها و اعتبار", href: "/me?view=badges", view: "badges", icon: Award, badgeKey: "badges" },
     ],
   },
   {
@@ -101,20 +119,12 @@ const navGroups: DashboardNavGroup[] = [
     ],
   },
   {
-    label: "مالی",
+    label: "مالی و پاداش",
     icon: WalletCards,
     items: [
       { label: "کیف پول", href: "/me?view=wallet", view: "wallet", icon: WalletCards, badgeKey: "wallet" },
       { label: "پرداخت‌ها و رسیدها", href: "/me?view=payments", view: "payments", icon: CreditCard, badgeKey: "payments" },
       { label: "پاداش‌ها", href: "/me?view=rewards", view: "rewards", icon: Gift },
-    ],
-  },
-  {
-    label: "حساب",
-    icon: Settings,
-    items: [
-      { label: "تنظیمات حساب", href: "/me?view=account", view: "account", icon: Settings },
-      { label: "پشتیبانی", href: "/me?view=support", view: "support", icon: LifeBuoy, badgeKey: "support" },
     ],
   },
 ];
@@ -134,45 +144,232 @@ function isActive(pathname: string, view: string, item: DashboardNavItem) {
   return requested ? requested === view : true;
 }
 
-function NavItem({
+function ClassicNavItem({
   item,
   pathname,
   view,
   badges,
+  workspaceId,
   onNavigate,
 }: {
   item: DashboardNavItem;
   pathname: string;
   view: string;
   badges: Record<string, number>;
+  workspaceId: string;
   onNavigate?: () => void;
 }) {
   const Icon = item.icon;
   const active = isActive(pathname, view, item);
   const count = item.badgeKey ? badges[item.badgeKey] ?? 0 : 0;
-  const searchParams = useSearchParams();
-  const workspaceId = searchParams.get("workspace")?.trim() || "";
-  const resolvedHref = useMemo(
-    () => resolveDashboardHref(item.href, workspaceId),
-    [item.href, workspaceId],
-  );
+
   return (
     <Link
-      href={resolvedHref}
+      href={resolveDashboardHref(item.href, workspaceId)}
       onClick={onNavigate}
-      className={[
-        "group flex min-h-11 items-center gap-2.5 rounded-2xl px-3 py-2 text-right text-[13px] font-black no-underline transition",
+      aria-current={active ? "page" : undefined}
+      className={cn(
+        "group flex h-[44px] w-full items-center justify-between rounded-[16px] px-3 text-right text-[12.5px] font-black no-underline transition-all duration-200",
         active
-          ? "bg-violet-100 text-violet-800 shadow-[0_10px_26px_rgba(124,58,237,0.10)]"
-          : "text-slate-500 hover:bg-violet-50 hover:text-violet-700",
-      ].join(" ")}
+          ? "bg-violet-700 text-white"
+          : "text-slate-500 hover:-translate-x-0.5 hover:bg-violet-50 hover:text-violet-700",
+      )}
     >
-      <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-xl ${active ? "bg-white text-violet-700" : "bg-slate-50 text-slate-500 group-hover:bg-white group-hover:text-violet-700"}`}>
-        <Icon className="h-4 w-4" />
+      <span className="flex min-w-0 items-center gap-2.5">
+        <span
+          className={cn(
+            "grid h-8 w-8 shrink-0 place-items-center rounded-[13px] transition",
+            active
+              ? "bg-white/20 text-white"
+              : "bg-slate-50 text-slate-500 group-hover:bg-white group-hover:text-violet-700",
+          )}
+        >
+          <Icon className="h-4 w-4" strokeWidth={2.35} />
+        </span>
+        <span className="min-w-0 flex-1 truncate">{item.label}</span>
       </span>
-      <span className="min-w-0 flex-1 truncate">{item.label}</span>
-      {count > 0 ? <span className="grid min-w-5 place-items-center rounded-full bg-violet-600 px-1.5 py-0.5 text-[10px] text-white">{count.toLocaleString("fa-IR")}</span> : null}
+      {count > 0 ? (
+        <span className={cn(
+          "grid min-w-5 place-items-center rounded-full px-1.5 py-0.5 text-[10px] font-black",
+          active ? "bg-white text-violet-700" : "bg-violet-100 text-violet-700",
+        )}>
+          {count > 99 ? "۹۹+" : count.toLocaleString("fa-IR")}
+        </span>
+      ) : null}
     </Link>
+  );
+}
+
+function ClassicSidebarGroup({
+  group,
+  pathname,
+  view,
+  badges,
+  workspaceId,
+  onNavigate,
+}: {
+  group: DashboardNavGroup;
+  pathname: string;
+  view: string;
+  badges: Record<string, number>;
+  workspaceId: string;
+  onNavigate?: () => void;
+}) {
+  const GroupIcon = group.icon;
+  const active = group.items.some((item) => isActive(pathname, view, item));
+  const [open, setOpen] = useState(active);
+
+  useEffect(() => {
+    if (active) setOpen(true);
+  }, [active]);
+
+  const count = group.items.reduce((sum, item) => (
+    sum + (item.badgeKey ? badges[item.badgeKey] ?? 0 : 0)
+  ), 0);
+
+  return (
+    <section>
+      <button
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        className={cn(
+          "group flex h-[54px] w-full items-center justify-between rounded-[18px] px-2 text-right transition-all duration-200",
+          active
+            ? "border border-violet-200 bg-violet-100 text-violet-700 shadow-[0_10px_26px_rgba(124,58,237,0.10)]"
+            : "border border-transparent text-slate-500 hover:-translate-x-0.5 hover:border-violet-100 hover:bg-violet-50 hover:text-violet-700",
+        )}
+        aria-expanded={open}
+      >
+        <span className="flex min-w-0 items-center gap-2.5">
+          <span className={cn(
+            "grid h-9 w-9 shrink-0 place-items-center rounded-[14px] transition",
+            active
+              ? "bg-white text-violet-700 shadow-sm"
+              : "bg-slate-50 text-slate-500 group-hover:bg-white group-hover:text-violet-700",
+          )}>
+            <GroupIcon className="h-5 w-5" strokeWidth={2.35} />
+          </span>
+          <span className="truncate text-[14px] font-black">{group.label}</span>
+        </span>
+
+        <span className="flex shrink-0 items-center gap-1.5">
+          {count > 0 ? (
+            <span className="grid min-w-6 place-items-center rounded-full bg-violet-100 px-1.5 py-1 text-[10px] font-black text-violet-700">
+              {count.toLocaleString("fa-IR")}
+            </span>
+          ) : null}
+          <span className={cn(
+            "grid h-8 w-8 place-items-center rounded-xl transition",
+            open ? "bg-white text-violet-700 shadow-sm" : "text-slate-500",
+          )}>
+            <ChevronDown className={cn("h-4 w-4 transition-transform", open && "rotate-180")} />
+          </span>
+        </span>
+      </button>
+
+      <div className={cn(
+        "grid transition-all duration-200",
+        open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
+      )}>
+        <div className="overflow-hidden">
+          <div className="mr-5 mt-2 space-y-1.5 border-r border-violet-100 pr-2.5 pl-1">
+            {group.items.map((item) => (
+              <ClassicNavItem
+                key={item.href + item.label}
+                item={item}
+                pathname={pathname}
+                view={view}
+                badges={badges}
+                workspaceId={workspaceId}
+                onNavigate={onNavigate}
+              />
+            ))}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+const utilityActions = [
+  {
+    label: "تنظیمات",
+    href: "/me?view=account",
+    icon: Settings,
+    hover: "hover:bg-violet-50 hover:text-violet-700",
+    iconClass: "bg-violet-50 text-violet-600 group-hover:bg-violet-100",
+  },
+  {
+    label: "پشتیبانی",
+    href: "/me?view=support",
+    icon: LifeBuoy,
+    badgeKey: "support",
+    hover: "hover:bg-emerald-50 hover:text-emerald-700",
+    iconClass: "bg-emerald-50 text-emerald-600 group-hover:bg-emerald-100",
+  },
+  {
+    label: "دعوت دوستان",
+    href: "/me?view=invite",
+    icon: Share2,
+    badgeKey: "invite",
+    hover: "hover:bg-amber-50 hover:text-amber-700",
+    iconClass: "bg-amber-50 text-amber-600 group-hover:bg-amber-100",
+  },
+] as const;
+
+function SidebarUtilityGrid({
+  workspaceId,
+  badges,
+  onNavigate,
+  onLogout,
+}: {
+  workspaceId: string;
+  badges: Record<string, number>;
+  onNavigate?: () => void;
+  onLogout: () => void;
+}) {
+  return (
+    <div className="grid w-full grid-cols-2 gap-3">
+      {utilityActions.map((item) => {
+        const Icon = item.icon;
+        const count = item.badgeKey ? badges[item.badgeKey] ?? 0 : 0;
+        return (
+          <Link
+            key={item.label}
+            href={resolveDashboardHref(item.href, workspaceId)}
+            onClick={onNavigate}
+            className={cn(
+              "group relative flex h-[96px] flex-col items-start justify-between rounded-[22px] bg-transparent p-3 text-right text-slate-500 no-underline transition-all duration-200 hover:-translate-y-0.5",
+              item.hover,
+            )}
+          >
+            {count > 0 ? (
+              <span className="absolute left-2.5 top-2.5 grid min-w-5 place-items-center rounded-full bg-rose-500 px-1 py-0.5 text-[10px] font-black text-white">
+                {count > 99 ? "۹۹+" : count.toLocaleString("fa-IR")}
+              </span>
+            ) : null}
+            <span className={cn(
+              "grid h-[37px] w-[37px] place-items-center rounded-[15px] transition",
+              item.iconClass,
+            )}>
+              <Icon className="h-5 w-5" strokeWidth={2.35} />
+            </span>
+            <span className="text-[12px] font-black">{item.label}</span>
+          </Link>
+        );
+      })}
+
+      <button
+        type="button"
+        onClick={onLogout}
+        className="group flex h-[96px] w-full flex-col items-start justify-between rounded-[22px] bg-transparent p-3 text-right text-rose-500 transition-all duration-200 hover:-translate-y-0.5 hover:bg-rose-50 hover:text-rose-700"
+      >
+        <span className="grid h-[37px] w-[37px] place-items-center rounded-[15px] bg-rose-50 text-rose-500 transition group-hover:bg-rose-100">
+          <LogOut className="h-5 w-5" strokeWidth={2.35} />
+        </span>
+        <span className="text-[12px] font-black">خروج</span>
+      </button>
+    </div>
   );
 }
 
@@ -180,50 +377,353 @@ function SidebarContent({
   pathname,
   view,
   badges,
+  workspaceId,
   onNavigate,
   onLogout,
 }: {
   pathname: string;
   view: string;
   badges: Record<string, number>;
+  workspaceId: string;
   onNavigate?: () => void;
   onLogout: () => void;
 }) {
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <div className="shrink-0 border-b border-violet-100 px-4 pb-4 pt-5">
-        <Link href="/" className="flex items-center gap-3 no-underline">
-          <span className="grid h-11 w-11 place-items-center rounded-2xl bg-violet-700 text-lg font-black text-white shadow-[0_12px_28px_rgba(124,58,237,.2)]">ر</span>
-          <span><strong className="block text-lg font-black text-slate-950">رواج</strong><small className="text-[11px] font-bold text-slate-400">داشبورد کاربری</small></span>
+    <aside
+      dir="rtl"
+      className="flex h-full min-h-0 max-h-full w-full flex-col overflow-hidden rounded-[30px] border border-violet-100/80 bg-white shadow-[0_24px_80px_rgba(76,29,149,0.10)]"
+    >
+      <div className="shrink-0 px-5 pb-4 pt-5">
+        <Link href="/" className="flex items-center gap-3 px-1 no-underline" aria-label="رفتن به صفحه اصلی رواج">
+          <span className="grid h-[54px] w-[54px] shrink-0 place-items-center overflow-hidden rounded-[20px] bg-white shadow-[0_14px_34px_rgba(124,58,237,0.16)] ring-1 ring-violet-100">
+            <Image
+              src="/images/brand/pwa-512.png"
+              alt="نشان رواج"
+              width={54}
+              height={54}
+              priority
+              className="h-full w-full object-contain"
+            />
+          </span>
+          <span className="min-w-0 text-right">
+            <strong className="block text-[28px] font-black leading-none tracking-tight text-slate-950">رواج</strong>
+            <small className="mt-2 block whitespace-nowrap text-[12px] font-extrabold text-slate-500">داشبورد کاربری</small>
+          </span>
         </Link>
-        <div className="mt-4"><WorkspaceSwitcher /></div>
       </div>
 
-      <nav className="min-h-0 flex-1 space-y-4 overflow-y-auto px-3 py-4" aria-label="ناوبری داشبورد">
-        <div className="space-y-1">
-          {primaryItems.map((item) => <NavItem key={item.href} item={item} pathname={pathname} view={view} badges={badges} onNavigate={onNavigate} />)}
+      <div className="ravaj-sidebar-scroll flex min-h-0 flex-1 flex-col overflow-y-auto px-3.5 pb-4">
+        <nav className="space-y-2 pt-1" aria-label="ناوبری داشبورد">
+          {primaryItems.map((item) => {
+            const active = isActive(pathname, view, item);
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.href}
+                href={resolveDashboardHref(item.href, workspaceId)}
+                onClick={onNavigate}
+                className={cn(
+                  "group flex h-[54px] w-full items-center gap-2.5 rounded-[18px] px-3 text-right no-underline transition-all duration-200",
+                  active
+                    ? "border border-violet-200 bg-violet-100 text-violet-700 shadow-[0_10px_26px_rgba(124,58,237,0.10)]"
+                    : "border border-transparent text-slate-500 hover:-translate-x-0.5 hover:border-violet-100 hover:bg-violet-50 hover:text-violet-700",
+                )}
+              >
+                <span className={cn(
+                  "grid h-9 w-9 shrink-0 place-items-center rounded-[14px] transition",
+                  active ? "bg-white text-violet-700 shadow-sm" : "bg-slate-50 text-slate-500 group-hover:bg-white group-hover:text-violet-700",
+                )}>
+                  <Icon className="h-5 w-5" strokeWidth={2.35} />
+                </span>
+                <span className="text-[14px] font-black">{item.label}</span>
+              </Link>
+            );
+          })}
+
+          {navGroups.map((group) => (
+            <ClassicSidebarGroup
+              key={group.label}
+              group={group}
+              pathname={pathname}
+              view={view}
+              badges={badges}
+              workspaceId={workspaceId}
+              onNavigate={onNavigate}
+            />
+          ))}
+        </nav>
+
+        <div className="my-3 h-px shrink-0 bg-violet-100/80" />
+
+        <SidebarUtilityGrid
+          workspaceId={workspaceId}
+          badges={badges}
+          onNavigate={onNavigate}
+          onLogout={onLogout}
+        />
+      </div>
+    </aside>
+  );
+}
+
+function DashboardTopbar({
+  pathname,
+  view,
+  workspaceId,
+  onOpenNav,
+  onLogout,
+}: {
+  pathname: string;
+  view: string;
+  workspaceId: string;
+  onOpenNav: () => void;
+  onLogout: () => void;
+}) {
+  const { user } = useCurrentUser();
+  const userName = user?.name?.trim() || "رواجی";
+  const [openPanel, setOpenPanel] = useState<"notifications" | "profile" | null>(null);
+  const [notifications, setNotifications] = useState<HeaderNotification[]>([]);
+  const rootRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const load = () => {
+      fetch("/api/me/notifications", { credentials: "include", cache: "no-store" })
+        .then(async (response) => response.ok ? response.json() : { notifications: [] })
+        .then((data: { notifications?: HeaderNotification[] }) => {
+          if (!active) return;
+          setNotifications((data.notifications ?? []).filter((item) => !item.read));
+        })
+        .catch(() => {
+          if (active) setNotifications([]);
+        });
+    };
+    load();
+    const timer = window.setInterval(load, 30000);
+    window.addEventListener("ravaj:notifications-changed", load);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      window.removeEventListener("ravaj:notifications-changed", load);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!openPanel) return;
+    const close = (event: PointerEvent) => {
+      const target = event.target as Node | null;
+      if (target && rootRef.current?.contains(target)) return;
+      setOpenPanel(null);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpenPanel(null);
+    };
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [openPanel]);
+
+  const unread = notifications.length;
+  const messagesActive = pathname === "/me" && view === "messages";
+
+  const openNotification = (item: HeaderNotification) => {
+    setNotifications((current) => current.filter((entry) => entry.id !== item.id));
+    fetch("/api/me/notifications", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({ ids: [item.id] }),
+    }).catch(() => {});
+    setOpenPanel(null);
+    if (item.targetHref?.startsWith("/")) {
+      window.location.assign(item.targetHref);
+      return;
+    }
+    window.location.assign(resolveDashboardHref("/me?view=for-me", workspaceId));
+  };
+
+  return (
+    <header ref={rootRef} className="sticky top-2 z-40 mx-auto w-full max-w-[1560px] px-2 sm:top-4 sm:px-5 md:px-6 xl:px-8">
+      <div className="relative rounded-[24px] border border-violet-100/80 bg-white p-2 shadow-[0_14px_46px_rgba(76,29,149,0.07)] sm:rounded-[30px] sm:p-3 sm:shadow-[0_18px_70px_rgba(76,29,149,0.08)]">
+        <div className="flex items-center justify-between gap-2 sm:gap-3" dir="rtl">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+            <Link
+              href={resolveDashboardHref("/me?view=products", workspaceId)}
+              className="group relative hidden h-[56px] items-center gap-3 overflow-hidden rounded-[22px] bg-gradient-to-l from-[#6D28D9] via-[#7C3AED] to-[#A855F7] px-6 text-[15px] font-black text-white no-underline shadow-[0_18px_40px_rgba(124,58,237,0.28)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_24px_50px_rgba(124,58,237,0.35)] lg:flex"
+            >
+              <span className="relative z-10">ساخت جدید</span>
+              <span className="relative z-10 grid h-10 w-10 place-items-center rounded-[16px] bg-white/20 transition-transform duration-300 group-hover:rotate-90">
+                <Plus className="h-5 w-5" strokeWidth={2.7} />
+              </span>
+            </Link>
+
+            <button
+              type="button"
+              onClick={onOpenNav}
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-700 transition hover:bg-violet-100 sm:h-12 sm:w-12 lg:hidden"
+              aria-label="باز کردن منو"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
+          </div>
+
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+            <Link
+              href={resolveDashboardHref("/me?view=messages", workspaceId)}
+              aria-label="گفت‌وگوهای من"
+              className={cn(
+                "grid h-11 w-11 shrink-0 place-items-center rounded-2xl border shadow-sm transition-all duration-200 no-underline hover:-translate-y-0.5 hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700 sm:h-12 sm:w-12",
+                messagesActive
+                  ? "border-violet-200 bg-violet-50 text-violet-700 ring-4 ring-violet-100"
+                  : "border-slate-100 bg-slate-50 text-slate-700",
+              )}
+            >
+              <Inbox className="h-5 w-5" />
+            </Link>
+
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setOpenPanel(openPanel === "notifications" ? null : "notifications")}
+                className={cn(
+                  "relative grid h-11 w-11 shrink-0 place-items-center rounded-2xl border shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700 sm:h-12 sm:w-12",
+                  openPanel === "notifications"
+                    ? "border-violet-200 bg-violet-50 text-violet-700 ring-4 ring-violet-100"
+                    : "border-slate-100 bg-slate-50 text-slate-700",
+                )}
+                aria-label="مشاهده اعلان‌ها"
+                aria-expanded={openPanel === "notifications"}
+              >
+                <Bell className="h-5 w-5" />
+                {unread > 0 ? (
+                  <span className="absolute -right-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-rose-500 px-1 text-[10px] font-black text-white ring-2 ring-white">
+                    {unread > 99 ? "۹۹+" : unread.toLocaleString("fa-IR")}
+                  </span>
+                ) : null}
+              </button>
+
+              {openPanel === "notifications" ? (
+                <div className="absolute left-0 top-[calc(100%+10px)] z-[9991] w-[min(330px,calc(100vw-24px))] rounded-[24px] border border-violet-100 bg-white p-2 text-right shadow-[0_24px_70px_rgba(76,29,149,0.18)]">
+                  <div className="mb-2 rounded-[20px] bg-violet-50 p-3">
+                    <p className="text-sm font-black text-slate-800">اعلان‌ها</p>
+                    <p className="mt-1 text-[11px] font-bold text-slate-500">
+                      {unread > 0 ? `${unread.toLocaleString("fa-IR")} اعلان خوانده‌نشده` : "همه را خوانده‌ای ✓"}
+                    </p>
+                  </div>
+                  {notifications.length === 0 ? (
+                    <p className="rounded-[18px] border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-xs font-bold text-slate-400">
+                      اعلان خوانده‌نشده‌ای نداری.
+                    </p>
+                  ) : (
+                    <div className="max-h-[360px] space-y-1 overflow-auto">
+                      {notifications.slice(0, 8).map((item) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => openNotification(item)}
+                          className="flex w-full items-start gap-3 rounded-[16px] bg-violet-50/50 p-3 text-right transition hover:bg-violet-50"
+                        >
+                          <span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-2xl bg-violet-100 text-violet-600">
+                            <Bell className="h-4 w-4" />
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="line-clamp-1 block text-[13px] font-black text-slate-800">{item.title}</span>
+                            {item.body ? <span className="mt-1 line-clamp-2 block text-[11px] font-bold text-slate-500">{item.body}</span> : null}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ) : null}
+            </div>
+
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setOpenPanel(openPanel === "profile" ? null : "profile")}
+                className={cn(
+                  "flex h-11 shrink-0 items-center gap-2 rounded-2xl border bg-white px-2 shadow-sm transition-all duration-200 hover:border-violet-200 hover:shadow-[0_14px_30px_rgba(124,58,237,0.10)] sm:h-auto sm:gap-3 sm:rounded-[24px] sm:px-3 sm:py-2",
+                  openPanel === "profile" ? "border-violet-200 ring-4 ring-violet-100" : "border-slate-100",
+                )}
+                aria-label="منوی پروفایل"
+                aria-expanded={openPanel === "profile"}
+              >
+                <ChevronDown className={cn("hidden h-4 w-4 text-slate-400 transition-transform sm:block", openPanel === "profile" && "rotate-180 text-violet-700")} />
+                <span className="hidden text-right sm:block">
+                  <span className="block max-w-[150px] truncate text-sm font-extrabold text-slate-800">سلام، {userName}</span>
+                  <span className="block text-xs font-bold text-slate-400">حساب من</span>
+                </span>
+                <IdentityAvatar
+                  avatar={user?.avatar}
+                  name={userName}
+                  plusBadge={user?.plusBadge === true}
+                  className="h-9 w-9 sm:h-10 sm:w-10"
+                  avatarClassName="rounded-2xl text-xs shadow-[0_10px_25px_rgba(124,58,237,0.18)] sm:text-sm"
+                />
+              </button>
+
+              {openPanel === "profile" ? (
+                <div className="absolute left-0 top-[calc(100%+10px)] z-[9991] w-[280px] rounded-[24px] border border-violet-100 bg-white p-2 text-right shadow-[0_24px_70px_rgba(76,29,149,0.18)]">
+                  <div className="mb-2 rounded-[20px] bg-violet-50 p-3">
+                    <p className="text-sm font-black text-slate-800">{userName}</p>
+                    <p className="mt-1 text-xs font-bold text-slate-500">حساب رواج</p>
+                  </div>
+                  {[
+                    { label: "حساب و تنظیمات", href: "/me?view=account", icon: Settings },
+                    { label: "هویت و نمایش عمومی", href: "/me/workspaces?view=identity", icon: UserRound },
+                    { label: "رواج پلاس", href: "/me/revenue?view=pro", icon: Sparkles },
+                  ].map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <Link
+                        key={item.label}
+                        href={resolveDashboardHref(item.href, workspaceId)}
+                        onClick={() => setOpenPanel(null)}
+                        className="flex items-center gap-3 rounded-[18px] px-3 py-3 text-right text-sm font-extrabold text-slate-700 no-underline transition hover:bg-violet-50 hover:text-violet-700"
+                      >
+                        <span className="grid h-9 w-9 place-items-center rounded-2xl bg-violet-50 text-violet-700">
+                          <Icon className="h-4 w-4" />
+                        </span>
+                        {item.label}
+                      </Link>
+                    );
+                  })}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpenPanel(null);
+                      onLogout();
+                    }}
+                    className="mt-2 flex w-full items-center gap-3 rounded-[18px] px-3 py-3 text-right text-sm font-extrabold text-rose-600 transition hover:bg-rose-50 hover:text-rose-700"
+                  >
+                    <span className="grid h-9 w-9 place-items-center rounded-2xl bg-rose-50 text-rose-600">
+                      <LogOut className="h-4 w-4" />
+                    </span>
+                    خروج از حساب
+                  </button>
+                </div>
+              ) : null}
+            </div>
+          </div>
         </div>
-        {navGroups.map((group) => {
-          const GroupIcon = group.icon;
-          return (
-            <section key={group.label}>
-              <div className="mb-1.5 flex items-center gap-2 px-3 text-[10px] font-black text-slate-400">
-                <GroupIcon className="h-3.5 w-3.5" /><span>{group.label}</span>
-              </div>
-              <div className="space-y-1">
-                {group.items.map((item) => <NavItem key={item.href + item.label} item={item} pathname={pathname} view={view} badges={badges} onNavigate={onNavigate} />)}
-              </div>
-            </section>
-          );
-        })}
-      </nav>
 
-      <div className="shrink-0 border-t border-violet-100 p-3">
-        <button type="button" onClick={onLogout} className="flex h-11 w-full items-center gap-2.5 rounded-2xl px-3 text-right text-xs font-black text-rose-600 transition hover:bg-rose-50">
-          <LogOut className="h-4 w-4" /> خروج از حساب
-        </button>
+        <div className="mt-2 lg:hidden">
+          <Link
+            href={resolveDashboardHref("/me?view=products", workspaceId)}
+            className="flex h-[50px] w-full items-center justify-center gap-3 rounded-[20px] bg-gradient-to-l from-[#6D28D9] via-[#7C3AED] to-[#A855F7] px-5 text-[14px] font-black text-white no-underline shadow-[0_14px_32px_rgba(124,58,237,0.22)]"
+          >
+            <span>ساخت جدید</span>
+            <span className="grid h-9 w-9 place-items-center rounded-[14px] bg-white/20">
+              <Plus className="h-5 w-5" strokeWidth={2.7} />
+            </span>
+          </Link>
+        </div>
       </div>
-    </div>
+    </header>
   );
 }
 
@@ -235,45 +735,35 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [badges, setBadges] = useState<Record<string, number>>({});
   const mobileCloseRef = useRef<HTMLButtonElement | null>(null);
-  const lastMobileTriggerRef = useRef<HTMLButtonElement | null>(null);
-
-  const openMobileMenu = (trigger: HTMLButtonElement) => {
-    lastMobileTriggerRef.current = trigger;
-    setMobileOpen(true);
-  };
-
-  const closeMobileMenu = (restoreFocus = true) => {
-    setMobileOpen(false);
-    if (restoreFocus) {
-      window.requestAnimationFrame(() => lastMobileTriggerRef.current?.focus());
-    }
-  };
-
-  const refreshBadges = useMemo(() => {
-    return () => {
-      fetch("/api/me/nav-badges", { credentials: "include", cache: "no-store" })
-        .then(async (response) => response.ok ? response.json() : { badges: {} })
-        .then((data: { badges?: Record<string, number> }) => setBadges(data.badges ?? {}))
-        .catch(() => setBadges({}));
-    };
-  }, []);
 
   useEffect(() => {
-    refreshBadges();
-    window.addEventListener("ravaj:notifications-changed", refreshBadges);
-    window.addEventListener("ravaj:notifications-sync", refreshBadges);
-    return () => {
-      window.removeEventListener("ravaj:notifications-changed", refreshBadges);
-      window.removeEventListener("ravaj:notifications-sync", refreshBadges);
+    let active = true;
+    const refresh = () => {
+      fetch("/api/me/nav-badges", { credentials: "include", cache: "no-store" })
+        .then(async (response) => response.ok ? response.json() : { badges: {} })
+        .then((data: { badges?: Record<string, number> }) => {
+          if (active) setBadges(data.badges ?? {});
+        })
+        .catch(() => {
+          if (active) setBadges({});
+        });
     };
-  }, [refreshBadges, pathname, view]);
+    refresh();
+    window.addEventListener("ravaj:notifications-changed", refresh);
+    window.addEventListener("ravaj:notifications-sync", refresh);
+    return () => {
+      active = false;
+      window.removeEventListener("ravaj:notifications-changed", refresh);
+      window.removeEventListener("ravaj:notifications-sync", refresh);
+    };
+  }, [pathname, view]);
 
   useEffect(() => {
     if (!mobileOpen) return;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") closeMobileMenu();
+      if (event.key === "Escape") setMobileOpen(false);
     };
     window.addEventListener("keydown", onKeyDown);
     window.requestAnimationFrame(() => mobileCloseRef.current?.focus());
@@ -283,45 +773,45 @@ export function DashboardShell({ children }: { children: ReactNode }) {
     };
   }, [mobileOpen]);
 
-  const mobileMoreActive = !mobilePrimaryItems.some((item) => isActive(pathname, view, item));
-
   async function logout() {
-    try { await fetch("/api/auth/logout", { method: "POST", credentials: "include" }); }
-    finally { window.location.href = "/"; }
+    try {
+      await fetch("/api/auth/logout", { method: "POST", credentials: "include" });
+    } finally {
+      window.location.href = "/";
+    }
   }
 
-  // The main /me page already ships the original Rawag dashboard chrome
-  // (classic topbar + classic sidebar). Do not wrap it in the newer shell,
-  // otherwise users see the duplicate "Dashboard Rawag / overview" header
-  // and the workspace switcher instead of the classic dashboard header.
-  if (pathname === "/me") return <>{children}</>;
+  const mobileMoreActive = !mobilePrimaryItems.some((item) => isActive(pathname, view, item));
 
   return (
     <div dir="rtl" className="dashboard-shell min-h-screen overflow-x-hidden bg-[#fbf9ff] text-slate-950 [font-family:var(--font-vazirmatn),var(--font-iransans),Tahoma,sans-serif]">
-      <aside className="fixed inset-y-3 right-3 z-40 hidden w-[286px] overflow-hidden rounded-[30px] border border-violet-100 bg-white/95 shadow-[0_24px_80px_rgba(76,29,149,0.10)] backdrop-blur-xl lg:block xl:w-[302px]">
-        <SidebarContent pathname={pathname} view={view} badges={badges} onLogout={() => void logout()} />
+      <aside className="fixed bottom-0 right-0 top-0 z-50 hidden w-[304px] p-3 lg:block xl:w-[320px]">
+        <div className="h-[100dvh] min-h-0 max-h-full">
+          <SidebarContent
+            pathname={pathname}
+            view={view}
+            badges={badges}
+            workspaceId={workspaceId}
+            onLogout={() => void logout()}
+          />
+        </div>
       </aside>
 
       {mobileOpen ? (
         <div className="fixed inset-0 z-[70] lg:hidden">
           <button
             type="button"
-            aria-label="بستن منوی بیشتر"
-            onClick={() => closeMobileMenu()}
-            className="absolute inset-0 bg-slate-950/30 backdrop-blur-sm"
+            aria-label="بستن منوی داشبورد"
+            onClick={() => setMobileOpen(false)}
+            className="absolute inset-0 bg-slate-950/30"
           />
-          <aside
-            role="dialog"
-            aria-modal="true"
-            aria-label="منوی بیشتر داشبورد"
-            className="absolute inset-y-0 right-0 w-[min(92vw,340px)] overflow-hidden bg-white pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] shadow-2xl"
-          >
+          <aside className="absolute bottom-0 right-0 top-0 w-[88vw] max-w-[340px] p-3">
             <button
               ref={mobileCloseRef}
               type="button"
-              onClick={() => closeMobileMenu()}
+              onClick={() => setMobileOpen(false)}
               aria-label="بستن منو"
-              className="absolute left-3 top-[calc(.75rem+env(safe-area-inset-top))] z-10 grid h-11 w-11 place-items-center rounded-2xl bg-slate-50 text-slate-600 outline-none focus-visible:ring-2 focus-visible:ring-violet-400"
+              className="absolute left-6 top-6 z-20 grid h-9 w-9 place-items-center rounded-2xl bg-slate-50 text-slate-600 hover:bg-rose-50 hover:text-rose-500"
             >
               <X className="h-5 w-5" />
             </button>
@@ -329,7 +819,8 @@ export function DashboardShell({ children }: { children: ReactNode }) {
               pathname={pathname}
               view={view}
               badges={badges}
-              onNavigate={() => closeMobileMenu(false)}
+              workspaceId={workspaceId}
+              onNavigate={() => setMobileOpen(false)}
               onLogout={() => void logout()}
             />
           </aside>
@@ -337,24 +828,13 @@ export function DashboardShell({ children }: { children: ReactNode }) {
       ) : null}
 
       <div className="lg:pr-[304px] xl:pr-[320px]">
-        <header className="sticky top-0 z-30 border-b border-violet-100/80 bg-[#fbf9ff]/90 px-3 py-3 backdrop-blur-xl sm:px-5 lg:px-7">
-          <div className="mx-auto flex w-full max-w-[1560px] items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-2">
-              <button
-                type="button"
-                onClick={(event) => openMobileMenu(event.currentTarget)}
-                className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-700 outline-none focus-visible:ring-2 focus-visible:ring-violet-400 lg:hidden"
-                aria-label="باز کردن منوی داشبورد"
-                aria-haspopup="dialog"
-                aria-expanded={mobileOpen}
-              >
-                <Menu className="h-5 w-5" />
-              </button>
-              <div className="min-w-0"><p className="text-[10px] font-black text-violet-500">داشبورد رواج</p><p className="truncate text-sm font-black text-slate-800">{navGroups.flatMap((group) => group.items).concat(primaryItems).find((item) => isActive(pathname, view, item))?.label ?? "داشبورد"}</p></div>
-            </div>
-            <div className="max-w-[min(62vw,340px)]"><WorkspaceSwitcher compact /></div>
-          </div>
-        </header>
+        <DashboardTopbar
+          pathname={pathname}
+          view={view}
+          workspaceId={workspaceId}
+          onOpenNav={() => setMobileOpen(true)}
+          onLogout={() => void logout()}
+        />
 
         <div className="mx-auto w-full max-w-[1560px] min-w-0 px-3 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-4 sm:px-5 md:px-6 lg:pb-8 xl:px-8">
           {children}
@@ -363,7 +843,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
 
       <nav
         aria-label="ناوبری اصلی موبایل"
-        className="fixed inset-x-0 bottom-0 z-[60] border-t border-violet-100 bg-white/95 px-2 pb-[max(.4rem,env(safe-area-inset-bottom))] pt-1.5 shadow-[0_-12px_36px_rgba(76,29,149,.10)] backdrop-blur-xl lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-[60] border-t border-violet-100 bg-white/95 px-2 pb-[max(.4rem,env(safe-area-inset-bottom))] pt-1.5 shadow-[0_-12px_36px_rgba(76,29,149,.10)] lg:hidden"
       >
         <div className="mx-auto grid max-w-md grid-cols-4 gap-1">
           {mobilePrimaryItems.map((item) => {
@@ -375,10 +855,10 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                 key={item.href}
                 href={resolveDashboardHref(item.href, workspaceId)}
                 aria-current={active ? "page" : undefined}
-                className={[
-                  "relative flex min-h-12 flex-col items-center justify-center gap-1 rounded-2xl px-1 text-[10px] font-black no-underline outline-none transition focus-visible:ring-2 focus-visible:ring-violet-400",
+                className={cn(
+                  "relative flex min-h-12 flex-col items-center justify-center gap-1 rounded-2xl px-1 text-[10px] font-black no-underline transition",
                   active ? "bg-violet-50 text-violet-800" : "text-slate-500",
-                ].join(" ")}
+                )}
               >
                 <Icon className="h-5 w-5" />
                 <span>{item.label}</span>
@@ -392,13 +872,11 @@ export function DashboardShell({ children }: { children: ReactNode }) {
           })}
           <button
             type="button"
-            onClick={(event) => openMobileMenu(event.currentTarget)}
-            aria-haspopup="dialog"
-            aria-expanded={mobileOpen}
-            className={[
-              "flex min-h-12 flex-col items-center justify-center gap-1 rounded-2xl px-1 text-[10px] font-black outline-none transition focus-visible:ring-2 focus-visible:ring-violet-400",
+            onClick={() => setMobileOpen(true)}
+            className={cn(
+              "flex min-h-12 flex-col items-center justify-center gap-1 rounded-2xl px-1 text-[10px] font-black transition",
               mobileMoreActive || mobileOpen ? "bg-violet-50 text-violet-800" : "text-slate-500",
-            ].join(" ")}
+            )}
           >
             <Menu className="h-5 w-5" />
             <span>بیشتر</span>
