@@ -307,14 +307,22 @@ function emitNotificationSync(detail: { notifications?: NotificationBadgeSource[
   window.dispatchEvent(new CustomEvent("ravaj:notifications-sync", { detail }));
 }
 
+type SidebarItemId =
+  | DashboardView
+  | "growth-tools"
+  | "ravaj-plus"
+  | "public-identity"
+  | "workspace-members";
+
 type NavItem = {
-  id: DashboardView;
+  id: SidebarItemId;
   title: string;
   icon: LucideIcon;
   badge?: string;
+  href?: string;
 };
 
-type SidebarGroupId = "manage" | "tracking" | "finance";
+type SidebarGroupId = "manage" | "tracking" | "growth" | "plus" | "identity" | "finance";
 
 type SidebarNavGroup = {
   id: SidebarGroupId;
@@ -389,7 +397,6 @@ const toneClasses: Record<Tone, {
 };
 
 const sidebarHomeItem: NavItem = { id: "for-me", title: "نمای کلی", icon: Home };
-const sidebarGrowthItem: NavItem = { id: "badges", title: "رشد و اعتبار", icon: Award };
 const sidebarAccountItem: NavItem = { id: "account", title: "حساب من", icon: User };
 
 const sidebarGroups: SidebarNavGroup[] = [
@@ -417,6 +424,32 @@ const sidebarGroups: SidebarNavGroup[] = [
     ],
   },
   {
+    id: "growth",
+    title: "رشد",
+    icon: TrendingUp,
+    items: [
+      { id: "badges", title: "رشد و اعتبار", icon: Award },
+      { id: "growth-tools", title: "ابزارهای رشد", icon: Rocket, href: "/me/revenue?view=promotions" },
+    ],
+  },
+  {
+    id: "plus",
+    title: "رواج پلاس",
+    icon: Star,
+    items: [
+      { id: "ravaj-plus", title: "رواج پلاس و اشتراک", icon: Star, href: "/me/revenue?view=pro" },
+    ],
+  },
+  {
+    id: "identity",
+    title: "هویت عمومی",
+    icon: Globe2,
+    items: [
+      { id: "public-identity", title: "هویت و نمایش عمومی", icon: User, href: "/me/workspaces?view=identity" },
+      { id: "workspace-members", title: "همکاران و دسترسی‌ها", icon: Users, href: "/me/workspaces?view=members" },
+    ],
+  },
+  {
     id: "finance",
     title: "مالی و پاداش",
     icon: WalletCards,
@@ -439,6 +472,15 @@ function getSidebarGroupId(view: DashboardView): SidebarGroupId | null {
   const comparableView = sidebarComparableView(view);
   const group = sidebarGroups.find((item) => item.items.some((child) => child.id === comparableView));
   return group?.id ?? null;
+}
+
+function goToDashboardRoute(href: string) {
+  if (typeof window === "undefined") return;
+  const currentParams = new URLSearchParams(window.location.search);
+  const target = new URL(href, window.location.origin);
+  const workspaceId = currentParams.get("workspace")?.trim();
+  if (workspaceId) target.searchParams.set("workspace", workspaceId);
+  window.location.assign(target.pathname + target.search + target.hash);
 }
 
 // ناوبری داخلیِ داشبورد از هر کامپوننتی، بدون prop-drilling: URL را عوض می‌کند و
@@ -8591,15 +8633,24 @@ function SidebarContent({
     onClose?.();
   }
 
+  function activateItem(item: NavItem) {
+    if (item.href) {
+      goToDashboardRoute(item.href);
+      onClose?.();
+      return;
+    }
+    onViewChange(item.id as DashboardView);
+    onClose?.();
+  }
+
   function selectDirect(item: NavItem) {
     setOpenGroupId(null);
-    onViewChange(item.id);
-    onClose?.();
+    activateItem(item);
   }
 
   function selectGroup(group: SidebarNavGroup) {
     setOpenGroupId(group.id);
-    onViewChange(group.items[0].id);
+    activateItem(group.items[0]);
   }
 
   function toggleGroup(group: SidebarNavGroup) {
@@ -8607,9 +8658,10 @@ function SidebarContent({
   }
 
   function selectChild(item: NavItem) {
-    setOpenGroupId(getSidebarGroupId(item.id));
-    onViewChange(item.id);
-    onClose?.();
+    if (!item.href) {
+      setOpenGroupId(getSidebarGroupId(item.id as DashboardView));
+    }
+    activateItem(item);
   }
 
   return (
@@ -8650,12 +8702,6 @@ function SidebarContent({
               onSelectChild={selectChild}
             />
           ))}
-
-          <SidebarHomeButton
-            item={sidebarGrowthItem}
-            active={activeView === "badges"}
-            onSelect={() => selectDirect(sidebarGrowthItem)}
-          />
 
         </nav>
 
@@ -8900,63 +8946,22 @@ function SidebarActionGrid({
   onLogoutClick: () => void;
 }) {
   return (
-    <div className="mt-auto shrink-0 pt-3">
-      <div className="rounded-[24px] border border-violet-100 bg-white p-2 shadow-[0_12px_34px_rgba(76,29,149,0.055)]">
-        <div className="grid w-full grid-cols-2 gap-1.5">
-          <SidebarActionTile
-            icon={Settings}
-            title="تنظیمات"
-            active={activeView === "account"}
-            onClick={onSelectSettings}
-            tone="violet"
-          />
-          <SidebarActionTile
-            icon={LifeBuoy}
-            title="پشتیبانی"
-            active={activeView === "support"}
-            onClick={onSelectTickets}
-            tone="emerald"
-            badge={badges.support}
-          />
-          <SidebarActionTile
-            icon={Share2}
-            title="دعوت دوستان"
-            active={activeView === "invite"}
-            onClick={onSelectInvite}
-            tone="amber"
-            badge={badges.invite}
-          />
-          <SidebarActionTile
-            icon={LogOut}
-            title="خروج"
-            onClick={onLogoutClick}
-            danger
-          />
-        </div>
+    <div className="mt-auto shrink-0 pt-1">
+      <div className="grid w-full grid-cols-2 gap-3">
+        <SidebarActionTile icon={Settings} title="تنظیمات" active={activeView === "account"} onClick={onSelectSettings} tone="violet" />
+        <SidebarActionTile icon={LifeBuoy} title="پشتیبانی" active={activeView === "support"} onClick={onSelectTickets} tone="lavender" badge={badges.support} />
+        <SidebarActionTile icon={Share2} title="دعوت دوستان" active={activeView === "invite"} onClick={onSelectInvite} tone="orchid" badge={badges.invite} />
+        <SidebarActionTile icon={LogOut} title="خروج" onClick={onLogoutClick} danger />
       </div>
     </div>
   );
 }
 
-type SidebarActionTone = "violet" | "emerald" | "amber";
+type SidebarActionTone = "violet" | "lavender" | "orchid";
 
 const sidebarActionTones: Record<
   SidebarActionTone,
-  {
-    baseText: string;
-    hoverText: string;
-    hoverBg: string;
-    activeBg: string;
-    iconBg: string;
-    iconText: string;
-    iconShadow: string;
-    wave: string;
-    corner: string;
-    cornerSoft: string;
-    dot: string;
-    badgeBg: string;
-    badgeShadow: string;
-  }
+  { baseText: string; hoverText: string; hoverBg: string; activeBg: string; iconBg: string; iconText: string }
 > = {
   violet: {
     baseText: "text-slate-500",
@@ -8965,49 +8970,22 @@ const sidebarActionTones: Record<
     activeBg: "is-active bg-violet-50/85 text-violet-700",
     iconBg: "bg-slate-100 group-hover:bg-violet-100/75 group-[.is-active]:bg-violet-100/75",
     iconText: "text-slate-600 group-hover:text-violet-600 group-[.is-active]:text-violet-600",
-    iconShadow: "group-hover:shadow-[0_10px_22px_rgba(124,58,237,0.14)] group-[.is-active]:shadow-[0_10px_22px_rgba(124,58,237,0.14)]",
-    wave:
-      "bg-[linear-gradient(115deg,transparent_0%,transparent_38%,rgba(139,92,246,0)_43%,rgba(139,92,246,0.22)_49%,rgba(255,255,255,0.48)_52%,rgba(139,92,246,0.16)_56%,transparent_64%,transparent_100%)]",
-    corner: "border-violet-400",
-    cornerSoft: "before:border-violet-300",
-    dot: "bg-violet-500",
-    badgeBg: "bg-slate-500 group-hover:bg-violet-600 group-[.is-active]:bg-violet-600",
-    badgeShadow:
-      "shadow-[0_4px_12px_rgba(100,116,139,0.22)] group-hover:shadow-[0_4px_12px_rgba(124,58,237,0.30)] group-[.is-active]:shadow-[0_4px_12px_rgba(124,58,237,0.30)]",
   },
-  emerald: {
+  lavender: {
     baseText: "text-slate-500",
-    hoverText: "hover:text-emerald-700",
-    hoverBg: "hover:bg-emerald-50/75",
-    activeBg: "is-active bg-emerald-50/90 text-emerald-700",
-    iconBg: "bg-slate-100 group-hover:bg-emerald-100/80 group-[.is-active]:bg-emerald-100/80",
-    iconText: "text-slate-600 group-hover:text-emerald-700 group-[.is-active]:text-emerald-700",
-    iconShadow: "group-hover:shadow-[0_10px_22px_rgba(5,150,105,0.14)] group-[.is-active]:shadow-[0_10px_22px_rgba(5,150,105,0.14)]",
-    wave:
-      "bg-[linear-gradient(115deg,transparent_0%,transparent_38%,rgba(16,185,129,0)_43%,rgba(16,185,129,0.20)_49%,rgba(255,255,255,0.56)_52%,rgba(16,185,129,0.14)_56%,transparent_64%,transparent_100%)]",
-    corner: "border-emerald-400",
-    cornerSoft: "before:border-emerald-300",
-    dot: "bg-emerald-500",
-    badgeBg: "bg-slate-500 group-hover:bg-emerald-600 group-[.is-active]:bg-emerald-600",
-    badgeShadow:
-      "shadow-[0_4px_12px_rgba(100,116,139,0.22)] group-hover:shadow-[0_4px_12px_rgba(5,150,105,0.30)] group-[.is-active]:shadow-[0_4px_12px_rgba(5,150,105,0.30)]",
+    hoverText: "hover:text-violet-700",
+    hoverBg: "hover:bg-violet-50/75",
+    activeBg: "is-active bg-violet-50/85 text-violet-700",
+    iconBg: "bg-slate-100 group-hover:bg-violet-100/75 group-[.is-active]:bg-violet-100/75",
+    iconText: "text-slate-600 group-hover:text-violet-600 group-[.is-active]:text-violet-600",
   },
-  amber: {
+  orchid: {
     baseText: "text-slate-500",
-    hoverText: "hover:text-amber-800",
-    hoverBg: "hover:bg-amber-50/80",
-    activeBg: "is-active bg-amber-50/95 text-amber-800",
-    iconBg: "bg-slate-100 group-hover:bg-amber-100/85 group-[.is-active]:bg-amber-100/85",
-    iconText: "text-slate-600 group-hover:text-amber-700 group-[.is-active]:text-amber-700",
-    iconShadow: "group-hover:shadow-[0_10px_22px_rgba(217,119,6,0.14)] group-[.is-active]:shadow-[0_10px_22px_rgba(217,119,6,0.14)]",
-    wave:
-      "bg-[linear-gradient(115deg,transparent_0%,transparent_38%,rgba(245,158,11,0)_43%,rgba(245,158,11,0.21)_49%,rgba(255,255,255,0.58)_52%,rgba(245,158,11,0.15)_56%,transparent_64%,transparent_100%)]",
-    corner: "border-amber-400",
-    cornerSoft: "before:border-amber-300",
-    dot: "bg-amber-500",
-    badgeBg: "bg-slate-500 group-hover:bg-amber-500 group-[.is-active]:bg-amber-500",
-    badgeShadow:
-      "shadow-[0_4px_12px_rgba(100,116,139,0.22)] group-hover:shadow-[0_4px_12px_rgba(217,119,6,0.30)] group-[.is-active]:shadow-[0_4px_12px_rgba(217,119,6,0.30)]",
+    hoverText: "hover:text-violet-700",
+    hoverBg: "hover:bg-violet-50/75",
+    activeBg: "is-active bg-violet-50/85 text-violet-700",
+    iconBg: "bg-slate-100 group-hover:bg-violet-100/75 group-[.is-active]:bg-violet-100/75",
+    iconText: "text-slate-600 group-hover:text-violet-600 group-[.is-active]:text-violet-600",
   },
 };
 
@@ -9035,42 +9013,32 @@ function SidebarActionTile({
       type="button"
       onClick={onClick}
       className={cn(
-        "group relative flex h-[88px] w-full cursor-pointer flex-col items-center justify-center gap-2 overflow-hidden rounded-[18px] border border-transparent bg-transparent p-2 text-center transition-all duration-200",
+        "group relative flex h-[96px] w-full cursor-pointer flex-col items-start justify-between overflow-hidden rounded-[22px] border-0 bg-transparent p-3 text-right transition-all duration-300 ease-out",
         danger
-          ? "text-rose-600 hover:bg-rose-50/70 hover:text-rose-700"
-          : cn(
-              current.baseText,
-              current.hoverText,
-              "hover:bg-slate-50/90",
-            ),
-        active && !danger && "is-active bg-violet-50/80 text-violet-700",
+          ? "text-rose-500 hover:-translate-y-0.5 hover:bg-rose-50/70 hover:text-rose-600 active:scale-[0.98]"
+          : cn(current.baseText, current.hoverBg, current.hoverText, "hover:-translate-y-0.5 active:scale-[0.98]"),
+        active && !danger && current.activeBg,
+        active && danger && "is-active bg-rose-50/75 text-rose-600",
       )}
     >
       {badge ? (
-        <span
-          className={cn(
-            "absolute left-2 top-2 grid h-5 min-w-5 place-items-center rounded-full px-1 text-[10px] font-black text-white",
-            danger ? "bg-rose-500" : current.badgeBg,
-          )}
-        >
+        <span className="absolute left-2.5 top-2.5 z-20 grid h-5 min-w-5 place-items-center rounded-full bg-rose-500 px-1 text-[10px] font-black text-white shadow-[0_4px_12px_rgba(244,63,94,0.35)]">
           {toFa(badge)}
         </span>
       ) : null}
 
       <span
         className={cn(
-          "grid h-10 w-10 place-items-center rounded-[15px] transition-all duration-200 group-hover:scale-105",
+          "relative z-10 grid h-[37px] w-[37px] place-items-center rounded-[15px] transition-all duration-300 ease-out group-hover:-translate-y-0.5 group-hover:scale-[1.07]",
           danger
-            ? "bg-rose-50 text-rose-500"
+            ? "bg-rose-50 text-rose-500 group-hover:bg-rose-100/80"
             : cn(current.iconBg, current.iconText),
         )}
       >
         <Icon className="h-5 w-5" strokeWidth={2.35} />
       </span>
 
-      <span className="max-w-full text-[12px] font-black leading-[1.45]">
-        {title}
-      </span>
+      <span className="relative z-10 max-w-full text-[12px] font-black leading-[1.45]">{title}</span>
     </button>
   );
 }
