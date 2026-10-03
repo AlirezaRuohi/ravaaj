@@ -68,7 +68,7 @@ const primaryItems: DashboardNavItem[] = [
 ];
 
 const mobilePrimaryItems: DashboardNavItem[] = [
-  { label: "برای من", href: "/me?view=for-me", view: "for-me", icon: Home },
+  { label: "نمای کلی", href: "/me?view=for-me", view: "for-me", icon: Home },
   { label: "محصولات", href: "/me?view=products", view: "products", icon: Box, badgeKey: "products" },
   { label: "گفت‌وگوها", href: "/me?view=messages", view: "messages", icon: MessageCircle, badgeKey: "messages" },
 ];
@@ -482,7 +482,7 @@ function DashboardTopbar({
   pathname: string;
   view: string;
   workspaceId: string;
-  onOpenNav: () => void;
+  onOpenNav: (trigger: HTMLButtonElement) => void;
   onLogout: () => void;
 }) {
   const { user } = useCurrentUser();
@@ -569,7 +569,7 @@ function DashboardTopbar({
 
             <button
               type="button"
-              onClick={onOpenNav}
+              onClick={(event) => onOpenNav(event.currentTarget)}
               className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-700 transition hover:bg-violet-100 sm:h-12 sm:w-12 lg:hidden"
               aria-label="باز کردن منو"
             >
@@ -742,6 +742,19 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [badges, setBadges] = useState<Record<string, number>>({});
   const mobileCloseRef = useRef<HTMLButtonElement | null>(null);
+  const lastMobileTriggerRef = useRef<HTMLButtonElement | null>(null);
+
+  const openMobileMenu = (trigger: HTMLButtonElement) => {
+    lastMobileTriggerRef.current = trigger;
+    setMobileOpen(true);
+  };
+
+  const closeMobileMenu = (restoreFocus = true) => {
+    setMobileOpen(false);
+    if (restoreFocus) {
+      window.requestAnimationFrame(() => lastMobileTriggerRef.current?.focus());
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -771,7 +784,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setMobileOpen(false);
+      if (event.key === "Escape") closeMobileMenu();
     };
     window.addEventListener("keydown", onKeyDown);
     window.requestAnimationFrame(() => mobileCloseRef.current?.focus());
@@ -810,14 +823,19 @@ export function DashboardShell({ children }: { children: ReactNode }) {
           <button
             type="button"
             aria-label="بستن منوی داشبورد"
-            onClick={() => setMobileOpen(false)}
+            onClick={() => closeMobileMenu()}
             className="absolute inset-0 bg-slate-950/30"
           />
-          <aside className="absolute bottom-0 right-0 top-0 w-[88vw] max-w-[340px] p-3">
+          <aside
+            role="dialog"
+            aria-modal="true"
+            aria-label="منوی داشبورد"
+            className="absolute bottom-0 right-0 top-0 w-[88vw] max-w-[340px] p-3"
+          >
             <button
               ref={mobileCloseRef}
               type="button"
-              onClick={() => setMobileOpen(false)}
+              onClick={() => closeMobileMenu()}
               aria-label="بستن منو"
               className="absolute left-6 top-6 z-20 grid h-9 w-9 place-items-center rounded-2xl bg-slate-50 text-slate-600 hover:bg-rose-50 hover:text-rose-500"
             >
@@ -828,7 +846,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
               view={view}
               badges={badges}
               workspaceId={workspaceId}
-              onNavigate={() => setMobileOpen(false)}
+              onNavigate={() => closeMobileMenu(false)}
               onLogout={() => void logout()}
             />
           </aside>
@@ -840,7 +858,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
           pathname={pathname}
           view={view}
           workspaceId={workspaceId}
-          onOpenNav={() => setMobileOpen(true)}
+          onOpenNav={openMobileMenu}
           onLogout={() => void logout()}
         />
 
@@ -880,7 +898,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
           })}
           <button
             type="button"
-            onClick={() => setMobileOpen(true)}
+            onClick={(event) => openMobileMenu(event.currentTarget)}
             className={cn(
               "flex min-h-12 flex-col items-center justify-center gap-1 rounded-2xl px-1 text-[10px] font-black transition",
               mobileMoreActive || mobileOpen ? "bg-violet-50 text-violet-800" : "text-slate-500",
