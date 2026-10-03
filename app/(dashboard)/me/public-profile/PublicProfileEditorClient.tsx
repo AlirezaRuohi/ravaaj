@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
-import { Check, ExternalLink, Eye, EyeOff, Globe2, Loader2, MapPin, Save, ShieldCheck, UserRound } from "lucide-react";
+import { ArrowRight, Check, ExternalLink, Eye, EyeOff, Globe2, Loader2, MapPin, Save, ShieldCheck, UserRound } from "lucide-react";
 import { UserAvatar } from "@/components/UserAvatar";
 import { IdentityImpactPreview } from "@/components/identity/IdentityImpactPreview";
 import { readyAvatars } from "@/lib/avatars";
@@ -149,12 +149,25 @@ export default function PublicProfileEditorClient({ embedded = false }: { embedd
               title="پروفایل عمومی من"
               subtitle="خودت مشخص می‌کنی چه اطلاعاتی بیرون از حساب نمایش داده شود."
               icon={UserRound}
-              actions={publicUrl ? (
-                <Link href={publicUrl} target="_blank" className="inline-flex h-11 items-center gap-2 rounded-xl border border-violet-100 bg-white px-4 text-xs font-black text-violet-700 no-underline">
-                  <ExternalLink className="h-4 w-4" />
-                  مشاهده صفحه عمومی
-                </Link>
-              ) : undefined}
+              actions={(
+                <>
+                  <Link
+                    href="/me?view=account"
+                    aria-label="بازگشت به حساب من"
+                    title="بازگشت به حساب من"
+                    className="inline-flex h-11 items-center gap-2 rounded-xl border border-violet-100 bg-white px-4 text-xs font-black text-violet-700 no-underline"
+                  >
+                    <ArrowRight className="h-4 w-4" />
+                    حساب من
+                  </Link>
+                  {publicUrl ? (
+                    <Link href={publicUrl} target="_blank" className="inline-flex h-11 items-center gap-2 rounded-xl border border-violet-100 bg-white px-4 text-xs font-black text-violet-700 no-underline">
+                      <ExternalLink className="h-4 w-4" />
+                      مشاهده صفحه عمومی
+                    </Link>
+                  ) : null}
+                </>
+              )}
             />
           </div>
         )}
