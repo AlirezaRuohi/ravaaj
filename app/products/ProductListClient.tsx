@@ -754,16 +754,17 @@ function HeroSection() {
         <h1 className="mt-5 text-[2.25rem] font-black leading-[1.16] tracking-[-0.055em] text-[#191247] sm:text-5xl md:text-6xl lg:text-[5rem] lg:leading-[1.07] xl:text-[5.7rem]">
           کشف{" "}
           <span className="bg-[linear-gradient(90deg,#5B21B6,#7C3AED,#4C1D95)] bg-clip-text text-transparent">
-            محصولاتی
+            محصولات دیجیتال ایرانی
           </span>{" "}
-          که ارزش دیده‌شدن دارند
+          و محصولات تازه
         </h1>
 
         <p className="mx-auto mt-5 max-w-3xl text-sm font-bold leading-7 text-slate-500 sm:text-lg sm:leading-8 lg:text-[1.35rem] lg:leading-10 xl:text-[1.55rem]">
-          جایی برای پیدا کردن ابزارها، اپلیکیشن‌ها و محصولات فیزیکی تازه،
-          کاربردی و خلاقانه.
+          محصولات دیجیتال ایران، ابزارها و اپلیکیشن‌های تازه را کشف کن و در کنار
+          آن محصولات فیزیکی جدید را هم ببین.
           <br className="hidden md:block" />
-          محصول‌ها را ببین، رأی بده و به رشد محصولات خوب کمک کن.
+          محصول‌ها را بررسی کن، رأی بده و با سیگنال‌های واقعی جامعه به رشد
+          محصولات خوب کمک کن.
         </p>
 
         <div className="mx-auto mt-5 grid max-w-[360px] grid-cols-3 gap-2 px-2 sm:mt-7 sm:flex sm:max-w-none sm:flex-wrap sm:items-center sm:justify-center sm:gap-4 sm:px-0 lg:gap-5">
