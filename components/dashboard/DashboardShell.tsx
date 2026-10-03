@@ -217,11 +217,8 @@ function ClassicSidebarGroup({
 }) {
   const GroupIcon = group.icon;
   const active = group.items.some((item) => isActive(pathname, view, item));
-  const [open, setOpen] = useState(active);
-
-  useEffect(() => {
-    if (active) setOpen(true);
-  }, [active]);
+  const [open, setOpen] = useState(false);
+  const expanded = active || open;
 
   const count = group.items.reduce((sum, item) => (
     sum + (item.badgeKey ? badges[item.badgeKey] ?? 0 : 0)
@@ -238,7 +235,7 @@ function ClassicSidebarGroup({
             ? "border border-violet-200 bg-violet-100 text-violet-700 shadow-[0_10px_26px_rgba(124,58,237,0.10)]"
             : "border border-transparent text-slate-500 hover:-translate-x-0.5 hover:border-violet-100 hover:bg-violet-50 hover:text-violet-700",
         )}
-        aria-expanded={open}
+        aria-expanded={expanded}
       >
         <span className="flex min-w-0 items-center gap-2.5">
           <span className={cn(
@@ -260,16 +257,16 @@ function ClassicSidebarGroup({
           ) : null}
           <span className={cn(
             "grid h-8 w-8 place-items-center rounded-xl transition",
-            open ? "bg-white text-violet-700 shadow-sm" : "text-slate-500",
+            expanded ? "bg-white text-violet-700 shadow-sm" : "text-slate-500",
           )}>
-            <ChevronDown className={cn("h-4 w-4 transition-transform", open && "rotate-180")} />
+            <ChevronDown className={cn("h-4 w-4 transition-transform", expanded && "rotate-180")} />
           </span>
         </span>
       </button>
 
       <div className={cn(
         "grid transition-all duration-200",
-        open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
+        expanded ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
       )}>
         <div className="overflow-hidden">
           <div className="mr-5 mt-2 space-y-1.5 border-r border-violet-100 pr-2.5 pl-1">
@@ -507,11 +504,12 @@ function DashboardTopbar({
           if (active) setNotifications([]);
         });
     };
-    load();
+    const initialLoad = window.setTimeout(load, 0);
     const timer = window.setInterval(load, 30000);
     window.addEventListener("ravaj:notifications-changed", load);
     return () => {
       active = false;
+      window.clearTimeout(initialLoad);
       window.clearInterval(timer);
       window.removeEventListener("ravaj:notifications-changed", load);
     };
@@ -757,11 +755,12 @@ export function DashboardShell({ children }: { children: ReactNode }) {
           if (active) setBadges({});
         });
     };
-    refresh();
+    const initialRefresh = window.setTimeout(refresh, 0);
     window.addEventListener("ravaj:notifications-changed", refresh);
     window.addEventListener("ravaj:notifications-sync", refresh);
     return () => {
       active = false;
+      window.clearTimeout(initialRefresh);
       window.removeEventListener("ravaj:notifications-changed", refresh);
       window.removeEventListener("ravaj:notifications-sync", refresh);
     };
