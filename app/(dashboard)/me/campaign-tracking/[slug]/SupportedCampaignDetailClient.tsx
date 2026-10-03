@@ -191,7 +191,7 @@ function PaymentCard({
     .join("، ");
 
   return (
-    <article className="rounded-3xl border border-violet-100 bg-white p-4 text-right shadow-sm sm:p-5">
+    <article className="rounded-3xl border border-violet-100 bg-white p-4 text-right sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
@@ -433,7 +433,7 @@ export default function SupportedCampaignDetailClient({
               {campaign.updates.length > 0 ? (
                 <div className="space-y-3">
                   {visibleUpdates.map((update) => (
-                    <article key={update.id} className="relative rounded-3xl border border-slate-100 bg-white p-4 pr-5 text-right shadow-sm">
+                    <article key={update.id} className="relative rounded-3xl border border-slate-100 bg-white p-4 pr-5 text-right">
                       <span className="absolute right-0 top-4 h-[calc(100%-2rem)] w-1 rounded-full bg-violet-500" />
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <h3 className="text-sm font-black text-slate-950">{update.title}</h3>
@@ -502,13 +502,13 @@ export default function SupportedCampaignDetailClient({
           border: 1px solid rgba(237, 233, 254, 0.96);
           background: rgba(255, 255, 255, 0.92);
           border-radius: 1.65rem;
-          box-shadow: 0 18px 58px rgba(76, 29, 149, 0.06);
+          box-shadow: 0 6px 20px rgba(76, 29, 149, 0.025);
           backdrop-filter: blur(18px);
         }
         @media (max-width: 640px) {
           .supported-campaign-detail .support-detail-card {
             border-radius: 1.25rem;
-            box-shadow: 0 12px 34px rgba(76, 29, 149, 0.05);
+            box-shadow: 0 4px 14px rgba(76, 29, 149, 0.02);
           }
         }
       `}</style>

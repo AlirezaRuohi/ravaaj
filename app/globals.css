@@ -424,3 +424,20 @@ button:focus-visible svg.lucide-x {
     --dashboard-safe-bottom: env(safe-area-inset-bottom);
   }
 }
+
+
+/* Shared user-dashboard surface. Kept global so standalone /me routes
+   render the same card treatment as the main dashboard view. */
+.dashboard-card {
+  border: 1px solid rgba(237, 233, 254, 0.94);
+  background: #ffffff;
+  border-radius: 1.65rem;
+  box-shadow: 0 6px 22px rgba(76, 29, 149, 0.025);
+}
+
+@media (max-width: 640px) {
+  .dashboard-card {
+    border-radius: 1.25rem;
+    box-shadow: 0 4px 14px rgba(76, 29, 149, 0.02);
+  }
+}

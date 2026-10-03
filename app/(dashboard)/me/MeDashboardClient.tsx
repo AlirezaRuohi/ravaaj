@@ -754,13 +754,6 @@ export default function RavajDashboardTabletHeadersFixedPage({
           cursor: not-allowed;
         }
 
-        .dashboard-card {
-          border: 1px solid rgba(237, 233, 254, 0.82);
-          background: #ffffff;
-          border-radius: 1.65rem;
-          box-shadow: 0 14px 42px rgba(76, 29, 149, 0.055);
-        }
-
         .dashboard-panel-enter {
           animation: dashboardPanelEnter 0.18s ease-out both;
         }
@@ -848,12 +841,6 @@ export default function RavajDashboardTabletHeadersFixedPage({
           background-clip: padding-box;
         }
 
-        @media (max-width: 640px) {
-          .dashboard-card {
-            border-radius: 1.25rem;
-            box-shadow: 0 12px 34px rgba(76, 29, 149, 0.05);
-          }
-        }
       `}</style>
     </main>
   );

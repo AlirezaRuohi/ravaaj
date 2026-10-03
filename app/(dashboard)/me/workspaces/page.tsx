@@ -82,7 +82,7 @@ export default async function WorkspaceManagementPage({ searchParams }: Props) {
             const Icon = workspace.type === "personal" ? UserRound : BriefcaseBusiness;
             const active = workspace.id === selected?.id;
             return (
-              <Link key={workspace.id} href={`/me/workspaces?view=${view}&workspace=${encodeURIComponent(workspace.id)}`} className={`rounded-[24px] border p-4 no-underline transition ${active ? "border-violet-300 bg-violet-50 shadow-[0_14px_36px_rgba(124,58,237,.10)]" : "border-violet-100 bg-white hover:border-violet-200"}`}>
+              <Link key={workspace.id} href={`/me/workspaces?view=${view}&workspace=${encodeURIComponent(workspace.id)}`} className={`rounded-[24px] border p-4 no-underline transition ${active ? "border-violet-300 bg-violet-50 shadow-[0_5px_16px_rgba(76,29,149,.025)]" : "border-violet-100 bg-white hover:border-violet-200"}`}>
                 <div className="flex items-start gap-3">
                   <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-white text-violet-700 ring-1 ring-violet-100"><Icon className="h-5 w-5" /></span>
                   <span className="min-w-0 flex-1"><strong className="block truncate text-sm font-black text-slate-900">{workspace.displayName}</strong><small className="mt-1 block text-[11px] font-bold text-slate-400">{workspace.type === "personal" ? "هویت شخصی" : "هویت مستقل"} · {workspace.role}</small></span>
