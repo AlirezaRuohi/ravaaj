@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Award,
   BarChart3,
@@ -291,7 +291,16 @@ function ClassicSidebarGroup({
   );
 }
 
-const utilityActions = [
+type UtilityAction = {
+  label: string;
+  href: string;
+  icon: LucideIcon;
+  badgeKey?: string;
+  hover: string;
+  iconClass: string;
+};
+
+const utilityActions: UtilityAction[] = [
   {
     label: "تنظیمات",
     href: "/me?view=account",
@@ -315,7 +324,7 @@ const utilityActions = [
     hover: "hover:bg-amber-50 hover:text-amber-700",
     iconClass: "bg-amber-50 text-amber-600 group-hover:bg-amber-100",
   },
-] as const;
+];
 
 function SidebarUtilityGrid({
   workspaceId,
