@@ -1,16 +1,11 @@
-import type { Metadata } from "next";
+import Link from "next/link";
 import ProductListClient, { type ApiProduct } from "./ProductListClient";
+import { PRODUCTS_FAQS } from "./seo-data";
 import { dbCountProducts, dbListProducts } from "@/lib/data/products";
 import { resolveProductCategoryQuery } from "@/lib/product-categories";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
-
-export const metadata: Metadata = {
-  title: "محصولات | رواج",
-  description: "فهرست کامل محصولات ثبت‌شده در رواج",
-  referrer: "same-origin",
-};
 
 const PRODUCTS_PER_PAGE = 16;
 const FEATURED_PLACEMENT_ENABLED = false;
@@ -46,7 +41,13 @@ async function getInitialProducts(category?: string): Promise<{
     };
   } catch (error) {
     console.error("[products:page] initial server render failed", error);
-    return { products: [], topProducts: [], sponsoredProducts: [], total: 0, totalPages: 1 };
+    return {
+      products: [],
+      topProducts: [],
+      sponsoredProducts: [],
+      total: 0,
+      totalPages: 1,
+    };
   }
 }
 
@@ -56,17 +57,142 @@ export default async function ProductsPage({
   searchParams: Promise<{ category?: string | string[] }>;
 }) {
   const params = await searchParams;
-  const rawCategory = Array.isArray(params.category) ? params.category[0] : params.category;
+  const rawCategory = Array.isArray(params.category)
+    ? params.category[0]
+    : params.category;
   const category = resolveProductCategoryQuery(rawCategory);
   const initial = await getInitialProducts(category);
 
   return (
-    <ProductListClient
-      initialProducts={initial.products}
-      initialTopProducts={initial.topProducts}
-      initialSponsoredProducts={initial.sponsoredProducts}
-      initialTotal={initial.total}
-      initialTotalPages={initial.totalPages}
-    />
+    <>
+      <ProductListClient
+        initialProducts={initial.products}
+        initialTopProducts={initial.topProducts}
+        initialSponsoredProducts={initial.sponsoredProducts}
+        initialTotal={initial.total}
+        initialTotalPages={initial.totalPages}
+      />
+      <ProductsSeoContent />
+    </>
+  );
+}
+
+function ProductsSeoContent() {
+  return (
+    <section
+      aria-labelledby="products-seo-heading"
+      className="border-t border-violet-100/80 bg-[#FBFAFF] px-3 pb-16 pt-8 sm:px-5 sm:pb-20 sm:pt-10 lg:px-8 xl:px-10"
+    >
+      <div className="mx-auto w-full max-w-[1760px]">
+        <div className="rounded-[1.75rem] border border-violet-100 bg-white p-5 shadow-[0_18px_54px_rgba(76,29,149,0.06)] sm:rounded-[2rem] sm:p-8 lg:p-10">
+          <div className="max-w-4xl">
+            <p className="text-xs font-black text-violet-700 sm:text-sm">
+              کشف محصولات دیجیتال ایران
+            </p>
+            <h2
+              id="products-seo-heading"
+              className="mt-3 text-2xl font-black tracking-[-0.035em] text-slate-950 sm:text-3xl lg:text-4xl"
+            >
+              محصولات دیجیتال ایرانی را با سیگنال‌های واقعی جامعه کشف کنید
+            </h2>
+            <p className="mt-4 text-sm font-semibold leading-8 text-slate-600 sm:text-base sm:leading-9">
+              رواج فقط یک فهرست لینک نیست. اینجا می‌توانید محصولات دیجیتال ایرانی،
+              ابزارها، اپلیکیشن‌ها و محصولات تازه را ببینید و در کنار اطلاعات هر
+              محصول، سیگنال‌هایی مثل حمایت، رأی، گفت‌وگو و وضعیت رشد را هم دنبال
+              کنید. هدف این است که کشف محصول به شناخت بهتر بازار و تصمیم‌گیری
+              دقیق‌تر برای سازنده‌ها و کاربران کمک کند.
+            </p>
+          </div>
+
+          <div className="mt-7 grid gap-4 md:grid-cols-3">
+            <article className="rounded-[1.4rem] border border-slate-100 bg-slate-50/70 p-5">
+              <h3 className="text-lg font-black text-slate-900">
+                از نیاز واقعی تا معرفی محصول
+              </h3>
+              <p className="mt-3 text-sm font-semibold leading-7 text-slate-600">
+                با مرور{" "}
+                <Link
+                  href="/needs"
+                  className="font-black text-violet-700 underline decoration-violet-200 underline-offset-4 hover:text-violet-900"
+                >
+                  نیازهای واقعی بازار
+                </Link>{" "}
+                می‌توانید مسئله‌ها و تقاضاهای موجود را ببینید و بعد برای
+                اعتبارسنجی، پیش‌لانچ، جذب کاربران اولیه و معرفی محصول از مسیر{" "}
+                <Link
+                  href="/launch"
+                  className="font-black text-violet-700 underline decoration-violet-200 underline-offset-4 hover:text-violet-900"
+                >
+                  لانچ و رشد محصول در رواج
+                </Link>{" "}
+                استفاده کنید.
+              </p>
+            </article>
+
+            <article className="rounded-[1.4rem] border border-slate-100 bg-slate-50/70 p-5">
+              <h3 className="text-lg font-black text-slate-900">
+                محصولات تازه و در حال رشد
+              </h3>
+              <p className="mt-3 text-sm font-semibold leading-7 text-slate-600">
+                برای دنبال‌کردن محصولات تازه، تغییرات مهم و سیگنال‌های قابل‌توجه،
+                بخش{" "}
+                <Link
+                  href="/weekly-discovery"
+                  className="font-black text-violet-700 underline decoration-violet-200 underline-offset-4 hover:text-violet-900"
+                >
+                  کشف هفتگی رواج
+                </Link>{" "}
+                را ببینید. محتوای تحلیلی مرتبط با ساخت، معرفی و رشد محصول نیز در{" "}
+                <Link
+                  href="/blog"
+                  className="font-black text-violet-700 underline decoration-violet-200 underline-offset-4 hover:text-violet-900"
+                >
+                  وبلاگ رواج
+                </Link>{" "}
+                منتشر می‌شود.
+              </p>
+            </article>
+
+            <article className="rounded-[1.4rem] border border-slate-100 bg-slate-50/70 p-5">
+              <h3 className="text-lg font-black text-slate-900">
+                بازخورد و همراهی با سازنده‌ها
+              </h3>
+              <p className="mt-3 text-sm font-semibold leading-7 text-slate-600">
+                رشد محصول فقط با دیده‌شدن تمام نمی‌شود. در رواج می‌توانید بازخورد
+                و واکنش جامعه را دنبال کنید و از طریق{" "}
+                <Link
+                  href="/hamrahi"
+                  className="font-black text-violet-700 underline decoration-violet-200 underline-offset-4 hover:text-violet-900"
+                >
+                  همراهی‌ها
+                </Link>{" "}
+                به فرصت‌های مشارکت و همکاری نزدیک‌تر با سازنده‌ها برسید.
+              </p>
+            </article>
+          </div>
+
+          <div className="mt-9 border-t border-slate-100 pt-8">
+            <h2 className="text-2xl font-black tracking-[-0.03em] text-slate-950">
+              سوال‌های رایج درباره کشف و معرفی محصول در رواج
+            </h2>
+            <div className="mt-5 grid gap-3 lg:grid-cols-2">
+              {PRODUCTS_FAQS.map((item) => (
+                <details
+                  key={item.question}
+                  className="group rounded-[1.25rem] border border-violet-100 bg-white p-4 open:bg-violet-50/40 sm:p-5"
+                >
+                  <summary className="cursor-pointer list-none text-sm font-black leading-7 text-slate-900 sm:text-base">
+                    {item.question}
+                  </summary>
+                  <p className="mt-3 text-sm font-semibold leading-7 text-slate-600">
+                    {item.answer}
+                  </p>
+                </details>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
   );
 }
