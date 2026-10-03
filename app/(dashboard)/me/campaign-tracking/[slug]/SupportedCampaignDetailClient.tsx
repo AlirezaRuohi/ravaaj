@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 
 import { RuntimeImage } from "@/components/media/RuntimeImage";
+import { DashboardPageHeader } from "@/components/dashboard/DashboardPageHeader";
 import type { TrackedCampaign, TrackedCampaignPayment } from "@/lib/campaign-tracking-types";
 
 function cn(...classes: Array<string | false | null | undefined>) {
@@ -294,23 +295,21 @@ export default function SupportedCampaignDetailClient({
   }
 
   return (
-    <main dir="rtl" className="supported-campaign-detail min-h-screen bg-[radial-gradient(circle_at_10%_0%,rgba(221,214,254,.45),transparent_32%),linear-gradient(180deg,#faf9ff_0%,#f7f7fb_46%,#fbfbfd_100%)] text-slate-900">
-      <header className="sticky top-0 z-40 border-b border-violet-100/80 bg-white/90 backdrop-blur-2xl">
-        <div className="mx-auto flex min-h-16 w-full max-w-[1500px] items-center justify-between gap-3 px-3 sm:px-5 md:px-6 xl:px-8">
-          <div className="flex min-w-0 items-center gap-3">
-            <Link href={returnHref} replace aria-label="بازگشت به پیگیری‌های همراهی" className="ravaj-back-link shrink-0">
-              <ArrowRight className="h-4 w-4" />
-              <span className="hidden md:inline">بازگشت به پیگیری‌ها</span>
-            </Link>
-            <div className="min-w-0 text-right">
-              <div className="flex items-center gap-2 text-[10px] font-black text-violet-700"><Gift className="h-3.5 w-3.5" /> جزئیات حمایت</div>
-              <p className="mt-0.5 truncate text-sm font-black text-slate-900">{campaign.title}</p>
-            </div>
-          </div>
-        </div>
-      </header>
+    <main dir="rtl" className="supported-campaign-detail w-full text-slate-900">
+      <DashboardPageHeader
+        eyebrow="جزئیات حمایت"
+        title={campaign.title}
+        subtitle="وضعیت حمایت، پرداخت‌ها، هدیه و آخرین پیشرفت این همراهی."
+        icon={Gift}
+        actions={(
+          <Link href={returnHref} replace className="inline-flex h-11 items-center gap-2 rounded-xl border border-violet-100 bg-white px-4 text-xs font-black text-violet-700 no-underline">
+            <ArrowRight className="h-4 w-4" />
+            بازگشت به پیگیری‌ها
+          </Link>
+        )}
+      />
 
-      <div className="mx-auto w-full max-w-[1500px] space-y-5 px-3 pb-12 pt-4 sm:px-5 sm:pt-5 md:px-6 xl:px-8">
+      <div className="w-full space-y-5 pt-5">
         <section className="support-detail-card overflow-hidden">
           <div className="grid lg:grid-cols-[minmax(0,1.08fr)_minmax(360px,.92fr)]">
             <div className="relative min-h-[280px] overflow-hidden bg-gradient-to-br from-violet-100 via-white to-fuchsia-50 lg:order-2 lg:min-h-[420px]">
@@ -329,7 +328,7 @@ export default function SupportedCampaignDetailClient({
 
             <div className="flex flex-col justify-center p-5 text-right sm:p-7 lg:order-1 xl:p-9">
               <span className="inline-flex w-fit items-center gap-2 rounded-full bg-violet-50 px-3 py-1.5 text-[10px] font-black text-violet-700"><Rocket className="h-3.5 w-3.5" /> {campaign.stage}</span>
-              <h1 className="mt-4 text-2xl font-black leading-[1.55] text-slate-950 sm:text-3xl">{campaign.title}</h1>
+              <h2 className="mt-4 text-2xl font-black leading-[1.55] text-slate-950 sm:text-3xl">{campaign.title}</h2>
               <p className="mt-2 text-xs font-bold text-slate-400">{campaign.maker} · {campaign.makerRole}</p>
               {campaign.summary ? <p className="mt-4 text-sm font-semibold leading-8 text-slate-600">{campaign.summary}</p> : null}
 

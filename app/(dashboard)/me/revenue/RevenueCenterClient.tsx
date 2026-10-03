@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   AlertCircle,
-  ArrowRight,
   BarChart3,
   BriefcaseBusiness,
   Check,
@@ -17,6 +16,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
+import { DashboardPageHeader } from "@/components/dashboard/DashboardPageHeader";
 
 type View = "overview" | "promotions" | "pro" | "insights";
 type SectionKey = "overview" | "promotions" | "subscriptions" | "insights" | "entitlements";
@@ -458,20 +458,13 @@ export default function RevenueCenterClient() {
 
   return (
     <main dir="rtl" className="w-full">
-      <div className="mx-auto max-w-6xl">
-        <header>
-          <Link
-            href={shellHref("/me", workspaceId)}
-            className="inline-flex items-center gap-1 text-xs font-black text-violet-700 no-underline"
-          >
-            <ArrowRight className="h-4 w-4" />
-            نمای کلی
-          </Link>
-          <h1 className="mt-2 text-2xl font-black text-slate-950 sm:text-3xl">رشد و درآمد</h1>
-          <p className="mt-1 text-sm font-bold text-slate-500">
-            خدمات رشد، رواج پلاس و وضعیت مالی هویت انتخاب‌شده.
-          </p>
-        </header>
+      <div className="w-full">
+        <DashboardPageHeader
+          eyebrow="مرکز رشد"
+          title="رشد و درآمد"
+          subtitle="خدمات رشد، رواج پلاس و وضعیت مالی هویت انتخاب‌شده."
+          icon={BarChart3}
+        />
 
         <div className="-mx-1 mt-5 flex gap-2 overflow-x-auto px-1 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {tabs.map(({ id, label, icon: Icon }) => (

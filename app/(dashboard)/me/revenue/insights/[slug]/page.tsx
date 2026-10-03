@@ -6,6 +6,7 @@ import { PaymentStatus, WorkspaceType } from "@prisma/client";
 import { getSessionUserId } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
 import { tryGetActiveWorkspaceForUser } from "@/lib/workspaces/context";
+import { DashboardPageHeader } from "@/components/dashboard/DashboardPageHeader";
 
 export const dynamic = "force-dynamic";
 
@@ -54,13 +55,24 @@ export default async function InsightReportPage({ params }: Props) {
   });
   if (!access) redirect("/me/revenue?view=insights");
 
-  return <main dir="rtl" className="min-h-dvh bg-[#fbf9ff] px-4 py-7 sm:px-6">
-    <div className="mx-auto max-w-5xl">
-      <Link href="/me/revenue?view=insights" className="inline-flex items-center gap-1 text-xs font-black text-violet-700 no-underline"><ArrowRight className="h-4 w-4" /> بینش بازار</Link>
-      <header className="mt-4 rounded-[28px] border border-violet-100 bg-white p-5 sm:p-7">
-        <div className="flex items-start gap-3"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-700"><BarChart3 className="h-5 w-5" /></span><div><h1 className="text-xl font-black text-slate-950 sm:text-2xl">{report.title}</h1>{report.description ? <p className="mt-2 text-sm font-bold leading-7 text-slate-500">{report.description}</p> : null}</div></div>
-        <div className="mt-4 flex items-center gap-2 rounded-2xl bg-emerald-50 p-3 text-xs font-black leading-6 text-emerald-800"><LockKeyhole className="h-4 w-4 shrink-0" /> این گزارش برای Workspace «{membership.workspace.displayName}» فعال است و فقط داده‌های تجمیعی/ناشناس را نمایش می‌دهد.</div>
-      </header>
+  return <main dir="rtl" className="w-full">
+    <div className="w-full">
+      <DashboardPageHeader
+        eyebrow="بینش بازار"
+        title={report.title}
+        subtitle={report.description || "گزارش تجمیعی بازار رواج"}
+        icon={BarChart3}
+        actions={(
+          <Link href="/me/revenue?view=insights" className="inline-flex h-11 items-center gap-2 rounded-xl border border-violet-100 bg-white px-4 text-xs font-black text-violet-700 no-underline">
+            <ArrowRight className="h-4 w-4" />
+            بازگشت به گزارش‌ها
+          </Link>
+        )}
+      />
+      <div className="mt-4 flex items-center gap-2 rounded-2xl bg-emerald-50 p-3 text-xs font-black leading-6 text-emerald-800">
+        <LockKeyhole className="h-4 w-4 shrink-0" />
+        این گزارش برای Workspace «{membership.workspace.displayName}» فعال است و فقط داده‌های تجمیعی/ناشناس را نمایش می‌دهد.
+      </div>
       <section className="mt-5 rounded-[28px] border border-violet-100 bg-white p-5 sm:p-7">
         <h2 className="text-base font-black text-slate-950">داده‌های گزارش</h2>
         <div className="mt-4 text-sm font-bold leading-7 text-slate-700">{renderValue(report.data)}</div>

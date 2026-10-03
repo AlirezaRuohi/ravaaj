@@ -9,6 +9,7 @@ import PublicTeamManager from "@/components/workspaces/PublicTeamManager";
 import WorkspaceIdentityEditor from "@/components/identity/WorkspaceIdentityEditor";
 import IndependentIdentityCreator from "@/components/identity/IndependentIdentityCreator";
 import OwnershipTransferPanel from "@/components/identity/OwnershipTransferPanel";
+import { DashboardPageHeader } from "@/components/dashboard/DashboardPageHeader";
 import PublicProfileEditorClient from "../public-profile/PublicProfileEditorClient";
 
 export const metadata = { title: "هویت و همکاری | رواج" };
@@ -44,12 +45,13 @@ export default async function WorkspaceManagementPage({ searchParams }: Props) {
     ?? null;
 
   return (
-    <main dir="rtl" className="mx-auto w-full max-w-6xl">
-      <header>
-        <p className="text-xs font-black text-violet-600">هویت عمومی</p>
-        <h1 className="mt-1 text-2xl font-black text-slate-950 sm:text-3xl">هویت و همکاری</h1>
-        <p className="mt-2 max-w-3xl text-sm font-bold leading-7 text-slate-500">هویت منتشرکننده از حساب ورود جداست؛ همکاری تیمی اختیاری است و برای داشتن نام یا تصویر عمومی اجباری نیست.</p>
-      </header>
+    <main dir="rtl" className="w-full">
+      <DashboardPageHeader
+        eyebrow="هویت عمومی"
+        title="هویت و همکاری"
+        subtitle="هویت منتشرکننده از حساب ورود جداست؛ همکاری تیمی اختیاری است و برای داشتن نام یا تصویر عمومی اجباری نیست."
+        icon={UserRound}
+      />
 
       <div className="mt-5 flex gap-2 overflow-x-auto pb-2">
         <Link href={`/me/workspaces?view=identity${selected ? `&workspace=${encodeURIComponent(selected.id)}` : ""}`} className={`inline-flex h-11 shrink-0 items-center gap-2 rounded-2xl px-4 text-xs font-black no-underline ${view === "identity" ? "bg-violet-700 text-white" : "border border-violet-100 bg-white text-slate-600"}`}><UserRound className="h-4 w-4" /> هویت و نمایش عمومی</Link>

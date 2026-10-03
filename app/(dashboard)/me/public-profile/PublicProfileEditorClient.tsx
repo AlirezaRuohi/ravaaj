@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowRight, Check, ExternalLink, Eye, EyeOff, Globe2, Loader2, MapPin, Save, ShieldCheck, UserRound } from "lucide-react";
+import { Check, ExternalLink, Eye, EyeOff, Globe2, Loader2, MapPin, Save, ShieldCheck, UserRound } from "lucide-react";
 import { UserAvatar } from "@/components/UserAvatar";
 import { IdentityImpactPreview } from "@/components/identity/IdentityImpactPreview";
 import { readyAvatars } from "@/lib/avatars";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
+import { DashboardPageHeader } from "@/components/dashboard/DashboardPageHeader";
 import MyTeamMembershipsPanel from "./MyTeamMembershipsPanel";
 
 type Visibility = "private" | "unlisted" | "public";
@@ -128,15 +129,35 @@ export default function PublicProfileEditorClient({ embedded = false }: { embedd
     }
   }
 
-  if (loading) return <div dir="rtl" className={embedded ? "py-6" : "min-h-dvh bg-[#fbf9ff] px-4 py-10"}><div className="mx-auto flex max-w-5xl items-center justify-center rounded-[30px] border border-violet-100 bg-white p-12 text-sm font-black text-slate-500"><Loader2 className="ml-2 h-5 w-5 animate-spin text-violet-700" />در حال دریافت پروفایل عمومی…</div></div>;
+  if (loading) return <div dir="rtl" className="w-full py-6"><div className="flex w-full items-center justify-center rounded-[30px] border border-violet-100 bg-white p-12 text-sm font-black text-slate-500"><Loader2 className="ml-2 h-5 w-5 animate-spin text-violet-700" />در حال دریافت پروفایل عمومی…</div></div>;
 
   return (
-    <div dir="rtl" className={embedded ? "w-full" : "min-h-dvh bg-[#fbf9ff] px-4 py-7 sm:px-6 sm:py-10"}>
-      <div className={embedded ? "mx-auto max-w-6xl" : "mx-auto max-w-6xl"}>
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">{!embedded ? <Link href="/me?view=account" aria-label="بازگشت به حساب من" title="بازگشت به حساب من" className="grid h-10 w-10 place-items-center rounded-2xl border border-violet-100 bg-white text-violet-700 no-underline"><ArrowRight className="h-4 w-4" /></Link> : null}<div><h1 className="text-xl font-black text-slate-950 sm:text-2xl">پروفایل عمومی من</h1><p className="mt-1 text-xs font-bold text-slate-500">خودت مشخص می‌کنی چه اطلاعاتی بیرون از حساب نمایش داده شود.</p></div></div>
-          {publicUrl ? <Link href={publicUrl} target="_blank" className="inline-flex h-10 items-center gap-2 rounded-xl border border-violet-100 bg-white px-3 text-xs font-black text-violet-700 no-underline"><ExternalLink className="h-4 w-4" />مشاهده صفحه عمومی</Link> : null}
-        </div>
+    <div dir="rtl" className="w-full">
+      <div className="w-full">
+        {embedded ? (
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-xl font-black text-slate-950 sm:text-2xl">پروفایل عمومی من</h2>
+              <p className="mt-1 text-xs font-bold text-slate-500">خودت مشخص می‌کنی چه اطلاعاتی بیرون از حساب نمایش داده شود.</p>
+            </div>
+            {publicUrl ? <Link href={publicUrl} target="_blank" className="inline-flex h-10 items-center gap-2 rounded-xl border border-violet-100 bg-white px-3 text-xs font-black text-violet-700 no-underline"><ExternalLink className="h-4 w-4" />مشاهده صفحه عمومی</Link> : null}
+          </div>
+        ) : (
+          <div className="mb-5">
+            <DashboardPageHeader
+              eyebrow="هویت عمومی"
+              title="پروفایل عمومی من"
+              subtitle="خودت مشخص می‌کنی چه اطلاعاتی بیرون از حساب نمایش داده شود."
+              icon={UserRound}
+              actions={publicUrl ? (
+                <Link href={publicUrl} target="_blank" className="inline-flex h-11 items-center gap-2 rounded-xl border border-violet-100 bg-white px-4 text-xs font-black text-violet-700 no-underline">
+                  <ExternalLink className="h-4 w-4" />
+                  مشاهده صفحه عمومی
+                </Link>
+              ) : undefined}
+            />
+          </div>
+        )}
 
         {!username ? <div className="mb-5 rounded-[24px] border border-amber-200 bg-amber-50 p-4 text-sm font-bold leading-7 text-amber-800">برای انتشار عمومی یا «فقط با لینک»، ابتدا باید در <Link href="/me?view=account" className="font-black underline">حساب من</Link> یک نام کاربری معتبر ثبت کنی. پیش‌نویس خصوصی را می‌توانی همین حالا ذخیره کنی.</div> : null}
         {message ? <div className={`mb-5 rounded-[22px] border p-4 text-sm font-bold ${message.type === "success" ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-rose-200 bg-rose-50 text-rose-800"}`}>{message.text}</div> : null}

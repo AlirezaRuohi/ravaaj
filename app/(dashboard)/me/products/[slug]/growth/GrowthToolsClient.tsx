@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
-  ArrowRight,
   BarChart3,
   BellRing,
   CircleAlert,
@@ -28,6 +27,7 @@ import type {
   GrowthToolGate,
   GrowthToolsManagerView,
 } from "@/lib/revenue/growth-tools";
+import { DashboardPageHeader } from "@/components/dashboard/DashboardPageHeader";
 
 const metricLabels: Record<string, string> = {
   valid_views: "بازدید معتبر",
@@ -156,7 +156,6 @@ export default function GrowthToolsClient({ initial }: { initial: GrowthToolsMan
     });
   }
 
-  const productsHref = withWorkspace("/me?view=products", initial.workspaceId);
   const revenueHref = withWorkspace("/me/revenue?view=pro", initial.workspaceId);
   const analyticsHref = withWorkspace(
     `/me/products/${encodeURIComponent(initial.product.slug)}/analytics`,
@@ -168,48 +167,34 @@ export default function GrowthToolsClient({ initial }: { initial: GrowthToolsMan
   );
 
   return (
-    <main dir="rtl" className="min-h-dvh bg-[#fbf9ff] px-3 py-5 sm:px-6 sm:py-7 lg:px-8">
-      <div className="mx-auto max-w-6xl">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <Link
-            href={productsHref}
-            className="inline-flex min-h-11 items-center gap-1 rounded-xl px-2 text-xs font-black text-violet-700 no-underline"
-          >
-            <ArrowRight className="h-4 w-4" />
-            محصولات این هویت
-          </Link>
-          <span className="rounded-xl bg-violet-100 px-3 py-2 text-xs font-black text-violet-800">
-            {initial.plan.name}
-          </span>
-        </div>
-
-        <header className="mt-4 rounded-[28px] border border-violet-100 bg-white p-5 sm:p-7">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-            <div>
-              <h1 className="text-2xl font-black text-slate-950">
-                ابزارهای رشد · {initial.product.title}
-              </h1>
-              <p className="mt-2 text-sm font-bold leading-7 text-slate-500">
-                بازخورد مستقیم، هشدار عملکرد و پیشنهادهای ویژه را با quota واقعی همین هویت مدیریت کن.
-              </p>
-            </div>
-            <div className="grid w-full gap-2 sm:w-auto sm:grid-cols-2">
+    <main dir="rtl" className="w-full">
+      <div className="w-full">
+        <DashboardPageHeader
+          eyebrow="رشد محصول"
+          title={`ابزارهای رشد · ${initial.product.title}`}
+          subtitle="بازخورد مستقیم، هشدار عملکرد و پیشنهادهای ویژه را با quota واقعی همین هویت مدیریت کن."
+          icon={MessageSquareText}
+          actions={(
+            <>
+              <span className="inline-flex h-11 items-center rounded-xl bg-violet-100 px-3 text-xs font-black text-violet-800">
+                {initial.plan.name}
+              </span>
               <Link
                 href={analyticsHref}
-                className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-violet-100 bg-white px-4 text-xs font-black text-violet-700 no-underline sm:w-auto"
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-violet-100 bg-white px-4 text-xs font-black text-violet-700 no-underline"
               >
                 <BarChart3 className="h-4 w-4" />
                 تحلیل محصول
               </Link>
               <Link
                 href={editHref}
-                className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-violet-50 px-4 text-xs font-black text-violet-700 no-underline sm:w-auto"
+                className="inline-flex min-h-11 items-center justify-center rounded-xl bg-violet-50 px-4 text-xs font-black text-violet-700 no-underline"
               >
                 ویرایش محصول
               </Link>
-            </div>
-          </div>
-        </header>
+            </>
+          )}
+        />
 
         {initial.plan.key !== "pro" ? (
           <div className="mt-4 rounded-[24px] border border-violet-200 bg-gradient-to-l from-violet-50 to-white p-4 sm:p-5">

@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import {
-  ArrowRight,
   BarChart3,
   ChartNoAxesCombined,
   Download,
@@ -15,6 +14,7 @@ import {
 } from "lucide-react";
 import { getSessionUserId } from "@/lib/auth/session";
 import { getMakerProductAnalytics, canExportMakerAnalytics } from "@/lib/product-analytics/maker-reports";
+import { DashboardPageHeader } from "@/components/dashboard/DashboardPageHeader";
 
 export const dynamic = "force-dynamic";
 
@@ -77,59 +77,48 @@ export default async function MakerProductAnalyticsPage({ params, searchParams }
       : "فعال";
 
   return (
-    <main dir="rtl" className="min-h-dvh bg-[#fbf9ff] px-4 py-7 sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-6xl">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <Link href="/me?view=products" className="inline-flex items-center gap-1 text-xs font-black text-violet-700 no-underline">
-            <ArrowRight className="h-4 w-4" /> محصولات من
-          </Link>
-          <div className="flex items-center gap-2">
-            <Link href={`/products/${encodeURIComponent(product.slug)}`} className="inline-flex h-10 items-center gap-2 rounded-xl border border-violet-100 bg-white px-3 text-xs font-black text-violet-700 no-underline">
-              صفحه عمومی <ExternalLink className="h-4 w-4" />
-            </Link>
-            {exportAllowed ? (
-              <a href={`/api/me/products/${encodeURIComponent(product.slug)}/analytics/export?days=${days.effective}`} className="inline-flex h-10 items-center gap-2 rounded-xl bg-violet-700 px-3 text-xs font-black text-white no-underline">
-                خروجی CSV <Download className="h-4 w-4" />
-              </a>
-            ) : null}
-          </div>
-        </div>
+    <main dir="rtl" className="w-full">
+      <div className="w-full">
+        <DashboardPageHeader
+          eyebrow="تحلیل محصول"
+          title={product.title}
+          subtitle="داده‌های واقعی بازدید، کلیک و تعامل محصول؛ بازه قابل مشاهده بر اساس پلن Workspace اعمال می‌شود."
+          icon={ChartNoAxesCombined}
+          actions={(
+            <>
+              <span className="inline-flex h-11 items-center rounded-xl bg-violet-50 px-4 text-xs font-black text-violet-800">
+                {access.planName} · تاریخچه تا {access.historyDays.toLocaleString("fa-IR")} روز
+              </span>
+              <Link href={`/products/${encodeURIComponent(product.slug)}`} className="inline-flex h-11 items-center gap-2 rounded-xl border border-violet-100 bg-white px-4 text-xs font-black text-violet-700 no-underline">
+                صفحه عمومی <ExternalLink className="h-4 w-4" />
+              </Link>
+              {exportAllowed ? (
+                <a href={`/api/me/products/${encodeURIComponent(product.slug)}/analytics/export?days=${days.effective}`} className="inline-flex h-11 items-center gap-2 rounded-xl bg-violet-700 px-4 text-xs font-black text-white no-underline">
+                  خروجی CSV <Download className="h-4 w-4" />
+                </a>
+              ) : null}
+            </>
+          )}
+        />
 
-        <header className="mt-4 rounded-[28px] border border-violet-100 bg-white p-5 shadow-[0_18px_60px_rgba(76,29,149,0.05)] sm:p-7">
-          <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-            <div>
-              <div className="flex items-center gap-2 text-xs font-black text-violet-700">
-                <ChartNoAxesCombined className="h-4 w-4" /> تحلیل محصول
-              </div>
-              <h1 className="mt-2 text-2xl font-black text-slate-950 sm:text-3xl">{product.title}</h1>
-              <p className="mt-2 text-sm font-bold leading-7 text-slate-500">
-                داده‌های واقعی بازدید، کلیک و تعامل محصول؛ بازه قابل مشاهده بر اساس پلن Workspace اعمال می‌شود.
-              </p>
-            </div>
-            <div className="rounded-2xl bg-violet-50 px-4 py-3 text-xs font-black text-violet-800">
-              {access.planName} · تاریخچه تا {access.historyDays.toLocaleString("fa-IR")} روز
-            </div>
-          </div>
-
-          <div className="mt-5 flex flex-wrap gap-2">
-            {[7, 30, 90, 180, 365].map((rangeDays) => {
-              const locked = rangeDays > access.historyDays;
-              const active = days.effective === rangeDays;
-              if (locked) {
-                return (
-                  <span key={rangeDays} className="inline-flex h-10 items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-black text-slate-400">
-                    <LockKeyhole className="h-3.5 w-3.5" /> {rangeDays.toLocaleString("fa-IR")} روز
-                  </span>
-                );
-              }
+        <div className="mt-4 flex flex-wrap gap-2">
+          {[7, 30, 90, 180, 365].map((rangeDays) => {
+            const locked = rangeDays > access.historyDays;
+            const active = days.effective === rangeDays;
+            if (locked) {
               return (
-                <Link key={rangeDays} href={`?days=${rangeDays}`} className={`inline-flex h-10 items-center rounded-xl px-3 text-xs font-black no-underline ${active ? "bg-violet-700 text-white" : "border border-violet-100 bg-white text-violet-700"}`}>
-                  {rangeDays.toLocaleString("fa-IR")} روز
-                </Link>
+                <span key={rangeDays} className="inline-flex h-10 items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-black text-slate-400">
+                  <LockKeyhole className="h-3.5 w-3.5" /> {rangeDays.toLocaleString("fa-IR")} روز
+                </span>
               );
-            })}
-          </div>
-        </header>
+            }
+            return (
+              <Link key={rangeDays} href={`?days=${rangeDays}`} className={`inline-flex h-10 items-center rounded-xl px-3 text-xs font-black no-underline ${active ? "bg-violet-700 text-white" : "border border-violet-100 bg-white text-violet-700"}`}>
+                {rangeDays.toLocaleString("fa-IR")} روز
+              </Link>
+            );
+          })}
+        </div>
 
         {days.clamped ? (
           <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs font-black leading-6 text-amber-900">
