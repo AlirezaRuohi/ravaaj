@@ -594,14 +594,17 @@ function ProductHeroCard({ product, onVoteClick, hasVoted, interaction }: { prod
         ) : (
           <ProductFallbackIcon name={product.name} slug={product.slug} />
         )}
-        <div className="min-w-0 flex-1 text-right">
-          <h1 className="text-[30px] font-black leading-tight tracking-tight text-slate-950 sm:text-[36px] xl:text-[48px]">{product.name}</h1>
-          <p className="mt-2 max-w-full text-[14px] font-black leading-7 text-slate-600 sm:mt-3 sm:text-[16px] xl:text-[18px]">{product.tagline}</p>
-        </div>
+        <h1 className="min-w-0 flex-1 text-right text-[30px] font-black leading-tight tracking-tight text-slate-950 sm:text-[36px] xl:text-[48px]">
+          {product.name}
+        </h1>
       </div>
 
-      {product.shortDescription ? (
-        <p className="mt-4 text-[13px] font-semibold leading-7 text-slate-500 sm:mt-5 sm:text-[14px] sm:leading-8 xl:text-[15px]">{product.shortDescription}</p>
+      <p className="mt-4 max-w-full text-[14px] font-black leading-7 text-slate-600 sm:mt-5 sm:text-[16px] xl:text-[18px]">
+        {product.tagline}
+      </p>
+
+      {product.shortDescription?.trim() && product.shortDescription.trim() !== product.tagline.trim() ? (
+        <p className="mt-3 text-[13px] font-semibold leading-7 text-slate-500 sm:mt-4 sm:text-[14px] sm:leading-8 xl:text-[15px]">{product.shortDescription}</p>
       ) : null}
 
       <div className="mt-5 grid grid-cols-1 gap-2 text-sm font-bold text-slate-600 sm:mt-6 sm:grid-cols-2 sm:gap-3">
