@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import {
   Award,
   BarChart3,
@@ -912,6 +912,8 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   const [badges, setBadges] = useState<Record<string, number>>({});
   const mobileCloseRef = useRef<HTMLButtonElement | null>(null);
   const lastMobileTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const navigationKey = `${pathname}::${view}`;
+  const lastNavigationKeyRef = useRef(navigationKey);
 
   const openMobileMenu = (trigger: HTMLButtonElement) => {
     lastMobileTriggerRef.current = trigger;
@@ -924,6 +926,12 @@ export function DashboardShell({ children }: { children: ReactNode }) {
       window.requestAnimationFrame(() => lastMobileTriggerRef.current?.focus());
     }
   };
+
+  useLayoutEffect(() => {
+    if (lastNavigationKeyRef.current === navigationKey) return;
+    lastNavigationKeyRef.current = navigationKey;
+    window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+  }, [navigationKey]);
 
   useEffect(() => {
     let active = true;
