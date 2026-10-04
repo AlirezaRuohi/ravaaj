@@ -338,44 +338,44 @@ function ClassicSidebarGroup({
 type UtilityAction = {
   label: string;
   href: string;
+  view: string;
   icon: LucideIcon;
   badgeKey?: string;
-  hover: string;
-  iconClass: string;
 };
 
 const utilityActions: UtilityAction[] = [
   {
     label: "تنظیمات",
     href: "/me?view=account",
+    view: "account",
     icon: Settings,
-    hover: "hover:bg-violet-50 hover:text-violet-700",
-    iconClass: "bg-violet-50 text-violet-600 group-hover:bg-violet-100",
   },
   {
     label: "پشتیبانی",
     href: "/me?view=support",
+    view: "support",
     icon: LifeBuoy,
     badgeKey: "support",
-    hover: "hover:bg-emerald-50 hover:text-emerald-700",
-    iconClass: "bg-emerald-50 text-emerald-600 group-hover:bg-emerald-100",
   },
   {
     label: "دعوت دوستان",
     href: "/me?view=invite",
+    view: "invite",
     icon: Share2,
     badgeKey: "invite",
-    hover: "hover:bg-amber-50 hover:text-amber-700",
-    iconClass: "bg-amber-50 text-amber-600 group-hover:bg-amber-100",
   },
 ];
 
 function SidebarUtilityGrid({
+  pathname,
+  view,
   workspaceId,
   badges,
   onNavigate,
   onLogout,
 }: {
+  pathname: string;
+  view: string;
   workspaceId: string;
   badges: Record<string, number>;
   onNavigate?: () => void;
@@ -386,24 +386,30 @@ function SidebarUtilityGrid({
       {utilityActions.map((item) => {
         const Icon = item.icon;
         const count = item.badgeKey ? badges[item.badgeKey] ?? 0 : 0;
+        const active = pathname === "/me" && view === item.view;
         return (
           <Link
             key={item.label}
             href={resolveDashboardHref(item.href, workspaceId)}
             onClick={onNavigate}
+            aria-current={active ? "page" : undefined}
             className={cn(
-              "group relative flex h-[96px] cursor-pointer flex-col items-start justify-between rounded-[22px] bg-transparent p-3 text-right text-slate-500 no-underline transition-all duration-200 hover:-translate-y-0.5",
-              item.hover,
+              "group relative flex h-[96px] cursor-pointer flex-col items-start justify-between rounded-[22px] border p-3 text-right no-underline transition-all duration-200",
+              active
+                ? "border-violet-600 bg-gradient-to-br from-violet-700 via-violet-600 to-violet-500 text-white shadow-[0_14px_32px_rgba(109,40,217,0.25)]"
+                : "border-transparent bg-transparent text-slate-500 hover:-translate-y-0.5 hover:border-violet-100 hover:bg-white hover:text-slate-900 hover:shadow-[0_12px_30px_rgba(76,29,149,0.10)]",
             )}
           >
             <SidebarCountBadge
               count={count}
-              variant="rose"
+              variant={active ? "active" : "violet"}
               className="absolute left-2.5 top-2.5 min-w-5 px-1 py-0.5 text-[10px]"
             />
             <span className={cn(
-              "grid h-[37px] w-[37px] place-items-center rounded-[15px] transition",
-              item.iconClass,
+              "grid h-[37px] w-[37px] place-items-center rounded-[15px] transition-all duration-200",
+              active
+                ? "bg-white/18 text-white ring-1 ring-white/15"
+                : "bg-slate-50 text-slate-500 group-hover:bg-violet-100 group-hover:text-violet-700",
             )}>
               <Icon className="h-5 w-5" strokeWidth={2.35} />
             </span>
@@ -415,9 +421,9 @@ function SidebarUtilityGrid({
       <button
         type="button"
         onClick={onLogout}
-        className="group flex h-[96px] w-full cursor-pointer flex-col items-start justify-between rounded-[22px] bg-transparent p-3 text-right text-rose-500 transition-all duration-200 hover:-translate-y-0.5 hover:bg-rose-50 hover:text-rose-700"
+        className="group flex h-[96px] w-full cursor-pointer flex-col items-start justify-between rounded-[22px] border border-transparent bg-transparent p-3 text-right text-rose-500 transition-all duration-200 hover:-translate-y-0.5 hover:border-rose-100 hover:bg-white hover:text-rose-700 hover:shadow-[0_12px_30px_rgba(190,24,93,0.09)]"
       >
-        <span className="grid h-[37px] w-[37px] place-items-center rounded-[15px] bg-rose-50 text-rose-500 transition group-hover:bg-rose-100">
+        <span className="grid h-[37px] w-[37px] place-items-center rounded-[15px] bg-rose-50 text-rose-500 transition-all duration-200 group-hover:bg-rose-100 group-hover:text-rose-600">
           <LogOut className="h-5 w-5" strokeWidth={2.35} />
         </span>
         <span className="text-[12px] font-black">خروج</span>
@@ -509,6 +515,8 @@ function SidebarContent({
         <div className="my-3 h-px shrink-0 bg-violet-100/80" />
 
         <SidebarUtilityGrid
+          pathname={pathname}
+          view={view}
           workspaceId={workspaceId}
           badges={badges}
           onNavigate={onNavigate}
