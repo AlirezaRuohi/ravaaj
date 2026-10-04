@@ -454,3 +454,109 @@ button:focus-visible svg.lucide-x {
     box-shadow: 0 2px 8px rgba(76, 29, 149, 0.022);
   }
 }
+
+
+/* Dashboard sidebar counters are intentionally alive without becoming noisy:
+   a slow heartbeat keeps unread state noticeable, count changes pop once,
+   and hover adds a short lift/shine. */
+.dashboard-sidebar-badge {
+  transform-origin: center;
+  box-shadow: 0 4px 14px rgba(109, 40, 217, 0.10);
+  transition:
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms ease,
+    filter 220ms ease;
+}
+
+.dashboard-sidebar-badge::after {
+  content: "";
+  position: absolute;
+  inset: -40% -70%;
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    115deg,
+    transparent 34%,
+    rgba(255, 255, 255, 0.72) 49%,
+    transparent 64%
+  );
+  transform: translate3d(-65%, 0, 0) rotate(8deg);
+  opacity: 0;
+}
+
+.dashboard-sidebar-badge-value {
+  animation: dashboard-sidebar-badge-pop 420ms cubic-bezier(0.22, 1.4, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dashboard-sidebar-badge {
+    animation: dashboard-sidebar-badge-heartbeat 2.8s ease-in-out infinite;
+  }
+
+  .dashboard-shell :is(a, button):hover .dashboard-sidebar-badge {
+    animation-play-state: paused;
+    transform: translate3d(0, -1px, 0) scale(1.13) rotate(-2deg);
+    filter: saturate(1.08);
+    box-shadow:
+      0 7px 18px rgba(109, 40, 217, 0.18),
+      0 0 0 4px rgba(139, 92, 246, 0.07);
+  }
+
+  .dashboard-shell :is(a, button):hover .dashboard-sidebar-badge::after {
+    animation: dashboard-sidebar-badge-shine 650ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+
+@keyframes dashboard-sidebar-badge-heartbeat {
+  0%, 72%, 100% {
+    transform: scale(1);
+  }
+  78% {
+    transform: scale(1.10);
+  }
+  84% {
+    transform: scale(0.97);
+  }
+  90% {
+    transform: scale(1.06);
+  }
+}
+
+@keyframes dashboard-sidebar-badge-pop {
+  0% {
+    opacity: 0.45;
+    transform: scale(0.55) translateY(2px);
+  }
+  68% {
+    opacity: 1;
+    transform: scale(1.18) translateY(-1px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes dashboard-sidebar-badge-shine {
+  0% {
+    opacity: 0;
+    transform: translate3d(-65%, 0, 0) rotate(8deg);
+  }
+  26% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(65%, 0, 0) rotate(8deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-sidebar-badge,
+  .dashboard-sidebar-badge-value,
+  .dashboard-sidebar-badge::after {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}

@@ -64,6 +64,43 @@ function cn(...classes: Array<string | false | null | undefined>) {
   return classes.filter(Boolean).join(" ");
 }
 
+function SidebarCountBadge({
+  count,
+  variant = "violet",
+  className,
+}: {
+  count: number;
+  variant?: "violet" | "active" | "rose" | "solid-violet";
+  className?: string;
+}) {
+  if (count <= 0) return null;
+
+  const label = count > 99 ? "۹۹+" : count.toLocaleString("fa-IR");
+  const tone =
+    variant === "active"
+      ? "bg-white text-violet-700"
+      : variant === "rose"
+        ? "bg-rose-500 text-white"
+        : variant === "solid-violet"
+          ? "bg-violet-700 text-white"
+          : "bg-violet-100 text-violet-700";
+
+  return (
+    <span
+      className={cn(
+        "dashboard-sidebar-badge relative isolate inline-grid place-items-center overflow-hidden rounded-full font-black tabular-nums",
+        tone,
+        className,
+      )}
+      aria-label={`${label} اعلان خوانده‌نشده`}
+    >
+      <span key={count} className="dashboard-sidebar-badge-value relative z-10">
+        {label}
+      </span>
+    </span>
+  );
+}
+
 const primaryItems: DashboardNavItem[] = [
   { label: "برای من", href: "/me?view=for-me", view: "for-me", icon: Home },
 ];
@@ -197,14 +234,11 @@ function ClassicNavItem({
         </span>
         <span className="min-w-0 flex-1 truncate">{item.label}</span>
       </span>
-      {count > 0 ? (
-        <span className={cn(
-          "grid min-w-5 place-items-center rounded-full px-1.5 py-0.5 text-[10px] font-black",
-          active ? "bg-white text-violet-700" : "bg-violet-100 text-violet-700",
-        )}>
-          {count > 99 ? "۹۹+" : count.toLocaleString("fa-IR")}
-        </span>
-      ) : null}
+      <SidebarCountBadge
+        count={count}
+        variant={active ? "active" : "violet"}
+        className="min-w-5 px-1.5 py-0.5 text-[10px]"
+      />
     </Link>
   );
 }
@@ -259,11 +293,11 @@ function ClassicSidebarGroup({
         </span>
 
         <span className="flex shrink-0 items-center gap-1.5">
-          {count > 0 ? (
-            <span className="grid min-w-6 place-items-center rounded-full bg-violet-100 px-1.5 py-1 text-[10px] font-black text-violet-700">
-              {count.toLocaleString("fa-IR")}
-            </span>
-          ) : null}
+          <SidebarCountBadge
+            count={count}
+            variant="violet"
+            className="min-w-6 px-1.5 py-1 text-[10px]"
+          />
           <span className={cn(
             "grid h-8 w-8 place-items-center rounded-xl transition",
             expanded ? "bg-white text-violet-700 shadow-sm" : "text-slate-500",
@@ -358,11 +392,11 @@ function SidebarUtilityGrid({
               item.hover,
             )}
           >
-            {count > 0 ? (
-              <span className="absolute left-2.5 top-2.5 grid min-w-5 place-items-center rounded-full bg-rose-500 px-1 py-0.5 text-[10px] font-black text-white">
-                {count > 99 ? "۹۹+" : count.toLocaleString("fa-IR")}
-              </span>
-            ) : null}
+            <SidebarCountBadge
+              count={count}
+              variant="rose"
+              className="absolute left-2.5 top-2.5 min-w-5 px-1 py-0.5 text-[10px]"
+            />
             <span className={cn(
               "grid h-[37px] w-[37px] place-items-center rounded-[15px] transition",
               item.iconClass,
@@ -903,11 +937,11 @@ export function DashboardShell({ children }: { children: ReactNode }) {
               >
                 <Icon className="h-5 w-5" />
                 <span>{item.label}</span>
-                {count > 0 ? (
-                  <span className="absolute left-2 top-1 grid min-w-4 place-items-center rounded-full bg-violet-700 px-1 text-[9px] leading-4 text-white">
-                    {count > 99 ? "۹۹+" : count.toLocaleString("fa-IR")}
-                  </span>
-                ) : null}
+                <SidebarCountBadge
+                  count={count}
+                  variant="solid-violet"
+                  className="absolute left-2 top-1 min-w-4 px-1 text-[9px] leading-4"
+                />
               </Link>
             );
           })}
