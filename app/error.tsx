@@ -174,7 +174,7 @@ export default function ErrorPage({
 
                 <ContactItem
                   title="تلفن"
-                  value="۰۲۱-۹۱۰۰۹۰۹۰"
+                  value="۰۲۱-۰۰۰۰-۰۰۰۰"
                   icon={<PhoneIcon />}
                 />
               </div>
