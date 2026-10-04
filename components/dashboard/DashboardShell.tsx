@@ -619,7 +619,7 @@ function DashboardTopbar({
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <Link
               href={resolveDashboardHref("/me?view=products", workspaceId)}
-              className="group relative hidden h-[56px] items-center gap-2.5 overflow-hidden rounded-[22px] bg-gradient-to-l from-[#6D28D9] via-[#7C3AED] to-[#A855F7] px-4 text-[15px] font-black text-white no-underline shadow-[0_18px_40px_rgba(124,58,237,0.28)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_24px_50px_rgba(124,58,237,0.35)] lg:flex"
+              className="group relative hidden h-[56px] items-center gap-2.5 overflow-hidden rounded-[22px] bg-gradient-to-l from-[#6D28D9] via-[#7C3AED] to-[#A855F7] pl-2 pr-4 text-[15px] font-black text-white no-underline shadow-[0_18px_40px_rgba(124,58,237,0.28)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_24px_50px_rgba(124,58,237,0.35)] lg:flex"
             >
               <span className="relative z-10">ساخت جدید</span>
               <span className="relative z-10 grid h-10 w-10 place-items-center rounded-[16px] bg-white/20 transition-transform duration-300 group-hover:rotate-90">
