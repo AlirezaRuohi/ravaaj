@@ -97,6 +97,14 @@ const navGroups: DashboardNavGroup[] = [
     ],
   },
   {
+    label: "اعلان‌ها",
+    icon: Bell,
+    items: [
+      { label: "اعلان‌ها", href: "/me?view=notifications", view: "notifications", icon: Bell, badgeKey: "notifications" },
+      { label: "تنظیمات اعلان", href: "/me?view=notification-settings", view: "notification-settings", icon: Settings },
+    ],
+  },
+  {
     label: "رشد",
     icon: BarChart3,
     items: [
