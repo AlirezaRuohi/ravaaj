@@ -31,6 +31,7 @@ import { SquareImageCropper } from "@/components/forms/SquareImageCropper";
 import { DashboardSectionShell as SectionShell } from "./_components/DashboardSectionShell";
 import { ModalPortal } from "@/components/dashboard/ModalPortal";
 import { useCurrentUser } from "@/lib/hooks/useCurrentUser";
+import { clearHeaderUserSnapshot } from "@/lib/hooks/useHeaderUser";
 import { useHasMounted } from "@/lib/hooks/useHasMounted";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { discussionAnchorId } from "@/lib/discussion-deep-link";
@@ -739,6 +740,7 @@ export default function RavajDashboardTabletHeadersFixedPage({
           try {
             await fetch("/api/auth/logout", { method: "POST", credentials: "include" });
           } finally {
+            clearHeaderUserSnapshot();
             window.location.href = "/";
           }
         }}

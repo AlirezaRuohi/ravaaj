@@ -6,7 +6,7 @@ import { ResilientImage } from "@/components/media/ResilientImage";
 import { FormEvent, useCallback, useEffect, useRef, useState, type ReactNode, type RefObject, type SyntheticEvent } from "react";
 import { createPortal } from "react-dom";
 import { Bell, ChevronDown, Menu, Search, UserRound, X } from "lucide-react";
-import { useCurrentUser, type CurrentUser } from "@/lib/hooks/useCurrentUser";
+import { useHeaderUser, type HeaderUser } from "@/lib/hooks/useHeaderUser";
 import { IdentityAvatar } from "@/components/identity/IdentityAvatar";
 import { useHasMounted } from "@/lib/hooks/useHasMounted";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
@@ -99,7 +99,7 @@ function dashboardPaymentNotificationHref(targetHref: string | null | undefined)
 type RavajHeaderProps = {
   className?: string;
   onSearch?: (value: string) => void;
-  initialUser?: CurrentUser | null;
+  initialUser?: HeaderUser | null;
 };
 
 type NotificationBellButtonProps = {
@@ -263,8 +263,9 @@ export default function RavajHeader({
 }: RavajHeaderProps) {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const { user, refresh } = useCurrentUser(initialUser);
+  const { user, loading: userLoading, refresh } = useHeaderUser(initialUser);
   const isLoggedIn = Boolean(user);
+  const authPending = userLoading && !user;
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const displayName = user?.name?.trim() || "رواجی";
   const [notifOpen, setNotifOpen] = useState(false);
@@ -299,6 +300,7 @@ export default function RavajHeader({
   };
 
   useEffect(() => {
+    if (authPending) return;
     let active = true;
     const load = () => {
       fetch("/api/me/notifications", { credentials: "include", cache: "no-store" })
@@ -342,7 +344,7 @@ export default function RavajHeader({
       document.removeEventListener("visibilitychange", refreshWhenVisible);
       window.clearInterval(t);
     };
-  }, [isLoggedIn, publishNotificationSnapshot]);
+  }, [authPending, isLoggedIn, publishNotificationSnapshot]);
 
   const markOneNotifRead = (id: string) => {
     const nextNotifs = notifs.filter((n) => n.id !== id);
@@ -928,7 +930,18 @@ export default function RavajHeader({
                 />
               ) : null}
 
-              {!isLoggedIn ? (
+              {authPending ? (
+                <div
+                  aria-hidden="true"
+                  className="hidden h-14 w-[180px] items-center gap-3 rounded-[20px] border border-[#EEF2F7] bg-white px-3 lg:flex"
+                >
+                  <span className="h-10 w-10 shrink-0 animate-pulse rounded-2xl bg-violet-100/70" />
+                  <span className="min-w-0 flex-1 space-y-2">
+                    <span className="block h-3 w-24 animate-pulse rounded-full bg-slate-200" />
+                    <span className="block h-2.5 w-16 animate-pulse rounded-full bg-slate-100" />
+                  </span>
+                </div>
+              ) : !isLoggedIn ? (
                 <button
                   type="button"
                   onClick={() => setAuthModalOpen(true)}
@@ -1119,7 +1132,12 @@ export default function RavajHeader({
                 </nav>
 
                 <div className="mt-2 border-t border-[#EEF2F7] pt-2">
-                  {!isLoggedIn ? (
+                  {authPending ? (
+                    <div aria-hidden="true" className="flex h-[50px] w-full items-center gap-3 rounded-2xl border border-[#EEF2F7] bg-white px-3">
+                      <span className="h-9 w-9 shrink-0 animate-pulse rounded-2xl bg-violet-100/70" />
+                      <span className="h-3 w-28 animate-pulse rounded-full bg-slate-200" />
+                    </div>
+                  ) : !isLoggedIn ? (
                     <button
                       type="button"
                       aria-label="ورود یا ثبت نام در رواج"

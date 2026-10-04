@@ -35,6 +35,7 @@ import {
 } from "lucide-react";
 import { IdentityAvatar } from "@/components/identity/IdentityAvatar";
 import { useCurrentUser } from "@/lib/hooks/useCurrentUser";
+import { clearHeaderUserSnapshot, primeHeaderUserSnapshot } from "@/lib/hooks/useHeaderUser";
 
 type DashboardNavItem = {
   label: string;
@@ -487,6 +488,11 @@ function DashboardTopbar({
 }) {
   const { user } = useCurrentUser();
   const userName = user?.name?.trim() || "رواجی";
+
+  useEffect(() => {
+    if (!user) return;
+    primeHeaderUserSnapshot({ name: user.name, avatar: user.avatar, plusBadge: user.plusBadge === true });
+  }, [user]);
   const [openPanel, setOpenPanel] = useState<"notifications" | "profile" | null>(null);
   const [notifications, setNotifications] = useState<HeaderNotification[]>([]);
   const rootRef = useRef<HTMLElement | null>(null);
@@ -798,6 +804,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
     try {
       await fetch("/api/auth/logout", { method: "POST", credentials: "include" });
     } finally {
+      clearHeaderUserSnapshot();
       window.location.href = "/";
     }
   }
