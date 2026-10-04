@@ -495,7 +495,8 @@ export default function RavajHeader({
     bellBtnRef.current = anchor;
     setIsSearchOpen(false);
     setIsMenuOpen(false);
-    setNotifOpen((open) => !open);
+    setNotifOpen(false);
+    router.push("/me?view=notifications");
   }
 
   function toggleSearch() {

@@ -212,6 +212,8 @@ type DashboardView =
   | "supports"
   | "campaign-tracking"
   | "messages"
+  | "notifications"
+  | "notification-settings"
   | "support"
   | "invite"
   | "saved"
@@ -236,6 +238,8 @@ const DASHBOARD_VIEWS: DashboardView[] = [
   "supports",
   "campaign-tracking",
   "messages",
+  "notifications",
+  "notification-settings",
   "support",
   "invite",
   "saved",
@@ -872,6 +876,10 @@ function DashboardTabContent({
       return <CampaignTrackingDashboardPanel />;
     case "messages":
       return <MessagesDashboardPanel />;
+    case "notifications":
+      return <NotificationsDashboardPanel />;
+    case "notification-settings":
+      return <NotificationSettingsDashboardPanel />;
     case "support":
       return <SupportDashboardPanel />;
     case "invite":
@@ -8001,6 +8009,22 @@ function BadgesDashboardPanel() {
     </div>
   );
 }
+
+const NotificationsDashboardPanel = dynamic(
+  () => import("./_components/NotificationCenterPanel").then((module) => module.NotificationsDashboardPanel),
+  {
+    ssr: false,
+    loading: () => <div className="dashboard-card p-8 text-center text-sm font-black text-slate-400">در حال بارگذاری اعلان‌ها…</div>,
+  },
+);
+
+const NotificationSettingsDashboardPanel = dynamic(
+  () => import("./_components/NotificationCenterPanel").then((module) => module.NotificationSettingsDashboardPanel),
+  {
+    ssr: false,
+    loading: () => <div className="dashboard-card p-8 text-center text-sm font-black text-slate-400">در حال بارگذاری تنظیمات اعلان…</div>,
+  },
+);
 
 const AccountDashboardPanel = dynamic(() => import("./_components/AccountDashboardPanel"), {
   ssr: false,

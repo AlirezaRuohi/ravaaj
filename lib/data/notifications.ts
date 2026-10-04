@@ -278,7 +278,7 @@ export async function dbNavBadgeCounts(userId: string): Promise<Record<string, n
       orderBy: { createdAt: "desc" },
       take: 500,
     });
-    const out: Record<string, number> = {};
+    const out: Record<string, number> = { notifications: rows.length };
     for (const r of rows) {
       const view = notificationTypeToView(r.type, `${r.entityType ?? ""} ${r.entitySlug ?? ""} ${r.title ?? ""} ${r.body ?? ""}`);
       if (view) out[view] = (out[view] ?? 0) + 1;
