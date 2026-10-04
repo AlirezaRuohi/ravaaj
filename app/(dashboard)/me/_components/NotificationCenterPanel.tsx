@@ -290,13 +290,15 @@ export function NotificationsDashboardPanel() {
             </p>
           </div>
         ) : (
-          <div className="divide-y divide-slate-100">
+          <div className="mt-4 grid gap-3">
             {filteredItems.map((item) => (
               <div
                 key={item.id}
                 className={cn(
-                  "group flex items-start gap-3 px-1 py-4 transition sm:px-2",
-                  item.read ? "bg-white" : "bg-violet-50/45",
+                  "group flex items-start gap-3 rounded-[24px] border px-3 py-4 shadow-[0_3px_12px_rgba(76,29,149,.025)] transition-all duration-200 sm:px-4",
+                  item.read
+                    ? "border-slate-100 bg-white hover:-translate-y-px hover:border-violet-100 hover:bg-violet-50/20"
+                    : "border-violet-100 bg-violet-50/55 hover:-translate-y-px hover:border-violet-200 hover:bg-violet-50/75",
                 )}
               >
                 <button
