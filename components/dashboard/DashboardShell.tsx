@@ -215,19 +215,19 @@ function ClassicNavItem({
       onClick={onNavigate}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "group flex h-[44px] w-full cursor-pointer items-center justify-between rounded-[16px] px-3 text-right text-[12.5px] font-black no-underline transition-all duration-200",
+        "group flex h-[44px] w-full cursor-pointer items-center justify-between rounded-[16px] px-3 text-right text-[12.5px] font-black no-underline transition-all duration-300",
         active
-          ? "border border-violet-600 bg-gradient-to-l from-violet-700 via-violet-600 to-violet-500 text-white shadow-[0_12px_28px_rgba(109,40,217,0.24)]"
-          : "border border-transparent bg-transparent text-slate-500 hover:border-violet-100 hover:bg-white hover:text-slate-900 hover:shadow-[0_10px_28px_rgba(76,29,149,0.10)]",
+          ? "bg-violet-700 text-white"
+          : "text-slate-500 hover:-translate-x-0.5 hover:bg-violet-50 hover:text-violet-700",
       )}
     >
       <span className="flex min-w-0 items-center gap-2.5">
         <span
           className={cn(
-            "grid h-8 w-8 shrink-0 place-items-center rounded-[13px] transition",
+            "grid h-8 w-8 shrink-0 place-items-center rounded-[13px] transition-all duration-300",
             active
-              ? "bg-white/18 text-white ring-1 ring-white/15"
-              : "bg-slate-50 text-slate-500 group-hover:bg-violet-100 group-hover:text-violet-700",
+              ? "bg-white/18 text-white"
+              : "bg-slate-50 text-slate-500 group-hover:bg-white group-hover:text-violet-700",
           )}
         >
           <Icon className="h-4 w-4" strokeWidth={2.35} />
@@ -273,19 +273,20 @@ function ClassicSidebarGroup({
         type="button"
         onClick={() => setOpen((value) => !value)}
         className={cn(
-          "group flex h-[54px] w-full cursor-pointer items-center justify-between rounded-[18px] px-2 text-right transition-all duration-200",
+          "group relative flex h-[54px] w-full cursor-pointer items-center justify-between gap-1 overflow-visible rounded-[18px] px-2 text-right transition-all duration-300 ease-out",
+          "before:absolute before:inset-y-3 before:right-0 before:w-1 before:rounded-full before:transition-all before:duration-300",
           active
-            ? "border border-violet-600 bg-gradient-to-l from-violet-700 via-violet-600 to-violet-500 text-white shadow-[0_12px_30px_rgba(109,40,217,0.24)]"
-            : "border border-transparent bg-transparent text-slate-500 hover:border-violet-100 hover:bg-white hover:text-slate-900 hover:shadow-[0_10px_30px_rgba(76,29,149,0.10)]",
+            ? "border border-violet-200 bg-violet-100 text-violet-700 shadow-[0_12px_30px_rgba(124,58,237,0.14)] before:bg-violet-600"
+            : "border border-transparent text-slate-500 before:bg-transparent hover:-translate-x-1 hover:border-violet-100 hover:bg-violet-50 hover:text-violet-700 hover:shadow-[0_10px_26px_rgba(124,58,237,0.08)] hover:before:bg-violet-400",
         )}
         aria-expanded={expanded}
       >
         <span className="flex min-w-0 items-center gap-2.5">
           <span className={cn(
-            "grid h-9 w-9 shrink-0 place-items-center rounded-[14px] transition",
+            "grid h-9 w-9 shrink-0 place-items-center rounded-[14px] transition-all duration-300 ease-out",
             active
-              ? "bg-white/18 text-white ring-1 ring-white/15"
-              : "bg-slate-50 text-slate-500 group-hover:bg-violet-100 group-hover:text-violet-700",
+              ? "bg-white text-violet-700 shadow-sm"
+              : "bg-slate-50 text-slate-500 group-hover:scale-105 group-hover:bg-white group-hover:text-violet-700",
           )}>
             <GroupIcon className="h-5 w-5" strokeWidth={2.35} />
           </span>
@@ -295,16 +296,14 @@ function ClassicSidebarGroup({
         <span className="flex shrink-0 items-center gap-1.5">
           <SidebarCountBadge
             count={count}
-            variant="violet"
+            variant={active ? "active" : "violet"}
             className="min-w-6 px-1.5 py-1 text-[10px]"
           />
           <span className={cn(
-            "grid h-8 w-8 place-items-center rounded-xl transition",
-            active
-              ? "bg-white/16 text-white"
-              : expanded
-                ? "bg-violet-50 text-violet-700"
-                : "text-slate-500 group-hover:bg-violet-50 group-hover:text-violet-700",
+            "grid h-8 w-8 place-items-center rounded-xl transition-all duration-300",
+            expanded
+              ? "bg-white text-violet-700 shadow-sm"
+              : "text-slate-500 hover:bg-white hover:text-violet-700 hover:shadow-sm",
           )}>
             <ChevronDown className={cn("h-4 w-4 transition-transform", expanded && "rotate-180")} />
           </span>
@@ -312,7 +311,7 @@ function ClassicSidebarGroup({
       </button>
 
       <div className={cn(
-        "grid transition-all duration-200",
+        "grid transition-all duration-300",
         expanded ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
       )}>
         <div className="overflow-hidden">
@@ -591,15 +590,18 @@ function SidebarContent({
                 href={resolveDashboardHref(item.href, workspaceId)}
                 onClick={onNavigate}
                 className={cn(
-                  "group flex h-[54px] w-full cursor-pointer items-center gap-2.5 rounded-[18px] px-3 text-right no-underline transition-all duration-200",
+                  "group relative flex h-[54px] w-full cursor-pointer items-center gap-2.5 overflow-visible rounded-[18px] px-3 text-right no-underline transition-all duration-300 ease-out",
+                  "before:absolute before:inset-y-3 before:right-0 before:w-1 before:rounded-full before:transition-all before:duration-300",
                   active
-                    ? "border border-violet-600 bg-gradient-to-l from-violet-700 via-violet-600 to-violet-500 text-white shadow-[0_12px_30px_rgba(109,40,217,0.24)]"
-                    : "border border-transparent bg-transparent text-slate-500 hover:border-violet-100 hover:bg-white hover:text-slate-900 hover:shadow-[0_10px_30px_rgba(76,29,149,0.10)]",
+                    ? "border border-violet-200 bg-violet-100 text-violet-700 shadow-[0_12px_30px_rgba(124,58,237,0.14)] before:bg-violet-600"
+                    : "border border-transparent text-slate-500 before:bg-transparent hover:-translate-x-1 hover:border-violet-100 hover:bg-violet-50 hover:text-violet-700 hover:shadow-[0_10px_26px_rgba(124,58,237,0.08)] hover:before:bg-violet-400",
                 )}
               >
                 <span className={cn(
-                  "grid h-9 w-9 shrink-0 place-items-center rounded-[14px] transition",
-                  active ? "bg-white/18 text-white ring-1 ring-white/15" : "bg-slate-50 text-slate-500 group-hover:bg-violet-100 group-hover:text-violet-700",
+                  "grid h-9 w-9 shrink-0 place-items-center rounded-[14px] transition-all duration-300 ease-out",
+                  active
+                    ? "bg-white text-violet-700 shadow-sm"
+                    : "bg-slate-50 text-slate-500 group-hover:scale-105 group-hover:bg-white group-hover:text-violet-700",
                 )}>
                   <Icon className="h-5 w-5" strokeWidth={2.35} />
                 </span>
