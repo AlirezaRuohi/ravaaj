@@ -294,6 +294,19 @@ export default function LaunchGrowthPage() {
           </div>
         </section>
 
+        <section className="border-y border-violet-100 bg-white px-5 py-14 sm:px-6 lg:px-8 lg:py-20" aria-labelledby="iran-digital-products-title">
+          <div className="mx-auto max-w-6xl"><div className="max-w-4xl">
+            <span className="text-sm font-black text-violet-700">محصولات دیجیتال ایران</span>
+            <h2 id="iran-digital-products-title" className="mt-2 text-3xl font-black tracking-[-0.03em] sm:text-4xl">از کشف نیاز واقعی تا دیده‌شدن محصول دیجیتال</h2>
+            <p className="mt-4 leading-8 text-slate-600">برای رشد محصولات دیجیتال ایران، صرفاً انتشار یک صفحه کافی نیست. سازنده باید نیاز واقعی بازار را بسنجد، محصول یا MVP را در معرض کاربران مناسب قرار دهد، بازخورد واقعی جمع کند و با مشاهده رفتار کاربران به تناسب محصول با بازار نزدیک شود. رواج این مسیر را با کنار هم قرار دادن نیازها، معرفی محصول، کشف هفتگی و همراهی با سازنده‌ها قابل مشاهده‌تر می‌کند.</p>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <Link href="/products" className="rounded-xl border border-violet-200 bg-violet-50 px-4 py-3 text-sm font-black text-violet-700 hover:bg-violet-100">کشف محصولات دیجیتال و تازه</Link>
+              <Link href="/weekly-discovery" className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-black text-slate-800 hover:bg-slate-50">ترندها و کشف هفتگی</Link>
+              <Link href="/needs" className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-black text-slate-800 hover:bg-slate-50">نیازهای واقعی بازار</Link>
+            </div>
+          </div></div>
+        </section>
+
         <section className="border-y border-violet-100 bg-white px-5 py-14 sm:px-6 lg:px-8 lg:py-20">
           <div className="mx-auto grid max-w-6xl gap-8 lg:grid-cols-[.9fr_1.1fr] lg:items-start">
             <div>
