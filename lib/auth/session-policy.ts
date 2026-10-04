@@ -27,7 +27,7 @@ function boundedSeconds(
  */
 export const USER_SESSION_IDLE_SECONDS = boundedSeconds(
   process.env.USER_SESSION_IDLE_SECONDS,
-  12 * HOUR,
+  24 * HOUR,
   15 * MINUTE,
   USER_SESSION_ABSOLUTE_SECONDS,
 );
