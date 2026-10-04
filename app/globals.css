@@ -560,3 +560,47 @@ button:focus-visible svg.lucide-x {
     transform: none !important;
   }
 }
+
+
+@keyframes dashboardUtilityWave {
+  0% {
+    background-position: 135% 0;
+    filter: brightness(1);
+  }
+  50% {
+    background-position: 45% 0;
+    filter: brightness(1.025);
+  }
+  100% {
+    background-position: -45% 0;
+    filter: brightness(1);
+  }
+}
+
+@keyframes dashboardUtilityDotPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(107, 114, 128, 0.24);
+  }
+  50% {
+    box-shadow: 0 0 0 7px rgba(107, 114, 128, 0);
+  }
+}
+
+@keyframes dashboardUtilityCornerQuiver {
+  0%, 100% {
+    translate: 0 0;
+  }
+  35% {
+    translate: -1px 1px;
+  }
+  70% {
+    translate: 1px -1px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-utility-tile,
+  .dashboard-utility-tile * {
+    animation: none !important;
+  }
+}

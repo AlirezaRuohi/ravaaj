@@ -335,12 +335,15 @@ function ClassicSidebarGroup({
   );
 }
 
+type UtilityTone = "violet" | "emerald" | "amber";
+
 type UtilityAction = {
   label: string;
   href: string;
   view: string;
   icon: LucideIcon;
   badgeKey?: string;
+  tone: UtilityTone;
 };
 
 const utilityActions: UtilityAction[] = [
@@ -349,6 +352,7 @@ const utilityActions: UtilityAction[] = [
     href: "/me?view=account",
     view: "account",
     icon: Settings,
+    tone: "violet",
   },
   {
     label: "پشتیبانی",
@@ -356,6 +360,7 @@ const utilityActions: UtilityAction[] = [
     view: "support",
     icon: LifeBuoy,
     badgeKey: "support",
+    tone: "emerald",
   },
   {
     label: "دعوت دوستان",
@@ -363,8 +368,96 @@ const utilityActions: UtilityAction[] = [
     view: "invite",
     icon: Share2,
     badgeKey: "invite",
+    tone: "amber",
   },
 ];
+
+const utilityTones: Record<UtilityTone, {
+  baseText: string;
+  hoverText: string;
+  hoverBg: string;
+  activeBg: string;
+  iconBg: string;
+  iconText: string;
+  wave: string;
+  corner: string;
+  cornerSoft: string;
+  dot: string;
+}> = {
+  violet: {
+    baseText: "text-slate-500",
+    hoverText: "hover:text-violet-700",
+    hoverBg: "hover:bg-violet-50/80",
+    activeBg: "is-active bg-violet-50/90 text-violet-700",
+    iconBg: "bg-slate-100 group-hover:bg-violet-100/80 group-[.is-active]:bg-violet-100/80",
+    iconText: "text-slate-600 group-hover:text-violet-600 group-[.is-active]:text-violet-600",
+    wave: "bg-[linear-gradient(115deg,transparent_0%,transparent_38%,rgba(139,92,246,0)_43%,rgba(139,92,246,0.22)_49%,rgba(255,255,255,0.50)_52%,rgba(139,92,246,0.16)_56%,transparent_64%,transparent_100%)]",
+    corner: "border-violet-400",
+    cornerSoft: "before:border-violet-300",
+    dot: "bg-violet-500",
+  },
+  emerald: {
+    baseText: "text-slate-500",
+    hoverText: "hover:text-emerald-700",
+    hoverBg: "hover:bg-emerald-50/80",
+    activeBg: "is-active bg-emerald-50/90 text-emerald-700",
+    iconBg: "bg-slate-100 group-hover:bg-emerald-100/80 group-[.is-active]:bg-emerald-100/80",
+    iconText: "text-slate-600 group-hover:text-emerald-600 group-[.is-active]:text-emerald-600",
+    wave: "bg-[linear-gradient(115deg,transparent_0%,transparent_38%,rgba(16,185,129,0)_43%,rgba(16,185,129,0.20)_49%,rgba(255,255,255,0.50)_52%,rgba(16,185,129,0.15)_56%,transparent_64%,transparent_100%)]",
+    corner: "border-emerald-400",
+    cornerSoft: "before:border-emerald-300",
+    dot: "bg-emerald-500",
+  },
+  amber: {
+    baseText: "text-slate-500",
+    hoverText: "hover:text-amber-700",
+    hoverBg: "hover:bg-amber-50/85",
+    activeBg: "is-active bg-amber-50/95 text-amber-700",
+    iconBg: "bg-slate-100 group-hover:bg-amber-100/85 group-[.is-active]:bg-amber-100/85",
+    iconText: "text-slate-600 group-hover:text-amber-600 group-[.is-active]:text-amber-600",
+    wave: "bg-[linear-gradient(115deg,transparent_0%,transparent_38%,rgba(245,158,11,0)_43%,rgba(245,158,11,0.21)_49%,rgba(255,255,255,0.52)_52%,rgba(245,158,11,0.16)_56%,transparent_64%,transparent_100%)]",
+    corner: "border-amber-400",
+    cornerSoft: "before:border-amber-300",
+    dot: "bg-amber-500",
+  },
+};
+
+function UtilityMotionLayers({
+  tone,
+  danger = false,
+}: {
+  tone?: UtilityTone;
+  danger?: boolean;
+}) {
+  const current = tone ? utilityTones[tone] : utilityTones.violet;
+
+  return (
+    <>
+      <span
+        className={cn(
+          "pointer-events-none absolute inset-[-22px] z-0 bg-[length:230%_100%] bg-[position:130%_0] opacity-0 transition-opacity duration-300 group-hover:animate-[dashboardUtilityWave_1.65s_linear_infinite] group-hover:opacity-100 group-[.is-active]:animate-[dashboardUtilityWave_1.65s_linear_infinite] group-[.is-active]:opacity-100",
+          danger
+            ? "bg-[linear-gradient(115deg,transparent_0%,transparent_38%,rgba(244,63,94,0)_43%,rgba(244,63,94,0.23)_49%,rgba(255,255,255,0.48)_52%,rgba(244,63,94,0.18)_56%,transparent_64%,transparent_100%)]"
+            : current.wave,
+        )}
+      />
+      <span
+        className={cn(
+          "pointer-events-none absolute left-3 top-3 z-[3] h-4 w-4 -translate-x-1.5 -translate-y-1.5 scale-75 rotate-[-12deg] rounded-tl-[8px] border-l-[3px] border-t-[3px] opacity-0 transition-all duration-300 ease-out before:absolute before:inset-[-7px] before:rounded-tl-xl before:border-l before:border-t before:opacity-0 before:transition-all before:duration-300 group-hover:animate-[dashboardUtilityCornerQuiver_1.4s_ease-in-out_infinite] group-hover:translate-x-0 group-hover:translate-y-0 group-hover:scale-100 group-hover:rotate-0 group-hover:opacity-100 group-hover:before:opacity-30 group-[.is-active]:animate-[dashboardUtilityCornerQuiver_1.4s_ease-in-out_infinite] group-[.is-active]:translate-x-0 group-[.is-active]:translate-y-0 group-[.is-active]:scale-100 group-[.is-active]:rotate-0 group-[.is-active]:opacity-100 group-[.is-active]:before:opacity-30",
+          danger
+            ? "border-rose-400 before:border-rose-300"
+            : cn(current.corner, current.cornerSoft),
+        )}
+      />
+      <span
+        className={cn(
+          "pointer-events-none absolute bottom-3 left-3 z-[3] h-2 w-2 scale-25 rounded-full opacity-0 transition-all duration-300 ease-out group-hover:animate-[dashboardUtilityDotPulse_1.45s_ease-in-out_infinite] group-hover:scale-100 group-hover:opacity-100 group-[.is-active]:animate-[dashboardUtilityDotPulse_1.45s_ease-in-out_infinite] group-[.is-active]:scale-100 group-[.is-active]:opacity-100",
+          danger ? "bg-rose-500" : current.dot,
+        )}
+      />
+    </>
+  );
+}
 
 function SidebarUtilityGrid({
   pathname,
@@ -387,6 +480,8 @@ function SidebarUtilityGrid({
         const Icon = item.icon;
         const count = item.badgeKey ? badges[item.badgeKey] ?? 0 : 0;
         const active = pathname === "/me" && view === item.view;
+        const tone = utilityTones[item.tone];
+
         return (
           <Link
             key={item.label}
@@ -394,26 +489,39 @@ function SidebarUtilityGrid({
             onClick={onNavigate}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "group relative flex h-[96px] cursor-pointer flex-col items-start justify-between rounded-[22px] border p-3 text-right no-underline transition-all duration-200",
-              active
-                ? "border-violet-600 bg-gradient-to-br from-violet-700 via-violet-600 to-violet-500 text-white shadow-[0_14px_32px_rgba(109,40,217,0.25)]"
-                : "border-transparent bg-transparent text-slate-500 hover:-translate-y-0.5 hover:border-violet-100 hover:bg-white hover:text-slate-900 hover:shadow-[0_12px_30px_rgba(76,29,149,0.10)]",
+              "dashboard-utility-tile group relative flex h-[96px] cursor-pointer flex-col items-start justify-between overflow-hidden rounded-[22px] border border-transparent bg-transparent p-3 text-right no-underline transition-all duration-300 ease-out active:scale-[0.98]",
+              tone.baseText,
+              tone.hoverBg,
+              tone.hoverText,
+              "hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(15,23,42,0.045)]",
+              active && tone.activeBg,
             )}
           >
-            <SidebarCountBadge
-              count={count}
-              variant={active ? "active" : "violet"}
-              className="absolute left-2.5 top-2.5 min-w-5 px-1 py-0.5 text-[10px]"
-            />
-            <span className={cn(
-              "grid h-[37px] w-[37px] place-items-center rounded-[15px] transition-all duration-200",
-              active
-                ? "bg-white/18 text-white ring-1 ring-white/15"
-                : "bg-slate-50 text-slate-500 group-hover:bg-violet-100 group-hover:text-violet-700",
-            )}>
+            {count > 0 ? (
+              <span className="absolute left-2.5 top-2.5 z-20 transition-all duration-300 ease-out group-hover:translate-x-2.5 group-hover:translate-y-2.5 group-hover:scale-110 group-[.is-active]:translate-x-2.5 group-[.is-active]:translate-y-2.5 group-[.is-active]:scale-110">
+                <SidebarCountBadge
+                  count={count}
+                  variant="rose"
+                  className="min-w-5 px-1 py-0.5 text-[10px]"
+                />
+              </span>
+            ) : null}
+
+            <UtilityMotionLayers tone={item.tone} />
+
+            <span
+              className={cn(
+                "relative z-10 grid h-[37px] w-[37px] place-items-center rounded-[15px] transition-all duration-300 ease-out group-hover:-translate-y-0.5 group-hover:scale-[1.07] group-hover:-rotate-3 group-hover:shadow-[0_10px_20px_rgba(15,23,42,0.06)] group-[.is-active]:-translate-y-0.5 group-[.is-active]:scale-[1.07] group-[.is-active]:-rotate-3 group-[.is-active]:shadow-[0_10px_20px_rgba(15,23,42,0.06)]",
+                tone.iconBg,
+                tone.iconText,
+              )}
+            >
               <Icon className="h-5 w-5" strokeWidth={2.35} />
             </span>
-            <span className="text-[12px] font-black">{item.label}</span>
+
+            <span className="relative z-10 max-w-full text-[12px] font-black leading-[1.45]">
+              {item.label}
+            </span>
           </Link>
         );
       })}
@@ -421,12 +529,13 @@ function SidebarUtilityGrid({
       <button
         type="button"
         onClick={onLogout}
-        className="group flex h-[96px] w-full cursor-pointer flex-col items-start justify-between rounded-[22px] border border-transparent bg-transparent p-3 text-right text-rose-500 transition-all duration-200 hover:-translate-y-0.5 hover:border-rose-100 hover:bg-white hover:text-rose-700 hover:shadow-[0_12px_30px_rgba(190,24,93,0.09)]"
+        className="dashboard-utility-tile group relative flex h-[96px] w-full cursor-pointer flex-col items-start justify-between overflow-hidden rounded-[22px] border border-rose-100/70 bg-rose-50/65 p-3 text-right text-rose-600 shadow-[0_7px_18px_rgba(225,29,72,0.035)] transition-all duration-300 ease-out hover:-translate-y-0.5 hover:border-rose-200 hover:bg-rose-100/85 hover:text-rose-700 hover:shadow-[0_12px_26px_rgba(225,29,72,0.09)] active:scale-[0.98]"
       >
-        <span className="grid h-[37px] w-[37px] place-items-center rounded-[15px] bg-rose-50 text-rose-500 transition-all duration-200 group-hover:bg-rose-100 group-hover:text-rose-600">
+        <UtilityMotionLayers danger />
+        <span className="relative z-10 grid h-[37px] w-[37px] place-items-center rounded-[15px] bg-rose-100/80 text-rose-600 transition-all duration-300 ease-out group-hover:-translate-y-0.5 group-hover:scale-[1.07] group-hover:-rotate-3 group-hover:bg-rose-200/75 group-hover:text-rose-700 group-hover:shadow-[0_10px_20px_rgba(225,29,72,0.10)]">
           <LogOut className="h-5 w-5" strokeWidth={2.35} />
         </span>
-        <span className="text-[12px] font-black">خروج</span>
+        <span className="relative z-10 text-[12px] font-black">خروج</span>
       </button>
     </div>
   );
