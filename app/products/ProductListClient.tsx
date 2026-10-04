@@ -762,9 +762,7 @@ function HeroSection() {
         <p className="mx-auto mt-5 max-w-3xl text-sm font-bold leading-7 text-slate-500 sm:text-lg sm:leading-8 lg:text-[1.35rem] lg:leading-10 xl:text-[1.55rem]">
           محصولات دیجیتال ایران، ابزارها و اپلیکیشن‌های تازه را کشف کن و در کنار
           آن محصولات فیزیکی جدید را هم ببین.
-          <br className="hidden md:block" />
-          محصول‌ها را بررسی کن، رأی بده و با سیگنال‌های واقعی جامعه به رشد
-          محصولات خوب کمک کن.
+
         </p>
 
         <div className="mx-auto mt-5 grid max-w-[360px] grid-cols-3 gap-2 px-2 sm:mt-7 sm:flex sm:max-w-none sm:flex-wrap sm:items-center sm:justify-center sm:gap-4 sm:px-0 lg:gap-5">
