@@ -354,7 +354,7 @@ function ProductGallery({ images, videoUrl }: { images: ProductImage[]; videoUrl
   };
 
   return (
-    <section className="flex h-full min-w-0 select-none flex-col rounded-[1.5rem] border border-purple-100 bg-white p-2.5 shadow-[0_14px_38px_rgba(88,28,135,0.07)] sm:rounded-[2rem] sm:p-3 sm:shadow-[0_18px_55px_rgba(88,28,135,0.08)]" dir="rtl">
+    <section className="flex min-w-0 select-none flex-col rounded-[1.5rem] border border-purple-100 bg-white p-2.5 shadow-[0_14px_38px_rgba(88,28,135,0.07)] sm:rounded-[2rem] sm:p-3 sm:shadow-[0_18px_55px_rgba(88,28,135,0.08)]" dir="rtl">
       {hasVideo && hasImages ? (
         <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 px-0.5">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-50 px-3 py-1.5 text-[11px] font-black text-violet-700 ring-1 ring-violet-100">
@@ -434,10 +434,13 @@ function ProductGallery({ images, videoUrl }: { images: ProductImage[]; videoUrl
             ))}
           </div>
         ) : (
-          <div className="absolute inset-0 grid place-items-center text-center text-white">
-            <div>
-              <Box className="mx-auto h-12 w-12" />
-              <p className="mt-3 text-sm font-black">تصویر محصول را اینجا قرار بده</p>
+          <div className="absolute inset-0 grid place-items-center px-6 text-center text-white">
+            <div className="max-w-md">
+              <Box className="mx-auto h-12 w-12 text-violet-100" />
+              <p className="mt-3 text-sm font-black sm:text-base">هنوز تصویری برای این محصول منتشر نشده</p>
+              <p className="mt-2 text-xs font-bold leading-6 text-violet-100/75 sm:text-sm">
+                هر زمان تصویر یا ویدیوی معرفی اضافه شود، همین‌جا نمایش داده می‌شود.
+              </p>
             </div>
           </div>
         )}
@@ -448,13 +451,13 @@ function ProductGallery({ images, videoUrl }: { images: ProductImage[]; videoUrl
           {showVideo ? <Video className="h-3.5 w-3.5" /> : null}
           {showVideo ? "ویدیوی محصول" : "پیش‌نمایش محصول"}
         </span>
-        {!showVideo ? (
+        {!showVideo && totalImages > 0 ? (
           <span className="absolute left-3 top-3 rounded-full bg-slate-950/80 px-2.5 py-1.5 text-[11px] font-black text-white sm:left-4 sm:top-4 sm:px-3 sm:text-xs">
-            {totalImages > 0 ? `${(activeIndex + 1).toLocaleString("fa-IR")}/${totalImages.toLocaleString("fa-IR")}` : "۰/۰"}
+            {`${(activeIndex + 1).toLocaleString("fa-IR")}/${totalImages.toLocaleString("fa-IR")}`}
           </span>
         ) : null}
 
-        {!showVideo ? (
+        {!showVideo && totalImages > 1 ? (
           <>
         <button
           type="button"
@@ -579,7 +582,7 @@ function ProductHeroCard({ product, onVoteClick, hasVoted, interaction }: { prod
   const productIconSrc = product.icon || product.gallery.find((item) => item.src)?.src || "";
 
   return (
-    <section className="flex h-full min-w-0 flex-col rounded-[1.5rem] border border-purple-100 bg-white p-4 text-right shadow-[0_14px_38px_rgba(88,28,135,0.07)] sm:rounded-[2rem] sm:p-5 sm:shadow-[0_18px_55px_rgba(88,28,135,0.08)]" dir="rtl">
+    <section className="flex min-w-0 flex-col rounded-[1.5rem] border border-purple-100 bg-white p-4 text-right shadow-[0_14px_38px_rgba(88,28,135,0.07)] sm:rounded-[2rem] sm:p-5 sm:shadow-[0_18px_55px_rgba(88,28,135,0.08)]" dir="rtl">
       <div className="flex flex-wrap items-center justify-start gap-2.5 sm:gap-3">
         <Badge icon={Tags}>{kindLabel[product.kind]}</Badge>
         <StatusPill status={product.status} />
@@ -614,7 +617,7 @@ function ProductHeroCard({ product, onVoteClick, hasVoted, interaction }: { prod
         <InfoPill label="دسته‌بندی" value={product.category} />
       </div>
 
-      <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:mt-6">
+      <div className="mt-3 grid grid-cols-1 gap-3 sm:mt-4 sm:grid-cols-2 lg:mt-4">
         <a
           href={getPrimaryCtaUrl(product)}
           target="_blank"
@@ -2252,11 +2255,11 @@ export default function RavajProductDetailPage({ product, initialInteraction }: 
           ]}
         />
 
-        <div className="grid items-stretch gap-4 lg:auto-rows-fr lg:grid-cols-[minmax(0,1.38fr)_430px] lg:gap-5 lg:[direction:ltr]">
-          <div className="order-2 min-w-0 h-full lg:order-1 lg:[direction:rtl]" dir="rtl">
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.38fr)_430px] lg:gap-5 lg:[direction:ltr]">
+          <div className="order-2 min-w-0 lg:order-1 lg:[direction:rtl]" dir="rtl">
             <ProductGallery images={product.gallery} videoUrl={product.videoUrl} />
           </div>
-          <aside className="order-1 min-w-0 h-full lg:order-2 lg:[direction:rtl]" dir="rtl">
+          <aside className="order-1 min-w-0 lg:order-2 lg:[direction:rtl]" dir="rtl">
             <ProductHeroCard product={product} hasVoted={interaction.state.vote} onVoteClick={handleVoteButtonClick} interaction={interaction} />
           </aside>
         </div>

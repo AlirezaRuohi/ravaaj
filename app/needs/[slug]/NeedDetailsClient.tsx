@@ -2735,8 +2735,8 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
           ) : (
             <div className="rounded-3xl border border-dashed border-violet-100 bg-violet-50/40 px-5 py-8 text-center">
               <Rocket className="mx-auto h-8 w-8 text-violet-500" />
-              <p className="mt-3 text-sm font-black text-slate-800">هنوز مسیری برای این نیاز ثبت نشده</p>
-              <p className="mt-2 text-xs font-bold leading-6 text-slate-500">مالک نیاز یا ادمین می‌تواند مرحله‌های مسیر تبدیل این نیاز به محصول را از صفحه مدیریت اضافه کند.</p>
+              <p className="mt-3 text-sm font-black text-slate-800">برای این نیاز هنوز مسیر پیشرفت منتشر نشده</p>
+              <p className="mt-2 text-xs font-bold leading-6 text-slate-500">با اضافه‌شدن مرحله‌های جدید، روند تبدیل این نیاز به محصول همین‌جا به‌روز می‌شود.</p>
             </div>
           )}
         </SectionCard> : null}
