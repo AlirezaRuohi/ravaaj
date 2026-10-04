@@ -215,7 +215,7 @@ function ClassicNavItem({
       onClick={onNavigate}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "group flex h-[44px] w-full items-center justify-between rounded-[16px] px-3 text-right text-[12.5px] font-black no-underline transition-all duration-200",
+        "group flex h-[44px] w-full cursor-pointer items-center justify-between rounded-[16px] px-3 text-right text-[12.5px] font-black no-underline transition-all duration-200",
         active
           ? "bg-violet-700 text-white"
           : "text-slate-500 hover:-translate-x-0.5 hover:bg-violet-50 hover:text-violet-700",
@@ -273,7 +273,7 @@ function ClassicSidebarGroup({
         type="button"
         onClick={() => setOpen((value) => !value)}
         className={cn(
-          "group flex h-[54px] w-full items-center justify-between rounded-[18px] px-2 text-right transition-all duration-200",
+          "group flex h-[54px] w-full cursor-pointer items-center justify-between rounded-[18px] px-2 text-right transition-all duration-200",
           active
             ? "border border-violet-200 bg-violet-100 text-violet-700 shadow-[0_10px_26px_rgba(124,58,237,0.10)]"
             : "border border-transparent text-slate-500 hover:-translate-x-0.5 hover:border-violet-100 hover:bg-violet-50 hover:text-violet-700",
@@ -388,7 +388,7 @@ function SidebarUtilityGrid({
             href={resolveDashboardHref(item.href, workspaceId)}
             onClick={onNavigate}
             className={cn(
-              "group relative flex h-[96px] flex-col items-start justify-between rounded-[22px] bg-transparent p-3 text-right text-slate-500 no-underline transition-all duration-200 hover:-translate-y-0.5",
+              "group relative flex h-[96px] cursor-pointer flex-col items-start justify-between rounded-[22px] bg-transparent p-3 text-right text-slate-500 no-underline transition-all duration-200 hover:-translate-y-0.5",
               item.hover,
             )}
           >
@@ -411,7 +411,7 @@ function SidebarUtilityGrid({
       <button
         type="button"
         onClick={onLogout}
-        className="group flex h-[96px] w-full flex-col items-start justify-between rounded-[22px] bg-transparent p-3 text-right text-rose-500 transition-all duration-200 hover:-translate-y-0.5 hover:bg-rose-50 hover:text-rose-700"
+        className="group flex h-[96px] w-full cursor-pointer flex-col items-start justify-between rounded-[22px] bg-transparent p-3 text-right text-rose-500 transition-all duration-200 hover:-translate-y-0.5 hover:bg-rose-50 hover:text-rose-700"
       >
         <span className="grid h-[37px] w-[37px] place-items-center rounded-[15px] bg-rose-50 text-rose-500 transition group-hover:bg-rose-100">
           <LogOut className="h-5 w-5" strokeWidth={2.35} />
@@ -443,7 +443,7 @@ function SidebarContent({
       className="flex h-full min-h-0 max-h-full w-full flex-col overflow-hidden rounded-[30px] border border-violet-100/80 bg-white shadow-[0_24px_80px_rgba(76,29,149,0.10)]"
     >
       <div className="shrink-0 px-5 pb-4 pt-5">
-        <Link href="/" className="flex items-center gap-3 px-1 no-underline" aria-label="رفتن به صفحه اصلی رواج">
+        <Link href="/" className="flex cursor-pointer items-center gap-3 px-1 no-underline" aria-label="رفتن به صفحه اصلی رواج">
           <span className="grid h-[54px] w-[54px] shrink-0 place-items-center overflow-hidden rounded-[20px] bg-white shadow-[0_14px_34px_rgba(124,58,237,0.16)] ring-1 ring-violet-100">
             <Image
               src="/images/brand/pwa-512.png"
@@ -472,7 +472,7 @@ function SidebarContent({
                 href={resolveDashboardHref(item.href, workspaceId)}
                 onClick={onNavigate}
                 className={cn(
-                  "group flex h-[54px] w-full items-center gap-2.5 rounded-[18px] px-3 text-right no-underline transition-all duration-200",
+                  "group flex h-[54px] w-full cursor-pointer items-center gap-2.5 rounded-[18px] px-3 text-right no-underline transition-all duration-200",
                   active
                     ? "border border-violet-200 bg-violet-100 text-violet-700 shadow-[0_10px_26px_rgba(124,58,237,0.10)]"
                     : "border border-transparent text-slate-500 hover:-translate-x-0.5 hover:border-violet-100 hover:bg-violet-50 hover:text-violet-700",
