@@ -2162,8 +2162,6 @@ function ShareCard({ product }: { product: ProductDetail }) {
   const [copied, setCopied] = useState(false);
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").replace(/\/$/, "");
   const url = `${siteUrl}/products/${product.slug}`;
-  const telegramUrl = `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(product.name)}`;
-
   const handleCopy = async () => {
     recordProductBrowserEvent(product, "intent_share_product", "share");
     try {
@@ -2224,7 +2222,7 @@ function ShareCard({ product }: { product: ProductDetail }) {
           className="group/nativeShare inline-flex h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-2xl bg-violet-600 px-4 text-xs font-black text-white shadow-[0_10px_22px_rgba(124,58,237,0.16)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-violet-700 hover:shadow-[0_14px_30px_rgba(124,58,237,0.20)] active:translate-y-0 active:scale-[0.985] focus:outline-none focus:ring-4 focus:ring-violet-100"
         >
           <Share2 className="h-4 w-4 transition-transform duration-200 group-hover/nativeShare:-translate-y-0.5 group-hover/nativeShare:translate-x-0.5" />
-          <span>اشتراک‌گذاری سریع</span>
+          <span>اشتراک‌گذاری</span>
         </button>
       </div>
 
@@ -2247,26 +2245,6 @@ function ShareCard({ product }: { product: ProductDetail }) {
           <span className="block truncate">{url}</span>
         </div>
 
-        <div className="flex shrink-0 justify-end gap-2">
-          <a
-            href={telegramUrl}
-            target="_blank"
-            rel="noreferrer"
-            aria-label="اشتراک‌گذاری در تلگرام"
-            onClick={() => recordProductBrowserEvent(product, "intent_share_product", "share")}
-            className="group/telegram grid h-11 w-11 cursor-pointer place-items-center rounded-2xl bg-sky-50 text-sky-600 transition-all duration-300 hover:-translate-y-0.5 hover:bg-sky-100 hover:text-sky-700 hover:shadow-[0_12px_26px_rgba(2,132,199,0.12)] focus:outline-none focus:ring-4 focus:ring-sky-100"
-          >
-            <Send className="h-4 w-4 transition-transform duration-300 group-hover/telegram:-translate-y-0.5" />
-          </a>
-          <button
-            type="button"
-            onClick={handleNativeShare}
-            aria-label="باز کردن پنجره اشتراک‌گذاری"
-            className="group/shareIcon grid h-11 w-11 cursor-pointer place-items-center rounded-2xl bg-violet-50 text-violet-600 transition-all duration-300 hover:-translate-y-0.5 hover:bg-violet-100 hover:text-violet-700 hover:shadow-[0_12px_26px_rgba(88,28,135,0.12)] focus:outline-none focus:ring-4 focus:ring-violet-100"
-          >
-            <Share2 className="h-4 w-4 transition-transform duration-300 group-hover/shareIcon:-translate-y-0.5" />
-          </button>
-        </div>
       </div>
     </section>
   );
