@@ -1,7 +1,7 @@
 import { databaseFailure } from "@/lib/db/error-policy";
 import { Prisma, WorkspaceMemberRole, WorkspaceTeamMemberStatus, WorkspaceTeamMemberType } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
-import { cleanPublicMultilineText, cleanPublicText, PUBLIC_PROFILE_LIMITS } from "@/lib/public-profiles/validation";
+import { cleanPublicMultilineText, cleanPublicText, normalizePublicHttpUrl, PUBLIC_PROFILE_LIMITS } from "@/lib/public-profiles/validation";
 import { assertWorkspaceMemberAdminAccess } from "@/lib/workspaces/service";
 
 export class PublicTeamError extends Error {
@@ -35,7 +35,7 @@ function normalizeOrder(value: unknown) {
 export async function listManagedPublicTeamMembers(actorUserId: string, workspaceId: string) {
   await assertWorkspaceMemberAdminAccess(actorUserId, workspaceId);
   const members = await prisma.workspaceTeamMember.findMany({
-    where: { workspaceId },
+    where: { workspaceId, status: WorkspaceTeamMemberStatus.active },
     orderBy: [{ publicOrder: "asc" }, { createdAt: "asc" }],
     take: 100,
     select: {
@@ -55,22 +55,37 @@ export async function listManagedPublicTeamMembers(actorUserId: string, workspac
       user: { select: { username: true, publicProfile: { select: { visibility: true } } } },
     },
   });
-  return members.map((member) => ({
-    ...member,
-    consentAt: member.consentAt?.toISOString() ?? null,
-    effectivelyVisible: member.status === WorkspaceTeamMemberStatus.active && Boolean(member.consentAt) && member.consentVisible && member.managerVisible,
-    registeredUsername: member.user?.username ?? null,
-    registeredProfilePublic: member.user?.publicProfile?.visibility === "public",
-    user: undefined,
-  }));
+  return members.map((member) => {
+    const registeredUsername = member.user?.username ?? null;
+    const registeredProfilePublic = member.user?.publicProfile?.visibility === "public";
+    const destination = registeredProfilePublic && registeredUsername
+      ? { kind: "internal" as const, href: `/people/${encodeURIComponent(registeredUsername)}` }
+      : member.portfolioUrl
+        ? { kind: "portfolio" as const, href: member.portfolioUrl }
+        : member.websiteUrl
+          ? { kind: "website" as const, href: member.websiteUrl }
+          : null;
+    return {
+      ...member,
+      consentAt: member.consentAt?.toISOString() ?? null,
+      effectivelyVisible: member.status === WorkspaceTeamMemberStatus.active && Boolean(member.consentAt) && member.consentVisible && member.managerVisible,
+      registeredUsername,
+      registeredProfilePublic,
+      destination,
+      user: undefined,
+    };
+  });
 }
 
 export async function updateManagedPublicTeamMember(input: {
   actorUserId: string;
   workspaceId: string;
   memberId: string;
+  displayName?: unknown;
   publicTitle?: unknown;
   publicBio?: unknown;
+  portfolioUrl?: unknown;
+  websiteUrl?: unknown;
   managerVisible?: unknown;
   publicOrder?: unknown;
   remove?: boolean;
@@ -86,7 +101,21 @@ export async function updateManagedPublicTeamMember(input: {
       return { id: input.memberId, status: WorkspaceTeamMemberStatus.revoked, removed: true };
     }
 
-    const data: { publicTitle?: string; publicBio?: string | null; managerVisible?: boolean; publicOrder?: number } = {};
+    const data: {
+      displayName?: string;
+      publicTitle?: string;
+      publicBio?: string | null;
+      portfolioUrl?: string | null;
+      websiteUrl?: string | null;
+      managerVisible?: boolean;
+      publicOrder?: number;
+    } = {};
+    if (input.displayName !== undefined) {
+      if (typeof input.displayName !== "string") throw new PublicTeamError("INVALID_DISPLAY_NAME", "نام عمومی عضو معتبر نیست.");
+      const displayName = cleanPublicText(input.displayName, PUBLIC_PROFILE_LIMITS.displayName);
+      if (!displayName) throw new PublicTeamError("DISPLAY_NAME_REQUIRED", "نام عمومی عضو نمی‌تواند خالی باشد.");
+      data.displayName = displayName;
+    }
     if (input.publicTitle !== undefined) {
       if (typeof input.publicTitle !== "string") throw new PublicTeamError("INVALID_PUBLIC_TITLE", "عنوان عمومی همکار معتبر نیست.");
       const publicTitle = cleanPublicText(input.publicTitle, PUBLIC_PROFILE_LIMITS.headline);
@@ -96,6 +125,22 @@ export async function updateManagedPublicTeamMember(input: {
     if (input.publicBio !== undefined) {
       if (input.publicBio !== null && typeof input.publicBio !== "string") throw new PublicTeamError("INVALID_PUBLIC_BIO", "معرفی عمومی همکار معتبر نیست.");
       data.publicBio = cleanPublicMultilineText(input.publicBio, PUBLIC_PROFILE_LIMITS.bio);
+    }
+    if (input.portfolioUrl !== undefined) {
+      if (input.portfolioUrl !== null && typeof input.portfolioUrl !== "string") throw new PublicTeamError("INVALID_PORTFOLIO_URL", "لینک نمونه‌کار معتبر نیست.");
+      const portfolioUrl = normalizePublicHttpUrl(input.portfolioUrl);
+      if (typeof input.portfolioUrl === "string" && input.portfolioUrl.trim() && !portfolioUrl) {
+        throw new PublicTeamError("INVALID_PORTFOLIO_URL", "لینک نمونه‌کار باید یک آدرس وب معتبر باشد.");
+      }
+      data.portfolioUrl = portfolioUrl;
+    }
+    if (input.websiteUrl !== undefined) {
+      if (input.websiteUrl !== null && typeof input.websiteUrl !== "string") throw new PublicTeamError("INVALID_WEBSITE_URL", "وب‌سایت معتبر نیست.");
+      const websiteUrl = normalizePublicHttpUrl(input.websiteUrl);
+      if (typeof input.websiteUrl === "string" && input.websiteUrl.trim() && !websiteUrl) {
+        throw new PublicTeamError("INVALID_WEBSITE_URL", "وب‌سایت باید یک آدرس وب معتبر باشد.");
+      }
+      data.websiteUrl = websiteUrl;
     }
     if (input.managerVisible !== undefined) {
       if (typeof input.managerVisible !== "boolean") throw new PublicTeamError("INVALID_MANAGER_VISIBILITY", "وضعیت نمایش مدیر معتبر نیست.");
@@ -111,7 +156,7 @@ export async function updateManagedPublicTeamMember(input: {
     if (claimed.count !== 1) throw new PublicTeamError("TEAM_MEMBER_NOT_ACTIVE", "فقط عضو تأییدشده قابل مدیریت عمومی است.", 409);
     const updated = await tx.workspaceTeamMember.findUnique({
       where: { id: input.memberId },
-      select: { id: true, status: true, publicTitle: true, publicBio: true, consentVisible: true, managerVisible: true, publicOrder: true, consentAt: true },
+      select: { id: true, status: true, displayName: true, publicTitle: true, publicBio: true, portfolioUrl: true, websiteUrl: true, consentVisible: true, managerVisible: true, publicOrder: true, consentAt: true },
     });
     if (!updated) throw new PublicTeamError("TEAM_MEMBER_NOT_FOUND", "عضو تیم پیدا نشد.", 404);
     return { ...updated, effectivelyVisible: Boolean(updated.consentAt) && updated.consentVisible && updated.managerVisible };

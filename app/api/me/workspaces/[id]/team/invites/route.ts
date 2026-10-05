@@ -56,7 +56,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       avatarUrl: typeof body.avatarUrl === "string" ? body.avatarUrl : null,
       portfolioUrl: typeof body.portfolioUrl === "string" ? body.portfolioUrl : null,
       websiteUrl: typeof body.websiteUrl === "string" ? body.websiteUrl : null,
-      accessRole: typeof body.accessRole === "string" ? body.accessRole : null,
     });
     return json({ ok: true, invite }, 201);
   } catch (error) {

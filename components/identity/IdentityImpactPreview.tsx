@@ -40,12 +40,11 @@ const MODES: Array<{
   key: PreviewKind;
   label: string;
   roleLabel: string;
-  sample: string;
   icon: typeof Box;
 }> = [
-  { key: "products", label: "محصول", roleLabel: "سازندهٔ محصول", sample: "نمونه محصول", icon: Box },
-  { key: "needs", label: "نیاز", roleLabel: "منتشرکنندهٔ نیاز", sample: "نمونه نیاز", icon: Inbox },
-  { key: "campaigns", label: "همراهی", roleLabel: "برگزارکنندهٔ همراهی", sample: "نمونه همراهی", icon: Rocket },
+  { key: "products", label: "محصول", roleLabel: "سازندهٔ محصول", icon: Box },
+  { key: "needs", label: "نیاز", roleLabel: "منتشرکنندهٔ نیاز", icon: Inbox },
+  { key: "campaigns", label: "همراهی", roleLabel: "برگزارکنندهٔ همراهی", icon: Rocket },
 ];
 
 function publicHref(kind: PreviewKind, item: RelatedItem) {
@@ -77,6 +76,7 @@ export function IdentityImpactPreview({
   const [plusBadge, setPlusBadge] = useState(false);
   const [related, setRelated] = useState<RelatedPayload>(EMPTY);
   const [loadingRelated, setLoadingRelated] = useState(true);
+  const [relatedError, setRelatedError] = useState("");
 
   useEffect(() => {
     let alive = true;
@@ -99,18 +99,34 @@ export function IdentityImpactPreview({
   }, [workspaceId]);
 
   useEffect(() => {
-    if (!resolvedWorkspaceId) return;
+    if (!resolvedWorkspaceId) {
+      setLoadingRelated(false);
+      return;
+    }
     let alive = true;
+    setLoadingRelated(true);
+    setRelatedError("");
     fetch(`/api/me/workspaces/${encodeURIComponent(resolvedWorkspaceId)}/related-content`, {
       credentials: "include",
       cache: "no-store",
     })
-      .then(async (response) => response.ok ? response.json() : EMPTY)
+      .then(async (response) => {
+        const data = await response.json().catch(() => ({})) as Partial<RelatedPayload> & { message?: string };
+        if (!response.ok) throw new Error(data.message || "دریافت محتوای مرتبط ناموفق بود.");
+        return {
+          products: data.products ?? EMPTY.products,
+          needs: data.needs ?? EMPTY.needs,
+          campaigns: data.campaigns ?? EMPTY.campaigns,
+        };
+      })
       .then((data: RelatedPayload) => {
         if (alive) setRelated(data);
       })
-      .catch(() => {
-        if (alive) setRelated(EMPTY);
+      .catch((error) => {
+        if (alive) {
+          setRelatedError(error instanceof Error ? error.message : "دریافت محتوای مرتبط ناموفق بود.");
+          setRelated(EMPTY);
+        }
       })
       .finally(() => {
         if (alive) setLoadingRelated(false);
@@ -140,7 +156,7 @@ export function IdentityImpactPreview({
               type="button"
               aria-pressed={active}
               onClick={() => setMode(item.key)}
-              className={`rounded-2xl border px-2 py-3 text-center transition ${active ? "border-violet-300 bg-violet-50 text-violet-800" : "border-violet-100 bg-white text-slate-500"}`}
+              className={`min-h-11 cursor-pointer rounded-2xl border px-2 py-3 text-center transition-[background-color,border-color,box-shadow] duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200 ${active ? "border-violet-300 bg-violet-50 text-violet-800" : "border-violet-100 bg-white text-slate-500 hover:bg-violet-50/50"}`}
             >
               <Icon className="mx-auto h-4 w-4" />
               <span className="mt-1 block text-[10px] font-black">{item.label}</span>
@@ -165,9 +181,11 @@ export function IdentityImpactPreview({
           <ActiveIcon className="h-5 w-5 shrink-0 text-violet-300" />
         </div>
         <div className="mt-4 rounded-2xl bg-white/90 p-3 ring-1 ring-violet-100">
-          <p className="text-xs font-black text-slate-800">{activeMode.sample}</p>
+          <p className="break-words text-xs font-black text-slate-800">
+            {bucket.items[0]?.title || "پیش‌نمایش منتشرکننده"}
+          </p>
           <p className="mt-1 text-[10px] font-bold text-slate-400">
-            نام، تصویر و تاج فقط از همین هویت گرفته می‌شوند.
+            نام، تصویر و نشان پلاسِ مجاز از وضعیت واقعی همین هویت گرفته می‌شوند.
           </p>
         </div>
       </div>
@@ -195,6 +213,10 @@ export function IdentityImpactPreview({
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
             در حال دریافت…
           </div>
+        ) : relatedError ? (
+          <p className="mt-3 rounded-xl bg-rose-50 px-3 py-2 text-[11px] font-bold leading-5 text-rose-700" role="alert">
+            {relatedError}
+          </p>
         ) : bucket.items.length ? (
           <div className="mt-3 space-y-2">
             {bucket.items.map((item) => {
@@ -206,7 +228,7 @@ export function IdentityImpactPreview({
                 </>
               );
               return href ? (
-                <Link key={item.slug} href={href} target="_blank" className="flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2 no-underline hover:bg-violet-50">
+                <Link key={item.slug} href={href} target="_blank" className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl bg-slate-50 px-3 py-2 no-underline transition-colors duration-150 hover:bg-violet-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200">
                   {content}
                 </Link>
               ) : (

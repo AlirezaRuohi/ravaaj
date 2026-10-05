@@ -400,3 +400,141 @@ test("a newly created independent identity does not inherit Plus or gift access"
     await prisma.plan.deleteMany({ where: { id: plan.id } });
   }
 });
+
+
+test("public introduction and internal access can be revoked independently", { skip: !enabled }, async () => {
+  const { WorkspaceMemberRole, WorkspaceTeamMemberStatus, WorkspaceTeamMemberType } = await import("@prisma/client");
+  const collaboratorId = `phase3-separation-user-${suffix}`;
+
+  await prisma.user.create({
+    data: {
+      id: collaboratorId,
+      name: "Phase 3 collaborator",
+      status: "active",
+    },
+  });
+
+  try {
+    const access = await prisma.workspaceMember.create({
+      data: {
+        workspaceId: sourceId,
+        userId: collaboratorId,
+        role: WorkspaceMemberRole.content,
+        status: "active",
+      },
+    });
+    const publicMember = await prisma.workspaceTeamMember.create({
+      data: {
+        workspaceId: sourceId,
+        userId: collaboratorId,
+        memberType: WorkspaceTeamMemberType.registered,
+        displayName: "Phase 3 public collaborator",
+        publicTitle: "Designer",
+        status: WorkspaceTeamMemberStatus.active,
+        consentAt: new Date(),
+        consentVisible: true,
+        managerVisible: true,
+      },
+    });
+
+    const { revokeWorkspaceAccessMember } = await import("@/lib/workspaces/access-management");
+    await revokeWorkspaceAccessMember({
+      actorUserId: ownerId,
+      workspaceId: sourceId,
+      memberId: access.id,
+    });
+
+    const [revokedAccess, stillPublic] = await Promise.all([
+      prisma.workspaceMember.findUnique({ where: { id: access.id }, select: { status: true } }),
+      prisma.workspaceTeamMember.findUnique({
+        where: { id: publicMember.id },
+        select: { status: true, consentVisible: true, managerVisible: true },
+      }),
+    ]);
+    assert.equal(revokedAccess?.status, "revoked");
+    assert.equal(stillPublic?.status, WorkspaceTeamMemberStatus.active);
+    assert.equal(stillPublic?.consentVisible, true);
+    assert.equal(stillPublic?.managerVisible, true);
+
+    const { assertWorkspaceContentAccess } = await import("@/lib/workspaces/service");
+    await assert.rejects(
+      () => assertWorkspaceContentAccess(collaboratorId, sourceId),
+      (error: unknown) => Boolean(
+        error &&
+        typeof error === "object" &&
+        "code" in error &&
+        error.code === "WORKSPACE_CONTENT_FORBIDDEN",
+      ),
+    );
+
+    await prisma.workspaceMember.update({
+      where: { id: access.id },
+      data: { status: "active" },
+    });
+
+    const { updateManagedPublicTeamMember } = await import("@/lib/workspaces/public-team");
+    await updateManagedPublicTeamMember({
+      actorUserId: ownerId,
+      workspaceId: sourceId,
+      memberId: publicMember.id,
+      remove: true,
+    });
+
+    const [stillAuthorized, removedPublic] = await Promise.all([
+      prisma.workspaceMember.findUnique({ where: { id: access.id }, select: { status: true, role: true } }),
+      prisma.workspaceTeamMember.findUnique({ where: { id: publicMember.id }, select: { status: true } }),
+    ]);
+    assert.equal(stillAuthorized?.status, "active");
+    assert.equal(stillAuthorized?.role, WorkspaceMemberRole.content);
+    assert.equal(removedPublic?.status, WorkspaceTeamMemberStatus.revoked);
+  } finally {
+    await prisma.user.deleteMany({ where: { id: collaboratorId } });
+  }
+});
+
+test("access management is identity-scoped and owner role is protected", { skip: !enabled }, async () => {
+  const sourceOwner = await prisma.workspaceMember.findUnique({
+    where: { workspaceId_userId: { workspaceId: sourceId, userId: ownerId } },
+    select: { id: true },
+  });
+  const targetOwner = await prisma.workspaceMember.findUnique({
+    where: { workspaceId_userId: { workspaceId: targetId, userId: ownerId } },
+    select: { id: true },
+  });
+  assert.ok(sourceOwner);
+  assert.ok(targetOwner);
+
+  const {
+    revokeWorkspaceAccessMember,
+    updateWorkspaceAccessMember,
+  } = await import("@/lib/workspaces/access-management");
+
+  await assert.rejects(
+    () => revokeWorkspaceAccessMember({
+      actorUserId: ownerId,
+      workspaceId: sourceId,
+      memberId: targetOwner!.id,
+    }),
+    (error: unknown) => Boolean(
+      error &&
+      typeof error === "object" &&
+      "code" in error &&
+      error.code === "WORKSPACE_MEMBER_NOT_FOUND",
+    ),
+  );
+
+  await assert.rejects(
+    () => updateWorkspaceAccessMember({
+      actorUserId: ownerId,
+      workspaceId: sourceId,
+      memberId: sourceOwner!.id,
+      role: "admin",
+    }),
+    (error: unknown) => Boolean(
+      error &&
+      typeof error === "object" &&
+      "code" in error &&
+      error.code === "WORKSPACE_OWNER_PROTECTED",
+    ),
+  );
+});

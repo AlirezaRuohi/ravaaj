@@ -28,7 +28,6 @@ import {
   Share2,
   Sparkles,
   UserRound,
-  UsersRound,
   WalletCards,
   X,
   type LucideIcon,
@@ -161,7 +160,6 @@ const navGroups: DashboardNavGroup[] = [
     icon: UserRound,
     items: [
       { label: "هویت و نمایش عمومی", href: "/me/workspaces?view=identity", icon: UserRound },
-      { label: "همکاران و دسترسی‌ها", href: "/me/workspaces?view=members", icon: UsersRound },
     ],
   },
   {

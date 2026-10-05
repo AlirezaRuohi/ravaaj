@@ -20,6 +20,7 @@ import {
   normalizePublicImageUrl,
 } from "@/lib/public-profiles/validation";
 import { assertWorkspaceMemberAdminAccess } from "@/lib/workspaces/service";
+import { assertCanReserveWorkspaceMember } from "@/lib/revenue/quotas";
 
 const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const DELIVERY_COOLDOWN_MS = 60 * 1000;
@@ -61,16 +62,6 @@ function normalizeRecipient(value: unknown): Recipient {
   }
   const recipientKey = crypto.createHash("sha256").update(`${isEmail ? "email" : "phone"}:${identifier}`).digest("hex");
   return { isEmail, identifier, recipientKey };
-}
-
-function normalizeAccessRole(value: unknown): WorkspaceMemberRole | null {
-  if (value == null || value === "" || value === "none") return null;
-  const role = String(value) as WorkspaceMemberRole;
-  const allowedRoles = new Set<WorkspaceMemberRole>([WorkspaceMemberRole.admin, WorkspaceMemberRole.content, WorkspaceMemberRole.finance]);
-  if (!allowedRoles.has(role)) {
-    throw new CollaborationInviteError("INVALID_ACCESS_ROLE", "سطح دسترسی دعوت معتبر نیست.");
-  }
-  return role;
 }
 
 function makeRawToken() {
@@ -281,7 +272,6 @@ export type CreateCollaborationInviteInput = {
   avatarUrl?: string | null;
   portfolioUrl?: string | null;
   websiteUrl?: string | null;
-  accessRole?: string | null;
 };
 
 export async function createCollaborationInvite(input: CreateCollaborationInviteInput) {
@@ -295,7 +285,6 @@ export async function createCollaborationInvite(input: CreateCollaborationInvite
   const avatarUrl = normalizePublicImageUrl(input.avatarUrl);
   const portfolioUrl = normalizePublicHttpUrl(input.portfolioUrl);
   const websiteUrl = normalizePublicHttpUrl(input.websiteUrl);
-  const accessRole = normalizeAccessRole(input.accessRole);
 
   await Promise.all([
     assertWorkspaceDeliveryBudget(input.workspaceId),
@@ -383,7 +372,7 @@ export async function createCollaborationInvite(input: CreateCollaborationInvite
         email: targetUser ? null : recipient.isEmail ? recipient.identifier : null,
         phone: targetUser ? null : recipient.isEmail ? null : recipient.identifier,
         recipientKey: recipient.recipientKey,
-        accessRole,
+        accessRole: null,
         tokenHash: tokenHash(rawToken),
         expiresAt,
       },
@@ -667,6 +656,12 @@ export async function acceptCollaborationInvite(input: { id: string; sessionUser
         const existingMembership = await tx.workspaceMember.findUnique({
           where: { workspaceId_userId: { workspaceId: invite.workspaceId, userId: authorized.matchedUserId } },
         });
+        if (!existingMembership || existingMembership.status !== "active") {
+          // Legacy collaboration invitations could bundle an internal role.
+          // They were not reserved in WorkspaceInvite, so capacity must be
+          // checked at acceptance before activating a managing membership.
+          await assertCanReserveWorkspaceMember(tx, invite.workspaceId, now);
+        }
         if (!existingMembership) {
           await tx.workspaceMember.create({
             data: { workspaceId: invite.workspaceId, userId: authorized.matchedUserId, role: invite.accessRole },
@@ -882,6 +877,9 @@ export function collaborationInviteErrorResponse(error: unknown) {
   const failure = databaseFailure(error);
   if (failure) return failure;
   const message = error instanceof Error ? error.message : "عملیات دعوت همکاری ناموفق بود.";
+  if (error && typeof error === "object" && "code" in error && error.code === "WORKSPACE_QUOTA_EXCEEDED") {
+    return { status: 409, body: { message, code: "WORKSPACE_QUOTA_EXCEEDED" } };
+  }
   if (message.includes("WORKSPACE_MEMBER_ADMIN_FORBIDDEN") || (error && typeof error === "object" && "code" in error && error.code === "WORKSPACE_MEMBERS_FORBIDDEN")) {
     return { status: 403, body: { message: "اجازه مدیریت اعضای این فضای کاری را نداری.", code: "FORBIDDEN" } };
   }

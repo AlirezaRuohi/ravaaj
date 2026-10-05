@@ -204,15 +204,15 @@ export default function WorkspaceIdentityEditor({
           <div>
             <p className="text-xs font-black text-violet-600">هویت مستقل</p>
             <h2 className="mt-1 text-lg font-black text-slate-950">اطلاعات عمومی منتشرکننده</h2>
-            <p className="mt-1 text-xs font-bold leading-6 text-slate-500">نام برند به ساخت تیم یا Plus وابسته نیست. همکاران را فقط در صورت نیاز اضافه کن.</p>
+            <p className="mt-1 text-xs font-bold leading-6 text-slate-500">انتخاب کن نام و تصویر تو یا کسب‌وکارت روی محصول‌ها، نیازها و همراهی‌ها چگونه نمایش داده شود.</p>
           </div>
-          <Link href={`/makers/${encodeURIComponent(saved.slug || slugPreview)}`} target="_blank" className="inline-flex h-10 items-center gap-2 rounded-xl border border-violet-100 px-3 text-xs font-black text-violet-700 no-underline">
+          <Link href={`/makers/${encodeURIComponent(saved.slug || slugPreview)}`} target="_blank" className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-xl border border-violet-100 px-3 text-xs font-black text-violet-700 no-underline transition-colors duration-150 hover:bg-violet-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200">
             <ExternalLink className="h-4 w-4" /> پیش‌نمایش عمومی
           </Link>
         </div>
 
         {!canEdit ? <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs font-black leading-6 text-amber-800">برای ویرایش این هویت باید مالک یا مدیر فعال فضای کاری باشی. اطلاعات فعلی را می‌توانی مشاهده کنی.</div> : null}
-        {message ? <div className={`mt-4 rounded-2xl border p-4 text-xs font-black ${message.type === "success" ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-rose-200 bg-rose-50 text-rose-800"}`}>{message.text}</div> : null}
+        <div aria-live="polite" aria-atomic="true">{message ? <div className={`mt-4 rounded-2xl border p-4 text-xs font-black ${message.type === "success" ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-rose-200 bg-rose-50 text-rose-800"}`}>{message.text}</div> : null}</div>
 
         <div className="mt-5 grid gap-4 sm:grid-cols-2">
           <Field label="نام عمومی / برند" value={form.displayName} onChange={(displayName) => setForm((current) => ({ ...current, displayName }))} disabled={!canEdit} maxLength={100} />
@@ -239,10 +239,10 @@ export default function WorkspaceIdentityEditor({
 
         {canEdit ? (
           <div className="mt-5 flex flex-col gap-3 sm:flex-row">
-            <button type="button" disabled={!dirty || saving} onClick={() => void save()} className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-[18px] bg-violet-700 px-5 text-sm font-black text-white disabled:opacity-50">
+            <button type="button" disabled={!dirty || saving} onClick={() => void save()} className="inline-flex min-h-12 flex-1 cursor-pointer items-center justify-center gap-2 rounded-[18px] bg-violet-700 px-5 text-sm font-black text-white transition-colors duration-150 hover:bg-violet-800 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200 disabled:cursor-not-allowed disabled:opacity-50">
               {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} ذخیره هویت
             </button>
-            <button type="button" disabled={!dirty || saving} onClick={() => setForm(saved)} className="min-h-12 flex-1 rounded-[18px] border border-violet-100 bg-white px-5 text-sm font-black text-slate-600 disabled:opacity-50">لغو تغییرات</button>
+            <button type="button" disabled={!dirty || saving} onClick={() => setForm(saved)} className="min-h-12 flex-1 cursor-pointer rounded-[18px] border border-violet-100 bg-white px-5 text-sm font-black text-slate-600 transition-colors duration-150 hover:bg-violet-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200 disabled:cursor-not-allowed disabled:opacity-50">لغو تغییرات</button>
           </div>
         ) : null}
       </section>
@@ -267,7 +267,7 @@ export default function WorkspaceIdentityEditor({
               type="button"
               disabled={slugSaving || !slugPreview || slugPreview === saved.slug}
               onClick={() => void saveSlug()}
-              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-[18px] border border-violet-200 bg-violet-50 px-5 text-xs font-black text-violet-700 disabled:opacity-50"
+              className="inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-[18px] border border-violet-200 bg-violet-50 px-5 text-xs font-black text-violet-700 transition-colors duration-150 hover:bg-violet-100 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {slugSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Link2 className="h-4 w-4" />}
               تغییر آدرس
