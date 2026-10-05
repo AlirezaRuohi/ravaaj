@@ -13,6 +13,7 @@ import { getProductRank, computeRanking, computeProductGrowth } from "@/lib/data
 import { dbCreateNotification, dbUnreadReplyDiscussionIds } from "@/lib/data/notifications";
 import { slugify as makeSlug, decodeSlug } from "@/lib/slugify";
 import { queueContentEditRequest } from "@/lib/data/content-review";
+import { kickNotificationDispatch, persistContentSubmittedEvents } from "@/lib/notifications/business-events";
 import { userCanManageOwnedEntity } from "@/lib/workspaces/service";
 import { ProductValidationError } from "@/lib/products/mutation-errors";
 import { getWorkspaceEntitlementState } from "@/lib/revenue/entitlements";
@@ -1115,7 +1116,8 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
     similarProducts: input.relatedProducts?.length ? relatedProductsToSimilarProducts(input.relatedProducts) : [],
   };
 
-  return prisma.product.create({
+  const created = await prisma.$transaction(async (tx) => {
+    const product = await tx.product.create({
     data: {
       slug,
       title: input.name,
@@ -1191,7 +1193,24 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
         _userCreated: true, // تا «اطلاعات محصول» در صفحهٔ جزئیات زنده ساخته شود
       } as Prisma.InputJsonValue,
     },
+    });
+    if ((options.status ?? ReviewStatus.pending_review) === ReviewStatus.pending_review) {
+      await persistContentSubmittedEvents(tx, {
+        kind: "product",
+        entityId: product.id,
+        entitySlug: product.slug,
+        title: product.title,
+        ownerUserId: owner.id,
+        submittedByUserId: owner.id,
+        reviewRound: 1,
+        targetHref: `/me/products/${encodeURIComponent(product.slug)}`,
+        adminTargetHref: `/admin/products/${encodeURIComponent(product.id)}`,
+      });
+    }
+    return product;
   });
+  await kickNotificationDispatch();
+  return created;
 }
 
 // ─── ویرایش/حذف محصولِ خود کاربر (از داشبورد) ───────────────────────

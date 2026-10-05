@@ -12,6 +12,7 @@ import { findUserPasswordCredential } from "@/lib/auth/user-password-compat";
 import { claimExternalTeamMembershipsForUser } from "@/lib/workspaces/collaboration-invites";
 import { resolvePostLoginState } from "@/lib/auth/post-login-state";
 import { grantEligibleSignupPlusGift } from "@/lib/revenue/plus-gift";
+import { persistSuccessfulRegistrationAdminEvent } from "@/lib/notifications/business-events";
 
 export async function POST(request: Request) {
   try {
@@ -77,6 +78,19 @@ export async function POST(request: Request) {
     });
 
     const credential = await findUserPasswordCredential(user.id);
+
+    if (isNewUser) {
+      await persistSuccessfulRegistrationAdminEvent({
+        userId: user.id,
+        displayName: user.name,
+        method: identityResult.channel === "email" ? "email" : "phone",
+      }).catch((error) => {
+        console.error("Admin registration notification enqueue failed", {
+          userId: user.id,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      });
+    }
 
     if (!isNewUser) {
       await dbCreateNotification({

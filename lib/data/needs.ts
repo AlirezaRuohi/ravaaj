@@ -1,3 +1,4 @@
+import { kickNotificationDispatch, persistContentSubmittedEvents } from "@/lib/notifications/business-events";
 import { PublicRequestError } from "@/lib/http/public-request-error";
 import { PaymentStatus, Prisma, ReviewStatus, type Need } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
@@ -647,7 +648,8 @@ export async function dbCreateNeed(
   }
   const refs = await validateReferenceSlugs(input);
   const slug = await uniqueSlug(slugify(input.slug?.trim() ? input.slug : title));
-  return prisma.need.create({
+  const created = await prisma.$transaction(async (tx) => {
+    const need = await tx.need.create({
     data: {
       slug,
       title,
@@ -668,7 +670,22 @@ export async function dbCreateNeed(
       submissionPayloadHash: options?.idempotency?.payloadHash ?? null,
       metadata: buildNeedMetadata(input, refs),
     },
+    });
+    await persistContentSubmittedEvents(tx, {
+      kind: "need",
+      entityId: need.id,
+      entitySlug: need.slug,
+      title: need.title,
+      ownerUserId: authorUserId ?? null,
+      submittedByUserId: authorUserId ?? null,
+      reviewRound: 1,
+      targetHref: `/me/needs/${encodeURIComponent(need.slug)}`,
+      adminTargetHref: `/admin/needs/${encodeURIComponent(need.id)}`,
+    });
+    return need;
   });
+  await kickNotificationDispatch();
+  return created;
 }
 
 type NeedSchemaCapabilities = {

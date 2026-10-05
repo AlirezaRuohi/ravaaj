@@ -1,15 +1,29 @@
 import { NextResponse } from "next/server";
-import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { getSessionUserId } from "@/lib/auth/session";
 import { authenticatedWriteRateLimit } from "@/lib/security/rate-limit";
 import {
-  DEFAULT_ACCOUNT_PREFERENCES,
-  mergeAccountPreferences,
-  normalizeAccountPreferences,
-} from "@/lib/account/preferences";
+  NOTIFICATION_EVENT_CATALOG,
+  type NotificationCategory,
+  type NotificationChannel,
+} from "@/lib/notifications/catalog";
+import {
+  getNotificationPreference,
+  normalizeNotificationSettings,
+  upsertNotificationPreference,
+  type NotificationOverride,
+  type NotificationPreferenceSettings,
+} from "@/lib/notifications/preferences";
+import { mergeAccountPreferences } from "@/lib/account/preferences";
 
 export const dynamic = "force-dynamic";
+
+const CHANNELS = new Set<NotificationChannel>(["in_app", "email", "push"]);
+const OVERRIDES = new Set<NotificationOverride>(["on", "off", "inherit"]);
+const CATEGORIES = new Set<NotificationCategory>(
+  Object.values(NOTIFICATION_EVENT_CATALOG).map((item) => item.category),
+);
+const EVENT_TYPES = new Set(Object.keys(NOTIFICATION_EVENT_CATALOG));
 
 function privateJson(data: unknown, init?: ResponseInit) {
   const headers = new Headers(init?.headers);
@@ -18,31 +32,135 @@ function privateJson(data: unknown, init?: ResponseInit) {
   return NextResponse.json(data, { ...init, headers });
 }
 
+function object(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : {};
+}
+
+function patchFromBody(value: unknown): Partial<NotificationPreferenceSettings> {
+  const root = object(value);
+  const patch: Partial<NotificationPreferenceSettings> = {};
+
+  if (root.channels !== undefined) {
+    const raw = object(root.channels);
+    const channels: Partial<Record<NotificationChannel, boolean>> = {};
+    for (const [key, val] of Object.entries(raw)) {
+      if (!CHANNELS.has(key as NotificationChannel) || typeof val !== "boolean") {
+        throw new Error("INVALID_CHANNEL_SETTING");
+      }
+      channels[key as NotificationChannel] = val;
+    }
+    patch.channels = channels as NotificationPreferenceSettings["channels"];
+  }
+
+  if (root.categories !== undefined) {
+    const categories: NotificationPreferenceSettings["categories"] = {};
+    for (const [category, rawValue] of Object.entries(object(root.categories))) {
+      if (!CATEGORIES.has(category as NotificationCategory)) throw new Error("INVALID_CATEGORY_SETTING");
+      const perChannel: Partial<Record<NotificationChannel, NotificationOverride>> = {};
+      for (const [channel, rawOverride] of Object.entries(object(rawValue))) {
+        if (!CHANNELS.has(channel as NotificationChannel) || !OVERRIDES.has(rawOverride as NotificationOverride)) {
+          throw new Error("INVALID_CATEGORY_SETTING");
+        }
+        perChannel[channel as NotificationChannel] = rawOverride as NotificationOverride;
+      }
+      categories[category as NotificationCategory] = perChannel;
+    }
+    patch.categories = categories;
+  }
+
+  if (root.events !== undefined) {
+    const events: NotificationPreferenceSettings["events"] = {};
+    for (const [eventType, rawValue] of Object.entries(object(root.events))) {
+      if (!EVENT_TYPES.has(eventType)) throw new Error("INVALID_EVENT_SETTING");
+      const perChannel: Partial<Record<NotificationChannel, NotificationOverride>> = {};
+      for (const [channel, rawOverride] of Object.entries(object(rawValue))) {
+        if (!CHANNELS.has(channel as NotificationChannel) || !OVERRIDES.has(rawOverride as NotificationOverride)) {
+          throw new Error("INVALID_EVENT_SETTING");
+        }
+        perChannel[channel as NotificationChannel] = rawOverride as NotificationOverride;
+      }
+      events[eventType] = perChannel;
+    }
+    patch.events = events;
+  }
+
+  if (root.quietHours !== undefined) {
+    const quiet = object(root.quietHours);
+    const next: NotificationPreferenceSettings["quietHours"] = {
+      enabled: Boolean(quiet.enabled),
+      start: typeof quiet.start === "string" ? quiet.start : "22:00",
+      end: typeof quiet.end === "string" ? quiet.end : "08:00",
+      timezone: typeof quiet.timezone === "string" ? quiet.timezone : "Asia/Tehran",
+      channels: {
+        email: object(quiet.channels).email !== false,
+        push: object(quiet.channels).push !== false,
+      },
+    };
+    patch.quietHours = next;
+  }
+
+  if (root.pushDetailMode !== undefined) {
+    if (root.pushDetailMode !== "private" && root.pushDetailMode !== "title") {
+      throw new Error("INVALID_PUSH_DETAIL_SETTING");
+    }
+    patch.pushDetailMode = root.pushDetailMode;
+  }
+
+  return patch;
+}
+
+function catalogForClient() {
+  const categories = new Map<string, { key: string; events: Array<{ type: string; label: string }> }>();
+  for (const [type, definition] of Object.entries(NOTIFICATION_EVENT_CATALOG)) {
+    if (definition.category === "admin_operations") continue;
+    const row = categories.get(definition.category) ?? { key: definition.category, events: [] };
+    row.events.push({ type, label: definition.label });
+    categories.set(definition.category, row);
+  }
+  return Array.from(categories.values());
+}
+
 export async function GET() {
   const userId = await getSessionUserId();
   if (!userId) {
-    return privateJson({
-      settings: DEFAULT_ACCOUNT_PREFERENCES,
-      loggedIn: false,
-      capabilities: { verifiedEmail: false, verifiedPhone: false },
-    });
+    return privateJson({ loggedIn: false }, { status: 401 });
   }
 
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: {
-      notificationSettings: true,
-      emailVerifiedAt: true,
-      phoneVerifiedAt: true,
-    },
-  });
+  const [user, preference, activePushDevices] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        email: true,
+        phone: true,
+        emailVerifiedAt: true,
+        phoneVerifiedAt: true,
+        notificationSettings: true,
+      },
+    }),
+    getNotificationPreference(prisma, "USER", userId),
+    prisma.pushSubscription.count({ where: { userId, status: "active" } }),
+  ]);
+  if (!user) return privateJson({ loggedIn: false }, { status: 404 });
 
+  const legacy = object(user.notificationSettings);
   return privateJson({
-    settings: normalizeAccountPreferences(user?.notificationSettings),
     loggedIn: true,
+    settings: preference.settings,
+    etag: preference.row?.etag ?? 0,
+    catalog: catalogForClient(),
     capabilities: {
-      verifiedEmail: Boolean(user?.emailVerifiedAt),
-      verifiedPhone: Boolean(user?.phoneVerifiedAt),
+      verifiedEmail: Boolean(user.emailVerifiedAt),
+      verifiedPhone: Boolean(user.phoneVerifiedAt),
+      email: user.emailVerifiedAt ? user.email : null,
+      phone: user.phoneVerifiedAt ? user.phone : null,
+      activePushDevices,
+      pushServerConfigured: Boolean(process.env.WEB_PUSH_VAPID_PUBLIC_KEY && process.env.WEB_PUSH_VAPID_PRIVATE_KEY),
+      smsAvailable: false,
+    },
+    legacy: {
+      publicProfile: legacy.publicProfile !== false,
     },
   });
 }
@@ -55,52 +173,86 @@ export async function POST(request: Request) {
       { status: 401 },
     );
   }
-
-  const limited = await authenticatedWriteRateLimit("notification-settings", userId, { limit: 30 });
+  const limited = await authenticatedWriteRateLimit("notification-settings-v2", userId, { limit: 40 });
   if (limited) return limited;
 
-  const body = await request.json().catch(() => ({}));
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: {
-      notificationSettings: true,
-      emailVerifiedAt: true,
-      phoneVerifiedAt: true,
-    },
-  });
-  if (!user) {
+  const body = object(await request.json().catch(() => ({})));
+  const expectedEtag = Number.isInteger(body.etag) ? Number(body.etag) : undefined;
+  let patch: Partial<NotificationPreferenceSettings>;
+  try {
+    patch = patchFromBody(body.patch);
+  } catch {
     return privateJson(
-      { ok: false, title: "حساب پیدا نشد", message: "دوباره وارد حساب شو و تلاش کن." },
-      { status: 404 },
+      { ok: false, title: "تنظیم نامعتبر", message: "یکی از گزینه‌های اعلان معتبر نیست. صفحه را تازه کن و دوباره تلاش کن." },
+      { status: 400 },
     );
   }
 
-  const next = mergeAccountPreferences(user.notificationSettings, body);
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { emailVerifiedAt: true, notificationSettings: true },
+  });
+  if (!user) return privateJson({ ok: false, message: "حساب پیدا نشد." }, { status: 404 });
 
-  if (next.emailAlerts && !user.emailVerifiedAt) {
+  const current = await getNotificationPreference(prisma, "USER", userId);
+  const nextPreview = normalizeNotificationSettings({
+    ...current.settings,
+    ...patch,
+    channels: { ...current.settings.channels, ...(patch.channels ?? {}) },
+  }, "USER");
+  if (nextPreview.channels.email && !user.emailVerifiedAt) {
     return privateJson(
       {
         ok: false,
         code: "VERIFIED_EMAIL_REQUIRED",
-        title: "ابتدا ایمیلت را تأیید کن",
-        message: "هشدار ایمیلی فقط به ایمیل تأییدشده ارسال می‌شود.",
+        title: "اول ایمیلت را تأیید کن",
+        message: "اعلان ایمیلی فقط به ایمیل تأییدشدهٔ حسابت ارسال می‌شود.",
       },
       { status: 409 },
     );
   }
 
   try {
-    await prisma.user.update({
-      where: { id: userId },
-      data: { notificationSettings: next as Prisma.InputJsonValue },
+    const result = await prisma.$transaction(async (tx) => {
+      const updated = await upsertNotificationPreference({
+        db: tx,
+        recipientType: "USER",
+        recipientId: userId,
+        patch,
+        expectedEtag,
+      });
+      const legacy = mergeAccountPreferences(user.notificationSettings, {
+        emailAlerts: updated.settings.channels.email,
+        productUpdates: updated.settings.channels.in_app,
+      });
+      await tx.user.update({
+        where: { id: userId },
+        data: { notificationSettings: legacy },
+      });
+      return updated;
     });
     return privateJson({
       ok: true,
-      settings: next,
-      message: "تنظیمات ذخیره شد.",
+      settings: result.settings,
+      etag: result.row.etag,
+      message: "تنظیمات اعلان ذخیره شد.",
     });
   } catch (error) {
-    console.error("Account preference update failed", {
+    if ((error as Error & { code?: string })?.code === "PREFERENCE_CONFLICT") {
+      const latest = await getNotificationPreference(prisma, "USER", userId);
+      return privateJson(
+        {
+          ok: false,
+          code: "PREFERENCE_CONFLICT",
+          settings: latest.settings,
+          etag: latest.row?.etag ?? 0,
+          title: "تنظیمات از جای دیگری تغییر کرده",
+          message: "آخرین تنظیمات حساب را آوردیم. تغییرت را دوباره روی همین نسخه انجام بده.",
+        },
+        { status: 409 },
+      );
+    }
+    console.error("Notification preference update failed", {
       userId,
       error: error instanceof Error ? error.message : String(error),
     });
@@ -108,7 +260,7 @@ export async function POST(request: Request) {
       {
         ok: false,
         title: "ذخیره انجام نشد",
-        message: "تنظیمات ذخیره نشد. چند لحظه بعد دوباره تلاش کن.",
+        message: "تغییرات ذخیره نشد. وضعیت قبلی برگردانده شد؛ دوباره تلاش کن.",
       },
       { status: 500 },
     );

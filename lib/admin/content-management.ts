@@ -1,3 +1,4 @@
+import { kickNotificationDispatch, persistContentReviewDecision } from "@/lib/notifications/business-events";
 import { PaymentStatus, Prisma, ReviewStatus, RiskLevel } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { writeAdminAudit } from "@/lib/admin/audit-service";
@@ -978,7 +979,21 @@ export async function createAdminNeed(payload: ContentSavePayload, ctx: ContentA
       publishedAt: publishAt,
     },
     select: { id: true },
+    });
+    await persistContentReviewDecision(tx, {
+      kind: "need",
+      entityId: current.id,
+      entitySlug: slug,
+      title,
+      ownerUserId: ownerId || null,
+      actorAdminId: ctx.adminId,
+      beforeStatus: current.status,
+      afterStatus: status,
+      publicReason: str(payload.publicReason) || null,
+      targetHref: `/me/needs/${encodeURIComponent(slug)}`,
+    });
   });
+  await kickNotificationDispatch();
 
   await writeContentAudit(ctx, "needs", {
     actionType: contentKind === "idea" ? "idea_create_as_user" : "need_create_as_user",
@@ -1021,7 +1036,8 @@ export async function updateAdminNeed(idOrSlug: string, payload: ContentSavePayl
   const meta = buildNeedMeta({ ...payload, contentKind }, current.metadata, { title, slug, status, ownerName, coverImage, gallery });
   const publishAt = dateOrNull(payload.publishedAt) ?? (["approved", "published"].includes(status) ? current.publishedAt ?? new Date() : current.publishedAt);
 
-  await prisma.need.update({
+  await prisma.$transaction(async (tx) => {
+    await tx.need.update({
     where: { id: current.id },
     data: {
       slug,
@@ -1418,7 +1434,22 @@ export async function updateAdminCampaign(idOrSlug: string, payload: ContentSave
     if (mediaChanged) {
       await syncCampaignMedia(tx, current.id, adminCampaignMediaRows(gallery, coverImage, str(payload.videoUrl ?? currentMeta.videoUrl)));
     }
+    if (!wantsSchedule) {
+      await persistContentReviewDecision(tx, {
+        kind: "campaign",
+        entityId: current.id,
+        entitySlug: slug,
+        title,
+        ownerUserId: ownerId || null,
+        actorAdminId: ctx.adminId,
+        beforeStatus: current.status,
+        afterStatus: status,
+        publicReason: str(payload.publicReason) || null,
+        targetHref: `/me/campaigns/${encodeURIComponent(slug)}`,
+      });
+    }
   });
+  await kickNotificationDispatch();
 
   await writeContentAudit(ctx, "campaigns", {
     actionType: "campaign_update",

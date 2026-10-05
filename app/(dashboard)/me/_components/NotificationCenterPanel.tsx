@@ -4,20 +4,17 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type MouseEvent } from "react";
 import {
   Bell,
-  Box,
-  CalendarRange,
   Check,
   CheckCheck,
   ExternalLink,
-  Heart,
   LoaderCircle,
-  Mail,
   Settings,
   X,
   type LucideIcon,
 } from "lucide-react";
 import { ModalPortal } from "@/components/dashboard/ModalPortal";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
+import { NotificationSettingsV2Panel } from "@/components/notifications/NotificationSettingsV2Panel";
 
 type NotificationItem = {
   id: string;
@@ -40,27 +37,6 @@ type NotificationPayload = {
 };
 
 type NotificationFilter = "all" | "unread" | "read";
-
-type NotificationSettings = {
-  productUpdates: boolean;
-  weeklyDigest: boolean;
-  launchStatus: boolean;
-  emailAlerts: boolean;
-  publicProfile: boolean;
-};
-
-type NotificationCapabilities = {
-  verifiedEmail: boolean;
-  verifiedPhone: boolean;
-};
-
-const DEFAULT_SETTINGS: NotificationSettings = {
-  productUpdates: true,
-  weeklyDigest: true,
-  launchStatus: true,
-  emailAlerts: false,
-  publicProfile: true,
-};
 
 function cn(...classes: Array<string | false | null | undefined>) {
   return classes.filter(Boolean).join(" ");
@@ -411,176 +387,14 @@ export function NotificationsDashboardPanel() {
 }
 
 export function NotificationSettingsDashboardPanel() {
-  const [settings, setSettings] = useState<NotificationSettings>(DEFAULT_SETTINGS);
-  const [capabilities, setCapabilities] = useState<NotificationCapabilities>({ verifiedEmail: false, verifiedPhone: false });
-  const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState<keyof NotificationSettings | null>(null);
-  const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
-
-  useEffect(() => scheduleEffectTask(async () => {
-    try {
-      const response = await fetch("/api/me/notification-settings", {
-        credentials: "include",
-        cache: "no-store",
-      });
-      if (!response.ok) throw new Error("settings request failed");
-      const data = await response.json() as {
-        settings?: NotificationSettings;
-        capabilities?: NotificationCapabilities;
-      };
-      setSettings(data.settings ?? DEFAULT_SETTINGS);
-      setCapabilities(data.capabilities ?? { verifiedEmail: false, verifiedPhone: false });
-    } catch {
-      setFeedback({ type: "error", text: "دریافت تنظیمات اعلان انجام نشد." });
-    } finally {
-      setLoading(false);
-    }
-  }), []);
-
-  const updateSetting = async (key: keyof NotificationSettings) => {
-    if (busy || key === "publicProfile") return;
-    const previous = settings;
-    const next = { ...settings, [key]: !settings[key] };
-    setSettings(next);
-    setBusy(key);
-    setFeedback(null);
-
-    try {
-      const response = await fetch("/api/me/notification-settings", {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ [key]: next[key] }),
-      });
-      const data = await response.json().catch(() => ({})) as {
-        settings?: NotificationSettings;
-        message?: string;
-      };
-      if (!response.ok) throw new Error(data.message || "ذخیره تنظیمات انجام نشد.");
-      setSettings(data.settings ?? next);
-      setFeedback({ type: "success", text: data.message || "تنظیمات اعلان ذخیره شد." });
-    } catch (error) {
-      setSettings(previous);
-      setFeedback({
-        type: "error",
-        text: error instanceof Error ? error.message : "ذخیره تنظیمات انجام نشد.",
-      });
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const rows: Array<{
-    key: keyof NotificationSettings;
-    title: string;
-    description: string;
-    icon: LucideIcon;
-    disabled?: boolean;
-  }> = [
-    {
-      key: "emailAlerts",
-      title: "هشدار ایمیلی",
-      description: capabilities.verifiedEmail
-        ? "اعلان‌های امنیتی و مالی مهم را روی ایمیل تأییدشده دریافت کن."
-        : "برای فعال‌کردن هشدار ایمیلی، ابتدا ایمیل حسابت را تأیید کن.",
-      icon: Mail,
-      disabled: !capabilities.verifiedEmail,
-    },
-    {
-      key: "productUpdates",
-      title: "آپدیت محصول‌ها و نیازها",
-      description: "بازخوردها، تغییر وضعیت و اتفاق‌های مهم محصول‌ها و نیازها را دریافت کن.",
-      icon: Box,
-    },
-    {
-      key: "weeklyDigest",
-      title: "خلاصه هفتگی",
-      description: "هفته‌ای یک جمع‌بندی از اعلان‌ها و تعامل‌های مهم دریافت کن.",
-      icon: CalendarRange,
-    },
-    {
-      key: "launchStatus",
-      title: "وضعیت همراهی‌ها",
-      description: "گزارش پیشرفت همراهی‌ها، کمپین‌ها و پاداش‌ها را دریافت کن.",
-      icon: Heart,
-    },
-  ];
-
   return (
     <div className="dashboard-panel-enter space-y-5">
       <NotificationPageHeader
         title="تنظیمات اعلان"
-        subtitle="مشخص کن چه نوع اعلان‌هایی برایت ساخته شوند و هشدارهای مهم را از چه کانالی دریافت کنی."
+        subtitle="مشخص کن چه اعلان‌هایی را داخل رواج، ایمیل یا روی دستگاه‌های فعال‌شده دریافت کنی."
         icon={Settings}
       />
-
-      <section className="dashboard-card p-4 sm:p-5">
-        {feedback ? (
-          <div
-            role="status"
-            className={cn(
-              "mb-4 rounded-2xl border px-4 py-3 text-xs font-bold",
-              feedback.type === "success"
-                ? "border-emerald-100 bg-emerald-50 text-emerald-700"
-                : "border-rose-100 bg-rose-50 text-rose-600",
-            )}
-          >
-            {feedback.text}
-          </div>
-        ) : null}
-
-        {loading ? (
-          <div className="grid gap-3">
-            {[0, 1, 2, 3].map((item) => <div key={item} className="h-24 animate-pulse rounded-[22px] bg-slate-100" />)}
-          </div>
-        ) : (
-          <div className="grid gap-3">
-            {rows.map((row) => {
-              const Icon = row.icon;
-              const checked = settings[row.key];
-              const rowBusy = busy === row.key;
-              return (
-                <div
-                  key={row.key}
-                  className={cn(
-                    "flex items-center gap-4 rounded-[22px] border p-4 transition",
-                    row.disabled ? "border-slate-100 bg-slate-50/70" : "border-slate-100 bg-white hover:border-violet-100",
-                  )}
-                >
-                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-700">
-                    <Icon className="h-5 w-5" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-black text-slate-900">{row.title}</p>
-                    <p className="mt-1 text-xs font-bold leading-6 text-slate-500">{row.description}</p>
-                  </div>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={checked}
-                    aria-label={row.title}
-                    disabled={row.disabled || Boolean(busy)}
-                    onClick={() => void updateSetting(row.key)}
-                    className={cn(
-                      "relative h-8 w-14 shrink-0 rounded-full p-1 transition focus-visible:outline focus-visible:outline-4 focus-visible:outline-violet-200 disabled:cursor-not-allowed disabled:opacity-45",
-                      checked ? "bg-violet-700" : "bg-slate-200",
-                    )}
-                  >
-                    <span
-                      className={cn(
-                        "grid h-6 w-6 place-items-center rounded-full bg-white shadow-sm transition-transform",
-                        checked ? "-translate-x-6" : "translate-x-0",
-                      )}
-                    >
-                      {rowBusy ? <LoaderCircle className="h-3.5 w-3.5 animate-spin text-violet-700" /> : null}
-                    </span>
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </section>
+      <NotificationSettingsV2Panel />
     </div>
   );
 }

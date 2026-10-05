@@ -1,3 +1,4 @@
+import { kickNotificationDispatch, persistContentReviewDecision } from "@/lib/notifications/business-events";
 import { Prisma, ReviewStatus, RiskLevel } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { slugify as makeSlug, decodeSlug } from "@/lib/slugify";
@@ -901,7 +902,20 @@ export async function updateAdminProduct(idOrSlug: string, payload: ProductSaveP
         data: { slug, productId: current.id },
       });
     }
+    await persistContentReviewDecision(tx, {
+      kind: "product",
+      entityId: current.id,
+      entitySlug: slug,
+      title,
+      ownerUserId: creatorId || null,
+      actorAdminId: ctx.adminId,
+      beforeStatus: current.status,
+      afterStatus: status,
+      publicReason: str(payload.publicReason) || null,
+      targetHref: `/me/products/${encodeURIComponent(slug)}`,
+    });
   });
+  await kickNotificationDispatch();
 
   await writeProductAudit(ctx, {
     actionType: "product_update",

@@ -1,3 +1,4 @@
+import { kickNotificationDispatch, persistContentSubmittedEvents } from "@/lib/notifications/business-events";
 import { PublicRequestError } from "@/lib/http/public-request-error";
 import { PaymentStatus, Prisma, ReviewStatus } from "@prisma/client";
 import type { HamrahiAudienceItem, HamrahiMedia, HamrahiSummary, HamrahiSupportPackage } from "@/lib/ravaj-hamrahi";
@@ -852,7 +853,8 @@ export async function dbCreateCampaign(input: CampaignSubmission, creator?: stri
     pickupInstructions: reward.pickupInstructions,
   }));
 
-  return prisma.campaign.create({
+  const created = await prisma.$transaction(async (tx) => {
+    const campaign = await tx.campaign.create({
     data: {
       slug,
       title: valid.title,
@@ -932,7 +934,22 @@ export async function dbCreateCampaign(input: CampaignSubmission, creator?: stri
         })),
       },
     },
+    });
+    await persistContentSubmittedEvents(tx, {
+      kind: "campaign",
+      entityId: campaign.id,
+      entitySlug: campaign.slug,
+      title: campaign.title,
+      ownerUserId: creatorId ?? null,
+      submittedByUserId: creatorId ?? null,
+      reviewRound: 1,
+      targetHref: `/me/campaigns/${encodeURIComponent(campaign.slug)}`,
+      adminTargetHref: `/admin/campaigns/${encodeURIComponent(campaign.id)}`,
+    });
+    return campaign;
   });
+  await kickNotificationDispatch();
+  return created;
 }
 
 function normalizeRewardStorage(value: unknown, campaignType: unknown = "reward") {
