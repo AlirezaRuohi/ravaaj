@@ -39,6 +39,8 @@ import {
 } from "lucide-react";
 import { ResilientImage } from "@/components/media/ResilientImage";
 import { EntityBreadcrumb } from "@/components/shared/EntityBreadcrumb";
+import { PublicExternalValue } from "@/components/shared/PublicExternalValue";
+import { withRawagReferral } from "@/lib/links/public-external-link";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { discussionAnchorId, readDiscussionDeepLinkId, scrollToDiscussionDeepLink } from "@/lib/discussion-deep-link";
 import { createProductAnalyticsEvent, ensureAnalyticsSession, readProductAnalyticsContext, sendProductAnalyticsEvent } from "@/lib/product-analytics/browser";
@@ -218,16 +220,15 @@ function getPrimaryCta(_product: ProductDetail) {
   return "مشاهده محصول";
 }
 
-function normalizeExternalUrl(value: string | undefined) {
-  const url = (value || "").trim();
-  if (!url) return "#";
-  if (/^(https?:|mailto:|tel:)/i.test(url)) return url;
-  if (url.startsWith("//")) return `https:${url}`;
-  return `https://${url.replace(/^\/+/, "")}`;
-}
-
 function getPrimaryCtaUrl(product: ProductDetail) {
-  return normalizeExternalUrl(product.demoUrl || product.primaryCtaUrl || product.officialUrl);
+  return withRawagReferral(
+    product.demoUrl || product.primaryCtaUrl || product.officialUrl,
+    {
+      entityType: "product",
+      entitySlug: product.slug,
+      placement: product.demoUrl ? "primary_demo_cta" : "primary_cta",
+    },
+  );
 }
 
 function recordProductBrowserEvent(product: ProductDetail, eventType: "click_outbound_product" | "intent_share_product" | "success_copy_share_product" | "success_native_share_product", targetKind?: "website" | "demo" | "primary" | "share") {
@@ -792,9 +793,25 @@ function ProductInfoCard({ product }: { product: ProductDetail }) {
 }
 
 function ProductInfoRow({ item, product }: { item: ProductDetail["productInfo"][number]; product: ProductDetail }) {
-  const isOfficialLink = item.label === "لینک رسمی";
   const isStatus = item.label === "وضعیت";
   const isDate = isProductInfoDate(item.label);
+  const isEmail = item.label === "ایمیل";
+  const isSocial = item.label.startsWith("شبکه اجتماعی");
+  const isLink = item.label.includes("لینک");
+  const externalValue =
+    item.label === "لینک رسمی"
+      ? product.officialUrl || item.value
+      : item.label === "لینک مشاهده محصول"
+        ? product.demoUrl || item.value
+        : item.value;
+  const placement =
+    isEmail
+      ? "contact_email"
+      : isSocial
+        ? "social_link"
+        : item.label === "لینک مشاهده محصول"
+          ? "demo_link"
+          : "official_link";
 
   return (
     <div className="flex flex-col items-start gap-1.5 border-b border-slate-200/70 px-2.5 py-3 last:border-b-0 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-3">
@@ -817,17 +834,15 @@ function ProductInfoRow({ item, product }: { item: ProductDetail["productInfo"][
           <CheckCircle2 className="h-4 w-4" />
           {item.value}
         </span>
-      ) : isOfficialLink ? (
-        <a
-          href={normalizeExternalUrl(product.officialUrl || item.value)}
-          target="_blank"
-          rel="noreferrer"
-          className="group/infoLink inline-flex max-w-full items-center gap-1.5 rounded-xl bg-sky-50 px-2.5 py-1.5 text-left text-xs font-black text-sky-700 no-underline transition-colors duration-200 hover:bg-sky-100 hover:text-sky-800 focus:outline-none focus:ring-2 focus:ring-sky-100 sm:max-w-[220px] sm:text-[13px]"
-          dir="ltr"
-        >
-          <span className="min-w-0 truncate">{item.value}</span>
-          <ExternalLink className="h-4 w-4 shrink-0 opacity-85 transition-transform duration-200 group-hover/infoLink:-translate-y-0.5 group-hover/infoLink:translate-x-0.5" />
-        </a>
+      ) : isEmail || isSocial || isLink ? (
+        <PublicExternalValue
+          value={externalValue}
+          kind={isEmail ? "email" : isSocial ? "social" : "website"}
+          socialHint={isSocial ? item.label : undefined}
+          entityType="product"
+          entitySlug={product.slug}
+          placement={placement}
+        />
       ) : isDate ? (
         <span className="max-w-full text-right text-xs font-black leading-6 text-slate-800 sm:max-w-[220px] sm:text-left sm:text-[13px]" dir="rtl">
           {item.value}
@@ -1989,7 +2004,7 @@ function BadgesTab({ product }: { product: ProductDetail }) {
 
                     {badge.link ? (
                       <a
-                        href={badge.link}
+                        href={withRawagReferral(badge.link, { entityType: "product", entitySlug: product.slug, placement: "badge_link" })}
                         target="_blank"
                         rel="noreferrer"
                         className="group/link inline-flex h-11 items-center justify-center gap-2 rounded-2xl border border-violet-200 bg-violet-50 px-3 text-xs font-black text-violet-700 shadow-sm transition-colors duration-300 hover:border-violet-300 hover:bg-violet-100 hover:text-violet-800 focus:outline-none focus:ring-4 focus:ring-violet-100"

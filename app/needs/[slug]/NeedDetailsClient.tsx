@@ -10,6 +10,7 @@ import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { IdentityAvatar } from "@/components/identity/IdentityAvatar";
 import { ResilientImage } from "@/components/media/ResilientImage";
 import { EntityBreadcrumb } from "@/components/shared/EntityBreadcrumb";
+import { withRawagReferral } from "@/lib/links/public-external-link";
 import {
   X,
   ArrowLeft,
@@ -2656,8 +2657,8 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
               ) : null}
 
               {(need.demoUrl || need.referenceUrl) ? <div className="mt-4 flex flex-wrap gap-3">
-                {need.demoUrl ? <a href={need.demoUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-2xl bg-violet-700 px-4 py-2.5 text-xs font-black text-white"><ExternalLink className="h-4 w-4" />مشاهده نمونه</a> : null}
-                {need.referenceUrl ? <a href={need.referenceUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-2xl border border-violet-200 bg-white px-4 py-2.5 text-xs font-black text-violet-700"><ExternalLink className="h-4 w-4" />منبع و نمونه مشابه</a> : null}
+                {need.demoUrl ? <a href={withRawagReferral(need.demoUrl, { entityType: "need", entitySlug: need.slug, placement: "demo_link" })} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-2xl bg-violet-700 px-4 py-2.5 text-xs font-black text-white"><ExternalLink className="h-4 w-4" />مشاهده نمونه</a> : null}
+                {need.referenceUrl ? <a href={withRawagReferral(need.referenceUrl, { entityType: "need", entitySlug: need.slug, placement: "reference_link" })} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-2xl border border-violet-200 bg-white px-4 py-2.5 text-xs font-black text-violet-700"><ExternalLink className="h-4 w-4" />منبع و نمونه مشابه</a> : null}
               </div> : null}
 
               {(need.relatedCampaigns?.length || need.relatedProducts?.length) ? (
