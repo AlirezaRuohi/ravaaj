@@ -441,7 +441,10 @@ function ProductGallery({ images, videoUrl }: { images: ProductImage[]; videoUrl
           <div className="absolute inset-0 grid place-items-center px-6 text-center text-white">
             <div className="max-w-md">
               <Box className="mx-auto h-12 w-12 text-violet-100" />
-              <p className="mt-3 text-sm font-black sm:text-base">بدون تصویر</p>
+              <p className="mt-3 text-sm font-black sm:text-base">هنوز تصویری برای این محصول منتشر نشده</p>
+              <p className="mt-2 text-xs font-bold leading-6 text-violet-100/75 sm:text-sm">
+                هر زمان تصویر یا ویدیوی معرفی اضافه شود، همین‌جا نمایش داده می‌شود.
+              </p>
             </div>
           </div>
         )}
