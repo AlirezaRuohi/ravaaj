@@ -979,21 +979,7 @@ export async function createAdminNeed(payload: ContentSavePayload, ctx: ContentA
       publishedAt: publishAt,
     },
     select: { id: true },
-    });
-    await persistContentReviewDecision(tx, {
-      kind: "need",
-      entityId: current.id,
-      entitySlug: slug,
-      title,
-      ownerUserId: ownerId || null,
-      actorAdminId: ctx.adminId,
-      beforeStatus: current.status,
-      afterStatus: status,
-      publicReason: str(payload.publicReason) || null,
-      targetHref: `/me/needs/${encodeURIComponent(slug)}`,
-    });
   });
-  await kickNotificationDispatch();
 
   await writeContentAudit(ctx, "needs", {
     actionType: contentKind === "idea" ? "idea_create_as_user" : "need_create_as_user",
@@ -1038,7 +1024,7 @@ export async function updateAdminNeed(idOrSlug: string, payload: ContentSavePayl
 
   await prisma.$transaction(async (tx) => {
     await tx.need.update({
-    where: { id: current.id },
+      where: { id: current.id },
     data: {
       slug,
       title,
@@ -1065,8 +1051,22 @@ export async function updateAdminNeed(idOrSlug: string, payload: ContentSavePayl
       metadata: meta,
       publishedAt: publishAt,
     },
-    select: { id: true },
+      select: { id: true },
+    });
+    await persistContentReviewDecision(tx, {
+      kind: "need",
+      entityId: current.id,
+      entitySlug: slug,
+      title,
+      ownerUserId: ownerId || null,
+      actorAdminId: ctx.adminId,
+      beforeStatus: current.status,
+      afterStatus: status,
+      publicReason: str(payload.publicReason) || null,
+      targetHref: `/me/needs/${encodeURIComponent(slug)}`,
+    });
   });
+  await kickNotificationDispatch();
 
   await writeContentAudit(ctx, "needs", {
     actionType: contentKind === "idea" ? "idea_update" : "need_update",
