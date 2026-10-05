@@ -95,6 +95,7 @@ function buildEmailOtpContent(input: {
   const isUserPasswordReset = input.purpose === "user-password-reset";
   const isAdmin = input.purpose === "admin" || isAdminReset;
   const isAccountEmail = input.purpose === "account-email";
+  const isLogin = input.purpose === "login";
   const subject = isAdminReset
     ? "کد بازیابی رمز مدیریت رواج"
     : isUserPasswordReset
@@ -103,7 +104,7 @@ function buildEmailOtpContent(input: {
       ? "کد دومرحله‌ای مدیریت رواج"
     : isAccountEmail
       ? "کد تأیید ایمیل شما در رواج"
-      : "کد ورود به رواج";
+      : `کد ورود رواج: ${input.code}`;
   const eyebrow = isAdminReset
     ? "بازیابی رمز پنل مدیریت"
     : isUserPasswordReset
@@ -145,7 +146,10 @@ function buildEmailOtpContent(input: {
     : "اگر خودت این درخواست را ثبت نکردی، لازم نیست کاری انجام بدهی؛ این ایمیل را نادیده بگیر و کد را با کسی به اشتراک نگذار.";
   const brandUrl = "https://rawag.ir";
 
-  const text = `${title}\n\nکد تأیید: ${input.code}\nاعتبار کد: ${input.validFor}\n\n${description}\n${action}\n\n${securityNote}\n\nrawag.ir`;
+  const previewLine = isLogin
+    ? `کد ورود: ${input.code} — اعتبار: ${input.validFor}`
+    : `کد تأیید: ${input.code}`;
+  const text = `${previewLine}\n\n${title}\n\nکد تأیید: ${input.code}\nاعتبار کد: ${input.validFor}\n\n${description}\n${action}\n\n${securityNote}\n\nrawag.ir`;
 
   // Email clients such as Gmail do not reliably load external web fonts or SVG
   // images inside message bodies. The template deliberately uses dependable
@@ -173,6 +177,7 @@ function buildEmailOtpContent(input: {
     </style>
   </head>
   <body style="margin:0;padding:0;background:#f4f1f8;color:#18151f;direction:rtl;-webkit-text-size-adjust:100%;">
+    ${isLogin ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;font-size:1px;line-height:1px;">کد ورود رواج: ${input.code} — اعتبار: ${input.validFor}</div>` : ""}
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;margin:0;background:#f4f1f8;">
       <tr>
         <td class="email-shell" align="center" style="padding:26px 12px;">
