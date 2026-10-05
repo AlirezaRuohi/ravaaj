@@ -28,6 +28,51 @@ function userInitials(name: string) {
   return name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("") || "ک";
 }
 
+function formatAdminPersianDateTime(value: unknown) {
+  const raw = String(value ?? "").trim();
+  if (!raw || raw === "—") return "—";
+
+  const date = new Date(raw);
+  if (Number.isNaN(date.getTime())) return raw;
+
+  return new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
+    timeZone: "Asia/Tehran",
+    weekday: "long",
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+  }).format(date);
+}
+
+function compactIdentifier(value: unknown) {
+  const id = String(value ?? "").trim();
+  if (!id) return "—";
+  if (id.length <= 20) return id;
+  return `${id.slice(0, 8)}…${id.slice(-7)}`;
+}
+
+async function copyTextToClipboard(value: string) {
+  if (navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(value);
+    return;
+  }
+
+  const textarea = document.createElement("textarea");
+  textarea.value = value;
+  textarea.setAttribute("readonly", "");
+  textarea.style.position = "fixed";
+  textarea.style.opacity = "0";
+  document.body.appendChild(textarea);
+  textarea.select();
+  const copied = document.execCommand("copy");
+  textarea.remove();
+  if (!copied) throw new Error("copy failed");
+}
+
 const QUICK_STATUSES = [
   { status: "active", label: "فعال‌سازی", tone: "success" as const, icon: CheckCircle2 },
   { status: "limited", label: "محدودسازی", tone: "warning" as const, icon: ShieldAlert },
@@ -119,6 +164,18 @@ export function UserDetailClient({ id }: { id: string }) {
       setActiveTab("security");
     }
   }), []);
+
+  const copyUserId = useCallback(async () => {
+    const userId = String(record?.id ?? "").trim();
+    if (!userId) return;
+
+    try {
+      await copyTextToClipboard(userId);
+      setMessage({ type: "ok", text: "شناسه کامل کاربر کپی شد." });
+    } catch {
+      setMessage({ type: "error", text: "کپی شناسه انجام نشد. دوباره تلاش کن." });
+    }
+  }, [record]);
 
   const activity = useMemo(() => {
     const payments = [...(related.payments ?? []), ...(related.manualPayments ?? [])];
@@ -303,10 +360,16 @@ export function UserDetailClient({ id }: { id: string }) {
           <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4">
             <p className="text-xs font-black text-slate-400">آخرین وضعیت عملیاتی</p>
             <div className="mt-3 grid grid-cols-2 gap-2 text-center">
-              <Mini label="عضویت" value={record.joinedAt ?? record.createdAt ?? "—"} />
-              <Mini label="آخرین فعالیت" value={record.lastLoginAt ?? record.updatedAt ?? "—"} />
+              <Mini label="عضویت" value={formatAdminPersianDateTime(record.joinedAt ?? record.createdAt)} />
+              <Mini label="آخرین فعالیت" value={formatAdminPersianDateTime(record.lastLoginAt ?? record.updatedAt)} />
               <Mini label="اعتبار هدیه" value={formatMoney(asNumber(record.credit))} />
-              <Mini label="شناسه" value={record.id} />
+              <Mini
+                label="شناسه"
+                value={compactIdentifier(record.id)}
+                title={String(record.id ?? "")}
+                interactive
+                onClick={() => void copyUserId()}
+              />
             </div>
           </div>
         </div>
@@ -435,8 +498,49 @@ export function UserDetailClient({ id }: { id: string }) {
   );
 }
 
-function Mini({ label, value }: { label: string; value: unknown }) {
-  return <div className="rounded-2xl bg-white p-2 ring-1 ring-slate-100"><p className="text-[10px] font-black text-slate-400">{label}</p><p className="mt-1 truncate text-xs font-black text-slate-800">{String(value ?? "—")}</p></div>;
+function Mini({
+  label,
+  value,
+  title,
+  interactive = false,
+  onClick,
+}: {
+  label: string;
+  value: unknown;
+  title?: string;
+  interactive?: boolean;
+  onClick?: () => void;
+}) {
+  const content = (
+    <>
+      <p className="text-[10px] font-black text-slate-400">{label}</p>
+      <div className="mt-1 flex min-w-0 items-center justify-center gap-1.5">
+        {interactive ? <Copy className="h-3.5 w-3.5 shrink-0 text-violet-500" aria-hidden="true" /> : null}
+        <p className={cn(
+          "min-w-0 whitespace-normal break-words text-[11px] font-black leading-5 text-slate-800",
+          interactive && "font-mono tabular-nums",
+        )}>
+          {String(value ?? "—")}
+        </p>
+      </div>
+    </>
+  );
+
+  if (interactive) {
+    return (
+      <button
+        type="button"
+        onClick={onClick}
+        title={title}
+        aria-label={`${label}؛ برای کپی شناسه کامل کلیک کنید`}
+        className="group rounded-2xl bg-white p-2 ring-1 ring-slate-100 transition duration-200 hover:-translate-y-0.5 hover:bg-violet-50 hover:ring-violet-200 hover:shadow-[0_8px_20px_rgba(124,58,237,.10)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200"
+      >
+        {content}
+      </button>
+    );
+  }
+
+  return <div className="rounded-2xl bg-white p-2 ring-1 ring-slate-100">{content}</div>;
 }
 
 function RelatedSection({ title, rows, empty, hrefBase }: { title: string; rows: AnyRecord[]; empty: string; hrefBase: string }) {
