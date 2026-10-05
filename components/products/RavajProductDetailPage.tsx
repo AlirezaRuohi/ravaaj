@@ -354,7 +354,7 @@ function ProductGallery({ images, videoUrl }: { images: ProductImage[]; videoUrl
   };
 
   return (
-    <section className="flex min-w-0 select-none flex-col rounded-[1.5rem] border border-purple-100 bg-white p-2.5 shadow-[0_14px_38px_rgba(88,28,135,0.07)] sm:rounded-[2rem] sm:p-3 sm:shadow-[0_18px_55px_rgba(88,28,135,0.08)]" dir="rtl">
+    <section className="flex h-full min-w-0 select-none flex-col rounded-[1.5rem] border border-purple-100 bg-white p-2.5 shadow-[0_14px_38px_rgba(88,28,135,0.07)] sm:rounded-[2rem] sm:p-3 sm:shadow-[0_18px_55px_rgba(88,28,135,0.08)]" dir="rtl">
       {hasVideo && hasImages ? (
         <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 px-0.5">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-50 px-3 py-1.5 text-[11px] font-black text-violet-700 ring-1 ring-violet-100">
@@ -388,7 +388,10 @@ function ProductGallery({ images, videoUrl }: { images: ProductImage[]; videoUrl
       <div
         ref={sliderRef}
         className={cn(
-          "relative aspect-[16/9] min-h-[220px] w-full flex-none overflow-hidden rounded-[1.25rem] bg-gradient-to-br from-[#170a3a] via-[#35117b] to-[#7c3aed] sm:min-h-[330px] sm:rounded-[1.55rem] md:min-h-[400px] lg:aspect-auto lg:min-h-[430px] lg:flex-1 xl:min-h-[480px]",
+          "relative aspect-[16/9] min-h-[220px] w-full flex-none overflow-hidden rounded-[1.25rem] bg-gradient-to-br from-[#170a3a] via-[#35117b] to-[#7c3aed] sm:rounded-[1.55rem] lg:aspect-auto lg:flex-1",
+          hasVideo || hasImages
+            ? "sm:min-h-[330px] md:min-h-[400px] lg:min-h-[430px] xl:min-h-[480px]"
+            : "sm:min-h-[260px] md:min-h-[300px] lg:min-h-0",
           totalImages > 1 && "cursor-grab touch-pan-y active:cursor-grabbing",
           isDragging && "cursor-grabbing",
         )}
@@ -509,50 +512,52 @@ function ProductGallery({ images, videoUrl }: { images: ProductImage[]; videoUrl
         ) : null}
       </div>
 
-      <div
-        ref={thumbnailsRef}
-        className="mt-2 flex min-h-[96px] shrink-0 snap-x items-center gap-2 overflow-x-auto overscroll-x-contain px-1 py-3 pb-3 [scrollbar-color:#a78bfa_#f1f5f9] [scrollbar-width:thin] sm:mt-3 sm:min-h-[132px] sm:gap-3 sm:py-5 sm:pb-4 [&::-webkit-scrollbar]:h-2 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-slate-100 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-violet-300 [&::-webkit-scrollbar-thumb:hover]:bg-violet-400"
-      >
-        {hasVideo ? (
-          <button
-            type="button"
-            onClick={() => setMediaMode("video")}
-            className={cn(
-              "group/vthumb relative h-16 w-28 shrink-0 snap-start cursor-pointer overflow-hidden rounded-xl border bg-slate-900 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_14px_32px_rgba(88,28,135,0.16)] focus:outline-none focus:ring-4 focus:ring-violet-100 sm:h-24 sm:w-40 sm:rounded-2xl",
-              showVideo
-                ? "border-violet-500 shadow-[0_14px_34px_rgba(109,40,217,0.18)] ring-4 ring-violet-100"
-                : "border-slate-200 hover:border-violet-300 hover:ring-4 hover:ring-violet-50",
-            )}
-            aria-label="ویدیوی محصول"
-          >
-            {posterSrc ? (
-              <ResilientImage src={posterSrc} alt="ویدیوی محصول" className="h-full w-full object-cover object-center opacity-80" draggable={false} />
-            ) : null}
-            <span className="absolute inset-0 grid place-items-center bg-slate-950/35">
-              <span className="grid h-8 w-8 place-items-center rounded-full bg-white/92 text-violet-700 shadow-sm transition duration-300 group-hover/vthumb:scale-110">
-                <Play className="ml-0.5 h-4 w-4 fill-current" />
+      {hasVideo || hasImages ? (
+        <div
+          ref={thumbnailsRef}
+          className="mt-2 flex min-h-[96px] shrink-0 snap-x items-center gap-2 overflow-x-auto overscroll-x-contain px-1 py-3 pb-3 [scrollbar-color:#a78bfa_#f1f5f9] [scrollbar-width:thin] sm:mt-3 sm:min-h-[132px] sm:gap-3 sm:py-5 sm:pb-4 [&::-webkit-scrollbar]:h-2 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-slate-100 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-violet-300 [&::-webkit-scrollbar-thumb:hover]:bg-violet-400"
+        >
+          {hasVideo ? (
+            <button
+              type="button"
+              onClick={() => setMediaMode("video")}
+              className={cn(
+                "group/vthumb relative h-16 w-28 shrink-0 snap-start cursor-pointer overflow-hidden rounded-xl border bg-slate-900 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_14px_32px_rgba(88,28,135,0.16)] focus:outline-none focus:ring-4 focus:ring-violet-100 sm:h-24 sm:w-40 sm:rounded-2xl",
+                showVideo
+                  ? "border-violet-500 shadow-[0_14px_34px_rgba(109,40,217,0.18)] ring-4 ring-violet-100"
+                  : "border-slate-200 hover:border-violet-300 hover:ring-4 hover:ring-violet-50",
+              )}
+              aria-label="ویدیوی محصول"
+            >
+              {posterSrc ? (
+                <ResilientImage src={posterSrc} alt="ویدیوی محصول" className="h-full w-full object-cover object-center opacity-80" draggable={false} />
+              ) : null}
+              <span className="absolute inset-0 grid place-items-center bg-slate-950/35">
+                <span className="grid h-8 w-8 place-items-center rounded-full bg-white/92 text-violet-700 shadow-sm transition duration-300 group-hover/vthumb:scale-110">
+                  <Play className="ml-0.5 h-4 w-4 fill-current" />
+                </span>
               </span>
-            </span>
-          </button>
-        ) : null}
-        {images.map((image, index) => (
-          <button
-            key={image.src}
-            type="button"
-            data-gallery-thumb={index}
-            onClick={() => { setMediaMode("image"); setActiveIndex(index); }}
-            className={cn(
-              "h-16 w-28 shrink-0 snap-start cursor-pointer overflow-hidden rounded-xl border bg-white p-1 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_14px_32px_rgba(88,28,135,0.16)] focus:outline-none focus:ring-4 focus:ring-violet-100 sm:h-24 sm:w-40 sm:rounded-2xl sm:p-1.5",
-              !showVideo && activeIndex === index
-                ? "border-violet-500 shadow-[0_14px_34px_rgba(109,40,217,0.18)] ring-4 ring-violet-100"
-                : "border-slate-200 hover:border-violet-300 hover:ring-4 hover:ring-violet-50",
-            )}
-            aria-label={image.title}
-          >
-            <ResilientImage src={image.src} alt={image.alt} className="h-full w-full rounded-xl object-cover object-center" draggable={false} />
-          </button>
-        ))}
-      </div>
+            </button>
+          ) : null}
+          {images.map((image, index) => (
+            <button
+              key={image.src}
+              type="button"
+              data-gallery-thumb={index}
+              onClick={() => { setMediaMode("image"); setActiveIndex(index); }}
+              className={cn(
+                "h-16 w-28 shrink-0 snap-start cursor-pointer overflow-hidden rounded-xl border bg-white p-1 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_14px_32px_rgba(88,28,135,0.16)] focus:outline-none focus:ring-4 focus:ring-violet-100 sm:h-24 sm:w-40 sm:rounded-2xl sm:p-1.5",
+                !showVideo && activeIndex === index
+                  ? "border-violet-500 shadow-[0_14px_34px_rgba(109,40,217,0.18)] ring-4 ring-violet-100"
+                  : "border-slate-200 hover:border-violet-300 hover:ring-4 hover:ring-violet-50",
+              )}
+              aria-label={image.title}
+            >
+              <ResilientImage src={image.src} alt={image.alt} className="h-full w-full rounded-xl object-cover object-center" draggable={false} />
+            </button>
+          ))}
+        </div>
+      ) : null}
     </section>
   );
 }
@@ -582,7 +587,7 @@ function ProductHeroCard({ product, onVoteClick, hasVoted, interaction }: { prod
   const productIconSrc = product.icon || product.gallery.find((item) => item.src)?.src || "";
 
   return (
-    <section className="flex min-w-0 flex-col rounded-[1.5rem] border border-purple-100 bg-white p-4 text-right shadow-[0_14px_38px_rgba(88,28,135,0.07)] sm:rounded-[2rem] sm:p-5 sm:shadow-[0_18px_55px_rgba(88,28,135,0.08)]" dir="rtl">
+    <section className="flex h-full min-w-0 flex-col rounded-[1.5rem] border border-purple-100 bg-white p-4 text-right shadow-[0_14px_38px_rgba(88,28,135,0.07)] sm:rounded-[2rem] sm:p-5 sm:shadow-[0_18px_55px_rgba(88,28,135,0.08)]" dir="rtl">
       <div className="flex flex-wrap items-center justify-start gap-2.5 sm:gap-3">
         <Badge icon={Tags}>{kindLabel[product.kind]}</Badge>
         <StatusPill status={product.status} />
@@ -2255,11 +2260,11 @@ export default function RavajProductDetailPage({ product, initialInteraction }: 
           ]}
         />
 
-        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.38fr)_430px] lg:gap-5 lg:[direction:ltr]">
-          <div className="order-2 min-w-0 lg:order-1 lg:[direction:rtl]" dir="rtl">
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.38fr)_430px] lg:items-stretch lg:gap-5 lg:[direction:ltr]">
+          <div className="order-2 min-w-0 lg:order-1 lg:h-full lg:[direction:rtl]" dir="rtl">
             <ProductGallery images={product.gallery} videoUrl={product.videoUrl} />
           </div>
-          <aside className="order-1 min-w-0 lg:order-2 lg:[direction:rtl]" dir="rtl">
+          <aside className="order-1 min-w-0 lg:order-2 lg:h-full lg:[direction:rtl]" dir="rtl">
             <ProductHeroCard product={product} hasVoted={interaction.state.vote} onVoteClick={handleVoteButtonClick} interaction={interaction} />
           </aside>
         </div>
