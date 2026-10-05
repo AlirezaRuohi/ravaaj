@@ -35,6 +35,37 @@ const DEFAULT_QUIET_HOURS = {
   channels: { email: true, push: true },
 } as const;
 
+const LEGACY_PRODUCT_NEED_EVENTS = [
+  "content.product.review.approved",
+  "content.product.published",
+  "content.product.review.needs_changes",
+  "content.product.review.rejected",
+  "content.product.submitted",
+  "content.product.resubmitted",
+  "content.need.review.approved",
+  "content.need.published",
+  "content.need.review.needs_changes",
+  "content.need.review.rejected",
+  "content.need.submitted",
+  "content.need.resubmitted",
+] as const;
+
+const LEGACY_CAMPAIGN_EVENTS = [
+  "content.campaign.review.approved",
+  "content.campaign.published",
+  "content.campaign.review.needs_changes",
+  "content.campaign.review.rejected",
+  "content.campaign.submitted",
+  "content.campaign.resubmitted",
+] as const;
+
+const LEGACY_CAMPAIGN_ACTIVITY_EVENTS = [
+  "reward.ready",
+  "reward.shipped",
+] as const;
+
+const LEGACY_USER_KEYS = ["emailAlerts", "productUpdates", "weeklyDigest", "launchStatus"] as const;
+
 export function defaultNotificationSettings(recipientType: NotificationRecipientType): NotificationPreferenceSettings {
   return {
     version: 2,
@@ -53,6 +84,68 @@ export function defaultNotificationSettings(recipientType: NotificationRecipient
 
 function object(value: unknown): JsonObject {
   return value && typeof value === "object" && !Array.isArray(value) ? value as JsonObject : {};
+}
+
+function legacyBoolean(source: JsonObject, key: string, fallback: boolean) {
+  return typeof source[key] === "boolean" ? source[key] as boolean : fallback;
+}
+
+function setEventOverride(
+  settings: NotificationPreferenceSettings,
+  eventType: string,
+  channel: NotificationChannel,
+  value: NotificationOverride,
+) {
+  settings.events[eventType] = {
+    ...(settings.events[eventType] ?? {}),
+    [channel]: value,
+  };
+}
+
+export function hasLegacyNotificationSettings(value: unknown) {
+  const source = object(value);
+  return LEGACY_USER_KEYS.some((key) => typeof source[key] === "boolean");
+}
+
+export function migrateLegacyUserNotificationSettings(value: unknown): NotificationPreferenceSettings {
+  const source = object(value);
+  const settings = defaultNotificationSettings("USER");
+  const emailAlerts = legacyBoolean(source, "emailAlerts", false);
+  const productUpdates = legacyBoolean(source, "productUpdates", true);
+  const weeklyDigest = legacyBoolean(source, "weeklyDigest", true);
+  const launchStatus = legacyBoolean(source, "launchStatus", true);
+
+  settings.channels = {
+    in_app: true,
+    email: emailAlerts,
+    push: false,
+    sms: false,
+  };
+
+  // Existing accounts never received content-review, subscription/access or
+  // weekly-digest emails from the legacy notification pipeline. Keep those
+  // newly introduced email classes off until the user explicitly opts in.
+  settings.categories.content_review = { email: "off" };
+  settings.categories.subscription_access = { email: "off" };
+  settings.categories.activity_digest = { email: "off" };
+
+  const productNeedValue: NotificationOverride = productUpdates ? "on" : "off";
+  for (const eventType of LEGACY_PRODUCT_NEED_EVENTS) {
+    setEventOverride(settings, eventType, "in_app", productNeedValue);
+  }
+
+  const campaignValue: NotificationOverride = launchStatus ? "on" : "off";
+  for (const eventType of LEGACY_CAMPAIGN_EVENTS) {
+    setEventOverride(settings, eventType, "in_app", campaignValue);
+  }
+  for (const eventType of LEGACY_CAMPAIGN_ACTIVITY_EVENTS) {
+    setEventOverride(settings, eventType, "in_app", campaignValue);
+    setEventOverride(settings, eventType, "email", "off");
+  }
+
+  setEventOverride(settings, "activity.weekly_digest", "in_app", weeklyDigest ? "on" : "off");
+  setEventOverride(settings, "activity.weekly_digest", "email", "off");
+  return settings;
 }
 
 function override(value: unknown): NotificationOverride | undefined {
@@ -114,6 +207,46 @@ export function normalizeNotificationSettings(
   return base;
 }
 
+export function mergeNotificationPreferenceSettings(
+  current: NotificationPreferenceSettings,
+  patch: Partial<NotificationPreferenceSettings>,
+  recipientType: NotificationRecipientType,
+) {
+  const base = normalizeNotificationSettings(current, recipientType);
+
+  const categories: NotificationPreferenceSettings["categories"] = { ...base.categories };
+  for (const [category, values] of Object.entries(patch.categories ?? {})) {
+    categories[category as NotificationCategory] = {
+      ...(categories[category as NotificationCategory] ?? {}),
+      ...(values ?? {}),
+    };
+  }
+
+  const events: NotificationPreferenceSettings["events"] = { ...base.events };
+  for (const [eventType, values] of Object.entries(patch.events ?? {})) {
+    events[eventType] = {
+      ...(events[eventType] ?? {}),
+      ...(values ?? {}),
+    };
+  }
+
+  return normalizeNotificationSettings({
+    ...base,
+    ...patch,
+    channels: { ...base.channels, ...(patch.channels ?? {}) },
+    categories,
+    events,
+    quietHours: {
+      ...base.quietHours,
+      ...(patch.quietHours ?? {}),
+      channels: {
+        ...base.quietHours.channels,
+        ...(patch.quietHours?.channels ?? {}),
+      },
+    },
+  }, recipientType);
+}
+
 export function recipientKey(type: NotificationRecipientType, id: string) {
   return `${type}:${id}`;
 }
@@ -155,6 +288,8 @@ export async function upsertNotificationPreference(input: {
   recipientId: string;
   patch: Partial<NotificationPreferenceSettings>;
   expectedEtag?: number;
+  fallbackSettings?: NotificationPreferenceSettings;
+  migratedFrom?: string | null;
 }) {
   const key = recipientKey(input.recipientType, input.recipientId);
   const current = await input.db.notificationPreference.findUnique({ where: { recipientKey: key } });
@@ -163,15 +298,13 @@ export async function upsertNotificationPreference(input: {
     (error as Error & { code?: string }).code = "PREFERENCE_CONFLICT";
     throw error;
   }
-  const currentSettings = normalizeNotificationSettings(current?.settings, input.recipientType);
-  const merged = normalizeNotificationSettings({
-    ...currentSettings,
-    ...input.patch,
-    channels: { ...currentSettings.channels, ...(input.patch.channels ?? {}) },
-    categories: { ...currentSettings.categories, ...(input.patch.categories ?? {}) },
-    events: { ...currentSettings.events, ...(input.patch.events ?? {}) },
-    quietHours: { ...currentSettings.quietHours, ...(input.patch.quietHours ?? {}) },
-  }, input.recipientType);
+  const currentSettings = current
+    ? normalizeNotificationSettings(current.settings, input.recipientType)
+    : normalizeNotificationSettings(
+        input.fallbackSettings ?? defaultNotificationSettings(input.recipientType),
+        input.recipientType,
+      );
+  const merged = mergeNotificationPreferenceSettings(currentSettings, input.patch, input.recipientType);
 
   const data = {
     recipientKey: key,
@@ -180,7 +313,7 @@ export async function upsertNotificationPreference(input: {
     adminId: input.recipientType === "ADMIN" ? input.recipientId : null,
     version: 2,
     settings: merged as unknown as Prisma.InputJsonValue,
-    migratedFrom: current?.migratedFrom ?? null,
+    migratedFrom: current?.migratedFrom ?? input.migratedFrom ?? null,
   };
   const row = current
     ? await input.db.notificationPreference.update({

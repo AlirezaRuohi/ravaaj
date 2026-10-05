@@ -9,8 +9,11 @@ import {
   type NotificationChannel,
 } from "@/lib/notifications/catalog";
 import {
+  defaultNotificationSettings,
   getNotificationPreference,
-  normalizeNotificationSettings,
+  hasLegacyNotificationSettings,
+  mergeNotificationPreferenceSettings,
+  migrateLegacyUserNotificationSettings,
   upsertNotificationPreference,
   type NotificationOverride,
   type NotificationPreferenceSettings,
@@ -146,9 +149,13 @@ export async function GET() {
   if (!user) return privateJson({ loggedIn: false }, { status: 404 });
 
   const legacy = object(user.notificationSettings);
+  const fallbackSettings = hasLegacyNotificationSettings(user.notificationSettings)
+    ? migrateLegacyUserNotificationSettings(user.notificationSettings)
+    : defaultNotificationSettings("USER");
+  const effectiveSettings = preference.row ? preference.settings : fallbackSettings;
   return privateJson({
     loggedIn: true,
-    settings: preference.settings,
+    settings: effectiveSettings,
     etag: preference.row?.etag ?? 0,
     catalog: catalogForClient(),
     capabilities: {
@@ -196,11 +203,11 @@ export async function POST(request: Request) {
   if (!user) return privateJson({ ok: false, message: "حساب پیدا نشد." }, { status: 404 });
 
   const current = await getNotificationPreference(prisma, "USER", userId);
-  const nextPreview = normalizeNotificationSettings({
-    ...current.settings,
-    ...patch,
-    channels: { ...current.settings.channels, ...(patch.channels ?? {}) },
-  }, "USER");
+  const legacyFallback = hasLegacyNotificationSettings(user.notificationSettings)
+    ? migrateLegacyUserNotificationSettings(user.notificationSettings)
+    : defaultNotificationSettings("USER");
+  const currentSettings = current.row ? current.settings : legacyFallback;
+  const nextPreview = mergeNotificationPreferenceSettings(currentSettings, patch, "USER");
   if (nextPreview.channels.email && !user.emailVerifiedAt) {
     return privateJson(
       {
@@ -221,6 +228,10 @@ export async function POST(request: Request) {
         recipientId: userId,
         patch,
         expectedEtag,
+        fallbackSettings: legacyFallback,
+        migratedFrom: !current.row && hasLegacyNotificationSettings(user.notificationSettings)
+          ? "legacy-user-notificationSettings-runtime"
+          : null,
       });
       const legacy = mergeAccountPreferences(user.notificationSettings, {
         emailAlerts: updated.settings.channels.email,

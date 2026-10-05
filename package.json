@@ -23,7 +23,7 @@
     "media:repair": "tsx scripts/media-audit.ts --apply",
     "media:inventory": "tsx scripts/media-inventory.ts",
     "test": "yarn test:unit && yarn test:payments",
-    "test:unit": "yarn test:campaigns && yarn test:auth && yarn test:media && yarn test:maintenance && yarn test:payments-unit && yarn test:release && yarn test:database-contracts && yarn test:product-analytics && yarn test:revenue",
+    "test:unit": "yarn test:campaigns && yarn test:auth && yarn test:notifications && yarn test:media && yarn test:maintenance && yarn test:payments-unit && yarn test:release && yarn test:database-contracts && yarn test:product-analytics && yarn test:revenue",
     "test:campaigns": "node --import tsx --test lib/campaign-finance.test.ts lib/campaign-publication.test.ts lib/campaign-rules.test.ts lib/campaign-schema.test.ts lib/campaign-operations.test.ts lib/campaign-access-policy.test.ts lib/admin/campaign-stop-policy.test.ts",
     "test:auth": "node --import tsx --test lib/auth/identity.test.ts lib/auth/otp.test.ts lib/auth/password-policy.test.ts lib/auth/admin-entry-path.test.ts lib/auth/admin-rbac.test.ts lib/auth/admin-session-side-effects.test.ts lib/communications/newsletter.test.ts lib/communications/normalized-storage.test.ts lib/data/discussion-security.test.ts app/manifest.test.ts",
     "test:media": "node --import tsx --test lib/media/*.test.ts tests/integration/media-upload-flow.test.ts",
@@ -68,7 +68,8 @@
     "rawag-plus:preflight:production": "tsx scripts/rawag-plus-release-preflight.ts --production",
     "rawag-plus:test:integration": "RUN_DB_INTEGRATION_TESTS=1 node --import tsx --test tests/integration/rawag-plus-phase5.test.ts",
     "rawag-plus:migration-rehearsal": "tsx scripts/verify-database-backup.ts --migrate --rawag-plus-preflight",
-    "test:mobile": "playwright test tests/mobile"
+    "test:mobile": "playwright test tests/mobile",
+    "test:notifications": "node --import tsx --test lib/notifications/*.test.ts"
   },
   "dependencies": {
     "@prisma/client": "6.19.3",
