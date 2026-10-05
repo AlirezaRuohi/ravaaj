@@ -584,6 +584,17 @@ function ProductFallbackIcon({ name, slug }: { name: string; slug: string }) {
   );
 }
 
+function ProductFactsGrid({ product, className }: { product: ProductDetail; className?: string }) {
+  return (
+    <div className={cn("grid grid-cols-2 gap-2 text-sm font-bold text-slate-600 sm:gap-3", className)}>
+      <InfoPill label="سازنده" value={product.creator.name} />
+      <InfoPill label="معرفی شده" value={product.introducedAt} />
+      <InfoPill label="آخرین آپدیت" value={product.lastUpdate} />
+      <InfoPill label="دسته‌بندی" value={product.category} />
+    </div>
+  );
+}
+
 function ProductHeroCard({ product, onVoteClick, hasVoted, interaction }: { product: ProductDetail; onVoteClick: () => void; hasVoted: boolean; interaction: ReturnType<typeof useEntityInteraction> }) {
   const productIconSrc = product.icon || product.gallery.find((item) => item.src)?.src || "";
 
@@ -616,15 +627,10 @@ function ProductHeroCard({ product, onVoteClick, hasVoted, interaction }: { prod
         <p className="mt-3 text-[13px] font-semibold leading-7 text-slate-500 sm:mt-4 sm:text-[14px] sm:leading-8 xl:text-[15px]">{product.shortDescription}</p>
       ) : null}
 
-      <div className="mt-auto pt-5 sm:pt-6">
-        <div className="grid grid-cols-1 gap-2 text-sm font-bold text-slate-600 sm:grid-cols-2 sm:gap-3">
-          <InfoPill label="سازنده" value={product.creator.name} />
-          <InfoPill label="معرفی شده" value={product.introducedAt} />
-          <InfoPill label="آخرین آپدیت" value={product.lastUpdate} />
-          <InfoPill label="دسته‌بندی" value={product.category} />
-        </div>
+      <div className="pt-5 sm:pt-6 lg:mt-auto">
+        <ProductFactsGrid product={product} className="hidden lg:grid" />
 
-        <div className="mt-3 grid grid-cols-1 gap-3 sm:mt-4 sm:grid-cols-2 lg:mt-4">
+        <div className="mt-0 grid grid-cols-1 gap-3 sm:mt-1 sm:grid-cols-2 lg:mt-4">
           <a
             href={getPrimaryCtaUrl(product)}
             target="_blank"
@@ -2257,6 +2263,8 @@ export default function RavajProductDetailPage({ product, initialInteraction }: 
     });
   };
 
+  const hasProductMedia = product.gallery.length > 0 || Boolean(product.videoUrl?.trim());
+
   const tabsContent = useMemo(() => {
     if (activeTab === "intro") return <IntroTab product={product} onCreatorChat={goToDiscussions} />;
     if (activeTab === "faq") return hasVisibleFaqItems ? <FaqTab product={product} /> : <IntroTab product={product} onCreatorChat={goToDiscussions} />;
@@ -2279,20 +2287,37 @@ export default function RavajProductDetailPage({ product, initialInteraction }: 
           ]}
         />
 
-        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.38fr)_430px] lg:items-stretch lg:gap-5 lg:[direction:ltr]">
-          <div className="order-2 min-w-0 lg:order-1 lg:h-full lg:[direction:rtl]" dir="rtl">
+        <div
+          className={cn(
+            "grid items-start gap-4 lg:grid-cols-[minmax(0,1.38fr)_430px] lg:gap-5 lg:[direction:ltr]",
+            hasProductMedia ? "lg:items-stretch" : "lg:items-start",
+          )}
+        >
+          <div className={cn("order-2 min-w-0 lg:order-1 lg:[direction:rtl]", hasProductMedia && "lg:h-full")} dir="rtl">
             <ProductGallery images={product.gallery} videoUrl={product.videoUrl} />
           </div>
-          <aside className="order-1 min-w-0 lg:order-2 lg:h-full lg:[direction:rtl]" dir="rtl">
+          <aside className={cn("order-1 min-w-0 lg:order-2 lg:[direction:rtl]", hasProductMedia && "lg:h-full")} dir="rtl">
             <ProductHeroCard product={product} hasVoted={interaction.state.vote} onVoteClick={handleVoteButtonClick} interaction={interaction} />
           </aside>
         </div>
 
-        <div id="product-tabs" className="mt-4 space-y-4 scroll-mt-4 sm:mt-5 sm:space-y-5 sm:scroll-mt-6" dir="rtl">
-          <StatsStrip product={product} live={interaction.counts} extraDiscussions={extraDiscussions} />
-          <ReactionsBar reactions={product.reactions} slug={product.slug} />
-          <Tabs activeTab={activeTab} setActiveTab={setActiveTab} product={product} />
-          {tabsContent}
+        <div className="mt-4 lg:hidden" dir="rtl">
+          <ProductFactsGrid product={product} />
+        </div>
+
+        <div id="product-tabs" className="mt-4 flex flex-col gap-4 scroll-mt-4 sm:mt-5 sm:gap-5 sm:scroll-mt-6" dir="rtl">
+          <div className="order-3 lg:order-1">
+            <StatsStrip product={product} live={interaction.counts} extraDiscussions={extraDiscussions} />
+          </div>
+          <div className="order-4 lg:order-2">
+            <ReactionsBar reactions={product.reactions} slug={product.slug} />
+          </div>
+          <div className="order-1 lg:order-3">
+            <Tabs activeTab={activeTab} setActiveTab={setActiveTab} product={product} />
+          </div>
+          <div className="order-2 lg:order-4">
+            {tabsContent}
+          </div>
         </div>
       </div>
     </main>
