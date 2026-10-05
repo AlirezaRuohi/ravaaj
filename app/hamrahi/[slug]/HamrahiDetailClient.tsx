@@ -466,8 +466,7 @@ function MediaGallery({ items = [] }: { items?: HamrahiMediaItem[] }) {
               <div className="grid h-full place-items-center bg-gradient-to-br from-violet-950 via-violet-900 to-slate-950 px-6 text-center">
                 <div>
                   <ImageIcon className="mx-auto h-10 w-10 text-violet-300" />
-                  <p className="mt-3 text-sm font-black text-white">هنوز رسانه‌ای برای این همراهی منتشر نشده</p>
-                  <p className="mt-1 text-xs font-bold leading-6 text-violet-200/70">تصاویر و ویدیوهای معرفی، به‌محض انتشار در همین بخش نمایش داده می‌شوند.</p>
+                  <p className="mt-3 text-sm font-black text-white">بدون تصویر</p>
                 </div>
               </div>
             </div>
@@ -510,7 +509,7 @@ function MediaGallery({ items = [] }: { items?: HamrahiMediaItem[] }) {
           ) : null}
 
           {activeItem?.duration ? <span className="absolute bottom-5 right-5 rounded-full bg-black/55 px-3 py-1.5 text-xs font-bold text-white backdrop-blur">{activeItem.duration}</span> : null}
-          <span className="absolute left-3 top-3 max-w-[70%] truncate rounded-full bg-white/92 px-3 py-1.5 text-[11px] font-black text-violet-700 shadow-sm backdrop-blur sm:left-5 sm:top-5 sm:px-4 sm:py-2 sm:text-xs">{activeItem?.title ?? "رسانه‌ای منتشر نشده"}</span>
+          <span className="absolute left-3 top-3 max-w-[70%] truncate rounded-full bg-white/92 px-3 py-1.5 text-[11px] font-black text-violet-700 shadow-sm backdrop-blur sm:left-5 sm:top-5 sm:px-4 sm:py-2 sm:text-xs">{activeItem?.title ?? "بدون تصویر"}</span>
         </div>
       </div>
 
