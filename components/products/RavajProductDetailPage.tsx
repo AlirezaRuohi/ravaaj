@@ -355,7 +355,13 @@ function ProductGallery({ images, videoUrl }: { images: ProductImage[]; videoUrl
   };
 
   return (
-    <section className="flex h-full min-w-0 select-none flex-col rounded-[1.5rem] border border-purple-100 bg-white p-2.5 shadow-[0_14px_38px_rgba(88,28,135,0.07)] sm:rounded-[2rem] sm:p-3 sm:shadow-[0_18px_55px_rgba(88,28,135,0.08)]" dir="rtl">
+    <section
+      className={cn(
+        "flex min-w-0 select-none flex-col rounded-[1.5rem] border border-purple-100 bg-white p-2.5 shadow-[0_14px_38px_rgba(88,28,135,0.07)] sm:rounded-[2rem] sm:p-3 sm:shadow-[0_18px_55px_rgba(88,28,135,0.08)]",
+        hasVideo || hasImages ? "h-full" : "h-auto",
+      )}
+      dir="rtl"
+    >
       {hasVideo && hasImages ? (
         <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 px-0.5">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-50 px-3 py-1.5 text-[11px] font-black text-violet-700 ring-1 ring-violet-100">
@@ -389,10 +395,10 @@ function ProductGallery({ images, videoUrl }: { images: ProductImage[]; videoUrl
       <div
         ref={sliderRef}
         className={cn(
-          "relative aspect-[16/9] min-h-[220px] w-full flex-none overflow-hidden rounded-[1.25rem] bg-gradient-to-br from-[#170a3a] via-[#35117b] to-[#7c3aed] sm:rounded-[1.55rem] lg:aspect-auto lg:flex-1",
+          "relative w-full flex-none overflow-hidden rounded-[1.25rem] bg-gradient-to-br from-[#170a3a] via-[#35117b] to-[#7c3aed] sm:rounded-[1.55rem]",
           hasVideo || hasImages
-            ? "sm:min-h-[330px] md:min-h-[400px] lg:min-h-[430px] xl:min-h-[480px]"
-            : "sm:min-h-[260px] md:min-h-[300px] lg:min-h-0",
+            ? "aspect-[16/9] min-h-[220px] sm:min-h-[330px] md:min-h-[400px] lg:aspect-auto lg:min-h-[430px] lg:flex-1 xl:min-h-[480px]"
+            : "h-[170px] min-h-0 sm:h-[190px] md:h-[210px] lg:h-[220px]",
           totalImages > 1 && "cursor-grab touch-pan-y active:cursor-grabbing",
           isDragging && "cursor-grabbing",
         )}
