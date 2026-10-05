@@ -13,6 +13,7 @@
 - NotificationDelivery مستقل برای گیرنده/کانال با TTL، attempt، skip reason و provider id
 - BackgroundJob با dedupe، lock، stale-lock recovery و retry
 - ثبت event + delivery + job در transaction واحد
+- تولید business event مستقل از ترجیح delivery؛ weekly digest دیگر قبل از outbox با preference legacy حذف نمی‌شود
 - policy سراسری و per-event
 - ترجیحات v2 برای USER/ADMIN با ETag
 - master channel، category override و event override

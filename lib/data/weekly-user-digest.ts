@@ -1,5 +1,4 @@
 import { prisma } from "@/lib/db/prisma";
-import { normalizeAccountPreferences } from "@/lib/account/preferences";
 import { dbCreateNotification } from "@/lib/data/notifications";
 
 function startOfPersianWeek(now: Date) {
@@ -22,7 +21,7 @@ export async function runWeeklyUserDigest(
 
   const users = await prisma.user.findMany({
     where: { status: "active", mergedIntoUserId: null },
-    select: { id: true, notificationSettings: true },
+    select: { id: true },
     orderBy: { id: "asc" },
     take: limit,
   });
@@ -31,10 +30,6 @@ export async function runWeeklyUserDigest(
   let created = 0;
   for (const user of users) {
     if (Date.now() >= deadlineAt) break;
-    const preferences = normalizeAccountPreferences(user.notificationSettings);
-    if (!preferences.weeklyDigest) continue;
-    eligible += 1;
-
     const [notificationCount, interactionCount] = await Promise.all([
       prisma.notification.count({
         where: {
@@ -49,6 +44,10 @@ export async function runWeeklyUserDigest(
     ]);
 
     if (notificationCount + interactionCount === 0) continue;
+    // Business activity is recorded independently from delivery preferences.
+    // The notification worker re-checks the current v2 preference before
+    // creating an in-app delivery or sending any external channel.
+    eligible += 1;
     await dbCreateNotification({
       userId: user.id,
       type: "weekly_digest",
