@@ -288,7 +288,7 @@ function ProductVisual({ imageSrc, imageAlt, title }: { type: Product["visual"];
       <span className="grid h-16 w-16 place-items-center rounded-3xl bg-white/85 shadow-sm ring-1 ring-violet-100">
         <Package className="h-8 w-8" />
       </span>
-      <span className="text-xs font-black text-slate-500">تصویر معرفی هنوز اضافه نشده</span>
+      <span className="text-xs font-black text-slate-500">بدون تصویر</span>
     </div>
   );
 }
