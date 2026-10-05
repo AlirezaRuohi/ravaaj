@@ -25,6 +25,7 @@ import {
   toPublicPublisherSummary,
 } from "@/lib/public-profiles/publisher-identity";
 import type { PublicPublisherSummary } from "@/lib/public-profiles/publisher-types";
+import { getPublicPersonProfileByUsername } from "@/lib/public-profiles/people";
 import { isQuotaIncreaseBlocked } from "@/lib/revenue/quotas";
 import {
   normalizeProductLifecycleStage,
@@ -686,7 +687,7 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
     ...(p.creatorId ? [p.creatorId] : []),
   ]);
 
-  const [discussions, reactionCounts, rankInfo, resolvedSimilarProducts, supportCount, followerCount, publisherIdentity] = await Promise.all([
+  const [discussions, reactionCounts, rankInfo, resolvedSimilarProducts, supportCount, followerCount, publisherIdentity, legacyPublicCreator] = await Promise.all([
     prisma.discussion.findMany({
       where: { productId: p.id, moderationStatus: "published", deletedAt: null },
       orderBy: { createdAt: "desc" },
@@ -701,6 +702,9 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
     prisma.entityInteraction.count({ where: { entityType: "product", slug: p.slug, type: "support" } }),
     prisma.entityInteraction.count({ where: { entityType: "product", slug: p.slug, type: "follow" } }),
     p.ownerWorkspaceId ? resolvePublisherIdentity(p.ownerWorkspaceId) : Promise.resolve(null),
+    !p.ownerWorkspaceId && p.creator?.username
+      ? getPublicPersonProfileByUsername(p.creator.username)
+      : Promise.resolve(null),
   ]);
 
   const isUserCreated = rawMeta._userCreated === true || meta.lastUpdate === "همین حالا";
@@ -763,24 +767,58 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
       }
     : {};
 
-  // آواتارِ واقعی/انتخابی سازنده از ردیف User می‌آید؛ اگر نبود پیش‌فرض رواج نمایش داده می‌شود.
+  // Public creator identity is fail-closed:
+  // - workspace ownership uses the visibility-aware publisher resolver
+  // - legacy user-owned products may use a public/unlisted person profile
+  // - private legacy accounts never fall back to raw User.name/avatar/bio
   const baseCreator = meta.creator;
   const workspaceCreator = p.ownerWorkspace;
   const creatorProductCount = workspaceCreator?._count?.products ?? p.creator?._count?.products;
-  const creator = baseCreator
+  const legacyPersonIdentity = legacyPublicCreator
     ? {
-        ...baseCreator,
-        name: publisherIdentity?.displayName || workspaceCreator?.displayName || (isUserCreated ? p.creator?.name : baseCreator.name) || baseCreator.name,
-        bio: publisherIdentity?.bio
-          || textValue(workspaceCreator?.bio ?? workspaceCreator?.creatorProfile?.bio)
-          || (isUserCreated ? textValue(p.creator?.bio) : textValue(baseCreator.bio))
-          || textValue(baseCreator.bio),
-        avatarUrl: publisherIdentity?.image || workspaceCreator?.avatar || p.creator?.avatar || baseCreator.avatarUrl || "ravag",
-        products: typeof creatorProductCount === "number" ? new Intl.NumberFormat("fa-IR").format(creatorProductCount) : baseCreator.products,
-        profileSlug: publisherIdentity?.profileHref?.split("/").filter(Boolean).at(-1) || workspaceCreator?.slug || undefined,
-        organizationType: publisherIdentity?.organizationType || workspaceCreator?.organization?.organizationType || undefined,
-        plusBadge: publisherIdentity?.plusBadge === true,
+        name: legacyPublicCreator.profile.displayName,
+        bio: legacyPublicCreator.profile.bio || legacyPublicCreator.profile.headline || "",
+        avatarUrl: legacyPublicCreator.profile.avatarRef || "ravag",
+        profileSlug: legacyPublicCreator.username,
+        plusBadge: legacyPublicCreator.profile.plusBadge === true,
       }
+    : null;
+  const isPrivateLegacyOwner = Boolean(p.creatorId) && !p.ownerWorkspaceId && !legacyPersonIdentity;
+
+  const creator = baseCreator
+    ? publisherIdentity
+      ? {
+          ...baseCreator,
+          name: publisherIdentity.displayName,
+          bio: publisherIdentity.bio || "",
+          avatarUrl: publisherIdentity.image || "ravag",
+          products: typeof creatorProductCount === "number" ? new Intl.NumberFormat("fa-IR").format(creatorProductCount) : baseCreator.products,
+          profileSlug: publisherIdentity.profileHref?.split("/").filter(Boolean).at(-1) || undefined,
+          organizationType: publisherIdentity.organizationType || undefined,
+          plusBadge: publisherIdentity.plusBadge === true,
+        }
+      : legacyPersonIdentity
+        ? {
+            ...baseCreator,
+            name: legacyPersonIdentity.name,
+            bio: legacyPersonIdentity.bio,
+            avatarUrl: legacyPersonIdentity.avatarUrl,
+            products: typeof creatorProductCount === "number" ? new Intl.NumberFormat("fa-IR").format(creatorProductCount) : baseCreator.products,
+            profileSlug: legacyPersonIdentity.profileSlug,
+            organizationType: undefined,
+            plusBadge: legacyPersonIdentity.plusBadge,
+          }
+        : isPrivateLegacyOwner
+          ? {
+              ...baseCreator,
+              name: "سازنده محصول",
+              bio: "",
+              avatarUrl: "ravag",
+              profileSlug: undefined,
+              organizationType: undefined,
+              plusBadge: false,
+            }
+          : baseCreator
     : baseCreator;
 
   return {

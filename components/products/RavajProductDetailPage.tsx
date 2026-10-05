@@ -1248,6 +1248,10 @@ function FaqTab({ product }: { product: ProductDetail }) {
 }
 
 function Sidebar({ product, onCreatorChat }: { product: ProductDetail; onCreatorChat: () => void }) {
+  const creatorName = product.creator.name.trim() === "سازنده رواج" ? "سازنده محصول" : product.creator.name;
+  const creatorBio = product.creator.bio?.trim()
+    || "اطلاعات عمومی بیشتری از سازنده این محصول فعلاً در دسترس نیست.";
+
   return (
     <aside className="space-y-4 xl:space-y-5" dir="rtl">
       <Card title="سازنده محصول">
@@ -1256,7 +1260,7 @@ function Sidebar({ product, onCreatorChat }: { product: ProductDetail; onCreator
             <span className="absolute -inset-1.5 rounded-[1.45rem] bg-violet-500/10 opacity-75 blur-lg" />
             <IdentityAvatar
               avatar={product.creator.avatarUrl || "ravag"}
-              name={product.creator.name}
+              name={creatorName}
               plusBadge={product.creator.plusBadge}
               className="relative h-16 w-16"
               avatarClassName="rounded-[1.2rem] text-xl shadow-[0_12px_28px_rgba(109,40,217,0.16)] ring-[3px] ring-violet-50 transition-shadow duration-300 hover:shadow-[0_16px_34px_rgba(109,40,217,0.22)]"
@@ -1266,14 +1270,12 @@ function Sidebar({ product, onCreatorChat }: { product: ProductDetail; onCreator
           <div className="min-w-0 flex-1 pt-0.5 text-right">
             {product.creator.profileSlug ? (
               <Link href={`/makers/${encodeURIComponent(product.creator.profileSlug)}`} className="break-words text-lg font-black leading-7 text-slate-950 transition-colors hover:text-violet-700 [overflow-wrap:anywhere] sm:text-xl">
-                {product.creator.name}
+                {creatorName}
               </Link>
             ) : (
-              <p className="break-words text-lg font-black leading-7 text-slate-950 [overflow-wrap:anywhere] sm:text-xl">{product.creator.name}</p>
+              <p className="break-words text-lg font-black leading-7 text-slate-950 [overflow-wrap:anywhere] sm:text-xl">{creatorName}</p>
             )}
-            {product.creator.bio ? (
-              <p className="mt-1.5 line-clamp-3 break-words text-[13px] font-bold leading-6 text-slate-500 [overflow-wrap:anywhere] sm:text-sm sm:leading-7">{product.creator.bio}</p>
-            ) : null}
+            <p className="mt-1.5 line-clamp-3 break-words text-[13px] font-bold leading-6 text-slate-500 [overflow-wrap:anywhere] sm:text-sm sm:leading-7">{creatorBio}</p>
           </div>
         </div>
 
