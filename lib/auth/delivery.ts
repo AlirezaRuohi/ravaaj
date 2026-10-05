@@ -79,6 +79,7 @@ type EmailOtpPurpose = "login" | "account-email" | "admin" | "admin-password-res
 function formatEmailOtpValidity(seconds?: number, fallback?: string) {
   if (fallback) return fallback;
   const safeSeconds = Math.max(60, Math.floor(Number(seconds) || 300));
+  if (safeSeconds < 120) return `${safeSeconds.toLocaleString("fa-IR")} ثانیه`;
   const minutes = Math.floor(safeSeconds / 60);
   const remainingSeconds = safeSeconds % 60;
   if (remainingSeconds === 0) return `${minutes.toLocaleString("fa-IR")} دقیقه`;
