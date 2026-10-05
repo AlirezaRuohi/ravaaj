@@ -276,7 +276,7 @@ function ProductVisual({ imageSrc, imageAlt, title }: { type: Product["visual"];
           loading="lazy"
           decoding="async"
           className="h-full w-full object-cover object-center"
-          fallback={<div className="flex h-full items-center justify-center text-xs font-black text-slate-400">تصویر در دسترس نیست</div>}
+          fallback={<div className="flex h-full items-center justify-center text-xs font-black text-slate-400">نمایش تصویر ممکن نشد</div>}
         />
         <div className="absolute inset-0 bg-gradient-to-t from-slate-950/18 via-transparent to-transparent" />
       </div>
@@ -288,7 +288,7 @@ function ProductVisual({ imageSrc, imageAlt, title }: { type: Product["visual"];
       <span className="grid h-16 w-16 place-items-center rounded-3xl bg-white/85 shadow-sm ring-1 ring-violet-100">
         <Package className="h-8 w-8" />
       </span>
-      <span className="text-xs font-black text-slate-500">بدون تصویر واقعی محصول</span>
+      <span className="text-xs font-black text-slate-500">تصویر معرفی هنوز اضافه نشده</span>
     </div>
   );
 }
