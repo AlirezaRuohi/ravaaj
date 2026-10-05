@@ -25,7 +25,7 @@ function record(value: unknown): Record<string, unknown> {
 function selectedAdminIds(value: unknown) {
   const settings = record(value);
   return Array.isArray(settings.adminRecipientIds)
-    ? Array.from(new Set(settings.adminRecipientIds.filter((id): id is string => typeof id === "string" && id.trim()).map((id) => id.trim())))
+    ? Array.from(new Set(settings.adminRecipientIds.filter((id): id is string => typeof id === "string" && Boolean(id.trim())).map((id) => id.trim())))
     : [];
 }
 

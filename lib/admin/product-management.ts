@@ -76,6 +76,7 @@ type ProductSavePayload = {
   publishedAt?: unknown;
   documents?: unknown;
   reason?: unknown;
+  publicReason?: unknown;
 };
 
 const REVIEW_STATUSES = new Set<string>(Object.values(ReviewStatus));
@@ -908,7 +909,7 @@ export async function updateAdminProduct(idOrSlug: string, payload: ProductSaveP
       entitySlug: slug,
       title,
       ownerUserId: creatorId || null,
-      actorAdminId: ctx.adminId,
+      actorAdminId: ctx.actorAdminId ?? null,
       beforeStatus: current.status,
       afterStatus: status,
       publicReason: str(payload.publicReason) || null,

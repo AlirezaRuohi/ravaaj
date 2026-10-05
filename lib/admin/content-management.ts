@@ -90,6 +90,7 @@ type ContentSavePayload = {
   scheduledApprovalAt?: unknown;
   publishedAt?: unknown;
   reason?: unknown;
+  publicReason?: unknown;
 
   // Need fields
   audience?: unknown;
@@ -1059,7 +1060,7 @@ export async function updateAdminNeed(idOrSlug: string, payload: ContentSavePayl
       entitySlug: slug,
       title,
       ownerUserId: ownerId || null,
-      actorAdminId: ctx.adminId,
+      actorAdminId: ctx.actorAdminId ?? null,
       beforeStatus: current.status,
       afterStatus: status,
       publicReason: str(payload.publicReason) || null,
@@ -1441,7 +1442,7 @@ export async function updateAdminCampaign(idOrSlug: string, payload: ContentSave
         entitySlug: slug,
         title,
         ownerUserId: ownerId || null,
-        actorAdminId: ctx.adminId,
+        actorAdminId: ctx.actorAdminId ?? null,
         beforeStatus: current.status,
         afterStatus: status,
         publicReason: str(payload.publicReason) || null,

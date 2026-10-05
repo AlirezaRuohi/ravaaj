@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
 import { getSessionUserId } from "@/lib/auth/session";
@@ -227,7 +228,7 @@ export async function POST(request: Request) {
       });
       await tx.user.update({
         where: { id: userId },
-        data: { notificationSettings: legacy },
+        data: { notificationSettings: JSON.parse(JSON.stringify(legacy)) as Prisma.InputJsonValue },
       });
       return updated;
     });
