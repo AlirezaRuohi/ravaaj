@@ -37,6 +37,8 @@ type UserAlertEmail = {
   title: string;
   body?: string | null;
   targetHref?: string | null;
+  ctaLabel?: string | null;
+  idempotencyKey?: string | null;
 };
 
 function escapeEmailHtml(value: string) {
@@ -48,41 +50,60 @@ function escapeEmailHtml(value: string) {
     .replaceAll("'", "&#039;");
 }
 
+function notificationTarget(targetHref?: string | null) {
+  const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim() || "https://rawag.ir";
+  let base: URL;
+  try {
+    base = new URL(configured);
+  } catch {
+    base = new URL("https://rawag.ir");
+  }
+  try {
+    const target = new URL(targetHref || "/me", base);
+    if (target.origin !== base.origin) return new URL("/me", base).toString();
+    return target.toString();
+  } catch {
+    return new URL("/me", base).toString();
+  }
+}
+
 export async function sendUserAlertEmail(data: UserAlertEmail) {
   const apiKey = process.env.RESEND_API_KEY?.trim();
-  const configuredFrom = process.env.EMAIL_OTP_FROM?.trim();
-  if (!apiKey || !configuredFrom) {
+  const configuredFrom = process.env.NOTIFICATION_EMAIL_FROM?.trim() || process.env.EMAIL_OTP_FROM?.trim();
+  if (!apiKey || !configuredFrom || process.env.NOTIFICATION_EMAIL_ENABLED === "false") {
     return { sent: false as const, reason: "not-configured" as const };
   }
 
   const subject = data.title.trim().slice(0, 160) || "اعلان جدید رواج";
-  const body = (data.body ?? "برای مشاهده جزئیات وارد حساب رواج شو.").trim();
+  const body = (data.body ?? "برای دیدن جزئیات وارد حساب رواج شو.").trim();
+  const ctaLabel = (data.ctaLabel || "مشاهده در رواج").trim().slice(0, 60);
   const safeTitle = escapeEmailHtml(subject);
   const safeBody = escapeEmailHtml(body);
-  const absoluteTarget = data.targetHref?.startsWith("/")
-    ? `https://rawag.ir${data.targetHref}`
-    : data.targetHref?.startsWith("https://rawag.ir")
-      ? data.targetHref
-      : "https://rawag.ir/me";
+  const safeCta = escapeEmailHtml(ctaLabel);
+  const absoluteTarget = notificationTarget(data.targetHref);
+
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${apiKey}`,
+  };
+  if (data.idempotencyKey) headers["Idempotency-Key"] = data.idempotencyKey.slice(0, 256);
 
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${apiKey}`,
-    },
+    headers,
     body: JSON.stringify({
       from: configuredFrom,
       to: [data.to],
       subject,
-      text: `${subject}\n\n${body}\n\n${absoluteTarget}`,
-      html: `<!doctype html><html lang="fa" dir="rtl"><body style="margin:0;background:#f6f4f9;font-family:Tahoma,Arial,sans-serif;color:#18151f"><table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center" style="padding:24px 12px"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:520px;background:#fff;border:1px solid #e7e1ed;border-radius:20px"><tr><td style="padding:26px;text-align:right"><div style="font-size:18px;font-weight:900;color:#6d28d9">رواج</div><h1 style="margin:20px 0 8px;font-size:21px;line-height:1.8">${safeTitle}</h1><p style="margin:0;color:#6b6472;font-size:14px;line-height:2">${safeBody}</p><a href="${absoluteTarget}" style="display:inline-block;margin-top:20px;background:#6d28d9;color:#fff;text-decoration:none;border-radius:12px;padding:11px 18px;font-size:13px;font-weight:900">مشاهده در رواج</a></td></tr></table></td></tr></table></body></html>`,
+      text: `${subject}\n\n${body}\n\n${ctaLabel}: ${absoluteTarget}\n\nرواج — rawag.ir`,
+      html: `<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"></head><body style="margin:0;background:#f6f4f9;font-family:Tahoma,'Segoe UI',Arial,sans-serif;color:#18151f"><table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center" style="padding:24px 12px"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#fff;border:1px solid #e7e1ed;border-radius:20px;overflow:hidden"><tr><td style="height:4px;background:#6d28d9;font-size:0;line-height:0">&nbsp;</td></tr><tr><td style="padding:26px;text-align:right"><div style="font-size:18px;font-weight:900;color:#6d28d9">رواج</div><div style="margin-top:2px;font-size:11px;color:#91899a">rawag.ir</div><h1 style="margin:20px 0 8px;font-size:21px;line-height:1.9;color:#18151f">${safeTitle}</h1><p style="margin:0;color:#6b6472;font-size:14px;line-height:2.1;white-space:pre-wrap">${safeBody}</p><a href="${absoluteTarget}" style="display:inline-block;margin-top:22px;background:#6d28d9;color:#fff;text-decoration:none;border-radius:12px;padding:11px 18px;font-size:13px;font-weight:900">${safeCta}</a><p style="margin:22px 0 0;border-top:1px solid #eee9f2;padding-top:16px;color:#958d9d;font-size:11px;line-height:1.9">این پیام برای اطلاع‌رسانی حساب رواج ارسال شده است. تنظیمات دریافت را از حساب خودت می‌توانی تغییر بدهی.</p></td></tr></table></td></tr></table></body></html>`,
     }),
     signal: AbortSignal.timeout(10_000),
   });
 
+  const payload = await response.json().catch(() => null) as { id?: string; message?: string } | null;
   if (!response.ok) {
-    throw new Error(`User alert email failed with ${response.status}`);
+    throw new Error(payload?.message || `User alert email failed with ${response.status}`);
   }
-  return { sent: true as const };
+  return { sent: true as const, id: payload?.id ?? null };
 }

@@ -1,0 +1,207 @@
+import { Prisma, type PrismaClient } from "@prisma/client";
+import {
+  NOTIFICATION_CHANNELS,
+  notificationEventDefinition,
+  type NotificationCategory,
+  type NotificationChannel,
+  type NotificationRecipientType,
+} from "@/lib/notifications/catalog";
+
+export type NotificationOverride = "on" | "off" | "inherit";
+
+export type NotificationPreferenceSettings = {
+  version: 2;
+  channels: Record<NotificationChannel, boolean>;
+  categories: Partial<Record<NotificationCategory, Partial<Record<NotificationChannel, NotificationOverride>>>>;
+  events: Record<string, Partial<Record<NotificationChannel, NotificationOverride>>>;
+  quietHours: {
+    enabled: boolean;
+    start: string;
+    end: string;
+    timezone: string;
+    channels: { email: boolean; push: boolean };
+  };
+  pushDetailMode: "private" | "title";
+};
+
+type DbLike = PrismaClient | Prisma.TransactionClient;
+type JsonObject = Record<string, unknown>;
+
+const DEFAULT_QUIET_HOURS = {
+  enabled: false,
+  start: "22:00",
+  end: "08:00",
+  timezone: "Asia/Tehran",
+  channels: { email: true, push: true },
+} as const;
+
+export function defaultNotificationSettings(recipientType: NotificationRecipientType): NotificationPreferenceSettings {
+  return {
+    version: 2,
+    channels: {
+      in_app: true,
+      email: true,
+      push: false,
+      sms: false,
+    },
+    categories: {},
+    events: {},
+    quietHours: { ...DEFAULT_QUIET_HOURS, channels: { ...DEFAULT_QUIET_HOURS.channels } },
+    pushDetailMode: "private",
+  };
+}
+
+function object(value: unknown): JsonObject {
+  return value && typeof value === "object" && !Array.isArray(value) ? value as JsonObject : {};
+}
+
+function override(value: unknown): NotificationOverride | undefined {
+  return value === "on" || value === "off" || value === "inherit" ? value : undefined;
+}
+
+function time(value: unknown, fallback: string) {
+  return typeof value === "string" && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value) ? value : fallback;
+}
+
+export function normalizeNotificationSettings(
+  value: unknown,
+  recipientType: NotificationRecipientType,
+): NotificationPreferenceSettings {
+  const base = defaultNotificationSettings(recipientType);
+  const root = object(value);
+  const rawChannels = object(root.channels);
+  for (const channel of NOTIFICATION_CHANNELS) {
+    if (typeof rawChannels[channel] === "boolean") base.channels[channel] = rawChannels[channel] as boolean;
+  }
+  // SMS is intentionally impossible to enable from personal preferences in this release.
+  base.channels.sms = false;
+
+  const rawCategories = object(root.categories);
+  for (const [category, raw] of Object.entries(rawCategories)) {
+    const perChannel = object(raw);
+    const next: Partial<Record<NotificationChannel, NotificationOverride>> = {};
+    for (const channel of NOTIFICATION_CHANNELS) {
+      const value = override(perChannel[channel]);
+      if (value) next[channel] = value;
+    }
+    base.categories[category as NotificationCategory] = next;
+  }
+
+  const rawEvents = object(root.events);
+  for (const [eventType, raw] of Object.entries(rawEvents)) {
+    const perChannel = object(raw);
+    const next: Partial<Record<NotificationChannel, NotificationOverride>> = {};
+    for (const channel of NOTIFICATION_CHANNELS) {
+      const value = override(perChannel[channel]);
+      if (value) next[channel] = value;
+    }
+    base.events[eventType] = next;
+  }
+
+  const quiet = object(root.quietHours);
+  const quietChannels = object(quiet.channels);
+  base.quietHours = {
+    enabled: typeof quiet.enabled === "boolean" ? quiet.enabled : false,
+    start: time(quiet.start, DEFAULT_QUIET_HOURS.start),
+    end: time(quiet.end, DEFAULT_QUIET_HOURS.end),
+    timezone: typeof quiet.timezone === "string" && quiet.timezone.length <= 80 ? quiet.timezone : DEFAULT_QUIET_HOURS.timezone,
+    channels: {
+      email: typeof quietChannels.email === "boolean" ? quietChannels.email : true,
+      push: typeof quietChannels.push === "boolean" ? quietChannels.push : true,
+    },
+  };
+  base.pushDetailMode = root.pushDetailMode === "title" ? "title" : "private";
+  return base;
+}
+
+export function recipientKey(type: NotificationRecipientType, id: string) {
+  return `${type}:${id}`;
+}
+
+export async function getNotificationPreference(
+  db: DbLike,
+  type: NotificationRecipientType,
+  id: string,
+) {
+  const row = await db.notificationPreference.findUnique({
+    where: { recipientKey: recipientKey(type, id) },
+  });
+  return {
+    row,
+    settings: normalizeNotificationSettings(row?.settings, type),
+  };
+}
+
+export function notificationPreferenceAllows(
+  settings: NotificationPreferenceSettings,
+  recipientType: NotificationRecipientType,
+  eventType: string,
+  channel: NotificationChannel,
+) {
+  if (channel === "sms" || !settings.channels[channel]) return false;
+  const definition = notificationEventDefinition(eventType);
+  const eventOverride = settings.events[eventType]?.[channel];
+  if (eventOverride === "on") return true;
+  if (eventOverride === "off") return false;
+  const categoryOverride = settings.categories[definition.category]?.[channel];
+  if (categoryOverride === "on") return true;
+  if (categoryOverride === "off") return false;
+  return definition.defaultChannels[recipientType][channel];
+}
+
+export async function upsertNotificationPreference(input: {
+  db: DbLike;
+  recipientType: NotificationRecipientType;
+  recipientId: string;
+  patch: Partial<NotificationPreferenceSettings>;
+  expectedEtag?: number;
+}) {
+  const key = recipientKey(input.recipientType, input.recipientId);
+  const current = await input.db.notificationPreference.findUnique({ where: { recipientKey: key } });
+  if (input.expectedEtag !== undefined && current && current.etag !== input.expectedEtag) {
+    const error = new Error("notification_preference_conflict");
+    (error as Error & { code?: string }).code = "PREFERENCE_CONFLICT";
+    throw error;
+  }
+  const currentSettings = normalizeNotificationSettings(current?.settings, input.recipientType);
+  const merged = normalizeNotificationSettings({
+    ...currentSettings,
+    ...input.patch,
+    channels: { ...currentSettings.channels, ...(input.patch.channels ?? {}) },
+    categories: { ...currentSettings.categories, ...(input.patch.categories ?? {}) },
+    events: { ...currentSettings.events, ...(input.patch.events ?? {}) },
+    quietHours: { ...currentSettings.quietHours, ...(input.patch.quietHours ?? {}) },
+  }, input.recipientType);
+
+  const data = {
+    recipientKey: key,
+    recipientType: input.recipientType,
+    userId: input.recipientType === "USER" ? input.recipientId : null,
+    adminId: input.recipientType === "ADMIN" ? input.recipientId : null,
+    version: 2,
+    settings: merged as unknown as Prisma.InputJsonValue,
+    migratedFrom: current?.migratedFrom ?? null,
+  };
+  const row = current
+    ? await input.db.notificationPreference.update({
+        where: { id: current.id },
+        data: { settings: data.settings, version: 2, etag: { increment: 1 } },
+      })
+    : await input.db.notificationPreference.create({ data });
+  return { row, settings: merged };
+}
+
+export async function notificationPolicyAllows(
+  db: DbLike,
+  eventType: string,
+  channel: NotificationChannel,
+) {
+  if (channel === "sms" && process.env.NOTIFICATION_SMS_ENABLED !== "true") return false;
+  const [globalPolicy, eventPolicy] = await Promise.all([
+    db.notificationPolicy.findUnique({ where: { eventType_channel: { eventType: "*", channel } } }),
+    db.notificationPolicy.findUnique({ where: { eventType_channel: { eventType, channel } } }),
+  ]);
+  if (globalPolicy && !globalPolicy.enabled) return false;
+  if (eventPolicy && !eventPolicy.enabled) return false;
+  return true;
+}

@@ -9,6 +9,7 @@ import { runLaunchReminderDelivery } from "@/lib/data/launch-reminder-delivery";
 import { runNewsletterCampaignDelivery } from "@/lib/data/newsletter-delivery";
 import { runWeeklyUserDigest } from "@/lib/data/weekly-user-digest";
 import { runGrowthToolsMaintenance } from "@/lib/revenue/performance-alerts";
+import { drainNotificationDispatch } from "@/lib/notifications/worker";
 import { releaseExpiredWalletReservations } from "@/lib/wallet/service";
 import {
   claimNextBackgroundJob,
@@ -54,6 +55,7 @@ type DailyTaskResult = {
 };
 
 const JOBS = [
+  { type: "maintenance.notification-dispatch", name: "notificationDispatch", priority: 130, budgetMs: 10_000 },
   { type: "maintenance.status-snapshot", name: "statusSnapshot", priority: 120, budgetMs: 10_000 },
   { type: "maintenance.incoming-media-sweep", name: "incomingMediaSweep", priority: 110, budgetMs: 6_000 },
   { type: "maintenance.product-schedules", name: "productSchedules", priority: 105, budgetMs: 8_000 },
@@ -189,6 +191,12 @@ async function executeDailyJob(input: {
 }) {
   const { job, now, deadlineAt, lease, checkpoint } = input;
   switch (job.type as DailyJobType) {
+    case "maintenance.notification-dispatch":
+      return drainNotificationDispatch({
+        maxJobs: boundedEnv("DAILY_CRON_NOTIFICATION_LIMIT", 100, 1, 500),
+        runtimeMs: Math.max(500, Math.min(9_000, deadlineAt - Date.now())),
+        workerId: `notification-daily:${job.id}`,
+      });
     case "maintenance.status-snapshot": {
       const status = await capturePublicSystemStatus();
       const prunedSnapshots = await prunePublicStatusSnapshots(now);
