@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Box, Inbox, Loader2, Rocket, ShieldCheck } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { IdentityAvatar } from "@/components/identity/IdentityAvatar";
+import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 
 type PreviewKind = "products" | "needs" | "campaigns";
 
@@ -99,39 +100,40 @@ export function IdentityImpactPreview({
   }, [workspaceId]);
 
   useEffect(() => {
-    if (!resolvedWorkspaceId) {
-      setLoadingRelated(false);
-      return;
-    }
     let alive = true;
-    setLoadingRelated(true);
-    setRelatedError("");
-    fetch(`/api/me/workspaces/${encodeURIComponent(resolvedWorkspaceId)}/related-content`, {
-      credentials: "include",
-      cache: "no-store",
-    })
-      .then(async (response) => {
+    const cancel = scheduleEffectTask(async () => {
+      if (!alive) return;
+      if (!resolvedWorkspaceId) {
+        setRelated(EMPTY);
+        setRelatedError("");
+        setLoadingRelated(false);
+        return;
+      }
+
+      setLoadingRelated(true);
+      setRelatedError("");
+      try {
+        const response = await fetch(
+          `/api/me/workspaces/${encodeURIComponent(resolvedWorkspaceId)}/related-content`,
+          { credentials: "include", cache: "no-store" },
+        );
         const data = await response.json().catch(() => ({})) as Partial<RelatedPayload> & { message?: string };
         if (!response.ok) throw new Error(data.message || "دریافت محتوای مرتبط ناموفق بود.");
-        return {
+        if (!alive) return;
+        setRelated({
           products: data.products ?? EMPTY.products,
           needs: data.needs ?? EMPTY.needs,
           campaigns: data.campaigns ?? EMPTY.campaigns,
-        };
-      })
-      .then((data: RelatedPayload) => {
-        if (alive) setRelated(data);
-      })
-      .catch((error) => {
-        if (alive) {
-          setRelatedError(error instanceof Error ? error.message : "دریافت محتوای مرتبط ناموفق بود.");
-          setRelated(EMPTY);
-        }
-      })
-      .finally(() => {
+        });
+      } catch (error) {
+        if (!alive) return;
+        setRelatedError(error instanceof Error ? error.message : "دریافت محتوای مرتبط ناموفق بود.");
+        setRelated(EMPTY);
+      } finally {
         if (alive) setLoadingRelated(false);
-      });
-    return () => { alive = false; };
+      }
+    });
+    return () => { alive = false; cancel(); };
   }, [resolvedWorkspaceId]);
 
   const activeMode = useMemo(() => MODES.find((item) => item.key === mode) ?? MODES[0], [mode]);
