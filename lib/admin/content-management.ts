@@ -414,24 +414,38 @@ async function writeContentAudit(
 async function applyDueNeedSchedules() {
   const rows = await prisma.need.findMany({
     where: { status: { in: ADMIN_REVIEW_QUEUE_STATUSES } },
-    select: { id: true, metadata: true, status: true },
+    select: { id: true, slug: true, title: true, authorUserId: true, metadata: true, status: true },
     take: 500,
   });
   const now = Date.now();
-  await Promise.all(rows.map(async (row) => {
+  const changed = await Promise.all(rows.map(async (row) => {
     const meta = asRecord(row.metadata);
     const dueAt = dateOrNull(meta.scheduledApprovalAt);
-    if (!dueAt || dueAt.getTime() > now) return;
-    await prisma.need.update({
-      where: { id: row.id },
-      data: {
-        status: ReviewStatus.approved,
-        publishedAt: dueAt,
-        metadata: { ...meta, scheduledApprovalAt: "", approvedByScheduleAt: new Date().toISOString(), previousScheduledStatus: row.status } as Prisma.InputJsonValue,
-      },
-      select: { id: true },
+    if (!dueAt || dueAt.getTime() > now) return false;
+    return prisma.$transaction(async (tx) => {
+      const updated = await tx.need.updateMany({
+        where: { id: row.id, status: row.status },
+        data: {
+          status: ReviewStatus.approved,
+          publishedAt: dueAt,
+          metadata: { ...meta, scheduledApprovalAt: "", approvedByScheduleAt: new Date().toISOString(), previousScheduledStatus: row.status } as Prisma.InputJsonValue,
+        },
+      });
+      if (!updated.count) return false;
+      await persistContentReviewDecision(tx, {
+        kind: "need",
+        entityId: row.id,
+        entitySlug: row.slug,
+        title: row.title,
+        ownerUserId: row.authorUserId,
+        beforeStatus: row.status,
+        afterStatus: ReviewStatus.approved,
+        targetHref: `/me/needs/${encodeURIComponent(row.slug)}`,
+      });
+      return true;
     });
   }));
+  if (changed.some(Boolean)) await kickNotificationDispatch();
 }
 
 export async function listContentOwners(q = "") {

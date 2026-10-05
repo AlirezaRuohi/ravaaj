@@ -37,6 +37,7 @@ import {
 } from "lucide-react";
 import { adminRoutes, menuGroups, type AdminRouteConfig } from "../_lib/admin-config";
 import { cn } from "./AdminPrimitives";
+import { AdminNotificationBell } from "./AdminNotificationBell";
 
 type IconComponent = ComponentType<{ className?: string }>;
 
@@ -177,7 +178,9 @@ function Topbar({ activeRoute, admin, routes, onMenu }: { activeRoute?: AdminRou
           <AdminQuickSearch routes={routes} />
         </div>
 
-        <Link href="/admin/account" className="admin-user-chip mr-auto flex min-w-0 items-center gap-2 rounded-2xl border border-violet-100 bg-white px-2 py-1.5 shadow-[0_10px_28px_rgba(109,40,217,0.07)] transition hover:border-violet-200 hover:bg-violet-50/40" aria-label="حساب ادمین و تغییر رمز">
+        <AdminNotificationBell />
+
+        <Link href="/admin/account" className="admin-user-chip flex min-w-0 items-center gap-2 rounded-2xl border border-violet-100 bg-white px-2 py-1.5 shadow-[0_10px_28px_rgba(109,40,217,0.07)] transition hover:border-violet-200 hover:bg-violet-50/40" aria-label="حساب ادمین و تغییر رمز">
           <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-violet-700 to-violet-500 text-xs font-black text-white shadow-[0_8px_20px_rgba(109,40,217,0.22)]" aria-hidden="true">{initials}</span>
           <div className="hidden min-w-0 sm:block">
             <p className="max-w-[160px] truncate text-xs font-black text-slate-800">{displayName}</p>

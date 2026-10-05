@@ -33,7 +33,7 @@ export function buildNotificationCopy(
   if (eventType.endsWith(".review.approved")) {
     return {
       title: `${title} تأیید شد`,
-      body: "بررسی تمام شد و محتوا تأیید شده است. وضعیت انتشار و جزئیات بعدی را از صفحه همان محتوا ببین.",
+      body: "بررسی تمام شد. وضعیت انتشار و جزئیات بعدی را در صفحه همان محتوا ببین.",
       ctaLabel: "مشاهده وضعیت",
       targetHref,
       pushTitle: "وضعیت محتوای شما تغییر کرد",
@@ -54,8 +54,8 @@ export function buildNotificationCopy(
     return {
       title: `برای ادامه بررسی ${title} چند اصلاح لازم است`,
       body: publicReason
-        ? `برای ادامه بررسی، این موارد را اصلاح کن: ${publicReason}`
-        : "برای ادامه بررسی چند مورد نیاز به اصلاح دارد. جزئیات را از صفحه همان محتوا ببین.",
+        ? `برای ادامه بررسی این موارد را اصلاح کن: ${publicReason}`
+        : "برای ادامه بررسی چند مورد نیاز به اصلاح دارد. جزئیات را در صفحه همان محتوا ببین.",
       ctaLabel: "بررسی و اصلاح",
       targetHref,
       pushTitle: "برای ادامه بررسی، اصلاح لازم است",
@@ -79,7 +79,7 @@ export function buildNotificationCopy(
     return recipientType === "ADMIN"
       ? {
           title: `${entityLabel} جدید آماده بررسی است: ${title}`,
-          body: "اطلاعات ثبت‌کننده و وضعیت پرونده در پنل مدیریت آماده بررسی است.",
+          body: "یک مورد تازه برای بررسی ثبت شده است. جزئیات و اطلاعات ثبت‌کننده در پنل مدیریت آماده است.",
           ctaLabel: "بررسی در پنل مدیریت",
           targetHref,
           pushTitle: `${entityLabel} جدید آماده بررسی است`,
@@ -107,7 +107,7 @@ export function buildNotificationCopy(
     return { title: "تنظیمات امنیتی حساب تغییر کرد", body: "یک تغییر امنیتی در حساب ثبت شده است. اگر این تغییر را انجام ندادی، امنیت حسابت را بررسی کن.", ctaLabel: "بررسی امنیت حساب", targetHref, pushTitle: "تغییر امنیتی در حساب", pushBody: "برای بررسی جزئیات وارد رواج شو." };
   }
   if (eventType === "admin.user.registered") {
-    return { title: "ثبت‌نام جدید در رواج", body: "یک حساب جدید با موفقیت ثبت شده است. جزئیات مجاز از پنل مدیریت قابل مشاهده است.", ctaLabel: "مشاهده کاربر", targetHref, pushTitle: "ثبت‌نام جدید", pushBody: "یک حساب جدید در رواج ثبت شده است." };
+    return { title: "ثبت‌نام جدید در رواج", body: "یک حساب تازه ساخته شده است. جزئیات مجاز را در پنل مدیریت ببین.", ctaLabel: "مشاهده کاربر", targetHref, pushTitle: "ثبت‌نام جدید", pushBody: "یک حساب تازه در رواج ساخته شده است." };
   }
 
   return {

@@ -53,6 +53,10 @@ function overrideLabel(value: Override) {
   return value === "on" ? "روشن" : value === "off" ? "خاموش" : "پیروی از دسته";
 }
 
+function categoryOverrideLabel(value: Override) {
+  return value === "on" ? "روشن" : value === "off" ? "خاموش" : "پیش‌فرض رواج";
+}
+
 function nextOverride(value: Override): Override {
   return value === "inherit" ? "on" : value === "on" ? "off" : "inherit";
 }
@@ -214,6 +218,43 @@ export function NotificationSettingsV2Panel() {
                 </button>
                 {open ? (
                   <div className="border-t border-slate-100 p-3">
+                    <div className="mb-3 rounded-2xl border border-violet-100 bg-violet-50/50 p-3">
+                      <p className="text-xs font-black text-violet-900">تنظیم خودِ موضوع</p>
+                      <p className="mt-1 text-[11px] font-bold leading-5 text-violet-700">این انتخاب روی همه رویدادهای این موضوع اعمال می‌شود؛ هر رویداد می‌تواند پایین‌تر استثنا داشته باشد.</p>
+                      <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                        {(["in_app", "email", "push"] as const).map((channel) => {
+                          const value = data.settings.categories[category.key]?.[channel] ?? "inherit";
+                          return (
+                            <button
+                              key={channel}
+                              type="button"
+                              disabled={Boolean(busyKey)}
+                              onClick={() => {
+                                const nextValue = nextOverride(value);
+                                void save(
+                                  { categories: { [category.key]: { [channel]: nextValue } } },
+                                  `category:${category.key}:${channel}`,
+                                  (current) => ({
+                                    ...current,
+                                    settings: {
+                                      ...current.settings,
+                                      categories: {
+                                        ...current.settings.categories,
+                                        [category.key]: { ...(current.settings.categories[category.key] ?? {}), [channel]: nextValue },
+                                      },
+                                    },
+                                  }),
+                                );
+                              }}
+                              className="min-h-11 cursor-pointer rounded-xl border border-violet-100 bg-white px-3 py-2 text-right text-[11px] font-bold text-violet-700 transition hover:border-violet-300 focus-visible:outline focus-visible:outline-4 focus-visible:outline-violet-200 disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                              <span className="block text-slate-900">{CHANNEL_LABELS[channel]}</span>
+                              <span className="mt-0.5 block">{categoryOverrideLabel(value)}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
                     <div className="grid gap-3">
                       {category.events.map((event) => (
                         <div key={event.type} className="rounded-2xl bg-slate-50 p-3">

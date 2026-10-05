@@ -1,12 +1,12 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
-import { hasPermission } from "@/lib/auth/admin-rbac";
+import { hasPermission, isSuperAdmin } from "@/lib/auth/admin-rbac";
 import { persistNotificationEvent } from "@/lib/notifications/events";
 import type { NotificationRecipient } from "@/lib/notifications/events";
 
 export type ReviewEntityKind = "product" | "need" | "campaign";
 
-const ADMIN_PERMISSION: Record<string, string> = {
+export const ADMIN_NOTIFICATION_PERMISSIONS: Record<string, string> = {
   "admin.user.registered": "users.view",
   "admin.content.product.submitted": "products.view",
   "admin.content.need.submitted": "needs.view",
@@ -29,6 +29,14 @@ function selectedAdminIds(value: unknown) {
     : [];
 }
 
+export function adminCanReceiveNotification(
+  admin: { role: string; permissions: string[] },
+  eventType: string,
+) {
+  const permission = ADMIN_NOTIFICATION_PERMISSIONS[eventType];
+  return !permission || hasPermission(admin, permission);
+}
+
 export async function resolveSelectedAdminRecipients(
   tx: Prisma.TransactionClient,
   eventType: string,
@@ -37,15 +45,18 @@ export async function resolveSelectedAdminRecipients(
     where: { key: `admin-recipients:${eventType}` },
     select: { settings: true },
   });
-  const ids = selectedAdminIds(policy?.settings);
-  if (!ids.length) return [];
-  const permission = ADMIN_PERMISSION[eventType];
+  const explicitIds = policy ? selectedAdminIds(policy.settings) : null;
+  if (policy && explicitIds?.length === 0) return [];
   const admins = await tx.adminUser.findMany({
-    where: { id: { in: ids }, status: "active" },
+    where: {
+      status: "active",
+      ...(explicitIds ? { id: { in: explicitIds } } : {}),
+    },
     select: { id: true, role: true, permissions: true },
   });
   return admins
-    .filter((admin) => !permission || hasPermission(admin, permission))
+    .filter((admin) => (policy ? true : isSuperAdmin(admin)))
+    .filter((admin) => adminCanReceiveNotification(admin, eventType))
     .map((admin) => ({ type: "ADMIN" as const, id: admin.id }));
 }
 
@@ -115,11 +126,11 @@ export async function persistContentSubmittedEvents(
   });
 }
 
-function reviewEventType(kind: ReviewEntityKind, status: string) {
+export function reviewEventType(kind: ReviewEntityKind, status: string) {
   const prefix = `content.${entityLabel(kind)}`;
   if (status === "approved") return `${prefix}.review.approved`;
   if (status === "published") return `${prefix}.published`;
-  if (status === "needs_changes") return `${prefix}.review.needs_changes`;
+  if (status === "needs_changes" || status === "needs_edit") return `${prefix}.review.needs_changes`;
   if (status === "rejected") return `${prefix}.review.rejected`;
   return null;
 }

@@ -107,6 +107,15 @@ test("deep merge keeps unrelated channel overrides for the same event and catego
   assert.equal(merged.quietHours.channels.push, false);
 });
 
+test("category opt-out disables only that topic/channel", () => {
+  const settings = defaultNotificationSettings("USER");
+  settings.categories.content_review = { email: "off" };
+  assert.equal(notificationPreferenceAllows(settings, "USER", "content.product.review.approved", "email"), false);
+  assert.equal(notificationPreferenceAllows(settings, "USER", "payment.succeeded", "email"), true);
+  settings.events["content.product.review.approved"] = { email: "on" };
+  assert.equal(notificationPreferenceAllows(settings, "USER", "content.product.review.approved", "email"), true);
+});
+
 test("master channel off cannot be bypassed by an event override", () => {
   const settings = defaultNotificationSettings("USER");
   settings.channels.email = false;

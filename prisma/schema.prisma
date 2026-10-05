@@ -877,6 +877,7 @@ model NotificationDelivery {
   ttlAt              DateTime?
   acceptedAt         DateTime?
   deliveredAt        DateTime?
+  readAt             DateTime?
   providerMessageId  String?
   skipReason         String?
   lastError          String?
@@ -892,6 +893,7 @@ model NotificationDelivery {
   @@unique([eventId, recipientKey, channel, destinationKey], map: "notification_delivery_unique")
   @@index([status, nextAttemptAt, channel])
   @@index([recipientKey, createdAt])
+  @@index([adminId, channel, readAt, createdAt])
   @@index([pushSubscriptionId, status])
   @@map("notification_deliveries")
 }

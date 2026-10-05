@@ -300,10 +300,13 @@ export async function runDueProductSchedules(
     const take = Math.min(batchSize, maxScanned - scanned);
     const candidates = await prisma.$queryRaw<Array<{
       id: string;
+      slug: string;
+      title: string;
+      creatorId: string | null;
       metadata: Prisma.JsonValue | null;
       status: ReviewStatus;
     }>>(Prisma.sql`
-      SELECT p."id", p."metadata", p."status"
+      SELECT p."id", p."slug", p."title", p."creatorId", p."metadata", p."status"
       FROM "products" p
       WHERE p."status" IN ('draft', 'pending_review', 'needs_edit', 'paused')
         AND COALESCE(p."metadata"->>'scheduledApprovalAt', '') <> ''
@@ -326,23 +329,37 @@ export async function runDueProductSchedules(
       if (!dueAt || dueAt > now) continue;
 
       const approvedAt = new Date();
-      const updated = await prisma.product.updateMany({
-        where: {
-          id: product.id,
-          status: product.status,
-        },
-        data: {
-          status: ReviewStatus.approved,
-          publishedAt: dueAt,
-          metadata: {
-            ...metadata,
-            scheduledApprovalAt: "",
-            approvedByScheduleAt: approvedAt.toISOString(),
-            previousScheduledStatus: product.status,
-          } as Prisma.InputJsonValue,
-        },
+      const changed = await prisma.$transaction(async (tx) => {
+        const updated = await tx.product.updateMany({
+          where: {
+            id: product.id,
+            status: product.status,
+          },
+          data: {
+            status: ReviewStatus.approved,
+            publishedAt: dueAt,
+            metadata: {
+              ...metadata,
+              scheduledApprovalAt: "",
+              approvedByScheduleAt: approvedAt.toISOString(),
+              previousScheduledStatus: product.status,
+            } as Prisma.InputJsonValue,
+          },
+        });
+        if (!updated.count) return false;
+        await persistContentReviewDecision(tx, {
+          kind: "product",
+          entityId: product.id,
+          entitySlug: product.slug,
+          title: product.title,
+          ownerUserId: product.creatorId,
+          beforeStatus: product.status,
+          afterStatus: ReviewStatus.approved,
+          targetHref: `/me/products/${encodeURIComponent(product.slug)}`,
+        });
+        return true;
       });
-      if (!updated.count) continue;
+      if (!changed) continue;
 
       published += 1;
       await writeProductAudit(
@@ -362,6 +379,8 @@ export async function runDueProductSchedules(
       break;
     }
   }
+
+  if (published > 0) await kickNotificationDispatch();
 
   return {
     scanned,

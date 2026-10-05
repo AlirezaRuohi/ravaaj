@@ -86,6 +86,8 @@ const LEGACY_TYPE_MAP: Record<string, string> = {
   product_status: "content.product.review.approved",
   need_status: "content.need.review.approved",
   campaign_status: "content.campaign.review.approved",
+  campaign_published: "content.campaign.published",
+  campaign_publication_blocked: "content.campaign.review.needs_changes",
   payment: "payment.succeeded",
   payment_success: "payment.succeeded",
   refund: "payment.refunded",
