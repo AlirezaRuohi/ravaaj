@@ -2298,8 +2298,6 @@ export default function RavajProductDetailPage({ product, initialInteraction }: 
     });
   };
 
-  const hasProductMedia = product.gallery.length > 0 || Boolean(product.videoUrl?.trim());
-
   const tabsContent = useMemo(() => {
     if (activeTab === "intro") return <IntroTab product={product} onCreatorChat={goToDiscussions} />;
     if (activeTab === "faq") return hasVisibleFaqItems ? <FaqTab product={product} /> : <IntroTab product={product} onCreatorChat={goToDiscussions} />;
