@@ -595,7 +595,19 @@ function ProductFactsGrid({ product, className }: { product: ProductDetail; clas
   );
 }
 
-function ProductHeroCard({ product, onVoteClick, hasVoted, interaction }: { product: ProductDetail; onVoteClick: () => void; hasVoted: boolean; interaction: ReturnType<typeof useEntityInteraction> }) {
+function ProductHeroCard({
+  product,
+  onVoteClick,
+  hasVoted,
+  interaction,
+  extraDiscussions = 0,
+}: {
+  product: ProductDetail;
+  onVoteClick: () => void;
+  hasVoted: boolean;
+  interaction: ReturnType<typeof useEntityInteraction>;
+  extraDiscussions?: number;
+}) {
   const productIconSrc = product.icon || product.gallery.find((item) => item.src)?.src || "";
 
   return (
@@ -675,6 +687,15 @@ function ProductHeroCard({ product, onVoteClick, hasVoted, interaction }: { prod
 
         <div className="mt-3 lg:mt-3">
           <InteractionButtonsView {...interaction} />
+        </div>
+
+        <div className="mt-4 border-t border-violet-100 pt-4 lg:hidden">
+          <StatsStrip
+            product={product}
+            live={interaction.counts}
+            extraDiscussions={extraDiscussions}
+            embedded
+          />
         </div>
       </div>
     </section>
@@ -1017,7 +1038,17 @@ function parseFaNumber(s: string): number {
   return Math.round(n);
 }
 
-function StatsStrip({ product, live, extraDiscussions = 0 }: { product: ProductDetail; live?: { support: number; follow: number }; extraDiscussions?: number }) {
+function StatsStrip({
+  product,
+  live,
+  extraDiscussions = 0,
+  embedded = false,
+}: {
+  product: ProductDetail;
+  live?: { support: number; follow: number };
+  extraDiscussions?: number;
+  embedded?: boolean;
+}) {
   const baseSupporters = parseFaNumber(product.stats.supporters);
   const baseFollowers = parseFaNumber(product.stats.followers);
   const supporters = typeof live?.support === "number" ? live.support : baseSupporters;
@@ -1029,6 +1060,27 @@ function StatsStrip({ product, live, extraDiscussions = 0 }: { product: ProductD
     { label: "گفت‌وگو", value: discussions.toLocaleString("fa-IR"), icon: MessageCircle },
     { label: "رتبه در رواج", value: !product.stats.rank || product.stats.rank === "—" ? "—" : `#${product.stats.rank}`, icon: Trophy },
   ];
+
+  if (embedded) {
+    return (
+      <section className="grid grid-cols-2 gap-2" dir="rtl" aria-label="آمار محصول">
+        {items.map(({ label, value, icon: Icon }) => (
+          <div
+            key={label}
+            className="flex min-h-[72px] items-center gap-2.5 rounded-2xl border border-violet-100 bg-violet-50/45 px-3 py-2.5 text-right"
+          >
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white text-violet-600 shadow-sm ring-1 ring-violet-100">
+              <Icon className="h-4 w-4" />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-base font-black leading-5 text-slate-950">{value}</span>
+              <span className="mt-1 block text-[10px] font-bold leading-4 text-slate-400">{label}</span>
+            </span>
+          </div>
+        ))}
+      </section>
+    );
+  }
 
   return (
     <section className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4" dir="rtl">
@@ -1153,7 +1205,9 @@ function IntroTab({ product, onCreatorChat }: { product: ProductDetail; onCreato
           </Card>
         ) : null}
 
-        <ShareCard product={product} />
+        <div className="hidden lg:block">
+          <ShareCard product={product} />
+        </div>
       </div>
       <Sidebar product={product} onCreatorChat={onCreatorChat} />
     </div>
@@ -2297,7 +2351,13 @@ export default function RavajProductDetailPage({ product, initialInteraction }: 
             <ProductGallery images={product.gallery} videoUrl={product.videoUrl} />
           </div>
           <aside className={cn("order-1 min-w-0 lg:order-2 lg:[direction:rtl]", hasProductMedia && "lg:h-full")} dir="rtl">
-            <ProductHeroCard product={product} hasVoted={interaction.state.vote} onVoteClick={handleVoteButtonClick} interaction={interaction} />
+            <ProductHeroCard
+              product={product}
+              hasVoted={interaction.state.vote}
+              onVoteClick={handleVoteButtonClick}
+              interaction={interaction}
+              extraDiscussions={extraDiscussions}
+            />
           </aside>
         </div>
 
@@ -2306,7 +2366,7 @@ export default function RavajProductDetailPage({ product, initialInteraction }: 
         </div>
 
         <div id="product-tabs" className="mt-4 flex flex-col gap-4 scroll-mt-4 sm:mt-5 sm:gap-5 sm:scroll-mt-6" dir="rtl">
-          <div className="order-3 lg:order-1">
+          <div className="hidden lg:order-1 lg:block">
             <StatsStrip product={product} live={interaction.counts} extraDiscussions={extraDiscussions} />
           </div>
           <div className="order-4 lg:order-2">
@@ -2318,6 +2378,10 @@ export default function RavajProductDetailPage({ product, initialInteraction }: 
           <div className="order-2 lg:order-4">
             {tabsContent}
           </div>
+        </div>
+
+        <div className="mt-4 lg:hidden" dir="rtl">
+          <ShareCard product={product} />
         </div>
       </div>
     </main>
