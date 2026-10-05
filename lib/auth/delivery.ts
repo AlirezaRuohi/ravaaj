@@ -102,7 +102,7 @@ function buildEmailOtpContent(input: {
       ? "کد دومرحله‌ای مدیریت رواج"
     : isAccountEmail
       ? "کد تأیید ایمیل شما در رواج"
-      : "کد ورود شما به رواج";
+      : "کد ورود به رواج";
   const eyebrow = isAdminReset
     ? "بازیابی رمز پنل مدیریت"
     : isUserPasswordReset
@@ -111,7 +111,7 @@ function buildEmailOtpContent(input: {
       ? "امنیت پنل مدیریت"
     : isAccountEmail
       ? "تأیید ایمیل حساب"
-      : "ورود امن";
+      : "ورود به حساب";
   const title = isAdminReset
     ? "کد بازیابی رمز ادمین"
     : isUserPasswordReset
@@ -120,7 +120,7 @@ function buildEmailOtpContent(input: {
       ? "کد ورود مدیریت"
     : isAccountEmail
       ? "ایمیل خود را تأیید کنید"
-      : "ورود به رواج";
+      : "کد ورودت آماده است";
   const description = isAdminReset
     ? "برای تنظیم رمز جدید پنل مدیریت، کد زیر را وارد کنید."
     : isUserPasswordReset
@@ -129,7 +129,7 @@ function buildEmailOtpContent(input: {
       ? "برای ادامه ورود دومرحله‌ای، کد زیر را وارد کنید."
     : isAccountEmail
       ? "این کد را در تنظیمات حساب وارد کنید تا ایمیل به حساب شما متصل شود."
-      : "این کد را در صفحه ورود وارد کنید.";
+      : "برای ادامه ورود به رواج، این کد را در صفحه ورود وارد کن.";
   const action = isAdminReset
     ? "این کد فقط برای بازیابی رمز پنل مدیریت معتبر است."
     : isUserPasswordReset
@@ -138,10 +138,13 @@ function buildEmailOtpContent(input: {
       ? "این کد فقط برای ورود به پنل مدیریت معتبر است."
     : isAccountEmail
       ? "تا پیش از تأیید، این ایمیل به حساب شما متصل نمی‌شود."
-      : "این کد فقط برای ورود به حساب شما معتبر است.";
+      : "این کد فقط برای همین درخواست ورود قابل استفاده است.";
+  const securityNote = isAdmin
+    ? "اگر این درخواست را شما ثبت نکرده‌اید، ایمیل را نادیده بگیرید و کد را در اختیار کسی قرار ندهید."
+    : "اگر خودت این درخواست را ثبت نکردی، لازم نیست کاری انجام بدهی؛ این ایمیل را نادیده بگیر و کد را با کسی به اشتراک نگذار.";
   const brandUrl = "https://rawag.ir";
 
-  const text = `${title}\n\nکد تأیید: ${input.code}\nاعتبار کد: ${input.validFor}\n\n${description}\n${action}\n\nاگر این درخواست را شما ثبت نکرده‌اید، ایمیل را نادیده بگیرید و کد را در اختیار کسی قرار ندهید.\n\nrawag.ir`;
+  const text = `${title}\n\nکد تأیید: ${input.code}\nاعتبار کد: ${input.validFor}\n\n${description}\n${action}\n\n${securityNote}\n\nrawag.ir`;
 
   // Email clients such as Gmail do not reliably load external web fonts or SVG
   // images inside message bodies. The template deliberately uses dependable
@@ -207,7 +210,7 @@ function buildEmailOtpContent(input: {
                 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-top:22px;border-top:1px solid #eee9f2;">
                   <tr>
                     <td style="padding-top:17px;color:#91899a;font-size:11px;line-height:2;text-align:right;font-weight:400;">
-                      اگر این درخواست را شما ثبت نکرده‌اید، ایمیل را نادیده بگیرید و کد را با کسی به اشتراک نگذارید.
+                      ${securityNote}
                     </td>
                   </tr>
                 </table>
@@ -286,8 +289,13 @@ async function sendEmailOtp(
   }
 }
 
-export async function deliverOtp(channel: AuthChannel, identifier: string, code: string) {
-  if (channel === "email") return sendEmailOtp(identifier, code);
+export async function deliverOtp(
+  channel: AuthChannel,
+  identifier: string,
+  code: string,
+  expiresInSeconds?: number,
+) {
+  if (channel === "email") return sendEmailOtp(identifier, code, { expiresInSeconds });
   return sendSmsOtp(identifier, code);
 }
 

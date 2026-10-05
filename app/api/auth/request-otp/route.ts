@@ -179,7 +179,7 @@ export async function POST(request: Request) {
       destination: result.identifier,
       challengeIdentifier: result.identifier,
       exposeDevelopmentCode: exposeDevCode,
-      deliver: (code) => deliverOtp(result.channel, result.identifier, code),
+      deliver: (code, expiresIn) => deliverOtp(result.channel, result.identifier, code, expiresIn),
     });
 
     if (!issued.ok) {
