@@ -117,7 +117,7 @@ export default function RavajFooter({
       <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-l from-transparent via-violet-200 to-transparent" />
       <div className="pointer-events-none absolute -right-32 top-10 h-72 w-72 rounded-full bg-violet-200/25 blur-3xl" />
 
-      <div className="relative mx-auto w-full max-w-[1900px]">
+      <div className="relative mx-auto w-full max-w-[1500px]">
         {showCta ? <FooterCta /> : null}
         {showHamrahiCta ? <FooterHamrahiCta hasTopGap={showCta} /> : null}
         {showNeedsCta ? (
