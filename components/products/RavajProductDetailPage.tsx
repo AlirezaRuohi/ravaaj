@@ -356,10 +356,7 @@ function ProductGallery({ images, videoUrl }: { images: ProductImage[]; videoUrl
 
   return (
     <section
-      className={cn(
-        "flex min-w-0 select-none flex-col rounded-[1.5rem] border border-purple-100 bg-white p-2.5 shadow-[0_14px_38px_rgba(88,28,135,0.07)] sm:rounded-[2rem] sm:p-3 sm:shadow-[0_18px_55px_rgba(88,28,135,0.08)]",
-        hasVideo || hasImages ? "h-full" : "h-auto",
-      )}
+      className="flex min-w-0 select-none flex-col rounded-[1.5rem] border border-purple-100 bg-white p-2.5 shadow-[0_14px_38px_rgba(88,28,135,0.07)] sm:rounded-[2rem] sm:p-3 sm:shadow-[0_18px_55px_rgba(88,28,135,0.08)] lg:h-full"
       dir="rtl"
     >
       {hasVideo && hasImages ? (
@@ -398,7 +395,7 @@ function ProductGallery({ images, videoUrl }: { images: ProductImage[]; videoUrl
           "relative w-full flex-none overflow-hidden rounded-[1.25rem] bg-gradient-to-br from-[#170a3a] via-[#35117b] to-[#7c3aed] sm:rounded-[1.55rem]",
           hasVideo || hasImages
             ? "aspect-[16/9] min-h-[220px] sm:min-h-[330px] md:min-h-[400px] lg:aspect-auto lg:min-h-[430px] lg:flex-1 xl:min-h-[480px]"
-            : "h-[170px] min-h-0 sm:h-[190px] md:h-[210px] lg:h-[220px]",
+            : "h-[170px] min-h-0 sm:h-[190px] md:h-[210px] lg:h-auto lg:flex-1",
           totalImages > 1 && "cursor-grab touch-pan-y active:cursor-grabbing",
           isDragging && "cursor-grabbing",
         )}
@@ -2326,15 +2323,12 @@ export default function RavajProductDetailPage({ product, initialInteraction }: 
         />
 
         <div
-          className={cn(
-            "grid items-start gap-4 lg:grid-cols-[minmax(0,1.38fr)_430px] lg:gap-5 lg:[direction:ltr]",
-            hasProductMedia ? "lg:items-stretch" : "lg:items-start",
-          )}
+          className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.38fr)_430px] lg:items-stretch lg:gap-5 lg:[direction:ltr]"
         >
-          <div className={cn("order-2 min-w-0 lg:order-1 lg:[direction:rtl]", hasProductMedia && "lg:h-full")} dir="rtl">
+          <div className="order-2 min-w-0 lg:order-1 lg:h-full lg:[direction:rtl]" dir="rtl">
             <ProductGallery images={product.gallery} videoUrl={product.videoUrl} />
           </div>
-          <aside className={cn("order-1 min-w-0 lg:order-2 lg:[direction:rtl]", hasProductMedia && "lg:h-full")} dir="rtl">
+          <aside className="order-1 min-w-0 lg:order-2 lg:h-full lg:[direction:rtl]" dir="rtl">
             <ProductHeroCard
               product={product}
               hasVoted={interaction.state.vote}
