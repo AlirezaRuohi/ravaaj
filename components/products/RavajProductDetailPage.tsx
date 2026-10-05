@@ -615,58 +615,60 @@ function ProductHeroCard({ product, onVoteClick, hasVoted, interaction }: { prod
         <p className="mt-3 text-[13px] font-semibold leading-7 text-slate-500 sm:mt-4 sm:text-[14px] sm:leading-8 xl:text-[15px]">{product.shortDescription}</p>
       ) : null}
 
-      <div className="mt-5 grid grid-cols-1 gap-2 text-sm font-bold text-slate-600 sm:mt-6 sm:grid-cols-2 sm:gap-3">
-        <InfoPill label="سازنده" value={product.creator.name} />
-        <InfoPill label="معرفی شده" value={product.introducedAt} />
-        <InfoPill label="آخرین آپدیت" value={product.lastUpdate} />
-        <InfoPill label="دسته‌بندی" value={product.category} />
-      </div>
+      <div className="mt-auto pt-5 sm:pt-6">
+        <div className="grid grid-cols-1 gap-2 text-sm font-bold text-slate-600 sm:grid-cols-2 sm:gap-3">
+          <InfoPill label="سازنده" value={product.creator.name} />
+          <InfoPill label="معرفی شده" value={product.introducedAt} />
+          <InfoPill label="آخرین آپدیت" value={product.lastUpdate} />
+          <InfoPill label="دسته‌بندی" value={product.category} />
+        </div>
 
-      <div className="mt-3 grid grid-cols-1 gap-3 sm:mt-4 sm:grid-cols-2 lg:mt-4">
-        <a
-          href={getPrimaryCtaUrl(product)}
-          target="_blank"
-          rel="noreferrer"
-          onClick={() => recordProductBrowserEvent(product, "click_outbound_product", product.demoUrl ? "demo" : "primary")}
-          className="group relative inline-flex h-14 cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-l from-violet-700 to-violet-500 px-5 text-sm font-black text-white no-underline shadow-[0_8px_20px_rgba(109,40,217,0.16)] transition-all duration-300 ease-out hover:-translate-y-1 hover:scale-[1.02] hover:shadow-[0_12px_26px_rgba(109,40,217,0.20)] active:translate-y-0 active:scale-[0.98] focus:outline-none focus:ring-4 focus:ring-violet-200"
-        >
-          <span className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/25 to-transparent transition-transform duration-700 ease-out group-hover:translate-x-full" />
-          <ExternalLink className="relative z-10 h-4 w-4 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:rotate-12" />
-          <span className="relative z-10">{getPrimaryCta(product)}</span>
-        </a>
-        <button
-          type="button"
-          onClick={onVoteClick}
-          aria-pressed={hasVoted}
-          className={cn(
-            "group relative inline-flex h-14 min-w-0 cursor-pointer items-center justify-center gap-2.5 overflow-hidden rounded-2xl border px-4 text-sm font-black whitespace-nowrap transition-all duration-300 ease-out active:translate-y-0 active:scale-[0.98] focus:outline-none focus:ring-4 sm:px-5",
-            hasVoted
-              ? "border-violet-300 bg-violet-100 text-violet-700 shadow-[0_8px_20px_rgba(109,40,217,0.10)] hover:-translate-y-0.5 hover:bg-violet-200 hover:shadow-[0_12px_26px_rgba(109,40,217,0.14)] focus:ring-violet-100"
-              : "border-violet-200 bg-white text-violet-700 shadow-[0_8px_20px_rgba(109,40,217,0.10)] hover:-translate-y-1 hover:scale-[1.015] hover:border-violet-300 hover:bg-violet-50 hover:text-violet-800 hover:shadow-[0_14px_30px_rgba(109,40,217,0.18)] focus:ring-violet-100",
-          )}
-        >
-          {!hasVoted && (
-            <>
-              <span className="pointer-events-none absolute -right-8 top-1/2 h-20 w-20 -translate-y-1/2 rounded-full bg-violet-100/70 blur-2xl transition-transform duration-500 group-hover:scale-125" />
-              <span className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-violet-100/80 to-transparent transition-transform duration-700 ease-out group-hover:translate-x-full" />
-            </>
-          )}
-          <span
+        <div className="mt-3 grid grid-cols-1 gap-3 sm:mt-4 sm:grid-cols-2 lg:mt-4">
+          <a
+            href={getPrimaryCtaUrl(product)}
+            target="_blank"
+            rel="noreferrer"
+            onClick={() => recordProductBrowserEvent(product, "click_outbound_product", product.demoUrl ? "demo" : "primary")}
+            className="group relative inline-flex h-14 cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-l from-violet-700 to-violet-500 px-5 text-sm font-black text-white no-underline shadow-[0_8px_20px_rgba(109,40,217,0.16)] transition-all duration-300 ease-out hover:-translate-y-1 hover:scale-[1.02] hover:shadow-[0_12px_26px_rgba(109,40,217,0.20)] active:translate-y-0 active:scale-[0.98] focus:outline-none focus:ring-4 focus:ring-violet-200"
+          >
+            <span className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/25 to-transparent transition-transform duration-700 ease-out group-hover:translate-x-full" />
+            <ExternalLink className="relative z-10 h-4 w-4 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:rotate-12" />
+            <span className="relative z-10">{getPrimaryCta(product)}</span>
+          </a>
+          <button
+            type="button"
+            onClick={onVoteClick}
+            aria-pressed={hasVoted}
             className={cn(
-              "relative z-10 grid h-8 w-8 shrink-0 place-items-center rounded-xl transition-all duration-300",
+              "group relative inline-flex h-14 min-w-0 cursor-pointer items-center justify-center gap-2.5 overflow-hidden rounded-2xl border px-4 text-sm font-black whitespace-nowrap transition-all duration-300 ease-out active:translate-y-0 active:scale-[0.98] focus:outline-none focus:ring-4 sm:px-5",
               hasVoted
-                ? "bg-white text-violet-600 shadow-sm ring-1 ring-violet-200 group-hover:scale-105"
-                : "bg-violet-600 text-white shadow-[0_8px_18px_rgba(109,40,217,0.18)] group-hover:-translate-y-0.5 group-hover:rotate-6 group-hover:scale-105",
+                ? "border-violet-300 bg-violet-100 text-violet-700 shadow-[0_8px_20px_rgba(109,40,217,0.10)] hover:-translate-y-0.5 hover:bg-violet-200 hover:shadow-[0_12px_26px_rgba(109,40,217,0.14)] focus:ring-violet-100"
+                : "border-violet-200 bg-white text-violet-700 shadow-[0_8px_20px_rgba(109,40,217,0.10)] hover:-translate-y-1 hover:scale-[1.015] hover:border-violet-300 hover:bg-violet-50 hover:text-violet-800 hover:shadow-[0_14px_30px_rgba(109,40,217,0.18)] focus:ring-violet-100",
             )}
           >
-            {hasVoted ? <CheckCircle2 className="h-4 w-4" /> : <ThumbsUp className="h-4 w-4" />}
-          </span>
-          <span className="relative z-10 min-w-0 truncate whitespace-nowrap">{hasVoted ? "رأی شما ثبت شد" : "رای دادن"}</span>
-        </button>
-      </div>
+            {!hasVoted && (
+              <>
+                <span className="pointer-events-none absolute -right-8 top-1/2 h-20 w-20 -translate-y-1/2 rounded-full bg-violet-100/70 blur-2xl transition-transform duration-500 group-hover:scale-125" />
+                <span className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-violet-100/80 to-transparent transition-transform duration-700 ease-out group-hover:translate-x-full" />
+              </>
+            )}
+            <span
+              className={cn(
+                "relative z-10 grid h-8 w-8 shrink-0 place-items-center rounded-xl transition-all duration-300",
+                hasVoted
+                  ? "bg-white text-violet-600 shadow-sm ring-1 ring-violet-200 group-hover:scale-105"
+                  : "bg-violet-600 text-white shadow-[0_8px_18px_rgba(109,40,217,0.18)] group-hover:-translate-y-0.5 group-hover:rotate-6 group-hover:scale-105",
+              )}
+            >
+              {hasVoted ? <CheckCircle2 className="h-4 w-4" /> : <ThumbsUp className="h-4 w-4" />}
+            </span>
+            <span className="relative z-10 min-w-0 truncate whitespace-nowrap">{hasVoted ? "رأی شما ثبت شد" : "رای دادن"}</span>
+          </button>
+        </div>
 
-      <div className="mt-3 lg:mt-3">
-        <InteractionButtonsView {...interaction} />
+        <div className="mt-3 lg:mt-3">
+          <InteractionButtonsView {...interaction} />
+        </div>
       </div>
     </section>
   );
