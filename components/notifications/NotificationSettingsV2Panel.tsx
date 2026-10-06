@@ -314,9 +314,7 @@ export function NotificationSettingsV2Panel({ scope = "user" }: { scope?: "user"
   const [loading, setLoading] = useState(true);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
-  const [activeTab, setActiveTab] = useState<NotificationSettingsTab>(() =>
-    normalizeNotificationSettingsTabParams(new URLSearchParams(searchParams.toString())).tab
-  );
+  const activeTab = normalizeNotificationSettingsTabParams(new URLSearchParams(searchParamString)).tab;
   const [expandedCategory, setExpandedCategory] = useState<string | null>(null);
   const [detailsCategory, setDetailsCategory] = useState<string | null>(null);
   const [eventSearch, setEventSearch] = useState("");
@@ -381,11 +379,11 @@ export function NotificationSettingsV2Panel({ scope = "user" }: { scope?: "user"
   useEffect(() => {
     const params = new URLSearchParams(searchParamString);
     const normalized = normalizeNotificationSettingsTabParams(params);
-    setActiveTab(normalized.tab);
-    if (normalized.invalid) {
+    if (!normalized.invalid) return;
+    return scheduleEffectTask(() => {
       const query = normalized.params.toString();
       router.replace(query ? "?" + query : "?", { scroll: false });
-    }
+    });
   }, [router, searchParamString]);
 
   useEffect(() => {
@@ -395,7 +393,6 @@ export function NotificationSettingsV2Panel({ scope = "user" }: { scope?: "user"
   }, [activeTab]);
 
   function selectTab(tab: NotificationSettingsTab, pushHistory = true) {
-    setActiveTab(tab);
     if (tab !== "topics") {
       setExpandedCategory(null);
       setDetailsCategory(null);
