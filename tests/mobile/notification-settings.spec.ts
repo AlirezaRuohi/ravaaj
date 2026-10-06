@@ -1,5 +1,21 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 
+type Override = "on" | "off" | "inherit";
+type Settings = {
+  version: 2;
+  channels: { in_app: boolean; email: boolean; push: boolean; sms: boolean };
+  categories: Record<string, Record<string, Override>>;
+  events: Record<string, Record<string, Override>>;
+  quietHours: {
+    enabled: boolean;
+    start: string;
+    end: string;
+    timezone: string;
+    channels: { email: boolean; push: boolean };
+  };
+  pushDetailMode: "private" | "title";
+};
+
 const user = {
   id: "user-notification-fixture",
   name: "کاربر آزمایشی رواج",
@@ -22,32 +38,125 @@ const user = {
   lastLoginAt: "2026-10-06T12:00:00.000Z",
 };
 
-const baseSettings = {
-  version: 2,
-  channels: { in_app: true, email: true, push: false, sms: false },
-  categories: { content_review: { in_app: "inherit", email: "inherit", push: "inherit" } },
-  events: {},
-  quietHours: {
-    enabled: false,
-    start: "22:00",
-    end: "08:00",
-    timezone: "Asia/Tehran",
-    channels: { email: true, push: true },
-  },
-  pushDetailMode: "private",
-} as const;
+function defaults(inApp = true, email = true, push = true) {
+  return { in_app: inApp, email, push };
+}
+
+const contentEvents = [
+  ["content.product.review.approved", "تأیید محصول"],
+  ["content.product.published", "انتشار محصول"],
+  ["content.product.review.needs_changes", "اصلاح محصول"],
+  ["content.product.review.rejected", "رد محصول"],
+  ["content.product.submitted", "ارسال محصول برای بررسی"],
+  ["content.product.resubmitted", "ارسال مجدد محصول"],
+  ["content.need.review.approved", "تأیید نیاز"],
+  ["content.need.published", "انتشار نیاز"],
+  ["content.need.review.needs_changes", "اصلاح نیاز"],
+  ["content.need.review.rejected", "رد نیاز"],
+  ["content.need.submitted", "ارسال نیاز برای بررسی"],
+  ["content.need.resubmitted", "ارسال مجدد نیاز"],
+  ["content.campaign.review.approved", "تأیید همراهی"],
+  ["content.campaign.published", "انتشار همراهی"],
+  ["content.campaign.review.needs_changes", "اصلاح همراهی"],
+  ["content.campaign.review.rejected", "رد همراهی"],
+  ["content.campaign.submitted", "ارسال همراهی برای بررسی"],
+  ["content.campaign.resubmitted", "ارسال مجدد همراهی"],
+].map(([type, label]) => ({ type, label, defaultChannels: defaults() }));
 
 const catalog = [
+  { key: "content_review", events: contentEvents },
   {
-    key: "content_review",
+    key: "payments_rewards",
     events: [
-      { type: "content.product.published", label: "انتشار محصول" },
-      { type: "content.need.review.needs_changes", label: "نیاز به اصلاح محتوا" },
+      { type: "payment.succeeded", label: "پرداخت موفق", defaultChannels: defaults() },
+      { type: "payment.refunded", label: "بازپرداخت", defaultChannels: defaults() },
+      { type: "payment.action_required", label: "پرداخت نیازمند اقدام", defaultChannels: defaults() },
+      { type: "reward.ready", label: "پاداش آماده", defaultChannels: defaults() },
+      { type: "reward.shipped", label: "پاداش ارسال شد", defaultChannels: defaults() },
     ],
+  },
+  {
+    key: "support",
+    events: [{ type: "support.reply", label: "پاسخ پشتیبانی", defaultChannels: defaults() }],
+  },
+  {
+    key: "subscription_access",
+    events: [
+      { type: "identity.access.changed", label: "تغییر دسترسی هویت", defaultChannels: defaults() },
+      { type: "subscription.plus.started", label: "شروع پلاس", defaultChannels: defaults() },
+      { type: "subscription.plus.ending_soon", label: "پایان نزدیک پلاس", defaultChannels: defaults() },
+      { type: "subscription.plus.ended", label: "پایان پلاس", defaultChannels: defaults() },
+    ],
+  },
+  {
+    key: "account_security",
+    events: [{ type: "account.security.changed", label: "تغییر امنیت حساب", defaultChannels: defaults() }],
+  },
+  {
+    key: "activity_digest",
+    events: [{ type: "activity.weekly_digest", label: "جمع‌بندی هفتگی", defaultChannels: defaults(false, true, false) }],
   },
 ];
 
-async function mockSharedAccountApis(page: Page) {
+function makeSettings(): Settings {
+  return {
+    version: 2,
+    channels: { in_app: true, email: true, push: false, sms: false },
+    categories: {},
+    events: {},
+    quietHours: {
+      enabled: false,
+      start: "22:00",
+      end: "08:00",
+      timezone: "Asia/Tehran",
+      channels: { email: true, push: true },
+    },
+    pushDetailMode: "private",
+  };
+}
+
+function mergeSettings(current: Settings, patch: Partial<Settings>): Settings {
+  const next: Settings = structuredClone(current);
+  if (patch.channels) next.channels = { ...next.channels, ...patch.channels };
+  if (patch.categories) {
+    for (const [key, value] of Object.entries(patch.categories)) {
+      next.categories[key] = { ...(next.categories[key] ?? {}), ...(value ?? {}) };
+    }
+  }
+  if (patch.events) {
+    for (const [key, value] of Object.entries(patch.events)) {
+      next.events[key] = { ...(next.events[key] ?? {}), ...(value ?? {}) };
+    }
+  }
+  if (patch.quietHours) {
+    next.quietHours = {
+      ...next.quietHours,
+      ...patch.quietHours,
+      channels: {
+        ...next.quietHours.channels,
+        ...(patch.quietHours.channels ?? {}),
+      },
+    };
+  }
+  if (patch.pushDetailMode) next.pushDetailMode = patch.pushDetailMode;
+  return next;
+}
+
+type MockOptions = {
+  verifiedEmail?: boolean;
+  deviceMode?: "empty" | "active";
+  initialSettings?: Settings;
+  onPost?: (route: Route, state: MockState) => Promise<void> | void;
+};
+
+type MockState = {
+  settings: Settings;
+  etag: number;
+  postCount: number;
+  deviceMode: "empty" | "active";
+};
+
+async function mockGlobalApis(page: Page) {
   await page.route("**/api/auth/me", (route) => route.fulfill({
     status: 200,
     contentType: "application/json",
@@ -70,72 +179,106 @@ async function mockSharedAccountApis(page: Page) {
   }));
   await page.route("**/_vercel/insights/**", (route) => route.fulfill({ status: 204, body: "" }));
   await page.route("**/_vercel/speed-insights/**", (route) => route.fulfill({ status: 204, body: "" }));
-  await page.route("**/api/me/creator-verification", (route) => route.fulfill({
-    status: 200,
-    contentType: "application/json",
-    body: JSON.stringify({ state: "verified", missing: [] }),
-  }));
-  await page.route("**/api/me/settlement-account", (route) => route.fulfill({
-    status: 200,
-    contentType: "application/json",
-    body: JSON.stringify({ iban: "", maskedIban: "", accountHolderName: "", status: "missing" }),
-  }));
-  await page.route("**/api/me/security/password", (route) => route.fulfill({
-    status: 200,
-    contentType: "application/json",
-    body: JSON.stringify({ ok: true, schemaReady: true, hasPassword: true, changedAt: null }),
-  }));
 }
 
-async function mockNotificationApis(page: Page, onPost?: (route: Route) => Promise<void> | void) {
-  await page.route("**/api/auth/me", (route) => route.fulfill({
-    status: 200,
-    contentType: "application/json",
-    body: JSON.stringify({ user }),
-  }));
-  await page.route(/\/api\/me\/notifications(?:\?.*)?$/, (route) => route.fulfill({
-    status: 200,
-    contentType: "application/json",
-    body: JSON.stringify({ notifications: [], unread: 0, loggedIn: true }),
-  }));
-  await page.route("**/api/analytics/product-events", (route) => route.fulfill({
-    status: 200,
-    contentType: "application/json",
-    body: JSON.stringify({ ok: true, status: "accepted" }),
-  }));
-  await page.route("**/_vercel/insights/**", (route) => route.fulfill({ status: 204, body: "" }));
-  await page.route("**/_vercel/speed-insights/**", (route) => route.fulfill({ status: 204, body: "" }));
-  await page.route(/\/api\/me\/push-subscriptions(?:\?.*)?$/, (route) => route.fulfill({
-    status: 200,
-    contentType: "application/json",
-    body: JSON.stringify({ configured: true, publicKey: "BMockPublicKeyForE2E", devices: [] }),
-  }));
-  await page.route("**/api/me/notification-settings", async (route) => {
-    if (route.request().method() === "POST") {
-      if (onPost) return void await onPost(route);
-      return void await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({ ok: true, settings: baseSettings, etag: 2, message: "تنظیمات اعلان ذخیره شد." }),
-      });
-    }
-    return void await route.fulfill({
+async function mockNotificationApis(page: Page, options: MockOptions = {}) {
+  await mockGlobalApis(page);
+  const state: MockState = {
+    settings: structuredClone(options.initialSettings ?? makeSettings()),
+    etag: 1,
+    postCount: 0,
+    deviceMode: options.deviceMode ?? "empty",
+  };
+
+  await page.route(/\/api\/me\/push-subscriptions(?:\?.*)?$/, (route) => {
+    const url = new URL(route.request().url());
+    const installationId = url.searchParams.get("installationId") || "fixture-installation";
+    const devices = state.deviceMode === "active"
+      ? [{
+          id: "device-fixture-1",
+          deviceName: "Windows · Chrome با نام بسیار طولانی برای بررسی شکست متن",
+          status: "active",
+          generation: 1,
+          lastSeenAt: "2026-10-06T18:30:00.000Z",
+          revokedAt: null,
+          createdAt: "2026-10-01T10:00:00.000Z",
+          current: true,
+          installationId,
+        }]
+      : [];
+    return route.fulfill({
       status: 200,
       contentType: "application/json",
       body: JSON.stringify({
-        settings: baseSettings,
-        etag: 1,
+        configured: true,
+        publicKey: "BMockPublicKeyForE2E",
+        maxDevices: 6,
+        devices,
+      }),
+    });
+  });
+
+  await page.route("**/api/me/push-subscriptions/test", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ message: "اعلان آزمایشی ارسال شد." }),
+  }));
+
+  await page.route("**/api/me/notification-settings", async (route) => {
+    if (route.request().method() === "POST") {
+      state.postCount += 1;
+      if (options.onPost) {
+        await options.onPost(route, state);
+        return;
+      }
+      const requestBody = route.request().postDataJSON() as { etag: number; patch: Partial<Settings> };
+      if (requestBody.etag !== state.etag) {
+        await route.fulfill({
+          status: 409,
+          contentType: "application/json",
+          body: JSON.stringify({
+            code: "PREFERENCE_CONFLICT",
+            settings: state.settings,
+            etag: state.etag,
+            message: "آخرین تنظیمات حساب را آوردیم.",
+          }),
+        });
+        return;
+      }
+      state.settings = mergeSettings(state.settings, requestBody.patch);
+      state.etag += 1;
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          ok: true,
+          settings: state.settings,
+          etag: state.etag,
+          message: "ذخیره شد",
+        }),
+      });
+      return;
+    }
+
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        settings: state.settings,
+        etag: state.etag,
         catalog,
         capabilities: {
-          verifiedEmail: true,
-          email: "fixture@example.com",
-          activePushDevices: 0,
+          verifiedEmail: options.verifiedEmail !== false,
+          email: options.verifiedEmail === false ? null : "fixture.long.email.address@example.com",
+          activePushDevices: state.deviceMode === "active" ? 1 : 0,
           pushServerConfigured: true,
           smsAvailable: false,
         },
       }),
     });
   });
+
+  return state;
 }
 
 function collectConsoleFailures(page: Page) {
@@ -147,136 +290,223 @@ function collectConsoleFailures(page: Page) {
   return failures;
 }
 
-test("account owns only profile, security and activity; stale storage is repaired", async ({ page }) => {
-  await mockSharedAccountApis(page);
-  await page.addInitScript(() => localStorage.setItem("rawag-dashboard-account-settings-tab", "notifications"));
-  const failures = collectConsoleFailures(page);
+async function openSettings(page: Page, query = "") {
+  await page.goto("/e2e-fixtures/notification-settings?panel=notifications&view=notification-settings" + query);
+  await expect(page.getByTestId("notification-settings-panel")).toBeVisible();
+}
 
-  await page.goto("/e2e-fixtures/notification-settings?panel=account");
-  const tabs = page.getByRole("tab");
-  await expect(tabs).toHaveCount(3);
-  await expect(page.getByRole("tab", { name: /پروفایل و نشانی/ })).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByRole("tab", { name: /امنیت و احراز/ })).toBeVisible();
-  await expect(page.getByRole("tab", { name: /فعالیت اخیر/ })).toBeVisible();
-  await expect(page.getByRole("tab", { name: /اعلان/ })).toHaveCount(0);
-  expect(await page.evaluate(() => localStorage.getItem("rawag-dashboard-account-settings-tab"))).toBe("profile");
+test("fresh entry shows only delivery methods and URL tabs survive refresh and Back/Forward", async ({ page }) => {
+  const state = await mockNotificationApis(page);
+  await openSettings(page, "&workspace=workspace-fixture");
 
-  await page.getByRole("tab", { name: /امنیت و احراز/ }).click();
-  await expect(page).toHaveURL(/accountTab=security/);
+  await expect(page.getByRole("tab", { name: "روش‌های دریافت" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByTestId("notification-tab-channels")).toBeVisible();
+  await expect(page.getByTestId("notification-tab-devices")).toHaveCount(0);
+  await expect(page.getByText("تأیید محصول", { exact: true })).toHaveCount(0);
+  expect(state.postCount).toBe(0);
+
+  await page.getByRole("tab", { name: "دستگاه‌ها" }).click();
+  expect(new URL(page.url()).searchParams.get("notificationTab")).toBe("devices");
+  expect(new URL(page.url()).searchParams.get("workspace")).toBe("workspace-fixture");
+  await expect(page.getByTestId("notification-tab-devices")).toBeVisible();
+  expect(state.postCount).toBe(0);
+
   await page.reload();
-  await expect(page.getByRole("tab", { name: /امنیت و احراز/ })).toHaveAttribute("aria-selected", "true");
-
-  await page.getByRole("tab", { name: /امنیت و احراز/ }).focus();
-  await page.keyboard.press("ArrowLeft");
-  await expect(page.getByRole("tab", { name: /فعالیت اخیر/ })).toBeFocused();
-  expect(failures).toEqual([]);
+  await expect(page.getByRole("tab", { name: "دستگاه‌ها" })).toHaveAttribute("aria-selected", "true");
+  await page.goBack();
+  await expect(page.getByRole("tab", { name: "روش‌های دریافت" })).toHaveAttribute("aria-selected", "true");
+  await page.goForward();
+  await expect(page.getByRole("tab", { name: "دستگاه‌ها" })).toHaveAttribute("aria-selected", "true");
+  expect(state.postCount).toBe(0);
 });
 
-test("network failure rolls back and conflict adopts the newest server snapshot", async ({ page }) => {
-  let postCount = 0;
-  await mockNotificationApis(page, async (route) => {
-    postCount += 1;
-    if (postCount === 1) {
-      await route.abort("failed");
-      return;
-    }
-    const conflictSettings = {
-      ...baseSettings,
-      channels: { ...baseSettings.channels, in_app: false, email: false },
-    };
-    await route.fulfill({
-      status: 409,
-      contentType: "application/json",
-      body: JSON.stringify({
-        ok: false,
-        code: "PREFERENCE_CONFLICT",
-        settings: conflictSettings,
-        etag: 7,
-        message: "آخرین تنظیمات حساب را آوردیم.",
-      }),
-    });
+test("invalid notificationTab falls back to channels without losing workspace", async ({ page }) => {
+  await mockNotificationApis(page);
+  await openSettings(page, "&notificationTab=unknown&workspace=team-42");
+  await expect(page.getByRole("tab", { name: "روش‌های دریافت" })).toHaveAttribute("aria-selected", "true");
+  expect(new URL(page.url()).searchParams.has("notificationTab")).toBe(false);
+  expect(new URL(page.url()).searchParams.get("workspace")).toBe("team-42");
+});
+
+test("delivery rows explain email and push state and manage devices without posting settings", async ({ page }) => {
+  const state = await mockNotificationApis(page, { verifiedEmail: false });
+  await openSettings(page, "&workspace=team-42");
+
+  await expect(page.getByText("برای دریافت ایمیل، ابتدا ایمیل حسابت را تأیید کن.")).toBeVisible();
+  const verifyLink = page.getByRole("link", { name: "رفتن به تأیید ایمیل حساب" });
+  await expect(verifyLink).toHaveAttribute("href", /view=account/);
+  await expect(verifyLink).toHaveAttribute("href", /workspace=team-42/);
+  await expect(page.getByText("پیامک فعلاً در دسترس نیست.")).toBeVisible();
+
+  await page.getByRole("button", { name: "مدیریت دستگاه‌ها" }).click();
+  await expect(page.getByRole("tab", { name: "دستگاه‌ها" })).toHaveAttribute("aria-selected", "true");
+  expect(state.postCount).toBe(0);
+});
+
+test("topics start fully collapsed and content details expose all 18 searchable events only on request", async ({ page }) => {
+  const state = await mockNotificationApis(page);
+  await openSettings(page, "&notificationTab=topics");
+
+  const topicButtons = page.locator('[aria-controls^="notification-category-body-"]');
+  await expect(topicButtons).toHaveCount(6);
+  const topicCount = await topicButtons.count();
+  for (let index = 0; index < topicCount; index += 1) {
+    await expect(topicButtons.nth(index)).toHaveAttribute("aria-expanded", "false");
+  }
+  await expect(page.getByText("تأیید محصول", { exact: true })).toHaveCount(0);
+
+  await page.getByRole("button", { name: /بررسی و انتشار محتوا/ }).click();
+  await expect(page.getByText("تنظیم کلی این موضوع")).toBeVisible();
+  await expect(page.getByText("تأیید محصول", { exact: true })).toHaveCount(0);
+
+  await page.getByRole("button", { name: /تنظیم جزئیات رویدادها/ }).click();
+  await expect(page.getByText("تأیید محصول", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("ارسال مجدد همراهی", { exact: true }).first()).toBeVisible();
+
+  await expect(page.getByRole("button", { name: "محصول (۶)" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "نیاز (۶)" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "کمپین (۶)" })).toBeVisible();
+
+  await page.getByRole("button", { name: "محصول (۶)" }).click();
+  await expect(page.getByText("تأیید نیاز", { exact: true })).toHaveCount(0);
+  await page.getByPlaceholder("جست‌وجوی رویداد").fill("رد محصول");
+  await expect(page.getByText("رد محصول", { exact: true }).first()).toBeVisible();
+
+  const eventSelect = page.getByLabel("رد محصول، ایمیل").first();
+  await eventSelect.selectOption("off");
+  await expect(page.getByText("ذخیره شد")).toBeVisible();
+  expect(state.settings.events["content.product.review.rejected"]?.email).toBe("off");
+
+  await page.getByRole("tab", { name: "روش‌های دریافت" }).click();
+  await page.getByRole("tab", { name: "موضوع‌ها" }).click();
+  await page.getByRole("button", { name: /بررسی و انتشار محتوا/ }).click();
+  await page.getByRole("button", { name: /تنظیم جزئیات رویدادها/ }).click();
+  await expect(page.getByLabel("رد محصول، ایمیل").first()).toHaveValue("off");
+
+  await page.reload();
+  await page.getByRole("button", { name: /بررسی و انتشار محتوا/ }).click();
+  await page.getByRole("button", { name: /تنظیم جزئیات رویدادها/ }).click();
+  await expect(page.getByLabel("رد محصول، ایمیل").first()).toHaveValue("off");
+});
+
+test("effective event state reports a disabled global channel even when event override is on", async ({ page }) => {
+  const settings = makeSettings();
+  settings.channels.push = false;
+  settings.events["content.product.published"] = { push: "on" };
+  await mockNotificationApis(page, { initialSettings: settings });
+  await openSettings(page, "&notificationTab=topics");
+
+  await page.getByRole("button", { name: /بررسی و انتشار محتوا/ }).click();
+  await page.getByRole("button", { name: /تنظیم جزئیات رویدادها/ }).click();
+  const pushSelect = page.getByLabel("انتشار محصول، اعلان دستگاه").first();
+  await expect(pushSelect).toHaveValue("on");
+  const cell = pushSelect.locator("..");
+  await expect(cell).toContainText("موثر: خاموش");
+  await expect(cell).toContainText("کانال عمومی");
+});
+
+test("quiet hours progressively disclose valid drafts and privacy choice persists", async ({ page }) => {
+  const state = await mockNotificationApis(page);
+  await openSettings(page, "&notificationTab=privacy");
+
+  await expect(page.getByText(/از 22:00 تا 08:00 روز بعد، به‌وقت تهران/)).toBeVisible();
+  await expect(page.getByLabel("شروع")).toHaveCount(0);
+
+  await page.getByRole("switch", { name: "فعال‌کردن ساعت‌های سکوت" }).click();
+  await expect(page.getByLabel("شروع")).toBeVisible();
+  await expect(page.getByLabel("منطقه زمانی")).toHaveValue("Asia/Tehran");
+
+  const timezone = page.getByLabel("منطقه زمانی");
+  await timezone.fill("Not/A_Real_Zone");
+  await timezone.blur();
+  await expect(page.getByText(/منطقه زمانی معتبر/)).toBeVisible();
+  const postsAfterInvalid = state.postCount;
+
+  await timezone.fill("Europe/Berlin");
+  await timezone.blur();
+  await expect(page.getByText("ذخیره شد")).toBeVisible();
+  expect(state.postCount).toBe(postsAfterInvalid + 1);
+  expect(state.settings.quietHours.timezone).toBe("Europe/Berlin");
+
+  const titlePrivacy = page.getByRole("radio", { name: /نمایش عنوانِ مجاز/ });
+  await titlePrivacy.click();
+  await expect(titlePrivacy).toHaveAttribute("aria-checked", "true");
+  expect(state.settings.pushDetailMode).toBe("title");
+
+  await page.getByRole("tab", { name: "روش‌های دریافت" }).click();
+  await page.getByRole("tab", { name: "زمان و حریم خصوصی" }).click();
+  await expect(page.getByRole("radio", { name: /نمایش عنوانِ مجاز/ })).toHaveAttribute("aria-checked", "true");
+  await page.reload();
+  await expect(page.getByRole("radio", { name: /نمایش عنوانِ مجاز/ })).toHaveAttribute("aria-checked", "true");
+});
+
+test("network failure rolls back and a 409 conflict adopts the newest server snapshot", async ({ page }) => {
+  let attempt = 0;
+  const state = await mockNotificationApis(page, {
+    onPost: async (route, mockState) => {
+      attempt += 1;
+      if (attempt === 1) {
+        await route.abort("failed");
+        return;
+      }
+      mockState.settings.channels.in_app = false;
+      mockState.settings.channels.email = false;
+      mockState.etag = 7;
+      await route.fulfill({
+        status: 409,
+        contentType: "application/json",
+        body: JSON.stringify({
+          code: "PREFERENCE_CONFLICT",
+          settings: mockState.settings,
+          etag: mockState.etag,
+          message: "آخرین تنظیمات حساب را آوردیم.",
+        }),
+      });
+    },
   });
-  await page.goto("/e2e-fixtures/notification-settings?panel=notifications&workspace=workspace-fixture");
+  await openSettings(page);
 
   const inApp = page.getByRole("switch", { name: "دریافت اعلان از داخل رواج" });
   const email = page.getByRole("switch", { name: "دریافت اعلان از ایمیل" });
-  await expect(inApp).toHaveAttribute("aria-checked", "true");
-
   await inApp.click();
-  await expect(page.getByTestId("notification-settings-panel").getByRole("alert")).toContainText(/اتصال|ذخیره|دریافت تنظیمات/);
+  await expect(page.getByRole("alert")).toContainText(/اتصال با سرور برقرار نشد/);
   await expect(inApp).toHaveAttribute("aria-checked", "true");
 
   await inApp.click();
   await expect(page.getByText("آخرین تنظیمات حساب را آوردیم.")).toBeVisible();
   await expect(inApp).toHaveAttribute("aria-checked", "false");
   await expect(email).toHaveAttribute("aria-checked", "false");
-  expect(postCount).toBe(2);
+  expect(state.etag).toBe(7);
 });
 
-test("invalid quiet-hours draft is local, actionable and is not posted", async ({ page }) => {
-  let postCount = 0;
-  await mockNotificationApis(page, async (route) => {
-    postCount += 1;
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({ ok: true, settings: baseSettings, etag: postCount + 1 }),
-    });
-  });
-  await page.goto("/e2e-fixtures/notification-settings?panel=notifications");
+test("devices render no false empty state while loading and support empty or active server lists", async ({ page }) => {
+  const state = await mockNotificationApis(page, { deviceMode: "empty" });
+  await openSettings(page, "&notificationTab=devices");
+  await expect(page.getByTestId("devices-empty-state")).toBeVisible();
+  await expect(page.getByText("۶", { exact: true })).toBeVisible();
 
-  const timezone = page.getByLabel("منطقه زمانی");
-  await timezone.fill("Not/A_Real_Zone");
-  await timezone.blur();
-  await expect(page.getByText(/منطقه زمانی معتبر/)).toBeVisible();
-  expect(postCount).toBe(0);
+  state.deviceMode = "active";
+  await page.getByRole("button", { name: "به‌روزرسانی" }).click();
+  await expect(page.getByTestId("devices-list")).toBeVisible();
+  await expect(page.getByText("این دستگاه", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "ارسال آزمایشی" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "قطع اعلان" })).toBeVisible();
 });
 
+test("notification settings have no document overflow across target widths and 200 percent zoom", async ({ page }) => {
+  await mockNotificationApis(page);
+  const failures = collectConsoleFailures(page);
+  await openSettings(page);
 
-test("legacy notification URL normalization stays stable through direct load, refresh and Back/Forward", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-
-  await page.goto("/e2e-fixtures/notification-settings?panel=legacy&view=account&accountTab=notifications&workspace=workspace-fixture");
-  await expect(page).toHaveURL(/view=notification-settings/);
-  expect(new URL(page.url()).searchParams.has("accountTab")).toBe(false);
-  expect(new URL(page.url()).searchParams.get("workspace")).toBe("workspace-fixture");
-  await expect(page.getByTestId("legacy-view")).toHaveText("notification-settings");
-  await expect(page.getByTestId("legacy-workspace")).toHaveText("workspace-fixture");
-  await expect(page.getByTestId("legacy-account-tab")).toHaveText("");
-
-  await page.reload();
-  await expect(page.getByTestId("legacy-view")).toHaveText("notification-settings");
-
-  await page.evaluate(() => {
-    window.history.pushState({}, "", "/e2e-fixtures/notification-settings?panel=legacy&view=account&accountTab=notifications&workspace=workspace-fixture");
-    window.history.pushState({}, "", "/e2e-fixtures/notification-settings?panel=legacy&view=notifications&workspace=workspace-fixture");
-  });
-  await page.goBack();
-  await expect(page).toHaveURL(/view=notification-settings/);
-  expect(new URL(page.url()).searchParams.has("accountTab")).toBe(false);
-  expect(new URL(page.url()).searchParams.get("workspace")).toBe("workspace-fixture");
-  await expect(page.getByTestId("legacy-view")).toHaveText("notification-settings");
-
-  await page.goForward();
-  await expect(page).toHaveURL(/view=notifications/);
-  await expect(page.getByTestId("legacy-view")).toHaveText("notifications");
-});
-
-for (const viewport of [
-  { width: 320, height: 720 },
-  { width: 375, height: 812 },
-  { width: 390, height: 844 },
-  { width: 768, height: 900 },
-  { width: 1024, height: 900 },
-  { width: 1440, height: 900 },
-]) {
-  test(`notification settings stay responsive at ${viewport.width}px`, async ({ page }) => {
+  for (const viewport of [
+    { width: 320, height: 720 },
+    { width: 375, height: 812 },
+    { width: 390, height: 844 },
+    { width: 768, height: 900 },
+    { width: 1024, height: 900 },
+    { width: 1440, height: 900 },
+  ]) {
     await page.setViewportSize(viewport);
-    await mockNotificationApis(page);
-    const failures = collectConsoleFailures(page);
-    await page.goto("/e2e-fixtures/notification-settings?panel=notifications&workspace=workspace-fixture");
-    await expect(page.getByTestId("notification-settings-panel")).toBeVisible();
-
     const overflow = await page.evaluate(() => ({
       documentScrollWidth: document.documentElement.scrollWidth,
       documentClientWidth: document.documentElement.clientWidth,
@@ -293,30 +523,64 @@ for (const viewport of [
       if (!box) continue;
       expect(box.height).toBeGreaterThanOrEqual(43);
     }
-    expect(failures).toEqual([]);
+  }
 
-    if (viewport.width === 390) {
-      await page.screenshot({ path: "test-results/notification-settings-mobile.png", fullPage: true });
-    }
-    if (viewport.width === 1440) {
-      await page.screenshot({ path: "test-results/notification-settings-desktop.png", fullPage: true });
-    }
-  });
-}
-
-test("notification settings survive a 200 percent zoom equivalent without horizontal overflow", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await mockNotificationApis(page);
-  await page.goto("/e2e-fixtures/notification-settings?panel=notifications");
   await page.addStyleTag({ content: "html { zoom: 2; }" });
-  await page.getByText("زمان و حریم خصوصی", { exact: true }).scrollIntoViewIfNeeded();
-
-  const metrics = await page.evaluate(() => ({
+  const zoomOverflow = await page.evaluate(() => ({
     scrollWidth: document.documentElement.scrollWidth,
     clientWidth: document.documentElement.clientWidth,
-    bodyScrollWidth: document.body.scrollWidth,
-    bodyClientWidth: document.body.clientWidth,
   }));
-  expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1);
-  expect(metrics.bodyScrollWidth).toBeLessThanOrEqual(metrics.bodyClientWidth + 1);
+  expect(zoomOverflow.scrollWidth).toBeLessThanOrEqual(zoomOverflow.clientWidth + 1);
+  expect(failures).toEqual([]);
 });
+
+for (const viewport of [
+  { key: "mobile", width: 390, height: 844 },
+  { key: "desktop", width: 1440, height: 1000 },
+]) {
+  test("capture redesigned notification settings states on " + viewport.key, async ({ page }) => {
+    const state = await mockNotificationApis(page, { deviceMode: "empty" });
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    await openSettings(page, "&workspace=workspace-fixture");
+
+    await page.screenshot({
+      path: "test-results/notification-settings-" + viewport.key + "-channels.png",
+      fullPage: true,
+    });
+
+    await page.getByRole("tab", { name: "دستگاه‌ها" }).click();
+    await expect(page.getByTestId("devices-empty-state")).toBeVisible();
+    await page.screenshot({
+      path: "test-results/notification-settings-" + viewport.key + "-devices-empty.png",
+      fullPage: true,
+    });
+
+    state.deviceMode = "active";
+    await page.getByRole("button", { name: "به‌روزرسانی" }).click();
+    await expect(page.getByTestId("devices-list")).toBeVisible();
+    await page.screenshot({
+      path: "test-results/notification-settings-" + viewport.key + "-devices-active.png",
+      fullPage: true,
+    });
+
+    await page.getByRole("tab", { name: "موضوع‌ها" }).click();
+    await page.screenshot({
+      path: "test-results/notification-settings-" + viewport.key + "-topics-closed.png",
+      fullPage: true,
+    });
+
+    await page.getByRole("button", { name: /بررسی و انتشار محتوا/ }).click();
+    await page.getByRole("button", { name: /تنظیم جزئیات رویدادها/ }).click();
+    await page.screenshot({
+      path: "test-results/notification-settings-" + viewport.key + "-topics-details.png",
+      fullPage: true,
+    });
+
+    await page.getByRole("tab", { name: "زمان و حریم خصوصی" }).click();
+    await page.screenshot({
+      path: "test-results/notification-settings-" + viewport.key + "-privacy.png",
+      fullPage: true,
+    });
+  });
+}

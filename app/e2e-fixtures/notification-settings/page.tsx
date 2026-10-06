@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import AccountDashboardPanel from "@/app/(dashboard)/me/_components/AccountDashboardPanel";
 import { NotificationSettingsDashboardPanel } from "@/app/(dashboard)/me/_components/NotificationCenterPanel";
 import LegacyNotificationNavigationFixture from "./LegacyNotificationNavigationFixture";
+import { DashboardShell } from "@/components/dashboard/DashboardShell";
 
 export const dynamic = "force-dynamic";
 
@@ -25,13 +26,15 @@ export default async function NotificationSettingsFixturePage({ searchParams }: 
       data-testid="notification-settings-fixture"
       className="min-h-screen overflow-x-hidden bg-[#fbf9ff] p-3 text-slate-950 sm:p-6 [font-family:var(--font-vazirmatn),var(--font-iransans),Tahoma,sans-serif]"
     >
-      <div className="mx-auto w-full max-w-[1180px] min-w-0">
-        {panel === "account"
-          ? <AccountDashboardPanel />
-          : panel === "legacy"
-            ? <LegacyNotificationNavigationFixture />
-            : <NotificationSettingsDashboardPanel />}
-      </div>
+      {panel === "legacy" ? (
+        <div className="mx-auto w-full max-w-[1180px] min-w-0">
+          <LegacyNotificationNavigationFixture />
+        </div>
+      ) : (
+        <DashboardShell>
+          {panel === "account" ? <AccountDashboardPanel /> : <NotificationSettingsDashboardPanel />}
+        </DashboardShell>
+      )}
     </main>
   );
 }

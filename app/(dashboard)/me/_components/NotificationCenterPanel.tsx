@@ -8,7 +8,6 @@ import {
   CheckCheck,
   ExternalLink,
   LoaderCircle,
-  Settings,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -388,12 +387,7 @@ export function NotificationsDashboardPanel() {
 
 export function NotificationSettingsDashboardPanel() {
   return (
-    <div className="dashboard-panel-enter space-y-5">
-      <NotificationPageHeader
-        title="تنظیمات اعلان"
-        subtitle="مشخص کن چه اعلان‌هایی را داخل رواج، ایمیل یا روی دستگاه‌های فعال‌شده دریافت کنی."
-        icon={Settings}
-      />
+    <div className="dashboard-panel-enter min-w-0 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
       <NotificationSettingsV2Panel />
     </div>
   );

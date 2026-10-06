@@ -1,6 +1,15 @@
 "use client";
 
-import { BellRing, CheckCircle2, LoaderCircle, RefreshCw, Send, Smartphone, Trash2 } from "lucide-react";
+import {
+  BellRing,
+  CheckCircle2,
+  CircleOff,
+  LoaderCircle,
+  RefreshCw,
+  Send,
+  Smartphone,
+  Trash2,
+} from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 
@@ -59,13 +68,34 @@ function sameApplicationServerKey(current: ArrayBuffer | null, expected: Uint8Ar
 
 function browserLabel() {
   const ua = navigator.userAgent;
-  const browser = /Edg\//i.test(ua) ? "Edge" : /Firefox\//i.test(ua) ? "Firefox" : /CriOS|Chrome\//i.test(ua) ? "Chrome" : /Safari\//i.test(ua) ? "Safari" : "مرورگر";
-  const device = /iPad/i.test(ua) ? "iPad" : /iPhone/i.test(ua) ? "iPhone" : /Android.*Mobile|Mobile/i.test(ua) ? "موبایل" : /Android/i.test(ua) ? "تبلت Android" : /Macintosh/i.test(ua) ? "Mac" : /Windows/i.test(ua) ? "Windows" : "رایانه";
-  return `${device} · ${browser}`;
+  const browser = /Edg\//i.test(ua)
+    ? "Edge"
+    : /Firefox\//i.test(ua)
+      ? "Firefox"
+      : /CriOS|Chrome\//i.test(ua)
+        ? "Chrome"
+        : /Safari\//i.test(ua)
+          ? "Safari"
+          : "مرورگر";
+  const device = /iPad/i.test(ua)
+    ? "iPad"
+    : /iPhone/i.test(ua)
+      ? "iPhone"
+      : /Android.*Mobile|Mobile/i.test(ua)
+        ? "موبایل"
+        : /Android/i.test(ua)
+          ? "تبلت Android"
+          : /Macintosh/i.test(ua)
+            ? "Mac"
+            : /Windows/i.test(ua)
+              ? "Windows"
+              : "رایانه";
+  return device + " · " + browser;
 }
 
 function iosDevice() {
-  return /iPad|iPhone|iPod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  return /iPad|iPhone|iPod/i.test(navigator.userAgent)
+    || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 }
 
 function standaloneMode() {
@@ -75,12 +105,15 @@ function standaloneMode() {
 
 function formatDate(value: string) {
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "—" : new Intl.DateTimeFormat("fa-IR", { dateStyle: "medium", timeStyle: "short" }).format(date);
+  return Number.isNaN(date.getTime())
+    ? "—"
+    : new Intl.DateTimeFormat("fa-IR", { dateStyle: "medium", timeStyle: "short" }).format(date);
 }
 
 export function PushDeviceManager({ scope }: { scope: Scope }) {
   const base = scope === "admin" ? "/api/admin/push-subscriptions" : "/api/me/push-subscriptions";
   const [payload, setPayload] = useState<Payload | null>(null);
+  const [loading, setLoading] = useState(true);
   const [permission, setPermission] = useState<NotificationPermission>(() => typeof Notification === "undefined" ? "default" : Notification.permission);
   const [supported, setSupported] = useState(false);
   const [isIos, setIsIos] = useState(false);
@@ -89,42 +122,70 @@ export function PushDeviceManager({ scope }: { scope: Scope }) {
   const [feedback, setFeedback] = useState<{ tone: "ok" | "error" | "info"; text: string } | null>(null);
   const [clientInstallationId, setClientInstallationId] = useState("");
 
-  const load = useCallback(async (id: string) => {
+  const load = useCallback(async (id: string, options?: { refreshing?: boolean; initial?: boolean }) => {
+    if (!id) return;
+    if (options?.initial) setLoading(true);
+    if (options?.refreshing) setBusy("refresh");
     try {
-      const response = await fetch(`${base}?installationId=${encodeURIComponent(id)}`, { credentials: "include", cache: "no-store" });
+      const response = await fetch(base + "?installationId=" + encodeURIComponent(id), {
+        credentials: "include",
+        cache: "no-store",
+      });
       const body = await response.json().catch(() => ({})) as Payload & { error?: string };
       if (!response.ok) throw new Error(body.error || "دریافت دستگاه‌های اعلان انجام نشد.");
       setPayload(body);
     } catch (error) {
-      setFeedback({ tone: "error", text: error instanceof Error ? error.message : "دریافت دستگاه‌های اعلان انجام نشد." });
+      setFeedback({
+        tone: "error",
+        text: error instanceof Error ? error.message : "دریافت دستگاه‌های اعلان انجام نشد.",
+      });
+    } finally {
+      setLoading(false);
+      if (options?.refreshing) setBusy(null);
     }
   }, [base]);
 
   useEffect(() => scheduleEffectTask(() => {
     const id = installationId();
     setClientInstallationId(id);
-    const pushSupported = window.isSecureContext && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+    const pushSupported = window.isSecureContext
+      && "serviceWorker" in navigator
+      && "PushManager" in window
+      && "Notification" in window;
     setSupported(pushSupported);
     setIsIos(iosDevice());
     setStandalone(standaloneMode());
     if (typeof Notification !== "undefined") setPermission(Notification.permission);
-    return load(id);
+    return load(id, { initial: true });
   }), [load]);
 
-  const activeDevices = useMemo(() => (payload?.devices ?? []).filter((device) => device.status === "active"), [payload?.devices]);
+  const activeDevices = useMemo(
+    () => (payload?.devices ?? []).filter((device) => device.status === "active"),
+    [payload?.devices],
+  );
   const current = activeDevices.find((device) => device.current);
 
   async function activate() {
     if (!supported || !payload?.configured || !payload.publicKey || !clientInstallationId) return;
     if (isIos && !standalone) {
-      setFeedback({ tone: "info", text: "در iPhone و iPad، اعلان وب فقط برای نسخه‌ای که از Share → Add to Home Screen نصب شده فعال می‌شود." });
+      setFeedback({
+        tone: "info",
+        text: "در iPhone و iPad ابتدا رواج را از Share → Add to Home Screen نصب کن و سپس از همان نسخه اعلان را فعال کن.",
+      });
       return;
     }
-    setBusy("activate"); setFeedback(null);
+
+    setBusy("activate");
+    setFeedback(null);
     try {
-      const nextPermission = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
+      const nextPermission = Notification.permission === "granted"
+        ? "granted"
+        : await Notification.requestPermission();
       setPermission(nextPermission);
-      if (nextPermission !== "granted") throw new Error("اجازه اعلان در مرورگر داده نشد. از تنظیمات مرورگر آن را فعال کن.");
+      if (nextPermission !== "granted") {
+        throw new Error("اجازه اعلان داده نشد. از تنظیمات سایت در مرورگر، Notifications را روی Allow بگذار و دوباره تلاش کن.");
+      }
+
       const registration = await navigator.serviceWorker.ready;
       const expectedKey = applicationServerKey(payload.publicKey);
       let subscription = await registration.pushManager.getSubscription();
@@ -138,6 +199,7 @@ export function PushDeviceManager({ scope }: { scope: Scope }) {
           applicationServerKey: expectedKey,
         });
       }
+
       const response = await fetch(base, {
         method: "POST",
         credentials: "include",
@@ -152,21 +214,27 @@ export function PushDeviceManager({ scope }: { scope: Scope }) {
       });
       const body = await response.json().catch(() => ({})) as { error?: string; message?: string };
       if (!response.ok) throw new Error(body.error || body.message || "فعال‌سازی اعلان دستگاه انجام نشد.");
-      setFeedback({ tone: "ok", text: body.message || "اعلان دستگاه فعال شد." });
+      setFeedback({ tone: "ok", text: body.message || "اعلان این دستگاه فعال شد." });
       window.dispatchEvent(new CustomEvent("ravaj:notification-settings-refresh"));
       await load(clientInstallationId);
     } catch (error) {
-      setFeedback({ tone: "error", text: error instanceof Error ? error.message : "فعال‌سازی اعلان دستگاه انجام نشد." });
-    } finally { setBusy(null); }
+      setFeedback({
+        tone: "error",
+        text: error instanceof Error ? error.message : "فعال‌سازی اعلان دستگاه انجام نشد.",
+      });
+    } finally {
+      setBusy(null);
+    }
   }
 
   async function revoke(device: Device) {
-    setBusy(`revoke:${device.id}`); setFeedback(null);
+    // Do not call PushSubscription.unsubscribe() here. The browser owns one
+    // subscription per service worker and the same endpoint can be linked to
+    // more than one identity on this origin. Server-side revoke stays scoped
+    // to the current USER or ADMIN account.
+    setBusy("revoke:" + device.id);
+    setFeedback(null);
     try {
-      // Do not call PushSubscription.unsubscribe() here. The browser owns one
-      // subscription per service worker and the same endpoint can be linked to
-      // both a USER and an ADMIN identity on this origin. Server-side revoke is
-      // the scoped source of truth for this account.
       const response = await fetch(base, {
         method: "DELETE",
         credentials: "include",
@@ -176,16 +244,23 @@ export function PushDeviceManager({ scope }: { scope: Scope }) {
       const body = await response.json().catch(() => ({})) as { error?: string; message?: string };
       if (!response.ok) throw new Error(body.error || body.message || "قطع اعلان این دستگاه انجام نشد.");
       setFeedback({ tone: "ok", text: "اعلان این دستگاه قطع شد." });
+      window.dispatchEvent(new CustomEvent("ravaj:notification-settings-refresh"));
       await load(clientInstallationId);
     } catch (error) {
-      setFeedback({ tone: "error", text: error instanceof Error ? error.message : "قطع اعلان این دستگاه انجام نشد." });
-    } finally { setBusy(null); }
+      setFeedback({
+        tone: "error",
+        text: error instanceof Error ? error.message : "قطع اعلان این دستگاه انجام نشد.",
+      });
+    } finally {
+      setBusy(null);
+    }
   }
 
   async function test(device: Device) {
-    setBusy(`test:${device.id}`); setFeedback(null);
+    setBusy("test:" + device.id);
+    setFeedback(null);
     try {
-      const response = await fetch(`${base}/test`, {
+      const response = await fetch(base + "/test", {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
@@ -195,50 +270,192 @@ export function PushDeviceManager({ scope }: { scope: Scope }) {
       if (!response.ok) throw new Error(body.error || body.message || "ارسال آزمایشی انجام نشد.");
       setFeedback({ tone: "ok", text: body.message || "اعلان آزمایشی ارسال شد." });
     } catch (error) {
-      setFeedback({ tone: "error", text: error instanceof Error ? error.message : "ارسال آزمایشی انجام نشد." });
+      setFeedback({
+        tone: "error",
+        text: error instanceof Error ? error.message : "ارسال آزمایشی انجام نشد.",
+      });
       await load(clientInstallationId);
-    } finally { setBusy(null); }
+    } finally {
+      setBusy(null);
+    }
   }
 
+  const currentState = loading
+    ? {
+        tone: "loading" as const,
+        title: "در حال بررسی این دستگاه",
+        description: "وضعیت مرورگر و اتصال Push بررسی می‌شود.",
+      }
+    : !supported
+      ? {
+          tone: "muted" as const,
+          title: "این مرورگر پشتیبانی نمی‌کند",
+          description: "مرورگر را به‌روز کن یا از مرورگر دیگری که اعلان وب را پشتیبانی می‌کند استفاده کن.",
+        }
+      : isIos && !standalone
+        ? {
+            tone: "warning" as const,
+            title: "ابتدا رواج را روی صفحه اصلی نصب کن",
+            description: "در iPhone و iPad، اعلان وب فقط از نسخه نصب‌شده روی Home Screen قابل فعال‌سازی است.",
+          }
+        : payload && !payload.configured
+          ? {
+              tone: "error" as const,
+              title: "سرویس اعلان دستگاه آماده نیست",
+              description: "در حال حاضر فعال‌سازی دستگاه از سمت رواج ممکن نیست. کمی بعد دوباره تلاش کن.",
+            }
+          : permission === "denied"
+            ? {
+                tone: "error" as const,
+                title: "اجازه اعلان در مرورگر مسدود است",
+                description: "در تنظیمات همین سایت، Notifications را روی Allow بگذار و سپس صفحه را تازه کن.",
+              }
+            : current
+              ? {
+                  tone: "success" as const,
+                  title: "این دستگاه فعال است",
+                  description: "اعلان‌های مجاز این حساب می‌توانند روی این مرورگر نمایش داده شوند.",
+                }
+              : {
+                  tone: "ready" as const,
+                  title: "این دستگاه هنوز فعال نشده",
+                  description: "برای دریافت اعلان روی این دستگاه، فعال‌سازی را شروع کن. پنجره اجازه فقط بعد از کلیک تو باز می‌شود.",
+                };
+
+  const stateClasses = currentState.tone === "success"
+    ? "border-emerald-200 bg-emerald-50"
+    : currentState.tone === "error"
+      ? "border-rose-200 bg-rose-50"
+      : currentState.tone === "warning"
+        ? "border-amber-200 bg-amber-50"
+        : currentState.tone === "ready"
+          ? "border-violet-200 bg-violet-50"
+          : "border-slate-200 bg-slate-50";
+
   return (
-    <section className="min-w-0 rounded-[24px] border border-violet-100 bg-white p-4 shadow-[0_12px_34px_rgba(76,29,149,0.05)] sm:p-5" data-testid="push-device-manager">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex min-w-0 items-start gap-3">
-          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-700"><BellRing className="h-5 w-5" /></span>
-          <div className="min-w-0"><h3 className="text-base font-black text-slate-900">اعلان روی این دستگاه‌ها</h3><p className="mt-1 text-xs font-bold leading-6 text-slate-500">این دستگاه را برای اعلان‌های فوری وصل کن. هر دستگاه را می‌توانی جداگانه آزمایش یا قطع کنی.</p></div>
+    <section className="min-w-0" data-testid="push-device-manager">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <h2 className="text-lg font-black text-slate-950">دستگاه‌ها</h2>
+          <p className="mt-1 text-sm leading-7 text-slate-500">دستگاه‌هایی را که برای این حساب اجازه دریافت اعلان دارند مدیریت کن.</p>
         </div>
-        <button type="button" onClick={() => void load(clientInstallationId)} disabled={!clientInstallationId || Boolean(busy)} className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs font-black text-slate-600 transition-all duration-200 hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200 disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none motion-reduce:active:scale-100"><RefreshCw className="h-4 w-4" />به‌روزرسانی</button>
-      </div>
-
-      <div className="min-h-[44px]" role={feedback?.tone === "error" ? "alert" : "status"} aria-live={feedback?.tone === "error" ? "assertive" : "polite"} aria-atomic="true">
-        {feedback ? <div className={`mt-3 rounded-xl px-3 py-2 text-xs font-bold leading-6 ${feedback.tone === "ok" ? "bg-emerald-50 text-emerald-700" : feedback.tone === "error" ? "bg-rose-50 text-rose-700" : "bg-amber-50 text-amber-800"}`}>{feedback.text}</div> : null}
-      </div>
-
-      {!supported ? <div className="mt-4 rounded-2xl bg-slate-50 p-4 text-xs font-bold leading-6 text-slate-600">این مرورگر در این حالت امکان دریافت اعلان دستگاه را ندارد. مرورگر را به‌روز کن یا از مرورگر دیگری استفاده کن.</div> : null}
-      {supported && isIos && !standalone ? <div className="mt-4 rounded-2xl border border-amber-100 bg-amber-50 p-4 text-xs font-bold leading-6 text-amber-800">برای iPhone/iPad ابتدا رواج را از Share → Add to Home Screen نصب کن و سپس از همان نسخهٔ نصب‌شده اعلان را فعال کن.</div> : null}
-      {supported && payload && !payload.configured ? <div className="mt-4 rounded-2xl bg-rose-50 p-4 text-xs font-bold leading-6 text-rose-700">سرویس اعلان دستگاه فعلاً از سمت رواج آماده نیست. کمی بعد دوباره تلاش کن.</div> : null}
-      {permission === "denied" ? <div className="mt-4 rounded-2xl bg-rose-50 p-4 text-xs font-bold leading-6 text-rose-700">اجازه اعلان رواج در مرورگر بسته است. از تنظیمات همین سایت در مرورگر، Notifications را روی Allow بگذار و دوباره تلاش کن.</div> : null}
-
-      <div className="mt-4 flex flex-wrap items-center gap-3">
-        <button type="button" onClick={() => void activate()} disabled={!supported || !payload?.configured || permission === "denied" || Boolean(busy)} className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl bg-violet-700 px-4 text-xs font-black text-white transition-all duration-200 hover:bg-violet-800 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400 disabled:active:scale-100 motion-reduce:transition-none motion-reduce:active:scale-100">
-          {busy === "activate" ? <LoaderCircle className="h-4 w-4 animate-spin motion-reduce:animate-none" /> : current ? <CheckCircle2 className="h-4 w-4" /> : <Smartphone className="h-4 w-4" />}
-          {current ? "به‌روزرسانی این دستگاه" : "فعال‌کردن روی این دستگاه"}
+        <button
+          type="button"
+          onClick={() => void load(clientInstallationId, { refreshing: true })}
+          disabled={!clientInstallationId || Boolean(busy)}
+          className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 self-start rounded-xl border border-slate-200 bg-white px-3 text-sm font-black text-slate-600 transition-colors duration-200 hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-100 disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none"
+        >
+          <RefreshCw className={busy === "refresh" ? "h-4 w-4 animate-spin motion-reduce:animate-none" : "h-4 w-4"} />
+          به‌روزرسانی
         </button>
-        <span className="text-[11px] font-bold text-slate-400">حداکثر {Number(payload?.maxDevices ?? 10).toLocaleString("fa-IR")} دستگاه فعال برای هر حساب</span>
       </div>
 
-      <div className="mt-5 space-y-2">
-        {activeDevices.length === 0 ? <div className="rounded-2xl border border-dashed border-slate-200 px-4 py-6 text-center text-xs font-bold text-slate-400">هنوز دستگاه فعالی ثبت نشده است.</div> : activeDevices.map((device) => (
-          <article key={device.id} className="flex min-w-0 flex-col gap-3 rounded-2xl border border-slate-100 bg-slate-50/60 p-4 sm:flex-row sm:items-center">
-            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white text-violet-700 shadow-sm"><Smartphone className="h-5 w-5" /></div>
-            <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><p className="break-words text-xs font-black leading-6 text-slate-800">{device.deviceName}</p>{device.current ? <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[9px] font-black text-violet-700">این دستگاه</span> : null}</div><p className="mt-1 text-[10px] font-bold text-slate-400">آخرین اتصال: {formatDate(device.lastSeenAt)}</p></div>
-            <div className="flex gap-2">
-              <button type="button" onClick={() => void test(device)} disabled={Boolean(busy)} className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border border-violet-100 bg-white px-3 text-[11px] font-black text-violet-700 transition-all duration-200 hover:border-violet-200 hover:bg-violet-50 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200 disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none motion-reduce:active:scale-100">{busy === `test:${device.id}` ? <LoaderCircle className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" /> : <Send className="h-3.5 w-3.5" />}تست</button>
-              <button type="button" onClick={() => void revoke(device)} disabled={Boolean(busy)} className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border border-rose-100 bg-white px-3 text-[11px] font-black text-rose-700 transition-all duration-200 hover:border-rose-200 hover:bg-rose-50 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-rose-100 disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none motion-reduce:active:scale-100">{busy === `revoke:${device.id}` ? <LoaderCircle className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" /> : <Trash2 className="h-3.5 w-3.5" />}قطع</button>
-            </div>
-          </article>
-        ))}
+      {feedback ? (
+        <div
+          role={feedback.tone === "error" ? "alert" : "status"}
+          aria-live={feedback.tone === "error" ? "assertive" : "polite"}
+          className={[
+            "mt-3 rounded-xl border px-3 py-2.5 text-sm font-bold leading-6",
+            feedback.tone === "ok"
+              ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+              : feedback.tone === "error"
+                ? "border-rose-200 bg-rose-50 text-rose-700"
+                : "border-amber-200 bg-amber-50 text-amber-800",
+          ].join(" ")}
+        >
+          {feedback.text}
+        </div>
+      ) : null}
+
+      <div className={["mt-5 rounded-2xl border p-4 sm:p-5", stateClasses].join(" ")} data-testid="current-device-card">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white/80 text-violet-700 shadow-sm">
+            {loading
+              ? <LoaderCircle className="h-5 w-5 animate-spin motion-reduce:animate-none" />
+              : current
+                ? <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+                : supported
+                  ? <Smartphone className="h-5 w-5" />
+                  : <CircleOff className="h-5 w-5 text-slate-500" />}
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-base font-black text-slate-900">{currentState.title}</p>
+            <p className="mt-1 text-sm leading-7 text-slate-600">{currentState.description}</p>
+          </div>
+
+          {!loading && supported && payload?.configured && permission !== "denied" && (!isIos || standalone) ? (
+            <button
+              type="button"
+              onClick={() => void activate()}
+              disabled={Boolean(busy)}
+              className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-violet-700 px-4 text-sm font-black text-white transition-colors duration-200 hover:bg-violet-800 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200 disabled:cursor-not-allowed disabled:bg-slate-300 motion-reduce:transition-none"
+            >
+              {busy === "activate" ? <LoaderCircle className="h-4 w-4 animate-spin motion-reduce:animate-none" /> : <BellRing className="h-4 w-4" />}
+              {current ? "به‌روزرسانی اتصال" : "فعال‌کردن اعلان"}
+            </button>
+          ) : null}
+        </div>
       </div>
+
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-base font-black text-slate-900">دستگاه‌های متصل</h3>
+        {payload ? (
+          <span className="text-xs font-bold text-slate-400">
+            {activeDevices.length.toLocaleString("fa-IR")} از {Number(payload.maxDevices ?? 10).toLocaleString("fa-IR")}
+          </span>
+        ) : null}
+      </div>
+
+      {loading ? (
+        <div className="mt-3 space-y-2" aria-busy="true" aria-label="در حال دریافت دستگاه‌ها">
+          {[0, 1].map((item) => <div key={item} className="h-20 animate-pulse rounded-xl bg-slate-100 motion-reduce:animate-none" />)}
+        </div>
+      ) : activeDevices.length === 0 ? (
+        <div className="mt-3 rounded-xl border border-dashed border-slate-200 px-4 py-6 text-center" data-testid="devices-empty-state">
+          <Smartphone className="mx-auto h-6 w-6 text-slate-300" aria-hidden="true" />
+          <p className="mt-2 text-sm font-black text-slate-600">هنوز دستگاه فعالی ثبت نشده است.</p>
+          <p className="mt-1 text-sm leading-6 text-slate-400">اگر این مرورگر آماده است، از کارت بالا فعال‌سازی را شروع کن.</p>
+        </div>
+      ) : (
+        <div className="mt-3 divide-y divide-slate-100 rounded-xl border border-slate-200" data-testid="devices-list">
+          {activeDevices.map((device) => (
+            <article key={device.id} className="flex min-w-0 flex-col gap-3 p-4 sm:flex-row sm:items-center">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-slate-50 text-violet-700">
+                <Smartphone className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="break-words text-sm font-black leading-6 text-slate-800">{device.deviceName}</p>
+                  {device.current ? (
+                    <span className="rounded-full bg-violet-50 px-2 py-1 text-[10px] font-black text-violet-700">این دستگاه</span>
+                  ) : null}
+                </div>
+                <p className="mt-1 text-xs font-bold text-slate-400">آخرین اتصال: {formatDate(device.lastSeenAt)}</p>
+              </div>
+              <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0">
+                <button
+                  type="button"
+                  onClick={() => void test(device)}
+                  disabled={Boolean(busy)}
+                  className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-violet-200 bg-white px-3 text-sm font-black text-violet-700 transition-colors duration-200 hover:bg-violet-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-100 disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none"
+                >
+                  {busy === "test:" + device.id ? <LoaderCircle className="h-4 w-4 animate-spin motion-reduce:animate-none" /> : <Send className="h-4 w-4" />}
+                  ارسال آزمایشی
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void revoke(device)}
+                  disabled={Boolean(busy)}
+                  className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-white px-3 text-sm font-black text-rose-700 transition-colors duration-200 hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-rose-100 disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none"
+                >
+                  {busy === "revoke:" + device.id ? <LoaderCircle className="h-4 w-4 animate-spin motion-reduce:animate-none" /> : <Trash2 className="h-4 w-4" />}
+                  قطع اعلان
+                </button>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
     </section>
   );
 }

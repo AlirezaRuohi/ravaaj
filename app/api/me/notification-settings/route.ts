@@ -132,11 +132,26 @@ function patchFromBody(value: unknown): Partial<NotificationPreferenceSettings> 
 }
 
 function catalogForClient() {
-  const categories = new Map<string, { key: string; events: Array<{ type: string; label: string }> }>();
+  const categories = new Map<string, {
+    key: string;
+    events: Array<{
+      type: string;
+      label: string;
+      defaultChannels: { in_app: boolean; email: boolean; push: boolean };
+    }>;
+  }>();
   for (const [type, definition] of Object.entries(NOTIFICATION_EVENT_CATALOG)) {
     if (definition.category === "admin_operations") continue;
     const row = categories.get(definition.category) ?? { key: definition.category, events: [] };
-    row.events.push({ type, label: definition.label });
+    row.events.push({
+      type,
+      label: definition.label,
+      defaultChannels: {
+        in_app: definition.defaultChannels.USER.in_app,
+        email: definition.defaultChannels.USER.email,
+        push: definition.defaultChannels.USER.push,
+      },
+    });
     categories.set(definition.category, row);
   }
   return Array.from(categories.values());
