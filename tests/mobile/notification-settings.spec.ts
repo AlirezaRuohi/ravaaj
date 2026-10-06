@@ -71,6 +71,11 @@ async function mockSharedAccountApis(page: Page) {
 }
 
 async function mockNotificationApis(page: Page, onPost?: (route: Route) => Promise<void> | void) {
+  await page.route("**/api/auth/me", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ user }),
+  }));
   await page.route("**/api/me/push-subscriptions", (route) => route.fulfill({
     status: 200,
     contentType: "application/json",
@@ -169,7 +174,7 @@ test("network failure rolls back and conflict adopts the newest server snapshot"
   await expect(inApp).toHaveAttribute("aria-checked", "true");
 
   await inApp.click();
-  await expect(page.getByRole("alert")).toContainText(/اتصال|ذخیره|دریافت تنظیمات/);
+  await expect(page.getByTestId("notification-settings-panel").getByRole("alert")).toContainText(/اتصال|ذخیره|دریافت تنظیمات/);
   await expect(inApp).toHaveAttribute("aria-checked", "true");
 
   await inApp.click();
