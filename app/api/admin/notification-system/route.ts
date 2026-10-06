@@ -74,7 +74,7 @@ export async function GET(){
     queue:{pending},
     deliveries:deliveries.map((row)=>({
       id:row.id,eventType:row.event.type,channel:row.channel,status:row.status,recipientType:row.recipientType,
-      recipientId:row.recipientId,skipReason:row.skipReason,attempts:row.attempts,maxAttempts:row.maxAttempts,
+      recipientId:row.userId??row.adminId??row.recipientKey,skipReason:row.skipReason,attempts:row.attempts,maxAttempts:row.maxAttempts,
       nextAttemptAt:row.nextAttemptAt.toISOString(),createdAt:row.createdAt.toISOString(),lastError:row.lastError,
       entityType:row.event.entityType,entityId:row.event.entityId,
     })),
