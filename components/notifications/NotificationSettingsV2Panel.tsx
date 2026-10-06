@@ -341,7 +341,7 @@ export function NotificationSettingsV2Panel({ scope = "user" }: { scope?: "user"
     setData(next);
     setQuietDraft(cloneQuietHours(next.settings.quietHours));
     setQuietErrors({});
-  }, []);
+  }, [setData, setQuietDraft, setQuietErrors]);
 
   const load = useCallback(async (options?: { preserveFeedback?: boolean }) => {
     if (inFlightRef.current) {
@@ -366,7 +366,7 @@ export function NotificationSettingsV2Panel({ scope = "user" }: { scope?: "user"
     } finally {
       if (sequence === loadSequenceRef.current) setLoading(false);
     }
-  }, [applyAuthoritative, endpoint]);
+  }, [applyAuthoritative, endpoint, setFeedback, setLoading]);
 
   useEffect(() => scheduleEffectTask(() => load()), [load]);
 
