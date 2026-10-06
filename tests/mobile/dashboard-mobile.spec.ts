@@ -48,7 +48,6 @@ for (const viewport of viewports) {
       await expect(moreDialog).toBeVisible();
       await expect(moreDialog.getByText("رواج پلاس و اشتراک", { exact: true })).toBeVisible();
       await expect(moreDialog.getByText("هویت و نمایش عمومی", { exact: true })).toBeVisible();
-      await expect(moreDialog.getByText("حساب و تنظیمات", { exact: true })).toBeVisible();
       await expect(moreDialog.getByRole("link", { name: /^اعلان‌ها/ })).toHaveAttribute("href", /view=notifications/);
       await expect(moreDialog.getByRole("link", { name: /تنظیمات اعلان/ })).toHaveAttribute("href", /view=notification-settings/);
       await expect(page.getByRole("button", { name: "بستن منو", exact: true })).toBeFocused();

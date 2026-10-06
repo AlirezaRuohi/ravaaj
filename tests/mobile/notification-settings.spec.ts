@@ -63,6 +63,13 @@ async function mockSharedAccountApis(page: Page) {
     contentType: "application/json",
     body: JSON.stringify({ notifications: [], unread: 0, loggedIn: true }),
   }));
+  await page.route("**/api/analytics/product-events", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ ok: true, status: "accepted" }),
+  }));
+  await page.route("**/_vercel/insights/**", (route) => route.fulfill({ status: 204, body: "" }));
+  await page.route("**/_vercel/speed-insights/**", (route) => route.fulfill({ status: 204, body: "" }));
   await page.route("**/api/me/creator-verification", (route) => route.fulfill({
     status: 200,
     contentType: "application/json",
@@ -91,6 +98,13 @@ async function mockNotificationApis(page: Page, onPost?: (route: Route) => Promi
     contentType: "application/json",
     body: JSON.stringify({ notifications: [], unread: 0, loggedIn: true }),
   }));
+  await page.route("**/api/analytics/product-events", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ ok: true, status: "accepted" }),
+  }));
+  await page.route("**/_vercel/insights/**", (route) => route.fulfill({ status: 204, body: "" }));
+  await page.route("**/_vercel/speed-insights/**", (route) => route.fulfill({ status: 204, body: "" }));
   await page.route("**/api/me/push-subscriptions", (route) => route.fulfill({
     status: 200,
     contentType: "application/json",
