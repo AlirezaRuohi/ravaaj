@@ -6,6 +6,7 @@ import { sendSmsMessage } from "@/lib/communications/sms";
 import { prisma } from "@/lib/db/prisma";
 import { dbCreateNotification } from "@/lib/data/notifications";
 import { WorkspaceError } from "@/lib/workspaces/errors";
+import { emitNotificationEvent } from "@/lib/notifications/events";
 import {
   assertWorkspaceMemberAdminAccess,
   inviteWorkspaceMember,
@@ -241,11 +242,11 @@ export async function updateWorkspaceAccessMember(input: {
   memberId: string;
   role: unknown;
 }) {
-  await assertOrganizationAdmin(input.actorUserId, input.workspaceId);
+  const accessState = await assertOrganizationAdmin(input.actorUserId, input.workspaceId);
   const role = normalizeRole(input.role);
   const target = await prisma.workspaceMember.findFirst({
     where: { id: input.memberId, workspaceId: input.workspaceId, status: "active" },
-    select: { id: true, role: true },
+    select: { id: true, role: true, userId: true },
   });
   if (!target) throw new WorkspaceError("WORKSPACE_MEMBER_NOT_FOUND", "عضو فعال پیدا نشد.", 404);
   if (target.role === WorkspaceMemberRole.owner) {
@@ -259,7 +260,17 @@ export async function updateWorkspaceAccessMember(input: {
   const updated = await prisma.workspaceMember.update({
     where: { id: target.id },
     data: { role },
-    select: { id: true, role: true, status: true },
+    select: { id: true, role: true, status: true, userId: true },
+  });
+  await emitNotificationEvent({
+    eventKey: `identity-access:${input.workspaceId}:${updated.userId}:role:${updated.role}:${updated.id}`,
+    type: "identity.access.changed",
+    entityType: "workspace",
+    entityId: input.workspaceId,
+    ownerUserId: updated.userId,
+    actorUserId: input.actorUserId,
+    payload: { title: accessState.workspace.displayName, role: updated.role, changeType: "role_changed", targetHref: "/me" },
+    recipients: [{ type: "USER", id: updated.userId }],
   });
   return updated;
 }
@@ -269,10 +280,10 @@ export async function revokeWorkspaceAccessMember(input: {
   workspaceId: string;
   memberId: string;
 }) {
-  await assertOrganizationAdmin(input.actorUserId, input.workspaceId);
+  const accessState = await assertOrganizationAdmin(input.actorUserId, input.workspaceId);
   const target = await prisma.workspaceMember.findFirst({
     where: { id: input.memberId, workspaceId: input.workspaceId, status: "active" },
-    select: { id: true, role: true },
+    select: { id: true, role: true, userId: true },
   });
   if (!target) throw new WorkspaceError("WORKSPACE_MEMBER_NOT_FOUND", "عضو فعال پیدا نشد.", 404);
   if (target.role === WorkspaceMemberRole.owner) {
@@ -295,6 +306,16 @@ export async function revokeWorkspaceAccessMember(input: {
   if (claimed.count !== 1) {
     throw new WorkspaceError("WORKSPACE_MEMBER_NOT_FOUND", "عضو دیگر فعال نیست.", 409);
   }
+  await emitNotificationEvent({
+    eventKey: `identity-access:${input.workspaceId}:${target.userId}:revoked:${target.id}`,
+    type: "identity.access.changed",
+    entityType: "workspace",
+    entityId: input.workspaceId,
+    ownerUserId: target.userId,
+    actorUserId: input.actorUserId,
+    payload: { title: accessState.workspace.displayName, changeType: "access_revoked", targetHref: "/me" },
+    recipients: [{ type: "USER", id: target.userId }],
+  });
   return { id: target.id, revoked: true };
 }
 

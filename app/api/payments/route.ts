@@ -21,6 +21,7 @@ import { getActiveWorkspaceForUser } from "@/lib/workspaces/context";
 import { getWorkspaceMembership } from "@/lib/workspaces/service";
 import { canManageWorkspaceFinance } from "@/lib/workspaces/types";
 import { addBillingPeriod, isRawagPlusSaleAllowed, RAWAG_PLAN_DISPLAY_NAMES, RAWAG_PLUS_PLAN_KEY } from "@/lib/revenue/plus-contract";
+import { persistPaymentLifecycleNotification, persistPlusStartedNotification } from "@/lib/notifications/phase4-events";
 
 export const dynamic = "force-dynamic";
 
@@ -718,6 +719,14 @@ export async function POST(request: Request) {
       if (callbackEventId) await markGatewayCallbackProcessed(tx, callbackEventId);
       const finalPayment = finalized.payment;
       const paymentSucceeded = finalPayment.status === PaymentStatus.success;
+      await persistPaymentLifecycleNotification(tx, {
+        id: created.id,
+        userId,
+        status: finalPayment.status,
+        amount,
+        orderCode: created.orderCode,
+        title,
+      });
 
       if (promotionTarget) {
         const now = new Date();
@@ -785,6 +794,13 @@ export async function POST(request: Request) {
         });
         await tx.subscriptionPayment.create({
           data: { subscriptionId: subscription.id, paymentId: created.id, periodStart, periodEnd },
+        });
+        await persistPlusStartedNotification(tx, {
+          subscriptionId: subscription.id,
+          userId,
+          startsAt: periodStart,
+          endsAt: periodEnd,
+          accessSource: "paid",
         });
         await tx.analyticsEvent.create({
           data: {
@@ -961,19 +977,15 @@ export async function POST(request: Request) {
   }
 
   const paymentSucceeded = payment.status === PaymentStatus.success;
-  const notificationTasks = [dbCreateNotification({
+  const notificationTasks = isWalletTopup ? [dbCreateNotification({
     userId,
-    type: isWalletTopup ? "wallet_topup" : "payment_demo",
-    title: isWalletTopup
-      ? paymentSucceeded ? "کیف پول شارژ شد" : "شارژ کیف پول ناموفق بود"
-      : paymentSucceeded ? "پرداخت تکمیل شد" : "پرداخت ناموفق بود",
-    body: isWalletTopup
-      ? `${amount.toLocaleString("fa-IR")} تومان ${paymentSucceeded ? "به موجودی نقدی کیف پول اضافه شد." : "به کیف پول اضافه نشد."}`
-      : `${entityName ?? title} — نتیجه پرداخت در رسید حساب ثبت شد.`,
+    type: "wallet_topup",
+    title: paymentSucceeded ? "کیف پول شارژ شد" : "شارژ کیف پول ناموفق بود",
+    body: `${amount.toLocaleString("fa-IR")} تومان ${paymentSucceeded ? "به موجودی نقدی کیف پول اضافه شد." : "به کیف پول اضافه نشد."}`,
     entityType: entityKind,
     entitySlug,
-    targetHref: isWalletTopup ? "/me?view=wallet" : `/me?view=payments&payment=${encodeURIComponent(payment.orderCode)}`,
-  })];
+    targetHref: "/me?view=wallet",
+  })] : [];
   if (paymentSucceeded && entityOwnerId && entityOwnerId !== userId) {
     notificationTasks.push(dbCreateNotification({
       userId: entityOwnerId,

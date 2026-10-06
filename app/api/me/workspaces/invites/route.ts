@@ -7,6 +7,7 @@ import { prisma } from "@/lib/db/prisma";
 import { isSameOriginMutation } from "@/lib/http/same-origin";
 import { setActiveWorkspaceCookie } from "@/lib/workspaces/context";
 import { assertReservedWorkspaceMemberCapacity, WorkspaceQuotaExceededError } from "@/lib/revenue/quotas";
+import { persistIdentityAccessChanged } from "@/lib/notifications/phase4-events";
 
 export const dynamic = "force-dynamic";
 
@@ -52,6 +53,13 @@ export async function POST(request: Request) {
           await tx.workspaceMember.update({ where: { id: existing.id }, data: { role: invite.role, status: "active" } });
         }
         // An already-active role is never silently changed by accepting another invite.
+        await persistIdentityAccessChanged(tx, {
+          userId,
+          workspaceId: invite.workspaceId,
+          workspaceName: invite.workspace.displayName,
+          changeKey: `invite-accepted:${invite.id}`,
+          role: invite.role,
+        });
         return true;
       }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
     } catch (error) {

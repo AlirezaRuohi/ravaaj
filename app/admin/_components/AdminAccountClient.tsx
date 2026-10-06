@@ -3,14 +3,14 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { CheckCircle2, Clock3, KeyRound, Laptop, LogOut, Mail, Monitor, RefreshCw, Save, ShieldAlert, ShieldCheck, Smartphone, UserRound, XCircle } from "lucide-react";
 import { AdminToast, Badge, Button, Card, PageHeader } from "./AdminPrimitives";
-import { PushDeviceManager } from "@/components/notifications/PushDeviceManager";
+import { NotificationSettingsV2Panel } from "@/components/notifications/NotificationSettingsV2Panel";
 
 type AdminAccount = { name?: string; email: string; role: string; mustChangePassword?: boolean; mfaEnabled?: boolean };
 type AdminSessionRow = {
   id: string; ipAddress: string | null; userAgent: string | null; createdAt: string; lastSeenAt: string;
   expiresAt: string; revokedAt: string | null; revokedReason: string | null; active: boolean; current: boolean;
 };
-type AccountSection = "profile" | "security" | "sessions";
+type AccountSection = "profile" | "security" | "notifications" | "sessions";
 
 function formatDate(value: string | null) {
   if (!value) return "—";
@@ -110,6 +110,7 @@ export function AdminAccountClient({ admin }: { admin: AdminAccount }) {
   const accountTabs: Array<{ id: AccountSection; label: string; description: string; icon: typeof UserRound }> = [
     { id: "profile", label: "پروفایل", description: "نام و ایمیل ورود", icon: UserRound },
     { id: "security", label: "امنیت", description: "تغییر رمز عبور", icon: ShieldAlert },
+    { id: "notifications", label: "اعلان‌های من", description: "کانال‌ها و دستگاه‌ها", icon: Mail },
     { id: "sessions", label: "نشست‌ها", description: `${activeSessions.length} نشست فعال`, icon: Clock3 },
   ];
 
@@ -128,7 +129,7 @@ export function AdminAccountClient({ admin }: { admin: AdminAccount }) {
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3"><AccountStat label="فعال" value={activeSessions.length} tone="emerald" /><AccountStat label="غیرفعال" value={inactiveSessions.length} tone="slate" /><AccountStat label="کل نشست‌ها" value={sessions.length} tone="violet" /></div>
         </div>
       </div>
-      <nav aria-label="بخش‌های حساب ادمین" className="grid gap-2 p-2 sm:grid-cols-3">
+      <nav aria-label="بخش‌های حساب ادمین" className="grid gap-2 p-2 sm:grid-cols-2 xl:grid-cols-4">
         {accountTabs.map((tab) => { const Icon = tab.icon; const selected = activeSection === tab.id; return <button key={tab.id} type="button" onClick={() => setActiveSection(tab.id)} aria-current={selected ? "page" : undefined} className={`flex min-h-14 items-center gap-3 rounded-xl px-4 py-2 text-right transition ${selected ? "bg-violet-700 text-white shadow-sm" : "bg-white text-slate-600 hover:bg-slate-50"}`}><Icon className="h-5 w-5 shrink-0" /><span><span className="block text-xs font-black">{tab.label}</span><span className={`mt-0.5 block text-[11px] font-bold ${selected ? "text-violet-100" : "text-slate-400"}`}>{tab.description}</span></span></button>; })}
       </nav>
     </section>
@@ -138,7 +139,11 @@ export function AdminAccountClient({ admin }: { admin: AdminAccount }) {
       <Card className="border-violet-100 bg-violet-50/40 p-5 sm:p-6"><SectionHeading icon={<ShieldCheck className="h-5 w-5" />} title="وضعیت حساب" description="سطح دسترسی فعلی شما در پنل." /><div className="mt-5 space-y-3"><InfoRow label="نقش پنل" value={admin.role} /><InfoRow label="وضعیت نشست فعلی" value="فعال" tone="emerald" /><InfoRow label="تاریخچه نشست" value={storageAvailable ? "در دسترس" : "در حال آماده‌سازی"} /></div></Card>
     </div> : null}
 
-    {activeSection === "security" ? <div className="grid max-w-4xl gap-4"><Card className="p-5 sm:p-6"><SectionHeading icon={<KeyRound className="h-5 w-5" />} title="تغییر رمز عبور" description="برای امنیت بیشتر، رمز جدیدی انتخاب کنید که فقط خودتان می‌دانید." /><div className="mt-5 grid gap-4 sm:grid-cols-2"><Field label="رمز جدید"><input className="admin-input text-right" dir="rtl" type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="حداقل ۸ کاراکتر، شامل حرف و عدد" /></Field><Field label="تکرار رمز جدید"><input className="admin-input text-right" dir="rtl" type="password" autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} /></Field></div><div className="mt-5 flex justify-end"><Button onClick={() => void submit()} disabled={saving || !password || !confirmPassword}>{saving ? "در حال ذخیره…" : "تغییر رمز ورود"}</Button></div></Card><Card className={`p-5 sm:p-6 ${mfaEnabled ? "border-emerald-200 bg-emerald-50/40" : "border-slate-200 bg-slate-50/60"}`}><div className="flex flex-wrap items-start justify-between gap-5"><SectionHeading icon={mfaEnabled ? <ShieldCheck className="h-5 w-5" /> : <ShieldAlert className="h-5 w-5" />} title="ورود دومرحله‌ای" description={mfaEnabled ? "پس از رمز عبور، کد ۶ رقمی به ایمیل ادمین ارسال می‌شود." : "ورود فقط با ایمیل و رمز عبور انجام می‌شود."} /><Badge tone={mfaEnabled ? "emerald" : "slate"}>{mfaEnabled ? "فعال" : "غیرفعال"}</Badge></div><div className="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-white/80 bg-white/80 px-4 py-3"><div><p className="text-sm font-black text-slate-800">محافظت با کد ایمیل</p><p className="mt-1 text-xs font-bold text-slate-500">می‌توانید این قابلیت را برای حساب خودتان تغییر دهید.</p></div><Button type="button" variant={mfaEnabled ? "secondary" : "primary"} size="sm" onClick={() => void toggleMfa(!mfaEnabled)} disabled={mfaSaving}>{mfaSaving ? "در حال ذخیره…" : mfaEnabled ? "غیرفعال کردن" : "فعال کردن"}</Button></div></Card><PushDeviceManager scope="admin" /></div> : null}
+    {activeSection === "security" ? <div className="grid max-w-4xl gap-4"><Card className="p-5 sm:p-6"><SectionHeading icon={<KeyRound className="h-5 w-5" />} title="تغییر رمز عبور" description="برای امنیت بیشتر، رمز جدیدی انتخاب کنید که فقط خودتان می‌دانید." /><div className="mt-5 grid gap-4 sm:grid-cols-2"><Field label="رمز جدید"><input className="admin-input text-right" dir="rtl" type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="حداقل ۸ کاراکتر، شامل حرف و عدد" /></Field><Field label="تکرار رمز جدید"><input className="admin-input text-right" dir="rtl" type="password" autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} /></Field></div><div className="mt-5 flex justify-end"><Button onClick={() => void submit()} disabled={saving || !password || !confirmPassword}>{saving ? "در حال ذخیره…" : "تغییر رمز ورود"}</Button></div></Card><Card className={`p-5 sm:p-6 ${mfaEnabled ? "border-emerald-200 bg-emerald-50/40" : "border-slate-200 bg-slate-50/60"}`}><div className="flex flex-wrap items-start justify-between gap-5"><SectionHeading icon={mfaEnabled ? <ShieldCheck className="h-5 w-5" /> : <ShieldAlert className="h-5 w-5" />} title="ورود دومرحله‌ای" description={mfaEnabled ? "پس از رمز عبور، کد ۶ رقمی به ایمیل ادمین ارسال می‌شود." : "ورود فقط با ایمیل و رمز عبور انجام می‌شود."} /><Badge tone={mfaEnabled ? "emerald" : "slate"}>{mfaEnabled ? "فعال" : "غیرفعال"}</Badge></div><div className="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-white/80 bg-white/80 px-4 py-3"><div><p className="text-sm font-black text-slate-800">محافظت با کد ایمیل</p><p className="mt-1 text-xs font-bold text-slate-500">می‌توانید این قابلیت را برای حساب خودتان تغییر دهید.</p></div><Button type="button" variant={mfaEnabled ? "secondary" : "primary"} size="sm" onClick={() => void toggleMfa(!mfaEnabled)} disabled={mfaSaving}>{mfaSaving ? "در حال ذخیره…" : mfaEnabled ? "غیرفعال کردن" : "فعال کردن"}</Button></div></Card></div> : null}
+
+    {activeSection === "notifications" ? <NotificationSettingsV2Panel scope="admin" /> : null}
+
+    {false ? <div></div> : null}
 
     {activeSection === "sessions" ? <Card className="p-5 sm:p-6"><div className="flex flex-wrap items-start justify-between gap-4"><SectionHeading icon={<Clock3 className="h-5 w-5" />} title="نشست‌های ورود" description="دستگاه‌های متصل به حساب را بررسی و نشست‌های مشکوک را قطع کن." /><Button type="button" variant="secondary" size="sm" onClick={() => void loadSessions()} disabled={sessionsLoading}><RefreshCw className={sessionsLoading ? "h-4 w-4 animate-spin" : "h-4 w-4"} />به‌روزرسانی</Button></div>{sessionsError ? <div role="alert" className="mt-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-bold text-rose-800">{sessionsError}</div> : null}{!storageAvailable && !sessionsError ? <div role="status" className="mt-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-bold text-amber-800">تاریخچه نشست‌ها هنوز روی سرور فعال نشده است.</div> : null}{sessionsLoading ? <p className="mt-6 text-sm font-bold text-slate-500">در حال دریافت نشست‌ها…</p> : <div className="mt-6 space-y-6"><SessionList title="نشست‌های فعال" sessions={activeSessions} onRevoke={revokeSession} revokingId={revokingId} empty="نشست فعال دیگری ثبت نشده است." /><SessionList title="نشست‌های غیرفعال" sessions={inactiveSessions} empty="نشست غیرفعالی ثبت نشده است." /></div>}</Card> : null}
   </div>;

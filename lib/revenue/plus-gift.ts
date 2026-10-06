@@ -1,6 +1,7 @@
 import { Prisma, SubscriptionStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { ensurePersonalWorkspaceForUser } from "@/lib/workspaces/service";
+import { persistPlusStartedNotification } from "@/lib/notifications/phase4-events";
 import {
   addGiftDuration,
   getRawagRevenueConfig,
@@ -220,6 +221,14 @@ export async function grantEligibleSignupPlusGift(userId: string): Promise<GiftG
           qualifiedAt: eligibility.qualifiedAt.toISOString(),
         } as Prisma.InputJsonValue,
       },
+    });
+
+    await persistPlusStartedNotification(tx, {
+      subscriptionId: subscription.id,
+      userId: canonical.id,
+      startsAt,
+      endsAt,
+      accessSource: "gift",
     });
 
     return {

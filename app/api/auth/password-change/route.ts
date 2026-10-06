@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { destroySession, getSessionUserId } from "@/lib/auth/session";
 import { changeUserPassword } from "@/lib/auth/user-password";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
+import { emitNotificationEvent } from "@/lib/notifications/events";
 
 export async function POST(request: Request) {
   const userId = await getSessionUserId();
@@ -21,6 +22,15 @@ export async function POST(request: Request) {
   try {
     const result = await changeUserPassword(userId, password);
     if (!result.ok) return NextResponse.json({ message: result.message }, { status: 400 });
+    await emitNotificationEvent({
+      eventKey: `account-security:${userId}:forced-password-changed:${Date.now()}`,
+      type: "account.security.changed",
+      entityType: "user",
+      entityId: userId,
+      ownerUserId: userId,
+      payload: { changeType: "password_changed", targetHref: "/me?view=security" },
+      recipients: [{ type: "USER", id: userId }],
+    });
     await destroySession();
     return NextResponse.json({ ok: true, redirectTo: "/auth", message: "رمز عبور تغییر کرد. برای ادامه دوباره وارد شوید." });
   } catch (error) {

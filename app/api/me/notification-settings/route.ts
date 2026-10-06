@@ -42,6 +42,20 @@ function object(value: unknown): Record<string, unknown> {
     : {};
 }
 
+function validClock(value: unknown) {
+  return typeof value === "string" && /^(?:[01]\\d|2[0-3]):[0-5]\\d$/.test(value);
+}
+
+function validTimeZone(value: unknown) {
+  if (typeof value !== "string" || value.length > 80) return false;
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: value }).format(new Date());
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function patchFromBody(value: unknown): Partial<NotificationPreferenceSettings> {
   const root = object(value);
   const patch: Partial<NotificationPreferenceSettings> = {};
@@ -92,17 +106,19 @@ function patchFromBody(value: unknown): Partial<NotificationPreferenceSettings> 
 
   if (root.quietHours !== undefined) {
     const quiet = object(root.quietHours);
-    const next: NotificationPreferenceSettings["quietHours"] = {
-      enabled: Boolean(quiet.enabled),
-      start: typeof quiet.start === "string" ? quiet.start : "22:00",
-      end: typeof quiet.end === "string" ? quiet.end : "08:00",
-      timezone: typeof quiet.timezone === "string" ? quiet.timezone : "Asia/Tehran",
+    if (!validClock(quiet.start) || !validClock(quiet.end) || !validTimeZone(quiet.timezone)) {
+      throw new Error("INVALID_QUIET_HOURS");
+    }
+    patch.quietHours = {
+      enabled: quiet.enabled === true,
+      start: quiet.start as string,
+      end: quiet.end as string,
+      timezone: quiet.timezone as string,
       channels: {
         email: object(quiet.channels).email !== false,
         push: object(quiet.channels).push !== false,
       },
     };
-    patch.quietHours = next;
   }
 
   if (root.pushDetailMode !== undefined) {

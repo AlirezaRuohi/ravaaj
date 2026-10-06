@@ -66,7 +66,7 @@ export function NotificationPhase2AdminPanel() {
   return (
     <section className="rounded-[24px] border border-violet-100 bg-white p-5 shadow-[0_12px_36px_rgba(76,29,149,.06)]">
       <div className="flex flex-col gap-3 border-b border-violet-100 pb-4 sm:flex-row sm:items-start sm:justify-between">
-        <div><div className="flex items-center gap-2 text-violet-700"><Users className="h-5 w-5" /><span className="text-xs font-black">اعلان‌های عملیاتی فاز ۲</span></div><h2 className="mt-2 text-lg font-black text-slate-950">گیرندگان مدیریتی</h2><p className="mt-1 max-w-3xl text-xs font-bold leading-6 text-slate-500">برای ثبت‌نام و ارسال محتوای جدید مشخص کن کدام مدیران اعلان داخل پنل و ایمیل را دریافت کنند. فقط مدیر فعال و دارای دسترسی مرتبط قابل انتخاب است.</p></div>
+        <div><div className="flex items-center gap-2 text-violet-700"><Users className="h-5 w-5" /><span className="text-xs font-black">اعلان‌های عملیاتی فاز ۲</span></div><h2 className="mt-2 text-lg font-black text-slate-950">گیرندگان مدیریتی</h2><p className="mt-1 max-w-3xl text-xs font-bold leading-6 text-slate-500">برای ثبت‌نام، بررسی محتوا، پشتیبانی، مالی و اختلال ارسال مشخص کن کدام مدیران اعلان داخل پنل و ایمیل را دریافت کنند. فقط مدیر فعال و دارای دسترسی مرتبط قابل انتخاب است.</p></div>
         <div className="rounded-2xl bg-emerald-50 px-3 py-2 text-[11px] font-black text-emerald-700"><ShieldCheck className="ml-1 inline h-4 w-4" />SMS اعلان‌ها خاموش است</div>
       </div>
       {feedback ? <div role="status" aria-live="polite" className="mt-4 rounded-xl bg-slate-50 px-3 py-2 text-xs font-bold text-slate-600">{feedback}</div> : null}

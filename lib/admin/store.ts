@@ -5,7 +5,7 @@ import { writeAdminAudit } from "@/lib/admin/audit-service";
 import { createApprovalRequest } from "@/lib/admin/approval-service";
 import { revokeUserSessions } from "@/lib/auth/session";
 import { permissionRequirementForEntityAction } from "@/lib/auth/admin-rbac";
-import { dbCreateNotification } from "@/lib/data/notifications";
+import { emitNotificationEvent } from "@/lib/notifications/events";
 import { validatePhone } from "@/lib/auth/phone";
 import { validateUsernamePolicy } from "@/lib/auth/username-policy";
 import { normalizeNationalCode, validateNationalCode } from "@/lib/auth/national-code";
@@ -345,16 +345,31 @@ export async function updateAdminCampaignOrder(
   });
 
   if (updated.userId && statusChanged) {
-    await dbCreateNotification({
-      userId: updated.userId,
-      type: "campaign_order_status",
-      title: "وضعیت سفارش همراهی تغییر کرد",
-      body: `${updated.rewardTitle ?? updated.reward?.title ?? "سفارش همراهی"} · ${updated.fulfillmentStatus}`,
-      entityType: "campaign",
-      entitySlug: updated.campaign.slug,
-      targetHref: `/hamrahi/${encodeURIComponent(updated.campaign.slug)}`,
-      dedupeKey: `campaign-order:${updated.id}:${updated.fulfillmentStatus}`,
-    });
+    const readyStatuses = new Set(["ready_to_ship", "digital_ready", "service_scheduled", "ready_for_pickup"]);
+    const sentStatuses = new Set(["shipped", "digital_delivered", "service_completed", "picked_up"]);
+    const eventType = readyStatuses.has(updated.fulfillmentStatus)
+      ? "reward.ready"
+      : sentStatuses.has(updated.fulfillmentStatus)
+        ? "reward.shipped"
+        : null;
+    if (eventType) {
+      await emitNotificationEvent({
+        eventKey: `campaign-order:${updated.id}:${updated.fulfillmentStatus}`,
+        type: eventType,
+        entityType: "campaign",
+        entityId: updated.id,
+        entitySlug: updated.campaign.slug,
+        ownerUserId: updated.userId,
+        payload: {
+          title: updated.rewardTitle ?? updated.reward?.title ?? "پاداش همراهی",
+          campaignTitle: updated.campaign.title,
+          fulfillmentStatus: updated.fulfillmentStatus,
+          trackingCode: updated.trackingCode ?? null,
+          targetHref: `/hamrahi/${encodeURIComponent(updated.campaign.slug)}`,
+        },
+        recipients: [{ type: "USER", id: updated.userId }],
+      });
+    }
   }
 
   return { ok: true, message: "وضعیت سفارش همراهی ذخیره شد.", data };
@@ -1217,17 +1232,22 @@ function normalizeTicketMessages(ticketId: string, messages: AnyRecord[] | undef
   return out;
 }
 
-async function notifyTicketAnswered(ticket: { id: string; userId: string | null; subject?: string | null }, replyText: string) {
+async function notifyTicketAnswered(
+  ticket: { id: string; userId: string | null; subject?: string | null },
+  messageId: string,
+) {
   if (!ticket.userId) return;
-  await dbCreateNotification({
-    userId: ticket.userId,
-    type: "support",
-    actorName: "پشتیبانی رواج",
-    title: "پاسخ تیکت شما ثبت شد",
-    body: replyText.length > 140 ? `${replyText.slice(0, 137)}…` : replyText,
-    entityType: null,
-    entitySlug: `/me/support/${ticket.id}`,
-    discussionId: ticket.id,
+  await emitNotificationEvent({
+    eventKey: `support:${ticket.id}:reply:${messageId}`,
+    type: "support.reply",
+    entityType: "support_ticket",
+    entityId: ticket.id,
+    ownerUserId: ticket.userId,
+    payload: {
+      title: ticket.subject || "پشتیبانی رواج",
+      targetHref: `/me/support/${encodeURIComponent(ticket.id)}`,
+    },
+    recipients: [{ type: "USER", id: ticket.userId }],
   });
 }
 async function getMergedTicket(recordId: string): Promise<AnyRecord | undefined> {
@@ -1425,7 +1445,7 @@ export async function updateAdminTicket(id: string, body: Record<string, unknown
         : await prisma.supportMessage.create({ data: { ticketId: core.id, sender: "support", body: replyText } })
             .then((m) => ({ id: m.id, sender: m.sender, body: m.body, createdAt: fa(m.createdAt) }))
             .catch(() => null);
-      await notifyTicketAnswered(core, replyText);
+      if (createdSupportMessage?.id) await notifyTicketAnswered(core, String(createdSupportMessage.id));
     } else {
       createdSupportMessage = {
         id: `MSG-${Date.now().toString(36).toUpperCase()}`,

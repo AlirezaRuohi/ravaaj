@@ -211,3 +211,24 @@ export async function pruneBackgroundJobs(input?: {
   });
   return deleted.count;
 }
+
+
+export async function deferBackgroundJob(input: {
+  id: string;
+  workerId: string;
+  runAt: Date;
+  reason?: string;
+}) {
+  return prisma.backgroundJob.updateMany({
+    where: { id: input.id, status: "running", lockedBy: input.workerId },
+    data: {
+      status: "queued",
+      runAt: input.runAt,
+      lockedAt: null,
+      lockedBy: null,
+      finishedAt: null,
+      lastError: input.reason?.slice(0, 2000) ?? "deferred",
+      attempts: { decrement: 1 },
+    },
+  });
+}

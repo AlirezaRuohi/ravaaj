@@ -106,6 +106,36 @@ export function buildNotificationCopy(
   if (eventType === "account.security.changed") {
     return { title: "تنظیمات امنیتی حساب تغییر کرد", body: "یک تغییر امنیتی در حساب ثبت شده است. اگر این تغییر را انجام ندادی، امنیت حسابت را بررسی کن.", ctaLabel: "بررسی امنیت حساب", targetHref, pushTitle: "تغییر امنیتی در حساب", pushBody: "برای بررسی جزئیات وارد رواج شو." };
   }
+  if (eventType === "payment.action_required") {
+    return { title: "پرداخت نیازمند بررسی است", body: "وضعیت پرداخت قطعی نشده یا به اقدام نیاز دارد. جزئیات همان سفارش را بررسی کن.", ctaLabel: "بررسی پرداخت", targetHref, pushTitle: "پرداخت نیازمند بررسی", pushBody: "برای دیدن وضعیت سفارش وارد رواج شو." };
+  }
+  if (eventType === "reward.ready") {
+    return { title: `${title} آماده است`, body: "وضعیت پاداش همراهی تغییر کرده است. جزئیات دریافت را داخل رواج ببین.", ctaLabel: "مشاهده پاداش", targetHref, pushTitle: "پاداش همراهی آماده است", pushBody: "جزئیات دریافت را داخل رواج ببین." };
+  }
+  if (eventType === "reward.shipped") {
+    return { title: `${title} ارسال یا تحویل شد`, body: "وضعیت تحویل پاداش همراهی به‌روزرسانی شده است.", ctaLabel: "پیگیری پاداش", targetHref, pushTitle: "وضعیت پاداش تغییر کرد", pushBody: "برای پیگیری وارد رواج شو." };
+  }
+  if (eventType === "identity.access.changed") {
+    return { title: "دسترسی هویت شما تغییر کرد", body: `دسترسی مرتبط با ${title} به‌روزرسانی شده است. سطح دسترسی فعلی را داخل حساب بررسی کن.`, ctaLabel: "بررسی دسترسی", targetHref, pushTitle: "دسترسی شما تغییر کرد", pushBody: "برای بررسی جزئیات وارد رواج شو." };
+  }
+  if (eventType === "subscription.plus.started") {
+    return { title: "رواج پلاس فعال شد", body: "دوره جدید رواج پلاس ثبت شده است. تاریخ دوره و امکانات فعال را در حساب ببین.", ctaLabel: "مشاهده پلاس", targetHref, pushTitle: "رواج پلاس فعال شد", pushBody: "جزئیات دوره را داخل رواج ببین." };
+  }
+  if (eventType === "subscription.plus.ending_soon") {
+    return { title: "پایان رواج پلاس نزدیک است", body: "دوره فعلی رواج پلاس به پایان نزدیک شده است. تاریخ دقیق را در حساب بررسی کن.", ctaLabel: "مشاهده اشتراک", targetHref, pushTitle: "پایان رواج پلاس نزدیک است", pushBody: "تاریخ پایان را داخل حساب ببین." };
+  }
+  if (eventType === "subscription.plus.ended") {
+    return { title: "دوره رواج پلاس پایان یافت", body: "دوره قبلی به پایان رسیده و وضعیت جدید حساب ثبت شده است.", ctaLabel: "مشاهده حساب", targetHref, pushTitle: "رواج پلاس پایان یافت", pushBody: "وضعیت جدید حساب را داخل رواج ببین." };
+  }
+  if (eventType === "admin.support.needs_attention") {
+    return { title: `پشتیبانی نیازمند رسیدگی: ${title}`, body: "یک تیکت یا پیام تازه از کاربر نیازمند بررسی است.", ctaLabel: "بررسی پشتیبانی", targetHref, pushTitle: "پشتیبانی نیازمند رسیدگی", pushBody: "یک پیام تازه در صف پشتیبانی است." };
+  }
+  if (eventType === "admin.finance.review_required") {
+    return { title: `بررسی مالی لازم است: ${title}`, body: "یک عملیات مالی یا درخواست توقف به تصمیم مدیر مالی نیاز دارد.", ctaLabel: "بررسی عملیات مالی", targetHref, pushTitle: "بررسی مالی لازم است", pushBody: "یک مورد تازه برای بررسی مالی ثبت شده است." };
+  }
+  if (eventType === "admin.delivery.degraded") {
+    return { title: "اختلال پایدار در ارسال اعلان", body: "یک delivery پس از تلاش‌های مجاز به نتیجه نرسیده است. گزارش امن ارسال را بررسی کن.", ctaLabel: "مشاهده گزارش ارسال", targetHref, pushTitle: "اختلال ارسال اعلان", pushBody: "یک خطای پایدار در ارسال ثبت شده است." };
+  }
   if (eventType === "admin.user.registered") {
     return { title: "ثبت‌نام جدید در رواج", body: "یک حساب تازه ساخته شده است. جزئیات مجاز را در پنل مدیریت ببین.", ctaLabel: "مشاهده کاربر", targetHref, pushTitle: "ثبت‌نام جدید", pushBody: "یک حساب تازه در رواج ساخته شده است." };
   }

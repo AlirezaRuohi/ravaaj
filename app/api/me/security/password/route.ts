@@ -8,6 +8,7 @@ import {
 } from "@/lib/auth/user-password";
 import { isDatabaseSchemaDriftError } from "@/lib/db/schema-compat";
 import { authenticatedWriteRateLimit } from "@/lib/security/rate-limit";
+import { emitNotificationEvent } from "@/lib/notifications/events";
 
 /**
  * Account settings needs its own password endpoint: `/api/auth/password-change`
@@ -74,6 +75,15 @@ export async function POST(request: Request) {
     if (!state.hasPassword) {
       const created = await initializeUserPassword(userId, password);
       if (!created.ok) return NextResponse.json({ ok: false, message: created.message }, { status: 400 });
+      await emitNotificationEvent({
+        eventKey: `account-security:${userId}:password-initialized:${Date.now()}`,
+        type: "account.security.changed",
+        entityType: "user",
+        entityId: userId,
+        ownerUserId: userId,
+        payload: { changeType: "password_initialized", targetHref: "/me?view=security" },
+        recipients: [{ type: "USER", id: userId }],
+      });
       return NextResponse.json({
         ok: true,
         hasPassword: true,
@@ -96,6 +106,15 @@ export async function POST(request: Request) {
 
     const changed = await changeUserPassword(userId, password);
     if (!changed.ok) return NextResponse.json({ ok: false, message: changed.message }, { status: 400 });
+    await emitNotificationEvent({
+      eventKey: `account-security:${userId}:password-changed:${Date.now()}`,
+      type: "account.security.changed",
+      entityType: "user",
+      entityId: userId,
+      ownerUserId: userId,
+      payload: { changeType: "password_changed", targetHref: "/me?view=security" },
+      recipients: [{ type: "USER", id: userId }],
+    });
     await destroySession();
     return NextResponse.json({
       ok: true,

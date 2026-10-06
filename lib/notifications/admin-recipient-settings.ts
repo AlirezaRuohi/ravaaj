@@ -11,6 +11,9 @@ export const PHASE2_ADMIN_RECIPIENT_EVENTS = [
   { type: "admin.content.product.submitted", label: "محصول جدید برای بررسی" },
   { type: "admin.content.need.submitted", label: "نیاز جدید برای بررسی" },
   { type: "admin.content.campaign.submitted", label: "همراهی جدید برای بررسی" },
+  { type: "admin.support.needs_attention", label: "پشتیبانی نیازمند رسیدگی" },
+  { type: "admin.finance.review_required", label: "عملیات مالی نیازمند بررسی" },
+  { type: "admin.delivery.degraded", label: "اختلال پایدار ارسال اعلان" },
 ] as const;
 
 export type Phase2AdminRecipientEventType = (typeof PHASE2_ADMIN_RECIPIENT_EVENTS)[number]["type"];

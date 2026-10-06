@@ -5,6 +5,7 @@ import { sendUserAlertEmail } from "@/lib/communications/email";
 import {
   claimNextBackgroundJob,
   completeBackgroundJob,
+  deferBackgroundJob,
   failBackgroundJob,
 } from "@/lib/jobs/background-queue";
 import { notificationEventDefinition, type NotificationChannel, type NotificationRecipientType } from "@/lib/notifications/catalog";
@@ -18,6 +19,8 @@ import {
   decodeStoredSubscription,
   revokeGonePushSubscription,
 } from "@/lib/notifications/push-subscriptions";
+import { notificationQuietHoursUntil } from "@/lib/notifications/quiet-hours";
+import { persistAdminDeliveryDegraded } from "@/lib/notifications/phase4-events";
 import {
   PushSubscriptionDataError,
   sendWebPushMessage,
@@ -68,7 +71,7 @@ async function eligibleRecipient(delivery: {
   return null;
 }
 
-async function dispatchDelivery(deliveryId: string): Promise<{ retry: boolean }> {
+async function dispatchDelivery(deliveryId: string): Promise<{ retry: boolean; deferUntil?: Date }> {
   const delivery = await prisma.notificationDelivery.findUnique({
     where: { id: deliveryId },
     include: { event: true, pushSubscription: true },
@@ -112,8 +115,41 @@ async function dispatchDelivery(deliveryId: string): Promise<{ retry: boolean }>
     return { retry: false };
   }
 
+  const quietUntil = notificationQuietHoursUntil(settings, channel, now);
+  if (quietUntil) {
+    const deadline = delivery.ttlAt ?? delivery.event.expiresAt;
+    if (deadline && quietUntil >= deadline) {
+      await skip(delivery.id, "expired");
+      return { retry: false };
+    }
+    await prisma.notificationDelivery.update({
+      where: { id: delivery.id },
+      data: {
+        status: "retrying",
+        nextAttemptAt: quietUntil,
+        skipReason: "quiet_hours_deferred",
+        lastError: null,
+      },
+    });
+    return { retry: false, deferUntil: quietUntil };
+  }
+
   const payload = object(delivery.event.payload);
-  const copy = buildNotificationCopy(delivery.event.type, payload, recipientType);
+  let copy = buildNotificationCopy(delivery.event.type, payload, recipientType);
+  const templatePolicy = await prisma.notificationPolicy.findUnique({
+    where: { key: `template:${delivery.event.type}` },
+    select: { enabled: true, settings: true },
+  });
+  if (templatePolicy?.enabled) {
+    const template = object(templatePolicy.settings);
+    copy = {
+      ...copy,
+      title: typeof template.title === "string" && template.title.trim() ? template.title.trim().slice(0, 180) : copy.title,
+      body: typeof template.body === "string" && template.body.trim() ? template.body.trim().slice(0, 2000) : copy.body,
+      pushTitle: typeof template.pushTitle === "string" && template.pushTitle.trim() ? template.pushTitle.trim().slice(0, 120) : copy.pushTitle,
+      pushBody: typeof template.pushBody === "string" && template.pushBody.trim() ? template.pushBody.trim().slice(0, 300) : copy.pushBody,
+    };
+  }
 
   if (channel === "in_app") {
     if (recipientType === "USER" && delivery.userId) {
@@ -190,6 +226,14 @@ async function dispatchDelivery(deliveryId: string): Promise<{ retry: boolean }>
               lastError: errorText(error),
             },
       });
+      if (!retry && delivery.event.type !== "admin.delivery.degraded") {
+        await persistAdminDeliveryDegraded({
+          deliveryId: delivery.id,
+          eventType: delivery.event.type,
+          channel,
+          error: errorText(error),
+        }).catch(() => undefined);
+      }
       return { retry };
     }
   }
@@ -236,11 +280,13 @@ async function dispatchDelivery(deliveryId: string): Promise<{ retry: boolean }>
         orderBy: { createdAt: "asc" },
       });
       let retry = false;
+      let deferUntil: Date | undefined;
       for (const child of children) {
         const result = await dispatchDelivery(child.id);
         retry = retry || result.retry;
+        if (result.deferUntil && (!deferUntil || result.deferUntil < deferUntil)) deferUntil = result.deferUntil;
       }
-      return { retry };
+      return deferUntil ? { retry, deferUntil } : { retry };
     }
 
     if (!delivery.pushSubscription || delivery.pushSubscription.status !== "active") {
@@ -319,6 +365,7 @@ async function dispatchDelivery(deliveryId: string): Promise<{ retry: boolean }>
 
       const nextAttempts = delivery.attempts + 1;
       const retry = (result.status === 429 || result.status >= 500) && nextAttempts < delivery.maxAttempts;
+      const providerError = `push provider HTTP ${result.status}: ${result.responseText}`.slice(0, 1000);
       await prisma.notificationDelivery.update({
         where: { id: delivery.id },
         data: retry
@@ -326,14 +373,22 @@ async function dispatchDelivery(deliveryId: string): Promise<{ retry: boolean }>
               status: "retrying",
               attempts: nextAttempts,
               nextAttemptAt: new Date(now.getTime() + retryDelay(nextAttempts) * 1000),
-              lastError: `push provider HTTP ${result.status}: ${result.responseText}`.slice(0, 1000),
+              lastError: providerError,
             }
           : {
               status: "failed",
               attempts: nextAttempts,
-              lastError: `push provider HTTP ${result.status}: ${result.responseText}`.slice(0, 1000),
+              lastError: providerError,
             },
       });
+      if (!retry && delivery.event.type !== "admin.delivery.degraded") {
+        await persistAdminDeliveryDegraded({
+          deliveryId: delivery.id,
+          eventType: delivery.event.type,
+          channel,
+          error: providerError,
+        }).catch(() => undefined);
+      }
       return { retry };
     } catch (error) {
       const nextAttempts = delivery.attempts + 1;
@@ -366,6 +421,14 @@ async function dispatchDelivery(deliveryId: string): Promise<{ retry: boolean }>
               lastError: errorText(error),
             },
       });
+      if (!retry && delivery.event.type !== "admin.delivery.degraded") {
+        await persistAdminDeliveryDegraded({
+          deliveryId: delivery.id,
+          eventType: delivery.event.type,
+          channel,
+          error: errorText(error),
+        }).catch(() => undefined);
+      }
       return { retry };
     }
   }
@@ -389,9 +452,21 @@ async function processJob(job: BackgroundJob, workerId: string) {
     orderBy: { createdAt: "asc" },
   });
   let retry = false;
+  let deferUntil: Date | null = null;
   for (const delivery of deliveries) {
     const result = await dispatchDelivery(delivery.id);
     retry = retry || result.retry;
+    if (result.deferUntil && (!deferUntil || result.deferUntil < deferUntil)) deferUntil = result.deferUntil;
+  }
+  if (deferUntil) {
+    const deferred = await deferBackgroundJob({
+      id: job.id,
+      workerId,
+      runAt: deferUntil,
+      reason: "quiet_hours_deferred",
+    });
+    if (!deferred.count) throw new Error("notification job lock lost before defer");
+    return { requeued: true };
   }
   if (retry) {
     await failBackgroundJob({

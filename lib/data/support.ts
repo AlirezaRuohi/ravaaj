@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db/prisma";
+import { persistAdminSupportAttention } from "@/lib/notifications/phase4-events";
 
 export type SupportTicketView = {
   id: string;
@@ -46,8 +47,17 @@ export async function dbCreateSupportTicket(userId: string | null, input: { subj
   const message = input.message?.trim();
   if (!subject) return { ok: false as const, status: 400, error: "موضوع تیکت لازم است." };
   if (!message) return { ok: false as const, status: 400, error: "متن تیکت لازم است." };
-  const t = await prisma.supportTicket.create({
-    data: { userId, subject, message, category: input.category?.trim() || null },
+  const t = await prisma.$transaction(async (tx) => {
+    const created = await tx.supportTicket.create({
+      data: { userId, subject, message, category: input.category?.trim() || null },
+    });
+    await persistAdminSupportAttention(tx, {
+      ticketId: created.id,
+      userId,
+      subject: created.subject,
+      messageId: `${created.id}-init`,
+    });
+    return created;
   });
   return { ok: true as const, id: t.id };
 }
@@ -88,16 +98,25 @@ export async function dbGetTicketThread(userId: string, id: string) {
 export async function dbAddSupportMessage(userId: string, id: string, body: string) {
   const text = body?.trim();
   if (!text) return { ok: false as const, status: 400, error: "متن پیام لازم است." };
-  const t = await prisma.supportTicket.findUnique({ where: { id }, select: { userId: true, status: true } });
-  if (!t) return { ok: false as const, status: 404, error: "تیکت پیدا نشد." };
-  if (t.userId !== userId) return { ok: false as const, status: 403, error: "این تیکت متعلق به تو نیست." };
-  const msg = await prisma.supportMessage.create({ data: { ticketId: id, sender: "user", body: text } });
-  const reopened = t.status === "closed";
-  // هر آپدیت `updatedAt` را تازه می‌کند (lastActivity)؛ بسته‌بودن را باز می‌کنیم.
-  await prisma.supportTicket.update({ where: { id }, data: { status: reopened ? "open" : t.status } });
+  const result = await prisma.$transaction(async (tx) => {
+    const t = await tx.supportTicket.findUnique({ where: { id }, select: { userId: true, status: true, subject: true } });
+    if (!t) return { error: { status: 404, error: "تیکت پیدا نشد." } } as const;
+    if (t.userId !== userId) return { error: { status: 403, error: "این تیکت متعلق به تو نیست." } } as const;
+    const msg = await tx.supportMessage.create({ data: { ticketId: id, sender: "user", body: text } });
+    const reopened = t.status === "closed";
+    await tx.supportTicket.update({ where: { id }, data: { status: reopened ? "open" : t.status } });
+    await persistAdminSupportAttention(tx, {
+      ticketId: id,
+      userId,
+      subject: t.subject,
+      messageId: msg.id,
+    });
+    return { t, msg, reopened } as const;
+  });
+  if ("error" in result) return { ok: false as const, ...result.error };
   return {
     ok: true as const,
-    reopened,
-    message: { id: msg.id, sender: "user" as const, body: msg.body, createdAt: msg.createdAt.toISOString() },
+    reopened: result.reopened,
+    message: { id: result.msg.id, sender: "user" as const, body: result.msg.body, createdAt: result.msg.createdAt.toISOString() },
   };
 }

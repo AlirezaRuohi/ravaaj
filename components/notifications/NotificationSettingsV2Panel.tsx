@@ -36,6 +36,7 @@ type Payload = {
 };
 
 const CATEGORY_LABELS: Record<string, string> = {
+  admin_operations: "عملیات مدیریتی",
   content_review: "نتیجهٔ بررسی محتوای من",
   payments_rewards: "پرداخت و پاداش",
   support: "پشتیبانی",
@@ -62,7 +63,7 @@ function nextOverride(value: Override): Override {
   return value === "inherit" ? "on" : value === "on" ? "off" : "inherit";
 }
 
-export function NotificationSettingsV2Panel() {
+export function NotificationSettingsV2Panel({ scope = "user" }: { scope?: "user" | "admin" }) {
   const [data, setData] = useState<Payload | null>(null);
   const [loading, setLoading] = useState(true);
   const [busyKey, setBusyKey] = useState<string | null>(null);
@@ -71,7 +72,8 @@ export function NotificationSettingsV2Panel() {
 
   const load = useCallback(async () => {
     try {
-      const response = await fetch("/api/me/notification-settings", { credentials: "include", cache: "no-store" });
+      const endpoint = scope === "admin" ? "/api/admin/notification-settings" : "/api/me/notification-settings";
+      const response = await fetch(endpoint, { credentials: "include", cache: "no-store" });
       if (!response.ok) throw new Error("دریافت تنظیمات اعلان انجام نشد.");
       setData(await response.json() as Payload);
     } catch (error) {
@@ -79,7 +81,7 @@ export function NotificationSettingsV2Panel() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [scope]);
 
   useEffect(() => scheduleEffectTask(load), [load]);
   useEffect(() => {
@@ -96,7 +98,8 @@ export function NotificationSettingsV2Panel() {
     setBusyKey(key);
     setFeedback(null);
     try {
-      const response = await fetch("/api/me/notification-settings", {
+      const endpoint = scope === "admin" ? "/api/admin/notification-settings" : "/api/me/notification-settings";
+      const response = await fetch(endpoint, {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
@@ -206,7 +209,7 @@ export function NotificationSettingsV2Panel() {
         </article>
       </section>
 
-      <PushDeviceManager scope="user" />
+      <PushDeviceManager scope={scope} />
 
       <section className="rounded-[24px] border border-slate-100 bg-white p-4 sm:p-5">
         <h2 className="text-base font-black text-slate-900">چه اعلان‌هایی دریافت کنم؟</h2>
@@ -315,29 +318,48 @@ export function NotificationSettingsV2Panel() {
 
       <section className="rounded-[24px] border border-slate-100 bg-white p-4 sm:p-5">
         <h2 className="text-base font-black text-slate-900">زمان و حریم خصوصی</h2>
-        <div className="mt-4 grid gap-3 md:grid-cols-2">
+        <div className="mt-4 grid gap-3 lg:grid-cols-2">
+          <div className="rounded-2xl border border-slate-100 p-4">
+            <div className="flex items-center justify-between gap-3">
+              <div><p className="text-xs font-black text-slate-800">سکوت زمانی</p><p className="mt-1 text-[11px] font-bold text-slate-500">ایمیل و Push تا پایان این بازه به تعویق می‌افتند؛ اعلان داخل رواج فوری می‌ماند.</p></div>
+              <button type="button" role="switch" aria-checked={data.settings.quietHours.enabled} disabled={Boolean(busyKey)}
+                onClick={() => {
+                  const quietHours={...data.settings.quietHours,enabled:!data.settings.quietHours.enabled};
+                  void save({quietHours},"quiet:enabled",(current)=>({...current,settings:{...current.settings,quietHours}}));
+                }}
+                className={`relative h-8 w-14 shrink-0 rounded-full p-1 transition disabled:opacity-50 ${data.settings.quietHours.enabled?"bg-violet-700":"bg-slate-200"}`}>
+                <span className={`block h-6 w-6 rounded-full bg-white shadow-sm transition-transform ${data.settings.quietHours.enabled?"-translate-x-6":"translate-x-0"}`} />
+              </button>
+            </div>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <label className="text-[11px] font-black text-slate-600">شروع<input type="time" value={data.settings.quietHours.start} disabled={Boolean(busyKey)}
+                onChange={(event)=>{const quietHours={...data.settings.quietHours,start:event.target.value};void save({quietHours},"quiet:start",(current)=>({...current,settings:{...current.settings,quietHours}}));}}
+                className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 px-3" /></label>
+              <label className="text-[11px] font-black text-slate-600">پایان<input type="time" value={data.settings.quietHours.end} disabled={Boolean(busyKey)}
+                onChange={(event)=>{const quietHours={...data.settings.quietHours,end:event.target.value};void save({quietHours},"quiet:end",(current)=>({...current,settings:{...current.settings,quietHours}}));}}
+                className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 px-3" /></label>
+            </div>
+            <label className="mt-3 block text-[11px] font-black text-slate-600">منطقه زمانی<input value={data.settings.quietHours.timezone} disabled={Boolean(busyKey)}
+              onChange={(event)=>setData((current)=>current?{...current,settings:{...current.settings,quietHours:{...current.settings.quietHours,timezone:event.target.value}}}:current)}
+              onBlur={(event)=>{const quietHours={...data.settings.quietHours,timezone:event.target.value};void save({quietHours},"quiet:timezone",(current)=>({...current,settings:{...current.settings,quietHours}}));}}
+              placeholder="Asia/Tehran" dir="ltr" className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 px-3 text-left" /></label>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {(["email","push"] as const).map((channel)=><button key={channel} type="button" disabled={Boolean(busyKey)}
+                onClick={()=>{const quietHours={...data.settings.quietHours,channels:{...data.settings.quietHours.channels,[channel]:!data.settings.quietHours.channels[channel]}};void save({quietHours},`quiet:${channel}`,(current)=>({...current,settings:{...current.settings,quietHours}}));}}
+                className={`min-h-10 rounded-xl border px-3 text-xs font-black ${data.settings.quietHours.channels[channel]?"border-violet-200 bg-violet-50 text-violet-700":"border-slate-200 text-slate-500"}`}>
+                {channel==="email"?"تعویق ایمیل":"تعویق Push"}
+              </button>)}
+            </div>
+          </div>
           <label className="rounded-2xl border border-slate-100 p-4">
             <span className="text-xs font-black text-slate-800">نمایش جزئیات روی اعلان دستگاه</span>
-            <select
-              value={data.settings.pushDetailMode}
-              disabled={Boolean(busyKey)}
-              onChange={(event) => {
-                const value = event.target.value === "title" ? "title" : "private";
-                void save(
-                  { pushDetailMode: value },
-                  "push-detail",
-                  (current) => ({ ...current, settings: { ...current.settings, pushDetailMode: value } }),
-                );
-              }}
-              className="mt-2 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-bold outline-none focus:border-violet-400"
-            >
-              <option value="private">متن عمومی و خصوصی‌تر</option>
-              <option value="title">نمایش عنوان مجاز محتوا</option>
+            <select value={data.settings.pushDetailMode} disabled={Boolean(busyKey)}
+              onChange={(event)=>{const value=event.target.value==="title"?"title":"private";void save({pushDetailMode:value},"push-detail",(current)=>({...current,settings:{...current.settings,pushDetailMode:value}}));}}
+              className="mt-2 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-bold outline-none focus:border-violet-400">
+              <option value="private">متن عمومی و خصوصی‌تر</option><option value="title">نمایش عنوان مجاز محتوا</option>
             </select>
+            <p className="mt-3 text-xs font-bold leading-6 text-violet-800">خاموش‌کردن یک رویداد یا کانال فقط ارسال آینده را متوقف می‌کند؛ سابقهٔ تصمیم و عملیات از بین نمی‌رود.</p>
           </label>
-          <div className="rounded-2xl border border-violet-100 bg-violet-50/60 p-4 text-xs font-bold leading-6 text-violet-800">
-            اگر یک نتیجهٔ بررسی را برای کانالی خاموش کنی، نتیجه همچنان در صفحهٔ محتوای خودت باقی می‌ماند؛ فقط از همان کانال برایت ارسال نمی‌شود.
-          </div>
         </div>
       </section>
     </div>

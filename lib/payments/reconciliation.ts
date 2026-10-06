@@ -1,6 +1,7 @@
 import { PaymentPurpose, PaymentStatus, Prisma } from "@prisma/client";
 import { refundWalletPaymentAllocations, reverseWalletTopup } from "@/lib/wallet/service";
 import { buildPaymentRefundPlan } from "@/lib/payments/refund-policy";
+import { persistPaymentRefundNotification } from "@/lib/notifications/phase4-events";
 
 type Tx = Prisma.TransactionClient;
 
@@ -248,6 +249,7 @@ export async function refundCampaignPaymentsAndReconcile(
       id: true,
       userId: true,
       amount: true,
+      orderCode: true,
       mock: true,
       metadata: true,
       allocations: { select: { source: true, amount: true } },
@@ -303,6 +305,12 @@ export async function refundCampaignPaymentsAndReconcile(
         userId: payment.userId,
         paymentId: payment.id,
         reason: options.reason,
+      });
+      await persistPaymentRefundNotification(tx, {
+        id: payment.id,
+        userId: payment.userId,
+        amount: payment.amount,
+        orderCode: payment.orderCode,
       });
     }
   }
@@ -377,6 +385,7 @@ export async function refundPaymentAndReconcile(
       mock: true,
       purpose: true,
       amount: true,
+      orderCode: true,
       userId: true,
       campaignId: true,
       needId: true,
@@ -440,6 +449,13 @@ export async function refundPaymentAndReconcile(
       });
     }
   }
+
+  await persistPaymentRefundNotification(tx, {
+    id: payment.id,
+    userId: payment.userId,
+    amount: payment.amount,
+    orderCode: payment.orderCode,
+  });
 
   if (payment.campaignOrder) {
     await tx.campaignOrder.update({

@@ -6,6 +6,8 @@ import { dbCreateNotification } from "@/lib/data/notifications";
 import { decodeSlug } from "@/lib/slugify";
 import { authenticatedWriteRateLimit } from "@/lib/security/rate-limit";
 import { userCanManageOwnedEntity } from "@/lib/workspaces/service";
+import { persistNotificationEvent } from "@/lib/notifications/events";
+import { resolveSelectedAdminRecipients } from "@/lib/notifications/business-events";
 
 export const dynamic = "force-dynamic";
 
@@ -87,6 +89,22 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
       data: { lifecycleStatus: "stop_requested", paymentEnabled: false },
     });
     if (changed.count !== 1) throw new Error("CAMPAIGN_STOP_STATE_CHANGED");
+    const financeRecipients = await resolveSelectedAdminRecipients(tx, "admin.finance.review_required");
+    await persistNotificationEvent(tx, {
+      eventKey: `campaign-stop:${created.id}:finance-review`,
+      type: "admin.finance.review_required",
+      entityType: "campaign_stop_request",
+      entityId: created.id,
+      entitySlug: campaign.slug,
+      ownerUserId: userId,
+      actorUserId: userId,
+      payload: {
+        title: campaign.title,
+        refundDecision,
+        targetHref: `/admin/campaignStopRequests/${encodeURIComponent(created.id)}`,
+      },
+      recipients: financeRecipients,
+    });
     return { ok: true as const, campaign, stopRequest: created, created: true };
   }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted }).catch((error) => {
     const code = error && typeof error === "object" && "code" in error ? String(error.code) : "";
