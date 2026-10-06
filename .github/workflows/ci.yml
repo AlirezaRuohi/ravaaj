@@ -64,8 +64,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: notification-settings-screenshots
-          path: |
-            test-results/notification-settings-mobile.png
-            test-results/notification-settings-desktop.png
+          path: test-results/notification-settings-*.png
           if-no-files-found: ignore
           retention-days: 7
