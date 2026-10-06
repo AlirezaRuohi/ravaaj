@@ -28,6 +28,7 @@ import {
   useRef,
   useState,
   type KeyboardEvent,
+  type MouseEvent,
   type ReactNode,
 } from "react";
 import { PushDeviceManager } from "@/components/notifications/PushDeviceManager";
@@ -533,9 +534,9 @@ export function NotificationSettingsV2Panel({ scope = "user" }: { scope?: "user"
     );
   }
 
-  function changePushDetailMode(value: "private" | "title") {
-    const current = dataRef.current;
-    if (!current || current.settings.pushDetailMode === value) return;
+  function handlePushDetailModeClick(event: MouseEvent<HTMLButtonElement>) {
+    const value = event.currentTarget.value === "title" ? "title" : "private";
+    if (data?.settings.pushDetailMode === value) return;
     void save(
       { pushDetailMode: value },
       "push-detail",
@@ -1258,9 +1259,10 @@ export function NotificationSettingsV2Panel({ scope = "user" }: { scope?: "user"
                     key={option.value}
                     type="button"
                     role="radio"
+                    value={option.value}
                     aria-checked={selected}
                     disabled={Boolean(busyKey)}
-                    onClick={() => changePushDetailMode(option.value)}
+                    onClick={handlePushDetailModeClick}
                     className={[
                       "min-h-11 cursor-pointer rounded-2xl border p-3 text-right transition-colors duration-200",
                       "focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-100 disabled:cursor-not-allowed disabled:opacity-45 motion-reduce:transition-none",
