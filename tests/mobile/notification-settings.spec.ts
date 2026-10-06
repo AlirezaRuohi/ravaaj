@@ -16,7 +16,6 @@ const user = {
   bio: "حساب آزمایشی برای بررسی رابط تنظیمات.",
   avatar: null,
   plusBadge: false,
-  credit: 0,
   profileCompleted: true,
   profileCompletion: 100,
   createdAt: "2026-01-01T12:00:00.000Z",
