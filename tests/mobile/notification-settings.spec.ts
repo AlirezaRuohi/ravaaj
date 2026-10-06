@@ -306,6 +306,7 @@ test("fresh entry shows only delivery methods and URL tabs survive refresh and B
   expect(state.postCount).toBe(0);
 
   await page.getByRole("tab", { name: "دستگاه‌ها" }).click();
+  await expect(page).toHaveURL(/notificationTab=devices/);
   expect(new URL(page.url()).searchParams.get("notificationTab")).toBe("devices");
   expect(new URL(page.url()).searchParams.get("workspace")).toBe("workspace-fixture");
   await expect(page.getByTestId("notification-tab-devices")).toBeVisible();
