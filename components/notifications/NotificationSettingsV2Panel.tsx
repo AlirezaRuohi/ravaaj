@@ -1,24 +1,47 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
-  AlertCircle,
   Bell,
-  Check,
+  CheckCircle2,
   ChevronDown,
+  Clock3,
   LoaderCircle,
+  LockKeyhole,
   Mail,
-  MessageSquareOff,
+  MessageSquare,
+  Search,
+  ShieldCheck,
   Smartphone,
+  Sparkles,
+  X,
+  type LucideIcon,
 } from "lucide-react";
-import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import { PushDeviceManager } from "@/components/notifications/PushDeviceManager";
+import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
+import {
+  contentReviewGroup,
+  effectiveNotificationSetting,
+  normalizeNotificationSettingsTab,
+  NOTIFICATION_SETTINGS_TABS,
+  quietHoursSummary,
+  type ContentReviewGroup,
+  type EditableNotificationChannel,
+  type NotificationOverride,
+  type NotificationSettingsTab,
+} from "@/lib/notifications/notification-settings-ui";
 
-type Channel = "in_app" | "email" | "push" | "sms";
-type EditableChannel = Exclude<Channel, "sms">;
-type Override = "on" | "off" | "inherit";
+type Channel = EditableNotificationChannel | "sms";
 type QuietHours = {
   enabled: boolean;
   start: string;
@@ -29,12 +52,17 @@ type QuietHours = {
 type Settings = {
   version: 2;
   channels: Record<Channel, boolean>;
-  categories: Record<string, Partial<Record<Channel, Override>>>;
-  events: Record<string, Partial<Record<Channel, Override>>>;
+  categories: Record<string, Partial<Record<Channel, NotificationOverride>>>;
+  events: Record<string, Partial<Record<Channel, NotificationOverride>>>;
   quietHours: QuietHours;
   pushDetailMode: "private" | "title";
 };
-type Category = { key: string; events: Array<{ type: string; label: string }> };
+type CatalogEvent = {
+  type: string;
+  label: string;
+  defaultChannels: Record<EditableNotificationChannel, boolean>;
+};
+type Category = { key: string; events: CatalogEvent[] };
 type Payload = {
   settings: Settings;
   etag: number;
@@ -53,29 +81,63 @@ type SaveResult = Partial<Payload> & {
   title?: string;
 };
 
-const CATEGORY_LABELS: Record<string, string> = {
-  admin_operations: "عملیات مدیریتی",
-  content_review: "نتیجهٔ بررسی محتوای من",
-  payments_rewards: "پرداخت و پاداش",
-  support: "پشتیبانی",
-  subscription_access: "اشتراک و دسترسی",
-  account_security: "امنیت حساب",
-  activity_digest: "فعالیت‌ها و جمع‌بندی اختیاری",
-};
-
-const CHANNEL_LABELS: Record<EditableChannel, string> = {
+const CHANNEL_LABELS: Record<EditableNotificationChannel, string> = {
   in_app: "داخل رواج",
   email: "ایمیل",
   push: "اعلان دستگاه",
 };
 
-const OVERRIDE_OPTIONS: Override[] = ["inherit", "on", "off"];
+const CATEGORY_META: Record<string, {
+  label: string;
+  description: string;
+  icon: LucideIcon;
+}> = {
+  content_review: {
+    label: "بررسی و انتشار محتوا",
+    description: "نتیجه بررسی و انتشار محصول، نیاز و همراهی‌های تو.",
+    icon: CheckCircle2,
+  },
+  payments_rewards: {
+    label: "پرداخت و پاداش",
+    description: "وضعیت پرداخت، بازپرداخت و آماده‌شدن یا ارسال پاداش.",
+    icon: Sparkles,
+  },
+  support: {
+    label: "پشتیبانی",
+    description: "پاسخ‌ها و تغییرات مرتبط با درخواست‌های پشتیبانی.",
+    icon: MessageSquare,
+  },
+  subscription_access: {
+    label: "اشتراک و دسترسی",
+    description: "تغییرات پلاس و دسترسی‌های مرتبط با هویت و حساب.",
+    icon: ShieldCheck,
+  },
+  account_security: {
+    label: "امنیت حساب",
+    description: "تغییرات مهم امنیتی و دسترسی به حساب.",
+    icon: LockKeyhole,
+  },
+  activity_digest: {
+    label: "جمع‌بندی فعالیت",
+    description: "جمع‌بندی‌های اختیاری و دوره‌ای از فعالیت‌های رواج.",
+    icon: Bell,
+  },
+  admin_operations: {
+    label: "عملیات مدیریتی",
+    description: "رویدادهای عملیاتی مورد نیاز حساب مدیریتی.",
+    icon: ShieldCheck,
+  },
+};
+
+const CONTENT_FILTERS: Array<{ id: ContentReviewGroup; label: string }> = [
+  { id: "all", label: "همه" },
+  { id: "product", label: "محصول" },
+  { id: "need", label: "نیاز" },
+  { id: "campaign", label: "کمپین" },
+];
 
 function cloneQuietHours(value: QuietHours): QuietHours {
-  return {
-    ...value,
-    channels: { ...value.channels },
-  };
+  return { ...value, channels: { ...value.channels } };
 }
 
 function validClock(value: string) {
@@ -109,87 +171,141 @@ function equalQuietHours(a: QuietHours, b: QuietHours) {
     && a.channels.push === b.channels.push;
 }
 
-function OverrideSelector({
+function SettingSelect({
   value,
   inheritLabel,
   disabled,
   label,
+  effectiveText,
   onChange,
 }: {
-  value: Override;
+  value: NotificationOverride;
   inheritLabel: string;
   disabled: boolean;
   label: string;
-  onChange: (value: Override) => void;
+  effectiveText?: string;
+  onChange: (value: NotificationOverride) => void;
 }) {
-  const labels: Record<Override, string> = {
-    inherit: inheritLabel,
-    on: "روشن",
-    off: "خاموش",
-  };
-
-  function handleKeyDown(event: KeyboardEvent<HTMLButtonElement>, option: Override) {
-    if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
-    event.preventDefault();
-    const index = OVERRIDE_OPTIONS.indexOf(option);
-    const forward = event.key === "ArrowLeft" || event.key === "ArrowDown";
-    const nextIndex = forward
-      ? (index + 1) % OVERRIDE_OPTIONS.length
-      : (index - 1 + OVERRIDE_OPTIONS.length) % OVERRIDE_OPTIONS.length;
-    const next = OVERRIDE_OPTIONS[nextIndex];
-    onChange(next);
-    const buttons = event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="radio"]');
-    buttons?.[nextIndex]?.focus();
-  }
-
   return (
-    <div
-      role="radiogroup"
-      aria-label={label}
-      className="grid grid-cols-3 gap-1 rounded-[14px] border border-slate-200 bg-slate-50 p-1"
-    >
-      {OVERRIDE_OPTIONS.map((option) => {
-        const selected = option === value;
-        return (
-          <button
-            key={option}
-            type="button"
-            role="radio"
-            aria-checked={selected}
-            tabIndex={selected ? 0 : -1}
-            disabled={disabled}
-            onClick={() => onChange(option)}
-            onKeyDown={(event) => handleKeyDown(event, option)}
-            className={[
-              "min-h-11 cursor-pointer rounded-[11px] px-2 py-2 text-center text-[11px] font-black transition-all duration-200 ease-out",
-              "focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200 motion-reduce:transition-none",
-              "disabled:cursor-not-allowed disabled:opacity-45",
-              selected
-                ? option === "on"
-                  ? "bg-emerald-600 text-white shadow-sm"
-                  : option === "off"
-                    ? "bg-slate-700 text-white shadow-sm"
-                    : "bg-violet-700 text-white shadow-sm"
-                : "bg-white text-slate-500 hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700 active:scale-[0.98] motion-reduce:active:scale-100",
-            ].join(" ")}
-          >
-            {selected ? <Check className="mx-auto mb-1 h-3.5 w-3.5" aria-hidden="true" /> : null}
-            {labels[option]}
-          </button>
-        );
-      })}
+    <div className="min-w-0">
+      <select
+        value={value}
+        aria-label={label}
+        disabled={disabled}
+        onChange={(event) => onChange(event.target.value as NotificationOverride)}
+        className="min-h-11 w-full cursor-pointer rounded-xl border border-slate-200 bg-white px-3 text-sm font-bold text-slate-700 outline-none transition-[border-color,box-shadow,background-color] duration-200 hover:border-violet-300 focus-visible:border-violet-400 focus-visible:ring-4 focus-visible:ring-violet-100 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400 motion-reduce:transition-none"
+      >
+        <option value="inherit">{inheritLabel}</option>
+        <option value="on">روشن</option>
+        <option value="off">خاموش</option>
+      </select>
+      {effectiveText ? (
+        <p className="mt-1 text-[11px] font-medium leading-5 text-slate-500">{effectiveText}</p>
+      ) : null}
     </div>
   );
 }
 
+function Toggle({
+  checked,
+  disabled,
+  label,
+  onChange,
+}: {
+  checked: boolean;
+  disabled?: boolean;
+  label: string;
+  onChange: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      disabled={disabled}
+      onClick={onChange}
+      className={[
+        "relative grid h-11 w-[58px] shrink-0 cursor-pointer place-items-center rounded-full transition-colors duration-200",
+        "focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200 disabled:cursor-not-allowed disabled:opacity-45 motion-reduce:transition-none",
+        checked ? "bg-violet-700" : "bg-slate-200",
+      ].join(" ")}
+    >
+      <span className="relative block h-7 w-[50px]">
+        <span
+          className={[
+            "absolute top-0 block h-7 w-7 rounded-full bg-white shadow-sm transition-transform duration-200 motion-reduce:transition-none",
+            checked ? "-translate-x-[23px]" : "translate-x-0",
+          ].join(" ")}
+        />
+      </span>
+    </button>
+  );
+}
+
+function StatusBadge({ tone, children }: { tone: "on" | "off" | "info"; children: ReactNode }) {
+  const className = tone === "on"
+    ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+    : tone === "off"
+      ? "border-slate-200 bg-slate-50 text-slate-600"
+      : "border-violet-200 bg-violet-50 text-violet-700";
+  return (
+    <span className={`inline-flex min-h-7 items-center rounded-full border px-2.5 text-[11px] font-bold ${className}`}>
+      {children}
+    </span>
+  );
+}
+
+function eventOverrideCount(settings: Settings, category: Category) {
+  let count = 0;
+  for (const channel of ["in_app", "email", "push"] as const) {
+    if ((settings.categories[category.key]?.[channel] ?? "inherit") !== "inherit") count += 1;
+  }
+  for (const event of category.events) {
+    for (const channel of ["in_app", "email", "push"] as const) {
+      if ((settings.events[event.type]?.[channel] ?? "inherit") !== "inherit") count += 1;
+    }
+  }
+  return count;
+}
+
+function effectiveText(input: {
+  settings: Settings;
+  categoryKey: string;
+  event: CatalogEvent;
+  channel: EditableNotificationChannel;
+}) {
+  const result = effectiveNotificationSetting({
+    globalEnabled: input.settings.channels[input.channel],
+    eventOverride: input.settings.events[input.event.type]?.[input.channel] ?? "inherit",
+    categoryOverride: input.settings.categories[input.categoryKey]?.[input.channel] ?? "inherit",
+    catalogDefault: input.event.defaultChannels[input.channel],
+  });
+  if (result.source === "channel") return "موثر: خاموش؛ روش دریافت عمومی خاموش است.";
+  const source = result.source === "event"
+    ? "تنظیم این رویداد"
+    : result.source === "category"
+      ? "تنظیم موضوع"
+      : "پیش‌فرض رواج";
+  return `موثر: ${result.enabled ? "روشن" : "خاموش"} · ${source}`;
+}
+
 export function NotificationSettingsV2Panel({ scope = "user" }: { scope?: "user" | "admin" }) {
+  const pathname = usePathname();
+  const router = useRouter();
   const searchParams = useSearchParams();
+  const searchKey = searchParams.toString();
   const endpoint = scope === "admin" ? "/api/admin/notification-settings" : "/api/me/notification-settings";
+
+  const [activeTab, setActiveTab] = useState<NotificationSettingsTab>(() => normalizeNotificationSettingsTab(searchParams.get("notificationTab")));
   const [data, setData] = useState<Payload | null>(null);
   const [loading, setLoading] = useState(true);
   const [busyKey, setBusyKey] = useState<string | null>(null);
-  const [expanded, setExpanded] = useState<string | null>("content_review");
   const [feedback, setFeedback] = useState<{ type: "success" | "error" | "info"; text: string } | null>(null);
+  const [expandedCategory, setExpandedCategory] = useState<string | null>(null);
+  const [detailsCategory, setDetailsCategory] = useState<string | null>(null);
+  const [eventSearch, setEventSearch] = useState("");
+  const [contentFilter, setContentFilter] = useState<ContentReviewGroup>("all");
   const [quietDraft, setQuietDraft] = useState<QuietHours>({
     enabled: false,
     start: "22:00",
@@ -204,6 +320,7 @@ export function NotificationSettingsV2Panel({ scope = "user" }: { scope?: "user"
   const inFlightRef = useRef(false);
   const reloadAfterSaveRef = useRef(false);
   const loadSequenceRef = useRef(0);
+  const tabRefs = useRef<Partial<Record<NotificationSettingsTab, HTMLButtonElement | null>>>({});
 
   const applyAuthoritative = useCallback((next: Payload) => {
     confirmedRef.current = next;
@@ -246,6 +363,57 @@ export function NotificationSettingsV2Panel({ scope = "user" }: { scope?: "user"
     return () => window.removeEventListener("ravaj:notification-settings-refresh", refresh);
   }, [load]);
 
+  useEffect(() => scheduleEffectTask(() => {
+    const raw = searchParams.get("notificationTab");
+    const normalized = normalizeNotificationSettingsTab(raw);
+    setActiveTab(normalized);
+    if (raw && raw !== normalized) {
+      const params = new URLSearchParams(searchKey);
+      params.delete("notificationTab");
+      const query = params.toString();
+      router.replace(`${pathname}${query ? `?${query}` : ""}`, { scroll: false });
+    }
+  }), [pathname, router, searchKey, searchParams]);
+
+  useEffect(() => {
+    if (feedback?.type !== "success") return;
+    const timer = window.setTimeout(() => setFeedback((current) => current?.type === "success" ? null : current), 2600);
+    return () => window.clearTimeout(timer);
+  }, [feedback]);
+
+  function activateTab(tab: NotificationSettingsTab, focus = false) {
+    setActiveTab(tab);
+    const params = new URLSearchParams(searchKey);
+    params.set("notificationTab", tab);
+    const query = params.toString();
+    router.push(`${pathname}${query ? `?${query}` : ""}`, { scroll: false });
+    if (focus) {
+      window.requestAnimationFrame(() => {
+        const node = tabRefs.current[tab];
+        node?.focus();
+        node?.scrollIntoView({
+          block: "nearest",
+          inline: "nearest",
+          behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+        });
+      });
+    }
+  }
+
+  function handleTabKeyDown(event: KeyboardEvent<HTMLButtonElement>, tab: NotificationSettingsTab) {
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+    event.preventDefault();
+    const index = NOTIFICATION_SETTINGS_TABS.findIndex((item) => item.id === tab);
+    const nextIndex = event.key === "Home"
+      ? 0
+      : event.key === "End"
+        ? NOTIFICATION_SETTINGS_TABS.length - 1
+        : event.key === "ArrowLeft"
+          ? (index + 1) % NOTIFICATION_SETTINGS_TABS.length
+          : (index - 1 + NOTIFICATION_SETTINGS_TABS.length) % NOTIFICATION_SETTINGS_TABS.length;
+    activateTab(NOTIFICATION_SETTINGS_TABS[nextIndex]?.id ?? "channels", true);
+  }
+
   async function save(
     patch: Record<string, unknown>,
     key: string,
@@ -286,7 +454,6 @@ export function NotificationSettingsV2Panel({ scope = "user" }: { scope?: "user"
           });
           return false;
         }
-
         applyAuthoritative(previous);
         setFeedback({
           type: "error",
@@ -302,14 +469,14 @@ export function NotificationSettingsV2Panel({ scope = "user" }: { scope?: "user"
         etag: typeof result.etag === "number" ? result.etag : next.etag,
       };
       applyAuthoritative(confirmed);
-      setFeedback({ type: "success", text: result.message || "تنظیمات اعلان ذخیره شد." });
+      setFeedback({ type: "success", text: result.message || "ذخیره شد." });
       return true;
     } catch {
       applyAuthoritative(previous);
       needsResync = true;
       setFeedback({
         type: "error",
-        text: "اتصال با سرور برقرار نشد؛ وضعیت قبلی برگردانده شد و دوباره همگام می‌شود.",
+        text: "اتصال با سرور برقرار نشد؛ وضعیت قبلی برگردانده شد.",
       });
       return false;
     } finally {
@@ -345,7 +512,7 @@ export function NotificationSettingsV2Panel({ scope = "user" }: { scope?: "user"
   }
 
   const categoryRows = useMemo(
-    () => (data?.catalog ?? []).filter((category) => CATEGORY_LABELS[category.key]),
+    () => (data?.catalog ?? []).filter((category) => CATEGORY_META[category.key]),
     [data?.catalog],
   );
 
@@ -361,28 +528,25 @@ export function NotificationSettingsV2Panel({ scope = "user" }: { scope?: "user"
 
   if (loading && !data) {
     return (
-      <div className="grid gap-4" aria-busy="true" aria-label="در حال بارگذاری تنظیمات اعلان">
-        {[0, 1, 2, 3].map((item) => (
-          <div
-            key={item}
-            className="h-28 animate-pulse rounded-[24px] border border-violet-100 bg-white/70 motion-reduce:animate-none"
-          />
-        ))}
+      <div className="mx-auto w-full max-w-[1040px] rounded-[20px] border border-slate-200 bg-white p-4 sm:p-6" aria-busy="true" aria-label="در حال بارگذاری تنظیمات اعلان">
+        <div className="h-12 animate-pulse rounded-xl bg-slate-100 motion-reduce:animate-none" />
+        <div className="mt-5 space-y-3">
+          {[0, 1, 2].map((item) => <div key={item} className="h-20 animate-pulse rounded-xl bg-slate-50 motion-reduce:animate-none" />)}
+        </div>
       </div>
     );
   }
 
   if (!data) {
     return (
-      <div className="rounded-[24px] border border-rose-100 bg-white p-5 text-right shadow-[0_14px_40px_rgba(76,29,149,0.05)]">
-        <div role="alert" className="flex items-start gap-3 text-sm font-bold leading-7 text-rose-700">
-          <AlertCircle className="mt-1 h-5 w-5 shrink-0" />
-          <span>{feedback?.text || "تنظیمات اعلان در دسترس نیست."}</span>
+      <div className="mx-auto w-full max-w-[1040px] rounded-[20px] border border-rose-200 bg-white p-5">
+        <div role="alert" className="text-sm font-semibold leading-7 text-rose-700">
+          {feedback?.text || "تنظیمات اعلان در دسترس نیست."}
         </div>
         <button
           type="button"
           onClick={() => void load()}
-          className="mt-4 min-h-11 cursor-pointer rounded-2xl bg-violet-700 px-4 text-sm font-black text-white transition-colors duration-200 hover:bg-violet-800 active:bg-violet-900 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200 motion-reduce:transition-none"
+          className="mt-4 min-h-11 cursor-pointer rounded-xl bg-violet-700 px-4 text-sm font-bold text-white transition-colors duration-200 hover:bg-violet-800 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200 motion-reduce:transition-none"
         >
           تلاش دوباره
         </button>
@@ -390,439 +554,659 @@ export function NotificationSettingsV2Panel({ scope = "user" }: { scope?: "user"
     );
   }
 
-  const channelCards = [
-    {
-      key: "in_app" as const,
-      title: "داخل رواج",
-      description: "اعلان‌ها همیشه در مرکز اعلان حسابت قابل پیگیری هستند.",
-      icon: Bell,
-      disabled: false,
-    },
-    {
-      key: "email" as const,
-      title: "ایمیل",
-      description: data.capabilities.verifiedEmail
-        ? `ارسال به ${data.capabilities.email || "ایمیل تأییدشدهٔ حساب"}`
-        : "برای فعال‌کردن این روش، ابتدا ایمیل حسابت را تأیید کن.",
-      icon: Mail,
-      disabled: !data.capabilities.verifiedEmail,
-    },
-    {
-      key: "push" as const,
-      title: "اعلان روی دستگاه",
-      description: data.capabilities.activePushDevices > 0
-        ? `${data.capabilities.activePushDevices.toLocaleString("fa-IR")} دستگاه فعال؛ از بخش دستگاه‌ها می‌توانی آن‌ها را مدیریت کنی.`
-        : "برای دریافت اعلان فوری، پایین همین صفحه این دستگاه را فعال کن.",
-      icon: Smartphone,
-      disabled: false,
-    },
-  ];
+  const statusText = busyKey ? "درحال ذخیره…" : feedback?.type === "success" ? "ذخیره شد" : feedback?.text;
+  const statusTone = busyKey ? "info" : feedback?.type;
 
-  const feedbackText = busyKey ? "در حال ذخیره تغییرات…" : feedback?.text;
-  const feedbackType = busyKey ? "info" : feedback?.type;
+  const tabPanelClass = "notification-settings-panel-in outline-none";
 
   return (
-    <div className="min-w-0 space-y-5" data-testid="notification-settings-panel">
-      <div
-        className="min-h-[52px]"
-        role={feedbackType === "error" ? "alert" : "status"}
-        aria-live={feedbackType === "error" ? "assertive" : "polite"}
-        aria-atomic="true"
-      >
-        {feedbackText ? (
-          <div
-            className={[
-              "flex min-h-[52px] items-center gap-2 rounded-2xl border px-4 py-3 text-xs font-bold leading-6",
-              feedbackType === "success"
-                ? "border-emerald-100 bg-emerald-50 text-emerald-700"
-                : feedbackType === "error"
-                  ? "border-rose-100 bg-rose-50 text-rose-700"
-                  : "border-violet-100 bg-violet-50 text-violet-700",
-            ].join(" ")}
-          >
-            {busyKey ? <LoaderCircle className="h-4 w-4 shrink-0 animate-spin motion-reduce:animate-none" /> : null}
-            <span>{feedbackText}</span>
-          </div>
-        ) : null}
-      </div>
-
-      <section
-        className="rounded-[26px] border border-violet-100 bg-white p-4 shadow-[0_14px_42px_rgba(76,29,149,0.055)] sm:p-5"
-        aria-labelledby="notification-delivery-methods-title"
-      >
-        <div className="mb-4">
-          <p className="text-[11px] font-black text-violet-700">۱</p>
-          <h2 id="notification-delivery-methods-title" className="mt-1 text-lg font-black text-slate-950">روش‌های دریافت</h2>
-          <p className="mt-1 text-xs font-bold leading-6 text-slate-500">انتخاب کن رواج از چه راه‌هایی به تو خبر بدهد. پیامک اعلان در این نسخه غیرفعال است.</p>
-        </div>
-
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-          {channelCards.map((card) => {
-            const Icon = card.icon;
-            const checked = data.settings.channels[card.key];
-            return (
-              <article
-                key={card.key}
-                className={[
-                  "rounded-[22px] border p-4 transition-all duration-200 motion-reduce:transition-none",
-                  card.disabled
-                    ? "border-slate-100 bg-slate-50/80"
-                    : "border-violet-100 bg-white hover:border-violet-200 hover:shadow-[0_10px_28px_rgba(76,29,149,0.07)]",
-                ].join(" ")}
-              >
-                <div className="flex min-h-11 items-start gap-3">
-                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-700">
-                    <Icon className="h-5 w-5" />
+    <div className="mx-auto w-full max-w-[1040px] min-w-0" data-testid="notification-settings-panel">
+      <div className="rounded-[20px] border border-slate-200 bg-white shadow-[0_12px_34px_rgba(15,23,42,0.045)]">
+        <div className="border-b border-slate-100 px-4 pt-4 sm:px-6 sm:pt-5">
+          <div className="flex min-h-8 flex-wrap items-center justify-between gap-2 pb-3">
+            <p className="text-xs font-medium text-slate-500">تنظیمات هر تب مستقل است و فقط تغییرات واقعی ذخیره می‌شوند.</p>
+            <div
+              role={statusTone === "error" ? "alert" : "status"}
+              aria-live={statusTone === "error" ? "assertive" : "polite"}
+              aria-atomic="true"
+              className="flex min-h-7 items-center gap-2 text-xs font-semibold"
+            >
+              {statusText ? (
+                <>
+                  {busyKey ? <LoaderCircle className="h-4 w-4 animate-spin text-violet-600 motion-reduce:animate-none" /> : null}
+                  <span className={statusTone === "error" ? "text-rose-700" : statusTone === "success" ? "text-emerald-700" : "text-violet-700"}>
+                    {statusText}
                   </span>
-                  <div className="min-w-0 flex-1">
-                    <h3 className="text-sm font-black text-slate-900">{card.title}</h3>
-                    <p className="mt-1 break-words text-xs font-bold leading-6 text-slate-500" dir={card.key === "email" && data.capabilities.email ? "ltr" : undefined}>
-                      {card.description}
-                    </p>
-                    {card.key === "email" && card.disabled && verifyEmailHref ? (
-                      <Link
-                        href={verifyEmailHref}
-                        className="mt-2 inline-flex min-h-11 cursor-pointer items-center text-xs font-black text-violet-700 underline decoration-violet-200 underline-offset-4 transition-colors duration-200 hover:text-violet-900 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200 motion-reduce:transition-none"
-                      >
-                        رفتن به تأیید ایمیل حساب
-                      </Link>
-                    ) : null}
-                  </div>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={checked}
-                    aria-label={`دریافت اعلان از ${card.title}`}
-                    disabled={card.disabled || Boolean(busyKey)}
-                    onClick={() => void save(
-                      { channels: { [card.key]: !checked } },
-                      `channel:${card.key}`,
-                      (current) => ({
-                        ...current,
-                        settings: {
-                          ...current.settings,
-                          channels: { ...current.settings.channels, [card.key]: !checked },
-                        },
-                      }),
-                    )}
-                    className={[
-                      "relative grid h-11 w-[60px] shrink-0 cursor-pointer place-items-center rounded-full transition-colors duration-200 ease-out",
-                      "focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200 motion-reduce:transition-none",
-                      "disabled:cursor-not-allowed disabled:opacity-45",
-                      checked ? "bg-violet-700" : "bg-slate-200",
-                    ].join(" ")}
-                  >
-                    <span className="relative block h-7 w-[52px]">
-                      <span
-                        className={[
-                          "absolute top-0 block h-7 w-7 rounded-full bg-white shadow-sm transition-transform duration-200 ease-out motion-reduce:transition-none",
-                          checked ? "-translate-x-[25px]" : "translate-x-0",
-                        ].join(" ")}
-                      />
-                    </span>
-                  </button>
-                </div>
-              </article>
-            );
-          })}
-
-          <article className="rounded-[22px] border border-slate-200 bg-slate-50 p-4" aria-disabled="true">
-            <div className="flex min-h-11 items-start gap-3">
-              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-slate-100 text-slate-500">
-                <MessageSquareOff className="h-5 w-5" />
-              </span>
-              <div className="min-w-0">
-                <h3 className="text-sm font-black text-slate-900">پیامک</h3>
-                <p className="mt-1 text-xs font-bold leading-6 text-slate-500">ارسال پیامک برای اعلان‌های حساب فعلاً غیرفعال است و کنترلی برای فعال‌کردن آن وجود ندارد.</p>
-              </div>
+                  {statusTone === "error" ? (
+                    <button
+                      type="button"
+                      onClick={() => void load()}
+                      className="min-h-7 cursor-pointer rounded-lg px-2 text-violet-700 underline decoration-violet-200 underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-200"
+                    >
+                      همگام‌سازی
+                    </button>
+                  ) : null}
+                </>
+              ) : null}
             </div>
-          </article>
-        </div>
-      </section>
+          </div>
 
-      <div aria-labelledby="notification-devices-title">
-        <div className="mb-3 px-1">
-          <p className="text-[11px] font-black text-violet-700">۲</p>
-          <h2 id="notification-devices-title" className="mt-1 text-lg font-black text-slate-950">دستگاه‌ها</h2>
-          <p className="mt-1 text-xs font-bold leading-6 text-slate-500">دستگاه‌هایی را که اجازه دارند Push دریافت کنند فعال، آزمایش یا قطع کن.</p>
-        </div>
-        <PushDeviceManager scope={scope} />
-      </div>
-
-      <section
-        className="rounded-[26px] border border-violet-100 bg-white p-4 shadow-[0_14px_42px_rgba(76,29,149,0.055)] sm:p-5"
-        aria-labelledby="notification-topics-title"
-      >
-        <p className="text-[11px] font-black text-violet-700">۳</p>
-        <h2 id="notification-topics-title" className="mt-1 text-lg font-black text-slate-950">موضوع‌ها و رویدادها</h2>
-        <p className="mt-1 text-xs font-bold leading-6 text-slate-500">
-          «پیش‌فرض رواج» در سطح موضوع از تنظیم استاندارد همان اعلان پیروی می‌کند؛ هر رویداد هم می‌تواند از موضوعش پیروی کند یا استثنا داشته باشد.
-        </p>
-
-        <div className="mt-4 grid gap-3">
-          {categoryRows.map((category) => {
-            const open = expanded === category.key;
-            const contentId = `notification-category-${category.key}`;
-            return (
-              <div key={category.key} className="overflow-hidden rounded-[20px] border border-slate-200 bg-white">
-                <button
-                  type="button"
-                  aria-expanded={open}
-                  aria-controls={contentId}
-                  onClick={() => setExpanded(open ? null : category.key)}
-                  className="flex min-h-12 w-full cursor-pointer items-center gap-3 px-4 py-3 text-right transition-colors duration-200 hover:bg-violet-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-violet-200 motion-reduce:transition-none"
-                >
-                  <span className="flex-1 text-sm font-black text-slate-900">{CATEGORY_LABELS[category.key]}</span>
-                  <ChevronDown
-                    className={`h-4 w-4 text-slate-500 transition-transform duration-200 motion-reduce:transition-none ${open ? "rotate-180" : ""}`}
-                    aria-hidden="true"
-                  />
-                </button>
-
-                <div
-                  id={contentId}
-                  hidden={!open}
-                  className="border-t border-slate-100 p-3 sm:p-4"
-                >
-                  <div className="mb-3 rounded-2xl border border-violet-100 bg-violet-50/50 p-3">
-                    <p className="text-xs font-black text-violet-950">تنظیم موضوع</p>
-                    <p className="mt-1 text-[11px] font-bold leading-5 text-violet-700">این انتخاب مبنای همه رویدادهای این موضوع است.</p>
-                    <div className="mt-3 grid gap-3 lg:grid-cols-3">
-                      {(["in_app", "email", "push"] as const).map((channel) => {
-                        const value = data.settings.categories[category.key]?.[channel] ?? "inherit";
-                        return (
-                          <div key={channel} className="min-w-0">
-                            <p className="mb-1.5 text-[11px] font-black text-slate-700">{CHANNEL_LABELS[channel]}</p>
-                            <OverrideSelector
-                              value={value}
-                              inheritLabel="پیش‌فرض رواج"
-                              disabled={Boolean(busyKey)}
-                              label={`${CATEGORY_LABELS[category.key]}، ${CHANNEL_LABELS[channel]}`}
-                              onChange={(nextValue) => void save(
-                                { categories: { [category.key]: { [channel]: nextValue } } },
-                                `category:${category.key}:${channel}`,
-                                (current) => ({
-                                  ...current,
-                                  settings: {
-                                    ...current.settings,
-                                    categories: {
-                                      ...current.settings.categories,
-                                      [category.key]: {
-                                        ...(current.settings.categories[category.key] ?? {}),
-                                        [channel]: nextValue,
-                                      },
-                                    },
-                                  },
-                                }),
-                              )}
-                            />
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  <div className="grid gap-3">
-                    {category.events.map((event) => (
-                      <article key={event.type} className="min-w-0 rounded-2xl border border-slate-100 bg-slate-50/70 p-3">
-                        <p className="break-words text-xs font-black leading-6 text-slate-800">{event.label}</p>
-                        <div className="mt-3 grid gap-3 lg:grid-cols-3">
-                          {(["in_app", "email", "push"] as const).map((channel) => {
-                            const value = data.settings.events[event.type]?.[channel] ?? "inherit";
-                            return (
-                              <div key={channel} className="min-w-0">
-                                <p className="mb-1.5 text-[11px] font-black text-slate-600">{CHANNEL_LABELS[channel]}</p>
-                                <OverrideSelector
-                                  value={value}
-                                  inheritLabel="پیروی از دسته"
-                                  disabled={Boolean(busyKey)}
-                                  label={`${event.label}، ${CHANNEL_LABELS[channel]}`}
-                                  onChange={(nextValue) => void save(
-                                    { events: { [event.type]: { [channel]: nextValue } } },
-                                    `event:${event.type}:${channel}`,
-                                    (current) => ({
-                                      ...current,
-                                      settings: {
-                                        ...current.settings,
-                                        events: {
-                                          ...current.settings.events,
-                                          [event.type]: {
-                                            ...(current.settings.events[event.type] ?? {}),
-                                            [channel]: nextValue,
-                                          },
-                                        },
-                                      },
-                                    }),
-                                  )}
-                                />
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </article>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      <section
-        className="rounded-[26px] border border-violet-100 bg-white p-4 shadow-[0_14px_42px_rgba(76,29,149,0.055)] sm:p-5"
-        aria-labelledby="notification-privacy-title"
-      >
-        <p className="text-[11px] font-black text-violet-700">۴</p>
-        <h2 id="notification-privacy-title" className="mt-1 text-lg font-black text-slate-950">زمان و حریم خصوصی</h2>
-        <div className="mt-4 grid gap-4 lg:grid-cols-2">
-          <div className="rounded-[22px] border border-slate-200 bg-slate-50/50 p-4">
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-sm font-black text-slate-900">سکوت زمانی</p>
-                <p className="mt-1 text-xs font-bold leading-6 text-slate-500">ایمیل و Push تا پایان این بازه به تعویق می‌افتند؛ اعلان داخل رواج فوری می‌ماند.</p>
-              </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={quietDraft.enabled}
-                aria-label="فعال‌کردن سکوت زمانی اعلان‌ها"
-                disabled={Boolean(busyKey)}
-                onClick={() => persistQuietDraft({ ...quietDraft, enabled: !quietDraft.enabled }, "quiet:enabled")}
-                className={[
-                  "grid h-11 w-[60px] shrink-0 cursor-pointer place-items-center rounded-full transition-colors duration-200",
-                  "focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200 motion-reduce:transition-none",
-                  "disabled:cursor-not-allowed disabled:opacity-45",
-                  quietDraft.enabled ? "bg-violet-700" : "bg-slate-200",
-                ].join(" ")}
-              >
-                <span className="relative block h-7 w-[52px]">
-                  <span className={`absolute top-0 block h-7 w-7 rounded-full bg-white shadow-sm transition-transform duration-200 motion-reduce:transition-none ${quietDraft.enabled ? "-translate-x-[25px]" : "translate-x-0"}`} />
-                </span>
-              </button>
-            </div>
-
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              <label className="text-xs font-black text-slate-600">
-                شروع
-                <input
-                  type="time"
-                  dir="ltr"
-                  value={quietDraft.start}
-                  disabled={Boolean(busyKey)}
-                  aria-invalid={Boolean(quietErrors.start)}
-                  aria-describedby={quietErrors.start ? "quiet-start-error" : undefined}
-                  onChange={(event) => {
-                    setQuietDraft((current) => ({ ...current, start: event.target.value }));
-                    setQuietErrors((current) => ({ ...current, start: undefined }));
-                  }}
-                  onBlur={(event) => persistQuietDraft({ ...quietDraft, start: event.currentTarget.value }, "quiet:start")}
-                  className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-left text-base font-bold outline-none transition-colors duration-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-100 disabled:cursor-not-allowed disabled:bg-slate-100 motion-reduce:transition-none"
-                />
-                {quietErrors.start ? <span id="quiet-start-error" className="mt-1 block text-[11px] font-bold leading-5 text-rose-600">{quietErrors.start}</span> : null}
-              </label>
-              <label className="text-xs font-black text-slate-600">
-                پایان
-                <input
-                  type="time"
-                  dir="ltr"
-                  value={quietDraft.end}
-                  disabled={Boolean(busyKey)}
-                  aria-invalid={Boolean(quietErrors.end)}
-                  aria-describedby={quietErrors.end ? "quiet-end-error" : undefined}
-                  onChange={(event) => {
-                    setQuietDraft((current) => ({ ...current, end: event.target.value }));
-                    setQuietErrors((current) => ({ ...current, end: undefined }));
-                  }}
-                  onBlur={(event) => persistQuietDraft({ ...quietDraft, end: event.currentTarget.value }, "quiet:end")}
-                  className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-left text-base font-bold outline-none transition-colors duration-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-100 disabled:cursor-not-allowed disabled:bg-slate-100 motion-reduce:transition-none"
-                />
-                {quietErrors.end ? <span id="quiet-end-error" className="mt-1 block text-[11px] font-bold leading-5 text-rose-600">{quietErrors.end}</span> : null}
-              </label>
-            </div>
-
-            <label className="mt-3 block text-xs font-black text-slate-600">
-              منطقه زمانی
-              <input
-                value={quietDraft.timezone}
-                disabled={Boolean(busyKey)}
-                aria-invalid={Boolean(quietErrors.timezone)}
-                aria-describedby={quietErrors.timezone ? "quiet-timezone-error" : undefined}
-                onChange={(event) => {
-                  setQuietDraft((current) => ({ ...current, timezone: event.target.value }));
-                  setQuietErrors((current) => ({ ...current, timezone: undefined }));
-                }}
-                onBlur={(event) => persistQuietDraft({ ...quietDraft, timezone: event.currentTarget.value.trim() }, "quiet:timezone")}
-                placeholder="Asia/Tehran"
-                dir="ltr"
-                autoCapitalize="none"
-                spellCheck={false}
-                className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-left text-base font-bold outline-none transition-colors duration-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-100 disabled:cursor-not-allowed disabled:bg-slate-100 motion-reduce:transition-none"
-              />
-              {quietErrors.timezone ? <span id="quiet-timezone-error" className="mt-1 block text-[11px] font-bold leading-5 text-rose-600">{quietErrors.timezone}</span> : null}
-            </label>
-
-            <div className="mt-4 grid gap-2 sm:grid-cols-2">
-              {(["email", "push"] as const).map((channel) => {
-                const active = quietDraft.channels[channel];
+          <div className="relative">
+            <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 z-10 w-5 bg-gradient-to-l from-white to-transparent sm:hidden" />
+            <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 z-10 w-5 bg-gradient-to-r from-white to-transparent sm:hidden" />
+            <div
+              role="tablist"
+              aria-label="بخش‌های تنظیمات اعلان"
+              className="notification-tabs-scrollbar flex gap-1 overflow-x-auto overscroll-x-contain pb-1 pt-1 sm:gap-2"
+            >
+              {NOTIFICATION_SETTINGS_TABS.map((tab) => {
+                const selected = activeTab === tab.id;
                 return (
                   <button
-                    key={channel}
+                    key={tab.id}
+                    id={`notification-settings-tab-${tab.id}`}
                     type="button"
-                    role="switch"
-                    aria-checked={active}
-                    aria-label={channel === "email" ? "تعویق ایمیل در سکوت زمانی" : "تعویق اعلان دستگاه در سکوت زمانی"}
-                    disabled={Boolean(busyKey)}
-                    onClick={() => persistQuietDraft({
-                      ...quietDraft,
-                      channels: { ...quietDraft.channels, [channel]: !active },
-                    }, `quiet:${channel}`)}
+                    role="tab"
+                    aria-selected={selected}
+                    aria-controls={`notification-settings-panel-${tab.id}`}
+                    tabIndex={selected ? 0 : -1}
+                    ref={(node) => { tabRefs.current[tab.id] = node; }}
+                    onClick={() => activateTab(tab.id)}
+                    onKeyDown={(event) => handleTabKeyDown(event, tab.id)}
                     className={[
-                      "min-h-11 cursor-pointer rounded-xl border px-3 text-xs font-black transition-all duration-200",
-                      "focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200 motion-reduce:transition-none",
-                      "disabled:cursor-not-allowed disabled:opacity-45",
-                      active
-                        ? "border-violet-200 bg-violet-50 text-violet-700 hover:bg-violet-100"
-                        : "border-slate-200 bg-white text-slate-500 hover:border-violet-200 hover:text-violet-700",
+                      "min-h-11 shrink-0 cursor-pointer whitespace-nowrap rounded-xl px-4 text-sm font-bold transition-colors duration-200",
+                      "focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200 motion-reduce:transition-none sm:flex-1",
+                      selected
+                        ? "bg-violet-700 text-white"
+                        : "bg-transparent text-slate-600 hover:bg-violet-50 hover:text-violet-700",
                     ].join(" ")}
                   >
-                    {channel === "email" ? "تعویق ایمیل" : "تعویق Push"} · {active ? "روشن" : "خاموش"}
+                    {tab.label}
                   </button>
                 );
               })}
             </div>
           </div>
-
-          <div className="rounded-[22px] border border-slate-200 bg-slate-50/50 p-4">
-            <label className="block">
-              <span className="text-sm font-black text-slate-900">جزئیات روی صفحه قفل</span>
-              <span className="mt-1 block text-xs font-bold leading-6 text-slate-500">مشخص کن اعلان دستگاه چقدر از جزئیات محتوا را قبل از بازکردن رواج نشان دهد.</span>
-              <select
-                value={data.settings.pushDetailMode}
-                disabled={Boolean(busyKey)}
-                onChange={(event) => {
-                  const value = event.target.value === "title" ? "title" : "private";
-                  void save(
-                    { pushDetailMode: value },
-                    "push-detail",
-                    (current) => ({
-                      ...current,
-                      settings: { ...current.settings, pushDetailMode: value },
-                    }),
-                  );
-                }}
-                className="mt-3 min-h-11 w-full cursor-pointer rounded-xl border border-slate-200 bg-white px-3 text-base font-bold outline-none transition-colors duration-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-100 disabled:cursor-not-allowed disabled:bg-slate-100 motion-reduce:transition-none"
-              >
-                <option value="private">خصوصی‌تر؛ بدون جزئیات محتوا</option>
-                <option value="title">نمایش عنوان مجاز محتوا</option>
-              </select>
-            </label>
-            <p className="mt-4 rounded-2xl border border-violet-100 bg-white p-3 text-xs font-bold leading-6 text-violet-800">
-              خاموش‌کردن یک رویداد یا کانال فقط ارسال‌های آینده را متوقف می‌کند؛ سابقه اعلان‌ها و تصمیم‌های قبلی حذف نمی‌شود.
-            </p>
-          </div>
         </div>
-      </section>
+
+        <div className="notification-settings-surface p-4 sm:p-6">
+          {activeTab === "channels" ? (
+            <section
+              id="notification-settings-panel-channels"
+              role="tabpanel"
+              aria-labelledby="notification-settings-tab-channels"
+              tabIndex={0}
+              className={tabPanelClass}
+              data-testid="notification-tab-channels"
+            >
+              <div className="mb-4">
+                <h2 className="text-lg font-bold text-slate-950">روش‌های دریافت</h2>
+                <p className="mt-1 text-sm font-normal leading-7 text-slate-500">مشخص کن اعلان‌های مجاز از چه مسیرهایی به تو برسند.</p>
+              </div>
+
+              <div className="divide-y divide-slate-100 rounded-2xl border border-slate-200">
+                {([
+                  {
+                    key: "in_app" as const,
+                    icon: Bell,
+                    title: "داخل رواج",
+                    description: "وقتی روشن باشد، رویدادهای مجاز در مرکز اعلان رواج ثبت می‌شوند.",
+                    disabled: false,
+                  },
+                  {
+                    key: "email" as const,
+                    icon: Mail,
+                    title: "ایمیل",
+                    description: data.capabilities.verifiedEmail
+                      ? "اعلان‌های ایمیلی مجاز به ایمیل تأییدشده حساب ارسال می‌شوند."
+                      : "این روش تا تأیید ایمیل حساب غیرفعال است.",
+                    disabled: !data.capabilities.verifiedEmail,
+                  },
+                  {
+                    key: "push" as const,
+                    icon: Smartphone,
+                    title: "اعلان روی دستگاه",
+                    description: "این تنظیم اجازه استفاده از Push را می‌دهد؛ ثبت دستگاه و اجازه مرورگر جداگانه مدیریت می‌شوند.",
+                    disabled: false,
+                  },
+                ]).map((row) => {
+                  const Icon = row.icon;
+                  const checked = data.settings.channels[row.key];
+                  return (
+                    <div key={row.key} className="flex min-w-0 flex-col gap-3 p-4 sm:flex-row sm:items-center sm:gap-4">
+                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-violet-50 text-violet-700">
+                        <Icon className="h-5 w-5" aria-hidden="true" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="text-base font-bold text-slate-900">{row.title}</h3>
+                          <StatusBadge tone={checked ? "on" : "off"}>{checked ? "روشن" : "خاموش"}</StatusBadge>
+                          {row.key === "push" ? (
+                            <StatusBadge tone="info">{data.capabilities.activePushDevices.toLocaleString("fa-IR")} دستگاه فعال</StatusBadge>
+                          ) : null}
+                        </div>
+                        <p className="mt-1 text-sm font-normal leading-7 text-slate-500">{row.description}</p>
+                        {row.key === "email" && data.capabilities.email ? (
+                          <p dir="ltr" className="mt-1 break-all text-left text-sm font-medium text-slate-700">{data.capabilities.email}</p>
+                        ) : null}
+                        {row.key === "email" && row.disabled && verifyEmailHref ? (
+                          <Link
+                            href={verifyEmailHref}
+                            className="mt-1 inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold text-violet-700 underline decoration-violet-200 underline-offset-4 hover:text-violet-900 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200"
+                          >
+                            رفتن به تأیید ایمیل حساب
+                          </Link>
+                        ) : null}
+                        {row.key === "push" ? (
+                          <button
+                            type="button"
+                            onClick={() => activateTab("devices")}
+                            className="mt-1 min-h-11 cursor-pointer rounded-lg px-1 text-sm font-semibold text-violet-700 underline decoration-violet-200 underline-offset-4 hover:text-violet-900 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200"
+                          >
+                            مدیریت دستگاه‌ها
+                          </button>
+                        ) : null}
+                      </div>
+                      <div className="flex shrink-0 justify-end sm:justify-center">
+                        <Toggle
+                          checked={checked}
+                          disabled={row.disabled || Boolean(busyKey)}
+                          label={`دریافت اعلان از ${row.title}`}
+                          onChange={() => void save(
+                            { channels: { [row.key]: !checked } },
+                            `channel:${row.key}`,
+                            (current) => ({
+                              ...current,
+                              settings: {
+                                ...current.settings,
+                                channels: { ...current.settings.channels, [row.key]: !checked },
+                              },
+                            }),
+                          )}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="mt-3 flex items-start gap-2 rounded-xl bg-slate-50 px-3 py-2.5 text-sm font-medium leading-6 text-slate-500">
+                <MessageSquare className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>پیامک فعلاً در دسترس نیست.</span>
+              </div>
+            </section>
+          ) : null}
+
+          {activeTab === "devices" ? (
+            <section
+              id="notification-settings-panel-devices"
+              role="tabpanel"
+              aria-labelledby="notification-settings-tab-devices"
+              tabIndex={0}
+              className={tabPanelClass}
+              data-testid="notification-tab-devices"
+            >
+              <div className="mb-4">
+                <h2 className="text-lg font-bold text-slate-950">دستگاه‌ها</h2>
+                <p className="mt-1 text-sm font-normal leading-7 text-slate-500">اعلان مرورگر را برای این دستگاه فعال کن و اتصال‌های فعال حساب را مدیریت کن.</p>
+              </div>
+              <PushDeviceManager scope={scope} />
+            </section>
+          ) : null}
+
+          {activeTab === "topics" ? (
+            <section
+              id="notification-settings-panel-topics"
+              role="tabpanel"
+              aria-labelledby="notification-settings-tab-topics"
+              tabIndex={0}
+              className={tabPanelClass}
+              data-testid="notification-tab-topics"
+            >
+              <div className="mb-4">
+                <h2 className="text-lg font-bold text-slate-950">موضوع‌ها</h2>
+                <p className="mt-1 text-sm font-normal leading-7 text-slate-500">ابتدا تنظیم کلی هر موضوع را انتخاب کن؛ جزئیات رویدادها فقط در صورت نیاز باز می‌شوند.</p>
+              </div>
+
+              <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200">
+                {categoryRows.map((category) => {
+                  const meta = CATEGORY_META[category.key];
+                  const Icon = meta.icon;
+                  const open = expandedCategory === category.key;
+                  const detailsOpen = detailsCategory === category.key;
+                  const customCount = eventOverrideCount(data.settings, category);
+                  const query = eventSearch.trim().toLocaleLowerCase("fa");
+                  const counts = {
+                    product: category.events.filter((event) => contentReviewGroup(event.type) === "product").length,
+                    need: category.events.filter((event) => contentReviewGroup(event.type) === "need").length,
+                    campaign: category.events.filter((event) => contentReviewGroup(event.type) === "campaign").length,
+                  };
+                  const visibleEvents = category.events.filter((event) => {
+                    const groupMatch = category.key !== "content_review"
+                      || contentFilter === "all"
+                      || contentReviewGroup(event.type) === contentFilter;
+                    const searchMatch = !query
+                      || event.label.toLocaleLowerCase("fa").includes(query)
+                      || event.type.toLowerCase().includes(query);
+                    return groupMatch && searchMatch;
+                  });
+                  const bodyId = `notification-topic-${category.key}`;
+                  const detailsId = `notification-topic-details-${category.key}`;
+
+                  return (
+                    <div key={category.key} className="bg-white">
+                      <button
+                        type="button"
+                        aria-expanded={open}
+                        aria-controls={bodyId}
+                        onClick={() => {
+                          setExpandedCategory(open ? null : category.key);
+                          setDetailsCategory(null);
+                          setEventSearch("");
+                          setContentFilter("all");
+                        }}
+                        className="flex min-h-[76px] w-full cursor-pointer items-center gap-3 px-4 py-3 text-right transition-colors duration-200 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-violet-200 motion-reduce:transition-none sm:px-5"
+                      >
+                        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-violet-50 text-violet-700">
+                          <Icon className="h-5 w-5" aria-hidden="true" />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-sm font-bold text-slate-900 sm:text-base">{meta.label}</span>
+                          <span className="mt-0.5 block text-sm font-normal leading-6 text-slate-500">{meta.description}</span>
+                          <span className="mt-1 flex flex-wrap gap-2 text-[11px] font-semibold">
+                            <span className="text-slate-500">{category.events.length.toLocaleString("fa-IR")} رویداد</span>
+                            <span className={customCount > 0 ? "text-violet-700" : "text-slate-400"}>
+                              {customCount > 0 ? `شخصی‌سازی‌شده · ${customCount.toLocaleString("fa-IR")} تغییر` : "پیش‌فرض رواج"}
+                            </span>
+                          </span>
+                        </span>
+                        <ChevronDown className={`h-5 w-5 shrink-0 text-slate-400 transition-transform duration-200 motion-reduce:transition-none ${open ? "rotate-180" : ""}`} aria-hidden="true" />
+                      </button>
+
+                      {open ? (
+                        <div id={bodyId} className="notification-settings-panel-in border-t border-slate-100 px-4 py-4 sm:px-5">
+                          <div>
+                            <h3 className="text-sm font-bold text-slate-900">تنظیم کلی این موضوع</h3>
+                            <p className="mt-1 text-sm font-normal leading-6 text-slate-500">رویدادهایی که استثنا ندارند از این انتخاب پیروی می‌کنند.</p>
+                            <div className="notification-topic-channel-grid mt-3">
+                              {(["in_app", "email", "push"] as const).map((channel) => {
+                                const value = data.settings.categories[category.key]?.[channel] ?? "inherit";
+                                return (
+                                  <div key={channel} className="min-w-0">
+                                    <span className="mb-1.5 block text-xs font-semibold text-slate-600">{CHANNEL_LABELS[channel]}</span>
+                                    <SettingSelect
+                                      value={value}
+                                      inheritLabel="پیش‌فرض رواج"
+                                      disabled={Boolean(busyKey)}
+                                      label={`${meta.label}، ${CHANNEL_LABELS[channel]}`}
+                                      effectiveText={!data.settings.channels[channel] ? "روش دریافت عمومی این کانال خاموش است." : undefined}
+                                      onChange={(nextValue) => void save(
+                                        { categories: { [category.key]: { [channel]: nextValue } } },
+                                        `category:${category.key}:${channel}`,
+                                        (current) => ({
+                                          ...current,
+                                          settings: {
+                                            ...current.settings,
+                                            categories: {
+                                              ...current.settings.categories,
+                                              [category.key]: {
+                                                ...(current.settings.categories[category.key] ?? {}),
+                                                [channel]: nextValue,
+                                              },
+                                            },
+                                          },
+                                        }),
+                                      )}
+                                    />
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+
+                          <div className="mt-4 border-t border-slate-100 pt-4">
+                            <button
+                              type="button"
+                              aria-expanded={detailsOpen}
+                              aria-controls={detailsId}
+                              onClick={() => setDetailsCategory(detailsOpen ? null : category.key)}
+                              className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-xl px-3 text-right text-sm font-bold text-violet-700 transition-colors duration-200 hover:bg-violet-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200 motion-reduce:transition-none"
+                            >
+                              <span>تنظیم جزئیات رویدادها ({category.events.length.toLocaleString("fa-IR")})</span>
+                              <ChevronDown className={`h-4 w-4 transition-transform duration-200 motion-reduce:transition-none ${detailsOpen ? "rotate-180" : ""}`} aria-hidden="true" />
+                            </button>
+
+                            {detailsOpen ? (
+                              <div id={detailsId} className="notification-settings-panel-in mt-3">
+                                <div className="flex flex-col gap-3">
+                                  <div className="relative">
+                                    <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+                                    <input
+                                      value={eventSearch}
+                                      onChange={(event) => setEventSearch(event.target.value)}
+                                      placeholder="جست‌وجوی رویداد"
+                                      className="min-h-11 w-full rounded-xl border border-slate-200 bg-white pr-10 pl-10 text-base font-normal text-slate-800 outline-none transition-colors duration-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-100 motion-reduce:transition-none"
+                                    />
+                                    {eventSearch ? (
+                                      <button
+                                        type="button"
+                                        aria-label="پاک‌کردن جست‌وجو"
+                                        onClick={() => setEventSearch("")}
+                                        className="absolute left-1 top-1 grid h-9 w-9 cursor-pointer place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-200"
+                                      >
+                                        <X className="h-4 w-4" />
+                                      </button>
+                                    ) : null}
+                                  </div>
+
+                                  {category.key === "content_review" ? (
+                                    <div className="notification-tabs-scrollbar flex gap-2 overflow-x-auto pb-1">
+                                      {CONTENT_FILTERS.map((filter) => {
+                                        const count = filter.id === "all" ? category.events.length : counts[filter.id];
+                                        const selected = contentFilter === filter.id;
+                                        return (
+                                          <button
+                                            key={filter.id}
+                                            type="button"
+                                            aria-pressed={selected}
+                                            onClick={() => setContentFilter(filter.id)}
+                                            className={[
+                                              "min-h-11 shrink-0 cursor-pointer rounded-xl border px-3 text-sm font-semibold transition-colors duration-200 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200 motion-reduce:transition-none",
+                                              selected
+                                                ? "border-violet-700 bg-violet-700 text-white"
+                                                : "border-slate-200 bg-white text-slate-600 hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700",
+                                            ].join(" ")}
+                                          >
+                                            {filter.label} · {count.toLocaleString("fa-IR")}
+                                          </button>
+                                        );
+                                      })}
+                                    </div>
+                                  ) : null}
+                                </div>
+
+                                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-slate-500">
+                                  <span>نمایش {visibleEvents.length.toLocaleString("fa-IR")} از {category.events.length.toLocaleString("fa-IR")} رویداد</span>
+                                  {(eventSearch || (category.key === "content_review" && contentFilter !== "all")) ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => { setEventSearch(""); setContentFilter("all"); }}
+                                      className="min-h-9 cursor-pointer rounded-lg px-2 font-semibold text-violet-700 hover:bg-violet-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-200"
+                                    >
+                                      پاک‌کردن فیلترها
+                                    </button>
+                                  ) : null}
+                                </div>
+
+                                {visibleEvents.length === 0 ? (
+                                  <div className="mt-3 rounded-xl bg-slate-50 px-4 py-6 text-center">
+                                    <p className="text-sm font-semibold text-slate-600">رویدادی با این جست‌وجو و فیلتر پیدا نشد.</p>
+                                    <button
+                                      type="button"
+                                      onClick={() => { setEventSearch(""); setContentFilter("all"); }}
+                                      className="mt-2 min-h-11 cursor-pointer rounded-xl px-3 text-sm font-bold text-violet-700 hover:bg-violet-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200"
+                                    >
+                                      پاک‌کردن جست‌وجو و فیلتر
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <div className="mt-3 overflow-hidden rounded-xl border border-slate-200">
+                                    <div className="notification-event-grid-header gap-3 border-b border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-500">
+                                      <span>رویداد</span>
+                                      <span>{CHANNEL_LABELS.in_app}</span>
+                                      <span>{CHANNEL_LABELS.email}</span>
+                                      <span>{CHANNEL_LABELS.push}</span>
+                                    </div>
+                                    <div className="divide-y divide-slate-100">
+                                      {visibleEvents.map((event) => (
+                                        <div key={event.type} data-testid="notification-event-row" className="notification-event-grid-row min-w-0 px-3 py-3">
+                                          <div className="min-w-0 self-center">
+                                            <p className="break-words text-sm font-semibold leading-6 text-slate-800">{event.label}</p>
+                                          </div>
+                                          {(["in_app", "email", "push"] as const).map((channel) => {
+                                            const value = data.settings.events[event.type]?.[channel] ?? "inherit";
+                                            return (
+                                              <div key={channel} className="min-w-0">
+                                                <span className="notification-event-mobile-label mb-1 block text-xs font-semibold text-slate-500">{CHANNEL_LABELS[channel]}</span>
+                                                <SettingSelect
+                                                  value={value}
+                                                  inheritLabel="پیروی از موضوع"
+                                                  disabled={Boolean(busyKey)}
+                                                  label={`${event.label}، ${CHANNEL_LABELS[channel]}`}
+                                                  effectiveText={effectiveText({ settings: data.settings, categoryKey: category.key, event, channel })}
+                                                  onChange={(nextValue) => void save(
+                                                    { events: { [event.type]: { [channel]: nextValue } } },
+                                                    `event:${event.type}:${channel}`,
+                                                    (current) => ({
+                                                      ...current,
+                                                      settings: {
+                                                        ...current.settings,
+                                                        events: {
+                                                          ...current.settings.events,
+                                                          [event.type]: {
+                                                            ...(current.settings.events[event.type] ?? {}),
+                                                            [channel]: nextValue,
+                                                          },
+                                                        },
+                                                      },
+                                                    }),
+                                                  )}
+                                                />
+                                              </div>
+                                            );
+                                          })}
+                                        </div>
+                                      ))}
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
+                            ) : null}
+                          </div>
+                        </div>
+                      ) : null}
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          ) : null}
+
+          {activeTab === "privacy" ? (
+            <section
+              id="notification-settings-panel-privacy"
+              role="tabpanel"
+              aria-labelledby="notification-settings-tab-privacy"
+              tabIndex={0}
+              className={tabPanelClass}
+              data-testid="notification-tab-privacy"
+            >
+              <div className="mb-4">
+                <h2 className="text-lg font-bold text-slate-950">زمان و حریم خصوصی</h2>
+                <p className="mt-1 text-sm font-normal leading-7 text-slate-500">زمان ارسال ایمیل و Push و میزان جزئیات قابل نمایش روی دستگاه را کنترل کن.</p>
+              </div>
+
+              <div className="notification-privacy-grid">
+                <div className="rounded-2xl border border-slate-200 p-4 sm:p-5">
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <Clock3 className="h-5 w-5 text-violet-700" aria-hidden="true" />
+                        <h3 className="text-base font-bold text-slate-900">ساعت‌های سکوت</h3>
+                      </div>
+                      <p className="mt-2 text-sm font-normal leading-7 text-slate-500">در این بازه ایمیل و Push انتخاب‌شده تا پایان سکوت به تعویق می‌افتند.</p>
+                    </div>
+                    <Toggle
+                      checked={quietDraft.enabled}
+                      disabled={Boolean(busyKey)}
+                      label="فعال‌کردن ساعت‌های سکوت"
+                      onChange={() => persistQuietDraft({ ...quietDraft, enabled: !quietDraft.enabled }, "quiet:enabled")}
+                    />
+                  </div>
+
+                  <div className="mt-3 rounded-xl bg-slate-50 px-3 py-2.5">
+                    <p className="text-xs font-semibold text-slate-500">{quietDraft.enabled ? "برنامه فعال" : "برنامه ذخیره‌شده · فعلاً خاموش"}</p>
+                    <p className="mt-1 text-sm font-bold leading-6 text-slate-800" dir="rtl">
+                      {quietHoursSummary(quietDraft)}
+                    </p>
+                  </div>
+
+                  {quietDraft.enabled ? (
+                    <div className="notification-settings-panel-in mt-4 border-t border-slate-100 pt-4">
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <label className="text-sm font-semibold text-slate-600">
+                          شروع
+                          <input
+                            type="time"
+                            dir="ltr"
+                            value={quietDraft.start}
+                            disabled={Boolean(busyKey)}
+                            aria-invalid={Boolean(quietErrors.start)}
+                            aria-describedby={quietErrors.start ? "quiet-start-error" : undefined}
+                            onChange={(event) => {
+                              setQuietDraft((current) => ({ ...current, start: event.target.value }));
+                              setQuietErrors((current) => ({ ...current, start: undefined }));
+                            }}
+                            onBlur={(event) => persistQuietDraft({ ...quietDraft, start: event.currentTarget.value }, "quiet:start")}
+                            className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-left text-base font-medium outline-none transition-colors duration-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-100 disabled:cursor-not-allowed disabled:bg-slate-100 motion-reduce:transition-none"
+                          />
+                          {quietErrors.start ? <span id="quiet-start-error" className="mt-1 block text-xs font-medium leading-5 text-rose-600">{quietErrors.start}</span> : null}
+                        </label>
+                        <label className="text-sm font-semibold text-slate-600">
+                          پایان
+                          <input
+                            type="time"
+                            dir="ltr"
+                            value={quietDraft.end}
+                            disabled={Boolean(busyKey)}
+                            aria-invalid={Boolean(quietErrors.end)}
+                            aria-describedby={quietErrors.end ? "quiet-end-error" : undefined}
+                            onChange={(event) => {
+                              setQuietDraft((current) => ({ ...current, end: event.target.value }));
+                              setQuietErrors((current) => ({ ...current, end: undefined }));
+                            }}
+                            onBlur={(event) => persistQuietDraft({ ...quietDraft, end: event.currentTarget.value }, "quiet:end")}
+                            className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-left text-base font-medium outline-none transition-colors duration-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-100 disabled:cursor-not-allowed disabled:bg-slate-100 motion-reduce:transition-none"
+                          />
+                          {quietErrors.end ? <span id="quiet-end-error" className="mt-1 block text-xs font-medium leading-5 text-rose-600">{quietErrors.end}</span> : null}
+                        </label>
+                      </div>
+
+                      <label className="mt-3 block text-sm font-semibold text-slate-600">
+                        منطقه زمانی
+                        <input
+                          value={quietDraft.timezone}
+                          disabled={Boolean(busyKey)}
+                          aria-invalid={Boolean(quietErrors.timezone)}
+                          aria-describedby={quietErrors.timezone ? "quiet-timezone-error" : undefined}
+                          onChange={(event) => {
+                            setQuietDraft((current) => ({ ...current, timezone: event.target.value }));
+                            setQuietErrors((current) => ({ ...current, timezone: undefined }));
+                          }}
+                          onBlur={(event) => persistQuietDraft({ ...quietDraft, timezone: event.currentTarget.value.trim() }, "quiet:timezone")}
+                          placeholder="Asia/Tehran"
+                          dir="ltr"
+                          autoCapitalize="none"
+                          spellCheck={false}
+                          className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-left text-base font-medium outline-none transition-colors duration-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-100 disabled:cursor-not-allowed disabled:bg-slate-100 motion-reduce:transition-none"
+                        />
+                        {quietErrors.timezone ? <span id="quiet-timezone-error" className="mt-1 block text-xs font-medium leading-5 text-rose-600">{quietErrors.timezone}</span> : null}
+                      </label>
+
+                      <fieldset className="mt-4">
+                        <legend className="text-sm font-semibold text-slate-700">کانال‌های تحت تأثیر</legend>
+                        <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                          {(["email", "push"] as const).map((channel) => {
+                            const checked = quietDraft.channels[channel];
+                            return (
+                              <label key={channel} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-slate-200 px-3 transition-colors duration-200 hover:border-violet-200 hover:bg-violet-50 has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-violet-100 motion-reduce:transition-none">
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  disabled={Boolean(busyKey)}
+                                  onChange={() => persistQuietDraft({
+                                    ...quietDraft,
+                                    channels: { ...quietDraft.channels, [channel]: !checked },
+                                  }, `quiet:${channel}`)}
+                                  className="h-5 w-5 cursor-pointer accent-violet-700 disabled:cursor-not-allowed"
+                                />
+                                <span className="text-sm font-semibold text-slate-700">{channel === "email" ? "ایمیل" : "اعلان دستگاه"}</span>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      </fieldset>
+                    </div>
+                  ) : null}
+                </div>
+
+                <fieldset className="rounded-2xl border border-slate-200 p-4 sm:p-5">
+                  <legend className="px-1 text-base font-bold text-slate-900">محتوای اعلان روی دستگاه</legend>
+                  <p className="mt-1 text-sm font-normal leading-7 text-slate-500">این تنظیم فقط میزان محتوایی را که رواج در Push می‌فرستد تعیین می‌کند؛ نمایش صفحه قفل در اختیار سیستم‌عامل است.</p>
+
+                  <div className="mt-4 grid gap-3">
+                    {([
+                      {
+                        value: "private" as const,
+                        title: "محتوای خصوصی",
+                        description: "جزئیات حساس در متن Push نمایش داده نمی‌شود.",
+                        previewTitle: "رواج",
+                        previewBody: "یک اعلان جدید داری.",
+                      },
+                      {
+                        value: "title" as const,
+                        title: "نمایش عنوانِ مجاز",
+                        description: "فقط برای رویدادهایی که عنوان در آن‌ها مجاز است، عنوان نمایش داده می‌شود.",
+                        previewTitle: "رواج",
+                        previewBody: "نمونه: انتشار محصول تأیید شد.",
+                      },
+                    ]).map((option) => {
+                      const checked = data.settings.pushDetailMode === option.value;
+                      return (
+                        <label
+                          key={option.value}
+                          className={[
+                            "cursor-pointer rounded-xl border p-3 transition-colors duration-200 has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-violet-100 motion-reduce:transition-none",
+                            checked ? "border-violet-300 bg-violet-50/60" : "border-slate-200 bg-white hover:border-violet-200",
+                          ].join(" ")}
+                        >
+                          <span className="flex min-h-11 items-start gap-3">
+                            <input
+                              type="radio"
+                              name={`push-detail-${scope}`}
+                              value={option.value}
+                              checked={checked}
+                              disabled={Boolean(busyKey)}
+                              onChange={() => void save(
+                                { pushDetailMode: option.value },
+                                "push-detail",
+                                (current) => ({
+                                  ...current,
+                                  settings: { ...current.settings, pushDetailMode: option.value },
+                                }),
+                              )}
+                              className="mt-1 h-5 w-5 cursor-pointer accent-violet-700 disabled:cursor-not-allowed"
+                            />
+                            <span className="min-w-0 flex-1">
+                              <span className="block text-sm font-bold text-slate-900">{option.title}</span>
+                              <span className="mt-1 block text-sm font-normal leading-6 text-slate-500">{option.description}</span>
+                            </span>
+                          </span>
+                          <span className="mt-3 block rounded-xl bg-slate-50 px-3 py-2.5" aria-label="نمونه نمایشی اعلان">
+                            <span className="block text-[10px] font-semibold uppercase tracking-wide text-slate-400">نمونه نمایشی</span>
+                            <span className="mt-1 block text-sm font-bold text-slate-800">{option.previewTitle}</span>
+                            <span className="mt-0.5 block text-sm font-normal text-slate-500">{option.previewBody}</span>
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+              </div>
+            </section>
+          ) : null}
+        </div>
+      </div>
     </div>
   );
 }

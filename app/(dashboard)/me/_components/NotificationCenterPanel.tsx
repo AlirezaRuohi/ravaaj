@@ -388,12 +388,17 @@ export function NotificationsDashboardPanel() {
 
 export function NotificationSettingsDashboardPanel() {
   return (
-    <div className="dashboard-panel-enter space-y-5">
-      <NotificationPageHeader
-        title="تنظیمات اعلان"
-        subtitle="مشخص کن چه اعلان‌هایی را داخل رواج، ایمیل یا روی دستگاه‌های فعال‌شده دریافت کنی."
-        icon={Settings}
-      />
+    <div className="dashboard-panel-enter mx-auto w-full max-w-[1040px] space-y-4">
+      <header className="flex items-start gap-3 px-1">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-violet-50 text-violet-700">
+          <Settings className="h-5 w-5" aria-hidden="true" />
+        </span>
+        <div className="min-w-0 text-right">
+          <p className="text-xs font-semibold text-violet-700">مرکز اعلان‌های رواج</p>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-950">تنظیمات اعلان</h1>
+          <p className="mt-1 text-sm font-normal leading-7 text-slate-500">انتخاب کن اعلان‌ها را کجا و چگونه دریافت کنی.</p>
+        </div>
+      </header>
       <NotificationSettingsV2Panel />
     </div>
   );

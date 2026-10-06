@@ -93,11 +93,27 @@ function parsePatch(value: unknown): Partial<NotificationPreferenceSettings> {
   return patch;
 }
 function catalog(){
-  const rows=new Map<string,{key:string;events:Array<{type:string;label:string}>}>();
+  const rows=new Map<string,{
+    key:string;
+    events:Array<{
+      type:string;
+      label:string;
+      defaultChannels:{in_app:boolean;email:boolean;push:boolean};
+    }>;
+  }>();
   for(const [type,def] of Object.entries(NOTIFICATION_EVENT_CATALOG)){
     if(!Object.values(def.defaultChannels.ADMIN).some(Boolean)) continue;
     const row=rows.get(def.category)??{key:def.category,events:[]};
-    row.events.push({type,label:def.label}); rows.set(def.category,row);
+    row.events.push({
+      type,
+      label:def.label,
+      defaultChannels:{
+        in_app:def.defaultChannels.ADMIN.in_app,
+        email:def.defaultChannels.ADMIN.email,
+        push:def.defaultChannels.ADMIN.push,
+      },
+    });
+    rows.set(def.category,row);
   }
   return [...rows.values()];
 }

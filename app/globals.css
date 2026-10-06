@@ -604,3 +604,72 @@ button:focus-visible svg.lucide-x {
     animation: none !important;
   }
 }
+
+
+@keyframes notification-settings-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.notification-settings-panel-in {
+  animation: notification-settings-panel-in 180ms ease-out both;
+}
+
+.notification-tabs-scrollbar {
+  scrollbar-width: none;
+}
+
+.notification-tabs-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notification-settings-panel-in {
+    animation: none;
+  }
+}
+
+
+.notification-settings-surface {
+  container: notification-settings / inline-size;
+}
+
+.notification-topic-channel-grid,
+.notification-privacy-grid,
+.notification-event-grid-row {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.notification-event-grid-header {
+  display: none;
+}
+
+@container notification-settings (min-width: 640px) {
+  .notification-topic-channel-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@container notification-settings (min-width: 760px) {
+  .notification-privacy-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .notification-event-grid-header,
+  .notification-event-grid-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) repeat(3, minmax(132px, 150px));
+    align-items: start;
+  }
+
+  .notification-event-mobile-label {
+    display: none;
+  }
+}
