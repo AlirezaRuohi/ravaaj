@@ -21,7 +21,7 @@ export async function persistPaymentLifecycleNotification(
     title: string;
   },
 ) {
-  if (!payment.userId || ![PaymentStatus.success, PaymentStatus.failed].includes(payment.status)) return;
+  if (!payment.userId || (payment.status !== PaymentStatus.success && payment.status !== PaymentStatus.failed)) return;
   const type = payment.status === PaymentStatus.success ? "payment.succeeded" : "payment.action_required";
   await persistNotificationEvent(tx, {
     eventKey: `payment:${payment.id}:${payment.status}`,
