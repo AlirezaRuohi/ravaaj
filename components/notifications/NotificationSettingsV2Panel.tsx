@@ -533,6 +533,19 @@ export function NotificationSettingsV2Panel({ scope = "user" }: { scope?: "user"
     );
   }
 
+  function changePushDetailMode(value: "private" | "title") {
+    const current = dataRef.current;
+    if (!current || current.settings.pushDetailMode === value) return;
+    void save(
+      { pushDetailMode: value },
+      "push-detail",
+      (payload) => ({
+        ...payload,
+        settings: { ...payload.settings, pushDetailMode: value },
+      }),
+    );
+  }
+
   const categoryRows = useMemo(
     () => (data?.catalog ?? []).filter((category) => CATEGORY_META[category.key]),
     [data?.catalog],
@@ -1247,17 +1260,7 @@ export function NotificationSettingsV2Panel({ scope = "user" }: { scope?: "user"
                     role="radio"
                     aria-checked={selected}
                     disabled={Boolean(busyKey)}
-                    onClick={() => {
-                      if (selected) return;
-                      void save(
-                        { pushDetailMode: option.value },
-                        "push-detail",
-                        (current) => ({
-                          ...current,
-                          settings: { ...current.settings, pushDetailMode: option.value },
-                        }),
-                      );
-                    }}
+                    onClick={() => changePushDetailMode(option.value)}
                     className={[
                       "min-h-11 cursor-pointer rounded-2xl border p-3 text-right transition-colors duration-200",
                       "focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-100 disabled:cursor-not-allowed disabled:opacity-45 motion-reduce:transition-none",
