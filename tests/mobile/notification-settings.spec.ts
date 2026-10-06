@@ -314,8 +314,10 @@ test("fresh entry shows only delivery methods and URL tabs survive refresh and B
   await page.reload();
   await expect(page.getByRole("tab", { name: "دستگاه‌ها" })).toHaveAttribute("aria-selected", "true");
   await page.goBack();
+  await expect(page).not.toHaveURL(/notificationTab=devices/);
   await expect(page.getByRole("tab", { name: "روش‌های دریافت" })).toHaveAttribute("aria-selected", "true");
   await page.goForward();
+  await expect(page).toHaveURL(/notificationTab=devices/);
   await expect(page.getByRole("tab", { name: "دستگاه‌ها" })).toHaveAttribute("aria-selected", "true");
   expect(state.postCount).toBe(0);
 });
@@ -324,6 +326,7 @@ test("invalid notificationTab falls back to channels without losing workspace", 
   await mockNotificationApis(page);
   await openSettings(page, "&notificationTab=unknown&workspace=team-42");
   await expect(page.getByRole("tab", { name: "روش‌های دریافت" })).toHaveAttribute("aria-selected", "true");
+  await expect(page).not.toHaveURL(/notificationTab=unknown/);
   expect(new URL(page.url()).searchParams.has("notificationTab")).toBe(false);
   expect(new URL(page.url()).searchParams.get("workspace")).toBe("team-42");
 });
@@ -469,7 +472,7 @@ test("network failure rolls back and a 409 conflict adopts the newest server sna
   const inApp = page.getByRole("switch", { name: "دریافت اعلان از داخل رواج" });
   const email = page.getByRole("switch", { name: "دریافت اعلان از ایمیل" });
   await inApp.click();
-  await expect(page.getByRole("alert")).toContainText(/اتصال با سرور برقرار نشد/);
+  await expect(page.getByTestId("notification-settings-panel").getByRole("alert")).toContainText(/اتصال با سرور برقرار نشد/);
   await expect(inApp).toHaveAttribute("aria-checked", "true");
 
   await inApp.click();
@@ -483,7 +486,7 @@ test("devices render no false empty state while loading and support empty or act
   const state = await mockNotificationApis(page, { deviceMode: "empty" });
   await openSettings(page, "&notificationTab=devices");
   await expect(page.getByTestId("devices-empty-state")).toBeVisible();
-  await expect(page.getByText("۶", { exact: true })).toBeVisible();
+  await expect(page.getByText(/۰ از ۶/)).toBeVisible();
 
   state.deviceMode = "active";
   await page.getByRole("button", { name: "به‌روزرسانی" }).click();
