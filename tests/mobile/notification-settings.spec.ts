@@ -105,7 +105,7 @@ async function mockNotificationApis(page: Page, onPost?: (route: Route) => Promi
   }));
   await page.route("**/_vercel/insights/**", (route) => route.fulfill({ status: 204, body: "" }));
   await page.route("**/_vercel/speed-insights/**", (route) => route.fulfill({ status: 204, body: "" }));
-  await page.route("**/api/me/push-subscriptions", (route) => route.fulfill({
+  await page.route(/\/api\/me\/push-subscriptions(?:\?.*)?$/, (route) => route.fulfill({
     status: 200,
     contentType: "application/json",
     body: JSON.stringify({ configured: true, publicKey: "BMockPublicKeyForE2E", devices: [] }),
