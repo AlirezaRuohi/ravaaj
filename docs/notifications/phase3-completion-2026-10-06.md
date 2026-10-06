@@ -9,6 +9,9 @@ Web Push واقعی روی Service Worker موجود رواج، VAPID، subscrip
 - VAPID P-256 بدون dependency ثالث و با ES256 JWT.
 - رمزگذاری payload مطابق aes128gcm / RFC 8291 و تحویل مستقیم به Push Service.
 - endpoint، p256dh و auth در DB فقط به‌صورت AES-256-GCM encrypted ذخیره می‌شوند؛ کلید storage از VAPID private key مشتق می‌شود.
+- endpointهای Push فقط از Push Serviceهای شناخته‌شده مرورگر (FCM/Mozilla/Apple/WNS) یا allowlist صریح محیط پذیرفته می‌شوند تا API ثبت subscription به SSRF عمومی تبدیل نشود.
+- revoke یک هویت فقط association همان USER/ADMIN را روی سرور می‌بندد و subscription سراسری مرورگر را unsubscribe نمی‌کند؛ بنابراین USER و ADMIN روی یک مرورگر همدیگر را قطع نمی‌کنند.
+- در صورت چرخش VAPID، کلاینت applicationServerKey را تشخیص می‌دهد و subscription مرورگر را با کلید جدید بازسازی می‌کند.
 - PushSubscription برای USER و ADMIN recipient-scoped شده تا یک مرورگر بتواند هر دو هویت را بدون تداخل سراسری نگه دارد.
 - تغییر حساب در همان recipient type، subscription قبلی همان مرورگر را revoke می‌کند تا اعلان خصوصی حساب قبلی نشت نکند.
 - fan-out از delivery unresolved به delivery مجزای هر دستگاه با generation و idempotent destinationKey.

@@ -4,7 +4,9 @@ import test from "node:test";
 import {
   createVapidAuthorization,
   encryptWebPushPayload,
+  isAllowedPushEndpointHost,
   parseWebPushConfig,
+  validateWebPushSubscriptionData,
 } from "@/lib/notifications/web-push";
 
 function hkdfExtract(salt: Buffer, ikm: Buffer) {
@@ -93,4 +95,21 @@ test("VAPID token is ES256 and validates against the configured public key", () 
     { key: publicKey, dsaEncoding: "ieee-p1363" },
     Buffer.from(signature, "base64url"),
   ), true);
+});
+
+
+test("Push endpoints are restricted to browser push-service hosts", () => {
+  assert.equal(isAllowedPushEndpointHost("fcm.googleapis.com"), true);
+  assert.equal(isAllowedPushEndpointHost("updates.push.services.mozilla.com"), true);
+  assert.equal(isAllowedPushEndpointHost("web.push.apple.com"), true);
+  assert.equal(isAllowedPushEndpointHost("db5.notify.windows.com"), true);
+  assert.equal(isAllowedPushEndpointHost("example.com"), false);
+
+  const client = crypto.createECDH("prime256v1");
+  client.generateKeys();
+  assert.throws(() => validateWebPushSubscriptionData({
+    endpoint: "https://example.com/arbitrary-callback",
+    p256dh: client.getPublicKey().toString("base64url"),
+    auth: crypto.randomBytes(16).toString("base64url"),
+  }), /provider is not allowed/);
 });

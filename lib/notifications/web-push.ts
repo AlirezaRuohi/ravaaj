@@ -3,6 +3,13 @@ import crypto from "node:crypto";
 const MAX_PUSH_PAYLOAD_BYTES = 3000;
 const DEFAULT_RECORD_SIZE = 4096;
 const MAX_TTL_SECONDS = 28 * 24 * 60 * 60;
+const DEFAULT_PUSH_ENDPOINT_HOSTS = [
+  "fcm.googleapis.com",
+  "updates.push.services.mozilla.com",
+  "push.services.mozilla.com",
+  "web.push.apple.com",
+  "notify.windows.com",
+] as const;
 
 export type WebPushConfig = {
   publicKey: string;
@@ -160,6 +167,19 @@ export function webPushEndpointHash(endpoint: string) {
   return crypto.createHash("sha256").update(endpoint, "utf8").digest("hex");
 }
 
+function configuredPushEndpointHosts() {
+  return (process.env.WEB_PUSH_ENDPOINT_HOST_ALLOWLIST ?? "")
+    .split(",")
+    .map((value) => value.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+export function isAllowedPushEndpointHost(hostname: string) {
+  const host = hostname.toLowerCase();
+  const allowed = [...DEFAULT_PUSH_ENDPOINT_HOSTS, ...configuredPushEndpointHosts()];
+  return allowed.some((candidate) => host === candidate || host.endsWith(`.${candidate}`));
+}
+
 export function validateWebPushSubscriptionData(value: WebPushSubscriptionData) {
   let endpoint: URL;
   try {
@@ -169,6 +189,9 @@ export function validateWebPushSubscriptionData(value: WebPushSubscriptionData) 
   }
   if (endpoint.protocol !== "https:" || endpoint.username || endpoint.password || value.endpoint.length > 4096) {
     throw new PushSubscriptionDataError("Push endpoint must be a public HTTPS URL.");
+  }
+  if (!isAllowedPushEndpointHost(endpoint.hostname)) {
+    throw new PushSubscriptionDataError("Push endpoint provider is not allowed.");
   }
   const p256dh = decodeBase64Url(value.p256dh, "p256dh");
   const auth = decodeBase64Url(value.auth, "auth");

@@ -50,6 +50,13 @@ function applicationServerKey(value: string) {
   return Uint8Array.from(raw, (char) => char.charCodeAt(0));
 }
 
+function sameApplicationServerKey(current: ArrayBuffer | null, expected: Uint8Array) {
+  if (!current) return false;
+  const actual = new Uint8Array(current);
+  if (actual.length !== expected.length) return false;
+  return actual.every((byte, index) => byte === expected[index]);
+}
+
 function browserLabel() {
   const ua = navigator.userAgent;
   const browser = /Edg\//i.test(ua) ? "Edge" : /Firefox\//i.test(ua) ? "Firefox" : /CriOS|Chrome\//i.test(ua) ? "Chrome" : /Safari\//i.test(ua) ? "Safari" : "مرورگر";
@@ -119,11 +126,16 @@ export function PushDeviceManager({ scope }: { scope: Scope }) {
       setPermission(nextPermission);
       if (nextPermission !== "granted") throw new Error("اجازه اعلان در مرورگر داده نشد. از تنظیمات مرورگر آن را فعال کن.");
       const registration = await navigator.serviceWorker.ready;
+      const expectedKey = applicationServerKey(payload.publicKey);
       let subscription = await registration.pushManager.getSubscription();
+      if (subscription && !sameApplicationServerKey(subscription.options.applicationServerKey, expectedKey)) {
+        await subscription.unsubscribe().catch(() => false);
+        subscription = null;
+      }
       if (!subscription) {
         subscription = await registration.pushManager.subscribe({
           userVisibleOnly: true,
-          applicationServerKey: applicationServerKey(payload.publicKey),
+          applicationServerKey: expectedKey,
         });
       }
       const response = await fetch(base, {
@@ -151,11 +163,10 @@ export function PushDeviceManager({ scope }: { scope: Scope }) {
   async function revoke(device: Device) {
     setBusy(`revoke:${device.id}`); setFeedback(null);
     try {
-      if (device.current && "serviceWorker" in navigator) {
-        const registration = await navigator.serviceWorker.ready;
-        const subscription = await registration.pushManager.getSubscription();
-        if (subscription) await subscription.unsubscribe().catch(() => false);
-      }
+      // Do not call PushSubscription.unsubscribe() here. The browser owns one
+      // subscription per service worker and the same endpoint can be linked to
+      // both a USER and an ADMIN identity on this origin. Server-side revoke is
+      // the scoped source of truth for this account.
       const response = await fetch(base, {
         method: "DELETE",
         credentials: "include",
