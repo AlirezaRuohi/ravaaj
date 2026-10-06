@@ -899,6 +899,38 @@ model NotificationDelivery {
   @@map("notification_deliveries")
 }
 
+model NotificationProviderEvent {
+  id                String    @id @default(cuid())
+  provider          String
+  providerEventId   String
+  providerMessageId String?
+  deliveryId        String?
+  eventType         String
+  occurredAt        DateTime
+  applied           Boolean   @default(false)
+  details           Json?
+  createdAt         DateTime  @default(now())
+
+  @@unique([provider, providerEventId], map: "notification_provider_event_unique")
+  @@index([providerMessageId, occurredAt])
+  @@index([deliveryId, occurredAt])
+  @@map("notification_provider_events")
+}
+
+model NotificationEmailSuppression {
+  id                    String   @id @default(cuid())
+  destinationHash       String   @unique
+  reason                String
+  provider              String
+  sourceProviderEventId String?
+  suppressedAt          DateTime
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  @@index([reason, suppressedAt])
+  @@map("notification_email_suppressions")
+}
+
 // Generic save / support / follow / vote across products, needs and campaigns.
 // (Emoji quick-reactions on products stay in the `Reaction` table.)
 // Public communication subscriptions and delivery state are normalized so

@@ -324,17 +324,31 @@ export async function upsertNotificationPreference(input: {
   return { row, settings: merged };
 }
 
+export async function notificationPolicyDecision(
+  db: DbLike,
+  eventType: string,
+  channel: NotificationChannel,
+) {
+  if (channel === "sms" && process.env.NOTIFICATION_SMS_ENABLED !== "true") {
+    return { allowed: false as const, reason: "channel_disabled" as const };
+  }
+  const [globalPolicy, eventPolicy] = await Promise.all([
+    db.notificationPolicy.findUnique({ where: { eventType_channel: { eventType: "*", channel } } }),
+    db.notificationPolicy.findUnique({ where: { eventType_channel: { eventType, channel } } }),
+  ]);
+  if (globalPolicy && !globalPolicy.enabled) {
+    return { allowed: false as const, reason: "channel_disabled" as const };
+  }
+  if (eventPolicy && !eventPolicy.enabled) {
+    return { allowed: false as const, reason: "event_disabled" as const };
+  }
+  return { allowed: true as const, reason: null };
+}
+
 export async function notificationPolicyAllows(
   db: DbLike,
   eventType: string,
   channel: NotificationChannel,
 ) {
-  if (channel === "sms" && process.env.NOTIFICATION_SMS_ENABLED !== "true") return false;
-  const [globalPolicy, eventPolicy] = await Promise.all([
-    db.notificationPolicy.findUnique({ where: { eventType_channel: { eventType: "*", channel } } }),
-    db.notificationPolicy.findUnique({ where: { eventType_channel: { eventType, channel } } }),
-  ]);
-  if (globalPolicy && !globalPolicy.enabled) return false;
-  if (eventPolicy && !eventPolicy.enabled) return false;
-  return true;
+  return (await notificationPolicyDecision(db, eventType, channel)).allowed;
 }

@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import type { BackgroundJob } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
-import { sendUserAlertEmail } from "@/lib/communications/email";
+import { EmailDeliveryUncertainError, sendUserAlertEmail } from "@/lib/communications/email";
 import {
   claimNextBackgroundJob,
   completeBackgroundJob,
@@ -11,7 +11,7 @@ import {
 import { notificationEventDefinition, type NotificationChannel, type NotificationRecipientType } from "@/lib/notifications/catalog";
 import {
   getNotificationPreference,
-  notificationPolicyAllows,
+  notificationPolicyDecision,
   notificationPreferenceAllows,
 } from "@/lib/notifications/preferences";
 import { buildNotificationCopy } from "@/lib/notifications/templates";
@@ -21,6 +21,7 @@ import {
 } from "@/lib/notifications/push-subscriptions";
 import { notificationQuietHoursUntil } from "@/lib/notifications/quiet-hours";
 import { persistAdminDeliveryDegraded } from "@/lib/notifications/phase4-events";
+import { isNotificationEmailSuppressed } from "@/lib/notifications/resend-webhook";
 import {
   PushSubscriptionDataError,
   sendWebPushMessage,
@@ -42,6 +43,17 @@ function errorText(error: unknown) {
 
 function retryDelay(attempts: number) {
   return RETRY_SECONDS[Math.min(RETRY_SECONDS.length - 1, Math.max(0, attempts - 1))];
+}
+
+function retryDelayFromHeader(value: string | null, attempts: number) {
+  if (!value) return retryDelay(attempts);
+  const seconds = Number(value);
+  if (Number.isFinite(seconds) && seconds >= 0) return Math.min(86_400, Math.max(retryDelay(attempts), Math.ceil(seconds)));
+  const date = new Date(value);
+  if (Number.isFinite(date.getTime())) {
+    return Math.min(86_400, Math.max(retryDelay(attempts), Math.ceil((date.getTime() - Date.now()) / 1000)));
+  }
+  return retryDelay(attempts);
 }
 
 async function skip(id: string, reason: string) {
@@ -102,12 +114,12 @@ async function dispatchDelivery(deliveryId: string): Promise<{ retry: boolean; d
     return { retry: false };
   }
 
-  const [{ settings }, policyAllowed] = await Promise.all([
+  const [{ settings }, policy] = await Promise.all([
     getNotificationPreference(prisma, recipientType, recipientId),
-    notificationPolicyAllows(prisma, delivery.event.type, channel),
+    notificationPolicyDecision(prisma, delivery.event.type, channel),
   ]);
-  if (!policyAllowed) {
-    await skip(delivery.id, "channel_disabled");
+  if (!policy.allowed) {
+    await skip(delivery.id, policy.reason);
     return { retry: false };
   }
   if (!notificationPreferenceAllows(settings, recipientType, delivery.event.type, channel)) {
@@ -184,6 +196,11 @@ async function dispatchDelivery(deliveryId: string): Promise<{ retry: boolean; d
       await skip(delivery.id, "no_verified_email");
       return { retry: false };
     }
+    const suppression = await isNotificationEmailSuppressed(email);
+    if (suppression) {
+      await skip(delivery.id, "provider_suppressed");
+      return { retry: false };
+    }
     try {
       const result = await sendUserAlertEmail({
         to: email,
@@ -192,6 +209,7 @@ async function dispatchDelivery(deliveryId: string): Promise<{ retry: boolean; d
         targetHref: copy.targetHref,
         ctaLabel: copy.ctaLabel,
         idempotencyKey: `notification-${delivery.id}`,
+        deliveryId: delivery.id,
       });
       if (!result.sent) {
         await skip(delivery.id, "channel_unavailable");
@@ -210,6 +228,23 @@ async function dispatchDelivery(deliveryId: string): Promise<{ retry: boolean; d
       return { retry: false };
     } catch (error) {
       const nextAttempts = delivery.attempts + 1;
+      if (error instanceof EmailDeliveryUncertainError) {
+        await prisma.notificationDelivery.update({
+          where: { id: delivery.id },
+          data: {
+            status: "unknown",
+            attempts: nextAttempts,
+            lastError: "provider_acceptance_unknown",
+            metadata: {
+              ...object(delivery.metadata),
+              provider: "resend",
+              reconciliationRequired: true,
+              unknownSince: now.toISOString(),
+            },
+          },
+        });
+        return { retry: false };
+      }
       const retry = nextAttempts < delivery.maxAttempts;
       await prisma.notificationDelivery.update({
         where: { id: delivery.id },
@@ -372,7 +407,7 @@ async function dispatchDelivery(deliveryId: string): Promise<{ retry: boolean; d
           ? {
               status: "retrying",
               attempts: nextAttempts,
-              nextAttemptAt: new Date(now.getTime() + retryDelay(nextAttempts) * 1000),
+              nextAttemptAt: new Date(now.getTime() + retryDelayFromHeader(result.retryAfter, nextAttempts) * 1000),
               lastError: providerError,
             }
           : {
@@ -487,6 +522,15 @@ export async function drainNotificationDispatch(input?: {
   runtimeMs?: number;
   workerId?: string;
 }) {
+  const dispatchPolicy = await prisma.notificationPolicy.findUnique({
+    where: { eventType_channel: { eventType: "*", channel: "dispatch" } },
+    select: { enabled: true },
+  });
+  if (dispatchPolicy?.enabled === false) return { processed: 0, requeued: 0, paused: true };
+  await prisma.notificationDelivery.updateMany({
+    where: { status: "processing", updatedAt: { lt: new Date(Date.now() - 15 * 60_000) } },
+    data: { status: "retrying", nextAttemptAt: new Date(), lastError: "stale_processing_recovered" },
+  });
   const maxJobs = Math.max(1, Math.min(100, input?.maxJobs ?? 20));
   const deadline = Date.now() + Math.max(500, Math.min(50_000, input?.runtimeMs ?? 10_000));
   const workerId = input?.workerId ?? `notification:${crypto.randomUUID()}`;

@@ -5,7 +5,7 @@ import { hasPermission, isSuperAdmin } from "@/lib/auth/admin-rbac";
 import { prisma } from "@/lib/db/prisma";
 import { consumeRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
 import { writeAdminAudit } from "@/lib/admin/audit-service";
-import { NOTIFICATION_EVENT_CATALOG, NOTIFICATION_CHANNELS } from "@/lib/notifications/catalog";
+import { NOTIFICATION_EVENT_CATALOG } from "@/lib/notifications/catalog";
 
 export const dynamic = "force-dynamic";
 const MANAGE_PERMISSION = "settings.manage";
@@ -76,6 +76,7 @@ export async function GET(){
       id:row.id,eventType:row.event.type,channel:row.channel,status:row.status,recipientType:row.recipientType,
       recipientId:row.userId??row.adminId??row.recipientKey,skipReason:row.skipReason,attempts:row.attempts,maxAttempts:row.maxAttempts,
       nextAttemptAt:row.nextAttemptAt.toISOString(),createdAt:row.createdAt.toISOString(),lastError:row.lastError,
+      acceptedAt:row.acceptedAt?.toISOString()??null,deliveredAt:row.deliveredAt?.toISOString()??null,providerMessageId:row.providerMessageId,
       entityType:row.event.entityType,entityId:row.event.entityId,
     })),
     smsLocked:true,
@@ -127,6 +128,18 @@ export async function POST(request:Request){
     });
     await writeAdminAudit(audit,{actionType:"notification_template_publish",targetEntity:"notificationPolicy",targetId:row.id,before:current,after:row});
     return json({ok:true,message:"نسخهٔ جدید قالب منتشر شد.",version:settings.version});
+  }
+
+  if(action==="set_dispatch_paused"){
+    const paused=body.paused===true;
+    const before=await prisma.notificationPolicy.findUnique({where:{eventType_channel:{eventType:"*",channel:"dispatch"}}});
+    const row=await prisma.notificationPolicy.upsert({
+      where:{eventType_channel:{eventType:"*",channel:"dispatch"}},
+      create:{key:"*:dispatch",eventType:"*",channel:"dispatch",enabled:!paused,defaultEnabled:true,settings:{source:"phase5-operations"} as Prisma.InputJsonValue,updatedByAdminId:session.adminId},
+      update:{enabled:!paused,updatedByAdminId:session.adminId},
+    });
+    await writeAdminAudit(audit,{actionType:"notification_dispatch_pause",targetEntity:"notificationPolicy",targetId:row.id,before,after:row});
+    return json({ok:true,message:paused?"پردازش صف اعلان متوقف شد.":"پردازش صف اعلان فعال شد."});
   }
 
   if(action==="retry_delivery"){
