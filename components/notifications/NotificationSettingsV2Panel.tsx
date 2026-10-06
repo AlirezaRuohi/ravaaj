@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   Activity,
   Bell,
@@ -306,7 +306,9 @@ function StatusText({ enabled, children }: { enabled: boolean; children: ReactNo
 }
 
 export function NotificationSettingsV2Panel({ scope = "user" }: { scope?: "user" | "admin" }) {
+  const router = useRouter();
   const searchParams = useSearchParams();
+  const searchParamString = searchParams.toString();
   const endpoint = scope === "admin" ? "/api/admin/notification-settings" : "/api/me/notification-settings";
   const [data, setData] = useState<Payload | null>(null);
   const [loading, setLoading] = useState(true);
@@ -376,28 +378,15 @@ export function NotificationSettingsV2Panel({ scope = "user" }: { scope?: "user"
     return () => window.removeEventListener("ravaj:notification-settings-refresh", refresh);
   }, [load]);
 
-  const syncTabFromLocation = useCallback(() => {
-    const url = new URL(window.location.href);
-    const normalized = normalizeNotificationSettingsTabParams(url.searchParams);
+  useEffect(() => {
+    const params = new URLSearchParams(searchParamString);
+    const normalized = normalizeNotificationSettingsTabParams(params);
     setActiveTab(normalized.tab);
     if (normalized.invalid) {
       const query = normalized.params.toString();
-      window.history.replaceState(
-        window.history.state,
-        "",
-        url.pathname + (query ? "?" + query : "") + url.hash,
-      );
+      router.replace(query ? "?" + query : "?", { scroll: false });
     }
-  }, []);
-
-  useEffect(() => {
-    const cancel = scheduleEffectTask(syncTabFromLocation);
-    window.addEventListener("popstate", syncTabFromLocation);
-    return () => {
-      cancel();
-      window.removeEventListener("popstate", syncTabFromLocation);
-    };
-  }, [syncTabFromLocation]);
+  }, [router, searchParamString]);
 
   useEffect(() => {
     const node = tabRefs.current[activeTab];
@@ -413,12 +402,11 @@ export function NotificationSettingsV2Panel({ scope = "user" }: { scope?: "user"
       setEventSearch("");
       setContentFilter("all");
     }
-    if (typeof window === "undefined") return;
-    const url = new URL(window.location.href);
-    url.searchParams.set("notificationTab", tab);
-    const next = url.pathname + "?" + url.searchParams.toString() + url.hash;
-    if (pushHistory) window.history.pushState(window.history.state, "", next);
-    else window.history.replaceState(window.history.state, "", next);
+    const params = new URLSearchParams(searchParamString);
+    params.set("notificationTab", tab);
+    const next = "?" + params.toString();
+    if (pushHistory) router.push(next, { scroll: false });
+    else router.replace(next, { scroll: false });
   }
 
   function handleTabKeyDown(event: KeyboardEvent<HTMLButtonElement>, tab: NotificationSettingsTab) {
