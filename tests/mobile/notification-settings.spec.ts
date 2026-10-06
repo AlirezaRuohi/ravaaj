@@ -53,6 +53,16 @@ async function mockSharedAccountApis(page: Page) {
     contentType: "application/json",
     body: JSON.stringify({ user }),
   }));
+  await page.route("**/api/me/nav-badges", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ badges: {} }),
+  }));
+  await page.route("**/api/me/notifications?scope=all", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ notifications: [], unread: 0 }),
+  }));
   await page.route("**/api/me/creator-verification", (route) => route.fulfill({
     status: 200,
     contentType: "application/json",
@@ -201,6 +211,35 @@ test("invalid quiet-hours draft is local, actionable and is not posted", async (
   await timezone.blur();
   await expect(page.getByText(/منطقه زمانی معتبر/)).toBeVisible();
   expect(postCount).toBe(0);
+});
+
+
+test("legacy notification account URL redirects canonically and remains stable through refresh and Back/Forward", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mockNotificationApis(page);
+
+  await page.goto("/me?view=account&accountTab=notifications&workspace=workspace-fixture");
+  await expect(page).toHaveURL(/\/me\?view=notification-settings&workspace=workspace-fixture|\/me\?workspace=workspace-fixture&view=notification-settings/);
+  expect(new URL(page.url()).searchParams.has("accountTab")).toBe(false);
+  await expect(page.getByTestId("notification-settings-panel")).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByTestId("notification-settings-panel")).toBeVisible();
+  expect(new URL(page.url()).searchParams.get("workspace")).toBe("workspace-fixture");
+
+  await page.evaluate(() => {
+    window.history.pushState({}, "", "/me?view=account&accountTab=notifications&workspace=workspace-fixture");
+    window.history.pushState({}, "", "/me?view=notifications&workspace=workspace-fixture");
+  });
+  await page.goBack();
+  await expect(page).toHaveURL(/view=notification-settings/);
+  expect(new URL(page.url()).searchParams.has("accountTab")).toBe(false);
+  expect(new URL(page.url()).searchParams.get("workspace")).toBe("workspace-fixture");
+  await expect(page.getByTestId("notification-settings-panel")).toBeVisible();
+
+  await page.goForward();
+  await expect(page).toHaveURL(/view=notifications/);
+  await expect(page.getByRole("heading", { name: "اعلان‌ها" })).toBeVisible();
 });
 
 for (const viewport of [
