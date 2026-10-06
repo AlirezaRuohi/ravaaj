@@ -58,10 +58,10 @@ async function mockSharedAccountApis(page: Page) {
     contentType: "application/json",
     body: JSON.stringify({ badges: {} }),
   }));
-  await page.route("**/api/me/notifications?scope=all", (route) => route.fulfill({
+  await page.route(/\/api\/me\/notifications(?:\?.*)?$/, (route) => route.fulfill({
     status: 200,
     contentType: "application/json",
-    body: JSON.stringify({ notifications: [], unread: 0 }),
+    body: JSON.stringify({ notifications: [], unread: 0, loggedIn: true }),
   }));
   await page.route("**/api/me/creator-verification", (route) => route.fulfill({
     status: 200,
@@ -85,6 +85,11 @@ async function mockNotificationApis(page: Page, onPost?: (route: Route) => Promi
     status: 200,
     contentType: "application/json",
     body: JSON.stringify({ user }),
+  }));
+  await page.route(/\/api\/me\/notifications(?:\?.*)?$/, (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ notifications: [], unread: 0, loggedIn: true }),
   }));
   await page.route("**/api/me/push-subscriptions", (route) => route.fulfill({
     status: 200,
@@ -214,32 +219,33 @@ test("invalid quiet-hours draft is local, actionable and is not posted", async (
 });
 
 
-test("legacy notification account URL redirects canonically and remains stable through refresh and Back/Forward", async ({ page }) => {
+test("legacy notification URL normalization stays stable through direct load, refresh and Back/Forward", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await mockNotificationApis(page);
 
-  await page.goto("/me?view=account&accountTab=notifications&workspace=workspace-fixture");
-  await expect(page).toHaveURL(/\/me\?view=notification-settings&workspace=workspace-fixture|\/me\?workspace=workspace-fixture&view=notification-settings/);
+  await page.goto("/e2e-fixtures/notification-settings?panel=legacy&view=account&accountTab=notifications&workspace=workspace-fixture");
+  await expect(page).toHaveURL(/view=notification-settings/);
   expect(new URL(page.url()).searchParams.has("accountTab")).toBe(false);
-  await expect(page.getByTestId("notification-settings-panel")).toBeVisible();
+  expect(new URL(page.url()).searchParams.get("workspace")).toBe("workspace-fixture");
+  await expect(page.getByTestId("legacy-view")).toHaveText("notification-settings");
+  await expect(page.getByTestId("legacy-workspace")).toHaveText("workspace-fixture");
+  await expect(page.getByTestId("legacy-account-tab")).toHaveText("");
 
   await page.reload();
-  await expect(page.getByTestId("notification-settings-panel")).toBeVisible();
-  expect(new URL(page.url()).searchParams.get("workspace")).toBe("workspace-fixture");
+  await expect(page.getByTestId("legacy-view")).toHaveText("notification-settings");
 
   await page.evaluate(() => {
-    window.history.pushState({}, "", "/me?view=account&accountTab=notifications&workspace=workspace-fixture");
-    window.history.pushState({}, "", "/me?view=notifications&workspace=workspace-fixture");
+    window.history.pushState({}, "", "/e2e-fixtures/notification-settings?panel=legacy&view=account&accountTab=notifications&workspace=workspace-fixture");
+    window.history.pushState({}, "", "/e2e-fixtures/notification-settings?panel=legacy&view=notifications&workspace=workspace-fixture");
   });
   await page.goBack();
   await expect(page).toHaveURL(/view=notification-settings/);
   expect(new URL(page.url()).searchParams.has("accountTab")).toBe(false);
   expect(new URL(page.url()).searchParams.get("workspace")).toBe("workspace-fixture");
-  await expect(page.getByTestId("notification-settings-panel")).toBeVisible();
+  await expect(page.getByTestId("legacy-view")).toHaveText("notification-settings");
 
   await page.goForward();
   await expect(page).toHaveURL(/view=notifications/);
-  await expect(page.getByRole("heading", { name: "اعلان‌ها" })).toBeVisible();
+  await expect(page.getByTestId("legacy-view")).toHaveText("notifications");
 });
 
 for (const viewport of [

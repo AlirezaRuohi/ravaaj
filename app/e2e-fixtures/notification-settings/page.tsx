@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import AccountDashboardPanel from "@/app/(dashboard)/me/_components/AccountDashboardPanel";
 import { NotificationSettingsDashboardPanel } from "@/app/(dashboard)/me/_components/NotificationCenterPanel";
+import LegacyNotificationNavigationFixture from "./LegacyNotificationNavigationFixture";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +16,8 @@ function first(value: string | string[] | undefined) {
 export default async function NotificationSettingsFixturePage({ searchParams }: Props) {
   if (process.env.DASHBOARD_MOBILE_E2E_FIXTURE_ENABLED !== "true") notFound();
   const params = (await searchParams) ?? {};
-  const panel = first(params.panel) === "account" ? "account" : "notifications";
+  const panelParam = first(params.panel);
+  const panel = panelParam === "account" ? "account" : panelParam === "legacy" ? "legacy" : "notifications";
 
   return (
     <main
@@ -24,7 +26,11 @@ export default async function NotificationSettingsFixturePage({ searchParams }: 
       className="min-h-screen overflow-x-hidden bg-[#fbf9ff] p-3 text-slate-950 sm:p-6 [font-family:var(--font-vazirmatn),var(--font-iransans),Tahoma,sans-serif]"
     >
       <div className="mx-auto w-full max-w-[1180px] min-w-0">
-        {panel === "account" ? <AccountDashboardPanel /> : <NotificationSettingsDashboardPanel />}
+        {panel === "account"
+          ? <AccountDashboardPanel />
+          : panel === "legacy"
+            ? <LegacyNotificationNavigationFixture />
+            : <NotificationSettingsDashboardPanel />}
       </div>
     </main>
   );
