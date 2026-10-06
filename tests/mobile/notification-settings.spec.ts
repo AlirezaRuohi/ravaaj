@@ -208,7 +208,7 @@ async function mockAccountApis(page: Page) {
 async function mockNotificationApis(page: Page, options: MockOptions = {}) {
   await mockShellApis(page);
 
-  let settings = copySettings();
+  const settings = copySettings();
   let etag = 1;
   const verifiedEmail = options.verifiedEmail !== false;
   const deviceState = options.deviceState ?? "empty";
