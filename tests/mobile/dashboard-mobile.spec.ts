@@ -44,11 +44,12 @@ for (const viewport of viewports) {
 
       const moreButton = mobileNav.getByRole("button", { name: "بیشتر", exact: true });
       await moreButton.click();
-      const moreDialog = page.getByRole("dialog", { name: "منوی بیشتر داشبورد" });
+      const moreDialog = page.getByRole("dialog", { name: "منوی داشبورد" });
       await expect(moreDialog).toBeVisible();
       await expect(moreDialog.getByText("رواج پلاس و اشتراک", { exact: true })).toBeVisible();
       await expect(moreDialog.getByText("هویت و نمایش عمومی", { exact: true })).toBeVisible();
-      await expect(moreDialog.getByText("تنظیمات حساب", { exact: true })).toBeVisible();
+      await expect(moreDialog.getByRole("link", { name: /^اعلان‌ها/ })).toHaveAttribute("href", /view=notifications/);
+      await expect(moreDialog.getByRole("link", { name: /تنظیمات اعلان/ })).toHaveAttribute("href", /view=notification-settings/);
       await expect(page.getByRole("button", { name: "بستن منو", exact: true })).toBeFocused();
 
       await page.keyboard.press("Escape");

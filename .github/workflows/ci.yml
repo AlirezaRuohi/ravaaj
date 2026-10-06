@@ -59,3 +59,13 @@ jobs:
       - run: yarn ci:e2e
         env:
           CI: "true"
+      - name: Upload notification settings screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: notification-settings-screenshots
+          path: |
+            test-results/notification-settings-mobile.png
+            test-results/notification-settings-desktop.png
+          if-no-files-found: ignore
+          retention-days: 7
