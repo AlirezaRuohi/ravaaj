@@ -201,25 +201,27 @@ export function PushDeviceManager({ scope }: { scope: Scope }) {
   }
 
   return (
-    <section className="rounded-[24px] border border-violet-100 bg-white p-4 sm:p-5">
+    <section className="min-w-0 rounded-[24px] border border-violet-100 bg-white p-4 shadow-[0_12px_34px_rgba(76,29,149,0.05)] sm:p-5" data-testid="push-device-manager">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex min-w-0 items-start gap-3">
           <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-700"><BellRing className="h-5 w-5" /></span>
-          <div><h2 className="text-base font-black text-slate-900">اعلان روی دستگاه‌ها</h2><p className="mt-1 text-xs font-bold leading-6 text-slate-500">مرورگرهای مورد اعتماد را وصل کن؛ endpoint و کلیدهای Push روی سرور رمزگذاری می‌شوند.</p></div>
+          <div className="min-w-0"><h3 className="text-base font-black text-slate-900">اعلان روی این دستگاه‌ها</h3><p className="mt-1 text-xs font-bold leading-6 text-slate-500">این دستگاه را برای اعلان‌های فوری وصل کن. هر دستگاه را می‌توانی جداگانه آزمایش یا قطع کنی.</p></div>
         </div>
-        <button type="button" onClick={() => void load(clientInstallationId)} disabled={!clientInstallationId || Boolean(busy)} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 text-xs font-black text-slate-600 disabled:opacity-50"><RefreshCw className="h-4 w-4" />به‌روزرسانی</button>
+        <button type="button" onClick={() => void load(clientInstallationId)} disabled={!clientInstallationId || Boolean(busy)} className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs font-black text-slate-600 transition-all duration-200 hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200 disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none motion-reduce:active:scale-100"><RefreshCw className="h-4 w-4" />به‌روزرسانی</button>
       </div>
 
-      {feedback ? <div role="status" aria-live="polite" className={`mt-4 rounded-xl px-3 py-2 text-xs font-bold ${feedback.tone === "ok" ? "bg-emerald-50 text-emerald-700" : feedback.tone === "error" ? "bg-rose-50 text-rose-700" : "bg-amber-50 text-amber-800"}`}>{feedback.text}</div> : null}
+      <div className="min-h-[44px]" role={feedback?.tone === "error" ? "alert" : "status"} aria-live={feedback?.tone === "error" ? "assertive" : "polite"} aria-atomic="true">
+        {feedback ? <div className={`mt-3 rounded-xl px-3 py-2 text-xs font-bold leading-6 ${feedback.tone === "ok" ? "bg-emerald-50 text-emerald-700" : feedback.tone === "error" ? "bg-rose-50 text-rose-700" : "bg-amber-50 text-amber-800"}`}>{feedback.text}</div> : null}
+      </div>
 
-      {!supported ? <div className="mt-4 rounded-2xl bg-slate-50 p-4 text-xs font-bold leading-6 text-slate-600">این مرورگر یا این محیط از Web Push امن پشتیبانی نمی‌کند.</div> : null}
+      {!supported ? <div className="mt-4 rounded-2xl bg-slate-50 p-4 text-xs font-bold leading-6 text-slate-600">این مرورگر در این حالت امکان دریافت اعلان دستگاه را ندارد. مرورگر را به‌روز کن یا از مرورگر دیگری استفاده کن.</div> : null}
       {supported && isIos && !standalone ? <div className="mt-4 rounded-2xl border border-amber-100 bg-amber-50 p-4 text-xs font-bold leading-6 text-amber-800">برای iPhone/iPad ابتدا رواج را از Share → Add to Home Screen نصب کن و سپس از همان نسخهٔ نصب‌شده اعلان را فعال کن.</div> : null}
-      {supported && payload && !payload.configured ? <div className="mt-4 rounded-2xl bg-rose-50 p-4 text-xs font-bold leading-6 text-rose-700">VAPID سمت سرور تنظیم نشده است؛ ثبت دستگاه فعلاً بسته است.</div> : null}
-      {permission === "denied" ? <div className="mt-4 rounded-2xl bg-rose-50 p-4 text-xs font-bold leading-6 text-rose-700">اعلان‌های این سایت در مرورگر مسدود شده‌اند. اجازه را از تنظیمات Site Notifications مرورگر برگردان.</div> : null}
+      {supported && payload && !payload.configured ? <div className="mt-4 rounded-2xl bg-rose-50 p-4 text-xs font-bold leading-6 text-rose-700">سرویس اعلان دستگاه فعلاً از سمت رواج آماده نیست. کمی بعد دوباره تلاش کن.</div> : null}
+      {permission === "denied" ? <div className="mt-4 rounded-2xl bg-rose-50 p-4 text-xs font-bold leading-6 text-rose-700">اجازه اعلان رواج در مرورگر بسته است. از تنظیمات همین سایت در مرورگر، Notifications را روی Allow بگذار و دوباره تلاش کن.</div> : null}
 
       <div className="mt-4 flex flex-wrap items-center gap-3">
-        <button type="button" onClick={() => void activate()} disabled={!supported || !payload?.configured || permission === "denied" || Boolean(busy)} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-violet-700 px-4 text-xs font-black text-white disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400">
-          {busy === "activate" ? <LoaderCircle className="h-4 w-4 animate-spin" /> : current ? <CheckCircle2 className="h-4 w-4" /> : <Smartphone className="h-4 w-4" />}
+        <button type="button" onClick={() => void activate()} disabled={!supported || !payload?.configured || permission === "denied" || Boolean(busy)} className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl bg-violet-700 px-4 text-xs font-black text-white transition-all duration-200 hover:bg-violet-800 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400 disabled:active:scale-100 motion-reduce:transition-none motion-reduce:active:scale-100">
+          {busy === "activate" ? <LoaderCircle className="h-4 w-4 animate-spin motion-reduce:animate-none" /> : current ? <CheckCircle2 className="h-4 w-4" /> : <Smartphone className="h-4 w-4" />}
           {current ? "به‌روزرسانی این دستگاه" : "فعال‌کردن روی این دستگاه"}
         </button>
         <span className="text-[11px] font-bold text-slate-400">حداکثر {Number(payload?.maxDevices ?? 10).toLocaleString("fa-IR")} دستگاه فعال برای هر حساب</span>
@@ -227,12 +229,12 @@ export function PushDeviceManager({ scope }: { scope: Scope }) {
 
       <div className="mt-5 space-y-2">
         {activeDevices.length === 0 ? <div className="rounded-2xl border border-dashed border-slate-200 px-4 py-6 text-center text-xs font-bold text-slate-400">هنوز دستگاه فعالی ثبت نشده است.</div> : activeDevices.map((device) => (
-          <article key={device.id} className="flex flex-col gap-3 rounded-2xl border border-slate-100 bg-slate-50/60 p-4 sm:flex-row sm:items-center">
+          <article key={device.id} className="flex min-w-0 flex-col gap-3 rounded-2xl border border-slate-100 bg-slate-50/60 p-4 sm:flex-row sm:items-center">
             <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white text-violet-700 shadow-sm"><Smartphone className="h-5 w-5" /></div>
-            <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><p className="truncate text-xs font-black text-slate-800">{device.deviceName}</p>{device.current ? <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[9px] font-black text-violet-700">این دستگاه</span> : null}</div><p className="mt-1 text-[10px] font-bold text-slate-400">آخرین اتصال: {formatDate(device.lastSeenAt)}</p></div>
+            <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><p className="break-words text-xs font-black leading-6 text-slate-800">{device.deviceName}</p>{device.current ? <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[9px] font-black text-violet-700">این دستگاه</span> : null}</div><p className="mt-1 text-[10px] font-bold text-slate-400">آخرین اتصال: {formatDate(device.lastSeenAt)}</p></div>
             <div className="flex gap-2">
-              <button type="button" onClick={() => void test(device)} disabled={Boolean(busy)} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-violet-100 bg-white px-3 text-[11px] font-black text-violet-700 disabled:opacity-50">{busy === `test:${device.id}` ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}تست</button>
-              <button type="button" onClick={() => void revoke(device)} disabled={Boolean(busy)} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-rose-100 bg-white px-3 text-[11px] font-black text-rose-700 disabled:opacity-50">{busy === `revoke:${device.id}` ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}قطع</button>
+              <button type="button" onClick={() => void test(device)} disabled={Boolean(busy)} className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border border-violet-100 bg-white px-3 text-[11px] font-black text-violet-700 transition-all duration-200 hover:border-violet-200 hover:bg-violet-50 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200 disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none motion-reduce:active:scale-100">{busy === `test:${device.id}` ? <LoaderCircle className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" /> : <Send className="h-3.5 w-3.5" />}تست</button>
+              <button type="button" onClick={() => void revoke(device)} disabled={Boolean(busy)} className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border border-rose-100 bg-white px-3 text-[11px] font-black text-rose-700 transition-all duration-200 hover:border-rose-200 hover:bg-rose-50 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-rose-100 disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none motion-reduce:active:scale-100">{busy === `revoke:${device.id}` ? <LoaderCircle className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" /> : <Trash2 className="h-3.5 w-3.5" />}قطع</button>
             </div>
           </article>
         ))}

@@ -115,6 +115,7 @@ import { MEDIA_UPLOAD_RULES, UploadRulesDialog, isProbablyUploadedMediaUrl, medi
 import { DashboardToastHost, showDashboardToast } from "@/components/dashboard/DashboardToast";
 import { ResilientImage } from "@/components/media/ResilientImage";
 import { CardGridSkeleton, DashboardCollectionToolbar, Paginator, usePaginated, usePersistentCollectionView, type DashboardCollectionView } from "./_components/DashboardCollectionUi";
+import { normalizeLegacyNotificationSettingsParams } from "@/lib/notifications/dashboard-settings-navigation";
 
 const dashboardFormLoading = () => (
   <div className="dashboard-card p-8 text-center text-sm font-black text-slate-400">در حال بارگذاری فرم…</div>
@@ -623,11 +624,25 @@ export default function RavajDashboardTabletHeadersFixedPage({
   const [sourceNeedSlug, setSourceNeedSlug] = useState(() => initialSourceNeedSlug?.trim() ?? "");
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
 
+  const normalizedDashboardParams = useCallback(() => {
+    const url = new URL(window.location.href);
+    const normalized = normalizeLegacyNotificationSettingsParams(url.searchParams);
+    if (normalized.redirected) {
+      const query = normalized.params.toString();
+      window.history.replaceState(
+        window.history.state,
+        "",
+        `${url.pathname}${query ? `?${query}` : ""}${url.hash}`,
+      );
+    }
+    return normalized.params;
+  }, []);
+
   // Shared shell navigation can update search params without remounting this
   // client, while browser Back/Forward still needs the explicit history event.
   useEffect(() => {
     const syncFromUrl = () => {
-      const params = new URLSearchParams(window.location.search);
+      const params = normalizedDashboardParams();
       const view = params.get("view");
       setActiveView(isDashboardView(view) ? view : "for-me");
       setSourceNeedSlug(params.get("need")?.trim() ?? "");
@@ -637,16 +652,14 @@ export default function RavajDashboardTabletHeadersFixedPage({
     return () => {
       window.removeEventListener("popstate", syncFromUrl);
     };
-  }, []);
+  }, [normalizedDashboardParams]);
 
-  useEffect(() => {
-    return scheduleEffectTask(() => {
-      const params = new URLSearchParams(dashboardQuery);
-      const view = params.get("view");
-      setActiveView(isDashboardView(view) ? view : "for-me");
-      setSourceNeedSlug(params.get("need")?.trim() ?? "");
-    });
-  }, [dashboardQuery]);
+  useEffect(() => scheduleEffectTask(() => {
+    const params = normalizedDashboardParams();
+    const view = params.get("view");
+    setActiveView(isDashboardView(view) ? view : "for-me");
+    setSourceNeedSlug(params.get("need")?.trim() ?? "");
+  }), [dashboardQuery, normalizedDashboardParams]);
 
   // بَجِ اعلانِ منوهای سایدبار (مثلاً پاسخ‌های خوانده‌نشده روی «گفت‌وگوهای من»).
   // با هر تغییرِ تب دوباره می‌خوانیم تا بعد از خواندنِ اعلان‌ها به‌روز شود.
@@ -8479,7 +8492,7 @@ function DashboardTopbar({
                   </div>
 
                   {[
-                    { title: "حساب و تنظیمات", desc: "پروفایل، امنیت و اعلان‌ها", icon: Settings, view: "account" as DashboardView, tone: "violet" as Tone },
+                    { title: "حساب و تنظیمات", desc: "پروفایل، امنیت و فعالیت اخیر", icon: Settings, view: "account" as DashboardView, tone: "violet" as Tone },
                     { title: "دعوت دوستان", desc: "لینک دعوت و پاداش معرفی", icon: Share2, view: "invite" as DashboardView, tone: "rose" as Tone },
                     { title: "پاداش‌ها", desc: "پاداش‌های قابل استفاده", icon: Gift, view: "rewards" as DashboardView, tone: "emerald" as Tone },
                   ].map((item) => (

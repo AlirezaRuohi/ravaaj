@@ -6,6 +6,7 @@ import Link from "next/link";
 import { uploadManagedMedia } from "@/lib/media/client-upload";
 import { createPortal } from "react-dom";
 import {
+  type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
   useEffect,
@@ -16,7 +17,6 @@ import {
   Activity,
   ArrowLeft,
   AtSign,
-  Bell,
   Box,
   CalendarRange,
   CheckCircle2,
@@ -44,7 +44,6 @@ import {
 import { UserAvatar } from "@/components/UserAvatar";
 import { IdentityAvatar } from "@/components/identity/IdentityAvatar";
 import { avatarById, normalizeReadyAvatarId, readyAvatars } from "@/lib/avatars";
-import { NotificationSettingsV2Panel } from "@/components/notifications/NotificationSettingsV2Panel";
 import { validatePasswordPolicy } from "@/lib/auth/password-policy";
 import { useCurrentUser } from "@/lib/hooks/useCurrentUser";
 import {
@@ -62,6 +61,11 @@ import { IRAN_PROVINCES, citiesForProvince, formatIranLocation, parseIranLocatio
 import { isValidIranIban, normalizeIranIban } from "@/lib/campaign-taxonomy";
 import { BeautifulLocationSelect } from "@/components/forms/BeautifulLocationSelect";
 import RecentAccountActivityPanel from "./RecentAccountActivityPanel";
+import {
+  ACCOUNT_SETTINGS_TAB_STORAGE_KEY,
+  normalizeAccountSettingsTab,
+  type AccountSettingsTab,
+} from "@/lib/notifications/dashboard-settings-navigation";
 
 type Tone = "violet" | "emerald" | "orange";
 
@@ -88,9 +92,6 @@ type AccountPasswordState = {
 
 type AccountPasswordFeedback = { type: "error" | "success"; text: string } | null;
 
-type AccountSettingsTab = "profile" | "security" | "notifications" | "activity";
-
-const ACCOUNT_SETTINGS_TAB_STORAGE_KEY = "rawag-dashboard-account-settings-tab";
 const ACCOUNT_SETTINGS_TABS: Array<{
   id: AccountSettingsTab;
   label: string;
@@ -98,13 +99,26 @@ const ACCOUNT_SETTINGS_TABS: Array<{
   icon: LucideIcon;
 }> = [
   { id: "profile", label: "پروفایل و نشانی", description: "اطلاعات حساب و نشانی ارسال", icon: User },
-  { id: "security", label: "امنیت و احراز", description: "رمز عبور، تسویه و دستگاه‌ها", icon: LockKeyhole },
-  { id: "notifications", label: "اعلان‌ها", description: "روش دریافت پیام‌های مهم", icon: Bell },
+  { id: "security", label: "امنیت و احراز", description: "رمز عبور، تسویه و نشست‌ها", icon: LockKeyhole },
   { id: "activity", label: "فعالیت اخیر", description: "تاریخچه کارهای حساب", icon: Activity },
 ];
 
-function isAccountSettingsTab(value: string | null): value is AccountSettingsTab {
-  return ACCOUNT_SETTINGS_TABS.some((tab) => tab.id === value);
+function readStoredAccountSettingsTab() {
+  if (typeof window === "undefined") return null;
+  try {
+    return window.localStorage.getItem(ACCOUNT_SETTINGS_TAB_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function storeAccountSettingsTab(tab: AccountSettingsTab) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(ACCOUNT_SETTINGS_TAB_STORAGE_KEY, tab);
+  } catch {
+    // Storage can be unavailable in strict/private browser environments.
+  }
 }
 
 const toneClasses: Record<Tone, { soft: string; text: string }> = {
@@ -1243,7 +1257,7 @@ function ActiveSessionsModal({
                     )}
                   >
                     <span className={cn(
-                      "grid h-11 w-11 shrink-0 place-items-center rounded-2xl",
+                      "grid h-11 w-11 shrink-0 place-items-center rounded-2xl transition-colors duration-200 motion-reduce:transition-none",
                       session.current ? "bg-white text-emerald-600" : "bg-white text-violet-700",
                     )}>
                       <MonitorSmartphone className="h-5 w-5" />
@@ -1584,23 +1598,62 @@ export default function AccountDashboardPanel() {
   const [selectedAvatarId, setSelectedAvatarId] = useState(readyAvatars[0].id);
   const [uploadedAvatar, setUploadedAvatar] = useState<string | null>(null);
   const [device, setDevice] = useState("—");
-  const [activeSettingsTab, setActiveSettingsTab] = useState<AccountSettingsTab>(() => {
-    if (typeof window === "undefined") return "profile";
-    const urlTab = new URLSearchParams(window.location.search).get("accountTab");
-    if (isAccountSettingsTab(urlTab)) return urlTab;
-    const storedTab = window.localStorage.getItem(ACCOUNT_SETTINGS_TAB_STORAGE_KEY);
-    return isAccountSettingsTab(storedTab) ? storedTab : "profile";
-  });
+  const [activeSettingsTab, setActiveSettingsTab] = useState<AccountSettingsTab>("profile");
+  const settingsTabRefs = useRef<Partial<Record<AccountSettingsTab, HTMLButtonElement | null>>>({});
+
+  function syncAccountSettingsTabFromLocation() {
+    const url = new URL(window.location.href);
+    const rawUrlTab = url.searchParams.get("accountTab");
+    const storedTab = readStoredAccountSettingsTab();
+    const nextTab = rawUrlTab === null
+      ? normalizeAccountSettingsTab(storedTab)
+      : normalizeAccountSettingsTab(rawUrlTab);
+
+    setActiveSettingsTab(nextTab);
+    storeAccountSettingsTab(nextTab);
+
+    const expectedUrlTab = nextTab === "profile" ? null : nextTab;
+    if (rawUrlTab !== expectedUrlTab) {
+      if (expectedUrlTab) url.searchParams.set("accountTab", expectedUrlTab);
+      else url.searchParams.delete("accountTab");
+      window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+    }
+  }
 
   function selectSettingsTab(tab: AccountSettingsTab) {
     setActiveSettingsTab(tab);
+    storeAccountSettingsTab(tab);
     if (typeof window === "undefined") return;
-    window.localStorage.setItem(ACCOUNT_SETTINGS_TAB_STORAGE_KEY, tab);
     const url = new URL(window.location.href);
     if (tab === "profile") url.searchParams.delete("accountTab");
     else url.searchParams.set("accountTab", tab);
     window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
   }
+
+  function handleSettingsTabKeyDown(event: ReactKeyboardEvent<HTMLButtonElement>, tab: AccountSettingsTab) {
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+    event.preventDefault();
+    const currentIndex = ACCOUNT_SETTINGS_TABS.findIndex((item) => item.id === tab);
+    const nextIndex = event.key === "Home"
+      ? 0
+      : event.key === "End"
+        ? ACCOUNT_SETTINGS_TABS.length - 1
+        : event.key === "ArrowLeft"
+          ? (currentIndex + 1) % ACCOUNT_SETTINGS_TABS.length
+          : (currentIndex - 1 + ACCOUNT_SETTINGS_TABS.length) % ACCOUNT_SETTINGS_TABS.length;
+    const nextTab = ACCOUNT_SETTINGS_TABS[nextIndex]?.id ?? "profile";
+    selectSettingsTab(nextTab);
+    window.requestAnimationFrame(() => settingsTabRefs.current[nextTab]?.focus());
+  }
+
+  useEffect(() => {
+    const cancelInitialSync = scheduleEffectTask(syncAccountSettingsTabFromLocation);
+    window.addEventListener("popstate", syncAccountSettingsTabFromLocation);
+    return () => {
+      cancelInitialSync();
+      window.removeEventListener("popstate", syncAccountSettingsTabFromLocation);
+    };
+  }, []);
 
   // مرورگر/سیستم‌عاملِ فعلی برای «خلاصه حساب» (سمت کلاینت تا hydration mismatch نشود)
   useEffect(() => scheduleEffectTask(() => {
@@ -2457,7 +2510,7 @@ export default function AccountDashboardPanel() {
       <TabPageHeader
         eyebrow="تنظیمات و اعتماد"
         title="حساب من"
-        subtitle="اطلاعات پنل سازنده، امنیت حساب، اعلان‌ها و ترجیحات نمایش داشبوردت را از این بخش مدیریت کن."
+        subtitle="پروفایل و نشانی، امنیت و احراز، و فعالیت‌های اخیر حسابت را از این بخش مدیریت کن."
         icon={Settings}
       />
 
@@ -2466,7 +2519,7 @@ export default function AccountDashboardPanel() {
         role="tablist"
         aria-label="بخش‌های تنظیمات حساب"
       >
-        <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-2 sm:grid-cols-3">
           {ACCOUNT_SETTINGS_TABS.map((tab) => {
             const Icon = tab.icon;
             const active = activeSettingsTab === tab.id;
@@ -2478,12 +2531,15 @@ export default function AccountDashboardPanel() {
                 id={`account-settings-tab-${tab.id}`}
                 aria-selected={active}
                 aria-controls={`account-settings-panel-${tab.id}`}
+                tabIndex={active ? 0 : -1}
+                ref={(node) => { settingsTabRefs.current[tab.id] = node; }}
                 onClick={() => selectSettingsTab(tab.id)}
+                onKeyDown={(event) => handleSettingsTabKeyDown(event, tab.id)}
                 className={cn(
-                  "flex min-h-[72px] items-center gap-3 rounded-[22px] px-4 py-3 text-right transition",
+                  "flex min-h-[76px] cursor-pointer items-center gap-3 rounded-[22px] px-4 py-3 text-right transition-all duration-200 ease-out focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200 motion-reduce:transition-none",
                   active
                     ? "bg-gradient-to-l from-violet-700 to-purple-500 text-white shadow-[0_14px_34px_rgba(109,40,217,0.22)]"
-                    : "border border-violet-100 bg-white text-slate-700 hover:bg-violet-50 hover:text-violet-700",
+                    : "border border-violet-100 bg-white text-slate-700 hover:-translate-y-0.5 hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700 hover:shadow-[0_10px_28px_rgba(76,29,149,0.08)] active:translate-y-0 motion-reduce:hover:translate-y-0",
                 )}
               >
                 <span className={cn(
@@ -2509,7 +2565,8 @@ export default function AccountDashboardPanel() {
           id="account-settings-panel-profile"
           role="tabpanel"
           aria-labelledby="account-settings-tab-profile"
-          className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_390px]"
+          tabIndex={0}
+          className="grid items-start gap-5 outline-none xl:grid-cols-[minmax(0,1fr)_390px]"
         >
           <div className="space-y-5">
           <div ref={profileSectionRef}>
@@ -2720,7 +2777,8 @@ export default function AccountDashboardPanel() {
           id="account-settings-panel-security"
           role="tabpanel"
           aria-labelledby="account-settings-tab-security"
-          className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_390px]"
+          tabIndex={0}
+          className="grid items-start gap-5 outline-none xl:grid-cols-[minmax(0,1fr)_390px]"
         >
           <div className="space-y-5">
           <SectionShell
@@ -2817,22 +2875,13 @@ export default function AccountDashboardPanel() {
         </section>
       ) : null}
 
-      {activeSettingsTab === "notifications" ? (
-        <section
-          id="account-settings-panel-notifications"
-          role="tabpanel"
-          aria-labelledby="account-settings-tab-notifications"
-          className="mx-auto w-full max-w-4xl"
-        >
-          <NotificationSettingsV2Panel />
-        </section>
-      ) : null}
-
       {activeSettingsTab === "activity" ? (
         <div
           id="account-settings-panel-activity"
           role="tabpanel"
           aria-labelledby="account-settings-tab-activity"
+          tabIndex={0}
+          className="outline-none"
         >
           <RecentAccountActivityPanel />
         </div>

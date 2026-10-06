@@ -217,7 +217,7 @@ export function NotificationsDashboardPanel() {
                 type="button"
                 onClick={() => setFilter(value)}
                 className={cn(
-                  "h-10 rounded-2xl px-4 text-xs font-black transition",
+                  "min-h-11 cursor-pointer rounded-2xl px-4 text-xs font-black transition-all duration-200 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200 motion-reduce:transition-none",
                   filter === value
                     ? "bg-violet-700 text-white shadow-[0_10px_24px_rgba(124,58,237,.18)]"
                     : "bg-slate-50 text-slate-600 hover:bg-violet-50 hover:text-violet-700",
@@ -236,9 +236,9 @@ export function NotificationsDashboardPanel() {
               type="button"
               onClick={() => void markAllRead()}
               disabled={markAllBusy || unread === 0}
-              className="inline-flex h-10 items-center gap-2 rounded-2xl border border-violet-100 bg-white px-3 text-xs font-black text-violet-700 transition hover:bg-violet-50 disabled:cursor-not-allowed disabled:opacity-45"
+              className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-2xl border border-violet-100 bg-white px-3 text-xs font-black text-violet-700 transition-all duration-200 hover:border-violet-200 hover:bg-violet-50 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200 disabled:cursor-not-allowed disabled:opacity-45 motion-reduce:transition-none motion-reduce:active:scale-100"
             >
-              {markAllBusy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <CheckCheck className="h-4 w-4" />}
+              {markAllBusy ? <LoaderCircle className="h-4 w-4 animate-spin motion-reduce:animate-none" /> : <CheckCheck className="h-4 w-4" />}
               همه خوانده شد
             </button>
           </div>
@@ -253,7 +253,7 @@ export function NotificationsDashboardPanel() {
         {loading ? (
           <div className="grid gap-3 py-5">
             {[0, 1, 2, 3].map((item) => (
-              <div key={item} className="h-24 animate-pulse rounded-[22px] bg-slate-100" />
+              <div key={item} className="h-24 animate-pulse motion-reduce:animate-none rounded-[22px] bg-slate-100" />
             ))}
           </div>
         ) : filteredItems.length === 0 ? (
@@ -280,7 +280,7 @@ export function NotificationsDashboardPanel() {
                 <button
                   type="button"
                   onClick={() => openNotification(item)}
-                  className="flex min-w-0 flex-1 items-start gap-3 text-right"
+                  className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-start gap-3 rounded-2xl text-right transition-colors duration-200 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200 motion-reduce:transition-none"
                 >
                   <span className={cn(
                     "mt-0.5 grid h-11 w-11 shrink-0 place-items-center rounded-2xl transition",
@@ -304,9 +304,9 @@ export function NotificationsDashboardPanel() {
                     type="button"
                     onClick={(event) => handleInlineRead(event, item)}
                     disabled={busyId === item.id}
-                    className="mt-1 inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-violet-100 bg-white px-2.5 text-[10px] font-black text-violet-700 transition hover:bg-violet-50 disabled:opacity-50"
+                    className="mt-1 inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-violet-100 bg-white px-3 text-[10px] font-black text-violet-700 transition-all duration-200 hover:border-violet-200 hover:bg-violet-50 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200 disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none motion-reduce:active:scale-100"
                   >
-                    {busyId === item.id ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
+                    {busyId === item.id ? <LoaderCircle className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" /> : <Check className="h-3.5 w-3.5" />}
                     خوانده شد
                   </button>
                 ) : (
@@ -349,7 +349,7 @@ export function NotificationsDashboardPanel() {
                   type="button"
                   onClick={() => setSelected(null)}
                   aria-label="بستن جزئیات اعلان"
-                  className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-slate-50 text-slate-500 transition hover:bg-rose-50 hover:text-rose-600"
+                  className="grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-2xl bg-slate-50 text-slate-500 transition-colors duration-200 hover:bg-rose-50 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-rose-100 motion-reduce:transition-none"
                 >
                   <X className="h-5 w-5" />
                 </button>
@@ -372,7 +372,7 @@ export function NotificationsDashboardPanel() {
               {safeTargetHref(selected.targetHref) ? (
                 <Link
                   href={safeTargetHref(selected.targetHref)!}
-                  className="mt-5 inline-flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-violet-700 px-4 text-sm font-black text-white no-underline transition hover:bg-violet-800"
+                  className="mt-5 inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-violet-700 px-4 text-sm font-black text-white no-underline transition-colors duration-200 hover:bg-violet-800 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200 motion-reduce:transition-none"
                 >
                   رفتن به بخش مرتبط
                   <ExternalLink className="h-4 w-4" />
