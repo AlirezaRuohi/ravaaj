@@ -311,7 +311,9 @@ export function NotificationSettingsV2Panel({ scope = "user" }: { scope?: "user"
   const [loading, setLoading] = useState(true);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
-  const [activeTab, setActiveTab] = useState<NotificationSettingsTab>("channels");
+  const [activeTab, setActiveTab] = useState<NotificationSettingsTab>(() =>
+    normalizeNotificationSettingsTabParams(new URLSearchParams(searchParams.toString())).tab
+  );
   const [expandedCategory, setExpandedCategory] = useState<string | null>(null);
   const [detailsCategory, setDetailsCategory] = useState<string | null>(null);
   const [eventSearch, setEventSearch] = useState("");
@@ -646,7 +648,7 @@ export function NotificationSettingsV2Panel({ scope = "user" }: { scope?: "user"
         key: "in_app",
         icon: Bell,
         title: "داخل رواج",
-        description: "اعلان در مرکز اعلان حسابت ثبت می‌شود و از همان‌جا قابل پیگیری است.",
+        description: "وقتی روشن باشد، اعلان‌های مجاز در مرکز اعلان حسابت ثبت و از همان‌جا قابل پیگیری می‌شوند.",
       },
       {
         key: "email",
@@ -1038,7 +1040,7 @@ export function NotificationSettingsV2Panel({ scope = "user" }: { scope?: "user"
                             </div>
                           ) : (
                             <>
-                              <div className="mt-4 hidden overflow-hidden rounded-xl border border-slate-200 lg:block">
+                              <div className="mt-4 hidden overflow-hidden rounded-xl border border-slate-200 min-[1180px]:block">
                                 <div className="grid grid-cols-[minmax(220px,1.5fr)_repeat(3,minmax(150px,1fr))] bg-slate-50 px-3 text-xs font-black text-slate-500">
                                   <div className="px-2 py-3">رویداد</div>
                                   <div className="px-2 py-3">داخل رواج</div>
@@ -1057,7 +1059,7 @@ export function NotificationSettingsV2Panel({ scope = "user" }: { scope?: "user"
                                 </div>
                               </div>
 
-                              <div className="mt-4 space-y-3 lg:hidden">
+                              <div className="mt-4 space-y-3 min-[1180px]:hidden">
                                 {visibleEvents.map((event) => (
                                   <article key={event.type} className="rounded-xl border border-slate-200 p-3">
                                     <h4 className="text-sm font-black leading-6 text-slate-800">{event.label}</h4>
