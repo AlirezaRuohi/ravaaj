@@ -838,7 +838,7 @@ model PushSubscription {
   adminId           String?
   installationId    String
   origin            String
-  endpointHash      String    @unique
+  endpointHash      String
   endpointEncrypted String
   p256dhEncrypted   String
   authEncrypted     String
@@ -855,7 +855,8 @@ model PushSubscription {
   admin      AdminUser? @relation(fields: [adminId], references: [id], onDelete: Cascade)
   deliveries NotificationDelivery[]
 
-  @@unique([origin, installationId])
+  @@unique([recipientKey, origin, installationId], map: "push_subscription_recipient_origin_installation_unique")
+  @@unique([recipientKey, endpointHash], map: "push_subscription_recipient_endpoint_unique")
   @@index([recipientKey, status, updatedAt])
   @@map("push_subscriptions")
 }

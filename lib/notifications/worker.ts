@@ -7,13 +7,22 @@ import {
   completeBackgroundJob,
   failBackgroundJob,
 } from "@/lib/jobs/background-queue";
-import type { NotificationChannel, NotificationRecipientType } from "@/lib/notifications/catalog";
+import { notificationEventDefinition, type NotificationChannel, type NotificationRecipientType } from "@/lib/notifications/catalog";
 import {
   getNotificationPreference,
   notificationPolicyAllows,
   notificationPreferenceAllows,
 } from "@/lib/notifications/preferences";
 import { buildNotificationCopy } from "@/lib/notifications/templates";
+import {
+  decodeStoredSubscription,
+  revokeGonePushSubscription,
+} from "@/lib/notifications/push-subscriptions";
+import {
+  PushSubscriptionDataError,
+  sendWebPushMessage,
+  WebPushConfigurationError,
+} from "@/lib/notifications/web-push";
 
 const TYPE = "notification.dispatch";
 const RETRY_SECONDS = [60, 300, 900, 3600] as const;
@@ -186,9 +195,179 @@ async function dispatchDelivery(deliveryId: string) {
   }
 
   if (channel === "push") {
-    // Phase 3 resolves this placeholder into one delivery per active device.
-    await skip(delivery.id, "no_active_subscription");
-    return { retry: false };
+    if (!delivery.pushSubscriptionId) {
+      const subscriptions = await prisma.pushSubscription.findMany({
+        where: { recipientKey: delivery.recipientKey, status: "active" },
+        orderBy: { lastSeenAt: "desc" },
+        take: 20,
+      });
+      if (!subscriptions.length) {
+        await skip(delivery.id, "no_active_subscription");
+        return { retry: false };
+      }
+      await prisma.notificationDelivery.createMany({
+        data: subscriptions.map((subscription) => ({
+          eventId: delivery.eventId,
+          recipientKey: delivery.recipientKey,
+          recipientType: delivery.recipientType,
+          userId: delivery.userId,
+          adminId: delivery.adminId,
+          channel: "push",
+          destinationKey: `subscription:${subscription.id}:g${subscription.generation}`,
+          pushSubscriptionId: subscription.id,
+          status: "queued",
+          maxAttempts: delivery.maxAttempts,
+          nextAttemptAt: now,
+          ttlAt: delivery.ttlAt,
+          metadata: { expandedFrom: delivery.id, generation: subscription.generation },
+        })),
+        skipDuplicates: true,
+      });
+      await skip(delivery.id, "expanded_to_devices");
+      const children = await prisma.notificationDelivery.findMany({
+        where: {
+          eventId: delivery.eventId,
+          recipientKey: delivery.recipientKey,
+          channel: "push",
+          pushSubscriptionId: { in: subscriptions.map((subscription) => subscription.id) },
+          status: { in: ["queued", "retrying"] },
+        },
+        select: { id: true },
+        orderBy: { createdAt: "asc" },
+      });
+      let retry = false;
+      for (const child of children) {
+        const result = await dispatchDelivery(child.id);
+        retry = retry || result.retry;
+      }
+      return { retry };
+    }
+
+    if (!delivery.pushSubscription || delivery.pushSubscription.status !== "active") {
+      await skip(delivery.id, "no_active_subscription");
+      return { retry: false };
+    }
+
+    const definition = notificationEventDefinition(delivery.event.type);
+    const allowDetails = settings.pushDetailMode === "title" && definition.pushSensitivity === "title_allowed";
+    const pushTitle = "pushTitle" in copy && typeof copy.pushTitle === "string" ? copy.pushTitle : copy.title;
+    const pushBody = "pushBody" in copy && typeof copy.pushBody === "string" ? copy.pushBody : copy.body;
+    const title = allowDetails
+      ? pushTitle
+      : recipientType === "ADMIN"
+        ? "اعلان مدیریتی رواج"
+        : "اعلان جدید رواج";
+    const body = allowDetails ? pushBody : "برای دیدن جزئیات وارد رواج شو.";
+    const targetHref = copy.targetHref.startsWith("/") && !copy.targetHref.startsWith("//")
+      ? copy.targetHref
+      : recipientType === "ADMIN" ? "/admin" : "/me?view=notifications";
+    const deadline = delivery.ttlAt ?? delivery.event.expiresAt;
+    const ttlSeconds = deadline
+      ? Math.max(0, Math.ceil((deadline.getTime() - now.getTime()) / 1000))
+      : 3600;
+
+    try {
+      const result = await sendWebPushMessage({
+        subscription: decodeStoredSubscription(delivery.pushSubscription),
+        payload: {
+          title,
+          body,
+          url: targetHref,
+          icon: "/images/brand/pwa-512.png",
+          badge: "/icons/ravaj-pwa.svg",
+          tag: `rawag:${delivery.event.type}:${delivery.event.id}`,
+          data: {
+            deliveryId: delivery.id,
+            eventType: delivery.event.type,
+          },
+        },
+        ttlSeconds,
+        urgency: definition.category === "account_security" ? "high" : "normal",
+      });
+
+      if ([404, 410].includes(result.status)) {
+        await revokeGonePushSubscription(delivery.pushSubscription.id);
+        await prisma.notificationDelivery.update({
+          where: { id: delivery.id },
+          data: {
+            status: "skipped",
+            attempts: { increment: 1 },
+            skipReason: "subscription_gone",
+            lastError: null,
+          },
+        });
+        return { retry: false };
+      }
+
+      if (result.ok) {
+        await prisma.notificationDelivery.update({
+          where: { id: delivery.id },
+          data: {
+            status: "accepted",
+            attempts: { increment: 1 },
+            acceptedAt: now,
+            providerMessageId: result.providerMessageId,
+            lastError: null,
+          },
+        });
+        await prisma.pushSubscription.update({
+          where: { id: delivery.pushSubscription.id },
+          data: { lastSeenAt: now },
+        });
+        return { retry: false };
+      }
+
+      const nextAttempts = delivery.attempts + 1;
+      const retry = (result.status === 429 || result.status >= 500) && nextAttempts < delivery.maxAttempts;
+      await prisma.notificationDelivery.update({
+        where: { id: delivery.id },
+        data: retry
+          ? {
+              status: "retrying",
+              attempts: nextAttempts,
+              nextAttemptAt: new Date(now.getTime() + retryDelay(nextAttempts) * 1000),
+              lastError: `push provider HTTP ${result.status}: ${result.responseText}`.slice(0, 1000),
+            }
+          : {
+              status: "failed",
+              attempts: nextAttempts,
+              lastError: `push provider HTTP ${result.status}: ${result.responseText}`.slice(0, 1000),
+            },
+      });
+      return { retry };
+    } catch (error) {
+      const nextAttempts = delivery.attempts + 1;
+      if (error instanceof PushSubscriptionDataError) {
+        await revokeGonePushSubscription(delivery.pushSubscription.id);
+        await prisma.notificationDelivery.update({
+          where: { id: delivery.id },
+          data: {
+            status: "skipped",
+            attempts: nextAttempts,
+            skipReason: "subscription_unreadable",
+            lastError: errorText(error),
+          },
+        });
+        return { retry: false };
+      }
+      const retry = !(error instanceof WebPushConfigurationError) && nextAttempts < delivery.maxAttempts;
+      await prisma.notificationDelivery.update({
+        where: { id: delivery.id },
+        data: retry
+          ? {
+              status: "retrying",
+              attempts: nextAttempts,
+              nextAttemptAt: new Date(now.getTime() + retryDelay(nextAttempts) * 1000),
+              lastError: errorText(error),
+            }
+          : {
+              status: "failed",
+              attempts: nextAttempts,
+              lastError: errorText(error),
+            },
+      });
+      return { retry };
+    }
   }
 
   // Notification SMS is deliberately blocked at the lowest shared dispatch layer.

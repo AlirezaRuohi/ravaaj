@@ -2,7 +2,7 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 const source = `
-const VERSION = "rawag-public-v6";
+const VERSION = "rawag-public-v7";
 const STATIC_CACHE = VERSION + "-static";
 const OFFLINE_URL = "/offline";
 const CORE_ASSETS = [
@@ -92,6 +92,65 @@ async function handleNavigation(event) {
     return cachedOffline || fallbackDocument();
   }
 }
+
+const safeNotificationPath = (value, fallback = "/") => {
+  try {
+    const url = new URL(typeof value === "string" ? value : fallback, self.location.origin);
+    if (url.origin !== self.location.origin) return fallback;
+    return url.pathname + url.search + url.hash;
+  } catch {
+    return fallback;
+  }
+};
+
+self.addEventListener("push", (event) => {
+  event.waitUntil((async () => {
+    let payload = {};
+    try {
+      payload = event.data ? event.data.json() : {};
+    } catch {
+      payload = { title: "اعلان جدید رواج", body: "برای دیدن جزئیات وارد رواج شو." };
+    }
+    const title = typeof payload.title === "string" && payload.title.trim()
+      ? payload.title.slice(0, 120)
+      : "اعلان جدید رواج";
+    const body = typeof payload.body === "string" ? payload.body.slice(0, 300) : "";
+    const url = safeNotificationPath(payload.url, "/");
+    await self.registration.showNotification(title, {
+      body,
+      icon: typeof payload.icon === "string" ? safeNotificationPath(payload.icon, "/images/brand/pwa-512.png") : "/images/brand/pwa-512.png",
+      badge: typeof payload.badge === "string" ? safeNotificationPath(payload.badge, "/icons/ravaj-pwa.svg") : "/icons/ravaj-pwa.svg",
+      tag: typeof payload.tag === "string" ? payload.tag.slice(0, 180) : undefined,
+      dir: "rtl",
+      lang: "fa",
+      renotify: false,
+      data: {
+        ...(payload.data && typeof payload.data === "object" ? payload.data : {}),
+        url,
+      },
+    });
+  })());
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil((async () => {
+    const path = safeNotificationPath(event.notification.data?.url, "/");
+    const target = new URL(path, self.location.origin).href;
+    const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const client of windows) {
+      try {
+        if (new URL(client.url).origin !== self.location.origin) continue;
+        if ("navigate" in client) await client.navigate(target);
+        await client.focus();
+        return;
+      } catch {
+        // Try the next controlled window.
+      }
+    }
+    if (self.clients.openWindow) await self.clients.openWindow(target);
+  })());
+});
 
 self.addEventListener("fetch", (event) => {
   const request = event.request;

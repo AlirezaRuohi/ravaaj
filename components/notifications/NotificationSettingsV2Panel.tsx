@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Bell, ChevronDown, Mail, MessageSquareOff, Smartphone } from "lucide-react";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
+import { PushDeviceManager } from "@/components/notifications/PushDeviceManager";
 
 type Channel = "in_app" | "email" | "push" | "sms";
 type Override = "on" | "off" | "inherit";
@@ -68,7 +69,7 @@ export function NotificationSettingsV2Panel() {
   const [expanded, setExpanded] = useState<string | null>("content_review");
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
-  useEffect(() => scheduleEffectTask(async () => {
+  const load = useCallback(async () => {
     try {
       const response = await fetch("/api/me/notification-settings", { credentials: "include", cache: "no-store" });
       if (!response.ok) throw new Error("دریافت تنظیمات اعلان انجام نشد.");
@@ -78,7 +79,14 @@ export function NotificationSettingsV2Panel() {
     } finally {
       setLoading(false);
     }
-  }), []);
+  }, []);
+
+  useEffect(() => scheduleEffectTask(load), [load]);
+  useEffect(() => {
+    const refresh = () => { void load(); };
+    window.addEventListener("ravaj:notification-settings-refresh", refresh);
+    return () => window.removeEventListener("ravaj:notification-settings-refresh", refresh);
+  }, [load]);
 
   const save = async (patch: Record<string, unknown>, key: string, optimistic: (current: Payload) => Payload) => {
     if (!data || busyKey) return;
@@ -197,6 +205,8 @@ export function NotificationSettingsV2Panel() {
           </div>
         </article>
       </section>
+
+      <PushDeviceManager scope="user" />
 
       <section className="rounded-[24px] border border-slate-100 bg-white p-4 sm:p-5">
         <h2 className="text-base font-black text-slate-900">چه اعلان‌هایی دریافت کنم؟</h2>

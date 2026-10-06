@@ -44,7 +44,7 @@ import {
 import { UserAvatar } from "@/components/UserAvatar";
 import { IdentityAvatar } from "@/components/identity/IdentityAvatar";
 import { avatarById, normalizeReadyAvatarId, readyAvatars } from "@/lib/avatars";
-import { DEFAULT_ACCOUNT_PREFERENCES, type AccountPreferences } from "@/lib/account/preferences";
+import { NotificationSettingsV2Panel } from "@/components/notifications/NotificationSettingsV2Panel";
 import { validatePasswordPolicy } from "@/lib/auth/password-policy";
 import { useCurrentUser } from "@/lib/hooks/useCurrentUser";
 import {
@@ -374,76 +374,6 @@ function EmailAccountField({
         </span>
       </button>
     </div>
-  );
-}
-
-function SettingsToggleRow({
-  title,
-  desc,
-  checked,
-  onChange,
-  icon: Icon,
-  disabled = false,
-  busy = false,
-}: {
-  title: string;
-  desc: string;
-  checked: boolean;
-  onChange: () => void;
-  icon: LucideIcon;
-  disabled?: boolean;
-  busy?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-busy={busy}
-      onClick={onChange}
-      disabled={disabled || busy}
-      className={cn(
-        "group flex w-full items-center justify-between gap-4 rounded-[24px] border p-4 text-right transition-all duration-300 hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:hover:translate-y-0",
-        checked
-          ? "border-violet-100 bg-violet-50/80 shadow-[0_14px_34px_rgba(124,58,237,0.08)]"
-          : "border-slate-100 bg-slate-50/80 hover:border-violet-100 hover:bg-white",
-        disabled && "opacity-60",
-      )}
-    >
-      <span className="flex min-w-0 items-center gap-3">
-        <span
-          className={cn(
-            "grid h-11 w-11 shrink-0 place-items-center rounded-2xl transition",
-            checked
-              ? "bg-white text-violet-700"
-              : "bg-white text-slate-400 group-hover:text-violet-700",
-          )}
-        >
-          {busy ? <LoaderCircle className="h-5 w-5 animate-spin" /> : <Icon className="h-5 w-5" />}
-        </span>
-        <span className="min-w-0">
-          <span className="block text-sm font-black text-slate-800">
-            {title}
-          </span>
-          <span className="mt-1 block text-xs font-semibold leading-6 text-slate-500">
-            {desc}
-          </span>
-        </span>
-      </span>
-      <span
-        className={cn(
-          "relative h-8 w-14 shrink-0 rounded-full p-1 transition",
-          checked ? "bg-violet-600" : "bg-slate-200",
-        )}
-      >
-        <span
-          className={cn(
-            "absolute top-1 h-6 w-6 rounded-full bg-white shadow transition-all duration-300",
-            checked ? "right-7" : "right-1",
-          )}
-        />
-      </span>
-    </button>
   );
 }
 
@@ -1628,8 +1558,6 @@ export default function AccountDashboardPanel() {
   const [emailFeedback, setEmailFeedback] = useState<EmailFeedback>(null);
   const initializedEmailUserRef = useRef<string | null>(null);
   const profileSectionRef = useRef<HTMLDivElement | null>(null);
-  const [settings, setSettings] = useState<AccountPreferences>(DEFAULT_ACCOUNT_PREFERENCES);
-  const [settingBusy, setSettingBusy] = useState<keyof AccountPreferences | null>(null);
   const [creatorVerification, setCreatorVerification] = useState<CreatorVerificationSnapshot>({
     state: "loading",
     missing: [],
@@ -1765,23 +1693,17 @@ export default function AccountDashboardPanel() {
     };
   }, [emailStep, emailExpiresAt, emailResendAt]);
 
-  // تنظیمات و وضعیت احراز را از سرور می‌خوانیم؛ بنابراین بعد از refresh
-  // همان وضعیت ذخیره‌شده نمایش داده می‌شود و کنترل‌ها صرفاً نمایشی نیستند.
+  // وضعیت احراز و تسویه از سرور خوانده می‌شود و بعد از refresh پایدار می‌ماند.
   useEffect(() => {
     let active = true;
     Promise.all([
-      fetch("/api/me/notification-settings", { credentials: "include" })
-        .then((response) => response.json().catch(() => ({}))),
       fetch("/api/me/creator-verification", { credentials: "include" })
         .then((response) => response.json().catch(() => ({}))),
       fetch("/api/me/settlement-account", { credentials: "include" })
         .then((response) => response.json().catch(() => ({}))),
     ])
-      .then(([preferencePayload, verificationPayload, settlementPayload]) => {
+      .then(([verificationPayload, settlementPayload]) => {
         if (!active) return;
-        if (preferencePayload.settings) {
-          setSettings((current) => ({ ...current, ...preferencePayload.settings }));
-        }
         if (verificationPayload.state) {
           setCreatorVerification({
             state: verificationPayload.state,
@@ -1825,51 +1747,6 @@ export default function AccountDashboardPanel() {
 
   const userName = form.name.trim() || user?.name?.trim() || "—";
   const avatarName = form.name.trim() || user?.name || "";
-  async function updateSetting(key: keyof AccountPreferences) {
-    if (settingBusy) return;
-    const previous = settings;
-    const nextValue = !previous[key];
-    const optimistic = { ...previous, [key]: nextValue };
-    setSettingBusy(key);
-    setSettings(optimistic);
-    try {
-      const response = await fetch("/api/me/notification-settings", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ [key]: nextValue }),
-      });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok || !payload.ok) {
-        setSettings(previous);
-        if (payload.code === "VERIFIED_EMAIL_REQUIRED") {
-          setEmailModalOpen(true);
-        }
-        showDashboardToast({
-          type: "error",
-          title: payload.title || "تنظیمات ذخیره نشد",
-          description: payload.message || "چند لحظه بعد دوباره تلاش کن.",
-        });
-        return;
-      }
-      if (payload.settings) setSettings(payload.settings as AccountPreferences);
-      showDashboardToast({
-        type: "success",
-        title: "تنظیمات ذخیره شد",
-        description: nextValue ? "این گزینه فعال شد." : "این گزینه غیرفعال شد.",
-      });
-    } catch {
-      setSettings(previous);
-      showDashboardToast({
-        type: "error",
-        title: "تنظیمات ذخیره نشد",
-        description: "اتصال را بررسی کن و دوباره تلاش کن.",
-      });
-    } finally {
-      setSettingBusy(null);
-    }
-  }
-
   async function saveSettlementAccount() {
     const iban = normalizeIranIban(settlementIbanDraft);
     if (!isValidIranIban(iban)) {
@@ -2947,46 +2824,7 @@ export default function AccountDashboardPanel() {
           aria-labelledby="account-settings-tab-notifications"
           className="mx-auto w-full max-w-4xl"
         >
-          <SectionShell
-            title="اعلان‌ها"
-            subtitle="انتخاب کن چه پیام‌هایی دریافت کنی."
-            icon={Bell}
-          >
-            <div className="space-y-3">
-              <SettingsToggleRow
-                title="هشدار ایمیلی"
-                desc="اعلان‌های امنیتی و مالی مهم را روی ایمیل تأییدشده دریافت کن."
-                checked={settings.emailAlerts}
-                onChange={() => void updateSetting("emailAlerts")}
-                busy={settingBusy === "emailAlerts"}
-                icon={Mail}
-              />
-              <SettingsToggleRow
-                title="آپدیت محصول‌ها"
-                desc="وقتی محصول‌های تو بازخورد یا تغییر وضعیت دارند."
-                checked={settings.productUpdates}
-                onChange={() => void updateSetting("productUpdates")}
-                busy={settingBusy === "productUpdates"}
-                icon={Box}
-              />
-              <SettingsToggleRow
-                title="خلاصه هفتگی"
-                desc="هفته‌ای یک جمع‌بندی از اعلان‌ها و تعامل‌ها دریافت کن."
-                checked={settings.weeklyDigest}
-                onChange={() => void updateSetting("weeklyDigest")}
-                busy={settingBusy === "weeklyDigest"}
-                icon={CalendarRange}
-              />
-              <SettingsToggleRow
-                title="وضعیت همراهی‌ها"
-                desc="گزارش پیشرفت کمپین‌ها و پاداش‌ها."
-                checked={settings.launchStatus}
-                onChange={() => void updateSetting("launchStatus")}
-                busy={settingBusy === "launchStatus"}
-                icon={Heart}
-              />
-            </div>
-          </SectionShell>
+          <NotificationSettingsV2Panel />
         </section>
       ) : null}
 

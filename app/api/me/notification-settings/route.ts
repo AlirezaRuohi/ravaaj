@@ -164,7 +164,7 @@ export async function GET() {
       email: user.emailVerifiedAt ? user.email : null,
       phone: user.phoneVerifiedAt ? user.phone : null,
       activePushDevices,
-      pushServerConfigured: Boolean(process.env.WEB_PUSH_VAPID_PUBLIC_KEY && process.env.WEB_PUSH_VAPID_PRIVATE_KEY),
+      pushServerConfigured: Boolean(process.env.WEB_PUSH_VAPID_PUBLIC_KEY && process.env.WEB_PUSH_VAPID_PRIVATE_KEY && process.env.WEB_PUSH_VAPID_SUBJECT),
       smsAvailable: false,
     },
     legacy: {
