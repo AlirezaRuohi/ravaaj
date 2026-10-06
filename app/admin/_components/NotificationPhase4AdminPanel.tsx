@@ -32,19 +32,16 @@ export function NotificationPhase4AdminPanel(){
       const payload=await response.json();
       if(!response.ok) throw new Error(payload.message||"دریافت مدیریت اعلان‌ها انجام نشد.");
       setData(payload as Payload);
-      setTemplateEvent((current)=>current||payload.catalog?.[0]?.type||"");
+      const selected=templateEvent||payload.catalog?.[0]?.type||"";
+      setTemplateEvent(selected);
+      const template=(payload.templates??[]).find((item:TemplateRow)=>item.eventType===selected);
+      setDraft({title:template?.title??"",body:template?.body??"",pushTitle:template?.pushTitle??"",pushBody:template?.pushBody??""});
     }catch(error){setFeedback(error instanceof Error?error.message:"دریافت مدیریت اعلان‌ها انجام نشد.");}
     finally{setLoading(false);}
   },[]);
   useEffect(()=>scheduleEffectTask(load),[load]);
 
   const policyMap=useMemo(()=>new Map((data?.policies??[]).map((row)=>[`${row.eventType}:${row.channel}`,row.enabled])),[data?.policies]);
-  useEffect(()=>{
-    if(!data||!templateEvent)return;
-    const row=data.templates.find((item)=>item.eventType===templateEvent);
-    setDraft({title:row?.title??"",body:row?.body??"",pushTitle:row?.pushTitle??"",pushBody:row?.pushBody??""});
-  },[data,templateEvent]);
-
   async function action(body:Record<string,unknown>,key:string){
     if(busy)return;setBusy(key);setFeedback("");
     try{
@@ -94,7 +91,7 @@ export function NotificationPhase4AdminPanel(){
     <div className="grid gap-4 xl:grid-cols-2">
       <div className="rounded-2xl border border-slate-100 p-4">
         <h3 className="text-sm font-black text-slate-900">قالب پیام</h3><p className="mt-1 text-[11px] font-bold text-slate-500">هر انتشار نسخه قالب را یک واحد افزایش می‌دهد؛ فیلد خالی از متن پیش‌فرض کد استفاده می‌کند.</p>
-        <select value={templateEvent} onChange={(e)=>setTemplateEvent(e.target.value)} className="mt-3 min-h-11 w-full rounded-xl border border-slate-200 px-3 text-xs font-bold">
+        <select value={templateEvent} onChange={(e)=>{const selected=e.target.value;setTemplateEvent(selected);const row=data.templates.find((item)=>item.eventType===selected);setDraft({title:row?.title??"",body:row?.body??"",pushTitle:row?.pushTitle??"",pushBody:row?.pushBody??""});}} className="mt-3 min-h-11 w-full rounded-xl border border-slate-200 px-3 text-xs font-bold">
           {data.catalog.map((event)=><option key={event.type} value={event.type}>{event.label}</option>)}
         </select>
         <div className="mt-3 grid gap-2">
