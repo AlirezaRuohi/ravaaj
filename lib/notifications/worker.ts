@@ -68,7 +68,7 @@ async function eligibleRecipient(delivery: {
   return null;
 }
 
-async function dispatchDelivery(deliveryId: string) {
+async function dispatchDelivery(deliveryId: string): Promise<{ retry: boolean }> {
   const delivery = await prisma.notificationDelivery.findUnique({
     where: { id: deliveryId },
     include: { event: true, pushSubscription: true },
