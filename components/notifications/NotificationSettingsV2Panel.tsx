@@ -651,6 +651,8 @@ export function NotificationSettingsV2Panel({ scope = "user" }: { scope?: "user"
     );
   }
 
+  const currentData = data;
+
   function renderChannels() {
     const rows: Array<{
       key: EditableChannel;
@@ -668,7 +670,7 @@ export function NotificationSettingsV2Panel({ scope = "user" }: { scope?: "user"
         key: "email",
         icon: Mail,
         title: "ایمیل",
-        description: data.capabilities.verifiedEmail
+        description: currentData.capabilities.verifiedEmail
           ? "اعلان‌های مجاز به ایمیل تأییدشده حسابت ارسال می‌شوند."
           : "برای دریافت ایمیل، ابتدا ایمیل حسابت را تأیید کن.",
       },
@@ -676,7 +678,7 @@ export function NotificationSettingsV2Panel({ scope = "user" }: { scope?: "user"
         key: "push",
         icon: Smartphone,
         title: "اعلان روی دستگاه",
-        description: data.capabilities.pushServerConfigured
+        description: currentData.capabilities.pushServerConfigured
           ? "این تنظیم اجازه ارسال Push را کنترل می‌کند؛ مرورگر و هر دستگاه نیز باید جداگانه اجازه و ثبت فعال داشته باشند."
           : "سرویس اعلان دستگاه فعلاً از سمت رواج آماده نیست.",
       },
@@ -699,8 +701,8 @@ export function NotificationSettingsV2Panel({ scope = "user" }: { scope?: "user"
         <div className="divide-y divide-slate-100 rounded-2xl border border-slate-200">
           {rows.map((row) => {
             const Icon = row.icon;
-            const checked = data.settings.channels[row.key];
-            const emailDisabled = row.key === "email" && !data.capabilities.verifiedEmail;
+            const checked = currentData.settings.channels[row.key];
+            const emailDisabled = row.key === "email" && !currentData.capabilities.verifiedEmail;
             return (
               <div key={row.key} className="flex min-w-0 flex-col gap-3 p-4 sm:flex-row sm:items-center sm:gap-4">
                 <div className="flex min-w-0 flex-1 items-start gap-3">
@@ -714,9 +716,9 @@ export function NotificationSettingsV2Panel({ scope = "user" }: { scope?: "user"
                     </div>
                     <p className="mt-1 text-sm leading-7 text-slate-500">{row.description}</p>
 
-                    {row.key === "email" && data.capabilities.verifiedEmail && data.capabilities.email ? (
+                    {row.key === "email" && currentData.capabilities.verifiedEmail && currentData.capabilities.email ? (
                       <p dir="ltr" className="mt-1 break-all text-left text-sm font-semibold text-slate-700">
-                        {data.capabilities.email}
+                        {currentData.capabilities.email}
                       </p>
                     ) : null}
 
@@ -732,8 +734,8 @@ export function NotificationSettingsV2Panel({ scope = "user" }: { scope?: "user"
                     {row.key === "push" ? (
                       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
                         <span className="text-xs font-bold text-slate-500">
-                          {data.capabilities.activePushDevices > 0
-                            ? toFaNumber(data.capabilities.activePushDevices) + " دستگاه فعال"
+                          {currentData.capabilities.activePushDevices > 0
+                            ? toFaNumber(currentData.capabilities.activePushDevices) + " دستگاه فعال"
                             : "هنوز دستگاه فعالی ثبت نشده"}
                         </span>
                         <button
@@ -807,10 +809,10 @@ export function NotificationSettingsV2Panel({ scope = "user" }: { scope?: "user"
 
   function renderEventControls(category: Category, event: CatalogEvent, compact = false) {
     return (["in_app", "email", "push"] as const).map((channel) => {
-      const selected = data.settings.events[event.type]?.[channel] ?? "inherit";
-      const categoryOverride = data.settings.categories[category.key]?.[channel] ?? "inherit";
+      const selected = currentData.settings.events[event.type]?.[channel] ?? "inherit";
+      const categoryOverride = currentData.settings.categories[category.key]?.[channel] ?? "inherit";
       const effective = effectiveNotificationSelection({
-        channelEnabled: data.settings.channels[channel],
+        channelEnabled: currentData.settings.channels[channel],
         eventOverride: selected,
         categoryOverride,
         defaultEnabled: event.defaultChannels[channel],
@@ -872,7 +874,7 @@ export function NotificationSettingsV2Panel({ scope = "user" }: { scope?: "user"
             const Icon = meta.icon;
             const open = expandedCategory === category.key;
             const detailsOpen = detailsCategory === category.key;
-            const customCount = customizationCount(category, data.settings);
+            const customCount = customizationCount(category, currentData.settings);
             const visibleEvents = categoryEvents(category);
             const groupCounts = category.key === "content_review"
               ? {
@@ -928,7 +930,7 @@ export function NotificationSettingsV2Panel({ scope = "user" }: { scope?: "user"
                       <p className="mt-1 text-sm leading-6 text-slate-500">رویدادهایی که استثنا ندارند از این انتخاب‌ها پیروی می‌کنند.</p>
                       <div className="mt-3 grid gap-3 md:grid-cols-3">
                         {(["in_app", "email", "push"] as const).map((channel) => {
-                          const selected = data.settings.categories[category.key]?.[channel] ?? "inherit";
+                          const selected = currentData.settings.categories[category.key]?.[channel] ?? "inherit";
                           return (
                             <label key={channel} className="min-w-0">
                               <span className="mb-1.5 block text-xs font-bold text-slate-500">{CHANNEL_LABELS[channel]}</span>
@@ -1253,7 +1255,7 @@ export function NotificationSettingsV2Panel({ scope = "user" }: { scope?: "user"
                   previewBody: "نمونهٔ نمایشی؛ محتوای حساس واقعی استفاده نمی‌شود.",
                 },
               ]).map((option) => {
-                const selected = data.settings.pushDetailMode === option.value;
+                const selected = currentData.settings.pushDetailMode === option.value;
                 return (
                   <button
                     key={option.value}
