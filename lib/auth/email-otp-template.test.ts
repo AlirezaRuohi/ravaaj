@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildAdminMfaGmailTestVariants, buildEmailOtpContent } from "@/lib/auth/delivery";
+import { buildEmailOtpContent } from "@/lib/auth/delivery";
 
 const loginCode = "012345";
 const loginValidity = "۹۰ ثانیه";
@@ -104,26 +104,4 @@ test("dynamic values are escaped before interpolation into OTP HTML", () => {
   assert.ok(content.html.includes("۹۰ &lt;ثانیه&gt; &amp; &quot;کمتر&quot;"));
   assert.doesNotMatch(content.html, /12<&"/);
   assert.doesNotMatch(content.html, /<ثانیه>/);
-});
-
-
-test("admin Gmail copy-code experiment builds twelve controlled variants with one code", () => {
-  const variants = buildAdminMfaGmailTestVariants({
-    code: "482731",
-    validFor: "۵ دقیقه",
-  });
-
-  assert.equal(variants.length, 12);
-  assert.deepEqual(variants.map((variant) => variant.id), [
-    "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L",
-  ]);
-  for (const variant of variants) {
-    assert.match(variant.subject, /482731/);
-    const body = `${variant.text ?? ""}\n${variant.html ?? ""}`;
-    assert.match(body, /482731/);
-  }
-  assert.equal(variants[0]?.subject, "کد ورود مدیریت رواج: 482731");
-  assert.equal(variants[11]?.subject, "482731 is your Rawag sign-in code");
-  assert.equal(variants[7]?.text, undefined);
-  assert.equal(variants[9]?.html, undefined);
 });

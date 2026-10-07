@@ -7,28 +7,6 @@ export const ADMIN_MFA_CHALLENGE_TTL_SECONDS = 15 * 60;
 const MAX_ATTEMPTS = 5;
 export const ADMIN_MFA_RESEND_COOLDOWN_SECONDS = 60;
 
-
-const ADMIN_OTP_GMAIL_TEST_RUN_ID = "2026-10-07-copy-code-v1";
-
-function adminOtpGmailTestKey() {
-  return `adm_mfa:gmail_copy_test:${ADMIN_OTP_GMAIL_TEST_RUN_ID}`;
-}
-
-export async function claimAdminOtpGmailTestBatch() {
-  const result = await redis.set(
-    adminOtpGmailTestKey(),
-    "1",
-    "EX",
-    24 * 60 * 60,
-    "NX",
-  );
-  return result === "OK";
-}
-
-export async function releaseAdminOtpGmailTestBatch() {
-  await redis.del(adminOtpGmailTestKey());
-}
-
 function key(challengeId: string) {
   return `adm_mfa:${challengeId}`;
 }
