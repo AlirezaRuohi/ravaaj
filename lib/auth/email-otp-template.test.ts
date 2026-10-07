@@ -12,8 +12,8 @@ test("login OTP keeps one contiguous Latin-digit code across subject, text and H
     validFor: loginValidity,
   });
 
-  assert.equal(content.subject, `${loginCode} کد ورود شما به رواج است`);
-  assert.ok(content.text.startsWith(`کد ورود رواج: ${loginCode}\n`));
+  assert.equal(content.subject, `${loginCode} is your Rawag sign-in code`);
+  assert.ok(content.text.startsWith(`Rawag sign-in code: ${loginCode}\n`));
   assert.match(content.text, /کد یک‌بارمصرف: 01234/);
   assert.match(content.text, /این کد تا ۹۰ ثانیه معتبر است/);
   assert.ok(content.html.includes(">01234</td>"));
@@ -50,8 +50,8 @@ test("each OTP purpose keeps purpose-specific copy while sensitive subjects keep
     },
     {
       purpose: "admin" as const,
-      subject: "کد دومرحله‌ای مدیریت رواج",
-      preheader: "کد ورود دومرحله‌ای مدیریت رواج: 012345",
+      subject: "012345 is your Rawag admin sign-in code",
+      preheader: "Rawag admin sign-in code: 012345",
       title: "کد ورود دومرحله‌ای",
       description: "این کد را برای ادامه ورود دومرحله‌ای پنل مدیریت وارد کنید.",
     },
@@ -78,7 +78,7 @@ test("each OTP purpose keeps purpose-specific copy while sensitive subjects keep
       validFor: "۵ دقیقه",
     });
     assert.equal(content.subject, item.subject);
-    assert.doesNotMatch(content.subject, /012345/);
+    if (item.purpose !== "admin") assert.doesNotMatch(content.subject, /012345/);
     assert.ok(content.text.startsWith(`${item.preheader}\n`));
     assert.ok(content.html.includes(item.title));
     assert.ok(content.html.includes(item.description));

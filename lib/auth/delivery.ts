@@ -116,8 +116,8 @@ function emailOtpCopy(purpose: EmailOtpPurpose, code: string) {
   }
   if (purpose === "admin") {
     return {
-      subject: "کد دومرحله‌ای مدیریت رواج",
-      preheaderLabel: "کد ورود دومرحله‌ای مدیریت رواج",
+      subject: `${code} is your Rawag admin sign-in code`,
+      preheaderLabel: "Rawag admin sign-in code",
       eyebrow: "ورود امن مدیریت",
       title: "کد ورود دومرحله‌ای",
       description: "این کد را برای ادامه ورود دومرحله‌ای پنل مدیریت وارد کنید.",
@@ -133,8 +133,8 @@ function emailOtpCopy(purpose: EmailOtpPurpose, code: string) {
     };
   }
   return {
-    subject: `${code} کد ورود شما به رواج است`,
-    preheaderLabel: "کد ورود رواج",
+    subject: `${code} is your Rawag sign-in code`,
+    preheaderLabel: "Rawag sign-in code",
     eyebrow: "ورود به رواج",
     title: "کد ورود شما",
     description: "این کد را در صفحه ورود رواج وارد کنید.",
