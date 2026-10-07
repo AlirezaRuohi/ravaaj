@@ -426,7 +426,7 @@ const sidebarGroups: SidebarNavGroup[] = [
       { id: "messages", title: "گفت‌وگوهای من", icon: MessageCircle },
       { id: "saved", title: "ذخیره‌شده‌ها", icon: Bookmark },
       { id: "following", title: "دنبال‌شده‌ها", icon: Bell },
-      { id: "reminders", title: "یادآوری‌های فعال توی لانچ", icon: CalendarCheck },
+      { id: "reminders", title: "یادآوری‌های لانچ", icon: CalendarCheck },
     ],
   },
   {
@@ -462,7 +462,7 @@ const sidebarGroups: SidebarNavGroup[] = [
     items: [
       { id: "rewards", title: "پاداش‌ها", icon: Gift },
       { id: "wallet", title: "کیف پول", icon: WalletCards },
-      { id: "payments", title: "پرداخت‌ها و رسیدهای حسابت", icon: CreditCard },
+      { id: "payments", title: "پرداخت‌ها و رسیدها", icon: CreditCard },
     ],
   },
 ];
@@ -564,7 +564,7 @@ const SHORTCUT_META: Record<ShortcutView, { label: string; description: string; 
   messages: { label: "گفت‌وگوهای من", description: "پیام‌ها و پاسخ‌هایت", icon: MessageCircle, tone: "violet" },
   saved: { label: "ذخیره‌شده‌ها", description: "چیزهایی که برای بعد نگه داشته‌ای", icon: Bookmark, tone: "sky" },
   following: { label: "دنبال‌شده‌ها", description: "چیزهایی که دنبال می‌کنی", icon: Bell, tone: "orange" },
-  reminders: { label: "یادآوری‌های فعال توی لانچ", description: "یادآوری‌های فعال تو", icon: CalendarCheck, tone: "violet" },
+  reminders: { label: "یادآوری‌های لانچ", description: "یادآوری‌های فعال تو", icon: CalendarCheck, tone: "violet" },
   rewards: { label: "پاداش‌ها", description: "پاداش‌هایی که گرفته‌ای", icon: Gift, tone: "emerald" },
   wallet: { label: "کیف پول", description: "موجودی و گردش کیف پول", icon: WalletCards, tone: "violet" },
   payments: { label: "پرداخت‌ها", description: "پرداخت‌ها و رسیدهای حسابت", icon: CreditCard, tone: "emerald" },
@@ -1107,7 +1107,7 @@ function ForMeCompactActions() {
           className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-violet-100 bg-white px-2.5 py-1.5 text-[11px] font-black text-violet-700 transition hover:bg-violet-50"
         >
           <Pencil className="h-3.5 w-3.5" />
-          شخصی‌سازی
+          ویرایش میان‌برها
         </button>
       </div>
       <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
@@ -1302,7 +1302,7 @@ function QuickAccessEditor({
 function ForMeOverviewCards({ metrics }: { metrics: OverviewMetrics | null }) {
   const cards = [
     { title: "محصولات من", value: metrics ? toFa(metrics.products) : "…", detail: "مدیریت محصول‌های ثبت‌شده", icon: Box, tone: "violet" as Tone, href: "/me?view=products" },
-    { title: "نیازهای من", value: metrics ? toFa(metrics.needs) : "…", detail: "نیازهای ثبت‌شده‌ات را مدیریت کن توسط تو", icon: Target, tone: "violet" as Tone, href: "/me?view=needs" },
+    { title: "نیازهای من", value: metrics ? toFa(metrics.needs) : "…", detail: "مدیریت نیازهای ثبت‌شده", icon: Target, tone: "violet" as Tone, href: "/me?view=needs" },
     { title: "ایده‌ها و همراهی‌ها", value: metrics ? toFa(metrics.campaigns) : "…", detail: "همراهی‌هایی که ساخته‌ای", icon: Lightbulb, tone: "orange" as Tone, href: "/me?view=campaigns" },
     { title: "پرداخت‌های من", value: metrics ? toFa(metrics.paymentsCount) : "…", detail: `${metrics ? toFa(metrics.paymentsTotal) : "۰"} تومان حمایت موفق`, icon: WalletCards, tone: "emerald" as Tone, href: "/me?view=payments" },
   ];
@@ -4111,7 +4111,7 @@ function ProductsDashboardPanel() {
       <TabPageHeader
         eyebrow="مدیریت محصولات"
         title="محصولات من"
-        subtitle="همه مدیریت محصول‌های ثبت‌شده، وضعیت بررسی، بازدید، واکنش‌ها و کارهای لازم برای انتشار اینجا مدیریت می‌شوند."
+        subtitle="همه محصول‌هایی که ثبت کرده‌ای، وضعیت بررسی، بازدید، واکنش‌ها و کارهای لازم برای انتشار اینجا مدیریت می‌شوند."
         icon={Box}
         primaryAction="ثبت محصول جدید"
         primaryActionView="product-submit"
@@ -4825,7 +4825,7 @@ function NeedsDashboardPanel() {
       />
       <DashboardMetricCards
         items={[
-          { label: "نیازهای ثبت‌شده‌ات را مدیریت کن", value: toFa(needs.length), detail: "نیازهای تو", icon: ClipboardList, tone: "violet" },
+          { label: "نیازهای ثبت‌شده", value: toFa(needs.length), detail: "نیازهای تو", icon: ClipboardList, tone: "violet" },
           { label: "حمایت کاربران", value: toFa(wants), detail: "روی نیازهای تو", icon: Heart, tone: "rose" },
           { label: "حاضر به تست", value: toFa(testers), detail: "کاربر علاقه‌مند", icon: CheckCircle2, tone: "emerald" },
         ]}
@@ -6166,7 +6166,7 @@ function SupportDashboardPanel() {
                   <ArrowRight className="h-4 w-4" />
                   بازگشت به پشتیبانی
                 </button>
-                <h1 className="text-2xl font-black leading-tight text-slate-950 sm:text-3xl">ثبت درخواست‌ها و پاسخ‌های پشتیبانی</h1>
+                <h1 className="text-2xl font-black leading-tight text-slate-950 sm:text-3xl">ثبت تیکت پشتیبانی</h1>
                 <p className="mt-2 max-w-3xl text-sm font-bold leading-7 text-slate-500">
                   موضوع و توضیح دقیق را بنویس تا تیم پشتیبانی سریع‌تر مسئله را بررسی کند.
                 </p>
@@ -7288,7 +7288,7 @@ function RemindersDashboardPanel() {
     <div className="dashboard-panel-enter space-y-5">
       <TabPageHeader
         eyebrow=""
-        title="یادآوری‌های فعال توی لانچ"
+        title="یادآوری‌های لانچ"
         subtitle="وقتی محصول در زمان اعلام‌شده به‌صورت عمومی رونمایی شود، رواج یک پیامک شامل نام محصول و لینک صفحه آن برای شماره تأییدشده حساب تو می‌فرستد. این یادآوری فقط برای اطلاع‌رسانی است؛ رزرو، خرید یا تعهد پرداخت نیست و تا پیش از ارسال می‌توانی هر زمان آن را لغو کنی."
         icon={CalendarCheck}
       />
@@ -7866,7 +7866,7 @@ function PaymentsDashboardPanel() {
     <div className="dashboard-panel-enter space-y-5">
       <TabPageHeader
         eyebrow="مالی و رسیدها"
-        title="پرداخت‌ها و رسیدهای حسابت"
+        title="پرداخت‌ها و رسیدها"
         subtitle="پرداخت‌ها را براساس وضعیت فیلتر کن، در همه رسیدها جست‌وجو کن و نوع نمایش را تغییر بده."
         icon={CreditCard}
       />
@@ -8041,7 +8041,7 @@ const NotificationSettingsDashboardPanel = dynamic(
 
 const AccountDashboardPanel = dynamic(() => import("./_components/AccountDashboardPanel"), {
   ssr: false,
-  loading: () => <div className="dashboard-card p-8 text-center text-sm font-black text-slate-400">در حال بارگذاری پروفایل، امنیت و تنظیمات حسابت…</div>,
+  loading: () => <div className="dashboard-card p-8 text-center text-sm font-black text-slate-400">در حال بارگذاری تنظیمات حساب…</div>,
 });
 
 
@@ -8139,11 +8139,11 @@ function dashboardPaymentNotificationHref(targetHref: string | null | undefined)
 
 function notificationActionLabel(notification: TopbarNotif): string {
   const view = notificationViewKey(notification);
-  if (view === "support") return "مشاهده درخواست‌ها و پاسخ‌های پشتیبانی";
+  if (view === "support") return "مشاهده تیکت پشتیبانی";
   if (view === "messages") return "مشاهده گفت‌وگو";
   if (view === "wallet") return "مشاهده کیف پول";
   if (view === "invite") return "مشاهده دعوت‌ها";
-  if (view === "payments") return "مشاهده پرداخت‌ها و رسیدهای حسابت";
+  if (view === "payments") return "مشاهده پرداخت‌ها و رسیدها";
   if (view === "badges") return "مشاهده پاداش‌ها و نشان‌ها";
   if (view === "reminders") return "مشاهده یادآورها";
   if (view === "campaign-tracking" || notification.entityType === "campaign") return "مشاهده همراهی";
