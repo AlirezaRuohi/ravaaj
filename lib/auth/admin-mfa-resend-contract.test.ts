@@ -30,3 +30,23 @@ test("admin MFA resend is server-enforced, rate-limited, and rotates the active 
   assert.match(mfa, /data\.issuedAt = now/);
   assert.match(mfa, /redis\.call\('SET'[\s\S]*'EX'/);
 });
+
+
+test("admin Gmail OTP experiment is explicit, one-shot, and leaves normal login unchanged", async () => {
+  const form = await read("app/system/admin-entry/AdminLoginForm.tsx");
+  const route = await read("app/api/system/admin-session/route.ts");
+  const mfa = await read("lib/auth/admin-mfa.ts");
+  const delivery = await read("lib/auth/delivery.ts");
+
+  assert.match(form, /otp-email-test/);
+  assert.match(form, /otpEmailTest: true/);
+  assert.match(route, /otpEmailTest: z\.literal\(true\)\.optional/);
+  assert.match(route, /claimAdminOtpGmailTestBatch/);
+  assert.match(route, /deliverAdminMfaGmailTestBatch/);
+  assert.match(route, /otpEmailTestBatchSent: gmailTestBatch/);
+  assert.match(mfa, /2026-10-07-copy-code-v1/);
+  assert.match(mfa, /"NX"/);
+  assert.match(delivery, /emails\/batch/);
+  assert.match(delivery, /X-Rawag-OTP-Test-Variant/);
+  assert.match(delivery, /variants\.length/);
+});

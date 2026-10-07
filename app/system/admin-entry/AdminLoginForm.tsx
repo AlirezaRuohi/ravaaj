@@ -27,6 +27,7 @@ type LoginResponse = {
   expiresIn?: number;
   resendIn?: number;
   challengeExpiresIn?: number;
+  otpEmailTestBatchSent?: boolean;
   resetRequired?: boolean;
   redirectTo?: string;
 };
@@ -291,7 +292,13 @@ export function AdminLoginForm() {
         body: JSON.stringify(
           isMfaStep
             ? { challengeId, code: submittedMfaCode }
-            : { email: normalizedEmail, password: submittedPassword },
+            : {
+                email: normalizedEmail,
+                password: submittedPassword,
+                ...(new URLSearchParams(window.location.search).get("otp-email-test") === "1"
+                  ? { otpEmailTest: true }
+                  : {}),
+              },
         ),
       });
       const data = (await response.json().catch(() => null)) as LoginResponse | null;
@@ -323,6 +330,9 @@ export function AdminLoginForm() {
           resendAt,
           challengeExpiresAt,
         });
+        if (data.otpEmailTestBatchSent) {
+          setNotice("۱۲ نسخه آزمایشی OTP با همین کد ارسال شد.");
+        }
         return;
       }
 

@@ -3,12 +3,14 @@ import { z } from "zod";
 import { adminStatusMessage, createAdminSession, findAdminForAuth, verifyAdminLogin } from "@/lib/auth/admin-auth";
 import {
   ADMIN_MFA_RESEND_COOLDOWN_SECONDS,
+  claimAdminOtpGmailTestBatch,
   createAdminMfaChallenge,
   deleteAdminMfaChallenge,
   refreshAdminMfaChallenge,
+  releaseAdminOtpGmailTestBatch,
   verifyAdminMfaChallenge,
 } from "@/lib/auth/admin-mfa";
-import { deliverAdminMfa } from "@/lib/auth/delivery";
+import { deliverAdminMfa, deliverAdminMfaGmailTestBatch } from "@/lib/auth/delivery";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
 import { isRedisDependencyError, redisUnavailableResponse } from "@/lib/redis-errors";
 
@@ -18,6 +20,7 @@ export const dynamic = "force-dynamic";
 const passwordSchema = z.object({
   email: z.string().trim().email().max(254),
   password: z.string().min(1).max(256),
+  otpEmailTest: z.literal(true).optional(),
 }).strict();
 
 const mfaSchema = z.object({
@@ -269,9 +272,23 @@ export async function POST(request: Request) {
       : process.env.ADMIN_REQUIRE_MFA === "true";
     if (requiresMfa) {
       const challenge = await createAdminMfaChallenge(admin.id);
+      const gmailTestBatch = parsed.data.otpEmailTest === true
+        ? await claimAdminOtpGmailTestBatch()
+        : false;
       try {
-        await deliverAdminMfa(admin.email, challenge.code, challenge.expiresIn);
+        if (gmailTestBatch) {
+          await deliverAdminMfaGmailTestBatch(
+            admin.email,
+            challenge.code,
+            challenge.expiresIn,
+          );
+        } else {
+          await deliverAdminMfa(admin.email, challenge.code, challenge.expiresIn);
+        }
       } catch (error) {
+        if (gmailTestBatch) {
+          await releaseAdminOtpGmailTestBatch().catch(() => undefined);
+        }
         await deleteAdminMfaChallenge(challenge.challengeId);
         console.error(
           "Admin MFA delivery failed",
@@ -290,6 +307,7 @@ export async function POST(request: Request) {
         expiresIn: challenge.expiresIn,
         resendIn: challenge.resendIn ?? ADMIN_MFA_RESEND_COOLDOWN_SECONDS,
         challengeExpiresIn: challenge.challengeExpiresIn,
+        otpEmailTestBatchSent: gmailTestBatch,
       });
     }
 
