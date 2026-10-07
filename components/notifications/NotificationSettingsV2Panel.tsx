@@ -307,16 +307,13 @@ function StatusText({ enabled, children }: { enabled: boolean; children: ReactNo
   return (
     <span
       className={[
-        "inline-flex min-h-7 items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-black",
+        "inline-flex w-fit items-center rounded-full px-3 py-1 text-[11px] font-black",
+        "transition-colors duration-200 motion-reduce:transition-none",
         enabled
-          ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-          : "border-slate-200 bg-slate-50 text-slate-500",
+          ? "bg-emerald-50 text-emerald-700"
+          : "bg-slate-100 text-slate-500",
       ].join(" ")}
     >
-      <span
-        aria-hidden="true"
-        className={["h-1.5 w-1.5 rounded-full", enabled ? "bg-emerald-500" : "bg-slate-400"].join(" ")}
-      />
       {children}
     </span>
   );
@@ -725,7 +722,7 @@ export function NotificationSettingsV2Panel({ scope = "user" }: { scope?: "user"
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                       <h3 className="text-base font-black text-slate-900">{row.title}</h3>
-                      <StatusText enabled={checked && !emailDisabled}>{checked && !emailDisabled ? "روشن" : "خاموش"}</StatusText>
+                      <StatusText enabled={checked && !emailDisabled}>{checked && !emailDisabled ? "فعال" : "غیرفعال"}</StatusText>
                     </div>
                     <p className="mt-1 text-sm leading-7 text-slate-500">{row.description}</p>
 
