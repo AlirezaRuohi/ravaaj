@@ -58,7 +58,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const [products, needs, campaigns, people, makers] = await Promise.all([
       prisma.product.findMany({
         where: { status: { in: [...PUBLIC_REVIEW_STATUSES] } },
-        select: { slug: true, publishedAt: true, createdAt: true },
+        select: { slug: true, publishedAt: true, createdAt: true, updatedAt: true },
         orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
         take: MAX_DYNAMIC_URLS_PER_KIND,
       }),
@@ -118,7 +118,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       ...blogEntries,
       ...products.map((item) => ({
         url: encodedPath("/products/", item.slug),
-        lastModified: item.publishedAt ?? item.createdAt,
+        lastModified: item.updatedAt ?? item.publishedAt ?? item.createdAt,
         changeFrequency: "weekly" as const,
         priority: 0.7,
       })),
