@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { ResilientImage } from "@/components/media/ResilientImage";
 import { FormEvent, useCallback, useEffect, useRef, useState, type ReactNode, type RefObject, type SyntheticEvent } from "react";
 import { createPortal } from "react-dom";
-import { Bell, ChevronDown, Menu, Search, UserRound, X } from "lucide-react";
+import { Bell, Check, CheckCheck, ChevronDown, LoaderCircle, Menu, Search, UserRound, X } from "lucide-react";
 import { useHeaderUser, type HeaderUser } from "@/lib/hooks/useHeaderUser";
 import { IdentityAvatar } from "@/components/identity/IdentityAvatar";
 import { useHasMounted } from "@/lib/hooks/useHasMounted";
@@ -119,6 +119,8 @@ function NotificationBellButton({ unread, open, onClick, variant }: Notification
       onClick={(event) => onClick(event.currentTarget)}
       aria-label={`اعلان‌ها؛ ${unreadLabel}`}
       aria-expanded={open}
+      aria-haspopup="dialog"
+      aria-controls="ravaj-header-notifications"
       data-header-notification-bell={variant}
       data-unread-count={unread}
       className={
@@ -277,6 +279,9 @@ export default function RavajHeader({
   type HeaderNotif = { id: string; type?: string | null; title: string; body: string | null; entityType: string | null; entitySlug: string | null; discussionId: string | null; targetHref: string | null; read: boolean; createdAt: string };
   const [notifs, setNotifs] = useState<HeaderNotif[]>([]);
   const [unread, setUnread] = useState(0);
+  const [notificationBusyId, setNotificationBusyId] = useState<string | null>(null);
+  const [notificationMarkAllBusy, setNotificationMarkAllBusy] = useState(false);
+  const [notificationError, setNotificationError] = useState("");
   const [notificationSession, setNotificationSession] = useState(Boolean(initialUser));
   const notifSignatureRef = useRef("");
   const notificationViewKey = (n: HeaderNotif) => {
@@ -346,20 +351,64 @@ export default function RavajHeader({
     };
   }, [authPending, isLoggedIn, publishNotificationSnapshot]);
 
-  const markOneNotifRead = (id: string) => {
+  const markOneNotifRead = async (id: string) => {
+    if (notificationBusyId || notificationMarkAllBusy) return;
+    const previousNotifs = notifs;
+    const previousUnread = unread;
     const nextNotifs = notifs.filter((n) => n.id !== id);
     const nextUnread = Math.max(0, unread - 1);
+    setNotificationBusyId(id);
+    setNotificationError("");
     setNotifs(nextNotifs);
     setUnread(nextUnread);
     publishNotificationSnapshot(nextNotifs, nextUnread, true);
-    fetch("/api/me/notifications", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
-      body: JSON.stringify({ ids: [id] }),
-    })
-      .then(() => notifyNotificationsChanged(nextNotifs, nextUnread))
-      .catch(() => {});
+
+    try {
+      const response = await fetch("/api/me/notifications", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ ids: [id] }),
+      });
+      if (!response.ok) throw new Error("mark read failed");
+      notifyNotificationsChanged(nextNotifs, nextUnread);
+    } catch {
+      setNotifs(previousNotifs);
+      setUnread(previousUnread);
+      publishNotificationSnapshot(previousNotifs, previousUnread, true);
+      setNotificationError("خوانده‌کردن اعلان انجام نشد. دوباره تلاش کن.");
+    } finally {
+      setNotificationBusyId(null);
+    }
+  };
+
+  const markAllHeaderNotificationsRead = async () => {
+    if (notificationMarkAllBusy || notificationBusyId || unread === 0) return;
+    const previousNotifs = notifs;
+    const previousUnread = unread;
+    setNotificationMarkAllBusy(true);
+    setNotificationError("");
+    setNotifs([]);
+    setUnread(0);
+    publishNotificationSnapshot([], 0, true);
+
+    try {
+      const response = await fetch("/api/me/notifications", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ all: true }),
+      });
+      if (!response.ok) throw new Error("mark all read failed");
+      notifyNotificationsChanged([], 0);
+    } catch {
+      setNotifs(previousNotifs);
+      setUnread(previousUnread);
+      publishNotificationSnapshot(previousNotifs, previousUnread, true);
+      setNotificationError("خوانده‌کردن همه اعلان‌ها انجام نشد.");
+    } finally {
+      setNotificationMarkAllBusy(false);
+    }
   };
   const notifHref = (n: HeaderNotif) => {
     const paymentDashboardHref = dashboardPaymentNotificationHref(n.targetHref);
@@ -386,7 +435,6 @@ export default function RavajHeader({
     if (n.entityType === "need") return "مشاهده نیاز";
     return "مشاهده اعلان";
   };
-  const primaryNotification = notifs[0] ?? null;
   const showNotificationBell = isLoggedIn || notificationSession;
 
   const pathname = usePathname();
@@ -495,8 +543,8 @@ export default function RavajHeader({
     bellBtnRef.current = anchor;
     setIsSearchOpen(false);
     setIsMenuOpen(false);
-    setNotifOpen(false);
-    router.push("/me?view=notifications");
+    setNotificationError("");
+    setNotifOpen((value) => !value);
   }
 
   function toggleSearch() {
@@ -979,42 +1027,91 @@ export default function RavajHeader({
               )}
 
               {showNotificationBell ? (
-                  <HeaderPopover open={notifOpen} onClose={() => setNotifOpen(false)} anchorRef={bellBtnRef} width={320}>
-                    <div className="flex items-center justify-between gap-2 px-2 py-1.5">
-                      <div>
+                <HeaderPopover open={notifOpen} onClose={() => setNotifOpen(false)} anchorRef={bellBtnRef} width={360}>
+                  <section id="ravaj-header-notifications" role="dialog" aria-label="اعلان‌های اخیر">
+                    <div className="flex items-center justify-between gap-3 px-2 py-1.5">
+                      <div className="min-w-0">
                         <p className="text-sm font-black text-[#111827]">اعلان‌ها</p>
-                        <p className="mt-0.5 hidden text-[11px] font-bold text-[#6B7280] min-[1200px]:block">{unread > 0 ? `${unread.toLocaleString("fa-IR")} اعلان خوانده‌نشده` : "اعلان خوانده‌نشده‌ای نداری"}</p>
+                        <p className="mt-0.5 text-[11px] font-bold text-[#6B7280]">
+                          {unread > 0 ? `${unread.toLocaleString("fa-IR")} اعلان خوانده‌نشده` : "همه اعلان‌ها را دیده‌ای"}
+                        </p>
                       </div>
+                      <button
+                        type="button"
+                        onClick={() => void markAllHeaderNotificationsRead()}
+                        disabled={notificationMarkAllBusy || Boolean(notificationBusyId) || unread === 0}
+                        className="inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-2.5 text-[11px] font-black text-violet-700 transition-colors duration-200 hover:bg-violet-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-100 disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none"
+                      >
+                        {notificationMarkAllBusy
+                          ? <LoaderCircle className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" />
+                          : <CheckCheck className="h-3.5 w-3.5" />}
+                        همه خوانده شد
+                      </button>
                     </div>
+
+                    {notificationError ? (
+                      <div role="alert" className="mx-2 mt-1 rounded-xl bg-rose-50 px-3 py-2 text-[11px] font-bold leading-5 text-rose-600">
+                        {notificationError}
+                      </div>
+                    ) : null}
+
                     <div className="my-1 h-px bg-[#EEF2F7]" />
                     {notifs.length === 0 ? (
-                      <p className="rounded-2xl px-3 py-6 text-center text-[12px] font-bold text-[#9CA3AF]">اعلان خوانده‌نشده‌ای نداری.</p>
+                      <div className="rounded-2xl px-3 py-6 text-center">
+                        <span className="mx-auto grid h-10 w-10 place-items-center rounded-2xl bg-violet-50 text-violet-500">
+                          <Bell className="h-5 w-5" />
+                        </span>
+                        <p className="mt-2 text-[12px] font-black text-slate-600">اعلان خوانده‌نشده‌ای نداری.</p>
+                      </div>
                     ) : (
-                      <div className="max-h-72 space-y-1 overflow-y-auto">
+                      <div className="max-h-[360px] space-y-1 overflow-y-auto overscroll-contain">
                         {notifs.slice(0, 8).map((n) => (
-                          <Link key={n.id} href={notifHref(n)} onClick={() => { markOneNotifRead(n.id); setNotifOpen(false); }} className="block cursor-pointer rounded-2xl px-3 py-2.5 text-right transition hover:bg-violet-50">
-                            <p className="line-clamp-1 text-[13px] font-extrabold text-[#374151]">{n.title}</p>
-                            {n.body ? <p className="mt-0.5 line-clamp-1 text-[11px] font-bold text-[#9CA3AF]">{n.body}</p> : null}
-                          </Link>
+                          <div
+                            key={n.id}
+                            className="group flex items-start gap-2 rounded-2xl border border-transparent px-2 py-2 transition-colors duration-200 hover:border-violet-100 hover:bg-violet-50/70 motion-reduce:transition-none"
+                          >
+                            <Link
+                              href={notifHref(n)}
+                              onClick={() => {
+                                void markOneNotifRead(n.id);
+                                setNotifOpen(false);
+                              }}
+                              className="min-w-0 flex-1 cursor-pointer rounded-xl px-1 py-1 text-right focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-100"
+                            >
+                              <span className="flex items-center gap-2">
+                                <span className="h-2 w-2 shrink-0 rounded-full bg-violet-500" aria-hidden="true" />
+                                <span className="line-clamp-1 text-[13px] font-black text-[#374151]">{n.title}</span>
+                              </span>
+                              {n.body ? <span className="mt-1 line-clamp-2 block text-[11px] font-bold leading-5 text-[#7C8594]">{n.body}</span> : null}
+                              <span className="mt-1.5 block text-[10px] font-bold text-[#A0A7B2]">{notificationActionLabel(n)}</span>
+                            </Link>
+                            <button
+                              type="button"
+                              onClick={() => void markOneNotifRead(n.id)}
+                              disabled={notificationBusyId === n.id || notificationMarkAllBusy}
+                              aria-label={`علامت‌گذاری «${n.title}» به‌عنوان خوانده‌شده`}
+                              className="mt-1 inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-violet-100 bg-white px-2 text-[10px] font-black text-violet-700 transition-colors duration-200 hover:border-violet-200 hover:bg-violet-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-100 disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none"
+                            >
+                              {notificationBusyId === n.id
+                                ? <LoaderCircle className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" />
+                                : <Check className="h-3.5 w-3.5" />}
+                              خوانده شد
+                            </button>
+                          </div>
                         ))}
                       </div>
                     )}
-                    {primaryNotification ? (
-                      <>
-                        <div className="my-1 h-px bg-[#EEF2F7]" />
-                        <Link
-                          href={notifHref(primaryNotification)}
-                          onClick={() => {
-                            markOneNotifRead(primaryNotification.id);
-                            setNotifOpen(false);
-                          }}
-                          className="block cursor-pointer rounded-2xl bg-violet-700 px-3 py-2.5 text-center text-[12px] font-black text-white transition hover:bg-violet-800"
-                        >
-                          {notificationActionLabel(primaryNotification)}
-                        </Link>
-                      </>
-                    ) : null}
-                  </HeaderPopover>
+
+                    <div className="my-1 h-px bg-[#EEF2F7]" />
+                    <Link
+                      href="/me?view=notifications"
+                      onClick={() => setNotifOpen(false)}
+                      className="flex min-h-11 cursor-pointer items-center justify-center rounded-xl px-3 text-[12px] font-black text-violet-700 transition-colors duration-200 hover:bg-violet-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-100 motion-reduce:transition-none"
+                    >
+                      مشاهده همه اعلان‌ها
+                    </Link>
+                  </section>
+                </HeaderPopover>
               ) : null}
 
               <button
