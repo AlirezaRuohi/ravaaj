@@ -261,7 +261,7 @@ export function NotificationsDashboardPanel() {
               <Bell className="h-6 w-6" />
             </span>
             <p className="mt-4 text-sm font-black text-slate-700">
-              {filter === "unread" ? "اعلان نخوانده‌ای نداری." : filter === "read" ? "هنوز اعلان خوانده‌شده‌ای نداری." : "هنوز اعلانی برایت ثبت نشده."}
+              {filter === "unread" ? "اعلان نخوانده‌ای نداری." : filter === "read" ? "هنوز اعلان خوانده‌شده‌ای نداری." : "فعلاً اعلانی نداری."}
             </p>
           </div>
         ) : (

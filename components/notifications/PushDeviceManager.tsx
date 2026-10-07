@@ -313,13 +313,13 @@ export function PushDeviceManager({ scope }: { scope: Scope }) {
             : current
               ? {
                   tone: "success" as const,
-                  title: "این دستگاه فعال است",
-                  description: "اعلان‌های مجاز این حساب می‌توانند روی این مرورگر نمایش داده شوند.",
+                  title: "اعلان روی این دستگاه فعال است",
+                  description: "این مرورگر آماده دریافت اعلان‌های این حساب است.",
                 }
               : {
                   tone: "ready" as const,
-                  title: "این دستگاه هنوز فعال نشده",
-                  description: "برای دریافت اعلان روی این دستگاه، فعال‌سازی را شروع کن. پنجره اجازه فقط بعد از کلیک تو باز می‌شود.",
+                  title: "اعلان روی این دستگاه هنوز فعال نیست",
+                  description: "برای وصل‌کردن این دستگاه، «فعال‌کردن اعلان» را بزن. مرورگر بعد از آن ازت اجازه می‌گیرد.",
                 };
 
   const stateClasses = currentState.tone === "success"
@@ -337,7 +337,7 @@ export function PushDeviceManager({ scope }: { scope: Scope }) {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h2 className="text-lg font-black text-slate-950">دستگاه‌ها</h2>
-          <p className="mt-1 text-sm leading-7 text-slate-500">دستگاه‌هایی را که برای این حساب اجازه دریافت اعلان دارند مدیریت کن.</p>
+          <p className="mt-1 text-sm leading-7 text-slate-500">دستگاه‌هایی را که می‌توانند اعلان‌های این حساب را بگیرند، اینجا مدیریت کن.</p>
         </div>
         <button
           type="button"
@@ -413,8 +413,8 @@ export function PushDeviceManager({ scope }: { scope: Scope }) {
       ) : activeDevices.length === 0 ? (
         <div className="mt-3 rounded-xl border border-dashed border-slate-200 px-4 py-6 text-center" data-testid="devices-empty-state">
           <Smartphone className="mx-auto h-6 w-6 text-slate-300" aria-hidden="true" />
-          <p className="mt-2 text-sm font-black text-slate-600">هنوز دستگاه فعالی ثبت نشده است.</p>
-          <p className="mt-1 text-sm leading-6 text-slate-400">اگر این مرورگر آماده است، از کارت بالا فعال‌سازی را شروع کن.</p>
+          <p className="mt-2 text-sm font-black text-slate-600">هنوز دستگاهی برای دریافت اعلان وصل نشده.</p>
+          <p className="mt-1 text-sm leading-6 text-slate-400">برای وصل‌کردن همین دستگاه، از گزینه بالا «فعال‌کردن اعلان» را بزن.</p>
         </div>
       ) : (
         <div className="mt-3 divide-y divide-slate-100 rounded-xl border border-slate-200" data-testid="devices-list">
