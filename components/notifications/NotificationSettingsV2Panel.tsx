@@ -243,18 +243,28 @@ function GlobalSwitch({
       aria-label={label}
       disabled={disabled}
       onClick={onClick}
+      dir="ltr"
       className={[
-        "relative grid h-11 w-[58px] shrink-0 cursor-pointer place-items-center rounded-full transition-colors duration-200",
+        "group relative grid h-11 w-[52px] shrink-0 cursor-pointer place-items-center rounded-xl",
         "focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200",
-        "disabled:cursor-not-allowed disabled:opacity-45 motion-reduce:transition-none",
-        checked ? "bg-violet-700" : "bg-slate-200",
+        "disabled:cursor-not-allowed disabled:opacity-45",
       ].join(" ")}
     >
-      <span className="relative block h-7 w-[50px]">
+      <span
+        aria-hidden="true"
+        className={[
+          "relative block h-6 w-11 rounded-full border transition-all duration-200 ease-out",
+          "motion-reduce:transition-none",
+          checked
+            ? "border-violet-600 bg-violet-600 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)] group-hover:bg-violet-700"
+            : "border-slate-300 bg-slate-200 group-hover:border-slate-400 group-hover:bg-slate-300",
+        ].join(" ")}
+      >
         <span
           className={[
-            "absolute top-0 h-7 w-7 rounded-full bg-white shadow-sm transition-transform duration-200 motion-reduce:transition-none",
-            checked ? "-translate-x-[23px]" : "translate-x-0",
+            "absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow-[0_1px_3px_rgba(15,23,42,0.28)]",
+            "transition-transform duration-200 ease-out motion-reduce:transition-none",
+            checked ? "translate-x-5" : "translate-x-0",
           ].join(" ")}
         />
       </span>
@@ -295,10 +305,17 @@ function FeedbackBadge({
 
 function StatusText({ enabled, children }: { enabled: boolean; children: ReactNode }) {
   return (
-    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500">
+    <span
+      className={[
+        "inline-flex min-h-7 items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-black",
+        enabled
+          ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+          : "border-slate-200 bg-slate-50 text-slate-500",
+      ].join(" ")}
+    >
       <span
         aria-hidden="true"
-        className={["h-2 w-2 rounded-full", enabled ? "bg-emerald-500" : "bg-slate-300"].join(" ")}
+        className={["h-1.5 w-1.5 rounded-full", enabled ? "bg-emerald-500" : "bg-slate-400"].join(" ")}
       />
       {children}
     </span>
@@ -558,45 +575,47 @@ export function NotificationSettingsV2Panel({ scope = "user" }: { scope?: "user"
   );
 
   const tabs = (
-    <div className="relative border-b border-slate-100">
-      <div
-        role="tablist"
-        aria-label="بخش‌های تنظیمات اعلان"
-        className="flex w-full gap-1 overflow-x-auto px-2 py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:px-4"
-      >
-        {TAB_META.map((tab) => {
-          const active = activeTab === tab.id;
-          const Icon = tab.icon;
-          return (
-            <button
-              key={tab.id}
-              ref={(node) => { tabRefs.current[tab.id] = node; }}
-              id={"notification-settings-tab-" + tab.id}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              aria-controls={"notification-settings-panel-" + tab.id}
-              tabIndex={active ? 0 : -1}
-              onClick={() => selectTab(tab.id)}
-              onKeyDown={(event) => handleTabKeyDown(event, tab.id)}
-              className={[
-                "inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-xl px-3.5 text-sm font-bold transition-colors duration-200",
-                "focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-100 motion-reduce:transition-none",
-                active
-                  ? "bg-violet-50 text-violet-800"
-                  : "text-slate-500 hover:bg-slate-50 hover:text-slate-900",
-              ].join(" ")}
-            >
-              <Icon className="h-4 w-4" aria-hidden="true" />
-              {tab.label}
-              {active ? <span className="h-1.5 w-1.5 rounded-full bg-violet-600" aria-hidden="true" /> : null}
-            </button>
-          );
-        })}
+    <div className="relative border-b border-slate-100 px-3 py-3 sm:px-5">
+      <div className="overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div
+          role="tablist"
+          aria-label="بخش‌های تنظیمات اعلان"
+          className="inline-flex min-w-max items-center gap-1 rounded-2xl border border-slate-200/80 bg-slate-50/90 p-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)]"
+        >
+          {TAB_META.map((tab) => {
+            const active = activeTab === tab.id;
+            const Icon = tab.icon;
+            return (
+              <button
+                key={tab.id}
+                ref={(node) => { tabRefs.current[tab.id] = node; }}
+                id={"notification-settings-tab-" + tab.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                aria-controls={"notification-settings-panel-" + tab.id}
+                tabIndex={active ? 0 : -1}
+                onClick={() => selectTab(tab.id)}
+                onKeyDown={(event) => handleTabKeyDown(event, tab.id)}
+                className={[
+                  "inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-xl px-3.5 text-sm font-black",
+                  "transition-[background-color,color,box-shadow,transform] duration-200 ease-out",
+                  "focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-100 motion-reduce:transition-none",
+                  active
+                    ? "bg-white text-violet-700 shadow-[0_2px_8px_rgba(76,29,149,0.10)] ring-1 ring-slate-200/80"
+                    : "text-slate-500 hover:bg-white/80 hover:text-slate-900 active:scale-[0.98] motion-reduce:active:scale-100",
+                ].join(" ")}
+              >
+                <Icon className={active ? "h-4 w-4 text-violet-600" : "h-4 w-4 text-slate-400"} aria-hidden="true" />
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
       </div>
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-y-0 left-0 w-6 bg-gradient-to-r from-white to-transparent sm:hidden"
+        className="pointer-events-none absolute inset-y-0 left-0 w-5 bg-gradient-to-r from-white to-transparent sm:hidden"
       />
     </div>
   );
@@ -683,15 +702,24 @@ export function NotificationSettingsV2Panel({ scope = "user" }: { scope?: "user"
           <p className="mt-1 text-sm leading-7 text-slate-500">هر روش را جداگانه روشن یا خاموش کن. تنظیمات جزئی‌تر در تب موضوع‌ها قرار دارد.</p>
         </div>
 
-        <div className="divide-y divide-slate-100 rounded-2xl border border-slate-200">
+        <div className="space-y-2">
           {rows.map((row) => {
             const Icon = row.icon;
             const checked = currentData.settings.channels[row.key];
             const emailDisabled = row.key === "email" && !currentData.capabilities.verifiedEmail;
             return (
-              <div key={row.key} className="flex min-w-0 flex-col gap-3 p-4 sm:flex-row sm:items-center sm:gap-4">
+              <div
+                key={row.key}
+                className={[
+                  "group flex min-w-0 items-center gap-3 rounded-2xl border bg-white p-3.5 sm:gap-4 sm:p-4",
+                  "transition-[border-color,box-shadow,background-color] duration-200 ease-out motion-reduce:transition-none",
+                  emailDisabled
+                    ? "border-slate-200 bg-slate-50/70"
+                    : "border-slate-200/90 hover:border-violet-200 hover:shadow-[0_8px_24px_rgba(76,29,149,0.06)]",
+                ].join(" ")}
+              >
                 <div className="flex min-w-0 flex-1 items-start gap-3">
-                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-slate-50 text-violet-700">
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-violet-100 bg-violet-50 text-violet-700">
                     <Icon className="h-5 w-5" aria-hidden="true" />
                   </span>
                   <div className="min-w-0 flex-1">
@@ -735,7 +763,7 @@ export function NotificationSettingsV2Panel({ scope = "user" }: { scope?: "user"
                   </div>
                 </div>
 
-                <div className="flex shrink-0 items-center justify-end sm:justify-start">
+                <div className="flex shrink-0 items-center justify-center self-start pt-0.5 sm:self-center sm:pt-0">
                   <GlobalSwitch
                     checked={checked}
                     disabled={Boolean(busyKey) || emailDisabled}
