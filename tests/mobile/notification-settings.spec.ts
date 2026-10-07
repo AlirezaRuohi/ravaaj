@@ -312,14 +312,16 @@ test("fresh entry shows only delivery methods and URL tabs survive refresh and B
   await expect(page.getByTestId("notification-tab-devices")).toBeVisible();
   expect(state.postCount).toBe(0);
 
-  await page.reload();
-  await expect(page.getByRole("tab", { name: "دستگاه‌ها" })).toHaveAttribute("aria-selected", "true");
   await page.goBack();
   await expect(page).not.toHaveURL(/notificationTab=devices/);
   await expect(page.getByRole("tab", { name: "روش‌های دریافت" })).toHaveAttribute("aria-selected", "true");
   await page.goForward();
   await expect(page).toHaveURL(/notificationTab=devices/);
   await expect(page.getByRole("tab", { name: "دستگاه‌ها" })).toHaveAttribute("aria-selected", "true");
+
+  await page.reload();
+  await expect(page.getByRole("tab", { name: "دستگاه‌ها" })).toHaveAttribute("aria-selected", "true");
+  expect(new URL(page.url()).searchParams.get("notificationTab")).toBe("devices");
   expect(state.postCount).toBe(0);
 });
 
