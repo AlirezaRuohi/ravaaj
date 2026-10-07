@@ -128,7 +128,6 @@ export default async function ProductPage({ params }: ProductPageProps) {
         image: product.gallery.map((image) => image.src).filter(Boolean),
         category: product.category || product.kind || undefined,
         mainEntityOfPage: { "@id": `${productUrl}#webpage` },
-        sameAs: product.website || undefined,
         disambiguatingDescription:
           [product.category, product.kind].filter(Boolean).join(" — ") || undefined,
       },
