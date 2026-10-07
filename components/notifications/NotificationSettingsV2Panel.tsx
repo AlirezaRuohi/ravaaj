@@ -281,7 +281,7 @@ function FeedbackBadge({
   feedback: Feedback | null;
 }) {
   const current = busy
-    ? { type: "info" as const, text: "درحال ذخیره…" }
+    ? { type: "info" as const, text: "در حال ذخیره…" }
     : feedback;
   if (!current) return null;
   return (
@@ -566,7 +566,7 @@ export function NotificationSettingsV2Panel({ scope = "user" }: { scope?: "user"
     <header className="flex flex-col gap-3 border-b border-slate-100 px-4 py-5 sm:flex-row sm:items-start sm:justify-between sm:px-6">
       <div className="min-w-0">
         <h1 className="text-2xl font-black tracking-[-0.02em] text-slate-950 sm:text-[27px]">تنظیمات اعلان</h1>
-        <p className="mt-1.5 text-sm leading-7 text-slate-500">انتخاب کن اعلان‌ها را کجا و چگونه دریافت کنی.</p>
+        <p className="mt-1.5 text-sm leading-7 text-slate-500">انتخاب کن اعلان‌های رواج را کجا، چه زمانی و با چه جزئیاتی دریافت کنی.</p>
       </div>
       <FeedbackBadge busy={Boolean(busyKey)} feedback={feedback} />
     </header>
@@ -666,23 +666,23 @@ export function NotificationSettingsV2Panel({ scope = "user" }: { scope?: "user"
         key: "in_app",
         icon: Bell,
         title: "داخل رواج",
-        description: "وقتی روشن باشد، اعلان‌های مجاز در مرکز اعلان حسابت ثبت و از همان‌جا قابل پیگیری می‌شوند.",
+        description: "اعلان‌های مهم حسابت داخل رواج می‌مانند تا هر وقت خواستی به آن‌ها برگردی.",
       },
       {
         key: "email",
         icon: Mail,
         title: "ایمیل",
         description: currentData.capabilities.verifiedEmail
-          ? "اعلان‌های مجاز به ایمیل تأییدشده حسابت ارسال می‌شوند."
-          : "برای دریافت ایمیل، ابتدا ایمیل حسابت را تأیید کن.",
+          ? "اعلان‌های فعال به ایمیل تأییدشده حسابت ارسال می‌شوند."
+          : "برای دریافت اعلان ایمیلی، اول ایمیل حسابت را تأیید کن.",
       },
       {
         key: "push",
         icon: Smartphone,
         title: "اعلان روی دستگاه",
         description: currentData.capabilities.pushServerConfigured
-          ? "این تنظیم اجازه ارسال Push را کنترل می‌کند؛ مرورگر و هر دستگاه نیز باید جداگانه اجازه و ثبت فعال داشته باشند."
-          : "سرویس اعلان دستگاه فعلاً از سمت رواج آماده نیست.",
+          ? "برای دریافت اعلان روی دستگاه، این گزینه و اجازه اعلان در مرورگر باید هر دو فعال باشند."
+          : "اعلان روی دستگاه فعلاً آماده نیست. کمی بعد دوباره امتحان کن.",
       },
     ];
 
@@ -697,7 +697,7 @@ export function NotificationSettingsV2Panel({ scope = "user" }: { scope?: "user"
       >
         <div className="mb-5">
           <h2 className="text-lg font-black text-slate-950">روش‌های دریافت</h2>
-          <p className="mt-1 text-sm leading-7 text-slate-500">هر روش را جداگانه روشن یا خاموش کن. تنظیمات جزئی‌تر در تب موضوع‌ها قرار دارد.</p>
+          <p className="mt-1 text-sm leading-7 text-slate-500">روش‌های دریافت را جداگانه مدیریت کن؛ تنظیم هر موضوع هم از تب «موضوع‌ها» در دسترس است.</p>
         </div>
 
         <div className="space-y-2">
@@ -747,7 +747,7 @@ export function NotificationSettingsV2Panel({ scope = "user" }: { scope?: "user"
                         <span className="text-xs font-bold text-slate-500">
                           {currentData.capabilities.activePushDevices > 0
                             ? toFaNumber(currentData.capabilities.activePushDevices) + " دستگاه فعال"
-                            : "هنوز دستگاه فعالی ثبت نشده"}
+                            : "هنوز دستگاهی برای دریافت اعلان وصل نیست"}
                         </span>
                         <button
                           type="button"
@@ -786,7 +786,7 @@ export function NotificationSettingsV2Panel({ scope = "user" }: { scope?: "user"
 
         <div className="mt-4 flex items-start gap-2 rounded-xl bg-slate-50 px-3 py-2.5 text-sm leading-6 text-slate-500">
           <Info className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
-          <span>پیامک فعلاً در دسترس نیست.</span>
+          <span>اعلان پیامکی فعلاً ارائه نمی‌شود.</span>
         </div>
       </div>
     );
@@ -1124,7 +1124,7 @@ export function NotificationSettingsV2Panel({ scope = "user" }: { scope?: "user"
       >
         <div className="mb-5">
           <h2 className="text-lg font-black text-slate-950">زمان و حریم خصوصی</h2>
-          <p className="mt-1 text-sm leading-7 text-slate-500">زمان دریافت ایمیل و Push و میزان جزئیات نمایش‌داده‌شده روی دستگاه را کنترل کن.</p>
+          <p className="mt-1 text-sm leading-7 text-slate-500">زمان ارسال و میزان جزئیات اعلان‌های دستگاه را مدیریت کن.</p>
         </div>
 
         <div className="grid gap-5 xl:grid-cols-2">

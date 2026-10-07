@@ -2510,7 +2510,7 @@ export default function AccountDashboardPanel() {
       <TabPageHeader
         eyebrow="تنظیمات و اعتماد"
         title="حساب من"
-        subtitle="پروفایل و نشانی، امنیت و احراز، و فعالیت‌های اخیر حسابت را از این بخش مدیریت کن."
+        subtitle="پروفایل، امنیت و فعالیت‌های حسابت را یک‌جا مدیریت کن."
         icon={Settings}
       />
 

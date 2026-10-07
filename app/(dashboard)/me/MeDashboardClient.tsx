@@ -554,24 +554,24 @@ function handleDashboardLinkClick(href: string, event: ReactMouseEvent<HTMLAncho
 
 // نمایشِ هر مقصدِ قابل‌انتخاب برای «دسترسی سریع» (برچسب/آیکون/رنگ). کلیدها = ShortcutView.
 const SHORTCUT_META: Record<ShortcutView, { label: string; description: string; icon: LucideIcon; tone: Tone }> = {
-  "product-submit": { label: "ثبت محصول", description: "محصول جدید ثبت کن", icon: Box, tone: "emerald" },
-  "need-submit": { label: "ثبت نیاز", description: "نیاز جدید ثبت کن", icon: ClipboardList, tone: "violet" },
-  "hamrahi-submit": { label: "ساخت همراهی", description: "همراهی جدید بساز", icon: Heart, tone: "violet" },
-  products: { label: "محصولات من", description: "مدیریت محصول‌ها", icon: Box, tone: "violet" },
-  needs: { label: "نیازهای من", description: "نیازهای ثبت‌شده", icon: ClipboardList, tone: "violet" },
-  campaigns: { label: "همراهی‌ها", description: "دعوت‌های همراهی تو", icon: Rocket, tone: "violet" },
-  supports: { label: "حمایت‌های من", description: "حمایت‌ها و پاداش", icon: Heart, tone: "rose" },
-  messages: { label: "گفت‌وگوهای من", description: "پیام‌ها و پاسخ‌ها", icon: MessageCircle, tone: "violet" },
-  saved: { label: "ذخیره‌شده‌ها", description: "موارد ذخیره‌شده", icon: Bookmark, tone: "sky" },
-  following: { label: "دنبال‌شده‌ها", description: "موارد دنبال‌شده", icon: Bell, tone: "orange" },
-  reminders: { label: "یادآوری‌های لانچ", description: "یادآوری‌ها", icon: CalendarCheck, tone: "violet" },
-  rewards: { label: "پاداش‌ها", description: "پاداش‌های تو", icon: Gift, tone: "emerald" },
-  wallet: { label: "کیف پول", description: "موجودی و شارژ کیف پول", icon: WalletCards, tone: "violet" },
-  payments: { label: "پرداخت‌ها", description: "پرداخت‌ها و رسیدها", icon: CreditCard, tone: "emerald" },
-  badges: { label: "رشد و اعتبار", description: "نشان‌ها و اعتبار", icon: Award, tone: "orange" },
-  account: { label: "حساب من", description: "تنظیمات حساب", icon: User, tone: "sky" },
-  invite: { label: "دعوت دوستان", description: "کد دعوت و پاداش", icon: UserPlus, tone: "violet" },
-  support: { label: "پشتیبانی", description: "تیکت پشتیبانی", icon: LifeBuoy, tone: "rose" },
+  "product-submit": { label: "ثبت محصول", description: "محصول تازه‌ای ثبت کن", icon: Box, tone: "emerald" },
+  "need-submit": { label: "ثبت نیاز", description: "نیاز تازه‌ای ثبت کن", icon: ClipboardList, tone: "violet" },
+  "hamrahi-submit": { label: "ساخت همراهی", description: "یک همراهی تازه بساز", icon: Heart, tone: "violet" },
+  products: { label: "محصولات من", description: "محصول‌های ثبت‌شده‌ات را مدیریت کن", icon: Box, tone: "violet" },
+  needs: { label: "نیازهای من", description: "نیازهای ثبت‌شده‌ات را مدیریت کن", icon: ClipboardList, tone: "violet" },
+  campaigns: { label: "همراهی‌ها", description: "همراهی‌هایی که ساخته‌ای", icon: Rocket, tone: "violet" },
+  supports: { label: "حمایت‌های من", description: "حمایت‌ها و پاداش‌هایت", icon: Heart, tone: "rose" },
+  messages: { label: "گفت‌وگوهای من", description: "پیام‌ها و پاسخ‌هایت", icon: MessageCircle, tone: "violet" },
+  saved: { label: "ذخیره‌شده‌ها", description: "چیزهایی که برای بعد نگه داشته‌ای", icon: Bookmark, tone: "sky" },
+  following: { label: "دنبال‌شده‌ها", description: "چیزهایی که دنبال می‌کنی", icon: Bell, tone: "orange" },
+  reminders: { label: "یادآوری‌های لانچ", description: "یادآوری‌های فعال تو", icon: CalendarCheck, tone: "violet" },
+  rewards: { label: "پاداش‌ها", description: "پاداش‌هایی که گرفته‌ای", icon: Gift, tone: "emerald" },
+  wallet: { label: "کیف پول", description: "موجودی و گردش کیف پول", icon: WalletCards, tone: "violet" },
+  payments: { label: "پرداخت‌ها", description: "پرداخت‌ها و رسیدهای حسابت", icon: CreditCard, tone: "emerald" },
+  badges: { label: "رشد و اعتبار", description: "نشان‌ها و اعتبار حسابت", icon: Award, tone: "orange" },
+  account: { label: "حساب من", description: "پروفایل، امنیت و تنظیمات حسابت", icon: User, tone: "sky" },
+  invite: { label: "دعوت دوستان", description: "دعوت دوستان و پاداش‌ها", icon: UserPlus, tone: "violet" },
+  support: { label: "پشتیبانی", description: "درخواست‌ها و پاسخ‌های پشتیبانی", icon: LifeBuoy, tone: "rose" },
 };
 
 function cn(...classes: Array<string | false | null | undefined>) {
@@ -694,9 +694,9 @@ export default function RavajDashboardTabletHeadersFixedPage({
   const todayStats = useMemo(
     () => [
       { label: "گفت‌وگوهای من", value: "…", icon: MessageCircle, tone: "violet" as Tone },
-      { label: "اعلان نخوانده", value: "…", icon: Bell, tone: "sky" as Tone },
+      { label: "اعلان تازه", value: "…", icon: Bell, tone: "sky" as Tone },
       { label: "پرداخت موفق", value: "…", icon: WalletCards, tone: "emerald" as Tone },
-      { label: "تعامل‌های من", value: "…", icon: Heart, tone: "orange" as Tone },
+      { label: "تعامل‌ها", value: "…", icon: Heart, tone: "orange" as Tone },
     ],
     [],
   );
@@ -983,9 +983,9 @@ function ForMeDashboardPanel({
   const realStats = metrics
     ? [
         { label: "گفت‌وگوهای من", value: toFa(metrics.discussions), icon: MessageCircle, tone: "violet" as Tone },
-        { label: "اعلان نخوانده", value: toFa(metrics.unreadNotifications), icon: Bell, tone: "sky" as Tone },
+        { label: "اعلان تازه", value: toFa(metrics.unreadNotifications), icon: Bell, tone: "sky" as Tone },
         { label: "پرداخت موفق", value: toFa(metrics.paymentsCount), icon: WalletCards, tone: "emerald" as Tone },
-        { label: "تعامل‌های من", value: toFa(metrics.interactions), icon: Heart, tone: "orange" as Tone },
+        { label: "تعامل‌ها", value: toFa(metrics.interactions), icon: Heart, tone: "orange" as Tone },
       ]
     : todayStats;
 
@@ -1012,10 +1012,10 @@ function ForMeActivityFeed({ activity }: { activity: OverviewActivity[] }) {
   const INITIAL = 4;
   const visible = showAll ? activity : activity.slice(0, INITIAL);
   return (
-    <SectionShell title="فعالیت اخیر" subtitle="آخرین کارهایی که در رواج انجام داده‌ای." icon={Bell}>
+    <SectionShell title="فعالیت اخیر" subtitle="آخرین فعالیت‌های حسابت را اینجا می‌بینی." icon={Bell}>
       {activity.length === 0 ? (
         <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm font-bold text-slate-400">
-          هنوز فعالیتی ثبت نشده. با حمایت، گفت‌وگو یا پرداخت، اینجا پر می‌شود.
+          هنوز فعالیتی نداری. وقتی گفت‌وگو، حمایت یا پرداختی انجام بدهی، اینجا نمایش داده می‌شود.
         </p>
       ) : (
         <>
@@ -1107,7 +1107,7 @@ function ForMeCompactActions() {
           className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-violet-100 bg-white px-2.5 py-1.5 text-[11px] font-black text-violet-700 transition hover:bg-violet-50"
         >
           <Pencil className="h-3.5 w-3.5" />
-          شخصی‌سازی
+          ویرایش میان‌برها
         </button>
       </div>
       <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
@@ -1242,7 +1242,7 @@ function QuickAccessEditor({
           </button>
         </div>
         <p className="mb-3 text-xs font-bold text-slate-500">
-          تا {toFa(MAX_SHORTCUTS)} بخش انتخاب کن تا اینجا میان‌بر بسازی. ({toFa(selected.length)}/{toFa(MAX_SHORTCUTS)})
+          تا {toFa(MAX_SHORTCUTS)} بخش پرکاربردت را انتخاب کن تا سریع‌تر به آن‌ها برسی. ({toFa(selected.length)}/{toFa(MAX_SHORTCUTS)})
         </p>
         <div className="ravaj-scroll grid min-h-0 flex-1 grid-cols-2 gap-2 overflow-y-auto pl-2 sm:grid-cols-3">
           {SHORTCUT_VIEWS.map((view) => {
@@ -1301,9 +1301,9 @@ function QuickAccessEditor({
 
 function ForMeOverviewCards({ metrics }: { metrics: OverviewMetrics | null }) {
   const cards = [
-    { title: "محصولات من", value: metrics ? toFa(metrics.products) : "…", detail: "محصول‌هایی که ثبت کرده‌ای", icon: Box, tone: "violet" as Tone, href: "/me?view=products" },
-    { title: "نیازهای من", value: metrics ? toFa(metrics.needs) : "…", detail: "نیازهای ثبت‌شده توسط تو", icon: Target, tone: "violet" as Tone, href: "/me?view=needs" },
-    { title: "ایده‌ها و همراهی‌ها", value: metrics ? toFa(metrics.campaigns) : "…", detail: "کمپین‌های همراهی تو", icon: Lightbulb, tone: "orange" as Tone, href: "/me?view=campaigns" },
+    { title: "محصولات من", value: metrics ? toFa(metrics.products) : "…", detail: "مدیریت محصول‌های ثبت‌شده", icon: Box, tone: "violet" as Tone, href: "/me?view=products" },
+    { title: "نیازهای من", value: metrics ? toFa(metrics.needs) : "…", detail: "مدیریت نیازهای ثبت‌شده", icon: Target, tone: "violet" as Tone, href: "/me?view=needs" },
+    { title: "ایده‌ها و همراهی‌ها", value: metrics ? toFa(metrics.campaigns) : "…", detail: "همراهی‌هایی که ساخته‌ای", icon: Lightbulb, tone: "orange" as Tone, href: "/me?view=campaigns" },
     { title: "پرداخت‌های من", value: metrics ? toFa(metrics.paymentsCount) : "…", detail: `${metrics ? toFa(metrics.paymentsTotal) : "۰"} تومان حمایت موفق`, icon: WalletCards, tone: "emerald" as Tone, href: "/me?view=payments" },
   ];
 

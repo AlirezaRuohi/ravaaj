@@ -136,8 +136,8 @@ const navGroups: DashboardNavGroup[] = [
     label: "اعلان‌ها",
     icon: Bell,
     items: [
-      { label: "اعلان‌ها", href: "/me?view=notifications", view: "notifications", icon: Bell, badgeKey: "notifications" },
       { label: "تنظیمات اعلان", href: "/me?view=notification-settings", view: "notification-settings", icon: Settings },
+      { label: "اعلان‌ها", href: "/me?view=notifications", view: "notifications", icon: Bell, badgeKey: "notifications" },
     ],
   },
   {
@@ -572,7 +572,7 @@ function SidebarContent({
           </span>
           <span className="min-w-0 text-right">
             <strong className="block text-[28px] font-black leading-none tracking-tight text-slate-950">رواج</strong>
-            <small className="mt-2 block whitespace-nowrap text-[12px] font-extrabold text-slate-500">داشبورد کاربری</small>
+            <small className="mt-2 block whitespace-nowrap text-[12px] font-extrabold text-slate-500">پنل من</small>
           </span>
         </Link>
       </div>
@@ -786,12 +786,12 @@ function DashboardTopbar({
                   <div className="mb-2 rounded-[20px] bg-violet-50 p-3">
                     <p className="text-sm font-black text-slate-800">اعلان‌ها</p>
                     <p className="mt-1 text-[11px] font-bold text-slate-500">
-                      {unread > 0 ? `${unread.toLocaleString("fa-IR")} اعلان خوانده‌نشده` : "همه را خوانده‌ای ✓"}
+                      {unread > 0 ? `${unread.toLocaleString("fa-IR")} اعلان خوانده‌نشده` : "همه اعلان‌ها را دیده‌ای"}
                     </p>
                   </div>
                   {notifications.length === 0 ? (
                     <p className="rounded-[18px] border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-xs font-bold text-slate-400">
-                      اعلان خوانده‌نشده‌ای نداری.
+                      فعلاً اعلان تازه‌ای نداری.
                     </p>
                   ) : (
                     <div className="max-h-[360px] space-y-1 overflow-auto">

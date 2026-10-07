@@ -338,11 +338,11 @@ test("delivery rows explain email and push state and manage devices without post
   const state = await mockNotificationApis(page, { verifiedEmail: false });
   await openSettings(page, "&workspace=team-42");
 
-  await expect(page.getByText("برای دریافت ایمیل، ابتدا ایمیل حسابت را تأیید کن.")).toBeVisible();
+  await expect(page.getByText("برای دریافت اعلان ایمیلی، اول ایمیل حسابت را تأیید کن.")).toBeVisible();
   const verifyLink = page.getByRole("link", { name: "رفتن به تأیید ایمیل حساب" });
   await expect(verifyLink).toHaveAttribute("href", /view=account/);
   await expect(verifyLink).toHaveAttribute("href", /workspace=team-42/);
-  await expect(page.getByText("پیامک فعلاً در دسترس نیست.")).toBeVisible();
+  await expect(page.getByText("اعلان پیامکی فعلاً ارائه نمی‌شود.")).toBeVisible();
 
   await page.getByRole("button", { name: "مدیریت دستگاه‌ها" }).click();
   await expect(page.getByRole("tab", { name: "دستگاه‌ها" })).toHaveAttribute("aria-selected", "true");
