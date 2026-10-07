@@ -90,6 +90,22 @@ const structuredData = {
 // served from ISR/CDN instead of rebuilding the full DB-backed landing on every request.
 export const revalidate = 60;
 
+function normalizePublicNeedDescription(value: string | null | undefined) {
+  const text = value?.trim() || "";
+  if (!text) return "یک نیاز واقعی ثبت‌شده در رواج که کاربران می‌توانند درباره آن نظر بدهند و برای حل آن همراه شوند.";
+
+  const compact = text.replace(/\s+/g, " ");
+  const tokens = compact.split(" ").filter(Boolean);
+  const uniqueTokens = new Set(tokens.map((token) => token.toLocaleLowerCase("fa")));
+  const looksLikePlaceholder =
+    /^توضیح(?:\s+توضیح){2,}[.!؟]?$/u.test(compact) ||
+    (tokens.length >= 3 && uniqueTokens.size === 1);
+
+  return looksLikePlaceholder
+    ? "یک نیاز واقعی ثبت‌شده در رواج که کاربران می‌توانند درباره آن نظر بدهند و برای حل آن همراه شوند."
+    : compact;
+}
+
 function HomeAmbientBand({
   tone,
   children,
@@ -119,7 +135,7 @@ async function getInitialHomeNeeds(): Promise<ApiNeedItem[]> {
         return {
           slug: need.slug,
           title: need.title,
-          description: need.description,
+          description: normalizePublicNeedDescription(need.description),
           category: need.category ?? null,
           cover: cover?.trim() || null,
           supportCount: need.wantsCount,
