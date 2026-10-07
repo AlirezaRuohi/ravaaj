@@ -30,15 +30,52 @@ export async function generateMetadata({ params }: ProductPageProps) {
   }
 
   const desc = product.tagline || product.description?.slice(0, 160) || `«${product.name}» در رواج`;
+  const canonical = `/products/${product.slug}`;
+  const title = `${product.name} | معرفی و بررسی محصول در رواج`;
+  const socialImage = product.gallery?.[0]?.src;
+  const keywords = Array.from(new Set([
+    product.name,
+    `${product.name} رواج`,
+    product.category,
+    product.kind,
+    "معرفی محصول",
+    "محصولات ایرانی",
+    "محصولات دیجیتال ایرانی",
+  ].filter((value): value is string => Boolean(value?.trim()))));
+
   return {
-    title: product.name,
+    title: { absolute: title },
     description: desc,
-    alternates: { canonical: `/products/${product.slug}` },
+    keywords,
+    category: product.category || product.kind || "محصول",
+    alternates: { canonical },
+    robots: {
+      index: true,
+      follow: true,
+      googleBot: {
+        index: true,
+        follow: true,
+        "max-image-preview": "large" as const,
+        "max-snippet": -1,
+        "max-video-preview": -1,
+      },
+    },
     openGraph: {
-      title: `${product.name} | رواج`,
+      title,
       description: desc,
+      url: canonical,
+      siteName: "رواج",
+      locale: "fa_IR",
       type: "website",
-      images: product.gallery?.[0]?.src ? [{ url: product.gallery[0].src }] : undefined,
+      images: socialImage
+        ? [{ url: socialImage, alt: `تصویر محصول ${product.name}` }]
+        : undefined,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description: desc,
+      images: socialImage ? [socialImage] : undefined,
     },
   };
 }
@@ -89,6 +126,9 @@ export default async function ProductPage({ params }: ProductPageProps) {
         url: productUrl,
         identifier: product.slug,
         image: product.gallery.map((image) => image.src).filter(Boolean),
+        category: product.category || product.kind || undefined,
+        mainEntityOfPage: { "@id": `${productUrl}#webpage` },
+        sameAs: product.website || undefined,
         disambiguatingDescription:
           [product.category, product.kind].filter(Boolean).join(" — ") || undefined,
       },
