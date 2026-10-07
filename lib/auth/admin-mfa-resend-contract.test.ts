@@ -23,5 +23,5 @@ test("admin MFA resend is server-enforced, rate-limited, and rotates the active 
   assert.match(mfa, /data\.codeHash = ARGV\[1\]/);
   assert.match(mfa, /data\.attempts = 0/);
   assert.match(mfa, /data\.issuedAt = now/);
-  assert.match(mfa, /redis\.call\('SET'.*'EX'/s);
+  assert.match(mfa, /redis\.call\('SET'[\s\S]*'EX'/);
 });
