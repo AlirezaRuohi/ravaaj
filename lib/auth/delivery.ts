@@ -78,7 +78,7 @@ type EmailOtpPurpose = "login" | "account-email" | "admin" | "admin-password-res
 
 function formatEmailOtpValidity(seconds?: number, fallback?: string) {
   if (fallback) return fallback;
-  const safeSeconds = Math.max(60, Math.floor(Number(seconds) || 300));
+  const safeSeconds = Math.max(1, Math.floor(Number(seconds) || 300));
   if (safeSeconds < 120) return `${safeSeconds.toLocaleString("fa-IR")} ثانیه`;
   const minutes = Math.floor(safeSeconds / 60);
   const remainingSeconds = safeSeconds % 60;
@@ -86,138 +86,151 @@ function formatEmailOtpValidity(seconds?: number, fallback?: string) {
   return `${minutes.toLocaleString("fa-IR")} دقیقه و ${remainingSeconds.toLocaleString("fa-IR")} ثانیه`;
 }
 
-function buildEmailOtpContent(input: {
+function escapeEmailHtml(value: string) {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
+function emailOtpCopy(purpose: EmailOtpPurpose, code: string) {
+  if (purpose === "admin-password-reset") {
+    return {
+      subject: "کد بازیابی رمز مدیریت رواج",
+      preheaderLabel: "کد بازیابی رمز مدیریت رواج",
+      eyebrow: "بازیابی رمز مدیریت",
+      title: "کد بازیابی رمز مدیریت",
+      description: "این کد را برای بازیابی رمز پنل مدیریت رواج وارد کنید.",
+    };
+  }
+  if (purpose === "user-password-reset") {
+    return {
+      subject: "کد بازیابی رمز حساب رواج",
+      preheaderLabel: "کد بازیابی رمز حساب رواج",
+      eyebrow: "بازیابی رمز حساب",
+      title: "کد بازیابی رمز عبور",
+      description: "این کد را برای بازیابی رمز حساب رواج وارد کنید.",
+    };
+  }
+  if (purpose === "admin") {
+    return {
+      subject: "کد دومرحله‌ای مدیریت رواج",
+      preheaderLabel: "کد ورود دومرحله‌ای مدیریت رواج",
+      eyebrow: "ورود امن مدیریت",
+      title: "کد ورود دومرحله‌ای",
+      description: "این کد را برای ادامه ورود دومرحله‌ای پنل مدیریت وارد کنید.",
+    };
+  }
+  if (purpose === "account-email") {
+    return {
+      subject: "کد تأیید ایمیل شما در رواج",
+      preheaderLabel: "کد تأیید ایمیل رواج",
+      eyebrow: "تأیید ایمیل حساب",
+      title: "کد تأیید ایمیل",
+      description: "این کد را برای تأیید ایمیل حساب رواج وارد کنید.",
+    };
+  }
+  return {
+    subject: `کد ورود رواج: ${code}`,
+    preheaderLabel: "کد ورود رواج",
+    eyebrow: "ورود به رواج",
+    title: "کد ورود شما",
+    description: "این کد را در صفحه ورود رواج وارد کنید.",
+  };
+}
+
+export function buildEmailOtpContent(input: {
   code: string;
   purpose: EmailOtpPurpose;
   validFor: string;
 }) {
-  const isAdminReset = input.purpose === "admin-password-reset";
-  const isUserPasswordReset = input.purpose === "user-password-reset";
-  const isAdmin = input.purpose === "admin" || isAdminReset;
-  const isAccountEmail = input.purpose === "account-email";
-  const isLogin = input.purpose === "login";
-  const subject = isAdminReset
-    ? "کد بازیابی رمز مدیریت رواج"
-    : isUserPasswordReset
-      ? "کد بازیابی رمز حساب رواج"
-    : isAdmin
-      ? "کد دومرحله‌ای مدیریت رواج"
-    : isAccountEmail
-      ? "کد تأیید ایمیل شما در رواج"
-      : `کد ورود رواج: ${input.code}`;
-  const eyebrow = isAdminReset
-    ? "بازیابی رمز پنل مدیریت"
-    : isUserPasswordReset
-      ? "بازیابی رمز حساب کاربری"
-    : isAdmin
-      ? "امنیت پنل مدیریت"
-    : isAccountEmail
-      ? "تأیید ایمیل حساب"
-      : "ورود به حساب";
-  const title = isAdminReset
-    ? "کد بازیابی رمز ادمین"
-    : isUserPasswordReset
-      ? "کد بازیابی رمز عبور"
-    : isAdmin
-      ? "کد ورود مدیریت"
-    : isAccountEmail
-      ? "ایمیل خود را تأیید کنید"
-      : "کد ورودت آماده است";
-  const description = isAdminReset
-    ? "برای تنظیم رمز جدید پنل مدیریت، کد زیر را وارد کنید."
-    : isUserPasswordReset
-      ? "برای تنظیم رمز جدید حساب رواج، کد زیر را وارد کنید."
-    : isAdmin
-      ? "برای ادامه ورود دومرحله‌ای، کد زیر را وارد کنید."
-    : isAccountEmail
-      ? "این کد را در تنظیمات حساب وارد کنید تا ایمیل به حساب شما متصل شود."
-      : "برای ادامه ورود به رواج، این کد را در صفحه ورود وارد کن.";
-  const action = isAdminReset
-    ? "این کد فقط برای بازیابی رمز پنل مدیریت معتبر است."
-    : isUserPasswordReset
-      ? "این کد فقط برای بازیابی رمز حساب کاربری شما معتبر است."
-    : isAdmin
-      ? "این کد فقط برای ورود به پنل مدیریت معتبر است."
-    : isAccountEmail
-      ? "تا پیش از تأیید، این ایمیل به حساب شما متصل نمی‌شود."
-      : "این کد فقط برای همین درخواست ورود قابل استفاده است.";
-  const securityNote = isAdmin
-    ? "اگر این درخواست را شما ثبت نکرده‌اید، ایمیل را نادیده بگیرید و کد را در اختیار کسی قرار ندهید."
-    : "اگر خودت این درخواست را ثبت نکردی، لازم نیست کاری انجام بدهی؛ این ایمیل را نادیده بگیر و کد را با کسی به اشتراک نگذار.";
-  const brandUrl = "https://rawag.ir";
+  const copy = emailOtpCopy(input.purpose, input.code);
+  const securityNote =
+    "اگر این درخواست را ثبت نکرده‌اید، این پیام را نادیده بگیرید. کد را در اختیار دیگران قرار ندهید.";
+  const preheader = `${copy.preheaderLabel}: ${input.code}`;
+  const text = `${preheader}
+${copy.description}
 
-  const previewLine = isLogin
-    ? `کد ورود: ${input.code} — اعتبار: ${input.validFor}`
-    : `کد تأیید: ${input.code}`;
-  const text = `${previewLine}\n\n${title}\n\nکد تأیید: ${input.code}\nاعتبار کد: ${input.validFor}\n\n${description}\n${action}\n\n${securityNote}\n\nrawag.ir`;
+کد یک‌بارمصرف: ${input.code}
+این کد تا ${input.validFor} معتبر است.
 
-  // Email clients such as Gmail do not reliably load external web fonts or SVG
-  // images inside message bodies. The template deliberately uses dependable
-  // system fonts and no decorative logo placeholder; sender branding belongs
-  // to the mailbox/BIMI avatar, not the HTML body.
+${securityNote}
+
+رواج
+rawag.ir`;
+
+  const htmlSubject = escapeEmailHtml(copy.subject);
+  const htmlPreheader = escapeEmailHtml(preheader);
+  const htmlEyebrow = escapeEmailHtml(copy.eyebrow);
+  const htmlTitle = escapeEmailHtml(copy.title);
+  const htmlDescription = escapeEmailHtml(copy.description);
+  const htmlCode = escapeEmailHtml(input.code);
+  const htmlValidFor = escapeEmailHtml(input.validFor);
+  const htmlSecurityNote = escapeEmailHtml(securityNote);
+
   const html = `<!doctype html>
 <html lang="fa" dir="rtl">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <meta name="color-scheme" content="light">
+    <meta name="color-scheme" content="light only">
     <meta name="supported-color-schemes" content="light">
-    <title>${subject}</title>
+    <title>${htmlSubject}</title>
     <style>
       body, table, td, a, p, h1, span {
         font-family: Tahoma, "Segoe UI", Arial, sans-serif !important;
       }
       @media only screen and (max-width: 560px) {
         .email-shell { padding: 16px 8px !important; }
-        .email-card { border-radius: 18px !important; }
-        .email-content { padding: 24px 20px 22px !important; }
-        .email-title { font-size: 22px !important; }
+        .email-card { border-radius: 16px !important; }
+        .email-content { padding: 20px 18px !important; }
+        .otp-panel { padding: 22px 16px 20px !important; }
+        .email-title { font-size: 21px !important; }
         .email-code { font-size: 34px !important; letter-spacing: 7px !important; }
       }
     </style>
   </head>
-  <body style="margin:0;padding:0;background:#f4f1f8;color:#18151f;direction:rtl;-webkit-text-size-adjust:100%;">
-    ${isLogin ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;font-size:1px;line-height:1px;">کد ورود رواج: ${input.code} — اعتبار: ${input.validFor}</div>` : ""}
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;margin:0;background:#f4f1f8;">
+  <body bgcolor="#f7f7f9" style="margin:0;padding:0;background:#f7f7f9;color:#211f26;direction:rtl;-webkit-text-size-adjust:100%;">
+    <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;font-size:1px;line-height:1px;mso-hide:all;">${htmlPreheader}</div>
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#f7f7f9" style="width:100%;margin:0;background:#f7f7f9;">
       <tr>
-        <td class="email-shell" align="center" style="padding:26px 12px;">
-          <table class="email-card" role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;max-width:520px;background:#ffffff;border:1px solid #e3dcec;border-radius:22px;overflow:hidden;box-shadow:0 12px 34px rgba(72,48,96,0.08);">
+        <td class="email-shell" align="center" style="padding:28px 12px;">
+          <table class="email-card" role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:520px;background:#ffffff;border:1px solid #e7e4ea;border-radius:18px;box-shadow:0 8px 24px rgba(33,31,38,0.06);">
             <tr>
-              <td style="height:4px;background:#6d28d9;font-size:0;line-height:0;">&nbsp;</td>
-            </tr>
-            <tr>
-              <td class="email-content" style="padding:28px 28px 24px;text-align:right;">
+              <td class="email-content" style="padding:28px 28px 24px;">
                 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
                   <tr>
-                    <td style="text-align:right;">
-                      <a href="${brandUrl}" style="display:inline-block;color:#211a29;text-decoration:none;font-size:19px;line-height:1.7;font-weight:900;">رواج</a>
-                      <span style="display:block;margin-top:1px;color:#8b8294;font-size:11px;line-height:1.8;font-weight:400;">rawag.ir</span>
+                    <td align="center" style="text-align:center;">
+                      <a href="https://rawag.ir" style="color:#211f26;text-decoration:none;font-size:20px;line-height:1.6;font-weight:800;">رواج</a>
+                      <span style="display:block;margin-top:1px;color:#8a8490;font-size:12px;line-height:1.7;">rawag.ir</span>
                     </td>
                   </tr>
-                </table>
-
-                <p style="margin:24px 0 0;color:#6d28d9;font-size:12px;line-height:1.9;font-weight:700;">${eyebrow}</p>
-                <h1 class="email-title" style="margin:5px 0 0;color:#18151f;font-size:25px;line-height:1.7;font-weight:900;letter-spacing:-0.35px;">${title}</h1>
-                <p style="margin:8px 0 0;color:#706878;font-size:14px;line-height:2;font-weight:400;">${description}</p>
-
-                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-top:20px;">
                   <tr>
-                    <td style="padding:18px 16px;border:1px solid #d8ccec;border-radius:16px;background:#faf8fd;text-align:center;">
-                      <span class="email-code" dir="ltr" style="display:inline-block;color:#6d28d9;font-family:Tahoma,Arial,sans-serif !important;font-size:38px;line-height:1.2;font-weight:900;letter-spacing:9px;padding-left:9px;">${input.code}</span>
+                    <td style="padding-top:24px;">
+                      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#fbfafc" style="width:100%;background:#fbfafc;border:1px solid #e9e5ee;border-radius:16px;">
+                        <tr>
+                          <td class="otp-panel" align="center" style="padding:26px 22px 22px;text-align:center;">
+                            <p style="margin:0;color:#6d28d9;font-size:12px;line-height:1.8;font-weight:700;">${htmlEyebrow}</p>
+                            <h1 class="email-title" style="margin:6px 0 0;color:#211f26;font-size:23px;line-height:1.65;font-weight:800;">${htmlTitle}</h1>
+                            <p style="margin:8px 0 0;color:#68636e;font-size:15px;line-height:1.95;font-weight:400;">${htmlDescription}</p>
+                            <table role="presentation" align="center" cellspacing="0" cellpadding="0" border="0" style="margin:20px auto 0;">
+                              <tr>
+                                <td class="email-code" dir="ltr" style="direction:ltr;unicode-bidi:isolate;white-space:nowrap;word-break:normal;color:#6d28d9;font-family:Tahoma,Arial,sans-serif !important;font-size:38px;line-height:1.25;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:9px;padding-left:9px;text-align:center;">${htmlCode}</td>
+                              </tr>
+                            </table>
+                            <p style="margin:14px 0 0;color:#77717d;font-size:13px;line-height:1.9;">این کد تا <strong style="color:#38333d;font-weight:700;">${htmlValidFor}</strong> معتبر است.</p>
+                          </td>
+                        </tr>
+                      </table>
                     </td>
                   </tr>
-                </table>
-
-                <p style="margin:15px 0 0;color:#655d6e;font-size:12px;line-height:2;text-align:right;">
-                  اعتبار کد: <strong style="color:#27212e;font-weight:900;">${input.validFor}</strong><br>
-                  <span style="color:#8a8292;">${action}</span>
-                </p>
-
-                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-top:22px;border-top:1px solid #eee9f2;">
                   <tr>
-                    <td style="padding-top:17px;color:#91899a;font-size:11px;line-height:2;text-align:right;font-weight:400;">
-                      ${securityNote}
-                    </td>
+                    <td style="padding-top:18px;color:#716b76;font-size:13px;line-height:1.95;text-align:right;">${htmlSecurityNote}</td>
+                  </tr>
+                  <tr>
+                    <td style="padding-top:18px;border-top:1px solid #efedf1;color:#9a949f;font-size:11px;line-height:1.8;text-align:center;">رواج · rawag.ir</td>
                   </tr>
                 </table>
               </td>
@@ -229,7 +242,7 @@ function buildEmailOtpContent(input: {
   </body>
 </html>`;
 
-  return { subject, text, html };
+  return { subject: copy.subject, text, html };
 }
 
 function brandedEmailSender(configuredFrom: string) {
@@ -316,17 +329,24 @@ export function deliverAccountEmailVerification(
   });
 }
 
-export function deliverAdminMfa(email: string, code: string) {
-  return sendEmailOtp(email, code, { admin: true, validFor: "۵ دقیقه" });
+export function deliverAdminMfa(email: string, code: string, expiresInSeconds: number) {
+  return sendEmailOtp(email, code, { admin: true, expiresInSeconds });
 }
 
-export function deliverAdminPasswordRecoveryCode(email: string, code: string) {
-  return sendEmailOtp(email, code, { purpose: "admin-password-reset", validFor: "۱۰ دقیقه" });
+export function deliverAdminPasswordRecoveryCode(email: string, code: string, expiresInSeconds: number) {
+  return sendEmailOtp(email, code, { purpose: "admin-password-reset", expiresInSeconds });
 }
 
-export function deliverUserPasswordRecoveryCode(channel: AuthChannel, identifier: string, code: string) {
-  if (channel === "email") return sendEmailOtp(identifier, code, { purpose: "user-password-reset", validFor: "۱۰ دقیقه" });
-  return deliverOtp(channel, identifier, code);
+export function deliverUserPasswordRecoveryCode(
+  channel: AuthChannel,
+  identifier: string,
+  code: string,
+  expiresInSeconds: number,
+) {
+  if (channel === "email") {
+    return sendEmailOtp(identifier, code, { purpose: "user-password-reset", expiresInSeconds });
+  }
+  return deliverOtp(channel, identifier, code, expiresInSeconds);
 }
 
 export function canExposeDevelopmentOtp() {

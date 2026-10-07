@@ -189,7 +189,7 @@ export async function POST(request: Request) {
     if (requiresMfa) {
       const challenge = await createAdminMfaChallenge(admin.id);
       try {
-        await deliverAdminMfa(admin.email, challenge.code);
+        await deliverAdminMfa(admin.email, challenge.code, challenge.expiresIn);
       } catch (error) {
         await deleteAdminMfaChallenge(challenge.challengeId);
         console.error(

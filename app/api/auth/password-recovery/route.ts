@@ -79,7 +79,7 @@ async function handlePost(request: Request) {
         }
 
         try {
-          await deliverUserPasswordRecoveryCode(result.channel, result.identifier, result.code);
+          await deliverUserPasswordRecoveryCode(result.channel, result.identifier, result.code, result.expiresIn);
           await completeOtpSend(recipient, reservation.token, "accepted");
         } catch (error) {
           if (isOtpDeliveryError(error) && error.kind === "unknown") {

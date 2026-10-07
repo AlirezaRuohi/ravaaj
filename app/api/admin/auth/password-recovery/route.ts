@@ -31,7 +31,7 @@ export async function POST(request: Request) {
       const result = await createAdminPasswordRecovery(normalizedEmail);
       if (result.adminId) {
         try {
-          await deliverAdminPasswordRecoveryCode(normalizedEmail, result.code);
+          await deliverAdminPasswordRecoveryCode(normalizedEmail, result.code, result.expiresIn);
         } catch (error) {
           // Keep the public response indistinguishable from a missing/disabled
           // admin while still charging the recipient cooldown. Repeated retries
