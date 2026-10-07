@@ -159,12 +159,19 @@ export default function NotFound() {
                 <span className="cta-label">کشف محصولات</span>
               </Link>
 
-              <div dir="rtl" className="flex justify-start">
-                <Link href="/" className="ravaj-back-link ravaj-back-link--wide">
-                  <ArrowRight className="h-5 w-5" aria-hidden="true" />
-                  <span>برگشت به خانه</span>
-                </Link>
-              </div>
+              <Link
+                dir="rtl"
+                href="/"
+                className="primary-cta group inline-flex h-[60px] cursor-pointer items-center justify-center gap-3 overflow-hidden rounded-[18px] border-2 border-transparent px-5 text-[15px] font-black text-white shadow-[0_22px_48px_rgba(100,38,243,0.32)] transition-all duration-300 active:translate-y-0 sm:h-[62px] sm:px-6 sm:text-base xl:px-5 xl:text-[15px] 2xl:px-6 2xl:text-base"
+              >
+                <span className="primary-fill" aria-hidden="true" />
+                <span className="primary-shine" aria-hidden="true" />
+                <span className="primary-pulse" aria-hidden="true" />
+                <span className="cta-icon">
+                  <ArrowRight className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden="true" />
+                </span>
+                <span className="cta-label">برگشت به خانه</span>
+              </Link>
             </div>
           </div>
         </section>
