@@ -2,8 +2,10 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { adminStatusMessage, createAdminSession, findAdminForAuth, verifyAdminLogin } from "@/lib/auth/admin-auth";
 import {
+  ADMIN_MFA_RESEND_COOLDOWN_SECONDS,
   createAdminMfaChallenge,
   deleteAdminMfaChallenge,
+  refreshAdminMfaChallenge,
   verifyAdminMfaChallenge,
 } from "@/lib/auth/admin-mfa";
 import { deliverAdminMfa } from "@/lib/auth/delivery";
@@ -21,6 +23,11 @@ const passwordSchema = z.object({
 const mfaSchema = z.object({
   challengeId: z.string().uuid(),
   code: z.string().regex(/^\d{6}$/),
+}).strict();
+
+const mfaResendSchema = z.object({
+  action: z.literal("resend-mfa"),
+  challengeId: z.string().uuid(),
 }).strict();
 
 function json(body: unknown, init: ResponseInit = {}) {
@@ -100,6 +107,79 @@ export async function POST(request: Request) {
 
   try {
     const body = await readRequestBody(request);
+    const resend = mfaResendSchema.safeParse(body);
+
+    if (resend.success) {
+      const [ipLimit, challengeLimit] = await Promise.all([
+        consumeRateLimit({
+          namespace: "admin-mfa-resend-ip",
+          identifier: getClientIp(request),
+          limit: 6,
+          windowSeconds: 15 * 60,
+        }),
+        consumeRateLimit({
+          namespace: "admin-mfa-resend-challenge",
+          identifier: resend.data.challengeId,
+          limit: 4,
+          windowSeconds: 15 * 60,
+        }),
+      ]);
+      if (!ipLimit.allowed || !challengeLimit.allowed) {
+        return limited(Math.max(ipLimit.retryAfter, challengeLimit.retryAfter));
+      }
+
+      const refreshed = await refreshAdminMfaChallenge(resend.data.challengeId);
+      if (!refreshed.ok) {
+        const headers = refreshed.reason === "cooldown"
+          ? { "Retry-After": String(refreshed.retryAfter) }
+          : undefined;
+        return json(
+          {
+            message: refreshed.message,
+            resendIn: refreshed.reason === "cooldown" ? refreshed.retryAfter : undefined,
+            resetRequired: refreshed.reason === "expired",
+          },
+          { status: refreshed.reason === "cooldown" ? 429 : 400, headers },
+        );
+      }
+
+      const admin = await findAdminForAuth({ id: refreshed.adminId });
+      if (!admin || admin.status !== "active") {
+        await deleteAdminMfaChallenge(resend.data.challengeId);
+        return json(
+          admin
+            ? { message: adminStatusMessage(admin.status), resetRequired: true }
+            : { message: "اطلاعات ورود معتبر نیست.", resetRequired: true },
+          { status: admin ? 403 : 401 },
+        );
+      }
+
+      try {
+        await deliverAdminMfa(admin.email, refreshed.code, refreshed.expiresIn);
+      } catch (error) {
+        await deleteAdminMfaChallenge(resend.data.challengeId);
+        console.error(
+          "Admin MFA resend failed",
+          error instanceof Error ? error.message : "unknown error",
+        );
+        return json(
+          {
+            message: "ارسال مجدد کد انجام نشد. برای امنیت، دوباره وارد شوید.",
+            resetRequired: true,
+          },
+          { status: 503 },
+        );
+      }
+
+      return json({
+        ok: true,
+        mfaRequired: true,
+        challengeId: resend.data.challengeId,
+        expiresIn: refreshed.expiresIn,
+        resendIn: refreshed.resendIn,
+      });
+    }
+
     const mfa = mfaSchema.safeParse(body);
 
     if (mfa.success) {
@@ -207,6 +287,7 @@ export async function POST(request: Request) {
         mfaRequired: true,
         challengeId: challenge.challengeId,
         expiresIn: challenge.expiresIn,
+        resendIn: challenge.resendIn ?? ADMIN_MFA_RESEND_COOLDOWN_SECONDS,
       });
     }
 

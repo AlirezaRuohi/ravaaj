@@ -236,6 +236,42 @@
   line-height: 1.75;
 }
 
+.resendRow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: 2rem;
+  color: var(--entry-muted);
+  font-size: 0.72rem;
+  font-weight: 650;
+}
+
+.resendButton {
+  appearance: none;
+  cursor: pointer;
+  border: 0;
+  border-radius: 9999px;
+  background: transparent;
+  padding: 0.35rem 0.55rem;
+  color: var(--entry-primary);
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 800;
+  transition: background-color 160ms ease, color 160ms ease, opacity 160ms ease;
+}
+
+.resendButton:hover:not(:disabled) {
+  background: #f5f3ff;
+  color: #5b21b6;
+}
+
+.resendButton:disabled {
+  cursor: not-allowed;
+  color: #9b94a4;
+  opacity: 0.78;
+}
+
 .notice {
   border-radius: 0.75rem;
   background: #ecfdf5;
@@ -349,6 +385,7 @@
 }
 
 .visibilityButton:focus-visible,
+.resendButton:focus-visible,
 .submitButton:focus-visible,
 .backButton:focus-visible,
 .auxButton:focus-visible {
@@ -388,6 +425,7 @@
 @media (prefers-reduced-motion: reduce) {
   .inputShell,
   .visibilityButton,
+  .resendButton,
   .submitButton,
   .backButton,
   .auxButton {

@@ -86,6 +86,15 @@ function formatEmailOtpValidity(seconds?: number, fallback?: string) {
   return `${minutes.toLocaleString("fa-IR")} دقیقه و ${remainingSeconds.toLocaleString("fa-IR")} ثانیه`;
 }
 
+function formatEmailOtpValidityEnglish(seconds?: number) {
+  const safeSeconds = Math.max(1, Math.floor(Number(seconds) || 300));
+  if (safeSeconds < 120) return `${safeSeconds} seconds`;
+  const minutes = Math.floor(safeSeconds / 60);
+  const remainingSeconds = safeSeconds % 60;
+  if (remainingSeconds === 0) return `${minutes} ${minutes === 1 ? "minute" : "minutes"}`;
+  return `${minutes} ${minutes === 1 ? "minute" : "minutes"} and ${remainingSeconds} seconds`;
+}
+
 function escapeEmailHtml(value: string) {
   return value
     .replaceAll("&", "&amp;")
@@ -114,30 +123,23 @@ function emailOtpCopy(purpose: EmailOtpPurpose, code: string) {
       description: "این کد را برای بازیابی رمز حساب رواج وارد کنید.",
     };
   }
-  if (purpose === "admin") {
+  if (purpose === "admin" || purpose === "login") {
     return {
-      subject: `${code} is your Rawag admin sign-in code`,
-      preheaderLabel: "Rawag admin sign-in code",
-      eyebrow: "ورود امن مدیریت",
-      title: "کد ورود دومرحله‌ای",
-      description: "این کد را برای ادامه ورود دومرحله‌ای پنل مدیریت وارد کنید.",
-    };
-  }
-  if (purpose === "account-email") {
-    return {
-      subject: "کد تأیید ایمیل شما در رواج",
-      preheaderLabel: "کد تأیید ایمیل رواج",
-      eyebrow: "تأیید ایمیل حساب",
-      title: "کد تأیید ایمیل",
-      description: "این کد را برای تأیید ایمیل حساب رواج وارد کنید.",
+      subject: `${code} is your Rawag sign-in code`,
+      preheaderLabel: "Your Rawag sign-in code",
+      eyebrow: "",
+      title: "Your sign-in code",
+      description: purpose === "admin"
+        ? "Enter this code on the Rawag admin page you left open:"
+        : "Enter this code on the Rawag page you left open:",
     };
   }
   return {
-    subject: `${code} is your Rawag sign-in code`,
-    preheaderLabel: "Rawag sign-in code",
-    eyebrow: "ورود به رواج",
-    title: "کد ورود شما",
-    description: "این کد را در صفحه ورود رواج وارد کنید.",
+    subject: "کد تأیید ایمیل شما در رواج",
+    preheaderLabel: "کد تأیید ایمیل رواج",
+    eyebrow: "تأیید ایمیل حساب",
+    title: "کد تأیید ایمیل",
+    description: "این کد را برای تأیید ایمیل حساب رواج وارد کنید.",
   };
 }
 
@@ -145,8 +147,59 @@ export function buildEmailOtpContent(input: {
   code: string;
   purpose: EmailOtpPurpose;
   validFor: string;
+  validForEnglish?: string;
 }) {
   const copy = emailOtpCopy(input.purpose, input.code);
+  const isSignIn = input.purpose === "login" || input.purpose === "admin";
+  const htmlSubject = escapeEmailHtml(copy.subject);
+  const htmlCode = escapeEmailHtml(input.code);
+
+  if (isSignIn) {
+    const validForEnglish = input.validForEnglish || input.validFor;
+    const htmlDescription = escapeEmailHtml(copy.description);
+    const htmlValidForEnglish = escapeEmailHtml(validForEnglish);
+    const securityNote =
+      "If you didn't request this email, you can safely ignore it. Never share this code with anyone.";
+    const text = `Your Rawag sign-in code: ${input.code}
+
+${copy.description}
+
+${input.code}
+
+The code expires in ${validForEnglish}.
+
+${securityNote}
+
+---
+Rawag`;
+
+    const html = `<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>${htmlSubject}</title>
+  </head>
+  <body style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;line-height:1.6;color:#1c1917;max-width:600px;margin:0 auto;padding:40px 20px;background:#ffffff;-webkit-text-size-adjust:100%;">
+    <div style="text-align:center;margin-bottom:32px;">
+      <h1 style="font-size:24px;font-weight:600;margin:0;color:#1c1917;">Rawag</h1>
+      <p style="color:#78716c;margin:4px 0 0;">rawag.ir</p>
+    </div>
+    <div style="background:#fafaf9;border:1px solid #eeeae6;border-radius:12px;padding:32px;margin-bottom:24px;text-align:center;">
+      <h2 style="font-size:20px;margin:0 0 8px;color:#1c1917;">Your sign-in code</h2>
+      <p style="margin:0 0 20px;color:#44403c;">${htmlDescription}</p>
+      <p dir="ltr" style="margin:0;font-size:36px;font-weight:600;letter-spacing:8px;color:#1c1917;font-family:'SF Mono',Menlo,Consolas,monospace;white-space:nowrap;unicode-bidi:isolate;">${htmlCode}</p>
+      <p style="margin:20px 0 0;font-size:13px;color:#78716c;">The code expires in ${htmlValidForEnglish}.</p>
+    </div>
+    <p style="font-size:14px;color:#78716c;margin:0;">${escapeEmailHtml(securityNote)} Rawag will never ask you for it.</p>
+    <hr style="border:none;border-top:1px solid #e7e5e4;margin:32px 0;">
+    <p style="font-size:12px;color:#a8a29e;margin:0;text-align:center;">Rawag</p>
+  </body>
+</html>`;
+
+    return { subject: copy.subject, text, html };
+  }
+
   const securityNote =
     "اگر این درخواست را ثبت نکرده‌اید، این پیام را نادیده بگیرید. کد را در اختیار دیگران قرار ندهید.";
   const preheader = `${copy.preheaderLabel}: ${input.code}`;
@@ -161,12 +214,10 @@ ${securityNote}
 رواج
 rawag.ir`;
 
-  const htmlSubject = escapeEmailHtml(copy.subject);
   const htmlPreheader = escapeEmailHtml(preheader);
   const htmlEyebrow = escapeEmailHtml(copy.eyebrow);
   const htmlTitle = escapeEmailHtml(copy.title);
   const htmlDescription = escapeEmailHtml(copy.description);
-  const htmlCode = escapeEmailHtml(input.code);
   const htmlValidFor = escapeEmailHtml(input.validFor);
   const htmlSecurityNote = escapeEmailHtml(securityNote);
 
@@ -278,6 +329,7 @@ async function sendEmailOtp(
     code,
     purpose,
     validFor: formatEmailOtpValidity(options?.expiresInSeconds, options?.validFor),
+    validForEnglish: formatEmailOtpValidityEnglish(options?.expiresInSeconds),
   });
 
   let response: Response;
