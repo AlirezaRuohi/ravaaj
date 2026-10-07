@@ -1,16 +1,8 @@
 import { getSmsIrConfig } from "@/lib/communications/sms-ir-config";
+import { renderRawagEmail } from "@/lib/communications/email-template";
 
 const SMS_IR_VERIFY_URL = "https://api.sms.ir/v1/send/verify";
 const RESEND_EMAIL_URL = "https://api.resend.com/emails";
-
-function escapeHtml(value: string) {
-  return value
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#039;");
-}
 
 function requiredPositiveInteger(value: string | undefined) {
   const parsed = Number(value?.trim());
@@ -78,8 +70,6 @@ export async function sendReferralInviteEmail(input: {
   }
 
   const inviterName = input.inviterName.trim() || "یکی از دوستانت";
-  const safeInviterName = escapeHtml(inviterName);
-  const safeReferralLink = escapeHtml(input.referralLink);
   const subject = `${inviterName} تو را به رواج دعوت کرده است`;
   const text = `${inviterName} تو را به رواج دعوت کرده است.\n\nرواج جایی برای معرفی محصول‌ها، ثبت نیازها و همراهی با ایده‌های خوب است.\n\nبرای عضویت از این لینک استفاده کن:\n${input.referralLink}\n\nrawag.ir`;
 
@@ -94,7 +84,13 @@ export async function sendReferralInviteEmail(input: {
       to: [input.to],
       subject,
       text,
-      html: `<!doctype html><html lang="fa" dir="rtl"><body style="margin:0;background:#f6f4f9;font-family:Tahoma,Arial,sans-serif;color:#18151f"><table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center" style="padding:24px 12px"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:520px;background:#fff;border:1px solid #e7e1ed;border-radius:20px"><tr><td style="padding:28px;text-align:right"><div style="font-size:18px;font-weight:900;color:#6d28d9">رواج</div><h1 style="margin:20px 0 10px;font-size:21px;line-height:1.8">دعوت‌نامه عضویت در رواج</h1><p style="margin:0;color:#625b69;font-size:14px;line-height:2"><strong>${safeInviterName}</strong> تو را به رواج دعوت کرده است؛ جایی برای معرفی محصول‌ها، ثبت نیازها و همراهی با ایده‌های خوب.</p><a href="${safeReferralLink}" style="display:inline-block;margin-top:22px;background:#6d28d9;color:#fff;text-decoration:none;border-radius:12px;padding:12px 20px;font-size:13px;font-weight:900">پذیرفتن دعوت</a><p style="margin:22px 0 0;color:#9a93a0;font-size:11px;line-height:1.9">این پیام توسط یکی از کاربران رواج برایت ارسال شده است.</p></td></tr></table></td></tr></table></body></html>`,
+      html: renderRawagEmail({
+        title: "دعوت‌نامه عضویت در رواج",
+        eyebrow: "دعوت از طرف یک دوست",
+        description: `${inviterName} تو را به رواج دعوت کرده است؛ جایی برای معرفی محصول‌ها، ثبت نیازها و همراهی با ایده‌های خوب.`,
+        action: { href: input.referralLink, label: "پذیرفتن دعوت" },
+        footer: "این پیام توسط یکی از کاربران رواج برایت ارسال شده است.",
+      }),
     }),
     signal: AbortSignal.timeout(10_000),
   });

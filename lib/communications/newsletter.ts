@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { sessionSigningSecret } from "@/lib/security/runtime-secrets";
 import { isNewsletterEmailEnabled } from "@/lib/config/email-features";
+import { escapeEmailHtml, renderRawagEmail } from "@/lib/communications/email-template";
 
 export function createNewsletterToken() {
   return crypto.randomBytes(32).toString("base64url");
@@ -62,7 +63,14 @@ export async function sendNewsletterConfirmation(input: {
       to: [input.email],
       subject: "تایید عضویت در خبرنامه رواج",
       text: `برای تایید عضویت این لینک را باز کنید:\n${confirmUrl}\n\nاگر این درخواست را ثبت نکرده‌اید، از این لینک استفاده کنید:\n${unsubscribeUrl}`,
-      html: `<div dir="rtl" style="font-family:Tahoma,Arial,sans-serif;line-height:2;color:#172033"><h2>خبرنامه رواج</h2><p>برای تکمیل عضویت، ایمیل خود را تایید کنید.</p><p><a href="${confirmUrl}" style="display:inline-block;background:#6d28d9;color:#fff;text-decoration:none;padding:10px 20px;border-radius:12px">تایید عضویت</a></p><p style="font-size:12px"><a href="${unsubscribeUrl}">لغو این درخواست</a></p></div>`,
+      html: renderRawagEmail({
+        title: "تأیید عضویت در خبرنامه رواج",
+        eyebrow: "خبرنامه رواج",
+        description: "برای تکمیل عضویت، ایمیل خود را تأیید کن.",
+        action: { href: confirmUrl, label: "تأیید عضویت" },
+        contentHtml: `<p style="margin:0;text-align:center;font-size:12px;color:#8e8695;">اگر این درخواست را ثبت نکرده‌ای، <a href="${escapeEmailHtml(unsubscribeUrl)}" style="color:#6d28d9;text-decoration:underline;">لغو درخواست</a>.</p>`,
+        footer: "پس از تأیید، ایمیل‌های خبرنامه رواج برایت ارسال می‌شوند.",
+      }),
     }),
     signal: AbortSignal.timeout(10_000),
   });

@@ -1,5 +1,6 @@
 import type { AuthChannel } from "@/lib/auth/identity";
 import { getSmsIrConfig } from "@/lib/communications/sms-ir-config";
+import { renderRawagEmail } from "@/lib/communications/email-template";
 
 const SMS_IR_VERIFY_URL = "https://api.sms.ir/v1/send/verify";
 
@@ -97,13 +98,13 @@ function buildEmailOtpContent(input: {
   const isAccountEmail = input.purpose === "account-email";
   const isLogin = input.purpose === "login";
   const subject = isAdminReset
-    ? "کد بازیابی رمز مدیریت رواج"
+    ? `کد بازیابی رمز مدیریت رواج: ${input.code}`
     : isUserPasswordReset
-      ? "کد بازیابی رمز حساب رواج"
+      ? `کد بازیابی رمز حساب رواج: ${input.code}`
     : isAdmin
-      ? "کد دومرحله‌ای مدیریت رواج"
+      ? `کد ورود مدیریت رواج: ${input.code}`
     : isAccountEmail
-      ? "کد تأیید ایمیل شما در رواج"
+      ? `کد تأیید ایمیل رواج: ${input.code}`
       : `کد ورود رواج: ${input.code}`;
   const eyebrow = isAdminReset
     ? "بازیابی رمز پنل مدیریت"
@@ -144,90 +145,24 @@ function buildEmailOtpContent(input: {
   const securityNote = isAdmin
     ? "اگر این درخواست را شما ثبت نکرده‌اید، ایمیل را نادیده بگیرید و کد را در اختیار کسی قرار ندهید."
     : "اگر خودت این درخواست را ثبت نکردی، لازم نیست کاری انجام بدهی؛ این ایمیل را نادیده بگیر و کد را با کسی به اشتراک نگذار.";
-  const brandUrl = "https://rawag.ir";
-
   const previewLine = isLogin
-    ? `کد ورود: ${input.code} — اعتبار: ${input.validFor}`
-    : `کد تأیید: ${input.code}`;
-  const text = `${previewLine}\n\n${title}\n\nکد تأیید: ${input.code}\nاعتبار کد: ${input.validFor}\n\n${description}\n${action}\n\n${securityNote}\n\nrawag.ir`;
+    ? `کد ورود رواج: ${input.code} — اعتبار: ${input.validFor}`
+    : `کد تأیید رواج: ${input.code} — اعتبار: ${input.validFor}`;
+  const text = `${previewLine}\n\n${title}\n\nکد یک‌بارمصرف: ${input.code}\nاعتبار کد: ${input.validFor}\n\n${description}\n${action}\n\n${securityNote}\n\nrawag.ir`;
 
-  // Email clients such as Gmail do not reliably load external web fonts or SVG
-  // images inside message bodies. The template deliberately uses dependable
-  // system fonts and no decorative logo placeholder; sender branding belongs
-  // to the mailbox/BIMI avatar, not the HTML body.
-  const html = `<!doctype html>
-<html lang="fa" dir="rtl">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width,initial-scale=1">
-    <meta name="color-scheme" content="light">
-    <meta name="supported-color-schemes" content="light">
-    <title>${subject}</title>
-    <style>
-      body, table, td, a, p, h1, span {
-        font-family: Tahoma, "Segoe UI", Arial, sans-serif !important;
-      }
-      @media only screen and (max-width: 560px) {
-        .email-shell { padding: 16px 8px !important; }
-        .email-card { border-radius: 18px !important; }
-        .email-content { padding: 24px 20px 22px !important; }
-        .email-title { font-size: 22px !important; }
-        .email-code { font-size: 34px !important; letter-spacing: 7px !important; }
-      }
-    </style>
-  </head>
-  <body style="margin:0;padding:0;background:#f4f1f8;color:#18151f;direction:rtl;-webkit-text-size-adjust:100%;">
-    ${isLogin ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;font-size:1px;line-height:1px;">کد ورود رواج: ${input.code} — اعتبار: ${input.validFor}</div>` : ""}
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;margin:0;background:#f4f1f8;">
-      <tr>
-        <td class="email-shell" align="center" style="padding:26px 12px;">
-          <table class="email-card" role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;max-width:520px;background:#ffffff;border:1px solid #e3dcec;border-radius:22px;overflow:hidden;box-shadow:0 12px 34px rgba(72,48,96,0.08);">
-            <tr>
-              <td style="height:4px;background:#6d28d9;font-size:0;line-height:0;">&nbsp;</td>
-            </tr>
-            <tr>
-              <td class="email-content" style="padding:28px 28px 24px;text-align:right;">
-                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
-                  <tr>
-                    <td style="text-align:right;">
-                      <a href="${brandUrl}" style="display:inline-block;color:#211a29;text-decoration:none;font-size:19px;line-height:1.7;font-weight:900;">رواج</a>
-                      <span style="display:block;margin-top:1px;color:#8b8294;font-size:11px;line-height:1.8;font-weight:400;">rawag.ir</span>
-                    </td>
-                  </tr>
-                </table>
-
-                <p style="margin:24px 0 0;color:#6d28d9;font-size:12px;line-height:1.9;font-weight:700;">${eyebrow}</p>
-                <h1 class="email-title" style="margin:5px 0 0;color:#18151f;font-size:25px;line-height:1.7;font-weight:900;letter-spacing:-0.35px;">${title}</h1>
-                <p style="margin:8px 0 0;color:#706878;font-size:14px;line-height:2;font-weight:400;">${description}</p>
-
-                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-top:20px;">
-                  <tr>
-                    <td style="padding:18px 16px;border:1px solid #d8ccec;border-radius:16px;background:#faf8fd;text-align:center;">
-                      <span class="email-code" dir="ltr" style="display:inline-block;color:#6d28d9;font-family:Tahoma,Arial,sans-serif !important;font-size:38px;line-height:1.2;font-weight:900;letter-spacing:9px;padding-left:9px;">${input.code}</span>
-                    </td>
-                  </tr>
-                </table>
-
-                <p style="margin:15px 0 0;color:#655d6e;font-size:12px;line-height:2;text-align:right;">
-                  اعتبار کد: <strong style="color:#27212e;font-weight:900;">${input.validFor}</strong><br>
-                  <span style="color:#8a8292;">${action}</span>
-                </p>
-
-                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-top:22px;border-top:1px solid #eee9f2;">
-                  <tr>
-                    <td style="padding-top:17px;color:#91899a;font-size:11px;line-height:2;text-align:right;font-weight:400;">
-                      ${securityNote}
-                    </td>
-                  </tr>
-                </table>
-              </td>
-            </tr>
-          </table>
-        </td>
-      </tr>
-    </table>
-  </body>
-</html>`;
+  const html = renderRawagEmail({
+    title,
+    eyebrow,
+    description,
+    preheader: previewLine,
+    code: {
+      value: input.code,
+      label: "کد یک‌بارمصرف رواج",
+      validFor: input.validFor,
+      note: action,
+    },
+    footer: securityNote,
+  });
 
   return { subject, text, html };
 }

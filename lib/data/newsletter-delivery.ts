@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { newsletterUnsubscribeToken } from "@/lib/communications/newsletter";
 import { isNewsletterEmailEnabled } from "@/lib/config/email-features";
+import { escapeEmailHtml, renderRawagEmail } from "@/lib/communications/email-template";
 
 type JsonObject = Record<string, unknown>;
 
@@ -17,9 +18,6 @@ function due(value: unknown, now: Date) {
   const timestamp = Date.parse(String(value));
   return Number.isFinite(timestamp) && timestamp <= now.getTime();
 }
-function escapeHtml(value: string) {
-  return value.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" })[char] ?? char);
-}
 
 async function sendEmail(input: { email: string; subject: string; body: string; unsubscribeUrl: string }) {
   const apiKey = process.env.RESEND_API_KEY?.trim();
@@ -32,7 +30,13 @@ async function sendEmail(input: { email: string; subject: string; body: string; 
       to: [input.email],
       subject: input.subject,
       text: `${input.body}\n\nلغو عضویت: ${input.unsubscribeUrl}`,
-      html: `<div dir="rtl" style="font-family:Tahoma,Arial,sans-serif;line-height:2;color:#172033"><div>${escapeHtml(input.body).replaceAll("\n", "<br>")}</div><hr style="border:0;border-top:1px solid #eee;margin:24px 0"><p style="font-size:12px"><a href="${escapeHtml(input.unsubscribeUrl)}">لغو عضویت از خبرنامه رواج</a></p></div>`,
+      html: renderRawagEmail({
+        title: input.subject,
+        eyebrow: "خبرنامه رواج",
+        description: input.body,
+        contentHtml: `<p style="margin:0;text-align:center;font-size:12px;"><a href="${escapeEmailHtml(input.unsubscribeUrl)}" style="color:#6d28d9;text-decoration:underline;">لغو عضویت از خبرنامه رواج</a></p>`,
+        footer: "این ایمیل برای اعضای فعال خبرنامه رواج ارسال شده است.",
+      }),
     }),
     signal: AbortSignal.timeout(10_000),
   });
