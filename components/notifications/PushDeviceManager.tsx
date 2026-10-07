@@ -132,12 +132,12 @@ export function PushDeviceManager({ scope }: { scope: Scope }) {
         cache: "no-store",
       });
       const body = await response.json().catch(() => ({})) as Payload & { error?: string };
-      if (!response.ok) throw new Error(body.error || "دریافت دستگاه‌های اعلان انجام نشد.");
+      if (!response.ok) throw new Error(body.error || "نتوانستیم فهرست دستگاه‌ها را دریافت کنیم.");
       setPayload(body);
     } catch (error) {
       setFeedback({
         tone: "error",
-        text: error instanceof Error ? error.message : "دریافت دستگاه‌های اعلان انجام نشد.",
+        text: error instanceof Error ? error.message : "نتوانستیم فهرست دستگاه‌ها را دریافت کنیم.",
       });
     } finally {
       setLoading(false);
@@ -170,7 +170,7 @@ export function PushDeviceManager({ scope }: { scope: Scope }) {
     if (isIos && !standalone) {
       setFeedback({
         tone: "info",
-        text: "در iPhone و iPad ابتدا رواج را از Share → Add to Home Screen نصب کن و سپس از همان نسخه اعلان را فعال کن.",
+        text: "در iPhone و iPad، اول رواج را از Share → Add to Home Screen به صفحه اصلی اضافه کن؛ بعد از همان نسخه اعلان را فعال کن.",
       });
       return;
     }
@@ -183,7 +183,7 @@ export function PushDeviceManager({ scope }: { scope: Scope }) {
         : await Notification.requestPermission();
       setPermission(nextPermission);
       if (nextPermission !== "granted") {
-        throw new Error("اجازه اعلان داده نشد. از تنظیمات سایت در مرورگر، Notifications را روی Allow بگذار و دوباره تلاش کن.");
+        throw new Error("مرورگر اجازه اعلان نداد. از تنظیمات همین سایت، Notifications را روی Allow بگذار و دوباره امتحان کن.");
       }
 
       const registration = await navigator.serviceWorker.ready;
@@ -213,14 +213,14 @@ export function PushDeviceManager({ scope }: { scope: Scope }) {
         }),
       });
       const body = await response.json().catch(() => ({})) as { error?: string; message?: string };
-      if (!response.ok) throw new Error(body.error || body.message || "فعال‌سازی اعلان دستگاه انجام نشد.");
-      setFeedback({ tone: "ok", text: body.message || "اعلان این دستگاه فعال شد." });
+      if (!response.ok) throw new Error(body.error || body.message || "نتوانستیم اعلان این دستگاه را فعال کنیم.");
+      setFeedback({ tone: "ok", text: body.message || "اعلان روی این دستگاه فعال شد." });
       window.dispatchEvent(new CustomEvent("ravaj:notification-settings-refresh"));
       await load(clientInstallationId);
     } catch (error) {
       setFeedback({
         tone: "error",
-        text: error instanceof Error ? error.message : "فعال‌سازی اعلان دستگاه انجام نشد.",
+        text: error instanceof Error ? error.message : "نتوانستیم اعلان این دستگاه را فعال کنیم.",
       });
     } finally {
       setBusy(null);
@@ -242,14 +242,14 @@ export function PushDeviceManager({ scope }: { scope: Scope }) {
         body: JSON.stringify({ id: device.id }),
       });
       const body = await response.json().catch(() => ({})) as { error?: string; message?: string };
-      if (!response.ok) throw new Error(body.error || body.message || "قطع اعلان این دستگاه انجام نشد.");
+      if (!response.ok) throw new Error(body.error || body.message || "نتوانستیم اعلان این دستگاه را قطع کنیم.");
       setFeedback({ tone: "ok", text: "اعلان این دستگاه قطع شد." });
       window.dispatchEvent(new CustomEvent("ravaj:notification-settings-refresh"));
       await load(clientInstallationId);
     } catch (error) {
       setFeedback({
         tone: "error",
-        text: error instanceof Error ? error.message : "قطع اعلان این دستگاه انجام نشد.",
+        text: error instanceof Error ? error.message : "نتوانستیم اعلان این دستگاه را قطع کنیم.",
       });
     } finally {
       setBusy(null);
@@ -267,12 +267,12 @@ export function PushDeviceManager({ scope }: { scope: Scope }) {
         body: JSON.stringify({ id: device.id }),
       });
       const body = await response.json().catch(() => ({})) as { error?: string; message?: string };
-      if (!response.ok) throw new Error(body.error || body.message || "ارسال آزمایشی انجام نشد.");
+      if (!response.ok) throw new Error(body.error || body.message || "اعلان آزمایشی ارسال نشد.");
       setFeedback({ tone: "ok", text: body.message || "اعلان آزمایشی ارسال شد." });
     } catch (error) {
       setFeedback({
         tone: "error",
-        text: error instanceof Error ? error.message : "ارسال آزمایشی انجام نشد.",
+        text: error instanceof Error ? error.message : "اعلان آزمایشی ارسال نشد.",
       });
       await load(clientInstallationId);
     } finally {
@@ -284,42 +284,42 @@ export function PushDeviceManager({ scope }: { scope: Scope }) {
     ? {
         tone: "loading" as const,
         title: "در حال بررسی این دستگاه",
-        description: "وضعیت مرورگر و اتصال Push بررسی می‌شود.",
+        description: "داریم وضعیت مرورگر و اتصال اعلان را بررسی می‌کنیم.",
       }
     : !supported
       ? {
           tone: "muted" as const,
-          title: "این مرورگر پشتیبانی نمی‌کند",
-          description: "مرورگر را به‌روز کن یا از مرورگر دیگری که اعلان وب را پشتیبانی می‌کند استفاده کن.",
+          title: "این مرورگر از اعلان پشتیبانی نمی‌کند",
+          description: "مرورگر را به‌روز کن یا با مرورگر دیگری امتحان کن.",
         }
       : isIos && !standalone
         ? {
             tone: "warning" as const,
-            title: "ابتدا رواج را روی صفحه اصلی نصب کن",
-            description: "در iPhone و iPad، اعلان وب فقط از نسخه نصب‌شده روی Home Screen قابل فعال‌سازی است.",
+            title: "اول رواج را به صفحه اصلی اضافه کن",
+            description: "در iPhone و iPad، اعلان فقط از نسخه‌ای که به Home Screen اضافه شده فعال می‌شود.",
           }
         : payload && !payload.configured
           ? {
               tone: "error" as const,
-              title: "سرویس اعلان دستگاه آماده نیست",
-              description: "در حال حاضر فعال‌سازی دستگاه از سمت رواج ممکن نیست. کمی بعد دوباره تلاش کن.",
+              title: "اعلان روی دستگاه فعلاً در دسترس نیست",
+              description: "فعال‌سازی دستگاه فعلاً ممکن نیست. کمی بعد دوباره امتحان کن.",
             }
           : permission === "denied"
             ? {
                 tone: "error" as const,
-                title: "اجازه اعلان در مرورگر مسدود است",
-                description: "در تنظیمات همین سایت، Notifications را روی Allow بگذار و سپس صفحه را تازه کن.",
+                title: "اجازه اعلان در مرورگر بسته است",
+                description: "در تنظیمات همین سایت، Notifications را روی Allow بگذار و صفحه را تازه کن.",
               }
             : current
               ? {
                   tone: "success" as const,
                   title: "این دستگاه فعال است",
-                  description: "اعلان‌های مجاز این حساب می‌توانند روی این مرورگر نمایش داده شوند.",
+                  description: "این مرورگر برای دریافت اعلان‌های این حساب آماده است.",
                 }
               : {
                   tone: "ready" as const,
                   title: "این دستگاه هنوز فعال نشده",
-                  description: "برای دریافت اعلان روی این دستگاه، فعال‌سازی را شروع کن. پنجره اجازه فقط بعد از کلیک تو باز می‌شود.",
+                  description: "برای دریافت اعلان روی این دستگاه، «فعال‌کردن اعلان» را بزن. مرورگر بعد از آن ازت اجازه می‌خواهد.",
                 };
 
   const stateClasses = currentState.tone === "success"
@@ -337,7 +337,7 @@ export function PushDeviceManager({ scope }: { scope: Scope }) {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h2 className="text-lg font-black text-slate-950">دستگاه‌ها</h2>
-          <p className="mt-1 text-sm leading-7 text-slate-500">دستگاه‌هایی را که برای این حساب اجازه دریافت اعلان دارند مدیریت کن.</p>
+          <p className="mt-1 text-sm leading-7 text-slate-500">دستگاه‌هایی را که اعلان‌های این حساب را دریافت می‌کنند، از اینجا مدیریت کن.</p>
         </div>
         <button
           type="button"
@@ -414,7 +414,7 @@ export function PushDeviceManager({ scope }: { scope: Scope }) {
         <div className="mt-3 rounded-xl border border-dashed border-slate-200 px-4 py-6 text-center" data-testid="devices-empty-state">
           <Smartphone className="mx-auto h-6 w-6 text-slate-300" aria-hidden="true" />
           <p className="mt-2 text-sm font-black text-slate-600">هنوز دستگاه فعالی ثبت نشده است.</p>
-          <p className="mt-1 text-sm leading-6 text-slate-400">اگر این مرورگر آماده است، از کارت بالا فعال‌سازی را شروع کن.</p>
+          <p className="mt-1 text-sm leading-6 text-slate-400">برای وصل‌کردن همین مرورگر، از کارت بالا «فعال‌کردن اعلان» را بزن.</p>
         </div>
       ) : (
         <div className="mt-3 divide-y divide-slate-100 rounded-xl border border-slate-200" data-testid="devices-list">

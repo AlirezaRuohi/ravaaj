@@ -101,37 +101,37 @@ const TAB_META: Array<{
 const CATEGORY_META: Record<string, { label: string; description: string; icon: LucideIcon }> = {
   admin_operations: {
     label: "عملیات مدیریتی",
-    description: "رویدادهای مهمی که برای پیگیری مدیریت رواج لازم‌اند.",
+    description: "رویدادهای مدیریتی مهمی که نیاز به پیگیری دارند.",
     icon: Settings,
   },
   content_review: {
     label: "بررسی و انتشار محتوا",
-    description: "نتیجه بررسی، اصلاح، رد یا انتشار محصول، نیاز و همراهی.",
+    description: "نتیجه بررسی و انتشار محصول‌ها، نیازها و کمپین‌ها.",
     icon: Layers3,
   },
   payments_rewards: {
     label: "پرداخت و پاداش",
-    description: "وضعیت پرداخت، بازپرداخت و مراحل پاداش.",
+    description: "تغییرهای مهم پرداخت، بازپرداخت و پاداش.",
     icon: CreditCard,
   },
   support: {
     label: "پشتیبانی",
-    description: "پاسخ‌ها و پیگیری‌های مربوط به درخواست‌های پشتیبانی.",
+    description: "پاسخ‌ها و پیگیری‌های پشتیبانی.",
     icon: Headphones,
   },
   subscription_access: {
     label: "اشتراک و دسترسی",
-    description: "شروع، پایان و تغییرهای دسترسی یا اشتراک رواج.",
+    description: "شروع، پایان و تغییرهای اشتراک و دسترسی.",
     icon: Activity,
   },
   account_security: {
     label: "امنیت حساب",
-    description: "تغییرهای امنیتی مهم حساب و هویت.",
+    description: "تغییرهای مهم امنیتی و هویتی حساب.",
     icon: Lock,
   },
   activity_digest: {
     label: "جمع‌بندی فعالیت‌ها",
-    description: "خلاصه‌های اختیاری از فعالیت‌های حساب.",
+    description: "خلاصه‌های دوره‌ای از فعالیت‌های حسابت.",
     icon: Bell,
   },
 };
@@ -162,9 +162,9 @@ function validTimeZone(value: string) {
 
 function quietHoursErrors(value: QuietHours) {
   const errors: Partial<Record<"start" | "end" | "timezone", string>> = {};
-  if (!validClock(value.start)) errors.start = "ساعت شروع کامل و معتبر وارد کن.";
-  if (!validClock(value.end)) errors.end = "ساعت پایان کامل و معتبر وارد کن.";
-  if (!validTimeZone(value.timezone)) errors.timezone = "منطقه زمانی معتبر مثل Asia/Tehran وارد کن.";
+  if (!validClock(value.start)) errors.start = "ساعت شروع را کامل و معتبر وارد کن.";
+  if (!validClock(value.end)) errors.end = "ساعت پایان را کامل و معتبر وارد کن.";
+  if (!validTimeZone(value.timezone)) errors.timezone = "یک منطقه زمانی معتبر مثل Asia/Tehran وارد کن.";
   return errors;
 }
 
@@ -190,7 +190,7 @@ function customizationCount(category: Category, settings: SettingsState) {
 }
 
 function sourceLabel(source: "channel" | "event" | "category" | "default") {
-  if (source === "channel") return "کانال عمومی";
+  if (source === "channel") return "روش دریافت";
   if (source === "event") return "همین رویداد";
   if (source === "category") return "موضوع";
   return "پیش‌فرض رواج";
@@ -281,7 +281,7 @@ function FeedbackBadge({
   feedback: Feedback | null;
 }) {
   const current = busy
-    ? { type: "info" as const, text: "درحال ذخیره…" }
+    ? { type: "info" as const, text: "در حال ذخیره…" }
     : feedback;
   if (!current) return null;
   return (
@@ -367,7 +367,7 @@ export function NotificationSettingsV2Panel({ scope = "user" }: { scope?: "user"
     if (!dataRef.current) setLoading(true);
     try {
       const response = await fetch(endpoint, { credentials: "include", cache: "no-store" });
-      if (!response.ok) throw new Error("دریافت تنظیمات اعلان انجام نشد.");
+      if (!response.ok) throw new Error("نتوانستیم تنظیمات اعلان را دریافت کنیم.");
       const payload = await response.json() as Payload;
       if (sequence !== loadSequenceRef.current) return;
       applyAuthoritative(payload);
@@ -376,7 +376,7 @@ export function NotificationSettingsV2Panel({ scope = "user" }: { scope?: "user"
       if (sequence !== loadSequenceRef.current) return;
       setFeedback({
         type: "error",
-        text: error instanceof Error ? error.message : "دریافت تنظیمات اعلان انجام نشد.",
+        text: error instanceof Error ? error.message : "نتوانستیم تنظیمات اعلان را دریافت کنیم.",
       });
     } finally {
       if (sequence === loadSequenceRef.current) setLoading(false);
@@ -473,14 +473,14 @@ export function NotificationSettingsV2Panel({ scope = "user" }: { scope?: "user"
           applyAuthoritative({ ...previous, settings: result.settings, etag: result.etag });
           setFeedback({
             type: "info",
-            text: result.message || "نسخه تازه تنظیمات از سرور دریافت شد. تغییرت را دوباره اعمال کن.",
+            text: result.message || "تنظیمات در جای دیگری تغییر کرده بود. آخرین نسخه را آوردیم؛ تغییرت را دوباره انجام بده.",
           });
           return false;
         }
         applyAuthoritative(previous);
         setFeedback({
           type: "error",
-          text: result.message || "تغییرات ذخیره نشد و آخرین وضعیت معتبر برگردانده شد.",
+          text: result.message || "تغییرت ذخیره نشد. تنظیمات به آخرین وضعیت ذخیره‌شده برگشت.",
         });
         needsResync = response.status >= 500;
         return false;
@@ -499,7 +499,7 @@ export function NotificationSettingsV2Panel({ scope = "user" }: { scope?: "user"
       needsResync = true;
       setFeedback({
         type: "error",
-        text: "اتصال با سرور برقرار نشد؛ وضعیت قبلی برگردانده شد و دوباره همگام می‌شود.",
+        text: "ارتباط با سرور قطع شد. تغییرت ذخیره نشد و تنظیمات دوباره همگام می‌شوند.",
       });
       return false;
     } finally {
@@ -566,7 +566,7 @@ export function NotificationSettingsV2Panel({ scope = "user" }: { scope?: "user"
     <header className="flex flex-col gap-3 border-b border-slate-100 px-4 py-5 sm:flex-row sm:items-start sm:justify-between sm:px-6">
       <div className="min-w-0">
         <h1 className="text-2xl font-black tracking-[-0.02em] text-slate-950 sm:text-[27px]">تنظیمات اعلان</h1>
-        <p className="mt-1.5 text-sm leading-7 text-slate-500">انتخاب کن اعلان‌ها را کجا و چگونه دریافت کنی.</p>
+        <p className="mt-1.5 text-sm leading-7 text-slate-500">مشخص کن اعلان‌های رواج را از چه راهی و با چه جزئیاتی دریافت کنی.</p>
       </div>
       <FeedbackBadge busy={Boolean(busyKey)} feedback={feedback} />
     </header>
@@ -639,7 +639,7 @@ export function NotificationSettingsV2Panel({ scope = "user" }: { scope?: "user"
         {tabs}
         <div className="p-4 sm:p-6">
           <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm font-bold leading-7 text-rose-700">
-            {feedback?.text || "تنظیمات اعلان در دسترس نیست."}
+            {feedback?.text || "فعلاً نمی‌توانیم تنظیمات اعلان را نشان دهیم."}
           </div>
           <button
             type="button"
@@ -666,23 +666,23 @@ export function NotificationSettingsV2Panel({ scope = "user" }: { scope?: "user"
         key: "in_app",
         icon: Bell,
         title: "داخل رواج",
-        description: "وقتی روشن باشد، اعلان‌های مجاز در مرکز اعلان حسابت ثبت و از همان‌جا قابل پیگیری می‌شوند.",
+        description: "اعلان‌های فعال را داخل رواج می‌بینی و هر وقت خواستی می‌توانی دوباره به آن‌ها برگردی.",
       },
       {
         key: "email",
         icon: Mail,
         title: "ایمیل",
         description: currentData.capabilities.verifiedEmail
-          ? "اعلان‌های مجاز به ایمیل تأییدشده حسابت ارسال می‌شوند."
-          : "برای دریافت ایمیل، ابتدا ایمیل حسابت را تأیید کن.",
+          ? "اعلان‌های فعال به ایمیل تأییدشده حسابت فرستاده می‌شوند."
+          : "برای دریافت اعلان ایمیلی، اول ایمیل حسابت را تأیید کن.",
       },
       {
         key: "push",
         icon: Smartphone,
         title: "اعلان روی دستگاه",
         description: currentData.capabilities.pushServerConfigured
-          ? "این تنظیم اجازه ارسال Push را کنترل می‌کند؛ مرورگر و هر دستگاه نیز باید جداگانه اجازه و ثبت فعال داشته باشند."
-          : "سرویس اعلان دستگاه فعلاً از سمت رواج آماده نیست.",
+          ? "برای دریافت اعلان روی دستگاه، هم این گزینه باید روشن باشد و هم مرورگر یا دستگاه اجازه اعلان داشته باشد."
+          : "اعلان روی دستگاه فعلاً در دسترس نیست. کمی بعد دوباره امتحان کن.",
       },
     ];
 
@@ -697,7 +697,7 @@ export function NotificationSettingsV2Panel({ scope = "user" }: { scope?: "user"
       >
         <div className="mb-5">
           <h2 className="text-lg font-black text-slate-950">روش‌های دریافت</h2>
-          <p className="mt-1 text-sm leading-7 text-slate-500">هر روش را جداگانه روشن یا خاموش کن. تنظیمات جزئی‌تر در تب موضوع‌ها قرار دارد.</p>
+          <p className="mt-1 text-sm leading-7 text-slate-500">هر روش را جداگانه روشن یا خاموش کن. برای جزئیات بیشتر به تب موضوع‌ها برو.</p>
         </div>
 
         <div className="space-y-2">
@@ -747,7 +747,7 @@ export function NotificationSettingsV2Panel({ scope = "user" }: { scope?: "user"
                         <span className="text-xs font-bold text-slate-500">
                           {currentData.capabilities.activePushDevices > 0
                             ? toFaNumber(currentData.capabilities.activePushDevices) + " دستگاه فعال"
-                            : "هنوز دستگاه فعالی ثبت نشده"}
+                            : "هنوز دستگاهی برای دریافت اعلان وصل نکرده‌ای"}
                         </span>
                         <button
                           type="button"
@@ -786,7 +786,7 @@ export function NotificationSettingsV2Panel({ scope = "user" }: { scope?: "user"
 
         <div className="mt-4 flex items-start gap-2 rounded-xl bg-slate-50 px-3 py-2.5 text-sm leading-6 text-slate-500">
           <Info className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
-          <span>پیامک فعلاً در دسترس نیست.</span>
+          <span>ارسال اعلان با پیامک فعلاً فعال نیست.</span>
         </div>
       </div>
     );
@@ -876,7 +876,7 @@ export function NotificationSettingsV2Panel({ scope = "user" }: { scope?: "user"
       >
         <div className="mb-5">
           <h2 className="text-lg font-black text-slate-950">موضوع‌ها</h2>
-          <p className="mt-1 text-sm leading-7 text-slate-500">ابتدا تنظیم کلی هر موضوع را مشخص کن؛ جزئیات رویدادها فقط وقتی خودت بخواهی باز می‌شوند.</p>
+          <p className="mt-1 text-sm leading-7 text-slate-500">برای هر موضوع یک تنظیم کلی انتخاب کن. اگر لازم بود، رویدادهای همان موضوع را جدا تنظیم کن.</p>
         </div>
 
         <div className="space-y-3">
@@ -938,7 +938,7 @@ export function NotificationSettingsV2Panel({ scope = "user" }: { scope?: "user"
                   <div id={bodyId} className="border-t border-slate-100 p-4 sm:p-5">
                     <div>
                       <h3 className="text-sm font-black text-slate-900">تنظیم کلی این موضوع</h3>
-                      <p className="mt-1 text-sm leading-6 text-slate-500">رویدادهایی که استثنا ندارند از این انتخاب‌ها پیروی می‌کنند.</p>
+                      <p className="mt-1 text-sm leading-6 text-slate-500">رویدادهایی که جداگانه تغییر نداده‌ای، از تنظیم این موضوع پیروی می‌کنند.</p>
                       <div className="mt-3 grid gap-3 md:grid-cols-3">
                         {(["in_app", "email", "push"] as const).map((channel) => {
                           const selected = currentData.settings.categories[category.key]?.[channel] ?? "inherit";
@@ -1053,7 +1053,7 @@ export function NotificationSettingsV2Panel({ scope = "user" }: { scope?: "user"
 
                           {visibleEvents.length === 0 ? (
                             <div className="mt-4 rounded-xl border border-dashed border-slate-200 px-4 py-6 text-center">
-                              <p className="text-sm font-bold text-slate-500">رویدادی با این جست‌وجو و فیلتر پیدا نشد.</p>
+                              <p className="text-sm font-bold text-slate-500">چیزی با این جست‌وجو و فیلتر پیدا نشد.</p>
                               <button
                                 type="button"
                                 onClick={() => {
@@ -1132,7 +1132,7 @@ export function NotificationSettingsV2Panel({ scope = "user" }: { scope?: "user"
             <div className="flex items-start justify-between gap-4">
               <div className="min-w-0">
                 <h3 id="quiet-hours-title" className="text-base font-black text-slate-900">ساعت‌های سکوت</h3>
-                <p className="mt-1 text-sm leading-7 text-slate-500">در این بازه، ایمیل و اعلان دستگاه تا پایان سکوت به تعویق می‌افتند.</p>
+                <p className="mt-1 text-sm leading-7 text-slate-500">در ساعت‌های سکوت، ایمیل و اعلان دستگاه تا پایان این بازه به تعویق می‌افتند.</p>
               </div>
               <GlobalSwitch
                 checked={quietDraft.enabled}
@@ -1247,23 +1247,23 @@ export function NotificationSettingsV2Panel({ scope = "user" }: { scope?: "user"
 
           <section className="rounded-2xl border border-slate-200 p-4 sm:p-5" aria-labelledby="push-privacy-title">
             <h3 id="push-privacy-title" className="text-base font-black text-slate-900">محتوای اعلان روی دستگاه</h3>
-            <p className="mt-1 text-sm leading-7 text-slate-500">فقط محتوای ارسالی رواج را کنترل می‌کند؛ تنظیمات صفحه قفل و نمایش سیستم‌عامل در اختیار خود دستگاه است.</p>
+            <p className="mt-1 text-sm leading-7 text-slate-500">این گزینه فقط متن اعلان‌های رواج را کنترل می‌کند. نمایش روی صفحه قفل به تنظیمات خود دستگاه بستگی دارد.</p>
 
             <div role="radiogroup" aria-label="میزان جزئیات اعلان دستگاه" className="mt-4 grid gap-3">
               {([
                 {
                   value: "private" as const,
                   title: "محتوای خصوصی",
-                  description: "جزئیات حساس نمایش داده نمی‌شود.",
+                  description: "جزئیات حساس در اعلان نمایش داده نمی‌شود.",
                   previewTitle: "یک اعلان جدید در رواج داری",
                   previewBody: "برای دیدن جزئیات، رواج را باز کن.",
                 },
                 {
                   value: "title" as const,
                   title: "نمایش عنوانِ مجاز",
-                  description: "عنوان فقط برای رویدادهایی که نمایش عنوان برایشان مجاز است دیده می‌شود.",
+                  description: "اگر نمایش عنوان برای آن رویداد مجاز باشد، عنوان اعلان روی دستگاه دیده می‌شود.",
                   previewTitle: "انتشار محصول",
-                  previewBody: "نمونهٔ نمایشی؛ محتوای حساس واقعی استفاده نمی‌شود.",
+                  previewBody: "این فقط یک نمونه است و از اطلاعات واقعی حسابت استفاده نمی‌کند.",
                 },
               ]).map((option) => {
                 const selected = currentData.settings.pushDetailMode === option.value;

@@ -111,7 +111,7 @@ export function NotificationsDashboardPanel() {
       setItems(nextItems);
       setUnread(typeof data.unread === "number" ? data.unread : nextItems.filter((item) => !item.read).length);
     } catch {
-      setError("دریافت اعلان‌ها انجام نشد. دوباره تلاش کن.");
+      setError("نتوانستیم اعلان‌ها را دریافت کنیم. دوباره تلاش کن.");
     } finally {
       setLoading(false);
     }
@@ -156,7 +156,7 @@ export function NotificationsDashboardPanel() {
       setItems(previous);
       setUnread(previous.filter((item) => !item.read).length);
       publishNotificationState(previous);
-      setError("ثبت وضعیت خوانده‌شدن انجام نشد. دوباره تلاش کن.");
+      setError("وضعیت اعلان به‌روز نشد. دوباره تلاش کن.");
     } finally {
       setBusyId(null);
     }
@@ -184,7 +184,7 @@ export function NotificationsDashboardPanel() {
       setItems(previous);
       setUnread(previous.filter((item) => !item.read).length);
       publishNotificationState(previous);
-      setError("خوانده‌کردن همه اعلان‌ها انجام نشد.");
+      setError("نتوانستیم همه اعلان‌ها را خوانده علامت بزنیم.");
     } finally {
       setMarkAllBusy(false);
     }
@@ -199,7 +199,7 @@ export function NotificationsDashboardPanel() {
     <div className="dashboard-panel-enter space-y-5">
       <NotificationPageHeader
         title="اعلان‌ها"
-        subtitle="همه پیام‌های مهم حساب، پرداخت‌ها، گفت‌وگوها و فعالیت‌های رواج را یک‌جا ببین."
+        subtitle="اعلان‌های مهم حساب، پرداخت‌ها، گفت‌وگوها و فعالیت‌های رواج را یک‌جا دنبال کن."
         icon={Bell}
       />
 

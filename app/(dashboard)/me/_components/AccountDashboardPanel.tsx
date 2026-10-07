@@ -1915,7 +1915,7 @@ export default function AccountDashboardPanel() {
       const response = await fetch("/api/me/security/sessions", { credentials: "include" });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok || !payload.ok || !Array.isArray(payload.sessions)) {
-        throw new Error(payload.message || "نشست‌های فعال دریافت نشدند.");
+        throw new Error(payload.message || "نتوانستیم دستگاه‌های فعال را دریافت کنیم.");
       }
       setActiveSessions(
         payload.sessions.filter((session: unknown): session is AccountSession => {
@@ -1928,7 +1928,7 @@ export default function AccountDashboardPanel() {
     } catch (error) {
       showDashboardToast({
         type: "error",
-        title: "نشست‌ها دریافت نشدند",
+        title: "نتوانستیم دستگاه‌های فعال را دریافت کنیم",
         description: error instanceof Error ? error.message : "دوباره تلاش کن.",
       });
       setActiveSessions([]);
@@ -1946,7 +1946,7 @@ export default function AccountDashboardPanel() {
           status: "unavailable",
           hasPassword: false,
           changedAt: null,
-          note: typeof payload.message === "string" ? payload.message : "وضعیت رمز عبور دریافت نشد. کمی بعد دوباره تلاش کن.",
+          note: typeof payload.message === "string" ? payload.message : "نتوانستیم وضعیت رمز عبور را بررسی کنیم. کمی بعد دوباره تلاش کن.",
         });
         return;
       }
@@ -1961,7 +1961,7 @@ export default function AccountDashboardPanel() {
         status: "unavailable",
         hasPassword: false,
         changedAt: null,
-        note: "وضعیت رمز عبور دریافت نشد. اتصال را بررسی کن.",
+        note: "نتوانستیم وضعیت رمز عبور را بررسی کنیم. اتصال را بررسی کن.",
       });
     }
   }
@@ -2008,7 +2008,7 @@ export default function AccountDashboardPanel() {
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok || !payload.ok) {
-        throw new Error(payload.message || "خروج دستگاه‌ها انجام نشد.");
+        throw new Error(payload.message || "نتوانستیم دسترسی دستگاه‌های انتخاب‌شده را قطع کنیم.");
       }
       const removed = new Set(selectedSessionIds);
       setActiveSessions((current) => current.filter((session) => !removed.has(session.id)));
@@ -2061,7 +2061,7 @@ export default function AccountDashboardPanel() {
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok || !payload.ok) {
-        setPasswordFeedback({ type: "error", text: typeof payload.message === "string" ? payload.message : "تغییر رمز عبور انجام نشد." });
+        setPasswordFeedback({ type: "error", text: typeof payload.message === "string" ? payload.message : "رمز عبور تغییر نکرد. دوباره تلاش کن." });
         return;
       }
       if (typeof payload.redirectTo === "string" && payload.redirectTo.startsWith("/")) {
@@ -2103,10 +2103,10 @@ export default function AccountDashboardPanel() {
       });
       const data = await res.json();
       if (!res.ok) {
-        const message = data.message || "ذخیره ناموفق بود.";
+        const message = data.message || "تغییرات ذخیره نشد.";
         showDashboardToast({
           type: "error",
-          title: "ذخیره پروفایل ناموفق بود",
+          title: "پروفایل ذخیره نشد",
           description: message,
         });
         return false;
@@ -2143,10 +2143,10 @@ export default function AccountDashboardPanel() {
       await refresh();
       return true;
     } catch {
-      const message = "ذخیره ناموفق بود. اتصال را بررسی کن.";
+      const message = "تغییرات ذخیره نشد. اتصال را بررسی کن.";
       showDashboardToast({
         type: "error",
-        title: "ذخیره پروفایل ناموفق بود",
+        title: "پروفایل ذخیره نشد",
         description: message,
       });
       return false;
@@ -2181,8 +2181,8 @@ export default function AccountDashboardPanel() {
       if (!res.ok) {
         const feedback = emailFeedbackFromPayload(
           data,
-          "کد ارسال نشد",
-          "در ارسال ایمیل مشکلی پیش آمد.",
+          "کد تأیید ارسال نشد",
+          "نتوانستیم ایمیل تأیید را بفرستیم.",
         );
         setEmailFeedback(feedback);
         showDashboardToast({
@@ -2219,8 +2219,8 @@ export default function AccountDashboardPanel() {
       });
     } catch {
       const feedback = {
-        title: "ارتباط برقرار نشد",
-        message: "به سرور دسترسی نداریم.",
+        title: "ارتباط با سرور برقرار نشد",
+        message: "فعلاً به سرور دسترسی نداریم.",
         suggestion: "اتصال اینترنت را بررسی کن و دوباره تلاش کن.",
       };
       setEmailFeedback(feedback);
@@ -2258,8 +2258,8 @@ export default function AccountDashboardPanel() {
       if (!res.ok) {
         const feedback = emailFeedbackFromPayload(
           data,
-          "ثبت ایمیل انجام نشد",
-          "نتوانستیم ایمیل را ثبت کنیم.",
+          "ایمیل ثبت نشد",
+          "نتوانستیم ایمیل را به حسابت اضافه کنیم.",
         );
         setEmailFeedback(feedback);
         showDashboardToast({
@@ -2284,8 +2284,8 @@ export default function AccountDashboardPanel() {
       });
     } catch {
       const feedback = {
-        title: "ارتباط برقرار نشد",
-        message: "به سرور دسترسی نداریم.",
+        title: "ارتباط با سرور برقرار نشد",
+        message: "فعلاً به سرور دسترسی نداریم.",
         suggestion: "اتصال اینترنت را بررسی کن و دوباره تلاش کن.",
       };
       setEmailFeedback(feedback);
@@ -2334,8 +2334,8 @@ export default function AccountDashboardPanel() {
       if (!response.ok) {
         showDashboardToast({
           type: "error",
-          title: "ذخیره آواتار ناموفق بود",
-          description: data.message || "نتوانستیم تصویر پروفایل را ذخیره کنیم.",
+          title: "تصویر پروفایل ذخیره نشد",
+          description: data.message || "دوباره تلاش کن؛ اگر مشکل ادامه داشت، اتصال اینترنت را بررسی کن.",
         });
         return false;
       }
@@ -2358,7 +2358,7 @@ export default function AccountDashboardPanel() {
     } catch {
       showDashboardToast({
         type: "error",
-        title: "ذخیره آواتار ناموفق بود",
+        title: "تصویر پروفایل ذخیره نشد",
         description: "اتصال اینترنت را بررسی کن و دوباره تلاش کن.",
       });
       return false;
@@ -2382,8 +2382,8 @@ export default function AccountDashboardPanel() {
       if (!response.ok || typeof data.url !== "string") {
         showDashboardToast({
           type: "error",
-          title: "آپلود آواتار ناموفق بود",
-          description: data.message || "نتوانستیم تصویر را بارگذاری کنیم.",
+          title: "تصویر بارگذاری نشد",
+          description: data.message || "بارگذاری تصویر انجام نشد. دوباره تلاش کن.",
         });
         return null;
       }
@@ -2391,7 +2391,7 @@ export default function AccountDashboardPanel() {
     } catch {
       showDashboardToast({
         type: "error",
-        title: "آپلود آواتار ناموفق بود",
+        title: "تصویر بارگذاری نشد",
         description: "اتصال اینترنت را بررسی کن و دوباره تلاش کن.",
       });
       return null;
