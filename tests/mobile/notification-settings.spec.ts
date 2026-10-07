@@ -338,7 +338,7 @@ test("delivery rows explain email and push state and manage devices without post
   const state = await mockNotificationApis(page, { verifiedEmail: false });
   await openSettings(page, "&workspace=team-42");
 
-  await expect(page.getByText("برای دریافت ایمیل، ابتدا ایمیل حسابت را تأیید کن.")).toBeVisible();
+  await expect(page.getByText("برای دریافت اعلان ایمیلی، اول ایمیل حسابت را تأیید کن.")).toBeVisible();
   const verifyLink = page.getByRole("link", { name: "رفتن به تأیید ایمیل حساب" });
   await expect(verifyLink).toHaveAttribute("href", /view=account/);
   await expect(verifyLink).toHaveAttribute("href", /workspace=team-42/);
@@ -408,7 +408,7 @@ test("effective event state reports a disabled global channel even when event ov
   await expect(pushSelect).toHaveValue("on");
   const cell = pushSelect.locator("..");
   await expect(cell).toContainText("موثر: خاموش");
-  await expect(cell).toContainText("کانال عمومی");
+  await expect(cell).toContainText("روش دریافت");
 });
 
 test("quiet hours progressively disclose valid drafts and privacy choice persists", async ({ page }) => {
@@ -475,7 +475,7 @@ test("network failure rolls back and a 409 conflict adopts the newest server sna
   const inApp = page.getByRole("switch", { name: "دریافت اعلان از داخل رواج" });
   const email = page.getByRole("switch", { name: "دریافت اعلان از ایمیل" });
   await inApp.click();
-  await expect(page.getByTestId("notification-settings-panel").getByRole("alert")).toContainText(/اتصال با سرور برقرار نشد/);
+  await expect(page.getByTestId("notification-settings-panel").getByRole("alert")).toContainText(/ارتباط با سرور قطع شد/);
   await expect(inApp).toHaveAttribute("aria-checked", "true");
 
   await inApp.click();
