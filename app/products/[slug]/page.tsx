@@ -82,9 +82,8 @@ export default async function ProductPage({ params }: ProductPageProps) {
         mainEntity: { "@id": `${productUrl}#product` },
       },
       {
-        "@type": "Thing",
+        "@type": "Product",
         "@id": `${productUrl}#product`,
-        additionalType: "https://schema.org/Product",
         name: product.name,
         description: product.description || product.tagline,
         url: productUrl,
