@@ -133,7 +133,7 @@ function emailOtpCopy(purpose: EmailOtpPurpose, code: string) {
     };
   }
   return {
-    subject: `کد ورود رواج: ${code}`,
+    subject: `${code} کد ورود شما به رواج است`,
     preheaderLabel: "کد ورود رواج",
     eyebrow: "ورود به رواج",
     title: "کد ورود شما",

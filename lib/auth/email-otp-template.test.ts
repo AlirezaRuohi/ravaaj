@@ -12,7 +12,7 @@ test("login OTP keeps one contiguous Latin-digit code across subject, text and H
     validFor: loginValidity,
   });
 
-  assert.equal(content.subject, `کد ورود رواج: ${loginCode}`);
+  assert.equal(content.subject, `${loginCode} کد ورود شما به رواج است`);
   assert.ok(content.text.startsWith(`کد ورود رواج: ${loginCode}\n`));
   assert.match(content.text, /کد یک‌بارمصرف: 01234/);
   assert.match(content.text, /این کد تا ۹۰ ثانیه معتبر است/);
