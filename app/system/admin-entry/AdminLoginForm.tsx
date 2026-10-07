@@ -26,6 +26,7 @@ type LoginResponse = {
   challengeId?: string;
   expiresIn?: number;
   resendIn?: number;
+  challengeExpiresIn?: number;
   resetRequired?: boolean;
   redirectTo?: string;
 };
@@ -59,6 +60,7 @@ export function AdminLoginForm() {
   const [notice, setNotice] = useState("");
   const [mfaExpiresAt, setMfaExpiresAt] = useState<number | null>(null);
   const [mfaResendAt, setMfaResendAt] = useState<number | null>(null);
+  const [mfaChallengeExpiresAt, setMfaChallengeExpiresAt] = useState<number | null>(null);
   const [resending, setResending] = useState(false);
   const [clock, setClock] = useState(() => Date.now());
   const [authMode, setAuthMode] = useState<AuthMode>("login");
@@ -68,7 +70,8 @@ export function AdminLoginForm() {
 
   useEffect(() => {
     const pending = readPendingEmailCodeSession(ADMIN_EMAIL_CODE_SESSION_KEY);
-    if (!pending?.challengeId || secondsUntil(pending.expiresAt) === 0) {
+    const challengeExpiresAt = pending?.challengeExpiresAt ?? pending?.expiresAt;
+    if (!pending?.challengeId || !challengeExpiresAt || secondsUntil(challengeExpiresAt) === 0) {
       if (pending) clearPendingEmailCodeSession(ADMIN_EMAIL_CODE_SESSION_KEY);
       return;
     }
@@ -78,6 +81,7 @@ export function AdminLoginForm() {
       setChallengeId(pending.challengeId ?? "");
       setMfaExpiresAt(pending.expiresAt);
       setMfaResendAt(pending.resendAt);
+      setMfaChallengeExpiresAt(challengeExpiresAt);
       setClock(Date.now());
     });
   }, []);
@@ -94,6 +98,9 @@ export function AdminLoginForm() {
   const mfaResendSecondsLeft = mfaResendAt
     ? Math.max(0, Math.ceil((mfaResendAt - clock) / 1_000))
     : 0;
+  const mfaChallengeSecondsLeft = mfaChallengeExpiresAt
+    ? Math.max(0, Math.ceil((mfaChallengeExpiresAt - clock) / 1_000))
+    : 0;
   const isMfaStep = authMode === "login" && Boolean(challengeId);
   const maskedEmail = useMemo(() => maskEmail(email), [email]);
 
@@ -108,6 +115,7 @@ export function AdminLoginForm() {
     setMfaCode("");
     setMfaExpiresAt(null);
     setMfaResendAt(null);
+    setMfaChallengeExpiresAt(null);
     setResending(false);
     setPassword("");
     setError("");
@@ -126,7 +134,7 @@ export function AdminLoginForm() {
       loading
       || resending
       || !challengeId
-      || mfaSecondsLeft === 0
+      || mfaChallengeSecondsLeft === 0
       || mfaResendSecondsLeft > 0
     ) return;
 
@@ -158,20 +166,27 @@ export function AdminLoginForm() {
       const now = Date.now();
       const expiresIn = Math.max(1, Number(data?.expiresIn) || 300);
       const resendIn = Math.max(1, Number(data?.resendIn) || 60);
+      const challengeExpiresIn = Math.max(
+        expiresIn,
+        Number(data?.challengeExpiresIn) || mfaChallengeSecondsLeft || expiresIn,
+      );
       const nextChallengeId = data?.challengeId || challengeId;
       const expiresAt = now + expiresIn * 1_000;
       const resendAt = now + resendIn * 1_000;
+      const challengeExpiresAt = now + challengeExpiresIn * 1_000;
 
       setChallengeId(nextChallengeId);
       setMfaCode("");
       setMfaExpiresAt(expiresAt);
       setMfaResendAt(resendAt);
+      setMfaChallengeExpiresAt(challengeExpiresAt);
       setClock(now);
       savePendingEmailCodeSession(ADMIN_EMAIL_CODE_SESSION_KEY, {
         email,
         challengeId: nextChallengeId,
         expiresAt,
         resendAt,
+        challengeExpiresAt,
       });
       setNotice("کد جدید ارسال شد. فقط آخرین کد معتبر است.");
     } catch (caught) {
@@ -245,8 +260,11 @@ export function AdminLoginForm() {
       return;
     }
     if (isMfaStep && mfaSecondsLeft === 0) {
-      clearPendingEmailCodeSession(ADMIN_EMAIL_CODE_SESSION_KEY);
-      setError("کد تأیید منقضی شده است. دوباره وارد شوید.");
+      setError(
+        mfaChallengeSecondsLeft > 0
+          ? "کد تأیید منقضی شده است. ارسال مجدد کد را بزنید."
+          : "مهلت تأیید دومرحله‌ای تمام شده است. دوباره وارد شوید.",
+      );
       return;
     }
     if (isMfaStep && !/^\d{6}$/.test(submittedMfaCode)) {
@@ -284,19 +302,26 @@ export function AdminLoginForm() {
         const now = Date.now();
         const expiresIn = Math.max(1, Number(data.expiresIn) || 300);
         const resendIn = Math.max(1, Number(data.resendIn) || 60);
+        const challengeExpiresIn = Math.max(
+          expiresIn,
+          Number(data.challengeExpiresIn) || 15 * 60,
+        );
         const expiresAt = now + expiresIn * 1_000;
         const resendAt = now + resendIn * 1_000;
+        const challengeExpiresAt = now + challengeExpiresIn * 1_000;
         setEmail(normalizedEmail);
         setChallengeId(data.challengeId);
         setPassword("");
         setMfaExpiresAt(expiresAt);
         setMfaResendAt(resendAt);
+        setMfaChallengeExpiresAt(challengeExpiresAt);
         setClock(now);
         savePendingEmailCodeSession(ADMIN_EMAIL_CODE_SESSION_KEY, {
           email: normalizedEmail,
           challengeId: data.challengeId,
           expiresAt,
           resendAt,
+          challengeExpiresAt,
         });
         return;
       }
@@ -379,9 +404,11 @@ export function AdminLoginForm() {
               </div>
               <div className={styles.resendRow}>
                 <span>
-                  {mfaSecondsLeft === 0
-                    ? "کد منقضی شده است."
-                    : "کد را دریافت نکردید؟"}
+                  {mfaChallengeSecondsLeft === 0
+                    ? "مهلت تأیید تمام شده است."
+                    : mfaSecondsLeft === 0
+                      ? "کد منقضی شده؛ کد جدید بگیرید."
+                      : "کد را دریافت نکردید؟"}
                 </span>
                 <button
                   type="button"
@@ -390,15 +417,17 @@ export function AdminLoginForm() {
                   disabled={
                     loading
                     || resending
-                    || mfaSecondsLeft === 0
+                    || mfaChallengeSecondsLeft === 0
                     || mfaResendSecondsLeft > 0
                   }
                 >
                   {resending
                     ? "در حال ارسال…"
-                    : mfaResendSecondsLeft > 0
-                      ? `ارسال مجدد تا ${formatCountdown(mfaResendSecondsLeft)}`
-                      : "ارسال مجدد کد"}
+                    : mfaChallengeSecondsLeft === 0
+                      ? "ورود دوباره لازم است"
+                      : mfaResendSecondsLeft > 0
+                        ? `ارسال مجدد تا ${formatCountdown(mfaResendSecondsLeft)}`
+                        : "ارسال مجدد کد"}
                 </button>
               </div>
             </div>

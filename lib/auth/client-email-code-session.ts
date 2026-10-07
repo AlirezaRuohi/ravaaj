@@ -2,6 +2,7 @@ export type PendingEmailCodeSession = {
   email: string;
   expiresAt: number;
   resendAt: number;
+  challengeExpiresAt?: number;
   requestId?: string;
   challengeId?: string;
   savedAt: number;
@@ -30,6 +31,7 @@ export function readPendingEmailCodeSession(storageKey: string) {
       || !isFiniteTimestamp(value.expiresAt)
       || !isFiniteTimestamp(value.resendAt)
       || !isFiniteTimestamp(value.savedAt)
+      || (value.challengeExpiresAt !== undefined && !isFiniteTimestamp(value.challengeExpiresAt))
       || Date.now() - value.savedAt > MAX_SESSION_AGE_MS
       || (value.requestId !== undefined && typeof value.requestId !== "string")
       || (value.challengeId !== undefined && typeof value.challengeId !== "string")

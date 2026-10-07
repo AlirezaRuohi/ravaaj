@@ -12,6 +12,8 @@ test("admin MFA resend is server-enforced, rate-limited, and rotates the active 
 
   assert.match(form, /action: "resend-mfa"/);
   assert.match(form, /mfaResendSecondsLeft/);
+  assert.match(form, /mfaChallengeSecondsLeft/);
+  assert.match(form, /کد منقضی شده؛ کد جدید بگیرید/);
   assert.match(form, /ارسال مجدد کد/);
   assert.match(form, /فقط آخرین کد معتبر است/);
   assert.match(route, /mfaResendSchema/);
@@ -20,6 +22,9 @@ test("admin MFA resend is server-enforced, rate-limited, and rotates the active 
   assert.match(route, /refreshAdminMfaChallenge/);
   assert.match(route, /resetRequired: true/);
   assert.match(mfa, /ADMIN_MFA_RESEND_COOLDOWN_SECONDS = 60/);
+  assert.match(mfa, /ADMIN_MFA_CHALLENGE_TTL_SECONDS = 15 \* 60/);
+  assert.match(mfa, /codeExpiresAt/);
+  assert.match(mfa, /challengeExpiresAt/);
   assert.match(mfa, /data\.codeHash = ARGV\[1\]/);
   assert.match(mfa, /data\.attempts = 0/);
   assert.match(mfa, /data\.issuedAt = now/);

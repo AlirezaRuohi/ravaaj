@@ -177,6 +177,7 @@ export async function POST(request: Request) {
         challengeId: resend.data.challengeId,
         expiresIn: refreshed.expiresIn,
         resendIn: refreshed.resendIn,
+        challengeExpiresIn: refreshed.challengeExpiresIn,
       });
     }
 
@@ -288,6 +289,7 @@ export async function POST(request: Request) {
         challengeId: challenge.challengeId,
         expiresIn: challenge.expiresIn,
         resendIn: challenge.resendIn ?? ADMIN_MFA_RESEND_COOLDOWN_SECONDS,
+        challengeExpiresIn: challenge.challengeExpiresIn,
       });
     }
 
