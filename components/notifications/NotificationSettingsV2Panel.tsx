@@ -262,7 +262,8 @@ function GlobalSwitch({
       >
         <span
           className={[
-            "absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow-[0_1px_3px_rgba(15,23,42,0.28)]",
+            "absolute left-0.5 top-1/2 h-5 w-5 -translate-y-1/2 rounded-full bg-white",
+            "shadow-[0_1px_3px_rgba(15,23,42,0.24)] ring-1 ring-slate-900/5",
             "transition-transform duration-200 ease-out motion-reduce:transition-none",
             checked ? "translate-x-5" : "translate-x-0",
           ].join(" ")}
