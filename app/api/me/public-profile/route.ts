@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db/prisma";
 import { getSessionUserId } from "@/lib/auth/session";
 import { isSameOriginMutation } from "@/lib/http/same-origin";
 import { authenticatedWriteRateLimit } from "@/lib/security/rate-limit";
+import { isPublicProfileUsernameReady } from "@/lib/auth/username-policy";
 import {
   PUBLIC_PROFILE_LIMITS,
   PUBLIC_SOCIAL_LINK_KINDS,
@@ -13,6 +14,9 @@ import {
   normalizePublicAvatarRef,
   normalizePublicHttpUrl,
   normalizePublicSocialLinks,
+  normalizePublicPortfolioLinks,
+  normalizePublicSocialUrl,
+  parseStrictPublicPortfolioLinks,
   type PublicSocialLink,
 } from "@/lib/public-profiles/validation";
 
@@ -38,6 +42,7 @@ function emptyProfile() {
     publicCity: "",
     websiteUrl: "",
     portfolioUrl: "",
+    portfolioLinks: [] as ReturnType<typeof normalizePublicPortfolioLinks>,
     socialLinks: [] as PublicSocialLink[],
     followAccountIdentity: false,
     visibility: PublicProfileVisibility.private,
@@ -52,6 +57,7 @@ function publicProfilePayload(profile: {
   publicCity: string | null;
   websiteUrl: string | null;
   portfolioUrl: string | null;
+  portfolioLinks: Prisma.JsonValue | null;
   socialLinks: Prisma.JsonValue | null;
   followAccountIdentity: boolean;
   visibility: PublicProfileVisibility;
@@ -65,6 +71,7 @@ function publicProfilePayload(profile: {
     publicCity: profile.publicCity ?? "",
     websiteUrl: normalizePublicHttpUrl(profile.websiteUrl) ?? "",
     portfolioUrl: normalizePublicHttpUrl(profile.portfolioUrl) ?? "",
+    portfolioLinks: normalizePublicPortfolioLinks(profile.portfolioLinks, profile.portfolioUrl),
     socialLinks: normalizePublicSocialLinks(profile.socialLinks),
     followAccountIdentity: profile.followAccountIdentity,
     visibility: profile.visibility,
@@ -89,6 +96,7 @@ async function ownerSnapshot(userId: string) {
           publicCity: true,
           websiteUrl: true,
           portfolioUrl: true,
+          portfolioLinks: true,
           socialLinks: true,
           followAccountIdentity: true,
           visibility: true,
@@ -124,7 +132,7 @@ export async function GET() {
   });
 }
 
-function parseStrictSocialLinks(value: unknown): { ok: true; links: PublicSocialLink[] } | { ok: false; message: string } {
+function parseStrictSocialLinks(value: unknown): { ok: true; links: PublicSocialLink[] } | { ok: false; message: string; kind?: string } {
   if (value == null) return { ok: true, links: [] };
   if (!Array.isArray(value)) return { ok: false, message: "ساختار شبکه‌های اجتماعی معتبر نیست." };
   if (value.length > PUBLIC_PROFILE_LIMITS.socialLinks) return { ok: false, message: `حداکثر ${PUBLIC_PROFILE_LIMITS.socialLinks} لینک اجتماعی مجاز است.` };
@@ -138,8 +146,8 @@ function parseStrictSocialLinks(value: unknown): { ok: true; links: PublicSocial
     if (!SOCIAL_KINDS.has(kind) || usedKinds.has(kind)) return { ok: false, message: "نوع شبکه اجتماعی نامعتبر یا تکراری است." };
     if (typeof item.url !== "string" || !item.url.trim()) return { ok: false, message: "آدرس شبکه اجتماعی را کامل وارد کن." };
     if (item.url.trim().length > PUBLIC_PROFILE_LIMITS.externalUrl) return { ok: false, message: "یکی از آدرس‌های شبکه اجتماعی بیش از حد طولانی است." };
-    const url = normalizePublicHttpUrl(item.url);
-    if (!url) return { ok: false, message: "یکی از آدرس‌های شبکه اجتماعی معتبر یا عمومی نیست." };
+    const url = normalizePublicSocialUrl(kind as PublicSocialLink["kind"], item.url);
+    if (!url) return { ok: false, message: "آدرس شبکه اجتماعی باید به دامنه همان شبکه اشاره کند.", kind };
     usedKinds.add(kind);
     links.push({ kind: kind as PublicSocialLink["kind"], url });
   }
@@ -179,7 +187,7 @@ export async function PATCH(request: Request) {
     return privateJson({ ok: false, message: "اطلاعات ارسالی معتبر نیست." }, { status: 400 });
   }
 
-  const user = await prisma.user.findUnique({ where: { id: userId }, select: { username: true, publicProfile: { select: { visibility: true } } } });
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { username: true, publicProfile: { select: { visibility: true, portfolioLinks: true, portfolioUrl: true } } } });
   if (!user) return privateJson({ ok: false, message: "حساب پیدا نشد." }, { status: 404 });
 
   const rawVisibility = typeof body.visibility === "string" ? body.visibility.trim() : "";
@@ -197,8 +205,28 @@ export async function PATCH(request: Request) {
 
   const website = strictOptionalUrl(body.websiteUrl, "وب‌سایت");
   if (!website.ok) return privateJson({ ok: false, message: website.message }, { status: 400 });
-  const portfolio = strictOptionalUrl(body.portfolioUrl, "لینک نمونه‌کار");
-  if (!portfolio.ok) return privateJson({ ok: false, message: portfolio.message }, { status: 400 });
+  const hasNewPortfolioContract = Object.prototype.hasOwnProperty.call(body, "portfolioLinks");
+  const legacyPortfolio = strictOptionalUrl(body.portfolioUrl, "لینک نمونه‌کار");
+  if (!legacyPortfolio.ok && !hasNewPortfolioContract) return privateJson({ ok: false, message: legacyPortfolio.message }, { status: 400 });
+  let portfolioLinks = normalizePublicPortfolioLinks(user.publicProfile?.portfolioLinks, user.publicProfile?.portfolioUrl);
+  if (hasNewPortfolioContract) {
+    const parsed = parseStrictPublicPortfolioLinks(body.portfolioLinks);
+    if (!parsed.ok) return privateJson({
+      ok: false,
+      code: "INVALID_PORTFOLIO",
+      message: parsed.message,
+      fieldErrors: parsed.index === undefined ? {} : { [`portfolioLinks.${parsed.index}.url`]: parsed.message },
+    }, { status: 400 });
+    portfolioLinks = parsed.links;
+  } else if (Object.prototype.hasOwnProperty.call(body, "portfolioUrl")) {
+    if (legacyPortfolio.ok && legacyPortfolio.value) {
+      portfolioLinks = portfolioLinks.length
+        ? [{ ...portfolioLinks[0], url: legacyPortfolio.value }, ...portfolioLinks.slice(1)]
+        : [{ id: "legacy", title: "", url: legacyPortfolio.value }];
+    } else {
+      portfolioLinks = portfolioLinks.slice(1);
+    }
+  }
 
   let avatarRef: string | null = null;
   if (body.avatarRef != null && body.avatarRef !== "") {
@@ -207,10 +235,10 @@ export async function PATCH(request: Request) {
   }
 
   const socials = parseStrictSocialLinks(body.socialLinks);
-  if (!socials.ok) return privateJson({ ok: false, message: socials.message }, { status: 400 });
+  if (!socials.ok) return privateJson({ ok: false, code: "INVALID_SOCIAL_URL", message: socials.message, fieldErrors: socials.kind ? { [`socialLinks.${socials.kind}`]: socials.message } : {} }, { status: 400 });
 
   if (visibility !== PublicProfileVisibility.private) {
-    if (!user.username || !/^[a-zA-Z0-9_]{3,24}$/.test(user.username)) {
+    if (!isPublicProfileUsernameReady(user.username)) {
       return privateJson({ ok: false, code: "USERNAME_REQUIRED", message: "برای انتشار پروفایل عمومی ابتدا یک نام کاربری معتبر برای حسابت ثبت کن." }, { status: 409 });
     }
     if (!followAccountIdentity && !displayName) {
@@ -228,7 +256,8 @@ export async function PATCH(request: Request) {
       bio,
       publicCity,
       websiteUrl: website.value,
-      portfolioUrl: portfolio.value,
+      portfolioUrl: portfolioLinks[0]?.url ?? null,
+      portfolioLinks: portfolioLinks as unknown as Prisma.InputJsonValue,
       socialLinks: socials.links as unknown as Prisma.InputJsonValue,
       followAccountIdentity,
       visibility,
@@ -240,7 +269,8 @@ export async function PATCH(request: Request) {
       bio,
       publicCity,
       websiteUrl: website.value,
-      portfolioUrl: portfolio.value,
+      portfolioUrl: portfolioLinks[0]?.url ?? null,
+      portfolioLinks: portfolioLinks as unknown as Prisma.InputJsonValue,
       socialLinks: socials.links as unknown as Prisma.InputJsonValue,
       followAccountIdentity,
       visibility,
