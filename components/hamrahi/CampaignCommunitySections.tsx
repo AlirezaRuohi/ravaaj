@@ -47,16 +47,22 @@ export function RoadmapSection({ slug, isOwner }: { slug?: string; isOwner?: boo
   const [editingId, setEditingId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [loadError, setLoadError] = useState("");
+  const [reloadVersion, setReloadVersion] = useState(0);
 
   useEffect(() => {
     if (!slug) return;
     let active = true;
     fetch(`/api/hamrahi/${encodeURIComponent(slug)}/content`, { credentials: "include" })
-      .then((r) => r.json())
-      .then((d) => { if (active) { setStages(d.roadmap ?? []); setLoading(false); } })
-      .catch(() => { if (active) { setError("دریافت مسیر ساخت انجام نشد."); setLoading(false); } });
+      .then(async (response) => {
+        const payload = await response.json().catch(() => ({})) as { roadmap?: unknown[]; message?: string; error?: string; ok?: boolean };
+        if (!response.ok || payload.ok === false) throw new Error(payload.message || payload.error || "دریافت مسیر ساخت انجام نشد.");
+        return payload;
+      })
+      .then((d) => { if (active) { setStages(Array.isArray(d.roadmap) ? d.roadmap as RoadmapStageItem[] : []); setLoading(false); } })
+      .catch((cause) => { if (active) { setLoadError(cause instanceof Error ? cause.message : "دریافت مسیر ساخت انجام نشد."); setLoading(false); } });
     return () => { active = false; };
-  }, [slug]);
+  }, [slug, reloadVersion]);
 
   const statusMeta: Record<RoadmapStageItem["status"], { label: string; classes: string; dot: string }> = {
     done: { label: "تکمیل شده", classes: "bg-emerald-50 text-emerald-700 border-emerald-100", dot: "bg-emerald-500" },
@@ -165,7 +171,7 @@ save
         </div>
       ) : null}
 
-      {loading ? <p className="py-8 text-center text-sm font-bold text-slate-400">در حال بارگذاری مسیر ساخت…</p> : stages.length === 0 ? (
+      {loading ? <p className="py-8 text-center text-sm font-bold text-slate-400">در حال بارگذاری مسیر ساخت…</p> : loadError ? <div role="alert" className="rounded-2xl border border-rose-100 bg-rose-50 p-5 text-center"><p className="text-sm font-bold text-rose-700">{loadError}</p><button type="button" onClick={() => { setLoading(true); setLoadError(""); setReloadVersion((v) => v + 1); }} className="mt-3 min-h-11 rounded-xl bg-white px-4 text-xs font-black text-rose-700">تلاش دوباره</button></div> : stages.length === 0 ? (
         <div className="rounded-3xl border border-dashed border-violet-200 bg-violet-50/40 px-4 py-12 text-center"><span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-white text-violet-500 shadow-sm"><Rocket className="h-7 w-7" /></span><p className="mt-4 text-base font-black text-slate-800">هنوز مسیر ساختی تعریف نشده</p><p className="mt-2 text-sm font-bold text-slate-500">{isOwner ? "اولین مرحله را اضافه کن." : "سازنده هنوز نقشهٔ راهی منتشر نکرده است."}</p></div>
       ) : (
         <div className="space-y-3">
@@ -198,16 +204,22 @@ export function UpdatesSection({ slug, isOwner }: { slug?: string; isOwner?: boo
   const [busy, setBusy] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const [error, setError] = useState("");
+  const [loadError, setLoadError] = useState("");
+  const [reloadVersion, setReloadVersion] = useState(0);
 
   useEffect(() => {
     if (!slug) return;
     let active = true;
     fetch(`/api/hamrahi/${encodeURIComponent(slug)}/updates`, { credentials: "include" })
-      .then((r) => r.json())
-      .then((d) => { if (active) { setItems(d.updates ?? []); setLoading(false); } })
-      .catch(() => { if (active) { setError("دریافت آپدیت‌ها انجام نشد."); setLoading(false); } });
+      .then(async (response) => {
+        const payload = await response.json().catch(() => ({})) as { updates?: unknown[]; message?: string; error?: string; ok?: boolean };
+        if (!response.ok || payload.ok === false) throw new Error(payload.message || payload.error || "دریافت آپدیت‌ها انجام نشد.");
+        return payload;
+      })
+      .then((d) => { if (active) { setItems(Array.isArray(d.updates) ? d.updates as LiveUpdate[] : []); setLoading(false); } })
+      .catch((cause) => { if (active) { setLoadError(cause instanceof Error ? cause.message : "دریافت آپدیت‌ها انجام نشد."); setLoading(false); } });
     return () => { active = false; };
-  }, [slug]);
+  }, [slug, reloadVersion]);
 
   const resetForm = () => { setEditingId(null); setTitle(""); setBody(""); };
   const beginEdit = (item: LiveUpdate) => { setEditingId(item.id); setTitle(item.title); setBody(item.body); setError(""); };
@@ -294,7 +306,7 @@ save
         <div className="mt-2 flex justify-end"><button type="button" onClick={save} disabled={busy || !title.trim() || !body.trim()} className="inline-flex h-10 items-center gap-2 rounded-2xl bg-violet-700 px-5 text-xs font-black text-white transition hover:bg-violet-800 disabled:opacity-60">{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : editingId ? <Pencil className="h-4 w-4" /> : <Bell className="h-4 w-4" />} {editingId ? "ذخیره تغییرات" : "انتشار آپدیت"}</button></div>
       </div> : null}
 
-      {loading ? <p className="py-8 text-center text-sm font-bold text-slate-400">در حال بارگذاری آپدیت‌ها…</p> : items.length === 0 ? (
+      {loading ? <p className="py-8 text-center text-sm font-bold text-slate-400">در حال بارگذاری آپدیت‌ها…</p> : loadError ? <div role="alert" className="rounded-2xl border border-rose-100 bg-rose-50 p-5 text-center"><p className="text-sm font-bold text-rose-700">{loadError}</p><button type="button" onClick={() => { setLoading(true); setLoadError(""); setReloadVersion((v) => v + 1); }} className="mt-3 min-h-11 rounded-xl bg-white px-4 text-xs font-black text-rose-700">تلاش دوباره</button></div> : items.length === 0 ? (
         <div className="rounded-3xl border border-dashed border-violet-200 bg-violet-50/40 px-4 py-12 text-center"><span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-white text-violet-500 shadow-sm"><Bell className="h-7 w-7" /></span><p className="mt-4 text-base font-black text-slate-800">هنوز آپدیتی ثبت نشده</p><p className="mt-2 text-sm font-bold text-slate-500">{isOwner ? "اولین گزارش پیشرفت را بنویس." : "سازنده هنوز گزارشی منتشر نکرده است."}</p></div>
       ) : <div className="space-y-3">
         {visibleItems.map((item, index) => <article key={item.id} className={cn("rounded-3xl border p-4 text-right sm:p-5", index === 0 ? "border-violet-200 bg-violet-700 text-white" : "border-violet-100 bg-white")}>
@@ -315,16 +327,22 @@ export function QuestionsSection({ slug, isOwner, fundingModel, refundPolicy, sh
   const [editingId, setEditingId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [loadError, setLoadError] = useState("");
+  const [reloadVersion, setReloadVersion] = useState(0);
 
   useEffect(() => {
     if (!showFaqContent || !slug) return;
     let active = true;
     fetch(`/api/hamrahi/${encodeURIComponent(slug)}/content`, { credentials: "include" })
-      .then((r) => r.json())
-      .then((d) => { if (active) { setItems(d.faq ?? []); setLoading(false); } })
-      .catch(() => { if (active) { setError("دریافت پرسش‌ها انجام نشد."); setLoading(false); } });
+      .then(async (response) => {
+        const payload = await response.json().catch(() => ({})) as { faq?: unknown[]; message?: string; error?: string; ok?: boolean };
+        if (!response.ok || payload.ok === false) throw new Error(payload.message || payload.error || "دریافت پرسش‌ها انجام نشد.");
+        return payload;
+      })
+      .then((d) => { if (active) { setItems(Array.isArray(d.faq) ? d.faq as FaqEntry[] : []); setLoading(false); } })
+      .catch((cause) => { if (active) { setLoadError(cause instanceof Error ? cause.message : "دریافت پرسش‌ها انجام نشد."); setLoading(false); } });
     return () => { active = false; };
-  }, [showFaqContent, slug]);
+  }, [showFaqContent, slug, reloadVersion]);
 
   const resetForm = () => { setEditingId(null); setQ(""); setA(""); };
   const beginEdit = (item: FaqEntry) => { setEditingId(item.id); setQ(item.q); setA(item.a); setOpenId(item.id); setError(""); };
@@ -407,7 +425,7 @@ save
         <div className="mt-2 flex justify-end"><button type="button" onClick={save} disabled={busy || !q.trim() || !a.trim()} className="inline-flex h-10 items-center gap-2 rounded-2xl bg-violet-700 px-5 text-xs font-black text-white transition hover:bg-violet-800 disabled:opacity-60">{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : editingId ? <Pencil className="h-4 w-4" /> : <Info className="h-4 w-4" />} {editingId ? "ذخیره تغییرات" : "افزودن"}</button></div>
       </div> : null}
 
-      {showFaqContent ? (loading ? <p className="py-8 text-center text-sm font-bold text-slate-400">در حال بارگذاری…</p> : items.length === 0 ? (
+      {showFaqContent ? (loading ? <p className="py-8 text-center text-sm font-bold text-slate-400">در حال بارگذاری…</p> : loadError ? <div role="alert" className="rounded-2xl border border-rose-100 bg-rose-50 p-5 text-center"><p className="text-sm font-bold text-rose-700">{loadError}</p><button type="button" onClick={() => { setLoading(true); setLoadError(""); setReloadVersion((v) => v + 1); }} className="mt-3 min-h-11 rounded-xl bg-white px-4 text-xs font-black text-rose-700">تلاش دوباره</button></div> : items.length === 0 ? (
         <div className="rounded-3xl border border-dashed border-violet-200 bg-violet-50/40 px-4 py-10 text-center"><p className="text-base font-black text-slate-800">هنوز پرسشی ثبت نشده</p><p className="mt-2 text-sm font-bold text-slate-500">{isOwner ? "اولین پرسش و پاسخ را اضافه کن." : "می‌توانی پرسشت را در تب گفت‌وگوها بپرسی."}</p></div>
       ) : <div className="overflow-hidden rounded-3xl border border-violet-100 bg-white"><div className="divide-y divide-violet-50">{items.map((item, index) => {
         const open = item.id === openId;
