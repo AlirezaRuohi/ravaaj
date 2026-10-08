@@ -1,6 +1,5 @@
 import RavajFooter from "@/components/layout/Footer";
 import RavajHeader from "@/components/layout/PublicHeader";
-import { serializeJsonLd } from "@/lib/seo/json-ld";
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import {
@@ -66,69 +65,12 @@ export const viewport: Viewport = {
   colorScheme: "light",
 };
 
-const structuredData = {
-  "@context": "https://schema.org",
-  "@graph": [
-    {
-      "@type": ["WebPage", "CollectionPage"],
-      "@id": `${SITE_URL}${PRODUCTS_PATH}#webpage`,
-      url: `${SITE_URL}${PRODUCTS_PATH}`,
-      name: PRODUCTS_PAGE_TITLE,
-      description: PRODUCTS_PAGE_DESCRIPTION,
-      inLanguage: "fa-IR",
-      isPartOf: {
-        "@type": "WebSite",
-        "@id": `${SITE_URL}#website`,
-        name: "رواج",
-        url: SITE_URL,
-      },
-      about: [
-        { "@type": "Thing", name: "محصولات دیجیتال ایرانی" },
-        { "@type": "Thing", name: "کشف محصولات دیجیتال" },
-        { "@type": "Thing", name: "معرفی و لانچ محصول" },
-        { "@type": "Thing", name: "رشد محصول و بازخورد کاربران" },
-      ],
-      keywords: PRODUCTS_KEYWORDS.join(", "),
-    },
-    {
-      "@type": "FAQPage",
-      "@id": `${SITE_URL}${PRODUCTS_PATH}#faq`,
-      inLanguage: "fa-IR",
-      mainEntity: PRODUCTS_FAQS.map((item) => ({
-        "@type": "Question",
-        name: item.question,
-        acceptedAnswer: {
-          "@type": "Answer",
-          text: item.answer,
-        },
-      })),
-    },
-    {
-      "@type": "BreadcrumbList",
-      "@id": `${SITE_URL}${PRODUCTS_PATH}#breadcrumb`,
-      itemListElement: [
-        { "@type": "ListItem", position: 1, name: "رواج", item: SITE_URL },
-        {
-          "@type": "ListItem",
-          position: 2,
-          name: "محصولات",
-          item: `${SITE_URL}${PRODUCTS_PATH}`,
-        },
-      ],
-    },
-  ],
-};
-
 export default function ProductsLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
     <section
       dir="rtl"
       className="min-h-screen bg-[#FBFAFF] text-[#111827] antialiased"
     >
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: serializeJsonLd(structuredData) }}
-      />
       <RavajHeader />
       <main className="relative isolate">{children}</main>
       <RavajFooter />

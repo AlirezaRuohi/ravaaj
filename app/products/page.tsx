@@ -1,6 +1,7 @@
 import Link from "next/link";
 import ProductListClient, { type ApiProduct } from "./ProductListClient";
-import { PRODUCTS_FAQS } from "./seo-data";
+import { PRODUCTS_FAQS, productsCollectionStructuredData } from "./seo-data";
+import { serializeJsonLd } from "@/lib/seo/json-ld";
 import { dbCountProducts, dbListProducts } from "@/lib/data/products";
 import { resolveProductCategoryQuery } from "@/lib/product-categories";
 
@@ -65,6 +66,7 @@ export default async function ProductsPage({
 
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(productsCollectionStructuredData) }} />
       <ProductListClient
         initialProducts={initial.products}
         initialTopProducts={initial.topProducts}

@@ -117,6 +117,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
         description: product.description || product.tagline,
         inLanguage: "fa-IR",
         mainEntity: { "@id": `${productUrl}#product` },
+        breadcrumb: { "@id": `${productUrl}#breadcrumb` },
       },
       {
         "@type": "Product",
