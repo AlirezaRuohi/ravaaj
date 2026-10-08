@@ -112,7 +112,7 @@ import {
 } from "lucide-react";
 import { SHORTCUT_VIEWS, DEFAULT_SHORTCUTS, MAX_SHORTCUTS, type ShortcutView } from "@/lib/dashboard/shortcuts";
 import { MEDIA_UPLOAD_RULES, UploadRulesDialog, isProbablyUploadedMediaUrl, mediaFileNameFromUrl, validateUploadFile, type UploadRule } from "@/components/media/UploadRulesDialog";
-import { DashboardToastHost, showDashboardToast } from "@/components/dashboard/DashboardToast";
+import { showDashboardToast } from "@/components/dashboard/DashboardToast";
 import { ResilientImage } from "@/components/media/ResilientImage";
 import { CardGridSkeleton, DashboardCollectionToolbar, Paginator, usePaginated, usePersistentCollectionView, type DashboardCollectionView } from "./_components/DashboardCollectionUi";
 import { normalizeLegacyNotificationSettingsParams } from "@/lib/notifications/dashboard-settings-navigation";
@@ -748,7 +748,7 @@ export default function RavajDashboardTabletHeadersFixedPage({
         </div>
       </div>
 
-      <DashboardToastHost />
+
 
       <LogoutConfirmModal
         open={logoutModalOpen}
