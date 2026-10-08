@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { ArrowRight, Check, ChevronDown, ExternalLink, Eye, EyeOff, Globe2, Loader2, MapPin, Plus, Save, ShieldCheck, Trash2, UserRound, X } from "lucide-react";
+import { ArrowRight, AtSign, Check, ChevronDown, ExternalLink, Eye, EyeOff, Github, Globe2, Instagram, Linkedin, Link2, Loader2, MapPin, PlayCircle, Plus, Save, Send, ShieldCheck, Trash2, UserRound, X, Youtube, type LucideIcon } from "lucide-react";
 import { UserAvatar } from "@/components/UserAvatar";
 import { IdentityImpactPreview } from "@/components/identity/IdentityImpactPreview";
 import { readyAvatars } from "@/lib/avatars";
@@ -53,6 +53,15 @@ const SOCIAL_NAMES: Record<PublicSocialLinkKind, string> = {
   instagram: "اینستاگرام", linkedin: "لینکدین", github: "گیت‌هاب", x: "ایکس",
   telegram: "تلگرام", youtube: "یوتیوب", aparat: "آپارات", other: "لینک دیگر",
 };
+const SOCIAL_ICONS: Record<PublicSocialLinkKind, LucideIcon> = {
+  instagram: Instagram, linkedin: Linkedin, github: Github, x: AtSign,
+  telegram: Send, youtube: Youtube, aparat: PlayCircle, other: Link2,
+};
+
+function SocialIcon({ kind }: { kind: PublicSocialLinkKind }) {
+  const Icon = SOCIAL_ICONS[kind];
+  return <Icon className="h-4 w-4" aria-hidden="true" />;
+}
 const EMPTY: Profile = {
   displayName: "", avatarRef: null, headline: "", bio: "", publicCity: "",
   websiteUrl: "", portfolioUrl: "", portfolioLinks: [], socialLinks: [],
@@ -458,7 +467,7 @@ export default function PublicProfileEditorClient({ embedded = false }: { embedd
                   ) : null}
                   {profile.socialLinks.map((social) => (
                     <div key={social.kind} className="flex items-end gap-2">
-                      <div className="min-w-0 flex-1"><Field id={"social-" + social.kind} label={SOCIAL_NAMES[social.kind]} value={socialMap.get(social.kind) ?? ""} onChange={(value) => setSocial(social.kind, value)} dir="ltr" maxLength={500} placeholder="https://" error={fieldErrors["socialLinks." + social.kind]} /></div>
+                      <div className="min-w-0 flex-1"><Field id={"social-" + social.kind} label={SOCIAL_NAMES[social.kind]} icon={<SocialIcon kind={social.kind} />} value={socialMap.get(social.kind) ?? ""} onChange={(value) => setSocial(social.kind, value)} dir="ltr" maxLength={500} placeholder="https://" error={fieldErrors["socialLinks." + social.kind]} /></div>
                       <button type="button" aria-label={"حذف لینک " + SOCIAL_NAMES[social.kind]} onClick={() => setProfile((p) => ({ ...p, socialLinks: p.socialLinks.filter((item) => item.kind !== social.kind) }))} className="grid h-12 w-11 cursor-pointer place-items-center rounded-xl bg-rose-50 text-rose-600"><Trash2 className="h-4 w-4" /></button>
                     </div>
                   ))}
