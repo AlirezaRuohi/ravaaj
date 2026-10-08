@@ -35,3 +35,9 @@ export function validateUsernamePolicy(
 
   return { ok: true, username };
 }
+
+// Existing public-profile URL eligibility is intentionally broader than new
+// username registration. Keep older accounts published without a retroactive block.
+export function isPublicProfileUsernameReady(value: unknown): value is string {
+  return typeof value === "string" && USERNAME_PATTERN.test(value);
+}
