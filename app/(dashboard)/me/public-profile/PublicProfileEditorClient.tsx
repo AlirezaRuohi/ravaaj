@@ -376,24 +376,15 @@ export default function PublicProfileEditorClient({ embedded = false }: { embedd
         ) : null}
       </div>
 
-      {!usernameReady && !allowPrivateDraft ? (
-        <div className="relative z-10 mx-auto w-full max-w-2xl rounded-[28px] border border-amber-200 bg-white px-5 py-7 text-center shadow-[0_20px_55px_rgba(120,53,15,0.08)] sm:p-8">
-          <span className="mx-auto grid h-14 w-14 place-items-center rounded-[20px] bg-amber-50 text-amber-700"><ShieldCheck className="h-7 w-7" /></span>
-          <h2 className="mt-4 text-lg font-black text-slate-950">برای شروع انتشار، نام کاربری لازم است</h2>
-          <p className="mx-auto mt-2 max-w-md text-sm font-bold leading-8 text-slate-600">برای ساخت آدرس عمومی پروفایلت، ابتدا یک نام کاربری ثبت کن. نام کاربری بخشی از نشانی rawag.ir/people/username است؛ نام نمایشی پروفایل را جدا انتخاب می‌کنی.</p>
-          <div className="mt-5 flex flex-col items-stretch justify-center gap-2 sm:flex-row">
-            <Link href={accountHref} className="inline-flex min-h-12 items-center justify-center rounded-2xl bg-violet-700 px-5 text-sm font-black text-white no-underline hover:bg-violet-800">ثبت نام کاربری</Link>
-            <button type="button" className="min-h-12 cursor-pointer rounded-2xl border border-violet-200 bg-violet-50 px-5 text-sm font-black text-violet-700 hover:bg-violet-100" onClick={() => { setAllowPrivateDraft(true); setProfile((p) => ({ ...p, visibility: "private" })); }}>ادامه به‌صورت پیش‌نویس خصوصی</button>
-          </div>
-        </div>
-      ) : !usernameReady ? (
+      {!usernameReady && allowPrivateDraft ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-[22px] border border-amber-200 bg-amber-50 p-4 text-xs font-bold leading-6 text-amber-900">
-          <span>تا ثبت نام کاربری، فقط ذخیره خصوصی ممکن است. بخش انتشار غیرفعال است.</span>
-          <Link href={accountHref} className="font-black text-violet-700 underline">ثبت نام کاربری</Link>
-        </div>
+                  <span>تا ثبت نام کاربری، فقط ذخیره خصوصی ممکن است. بخش انتشار غیرفعال است.</span>
+                  <Link href={accountHref} className="font-black text-violet-700 underline">ثبت نام کاربری</Link>
+                </div>
       ) : null}
 
-      <div inert={gated || saving} aria-hidden={gated} className={cn("space-y-5", gated && "pointer-events-none max-h-[50vh] select-none overflow-hidden blur-[2px] opacity-35", saving && "opacity-75")}>
+      <div className={cn("relative isolate min-w-0", gated && "min-h-[34rem] overflow-hidden rounded-[28px]")}>
+        <div inert={gated || saving} aria-hidden={gated} className={cn("space-y-5", gated && "pointer-events-none h-[34rem] select-none overflow-hidden blur-[3px] opacity-40", saving && "opacity-75")}>
         <nav role="tablist" aria-label="بخش‌های هویت عمومی" className="grid grid-cols-1 gap-2 rounded-[24px] border border-violet-100 bg-white p-2 sm:grid-cols-3">
           {TAB_INFO.map((item) => (
             <button
@@ -545,6 +536,20 @@ export default function PublicProfileEditorClient({ embedded = false }: { embedd
         </div>
 
         <button type="button" onClick={() => { setPreviewOpen(true); window.requestAnimationFrame(() => previewRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })); }} className="inline-flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-violet-200 bg-white px-4 text-sm font-black text-violet-700 xl:hidden"><Eye className="h-4 w-4" />مشاهده پیش‌نمایش</button>
+      </div>
+        {gated ? (
+          <section role="region" aria-label="ثبت نام کاربری برای انتشار" className="absolute inset-0 z-20 flex items-center justify-center p-3 sm:p-6">
+            <div className="mx-auto w-full max-w-2xl rounded-[28px] border border-amber-200 bg-white px-5 py-7 text-center shadow-[0_20px_55px_rgba(120,53,15,0.08)] sm:p-8">
+                      <span className="mx-auto grid h-14 w-14 place-items-center rounded-[20px] bg-amber-50 text-amber-700"><ShieldCheck className="h-7 w-7" /></span>
+                      <h2 className="mt-4 text-lg font-black text-slate-950">برای شروع انتشار، نام کاربری لازم است</h2>
+                      <p className="mx-auto mt-2 max-w-md text-sm font-bold leading-8 text-slate-600">برای ساخت آدرس عمومی پروفایلت، ابتدا یک نام کاربری ثبت کن. نام کاربری بخشی از نشانی rawag.ir/people/username است؛ نام نمایشی پروفایل را جدا انتخاب می‌کنی.</p>
+                      <div className="mt-5 flex flex-col items-stretch justify-center gap-2 sm:flex-row">
+                        <Link href={accountHref} className="inline-flex min-h-12 items-center justify-center rounded-2xl bg-violet-700 px-5 text-sm font-black text-white no-underline hover:bg-violet-800">ثبت نام کاربری</Link>
+                        <button type="button" className="min-h-12 cursor-pointer rounded-2xl border border-violet-200 bg-violet-50 px-5 text-sm font-black text-violet-700 hover:bg-violet-100" onClick={() => { setAllowPrivateDraft(true); setProfile((p) => ({ ...p, visibility: "private" })); }}>ادامه به‌صورت پیش‌نویس خصوصی</button>
+                      </div>
+                    </div>
+          </section>
+        ) : null}
       </div>
 
       {!embedded ? <div className="mx-auto w-full max-w-[920px]"><MyTeamMembershipsPanel /></div> : null}
