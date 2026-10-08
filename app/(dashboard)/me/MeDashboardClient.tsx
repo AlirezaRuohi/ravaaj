@@ -8959,7 +8959,7 @@ function SidebarActionGrid({
     <div className="mt-auto shrink-0 pt-1">
       <div className="grid w-full grid-cols-2 gap-3">
         <SidebarActionTile icon={Settings} title="تنظیمات" active={activeView === "account"} onClick={onSelectSettings} tone="violet" />
-        <SidebarActionTile icon={LifeBuoy} title="پشتیبانی" active={activeView === "support"} onClick={onSelectTickets} tone="lavender" badge={badges.support} />
+        <SidebarActionTile icon={LifeBuoy} title="پشتیبانی" active={activeView === "support"} onClick={onSelectTickets} tone="emerald" badge={badges.support} />
         <SidebarActionTile icon={Share2} title="دعوت دوستان" active={activeView === "invite"} onClick={onSelectInvite} tone="orchid" badge={badges.invite} />
         <SidebarActionTile icon={LogOut} title="خروج" onClick={onLogoutClick} danger />
       </div>
@@ -8967,7 +8967,7 @@ function SidebarActionGrid({
   );
 }
 
-type SidebarActionTone = "violet" | "lavender" | "orchid";
+type SidebarActionTone = "violet" | "emerald" | "orchid";
 
 const sidebarActionTones: Record<
   SidebarActionTone,
@@ -8982,14 +8982,14 @@ const sidebarActionTones: Record<
     iconText: "text-violet-600 group-hover:text-violet-700",
     activeIcon: "bg-violet-200/80 text-violet-800 ring-1 ring-violet-200",
   },
-  lavender: {
+  emerald: {
     baseText: "text-slate-500",
-    hoverText: "hover:text-indigo-700",
-    hoverBg: "hover:bg-indigo-50/75",
-    activeBg: "is-active border-indigo-200 bg-indigo-100/80 text-indigo-800 shadow-[0_10px_24px_rgba(79,70,229,0.10)]",
-    iconBg: "bg-indigo-50 group-hover:bg-indigo-100/80",
-    iconText: "text-indigo-600 group-hover:text-indigo-700",
-    activeIcon: "bg-indigo-200/80 text-indigo-800 ring-1 ring-indigo-200",
+    hoverText: "hover:text-emerald-700",
+    hoverBg: "hover:bg-emerald-50/75",
+    activeBg: "is-active border-emerald-200 bg-emerald-100/80 text-emerald-800 shadow-[0_10px_24px_rgba(16,185,129,0.10)]",
+    iconBg: "bg-emerald-50 group-hover:bg-emerald-100/80",
+    iconText: "text-emerald-600 group-hover:text-emerald-700",
+    activeIcon: "bg-emerald-200/80 text-emerald-800 ring-1 ring-emerald-200",
   },
   orchid: {
     baseText: "text-slate-500",
