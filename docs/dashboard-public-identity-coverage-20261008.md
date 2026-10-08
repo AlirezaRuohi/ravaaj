@@ -59,3 +59,12 @@ Commit series after initial PR: `8501358` → `46fb3b5` → `0607d4f` → `0faa6
 - Ticket creation, close and reply now distinguish request-level failure from success; closing the ticket no longer changes the list before confirmation. Thread GET failures still need an independently verified retry/error state.
 - Notification read/unread mutations now apply local changes only after the server confirms success; a failed mutation no longer rolls back an entire concurrent notification-list snapshot. GET polling/navigation behavior remains unchanged.
 - These changes are code-reviewed, with source contract assertions; authenticated end-to-end behavior remains unverified.
+
+## Continuation of previously partial sections — 2026-10-08
+
+- **Campaign owner content:** Roadmap, progress updates and FAQ mutations now wait for successful server responses before local remove/reorder. The editor preserves unsaved fields on a failed save. The three GET views expose their own failed-load states and Retry instead of an empty list.
+- **Wallet and receipts:** Server HTTP failure is no longer interpreted as an empty transaction list or zero balance; Retry performs a new request without a noisy background toast. Gateway redirect continues to be described as a pending payment, not a completed charge.
+- **Supported campaigns and activity:** Failed dashboard reads now surface a retryable error. Recent activity retains its previous counters after failed refresh instead of replacing them with fabricated zeroes.
+- **Account address:** API-confirmed save is required; address and postal code show inline, ARIA-associated validation errors and focus the invalid field. The existing single-address canonical data model is unchanged.
+- **Evidence:** Source contract tests were added to `lib/release/dashboard-public-identity-contract.test.mjs`. Once the final Vercel preview is READY, its gate confirms lint, typecheck, source/unit suite and Next build, but not an authenticated end-to-end browser run.
+- **Unverified:** Receipt/payment gateway outcomes with a real account, all administrator/community moderation mutations, full page-by-page accessibility and screenshot matrix, integration against isolated PostgreSQL, backup/restore rehearsal.
