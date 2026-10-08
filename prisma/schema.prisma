@@ -447,6 +447,7 @@ model UserPublicProfile {
   publicCity   String?
   websiteUrl   String?
   portfolioUrl String?
+  portfolioLinks Json?
   socialLinks           Json?
   followAccountIdentity Boolean                 @default(false)
   visibility            PublicProfileVisibility @default(private)
