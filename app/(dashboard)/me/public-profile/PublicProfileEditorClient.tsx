@@ -38,6 +38,7 @@ type Profile = {
 };
 type Payload = {
   ok: boolean;
+  userId: string;
   username: string | null;
   publicUrl: string | null;
   profile: Profile;
@@ -84,6 +85,8 @@ function readDraft(key: string): Profile | null {
     if (!raw) return null;
     const result = JSON.parse(raw) as { profile?: Profile };
     if (!result.profile || !Array.isArray(result.profile.socialLinks) || !Array.isArray(result.profile.portfolioLinks)) return null;
+    const updatedAt = (result as { updatedAt?: unknown }).updatedAt;
+    if (typeof updatedAt !== "number" || Date.now() - updatedAt > 24 * 60 * 60 * 1000) return null;
     return result.profile;
   } catch { return null; }
 }
@@ -114,7 +117,8 @@ export default function PublicProfileEditorClient({ embedded = false }: { embedd
   const [previewOpen, setPreviewOpen] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState("");
-  const [storageKey, setStorageKey] = useState("rawag-public-identity-draft:default");
+  const [storageKey, setStorageKey] = useState("");
+  const ownerIdRef = useRef<string | null>(null);
   const [accountHref, setAccountHref] = useState("/me?view=account&accountTab=profile");
   const tabRefs = useRef<Partial<Record<ProfileTab, HTMLButtonElement | null>>>({});
   const previewRef = useRef<HTMLDivElement>(null);
@@ -132,12 +136,16 @@ export default function PublicProfileEditorClient({ embedded = false }: { embedd
   const load = useCallback(async (key: string, preserveCurrent = false) => {
     const response = await fetch("/api/me/public-profile", { credentials: "include", cache: "no-store" });
     const data = await response.json().catch(() => ({})) as Partial<Payload> & ApiFailure;
-    if (!response.ok || !data.profile) throw new Error(errorText(data, "دریافت اطلاعات پروفایل انجام نشد."));
+    if (!response.ok || !data.profile || typeof data.userId !== "string") throw new Error(errorText(data, "دریافت اطلاعات پروفایل انجام نشد."));
     const incoming = normalizeProfile(data.profile);
+    const scopedKey = "rawag-public-identity-draft:" + data.userId + ":" + key;
+    const sameOwner = ownerIdRef.current === data.userId;
+    ownerIdRef.current = data.userId;
+    setStorageKey(scopedKey);
     setUsername(data.username ?? null);
     setPublicUrl(data.publicUrl ?? null);
     setSavedProfile(incoming);
-    setProfile((current) => preserveCurrent ? current : (readDraft(key) ?? incoming));
+    setProfile((current) => preserveCurrent && sameOwner ? current : (readDraft(scopedKey) ?? incoming));
     setSuggestions(data.accountSuggestions ?? EMPTY_SUGGESTIONS);
     setWebsiteVisible(Boolean(incoming.websiteUrl));
     setLoadError("");
@@ -145,9 +153,8 @@ export default function PublicProfileEditorClient({ embedded = false }: { embedd
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const key = "rawag-public-identity-draft:" + (params.get("workspace") || "default");
+    const key = params.get("workspace") || "default";
     const cancelInitial = scheduleEffectTask(() => {
-      setStorageKey(key);
       const requested = params.get("profileTab");
       if (isProfileTab(requested)) setTab(requested);
       const returnTo = window.location.pathname + window.location.search;
@@ -169,7 +176,7 @@ export default function PublicProfileEditorClient({ embedded = false }: { embedd
   }, [load]);
 
   useEffect(() => {
-    if (loading || loadError) return;
+    if (loading || loadError || !storageKey) return;
     try {
       if (dirty) window.sessionStorage.setItem(storageKey, JSON.stringify({ profile, updatedAt: Date.now() }));
       else window.sessionStorage.removeItem(storageKey);
@@ -177,7 +184,10 @@ export default function PublicProfileEditorClient({ embedded = false }: { embedd
   }, [profile, dirty, loading, loadError, storageKey]);
 
   useEffect(() => {
-    const refresh = () => { void load(storageKey, true).catch(() => {}); };
+    const refresh = () => {
+      const key = new URLSearchParams(window.location.search).get("workspace") || "default";
+      void load(key, true).catch(() => {});
+    };
     window.addEventListener("focus", refresh);
     return () => window.removeEventListener("focus", refresh);
   }, [load, storageKey]);
@@ -383,7 +393,7 @@ export default function PublicProfileEditorClient({ embedded = false }: { embedd
         </div>
       ) : null}
 
-      <div inert={gated} aria-hidden={gated} className={cn("space-y-5", gated && "pointer-events-none max-h-[50vh] select-none overflow-hidden blur-[2px] opacity-35")}>
+      <div inert={gated || saving} aria-hidden={gated} className={cn("space-y-5", gated && "pointer-events-none max-h-[50vh] select-none overflow-hidden blur-[2px] opacity-35", saving && "opacity-75")}>
         <nav role="tablist" aria-label="بخش‌های هویت عمومی" className="grid grid-cols-1 gap-2 rounded-[24px] border border-violet-100 bg-white p-2 sm:grid-cols-3">
           {TAB_INFO.map((item) => (
             <button
