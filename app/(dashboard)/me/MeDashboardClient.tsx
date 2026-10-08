@@ -5043,6 +5043,8 @@ function EntityDiscussionManager({ basePath, entityLabel }: { basePath: string; 
   const { user } = useCurrentUser();
   const [discussions, setDiscussions] = useState<ManageDiscussion[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [reloadVersion, setReloadVersion] = useState(0);
   const [replyOpen, setReplyOpen] = useState<string | null>(null);
   const [replyText, setReplyText] = useState("");
   const [sending, setSending] = useState(false);
@@ -5051,58 +5053,56 @@ function EntityDiscussionManager({ basePath, entityLabel }: { basePath: string; 
 
   useEffect(() => {
     let active = true;
-    fetch(`${basePath}/discussions`, { credentials: "include" })
-      .then((r) => r.json())
-      .then((d) => { if (active) setDiscussions(d.discussions ?? []); })
-      .catch(() => {})
+    fetchDashboardJson<{ discussions?: ManageDiscussion[] }>(`${basePath}/discussions`, {}, { dedupe: false, requireOk: true })
+      .then((data) => {
+        if (active) { setDiscussions(Array.isArray(data.discussions) ? data.discussions : []); setLoadError(""); }
+      })
+      .catch((error) => {
+        if (active) setLoadError(error instanceof Error ? error.message : "دریافت گفت‌وگوها انجام نشد.");
+      })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [basePath]);
+  }, [basePath, reloadVersion]);
 
   async function sendReply(id: string) {
     const text = replyText.trim();
-    if (!text) return;
+    if (!text || sending) return;
     setSending(true);
     try {
-      const res = await fetch(`${basePath}/discussions/${id}/replies`, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
+      await fetchDashboardJson(`${basePath}/discussions/${id}/replies`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text, user: user?.name ?? "سازنده", role: "سازنده" }),
-      });
-      if (res.ok) {
-        setDiscussions((ds) => ds.map((d) => (d.id === id ? { ...d, replies: [...d.replies, { user: user?.name ?? "سازنده", role: "سازنده", text, time: "همین الان" }] } : d)));
-        showDashboardToast({ type: "success", title: "پاسخ ارسال شد" });
-        setReplyText("");
-        setReplyOpen(null);
-      } else {
-        showDashboardToast({ type: "error", title: "ارسال پاسخ ناموفق بود" });
-      }
-    } catch { showDashboardToast({ type: "error", title: "ارسال پاسخ ناموفق بود", description: "اتصال را بررسی کن و دوباره تلاش کن." }); } finally {
-      setSending(false);
-    }
+      }, { requireOk: true });
+      setDiscussions((rows) => rows.map((row) => row.id === id
+        ? { ...row, replies: [...row.replies, { user: user?.name ?? "سازنده", role: "سازنده", text, time: "همین الان" }] }
+        : row));
+      setReplyText("");
+      setReplyOpen(null);
+      showDashboardToast({ type: "success", title: "پاسخ ارسال شد" });
+    } catch (error) {
+      showDashboardToast({ type: "error", title: "ارسال پاسخ ناموفق بود", description: error instanceof Error ? error.message : "دوباره تلاش کن." });
+    } finally { setSending(false); }
   }
 
   async function del(id: string) {
+    if (deleting) return;
     setDeleting(id);
     try {
-      const res = await fetch(`${basePath}/discussions/${id}`, { method: "DELETE", credentials: "include" });
-      if (res.ok) {
-        setDiscussions((ds) => ds.filter((d) => d.id !== id));
-        showDashboardToast({ type: "success", title: "گفت‌وگو حذف شد" });
-      } else {
-        showDashboardToast({ type: "error", title: "حذف گفت‌وگو ناموفق بود" });
-      }
-    } catch { showDashboardToast({ type: "error", title: "حذف گفت‌وگو ناموفق بود", description: "اتصال را بررسی کن و دوباره تلاش کن." }); } finally {
-      setDeleting(null);
+      await fetchDashboardJson(`${basePath}/discussions/${id}`, { method: "DELETE" }, { requireOk: true });
+      setDiscussions((rows) => rows.filter((row) => row.id !== id));
       setConfirmDel(null);
-    }
+      showDashboardToast({ type: "success", title: "گفت‌وگو حذف شد" });
+    } catch (error) {
+      showDashboardToast({ type: "error", title: "حذف گفت‌وگو ناموفق بود", description: error instanceof Error ? error.message : "دوباره تلاش کن." });
+    } finally { setDeleting(null); }
   }
 
   return (
     <SectionShell title="گفت‌وگوها و پرسش‌ها" subtitle={`پرسش‌های کاربران دربارهٔ این ${entityLabel}؛ می‌توانی پاسخ بدهی یا حذفشان کنی.`} action="" icon={MessageCircle}>
       {loading ? (
         <p className="py-6 text-center text-sm font-bold text-slate-400">در حال بارگذاری گفت‌وگوها…</p>
+      ) : loadError ? (
+        <div role="alert" className="rounded-2xl border border-rose-100 bg-rose-50 p-5 text-center"><p className="text-xs font-black text-rose-700">{loadError}</p><button type="button" onClick={() => { setLoading(true); setLoadError(""); setReloadVersion((v) => v + 1); }} className="mt-3 min-h-11 rounded-xl bg-white px-4 text-xs font-black text-rose-700">تلاش دوباره</button></div>
       ) : discussions.length === 0 ? (
         <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm font-bold text-slate-400">هنوز پرسشی دربارهٔ این {entityLabel} ثبت نشده است.</p>
       ) : (
