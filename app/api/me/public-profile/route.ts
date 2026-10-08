@@ -82,6 +82,7 @@ async function ownerSnapshot(userId: string) {
   return prisma.user.findUnique({
     where: { id: userId },
     select: {
+      id: true,
       username: true,
       name: true,
       avatar: true,
@@ -117,6 +118,7 @@ export async function GET() {
   return privateJson({
     ok: true,
     loggedIn: true,
+    userId: user.id,
     username: user.username,
     publicUrl: user.username && profile.visibility !== PublicProfileVisibility.private ? `/people/${encodeURIComponent(user.username)}` : null,
     profile,
