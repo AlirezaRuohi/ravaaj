@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
+import { showDashboardToast } from "@/components/dashboard/DashboardToast";
 
 type Scope = "user" | "admin";
 type Device = {
@@ -120,6 +121,14 @@ export function PushDeviceManager({ scope }: { scope: Scope }) {
   const [standalone, setStandalone] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ tone: "ok" | "error" | "info"; text: string } | null>(null);
+  function actionFeedback(tone: "ok" | "error" | "info", message: string) {
+    setFeedback({ tone, text: message });
+    showDashboardToast({
+      type: tone === "ok" ? "success" : tone === "error" ? "error" : "info",
+      title: tone === "ok" ? "عملیات دستگاه انجام شد" : tone === "error" ? "عملیات دستگاه انجام نشد" : "راهنمای اعلان دستگاه",
+      description: message,
+    });
+  }
   const [clientInstallationId, setClientInstallationId] = useState("");
 
   const load = useCallback(async (id: string, options?: { refreshing?: boolean; initial?: boolean }) => {
@@ -214,14 +223,11 @@ export function PushDeviceManager({ scope }: { scope: Scope }) {
       });
       const body = await response.json().catch(() => ({})) as { error?: string; message?: string };
       if (!response.ok) throw new Error(body.error || body.message || "فعال‌سازی اعلان دستگاه انجام نشد.");
-      setFeedback({ tone: "ok", text: body.message || "اعلان این دستگاه فعال شد." });
+      actionFeedback("ok", body.message || "اعلان این دستگاه فعال شد.");
       window.dispatchEvent(new CustomEvent("ravaj:notification-settings-refresh"));
       await load(clientInstallationId);
     } catch (error) {
-      setFeedback({
-        tone: "error",
-        text: error instanceof Error ? error.message : "فعال‌سازی اعلان دستگاه انجام نشد.",
-      });
+      actionFeedback("error", error instanceof Error ? error.message : "فعال‌سازی اعلان دستگاه انجام نشد.");
     } finally {
       setBusy(null);
     }
@@ -243,14 +249,11 @@ export function PushDeviceManager({ scope }: { scope: Scope }) {
       });
       const body = await response.json().catch(() => ({})) as { error?: string; message?: string };
       if (!response.ok) throw new Error(body.error || body.message || "قطع اعلان این دستگاه انجام نشد.");
-      setFeedback({ tone: "ok", text: "اعلان این دستگاه قطع شد." });
+      actionFeedback("ok", "اعلان این دستگاه قطع شد.");
       window.dispatchEvent(new CustomEvent("ravaj:notification-settings-refresh"));
       await load(clientInstallationId);
     } catch (error) {
-      setFeedback({
-        tone: "error",
-        text: error instanceof Error ? error.message : "قطع اعلان این دستگاه انجام نشد.",
-      });
+      actionFeedback("error", error instanceof Error ? error.message : "قطع اعلان این دستگاه انجام نشد.");
     } finally {
       setBusy(null);
     }
@@ -268,12 +271,9 @@ export function PushDeviceManager({ scope }: { scope: Scope }) {
       });
       const body = await response.json().catch(() => ({})) as { error?: string; message?: string };
       if (!response.ok) throw new Error(body.error || body.message || "ارسال آزمایشی انجام نشد.");
-      setFeedback({ tone: "ok", text: body.message || "اعلان آزمایشی ارسال شد." });
+      actionFeedback("ok", body.message || "اعلان آزمایشی ارسال شد.");
     } catch (error) {
-      setFeedback({
-        tone: "error",
-        text: error instanceof Error ? error.message : "ارسال آزمایشی انجام نشد.",
-      });
+      actionFeedback("error", error instanceof Error ? error.message : "ارسال آزمایشی انجام نشد.");
       await load(clientInstallationId);
     } finally {
       setBusy(null);
