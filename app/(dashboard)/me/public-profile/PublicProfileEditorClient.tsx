@@ -130,8 +130,11 @@ export default function PublicProfileEditorClient({ embedded = false }: { embedd
     : profile.displayName.trim() || "سازنده رواج";
   const effectiveAvatar = profile.followAccountIdentity ? suggestions.avatarRef : profile.avatarRef;
   const socialMap = useMemo(() => new Map(profile.socialLinks.map((item) => [item.kind, item.url])), [profile.socialLinks]);
-  const status = savedProfile.visibility === "public" ? "عمومی"
-    : savedProfile.visibility === "unlisted" ? "فقط با لینک" : "خصوصی";
+  const publicationTitle = savedProfile.visibility === "public" ? "پروفایل تو عمومی است"
+    : savedProfile.visibility === "unlisted" ? "پروفایل تو فقط با لینک قابل مشاهده است" : "پروفایل تو هنوز منتشر نشده است";
+  const publicationDescription = savedProfile.visibility === "public" ? "دیگران می‌توانند صفحه عمومی تو را ببینند."
+    : savedProfile.visibility === "unlisted" ? "هر کسی که لینک مستقیم را داشته باشد می‌تواند این صفحه را ببیند؛ صفحه برای نمایش در نتایج جستجو تنظیم نشده است."
+    : "این صفحه برای دیگران قابل مشاهده نیست.";
 
   const load = useCallback(async (key: string, preserveCurrent = false) => {
     const response = await fetch("/api/me/public-profile", { credentials: "include", cache: "no-store" });
@@ -366,15 +369,23 @@ export default function PublicProfileEditorClient({ embedded = false }: { embedd
         />
       )}
 
-      <div className="flex flex-wrap items-center gap-2 text-xs font-black">
-        <span className="rounded-full border border-violet-100 bg-violet-50 px-3 py-1.5 text-violet-700">وضعیت ذخیره‌شده: {status}</span>
-        {dirty ? <span className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1.5 text-amber-800">تغییرات ذخیره‌نشده</span> : <span className="rounded-full bg-emerald-50 px-3 py-1.5 text-emerald-700">همه تغییرات ذخیره شده‌اند</span>}
-        {!gated ? (
-          <button type="button" onClick={() => { setPreviewOpen(true); window.requestAnimationFrame(() => previewRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })); }} className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-violet-200 bg-white px-3 text-[11px] font-black text-violet-700 xl:hidden">
+      {!gated ? (
+        <section aria-label="وضعیت نمایش پروفایل" className="flex flex-col gap-3 rounded-[22px] border border-violet-100 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 items-start gap-3">
+            <span aria-hidden="true" className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-700">
+              {savedProfile.visibility === "private" ? <EyeOff className="h-5 w-5" /> : savedProfile.visibility === "unlisted" ? <Link2 className="h-5 w-5" /> : <Globe2 className="h-5 w-5" />}
+            </span>
+            <div className="min-w-0">
+              <p className="text-sm font-black text-slate-900">{publicationTitle}</p>
+              <p className="mt-1 text-xs font-semibold leading-6 text-slate-500">{publicationDescription}</p>
+              {dirty ? <p role="status" className="mt-2 text-xs font-bold text-amber-700">تغییرات جدید هنوز ذخیره نشده‌اند.</p> : null}
+            </div>
+          </div>
+          <button type="button" onClick={() => { setPreviewOpen(true); window.requestAnimationFrame(() => previewRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })); }} className="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl border border-violet-200 bg-white px-3 text-[11px] font-black text-violet-700 xl:hidden">
             <Eye className="h-4 w-4" />مشاهده پیش‌نمایش
           </button>
-        ) : null}
-      </div>
+        </section>
+      ) : null}
 
       {!usernameReady && allowPrivateDraft ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-[22px] border border-amber-200 bg-amber-50 p-4 text-xs font-bold leading-6 text-amber-900">
