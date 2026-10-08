@@ -283,6 +283,7 @@ export async function PATCH(request: Request) {
       publicCity: true,
       websiteUrl: true,
       portfolioUrl: true,
+      portfolioLinks: true,
       socialLinks: true,
       followAccountIdentity: true,
       visibility: true,
