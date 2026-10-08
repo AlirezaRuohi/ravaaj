@@ -10,6 +10,10 @@ function cn(...classes: Array<string | false | null | undefined>) {
 
 const DASHBOARD_TOAST_EVENT = "ravaj:dashboard-toast";
 
+function toastNow() {
+  return performance.now();
+}
+
 type DashboardToastType = "success" | "error" | "info" | "warning" | "delete" | "edit" | "create";
 
 export type DashboardToastInput = {
@@ -126,7 +130,7 @@ export function DashboardToastHost() {
     if (alreadyPaused) return;
     const timer = timersRef.current.get(id);
     if (!timer) return;
-    timer.remaining = Math.max(0, timer.remaining - (Date.now() - timer.startedAt));
+    timer.remaining = Math.max(0, timer.remaining - (toastNow() - timer.startedAt));
     window.clearTimeout(timer.timeout);
     timersRef.current.set(id, timer);
   };
@@ -143,7 +147,7 @@ export function DashboardToastHost() {
       dismiss(id);
       return;
     }
-    timer.startedAt = Date.now();
+    timer.startedAt = toastNow();
     timer.timeout = window.setTimeout(() => dismiss(id), timer.remaining);
     timersRef.current.set(id, timer);
   };
@@ -185,7 +189,7 @@ export function DashboardToastHost() {
     for (const toast of toasts) {
       if (toast.duration <= 0 || timersRef.current.has(toast.id)) continue;
       const timeout = window.setTimeout(() => dismiss(toast.id), toast.duration);
-      timersRef.current.set(toast.id, { timeout, remaining: toast.duration, startedAt: Date.now() });
+      timersRef.current.set(toast.id, { timeout, remaining: toast.duration, startedAt: toastNow() });
       if (pausedRef.current.has(toast.id)) window.clearTimeout(timeout);
     }
   }, [toasts]);
