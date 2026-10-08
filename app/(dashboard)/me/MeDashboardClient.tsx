@@ -8971,31 +8971,34 @@ type SidebarActionTone = "violet" | "lavender" | "orchid";
 
 const sidebarActionTones: Record<
   SidebarActionTone,
-  { baseText: string; hoverText: string; hoverBg: string; activeBg: string; iconBg: string; iconText: string }
+  { baseText: string; hoverText: string; hoverBg: string; activeBg: string; iconBg: string; iconText: string; activeIcon: string }
 > = {
   violet: {
     baseText: "text-slate-500",
     hoverText: "hover:text-violet-700",
     hoverBg: "hover:bg-violet-50/75",
     activeBg: "is-active border-violet-200 bg-violet-100/80 text-violet-800 shadow-[0_10px_24px_rgba(124,58,237,0.08)]",
-    iconBg: "bg-slate-100 group-hover:bg-violet-100/75 group-[.is-active]:bg-violet-100/75",
-    iconText: "text-slate-600 group-hover:text-violet-600 group-[.is-active]:text-violet-600",
+    iconBg: "bg-violet-50 group-hover:bg-violet-100/75",
+    iconText: "text-violet-600 group-hover:text-violet-700",
+    activeIcon: "bg-violet-200/80 text-violet-800 ring-1 ring-violet-200",
   },
   lavender: {
     baseText: "text-slate-500",
-    hoverText: "hover:text-violet-700",
-    hoverBg: "hover:bg-violet-50/75",
-    activeBg: "is-active border-violet-200 bg-violet-100/80 text-violet-800 shadow-[0_10px_24px_rgba(124,58,237,0.08)]",
-    iconBg: "bg-slate-100 group-hover:bg-violet-100/75 group-[.is-active]:bg-violet-100/75",
-    iconText: "text-slate-600 group-hover:text-violet-600 group-[.is-active]:text-violet-600",
+    hoverText: "hover:text-indigo-700",
+    hoverBg: "hover:bg-indigo-50/75",
+    activeBg: "is-active border-indigo-200 bg-indigo-100/80 text-indigo-800 shadow-[0_10px_24px_rgba(79,70,229,0.10)]",
+    iconBg: "bg-indigo-50 group-hover:bg-indigo-100/80",
+    iconText: "text-indigo-600 group-hover:text-indigo-700",
+    activeIcon: "bg-indigo-200/80 text-indigo-800 ring-1 ring-indigo-200",
   },
   orchid: {
     baseText: "text-slate-500",
-    hoverText: "hover:text-violet-700",
-    hoverBg: "hover:bg-violet-50/75",
-    activeBg: "is-active border-violet-200 bg-violet-100/80 text-violet-800 shadow-[0_10px_24px_rgba(124,58,237,0.08)]",
-    iconBg: "bg-slate-100 group-hover:bg-violet-100/75 group-[.is-active]:bg-violet-100/75",
-    iconText: "text-slate-600 group-hover:text-violet-600 group-[.is-active]:text-violet-600",
+    hoverText: "hover:text-fuchsia-700",
+    hoverBg: "hover:bg-fuchsia-50/75",
+    activeBg: "is-active border-fuchsia-200 bg-fuchsia-100/80 text-fuchsia-800 shadow-[0_10px_24px_rgba(192,38,211,0.10)]",
+    iconBg: "bg-fuchsia-50 group-hover:bg-fuchsia-100/80",
+    iconText: "text-fuchsia-600 group-hover:text-fuchsia-700",
+    activeIcon: "bg-fuchsia-200/80 text-fuchsia-800 ring-1 ring-fuchsia-200",
   },
 };
 
@@ -9044,7 +9047,7 @@ function SidebarActionTile({
           "relative z-10 grid h-[37px] w-[37px] place-items-center rounded-[15px] transition-all duration-300 ease-out group-hover:-translate-y-0.5 group-hover:scale-[1.07]",
           danger
             ? "bg-rose-50 text-rose-500 group-hover:bg-rose-100/80"
-            : cn(current.iconBg, current.iconText),
+            : selected ? current.activeIcon : cn(current.iconBg, current.iconText),
         )}
       >
         <Icon className="h-5 w-5" strokeWidth={2.35} />
