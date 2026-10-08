@@ -3,6 +3,7 @@
 import { Loader2, UsersRound } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
+import { showDashboardToast } from "@/components/dashboard/DashboardToast";
 
 type Membership = {
   id: string;
@@ -46,11 +47,17 @@ export default function MyTeamMembershipsPanel() {
       const data = await response.json().catch(() => ({})) as { message?: string };
       if (!response.ok) throw new Error(data.message || "ثبت تغییر ناموفق بود.");
       await load();
-    } catch (error) { setMessage(error instanceof Error ? error.message : "خطا"); }
+      showDashboardToast({ type: "success", title: visible ? "نمایش عضویت فعال شد" : "نمایش عضویت متوقف شد" });
+    } catch (error) {
+      const text = error instanceof Error ? error.message : "تغییر نمایش عضویت انجام نشد.";
+      setMessage(text);
+      showDashboardToast({ type: "error", title: "تنظیم نمایش ذخیره نشد", description: text });
+    }
     finally { setSavingId(null); }
   }
 
   if (loading) return <section className="rounded-[24px] border border-violet-100 bg-white p-5"><div className="flex items-center gap-2 text-xs font-black text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> در حال دریافت همکاری‌ها...</div></section>;
+  if (message && !items.length) return <section className="rounded-[24px] border border-rose-100 bg-white p-5"><p className="text-xs font-bold text-rose-700">{message}</p><button type="button" onClick={() => void load().then(() => setMessage("")).catch((error) => setMessage(error instanceof Error ? error.message : "دوباره تلاش کن."))} className="mt-3 min-h-11 cursor-pointer rounded-xl bg-rose-50 px-4 text-xs font-black text-rose-700">تلاش دوباره</button></section>;
   if (!items.length) return null;
 
   return <section className="rounded-[24px] border border-violet-100 bg-white p-5 shadow-sm">
