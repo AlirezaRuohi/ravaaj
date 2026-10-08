@@ -360,7 +360,7 @@ function useMyInteractions() {
   return { data, loading, loadError, reload, removeInteraction, removeReminder };
 }
 
-function ConfirmDeleteModal({ message, title = "حذف از داشبورد", confirmLabel = "حذف", onConfirm, onCancel }: { message: string; title?: string; confirmLabel?: string; onConfirm: () => void; onCancel: () => void }) {
+function ConfirmDeleteModal({ message, title = "حذف از داشبورد", confirmLabel = "حذف", onConfirm, onCancel, busy = false }: { message: string; title?: string; confirmLabel?: string; onConfirm: () => void; onCancel: () => void; busy?: boolean }) {
   return (
     <ModalPortal onClose={onCancel}>
       <div className="dashboard-panel-enter w-full max-w-sm overflow-hidden rounded-[1.8rem] border border-rose-100 bg-white text-right shadow-[0_30px_90px_rgba(76,29,149,0.18)]" onClick={(e) => e.stopPropagation()}>
@@ -377,10 +377,10 @@ function ConfirmDeleteModal({ message, title = "حذف از داشبورد", con
         <div className="p-5 pt-4">
           <p className="text-sm font-bold leading-7 text-slate-500">{message}</p>
           <div className="mt-5 flex gap-2">
-            <button type="button" onClick={onConfirm} className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-2xl bg-rose-600 px-4 text-sm font-black text-white shadow-lg shadow-rose-100 transition hover:-translate-y-0.5 hover:bg-rose-700">
+            <button type="button" onClick={onConfirm} disabled={busy} className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-2xl bg-rose-600 px-4 text-sm font-black text-white shadow-lg shadow-rose-100 transition hover:-translate-y-0.5 hover:bg-rose-700">
               <Trash2 className="h-4 w-4" /> {confirmLabel}
             </button>
-            <button type="button" onClick={onCancel} className="inline-flex h-11 items-center justify-center rounded-2xl bg-slate-100 px-5 text-sm font-black text-slate-600 transition hover:bg-slate-200">انصراف</button>
+            <button type="button" onClick={onCancel} disabled={busy} className="inline-flex h-11 items-center justify-center rounded-2xl bg-slate-100 px-5 text-sm font-black text-slate-600 transition hover:bg-slate-200">انصراف</button>
           </div>
         </div>
       </div>
@@ -425,7 +425,7 @@ function InteractionGrid({ items, empty, onDelete, view, loading = false }: { it
         {pageItems.map((item) => {
           const k = keyOf(item);
           return (
-            <div key={k} className={cn("group relative transition-all duration-200 ease-out", view === "grid" && "h-full", removing === k && "scale-95 opacity-0")}>
+            <div key={k} className={cn("group relative transition-all duration-200 ease-out", view === "grid" && "h-full", removing === k && "opacity-75")}>
               <Link
                 href={`${DETAIL_PREFIX[item.entityType]}${encodeURIComponent(item.slug)}`}
                 className={cn("rounded-2xl border border-slate-100 bg-white p-4 text-right shadow-sm transition hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-md", view === "grid" ? "flex h-full flex-col" : "grid min-w-0 gap-3 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center")}
@@ -463,7 +463,7 @@ function InteractionGrid({ items, empty, onDelete, view, loading = false }: { it
       </div>
       <Paginator page={page} pageCount={pageCount} onChange={setPage} total={total} perPage={perPage} />
       {confirm ? (
-        <ConfirmDeleteModal message={`«${confirm.title}» از این بخش داشبورد حذف شود؟`} onConfirm={() => { void doDelete(); }} onCancel={() => setConfirm(null)} />
+        <ConfirmDeleteModal message={`«${confirm.title}» از این بخش داشبورد حذف شود؟`} onConfirm={() => { void doDelete(); }} onCancel={() => setConfirm(null)} busy={Boolean(removing)} />
       ) : null}
     </>
   );
