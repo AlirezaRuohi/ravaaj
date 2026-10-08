@@ -106,7 +106,7 @@ export function showDashboardToast(input: DashboardToastInput) {
 export function DashboardToastHost() {
   const mounted = useHasMounted();
   const [toasts, setToasts] = useState<DashboardToastItem[]>([]);
-  const timersRef = useRef(new Map<string, { timeout: number; remaining: number; startedAt: number }>());
+  const timersRef = useRef(new Map<string, { timeout: number; remaining: number }>());
   const pausedRef = useRef(new Map<string, Set<"hover" | "focus">>());
 
   const dismiss = (id: string) => {
@@ -127,7 +127,6 @@ export function DashboardToastHost() {
     const timer = timersRef.current.get(id);
     if (!timer) return;
     window.clearTimeout(timer.timeout);
-    timer.remaining = Math.max(0, timer.remaining - (Date.now() - timer.startedAt));
     timersRef.current.set(id, timer);
   };
 
@@ -143,7 +142,6 @@ export function DashboardToastHost() {
       dismiss(id);
       return;
     }
-    timer.startedAt = Date.now();
     timer.timeout = window.setTimeout(() => dismiss(id), timer.remaining);
     timersRef.current.set(id, timer);
   };
@@ -184,9 +182,8 @@ export function DashboardToastHost() {
     }
     for (const toast of toasts) {
       if (toast.duration <= 0 || timersRef.current.has(toast.id)) continue;
-      const startedAt = Date.now();
       const timeout = window.setTimeout(() => dismiss(toast.id), toast.duration);
-      timersRef.current.set(toast.id, { timeout, remaining: toast.duration, startedAt });
+      timersRef.current.set(toast.id, { timeout, remaining: toast.duration });
       if (pausedRef.current.has(toast.id)) window.clearTimeout(timeout);
     }
   }, [toasts]);
