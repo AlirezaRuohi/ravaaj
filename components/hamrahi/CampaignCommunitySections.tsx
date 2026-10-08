@@ -469,6 +469,9 @@ export function CampaignDiscussions({ slug, isOwner = false, initialClosed = fal
   const [busy, setBusy] = useState(false);
   const [highlightId, setHighlightId] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [discussionBusyId, setDiscussionBusyId] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState("");
+  const [reloadVersion, setReloadVersion] = useState(0);
   const [closed, setClosed] = useState(initialClosed);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -522,7 +525,7 @@ export function CampaignDiscussions({ slug, isOwner = false, initialClosed = fal
         setLoading(false);
       } catch (cause) {
         if (!active) return;
-        setError(cause instanceof Error ? cause.message : "دریافت گفت‌وگوها انجام نشد.");
+        setLoadError(cause instanceof Error ? cause.message : "دریافت گفت‌وگوها انجام نشد.");
         setLoading(false);
       }
     };
@@ -533,7 +536,7 @@ export function CampaignDiscussions({ slug, isOwner = false, initialClosed = fal
       cancelHighlightUpdate();
       cancelInitialLoad();
     };
-  }, [slug]);
+  }, [slug, reloadVersion]);
 
   const hasHighlightedDiscussion = Boolean(
     highlightId && items.some((discussion) => discussion.id === highlightId),
@@ -636,56 +639,113 @@ export function CampaignDiscussions({ slug, isOwner = false, initialClosed = fal
   };
 
   const toggleLike = async (discussion: CampaignDiscussionItem) => {
-    const willLike = !discussion.likedByMe;
-    setItems((current) => current.map((item) => item.id === discussion.id ? { ...item, likedByMe: willLike, likes: Math.max(0, item.likes + (willLike ? 1 : -1)) } : item));
-    const response = await fetch(`/api/hamrahi/${encodeURIComponent(slug)}/discussions/${encodeURIComponent(discussion.id)}/like`, { method: "POST", credentials: "include" }).catch(() => null);
-    if (response?.status === 401) { window.location.href = `/auth2?next=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}`; return; }
-    if (response?.ok) {
-      const payload = await response.json();
-      setItems((current) => current.map((item) => item.id === discussion.id ? { ...item, likes: payload.likes, likedByMe: payload.liked } : item));
-    } else setItems((current) => current.map((item) => item.id === discussion.id ? discussion : item));
+    if (discussionBusyId) return;
+    setDiscussionBusyId(discussion.id);
+    try {
+      const response = await fetch(`/api/hamrahi/${encodeURIComponent(slug)}/discussions/${encodeURIComponent(discussion.id)}/like`, { method: "POST", credentials: "include" });
+      if (response.status === 401) { window.location.href = `/auth2?next=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}`; return; }
+      const payload = await response.json().catch(() => ({})) as { ok?: boolean; likes?: number; liked?: boolean; error?: string; message?: string };
+      if (!response.ok || payload.ok === false || typeof payload.likes !== "number" || typeof payload.liked !== "boolean") {
+        throw new Error(payload.message || payload.error || "ثبت پسندیدن ناموفق بود.");
+      }
+      setItems((current) => current.map((item) => item.id === discussion.id
+        ? { ...item, likes: payload.likes!, likedByMe: payload.liked! } : item));
+    } catch (cause) {
+      const reason = cause instanceof Error ? cause.message : "ثبت پسندیدن ناموفق بود.";
+      setError(reason);
+      showDashboardToast({ type: "error", title: "ثبت پسندیدن ناموفق بود", description: reason });
+    } finally { setDiscussionBusyId(null); }
   };
 
   const saveEdit = async (discussion: CampaignDiscussionItem) => {
     const question = editText.trim();
-    setEditingId(null);
-    if (!question || question === discussion.question) return;
-    setItems((current) => current.map((item) => item.id === discussion.id ? { ...item, question } : item));
-    const response = await fetch(`/api/hamrahi/${encodeURIComponent(slug)}/discussions/${encodeURIComponent(discussion.id)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify({ question }) }).catch(() => null);
-    if (!response?.ok) { setItems((current) => current.map((item) => item.id === discussion.id ? discussion : item)); setError("ویرایش ذخیره نشد و متن قبلی برگردانده شد."); }
+    if (!question || discussionBusyId) return;
+    if (question === discussion.question) { setEditingId(null); return; }
+    setDiscussionBusyId(discussion.id);
+    setError("");
+    try {
+      const response = await fetch(`/api/hamrahi/${encodeURIComponent(slug)}/discussions/${encodeURIComponent(discussion.id)}`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" }, credentials: "include",
+        body: JSON.stringify({ question }),
+      });
+      const payload = await response.json().catch(() => ({})) as { ok?: boolean; message?: string; error?: string };
+      if (!response.ok || payload.ok === false) throw new Error(payload.message || payload.error || "ویرایش گفت‌وگو ذخیره نشد.");
+      setItems((current) => current.map((item) => item.id === discussion.id ? { ...item, question } : item));
+      setEditingId(null);
+      showDashboardToast({ type: "success", title: "گفت‌وگو ویرایش شد" });
+    } catch (cause) {
+      const reason = cause instanceof Error ? cause.message : "ویرایش گفت‌وگو ذخیره نشد.";
+      setError(reason);
+      showDashboardToast({ type: "error", title: "ویرایش گفت‌وگو ناموفق بود", description: reason });
+    } finally { setDiscussionBusyId(null); }
   };
 
   const remove = async (discussion: CampaignDiscussionItem) => {
-    if (!window.confirm("این گفت‌وگو حذف شود؟")) return;
-    const previous = items;
-    setItems((current) => current.filter((item) => item.id !== discussion.id));
-    const response = await fetch(`/api/hamrahi/${encodeURIComponent(slug)}/discussions/${encodeURIComponent(discussion.id)}`, { method: "DELETE", credentials: "include" }).catch(() => null);
-    if (!response?.ok) { setItems(previous); setError("حذف انجام نشد و گفت‌وگو برگردانده شد."); }
+    if (discussionBusyId || !window.confirm("این گفت‌وگو حذف شود؟")) return;
+    setDiscussionBusyId(discussion.id);
+    setError("");
+    try {
+      const response = await fetch(`/api/hamrahi/${encodeURIComponent(slug)}/discussions/${encodeURIComponent(discussion.id)}`, { method: "DELETE", credentials: "include" });
+      const payload = await response.json().catch(() => ({})) as { ok?: boolean; message?: string; error?: string };
+      if (!response.ok || payload.ok === false) throw new Error(payload.message || payload.error || "حذف گفت‌وگو ناموفق بود.");
+      setItems((current) => current.filter((item) => item.id !== discussion.id));
+      showDashboardToast({ type: "success", title: "گفت‌وگو حذف شد" });
+    } catch (cause) {
+      const reason = cause instanceof Error ? cause.message : "حذف گفت‌وگو ناموفق بود.";
+      setError(reason);
+      showDashboardToast({ type: "error", title: "حذف گفت‌وگو ناموفق بود", description: reason });
+    } finally { setDiscussionBusyId(null); }
   };
 
   const report = async (discussion: CampaignDiscussionItem) => {
-    const response = await fetch(`/api/hamrahi/${encodeURIComponent(slug)}/discussions/${encodeURIComponent(discussion.id)}/report`, { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify({ reason: "محتوای نامناسب" }) });
-    const payload = await response.json().catch(() => ({}));
-    setError(response.ok ? "گزارش برای بررسی ادمین ثبت شد." : payload.error || "ثبت گزارش ناموفق بود.");
+    if (discussionBusyId) return;
+    setDiscussionBusyId(discussion.id);
+    try {
+      const response = await fetch(`/api/hamrahi/${encodeURIComponent(slug)}/discussions/${encodeURIComponent(discussion.id)}/report`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include",
+        body: JSON.stringify({ reason: "محتوای نامناسب" }),
+      });
+      const payload = await response.json().catch(() => ({})) as { ok?: boolean; message?: string; error?: string };
+      if (!response.ok || payload.ok === false) throw new Error(payload.message || payload.error || "ثبت گزارش ناموفق بود.");
+      showDashboardToast({ type: "success", title: "گزارش برای بررسی ارسال شد" });
+    } catch (cause) {
+      const reason = cause instanceof Error ? cause.message : "ثبت گزارش ناموفق بود.";
+      setError(reason);
+      showDashboardToast({ type: "error", title: "ثبت گزارش ناموفق بود", description: reason });
+    } finally { setDiscussionBusyId(null); }
   };
 
   const toggleClosed = async () => {
+    if (discussionBusyId) return;
+    setDiscussionBusyId("settings");
     const next = !closed;
-    const response = await fetch(`/api/campaigns/${encodeURIComponent(slug)}/discussion-settings`, { method: "PATCH", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify({ closed: next }) });
-    if (response.ok) setClosed(next); else setError("تغییر وضعیت گفت‌وگوها ذخیره نشد.");
+    try {
+      const response = await fetch(`/api/campaigns/${encodeURIComponent(slug)}/discussion-settings`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" }, credentials: "include",
+        body: JSON.stringify({ closed: next }),
+      });
+      const payload = await response.json().catch(() => ({})) as { ok?: boolean; message?: string; error?: string };
+      if (!response.ok || payload.ok === false) throw new Error(payload.message || payload.error || "تغییر وضعیت گفت‌وگوها ذخیره نشد.");
+      setClosed(next);
+      showDashboardToast({ type: "success", title: next ? "گفت‌وگوهای جدید بسته شدند" : "گفت‌وگوهای جدید باز شدند" });
+    } catch (cause) {
+      const reason = cause instanceof Error ? cause.message : "تغییر وضعیت گفت‌وگوها ذخیره نشد.";
+      setError(reason);
+      showDashboardToast({ type: "error", title: "تغییر وضعیت ناموفق بود", description: reason });
+    } finally { setDiscussionBusyId(null); }
   };
 
   return (
     <div className="space-y-4 scroll-mt-28" dir="rtl">
       <div className="rounded-2xl border border-violet-100 bg-white p-4">
         <div className="mb-3 flex items-center gap-2 text-sm font-black text-slate-900"><MessageCircle className="h-5 w-5 text-violet-600" /> گفت‌وگو درباره این همراهی</div>
-        {isOwner ? <button type="button" onClick={toggleClosed} className="mb-3 rounded-xl border border-violet-100 bg-violet-50 px-3 py-2 text-xs font-black text-violet-700">{closed ? "بازکردن گفت‌وگوها" : "بستن گفت‌وگوهای جدید"}</button> : null}
+        {isOwner ? <button type="button" disabled={discussionBusyId !== null} onClick={toggleClosed} className="mb-3 rounded-xl border border-violet-100 bg-violet-50 px-3 py-2 text-xs font-black text-violet-700">{closed ? "بازکردن گفت‌وگوها" : "بستن گفت‌وگوهای جدید"}</button> : null}
         {error ? <p className="mb-3 rounded-xl bg-amber-50 px-3 py-2 text-xs font-black text-amber-700">{error}</p> : null}
         <textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} disabled={closed && !isOwner} placeholder="سوال، تجربه یا پیشنهادت را بنویس…" className="min-h-20 w-full resize-none rounded-2xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm font-semibold leading-7 text-slate-700 outline-none focus:border-violet-300 focus:bg-white focus:ring-4 focus:ring-violet-100" />
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2"><div className="flex flex-wrap gap-1.5">{CAMPAIGN_DISCUSSION_TAGS.map((discussionTag) => <button key={discussionTag} type="button" onClick={() => setTag(discussionTag)} className={cn("rounded-full px-3 py-1.5 text-[11px] font-black transition", tag === discussionTag ? "bg-violet-600 text-white" : "bg-slate-100 text-slate-500 hover:bg-violet-50 hover:text-violet-700")}>{discussionTag}</button>)}</div><button type="button" onClick={submit} disabled={busy || !text.trim() || (closed && !isOwner)} className="inline-flex h-10 items-center gap-2 rounded-2xl bg-violet-700 px-5 text-xs font-black text-white transition hover:bg-violet-800 disabled:opacity-60">{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <MessageCircle className="h-4 w-4" />} ثبت گفت‌وگو</button></div>
       </div>
 
-      {loading ? <p className="text-center text-sm font-bold text-slate-400">در حال بارگذاری گفت‌وگوها…</p> : items.length === 0 ? <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm font-bold text-slate-400">هنوز گفت‌وگویی ثبت نشده. اولین نفر باش!</p> : <div className="space-y-3">
+      {loading ? <p className="text-center text-sm font-bold text-slate-400">در حال بارگذاری گفت‌وگوها…</p> : loadError ? <div role="alert" className="rounded-2xl border border-rose-100 bg-rose-50 p-5 text-center"><p className="text-sm font-bold text-rose-700">{loadError}</p><button type="button" onClick={() => { setLoadError(""); setLoading(true); setReloadVersion((v) => v + 1); }} className="mt-3 min-h-11 rounded-xl bg-white px-4 text-xs font-black text-rose-700">تلاش دوباره</button></div> : items.length === 0 ? <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm font-bold text-slate-400">هنوز گفت‌وگویی ثبت نشده. اولین نفر باش!</p> : <div className="space-y-3">
         {items.map((discussion) => <article key={discussion.id} id={discussionAnchorId(discussion.id)} tabIndex={highlightId === discussion.id ? -1 : undefined} className={cn("scroll-mt-28 rounded-2xl border bg-white p-3 transition-all duration-500 sm:p-4", highlightId === discussion.id ? "border-violet-300 bg-violet-50/60 ring-2 ring-violet-300" : "border-slate-200")}>
           <div className="flex items-start gap-3"><IdentityAvatar avatar={discussion.avatar} name={discussion.user} plusBadge={discussion.plusBadge === true} className="h-9 w-9" avatarClassName="rounded-xl bg-violet-50 text-xs font-black text-violet-700 ring-1 ring-violet-100" imgClassName="h-full w-full object-cover" /><div className="min-w-0 flex-1 text-right">
             <div className="flex flex-wrap items-center justify-between gap-2"><div className="flex items-center gap-2"><p className="font-black text-slate-900">{discussion.isMine ? "شما" : discussion.user}</p><span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-black text-slate-500">{discussion.role}</span></div><div className="flex flex-wrap gap-1.5">{discussion.tags.map((discussionTag) => <span key={discussionTag} className="rounded-full bg-violet-50 px-2 py-0.5 text-[10px] font-black text-violet-600">{discussionTag}</span>)}</div></div>
