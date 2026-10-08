@@ -15,6 +15,7 @@ import { ResilientImage } from "@/components/media/ResilientImage";
 import { ModalPortal } from "@/components/dashboard/ModalPortal";
 import { showDashboardToast } from "@/components/dashboard/DashboardToast";
 import { fetchDashboardJson } from "@/lib/dashboard/client-request";
+import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { CardGridSkeleton, DashboardCollectionToolbar, Paginator, usePaginated, usePersistentCollectionView, type DashboardCollectionView } from "./DashboardCollectionUi";
 
 type Tone = "violet" | "emerald" | "sky" | "orange" | "rose" | "slate";
@@ -316,7 +317,7 @@ function useMyInteractions() {
     }
   }, []);
 
-  useEffect(() => { void reload(); }, [reload]);
+  useEffect(() => scheduleEffectTask(() => { void reload(); }), [reload]);
 
   const removeInteraction = async (type: RemovableType, item: InteractionItem) => {
     try {
