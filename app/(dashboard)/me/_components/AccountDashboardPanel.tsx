@@ -32,7 +32,6 @@ import {
   MapPin,
   MonitorSmartphone,
   Pencil,
-  Phone,
   Send,
   Settings,
   ShieldCheck,
@@ -266,36 +265,6 @@ function StatusList({
 
 // آواتارهای آماده از ماژول مشترک (تا هدر سایت هم همان آواتار را نشان دهد) — [[lib/avatars]]
 // readyAvatars + ReadyAvatar از "@/lib/avatars" import می‌شوند.
-
-function AccountSettingsField({
-  label,
-  value,
-  icon: Icon,
-  dir = "rtl",
-}: {
-  label: string;
-  value: string;
-  icon: LucideIcon;
-  dir?: "rtl" | "ltr";
-}) {
-  return (
-    <label className="block text-right">
-      <span className="mb-2 block text-xs font-black text-slate-600">
-        {label}
-      </span>
-      <span className="flex h-[54px] items-center gap-3 rounded-[22px] border border-violet-100 bg-white px-4 shadow-[0_10px_28px_rgba(76,29,149,0.035)] transition focus-within:border-violet-300 focus-within:ring-4 focus-within:ring-violet-100">
-        <Icon className="h-5 w-5 shrink-0 text-violet-600" />
-        <input
-          dir={dir}
-          value={value}
-          readOnly
-          aria-readonly="true"
-          className="h-full min-w-0 flex-1 bg-transparent text-sm font-extrabold text-slate-700 outline-none placeholder:text-slate-300"
-        />
-      </span>
-    </label>
-  );
-}
 
 function EditableField({
   label,
