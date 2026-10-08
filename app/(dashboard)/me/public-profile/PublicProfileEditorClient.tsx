@@ -285,6 +285,14 @@ export default function PublicProfileEditorClient({ embedded = false }: { embedd
             } else errors[key] = text;
           }
           setFieldErrors(errors);
+          const first = Object.keys(errors)[0];
+          if (first?.startsWith("portfolio.") || first?.startsWith("socialLinks.") || first === "websiteUrl") selectTab("links");
+          else if (first === "visibility") selectTab("publication");
+          else if (first) selectTab("identity");
+        }
+        if (data.code === "DISPLAY_NAME_REQUIRED") {
+          setFieldErrors((current) => ({ ...current, displayName: data.message || "نام نمایشی عمومی را وارد کن." }));
+          selectTab("identity");
         }
         const message = errorText(data, "ذخیره پروفایل انجام نشد.");
         setFormError(message);
