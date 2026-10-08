@@ -1599,6 +1599,16 @@ export default function AccountDashboardPanel() {
   const [uploadedAvatar, setUploadedAvatar] = useState<string | null>(null);
   const [device, setDevice] = useState("—");
   const [activeSettingsTab, setActiveSettingsTab] = useState<AccountSettingsTab>("profile");
+  const [returnToPublicProfile, setReturnToPublicProfile] = useState<string | null>(null);
+  useEffect(() => {
+    const requested = new URLSearchParams(window.location.search).get("returnTo");
+    if (!requested) return;
+    const parsed = new URL(requested, window.location.origin);
+    if (parsed.origin === window.location.origin && parsed.pathname === "/me/public-profile") {
+      setReturnToPublicProfile(parsed.pathname + parsed.search);
+    }
+  }, []);
+
   const settingsTabRefs = useRef<Partial<Record<AccountSettingsTab, HTMLButtonElement | null>>>({});
 
   function syncAccountSettingsTabFromLocation() {
@@ -2141,6 +2151,9 @@ export default function AccountDashboardPanel() {
       }
       showDashboardToast({ type: "success", title: "پروفایل ذخیره شد" });
       await refresh();
+      if (!extra?.avatar && returnToPublicProfile && typeof savedUser?.username === "string" && /^[a-zA-Z0-9_]{3,24}$/.test(savedUser.username)) {
+        window.location.assign(returnToPublicProfile);
+      }
       return true;
     } catch {
       const message = "ذخیره ناموفق بود. اتصال را بررسی کن.";
@@ -2514,6 +2527,12 @@ export default function AccountDashboardPanel() {
         icon={Settings}
       />
 
+      {returnToPublicProfile ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[22px] border border-violet-200 bg-violet-50 p-4">
+          <p className="text-xs font-bold leading-6 text-violet-800">پس از ثبت نام کاربری می‌توانی انتشار پروفایل عمومی را ادامه بدهی.</p>
+          <Link href={returnToPublicProfile} className="inline-flex min-h-11 items-center rounded-xl bg-white px-4 text-xs font-black text-violet-700 no-underline">بازگشت به هویت عمومی</Link>
+        </div>
+      ) : null}
       <nav
         className="dashboard-card overflow-hidden p-2 sm:p-3"
         role="tablist"
