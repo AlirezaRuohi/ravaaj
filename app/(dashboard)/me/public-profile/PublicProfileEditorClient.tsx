@@ -341,7 +341,7 @@ export default function PublicProfileEditorClient({ embedded = false }: { embedd
           subtitle="نام، معرفی و لینک‌های عمومی خودت را جدا از اطلاعات خصوصی حساب مدیریت کن."
           icon={UserRound}
           actions={<>
-            <Link href="/me?view=account" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-violet-100 bg-white px-4 text-xs font-black text-violet-700 no-underline"><ArrowRight className="h-4 w-4" />حساب من</Link>
+            <Link href="/me?view=account" aria-label="بازگشت به حساب من" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-violet-100 bg-white px-4 text-xs font-black text-violet-700 no-underline"><ArrowRight className="h-4 w-4" />حساب من</Link>
             {publicUrl ? <Link href={publicUrl} target="_blank" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-violet-100 bg-white px-4 text-xs font-black text-violet-700 no-underline"><ExternalLink className="h-4 w-4" />صفحه عمومی</Link> : null}
           </>}
         />
