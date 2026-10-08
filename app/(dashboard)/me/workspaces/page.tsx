@@ -99,65 +99,55 @@ export default async function WorkspaceManagementPage({ searchParams }: Props) {
         </div>
       ) : null}
 
-      {!invalidRequestedWorkspace && workspaces.length === 1 && selected ? (
-        <section className="mt-5 rounded-[24px] border border-violet-200 bg-violet-50/60 p-4">
-          <div className="flex items-center gap-3">
-            <IdentityAvatar
-              avatar={selected.avatar}
-              name={selected.displayName}
-              className="h-11 w-11 shrink-0"
-              avatarClassName="rounded-2xl"
-            />
-            <span className="min-w-0 flex-1">
-              <span className="block text-[10px] font-black text-violet-600">هویت انتخاب‌شده</span>
-              <strong className="mt-1 block truncate text-sm font-black text-slate-900">{selected.displayName}</strong>
-              <small className="mt-1 block text-[11px] font-bold text-slate-500">
-                {selected.type === "personal" ? "هویت شخصی" : "هویت مستقل"} · {roleLabel(selected.role)}
-              </small>
-            </span>
-            <a
-              href="#identity-editor"
-              className="inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-violet-100 bg-white px-3 text-[10px] font-black text-violet-700 no-underline transition-[background-color,border-color,box-shadow] duration-150 hover:border-violet-200 hover:bg-violet-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200"
-            >
-              ویرایش هویت
-            </a>
-          </div>
-        </section>
-      ) : !invalidRequestedWorkspace && workspaces.length > 1 ? (
-        <section aria-label="انتخاب هویت" className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {workspaces.map((workspace) => {
-            const Icon = workspace.type === "personal" ? UserRound : BriefcaseBusiness;
-            const active = workspace.id === selected?.id;
-            return (
-              <Link
-                key={workspace.id}
-                href={`/me/workspaces?view=identity&workspace=${encodeURIComponent(workspace.id)}`}
-                aria-current={active ? "page" : undefined}
-                className={`group min-h-[76px] cursor-pointer rounded-[24px] border p-4 no-underline transition-[background-color,border-color,box-shadow,transform] duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200 motion-reduce:transform-none ${active ? "border-violet-300 bg-violet-50 shadow-[0_5px_16px_rgba(76,29,149,.04)]" : "border-violet-100 bg-white hover:-translate-y-px hover:border-violet-200 hover:bg-violet-50/40"}`}
-              >
-                <div className="flex items-start gap-3">
-                  <IdentityAvatar
-                    avatar={workspace.avatar}
-                    name={workspace.displayName}
-                    className="h-11 w-11 shrink-0"
-                    avatarClassName="rounded-2xl"
-                  />
-                  <span className="min-w-0 flex-1">
-                    <strong className="block truncate text-sm font-black text-slate-900">{workspace.displayName}</strong>
-                    <small className="mt-1 block text-[11px] font-bold text-slate-500">
-                      {workspace.type === "personal" ? "هویت شخصی" : "هویت مستقل"} · {roleLabel(workspace.role)}
-                    </small>
-                  </span>
-                  {active ? <CheckCircle2 className="h-5 w-5 shrink-0 text-violet-600" aria-hidden="true" /> : <Icon className="h-5 w-5 shrink-0 text-slate-300" aria-hidden="true" />}
-                </div>
-              </Link>
-            );
-          })}
-        </section>
-      ) : null}
-
       {!invalidRequestedWorkspace && selected ? (
         <>
+          <div className="mt-5 grid items-stretch gap-4 lg:grid-cols-2">
+            <section aria-label="هویت انتخاب‌شده" className="flex h-full min-w-0 flex-col rounded-[28px] border border-violet-200 bg-violet-50/60 p-5 sm:p-6">
+              <div className="flex min-w-0 items-start gap-3">
+                <IdentityAvatar
+                  avatar={selected.avatar}
+                  name={selected.displayName}
+                  className="h-12 w-12 shrink-0"
+                  avatarClassName="rounded-2xl"
+                />
+                <div className="min-w-0 flex-1">
+                  <span className="block text-xs font-black text-violet-700">هویت انتخاب‌شده</span>
+                  <strong className="mt-1 block truncate text-base font-black text-slate-900">{selected.displayName}</strong>
+                  <p className="mt-1 text-xs font-bold text-slate-500">
+                    {selected.type === "personal" ? "هویت شخصی" : "هویت مستقل"} · {roleLabel(selected.role)}
+                  </p>
+                </div>
+                <CheckCircle2 className="h-5 w-5 shrink-0 text-violet-600" aria-label="فعال" />
+              </div>
+
+              {workspaces.length > 1 ? (
+                <div className="mt-4 min-w-0 border-t border-violet-200/70 pt-4">
+                  <p className="mb-2 text-xs font-black text-slate-600">انتخاب هویت دیگر</p>
+                  <div className="flex max-h-44 flex-wrap gap-2 overflow-y-auto">
+                    {workspaces.filter((workspace) => workspace.id !== selected.id).map((workspace) => (
+                      <Link
+                        key={workspace.id}
+                        href={`/me/workspaces?view=identity&workspace=${encodeURIComponent(workspace.id)}`}
+                        className="inline-flex min-h-10 max-w-full cursor-pointer items-center gap-2 rounded-xl border border-violet-100 bg-white px-3 text-xs font-black text-slate-700 no-underline transition-colors hover:border-violet-300 hover:text-violet-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200"
+                      >
+                        <span className="max-w-[160px] truncate">{workspace.displayName}</span>
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+
+              <a
+                href="#identity-editor"
+                className="mt-5 inline-flex min-h-11 self-end items-center justify-center rounded-xl border border-violet-100 bg-white px-4 text-xs font-black text-violet-700 no-underline transition-[background-color,border-color,box-shadow] hover:border-violet-200 hover:bg-violet-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200"
+              >
+                ویرایش هویت
+              </a>
+            </section>
+
+            <IndependentIdentityCreator />
+          </div>
+
           <div id="identity-editor">
             {selected.type === "personal" ? (
               <div className="mt-5"><PublicProfileEditorClient embedded /></div>
@@ -190,7 +180,6 @@ export default async function WorkspaceManagementPage({ searchParams }: Props) {
             </div>
           ) : null}
 
-          <IndependentIdentityCreator />
         </>
       ) : null}
     </main>
