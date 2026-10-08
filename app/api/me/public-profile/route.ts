@@ -146,8 +146,8 @@ function parseStrictSocialLinks(value: unknown): { ok: true; links: PublicSocial
     const item = raw as { kind?: unknown; url?: unknown };
     const kind = typeof item.kind === "string" ? item.kind.trim().toLowerCase() : "";
     if (!SOCIAL_KINDS.has(kind) || usedKinds.has(kind)) return { ok: false, message: "نوع شبکه اجتماعی نامعتبر یا تکراری است." };
-    if (typeof item.url !== "string" || !item.url.trim()) return { ok: false, message: "آدرس شبکه اجتماعی را کامل وارد کن." };
-    if (item.url.trim().length > PUBLIC_PROFILE_LIMITS.externalUrl) return { ok: false, message: "یکی از آدرس‌های شبکه اجتماعی بیش از حد طولانی است." };
+    if (typeof item.url !== "string" || !item.url.trim()) return { ok: false, message: "آدرس شبکه اجتماعی را کامل وارد کن.", kind };
+    if (item.url.trim().length > PUBLIC_PROFILE_LIMITS.externalUrl) return { ok: false, message: "یکی از آدرس‌های شبکه اجتماعی بیش از حد طولانی است.", kind };
     const url = normalizePublicSocialUrl(kind as PublicSocialLink["kind"], item.url);
     if (!url) return { ok: false, message: "آدرس شبکه اجتماعی باید به دامنه همان شبکه اشاره کند.", kind };
     usedKinds.add(kind);
@@ -217,7 +217,7 @@ export async function PATCH(request: Request) {
       ok: false,
       code: "INVALID_PORTFOLIO",
       message: parsed.message,
-      fieldErrors: parsed.index === undefined ? {} : { [`portfolioLinks.${parsed.index}.url`]: parsed.message },
+      fieldErrors: parsed.index === undefined ? {} : { [`portfolioLinks.${parsed.index}.${parsed.field === "title" ? "title" : "url"}`]: parsed.message },
     }, { status: 400 });
     portfolioLinks = parsed.links;
   } else if (Object.prototype.hasOwnProperty.call(body, "portfolioUrl")) {
