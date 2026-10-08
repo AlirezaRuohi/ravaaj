@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BriefcaseBusiness, CheckCircle2, Settings2, UserRound } from "lucide-react";
+import { CheckCircle2, Settings2, UserRound } from "lucide-react";
 import { redirect } from "next/navigation";
 import { getSessionUserId } from "@/lib/auth/session";
 import { isDatabaseSchemaDriftError } from "@/lib/db/schema-compat";
