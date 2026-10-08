@@ -52,3 +52,13 @@ test("public URL readiness preserves legacy usernames while registration retains
   assert.equal(isPublicProfileUsernameReady("username_ok"), true);
   assert.equal(isPublicProfileUsernameReady("invalid space"), false);
 });
+
+test("portfolio title failures retain their exact title field location", () => {
+  const result = parseStrictPublicPortfolioLinks([
+    { id: "valid", title: "ب".repeat(PUBLIC_PROFILE_LIMITS.portfolioTitle + 1), url: "https://example.org/item" },
+  ]);
+  assert.equal(result.ok, false);
+  if (result.ok) return;
+  assert.equal(result.index, 0);
+  assert.equal(result.field, "title");
+});
