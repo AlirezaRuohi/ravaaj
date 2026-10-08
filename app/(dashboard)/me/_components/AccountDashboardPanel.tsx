@@ -1600,14 +1600,14 @@ export default function AccountDashboardPanel() {
   const [device, setDevice] = useState("—");
   const [activeSettingsTab, setActiveSettingsTab] = useState<AccountSettingsTab>("profile");
   const [returnToPublicProfile, setReturnToPublicProfile] = useState<string | null>(null);
-  useEffect(() => {
+  useEffect(() => scheduleEffectTask(() => {
     const requested = new URLSearchParams(window.location.search).get("returnTo");
     if (!requested) return;
     const parsed = new URL(requested, window.location.origin);
     if (parsed.origin === window.location.origin && parsed.pathname === "/me/public-profile") {
       setReturnToPublicProfile(parsed.pathname + parsed.search);
     }
-  }, []);
+  }), []);
 
   const settingsTabRefs = useRef<Partial<Record<AccountSettingsTab, HTMLButtonElement | null>>>({});
 
