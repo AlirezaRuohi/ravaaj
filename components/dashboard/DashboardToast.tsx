@@ -187,7 +187,7 @@ export function DashboardToastHost() {
       const startedAt = Date.now();
       const timeout = window.setTimeout(() => dismiss(toast.id), toast.duration);
       timersRef.current.set(toast.id, { timeout, remaining: toast.duration, startedAt });
-      if (pausedRef.current.has(toast.id)) pause(toast.id, "hover");
+      if (pausedRef.current.has(toast.id)) window.clearTimeout(timeout);
     }
   }, [toasts]);
 
