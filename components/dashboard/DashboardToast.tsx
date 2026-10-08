@@ -106,8 +106,8 @@ export function showDashboardToast(input: DashboardToastInput) {
 export function DashboardToastHost() {
   const mounted = useHasMounted();
   const [toasts, setToasts] = useState<DashboardToastItem[]>([]);
-  const timersRef = useRef(new Map<string, { timeout: number; remaining: number }>());
-  const pausedRef = useRef(new Set<string>());
+  const timersRef = useRef(new Map<string, { timeout: number; remaining: number; startedAt: number }>());
+  const pausedRef = useRef(new Map<string, Set<"hover" | "focus">>());
 
   const dismiss = (id: string) => {
     const timer = timersRef.current.get(id);
@@ -117,19 +117,33 @@ export function DashboardToastHost() {
     setToasts((current) => current.filter((item) => item.id !== id));
   };
 
-  const pause = (id: string) => {
-    pausedRef.current.add(id);
+  const pause = (id: string, source: "hover" | "focus") => {
+    const reasons = pausedRef.current.get(id) ?? new Set<"hover" | "focus">();
+    if (reasons.has(source)) return;
+    const alreadyPaused = reasons.size > 0;
+    reasons.add(source);
+    pausedRef.current.set(id, reasons);
+    if (alreadyPaused) return;
     const timer = timersRef.current.get(id);
     if (!timer) return;
     window.clearTimeout(timer.timeout);
+    timer.remaining = Math.max(0, timer.remaining - (Date.now() - timer.startedAt));
     timersRef.current.set(id, timer);
   };
 
-  const resume = (id: string) => {
+  const resume = (id: string, source: "hover" | "focus") => {
+    const reasons = pausedRef.current.get(id);
+    if (!reasons?.has(source)) return;
+    reasons.delete(source);
+    if (reasons.size > 0) return;
     pausedRef.current.delete(id);
     const timer = timersRef.current.get(id);
-    if (!timer || timer.remaining <= 0) return;
-    
+    if (!timer) return;
+    if (timer.remaining <= 0) {
+      dismiss(id);
+      return;
+    }
+    timer.startedAt = Date.now();
     timer.timeout = window.setTimeout(() => dismiss(id), timer.remaining);
     timersRef.current.set(id, timer);
   };
@@ -165,12 +179,15 @@ export function DashboardToastHost() {
       if (!ids.has(id)) {
         window.clearTimeout(timer.timeout);
         timersRef.current.delete(id);
+        pausedRef.current.delete(id);
       }
     }
     for (const toast of toasts) {
-      if (toast.duration <= 0 || timersRef.current.has(toast.id) || pausedRef.current.has(toast.id)) continue;
+      if (toast.duration <= 0 || timersRef.current.has(toast.id)) continue;
+      const startedAt = Date.now();
       const timeout = window.setTimeout(() => dismiss(toast.id), toast.duration);
-      timersRef.current.set(toast.id, { timeout, remaining: toast.duration });
+      timersRef.current.set(toast.id, { timeout, remaining: toast.duration, startedAt });
+      if (pausedRef.current.has(toast.id)) pause(toast.id, "hover");
     }
   }, [toasts]);
 
@@ -179,6 +196,7 @@ export function DashboardToastHost() {
     return () => {
       timers.forEach((timer) => window.clearTimeout(timer.timeout));
       timers.clear();
+      pausedRef.current.clear();
     };
   }, []);
 
@@ -194,11 +212,11 @@ export function DashboardToastHost() {
             key={toast.id}
             role={toast.type === "error" ? "alert" : "status"}
             aria-atomic="true"
-            onMouseEnter={() => pause(toast.id)}
-            onMouseLeave={() => resume(toast.id)}
-            onFocusCapture={() => pause(toast.id)}
+            onMouseEnter={() => pause(toast.id, "hover")}
+            onMouseLeave={() => resume(toast.id, "hover")}
+            onFocusCapture={() => pause(toast.id, "focus")}
             onBlurCapture={(event) => {
-              if (!event.currentTarget.contains(event.relatedTarget)) resume(toast.id);
+              if (!event.currentTarget.contains(event.relatedTarget)) resume(toast.id, "focus");
             }}
             className={cn(
               "pointer-events-auto relative w-full max-w-[420px] overflow-hidden rounded-[1.35rem] border bg-white/95 p-3.5 text-right backdrop-blur-2xl shadow-lg motion-safe:animate-in motion-safe:slide-in-from-top-3 motion-safe:fade-in sm:p-4",
