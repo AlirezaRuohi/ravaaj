@@ -53,7 +53,7 @@ export function normalizePublicPortfolioLinks(value: unknown, legacyUrl: unknown
 
 export function parseStrictPublicPortfolioLinks(value: unknown):
   | { ok: true; links: PublicPortfolioLink[] }
-  | { ok: false; message: string; index?: number } {
+  | { ok: false; message: string; index?: number; field?: "id" | "title" | "url" } {
   if (!Array.isArray(value)) return { ok: false, message: "ساختار نمونه‌کارها معتبر نیست." };
   if (value.length > PUBLIC_PROFILE_LIMITS.portfolioLinks)
     return { ok: false, message: `حداکثر ${PUBLIC_PROFILE_LIMITS.portfolioLinks} نمونه‌کار مجاز است.` };
@@ -65,13 +65,13 @@ export function parseStrictPublicPortfolioLinks(value: unknown):
       return { ok: false, message: "اطلاعات نمونه‌کار معتبر نیست.", index };
     const id = typeof item.id === "string" ? item.id.trim() : "";
     if (!id || id.length > PUBLIC_PROFILE_LIMITS.portfolioId || ids.has(id))
-      return { ok: false, message: "شناسه نمونه‌کار معتبر یا یکتا نیست.", index };
+      return { ok: false, message: "شناسه نمونه‌کار معتبر یا یکتا نیست.", index, field: "id" };
     if (typeof item.title !== "string" || item.title.trim().length > PUBLIC_PROFILE_LIMITS.portfolioTitle)
-      return { ok: false, message: "عنوان نمونه‌کار بیش از حد طولانی یا نامعتبر است.", index };
+      return { ok: false, message: "عنوان نمونه‌کار بیش از حد طولانی یا نامعتبر است.", index, field: "title" };
     if (typeof item.url !== "string" || !item.url.trim() || item.url.trim().length > PUBLIC_PROFILE_LIMITS.externalUrl)
-      return { ok: false, message: "نشانی نمونه‌کار را کامل و معتبر وارد کن.", index };
+      return { ok: false, message: "نشانی نمونه‌کار را کامل و معتبر وارد کن.", index, field: "url" };
     const url = normalizePublicHttpUrl(item.url);
-    if (!url) return { ok: false, message: "نشانی نمونه‌کار باید یک لینک عمومی معتبر باشد.", index };
+    if (!url) return { ok: false, message: "نشانی نمونه‌کار باید یک لینک عمومی معتبر باشد.", index, field: "url" };
     ids.add(id);
     links.push({ id, title: cleanPublicText(item.title, PUBLIC_PROFILE_LIMITS.portfolioTitle) ?? "", url });
   }
