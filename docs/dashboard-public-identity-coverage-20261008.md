@@ -73,3 +73,6 @@ Commit series after initial PR: `8501358` → `46fb3b5` → `0607d4f` → `0faa6
 - Community discussions: Edit, delete and like updates now change local state only after the API has acknowledged the operation; reports and discussion open/close transitions also have explicit errors and fixed viewport feedback. The initial discussion list distinguishes a failed GET from an empty thread and offers Retry.
 - Receipt status labels: Only explicit `completed` / `success` are described as completed. Unknown values no longer become a falsely successful payment.
 - Source-release contracts added. Live payment sandbox, authenticated interactive checks and screenshots remain separate pending acceptance items.
+
+### Campaign dashboard list
+- The owner campaign list now differentiates failed GET from no campaigns, surfaces Retry, uses loading placeholders instead of early zero metrics, and holds the deletion confirmation dialog during the actual DELETE request.

@@ -654,13 +654,13 @@ function CampaignsDashboardPanel() {
         primaryActionView="hamrahi-submit"
       />
       {loadError ? <div role="alert" className="dashboard-card rounded-2xl border border-rose-100 bg-rose-50 p-5 text-center"><p className="text-sm font-black text-rose-700">{loadError}</p><button type="button" onClick={() => { setLoading(true); setLoadError(""); setReloadVersion((v) => v + 1); }} className="mt-3 min-h-11 rounded-xl bg-white px-4 text-xs font-black text-rose-700">تلاش دوباره</button></div> : <>
-      <DashboardMetricCards
+      {loading ? <CardGridSkeleton compact /> : <DashboardMetricCards
         items={[
           { label: "همراهی‌ها", value: toFa(campaigns.length), detail: "ثبت‌شده توسط تو", icon: Rocket, tone: "violet" },
           { label: "همراهان", value: toFa(supporters), detail: "روی کمپین‌های تو", icon: Heart, tone: "violet" },
           { label: "مبلغ جمع‌آوری‌شده", value: toFa(collected), detail: "تومان تا امروز", icon: WalletCards, tone: "emerald" },
         ]}
-      />
+      />}
 
       <SectionShell title="فهرست همراهی‌ها" subtitle="برای دیدن جزئیات، مدیریت هدیه‌ها، ثبت گزارش یا ویرایش کامل، یکی از همراهی‌ها را باز کن." icon={LayoutGrid}>
         <div className="mb-5 rounded-3xl border border-violet-100 bg-gradient-to-l from-violet-50/80 to-white p-3 sm:p-4">
@@ -765,7 +765,7 @@ function toFa(n: number) {
 
 function ConfirmDeleteModal({ message, title = "حذف از داشبورد", confirmLabel = "حذف", onConfirm, onCancel, busy = false }: { message: string; title?: string; confirmLabel?: string; onConfirm: () => void; onCancel: () => void; busy?: boolean }) {
   return (
-    <ModalPortal onClose={onCancel}>
+    <ModalPortal onClose={() => { if (!busy) onCancel(); }}>
       <div className="dashboard-panel-enter w-full max-w-sm overflow-hidden rounded-[1.8rem] border border-rose-100 bg-white text-right shadow-[0_30px_90px_rgba(76,29,149,0.18)]" onClick={(e) => e.stopPropagation()}>
         <div className="relative bg-gradient-to-l from-rose-50 via-white to-violet-50 p-5">
           <button type="button" onClick={onCancel} disabled={busy} className="group absolute left-4 top-4 grid h-8 w-8 place-items-center rounded-full bg-white/80 text-slate-400 ring-1 ring-slate-100 transition hover:bg-white hover:text-slate-700"><X className="h-4 w-4 transition-transform duration-300 group-hover:rotate-90" /></button>
