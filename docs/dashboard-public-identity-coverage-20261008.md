@@ -79,3 +79,10 @@ Commit series after initial PR: `8501358` → `46fb3b5` → `0607d4f` → `0faa6
 
 ### Need discussions in the main dashboard
 - The separate need/entity discussion panel previously discarded GET failures and gave generic messages for failed replies/deletes. It now shows an explicit load error + Retry, preserves the unsent reply, retains delete confirmation on failure and only mutates local data after server confirmation.
+
+## Additional QA work completed after the dashboard feedback fixes
+- On 2026-10-08 a clean isolated PostgreSQL 18.6 database successfully accepted all 80 ordered project migration SQL scripts, including the additive `portfolioLinks` migration.
+- Before migration #80, genuine `users` and `user_public_profiles` tables were seeded with three representative legacy URL cases. Tests for null/blank/legacy, explicit empty, two links and rerunning SQL passed.
+- A complete `pg_dump` / `pg_restore` into a separate QA database passed (91 tables, 1038 constraints, three fixture users and profiles). The original Rawag `verify-database-backup.ts` also passed on the isolated schema.
+- The authenticated browser Playwright QA runner has been added but cannot legitimately be marked passed until an isolated app plus signed-in QA storage states is available. No real screenshots were captured in this change series.
+- Production has not been migrated or deployed by these QA actions. See `docs/dashboard-public-identity-postgresql-qa-20261008.md` for evidence and remaining limits.

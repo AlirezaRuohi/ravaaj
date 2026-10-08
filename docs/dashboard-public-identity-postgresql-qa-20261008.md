@@ -41,3 +41,35 @@ This proves the ordered migration SQL can be applied to a **fresh isolated Postg
 - That Preview has `DATABASE_URL`; the latest Preview build previously lacked this variable.
 
 The PR should stay Draft and Production should remain unchanged until those additional gates are tested in an isolated environment with a real dev/test session.
+
+## Existing Rawag backup verifier — executed against the isolated full schema
+
+After full-schema restore testing, the **unmodified source** of `scripts/verify-database-backup.ts` was executed in the same sandbox using Node 22's TypeScript type stripping, and the isolated `rawag_full_schema_qa` PostgreSQL connection. No Production URL or credentials were passed to the script.
+
+Observed terminal result:
+
+```text
+Backup و بازیابی کامل موفق بود (350 KiB).
+{"tables":91,"constraints":1038,"users":3,"products":0,"needs":0,"campaigns":0,"payments":0,"adminRecords":0}
+DROP DATABASE
+PASS Rawag existing backup verification script in isolated database
+```
+
+The verifier created its own temporary restore database and removed it after validation. The separate full-schema restore, described above, additionally asserted the migrated portfolio records after restoration.
+
+## Authenticated browser QA runner — added, NOT YET EXECUTED
+
+`tests/mobile/public-profile-authenticated.spec.ts` now targets the actual SSR-protected editor route and real GET/PATCH endpoints. It only runs if the test runner explicitly provides `RAWAG_E2E_ISOLATED_DB=1` and a valid, safely stored test-account `RAWAG_E2E_STORAGE_STATE`. A separate `RAWAG_E2E_USERNAMELESS_STORAGE_STATE` is required for the no-username gate tests. The tests enforce the local base URL and use QA-only data, and restore the original profile payload in `finally`.
+
+When the local Next.js application, isolated Postgres, isolated Redis, and both QA sessions are available, run:
+
+```bash
+RAWAG_E2E_ISOLATED_DB=1 \
+RAWAG_E2E_STORAGE_STATE=/private/qa-profile-state.json \
+RAWAG_E2E_USERNAMELESS_STORAGE_STATE=/private/qa-no-username-state.json \
+yarn playwright test tests/mobile/public-profile-authenticated.spec.ts
+```
+
+The spec includes: 320/375/390/768/1024/1440 layouts, screenshot matrix for the three tabs, keyboard navigation, inline URL errors, real headline persistence and public rendering, a private draft without username, and two portfolio links plus one Instagram link persisting across refresh. These **are authored tests, not run tests**, and screenshot artifacts have **not** been collected.
+
+A full manual screen-reader audit, true native 200% browser zoom, real payment/refund PSP sandbox outcomes, and anonymized Production-data migration rehearsal remain separate acceptance gates.
