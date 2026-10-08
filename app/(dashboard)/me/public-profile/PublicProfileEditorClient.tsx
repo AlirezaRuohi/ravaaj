@@ -350,7 +350,7 @@ export default function PublicProfileEditorClient({ embedded = false }: { embedd
           subtitle="نام، معرفی و لینک‌های عمومی خودت را جدا از اطلاعات خصوصی حساب مدیریت کن."
           icon={UserRound}
           actions={<>
-            <Link href="/me?view=account" aria-label="بازگشت به حساب من" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-violet-100 bg-white px-4 text-xs font-black text-violet-700 no-underline"><ArrowRight className="h-4 w-4" />حساب من</Link>
+            <Link href={accountHref} aria-label="بازگشت به حساب من" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-violet-100 bg-white px-4 text-xs font-black text-violet-700 no-underline"><ArrowRight className="h-4 w-4" />حساب من</Link>
             {publicUrl ? <Link href={publicUrl} target="_blank" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-violet-100 bg-white px-4 text-xs font-black text-violet-700 no-underline"><ExternalLink className="h-4 w-4" />صفحه عمومی</Link> : null}
           </>}
         />
@@ -359,6 +359,11 @@ export default function PublicProfileEditorClient({ embedded = false }: { embedd
       <div className="flex flex-wrap items-center gap-2 text-xs font-black">
         <span className="rounded-full border border-violet-100 bg-violet-50 px-3 py-1.5 text-violet-700">وضعیت ذخیره‌شده: {status}</span>
         {dirty ? <span className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1.5 text-amber-800">تغییرات ذخیره‌نشده</span> : <span className="rounded-full bg-emerald-50 px-3 py-1.5 text-emerald-700">همه تغییرات ذخیره شده‌اند</span>}
+        {!gated ? (
+          <button type="button" onClick={() => { setPreviewOpen(true); window.requestAnimationFrame(() => previewRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })); }} className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-violet-200 bg-white px-3 text-[11px] font-black text-violet-700 xl:hidden">
+            <Eye className="h-4 w-4" />مشاهده پیش‌نمایش
+          </button>
+        ) : null}
       </div>
 
       {!usernameReady && !allowPrivateDraft ? (
