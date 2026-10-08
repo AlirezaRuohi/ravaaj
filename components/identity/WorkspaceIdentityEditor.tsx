@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { ExternalLink, Link2, Loader2, MapPin, Save } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { IdentityImpactPreview } from "@/components/identity/IdentityImpactPreview";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 
 type OrganizationType = "startup" | "company" | "brand" | "team" | "other";
@@ -198,7 +197,7 @@ export default function WorkspaceIdentityEditor({
   }
 
   return (
-    <div className="mt-5 grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+    <div className="mt-5 space-y-5">
       <section className="rounded-[28px] border border-violet-100 bg-white p-5 shadow-sm sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -247,7 +246,7 @@ export default function WorkspaceIdentityEditor({
         ) : null}
       </section>
 
-      <section className="rounded-[28px] border border-violet-100 bg-white p-5 shadow-sm sm:p-6 xl:col-start-1">
+      <section className="rounded-[28px] border border-violet-100 bg-white p-5 shadow-sm sm:p-6">
         <div className="flex items-start gap-3">
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-700"><Link2 className="h-4 w-4" /></span>
           <div>
@@ -276,11 +275,6 @@ export default function WorkspaceIdentityEditor({
         </div>
       </section>
 
-      <IdentityImpactPreview
-        workspaceId={workspaceId}
-        displayName={form.displayName}
-        avatar={form.avatar || null}
-      />
     </div>
   );
 }
