@@ -451,7 +451,7 @@ export default function PublicProfileEditorClient({ embedded = false }: { embedd
                   <Field id="public-headline" label="عنوان کوتاه" value={profile.headline} onChange={(value) => setProfile((p) => ({ ...p, headline: value }))} maxLength={140} placeholder="طراح محصول و هم‌بنیان‌گذار" />
                   <label className="block">
                     <span className="mb-2 block text-xs font-black text-slate-600">درباره من</span>
-                    <textarea value={profile.bio} onChange={(event) => setProfile((p) => ({ ...p, bio: event.target.value }))} rows={5} maxLength={1200} placeholder="معرفی عمومی کوتاه..." className="w-full min-w-0 resize-y rounded-[20px] border border-violet-100 bg-white p-4 text-sm font-semibold leading-8 text-slate-700 outline-none focus:border-violet-300 focus:ring-2 focus:ring-violet-100" />
+                    <textarea value={profile.bio} onChange={(event) => setProfile((p) => ({ ...p, bio: event.target.value }))} rows={5} maxLength={1200} placeholder="معرفی عمومی کوتاه..." className="h-44 w-full min-w-0 resize-none overflow-y-auto rounded-[20px] border border-violet-100 bg-white p-4 text-sm font-semibold leading-8 text-slate-700 outline-none focus:border-violet-300 focus:ring-2 focus:ring-violet-100" />
                   </label>
                   <details className="rounded-2xl border border-violet-100 bg-slate-50/40 p-4">
                     <summary className="flex min-h-8 cursor-pointer items-center justify-between text-xs font-black text-slate-700">گزینه‌های تکمیلی <ChevronDown className="h-4 w-4" /></summary>
