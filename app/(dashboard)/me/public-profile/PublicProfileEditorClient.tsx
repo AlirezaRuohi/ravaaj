@@ -236,7 +236,7 @@ export default function PublicProfileEditorClient({ embedded = false }: { embedd
     setProfile((p) => ({
       ...p, portfolioLinks: p.portfolioLinks.map((link) => link.id === id ? { ...link, [key]: value } : link),
     }));
-    setFieldErrors((errors) => ({ ...errors, ["portfolio." + id]: "" }));
+    setFieldErrors((errors) => ({ ...errors, ["portfolio." + id + ".title"]: "", ["portfolio." + id + ".url"]: "" }));
   }
 
   function copyAccountSuggestions() {
@@ -253,9 +253,9 @@ export default function PublicProfileEditorClient({ embedded = false }: { embedd
     const errors: Record<string, string> = {};
     for (const link of profile.portfolioLinks) {
       if (!link.url.trim() || link.url.trim().length > PUBLIC_PROFILE_LIMITS.externalUrl || !normalizePublicHttpUrl(link.url))
-        errors["portfolio." + link.id] = "لینک عمومی معتبر وارد کن.";
+        errors["portfolio." + link.id + ".url"] = "لینک عمومی معتبر وارد کن.";
       if (link.title.length > PUBLIC_PROFILE_LIMITS.portfolioTitle)
-        errors["portfolio." + link.id] = "عنوان نمونه‌کار بیش از حد طولانی است.";
+        errors["portfolio." + link.id + ".title"] = "عنوان نمونه‌کار بیش از حد طولانی است.";
     }
     for (const social of profile.socialLinks) {
       if (!social.url.trim() || social.url.trim().length > PUBLIC_PROFILE_LIMITS.externalUrl || !normalizePublicSocialUrl(social.kind, social.url))
@@ -297,10 +297,10 @@ export default function PublicProfileEditorClient({ embedded = false }: { embedd
         if (data.fieldErrors) {
           const errors: Record<string, string> = {};
           for (const [key, text] of Object.entries(data.fieldErrors)) {
-            const match = /^portfolioLinks\.(\d+)\.url$/.exec(key);
+            const match = /^portfolioLinks\.(\d+)\.(title|url)$/.exec(key);
             if (match) {
               const item = profile.portfolioLinks[Number(match[1])];
-              if (item) errors["portfolio." + item.id] = text;
+              if (item) errors["portfolio." + item.id + "." + match[2]] = text;
             } else errors[key] = text;
           }
           setFieldErrors(errors);
@@ -470,8 +470,8 @@ export default function PublicProfileEditorClient({ embedded = false }: { embedd
                     <div key={item.id} className="rounded-[20px] border border-violet-100 bg-white p-3">
                       <div className="flex items-center justify-between gap-2"><strong className="text-xs font-black text-slate-700">نمونه‌کار {(index + 1).toLocaleString("fa-IR")}</strong><button type="button" onClick={() => setProfile((p) => ({ ...p, portfolioLinks: p.portfolioLinks.filter((link) => link.id !== item.id) }))} className="inline-flex min-h-10 cursor-pointer items-center gap-1 rounded-xl px-3 text-xs font-black text-rose-600 hover:bg-rose-50"><Trash2 className="h-4 w-4" />حذف</button></div>
                       <div className="mt-2 grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
-                        <Field id={"portfolio-title-" + item.id} label="عنوان (اختیاری)" value={item.title} onChange={(value) => updatePortfolio(item.id, "title", value)} maxLength={80} placeholder="طراحی وب‌سایت" />
-                        <Field id={"portfolio-url-" + item.id} label="نشانی نمونه‌کار" value={item.url} onChange={(value) => updatePortfolio(item.id, "url", value)} dir="ltr" placeholder="https://example.com" maxLength={500} error={fieldErrors["portfolio." + item.id]} />
+                        <Field id={"portfolio-title-" + item.id} label="عنوان (اختیاری)" value={item.title} onChange={(value) => updatePortfolio(item.id, "title", value)} maxLength={80} error={fieldErrors["portfolio." + item.id + ".title"]} placeholder="طراحی وب‌سایت" />
+                        <Field id={"portfolio-url-" + item.id} label="نشانی نمونه‌کار" value={item.url} onChange={(value) => updatePortfolio(item.id, "url", value)} dir="ltr" placeholder="https://example.com" maxLength={500} error={fieldErrors["portfolio." + item.id + ".url"]} />
                       </div>
                     </div>
                   ))}
