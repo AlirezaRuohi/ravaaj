@@ -137,13 +137,15 @@ export default function PublicProfileEditorClient({ embedded = false }: { embedd
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const key = "rawag-public-identity-draft:" + (params.get("workspace") || "default");
-    setStorageKey(key);
-    const requested = params.get("profileTab");
-    if (isProfileTab(requested)) setTab(requested);
-    const returnTo = window.location.pathname + window.location.search;
-    const accountParams = new URLSearchParams({ view: "account", accountTab: "profile", returnTo });
-    if (params.get("workspace")) accountParams.set("workspace", params.get("workspace")!);
-    setAccountHref("/me?" + accountParams.toString());
+    const cancelInitial = scheduleEffectTask(() => {
+      setStorageKey(key);
+      const requested = params.get("profileTab");
+      if (isProfileTab(requested)) setTab(requested);
+      const returnTo = window.location.pathname + window.location.search;
+      const accountParams = new URLSearchParams({ view: "account", accountTab: "profile", returnTo });
+      if (params.get("workspace")) accountParams.set("workspace", params.get("workspace")!);
+      setAccountHref("/me?" + accountParams.toString());
+    });
     const onPop = () => {
       const next = new URLSearchParams(window.location.search).get("profileTab");
       setTab(isProfileTab(next) ? next : "identity");
@@ -154,7 +156,7 @@ export default function PublicProfileEditorClient({ embedded = false }: { embedd
       catch (error) { setLoadError(error instanceof Error ? error.message : "دریافت اطلاعات انجام نشد."); }
       finally { setLoading(false); }
     });
-    return () => { cancel(); window.removeEventListener("popstate", onPop); };
+    return () => { cancelInitial(); cancel(); window.removeEventListener("popstate", onPop); };
   }, [load]);
 
   useEffect(() => {
