@@ -6768,50 +6768,68 @@ function toFa(n: number) {
 function useMyInteractions() {
   const [data, setData] = useState<MyInteractions>(EMPTY_INTERACTIONS);
   const [loading, setLoading] = useState(true);
-  useEffect(() => {
-    let active = true;
-    fetch("/api/me/interactions", { credentials: "include" })
-      .then((r) => r.json())
-      .then((d) => {
-        if (!active) return;
-        setData({ saved: d.saved ?? [], supported: d.supported ?? [], following: d.following ?? [], voted: d.voted ?? [], reminders: d.reminders ?? [] });
-        setLoading(false);
-      })
-      .catch(() => active && setLoading(false));
-    return () => {
-      active = false;
-    };
+  const [loadError, setLoadError] = useState("");
+  const reload = useCallback(async () => {
+    setLoading(true);
+    setLoadError("");
+    try {
+      const result = await fetchDashboardJson<Partial<MyInteractions>>("/api/me/interactions", {}, { dedupe: false });
+      setData({
+        saved: result.saved ?? [], supported: result.supported ?? [],
+        following: result.following ?? [], voted: result.voted ?? [], reminders: result.reminders ?? [],
+      });
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : "دریافت فهرست‌ها انجام نشد.");
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
-  // حذف یک تعامل از داشبورد (خوش‌بینانه + persist با toggle-off)
-  const removeInteraction = (type: RemovableType, item: InteractionItem) => {
-    const key = LIST_KEY[type];
-    setData((d) => ({ ...d, [key]: d[key].filter((x) => !(x.entityType === item.entityType && x.slug === item.slug)) }));
-    fetch("/api/interactions", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
-      body: JSON.stringify({ entityType: item.entityType, slug: item.slug, type }),
-    }).catch(() => {});
+  useEffect(() => scheduleEffectTask(() => { void reload(); }), [reload]);
+
+  const removeInteraction = async (type: RemovableType, item: InteractionItem) => {
+    try {
+      const result = await fetchDashboardJson<{ ok: boolean; active: boolean }>("/api/interactions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ entityType: item.entityType, slug: item.slug, type, desiredState: false }),
+      }, { requireOk: true });
+      if (!result.ok || result.active !== false) throw new Error("حذف تعامل توسط سرور تأیید نشد.");
+      const key = LIST_KEY[type];
+      setData((current) => ({ ...current, [key]: current[key].filter((entry) => !(entry.entityType === item.entityType && entry.slug === item.slug)) }));
+      showDashboardToast({ type: "success", title: "مورد از فهرست حذف شد" });
+    } catch (error) {
+      showDashboardToast({ type: "error", title: "حذف انجام نشد", description: error instanceof Error ? error.message : "دوباره تلاش کن." });
+      throw error;
+    }
   };
 
-  const removeReminder = (launchKey: string) => {
-    setData((d) => ({ ...d, reminders: d.reminders.filter((r) => r.launchKey !== launchKey) }));
-    fetch(`/api/launch-reminders?launchKey=${encodeURIComponent(launchKey)}`, { method: "DELETE", credentials: "include" }).catch(() => {});
+  const removeReminder = async (launchKey: string) => {
+    try {
+      const result = await fetchDashboardJson<{ ok: boolean }>(
+        "/api/launch-reminders?launchKey=" + encodeURIComponent(launchKey),
+        { method: "DELETE" }, { requireOk: true },
+      );
+      if (!result.ok) throw new Error("لغو یادآوری تأیید نشد.");
+      setData((current) => ({ ...current, reminders: current.reminders.filter((item) => item.launchKey !== launchKey) }));
+      showDashboardToast({ type: "success", title: "یادآوری لانچ لغو شد" });
+    } catch (error) {
+      showDashboardToast({ type: "error", title: "لغو یادآوری ناموفق بود", description: error instanceof Error ? error.message : "دوباره تلاش کن." });
+      throw error;
+    }
   };
-
-  return { data, loading, removeInteraction, removeReminder };
+  return { data, loading, loadError, reload, removeInteraction, removeReminder };
 }
 
 // مودال تأیید حذف — قابل استفاده مجدد در داشبورد
 // مودالِ پایه: با Portal به body می‌رود تا از والدِ transform‌دارِ پنل خارج شود (وگرنه `fixed`
 // نسبت به همان والد جا می‌گیرد، تمام‌صفحه نمی‌شود و کاربر باید اسکرول کند). اسکرولِ پس‌زمینه هم قفل می‌شود.
-function ConfirmDeleteModal({ message, title = "حذف از داشبورد", confirmLabel = "حذف", onConfirm, onCancel }: { message: string; title?: string; confirmLabel?: string; onConfirm: () => void; onCancel: () => void }) {
+function ConfirmDeleteModal({ message, title = "حذف از داشبورد", confirmLabel = "حذف", onConfirm, onCancel, busy = false }: { message: string; title?: string; confirmLabel?: string; onConfirm: () => void; onCancel: () => void; busy?: boolean }) {
   return (
     <ModalPortal onClose={onCancel}>
       <div className="dashboard-panel-enter w-full max-w-sm overflow-hidden rounded-[1.8rem] border border-rose-100 bg-white text-right shadow-[0_30px_90px_rgba(76,29,149,0.18)]" onClick={(e) => e.stopPropagation()}>
         <div className="relative bg-gradient-to-l from-rose-50 via-white to-violet-50 p-5">
-          <button type="button" onClick={onCancel} className="group absolute left-4 top-4 grid h-8 w-8 place-items-center rounded-full bg-white/80 text-slate-400 ring-1 ring-slate-100 transition hover:bg-white hover:text-slate-700"><X className="h-4 w-4 transition-transform duration-300 group-hover:rotate-90" /></button>
+          <button type="button" onClick={onCancel} disabled={busy} className="group absolute left-4 top-4 grid h-8 w-8 place-items-center rounded-full bg-white/80 text-slate-400 ring-1 ring-slate-100 transition hover:bg-white hover:text-slate-700"><X className="h-4 w-4 transition-transform duration-300 group-hover:rotate-90" /></button>
           <div className="flex items-center gap-3">
             <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-rose-100 text-rose-600 shadow-sm"><Trash2 className="h-5 w-5" /></span>
             <div>
@@ -6823,7 +6841,7 @@ function ConfirmDeleteModal({ message, title = "حذف از داشبورد", con
         <div className="p-5 pt-4">
           <p className="text-sm font-bold leading-7 text-slate-500">{message}</p>
           <div className="mt-5 flex gap-2">
-            <button type="button" onClick={onConfirm} className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-2xl bg-rose-600 px-4 text-sm font-black text-white shadow-lg shadow-rose-100 transition hover:-translate-y-0.5 hover:bg-rose-700">
+            <button type="button" onClick={onConfirm} disabled={busy} className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-2xl bg-rose-600 px-4 text-sm font-black text-white shadow-lg shadow-rose-100 transition hover:-translate-y-0.5 hover:bg-rose-700">
               <Trash2 className="h-4 w-4" /> {confirmLabel}
             </button>
             <button type="button" onClick={onCancel} className="inline-flex h-11 items-center justify-center rounded-2xl bg-slate-100 px-5 text-sm font-black text-slate-600 transition hover:bg-slate-200">انصراف</button>
@@ -7072,7 +7090,7 @@ function InteractionGrid({
 }: {
   items: InteractionItem[];
   empty: string;
-  onDelete?: (item: InteractionItem) => void;
+  onDelete?: (item: InteractionItem) => Promise<void>;
   view: DashboardCollectionView;
   loading?: boolean;
 }) {
@@ -7087,16 +7105,13 @@ function InteractionGrid({
     return <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-8 text-center text-sm font-bold text-slate-400">{empty}</p>;
   }
 
-  const doDelete = () => {
-    if (!confirm) return;
-    const key = keyOf(confirm);
+  const doDelete = async () => {
+    if (!confirm || removing) return;
     const target = confirm;
-    setConfirm(null);
-    setRemoving(key);
-    window.setTimeout(() => {
-      onDelete?.(target);
-      setRemoving(null);
-    }, 230);
+    setRemoving(keyOf(target));
+    try { await onDelete?.(target); setConfirm(null); }
+    catch { /* Keep the modal open and allow retry. */ }
+    finally { setRemoving(null); }
   };
 
   return (
@@ -7106,7 +7121,7 @@ function InteractionGrid({
           const key = keyOf(item);
           const href = `${DETAIL_PREFIX[item.entityType]}${encodeURIComponent(item.slug)}`;
           return (
-            <div key={key} className={cn("group relative h-full transition-all duration-200 ease-out", removing === key && "scale-95 opacity-0")}>
+            <div key={key} className={cn("group relative h-full transition-all duration-200 ease-out", removing === key && "opacity-75")}>
               <Link
                 href={href}
                 className={cn(
@@ -7143,7 +7158,7 @@ function InteractionGrid({
         })}
       </div>
       <Paginator page={collection.page} pageCount={collection.pageCount} onChange={collection.setPage} total={collection.total} perPage={perPage} />
-      {confirm ? <ConfirmDeleteModal message={`«${confirm.title}» از این بخش داشبورد حذف شود؟`} onConfirm={doDelete} onCancel={() => setConfirm(null)} /> : null}
+      {confirm ? <ConfirmDeleteModal message={`«${confirm.title}» از این بخش داشبورد حذف شود؟`} onConfirm={() => { void doDelete(); }} onCancel={() => setConfirm(null)} busy={Boolean(removing)} /> : null}
     </>
   );
 }
@@ -7167,7 +7182,7 @@ function InteractionDashboardPanel({
   storageKey: string;
   empty: string;
 }) {
-  const { data, loading, removeInteraction } = useMyInteractions();
+  const { data, loading, loadError, reload, removeInteraction } = useMyInteractions();
   const [query, setQuery] = useState("");
   const [activeTab, setActiveTab] = useState<InteractionCollectionTab>("all");
   const [view, setView] = usePersistentCollectionView(storageKey);
@@ -7197,6 +7212,7 @@ function InteractionDashboardPanel({
         { label: "نیاز", value: toFa(counts.need), detail: "نیاز", icon: Lightbulb, tone: "orange" },
         { label: "همراهی", value: toFa(counts.campaign), detail: "همراهی", icon: Rocket, tone: "sky" },
       ]} />
+      {loadError ? <p className="rounded-2xl border border-rose-100 bg-rose-50 p-4 text-xs font-bold text-rose-700">{loadError} <button type="button" onClick={() => void reload()} className="mr-3 min-h-11 cursor-pointer font-black underline">تلاش دوباره</button></p> : null}
       <SectionShell title={title} subtitle="تب «همه» تمام موارد را بدون گروه‌بندی نمایش می‌دهد." action="" icon={Icon}>
         <DashboardCollectionToolbar
           query={query}
@@ -7259,7 +7275,7 @@ function FollowingDashboardPanel() {
 }
 
 function RemindersDashboardPanel() {
-  const { data, loading, removeReminder } = useMyInteractions();
+  const { data, loading, loadError, reload, removeReminder } = useMyInteractions();
   const [confirm, setConfirm] = useState<ReminderItem | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -7273,15 +7289,13 @@ function RemindersDashboardPanel() {
   const perPage = view === "grid" ? 9 : 8;
   const collection = usePaginated(filteredReminders, perPage);
 
-  const doDelete = () => {
-    if (!confirm) return;
+  const doDelete = async () => {
+    if (!confirm || removing) return;
     const key = confirm.launchKey;
-    setConfirm(null);
     setRemoving(key);
-    window.setTimeout(() => {
-      removeReminder(key);
-      setRemoving(null);
-    }, 230);
+    try { await removeReminder(key); setConfirm(null); }
+    catch { /* Keep the confirmation available for retry. */ }
+    finally { setRemoving(null); }
   };
 
   return (
@@ -7293,6 +7307,7 @@ function RemindersDashboardPanel() {
         icon={CalendarCheck}
       />
 
+      {loadError ? <p className="rounded-2xl border border-rose-100 bg-rose-50 p-4 text-xs font-bold text-rose-700">{loadError} <button type="button" onClick={() => void reload()} className="mr-3 min-h-11 cursor-pointer font-black underline">تلاش دوباره</button></p> : null}
       <SectionShell title="رونمایی‌های در انتظار" action="" icon={CalendarCheck}>
         <DashboardCollectionToolbar
           query={query}
@@ -7319,7 +7334,7 @@ function RemindersDashboardPanel() {
                 <article key={reminder.launchKey} className={cn(
                   "group relative overflow-hidden border border-orange-100 bg-orange-50/45 transition-all duration-200 ease-out",
                   view === "grid" ? "flex min-h-[190px] flex-col rounded-3xl p-4" : "flex items-center gap-3 rounded-2xl p-3 sm:p-4",
-                  removing === reminder.launchKey && "scale-95 opacity-0",
+                  removing === reminder.launchKey && "opacity-75",
                 )}>
                   <Link href={reminder.href} className={cn("min-w-0 flex flex-1", view === "grid" ? "flex-col" : "items-center gap-3")} aria-label={`مشاهده محصول ${reminder.title}`}>
                     <span className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-2xl bg-white text-orange-500 ring-1 ring-orange-100">
@@ -7344,7 +7359,7 @@ function RemindersDashboardPanel() {
           </>
         )}
       </SectionShell>
-      {confirm ? <ConfirmDeleteModal title="لغو یادآوری لانچ" confirmLabel="لغو یادآوری" message={`یادآوری رونمایی «${confirm.title}» لغو شود؟ پس از لغو، هنگام انتشار این محصول پیامکی دریافت نمی‌کنی.`} onConfirm={doDelete} onCancel={() => setConfirm(null)} /> : null}
+      {confirm ? <ConfirmDeleteModal title="لغو یادآوری لانچ" confirmLabel="لغو یادآوری" message={`یادآوری رونمایی «${confirm.title}» لغو شود؟ پس از لغو، هنگام انتشار این محصول پیامکی دریافت نمی‌کنی.`} onConfirm={() => { void doDelete(); }} onCancel={() => setConfirm(null)} busy={Boolean(removing)} /> : null}
     </div>
   );
 }
