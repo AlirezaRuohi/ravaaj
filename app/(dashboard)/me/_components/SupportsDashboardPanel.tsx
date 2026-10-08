@@ -4,7 +4,7 @@
 
 import Link from "next/link";
 
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 
 
 import { emojiFor } from "@/lib/emoji-icon";
@@ -13,6 +13,8 @@ import { ArrowLeft, Box, Rocket, Heart, Plus, Target, Trash2, X, type LucideIcon
 
 import { ResilientImage } from "@/components/media/ResilientImage";
 import { ModalPortal } from "@/components/dashboard/ModalPortal";
+import { showDashboardToast } from "@/components/dashboard/DashboardToast";
+import { fetchDashboardJson } from "@/lib/dashboard/client-request";
 import { CardGridSkeleton, DashboardCollectionToolbar, Paginator, usePaginated, usePersistentCollectionView, type DashboardCollectionView } from "./DashboardCollectionUi";
 
 type Tone = "violet" | "emerald" | "sky" | "orange" | "rose" | "slate";
@@ -193,7 +195,7 @@ const SUPPORT_FILTERS = [
 type SupportFilter = (typeof SUPPORT_FILTERS)[number]["id"];
 
 function SupportsDashboardPanel() {
-  const { data, loading, removeInteraction } = useMyInteractions();
+  const { data, loading, loadError, reload, removeInteraction } = useMyInteractions();
   const [filter, setFilter] = useState<SupportFilter>("all");
   const [query, setQuery] = useState("");
   const [view, setView] = usePersistentCollectionView("rawag-dashboard-supports-view");
@@ -233,6 +235,12 @@ function SupportsDashboardPanel() {
         ]}
       />
 
+      {loadError ? (
+        <div className="dashboard-card flex flex-wrap items-center justify-between gap-3 border-rose-100 p-4">
+          <p className="text-xs font-bold text-rose-700">{loadError}</p>
+          <button type="button" onClick={() => void reload()} className="min-h-11 cursor-pointer rounded-xl bg-rose-50 px-4 text-xs font-black text-rose-700">تلاش دوباره</button>
+        </div>
+      ) : null}
       <SectionShell title="حمایت‌شده‌ها" subtitle="تب «همه» تمام موارد را بدون دسته‌بندی جداگانه نمایش می‌دهد." action="" icon={Heart}>
         <DashboardCollectionToolbar
           query={query}
@@ -290,39 +298,66 @@ const LIST_KEY: Record<RemovableType, "saved" | "supported" | "following"> = { s
 function useMyInteractions() {
   const [data, setData] = useState<MyInteractions>(EMPTY_INTERACTIONS);
   const [loading, setLoading] = useState(true);
-  useEffect(() => {
-    let active = true;
-    fetch("/api/me/interactions", { credentials: "include" })
-      .then((r) => r.json())
-      .then((d) => {
-        if (!active) return;
-        setData({ saved: d.saved ?? [], supported: d.supported ?? [], following: d.following ?? [], voted: d.voted ?? [], reminders: d.reminders ?? [] });
-        setLoading(false);
-      })
-      .catch(() => active && setLoading(false));
-    return () => {
-      active = false;
-    };
+  const [loadError, setLoadError] = useState("");
+
+  const reload = useCallback(async () => {
+    setLoading(true);
+    setLoadError("");
+    try {
+      const payload = await fetchDashboardJson<Partial<MyInteractions>>("/api/me/interactions", {}, { dedupe: false });
+      setData({
+        saved: payload.saved ?? [], supported: payload.supported ?? [],
+        following: payload.following ?? [], voted: payload.voted ?? [], reminders: payload.reminders ?? [],
+      });
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : "دریافت تعامل‌ها انجام نشد.");
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
-  // حذف یک تعامل از داشبورد (خوش‌بینانه + persist با toggle-off)
-  const removeInteraction = (type: RemovableType, item: InteractionItem) => {
-    const key = LIST_KEY[type];
-    setData((d) => ({ ...d, [key]: d[key].filter((x) => !(x.entityType === item.entityType && x.slug === item.slug)) }));
-    fetch("/api/interactions", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
-      body: JSON.stringify({ entityType: item.entityType, slug: item.slug, type }),
-    }).catch(() => {});
+  useEffect(() => { void reload(); }, [reload]);
+
+  const removeInteraction = async (type: RemovableType, item: InteractionItem) => {
+    try {
+      const result = await fetchDashboardJson<{ ok: boolean; active: boolean }>(
+        "/api/interactions",
+        {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ entityType: item.entityType, slug: item.slug, type, desiredState: false }),
+        },
+        { requireOk: true },
+      );
+      if (!result.ok || result.active !== false) throw new Error("حذف تعامل از سمت سرور تأیید نشد.");
+      const key = LIST_KEY[type];
+      setData((current) => ({
+        ...current,
+        [key]: current[key].filter((entry) => !(entry.entityType === item.entityType && entry.slug === item.slug)),
+      }));
+      showDashboardToast({ type: "success", title: "حذف از فهرست انجام شد" });
+    } catch (error) {
+      showDashboardToast({ type: "error", title: "حذف انجام نشد", description: error instanceof Error ? error.message : "دوباره تلاش کن." });
+      throw error;
+    }
   };
 
-  const removeReminder = (launchKey: string) => {
-    setData((d) => ({ ...d, reminders: d.reminders.filter((r) => r.launchKey !== launchKey) }));
-    fetch(`/api/launch-reminders?launchKey=${encodeURIComponent(launchKey)}`, { method: "DELETE", credentials: "include" }).catch(() => {});
+  const removeReminder = async (launchKey: string) => {
+    try {
+      const result = await fetchDashboardJson<{ ok: boolean }>(
+        "/api/launch-reminders?launchKey=" + encodeURIComponent(launchKey),
+        { method: "DELETE" },
+        { requireOk: true },
+      );
+      if (!result.ok) throw new Error("لغو یادآوری تأیید نشد.");
+      setData((current) => ({ ...current, reminders: current.reminders.filter((item) => item.launchKey !== launchKey) }));
+      showDashboardToast({ type: "success", title: "یادآوری حذف شد" });
+    } catch (error) {
+      showDashboardToast({ type: "error", title: "لغو یادآوری ناموفق بود", description: error instanceof Error ? error.message : "دوباره تلاش کن." });
+      throw error;
+    }
   };
 
-  return { data, loading, removeInteraction, removeReminder };
+  return { data, loading, loadError, reload, removeInteraction, removeReminder };
 }
 
 function ConfirmDeleteModal({ message, title = "حذف از داشبورد", confirmLabel = "حذف", onConfirm, onCancel }: { message: string; title?: string; confirmLabel?: string; onConfirm: () => void; onCancel: () => void }) {
@@ -353,7 +388,7 @@ function ConfirmDeleteModal({ message, title = "حذف از داشبورد", con
   );
 }
 
-function InteractionGrid({ items, empty, onDelete, view, loading = false }: { items: InteractionItem[]; empty: string; onDelete?: (item: InteractionItem) => void; view: DashboardCollectionView; loading?: boolean }) {
+function InteractionGrid({ items, empty, onDelete, view, loading = false }: { items: InteractionItem[]; empty: string; onDelete?: (item: InteractionItem) => Promise<void>; view: DashboardCollectionView; loading?: boolean }) {
   const [confirm, setConfirm] = useState<InteractionItem | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
   const keyOf = (i: InteractionItem) => `${i.entityType}:${i.slug}`;
@@ -369,16 +404,19 @@ function InteractionGrid({ items, empty, onDelete, view, loading = false }: { it
     return <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm font-bold text-slate-400">{empty}</p>;
   }
 
-  const doDelete = () => {
-    if (!confirm) return;
-    const k = keyOf(confirm);
+  const doDelete = async () => {
+    if (!confirm || removing) return;
     const target = confirm;
-    setConfirm(null);
-    setRemoving(k); // انیمیشن خروج
-    window.setTimeout(() => {
-      onDelete?.(target);
+    const k = keyOf(target);
+    setRemoving(k);
+    try {
+      await onDelete?.(target);
+      setConfirm(null);
+    } catch {
+      // The modal stays open so the failed operation remains retryable.
+    } finally {
       setRemoving(null);
-    }, 230);
+    }
   };
 
   return (
@@ -425,7 +463,7 @@ function InteractionGrid({ items, empty, onDelete, view, loading = false }: { it
       </div>
       <Paginator page={page} pageCount={pageCount} onChange={setPage} total={total} perPage={perPage} />
       {confirm ? (
-        <ConfirmDeleteModal message={`«${confirm.title}» از این بخش داشبورد حذف شود؟`} onConfirm={doDelete} onCancel={() => setConfirm(null)} />
+        <ConfirmDeleteModal message=`«${confirm.title}» از این بخش داشبورد حذف شود؟`} onConfirm={() => { void doDelete(); }} onCancel={() => setConfirm(null)} />
       ) : null}
     </>
   );
