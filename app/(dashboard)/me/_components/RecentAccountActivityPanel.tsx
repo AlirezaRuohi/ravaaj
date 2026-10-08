@@ -41,6 +41,8 @@ type OverviewMetrics = {
 
 type OverviewPayload = {
   loggedIn?: boolean;
+  message?: string;
+  error?: string;
   metrics?: Partial<OverviewMetrics>;
   activity?: ActivityItem[];
 };
@@ -151,19 +153,16 @@ export default function RecentAccountActivityPanel() {
         .then(async (response) => {
           const payload = (await response.json().catch(() => ({}))) as OverviewPayload;
           if (!response.ok || payload.loggedIn === false) {
-            throw new Error("recent_activity_failed");
+            throw new Error(payload.message || payload.error || (payload.loggedIn === false ? "برای دیدن فعالیت‌ها وارد حساب شو." : "دریافت فعالیت‌ها انجام نشد."));
           }
           if (!active) return;
           setMetrics({ ...EMPTY_METRICS, ...(payload.metrics ?? {}) });
           setActivity(Array.isArray(payload.activity) ? payload.activity : []);
           setPage(1);
         })
-        .catch(() => {
+        .catch((cause) => {
           if (!active) return;
-          setMetrics(EMPTY_METRICS);
-          setActivity([]);
-          setPage(1);
-          setError("فعالیت‌ها دریافت نشدند. اتصال را بررسی کن و دوباره تلاش کن.");
+          setError(cause instanceof Error ? cause.message : "فعالیت‌ها دریافت نشدند. دوباره تلاش کن.");
         })
         .finally(() => {
           if (active) setLoading(false);
@@ -236,7 +235,7 @@ export default function RecentAccountActivityPanel() {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+      {!error ? <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {summary.map((item) => {
           const Icon = item.icon;
           return (
@@ -249,7 +248,7 @@ export default function RecentAccountActivityPanel() {
             </article>
           );
         })}
-      </div>
+      </div> : null}
 
       <div className="dashboard-card p-4 sm:p-5">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">

@@ -68,30 +68,34 @@ export function WalletDashboardPanel() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [loadError, setLoadError] = useState("");
+  const [reloadVersion, setReloadVersion] = useState(0);
   const [amount, setAmount] = useState(250_000);
 
   useEffect(() => {
     const controller = new AbortController();
+    const initial = () => { setLoading(true); setLoadError(""); };
+    initial();
     fetch("/api/me/wallet?take=10", {
       credentials: "include",
       cache: "no-store",
       signal: controller.signal,
     })
       .then(async (response) => {
-        const payload = await response.json();
+        const payload = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(payload.message || "کیف پول دریافت نشد.");
         setData(payload);
       })
       .catch((cause) => {
         if (!controller.signal.aborted) {
-          setError(cause instanceof Error ? cause.message : "کیف پول دریافت نشد.");
+          setLoadError(cause instanceof Error ? cause.message : "کیف پول دریافت نشد.");
         }
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, []);
+  }, [reloadVersion]);
 
   async function startTopup() {
     setBusy(true);
@@ -152,6 +156,8 @@ export function WalletDashboardPanel() {
             <div key={index} className="dashboard-card min-h-36 animate-pulse bg-slate-50 p-4" />
           ))}
         </div>
+      ) : loadError ? (
+        <div role="alert" className="dashboard-card rounded-2xl border border-rose-100 bg-rose-50 p-5 text-center"><p className="text-sm font-black text-rose-700">{loadError}</p><button type="button" onClick={() => setReloadVersion((v) => v + 1)} className="mt-3 min-h-11 rounded-xl bg-white px-4 text-xs font-black text-rose-700">تلاش دوباره</button></div>
       ) : (
         <div className="grid gap-3 min-[520px]:grid-cols-2 xl:grid-cols-4">
           {BALANCE_CARDS.map(({ label, key, icon: Icon, tone }) => {

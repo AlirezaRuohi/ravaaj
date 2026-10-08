@@ -314,6 +314,8 @@ function campaignHasDeliveryInProgress(campaign: TrackedCampaign) {
 function CampaignTrackingDashboardPanel() {
   const returnStateRef = useRef<ReturnType<typeof readTrackingReturnState> | null>(null);
   const [campaigns, setCampaigns] = useState<TrackedCampaign[] | null>(null);
+  const [loadError, setLoadError] = useState("");
+  const [reloadVersion, setReloadVersion] = useState(0);
   const [query, setQuery] = useState("");
   const [activeTab, setActiveTab] = useState<CampaignTrackingTab>("all");
   const [view, setView] = usePersistentCollectionView("rawag-supported-campaign-layout");
@@ -331,19 +333,20 @@ function CampaignTrackingDashboardPanel() {
 
   useEffect(() => {
     let active = true;
+    const initialize = () => { setCampaigns(null); setLoadError(""); };
+    const cancel = scheduleEffectTask(initialize);
     fetch("/api/me/campaign-tracking", { credentials: "include" })
-      .then((response) => response.json())
-      .then((body) => {
-        if (active) setCampaigns(Array.isArray(body.campaigns) ? body.campaigns as TrackedCampaign[] : []);
+      .then(async (response) => {
+        const body = await response.json().catch(() => ({})) as { campaigns?: TrackedCampaign[]; message?: string; error?: string; ok?: boolean };
+        if (!response.ok || body.ok === false) throw new Error(body.message || body.error || "دریافت همراهی‌های پیگیری‌شده ناموفق بود.");
+        if (active) setCampaigns(Array.isArray(body.campaigns) ? body.campaigns : []);
       })
-      .catch(() => {
-        if (active) setCampaigns([]);
-      });
-    return () => { active = false; };
-  }, []);
+      .catch((cause) => { if (active) setLoadError(cause instanceof Error ? cause.message : "دریافت پیگیری‌ها ناموفق بود."); });
+    return () => { active = false; cancel(); };
+  }, [reloadVersion]);
 
   const list = campaigns ?? [];
-  const loading = campaigns === null;
+  const loading = campaigns === null && !loadError;
   const totalContribution = useMemo(
     () => list.reduce((sum, campaign) => sum + campaign.myContribution, 0),
     [list],
@@ -407,6 +410,8 @@ function CampaignTrackingDashboardPanel() {
   return (
     <div className="dashboard-panel-enter space-y-5">
       <TabPageHeader />
+      {loadError ? <div role="alert" className="dashboard-card rounded-2xl border border-rose-100 bg-rose-50 p-5 text-center"><p className="text-sm font-black text-rose-700">{loadError}</p><button type="button" onClick={() => setReloadVersion((v) => v + 1)} className="mt-3 min-h-11 rounded-xl bg-white px-4 text-xs font-black text-rose-700">تلاش دوباره</button></div> : null}
+      {!loadError ? <>
       <DashboardMetricCards
         items={[
           { label: "همراهی در پیگیری", value: toFa(list.length), detail: "همه موارد پیگیری‌شده", icon: Rocket, tone: "violet" },
@@ -463,6 +468,7 @@ function CampaignTrackingDashboardPanel() {
           </>
         )}
       </SectionShell>
+      </> : null}
     </div>
   );
 }
