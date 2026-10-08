@@ -55,19 +55,22 @@ export default function IndependentIdentityCreator() {
   }
 
   return (
-    <section className="mt-5 rounded-[28px] border border-dashed border-violet-200 bg-violet-50/40 p-5 sm:p-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <div className="flex items-center gap-2"><BriefcaseBusiness className="h-4 w-4 text-violet-700" /><h2 className="text-sm font-black text-slate-900">هویت مستقل جدید</h2></div>
-          <p className="mt-2 text-xs font-bold leading-6 text-slate-500">برای برند، تیم یا شرکت می‌توانی یک هویت مستقل بسازی؛ بدون اینکه مجبور باشی همکار دعوت کنی یا Plus داشته باشی.</p>
+    <section aria-label="ساخت هویت مستقل" className="flex h-full min-w-0 flex-col rounded-[28px] border border-dashed border-violet-200 bg-violet-50/40 p-5 sm:p-6">
+      <div className="flex min-w-0 items-start gap-3">
+        <span aria-hidden="true" className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white text-violet-700 ring-1 ring-violet-100">
+          <BriefcaseBusiness className="h-5 w-5" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 className="text-base font-black text-slate-900">هویت مستقل جدید</h2>
+          <p className="mt-2 text-xs font-bold leading-6 text-slate-500">برای برند، تیم یا شرکت یک هویت جدا بساز؛ بدون نیاز به دعوت همکار یا اشتراک Plus.</p>
         </div>
-        <button type="button" onClick={() => setOpen((value) => !value)} className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-4 text-xs font-black text-violet-700 shadow-sm ring-1 ring-violet-100">
-          <Plus className="h-4 w-4" /> {open ? "بستن فرم" : "ساخت هویت مستقل"}
-        </button>
       </div>
+      <button type="button" onClick={() => setOpen((value) => !value)} aria-expanded={open} aria-controls="independent-identity-creation-form" className="mt-5 inline-flex min-h-11 self-end items-center justify-center gap-2 rounded-xl border border-violet-100 bg-white px-4 text-xs font-black text-violet-700 shadow-sm transition-colors hover:border-violet-200 hover:bg-violet-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200">
+        <Plus className="h-4 w-4" aria-hidden="true" /> {open ? "بستن فرم" : "ساخت هویت مستقل"}
+      </button>
 
       {open ? (
-        <div className="mt-5 border-t border-violet-100 pt-5">
+        <div id="independent-identity-creation-form" className="mt-5 border-t border-violet-100 pt-5">
           {message ? <div className="mb-4 rounded-2xl border border-rose-200 bg-rose-50 p-3 text-xs font-black text-rose-700">{message}</div> : null}
           <div className="grid gap-3 sm:grid-cols-2">
             <input value={form.displayName} onChange={(event) => setForm((current) => ({ ...current, displayName: event.target.value }))} maxLength={100} placeholder="نام برند یا تیم" className="h-11 rounded-xl border border-violet-100 bg-white px-3 text-sm font-bold outline-none" />
