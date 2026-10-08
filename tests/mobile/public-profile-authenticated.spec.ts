@@ -72,3 +72,85 @@ test.describe("public identity — authenticated isolated QA", () => {
     }
   });
 });
+
+
+const usernameMissingState = process.env.RAWAG_E2E_USERNAMELESS_STORAGE_STATE;
+test.describe("public identity — genuine username gate QA", () => {
+  test.use({ storageState: usernameMissingState || { cookies: [], origins: [] } });
+  test.skip(
+    process.env.RAWAG_E2E_ISOLATED_DB !== "1" || !usernameMissingState,
+    "Requires a second, separately authenticated QA user with no username.",
+  );
+
+  test("username is missing: show first viewport gate, inert editor and private-only save", async ({ page }, testInfo) => {
+    if (test.info().project.use.baseURL !== qaBase) throw new Error("Local isolated QA only.");
+    await page.setViewportSize({ width: 390, height: 844 });
+    const originalResponse = await page.request.get("/api/me/public-profile");
+    expect(originalResponse.ok()).toBe(true);
+    const original = await originalResponse.json() as { username: string | null; profile: Record<string, unknown> };
+    expect(original.username).toBeFalsy();
+    try {
+      await page.goto("/me/public-profile?workspace=qa-workspace");
+      await expect(page.getByText("برای شروع انتشار، نام کاربری لازم است")).toBeVisible();
+      await expect(page.locator("[inert]")).toHaveCount(1);
+      await expect(page.getByRole("link", { name: "ثبت نام کاربری" }).first()).toHaveAttribute("href", /workspace=qa-workspace/);
+      await page.screenshot({ path: testInfo.outputPath("public-profile-username-gate-390.png"), fullPage: true });
+      await page.getByRole("button", { name: "ادامه به‌صورت پیش‌نویس خصوصی" }).click();
+      await expect(page.locator("[inert]")).toHaveCount(0);
+      await page.locator("#public-headline").fill("عنوان خصوصی آزمایشی");
+      await page.getByRole("button", { name: "ذخیره تغییرات" }).click();
+      await expect(page.getByText("تغییرات ذخیره شد", { exact: true })).toBeVisible();
+      const persisted = await page.request.get("/api/me/public-profile");
+      expect((await persisted.json()).profile.visibility).toBe("private");
+      await page.screenshot({ path: testInfo.outputPath("public-profile-private-draft-390.png"), fullPage: true });
+    } finally {
+      const restored = await page.request.patch("/api/me/public-profile", { data: original.profile });
+      expect(restored.ok()).toBe(true);
+    }
+  });
+});
+
+test.describe("public identity — multi-link persistence QA", () => {
+  test.use({ storageState: storageState || { cookies: [], origins: [] } });
+  test.skip(!enabled, "Requires a signed-in isolated QA account.");
+
+  test("two portfolio links and a single selected social link persist after refresh", async ({ page }, testInfo) => {
+    if (test.info().project.use.baseURL !== qaBase) throw new Error("Local isolated QA only.");
+    const before = await page.request.get("/api/me/public-profile");
+    expect(before.ok()).toBe(true);
+    const original = await before.json() as { username?: string | null; profile: Record<string, unknown> };
+    test.skip(!original.username, "Requires QA username.");
+    try {
+      const cleared = await page.request.patch("/api/me/public-profile", {
+        data: { ...original.profile, portfolioLinks: [], portfolioUrl: "", socialLinks: [] },
+      });
+      expect(cleared.ok()).toBe(true);
+      await page.goto("/me/public-profile?profileTab=links");
+      await page.getByRole("button", { name: "افزودن نمونه‌کار" }).click();
+      await page.getByRole("button", { name: "افزودن نمونه‌کار" }).click();
+      const titles = page.getByLabel("عنوان (اختیاری)");
+      const urls = page.getByLabel("نشانی نمونه‌کار");
+      await titles.nth(0).fill("نمونه اول");
+      await urls.nth(0).fill("https://example.org/one");
+      await titles.nth(1).fill("نمونه دوم");
+      await urls.nth(1).fill("https://example.org/two");
+      await page.getByRole("button", { name: "افزودن لینک" }).click();
+      await page.getByRole("button", { name: "اینستاگرام", exact: true }).click();
+      await page.locator("#social-instagram").fill("https://instagram.com/rawag_qa");
+      await page.getByRole("button", { name: "ذخیره تغییرات" }).click();
+      await expect(page.getByText("تغییرات ذخیره شد", { exact: true })).toBeVisible();
+      await page.reload();
+      await expect(page.getByRole("tab", { name: "لینک‌ها و نمونه‌کار" })).toHaveAttribute("aria-selected", "true");
+      await expect(page.getByLabel("نشانی نمونه‌کار")).toHaveCount(2);
+      await expect(page.locator("#social-instagram")).toHaveValue("https://instagram.com/rawag_qa");
+      const after = await page.request.get("/api/me/public-profile");
+      const saved = (await after.json()).profile as { portfolioLinks: unknown[]; socialLinks: unknown[] };
+      expect(saved.portfolioLinks).toHaveLength(2);
+      expect(saved.socialLinks).toHaveLength(1);
+      await page.screenshot({ path: testInfo.outputPath("public-profile-two-portfolios-and-instagram.png"), fullPage: true });
+    } finally {
+      const restored = await page.request.patch("/api/me/public-profile", { data: original.profile });
+      expect(restored.ok()).toBe(true);
+    }
+  });
+});
