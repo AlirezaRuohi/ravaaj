@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { ArrowRight, AtSign, Briefcase, Camera, Check, ChevronDown, Code2, ExternalLink, Eye, EyeOff, Globe2, Link2, Loader2, MapPin, PlayCircle, Plus, Save, Send, ShieldCheck, Trash2, UserRound, Video, X, type LucideIcon } from "lucide-react";
 import { UserAvatar } from "@/components/UserAvatar";
-import { IdentityImpactPreview } from "@/components/identity/IdentityImpactPreview";
 import { readyAvatars } from "@/lib/avatars";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { DashboardPageHeader } from "@/components/dashboard/DashboardPageHeader";
@@ -539,10 +538,6 @@ export default function PublicProfileEditorClient({ embedded = false }: { embedd
               ) : null}
               <p className="text-[11px] font-bold leading-6 text-slate-400">این فقط پیش‌نمایش اطلاعات فرم است و نشان‌دهنده انتشار آن نیست.</p>
             </section>
-            <details className="dashboard-card p-4">
-              <summary className="min-h-11 cursor-pointer text-xs font-black text-slate-700">پیش‌نمایش اثر هویت روی محتوا</summary>
-              <div className="mt-3"><IdentityImpactPreview displayName={effectiveDisplayName} avatar={effectiveAvatar} /></div>
-            </details>
           </div>
         </div>
 
