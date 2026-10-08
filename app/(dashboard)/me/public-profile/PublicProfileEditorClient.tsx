@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { ArrowRight, AtSign, Check, ChevronDown, ExternalLink, Eye, EyeOff, Github, Globe2, Instagram, Linkedin, Link2, Loader2, MapPin, PlayCircle, Plus, Save, Send, ShieldCheck, Trash2, UserRound, X, Youtube, type LucideIcon } from "lucide-react";
+import { ArrowRight, AtSign, Briefcase, Camera, Check, ChevronDown, Code2, ExternalLink, Eye, EyeOff, Globe2, Link2, Loader2, MapPin, PlayCircle, Plus, Save, Send, ShieldCheck, Trash2, UserRound, Video, X, type LucideIcon } from "lucide-react";
 import { UserAvatar } from "@/components/UserAvatar";
 import { IdentityImpactPreview } from "@/components/identity/IdentityImpactPreview";
 import { readyAvatars } from "@/lib/avatars";
@@ -54,8 +54,8 @@ const SOCIAL_NAMES: Record<PublicSocialLinkKind, string> = {
   telegram: "تلگرام", youtube: "یوتیوب", aparat: "آپارات", other: "لینک دیگر",
 };
 const SOCIAL_ICONS: Record<PublicSocialLinkKind, LucideIcon> = {
-  instagram: Instagram, linkedin: Linkedin, github: Github, x: AtSign,
-  telegram: Send, youtube: Youtube, aparat: PlayCircle, other: Link2,
+  instagram: Camera, linkedin: Briefcase, github: Code2, x: AtSign,
+  telegram: Send, youtube: Video, aparat: PlayCircle, other: Link2,
 };
 
 function SocialIcon({ kind }: { kind: PublicSocialLinkKind }) {
