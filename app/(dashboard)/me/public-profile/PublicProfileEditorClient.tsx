@@ -342,7 +342,7 @@ export default function PublicProfileEditorClient({ embedded = false }: { embedd
     <section dir="rtl" className="dashboard-card mx-auto max-w-2xl p-6 text-center">
       <h2 className="text-lg font-black text-slate-950">اطلاعات پروفایل دریافت نشد</h2>
       <p className="mt-2 text-sm font-bold leading-7 text-slate-600">{loadError}</p>
-      <button type="button" className="mt-5 min-h-11 cursor-pointer rounded-2xl bg-violet-700 px-6 text-sm font-black text-white" onClick={() => { setLoading(true); void load(storageKey).catch((error) => setLoadError(error instanceof Error ? error.message : "خطا در دریافت اطلاعات")).finally(() => setLoading(false)); }}>تلاش دوباره</button>
+      <button type="button" className="mt-5 min-h-11 cursor-pointer rounded-2xl bg-violet-700 px-6 text-sm font-black text-white" onClick={() => { setLoading(true); const workspaceKey = new URLSearchParams(window.location.search).get("workspace") || "default"; void load(workspaceKey).catch((error) => setLoadError(error instanceof Error ? error.message : "خطا در دریافت اطلاعات")).finally(() => setLoading(false)); }}>تلاش دوباره</button>
     </section>
   );
 
