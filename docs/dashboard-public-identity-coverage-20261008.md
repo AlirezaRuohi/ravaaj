@@ -76,3 +76,6 @@ Commit series after initial PR: `8501358` → `46fb3b5` → `0607d4f` → `0faa6
 
 ### Campaign dashboard list
 - The owner campaign list now differentiates failed GET from no campaigns, surfaces Retry, uses loading placeholders instead of early zero metrics, and holds the deletion confirmation dialog during the actual DELETE request.
+
+### Need discussions in the main dashboard
+- The separate need/entity discussion panel previously discarded GET failures and gave generic messages for failed replies/deletes. It now shows an explicit load error + Retry, preserves the unsent reply, retains delete confirmation on failure and only mutates local data after server confirmation.
