@@ -54,3 +54,8 @@ Commit series after initial PR: `8501358` → `46fb3b5` → `0607d4f` → `0faa6
 **Known incomplete items:** End-to-end coverage of user support tickets, payment receipts/refunds, every account/address mutation, campaign community stage/order editing, auto-save edge cases, and general read-only retry/error states is not independently validated. UI screenshot matrix and keyboard/screen-reader runtime are not produced by source inspection. PostgreSQL fixture and backup/restore rehearsal are not yet run against an isolated database in this change series; Production database must not be used for tests.
 
 **Release decision:** A Vercel `READY` preview confirms its configured application build gate, not a completed PostgreSQL migration, logged-in browser workflow, screenshot capture, or successful GitHub Actions. Keep PR draft and Production unchanged until the remaining operational gates are verified.
+
+### Ticket and notification follow-up
+- Ticket creation, close and reply now distinguish request-level failure from success; closing the ticket no longer changes the list before confirmation. Thread GET failures still need an independently verified retry/error state.
+- Notification read/unread mutations now apply local changes only after the server confirms success; a failed mutation no longer rolls back an entire concurrent notification-list snapshot. GET polling/navigation behavior remains unchanged.
+- These changes are code-reviewed, with source contract assertions; authenticated end-to-end behavior remains unverified.
