@@ -3989,67 +3989,51 @@ function ProductsDashboardPanel() {
   const saveEdit = async (vals: Record<string, string>) => {
     if (!editing) return;
     const slug = editing.slug;
-    const previousProducts = products;
-    const previousSelectedProduct = selectedProduct;
-    setProducts((ps) => ps.map((p) => (p.slug === slug ? patchFields(p, vals) : p)));
-    setSelectedProduct((sp) => (sp && sp.slug === slug ? patchFields(sp, vals) : sp));
-    setEditing(null);
     try {
-      const res = await fetch(`/api/products/${encodeURIComponent(slug)}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({
-          name: vals.name,
-          tagline: vals.tagline,
-          shortDescription: vals.shortDescription,
-          description: vals.description,
-          category: vals.category,
-          platform: vals.platform,
-          language: vals.language,
-          accessModel: vals.accessModel,
-          website: vals.website,
-        }),
-      });
-      const responseBody = await res.json().catch(() => null) as { error?: string } | null;
-      if (!res.ok) throw new Error(responseBody?.error || "ذخیره تغییرات نیاز ناموفق بود.");
+      const result = await fetchDashboardJson<{ ok?: boolean; error?: string; message?: string }>(
+        "/api/products/" + encodeURIComponent(slug),
+        {
+          method: "PATCH", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: vals.name, tagline: vals.tagline, shortDescription: vals.shortDescription,
+            description: vals.description, category: vals.category, platform: vals.platform,
+            language: vals.language, accessModel: vals.accessModel, website: vals.website,
+          }),
+        },
+        { requireOk: true },
+      );
+      if (result.ok === false) throw new Error(result.message || result.error || "ذخیره محصول تأیید نشد.");
       if (!productPanelActiveRef.current) return;
+      setProducts((items) => items.map((item) => item.slug === slug ? patchFields(item, vals) : item));
+      setSelectedProduct((item) => item?.slug === slug ? patchFields(item, vals) : item);
+      setEditing(null);
       showDashboardToast({ type: "success", title: "تغییرات محصول ذخیره شد" });
-    } catch {
+    } catch (error) {
       if (!productPanelActiveRef.current) return;
-      setProducts(previousProducts);
-      setSelectedProduct(previousSelectedProduct);
-      showDashboardToast({ type: "error", title: "ذخیره محصول ناموفق بود", description: "لطفاً اتصال اینترنت را بررسی کن و دوباره تلاش کن." });
+      showDashboardToast({ type: "error", title: "ذخیره محصول ناموفق بود", description: error instanceof Error ? error.message : "دوباره تلاش کن." });
     }
   };
 
-  const doDelete = () => {
-    if (!confirmDel) return;
+  const doDelete = async () => {
+    if (!confirmDel || removing) return;
     const slug = confirmDel.slug;
-    const previousProducts = products;
-    const previousSelectedProduct = selectedProduct;
-    setConfirmDel(null);
-    setSelectedProduct((sp) => (sp && sp.slug === slug ? null : sp));
     setRemoving(slug);
-    window.setTimeout(() => {
-      if (productPanelActiveRef.current) {
-        setProducts((ps) => ps.filter((p) => p.slug !== slug));
-        setRemoving(null);
-      }
-      fetch(`/api/products/${encodeURIComponent(slug)}`, { method: "DELETE", credentials: "include" })
-        .then((res) => {
-          if (!res.ok) throw new Error("delete failed");
-          if (productPanelActiveRef.current) {
-            showDashboardToast({ type: "success", title: "محصول حذف شد" });
-          }
-        })
-        .catch(() => {
-          if (!productPanelActiveRef.current) return;
-          setProducts(previousProducts);
-          setSelectedProduct(previousSelectedProduct);
-          showDashboardToast({ type: "error", title: "حذف محصول ناموفق بود" });
-        });
-    }, 230);
+    try {
+      const result = await fetchDashboardJson<{ ok?: boolean; message?: string; error?: string }>(
+        "/api/products/" + encodeURIComponent(slug), { method: "DELETE" }, { requireOk: true },
+      );
+      if (result.ok === false) throw new Error(result.message || result.error || "حذف محصول تأیید نشد.");
+      if (!productPanelActiveRef.current) return;
+      setProducts((items) => items.filter((item) => item.slug !== slug));
+      setSelectedProduct((item) => item?.slug === slug ? null : item);
+      setConfirmDel(null);
+      showDashboardToast({ type: "success", title: "محصول حذف شد" });
+    } catch (error) {
+      if (!productPanelActiveRef.current) return;
+      showDashboardToast({ type: "error", title: "حذف محصول ناموفق بود", description: error instanceof Error ? error.message : "دوباره تلاش کن." });
+    } finally {
+      if (productPanelActiveRef.current) setRemoving(null);
+    }
   };
 
   const productModals = (
@@ -4724,57 +4708,48 @@ function NeedsDashboardPanel() {
   const saveEdit = async (vals: Record<string, string>) => {
     if (!editing) return;
     const slug = editing.slug;
-    const previousNeeds = needs;
-    const previousSelectedNeed = selectedNeed;
-    setNeeds((ns) => ns.map((n) => (n.slug === slug ? { ...n, title: vals.title, description: vals.description, subtitle: vals.description.slice(0, 120), category: vals.category } : n)));
-    setSelectedNeed((s) => (s && s.slug === slug ? { ...s, title: vals.title, description: vals.description, subtitle: vals.description.slice(0, 120), category: vals.category } : s));
-    setEditing(null);
     try {
-      const res = await fetch(`/api/needs/${encodeURIComponent(slug)}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ title: vals.title, description: vals.description, category: vals.category }),
+      const result = await fetchDashboardJson<{ ok?: boolean; message?: string; error?: string }>(
+        "/api/needs/" + encodeURIComponent(slug),
+        { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: vals.title, description: vals.description, category: vals.category }) },
+        { requireOk: true },
+      );
+      if (result.ok === false) throw new Error(result.message || result.error || "ویرایش نیاز تأیید نشد.");
+      if (!needsPanelActiveRef.current) return;
+      const patch = (item: typeof needs[number]) => ({
+        ...item, title: vals.title, description: vals.description,
+        subtitle: vals.description.slice(0, 120), category: vals.category,
       });
-      const responseBody = await res.json().catch(() => null) as { error?: string } | null;
-      if (!res.ok) throw new Error(responseBody?.error || "ذخیره تغییرات نیاز ناموفق بود.");
+      setNeeds((items) => items.map((item) => item.slug === slug ? patch(item) : item));
+      setSelectedNeed((item) => item?.slug === slug ? patch(item) : item);
+      setEditing(null);
+      showDashboardToast({ type: "success", title: "تغییرات نیاز ذخیره شد" });
+    } catch (error) {
       if (!needsPanelActiveRef.current) return;
-      showDashboardToast({ type: "success", title: "نیاز ذخیره شد" });
-    } catch {
-      if (!needsPanelActiveRef.current) return;
-      setNeeds(previousNeeds);
-      setSelectedNeed(previousSelectedNeed);
-      showDashboardToast({ type: "error", title: "ذخیره نیاز ناموفق بود" });
+      showDashboardToast({ type: "error", title: "ذخیره نیاز ناموفق بود", description: error instanceof Error ? error.message : "دوباره تلاش کن." });
     }
   };
 
-  const doDelete = () => {
-    if (!confirmDel) return;
+  const doDelete = async () => {
+    if (!confirmDel || removing) return;
     const slug = confirmDel.slug;
-    const previousNeeds = needs;
-    const previousSelectedNeed = selectedNeed;
-    setConfirmDel(null);
     setRemoving(slug);
-    window.setTimeout(() => {
-      if (needsPanelActiveRef.current) {
-        setNeeds((ns) => ns.filter((n) => n.slug !== slug));
-        setSelectedNeed((s) => (s && s.slug === slug ? null : s));
-        setRemoving(null);
-      }
-      fetch(`/api/needs/${encodeURIComponent(slug)}`, { method: "DELETE", credentials: "include" })
-        .then((res) => {
-          if (!res.ok) throw new Error("delete failed");
-          if (needsPanelActiveRef.current) {
-            showDashboardToast({ type: "success", title: "نیاز حذف شد" });
-          }
-        })
-        .catch(() => {
-          if (!needsPanelActiveRef.current) return;
-          setNeeds(previousNeeds);
-          setSelectedNeed(previousSelectedNeed);
-          showDashboardToast({ type: "error", title: "حذف نیاز ناموفق بود" });
-        });
-    }, 230);
+    try {
+      const result = await fetchDashboardJson<{ ok?: boolean; message?: string; error?: string }>(
+        "/api/needs/" + encodeURIComponent(slug), { method: "DELETE" }, { requireOk: true },
+      );
+      if (result.ok === false) throw new Error(result.message || result.error || "حذف نیاز تأیید نشد.");
+      if (!needsPanelActiveRef.current) return;
+      setNeeds((items) => items.filter((item) => item.slug !== slug));
+      setSelectedNeed((item) => item?.slug === slug ? null : item);
+      setConfirmDel(null);
+      showDashboardToast({ type: "success", title: "نیاز حذف شد" });
+    } catch (error) {
+      if (!needsPanelActiveRef.current) return;
+      showDashboardToast({ type: "error", title: "حذف نیاز ناموفق بود", description: error instanceof Error ? error.message : "دوباره تلاش کن." });
+    } finally {
+      if (needsPanelActiveRef.current) setRemoving(null);
+    }
   };
 
   const wants = needs.reduce((s, n) => s + n.wants, 0);
