@@ -45,6 +45,7 @@ import { UserAvatar } from "@/components/UserAvatar";
 import { IdentityAvatar } from "@/components/identity/IdentityAvatar";
 import { avatarById, normalizeReadyAvatarId, readyAvatars } from "@/lib/avatars";
 import { validatePasswordPolicy } from "@/lib/auth/password-policy";
+import { isPublicProfileUsernameReady } from "@/lib/auth/username-policy";
 import { useCurrentUser } from "@/lib/hooks/useCurrentUser";
 import {
   MEDIA_UPLOAD_RULES,
@@ -2151,7 +2152,7 @@ export default function AccountDashboardPanel() {
       }
       showDashboardToast({ type: "success", title: "پروفایل ذخیره شد" });
       await refresh();
-      if (!extra?.avatar && returnToPublicProfile && typeof savedUser?.username === "string" && /^[a-zA-Z0-9_]{3,24}$/.test(savedUser.username)) {
+      if (!extra?.avatar && returnToPublicProfile && !isPublicProfileUsernameReady(user?.username) && isPublicProfileUsernameReady(savedUser?.username)) {
         window.location.assign(returnToPublicProfile);
       }
       return true;
