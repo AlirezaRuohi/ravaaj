@@ -54,14 +54,16 @@ function statusLabel(status: string) {
   if (status === "failed") return "ناموفق";
   if (status === "reversed") return "برگشت‌خورده";
   if (status === "refunded") return "بازپرداخت‌شده";
-  return "تکمیل‌شده";
+  if (status === "completed" || status === "success") return "تکمیل‌شده";
+  return "وضعیت نامشخص";
 }
 
 function statusClass(status: string) {
   if (status === "pending" || status === "pending_gateway") return "bg-amber-50 text-amber-700";
   if (status === "failed") return "bg-rose-50 text-rose-700";
   if (status === "reversed" || status === "refunded") return "bg-violet-50 text-violet-700";
-  return "bg-emerald-50 text-emerald-700";
+  if (status === "completed" || status === "success") return "bg-emerald-50 text-emerald-700";
+  return "bg-slate-100 text-slate-700";
 }
 
 export function WalletTransactionsReceiptPanel() {

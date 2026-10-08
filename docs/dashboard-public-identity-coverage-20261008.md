@@ -68,3 +68,8 @@ Commit series after initial PR: `8501358` → `46fb3b5` → `0607d4f` → `0faa6
 - **Account address:** API-confirmed save is required; address and postal code show inline, ARIA-associated validation errors and focus the invalid field. The existing single-address canonical data model is unchanged.
 - **Evidence:** Source contract tests were added to `lib/release/dashboard-public-identity-contract.test.mjs`. Once the final Vercel preview is READY, its gate confirms lint, typecheck, source/unit suite and Next build, but not an authenticated end-to-end browser run.
 - **Unverified:** Receipt/payment gateway outcomes with a real account, all administrator/community moderation mutations, full page-by-page accessibility and screenshot matrix, integration against isolated PostgreSQL, backup/restore rehearsal.
+
+### Final community and receipt hardening
+- Community discussions: Edit, delete and like updates now change local state only after the API has acknowledged the operation; reports and discussion open/close transitions also have explicit errors and fixed viewport feedback. The initial discussion list distinguishes a failed GET from an empty thread and offers Retry.
+- Receipt status labels: Only explicit `completed` / `success` are described as completed. Unknown values no longer become a falsely successful payment.
+- Source-release contracts added. Live payment sandbox, authenticated interactive checks and screenshots remain separate pending acceptance items.
