@@ -112,13 +112,15 @@ export default async function PersonProfilePage({ params }: Props) {
                     ) : null}
                   </div>
                   <p dir="ltr" className="mt-1 w-fit text-sm font-black text-violet-700">@{person.username}</p>
-                  {person.profile.headline ? <p className="mt-3 max-w-2xl text-sm font-bold leading-7 text-slate-600 sm:text-base">{person.profile.headline}</p> : null}
+                  {person.profile.headline ? <p className="mt-3 max-w-2xl break-words text-sm font-bold leading-7 text-slate-600 sm:text-base">{person.profile.headline}</p> : null}
                   {person.profile.publicCity ? <p className="mt-3 inline-flex items-center gap-1.5 text-xs font-bold text-slate-500"><MapPin className="h-4 w-4 text-violet-600" />{person.profile.publicCity}</p> : null}
                 </div>
               </div>
 
               <div className="flex flex-wrap gap-2">
-                {person.profile.portfolioUrl ? <ExternalAction href={person.profile.portfolioUrl} primary label="نمونه‌کار" /> : null}
+                {person.profile.portfolioLinks.map((item, index) => (
+                  <ExternalAction key={item.id} href={item.url} primary={index === 0} label={item.title || `نمونه‌کار ${(index + 1).toLocaleString("fa-IR")}`} />
+                ))}
                 {person.profile.websiteUrl ? <ExternalAction href={person.profile.websiteUrl} label="وب‌سایت" /> : null}
               </div>
             </div>
@@ -175,7 +177,7 @@ export default async function PersonProfilePage({ params }: Props) {
             <div className="grid h-11 w-11 place-items-center rounded-2xl bg-violet-100 text-violet-700"><UserRound className="h-5 w-5" /></div>
             <h2 className="mt-4 text-base font-black text-slate-950">پروفایل شخصی در رواج</h2>
             <p className="mt-2 text-xs font-semibold leading-7 text-slate-500">این صفحه فقط اطلاعاتی را نمایش می‌دهد که صاحب حساب برای نمایش عمومی انتخاب کرده است.</p>
-            {person.profile.portfolioUrl || person.profile.websiteUrl ? <div className="mt-5 border-t border-violet-100 pt-4 text-[11px] font-bold leading-6 text-slate-400">لینک‌های خارجی محتوای کاربر هستند و خارج از رواج باز می‌شوند.</div> : null}
+            {person.profile.portfolioLinks.length || person.profile.websiteUrl ? <div className="mt-5 border-t border-violet-100 pt-4 text-[11px] font-bold leading-6 text-slate-400">لینک‌های خارجی محتوای کاربر هستند و خارج از رواج باز می‌شوند.</div> : null}
           </aside>
         </div>
       </div>

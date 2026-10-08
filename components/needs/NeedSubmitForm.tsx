@@ -2,6 +2,7 @@
 
 
 import Link from "next/link";
+import { showDashboardToast } from "@/components/dashboard/DashboardToast";
 import { RuntimeImage } from "@/components/media/RuntimeImage";
 import { uploadManagedMedia } from "@/lib/media/client-upload";
 import { PublisherIdentitySelector, PublisherReviewCard, type PublisherWorkspace } from "@/components/identity/PublisherIdentitySelector";
@@ -518,11 +519,13 @@ export default function NeedSubmitForm({ embedded = false, onSuccess }: NeedSubm
     })) return;
     if (!ownerWorkspaceId) {
       setErrorMessage("برای ثبت نیاز، هویت منتشرکننده را از بخش «انتشار به نام» انتخاب کن.");
+      showDashboardToast({ type: "warning", title: "هویت منتشرکننده انتخاب نشده", description: "هویت انتشار را مشخص کن." });
       setSubmitStatus("error");
       return;
     }
     if (!title.trim() || !summary.trim() || !category || !problem.trim() || !description.trim()) {
       setErrorMessage("اطلاعات ضروری مراحل قبل کامل نیست.");
+      showDashboardToast({ type: "warning", title: "اطلاعات نیاز کامل نیست", description: "فیلدهای ضروری مراحل قبل را تکمیل کن." });
       setSubmitStatus("error");
       return;
     }
@@ -577,10 +580,13 @@ export default function NeedSubmitForm({ embedded = false, onSuccess }: NeedSubm
       if (!payload.slug) throw new Error("شناسه نیاز ثبت‌شده از سرور دریافت نشد.");
       setSubmittedSlug(payload.slug);
       setSubmitStatus("success");
+      showDashboardToast({ type: "success", title: "نیاز ثبت و برای بررسی ارسال شد" });
       onSuccess?.();
     } catch (error) {
       setSubmitStatus("error");
-      setErrorMessage(error instanceof Error ? error.message : "ثبت نیاز ناموفق بود.");
+      const message = error instanceof Error ? error.message : "ثبت نیاز ناموفق بود.";
+      setErrorMessage(message);
+      showDashboardToast({ type: "error", title: "نیاز ثبت نشد", description: message });
     } finally {
       submissionInFlightRef.current = false;
       setIsSubmitting(false);

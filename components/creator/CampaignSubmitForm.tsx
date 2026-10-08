@@ -1226,12 +1226,12 @@ export default function CampaignSubmitForm({
           acceptPlatformFee: form.agreeTerms,
         }),
       });
-      const data = await res.json().catch(() => ({})) as { message?: string };
-      if (!res.ok) {
-        setError(data.message || "ثبت همراهی ناموفق بود.");
+      const data = await res.json().catch(() => ({})) as { ok?: boolean; message?: string; error?: string };
+      if (!res.ok || data.ok === false) {
+        setError(data.message || data.error || "ثبت همراهی ناموفق بود.");
         return;
       }
-      showDashboardToast({ type: "success", title: isEditing ? "همراهی ذخیره شد" : "همراهی ثبت شد", description: isEditing ? "تغییرات همراهی ذخیره شد." : "همراهی برای بررسی و انتشار ثبت شد." });
+      showDashboardToast({ type: "success", title: isEditing ? "همراهی ذخیره شد" : "همراهی ثبت شد و برای بررسی ارسال شد", description: isEditing ? "تغییرات همراهی ذخیره شد." : "انتشار نهایی پس از بررسی انجام می‌شود." });
       setSubmitted(true);
     } catch {
       setError("ثبت همراهی ناموفق بود. اتصال اینترنت را بررسی کن.");

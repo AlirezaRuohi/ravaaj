@@ -5,6 +5,7 @@ import { ArrowLeftRight, Loader2, ShieldAlert } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
+import { showDashboardToast } from "@/components/dashboard/DashboardToast";
 
 type WorkspaceOption = {
   id: string;
@@ -119,12 +120,15 @@ export default function OwnershipTransferPanel({
         type: "success",
         text: `مالکیت «${data.result?.title || slug}» منتقل شد.${warnings.length ? ` ${warnings.join(" ")}` : ""}`,
       });
+      showDashboardToast({ type: "success", title: "انتقال مالکیت تأیید شد", description: data.message || (warnings.length ? warnings.join(" ") : undefined) });
       setSlug("");
       setAcknowledged(false);
       await load();
       router.refresh();
     } catch (error) {
-      setMessage({ type: "error", text: error instanceof Error ? error.message : "انتقال مالکیت ناموفق بود." });
+      const errorMessage = error instanceof Error ? error.message : "انتقال مالکیت ناموفق بود.";
+      setMessage({ type: "error", text: errorMessage });
+      showDashboardToast({ type: "error", title: "انتقال مالکیت ناموفق بود", description: errorMessage });
     } finally {
       setSubmitting(false);
     }

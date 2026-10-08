@@ -8,6 +8,9 @@ export const PUBLIC_PROFILE_LIMITS = {
   specialty: 48,
   specialties: 12,
   socialLinks: 8,
+  portfolioLinks: 12,
+  portfolioTitle: 80,
+  portfolioId: 64,
   externalUrl: 500,
 } as const;
 
@@ -24,6 +27,57 @@ export const PUBLIC_SOCIAL_LINK_KINDS = [
 
 export type PublicSocialLinkKind = (typeof PUBLIC_SOCIAL_LINK_KINDS)[number];
 export type PublicSocialLink = { kind: PublicSocialLinkKind; url: string };
+export type PublicPortfolioLink = { id: string; title: string; url: string };
+
+export function normalizePublicPortfolioLinks(value: unknown, legacyUrl: unknown = null): PublicPortfolioLink[] {
+  if (!Array.isArray(value)) {
+    const url = normalizePublicHttpUrl(legacyUrl);
+    return url ? [{ id: "legacy", title: "", url }] : [];
+  }
+  const result: PublicPortfolioLink[] = [];
+  const seen = new Set<string>();
+  for (const entry of value) {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
+    const item = entry as { id?: unknown; title?: unknown; url?: unknown };
+    const id = typeof item.id === "string" ? item.id.trim() : "";
+    const title = cleanPublicText(item.title, PUBLIC_PROFILE_LIMITS.portfolioTitle) ?? "";
+    if (!id || id.length > PUBLIC_PROFILE_LIMITS.portfolioId || seen.has(id)) continue;
+    const url = normalizePublicHttpUrl(item.url);
+    if (!url) continue;
+    seen.add(id);
+    result.push({ id, title, url });
+    if (result.length >= PUBLIC_PROFILE_LIMITS.portfolioLinks) break;
+  }
+  return result;
+}
+
+export function parseStrictPublicPortfolioLinks(value: unknown):
+  | { ok: true; links: PublicPortfolioLink[] }
+  | { ok: false; message: string; index?: number; field?: "id" | "title" | "url" } {
+  if (!Array.isArray(value)) return { ok: false, message: "ساختار نمونه‌کارها معتبر نیست." };
+  if (value.length > PUBLIC_PROFILE_LIMITS.portfolioLinks)
+    return { ok: false, message: `حداکثر ${PUBLIC_PROFILE_LIMITS.portfolioLinks} نمونه‌کار مجاز است.` };
+  const links: PublicPortfolioLink[] = [];
+  const ids = new Set<string>();
+  for (let index = 0; index < value.length; index++) {
+    const item = value[index] as Record<string, unknown> | null;
+    if (!item || typeof item !== "object" || Array.isArray(item))
+      return { ok: false, message: "اطلاعات نمونه‌کار معتبر نیست.", index };
+    const id = typeof item.id === "string" ? item.id.trim() : "";
+    if (!id || id.length > PUBLIC_PROFILE_LIMITS.portfolioId || ids.has(id))
+      return { ok: false, message: "شناسه نمونه‌کار معتبر یا یکتا نیست.", index, field: "id" };
+    if (typeof item.title !== "string" || item.title.trim().length > PUBLIC_PROFILE_LIMITS.portfolioTitle)
+      return { ok: false, message: "عنوان نمونه‌کار بیش از حد طولانی یا نامعتبر است.", index, field: "title" };
+    if (typeof item.url !== "string" || !item.url.trim() || item.url.trim().length > PUBLIC_PROFILE_LIMITS.externalUrl)
+      return { ok: false, message: "نشانی نمونه‌کار را کامل و معتبر وارد کن.", index, field: "url" };
+    const url = normalizePublicHttpUrl(item.url);
+    if (!url) return { ok: false, message: "نشانی نمونه‌کار باید یک لینک عمومی معتبر باشد.", index, field: "url" };
+    ids.add(id);
+    links.push({ id, title: cleanPublicText(item.title, PUBLIC_PROFILE_LIMITS.portfolioTitle) ?? "", url });
+  }
+  return { ok: true, links };
+}
+
 
 const socialKinds = new Set<string>(PUBLIC_SOCIAL_LINK_KINDS);
 const SOCIAL_HOST_RULES: Partial<Record<PublicSocialLinkKind, readonly string[]>> = {

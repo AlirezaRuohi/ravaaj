@@ -1,7 +1,7 @@
 import { cache } from "react";
 import { PublicProfileVisibility } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
-import { normalizePublicAvatarRef, normalizePublicHttpUrl, normalizePublicSocialLinks } from "@/lib/public-profiles/validation";
+import { normalizePublicAvatarRef, normalizePublicHttpUrl, normalizePublicSocialLinks, normalizePublicPortfolioLinks } from "@/lib/public-profiles/validation";
 import { resolveWorkspacePlusBadges } from "@/lib/public-profiles/plus-badge";
 
 const PUBLIC_VISIBILITIES = [PublicProfileVisibility.public, PublicProfileVisibility.unlisted] as const;
@@ -32,6 +32,7 @@ export type PublicPersonPageData = {
     publicCity: string | null;
     websiteUrl: string | null;
     portfolioUrl: string | null;
+    portfolioLinks: ReturnType<typeof normalizePublicPortfolioLinks>;
     socialLinks: ReturnType<typeof normalizePublicSocialLinks>;
     visibility: PublicProfileVisibility;
     plusBadge: boolean;
@@ -70,6 +71,7 @@ export const getPublicPersonProfileByUsername = cache(async (rawUsername: string
           publicCity: true,
           websiteUrl: true,
           portfolioUrl: true,
+          portfolioLinks: true,
           socialLinks: true,
           visibility: true,
         },
@@ -140,6 +142,7 @@ export const getPublicPersonProfileByUsername = cache(async (rawUsername: string
       publicCity: profile.publicCity?.trim() || null,
       websiteUrl: normalizePublicHttpUrl(profile.websiteUrl),
       portfolioUrl: normalizePublicHttpUrl(profile.portfolioUrl),
+      portfolioLinks: normalizePublicPortfolioLinks(profile.portfolioLinks, profile.portfolioUrl),
       socialLinks: normalizePublicSocialLinks(profile.socialLinks),
       visibility: profile.visibility,
       plusBadge: personalWorkspace ? plusBadges.get(personalWorkspace.id) === true : false,

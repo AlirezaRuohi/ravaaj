@@ -10,6 +10,10 @@ function cn(...classes: Array<string | false | null | undefined>) {
 
 const DASHBOARD_TOAST_EVENT = "ravaj:dashboard-toast";
 
+function toastNow() {
+  return performance.now();
+}
+
 type DashboardToastType = "success" | "error" | "info" | "warning" | "delete" | "edit" | "create";
 
 export type DashboardToastInput = {
@@ -17,11 +21,18 @@ export type DashboardToastInput = {
   title: string;
   description?: string;
   duration?: number;
+  actionLabel?: string;
+  actionHref?: string;
 };
 
-type DashboardToastItem = Required<Omit<DashboardToastInput, "description">> & {
+type DashboardToastItem = {
   id: string;
+  type: DashboardToastType;
+  title: string;
   description?: string;
+  duration: number;
+  actionLabel?: string;
+  actionHref?: string;
 };
 
 const TOAST_TONE: Record<DashboardToastType, { icon: LucideIcon; badge: string; border: string; glow: string; progress: string }> = {
@@ -99,81 +110,151 @@ export function showDashboardToast(input: DashboardToastInput) {
 export function DashboardToastHost() {
   const mounted = useHasMounted();
   const [toasts, setToasts] = useState<DashboardToastItem[]>([]);
+  const timersRef = useRef(new Map<string, { timeout: number; remaining: number; startedAt: number }>());
+  const pausedRef = useRef(new Map<string, Set<"hover" | "focus">>());
 
+  const dismiss = (id: string) => {
+    const timer = timersRef.current.get(id);
+    if (timer) window.clearTimeout(timer.timeout);
+    timersRef.current.delete(id);
+    pausedRef.current.delete(id);
+    setToasts((current) => current.filter((item) => item.id !== id));
+  };
+
+  const pause = (id: string, source: "hover" | "focus") => {
+    const reasons = pausedRef.current.get(id) ?? new Set<"hover" | "focus">();
+    if (reasons.has(source)) return;
+    const alreadyPaused = reasons.size > 0;
+    reasons.add(source);
+    pausedRef.current.set(id, reasons);
+    if (alreadyPaused) return;
+    const timer = timersRef.current.get(id);
+    if (!timer) return;
+    timer.remaining = Math.max(0, timer.remaining - (toastNow() - timer.startedAt));
+    window.clearTimeout(timer.timeout);
+    timersRef.current.set(id, timer);
+  };
+
+  const resume = (id: string, source: "hover" | "focus") => {
+    const reasons = pausedRef.current.get(id);
+    if (!reasons?.has(source)) return;
+    reasons.delete(source);
+    if (reasons.size > 0) return;
+    pausedRef.current.delete(id);
+    const timer = timersRef.current.get(id);
+    if (!timer) return;
+    if (timer.remaining <= 0) {
+      dismiss(id);
+      return;
+    }
+    timer.startedAt = toastNow();
+    timer.timeout = window.setTimeout(() => dismiss(id), timer.remaining);
+    timersRef.current.set(id, timer);
+  };
 
   useEffect(() => {
-    const handleToast = (event: Event) => {
+    const onToast = (event: Event) => {
       const detail = (event as CustomEvent<DashboardToastInput>).detail;
       if (!detail?.title?.trim()) return;
+      const type = resolveToastType(detail.type, detail.title);
+      const title = detail.title.trim();
+      const description = detail.description?.trim() || undefined;
       const toast: DashboardToastItem = {
-        id: `toast-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
-        type: resolveToastType(detail.type, detail.title),
-        title: detail.title.trim(),
-        description: detail.description?.trim() || undefined,
-        duration: detail.duration ?? 3200,
+        id: `toast-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        title, description, type,
+        duration: detail.duration ?? (type === "error" || type === "warning" ? 0 : 4800),
+        actionLabel: detail.actionLabel?.trim() || undefined,
+        actionHref: typeof detail.actionHref === "string" && detail.actionHref.startsWith("/") && !detail.actionHref.startsWith("//") && !detail.actionHref.startsWith("/\\")
+          ? detail.actionHref
+          : undefined,
       };
-      setToasts((current) => [toast, ...current].slice(0, 4));
+      setToasts((current) => {
+        if (current.some((item) => item.title === title && item.description === description && item.type === type)) return current;
+        return [toast, ...current].slice(0, 3);
+      });
     };
-    window.addEventListener(DASHBOARD_TOAST_EVENT, handleToast);
-    return () => window.removeEventListener(DASHBOARD_TOAST_EVENT, handleToast);
+    window.addEventListener(DASHBOARD_TOAST_EVENT, onToast);
+    return () => window.removeEventListener(DASHBOARD_TOAST_EVENT, onToast);
   }, []);
 
-  const timersRef = useRef(new Map<string, number>());
-
   useEffect(() => {
-    const timers = timersRef.current;
-    toasts.forEach((toast) => {
-      if (timers.has(toast.id)) return;
-      const timer = window.setTimeout(() => {
-        setToasts((current) => current.filter((item) => item.id !== toast.id));
-        timers.delete(toast.id);
-      }, toast.duration);
-      timers.set(toast.id, timer);
-    });
+    const ids = new Set(toasts.map((toast) => toast.id));
+    for (const [id, timer] of timersRef.current) {
+      if (!ids.has(id)) {
+        window.clearTimeout(timer.timeout);
+        timersRef.current.delete(id);
+        pausedRef.current.delete(id);
+      }
+    }
+    for (const toast of toasts) {
+      if (toast.duration <= 0 || timersRef.current.has(toast.id)) continue;
+      const timeout = window.setTimeout(() => dismiss(toast.id), toast.duration);
+      timersRef.current.set(toast.id, { timeout, remaining: toast.duration, startedAt: toastNow() });
+      if (pausedRef.current.has(toast.id)) window.clearTimeout(timeout);
+    }
   }, [toasts]);
 
   useEffect(() => {
     const timers = timersRef.current;
     return () => {
-      timers.forEach((timer) => window.clearTimeout(timer));
+      timers.forEach((timer) => window.clearTimeout(timer.timeout));
       timers.clear();
+      pausedRef.current.clear();
     };
   }, []);
 
   if (!mounted) return null;
 
   return createPortal(
-    <div dir="rtl" className="pointer-events-none fixed inset-x-3 top-4 z-[2147483600] flex flex-col items-center gap-3 sm:top-5">
+    <div dir="rtl" className="pointer-events-none fixed inset-x-3 top-[max(1rem,env(safe-area-inset-top))] z-[2147483600] flex flex-col items-center gap-2 sm:top-5">
       {toasts.map((toast) => {
         const tone = TOAST_TONE[toast.type];
         const ToastIcon = tone.icon;
         return (
           <article
             key={toast.id}
+            role={toast.type === "error" ? "alert" : "status"}
+            aria-atomic="true"
+            onMouseEnter={() => pause(toast.id, "hover")}
+            onMouseLeave={() => resume(toast.id, "hover")}
+            onFocusCapture={() => pause(toast.id, "focus")}
+            onBlurCapture={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget)) resume(toast.id, "focus");
+            }}
             className={cn(
-              "pointer-events-auto relative w-full max-w-[420px] overflow-hidden rounded-[1.35rem] border bg-white/95 p-3.5 text-right backdrop-blur-2xl transition duration-300 animate-in slide-in-from-top-3 fade-in sm:p-4",
-              tone.border,
-              tone.glow,
+              "pointer-events-auto relative w-full max-w-[420px] overflow-hidden rounded-[1.35rem] border bg-white/95 p-3.5 text-right backdrop-blur-2xl shadow-lg motion-safe:animate-in motion-safe:slide-in-from-top-3 motion-safe:fade-in sm:p-4",
+              tone.border, tone.glow,
             )}
           >
-            <div className="flex min-h-14 items-center gap-3">
-              <span className={cn("grid h-11 w-11 shrink-0 place-items-center rounded-2xl ring-1", tone.badge)}>
+            <div className="flex min-h-12 items-start gap-3">
+              <span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-2xl ring-1", tone.badge)}>
                 <ToastIcon className="h-5 w-5" />
               </span>
-              <div className="flex min-w-0 flex-1 flex-col items-center justify-center text-center">
-                <p className="text-center text-sm font-black leading-6 text-slate-950">{toast.title}</p>
-                {toast.description ? <p className="mt-1 text-center text-xs font-bold leading-6 text-slate-500">{toast.description}</p> : null}
+              <div className="min-w-0 flex-1 text-right">
+                <p className="text-sm font-black leading-6 text-slate-950">{toast.title}</p>
+                {toast.description ? <p className="mt-0.5 break-words text-xs font-bold leading-6 text-slate-500">{toast.description}</p> : null}
+                {toast.actionHref && toast.actionLabel ? (
+                  <a href={toast.actionHref} className="mt-2 inline-flex min-h-9 items-center rounded-xl bg-violet-50 px-3 text-xs font-black text-violet-700 no-underline hover:bg-violet-100 focus-visible:outline-2 focus-visible:outline-violet-600">
+                    {toast.actionLabel}
+                  </a>
+                ) : null}
               </div>
               <button
                 type="button"
-                onClick={() => setToasts((current) => current.filter((item) => item.id !== toast.id))}
-                className="group grid h-9 w-9 shrink-0 place-items-center rounded-full text-slate-300 transition hover:bg-slate-100 hover:text-slate-700"
+                onClick={() => dismiss(toast.id)}
+                className="grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-full text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-2 focus-visible:outline-violet-500"
                 aria-label="بستن پیام"
               >
-                <X className="h-4 w-4 transition-transform duration-300 group-hover:rotate-90" />
+                <X className="h-4 w-4" />
               </button>
             </div>
-            <span className={cn("absolute inset-x-0 bottom-0 h-1 origin-right animate-[dashboardToastProgress_var(--toast-duration)_linear_forwards]", tone.progress)} style={{ "--toast-duration": `${toast.duration}ms` } as CSSProperties} />
+            {toast.duration > 0 ? (
+              <span
+                aria-hidden="true"
+                className={cn("absolute inset-x-0 bottom-0 h-0.5 origin-right motion-safe:animate-[dashboardToastProgress_var(--toast-duration)_linear_forwards] motion-reduce:hidden", tone.progress)}
+                style={{ "--toast-duration": `${toast.duration}ms` } as CSSProperties}
+              />
+            ) : null}
           </article>
         );
       })}
@@ -181,6 +262,12 @@ export function DashboardToastHost() {
         @keyframes dashboardToastProgress {
           from { transform: scaleX(1); }
           to { transform: scaleX(0); }
+        }
+        [role="status"]:hover > [aria-hidden="true"],
+        [role="alert"]:hover > [aria-hidden="true"],
+        [role="status"]:focus-within > [aria-hidden="true"],
+        [role="alert"]:focus-within > [aria-hidden="true"] {
+          animation-play-state: paused;
         }
       `}</style>
     </div>,

@@ -28,6 +28,7 @@ import type {
   GrowthToolsManagerView,
 } from "@/lib/revenue/growth-tools";
 import { DashboardPageHeader } from "@/components/dashboard/DashboardPageHeader";
+import { showDashboardToast } from "@/components/dashboard/DashboardToast";
 
 const metricLabels: Record<string, string> = {
   valid_views: "بازدید معتبر",
@@ -83,12 +84,19 @@ export default function GrowthToolsClient({ initial }: { initial: GrowthToolsMan
         headers: body ? { "Content-Type": "application/json" } : undefined,
         body: body ? JSON.stringify(body) : undefined,
       });
-      const data = await response.json().catch(() => ({})) as { message?: string };
-      if (!response.ok) throw new Error(data.message || "عملیات ناموفق بود.");
+      const data = await response.json().catch(() => ({})) as { message?: string; ok?: boolean };
+      if (!response.ok || ("ok" in data && data.ok === false)) throw new Error(data.message || "عملیات ناموفق بود.");
       router.refresh();
+      showDashboardToast({
+        type: "success",
+        title: method === "POST" ? "ابزار رشد ثبت شد" : method === "DELETE" ? "ابزار رشد حذف شد" : "تنظیمات ابزار رشد به‌روز شد",
+        description: data.message || undefined,
+      });
       return true;
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "عملیات ناموفق بود.");
+      const message = cause instanceof Error ? cause.message : "عملیات ناموفق بود.";
+      setError(message);
+      showDashboardToast({ type: "error", title: "عملیات ابزار رشد انجام نشد", description: message });
       return false;
     } finally {
       setBusy("");
@@ -140,6 +148,7 @@ export default function GrowthToolsClient({ initial }: { initial: GrowthToolsMan
     const endsAt = endsRaw ? new Date(endsRaw) : null;
     if (!Number.isFinite(startsAt.getTime()) || !endsAt || !Number.isFinite(endsAt.getTime())) {
       setError("زمان شروع یا پایان پیشنهاد معتبر نیست.");
+      showDashboardToast({ type: "error", title: "زمان پیشنهاد معتبر نیست", description: "زمان شروع و پایان را بررسی کن." });
       return;
     }
     void request("POST", {

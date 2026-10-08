@@ -4,7 +4,7 @@ import type {
   WorkspaceTeamMemberType,
   WorkspaceType,
 } from "@prisma/client";
-import type { PublicSocialLink } from "@/lib/public-profiles/validation";
+import type { PublicPortfolioLink, PublicSocialLink } from "@/lib/public-profiles/validation";
 
 export type PublicPersonProfile = {
   username: string;
@@ -15,6 +15,7 @@ export type PublicPersonProfile = {
   publicCity: string | null;
   websiteUrl: string | null;
   portfolioUrl: string | null;
+  portfolioLinks: PublicPortfolioLink[];
   socialLinks: PublicSocialLink[];
   visibility: PublicProfileVisibility;
 };

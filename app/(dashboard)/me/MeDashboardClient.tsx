@@ -35,7 +35,7 @@ import { clearHeaderUserSnapshot } from "@/lib/hooks/useHeaderUser";
 import { useHasMounted } from "@/lib/hooks/useHasMounted";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { discussionAnchorId } from "@/lib/discussion-deep-link";
-import { fetchDashboardJson } from "@/lib/dashboard/client-request";
+import { DashboardRequestError, fetchDashboardJson } from "@/lib/dashboard/client-request";
 import { emojiFor } from "@/lib/emoji-icon";
 import { IdentityAvatar } from "@/components/identity/IdentityAvatar";
 import { CONTENT_CATEGORIES, NEED_TAG_LIMIT, NEED_TAG_SUGGESTIONS, NEED_URGENCY_OPTIONS, normalizeNeedTags, normalizeNeedUrgency } from "@/lib/content-taxonomy";
@@ -112,7 +112,7 @@ import {
 } from "lucide-react";
 import { SHORTCUT_VIEWS, DEFAULT_SHORTCUTS, MAX_SHORTCUTS, type ShortcutView } from "@/lib/dashboard/shortcuts";
 import { MEDIA_UPLOAD_RULES, UploadRulesDialog, isProbablyUploadedMediaUrl, mediaFileNameFromUrl, validateUploadFile, type UploadRule } from "@/components/media/UploadRulesDialog";
-import { DashboardToastHost, showDashboardToast } from "@/components/dashboard/DashboardToast";
+import { showDashboardToast } from "@/components/dashboard/DashboardToast";
 import { ResilientImage } from "@/components/media/ResilientImage";
 import { CardGridSkeleton, DashboardCollectionToolbar, Paginator, usePaginated, usePersistentCollectionView, type DashboardCollectionView } from "./_components/DashboardCollectionUi";
 import { normalizeLegacyNotificationSettingsParams } from "@/lib/notifications/dashboard-settings-navigation";
@@ -748,7 +748,7 @@ export default function RavajDashboardTabletHeadersFixedPage({
         </div>
       </div>
 
-      <DashboardToastHost />
+
 
       <LogoutConfirmModal
         open={logoutModalOpen}
@@ -2999,39 +2999,38 @@ function ProductManageDetail({
 
   async function sendReply(discussionId: string) {
     const text = replyText.trim();
-    if (!text) return;
+    if (!text || sendingReply) return;
     setSendingReply(true);
     try {
-      const res = await fetch(`/api/products/${encodeURIComponent(item.slug)}/discussions/${discussionId}/replies`, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
+      await fetchDashboardJson(`/api/products/${encodeURIComponent(item.slug)}/discussions/${discussionId}/replies`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text, user: user?.name ?? "سازنده", role: "سازنده" }),
-      });
-      if (res.ok) {
-        setDiscussions((ds) => ds.map((d) => (d.id === discussionId ? { ...d, replies: [...d.replies, { user: user?.name ?? "سازنده", role: "سازنده", text }] } : d)));
-        showDashboardToast({ type: "success", title: "پاسخ ارسال شد" });
-        setReplyText("");
-        setReplyOpen(null);
-      }
-    } catch { /* بی‌صدا */ } finally {
+      }, { requireOk: true });
+      setDiscussions((items) => items.map((discussion) => discussion.id === discussionId
+        ? { ...discussion, replies: [...discussion.replies, { user: user?.name ?? "سازنده", role: "سازنده", text }] }
+        : discussion));
+      setReplyText("");
+      setReplyOpen(null);
+      showDashboardToast({ type: "success", title: "پاسخ ارسال شد" });
+    } catch (error) {
+      showDashboardToast({ type: "error", title: "ارسال پاسخ ناموفق بود", description: error instanceof Error ? error.message : "دوباره تلاش کن." });
+    } finally {
       setSendingReply(false);
     }
   }
 
   async function deleteMessage(discussionId: string) {
+    if (deletingId) return;
     setDeletingId(discussionId);
     try {
-      const res = await fetch(`/api/products/${encodeURIComponent(item.slug)}/discussions/${discussionId}`, { method: "DELETE", credentials: "include" });
-      if (res.ok) {
-        setDiscussions((ds) => ds.filter((d) => d.id !== discussionId));
-        showDashboardToast({ type: "success", title: "گفت‌وگو حذف شد" });
-      } else {
-        showDashboardToast({ type: "error", title: "حذف گفت‌وگو ناموفق بود" });
-      }
-    } catch { /* بی‌صدا */ } finally {
-      setDeletingId(null);
+      await fetchDashboardJson(`/api/products/${encodeURIComponent(item.slug)}/discussions/${discussionId}`, { method: "DELETE" }, { requireOk: true });
+      setDiscussions((items) => items.filter((discussion) => discussion.id !== discussionId));
       setConfirmDelMsg(null);
+      showDashboardToast({ type: "success", title: "گفت‌وگو حذف شد" });
+    } catch (error) {
+      showDashboardToast({ type: "error", title: "حذف گفت‌وگو ناموفق بود", description: error instanceof Error ? error.message : "دوباره تلاش کن." });
+    } finally {
+      setDeletingId(null);
     }
   }
 
@@ -3989,67 +3988,51 @@ function ProductsDashboardPanel() {
   const saveEdit = async (vals: Record<string, string>) => {
     if (!editing) return;
     const slug = editing.slug;
-    const previousProducts = products;
-    const previousSelectedProduct = selectedProduct;
-    setProducts((ps) => ps.map((p) => (p.slug === slug ? patchFields(p, vals) : p)));
-    setSelectedProduct((sp) => (sp && sp.slug === slug ? patchFields(sp, vals) : sp));
-    setEditing(null);
     try {
-      const res = await fetch(`/api/products/${encodeURIComponent(slug)}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({
-          name: vals.name,
-          tagline: vals.tagline,
-          shortDescription: vals.shortDescription,
-          description: vals.description,
-          category: vals.category,
-          platform: vals.platform,
-          language: vals.language,
-          accessModel: vals.accessModel,
-          website: vals.website,
-        }),
-      });
-      const responseBody = await res.json().catch(() => null) as { error?: string } | null;
-      if (!res.ok) throw new Error(responseBody?.error || "ذخیره تغییرات نیاز ناموفق بود.");
+      const result = await fetchDashboardJson<{ ok?: boolean; error?: string; message?: string }>(
+        "/api/products/" + encodeURIComponent(slug),
+        {
+          method: "PATCH", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: vals.name, tagline: vals.tagline, shortDescription: vals.shortDescription,
+            description: vals.description, category: vals.category, platform: vals.platform,
+            language: vals.language, accessModel: vals.accessModel, website: vals.website,
+          }),
+        },
+        { requireOk: true },
+      );
+      if (result.ok === false) throw new Error(result.message || result.error || "ذخیره محصول تأیید نشد.");
       if (!productPanelActiveRef.current) return;
+      setProducts((items) => items.map((item) => item.slug === slug ? patchFields(item, vals) : item));
+      setSelectedProduct((item) => item?.slug === slug ? patchFields(item, vals) : item);
+      setEditing(null);
       showDashboardToast({ type: "success", title: "تغییرات محصول ذخیره شد" });
-    } catch {
+    } catch (error) {
       if (!productPanelActiveRef.current) return;
-      setProducts(previousProducts);
-      setSelectedProduct(previousSelectedProduct);
-      showDashboardToast({ type: "error", title: "ذخیره محصول ناموفق بود", description: "لطفاً اتصال اینترنت را بررسی کن و دوباره تلاش کن." });
+      showDashboardToast({ type: "error", title: "ذخیره محصول ناموفق بود", description: error instanceof Error ? error.message : "دوباره تلاش کن." });
     }
   };
 
-  const doDelete = () => {
-    if (!confirmDel) return;
+  const doDelete = async () => {
+    if (!confirmDel || removing) return;
     const slug = confirmDel.slug;
-    const previousProducts = products;
-    const previousSelectedProduct = selectedProduct;
-    setConfirmDel(null);
-    setSelectedProduct((sp) => (sp && sp.slug === slug ? null : sp));
     setRemoving(slug);
-    window.setTimeout(() => {
-      if (productPanelActiveRef.current) {
-        setProducts((ps) => ps.filter((p) => p.slug !== slug));
-        setRemoving(null);
-      }
-      fetch(`/api/products/${encodeURIComponent(slug)}`, { method: "DELETE", credentials: "include" })
-        .then((res) => {
-          if (!res.ok) throw new Error("delete failed");
-          if (productPanelActiveRef.current) {
-            showDashboardToast({ type: "success", title: "محصول حذف شد" });
-          }
-        })
-        .catch(() => {
-          if (!productPanelActiveRef.current) return;
-          setProducts(previousProducts);
-          setSelectedProduct(previousSelectedProduct);
-          showDashboardToast({ type: "error", title: "حذف محصول ناموفق بود" });
-        });
-    }, 230);
+    try {
+      const result = await fetchDashboardJson<{ ok?: boolean; message?: string; error?: string }>(
+        "/api/products/" + encodeURIComponent(slug), { method: "DELETE" }, { requireOk: true },
+      );
+      if (result.ok === false) throw new Error(result.message || result.error || "حذف محصول تأیید نشد.");
+      if (!productPanelActiveRef.current) return;
+      setProducts((items) => items.filter((item) => item.slug !== slug));
+      setSelectedProduct((item) => item?.slug === slug ? null : item);
+      setConfirmDel(null);
+      showDashboardToast({ type: "success", title: "محصول حذف شد" });
+    } catch (error) {
+      if (!productPanelActiveRef.current) return;
+      showDashboardToast({ type: "error", title: "حذف محصول ناموفق بود", description: error instanceof Error ? error.message : "دوباره تلاش کن." });
+    } finally {
+      if (productPanelActiveRef.current) setRemoving(null);
+    }
   };
 
   const productModals = (
@@ -4724,57 +4707,48 @@ function NeedsDashboardPanel() {
   const saveEdit = async (vals: Record<string, string>) => {
     if (!editing) return;
     const slug = editing.slug;
-    const previousNeeds = needs;
-    const previousSelectedNeed = selectedNeed;
-    setNeeds((ns) => ns.map((n) => (n.slug === slug ? { ...n, title: vals.title, description: vals.description, subtitle: vals.description.slice(0, 120), category: vals.category } : n)));
-    setSelectedNeed((s) => (s && s.slug === slug ? { ...s, title: vals.title, description: vals.description, subtitle: vals.description.slice(0, 120), category: vals.category } : s));
-    setEditing(null);
     try {
-      const res = await fetch(`/api/needs/${encodeURIComponent(slug)}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ title: vals.title, description: vals.description, category: vals.category }),
+      const result = await fetchDashboardJson<{ ok?: boolean; message?: string; error?: string }>(
+        "/api/needs/" + encodeURIComponent(slug),
+        { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: vals.title, description: vals.description, category: vals.category }) },
+        { requireOk: true },
+      );
+      if (result.ok === false) throw new Error(result.message || result.error || "ویرایش نیاز تأیید نشد.");
+      if (!needsPanelActiveRef.current) return;
+      const patch = (item: typeof needs[number]) => ({
+        ...item, title: vals.title, description: vals.description,
+        subtitle: vals.description.slice(0, 120), category: vals.category,
       });
-      const responseBody = await res.json().catch(() => null) as { error?: string } | null;
-      if (!res.ok) throw new Error(responseBody?.error || "ذخیره تغییرات نیاز ناموفق بود.");
+      setNeeds((items) => items.map((item) => item.slug === slug ? patch(item) : item));
+      setSelectedNeed((item) => item?.slug === slug ? patch(item) : item);
+      setEditing(null);
+      showDashboardToast({ type: "success", title: "تغییرات نیاز ذخیره شد" });
+    } catch (error) {
       if (!needsPanelActiveRef.current) return;
-      showDashboardToast({ type: "success", title: "نیاز ذخیره شد" });
-    } catch {
-      if (!needsPanelActiveRef.current) return;
-      setNeeds(previousNeeds);
-      setSelectedNeed(previousSelectedNeed);
-      showDashboardToast({ type: "error", title: "ذخیره نیاز ناموفق بود" });
+      showDashboardToast({ type: "error", title: "ذخیره نیاز ناموفق بود", description: error instanceof Error ? error.message : "دوباره تلاش کن." });
     }
   };
 
-  const doDelete = () => {
-    if (!confirmDel) return;
+  const doDelete = async () => {
+    if (!confirmDel || removing) return;
     const slug = confirmDel.slug;
-    const previousNeeds = needs;
-    const previousSelectedNeed = selectedNeed;
-    setConfirmDel(null);
     setRemoving(slug);
-    window.setTimeout(() => {
-      if (needsPanelActiveRef.current) {
-        setNeeds((ns) => ns.filter((n) => n.slug !== slug));
-        setSelectedNeed((s) => (s && s.slug === slug ? null : s));
-        setRemoving(null);
-      }
-      fetch(`/api/needs/${encodeURIComponent(slug)}`, { method: "DELETE", credentials: "include" })
-        .then((res) => {
-          if (!res.ok) throw new Error("delete failed");
-          if (needsPanelActiveRef.current) {
-            showDashboardToast({ type: "success", title: "نیاز حذف شد" });
-          }
-        })
-        .catch(() => {
-          if (!needsPanelActiveRef.current) return;
-          setNeeds(previousNeeds);
-          setSelectedNeed(previousSelectedNeed);
-          showDashboardToast({ type: "error", title: "حذف نیاز ناموفق بود" });
-        });
-    }, 230);
+    try {
+      const result = await fetchDashboardJson<{ ok?: boolean; message?: string; error?: string }>(
+        "/api/needs/" + encodeURIComponent(slug), { method: "DELETE" }, { requireOk: true },
+      );
+      if (result.ok === false) throw new Error(result.message || result.error || "حذف نیاز تأیید نشد.");
+      if (!needsPanelActiveRef.current) return;
+      setNeeds((items) => items.filter((item) => item.slug !== slug));
+      setSelectedNeed((item) => item?.slug === slug ? null : item);
+      setConfirmDel(null);
+      showDashboardToast({ type: "success", title: "نیاز حذف شد" });
+    } catch (error) {
+      if (!needsPanelActiveRef.current) return;
+      showDashboardToast({ type: "error", title: "حذف نیاز ناموفق بود", description: error instanceof Error ? error.message : "دوباره تلاش کن." });
+    } finally {
+      if (needsPanelActiveRef.current) setRemoving(null);
+    }
   };
 
   const wants = needs.reduce((s, n) => s + n.wants, 0);
@@ -5069,6 +5043,8 @@ function EntityDiscussionManager({ basePath, entityLabel }: { basePath: string; 
   const { user } = useCurrentUser();
   const [discussions, setDiscussions] = useState<ManageDiscussion[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [reloadVersion, setReloadVersion] = useState(0);
   const [replyOpen, setReplyOpen] = useState<string | null>(null);
   const [replyText, setReplyText] = useState("");
   const [sending, setSending] = useState(false);
@@ -5077,58 +5053,56 @@ function EntityDiscussionManager({ basePath, entityLabel }: { basePath: string; 
 
   useEffect(() => {
     let active = true;
-    fetch(`${basePath}/discussions`, { credentials: "include" })
-      .then((r) => r.json())
-      .then((d) => { if (active) setDiscussions(d.discussions ?? []); })
-      .catch(() => {})
+    fetchDashboardJson<{ discussions?: ManageDiscussion[] }>(`${basePath}/discussions`, {}, { dedupe: false, requireOk: true })
+      .then((data) => {
+        if (active) { setDiscussions(Array.isArray(data.discussions) ? data.discussions : []); setLoadError(""); }
+      })
+      .catch((error) => {
+        if (active) setLoadError(error instanceof Error ? error.message : "دریافت گفت‌وگوها انجام نشد.");
+      })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [basePath]);
+  }, [basePath, reloadVersion]);
 
   async function sendReply(id: string) {
     const text = replyText.trim();
-    if (!text) return;
+    if (!text || sending) return;
     setSending(true);
     try {
-      const res = await fetch(`${basePath}/discussions/${id}/replies`, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
+      await fetchDashboardJson(`${basePath}/discussions/${id}/replies`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text, user: user?.name ?? "سازنده", role: "سازنده" }),
-      });
-      if (res.ok) {
-        setDiscussions((ds) => ds.map((d) => (d.id === id ? { ...d, replies: [...d.replies, { user: user?.name ?? "سازنده", role: "سازنده", text, time: "همین الان" }] } : d)));
-        showDashboardToast({ type: "success", title: "پاسخ ارسال شد" });
-        setReplyText("");
-        setReplyOpen(null);
-      } else {
-        showDashboardToast({ type: "error", title: "ارسال پاسخ ناموفق بود" });
-      }
-    } catch { showDashboardToast({ type: "error", title: "ارسال پاسخ ناموفق بود", description: "اتصال را بررسی کن و دوباره تلاش کن." }); } finally {
-      setSending(false);
-    }
+      }, { requireOk: true });
+      setDiscussions((rows) => rows.map((row) => row.id === id
+        ? { ...row, replies: [...row.replies, { user: user?.name ?? "سازنده", role: "سازنده", text, time: "همین الان" }] }
+        : row));
+      setReplyText("");
+      setReplyOpen(null);
+      showDashboardToast({ type: "success", title: "پاسخ ارسال شد" });
+    } catch (error) {
+      showDashboardToast({ type: "error", title: "ارسال پاسخ ناموفق بود", description: error instanceof Error ? error.message : "دوباره تلاش کن." });
+    } finally { setSending(false); }
   }
 
   async function del(id: string) {
+    if (deleting) return;
     setDeleting(id);
     try {
-      const res = await fetch(`${basePath}/discussions/${id}`, { method: "DELETE", credentials: "include" });
-      if (res.ok) {
-        setDiscussions((ds) => ds.filter((d) => d.id !== id));
-        showDashboardToast({ type: "success", title: "گفت‌وگو حذف شد" });
-      } else {
-        showDashboardToast({ type: "error", title: "حذف گفت‌وگو ناموفق بود" });
-      }
-    } catch { showDashboardToast({ type: "error", title: "حذف گفت‌وگو ناموفق بود", description: "اتصال را بررسی کن و دوباره تلاش کن." }); } finally {
-      setDeleting(null);
+      await fetchDashboardJson(`${basePath}/discussions/${id}`, { method: "DELETE" }, { requireOk: true });
+      setDiscussions((rows) => rows.filter((row) => row.id !== id));
       setConfirmDel(null);
-    }
+      showDashboardToast({ type: "success", title: "گفت‌وگو حذف شد" });
+    } catch (error) {
+      showDashboardToast({ type: "error", title: "حذف گفت‌وگو ناموفق بود", description: error instanceof Error ? error.message : "دوباره تلاش کن." });
+    } finally { setDeleting(null); }
   }
 
   return (
     <SectionShell title="گفت‌وگوها و پرسش‌ها" subtitle={`پرسش‌های کاربران دربارهٔ این ${entityLabel}؛ می‌توانی پاسخ بدهی یا حذفشان کنی.`} action="" icon={MessageCircle}>
       {loading ? (
         <p className="py-6 text-center text-sm font-bold text-slate-400">در حال بارگذاری گفت‌وگوها…</p>
+      ) : loadError ? (
+        <div role="alert" className="rounded-2xl border border-rose-100 bg-rose-50 p-5 text-center"><p className="text-xs font-black text-rose-700">{loadError}</p><button type="button" onClick={() => { setLoading(true); setLoadError(""); setReloadVersion((v) => v + 1); }} className="mt-3 min-h-11 rounded-xl bg-white px-4 text-xs font-black text-rose-700">تلاش دوباره</button></div>
       ) : discussions.length === 0 ? (
         <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm font-bold text-slate-400">هنوز پرسشی دربارهٔ این {entityLabel} ثبت نشده است.</p>
       ) : (
@@ -6002,6 +5976,7 @@ function SupportDashboardPanel() {
   const [ticketSubject, setTicketSubject] = useState("");
   const [ticketMessage, setTicketMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [closingTicketId, setClosingTicketId] = useState<string | null>(null);
   const [paymentGatewayState, setPaymentGatewayState] = useState<SupportPaymentGatewayState>("loading");
   const threadScrollRef = useRef<HTMLDivElement>(null);
 
@@ -6046,17 +6021,21 @@ function SupportDashboardPanel() {
   const selectedTicket = tickets.find((t) => t.id === selectedTicketId) ?? null;
 
   const closeTicket = async (id: string) => {
-    const previousTickets = tickets;
-    setTickets((cur) => cur.map((t) => (t.id === id ? { ...t, status: "closed", statusLabel: "بسته شد" } : t)));
+    if (closingTicketId) return;
+    setClosingTicketId(id);
     try {
-      const res = await fetch("/api/me/support", { method: "PATCH", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify({ id, status: "closed" }) });
-      if (!res.ok) throw new Error("close failed");
+      await fetchDashboardJson("/api/me/support", {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, status: "closed" }),
+      }, { requireOk: true });
+      setTickets((items) => items.map((ticket) => ticket.id === id
+        ? { ...ticket, status: "closed", statusLabel: "بسته شد" } : ticket));
       showDashboardToast({ type: "success", title: "تیکت بسته شد" });
-    } catch {
-      setTickets(previousTickets);
-      showDashboardToast({ type: "error", title: "بستن تیکت ناموفق بود" });
-    }
+    } catch (error) {
+      showDashboardToast({ type: "error", title: "بستن تیکت ناموفق بود", description: error instanceof Error ? error.message : "دوباره تلاش کن." });
+    } finally { setClosingTicketId(null); }
   };
+
   const faqItems = supportFaqItems(paymentGatewayState);
   const filteredFaq = faqItems.filter((item) => `${item.q} ${item.a}`.includes(query.trim()));
 
@@ -6079,60 +6058,49 @@ function SupportDashboardPanel() {
     if (!text || !selectedTicketId || sendingMsg) return;
     setSendingMsg(true);
     try {
-      const res = await fetch(`/api/me/support/${selectedTicketId}/messages`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ body: text }),
-      });
-      const data = await res.json();
-      if (res.ok && data.message) {
-        setThread((cur) => [...cur, data.message]);
-        setReplyText("");
-        if (data.reopened) {
-          setReopenNote(true);
-          setTickets((cur) => cur.map((t) => (t.id === selectedTicketId ? { ...t, status: "open", statusLabel: "در انتظار پاسخ" } : t)));
-        }
-        showDashboardToast({ type: "success", title: data.reopened ? "تیکت دوباره باز شد" : "پیام ارسال شد" });
-        loadTickets();
-      } else {
-        showDashboardToast({ type: "error", title: "ارسال پیام ناموفق بود" });
+      const data = await fetchDashboardJson<{ message?: SupportThreadMsg; reopened?: boolean }>(
+        `/api/me/support/${selectedTicketId}/messages`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ body: text }),
+        }, { requireOk: true });
+      if (!data.message || typeof data.message !== "object") throw new Error("ثبت پیام توسط سرور تأیید نشد.");
+      setThread((items) => [...items, data.message!]);
+      setReplyText("");
+      if (data.reopened) {
+        setReopenNote(true);
+        setTickets((items) => items.map((ticket) => ticket.id === selectedTicketId
+          ? { ...ticket, status: "open", statusLabel: "در انتظار پاسخ" } : ticket));
       }
-    } catch {
-      showDashboardToast({ type: "error", title: "ارسال پیام ناموفق بود", description: "اتصال را بررسی کن و دوباره تلاش کن." });
-    } finally {
-      setSendingMsg(false);
-    }
+      showDashboardToast({ type: "success", title: data.reopened ? "تیکت دوباره باز شد" : "پیام ارسال شد" });
+      loadTickets();
+    } catch (error) {
+      showDashboardToast({ type: "error", title: "ارسال پیام ناموفق بود", description: error instanceof Error ? error.message : "دوباره تلاش کن." });
+    } finally { setSendingMsg(false); }
   };
 
   const submitTicket = async () => {
     if (!ticketSubject.trim() || !ticketMessage.trim() || submitting) return;
     setSubmitting(true);
     try {
-      const res = await fetch("/api/me/support", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ subject: ticketSubject.trim(), message: ticketMessage.trim(), category: TICKET_CATEGORY_LABEL[ticketCategory] ?? ticketCategory }),
-      });
-      if (res.status === 401) {
+      await fetchDashboardJson("/api/me/support", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          subject: ticketSubject.trim(), message: ticketMessage.trim(),
+          category: TICKET_CATEGORY_LABEL[ticketCategory] ?? ticketCategory,
+        }),
+      }, { requireOk: true });
+      setTicketSubject("");
+      setTicketMessage("");
+      showDashboardToast({ type: "success", title: "تیکت ثبت شد" });
+      loadTickets();
+      setSupportMode("overview");
+    } catch (error) {
+      if (error instanceof DashboardRequestError && error.status === 401) {
         window.location.href = "/auth";
         return;
       }
-      if (res.ok) {
-        setTicketSubject("");
-        setTicketMessage("");
-        showDashboardToast({ type: "success", title: "تیکت ثبت شد" });
-        loadTickets();
-        setSupportMode("overview");
-      } else {
-        showDashboardToast({ type: "error", title: "ثبت تیکت ناموفق بود" });
-      }
-    } catch {
-      showDashboardToast({ type: "error", title: "ثبت تیکت ناموفق بود", description: "اتصال را بررسی کن و دوباره تلاش کن." });
-    } finally {
-      setSubmitting(false);
-    }
+      showDashboardToast({ type: "error", title: "ثبت تیکت ناموفق بود", description: error instanceof Error ? error.message : "دوباره تلاش کن." });
+    } finally { setSubmitting(false); }
   };
 
   // فیلتر + جستجو + صفحه‌بندیِ فهرستِ تیکت‌ها (مقیاس‌پذیر برای تعداد زیاد)
@@ -6387,6 +6355,7 @@ function SupportDashboardPanel() {
                 <button
                   type="button"
                   onClick={() => closeTicket(selectedTicket.id)}
+                  disabled={closingTicketId !== null}
                   className="mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white text-sm font-black text-slate-600 transition hover:-translate-y-0.5 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
                 >
                   <CheckCircle2 className="h-4 w-4" /> بستن تیکت
@@ -6768,50 +6737,68 @@ function toFa(n: number) {
 function useMyInteractions() {
   const [data, setData] = useState<MyInteractions>(EMPTY_INTERACTIONS);
   const [loading, setLoading] = useState(true);
-  useEffect(() => {
-    let active = true;
-    fetch("/api/me/interactions", { credentials: "include" })
-      .then((r) => r.json())
-      .then((d) => {
-        if (!active) return;
-        setData({ saved: d.saved ?? [], supported: d.supported ?? [], following: d.following ?? [], voted: d.voted ?? [], reminders: d.reminders ?? [] });
-        setLoading(false);
-      })
-      .catch(() => active && setLoading(false));
-    return () => {
-      active = false;
-    };
+  const [loadError, setLoadError] = useState("");
+  const reload = useCallback(async () => {
+    setLoading(true);
+    setLoadError("");
+    try {
+      const result = await fetchDashboardJson<Partial<MyInteractions>>("/api/me/interactions", {}, { dedupe: false });
+      setData({
+        saved: result.saved ?? [], supported: result.supported ?? [],
+        following: result.following ?? [], voted: result.voted ?? [], reminders: result.reminders ?? [],
+      });
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : "دریافت فهرست‌ها انجام نشد.");
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
-  // حذف یک تعامل از داشبورد (خوش‌بینانه + persist با toggle-off)
-  const removeInteraction = (type: RemovableType, item: InteractionItem) => {
-    const key = LIST_KEY[type];
-    setData((d) => ({ ...d, [key]: d[key].filter((x) => !(x.entityType === item.entityType && x.slug === item.slug)) }));
-    fetch("/api/interactions", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
-      body: JSON.stringify({ entityType: item.entityType, slug: item.slug, type }),
-    }).catch(() => {});
+  useEffect(() => scheduleEffectTask(() => { void reload(); }), [reload]);
+
+  const removeInteraction = async (type: RemovableType, item: InteractionItem) => {
+    try {
+      const result = await fetchDashboardJson<{ ok: boolean; active: boolean }>("/api/interactions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ entityType: item.entityType, slug: item.slug, type, desiredState: false }),
+      }, { requireOk: true });
+      if (!result.ok || result.active !== false) throw new Error("حذف تعامل توسط سرور تأیید نشد.");
+      const key = LIST_KEY[type];
+      setData((current) => ({ ...current, [key]: current[key].filter((entry) => !(entry.entityType === item.entityType && entry.slug === item.slug)) }));
+      showDashboardToast({ type: "success", title: "مورد از فهرست حذف شد" });
+    } catch (error) {
+      showDashboardToast({ type: "error", title: "حذف انجام نشد", description: error instanceof Error ? error.message : "دوباره تلاش کن." });
+      throw error;
+    }
   };
 
-  const removeReminder = (launchKey: string) => {
-    setData((d) => ({ ...d, reminders: d.reminders.filter((r) => r.launchKey !== launchKey) }));
-    fetch(`/api/launch-reminders?launchKey=${encodeURIComponent(launchKey)}`, { method: "DELETE", credentials: "include" }).catch(() => {});
+  const removeReminder = async (launchKey: string) => {
+    try {
+      const result = await fetchDashboardJson<{ ok: boolean }>(
+        "/api/launch-reminders?launchKey=" + encodeURIComponent(launchKey),
+        { method: "DELETE" }, { requireOk: true },
+      );
+      if (!result.ok) throw new Error("لغو یادآوری تأیید نشد.");
+      setData((current) => ({ ...current, reminders: current.reminders.filter((item) => item.launchKey !== launchKey) }));
+      showDashboardToast({ type: "success", title: "یادآوری لانچ لغو شد" });
+    } catch (error) {
+      showDashboardToast({ type: "error", title: "لغو یادآوری ناموفق بود", description: error instanceof Error ? error.message : "دوباره تلاش کن." });
+      throw error;
+    }
   };
-
-  return { data, loading, removeInteraction, removeReminder };
+  return { data, loading, loadError, reload, removeInteraction, removeReminder };
 }
 
 // مودال تأیید حذف — قابل استفاده مجدد در داشبورد
 // مودالِ پایه: با Portal به body می‌رود تا از والدِ transform‌دارِ پنل خارج شود (وگرنه `fixed`
 // نسبت به همان والد جا می‌گیرد، تمام‌صفحه نمی‌شود و کاربر باید اسکرول کند). اسکرولِ پس‌زمینه هم قفل می‌شود.
-function ConfirmDeleteModal({ message, title = "حذف از داشبورد", confirmLabel = "حذف", onConfirm, onCancel }: { message: string; title?: string; confirmLabel?: string; onConfirm: () => void; onCancel: () => void }) {
+function ConfirmDeleteModal({ message, title = "حذف از داشبورد", confirmLabel = "حذف", onConfirm, onCancel, busy = false }: { message: string; title?: string; confirmLabel?: string; onConfirm: () => void; onCancel: () => void; busy?: boolean }) {
   return (
     <ModalPortal onClose={onCancel}>
       <div className="dashboard-panel-enter w-full max-w-sm overflow-hidden rounded-[1.8rem] border border-rose-100 bg-white text-right shadow-[0_30px_90px_rgba(76,29,149,0.18)]" onClick={(e) => e.stopPropagation()}>
         <div className="relative bg-gradient-to-l from-rose-50 via-white to-violet-50 p-5">
-          <button type="button" onClick={onCancel} className="group absolute left-4 top-4 grid h-8 w-8 place-items-center rounded-full bg-white/80 text-slate-400 ring-1 ring-slate-100 transition hover:bg-white hover:text-slate-700"><X className="h-4 w-4 transition-transform duration-300 group-hover:rotate-90" /></button>
+          <button type="button" onClick={onCancel} disabled={busy} className="group absolute left-4 top-4 grid h-8 w-8 place-items-center rounded-full bg-white/80 text-slate-400 ring-1 ring-slate-100 transition hover:bg-white hover:text-slate-700"><X className="h-4 w-4 transition-transform duration-300 group-hover:rotate-90" /></button>
           <div className="flex items-center gap-3">
             <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-rose-100 text-rose-600 shadow-sm"><Trash2 className="h-5 w-5" /></span>
             <div>
@@ -6823,7 +6810,7 @@ function ConfirmDeleteModal({ message, title = "حذف از داشبورد", con
         <div className="p-5 pt-4">
           <p className="text-sm font-bold leading-7 text-slate-500">{message}</p>
           <div className="mt-5 flex gap-2">
-            <button type="button" onClick={onConfirm} className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-2xl bg-rose-600 px-4 text-sm font-black text-white shadow-lg shadow-rose-100 transition hover:-translate-y-0.5 hover:bg-rose-700">
+            <button type="button" onClick={onConfirm} disabled={busy} className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-2xl bg-rose-600 px-4 text-sm font-black text-white shadow-lg shadow-rose-100 transition hover:-translate-y-0.5 hover:bg-rose-700">
               <Trash2 className="h-4 w-4" /> {confirmLabel}
             </button>
             <button type="button" onClick={onCancel} className="inline-flex h-11 items-center justify-center rounded-2xl bg-slate-100 px-5 text-sm font-black text-slate-600 transition hover:bg-slate-200">انصراف</button>
@@ -7072,7 +7059,7 @@ function InteractionGrid({
 }: {
   items: InteractionItem[];
   empty: string;
-  onDelete?: (item: InteractionItem) => void;
+  onDelete?: (item: InteractionItem) => Promise<void>;
   view: DashboardCollectionView;
   loading?: boolean;
 }) {
@@ -7087,16 +7074,13 @@ function InteractionGrid({
     return <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-8 text-center text-sm font-bold text-slate-400">{empty}</p>;
   }
 
-  const doDelete = () => {
-    if (!confirm) return;
-    const key = keyOf(confirm);
+  const doDelete = async () => {
+    if (!confirm || removing) return;
     const target = confirm;
-    setConfirm(null);
-    setRemoving(key);
-    window.setTimeout(() => {
-      onDelete?.(target);
-      setRemoving(null);
-    }, 230);
+    setRemoving(keyOf(target));
+    try { await onDelete?.(target); setConfirm(null); }
+    catch { /* Keep the modal open and allow retry. */ }
+    finally { setRemoving(null); }
   };
 
   return (
@@ -7106,7 +7090,7 @@ function InteractionGrid({
           const key = keyOf(item);
           const href = `${DETAIL_PREFIX[item.entityType]}${encodeURIComponent(item.slug)}`;
           return (
-            <div key={key} className={cn("group relative h-full transition-all duration-200 ease-out", removing === key && "scale-95 opacity-0")}>
+            <div key={key} className={cn("group relative h-full transition-all duration-200 ease-out", removing === key && "opacity-75")}>
               <Link
                 href={href}
                 className={cn(
@@ -7143,7 +7127,7 @@ function InteractionGrid({
         })}
       </div>
       <Paginator page={collection.page} pageCount={collection.pageCount} onChange={collection.setPage} total={collection.total} perPage={perPage} />
-      {confirm ? <ConfirmDeleteModal message={`«${confirm.title}» از این بخش داشبورد حذف شود؟`} onConfirm={doDelete} onCancel={() => setConfirm(null)} /> : null}
+      {confirm ? <ConfirmDeleteModal message={`«${confirm.title}» از این بخش داشبورد حذف شود؟`} onConfirm={() => { void doDelete(); }} onCancel={() => setConfirm(null)} busy={Boolean(removing)} /> : null}
     </>
   );
 }
@@ -7167,7 +7151,7 @@ function InteractionDashboardPanel({
   storageKey: string;
   empty: string;
 }) {
-  const { data, loading, removeInteraction } = useMyInteractions();
+  const { data, loading, loadError, reload, removeInteraction } = useMyInteractions();
   const [query, setQuery] = useState("");
   const [activeTab, setActiveTab] = useState<InteractionCollectionTab>("all");
   const [view, setView] = usePersistentCollectionView(storageKey);
@@ -7197,6 +7181,7 @@ function InteractionDashboardPanel({
         { label: "نیاز", value: toFa(counts.need), detail: "نیاز", icon: Lightbulb, tone: "orange" },
         { label: "همراهی", value: toFa(counts.campaign), detail: "همراهی", icon: Rocket, tone: "sky" },
       ]} />
+      {loadError ? <p className="rounded-2xl border border-rose-100 bg-rose-50 p-4 text-xs font-bold text-rose-700">{loadError} <button type="button" onClick={() => void reload()} className="mr-3 min-h-11 cursor-pointer font-black underline">تلاش دوباره</button></p> : null}
       <SectionShell title={title} subtitle="تب «همه» تمام موارد را بدون گروه‌بندی نمایش می‌دهد." action="" icon={Icon}>
         <DashboardCollectionToolbar
           query={query}
@@ -7259,7 +7244,7 @@ function FollowingDashboardPanel() {
 }
 
 function RemindersDashboardPanel() {
-  const { data, loading, removeReminder } = useMyInteractions();
+  const { data, loading, loadError, reload, removeReminder } = useMyInteractions();
   const [confirm, setConfirm] = useState<ReminderItem | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -7273,15 +7258,13 @@ function RemindersDashboardPanel() {
   const perPage = view === "grid" ? 9 : 8;
   const collection = usePaginated(filteredReminders, perPage);
 
-  const doDelete = () => {
-    if (!confirm) return;
+  const doDelete = async () => {
+    if (!confirm || removing) return;
     const key = confirm.launchKey;
-    setConfirm(null);
     setRemoving(key);
-    window.setTimeout(() => {
-      removeReminder(key);
-      setRemoving(null);
-    }, 230);
+    try { await removeReminder(key); setConfirm(null); }
+    catch { /* Keep the confirmation available for retry. */ }
+    finally { setRemoving(null); }
   };
 
   return (
@@ -7293,6 +7276,7 @@ function RemindersDashboardPanel() {
         icon={CalendarCheck}
       />
 
+      {loadError ? <p className="rounded-2xl border border-rose-100 bg-rose-50 p-4 text-xs font-bold text-rose-700">{loadError} <button type="button" onClick={() => void reload()} className="mr-3 min-h-11 cursor-pointer font-black underline">تلاش دوباره</button></p> : null}
       <SectionShell title="رونمایی‌های در انتظار" action="" icon={CalendarCheck}>
         <DashboardCollectionToolbar
           query={query}
@@ -7319,7 +7303,7 @@ function RemindersDashboardPanel() {
                 <article key={reminder.launchKey} className={cn(
                   "group relative overflow-hidden border border-orange-100 bg-orange-50/45 transition-all duration-200 ease-out",
                   view === "grid" ? "flex min-h-[190px] flex-col rounded-3xl p-4" : "flex items-center gap-3 rounded-2xl p-3 sm:p-4",
-                  removing === reminder.launchKey && "scale-95 opacity-0",
+                  removing === reminder.launchKey && "opacity-75",
                 )}>
                   <Link href={reminder.href} className={cn("min-w-0 flex flex-1", view === "grid" ? "flex-col" : "items-center gap-3")} aria-label={`مشاهده محصول ${reminder.title}`}>
                     <span className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-2xl bg-white text-orange-500 ring-1 ring-orange-100">
@@ -7344,7 +7328,7 @@ function RemindersDashboardPanel() {
           </>
         )}
       </SectionShell>
-      {confirm ? <ConfirmDeleteModal title="لغو یادآوری لانچ" confirmLabel="لغو یادآوری" message={`یادآوری رونمایی «${confirm.title}» لغو شود؟ پس از لغو، هنگام انتشار این محصول پیامکی دریافت نمی‌کنی.`} onConfirm={doDelete} onCancel={() => setConfirm(null)} /> : null}
+      {confirm ? <ConfirmDeleteModal title="لغو یادآوری لانچ" confirmLabel="لغو یادآوری" message={`یادآوری رونمایی «${confirm.title}» لغو شود؟ پس از لغو، هنگام انتشار این محصول پیامکی دریافت نمی‌کنی.`} onConfirm={() => { void doDelete(); }} onCancel={() => setConfirm(null)} busy={Boolean(removing)} /> : null}
     </div>
   );
 }

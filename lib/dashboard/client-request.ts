@@ -5,18 +5,26 @@ const pendingDashboardRequests = new Map<string, Promise<unknown>>();
 export class DashboardRequestError extends Error {
   status: number;
   payload: unknown;
+  code: string | null;
+  fieldErrors: Record<string, string>;
 
   constructor(message: string, status: number, payload: unknown) {
     super(message);
     this.name = "DashboardRequestError";
     this.status = status;
     this.payload = payload;
+    const details = payload && typeof payload === "object" ? payload as Record<string, unknown> : {};
+    this.code = typeof details.code === "string" ? details.code : null;
+    this.fieldErrors = details.fieldErrors && typeof details.fieldErrors === "object" && !Array.isArray(details.fieldErrors)
+      ? Object.fromEntries(Object.entries(details.fieldErrors).filter((item): item is [string, string] => typeof item[1] === "string"))
+      : {};
   }
 }
 
 type DashboardRequestOptions = {
   timeoutMs?: number;
   dedupe?: boolean;
+  requireOk?: boolean;
 };
 
 export function fetchDashboardJson<T>(
@@ -41,18 +49,22 @@ export function fetchDashboardJson<T>(
   })
     .then(async (response) => {
       const payload = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        const message =
-          typeof (payload as { message?: unknown }).message === "string"
-            ? (payload as { message: string }).message
-            : "بارگذاری اطلاعات انجام نشد.";
+      const details = payload && typeof payload === "object" ? payload as Record<string, unknown> : {};
+      if (!response.ok || (options.requireOk === true && details.ok === false)) {
+        const message = typeof details.message === "string" && details.message.trim() ? details.message
+          : typeof details.error === "string" && details.error.trim() ? details.error
+          : method === "GET" ? "دریافت اطلاعات انجام نشد." : "انجام عملیات ناموفق بود.";
         throw new DashboardRequestError(message, response.status, payload);
       }
       return payload as T;
     })
     .catch((error: unknown) => {
       if (error instanceof DOMException && error.name === "AbortError") {
-        throw new DashboardRequestError("زمان دریافت اطلاعات تمام شد. دوباره تلاش کن.", 408, null);
+        throw new DashboardRequestError("زمان درخواست تمام شد. دوباره تلاش کن.", 408, null);
+      }
+      if (error instanceof DashboardRequestError) throw error;
+      if (error instanceof TypeError) {
+        throw new DashboardRequestError("ارتباط با سرور برقرار نشد. اتصال را بررسی کن.", 0, null);
       }
       throw error;
     })

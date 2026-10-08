@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Loader2, RefreshCw } from "lucide-react";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
+import { showDashboardToast } from "@/components/dashboard/DashboardToast";
 
 export type OwnerCampaignOrder = {
   id: string;
@@ -106,24 +107,36 @@ export function CampaignOwnerOperations({ campaign }: { campaign: { slug: string
       }
       setDrafts((current) => { const next = { ...current }; delete next[order.id]; return next; });
       setMessage("وضعیت سفارش ذخیره شد و به همراه اطلاع داده شد.");
+      showDashboardToast({ type: "success", title: "وضعیت سفارش ذخیره شد", description: "وضعیت تحویل مطابق پاسخ سرور ثبت شد." });
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "به‌روزرسانی سفارش ناموفق بود.");
+      const reason = error instanceof Error ? error.message : "به‌روزرسانی سفارش ناموفق بود.";
+      setMessage(reason);
+      showDashboardToast({ type: "error", title: "ذخیره سفارش ناموفق بود", description: reason });
     } finally {
       setSavingId("");
     }
   }
 
   async function requestStop() {
-    const response = await fetch(`/api/campaigns/${encodeURIComponent(campaign.slug)}/stop-request`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
-      body: JSON.stringify({ reason, refundDecision }),
-    });
-    const data = await response.json();
-    if (!response.ok) return setMessage(data.error || "ثبت درخواست توقف ناموفق بود.");
-    setStopOpen(false);
-    setMessage("دریافت همراهی جدید متوقف شد و درخواست برای بررسی ادمین ارسال شد.");
+    if (savingId) return;
+    setSavingId("stop-request");
+    try {
+      const response = await fetch(`/api/campaigns/${encodeURIComponent(campaign.slug)}/stop-request`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include",
+        body: JSON.stringify({ reason, refundDecision }),
+      });
+      const data = await response.json().catch(() => ({})) as { error?: string; message?: string; ok?: boolean };
+      if (!response.ok || data.ok === false) throw new Error(data.message || data.error || "ثبت درخواست توقف ناموفق بود.");
+      setStopOpen(false);
+      setMessage("دریافت همراهی جدید متوقف شد و درخواست برای بررسی ادمین ارسال شد.");
+      showDashboardToast({ type: "success", title: "درخواست توقف ثبت شد", description: "درخواست برای بررسی ارسال شد؛ تصمیم نهایی هنوز اعلام نشده است." });
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : "ثبت درخواست توقف ناموفق بود.";
+      setMessage(reason);
+      showDashboardToast({ type: "error", title: "درخواست توقف ناموفق بود", description: reason });
+    } finally {
+      setSavingId("");
+    }
   }
 
   return (
@@ -140,7 +153,7 @@ export function CampaignOwnerOperations({ campaign }: { campaign: { slug: string
         </div>
       </div>
       {message ? <p className="mt-4 rounded-2xl bg-violet-50 px-4 py-3 text-xs font-black leading-6 text-violet-700">{message}</p> : null}
-      {stopOpen ? <div className="mt-4 grid gap-3 rounded-3xl border border-rose-100 bg-rose-50/40 p-4"><textarea value={reason} onChange={(event) => setReason(event.target.value)} rows={4} maxLength={1200} placeholder="دلیل توقف و وضعیت اجرای پروژه را شفاف توضیح بده…" className="rounded-2xl border border-rose-100 bg-white p-3 text-sm font-bold outline-none focus:border-violet-300" /><select value={refundDecision} onChange={(event) => setRefundDecision(event.target.value)} className="h-12 rounded-2xl border border-rose-100 bg-white px-3 text-sm font-black"><option value="review">تعیین تکلیف با بررسی ادمین</option><option value="refund_all">درخواست بازپرداخت کامل</option><option value="settle_collected">درخواست تسویه مبلغ جمع‌شده</option></select><button type="button" disabled={reason.trim().length < 20} onClick={requestStop} className="h-12 rounded-2xl bg-rose-600 px-5 text-sm font-black text-white disabled:opacity-40">ثبت درخواست توقف</button></div> : null}
+      {stopOpen ? <div className="mt-4 grid gap-3 rounded-3xl border border-rose-100 bg-rose-50/40 p-4"><textarea value={reason} onChange={(event) => setReason(event.target.value)} rows={4} maxLength={1200} placeholder="دلیل توقف و وضعیت اجرای پروژه را شفاف توضیح بده…" className="rounded-2xl border border-rose-100 bg-white p-3 text-sm font-bold outline-none focus:border-violet-300" /><select value={refundDecision} onChange={(event) => setRefundDecision(event.target.value)} className="h-12 rounded-2xl border border-rose-100 bg-white px-3 text-sm font-black"><option value="review">تعیین تکلیف با بررسی ادمین</option><option value="refund_all">درخواست بازپرداخت کامل</option><option value="settle_collected">درخواست تسویه مبلغ جمع‌شده</option></select><button type="button" disabled={reason.trim().length < 20 || Boolean(savingId)} onClick={requestStop} className="h-12 rounded-2xl bg-rose-600 px-5 text-sm font-black text-white disabled:opacity-40">ثبت درخواست توقف</button></div> : null}
 
       <div className="mt-5 space-y-3">
         {loading ? <div className="h-24 animate-pulse rounded-2xl bg-violet-50" /> : orders.length === 0 ? <p className="rounded-2xl border border-dashed border-violet-200 p-6 text-center text-sm font-bold text-slate-500">در این وضعیت سفارشی وجود ندارد.</p> : orders.map((order) => {

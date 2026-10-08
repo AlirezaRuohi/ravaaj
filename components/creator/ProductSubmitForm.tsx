@@ -2587,7 +2587,9 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
         });
         setSubmitted(true);
       } catch (error) {
-        setError(error instanceof Error ? error.message : "ذخیره تغییرات محصول ناموفق بود.");
+        const message = error instanceof Error ? error.message : "ذخیره تغییرات محصول ناموفق بود.";
+        setError(message);
+        showDashboardToast({ type: "error", title: "ویرایش محصول انجام نشد", description: message });
       } finally {
         setLoading(false);
       }
@@ -2617,6 +2619,7 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
         // Browser storage cleanup must not turn a successful write into an error.
       }
       setSubmitted(true);
+      showDashboardToast({ type: "success", title: "محصول ثبت و برای بررسی ارسال شد" });
     } catch (error) {
       setError(error instanceof Error ? error.message : "ثبت محصول ناموفق بود.");
     } finally {

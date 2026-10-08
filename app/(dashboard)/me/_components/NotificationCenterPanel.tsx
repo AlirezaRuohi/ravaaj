@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { ModalPortal } from "@/components/dashboard/ModalPortal";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
+import { showDashboardToast } from "@/components/dashboard/DashboardToast";
 import { NotificationSettingsV2Panel } from "@/components/notifications/NotificationSettingsV2Panel";
 
 type NotificationItem = {
@@ -139,27 +140,22 @@ export function NotificationsDashboardPanel() {
 
   const markRead = async (id: string) => {
     const current = items.find((item) => item.id === id);
-    if (!current || current.read || busyId === id) return;
-
-    const previous = items;
+    if (!current || current.read || busyId !== null || markAllBusy) return;
     setBusyId(id);
-    applyReadState([id]);
     try {
       const response = await fetch("/api/me/notifications", {
-        method: "POST",
-        credentials: "include",
+        method: "POST", credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ids: [id] }),
       });
-      if (!response.ok) throw new Error("mark read failed");
-    } catch {
-      setItems(previous);
-      setUnread(previous.filter((item) => !item.read).length);
-      publishNotificationState(previous);
-      setError("ثبت وضعیت خوانده‌شدن انجام نشد. دوباره تلاش کن.");
-    } finally {
-      setBusyId(null);
-    }
+      const result = await response.json().catch(() => ({})) as { ok?: boolean; message?: string; error?: string };
+      if (!response.ok || result.ok === false) throw new Error(result.message || result.error || "ثبت خوانده‌شدن انجام نشد.");
+      applyReadState([id]);
+    } catch (cause) {
+      const reason = cause instanceof Error ? cause.message : "ثبت وضعیت خوانده‌شدن انجام نشد.";
+      setError(reason);
+      showDashboardToast({ type: "error", title: "اعلان خوانده نشد", description: reason });
+    } finally { setBusyId(null); }
   };
 
   const openNotification = (item: NotificationItem) => {
@@ -168,26 +164,23 @@ export function NotificationsDashboardPanel() {
   };
 
   const markAllRead = async () => {
-    if (markAllBusy || unread === 0) return;
-    const previous = items;
+    if (markAllBusy || busyId !== null || unread === 0) return;
     setMarkAllBusy(true);
-    applyReadState();
     try {
       const response = await fetch("/api/me/notifications", {
-        method: "POST",
-        credentials: "include",
+        method: "POST", credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ all: true }),
       });
-      if (!response.ok) throw new Error("mark all failed");
-    } catch {
-      setItems(previous);
-      setUnread(previous.filter((item) => !item.read).length);
-      publishNotificationState(previous);
-      setError("خوانده‌کردن همه اعلان‌ها انجام نشد.");
-    } finally {
-      setMarkAllBusy(false);
-    }
+      const result = await response.json().catch(() => ({})) as { ok?: boolean; message?: string; error?: string };
+      if (!response.ok || result.ok === false) throw new Error(result.message || result.error || "خوانده‌کردن همه اعلان‌ها انجام نشد.");
+      applyReadState();
+      showDashboardToast({ type: "success", title: "اعلان‌ها خوانده شدند" });
+    } catch (cause) {
+      const reason = cause instanceof Error ? cause.message : "خوانده‌کردن همه اعلان‌ها انجام نشد.";
+      setError(reason);
+      showDashboardToast({ type: "error", title: "خوانده‌کردن اعلان‌ها ناموفق بود", description: reason });
+    } finally { setMarkAllBusy(false); }
   };
 
   const handleInlineRead = (event: MouseEvent<HTMLButtonElement>, item: NotificationItem) => {

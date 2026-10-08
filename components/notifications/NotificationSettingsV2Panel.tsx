@@ -33,6 +33,7 @@ import {
 } from "react";
 import { PushDeviceManager } from "@/components/notifications/PushDeviceManager";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
+import { showDashboardToast } from "@/components/dashboard/DashboardToast";
 import {
   contentEventGroup,
   effectiveNotificationSelection,
@@ -471,17 +472,15 @@ export function NotificationSettingsV2Panel({ scope = "user" }: { scope?: "user"
           && typeof result.etag === "number"
         ) {
           applyAuthoritative({ ...previous, settings: result.settings, etag: result.etag });
-          setFeedback({
-            type: "info",
-            text: result.message || "نسخه تازه تنظیمات از سرور دریافت شد. تغییرت را دوباره اعمال کن.",
-          });
+          const message = result.message || "نسخه تازه تنظیمات از سرور دریافت شد. تغییرت را دوباره اعمال کن.";
+          setFeedback({ type: "info", text: message });
+          showDashboardToast({ type: "warning", title: "تنظیمات هم‌زمان تغییر کرده", description: message });
           return false;
         }
         applyAuthoritative(previous);
-        setFeedback({
-          type: "error",
-          text: result.message || "تغییرات ذخیره نشد و آخرین وضعیت معتبر برگردانده شد.",
-        });
+        const message = result.message || "تغییرات ذخیره نشد و آخرین وضعیت معتبر برگردانده شد.";
+        setFeedback({ type: "error", text: message });
+        showDashboardToast({ type: "error", title: "تنظیمات اعلان ذخیره نشد", description: message });
         needsResync = response.status >= 500;
         return false;
       }
@@ -493,14 +492,14 @@ export function NotificationSettingsV2Panel({ scope = "user" }: { scope?: "user"
       };
       applyAuthoritative(confirmed);
       setFeedback({ type: "success", text: result.message || "ذخیره شد" });
+      showDashboardToast({ type: "success", title: "تنظیمات اعلان ذخیره شد", description: result.message || undefined });
       return true;
     } catch {
       applyAuthoritative(previous);
       needsResync = true;
-      setFeedback({
-        type: "error",
-        text: "اتصال با سرور برقرار نشد؛ وضعیت قبلی برگردانده شد و دوباره همگام می‌شود.",
-      });
+      const message = "اتصال با سرور برقرار نشد؛ وضعیت قبلی برگردانده شد و دوباره همگام می‌شود.";
+      setFeedback({ type: "error", text: message });
+      showDashboardToast({ type: "error", title: "اتصال به سرور برقرار نشد", description: message });
       return false;
     } finally {
       inFlightRef.current = false;

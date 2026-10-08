@@ -54,14 +54,16 @@ function statusLabel(status: string) {
   if (status === "failed") return "ناموفق";
   if (status === "reversed") return "برگشت‌خورده";
   if (status === "refunded") return "بازپرداخت‌شده";
-  return "تکمیل‌شده";
+  if (status === "completed" || status === "success") return "تکمیل‌شده";
+  return "وضعیت نامشخص";
 }
 
 function statusClass(status: string) {
   if (status === "pending" || status === "pending_gateway") return "bg-amber-50 text-amber-700";
   if (status === "failed") return "bg-rose-50 text-rose-700";
   if (status === "reversed" || status === "refunded") return "bg-violet-50 text-violet-700";
-  return "bg-emerald-50 text-emerald-700";
+  if (status === "completed" || status === "success") return "bg-emerald-50 text-emerald-700";
+  return "bg-slate-100 text-slate-700";
 }
 
 export function WalletTransactionsReceiptPanel() {
@@ -71,16 +73,18 @@ export function WalletTransactionsReceiptPanel() {
   const [filter, setFilter] = useState<FilterKey>("all");
   const [query, setQuery] = useState("");
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [reloadVersion, setReloadVersion] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
+
     fetch("/api/me/wallet?take=100", {
       credentials: "include",
       cache: "no-store",
       signal: controller.signal,
     })
       .then(async (response) => {
-        const payload = (await response.json()) as WalletPayload;
+        const payload = (await response.json().catch(() => ({}))) as WalletPayload;
         if (!response.ok) throw new Error(payload.message || "گردش کیف پول دریافت نشد.");
         setRows(Array.isArray(payload.transactions) ? payload.transactions : []);
       })
@@ -93,7 +97,7 @@ export function WalletTransactionsReceiptPanel() {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, []);
+  }, [reloadVersion]);
 
   const transactions = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
@@ -161,7 +165,7 @@ export function WalletTransactionsReceiptPanel() {
       {loading ? (
         <div className="grid min-h-40 place-items-center"><Loader2 className="h-6 w-6 animate-spin text-violet-600" /></div>
       ) : error ? (
-        <p className="mt-4 rounded-2xl bg-rose-50 px-4 py-5 text-center text-xs font-black leading-6 text-rose-600">{error}</p>
+        <div role="alert" className="mt-4 rounded-2xl bg-rose-50 px-4 py-5 text-center text-xs font-black leading-6 text-rose-600"><p>{error}</p><button type="button" onClick={() => { setLoading(true); setError(""); setReloadVersion((v) => v + 1); }} className="mt-3 min-h-11 rounded-xl bg-white px-4 text-rose-700">تلاش دوباره</button></div>
       ) : transactions.length === 0 ? (
         <p className="mt-4 rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-7 text-center text-sm font-bold text-slate-400">
           گردش کیف پولی با این فیلتر پیدا نشد.

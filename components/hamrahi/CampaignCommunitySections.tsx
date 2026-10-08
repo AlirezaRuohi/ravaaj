@@ -20,6 +20,7 @@ import {
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { discussionAnchorId, readDiscussionDeepLinkId, scrollToDiscussionDeepLink } from "@/lib/discussion-deep-link";
 import { IdentityAvatar } from "@/components/identity/IdentityAvatar";
+import { showDashboardToast } from "@/components/dashboard/DashboardToast";
 
 function cn(...classes: Array<string | false | null | undefined>) {
   return classes.filter(Boolean).join(" ");
@@ -46,16 +47,22 @@ export function RoadmapSection({ slug, isOwner }: { slug?: string; isOwner?: boo
   const [editingId, setEditingId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [loadError, setLoadError] = useState("");
+  const [reloadVersion, setReloadVersion] = useState(0);
 
   useEffect(() => {
     if (!slug) return;
     let active = true;
     fetch(`/api/hamrahi/${encodeURIComponent(slug)}/content`, { credentials: "include" })
-      .then((r) => r.json())
-      .then((d) => { if (active) { setStages(d.roadmap ?? []); setLoading(false); } })
-      .catch(() => { if (active) { setError("دریافت مسیر ساخت انجام نشد."); setLoading(false); } });
+      .then(async (response) => {
+        const payload = await response.json().catch(() => ({})) as { roadmap?: unknown[]; message?: string; error?: string; ok?: boolean };
+        if (!response.ok || payload.ok === false) throw new Error(payload.message || payload.error || "دریافت مسیر ساخت انجام نشد.");
+        return payload;
+      })
+      .then((d) => { if (active) { setStages(Array.isArray(d.roadmap) ? d.roadmap as RoadmapStageItem[] : []); setLoading(false); } })
+      .catch((cause) => { if (active) { setLoadError(cause instanceof Error ? cause.message : "دریافت مسیر ساخت انجام نشد."); setLoading(false); } });
     return () => { active = false; };
-  }, [slug]);
+  }, [slug, reloadVersion]);
 
   const statusMeta: Record<RoadmapStageItem["status"], { label: string; classes: string; dot: string }> = {
     done: { label: "تکمیل شده", classes: "bg-emerald-50 text-emerald-700 border-emerald-100", dot: "bg-emerald-500" },
@@ -86,35 +93,53 @@ export function RoadmapSection({ slug, isOwner }: { slug?: string; isOwner?: boo
         const normalized = current.map((item) => status === "active" && item.id !== payload.item.id && item.status === "active" ? { ...item, status: "planned" as const } : item);
         return editingId ? normalized.map((item) => item.id === editingId ? payload.item : item) : [...normalized, payload.item];
       });
-      resetForm();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "ذخیره مرحله انجام نشد.");
+save
     } finally { setBusy(false); }
   };
 
   const remove = async (stage: RoadmapStageItem) => {
-    if (!slug || !window.confirm("این مرحله حذف شود؟")) return;
-    const previous = stages;
-    setStages((current) => current.filter((item) => item.id !== stage.id));
-    const response = await fetch(`/api/hamrahi/${encodeURIComponent(slug)}/content`, {
-      method: "DELETE", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify({ kind: "roadmap", id: stage.id }),
-    }).catch(() => null);
-    if (!response?.ok) { setStages(previous); setError("حذف مرحله انجام نشد."); }
-    if (editingId === stage.id) resetForm();
+    if (!slug || busy || !window.confirm("این مرحله حذف شود؟")) return;
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch(`/api/hamrahi/${encodeURIComponent(slug)}/content`, {
+        method: "DELETE", headers: { "Content-Type": "application/json" }, credentials: "include",
+        body: JSON.stringify({ kind: "roadmap", id: stage.id }),
+      });
+      const payload = await response.json().catch(() => ({})) as { ok?: boolean; error?: string; message?: string };
+      if (!response.ok || payload.ok === false) throw new Error(payload.message || payload.error || "حذف مرحله انجام نشد.");
+      setStages((current) => current.filter((item) => item.id !== stage.id));
+      if (editingId === stage.id) resetForm();
+      showDashboardToast({ type: "success", title: "مرحله حذف شد" });
+    } catch (cause) {
+      const reason = cause instanceof Error ? cause.message : "حذف مرحله انجام نشد.";
+      setError(reason);
+      showDashboardToast({ type: "error", title: "حذف مرحله ناموفق بود", description: reason });
+    } finally { setBusy(false); }
   };
 
   const move = async (index: number, direction: -1 | 1) => {
-    if (!slug) return;
+    if (!slug || busy) return;
     const target = index + direction;
     if (target < 0 || target >= stages.length) return;
-    const previous = stages;
     const next = [...stages];
     [next[index], next[target]] = [next[target], next[index]];
-    setStages(next);
-    const response = await fetch(`/api/hamrahi/${encodeURIComponent(slug)}/content`, {
-      method: "PUT", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify({ kind: "roadmap", ids: next.map((item) => item.id) }),
-    }).catch(() => null);
-    if (!response?.ok) { setStages(previous); setError("ترتیب مراحل ذخیره نشد."); }
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch(`/api/hamrahi/${encodeURIComponent(slug)}/content`, {
+        method: "PUT", headers: { "Content-Type": "application/json" }, credentials: "include",
+        body: JSON.stringify({ kind: "roadmap", ids: next.map((item) => item.id) }),
+      });
+      const payload = await response.json().catch(() => ({})) as { ok?: boolean; error?: string; message?: string };
+      if (!response.ok || payload.ok === false) throw new Error(payload.message || payload.error || "ذخیره ترتیب مراحل انجام نشد.");
+      setStages(next);
+      showDashboardToast({ type: "success", title: "ترتیب مراحل ذخیره شد" });
+    } catch (cause) {
+      const reason = cause instanceof Error ? cause.message : "ذخیره ترتیب مراحل انجام نشد.";
+      setError(reason);
+      showDashboardToast({ type: "error", title: "ذخیره ترتیب مراحل ناموفق بود", description: reason });
+    } finally { setBusy(false); }
   };
 
   return (
@@ -146,7 +171,7 @@ export function RoadmapSection({ slug, isOwner }: { slug?: string; isOwner?: boo
         </div>
       ) : null}
 
-      {loading ? <p className="py-8 text-center text-sm font-bold text-slate-400">در حال بارگذاری مسیر ساخت…</p> : stages.length === 0 ? (
+      {loading ? <p className="py-8 text-center text-sm font-bold text-slate-400">در حال بارگذاری مسیر ساخت…</p> : loadError ? <div role="alert" className="rounded-2xl border border-rose-100 bg-rose-50 p-5 text-center"><p className="text-sm font-bold text-rose-700">{loadError}</p><button type="button" onClick={() => { setLoading(true); setLoadError(""); setReloadVersion((v) => v + 1); }} className="mt-3 min-h-11 rounded-xl bg-white px-4 text-xs font-black text-rose-700">تلاش دوباره</button></div> : stages.length === 0 ? (
         <div className="rounded-3xl border border-dashed border-violet-200 bg-violet-50/40 px-4 py-12 text-center"><span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-white text-violet-500 shadow-sm"><Rocket className="h-7 w-7" /></span><p className="mt-4 text-base font-black text-slate-800">هنوز مسیر ساختی تعریف نشده</p><p className="mt-2 text-sm font-bold text-slate-500">{isOwner ? "اولین مرحله را اضافه کن." : "سازنده هنوز نقشهٔ راهی منتشر نکرده است."}</p></div>
       ) : (
         <div className="space-y-3">
@@ -156,10 +181,10 @@ export function RoadmapSection({ slug, isOwner }: { slug?: string; isOwner?: boo
               <span className={cn("mt-1 grid h-9 w-9 shrink-0 place-items-center rounded-2xl border", meta.classes)}><span className={cn("h-2.5 w-2.5 rounded-full", meta.dot)} /></span>
               <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h3 className="text-base font-black text-slate-950">{stage.title}</h3><span className={cn("rounded-full border px-2.5 py-0.5 text-[10px] font-black", meta.classes)}>{meta.label}</span></div>{stage.description ? <p className="mt-1 text-sm leading-7 text-slate-600">{stage.description}</p> : null}</div>
               {isOwner ? <div className="flex shrink-0 items-center gap-1">
-                <button type="button" disabled={index === 0} onClick={() => move(index, -1)} aria-label="انتقال به بالا" className="grid h-8 w-8 place-items-center rounded-full text-slate-400 hover:bg-violet-50 hover:text-violet-700 disabled:opacity-25"><ArrowUp className="h-4 w-4" /></button>
-                <button type="button" disabled={index === stages.length - 1} onClick={() => move(index, 1)} aria-label="انتقال به پایین" className="grid h-8 w-8 place-items-center rounded-full text-slate-400 hover:bg-violet-50 hover:text-violet-700 disabled:opacity-25"><ArrowDown className="h-4 w-4" /></button>
-                <button type="button" onClick={() => beginEdit(stage)} aria-label="ویرایش" className="grid h-8 w-8 place-items-center rounded-full text-slate-400 hover:bg-violet-50 hover:text-violet-700"><Pencil className="h-4 w-4" /></button>
-                <button type="button" onClick={() => remove(stage)} aria-label="حذف" className="grid h-8 w-8 place-items-center rounded-full text-slate-300 hover:bg-rose-50 hover:text-rose-500"><Trash2 className="h-4 w-4" /></button>
+                <button type="button" disabled={busy || index === 0} onClick={() => move(index, -1)} aria-label="انتقال به بالا" className="grid h-8 w-8 place-items-center rounded-full text-slate-400 hover:bg-violet-50 hover:text-violet-700 disabled:opacity-25"><ArrowUp className="h-4 w-4" /></button>
+                <button type="button" disabled={busy || index === stages.length - 1} onClick={() => move(index, 1)} aria-label="انتقال به پایین" className="grid h-8 w-8 place-items-center rounded-full text-slate-400 hover:bg-violet-50 hover:text-violet-700 disabled:opacity-25"><ArrowDown className="h-4 w-4" /></button>
+                <button type="button" disabled={busy} onClick={() => beginEdit(stage)} aria-label="ویرایش" className="grid h-8 w-8 place-items-center rounded-full text-slate-400 hover:bg-violet-50 hover:text-violet-700"><Pencil className="h-4 w-4" /></button>
+                <button type="button" disabled={busy} onClick={() => remove(stage)} aria-label="حذف" className="grid h-8 w-8 place-items-center rounded-full text-slate-300 hover:bg-rose-50 hover:text-rose-500"><Trash2 className="h-4 w-4" /></button>
               </div> : null}
             </article>;
           })}
@@ -179,16 +204,22 @@ export function UpdatesSection({ slug, isOwner }: { slug?: string; isOwner?: boo
   const [busy, setBusy] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const [error, setError] = useState("");
+  const [loadError, setLoadError] = useState("");
+  const [reloadVersion, setReloadVersion] = useState(0);
 
   useEffect(() => {
     if (!slug) return;
     let active = true;
     fetch(`/api/hamrahi/${encodeURIComponent(slug)}/updates`, { credentials: "include" })
-      .then((r) => r.json())
-      .then((d) => { if (active) { setItems(d.updates ?? []); setLoading(false); } })
-      .catch(() => { if (active) { setError("دریافت آپدیت‌ها انجام نشد."); setLoading(false); } });
+      .then(async (response) => {
+        const payload = await response.json().catch(() => ({})) as { updates?: unknown[]; message?: string; error?: string; ok?: boolean };
+        if (!response.ok || payload.ok === false) throw new Error(payload.message || payload.error || "دریافت آپدیت‌ها انجام نشد.");
+        return payload;
+      })
+      .then((d) => { if (active) { setItems(Array.isArray(d.updates) ? d.updates as LiveUpdate[] : []); setLoading(false); } })
+      .catch((cause) => { if (active) { setLoadError(cause instanceof Error ? cause.message : "دریافت آپدیت‌ها انجام نشد."); setLoading(false); } });
     return () => { active = false; };
-  }, [slug]);
+  }, [slug, reloadVersion]);
 
   const resetForm = () => { setEditingId(null); setTitle(""); setBody(""); };
   const beginEdit = (item: LiveUpdate) => { setEditingId(item.id); setTitle(item.title); setBody(item.body); setError(""); };
@@ -209,35 +240,53 @@ export function UpdatesSection({ slug, isOwner }: { slug?: string; isOwner?: boo
       if (!response.ok || !payload.update) throw new Error(payload.error || "ذخیره آپدیت انجام نشد.");
       const saved = payload.update as LiveUpdate;
       setItems((current) => editingId ? current.map((item) => item.id === editingId ? { ...item, ...saved, timeAgo: item.timeAgo } : item) : [saved, ...current]);
-      resetForm();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "ذخیره آپدیت انجام نشد.");
+save
     } finally { setBusy(false); }
   };
 
   const remove = async (item: LiveUpdate) => {
-    if (!slug || !window.confirm("این آپدیت حذف شود؟")) return;
-    const previous = items;
-    setItems((current) => current.filter((row) => row.id !== item.id));
-    const response = await fetch(`/api/hamrahi/${encodeURIComponent(slug)}/updates`, {
-      method: "DELETE", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify({ id: item.id }),
-    }).catch(() => null);
-    if (!response?.ok) { setItems(previous); setError("حذف آپدیت انجام نشد."); }
-    if (editingId === item.id) resetForm();
+    if (!slug || busy || !window.confirm("این آپدیت حذف شود؟")) return;
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch(`/api/hamrahi/${encodeURIComponent(slug)}/updates`, {
+        method: "DELETE", headers: { "Content-Type": "application/json" }, credentials: "include",
+        body: JSON.stringify({ id: item.id }),
+      });
+      const payload = await response.json().catch(() => ({})) as { ok?: boolean; error?: string; message?: string };
+      if (!response.ok || payload.ok === false) throw new Error(payload.message || payload.error || "حذف آپدیت انجام نشد.");
+      setItems((current) => current.filter((item) => item.id !== item.id));
+      if (editingId === item.id) resetForm();
+      showDashboardToast({ type: "success", title: "آپدیت حذف شد" });
+    } catch (cause) {
+      const reason = cause instanceof Error ? cause.message : "حذف آپدیت انجام نشد.";
+      setError(reason);
+      showDashboardToast({ type: "error", title: "حذف آپدیت ناموفق بود", description: reason });
+    } finally { setBusy(false); }
   };
 
   const move = async (index: number, direction: -1 | 1) => {
-    if (!slug) return;
+    if (!slug || busy) return;
     const target = index + direction;
     if (target < 0 || target >= items.length) return;
-    const previous = items;
     const next = [...items];
     [next[index], next[target]] = [next[target], next[index]];
-    setItems(next);
-    const response = await fetch(`/api/hamrahi/${encodeURIComponent(slug)}/updates`, {
-      method: "PUT", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify({ ids: next.map((item) => item.id) }),
-    }).catch(() => null);
-    if (!response?.ok) { setItems(previous); setError("ترتیب آپدیت‌ها ذخیره نشد."); }
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch(`/api/hamrahi/${encodeURIComponent(slug)}/updates`, {
+        method: "PUT", headers: { "Content-Type": "application/json" }, credentials: "include",
+        body: JSON.stringify({ ids: next.map((item) => item.id) }),
+      });
+      const payload = await response.json().catch(() => ({})) as { ok?: boolean; error?: string; message?: string };
+      if (!response.ok || payload.ok === false) throw new Error(payload.message || payload.error || "ذخیره ترتیب آپدیت‌ها انجام نشد.");
+      setItems(next);
+      showDashboardToast({ type: "success", title: "ترتیب آپدیت‌ها ذخیره شد" });
+    } catch (cause) {
+      const reason = cause instanceof Error ? cause.message : "ذخیره ترتیب آپدیت‌ها انجام نشد.";
+      setError(reason);
+      showDashboardToast({ type: "error", title: "ذخیره ترتیب آپدیت‌ها ناموفق بود", description: reason });
+    } finally { setBusy(false); }
   };
 
   const visibleItems = showAll ? items : items.slice(0, 4);
@@ -257,12 +306,12 @@ export function UpdatesSection({ slug, isOwner }: { slug?: string; isOwner?: boo
         <div className="mt-2 flex justify-end"><button type="button" onClick={save} disabled={busy || !title.trim() || !body.trim()} className="inline-flex h-10 items-center gap-2 rounded-2xl bg-violet-700 px-5 text-xs font-black text-white transition hover:bg-violet-800 disabled:opacity-60">{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : editingId ? <Pencil className="h-4 w-4" /> : <Bell className="h-4 w-4" />} {editingId ? "ذخیره تغییرات" : "انتشار آپدیت"}</button></div>
       </div> : null}
 
-      {loading ? <p className="py-8 text-center text-sm font-bold text-slate-400">در حال بارگذاری آپدیت‌ها…</p> : items.length === 0 ? (
+      {loading ? <p className="py-8 text-center text-sm font-bold text-slate-400">در حال بارگذاری آپدیت‌ها…</p> : loadError ? <div role="alert" className="rounded-2xl border border-rose-100 bg-rose-50 p-5 text-center"><p className="text-sm font-bold text-rose-700">{loadError}</p><button type="button" onClick={() => { setLoading(true); setLoadError(""); setReloadVersion((v) => v + 1); }} className="mt-3 min-h-11 rounded-xl bg-white px-4 text-xs font-black text-rose-700">تلاش دوباره</button></div> : items.length === 0 ? (
         <div className="rounded-3xl border border-dashed border-violet-200 bg-violet-50/40 px-4 py-12 text-center"><span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-white text-violet-500 shadow-sm"><Bell className="h-7 w-7" /></span><p className="mt-4 text-base font-black text-slate-800">هنوز آپدیتی ثبت نشده</p><p className="mt-2 text-sm font-bold text-slate-500">{isOwner ? "اولین گزارش پیشرفت را بنویس." : "سازنده هنوز گزارشی منتشر نکرده است."}</p></div>
       ) : <div className="space-y-3">
         {visibleItems.map((item, index) => <article key={item.id} className={cn("rounded-3xl border p-4 text-right sm:p-5", index === 0 ? "border-violet-200 bg-violet-700 text-white" : "border-violet-100 bg-white")}>
           <div className="flex items-start justify-between gap-3"><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h3 className={cn("text-lg font-black", index === 0 ? "text-white" : "text-slate-950")}>{item.title}</h3>{index === 0 ? <span className="rounded-full bg-white/15 px-2.5 py-1 text-[10px] font-black">آخرین آپدیت</span> : null}</div><p className={cn("mt-2 whitespace-pre-line text-sm leading-8", index === 0 ? "text-white/80" : "text-slate-600")}>{item.body}</p><p className={cn("mt-3 text-xs font-bold", index === 0 ? "text-white/60" : "text-slate-400")}>{item.timeAgo}</p></div>
-          {isOwner ? <div className="flex shrink-0 items-center gap-1"><button type="button" disabled={index === 0} onClick={() => move(index, -1)} className={cn("grid h-8 w-8 place-items-center rounded-full disabled:opacity-25", index === 0 ? "text-white/70 hover:bg-white/10" : "text-slate-400 hover:bg-violet-50 hover:text-violet-700")}><ArrowUp className="h-4 w-4" /></button><button type="button" disabled={index === items.length - 1} onClick={() => move(index, 1)} className={cn("grid h-8 w-8 place-items-center rounded-full disabled:opacity-25", index === 0 ? "text-white/70 hover:bg-white/10" : "text-slate-400 hover:bg-violet-50 hover:text-violet-700")}><ArrowDown className="h-4 w-4" /></button><button type="button" onClick={() => beginEdit(item)} className={cn("grid h-8 w-8 place-items-center rounded-full", index === 0 ? "text-white/70 hover:bg-white/10" : "text-slate-400 hover:bg-violet-50 hover:text-violet-700")}><Pencil className="h-4 w-4" /></button><button type="button" onClick={() => remove(item)} className={cn("grid h-8 w-8 place-items-center rounded-full", index === 0 ? "text-white/70 hover:bg-rose-500/30" : "text-slate-400 hover:bg-rose-50 hover:text-rose-600")}><Trash2 className="h-4 w-4" /></button></div> : null}</div>
+          {isOwner ? <div className="flex shrink-0 items-center gap-1"><button type="button" disabled={busy || index === 0} onClick={() => move(index, -1)} className={cn("grid h-8 w-8 place-items-center rounded-full disabled:opacity-25", index === 0 ? "text-white/70 hover:bg-white/10" : "text-slate-400 hover:bg-violet-50 hover:text-violet-700")}><ArrowUp className="h-4 w-4" /></button><button type="button" disabled={busy || index === items.length - 1} onClick={() => move(index, 1)} className={cn("grid h-8 w-8 place-items-center rounded-full disabled:opacity-25", index === 0 ? "text-white/70 hover:bg-white/10" : "text-slate-400 hover:bg-violet-50 hover:text-violet-700")}><ArrowDown className="h-4 w-4" /></button><button type="button" disabled={busy} onClick={() => beginEdit(item)} className={cn("grid h-8 w-8 place-items-center rounded-full", index === 0 ? "text-white/70 hover:bg-white/10" : "text-slate-400 hover:bg-violet-50 hover:text-violet-700")}><Pencil className="h-4 w-4" /></button><button type="button" disabled={busy} onClick={() => remove(item)} className={cn("grid h-8 w-8 place-items-center rounded-full", index === 0 ? "text-white/70 hover:bg-rose-500/30" : "text-slate-400 hover:bg-rose-50 hover:text-rose-600")}><Trash2 className="h-4 w-4" /></button></div> : null}</div>
         </article>)}
         {items.length > 4 ? <div className="text-center"><button type="button" onClick={() => setShowAll((value) => !value)} className="inline-flex items-center gap-2 rounded-2xl bg-violet-50 px-4 py-2 text-sm font-black text-violet-700 hover:bg-violet-100">{showAll ? "نمایش کمتر" : "مشاهده همه آپدیت‌ها"}<ChevronDown className={cn("h-4 w-4 transition", showAll && "rotate-180")} /></button></div> : null}
       </div>}
@@ -278,16 +327,22 @@ export function QuestionsSection({ slug, isOwner, fundingModel, refundPolicy, sh
   const [editingId, setEditingId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [loadError, setLoadError] = useState("");
+  const [reloadVersion, setReloadVersion] = useState(0);
 
   useEffect(() => {
     if (!showFaqContent || !slug) return;
     let active = true;
     fetch(`/api/hamrahi/${encodeURIComponent(slug)}/content`, { credentials: "include" })
-      .then((r) => r.json())
-      .then((d) => { if (active) { setItems(d.faq ?? []); setLoading(false); } })
-      .catch(() => { if (active) { setError("دریافت پرسش‌ها انجام نشد."); setLoading(false); } });
+      .then(async (response) => {
+        const payload = await response.json().catch(() => ({})) as { faq?: unknown[]; message?: string; error?: string; ok?: boolean };
+        if (!response.ok || payload.ok === false) throw new Error(payload.message || payload.error || "دریافت پرسش‌ها انجام نشد.");
+        return payload;
+      })
+      .then((d) => { if (active) { setItems(Array.isArray(d.faq) ? d.faq as FaqEntry[] : []); setLoading(false); } })
+      .catch((cause) => { if (active) { setLoadError(cause instanceof Error ? cause.message : "دریافت پرسش‌ها انجام نشد."); setLoading(false); } });
     return () => { active = false; };
-  }, [showFaqContent, slug]);
+  }, [showFaqContent, slug, reloadVersion]);
 
   const resetForm = () => { setEditingId(null); setQ(""); setA(""); };
   const beginEdit = (item: FaqEntry) => { setEditingId(item.id); setQ(item.q); setA(item.a); setOpenId(item.id); setError(""); };
@@ -307,35 +362,53 @@ export function QuestionsSection({ slug, isOwner, fundingModel, refundPolicy, sh
       if (!response.ok || !payload.item) throw new Error(payload.error || "ذخیره پرسش انجام نشد.");
       setItems((current) => editingId ? current.map((item) => item.id === editingId ? payload.item : item) : [...current, payload.item]);
       setOpenId(payload.item.id);
-      resetForm();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "ذخیره پرسش انجام نشد.");
+save
     } finally { setBusy(false); }
   };
 
   const remove = async (item: FaqEntry) => {
-    if (!slug || !window.confirm("این پرسش حذف شود؟")) return;
-    const previous = items;
-    setItems((current) => current.filter((row) => row.id !== item.id));
-    const response = await fetch(`/api/hamrahi/${encodeURIComponent(slug)}/content`, {
-      method: "DELETE", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify({ kind: "faq", id: item.id }),
-    }).catch(() => null);
-    if (!response?.ok) { setItems(previous); setError("حذف پرسش انجام نشد."); }
-    if (editingId === item.id) resetForm();
+    if (!slug || busy || !window.confirm("این پرسش حذف شود؟")) return;
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch(`/api/hamrahi/${encodeURIComponent(slug)}/content`, {
+        method: "DELETE", headers: { "Content-Type": "application/json" }, credentials: "include",
+        body: JSON.stringify({ kind: "faq", id: item.id }),
+      });
+      const payload = await response.json().catch(() => ({})) as { ok?: boolean; error?: string; message?: string };
+      if (!response.ok || payload.ok === false) throw new Error(payload.message || payload.error || "حذف پرسش انجام نشد.");
+      setItems((current) => current.filter((item) => item.id !== item.id));
+      if (editingId === item.id) resetForm();
+      showDashboardToast({ type: "success", title: "پرسش حذف شد" });
+    } catch (cause) {
+      const reason = cause instanceof Error ? cause.message : "حذف پرسش انجام نشد.";
+      setError(reason);
+      showDashboardToast({ type: "error", title: "حذف پرسش ناموفق بود", description: reason });
+    } finally { setBusy(false); }
   };
 
   const move = async (index: number, direction: -1 | 1) => {
-    if (!slug) return;
+    if (!slug || busy) return;
     const target = index + direction;
     if (target < 0 || target >= items.length) return;
-    const previous = items;
     const next = [...items];
     [next[index], next[target]] = [next[target], next[index]];
-    setItems(next);
-    const response = await fetch(`/api/hamrahi/${encodeURIComponent(slug)}/content`, {
-      method: "PUT", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify({ kind: "faq", ids: next.map((item) => item.id) }),
-    }).catch(() => null);
-    if (!response?.ok) { setItems(previous); setError("ترتیب پرسش‌ها ذخیره نشد."); }
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch(`/api/hamrahi/${encodeURIComponent(slug)}/content`, {
+        method: "PUT", headers: { "Content-Type": "application/json" }, credentials: "include",
+        body: JSON.stringify({ kind: "faq", ids: next.map((item) => item.id) }),
+      });
+      const payload = await response.json().catch(() => ({})) as { ok?: boolean; error?: string; message?: string };
+      if (!response.ok || payload.ok === false) throw new Error(payload.message || payload.error || "ذخیره ترتیب پرسش‌ها انجام نشد.");
+      setItems(next);
+      showDashboardToast({ type: "success", title: "ترتیب پرسش‌ها ذخیره شد" });
+    } catch (cause) {
+      const reason = cause instanceof Error ? cause.message : "ذخیره ترتیب پرسش‌ها انجام نشد.";
+      setError(reason);
+      showDashboardToast({ type: "error", title: "ذخیره ترتیب پرسش‌ها ناموفق بود", description: reason });
+    } finally { setBusy(false); }
   };
 
   return (
@@ -352,7 +425,7 @@ export function QuestionsSection({ slug, isOwner, fundingModel, refundPolicy, sh
         <div className="mt-2 flex justify-end"><button type="button" onClick={save} disabled={busy || !q.trim() || !a.trim()} className="inline-flex h-10 items-center gap-2 rounded-2xl bg-violet-700 px-5 text-xs font-black text-white transition hover:bg-violet-800 disabled:opacity-60">{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : editingId ? <Pencil className="h-4 w-4" /> : <Info className="h-4 w-4" />} {editingId ? "ذخیره تغییرات" : "افزودن"}</button></div>
       </div> : null}
 
-      {showFaqContent ? (loading ? <p className="py-8 text-center text-sm font-bold text-slate-400">در حال بارگذاری…</p> : items.length === 0 ? (
+      {showFaqContent ? (loading ? <p className="py-8 text-center text-sm font-bold text-slate-400">در حال بارگذاری…</p> : loadError ? <div role="alert" className="rounded-2xl border border-rose-100 bg-rose-50 p-5 text-center"><p className="text-sm font-bold text-rose-700">{loadError}</p><button type="button" onClick={() => { setLoading(true); setLoadError(""); setReloadVersion((v) => v + 1); }} className="mt-3 min-h-11 rounded-xl bg-white px-4 text-xs font-black text-rose-700">تلاش دوباره</button></div> : items.length === 0 ? (
         <div className="rounded-3xl border border-dashed border-violet-200 bg-violet-50/40 px-4 py-10 text-center"><p className="text-base font-black text-slate-800">هنوز پرسشی ثبت نشده</p><p className="mt-2 text-sm font-bold text-slate-500">{isOwner ? "اولین پرسش و پاسخ را اضافه کن." : "می‌توانی پرسشت را در تب گفت‌وگوها بپرسی."}</p></div>
       ) : <div className="overflow-hidden rounded-3xl border border-violet-100 bg-white"><div className="divide-y divide-violet-50">{items.map((item, index) => {
         const open = item.id === openId;
@@ -396,6 +469,9 @@ export function CampaignDiscussions({ slug, isOwner = false, initialClosed = fal
   const [busy, setBusy] = useState(false);
   const [highlightId, setHighlightId] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [discussionBusyId, setDiscussionBusyId] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState("");
+  const [reloadVersion, setReloadVersion] = useState(0);
   const [closed, setClosed] = useState(initialClosed);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -449,7 +525,7 @@ export function CampaignDiscussions({ slug, isOwner = false, initialClosed = fal
         setLoading(false);
       } catch (cause) {
         if (!active) return;
-        setError(cause instanceof Error ? cause.message : "دریافت گفت‌وگوها انجام نشد.");
+        setLoadError(cause instanceof Error ? cause.message : "دریافت گفت‌وگوها انجام نشد.");
         setLoading(false);
       }
     };
@@ -460,7 +536,7 @@ export function CampaignDiscussions({ slug, isOwner = false, initialClosed = fal
       cancelHighlightUpdate();
       cancelInitialLoad();
     };
-  }, [slug]);
+  }, [slug, reloadVersion]);
 
   const hasHighlightedDiscussion = Boolean(
     highlightId && items.some((discussion) => discussion.id === highlightId),
@@ -563,56 +639,113 @@ export function CampaignDiscussions({ slug, isOwner = false, initialClosed = fal
   };
 
   const toggleLike = async (discussion: CampaignDiscussionItem) => {
-    const willLike = !discussion.likedByMe;
-    setItems((current) => current.map((item) => item.id === discussion.id ? { ...item, likedByMe: willLike, likes: Math.max(0, item.likes + (willLike ? 1 : -1)) } : item));
-    const response = await fetch(`/api/hamrahi/${encodeURIComponent(slug)}/discussions/${encodeURIComponent(discussion.id)}/like`, { method: "POST", credentials: "include" }).catch(() => null);
-    if (response?.status === 401) { window.location.href = `/auth2?next=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}`; return; }
-    if (response?.ok) {
-      const payload = await response.json();
-      setItems((current) => current.map((item) => item.id === discussion.id ? { ...item, likes: payload.likes, likedByMe: payload.liked } : item));
-    } else setItems((current) => current.map((item) => item.id === discussion.id ? discussion : item));
+    if (discussionBusyId) return;
+    setDiscussionBusyId(discussion.id);
+    try {
+      const response = await fetch(`/api/hamrahi/${encodeURIComponent(slug)}/discussions/${encodeURIComponent(discussion.id)}/like`, { method: "POST", credentials: "include" });
+      if (response.status === 401) { window.location.href = `/auth2?next=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}`; return; }
+      const payload = await response.json().catch(() => ({})) as { ok?: boolean; likes?: number; liked?: boolean; error?: string; message?: string };
+      if (!response.ok || payload.ok === false || typeof payload.likes !== "number" || typeof payload.liked !== "boolean") {
+        throw new Error(payload.message || payload.error || "ثبت پسندیدن ناموفق بود.");
+      }
+      setItems((current) => current.map((item) => item.id === discussion.id
+        ? { ...item, likes: payload.likes!, likedByMe: payload.liked! } : item));
+    } catch (cause) {
+      const reason = cause instanceof Error ? cause.message : "ثبت پسندیدن ناموفق بود.";
+      setError(reason);
+      showDashboardToast({ type: "error", title: "ثبت پسندیدن ناموفق بود", description: reason });
+    } finally { setDiscussionBusyId(null); }
   };
 
   const saveEdit = async (discussion: CampaignDiscussionItem) => {
     const question = editText.trim();
-    setEditingId(null);
-    if (!question || question === discussion.question) return;
-    setItems((current) => current.map((item) => item.id === discussion.id ? { ...item, question } : item));
-    const response = await fetch(`/api/hamrahi/${encodeURIComponent(slug)}/discussions/${encodeURIComponent(discussion.id)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify({ question }) }).catch(() => null);
-    if (!response?.ok) { setItems((current) => current.map((item) => item.id === discussion.id ? discussion : item)); setError("ویرایش ذخیره نشد و متن قبلی برگردانده شد."); }
+    if (!question || discussionBusyId) return;
+    if (question === discussion.question) { setEditingId(null); return; }
+    setDiscussionBusyId(discussion.id);
+    setError("");
+    try {
+      const response = await fetch(`/api/hamrahi/${encodeURIComponent(slug)}/discussions/${encodeURIComponent(discussion.id)}`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" }, credentials: "include",
+        body: JSON.stringify({ question }),
+      });
+      const payload = await response.json().catch(() => ({})) as { ok?: boolean; message?: string; error?: string };
+      if (!response.ok || payload.ok === false) throw new Error(payload.message || payload.error || "ویرایش گفت‌وگو ذخیره نشد.");
+      setItems((current) => current.map((item) => item.id === discussion.id ? { ...item, question } : item));
+      setEditingId(null);
+      showDashboardToast({ type: "success", title: "گفت‌وگو ویرایش شد" });
+    } catch (cause) {
+      const reason = cause instanceof Error ? cause.message : "ویرایش گفت‌وگو ذخیره نشد.";
+      setError(reason);
+      showDashboardToast({ type: "error", title: "ویرایش گفت‌وگو ناموفق بود", description: reason });
+    } finally { setDiscussionBusyId(null); }
   };
 
   const remove = async (discussion: CampaignDiscussionItem) => {
-    if (!window.confirm("این گفت‌وگو حذف شود؟")) return;
-    const previous = items;
-    setItems((current) => current.filter((item) => item.id !== discussion.id));
-    const response = await fetch(`/api/hamrahi/${encodeURIComponent(slug)}/discussions/${encodeURIComponent(discussion.id)}`, { method: "DELETE", credentials: "include" }).catch(() => null);
-    if (!response?.ok) { setItems(previous); setError("حذف انجام نشد و گفت‌وگو برگردانده شد."); }
+    if (discussionBusyId || !window.confirm("این گفت‌وگو حذف شود؟")) return;
+    setDiscussionBusyId(discussion.id);
+    setError("");
+    try {
+      const response = await fetch(`/api/hamrahi/${encodeURIComponent(slug)}/discussions/${encodeURIComponent(discussion.id)}`, { method: "DELETE", credentials: "include" });
+      const payload = await response.json().catch(() => ({})) as { ok?: boolean; message?: string; error?: string };
+      if (!response.ok || payload.ok === false) throw new Error(payload.message || payload.error || "حذف گفت‌وگو ناموفق بود.");
+      setItems((current) => current.filter((item) => item.id !== discussion.id));
+      showDashboardToast({ type: "success", title: "گفت‌وگو حذف شد" });
+    } catch (cause) {
+      const reason = cause instanceof Error ? cause.message : "حذف گفت‌وگو ناموفق بود.";
+      setError(reason);
+      showDashboardToast({ type: "error", title: "حذف گفت‌وگو ناموفق بود", description: reason });
+    } finally { setDiscussionBusyId(null); }
   };
 
   const report = async (discussion: CampaignDiscussionItem) => {
-    const response = await fetch(`/api/hamrahi/${encodeURIComponent(slug)}/discussions/${encodeURIComponent(discussion.id)}/report`, { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify({ reason: "محتوای نامناسب" }) });
-    const payload = await response.json().catch(() => ({}));
-    setError(response.ok ? "گزارش برای بررسی ادمین ثبت شد." : payload.error || "ثبت گزارش ناموفق بود.");
+    if (discussionBusyId) return;
+    setDiscussionBusyId(discussion.id);
+    try {
+      const response = await fetch(`/api/hamrahi/${encodeURIComponent(slug)}/discussions/${encodeURIComponent(discussion.id)}/report`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include",
+        body: JSON.stringify({ reason: "محتوای نامناسب" }),
+      });
+      const payload = await response.json().catch(() => ({})) as { ok?: boolean; message?: string; error?: string };
+      if (!response.ok || payload.ok === false) throw new Error(payload.message || payload.error || "ثبت گزارش ناموفق بود.");
+      showDashboardToast({ type: "success", title: "گزارش برای بررسی ارسال شد" });
+    } catch (cause) {
+      const reason = cause instanceof Error ? cause.message : "ثبت گزارش ناموفق بود.";
+      setError(reason);
+      showDashboardToast({ type: "error", title: "ثبت گزارش ناموفق بود", description: reason });
+    } finally { setDiscussionBusyId(null); }
   };
 
   const toggleClosed = async () => {
+    if (discussionBusyId) return;
+    setDiscussionBusyId("settings");
     const next = !closed;
-    const response = await fetch(`/api/campaigns/${encodeURIComponent(slug)}/discussion-settings`, { method: "PATCH", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify({ closed: next }) });
-    if (response.ok) setClosed(next); else setError("تغییر وضعیت گفت‌وگوها ذخیره نشد.");
+    try {
+      const response = await fetch(`/api/campaigns/${encodeURIComponent(slug)}/discussion-settings`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" }, credentials: "include",
+        body: JSON.stringify({ closed: next }),
+      });
+      const payload = await response.json().catch(() => ({})) as { ok?: boolean; message?: string; error?: string };
+      if (!response.ok || payload.ok === false) throw new Error(payload.message || payload.error || "تغییر وضعیت گفت‌وگوها ذخیره نشد.");
+      setClosed(next);
+      showDashboardToast({ type: "success", title: next ? "گفت‌وگوهای جدید بسته شدند" : "گفت‌وگوهای جدید باز شدند" });
+    } catch (cause) {
+      const reason = cause instanceof Error ? cause.message : "تغییر وضعیت گفت‌وگوها ذخیره نشد.";
+      setError(reason);
+      showDashboardToast({ type: "error", title: "تغییر وضعیت ناموفق بود", description: reason });
+    } finally { setDiscussionBusyId(null); }
   };
 
   return (
     <div className="space-y-4 scroll-mt-28" dir="rtl">
       <div className="rounded-2xl border border-violet-100 bg-white p-4">
         <div className="mb-3 flex items-center gap-2 text-sm font-black text-slate-900"><MessageCircle className="h-5 w-5 text-violet-600" /> گفت‌وگو درباره این همراهی</div>
-        {isOwner ? <button type="button" onClick={toggleClosed} className="mb-3 rounded-xl border border-violet-100 bg-violet-50 px-3 py-2 text-xs font-black text-violet-700">{closed ? "بازکردن گفت‌وگوها" : "بستن گفت‌وگوهای جدید"}</button> : null}
+        {isOwner ? <button type="button" disabled={discussionBusyId !== null} onClick={toggleClosed} className="mb-3 rounded-xl border border-violet-100 bg-violet-50 px-3 py-2 text-xs font-black text-violet-700">{closed ? "بازکردن گفت‌وگوها" : "بستن گفت‌وگوهای جدید"}</button> : null}
         {error ? <p className="mb-3 rounded-xl bg-amber-50 px-3 py-2 text-xs font-black text-amber-700">{error}</p> : null}
         <textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} disabled={closed && !isOwner} placeholder="سوال، تجربه یا پیشنهادت را بنویس…" className="min-h-20 w-full resize-none rounded-2xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm font-semibold leading-7 text-slate-700 outline-none focus:border-violet-300 focus:bg-white focus:ring-4 focus:ring-violet-100" />
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2"><div className="flex flex-wrap gap-1.5">{CAMPAIGN_DISCUSSION_TAGS.map((discussionTag) => <button key={discussionTag} type="button" onClick={() => setTag(discussionTag)} className={cn("rounded-full px-3 py-1.5 text-[11px] font-black transition", tag === discussionTag ? "bg-violet-600 text-white" : "bg-slate-100 text-slate-500 hover:bg-violet-50 hover:text-violet-700")}>{discussionTag}</button>)}</div><button type="button" onClick={submit} disabled={busy || !text.trim() || (closed && !isOwner)} className="inline-flex h-10 items-center gap-2 rounded-2xl bg-violet-700 px-5 text-xs font-black text-white transition hover:bg-violet-800 disabled:opacity-60">{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <MessageCircle className="h-4 w-4" />} ثبت گفت‌وگو</button></div>
       </div>
 
-      {loading ? <p className="text-center text-sm font-bold text-slate-400">در حال بارگذاری گفت‌وگوها…</p> : items.length === 0 ? <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm font-bold text-slate-400">هنوز گفت‌وگویی ثبت نشده. اولین نفر باش!</p> : <div className="space-y-3">
+      {loading ? <p className="text-center text-sm font-bold text-slate-400">در حال بارگذاری گفت‌وگوها…</p> : loadError ? <div role="alert" className="rounded-2xl border border-rose-100 bg-rose-50 p-5 text-center"><p className="text-sm font-bold text-rose-700">{loadError}</p><button type="button" onClick={() => { setLoadError(""); setLoading(true); setReloadVersion((v) => v + 1); }} className="mt-3 min-h-11 rounded-xl bg-white px-4 text-xs font-black text-rose-700">تلاش دوباره</button></div> : items.length === 0 ? <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm font-bold text-slate-400">هنوز گفت‌وگویی ثبت نشده. اولین نفر باش!</p> : <div className="space-y-3">
         {items.map((discussion) => <article key={discussion.id} id={discussionAnchorId(discussion.id)} tabIndex={highlightId === discussion.id ? -1 : undefined} className={cn("scroll-mt-28 rounded-2xl border bg-white p-3 transition-all duration-500 sm:p-4", highlightId === discussion.id ? "border-violet-300 bg-violet-50/60 ring-2 ring-violet-300" : "border-slate-200")}>
           <div className="flex items-start gap-3"><IdentityAvatar avatar={discussion.avatar} name={discussion.user} plusBadge={discussion.plusBadge === true} className="h-9 w-9" avatarClassName="rounded-xl bg-violet-50 text-xs font-black text-violet-700 ring-1 ring-violet-100" imgClassName="h-full w-full object-cover" /><div className="min-w-0 flex-1 text-right">
             <div className="flex flex-wrap items-center justify-between gap-2"><div className="flex items-center gap-2"><p className="font-black text-slate-900">{discussion.isMine ? "شما" : discussion.user}</p><span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-black text-slate-500">{discussion.role}</span></div><div className="flex flex-wrap gap-1.5">{discussion.tags.map((discussionTag) => <span key={discussionTag} className="rounded-full bg-violet-50 px-2 py-0.5 text-[10px] font-black text-violet-600">{discussionTag}</span>)}</div></div>

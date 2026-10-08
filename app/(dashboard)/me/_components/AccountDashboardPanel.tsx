@@ -45,6 +45,7 @@ import { UserAvatar } from "@/components/UserAvatar";
 import { IdentityAvatar } from "@/components/identity/IdentityAvatar";
 import { avatarById, normalizeReadyAvatarId, readyAvatars } from "@/lib/avatars";
 import { validatePasswordPolicy } from "@/lib/auth/password-policy";
+import { isPublicProfileUsernameReady } from "@/lib/auth/username-policy";
 import { useCurrentUser } from "@/lib/hooks/useCurrentUser";
 import {
   MEDIA_UPLOAD_RULES,
@@ -1599,6 +1600,16 @@ export default function AccountDashboardPanel() {
   const [uploadedAvatar, setUploadedAvatar] = useState<string | null>(null);
   const [device, setDevice] = useState("—");
   const [activeSettingsTab, setActiveSettingsTab] = useState<AccountSettingsTab>("profile");
+  const [returnToPublicProfile, setReturnToPublicProfile] = useState<string | null>(null);
+  useEffect(() => scheduleEffectTask(() => {
+    const requested = new URLSearchParams(window.location.search).get("returnTo");
+    if (!requested) return;
+    const parsed = new URL(requested, window.location.origin);
+    if (parsed.origin === window.location.origin && parsed.pathname === "/me/public-profile") {
+      setReturnToPublicProfile(parsed.pathname + parsed.search);
+    }
+  }), []);
+
   const settingsTabRefs = useRef<Partial<Record<AccountSettingsTab, HTMLButtonElement | null>>>({});
 
   function syncAccountSettingsTabFromLocation() {
@@ -2085,6 +2096,17 @@ export default function AccountDashboardPanel() {
   }
 
   async function saveProfile(extra?: { avatar?: string }) {
+    if (saving) return false;
+    if (form.address.trim().length > 0 && form.address.trim().length < 10) {
+      showDashboardToast({ type: "error", title: "نشانی کامل نیست", description: "برای نشانی ارسال دست‌کم ۱۰ نویسه وارد کن." });
+      document.getElementById("account-shipping-address")?.focus();
+      return false;
+    }
+    if (form.postalCode && !/^\d{10}$/.test(form.postalCode)) {
+      showDashboardToast({ type: "error", title: "کد پستی معتبر نیست", description: "کد پستی باید ۱۰ رقم باشد." });
+      document.getElementById("account-postal-code")?.focus();
+      return false;
+    }
     setSaving(true);
     try {
       const res = await fetch("/api/auth/profile", {
@@ -2101,9 +2123,9 @@ export default function AccountDashboardPanel() {
           ...extra,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) {
-        const message = data.message || "ذخیره ناموفق بود.";
+      const data = await res.json().catch(() => ({})) as { ok?: boolean; message?: string; error?: string; user?: typeof user };
+      if (!res.ok || data.ok === false || !data.user) {
+        const message = data.message || data.error || "ذخیره توسط سرور تأیید نشد.";
         showDashboardToast({
           type: "error",
           title: "ذخیره پروفایل ناموفق بود",
@@ -2141,6 +2163,9 @@ export default function AccountDashboardPanel() {
       }
       showDashboardToast({ type: "success", title: "پروفایل ذخیره شد" });
       await refresh();
+      if (!extra?.avatar && returnToPublicProfile && !isPublicProfileUsernameReady(user?.username) && isPublicProfileUsernameReady(savedUser?.username)) {
+        window.location.assign(returnToPublicProfile);
+      }
       return true;
     } catch {
       const message = "ذخیره ناموفق بود. اتصال را بررسی کن.";
@@ -2514,6 +2539,12 @@ export default function AccountDashboardPanel() {
         icon={Settings}
       />
 
+      {returnToPublicProfile ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[22px] border border-violet-200 bg-violet-50 p-4">
+          <p className="text-xs font-bold leading-6 text-violet-800">پس از ثبت نام کاربری می‌توانی انتشار پروفایل عمومی را ادامه بدهی.</p>
+          <Link href={returnToPublicProfile} className="inline-flex min-h-11 items-center rounded-xl bg-white px-4 text-xs font-black text-violet-700 no-underline">بازگشت به هویت عمومی</Link>
+        </div>
+      ) : null}
       <nav
         className="dashboard-card overflow-hidden p-2 sm:p-3"
         role="tablist"
@@ -2683,6 +2714,9 @@ export default function AccountDashboardPanel() {
                 <label className="block text-right">
                   <span className="mb-2 block text-sm font-black text-slate-700">نشانی ارسال</span>
                   <textarea
+                    id="account-shipping-address"
+                    aria-invalid={Boolean(form.address.trim() && form.address.trim().length < 10)}
+                    aria-describedby={form.address.trim() && form.address.trim().length < 10 ? "account-shipping-address-error" : undefined}
                     dir="rtl"
                     value={form.address}
                     onChange={(event) => setForm((current) => ({ ...current, address: event.target.value }))}
@@ -2691,10 +2725,14 @@ export default function AccountDashboardPanel() {
                     placeholder="خیابان، کوچه، پلاک، واحد و توضیحات لازم برای تحویل"
                     className="min-h-[112px] w-full resize-none rounded-[24px] border border-violet-100 bg-white p-4 text-sm font-semibold leading-8 text-slate-700 outline-none transition focus:border-violet-300 focus:ring-4 focus:ring-violet-100"
                   />
+                  {form.address.trim() && form.address.trim().length < 10 ? <span id="account-shipping-address-error" className="mt-1 block text-xs font-bold text-rose-700">نشانی را کامل‌تر وارد کن (حداقل ۱۰ نویسه).</span> : null}
                 </label>
                 <label className="block w-full text-right">
                   <span className="mb-2 block text-sm font-black text-slate-700">کد پستی</span>
                   <input
+                    id="account-postal-code"
+                    aria-invalid={Boolean(form.postalCode && !/^\d{10}$/.test(form.postalCode))}
+                    aria-describedby={form.postalCode && !/^\d{10}$/.test(form.postalCode) ? "account-postal-code-error" : undefined}
                     dir="ltr"
                     inputMode="numeric"
                     value={form.postalCode}
@@ -2703,6 +2741,7 @@ export default function AccountDashboardPanel() {
                     placeholder="کد پستی ۱۰ رقمی"
                     className="h-[58px] w-full rounded-[20px] border border-violet-100 bg-white px-4 text-left text-sm font-black text-slate-700 outline-none transition focus:border-violet-300 focus:ring-4 focus:ring-violet-100"
                   />
+                  {form.postalCode && !/^\d{10}$/.test(form.postalCode) ? <span id="account-postal-code-error" className="mt-1 block text-xs font-bold text-rose-700">کد پستی باید ۱۰ رقم باشد.</span> : null}
                 </label>
               </div>
 
