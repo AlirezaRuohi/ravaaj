@@ -463,7 +463,7 @@ function InteractionGrid({ items, empty, onDelete, view, loading = false }: { it
       </div>
       <Paginator page={page} pageCount={pageCount} onChange={setPage} total={total} perPage={perPage} />
       {confirm ? (
-        <ConfirmDeleteModal message=`«${confirm.title}» از این بخش داشبورد حذف شود؟`} onConfirm={() => { void doDelete(); }} onCancel={() => setConfirm(null)} />
+        <ConfirmDeleteModal message={`«${confirm.title}» از این بخش داشبورد حذف شود؟`} onConfirm={() => { void doDelete(); }} onCancel={() => setConfirm(null)} />
       ) : null}
     </>
   );
