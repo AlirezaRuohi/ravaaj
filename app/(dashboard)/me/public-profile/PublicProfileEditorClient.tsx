@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { ArrowRight, Check, ChevronDown, ExternalLink, Eye, EyeOff, Globe2, Link2, Loader2, MapPin, Plus, Save, ShieldCheck, Trash2, UserRound, X } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, ExternalLink, Eye, EyeOff, Globe2, Loader2, MapPin, Plus, Save, ShieldCheck, Trash2, UserRound, X } from "lucide-react";
 import { UserAvatar } from "@/components/UserAvatar";
 import { IdentityImpactPreview } from "@/components/identity/IdentityImpactPreview";
 import { readyAvatars } from "@/lib/avatars";
@@ -173,7 +173,6 @@ export default function PublicProfileEditorClient({ embedded = false }: { embedd
 
   function selectTab(next: ProfileTab) {
     setTab(next);
-    setFieldErrors({});
     const url = new URL(window.location.href);
     url.searchParams.set("profileTab", next);
     window.history.pushState(window.history.state, "", url.pathname + url.search + url.hash);
