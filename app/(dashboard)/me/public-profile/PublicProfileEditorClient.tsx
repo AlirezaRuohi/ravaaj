@@ -1,19 +1,28 @@
 "use client";
 
 import Link from "next/link";
-import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowRight, Check, ExternalLink, Eye, EyeOff, Globe2, Loader2, MapPin, Save, ShieldCheck, UserRound } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { ArrowRight, Check, ChevronDown, ExternalLink, Eye, EyeOff, Globe2, Link2, Loader2, MapPin, Plus, Save, ShieldCheck, Trash2, UserRound, X } from "lucide-react";
 import { UserAvatar } from "@/components/UserAvatar";
 import { IdentityImpactPreview } from "@/components/identity/IdentityImpactPreview";
 import { readyAvatars } from "@/lib/avatars";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { DashboardPageHeader } from "@/components/dashboard/DashboardPageHeader";
+import { showDashboardToast } from "@/components/dashboard/DashboardToast";
+import { isPublicProfileUsernameReady } from "@/lib/auth/username-policy";
+import {
+  PUBLIC_PROFILE_LIMITS,
+  PUBLIC_SOCIAL_LINK_KINDS,
+  normalizePublicHttpUrl,
+  normalizePublicSocialUrl,
+  type PublicPortfolioLink,
+  type PublicSocialLink,
+  type PublicSocialLinkKind,
+} from "@/lib/public-profiles/validation";
 import MyTeamMembershipsPanel from "./MyTeamMembershipsPanel";
 
 type Visibility = "private" | "unlisted" | "public";
-type SocialKind = "instagram" | "linkedin" | "github" | "x" | "telegram" | "youtube" | "aparat" | "other";
-type SocialLink = { kind: SocialKind; url: string };
-
+type ProfileTab = "identity" | "links" | "publication";
 type Profile = {
   displayName: string;
   avatarRef: string | null;
@@ -22,11 +31,11 @@ type Profile = {
   publicCity: string;
   websiteUrl: string;
   portfolioUrl: string;
-  socialLinks: SocialLink[];
+  portfolioLinks: PublicPortfolioLink[];
+  socialLinks: PublicSocialLink[];
   followAccountIdentity: boolean;
   visibility: Visibility;
 };
-
 type Payload = {
   ok: boolean;
   username: string | null;
@@ -34,193 +43,504 @@ type Payload = {
   profile: Profile;
   accountSuggestions: { displayName: string; avatarRef: string | null; bio: string; publicCity: string };
 };
-
-const SOCIALS: Array<{ kind: SocialKind; label: string; placeholder: string }> = [
-  { kind: "instagram", label: "اینستاگرام", placeholder: "instagram.com/..." },
-  { kind: "linkedin", label: "لینکدین", placeholder: "linkedin.com/in/..." },
-  { kind: "github", label: "گیت‌هاب", placeholder: "github.com/..." },
-  { kind: "x", label: "X", placeholder: "x.com/..." },
-  { kind: "telegram", label: "تلگرام", placeholder: "t.me/..." },
-  { kind: "youtube", label: "یوتیوب", placeholder: "youtube.com/@..." },
-  { kind: "aparat", label: "آپارات", placeholder: "aparat.com/..." },
+type ApiFailure = { ok?: boolean; code?: string; message?: string; error?: string; fieldErrors?: Record<string, string> };
+const TAB_INFO: Array<{ id: ProfileTab; title: string }> = [
+  { id: "identity", title: "هویت و معرفی" },
+  { id: "links", title: "لینک‌ها و نمونه‌کار" },
+  { id: "publication", title: "انتشار و حریم خصوصی" },
 ];
+const SOCIAL_NAMES: Record<PublicSocialLinkKind, string> = {
+  instagram: "اینستاگرام", linkedin: "لینکدین", github: "گیت‌هاب", x: "ایکس",
+  telegram: "تلگرام", youtube: "یوتیوب", aparat: "آپارات", other: "لینک دیگر",
+};
+const EMPTY: Profile = {
+  displayName: "", avatarRef: null, headline: "", bio: "", publicCity: "",
+  websiteUrl: "", portfolioUrl: "", portfolioLinks: [], socialLinks: [],
+  followAccountIdentity: false, visibility: "private",
+};
+const EMPTY_SUGGESTIONS = { displayName: "", avatarRef: null, bio: "", publicCity: "" };
 
-const EMPTY_PROFILE: Profile = { displayName: "", avatarRef: null, headline: "", bio: "", publicCity: "", websiteUrl: "", portfolioUrl: "", socialLinks: [], followAccountIdentity: false, visibility: "private" };
+function cn(...classes: Array<string | false | undefined | null>) {
+  return classes.filter(Boolean).join(" ");
+}
+function isProfileTab(value: string | null): value is ProfileTab {
+  return TAB_INFO.some((item) => item.id === value);
+}
+function errorText(data: ApiFailure, fallback: string) {
+  return data.message || data.error || fallback;
+}
+function readDraft(key: string): Profile | null {
+  try {
+    const raw = window.sessionStorage.getItem(key);
+    if (!raw) return null;
+    const result = JSON.parse(raw) as { profile?: Profile };
+    if (!result.profile || !Array.isArray(result.profile.socialLinks) || !Array.isArray(result.profile.portfolioLinks)) return null;
+    return result.profile;
+  } catch { return null; }
+}
+function normalizeProfile(profile: Partial<Profile>): Profile {
+  return {
+    ...EMPTY, ...profile,
+    portfolioLinks: Array.isArray(profile.portfolioLinks)
+      ? profile.portfolioLinks
+      : profile.portfolioUrl ? [{ id: "legacy", title: "", url: profile.portfolioUrl }] : [],
+    socialLinks: Array.isArray(profile.socialLinks) ? profile.socialLinks : [],
+  };
+}
 
 export default function PublicProfileEditorClient({ embedded = false }: { embedded?: boolean }) {
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [saving, setSaving] = useState(false);
   const [username, setUsername] = useState<string | null>(null);
   const [publicUrl, setPublicUrl] = useState<string | null>(null);
-  const [profile, setProfile] = useState<Profile>(EMPTY_PROFILE);
-  const [savedProfile, setSavedProfile] = useState<Profile>(EMPTY_PROFILE);
-  const [suggestions, setSuggestions] = useState<Payload["accountSuggestions"]>({ displayName: "", avatarRef: null, bio: "", publicCity: "" });
-  const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [profile, setProfile] = useState<Profile>(EMPTY);
+  const [savedProfile, setSavedProfile] = useState<Profile>(EMPTY);
+  const [suggestions, setSuggestions] = useState(EMPTY_SUGGESTIONS);
+  const [tab, setTab] = useState<ProfileTab>("identity");
+  const [allowPrivateDraft, setAllowPrivateDraft] = useState(false);
+  const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
+  const [addingLink, setAddingLink] = useState(false);
+  const [websiteVisible, setWebsiteVisible] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [formError, setFormError] = useState("");
+  const [storageKey, setStorageKey] = useState("rawag-public-identity-draft:default");
+  const [accountHref, setAccountHref] = useState("/me?view=account&accountTab=profile");
+  const tabRefs = useRef<Partial<Record<ProfileTab, HTMLButtonElement | null>>>({});
+  const previewRef = useRef<HTMLDivElement>(null);
+  const dirty = JSON.stringify(profile) !== JSON.stringify(savedProfile);
+  const usernameReady = isPublicProfileUsernameReady(username);
+  const gated = !usernameReady && !allowPrivateDraft;
+  const effectiveDisplayName = profile.followAccountIdentity
+    ? suggestions.displayName || "سازنده رواج"
+    : profile.displayName.trim() || "سازنده رواج";
+  const effectiveAvatar = profile.followAccountIdentity ? suggestions.avatarRef : profile.avatarRef;
+  const socialMap = useMemo(() => new Map(profile.socialLinks.map((item) => [item.kind, item.url])), [profile.socialLinks]);
+  const status = savedProfile.visibility === "public" ? "عمومی"
+    : savedProfile.visibility === "unlisted" ? "فقط با لینک" : "خصوصی";
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (key: string, preserveCurrent = false) => {
     const response = await fetch("/api/me/public-profile", { credentials: "include", cache: "no-store" });
-    const data = await response.json().catch(() => ({})) as Partial<Payload> & { message?: string };
-    if (!response.ok || !data.profile) throw new Error(data.message || "دریافت پروفایل عمومی ناموفق بود.");
+    const data = await response.json().catch(() => ({})) as Partial<Payload> & ApiFailure;
+    if (!response.ok || !data.profile) throw new Error(errorText(data, "دریافت اطلاعات پروفایل انجام نشد."));
+    const incoming = normalizeProfile(data.profile);
     setUsername(data.username ?? null);
     setPublicUrl(data.publicUrl ?? null);
-    setProfile(data.profile);
-    setSavedProfile(data.profile);
-    setSuggestions(data.accountSuggestions ?? { displayName: "", avatarRef: null, bio: "", publicCity: "" });
+    setSavedProfile(incoming);
+    setProfile((current) => preserveCurrent ? current : (readDraft(key) ?? incoming));
+    setSuggestions(data.accountSuggestions ?? EMPTY_SUGGESTIONS);
+    setWebsiteVisible(Boolean(incoming.websiteUrl));
+    setLoadError("");
   }, []);
 
   useEffect(() => {
-    let alive = true;
+    const params = new URLSearchParams(window.location.search);
+    const key = "rawag-public-identity-draft:" + (params.get("workspace") || "default");
+    setStorageKey(key);
+    const requested = params.get("profileTab");
+    if (isProfileTab(requested)) setTab(requested);
+    const returnTo = window.location.pathname + window.location.search;
+    const accountParams = new URLSearchParams({ view: "account", accountTab: "profile", returnTo });
+    if (params.get("workspace")) accountParams.set("workspace", params.get("workspace")!);
+    setAccountHref("/me?" + accountParams.toString());
+    const onPop = () => {
+      const next = new URLSearchParams(window.location.search).get("profileTab");
+      setTab(isProfileTab(next) ? next : "identity");
+    };
+    window.addEventListener("popstate", onPop);
     const cancel = scheduleEffectTask(async () => {
-      try {
-        await load();
-      } catch (error) {
-        if (alive) setMessage({ type: "error", text: error instanceof Error ? error.message : "خطا در دریافت اطلاعات" });
-      } finally {
-        if (alive) setLoading(false);
-      }
+      try { await load(key); }
+      catch (error) { setLoadError(error instanceof Error ? error.message : "دریافت اطلاعات انجام نشد."); }
+      finally { setLoading(false); }
     });
-    return () => { alive = false; cancel(); };
+    return () => { cancel(); window.removeEventListener("popstate", onPop); };
   }, [load]);
 
-  const socialMap = useMemo(() => new Map(profile.socialLinks.map((item) => [item.kind, item.url])), [profile.socialLinks]);
-  const dirty = JSON.stringify(profile) !== JSON.stringify(savedProfile);
-  const effectiveDisplayName = profile.followAccountIdentity ? (suggestions.displayName || "سازنده رواج") : profile.displayName;
-  const effectiveAvatar = profile.followAccountIdentity ? suggestions.avatarRef : profile.avatarRef;
+  useEffect(() => {
+    if (loading || loadError) return;
+    try {
+      if (dirty) window.sessionStorage.setItem(storageKey, JSON.stringify({ profile, updatedAt: Date.now() }));
+      else window.sessionStorage.removeItem(storageKey);
+    } catch { /* Storage may be disabled; the mounted form still holds the draft. */ }
+  }, [profile, dirty, loading, loadError, storageKey]);
 
-  function setSocial(kind: SocialKind, url: string) {
-    setProfile((current) => {
-      const without = current.socialLinks.filter((item) => item.kind !== kind);
-      return { ...current, socialLinks: url.trim() ? [...without, { kind, url }] : without };
-    });
+  useEffect(() => {
+    const refresh = () => { void load(storageKey, true).catch(() => {}); };
+    window.addEventListener("focus", refresh);
+    return () => window.removeEventListener("focus", refresh);
+  }, [load, storageKey]);
+
+  function selectTab(next: ProfileTab) {
+    setTab(next);
+    setFieldErrors({});
+    const url = new URL(window.location.href);
+    url.searchParams.set("profileTab", next);
+    window.history.pushState(window.history.state, "", url.pathname + url.search + url.hash);
+  }
+
+  function onTabKeyDown(event: KeyboardEvent<HTMLButtonElement>, current: ProfileTab) {
+    const index = TAB_INFO.findIndex((item) => item.id === current);
+    let nextIndex: number;
+    if (event.key === "Home") nextIndex = 0;
+    else if (event.key === "End") nextIndex = TAB_INFO.length - 1;
+    else if (event.key === "ArrowLeft") nextIndex = (index + 1) % TAB_INFO.length;
+    else if (event.key === "ArrowRight") nextIndex = (index - 1 + TAB_INFO.length) % TAB_INFO.length;
+    else return;
+    event.preventDefault();
+    const next = TAB_INFO[nextIndex].id;
+    selectTab(next);
+    tabRefs.current[next]?.focus();
+  }
+
+  function setSocial(kind: PublicSocialLinkKind, url: string) {
+    setProfile((current) => ({
+      ...current,
+      socialLinks: current.socialLinks.map((item) => item.kind === kind ? { ...item, url } : item),
+    }));
+    setFieldErrors((errors) => ({ ...errors, ["socialLinks." + kind]: "" }));
+  }
+  function addSocial(kind: PublicSocialLinkKind | "website") {
+    if (kind === "website") setWebsiteVisible(true);
+    else setProfile((p) => p.socialLinks.some((item) => item.kind === kind) ? p
+      : { ...p, socialLinks: [...p.socialLinks, { kind, url: "" }] });
+    setAddingLink(false);
+  }
+  function addPortfolio() {
+    if (profile.portfolioLinks.length >= PUBLIC_PROFILE_LIMITS.portfolioLinks) return;
+    const id = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+      ? crypto.randomUUID() : "new-" + Date.now().toString(36);
+    setProfile((p) => ({ ...p, portfolioLinks: [...p.portfolioLinks, { id, title: "", url: "" }] }));
+  }
+  function updatePortfolio(id: string, key: "title" | "url", value: string) {
+    setProfile((p) => ({
+      ...p, portfolioLinks: p.portfolioLinks.map((link) => link.id === id ? { ...link, [key]: value } : link),
+    }));
+    setFieldErrors((errors) => ({ ...errors, ["portfolio." + id]: "" }));
   }
 
   function copyAccountSuggestions() {
-    setProfile((current) => ({
-      ...current,
-      displayName: current.displayName || suggestions.displayName,
-      avatarRef: current.avatarRef || suggestions.avatarRef,
+    setProfile((p) => ({
+      ...p, displayName: p.displayName || suggestions.displayName,
+      avatarRef: p.avatarRef || suggestions.avatarRef,
+      bio: p.bio || suggestions.bio, publicCity: p.publicCity || suggestions.publicCity,
       followAccountIdentity: false,
-      bio: current.bio || suggestions.bio,
-      publicCity: current.publicCity || suggestions.publicCity,
     }));
-    setMessage({ type: "success", text: "اطلاعات حساب فقط داخل فرم کپی شد؛ تا زمانی که ذخیره نکنی عمومی نمی‌شود." });
+    showDashboardToast({ type: "info", title: "اطلاعات به پیش‌نویس اضافه شد", description: "تا زمانی که ذخیره نکنی، عمومی نمی‌شوند." });
+  }
+
+  function validateDraft(): boolean {
+    const errors: Record<string, string> = {};
+    for (const link of profile.portfolioLinks) {
+      if (!link.url.trim() || link.url.trim().length > PUBLIC_PROFILE_LIMITS.externalUrl || !normalizePublicHttpUrl(link.url))
+        errors["portfolio." + link.id] = "لینک عمومی معتبر وارد کن.";
+      if (link.title.length > PUBLIC_PROFILE_LIMITS.portfolioTitle)
+        errors["portfolio." + link.id] = "عنوان نمونه‌کار بیش از حد طولانی است.";
+    }
+    for (const social of profile.socialLinks) {
+      if (!social.url.trim() || social.url.trim().length > PUBLIC_PROFILE_LIMITS.externalUrl || !normalizePublicSocialUrl(social.kind, social.url))
+        errors["socialLinks." + social.kind] = "آدرس باید معتبر و متعلق به همین شبکه باشد.";
+    }
+    if (profile.websiteUrl.trim() && !normalizePublicHttpUrl(profile.websiteUrl))
+      errors.websiteUrl = "آدرس وب‌سایت معتبر نیست.";
+    if (profile.visibility !== "private" && !usernameReady) errors.visibility = "برای انتشار ابتدا نام کاربری ثبت کن.";
+    if (profile.visibility !== "private" && !profile.followAccountIdentity && !profile.displayName.trim())
+      errors.displayName = "نام نمایشی عمومی را وارد کن.";
+    setFieldErrors(errors);
+    if (Object.keys(errors).length) {
+      const first = Object.keys(errors)[0];
+      selectTab(first.startsWith("portfolio.") || first.startsWith("socialLinks.") || first === "websiteUrl"
+        ? "links" : first === "visibility" ? "publication" : "identity");
+      showDashboardToast({ type: "error", title: "برخی اطلاعات نیاز به اصلاح دارند", description: errors[first] });
+      return false;
+    }
+    return true;
   }
 
   async function save() {
-    if (saving) return;
-    setSaving(true); setMessage(null);
+    if (saving || !dirty || !validateDraft()) return;
+    setSaving(true);
+    setFormError("");
     try {
       const response = await fetch("/api/me/public-profile", {
-        method: "PATCH",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(profile),
+        method: "PATCH", credentials: "include", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...profile, portfolioUrl: profile.portfolioLinks[0]?.url || "", portfolioLinks: profile.portfolioLinks }),
       });
-      const data = await response.json().catch(() => ({})) as { ok?: boolean; message?: string; profile?: Profile; publicUrl?: string | null; code?: string };
-      if (!response.ok || !data.ok || !data.profile) throw new Error(data.message || "ذخیره پروفایل ناموفق بود.");
-      setProfile(data.profile);
-      setSavedProfile(data.profile);
+      const data = await response.json().catch(() => ({})) as ApiFailure & { profile?: Profile; publicUrl?: string | null };
+      if (!response.ok || !data.ok || !data.profile) {
+        if (data.code === "USERNAME_REQUIRED") {
+          setUsername(null);
+          setAllowPrivateDraft(false);
+          showDashboardToast({ type: "error", title: "نام کاربری لازم است", description: errorText(data, "برای انتشار نام کاربری ثبت کن."), actionLabel: "ثبت نام کاربری", actionHref: accountHref });
+          return;
+        }
+        if (data.fieldErrors) {
+          const errors: Record<string, string> = {};
+          for (const [key, text] of Object.entries(data.fieldErrors)) {
+            const match = /^portfolioLinks\.(\d+)\.url$/.exec(key);
+            if (match) {
+              const item = profile.portfolioLinks[Number(match[1])];
+              if (item) errors["portfolio." + item.id] = text;
+            } else errors[key] = text;
+          }
+          setFieldErrors(errors);
+        }
+        const message = errorText(data, "ذخیره پروفایل انجام نشد.");
+        setFormError(message);
+        showDashboardToast({ type: "error", title: "پروفایل ذخیره نشد", description: message });
+        return;
+      }
+      const next = normalizeProfile(data.profile);
+      setProfile(next);
+      setSavedProfile(next);
       setPublicUrl(data.publicUrl ?? null);
-      setMessage({ type: "success", text: data.message || "پروفایل ذخیره شد." });
+      window.sessionStorage.removeItem(storageKey);
+      showDashboardToast({ type: "success", title: "تغییرات ذخیره شد", description: errorText(data, "وضعیت انتشار پروفایل به‌روز شد.") });
     } catch (error) {
-      setMessage({ type: "error", text: error instanceof Error ? error.message : "ذخیره پروفایل ناموفق بود." });
+      const message = error instanceof Error ? error.message : "ارتباط با سرور برقرار نشد.";
+      setFormError(message);
+      showDashboardToast({ type: "error", title: "ذخیره انجام نشد", description: message });
     } finally {
       setSaving(false);
     }
   }
 
-  if (loading) return <div dir="rtl" className="w-full py-6"><div className="flex w-full items-center justify-center rounded-[30px] border border-violet-100 bg-white p-12 text-sm font-black text-slate-500"><Loader2 className="ml-2 h-5 w-5 animate-spin text-violet-700" />در حال دریافت پروفایل عمومی…</div></div>;
+  if (loading) return (
+    <div dir="rtl" className="dashboard-card flex min-h-48 items-center justify-center gap-2 p-8 text-sm font-black text-slate-500">
+      <Loader2 className="h-5 w-5 animate-spin text-violet-700" />در حال دریافت اطلاعات…
+    </div>
+  );
+  if (loadError) return (
+    <section dir="rtl" className="dashboard-card mx-auto max-w-2xl p-6 text-center">
+      <h2 className="text-lg font-black text-slate-950">اطلاعات پروفایل دریافت نشد</h2>
+      <p className="mt-2 text-sm font-bold leading-7 text-slate-600">{loadError}</p>
+      <button type="button" className="mt-5 min-h-11 cursor-pointer rounded-2xl bg-violet-700 px-6 text-sm font-black text-white" onClick={() => { setLoading(true); void load(storageKey).catch((error) => setLoadError(error instanceof Error ? error.message : "خطا در دریافت اطلاعات")).finally(() => setLoading(false)); }}>تلاش دوباره</button>
+    </section>
+  );
 
   return (
-    <div dir="rtl" className="w-full">
-      <div className="w-full">
-        {embedded ? (
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="text-xl font-black text-slate-950 sm:text-2xl">پروفایل عمومی من</h2>
-              <p className="mt-1 text-xs font-bold text-slate-500">خودت مشخص می‌کنی چه اطلاعاتی بیرون از حساب نمایش داده شود.</p>
-            </div>
-            {publicUrl ? <Link href={publicUrl} target="_blank" className="inline-flex h-10 items-center gap-2 rounded-xl border border-violet-100 bg-white px-3 text-xs font-black text-violet-700 no-underline"><ExternalLink className="h-4 w-4" />مشاهده صفحه عمومی</Link> : null}
-          </div>
-        ) : (
-          <div className="mb-5">
-            <DashboardPageHeader
-              eyebrow="هویت عمومی"
-              title="پروفایل عمومی من"
-              subtitle="خودت مشخص می‌کنی چه اطلاعاتی بیرون از حساب نمایش داده شود."
-              icon={UserRound}
-              actions={(
-                <>
-                  <Link
-                    href="/me?view=account"
-                    aria-label="بازگشت به حساب من"
-                    title="بازگشت به حساب من"
-                    className="inline-flex h-11 items-center gap-2 rounded-xl border border-violet-100 bg-white px-4 text-xs font-black text-violet-700 no-underline"
-                  >
-                    <ArrowRight className="h-4 w-4" />
-                    حساب من
-                  </Link>
-                  {publicUrl ? (
-                    <Link href={publicUrl} target="_blank" className="inline-flex h-11 items-center gap-2 rounded-xl border border-violet-100 bg-white px-4 text-xs font-black text-violet-700 no-underline">
-                      <ExternalLink className="h-4 w-4" />
-                      مشاهده صفحه عمومی
-                    </Link>
-                  ) : null}
-                </>
-              )}
-            />
-          </div>
-        )}
-
-        {!username ? <div className="mb-5 rounded-[24px] border border-amber-200 bg-amber-50 p-4 text-sm font-bold leading-7 text-amber-800">برای انتشار عمومی یا «فقط با لینک»، ابتدا باید در <Link href="/me?view=account" className="font-black underline">حساب من</Link> یک نام کاربری معتبر ثبت کنی. پیش‌نویس خصوصی را می‌توانی همین حالا ذخیره کنی.</div> : null}
-        {message ? <div className={`mb-5 rounded-[22px] border p-4 text-sm font-bold ${message.type === "success" ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-rose-200 bg-rose-50 text-rose-800"}`}>{message.text}</div> : null}
-
-        <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
-          <div className="space-y-5">
-            <section className="rounded-[30px] border border-violet-100 bg-white p-5 sm:p-6">
-              <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-base font-black text-slate-950">هویت عمومی</h2><p className="mt-1 text-xs font-bold text-slate-400">این بخش از اطلاعات خصوصی حساب جداست.</p></div><button type="button" onClick={copyAccountSuggestions} className="rounded-xl bg-violet-50 px-3 py-2 text-xs font-black text-violet-700">کپی از اطلاعات حساب</button></div>
-              <div className="mt-5 grid gap-3 sm:grid-cols-2">
-                <button type="button" aria-pressed={profile.followAccountIdentity} onClick={() => setProfile((p) => ({ ...p, followAccountIdentity: true }))} className={`rounded-[20px] border p-4 text-right transition ${profile.followAccountIdentity ? "border-violet-400 bg-violet-50 ring-4 ring-violet-100" : "border-violet-100 bg-white hover:bg-violet-50/50"}`}>
-                  <strong className="block text-sm font-black text-slate-900">دنبال‌کردن پروفایل شخصی</strong>
-                  <span className="mt-1 block text-[11px] font-bold leading-5 text-slate-500">نام و تصویر عمومی با نام و آواتار حساب به‌روز می‌شوند؛ اگر نام حساب خالی باشد «سازنده رواج» نمایش داده می‌شود.</span>
-                </button>
-                <button type="button" aria-pressed={!profile.followAccountIdentity} onClick={() => setProfile((p) => ({ ...p, followAccountIdentity: false }))} className={`rounded-[20px] border p-4 text-right transition ${!profile.followAccountIdentity ? "border-violet-400 bg-violet-50 ring-4 ring-violet-100" : "border-violet-100 bg-white hover:bg-violet-50/50"}`}>
-                  <strong className="block text-sm font-black text-slate-900">تنظیم مستقل</strong>
-                  <span className="mt-1 block text-[11px] font-bold leading-5 text-slate-500">نام و تصویر ذخیره‌شده در این بخش مستقل می‌مانند و تغییرات حساب ورود آن‌ها را بازنویسی نمی‌کند.</span>
-                </button>
-              </div>
-              {profile.followAccountIdentity ? <div className="mt-4 rounded-2xl border border-violet-100 bg-violet-50/50 p-3 text-xs font-bold leading-6 text-violet-800">نام و تصویر مؤثر فعلی: <strong>{effectiveDisplayName || "سازنده رواج"}</strong>. ایمیل، موبایل و نام کاربری هرگز به‌عنوان نام عمومی fallback نمی‌شوند.</div> : null}
-              <div className={`mt-5 flex flex-wrap gap-2 ${profile.followAccountIdentity ? "opacity-50" : ""}`}>
-                {readyAvatars.map((avatar) => <button type="button" key={avatar.id} aria-label={`انتخاب آواتار ${avatar.label}`} onClick={() => setProfile((p) => ({ ...p, avatarRef: avatar.id }))} className={`rounded-[20px] border p-1.5 transition ${profile.avatarRef === avatar.id ? "border-violet-500 ring-4 ring-violet-100" : "border-violet-100"}`}><UserAvatar avatar={avatar.id} name={profile.displayName} className="h-12 w-12 rounded-2xl text-xs" /></button>)}
-                {suggestions.avatarRef && !readyAvatars.some((avatar) => avatar.id === suggestions.avatarRef) ? <button type="button" aria-label="استفاده از آواتار فعلی حساب" onClick={() => setProfile((p) => ({ ...p, avatarRef: suggestions.avatarRef }))} className={`rounded-[20px] border p-1.5 transition ${profile.avatarRef === suggestions.avatarRef ? "border-violet-500 ring-4 ring-violet-100" : "border-violet-100"}`} title="آواتار فعلی حساب"><UserAvatar avatar={suggestions.avatarRef} name={profile.displayName} className="h-12 w-12 rounded-2xl text-xs" /></button> : null}
-                <button type="button" aria-label="نمایش پروفایل بدون آواتار" onClick={() => setProfile((p) => ({ ...p, avatarRef: null }))} className={`grid h-[62px] w-[62px] place-items-center rounded-[20px] border text-xs font-black ${profile.avatarRef === null ? "border-violet-500 bg-violet-50 text-violet-700 ring-4 ring-violet-100" : "border-violet-100 text-slate-400"}`}>بدون<br/>عکس</button>
-              </div>
-              <div className="mt-5 grid gap-4 sm:grid-cols-2"><Field label="نام نمایشی عمومی" value={profile.displayName} onChange={(v) => setProfile((p) => ({ ...p, displayName: v }))} placeholder="مثلاً مینا حیدری" maxLength={100} /><Field label="عنوان کوتاه" value={profile.headline} onChange={(v) => setProfile((p) => ({ ...p, headline: v }))} placeholder="طراح محصول و هم‌بنیان‌گذار" maxLength={140} /><Field label="موقعیت عمومی" value={profile.publicCity} onChange={(v) => setProfile((p) => ({ ...p, publicCity: v }))} placeholder="تهران" maxLength={100} icon={<MapPin className="h-4 w-4" />} /><div className="rounded-2xl border border-violet-100 bg-violet-50/40 p-3"><span className="text-[11px] font-black text-slate-500">آدرس صفحه</span><p dir="ltr" className="mt-2 truncate text-left text-xs font-black text-violet-700">{username ? `rawag.ir/people/${username}` : "نیازمند نام کاربری"}</p></div></div>
-              <label className="mt-4 block"><span className="mb-2 block text-xs font-black text-slate-600">درباره من</span><textarea value={profile.bio} onChange={(e) => setProfile((p) => ({ ...p, bio: e.target.value }))} maxLength={1200} rows={6} placeholder="معرفی‌ای که می‌خواهی در صفحه عمومی دیده شود…" className="w-full resize-y rounded-[22px] border border-violet-100 bg-white p-4 text-sm font-semibold leading-8 text-slate-700 outline-none transition focus:border-violet-300 focus:ring-4 focus:ring-violet-100" /></label>
-            </section>
-
-            <section className="rounded-[30px] border border-violet-100 bg-white p-5 sm:p-6"><h2 className="text-base font-black text-slate-950">لینک‌ها و نمونه‌کار</h2><p className="mt-1 text-xs font-bold text-slate-400">این لینک‌ها به‌عنوان محتوای کاربر و خارج از رواج باز می‌شوند.</p><div className="mt-5 grid gap-4 sm:grid-cols-2"><Field label="وب‌سایت شخصی" value={profile.websiteUrl} onChange={(v) => setProfile((p) => ({ ...p, websiteUrl: v }))} placeholder="https://example.com" dir="ltr" /><Field label="Portfolio / نمونه‌کار" value={profile.portfolioUrl} onChange={(v) => setProfile((p) => ({ ...p, portfolioUrl: v }))} placeholder="https://portfolio.example" dir="ltr" /></div><div className="mt-5 grid gap-3 sm:grid-cols-2">{SOCIALS.map((social) => <Field key={social.kind} label={social.label} value={socialMap.get(social.kind) ?? ""} onChange={(v) => setSocial(social.kind, v)} placeholder={social.placeholder} dir="ltr" />)}</div></section>
-
-            <section className="rounded-[30px] border border-violet-100 bg-white p-5 sm:p-6"><div className="flex items-center gap-2"><ShieldCheck className="h-5 w-5 text-violet-700" /><h2 className="text-base font-black text-slate-950">وضعیت انتشار</h2></div><div className="mt-4 grid gap-3 sm:grid-cols-3"><VisibilityCard active={profile.visibility === "private"} icon={EyeOff} title="خصوصی" text="فقط خودت در تنظیمات می‌بینی." onClick={() => setProfile((p) => ({ ...p, visibility: "private" }))} /><VisibilityCard active={profile.visibility === "unlisted"} icon={Eye} title="فقط با لینک" text="با URL دیده می‌شود، اما noindex است." onClick={() => setProfile((p) => ({ ...p, visibility: "unlisted" }))} /><VisibilityCard active={profile.visibility === "public"} icon={Globe2} title="عمومی" text="صفحه عمومی و قابل ایندکس." onClick={() => setProfile((p) => ({ ...p, visibility: "public" }))} /></div></section>
-
-            <div className="flex flex-col gap-3 sm:flex-row"><button type="button" onClick={() => void save()} disabled={saving || !dirty} className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-[18px] bg-gradient-to-l from-violet-700 to-purple-500 px-5 text-sm font-black text-white shadow-[0_16px_34px_rgba(109,40,217,.22)] transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}{saving ? "در حال ذخیره…" : "ذخیره پروفایل عمومی"}</button><button type="button" onClick={() => setProfile(savedProfile)} disabled={!dirty || saving} className="min-h-12 flex-1 rounded-[18px] border border-violet-100 bg-white px-5 text-sm font-black text-slate-600 disabled:opacity-50">لغو تغییرات</button></div>
-          </div>
-
-          <IdentityImpactPreview
-            displayName={effectiveDisplayName}
-            avatar={effectiveAvatar}
-          />
+    <div dir="rtl" className="w-full min-w-0 space-y-5">
+      {embedded ? (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div><h2 className="text-xl font-black text-slate-950">هویت عمومی من</h2><p className="mt-1 text-xs font-bold text-slate-500">فقط اطلاعاتی که انتخاب می‌کنی نمایش داده می‌شوند.</p></div>
+          {publicUrl ? <Link href={publicUrl} target="_blank" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-violet-100 bg-white px-4 text-xs font-black text-violet-700 no-underline"><ExternalLink className="h-4 w-4" />مشاهده صفحه</Link> : null}
         </div>
+      ) : (
+        <DashboardPageHeader
+          eyebrow="هویت عمومی"
+          title="هویت عمومی من"
+          subtitle="نام، معرفی و لینک‌های عمومی خودت را جدا از اطلاعات خصوصی حساب مدیریت کن."
+          icon={UserRound}
+          actions={<>
+            <Link href="/me?view=account" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-violet-100 bg-white px-4 text-xs font-black text-violet-700 no-underline"><ArrowRight className="h-4 w-4" />حساب من</Link>
+            {publicUrl ? <Link href={publicUrl} target="_blank" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-violet-100 bg-white px-4 text-xs font-black text-violet-700 no-underline"><ExternalLink className="h-4 w-4" />صفحه عمومی</Link> : null}
+          </>}
+        />
+      )}
+
+      <div className="flex flex-wrap items-center gap-2 text-xs font-black">
+        <span className="rounded-full border border-violet-100 bg-violet-50 px-3 py-1.5 text-violet-700">وضعیت ذخیره‌شده: {status}</span>
+        {dirty ? <span className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1.5 text-amber-800">تغییرات ذخیره‌نشده</span> : <span className="rounded-full bg-emerald-50 px-3 py-1.5 text-emerald-700">همه تغییرات ذخیره شده‌اند</span>}
       </div>
-          {!embedded ? <div className="mx-auto mt-4 w-full max-w-[920px]"><MyTeamMembershipsPanel /></div> : null}
-</div>
+
+      {!usernameReady && !allowPrivateDraft ? (
+        <div className="relative z-10 mx-auto w-full max-w-2xl rounded-[28px] border border-amber-200 bg-white px-5 py-7 text-center shadow-[0_20px_55px_rgba(120,53,15,0.08)] sm:p-8">
+          <span className="mx-auto grid h-14 w-14 place-items-center rounded-[20px] bg-amber-50 text-amber-700"><ShieldCheck className="h-7 w-7" /></span>
+          <h2 className="mt-4 text-lg font-black text-slate-950">برای شروع انتشار، نام کاربری لازم است</h2>
+          <p className="mx-auto mt-2 max-w-md text-sm font-bold leading-8 text-slate-600">برای ساخت آدرس عمومی پروفایلت، ابتدا یک نام کاربری ثبت کن. نام کاربری بخشی از نشانی rawag.ir/people/username است؛ نام نمایشی پروفایل را جدا انتخاب می‌کنی.</p>
+          <div className="mt-5 flex flex-col items-stretch justify-center gap-2 sm:flex-row">
+            <Link href={accountHref} className="inline-flex min-h-12 items-center justify-center rounded-2xl bg-violet-700 px-5 text-sm font-black text-white no-underline hover:bg-violet-800">ثبت نام کاربری</Link>
+            <button type="button" className="min-h-12 cursor-pointer rounded-2xl border border-violet-200 bg-violet-50 px-5 text-sm font-black text-violet-700 hover:bg-violet-100" onClick={() => { setAllowPrivateDraft(true); setProfile((p) => ({ ...p, visibility: "private" })); }}>ادامه به‌صورت پیش‌نویس خصوصی</button>
+          </div>
+        </div>
+      ) : !usernameReady ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[22px] border border-amber-200 bg-amber-50 p-4 text-xs font-bold leading-6 text-amber-900">
+          <span>تا ثبت نام کاربری، فقط ذخیره خصوصی ممکن است. بخش انتشار غیرفعال است.</span>
+          <Link href={accountHref} className="font-black text-violet-700 underline">ثبت نام کاربری</Link>
+        </div>
+      ) : null}
+
+      <div inert={gated} aria-hidden={gated} className={cn("space-y-5", gated && "pointer-events-none max-h-[50vh] select-none overflow-hidden blur-[2px] opacity-35")}>
+        <nav role="tablist" aria-label="بخش‌های هویت عمومی" className="grid grid-cols-1 gap-2 rounded-[24px] border border-violet-100 bg-white p-2 sm:grid-cols-3">
+          {TAB_INFO.map((item) => (
+            <button
+              key={item.id}
+              ref={(element) => { tabRefs.current[item.id] = element; }}
+              id={"public-profile-tab-" + item.id}
+              role="tab"
+              type="button"
+              tabIndex={tab === item.id ? 0 : -1}
+              aria-selected={tab === item.id}
+              aria-controls={"public-profile-panel-" + item.id}
+              onClick={() => selectTab(item.id)}
+              onKeyDown={(event) => onTabKeyDown(event, item.id)}
+              className={cn(
+                "min-h-12 cursor-pointer rounded-[18px] px-3 text-xs font-black transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-violet-600 motion-reduce:transition-none",
+                tab === item.id ? "bg-violet-700 text-white shadow-[0_10px_24px_rgba(109,40,217,0.16)]" : "text-slate-600 hover:bg-violet-50",
+              )}
+            >{item.title}</button>
+          ))}
+        </nav>
+
+        <div className="grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_330px]">
+          <div className="min-w-0 space-y-5">
+            <div id={"public-profile-panel-" + tab} role="tabpanel" aria-labelledby={"public-profile-tab-" + tab} tabIndex={0} className="dashboard-card min-w-0 space-y-5 p-4 outline-none sm:p-6">
+              {tab === "identity" ? (
+                <>
+                  <div><h2 className="text-base font-black text-slate-950">هویت و معرفی</h2><p className="mt-1 text-xs font-bold leading-6 text-slate-500">اطلاعات عمومی با مشخصات خصوصی ورود به حساب یکسان نیست.</p></div>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <Choice active={profile.followAccountIdentity} title="دنبال‌کردن نام و تصویر حساب" text="نام و آواتار مؤثر با حساب هماهنگ می‌شود." onClick={() => setProfile((p) => ({ ...p, followAccountIdentity: true }))} />
+                    <Choice active={!profile.followAccountIdentity} title="تنظیم مستقل" text="نام و تصویر دلخواه مخصوص صفحه عمومی." onClick={() => setProfile((p) => ({ ...p, followAccountIdentity: false }))} />
+                  </div>
+                  <div className="flex items-center justify-between gap-3 rounded-[22px] border border-violet-100 bg-violet-50/40 p-3">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <UserAvatar avatar={effectiveAvatar} name={effectiveDisplayName} className="h-14 w-14 shrink-0 rounded-2xl" />
+                      <div className="min-w-0"><p className="truncate text-sm font-black text-slate-900">{effectiveDisplayName}</p><p className="text-[11px] font-bold text-slate-500">تصویر مؤثر صفحه عمومی</p></div>
+                    </div>
+                    <button type="button" disabled={profile.followAccountIdentity} onClick={() => setAvatarPickerOpen((open) => !open)} aria-expanded={avatarPickerOpen} className="min-h-11 shrink-0 cursor-pointer rounded-xl border border-violet-200 bg-white px-3 text-xs font-black text-violet-700 disabled:cursor-not-allowed disabled:opacity-50">تغییر تصویر</button>
+                  </div>
+                  {avatarPickerOpen && !profile.followAccountIdentity ? (
+                    <div className="flex flex-wrap gap-2 rounded-2xl border border-violet-100 p-3">
+                      {readyAvatars.map((avatar) => (
+                        <button key={avatar.id} type="button" aria-label={"انتخاب آواتار " + avatar.label} aria-pressed={profile.avatarRef === avatar.id} onClick={() => setProfile((p) => ({ ...p, avatarRef: avatar.id }))} className={cn("min-h-12 min-w-12 cursor-pointer rounded-2xl border p-1.5", profile.avatarRef === avatar.id ? "border-violet-500 ring-2 ring-violet-200" : "border-violet-100")}>
+                          <UserAvatar avatar={avatar.id} name={profile.displayName} className="h-10 w-10 rounded-xl" />
+                        </button>
+                      ))}
+                      {suggestions.avatarRef && !readyAvatars.some((a) => a.id === suggestions.avatarRef) ? (
+                        <button type="button" onClick={() => setProfile((p) => ({ ...p, avatarRef: suggestions.avatarRef }))} className="rounded-xl border border-violet-200 p-1.5"><UserAvatar avatar={suggestions.avatarRef} name={profile.displayName} className="h-10 w-10 rounded-xl" /></button>
+                      ) : null}
+                      <button type="button" onClick={() => setProfile((p) => ({ ...p, avatarRef: null }))} className="min-h-12 rounded-xl border border-violet-200 px-3 text-xs font-black text-slate-500">بدون تصویر</button>
+                    </div>
+                  ) : null}
+                  <Field id="public-display-name" label="نام نمایشی عمومی" value={profile.followAccountIdentity ? effectiveDisplayName : profile.displayName} disabled={profile.followAccountIdentity} onChange={(value) => setProfile((p) => ({ ...p, displayName: value }))} maxLength={100} error={fieldErrors.displayName} placeholder="مثلاً مینا حیدری" />
+                  <Field id="public-headline" label="عنوان کوتاه" value={profile.headline} onChange={(value) => setProfile((p) => ({ ...p, headline: value }))} maxLength={140} placeholder="طراح محصول و هم‌بنیان‌گذار" />
+                  <label className="block">
+                    <span className="mb-2 block text-xs font-black text-slate-600">درباره من</span>
+                    <textarea value={profile.bio} onChange={(event) => setProfile((p) => ({ ...p, bio: event.target.value }))} rows={5} maxLength={1200} placeholder="معرفی عمومی کوتاه..." className="w-full min-w-0 resize-y rounded-[20px] border border-violet-100 bg-white p-4 text-sm font-semibold leading-8 text-slate-700 outline-none focus:border-violet-300 focus:ring-2 focus:ring-violet-100" />
+                  </label>
+                  <details className="rounded-2xl border border-violet-100 bg-slate-50/40 p-4">
+                    <summary className="flex min-h-8 cursor-pointer items-center justify-between text-xs font-black text-slate-700">گزینه‌های تکمیلی <ChevronDown className="h-4 w-4" /></summary>
+                    <div className="mt-4 space-y-3">
+                      <Field id="public-city" label="موقعیت عمومی" value={profile.publicCity} onChange={(value) => setProfile((p) => ({ ...p, publicCity: value }))} maxLength={100} placeholder="تهران" icon={<MapPin className="h-4 w-4" />} />
+                      <div dir="ltr" className="break-all rounded-xl bg-white p-3 text-left text-xs font-black text-violet-700">{usernameReady ? "rawag.ir/people/" + username : "پس از ثبت نام کاربری، نشانی ساخته می‌شود"}</div>
+                      <button type="button" onClick={copyAccountSuggestions} className="min-h-11 cursor-pointer rounded-xl border border-violet-200 bg-white px-4 text-xs font-black text-violet-700">کپی اطلاعات حساب به فرم</button>
+                    </div>
+                  </details>
+                </>
+              ) : null}
+
+              {tab === "links" ? (
+                <>
+                  <div><h2 className="text-base font-black text-slate-950">نمونه‌کارها</h2><p className="mt-1 text-xs font-bold leading-6 text-slate-500">تا {PUBLIC_PROFILE_LIMITS.portfolioLinks.toLocaleString("fa-IR")} لینک با عنوان اختیاری اضافه کن.</p></div>
+                  {profile.portfolioLinks.length === 0 ? <p className="rounded-2xl bg-slate-50 p-4 text-xs font-bold text-slate-500">هنوز نمونه‌کاری اضافه نکرده‌ای.</p> : null}
+                  {profile.portfolioLinks.map((item, index) => (
+                    <div key={item.id} className="rounded-[20px] border border-violet-100 bg-white p-3">
+                      <div className="flex items-center justify-between gap-2"><strong className="text-xs font-black text-slate-700">نمونه‌کار {(index + 1).toLocaleString("fa-IR")}</strong><button type="button" onClick={() => setProfile((p) => ({ ...p, portfolioLinks: p.portfolioLinks.filter((link) => link.id !== item.id) }))} className="inline-flex min-h-10 cursor-pointer items-center gap-1 rounded-xl px-3 text-xs font-black text-rose-600 hover:bg-rose-50"><Trash2 className="h-4 w-4" />حذف</button></div>
+                      <div className="mt-2 grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
+                        <Field id={"portfolio-title-" + item.id} label="عنوان (اختیاری)" value={item.title} onChange={(value) => updatePortfolio(item.id, "title", value)} maxLength={80} placeholder="طراحی وب‌سایت" />
+                        <Field id={"portfolio-url-" + item.id} label="نشانی نمونه‌کار" value={item.url} onChange={(value) => updatePortfolio(item.id, "url", value)} dir="ltr" placeholder="https://example.com" maxLength={500} error={fieldErrors["portfolio." + item.id]} />
+                      </div>
+                    </div>
+                  ))}
+                  <button type="button" disabled={profile.portfolioLinks.length >= PUBLIC_PROFILE_LIMITS.portfolioLinks} onClick={addPortfolio} className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-2xl border border-violet-200 bg-violet-50 px-4 text-xs font-black text-violet-700 hover:bg-violet-100 disabled:opacity-40"><Plus className="h-4 w-4" />افزودن نمونه‌کار</button>
+                  <div className="border-t border-violet-100 pt-5"><h2 className="text-base font-black text-slate-950">لینک‌های ارتباطی</h2><p className="mt-1 text-xs font-bold leading-6 text-slate-500">فقط شبکه‌هایی که خودت اضافه می‌کنی در صفحه نمایش داده می‌شوند.</p></div>
+                  {websiteVisible || profile.websiteUrl ? (
+                    <div className="flex items-end gap-2"><div className="min-w-0 flex-1"><Field id="public-website" label="وب‌سایت" value={profile.websiteUrl} onChange={(value) => setProfile((p) => ({ ...p, websiteUrl: value }))} dir="ltr" maxLength={500} placeholder="https://example.com" error={fieldErrors.websiteUrl} /></div><button type="button" aria-label="حذف وب‌سایت" onClick={() => { setWebsiteVisible(false); setProfile((p) => ({ ...p, websiteUrl: "" })); }} className="grid h-12 w-11 cursor-pointer place-items-center rounded-xl bg-rose-50 text-rose-600"><Trash2 className="h-4 w-4" /></button></div>
+                  ) : null}
+                  {profile.socialLinks.map((social) => (
+                    <div key={social.kind} className="flex items-end gap-2">
+                      <div className="min-w-0 flex-1"><Field id={"social-" + social.kind} label={SOCIAL_NAMES[social.kind]} value={socialMap.get(social.kind) ?? ""} onChange={(value) => setSocial(social.kind, value)} dir="ltr" maxLength={500} placeholder="https://" error={fieldErrors["socialLinks." + social.kind]} /></div>
+                      <button type="button" aria-label={"حذف لینک " + SOCIAL_NAMES[social.kind]} onClick={() => setProfile((p) => ({ ...p, socialLinks: p.socialLinks.filter((item) => item.kind !== social.kind) }))} className="grid h-12 w-11 cursor-pointer place-items-center rounded-xl bg-rose-50 text-rose-600"><Trash2 className="h-4 w-4" /></button>
+                    </div>
+                  ))}
+                  {addingLink ? (
+                    <div className="grid gap-2 rounded-[20px] border border-violet-200 bg-violet-50 p-3 sm:grid-cols-3">
+                      {(!websiteVisible && !profile.websiteUrl) ? <button type="button" onClick={() => addSocial("website")} className="min-h-11 cursor-pointer rounded-xl bg-white px-3 text-xs font-black text-violet-700">وب‌سایت</button> : null}
+                      {PUBLIC_SOCIAL_LINK_KINDS.filter((kind) => !profile.socialLinks.some((item) => item.kind === kind)).map((kind) => <button type="button" key={kind} onClick={() => addSocial(kind)} className="min-h-11 cursor-pointer rounded-xl bg-white px-3 text-xs font-black text-violet-700">{SOCIAL_NAMES[kind]}</button>)}
+                      <button type="button" onClick={() => setAddingLink(false)} className="min-h-11 cursor-pointer rounded-xl border border-violet-200 bg-white px-3 text-xs font-black text-slate-600"><X className="ml-1 inline h-4 w-4" />بستن</button>
+                    </div>
+                  ) : (
+                    <button type="button" onClick={() => setAddingLink(true)} aria-expanded={addingLink} className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-2xl border border-violet-200 bg-violet-50 px-4 text-xs font-black text-violet-700 hover:bg-violet-100"><Plus className="h-4 w-4" />افزودن لینک</button>
+                  )}
+                </>
+              ) : null}
+
+              {tab === "publication" ? (
+                <>
+                  <div className="flex items-center gap-2"><ShieldCheck className="h-5 w-5 text-violet-700" /><h2 className="text-base font-black text-slate-950">انتشار و حریم خصوصی</h2></div>
+                  <p className="text-xs font-bold leading-7 text-slate-500">انتخاب این حالت فقط پیش‌نویس را تغییر می‌دهد؛ تا ذخیره نکنی وضعیت واقعی صفحه عوض نمی‌شود.</p>
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <VisibilityCard active={profile.visibility === "private"} icon={EyeOff} title="خصوصی" text="فقط داخل پنل دیده می‌شود." onClick={() => setProfile((p) => ({ ...p, visibility: "private" }))} />
+                    <VisibilityCard active={profile.visibility === "unlisted"} icon={Eye} title="فقط با لینک" text="با نشانی مستقیم دیده می‌شود؛ noindex." disabled={!usernameReady} onClick={() => setProfile((p) => ({ ...p, visibility: "unlisted" }))} />
+                    <VisibilityCard active={profile.visibility === "public"} icon={Globe2} title="عمومی" text="قابل مشاهده و ایندکس." disabled={!usernameReady} onClick={() => setProfile((p) => ({ ...p, visibility: "public" }))} />
+                  </div>
+                  {!usernameReady ? <Link href={accountHref} className="text-xs font-black text-violet-700 underline">برای فعال کردن انتشار، نام کاربری ثبت کن.</Link> : null}
+                  {fieldErrors.visibility ? <p className="text-xs font-black text-rose-700">{fieldErrors.visibility}</p> : null}
+                </>
+              ) : null}
+            </div>
+
+            <div className="sticky bottom-[calc(4.8rem+env(safe-area-inset-bottom))] z-20 rounded-[22px] border border-violet-100 bg-white/95 p-3 shadow-[0_8px_35px_rgba(76,29,149,0.10)] backdrop-blur-xl lg:bottom-3">
+              {formError ? <p className="mb-2 rounded-xl bg-rose-50 p-2 text-xs font-bold leading-6 text-rose-700">{formError}</p> : null}
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <span className="text-[11px] font-bold text-slate-500 sm:flex-1">{dirty ? "تغییرات آماده ذخیره هستند." : "تغییری برای ذخیره وجود ندارد."}</span>
+                <button type="button" disabled={saving || !dirty} onClick={() => void save()} className="inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-violet-700 to-purple-500 px-5 text-sm font-black text-white shadow-sm disabled:cursor-not-allowed disabled:opacity-50">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}{saving ? "در حال ذخیره…" : "ذخیره تغییرات"}</button>
+                <button type="button" disabled={saving || !dirty} onClick={() => { setProfile(savedProfile); setFieldErrors({}); setFormError(""); }} className="min-h-12 cursor-pointer rounded-2xl border border-violet-100 bg-white px-4 text-xs font-black text-slate-600 disabled:cursor-not-allowed disabled:opacity-40">لغو تغییرات</button>
+              </div>
+            </div>
+          </div>
+
+          <div ref={previewRef} className={cn("min-w-0 space-y-4 xl:sticky xl:top-5", previewOpen ? "block" : "hidden xl:block")}>
+            <section className="dashboard-card min-w-0 space-y-4 p-5">
+              <div className="flex items-center justify-between gap-2"><strong className="text-sm font-black text-violet-700">پیش‌نمایش صفحه شخصی</strong>{dirty ? <span className="rounded-full bg-amber-50 px-2 py-1 text-[10px] font-black text-amber-700">ذخیره‌نشده</span> : <Check className="h-4 w-4 text-emerald-600" />}</div>
+              <div className="flex min-w-0 items-center gap-3"><UserAvatar avatar={effectiveAvatar} name={effectiveDisplayName} className="h-16 w-16 shrink-0 rounded-[20px]" /><div className="min-w-0"><p className="break-words text-base font-black text-slate-950">{effectiveDisplayName}</p>{profile.headline ? <p className="mt-1 break-words text-xs font-bold leading-6 text-slate-600">{profile.headline}</p> : null}</div></div>
+              {profile.bio ? <p className="line-clamp-5 whitespace-pre-line break-words border-t border-violet-50 pt-3 text-xs font-semibold leading-7 text-slate-600">{profile.bio}</p> : null}
+              {profile.portfolioLinks.length || profile.websiteUrl || profile.socialLinks.length ? (
+                <div className="flex flex-wrap gap-2 border-t border-violet-50 pt-3">
+                  {profile.portfolioLinks.filter((item) => item.url.trim()).map((item, index) => <span key={item.id} className="min-w-0 max-w-full truncate rounded-full bg-violet-50 px-3 py-1.5 text-[11px] font-black text-violet-700">{item.title || "نمونه‌کار " + (index + 1).toLocaleString("fa-IR")}</span>)}
+                  {profile.websiteUrl ? <span className="rounded-full bg-violet-50 px-3 py-1.5 text-[11px] font-black text-violet-700">وب‌سایت</span> : null}
+                  {profile.socialLinks.filter((item) => item.url.trim()).map((item) => <span key={item.kind} className="rounded-full bg-violet-50 px-3 py-1.5 text-[11px] font-black text-violet-700">{SOCIAL_NAMES[item.kind]}</span>)}
+                </div>
+              ) : null}
+              <p className="text-[11px] font-bold leading-6 text-slate-400">این فقط پیش‌نمایش اطلاعات فرم است و نشان‌دهنده انتشار آن نیست.</p>
+            </section>
+            <details className="dashboard-card p-4">
+              <summary className="min-h-11 cursor-pointer text-xs font-black text-slate-700">پیش‌نمایش اثر هویت روی محتوا</summary>
+              <div className="mt-3"><IdentityImpactPreview displayName={effectiveDisplayName} avatar={effectiveAvatar} /></div>
+            </details>
+          </div>
+        </div>
+
+        <button type="button" onClick={() => { setPreviewOpen(true); window.requestAnimationFrame(() => previewRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })); }} className="inline-flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-violet-200 bg-white px-4 text-sm font-black text-violet-700 xl:hidden"><Eye className="h-4 w-4" />مشاهده پیش‌نمایش</button>
+      </div>
+
+      {!embedded ? <div className="mx-auto w-full max-w-[920px]"><MyTeamMembershipsPanel /></div> : null}
+    </div>
   );
 }
 
-function Field({ label, value, onChange, placeholder, dir = "rtl", maxLength = 500, icon }: { label: string; value: string; onChange: (value: string) => void; placeholder?: string; dir?: "rtl" | "ltr"; maxLength?: number; icon?: ReactNode }) {
-  return <label className="block"><span className="mb-2 block text-xs font-black text-slate-600">{label}</span><span className="flex h-12 items-center gap-2 rounded-[18px] border border-violet-100 bg-white px-3 transition focus-within:border-violet-300 focus-within:ring-4 focus-within:ring-violet-100">{icon}<input dir={dir} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} maxLength={maxLength} className={`h-full min-w-0 flex-1 bg-transparent text-sm font-bold text-slate-700 outline-none ${dir === "ltr" ? "text-left" : "text-right"}`} /></span></label>;
+function Field({ id, label, value, onChange, placeholder, dir = "rtl", maxLength = 500, icon, disabled = false, error }: {
+  id: string; label: string; value: string; onChange: (value: string) => void; placeholder?: string;
+  dir?: "rtl" | "ltr"; maxLength?: number; icon?: ReactNode; disabled?: boolean; error?: string;
+}) {
+  return <label htmlFor={id} className="block min-w-0">
+    <span className="mb-2 block text-xs font-black text-slate-600">{label}</span>
+    <span className={cn("flex h-12 min-w-0 items-center gap-2 rounded-[18px] border bg-white px-3 transition focus-within:ring-2", error ? "border-rose-400 focus-within:ring-rose-100" : "border-violet-100 focus-within:ring-violet-100", disabled && "bg-slate-50 opacity-70")}>
+      {icon}
+      <input id={id} dir={dir} disabled={disabled} value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} maxLength={maxLength} aria-invalid={Boolean(error)} aria-describedby={error ? id + "-error" : undefined} className={cn("h-full min-w-0 flex-1 bg-transparent text-sm font-bold text-slate-700 outline-none disabled:cursor-not-allowed", dir === "ltr" ? "text-left" : "text-right")} />
+    </span>
+    {error ? <span id={id + "-error"} className="mt-1 block text-[11px] font-bold leading-5 text-rose-700">{error}</span> : null}
+  </label>;
 }
-
-function VisibilityCard({ active, icon: Icon, title, text, onClick }: { active: boolean; icon: typeof Globe2; title: string; text: string; onClick: () => void }) {
-  return <button type="button" aria-pressed={active} onClick={onClick} className={`rounded-[22px] border p-4 text-right transition ${active ? "border-violet-400 bg-violet-50 ring-4 ring-violet-100" : "border-violet-100 bg-white hover:bg-violet-50/50"}`}><span className={`grid h-9 w-9 place-items-center rounded-xl ${active ? "bg-violet-700 text-white" : "bg-violet-50 text-violet-700"}`}><Icon className="h-4 w-4" /></span><strong className="mt-3 block text-sm font-black text-slate-900">{title}</strong><span className="mt-1 block text-[11px] font-bold leading-5 text-slate-500">{text}</span></button>;
+function Choice({ active, title, text, onClick }: { active: boolean; title: string; text: string; onClick: () => void }) {
+  return <button type="button" aria-pressed={active} onClick={onClick} className={cn("min-h-20 cursor-pointer rounded-[20px] border p-3 text-right transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-violet-600", active ? "border-violet-300 bg-violet-50 text-violet-900" : "border-violet-100 bg-white hover:bg-violet-50/40")}>
+    <strong className="block text-xs font-black">{title}</strong><span className="mt-1 block text-[11px] font-semibold leading-6 text-slate-500">{text}</span>
+  </button>;
+}
+function VisibilityCard({ active, icon: Icon, title, text, onClick, disabled = false }: { active: boolean; icon: typeof Globe2; title: string; text: string; onClick: () => void; disabled?: boolean }) {
+  return <button type="button" aria-pressed={active} disabled={disabled} onClick={onClick} className={cn("min-h-32 cursor-pointer rounded-[20px] border p-3 text-right transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-violet-600 disabled:cursor-not-allowed disabled:opacity-40", active ? "border-violet-400 bg-violet-50 ring-2 ring-violet-100" : "border-violet-100 bg-white hover:bg-violet-50/50")}>
+    <span className={cn("grid h-9 w-9 place-items-center rounded-xl", active ? "bg-violet-700 text-white" : "bg-violet-50 text-violet-700")}><Icon className="h-4 w-4" /></span>
+    <strong className="mt-2 block text-xs font-black text-slate-900">{title}</strong>
+    <span className="mt-1 block text-[11px] font-semibold leading-5 text-slate-500">{text}</span>
+  </button>;
 }
