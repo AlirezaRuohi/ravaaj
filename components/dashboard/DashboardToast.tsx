@@ -210,6 +210,7 @@ export function DashboardToastHost() {
       {toasts.map((toast) => {
         const tone = TOAST_TONE[toast.type];
         const ToastIcon = tone.icon;
+        const compact = !toast.description && !toast.actionHref && toast.type !== "error" && toast.type !== "warning";
         return (
           <article
             key={toast.id}
@@ -222,16 +223,19 @@ export function DashboardToastHost() {
               if (!event.currentTarget.contains(event.relatedTarget)) resume(toast.id, "focus");
             }}
             className={cn(
-              "pointer-events-auto relative w-full max-w-[420px] overflow-hidden rounded-[1.35rem] border bg-white/95 p-3.5 text-right backdrop-blur-2xl shadow-lg motion-safe:animate-in motion-safe:slide-in-from-top-3 motion-safe:fade-in sm:p-4",
-              tone.border, tone.glow,
+              "pointer-events-auto relative overflow-hidden rounded-2xl border bg-white/95 text-right backdrop-blur-xl motion-safe:animate-in motion-safe:slide-in-from-top-3 motion-safe:fade-in",
+              compact
+                ? "w-fit max-w-[calc(100vw-1.5rem)] px-3 py-2 shadow-[0_10px_30px_rgba(15,23,42,0.10)] sm:max-w-[360px]"
+                : "w-full max-w-[420px] p-3.5 shadow-lg sm:p-4",
+              tone.border, !compact && tone.glow,
             )}
           >
-            <div className="flex min-h-12 items-start gap-3">
-              <span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-2xl ring-1", tone.badge)}>
-                <ToastIcon className="h-5 w-5" />
+            <div className={cn("flex items-start", compact ? "gap-2" : "min-h-12 gap-3")}>
+              <span className={cn("grid shrink-0 place-items-center ring-1", compact ? "h-8 w-8 rounded-xl" : "h-10 w-10 rounded-2xl", tone.badge)}>
+                <ToastIcon className={compact ? "h-4 w-4" : "h-5 w-5"} />
               </span>
-              <div className="min-w-0 flex-1 text-right">
-                <p className="text-sm font-black leading-6 text-slate-950">{toast.title}</p>
+              <div className={cn("min-w-0 text-right", compact ? "flex-none" : "flex-1")}>
+                <p className="break-words text-sm font-black leading-6 text-slate-950">{toast.title}</p>
                 {toast.description ? <p className="mt-0.5 break-words text-xs font-bold leading-6 text-slate-500">{toast.description}</p> : null}
                 {toast.actionHref && toast.actionLabel ? (
                   <a href={toast.actionHref} className="mt-2 inline-flex min-h-9 items-center rounded-xl bg-violet-50 px-3 text-xs font-black text-violet-700 no-underline hover:bg-violet-100 focus-visible:outline-2 focus-visible:outline-violet-600">
@@ -242,13 +246,13 @@ export function DashboardToastHost() {
               <button
                 type="button"
                 onClick={() => dismiss(toast.id)}
-                className="grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-full text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-2 focus-visible:outline-violet-500"
+                className={cn("grid shrink-0 cursor-pointer place-items-center rounded-full text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-2 focus-visible:outline-violet-500", compact ? "h-8 w-8" : "h-10 w-10")}
                 aria-label="بستن پیام"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            {toast.duration > 0 ? (
+            {toast.duration > 0 && !compact ? (
               <span
                 aria-hidden="true"
                 className={cn("absolute inset-x-0 bottom-0 h-0.5 origin-right motion-safe:animate-[dashboardToastProgress_var(--toast-duration)_linear_forwards] motion-reduce:hidden", tone.progress)}
