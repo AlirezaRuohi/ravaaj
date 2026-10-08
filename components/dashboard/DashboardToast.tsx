@@ -146,7 +146,9 @@ export function DashboardToastHost() {
         title, description, type,
         duration: detail.duration ?? (type === "error" || type === "warning" ? 0 : 4800),
         actionLabel: detail.actionLabel?.trim() || undefined,
-        actionHref: detail.actionHref?.trim() || undefined,
+        actionHref: typeof detail.actionHref === "string" && detail.actionHref.startsWith("/") && !detail.actionHref.startsWith("//") && !detail.actionHref.startsWith("/\\")
+          ? detail.actionHref
+          : undefined,
       };
       setToasts((current) => {
         if (current.some((item) => item.title === title && item.description === description && item.type === type)) return current;
