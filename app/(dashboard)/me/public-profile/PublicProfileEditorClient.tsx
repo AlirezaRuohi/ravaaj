@@ -225,7 +225,7 @@ export default function PublicProfileEditorClient({ embedded = false }: { embedd
       bio: p.bio || suggestions.bio, publicCity: p.publicCity || suggestions.publicCity,
       followAccountIdentity: false,
     }));
-    showDashboardToast({ type: "info", title: "اطلاعات به پیش‌نویس اضافه شد", description: "تا زمانی که ذخیره نکنی، عمومی نمی‌شوند." });
+    showDashboardToast({ type: "info", title: "اطلاعات به پیش‌نویس اضافه شد", description: "تا زمانی که ذخیره نکنی عمومی نمی‌شود." });
   }
 
   function validateDraft(): boolean {
@@ -422,7 +422,7 @@ export default function PublicProfileEditorClient({ embedded = false }: { embedd
                     <div className="mt-4 space-y-3">
                       <Field id="public-city" label="موقعیت عمومی" value={profile.publicCity} onChange={(value) => setProfile((p) => ({ ...p, publicCity: value }))} maxLength={100} placeholder="تهران" icon={<MapPin className="h-4 w-4" />} />
                       <div dir="ltr" className="break-all rounded-xl bg-white p-3 text-left text-xs font-black text-violet-700">{usernameReady ? "rawag.ir/people/" + username : "پس از ثبت نام کاربری، نشانی ساخته می‌شود"}</div>
-                      <button type="button" onClick={copyAccountSuggestions} className="min-h-11 cursor-pointer rounded-xl border border-violet-200 bg-white px-4 text-xs font-black text-violet-700">کپی اطلاعات حساب به فرم</button>
+                      <button type="button" onClick={copyAccountSuggestions} className="min-h-11 cursor-pointer rounded-xl border border-violet-200 bg-white px-4 text-xs font-black text-violet-700">کپی از اطلاعات حساب</button>
                     </div>
                   </details>
                 </>
