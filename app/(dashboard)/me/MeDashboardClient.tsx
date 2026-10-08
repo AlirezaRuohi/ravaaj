@@ -113,6 +113,7 @@ import {
 import { SHORTCUT_VIEWS, DEFAULT_SHORTCUTS, MAX_SHORTCUTS, type ShortcutView } from "@/lib/dashboard/shortcuts";
 import { MEDIA_UPLOAD_RULES, UploadRulesDialog, isProbablyUploadedMediaUrl, mediaFileNameFromUrl, validateUploadFile, type UploadRule } from "@/components/media/UploadRulesDialog";
 import { showDashboardToast } from "@/components/dashboard/DashboardToast";
+import { fetchDashboardJson } from "@/lib/dashboard/client-request";
 import { ResilientImage } from "@/components/media/ResilientImage";
 import { CardGridSkeleton, DashboardCollectionToolbar, Paginator, usePaginated, usePersistentCollectionView, type DashboardCollectionView } from "./_components/DashboardCollectionUi";
 import { normalizeLegacyNotificationSettingsParams } from "@/lib/notifications/dashboard-settings-navigation";
@@ -2999,39 +3000,38 @@ function ProductManageDetail({
 
   async function sendReply(discussionId: string) {
     const text = replyText.trim();
-    if (!text) return;
+    if (!text || sendingReply) return;
     setSendingReply(true);
     try {
-      const res = await fetch(`/api/products/${encodeURIComponent(item.slug)}/discussions/${discussionId}/replies`, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
+      await fetchDashboardJson(`/api/products/${encodeURIComponent(item.slug)}/discussions/${discussionId}/replies`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text, user: user?.name ?? "سازنده", role: "سازنده" }),
-      });
-      if (res.ok) {
-        setDiscussions((ds) => ds.map((d) => (d.id === discussionId ? { ...d, replies: [...d.replies, { user: user?.name ?? "سازنده", role: "سازنده", text }] } : d)));
-        showDashboardToast({ type: "success", title: "پاسخ ارسال شد" });
-        setReplyText("");
-        setReplyOpen(null);
-      }
-    } catch { /* بی‌صدا */ } finally {
+      }, { requireOk: true });
+      setDiscussions((items) => items.map((discussion) => discussion.id === discussionId
+        ? { ...discussion, replies: [...discussion.replies, { user: user?.name ?? "سازنده", role: "سازنده", text }] }
+        : discussion));
+      setReplyText("");
+      setReplyOpen(null);
+      showDashboardToast({ type: "success", title: "پاسخ ارسال شد" });
+    } catch (error) {
+      showDashboardToast({ type: "error", title: "ارسال پاسخ ناموفق بود", description: error instanceof Error ? error.message : "دوباره تلاش کن." });
+    } finally {
       setSendingReply(false);
     }
   }
 
   async function deleteMessage(discussionId: string) {
+    if (deletingId) return;
     setDeletingId(discussionId);
     try {
-      const res = await fetch(`/api/products/${encodeURIComponent(item.slug)}/discussions/${discussionId}`, { method: "DELETE", credentials: "include" });
-      if (res.ok) {
-        setDiscussions((ds) => ds.filter((d) => d.id !== discussionId));
-        showDashboardToast({ type: "success", title: "گفت‌وگو حذف شد" });
-      } else {
-        showDashboardToast({ type: "error", title: "حذف گفت‌وگو ناموفق بود" });
-      }
-    } catch { /* بی‌صدا */ } finally {
-      setDeletingId(null);
+      await fetchDashboardJson(`/api/products/${encodeURIComponent(item.slug)}/discussions/${discussionId}`, { method: "DELETE" }, { requireOk: true });
+      setDiscussions((items) => items.filter((discussion) => discussion.id !== discussionId));
       setConfirmDelMsg(null);
+      showDashboardToast({ type: "success", title: "گفت‌وگو حذف شد" });
+    } catch (error) {
+      showDashboardToast({ type: "error", title: "حذف گفت‌وگو ناموفق بود", description: error instanceof Error ? error.message : "دوباره تلاش کن." });
+    } finally {
+      setDeletingId(null);
     }
   }
 

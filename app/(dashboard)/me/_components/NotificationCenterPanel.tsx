@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { ModalPortal } from "@/components/dashboard/ModalPortal";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
+import { showDashboardToast } from "@/components/dashboard/DashboardToast";
 import { NotificationSettingsV2Panel } from "@/components/notifications/NotificationSettingsV2Panel";
 
 type NotificationItem = {
@@ -157,6 +158,7 @@ export function NotificationsDashboardPanel() {
       setUnread(previous.filter((item) => !item.read).length);
       publishNotificationState(previous);
       setError("ثبت وضعیت خوانده‌شدن انجام نشد. دوباره تلاش کن.");
+      showDashboardToast({ type: "error", title: "اعلان خوانده نشد", description: "ذخیره وضعیت اعلان تأیید نشد؛ دوباره تلاش کن." });
     } finally {
       setBusyId(null);
     }
@@ -180,11 +182,13 @@ export function NotificationsDashboardPanel() {
         body: JSON.stringify({ all: true }),
       });
       if (!response.ok) throw new Error("mark all failed");
+      showDashboardToast({ type: "success", title: "اعلان‌ها خوانده شدند" });
     } catch {
       setItems(previous);
       setUnread(previous.filter((item) => !item.read).length);
       publishNotificationState(previous);
       setError("خوانده‌کردن همه اعلان‌ها انجام نشد.");
+      showDashboardToast({ type: "error", title: "خوانده‌کردن اعلان‌ها ناموفق بود" });
     } finally {
       setMarkAllBusy(false);
     }

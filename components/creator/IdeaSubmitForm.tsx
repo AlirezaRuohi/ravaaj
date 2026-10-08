@@ -131,12 +131,12 @@ export default function IdeaSubmitForm({ embedded = false }: { embedded?: boolea
           tags: form.tags,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.message || "ثبت ناموفق بود.");
+      const data = await res.json().catch(() => ({})) as { ok?: boolean; message?: string; error?: string };
+      if (!res.ok || data.ok === false) {
+        setError(data.message || data.error || "ثبت ناموفق بود.");
         return;
       }
-      showDashboardToast({ type: "success", title: "ایده ثبت شد", description: "ایده‌ات برای بررسی ثبت شد." });
+      showDashboardToast({ type: "success", title: "ایده ثبت شد و برای بررسی ارسال شد", description: "انتشار نهایی پس از بررسی انجام می‌شود." });
       setSubmitted(true);
     } catch {
       setError("ثبت ناموفق بود. اتصال اینترنت را بررسی کن.");
