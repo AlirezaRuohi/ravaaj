@@ -333,8 +333,6 @@ function CampaignTrackingDashboardPanel() {
 
   useEffect(() => {
     let active = true;
-    const initialize = () => { setCampaigns(null); setLoadError(""); };
-    const cancel = scheduleEffectTask(initialize);
     fetch("/api/me/campaign-tracking", { credentials: "include" })
       .then(async (response) => {
         const body = await response.json().catch(() => ({})) as { campaigns?: TrackedCampaign[]; message?: string; error?: string; ok?: boolean };
@@ -342,7 +340,7 @@ function CampaignTrackingDashboardPanel() {
         if (active) setCampaigns(Array.isArray(body.campaigns) ? body.campaigns : []);
       })
       .catch((cause) => { if (active) setLoadError(cause instanceof Error ? cause.message : "دریافت پیگیری‌ها ناموفق بود."); });
-    return () => { active = false; cancel(); };
+    return () => { active = false; };
   }, [reloadVersion]);
 
   const list = campaigns ?? [];
@@ -410,7 +408,7 @@ function CampaignTrackingDashboardPanel() {
   return (
     <div className="dashboard-panel-enter space-y-5">
       <TabPageHeader />
-      {loadError ? <div role="alert" className="dashboard-card rounded-2xl border border-rose-100 bg-rose-50 p-5 text-center"><p className="text-sm font-black text-rose-700">{loadError}</p><button type="button" onClick={() => setReloadVersion((v) => v + 1)} className="mt-3 min-h-11 rounded-xl bg-white px-4 text-xs font-black text-rose-700">تلاش دوباره</button></div> : null}
+      {loadError ? <div role="alert" className="dashboard-card rounded-2xl border border-rose-100 bg-rose-50 p-5 text-center"><p className="text-sm font-black text-rose-700">{loadError}</p><button type="button" onClick={() => { setCampaigns(null); setLoadError(""); setReloadVersion((v) => v + 1); }} className="mt-3 min-h-11 rounded-xl bg-white px-4 text-xs font-black text-rose-700">تلاش دوباره</button></div> : null}
       {!loadError ? <>
       <DashboardMetricCards
         items={[

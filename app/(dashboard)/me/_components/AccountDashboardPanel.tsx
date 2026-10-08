@@ -2096,6 +2096,7 @@ export default function AccountDashboardPanel() {
   }
 
   async function saveProfile(extra?: { avatar?: string }) {
+    if (saving) return false;
     setSaving(true);
     try {
       const res = await fetch("/api/auth/profile", {
@@ -2112,9 +2113,9 @@ export default function AccountDashboardPanel() {
           ...extra,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) {
-        const message = data.message || "ذخیره ناموفق بود.";
+      const data = await res.json().catch(() => ({})) as { ok?: boolean; message?: string; error?: string; user?: typeof user };
+      if (!res.ok || data.ok === false || !data.user) {
+        const message = data.message || data.error || "ذخیره توسط سرور تأیید نشد.";
         showDashboardToast({
           type: "error",
           title: "ذخیره پروفایل ناموفق بود",

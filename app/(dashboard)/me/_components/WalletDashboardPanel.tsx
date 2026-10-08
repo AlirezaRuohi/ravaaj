@@ -74,8 +74,7 @@ export function WalletDashboardPanel() {
 
   useEffect(() => {
     const controller = new AbortController();
-    const initial = () => { setLoading(true); setLoadError(""); };
-    initial();
+
     fetch("/api/me/wallet?take=10", {
       credentials: "include",
       cache: "no-store",
@@ -157,7 +156,7 @@ export function WalletDashboardPanel() {
           ))}
         </div>
       ) : loadError ? (
-        <div role="alert" className="dashboard-card rounded-2xl border border-rose-100 bg-rose-50 p-5 text-center"><p className="text-sm font-black text-rose-700">{loadError}</p><button type="button" onClick={() => setReloadVersion((v) => v + 1)} className="mt-3 min-h-11 rounded-xl bg-white px-4 text-xs font-black text-rose-700">تلاش دوباره</button></div>
+        <div role="alert" className="dashboard-card rounded-2xl border border-rose-100 bg-rose-50 p-5 text-center"><p className="text-sm font-black text-rose-700">{loadError}</p><button type="button" onClick={() => { setLoading(true); setLoadError(""); setReloadVersion((v) => v + 1); }} className="mt-3 min-h-11 rounded-xl bg-white px-4 text-xs font-black text-rose-700">تلاش دوباره</button></div>
       ) : (
         <div className="grid gap-3 min-[520px]:grid-cols-2 xl:grid-cols-4">
           {BALANCE_CARDS.map(({ label, key, icon: Icon, tone }) => {

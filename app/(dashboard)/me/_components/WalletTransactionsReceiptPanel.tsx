@@ -75,8 +75,7 @@ export function WalletTransactionsReceiptPanel() {
 
   useEffect(() => {
     const controller = new AbortController();
-    const initial = () => { setLoading(true); setError(""); };
-    initial();
+
     fetch("/api/me/wallet?take=100", {
       credentials: "include",
       cache: "no-store",
@@ -164,7 +163,7 @@ export function WalletTransactionsReceiptPanel() {
       {loading ? (
         <div className="grid min-h-40 place-items-center"><Loader2 className="h-6 w-6 animate-spin text-violet-600" /></div>
       ) : error ? (
-        <div role="alert" className="mt-4 rounded-2xl bg-rose-50 px-4 py-5 text-center text-xs font-black leading-6 text-rose-600"><p>{error}</p><button type="button" onClick={() => setReloadVersion((v) => v + 1)} className="mt-3 min-h-11 rounded-xl bg-white px-4 text-rose-700">تلاش دوباره</button></div>
+        <div role="alert" className="mt-4 rounded-2xl bg-rose-50 px-4 py-5 text-center text-xs font-black leading-6 text-rose-600"><p>{error}</p><button type="button" onClick={() => { setLoading(true); setError(""); setReloadVersion((v) => v + 1); }} className="mt-3 min-h-11 rounded-xl bg-white px-4 text-rose-700">تلاش دوباره</button></div>
       ) : transactions.length === 0 ? (
         <p className="mt-4 rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-7 text-center text-sm font-bold text-slate-400">
           گردش کیف پولی با این فیلتر پیدا نشد.
