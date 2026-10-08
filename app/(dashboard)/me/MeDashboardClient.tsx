@@ -8977,7 +8977,7 @@ const sidebarActionTones: Record<
     baseText: "text-slate-500",
     hoverText: "hover:text-violet-700",
     hoverBg: "hover:bg-violet-50/75",
-    activeBg: "is-active bg-violet-50/85 text-violet-700",
+    activeBg: "is-active border-violet-200 bg-violet-100/80 text-violet-800 shadow-[0_10px_24px_rgba(124,58,237,0.08)]",
     iconBg: "bg-slate-100 group-hover:bg-violet-100/75 group-[.is-active]:bg-violet-100/75",
     iconText: "text-slate-600 group-hover:text-violet-600 group-[.is-active]:text-violet-600",
   },
@@ -8985,7 +8985,7 @@ const sidebarActionTones: Record<
     baseText: "text-slate-500",
     hoverText: "hover:text-violet-700",
     hoverBg: "hover:bg-violet-50/75",
-    activeBg: "is-active bg-violet-50/85 text-violet-700",
+    activeBg: "is-active border-violet-200 bg-violet-100/80 text-violet-800 shadow-[0_10px_24px_rgba(124,58,237,0.08)]",
     iconBg: "bg-slate-100 group-hover:bg-violet-100/75 group-[.is-active]:bg-violet-100/75",
     iconText: "text-slate-600 group-hover:text-violet-600 group-[.is-active]:text-violet-600",
   },
@@ -8993,7 +8993,7 @@ const sidebarActionTones: Record<
     baseText: "text-slate-500",
     hoverText: "hover:text-violet-700",
     hoverBg: "hover:bg-violet-50/75",
-    activeBg: "is-active bg-violet-50/85 text-violet-700",
+    activeBg: "is-active border-violet-200 bg-violet-100/80 text-violet-800 shadow-[0_10px_24px_rgba(124,58,237,0.08)]",
     iconBg: "bg-slate-100 group-hover:bg-violet-100/75 group-[.is-active]:bg-violet-100/75",
     iconText: "text-slate-600 group-hover:text-violet-600 group-[.is-active]:text-violet-600",
   },
@@ -9017,18 +9017,20 @@ function SidebarActionTile({
   badge?: number;
 }) {
   const current = sidebarActionTones[tone];
+  const selected = Boolean(active && !danger);
 
   return (
     <button
       type="button"
       onClick={onClick}
+      aria-current={selected ? "page" : undefined}
       className={cn(
-        "group relative flex h-[96px] w-full cursor-pointer flex-col items-start justify-between overflow-hidden rounded-[22px] border-0 bg-transparent p-3 text-right transition-all duration-300 ease-out",
+        "group relative flex h-[96px] w-full cursor-pointer flex-col items-start justify-between overflow-hidden rounded-[22px] border p-3 text-right transition-all duration-300 ease-out focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200",
         danger
-          ? "text-rose-500 hover:-translate-y-0.5 hover:bg-rose-50/70 hover:text-rose-600 active:scale-[0.98]"
-          : cn(current.baseText, current.hoverBg, current.hoverText, "hover:-translate-y-0.5 active:scale-[0.98]"),
-        active && !danger && current.activeBg,
-        active && danger && "is-active bg-rose-50/75 text-rose-600",
+          ? "border-transparent bg-transparent text-rose-500 hover:-translate-y-0.5 hover:bg-rose-50/70 hover:text-rose-600 active:scale-[0.98]"
+          : selected
+            ? current.activeBg
+            : cn("border-transparent bg-transparent", current.baseText, current.hoverBg, current.hoverText, "hover:-translate-y-0.5 active:scale-[0.98]"),
       )}
     >
       {badge ? (
