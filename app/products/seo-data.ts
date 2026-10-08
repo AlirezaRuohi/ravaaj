@@ -40,6 +40,8 @@ export const PRODUCTS_FAQS = [
   },
 ] as const;
 
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").replace(/\/$/, "");
+
 export const productsCollectionStructuredData = {
   "@context": "https://schema.org",
   "@graph": [
