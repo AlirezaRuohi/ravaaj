@@ -12,6 +12,7 @@ import {
   WalletCards,
   type LucideIcon,
 } from "lucide-react";
+import { showDashboardToast } from "@/components/dashboard/DashboardToast";
 
 const PRESETS = [100_000, 250_000, 500_000, 1_000_000];
 
@@ -108,10 +109,14 @@ export function WalletDashboardPanel() {
         body: JSON.stringify({ amount }),
       });
       const payload = await response.json();
-      if (!response.ok) throw new Error(payload.message || "شروع شارژ کیف پول ناموفق بود.");
+      if (!response.ok || payload.ok === false) throw new Error(payload.message || "شروع شارژ کیف پول ناموفق بود.");
+      if (typeof payload.href !== "string" || !payload.href) throw new Error("مسیر درگاه پرداخت دریافت نشد.");
+      showDashboardToast({ type: "info", title: "انتقال به درگاه پرداخت", description: "شارژ کیف پول فقط پس از تأیید پرداخت انجام می‌شود." });
       window.location.href = payload.href;
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "شروع شارژ کیف پول ناموفق بود.");
+      const reason = cause instanceof Error ? cause.message : "شروع شارژ کیف پول ناموفق بود.";
+      setError(reason);
+      showDashboardToast({ type: "error", title: "شروع شارژ ناموفق بود", description: reason });
       setBusy(false);
     }
   }

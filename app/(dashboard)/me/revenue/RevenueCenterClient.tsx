@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { DashboardPageHeader } from "@/components/dashboard/DashboardPageHeader";
+import { showDashboardToast } from "@/components/dashboard/DashboardToast";
 
 type View = "overview" | "promotions" | "pro" | "insights";
 type SectionKey = "overview" | "promotions" | "subscriptions" | "insights" | "entitlements";
@@ -424,14 +425,17 @@ export default function RevenueCenterClient() {
         message?: string;
         checkoutHref?: string;
       };
-      if (!res.ok) throw new Error(data.message || "ساخت سفارش ناموفق بود.");
+      if (!res.ok || (data as { ok?: boolean }).ok === false) throw new Error(data.message || "ساخت سفارش ناموفق بود.");
       if (data.checkoutHref) {
+        showDashboardToast({ type: "info", title: "انتقال به پرداخت", description: "سفارش ثبت شده؛ پرداخت هنوز تأیید نشده است." });
         window.location.href = data.checkoutHref;
         return;
       }
       throw new Error("مسیر پرداخت از سرور دریافت نشد.");
     } catch (error) {
-      setActionMessage(error instanceof Error ? error.message : "ساخت سفارش ناموفق بود.");
+      const reason = error instanceof Error ? error.message : "ساخت سفارش ناموفق بود.";
+      setActionMessage(reason);
+      showDashboardToast({ type: "error", title: "شروع سفارش ناموفق بود", description: reason });
       setActionBusy(false);
     }
   }

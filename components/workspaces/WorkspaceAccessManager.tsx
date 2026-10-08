@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
+import { showDashboardToast } from "@/components/dashboard/DashboardToast";
 
 type AccessRole = "owner" | "admin" | "content" | "finance";
 
@@ -122,6 +123,11 @@ export default function WorkspaceAccessManager({
     requestAnimationFrame(() => revokeTriggerRef.current?.focus());
   }
 
+  function notifyOperation(result: { type: "success" | "error"; text: string }) {
+    setMessage(result);
+    showDashboardToast({ type: result.type, title: result.type === "success" ? "عملیات دسترسی انجام شد" : "عملیات دسترسی ناموفق بود", description: result.text });
+  }
+
   async function createInvite() {
     if (!canAdmin || saving) return;
     if (!identifier.trim()) {
@@ -146,7 +152,7 @@ export default function WorkspaceAccessManager({
       setIdentifier("");
       setRole("content");
       setInviteOpen(false);
-      setMessage({
+      notifyOperation({
         type: "success",
         text: data.invite?.deliveryStatus === "failed"
           ? "دعوت دسترسی در سرور ثبت شد، اما پیام دعوت تحویل نشد. می‌توانی از فهرست دعوت‌های معلق دوباره ارسال کنی."
@@ -154,7 +160,7 @@ export default function WorkspaceAccessManager({
       });
       await load();
     } catch (error) {
-      setMessage({ type: "error", text: error instanceof Error ? error.message : "ثبت دعوت ناموفق بود." });
+      notifyOperation({ type: "error", text: error instanceof Error ? error.message : "ثبت دعوت ناموفق بود." });
     } finally {
       setSaving(false);
     }
@@ -173,10 +179,10 @@ export default function WorkspaceAccessManager({
       });
       const data = await response.json().catch(() => ({})) as { message?: string };
       if (!response.ok) throw new Error(data.message || "تغییر نقش ناموفق بود.");
-      setMessage({ type: "success", text: `نقش ${member.user.displayName} تغییر کرد.` });
+      notifyOperation({ type: "success", text: `نقش ${member.user.displayName} تغییر کرد.` });
       await load();
     } catch (error) {
-      setMessage({ type: "error", text: error instanceof Error ? error.message : "تغییر نقش ناموفق بود." });
+      notifyOperation({ type: "error", text: error instanceof Error ? error.message : "تغییر نقش ناموفق بود." });
     } finally {
       setSaving(false);
     }
@@ -196,14 +202,14 @@ export default function WorkspaceAccessManager({
       if (!response.ok) throw new Error(data.message || "لغو دسترسی ناموفق بود.");
       dialogRef.current?.close();
       setRevokeTarget(null);
-      setMessage({
+      notifyOperation({
         type: "success",
         text: `دسترسی ${target.user.displayName} لغو شد. معرفی عمومی او، اگر وجود داشته باشد، تغییر نکرد.`,
       });
       await load();
       requestAnimationFrame(() => revokeTriggerRef.current?.focus());
     } catch (error) {
-      setMessage({ type: "error", text: error instanceof Error ? error.message : "لغو دسترسی ناموفق بود." });
+      notifyOperation({ type: "error", text: error instanceof Error ? error.message : "لغو دسترسی ناموفق بود." });
     } finally {
       setSaving(false);
     }
@@ -222,7 +228,7 @@ export default function WorkspaceAccessManager({
       });
       const data = await response.json().catch(() => ({})) as { message?: string; deliveryStatus?: string };
       if (!response.ok) throw new Error(data.message || "عملیات دعوت ناموفق بود.");
-      setMessage({
+      notifyOperation({
         type: "success",
         text: action === "revoke"
           ? "دعوت دسترسی لغو شد."
@@ -232,7 +238,7 @@ export default function WorkspaceAccessManager({
       });
       await load();
     } catch (error) {
-      setMessage({ type: "error", text: error instanceof Error ? error.message : "عملیات دعوت ناموفق بود." });
+      notifyOperation({ type: "error", text: error instanceof Error ? error.message : "عملیات دعوت ناموفق بود." });
     } finally {
       setSaving(false);
     }

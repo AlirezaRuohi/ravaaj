@@ -45,6 +45,7 @@ import {
 } from "lucide-react";
 
 import { showDashboardToast } from "@/components/dashboard/DashboardToast";
+import { fetchDashboardJson } from "@/lib/dashboard/client-request";
 import { ModalPortal } from "@/components/dashboard/ModalPortal";
 
 type Tone = "violet" | "emerald" | "sky" | "orange" | "rose" | "slate";
@@ -332,42 +333,34 @@ function EntityDiscussionManager({ basePath, entityLabel }: { basePath: string; 
 
   async function sendReply(id: string) {
     const text = replyText.trim();
-    if (!text) return;
+    if (!text || sending) return;
     setSending(true);
     try {
-      const res = await fetch(`${basePath}/discussions/${id}/replies`, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
+      await fetchDashboardJson(`${basePath}/discussions/${id}/replies`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text, user: user?.name ?? "سازنده", role: "سازنده" }),
-      });
-      if (res.ok) {
-        setDiscussions((ds) => ds.map((d) => (d.id === id ? { ...d, replies: [...d.replies, { user: user?.name ?? "سازنده", role: "سازنده", text, time: "همین الان" }] } : d)));
-        showDashboardToast({ type: "success", title: "پاسخ ارسال شد" });
-        setReplyText("");
-        setReplyOpen(null);
-      } else {
-        showDashboardToast({ type: "error", title: "ارسال پاسخ ناموفق بود" });
-      }
-    } catch { showDashboardToast({ type: "error", title: "ارسال پاسخ ناموفق بود", description: "اتصال را بررسی کن و دوباره تلاش کن." }); } finally {
-      setSending(false);
-    }
+      }, { requireOk: true });
+      setDiscussions((items) => items.map((item) => item.id === id
+        ? { ...item, replies: [...item.replies, { user: user?.name ?? "سازنده", role: "سازنده", text, time: "همین الان" }] } : item));
+      setReplyText("");
+      setReplyOpen(null);
+      showDashboardToast({ type: "success", title: "پاسخ ارسال شد" });
+    } catch (error) {
+      showDashboardToast({ type: "error", title: "ارسال پاسخ ناموفق بود", description: error instanceof Error ? error.message : "دوباره تلاش کن." });
+    } finally { setSending(false); }
   }
 
   async function del(id: string) {
+    if (deleting) return;
     setDeleting(id);
     try {
-      const res = await fetch(`${basePath}/discussions/${id}`, { method: "DELETE", credentials: "include" });
-      if (res.ok) {
-        setDiscussions((ds) => ds.filter((d) => d.id !== id));
-        showDashboardToast({ type: "success", title: "گفت‌وگو حذف شد" });
-      } else {
-        showDashboardToast({ type: "error", title: "حذف گفت‌وگو ناموفق بود" });
-      }
-    } catch { showDashboardToast({ type: "error", title: "حذف گفت‌وگو ناموفق بود", description: "اتصال را بررسی کن و دوباره تلاش کن." }); } finally {
-      setDeleting(null);
+      await fetchDashboardJson(`${basePath}/discussions/${id}`, { method: "DELETE" }, { requireOk: true });
+      setDiscussions((items) => items.filter((item) => item.id !== id));
       setConfirmDel(null);
-    }
+      showDashboardToast({ type: "success", title: "گفت‌وگو حذف شد" });
+    } catch (error) {
+      showDashboardToast({ type: "error", title: "حذف گفت‌وگو ناموفق بود", description: error instanceof Error ? error.message : "دوباره تلاش کن." });
+    } finally { setDeleting(null); }
   }
 
   return (
@@ -444,19 +437,19 @@ function CampaignManageDetail({ item, onBack, onEdit, onDelete }: { item: MyCamp
     if (!title || !body || posting) return;
     setPosting(true);
     try {
-      const res = await fetch(`/api/hamrahi/${encodeURIComponent(item.slug)}/updates`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, body }) });
-      const d = await res.json();
-      if (res.ok && d.update) {
-        setUpdates((u) => [d.update, ...u]);
-        showDashboardToast({ type: "success", title: "آپدیت همراهی ثبت شد" });
-        setUpTitle("");
-        setUpBody("");
-      } else {
-        showDashboardToast({ type: "error", title: "ثبت آپدیت همراهی ناموفق بود" });
-      }
-    } catch { showDashboardToast({ type: "error", title: "ثبت آپدیت همراهی ناموفق بود", description: "اتصال را بررسی کن و دوباره تلاش کن." }); } finally {
-      setPosting(false);
-    }
+      const result = await fetchDashboardJson<{ update?: { id: string; title: string; body: string; timeAgo: string } }>(
+        `/api/hamrahi/${encodeURIComponent(item.slug)}/updates`,
+        { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, body }) },
+        { requireOk: true },
+      );
+      if (!result.update) throw new Error("ثبت به‌روزرسانی توسط سرور تأیید نشد.");
+      setUpdates((items) => [result.update!, ...items]);
+      setUpTitle("");
+      setUpBody("");
+      showDashboardToast({ type: "success", title: "به‌روزرسانی همراهی ثبت شد" });
+    } catch (error) {
+      showDashboardToast({ type: "error", title: "ثبت به‌روزرسانی ناموفق بود", description: error instanceof Error ? error.message : "دوباره تلاش کن." });
+    } finally { setPosting(false); }
   }
 
   return (
@@ -605,34 +598,22 @@ function CampaignsDashboardPanel() {
     };
   }, [workspaceId]);
 
-  const doDelete = () => {
-    if (!confirmDel) return;
+  const doDelete = async () => {
+    if (!confirmDel || removing) return;
     const slug = confirmDel.slug;
-    const previousCampaigns = campaigns;
-    setConfirmDel(null);
     setRemoving(slug);
-    window.setTimeout(async () => {
-      if (campaignPanelActiveRef.current) {
-        setCampaigns((items) => items.filter((item) => item.slug !== slug));
-        setRemoving(null);
-      }
-      try {
-        const response = await fetch(`/api/campaigns/${encodeURIComponent(slug)}`, { method: "DELETE", credentials: "include" });
-        const data = await response.json().catch(() => ({})) as { error?: string; message?: string };
-        if (!response.ok) throw new Error(data.error || data.message || "حذف همراهی ناموفق بود.");
-        if (campaignPanelActiveRef.current) {
-          showDashboardToast({ type: "success", title: "همراهی حذف شد" });
-        }
-      } catch (deleteError) {
-        if (!campaignPanelActiveRef.current) return;
-        setCampaigns(previousCampaigns);
-        showDashboardToast({
-          type: "error",
-          title: "حذف همراهی ناموفق بود",
-          description: deleteError instanceof Error ? deleteError.message : "دوباره تلاش کن.",
-        });
-      }
-    }, 230);
+    try {
+      await fetchDashboardJson(`/api/campaigns/${encodeURIComponent(slug)}`, { method: "DELETE" }, { requireOk: true });
+      if (!campaignPanelActiveRef.current) return;
+      setCampaigns((items) => items.filter((item) => item.slug !== slug));
+      setConfirmDel(null);
+      showDashboardToast({ type: "success", title: "همراهی حذف شد" });
+    } catch (error) {
+      if (!campaignPanelActiveRef.current) return;
+      showDashboardToast({ type: "error", title: "حذف همراهی ناموفق بود", description: error instanceof Error ? error.message : "دوباره تلاش کن." });
+    } finally {
+      if (campaignPanelActiveRef.current) setRemoving(null);
+    }
   };
 
   const collected = campaigns.reduce((s, c) => s + c.currentAmount, 0);

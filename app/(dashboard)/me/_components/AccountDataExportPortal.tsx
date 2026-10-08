@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { useEffect, useState } from "react";
 import { CheckCircle2, Download, Loader2 } from "lucide-react";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
+import { showDashboardToast } from "@/components/dashboard/DashboardToast";
 
 type ExportState = "idle" | "loading" | "success" | "error";
 
@@ -65,9 +66,12 @@ export default function AccountDataExportPortal() {
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 1500);
       setState("success");
+      showDashboardToast({ type: "success", title: "دانلود اطلاعات آغاز شد", description: "فایل خروجی حساب آماده شد." });
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "دوباره تلاش کن.");
+      const reason = cause instanceof Error ? cause.message : "دوباره تلاش کن.";
+      setError(reason);
       setState("error");
+      showDashboardToast({ type: "error", title: "دانلود اطلاعات ناموفق بود", description: reason });
     }
   }
 
@@ -106,7 +110,7 @@ export default function AccountDataExportPortal() {
       </div>
 
       {state === "error" ? (
-        <p role="alert" className="mt-3 text-xs font-bold text-rose-600">
+        <p className="mt-3 text-xs font-bold text-rose-600">
           {error}
         </p>
       ) : state === "success" ? (
