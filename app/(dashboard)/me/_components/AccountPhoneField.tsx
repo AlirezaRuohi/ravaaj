@@ -44,9 +44,7 @@ export default function AccountPhoneField({
 
   useEffect(() => {
     if (!open || step !== "code") return;
-    const tick = () => setNow(Date.now());
-    tick();
-    const timer = window.setInterval(tick, 1000);
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, [open, step]);
 
