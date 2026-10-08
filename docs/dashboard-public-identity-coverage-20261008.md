@@ -33,3 +33,24 @@ Date: 2026-10-08 · Scope: `feat/public-identity-dashboard-feedback`
 ## Verification
 - Required: Vercel preview release gates; GitHub Actions PostgreSQL 16 migration and integration; Playwright desktop/mobile 320/375/390/768/1024/1440 and 200% zoom; authenticated public person before/after save; compare zero/one/multiple portfolio links and social URLs; toast in direct nested routes; regressions around pending/approved/rejected.
 - Do not promote to Production until CI + schema migration backup/rehearsal and runtime smoke are verified.
+
+## Incremental code changes — 2026-10-08
+
+Commit series after initial PR: `8501358` → `46fb3b5` → `0607d4f` → `0faa6d1` (the next commit adds contract checks).
+
+| Area | Change on branch | Evidence level |
+|---|---|---|
+| Public editor recovery | Retry uses current workspace key; toast hover/focus timing uses monotonic clock | Source review and added static release contracts |
+| Campaign manager | Remove campaign only following positive server response; preserve dialog and list on failure | Source review and static contract; authenticated runtime pending |
+| Product and campaign discussions | Surface HTTP/application errors, preserve reply draft and deletion confirmation until success | Source review and static contract; backend scenarios pending |
+| Campaign progress updates | Require returned update before showing success, preserve draft on failure | Source review |
+| Workspace membership access | Explicit mutation feedback for invite, role, revoke and resend; GET stays quiet | Source review and static contract |
+| Wallet top-up and revenue promotion | Inform user that opening the payment gateway does not establish paid status; error feedback | Source review and static contract; payment runtime pending |
+| Account data export | Provide fixed-viewport feedback following successful file creation and on error | Source review and static contract |
+| Product owner order actions | Save/stop operation feedback, stop remains a request pending review | Source review and static contract |
+| Notification center | Show error for mark-read failure, success/error for mark-all operation | Source review |
+| Idea and campaign forms | Check explicit `ok=false` and describe submission as awaiting review | Source review and static contract |
+
+**Known incomplete items:** End-to-end coverage of user support tickets, payment receipts/refunds, every account/address mutation, campaign community stage/order editing, auto-save edge cases, and general read-only retry/error states is not independently validated. UI screenshot matrix and keyboard/screen-reader runtime are not produced by source inspection. PostgreSQL fixture and backup/restore rehearsal are not yet run against an isolated database in this change series; Production database must not be used for tests.
+
+**Release decision:** A Vercel `READY` preview confirms its configured application build gate, not a completed PostgreSQL migration, logged-in browser workflow, screenshot capture, or successful GitHub Actions. Keep PR draft and Production unchanged until the remaining operational gates are verified.
