@@ -35,7 +35,7 @@ import { clearHeaderUserSnapshot } from "@/lib/hooks/useHeaderUser";
 import { useHasMounted } from "@/lib/hooks/useHasMounted";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { discussionAnchorId } from "@/lib/discussion-deep-link";
-import { fetchDashboardJson } from "@/lib/dashboard/client-request";
+import { DashboardRequestError, fetchDashboardJson } from "@/lib/dashboard/client-request";
 import { emojiFor } from "@/lib/emoji-icon";
 import { IdentityAvatar } from "@/components/identity/IdentityAvatar";
 import { CONTENT_CATEGORIES, NEED_TAG_LIMIT, NEED_TAG_SUGGESTIONS, NEED_URGENCY_OPTIONS, normalizeNeedTags, normalizeNeedUrgency } from "@/lib/content-taxonomy";
@@ -113,7 +113,6 @@ import {
 import { SHORTCUT_VIEWS, DEFAULT_SHORTCUTS, MAX_SHORTCUTS, type ShortcutView } from "@/lib/dashboard/shortcuts";
 import { MEDIA_UPLOAD_RULES, UploadRulesDialog, isProbablyUploadedMediaUrl, mediaFileNameFromUrl, validateUploadFile, type UploadRule } from "@/components/media/UploadRulesDialog";
 import { showDashboardToast } from "@/components/dashboard/DashboardToast";
-import { fetchDashboardJson } from "@/lib/dashboard/client-request";
 import { ResilientImage } from "@/components/media/ResilientImage";
 import { CardGridSkeleton, DashboardCollectionToolbar, Paginator, usePaginated, usePersistentCollectionView, type DashboardCollectionView } from "./_components/DashboardCollectionUi";
 import { normalizeLegacyNotificationSettingsParams } from "@/lib/notifications/dashboard-settings-navigation";
@@ -5977,6 +5976,7 @@ function SupportDashboardPanel() {
   const [ticketSubject, setTicketSubject] = useState("");
   const [ticketMessage, setTicketMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [closingTicketId, setClosingTicketId] = useState<string | null>(null);
   const [paymentGatewayState, setPaymentGatewayState] = useState<SupportPaymentGatewayState>("loading");
   const threadScrollRef = useRef<HTMLDivElement>(null);
 
@@ -6021,17 +6021,21 @@ function SupportDashboardPanel() {
   const selectedTicket = tickets.find((t) => t.id === selectedTicketId) ?? null;
 
   const closeTicket = async (id: string) => {
-    const previousTickets = tickets;
-    setTickets((cur) => cur.map((t) => (t.id === id ? { ...t, status: "closed", statusLabel: "بسته شد" } : t)));
+    if (closingTicketId) return;
+    setClosingTicketId(id);
     try {
-      const res = await fetch("/api/me/support", { method: "PATCH", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify({ id, status: "closed" }) });
-      if (!res.ok) throw new Error("close failed");
+      await fetchDashboardJson("/api/me/support", {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, status: "closed" }),
+      }, { requireOk: true });
+      setTickets((items) => items.map((ticket) => ticket.id === id
+        ? { ...ticket, status: "closed", statusLabel: "بسته شد" } : ticket));
       showDashboardToast({ type: "success", title: "تیکت بسته شد" });
-    } catch {
-      setTickets(previousTickets);
-      showDashboardToast({ type: "error", title: "بستن تیکت ناموفق بود" });
-    }
+    } catch (error) {
+      showDashboardToast({ type: "error", title: "بستن تیکت ناموفق بود", description: error instanceof Error ? error.message : "دوباره تلاش کن." });
+    } finally { setClosingTicketId(null); }
   };
+
   const faqItems = supportFaqItems(paymentGatewayState);
   const filteredFaq = faqItems.filter((item) => `${item.q} ${item.a}`.includes(query.trim()));
 
@@ -6054,60 +6058,49 @@ function SupportDashboardPanel() {
     if (!text || !selectedTicketId || sendingMsg) return;
     setSendingMsg(true);
     try {
-      const res = await fetch(`/api/me/support/${selectedTicketId}/messages`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ body: text }),
-      });
-      const data = await res.json();
-      if (res.ok && data.message) {
-        setThread((cur) => [...cur, data.message]);
-        setReplyText("");
-        if (data.reopened) {
-          setReopenNote(true);
-          setTickets((cur) => cur.map((t) => (t.id === selectedTicketId ? { ...t, status: "open", statusLabel: "در انتظار پاسخ" } : t)));
-        }
-        showDashboardToast({ type: "success", title: data.reopened ? "تیکت دوباره باز شد" : "پیام ارسال شد" });
-        loadTickets();
-      } else {
-        showDashboardToast({ type: "error", title: "ارسال پیام ناموفق بود" });
+      const data = await fetchDashboardJson<{ message?: SupportThreadMsg; reopened?: boolean }>(
+        `/api/me/support/${selectedTicketId}/messages`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ body: text }),
+        }, { requireOk: true });
+      if (!data.message || typeof data.message !== "object") throw new Error("ثبت پیام توسط سرور تأیید نشد.");
+      setThread((items) => [...items, data.message!]);
+      setReplyText("");
+      if (data.reopened) {
+        setReopenNote(true);
+        setTickets((items) => items.map((ticket) => ticket.id === selectedTicketId
+          ? { ...ticket, status: "open", statusLabel: "در انتظار پاسخ" } : ticket));
       }
-    } catch {
-      showDashboardToast({ type: "error", title: "ارسال پیام ناموفق بود", description: "اتصال را بررسی کن و دوباره تلاش کن." });
-    } finally {
-      setSendingMsg(false);
-    }
+      showDashboardToast({ type: "success", title: data.reopened ? "تیکت دوباره باز شد" : "پیام ارسال شد" });
+      loadTickets();
+    } catch (error) {
+      showDashboardToast({ type: "error", title: "ارسال پیام ناموفق بود", description: error instanceof Error ? error.message : "دوباره تلاش کن." });
+    } finally { setSendingMsg(false); }
   };
 
   const submitTicket = async () => {
     if (!ticketSubject.trim() || !ticketMessage.trim() || submitting) return;
     setSubmitting(true);
     try {
-      const res = await fetch("/api/me/support", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ subject: ticketSubject.trim(), message: ticketMessage.trim(), category: TICKET_CATEGORY_LABEL[ticketCategory] ?? ticketCategory }),
-      });
-      if (res.status === 401) {
+      await fetchDashboardJson("/api/me/support", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          subject: ticketSubject.trim(), message: ticketMessage.trim(),
+          category: TICKET_CATEGORY_LABEL[ticketCategory] ?? ticketCategory,
+        }),
+      }, { requireOk: true });
+      setTicketSubject("");
+      setTicketMessage("");
+      showDashboardToast({ type: "success", title: "تیکت ثبت شد" });
+      loadTickets();
+      setSupportMode("overview");
+    } catch (error) {
+      if (error instanceof DashboardRequestError && error.status === 401) {
         window.location.href = "/auth";
         return;
       }
-      if (res.ok) {
-        setTicketSubject("");
-        setTicketMessage("");
-        showDashboardToast({ type: "success", title: "تیکت ثبت شد" });
-        loadTickets();
-        setSupportMode("overview");
-      } else {
-        showDashboardToast({ type: "error", title: "ثبت تیکت ناموفق بود" });
-      }
-    } catch {
-      showDashboardToast({ type: "error", title: "ثبت تیکت ناموفق بود", description: "اتصال را بررسی کن و دوباره تلاش کن." });
-    } finally {
-      setSubmitting(false);
-    }
+      showDashboardToast({ type: "error", title: "ثبت تیکت ناموفق بود", description: error instanceof Error ? error.message : "دوباره تلاش کن." });
+    } finally { setSubmitting(false); }
   };
 
   // فیلتر + جستجو + صفحه‌بندیِ فهرستِ تیکت‌ها (مقیاس‌پذیر برای تعداد زیاد)
@@ -6362,6 +6355,7 @@ function SupportDashboardPanel() {
                 <button
                   type="button"
                   onClick={() => closeTicket(selectedTicket.id)}
+                  disabled={closingTicketId !== null}
                   className="mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white text-sm font-black text-slate-600 transition hover:-translate-y-0.5 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
                 >
                   <CheckCircle2 className="h-4 w-4" /> بستن تیکت
