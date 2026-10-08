@@ -2097,6 +2097,16 @@ export default function AccountDashboardPanel() {
 
   async function saveProfile(extra?: { avatar?: string }) {
     if (saving) return false;
+    if (form.address.trim().length > 0 && form.address.trim().length < 10) {
+      showDashboardToast({ type: "error", title: "نشانی کامل نیست", description: "برای نشانی ارسال دست‌کم ۱۰ نویسه وارد کن." });
+      document.getElementById("account-shipping-address")?.focus();
+      return false;
+    }
+    if (form.postalCode && !/^\d{10}$/.test(form.postalCode)) {
+      showDashboardToast({ type: "error", title: "کد پستی معتبر نیست", description: "کد پستی باید ۱۰ رقم باشد." });
+      document.getElementById("account-postal-code")?.focus();
+      return false;
+    }
     setSaving(true);
     try {
       const res = await fetch("/api/auth/profile", {
@@ -2704,6 +2714,9 @@ export default function AccountDashboardPanel() {
                 <label className="block text-right">
                   <span className="mb-2 block text-sm font-black text-slate-700">نشانی ارسال</span>
                   <textarea
+                    id="account-shipping-address"
+                    aria-invalid={Boolean(form.address.trim() && form.address.trim().length < 10)}
+                    aria-describedby={form.address.trim() && form.address.trim().length < 10 ? "account-shipping-address-error" : undefined}
                     dir="rtl"
                     value={form.address}
                     onChange={(event) => setForm((current) => ({ ...current, address: event.target.value }))}
@@ -2712,10 +2725,14 @@ export default function AccountDashboardPanel() {
                     placeholder="خیابان، کوچه، پلاک، واحد و توضیحات لازم برای تحویل"
                     className="min-h-[112px] w-full resize-none rounded-[24px] border border-violet-100 bg-white p-4 text-sm font-semibold leading-8 text-slate-700 outline-none transition focus:border-violet-300 focus:ring-4 focus:ring-violet-100"
                   />
+                  {form.address.trim() && form.address.trim().length < 10 ? <span id="account-shipping-address-error" className="mt-1 block text-xs font-bold text-rose-700">نشانی را کامل‌تر وارد کن (حداقل ۱۰ نویسه).</span> : null}
                 </label>
                 <label className="block w-full text-right">
                   <span className="mb-2 block text-sm font-black text-slate-700">کد پستی</span>
                   <input
+                    id="account-postal-code"
+                    aria-invalid={Boolean(form.postalCode && !/^\d{10}$/.test(form.postalCode))}
+                    aria-describedby={form.postalCode && !/^\d{10}$/.test(form.postalCode) ? "account-postal-code-error" : undefined}
                     dir="ltr"
                     inputMode="numeric"
                     value={form.postalCode}
@@ -2724,6 +2741,7 @@ export default function AccountDashboardPanel() {
                     placeholder="کد پستی ۱۰ رقمی"
                     className="h-[58px] w-full rounded-[20px] border border-violet-100 bg-white px-4 text-left text-sm font-black text-slate-700 outline-none transition focus:border-violet-300 focus:ring-4 focus:ring-violet-100"
                   />
+                  {form.postalCode && !/^\d{10}$/.test(form.postalCode) ? <span id="account-postal-code-error" className="mt-1 block text-xs font-bold text-rose-700">کد پستی باید ۱۰ رقم باشد.</span> : null}
                 </label>
               </div>
 
