@@ -32,7 +32,6 @@ import {
   MapPin,
   MonitorSmartphone,
   Pencil,
-  Phone,
   Send,
   Settings,
   ShieldCheck,
@@ -62,6 +61,7 @@ import { IRAN_PROVINCES, citiesForProvince, formatIranLocation, parseIranLocatio
 import { isValidIranIban, normalizeIranIban } from "@/lib/campaign-taxonomy";
 import { BeautifulLocationSelect } from "@/components/forms/BeautifulLocationSelect";
 import RecentAccountActivityPanel from "./RecentAccountActivityPanel";
+import AccountPhoneField from "./AccountPhoneField";
 import {
   ACCOUNT_SETTINGS_TAB_STORAGE_KEY,
   normalizeAccountSettingsTab,
@@ -99,7 +99,7 @@ const ACCOUNT_SETTINGS_TABS: Array<{
   description: string;
   icon: LucideIcon;
 }> = [
-  { id: "profile", label: "پروفایل و نشانی", description: "اطلاعات حساب و نشانی ارسال", icon: User },
+  { id: "profile", label: "پروفایل و نشانی", description: "اطلاعات حساب و نشانی", icon: User },
   { id: "security", label: "امنیت و احراز", description: "رمز عبور، تسویه و نشست‌ها", icon: LockKeyhole },
   { id: "activity", label: "فعالیت اخیر", description: "تاریخچه کارهای حساب", icon: Activity },
 ];
@@ -265,36 +265,6 @@ function StatusList({
 
 // آواتارهای آماده از ماژول مشترک (تا هدر سایت هم همان آواتار را نشان دهد) — [[lib/avatars]]
 // readyAvatars + ReadyAvatar از "@/lib/avatars" import می‌شوند.
-
-function AccountSettingsField({
-  label,
-  value,
-  icon: Icon,
-  dir = "rtl",
-}: {
-  label: string;
-  value: string;
-  icon: LucideIcon;
-  dir?: "rtl" | "ltr";
-}) {
-  return (
-    <label className="block text-right">
-      <span className="mb-2 block text-xs font-black text-slate-600">
-        {label}
-      </span>
-      <span className="flex h-[54px] items-center gap-3 rounded-[22px] border border-violet-100 bg-white px-4 shadow-[0_10px_28px_rgba(76,29,149,0.035)] transition focus-within:border-violet-300 focus-within:ring-4 focus-within:ring-violet-100">
-        <Icon className="h-5 w-5 shrink-0 text-violet-600" />
-        <input
-          dir={dir}
-          value={value}
-          readOnly
-          aria-readonly="true"
-          className="h-full min-w-0 flex-1 bg-transparent text-sm font-extrabold text-slate-700 outline-none placeholder:text-slate-300"
-        />
-      </span>
-    </label>
-  );
-}
 
 function EditableField({
   label,
@@ -2098,7 +2068,7 @@ export default function AccountDashboardPanel() {
   async function saveProfile(extra?: { avatar?: string }) {
     if (saving) return false;
     if (form.address.trim().length > 0 && form.address.trim().length < 10) {
-      showDashboardToast({ type: "error", title: "نشانی کامل نیست", description: "برای نشانی ارسال دست‌کم ۱۰ نویسه وارد کن." });
+      showDashboardToast({ type: "error", title: "نشانی کامل نیست", description: "برای نشانی دست‌کم ۱۰ نویسه وارد کن." });
       document.getElementById("account-shipping-address")?.focus();
       return false;
     }
@@ -2683,11 +2653,11 @@ export default function AccountDashboardPanel() {
                     setEmailModalOpen(true);
                   }}
                 />
-                <AccountSettingsField
-                  label="شماره تماس"
-                  value={user?.maskedPhone ?? "—"}
-                  icon={Phone}
-                  dir="ltr"
+                <AccountPhoneField
+                  key={user?.id ?? "account"}
+                  phone={user?.maskedPhone}
+                  verified={Boolean(user?.phoneVerifiedAt)}
+                  onVerified={refresh}
                 />
                 <BeautifulLocationSelect
                   label="استان"
@@ -2712,7 +2682,7 @@ export default function AccountDashboardPanel() {
 
               <div className="grid gap-4">
                 <label className="block text-right">
-                  <span className="mb-2 block text-sm font-black text-slate-700">نشانی ارسال</span>
+                  <span className="mb-2 block text-sm font-black text-slate-700">نشانی</span>
                   <textarea
                     id="account-shipping-address"
                     aria-invalid={Boolean(form.address.trim() && form.address.trim().length < 10)}
@@ -2722,7 +2692,7 @@ export default function AccountDashboardPanel() {
                     onChange={(event) => setForm((current) => ({ ...current, address: event.target.value }))}
                     maxLength={800}
                     rows={3}
-                    placeholder="خیابان، کوچه، پلاک، واحد و توضیحات لازم برای تحویل"
+                    placeholder="خیابان، کوچه، پلاک، واحد و توضیحات تکمیلی"
                     className="min-h-[112px] w-full resize-none rounded-[24px] border border-violet-100 bg-white p-4 text-sm font-semibold leading-8 text-slate-700 outline-none transition focus:border-violet-300 focus:ring-4 focus:ring-violet-100"
                   />
                   {form.address.trim() && form.address.trim().length < 10 ? <span id="account-shipping-address-error" className="mt-1 block text-xs font-bold text-rose-700">نشانی را کامل‌تر وارد کن (حداقل ۱۰ نویسه).</span> : null}
