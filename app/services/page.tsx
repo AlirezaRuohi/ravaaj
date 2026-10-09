@@ -6,7 +6,7 @@ import ServicesClient from "./ServicesClient";
 
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").replace(/\/$/, "");
 const TITLE = "خدمات رواج | طراحی سایت، سئو، برندینگ و خدمات کسب‌وکار";
-const DESCRIPTION = "خدمات رواج برای استارتاپ‌ها و کسب‌وکارها؛ از طراحی سایت و توسعه نرم‌افزار تا سئو، برندینگ و خدمات حقوقی. خدمت مورد نیازت را پیدا کن و بدون الزام به ثبت محصول، درخواستت را برای بررسی بفرست.";
+const DESCRIPTION = "خدمات رواج برای استارتاپ‌ها و کسب‌وکارها؛ از طراحی سایت و توسعه نرم‌افزار تا سئو، برندینگ و خدمات حقوقی. خدمت مورد نیازت را پیدا کن و درخواستت را برای بررسی بفرست.";
 
 export const metadata: Metadata = {
   title: TITLE,
