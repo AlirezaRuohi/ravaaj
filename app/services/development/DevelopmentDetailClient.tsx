@@ -7,14 +7,12 @@ import {
   ArrowLeft,
   ArrowUpLeft,
   Blocks,
-  BookOpen,
   Boxes,
   Check,
   CheckCircle2,
   ChevronLeft,
   Code2,
   Compass,
-  FileCheck2,
   Folders,
   Globe2,
   Layers3,
@@ -141,7 +139,7 @@ export default function DevelopmentDetailClient() {
             <div className={styles.stageTileTop} aria-hidden="true"><Code2 size={23} /></div>
             <div className={styles.stageTileSide} aria-hidden="true"><CheckCircle2 size={22} /></div>
             <div className={styles.stageInfo} key={activeShowcase} aria-live="off">
-              <span>{selected.type}</span>
+              <span className={styles.stageType}>{selected.icon}{selected.type}</span>
               <strong>{selected.headline}</strong>
               <p>{selected.detail}</p>
             </div>
