@@ -341,8 +341,10 @@
   border: 1.5px solid #e9e4f2;
   border-radius: 15px;
   color: #232138;
-  font: 700 14px/1.7 inherit;
   font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.7;
   cursor: pointer;
   transition: background .22s, border-color .22s, box-shadow .22s;
 }
