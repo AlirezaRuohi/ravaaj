@@ -88,14 +88,14 @@ export default function ServicesClient() {
       <section className={styles.hero} aria-labelledby="services-hero-heading">
         <div className={styles.heroInner}>
           <div className={styles.heroCopy}>
-            <span className={styles.eyebrow}>خدمات تخصصی رواج</span>
+            <span className={styles.eyebrow}>خدمات تخصصی برای استارتاپ‌ها و کسب‌وکارها</span>
             <h1 id="services-hero-heading" className={styles.heroTitle}>
               خدمات <span>رواج</span>
             </h1>
             <p className={styles.heroSubtitle}>ساده، تخصصی، قابل پیگیری</p>
             <p className={styles.heroDescription}>
-              برای راه‌اندازی یا رشد کسب‌وکارت کمک می‌خواهی؟
-              خدمت مورد نظرت را انتخاب کن و درخواستت را برای ما بفرست.
+              چه تازه به فکر راه‌اندازی استارتاپت افتاده باشی، چه بخواهی کسب‌وکار فعلی‌ات را رشد بدهی، رواج کنارت است.
+              از طراحی سایت و توسعه نرم‌افزار تا سئو، برندینگ و خدمات حقوقی، نیازت را ثبت کن تا بررسی کنیم و برای قدم بعدی با هم هماهنگ شویم.
             </p>
             <div className={styles.heroActions}>
               <a className={styles.primaryButton} href="#services-categories">
@@ -127,7 +127,7 @@ export default function ServicesClient() {
         <div className={styles.sectionHeading}>
           <span className={styles.sectionKicker}>خدمت مورد نیازت را پیدا کن</span>
           <h2 id="services-categories-heading">دسته‌های خدمات رواج</h2>
-          <p>از طراحی و توسعه تا کارهای حقوقی و پشتیبانی، از همین‌جا شروع کن.</p>
+          <p>برای ساخت، راه‌اندازی یا توسعه استارتاپ و کسب‌وکارت، خدمات مورد نیازت را از میان ۹ حوزه تخصصی انتخاب کن.</p>
         </div>
 
         <div className={styles.cards}>
@@ -163,22 +163,22 @@ export default function ServicesClient() {
         <div className={styles.sectionHeading}>
           <span className={styles.sectionKicker}>مراحل دریافت خدمات</span>
           <h2 id="services-steps-heading">از درخواست تا نتیجه، در سه قدم</h2>
-          <p>درخواستت را بفرست؛ ادامه مسیر را با هم هماهنگ می‌کنیم.</p>
+          <p>لازم نیست از قبل تمام جزئیات پروژه را بدانی؛ نیازت را توضیح بده تا برای بررسی و ادامه کار با تو هماهنگ کنیم.</p>
         </div>
         <div className={styles.steps}>
           <div className={styles.step}>
             <span className={styles.stepIcon}><Grid2X2 size={29} aria-hidden="true" /></span>
-            <div className={styles.stepText}><strong>انتخاب خدمت</strong><p>خدمت مورد نظرت را از دسته‌ها انتخاب کن.</p></div>
+            <div className={styles.stepText}><strong>انتخاب خدمت</strong><p>از میان خدمات تخصصی، گزینه مناسب کسب‌وکارت را پیدا کن.</p></div>
             <span className={styles.stepNumber}>۱</span>
           </div>
           <div className={styles.step}>
             <span className={styles.stepIcon}><FilePlus2 size={29} aria-hidden="true" /></span>
-            <div className={styles.stepText}><strong>ثبت درخواست</strong><p>کافی است نیازت را برای ما توضیح بدهی.</p></div>
+            <div className={styles.stepText}><strong>ثبت درخواست</strong><p>درباره پروژه، هدفت و نتیجه‌ای که می‌خواهی چند خط بنویس.</p></div>
             <span className={styles.stepNumber}>۲</span>
           </div>
           <div className={styles.step}>
             <span className={styles.stepIcon}><CheckCircle2 size={29} aria-hidden="true" /></span>
-            <div className={styles.stepText}><strong>بررسی و هماهنگی</strong><p>درخواست بررسی می‌شود و برای ادامه هماهنگ می‌کنیم.</p></div>
+            <div className={styles.stepText}><strong>بررسی و هماهنگی</strong><p>تیم رواج نیازت را بررسی می‌کند و درباره مراحل و برآورد هزینه با تو تماس می‌گیرد.</p></div>
             <span className={styles.stepNumber}>۳</span>
           </div>
         </div>
@@ -186,12 +186,13 @@ export default function ServicesClient() {
 
       <section className={styles.bottomBanner} aria-labelledby="services-help-heading">
         <div className={styles.bannerText}>
-          <h2 id="services-help-heading">خدمت مناسب خودت را پیدا نکردی؟</h2>
-          <p>نیازت را بنویس تا ببینیم چطور می‌توانیم کمکت کنیم.</p>
+          <h2 id="services-help-heading">برای استارتاپ یا کسب‌وکارت دنبال خدمت خاصی هستی؟</h2>
+          <p>اگر خدمت مورد نظرت را در دسته‌ها پیدا نکردی، درباره کسب‌وکار، نیاز و هدفت برایمان بنویس.</p>
+          <p>درخواستت را بررسی می‌کنیم تا برای انتخاب مسیر مناسب و برآورد خدمات با تو هماهنگ شویم.</p>
+          <button type="button" onClick={() => openRequest()} className={styles.bannerButton}>
+            درخواست راهنمایی <ArrowLeft size={18} aria-hidden="true" />
+          </button>
         </div>
-        <button type="button" onClick={() => openRequest()} className={styles.bannerButton}>
-          درخواست راهنمایی <ArrowLeft size={17} aria-hidden="true" />
-        </button>
         <div className={styles.bannerVisual}>
           <Image src="/images/services/services-consultation.webp" alt="" fill sizes="220px" className={styles.bannerImage} />
         </div>
