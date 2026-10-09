@@ -51,41 +51,57 @@ const problems = [
 
 const offerings = [
   {
+    number: "01",
+    detail: "فروشگاه و پنل مدیریت",
     title: "طراحی سایت و فروشگاه",
     text: "سایت شرکتی و فروشگاه با طراحی ریسپانسیو و پنل مدیریت.",
     icon: <Globe2 size={22} aria-hidden="true" />,
   },
   {
+    number: "02",
+    detail: "اپلیکیشن Android و iOS",
     title: "توسعه اپلیکیشن موبایل",
     text: "اپلیکیشن کاربردی برای کاربران Android و iOS.",
     icon: <MonitorSmartphone size={22} aria-hidden="true" />,
   },
   {
+    number: "03",
+    detail: "نسخه اولیه قابل استفاده",
     title: "ساخت MVP",
     text: "نسخه اولیه با امکانات ضروری برای آزمودن ایده.",
     icon: <Rocket size={22} aria-hidden="true" />,
   },
   {
+    number: "04",
+    detail: "سامانه و داشبورد اختصاصی",
     title: "نرم‌افزار اختصاصی",
     text: "سامانه‌ها و داشبوردهای متناسب با کار تیم شما.",
     icon: <Blocks size={22} aria-hidden="true" />,
   },
   {
+    number: "05",
+    detail: "یکپارچه‌سازی سرویس‌ها",
     title: "اتصال API و سرویس‌ها",
     text: "یکپارچه‌سازی ابزارها و خودکارسازی فرایندها.",
     icon: <Link2 size={22} aria-hidden="true" />,
   },
   {
+    number: "06",
+    detail: "توسعه امکانات جدید",
     title: "بازطراحی و توسعه محصول",
     text: "بهبود محصول فعلی و افزودن امکانات جدید.",
     icon: <RefreshCcw size={22} aria-hidden="true" />,
   },
   {
+    number: "07",
+    detail: "رابط کاربری و پروتوتایپ",
     title: "طراحی UI/UX",
     text: "طراحی رابط کاربری، وایرفریم و نمونه اولیه.",
     icon: <Palette size={22} aria-hidden="true" />,
   },
   {
+    number: "08",
+    detail: "عیب‌یابی و بهبود عملکرد",
     title: "بهینه‌سازی و رفع باگ",
     text: "بررسی مشکلات فنی، بهبود سرعت و پایداری.",
     icon: <Gauge size={22} aria-hidden="true" />,
@@ -222,18 +238,27 @@ export default function DevelopmentDetailClient() {
 
         <section className={styles.offeringsSection} id="development-offerings" aria-labelledby="offerings-heading">
           <div className={styles.sectionIntro}>
-            <span className={styles.kicker}>خدمات برنامه‌نویسی</span>
-            <h2 id="offerings-heading">چه چیزی برات می‌سازیم؟</h2>
+            <span className={styles.kicker}>خدمات برنامه‌نویسی رواج</span>
+            <h2 id="offerings-heading">برای ساخت محصولت، <em>چه نیاز داری؟</em></h2>
+            <p>از بین خدمات زیر، گزینه مناسب پروژه‌ات را انتخاب کن.</p>
           </div>
           <div className={styles.offeringGrid}>
             {offerings.map((item) => (
-              <article className={styles.offeringCard} key={item.title}>
-                <span className={styles.offeringIcon}>{item.icon}</span>
-                <h3>{item.title}</h3>
-                <p>{item.text}</p>
-                <Link href={CONTACT_URL} aria-label={"مشاوره برای " + item.title}>
-                  درخواست این خدمت <ArrowLeft size={16} aria-hidden="true" />
-                </Link>
+              <article className={styles.offeringCard} key={item.number}>
+                <div className={styles.offeringTop}>
+                  <span className={styles.offeringIcon}>{item.icon}</span>
+                  <span className={styles.offeringNumber}>{item.number}</span>
+                </div>
+                <div className={styles.offeringBody}>
+                  <h3>{item.title}</h3>
+                  <p>{item.text}</p>
+                </div>
+                <div className={styles.offeringBottom}>
+                  <span>{item.detail}</span>
+                  <Link href={CONTACT_URL} aria-label={"مشاوره برای " + item.title}>
+                    <ArrowLeft size={18} aria-hidden="true" />
+                  </Link>
+                </div>
               </article>
             ))}
           </div>
