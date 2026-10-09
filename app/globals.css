@@ -282,6 +282,25 @@ button:focus-visible svg.lucide-x {
   }
 }
 
+@media (min-width: 1280px) {
+  .home-ambient-band--violet:empty {
+    min-height: 1302px;
+  }
+}
+
+@media (min-width: 1440px) {
+  .home-ambient-band--violet:empty {
+    min-height: 1258px;
+  }
+}
+
+@media (max-width: 767px) {
+  .home-ambient-band {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 2500px;
+  }
+}
+
 
 /* اسلایدرهای ورق‌زدنی صفحه اصلی: مسیر عمودی را بومی نگه می‌داریم و فقط دو کارت لازم را کامپوزیت می‌کنیم. */
 @media (max-width: 1023px) {
