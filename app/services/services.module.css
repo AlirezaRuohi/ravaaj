@@ -8,7 +8,7 @@
 .hero {
   position: relative;
   isolation: isolate;
-  padding: clamp(100px, 10.5vw, 148px) 24px 26px;
+  padding: clamp(100px, 10.5vw, 148px) clamp(12px, 2.1vw, 32px) 26px;
   background: radial-gradient(ellipse 34% 58% at 20% 32%, rgba(145, 95, 245, .06), transparent 80%);
 }
 .heroInner {
@@ -16,7 +16,7 @@
   grid-template-columns: minmax(0, 1.01fr) minmax(0, .99fr);
   align-items: center;
   column-gap: clamp(22px, 4vw, 64px);
-  max-width: 1250px;
+  max-width: 1500px;
   margin-inline: auto;
 }
 .heroCopy { position: relative; z-index: 1; text-align: right; animation: enterRight .65s cubic-bezier(.2,.8,.2,1) both; }
@@ -104,14 +104,13 @@
   animation: gentleFloat 7s ease-in-out infinite;
 }
 .servicesSection, .stepsSection {
-  max-width: 1290px;
+  max-width: 1500px;
   margin-inline: auto;
-  padding-inline: clamp(16px, 3.8vw, 40px);
+  padding-inline: clamp(12px, 2.1vw, 32px);
 }
 .servicesSection { padding-top: clamp(24px, 3.8vw, 46px); scroll-margin-top: 118px; }
 .sectionHeading { text-align: center; margin-bottom: 23px; }
 .sectionHeading h2 { color: #12152c; font-size: clamp(22px, 2.45vw, 32px); font-weight: 900; letter-spacing: -.025em; line-height: 1.55; margin: 4px 0 2px; }
-.sectionHeading h2 span { color: #f4ad17; }
 .sectionKicker { display: block; font-size: 12px; color: #7a45d6; font-weight: 800; }
 .sectionHeading p { color: #73809c; font-weight: 600; font-size: 13px; line-height: 1.95; margin: 2px 0 0; }
 .cards { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 14px; }
@@ -168,8 +167,8 @@
   position: relative;
   isolation: isolate;
   margin: clamp(24px,4vw,38px) auto 0;
-  width: calc(100% - clamp(32px,7.6vw,80px));
-  max-width: 1210px;
+  width: calc(100% - clamp(24px,4.2vw,64px));
+  max-width: 1436px;
   min-height: 142px;
   display: flex;
   align-items: center;
