@@ -10,7 +10,9 @@ import { useHeaderUser, type HeaderUser } from "@/lib/hooks/useHeaderUser";
 import { IdentityAvatar } from "@/components/identity/IdentityAvatar";
 import { useHasMounted } from "@/lib/hooks/useHasMounted";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
-import AuthModal from "@/components/auth/AuthModal";
+import dynamic from "next/dynamic";
+
+const AuthModal = dynamic(() => import("@/components/auth/AuthModal"), { ssr: false });
 
 // Dropdowns must escape the header panel (it uses `contain: paint`, which clips
 // descendants), so they render through a portal positioned under the anchor.
@@ -269,6 +271,10 @@ export default function RavajHeader({
   const isLoggedIn = Boolean(user);
   const authPending = userLoading && !user;
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authModalHasOpened, setAuthModalHasOpened] = useState(false);
+  useEffect(() => {
+    if (authModalOpen) setAuthModalHasOpened(true);
+  }, [authModalOpen]);
   const displayName = user?.name?.trim() || "رواجی";
   const [notifOpen, setNotifOpen] = useState(false);
   const [searchValue, setSearchValue] = useState("");
@@ -1281,14 +1287,14 @@ export default function RavajHeader({
 
       </header>
 
-      <AuthModal
+      {authModalHasOpened ? <AuthModal
         open={authModalOpen}
         onClose={() => setAuthModalOpen(false)}
         onSuccess={() => {
           setAuthModalOpen(false);
           void refresh();
         }}
-      />
+      /> : null}
     </>
   );
 }
