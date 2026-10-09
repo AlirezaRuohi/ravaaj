@@ -365,7 +365,7 @@ export default function DevelopmentDetailClient() {
             <div className={styles.sectionIntro}>
               <span className={styles.kicker}>از نیاز تا راهکار</span>
               <h2 id="projects-heading">چه نوع پروژه‌ای <em>می‌توانیم بسازیم؟</em></h2>
-              <p>این‌ها نمونه‌هایی از نیازهای قابل بررسی‌اند، نه ادعای پروژه‌های انجام‌شده.</p>
+              <p>سه مسیر متداول برای ساخت محصولات دیجیتال را بشناس و ببین نیازت به کدام نزدیک‌تر است.</p>
             </div>
             <Link className={styles.textLink} href={CONTACT_URL}>پروژه من را بررسی کنید <ArrowLeft size={18} aria-hidden="true" /></Link>
           </div>
@@ -381,7 +381,7 @@ export default function DevelopmentDetailClient() {
           </div>
           <div className={styles.realWorkNote}>
             <Folders size={20} aria-hidden="true" />
-            <span>نمونه‌کارهای واقعی و قابل انتشار پس از دریافت مجوز نمایش صاحبان پروژه به این بخش اضافه می‌شوند.</span>
+            <span>نمونه‌کارهای قابل نمایش پس از تأیید صاحبان پروژه در همین بخش قرار می‌گیرند.</span>
           </div>
         </section>
 
@@ -389,7 +389,7 @@ export default function DevelopmentDetailClient() {
           <div className={styles.feedbackIntro}>
             <span className={styles.kicker}>اعتماد از تجربه واقعی می‌آید</span>
             <h2 id="feedback-heading">نظر مشتری، وقتی ارزش دارد که <em>واقعی باشد.</em></h2>
-            <p>تجربه‌های تأییدشده مشتریان در این بخش نمایش داده خواهند شد. تا آن زمان، هیچ نقل‌قول یا امتیاز ساختگی منتشر نمی‌کنیم.</p>
+            <p>تجربه‌های واقعی مشتریان بعد از تأیید و اجازه انتشار در این بخش نمایش داده می‌شوند.</p>
           </div>
           <div className={styles.feedbackAction}>
             <MessageCircle size={26} aria-hidden="true" />
