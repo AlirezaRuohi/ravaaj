@@ -94,3 +94,37 @@ export const productsCollectionStructuredData = {
     },
   ],
 };
+
+export function withProductsItemList(products: ReadonlyArray<{ name: string; slug: string }>) {
+  if (products.length === 0) return productsCollectionStructuredData;
+
+  return {
+    ...productsCollectionStructuredData,
+    "@graph": productsCollectionStructuredData["@graph"].map((node) =>
+      node["@id"] === `${SITE_URL}${PRODUCTS_PATH}#webpage`
+        ? {
+            ...node,
+            breadcrumb: { "@id": `${SITE_URL}${PRODUCTS_PATH}#breadcrumb` },
+            mainEntity: {
+              "@type": "ItemList",
+              "@id": `${SITE_URL}${PRODUCTS_PATH}#products`,
+              numberOfItems: products.length,
+              itemListElement: products.map((product, index) => {
+                const url = `${SITE_URL}${PRODUCTS_PATH}/${encodeURIComponent(product.slug)}`;
+                return {
+                  "@type": "ListItem",
+                  position: index + 1,
+                  item: {
+                    "@type": "Product",
+                    "@id": `${url}#product`,
+                    name: product.name,
+                    url,
+                  },
+                };
+              }),
+            },
+          }
+        : node,
+    ),
+  };
+}
