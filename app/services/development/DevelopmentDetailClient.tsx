@@ -136,27 +136,6 @@ const steps = [
   { id: "۰۴", title: "تحویل و ادامه", text: "خروجی‌های توافق‌شده تحویل داده می‌شوند و ادامه مسیر مشخص می‌شود.", icon: <CheckCircle2 size={23} aria-hidden="true" /> },
 ];
 
-const projectTypes = [
-  {
-    label: "فروشگاه آنلاین",
-    need: "مشتری باید ساده‌تر خرید کند",
-    scope: "معماری صفحات، تجربه خرید، پنل مدیریت و اتصال‌های لازم",
-    icon: <Globe2 size={22} aria-hidden="true" />,
-  },
-  {
-    label: "محصول استارتاپی",
-    need: "ایده باید به نسخه قابل استفاده برسد",
-    scope: "اولویت‌بندی امکانات، طراحی مسیر کاربر و توسعه MVP",
-    icon: <Rocket size={22} aria-hidden="true" />,
-  },
-  {
-    label: "سامانه سازمانی",
-    need: "فرایندهای پراکنده باید یکپارچه شوند",
-    scope: "پنل‌های اختصاصی، دسترسی‌ها و اتصال سیستم‌ها",
-    icon: <Blocks size={22} aria-hidden="true" />,
-  },
-];
-
 const faqs = [
   {
     question: "برای شروع باید همه امکانات محصولم را بدانم؟",
@@ -294,27 +273,6 @@ export default function DevelopmentDetailClient() {
                 <div className={styles.stepTop}><span className={styles.stepNumber}>{step.id}</span><span className={styles.stepIcon}>{step.icon}</span></div>
                 <h3>{step.title}</h3>
                 <p>{step.text}</p>
-              </article>
-            ))}
-          </div>
-        </section>
-
-        <section className={styles.projectsSection} aria-labelledby="projects-heading">
-          <div className={styles.sectionTop}>
-            <div className={styles.sectionIntro}>
-              <span className={styles.kicker}>نمونه کاربردها</span>
-              <h2 id="projects-heading">برای چه پروژه‌هایی <em>مناسب است؟</em></h2>
-              <p>بسته به نیازت می‌توانیم پروژه را در این حوزه‌ها تعریف کنیم.</p>
-            </div>
-            <Link className={styles.textLink} href={CONTACT_URL}>بررسی پروژه من <ArrowLeft size={18} aria-hidden="true" /></Link>
-          </div>
-          <div className={styles.projectGrid}>
-            {projectTypes.map((item) => (
-              <article key={item.label} className={styles.projectCard}>
-                <div className={styles.projectTop}><span>{item.icon}</span><span>نوع پروژه</span></div>
-                <h3>{item.label}</h3>
-                <p>{item.need}</p>
-                <div className={styles.projectScope}><span>بخش‌های پروژه</span><strong>{item.scope}</strong></div>
               </article>
             ))}
           </div>
