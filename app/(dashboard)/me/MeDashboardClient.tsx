@@ -5840,27 +5840,31 @@ type SupportPaymentGatewayState = "loading" | "unavailable" | "sandbox" | "live"
 
 function supportPaymentFaqAnswer(state: SupportPaymentGatewayState) {
   if (state === "live") {
-    return "حداقل یک درگاه عملیاتی فعال برای حساب در دسترس است. مبلغ واقعی فقط در مسیرهای مجاز پرداخت جابه‌جا می‌شود و رسید آن در «پرداخت‌ها» ثبت می‌شود.";
+    return "در حال حاضر دست‌کم یک درگاه پرداخت واقعی برای حسابت فعال است. پرداخت از مسیرهای مجاز انجام می‌شود و رسیدش را در «پرداخت‌ها» می‌بینی.";
   }
   if (state === "sandbox") {
-    return "درگاه فعال فعلی در حالت آزمایشی است و پول بانکی واقعی جابه‌جا نمی‌کند؛ رسید و گزارش‌های این جریان برای بررسی در «پرداخت‌ها» ثبت می‌شوند.";
+    return "درگاه فعلی آزمایشی است؛ یعنی پول واقعی جابه‌جا نمی‌شود. رسید و گزارش این پرداخت‌های آزمایشی را در «پرداخت‌ها» می‌بینی.";
   }
   if (state === "unavailable") {
-    return "در حال حاضر درگاه قابل‌استفاده‌ای برای این حساب برنگشته است. وضعیت درگاه پیش از هر پرداخت دوباره از تنظیمات فعال رواج بررسی می‌شود.";
+    return "فعلاً درگاه پرداخت قابل‌استفاده‌ای برای این حساب در دسترس نیست. وضعیت درگاه پیش از شروع هر پرداخت دوباره بررسی می‌شود.";
   }
-  return "وضعیت درگاه از تنظیمات فعال رواج خوانده می‌شود و پیش از شروع پرداخت، حالت واقعی آن دوباره بررسی می‌شود.";
+  return "وضعیت درگاه پرداخت در حال بررسی است. پیش از شروع پرداخت، حالت فعال درگاه دوباره بررسی می‌شود.";
 }
 
 function supportFaqItems(paymentGatewayState: SupportPaymentGatewayState) {
   return [
-    { q: "چطور وارد حسابم شوم؟", a: "در صفحه ورود، شماره موبایل یا ایمیلت را وارد کن و کد تأیید ۵ رقمی ارسال‌شده را ثبت کن." },
-    { q: "پرداخت‌ها واقعی‌اند؟", a: supportPaymentFaqAnswer(paymentGatewayState) },
-    { q: "چطور محصول، نیاز یا کمپین ثبت کنم؟", a: "از داشبورد، «دسترسی سریع» یا منوی «ساخت و مدیریت» فرمِ ثبت را باز کن. نشانیِ صفحه (لینک) را هم می‌توانی خودت تعیین کنی؛ نامِ فارسی هم پشتیبانی می‌شود." },
-    { q: "محصولم را کجا مدیریت کنم؟", a: "در «محصولات من» روی کارت بزن تا صفحهٔ مدیریت باز شود؛ آنجا می‌توانی تصویر/ویدیو را عوض کنی، اطلاعات را کامل کنی و به پیام‌های کاربران پاسخ بدهی یا حذفشان کنی." },
-    { q: "چرا ثبتِ تازه‌ام هنوز عمومی نشده؟", a: "هر محصول/نیاز/کمپینِ تازه اول «در انتظار بررسی» است؛ بعد از تأیید در صفحاتِ عمومی نمایش داده می‌شود. وضعیت را روی کارتِ همان بخش می‌بینی." },
-    { q: "پاداش‌ها و دعوتِ دوستان چطور کار می‌کند؟", a: "با «دعوت دوستان» و کدِ اختصاصی‌ات اعتبار می‌گیری؛ پاداش‌های همراهی هم بعد از موفقیتِ کمپین در «پاداش‌ها» فعال می‌شوند." },
-    { q: "آواتار و نام کاربری‌ام را چطور تنظیم کنم؟", a: "از «حساب من» می‌توانی عکس آپلود و قابش را تنظیم کنی، آواتارِ آماده انتخاب کنی یا مخففِ نامت را رویش بگذاری. نام کاربری باید یکتا باشد." },
-    { q: "تیکتِ بسته‌شده را چطور دوباره باز کنم؟", a: "کافی است داخلِ همان تیکت یک پیامِ جدید بفرستی؛ تیکت خودکار دوباره «باز» می‌شود و به فهرستِ بازها برمی‌گردد." },
+    { q: "چطور تیکت پشتیبانی ثبت کنم؟", a: "روی «ثبت تیکت جدید» بزن، موضوع و بخش مرتبط را انتخاب کن و مشکلت را توضیح بده. بعد از ثبت، درخواستت در «تیکت‌های من» دیده می‌شود." },
+    { q: "پاسخ پشتیبانی را کجا ببینم؟", a: "به «تیکت‌های من» برو و درخواستت را باز کن. پیام‌های تو و پاسخ‌های تیم پشتیبانی در همان گفت‌وگو نمایش داده می‌شوند." },
+    { q: "برای بررسی مشکلم چه اطلاعاتی بنویسم؟", a: "بگو چه کاری انجام دادی، چه اتفاقی افتاد و انتظار داشتی چه شود. اگر لینک محصول، شماره پیگیری یا متن خطا داری، همان‌جا اضافه کن." },
+    { q: "می‌توانم به تیکت بسته‌شده دوباره پیام بدهم؟", a: "بله. تیکت را باز کن و پیام تازه‌ای بفرست. تیکت دوباره باز می‌شود و گفت‌وگوی قبلی هم سر جایش می‌ماند." },
+    { q: "چطور وارد حسابم شوم؟", a: "در صفحه ورود، شماره موبایل یا ایمیلت را وارد کن. بعد کد تأییدی را که دریافت می‌کنی ثبت کن تا وارد حسابت شوی." },
+    { q: "پرداخت‌های رواج واقعی‌اند؟", a: supportPaymentFaqAnswer(paymentGatewayState) },
+    { q: "اگر درباره پرداخت یا پاداش مشکلی داشتم چه کنم؟", a: "یک تیکت جدید با بخش «پرداخت و پاداش» ثبت کن. اگر شماره پیگیری یا زمان تقریبی پرداخت را داری، در توضیحات بنویس تا بررسی دقیق‌تر شود." },
+    { q: "چطور محصول، نیاز یا همراهی جدید ثبت کنم؟", a: "از «دسترسی سریع» یا منوی «ساخت و مدیریت» در داشبورد، فرم موردنظرت را باز کن و اطلاعاتش را کامل کن." },
+    { q: "محصولم را از کجا ویرایش کنم؟", a: "به «محصولات من» برو و کارت محصولت را باز کن. از صفحه مدیریت می‌توانی توضیحات، تصویر و ویدیو را ویرایش کنی و پیام‌های مربوط را ببینی." },
+    { q: "چرا چیزی که ثبت کردم هنوز منتشر نشده؟", a: "ثبت‌های جدید ابتدا ممکن است در وضعیت «در انتظار بررسی» باشند. وضعیت هر محصول، نیاز یا همراهی را از همان بخش در داشبورد دنبال کن." },
+    { q: "کد دعوت و وضعیت پاداش‌هایم را کجا ببینم؟", a: "برای دیدن کد و اطلاعات دعوت به «دعوت دوستان» برو. وضعیت و جزئیات پاداش‌هایت هم در بخش «پاداش‌ها» نمایش داده می‌شود." },
+    { q: "نام کاربری و عکس پروفایلم را چطور عوض کنم؟", a: "بخش «تنظیمات» را باز کن و اطلاعات حساب را تغییر بده. برای نام کاربری باید گزینه‌ای را انتخاب کنی که قبلاً کسی ثبت نکرده باشد." },
   ];
 }
 
@@ -6136,13 +6140,13 @@ function SupportDashboardPanel() {
                 </button>
                 <h1 className="text-2xl font-black leading-tight text-slate-950 sm:text-3xl">ثبت تیکت پشتیبانی</h1>
                 <p className="mt-2 max-w-3xl text-sm font-bold leading-7 text-slate-500">
-                  موضوع و توضیح دقیق را بنویس تا تیم پشتیبانی سریع‌تر مسئله را بررسی کند.
+                  بگو چه مشکلی پیش آمده و کجا اتفاق افتاده. اگر لینک یا شماره پیگیری داری، در توضیحات اضافه کن تا بررسی موضوع ساده‌تر شود.
                 </p>
               </div>
             </div>
 
             <div className="rounded-[24px] border border-emerald-100 bg-emerald-50 px-4 py-3 text-center text-xs font-black text-emerald-700">
-              میانگین پاسخ‌گویی: ۲ ساعت
+              پاسخ‌ها را از همین بخش پیگیری کن
             </div>
           </div>
         </section>
@@ -6154,8 +6158,8 @@ function SupportDashboardPanel() {
                 <Ticket className="h-5 w-5" />
               </span>
               <div>
-                <h2 className="text-lg font-black text-slate-950">فرم کوتاه ثبت تیکت</h2>
-                <p className="mt-1 text-xs font-bold text-slate-500">همین چند فیلد برای شروع بررسی کافی است.</p>
+                <h2 className="text-lg font-black text-slate-950">درخواستت را ثبت کن</h2>
+                <p className="mt-1 text-xs font-bold text-slate-500">برای شروع، موضوع و توضیح مشکل را بنویس.</p>
               </div>
             </div>
 
@@ -6165,7 +6169,7 @@ function SupportDashboardPanel() {
                 <input
                   value={ticketSubject}
                   onChange={(e) => setTicketSubject(e.target.value)}
-                  placeholder="مثلاً: مشکل در دریافت پاداش همراهی"
+                  placeholder="مثلاً: پاداش همراهی به حسابم اضافه نشده"
                   className="h-[52px] w-full rounded-[20px] border border-violet-100 bg-white px-4 text-sm font-extrabold text-slate-700 outline-none transition placeholder:text-slate-300 focus:border-violet-300 focus:ring-4 focus:ring-violet-100"
                 />
               </label>
@@ -6188,7 +6192,7 @@ function SupportDashboardPanel() {
                 value={ticketPriority}
                 onChange={setTicketPriority}
                 options={[
-                  { label: "معمولی", value: "normal", hint: "برای سوال‌ها و درخواست‌های عادی", tone: "sky" },
+                  { label: "معمولی", value: "normal", hint: "برای سؤال‌ها و درخواست‌های روزمره", tone: "sky" },
                   { label: "مهم", value: "important", hint: "روی محصول، پرداخت یا انتشار اثر دارد", tone: "orange" },
                   { label: "فوری", value: "urgent", hint: "مانع انجام کار اصلی شده است", tone: "rose" },
                 ]}
@@ -6199,7 +6203,7 @@ function SupportDashboardPanel() {
                 <textarea
                   value={ticketMessage}
                   onChange={(e) => setTicketMessage(e.target.value)}
-                  placeholder="مشکل را کوتاه و دقیق توضیح بده. اگر شماره پیگیری، لینک محصول یا نام کمپین داری اینجا بنویس."
+                  placeholder="چه کاری انجام دادی و چه مشکلی پیش آمد؟ اگر لینک یا شماره پیگیری داری، اینجا اضافه کن."
                   className="min-h-[150px] w-full resize-none rounded-[22px] border border-violet-100 bg-white p-4 text-sm font-semibold leading-8 text-slate-700 outline-none transition placeholder:text-slate-300 focus:border-violet-300 focus:ring-4 focus:ring-violet-100"
                 />
               </label>
@@ -6280,7 +6284,7 @@ function SupportDashboardPanel() {
               <span className="grid h-11 w-11 place-items-center rounded-[18px] bg-violet-50 text-violet-700"><MessageCircle className="h-5 w-5" /></span>
               <div>
                 <h2 className="text-lg font-black text-slate-950">گفت‌وگوی تیکت</h2>
-                <p className="mt-0.5 text-xs font-bold text-slate-500">پیام‌هایت و پاسخِ پشتیبانی، همگی این‌جا.</p>
+                <p className="mt-0.5 text-xs font-bold text-slate-500">همه پیام‌ها و پاسخ‌های پشتیبانی را همین‌جا می‌بینی.</p>
               </div>
             </div>
 
@@ -6310,9 +6314,9 @@ function SupportDashboardPanel() {
 
             <div className="mt-4 shrink-0">
               {reopenNote ? (
-                <p className="mb-2 rounded-2xl bg-emerald-50 px-3 py-2 text-center text-[11px] font-black text-emerald-700">تیکت دوباره باز شد و به فهرستِ بازها برگشت ✓</p>
+                <p className="mb-2 rounded-2xl bg-emerald-50 px-3 py-2 text-center text-[11px] font-black text-emerald-700">تیکت دوباره باز شد؛ می‌توانی گفت‌وگو را ادامه بدهی ✓</p>
               ) : isClosed ? (
-                <p className="mb-2 rounded-2xl bg-slate-50 px-3 py-2 text-center text-[11px] font-black text-slate-500">این تیکت بسته شده — با ارسالِ پیام دوباره باز می‌شود.</p>
+                <p className="mb-2 rounded-2xl bg-slate-50 px-3 py-2 text-center text-[11px] font-black text-slate-500">این گفت‌وگو بسته شده است. اگر هنوز سؤالی داری، پیام تازه‌ای بفرست تا دوباره باز شود.</p>
               ) : null}
               <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
                 <textarea
@@ -6381,7 +6385,7 @@ function SupportDashboardPanel() {
             <div>
               <h1 className="text-2xl font-black leading-tight text-slate-950 sm:text-3xl">پشتیبانی رواج</h1>
               <p className="mt-2 max-w-3xl text-xs font-semibold leading-7 text-slate-500 sm:text-sm lg:text-[15px]">
-                سوالت را بپرس، وضعیت تیکت‌ها را پیگیری کن و راهنماهای سریع برای محصولات، همراهی‌ها و پرداخت‌ها را ببین.
+                اگر درباره حسابت، ثبت محصول یا پرداخت سؤالی داری، راهنمای پایین صفحه را ببین. اگر جواب نگرفتی، تیکت بفرست و پاسخ را همین‌جا پیگیری کن.
               </p>
             </div>
           </div>
@@ -6419,7 +6423,7 @@ function SupportDashboardPanel() {
 
           <span className="relative flex min-w-0 flex-1 flex-col justify-center px-4 sm:px-5">
             <span className="text-base font-black text-slate-950 sm:text-lg">ثبت تیکت جدید</span>
-            <span className="mt-1 text-xs font-bold leading-5 text-slate-500">فرم کوتاه پشتیبانی، سریع و داخل همین صفحه</span>
+            <span className="mt-1 text-xs font-bold leading-5 text-slate-500">موضوعت را بنویس و درخواستت را ثبت کن</span>
           </span>
 
           <span className="relative ml-4 hidden items-center text-violet-700 sm:flex">
@@ -6433,7 +6437,7 @@ function SupportDashboardPanel() {
           <span className="grid h-12 w-12 place-items-center rounded-[20px] bg-violet-50 text-violet-700"><Ticket className="h-6 w-6" /></span>
           <div>
             <h2 className="text-xl font-black text-slate-950">تیکت‌های من</h2>
-            <p className="mt-0.5 text-xs font-bold text-slate-500">تب «همه» تمام تیکت‌ها را یک‌جا نمایش می‌دهد؛ روی هرکدام بزن تا گفت‌وگو باز شود.</p>
+            <p className="mt-0.5 text-xs font-bold text-slate-500">برای دیدن پاسخ‌ها یا فرستادن پیام جدید، تیکت موردنظرت را باز کن.</p>
           </div>
         </div>
 
@@ -6455,9 +6459,9 @@ function SupportDashboardPanel() {
         />
 
         {tickets.length === 0 ? (
-          <p className="rounded-[22px] border border-dashed border-slate-200 bg-slate-50 px-4 py-10 text-center text-sm font-bold text-slate-400">هنوز تیکتی ثبت نکرده‌ای. با دکمهٔ «ثبت تیکت جدید» شروع کن.</p>
+          <p className="rounded-[22px] border border-dashed border-slate-200 bg-slate-50 px-4 py-10 text-center text-sm font-bold text-slate-400">هنوز درخواستی ثبت نکرده‌ای. برای شروع روی «ثبت تیکت جدید» بزن.</p>
         ) : filteredTickets.length === 0 ? (
-          <p className="rounded-[22px] border border-dashed border-slate-200 bg-slate-50 px-4 py-10 text-center text-sm font-bold text-slate-400">تیکتی با این فیلتر پیدا نشد.</p>
+          <p className="rounded-[22px] border border-dashed border-slate-200 bg-slate-50 px-4 py-10 text-center text-sm font-bold text-slate-400">تیکتی مطابق جست‌وجو یا فیلتر انتخابی پیدا نشد.</p>
         ) : (
           <>
             <div className={ticketView === "grid" ? "grid items-stretch gap-3 md:grid-cols-2" : "space-y-2.5"}>
@@ -6499,8 +6503,8 @@ function SupportDashboardPanel() {
         <div className="mb-4 flex items-center gap-3 text-right">
           <span className="grid h-12 w-12 place-items-center rounded-[20px] bg-amber-50 text-amber-600"><Search className="h-6 w-6" /></span>
           <div>
-            <h2 className="text-xl font-black text-slate-950">راهنمای سریع</h2>
-            <p className="mt-0.5 text-xs font-bold text-slate-500">جوابِ پرسش‌های پرتکرار، پیش از ثبتِ تیکت.</p>
+            <h2 className="text-xl font-black text-slate-950">سؤال‌های پرتکرار</h2>
+            <p className="mt-0.5 text-xs font-bold text-slate-500">شاید جواب سؤالت همین‌جا باشد؛ قبل از ثبت تیکت نگاهی بینداز.</p>
           </div>
         </div>
 
@@ -6510,7 +6514,7 @@ function SupportDashboardPanel() {
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             className="h-full min-w-0 flex-1 bg-transparent text-sm font-bold text-slate-700 outline-none placeholder:text-slate-300"
-            placeholder="جستجو در راهنما…"
+            placeholder="سؤالت را اینجا جست‌وجو کن…"
           />
         </div>
 
@@ -6522,7 +6526,7 @@ function SupportDashboardPanel() {
             </div>
           ))}
           {query.trim() && filteredFaq.length === 0 ? (
-            <p className="rounded-2xl bg-slate-50 px-4 py-5 text-center text-xs font-bold text-slate-400 sm:col-span-2">چیزی پیدا نشد — مستقیم تیکت بزن تا بررسی کنیم.</p>
+            <p className="rounded-2xl bg-slate-50 px-4 py-5 text-center text-xs font-bold text-slate-400 sm:col-span-2">جوابی پیدا نشد؟ از «ثبت تیکت جدید» سؤالت را برایمان بفرست.</p>
           ) : null}
         </div>
       </section>
