@@ -168,7 +168,7 @@ type RavajLogoIconProps = {
 const SITE_NAME = "رواج";
 const SITE_TAGLINE = "شروع دیده‌شدن محصول‌های نو";
 const SEARCH_PATH = "/search";
-const DEFAULT_LOGO_SRC = "/icons/ravaj.svg";
+const DEFAULT_LOGO_SRC = "/icons/ravaj-header.webp";
 
 const navItems: NavItem[] = [
   {
