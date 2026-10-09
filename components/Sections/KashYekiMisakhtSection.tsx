@@ -554,6 +554,8 @@ function NeedIllustration({ need }: { need: NeedItem }) {
           <ResilientImage
             src={imageSrc}
             alt={imageAlt ?? `تصویر نیاز ${need.title}`}
+            optimizeManagedMedia
+            sizes="(max-width: 640px) calc(100vw - 32px), (max-width: 1024px) 50vw, 33vw"
             loading="lazy"
             decoding="async"
             className={cn(

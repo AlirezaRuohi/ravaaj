@@ -1592,6 +1592,8 @@ function ImageWithFallback({
     <ResilientImage
       src={src}
       alt={alt}
+      optimizeManagedMedia={!priority}
+      sizes="(max-width: 640px) calc(100vw - 32px), (max-width: 1024px) 50vw, 33vw"
       loading={priority ? "eager" : "lazy"}
       fetchPriority={priority ? "high" : "auto"}
       decoding="async"

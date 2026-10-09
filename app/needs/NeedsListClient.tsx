@@ -1012,6 +1012,8 @@ function NeedIllustration({
           <ResilientImage
             src={image}
             alt={title}
+            optimizeManagedMedia
+            sizes="(max-width: 640px) calc(100vw - 32px), (max-width: 1024px) 50vw, 33vw"
             loading="lazy"
             decoding="async"
             className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.045]"
