@@ -139,9 +139,12 @@ export default function ContactPage() {
 
   useEffect(() => {
     const requestedSubject = new URLSearchParams(window.location.search).get("subject");
-    if (requestedSubject && subjects.some((item) => item.value === requestedSubject)) {
+    if (!requestedSubject || !subjects.some((item) => item.value === requestedSubject)) return;
+
+    const frame = window.requestAnimationFrame(() => {
       setSubject(requestedSubject);
-    }
+    });
+    return () => window.cancelAnimationFrame(frame);
   }, []);
 
   useEffect(() => {
