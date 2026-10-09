@@ -273,6 +273,8 @@ function ProductVisual({ imageSrc, imageAlt, title }: { type: Product["visual"];
         <ResilientImage
           src={imageSrc}
           alt={imageAlt ?? `تصویر محصول ${title}`}
+          optimizeManagedMedia
+          sizes="(max-width: 640px) calc(100vw - 40px), (max-width: 1024px) 50vw, 33vw"
           loading="lazy"
           decoding="async"
           className="h-full w-full object-cover object-center"
