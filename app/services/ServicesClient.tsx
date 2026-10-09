@@ -182,7 +182,6 @@ export default function ServicesClient() {
                 ثبت درخواست
               </button>
             </div>
-            <p className={styles.heroNote}>برای دریافت خدمات، لازم نیست محصولی در رواج ثبت کرده باشی.</p>
           </div>
 
           <div className={styles.heroVisual}>
@@ -200,7 +199,6 @@ export default function ServicesClient() {
 
       <section id="services-categories" className={styles.servicesSection} aria-labelledby="services-categories-heading">
         <div className={styles.sectionHeading}>
-          <span className={styles.sectionKicker}>خدمت مورد نیازت را پیدا کن</span>
           <h2 id="services-categories-heading">دسته‌های خدمات رواج</h2>
           <p>برای ساخت، راه‌اندازی یا توسعه استارتاپ و کسب‌وکارت، خدمات مورد نیازت را از میان ۹ حوزه تخصصی انتخاب کن.</p>
         </div>
@@ -236,9 +234,7 @@ export default function ServicesClient() {
 
       <section className={styles.stepsSection} aria-labelledby="services-steps-heading">
         <div className={styles.sectionHeading}>
-          <span className={styles.sectionKicker}>مراحل دریافت خدمات</span>
           <h2 id="services-steps-heading">از درخواست تا نتیجه، در سه قدم</h2>
-          <p>لازم نیست از قبل تمام جزئیات پروژه را بدانی؛ نیازت را توضیح بده تا برای بررسی و ادامه کار با تو هماهنگ کنیم.</p>
         </div>
         <div className={styles.steps}>
           <div className={styles.step}>
@@ -262,8 +258,7 @@ export default function ServicesClient() {
       <section className={styles.bottomBanner} aria-labelledby="services-help-heading">
         <div className={styles.bannerText}>
           <h2 id="services-help-heading">برای استارتاپ یا کسب‌وکارت دنبال خدمت خاصی هستی؟</h2>
-          <p>اگر خدمت مورد نظرت را در دسته‌ها پیدا نکردی، درباره کسب‌وکار، نیاز و هدفت برایمان بنویس.</p>
-          <p>درخواستت را بررسی می‌کنیم تا برای انتخاب مسیر مناسب و برآورد خدمات با تو هماهنگ شویم.</p>
+          <p>اگر خدمت مورد نظرت در فهرست نیست، نیازت را توضیح بده تا تیم رواج آن را بررسی کند و برای ادامه مسیر با تو هماهنگ شود.</p>
           <button type="button" onClick={() => openRequest()} className={styles.bannerButton}>
             درخواست راهنمایی <ArrowLeft size={18} aria-hidden="true" />
           </button>
@@ -293,16 +288,14 @@ export default function ServicesClient() {
             <div className={styles.success}>
               <span className={styles.successIcon}><Check size={28} aria-hidden="true" /></span>
               <h2 id="service-request-title">درخواستت ثبت شد</h2>
-              <p>پیامت به تیم رواج رسید. کد پیگیری را نگه دار:</p>
+              <p>درخواستت به دست ما رسید. کد پیگیری:</p>
               <strong dir="ltr" className={styles.trackingId}>{trackingId}</strong>
-              <p>این کد برای پیگیری پیام است؛ هنوز سفارش یا قرارداد خدماتی ایجاد نشده است.</p>
+              <p>بعد از بررسی درخواست، برای هماهنگی با تو در تماس خواهیم بود.</p>
               <button type="button" className={styles.primaryButton} onClick={closeRequest}>متوجه شدم</button>
             </div>
           ) : (
             <>
-              <span className={styles.dialogEyebrow}>خدمات رواج</span>
               <h2 id="service-request-title" className={styles.dialogTitle}>چه کاری برات انجام بدهیم؟</h2>
-              <p className={styles.dialogDescription}>چند خط درباره نیازت بنویس. برای ثبت درخواست، نیازی به ثبت محصول نداری.</p>
               <form onSubmit={submitRequest} className={styles.requestForm}>
                 <div className={styles.categoryField} ref={categoryRef}>
                   <label id="service-category-label" htmlFor="service-category">دسته خدمات</label>
@@ -354,14 +347,13 @@ export default function ServicesClient() {
                 <label htmlFor="service-contact">راه ارتباطی</label>
                 <input id="service-contact" name="contact" autoComplete="email" placeholder="شماره تماس یا ایمیل" maxLength={160} required />
                 <label htmlFor="service-description">شرح درخواست</label>
-                <textarea id="service-description" name="description" rows={4} placeholder="چه خدمتی نیاز داری و چه نتیجه‌ای می‌خواهی؟" maxLength={3500} aria-describedby="service-description-hint" required />
-                <p id="service-description-hint" className={styles.fieldHint}>توضیحات بیشتر را همین‌جا بنویس؛ کادر اندازه ثابتی دارد و متن طولانی داخل آن پیمایش می‌شود.</p>
+                <textarea id="service-description" name="description" rows={4} placeholder="چه خدمتی نیاز داری و چه نتیجه‌ای می‌خواهی؟" maxLength={3500} required />
                 {error ? <p className={styles.formError} role="alert">{error}</p> : null}
                 <button type="submit" className={styles.submitButton} disabled={submitting}>
                   {submitting ? <LoaderCircle className={styles.spinner} size={20} aria-hidden="true" /> : <ArrowLeft size={19} aria-hidden="true" />}
                   {submitting ? "در حال ارسال..." : "ارسال درخواست"}
                 </button>
-                <p className={styles.formNote}>این فرم برای بررسی اولیه درخواست است. هزینه و شرایط اجرا بعد از بررسی مشخص می‌شود.</p>
+                <p className={styles.formNote}>هزینه و زمان انجام خدمات پس از بررسی درخواست اعلام می‌شود.</p>
               </form>
             </>
           )}
