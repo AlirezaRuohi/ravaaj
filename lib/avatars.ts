@@ -17,7 +17,7 @@ export const readyAvatars: ReadyAvatar[] = [
     initials: "ر",
     background: "linear-gradient(135deg, #6D28D9 0%, #7C3AED 55%, #A855F7 100%)",
     decoration: "bg-violet-100 text-violet-700",
-    image: "/icons/ravaj.svg",
+    image: "/icons/ravaj-header.webp",
   },
   {
     id: "ravaj2",
