@@ -138,6 +138,13 @@ export default function ContactPage() {
   const successMessageRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    const requestedSubject = new URLSearchParams(window.location.search).get("subject");
+    if (requestedSubject && subjects.some((item) => item.value === requestedSubject)) {
+      setSubject(requestedSubject);
+    }
+  }, []);
+
+  useEffect(() => {
     if (!submitted) return;
 
     const animationFrame = window.requestAnimationFrame(() => {
