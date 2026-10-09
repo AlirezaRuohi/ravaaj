@@ -59,6 +59,14 @@ export default function ServicesClient() {
     };
   }, [categoryOpen]);
 
+  useEffect(() => {
+    if (!categoryOpen) return;
+    const activeOption = categoryRef.current?.querySelector(
+      `#service-category-option-${activeCategoryIndex}`
+    );
+    activeOption?.scrollIntoView({ block: "nearest" });
+  }, [categoryOpen, activeCategoryIndex]);
+
   function chooseCategory(id: string) {
     setSelectedService(id);
     setCategoryOpen(false);
