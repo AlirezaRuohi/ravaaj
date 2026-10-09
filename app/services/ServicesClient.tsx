@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { ArrowLeft, Check, CheckCircle2, ChevronDown, FilePlus2, Grid2X2, LoaderCircle, Plus, Search, X } from "lucide-react";
 import styles from "./services.module.css";
@@ -204,31 +205,44 @@ export default function ServicesClient() {
         </div>
 
         <div className={styles.cards}>
-          {SERVICES.map((service, index) => (
-            <button
-              type="button"
-              className={`${styles.serviceCard} ${styles[service.tone]}`}
-              key={service.id}
-              onClick={() => openRequest(service.id)}
-              aria-label={`ثبت درخواست برای ${service.title}`}
-              style={{ animationDelay: `${Math.min(index, 5) * 65}ms` }}
-            >
-              <div className={styles.cardArt}>
-                <Image
-                  src={service.image}
-                  alt=""
-                  fill
-                  sizes="(max-width: 600px) 96px, 112px"
-                  className={styles.cardImage}
-                />
-              </div>
-              <div className={styles.cardText}>
-                <h3>{service.title}</h3>
-                <p>{service.summary}</p>
-              </div>
-              <span className={styles.cardArrow} aria-hidden="true"><ArrowLeft size={19} strokeWidth={2.5} /></span>
-            </button>
-          ))}
+          {SERVICES.map((service, index) => {
+            const content = (
+              <>
+                <div className={styles.cardArt}>
+                  <Image src={service.image} alt="" fill sizes="(max-width: 600px) 96px, 112px" className={styles.cardImage} />
+                </div>
+                <div className={styles.cardText}>
+                  <h3>{service.title}</h3>
+                  <p>{service.summary}</p>
+                </div>
+                <span className={styles.cardArrow} aria-hidden="true"><ArrowLeft size={19} strokeWidth={2.5} /></span>
+              </>
+            );
+            const className = `${styles.serviceCard} ${styles[service.tone]}`;
+            const style = { animationDelay: `${Math.min(index, 5) * 65}ms` };
+            return service.id === "development" ? (
+              <Link
+                key={service.id}
+                href="/services/development"
+                className={className}
+                style={style}
+                aria-label={`مشاهده جزئیات ${service.title}`}
+              >
+                {content}
+              </Link>
+            ) : (
+              <button
+                key={service.id}
+                type="button"
+                className={className}
+                style={style}
+                onClick={() => openRequest(service.id)}
+                aria-label={`ثبت درخواست برای ${service.title}`}
+              >
+                {content}
+              </button>
+            );
+          })}
         </div>
       </section>
 
