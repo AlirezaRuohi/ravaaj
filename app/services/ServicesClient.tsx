@@ -1,8 +1,8 @@
 "use client";
 
 import Image from "next/image";
-import { useRef, useState, type FormEvent } from "react";
-import { ArrowLeft, Check, CheckCircle2, FilePlus2, Grid2X2, LoaderCircle, Plus, Search, X } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { ArrowLeft, Check, CheckCircle2, ChevronDown, FilePlus2, Grid2X2, LoaderCircle, Plus, Search, X } from "lucide-react";
 import styles from "./services.module.css";
 
 type ServiceCategory = {
@@ -26,23 +26,90 @@ const SERVICES: ServiceCategory[] = [
 ];
 
 const OTHER_SERVICE = "other";
+const SERVICE_OPTIONS = [
+  { id: OTHER_SERVICE, title: "مطمئن نیستم؛ راهنمایی می‌خواهم" },
+  ...SERVICES.map(({ id, title }) => ({ id, title })),
+];
 
 export default function ServicesClient() {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const categoryRef = useRef<HTMLDivElement>(null);
+  const categoryTriggerRef = useRef<HTMLButtonElement>(null);
   const [selectedService, setSelectedService] = useState(OTHER_SERVICE);
+  const [categoryOpen, setCategoryOpen] = useState(false);
+  const [activeCategoryIndex, setActiveCategoryIndex] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [trackingId, setTrackingId] = useState<string | null>(null);
   const [error, setError] = useState("");
 
+  useEffect(() => {
+    if (!categoryOpen) return;
+
+    function closeOnOutsideInteraction(event: PointerEvent | FocusEvent) {
+      if (event.target instanceof Node && !categoryRef.current?.contains(event.target)) {
+        setCategoryOpen(false);
+      }
+    }
+
+    document.addEventListener("pointerdown", closeOnOutsideInteraction);
+    document.addEventListener("focusin", closeOnOutsideInteraction);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsideInteraction);
+      document.removeEventListener("focusin", closeOnOutsideInteraction);
+    };
+  }, [categoryOpen]);
+
+  function chooseCategory(id: string) {
+    setSelectedService(id);
+    setCategoryOpen(false);
+    categoryTriggerRef.current?.focus();
+  }
+
+  function handleCategoryKeyboard(event: KeyboardEvent<HTMLButtonElement>) {
+    if (event.key === "Escape" && categoryOpen) {
+      event.preventDefault();
+      event.stopPropagation();
+      setCategoryOpen(false);
+      return;
+    }
+    if (event.key === "ArrowDown" || event.key === "ArrowUp" || event.key === "Home" || event.key === "End") {
+      event.preventDefault();
+      if (!categoryOpen) {
+        setActiveCategoryIndex(Math.max(0, SERVICE_OPTIONS.findIndex((option) => option.id === selectedService)));
+        setCategoryOpen(true);
+        return;
+      }
+      if (event.key === "Home") setActiveCategoryIndex(0);
+      else if (event.key === "End") setActiveCategoryIndex(SERVICE_OPTIONS.length - 1);
+      else setActiveCategoryIndex((current) =>
+        (current + (event.key === "ArrowDown" ? 1 : -1) + SERVICE_OPTIONS.length) % SERVICE_OPTIONS.length
+      );
+      return;
+    }
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      if (categoryOpen) chooseCategory(SERVICE_OPTIONS[activeCategoryIndex].id);
+      else {
+        setActiveCategoryIndex(Math.max(0, SERVICE_OPTIONS.findIndex((option) => option.id === selectedService)));
+        setCategoryOpen(true);
+      }
+    }
+  }
+
   function openRequest(serviceId = OTHER_SERVICE) {
     setSelectedService(serviceId);
+    setActiveCategoryIndex(Math.max(0, SERVICE_OPTIONS.findIndex((option) => option.id === serviceId)));
+    setCategoryOpen(false);
     setTrackingId(null);
     setError("");
     if (!dialogRef.current?.open) dialogRef.current?.showModal();
   }
 
   function closeRequest() {
-    if (!submitting) dialogRef.current?.close();
+    if (!submitting) {
+      setCategoryOpen(false);
+      dialogRef.current?.close();
+    }
   }
 
   async function submitRequest(event: FormEvent<HTMLFormElement>) {
@@ -203,7 +270,12 @@ export default function ServicesClient() {
         className={styles.dialog}
         aria-labelledby="service-request-title"
         onClick={(event) => { if (event.target === event.currentTarget) closeRequest(); }}
-        onCancel={(event) => { if (submitting) event.preventDefault(); }}
+        onCancel={(event) => {
+          if (submitting || categoryOpen) {
+            event.preventDefault();
+            if (categoryOpen) setCategoryOpen(false);
+          }
+        }}
       >
         <div className={styles.dialogContent} dir="rtl">
           <button type="button" className={styles.closeDialog} onClick={closeRequest} aria-label="بستن پنجره">
@@ -224,17 +296,58 @@ export default function ServicesClient() {
               <h2 id="service-request-title" className={styles.dialogTitle}>چه کاری برات انجام بدهیم؟</h2>
               <p className={styles.dialogDescription}>چند خط درباره نیازت بنویس. برای ثبت درخواست، نیازی به ثبت محصول نداری.</p>
               <form onSubmit={submitRequest} className={styles.requestForm}>
-                <label htmlFor="service-category">دسته خدمات</label>
-                <select id="service-category" value={selectedService} onChange={(event) => setSelectedService(event.target.value)} required>
-                  <option value={OTHER_SERVICE}>مطمئن نیستم؛ راهنمایی می‌خواهم</option>
-                  {SERVICES.map((service) => <option key={service.id} value={service.id}>{service.title}</option>)}
-                </select>
+                <div className={styles.categoryField} ref={categoryRef}>
+                  <label id="service-category-label" htmlFor="service-category">دسته خدمات</label>
+                  <button
+                    id="service-category"
+                    ref={categoryTriggerRef}
+                    type="button"
+                    className={`${styles.categoryTrigger} ${categoryOpen ? styles.categoryTriggerOpen : ""}`}
+                    role="combobox"
+                    aria-labelledby="service-category-label service-category-value"
+                    aria-haspopup="listbox"
+                    aria-controls="service-category-options"
+                    aria-expanded={categoryOpen}
+                    aria-activedescendant={categoryOpen ? `service-category-option-${activeCategoryIndex}` : undefined}
+                    onClick={() => {
+                      setActiveCategoryIndex(Math.max(0, SERVICE_OPTIONS.findIndex((option) => option.id === selectedService)));
+                      setCategoryOpen((open) => !open);
+                    }}
+                    onKeyDown={handleCategoryKeyboard}
+                  >
+                    <span id="service-category-value" className={styles.categoryValue}>
+                      {SERVICE_OPTIONS.find((option) => option.id === selectedService)?.title}
+                    </span>
+                    <ChevronDown className={styles.categoryChevron} size={20} aria-hidden="true" />
+                  </button>
+                  {categoryOpen && (
+                    <div id="service-category-options" className={styles.categoryMenu} role="listbox" aria-labelledby="service-category-label">
+                      {SERVICE_OPTIONS.map((option, index) => (
+                        <button
+                          type="button"
+                          role="option"
+                          id={`service-category-option-${index}`}
+                          aria-selected={selectedService === option.id}
+                          key={option.id}
+                          tabIndex={-1}
+                          className={`${styles.categoryOption} ${selectedService === option.id ? styles.categoryOptionSelected : ""} ${activeCategoryIndex === index ? styles.categoryOptionActive : ""}`}
+                          onPointerEnter={() => setActiveCategoryIndex(index)}
+                          onClick={() => chooseCategory(option.id)}
+                        >
+                          <span>{option.title}</span>
+                          {selectedService === option.id && <Check size={17} aria-hidden="true" />}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
                 <label htmlFor="service-name">نام شما</label>
                 <input id="service-name" name="name" autoComplete="name" placeholder="نام و نام خانوادگی" maxLength={120} required />
                 <label htmlFor="service-contact">راه ارتباطی</label>
                 <input id="service-contact" name="contact" autoComplete="email" placeholder="شماره تماس یا ایمیل" maxLength={160} required />
                 <label htmlFor="service-description">شرح درخواست</label>
-                <textarea id="service-description" name="description" rows={4} placeholder="چه خدمتی نیاز داری و چه نتیجه‌ای می‌خواهی؟" maxLength={3500} required />
+                <textarea id="service-description" name="description" rows={4} placeholder="چه خدمتی نیاز داری و چه نتیجه‌ای می‌خواهی؟" maxLength={3500} aria-describedby="service-description-hint" required />
+                <p id="service-description-hint" className={styles.fieldHint}>توضیحات بیشتر را همین‌جا بنویس؛ کادر اندازه ثابتی دارد و متن طولانی داخل آن پیمایش می‌شود.</p>
                 {error ? <p className={styles.formError} role="alert">{error}</p> : null}
                 <button type="submit" className={styles.submitButton} disabled={submitting}>
                   {submitting ? <LoaderCircle className={styles.spinner} size={20} aria-hidden="true" /> : <ArrowLeft size={19} aria-hidden="true" />}
