@@ -20,7 +20,6 @@ import {
   Link2,
   MessageCircle,
   MonitorSmartphone,
-  MousePointer2,
   Rocket,
   Search,
   ShieldCheck,
