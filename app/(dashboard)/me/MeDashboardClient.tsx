@@ -6390,18 +6390,18 @@ function SupportDashboardPanel() {
             </div>
           </div>
 
-          <div className="grid w-full max-w-[260px] grid-cols-3 gap-2 rounded-[24px] border border-violet-100 bg-violet-50/60 p-2 text-center xl:w-auto">
-            <div className="rounded-[18px] bg-white px-3 py-2.5">
+          <div className="grid w-full max-w-[320px] grid-cols-3 gap-1.5 rounded-[24px] border border-violet-100 bg-violet-50/60 p-2 text-center sm:gap-2 xl:w-[320px] xl:shrink-0">
+            <div className="min-w-0 rounded-[18px] bg-white px-1.5 py-2.5 sm:px-2">
               <p className="text-base font-black text-slate-950">{toFa(tickets.length)}</p>
-              <p className="text-[10px] font-bold text-slate-500">تیکت</p>
+              <p className="whitespace-nowrap text-[10px] font-bold leading-5 text-slate-500">تیکت</p>
             </div>
-            <div className="rounded-[18px] bg-white px-3 py-2.5">
+            <div className="min-w-0 rounded-[18px] bg-white px-1.5 py-2.5 sm:px-2">
               <p className="text-base font-black text-violet-700">{toFa(openCount)}</p>
-              <p className="text-[10px] font-bold text-slate-500">در جریان</p>
+              <p className="whitespace-nowrap text-[10px] font-bold leading-5 text-slate-500">در جریان</p>
             </div>
-            <div className="rounded-[18px] bg-white px-3 py-2.5">
+            <div className="min-w-0 rounded-[18px] bg-white px-1.5 py-2.5 sm:px-2">
               <p className="text-base font-black text-slate-500">{toFa(closedCount)}</p>
-              <p className="text-[10px] font-bold text-slate-500">بسته‌شده</p>
+              <p className="whitespace-nowrap text-[10px] font-bold leading-5 text-slate-500">بسته‌شده</p>
             </div>
           </div>
         </div>
