@@ -118,11 +118,14 @@
   animation: raiseIn .32s ease both;
 }
 .stageInfo span { display:inline-block; margin-bottom:4px; padding:3px 8px; border-radius:100px; font-size:10px; color:#7934da; background:#f2ebff; font-weight:900; }
+.stageType { display:inline-flex !important; align-items:center; gap:5px; }
+.stageType svg { width:14px; height:14px; }
 .stageInfo strong { display:block; font-size:14px; font-weight:950; line-height:1.65; color:#281642; }
 .stageInfo p { margin:3px 0 0; color:#77809a; font-size:11px; line-height:1.85; font-weight:600; }
 .stageDots { position:absolute; display:flex; align-items:center; gap:6px; bottom:4%; left:3%; z-index:4; }
-.stageDot, .stageDotActive { display:block; width:8px; height:8px; border:0; border-radius:100px; background:#cbb8f0; cursor:pointer; transition:width .25s,background .25s; }
-.stageDotActive { width:27px; background:#7736dd; }
+.stageDot, .stageDotActive { display:grid; place-items:center; width:30px; height:30px; padding:0; border:0; background:transparent; cursor:pointer; }
+.stageDot::after, .stageDotActive::after { content:""; width:8px; height:8px; border-radius:99px; background:#cbb8f0; transition:width .25s,background .25s; }
+.stageDotActive::after { width:24px; background:#7736dd; }
 .quickBenefits { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin-top:15px; }
 .quickBenefits > div { display:flex; align-items:center; justify-content:center; gap:13px; border:1px solid #f0e9fb; border-radius:19px; min-height:91px; padding:16px; background:#fff; box-shadow:0 9px 25px rgba(80,35,146,.035); }
 .quickBenefits > div > svg { color:#7d35df; width:41px; height:41px; border-radius:14px; background:#f4ecff; padding:9px; flex-shrink:0; }
