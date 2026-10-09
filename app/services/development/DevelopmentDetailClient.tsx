@@ -9,6 +9,11 @@ import {
   Code2,
   Compass,
   Globe2,
+  MonitorSmartphone,
+  Link2,
+  RefreshCcw,
+  Palette,
+  Gauge,
   Layers3,
   Rocket,
   Search,
@@ -41,6 +46,49 @@ const problems = [
     text: "سرعت پایین، مشکلات فنی یا امکانات ناکافی؟",
     answer: "مشکلات را بررسی می‌کنیم و راه‌حل فنی پیشنهاد می‌دهیم.",
     icon: <Layers3 size={23} aria-hidden="true" />,
+  },
+];
+
+const offerings = [
+  {
+    title: "طراحی سایت و فروشگاه",
+    text: "سایت شرکتی و فروشگاه با طراحی ریسپانسیو و پنل مدیریت.",
+    icon: <Globe2 size={22} aria-hidden="true" />,
+  },
+  {
+    title: "توسعه اپلیکیشن موبایل",
+    text: "اپلیکیشن کاربردی برای کاربران Android و iOS.",
+    icon: <MonitorSmartphone size={22} aria-hidden="true" />,
+  },
+  {
+    title: "ساخت MVP",
+    text: "نسخه اولیه با امکانات ضروری برای آزمودن ایده.",
+    icon: <Rocket size={22} aria-hidden="true" />,
+  },
+  {
+    title: "نرم‌افزار اختصاصی",
+    text: "سامانه‌ها و داشبوردهای متناسب با کار تیم شما.",
+    icon: <Blocks size={22} aria-hidden="true" />,
+  },
+  {
+    title: "اتصال API و سرویس‌ها",
+    text: "یکپارچه‌سازی ابزارها و خودکارسازی فرایندها.",
+    icon: <Link2 size={22} aria-hidden="true" />,
+  },
+  {
+    title: "بازطراحی و توسعه محصول",
+    text: "بهبود محصول فعلی و افزودن امکانات جدید.",
+    icon: <RefreshCcw size={22} aria-hidden="true" />,
+  },
+  {
+    title: "طراحی UI/UX",
+    text: "طراحی رابط کاربری، وایرفریم و نمونه اولیه.",
+    icon: <Palette size={22} aria-hidden="true" />,
+  },
+  {
+    title: "بهینه‌سازی و رفع باگ",
+    text: "بررسی مشکلات فنی، بهبود سرعت و پایداری.",
+    icon: <Gauge size={22} aria-hidden="true" />,
   },
 ];
 
@@ -167,6 +215,25 @@ export default function DevelopmentDetailClient() {
                 <h3>{item.title}</h3>
                 <p>{item.text}</p>
                 <div className={styles.problemSolution}><Check size={17} aria-hidden="true" /><span>{item.answer}</span></div>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        <section className={styles.offeringsSection} id="development-offerings" aria-labelledby="offerings-heading">
+          <div className={styles.sectionIntro}>
+            <span className={styles.kicker}>خدمات برنامه‌نویسی</span>
+            <h2 id="offerings-heading">چه چیزی برات می‌سازیم؟</h2>
+          </div>
+          <div className={styles.offeringGrid}>
+            {offerings.map((item) => (
+              <article className={styles.offeringCard} key={item.title}>
+                <span className={styles.offeringIcon}>{item.icon}</span>
+                <h3>{item.title}</h3>
+                <p>{item.text}</p>
+                <Link href={CONTACT_URL} aria-label={"مشاوره برای " + item.title}>
+                  درخواست این خدمت <ArrowLeft size={16} aria-hidden="true" />
+                </Link>
               </article>
             ))}
           </div>
