@@ -126,7 +126,7 @@ export default function ServicesClient() {
       <section id="services-categories" className={styles.servicesSection} aria-labelledby="services-categories-heading">
         <div className={styles.sectionHeading}>
           <span className={styles.sectionKicker}>خدمت مورد نیازت را پیدا کن</span>
-          <h2 id="services-categories-heading">دسته‌های خدمات رواج <span aria-hidden="true">✦</span></h2>
+          <h2 id="services-categories-heading">دسته‌های خدمات رواج</h2>
           <p>از طراحی و توسعه تا کارهای حقوقی و پشتیبانی، از همین‌جا شروع کن.</p>
         </div>
 
