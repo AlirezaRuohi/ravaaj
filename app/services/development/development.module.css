@@ -50,8 +50,8 @@
 .heroSignals svg { color:#8650df; }
 .heroVisual { position:relative; width:100%; min-height:480px; display:flex; align-items:center; justify-content:center; }
 .heroGlow { position:absolute; width:95%; aspect-ratio:1; border-radius:50%; background:radial-gradient(circle,#e3d2ff 0%,rgba(246,237,255,.67) 40%,transparent 70%); pointer-events:none; }
-.imageStage { position:relative; width:98%; height:365px; filter:drop-shadow(0 28px 23px rgba(98,43,158,.15)); animation:float 6s ease-in-out infinite; }
-.imageStage img { object-fit:contain; }
+.imageStage { position:relative; width:98%; height:365px; }
+.imageStage img { object-fit:contain; animation:float 7s ease-in-out infinite; transform:translate3d(0,0,0); backface-visibility:hidden; }
 .floatingCode { position:absolute; top:7%; left:9%; width:62px; height:62px; display:grid; place-items:center; color:#7532d9; border:2px solid rgba(255,255,255,.95); border-radius:20px; box-shadow:0 13px 23px rgba(89,38,145,.13); background:linear-gradient(145deg,#fff,#e9ddff); transform:rotate(-12deg); }
 .directionPicker {
   margin-top: 22px;
@@ -149,7 +149,7 @@
 .steps:before { content:""; position:absolute; height:2px; right:10%; left:10%; top:50px; background:repeating-linear-gradient(90deg,#ccb5f5 0 6px,transparent 6px 13px); opacity:.75; }
 .step { position:relative; text-align:center; padding:8px 18px 24px; z-index:1; }
 .stepTop { display:flex; justify-content:center; align-items:center; position:relative; height:99px; }
-.stepNumber { position:absolute; right:calc(50% + 32px); top:8px; border-radius:100px; width:27px; height:27px; display:grid; place-items:center; background:#7e3bdd; color:#fff; font-weight:900; font-size:11px; }
+.stepNumber { position:absolute; left:calc(50% + 32px); right:auto; top:8px; border-radius:100px; width:27px; height:27px; display:grid; place-items:center; background:#7e3bdd; color:#fff; font-weight:900; font-size:11px; }
 .stepIcon { width:82px; height:82px; border-radius:50%; color:#7738d7; background:linear-gradient(140deg,#f1eaff,#fff); border:1px solid #e2d3fa; display:grid; place-items:center; box-shadow:0 7px 18px rgba(110,58,175,.07),inset 0 0 0 8px #fbf9ff; }
 .step h3 { font-size:15px; font-weight:950; margin:11px 0 6px; }
 .step p { font-size:12px; line-height:2; color:#727b96; font-weight:600; max-width:260px; margin:0 auto; }
@@ -273,7 +273,7 @@
   .step { padding:4px 5px 16px; }
   .stepIcon { width:65px; height:65px; }
   .stepTop { height:78px; }
-  .stepNumber { right:calc(50% + 25px); }
+  .stepNumber { left:calc(50% + 25px); right:auto; }
   .step h3 { font-size:13px; }
   .step p { font-size:10.5px; }
   .projectCard { min-height:0; padding:20px; }
