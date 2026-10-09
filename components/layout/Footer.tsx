@@ -58,6 +58,7 @@ const footerColumns: FooterColumn[] = [
       { label: "همراهی‌ها", href: "/hamrahi" },
       { label: "دسته‌بندی‌ها", href: "/categories" },
       { label: "رتبه‌بندی‌ها", href: "/search?sort=popular" },
+      { label: "جعبه کشف هفتگی", href: "/weekly-discovery" },
     ],
   },
   {
