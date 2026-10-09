@@ -318,10 +318,11 @@ function BrandBlock() {
           aria-label="رواج - صفحه اصلی"
         >
           <RuntimeImage
-            src="/icons/ravaj.svg"
+            src="/icons/ravaj-header.webp"
             alt="لوگوی رواج"
             width={56}
             height={56}
+            loading="lazy"
             className="h-14 w-14 shrink-0 object-contain transition-transform duration-300 group-hover:-translate-y-1"
           />
 
