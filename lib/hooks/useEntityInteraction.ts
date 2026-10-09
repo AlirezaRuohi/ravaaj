@@ -80,24 +80,28 @@ export function useEntityInteraction(entityType: EntityType, slug: string, init?
   );
 
   useEffect(() => {
-    let active = true;
-    // اگر مقدار اولیه از سرور آمده، fetch هنگام mount لازم نیست؛ همان لحظه درست رندر می‌شود
-    if (!skipFetch) {
-      fetch(`/api/interactions?entityType=${entityType}&slug=${encodeURIComponent(slug)}`, { credentials: "include" })
-        .then((r) => r.json())
-        .then((d) => {
-          if (!active) return;
-          if (d.state) setState(d.state);
-          if (d.counts) {
-            setCounts(d.counts);
-            setCountsReady(true);
-          }
-          setLoggedIn(Boolean(d.loggedIn));
-        })
-        .catch(() => {});
-    }
+    if (skipFetch) return;
 
-    // apply a pending intent saved before the user logged in
+    let active = true;
+    fetch(`/api/interactions?entityType=${entityType}&slug=${encodeURIComponent(slug)}`, { credentials: "include" })
+      .then((r) => r.json())
+      .then((d) => {
+        if (!active) return;
+        if (d.state) setState(d.state);
+        if (d.counts) {
+          setCounts(d.counts);
+          setCountsReady(true);
+        }
+        setLoggedIn(Boolean(d.loggedIn));
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+    };
+  }, [entityType, skipFetch, slug]);
+
+  useEffect(() => {
     try {
       const raw = localStorage.getItem(PENDING_KEY);
       if (raw) {
@@ -108,11 +112,7 @@ export function useEntityInteraction(entityType: EntityType, slug: string, init?
         }
       }
     } catch {}
-
-    return () => {
-      active = false;
-    };
-  }, [entityType, skipFetch, slug, toggle]);
+  }, [entityType, slug, toggle]);
 
   return { state, counts, countsReady, pending, needLogin, loggedIn, toggle };
 }
