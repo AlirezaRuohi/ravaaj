@@ -8971,13 +8971,15 @@ type SidebarActionTone = "violet" | "emerald" | "orchid";
 
 const sidebarActionTones: Record<
   SidebarActionTone,
-  { baseText: string; hoverText: string; hoverBg: string; activeBg: string; iconBg: string; iconText: string; activeIcon: string }
+  { baseText: string; hoverText: string; hoverBg: string; activeBg: string; activeSurface: string; activeBorder: string; iconBg: string; iconText: string; activeIcon: string }
 > = {
   violet: {
     baseText: "text-slate-500",
     hoverText: "hover:text-violet-700",
     hoverBg: "hover:bg-violet-50/75",
-    activeBg: "is-active border-violet-200 bg-violet-100/80 text-violet-800 shadow-[0_10px_24px_rgba(124,58,237,0.08)]",
+    activeBg: "is-active border-violet-200 bg-violet-100 text-violet-800 shadow-[0_10px_24px_rgba(124,58,237,0.08)]",
+    activeSurface: "#ede9fe",
+    activeBorder: "#ddd6fe",
     iconBg: "bg-violet-50 group-hover:bg-violet-100/75",
     iconText: "text-violet-600 group-hover:text-violet-700",
     activeIcon: "bg-violet-200/80 text-violet-800 ring-1 ring-violet-200",
@@ -8986,7 +8988,9 @@ const sidebarActionTones: Record<
     baseText: "text-slate-500",
     hoverText: "hover:text-emerald-700",
     hoverBg: "hover:bg-emerald-50/75",
-    activeBg: "is-active border-emerald-200 bg-emerald-100/80 text-emerald-800 shadow-[0_10px_24px_rgba(16,185,129,0.10)]",
+    activeBg: "is-active border-emerald-200 bg-emerald-100 text-emerald-800 shadow-[0_10px_24px_rgba(16,185,129,0.10)]",
+    activeSurface: "#d1fae5",
+    activeBorder: "#a7f3d0",
     iconBg: "bg-emerald-50 group-hover:bg-emerald-100/80",
     iconText: "text-emerald-600 group-hover:text-emerald-700",
     activeIcon: "bg-emerald-200/80 text-emerald-800 ring-1 ring-emerald-200",
@@ -8995,7 +8999,9 @@ const sidebarActionTones: Record<
     baseText: "text-slate-500",
     hoverText: "hover:text-fuchsia-700",
     hoverBg: "hover:bg-fuchsia-50/75",
-    activeBg: "is-active border-fuchsia-200 bg-fuchsia-100/80 text-fuchsia-800 shadow-[0_10px_24px_rgba(192,38,211,0.10)]",
+    activeBg: "is-active border-fuchsia-200 bg-fuchsia-100 text-fuchsia-800 shadow-[0_10px_24px_rgba(192,38,211,0.10)]",
+    activeSurface: "#fae8ff",
+    activeBorder: "#f5d0fe",
     iconBg: "bg-fuchsia-50 group-hover:bg-fuchsia-100/80",
     iconText: "text-fuchsia-600 group-hover:text-fuchsia-700",
     activeIcon: "bg-fuchsia-200/80 text-fuchsia-800 ring-1 ring-fuchsia-200",
@@ -9027,6 +9033,7 @@ function SidebarActionTile({
       type="button"
       onClick={onClick}
       aria-current={selected ? "page" : undefined}
+      style={selected ? { backgroundColor: current.activeSurface, borderColor: current.activeBorder } : undefined}
       className={cn(
         "group relative flex h-[96px] w-full cursor-pointer flex-col items-start justify-between overflow-hidden rounded-[22px] border p-3 text-right transition-all duration-300 ease-out focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200",
         danger
