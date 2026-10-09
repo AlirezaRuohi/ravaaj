@@ -90,7 +90,8 @@ export default function SmoothScroll() {
     pathname === "/admin"
     || pathname.startsWith("/admin/")
     || pathname === "/me"
-    || pathname.startsWith("/me/");
+    || pathname.startsWith("/me/")
+    || pathname === "/services/development";
 
   useEffect(() => {
     const motionPreference = window.matchMedia(REDUCED_MOTION_QUERY);
