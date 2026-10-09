@@ -52,7 +52,7 @@
 .sectionIntro h2 { margin:6px 0 6px; font-size:clamp(25px,2.65vw,41px); font-weight:950; letter-spacing:-.025em; line-height:1.6; text-wrap:balance; }
 .sectionIntro h2 em, .statementContent h2 em { font-style:normal; color:#7230d7; }
 .sectionIntro p { color:#757e95; font-size:13px; line-height:2; font-weight:600; margin:0; max-width:690px; }
-.problems,.offeringsSection,.processSection,.projectsSection,.faqSection { margin-top:clamp(62px,7vw,96px); scroll-margin-top:120px; }
+.problems,.offeringsSection,.processSection,.faqSection { margin-top:clamp(62px,7vw,96px); scroll-margin-top:120px; }
 .problems > .sectionIntro { text-align:center; margin-bottom:29px; }
 .problems > .sectionIntro p { margin-inline:auto; }
 .problemGrid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:15px; }
@@ -110,18 +110,6 @@
 .stepIcon { width:82px; height:82px; border-radius:50%; color:#7738d7; background:linear-gradient(140deg,#f1eaff,#fff); border:1px solid #e2d3fa; display:grid; place-items:center; box-shadow:0 7px 18px rgba(110,58,175,.07),inset 0 0 0 8px #fbf9ff; }
 .step h3 { font-size:15px; font-weight:950; margin:11px 0 6px; }
 .step p { font-size:12px; line-height:2; color:#727b96; font-weight:600; max-width:260px; margin:0 auto; }
-.projectGrid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; }
-.projectCard { display:flex; flex-direction:column; gap:12px; min-height:246px; padding:26px; border-radius:23px; border:1px solid #e9e2f5; background:#fff; transition:transform .25s,box-shadow .25s; }
-.projectCard:nth-child(2) { background:#f9f5ff; }
-.projectCard:nth-child(3) { background:#fffaf0; }
-.projectCard:hover { transform:translateY(-4px); box-shadow:0 18px 32px rgba(85,40,137,.08); }
-.projectTop { display:flex; align-items:center; justify-content:space-between; color:#9f8caf; font-size:11px; font-weight:800; }
-.projectTop > span:first-child { width:49px; height:49px; border-radius:15px; background:#f1e9ff; color:#7430d5; display:grid; place-items:center; }
-.projectCard h3 { font-size:19px; font-weight:950; margin:4px 0 0; }
-.projectCard > p { color:#666e8a; line-height:1.8; font-weight:700; margin:0; font-size:13px; }
-.projectScope { margin-top:auto; padding-top:12px; border-top:1px solid #e9e3ef; display:grid; gap:5px; }
-.projectScope span { color:#9b87b4; font-size:11px; font-weight:850; }
-.projectScope strong { color:#44405e; line-height:1.9; font-size:12px; font-weight:800; }
 .faqSection > .sectionIntro { text-align:center; margin-bottom:23px; }
 .faqSection > .sectionIntro p { margin:auto; }
 .faqGrid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
@@ -166,7 +154,6 @@
   .problemCard { min-height:0; }
   .offeringCard:nth-child(n) { grid-column:span 3; }
   .statementSection { grid-template-columns:1fr; }
-  .projectGrid { grid-template-columns:1fr; }
   .steps { grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:25px; }
   .steps:before { display:none; }
   .faqGrid { grid-template-columns:1fr; }
@@ -186,7 +173,7 @@
   .heroVisual { min-height:245px; }
   .imageStage { width:92%; height:215px; }
   .floatingCode { top:7%; width:44px; height:44px; border-radius:13px; }
-  .problems,.offeringsSection,.processSection,.projectsSection,.faqSection { margin-top:54px; }
+  .problems,.offeringsSection,.processSection,.faqSection { margin-top:54px; }
   .sectionIntro h2 { font-size:24px; }
   .sectionIntro p { font-size:12px; }
   .problemGrid { gap:10px; }
@@ -208,7 +195,6 @@
   .stepNumber { left:calc(50% + 25px); right:auto; }
   .step h3 { font-size:13px; }
   .step p { font-size:10.5px; }
-  .projectCard { min-height:0; padding:20px; }
   .faqItem summary { font-size:12px; }
   .finalCta { padding:23px 19px; gap:13px; border-radius:20px; margin-top:57px; }
   .finalDecoration { width:48px; height:48px; border-radius:14px; }
