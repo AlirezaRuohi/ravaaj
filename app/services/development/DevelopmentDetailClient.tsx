@@ -9,7 +9,6 @@ import {
   Blocks,
   Check,
   CheckCircle2,
-  ChevronDown,
   ChevronLeft,
   CircleCheck,
   Code2,
@@ -19,6 +18,8 @@ import {
   Layers3,
   Link2,
   MessageCircle,
+  MousePointer2,
+  Gauge,
   MonitorSmartphone,
   Rocket,
   Search,
@@ -127,6 +128,20 @@ const offerings = [
     detail: "بهینه‌سازی و توسعه مرحله‌ای",
     icon: <WandSparkles size={25} aria-hidden="true" />,
   },
+  {
+    number: "07",
+    title: "طراحی رابط و تجربه کاربری",
+    text: "پیش از شروع توسعه، مسیرهای کاربر و ظاهر محصول را طراحی و بررسی کن.",
+    detail: "طراحی UI/UX، وایرفریم و پروتوتایپ",
+    icon: <MousePointer2 size={25} aria-hidden="true" />,
+  },
+  {
+    number: "08",
+    title: "بهینه‌سازی و رفع مشکلات فنی",
+    text: "مشکلات عملکردی محصول موجود را شناسایی کن و برای رفع آن‌ها برنامه داشته باش.",
+    detail: "بررسی فنی، رفع باگ و بهبود سرعت",
+    icon: <Gauge size={25} aria-hidden="true" />,
+  },
 ];
 
 const principles = [
@@ -231,13 +246,37 @@ export default function DevelopmentDetailClient() {
               طراحی سایت، ساخت اپلیکیشن یا توسعه نرم‌افزار اختصاصی؛
               رواج کمک می‌کند نیاز پروژه‌ات روشن شود و برای اجرا، مسیر مشخصی داشته باشی.
             </p>
+            <div className={styles.directionPicker}>
+              <div className={styles.directionPickerHeading}>
+                <span className={styles.directionPickerLabel}>می‌خواهی چه چیزی بسازی؟</span>
+                <span className={styles.directionPickerHint}>یکی را انتخاب کن</span>
+              </div>
+              <div className={styles.directionChoices} role="group" aria-label="انتخاب نوع پروژه">
+                {directions.map((item, index) => (
+                  <button
+                    key={item.label}
+                    type="button"
+                    aria-pressed={activeDirection === index}
+                    className={activeDirection === index ? styles.directionChoiceActive : styles.directionChoice}
+                    onClick={() => { setUserSelected(true); setActiveDirection(index); }}
+                  >
+                    {item.icon}
+                    <span>{item.label}</span>
+                  </button>
+                ))}
+              </div>
+              <div className={styles.directionInsight} key={activeDirection} aria-live={userSelected ? "polite" : "off"}>
+                <span className={styles.directionInsightIcon}><Sparkles size={17} aria-hidden="true" /></span>
+                <div>
+                  <strong>{selectedDirection.title}</strong>
+                  <p>{selectedDirection.detail}</p>
+                </div>
+              </div>
+            </div>
             <div className={styles.heroActions}>
               <Link href={CONTACT_URL} className={styles.primaryButton}>
                 درباره پروژه‌ام صحبت کنیم <ArrowLeft size={19} aria-hidden="true" />
               </Link>
-              <a href="#development-offerings" className={styles.ghostButton}>
-                خدمات قابل سفارش <ChevronDown size={18} aria-hidden="true" />
-              </a>
             </div>
             <div className={styles.heroSignals} aria-label="ویژگی‌های همکاری">
               <span><CircleCheck size={15} aria-hidden="true" /> مسیر روشن</span>
@@ -258,26 +297,6 @@ export default function DevelopmentDetailClient() {
               />
             </div>
             <div className={styles.floatingCode} aria-hidden="true"><Code2 size={22} /></div>
-            <div className={styles.heroDemo}>
-              <span className={styles.demoCaption}>پروژه بعدی تو چیست؟</span>
-              <div className={styles.demoOptions} role="group" aria-label="انتخاب نوع پروژه">
-                {directions.map((item, index) => (
-                  <button
-                    key={item.label}
-                    type="button"
-                    aria-pressed={activeDirection === index}
-                    className={activeDirection === index ? styles.demoActive : styles.demoOption}
-                    onClick={() => { setUserSelected(true); setActiveDirection(index); }}
-                  >
-                    {item.icon} <span>{item.label}</span>
-                  </button>
-                ))}
-              </div>
-              <div className={styles.demoResult} key={activeDirection} aria-live="off">
-                <strong>{selectedDirection.title}</strong>
-                <p>{selectedDirection.detail}</p>
-              </div>
-            </div>
           </div>
         </section>
 
