@@ -1,5 +1,3 @@
-"use client";
-
 // v24: added a small inline-end padding to the borderless trending text so it has breathing room from the next pill.
 // Put transparent PNG/WebP files inside /public/images/categories/ with these names:
 // ai.png, tools.png, websites.png, apps.png, physical.png
@@ -199,7 +197,7 @@ export default function DasteBandiSection({ config }: { config?: HomeSectionConf
         </nav>
       </div>
 
-      <style jsx global>{`
+      <style>{`
         @keyframes popularFlameLean {
           0%,
           100% {

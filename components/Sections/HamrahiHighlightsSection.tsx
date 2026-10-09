@@ -1,5 +1,3 @@
-"use client";
-
 import Link from "next/link";
 import { ResilientImage } from "@/components/media/ResilientImage";
 import PerformantCardCarousel from "@/components/shared/PerformantCardCarousel";

@@ -1,5 +1,3 @@
-"use client";
-
 import type { ElementType } from "react";
 import { Lightbulb, MessageCircle, Rocket, Search, Upload, UsersRound } from "lucide-react";
 
