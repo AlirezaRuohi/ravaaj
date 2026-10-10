@@ -198,13 +198,13 @@ function ContactItem({
   return (
     <div
       dir="rtl"
-      className="flex min-h-[86px] items-center justify-center gap-3 rounded-[18px] border border-[#f2edfb] bg-white/45 px-3 py-3 text-center transition-all duration-300 hover:-translate-y-1 hover:border-[#e5d8ff] hover:bg-white hover:shadow-[0_18px_42px_rgba(100,38,243,0.10)] sm:min-h-[96px] sm:flex-col xl:min-h-0 xl:flex-row xl:justify-start xl:border-transparent xl:bg-transparent xl:px-2 xl:py-2 xl:text-right xl:hover:bg-white/70"
+      className="flex min-h-[88px] w-full flex-row items-center justify-start gap-4 rounded-[18px] border border-[#eae2f7] bg-white px-4 py-3 text-right shadow-[0_6px_20px_rgba(91,39,220,0.04)] transition-all duration-300 hover:-translate-y-1 hover:border-[#e5d8ff] hover:shadow-[0_18px_42px_rgba(100,38,243,0.10)] sm:min-h-[96px] sm:flex-col sm:justify-center sm:text-center xl:min-h-0 xl:flex-row xl:justify-start xl:border-transparent xl:bg-transparent xl:px-2 xl:py-2 xl:text-right xl:hover:bg-white/70"
     >
       <div className="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-[15px] bg-[#f3edff] text-[#6426f3] sm:h-[54px] sm:w-[54px]">
         {icon}
       </div>
 
-      <div className="min-w-0">
+      <div className="min-w-0 flex-1 sm:flex-none xl:flex-1">
         <p className="text-sm font-black text-[#171421]">{title}</p>
         <p className="mt-1 break-words text-sm font-medium leading-6 text-slate-500">{value}</p>
       </div>
