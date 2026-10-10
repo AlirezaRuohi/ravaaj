@@ -28,7 +28,7 @@ export default function SessionExpiryToast() {
   if (!visible) return null;
 
   return (
-    <div dir="rtl" role="status" aria-live="polite" aria-atomic="true" className="fixed inset-x-3 top-[76px] z-[10050] mx-auto flex w-[min(100%-24px,450px)] items-start gap-3 rounded-[20px] border border-violet-200 bg-white px-4 py-3.5 text-right shadow-[0_20px_60px_rgba(31,17,77,0.20)] sm:inset-x-auto sm:right-6 sm:top-24 sm:mx-0">
+    <div dir="rtl" role="status" aria-live="polite" aria-atomic="true" className="fixed inset-x-3 top-[76px] z-[10050] mx-auto flex w-[calc(100vw-1.5rem)] max-w-[450px] items-start gap-3 rounded-[20px] border border-violet-200 bg-white px-4 py-3.5 text-right shadow-[0_20px_60px_rgba(31,17,77,0.20)] sm:inset-x-auto sm:right-6 sm:top-24 sm:mx-0">
       <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-violet-100 text-violet-700"><Clock3 className="h-5 w-5" aria-hidden="true" /></span>
       <div className="min-w-0 flex-1">
         <p className="text-sm font-black text-slate-950">مدت ورود به حسابت تمام شده</p>

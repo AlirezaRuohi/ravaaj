@@ -153,9 +153,9 @@ export default function ForbiddenPage() {
         </section>
 
         <section className="mx-auto mt-10 w-full max-w-[1432px] pb-8 sm:mt-12 xl:mt-8">
-          <div dir="rtl" className="mb-6 flex items-center justify-center gap-3 text-center">
+          <div dir="rtl" className="mb-6 flex min-w-0 items-center justify-center gap-3 text-center">
             <CompassIcon />
-            <h2 className="text-xl font-black tracking-[-0.03em] text-[#171421] sm:text-2xl">
+            <h2 className="min-w-0 break-words text-xl font-black leading-8 tracking-[-0.03em] text-[#171421] sm:text-2xl">
               شاید این صفحات برای شما مفید باشند
             </h2>
           </div>
@@ -171,18 +171,18 @@ export default function ForbiddenPage() {
 
           <div className="mt-8 rounded-[22px] border border-[#efe7ff] bg-white/78 px-5 py-6 shadow-[0_26px_80px_rgba(93,52,180,0.08)] backdrop-blur-xl sm:px-8">
             <div
-              dir="ltr"
-              className="grid items-center gap-5 md:grid-cols-[1fr_1.3fr_90px]"
+              dir="rtl"
+              className="grid grid-cols-[64px_minmax(0,1fr)] items-center gap-x-4 gap-y-5 md:grid-cols-[1fr_1.3fr_90px] md:gap-5 md:[direction:ltr]"
             >
               <Link
                 href="/contact"
-                className="group order-3 inline-flex h-[58px] cursor-pointer items-center justify-center gap-3 justify-self-center rounded-[15px] border-2 border-[#6426f3] bg-white px-8 text-base font-black text-[#6426f3] transition-all duration-300 hover:-translate-y-1 hover:bg-[#f5efff] hover:shadow-[0_22px_48px_rgba(100,38,243,0.14)] active:translate-y-0 md:order-1 md:justify-self-start"
+                className="group col-span-2 row-start-2 inline-flex h-[58px] w-full cursor-pointer items-center justify-center gap-3 rounded-[15px] border-2 border-[#6426f3] bg-white px-8 text-base font-black text-[#6426f3] transition-all duration-300 hover:-translate-y-1 hover:bg-[#f5efff] hover:shadow-[0_22px_48px_rgba(100,38,243,0.14)] active:translate-y-0 md:col-span-1 md:col-start-1 md:row-start-1 md:w-auto md:justify-self-start"
               >
                 <span>تماس با پشتیبانی</span>
                 <HeadsetIcon />
               </Link>
 
-              <div dir="rtl" className="order-2 text-center md:text-right">
+              <div dir="rtl" className="col-start-2 row-start-1 min-w-0 text-right md:col-start-2 md:row-start-1">
                 <h3 className="text-2xl font-black tracking-[-0.03em] text-[#171421]">
                   هنوز به مشکل خوردی؟
                 </h3>
@@ -191,7 +191,7 @@ export default function ForbiddenPage() {
                 </p>
               </div>
 
-              <div className="order-1 mx-auto flex h-[72px] w-[72px] items-center justify-center rounded-[22px] border border-[#ece2ff] bg-[#f3edff] text-[#6426f3] shadow-[0_14px_28px_rgba(100,38,243,0.08)] md:order-3 md:mx-0 md:justify-self-end">
+              <div className="col-start-1 row-start-1 flex h-[64px] w-[64px] shrink-0 items-center justify-center rounded-[22px] border border-[#ece2ff] bg-[#f3edff] text-[#6426f3] shadow-[0_14px_28px_rgba(100,38,243,0.08)] md:col-start-3 md:row-start-1 md:h-[72px] md:w-[72px] md:justify-self-end">
                 <HeadsetIcon large />
               </div>
             </div>
@@ -242,7 +242,7 @@ function UsefulCard({
     <Link
       dir="rtl"
       href={item.href}
-      className={`group relative flex h-[320px] w-full min-w-0 cursor-pointer flex-col overflow-hidden rounded-[20px] border border-[#eee7fb] bg-white/90 px-5 pb-7 pt-[18px] text-center shadow-[0_18px_55px_rgba(35,21,85,0.075)] backdrop-blur-xl transition-all duration-500 hover:-translate-y-1.5 ${colors.shadow} ${colors.border}`}
+      className={`group relative flex min-h-[320px] w-full min-w-0 cursor-pointer flex-col overflow-hidden rounded-[20px] border border-[#eee7fb] bg-white/90 px-5 pb-7 pt-[18px] text-center shadow-[0_18px_55px_rgba(35,21,85,0.075)] backdrop-blur-xl transition-all duration-500 hover:-translate-y-1.5 ${colors.shadow} ${colors.border}`}
     >
       <div className={`pointer-events-none absolute -right-10 -top-10 h-24 w-24 rounded-full blur-2xl transition duration-500 ${colors.glow}`} />
       <div className={`pointer-events-none absolute inset-x-10 bottom-0 h-1 rounded-full bg-gradient-to-l from-transparent via-transparent to-transparent transition duration-500 ${colors.underline}`} />
@@ -268,7 +268,7 @@ function UsefulCard({
 
       <div className={`mt-auto inline-flex items-center justify-center gap-2 pt-3 text-[14px] font-black transition-all duration-300 ${colors.link}`}>
         <span>{item.action}</span>
-        <span className="transition duration-300 group-hover:-translate-x-1">
+        <span className="shrink-0 transition duration-300 group-hover:-translate-x-1">
           <ChevronLeftIcon />
         </span>
       </div>
