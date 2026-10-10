@@ -147,8 +147,7 @@ export default function ServiceDetailClient({ service }: { service: ServiceDetai
 
         <section id="service-options" tabIndex={-1} className={styles.offersSection} aria-labelledby="options-heading">
           <div className={styles.sectionTitle}>
-            <div><span className={styles.kicker}>چه کارهایی انجام می‌دهیم؟</span><h2 id="options-heading">خدمات <em>{service.title}</em></h2></div>
-            <p>به جای شرح طولانی، از همان کاری شروع کن که برایش کمک می‌خواهی.</p>
+            <h2 id="options-heading">خدمات <em>{service.title}</em></h2>
           </div>
           <div className={styles.offerGrid}>
             {service.offers.map((offer, index) => {

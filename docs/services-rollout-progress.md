@@ -141,3 +141,8 @@ Only after service pages are validated, inspect actual existing API/database and
 - Rewrote the 9 service-detail hero intro paragraphs and bottom request prompts per service, retaining truthful caveats for investments and knowledge evaluations and discouraging sensitive disclosures in public legal/finance intake.
 - RewriteLy_Humanizer adapt_to_channel and humanize_text were invoked with landing copy; both returned needsProcessing=true and originalText with no finished rewritten copy. No unverified plugin text was applied. Changes here are independently authored and code-reviewed.
 - All changes are strictly client-visible copy/data, not request submission, API, database, master or Production. Await Preview build, browser validation and interaction QA before rating.
+
+## 2026-10-10 — Remove offer-section helper microcopy across all nine services
+- Removed both the generic offer-section kicker «چه کارهایی انجام می‌دهیم؟» and the entire explanatory paragraph «به جای شرح طولانی، از همان کاری شروع کن که برایش کمک می‌خواهی.» from the shared ServiceDetailClient.
+- The section now contains only its service-specific heading followed directly by the same eight interactive offering cards. No substitute slogan or instructional text was added.
+- Removed orphaned CSS for the deleted section-title paragraph. Other sections, offer copy, request dialogs, API/DB, master and Production untouched. Preview build and interactive QA pending.
