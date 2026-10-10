@@ -17,7 +17,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     title: need.title,
     description,
     alternates: { canonical },
-    ...(need.slug === "آزمون موقت بررسی فرم نیاز" ? { robots: { index: false, follow: false } } : {}),
+    ...(need.slug === "آزمون-موقت-بررسی-فرم-نیاز" ? { robots: { index: false, follow: false } } : {}),
     openGraph: {
       title: `${need.title} | رواج`,
       description,
@@ -38,7 +38,7 @@ export default async function NeedDetailLayout({ children, params }: { children:
   const { slug } = await params;
   const need = await dbGetNeedDetailBySlug(slug).catch(() => null);
   const needUrl = need ? `${siteUrl}/needs/${need.slug}` : "";
-  const schema = need && need.slug !== "آزمون موقت بررسی فرم نیاز"
+  const schema = need && need.slug !== "آزمون-موقت-بررسی-فرم-نیاز"
     ? {
         "@context": "https://schema.org",
         "@graph": [
