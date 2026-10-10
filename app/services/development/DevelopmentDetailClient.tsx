@@ -1,3 +1,6 @@
+"use client";
+
+import { useRef, useState, type FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -20,10 +23,13 @@ import {
   ShieldCheck,
   TimerReset,
   Workflow,
+  X,
+  LoaderCircle,
 } from "lucide-react";
 import styles from "./development.module.css";
 
-const CONTACT_URL = "/contact?subject=collaboration";
+const SERVICE_CATEGORY = "برنامه‌نویسی";
+const OTHER_SUBCATEGORY = "سایر";
 
 const problems = [
   {
@@ -156,6 +162,61 @@ const faqs = [
 ];
 
 export default function DevelopmentDetailClient() {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const [subcategory, setSubcategory] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [trackingId, setTrackingId] = useState<string | null>(null);
+  const [error, setError] = useState("");
+
+  function openRequest(selected = "") {
+    setSubcategory(selected);
+    setTrackingId(null);
+    setError("");
+    if (!dialogRef.current?.open) dialogRef.current?.showModal();
+  }
+
+  function closeRequest() {
+    if (!submitting) dialogRef.current?.close();
+  }
+
+  async function submitRequest(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (submitting) return;
+    const data = new FormData(event.currentTarget);
+    const description = String(data.get("description") || "").trim();
+    if (!description) {
+      setError("لطفاً نیازت را کوتاه توضیح بده.");
+      return;
+    }
+    const selected = offerings.some((item) => item.title === subcategory) || subcategory === OTHER_SUBCATEGORY
+      ? subcategory : "";
+    setSubmitting(true);
+    setError("");
+    try {
+      const response = await fetch("/api/contact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          name: String(data.get("name") || "").trim(),
+          contact: String(data.get("contact") || "").trim(),
+          subject: "درخواست خدمات برنامه‌نویسی",
+          message: `دسته خدمات: ${SERVICE_CATEGORY}\nزیرگروه: ${selected || "انتخاب نشده"}\n\nشرح درخواست:\n${description}`,
+        }),
+      });
+      const result = (await response.json().catch(() => ({}))) as { trackingId?: string; message?: string };
+      if (!response.ok || !result.trackingId) {
+        setError(result.message || "درخواست ثبت نشد. دوباره تلاش کن.");
+        return;
+      }
+      setTrackingId(result.trackingId);
+    } catch {
+      setError("ارتباط برقرار نشد. اتصال اینترنت را بررسی کن.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   return (
     <main className={styles.page} dir="rtl">
       <div className={styles.container}>
@@ -176,9 +237,9 @@ export default function DevelopmentDetailClient() {
               ایده‌ات تازه شکل گرفته یا محصولت به توسعه نیاز دارد؟ بگو چه چیزی می‌خواهی بسازی تا درباره امکانات، هزینه و مسیر اجرا صحبت کنیم.
             </p>
             <div className={styles.heroActions}>
-              <Link href={CONTACT_URL} className={styles.primaryButton}>
-                درخواست مشاوره <ArrowLeft size={19} aria-hidden="true" />
-              </Link>
+              <button type="button" onClick={() => openRequest()} className={styles.primaryButton}>
+                ثبت درخواست برنامه‌نویسی <ArrowLeft size={19} aria-hidden="true" />
+              </button>
             </div>
           </div>
 
@@ -223,7 +284,7 @@ export default function DevelopmentDetailClient() {
           </div>
           <div className={styles.offeringGrid}>
             {offerings.map((item) => (
-              <article className={styles.offeringCard} key={item.number}>
+              <button type="button" className={styles.offeringCard} key={item.number} onClick={() => openRequest(item.title)} aria-label={`ثبت درخواست ${item.title}`}>
                 <div className={styles.offeringTop}>
                   <span className={styles.offeringIcon}>{item.icon}</span>
                   <span className={styles.offeringNumber}>{item.number}</span>
@@ -234,11 +295,9 @@ export default function DevelopmentDetailClient() {
                 </div>
                 <div className={styles.offeringBottom}>
                   <span>{item.detail}</span>
-                  <Link href={CONTACT_URL} aria-label={"مشاوره برای " + item.title}>
-                    <ArrowLeft size={18} aria-hidden="true" />
-                  </Link>
+                  <span className={styles.offeringArrow} aria-hidden="true"><ArrowLeft size={18} /></span>
                 </div>
-              </article>
+              </button>
             ))}
           </div>
         </section>
@@ -248,7 +307,7 @@ export default function DevelopmentDetailClient() {
             <span className={styles.kicker}>روش همکاری</span>
             <h2 id="statement-heading">از نیازسنجی تا <em>تحویل محصول</em></h2>
             <p>اول محدوده پروژه را روشن می‌کنیم، بعد سراغ طراحی و توسعه می‌رویم.</p>
-            <Link href={CONTACT_URL}>درباره پروژه‌ات بگو <ArrowLeft size={18} aria-hidden="true" /></Link>
+            <button type="button" onClick={() => openRequest()}>درباره پروژه‌ات بگو <ArrowLeft size={18} aria-hidden="true" /></button>
           </div>
           <div className={styles.principleList}>
             {principles.map((item) => (
@@ -300,9 +359,56 @@ export default function DevelopmentDetailClient() {
             <h2 id="cta-heading">برای ساخت محصولت آماده‌ای؟</h2>
             <p>نیازت را بگو تا درباره راه اجرا و هزینه صحبت کنیم.</p>
           </div>
-          <Link href={CONTACT_URL}>درخواست مشاوره <ArrowLeft size={19} aria-hidden="true" /></Link>
+          <button type="button" onClick={() => openRequest()}>ثبت درخواست <ArrowLeft size={19} aria-hidden="true" /></button>
         </section>
       </div>
+      <dialog
+        ref={dialogRef}
+        className={styles.requestDialog}
+        aria-labelledby="development-request-title"
+        onClick={(event) => { if (event.target === event.currentTarget) closeRequest(); }}
+        onCancel={(event) => { if (submitting) event.preventDefault(); }}
+      >
+        <div className={styles.dialogPanel} dir="rtl">
+          <button type="button" className={styles.dialogClose} onClick={closeRequest} aria-label="بستن فرم درخواست" disabled={submitting}>
+            <X size={21} aria-hidden="true" />
+          </button>
+          {trackingId ? (
+            <div className={styles.dialogSuccess} role="status">
+              <CheckCircle2 size={40} aria-hidden="true" />
+              <h2 id="development-request-title">درخواست ثبت شد</h2>
+              <p>کد پیگیری درخواستت:</p>
+              <strong dir="ltr" className={styles.dialogTracking}>{trackingId}</strong>
+              <p>پس از بررسی، برای هماهنگی با تو تماس می‌گیریم.</p>
+              <button type="button" className={styles.dialogSubmit} onClick={closeRequest}>بستن</button>
+            </div>
+          ) : (
+            <>
+              <h2 id="development-request-title" className={styles.dialogTitle}>ثبت درخواست برنامه‌نویسی</h2>
+              <p className={styles.dialogSubtitle}>درباره پروژه‌ات چند خط بنویس تا بررسی کنیم.</p>
+              <form className={styles.requestForm} onSubmit={submitRequest}>
+                <div className={styles.serviceType}><span>دسته خدمات</span><strong>{SERVICE_CATEGORY}</strong></div>
+                <label htmlFor="development-subcategory">زیرگروه <span>(اختیاری)</span></label>
+                <select id="development-subcategory" value={subcategory} onChange={(event) => setSubcategory(event.target.value)}>
+                  <option value="">بدون انتخاب زیرگروه</option>
+                  {offerings.map((item) => <option key={item.number} value={item.title}>{item.title}</option>)}
+                  <option value={OTHER_SUBCATEGORY}>{OTHER_SUBCATEGORY}</option>
+                </select>
+                <label htmlFor="development-name">نام شما</label>
+                <input id="development-name" name="name" autoComplete="name" placeholder="نام و نام خانوادگی" maxLength={120} required />
+                <label htmlFor="development-contact">راه ارتباطی</label>
+                <input id="development-contact" name="contact" autoComplete="email" placeholder="شماره تماس یا ایمیل" maxLength={160} required />
+                <label htmlFor="development-description">شرح درخواست</label>
+                <textarea id="development-description" name="description" rows={4} maxLength={3500} placeholder="چه چیزی نیاز داری و قرار است چه کاری انجام شود؟" required />
+                {error && <p className={styles.formError} role="alert">{error}</p>}
+                <button type="submit" className={styles.dialogSubmit} disabled={submitting}>
+                  {submitting ? <><LoaderCircle size={18} className={styles.spinner} aria-hidden="true" /> در حال ثبت...</> : <>ثبت درخواست <ArrowLeft size={18} aria-hidden="true" /></>}
+                </button>
+              </form>
+            </>
+          )}
+        </div>
+      </dialog>
     </main>
   );
 }

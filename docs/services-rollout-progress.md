@@ -52,3 +52,10 @@ Only after service pages are validated, inspect actual existing API/database and
 - Browser-based performance measurements have NOT yet been completed.
 - RewriteLy widget was invoked for text adaptation; it returned a `needsProcessing` state, not a completed rewritten body, so no authored rewrite should be falsely attributed to its output.
 - Recheck latest GitHub head + Vercel Preview status before starting further edits; this file is only a checkpoint, not deployment proof.
+
+## 2026-10-10 — Development service inquiry (pending verification)
+- All eight development offering cards open a form with the corresponding preselected subcategory and full-card hover/focus.
+- Category is «برنامه‌نویسی»; subcategory is optional, clearable, and supports «سایر».
+- All other development CTAs also open the request form without subcategory preselection.
+- Uses existing rate-limited `/api/contact` and contact-message tracking; dedicated services DB/dashboard is not implemented yet.
+- Browser validation, real submission, scroll measurement and evidence-based score remain pending.

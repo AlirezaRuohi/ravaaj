@@ -37,13 +37,13 @@
 .heroLead { font-size:clamp(17px,1.65vw,24px); line-height:1.65; font-weight:900; color:#30254f; margin:0 0 12px; }
 .heroDescription { font-size:clamp(13px,1.07vw,16px); line-height:2.1; color:#707791; font-weight:600; max-width:560px; margin:0; }
 .heroActions { display:flex; flex-wrap:wrap; gap:11px; margin-top:21px; }
-.primaryButton, .finalCta > a { min-height:53px; padding:12px 20px; display:inline-flex; align-items:center; justify-content:center; gap:12px; font-family:inherit; font-size:14px; font-weight:900; white-space:nowrap; text-decoration:none; border-radius:14px; transition:transform .25s,background .25s,box-shadow .25s,border-color .25s; }
+.primaryButton, .finalCta > button { min-height:53px; padding:12px 20px; display:inline-flex; align-items:center; justify-content:center; gap:12px; font-family:inherit; font-size:14px; font-weight:900; white-space:nowrap; text-decoration:none; border-radius:14px; transition:transform .25s,background .25s,box-shadow .25s,border-color .25s; }
 .primaryButton { position:relative; overflow:hidden; background:linear-gradient(115deg,#823ce8,#6121ca); border:1px solid #6c2acf; box-shadow:0 15px 27px rgba(95,31,203,.18); color:#fff; }
 .primaryButton:before { content:""; position:absolute; top:-100%; bottom:-100%; left:-75%; width:38%; transform:skewX(-22deg); background:linear-gradient(90deg,transparent,rgba(255,255,255,.28),transparent); pointer-events:none; }
 .primaryButton:hover { transform:translateY(-3px); box-shadow:0 18px 36px rgba(95,31,203,.28); }
 .primaryButton:hover:before { animation:shine .85s ease-out; }
-.primaryButton svg,.textLink svg,.finalCta a svg { transition:transform .25s ease; }
-.primaryButton:hover svg,.textLink:hover svg,.finalCta a:hover svg { transform:translateX(-4px); }
+.primaryButton svg,.textLink svg,.finalCta button svg { transition:transform .25s ease; }
+.primaryButton:hover svg,.textLink:hover svg,.finalCta button:hover svg { transform:translateX(-4px); }
 .heroVisual { position:relative; width:100%; min-height:415px; display:flex; align-items:center; justify-content:center; }
 .heroGlow { position:absolute; width:95%; aspect-ratio:1; border-radius:50%; background:radial-gradient(circle,#e3d2ff 0%,rgba(246,237,255,.67) 40%,transparent 70%); pointer-events:none; }
 .imageStage { position:relative; width:97%; height:340px; }
@@ -72,14 +72,15 @@
 .textLink:hover { color:#4e17b4; }
 .offeringsSection > .sectionIntro { margin-bottom:22px; }
 .offeringGrid { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:14px; }
-.offeringCard { grid-column:span 2; min-height:235px; position:relative; display:flex; flex-direction:column; gap:14px; padding:25px; border-radius:24px; border:1px solid #ece4f7; background:linear-gradient(145deg,#fff,#faf8ff); box-shadow:0 10px 24px rgba(72,34,119,.035); transition:border-color .2s ease,background-color .2s ease; overflow:hidden; }
+.offeringCard { font:inherit; color:inherit; text-align:right; cursor:pointer; grid-column:span 2; min-height:235px; position:relative; display:flex; flex-direction:column; gap:14px; padding:25px; border-radius:24px; border:1px solid #ece4f7; background:linear-gradient(145deg,#fff,#faf8ff); box-shadow:0 10px 24px rgba(72,34,119,.035); transition:border-color .2s ease,background-color .2s ease; overflow:hidden; }
 .offeringCard:nth-child(1),.offeringCard:nth-child(2) { grid-column:span 3; min-height:258px; padding:30px; }
 .offeringCard:nth-child(1) { background:linear-gradient(132deg,#f3ebff,#faf8ff 75%); }
 .offeringCard:nth-child(2) { background:linear-gradient(132deg,#fff7e7,#fff 65%); }
 .offeringCard:nth-child(4) { background:linear-gradient(155deg,#fff,#f3f1ff); }
 .offeringCard:nth-child(7) { background:linear-gradient(135deg,#f1f6ff,#fff); }
 .offeringCard:nth-child(8) { background:linear-gradient(135deg,#f7f0ff,#fff); }
-.offeringCard:hover { border-color:#bfa2f4; }
+.offeringCard:hover, .offeringCard:focus-visible { border-color:#8a4cf1; background:linear-gradient(145deg,#f0e7ff,#fcfaff); box-shadow:0 0 0 2px rgba(119,56,215,.16),0 10px 24px rgba(72,34,119,.055); }
+.offeringCard:active { border-color:#6927d4; }
 .offeringTop { display:flex; align-items:start; justify-content:space-between; }
 .offeringIcon { display:grid; place-items:center; background:#fff; color:#7330d7; width:54px; height:54px; border:1px solid #eadcff; border-radius:17px; box-shadow:0 7px 14px rgba(91,42,147,.045); }
 .offeringNumber { color:#b7a4d3; font-size:13px; font-weight:950; }
@@ -88,12 +89,12 @@
 .offeringBody p { font-size:12px; line-height:2; color:#707993; font-weight:650; margin:0; max-width:470px; }
 .offeringBottom { display:flex; justify-content:space-between; gap:10px; align-items:center; border-top:1px solid #e9e0f5; padding-top:12px; }
 .offeringBottom > span { color:#857892; font-size:11px; line-height:1.75; font-weight:800; }
-.offeringBottom a { display:grid; flex-shrink:0; place-items:center; width:38px; height:38px; border-radius:50%; border:1px solid #e4d5fc; background:#fff; color:#7126d3; transition:background-color .2s ease,border-color .2s ease; }
-.offeringBottom a:hover { background:#eee4ff; border-color:#cdb4f7; }
+.offeringBottom .offeringArrow { display:grid; flex-shrink:0; place-items:center; width:38px; height:38px; border-radius:50%; border:1px solid #e4d5fc; background:#fff; color:#7126d3; transition:background-color .2s ease,border-color .2s ease; }
+.offeringCard:hover .offeringArrow, .offeringCard:focus-visible .offeringArrow { background:#eee4ff; border-color:#cdb4f7; }
 .statementSection { display:grid; grid-template-columns:1fr 1fr; gap:clamp(24px,5vw,75px); margin-top:clamp(66px,8vw,110px); padding:clamp(28px,5vw,67px); border-radius:30px; border:1px solid #e9ddf9; background:linear-gradient(113deg,#f8f4ff,#fff 70%); }
 .statementContent h2 { font-size:clamp(28px,3.1vw,46px); line-height:1.55; font-weight:950; margin:8px 0 12px; letter-spacing:-.025em; max-width:590px; }
 .statementContent p { max-width:560px; color:#737a93; font-size:13px; line-height:2.12; font-weight:650; }
-.statementContent a { display:inline-flex; align-items:center; gap:10px; font-size:13px; color:#7130d5; font-weight:900; margin-top:12px; text-decoration:none; }
+.statementContent button { border:0; background:transparent; padding:0; font-family:inherit; cursor:pointer; display:inline-flex; align-items:center; gap:10px; font-size:13px; color:#7130d5; font-weight:900; margin-top:12px; text-decoration:none; }
 .principleList { display:grid; gap:10px; }
 .principle { position:relative; display:flex; align-items:center; gap:15px; background:rgba(255,255,255,.9); border:1px solid #ede4fa; border-radius:17px; padding:16px 17px; }
 .principleIcon { flex-shrink:0; width:48px; height:48px; display:grid; place-items:center; background:#eee7ff; color:#7132cf; border-radius:15px; }
@@ -128,8 +129,34 @@
 .finalCta > div:nth-child(2) > span { color:#ffdf91; font-size:12px; font-weight:900; }
 .finalCta h2 { font-size:clamp(22px,2.25vw,33px); font-weight:950; margin:4px 0; line-height:1.55; }
 .finalCta p { color:#f5eaff; font-size:13px; font-weight:650; line-height:1.9; margin:0; }
-.finalCta > a { color:#6728c9; background:#fff; flex-shrink:0; position:relative; z-index:1; }
-.finalCta > a:hover { background:#fbf8ff; transform:translateY(-3px); }
+.finalCta > button { font-family:inherit; border:0; cursor:pointer; color:#6728c9; background:#fff; flex-shrink:0; position:relative; z-index:1; }
+.finalCta > button:hover { background:#fbf8ff; transform:translateY(-3px); }
+.requestDialog { position:fixed; inset:0; margin:auto; width:min(94vw,560px); max-height:min(90dvh,800px); overflow-y:auto; padding:0; border:1px solid #e6d9fa; border-radius:24px; background:#fff; color:#18132e; box-shadow:0 28px 85px rgba(28,15,51,.25); }
+.requestDialog::backdrop { background:rgba(28,19,49,.57); }
+.dialogPanel { position:relative; padding:30px; }
+.dialogClose { position:absolute; top:18px; left:18px; width:38px; height:38px; display:grid; place-items:center; cursor:pointer; background:#f4effd; color:#6330bd; border:1px solid #e2d7fa; border-radius:12px; }
+.dialogTitle { margin:0 45px 6px 0; font-size:24px; font-weight:950; }
+.dialogSubtitle { margin:0 0 23px; color:#707993; font-size:13px; line-height:1.9; }
+.requestForm { display:grid; gap:9px; }
+.requestForm label { font-weight:850; font-size:13px; margin-top:7px; }
+.requestForm label span { font-weight:600; color:#7b849c; }
+.requestForm input,.requestForm select,.requestForm textarea { box-sizing:border-box; width:100%; min-height:45px; border:1px solid #ded7ec; border-radius:12px; background:#fff; padding:11px 13px; font:inherit; font-size:13px; color:#261c41; }
+.requestForm textarea { resize:vertical; min-height:104px; line-height:1.9; }
+.requestForm input:focus-visible,.requestForm select:focus-visible,.requestForm textarea:focus-visible { outline:3px solid #cdb6f3; border-color:#874de3; }
+.serviceType { padding:12px 14px; border:1px solid #e8ddf9; background:#f7f1ff; border-radius:12px; display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.serviceType span { color:#70647f; font-weight:750; font-size:12px; }
+.serviceType strong { color:#6320bb; font-weight:900; font-size:14px; }
+.formError { margin:4px 0; color:#b42338; font-size:12px; font-weight:750; }
+.dialogSubmit { margin-top:12px; min-height:49px; width:100%; display:flex; align-items:center; justify-content:center; gap:9px; border:0; border-radius:12px; color:#fff; background:linear-gradient(110deg,#813ce0,#6426c1); font:inherit; font-size:14px; font-weight:900; cursor:pointer; }
+.dialogSubmit:disabled { opacity:.65; cursor:wait; }
+.dialogSuccess { padding:18px 0 4px; text-align:center; }
+.dialogSuccess > svg { color:#6c2bd0; }
+.dialogSuccess h2 { margin:12px 0; font-size:23px; }
+.dialogSuccess p { color:#707993; font-size:13px; line-height:2; }
+.dialogTracking { display:block; font-size:17px; padding:14px; border-radius:11px; background:#f7f1ff; overflow-wrap:anywhere; }
+.spinner { animation:requestSpin 1s linear infinite; }
+@keyframes requestSpin { to { transform:rotate(360deg); } }
+@media (max-width:570px) { .dialogPanel { padding:23px 17px; } .dialogTitle { font-size:20px; } .requestDialog { border-radius:18px; } }
 @keyframes float { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-9px); } }
 @keyframes show { from { opacity:0; transform:translateY(7px); } to { opacity:1; transform:translateY(0); } }
 @keyframes shine { from { left:-75%; } to { left:150%; } }
