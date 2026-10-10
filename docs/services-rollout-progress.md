@@ -170,3 +170,6 @@ Only after service pages are validated, inspect actual existing API/database and
 ## 2026-10-10 — Public-to-dashboard service intake integration (migration pending)
 - Authenticated visitors on /services and nine detail pages submit into user-owned ServiceRequest and can optionally link one of their authorized products; anonymous users retain the existing /api/contact workflow and CT tracking. Submission errors from the new endpoint are surfaced rather than silently falling back to unowned contact messages.
 - Success links open /me/services for owned requests. This code requires additive schema migration before authenticated submissions are usable.
+
+## 2026-10-10 — Preview quality guard follow-up
+- Updated initial user/admin dashboard fetching to scheduleEffectTask, consistent with existing Rawag effect scheduling. A previous intermediate Preview build failed phase-5 quality guard for synchronous state-producing calls in effects; this commit addresses both flagged lines.

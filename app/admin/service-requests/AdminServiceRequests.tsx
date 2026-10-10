@@ -2,6 +2,7 @@
 import {useEffect,useState,type FormEvent} from "react";
 import Link from "next/link";
 import {RefreshCw,Send} from "lucide-react";
+import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 type Row={id:string;serviceId:string;description:string;contactName:string;contactWay:string;status:string;product:{title:string;slug:string}|null;history:Array<{id:string;status:string;createdAt:string}>;messages:Array<{id:string;senderRole:string;body:string}>};
 const statusMap:Record<string,string>={submitted:"ثبت شد",reviewing:"در حال بررسی",needs_info:"نیازمند توضیح",proposed:"پیشنهاد ارسال شد",approved:"تأیید شد",in_progress:"در حال اجرا",delivered:"تحویل شد",closed:"بسته شد",cancelled:"لغو شد"};
 export default function AdminServiceRequests(){
@@ -11,7 +12,7 @@ export default function AdminServiceRequests(){
   try{const response=await fetch("/api/admin/service-requests",{credentials:"include",cache:"no-store"});const data=await response.json() as {requests?:Row[];message?:string};if(!response.ok)throw Error(data.message||"خطای دریافت سفارش‌ها.");setRows(data.requests||[]);}
   catch(e){setError(e instanceof Error?e.message:"خطای دریافت سفارش‌ها.");}finally{setLoading(false);}
  }
- useEffect(()=>{void load()},[]);
+ useEffect(()=>scheduleEffectTask(()=>{void load()}),[]);
  async function save(e:FormEvent){
   e.preventDefault();if(loading||!selected||(!status&&!reply.trim()))return;
   setLoading(true);setError("");setNotice("");

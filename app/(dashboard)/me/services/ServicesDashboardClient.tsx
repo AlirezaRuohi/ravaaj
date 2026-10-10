@@ -6,6 +6,7 @@ import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import { ArrowLeft, ArrowRight, BriefcaseBusiness, CheckCircle2, Clock3, ExternalLink, MessageCircle, Plus, Send, Sparkles } from "lucide-react";
 import { serviceDetails } from "@/app/services/[service]/service-data";
+import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 
 type Product = { id:string; title:string; slug:string; coverImage:string|null };
 type ServiceRow = {
@@ -74,7 +75,7 @@ export default function ServicesDashboardClient(){
     }catch(e){setError(e instanceof Error?e.message:"دریافت درخواست‌ها ممکن نشد.");}
     finally{setLoading(false)}
   }
-  useEffect(()=>{void refresh()},[workspaceId,productSlug]);
+  useEffect(()=>scheduleEffectTask(()=>{void refresh()}),[workspaceId,productSlug]);
   async function show(id:string){
     setBusy(true);setError("");
     try{const data=await getJson("/api/me/service-requests/"+encodeURIComponent(id)+q);setSelected(data.request as ServiceDetail);}
