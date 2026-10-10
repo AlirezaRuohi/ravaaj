@@ -231,6 +231,7 @@ model User {
   paymentGatewayAccess PaymentGatewayAccess[]
   launchReminders      LaunchReminder[]
   contactMessages      ContactMessage[]
+  serviceRequests       ServiceRequest[]
   mediaUploadSessions  MediaUploadSession[]
   mediaQuotaLedgers    MediaQuotaLedger[]
   mediaProcessingJobs  MediaProcessingJob[]
@@ -350,6 +351,7 @@ model Workspace {
   organization    OrganizationProfile?
   creatorProfile  Creator?
   products        Product[]
+  serviceRequests ServiceRequest[]
   needs           Need[]
   campaigns       Campaign[]
   billingProfile  BillingProfile?
@@ -1000,6 +1002,57 @@ model LaunchReminder {
   @@map("launch_reminders")
 }
 
+model ServiceRequest {
+  id             String   @id @default(cuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  workspaceId    String
+  workspace      Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  productId      String?
+  product        Product?  @relation(fields: [productId], references: [id], onDelete: SetNull)
+  serviceId      String
+  subcategory    String?
+  description    String
+  contactName    String
+  contactWay     String
+  status         String   @default("submitted")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  messages       ServiceRequestMessage[]
+  history        ServiceRequestHistory[]
+
+  @@index([userId, workspaceId, createdAt])
+  @@index([workspaceId, createdAt])
+  @@index([productId, createdAt])
+  @@index([status, createdAt])
+  @@map("service_requests")
+}
+
+model ServiceRequestMessage {
+  id          String   @id @default(cuid())
+  requestId   String
+  request     ServiceRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  senderRole  String
+  senderId    String
+  body        String
+  createdAt   DateTime @default(now())
+
+  @@index([requestId, createdAt])
+  @@map("service_request_messages")
+}
+
+model ServiceRequestHistory {
+  id          String   @id @default(cuid())
+  requestId   String
+  request     ServiceRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  status      String
+  actorRole   String
+  createdAt   DateTime @default(now())
+
+  @@index([requestId, createdAt])
+  @@map("service_request_history")
+}
+
 model ContactMessage {
   id        String   @id
   userId    String?
@@ -1104,6 +1157,7 @@ model Product {
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
+  serviceRequests ServiceRequest[]
   discussions     Discussion[]
   reactions       Reaction[]
   campaigns       Campaign[]
