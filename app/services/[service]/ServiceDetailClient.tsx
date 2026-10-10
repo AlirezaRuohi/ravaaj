@@ -154,7 +154,7 @@ export default function ServiceDetailClient({ service }: { service: ServiceDetai
                     <span className={styles.cardIndex}>{String(index + 1).padStart(2, "0")}</span>
                   </span>
                   <span className={styles.cardCopy}><strong>{offer.title}</strong><span>{offer.text}</span></span>
-                  <span className={styles.cardFoot}><span>{offer.detail}</span><ArrowUpLeft size={20} aria-hidden="true" /></span>
+                  <span className={styles.cardFoot}><span>{offer.detail}</span><span className={styles.cardArrow} aria-hidden="true"><ArrowUpLeft size={20} /></span></span>
                 </button>
               );
             })}

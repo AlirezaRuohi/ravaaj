@@ -52,11 +52,13 @@
 .cardCopy>span{font-size:12px;font-weight:600;color:var(--muted);line-height:1.9}
 .cardFoot{margin-top:auto;padding-top:21px}
 .cardFoot span{font-size:11px;font-weight:800;color:var(--accent)}
-.cardFoot svg{color:var(--accent);transition:transform .3s cubic-bezier(.2,.8,.2,1)}
+.cardArrow{display:grid;place-items:center;flex-shrink:0;width:42px;height:42px;border-radius:50%;background-color:transparent;box-shadow:0 8px 20px rgba(56,25,91,0);transition:background-color .28s ease,box-shadow .28s ease,transform .32s cubic-bezier(.2,.8,.2,1)}
+.cardArrow svg{color:var(--accent);transition:transform .32s cubic-bezier(.2,.8,.2,1)}
 .offerCard:is(:hover,:focus-visible) .iconBubble{transform:translateY(-4px) rotate(-7deg) scale(1.08);background:#fff}
 .offerCard:is(:hover,:focus-visible) .cardIndex{transform:translateY(-3px);color:var(--accent)}
 .offerCard:is(:hover,:focus-visible) .cardCopy strong{color:var(--accent)}
-.offerCard:is(:hover,:focus-visible) .cardFoot svg{transform:translate(-5px,-5px)}
+.offerCard:is(:hover,:focus-visible) .cardArrow{background-color:#fff;box-shadow:0 9px 22px rgba(56,25,91,.13);transform:translateY(-2px) scale(1.06)}
+.offerCard:is(:hover,:focus-visible) .cardArrow svg{transform:rotate(45deg) scale(1.04)}
 @media(hover:hover) and (pointer:fine){.offerCard:hover{transform:translateY(-7px) scale(1.008)}.primaryButton:hover,.secondaryButton:hover,.perspective>button:hover,.finalCta button:hover{transform:translateY(-3px)}.primaryButton:hover svg,.secondaryButton:hover svg,.perspective>button:hover svg,.finalCta button:hover svg{transform:translateX(-4px)}}
 .primaryButton svg,.secondaryButton svg,.perspective>button svg,.finalCta button svg{transition:transform .28s cubic-bezier(.2,.8,.2,1)}
 .perspective>button,.finalCta button{transition:transform .28s cubic-bezier(.2,.8,.2,1),box-shadow .28s ease}

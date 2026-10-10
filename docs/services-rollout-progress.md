@@ -115,3 +115,8 @@ Only after service pages are validated, inspect actual existing API/database and
 - Service landing cards retain their existing hover lift/image rotation and gain a subtle highlight overlay plus focus-visible counterpart. Primary/secondary service CTAs receive restrained lift and arrow motion.
 - No continuous animation, new JS, dependency or image; hover motion uses transform and opacity, with reduced-motion override and no global scroll changes.
 - Need READY Preview build, visual pointer/keyboard verification, mobile and bottom-to-hero scroll profiling before evidence-based scoring.
+
+## 2026-10-10 — Filled white hover arrow on the eight offering cards (pending Preview QA)
+- Wrapped the shared detail-page ArrowUpLeft glyph in a fixed 42px circular holder for each of the eight offers across all nine services.
+- On pointer hover or keyboard focus, the holder transitions to a fully white circular background with a soft shadow, and the glyph rotates 45 degrees to point straight upward. Kept the original directional cue outside interaction, reserved layout space to avoid shifts, and preserved reduced-motion behavior.
+- No changes to service links, request logic, APIs, database or Production. Check Preview READY, mobile/keyboard visuals, and browser hover before final QA score.
