@@ -9,6 +9,7 @@ import {
   Check,
   CheckCircle2,
   ChevronLeft,
+  ChevronDown,
   Code2,
   Compass,
   Globe2,
@@ -343,9 +344,13 @@ export default function DevelopmentDetailClient() {
             <h2 id="faq-heading">سؤال‌های <em>پرتکرار</em></h2>
           </div>
           <div className={styles.faqGrid}>
-            {faqs.map((item) => (
+            {faqs.map((item, index) => (
               <details className={styles.faqItem} key={item.question}>
-                <summary><span>{item.question}</span><span className={styles.faqToggle} aria-hidden="true">+</span></summary>
+                <summary>
+                  <span className={styles.faqNumber} aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
+                  <span className={styles.faqQuestion} title={item.question}>{item.question}</span>
+                  <span className={styles.faqToggle} aria-hidden="true"><ChevronDown size={19} strokeWidth={2.2} /></span>
+                </summary>
                 <p>{item.answer}</p>
               </details>
             ))}

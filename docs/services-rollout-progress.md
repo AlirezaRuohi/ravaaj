@@ -67,3 +67,9 @@ Only after service pages are validated, inspect actual existing API/database and
 - The DB store is a Supabase free-plan integration and its Vercel database connector is read-only. An independent Preview database/branch plus dedicated `DATABASE_URL` and `DIRECT_URL` must be provisioned via authorized Supabase access, then schema deployed and a synthetic create/read/delete smoke check performed.
 - Contact POST now fails closed with JSON HTTP 503 when `DATABASE_URL` is unavailable, and handles DB write failure gracefully. It cannot honestly report success before persistence. Actual Preview form persistence remains **unverified**.
 - Suggested connecting Supabase management to provide capability to create/isolate Preview database and inspect schema. No credentials were copied, no Production changes, and no test records were written.
+
+## 2026-10-10 — Development FAQ single-row accordion
+- Changed `/services/development` FAQ from a two-column tile grid to a centered single-column list, one compact question per full-width row with an index and a directional chevron.
+- Native `<details>` keeps semantic keyboard and screen-reader operation; question text stays on one visible line with ellipsis on narrow screens and full wording in the DOM/title. Answers are revealed on expansion only.
+- Subtle lavender hover/expanded states; restrained transitions and reduced-motion support retained. No other service layout, requests, database or Production paths changed.
+- Await Preview build verification and real browser/mobile visual verification before scoring.
