@@ -194,10 +194,10 @@ export default function NotFound() {
         </section>
 
         <section className="mx-auto mt-12 w-full max-w-[1432px] pb-8 sm:mt-14">
-          <div dir="rtl" className="mb-7 text-center">
-            <div className="mb-2 flex items-center justify-center gap-3">
+          <div dir="rtl" className="mb-7 min-w-0 text-center">
+            <div className="mb-2 flex min-w-0 items-center justify-center gap-3">
               <RouteIcon />
-              <h2 className="text-[22px] font-black tracking-[-0.04em] text-[#171421] sm:text-[28px]">
+              <h2 className="min-w-0 break-words text-[20px] font-black leading-8 tracking-[-0.04em] text-[#171421] sm:text-[28px]">
                 مسیرهای پیشنهادی برای شما
               </h2>
             </div>
@@ -217,18 +217,18 @@ export default function NotFound() {
 
           <div className="mt-8 rounded-[22px] border border-[#efe7ff] bg-white/80 px-5 py-6 shadow-[0_26px_80px_rgba(93,52,180,0.08)] backdrop-blur-xl sm:px-8">
             <div
-              dir="ltr"
-              className="grid items-center gap-5 lg:grid-cols-[1fr_1.45fr_90px]"
+              dir="rtl"
+              className="grid grid-cols-[64px_minmax(0,1fr)] items-center gap-x-4 gap-y-5 lg:grid-cols-[1fr_1.45fr_90px] lg:gap-5 lg:[direction:ltr]"
             >
               <Link
                 href="/contact"
-                className="group order-3 inline-flex h-[58px] cursor-pointer items-center justify-center gap-3 justify-self-center rounded-[15px] border-2 border-[#6426f3] bg-white px-8 text-base font-black text-[#6426f3] transition-all duration-300 hover:-translate-y-1 hover:bg-[#f5efff] hover:shadow-[0_22px_48px_rgba(100,38,243,0.14)] active:translate-y-0 lg:order-1 lg:justify-self-start"
+                className="group col-span-2 row-start-2 inline-flex h-[58px] w-full cursor-pointer items-center justify-center gap-3 rounded-[15px] border-2 border-[#6426f3] bg-white px-8 text-base font-black text-[#6426f3] transition-all duration-300 hover:-translate-y-1 hover:bg-[#f5efff] hover:shadow-[0_22px_48px_rgba(100,38,243,0.14)] active:translate-y-0 lg:col-span-1 lg:col-start-1 lg:row-start-1 lg:w-auto lg:justify-self-start"
               >
                 <span>تماس با پشتیبانی</span>
                 <HeadsetIcon />
               </Link>
 
-              <div dir="rtl" className="order-2 text-center lg:text-right">
+              <div dir="rtl" className="col-start-2 row-start-1 min-w-0 text-right lg:col-start-2 lg:row-start-1">
                 <h3 className="text-2xl font-black tracking-[-0.03em] text-[#171421]">
                   هنوز به دنبال چیزی هستی؟
                 </h3>
@@ -237,7 +237,7 @@ export default function NotFound() {
                 </p>
               </div>
 
-              <div className="order-1 mx-auto flex h-[72px] w-[72px] items-center justify-center rounded-[22px] border border-[#ece2ff] bg-[#f3edff] text-[#6426f3] shadow-[0_14px_28px_rgba(100,38,243,0.08)] lg:order-3 lg:mx-0 lg:justify-self-end">
+              <div className="col-start-1 row-start-1 flex h-[64px] w-[64px] shrink-0 items-center justify-center rounded-[22px] border border-[#ece2ff] bg-[#f3edff] text-[#6426f3] shadow-[0_14px_28px_rgba(100,38,243,0.08)] lg:col-start-3 lg:row-start-1 lg:h-[72px] lg:w-[72px] lg:justify-self-end">
                 <HeadsetIcon large />
               </div>
             </div>
@@ -291,7 +291,7 @@ function SuggestedCard({
     <Link
       dir="rtl"
       href={item.href}
-      className={`group relative flex h-[390px] w-full min-w-0 cursor-pointer flex-col overflow-hidden rounded-[24px] border border-[#eee7fb] bg-white/90 px-5 pb-6 pt-[18px] text-center shadow-[0_18px_55px_rgba(35,21,85,0.075)] backdrop-blur-xl transition-all duration-500 hover:-translate-y-1.5 sm:h-[420px] ${colors.shadow} ${colors.border}`}
+      className={`group relative flex min-h-[390px] w-full min-w-0 cursor-pointer flex-col overflow-hidden rounded-[24px] border border-[#eee7fb] bg-white/90 px-5 pb-6 pt-[18px] text-center shadow-[0_18px_55px_rgba(35,21,85,0.075)] backdrop-blur-xl transition-all duration-500 hover:-translate-y-1.5 sm:min-h-[420px] ${colors.shadow} ${colors.border}`}
     >
       <div className={`pointer-events-none absolute -right-10 -top-10 h-28 w-28 rounded-full blur-2xl transition duration-500 ${colors.glow}`} />
       <div className={`pointer-events-none absolute inset-x-10 bottom-0 h-1 rounded-full bg-gradient-to-l from-transparent via-transparent to-transparent transition duration-500 ${colors.underline}`} />
@@ -317,7 +317,7 @@ function SuggestedCard({
 
       <div className={`mt-auto inline-flex h-[54px] items-center justify-center gap-2 rounded-[14px] border-2 px-4 text-[14px] font-black transition-all duration-300 ${colors.button}`}>
         <span>{item.action}</span>
-        <span className={`transition duration-300 group-hover:-translate-x-1 ${colors.link}`}>
+        <span className={`shrink-0 transition duration-300 group-hover:-translate-x-1 ${colors.link}`}>
           <ChevronLeftIcon />
         </span>
       </div>
