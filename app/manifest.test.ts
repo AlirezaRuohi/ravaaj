@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import manifest from "./manifest";
 
-test("PWA manifest separates install-prompt and launcher artwork", () => {
+test("PWA manifest uses a raster Rawag brand icon for desktop and maskable contexts", () => {
   const value = manifest();
   const icons = value.icons ?? [];
 
@@ -14,15 +14,15 @@ test("PWA manifest separates install-prompt and launcher artwork", () => {
 
   assert.deepEqual(icons, [
     {
-      src: "/icons/ravaj-install.svg",
-      sizes: "any",
-      type: "image/svg+xml",
+      src: "/images/brand/pwa-512.png",
+      sizes: "512x512",
+      type: "image/png",
       purpose: "any",
     },
     {
-      src: "/icons/ravaj-pwa.svg",
-      sizes: "any",
-      type: "image/svg+xml",
+      src: "/images/brand/pwa-512.png",
+      sizes: "512x512",
+      type: "image/png",
       purpose: "maskable",
     },
   ]);

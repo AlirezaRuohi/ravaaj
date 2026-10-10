@@ -2,12 +2,13 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 const source = `
-const VERSION = "rawag-public-v7";
+const VERSION = "rawag-public-v8";
 const STATIC_CACHE = VERSION + "-static";
 const OFFLINE_URL = "/offline";
 const CORE_ASSETS = [
   OFFLINE_URL,
   "/icons/ravaj.svg",
+  "/images/brand/pwa-512.png",
   "/font/Vazir.woff2",
   "/font/Vazir-Bold.woff2"
 ];
@@ -118,8 +119,8 @@ self.addEventListener("push", (event) => {
     const url = safeNotificationPath(payload.url, "/");
     await self.registration.showNotification(title, {
       body,
-      icon: typeof payload.icon === "string" ? safeNotificationPath(payload.icon, "/images/brand/pwa-512.png") : "/images/brand/pwa-512.png",
-      badge: typeof payload.badge === "string" ? safeNotificationPath(payload.badge, "/icons/ravaj-pwa.svg") : "/icons/ravaj-pwa.svg",
+      icon: "/images/brand/pwa-512.png",
+      badge: "/images/brand/pwa-512.png",
       tag: typeof payload.tag === "string" ? payload.tag.slice(0, 180) : undefined,
       dir: "rtl",
       lang: "fa",

@@ -18,8 +18,8 @@ function run(command, args) {
 }
 
 // Branding stays fully static: app/icon.ico is the browser favicon.
-// The install prompt uses /icons/ravaj-install.svg, while the launcher
-// uses the dedicated /icons/ravaj-pwa.svg maskable asset.
+// Installed app and push artwork use the existing raster brand PNG;
+// the original SVG brand variants remain available for legacy consumers.
 // Remove only stale App Router metadata files left by older revisions.
 run(process.execPath, ["scripts/remove-generated-brand-icons.mjs"]);
 

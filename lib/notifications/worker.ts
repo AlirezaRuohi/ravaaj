@@ -355,7 +355,7 @@ async function dispatchDelivery(deliveryId: string): Promise<{ retry: boolean; d
           body,
           url: targetHref,
           icon: "/images/brand/pwa-512.png",
-          badge: "/icons/ravaj-pwa.svg",
+          badge: "/images/brand/pwa-512.png",
           tag: `rawag:${delivery.event.type}:${delivery.event.id}`,
           data: {
             deliveryId: delivery.id,

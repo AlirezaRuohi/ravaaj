@@ -283,7 +283,7 @@ export async function sendPushTest(recipient: PushRecipient, subscriptionId: str
       body: "این پیام آزمایشی یعنی مرورگر و سرور Push با هم ارتباط دارند.",
       url: recipient.type === "ADMIN" ? "/admin/account" : "/me?view=notification-settings",
       icon: "/images/brand/pwa-512.png",
-      badge: "/icons/ravaj-pwa.svg",
+      badge: "/images/brand/pwa-512.png",
       tag: "rawag-push-test",
       data: { kind: "push-test" },
     },
