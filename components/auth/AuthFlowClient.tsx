@@ -360,8 +360,8 @@ export default function AuthFlowClient({ initialStep = "login", initialProfile, 
   }
 
   return (
-    <main lang="fa" dir="rtl" className="min-h-dvh bg-[#f7f7fb] px-4 py-5 text-right sm:px-6 sm:py-8 lg:grid lg:place-items-center lg:py-4">
-      <section className="mx-auto grid w-full max-w-6xl overflow-hidden rounded-[2rem] border border-slate-200 bg-white shadow-[0_24px_90px_rgba(30,24,65,0.12)] lg:min-h-[650px] lg:grid-cols-[0.92fr_1.08fr] lg:[direction:ltr]">
+    <main lang="fa" dir="rtl" className="flex min-h-dvh items-center justify-center bg-[#f7f7fb] px-4 py-5 text-right sm:px-6 sm:py-8 lg:grid lg:place-items-center lg:py-4">
+      <section className="mx-auto grid min-h-0 w-full max-w-6xl grid-rows-[minmax(0,1fr)] overflow-hidden rounded-[2rem] border border-slate-200 bg-white shadow-[0_24px_90px_rgba(30,24,65,0.12)] lg:min-h-[650px] lg:grid-rows-none lg:grid-cols-[0.92fr_1.08fr] lg:[direction:ltr]">
         <div dir="rtl" className="hidden lg:block">
           <LeftHero isSuccess={isSuccess} />
         </div>

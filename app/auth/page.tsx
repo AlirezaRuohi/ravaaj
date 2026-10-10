@@ -102,6 +102,9 @@ const authViewportCss = `
 
   [data-auth-viewport] > main {
     box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     height: 100%;
     min-height: 0;
     overflow: hidden;
