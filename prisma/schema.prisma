@@ -1005,9 +1005,9 @@ model LaunchReminder {
 model ServiceRequest {
   id             String   @id @default(cuid())
   userId         String
-  user           User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   workspaceId    String
-  workspace      Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  workspace      Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   productId      String?
   product        Product?  @relation(fields: [productId], references: [id], onDelete: SetNull)
   serviceId      String

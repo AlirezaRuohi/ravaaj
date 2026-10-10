@@ -28,6 +28,7 @@ const services = [
   {id:"support",name:"پشتیبانی و اجرا",image:"/images/services/service-support.webp"},
   {id:"investment",name:"سرمایه‌گذاری",image:"/images/services/service-investment.webp"},
   {id:"knowledge",name:"دانش‌بنیان و استاندارد",image:"/images/services/service-knowledge.webp"},
+  {id:"other",name:"مشاوره برای انتخاب خدمت",image:"/images/services/services-consultation.webp"},
 ] as const;
 const statusNames:Record<string,string> = {
  submitted:"ثبت‌شده",reviewing:"در حال بررسی",needs_info:"نیازمند توضیح",

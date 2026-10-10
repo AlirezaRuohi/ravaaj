@@ -173,3 +173,8 @@ Only after service pages are validated, inspect actual existing API/database and
 
 ## 2026-10-10 — Preview quality guard follow-up
 - Updated initial user/admin dashboard fetching to scheduleEffectTask, consistent with existing Rawag effect scheduling. A previous intermediate Preview build failed phase-5 quality guard for synchronous state-producing calls in effects; this commit addresses both flagged lines.
+
+## 2026-10-10 — TypeScript import and workspace deep-link fixes
+- Removed a duplicate next/link import caught by Vercel TypeScript. Preserved the originating workspace selector when navigating from product management to /me/services with preselected product.
+- Added a readable consultation category for general requests, and cascade cleanup of owned service data upon deletion of user/workspace (product deletion only unlinks) in both Prisma schema and pending SQL migration.
+- No database migration has been executed. Rebuild required.

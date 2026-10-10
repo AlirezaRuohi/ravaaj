@@ -36,8 +36,8 @@ CREATE INDEX "service_requests_productId_createdAt_idx" ON "service_requests"("p
 CREATE INDEX "service_requests_status_createdAt_idx" ON "service_requests"("status","createdAt");
 CREATE INDEX "service_request_messages_requestId_createdAt_idx" ON "service_request_messages"("requestId","createdAt");
 CREATE INDEX "service_request_history_requestId_createdAt_idx" ON "service_request_history"("requestId","createdAt");
-ALTER TABLE "service_requests" ADD CONSTRAINT "service_requests_userId_fkey" FOREIGN KEY ("userId") REFERENCES "users"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
-ALTER TABLE "service_requests" ADD CONSTRAINT "service_requests_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "workspaces"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "service_requests" ADD CONSTRAINT "service_requests_userId_fkey" FOREIGN KEY ("userId") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "service_requests" ADD CONSTRAINT "service_requests_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "workspaces"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 ALTER TABLE "service_requests" ADD CONSTRAINT "service_requests_productId_fkey" FOREIGN KEY ("productId") REFERENCES "products"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 ALTER TABLE "service_request_messages" ADD CONSTRAINT "service_request_messages_requestId_fkey" FOREIGN KEY ("requestId") REFERENCES "service_requests"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 ALTER TABLE "service_request_history" ADD CONSTRAINT "service_request_history_requestId_fkey" FOREIGN KEY ("requestId") REFERENCES "service_requests"("id") ON DELETE CASCADE ON UPDATE CASCADE;

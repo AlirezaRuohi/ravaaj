@@ -2228,6 +2228,7 @@ function ProductManageDetail({
   onMediaSaved?: (changes: Partial<ProductDashboardItem>) => void;
 }) {
   const { user } = useCurrentUser();
+  const workspaceParam = useSearchParams().get("workspace")?.trim() || "";
   const [discussions, setDiscussions] = useState<ProductManageDiscussion[]>([]);
   const [loadingDisc, setLoadingDisc] = useState(true);
   const [cover, setCover] = useState(item.cover);
@@ -3141,7 +3142,7 @@ function ProductManageDetail({
                 <Clock className="h-4 w-4" /> در انتظار تأیید
               </span>
             )}
-            <Link href={`/me/services?product=${encodeURIComponent(item.slug)}`} className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-violet-200 bg-violet-700 px-4 text-xs font-black text-white transition hover:bg-violet-800">
+            <Link href={`/me/services?product=${encodeURIComponent(item.slug)}${workspaceParam ? `&workspace=${encodeURIComponent(workspaceParam)}` : ""}`} className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-violet-200 bg-violet-700 px-4 text-xs font-black text-white transition hover:bg-violet-800">
               <BriefcaseBusiness className="h-4 w-4" /> خدمات برای این محصول
             </Link>
             <button type="button" onClick={onDelete} className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-rose-100 bg-white px-4 text-xs font-black text-rose-500 transition hover:bg-rose-50">
