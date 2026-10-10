@@ -95,3 +95,11 @@ Only after service pages are validated, inspect actual existing API/database and
 - Centered dialogs in the top layer with explicit viewport bounds and internal scrolling; reduced typography and padding; contact/name share a row on desktop and stack on mobile.
 - Capped description height to 100px, disabled manual resize and enabled internal scrolling. Existing `/api/contact` logic and Preview-only deployment scope unchanged.
 - Await Vercel build, real browser interaction validation and evidence-based QA score. No changes to Production database.
+
+## 2026-10-10 — Unified service pages, contextual icons, varied 12-column offerings
+- User requested removal of generic AI/sparkle motifs, reusing the same detail design for development, and different 8-card compositions across all services.
+- `/services/development` now renders the shared `ServiceDetailClient` with eight original development offerings and the same compact request picker, centered dialog, FAQ and design system as the other eight pages. Preserved dedicated development metadata and semantic Service JSON-LD with current subservice catalog.
+- Shared service design has no `Sparkles` glyphs: category-specific functional hero and card icons replace generic decorative sparkle motifs. New icons are selected per service specialty.
+- Each of the 9 service pages has a different explicit 8-element 12-column grid layout; each validates 2 cards (12 columns), then 3 cards (12), then 3 cards (12), using widths 3–8 columns. Tablet reflows to two equal cards per row and mobile to one per row.
+- Existing `/services/[service]` static params intentionally cover the other eight routes; development stays the explicit static page to avoid route collision. Sitemap includes development once.
+- No modifications to main/master, Production, DB or API. Await build READY and actual browser visual/scroll/form smoke testing before asserting full UX validation or a score.

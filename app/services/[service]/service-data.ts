@@ -5,7 +5,7 @@ export type ServiceDetail = {
   id: string; title: string; lead: string; intro: string; eyebrow: string;
   image: string; accent: string; soft: string; edge: string; halo: string;
   headline: string; highlight: string; note: string;
-  offers: ServiceOffer[]; steps: ServiceStep[]; faqs: ServiceFaq[];
+  offers: ServiceOffer[]; steps: ServiceStep[]; faqs: ServiceFaq[]; layout: number[];
 };
 export const detailIds = ["design","marketing","legal","finance","consulting","support","investment","knowledge"] as const;
 export const serviceDetails: Record<string, ServiceDetail> = {
@@ -34,19 +34,19 @@ export const serviceDetails: Record<string, ServiceDetail> = {
         "title": "طراحی لوگو",
         "text": "نشانه‌ای متناسب با شخصیت و زمینه فعالیت",
         "detail": "نشانه و کاربردهای اصلی",
-        "icon": "sparkles"
+        "icon": "pen"
       },
       {
         "title": "طراحی رابط کاربری",
         "text": "صفحه‌ها و کامپوننت‌های قابل پیاده‌سازی",
         "detail": "UI برای وب و اپ",
-        "icon": "layers"
+        "icon": "layout"
       },
       {
         "title": "طراحی تجربه کاربری",
         "text": "مسیر کاربر، وایرفریم و رفع گره‌های تجربه",
         "detail": "UX و وایرفریم",
-        "icon": "mouse-pointer"
+        "icon": "mouse"
       },
       {
         "title": "طراحی بسته‌بندی",
@@ -64,7 +64,7 @@ export const serviceDetails: Record<string, ServiceDetail> = {
         "title": "طراحی صفحه فرود",
         "text": "چیدمان پیام و اقدام اصلی برای یک کمپین",
         "detail": "Landing Page",
-        "icon": "layout"
+        "icon": "panel"
       },
       {
         "title": "بازطراحی برند",
@@ -108,6 +108,16 @@ export const serviceDetails: Record<string, ServiceDetail> = {
         "question": "اگر برند فعلی‌ام را بخواهم حفظ کنم چه؟",
         "answer": "می‌توان تغییر را به بخش‌هایی محدود کرد که نیاز به بهبود دارند."
       }
+    ],
+    "layout": [
+      8,
+      4,
+      4,
+      4,
+      4,
+      3,
+      5,
+      4
     ]
   },
   "marketing": {
@@ -129,49 +139,49 @@ export const serviceDetails: Record<string, ServiceDetail> = {
         "title": "سئو فنی",
         "text": "بهبود ساختار، ایندکس‌پذیری و مشکلات فنی سایت",
         "detail": "Technical SEO",
-        "icon": "palette"
+        "icon": "search"
       },
       {
         "title": "استراتژی محتوا",
         "text": "موضوع‌ها و ساختار محتوا بر اساس پرسش مخاطب",
         "detail": "تقویم و مسیر محتوا",
-        "icon": "sparkles"
+        "icon": "file"
       },
       {
         "title": "تبلیغات دیجیتال",
         "text": "طراحی و پایش کمپین با هدف و بودجه مشخص",
         "detail": "کمپین هدفمند",
-        "icon": "layers"
+        "icon": "megaphone"
       },
       {
         "title": "تبلیغات کلیکی",
         "text": "انتخاب کلمات و صفحات فرود با سنجش نتیجه",
         "detail": "PPC و جست‌وجو",
-        "icon": "mouse-pointer"
+        "icon": "mouse"
       },
       {
         "title": "مدیریت شبکه‌های اجتماعی",
         "text": "برنامه انتشار و تحلیل تعامل مخاطب",
         "detail": "محتوا و شبکه اجتماعی",
-        "icon": "package"
+        "icon": "share"
       },
       {
         "title": "بازاریابی ایمیلی",
         "text": "طراحی پیام‌های مرتبط با مراحل ارتباط مشتری",
         "detail": "Email Marketing",
-        "icon": "book"
+        "icon": "mail"
       },
       {
         "title": "تحلیل قیف تبدیل",
         "text": "شناسایی نقطه خروج کاربران و مسیرهای بهبود",
         "detail": "Conversion Funnel",
-        "icon": "layout"
+        "icon": "chart"
       },
       {
         "title": "برنامه رشد",
         "text": "اولویت‌بندی آزمایش‌های جذب و نگهداشت مشتری",
         "detail": "Growth Strategy",
-        "icon": "refresh"
+        "icon": "trending"
       }
     ],
     "steps": [
@@ -209,6 +219,16 @@ export const serviceDetails: Record<string, ServiceDetail> = {
         "question": "گزارش عملکرد ارائه می‌شود؟",
         "answer": "شاخص‌ها و قالب گزارش در محدوده همکاری مشخص می‌شوند."
       }
+    ],
+    "layout": [
+      5,
+      7,
+      5,
+      3,
+      4,
+      3,
+      4,
+      5
     ]
   },
   "legal": {
@@ -230,49 +250,49 @@ export const serviceDetails: Record<string, ServiceDetail> = {
         "title": "ثبت شرکت",
         "text": "بررسی نوع شرکت، مدارک و مراحل تأسیس",
         "detail": "ثبت شخصیت حقوقی",
-        "icon": "palette"
+        "icon": "building"
       },
       {
         "title": "ثبت برند",
         "text": "بررسی اولیه نام و طبقات موردنیاز پیش از اقدام",
         "detail": "علامت تجاری",
-        "icon": "sparkles"
+        "icon": "badge"
       },
       {
         "title": "تنظیم و بررسی قرارداد",
         "text": "شفاف‌سازی تعهدات، دامنه خدمات و شرایط فسخ",
         "detail": "قرارداد تجاری",
-        "icon": "layers"
+        "icon": "file"
       },
       {
         "title": "پیگیری مجوز کسب‌وکار",
         "text": "شناسایی مجوزهای مرتبط با نوع فعالیت",
         "detail": "نقشه مجوزها",
-        "icon": "mouse-pointer"
+        "icon": "clipboard"
       },
       {
         "title": "تغییرات شرکت",
         "text": "بررسی فرایند صورت‌جلسه و ثبت تغییرات",
         "detail": "امور ثبتی",
-        "icon": "package"
+        "icon": "files"
       },
       {
         "title": "حقوق مالکیت فکری",
         "text": "بررسی حفاظت از آثار، نام و دارایی‌های فکری",
         "detail": "مالکیت فکری",
-        "icon": "book"
+        "icon": "shield"
       },
       {
         "title": "بررسی حقوقی محصول",
         "text": "مرور الزامات قراردادی و حقوقی متناسب با فعالیت",
         "detail": "ریسک حقوقی",
-        "icon": "layout"
+        "icon": "scale"
       },
       {
         "title": "مستندسازی توافق‌ها",
         "text": "مرتب‌سازی اسناد و مفاد توافق پیش از اجرا",
         "detail": "اسناد همکاری",
-        "icon": "refresh"
+        "icon": "book"
       }
     ],
     "steps": [
@@ -310,6 +330,16 @@ export const serviceDetails: Record<string, ServiceDetail> = {
         "question": "نتیجه صدور مجوز یا ثبت تضمین می‌شود؟",
         "answer": "خیر. تصمیم نهایی با مرجع ذی‌صلاح است و باید شرایط پرونده بررسی شود."
       }
+    ],
+    "layout": [
+      6,
+      6,
+      3,
+      5,
+      4,
+      5,
+      4,
+      3
     ]
   },
   "finance": {
@@ -331,49 +361,49 @@ export const serviceDetails: Record<string, ServiceDetail> = {
         "title": "حسابداری کسب‌وکار",
         "text": "ثبت و دسته‌بندی رویدادهای مالی",
         "detail": "اسناد و دفاتر",
-        "icon": "palette"
+        "icon": "calculator"
       },
       {
         "title": "گزارش‌های مالی مدیریتی",
         "text": "تهیه گزارش‌های قابل استفاده برای تصمیم‌گیری",
         "detail": "گزارش سود و هزینه",
-        "icon": "sparkles"
+        "icon": "chart"
       },
       {
         "title": "امور مالیاتی",
         "text": "بررسی تکالیف و مدارک مربوط به پرونده مالیاتی",
         "detail": "اظهارنامه و پیگیری",
-        "icon": "layers"
+        "icon": "receipt"
       },
       {
         "title": "بیمه و تأمین اجتماعی",
         "text": "بررسی تعهدات بیمه‌ای و مدارک پرسنلی",
         "detail": "بیمه کارکنان",
-        "icon": "mouse-pointer"
+        "icon": "shield"
       },
       {
         "title": "حقوق و دستمزد",
         "text": "محاسبات و فرایند پرداخت بر پایه اطلاعات واقعی",
         "detail": "لیست حقوق",
-        "icon": "package"
+        "icon": "wallet"
       },
       {
         "title": "بودجه و جریان نقدی",
         "text": "بررسی ورودی و خروجی پول و برنامه هزینه‌ها",
         "detail": "Cash Flow",
-        "icon": "book"
+        "icon": "landmark"
       },
       {
         "title": "جذب و استخدام",
         "text": "تعریف شرح شغل و مراحل ارزیابی داوطلب",
         "detail": "Recruitment",
-        "icon": "layout"
+        "icon": "users"
       },
       {
         "title": "ساختار منابع انسانی",
         "text": "شرح مسئولیت، فرایند حضور و ارزیابی عملکرد",
         "detail": "People Operations",
-        "icon": "refresh"
+        "icon": "briefcase"
       }
     ],
     "steps": [
@@ -411,6 +441,16 @@ export const serviceDetails: Record<string, ServiceDetail> = {
         "question": "اطلاعات مالی محرمانه می‌مانند؟",
         "answer": "نحوه دسترسی، نگهداری و محرمانگی اسناد باید پیش از تبادل اطلاعات حساس توافق شود."
       }
+    ],
+    "layout": [
+      4,
+      8,
+      4,
+      3,
+      5,
+      5,
+      3,
+      4
     ]
   },
   "consulting": {
@@ -432,49 +472,49 @@ export const serviceDetails: Record<string, ServiceDetail> = {
         "title": "اعتبارسنجی ایده",
         "text": "سنجش مسئله و فرض‌های کلیدی پیش از توسعه",
         "detail": "Idea Validation",
-        "icon": "palette"
+        "icon": "target"
       },
       {
         "title": "مدل کسب‌وکار",
         "text": "بررسی مشتری، ارزش پیشنهادی و شیوه درآمد",
         "detail": "Business Model",
-        "icon": "sparkles"
+        "icon": "network"
       },
       {
         "title": "تحقیقات بازار",
         "text": "شناخت رقبا، بخش‌های بازار و نیاز مشتری",
         "detail": "Market Research",
-        "icon": "layers"
+        "icon": "search"
       },
       {
         "title": "استراتژی قیمت‌گذاری",
         "text": "بررسی هزینه، ارزش و گزینه‌های قیمت",
         "detail": "Pricing",
-        "icon": "mouse-pointer"
+        "icon": "tag"
       },
       {
         "title": "نقشه راه کسب‌وکار",
         "text": "اولویت‌بندی اقدام‌ها، منابع و زمان‌بندی",
         "detail": "Roadmap",
-        "icon": "package"
+        "icon": "route"
       },
       {
         "title": "استراتژی فروش",
         "text": "ساخت مسیر شناسایی و تبدیل مشتری مناسب",
         "detail": "Sales Strategy",
-        "icon": "book"
+        "icon": "handshake"
       },
       {
         "title": "شاخص‌های عملکرد",
         "text": "تعریف معیارهای قابل‌اندازه‌گیری برای تصمیم‌ها",
         "detail": "KPI",
-        "icon": "layout"
+        "icon": "chart"
       },
       {
         "title": "برنامه تجاری‌سازی",
         "text": "بررسی آمادگی عرضه و مسیر ورود به بازار",
         "detail": "Go-to-Market",
-        "icon": "refresh"
+        "icon": "rocket"
       }
     ],
     "steps": [
@@ -512,6 +552,16 @@ export const serviceDetails: Record<string, ServiceDetail> = {
         "question": "می‌توان فقط درباره قیمت‌گذاری مشورت کرد؟",
         "answer": "بله؛ هر زیرگروه را می‌توان جداگانه انتخاب کرد."
       }
+    ],
+    "layout": [
+      7,
+      5,
+      3,
+      4,
+      5,
+      4,
+      5,
+      3
     ]
   },
   "support": {
@@ -533,49 +583,49 @@ export const serviceDetails: Record<string, ServiceDetail> = {
         "title": "پشتیبانی مشتریان",
         "text": "طراحی شیوه رسیدگی به پیام‌ها و درخواست‌ها",
         "detail": "Customer Support",
-        "icon": "palette"
+        "icon": "headphones"
       },
       {
         "title": "راه‌اندازی مرکز تیکت",
         "text": "دسته‌بندی و پیگیری درخواست‌های مشتری",
         "detail": "Ticketing",
-        "icon": "sparkles"
+        "icon": "ticket"
       },
       {
         "title": "هماهنگی عملیات",
         "text": "تعریف مسئولیت و پیگیری کارهای اجرایی",
         "detail": "Business Operations",
-        "icon": "layers"
+        "icon": "workflow"
       },
       {
         "title": "مستندسازی فرایندها",
         "text": "تهیه دستورکارهای کوتاه و قابل اجرا",
         "detail": "SOP",
-        "icon": "mouse-pointer"
+        "icon": "file"
       },
       {
         "title": "اتوماسیون کارهای تکراری",
         "text": "کاهش ورود دستی داده و دوباره‌کاری",
         "detail": "Workflow Automation",
-        "icon": "package"
+        "icon": "settings"
       },
       {
         "title": "کنترل کیفیت خدمات",
         "text": "بررسی خطاهای پرتکرار و بهبود روند پاسخ‌گویی",
         "detail": "Quality Assurance",
-        "icon": "book"
+        "icon": "badge"
       },
       {
         "title": "مدیریت ارتباط مشتری",
         "text": "سامان‌دهی سوابق ارتباط و پیگیری‌ها",
         "detail": "CRM",
-        "icon": "layout"
+        "icon": "users"
       },
       {
         "title": "پشتیبانی بعد از فروش",
         "text": "تعریف مسیر سؤال، مشکل و پیگیری پس از خرید",
         "detail": "After-sales Support",
-        "icon": "refresh"
+        "icon": "shield"
       }
     ],
     "steps": [
@@ -613,6 +663,16 @@ export const serviceDetails: Record<string, ServiceDetail> = {
         "question": "چطور اطلاعات مشتری محافظت می‌شود؟",
         "answer": "سطح دسترسی و روش نگهداری اطلاعات باید پیش از شروع کار مشخص و محدود شود."
       }
+    ],
+    "layout": [
+      5,
+      7,
+      4,
+      5,
+      3,
+      5,
+      3,
+      4
     ]
   },
   "investment": {
@@ -634,49 +694,49 @@ export const serviceDetails: Record<string, ServiceDetail> = {
         "title": "ارزیابی آمادگی جذب سرمایه",
         "text": "شناسایی اطلاعات و نقاط نیازمند تکمیل",
         "detail": "Investment Readiness",
-        "icon": "palette"
+        "icon": "chart"
       },
       {
         "title": "مدل مالی",
         "text": "بررسی فرض‌ها و سناریوهای درآمد و هزینه",
         "detail": "Financial Model",
-        "icon": "sparkles"
+        "icon": "calculator"
       },
       {
         "title": "ساخت ارائه سرمایه‌گذار",
         "text": "ساختاردهی روایت، مسئله، بازار و شواهد",
         "detail": "Pitch Deck",
-        "icon": "layers"
+        "icon": "presentation"
       },
       {
         "title": "بررسی ارزش‌گذاری",
         "text": "مرور روش‌ها و فرض‌های کلیدی ارزش‌گذاری",
         "detail": "Valuation Review",
-        "icon": "mouse-pointer"
+        "icon": "scale"
       },
       {
         "title": "ساختار سهام",
         "text": "بررسی گزینه‌های سهام‌داری و آثار احتمالی",
         "detail": "Cap Table",
-        "icon": "package"
+        "icon": "users"
       },
       {
         "title": "آمادگی مذاکرات",
         "text": "مرتب‌سازی پاسخ پرسش‌های رایج و اسناد لازم",
         "detail": "Investor Q&A",
-        "icon": "book"
+        "icon": "messages"
       },
       {
         "title": "مسیر شتاب‌دهی",
         "text": "شناسایی تناسب برنامه‌ها با مرحله کسب‌وکار",
         "detail": "Accelerator Fit",
-        "icon": "layout"
+        "icon": "rocket"
       },
       {
         "title": "برنامه پیگیری سرمایه",
         "text": "سازمان‌دهی مراحل ارتباط، مدارک و پاسخ‌ها",
         "detail": "Fundraising Process",
-        "icon": "refresh"
+        "icon": "route"
       }
     ],
     "steps": [
@@ -714,6 +774,16 @@ export const serviceDetails: Record<string, ServiceDetail> = {
         "question": "آیا اطلاعات طرح محرمانه می‌ماند؟",
         "answer": "شرایط تبادل و دسترسی به اسناد حساس باید قبل از ارسال آن‌ها مشخص شود."
       }
+    ],
+    "layout": [
+      6,
+      6,
+      5,
+      4,
+      3,
+      4,
+      3,
+      5
     ]
   },
   "knowledge": {
@@ -735,31 +805,31 @@ export const serviceDetails: Record<string, ServiceDetail> = {
         "title": "بررسی شرایط دانش‌بنیان",
         "text": "مرور معیارهای مرتبط با محصول و فعالیت شرکت",
         "detail": "Eligibility Review",
-        "icon": "palette"
+        "icon": "clipboard"
       },
       {
         "title": "مستندات فنی محصول",
         "text": "مرتب‌سازی شواهد توسعه، آزمون و ویژگی‌ها",
         "detail": "Technical Dossier",
-        "icon": "sparkles"
+        "icon": "file"
       },
       {
         "title": "مسیر استاندارد",
         "text": "شناسایی استانداردهای مرتبط با نوع محصول",
         "detail": "Standards",
-        "icon": "layers"
+        "icon": "badge"
       },
       {
         "title": "آمادگی ارزیابی",
         "text": "فهرست مدارک و پاسخ به پرسش‌های تخصصی",
         "detail": "Assessment Prep",
-        "icon": "mouse-pointer"
+        "icon": "check"
       },
       {
         "title": "شناسایی حمایت‌ها",
         "text": "بررسی تناسب برنامه‌های حمایتی با شرایط شرکت",
         "detail": "Support Programs",
-        "icon": "package"
+        "icon": "search"
       },
       {
         "title": "پرونده گواهی‌نامه",
@@ -771,13 +841,13 @@ export const serviceDetails: Record<string, ServiceDetail> = {
         "title": "نقشه انطباق محصول",
         "text": "شناخت فاصله وضعیت موجود با الزامات مستند",
         "detail": "Compliance Gap",
-        "icon": "layout"
+        "icon": "shield"
       },
       {
         "title": "اصلاح و تکمیل پرونده",
         "text": "برطرف کردن نقص‌های قابل شناسایی در مستندات",
         "detail": "Documentation Review",
-        "icon": "refresh"
+        "icon": "files"
       }
     ],
     "steps": [
@@ -815,6 +885,127 @@ export const serviceDetails: Record<string, ServiceDetail> = {
         "question": "خدمات فقط برای شرکت‌های ثبت‌شده است؟",
         "answer": "نوع خدمت و شرایط مرجع تعیین‌کننده است؛ موضوع را توضیح بده تا امکان همکاری بررسی شود."
       }
+    ],
+    "layout": [
+      8,
+      4,
+      3,
+      4,
+      5,
+      3,
+      5,
+      4
+    ]
+  },
+  "development": {
+    "id": "development",
+    "title": "برنامه‌نویسی",
+    "lead": "از ایده اولیه تا محصول قابل استفاده",
+    "intro": "برای ساخت سایت، اپلیکیشن یا نرم‌افزار اختصاصی، اول مسئله و نیازهای اصلی را مشخص می‌کنیم؛ بعد درباره مسیر ساخت و زمان اجرا تصمیم می‌گیریم.",
+    "eyebrow": "توسعه نرم‌افزار و محصول دیجیتال",
+    "image": "/images/services/service-development.webp",
+    "accent": "#6c35c8",
+    "soft": "#f6f0ff",
+    "edge": "#e3d4f8",
+    "halo": "#ded0fc",
+    "headline": "محصول دیجیتال بساز",
+    "highlight": "با مسیر فنی روشن",
+    "note": "قبل از شروع کدنویسی، امکانات ضروری، محدوده کار و شیوه تحویل را مشخص می‌کنیم.",
+    "offers": [
+      {
+        "title": "طراحی سایت و فروشگاه",
+        "text": "سایت شرکتی و فروشگاه با طراحی واکنش‌گرا و پنل مدیریت.",
+        "detail": "فروشگاه و پنل مدیریت",
+        "icon": "globe"
+      },
+      {
+        "title": "توسعه اپلیکیشن موبایل",
+        "text": "اپلیکیشن کاربردی برای کاربران اندروید و iOS.",
+        "detail": "اپلیکیشن موبایل",
+        "icon": "smartphone"
+      },
+      {
+        "title": "ساخت MVP",
+        "text": "نسخه اولیه با امکانات ضروری برای آزمودن ایده.",
+        "detail": "نسخه اولیه قابل استفاده",
+        "icon": "rocket"
+      },
+      {
+        "title": "نرم‌افزار اختصاصی",
+        "text": "سامانه‌ها و داشبوردهای متناسب با فرایندهای تیم.",
+        "detail": "سامانه و داشبورد اختصاصی",
+        "icon": "blocks"
+      },
+      {
+        "title": "اتصال API و سرویس‌ها",
+        "text": "یکپارچه‌سازی ابزارها و خودکارسازی فرایندها.",
+        "detail": "یکپارچه‌سازی سرویس‌ها",
+        "icon": "plug"
+      },
+      {
+        "title": "بازطراحی و توسعه محصول",
+        "text": "بهبود محصول فعلی و افزودن امکانات جدید.",
+        "detail": "توسعه امکانات جدید",
+        "icon": "refresh"
+      },
+      {
+        "title": "طراحی UI/UX",
+        "text": "طراحی رابط کاربری، وایرفریم و نمونه اولیه.",
+        "detail": "رابط کاربری و پروتوتایپ",
+        "icon": "layout"
+      },
+      {
+        "title": "بهینه‌سازی و رفع باگ",
+        "text": "بررسی مشکلات فنی، بهبود سرعت و پایداری.",
+        "detail": "عیب‌یابی و بهبود عملکرد",
+        "icon": "gauge"
+      }
+    ],
+    "steps": [
+      {
+        "title": "شناخت پروژه",
+        "text": "درباره مسئله، کاربران و نتیجه مورد انتظار صحبت می‌کنیم."
+      },
+      {
+        "title": "نقشه اجرا",
+        "text": "امکانات ضروری، محدوده، زمان و برآورد هزینه را مشخص می‌کنیم."
+      },
+      {
+        "title": "طراحی و توسعه",
+        "text": "پس از توافق، کار به بخش‌های قابل بررسی تقسیم می‌شود."
+      },
+      {
+        "title": "تحویل و ادامه",
+        "text": "خروجی‌های توافق‌شده تحویل و مسیر پشتیبانی روشن می‌شود."
+      }
+    ],
+    "faqs": [
+      {
+        "question": "برای شروع باید همه امکانات محصولم را بدانم؟",
+        "answer": "نه. مسئله یا ایده اولیه را بنویس؛ امکانات ضروری را در مرحله بررسی مشخص می‌کنیم."
+      },
+      {
+        "question": "می‌توان فقط یک بخش از محصول را توسعه داد؟",
+        "answer": "بله. می‌توانی فقط یک زیرگروه را انتخاب کنی یا نیازت را در شرح درخواست بنویسی."
+      },
+      {
+        "question": "آیا سایت و اپلیکیشن هم‌زمان توسعه داده می‌شوند؟",
+        "answer": "بستگی به محدوده و بودجه دارد. درباره فازبندی کار قبل از شروع توافق می‌کنیم."
+      },
+      {
+        "question": "زمان و هزینه توسعه چگونه مشخص می‌شود؟",
+        "answer": "پس از روشن‌شدن ویژگی‌ها و شرایط فنی، درباره برآورد و مراحل اجرا گفت‌وگو می‌کنیم."
+      }
+    ],
+    "layout": [
+      7,
+      5,
+      5,
+      3,
+      4,
+      4,
+      3,
+      5
     ]
   }
 };

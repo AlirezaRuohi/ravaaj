@@ -5,19 +5,42 @@ import Image from "next/image";
 import Link from "next/link";
 import {
   ArrowLeft, ArrowUpLeft, BadgeCheck, BookOpen, ChevronDown, ChevronLeft, CheckCircle2,
-  Layers, LayoutTemplate, LoaderCircle, MousePointer2,
-  Package, Palette, RefreshCcw, Rocket, Sparkles, Target, X,
+  Layers, LayoutTemplate, LoaderCircle, MousePointer2, Package, Palette, RefreshCcw,
+  Rocket, Target, X, BriefcaseBusiness, Code2, TrendingUp, Scale, Wallet,
+  Compass, Headphones, GraduationCap, ChartNoAxesCombined, Globe2, Smartphone,
+  Blocks, Plug, Gauge, PenTool, PanelTop, Search, FileText, Megaphone, Share2,
+  Mail, Building2, ClipboardCheck, Files, ShieldCheck, Calculator, Receipt,
+  Landmark, Users, Network, Tag, Route, Handshake, Ticket, Workflow,
+  Settings2, Presentation, MessagesSquare, FileCheck2,
 } from "lucide-react";
 import type { ServiceDetail } from "./service-data";
 import ServiceSubcategoryPicker from "@/components/services/ServiceSubcategoryPicker";
 import styles from "./details.module.css";
 
 const iconMap = {
-  palette: Palette, sparkles: Sparkles, layers: Layers, "mouse-pointer": MousePointer2,
-  package: Package, book: BookOpen, layout: LayoutTemplate, refresh: RefreshCcw,
+  palette: Palette, pen: PenTool, layout: LayoutTemplate, mouse: MousePointer2,
+  package: Package, book: BookOpen, panel: PanelTop, refresh: RefreshCcw,
+  search: Search, file: FileText, megaphone: Megaphone, share: Share2,
+  mail: Mail, chart: ChartNoAxesCombined, trending: TrendingUp,
+  building: Building2, badge: BadgeCheck, clipboard: ClipboardCheck,
+  files: Files, shield: ShieldCheck, scale: Scale, calculator: Calculator,
+  receipt: Receipt, wallet: Wallet, landmark: Landmark, users: Users,
+  briefcase: BriefcaseBusiness, target: Target, network: Network, tag: Tag,
+  route: Route, handshake: Handshake, headphones: Headphones, ticket: Ticket,
+  workflow: Workflow, settings: Settings2, presentation: Presentation,
+  messages: MessagesSquare, check: FileCheck2, globe: Globe2,
+  smartphone: Smartphone, rocket: Rocket, blocks: Blocks, plug: Plug,
+  gauge: Gauge, layers: Layers,
+} as const;
+
+const heroIcons = {
+  development: Code2, design: Palette, marketing: TrendingUp, legal: Scale,
+  finance: Wallet, consulting: Compass, support: Headphones,
+  investment: ChartNoAxesCombined, knowledge: GraduationCap,
 } as const;
 
 export default function ServiceDetailClient({ service }: { service: ServiceDetail }) {
+  const HeroIcon = heroIcons[service.id as keyof typeof heroIcons] || BriefcaseBusiness;
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [subcategory, setSubcategory] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -88,7 +111,7 @@ export default function ServiceDetailClient({ service }: { service: ServiceDetai
 
         <section className={styles.hero} aria-labelledby="detail-hero-title">
           <div className={styles.heroText}>
-            <span className={styles.eyebrow}><Sparkles size={15} aria-hidden="true" /> {service.eyebrow}</span>
+            <span className={styles.eyebrow}><HeroIcon size={15} aria-hidden="true" /> {service.eyebrow}</span>
             <h1 id="detail-hero-title">{service.headline} <em>{service.highlight}</em></h1>
             <p className={styles.heroLead}>{service.lead}</p>
             <p className={styles.heroIntro}>{service.intro}</p>
@@ -124,7 +147,7 @@ export default function ServiceDetailClient({ service }: { service: ServiceDetai
             {service.offers.map((offer, index) => {
               const Icon = iconMap[offer.icon as keyof typeof iconMap] || Layers;
               return (
-                <button key={offer.title} type="button" className={styles.offerCard} onClick={() => openRequest(offer.title)} aria-label={`ثبت درخواست ${offer.title}`}>
+                <button key={offer.title} type="button" className={`${styles.offerCard} ${styles[`span${service.layout[index]}`] || ""}`} onClick={() => openRequest(offer.title)} aria-label={`ثبت درخواست ${offer.title}`}>
                   <span className={styles.cardHead}>
                     <span className={styles.iconBubble}><Icon size={24} aria-hidden="true" /></span>
                     <span className={styles.cardIndex}>{String(index + 1).padStart(2, "0")}</span>

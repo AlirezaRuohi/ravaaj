@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import PublicHeader from "@/components/layout/PublicHeader";
 import Footer from "@/components/layout/Footer";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
-import DevelopmentDetailClient from "./DevelopmentDetailClient";
+import ServiceDetailClient from "../[service]/ServiceDetailClient";
+import { serviceDetails } from "../[service]/service-data";
 
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").replace(/\/$/, "");
 const title = "برنامه‌نویسی و توسعه محصول | خدمات رواج";
@@ -36,14 +37,7 @@ const schema = {
   hasOfferCatalog: {
     "@type": "OfferCatalog",
     name: "خدمات برنامه‌نویسی",
-    itemListElement: [
-      "طراحی سایت و فروشگاه",
-      "توسعه اپلیکیشن موبایل",
-      "ساخت MVP",
-      "سامانه و نرم‌افزار اختصاصی",
-      "اتصال API و یکپارچه‌سازی",
-      "بازطراحی و ارتقای محصول",
-    ].map((name) => ({ "@type": "OfferCatalog", name })),
+    itemListElement: serviceDetails.development.offers.map(({ title: name }) => ({ "@type": "OfferCatalog", name })),
   },
 };
 
@@ -52,7 +46,7 @@ export default function DevelopmentServicePage() {
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(schema) }} />
       <PublicHeader />
-      <DevelopmentDetailClient />
+      <ServiceDetailClient service={serviceDetails.development} />
       <Footer showCta={false} />
     </>
   );
