@@ -19,7 +19,7 @@ export default function ServiceSubcategoryPicker({ value, onChange, options, dis
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [expanded, setExpanded] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
-  const choices = [{ value: "", label: "بدون انتخاب زیرگروه" }, ...options, { value: "سایر", label: "سایر" }];
+  const choices = [{ value: "", label: "مطمئن نیستم و نیاز به مشاوره دارم" }, ...options, { value: "سایر", label: "سایر" }];
   const selectedIndex = Math.max(0, choices.findIndex((option) => option.value === value));
   const selectedText = choices[selectedIndex].label;
 
@@ -85,7 +85,7 @@ export default function ServiceSubcategoryPicker({ value, onChange, options, dis
   }
 
   return (
-    <div className={styles.field} ref={wrapperRef}>
+    <div className={`${styles.field} ${expanded ? styles.expanded : ""}`} ref={wrapperRef}>
       <label id={`${controlId}-label`} htmlFor={controlId} className={styles.label}>زیرگروه <span>(اختیاری)</span></label>
       <button
         id={controlId}

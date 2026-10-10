@@ -103,3 +103,9 @@ Only after service pages are validated, inspect actual existing API/database and
 - Each of the 9 service pages has a different explicit 8-element 12-column grid layout; each validates 2 cards (12 columns), then 3 cards (12), then 3 cards (12), using widths 3–8 columns. Tablet reflows to two equal cards per row and mobile to one per row.
 - Existing `/services/[service]` static params intentionally cover the other eight routes; development stays the explicit static page to avoid route collision. Sitemap includes development once.
 - No modifications to main/master, Production, DB or API. Await build READY and actual browser visual/scroll/form smoke testing before asserting full UX validation or a score.
+
+## 2026-10-10 — Picker overlay and shared development styling (pending deployment verification)
+- Changed the optional subcategory empty-choice label to «مطمئن نیستم و نیاز به مشاوره دارم» without changing its empty value or API contract.
+- Changed the shared nine-service subcategory listbox to absolute-positioned overlay with a raised stacking context, so opening it does not push contact/description fields down.
+- Restored shared hero/section elements and removed development-only hero/background/eyebrow overrides. Kept the distinctive gold underline on the development heading.
+- No changes to API, database, master or Production. Verify the new Preview build and test dropdown pointer/keyboard, viewport clipping, form and bottom-to-top scroll before scoring.

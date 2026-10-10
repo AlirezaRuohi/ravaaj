@@ -124,27 +124,25 @@ export default function ServiceDetailClient({ service }: { service: ServiceDetai
                 آشنایی با خدمات <ChevronDown size={19} aria-hidden="true" />
               </a>
             </div>
-            {!isDevelopment && (
-              <div className={styles.heroPills}>
-                <span><CheckCircle2 size={16} aria-hidden="true" /> انتخاب خدمت بدون ثبت محصول</span>
-                <span><BadgeCheck size={16} aria-hidden="true" /> زیرگروه اختیاری</span>
-              </div>
-            )}
+            <div className={styles.heroPills}>
+              <span><CheckCircle2 size={16} aria-hidden="true" /> انتخاب خدمت بدون ثبت محصول</span>
+              <span><BadgeCheck size={16} aria-hidden="true" /> زیرگروه اختیاری</span>
+            </div>
           </div>
           <div className={styles.heroVisual}>
-            {!isDevelopment && <span className={styles.ringOuter} aria-hidden="true" />}
-            {!isDevelopment && <span className={styles.ringInner} aria-hidden="true" />}
+            <span className={styles.ringOuter} aria-hidden="true" />
+            <span className={styles.ringInner} aria-hidden="true" />
             <div className={styles.heroImage}>
               <Image src={service.image} alt={`تصویر نمادین ${service.title} در رواج`} fill priority sizes="(max-width: 700px) 80vw, (max-width: 1100px) 40vw, 500px" className={styles.heroArtwork} />
             </div>
-            {!isDevelopment && <span className={styles.visualLabel}>{service.eyebrow}</span>}
+            <span className={styles.visualLabel}>{service.eyebrow}</span>
           </div>
         </section>
 
         <section id="service-options" className={styles.offersSection} aria-labelledby="options-heading">
           <div className={styles.sectionTitle}>
             <div><span className={styles.kicker}>چه کارهایی انجام می‌دهیم؟</span><h2 id="options-heading">خدمات <em>{service.title}</em></h2></div>
-            {!isDevelopment && <p>روی هر کارت بزن تا فرم درخواست با زیرگروه همان خدمت باز شود.</p>}
+            <p>روی هر کارت بزن تا فرم درخواست با زیرگروه همان خدمت باز شود.</p>
           </div>
           <div className={styles.offerGrid}>
             {service.offers.map((offer, index) => {
