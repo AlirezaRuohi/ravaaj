@@ -11,6 +11,9 @@
 .hero h1{font-size:clamp(35px,4.1vw,60px);line-height:1.35;letter-spacing:-.047em;max-width:680px;font-weight:950;margin:16px 0 11px}
 .hero h1 em,.sectionTitle h2 em{font-style:normal;color:var(--accent)}
 .hero h1 em{display:block}
+.developmentPage .hero{border-color:#e7d4f5;background:radial-gradient(ellipse 43% 45% at 88% 16%,rgba(230,178,65,.19),transparent 88%),linear-gradient(112deg,#fff 4%,#fbf8ff 43%,#efe4ff 100%)}
+.developmentPage .hero h1 em::after{content:"";display:block;width:clamp(94px,15vw,158px);height:5px;margin-top:9px;border-radius:999px;background:linear-gradient(90deg,#c18b27,#f5c95d)}
+.developmentPage .eyebrow{border-color:#ecd9b0}
 .heroLead{font-weight:900;font-size:clamp(16px,1.6vw,23px);line-height:1.6;margin:0 0 11px;color:#302946}
 .heroIntro{font-size:clamp(13px,1vw,15px);line-height:2.05;color:var(--muted);font-weight:600;max-width:580px;margin:0}
 .heroActions{display:flex;flex-wrap:wrap;gap:11px;margin-top:23px}
