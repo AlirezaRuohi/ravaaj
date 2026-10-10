@@ -88,3 +88,10 @@ Only after service pages are validated, inspect actual existing API/database and
 - Main `/services` returned 200 and exposes all nine correct service detail links.
 - Added `/services` and all nine detail URLs to `app/sitemap.ts` static entries, sourced from the same `detailIds` catalog that drives the eight dynamic routes. Sitemap Preview build verification pending at this checkpoint.
 - Unit suite, lint, TS and Next build for commit `2467d367` passed. True browser interactions, Lighthouse, scroll return-to-hero performance and persistent contact DB POST remain untested; score out of 100 unknown and not 90+.
+
+## 2026-10-10 — Compact service request modal UX revision
+- User screenshot identified oversized native subcategory select/dropdown, awkward dialog placement and infinitely vertically resizable request description.
+- Added reusable accessible combobox-style subcategory picker for all nine service details. It preserves the optional empty choice, 8 exact options and `سایر`; keyboard arrows, Home/End, Enter/Space, Escape and pointer selection with bounded in-flow scrollable options list. No native unbounded select popup.
+- Centered dialogs in the top layer with explicit viewport bounds and internal scrolling; reduced typography and padding; contact/name share a row on desktop and stack on mobile.
+- Capped description height to 100px, disabled manual resize and enabled internal scrolling. Existing `/api/contact` logic and Preview-only deployment scope unchanged.
+- Await Vercel build, real browser interaction validation and evidence-based QA score. No changes to Production database.

@@ -28,6 +28,7 @@ import {
   LoaderCircle,
 } from "lucide-react";
 import styles from "./development.module.css";
+import ServiceSubcategoryPicker from "@/components/services/ServiceSubcategoryPicker";
 
 const SERVICE_CATEGORY = "برنامه‌نویسی";
 const OTHER_SUBCATEGORY = "سایر";
@@ -393,18 +394,21 @@ export default function DevelopmentDetailClient() {
               <p className={styles.dialogSubtitle}>درباره پروژه‌ات چند خط بنویس تا بررسی کنیم.</p>
               <form className={styles.requestForm} onSubmit={submitRequest}>
                 <div className={styles.serviceType}><span>دسته خدمات</span><strong>{SERVICE_CATEGORY}</strong></div>
-                <label htmlFor="development-subcategory">زیرگروه <span>(اختیاری)</span></label>
-                <select id="development-subcategory" value={subcategory} onChange={(event) => setSubcategory(event.target.value)}>
-                  <option value="">بدون انتخاب زیرگروه</option>
-                  {offerings.map((item) => <option key={item.number} value={item.title}>{item.title}</option>)}
-                  <option value={OTHER_SUBCATEGORY}>{OTHER_SUBCATEGORY}</option>
-                </select>
-                <label htmlFor="development-name">نام شما</label>
-                <input id="development-name" name="name" autoComplete="name" placeholder="نام و نام خانوادگی" maxLength={120} required />
-                <label htmlFor="development-contact">راه ارتباطی</label>
-                <input id="development-contact" name="contact" autoComplete="email" placeholder="شماره تماس یا ایمیل" maxLength={160} required />
-                <label htmlFor="development-description">شرح درخواست</label>
-                <textarea id="development-description" name="description" rows={4} maxLength={3500} placeholder="چه چیزی نیاز داری و قرار است چه کاری انجام شود؟" required />
+                <ServiceSubcategoryPicker value={subcategory} onChange={setSubcategory} options={offerings.map((item) => ({ value: item.title, label: item.title }))} disabled={submitting} />
+                <div className={styles.formFields}>
+                  <div className={styles.formField}>
+                    <label htmlFor="development-name">نام شما</label>
+                    <input id="development-name" name="name" autoComplete="name" placeholder="نام و نام خانوادگی" maxLength={120} required />
+                  </div>
+                  <div className={styles.formField}>
+                    <label htmlFor="development-contact">راه ارتباطی</label>
+                    <input id="development-contact" name="contact" placeholder="شماره تماس یا ایمیل" maxLength={160} required />
+                  </div>
+                </div>
+                <div className={styles.formField}>
+                  <label htmlFor="development-description">شرح درخواست</label>
+                  <textarea id="development-description" name="description" rows={3} maxLength={3500} placeholder="چه چیزی نیاز داری و قرار است چه کاری انجام شود؟" required />
+                </div>
                 {error && <p className={styles.formError} role="alert">{error}</p>}
                 <button type="submit" className={styles.dialogSubmit} disabled={submitting}>
                   {submitting ? <><LoaderCircle size={18} className={styles.spinner} aria-hidden="true" /> در حال ثبت...</> : <>ثبت درخواست <ArrowLeft size={18} aria-hidden="true" /></>}
