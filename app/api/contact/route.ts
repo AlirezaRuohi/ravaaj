@@ -8,6 +8,13 @@ import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
+  if (!process.env.DATABASE_URL?.trim()) {
+    return NextResponse.json(
+      { message: "ثبت درخواست موقتاً در دسترس نیست. لطفاً کمی بعد دوباره تلاش کن." },
+      { status: 503, headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
   const limit = await consumeRateLimit({
     namespace: "contact",
     identifier: getClientIp(req),
@@ -33,18 +40,26 @@ export async function POST(req: Request) {
 
   const user = await getCurrentUser();
   const id = `CT-${Date.now()}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
-  await prisma.contactMessage.create({
-    data: {
-      id,
-      name,
-      contact,
-      subject: subject || "—",
-      message,
-      userId: user?.id ?? null,
-      status: "new",
-      riskLevel: "low",
-    },
-  });
+  try {
+    await prisma.contactMessage.create({
+      data: {
+        id,
+        name,
+        contact,
+        subject: subject || "—",
+        message,
+        userId: user?.id ?? null,
+        status: "new",
+        riskLevel: "low",
+      },
+    });
+  } catch (error) {
+    console.error("Contact request persistence failed", error);
+    return NextResponse.json(
+      { message: "ثبت درخواست انجام نشد. لطفاً کمی بعد دوباره تلاش کن." },
+      { status: 503, headers: { "Cache-Control": "no-store" } },
+    );
+  }
 
   await sendContactNotification({
     trackingId: id,

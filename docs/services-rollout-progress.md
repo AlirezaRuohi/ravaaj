@@ -59,3 +59,11 @@ Only after service pages are validated, inspect actual existing API/database and
 - All other development CTAs also open the request form without subcategory preselection.
 - Uses existing rate-limited `/api/contact` and contact-message tracking; dedicated services DB/dashboard is not implemented yet.
 - Browser validation, real submission, scroll measurement and evidence-based score remain pending.
+
+## 2026-10-10 — Preview database configuration audit
+- Vercel project `rawag` Preview deployment `cec3280` is READY. Live GET of `/services/development` returned HTTP 200; SSR includes all 8 accessible card labels and optional subcategory options including «سایر».
+- Vercel environment inventory confirms `DATABASE_URL` is scoped to Production only. `DIRECT_URL` is also Production-only.
+- Existing PostgreSQL integration variables are scoped jointly to Production and Preview through the SAME `supabase-coffee-island` integration store; data isolation **has not been verified**. Never copy them as Preview `DATABASE_URL` before confirming isolation.
+- The DB store is a Supabase free-plan integration and its Vercel database connector is read-only. An independent Preview database/branch plus dedicated `DATABASE_URL` and `DIRECT_URL` must be provisioned via authorized Supabase access, then schema deployed and a synthetic create/read/delete smoke check performed.
+- Contact POST now fails closed with JSON HTTP 503 when `DATABASE_URL` is unavailable, and handles DB write failure gracefully. It cannot honestly report success before persistence. Actual Preview form persistence remains **unverified**.
+- Suggested connecting Supabase management to provide capability to create/isolate Preview database and inspect schema. No credentials were copied, no Production changes, and no test records were written.
