@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent } from "react";
 import { ArrowLeft, Check, CheckCircle2, ChevronDown, FilePlus2, Grid2X2, LoaderCircle, Plus, Search, X } from "lucide-react";
 import styles from "./services.module.css";
+import Link from "next/link";
+import { loadServiceIdentity, submitServiceIntake, type ServiceIdentity } from "@/lib/services/client-intake";
 
 type ServiceCategory = {
   id: string;
@@ -42,6 +44,11 @@ export default function ServicesClient() {
   const [submitting, setSubmitting] = useState(false);
   const [trackingId, setTrackingId] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [identity,setIdentity] = useState<ServiceIdentity|null>(null);
+  const [identityError,setIdentityError] = useState("");
+  const [productId,setProductId] = useState("");
+  const [dashboardTracking,setDashboardTracking] = useState(false);
+  useEffect(()=>{let alive=true;loadServiceIdentity().then(v=>{if(alive)setIdentity(v)}).catch(e=>{if(alive)setIdentityError(e instanceof Error?e.message:"امکان بررسی حساب نیست.")});return()=>{alive=false}},[]);
 
   useEffect(() => {
     if (!categoryOpen) return;
@@ -110,6 +117,7 @@ export default function ServicesClient() {
     setActiveCategoryIndex(Math.max(0, SERVICE_OPTIONS.findIndex((option) => option.id === serviceId)));
     setCategoryOpen(false);
     setTrackingId(null);
+    setDashboardTracking(false);
     setError("");
     if (!dialogRef.current?.open) dialogRef.current?.showModal();
   }
@@ -147,25 +155,15 @@ export default function ServicesClient() {
     setSubmitting(true);
     setError("");
     try {
-      const response = await fetch("/api/contact", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({
-          name: String(data.get("name") || "").trim(),
-          contact: String(data.get("contact") || "").trim(),
-          subject: "درخواست خدمات رواج",
-          message: `دسته خدمات: ${serviceName}\n\nشرح درخواست:\n${description}`,
-        }),
+      if(!identity)throw new Error(identityError||"لطفاً صبر کن تا حساب بررسی شود.");
+      const submitted=await submitServiceIntake({
+        identity,serviceId:selectedService,productId,serviceName,
+        description,name:String(data.get("name")||"").trim(),contact:String(data.get("contact")||"").trim(),
       });
-      const body = (await response.json().catch(() => ({}))) as { message?: string; trackingId?: string };
-      if (!response.ok || !body.trackingId) {
-        setError(body.message || "درخواست ارسال نشد. لطفاً دوباره تلاش کن.");
-        return;
-      }
-      setTrackingId(body.trackingId);
-    } catch {
-      setError("ارسال درخواست انجام نشد. اتصال اینترنت را بررسی کن.");
+      setDashboardTracking(submitted.dashboard);
+      setTrackingId(submitted.id);
+    } catch (cause) {
+      setError(cause instanceof Error?cause.message:"ارسال درخواست انجام نشد.");
     } finally {
       setSubmitting(false);
     }
@@ -306,6 +304,7 @@ export default function ServicesClient() {
               <p>درخواستت به دست ما رسید. کد پیگیری:</p>
               <strong dir="ltr" className={styles.trackingId}>{trackingId}</strong>
               <p>بعد از بررسی درخواست، برای هماهنگی با تو در تماس خواهیم بود.</p>
+              {dashboardTracking&&<Link href="/me/services" className={styles.submitButton}>پیگیری در خدمات من <ArrowLeft size={17}/></Link>}
               <button type="button" className={styles.primaryButton} onClick={closeRequest}>متوجه شدم</button>
             </div>
           ) : (
@@ -357,14 +356,16 @@ export default function ServicesClient() {
                     </div>
                   )}
                 </div>
+                {identity?.mode==="member"&&<><label htmlFor="landing-linked-product">محصول مرتبط</label><select id="landing-linked-product" className={styles.linkedProductSelect} value={productId} onChange={e=>setProductId(e.target.value)}><option value="">پروژه مستقل، بدون محصول</option>{identity.products.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}</select></>}
                 <label htmlFor="service-name">نام شما</label>
                 <input id="service-name" name="name" autoComplete="name" placeholder="نام و نام خانوادگی" maxLength={120} required />
                 <label htmlFor="service-contact">راه ارتباطی</label>
                 <input id="service-contact" name="contact" autoComplete="email" placeholder="شماره تماس یا ایمیل" maxLength={160} required />
                 <label htmlFor="service-description">شرح درخواست</label>
                 <textarea id="service-description" name="description" rows={4} placeholder="چه خدمتی نیاز داری و چه نتیجه‌ای می‌خواهی؟" maxLength={3500} required />
+                {identityError&&<p className={styles.formError} role="alert">{identityError}</p>}
                 {error ? <p className={styles.formError} role="alert">{error}</p> : null}
-                <button type="submit" className={styles.submitButton} disabled={submitting}>
+                <button type="submit" className={styles.submitButton} disabled={submitting||!identity}>
                   {submitting ? <LoaderCircle className={styles.spinner} size={20} aria-hidden="true" /> : <ArrowLeft size={19} aria-hidden="true" />}
                   {submitting ? "در حال ارسال..." : "ارسال درخواست"}
                 </button>

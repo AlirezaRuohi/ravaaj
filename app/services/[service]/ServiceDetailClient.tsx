@@ -1,6 +1,7 @@
 "use client";
 
-import { useRef, useState, type CSSProperties, type FormEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
+import { loadServiceIdentity, submitServiceIntake, type ServiceIdentity } from "@/lib/services/client-intake";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -47,6 +48,11 @@ export default function ServiceDetailClient({ service }: { service: ServiceDetai
   const [submitting, setSubmitting] = useState(false);
   const [trackingId, setTrackingId] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [identity,setIdentity] = useState<ServiceIdentity|null>(null);
+  const [identityError,setIdentityError] = useState("");
+  const [productId,setProductId] = useState("");
+  const [dashboardTracking,setDashboardTracking] = useState(false);
+  useEffect(()=>{let alive=true;loadServiceIdentity().then(result=>{if(!alive)return;setIdentity(result);const slug=new URLSearchParams(window.location.search).get("product");const p=result.products.find(p=>p.slug===slug);if(p)setProductId(p.id);}).catch(e=>{if(alive)setIdentityError(e instanceof Error?e.message:"امکان بررسی حساب نیست.");});return()=>{alive=false}},[]);
 
   const theme = {
     "--accent": service.accent,
@@ -58,6 +64,7 @@ export default function ServiceDetailClient({ service }: { service: ServiceDetai
   function openRequest(selected = "") {
     setSubcategory(selected);
     setTrackingId(null);
+    setDashboardTracking(false);
     setError("");
     if (!dialogRef.current?.open) dialogRef.current?.showModal();
   }
@@ -87,25 +94,16 @@ export default function ServiceDetailClient({ service }: { service: ServiceDetai
     setSubmitting(true);
     setError("");
     try {
-      const response = await fetch("/api/contact", {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: String(data.get("name") || "").trim(),
-          contact: String(data.get("contact") || "").trim(),
-          subject: "درخواست خدمات رواج",
-          message: `دسته خدمات: ${service.title}\nزیرگروه: ${selected || "انتخاب نشده"}\n\nشرح درخواست:\n${description}`,
-        }),
+      if(!identity)throw new Error(identityError||"لطفاً صبر کن تا اطلاعات حساب بررسی شود.");
+      const submitted=await submitServiceIntake({
+        identity,serviceId:service.id,subcategory:selected,productId,
+        name:String(data.get("name")||"").trim(),contact:String(data.get("contact")||"").trim(),
+        description,serviceName:service.title,
       });
-      const body = (await response.json().catch(() => ({}))) as { trackingId?: string; message?: string };
-      if (!response.ok || !body.trackingId) {
-        setError(body.message || "درخواست ثبت نشد. لطفاً دوباره تلاش کن.");
-        return;
-      }
-      setTrackingId(body.trackingId);
-    } catch {
-      setError("اتصال برقرار نشد. لطفاً دوباره تلاش کن.");
+      setDashboardTracking(submitted.dashboard);
+      setTrackingId(submitted.id);
+    } catch (cause) {
+      setError(cause instanceof Error?cause.message:"اتصال برقرار نشد. لطفاً دوباره تلاش کن.");
     } finally {
       setSubmitting(false);
     }
@@ -224,6 +222,7 @@ export default function ServiceDetailClient({ service }: { service: ServiceDetai
               <h2 id="service-detail-dialog-title">درخواست ثبت شد</h2>
               <p>کد پیگیری تو:</p><strong dir="ltr">{trackingId}</strong>
               <p>بعد از بررسی برای هماهنگی تماس می‌گیریم.</p>
+              {dashboardTracking&&<Link href="/me/services" className={styles.dialogSubmit}>پیگیری در خدمات من <ArrowLeft size={17}/></Link>}
               <button type="button" className={styles.dialogSubmit} onClick={closeRequest}>بستن</button>
             </div>
           ) : (
@@ -232,6 +231,7 @@ export default function ServiceDetailClient({ service }: { service: ServiceDetai
               <form className={styles.requestForm} onSubmit={submitRequest}>
                 <div className={styles.serviceLabel}><span>دسته خدمات</span><strong>{service.title}</strong></div>
                 <ServiceSubcategoryPicker value={subcategory} onChange={setSubcategory} options={service.offers.map((offer) => ({ value: offer.title, label: offer.title }))} disabled={submitting} />
+                {identity?.mode==="member"&&<div className={styles.formField}><label htmlFor="service-linked-product">محصول مرتبط</label><select id="service-linked-product" value={productId} onChange={event=>setProductId(event.target.value)}><option value="">پروژه مستقل، بدون محصول</option>{identity.products.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}</select></div>}
                 <div className={styles.formFields}>
                   <div className={styles.formField}>
                     <label htmlFor="detail-name">نام شما</label>
@@ -246,8 +246,9 @@ export default function ServiceDetailClient({ service }: { service: ServiceDetai
                   <label htmlFor="detail-description">شرح درخواست</label>
                   <textarea id="detail-description" name="description" maxLength={3500} rows={3} placeholder="چه چیزی می‌خواهی ساخته، اصلاح یا انجام شود؟" required />
                 </div>
+                {identityError&&<p className={styles.formError} role="alert">{identityError}</p>}
                 {error ? <p className={styles.formError} role="alert">{error}</p> : null}
-                <button type="submit" disabled={submitting} className={styles.dialogSubmit}>
+                <button type="submit" disabled={submitting||!identity} className={styles.dialogSubmit}>
                   {submitting ? <><LoaderCircle size={19} className={styles.spinner} aria-hidden="true" /> در حال ثبت...</> : <>ثبت درخواست <ArrowLeft size={19} aria-hidden="true" /></>}
                 </button>
               </form>

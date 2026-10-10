@@ -6,7 +6,7 @@ import { canManageWorkspaceContent } from "@/lib/workspaces/types";
 import { isDatabaseSchemaDriftError } from "@/lib/db/schema-compat";
 import { prisma } from "@/lib/db/prisma";
 
-export const SERVICE_IDS = ["development","design","marketing","legal","finance","consulting","support","investment","knowledge"] as const;
+export const SERVICE_IDS = ["development","design","marketing","legal","finance","consulting","support","investment","knowledge","other"] as const;
 export const SERVICE_STATES = ["submitted","reviewing","needs_info","proposed","approved","in_progress","delivered","closed","cancelled"] as const;
 
 export function serviceJson(payload: unknown, status = 200) {

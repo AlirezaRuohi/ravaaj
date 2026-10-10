@@ -488,3 +488,5 @@
 @media(prefers-reduced-motion:reduce) {
   .page *, .page *::before, .page *::after { animation:none !important; scroll-behavior:auto !important; transition:none !important; transform:none !important; }
 }
+
+.linkedProductSelect{display:block;width:100%;border:1px solid #e2dced;border-radius:12px;background:#fff;color:#27213a;padding:11px 13px;font:inherit;font-size:13px;min-height:45px;outline:none}.linkedProductSelect:focus{border-color:#7c3aed;box-shadow:0 0 0 3px #ede9fe}

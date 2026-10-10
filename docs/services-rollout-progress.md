@@ -166,3 +166,7 @@ Only after service pages are validated, inspect actual existing API/database and
 ## 2026-10-10 — Admin services operations, code only
 - New /admin/service-requests inbox with verified admin-session ticket-management RBAC, list, status history and threaded replies; admin API status/reply writes are protected by same-origin and rate limits.
 - No live schema migration or test data changes; Preview requests return explicit schema-pending until user separately approves running the additive migration.
+
+## 2026-10-10 — Public-to-dashboard service intake integration (migration pending)
+- Authenticated visitors on /services and nine detail pages submit into user-owned ServiceRequest and can optionally link one of their authorized products; anonymous users retain the existing /api/contact workflow and CT tracking. Submission errors from the new endpoint are surfaced rather than silently falling back to unowned contact messages.
+- Success links open /me/services for owned requests. This code requires additive schema migration before authenticated submissions are usable.
