@@ -127,3 +127,10 @@ Only after service pages are validated, inspect actual existing API/database and
 - Removed the redundant «اول مسئله، بعد راه‌حل» intermediate banner from the shared nine-service detail template.
 - Redesigned the ending «برای شروع / درخواستت را توضیح بده» call to action as a premium high-contrast violet/gold card with a lazy-loaded existing category-specific 3D illustration, responsive image layout, and unchanged real request-dialog action. No new images or network sources.
 - API, databases, production and master untouched. Verify build and live desktop/mobile browser actions, scroll performance and accessibility before scoring.
+
+## 2026-10-10 — Discover-services button and intent-led Persian hooks (pending QA)
+- The /services hero «مشاهده خدمات» anchor now intercepts click only when its target exists, updates #services-categories, focuses the section without browser jump, and scrolls with native smooth motion (or auto for prefers-reduced-motion); anchored section has scroll margin and a one-shot CSS cue. Fallback href remains usable without JS.
+- Landing headline/description, all nine service card summaries, category chooser, process headline and uncertain-user CTA now address real pain points and explain a concrete next action; no unsupported success/revenue/ranking guarantees.
+- The nine service detail pages have distinct problem-led hero headlines, evidence-grounded leads/intros and tailored closing CTA prompts. Shared service offer/procedure helper copy and trust copy were revised to communicate the request flow.
+- Only presentation strings, per-service display metadata, scroll interaction and styling were modified. The request modal/API contract, databases, Production and master remain unchanged.
+- Pending: Vercel Preview lint/typecheck/tests/build, browser click/scroll/focus, mobile viewport and conversion-flow QA; quantitative score unknown until tested.

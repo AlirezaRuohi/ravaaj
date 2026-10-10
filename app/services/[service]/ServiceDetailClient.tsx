@@ -135,8 +135,8 @@ export default function ServiceDetailClient({ service }: { service: ServiceDetai
               </a>
             </div>
             <div className={styles.heroPills}>
-              <span><CheckCircle2 size={16} aria-hidden="true" /> انتخاب خدمت بدون ثبت محصول</span>
-              <span><BadgeCheck size={16} aria-hidden="true" /> زیرگروه اختیاری</span>
+              <span><CheckCircle2 size={16} aria-hidden="true" /> بدون طرح کامل هم می‌توانی شروع کنی</span>
+              <span><BadgeCheck size={16} aria-hidden="true" /> ابتدا محدوده کار روشن می‌شود</span>
             </div>
           </div>
           <div className={styles.heroVisual}>
@@ -152,7 +152,7 @@ export default function ServiceDetailClient({ service }: { service: ServiceDetai
         <section id="service-options" tabIndex={-1} className={styles.offersSection} aria-labelledby="options-heading">
           <div className={styles.sectionTitle}>
             <div><span className={styles.kicker}>چه کارهایی انجام می‌دهیم؟</span><h2 id="options-heading">خدمات <em>{service.title}</em></h2></div>
-            <p>روی هر کارت بزن تا فرم درخواست با زیرگروه همان خدمت باز شود.</p>
+            <p>آن بخشی را انتخاب کن که الان بیشترین کمک را به پروژه‌ات می‌کند؛ مستقیم به فرم همان خدمت می‌روی.</p>
           </div>
           <div className={styles.offerGrid}>
             {service.offers.map((offer, index) => {
@@ -172,7 +172,7 @@ export default function ServiceDetailClient({ service }: { service: ServiceDetai
         </section>
 
         <section className={styles.processSection} aria-labelledby="process-heading">
-          <div className={styles.sectionTitle}><div><span className={styles.kicker}>مسیر همکاری</span><h2 id="process-heading">از گفت‌وگو تا اقدام</h2></div><p>مراحل متناسب با نوع درخواست مشخص می‌شوند.</p></div>
+          <div className={styles.sectionTitle}><div><span className={styles.kicker}>مسیر همکاری</span><h2 id="process-heading">بعد از ثبت درخواست چه می‌شود؟</h2></div><p>قبل از اجرا، درباره محدوده کار و قدم بعدی هماهنگ می‌کنیم.</p></div>
           <div className={styles.processGrid}>
             {service.steps.map((step, index) => (
               <article className={styles.processItem} key={step.title}>
@@ -202,8 +202,8 @@ export default function ServiceDetailClient({ service }: { service: ServiceDetai
         <section className={styles.finalCta} aria-labelledby="final-heading">
           <div className={styles.ctaContent}>
             <span className={styles.ctaKicker}><Rocket size={17} aria-hidden="true" /> برای شروع</span>
-            <h2 id="final-heading">درخواستت را <em>توضیح بده</em></h2>
-            <p>نیازت را در چند خط بنویس تا مسیر انجام کار را با هم مشخص کنیم.</p>
+            <h2 id="final-heading">{service.ctaHook} <em>{service.ctaHighlight}</em></h2>
+            <p>{service.ctaText}</p>
             <div className={styles.ctaActions}>
               <button type="button" onClick={() => openRequest()}>
                 ثبت درخواست {service.title} <ArrowLeft size={19} aria-hidden="true" />

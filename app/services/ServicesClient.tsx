@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent } from "react";
 import { ArrowLeft, Check, CheckCircle2, ChevronDown, FilePlus2, Grid2X2, LoaderCircle, Plus, Search, X } from "lucide-react";
 import styles from "./services.module.css";
 
@@ -15,15 +15,15 @@ type ServiceCategory = {
 };
 
 const SERVICES: ServiceCategory[] = [
-  { id: "design", title: "طراحی و برندینگ", summary: "از هویت بصری تا طراحی تجربه کاربری", image: "/images/services/service-design.webp", tone: "pink" },
-  { id: "marketing", title: "دیجیتال مارکتینگ و رشد", summary: "سئو، تبلیغات و جذب مشتری", image: "/images/services/service-marketing.webp", tone: "amber" },
-  { id: "development", title: "برنامه‌نویسی و توسعه محصول", summary: "طراحی سایت، اپلیکیشن و نرم‌افزار", image: "/images/services/service-development.webp", tone: "lavender" },
-  { id: "finance", title: "مالی، مالیاتی و منابع انسانی", summary: "حسابداری، مالیات، بیمه و جذب نیرو", image: "/images/services/service-finance.webp", tone: "mint" },
-  { id: "legal", title: "مجوزها، ثبت و مالکیت فکری", summary: "ثبت شرکت و برند، مجوزها و قراردادها", image: "/images/services/service-legal.webp", tone: "lilac" },
-  { id: "consulting", title: "مشاوره کسب‌وکار و تجاری‌سازی", summary: "از بررسی ایده تا برنامه رشد کسب‌وکار", image: "/images/services/service-consulting.webp", tone: "ice" },
-  { id: "support", title: "عملیات و پشتیبانی کسب‌وکار", summary: "پشتیبانی مشتری و کارهای اجرایی", image: "/images/services/service-support.webp", tone: "lilac" },
-  { id: "investment", title: "سرمایه‌گذاری و شتاب‌دهی", summary: "آمادگی جذب سرمایه و توسعه استارتاپ", image: "/images/services/service-investment.webp", tone: "ice" },
-  { id: "knowledge", title: "دانش‌بنیان، استانداردها و حمایت‌ها", summary: "مشاوره پرونده‌ها و مسیر استفاده از حمایت‌ها", image: "/images/services/service-knowledge.webp", tone: "amber" },
+  { id: "design", title: "طراحی و برندینگ", summary: "ظاهر برندت یکدست نیست؟ از هویت شروع کن", image: "/images/services/service-design.webp", tone: "pink" },
+  { id: "marketing", title: "دیجیتال مارکتینگ و رشد", summary: "از بازدید تا درخواست مشتری، مسیر را بسنج", image: "/images/services/service-marketing.webp", tone: "amber" },
+  { id: "development", title: "برنامه‌نویسی و توسعه محصول", summary: "ایده‌ات را به سایت، اپ یا نرم‌افزار تبدیل کن", image: "/images/services/service-development.webp", tone: "lavender" },
+  { id: "finance", title: "مالی، مالیاتی و منابع انسانی", summary: "حساب‌ها، تعهدات و امور نیروها را روشن کن", image: "/images/services/service-finance.webp", tone: "mint" },
+  { id: "legal", title: "مجوزها، ثبت و مالکیت فکری", summary: "ثبت، مجوز و قرارداد را با بررسی درست پیش ببر", image: "/images/services/service-legal.webp", tone: "lilac" },
+  { id: "consulting", title: "مشاوره کسب‌وکار و تجاری‌سازی", summary: "بین گزینه‌ها گیر کرده‌ای؟ با شواهد تصمیم بگیر", image: "/images/services/service-consulting.webp", tone: "ice" },
+  { id: "support", title: "عملیات و پشتیبانی کسب‌وکار", summary: "پیگیری‌های عقب‌افتاده را به فرایند تبدیل کن", image: "/images/services/service-support.webp", tone: "lilac" },
+  { id: "investment", title: "سرمایه‌گذاری و شتاب‌دهی", summary: "برای ارائه و گفت‌وگوی سرمایه آماده شو", image: "/images/services/service-investment.webp", tone: "ice" },
+  { id: "knowledge", title: "دانش‌بنیان، استانداردها و حمایت‌ها", summary: "مدارک و الزامات حمایت‌ها را مشخص کن", image: "/images/services/service-knowledge.webp", tone: "amber" },
 ];
 
 const OTHER_SERVICE = "other";
@@ -121,6 +121,18 @@ export default function ServicesClient() {
     }
   }
 
+  function discoverServices(event: MouseEvent<HTMLAnchorElement>) {
+    const section = document.getElementById("services-categories");
+    if (!section) return;
+    event.preventDefault();
+    window.history.replaceState(window.history.state, "", "#services-categories");
+    section.focus({ preventScroll: true });
+    section.scrollIntoView({
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+      block: "start",
+    });
+  }
+
   async function submitRequest(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting) return;
@@ -164,17 +176,17 @@ export default function ServicesClient() {
       <section className={styles.hero} aria-labelledby="services-hero-heading">
         <div className={styles.heroInner}>
           <div className={styles.heroCopy}>
-            <span className={styles.eyebrow}>خدمات تخصصی برای استارتاپ‌ها و کسب‌وکارها</span>
+            <span className={styles.eyebrow}>ایده داری یا بخشی از کسب‌وکارت گیر کرده؟</span>
             <h1 id="services-hero-heading" className={styles.heroTitle}>
               خدمات <span>رواج</span>
             </h1>
-            <p className={styles.heroSubtitle}>ساده، تخصصی، قابل پیگیری</p>
+            <p className={styles.heroSubtitle}>برای پروژه‌ات یک قدم روشن پیدا کن</p>
             <p className={styles.heroDescription}>
-              چه تازه به فکر راه‌اندازی استارتاپت افتاده باشی، چه بخواهی کسب‌وکار فعلی‌ات را رشد بدهی، رواج کنارت است.
-              از طراحی سایت و توسعه نرم‌افزار تا سئو، برندینگ و خدمات حقوقی، نیازت را ثبت کن تا بررسی کنیم و برای قدم بعدی با هم هماهنگ شویم.
+              سایت هنوز آماده نیست؟ بازدیدها به درخواست تبدیل نمی‌شوند؟ یا ثبت، مالیات و اجرای کارها عقب افتاده؟
+              از میان ۹ حوزه، نزدیک‌ترین خدمت به مسئله‌ات را پیدا کن؛ پروژه را توضیح بده تا درباره مسیر انجامش هماهنگ کنیم.
             </p>
             <div className={styles.heroActions}>
-              <a className={styles.primaryButton} href="#services-categories">
+              <a className={styles.primaryButton} href="#services-categories" onClick={discoverServices}>
                 <Search size={19} strokeWidth={2.6} aria-hidden="true" />
                 مشاهده خدمات
               </a>
@@ -198,10 +210,10 @@ export default function ServicesClient() {
         </div>
       </section>
 
-      <section id="services-categories" className={styles.servicesSection} aria-labelledby="services-categories-heading">
+      <section id="services-categories" tabIndex={-1} className={styles.servicesSection} aria-labelledby="services-categories-heading">
         <div className={styles.sectionHeading}>
-          <h2 id="services-categories-heading">دسته‌های خدمات رواج</h2>
-          <p>برای ساخت، راه‌اندازی یا توسعه استارتاپ و کسب‌وکارت، خدمات مورد نیازت را از میان ۹ حوزه تخصصی انتخاب کن.</p>
+          <h2 id="services-categories-heading">کدام بخش پروژه‌ات به کمک نیاز دارد؟</h2>
+          <p>یکی از ۹ حوزه را انتخاب کن، خدماتش را ببین و همان‌جا برای پروژه‌ات درخواست ثبت کن.</p>
         </div>
 
         <div className={styles.cards}>
@@ -237,7 +249,7 @@ export default function ServicesClient() {
 
       <section className={styles.stepsSection} aria-labelledby="services-steps-heading">
         <div className={styles.sectionHeading}>
-          <h2 id="services-steps-heading">از درخواست تا نتیجه، در سه قدم</h2>
+          <h2 id="services-steps-heading">لازم نیست همه جزئیات پروژه را از قبل بدانی</h2>
         </div>
         <div className={styles.steps}>
           <div className={styles.step}>
@@ -260,10 +272,10 @@ export default function ServicesClient() {
 
       <section className={styles.bottomBanner} aria-labelledby="services-help-heading">
         <div className={styles.bannerText}>
-          <h2 id="services-help-heading">برای استارتاپ یا کسب‌وکارت دنبال خدمت خاصی هستی؟</h2>
-          <p>اگر خدمت مورد نظرت در فهرست نیست، نیازت را توضیح بده تا تیم رواج آن را بررسی کند و برای ادامه مسیر با تو هماهنگ شود.</p>
+          <h2 id="services-help-heading">نمی‌دانی کدام خدمت برای پروژه‌ات مناسب است؟</h2>
+          <p>لازم نیست اسم تخصصی خدمت را بدانی. مشکل یا نتیجه‌ای که می‌خواهی را توضیح بده تا درخواستت بررسی شود.</p>
           <button type="button" onClick={() => openRequest()} className={styles.bannerButton}>
-            درخواست راهنمایی <ArrowLeft size={18} aria-hidden="true" />
+            نیازم را توضیح می‌دهم <ArrowLeft size={18} aria-hidden="true" />
           </button>
         </div>
         <div className={styles.bannerVisual}>

@@ -139,6 +139,9 @@
   padding-inline: clamp(12px, 2.1vw, 32px);
 }
 .servicesSection { padding-top: clamp(24px, 3.8vw, 46px); scroll-margin-top: 118px; }
+.servicesSection:focus { outline: none; }
+.servicesSection:target .sectionHeading { animation: servicesDiscoveryCue 1.05s ease-out 1; }
+@keyframes servicesDiscoveryCue { 0%,100% { filter:none; } 45% { filter:drop-shadow(0 0 12px rgba(116,49,218,.23)); } }
 .sectionHeading { text-align: center; margin-bottom: 23px; }
 .sectionHeading h2 { color: #12152c; font-size: clamp(22px, 2.45vw, 32px); font-weight: 900; letter-spacing: -.025em; line-height: 1.55; margin: 4px 0 2px; }
 .sectionHeading p { color: #73809c; font-weight: 600; font-size: 13px; line-height: 1.95; margin: 2px 0 0; }
