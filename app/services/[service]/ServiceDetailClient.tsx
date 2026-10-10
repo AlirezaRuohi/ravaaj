@@ -64,6 +64,16 @@ export default function ServiceDetailClient({ service }: { service: ServiceDetai
   function closeRequest() {
     if (!submitting) dialogRef.current?.close();
   }
+  function exploreServices() {
+    const section = document.getElementById("service-options");
+    if (!section) return;
+    window.history.replaceState(window.history.state, "", "#service-options");
+    section.focus({ preventScroll: true });
+    section.scrollIntoView({
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+      block: "start",
+    });
+  }
   async function submitRequest(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting) return;
@@ -120,7 +130,7 @@ export default function ServiceDetailClient({ service }: { service: ServiceDetai
               <button type="button" className={styles.primaryButton} onClick={() => openRequest()}>
                 ثبت درخواست <ArrowLeft size={18} aria-hidden="true" />
               </button>
-              <a className={styles.secondaryButton} href="#service-options">
+              <a className={styles.secondaryButton} href="#service-options" onClick={(event) => { event.preventDefault(); exploreServices(); }}>
                 آشنایی با خدمات <ChevronDown size={19} aria-hidden="true" />
               </a>
             </div>
@@ -139,7 +149,7 @@ export default function ServiceDetailClient({ service }: { service: ServiceDetai
           </div>
         </section>
 
-        <section id="service-options" className={styles.offersSection} aria-labelledby="options-heading">
+        <section id="service-options" tabIndex={-1} className={styles.offersSection} aria-labelledby="options-heading">
           <div className={styles.sectionTitle}>
             <div><span className={styles.kicker}>چه کارهایی انجام می‌دهیم؟</span><h2 id="options-heading">خدمات <em>{service.title}</em></h2></div>
             <p>روی هر کارت بزن تا فرم درخواست با زیرگروه همان خدمت باز شود.</p>
@@ -159,12 +169,6 @@ export default function ServiceDetailClient({ service }: { service: ServiceDetai
               );
             })}
           </div>
-        </section>
-
-        <section className={styles.perspective} aria-labelledby="perspective-heading">
-          <div className={styles.perspectiveIcon}><Target size={26} aria-hidden="true" /></div>
-          <div><span className={styles.kicker}>قبل از شروع همکاری</span><h2 id="perspective-heading">اول مسئله، بعد راه‌حل</h2><p>{service.note}</p></div>
-          <button type="button" onClick={() => openRequest()}>نیازم را ثبت می‌کنم <ArrowLeft size={18} aria-hidden="true" /></button>
         </section>
 
         <section className={styles.processSection} aria-labelledby="process-heading">
@@ -196,9 +200,23 @@ export default function ServiceDetailClient({ service }: { service: ServiceDetai
         </section>
 
         <section className={styles.finalCta} aria-labelledby="final-heading">
-          <div className={styles.finalBadge}><Rocket size={26} aria-hidden="true" /></div>
-          <div><span>برای شروع</span><h2 id="final-heading">درخواستت را توضیح بده</h2><p>بررسی می‌کنیم چه مسیری برای نیازت مناسب است.</p></div>
-          <button type="button" onClick={() => openRequest()}>ثبت درخواست <ArrowLeft size={19} aria-hidden="true" /></button>
+          <div className={styles.ctaContent}>
+            <span className={styles.ctaKicker}><Rocket size={17} aria-hidden="true" /> برای شروع</span>
+            <h2 id="final-heading">درخواستت را <em>توضیح بده</em></h2>
+            <p>نیازت را در چند خط بنویس تا مسیر انجام کار را با هم مشخص کنیم.</p>
+            <div className={styles.ctaActions}>
+              <button type="button" onClick={() => openRequest()}>
+                ثبت درخواست {service.title} <ArrowLeft size={19} aria-hidden="true" />
+              </button>
+              <span>انتخاب زیرگروه اختیاری است</span>
+            </div>
+          </div>
+          <div className={styles.ctaVisual} aria-hidden="true">
+            <span className={styles.ctaOrb} />
+            <div className={styles.ctaImage}>
+              <Image src={service.image} alt="" fill loading="lazy" sizes="(max-width: 700px) 260px, 340px" className={styles.ctaArtwork} />
+            </div>
+          </div>
         </section>
       </div>
 

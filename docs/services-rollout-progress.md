@@ -120,3 +120,10 @@ Only after service pages are validated, inspect actual existing API/database and
 - Wrapped the shared detail-page ArrowUpLeft glyph in a fixed 42px circular holder for each of the eight offers across all nine services.
 - On pointer hover or keyboard focus, the holder transitions to a fully white circular background with a soft shadow, and the glyph rotates 45 degrees to point straight upward. Kept the original directional cue outside interaction, reserved layout space to avoid shifts, and preserved reduced-motion behavior.
 - No changes to service links, request logic, APIs, database or Production. Check Preview READY, mobile/keyboard visuals, and browser hover before final QA score.
+
+## 2026-10-10 — Hero orbits, functional discovery CTA, and new final request banner (pending Preview QA)
+- Animated the hero's two decorative rings at slow opposing speeds using compositor-friendly transform rotation; asymmetric orbit markers make motion visible. Existing reduced-motion CSS disables animations.
+- The hero «آشنایی با خدمات» link now deliberately focuses and smoothly scrolls to the 8 offering cards, updates the anchor, and gives the first card a one-time guidance pulse. Respects reduced-motion preference and fixed header scroll-margin.
+- Removed the redundant «اول مسئله، بعد راه‌حل» intermediate banner from the shared nine-service detail template.
+- Redesigned the ending «برای شروع / درخواستت را توضیح بده» call to action as a premium high-contrast violet/gold card with a lazy-loaded existing category-specific 3D illustration, responsive image layout, and unchanged real request-dialog action. No new images or network sources.
+- API, databases, production and master untouched. Verify build and live desktop/mobile browser actions, scroll performance and accessibility before scoring.
