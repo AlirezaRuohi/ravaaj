@@ -109,3 +109,9 @@ Only after service pages are validated, inspect actual existing API/database and
 - Changed the shared nine-service subcategory listbox to absolute-positioned overlay with a raised stacking context, so opening it does not push contact/description fields down.
 - Restored shared hero/section elements and removed development-only hero/background/eyebrow overrides. Kept the distinctive gold underline on the development heading.
 - No changes to API, database, master or Production. Verify the new Preview build and test dropdown pointer/keyboard, viewport clipping, form and bottom-to-top scroll before scoring.
+
+## 2026-10-10 — Hover motion for service cards (awaiting Preview build and visual QA)
+- Shared nine-service offer cards now have short transform-based lift, accent halo fade-in, icon tilt, title/index emphasis and directional arrow movement on hover and keyboard focus.
+- Service landing cards retain their existing hover lift/image rotation and gain a subtle highlight overlay plus focus-visible counterpart. Primary/secondary service CTAs receive restrained lift and arrow motion.
+- No continuous animation, new JS, dependency or image; hover motion uses transform and opacity, with reduced-motion override and no global scroll changes.
+- Need READY Preview build, visual pointer/keyboard verification, mobile and bottom-to-hero scroll profiling before evidence-based scoring.
