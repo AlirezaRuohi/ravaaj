@@ -12,14 +12,14 @@
 | Service id | Public route | Status |
 | --- | --- | --- |
 | development | `/services/development` | Code updated; await latest build and browser-quality validation |
-| design | `/services/design` | Pending |
-| marketing | `/services/marketing` | Pending |
-| legal | `/services/legal` | Pending |
-| finance | `/services/finance` | Pending |
-| consulting | `/services/consulting` | Pending |
-| support | `/services/support` | Pending |
-| investment | `/services/investment` | Pending |
-| knowledge | `/services/knowledge` | Pending |
+| design | `/services/design` | Implemented in Preview branch; build and browser checks pending |
+| marketing | `/services/marketing` | Implemented in Preview branch; build and browser checks pending |
+| legal | `/services/legal` | Implemented in Preview branch; build and browser checks pending |
+| finance | `/services/finance` | Implemented in Preview branch; build and browser checks pending |
+| consulting | `/services/consulting` | Implemented in Preview branch; build and browser checks pending |
+| support | `/services/support` | Implemented in Preview branch; build and browser checks pending |
+| investment | `/services/investment` | Implemented in Preview branch; build and browser checks pending |
+| knowledge | `/services/knowledge` | Implemented in Preview branch; build and browser checks pending |
 
 ## Development detail scope
 - Eight asymmetric service cards: 2 larger cards + 3 + 3 on desktop; tablet and mobile responsive layouts.
@@ -73,3 +73,11 @@ Only after service pages are validated, inspect actual existing API/database and
 - Native `<details>` keeps semantic keyboard and screen-reader operation; question text stays on one visible line with ellipsis on narrow screens and full wording in the DOM/title. Answers are revealed on expansion only.
 - Subtle lavender hover/expanded states; restrained transitions and reduced-motion support retained. No other service layout, requests, database or Production paths changed.
 - Await Preview build verification and real browser/mobile visual verification before scoring.
+
+## 2026-10-10 — Eight category-specific service detail pages
+- Added isolated URLs via Next.js `/services/[service]` for design, marketing, legal, finance, consulting, support, investment and knowledge, with per-category content, SEO metadata, image, theme, 8 clickable subservice cards in 2+3+3 desktop rows and compact single-line accessible FAQ accordion.
+- Linked every category card on `/services` to its corresponding detail URL; preserved the main page general inquiry button and independent `/services/development`.
+- Every subservice card opens the existing contact inquiry modal with category fixed and subcategory preselected. Subcategory remains optional and has `سایر`. Submission uses existing rate-limited `/api/contact`; Preview database still requires dedicated safe connection, so functional persistence is not claimed.
+- Each page has dedicated SSR title, canonical, OpenGraph and schema.org Service/OfferCatalog; eight URLs are enumerated by `generateStaticParams`.
+- No testimonials, fake claims or project requirement. Visual interaction, Lighthouse scroll test, mobile browser and live inquiry persistence remain unverified; do not score without evidence.
+- RewriteLy_Humanizer `adapt_to_channel` called on sample design text and returned `needsProcessing: true`, not a completed rewrite. Text above is authored, not attributed to RewriteLy.

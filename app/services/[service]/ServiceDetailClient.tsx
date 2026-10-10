@@ -1,0 +1,222 @@
+"use client";
+
+import { useRef, useState, type CSSProperties, type FormEvent } from "react";
+import Image from "next/image";
+import Link from "next/link";
+import {
+  ArrowLeft, ArrowUpLeft, BadgeCheck, BookOpen, ChevronDown, ChevronLeft, CheckCircle2,
+  Layers, LayoutTemplate, LoaderCircle, MousePointer2,
+  Package, Palette, RefreshCcw, Rocket, Sparkles, Target, X,
+} from "lucide-react";
+import type { ServiceDetail } from "./service-data";
+import styles from "./details.module.css";
+
+const iconMap = {
+  palette: Palette, sparkles: Sparkles, layers: Layers, "mouse-pointer": MousePointer2,
+  package: Package, book: BookOpen, layout: LayoutTemplate, refresh: RefreshCcw,
+} as const;
+
+export default function ServiceDetailClient({ service }: { service: ServiceDetail }) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const [subcategory, setSubcategory] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [trackingId, setTrackingId] = useState<string | null>(null);
+  const [error, setError] = useState("");
+
+  const theme = {
+    "--accent": service.accent,
+    "--soft": service.soft,
+    "--edge": service.edge,
+    "--halo": service.halo,
+  } as CSSProperties;
+
+  function openRequest(selected = "") {
+    setSubcategory(selected);
+    setTrackingId(null);
+    setError("");
+    if (!dialogRef.current?.open) dialogRef.current?.showModal();
+  }
+  function closeRequest() {
+    if (!submitting) dialogRef.current?.close();
+  }
+  async function submitRequest(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (submitting) return;
+    const data = new FormData(event.currentTarget);
+    const description = String(data.get("description") || "").trim();
+    if (!description) {
+      setError("لطفاً درباره نیازت چند خط بنویس.");
+      return;
+    }
+    const selected = service.offers.some((item) => item.title === subcategory) || subcategory === "سایر" ? subcategory : "";
+    setSubmitting(true);
+    setError("");
+    try {
+      const response = await fetch("/api/contact", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: String(data.get("name") || "").trim(),
+          contact: String(data.get("contact") || "").trim(),
+          subject: "درخواست خدمات رواج",
+          message: `دسته خدمات: ${service.title}\nزیرگروه: ${selected || "انتخاب نشده"}\n\nشرح درخواست:\n${description}`,
+        }),
+      });
+      const body = (await response.json().catch(() => ({}))) as { trackingId?: string; message?: string };
+      if (!response.ok || !body.trackingId) {
+        setError(body.message || "درخواست ثبت نشد. لطفاً دوباره تلاش کن.");
+        return;
+      }
+      setTrackingId(body.trackingId);
+    } catch {
+      setError("اتصال برقرار نشد. لطفاً دوباره تلاش کن.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <main dir="rtl" className={styles.page} style={theme}>
+      <div className={styles.container}>
+        <nav className={styles.breadcrumb} aria-label="مسیر صفحه">
+          <Link href="/">رواج</Link><ChevronLeft size={14} aria-hidden="true" />
+          <Link href="/services">خدمات</Link><ChevronLeft size={14} aria-hidden="true" />
+          <span aria-current="page">{service.title}</span>
+        </nav>
+
+        <section className={styles.hero} aria-labelledby="detail-hero-title">
+          <div className={styles.heroText}>
+            <span className={styles.eyebrow}><Sparkles size={15} aria-hidden="true" /> {service.eyebrow}</span>
+            <h1 id="detail-hero-title">{service.headline} <em>{service.highlight}</em></h1>
+            <p className={styles.heroLead}>{service.lead}</p>
+            <p className={styles.heroIntro}>{service.intro}</p>
+            <div className={styles.heroActions}>
+              <button type="button" className={styles.primaryButton} onClick={() => openRequest()}>
+                ثبت درخواست <ArrowLeft size={18} aria-hidden="true" />
+              </button>
+              <a className={styles.secondaryButton} href="#service-options">
+                آشنایی با خدمات <ChevronDown size={19} aria-hidden="true" />
+              </a>
+            </div>
+            <div className={styles.heroPills}>
+              <span><CheckCircle2 size={16} aria-hidden="true" /> انتخاب خدمت بدون ثبت محصول</span>
+              <span><BadgeCheck size={16} aria-hidden="true" /> زیرگروه اختیاری</span>
+            </div>
+          </div>
+          <div className={styles.heroVisual}>
+            <span className={styles.ringOuter} aria-hidden="true" />
+            <span className={styles.ringInner} aria-hidden="true" />
+            <div className={styles.heroImage}>
+              <Image src={service.image} alt={`تصویر نمادین ${service.title} در رواج`} fill priority sizes="(max-width: 700px) 80vw, (max-width: 1100px) 40vw, 500px" className={styles.heroArtwork} />
+            </div>
+            <span className={styles.visualLabel}>{service.eyebrow}</span>
+          </div>
+        </section>
+
+        <section id="service-options" className={styles.offersSection} aria-labelledby="options-heading">
+          <div className={styles.sectionTitle}>
+            <div><span className={styles.kicker}>چه کارهایی انجام می‌دهیم؟</span><h2 id="options-heading">خدمات <em>{service.title}</em></h2></div>
+            <p>روی هر کارت بزن تا فرم درخواست با زیرگروه همان خدمت باز شود.</p>
+          </div>
+          <div className={styles.offerGrid}>
+            {service.offers.map((offer, index) => {
+              const Icon = iconMap[offer.icon as keyof typeof iconMap] || Layers;
+              return (
+                <button key={offer.title} type="button" className={styles.offerCard} onClick={() => openRequest(offer.title)} aria-label={`ثبت درخواست ${offer.title}`}>
+                  <span className={styles.cardHead}>
+                    <span className={styles.iconBubble}><Icon size={24} aria-hidden="true" /></span>
+                    <span className={styles.cardIndex}>{String(index + 1).padStart(2, "0")}</span>
+                  </span>
+                  <span className={styles.cardCopy}><strong>{offer.title}</strong><span>{offer.text}</span></span>
+                  <span className={styles.cardFoot}><span>{offer.detail}</span><ArrowUpLeft size={20} aria-hidden="true" /></span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        <section className={styles.perspective} aria-labelledby="perspective-heading">
+          <div className={styles.perspectiveIcon}><Target size={26} aria-hidden="true" /></div>
+          <div><span className={styles.kicker}>قبل از شروع همکاری</span><h2 id="perspective-heading">اول مسئله، بعد راه‌حل</h2><p>{service.note}</p></div>
+          <button type="button" onClick={() => openRequest()}>نیازم را ثبت می‌کنم <ArrowLeft size={18} aria-hidden="true" /></button>
+        </section>
+
+        <section className={styles.processSection} aria-labelledby="process-heading">
+          <div className={styles.sectionTitle}><div><span className={styles.kicker}>مسیر همکاری</span><h2 id="process-heading">از گفت‌وگو تا اقدام</h2></div><p>مراحل متناسب با نوع درخواست مشخص می‌شوند.</p></div>
+          <div className={styles.processGrid}>
+            {service.steps.map((step, index) => (
+              <article className={styles.processItem} key={step.title}>
+                <span className={styles.processNumber}>{String(index + 1).padStart(2, "0")}</span>
+                <strong>{step.title}</strong><p>{step.text}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        <section className={styles.faqSection} aria-labelledby="faq-heading">
+          <div className={styles.faqHeading}><span className={styles.kicker}>سؤال‌های متداول</span><h2 id="faq-heading">پرسش‌های کوتاه، پاسخ‌های روشن</h2></div>
+          <div className={styles.faqList}>
+            {service.faqs.map((item, index) => (
+              <details className={styles.faqItem} key={item.question}>
+                <summary>
+                  <span className={styles.faqIndex} aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
+                  <span className={styles.faqQuestion} title={item.question}>{item.question}</span>
+                  <span className={styles.faqChevron} aria-hidden="true"><ChevronDown size={19} /></span>
+                </summary>
+                <p>{item.answer}</p>
+              </details>
+            ))}
+          </div>
+        </section>
+
+        <section className={styles.finalCta} aria-labelledby="final-heading">
+          <div className={styles.finalBadge}><Rocket size={26} aria-hidden="true" /></div>
+          <div><span>برای شروع</span><h2 id="final-heading">درخواستت را توضیح بده</h2><p>بررسی می‌کنیم چه مسیری برای نیازت مناسب است.</p></div>
+          <button type="button" onClick={() => openRequest()}>ثبت درخواست <ArrowLeft size={19} aria-hidden="true" /></button>
+        </section>
+      </div>
+
+      <dialog ref={dialogRef} className={styles.dialog} aria-labelledby="service-detail-dialog-title"
+        onClick={(event) => { if (event.target === event.currentTarget) closeRequest(); }}
+        onCancel={(event) => { if (submitting) event.preventDefault(); }}>
+        <div className={styles.dialogPanel} dir="rtl">
+          <button className={styles.dialogClose} type="button" aria-label="بستن فرم" onClick={closeRequest} disabled={submitting}><X size={21} aria-hidden="true" /></button>
+          {trackingId ? (
+            <div className={styles.dialogSuccess} role="status">
+              <CheckCircle2 size={43} aria-hidden="true" />
+              <h2 id="service-detail-dialog-title">درخواست ثبت شد</h2>
+              <p>کد پیگیری تو:</p><strong dir="ltr">{trackingId}</strong>
+              <p>بعد از بررسی برای هماهنگی تماس می‌گیریم.</p>
+              <button type="button" className={styles.dialogSubmit} onClick={closeRequest}>بستن</button>
+            </div>
+          ) : (
+            <>
+              <h2 id="service-detail-dialog-title" className={styles.dialogTitle}>درخواست {service.title}</h2>
+              <p className={styles.dialogIntro}>برای شروع، چند خط درباره نیازت بنویس.</p>
+              <form className={styles.requestForm} onSubmit={submitRequest}>
+                <div className={styles.serviceLabel}><span>دسته خدمات</span><strong>{service.title}</strong></div>
+                <label htmlFor="detail-subcategory">زیرگروه <small>(اختیاری)</small></label>
+                <select id="detail-subcategory" value={subcategory} onChange={(event) => setSubcategory(event.target.value)}>
+                  <option value="">بدون انتخاب زیرگروه</option>
+                  {service.offers.map((offer) => <option value={offer.title} key={offer.title}>{offer.title}</option>)}
+                  <option value="سایر">سایر</option>
+                </select>
+                <label htmlFor="detail-name">نام شما</label>
+                <input id="detail-name" name="name" autoComplete="name" maxLength={120} placeholder="نام و نام خانوادگی" required />
+                <label htmlFor="detail-contact">راه ارتباطی</label>
+                <input id="detail-contact" name="contact" autoComplete="email" maxLength={160} placeholder="شماره تماس یا ایمیل" required />
+                <label htmlFor="detail-description">شرح درخواست</label>
+                <textarea id="detail-description" name="description" maxLength={3500} rows={4} placeholder="چه خدمتی می‌خواهی و چه نتیجه‌ای انتظار داری؟" required />
+                {error ? <p className={styles.formError} role="alert">{error}</p> : null}
+                <button type="submit" disabled={submitting} className={styles.dialogSubmit}>
+                  {submitting ? <><LoaderCircle size={19} className={styles.spinner} aria-hidden="true" /> در حال ثبت...</> : <>ثبت درخواست <ArrowLeft size={19} aria-hidden="true" /></>}
+                </button>
+              </form>
+            </>
+          )}
+        </div>
+      </dialog>
+    </main>
+  );
+}

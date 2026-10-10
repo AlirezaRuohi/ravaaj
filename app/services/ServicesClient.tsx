@@ -220,27 +220,16 @@ export default function ServicesClient() {
             );
             const className = `${styles.serviceCard} ${styles[service.tone]}`;
             const style = { animationDelay: `${Math.min(index, 5) * 65}ms` };
-            return service.id === "development" ? (
+            return (
               <Link
                 key={service.id}
-                href="/services/development"
+                href={`/services/${service.id}`}
                 className={className}
                 style={style}
                 aria-label={`مشاهده جزئیات ${service.title}`}
               >
                 {content}
               </Link>
-            ) : (
-              <button
-                key={service.id}
-                type="button"
-                className={className}
-                style={style}
-                onClick={() => openRequest(service.id)}
-                aria-label={`ثبت درخواست برای ${service.title}`}
-              >
-                {content}
-              </button>
             );
           })}
         </div>
