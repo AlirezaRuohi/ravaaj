@@ -157,3 +157,8 @@ Only after service pages are validated, inspect actual existing API/database and
 ## 2026-10-10 — TypeScript fix for Preview DB alias
 - Vercel build for 60790347 failed before deployment (TS2559): NodeJS.ProcessEnv could not match an all-optional weak Environment interface.
 - Resolved by adding a string/undefined index signature to the environment argument type. No logic or credentials changed. Rebuild required before runtime DB connectivity can be asserted.
+
+## 2026-10-10 — User services dashboard UI and product entry point (migration pending)
+- Added a /me/services workspace-scoped dashboard section with real request list, detail/history, scoped conversation, category selection, optional owned-product dropdown and submission form; empty/loading/error states are explicit and numbers derive only from API records.
+- Linked dashboard sidebar and overview, plus a service action within owned-product details. No paid/status promises are displayed; only stored status/history are presented.
+- The feature requires additive 20261010190000_service_requests_workspace_product migration before database writes can work. Shared live DB is unchanged; no migration/seed/test writes executed.

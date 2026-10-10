@@ -48,6 +48,7 @@ import {
   FileText,
   Bell,
   Bookmark,
+  BriefcaseBusiness,
   Box,
   Gauge,
   Rocket,
@@ -994,6 +995,7 @@ function ForMeDashboardPanel({
       <WelcomeHero stats={realStats} todayCount={metrics ? metrics.todayCount : null} />
 
       <ForMeCompactActions />
+      <Link href="/me/services" className="group flex items-center justify-between gap-3 rounded-[1.5rem] border border-violet-200 bg-gradient-to-l from-violet-700 to-indigo-800 p-4 text-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg sm:p-5"><span className="flex items-center gap-3"><BriefcaseBusiness className="h-6 w-6"/><span className="font-black">خدمات من <span className="mt-1 block text-xs font-medium text-violet-100">ثبت و پیگیری سفارش‌های خدماتی</span></span></span><ArrowLeft className="h-5 w-5 transition group-hover:-translate-x-1"/></Link>
 
       <section className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_420px] 2xl:grid-cols-[minmax(0,1fr)_460px]">
         <div className="space-y-5">
@@ -3139,6 +3141,9 @@ function ProductManageDetail({
                 <Clock className="h-4 w-4" /> در انتظار تأیید
               </span>
             )}
+            <Link href={`/me/services?product=${encodeURIComponent(item.slug)}`} className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-violet-200 bg-violet-700 px-4 text-xs font-black text-white transition hover:bg-violet-800">
+              <BriefcaseBusiness className="h-4 w-4" /> خدمات برای این محصول
+            </Link>
             <button type="button" onClick={onDelete} className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-rose-100 bg-white px-4 text-xs font-black text-rose-500 transition hover:bg-rose-50">
               <Trash2 className="h-4 w-4" /> حذف
             </button>

@@ -10,6 +10,7 @@ import {
   Bell,
   Bookmark,
   Box,
+  BriefcaseBusiness,
   CalendarCheck,
   ChevronDown,
   CreditCard,
@@ -124,6 +125,7 @@ const navGroups: DashboardNavGroup[] = [
     label: "پیگیری‌های من",
     icon: Inbox,
     items: [
+      { label: "خدمات من", href: "/me/services", icon: BriefcaseBusiness },
       { label: "حمایت‌های من", href: "/me?view=supports", view: "supports", icon: Heart },
       { label: "همراهی‌های حمایت‌شده", href: "/me?view=campaign-tracking", view: "campaign-tracking", icon: Rocket, badgeKey: "campaign-tracking" },
       { label: "گفت‌وگوهای من", href: "/me?view=messages", view: "messages", icon: MessageCircle, badgeKey: "messages" },
