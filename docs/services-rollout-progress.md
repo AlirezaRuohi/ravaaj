@@ -11,15 +11,15 @@
 ## Ordered service pages
 | Service id | Public route | Status |
 | --- | --- | --- |
-| development | `/services/development` | Code updated; await latest build and browser-quality validation |
-| design | `/services/design` | Implemented in Preview branch; build and browser checks pending |
-| marketing | `/services/marketing` | Implemented in Preview branch; build and browser checks pending |
-| legal | `/services/legal` | Implemented in Preview branch; build and browser checks pending |
-| finance | `/services/finance` | Implemented in Preview branch; build and browser checks pending |
-| consulting | `/services/consulting` | Implemented in Preview branch; build and browser checks pending |
-| support | `/services/support` | Implemented in Preview branch; build and browser checks pending |
-| investment | `/services/investment` | Implemented in Preview branch; build and browser checks pending |
-| knowledge | `/services/knowledge` | Implemented in Preview branch; build and browser checks pending |
+| development | `/services/development` | Preview READY; SSR verified (200); browser and form persistence unverified |
+| design | `/services/design` | Preview READY; SSR verified (200); browser and form persistence unverified |
+| marketing | `/services/marketing` | Preview READY; SSR verified (200); browser and form persistence unverified |
+| legal | `/services/legal` | Preview READY; SSR verified (200); browser and form persistence unverified |
+| finance | `/services/finance` | Preview READY; SSR verified (200); browser and form persistence unverified |
+| consulting | `/services/consulting` | Preview READY; SSR verified (200); browser and form persistence unverified |
+| support | `/services/support` | Preview READY; SSR verified (200); browser and form persistence unverified |
+| investment | `/services/investment` | Preview READY; SSR verified (200); browser and form persistence unverified |
+| knowledge | `/services/knowledge` | Preview READY; SSR verified (200); browser and form persistence unverified |
 
 ## Development detail scope
 - Eight asymmetric service cards: 2 larger cards + 3 + 3 on desktop; tablet and mobile responsive layouts.
@@ -81,3 +81,10 @@ Only after service pages are validated, inspect actual existing API/database and
 - Each page has dedicated SSR title, canonical, OpenGraph and schema.org Service/OfferCatalog; eight URLs are enumerated by `generateStaticParams`.
 - No testimonials, fake claims or project requirement. Visual interaction, Lighthouse scroll test, mobile browser and live inquiry persistence remain unverified; do not score without evidence.
 - RewriteLy_Humanizer `adapt_to_channel` called on sample design text and returned `needsProcessing: true`, not a completed rewrite. Text above is authored, not attributed to RewriteLy.
+
+## 2026-10-10 — Service routes deployed and sitemap integration
+- Commit `2467d367` deployed READY at `https://rawag-40444kd68-alirezas-projects-891f95ca.vercel.app`.
+- Verified by authenticated GET: each of eight new detail pages returned 200 with an H1, correct page title, canonical, Service JSON-LD, 8 clickable request cards, optional subcategory and `سایر`, and 4 native single-row FAQ accordions.
+- Main `/services` returned 200 and exposes all nine correct service detail links.
+- Added `/services` and all nine detail URLs to `app/sitemap.ts` static entries, sourced from the same `detailIds` catalog that drives the eight dynamic routes. Sitemap Preview build verification pending at this checkpoint.
+- Unit suite, lint, TS and Next build for commit `2467d367` passed. True browser interactions, Lighthouse, scroll return-to-hero performance and persistent contact DB POST remain untested; score out of 100 unknown and not 90+.

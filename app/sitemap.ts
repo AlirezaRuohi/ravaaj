@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { detailIds } from "@/app/services/[service]/service-data";
 import { PublicProfileVisibility, ReviewStatus } from "@prisma/client";
 import { PUBLIC_CAMPAIGN_LIFECYCLES } from "@/lib/campaign-access-policy";
 import { listPublishedBlogArticles } from "@/lib/blog/article-store";
@@ -27,6 +28,9 @@ function staticEntries(): MetadataRoute.Sitemap {
     { url: `${SITE_URL}/blog`, changeFrequency: "weekly", priority: 0.8 },
     { url: `${SITE_URL}/about`, changeFrequency: "monthly", priority: 0.6 },
     { url: `${SITE_URL}/faq`, changeFrequency: "monthly", priority: 0.6 },
+    { url: `${SITE_URL}/services`, changeFrequency: "weekly", priority: 0.9 },
+    { url: `${SITE_URL}/services/development`, changeFrequency: "monthly", priority: 0.8 },
+    ...detailIds.map((service) => ({ url: `${SITE_URL}/services/${service}`, changeFrequency: "monthly" as const, priority: 0.78 })),
     { url: `${SITE_URL}/contact`, changeFrequency: "monthly", priority: 0.5 },
     { url: `${SITE_URL}/status`, changeFrequency: "hourly", priority: 0.5 },
     { url: `${SITE_URL}/terms`, changeFrequency: "monthly", priority: 0.3 },
