@@ -176,14 +176,14 @@ export default function ServicesClient() {
       <section className={styles.hero} aria-labelledby="services-hero-heading">
         <div className={styles.heroInner}>
           <div className={styles.heroCopy}>
-            <span className={styles.eyebrow}>ایده داری یا بخشی از کسب‌وکارت گیر کرده؟</span>
+            <span className={styles.eyebrow}>پروژه‌ات کجا گیر کرده؟</span>
             <h1 id="services-hero-heading" className={styles.heroTitle}>
               خدمات <span>رواج</span>
             </h1>
-            <p className={styles.heroSubtitle}>برای پروژه‌ات یک قدم روشن پیدا کن</p>
+            <p className={styles.heroSubtitle}>کاری که عقب افتاده را به جریان بینداز</p>
             <p className={styles.heroDescription}>
-              سایت هنوز آماده نیست؟ بازدیدها به درخواست تبدیل نمی‌شوند؟ یا ثبت، مالیات و اجرای کارها عقب افتاده؟
-              از میان ۹ حوزه، نزدیک‌ترین خدمت به مسئله‌ات را پیدا کن؛ پروژه را توضیح بده تا درباره مسیر انجامش هماهنگ کنیم.
+              ساخت سایت مانده؟ مشتری از سایتت خرید نمی‌کند؟ کارهای مالی و ثبتی وقتت را گرفته؟
+              ببین رواج در چه بخش‌هایی می‌تواند کمک کند و درخواست همان کار را ثبت کن.
             </p>
             <div className={styles.heroActions}>
               <a className={styles.primaryButton} href="#services-categories" onClick={discoverServices}>
@@ -212,8 +212,8 @@ export default function ServicesClient() {
 
       <section id="services-categories" tabIndex={-1} className={styles.servicesSection} aria-labelledby="services-categories-heading">
         <div className={styles.sectionHeading}>
-          <h2 id="services-categories-heading">کدام بخش پروژه‌ات به کمک نیاز دارد؟</h2>
-          <p>یکی از ۹ حوزه را انتخاب کن، خدماتش را ببین و همان‌جا برای پروژه‌ات درخواست ثبت کن.</p>
+          <h2 id="services-categories-heading">کدام کار هنوز روی زمین مانده؟</h2>
+          <p>از طراحی و توسعه تا بازاریابی، امور مالی و حقوقی؛ از همان کاری شروع کن که الان نیاز داری.</p>
         </div>
 
         <div className={styles.cards}>
@@ -249,22 +249,22 @@ export default function ServicesClient() {
 
       <section className={styles.stepsSection} aria-labelledby="services-steps-heading">
         <div className={styles.sectionHeading}>
-          <h2 id="services-steps-heading">لازم نیست همه جزئیات پروژه را از قبل بدانی</h2>
+          <h2 id="services-steps-heading">از ایده تا درخواست، فقط سه قدم</h2>
         </div>
         <div className={styles.steps}>
           <div className={styles.step}>
             <span className={styles.stepIcon}><Grid2X2 size={29} aria-hidden="true" /></span>
-            <div className={styles.stepText}><strong>انتخاب خدمت</strong><p>از میان خدمات تخصصی، گزینه مناسب کسب‌وکارت را پیدا کن.</p></div>
+            <div className={styles.stepText}><strong>خدمتت را پیدا کن</strong><p>سایت، طراحی، بازاریابی یا هر کاری که مانده را انتخاب کن.</p></div>
             <span className={styles.stepNumber}>۱</span>
           </div>
           <div className={styles.step}>
             <span className={styles.stepIcon}><FilePlus2 size={29} aria-hidden="true" /></span>
-            <div className={styles.stepText}><strong>ثبت درخواست</strong><p>درباره پروژه، هدفت و نتیجه‌ای که می‌خواهی چند خط بنویس.</p></div>
+            <div className={styles.stepText}><strong>نیازت را بنویس</strong><p>بگو چه مشکلی داری یا قرار است چه کاری انجام شود.</p></div>
             <span className={styles.stepNumber}>۲</span>
           </div>
           <div className={styles.step}>
             <span className={styles.stepIcon}><CheckCircle2 size={29} aria-hidden="true" /></span>
-            <div className={styles.stepText}><strong>بررسی و هماهنگی</strong><p>تیم رواج نیازت را بررسی می‌کند و درباره مراحل و برآورد هزینه با تو تماس می‌گیرد.</p></div>
+            <div className={styles.stepText}><strong>قدم بعد را مشخص کنیم</strong><p>درخواست بررسی می‌شود و برای محدوده کار و برآورد با تو هماهنگ می‌کنیم.</p></div>
             <span className={styles.stepNumber}>۳</span>
           </div>
         </div>
@@ -272,8 +272,8 @@ export default function ServicesClient() {
 
       <section className={styles.bottomBanner} aria-labelledby="services-help-heading">
         <div className={styles.bannerText}>
-          <h2 id="services-help-heading">نمی‌دانی کدام خدمت برای پروژه‌ات مناسب است؟</h2>
-          <p>لازم نیست اسم تخصصی خدمت را بدانی. مشکل یا نتیجه‌ای که می‌خواهی را توضیح بده تا درخواستت بررسی شود.</p>
+          <h2 id="services-help-heading">نمی‌دانی کدام تخصص را لازم داری؟</h2>
+          <p>فقط کاری را که می‌خواهی انجام شود تعریف کن. از همین‌جا درخواستت را بررسی می‌کنیم.</p>
           <button type="button" onClick={() => openRequest()} className={styles.bannerButton}>
             نیازم را توضیح می‌دهم <ArrowLeft size={18} aria-hidden="true" />
           </button>
@@ -368,7 +368,7 @@ export default function ServicesClient() {
                   {submitting ? <LoaderCircle className={styles.spinner} size={20} aria-hidden="true" /> : <ArrowLeft size={19} aria-hidden="true" />}
                   {submitting ? "در حال ارسال..." : "ارسال درخواست"}
                 </button>
-                <p className={styles.formNote}>هزینه و زمان انجام خدمات پس از بررسی درخواست اعلام می‌شود.</p>
+                <p className={styles.formNote}>زمان و هزینه بعد از مشخص شدن محدوده کار برآورد می‌شود.</p>
               </form>
             </>
           )}

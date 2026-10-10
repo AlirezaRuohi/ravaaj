@@ -134,3 +134,10 @@ Only after service pages are validated, inspect actual existing API/database and
 - The nine service detail pages have distinct problem-led hero headlines, evidence-grounded leads/intros and tailored closing CTA prompts. Shared service offer/procedure helper copy and trust copy were revised to communicate the request flow.
 - Only presentation strings, per-service display metadata, scroll interaction and styling were modified. The request modal/API contract, databases, Production and master remain unchanged.
 - Pending: Vercel Preview lint/typecheck/tests/build, browser click/scroll/focus, mobile viewport and conversion-flow QA; quantitative score unknown until tested.
+
+## 2026-10-10 — Remove redundant service-page microcopy and sharpen need-led hooks
+- Removed the visible «انتخاب زیرگروه اختیاری است» banner note across all 9 service detail pages, along with generic hero reassurance pills, redundant modal intro and decorative «برای شروع» kicker.
+- Rewrote public services landing hero, category intro, 3-step and final help banner with specific, concise customer problems and direct next steps. Kept a transparent time/cost note.
+- Rewrote the 9 service-detail hero intro paragraphs and bottom request prompts per service, retaining truthful caveats for investments and knowledge evaluations and discouraging sensitive disclosures in public legal/finance intake.
+- RewriteLy_Humanizer adapt_to_channel and humanize_text were invoked with landing copy; both returned needsProcessing=true and originalText with no finished rewritten copy. No unverified plugin text was applied. Changes here are independently authored and code-reviewed.
+- All changes are strictly client-visible copy/data, not request submission, API, database, master or Production. Await Preview build, browser validation and interaction QA before rating.

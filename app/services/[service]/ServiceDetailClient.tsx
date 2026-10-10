@@ -134,10 +134,6 @@ export default function ServiceDetailClient({ service }: { service: ServiceDetai
                 آشنایی با خدمات <ChevronDown size={19} aria-hidden="true" />
               </a>
             </div>
-            <div className={styles.heroPills}>
-              <span><CheckCircle2 size={16} aria-hidden="true" /> بدون طرح کامل هم می‌توانی شروع کنی</span>
-              <span><BadgeCheck size={16} aria-hidden="true" /> ابتدا محدوده کار روشن می‌شود</span>
-            </div>
           </div>
           <div className={styles.heroVisual}>
             <span className={styles.ringOuter} aria-hidden="true" />
@@ -152,7 +148,7 @@ export default function ServiceDetailClient({ service }: { service: ServiceDetai
         <section id="service-options" tabIndex={-1} className={styles.offersSection} aria-labelledby="options-heading">
           <div className={styles.sectionTitle}>
             <div><span className={styles.kicker}>چه کارهایی انجام می‌دهیم؟</span><h2 id="options-heading">خدمات <em>{service.title}</em></h2></div>
-            <p>آن بخشی را انتخاب کن که الان بیشترین کمک را به پروژه‌ات می‌کند؛ مستقیم به فرم همان خدمت می‌روی.</p>
+            <p>به جای شرح طولانی، از همان کاری شروع کن که برایش کمک می‌خواهی.</p>
           </div>
           <div className={styles.offerGrid}>
             {service.offers.map((offer, index) => {
@@ -172,7 +168,7 @@ export default function ServiceDetailClient({ service }: { service: ServiceDetai
         </section>
 
         <section className={styles.processSection} aria-labelledby="process-heading">
-          <div className={styles.sectionTitle}><div><span className={styles.kicker}>مسیر همکاری</span><h2 id="process-heading">بعد از ثبت درخواست چه می‌شود؟</h2></div><p>قبل از اجرا، درباره محدوده کار و قدم بعدی هماهنگ می‌کنیم.</p></div>
+          <div className={styles.sectionTitle}><div><span className={styles.kicker}>بعد از درخواست</span><h2 id="process-heading">مسیر کار چطور پیش می‌رود؟</h2></div></div>
           <div className={styles.processGrid}>
             {service.steps.map((step, index) => (
               <article className={styles.processItem} key={step.title}>
@@ -201,14 +197,12 @@ export default function ServiceDetailClient({ service }: { service: ServiceDetai
 
         <section className={styles.finalCta} aria-labelledby="final-heading">
           <div className={styles.ctaContent}>
-            <span className={styles.ctaKicker}><Rocket size={17} aria-hidden="true" /> برای شروع</span>
             <h2 id="final-heading">{service.ctaHook} <em>{service.ctaHighlight}</em></h2>
             <p>{service.ctaText}</p>
             <div className={styles.ctaActions}>
               <button type="button" onClick={() => openRequest()}>
                 ثبت درخواست {service.title} <ArrowLeft size={19} aria-hidden="true" />
               </button>
-              <span>انتخاب زیرگروه اختیاری است</span>
             </div>
           </div>
           <div className={styles.ctaVisual} aria-hidden="true">
@@ -236,7 +230,6 @@ export default function ServiceDetailClient({ service }: { service: ServiceDetai
           ) : (
             <>
               <h2 id="service-detail-dialog-title" className={styles.dialogTitle}>درخواست {service.title}</h2>
-              <p className={styles.dialogIntro}>برای شروع، چند خط درباره نیازت بنویس.</p>
               <form className={styles.requestForm} onSubmit={submitRequest}>
                 <div className={styles.serviceLabel}><span>دسته خدمات</span><strong>{service.title}</strong></div>
                 <ServiceSubcategoryPicker value={subcategory} onChange={setSubcategory} options={service.offers.map((offer) => ({ value: offer.title, label: offer.title }))} disabled={submitting} />
@@ -252,7 +245,7 @@ export default function ServiceDetailClient({ service }: { service: ServiceDetai
                 </div>
                 <div className={styles.formField}>
                   <label htmlFor="detail-description">شرح درخواست</label>
-                  <textarea id="detail-description" name="description" maxLength={3500} rows={3} placeholder="چه خدمتی می‌خواهی و چه نتیجه‌ای انتظار داری؟" required />
+                  <textarea id="detail-description" name="description" maxLength={3500} rows={3} placeholder="چه چیزی می‌خواهی ساخته، اصلاح یا انجام شود؟" required />
                 </div>
                 {error ? <p className={styles.formError} role="alert">{error}</p> : null}
                 <button type="submit" disabled={submitting} className={styles.dialogSubmit}>
