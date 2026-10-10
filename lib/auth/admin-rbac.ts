@@ -54,6 +54,7 @@ export const ROUTE_POLICIES: Record<string, RoutePolicy> = {
   signals: { title: "سیگنال‌ها", entity: "signals", read: ["signals.view"], update: ["signals.invalidate"] },
   messages: { title: "پیام‌ها", entity: "messageThreads", read: ["messages.view_sensitive"], update: ["messages.redact", "messages.lock_thread"] },
   tickets: { title: "تیکت‌ها", entity: "tickets", read: ["tickets.manage"], create: ["tickets.manage"], update: ["tickets.manage"], delete: ["tickets.manage"] },
+  "service-requests": { title: "سفارش‌های خدمات", entity: "tickets", read: ["tickets.manage"], update: ["tickets.manage"] },
   complaints: { title: "شکایت‌ها", entity: "complaints", read: ["complaints.view", "complaints.manage"], update: ["complaints.manage", "complaints.decide"], delete: ["complaints.decide"] },
   evidence: { title: "Evidence Vault", entity: "evidenceVault", read: ["evidence.view"], create: ["evidence.upload"], update: ["evidence.upload"], delete: ["evidence.upload"] },
   risks: { title: "Trust & Safety", entity: "riskFlags", read: ["risk.manage", "trust.flag", "trust_badges.manage"], create: ["risk.manage", "trust.flag"], update: ["risk.manage", "trust.flag"], delete: ["risk.manage"] },

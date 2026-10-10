@@ -162,3 +162,7 @@ Only after service pages are validated, inspect actual existing API/database and
 - Added a /me/services workspace-scoped dashboard section with real request list, detail/history, scoped conversation, category selection, optional owned-product dropdown and submission form; empty/loading/error states are explicit and numbers derive only from API records.
 - Linked dashboard sidebar and overview, plus a service action within owned-product details. No paid/status promises are displayed; only stored status/history are presented.
 - The feature requires additive 20261010190000_service_requests_workspace_product migration before database writes can work. Shared live DB is unchanged; no migration/seed/test writes executed.
+
+## 2026-10-10 — Admin services operations, code only
+- New /admin/service-requests inbox with verified admin-session ticket-management RBAC, list, status history and threaded replies; admin API status/reply writes are protected by same-origin and rate limits.
+- No live schema migration or test data changes; Preview requests return explicit schema-pending until user separately approves running the additive migration.

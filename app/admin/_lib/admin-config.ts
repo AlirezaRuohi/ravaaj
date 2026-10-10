@@ -27,6 +27,7 @@ export const adminRoutes: AdminRouteConfig[] = [
   { slug: "signals", entity: "signals", title: "سیگنال‌ها", singular: "سیگنال", description: "علاقه، ذخیره، دنبال‌کردن، تمایل به تست و شناسایی سیگنال‌های غیرواقعی", group: "اعتماد و پشتیبانی" },
   { slug: "messages", entity: "messageThreads", title: "پیام‌ها و درخواست خرید", singular: "پیام", description: "مشاهده محدود، Redaction، قفل مکالمه و پرداخت خارج از رواج", group: "اعتماد و پشتیبانی", critical: true },
   { slug: "tickets", entity: "tickets", title: "تیکت‌ها", singular: "تیکت", description: "ورودی، خروجی، SLA، نیاز به پاسخ، مدرک و پرونده مرتبط", group: "اعتماد و پشتیبانی" },
+  { slug: "service-requests", entity: "tickets", title: "سفارش‌های خدمات", singular: "سفارش", description: "بررسی خدمات، پاسخ به مشتری و پیگیری اجرای پروژه", group: "اعتماد و پشتیبانی" },
   { slug: "complaints", entity: "complaints", title: "شکایت و گزارش تخلف", singular: "شکایت", description: "Evidence، داوری داخلی، Enforcement، Refund و توقف تسویه", group: "اعتماد و پشتیبانی", badge: "SLA" },
   { slug: "evidence", entity: "evidenceVault", title: "مخزن مدارک", singular: "مدرک", description: "رسید، قرارداد، شبا، دمو، شکایت، نقطه عطف و سطح محرمانگی", group: "اعتماد و پشتیبانی", critical: true },
   { slug: "risks", entity: "riskFlags", title: "اعتماد و ایمنی", singular: "پرچم ریسک", description: "رفتار مشکوک، پرداخت خارج از رواج، رسانه مشکوک، بازپرداخت بالا و کاربر یا سازمان پرریسک", group: "اعتماد و پشتیبانی", badge: "ریسک" },

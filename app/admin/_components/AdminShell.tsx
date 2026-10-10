@@ -65,6 +65,7 @@ const routeIcons: Record<string, IconComponent> = {
   signals: Activity,
   messages: MessageSquare,
   tickets: LifeBuoy,
+  "service-requests": LifeBuoy,
   complaints: ShieldAlert,
   evidence: LockKeyhole,
   risks: Flag,
