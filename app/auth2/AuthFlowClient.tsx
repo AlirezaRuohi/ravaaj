@@ -388,20 +388,20 @@ export default function AuthFlowClient() {
   }
 
   return (
-    <main lang="fa" dir="rtl" className="relative h-dvh overflow-hidden bg-[#fbfbff] px-4 py-4 text-right [direction:rtl] sm:px-6 lg:px-8">
+    <main lang="fa" dir="rtl" className="relative flex h-dvh min-h-0 items-center justify-center overflow-hidden bg-[#fbfbff] px-4 py-4 text-right [direction:rtl] sm:px-6 lg:px-8">
       <div className="pointer-events-none absolute inset-0 -z-10">
         <div className="absolute -right-24 top-10 h-96 w-96 rounded-full bg-violet-200/35 blur-3xl" />
         <div className="absolute left-0 top-32 h-96 w-96 rounded-full bg-amber-100/40 blur-3xl" />
         <div className="absolute bottom-0 right-0 h-[22rem] w-[22rem] rounded-full bg-violet-100/45 blur-3xl" />
       </div>
 
-      <section className="mx-auto grid h-full max-w-7xl items-center gap-7 lg:grid-cols-[0.95fr_1.05fr] lg:gap-10 lg:[direction:ltr]">
+      <section className="mx-auto grid h-full min-h-0 w-full max-w-7xl grid-rows-[minmax(0,1fr)] items-center gap-7 lg:grid-rows-none lg:grid-cols-[0.95fr_1.05fr] lg:gap-10 lg:[direction:ltr]">
         <div dir="rtl" className="order-2 hidden lg:order-1 lg:block">
           <LeftHero isSuccess={isSuccess} />
         </div>
 
-        <div dir="rtl" className="order-1 lg:order-2">
-          <section className="mx-auto max-h-[calc(100dvh-2rem)] w-full max-w-[32.5rem] overflow-y-auto overscroll-contain rounded-[2rem] border border-violet-100 bg-white/92 p-5 shadow-2xl shadow-violet-100/65 backdrop-blur-xl transition duration-200 hover:shadow-violet-200/75 sm:p-6 lg:p-7 [scrollbar-width:thin] [@media(max-height:720px)]:p-4">
+        <div dir="rtl" className="order-1 flex min-h-0 w-full items-center justify-center lg:order-2">
+          <section className="mx-auto min-h-0 max-h-[calc(100dvh-2rem)] w-full max-w-[32.5rem] overflow-y-auto overscroll-contain rounded-[2rem] border border-violet-100 bg-white/92 p-5 shadow-2xl shadow-violet-100/65 backdrop-blur-xl transition duration-200 hover:shadow-violet-200/75 sm:p-6 lg:p-7 [scrollbar-width:thin] [@media(max-height:720px)]:p-4">
             <AuthCardHeader step={step} identifier={normalizedIdentifier} mode={mode} />
 
             {step === "login" ? (
