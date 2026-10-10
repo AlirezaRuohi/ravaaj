@@ -1,4 +1,7 @@
 import { PrismaClient } from "@prisma/client";
+import { configureSharedPreviewDatabase } from "./preview-database-env";
+
+configureSharedPreviewDatabase(process.env);
 
 // Singleton — avoids exhausting Postgres connections during Next.js hot reload.
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };

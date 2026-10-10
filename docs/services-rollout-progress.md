@@ -146,3 +146,10 @@ Only after service pages are validated, inspect actual existing API/database and
 - Removed both the generic offer-section kicker «چه کارهایی انجام می‌دهیم؟» and the entire explanatory paragraph «به جای شرح طولانی، از همان کاری شروع کن که برایش کمک می‌خواهی.» from the shared ServiceDetailClient.
 - The section now contains only its service-specific heading followed directly by the same eight interactive offering cards. No substitute slogan or instructional text was added.
 - Removed orphaned CSS for the deleted section-title paragraph. Other sections, offer copy, request dialogs, API/DB, master and Production untouched. Preview build and interactive QA pending.
+
+## 2026-10-10 — Shared existing PostgreSQL for the services beta (awaiting runtime verification)
+- User requested that beta use the existing Rawag database, not a new/branched database. Confirmed Vercel already exposes sensitive POSTGRES_PRISMA_URL to Production and Preview, but DATABASE_URL is Production-only and its secret value cannot be retrieved through the available tools.
+- Set RAWAG_BETA_USE_SHARED_DATABASE=true as a branch-scoped, Preview-only Vercel setting for feature/services-preview-nav-layout-20261009. The setting does not alter Production or other branches.
+- Added a narrowly guarded runtime alias inside lib/db/prisma.ts: only VERCEL_ENV=preview with explicit opt-in and missing DATABASE_URL uses the existing POSTGRES_PRISMA_URL. No credentials stored or printed, no schema migration/seed, no change to Production.
+- Added 5 isolated unit checks: Preview opt-in success, Production fails closed, other Preview branches fail closed, existing DATABASE_URL preserved, absent PostgreSQL connection fails closed.
+- IMPORTANT: If this shared URL targets the Production database, all test data edits, service requests, admin operations, and user data changes affect live records. Never run synthetic writes/seed or migrations as validation. Same-database identity is not independently proven because Vercel cannot reveal encrypted URL values. Verify runtime access with a read-only authenticated route before claiming all features work.
