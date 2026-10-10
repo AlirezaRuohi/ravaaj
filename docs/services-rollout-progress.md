@@ -153,3 +153,7 @@ Only after service pages are validated, inspect actual existing API/database and
 - Added a narrowly guarded runtime alias inside lib/db/prisma.ts: only VERCEL_ENV=preview with explicit opt-in and missing DATABASE_URL uses the existing POSTGRES_PRISMA_URL. No credentials stored or printed, no schema migration/seed, no change to Production.
 - Added 5 isolated unit checks: Preview opt-in success, Production fails closed, other Preview branches fail closed, existing DATABASE_URL preserved, absent PostgreSQL connection fails closed.
 - IMPORTANT: If this shared URL targets the Production database, all test data edits, service requests, admin operations, and user data changes affect live records. Never run synthetic writes/seed or migrations as validation. Same-database identity is not independently proven because Vercel cannot reveal encrypted URL values. Verify runtime access with a read-only authenticated route before claiming all features work.
+
+## 2026-10-10 — TypeScript fix for Preview DB alias
+- Vercel build for 60790347 failed before deployment (TS2559): NodeJS.ProcessEnv could not match an all-optional weak Environment interface.
+- Resolved by adding a string/undefined index signature to the environment argument type. No logic or credentials changed. Rebuild required before runtime DB connectivity can be asserted.

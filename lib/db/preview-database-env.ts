@@ -1,4 +1,5 @@
 type Environment = {
+  [key: string]: string | undefined;
   VERCEL_ENV?: string;
   RAWAG_BETA_USE_SHARED_DATABASE?: string;
   DATABASE_URL?: string;
