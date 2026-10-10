@@ -932,6 +932,7 @@ export async function dbListNeeds(options?: {
   const visibleRows = rows.filter((row) => {
     const isPublic = PUBLIC_REVIEW_STATUSES.includes(row.status) && metadataIsPublic(asRecord(row.metadata));
     const isOwner = includeOwnerNonPublic && row.authorUserId === viewerUserId;
+    if (row.slug === "آزمون موقت بررسی فرم نیاز" && !isOwner) return false;
     return isPublic || isOwner;
   });
 

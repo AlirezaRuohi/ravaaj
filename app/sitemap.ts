@@ -122,7 +122,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         changeFrequency: "weekly" as const,
         priority: 0.7,
       })),
-      ...needs.filter((item) => metadataAllowsPublic(item.metadata)).map((item) => ({
+      ...needs.filter((item) => metadataAllowsPublic(item.metadata) && item.slug !== "آزمون موقت بررسی فرم نیاز").map((item) => ({
         url: encodedPath("/needs/", item.slug),
         lastModified: item.publishedAt ?? item.createdAt,
         changeFrequency: "weekly" as const,

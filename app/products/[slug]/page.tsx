@@ -116,6 +116,8 @@ export default async function ProductPage({ params }: ProductPageProps) {
         name: product.name,
         description: product.description || product.tagline,
         inLanguage: "fa-IR",
+        isPartOf: { "@id": `${siteUrl}#website` },
+        publisher: { "@id": `${siteUrl}#organization` },
         mainEntity: { "@id": `${productUrl}#product` },
         breadcrumb: { "@id": `${productUrl}#breadcrumb` },
       },
