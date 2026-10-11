@@ -32,7 +32,7 @@ export async function generateMetadata({ params }: ProductPageProps) {
   const desc = product.tagline || product.description?.slice(0, 160) || `«${product.name}» در رواج`;
   const canonical = `/products/${product.slug}`;
   const title = `${product.name} | معرفی و بررسی محصول در رواج`;
-  const socialImage = product.gallery?.[0]?.src;
+  const socialImage = product.gallery?.[0]?.src || product.icon || undefined;
   const keywords = Array.from(new Set([
     product.name,
     `${product.name} رواج`,
@@ -106,6 +106,8 @@ export default async function ProductPage({ params }: ProductPageProps) {
 
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").replace(/\/$/, "");
   const productUrl = `${siteUrl}/products/${encodeURIComponent(product.slug)}`;
+  const productImages = product.gallery.map((image) => image.src).filter(Boolean);
+  if (!productImages.length && product.icon) productImages.push(product.icon);
   const structuredData = {
     "@context": "https://schema.org",
     "@graph": [
@@ -128,7 +130,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
         description: product.description || product.tagline,
         url: productUrl,
         identifier: product.slug,
-        image: product.gallery.map((image) => image.src).filter(Boolean),
+        image: productImages.length ? productImages : undefined,
         category: product.category || product.kind || undefined,
         mainEntityOfPage: { "@id": `${productUrl}#webpage` },
         disambiguatingDescription:
