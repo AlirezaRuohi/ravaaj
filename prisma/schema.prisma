@@ -263,6 +263,7 @@ model User {
   passwordResetRequests  PasswordResetRequest[]
   passwordHistories      PasswordHistory[]
   plusGiftGrants         PlusGiftGrant[]
+  plusV2Subscriptions   PlusV2Subscription[] @relation("PlusV2EntitlementOwner")
   growthFeedbackFormsCreated GrowthFeedbackForm[] @relation("GrowthFeedbackFormCreatedBy")
   growthFeedbackResponses    GrowthFeedbackResponse[]
   performanceAlertRulesCreated PerformanceAlertRule[] @relation("PerformanceAlertRuleCreatedBy")
@@ -362,6 +363,7 @@ model Workspace {
   b2bPurchases    B2BPurchase[]
   followers       WorkspaceFollower[]
   plusGiftGrants  PlusGiftGrant[]
+  plusV2Subscriptions PlusV2Subscription[]
   growthFeedbackForms GrowthFeedbackForm[]
   performanceAlertRules PerformanceAlertRule[]
   productSpecialOffers ProductSpecialOffer[]
@@ -1669,6 +1671,7 @@ model Payment {
   campaignOrder       CampaignOrder?
   promotionOrder      PromotionOrder?
   subscriptionPayment SubscriptionPayment?
+  plusV2Subscription  PlusV2Subscription?
   b2bPurchase         B2BPurchase?
   allocations         PaymentAllocation[]
   walletTransactions  WalletTransaction[]
@@ -1849,6 +1852,48 @@ model SubscriptionPayment {
 
   @@index([subscriptionId, createdAt])
   @@map("subscription_payments")
+}
+
+model PlusV2Subscription {
+  id                 String             @id @default(cuid())
+  ownerUserId        String
+  owner              User               @relation("PlusV2EntitlementOwner", fields: [ownerUserId], references: [id], onDelete: Restrict)
+  workspaceId        String?
+  workspace          Workspace?         @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  planKey            String
+  status             SubscriptionStatus @default(active)
+  billingCycle       BillingCycle       @default(monthly)
+  currentPeriodStart DateTime
+  currentPeriodEnd   DateTime
+  cancelAtPeriodEnd  Boolean            @default(false)
+  accessSource       String             @default("paid")
+  sourcePaymentId    String?            @unique
+  sourcePayment      Payment?           @relation(fields: [sourcePaymentId], references: [id], onDelete: Restrict)
+  metadata           Json?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  auditEvents        PlusV2SubscriptionAudit[]
+
+  @@index([ownerUserId, status, currentPeriodEnd])
+  @@index([workspaceId, status, currentPeriodEnd])
+  @@index([planKey, status, createdAt])
+  @@map("plus_v2_subscriptions")
+}
+
+model PlusV2SubscriptionAudit {
+  id              String             @id @default(cuid())
+  subscriptionId  String
+  subscription    PlusV2Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+  actorUserId     String?
+  eventType       String
+  paymentId       String?
+  metadata        Json?
+  createdAt       DateTime           @default(now())
+
+  @@index([subscriptionId, createdAt])
+  @@index([eventType, createdAt])
+  @@map("plus_v2_subscription_audit")
 }
 
 model B2BInsightProduct {
