@@ -933,6 +933,7 @@ export async function dbListNeeds(options?: {
     const isPublic = PUBLIC_REVIEW_STATUSES.includes(row.status) && metadataIsPublic(asRecord(row.metadata));
     const isOwner = includeOwnerNonPublic && row.authorUserId === viewerUserId;
     if (row.slug === "آزمون-موقت-بررسی-فرم-نیاز" && !isOwner) return false;
+    if (row.title === "ابزار ساخت فاکتور آنلاین برای فریلنسرها" && !isOwner) return false;
     return isPublic || isOwner;
   });
 

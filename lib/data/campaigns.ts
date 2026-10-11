@@ -488,6 +488,7 @@ export async function dbListHamrahiPage(query: CampaignListQuery) {
   const offset = (page - 1) * limit;
   const conditions: Prisma.Sql[] = [
     Prisma.sql`c."status"::text IN ('approved', 'published')`,
+    Prisma.sql`c."slug" <> ${"اپ-مدیریت-نوبت"}`,
     Prisma.sql`c."lifecycleStatus" IN ('active', 'stop_requested', 'paused', 'successful', 'failed', 'ended')`,
   ];
   const q = cleanText(query.q);
@@ -612,6 +613,7 @@ export async function dbListHamrahiPage(query: CampaignListQuery) {
 
 export async function dbGetHamrahiBySlug(rawSlug: string): Promise<HamrahiSummary | null> {
   const slug = decodeSlug(rawSlug);
+  if (slug === "اپ-مدیریت-نوبت") return null;
   const campaign = await findPublicCampaignBySlugCompat(slug);
   if (!campaign || !isPublicCampaignStatus(campaign.status) || !isPublicCampaignLifecycle(campaign.lifecycleStatus)) return null;
   const identity = campaign.ownerWorkspaceId ? await resolvePublisherIdentity(campaign.ownerWorkspaceId) : null;
@@ -634,7 +636,7 @@ export async function dbGetHamrahiBySlugForViewer(
   const access = teamCanManage
     ? { ...baseAccess, isOwner: true, canManage: true, canView: true, canInteract: true }
     : baseAccess;
-  if (!access.canView) return null;
+  if (!access.canView || (slug === "اپ-مدیریت-نوبت" && !access.isOwner && !access.isAdmin)) return null;
   return {
     item: await buildHamrahi(
       campaign,

@@ -64,7 +64,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       }),
       prisma.need.findMany({
         where: { status: { in: [...PUBLIC_REVIEW_STATUSES] }, contentKind: "need" },
-        select: { slug: true, publishedAt: true, createdAt: true, metadata: true },
+        select: { slug: true, title: true, publishedAt: true, createdAt: true, metadata: true },
         orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
         take: MAX_DYNAMIC_URLS_PER_KIND,
       }),
@@ -122,13 +122,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         changeFrequency: "weekly" as const,
         priority: 0.7,
       })),
-      ...needs.filter((item) => metadataAllowsPublic(item.metadata) && item.slug !== "آزمون-موقت-بررسی-فرم-نیاز").map((item) => ({
+      ...needs.filter((item) => metadataAllowsPublic(item.metadata) && item.slug !== "آزمون-موقت-بررسی-فرم-نیاز" && item.title !== "ابزار ساخت فاکتور آنلاین برای فریلنسرها").map((item) => ({
         url: encodedPath("/needs/", item.slug),
         lastModified: item.publishedAt ?? item.createdAt,
         changeFrequency: "weekly" as const,
         priority: 0.7,
       })),
-      ...campaigns.map((item) => ({
+      ...campaigns.filter((item) => item.slug !== "اپ-مدیریت-نوبت").map((item) => ({
         url: encodedPath("/hamrahi/", item.slug),
         lastModified: item.publishedAt ?? item.createdAt,
         changeFrequency: "weekly" as const,
