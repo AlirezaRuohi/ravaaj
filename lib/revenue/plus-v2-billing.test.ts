@@ -30,7 +30,7 @@ test("billing design requires verified gateway payment, approved pricing, financ
   assert.match(source, /sourcePaymentId: payment\.id/);
   assert.match(source, /verified_purchase_activated/);
   assert.match(source, /REFUND_NOT_VERIFIED/);
-  assert.match(source, /plan: \\{ key: "pro" \\}/);
+  assert.ok(source.includes('plan: { key: "pro" }'));
   assert.match(schema, /model PlusV2Price/);
   assert.match(migration, /"termMonths" IN \(1,3,6,12\)/);
   assert.match(migration, /"active" BOOLEAN NOT NULL DEFAULT false/);
