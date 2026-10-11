@@ -490,12 +490,3 @@
 }
 
 .linkedProductSelect{display:block;width:100%;border:1px solid #e2dced;border-radius:12px;background:#fff;color:#27213a;padding:11px 13px;font:inherit;font-size:13px;min-height:45px;outline:none}.linkedProductSelect:focus{border-color:#7c3aed;box-shadow:0 0 0 3px #ede9fe}
-
-/* Interactive controls and product choices */
-.page :is(a,button):not(:disabled){cursor:pointer}
-.categoryOption:hover{transform:translateX(-2px);box-shadow:inset 3px 0 0 #9b6bf3}
-.categoryOption{transition:background-color .18s,color .18s,transform .18s,box-shadow .18s}
-.linkedProductSelect{cursor:pointer;min-height:50px;border:1.5px solid #ded2f1;border-radius:15px;background-color:#fbf9ff;transition:border-color .2s,box-shadow .2s,background-color .2s}
-.linkedProductSelect:hover{border-color:#aa88e9;background-color:#fff;box-shadow:0 6px 20px rgba(85,40,150,.07)}
-.linkedProductSelect:focus-visible{outline:0;border-color:#7c3aed;box-shadow:0 0 0 4px rgba(137,78,235,.13)}
-@media(prefers-reduced-motion:reduce){.categoryOption{transition:none}.categoryOption:hover{transform:none}}

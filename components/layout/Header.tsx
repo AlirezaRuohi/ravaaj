@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { ResilientImage } from "@/components/media/ResilientImage";
 import { FormEvent, useCallback, useEffect, useRef, useState, type ReactNode, type RefObject, type SyntheticEvent } from "react";
 import { createPortal } from "react-dom";
-import { ArrowLeft, Bell, Check, CheckCheck, ChevronDown, LoaderCircle, Menu, Search, UserRound, X } from "lucide-react";
+import { Bell, Check, CheckCheck, ChevronDown, LoaderCircle, Menu, Search, UserRound, X } from "lucide-react";
 import { useHeaderUser, type HeaderUser } from "@/lib/hooks/useHeaderUser";
 import { IdentityAvatar } from "@/components/identity/IdentityAvatar";
 import { useHasMounted } from "@/lib/hooks/useHasMounted";
@@ -199,18 +199,13 @@ const navItems: NavItem[] = [
     ariaLabel: "مشاهده نیازهای بازار در بخش کاش یکی می‌ساخت",
     description: "نیازهای واقعی کاربران که می‌توانند شروع یک محصول تازه باشند",
   },
-];
-
-const serviceNavItems = [
-  { href: "/services/design", label: "طراحی و برندینگ" },
-  { href: "/services/marketing", label: "دیجیتال مارکتینگ" },
-  { href: "/services/development", label: "برنامه‌نویسی و توسعه" },
-  { href: "/services/finance", label: "مالی و منابع انسانی" },
-  { href: "/services/legal", label: "حقوقی، مجوزها و ثبت" },
-  { href: "/services/consulting", label: "مشاوره کسب‌وکار" },
-  { href: "/services/support", label: "عملیات و پشتیبانی" },
-  { href: "/services/investment", label: "سرمایه‌گذاری و شتاب‌دهی" },
-  { href: "/services/knowledge", label: "دانش‌بنیان و استانداردها" },
+  {
+    label: "خدمات",
+    href: "/services",
+    title: "خدمات تخصصی رواج",
+    ariaLabel: "مشاهده خدمات رواج",
+    description: "خدمات طراحی، توسعه، بازاریابی، حقوقی و رشد کسب‌وکار در رواج",
+  },
 ];
 
 function RavajLogoIcon({
@@ -270,9 +265,6 @@ export default function RavajHeader({
 }: RavajHeaderProps) {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [isServicesOpen, setIsServicesOpen] = useState(false);
-  const [isMobileServicesOpen, setIsMobileServicesOpen] = useState(false);
-  const servicesButtonRef = useRef<HTMLButtonElement | null>(null);
   const { user, loading: userLoading, refresh } = useHeaderUser(initialUser);
   const isLoggedIn = Boolean(user);
   const authPending = userLoading && !user;
@@ -538,7 +530,6 @@ export default function RavajHeader({
     onSearch?.(value);
     setIsSearchOpen(false);
     setIsMenuOpen(false);
-    setIsServicesOpen(false);
 
     router.push(`${SEARCH_PATH}?q=${encodeURIComponent(value)}`);
   }
@@ -552,7 +543,6 @@ export default function RavajHeader({
     bellBtnRef.current = anchor;
     setIsSearchOpen(false);
     setIsMenuOpen(false);
-    setIsServicesOpen(false);
     setNotificationError("");
     setNotifOpen((value) => !value);
   }
@@ -565,15 +555,12 @@ export default function RavajHeader({
 
     setIsSearchOpen(true);
     setIsMenuOpen(false);
-    setIsServicesOpen(false);
     setNotifOpen(false);
   }
 
   function toggleMenu() {
     setIsMenuOpen((value) => !value);
     setIsSearchOpen(false);
-    setIsServicesOpen(false);
-    setIsMobileServicesOpen(false);
     setNotifOpen(false);
   }
 
@@ -874,7 +861,7 @@ export default function RavajHeader({
                         aria-label={item.ariaLabel}
                         aria-current={isActive ? "page" : undefined}
                         itemProp="url"
-                        className={`group relative isolate block cursor-pointer overflow-hidden rounded-full px-2 py-2 text-[12px] font-black transition duration-300 min-[1280px]:px-2.5 min-[1360px]:px-3 min-[1440px]:py-2.5 min-[1440px]:text-sm 2xl:px-5 focus-visible:outline focus-visible:outline-4 focus-visible:outline-[#D4BBFF] ${
+                        className={`group relative isolate block overflow-hidden rounded-full px-2 py-2 text-[12px] font-black transition duration-300 min-[1280px]:px-2.5 min-[1360px]:px-3 min-[1440px]:py-2.5 min-[1440px]:text-sm 2xl:px-5 focus-visible:outline focus-visible:outline-4 focus-visible:outline-[#D4BBFF] ${
                           isActive
                             ? "text-[#6D28D9]"
                             : "text-[#4B5563] hover:text-[#111827]"
@@ -900,48 +887,8 @@ export default function RavajHeader({
                   );
                 })}
               </ul>
-            </nav>
 
-            <div className="ravaj-header-item hidden shrink-0 items-center gap-0.5 rounded-full border border-violet-200 bg-gradient-to-l from-violet-50 to-white p-1 shadow-[0_9px_25px_rgba(109,40,217,.09)] lg:flex" aria-label="بخش مستقل خدمات رواج">
-              <Link
-                href="/services"
-                aria-current={isActiveNavItem("/services") ? "page" : undefined}
-                onClick={() => setIsServicesOpen(false)}
-                className={`cursor-pointer whitespace-nowrap rounded-full px-3 py-2 text-[12px] font-black transition-[background-color,color,transform] duration-200 hover:-translate-y-0.5 hover:bg-violet-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-500 min-[1440px]:text-sm ${isActiveNavItem("/services") ? "bg-violet-100 text-violet-700" : "text-violet-800"}`}
-              >
-                خدمات
-              </Link>
-              <button
-                ref={servicesButtonRef}
-                type="button"
-                aria-label="باز کردن منوی دسته‌های خدمات"
-                aria-haspopup="menu"
-                aria-expanded={isServicesOpen}
-                onClick={() => {
-                  setIsSearchOpen(false);
-                  setNotifOpen(false);
-                  setIsServicesOpen((open) => !open);
-                }}
-                className="grid h-9 w-9 cursor-pointer place-items-center rounded-full text-violet-700 transition-[background-color,color,transform] duration-200 hover:bg-violet-100 hover:text-violet-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-500"
-              >
-                <ChevronDown aria-hidden="true" className={`h-4 w-4 transition-transform duration-200 ${isServicesOpen ? "rotate-180" : ""}`} />
-              </button>
-              <HeaderPopover open={isServicesOpen} onClose={() => setIsServicesOpen(false)} anchorRef={servicesButtonRef} width={350}>
-                <nav aria-label="دسته‌های خدمات رواج" className="p-1">
-                  <Link href="/services" onClick={() => setIsServicesOpen(false)} className="mb-1 flex cursor-pointer items-center justify-between rounded-xl bg-violet-50 px-3.5 py-3 text-sm font-black text-violet-800 transition-colors hover:bg-violet-100">
-                    همه خدمات رواج <ArrowLeft aria-hidden="true" className="h-4 w-4" />
-                  </Link>
-                  <div className="grid grid-cols-1 gap-0.5">
-                    {serviceNavItems.map((service) => (
-                      <Link key={service.href} href={service.href} onClick={() => setIsServicesOpen(false)} className="flex min-h-10 cursor-pointer items-center justify-between rounded-xl px-3.5 py-2 text-[13px] font-bold text-slate-700 transition-[background-color,color,transform] duration-200 hover:-translate-x-0.5 hover:bg-violet-50 hover:text-violet-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-500">
-                        {service.label}
-                        <ArrowLeft aria-hidden="true" className="h-4 w-4 text-violet-400" />
-                      </Link>
-                    ))}
-                  </div>
-                </nav>
-              </HeaderPopover>
-            </div>
+            </nav>
 
             <div
               dir="ltr"
@@ -1258,7 +1205,7 @@ export default function RavajHeader({
                           data-tooltip={item.title}
                           aria-label={item.ariaLabel}
                           aria-current={isActive ? "page" : undefined}
-                        className={`group flex cursor-pointer items-center justify-between rounded-2xl px-4 py-3 text-right text-sm font-black transition-colors duration-200 ${
+                        className={`group flex items-center justify-between rounded-2xl px-4 py-3 text-right text-sm font-black transition-colors duration-200 ${
                           isActive
                             ? "bg-[#F5EFFF] text-[#6D28D9]"
                             : "text-[#4B5563] hover:bg-[#F5EFFF] hover:text-[#6D28D9]"
@@ -1281,34 +1228,6 @@ export default function RavajHeader({
                   })}
                   </ul>
                 </nav>
-
-                <section aria-label="منوی مستقل خدمات رواج" className="mt-2 rounded-2xl border border-violet-200 bg-gradient-to-l from-violet-50 to-white p-2 shadow-[0_8px_22px_rgba(109,40,217,.07)]">
-                  <div className="flex items-center gap-1">
-                    <Link href="/services" onClick={() => setIsMenuOpen(false)} className="flex min-h-11 flex-1 cursor-pointer items-center rounded-xl px-3 text-sm font-black text-violet-800 transition-colors hover:bg-violet-100">
-                      خدمات رواج
-                    </Link>
-                    <button
-                      type="button"
-                      aria-label="نمایش دسته‌های خدمات"
-                      aria-controls="ravaj-mobile-services-submenu"
-                      aria-expanded={isMobileServicesOpen}
-                      onClick={() => setIsMobileServicesOpen((open) => !open)}
-                      className="grid h-11 w-11 cursor-pointer place-items-center rounded-xl bg-white text-violet-700 shadow-sm transition-colors hover:bg-violet-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-500"
-                    >
-                      <ChevronDown aria-hidden="true" className={`h-5 w-5 transition-transform duration-200 ${isMobileServicesOpen ? "rotate-180" : ""}`} />
-                    </button>
-                  </div>
-                  {isMobileServicesOpen ? (
-                    <nav id="ravaj-mobile-services-submenu" aria-label="دسته‌های خدمات" className="mt-1 grid max-h-[34dvh] gap-0.5 overflow-y-auto border-t border-violet-100 pt-2">
-                      {serviceNavItems.map((service) => (
-                        <Link key={service.href} href={service.href} onClick={() => setIsMenuOpen(false)} className="flex min-h-10 cursor-pointer items-center justify-between rounded-xl px-3 py-2 text-[13px] font-bold text-slate-700 transition-colors hover:bg-white hover:text-violet-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-500">
-                          {service.label}
-                          <ArrowLeft aria-hidden="true" className="h-4 w-4 text-violet-400" />
-                        </Link>
-                      ))}
-                    </nav>
-                  ) : null}
-                </section>
 
                 <div className="mt-2 border-t border-[#EEF2F7] pt-2">
                   {authPending ? (
