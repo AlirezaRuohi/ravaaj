@@ -39,12 +39,15 @@ export async function fulfillPlusV2VerifiedPayment(input: { paymentId: string })
         id: true, userId: true, billingWorkspaceId: true, orderCode: true,
         status: true, method: true, purpose: true, mock: true, gatewayRef: true,
         verifiedAt: true, refundedAt: true, amount: true, currency: true, metadata: true,
+        gateway: { select: { provider: true, mode: true, active: true } },
       },
     });
     if (payment.status !== PaymentStatus.success || !payment.verifiedAt
       || payment.mock || payment.method !== PaymentMethod.gateway
       || payment.purpose !== PaymentPurpose.subscription_payment
-      || !payment.gatewayRef?.trim() || payment.refundedAt) {
+      || !payment.gatewayRef?.trim() || payment.refundedAt
+      || !payment.gateway || !payment.gateway.active || payment.gateway.mode !== "live"
+      || payment.gateway.provider === "demo") {
       throw new PlusV2BillingError("PAYMENT_NOT_VERIFIED");
     }
     const quote = readPlusV2PurchaseQuote(payment.metadata);
@@ -60,6 +63,7 @@ export async function fulfillPlusV2VerifiedPayment(input: { paymentId: string })
       return { subscriptionId: already.id, duplicate: true,
         periodStart: already.currentPeriodStart, periodEnd: already.currentPeriodEnd };
     }
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`rawag-subscription:${quote.billingWorkspaceId}`}))`;
     const [membership, price, legacy, existing, olderPaymentLink] = await Promise.all([
       tx.workspaceMember.findUnique({
         where: { workspaceId_userId: { workspaceId: quote.billingWorkspaceId, userId: quote.ownerUserId } },

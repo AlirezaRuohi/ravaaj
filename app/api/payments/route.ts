@@ -775,6 +775,20 @@ export async function POST(request: Request) {
           : now;
         const periodEnd = addBillingPeriod(periodStart, subscriptionTarget.billingCycle);
 
+        if (process.env.RAWAG_PLUS_V2_FULFILLMENT_ENABLED === "true") {
+          const v2Overlap = await tx.plusV2Subscription.findFirst({
+            where: {
+              workspaceId: billingWorkspaceId,
+              planKey: { in: ["growth", "peak"] },
+              status: { in: [SubscriptionStatus.active, SubscriptionStatus.trialing] },
+              currentPeriodStart: { lt: periodEnd },
+              currentPeriodEnd: { gt: periodStart },
+            },
+            select: { id: true },
+          });
+          if (v2Overlap) throw new PaymentTargetChangedError();
+        }
+
         const subscription = await tx.subscription.create({
           data: {
             workspaceId: billingWorkspaceId,

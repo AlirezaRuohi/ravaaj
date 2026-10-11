@@ -35,3 +35,14 @@ test("billing design requires verified gateway payment, approved pricing, financ
   assert.match(migration, /"termMonths" IN \(1,3,6,12\)/);
   assert.match(migration, /"active" BOOLEAN NOT NULL DEFAULT false/);
 });
+
+test("live provider gate and legacy checkout share one transactional timeline lock", () => {
+  const v2 = readFileSync(new URL("./plus-v2-billing.ts", import.meta.url), "utf8");
+  const legacy = readFileSync(new URL("../../app/api/payments/route.ts", import.meta.url), "utf8");
+  assert.ok(v2.includes("rawag-subscription:"));
+  assert.ok(legacy.includes("rawag-subscription:"));
+  assert.ok(v2.includes('payment.gateway.mode !== "live"'));
+  assert.ok(v2.includes('payment.gateway.provider === "demo"'));
+  assert.ok(legacy.includes('if (v2Overlap) throw new PaymentTargetChangedError()'));
+  assert.ok(legacy.includes('RAWAG_PLUS_V2_FULFILLMENT_ENABLED === "true"'));
+});
