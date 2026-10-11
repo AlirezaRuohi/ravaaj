@@ -186,12 +186,11 @@ async function loadHomeLandingConfig(): Promise<HomeLandingConfig> {
       }),
       prisma.user.count({ where: { status: "active" } }),
       prisma.product.count({ where: { status: { in: ["approved", "published"] } } }),
-      prisma.need.count({ where: { status: { in: ["approved", "published"] }, NOT: [{ slug: "آزمون-موقت-بررسی-فرم-نیاز" }, { title: "ابزار ساخت فاکتور آنلاین برای فریلنسرها" }] } }),
+      prisma.need.count({ where: { status: { in: ["approved", "published"] } } }),
       prisma.campaign.count({
         where: {
           status: { in: ["approved", "published"] },
           lifecycleStatus: "active",
-          slug: { not: "اپ-مدیریت-نوبت" },
           OR: [{ endAt: null }, { endAt: { gt: new Date() } }],
         },
       }),
@@ -207,8 +206,8 @@ async function loadHomeLandingConfig(): Promise<HomeLandingConfig> {
     const campaignIds = todayData.filter(({ data }) => ["campaign", "hamrahi"].includes(text(data.entityType).toLowerCase())).map(({ data }) => text(data.entityId)).filter(Boolean);
     const [todayProducts, todayNeeds, todayCampaigns] = await Promise.all([
       productIds.length ? prisma.product.findMany({ where: { status: { in: ["approved", "published"] }, OR: [{ id: { in: productIds } }, { slug: { in: productIds } }] }, select: { id: true, slug: true, title: true } }) : [],
-      needIds.length ? prisma.need.findMany({ where: { status: { in: ["approved", "published"] }, NOT: [{ slug: "آزمون-موقت-بررسی-فرم-نیاز" }, { title: "ابزار ساخت فاکتور آنلاین برای فریلنسرها" }], OR: [{ id: { in: needIds } }, { slug: { in: needIds } }] }, select: { id: true, slug: true, title: true } }) : [],
-      campaignIds.length ? prisma.campaign.findMany({ where: { status: { in: ["approved", "published"] }, slug: { not: "اپ-مدیریت-نوبت" }, OR: [{ id: { in: campaignIds } }, { slug: { in: campaignIds } }] }, select: { id: true, slug: true, title: true } }) : [],
+      needIds.length ? prisma.need.findMany({ where: { status: { in: ["approved", "published"] }, OR: [{ id: { in: needIds } }, { slug: { in: needIds } }] }, select: { id: true, slug: true, title: true } }) : [],
+      campaignIds.length ? prisma.campaign.findMany({ where: { status: { in: ["approved", "published"] }, OR: [{ id: { in: campaignIds } }, { slug: { in: campaignIds } }] }, select: { id: true, slug: true, title: true } }) : [],
     ]);
     const references = new Map<string, { href: string; title: string }>();
     todayProducts.forEach((item) => { references.set(item.id, { href: `/products/${encodeURIComponent(item.slug)}`, title: item.title }); references.set(item.slug, { href: `/products/${encodeURIComponent(item.slug)}`, title: item.title }); });

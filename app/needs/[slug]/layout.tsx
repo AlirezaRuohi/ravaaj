@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
 import { dbGetNeedDetailBySlug } from "@/lib/data/needs";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
 
@@ -10,7 +9,7 @@ const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").replace
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const need = await dbGetNeedDetailBySlug(slug).catch(() => null);
-  if (!need || need.title === "ابزار ساخت فاکتور آنلاین برای فریلنسرها") return { title: "نیاز پیدا نشد", robots: { index: false, follow: false } };
+  if (!need) return { title: "نیاز پیدا نشد", robots: { index: false, follow: false } };
 
   const description = (need.description || need.summary || `نیاز «${need.title}» در رواج.`).slice(0, 160);
   const canonical = `/needs/${need.slug}`;
@@ -18,7 +17,6 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     title: need.title,
     description,
     alternates: { canonical },
-    ...(need.slug === "آزمون-موقت-بررسی-فرم-نیاز" ? { robots: { index: false, follow: false } } : {}),
     openGraph: {
       title: `${need.title} | رواج`,
       description,
@@ -38,9 +36,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 export default async function NeedDetailLayout({ children, params }: { children: ReactNode; params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const need = await dbGetNeedDetailBySlug(slug).catch(() => null);
-  if (need?.title === "ابزار ساخت فاکتور آنلاین برای فریلنسرها") notFound();
   const needUrl = need ? `${siteUrl}/needs/${need.slug}` : "";
-  const schema = need && need.slug !== "آزمون-موقت-بررسی-فرم-نیاز"
+  const schema = need
     ? {
         "@context": "https://schema.org",
         "@graph": [
