@@ -250,3 +250,5 @@
   .heroPrimary:hover, .heroSecondary:hover, .addonCard:hover, .planCard:hover, .searchToggle:hover,
   .addonCard:hover .addonArtwork img, .planCard:hover .planArtwork img { transform: none; }
 }
+
+.searchBox[hidden] { display: none !important; }

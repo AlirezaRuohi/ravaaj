@@ -265,8 +265,7 @@ export default function PlusStoreClient() {
               ))}
             </div>
             <div className={styles.searchGroup}>
-              {searchOpen && (
-                <div id="rawag-plus-addon-search-panel" className={styles.searchBox}>
+              <div id="rawag-plus-addon-search-panel" className={styles.searchBox} hidden={!searchOpen}>
                   <label htmlFor="rawag-plus-addon-search" className={styles.visuallyHidden}>جست‌وجو میان خدمات جانبی</label>
                   <input
                     id="rawag-plus-addon-search"
@@ -284,8 +283,7 @@ export default function PlusStoreClient() {
                     placeholder="نام خدمت را جست‌وجو کن..."
                   />
                   {query && <button type="button" onClick={() => setQuery("")} aria-label="پاک‌کردن جست‌وجو"><X size={17} /></button>}
-                </div>
-              )}
+              </div>
               <button
                 ref={searchToggleRef}
                 type="button"
