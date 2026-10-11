@@ -24,7 +24,7 @@ export async function GET(request: Request) {
     return response({ ok: false, code: "INVALID_PLAN_TERM", message: "پلن یا دوره انتخاب‌شده معتبر نیست." }, 400);
   }
   try {
-    const membership = await resolveRevenueWorkspaceMembership(userId, query.get("workspaceId"));
+    const membership = await resolveRevenueWorkspaceMembership(userId, planKey === "discover" ? null : query.get("workspaceId"));
     assertRevenueFinanceRole(membership.role);
     const price = await prisma.plusV2Price.findUnique({
       where: { planKey_termMonths: { planKey, termMonths } },
