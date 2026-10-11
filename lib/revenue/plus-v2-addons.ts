@@ -1,4 +1,4 @@
-import type { ComponentType, SVGProps } from "react";
+import type { LucideIcon } from "lucide-react";
 import { BellRing, ChartNoAxesCombined, CircleOff, Crown, Database, FileText, Headset, Megaphone, MessageCircleMore, MessagesSquare, MessageSquareHeart, Rocket, SearchCheck, ShieldCheck, Sparkles, UserRoundPlus, UsersRound, Video } from "lucide-react";
 
 export const PLUS_STORE_ASSETS_READY = false;
@@ -6,7 +6,7 @@ export const PLUS_STORE_ASSETS_READY = false;
 export const PLUS_STORE_IMAGE_BASE = "/images/rawag-plus";
 
 export type AddonCategory = "discover" | "visibility" | "workspace" | "content" | "help";
-export type AddonIcon = ComponentType<SVGProps<SVGSVGElement>>;
+export type AddonIcon = LucideIcon;
 export type PlusAddon = {
   id: string;
   title: string;

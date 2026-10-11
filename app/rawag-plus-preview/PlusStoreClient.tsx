@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  ArrowLeft, Check, ChevronDown, CircleHelp, Clock3, Crown, ExternalLink, Info,
+  ArrowLeft, Check, ChevronDown, CircleHelp, Clock3, Crown, Info,
   LayoutGrid, LockKeyhole, Search, ShieldCheck, Sparkles, X
 } from "lucide-react";
 import { PLUS_V2_PLANS, type PaidPlusV2PlanKey } from "@/lib/revenue/plus-v2-contract";
@@ -274,7 +274,7 @@ export default function PlusStoreClient() {
             </div>
             <div className={styles.searchGroup}>
               {searchOpen && (
-                <div className={styles.searchBox}>
+                <div id="rawag-plus-addon-search-panel" className={styles.searchBox}>
                   <label htmlFor="rawag-plus-addon-search" className={styles.visuallyHidden}>جست‌وجو میان خدمات جانبی</label>
                   <input
                     id="rawag-plus-addon-search"
@@ -292,13 +292,13 @@ export default function PlusStoreClient() {
                 className={styles.searchToggle}
                 onClick={() => { setSearchOpen((value) => !value); if (searchOpen) setQuery(""); }}
                 aria-expanded={searchOpen}
-                aria-controls="rawag-plus-search-hint"
+                aria-controls="rawag-plus-addon-search-panel"
                 aria-label={searchOpen ? "بستن جست‌وجوی خدمات" : "بازکردن جست‌وجوی خدمات"}
                 title={searchOpen ? "بستن جست‌وجو" : "جست‌وجو"}
               >{searchOpen ? <X size={21} aria-hidden="true" /> : <Search size={21} aria-hidden="true" />}</button>
             </div>
           </div>
-          <div id="rawag-plus-search-hint" className={styles.count} aria-live="polite">
+          <div className={styles.count} aria-live="polite">
             <LayoutGrid size={15} aria-hidden="true" />
             {numericFa(filteredAddons.length)} خدمت {query ? "مطابق جست‌وجوی تو" : "در این دسته"}
           </div>
