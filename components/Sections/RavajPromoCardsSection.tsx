@@ -1,5 +1,3 @@
-"use client";
-
 import type { HomeSectionConfig } from "@/lib/data/homepage-cms";
 import Image from "next/image";
 import Link from "next/link";
@@ -310,7 +308,7 @@ function PromoCardItem({
         </Link>
       </div>
 
-      <style jsx global>{`
+      <style>{`
         @keyframes ravajPromoFloatA {
           0%, 100% { transform: rotate(-6deg) translateY(0) scale(1); }
           50% { transform: rotate(-3deg) translateY(-8px) scale(1.025); }

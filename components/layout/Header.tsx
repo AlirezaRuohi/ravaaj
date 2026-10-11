@@ -10,10 +10,12 @@ import { useHeaderUser, type HeaderUser } from "@/lib/hooks/useHeaderUser";
 import { IdentityAvatar } from "@/components/identity/IdentityAvatar";
 import { useHasMounted } from "@/lib/hooks/useHasMounted";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
-import AuthModal from "@/components/auth/AuthModal";
+import dynamic from "next/dynamic";
 
-// Dropdowns must escape the header panel (it uses `contain: paint`, which clips
-// descendants), so they render through a portal positioned under the anchor.
+const AuthModal = dynamic(() => import("@/components/auth/AuthModal"), { ssr: false });
+
+// Popovers render through a portal so they remain correctly positioned above the header
+// without relying on the header panel's containment or overflow.
 function HeaderPopover({
   open,
   onClose,
@@ -269,6 +271,11 @@ export default function RavajHeader({
   const isLoggedIn = Boolean(user);
   const authPending = userLoading && !user;
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authModalHasOpened, setAuthModalHasOpened] = useState(false);
+  const openAuthModal = () => {
+    setAuthModalHasOpened(true);
+    setAuthModalOpen(true);
+  };
   const displayName = user?.name?.trim() || "رواجی";
   const [notifOpen, setNotifOpen] = useState(false);
   const [searchValue, setSearchValue] = useState("");
@@ -794,7 +801,7 @@ export default function RavajHeader({
               borderTop: 0,
               background: "rgba(255, 255, 255, 0.94)",
               boxShadow: "0 18px 50px rgba(17, 24, 39, 0.08)",
-              contain: "paint",
+              contain: "layout",
             }}
           >
             {showScrollProgress ? (
@@ -993,7 +1000,7 @@ export default function RavajHeader({
               ) : !isLoggedIn ? (
                 <button
                   type="button"
-                  onClick={() => setAuthModalOpen(true)}
+                  onClick={() => openAuthModal()}
                   aria-label="ورود یا ثبت نام در رواج"
                   data-tooltip="ورود یا ثبت‌نام در رواج"
                   className="group hidden h-12 cursor-pointer items-center justify-center gap-2 rounded-[18px] bg-gradient-to-l from-[#5A1FD3] via-[#6424DA] to-[#7A2CF1] px-3 text-xs font-black text-white shadow-[0_18px_45px_rgba(109,40,217,.26)] transition duration-300 hover:shadow-[0_24px_60px_rgba(109,40,217,.36)] focus-visible:outline focus-visible:outline-4 focus-visible:outline-[#D4BBFF] lg:inline-flex min-[1120px]:h-11 min-[1120px]:gap-1.5 min-[1120px]:rounded-[16px] min-[1120px]:px-2.5 min-[1120px]:text-[11px] min-[1280px]:h-12 min-[1280px]:gap-2 min-[1280px]:px-3 min-[1280px]:text-xs min-[1440px]:h-14 min-[1440px]:gap-3 min-[1440px]:rounded-[20px] min-[1440px]:px-4 min-[1440px]:text-sm 2xl:px-6 2xl:text-base"
@@ -1184,7 +1191,7 @@ export default function RavajHeader({
 
           <div
             id="ravaj-mobile-menu"
-            className={`absolute inset-x-2 top-[72px] z-30 origin-top rounded-[28px] transition-[opacity,transform,visibility] duration-300 ease-[cubic-bezier(.22,1,.36,1)] will-change-transform sm:inset-x-4 sm:top-[80px] lg:hidden ${
+            className={`absolute inset-x-2 top-[72px] z-30 origin-top rounded-[28px] border border-violet-200/80 bg-white shadow-[0_34px_90px_rgba(25,18,60,.26),0_12px_28px_rgba(109,40,217,.16)] ring-1 ring-white/95 transition-[opacity,transform,visibility] duration-300 ease-[cubic-bezier(.22,1,.36,1)] will-change-transform sm:inset-x-4 sm:top-[80px] lg:hidden ${
               isMenuOpen
                 ? "visible pointer-events-auto translate-y-0 scale-100 opacity-100"
                 : "invisible pointer-events-none -translate-y-2 scale-[0.985] opacity-0"
@@ -1192,7 +1199,7 @@ export default function RavajHeader({
             aria-hidden={!isMenuOpen}
           >
             <div className="max-h-[calc(100dvh-88px)] overflow-x-hidden overflow-y-auto overscroll-contain rounded-[28px] sm:max-h-[calc(100dvh-96px)]">
-              <div className="overflow-hidden rounded-[28px] border border-[#EEF2F7] bg-white/95 p-2 shadow-[0_18px_55px_rgba(17,24,39,.09)]">
+              <div className="overflow-hidden rounded-[27px] border border-violet-100 bg-white p-2 shadow-[inset_0_1px_0_rgba(255,255,255,.95)]">
                 <nav aria-label="منوی موبایل رواج">
                   <ul className="m-0 grid list-none gap-1 p-0">
                     {navItems.map((item) => {
@@ -1202,6 +1209,7 @@ export default function RavajHeader({
                       <li key={item.href} className="m-0 list-none p-0">
                         <Link
                           href={item.href}
+                          onClick={() => setIsMenuOpen(false)}
                           data-tooltip={item.title}
                           aria-label={item.ariaLabel}
                           aria-current={isActive ? "page" : undefined}
@@ -1242,7 +1250,7 @@ export default function RavajHeader({
                       data-tooltip="ورود یا ثبت‌نام در رواج"
                       onClick={() => {
                         setIsMenuOpen(false);
-                        setAuthModalOpen(true);
+                        openAuthModal();
                       }}
                       className="inline-flex w-full cursor-pointer items-center justify-center gap-3 rounded-2xl bg-gradient-to-l from-[#5A1FD3] via-[#6424DA] to-[#7A2CF1] px-4 py-3.5 text-sm font-black text-white shadow-[0_18px_45px_rgba(109,40,217,.22)] transition-shadow duration-200 hover:shadow-[0_24px_60px_rgba(109,40,217,.32)]"
                     >
@@ -1281,14 +1289,14 @@ export default function RavajHeader({
 
       </header>
 
-      <AuthModal
+      {authModalHasOpened ? <AuthModal
         open={authModalOpen}
         onClose={() => setAuthModalOpen(false)}
         onSuccess={() => {
           setAuthModalOpen(false);
           void refresh();
         }}
-      />
+      /> : null}
     </>
   );
 }

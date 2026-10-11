@@ -8,6 +8,7 @@ import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import PwaRegistrar from "@/components/PwaRegistrar";
 import { MediaUploadProgress } from "@/components/media/MediaUploadProgress";
+import SessionExpiryToast from "@/components/auth/SessionExpiryToast";
 import ProductAnalyticsRuntime from "@/components/analytics/ProductAnalyticsRuntime";
 
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").replace(/\/$/, "");
@@ -70,14 +71,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     url: SITE_URL,
     inLanguage: "fa-IR",
     publisher: { "@id": `${SITE_URL}#organization` },
-    potentialAction: {
-      "@type": "SearchAction",
-      target: {
-        "@type": "EntryPoint",
-        urlTemplate: `${SITE_URL}/search?q={search_term_string}`,
-      },
-      "query-input": "required name=search_term_string",
-    },
   };
 
   return (
@@ -94,6 +87,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <PwaRegistrar />
         <MediaUploadProgress />
         {children}
+        <SessionExpiryToast />
         <GlobalTooltip />
         <Analytics />
         <SpeedInsights />

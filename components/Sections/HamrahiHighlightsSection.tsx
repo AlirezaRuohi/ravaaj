@@ -1,5 +1,3 @@
-"use client";
-
 import Link from "next/link";
 import { ResilientImage } from "@/components/media/ResilientImage";
 import PerformantCardCarousel from "@/components/shared/PerformantCardCarousel";
@@ -469,6 +467,8 @@ function HamrahiVisual({ item }: { item: HamrahiCardItem }) {
           <ResilientImage
             src={imageSrc}
             alt={imageAlt ?? `تصویر همراهی ${item.title}`}
+            optimizeManagedMedia
+            sizes="(max-width: 640px) calc(100vw - 40px), (max-width: 1024px) 50vw, 33vw"
             loading="lazy"
             decoding="async"
             className={cn(

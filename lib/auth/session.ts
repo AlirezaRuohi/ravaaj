@@ -163,6 +163,8 @@ export async function createSession(userId: string, metadata: SessionMetadata = 
   return id;
 }
 
+// Session reads can run in Server Components. Expired cookies must be cleared
+// by a Route Handler, not by mutating cookies during the render.
 async function resolveSessionUserId(): Promise<string | null> {
   const store = await cookies();
   const id = store.get(USER_SESSION_COOKIE)?.value;
@@ -171,7 +173,6 @@ async function resolveSessionUserId(): Promise<string | null> {
   const parsed = parseStoredSession(raw);
   if (!parsed) {
     await forgetSession(id);
-    store.delete(USER_SESSION_COOKIE);
     return null;
   }
 
@@ -182,14 +183,12 @@ async function resolveSessionUserId(): Promise<string | null> {
   const idleExpired = now - lastSeenAt > USER_SESSION_IDLE_SECONDS * 1000;
   if (now >= expiresAt || idleExpired) {
     await forgetSession(id, parsed.userId);
-    store.delete(USER_SESSION_COOKIE);
     return null;
   }
 
   const currentSessionVersion = (await redis.get(userSessionVersionKey(parsed.userId))) ?? "0";
   if (parsed.sessionVersion !== currentSessionVersion) {
     await forgetSession(id, parsed.userId);
-    store.delete(USER_SESSION_COOKIE);
     return null;
   }
 
@@ -199,7 +198,6 @@ async function resolveSessionUserId(): Promise<string | null> {
   });
   if (!user || !ACTIVE_USER_STATUSES.has(user.status) || user.mergedIntoUserId) {
     await forgetSession(id, parsed.userId);
-    store.delete(USER_SESSION_COOKIE);
     return null;
   }
 

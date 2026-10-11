@@ -2,11 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LoaderCircle, RefreshCw, X } from "lucide-react";
-import {
-  cancelManagedMediaUpload,
-  retryManagedMediaUpload,
-  type ManagedUploadPhase,
-} from "@/lib/media/client-upload";
+import type { ManagedUploadPhase } from "@/lib/media/client-upload";
 
 type UploadView = {
   sessionId: string;
@@ -101,7 +97,9 @@ export function MediaUploadProgress() {
   const dismiss = useCallback((upload: UploadView) => {
     removeUpload(upload.sessionId, true);
     if (isTransferPhase(upload.phase)) {
-      void cancelManagedMediaUpload(upload.sessionId).catch(() => undefined);
+      void import("@/lib/media/client-upload")
+        .then(({ cancelManagedMediaUpload }) => cancelManagedMediaUpload(upload.sessionId))
+        .catch(() => undefined);
     }
   }, [removeUpload]);
 
@@ -175,6 +173,7 @@ export function MediaUploadProgress() {
     });
 
     try {
+      const { retryManagedMediaUpload } = await import("@/lib/media/client-upload");
       const response = await retryManagedMediaUpload(sessionId);
       if (response.ok) return;
       const body = (await response.json().catch(() => ({}))) as { message?: string; retryable?: boolean };

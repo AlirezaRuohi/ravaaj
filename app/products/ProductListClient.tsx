@@ -1494,6 +1494,8 @@ const SponsoredProductCard = memo(function SponsoredProductCard({
             <ResilientImage
               src={product.image}
               alt={`تصویر محصول ${product.name}`}
+              optimizeManagedMedia
+              sizes="(max-width: 640px) calc(100vw - 32px), (max-width: 1024px) 50vw, 33vw"
               loading="lazy"
               decoding="async"
               className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.035]"
@@ -1631,6 +1633,8 @@ const TopProductPodiumCard = memo(function TopProductPodiumCard({
               <ResilientImage
                 src={product.image}
                 alt={`تصویر محصول ${product.name}`}
+                optimizeManagedMedia
+                sizes="(max-width: 640px) calc(100vw - 32px), (max-width: 1024px) 50vw, 33vw"
                 loading="lazy"
                 decoding="async"
                 className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.035]"
@@ -1769,6 +1773,8 @@ const ProductCard = memo(function ProductCard({
           <ResilientImage
             src={product.image}
             alt={product.name}
+            optimizeManagedMedia
+            sizes="(max-width: 640px) calc(100vw - 32px), (max-width: 1024px) 50vw, 33vw"
             loading="lazy"
             decoding="async"
             className="h-full w-full object-cover"
