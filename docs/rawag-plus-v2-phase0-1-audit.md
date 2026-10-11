@@ -39,3 +39,20 @@ Date: 2026-10-12 — isolated preview branch `feat/rawag-plus-v2-phase1b-safety-
 ## Next work
 
 Finish Phase 1B provider-integrated checkout, concurrency and renewal/refund handling, then Phase 2 V2-specific member/media/feedback enforcement. The revised page banner should separately reuse Rawag's existing hero pattern without reopening paid flows.
+
+## Phase 1B2 (2026-10-12): completed source-level safeguards
+
+- Existing legacy checkout and V2 finalizer now serialize on the **same** `rawag-subscription:<workspaceId>` advisory transaction lock. When V2 fulfillment is explicitly enabled, the legacy `pro` path checks overlapping workspace-scoped growth/peak periods before granting an additional paid pro term. This check is gated to preserve legacy deployments whose V2 migration has not run.
+- V2 fulfillment also checks a live, active, non-demo gateway row, in addition to payment success and verification. This is a **prerequisite only**, not proof of independent bank/provider verification; the future provider callback must verify external payment server-to-server.
+- Read-only `GET /api/me/revenue/plus-v2/quote` validates plan, month term and authorization, returns an approved DB price (if present), and still explicitly returns `saleReady=false`. The `POST` rejects checkout with 409.
+- `GET /api/me/revenue/plus-v2/subscriptions` shows only subscriptions purchased by the current user. `POST` sets `cancelAtPeriodEnd` with owner authentication, same-origin checking, rate limiting, and audit; it does **not** perform a refund or remove current paid access.
+
+### What still prevents full Phase 1 acceptance
+
+- No real live payment gateway adapter is implemented in `lib/payments/gateways.ts`: only `demo` is implemented; `zarinpal`, `idpay`, `nextpay` and `custom` are placeholders. A customer cannot safely pay until a gateway/provider and merchant credentials are selected, provider verification is implemented and tested, and genuine payment callbacks are tied to transaction fulfillment.
+- The V2 quote endpoint is deliberately read-only. It does not issue payable orders. Payment can never become ready by toggling a single flag.
+- Refund authorization/provider confirmation, callback replay and failed-fulfillment reconciliation require database-backed integration tests. A verified provider refund and V2 access revocation should be linked in a trusted workflow, without making up a refund.
+- The production or isolated replica schema was not migrated in this work. Run `prisma migrate deploy` **only after** rehearsals, backup/restore and `btree_gist` capability verification.
+- No paid V2 action or public sales claim is enabled. Phase 2 quota enforcement has not been started.
+
+Until these blockers are resolved, describe Phase 1 as **backend foundation advanced but NOT complete**.
