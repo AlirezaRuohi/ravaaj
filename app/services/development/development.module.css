@@ -243,3 +243,15 @@
 @media (prefers-reduced-motion:reduce) {
   .page *, .page *:before, .page *:after { animation:none !important; transition:none !important; scroll-behavior:auto !important; }
 }
+
+/* Development services: consistent clickable cards and controls */
+.page :is(button,a,summary):not(:disabled){cursor:pointer}
+.offeringCard{transition:transform .28s cubic-bezier(.2,.8,.2,1),border-color .23s,background-color .23s,box-shadow .28s}
+@media(hover:hover) and (pointer:fine){
+  .offeringCard:is(:hover,:focus-visible){transform:translateY(-5px);box-shadow:0 17px 38px rgba(77,31,148,.14)}
+  .offeringCard:is(:hover,:focus-visible) .offeringArrow{transform:translate(-3px,-3px)}
+}
+.offeringArrow{transition:transform .25s,background-color .25s,border-color .25s}
+.requestForm select{cursor:pointer;background-color:#fbf9ff;transition:border-color .22s,background-color .22s,box-shadow .22s}
+.requestForm select:hover{border-color:#9766e5;background-color:#fff;box-shadow:0 5px 18px rgba(72,35,137,.08)}
+@media(prefers-reduced-motion:reduce){.offeringCard,.offeringArrow,.requestForm select{transition:none}.offeringCard:is(:hover,:focus-visible),.offeringCard:is(:hover,:focus-visible) .offeringArrow{transform:none}}
