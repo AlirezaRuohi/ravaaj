@@ -1854,6 +1854,23 @@ model SubscriptionPayment {
   @@map("subscription_payments")
 }
 
+model PlusV2Price {
+  planKey          String
+  termMonths       Int
+  amount           Int
+  currency         String   @default("IRT")
+  priceVersion     Int      @default(1)
+  active           Boolean  @default(false)
+  approvedAt       DateTime?
+  approvedByUserId String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@id([planKey, termMonths])
+  @@index([active, approvedAt])
+  @@map("plus_v2_prices")
+}
+
 model PlusV2Subscription {
   id                 String             @id @default(cuid())
   ownerUserId        String
