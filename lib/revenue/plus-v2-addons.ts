@@ -1,7 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import { BellRing, ChartNoAxesCombined, CircleOff, Crown, Database, FileText, Headset, Megaphone, MessageCircleMore, MessagesSquare, MessageSquareHeart, Rocket, SearchCheck, ShieldCheck, Sparkles, UserRoundPlus, UsersRound, Video } from "lucide-react";
 
-export const PLUS_STORE_ASSETS_READY = false;
+export const PLUS_STORE_ASSETS_READY = true;
 
 export const PLUS_STORE_IMAGE_BASE = "/images/rawag-plus";
 

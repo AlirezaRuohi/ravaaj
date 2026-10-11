@@ -3,7 +3,7 @@
 This design updates the existing `/rawag-plus-preview` route only. The shared header/footer are reused unchanged and there is no production merge.
 
 - Reference: https://github.com/nextlevelbuilder/ui-ux-pro-max-skill — accessibility, touch targets, mobile-first, no decorative emoji, visible focus, motion reduction, RTL.
-- Hero: independent minimal white panel, with existing brand illustration fallback until actual hero WebP lands.
+- Hero: independent minimal white panel, with existing brand illustration fallback using the confirmed branded WebP.
 - Plans: discover, growth and peak; all listed included benefits; 1 / 3 / 6 / 12 month selection, without fabricated prices or purchase links.
 - Add-ons: 18 independently catalogued features; compact category tabs, expandable search, filter and per-product disclosure.
 - Checkout/payment is intentionally not wired; all paid actions are visibly unavailable.

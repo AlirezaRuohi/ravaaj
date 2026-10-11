@@ -3,12 +3,12 @@
 import Image from "next/image";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  ArrowLeft, Check, ChevronDown, CircleHelp, Clock3, Crown, Info,
+  ArrowLeft, Check, CircleHelp, Clock3, Crown, Info,
   LayoutGrid, LockKeyhole, Search, ShieldCheck, Sparkles, X
 } from "lucide-react";
 import { PLUS_V2_PLANS, type PaidPlusV2PlanKey } from "@/lib/revenue/plus-v2-contract";
 import {
-  PLUS_ADDONS, PLUS_ADDON_CATEGORIES, PLUS_STORE_ASSETS_READY,
+  PLUS_ADDONS, PLUS_ADDON_CATEGORIES,
   PLUS_STORE_IMAGE_BASE, type AddonCategory, type PlusAddon
 } from "@/lib/revenue/plus-v2-addons";
 import styles from "./plus-store.module.css";
@@ -98,44 +98,29 @@ const TIER_DISPLAY: ReadonlyArray<{
 
 function numericFa(n: number) { return n.toLocaleString("fa-IR"); }
 
-function AddonCard({ addon, expanded, onToggle }: {
-  addon: PlusAddon;
-  expanded: boolean;
-  onToggle: () => void;
-}) {
-  const Icon = addon.Icon;
+function AddonCard({ addon, onOpen }: { addon: PlusAddon; onOpen: (addon: PlusAddon) => void }) {
   return (
-    <article className={styles.addonCard} aria-labelledby={`addon-title-${addon.id}`}>
-      <div className={styles.addonTop}>
-        <div className={styles.addonArtwork}>
-          {PLUS_STORE_ASSETS_READY ? (
-            <Image src={`${PLUS_STORE_IMAGE_BASE}/addons/${addon.image}`} alt="" width={160} height={160} sizes="(max-width: 640px) 64px, 80px" />
-          ) : <Icon size={38} strokeWidth={1.65} aria-hidden="true" />}
-        </div>
-        <div className={styles.addonCopy}>
-          <h3 id={`addon-title-${addon.id}`}>{addon.title}</h3>
-          <p>{addon.description}</p>
-        </div>
-      </div>
-      <div className={styles.addonBottom}>
-        <span className={styles.unit}>{addon.unit}</span>
-        <button
-          type="button"
-          className={styles.detailsButton}
-          aria-expanded={expanded}
-          aria-controls={`addon-details-${addon.id}`}
-          onClick={onToggle}
-        >
-          جزئیات
-          <ChevronDown size={15} aria-hidden="true" className={expanded ? styles.chevronUp : ""} />
-        </button>
-      </div>
-      {expanded && (
-        <div id={`addon-details-${addon.id}`} className={styles.addonDetails}>
-          <p>{addon.details}</p>
-          <span className={styles.unavailable}><LockKeyhole size={14} aria-hidden="true" /> خرید پس از راه‌اندازی خدمات فعال می‌شود.</span>
-        </div>
-      )}
+    <article className={styles.addonCard} aria-label={addon.title}>
+      <button
+        type="button"
+        className={styles.addonHitArea}
+        onClick={() => onOpen(addon)}
+        aria-label={`مشاهده جزئیات ${addon.title}`}
+      >
+        <span className={styles.addonTop}>
+          <span className={styles.addonArtwork}>
+            <Image src={`${PLUS_STORE_IMAGE_BASE}/addons/${addon.image}`} alt="" width={120} height={120} sizes="(max-width: 560px) 64px, 82px" loading="lazy" />
+          </span>
+          <span className={styles.addonCopy}>
+            <strong>{addon.title}</strong>
+            <span>{addon.description}</span>
+          </span>
+        </span>
+        <span className={styles.addonBottom}>
+          <span className={styles.unit}>{addon.unit}</span>
+          <span className={styles.detailsButton}>جزئیات <ArrowLeft size={16} aria-hidden="true" /></span>
+        </span>
+      </button>
     </article>
   );
 }
@@ -145,12 +130,21 @@ export default function PlusStoreClient() {
   const [category, setCategory] = useState<"all" | AddonCategory>("all");
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const [expandedAddon, setExpandedAddon] = useState<string | null>(null);
+  const [selectedAddon, setSelectedAddon] = useState<PlusAddon | null>(null);
   const searchInput = useRef<HTMLInputElement>(null);
+  const searchToggleRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
     if (searchOpen) searchInput.current?.focus();
   }, [searchOpen]);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (selectedAddon && !dialog.open) dialog.showModal();
+    if (!selectedAddon && dialog.open) dialog.close();
+  }, [selectedAddon]);
 
   const filteredAddons = useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase("fa-IR").replace(/ي/g, "ی").replace(/ك/g, "ک");
@@ -179,9 +173,7 @@ export default function PlusStoreClient() {
             <div className={styles.heroGlow} aria-hidden="true" />
             <div className={styles.heroImage}>
               <Image
-                src={PLUS_STORE_ASSETS_READY
-                  ? `${PLUS_STORE_IMAGE_BASE}/banner/rawag-plus-hero-banner-object.webp`
-                  : "/images/ravaj-promo-cards/purple-bag.webp"}
+                src={`${PLUS_STORE_IMAGE_BASE}/banner/rawag-plus-hero-banner-object.webp`}
                 alt="نماد رواج پلاس"
                 fill
                 priority
@@ -224,7 +216,7 @@ export default function PlusStoreClient() {
                     </div>
                     <div className={styles.planArtwork}>
                       <Image
-                        src={PLUS_STORE_ASSETS_READY ? `${PLUS_STORE_IMAGE_BASE}/${tier.image}` : tier.fallback}
+                        src={`${PLUS_STORE_IMAGE_BASE}/${tier.image}`}
                         alt=""
                         width={114}
                         height={114}
@@ -268,7 +260,7 @@ export default function PlusStoreClient() {
                   type="button"
                   aria-pressed={category === id}
                   className={category === id ? styles.categoryActive : styles.category}
-                  onClick={() => { setCategory(id); setExpandedAddon(null); }}
+                  onClick={() => setCategory(id)}
                 >{title}</button>
               ))}
             </div>
@@ -280,14 +272,22 @@ export default function PlusStoreClient() {
                     id="rawag-plus-addon-search"
                     ref={searchInput}
                     value={query}
-                    onChange={(event) => { setQuery(event.target.value); setExpandedAddon(null); }}
+                    onChange={(event) => setQuery(event.target.value)}
                     type="search"
+                    onKeyDown={(event) => {
+                      if (event.key === "Escape") {
+                        setSearchOpen(false);
+                        setQuery("");
+                        searchToggleRef.current?.focus();
+                      }
+                    }}
                     placeholder="نام خدمت را جست‌وجو کن..."
                   />
                   {query && <button type="button" onClick={() => setQuery("")} aria-label="پاک‌کردن جست‌وجو"><X size={17} /></button>}
                 </div>
               )}
               <button
+                ref={searchToggleRef}
                 type="button"
                 className={styles.searchToggle}
                 onClick={() => { setSearchOpen((value) => !value); if (searchOpen) setQuery(""); }}
@@ -305,7 +305,7 @@ export default function PlusStoreClient() {
           {filteredAddons.length > 0 ? (
             <div className={styles.addonGrid}>
               {filteredAddons.map((addon) => (
-                <AddonCard key={addon.id} addon={addon} expanded={expandedAddon === addon.id} onToggle={() => setExpandedAddon((id) => id === addon.id ? null : addon.id)} />
+                <AddonCard key={addon.id} addon={addon} onOpen={setSelectedAddon} />
               ))}
             </div>
           ) : (
@@ -316,6 +316,44 @@ export default function PlusStoreClient() {
               <button type="button" onClick={() => { setQuery(""); setCategory("all"); }}>نمایش همه خدمات</button>
             </div>
           )}
+          <dialog
+            ref={dialogRef}
+            className={styles.detailsDialog}
+            onClose={() => setSelectedAddon(null)}
+            onClick={(event) => {
+              if (event.target === event.currentTarget) setSelectedAddon(null);
+            }}
+            aria-labelledby="plus-addon-dialog-title"
+          >
+            {selectedAddon && (
+              <div className={styles.dialogContent}>
+                <div className={styles.dialogTopBar}>
+                  <span className={styles.dialogEyebrow}>جزئیات خدمات رواج پلاس</span>
+                  <button type="button" className={styles.dialogClose} onClick={() => setSelectedAddon(null)} aria-label="بستن جزئیات">
+                    <X size={21} aria-hidden="true" />
+                  </button>
+                </div>
+                <div className={styles.dialogHero}>
+                  <div className={styles.dialogArtwork}>
+                    <Image src={`${PLUS_STORE_IMAGE_BASE}/addons/${selectedAddon.image}`} alt="" width={156} height={156} sizes="(max-width: 640px) 105px, 150px" />
+                  </div>
+                  <div>
+                    <h3 id="plus-addon-dialog-title">{selectedAddon.title}</h3>
+                    <p>{selectedAddon.description}</p>
+                    <span className={styles.dialogUnit}>{selectedAddon.unit}</span>
+                  </div>
+                </div>
+                <div className={styles.dialogDescription}>
+                  <strong>درباره این خدمت</strong>
+                  <p>{selectedAddon.details}</p>
+                </div>
+                <div className={styles.dialogFoot}>
+                  <span><LockKeyhole size={16} aria-hidden="true" /> فروش این خدمت هنوز فعال نیست.</span>
+                  <button type="button" disabled className={styles.dialogDisabled}>ثبت سفارش به‌زودی</button>
+                </div>
+              </div>
+            )}
+          </dialog>
           <div className={styles.bottomNote}>
             <Clock3 size={21} aria-hidden="true" />
             <div><strong>فروش خدمات به‌زودی فعال می‌شود</strong><p>قیمت‌ها، ظرفیت‌ها و شرایط خرید پس از تکمیل فنی و تأیید نهایی نمایش داده خواهند شد.</p></div>
