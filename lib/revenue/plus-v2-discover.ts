@@ -23,9 +23,9 @@ const date = (value: unknown) => {
   if (!Number.isFinite(parsed.getTime())) throw new DiscoverV2Error("INVALID_DATE", "تاریخ واردشده معتبر نیست.");
   return parsed;
 };
-const amount = (value: unknown) => {
+export const normalizeDiscoverBudget = (value: unknown) => {
   if (value === null || value === undefined || value === "") return null;
-  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0 || value > 1_000_000_000_000)
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0 || value > 2_147_483_647)
     throw new DiscoverV2Error("INVALID_BUDGET", "بودجه معتبر نیست.");
   return value;
 };
@@ -231,7 +231,7 @@ export async function setDiscoverPreference(input: {
 }) {
   disabled();
   const categories = normalizeDiscoverCategories(input.categories);
-  const budgetMin = amount(input.budgetMin), budgetMax = amount(input.budgetMax);
+  const budgetMin = normalizeDiscoverBudget(input.budgetMin), budgetMax = normalizeDiscoverBudget(input.budgetMax);
   if (budgetMin !== null && budgetMax !== null && budgetMax < budgetMin)
     throw new DiscoverV2Error("INVALID_BUDGET", "سقف بودجه نباید از حداقل کمتر باشد.");
   if (input.notificationsOptIn) await assertAccountBenefit(input.userId, "personalNotifications");
@@ -269,7 +269,7 @@ export async function createSelectionRequest(input: {
   const brief = required(input.brief, 1600, "توضیح نیاز");
   const category = text(input.category, 70);
   if (category.length > 70) throw new DiscoverV2Error("INVALID_CATEGORY", "عنوان حوزه طولانی است.");
-  const budgetMax = amount(input.budgetMax);
+  const budgetMax = normalizeDiscoverBudget(input.budgetMax);
   const state = await accountDiscoverState(input.userId);
   const sub = state.quotaGrant;
   if (!sub || state.account.productSelectionRequestsPerMonth < 1) throw new DiscoverV2Error("PLAN_REQUIRED", "راهنمای انتخاب محصول به اشتراک کشف یا اوج نیاز دارد.", 403);
