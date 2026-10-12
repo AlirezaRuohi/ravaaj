@@ -99,6 +99,29 @@ test("private chat, redemptions, selection and notifications have atomic/permiss
   assert.match(schema, /model PlusV2ChatThread/);
 });
 
+test("private Discover database tables deny direct public API access by default", () => {
+  const sql = readFileSync(new URL("../../prisma/migrations/20261012124500_plus_v2_phase3_private_tables_rls/migration.sql", import.meta.url), "utf8");
+  for (const table of [
+    "plus_v2_chat_settings", "plus_v2_chat_threads", "plus_v2_chat_messages",
+    "plus_v2_partner_offers", "plus_v2_offer_redemptions", "plus_v2_selection_requests",
+    "plus_v2_discover_preferences",
+  ]) {
+    assert.ok(sql.includes(`ALTER TABLE public."${table}" ENABLE ROW LEVEL SECURITY;`));
+    assert.ok(sql.includes(`public."${table}"`));
+  }
+  assert.ok(sql.includes("REVOKE ALL PRIVILEGES"));
+  assert.ok(sql.includes("'anon', 'authenticated'"));
+});
+
+test("sponsor feed uses one JSON conversion and guests get an ad-policy response", () => {
+  const source = readFileSync(new URL("../../components/promotions/SponsoredProductsSection.tsx", import.meta.url), "utf8");
+  const api = readFileSync(new URL("../../app/api/me/revenue/plus-v2/discover/route.ts", import.meta.url), "utf8");
+  assert.ok(source.includes("policy?.adFree === false"));
+  assert.ok(source.includes('fetch("/api/promotions/active", { cache: "no-store" })'));
+  assert.ok(!source.includes('.then((r) => r.ok ? r.json() : null)\\n      .then((d)'));
+  assert.ok(api.includes("userId ? await accountDiscoverState(userId) : null"));
+});
+
 test("phase3 is wired into public product, admin review, member hub and existing once-daily maintenance", () => {
   const file = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
   assert.ok(file("../../components/promotions/SponsoredProductsSection.tsx").includes("adFree === true"));
