@@ -42,6 +42,7 @@ export default function DiscoverAdminClient() {
       <span className="text-xs font-black text-violet-700">رواج پلاس / مدیریت فاز ۳</span>
       <h1 className="mt-2 text-2xl font-black text-slate-900">مدیریت پیشنهادها و درخواست‌های کشف</h1>
       <p className="mt-2 text-sm font-semibold leading-8 text-slate-600">پیشنهادهای همکاران را فقط پس از بررسی شرایط، محصول و ظرفیت تأیید کن. پاسخ به درخواست کاربران و صف اولویت پشتیبانی اینجا نمایش داده می‌شود.</p>
+      <Link href="/admin/plus-v2/addons" className={button + " mt-3"}>مدیریت قیمت خدمات افزوده</Link>
       <Link href="/admin/plus-v2/growth" className={button + " mt-3"}>مدیریت درخواست‌های رشد و اوج</Link>
       <button type="button" className={button + " mt-3"} onClick={() => void load()}><RefreshCw size={16} /> به‌روزرسانی</button>
     </section>
