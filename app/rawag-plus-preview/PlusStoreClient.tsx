@@ -34,11 +34,11 @@ const TIER_DISPLAY: ReadonlyArray<{
 }> = [
   {
     key: "discover",
-    label: "برای کشف محصول",
-    subtitle: "با خیال راحت‌تر انتخاب کن",
+    label: "برای انتخاب آگاهانه‌تر",
+    subtitle: "قبل از انتخاب، بیشتر بدان",
     image: "plans/plan-discover-icon.webp",
     fallback: "/images/ravaj-promo-cards/need-lightbulb.webp",
-    short: "برای کسانی که می‌خواهند محصولات خوب را زودتر پیدا کنند.",
+    short: "بین چند محصول مرددی؟ پیشنهادها را بررسی کن و در محصولاتی که امکانش فعال است، مستقیم از سازنده بپرس.",
     bullets: [
       "گفت‌وگوی پیش از لانچ در محصولات فعال",
       "پیشنهادهای ویژه و اختصاصی همکاران",
@@ -52,11 +52,11 @@ const TIER_DISPLAY: ReadonlyArray<{
   },
   {
     key: "growth",
-    label: "برای سازندگان",
-    subtitle: "محصولت را جدی‌تر معرفی کن",
+    label: "برای ساختن و معرفی‌کردن",
+    subtitle: "برای محصولت فقط به معرفی بسنده نکن",
     image: "plans/plan-growth-icon.webp",
     fallback: "/images/ravaj-promo-cards/purple-bag.webp",
-    short: "برای سازندگان و تیم‌هایی که به ابزار رشد و مدیریت نیاز دارند.",
+    short: "می‌خواهی بازخوردها را ببینی، گفت‌وگوها را مدیریت کنی و برای معرفی محصولت برنامه داشته باشی؟ این ابزارها را یک‌جا جمع کن.",
     popular: true,
     bullets: [
       "۱ فضای کاری با ۳ عضو، شامل مالک",
@@ -75,11 +75,11 @@ const TIER_DISPLAY: ReadonlyArray<{
   },
   {
     key: "peak",
-    label: "برای تیم‌های جدی‌تر",
-    subtitle: "همه فرصت‌ها در یک پلن",
+    label: "برای تیم‌هایی با برنامه بزرگ‌تر",
+    subtitle: "کشف و رشد، با ظرفیت بیشتر",
     image: "plans/plan-peak-icon.webp",
     fallback: "/images/ravaj-promo-cards/early-gifts.webp",
-    short: "ترکیبی از امکانات کشف و رشد با ظرفیت بالاتر.",
+    short: "هم محصول مناسب را پیدا کن، هم کار تیم خودت را جلو ببر؛ امکانات کشف و رشد را با سهمیه‌های بالاتر کنار هم داشته باش.",
     bullets: [
       "تمام مزایای شخصی پلن کشف",
       "تمام ابزارهای فضای کاری پلن رشد",
@@ -119,7 +119,7 @@ function AddonCard({ addon, onOpen }: { addon: PlusAddon; onOpen: (addon: PlusAd
         </span>
         <span className={styles.addonBottom}>
           <span className={styles.unit}>{addon.unit}</span>
-          <span className={styles.detailsButton}>جزئیات <ArrowLeft size={16} aria-hidden="true" /></span>
+          <span className={styles.detailsButton}>ببین چطور کار می‌کند <ArrowLeft size={16} aria-hidden="true" /></span>
         </span>
       </button>
     </article>
@@ -161,14 +161,14 @@ export default function PlusStoreClient() {
       <div className={styles.heroShell}>
         <section className={styles.hero} aria-labelledby="rawag-plus-title">
           <div className={styles.heroCopy}>
-            <span className={styles.eyebrow}><Compass size={17} aria-hidden="true" /> امکانات بیشتر، با انتخاب خودت</span>
-            <h1 id="rawag-plus-title">رواج پلاس؛ یک قدم جلوتر <span>برای کشف و رشد</span></h1>
-            <p>چه دنبال یک محصول خوب باشی، چه بخواهی محصول خودت را بهتر معرفی کنی، پلن و خدمات مناسب کارت را انتخاب کن.</p>
+            <span className={styles.eyebrow}><Compass size={17} aria-hidden="true" /> از پیدا کردن محصول تا بهتر معرفی کردنش</span>
+            <h1 id="rawag-plus-title">دنبال محصول مناسبی؟ <span>یا می‌خواهی محصولت بهتر دیده شود؟</span></h1>
+            <p>برای انتخاب محصول، گفت‌وگو و راهنمایی بیشتری می‌خواهی؟ یا برای معرفی محصول خودت، بازخورد و ابزار مدیریت لازم داری؟ تفاوت پلن‌ها را همین‌جا ببین و مسیر مناسب خودت را پیدا کن.</p>
             <div className={styles.heroActions}>
-              <a className={styles.heroPrimary} href="#plus-plans">دیدن پلن‌ها <ArrowLeft size={18} aria-hidden="true" /></a>
-              <a className={styles.heroSecondary} href="#plus-addons">خدمات جانبی <ArrowLeft size={16} aria-hidden="true" /></a>
+              <a className={styles.heroPrimary} href="#plus-plans">مقایسه پلن‌ها <ArrowLeft size={18} aria-hidden="true" /></a>
+              <a className={styles.heroSecondary} href="#plus-addons">دیدن ۱۸ خدمت <ArrowLeft size={16} aria-hidden="true" /></a>
             </div>
-            <span className={styles.previewNote}><Info size={15} aria-hidden="true" /> پیش‌نمایش طراحی؛ امکان خرید فعلاً فعال نیست.</span>
+            <span className={styles.previewNote}><Info size={15} aria-hidden="true" /> فعلاً امکان خرید وجود ندارد؛ این صفحه برای آشنایی و مقایسه امکانات است.</span>
           </div>
           <div className={styles.heroVisual}>
             <div className={styles.heroGlow} aria-hidden="true" />
@@ -188,9 +188,9 @@ export default function PlusStoreClient() {
       <div className={styles.mainContainer}>
         <section id="plus-plans" className={styles.planSection} aria-labelledby="plans-title">
           <div className={styles.sectionTitle}>
-            <span className={styles.kicker}>انتخاب اشتراک</span>
-            <h2 id="plans-title">پلنی که برای تو ساخته شده</h2>
-            <p>امکانات هر پلن را کامل ببین و دوره موردنظرت را انتخاب کن.</p>
+            <span className={styles.kicker}>سه مسیر، سه انتخاب</span>
+            <h2 id="plans-title">کدام پلن بیشتر به کارت می‌آید؟</h2>
+            <p>اگر برای انتخاب محصول کمک می‌خواهی، از کشف شروع کن؛ اگر سازنده‌ای، رشد را ببین؛ اگر هر دو را با ظرفیت بیشتر می‌خواهی، اوج را مقایسه کن.</p>
           </div>
           <div className={styles.periodSwitch} role="group" aria-label="انتخاب دوره اشتراک">
             {PERIODS.map((period) => (
@@ -228,13 +228,13 @@ export default function PlusStoreClient() {
                   <p className={styles.planDescription}>{tier.short}</p>
                   <div className={styles.priceLine}>
                     <span>دوره انتخابی: {PERIODS.find((p) => p.months === periodMonths)?.label}</span>
-                    <strong>قیمت در دست نهایی‌سازی</strong>
+                    <strong>قیمت هنوز اعلام نشده</strong>
                   </div>
                   <button type="button" className={styles.planDisabled} disabled aria-disabled="true">
-                    فعال‌سازی به‌زودی
+                    خرید فعلاً غیرفعال است
                     <LockKeyhole size={16} aria-hidden="true" />
                   </button>
-                  <div className={styles.featuresTitle}>همه امکانات این پلن</div>
+                  <div className={styles.featuresTitle}>با این پلن چه امکاناتی داری؟</div>
                   <ul className={styles.features}>
                     {tier.bullets.map((feature) => (
                       <li key={feature}><Check size={16} aria-hidden="true" /><span>{feature}</span></li>
@@ -244,14 +244,14 @@ export default function PlusStoreClient() {
               );
             })}
           </div>
-          <p className={styles.scopeTip}><ShieldCheck size={17} aria-hidden="true" /> مزایای کشف مخصوص حساب شخصی است؛ مزایای رشد برای فضای کاری فعال می‌شود. پلن اوج هر دو را دارد.</p>
+          <p className={styles.scopeTip}><ShieldCheck size={17} aria-hidden="true" /> کشف برای حساب شخصی است، رشد به فضای کاری تعلق دارد و اوج هر دو نوع امکان را با هم پوشش می‌دهد.</p>
         </section>
 
         <section id="plus-addons" className={styles.addonsSection} aria-labelledby="addons-title">
           <div className={styles.sectionTitle}>
-            <span className={styles.kicker}>فروشگاه خدمات رواج</span>
-            <h2 id="addons-title">خدمات و افزونه‌ها</h2>
-            <p>لازم نیست برای یک امکان خاص، تمام پلن را بخری؛ خدمات را جداگانه هم می‌توانی انتخاب کنی.</p>
+            <span className={styles.kicker}>یک امکان مشخص می‌خواهی؟</span>
+            <h2 id="addons-title">ابزاری را انتخاب کن که واقعاً به کارت می‌آید</h2>
+            <p>برای یک نیاز مشخص، شاید تمام امکانات یک پلن را لازم نداشته باشی. این ۱۸ خدمت را جداگانه بررسی کن و ببین هرکدام چه کمکی به کار تو می‌کنند؛ فروش هنوز فعال نیست.</p>
           </div>
           <div className={styles.shopToolbar}>
             <div className={styles.categoryBar} role="group" aria-label="دسته‌بندی خدمات جانبی">
@@ -328,7 +328,7 @@ export default function PlusStoreClient() {
             {selectedAddon && (
               <div className={styles.dialogContent}>
                 <div className={styles.dialogTopBar}>
-                  <span className={styles.dialogEyebrow}>جزئیات خدمات رواج پلاس</span>
+                  <span className={styles.dialogEyebrow}>پیش از انتخاب، با این خدمت آشنا شو</span>
                   <button type="button" className={styles.dialogClose} onClick={() => setSelectedAddon(null)} aria-label="بستن جزئیات">
                     <X size={21} aria-hidden="true" />
                   </button>
@@ -371,14 +371,14 @@ export default function PlusStoreClient() {
                 </div>
                 <div className={styles.dialogFoot}>
                   <span><LockKeyhole size={16} aria-hidden="true" /> فروش این خدمت هنوز فعال نیست.</span>
-                  <button type="button" disabled className={styles.dialogDisabled}>ثبت سفارش به‌زودی</button>
+                  <button type="button" disabled className={styles.dialogDisabled}>ثبت سفارش فعلاً غیرفعال</button>
                 </div>
               </div>
             )}
           </dialog>
           <div className={styles.bottomNote}>
             <Clock3 size={21} aria-hidden="true" />
-            <div><strong>فروش خدمات به‌زودی فعال می‌شود</strong><p>قیمت‌ها، ظرفیت‌ها و شرایط خرید پس از تکمیل فنی و تأیید نهایی نمایش داده خواهند شد.</p></div>
+            <div><strong>فعلاً در مرحله معرفی و مقایسه خدمات هستیم</strong><p>می‌توانی همین حالا کاربرد و محدودیت هر خدمت را بخوانی؛ قیمت و امکان ثبت سفارش پس از تأیید و راه‌اندازی فروش اعلام می‌شود.</p></div>
           </div>
         </section>
       </div>
