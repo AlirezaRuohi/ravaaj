@@ -46,7 +46,7 @@ export default function GrowthServicesClient({ workspaces, initialWorkspaceId }:
   const [productId, setProductId] = useState("");
   const [recipients, setRecipients] = useState("50");
   const [confirmConsent, setConfirmConsent] = useState(false);
-  const [key, setKey] = useState(() => crypto.randomUUID());
+  const [key, setKey] = useState("");
   const load = useCallback(async () => {
     setLoading(true);
     try {
@@ -70,7 +70,7 @@ export default function GrowthServicesClient({ workspaces, initialWorkspaceId }:
       setFeedback(body.action === "cancel" ? "درخواست لغو شد." : result.result?.duplicate
         ? "این درخواست قبلاً ثبت شده و دوباره از سهمیه کم نشد." : "درخواست ثبت شد و در انتظار بررسی رواج است.");
       if (body.action === "reserve") {
-        setKey(crypto.randomUUID());
+        setKey("");
         setBrief(""); setConfirmConsent(false);
       }
       await load();
@@ -101,7 +101,7 @@ export default function GrowthServicesClient({ workspaces, initialWorkspaceId }:
       </div>
     </section>
     {workspaces.length > 1 && <label className="block text-xs font-bold text-slate-700">فضای کاری
-      <select className={field} value={workspaceId} onChange={e => { setWorkspaceId(e.target.value); setData(null); setKey(crypto.randomUUID()); }}>
+      <select className={field} value={workspaceId} onChange={e => { setWorkspaceId(e.target.value); setData(null); setKey(""); }}>
         {workspaces.map(x => <option key={x.id} value={x.id}>{x.displayName}</option>)}
       </select>
     </label>}
@@ -112,7 +112,7 @@ export default function GrowthServicesClient({ workspaces, initialWorkspaceId }:
       <h2 className="text-base font-black text-slate-900">انتخاب خدمت</h2>
       <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {CATALOG.map(({ kind: option, name, detail, icon: Icon }) => <button key={option} type="button"
-          aria-pressed={kind === option} onClick={() => { setKind(option); setKey(crypto.randomUUID()); }} className={`min-h-32 cursor-pointer rounded-2xl border p-4 text-right transition focus-visible:outline-2 focus-visible:outline-violet-500 ${kind === option ? "border-violet-500 bg-violet-50" : "border-slate-100 bg-white hover:border-violet-200"}`}>
+          aria-pressed={kind === option} onClick={() => { setKind(option); setKey(""); }} className={`min-h-32 cursor-pointer rounded-2xl border p-4 text-right transition focus-visible:outline-2 focus-visible:outline-violet-500 ${kind === option ? "border-violet-500 bg-violet-50" : "border-slate-100 bg-white hover:border-violet-200"}`}>
           <Icon size={20} className="text-violet-700" /><span className="mt-2 block text-sm font-black text-slate-900">{name}</span>
           <span className="mt-2 block text-xs font-semibold leading-6 text-slate-500">{detail}</span>
         </button>)}
@@ -127,7 +127,10 @@ export default function GrowthServicesClient({ workspaces, initialWorkspaceId }:
     <section className={card}>
       <h2 className="text-base font-black text-slate-900">ثبت درخواست {names?.name}</h2>
       <form className="mt-4 space-y-4" onSubmit={(e: FormEvent) => {
-        e.preventDefault(); void write({ action: "reserve", kind, idempotencyKey: key, brief,
+        e.preventDefault();
+        const submissionKey = key || crypto.randomUUID();
+        setKey(submissionKey);
+        void write({ action: "reserve", kind, idempotencyKey: submissionKey, brief,
           productId: productRequired ? productId : undefined,
           requestedRecipients: kind === "followers" ? Number(recipients) : undefined,
           consentConfirmed: kind === "followers" ? confirmConsent : undefined });
