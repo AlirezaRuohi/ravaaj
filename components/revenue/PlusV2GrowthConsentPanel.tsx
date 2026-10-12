@@ -9,14 +9,16 @@ export default function PlusV2GrowthConsentPanel({ workspaceId }: { workspaceId:
   const [state, setState] = useState<State | null>(null);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  useEffect(() => scheduleEffectTask(() => {
+  useEffect(() => {
     let active = true;
+    const cancel = scheduleEffectTask(() => {
     fetch(`/api/plus-v2/growth/consent?workspaceId=${encodeURIComponent(workspaceId)}`, { credentials: "same-origin", cache: "no-store" })
       .then(async r => r.ok ? r.json() : null)
       .then(value => { if (active) setState(value); })
       .catch(() => { if (active) setState(null); });
-    return () => { active = false; };
-  }), [workspaceId]);
+    });
+    return () => { active = false; cancel(); };
+  }, [workspaceId]);
   async function update(optIn: boolean) {
     if (busy) return;
     setBusy(true); setMessage("");
