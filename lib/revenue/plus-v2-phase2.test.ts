@@ -27,9 +27,16 @@ test("downgrade is non-destructive: only an increase beyond capacity is blocked"
   assert.equal(isQuotaIncreaseBlocked({ current: 3, next: 4, limit: 3 }), true);
 });
 
-test("four distinct reaction labels are required; text-only feedback is allowed when enabled", () => {
+test("one to four distinct reactions and only configured indices are accepted", () => {
   const choices = normalizeV2FeedbackChoices(["مفید", "ایده خوب", "نیاز دارم", "بیشتر توضیح بده"]);
   assert.equal(choices.length, 4);
+  for (let size = 1; size <= 4; size += 1) {
+    const subset = normalizeV2FeedbackChoices(choices.slice(0, size));
+    assert.equal(subset.length, size);
+    assert.equal(parseV2FeedbackEntry({ choiceIndex: size - 1 }, subset, false).choiceLabel, subset[size - 1]);
+    assert.throws(() => parseV2FeedbackEntry({ choiceIndex: size }, subset, true), PlusV2FeedbackError);
+  }
+  assert.throws(() => normalizeV2FeedbackChoices([...choices, "گزینه پنجم"]), PlusV2FeedbackError);
   assert.deepEqual(parseV2FeedbackEntry({ choiceIndex: 2, message: "مناسب است" }, choices, true),
     { choiceIndex: 2, choiceLabel: "نیاز دارم", message: "مناسب است" });
   assert.deepEqual(parseV2FeedbackEntry({ message: "پیشنهاد دارم" }, choices, true),
@@ -60,7 +67,6 @@ test("phase 2 quotas and feedback enforce server-side checks and remain gated un
   assert.ok(feedback.includes('target.status !== ReviewStatus.published'));
   assert.ok(feedback.includes("TransactionIsolationLevel.Serializable"));
   assert.ok(feedback.includes("rawag-v2-feedback:"));
-  assert.ok(feedback.includes("getWorkspaceMembership"));
   assert.ok(feedback.includes("configId_userId:"));
   assert.match(schema, /model PlusV2FeedbackConfig/);
   assert.match(schema, /model PlusV2FeedbackEntry/);
@@ -204,3 +210,4 @@ test("physical usage combines primary and generated variants, including at the c
     else process.env.RAWAG_PLUS_V2_QUOTAS_ENABLED = previous;
   }
 });
+

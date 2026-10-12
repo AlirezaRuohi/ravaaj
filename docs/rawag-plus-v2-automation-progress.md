@@ -1,0 +1,140 @@
+# Rawag Plus V2 — durable implementation checkpoint
+
+Updated: 2026-10-12. **Only Phase 2 is in progress. Phase 3 has not started.**
+Source: the complete 11 October proposed Persian catalog and its analytics review comments supplied by the project owner; `docs/rawag-plus-v2-roadmap.md` keeps its original numbering. This matrix is a coverage inventory, not a claim that listed capabilities are live.
+
+## Branch, dependencies and release boundary
+
+- Work PR: [#95](https://github.com/AlirezaRuohi/rawag/pull/95), branch `feat/rawag-plus-v2-phase2-workspace-media-20261012`.
+- Inspected starting head: `187cbeb03c909ada5932d3fc072069f7a4db9f54`; this checkpoint and the feedback changes are recorded together by the containing commit. Resolve that commit from this file's Git history rather than a temporary local directory.
+- Base: `feat/rawag-plus-v2-phase1b-safety-20261012` at `4453b47738e8f56606d8d27c9b02383d752bf30e`. Preserve the #91 → #92 → #93 → #94 → #95 dependency chain; do not merge it blindly into `master` or overwrite concurrent SEO work.
+- Starting-head Preview: [rawag-kg714nxy4](https://rawag-kg714nxy4-alirezas-projects-891f95ca.vercel.app), deployment `dpl_6ptUpf5nVGWEjby1y1y4Z577oL48`, **READY**. This validates that earlier build only; it does not validate this commit's changes or enabled V2 journeys.
+- Starting-head GitHub quality job [114616687566](https://github.com/AlirezaRuohi/rawag/actions/runs/38188745789/job/114616687566) failed before any recorded steps. No job logs were available. Cause unresolved; do not label this CI green.
+- Current changes: Preview pending push/build verification. Record the actual code SHA, URL and terminal deployment state in the next evidence entry.
+- Phase 0/1 are **not independently accepted**. `docs/rawag-plus-v2-phase0-1-audit.md` records incomplete real gateway verification, payable V2 checkout, refunds/reconciliation and migration rehearsal. The user's requested starting phase remains Phase 2; these are release dependencies, not authorization to restart the roadmap.
+- No production migration, live payment, campaign/message delivery, production deployment, merge or sales activation was performed. V2 feature/quota/fulfillment switches remain unchanged. Feature-level Preview acceptance is distinct from a successful build and from being live on `rawag.ir`.
+
+## Status vocabulary
+
+`در حال اجرا` = implementation remains active; `آماده آزمون` = reviewable code exists, acceptance checks remain; `تأییدشده در Preview` = the actual scoped user/admin journey passed in Preview; `آماده انتشار` = phase acceptance passed, release gates remain; `منتشرشده` = verified in production; `مسدود` = prerequisite or approval missing. Future phases marked blocked are waiting for sequential acceptance, not underway. **No row currently claims feature-level Preview acceptance or production release.**
+
+## Evidence and this delivery
+
+| Evidence | Actual result and scope |
+| --- | --- |
+| E1 — source/guardrail audit | Read current AGENTS, V2 roadmap and phase audits at starting head. Consulted official ui-ux-pro-max skill, quick reference and Next.js guidance. Existing UI identity retained. |
+| E2 — local rules | `node --import tsx --test lib/revenue/plus-v2-phase2.test.ts lib/revenue/plus-v2-contract.test.ts lib/revenue/plus-v2-access.test.ts`: **18 passed, 0 skipped**. Includes choice-count/index boundaries, quota values, non-destructive downgrade and account/workspace separation. Mock quota tests do not prove database concurrency. |
+| E3 — real feedback transactions | `RUN_DB_INTEGRATION_TESTS=1 node --import tsx --test tests/integration/plus-v2-feedback.test.ts`: **10 passed, 0 skipped**, PostgreSQL **18.4**, Prisma **6.19.3**, Node **24.21.0**, isolated ephemeral Vercel sandbox; command `cmd_cee5820168fc484787e1d390dbd5` exited **0**. No production credentials/data were copied. Sandbox stopped after testing. |
+| E4 — additive feedback constraint rehearsal | Fresh isolated Prisma schema plus original feedback CHECK constraints; inserted an existing four-choice form/response, applied `20261013010000_plus_v2_feedback_choice_capacity`, verified labels/history unchanged. New 1–4 configurations persisted; direct empty/5-choice writes rejected by the named database CHECK. **Not** a full migration-chain, backup/restore or production rehearsal. |
+| E5 — UI source | Add/remove reaction controls (1–4), labels, 44px touch controls, focus styling, disabled loading state and immutable labels after responses. TSX parsed successfully. Responsive browser/keyboard acceptance still open. |
+
+Feedback corrections in the containing PR commit:
+
+- Catalog says **up to four** reactions; API, UI and an additive database constraint now accept 1–4 distinct labels. Original migrations remain unchanged. Text-only **responses** remain supported when enabled; a configured form has at least one reaction.
+- Reject reaction indices outside the actual form, not merely outside 0–3.
+- Retry the entire Serializable transaction on Prisma `P2034`, including fresh authorization/entitlement reads. Four bounded retries with backoff; exhaustion returns a controlled `FEEDBACK_BUSY` 503.
+- Manager permission is rechecked inside the write transaction. Existing authorization, owner-workspace and published-content gates remain enforced.
+- E3 proves: distinct concurrent visitors retain all 8 responses; 8 updates by one user retain exactly one entry; 4 simultaneous configuration requests create one form with 4 audit records; content members can use published product/need/campaign; finance/outsiders/removed members cannot manage/export; expiration blocks new responses and retains history; label meaning cannot change after responses; unowned/unpublished content fails closed; public form payload and aggregate report do not expose respondent identities.
+- Free-text content remains private to authorized managers. This does **not** settle moderation, abuse handling, retention or deletion policy.
+
+To reproduce E3 in normal CI: provision disposable PostgreSQL on localhost, apply repository migrations, generate Prisma, then run the command above. The test suite refuses remote database hosts and cleans only UUID-scoped fixtures. It is automatically included by existing `test:integration` glob; integration tests skipped without its explicit flag are **not passes**.
+
+## Full catalog coverage matrix
+
+For every Phase 2 row, implementation/commit linkage is PR #95 and this file's containing history, with deployment evidence above. Other phases retain their own PRs; no later-phase implementation is asserted here. A path means the current inspected source or the precise area to audit, never evidence by itself. Unknown behavior is explicitly unverified.
+
+| ID / phase | Catalog requirement | Status | Source / endpoint / evidence | Open item and exact next check |
+| --- | --- | --- | --- | --- |
+| C01 / 0 | Free, discover, growth and peak positioning; discover/growth independent; peak union without double quotas | آماده آزمون | `lib/revenue/plus-v2-contract.ts`, E2; #91–94 | Compare public copy and UI against actual entitlements. |
+| C02 / 1 | Personal benefits only for subscriber; management/service quotas shared by one workspace; invited members get no personal subscription | آماده آزمون | `plus-v2-access.ts`, E2; #93–94 | Database-backed mixed member/owner subscription scenarios. |
+| C03 / 1 | Proposed monthly prices 99,000/699,000/1,990,000 toman and annual 990,000/6,990,000/19,900,000 are not approved prices | مسدود | `plus-v2-billing-policy.ts`, Phase 0/1 audit; #94 | Audited approved DB prices, human delivery cost review, exact terms; do not seed proposals as live defaults. |
+| C04 / 1 | Annual payment grants 12 months; monthly quota release at activation boundary, not twelve buckets upfront | آماده آزمون | `plus-v2-access.ts`, contract/policy tests; #94 | Actual annual subscription rollover/expiry database tests. |
+| C05 / 1 | Legacy free/pro retained; overlap/combination policy; account/workspace scoping | آماده آزمون | billing/access foundation, Phase 0/1 audit; #94 | Real concurrent legacy/V2 fulfillment, cancellation/refund/reconciliation. |
+| C06 / 3 | Approved full product details/images including upcoming launches visible to guests/free users | مسدود | Public product/upcoming routes; sequential dependency | Guest/free direct-link and listing regression before accepting Phase 3. |
+| C07 / 3 | Following, saving, public interaction and normal updates stay free; opt-in post-launch maker chat stays free | مسدود | Existing public interaction/messaging paths; unverified | Test free paths, maker opt-in and opt-out, notification preferences. |
+| C08 / 3 | Approval then default 3-day preparation, admin minimum 2 days; later maker date preserved; Tehran display | مسدود | Product submission/approval/scheduling paths; unverified | Boundary/date/admin tests and real listing transition. |
+| C09 / 3 | Upcoming reminders; early-page visibility does not imply trial/product readiness | مسدود | Upcoming/product UI; unverified | Maker readiness/access copy and reminder flow. |
+| W01 / 2 | One included workspace; owner-inclusive capacities free/discover 1, growth 3, peak 5 | آماده آزمون | `lib/revenue/quotas.ts`, `lib/workspaces/service.ts`, E2 | Real parallel invitation/acceptance tests including pending/expired invites and owner count. |
+| W02 / 2 | Independent sign-in, acceptance, role changes/revocation; owner/admin/content/finance permissions | در حال اجرا | Workspace service/types; feedback RBAC E3 | Full invite/member/content/message/finance UI+API permission matrix. |
+| W03 / 2 | Downgrade retains owner and existing members; restrict new over-capacity actions | آماده آزمون | Quota increase rule, E2 | Real peak→free five-member scenario; owner access and restricted member mutations. |
+| M01 / 2 | Per product/companion 30/30/60/90 MiB; workspace totals 500/500/1024/2048 MiB; shared across members | آماده آزمون | `quotas.ts`, `lib/admin/media-management.ts`, E2 | PostgreSQL simultaneous upload/finalize/replacement; actual media provider byte totals. |
+| M02 / 2 | Count logo, cover, gallery, uploaded video, thumbnail, poster, final variants and other workspace files | در حال اجرا | `MediaAsset.variantBytes`, processing/finalize/inventory/reconcile, E2 | Reconcile historical sidecars from storage facts; verify all upload entry points. Never infer unknown historical sizes. |
+| M03 / 2 | Original large source discarded only after successful processing; external video counts only locally stored files | در حال اجرا | `lib/media/process-media-job.ts`, finalize/reconcile | Failed-worker recovery, retry, cleanup and external-poster integration tests. |
+| M04 / 2 | Show file format/per-file limits before upload; display real usage/overage; no files/content auto-deleted after expiry | آماده آزمون | `/me/revenue/plus-v2`, upload UI, E2/E5 | Mobile UI and >500MiB peak→free test, accepted replacement vs rejected increase. |
+| M05 / 2 | Legacy content ownership is verified, not guessed | در حال اجرا | `ownerWorkspaceId`, media/feedback gates; E3 rejects null | Non-mutating inventory of null/ambiguous ownership and reviewed migration plan. |
+| F01 / 2 | Up to 4 custom reactions plus optional free text for each approved product/need/companion | آماده آزمون | `plus-v2-feedback.ts`, public feedback endpoint; E2–E4 | Browser→API→database journey on isolated Preview, all three content screens. |
+| F02 / 2 | Save/read responses with server RBAC, current entitlement, same-origin/rate limits and correct concurrency | آماده آزمون | `/api/plus-v2/feedback/[targetType]/[targetId]`, management API, E3 | Route-level session/origin/rate-limit tests; serializable exhaustion response. |
+| F03 / 2 | Manager results and private text; no public unmoderated responses or respondent contact export | در حال اجرا | `/api/me/revenue/plus-v2/feedback/report`, E3 | Moderation/retention decision and workflow; CSV replay/formula protection/download test; no identities in exports. |
+| F04 / 2 | Form management UI, stable historical meanings, multiple permitted reaction counts | آماده آزمون | `PlusV2UsageClient.tsx`, E5 | 375/390px+desktop, keyboard, focus, loading/errors, screen-reader and real data tests. |
+| G01 / 2 | Advanced conversations: labels, saved replies, filters, assignment only to authorized teammates | در حال اجرا | Existing growth tools; V2 complete journey unverified | Audit actual conversation endpoints, account/workspace grants, role revocation and downgrade. |
+| G02 / 2 | Plus badge/vector/design assets in permitted profile slots; not identity/quality verification or custom logo service | در حال اجرا | `lib/public-profiles/plus-badge.ts` | Verify asset selection/rendering, scope/expiry, accessible non-verification copy. |
+| A01 / 2 | Free/discover 30-day views/unique/outbound/daily baseline; growth/peak 365-day advanced reports | آماده آزمون | `maker-access.ts`, `maker-reports.ts`, E2 only gates | Database history boundary and free/legacy regressions; actual chart/data visibility. |
+| A02 / 2 | Valid page views, distinct browser estimates and visit sessions separated | در حال اجرا | `lib/product-analytics` | Event/session definitions, bot/dedup behavior, disclosed cross-device limitation. |
+| A03 / 2 | Card clicks distinct from outbound website/demo/buy; action rate = sessions with ≥1 outbound / valid page sessions | در حال اجرا | analytics aggregation/reports | Deterministic fixture: 20/100 = 20%; repeated outbound clicks cannot inflate rate. |
+| A04 / 2 | External source vs internal home/search/category/featured placement; per-source share and outbound clicks | در حال اجرا | analytics attribution/report pipeline | Persist internal placement separately; UI+CSV fixture test. |
+| A05 / 2 | Reliable referrer domains and UTM campaign names only; otherwise direct/unknown | در حال اجرا | analytics browser/validation/reports | Domain/UTM capture, validation, privacy and unknown attribution tests; do not fabricate attribution. |
+| A06 / 2 | Views/click trend, new followers, net follower change, saves/reactions and equal prior-period comparison | در حال اجرا | analytics interaction/aggregation/report pipeline | Record follows/unfollows and per-metric trend data; consistent full-day periods. |
+| A07 / 2 | Zero comparison base displays شروع فعالیت, never invented growth percentage | در حال اجرا | analytics metrics + maker UI | Zero/no-data distinction and localized comparison fixtures. |
+| A08 / 2 | Boost-specific impressions/page entries/outbound; LinkedIn/email/SMS identified campaign links | در حال اجرا | analytics event/attribution model | Joinable IDs and per-channel report; later Phase 4 consumes these metrics. No before/after causal claim. |
+| A09 / 2 | Card→page→outbound funnel; direct page traffic separate; only linked events yield conversion; no inferred external purchases | در حال اجرا | analytics reports/maker UI | Missing links/dedup/direct traffic fixtures and data-quality indicators. |
+| A10 / 2 | Workspace-authorized export usable in Excel, aggregate only without names/phones/emails/visitor identities | آماده آزمون | maker access/report export + feedback report | Full CSV role/scope/expiry/formula/privacy test and browser download. |
+| A11 / 2 | Growth 5 threshold alerts per workspace; peak 5 threshold or period-change alerts | در حال اجرا | `lib/revenue/performance-alerts.ts` | V2 atomic five-rule cap, correct metric periods, insufficient-data handling and delivery evidence. |
+| A12 / 2 | Peak weekly views/clicks/top sources/changes and own-product comparison; not human analysis | در حال اجرا | Performance summaries; complete V2 flow unverified | Persisted scheduled digest, portfolio scope, dedup and opt-in delivery test. |
+| A13 / 2 | 7/30/90/180/365 ranges per plan; completed Tehran days; both comparison windows within allowed history | در حال اجرا | analytics time/coverage/maker reports | Timezone/midnight/expiry/history boundary fixtures. |
+| A14 / 2 | Last update/coverage shown; missing data ≠ zero; upgrades cannot create past unrecorded events | در حال اجرا | analytics coverage and maker reports | Ingestion gap UI/CSV fixtures and upgraded-plan access regression. |
+| D01 / 3 | Discover/peak early chat only after approval, before launch, maker opt-in; maker may answer without discover; history retained on expiry | مسدود | Sequential gate; existing messaging to audit | Account-scoped start/answer/history tests including expiry and ordinary post-launch chat. |
+| D02 / 3 | Voluntary partner offers: maker has active Plus, product approved, cooperation/terms verified by Rawag | مسدود | Offer data/admin workflow to audit | No automatic offer on subscription; verified admin publish flow and maker entitlement checks. |
+| D03 / 3 | Show benefit, covered product/plan, new/existing account, one-time limits, deadlines/capacity, trial start, future price/payment/renewal, redemption/support | مسدود | Partner-offer public detail/claim workflow | Required-field validation and accessible full terms before claim. |
+| D04 / 3 | Claim requires discover/peak or add-on; atomic capacity; previously issued/activated codes keep original terms after either subscription expires | مسدود | Partner redemption workflow | Concurrent claims, per-user uniqueness, expiry and already-issued code replay. |
+| D05 / 3 | No guarantee of offers in every category, fixed codes/month or third-party acceptance; 50×14-day example not a live promise | مسدود | Offer/catalog public copy | Hide unavailable claims; reviewed availability/capacity copy. |
+| D06 / 3 | One textual selection request per month with need/budget/constraints; follow-ups same request; reason/limitations or honest no-match; no implementation/session | مسدود | Selection request/admin delivery workflow | Atomic monthly reservation, threaded follow-up, admin result and retained reservation on expiry. |
+| D07 / 3 | Preferences include interests/use/category/budget; relevant new products/offers; user chooses site/email frequency, optional paid SMS credit | مسدود | Notification preferences/matching/delivery | Consent, matching, channel/frequency, unsubscribe and credit accounting tests. |
+| D08 / 3 | Ad suppression for all three paid subscribers; product pages/account notices remain visible | مسدود | Account gate/ad placements | Inspect every labeled ad placement and personal vs invited-member behavior. |
+| D09 / 3 | Priority account/subscription/Rawag support for all three paid plans; product technical issues go to maker | مسدود | Support routing/admin queue | Priority authorization and clear service boundary. |
+| S01 / 4 | Growth 1 / peak 3 monthly seven-day boosts for approved product/need/companion | مسدود | Sequential gate; service reservation/delivery | Slot capacity, contiguous dates, reserve/start consumption, identifiable paid placement. |
+| S02 / 4 | Split boosts among own content or separate periods; overlap and specific slot subject to capacity | مسدود | Boost calendar/admin controls | Concurrent slot allocations and cancellation/rescheduling. |
+| S03 / 4 | Growth 1 / peak 2 LinkedIn introductions monthly, one subject, text + one revision + coordinated publication | مسدود | Human service orders/admin fulfillment | Available calendar before purchase, content approval, delivery receipt; paid LinkedIn/other pages excluded. |
+| S04 / 4 | Growth article after every 3 continuous paid months (first after third); peak 1 monthly; approved subject, one revision, labeled article | مسدود | Membership policy + editorial orders | Boundary/lapse/annual quota and deferred-delivery tests; editorial receipt. |
+| S05 / 4 | Growth 2 campaigns/500 monthly recipient deliveries; peak 6/2000; same person twice consumes twice | مسدود | Follower campaign reservations/delivery | Atomic campaign/recipient counts and retry idempotency; no real campaign send in this task. |
+| S06 / 4 | Only consenting recipients; no contact data to maker; normal updates free; SMS additionally consumes credits/segments | مسدود | Campaign consent/delivery/reporting | Opt-out, suppression, contact privacy, credit and retry tests using test delivery adapters. |
+| S07 / 4 | Monthly growth 20-minute / peak 45-minute session; peak total replaces growth; one submitted topic/preparation, no campaign/design/dev execution | مسدود | Consultation calendar/order/admin flow | Capacity, booking, cancellation/reschedule and delivery receipt. |
+| S08 / 4 | Linked article/post to product or approved URL; sponsored/nofollow attributes for paid links; ordinary product link free | مسدود | Editorial publication templates | Verify actual rendered rel attributes against official Google reference; no Google-rank promise. |
+| S09 / 4 | Defined delivery, no guaranteed sales/views/follows/ranking; reserved orders survive Rawag delays and entitlement end | مسدود | Service order terms/status | Delayed fulfillment, expiry/refund/rebooking test and member/admin visibility. |
+| X01 / 5 | Add-on ad-free monthly/yearly: purchaser account only | مسدود | `plus-v2-addons.ts` catalog only; store unverified | Independent checkout, expiry, usage and cancellation. |
+| X02 / 5 | Add-on pre-launch messaging monthly, participating products only | مسدود | Add-on store + Phase 3 messaging | Scope/opt-in/current entitlement and history retention tests. |
+| X03 / 5 | Add-on partner offers monthly, per-offer capacity/terms still required | مسدود | Add-on store + offer redemption | Do not promise codes merely on purchase. |
+| X04 / 5 | Add-on textual selection per specific need with same-topic follow-up | مسدود | Add-on store + selection delivery | One order/request and retained fulfillment. |
+| X05 / 5 | Add-on personal notifications monthly with user email/site preferences | مسدود | Add-on store + notification pipeline | Consent, frequency and expiration tests. |
+| X06 / 5 | Add-on priority support monthly for Rawag service | مسدود | Add-on store + support queue | Isolated benefit, no full Plus title. |
+| X07 / 5 | Add-on boost 7 or 14 days for approved content and reserved slot | مسدود | Add-on store + boost capacity | Availability before payment; correct duration and cancellation. |
+| X08 / 5 | Add-on feedback monthly per content, up to 4 buttons + text | مسدود | Add-on store + Phase 2 feedback | Target-specific gate; other content unaffected. |
+| X09 / 5 | Add-on advanced conversations monthly for one workspace | مسدود | Add-on store + conversation tools | Workspace role checks; independent member login. |
+| X10 / 5 | Add-on growth-level analytics monthly for own-workspace products; weekly summary/period alerts separate | مسدود | Add-on store + Phase 2 analytics | Separate scopes and bundled/included-benefit comparison. |
+| X11 / 5 | Add-on special badges/designs monthly in allowed profile locations | مسدود | Add-on store + profile assets | Expiry, approved usage, no verification claim. |
+| X12 / 5 | Add-on LinkedIn per post with text/one revision/publication | مسدود | Add-on store + human order | Calendar and terms visible before payment. |
+| X13 / 5 | Add-on article per approved topic with text/one revision/publication | مسدود | Add-on store + editorial order | Delivery and cancellation/refund receipt. |
+| X14 / 5 | Add-on follower campaign per campaign plus recipient capacity | مسدود | Add-on store + consent delivery | Capacity purchase, opt-out, consumption and privacy. |
+| X15 / 5 | SMS credit packs consumed by message segments and disclosed tariff | مسدود | Add-on store + SMS ledger | Atomic reserve/settle/retry/refund, validity before purchase. |
+| X16 / 5 | Extra seat monthly for same workspace, hard total cap 5 | مسدود | Add-on store + Phase 2 quotas | Included seats first, concurrent seat claims, expiry. |
+| X17 / 5 | Extra monthly media storage; per-content uplift only if explicitly included | مسدود | Add-on store + Phase 2 media quota | Total vs per-content scope and downgrade data retention. |
+| X18 / 5 | Independent 20/45-minute session, one topic and booked time | مسدود | Add-on store + calendar | Booking/cancellation/rescheduling and receipt. |
+| X19 / 5 | Check unused included quota before payment; avoid duplicate charge; add-on never grants all Plus benefits/title | مسدود | Store quote/checkout/entitlement comparison | Atomic included reservation vs purchase; compare discover+growth combination with peak. |
+| B01 / 1,4,5 | Monthly quotas do not roll over; growth quarterly article; independent credits have disclosed validity; confirmed delayed orders remain owed | مسدود | Period/access policy + future order ledger | Billing-boundary, reservations/expiry/Rawag-delay tests. |
+| B02 / 4,5 | Posts/articles/boosts/meetings are one-time purchasable; delivered custom design may be one-time; no lifetime hosting/messaging/support | مسدود | Store/service terms | Clear one-off vs recurring terms and deliverable visibility. |
+| B03 / 2 (cross-phase preservation) | Expiry/downgrade preserves published content/files, owner account, conversations, confirmed orders and valid issued codes | در حال اجرا | Quota policies + feedback E2/E3; other phases gated | Real media/member scenarios now; history/order/code lifecycle in respective phases. |
+| R01 / 6 | Every advertised feature has user UI, admin UI, backend entitlement/quotas and real order→delivery journey | مسدود | This matrix and respective phase audits | All prior phase acceptance and explicit release review. |
+| R02 / 6 | Audited business prices/costs, capacities, renewal/cancellation/refund copy; remove internal draft notes before public sales | مسدود | Approved catalog/checkout/admin capacity | Business approval and complete live-adapter test evidence. |
+| R03 / 6 | Human-service calendar and boost capacity; valid receivable partner offers (recommended ≥3) | مسدود | Admin capacity/offer inventory | Verify actual offers/capacity without fabricating data or contacting users. |
+| R04 / 6 | Incremental migrations, isolated backup restore and rollback preserving free/pro, test records and orders | مسدود | `docs/rawag-plus-production-runbook.md` | Full restored-clone rehearsal; E4 is only feedback constraint evidence. |
+| R05 / 6 | Full RBAC, abuse limits, purchase/expiry/refund, notification delivery, load and smoke/rollback | مسدود | CI/integration/e2e/release gates | Provider test services and complete state transition evidence. |
+| R06 / 6 | Rawag font/banner/Lucide, RTL responsive desktop/375/390px, focus/hover/pointer, a11y and reduced motion | مسدود | `AGENTS.md`, shared UI and ui-ux-pro-max | Screenshots and keyboard/assistive-technology checks for all paid journeys. |
+| R07 / 6 | Separate production deployment/migration/sales approval, gradual cohort activation, final live verification | مسدود | Release runbook and explicit user release approval | Do not infer permission from Vercel access or Preview READY. |
+
+## Next execution — continue Phase 2
+
+1. Verify the current PR head/base, this checkpoint, CI and the containing code commit's Preview before editing. If someone is changing the same files, avoid overlap and record a precise continuation point.
+2. Add real PostgreSQL invitation/acceptance and media finalization concurrency tests through the existing mutation paths. Cover pending invitations, expired invitations and peak→free retention (5 members, >500 MiB); do not replace them with quota mocks.
+3. Audit historical storage variants and null content ownership without mutating production data; prepare factual reconciliation and isolated rehearsal.
+4. Complete Phase 2 analytics definitions/collection/reporting, five-alert scope, period-change alerts and weekly workspace summaries; gating the old report does not implement the catalog additions.
+5. Validate feedback moderation/retention and route-level rate limits plus user/admin browser journeys. Finish conversation tools/badge assets and mobile/RTL checks.
+6. Keep Phase 3 blocked until every Phase 2 acceptance row has real environment evidence. Keep final sales/production gates independent.

@@ -1,7 +1,6 @@
 import { Prisma, ReviewStatus, SubscriptionStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { getPlusV2Plan } from "@/lib/revenue/plus-v2-contract";
-import { getWorkspaceMembership } from "@/lib/workspaces/service";
 import { canManageWorkspaceContent } from "@/lib/workspaces/types";
 
 export type PlusV2FeedbackTarget = "product" | "need" | "campaign";
@@ -18,12 +17,12 @@ export function validFeedbackTarget(type: unknown): type is PlusV2FeedbackTarget
 }
 
 export function normalizeV2FeedbackChoices(raw: unknown): string[] {
-  if (!Array.isArray(raw) || raw.length !== 4) {
-    throw new PlusV2FeedbackError("INVALID_CHOICES", "دقیقاً چهار واکنش مشخص کن.");
+  if (!Array.isArray(raw) || (raw.length < 1 || raw.length > 4)) {
+    throw new PlusV2FeedbackError("INVALID_CHOICES", "بین یک تا چهار واکنش مشخص کن.");
   }
   const choices = raw.map((value) => typeof value === "string" ? value.trim() : "");
   if (choices.some((label) => label.length < 2 || label.length > 32)
-    || new Set(choices.map((item) => item.toLocaleLowerCase("fa-IR"))).size !== 4) {
+    || new Set(choices.map((item) => item.toLocaleLowerCase("fa-IR"))).size !== choices.length) {
     throw new PlusV2FeedbackError("INVALID_CHOICES", "نام واکنش‌ها باید متفاوت و بین ۲ تا ۳۲ نویسه باشد.");
   }
   return choices;
@@ -31,7 +30,7 @@ export function normalizeV2FeedbackChoices(raw: unknown): string[] {
 
 export function parseV2FeedbackEntry(value: { choiceIndex?: unknown; message?: unknown }, choices: string[], textEnabled: boolean) {
   const choiceIndex = value.choiceIndex === null || value.choiceIndex === undefined ? null : value.choiceIndex;
-  if (choiceIndex !== null && (!Number.isInteger(choiceIndex) || Number(choiceIndex) < 0 || Number(choiceIndex) > 3)) {
+  if (choiceIndex !== null && (!Number.isInteger(choiceIndex) || Number(choiceIndex) < 0 || Number(choiceIndex) >= choices.length)) {
     throw new PlusV2FeedbackError("INVALID_CHOICE", "گزینه واکنش معتبر نیست.");
   }
   if (typeof value.message !== "string" && value.message !== undefined && value.message !== null) {
@@ -80,10 +79,29 @@ async function assertPublishedTarget(db: DB, type: PlusV2FeedbackTarget, targetI
   return target;
 }
 
-async function assertManager(userId: string, workspaceId: string) {
-  const member = await getWorkspaceMembership(userId, workspaceId);
+async function assertManager(userId: string, workspaceId: string, db: DB = prisma) {
+  const member = await db.workspaceMember.findUnique({
+    where: { workspaceId_userId: { workspaceId, userId } },
+    select: { status: true, role: true, workspace: { select: { status: true } } },
+  });
   if (!member || member.status !== "active" || member.workspace.status !== "active" || !canManageWorkspaceContent(member.role)) {
     throw new PlusV2FeedbackError("FORBIDDEN", "مدیریت بازخورد به این حساب دسترسی ندارد.", 403);
+  }
+}
+
+// A queued advisory lock does not refresh a Serializable transaction's snapshot.
+// Retry the complete transaction, including authorization and entitlement reads.
+async function feedbackTransaction<T>(run: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await prisma.$transaction(run, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    } catch (error) {
+      if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2034") throw error;
+      if (attempt >= 4) {
+        throw new PlusV2FeedbackError("FEEDBACK_BUSY", "درخواست هم‌زمان دیگری در حال ثبت است؛ دوباره تلاش کن.", 503);
+      }
+      await new Promise((resolve) => setTimeout(resolve, 20 * 2 ** attempt + Math.random() * 20));
+    }
   }
 }
 
@@ -102,9 +120,10 @@ export async function managePlusV2Feedback(input: {
   const resolved = await fetchTarget(prisma, input.targetType, input.targetId);
   if (!resolved) throw new PlusV2FeedbackError("TARGET_UNAVAILABLE", "محتوا پیدا نشد.", 404);
   const targetId = resolved.id;
-  return prisma.$transaction(async (tx) => {
+  return feedbackTransaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`rawag-v2-feedback:${input.targetType}:${targetId}`}))`;
-    await assertPublishedTarget(tx, input.targetType, input.targetId, input.workspaceId);
+    await assertManager(input.userId, input.workspaceId, tx);
+    await assertPublishedTarget(tx, input.targetType, targetId, input.workspaceId);
     if (input.active) await assertWorkspaceV2Feedback(tx, input.workspaceId);
     const existing = await tx.plusV2FeedbackConfig.findUnique({
       where: { targetType_targetId: { targetType: input.targetType, targetId } },
@@ -114,7 +133,7 @@ export async function managePlusV2Feedback(input: {
     }
     if (existing && JSON.stringify(existing.choices) !== JSON.stringify(choices)) {
       const history = await tx.plusV2FeedbackEntry.count({ where: { configId: existing.id } });
-      if (history > 0) throw new PlusV2FeedbackError("CHOICES_LOCKED", "بعد از دریافت پاسخ، گزینه‌های این فرم تغییر نمی‌کنند؛ ابتدا یک فرم جدید ایجاد کن.", 409);
+      if (history > 0) throw new PlusV2FeedbackError("CHOICES_LOCKED", "برای حفظ اعتبار پاسخ‌های قبلی، گزینه‌های این فرم پس از دریافت پاسخ قابل تغییر نیستند.", 409);
     }
     const config = await tx.plusV2FeedbackConfig.upsert({
       where: { targetType_targetId: { targetType: input.targetType, targetId } },
@@ -128,7 +147,7 @@ export async function managePlusV2Feedback(input: {
       source: "plus_v2", metadata: { configId: config.id, active: config.active },
     } });
     return { id: config.id, active: config.active, textEnabled: config.textEnabled, choices };
-  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+  });
 }
 
 export async function getManagedPlusV2Feedback(input: {
@@ -168,7 +187,7 @@ export async function submitPlusV2Feedback(input: {
   const target = await fetchTarget(prisma, input.targetType, input.targetId);
   if (!target) throw new PlusV2FeedbackError("TARGET_UNAVAILABLE", "محتوا پیدا نشد.", 404);
   const targetId = target.id;
-  return prisma.$transaction(async (tx) => {
+  return feedbackTransaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`rawag-v2-feedback:${input.targetType}:${targetId}`}))`;
     const config = await tx.plusV2FeedbackConfig.findUnique({
       where: { targetType_targetId: { targetType: input.targetType, targetId } },
@@ -184,7 +203,7 @@ export async function submitPlusV2Feedback(input: {
       select: { id: true, createdAt: true },
     });
     return { ok: true, id: entry.id };
-  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+  });
 }
 
 export async function listPlusV2FeedbackReport(input: {
@@ -206,3 +225,4 @@ export async function listPlusV2FeedbackReport(input: {
     take: 2000,
   });
 }
+

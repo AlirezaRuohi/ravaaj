@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BarChart3, Crown, HardDrive, ShieldCheck, UsersRound, RefreshCcw } from "lucide-react";
+import { BarChart3, Crown, HardDrive, ShieldCheck, UsersRound, RefreshCcw, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 
 type Usage = {
@@ -59,7 +59,7 @@ function FeedbackManager({ workspaceId, enabled }: { workspaceId: string; enable
       const payload: { ok?: boolean; config?: { choices?: unknown; active?: boolean; textEnabled?: boolean; responseCount?: number } | null; message?: string } = await res.json();
       if (!res.ok || !payload.ok) throw new Error(payload.message ?? "اطلاعات فرم دریافت نشد.");
       if (payload.config) {
-        if (Array.isArray(payload.config.choices) && payload.config.choices.length === 4
+        if (Array.isArray(payload.config.choices) && payload.config.choices.length >= 1 && payload.config.choices.length <= 4
           && payload.config.choices.every((label) => typeof label === "string")) {
           setChoices(payload.config.choices as string[]);
         }
@@ -84,7 +84,7 @@ function FeedbackManager({ workspaceId, enabled }: { workspaceId: string; enable
       });
       const payload: { ok?: boolean; message?: string; code?: string } = await res.json();
       if (!res.ok || !payload.ok) throw new Error(payload.message ?? "تنظیمات ذخیره نشد.");
-      setResult("تنظیمات چهار واکنش اختصاصی ثبت شد.");
+      setResult("تنظیمات واکنش‌های اختصاصی ثبت شد.");
     } catch (error) { setResult(error instanceof Error ? error.message : "ذخیره‌سازی ناموفق بود."); }
     finally { setBusy(false); }
   }
@@ -92,42 +92,56 @@ function FeedbackManager({ workspaceId, enabled }: { workspaceId: string; enable
   return (
     <section className="mt-7 rounded-[25px] border border-violet-100 bg-white p-5 shadow-sm sm:p-7" aria-labelledby="feedback-v2-heading">
       <h2 id="feedback-v2-heading" className="text-lg font-black text-slate-900">مدیریت واکنش و فرم بازخورد</h2>
-      <p className="mt-2 text-xs font-semibold leading-7 text-slate-600">برای محصول، نیاز یا همراهی منتشرشده چهار واکنش اختصاصی تعریف کن. پس از دریافت اولین پاسخ، متن گزینه‌ها ثابت می‌ماند تا گزارش‌ها معتبر باشند.</p>
-      {!enabled && <p className="mt-3 rounded-xl border border-amber-100 bg-amber-50 p-3 text-xs font-bold text-amber-900">این ابزار هنوز در Preview غیرفعال است و تا تکمیل مهاجرت دیتابیس نمی‌توان آن را فعال کرد.</p>}
+      <p className="mt-2 text-xs font-semibold leading-7 text-slate-600">برای محصول، نیاز یا همراهی منتشرشده تا چهار واکنش اختصاصی تعریف کن. پس از دریافت اولین پاسخ، متن گزینه‌ها ثابت می‌ماند تا گزارش‌ها معتبر باشند.</p>
+      {!enabled && <p className="mt-3 rounded-xl border border-amber-100 bg-amber-50 p-3 text-xs font-bold text-amber-900">این ابزار هنوز در این محیط در دسترس نیست.</p>}
       <div className="mt-4 grid gap-3 md:grid-cols-[160px_minmax(0,1fr)]">
         <label className="text-xs font-bold text-slate-700">نوع محتوا
-          <select value={targetType} onChange={(event) => { setTargetType(event.target.value as typeof targetType); setResponses(null); }}
-            className="mt-2 min-h-11 w-full cursor-pointer rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800">
+          <select disabled={busy || !enabled} value={targetType} onChange={(event) => { setTargetType(event.target.value as typeof targetType); setResponses(null); }}
+            className="mt-2 min-h-11 w-full cursor-pointer rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800 focus-visible:outline-2 focus-visible:outline-violet-500 disabled:cursor-not-allowed disabled:opacity-50">
             <option value="product">محصول</option><option value="need">نیاز</option><option value="campaign">همراهی</option>
           </select>
         </label>
         <label className="text-xs font-bold text-slate-700">شناسه یا اسلاگ محتوا
-          <input type="text" maxLength={160} value={targetId} onChange={(event) => { setTargetId(event.target.value); setResponses(null); }}
+          <input disabled={busy || !enabled} dir="ltr" type="text" maxLength={160} value={targetId} onChange={(event) => { setTargetId(event.target.value); setResponses(null); }}
             placeholder="مثلاً my-product" className="mt-2 block min-h-11 w-full rounded-xl border border-slate-200 px-3 text-sm text-slate-800 outline-none focus:border-violet-500" />
         </label>
       </div>
+      {(responses ?? 0) > 0 && <p className="mt-4 text-xs font-semibold leading-7 text-slate-600">برای حفظ اعتبار پاسخ‌های قبلی، تعداد و عنوان واکنش‌ها قابل تغییر نیست.</p>}
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         {choices.map((label, index) => (
-          <label key={index} className="text-xs font-bold text-slate-700">واکنش {Number(index + 1).toLocaleString("fa-IR")}
-            <input value={label} maxLength={32}
-              onChange={(event) => setChoices((old) => old.map((entry, i) => i === index ? event.target.value : entry))}
-              className="mt-2 block min-h-11 w-full rounded-xl border border-slate-200 px-3 text-sm text-slate-800 outline-none focus:border-violet-500" />
-          </label>
+          <div key={index} className="flex items-end gap-2">
+            <label className="min-w-0 flex-1 text-xs font-bold text-slate-700">واکنش {Number(index + 1).toLocaleString("fa-IR")}
+              <input value={label} minLength={2} maxLength={32} disabled={!enabled || busy || (responses ?? 0) > 0}
+                onChange={(event) => setChoices((old) => old.map((entry, i) => i === index ? event.target.value : entry))}
+                className="mt-2 block min-h-11 w-full rounded-xl border border-slate-200 px-3 text-sm text-slate-800 outline-none focus:border-violet-500 disabled:bg-slate-50 disabled:text-slate-500" />
+            </label>
+            <button type="button" aria-label={`حذف واکنش ${Number(index + 1).toLocaleString("fa-IR")}`}
+              disabled={!enabled || busy || choices.length === 1 || (responses ?? 0) > 0}
+              onClick={() => setChoices((old) => old.filter((_, i) => i !== index))}
+              className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xl border border-slate-200 text-slate-600 hover:bg-violet-50 focus-visible:outline-2 focus-visible:outline-violet-500 disabled:cursor-not-allowed disabled:opacity-50">
+              <Trash2 size={17} aria-hidden="true" />
+            </button>
+          </div>
         ))}
       </div>
+      <button type="button" disabled={!enabled || busy || choices.length >= 4 || (responses ?? 0) > 0}
+        onClick={() => setChoices((old) => [...old, ""])}
+        className="mt-3 inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-violet-200 px-4 text-xs font-bold text-violet-700 hover:bg-violet-50 focus-visible:outline-2 focus-visible:outline-violet-500 disabled:cursor-not-allowed disabled:opacity-50">
+        <Plus size={17} aria-hidden="true" /> افزودن واکنش
+      </button>
       <div className="mt-4 flex flex-wrap gap-5">
-        <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-bold text-slate-800">
-          <input type="checkbox" checked={textEnabled} onChange={(event) => setTextEnabled(event.target.checked)} className="size-4 accent-violet-700" /> دریافت توضیح متنی
+        <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-xs font-bold text-slate-800">
+          <input disabled={!enabled || busy} type="checkbox" checked={textEnabled} onChange={(event) => setTextEnabled(event.target.checked)} className="size-4 accent-violet-700" /> دریافت توضیح متنی
         </label>
-        <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-bold text-slate-800">
-          <input type="checkbox" checked={active} onChange={(event) => setActive(event.target.checked)} className="size-4 accent-violet-700" /> فرم فعال باشد
+        <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-xs font-bold text-slate-800">
+          <input disabled={!enabled || busy} type="checkbox" checked={active} onChange={(event) => setActive(event.target.checked)} className="size-4 accent-violet-700" /> فرم فعال باشد
         </label>
       </div>
       <div className="mt-5 flex flex-wrap items-center gap-3">
         <button type="button" disabled={!enabled || busy || !targetId.trim()} onClick={() => void load()}
-          className="min-h-11 cursor-pointer rounded-xl border border-violet-200 bg-white px-4 text-xs font-black text-violet-700 hover:bg-violet-50 disabled:cursor-not-allowed disabled:opacity-50">بارگذاری تنظیمات</button>
+          className="min-h-11 cursor-pointer rounded-xl border border-violet-200 bg-white px-4 text-xs font-black text-violet-700 hover:bg-violet-50 focus-visible:outline-2 focus-visible:outline-violet-500 disabled:cursor-not-allowed disabled:opacity-50">بارگذاری تنظیمات</button>
         <button type="button" disabled={!enabled || busy || !targetId.trim()} onClick={() => void save()}
-          className="min-h-11 cursor-pointer rounded-xl bg-violet-700 px-4 text-xs font-black text-white hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-50">
+          className="min-h-11 cursor-pointer rounded-xl bg-violet-700 px-4 text-xs font-black text-white hover:bg-violet-800 focus-visible:outline-2 focus-visible:outline-violet-500 disabled:cursor-not-allowed disabled:opacity-50">
           {busy ? "در حال پردازش..." : "ذخیره تنظیمات"}
         </button>
         {responses !== null && <a href={`/api/me/revenue/plus-v2/feedback/report?${reportQ.toString()}`}
@@ -203,9 +217,10 @@ export default function PlusV2UsageClient({ workspaceId }: { workspaceId?: strin
             <Link href="/me/workspaces" className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl bg-violet-700 px-5 py-2 text-white transition hover:bg-violet-800"><UsersRound size={17} /> مدیریت اعضا</Link>
             <Link href="/rawag-plus-preview" className="inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-violet-200 px-5 py-2 text-violet-700 transition hover:bg-violet-50">مقایسه پلن‌ها</Link>
           </div>
-          <FeedbackManager workspaceId={data.scope.workspaceId} enabled={data.v2FeaturesEnabled} />
+          <FeedbackManager key={data.scope.workspaceId} workspaceId={data.scope.workspaceId} enabled={data.v2FeaturesEnabled} />
         </>
       ) : null}
     </div>
   );
 }
+
