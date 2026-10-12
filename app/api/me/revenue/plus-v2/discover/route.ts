@@ -22,14 +22,14 @@ function err(error: unknown) {
 }
 export async function GET(request: Request) {
   const userId = await getSessionUserId();
-  if (!userId) return json({ ok: false, code: "LOGIN_REQUIRED" }, 401);
   try {
     const query = new URL(request.url).searchParams;
     const action = query.get("action") ?? "overview";
     if (action === "ad-policy") {
-      const state = await accountDiscoverState(userId);
-      return json({ ok: true, adFree: state.account.adFree });
+      const state = userId ? await accountDiscoverState(userId) : null;
+      return json({ ok: true, adFree: state?.account.adFree ?? false });
     }
+    if (!userId) return json({ ok: false, code: "LOGIN_REQUIRED" }, 401);
     if (!discoverV2Enabled()) return json({ ok: true, featureEnabled: false,
       account: (await accountDiscoverState(userId)).account, preferences: null, selectionRequests: [] });
     if (action === "threads") {
