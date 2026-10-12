@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
-import { normalizeDiscoverCategories, accountDiscoverState, discoverV2Enabled, DiscoverV2Error } from "./plus-v2-discover";
+import { normalizeDiscoverCategories, normalizeDiscoverBudget, accountDiscoverState, discoverV2Enabled, DiscoverV2Error } from "./plus-v2-discover";
 import { getPlusV2Plan } from "./plus-v2-contract";
+import { discoverNotificationNextCursor } from "./plus-v2-discover-notifications";
 import { plusV2MonthlyQuotaWindow, isEffectiveV2Subscription, type PlusV2SubscriptionSnapshot } from "./plus-v2-access";
 
 test("phase3 is disabled by default, and disabling hides all account benefits without touching DB", async () => {
@@ -45,6 +46,22 @@ test("interests are bounded, normalized, and reject duplicates and malformed pay
   for (const value of [null, "AI", Array.from({ length: 9 }, (_, i) => String(i)), ["AI", "ai"], [""]]) {
     assert.throws(() => normalizeDiscoverCategories(value), DiscoverV2Error);
   }
+});
+
+test("discover budget validation matches PostgreSQL Int capacity", () => {
+  assert.equal(normalizeDiscoverBudget(null), null);
+  assert.equal(normalizeDiscoverBudget(0), 0);
+  assert.equal(normalizeDiscoverBudget(2_147_483_647), 2_147_483_647);
+  for (const value of [-1, 2_147_483_648, 1_000_000_000_000, 12.5, "1000", Number.NaN]) {
+    assert.throws(() => normalizeDiscoverBudget(value), DiscoverV2Error);
+  }
+});
+
+test("notification pagination resumes at last processed subscriber after a deadline", () => {
+  assert.equal(discoverNotificationNextCursor("user-1", 2, 20, true), "user-1");
+  assert.equal(discoverNotificationNextCursor(null, 0, 20, true), null);
+  assert.equal(discoverNotificationNextCursor("user-20", 20, 20, false), "user-20");
+  assert.equal(discoverNotificationNextCursor("user-12", 12, 20, false), null);
 });
 
 test("monthly selection entitlement window is anchored to the paid subscription, not Gregorian month rollover", () => {
