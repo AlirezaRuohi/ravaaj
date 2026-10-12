@@ -113,6 +113,13 @@ export async function reserveGrowthService(input: {
     throw new GrowthV2Error("CONSENT_REQUIRED", "تأیید رعایت رضایت دریافت‌کنندگان لازم است.");
   return prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`plus-v2-growth:${workspaceId}`}))`;
+    const freshMember = await tx.workspaceMember.findUnique({ where: {
+      workspaceId_userId: { workspaceId, userId: input.userId } },
+      include: { workspace: { select: { status: true } } },
+    });
+    if (!freshMember || freshMember.status !== "active" || freshMember.workspace.status !== "active"
+      || !canManageWorkspaceContent(freshMember.role))
+      throw new GrowthV2Error("WORKSPACE_FORBIDDEN", "مجوز مدیریت این فضای کاری تغییر کرده است.", 403);
     const duplicate = await tx.plusV2GrowthRequest.findUnique({ where: { workspaceId_idempotencyKey: { workspaceId, idempotencyKey: key } } });
     if (duplicate) {
       if (duplicate.requestedByUserId !== input.userId || duplicate.kind !== kind)
@@ -197,6 +204,13 @@ export async function cancelGrowthRequest(input: { userId: string; workspaceId: 
   await assertMaker(input.userId, input.workspaceId);
   return prisma.$transaction(async tx => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`plus-v2-growth:${input.workspaceId}`}))`;
+    const member = await tx.workspaceMember.findUnique({ where: {
+      workspaceId_userId: { workspaceId: input.workspaceId, userId: input.userId } },
+      include: { workspace: { select: { status: true } } },
+    });
+    if (!member || member.status !== "active" || member.workspace.status !== "active"
+      || !canManageWorkspaceContent(member.role))
+      throw new GrowthV2Error("WORKSPACE_FORBIDDEN", "مجوز مدیریت این فضای کاری تغییر کرده است.", 403);
     const record = await tx.plusV2GrowthRequest.findFirst({ where: { id: input.requestId, workspaceId: input.workspaceId } });
     if (!record) throw new GrowthV2Error("NOT_FOUND", "درخواست پیدا نشد.", 404);
     const cancellable = record.status === "pending" ||
