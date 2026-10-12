@@ -58,7 +58,8 @@ export default function GrowthAdminClient() {
         کمپین فقط به مخاطبان رضایت‌داده ارسال می‌شود؛ فهرست تماس نمایش داده نمی‌شود.
       </p>
       <div className="mt-4 flex flex-wrap gap-3"><button type="button" className={button} onClick={() => void load()}><RefreshCw size={16}/> تازه‌سازی</button>
-        <Link href="/admin/plus-v2/discover" className={button}>مدیریت کشف</Link></div>
+        <Link href="/admin/plus-v2/discover" className={button}>مدیریت کشف</Link>
+        <Link href="/admin/plus-v2/pricing" className={button}>قیمت پلن‌ها و خدمات جانبی</Link></div>
     </section>
     {notice && <p role="status" className="rounded-xl bg-violet-50 p-4 text-xs font-bold text-violet-800">{notice}</p>}
     {!data?.enabled && <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs font-bold text-amber-900">
