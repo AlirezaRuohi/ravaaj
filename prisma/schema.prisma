@@ -266,6 +266,7 @@ model User {
   plusV2Subscriptions   PlusV2Subscription[] @relation("PlusV2EntitlementOwner")
   growthFeedbackFormsCreated GrowthFeedbackForm[] @relation("GrowthFeedbackFormCreatedBy")
   growthFeedbackResponses    GrowthFeedbackResponse[]
+  plusV2FeedbackEntries PlusV2FeedbackEntry[]
   performanceAlertRulesCreated PerformanceAlertRule[] @relation("PerformanceAlertRuleCreatedBy")
   productSpecialOffersCreated ProductSpecialOffer[] @relation("ProductSpecialOfferCreatedBy")
 
@@ -364,6 +365,7 @@ model Workspace {
   followers       WorkspaceFollower[]
   plusGiftGrants  PlusGiftGrant[]
   plusV2Subscriptions PlusV2Subscription[]
+  plusV2FeedbackConfigs PlusV2FeedbackConfig[]
   growthFeedbackForms GrowthFeedbackForm[]
   performanceAlertRules PerformanceAlertRule[]
   productSpecialOffers ProductSpecialOffer[]
@@ -1124,6 +1126,43 @@ model Product {
   @@index([ownerWorkspaceId, status, updatedAt])
   @@index([createdByUserId, createdAt])
   @@map("products")
+}
+
+model PlusV2FeedbackConfig {
+  id              String    @id @default(cuid())
+  workspaceId     String
+  workspace       Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  targetType      String
+  targetId        String
+  choices         Json
+  active          Boolean   @default(false)
+  textEnabled     Boolean   @default(true)
+  createdByUserId String
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  entries PlusV2FeedbackEntry[]
+
+  @@unique([targetType, targetId])
+  @@index([workspaceId, active, updatedAt])
+  @@map("plus_v2_feedback_configs")
+}
+
+model PlusV2FeedbackEntry {
+  id          String               @id @default(cuid())
+  configId    String
+  config      PlusV2FeedbackConfig @relation(fields: [configId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  choiceIndex Int?
+  choiceLabel String?
+  message     String?
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+
+  @@unique([configId, userId])
+  @@index([configId, createdAt])
+  @@map("plus_v2_feedback_entries")
 }
 
 model GrowthFeedbackForm {

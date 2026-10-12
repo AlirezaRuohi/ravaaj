@@ -1,4 +1,7 @@
 import { getWorkspaceEntitlementState, type WorkspaceEntitlements } from "@/lib/revenue/entitlements";
+import { prisma } from "@/lib/db/prisma";
+import { SubscriptionStatus } from "@prisma/client";
+import { getPlusV2Plan } from "@/lib/revenue/plus-v2-contract";
 import { getPlanLimits, RAWAG_PLAN_DISPLAY_NAMES, RAWAG_PLUS_PLAN_KEY } from "@/lib/revenue/plus-contract";
 import {
   addCalendarDays,
@@ -105,6 +108,34 @@ export async function getMakerAnalyticsPlanAccess(workspaceId: string | null) {
   }
 
   const state = await getWorkspaceEntitlementState(workspaceId);
+  if (process.env.RAWAG_PLUS_V2_FEATURES_ENABLED === "true") {
+    const now = new Date();
+    const grants = await prisma.plusV2Subscription.findMany({
+      where: { workspaceId, planKey: { in: ["growth", "peak"] },
+        status: { in: [SubscriptionStatus.active, SubscriptionStatus.trialing] },
+        currentPeriodStart: { lte: now }, currentPeriodEnd: { gt: now } },
+      select: { planKey: true }, take: 10,
+    });
+    const key = grants.some((grant) => grant.planKey === "peak") ? "peak"
+      : grants.some((grant) => grant.planKey === "growth") ? "growth" : null;
+    if (key) {
+      const plan = getPlusV2Plan(key);
+      if (plan?.workspace.advancedAnalyticsAndExport) {
+        return {
+          workspaceId,
+          planKey: key,
+          planName: plan.name,
+          historyDays: state.limits.analyticsHistoryDays,
+          entitlements: { ...state.entitlements, basic_analytics: true,
+            advanced_analytics: true, traffic_sources: true, data_export: true },
+          basicAnalytics: true,
+          advancedAnalytics: true,
+          trafficSources: true,
+          dataExport: true,
+        } satisfies MakerAnalyticsPlanAccess;
+      }
+    }
+  }
   const planKey = state.plan.key === RAWAG_PLUS_PLAN_KEY ? RAWAG_PLUS_PLAN_KEY : "free";
   const advancedAnalytics = state.entitlements.advanced_analytics === true;
   return {
