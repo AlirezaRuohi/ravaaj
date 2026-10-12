@@ -10,6 +10,14 @@
 - Check both mobile (375px, 390px) and desktop widths, accessibility, RTL order, loading/error/disabled states, and functional links. The existing main navigation must remain intact unless the user explicitly requests a change.
 - Review `docs/rawag-plus-v2-roadmap.md` when building Rawag Plus plan pages; no purchase CTAs may be enabled before entitlements, quotas, fulfilment and end-to-end payment readiness are verified.
 
+## Rawag Plus V2 pricing: mandatory admin capabilities
+- Treat plan and add-on pricing as two parts of one admin-only pricing center. An authorized admin must manage prices for all V2 plans (discover, growth, peak, each supported duration) and all 18 ancillary services entirely from the admin panel, without source edits or redeploys.
+- Use approved, versioned, database-driven IRT/toman prices with explicit enable/disable and effective-date controls, audited administrator changes, protected dedicated pricing RBAC, input validation, CSRF/origin and rate limits.
+- The browser may display a price but must never set the amount to be charged. Obtain the active approved server price immediately before checkout and verify the quoted amount/version against the provider-verified payment.
+- Preserve the paid price snapshot and existing subscription/entitlement through later price changes; ensure refunds and renewals reflect their actual historical order and disclosed terms.
+- Admin price editing is a release acceptance requirement for Phase 1 (plans), Phase 5 (18 add-ons), and Phase 6 (E2E/RBAC/QA). The Phase 5 add-on editor exists as a draft; it does not imply plan pricing controls or successful live checkout.
+- No checkout activation, mocked values or Production flag change merely because the price editor is available. Refer to `docs/rawag-plus-v2-roadmap.md` for full acceptance criteria.
+
 ## Release safety
 - Implement separate, auditable phases on dedicated branches; use preview and tests before considering a production merge.
 - Do not enable subscription sales, gifted access, database migrations or paid claims just because a UI exists.
