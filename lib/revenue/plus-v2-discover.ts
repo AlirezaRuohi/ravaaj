@@ -325,10 +325,16 @@ export async function availablePartnerOffers(userId: string) {
   const offers = await prisma.plusV2PartnerOffer.findMany({
     where: { status: "approved", startsAt: { lte: now }, endsAt: { gt: now },
     }, 
-    select: { id: true, productId: true, title: true, terms: true, capacity: true, used: true, endsAt: true },
+    select: { id: true, productId: true, workspaceId: true, title: true, terms: true, capacity: true, used: true, endsAt: true },
     orderBy: { endsAt: "asc" }, take: 50,
   });
-  const available = offers.filter((item) => item.used < item.capacity);
+  const verifiedProducts = await prisma.product.findMany({
+    where: { id: { in: offers.map((item) => item.productId) }, status: ReviewStatus.published },
+    select: { id: true, ownerWorkspaceId: true },
+  });
+  const validProductWorkspaces = new Map(verifiedProducts.map((product) => [product.id, product.ownerWorkspaceId]));
+  const available = offers.filter((item) => item.used < item.capacity
+    && validProductWorkspaces.get(item.productId) === item.workspaceId);
   const claimed = await prisma.plusV2OfferRedemption.findMany({
     where: { userId, offerId: { in: available.map((item) => item.id) } }, select: { offerId: true },
   });
