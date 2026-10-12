@@ -117,7 +117,7 @@ test("sponsor feed uses one JSON conversion and guests get an ad-policy response
   const source = readFileSync(new URL("../../components/promotions/SponsoredProductsSection.tsx", import.meta.url), "utf8");
   const api = readFileSync(new URL("../../app/api/me/revenue/plus-v2/discover/route.ts", import.meta.url), "utf8");
   assert.ok(source.includes("policy?.adFree === false"));
-  assert.ok(source.includes('fetch("/api/promotions/active", { cache: "no-store" })'));
+  assert.ok(source.includes('fetch("/api/promotions/active")'));
   assert.equal(source.split('fetch("/api/promotions/active"').length, 2);
   assert.ok(api.includes("userId ? await accountDiscoverState(userId) : null"));
 });
