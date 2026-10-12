@@ -12,6 +12,18 @@ export class PlusV2AddonError extends Error {
 }
 type PriceKey = { code: string; termMonths: number; units: number };
 export const addonsUserFacingAvailable = () => false;
+export async function hasActiveAddonAccess(userId: string, code: AddonCode, workspaceId: string | null = null) {
+  if (!addonSalesEnabled() || !addonFulfillmentEnabled()) return false;
+  const now = new Date();
+  const row = await prisma.plusV2AddonOrder.findFirst({
+    where: { ownerUserId: userId, workspaceId, code, status: "active", remainingUnits: { gt: 0 },
+      startsAt: { lte: now }, expiresAt: { gt: now },
+      payment: { is: { status: PaymentStatus.success, refundedAt: null, mock: false,
+        method: PaymentMethod.gateway, purpose: PaymentPurpose.addon_purchase } } },
+    select: { id: true },
+  });
+  return Boolean(row);
+}
 
 export const addonCheckoutModes = {
   quote: "read_only" as const,
@@ -240,6 +252,11 @@ export async function reservePurchasedAddonUsage(input: {
   return prisma.$transaction(async tx => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`addon-usage:${input.userId}:${input.code}:${input.workspaceId ?? ""}`}))`;
     const now = new Date();
+    const previous = await tx.plusV2AddonUsage.findFirst({ where: {
+      idempotencyKey: input.idempotencyKey,
+      order: { ownerUserId: input.userId, workspaceId: input.workspaceId, code: input.code },
+    } });
+    if (previous) return { orderId: previous.orderId, duplicate: true };
     const orders = await tx.plusV2AddonOrder.findMany({ where: {
       ownerUserId: input.userId, workspaceId: input.workspaceId, code: input.code,
       status: "active", startsAt: { lte: now }, expiresAt: { gt: now },
