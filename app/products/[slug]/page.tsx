@@ -8,6 +8,7 @@ import { prisma } from "@/lib/db/prisma";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
 import ProductViewTracker from "@/components/analytics/ProductViewTracker";
 import ProductGrowthToolsPublic from "@/components/products/ProductGrowthToolsPublic";
+import PlusV2FeedbackPanel from "@/components/revenue/PlusV2FeedbackPanel";
 import { getPublicProductGrowthTools } from "@/lib/revenue/growth-tools";
 
 export const dynamic = "force-dynamic";
@@ -162,6 +163,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
         offers={growthTools.offers}
         feedbackForm={growthTools.feedbackForm}
       />
+      <PlusV2FeedbackPanel targetType="product" targetId={product.slug} />
     </>
   );
 }

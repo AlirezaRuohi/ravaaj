@@ -48,10 +48,10 @@ export function parseV2FeedbackEntry(value: { choiceIndex?: unknown; message?: u
 type DB = Prisma.TransactionClient | typeof prisma;
 
 async function fetchTarget(db: DB, type: PlusV2FeedbackTarget, id: string) {
-  const where = { id };
-  if (type === "product") return db.product.findUnique({ where, select: { id: true, status: true, ownerWorkspaceId: true } });
-  if (type === "need") return db.need.findUnique({ where, select: { id: true, status: true, ownerWorkspaceId: true } });
-  return db.campaign.findUnique({ where, select: { id: true, status: true, ownerWorkspaceId: true } });
+  const where = { OR: [{ id }, { slug: id }] };
+  if (type === "product") return db.product.findFirst({ where, select: { id: true, status: true, ownerWorkspaceId: true } });
+  if (type === "need") return db.need.findFirst({ where, select: { id: true, status: true, ownerWorkspaceId: true } });
+  return db.campaign.findFirst({ where, select: { id: true, status: true, ownerWorkspaceId: true } });
 }
 
 function featureEnabled() {
@@ -144,8 +144,10 @@ export async function getManagedPlusV2Feedback(input: {
 
 export async function getPublicPlusV2Feedback(targetType: PlusV2FeedbackTarget, targetId: string) {
   if (!featureEnabled()) return null;
+  const target = await fetchTarget(prisma, targetType, targetId);
+  if (!target) return null;
   const config = await prisma.plusV2FeedbackConfig.findUnique({
-    where: { targetType_targetId: { targetType, targetId } },
+    where: { targetType_targetId: { targetType, targetId: target.id } },
     select: { id: true, workspaceId: true, active: true, choices: true, textEnabled: true },
   });
   if (!config?.active) return null;
@@ -159,13 +161,16 @@ export async function submitPlusV2Feedback(input: {
   choiceIndex?: unknown; message?: unknown;
 }) {
   if (!featureEnabled()) throw new PlusV2FeedbackError("FEATURE_DISABLED", "بازخورد اختصاصی هنوز فعال نیست.", 409);
+  const target = await fetchTarget(prisma, input.targetType, input.targetId);
+  if (!target) throw new PlusV2FeedbackError("TARGET_UNAVAILABLE", "محتوا پیدا نشد.", 404);
+  const targetId = target.id;
   return prisma.$transaction(async (tx) => {
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`rawag-v2-feedback:${input.targetType}:${input.targetId}`}))`;
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`rawag-v2-feedback:${input.targetType}:${targetId}`}))`;
     const config = await tx.plusV2FeedbackConfig.findUnique({
-      where: { targetType_targetId: { targetType: input.targetType, targetId: input.targetId } },
+      where: { targetType_targetId: { targetType: input.targetType, targetId } },
     });
     if (!config?.active) throw new PlusV2FeedbackError("FEEDBACK_NOT_ACTIVE", "این فرم بازخورد فعال نیست.", 404);
-    await assertPublishedTarget(tx, input.targetType, input.targetId, config.workspaceId);
+    await assertPublishedTarget(tx, input.targetType, targetId, config.workspaceId);
     await assertWorkspaceV2Feedback(tx, config.workspaceId);
     const payload = parseV2FeedbackEntry(input, config.choices as string[], config.textEnabled);
     const entry = await tx.plusV2FeedbackEntry.upsert({
