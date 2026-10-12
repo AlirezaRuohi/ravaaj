@@ -29,9 +29,13 @@ export function assessPlusV2ReleaseEnvironment(env, { force = false } = {}) {
     if (!/^[0-9a-f]{40}$/.test(proof) || proof !== commit)
       blocking.push(`${key}: missing verified evidence for ${description}`);
   }
-  if (String(env.RAWAG_PLUS_V2_SALES_ENABLED || "").toLowerCase() === "true" ||
-      String(env.RAWAG_PLUS_V2_ADDONS_ENABLED || "").toLowerCase() === "true" ||
-      String(env.RAWAG_PLUS_V2_ADDON_FULFILLMENT_ENABLED || "").toLowerCase() === "true") {
+  const v2Switches = [
+    "RAWAG_PLUS_V2_SALES_ENABLED", "RAWAG_PLUS_V2_DISCOVER_ENABLED",
+    "RAWAG_PLUS_V2_GROWTH_ENABLED", "RAWAG_PLUS_V2_ADDONS_ENABLED",
+    "RAWAG_PLUS_V2_ADDON_FULFILLMENT_ENABLED", "RAWAG_PLUS_V2_FULFILLMENT_ENABLED",
+    "RAWAG_PLUS_V2_FEATURES_ENABLED", "RAWAG_PLUS_V2_QUOTAS_ENABLED",
+  ];
+  if (v2Switches.some(key => String(env[key] || "").toLowerCase() === "true")) {
     if (!/^[a-z0-9_-]{3,64}$/i.test(String(env.RAWAG_PLUS_V2_APPROVED_COHORT || "")))
       blocking.push("RAWAG_PLUS_V2_APPROVED_COHORT: release needs an explicit named pilot cohort");
     const rollout = Number(env.RAWAG_PLUS_V2_ROLLOUT_PERCENT);
