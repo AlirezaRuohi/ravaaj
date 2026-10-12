@@ -26,7 +26,7 @@ const historyValue = (value: unknown) => {
   return `${typeof row.amount === "number" ? priceText(row.amount) + " تومان" : "بدون قیمت"} · نسخه ${String(row.priceVersion ?? "—")} · ${row.active ? "فعال" : "غیرفعال"}`;
 };
 
-export default function PricingAdminClient() {
+export default function PricingAdminClient({ allowPilot }: { allowPilot: boolean }) {
   const [type, setType] = useState<"plan" | "addon">("plan");
   const [planKey, setPlanKey] = useState<PlanKey>("discover");
   const [code, setCode] = useState<string>(PLUS_ADDONS[0]?.id ?? "ad-free");
@@ -109,6 +109,7 @@ export default function PricingAdminClient() {
       <div className="mt-4 flex flex-wrap gap-2">
         <Link href="/admin/plus-v2/discover" className={btn}>مدیریت خدمات کشف</Link>
         <Link href="/admin/plus-v2/growth" className={btn}>مدیریت خدمات رشد</Link>
+        {allowPilot && <Link href="/admin/plus-v2/pilot" className={btn}>آزمایش پلن‌ها بدون درگاه</Link>}
         <button type="button" className={btn} disabled={loading || saving} onClick={() => void load()}><RefreshCw size={16}/> تازه‌سازی</button>
       </div>
     </section>
