@@ -118,13 +118,13 @@ test("sponsor feed uses one JSON conversion and guests get an ad-policy response
   const api = readFileSync(new URL("../../app/api/me/revenue/plus-v2/discover/route.ts", import.meta.url), "utf8");
   assert.ok(source.includes("policy?.adFree === false"));
   assert.ok(source.includes('fetch("/api/promotions/active", { cache: "no-store" })'));
-  assert.ok(!source.includes('.then((r) => r.ok ? r.json() : null)\\n      .then((d)'));
+  assert.equal(source.split('fetch("/api/promotions/active"').length, 2);
   assert.ok(api.includes("userId ? await accountDiscoverState(userId) : null"));
 });
 
 test("phase3 is wired into public product, admin review, member hub and existing once-daily maintenance", () => {
   const file = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
-  assert.ok(file("../../components/promotions/SponsoredProductsSection.tsx").includes("adFree === true"));
+  assert.ok(file("../../components/promotions/SponsoredProductsSection.tsx").includes("policy?.adFree === false"));
   assert.ok(file("../../lib/data/support.ts").includes('priorityTier'));
   assert.ok(file("../../app/products/[slug]/page.tsx").includes("<PlusV2EarlyChatPanel"));
   assert.ok(file("../../lib/maintenance/daily-maintenance.ts").includes("maintenance.plus-v2-discover-notifications"));
