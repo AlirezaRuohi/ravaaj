@@ -3130,7 +3130,7 @@ export default function NeedDetailsPage() {
           </div>
         </div>
       )}
-      <PlusV2FeedbackPanel targetType="need" targetId={need.slug || slug} />
+      <PlusV2FeedbackPanel targetType="need" targetId={need.slug || slug || ""} />
     </main>
   );
 }

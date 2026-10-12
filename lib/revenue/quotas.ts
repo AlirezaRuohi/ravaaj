@@ -251,6 +251,15 @@ export async function assertV2PerContentMediaCapacityInTransaction(
     select: { planKey: true },
     take: 10,
   });
+  if (active.length === 0) {
+    const legacy = await tx.subscription.findFirst({
+      where: { workspaceId: input.workspaceId,
+        status: { in: [SubscriptionStatus.active, SubscriptionStatus.trialing] },
+        currentPeriodStart: { lte: now }, currentPeriodEnd: { gt: now } },
+      include: { plan: { select: { key: true } } },
+    });
+    if (legacy?.plan.key === "pro") return null;
+  }
   const plan = getPlusV2Plan(active.some((item) => item.planKey === "peak") ? "peak"
     : active.some((item) => item.planKey === "growth") ? "growth" : "free");
   if (!plan) throw new Error("PLUS_V2_MEDIA_CONTRACT_MISSING");

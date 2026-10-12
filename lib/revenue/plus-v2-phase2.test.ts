@@ -146,3 +146,22 @@ test("per-content capacity blocks new overages but never deletes or rejects unch
     else process.env.RAWAG_PLUS_V2_QUOTAS_ENABLED = before;
   }
 });
+
+test("legacy paid pro media capacity is not silently overwritten by a free V2 quota", async () => {
+  const before = process.env.RAWAG_PLUS_V2_QUOTAS_ENABLED;
+  process.env.RAWAG_PLUS_V2_QUOTAS_ENABLED = "true";
+  const fake = {
+    plusV2Subscription: { findMany: async () => [] },
+    subscription: { findFirst: async () => ({ plan: { key: "pro" } }) },
+  } as unknown as Parameters<typeof assertV2PerContentMediaCapacityInTransaction>[0];
+  try {
+    const result = await assertV2PerContentMediaCapacityInTransaction(fake, {
+      workspaceId: "legacy-pro-workspace", ownerType: "product", ownerId: "legacy",
+      nextAssetBytes: 90 * 1024 * 1024,
+    });
+    assert.equal(result, null);
+  } finally {
+    if (before === undefined) delete process.env.RAWAG_PLUS_V2_QUOTAS_ENABLED;
+    else process.env.RAWAG_PLUS_V2_QUOTAS_ENABLED = before;
+  }
+});

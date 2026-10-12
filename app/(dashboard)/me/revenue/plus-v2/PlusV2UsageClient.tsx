@@ -186,7 +186,7 @@ export default function PlusV2UsageClient({ workspaceId }: { workspaceId?: strin
           </div>
           <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {[
-              { icon: Crown, title: "پلن فضای کاری", value: workspace.workspacePlanKey },
+              { icon: Crown, title: "پلن فضای کاری", value: data.workspacePlanKey },
               { icon: HardDrive, title: "رسانه هر محتوا", value: `${workspace.mediaMiBPerContent.toLocaleString("fa-IR")} MiB` },
               { icon: BarChart3, title: "آمار و خروجی", value: workspace.advancedAnalyticsAndExport ? "فعال" : "در پلن فعلی موجود نیست" },
               { icon: ShieldCheck, title: "واکنش اختصاصی", value: workspace.feedbackChoicesPerContent ? `${workspace.feedbackChoicesPerContent.toLocaleString("fa-IR")} گزینه` : "غیرفعال" },
