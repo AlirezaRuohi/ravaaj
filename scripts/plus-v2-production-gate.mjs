@@ -7,6 +7,7 @@ export const RELEASE_EVIDENCE = Object.freeze([
   ["RAWAG_PLUS_V2_STAGING_MIGRATION_SHA", "isolated staging migration and schema doctor"],
   ["RAWAG_PLUS_V2_STAGING_RESTORE_SHA", "staging snapshot backup and restore rehearsal"],
   ["RAWAG_PLUS_V2_PROVIDER_E2E_SHA", "verified live-provider payment and signed callback E2E"],
+  ["RAWAG_PLUS_V2_ADMIN_PRICING_E2E_SHA", "authorized pricing edits for three plans and all 18 add-ons, historical snapshots, concurrent edits and server-side re-quoting"],
   ["RAWAG_PLUS_V2_REFUND_E2E_SHA", "repeated callback, refund and charge reversal E2E"],
   ["RAWAG_PLUS_V2_SCOPED_ENTITLEMENTS_SHA", "all 18 add-on benefit/usage adapters accepted"],
   ["RAWAG_PLUS_V2_PG_CONCURRENCY_SHA", "PostgreSQL quota, booking and usage race tests"],
