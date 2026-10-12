@@ -66,6 +66,7 @@ enum PaymentPurpose {
   promotion_purchase
   subscription_payment
   b2b_purchase
+  addon_purchase
 }
 
 enum WorkspaceType {
@@ -1712,6 +1713,7 @@ model Payment {
   promotionOrder      PromotionOrder?
   subscriptionPayment SubscriptionPayment?
   plusV2Subscription  PlusV2Subscription?
+  plusV2AddonOrder    PlusV2AddonOrder?
   b2bPurchase         B2BPurchase?
   allocations         PaymentAllocation[]
   walletTransactions  WalletTransaction[]
@@ -2763,6 +2765,7 @@ model PlusV2AddonOrder {
   status         String   @default("pending_payment")
   idempotencyKey String   @unique
   paymentId      String?  @unique
+  payment        Payment? @relation(fields: [paymentId], references: [id], onDelete: Restrict)
   startsAt       DateTime?
   expiresAt      DateTime?
   remainingUnits Int
