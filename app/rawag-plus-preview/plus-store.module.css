@@ -664,3 +664,67 @@
   }
   .detailsDialog[open],.detailsDialog[open]::backdrop { animation: none !important; }
 }
+
+
+/* Compact, content-sized service filters, centered independently of search. */
+.shopToolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(0, 1fr);
+  align-items: center;
+  justify-content: center;
+  column-gap: 12px;
+  width: 100%;
+  max-width: 100%;
+}
+.categoryBar {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: center;
+  flex: 0 1 auto;
+  width: max-content;
+  max-width: 100%;
+  margin-inline: auto;
+  gap: 3px;
+  padding: 4px;
+  border-radius: 15px;
+  scrollbar-width: thin;
+}
+.category,.categoryActive {
+  flex: 0 0 auto;
+  padding-inline: 12px;
+  min-height: 43px;
+}
+.searchGroup {
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
+  flex: 0 0 auto;
+  width: auto;
+}
+@media (max-width: 1120px) {
+  .shopToolbar {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+  }
+  .categoryBar {
+    width: max-content;
+    max-width: 100%;
+    margin-inline: auto;
+  }
+  .searchGroup {
+    width: min(100%, 380px);
+    flex-direction: row-reverse;
+    justify-content: center;
+  }
+  .searchBox {
+    flex: 1 1 auto;
+    max-width: none;
+    min-width: 0;
+  }
+}
+@media (max-width: 550px) {
+  .category,.categoryActive { min-height: 44px; padding-inline: 11px; }
+}
