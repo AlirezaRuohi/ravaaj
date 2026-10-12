@@ -174,6 +174,7 @@ export default function PlusV2UsageClient({ workspaceId }: { workspaceId?: strin
         </div>
       </section>
       <div className="mt-4 flex flex-wrap gap-3">
+        <Link href="/me/revenue/plus-v2/addons" className="inline-flex min-h-11 items-center rounded-xl border border-violet-200 bg-white px-4 text-xs font-black text-violet-700 hover:bg-violet-50">فروشگاه خدمات افزوده</Link>
         <Link href={`/me/revenue/plus-v2/growth${data?.scope.workspaceId ? "?workspaceId=" + encodeURIComponent(data.scope.workspaceId) : ""}`}
           className="inline-flex min-h-11 items-center rounded-xl border border-violet-200 bg-white px-4 text-xs font-black text-violet-700 hover:bg-violet-50">
           خدمات رشد: بوست، کمپین و مشاوره
