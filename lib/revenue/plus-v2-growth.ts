@@ -142,7 +142,9 @@ export async function reserveGrowthService(input: {
       from = grant.planKey === "peak" ? window.start : growthMonthsBack(now, 3);
     }
     const existing = await tx.plusV2GrowthRequest.findMany({
-      where: { ...criteria, quotaStart: { gte: from, lte: now } },
+      where: { ...criteria, ...(kind === "article" && grant.planKey === "growth"
+        ? { createdAt: { gte: from, lte: now } }
+        : { quotaStart: { gte: from, lte: now } }) },
       select: { reservedUnits: true, requestedRecipients: true },
     });
     if (existing.length >= limit)
