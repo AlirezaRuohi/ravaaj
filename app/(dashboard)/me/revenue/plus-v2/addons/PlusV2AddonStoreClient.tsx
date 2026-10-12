@@ -1,0 +1,100 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { PLUS_ADDONS } from "@/lib/revenue/plus-v2-addons";
+import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
+import { AlertCircle, RefreshCw, ShieldCheck } from "lucide-react";
+
+type Price = { code: string; units: number; termMonths: number; amount: number; currency: string };
+type Order = { id: string; code: string; status: string; units: number; remainingUnits: number; priceAmount: number;
+  currency: string; createdAt: string; startsAt: string | null; expiresAt: string | null; refundedAt: string | null;
+  canceledAt: string | null; payment: { status: string; orderCode: string; verifiedAt: string | null } | null };
+type Overview = { enabled: boolean; checkoutAvailable: boolean; prices: Price[]; orders: Order[] };
+type Quote = { ok?: boolean; checkoutAvailable: boolean; allowance?: { needed: boolean; reason?: string; includedRemaining?: number };
+  amount?: number; reason?: string; message?: string; currency?: string };
+const formatAmount = (n: number) => n.toLocaleString("fa-IR");
+
+export default function PlusV2AddonStoreClient({ workspaceId, workspaceName }: { workspaceId: string; workspaceName: string }) {
+  const [overview, setOverview] = useState<Overview | null>(null);
+  const [quotes, setQuotes] = useState<Record<string, Quote>>({});
+  const [loading, setLoading] = useState(true);
+  const [notice, setNotice] = useState("");
+  const load = async () => {
+    setLoading(true);
+    try {
+      const res = await fetch(`/api/me/revenue/plus-v2/addons?workspaceId=${encodeURIComponent(workspaceId)}`,
+        { credentials: "same-origin", cache: "no-store" });
+      const body = await res.json();
+      if (!res.ok || !body.ok) throw Error(body.message || "اطلاعات فروشگاه در دسترس نیست.");
+      setOverview(body);
+      setNotice("");
+    } catch (error) { setNotice(error instanceof Error ? error.message : "دریافت اطلاعات ناموفق بود."); }
+    finally { setLoading(false); }
+  };
+  useEffect(() => scheduleEffectTask(() => { void load(); }), [workspaceId]);
+  async function check(code: string, termMonths: number, units: number) {
+    try {
+      const q = new URLSearchParams({ workspaceId, code, termMonths: String(termMonths), units: String(units) });
+      const res = await fetch(`/api/me/revenue/plus-v2/addons?${q.toString()}`,
+        { credentials: "same-origin", cache: "no-store" });
+      const value = await res.json();
+      setQuotes(old => ({ ...old, [code]: res.ok ? value : { checkoutAvailable: false, message: value.message || "قیمت هنوز تأیید نشده است." } }));
+    } catch { setQuotes(old => ({ ...old, [code]: { checkoutAvailable: false, message: "استعلام قیمت در دسترس نیست." } })); }
+  }
+  return <main dir="rtl" className="mx-auto w-full max-w-6xl space-y-6 px-3 pb-16 pt-6 sm:px-6">
+    <section className="rounded-[26px] border border-violet-100 bg-gradient-to-l from-violet-50 via-white to-white p-6 sm:p-9">
+      <p className="text-xs font-black text-violet-700">رواج پلاس / فاز ۵</p>
+      <h1 className="mt-2 text-2xl font-black text-slate-950">خدمات افزوده، متناسب با نیازت</h1>
+      <p className="mt-3 max-w-3xl text-sm font-semibold leading-8 text-slate-600">۱۸ خدمت مستقل برای حساب یا فضای کاری. قیمت‌ها فقط از کاتالوگ تأییدشده نمایش داده می‌شوند. قبل از خرید سهمیه رایگان و سهمیه اشتراک بررسی می‌شود.</p>
+      <p className="mt-2 text-xs font-bold text-slate-500">فضای کاری انتخاب‌شده: {workspaceName}</p>
+      <Link href="/me/revenue/plus-v2" className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-white px-4 text-xs font-black text-violet-700">بازگشت به سهمیه‌های اشتراک</Link>
+    </section>
+    <section role="status" className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs font-bold leading-7 text-amber-900">
+      <div className="flex items-center gap-2"><ShieldCheck size={19}/> فروش زنده هنوز فعال نشده است</div>
+      کاتالوگ قابل بررسی است، اما تا تأیید درگاه واقعی، قیمت‌ها، تست بازپرداخت و گیت‌های انتشار امکان پرداخت وجود ندارد. هیچ وجهی از این صفحه دریافت نمی‌شود.
+    </section>
+    {loading && <p className="text-xs font-bold text-slate-500">در حال بارگذاری وضعیت فروشگاه...</p>}
+    {notice && <p role="alert" className="text-xs font-bold text-rose-700">{notice}</p>}
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {PLUS_ADDONS.map(item => {
+        const price = overview?.prices.find(p => p.code === item.id);
+        const quote = quotes[item.id];
+        return <article key={item.id} className="flex min-w-0 flex-col rounded-[23px] border border-violet-100 bg-white p-5 shadow-sm">
+          <div className="flex items-start gap-3"><span className="grid size-11 shrink-0 place-items-center rounded-xl bg-violet-50 text-violet-700"><item.Icon size={23}/></span>
+            <div><h2 className="text-sm font-black text-slate-900">{item.title}</h2><p className="mt-1 text-xs font-bold text-slate-500">{item.description}</p></div>
+          </div>
+          <p className="mt-4 flex-1 text-xs font-semibold leading-7 text-slate-600">{item.details}</p>
+          <div className="mt-4 border-t border-slate-100 pt-4">
+            <p className="text-xs font-bold text-slate-500">واحد خدمت: {item.unit}</p>
+            <p className="mt-2 text-xs font-black text-slate-800">{price ? `قیمت پیشنهادی مصوب: ${formatAmount(price.amount)} تومان برای ${price.units} واحد / ${price.termMonths} ماه` : "قیمت تأییدشده منتشر نشده است"}</p>
+            {quote?.message && <p className="mt-2 text-xs font-bold text-amber-800">{quote.message}</p>}
+            {quote?.allowance?.needed === false && <p className="mt-2 text-xs font-bold text-emerald-800">درخواست خرید لازم نیست؛ هنوز از سهمیه پلن برخورداری.</p>}
+            {quote?.allowance?.needed === true && <p className="mt-2 text-xs font-bold text-slate-500">سهمیه اضافه نیاز است؛ پرداخت تا پایان آزمون فعال نمی‌شود.</p>}
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button type="button" disabled={!overview?.enabled || !price} onClick={() => { if (price) void check(item.id, price.termMonths, price.units); }}
+                className="min-h-11 cursor-pointer rounded-xl border border-violet-200 px-3 text-xs font-black text-violet-700 hover:bg-violet-50 disabled:cursor-not-allowed disabled:opacity-40">استعلام سهمیه و قیمت</button>
+              <button type="button" disabled className="min-h-11 cursor-not-allowed rounded-xl bg-slate-100 px-4 text-xs font-black text-slate-500">پرداخت فعلاً غیرفعال</button>
+            </div>
+          </div>
+        </article>;
+      })}
+    </div>
+    <section className="rounded-[24px] border border-violet-100 bg-white p-5 shadow-sm sm:p-6">
+      <div className="flex flex-wrap justify-between gap-3"><h2 className="text-lg font-black text-slate-900">تاریخچه سفارش‌ها و رسید پرداخت</h2>
+        <button type="button" onClick={() => void load()} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-violet-200 px-4 text-xs font-black text-violet-700"><RefreshCw size={15}/> به‌روزرسانی</button></div>
+      {!overview?.orders.length && <p className="mt-4 text-xs font-semibold text-slate-500">سفارشی در این حساب ثبت نشده است.</p>}
+      <div className="mt-4 space-y-3">
+        {(overview?.orders ?? []).map(order => <article key={order.id} className="rounded-xl border border-slate-100 bg-slate-50 p-4 text-xs leading-7 text-slate-700">
+          <div className="flex flex-wrap justify-between gap-2"><strong>{PLUS_ADDONS.find(x => x.id === order.code)?.title ?? order.code}</strong><span>{order.status}</span></div>
+          <p>پرداخت: {order.payment?.status || "ناموجود"} · مبلغ: {formatAmount(order.priceAmount)} تومان · اعتبار باقی‌مانده: {formatAmount(order.remainingUnits)} از {formatAmount(order.units)}</p>
+          <p>شناسه سفارش: {order.payment?.orderCode || order.id}</p>
+          {order.refundedAt && <p className="text-rose-700">بازپرداخت ثبت‌شده؛ این اعتبار دیگر قابل استفاده نیست.</p>}
+          {order.expiresAt && <p>اعتبار تا: {new Date(order.expiresAt).toLocaleDateString("fa-IR")}</p>}
+          {order.canceledAt && <p>سفارش لغو شده است.</p>}
+        </article>)}
+      </div>
+    </section>
+    <p className="flex items-center gap-2 text-xs font-bold text-slate-500"><AlertCircle size={16}/> نتیجه تبلیغ، فروش، بازدید یا رتبه موتور جست‌وجو تضمین‌شده نیست.</p>
+  </main>;
+}
