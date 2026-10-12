@@ -157,11 +157,13 @@ export async function reserveGrowthService(input: {
     if (existing.length >= limit)
       throw new GrowthV2Error("MONTHLY_QUOTA_USED", "سهمیه این خدمت در دوره فعلی مصرف شده است.", 409);
     if (kind === "followers") {
-      const sentReserved = await tx.plusV2GrowthRequest.aggregate({
+      const campaigns = await tx.plusV2GrowthRequest.findMany({
         where: { workspaceId, kind: "followers", quotaStart: { gte: window.start, lte: now }, status: { in: activeStatuses } },
-        _sum: { requestedRecipients: true },
+        select: { requestedRecipients: true, deliveredRecipients: true, status: true },
       });
-      if (requestedRecipients > limits.followerRecipientsPerMonth - (sentReserved._sum.requestedRecipients ?? 0))
+      const usedRecipients = campaigns.reduce((sum, row) => sum +
+        (row.status === "fulfilled" ? row.deliveredRecipients : row.requestedRecipients), 0);
+      if (requestedRecipients > limits.followerRecipientsPerMonth - usedRecipients)
         throw new GrowthV2Error("RECIPIENT_QUOTA", "ظرفیت ارسال این ماه برای درخواست جدید کافی نیست.", 409);
     }
     const reservedUnits = kind === "consultation" ? limits.consultationMinutesPerMonth : 1;
@@ -278,7 +280,8 @@ export async function reviewGrowthService(input: {
       throw new GrowthV2Error("INVALID_TRANSITION", "وضعیت درخواست اجازه این تغییر را نمی‌دهد.", 409);
     let status = row.status, scheduledStart: Date | null | undefined, scheduledEnd: Date | null | undefined;
     if (input.action === "reject") {
-      if (row.status !== "pending" || !note) throw new GrowthV2Error("REJECT_REASON", "فقط درخواست بررسی‌نشده با دلیل قابل رد است.", 409);
+      if (!["pending", "approved"].includes(row.status) || row.deliveredRecipients > 0 || !note)
+        throw new GrowthV2Error("REJECT_REASON", "فقط درخواست انجام‌نشده با دلیل قابل رد است.", 409);
       status = "rejected";
     } else if (input.action === "approve") {
       if (row.status !== "pending" || row.kind === "boost" || row.kind === "consultation")
