@@ -13,5 +13,5 @@ export const metadata: Metadata = {
 export default async function PricingPage() {
   const admin = await getAdminSession();
   if (!admin || !hasPermission(admin, PRICING_PERMISSION)) notFound();
-  return <PricingAdminClient />;
+  return <PricingAdminClient allowPilot={["super_admin", "super admin", "سوپر ادمین"].includes(admin.role.toLowerCase())} />;
 }
