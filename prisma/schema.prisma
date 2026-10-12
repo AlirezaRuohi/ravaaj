@@ -722,6 +722,7 @@ model SupportTicket {
   message   String
   category  String?
   status    String   @default("open") // open | answered | closed
+  priorityTier String @default("normal")
   reply     String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
