@@ -99,10 +99,11 @@ export default function SponsoredProductsSection() {
     fetch("/api/me/revenue/plus-v2/discover?action=ad-policy", { credentials: "same-origin", cache: "no-store" })
       .then((r) => r.ok ? r.json() : null)
       .catch(() => null)
-      .then((policy) => policy?.adFree === true ? null : fetch("/api/promotions/active").then((r) => r.ok ? r.json() : null))
-      .then((r) => r.ok ? r.json() : null)
+      .then((policy) => policy?.adFree === false
+        ? fetch("/api/promotions/active", { cache: "no-store" }).then((r) => r.ok ? r.json() : null)
+        : null)
       .then((d) => { if (active) setItems(Array.isArray(d?.items) ? d.items : []); })
-      .catch(() => {});
+      .catch(() => { if (active) setItems([]); });
     return () => { active = false; };
   }, []);
   if (!items.length) return null;
