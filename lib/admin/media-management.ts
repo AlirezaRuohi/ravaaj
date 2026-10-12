@@ -20,6 +20,7 @@ import { userCanManageOwnedEntity } from "@/lib/workspaces/service";
 import { getPlanLimits } from "@/lib/revenue/plus-contract";
 import {
   assertWorkspaceStorageCapacityInTransaction,
+  assertV2PerContentMediaCapacityInTransaction,
   getEffectiveWorkspaceLimitsInTransaction,
   isQuotaIncreaseBlocked,
   WorkspaceQuotaExceededError,
@@ -806,6 +807,13 @@ async function upsertMediaRecord(record: JsonRecord) {
       await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`rawag-workspace-storage:${assetData.workspaceId}`}))`;
       await assertWorkspaceStorageCapacityInTransaction(tx, {
         workspaceId: assetData.workspaceId,
+        nextAssetBytes: assetData.size,
+        replacingMediaId: id,
+      });
+      await assertV2PerContentMediaCapacityInTransaction(tx, {
+        workspaceId: assetData.workspaceId,
+        ownerType: assetData.ownerType,
+        ownerId: assetData.ownerId,
         nextAssetBytes: assetData.size,
         replacingMediaId: id,
       });

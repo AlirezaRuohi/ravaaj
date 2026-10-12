@@ -1,10 +1,11 @@
 import { Prisma, SubscriptionStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { getPlanLimits, type RawagPlanLimits } from "@/lib/revenue/plus-contract";
+import { getPlusV2Plan } from "@/lib/revenue/plus-v2-contract";
 
 type QuotaTx = Pick<
   Prisma.TransactionClient,
-  "subscription" | "workspaceMember" | "workspaceInvite" | "mediaAsset"
+  "subscription" | "plusV2Subscription" | "workspaceMember" | "workspaceInvite" | "mediaAsset"
 >;
 
 export class WorkspaceQuotaExceededError extends Error {
@@ -43,7 +44,29 @@ export async function getEffectiveWorkspaceLimitsInTransaction(
     include: { plan: { select: { key: true } } },
     orderBy: [{ currentPeriodEnd: "desc" }, { createdAt: "desc" }],
   });
-  return getPlanLimits(subscription?.plan.key);
+  const legacyLimits = getPlanLimits(subscription?.plan.key);
+  if (process.env.RAWAG_PLUS_V2_QUOTAS_ENABLED !== "true") return legacyLimits;
+  const v2Subscriptions = await tx.plusV2Subscription.findMany({
+    where: {
+      workspaceId,
+      planKey: { in: ["growth", "peak"] },
+      status: { in: [SubscriptionStatus.active, SubscriptionStatus.trialing] },
+      currentPeriodStart: { lte: now },
+      currentPeriodEnd: { gt: now },
+    },
+    select: { planKey: true },
+    take: 10,
+  });
+  const plan = v2Subscriptions.some((row) => row.planKey === "peak") ? getPlusV2Plan("peak")
+    : v2Subscriptions.some((row) => row.planKey === "growth") ? getPlusV2Plan("growth") : null;
+  if (!plan && subscription?.plan.key === "pro") return legacyLimits;
+  const quotaPlan = plan ?? getPlusV2Plan("free");
+  if (!quotaPlan) throw new Error("PLUS_V2_QUOTA_CONTRACT_MISSING");
+  return {
+    ...legacyLimits,
+    managingMembers: quotaPlan.memberLimit,
+    workspaceStorageBytes: quotaPlan.workspaceStorageMiB * 1024 * 1024,
+  };
 }
 
 export async function getManagingMemberUsageInTransaction(
@@ -203,4 +226,65 @@ export async function getWorkspaceQuotaUsage(
       },
     };
   });
+}
+
+export async function assertV2PerContentMediaCapacityInTransaction(
+  tx: QuotaTx,
+  input: {
+    workspaceId: string;
+    ownerType: string;
+    ownerId: string;
+    nextAssetBytes: number;
+    replacingMediaId?: string;
+    now?: Date;
+  },
+) {
+  if (process.env.RAWAG_PLUS_V2_QUOTAS_ENABLED !== "true") return null;
+  if (!["product", "need", "campaign"].includes(input.ownerType) || !input.ownerId) return null;
+  const now = input.now ?? new Date();
+  const active = await tx.plusV2Subscription.findMany({
+    where: {
+      workspaceId: input.workspaceId, planKey: { in: ["growth", "peak"] },
+      status: { in: [SubscriptionStatus.active, SubscriptionStatus.trialing] },
+      currentPeriodStart: { lte: now }, currentPeriodEnd: { gt: now },
+    },
+    select: { planKey: true },
+    take: 10,
+  });
+  const plan = getPlusV2Plan(active.some((item) => item.planKey === "peak") ? "peak"
+    : active.some((item) => item.planKey === "growth") ? "growth" : "free");
+  if (!plan) throw new Error("PLUS_V2_MEDIA_CONTRACT_MISSING");
+  const limit = plan.mediaMiBPerContent * 1024 * 1024;
+  const [usage, previous] = await Promise.all([
+    tx.mediaAsset.aggregate({
+      where: {
+        workspaceId: input.workspaceId,
+        ownerType: input.ownerType,
+        ownerId: input.ownerId,
+        deletedAt: null,
+        ...(input.replacingMediaId ? { id: { not: input.replacingMediaId } } : {}),
+      },
+      _sum: { size: true },
+    }),
+    input.replacingMediaId
+      ? tx.mediaAsset.findUnique({ where: { id: input.replacingMediaId },
+          select: { workspaceId: true, ownerType: true, ownerId: true, size: true, deletedAt: true } })
+      : Promise.resolve(null),
+  ]);
+  const usedExcludingPrevious = usage._sum.size ?? 0;
+  const previousContribution = previous && !previous.deletedAt && previous.workspaceId === input.workspaceId
+    && previous.ownerType === input.ownerType && previous.ownerId === input.ownerId ? previous.size : 0;
+  const current = usedExcludingPrevious + previousContribution;
+  const requested = Math.floor(input.nextAssetBytes);
+  if (!Number.isSafeInteger(requested) || requested < 0) {
+    throw new WorkspaceQuotaExceededError("حجم رسانه معتبر نیست.", limit, current);
+  }
+  const next = usedExcludingPrevious + requested;
+  if (isQuotaIncreaseBlocked({ current, next, limit })) {
+    throw new WorkspaceQuotaExceededError(
+      "سقف رسانه این محتوا تکمیل شده است. موارد قبلی حذف نمی‌شوند؛ برای افزودن رسانه فضا آزاد کن یا پلن را ارتقا بده.",
+      limit, current,
+    );
+  }
+  return { used: current, projected: next, limit };
 }
