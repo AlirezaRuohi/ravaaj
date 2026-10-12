@@ -31,7 +31,9 @@ test("standalone add-ons don't re-bill included active entitlements", () => {
   assert.equal(additionalAddonNeeded({ code: "content-boost", accountPlan: "free",
     workspacePlan: "growth", includedUsed: 1, requestedUnits: 1 }).needed, true);
   assert.equal(additionalAddonNeeded({ code: "content-boost", accountPlan: "free",
-    workspacePlan: "growth", includedUsed: 0, requestedUnits: 2 }).needed, true);
+    workspacePlan: "growth", includedUsed: 1, requestedUnits: 2 }).needed, true);
+  assert.equal(additionalAddonNeeded({ code: "content-boost", accountPlan: "free",
+    workspacePlan: "growth", includedUsed: 0, requestedUnits: 2 }).needed, false);
 });
 
 test("scope and capacity follow actual ownership and workspace plans", () => {
