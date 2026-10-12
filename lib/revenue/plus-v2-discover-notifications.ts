@@ -2,6 +2,10 @@ import { prisma } from "@/lib/db/prisma";
 import { SubscriptionStatus } from "@prisma/client";
 import { discoverV2Enabled, normalizeDiscoverCategories } from "@/lib/revenue/plus-v2-discover";
 
+export function discoverNotificationNextCursor(lastProcessed: string | null, pageCount: number, pageSize: number, interrupted: boolean) {
+  return interrupted || pageCount >= pageSize ? lastProcessed : null;
+}
+
 export async function runDiscoverMatchNotifications(input: {
   cursor?: string | null;
   now?: Date;
@@ -10,15 +14,19 @@ export async function runDiscoverMatchNotifications(input: {
 }) {
   if (!discoverV2Enabled()) return { scanned: 0, created: 0, cursor: input.cursor ?? null, skipped: true };
   const now = input.now ?? new Date();
+  const pageSize = Math.min(Math.max(input.maxUsers ?? 20, 1), 100);
   const preferences = await prisma.plusV2DiscoverPreference.findMany({
     where: { notificationsOptIn: true, ...(input.cursor ? { userId: { gt: input.cursor } } : {}) },
     orderBy: { userId: "asc" },
-    take: Math.min(Math.max(input.maxUsers ?? 20, 1), 100),
+    take: pageSize,
     select: { userId: true, categories: true, budgetMin: true, budgetMax: true },
   });
-  let created = 0, scanned = 0, cursor = input.cursor ?? null;
+  let created = 0, scanned = 0, cursor = input.cursor ?? null, interrupted = false;
   for (const pref of preferences) {
-    if (input.deadlineAt && Date.now() >= input.deadlineAt - 700) break;
+    if (input.deadlineAt && Date.now() >= input.deadlineAt - 700) {
+      interrupted = true;
+      break;
+    }
     const [grants, channels] = await Promise.all([
       prisma.plusV2Subscription.count({
         where: { ownerUserId: pref.userId, planKey: { in: ["discover", "peak"] },
@@ -62,5 +70,5 @@ export async function runDiscoverMatchNotifications(input: {
       created += inserted.count;
     }
   }
-  return { scanned, created, cursor: preferences.length < Math.min(Math.max(input.maxUsers ?? 20, 1), 100) ? null : cursor };
+  return { scanned, created, cursor: discoverNotificationNextCursor(cursor, preferences.length, pageSize, interrupted) };
 }
