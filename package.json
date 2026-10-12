@@ -51,6 +51,7 @@
     "load:smoke": "node scripts/load-smoke.mjs",
     "release:gate": "yarn auth:normalize && yarn db:generate && yarn quality:phase5 && yarn lint:ci && yarn typecheck && yarn test:unit && yarn quality:phase6",
     "release:plus-v2:check": "node scripts/plus-v2-production-gate.mjs --check",
+    "release:plus-v2:staging-preflight": "node scripts/plus-v2-staging-preflight.mjs",
     "db:doctor": "prisma generate && tsx scripts/database-doctor.ts",
     "db:release": "prisma generate && prisma migrate deploy && tsx scripts/database-doctor.ts && yarn admin:ensure",
     "media:worker": "tsx scripts/media-processing-worker.ts",
