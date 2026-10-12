@@ -172,7 +172,6 @@ export default function GrowthServicesClient({ workspaces, initialWorkspaceId }:
           {row.status === "pending" && <button type="button" disabled={busy} onClick={() => void write({ action: "cancel", requestId: row.id })}
             className="mt-3 min-h-11 cursor-pointer rounded-xl border border-rose-200 px-4 text-xs font-black text-rose-700 disabled:opacity-40">لغو قبل از بررسی</button>}
           {row.status === "scheduled" && row.kind === "consultation" && row.scheduledStart
-            && new Date(row.scheduledStart).getTime() > Date.now() + 86_400_000
             && <button type="button" disabled={busy} onClick={() => void write({ action: "cancel", requestId: row.id })}
               className="mt-3 min-h-11 cursor-pointer rounded-xl border border-rose-200 px-4 text-xs font-black text-rose-700">لغو جلسه (بیش از ۲۴ ساعت مانده)</button>}
         </article>)}
