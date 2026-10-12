@@ -728,3 +728,13 @@
 @media (max-width: 550px) {
   .category,.categoryActive { min-height: 44px; padding-inline: 11px; }
 }
+
+/* Cards stay mounted across filters: no repeated image element creation or network decoding. */
+.addonGrid[hidden], .addonCard[hidden] { display: none !important; }
+.addonHitArea:disabled {
+  cursor: not-allowed;
+  opacity: .58;
+  filter: grayscale(.23);
+}
+.addonHitArea:disabled:hover,
+.addonHitArea:disabled:focus-visible { transform: none; }

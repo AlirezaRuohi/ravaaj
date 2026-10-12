@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { AlertTriangle, CheckCircle2, Loader2, RefreshCcw, Save, Sparkles } from "lucide-react";
 
 type AdminResponse = {
@@ -148,9 +149,12 @@ export default function RawagPlusAdminClient() {
           <h1 className="mt-2 text-2xl font-black text-slate-950">کنترل تجاری و پایش Plus</h1>
           <p className="mt-2 text-sm font-bold text-slate-500">قیمت پلن، وضعیت کمپین هدیه، اشتراک‌ها، پرداخت‌ها و پرونده‌های نیازمند بررسی.</p>
         </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href="/admin/rawag-plus/addons" className="inline-flex h-11 items-center rounded-xl bg-violet-700 px-4 text-xs font-black text-white hover:bg-violet-800">مدیریت خدمات پلاس</Link>
         <button type="button" onClick={() => void load()} className="inline-flex h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-xs font-black text-slate-700">
           <RefreshCcw className="h-4 w-4" /> تازه‌سازی
         </button>
+        </div>
       </div>
 
       {message ? <div className="rounded-2xl border border-violet-100 bg-white p-4 text-xs font-black leading-6 text-violet-800">{message}</div> : null}

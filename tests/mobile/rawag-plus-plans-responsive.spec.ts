@@ -12,7 +12,7 @@ const viewports = [
 for (const viewport of viewports) {
   test(`Rawag Plus plans stay usable at ${viewport.width}px`, async ({ page }) => {
     await page.setViewportSize(viewport);
-    await page.goto("/rawag-plus-preview");
+    await page.goto("/pricing");
     const main = page.locator("main[dir='rtl']");
     await expect(main.getByRole("heading", { level: 1 })).toBeVisible();
     const hero = main.getByRole("heading", { level: 1 }).locator("xpath=ancestor::section[1]");
@@ -77,10 +77,18 @@ for (const viewport of viewports) {
     if (viewport.width === 1440) {
       expect(filterBounds!.width).toBeLessThan(toolbarBounds!.width * 0.85);
     }
+    const initialIds = await page.locator("#plus-addons article").evaluateAll(nodes =>
+      nodes.map(node => node.getAttribute("aria-label")));
+    const initialSrc = await page.locator("#plus-addons article img").first().getAttribute("src");
     await filterGroup.getByRole("button", { name: "کشف و ارتباط" }).click();
     await expect(filterGroup.getByRole("button", { name: "کشف و ارتباط" }))
       .toHaveAttribute("aria-pressed", "true");
     await filterGroup.getByRole("button", { name: "همه خدمات" }).click();
+    await expect(page.locator("#plus-addons article")).toHaveCount(18);
+    expect(await page.locator("#plus-addons article").evaluateAll(nodes =>
+      nodes.map(node => node.getAttribute("aria-label")))).toEqual(initialIds);
+    expect(await page.locator("#plus-addons article img").first().getAttribute("src")).toBe(initialSrc);
+
 
     await page.getByRole("button", { name: "بازکردن جست‌وجوی خدمات" }).click();
     await expect(page.getByRole("searchbox", { name: "جست‌وجو میان خدمات جانبی" })).toBeVisible();

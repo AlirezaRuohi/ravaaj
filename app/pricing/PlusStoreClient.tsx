@@ -12,6 +12,7 @@ import {
   PLUS_STORE_IMAGE_BASE, type AddonCategory, type PlusAddon
 } from "@/lib/revenue/plus-v2-addons";
 import { PLUS_ADDON_EXPLANATIONS } from "@/lib/revenue/plus-v2-addon-explanations";
+import type { PlusPublicAddonStates } from "@/lib/revenue/plus-public-addon-controls";
 import styles from "./plus-store.module.css";
 
 type PeriodOption = { months: 1 | 3 | 6 | 12; label: string };
@@ -99,18 +100,19 @@ const TIER_DISPLAY: ReadonlyArray<{
 
 function numericFa(n: number) { return n.toLocaleString("fa-IR"); }
 
-function AddonCard({ addon, onOpen }: { addon: PlusAddon; onOpen: (addon: PlusAddon) => void }) {
+function AddonCard({ addon, onOpen, hidden, enabled }: { addon: PlusAddon; onOpen: (addon: PlusAddon) => void; hidden: boolean; enabled: boolean }) {
   return (
-    <article className={styles.addonCard} aria-label={addon.title}>
+    <article className={styles.addonCard} aria-label={addon.title} hidden={hidden}>
       <button
         type="button"
         className={styles.addonHitArea}
         onClick={() => onOpen(addon)}
-        aria-label={`خرید و توضیحات ${addon.title}`}
+        disabled={!enabled}
+        aria-label={enabled ? `خرید و توضیحات ${addon.title}` : `${addon.title} فعلاً غیرفعال است`}
       >
         <span className={styles.addonTop}>
           <span className={styles.addonArtwork}>
-            <Image src={`${PLUS_STORE_IMAGE_BASE}/addons/${addon.image}`} alt="" width={256} height={256} sizes="160px" loading="lazy" />
+            <Image src={`${PLUS_STORE_IMAGE_BASE}/addons/${addon.image}`} alt="" width={256} height={256} sizes="160px" loading="lazy" unoptimized />
           </span>
           <span className={styles.addonCopy}>
             <strong>{addon.title}</strong>
@@ -119,14 +121,14 @@ function AddonCard({ addon, onOpen }: { addon: PlusAddon; onOpen: (addon: PlusAd
         </span>
         <span className={styles.addonBottom}>
           <span className={styles.unit}>{addon.unit}</span>
-          <span className={styles.detailsButton}>خرید و توضیحات <ArrowLeft size={16} aria-hidden="true" /></span>
+          <span className={styles.detailsButton}>{enabled ? "خرید و توضیحات" : "فعلاً غیرفعال"} <ArrowLeft size={16} aria-hidden="true" /></span>
         </span>
       </button>
     </article>
   );
 }
 
-export default function PlusStoreClient() {
+export default function PlusStoreClient({ states }: { states: PlusPublicAddonStates }) {
   const [periodMonths, setPeriodMonths] = useState<PeriodOption["months"]>(3);
   const [category, setCategory] = useState<"all" | AddonCategory>("all");
   const [searchOpen, setSearchOpen] = useState(false);
@@ -170,11 +172,14 @@ export default function PlusStoreClient() {
   const filteredAddons = useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase("fa-IR").replace(/ي/g, "ی").replace(/ك/g, "ک");
     return PLUS_ADDONS.filter((addon) =>
+      states[addon.id]?.visible !== false &&
       (category === "all" || category === addon.category) &&
       (!normalized || [addon.title, addon.description, addon.details, addon.unit]
         .some((value) => value.toLocaleLowerCase("fa-IR").replace(/ي/g, "ی").replace(/ك/g, "ک").includes(normalized)))
     );
-  }, [category, query]);
+  }, [category, query, states]);
+  const publicAddons = useMemo(() => PLUS_ADDONS.filter((addon) => states[addon.id]?.visible !== false), [states]);
+  const matchingAddonIds = useMemo(() => new Set(filteredAddons.map((addon) => addon.id)), [filteredAddons]);
 
   return (
     <main dir="rtl" lang="fa" className={styles.page}>
@@ -186,7 +191,7 @@ export default function PlusStoreClient() {
             <p>برای انتخاب محصول، گفت‌وگو و راهنمایی بیشتری می‌خواهی؟ یا برای معرفی محصول خودت، بازخورد و ابزار مدیریت لازم داری؟ تفاوت پلن‌ها را همین‌جا ببین و مسیر مناسب خودت را پیدا کن.</p>
             <div className={styles.heroActions}>
               <a className={styles.heroPrimary} href="#plus-plans">مقایسه پلن‌ها <ArrowLeft size={18} aria-hidden="true" /></a>
-              <a className={styles.heroSecondary} href="#plus-addons">دیدن ۱۸ خدمت <ArrowLeft size={16} aria-hidden="true" /></a>
+              <a className={styles.heroSecondary} href="#plus-addons">دیدن {numericFa(publicAddons.length)} خدمت <ArrowLeft size={16} aria-hidden="true" /></a>
             </div>
             <span className={styles.previewNote}><Info size={15} aria-hidden="true" /> فعلاً امکان خرید وجود ندارد؛ این صفحه برای آشنایی و مقایسه امکانات است.</span>
           </div>
@@ -271,7 +276,7 @@ export default function PlusStoreClient() {
           <div className={styles.sectionTitle}>
             <span className={styles.kicker}>یک امکان مشخص می‌خواهی؟</span>
             <h2 id="addons-title">ابزاری را انتخاب کن که واقعاً به کارت می‌آید</h2>
-            <p>برای یک نیاز مشخص، شاید تمام امکانات یک پلن را لازم نداشته باشی. این ۱۸ خدمت را جداگانه بررسی کن و ببین هرکدام چه کمکی به کار تو می‌کنند؛ فروش هنوز فعال نیست.</p>
+            <p>برای یک نیاز مشخص، شاید تمام امکانات یک پلن را لازم نداشته باشی. این خدمات را جداگانه بررسی کن و ببین هرکدام چه کمکی به کار تو می‌کنند؛ فروش هنوز فعال نیست.</p>
           </div>
           <div className={styles.shopToolbar}>
             <div className={styles.categoryBar} role="group" aria-label="دسته‌بندی خدمات جانبی">
@@ -321,13 +326,12 @@ export default function PlusStoreClient() {
             <LayoutGrid size={15} aria-hidden="true" />
             {numericFa(filteredAddons.length)} خدمت {query ? "مطابق جست‌وجوی تو" : "در این دسته"}
           </div>
-          {filteredAddons.length > 0 ? (
-            <div className={styles.addonGrid}>
-              {filteredAddons.map((addon) => (
-                <AddonCard key={addon.id} addon={addon} onOpen={setSelectedAddon} />
-              ))}
-            </div>
-          ) : (
+          <div className={styles.addonGrid} hidden={filteredAddons.length === 0}>
+            {publicAddons.map((addon) => (
+              <AddonCard key={addon.id} addon={addon} hidden={!matchingAddonIds.has(addon.id)} enabled={states[addon.id]?.enabled !== false} onOpen={setSelectedAddon} />
+            ))}
+          </div>
+          {filteredAddons.length === 0 && (
             <div className={styles.empty}>
               <CircleHelp size={28} aria-hidden="true" />
               <h3>خدمتی پیدا نشد</h3>
@@ -356,7 +360,7 @@ export default function PlusStoreClient() {
                 </div>
                 <div className={styles.dialogHero}>
                   <div className={styles.dialogArtwork}>
-                    <Image src={`${PLUS_STORE_IMAGE_BASE}/addons/${selectedAddon.image}`} alt="" width={256} height={256} sizes="160px" loading="eager" />
+                    <Image src={`${PLUS_STORE_IMAGE_BASE}/addons/${selectedAddon.image}`} alt="" width={256} height={256} sizes="160px" loading="eager" unoptimized />
                   </div>
                   <div>
                     <h3 id="plus-addon-dialog-title">{selectedAddon.title}</h3>
