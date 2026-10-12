@@ -13,7 +13,7 @@ export class PlusV2AddonError extends Error {
 type PriceKey = { code: string; termMonths: number; units: number };
 export const addonsUserFacingAvailable = () => false;
 export async function hasActiveAddonAccess(userId: string, code: AddonCode, workspaceId: string | null = null) {
-  if (!addonSalesEnabled() || !addonFulfillmentEnabled()) return false;
+  if (!addonFulfillmentEnabled()) return false;
   const now = new Date();
   const row = await prisma.plusV2AddonOrder.findFirst({
     where: { ownerUserId: userId, workspaceId, code, status: "active", remainingUnits: { gt: 0 },
@@ -170,7 +170,7 @@ export function readAddonVerifiedQuote(value: unknown): AddonPaymentQuote | null
   return quote as AddonPaymentQuote;
 }
 export async function fulfillVerifiedAddonPayment(input: { paymentId: string }) {
-  if (!addonSalesEnabled() || !addonFulfillmentEnabled())
+  if (!addonFulfillmentEnabled())
     throw new PlusV2AddonError("ADDON_FULFILLMENT_DISABLED", "ثبت خرید هنوز فعال نشده است.", 409);
   return prisma.$transaction(async tx => {
     const locked = await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "payments" WHERE "id" = ${input.paymentId} FOR UPDATE`;
@@ -222,7 +222,6 @@ export async function fulfillVerifiedAddonPayment(input: { paymentId: string }) 
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, timeout: 12000 });
 }
 export async function refundVerifiedAddonPayment(input: { paymentId: string; actorUserId: string | null }) {
-  if (!addonFulfillmentEnabled()) throw new PlusV2AddonError("FULFILLMENT_DISABLED", "بازپرداخت هنوز فعال نیست.", 409);
   return prisma.$transaction(async tx => {
     await tx.$queryRaw`SELECT "id" FROM "payments" WHERE "id" = ${input.paymentId} FOR UPDATE`;
     const payment = await tx.payment.findUnique({ where: { id: input.paymentId },
@@ -245,7 +244,7 @@ export async function reservePurchasedAddonUsage(input: {
   userId: string; workspaceId: string | null; code: AddonCode; units: number;
   idempotencyKey: string; reason: string; resourceId?: string;
 }) {
-  if (!addonSalesEnabled() || !addonFulfillmentEnabled()) throw new PlusV2AddonError("ADDONS_DISABLED", "این امکان هنوز فعال نیست.", 409);
+  if (!addonFulfillmentEnabled()) throw new PlusV2AddonError("ADDONS_DISABLED", "این امکان هنوز فعال نیست.", 409);
   unitsSize(input.units);
   if (!/^[A-Za-z0-9_-]{12,100}$/.test(input.idempotencyKey))
     throw new PlusV2AddonError("INVALID_KEY", "شناسه مصرف معتبر نیست.");
