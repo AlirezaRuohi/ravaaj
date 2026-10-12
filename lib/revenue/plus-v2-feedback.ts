@@ -99,12 +99,15 @@ export async function managePlusV2Feedback(input: {
   if (!featureEnabled()) throw new PlusV2FeedbackError("FEATURE_DISABLED", "این بخش هنوز فعال نیست.", 409);
   await assertManager(input.userId, input.workspaceId);
   const choices = normalizeV2FeedbackChoices(input.choices);
+  const resolved = await fetchTarget(prisma, input.targetType, input.targetId);
+  if (!resolved) throw new PlusV2FeedbackError("TARGET_UNAVAILABLE", "محتوا پیدا نشد.", 404);
+  const targetId = resolved.id;
   return prisma.$transaction(async (tx) => {
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`rawag-v2-feedback:${input.targetType}:${input.targetId}`}))`;
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`rawag-v2-feedback:${input.targetType}:${targetId}`}))`;
     await assertPublishedTarget(tx, input.targetType, input.targetId, input.workspaceId);
     if (input.active) await assertWorkspaceV2Feedback(tx, input.workspaceId);
     const existing = await tx.plusV2FeedbackConfig.findUnique({
-      where: { targetType_targetId: { targetType: input.targetType, targetId: input.targetId } },
+      where: { targetType_targetId: { targetType: input.targetType, targetId } },
     });
     if (existing && existing.workspaceId !== input.workspaceId) {
       throw new PlusV2FeedbackError("OWNER_MISMATCH", "مالک این فرم بازخورد تغییر کرده است.", 409);
@@ -114,14 +117,14 @@ export async function managePlusV2Feedback(input: {
       if (history > 0) throw new PlusV2FeedbackError("CHOICES_LOCKED", "بعد از دریافت پاسخ، گزینه‌های این فرم تغییر نمی‌کنند؛ ابتدا یک فرم جدید ایجاد کن.", 409);
     }
     const config = await tx.plusV2FeedbackConfig.upsert({
-      where: { targetType_targetId: { targetType: input.targetType, targetId: input.targetId } },
-      create: { workspaceId: input.workspaceId, targetType: input.targetType, targetId: input.targetId,
+      where: { targetType_targetId: { targetType: input.targetType, targetId } },
+      create: { workspaceId: input.workspaceId, targetType: input.targetType, targetId,
         choices, active: input.active, textEnabled: input.textEnabled, createdByUserId: input.userId },
       update: { choices, active: input.active, textEnabled: input.textEnabled },
     });
     await tx.analyticsEvent.create({ data: {
       workspaceId: input.workspaceId, actorUserId: input.userId,
-      eventType: "PLUS_V2_FEEDBACK_CONFIG", entityType: input.targetType, entityId: input.targetId,
+      eventType: "PLUS_V2_FEEDBACK_CONFIG", entityType: input.targetType, entityId: targetId,
       source: "plus_v2", metadata: { configId: config.id, active: config.active },
     } });
     return { id: config.id, active: config.active, textEnabled: config.textEnabled, choices };
@@ -132,9 +135,10 @@ export async function getManagedPlusV2Feedback(input: {
   userId: string; workspaceId: string; targetType: PlusV2FeedbackTarget; targetId: string;
 }) {
   await assertManager(input.userId, input.workspaceId);
-  await assertPublishedTarget(prisma, input.targetType, input.targetId, input.workspaceId);
+  const target = await assertPublishedTarget(prisma, input.targetType, input.targetId, input.workspaceId);
+  const targetId = target.id;
   const config = await prisma.plusV2FeedbackConfig.findUnique({
-    where: { targetType_targetId: { targetType: input.targetType, targetId: input.targetId } },
+    where: { targetType_targetId: { targetType: input.targetType, targetId } },
     select: { id: true, workspaceId: true, active: true, textEnabled: true, choices: true, _count: { select: { entries: true } } },
   });
   if (config?.workspaceId !== input.workspaceId) return null;
@@ -187,10 +191,11 @@ export async function listPlusV2FeedbackReport(input: {
   userId: string; workspaceId: string; targetType: PlusV2FeedbackTarget; targetId: string;
 }) {
   await assertManager(input.userId, input.workspaceId);
-  await assertPublishedTarget(prisma, input.targetType, input.targetId, input.workspaceId);
+  const target = await assertPublishedTarget(prisma, input.targetType, input.targetId, input.workspaceId);
+  const targetId = target.id;
   await assertWorkspaceV2Feedback(prisma, input.workspaceId);
   const config = await prisma.plusV2FeedbackConfig.findUnique({
-    where: { targetType_targetId: { targetType: input.targetType, targetId: input.targetId } },
+    where: { targetType_targetId: { targetType: input.targetType, targetId } },
     select: { id: true, workspaceId: true },
   });
   if (!config || config.workspaceId !== input.workspaceId) return [];
