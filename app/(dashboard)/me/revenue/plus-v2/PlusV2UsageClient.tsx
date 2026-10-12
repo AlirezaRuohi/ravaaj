@@ -173,6 +173,13 @@ export default function PlusV2UsageClient({ workspaceId }: { workspaceId?: strin
           </button>
         </div>
       </section>
+      <div className="mt-4 flex flex-wrap gap-3">
+        <Link href={`/me/revenue/plus-v2/growth${data?.scope.workspaceId ? "?workspaceId=" + encodeURIComponent(data.scope.workspaceId) : ""}`}
+          className="inline-flex min-h-11 items-center rounded-xl border border-violet-200 bg-white px-4 text-xs font-black text-violet-700 hover:bg-violet-50">
+          خدمات رشد: بوست، کمپین و مشاوره
+        </Link>
+        <Link href="/me/revenue/plus-v2/discover" className="inline-flex min-h-11 items-center rounded-xl border border-violet-200 bg-white px-4 text-xs font-black text-violet-700 hover:bg-violet-50">خدمات کشف</Link>
+      </div>
       {loading ? <p role="status" className="mt-8 text-sm font-bold text-slate-600">در حال دریافت وضعیت سهمیه‌ها...</p> : null}
       {error ? <div role="alert" className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm font-bold leading-7 text-amber-900">{error}</div> : null}
       {data && workspace ? (
