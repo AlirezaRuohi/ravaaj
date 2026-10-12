@@ -2,7 +2,7 @@ import { Prisma, ReviewStatus, SubscriptionStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { getWorkspaceMembership } from "@/lib/workspaces/service";
 import { canManageWorkspaceContent } from "@/lib/workspaces/types";
-import { getPlusV2Plan } from "@/lib/revenue/plus-v2-contract";
+import { getPlusV2Plan, type PlusV2WorkspaceBenefits } from "@/lib/revenue/plus-v2-contract";
 import { plusV2MonthlyQuotaWindow, isEffectiveV2Subscription, type PlusV2SubscriptionSnapshot } from "@/lib/revenue/plus-v2-access";
 
 export type GrowthKind = "boost" | "linkedin" | "article" | "followers" | "consultation";
@@ -85,7 +85,7 @@ async function entitlement(db: Db, workspaceId: string, now: Date) {
   if (!window) throw new GrowthV2Error("PLAN_EXPIRED", "دوره اشتراک معتبر نیست.", 403);
   return { grant, window, limits: getPlusV2Plan(grant.planKey)!.workspace };
 }
-function typeLimits(kind: GrowthKind, limits: ReturnType<typeof getPlusV2Plan> extends infer P ? NonNullable<P>["workspace"] : never) {
+function typeLimits(kind: GrowthKind, limits: PlusV2WorkspaceBenefits) {
   if (kind === "boost") return limits.sevenDayBoostsPerMonth;
   if (kind === "linkedin") return limits.linkedinPostsPerMonth;
   if (kind === "article") return limits.articlesPerPeriod;
