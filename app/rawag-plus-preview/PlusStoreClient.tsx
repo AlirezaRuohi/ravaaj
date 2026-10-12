@@ -11,6 +11,7 @@ import {
   PLUS_ADDONS, PLUS_ADDON_CATEGORIES,
   PLUS_STORE_IMAGE_BASE, type AddonCategory, type PlusAddon
 } from "@/lib/revenue/plus-v2-addons";
+import { PLUS_ADDON_EXPLANATIONS } from "@/lib/revenue/plus-v2-addon-explanations";
 import styles from "./plus-store.module.css";
 
 type PeriodOption = { months: 1 | 3 | 6 | 12; label: string };
@@ -157,7 +158,7 @@ export default function PlusStoreClient() {
 
   return (
     <main dir="rtl" lang="fa" className={styles.page}>
-      <div className={styles.mainContainer}>
+      <div className={styles.heroShell}>
         <section className={styles.hero} aria-labelledby="rawag-plus-title">
           <div className={styles.heroCopy}>
             <span className={styles.eyebrow}><Compass size={17} aria-hidden="true" /> امکانات بیشتر، با انتخاب خودت</span>
@@ -177,13 +178,14 @@ export default function PlusStoreClient() {
                 alt="نماد رواج پلاس"
                 fill
                 priority
-                sizes="(max-width: 350px) 160px, (max-width: 550px) 46vw, (max-width: 720px) 250px, (max-width: 1080px) 360px, 480px"
+                sizes="(max-width: 639px) 82vw, (max-width: 1023px) 420px, (max-width: 1279px) 480px, 560px"
                 style={{ objectFit: "contain" }}
               />
             </div>
           </div>
         </section>
-
+      </div>
+      <div className={styles.mainContainer}>
         <section id="plus-plans" className={styles.planSection} aria-labelledby="plans-title">
           <div className={styles.sectionTitle}>
             <span className={styles.kicker}>انتخاب اشتراک</span>
@@ -321,6 +323,7 @@ export default function PlusStoreClient() {
               if (event.target === event.currentTarget) setSelectedAddon(null);
             }}
             aria-labelledby="plus-addon-dialog-title"
+            aria-describedby="plus-addon-dialog-description"
           >
             {selectedAddon && (
               <div className={styles.dialogContent}>
@@ -341,8 +344,30 @@ export default function PlusStoreClient() {
                   </div>
                 </div>
                 <div className={styles.dialogDescription}>
-                  <strong>درباره این خدمت</strong>
-                  <p>{selectedAddon.details}</p>
+                  <strong>این خدمت چه کاری انجام می‌دهد؟</strong>
+                  <p id="plus-addon-dialog-description">{selectedAddon.details}</p>
+                </div>
+                <div className={styles.dialogExplanation}>
+                  <section className={styles.dialogDetailPanel} aria-label="مناسب چه کسانی است">
+                    <h4>برای چه کسانی مناسب است؟</h4>
+                    <p>{PLUS_ADDON_EXPLANATIONS[selectedAddon.id]?.audience}</p>
+                  </section>
+                  <section className={styles.dialogDetailPanel} aria-label="امکانات و مزایا">
+                    <h4>چه امکاناتی شامل می‌شود؟</h4>
+                    <ul className={styles.dialogBenefits}>
+                      {PLUS_ADDON_EXPLANATIONS[selectedAddon.id]?.benefits.map((benefit) => (
+                        <li key={benefit}><Check size={16} aria-hidden="true" /><span>{benefit}</span></li>
+                      ))}
+                    </ul>
+                  </section>
+                  <section className={styles.dialogDetailPanel} aria-label="نحوه دریافت و استفاده">
+                    <h4>چطور می‌توانی از آن استفاده کنی؟</h4>
+                    <p>{PLUS_ADDON_EXPLANATIONS[selectedAddon.id]?.steps}</p>
+                  </section>
+                  <section className={styles.dialogConditions} aria-label="شرایط و محدودیت‌ها">
+                    <h4><Info size={17} aria-hidden="true" /> شرایط مهم</h4>
+                    <p>{PLUS_ADDON_EXPLANATIONS[selectedAddon.id]?.conditions}</p>
+                  </section>
                 </div>
                 <div className={styles.dialogFoot}>
                   <span><LockKeyhole size={16} aria-hidden="true" /> فروش این خدمت هنوز فعال نیست.</span>
