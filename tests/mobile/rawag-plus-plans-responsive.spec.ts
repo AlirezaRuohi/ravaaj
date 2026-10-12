@@ -15,6 +15,14 @@ for (const viewport of viewports) {
     await page.goto("/rawag-plus-preview");
     const main = page.locator("main[dir='rtl']");
     await expect(main.getByRole("heading", { level: 1 })).toBeVisible();
+    const hero = main.getByRole("heading", { level: 1 }).locator("xpath=ancestor::section[1]");
+    const heroShell = hero.locator("xpath=..");
+    await expect(heroShell).toHaveCSS("max-width", "1440px");
+    const heroBounds = await heroShell.boundingBox();
+    expect(heroBounds).not.toBeNull();
+    expect(heroBounds!.width).toBeLessThanOrEqual(Math.min(1440, viewport.width) + 1);
+    expect(heroBounds!.x).toBeGreaterThanOrEqual(-1);
+    expect(heroBounds!.x + heroBounds!.width).toBeLessThanOrEqual(viewport.width + 1);
     await expect(page.locator("#plus-plans")).toBeVisible();
     expect(await main.getAttribute("lang")).toBe("fa");
 
@@ -62,6 +70,11 @@ for (const viewport of viewports) {
     await detail.click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
+    for (const name of ["این خدمت چه کاری انجام می‌دهد؟", "برای چه کسانی مناسب است؟",
+      "چه امکاناتی شامل می‌شود؟", "چطور می‌توانی از آن استفاده کنی؟", "شرایط مهم"]) {
+      await expect(dialog.getByRole("heading", { name })).toBeVisible();
+    }
+    await expect(dialog.getByText("فروش این خدمت هنوز فعال نیست.")).toBeVisible();
     const modal = await dialog.boundingBox();
     expect(modal).not.toBeNull();
     expect(modal!.x).toBeGreaterThanOrEqual(-1);
