@@ -2729,3 +2729,82 @@ model PlusV2GrowthAudit {
   @@index([requestId, createdAt])
   @@map("plus_v2_growth_audits")
 }
+
+
+model PlusV2AddonPrice {
+  code           String
+  termMonths     Int
+  units          Int
+  amount         Int
+  currency       String   @default("IRT")
+  priceVersion   Int      @default(1)
+  active         Boolean  @default(false)
+  approvedAt     DateTime?
+  approvedByAdminId String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@id([code, termMonths, units])
+  @@index([active, approvedAt])
+  @@map("plus_v2_addon_prices")
+}
+
+model PlusV2AddonOrder {
+  id             String   @id @default(cuid())
+  ownerUserId    String
+  workspaceId    String?
+  billingWorkspaceId String
+  code           String
+  units          Int
+  termMonths     Int
+  priceAmount    Int
+  currency       String   @default("IRT")
+  priceVersion   Int
+  status         String   @default("pending_payment")
+  idempotencyKey String   @unique
+  paymentId      String?  @unique
+  startsAt       DateTime?
+  expiresAt      DateTime?
+  remainingUnits Int
+  refundedAt     DateTime?
+  canceledAt     DateTime?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  usages PlusV2AddonUsage[]
+
+  @@index([ownerUserId, createdAt])
+  @@index([workspaceId, status, expiresAt])
+  @@index([status, createdAt])
+  @@map("plus_v2_addon_orders")
+}
+
+model PlusV2AddonUsage {
+  id          String   @id @default(cuid())
+  orderId     String
+  order       PlusV2AddonOrder @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  idempotencyKey String
+  actorUserId String
+  units       Int
+  reason      String
+  resourceId  String?
+  createdAt   DateTime @default(now())
+
+  @@unique([orderId, idempotencyKey])
+  @@index([orderId, createdAt])
+  @@map("plus_v2_addon_usages")
+}
+
+model PlusV2AddonAudit {
+  id           String   @id @default(cuid())
+  orderId      String
+  actorUserId  String?
+  actorAdminId String?
+  eventType    String
+  details      Json?
+  createdAt    DateTime @default(now())
+
+  @@index([orderId, createdAt])
+  @@index([eventType, createdAt])
+  @@map("plus_v2_addon_audits")
+}
