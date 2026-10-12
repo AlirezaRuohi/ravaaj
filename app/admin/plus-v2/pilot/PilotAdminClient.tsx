@@ -22,6 +22,7 @@ export default function PilotAdminClient() {
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [confirmed, setConfirmed] = useState(false);
+  const [revokeReasons, setRevokeReasons] = useState<Record<string, string>>({});
   const load = useCallback(async () => {
     try {
       const res = await fetch("/api/admin/plus-v2/pilot", { credentials: "same-origin", cache: "no-store" });
@@ -109,13 +110,17 @@ export default function PilotAdminClient() {
           <p className="text-sm font-black text-slate-900">{grant.planKey} · {grant.status}</p>
           <p className="mt-2 text-xs leading-7 text-slate-600" dir="ltr">User: {grant.ownerUserId} · Workspace: {grant.workspaceId ?? "account"}</p>
           <p className="text-xs font-bold text-slate-500">انقضا: {new Date(grant.currentPeriodEnd).toLocaleString("fa-IR")}</p>
-          {grant.status !== "canceled" && <button type="button" disabled={busy || !data?.enabled}
-            className={btn + " mt-3 !text-rose-700"}
-            onClick={() => {
-              const reasonInput = window.prompt("دلیل لغو دسترسی آزمایشی را وارد کن (حداقل ۱۲ حرف):");
-              if (reasonInput?.trim() && reasonInput.trim().length >= 12)
-                void submit({ action: "revoke", subscriptionId: grant.id, reason: reasonInput.trim() });
-            }}>لغو زودتر از موعد</button>}
+          {grant.status !== "canceled" && <div className="mt-3 flex flex-col gap-2">
+            <label className="text-xs font-bold text-slate-600">دلیل لغو (حداقل ۱۲ حرف)
+              <textarea rows={2} maxLength={500} className={field} value={revokeReasons[grant.id] ?? ""}
+                onChange={e => setRevokeReasons(old => ({ ...old, [grant.id]: e.target.value }))} />
+            </label>
+            <button type="button" disabled={busy || !data?.enabled ||
+              (revokeReasons[grant.id]?.trim().length ?? 0) < 12}
+              className={btn + " !text-rose-700"}
+              onClick={() => void submit({ action: "revoke", subscriptionId: grant.id,
+                reason: revokeReasons[grant.id]?.trim() ?? "" })}>لغو زودتر از موعد</button>
+          </div>}
         </article>)}
         {data?.enabled && data.grants.length === 0 && <p className="text-xs text-slate-500">هنوز دسترسی آزمایشی صادر نشده است.</p>}
       </div>
