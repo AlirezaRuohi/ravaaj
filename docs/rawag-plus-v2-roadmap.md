@@ -12,13 +12,23 @@ Reference: `Rawag_Plus_Plans_Catalog_FA(1).docx` (11 October 2026, proposed cata
 7. All UI work follows `AGENTS.md` and the official ui-ux-pro-max-skill; use established Rawag components and Persian RTL.
 8. Each phase gets a separate reviewable PR and preview; production DB migration, `RAWAG_PLUS_SALES_ENABLED` changes and production deployment have independent release gates.
 
-## Phase 0 — inventory, specification and design guardrails
+## Required admin pricing center (Phase 1 + Phase 5 acceptance dependency)
+- The Rawag admin panel must provide a single clearly discoverable **Rawag Plus > Pricing & Packages** area, with separate tabs for **Plans** and **18 Add-on Services**; the super administrator must be able to set and change prices without a code change or redeploy.
+- Plans: independently manage `discover`, `growth`, and `peak` prices for 1, 3, 6 and 12 months (or an explicitly supported monthly/annual billing policy). Show the effective price, prior version, price per period and visible status; support publishing/unpublishing a new offer without deleting historical prices.
+- Add-ons: independently set the approved cost per code, quantity/credit or capacity, duration, and validity for all 18 catalog services; enable or disable sale of an item. The existing `/admin/plus-v2/addons` price editor is a starting point, **not** proof that every service is purchasable or fulfillable.
+- For both catalogs: persist authoritative currency **IRT/toman**, approved numeric prices and effective dates; support draft vs published status, change reason, versioning and admin audit showing who changed which price and when. Display clear loading, validation, confirmation, and success/error states in the mobile-responsive RTL admin UI.
+- Limit writes to a **dedicated pricing-management permission** (super admin by default; only explicitly delegated staff if authorized). Protect server mutations with auth, RBAC, same-origin/CSRF, rate limiting, strict payload bounds, and atomic DB updates. A regular maker or customer must never edit prices.
+- Never trust an amount supplied from the browser. Checkout must re-evaluate an approved price server-side, bind it to an expiring quote and price version, and verify the paid amount at the provider callback. On a concurrent price change, re-quote before any charge; never silently change or back-charge an existing verified subscription/order.
+- Preserve transaction-level **price snapshots** for paid orders, renewals, refunds and reports. New price versions apply only to new confirmed orders or explicitly disclosed renewal terms; existing purchased entitlement remains valid.
+- Price configuration alone does **not** activate checkout, gateway, product fulfillment or production feature flags. Never invent a default price if admin has not approved one. Include independent admin and customer QA for plan prices, add-on prices, disabled items, underpayment, duplicate payment, refund and price edits mid-checkout.
+
+
 Deliverables: V2 catalog typed separately from legacy `pro`, product/UX mapping, durable RTL design instructions, non-purchasable preview and contract tests.
 Acceptance: legacy production behavior untouched; `discover` and `growth` independent, `peak` union, quotas in code equal catalog, no payments exposed.
 
 ## Phase 1 — multi-plan billing, entitlement and migrations
 Extend Plan, Subscription and entitlement evaluation for three keys and existing `pro`, account vs workspace scopes, monthly and annual periods, idempotent payment fulfillment and downgrade. Support continuous-membership counters and monthly quota-period keys. Add audit trails and payment integration tests. Do not enable sales.
-Acceptance: no overlapping effective subscriptions; clear combination policy for independently purchased discover and growth; precise upgrade/downgrade/refund rules and tests with old records.
+Acceptance: no overlapping effective subscriptions; clear combination policy for independently purchased discover and growth; precise upgrade/downgrade/refund rules and tests with old records. **Additionally, all three V2 plan prices and supported durations must be editable and auditable by an authorized administrator inside the admin panel, and enforced by server-side quotes without requiring a deployment.**
 
 ## Phase 2 — workspace, media, analytics and growth tools
 Enforce 1/3/5 member limits (including owner), 30/60/90 MiB per content, 500/1024/2048 MiB per workspace, media variants, and account-aware feature gates. Extend existing product-feedback/reactions to four configurable choices plus free text for approved product/need/campaign. Validate authorized access, reporting/CSV, badge design assets and performance summaries.
@@ -34,10 +44,10 @@ Acceptance: each quota is atomically reserved/consumed, admin processing and del
 
 ## Phase 5 — add-on store and complete customer journeys
 Independent add-on entitlements/quotas: ads-free, early messaging, partner offers, selection help, personal notifications, priority support, boosts, feedback, advanced conversations, analytics, badges, LinkedIn, articles, follower campaigns, SMS credits, extra seats, media, meetings. Prevent double payment for unused included quotas; specify add-on expiry and scope.
-Acceptance: every paid action has checkout, confirmation, fulfillment, usage and refund/cancellation visibility.
+Acceptance: every paid action has checkout, confirmation, fulfillment, usage and refund/cancellation visibility. **The administrator must also be able to configure, approve, disable and version prices of every one of the 18 add-on services from the same admin pricing center; verify customer prices follow the published catalog without manual code edits.**
 
 ## Phase 6 — release gates and gradual activation
-Backup/restore rehearsal, incremental migrations, accurate annual/monthly billing copy, full RBAC and abuse-rate tests, end-to-end purchase/expiry/refund tests, RTL responsive/a11y/reduced-motion, SEO constraints, notification delivery, load checks, admin capacity management, smoke and rollback rehearsals. Enable sales for one validated cohort only after explicit release approval.
+Backup/restore rehearsal, incremental migrations, accurate annual/monthly billing copy, full RBAC and abuse-rate tests, end-to-end purchase/expiry/refund tests, RTL responsive/a11y/reduced-motion, SEO constraints, notification delivery, load checks, admin capacity management, smoke and rollback rehearsals. **Phase 6 release evidence must explicitly include successful admin pricing edits for plans and all 18 add-ons, RBAC denial, historical-price preservation and price-change-during-checkout behavior.** Enable sales for one validated cohort only after explicit release approval.
 
 ## Current status (first delivery)
 Phase 0: implemented on a dedicated PR branch pending CI and preview review. Phases 1–6: not claimed complete. Existing legacy `pro` implementation is distinct from this V2 roadmap.
