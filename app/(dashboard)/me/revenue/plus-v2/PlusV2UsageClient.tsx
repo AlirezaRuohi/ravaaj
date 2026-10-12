@@ -201,6 +201,7 @@ export default function PlusV2UsageClient({ workspaceId }: { workspaceId?: strin
           {data.quotaWarning ? <p role="status" className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm font-bold leading-7 text-amber-900">{data.quotaWarning}</p> : null}
           <div className="mt-7 flex flex-wrap gap-3 text-sm font-bold">
             <Link href="/me/workspaces" className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl bg-violet-700 px-5 py-2 text-white transition hover:bg-violet-800"><UsersRound size={17} /> مدیریت اعضا</Link>
+            <Link href="/me/revenue/plus-v2/discover" className="inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-violet-200 bg-white px-5 py-2 text-violet-700 transition hover:bg-violet-50">امکانات کشف و ارتباط</Link>
             <Link href="/rawag-plus-preview" className="inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-violet-200 px-5 py-2 text-violet-700 transition hover:bg-violet-50">مقایسه پلن‌ها</Link>
           </div>
           <FeedbackManager workspaceId={data.scope.workspaceId} enabled={data.v2FeaturesEnabled} />

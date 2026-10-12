@@ -22,7 +22,7 @@ export async function GET() {
   if (!session) return json({ ok: false, code: "FORBIDDEN" }, 403);
   if (!discoverV2Enabled()) return json({ ok: true, enabled: false, offers: [], selections: [] });
   try {
-    const [offers, selections] = await Promise.all([
+    const [offers, selections, priorityTickets] = await Promise.all([
       prisma.plusV2PartnerOffer.findMany({ where: { status: { in: ["pending", "approved", "paused"] } },
         orderBy: [{ createdAt: "desc" }], take: 100,
         select: { id: true, productId: true, workspaceId: true, title: true, terms: true,
@@ -32,8 +32,11 @@ export async function GET() {
         orderBy: { createdAt: "asc" }, take: 100,
         select: { id: true, userId: true, brief: true, category: true, budgetMax: true,
           status: true, windowStart: true, windowEnd: true, createdAt: true } }),
+      prisma.supportTicket.findMany({ where: { priorityTier: "plus", status: { in: ["open", "answered"] } },
+        orderBy: { createdAt: "asc" }, take: 100,
+        select: { id: true, userId: true, subject: true, status: true, createdAt: true } }),
     ]);
-    return json({ ok: true, enabled: true, offers, selections });
+    return json({ ok: true, enabled: true, offers, selections, priorityTickets });
   } catch (error) {
     if (isDatabaseSchemaDriftError(error)) return json({ ok: false, code: "MIGRATION_PENDING" }, 503);
     throw error;

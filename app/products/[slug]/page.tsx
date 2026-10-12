@@ -9,6 +9,7 @@ import { serializeJsonLd } from "@/lib/seo/json-ld";
 import ProductViewTracker from "@/components/analytics/ProductViewTracker";
 import ProductGrowthToolsPublic from "@/components/products/ProductGrowthToolsPublic";
 import PlusV2FeedbackPanel from "@/components/revenue/PlusV2FeedbackPanel";
+import PlusV2EarlyChatPanel from "@/components/revenue/PlusV2EarlyChatPanel";
 import { getPublicProductGrowthTools } from "@/lib/revenue/growth-tools";
 
 export const dynamic = "force-dynamic";
@@ -164,6 +165,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
         feedbackForm={growthTools.feedbackForm}
       />
       <PlusV2FeedbackPanel targetType="product" targetId={product.slug} />
+      <PlusV2EarlyChatPanel slug={product.slug} />
     </>
   );
 }

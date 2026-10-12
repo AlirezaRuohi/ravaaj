@@ -68,7 +68,7 @@ async function productBySlug(slug: string) {
     select: { id: true, slug: true, title: true, status: true, stage: true, publishedAt: true,
       metadata: true, ownerWorkspaceId: true, creatorId: true },
   });
-  if (!product || !product.ownerWorkspaceId || ![ReviewStatus.approved, ReviewStatus.published].includes(product.status)) {
+  if (!product || !product.ownerWorkspaceId || !(product.status === ReviewStatus.approved || product.status === ReviewStatus.published)) {
     throw new DiscoverV2Error("PRODUCT_UNAVAILABLE", "محصول تأییدشده پیدا نشد.", 404);
   }
   return product;
@@ -126,7 +126,7 @@ export async function sendDiscoverChat(input: { userId: string; slug: string; bo
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`rawag-discover-thread:${product.id}:${input.userId}`}))`;
     const fresh = await tx.product.findUnique({ where: { id: product.id }, select: { metadata: true, status: true, ownerWorkspaceId: true } });
     if (!fresh || fresh.ownerWorkspaceId !== product.ownerWorkspaceId ||
-        ![ReviewStatus.approved, ReviewStatus.published].includes(fresh.status))
+        !(fresh.status === ReviewStatus.approved || fresh.status === ReviewStatus.published))
       throw new DiscoverV2Error("PRODUCT_CHANGED", "وضعیت محصول تغییر کرده است؛ دوباره تلاش کن.", 409);
     const latest = await tx.plusV2ChatSetting.findUnique({ where: { productId: product.id } });
     const future = isUpcomingProduct(fresh);
@@ -160,6 +160,11 @@ export async function replyDiscoverChat(input: { userId: string; threadId: strin
   const thread = await prisma.plusV2ChatThread.findUnique({ where: { id: input.threadId } });
   if (!thread) throw new DiscoverV2Error("NOT_FOUND", "گفت‌وگو پیدا نشد.", 404);
   await assertMaker(input.userId, thread.workspaceId);
+  const currentProduct = await prisma.product.findUnique({ where: { id: thread.productId },
+    select: { ownerWorkspaceId: true, status: true } });
+  if (!currentProduct || currentProduct.ownerWorkspaceId !== thread.workspaceId ||
+      currentProduct.status === ReviewStatus.removed || currentProduct.status === ReviewStatus.rejected)
+    throw new DiscoverV2Error("THREAD_OWNER_CHANGED", "دسترسی سازنده به این گفت‌وگو دیگر معتبر نیست.", 403);
   return prisma.$transaction(async (tx) => {
     const latest = await tx.plusV2ChatThread.findUnique({ where: { id: input.threadId } });
     if (!latest || latest.status !== "open") throw new DiscoverV2Error("THREAD_CLOSED", "گفت‌وگو بسته شده است.", 409);
