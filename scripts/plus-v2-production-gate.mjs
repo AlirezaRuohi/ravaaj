@@ -35,6 +35,7 @@ export function assessPlusV2ReleaseEnvironment(env, { force = false } = {}) {
     "RAWAG_PLUS_V2_GROWTH_ENABLED", "RAWAG_PLUS_V2_ADDONS_ENABLED",
     "RAWAG_PLUS_V2_ADDON_FULFILLMENT_ENABLED", "RAWAG_PLUS_V2_FULFILLMENT_ENABLED",
     "RAWAG_PLUS_V2_FEATURES_ENABLED", "RAWAG_PLUS_V2_QUOTAS_ENABLED",
+    "RAWAG_PLUS_V2_PILOT_GRANTS_ENABLED",
   ];
   if (v2Switches.some(key => String(env[key] || "").toLowerCase() === "true")) {
     if (!/^[a-z0-9_-]{3,64}$/i.test(String(env.RAWAG_PLUS_V2_APPROVED_COHORT || "")))
