@@ -22,3 +22,7 @@ Scope: dependent follow-up to Phase 6 branch. No production writes, no gateway, 
 - This branch never runs Production migrations, flips feature flags or activates real money collection.
 
 Related acceptance gates: Phase 1 plan price management, Phase 5 add-on price management, Phase 6 dedicated RBAC and release confirmation.
+
+## Phase 6 addition
+
+- Added required exact-commit release evidence `RAWAG_PLUS_V2_ADMIN_PRICING_E2E_SHA`. Production activation is blocked until separately verified pricing management E2E proves 3 plans × 4 durations and all 18 add-ons, delegated/denied pricing RBAC, stale-version conflicts, historical purchase preservation, approved values and verified provider re-quoting. A SHA variable by itself is not evidence; signed staging test artifacts are needed.
