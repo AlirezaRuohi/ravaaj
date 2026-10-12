@@ -177,7 +177,7 @@ export default function PlusStoreClient() {
                 alt="نماد رواج پلاس"
                 fill
                 priority
-                sizes="(max-width: 720px) 85vw, (max-width: 1100px) 42vw, 520px"
+                sizes="(max-width: 350px) 160px, (max-width: 550px) 46vw, (max-width: 720px) 250px, (max-width: 1080px) 360px, 480px"
                 style={{ objectFit: "contain" }}
               />
             </div>
