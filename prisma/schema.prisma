@@ -2657,3 +2657,75 @@ model ServiceStatusSnapshot {
   @@index([checkedAt])
   @@map("service_status_snapshots")
 }
+
+
+model PlusV2GrowthRequest {
+  id                  String   @id @default(cuid())
+  workspaceId         String
+  subscriptionId      String
+  requestedByUserId   String
+  idempotencyKey      String
+  kind                String
+  status              String   @default("pending")
+  brief               String
+  productId           String?
+  quotaStart          DateTime
+  quotaEnd            DateTime
+  reservedUnits       Int      @default(1)
+  requestedRecipients Int      @default(0)
+  deliveredRecipients Int      @default(0)
+  deliveryCursor      String?
+  consentConfirmed    Boolean  @default(false)
+  scheduledStart      DateTime?
+  scheduledEnd        DateTime?
+  proofUrl            String?
+  adminNote           String?
+  reviewedByAdminId   String?
+  reviewedAt          DateTime?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  @@unique([workspaceId, idempotencyKey])
+  @@index([workspaceId, kind, quotaStart, status])
+  @@index([status, kind, createdAt])
+  @@index([productId, status, scheduledStart, scheduledEnd])
+  @@map("plus_v2_growth_requests")
+}
+
+model PlusV2GrowthConsent {
+  workspaceId String
+  userId      String
+  optedIn     Boolean  @default(false)
+  consentAt   DateTime?
+  revokedAt   DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@id([workspaceId, userId])
+  @@index([workspaceId, optedIn, userId])
+  @@map("plus_v2_growth_consents")
+}
+
+model PlusV2GrowthDelivery {
+  id         String   @id @default(cuid())
+  requestId  String
+  userId     String
+  createdAt  DateTime @default(now())
+
+  @@unique([requestId, userId])
+  @@index([userId, createdAt])
+  @@map("plus_v2_growth_deliveries")
+}
+
+model PlusV2GrowthAudit {
+  id          String   @id @default(cuid())
+  requestId   String
+  actorUserId String?
+  actorAdminId String?
+  eventType   String
+  details     Json?
+  createdAt   DateTime @default(now())
+
+  @@index([requestId, createdAt])
+  @@map("plus_v2_growth_audits")
+}
