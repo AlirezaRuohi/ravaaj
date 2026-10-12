@@ -23,7 +23,7 @@ export function pilotDatabaseIdentity(raw: string | undefined) {
     return `${u.hostname.toLowerCase()}/${decodeURIComponent(u.pathname.slice(1))}`;
   } catch { return null; }
 }
-export function pilotEnvironmentAllowed(env: NodeJS.ProcessEnv = process.env) {
+export function pilotEnvironmentAllowed(env: Record<string, string | undefined> = process.env) {
   const staging = env.RAWAG_PLUS_V2_PILOT_STAGING_DB_IDENTITY;
   const production = env.RAWAG_PLUS_V2_PRODUCTION_DB_IDENTITY;
   const connected = pilotDatabaseIdentity(env.DATABASE_URL);
