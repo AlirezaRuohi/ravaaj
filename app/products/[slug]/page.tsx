@@ -92,7 +92,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
   const userId = await getSessionUserId();
   const product = await dbGetProductBySlug(slug, userId ?? undefined);
   const ownerWorkspaceId = process.env.RAWAG_PLUS_V2_GROWTH_ENABLED === "true" && userId
-    ? (await prisma.product.findUnique({ where: { slug }, select: { ownerWorkspaceId: true } }))?.ownerWorkspaceId ?? null
+    ? (await prisma.product.findFirst({ where: { slug, status: "published" }, select: { ownerWorkspaceId: true } }))?.ownerWorkspaceId ?? null
     : null;
 
   if (!product) {
@@ -170,7 +170,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
       />
       <PlusV2FeedbackPanel targetType="product" targetId={product.slug} />
       <PlusV2EarlyChatPanel slug={product.slug} />
-      {process.env.RAWAG_PLUS_V2_GROWTH_ENABLED === "true" && product.status === "published" && userId && ownerWorkspaceId ?
+      {process.env.RAWAG_PLUS_V2_GROWTH_ENABLED === "true" && userId && ownerWorkspaceId ?
         <PlusV2GrowthConsentPanel workspaceId={ownerWorkspaceId} /> : null}
     </>
   );
