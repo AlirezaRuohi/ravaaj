@@ -252,10 +252,10 @@
 .searchBox[hidden] { display: none !important; }
 
 
-/* Rawag public-landing hero alignment: open white layout rather than a boxed pricing graphic. */
+/* Public-landing style, with one predictable responsive override layer. */
 .hero {
   grid-template-columns: minmax(0, 1.03fr) minmax(0, .97fr);
-  min-height: 445px;
+  min-height: 420px;
   padding: 28px clamp(12px, 3vw, 40px);
   border: 0;
   border-radius: 0;
@@ -265,41 +265,161 @@
   gap: clamp(18px, 3vw, 36px);
 }
 .hero::after { display: none; }
-.heroCopy { max-width: 690px; }
+.heroCopy { max-width: 690px; min-width: 0; }
 .hero h1 {
   color: #0f172a;
   font-size: clamp(33px, 3.45vw, 49px);
   line-height: 1.48;
   letter-spacing: -.02em;
+  overflow-wrap: anywhere;
 }
 .hero h1 span { color: #6d28d9; }
-.heroCopy > p { color: #475569; line-height: 2.08; font-weight: 600; }
+.heroCopy > p { color: #475569; line-height: 2.08; font-weight: 600; overflow-wrap: break-word; }
 .eyebrow {
+  max-width: 100%;
   background: #fff8e9;
   border: 1px solid #f4e2a9;
   color: #995e0b;
 }
-.heroVisual { min-height: 430px; width: 100%; }
+.heroVisual { min-height: 390px; width: 100%; min-width: 0; }
 .heroGlow {
   inset: 11% 8%;
   background: radial-gradient(circle, #e6d5ff4d 0%, #e6d5ff12 58%, transparent 74%);
   filter: none;
 }
-.heroImage { width: min(100%, 515px); filter: drop-shadow(0 16px 20px #602da41c); }
+.heroImage {
+  width: min(100%, 480px);
+  max-width: 100%;
+  filter: drop-shadow(0 16px 20px #602da41c);
+}
 .planSection { border-top: 0; margin-top: 8px; }
-@media (max-width: 900px) {
-  .hero { gap: 17px; min-height: 0; }
-  .heroVisual { min-height: 350px; }
-  .heroImage { width: min(100%, 380px); }
+.planGrid, .addonGrid, .planCard, .addonCard, .shopToolbar, .categoryBar, .searchGroup,
+.addonTop, .addonBottom, .dialogHero { min-width: 0; }
+.planHead h3, .addonCopy, .dialogHero h3 { overflow-wrap: anywhere; }
+.categoryBar { overscroll-behavior-inline: contain; }
+.detailsDialog { max-width: calc(100vw - 24px); max-height: min(85dvh, 650px); overscroll-behavior: contain; }
+
+@media (max-width: 1080px) {
+  .hero { gap: 14px; min-height: 0; }
+  .heroVisual { min-height: 320px; }
+  .heroImage { width: min(100%, 360px); }
+  .planGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .plan_peak { grid-column: 1 / -1; }
+  .plan_peak .features { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; }
 }
+
 @media (max-width: 720px) {
-  .hero { flex-direction: column; padding: 8px 10px 18px; gap: 2px; }
-  .heroVisual { min-height: min(82vw, 360px); }
-  .heroImage { width: min(85vw, 350px); }
-  .hero h1 { font-size: clamp(27px, 6.6vw, 34px); line-height: 1.55; }
-  .heroCopy > p { font-size: 13px; line-height: 2; }
-  .planSection { margin-top: 0; padding-top: 32px; }
+  .page { padding-block: 100px 60px; }
+  .mainContainer { width: min(100% - 28px, 600px); }
+  .hero {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    min-height: 0;
+    padding: 12px 2px 10px;
+    gap: 12px;
+    animation: none;
+  }
+  .heroCopy { max-width: none; }
+  .eyebrow { font-size: 11px; padding: 7px 10px; line-height: 1.6; }
+  .hero h1 {
+    margin: 12px 0 8px;
+    font-size: clamp(27px, 6.3vw, 36px);
+    line-height: 1.48;
+  }
+  .heroCopy > p { max-width: none; font-size: 13px; line-height: 2; }
+  .heroActions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 16px;
+  }
+  .heroPrimary, .heroSecondary {
+    width: 100%;
+    min-width: 0;
+    min-height: 46px;
+    gap: 6px;
+    padding: 8px 9px;
+    font-size: 12px;
+    white-space: normal;
+    line-height: 1.6;
+    text-align: center;
+  }
+  .heroActions svg { flex: 0 0 auto; }
+  .previewNote { display: flex; align-items: flex-start; margin-top: 13px; font-size: 11px; }
+  .heroVisual { min-height: clamp(150px, 44vw, 250px); max-height: 250px; }
+  .heroGlow { inset: 5% 15%; }
+  .heroImage { width: clamp(160px, 46vw, 250px); }
+  .planSection { margin-top: 0; padding-top: 30px; scroll-margin-top: 95px; }
+  .sectionTitle h2 { font-size: clamp(23px, 5.6vw, 29px); }
+  .sectionTitle > p { font-size: 12px; line-height: 1.9; }
+  .periodSwitch {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    width: 100%;
+    max-width: 100%;
+    margin: 20px 0 27px;
+    overflow: visible;
+    gap: 3px;
+    padding: 4px;
+    border-radius: 13px;
+  }
+  .period, .periodActive {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    padding: 7px 2px;
+    font-size: clamp(10px, 2.75vw, 12px);
+    border-radius: 10px;
+  }
+  .planGrid { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .plan_peak { grid-column: auto; }
+  .plan_peak .features { grid-template-columns: minmax(0, 1fr); }
+  .planCard { padding: 24px clamp(15px, 4vw, 22px) 20px; }
+  .planArtwork { width: clamp(74px, 20vw, 98px); height: clamp(74px, 20vw, 98px); }
+  .planHead h3 { font-size: clamp(24px, 6vw, 29px); }
+  .scopeTip { justify-content: flex-start; font-size: 12px; }
+  .addonsSection { padding-top: 36px; margin-top: 51px; scroll-margin-top: 95px; }
+  .shopToolbar { flex-direction: column; align-items: stretch; gap: 10px; }
+  .categoryBar { width: 100%; flex: 0 0 auto; }
+  .category, .categoryActive { min-height: 44px; padding-inline: 12px; }
+  .searchGroup { width: 100%; flex-direction: row-reverse; justify-content: flex-start; }
+  .searchBox { flex: 1 1 auto; width: auto; max-width: none; }
+  .searchToggle { width: 47px; height: 47px; }
+  .addonGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bottomNote { padding: 14px; }
 }
+
+@media (max-width: 550px) {
+  .addonGrid { grid-template-columns: minmax(0, 1fr); }
+  .addonCard { border-radius: 17px; }
+  .addonHitArea { padding: 12px 14px; }
+  .addonTop { min-height: 68px; }
+  .addonArtwork { width: 68px; height: 68px; }
+  .addonBottom { margin-top: 5px; flex-wrap: wrap; }
+  .dialogContent { padding: 15px; }
+  .dialogHero { grid-template-columns: 90px minmax(0, 1fr); gap: 10px; padding: 10px; }
+  .dialogArtwork { width: 90px; }
+  .dialogHero h3 { font-size: 18px; }
+  .dialogHero p { font-size: 12px; }
+  .dialogFoot span { align-items: flex-start; line-height: 1.8; }
+}
+
+@media (max-width: 350px) {
+  .mainContainer { width: calc(100% - 24px); }
+  .hero h1 { font-size: 26px; }
+  .heroPrimary, .heroSecondary { font-size: 11.5px; }
+  .planCard { padding-inline: 14px; }
+  .planArtwork { width: 68px; height: 68px; }
+  .planHead { gap: 5px; }
+  .planHead h3 { font-size: 24px; }
+  .popularMarker { inset-inline-end: 10px; }
+  .detailsDialog { width: calc(100vw - 16px); }
+  .dialogContent { padding: 12px; }
+  .dialogHero { grid-template-columns: 76px minmax(0, 1fr); }
+  .dialogArtwork { width: 76px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .hero { animation: none; }
 }
