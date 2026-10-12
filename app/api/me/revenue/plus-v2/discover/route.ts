@@ -4,6 +4,7 @@ import { getSessionUserId } from "@/lib/auth/session";
 import { isSameOriginMutation } from "@/lib/http/same-origin";
 import { consumeRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
 import { isDatabaseSchemaDriftError } from "@/lib/db/schema-compat";
+import { hasActiveAddonAccess } from "@/lib/revenue/plus-v2-addon-orders";
 import {
   DiscoverV2Error, accountDiscoverState, listSelectionRequests, createSelectionRequest,
   setDiscoverPreference, discoverMatches, availablePartnerOffers, redeemPartnerOffer,
@@ -27,7 +28,8 @@ export async function GET(request: Request) {
     const action = query.get("action") ?? "overview";
     if (action === "ad-policy") {
       const state = userId ? await accountDiscoverState(userId) : null;
-      return json({ ok: true, adFree: state?.account.adFree ?? false });
+      const addonAdFree = userId && state?.account.adFree !== true ? await hasActiveAddonAccess(userId, "ad-free") : false;
+      return json({ ok: true, adFree: Boolean(state?.account.adFree || addonAdFree) });
     }
     if (!userId) return json({ ok: false, code: "LOGIN_REQUIRED" }, 401);
     if (!discoverV2Enabled()) return json({ ok: true, featureEnabled: false,
