@@ -56,7 +56,7 @@ export async function PATCH(request: Request) {
           approvedByAdminId: active ? admin.adminId : null, priceVersion: nextVersion },
       });
       await appendAdminAudit(tx, { actorAdminId: admin.adminId, actorEmail: admin.email,
-        ipAddress: null, userAgent: request.headers.get("user-agent") || undefined }, {
+        ipAddress: undefined, userAgent: request.headers.get("user-agent") || undefined }, {
         actionType: "plus_v2_addon_price", targetEntity: "plus_v2_addon_prices",
         targetId: `${code}:${termMonths}:${units}`,
         before: previous ? { priceVersion: previous.priceVersion, amount: previous.amount, active: previous.active } : null,
