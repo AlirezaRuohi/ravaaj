@@ -16,6 +16,7 @@ Date: 2026-10-12. Based on Phase 5 source SHA `24d2d5ca172af9f05ca58d47e6acc351d
 4. **E2E privacy and service delivery:** No live consent-based notification campaign, owner transfer, 7-day boost slot collision, reserved consultation with cancellations, refund and support queue has been browser-tested.
 5. **Human operations:** No confirmed staffing/capacity evidence for recommendations, LinkedIn content, articles, consultation, boost slots, SMS/provider costs or support load.
 6. **Responsive/a11y/SEO/load:** Manual mobile widths 320/375/390/768, desktop, RTL, focus/keyboard, reduced motion, WCAG checks, JSON-LD Product, LCP/CLS and load tests have not yet been independently signed off.
+7. **Admin plan and add-on price management:** Add-on price management has an initial draft UI/API, but the admin interface for editing Discover/Growth/Peak plan prices across supported durations is not yet implemented and the unified, fully tested pricing workflow is not accepted. Both catalogs need dedicated permissions, effective-date/version controls, audit, safe server-side re-quoting and historical price snapshots. This is mandatory before completing Phases 1, 5 and 6.
 
 **Consequence:** Phase 6 source gate is implemented; Phase 6 operational acceptance and Production activation are BLOCKED. The operator cannot honestly mark full release complete from a Preview deployment.
 
@@ -51,6 +52,7 @@ To inspect the gate without affecting a database: `node scripts/plus-v2-producti
 4. Use real PostgreSQL to run two simultaneous: subscription callbacks, boost slot bookings, offer redemption at capacity 1, selection requests for one billing bucket, article continuity, follower delivery/opt-out, member additions, media writes and multiple add-on uses. Assert one success and one deterministic retry/conflict, no double ledger charge.
 5. Gateway sandbox E2E: server-quoted price, real provider receipt verification, duplicate webhook, failure, expiry, refund, chargeback and visibility in user and admin histories. Verify order creation AND customer success/failure pages. No mocked payment may unlock entitlements.
 6. Signed-in browser tests for Guest, Free, Discover, Growth, Peak-owner, invited Peak-member, canceled, expired, refunded and legacy Pro; test account vs workspace scopes and prohibited resource transfer.
+   Independently verify admin pricing edits for the three plan tiers and all 18 add-ons: delegated and denied RBAC, audit/version updates, disabled offers, backend price validation, price change mid-checkout and price-snapshot preservation for previously paid orders.
 7. Measure mobile/desktop performance, campaign consent, real email/SMS only if provider ready and authorized, admin queue processing, accessibility/RTL, SEO and telemetry. Ensure all public paid placements are labeled Sponsored and ad-free suppression covers every promised paid surface.
 8. Complete a timed support and rollback drill; verify existing content, messages and credits are not deleted on downgrade or restore. Include metrics, alert thresholds, owner and escalation path.
 
