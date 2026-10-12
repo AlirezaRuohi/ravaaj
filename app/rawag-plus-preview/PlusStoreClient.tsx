@@ -4,7 +4,7 @@ import Image from "next/image";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft, Check, CircleHelp, Clock3, Crown, Info,
-  LayoutGrid, LockKeyhole, Search, ShieldCheck, Sparkles, X
+  LayoutGrid, LockKeyhole, Search, ShieldCheck, Compass, BadgeCheck, X
 } from "lucide-react";
 import { PLUS_V2_PLANS, type PaidPlusV2PlanKey } from "@/lib/revenue/plus-v2-contract";
 import {
@@ -160,7 +160,7 @@ export default function PlusStoreClient() {
       <div className={styles.mainContainer}>
         <section className={styles.hero} aria-labelledby="rawag-plus-title">
           <div className={styles.heroCopy}>
-            <span className={styles.eyebrow}><Sparkles size={17} aria-hidden="true" /> امکانات بیشتر، با انتخاب خودت</span>
+            <span className={styles.eyebrow}><Compass size={17} aria-hidden="true" /> امکانات بیشتر، با انتخاب خودت</span>
             <h1 id="rawag-plus-title">رواج پلاس؛ یک قدم جلوتر <span>برای کشف و رشد</span></h1>
             <p>چه دنبال یک محصول خوب باشی، چه بخواهی محصول خودت را بهتر معرفی کنی، پلن و خدمات مناسب کارت را انتخاب کن.</p>
             <div className={styles.heroActions}>
@@ -177,11 +177,10 @@ export default function PlusStoreClient() {
                 alt="نماد رواج پلاس"
                 fill
                 priority
-                sizes="(max-width: 740px) 220px, 370px"
+                sizes="(max-width: 720px) 85vw, (max-width: 1100px) 42vw, 520px"
                 style={{ objectFit: "contain" }}
               />
             </div>
-            <div className={styles.heroBadge}><Crown size={15} aria-hidden="true" /> رواج پلاس</div>
           </div>
         </section>
 
@@ -207,7 +206,7 @@ export default function PlusStoreClient() {
               const plan = PLUS_V2_PLANS[tier.key];
               return (
                 <article key={tier.key} className={`${styles.planCard} ${styles[`plan_${tier.key}`]}`}>
-                  {tier.popular && <div className={styles.popularMarker}><Sparkles size={15} aria-hidden="true" /> مناسب سازندگان</div>}
+                  {tier.popular && <div className={styles.popularMarker}><BadgeCheck size={15} aria-hidden="true" /> مناسب سازندگان</div>}
                   <div className={styles.planHead}>
                     <div>
                       <span className={styles.planFor}>{tier.label}</span>

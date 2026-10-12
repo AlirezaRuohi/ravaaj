@@ -65,7 +65,6 @@
 .heroVisual { position: relative; z-index: 1; min-height: 290px; display: grid; place-items: center; }
 .heroGlow { position: absolute; inset: 15% 10% 4%; border-radius: 50%; background: radial-gradient(ellipse, #e8deff9e, #e8deff12 60%, transparent 71%); filter: blur(17px); pointer-events: none; }
 .heroImage { position: relative; width: min(100%, 315px); aspect-ratio: 1; filter: drop-shadow(0 15px 15px #4a237621); animation: plusFloat 6s ease-in-out infinite; }
-.heroBadge { position: absolute; bottom: 13px; inset-inline-start: 6%; color: #5820c1; border-radius: 999px; border: 1px solid #e8dcfa; background: #fff; box-shadow: 0 10px 22px #48208a13; display: inline-flex; align-items: center; gap: 7px; padding: 8px 13px; font-weight: 850; font-size: 12px; }
 
 .planSection { padding-top: 68px; scroll-margin-top: 108px; }
 .sectionTitle { text-align: center; }
@@ -203,7 +202,6 @@
   .hero { display: flex; flex-direction: column-reverse; align-items: stretch; gap: 0; min-height: 0; padding: 20px 23px 25px; border-radius: 23px; }
   .heroVisual { min-height: 192px; }
   .heroImage { width: 195px; }
-  .heroBadge { bottom: 8px; inset-inline-start: calc(50% - 108px); }
   .hero h1 { font-size: clamp(25px, 6.5vw, 32px); }
   .heroCopy > p { font-size: 13px; line-height: 2; }
   .heroActions { margin-top: 19px; }
@@ -256,14 +254,15 @@
 
 /* Rawag public-landing hero alignment: open white layout rather than a boxed pricing graphic. */
 .hero {
-  min-height: 375px;
+  grid-template-columns: minmax(0, 1.03fr) minmax(0, .97fr);
+  min-height: 445px;
   padding: 28px clamp(12px, 3vw, 40px);
   border: 0;
   border-radius: 0;
   background: transparent;
   box-shadow: none;
   overflow: visible;
-  gap: clamp(24px, 4vw, 56px);
+  gap: clamp(18px, 3vw, 36px);
 }
 .hero::after { display: none; }
 .heroCopy { max-width: 690px; }
@@ -280,28 +279,26 @@
   border: 1px solid #f4e2a9;
   color: #995e0b;
 }
-.heroVisual { min-height: 340px; }
+.heroVisual { min-height: 430px; width: 100%; }
 .heroGlow {
   inset: 11% 8%;
   background: radial-gradient(circle, #e6d5ff4d 0%, #e6d5ff12 58%, transparent 74%);
   filter: none;
 }
-.heroImage { width: min(100%, 338px); filter: drop-shadow(0 16px 20px #602da41c); }
-.heroBadge { bottom: 12px; inset-inline-start: 0; }
-.planSection { border-top: 1px solid #f0edf6; margin-top: 24px; }
+.heroImage { width: min(100%, 515px); filter: drop-shadow(0 16px 20px #602da41c); }
+.planSection { border-top: 0; margin-top: 8px; }
 @media (max-width: 900px) {
   .hero { gap: 17px; min-height: 0; }
-  .heroVisual { min-height: 270px; }
-  .heroImage { width: min(100%, 265px); }
+  .heroVisual { min-height: 350px; }
+  .heroImage { width: min(100%, 380px); }
 }
 @media (max-width: 720px) {
   .hero { flex-direction: column; padding: 8px 10px 18px; gap: 2px; }
-  .heroVisual { min-height: 205px; }
-  .heroImage { width: 188px; }
-  .heroBadge { inset-inline-start: calc(50% - 106px); }
+  .heroVisual { min-height: min(82vw, 360px); }
+  .heroImage { width: min(85vw, 350px); }
   .hero h1 { font-size: clamp(27px, 6.6vw, 34px); line-height: 1.55; }
   .heroCopy > p { font-size: 13px; line-height: 2; }
-  .planSection { margin-top: 15px; padding-top: 44px; }
+  .planSection { margin-top: 0; padding-top: 32px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .hero { animation: none; }

@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { BellRing, ChartNoAxesCombined, CircleOff, Crown, Database, FileText, Headset, Megaphone, MessageCircleMore, MessagesSquare, MessageSquareHeart, Rocket, SearchCheck, ShieldCheck, Sparkles, UserRoundPlus, UsersRound, Video } from "lucide-react";
+import { BellRing, ChartNoAxesCombined, CircleOff, Crown, Database, FileText, Headset, Megaphone, MessageCircleMore, MessagesSquare, MessageSquareHeart, Rocket, SearchCheck, ShieldCheck, BadgePercent, UserRoundPlus, UsersRound, Video } from "lucide-react";
 
 export const PLUS_STORE_ASSETS_READY = true;
 
@@ -30,7 +30,7 @@ export const PLUS_ADDON_CATEGORIES: ReadonlyArray<{ id: "all" | AddonCategory; t
 export const PLUS_ADDONS: ReadonlyArray<PlusAddon> = [
   { id: "ad-free", title: "حذف تبلیغات", description: "تجربه خلوت‌تر در رواج", details: "محتوای تبلیغاتی سایت برای حساب دارای دسترسی حذف می‌شود؛ نمایش اطلاعات ضروری و پیام‌های سیستمی همچنان برقرار است.", unit: "ماهانه یا سالانه", category: "discover", image: "addon-01-ad-free.webp", Icon: CircleOff },
   { id: "prelaunch-chat", title: "گفت‌وگوی پیش از لانچ", description: "ارتباط زودهنگام با سازنده", details: "در محصولاتی که سازنده این امکان را فعال کرده، پیش از لانچ رسمی با سازنده گفت‌وگو کن.", unit: "دسترسی ماهانه", category: "discover", image: "addon-02-prelaunch-chat.webp", Icon: MessagesSquare },
-  { id: "partner-offers", title: "پیشنهادهای ویژه همکاران", description: "مزایای اختصاصی خرید", details: "دسترسی به پیشنهادهای تأییدشده همراه با شرایط استفاده، ظرفیت و مهلت هر پیشنهاد.", unit: "دسترسی ماهانه", category: "discover", image: "addon-03-partner-offers.webp", Icon: Sparkles },
+  { id: "partner-offers", title: "پیشنهادهای ویژه همکاران", description: "مزایای اختصاصی خرید", details: "دسترسی به پیشنهادهای تأییدشده همراه با شرایط استفاده، ظرفیت و مهلت هر پیشنهاد.", unit: "دسترسی ماهانه", category: "discover", image: "addon-03-partner-offers.webp", Icon: BadgePercent },
   { id: "product-selection-guide", title: "راهنمای انتخاب محصول", description: "کمک برای انتخاب دقیق‌تر", details: "نیاز خودت را توضیح بده تا تیم رواج راهنمایی کند چه محصولی برایت مناسب‌تر است.", unit: "به ازای هر درخواست", category: "discover", image: "addon-04-product-selection-guide.webp", Icon: SearchCheck },
   { id: "personal-alerts", title: "اعلان‌های شخصی", description: "خبر از گزینه‌های متناسب", details: "برای حوزه علاقه و بودجه خودت اعلان دریافت کن؛ زمان و نحوه ارسال تابع تنظیمات ارتباطی است.", unit: "دسترسی ماهانه", category: "discover", image: "addon-05-personal-alerts.webp", Icon: BellRing },
   { id: "priority-support", title: "پشتیبانی اولویت‌دار", description: "رسیدگی با اولویت بیشتر", details: "در صف بررسی درخواست‌ها اولویت بالاتری داشته باش؛ این خدمت تضمین زمان پاسخ مشخص نیست.", unit: "دسترسی ماهانه", category: "help", image: "addon-06-priority-support.webp", Icon: Headset },
