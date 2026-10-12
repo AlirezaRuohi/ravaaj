@@ -62,6 +62,26 @@ for (const viewport of viewports) {
     await expect(switchGroup.getByRole("button", { name: "۱ ساله" })).toHaveAttribute("aria-pressed", "true");
     await expect(planCards.first()).toContainText("۱ ساله");
 
+    const filterGroup = page.getByRole("group", { name: "دسته‌بندی خدمات جانبی" });
+    await expect(filterGroup).toBeVisible();
+    const toolbarBounds = await filterGroup.locator("xpath=..").boundingBox();
+    const filterBounds = await filterGroup.boundingBox();
+    expect(toolbarBounds).not.toBeNull();
+    expect(filterBounds).not.toBeNull();
+    expect(filterBounds!.width).toBeLessThanOrEqual(toolbarBounds!.width + 1);
+    const centeredDifference = Math.abs(
+      filterBounds!.x + filterBounds!.width / 2 -
+      (toolbarBounds!.x + toolbarBounds!.width / 2)
+    );
+    expect(centeredDifference).toBeLessThanOrEqual(3);
+    if (viewport.width === 1440) {
+      expect(filterBounds!.width).toBeLessThan(toolbarBounds!.width * 0.85);
+    }
+    await filterGroup.getByRole("button", { name: "کشف و ارتباط" }).click();
+    await expect(filterGroup.getByRole("button", { name: "کشف و ارتباط" }))
+      .toHaveAttribute("aria-pressed", "true");
+    await filterGroup.getByRole("button", { name: "همه خدمات" }).click();
+
     await page.getByRole("button", { name: "بازکردن جست‌وجوی خدمات" }).click();
     await expect(page.getByRole("searchbox", { name: "جست‌وجو میان خدمات جانبی" })).toBeVisible();
     await page.getByRole("button", { name: "بستن جست‌وجوی خدمات" }).click();
