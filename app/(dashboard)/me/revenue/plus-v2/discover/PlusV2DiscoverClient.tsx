@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { BellRing, ChevronLeft, CircleOff, Headset, MessagesSquare, SearchCheck, Sparkles, Settings2, RefreshCw, Gift, Send } from "lucide-react";
 
 type Account = { earlyPrivateMessages: boolean; partnerOffers: boolean; productSelectionRequestsPerMonth: number; personalNotifications: boolean; adFree: boolean; prioritySupport: boolean };
@@ -80,7 +81,7 @@ export default function PlusV2DiscoverClient() {
     } catch (error) { setNotice(error instanceof Error ? error.message : "اطلاعات دریافت نشد."); }
     finally { setLoading(false); }
   }, []);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => scheduleEffectTask(() => load()), [load]);
 
   async function submit(action: Record<string, unknown>, success: string, reload = true) {
     if (busy) return;
