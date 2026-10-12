@@ -92,3 +92,13 @@ test("phase3 is wired into public product, admin review, member hub and existing
   assert.ok(file("../../app/api/me/revenue/plus-v2/discover/route.ts").includes("isSameOriginMutation"));
   assert.ok(file("../../app/api/plus-v2/discover/chat/[slug]/route.ts").includes("rateLimitResponse"));
 });
+
+test("conversation authorizations follow current product ownership after a workspace transfer", () => {
+  const source = readFileSync(new URL("./plus-v2-discover.ts", import.meta.url), "utf8");
+  assert.ok(source.includes('setting.workspaceId !== product.ownerWorkspaceId'));
+  assert.ok(source.includes('latest.workspaceId !== fresh.ownerWorkspaceId'));
+  assert.ok(source.includes('ownerAtWrite.ownerWorkspaceId !== latest.workspaceId'));
+  assert.ok(source.includes('currentProduct.ownerWorkspaceId !== thread.workspaceId'));
+  assert.ok(source.includes('validProducts = await prisma.product.findMany'));
+  assert.ok(source.includes('return threads.filter((row) => allowed.has(row.productId))'));
+});

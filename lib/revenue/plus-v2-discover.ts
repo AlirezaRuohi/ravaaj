@@ -93,7 +93,7 @@ export async function updateDiscoverChatSetting(input: { userId: string; slug: s
     where: { productId: product.id },
     create: { productId: product.id, workspaceId: product.ownerWorkspaceId!,
       preLaunchEnabled: input.preLaunchEnabled, postLaunchEnabled: input.postLaunchEnabled, updatedByUserId: input.userId },
-    update: { preLaunchEnabled: input.preLaunchEnabled, postLaunchEnabled: input.postLaunchEnabled, updatedByUserId: input.userId },
+    update: { workspaceId: product.ownerWorkspaceId!, preLaunchEnabled: input.preLaunchEnabled, postLaunchEnabled: input.postLaunchEnabled, updatedByUserId: input.userId },
     select: { preLaunchEnabled: true, postLaunchEnabled: true },
   });
 }
@@ -102,7 +102,7 @@ export async function discoverChatVisibility(input: { slug: string; viewerUserId
   const product = await productBySlug(input.slug);
   const setting = await prisma.plusV2ChatSetting.findUnique({ where: { productId: product.id } });
   const upcoming = isUpcomingProduct(product);
-  if (!setting || !(upcoming ? setting.preLaunchEnabled : setting.postLaunchEnabled))
+  if (!setting || setting.workspaceId !== product.ownerWorkspaceId || !(upcoming ? setting.preLaunchEnabled : setting.postLaunchEnabled))
     return { visible: false, reason: "maker_opt_out" };
   if (!upcoming) return { visible: true, requiresPlan: false, slug: product.slug };
   if (!input.viewerUserId) return { visible: true, requiresPlan: true, slug: product.slug };
@@ -118,7 +118,7 @@ export async function sendDiscoverChat(input: { userId: string; slug: string; bo
   if (isMaker) throw new DiscoverV2Error("THREAD_REQUIRED", "برای پاسخ سازنده شناسه گفت‌وگو را انتخاب کن.", 400);
   const setting = await prisma.plusV2ChatSetting.findUnique({ where: { productId: product.id } });
   const upcoming = isUpcomingProduct(product);
-  if (!(upcoming ? setting?.preLaunchEnabled : setting?.postLaunchEnabled)) {
+  if (!setting || setting.workspaceId !== product.ownerWorkspaceId || !(upcoming ? setting.preLaunchEnabled : setting.postLaunchEnabled)) {
     throw new DiscoverV2Error("MAKER_OPT_OUT", "سازنده گفت‌وگوی خصوصی را برای این مرحله فعال نکرده است.", 403);
   }
   if (upcoming) await assertAccountBenefit(input.userId, "earlyPrivateMessages");
@@ -130,7 +130,7 @@ export async function sendDiscoverChat(input: { userId: string; slug: string; bo
       throw new DiscoverV2Error("PRODUCT_CHANGED", "وضعیت محصول تغییر کرده است؛ دوباره تلاش کن.", 409);
     const latest = await tx.plusV2ChatSetting.findUnique({ where: { productId: product.id } });
     const future = isUpcomingProduct(fresh);
-    if (!(future ? latest?.preLaunchEnabled : latest?.postLaunchEnabled))
+    if (!latest || latest.workspaceId !== fresh.ownerWorkspaceId || !(future ? latest.preLaunchEnabled : latest.postLaunchEnabled))
       throw new DiscoverV2Error("MAKER_OPT_OUT", "گفت‌وگو توسط سازنده بسته شده است.", 403);
     if (future) {
       const now = new Date();
@@ -168,6 +168,11 @@ export async function replyDiscoverChat(input: { userId: string; threadId: strin
   return prisma.$transaction(async (tx) => {
     const latest = await tx.plusV2ChatThread.findUnique({ where: { id: input.threadId } });
     if (!latest || latest.status !== "open") throw new DiscoverV2Error("THREAD_CLOSED", "گفت‌وگو بسته شده است.", 409);
+    const ownerAtWrite = await tx.product.findUnique({ where: { id: latest.productId },
+      select: { ownerWorkspaceId: true, status: true } });
+    if (!ownerAtWrite || ownerAtWrite.ownerWorkspaceId !== latest.workspaceId ||
+      !(ownerAtWrite.status === ReviewStatus.approved || ownerAtWrite.status === ReviewStatus.published))
+      throw new DiscoverV2Error("THREAD_OWNER_CHANGED", "مالکیت محصول تغییر کرده است.", 403);
     const message = await tx.plusV2ChatMessage.create({ data: {
       threadId: thread.id, senderUserId: input.userId, side: "maker", body,
     } });
@@ -179,10 +184,17 @@ export async function listDiscoverThreads(input: { userId: string; workspaceId?:
   disabled();
   if (input.workspaceId) {
     await assertMaker(input.userId, input.workspaceId);
-    return prisma.plusV2ChatThread.findMany({ where: { workspaceId: input.workspaceId },
+    const threads = await prisma.plusV2ChatThread.findMany({ where: { workspaceId: input.workspaceId },
       select: { id: true, productId: true, buyerUserId: true, status: true, updatedAt: true,
         messages: { orderBy: { createdAt: "desc" }, take: 1, select: { body: true, side: true } } },
       orderBy: { updatedAt: "desc" }, take: 100 });
+    const validProducts = await prisma.product.findMany({
+      where: { id: { in: threads.map((row) => row.productId) }, ownerWorkspaceId: input.workspaceId,
+        status: { in: [ReviewStatus.approved, ReviewStatus.published] } },
+      select: { id: true },
+    });
+    const allowed = new Set(validProducts.map((row) => row.id));
+    return threads.filter((row) => allowed.has(row.productId));
   }
   return prisma.plusV2ChatThread.findMany({ where: { buyerUserId: input.userId },
     select: { id: true, productId: true, status: true, updatedAt: true,
@@ -195,7 +207,14 @@ export async function readDiscoverThread(input: { userId: string; threadId: stri
     include: { messages: { orderBy: { createdAt: "asc" }, take: 250,
       select: { id: true, side: true, body: true, createdAt: true } } } });
   if (!thread) throw new DiscoverV2Error("NOT_FOUND", "گفت‌وگو پیدا نشد.", 404);
-  if (thread.buyerUserId !== input.userId) await assertMaker(input.userId, thread.workspaceId);
+  if (thread.buyerUserId !== input.userId) {
+    await assertMaker(input.userId, thread.workspaceId);
+    const currentProduct = await prisma.product.findUnique({ where: { id: thread.productId },
+      select: { ownerWorkspaceId: true, status: true } });
+    if (!currentProduct || currentProduct.ownerWorkspaceId !== thread.workspaceId ||
+      !(currentProduct.status === ReviewStatus.approved || currentProduct.status === ReviewStatus.published))
+      throw new DiscoverV2Error("THREAD_OWNER_CHANGED", "مالکیت محصول تغییر کرده است.", 403);
+  }
   return { id: thread.id, productId: thread.productId, status: thread.status, messages: thread.messages };
 }
 
