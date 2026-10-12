@@ -1910,6 +1910,121 @@ model PlusV2Price {
   @@map("plus_v2_prices")
 }
 
+model PlusV2ChatSetting {
+  productId         String   @id
+  workspaceId       String
+  preLaunchEnabled  Boolean  @default(false)
+  postLaunchEnabled Boolean  @default(false)
+  updatedByUserId   String
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([workspaceId, updatedAt])
+  @@map("plus_v2_chat_settings")
+}
+
+model PlusV2ChatThread {
+  id          String   @id @default(cuid())
+  productId   String
+  workspaceId String
+  buyerUserId String
+  status      String   @default("open")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  messages PlusV2ChatMessage[]
+
+  @@unique([productId, buyerUserId])
+  @@index([workspaceId, updatedAt])
+  @@index([buyerUserId, updatedAt])
+  @@map("plus_v2_chat_threads")
+}
+
+model PlusV2ChatMessage {
+  id           String           @id @default(cuid())
+  threadId     String
+  thread       PlusV2ChatThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  senderUserId String
+  side         String
+  body         String
+  createdAt    DateTime         @default(now())
+
+  @@index([threadId, createdAt])
+  @@map("plus_v2_chat_messages")
+}
+
+model PlusV2PartnerOffer {
+  id              String   @id @default(cuid())
+  productId       String
+  workspaceId     String
+  title           String
+  terms           String
+  redemptionCode  String?
+  redemptionUrl   String?
+  capacity        Int
+  used            Int      @default(0)
+  status          String   @default("pending")
+  startsAt        DateTime
+  endsAt          DateTime
+  createdByUserId String
+  approvedByAdminId String?
+  approvedAt      DateTime?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  redemptions PlusV2OfferRedemption[]
+
+  @@index([status, startsAt, endsAt])
+  @@index([workspaceId, status, createdAt])
+  @@map("plus_v2_partner_offers")
+}
+
+model PlusV2OfferRedemption {
+  id        String             @id @default(cuid())
+  offerId   String
+  offer     PlusV2PartnerOffer @relation(fields: [offerId], references: [id], onDelete: Restrict)
+  userId    String
+  createdAt DateTime           @default(now())
+
+  @@unique([offerId, userId])
+  @@index([userId, createdAt])
+  @@map("plus_v2_offer_redemptions")
+}
+
+model PlusV2SelectionRequest {
+  id             String   @id @default(cuid())
+  userId         String
+  subscriptionId String
+  windowStart    DateTime
+  windowEnd      DateTime
+  brief          String
+  category       String?
+  budgetMax      Int?
+  status         String   @default("pending")
+  staffReply     String?
+  resolvedAt     DateTime?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([subscriptionId, windowStart])
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+  @@map("plus_v2_selection_requests")
+}
+
+model PlusV2DiscoverPreference {
+  userId            String   @id
+  categories        Json
+  budgetMin         Int?
+  budgetMax         Int?
+  notificationsOptIn Boolean @default(false)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([notificationsOptIn, updatedAt])
+  @@map("plus_v2_discover_preferences")
+}
+
 model PlusV2Subscription {
   id                 String             @id @default(cuid())
   ownerUserId        String
