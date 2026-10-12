@@ -122,7 +122,7 @@ export async function addonStoreOverview(userId: string, billingWorkspaceId: str
       select: { code: true, termMonths: true, units: true, amount: true, currency: true }, take: 150 }),
     prisma.plusV2AddonOrder.findMany({ where: { ownerUserId: userId },
       orderBy: { createdAt: "desc" }, take: 60,
-      select: { id: true, code: true, status: true, units: true, remainingUnits: true, priceAmount: true,
+      select: { id: true, code: true, workspaceId: true, status: true, units: true, remainingUnits: true, priceAmount: true,
         currency: true, createdAt: true, startsAt: true, expiresAt: true, refundedAt: true, canceledAt: true,
         payment: { select: { status: true, verifiedAt: true, refundedAt: true, orderCode: true } } } }),
   ]);
