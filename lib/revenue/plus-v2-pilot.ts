@@ -14,10 +14,25 @@ export class PlusV2PilotError extends Error {
   }
 }
 
+export function pilotDatabaseIdentity(raw: string | undefined) {
+  if (!raw) return null;
+  try {
+    const u = new URL(raw);
+    if (!["postgres:", "postgresql:"].includes(u.protocol) || !u.hostname || !u.pathname.slice(1))
+      return null;
+    return `${u.hostname.toLowerCase()}/${decodeURIComponent(u.pathname.slice(1))}`;
+  } catch { return null; }
+}
 export function pilotEnvironmentAllowed(env: NodeJS.ProcessEnv = process.env) {
+  const staging = env.RAWAG_PLUS_V2_PILOT_STAGING_DB_IDENTITY;
+  const production = env.RAWAG_PLUS_V2_PRODUCTION_DB_IDENTITY;
+  const connected = pilotDatabaseIdentity(env.DATABASE_URL);
+  const direct = env.DIRECT_URL ? pilotDatabaseIdentity(env.DIRECT_URL) : connected;
   return env.RAWAG_PLUS_V2_PILOT_GRANTS_ENABLED === "true"
     && (env.VERCEL_ENV === "preview" || (env.NODE_ENV === "development" && !env.VERCEL_ENV))
-    && env.VERCEL_ENV !== "production";
+    && env.VERCEL_ENV !== "production"
+    && Boolean(staging && production && staging !== production
+      && connected === staging && direct === staging);
 }
 
 export type PilotGrantInput = {
