@@ -29,7 +29,8 @@ export default function GrowthAdminClient() {
   }
   useEffect(() => scheduleEffectTask(() => load()), []);
   function edit(id: string, field: "note" | "proofUrl" | "startAt", value: string) {
-    setForm(old => ({ ...old, [id]: { note: "", proofUrl: "", startAt: "", ...old[id], [field]: value } }));
+    setForm(old => { const previous = old[id] ?? { note: "", proofUrl: "", startAt: "" };
+      return { ...old, [id]: { ...previous, [field]: value } }; });
   }
   async function patch(row: GrowthRow, action: string) {
     if (busy) return;
