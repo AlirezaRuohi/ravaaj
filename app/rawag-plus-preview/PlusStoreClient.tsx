@@ -106,11 +106,11 @@ function AddonCard({ addon, onOpen }: { addon: PlusAddon; onOpen: (addon: PlusAd
         type="button"
         className={styles.addonHitArea}
         onClick={() => onOpen(addon)}
-        aria-label={`مشاهده جزئیات ${addon.title}`}
+        aria-label={`خرید و توضیحات ${addon.title}`}
       >
         <span className={styles.addonTop}>
           <span className={styles.addonArtwork}>
-            <Image src={`${PLUS_STORE_IMAGE_BASE}/addons/${addon.image}`} alt="" width={120} height={120} sizes="(max-width: 560px) 64px, 82px" loading="lazy" />
+            <Image src={`${PLUS_STORE_IMAGE_BASE}/addons/${addon.image}`} alt="" width={256} height={256} sizes="160px" loading="lazy" />
           </span>
           <span className={styles.addonCopy}>
             <strong>{addon.title}</strong>
@@ -119,7 +119,7 @@ function AddonCard({ addon, onOpen }: { addon: PlusAddon; onOpen: (addon: PlusAd
         </span>
         <span className={styles.addonBottom}>
           <span className={styles.unit}>{addon.unit}</span>
-          <span className={styles.detailsButton}>ببین چطور کار می‌کند <ArrowLeft size={16} aria-hidden="true" /></span>
+          <span className={styles.detailsButton}>خرید و توضیحات <ArrowLeft size={16} aria-hidden="true" /></span>
         </span>
       </button>
     </article>
@@ -135,6 +135,26 @@ export default function PlusStoreClient() {
   const searchInput = useRef<HTMLInputElement>(null);
   const searchToggleRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const closingRef = useRef(false);
+
+  const closeDetails = () => {
+    const dialog = dialogRef.current;
+    if (!dialog || closingRef.current) return;
+    if (!dialog.open || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setSelectedAddon(null);
+      return;
+    }
+    closingRef.current = true;
+    const animation = dialog.animate(
+      [{ opacity: 1, transform: "translateY(0) scale(1)" },
+       { opacity: 0, transform: "translateY(10px) scale(.985)" }],
+      { duration: 160, easing: "ease-in", fill: "forwards" }
+    );
+    void animation.finished.catch(() => undefined).then(() => {
+      closingRef.current = false;
+      setSelectedAddon(null);
+    });
+  };
 
   useEffect(() => {
     if (searchOpen) searchInput.current?.focus();
@@ -318,9 +338,10 @@ export default function PlusStoreClient() {
           <dialog
             ref={dialogRef}
             className={styles.detailsDialog}
-            onClose={() => setSelectedAddon(null)}
+            onClose={() => { closingRef.current = false; setSelectedAddon(null); }}
+            onCancel={(event) => { event.preventDefault(); closeDetails(); }}
             onClick={(event) => {
-              if (event.target === event.currentTarget) setSelectedAddon(null);
+              if (event.target === event.currentTarget) closeDetails();
             }}
             aria-labelledby="plus-addon-dialog-title"
             aria-describedby="plus-addon-dialog-description"
@@ -328,14 +349,14 @@ export default function PlusStoreClient() {
             {selectedAddon && (
               <div className={styles.dialogContent}>
                 <div className={styles.dialogTopBar}>
-                  <span className={styles.dialogEyebrow}>پیش از انتخاب، با این خدمت آشنا شو</span>
-                  <button type="button" className={styles.dialogClose} onClick={() => setSelectedAddon(null)} aria-label="بستن جزئیات">
+                  <span className={styles.dialogEyebrow}>خرید و توضیحات خدمت</span>
+                  <button type="button" className={styles.dialogClose} onClick={closeDetails} aria-label="بستن جزئیات">
                     <X size={21} aria-hidden="true" />
                   </button>
                 </div>
                 <div className={styles.dialogHero}>
                   <div className={styles.dialogArtwork}>
-                    <Image src={`${PLUS_STORE_IMAGE_BASE}/addons/${selectedAddon.image}`} alt="" width={156} height={156} sizes="(max-width: 640px) 105px, 150px" />
+                    <Image src={`${PLUS_STORE_IMAGE_BASE}/addons/${selectedAddon.image}`} alt="" width={256} height={256} sizes="160px" loading="eager" />
                   </div>
                   <div>
                     <h3 id="plus-addon-dialog-title">{selectedAddon.title}</h3>
@@ -344,16 +365,12 @@ export default function PlusStoreClient() {
                   </div>
                 </div>
                 <div className={styles.dialogDescription}>
-                  <strong>این خدمت چه کاری انجام می‌دهد؟</strong>
-                  <p id="plus-addon-dialog-description">{selectedAddon.details}</p>
+                  <strong>دقیقاً چه چیزی دریافت می‌کنی؟</strong>
+                  <p id="plus-addon-dialog-description">{PLUS_ADDON_EXPLANATIONS[selectedAddon.id]?.result}</p>
                 </div>
                 <div className={styles.dialogExplanation}>
-                  <section className={styles.dialogDetailPanel} aria-label="مناسب چه کسانی است">
-                    <h4>برای چه کسانی مناسب است؟</h4>
-                    <p>{PLUS_ADDON_EXPLANATIONS[selectedAddon.id]?.audience}</p>
-                  </section>
                   <section className={styles.dialogDetailPanel} aria-label="امکانات و مزایا">
-                    <h4>چه امکاناتی شامل می‌شود؟</h4>
+                    <h4>این خدمت شامل چه مواردی است؟</h4>
                     <ul className={styles.dialogBenefits}>
                       {PLUS_ADDON_EXPLANATIONS[selectedAddon.id]?.benefits.map((benefit) => (
                         <li key={benefit}><Check size={16} aria-hidden="true" /><span>{benefit}</span></li>
@@ -361,11 +378,11 @@ export default function PlusStoreClient() {
                     </ul>
                   </section>
                   <section className={styles.dialogDetailPanel} aria-label="نحوه دریافت و استفاده">
-                    <h4>چطور می‌توانی از آن استفاده کنی؟</h4>
+                    <h4>چطور دریافتش می‌کنی؟</h4>
                     <p>{PLUS_ADDON_EXPLANATIONS[selectedAddon.id]?.steps}</p>
                   </section>
                   <section className={styles.dialogConditions} aria-label="شرایط و محدودیت‌ها">
-                    <h4><Info size={17} aria-hidden="true" /> شرایط مهم</h4>
+                    <h4><Info size={17} aria-hidden="true" /> قبل از خرید بدان</h4>
                     <p>{PLUS_ADDON_EXPLANATIONS[selectedAddon.id]?.conditions}</p>
                   </section>
                 </div>

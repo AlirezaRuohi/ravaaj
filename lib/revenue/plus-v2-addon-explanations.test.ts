@@ -12,6 +12,7 @@ test("each of the 18 real services has unique, complete customer-facing guidance
     const description = PLUS_ADDON_EXPLANATIONS[addon.id];
     assert.ok(description, `missing ${addon.id}`);
     assert.ok(description.audience.length >= 60, `short audience: ${addon.id}`);
+    assert.ok(description.result.length >= 50, `unclear deliverable: ${addon.id}`);
     assert.equal(description.benefits.length, 3, `benefit count: ${addon.id}`);
     for (const benefit of description.benefits) {
       assert.ok(benefit.length >= 35, `short benefit: ${addon.id}`);

@@ -66,15 +66,21 @@ for (const viewport of viewports) {
     await expect(page.getByRole("searchbox", { name: "جست‌وجو میان خدمات جانبی" })).toBeVisible();
     await page.getByRole("button", { name: "بستن جست‌وجوی خدمات" }).click();
 
-    const detail = page.getByRole("button", { name: /مشاهده جزئیات/ }).first();
+    const detail = page.getByRole("button", { name: /خرید و توضیحات/ }).first();
     await detail.click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
-    for (const name of ["این خدمت چه کاری انجام می‌دهد؟", "برای چه کسانی مناسب است؟",
-      "چه امکاناتی شامل می‌شود؟", "چطور می‌توانی از آن استفاده کنی؟", "شرایط مهم"]) {
+    for (const name of ["این خدمت شامل چه مواردی است؟", "چطور دریافتش می‌کنی؟", "قبل از خرید بدان"]) {
       await expect(dialog.getByRole("heading", { name })).toBeVisible();
     }
+    await expect(dialog.getByText("دقیقاً چه چیزی دریافت می‌کنی؟")).toBeVisible();
     await expect(dialog.getByText("فروش این خدمت هنوز فعال نیست.")).toBeVisible();
+    const firstCardImage = page.locator("#plus-addons article img").first();
+    await expect(firstCardImage).toHaveAttribute("sizes", "160px");
+    const cardImageSrc = await firstCardImage.getAttribute("src");
+    await expect(dialog.locator("img")).toHaveAttribute("src", cardImageSrc!);
+    const scrollArea = dialog.locator("[class*='dialogContent']");
+    await expect(scrollArea).toHaveCSS("overflow-y", "auto");
     const modal = await dialog.boundingBox();
     expect(modal).not.toBeNull();
     expect(modal!.x).toBeGreaterThanOrEqual(-1);

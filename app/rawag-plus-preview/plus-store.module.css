@@ -561,3 +561,106 @@
 @media (prefers-reduced-motion: reduce) {
   .hero,.heroImage { animation: none; }
 }
+
+
+/* Motion and details sheet: matches Rawag's purple UI and respects reduced-motion. */
+.page :where(.heroPrimary,.heroSecondary,.period,.periodActive,.category,.categoryActive,.searchToggle,.dialogClose,.empty button) {
+  transition: transform .22s cubic-bezier(.2,.8,.2,1), box-shadow .22s ease, background-color .22s ease, border-color .22s ease, color .22s ease;
+}
+.page :where(.heroPrimary,.heroSecondary,.period,.periodActive,.category,.categoryActive,.searchToggle,.dialogClose,.empty button):not(:disabled):active {
+  transform: scale(.965);
+}
+.periodActive,.categoryActive { animation: plusChoicePop .24s cubic-bezier(.2,.9,.2,1) both; }
+.addonHitArea { transition: background .2s ease, transform .2s ease; }
+.addonHitArea:active { transform: scale(.986); }
+.addonHitArea .detailsButton { transition: background .23s ease,color .23s ease,box-shadow .23s ease,transform .23s ease; }
+.addonHitArea:hover .detailsButton,.addonHitArea:focus-visible .detailsButton {
+  transform: translateX(-3px);
+  box-shadow: 0 7px 18px rgba(102,44,208,.18);
+}
+.detailsButton svg { transition: transform .22s ease; }
+.addonHitArea:hover .detailsButton svg,.addonHitArea:focus-visible .detailsButton svg { transform: translateX(-3px); }
+.heroPrimary:hover,.heroSecondary:hover { transform: translateY(-2px); }
+.heroPrimary:active,.heroSecondary:active { transform: translateY(0) scale(.975); }
+.searchToggle:hover { transform: rotate(-7deg) scale(1.05); }
+.dialogClose:hover { transform: rotate(90deg); }
+.dialogClose:active { transform: rotate(90deg) scale(.92); }
+.detailsDialog {
+  overflow: hidden;
+  max-height: min(88dvh,780px);
+  border-radius: 25px;
+  box-shadow: 0 28px 100px rgba(32,15,67,.28);
+}
+.detailsDialog[open] { animation: plusModalOpen .24s cubic-bezier(.17,.84,.3,1) both; }
+.detailsDialog[open]::backdrop {
+  background: rgba(26,16,48,.56);
+  backdrop-filter: blur(5px);
+  animation: plusBackdropEnter .23s ease both;
+}
+.dialogContent {
+  display: block;
+  max-height: min(88dvh,780px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: #bfa8e5 #f6f2fb;
+}
+.dialogContent::-webkit-scrollbar { width: 7px; }
+.dialogContent::-webkit-scrollbar-track { background: #f6f2fb; border-radius: 999px; }
+.dialogContent::-webkit-scrollbar-thumb { background: #bca5e2; border-radius: 999px; border: 2px solid #f6f2fb; }
+.dialogContent::-webkit-scrollbar-thumb:hover { background: #8e62d0; }
+.dialogTopBar {
+  position: sticky;
+  top: -22px;
+  z-index: 3;
+  min-height: 53px;
+  margin-top: -5px;
+  padding: 6px 0 9px;
+  background: rgba(255,255,255,.96);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid #f0eaf9;
+}
+.dialogDescription {
+  background: linear-gradient(130deg,#f8f3ff,#fff);
+  border-radius: 17px;
+  border: 1px solid #ede3fc;
+  padding: 18px;
+  margin-top: 17px;
+  margin-bottom: 15px;
+}
+.dialogDescription strong { font-size: 15px; color: #4e2294; }
+.dialogDescription p { font-size: 14px; line-height: 2; color: #3e3450; }
+.dialogExplanation { gap: 12px; }
+.dialogDetailPanel { background: #fff; }
+.dialogDetailPanel h4,.dialogConditions h4 { margin-bottom: 8px; font-size: 14px; }
+.dialogDetailPanel p,.dialogConditions p,.dialogBenefits li { font-size: 13px; line-height: 2.05; }
+.dialogFoot {
+  position: relative;
+  gap: 10px;
+  margin-top: 18px;
+  padding: 16px 0 0;
+  border-top: 1px solid #efe9f8;
+}
+.dialogDisabled { opacity: .83; }
+@keyframes plusModalOpen {
+  from { opacity: 0; transform: translateY(17px) scale(.972); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes plusBackdropEnter { from { opacity: 0; } to { opacity: 1; } }
+@keyframes plusChoicePop { from { transform: scale(.955); } to { transform: scale(1); } }
+@media (max-width: 550px) {
+  .detailsDialog { max-height: min(92dvh,820px); border-radius: 21px; }
+  .dialogContent { max-height: min(92dvh,820px); scrollbar-gutter: auto; }
+  .dialogTopBar { top: -16px; }
+  .dialogDescription { padding: 13px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .page :where(a,button,.planCard,.addonCard,.addonArtwork img,.detailsDialog,.detailsButton,.period,.periodActive,.category,.categoryActive,.dialogClose,.heroPrimary,.heroSecondary,.searchToggle) {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+  .detailsDialog[open],.detailsDialog[open]::backdrop { animation: none !important; }
+}
