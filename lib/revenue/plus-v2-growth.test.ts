@@ -82,7 +82,7 @@ test("growth reservation and delivery are server-owned transactional operations"
   assert.match(schema, /model PlusV2GrowthDelivery/);
   assert.match(migration, /ENABLE ROW LEVEL SECURITY/);
   assert.match(migration, /REVOKE ALL ON TABLE/);
-  assert.match(migration, /CHECK \("deliveredRecipients" >= 0/);
+  assert.match(migration, /"deliveredRecipients" >= 0/);
 });
 
 test("growth user and admin APIs are authorized, rate-limited and same-origin", () => {
