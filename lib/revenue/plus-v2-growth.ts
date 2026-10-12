@@ -186,7 +186,9 @@ export async function growthWorkspaceOverview(input: { userId: string; workspace
       deliveredRecipients: true, reservedUnits: true, scheduledStart: true, scheduledEnd: true,
       quotaStart: true, quotaEnd: true, proofUrl: true, adminNote: true, createdAt: true },
   });
-  return { plan: grant?.planKey || "free", limits, requests: requestRows };
+  const products = await prisma.product.findMany({ where: { ownerWorkspaceId: input.workspaceId, status: ReviewStatus.published },
+    orderBy: { updatedAt: "desc" }, take: 100, select: { id: true, slug: true, title: true } });
+  return { plan: grant?.planKey || "free", limits, products, requests: requestRows };
 }
 export async function cancelGrowthRequest(input: { userId: string; workspaceId: string; requestId: string }) {
   guard();
