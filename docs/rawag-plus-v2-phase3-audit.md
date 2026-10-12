@@ -18,7 +18,7 @@ The roadmap separates `discover` as the **subscriber account** scope and `growth
 - Member interface: `/me/revenue/plus-v2/discover`. Admin interface: `/admin/plus-v2/discover`. Public opted-in product messages appear on the product detail page.
 
 ## Security and release conditions
-- Two additive Prisma migrations: new Phase 3 tables and support ticket priority column. No data removal. Do **not** flip the flag before applying and verifying migrations on staging from an actual production snapshot.
+- Two additive Prisma migrations: Phase 3 tables and ticket-priority column, followed by a separate private-tables RLS hardening migration. No data removal. The seven new tables have RLS enabled and direct anon/authenticated grants revoked when those roles exist. Do **not** flip the flag before applying and verifying migrations on staging from an actual production snapshot.
 - Cross-workspace checks must be tested with real mixed-membership accounts. Verify product owner transfers, live offer moderation, concurrent redemption and quota renewal boundaries on PostgreSQL with serializable retries.
 - Check product launch-date metadata harmonization: unclear/invalid launch dates are intentionally **not** treated as prelaunch, so we do not disclose private conversations to the wrong audience.
 - Historical support requests remain `normal`; priority is set only at creation based on eligibility, not retrospectively.
@@ -34,3 +34,13 @@ The roadmap separates `discover` as the **subscriber account** scope and `growth
 4. Notification opt-in/out, unsubscribed, changed preferences, invalid price, global in-app off, user privacy.
 5. Desktop/mobile/RTL/a11y and moderate-length Persian display strings.
 6. Support priority queue actual ordering, admin authorization and audit record.
+
+## Phase 3 follow-up hardening (2026-10-12)
+
+- Discover budgets now validate to PostgreSQL/Prisma's signed Int range, rejecting values over 2,147,483,647 rather than returning a database error.
+- Deadline-interrupted notification pages preserve the last processed subscriber cursor instead of resetting to the beginning.
+- Fixed sponsored-products feed double JSON conversion and provided guest-safe ad-policy. Sponsor retrieval fails closed if the entitlement check fails.
+- Regression assertions cover budget limits, cursor behavior, sponsored-feed contract and private-table RLS.
+- Vercel Preview currently has no non-production DATABASE_URL for a Rawag staging test database; the connected Supabase project is unrelated. Do not use production or unrelated databases for Phase 3 testing.
+- PostgreSQL concurrency tests, migration rehearsal, mobile/RTL acceptance and complete advertisement inventory remain release gates.
+- GitHub Actions CI/quality reports immediate failure with no completed steps; a Vercel READY build is not a substitute for CI or DB integration tests.
