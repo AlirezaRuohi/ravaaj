@@ -100,7 +100,7 @@ export default function SponsoredProductsSection() {
       .then((r) => r.ok ? r.json() : null)
       .catch(() => null)
       .then((policy) => policy?.adFree === false
-        ? fetch("/api/promotions/active", { cache: "no-store" }).then((r) => r.ok ? r.json() : null)
+        ? fetch("/api/promotions/active").then((r) => r.ok ? r.json() : null)
         : null)
       .then((d) => { if (active) setItems(Array.isArray(d?.items) ? d.items : []); })
       .catch(() => { if (active) setItems([]); });
