@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { CheckCircle2, XCircle, Clock, RefreshCw, Headset } from "lucide-react";
+import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 
 type Offer = { id: string; productId: string; workspaceId: string; title: string; terms: string; capacity: number; used: number; status: string; startsAt: string; endsAt: string };
 type Selection = { id: string; userId: string; brief: string; category: string | null; budgetMax: number | null; status: string; createdAt: string };
@@ -22,7 +23,7 @@ export default function DiscoverAdminClient() {
       setData(await response.json());
     } catch (error) { setMessage(error instanceof Error ? error.message : "خطای دریافت اطلاعات"); }
   }
-  useEffect(() => { void load(); }, []);
+  useEffect(() => scheduleEffectTask(() => load()), []);
   async function patch(action: Record<string, unknown>) {
     if (busy) return;
     setBusy(true); setMessage("");
