@@ -2461,6 +2461,7 @@ model MediaAsset {
   originalName     String
   storedName       String
   size             Int
+  variantBytes     Int                 @default(0)
   sourceSize       Int
   sha256           String
   width            Int?

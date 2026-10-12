@@ -165,3 +165,17 @@ test("legacy paid pro media capacity is not silently overwritten by a free V2 qu
     else process.env.RAWAG_PLUS_V2_QUOTAS_ENABLED = before;
   }
 });
+
+test("workspace and per-content accounting include derivative video sizes without altering primary media size", () => {
+  const quotasSource = readFileSync(new URL("./quotas.ts", import.meta.url), "utf8");
+  const mediaSource = readFileSync(new URL("../admin/media-management.ts", import.meta.url), "utf8");
+  const schemaSource = readFileSync(new URL("../../prisma/schema.prisma", import.meta.url), "utf8");
+  const migrationSource = readFileSync(new URL("../../prisma/migrations/20261012235000_plus_v2_media_variant_bytes/migration.sql", import.meta.url), "utf8");
+  assert.ok(quotasSource.includes("_sum: { size: true, variantBytes: true }"));
+  assert.ok(quotasSource.includes("previousAsset.size + previousAsset.variantBytes"));
+  assert.ok(quotasSource.includes("previous.size + previous.variantBytes"));
+  assert.ok(mediaSource.includes("variantBytes: (processed.poster?.size ?? 0) + (processed.thumbnail?.size ?? 0)"));
+  assert.ok(mediaSource.includes("nextAssetBytes: assetData.size + assetData.variantBytes"));
+  assert.ok(schemaSource.includes("variantBytes     Int                 @default(0)"));
+  assert.ok(migrationSource.includes('ADD COLUMN "variantBytes" INTEGER NOT NULL DEFAULT 0'));
+});

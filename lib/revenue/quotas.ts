@@ -104,9 +104,9 @@ export async function getWorkspaceStorageUsageInTransaction(
       deletedAt: null,
       ...(excludingMediaId ? { id: { not: excludingMediaId } } : {}),
     },
-    _sum: { size: true },
+    _sum: { size: true, variantBytes: true },
   });
-  return usage._sum.size ?? 0;
+  return (usage._sum.size ?? 0) + (usage._sum.variantBytes ?? 0);
 }
 
 export async function assertWorkspaceStorageCapacityInTransaction(
@@ -125,14 +125,14 @@ export async function assertWorkspaceStorageCapacityInTransaction(
     input.replacingMediaId
       ? tx.mediaAsset.findUnique({
           where: { id: input.replacingMediaId },
-          select: { workspaceId: true, size: true, deletedAt: true },
+          select: { workspaceId: true, size: true, variantBytes: true, deletedAt: true },
         })
       : Promise.resolve(null),
   ]);
 
   const previousContribution =
     previousAsset?.workspaceId === input.workspaceId && !previousAsset.deletedAt
-      ? previousAsset.size
+      ? previousAsset.size + previousAsset.variantBytes
       : 0;
   const current = usedExcludingAsset + previousContribution;
   const projected = usedExcludingAsset + nextAssetBytes;
@@ -273,16 +273,16 @@ export async function assertV2PerContentMediaCapacityInTransaction(
         deletedAt: null,
         ...(input.replacingMediaId ? { id: { not: input.replacingMediaId } } : {}),
       },
-      _sum: { size: true },
+      _sum: { size: true, variantBytes: true },
     }),
     input.replacingMediaId
       ? tx.mediaAsset.findUnique({ where: { id: input.replacingMediaId },
-          select: { workspaceId: true, ownerType: true, ownerId: true, size: true, deletedAt: true } })
+          select: { workspaceId: true, ownerType: true, ownerId: true, size: true, variantBytes: true, deletedAt: true } })
       : Promise.resolve(null),
   ]);
-  const usedExcludingPrevious = usage._sum.size ?? 0;
+  const usedExcludingPrevious = (usage._sum.size ?? 0) + (usage._sum.variantBytes ?? 0);
   const previousContribution = previous && !previous.deletedAt && previous.workspaceId === input.workspaceId
-    && previous.ownerType === input.ownerType && previous.ownerId === input.ownerId ? previous.size : 0;
+    && previous.ownerType === input.ownerType && previous.ownerId === input.ownerId ? previous.size + previous.variantBytes : 0;
   const current = usedExcludingPrevious + previousContribution;
   const requested = Math.floor(input.nextAssetBytes);
   if (!Number.isSafeInteger(requested) || requested < 0) {
