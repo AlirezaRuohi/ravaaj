@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 import { PLUS_V2_PLANS } from "./plus-v2-contract";
-import { isQuotaIncreaseBlocked } from "./quotas";
+import { isQuotaIncreaseBlocked, getEffectiveWorkspaceLimitsInTransaction, assertV2PerContentMediaCapacityInTransaction, WorkspaceQuotaExceededError } from "./quotas";
 import {
   normalizeV2FeedbackChoices, parseV2FeedbackEntry,
   validFeedbackTarget, PlusV2FeedbackError,
@@ -76,4 +76,73 @@ test("authorized usage endpoint and advanced analytics preserve free and legacy 
   assert.ok(usage.includes("getWorkspaceQuotaUsage"));
   assert.ok(maker.includes('RAWAG_PLUS_V2_FEATURES_ENABLED === "true"'));
   assert.ok(badge.includes('RAWAG_PLUS_V2_FEATURES_ENABLED === "true"'));
+});
+
+test("V2 quota resolver reads live grant scopes, while the default switch preserves legacy rules", async () => {
+  const before = process.env.RAWAG_PLUS_V2_QUOTAS_ENABLED;
+  let grant = "growth";
+  const fake = {
+    subscription: { findFirst: async () => null },
+    plusV2Subscription: { findMany: async () => grant === "free" ? [] : [{ planKey: grant }] },
+  } as unknown as Parameters<typeof getEffectiveWorkspaceLimitsInTransaction>[0];
+  try {
+    delete process.env.RAWAG_PLUS_V2_QUOTAS_ENABLED;
+    const legacy = await getEffectiveWorkspaceLimitsInTransaction(fake, "workspace-1");
+    assert.equal(legacy.managingMembers, 2);
+    process.env.RAWAG_PLUS_V2_QUOTAS_ENABLED = "true";
+    let limits = await getEffectiveWorkspaceLimitsInTransaction(fake, "workspace-1");
+    assert.equal(limits.managingMembers, 3);
+    assert.equal(limits.workspaceStorageBytes, 1024 * 1024 * 1024);
+    grant = "peak";
+    limits = await getEffectiveWorkspaceLimitsInTransaction(fake, "workspace-1");
+    assert.equal(limits.managingMembers, 5);
+    assert.equal(limits.workspaceStorageBytes, 2048 * 1024 * 1024);
+    grant = "free";
+    limits = await getEffectiveWorkspaceLimitsInTransaction(fake, "workspace-1");
+    assert.equal(limits.managingMembers, 1);
+    assert.equal(limits.workspaceStorageBytes, 500 * 1024 * 1024);
+  } finally {
+    if (before === undefined) delete process.env.RAWAG_PLUS_V2_QUOTAS_ENABLED;
+    else process.env.RAWAG_PLUS_V2_QUOTAS_ENABLED = before;
+  }
+});
+
+test("per-content capacity blocks new overages but never deletes or rejects unchanged downgraded media", async () => {
+  const before = process.env.RAWAG_PLUS_V2_QUOTAS_ENABLED;
+  const MiB = 1024 * 1024;
+  let used = 65 * MiB;
+  const fake = {
+    plusV2Subscription: { findMany: async () => [{ planKey: "growth" }] },
+    mediaAsset: {
+      aggregate: async () => ({ _sum: { size: used } }),
+      findUnique: async () => null,
+    },
+  } as unknown as Parameters<typeof assertV2PerContentMediaCapacityInTransaction>[0];
+  try {
+    process.env.RAWAG_PLUS_V2_QUOTAS_ENABLED = "true";
+    const stable = await assertV2PerContentMediaCapacityInTransaction(fake, {
+      workspaceId: "w", ownerType: "product", ownerId: "p",
+      nextAssetBytes: 0,
+    });
+    assert.equal(stable?.limit, 60 * MiB);
+    assert.equal(stable?.used, 65 * MiB);
+    await assert.rejects(
+      assertV2PerContentMediaCapacityInTransaction(fake, {
+        workspaceId: "w", ownerType: "product", ownerId: "p",
+        nextAssetBytes: 2 * MiB,
+      }),
+      WorkspaceQuotaExceededError,
+    );
+    used = 55 * MiB;
+    assert.equal((await assertV2PerContentMediaCapacityInTransaction(fake, {
+      workspaceId: "w", ownerType: "product", ownerId: "p",
+      nextAssetBytes: 5 * MiB,
+    }))?.projected, 60 * MiB);
+    assert.equal(await assertV2PerContentMediaCapacityInTransaction(fake, {
+      workspaceId: "w", ownerType: "user", ownerId: "u", nextAssetBytes: 7 * MiB,
+    }), null);
+  } finally {
+    if (before === undefined) delete process.env.RAWAG_PLUS_V2_QUOTAS_ENABLED;
+    else process.env.RAWAG_PLUS_V2_QUOTAS_ENABLED = before;
+  }
 });
