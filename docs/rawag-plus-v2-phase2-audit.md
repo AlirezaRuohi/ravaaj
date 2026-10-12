@@ -10,7 +10,7 @@ Date: 2026-10-12. Branch: `feat/rawag-plus-v2-phase2-workspace-media-20261012`.
 
 ## Code delivered in this PR
 1. **Seat and storage enforcement:** `getEffectiveWorkspaceLimitsInTransaction` integrates effective V2 grants into existing transactional member and storage quota checks, using the existing advisory locks at mutation sites.
-2. **Per-content media:** The existing media-asset upsert transaction, already serialized on the workspace-storage lock, also enforces the cumulative primary-file size limit for `product`, `need` and `campaign`. Replacements preserve unchanged historical media if a plan is downgraded.
+2. **Per-content media and generated variants:** The media-asset upsert transaction, already serialized on the workspace-storage lock, enforces cumulative media file + generated poster/thumbnail bytes for `product`, `need` and `campaign`. The additive `variantBytes` column tracks new generated variants while retaining `size` as the true primary-file size. Replacements preserve unchanged historical media if a plan is downgraded.
 3. **Usage:** `GET /api/me/revenue/plus-v2/usage` is private, permission-checked and provides usage, limits, V2 plan status and overage. A responsive member page is available at `/me/revenue/plus-v2`.
 4. **Four reaction choices:** An additive migration installs `plus_v2_feedback_configs` and `plus_v2_feedback_entries`. Configuration requires a managing role, active V2 `growth` or `peak`, and a published product/need/campaign linked to the same workspace. Choice labels are validated and cannot silently change after receiving responses.
 5. **Feedback collection:** the public reaction panel is opt-in and visible only while the V2 grant is effective, with authenticated, rate-limited, same-origin and transactional response submission. Every user has one updateable response per form, with a label snapshot.
@@ -26,7 +26,7 @@ Date: 2026-10-12. Branch: `feat/rawag-plus-v2-phase2-workspace-media-20261012`.
 ## Remaining acceptance tests
 - Run real PostgreSQL concurrency tests for simultaneous workspace invitations, simultaneous uploads, and feedback updates; validate serializable transaction retries.
 - Validate downgrade from peak to free with 5 members and >500 MiB already stored: existing data remains accessible, new capacity-raising requests are rejected.
-- Verify video poster/thumbnail **physical variant byte accounting** (current media storage ledger counts the canonical primary file; extra derivative bytes are not reliably recorded per workspace).
+- New uploads now persist generated video poster/thumbnail byte sizes in `media_assets.variantBytes`, counted inside workspace and content quotas without changing canonical `size`; verify provider totals and reconcile pre-migration historical assets, which default to zero rather than inferred sizes.
 - Check moderation policies and privacy-retention for free-text responses on public entities; do not publicly reveal raw user comments without moderation.
 - Verify exact metadata ownership for legacy content with `ownerWorkspaceId=null` before enabling feedback on migrated legacy content.
 - Cross-device UI/RTL/keyboard tests, full badge asset/design review, CSV/download replay, and restore/rollback rehearsal.

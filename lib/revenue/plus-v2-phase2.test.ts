@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 import { PLUS_V2_PLANS } from "./plus-v2-contract";
-import { isQuotaIncreaseBlocked, getEffectiveWorkspaceLimitsInTransaction, assertV2PerContentMediaCapacityInTransaction, WorkspaceQuotaExceededError } from "./quotas";
+import { isQuotaIncreaseBlocked, getEffectiveWorkspaceLimitsInTransaction, getWorkspaceStorageUsageInTransaction, assertV2PerContentMediaCapacityInTransaction, WorkspaceQuotaExceededError } from "./quotas";
 import {
   normalizeV2FeedbackChoices, parseV2FeedbackEntry,
   validFeedbackTarget, PlusV2FeedbackError,
@@ -178,4 +178,29 @@ test("workspace and per-content accounting include derivative video sizes withou
   assert.ok(mediaSource.includes("nextAssetBytes: assetData.size + assetData.variantBytes"));
   assert.ok(schemaSource.includes("variantBytes     Int                 @default(0)"));
   assert.ok(migrationSource.includes('ADD COLUMN "variantBytes" INTEGER NOT NULL DEFAULT 0'));
+});
+
+test("physical usage combines primary and generated variants, including at the content limit", async () => {
+  const MiB = 1024 * 1024;
+  const previous = process.env.RAWAG_PLUS_V2_QUOTAS_ENABLED;
+  const fake = {
+    plusV2Subscription: { findMany: async () => [{ planKey: "growth" }] },
+    mediaAsset: {
+      aggregate: async () => ({ _sum: { size: 58 * MiB, variantBytes: 1 * MiB } }),
+      findUnique: async () => null,
+    },
+  } as unknown as Parameters<typeof getWorkspaceStorageUsageInTransaction>[0];
+  try {
+    process.env.RAWAG_PLUS_V2_QUOTAS_ENABLED = "true";
+    assert.equal(await getWorkspaceStorageUsageInTransaction(fake, "w"), 59 * MiB);
+    assert.equal((await assertV2PerContentMediaCapacityInTransaction(fake, {
+      workspaceId: "w", ownerType: "product", ownerId: "p", nextAssetBytes: MiB,
+    }))?.projected, 60 * MiB);
+    await assert.rejects(assertV2PerContentMediaCapacityInTransaction(fake, {
+      workspaceId: "w", ownerType: "product", ownerId: "p", nextAssetBytes: 2 * MiB,
+    }), WorkspaceQuotaExceededError);
+  } finally {
+    if (previous === undefined) delete process.env.RAWAG_PLUS_V2_QUOTAS_ENABLED;
+    else process.env.RAWAG_PLUS_V2_QUOTAS_ENABLED = previous;
+  }
 });
