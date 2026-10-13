@@ -602,7 +602,7 @@ const toneClasses: Record<ChecklistItem["tone"], string> = {
   amber: "bg-amber-50 text-amber-600 ring-amber-100",
 };
 
-const guideSlugs = Object.keys(guides);
+const guideSlugs = [...Object.keys(guides), "needs", "hamrahi"];
 
 type PageProps = {
   params: Promise<{
@@ -615,6 +615,8 @@ export function generateStaticParams() {
 }
 
 function getGuide(slug: string) {
+  if (slug === "needs") return guides.ideas;
+  if (slug === "hamrahi") return guides.campaigns;
   return guides[slug];
 }
 
