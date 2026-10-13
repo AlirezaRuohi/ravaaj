@@ -7371,7 +7371,7 @@ function InviteFriendsDashboardPanel() {
   const pending = data?.pending ?? 0;
   const creditEarned = data?.creditEarned ?? 0;
   const friends = data?.friends ?? [];
-  const rewardFa = (data?.rewardPerInvite ?? 20000).toLocaleString("fa-IR");
+  const rewardFa = (data?.rewardPerInvite ?? 5000).toLocaleString("fa-IR");
 
   // سطحِ معرف بر اساس تعداد دعوتِ موفق
   const tier = successful >= 15 ? { name: "طلایی", next: null as number | null, base: 15 } : successful >= 5 ? { name: "نقره‌ای", next: 15, base: 5 } : { name: "برنزی", next: 5, base: 0 };
@@ -7474,7 +7474,7 @@ function InviteFriendsDashboardPanel() {
             </span>
             <div>
               <h2 className="text-lg font-black text-slate-950">لینک دعوت اختصاصی</h2>
-              <p className="mt-1 text-xs font-bold text-slate-500">این لینک مخصوص توست؛ هرکس با آن ثبت‌نام کند به نام تو ثبت می‌شود و {rewardFa} تومان اعتبار می‌گیری.</p>
+              <p className="mt-1 text-xs font-bold text-slate-500">این لینک مخصوص توست. وقتی دوستت با آن عضو شود و پروفایلش را کامل کند، {rewardFa} تومان اعتبار هدیه می‌گیری. پاداش دعوت‌های موفق قبلی هم با همین مبلغ محاسبه می‌شود.</p>
             </div>
           </div>
 

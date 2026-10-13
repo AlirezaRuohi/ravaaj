@@ -4,7 +4,7 @@ import { creditWallet } from "@/lib/wallet/service";
 import { WalletBucket } from "@prisma/client";
 
 // اعتبار هدیه به ازای هر دعوتِ موفق (وقتی دعوت‌شده پروفایلش را کامل کند)
-export const REFERRAL_REWARD = 20000;
+export const REFERRAL_REWARD = 5000;
 export const REFERRAL_COOKIE = "ravaj_ref";
 
 // بدون کاراکترهای مبهم (0/O/1/I) تا کد خواندنی بماند

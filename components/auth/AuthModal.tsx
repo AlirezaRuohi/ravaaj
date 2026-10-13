@@ -664,6 +664,11 @@ export default function AuthModal({
                       className="min-w-0 flex-1 bg-transparent text-right text-[17px] font-black tracking-[0.04em] text-slate-800 outline-none placeholder:text-right placeholder:tracking-normal placeholder:text-slate-400"
                     />
                   </div>
+                  {mode === "email" ? (
+                    <p className="mt-2 text-xs font-semibold leading-6 text-slate-500">
+                      آدرس ایمیلت را با دقت وارد کن؛ کد تأیید فقط به همین نشانی ارسال می‌شود.
+                    </p>
+                  ) : null}
 
                   <button
                     type="button"

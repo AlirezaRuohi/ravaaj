@@ -422,6 +422,7 @@ export default function AuthFlowClient() {
                       <Mail className="h-5 w-5 shrink-0 text-violet-600" />
                       <input dir="rtl" inputMode="email" autoComplete="email" value={email} onChange={(e) => { setEmail(e.target.value); if (error) setError(""); }} onKeyDown={(e) => { if (e.key === "Enter") requestOtp(); }} placeholder="email@example.com" className="h-13 min-w-0 flex-1 bg-transparent text-right text-sm font-bold text-slate-800 outline-none placeholder:text-right placeholder:text-slate-300" />
                     </div>
+                    <p className="mt-2 text-xs font-semibold leading-6 text-slate-500">آدرس ایمیلت را با دقت وارد کن؛ کد تأیید فقط به همین نشانی ارسال می‌شود.</p>
                   </div>
                 ) : (
                   <div className="mt-5">
