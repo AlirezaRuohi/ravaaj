@@ -1,4 +1,4 @@
-import { BrainCircuit, Handshake, MessageCircle, Sparkles } from "lucide-react";
+import { BrainCircuit, Code2, Handshake, MessageCircle, Sparkles } from "lucide-react";
 import TeamPortrait from "./TeamPortrait";
 import styles from "./about.module.css";
 
@@ -33,6 +33,21 @@ export default function AdditionalTeamMembers() {
                 <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                 راهکارهای هوشمند
               </span>
+            </div>
+            <div className={`${styles.memberLinks} border-t border-violet-100/80 pt-5`}>
+              <p className="mb-3 text-[11px] font-black text-slate-400">لینک‌های شخصی</p>
+              <div className="grid grid-cols-1 gap-2.5">
+                <a
+                  href="https://github.com/youna-sbg"
+                  target="_blank"
+                  rel="noreferrer noopener"
+                  aria-label="گیت‌هاب یونا صباغیان"
+                  className={`${styles.socialLink} inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-violet-100 bg-white/95 px-3.5 text-xs font-black text-slate-600 no-underline shadow-sm`}
+                >
+                  <Code2 className="h-4 w-4 text-violet-600" aria-hidden="true" />
+                  <span>GitHub</span>
+                </a>
+              </div>
             </div>
           </div>
         </div>
