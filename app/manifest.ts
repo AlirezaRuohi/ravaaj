@@ -17,13 +17,13 @@ export default function manifest(): MetadataRoute.Manifest {
     categories: ["business", "productivity", "social"],
     icons: [
       {
-        src: "/icons/ravaj-logo-750.png",
-        sizes: "750x750",
+        src: "/images/brand/pwa-512.png",
+        sizes: "512x512",
         type: "image/png",
         purpose: "any",
       },
       {
-        src: "/icons/ravaj.svg",
+        src: "/icons/ravaj-install.svg",
         sizes: "any",
         type: "image/svg+xml",
         purpose: "any",
