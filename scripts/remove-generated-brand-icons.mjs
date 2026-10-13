@@ -13,7 +13,6 @@ const conflictingBrandFiles = [
   "app/favicon.svg",
   "app/icon.png",
   "app/icon1.png",
-  "app/apple-icon.png",
   // A legacy ImageResponse route crashes Vercel prerendering with Persian font
   // shaping. The social image is now the static /images/rawag-og.webp asset.
   "app/opengraph-image.tsx",
