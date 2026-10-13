@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "node scripts/dev.mjs --port 3005",
-    "build": "yarn auth:normalize && prisma generate && yarn quality:phase5 && yarn lint:ci && yarn typecheck && yarn test:unit && yarn quality:phase6 && next build",
+    "build": "yarn pwa:icons && yarn auth:normalize && prisma generate && yarn quality:phase5 && yarn lint:ci && yarn typecheck && yarn test:unit && yarn quality:phase6 && next build",
     "start": "next start -p 3005",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit && tsc --noEmit -p tsconfig.tests.json",
@@ -34,7 +34,7 @@
     "ci": "yarn ci:quality && yarn ci:integration",
     "db:backup:verify": "tsx scripts/verify-database-backup.ts",
     "test:integration": "RUN_DB_INTEGRATION_TESTS=1 node --import tsx --test tests/integration/*.test.ts",
-    "ci:quality": "yarn auth:normalize && yarn db:generate && yarn quality:phase5 && yarn lint:ci && yarn typecheck && yarn test:unit && yarn quality:phase6 && next build",
+    "ci:quality": "yarn pwa:icons && yarn auth:normalize && yarn db:generate && yarn quality:phase5 && yarn lint:ci && yarn typecheck && yarn test:unit && yarn quality:phase6 && next build",
     "ci:integration": "yarn rawag-plus:preflight && yarn test:integration",
     "ci:e2e": "yarn test:auth-e2e && yarn test:payments && yarn test:mobile",
     "test:maintenance": "node --import tsx --test lib/maintenance/*.test.ts lib/data/homepage-cms.test.ts lib/pagination/date-id-cursor.test.ts lib/admin/list-query.test.ts lib/search/query-params.test.ts app/api/health/ready/route.test.ts",
@@ -69,7 +69,8 @@
     "rawag-plus:test:integration": "RUN_DB_INTEGRATION_TESTS=1 node --import tsx --test tests/integration/rawag-plus-phase5.test.ts",
     "rawag-plus:migration-rehearsal": "tsx scripts/verify-database-backup.ts --migrate --rawag-plus-preflight",
     "test:mobile": "playwright test tests/mobile",
-    "test:notifications": "node --import tsx --test lib/notifications/*.test.ts"
+    "test:notifications": "node --import tsx --test lib/notifications/*.test.ts",
+    "pwa:icons": "node scripts/prepare-pwa-icons.mjs"
   },
   "dependencies": {
     "@prisma/client": "6.19.3",

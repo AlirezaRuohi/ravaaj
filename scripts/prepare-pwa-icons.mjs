@@ -4,11 +4,12 @@ import sharp from "sharp";
 
 const root = process.cwd();
 const source = path.join(root, "public/images/brand/pwa-512.png");
-const destination = path.join(root, "public/icons");
+const iconsDir = path.join(root, "public/icons");
+const applePath = path.join(root, "app/apple-icon.png");
 
 const sourceMeta = await sharp(source).metadata();
-if (sourceMeta.width !== 512 || sourceMeta.height !== 512 || !sourceMeta.hasAlpha) {
-  throw new Error("PWA logo must be the official transparent 512x512 PNG.");
+if (sourceMeta.format !== "png" || sourceMeta.width !== 512 || sourceMeta.height !== 512 || !sourceMeta.hasAlpha) {
+  throw new Error("The official 512x512 transparent Rawag PNG is required.");
 }
 
 const corner = await sharp(source)
@@ -18,32 +19,69 @@ const corner = await sharp(source)
   .toBuffer();
 
 if (corner[3] !== 0) {
-  throw new Error("PWA logo has a nontransparent background.");
+  throw new Error("The official Rawag source icon must have a transparent background.");
 }
 
-await mkdir(destination, { recursive: true });
+await mkdir(iconsDir, { recursive: true });
 
-const brandedIcon = (size) =>
-  sharp(source).resize(size, size).webp({ lossless: true, effort: 5 })
-    .toFile(path.join(destination, `rawag-mark-${size}-v3.webp`));
+const renderMark = async (size) => {
+  const output = path.join(iconsDir, `rawag-pwa-${size}.png`);
+  await sharp(source)
+    .resize(size, size)
+    .png({ compressionLevel: 9 })
+    .toFile(output);
+  return { output, size };
+};
 
-const safeSize = 232;
-const maskableLogo = await sharp(source).resize(safeSize, safeSize).png().toBuffer();
+const maskableMark = await sharp(source)
+  .resize(300, 300)
+  .png()
+  .toBuffer();
 
-const maskableIcon = sharp({
-  create: {
-    width: 512,
-    height: 512,
-    channels: 4,
-    background: "#ffffff",
-  },
+const maskableOutput = path.join(iconsDir, "rawag-pwa-maskable-512.png");
+await sharp({
+  create: { width: 512, height: 512, channels: 4, background: "#ffffff" },
 })
-  .composite([{ input: maskableLogo, left: 140, top: 140 }])
-  .webp({ lossless: true, effort: 5 })
-  .toFile(path.join(destination, "rawag-maskable-512-v3.webp"));
+  .composite([{ input: maskableMark, left: 106, top: 106 }])
+  .png({ compressionLevel: 9 })
+  .toFile(maskableOutput);
 
-const generated = await Promise.all([brandedIcon(192), brandedIcon(512), maskableIcon]);
+const appleMark = await sharp(source)
+  .resize(154, 154)
+  .png()
+  .toBuffer();
 
-for (const item of generated) {
-  console.log(`✓ PWA WebP icon: ${item.width}×${item.height}, ${item.size} bytes`);
+await sharp({
+  create: { width: 180, height: 180, channels: 4, background: "#ffffff" },
+})
+  .composite([{ input: appleMark, left: 13, top: 13 }])
+  .flatten({ background: "#ffffff" })
+  .png({ compressionLevel: 9 })
+  .toFile(applePath);
+
+const outputs = [
+  await renderMark(192),
+  await renderMark(512),
+  { output: maskableOutput, size: 512 },
+  { output: applePath, size: 180 },
+];
+
+for (const { output, size } of outputs) {
+  const meta = await sharp(output).metadata();
+  if (meta.format !== "png" || meta.width !== size || meta.height !== size) {
+    throw new Error(`Generated PNG failed validation: ${output}`);
+  }
+  const cornerPixel = await sharp(output)
+    .ensureAlpha()
+    .extract({ left: 0, top: 0, width: 1, height: 1 })
+    .raw()
+    .toBuffer();
+  const transparent = output.includes("rawag-pwa-192.png") || output.includes("rawag-pwa-512.png");
+  if (transparent && cornerPixel[3] !== 0) {
+    throw new Error(`Expected transparent background: ${output}`);
+  }
+  if (!transparent && (cornerPixel[0] !== 255 || cornerPixel[1] !== 255 || cornerPixel[2] !== 255)) {
+    throw new Error(`Expected white background: ${output}`);
+  }
+  console.log(`✓ PWA PNG: ${path.relative(root, output)}, ${size}x${size}`);
 }
