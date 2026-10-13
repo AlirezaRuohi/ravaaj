@@ -302,7 +302,7 @@ export default function AboutPage() {
                 آدم‌های پشت رواج
               </span>
               <h2 className="mt-4 text-3xl font-black tracking-[-0.04em] sm:text-4xl lg:text-5xl">
-                حالا چهار نفریم.
+                الان چهار نفریم.
               </h2>
               <p className="mx-auto mt-4 max-w-3xl text-sm font-semibold leading-8 text-slate-500 sm:text-base sm:leading-9">
                 در رواج هر کدام روی بخشی از کار تمرکز داریم؛ از طراحی و توسعه محصول و امنیت گرفته تا هوش مصنوعی، مشاوره و فروش. همین همکاری نزدیک کمک می‌کند هم محصول را بهتر بسازیم و هم حرف کسانی را که از آن استفاده می‌کنند، بهتر بشنویم.
