@@ -58,15 +58,17 @@ export default function AdditionalTeamMembers() {
         className={`${styles.reveal} ${styles.glassCard} ${styles.teamCard} group h-full rounded-[30px] p-4 sm:p-5`}
       >
         <div className={`${styles.memberCardInner} relative z-10 h-full`}>
-          <div dir="rtl" className={`${styles.memberContent} min-h-[350px] rounded-[24px] bg-gradient-to-bl from-sky-50/70 via-white to-white px-4 pb-4 pt-5 sm:min-h-[390px] sm:px-5 sm:pt-6`}>
-            <div className="mb-6 flex items-center justify-between gap-3">
-              <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-sky-100/80 text-sky-700 ring-1 ring-sky-200/60 transition duration-300 group-hover:-translate-y-1 group-hover:shadow-md">
-                <Handshake className="h-6 w-6" aria-hidden="true" />
-              </span>
-              <span className="inline-flex items-center rounded-full border border-sky-100 bg-white px-3 py-1.5 text-[11px] font-black text-sky-700">
-                ارتباط و رشد
-              </span>
+          <div
+            className={styles.memberPhotoSlot}
+            data-team-placeholder="amir"
+            role="img"
+            aria-label="بدون تصویر برای امیر احمدی"
+          >
+            <div className="relative z-10 rounded-xl border border-slate-200/80 bg-white/95 px-5 py-3 text-sm font-black text-slate-500 shadow-sm">
+              بدون تصویر
             </div>
+          </div>
+          <div dir="rtl" className={`${styles.memberContent} px-1 pb-1 pt-5 sm:px-2 sm:pt-6`}>
             <h3 className="text-xl font-black text-slate-950 sm:text-2xl">امیر احمدی</h3>
             <p className="mt-1 text-xs font-black text-sky-700 sm:text-sm">مشاور و مدیر فروش</p>
             <p className="mt-4 text-sm font-semibold leading-8 text-slate-600 sm:text-base sm:leading-9">

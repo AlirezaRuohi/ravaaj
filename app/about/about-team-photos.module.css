@@ -25,8 +25,14 @@
   background-position: center 43% !important;
 }
 
-.photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [data-team-placeholder="mahyar"]) {
+.photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [data-team-photo="mahyar"]) {
+  background-image: url("/images/about/team/mahyar-shabannia.webp") !important;
+  background-position: center 15% !important;
+}
+
+.photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [data-team-placeholder="amir"]) {
   background: linear-gradient(145deg, #f8fafc 0%, #ffffff 52%, #f1f5f9 100%) !important;
+  background-image: none !important;
   border-color: rgba(148, 163, 184, 0.24) !important;
 }
 
@@ -51,6 +57,14 @@
 
   .photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [data-team-photo="alireza"]) {
     background-position: center 45% !important;
+  }
+
+  .photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [data-team-photo="mahyar"]) {
+    background-position: center 12% !important;
+  }
+
+  .photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [data-team-photo="mahyar"]) {
+    background-position: center 13% !important;
   }
 
 }
@@ -101,6 +115,10 @@
     background-position: center 44% !important;
   }
 
+  .photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [data-team-photo="mahyar"]) {
+    background-position: center 12% !important;
+  }
+
 }
 
 @media (max-width: 639px) {
@@ -112,6 +130,10 @@
 
   .photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [data-team-photo="alireza"]) {
     background-position: center 36% !important;
+  }
+
+  .photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [data-team-photo="mahyar"]) {
+    background-position: center 26% !important;
   }
 
 }

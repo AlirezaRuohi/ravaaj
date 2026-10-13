@@ -354,13 +354,10 @@ export default function AboutPage() {
                 <div className={`${styles.memberCardInner} relative z-10 h-full`}>
                   <div
                     className={`${styles.memberPhotoSlot} ${styles.memberPhotoAmber}`}
-                    data-team-placeholder="mahyar"
-                    aria-label="بدون تصویر برای مهدیار شعبان‌نیا"
-                  >
-                    <div className="relative z-10 rounded-2xl border border-slate-200/80 bg-white/90 px-6 py-3 text-sm font-black text-slate-500 shadow-sm">
-                      بدون تصویر
-                    </div>
-                  </div>
+                    data-team-photo="mahyar"
+                    role="img"
+                    aria-label="عکس مهدیار شعبان‌نیا"
+                  />
 
                   <div dir="rtl" className={`${styles.memberContent} px-1 pb-1 pt-5 sm:px-2 sm:pt-6`}>
                     <h3 className="text-xl font-black text-slate-950 sm:text-2xl">مهدیار شعبان‌نیا</h3>
