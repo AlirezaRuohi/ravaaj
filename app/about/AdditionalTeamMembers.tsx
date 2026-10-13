@@ -82,12 +82,6 @@ export default function AdditionalTeamMembers() {
                 ارتباط با مشتری
               </span>
             </div>
-            <div className="mt-auto border-t border-slate-200/80 pt-5">
-              <p className="text-xs font-black text-slate-400">نگاه ما به فروش</p>
-              <p className="mt-2 text-sm font-semibold leading-7 text-slate-600">
-                شنیدن نیازها، مشاوره شفاف و کمک به یک انتخاب درست.
-              </p>
-            </div>
           </div>
         </div>
       </article>
