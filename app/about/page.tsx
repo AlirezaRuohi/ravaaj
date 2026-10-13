@@ -19,6 +19,7 @@ import RavajFooter from "@/components/layout/Footer";
 import RavajHeader from "@/components/layout/PublicHeader";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
 import AboutMotion from "./AboutMotion";
+import AdditionalTeamMembers from "./AdditionalTeamMembers";
 import styles from "./about.module.css";
 
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").replace(/\/$/, "");
@@ -301,10 +302,10 @@ export default function AboutPage() {
                 آدم‌های پشت رواج
               </span>
               <h2 className="mt-4 text-3xl font-black tracking-[-0.04em] sm:text-4xl lg:text-5xl">
-                فعلاً دو نفریم.
+                حالا چهار نفریم.
               </h2>
               <p className="mx-auto mt-4 max-w-3xl text-sm font-semibold leading-8 text-slate-500 sm:text-base sm:leading-9">
-                فعلاً تیم رواج دو نفره است. من بیشتر روی ساخت و توسعه محصول کار می‌کنم و مهدیار در بررسی‌های امنیتی و تست نفوذ کنار رواج است. کوچک بودن تیم باعث شده تصمیم‌ها را سریع‌تر بگیریم و خیلی نزدیک‌تر به خود محصول و بازخورد کاربران بمانیم.
+                در رواج هر کدام روی بخشی از کار تمرکز داریم؛ از طراحی و توسعه محصول و امنیت گرفته تا هوش مصنوعی، مشاوره و فروش. همین همکاری نزدیک کمک می‌کند هم محصول را بهتر بسازیم و هم حرف کسانی را که از آن استفاده می‌کنند، بهتر بشنویم.
               </p>
             </div>
 
@@ -379,6 +380,7 @@ export default function AboutPage() {
                   </div>
                 </div>
               </article>
+              <AdditionalTeamMembers />
             </div>
           </div>
         </section>

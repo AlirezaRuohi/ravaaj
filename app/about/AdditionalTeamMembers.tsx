@@ -1,0 +1,70 @@
+import { BrainCircuit, Handshake, MessageCircle, Sparkles } from "lucide-react";
+import TeamPortrait from "./TeamPortrait";
+import styles from "./about.module.css";
+
+export default function AdditionalTeamMembers() {
+  return (
+    <>
+      <article
+        data-about-reveal
+        className={`${styles.reveal} ${styles.glassCard} ${styles.teamCard} group h-full rounded-[30px] p-4 sm:p-5`}
+      >
+        <div className={`${styles.memberCardInner} relative z-10 h-full`}>
+          <div className={`${styles.memberPhotoSlot} ${styles.memberPhotoViolet}`}>
+            <TeamPortrait
+              name="یونا صباغیان"
+              initials="ی ص"
+              imageSrc="/images/about/team/youna-sabbaghian.webp"
+              tone="violet"
+            />
+          </div>
+          <div dir="rtl" className={`${styles.memberContent} px-1 pb-1 pt-5 sm:px-2 sm:pt-6`}>
+            <h3 className="text-xl font-black text-slate-950 sm:text-2xl">یونا صباغیان</h3>
+            <p className="mt-1 text-xs font-black text-violet-700 sm:text-sm">مهندس هوش مصنوعی</p>
+            <p className="mt-4 text-sm font-semibold leading-8 text-slate-600 sm:text-base sm:leading-9">
+              برای من هوش مصنوعی وقتی ارزش دارد که از یک ایده جذاب فراتر برود و واقعاً کاری از دوش آدم‌ها بردارد. در رواج روی پیدا کردن کاربردهای مفید آن و تبدیلشان به تجربه‌هایی ساده و قابل استفاده تمرکز دارم.
+            </p>
+            <div className="mb-8 mt-5 flex flex-wrap gap-2 sm:mb-9">
+              <span className="inline-flex items-center gap-1.5 rounded-xl bg-violet-50 px-3 py-2 text-xs font-black text-violet-700 ring-1 ring-violet-100">
+                <BrainCircuit className="h-3.5 w-3.5" aria-hidden="true" />
+                هوش مصنوعی
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 px-3 py-2 text-xs font-black text-emerald-700 ring-1 ring-emerald-100">
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                راهکارهای هوشمند
+              </span>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article
+        data-about-reveal
+        className={`${styles.reveal} ${styles.glassCard} ${styles.teamCard} group h-full rounded-[30px] p-4 sm:p-5`}
+      >
+        <div className={`${styles.memberCardInner} relative z-10 h-full`}>
+          <div className={`${styles.memberPhotoSlot} ${styles.memberPhotoViolet}`}>
+            <TeamPortrait name="امیر احمدی" initials="ا ا" tone="sky" />
+          </div>
+          <div dir="rtl" className={`${styles.memberContent} px-1 pb-1 pt-5 sm:px-2 sm:pt-6`}>
+            <h3 className="text-xl font-black text-slate-950 sm:text-2xl">امیر احمدی</h3>
+            <p className="mt-1 text-xs font-black text-sky-700 sm:text-sm">مشاور و مدیر فروش</p>
+            <p className="mt-4 text-sm font-semibold leading-8 text-slate-600 sm:text-base sm:leading-9">
+              به نظرم فروش خوب از شنیدن شروع می‌شود، نه پیشنهاد دادن عجولانه. در رواج سعی می‌کنم نیاز هر فرد یا کسب‌وکار را درست بفهمم، انتخاب را برایش روشن‌تر کنم و از مشاوره تا هماهنگی فروش، ارتباطی شفاف و قابل اعتماد بسازم.
+            </p>
+            <div className="mb-8 mt-5 flex flex-wrap gap-2 sm:mb-9">
+              <span className="inline-flex items-center gap-1.5 rounded-xl bg-sky-50 px-3 py-2 text-xs font-black text-sky-700 ring-1 ring-sky-100">
+                <Handshake className="h-3.5 w-3.5" aria-hidden="true" />
+                مشاوره فروش
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-xl bg-amber-50 px-3 py-2 text-xs font-black text-amber-700 ring-1 ring-amber-100">
+                <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                ارتباط با مشتری
+              </span>
+            </div>
+          </div>
+        </div>
+      </article>
+    </>
+  );
+}
