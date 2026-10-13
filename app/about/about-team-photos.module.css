@@ -20,12 +20,12 @@
   box-shadow: 0 16px 38px rgba(76, 29, 149, 0.08) !important;
 }
 
-.photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberPhotoViolet"]) {
+.photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [data-team-photo="alireza"]) {
   background-image: url("/images/about/team/alireza-rohi.webp") !important;
   background-position: center 43% !important;
 }
 
-.photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberPhotoAmber"]) {
+.photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [data-team-photo="mahyar"]) {
   background-image: url("/images/about/team/mahyar-shabannia.webp") !important;
   background-position: center 15% !important;
 }
@@ -48,11 +48,11 @@
     align-self: stretch !important;
   }
 
-  .photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberPhotoViolet"]) {
+  .photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [data-team-photo="alireza"]) {
     background-position: center 45% !important;
   }
 
-  .photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberPhotoAmber"]) {
+  .photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [data-team-photo="mahyar"]) {
     background-position: center 13% !important;
   }
 }
@@ -85,11 +85,11 @@
     padding: 12px 8px 6px 4px !important;
   }
 
-  .photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberPhotoViolet"]) {
+  .photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [data-team-photo="alireza"]) {
     background-position: center 45% !important;
   }
 
-  .photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberPhotoAmber"]) {
+  .photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [data-team-photo="mahyar"]) {
     background-position: center 12% !important;
   }
 }
@@ -102,11 +102,11 @@
     min-height: 340px !important;
   }
 
-  .photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberPhotoViolet"]) {
+  .photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [data-team-photo="alireza"]) {
     background-position: center 44% !important;
   }
 
-  .photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberPhotoAmber"]) {
+  .photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [data-team-photo="mahyar"]) {
     background-position: center 12% !important;
   }
 }
@@ -118,11 +118,11 @@
     border-radius: 19px !important;
   }
 
-  .photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberPhotoViolet"]) {
+  .photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [data-team-photo="alireza"]) {
     background-position: center 36% !important;
   }
 
-  .photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [class*="memberPhotoAmber"]) {
+  .photoHook + :global(main[lang="fa"][dir="rtl"]) :global(#team [data-team-photo="mahyar"]) {
     background-position: center 26% !important;
   }
 }

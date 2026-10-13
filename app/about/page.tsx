@@ -317,6 +317,7 @@ export default function AboutPage() {
                 <div className={`${styles.memberCardInner} relative z-10 h-full`}>
                   <div
                     className={`${styles.memberPhotoSlot} ${styles.memberPhotoViolet}`}
+                    data-team-photo="alireza"
                     aria-label="جای عکس علیرضا روحی"
                   >
                     <span aria-hidden="true">ع</span>
@@ -353,6 +354,7 @@ export default function AboutPage() {
                 <div className={`${styles.memberCardInner} relative z-10 h-full`}>
                   <div
                     className={`${styles.memberPhotoSlot} ${styles.memberPhotoAmber}`}
+                    data-team-photo="mahyar"
                     aria-label="جای عکس مهدیار شعبان‌نیا"
                   >
                     <ShieldCheck className="h-16 w-16" aria-hidden="true" />
