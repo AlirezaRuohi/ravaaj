@@ -17,21 +17,21 @@ export default function manifest(): MetadataRoute.Manifest {
     categories: ["business", "productivity", "social"],
     icons: [
       {
-        src: "/icons/rawag-mark-192-v3.webp",
+        src: "/icons/rawag-pwa-192.png",
         sizes: "192x192",
-        type: "image/webp",
+        type: "image/png",
         purpose: "any",
       },
       {
-        src: "/icons/rawag-mark-512-v3.webp",
+        src: "/icons/rawag-pwa-512.png",
         sizes: "512x512",
-        type: "image/webp",
+        type: "image/png",
         purpose: "any",
       },
       {
-        src: "/icons/rawag-maskable-512-v3.webp",
+        src: "/icons/rawag-pwa-maskable-512.png",
         sizes: "512x512",
-        type: "image/webp",
+        type: "image/png",
         purpose: "maskable",
       },
     ],

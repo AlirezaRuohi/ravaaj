@@ -17,7 +17,7 @@ function run(command, args) {
   if (result.status !== 0) process.exit(result.status ?? 1);
 }
 
-// Remove obsolete icon routes and prepare versioned WebP assets before release tests.
+// Remove obsolete icon routes and prepare transparent PNG PWA assets before release tests.
 run(process.execPath, ["scripts/remove-generated-brand-icons.mjs"]);
 run(process.execPath, ["scripts/prepare-pwa-icons.mjs"]);
 
