@@ -193,13 +193,13 @@ function DashboardMetricCards({
   items: Array<{ label: string; value: string; detail: string; icon: LucideIcon; tone: Tone }>;
 }) {
   return (
-    <div className="grid gap-3 min-[520px]:grid-cols-2 xl:grid-cols-4">
+    <div className="grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-4">
       {items.map((item) => {
         const Icon = item.icon;
         const tone = toneClasses[item.tone];
 
         return (
-          <article key={item.label} className="dashboard-card p-4 text-right">
+          <article key={item.label} className="dashboard-card min-w-0 p-3 text-right sm:p-4">
             <div className="mb-4 flex items-center justify-between">
               <span className={cn("grid h-11 w-11 place-items-center rounded-2xl", tone.soft, tone.text)}>
                 <Icon className="h-5 w-5" />
@@ -207,8 +207,8 @@ function DashboardMetricCards({
               <span className={cn("h-2.5 w-2.5 rounded-full", tone.dot)} />
             </div>
             <p className="text-xs font-bold text-slate-500">{item.label}</p>
-            <p className={cn("mt-2 text-2xl font-black", tone.text)}>{item.value}</p>
-            <p className="mt-1 text-xs font-bold leading-6 text-slate-500">{item.detail}</p>
+            <p className={cn("mt-2 break-words text-xl font-black sm:text-2xl [overflow-wrap:anywhere]", tone.text)}>{item.value}</p>
+            <p className="mt-1 break-words text-[11px] font-bold leading-5 text-slate-500 sm:text-xs sm:leading-6">{item.detail}</p>
           </article>
         );
       })}
@@ -501,7 +501,7 @@ function CampaignManageDetail({ item, onBack, onEdit, onDelete }: { item: MyCamp
             <p className="mt-1 text-xs font-bold leading-6 text-slate-500">وضعیت اجرایی، مالی و زمان‌بندی این همراهی در یک نگاه.</p>
           </div>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-4">
           <CampaignDetailFact icon={Activity} label="چرخه همراهی" value={lifecycle} />
           <CampaignDetailFact icon={CircleDollarSign} label="مدل تأمین مالی" value={fundingModel} />
           <CampaignDetailFact icon={WalletCards} label="وضعیت وجوه" value={fundStatus} />
@@ -669,12 +669,12 @@ function CampaignsDashboardPanel() {
               <input value={campaignQuery} onChange={(event) => { setCampaignQuery(event.target.value); setPage(1); }} placeholder="جستجو در عنوان، دسته یا هدیه همراهی…" className="h-12 w-full rounded-2xl border border-violet-100 bg-white pl-11 pr-4 text-sm font-bold text-slate-700 outline-none placeholder:text-slate-400 focus:border-violet-400 focus:ring-4 focus:ring-violet-100" />
               <Search className="absolute left-4 top-4 h-4 w-4 text-slate-400" />
             </div>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="-mx-1 flex min-w-0 flex-wrap items-center gap-2 px-2 pb-3 pt-2 sm:mx-0 sm:px-0">
               {([
                 { value: "all", label: "همه", count: campaigns.length },
                 { value: "live", label: "فعال", count: campaigns.filter((campaign) => campaign.status === "published" || campaign.status === "approved").length },
                 { value: "review", label: "در حال بررسی", count: campaigns.filter((campaign) => campaign.status !== "published" && campaign.status !== "approved").length },
-              ] as const).map((filter) => <button key={filter.value} type="button" onClick={() => { setCampaignStatus(filter.value); setPage(1); }} className={cn("inline-flex h-10 items-center gap-2 rounded-2xl px-3.5 text-[11px] font-black transition", campaignStatus === filter.value ? "bg-violet-700 text-white shadow-lg shadow-violet-100" : "bg-white text-slate-500 ring-1 ring-violet-100 hover:bg-violet-50 hover:text-violet-700")}>{filter.label}<span className={cn("rounded-full px-1.5 py-0.5 text-[9px]", campaignStatus === filter.value ? "bg-white/15" : "bg-slate-50")}>{toFa(filter.count)}</span></button>)}
+              ] as const).map((filter) => <button key={filter.value} type="button" onClick={() => { setCampaignStatus(filter.value); setPage(1); }} className={cn("inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-2xl px-4 py-2 text-[11px] font-black transition", campaignStatus === filter.value ? "bg-violet-700 text-white shadow-lg shadow-violet-100" : "bg-white text-slate-500 ring-1 ring-violet-100 hover:bg-violet-50 hover:text-violet-700")}>{filter.label}<span className={cn("rounded-full px-1.5 py-0.5 text-[9px]", campaignStatus === filter.value ? "bg-white/15" : "bg-slate-50")}>{toFa(filter.count)}</span></button>)}
               <span className="mx-1 hidden h-6 w-px bg-violet-100 sm:block" aria-hidden="true" />
               <div className="inline-flex rounded-2xl bg-white p-1 ring-1 ring-violet-100" aria-label="نوع نمایش همراهی‌ها">
                 <button type="button" title="نمایش شبکه‌ای" onClick={() => changeCampaignView("grid")} aria-pressed={campaignView === "grid"} aria-label="نمایش شبکه‌ای" className={cn("grid h-8 w-9 place-items-center rounded-xl transition", campaignView === "grid" ? "bg-violet-700 text-white shadow-sm" : "text-slate-400 hover:bg-violet-50 hover:text-violet-700")}><LayoutGrid className="h-4 w-4" aria-hidden="true" /></button>
@@ -724,8 +724,8 @@ function CampaignsDashboardPanel() {
                 const pct = c.targetAmount > 0 ? Math.min(100, Math.round((c.currentAmount / c.targetAmount) * 100)) : 0;
                 return (
                   <article key={c.slug} className={cn("group overflow-hidden rounded-3xl border border-slate-100 bg-white shadow-sm transition hover:border-violet-200 hover:shadow-lg hover:shadow-violet-100/50", removing === c.slug && "scale-[.98] opacity-0")}>
-                    <div className="grid min-w-0 gap-0 md:grid-cols-[190px_minmax(0,1fr)_170px]">
-                      <Link href={`/me/hamrahi/${encodeURIComponent(c.slug)}${workspaceId ? `?workspace=${encodeURIComponent(workspaceId)}` : ""}`} className="relative block h-40 overflow-hidden bg-gradient-to-br from-violet-100 via-fuchsia-50 to-white md:h-full md:min-h-[156px]">
+                    <div className="grid min-w-0 gap-0 xl:grid-cols-[190px_minmax(0,1fr)_170px]">
+                      <Link href={`/me/hamrahi/${encodeURIComponent(c.slug)}${workspaceId ? `?workspace=${encodeURIComponent(workspaceId)}` : ""}`} className="relative block h-40 overflow-hidden bg-gradient-to-br from-violet-100 via-fuchsia-50 to-white xl:h-full xl:min-h-[156px]">
                         {c.image ? <RuntimeImage src={c.image} alt={c.title} className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]" /> : <div className="grid h-full place-items-center text-violet-300"><Rocket className="h-10 w-10" /></div>}
                         <div className="absolute inset-0 bg-gradient-to-t from-slate-950/45 via-transparent to-transparent" />
                         <span className="absolute bottom-3 right-3 rounded-full bg-white/90 px-2.5 py-1 text-[10px] font-black text-violet-700">{c.category}</span>

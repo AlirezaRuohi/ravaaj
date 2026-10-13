@@ -1232,7 +1232,7 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
   return (
     <div className="space-y-4">
       {common}
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-4">
         <Metric title="کل محصولات" value={metrics.total} hint="تعداد واقعی نتیجه سمت سرور" />
         <Metric title="در صف بررسی" value={metrics.pending} hint="در همین صفحه" tone="amber" />
         <Metric title="قابل نمایش" value={metrics.live} hint="در همین صفحه" tone="emerald" />
@@ -1393,13 +1393,13 @@ function Metric({ title, value, hint, tone = "slate" }: { title: string; value: 
 
 function ProductListCard({ product, onQuickStatus, onDelete }: { product: AdminProduct; onQuickStatus: (product: AdminProduct, nextStatus: string) => void; onDelete: (product: AdminProduct) => void }) {
   return (
-    <article className="group relative overflow-hidden rounded-[1.4rem] border border-slate-100 bg-white p-4 transition duration-300 hover:-translate-y-1 hover:border-violet-200 hover:shadow-[0_18px_50px_rgba(76,29,149,0.10)]">
+    <article className="group relative min-w-0 max-w-full overflow-hidden rounded-[1.4rem] border border-slate-100 bg-white p-3 transition duration-300 hover:-translate-y-1 hover:border-violet-200 hover:shadow-[0_18px_50px_rgba(76,29,149,0.10)] sm:p-4">
       <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-violet-600 opacity-0 transition duration-300 group-hover:opacity-100" />
-      <div className="flex gap-3">
-        <Link href={`/admin/products/${encodeURIComponent(product.id)}`} className="block h-20 w-20 shrink-0 cursor-pointer overflow-hidden rounded-2xl bg-slate-100 ring-1 ring-slate-100 transition duration-300 group-hover:scale-[1.03]">
+      <div className="flex min-w-0 flex-col gap-3 min-[440px]:flex-row">
+        <Link href={`/admin/products/${encodeURIComponent(product.id)}`} className="block h-36 w-full shrink-0 cursor-pointer overflow-hidden rounded-2xl bg-slate-100 ring-1 ring-slate-100 transition duration-300 group-hover:scale-[1.03] min-[440px]:h-20 min-[440px]:w-20">
           {product.coverImage ? <ResilientImage src={product.coverImage} alt={product.title} className="h-full w-full object-cover" fallback={<div className="grid h-full place-items-center text-xs font-black text-rose-500">کاور قابل دریافت نیست</div>} /> : <div className="grid h-full place-items-center text-xs font-black text-slate-400">بدون کاور</div>}
         </Link>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 max-w-full flex-1">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="min-w-0">
               <Link href={`/admin/products/${encodeURIComponent(product.id)}`} className="block cursor-pointer truncate text-sm font-black text-slate-950 transition hover:text-violet-700">
@@ -1422,7 +1422,7 @@ function ProductListCard({ product, onQuickStatus, onDelete }: { product: AdminP
             <span>آپدیت: {product.updatedAtFa}</span>
           </div>
 
-          <div className="mt-4 flex flex-wrap gap-2">
+          <div className="mt-4 flex min-w-0 flex-wrap gap-2">
             <Link href={`/admin/products/${encodeURIComponent(product.id)}`} className="admin-soft-link bg-violet-50 text-violet-700 ring-violet-100 hover:bg-violet-100">
               <Eye className="h-3.5 w-3.5" /> جزئیات محصول
             </Link>
@@ -1561,7 +1561,7 @@ function ProductDetail({ product, onDelete, onQuickStatus }: { product: AdminPro
         </div>
       </Card>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <Stat icon={Eye} label="بازدید" value={product.viewCount} />
         <Stat icon={Bookmark} label="ذخیره" value={product.saveCount} tone="blue" />
         <Stat icon={Heart} label="دنبال‌کننده" value={product.followCount} tone="rose" />

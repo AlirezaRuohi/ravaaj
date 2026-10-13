@@ -70,7 +70,7 @@ export function DashboardCollectionToolbar({
   extra?: ReactNode;
 }) {
   return (
-    <div className="mb-5 rounded-3xl border border-violet-100 bg-gradient-to-l from-violet-50/80 to-white p-3 sm:p-4">
+    <div className="mb-5 min-w-0 max-w-full rounded-3xl border border-violet-100 bg-gradient-to-l from-violet-50/80 to-white p-3 sm:p-4">
       <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
         <label className="relative min-w-0 flex-1 xl:max-w-xl">
           <span className="sr-only">جست‌وجو</span>
@@ -84,7 +84,7 @@ export function DashboardCollectionToolbar({
           <Search className="pointer-events-none absolute left-4 top-4 h-4 w-4 text-slate-400" />
         </label>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           {extra}
           <div className="inline-flex rounded-2xl bg-white p-1 ring-1 ring-violet-100" aria-label="نوع نمایش">
             <button
@@ -118,7 +118,7 @@ export function DashboardCollectionToolbar({
       </div>
 
       {tabs.length ? (
-        <div className="mt-3 flex gap-2 overflow-x-auto border-t border-violet-100 pt-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" aria-label="فیلتر فهرست">
+        <div className="mt-3 -mx-1 flex w-[calc(100%+0.5rem)] min-w-0 gap-2 overflow-x-auto overscroll-x-contain border-t border-violet-100 px-3 pb-4 pt-4 [scroll-padding-inline:0.75rem] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" aria-label="فیلتر فهرست">
           {tabs.map((tab) => {
             const selected = activeTab === tab.value;
             return (
@@ -129,7 +129,7 @@ export function DashboardCollectionToolbar({
                 aria-selected={selected}
                 onClick={() => onTabChange?.(tab.value)}
                 className={classNames(
-                  "inline-flex h-10 shrink-0 items-center gap-2 rounded-2xl px-3.5 text-[11px] font-black transition",
+                  "inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-2xl px-4 py-2 text-[11px] font-black leading-5 transition hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500",
                   selected ? "bg-violet-600 text-white shadow-lg shadow-violet-100" : "bg-white text-slate-500 ring-1 ring-violet-100 hover:bg-violet-50 hover:text-violet-700",
                 )}
               >

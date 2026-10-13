@@ -129,7 +129,7 @@ export function AdminShell({ children, admin, allowedSlugs }: { children: ReactN
 
         <div className="min-w-0 flex-1">
           <Topbar activeRoute={activeRoute} admin={admin} routes={visibleRoutes} onMenu={() => setMobileOpen(true)} />
-          <main id="admin-main" tabIndex={-1} className="mx-auto w-full max-w-[1520px] px-4 py-5 sm:px-5 lg:px-7 lg:py-6 2xl:px-8">
+          <main id="admin-main" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-[1520px] px-3 py-5 sm:px-5 lg:px-7 lg:py-6 2xl:px-8">
             {children}
           </main>
         </div>

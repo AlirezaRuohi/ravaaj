@@ -1308,7 +1308,7 @@ function ForMeOverviewCards({ metrics }: { metrics: OverviewMetrics | null }) {
   ];
 
   return (
-    <section className="grid gap-4 sm:grid-cols-2">
+    <section className="grid grid-cols-2 gap-2.5 sm:gap-4">
       {cards.map((item) => {
         const Icon = item.icon;
         const tone = toneClasses[item.tone];
@@ -1318,17 +1318,17 @@ function ForMeOverviewCards({ metrics }: { metrics: OverviewMetrics | null }) {
             key={item.title}
             href={item.href}
             onClick={(event) => handleDashboardLinkClick(item.href, event)}
-            className="group min-h-[190px] rounded-[2rem] border border-violet-100 bg-white p-5 text-right shadow-[0_14px_38px_rgba(76,29,149,0.045)] transition hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-[0_18px_46px_rgba(76,29,149,0.07)] lg:p-6"
+            className="group flex min-h-[148px] min-w-0 flex-col rounded-[1.4rem] border border-violet-100 bg-white p-3 text-right shadow-[0_14px_38px_rgba(76,29,149,0.045)] transition hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-[0_18px_46px_rgba(76,29,149,0.07)] sm:min-h-[190px] sm:rounded-[2rem] sm:p-5 lg:p-6"
           >
-            <div className="mb-5 flex items-center justify-between">
-              <span className={cn("grid h-14 w-14 place-items-center rounded-3xl", tone.soft, tone.text)}>
-                <Icon className="h-7 w-7" />
+            <div className="mb-3 flex min-w-0 flex-wrap items-center justify-between gap-2 sm:mb-5">
+              <span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-2xl sm:h-14 sm:w-14 sm:rounded-3xl", tone.soft, tone.text)}>
+                <Icon className="h-5 w-5 sm:h-7 sm:w-7" />
               </span>
-              <span className={cn("text-3xl font-black", tone.text)}>{item.value}</span>
+              <span className={cn("min-w-0 break-words text-xl font-black sm:text-3xl [overflow-wrap:anywhere]", tone.text)}>{item.value}</span>
             </div>
-            <p className="text-lg font-black text-slate-950">{item.title}</p>
-            <p className="mt-2 text-sm font-bold leading-7 text-slate-500">{item.detail}</p>
-            <span className="mt-5 inline-flex items-center gap-2 text-sm font-black text-violet-700">
+            <p className="break-words text-xs font-black leading-6 text-slate-950 sm:text-lg">{item.title}</p>
+            <p className="mt-1 break-words text-[11px] font-bold leading-5 text-slate-500 sm:mt-2 sm:text-sm sm:leading-7 [overflow-wrap:anywhere]">{item.detail}</p>
+            <span className="mt-auto inline-flex items-center gap-1.5 pt-3 text-xs font-black text-violet-700 sm:gap-2 sm:pt-5 sm:text-sm">
               مشاهده
               <ArrowLeft className="h-4 w-4 transition group-hover:-translate-x-1" />
             </span>
@@ -1410,13 +1410,13 @@ function DashboardMetricCards({
   items: Array<{ label: string; value: string; detail: string; icon: LucideIcon; tone: Tone }>;
 }) {
   return (
-    <div className="grid gap-3 min-[520px]:grid-cols-2 xl:grid-cols-4">
+    <div className="grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-4">
       {items.map((item) => {
         const Icon = item.icon;
         const tone = toneClasses[item.tone];
 
         return (
-          <article key={item.label} className="dashboard-card p-4 text-right">
+          <article key={item.label} className="dashboard-card min-w-0 p-3 text-right sm:p-4">
             <div className="mb-4 flex items-center justify-between">
               <span className={cn("grid h-11 w-11 place-items-center rounded-2xl", tone.soft, tone.text)}>
                 <Icon className="h-5 w-5" />
@@ -1424,8 +1424,8 @@ function DashboardMetricCards({
               <span className={cn("h-2.5 w-2.5 rounded-full", tone.dot)} />
             </div>
             <p className="text-xs font-bold text-slate-500">{item.label}</p>
-            <p className={cn("mt-2 text-2xl font-black", tone.text)}>{item.value}</p>
-            <p className="mt-1 text-xs font-bold leading-6 text-slate-500">{item.detail}</p>
+            <p className={cn("mt-2 break-words text-xl font-black sm:text-2xl [overflow-wrap:anywhere]", tone.text)}>{item.value}</p>
+            <p className="mt-1 break-words text-[11px] font-bold leading-5 text-slate-500 sm:text-xs sm:leading-6">{item.detail}</p>
           </article>
         );
       })}
@@ -3146,14 +3146,14 @@ function ProductManageDetail({
         </div>
       </section>
 
-      <section className="grid gap-3 min-[520px]:grid-cols-3 xl:grid-cols-6">
+      <section className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 xl:grid-cols-6">
         {stats.map((st) => {
           const t = toneClasses[st.tone];
           const StIcon = st.icon;
           return (
-            <article key={st.label} className="dashboard-card p-3 text-right sm:p-4">
+            <article key={st.label} className="dashboard-card min-w-0 p-3 text-right sm:p-4">
               <span className={cn("mb-3 grid h-10 w-10 place-items-center rounded-2xl", t.soft, t.text)}><StIcon className="h-5 w-5" /></span>
-              <p className="text-2xl font-black text-slate-950">{st.value}</p>
+              <p className="break-words text-xl font-black text-slate-950 sm:text-2xl [overflow-wrap:anywhere]">{st.value}</p>
               <p className="mt-1 text-xs font-bold text-slate-500">{st.label}</p>
             </article>
           );
@@ -4973,8 +4973,8 @@ function NeedsDashboardPanel() {
               <div className="space-y-3">
                 {pageItems.map((need) => (
                   <article key={need.slug} className={cn("group overflow-hidden rounded-3xl border border-slate-100 bg-white shadow-sm transition hover:border-violet-200 hover:shadow-lg", removing === need.slug && "scale-[.98] opacity-40")}>
-                    <div className="grid min-w-0 gap-0 sm:grid-cols-[130px_minmax(0,1fr)_150px]">
-                      <button type="button" onClick={() => setSelectedNeed(need)} className="relative block h-32 overflow-hidden bg-violet-50 sm:h-full sm:min-h-[132px]">
+                    <div className="grid min-w-0 gap-0 xl:grid-cols-[130px_minmax(0,1fr)_150px]">
+                      <button type="button" onClick={() => setSelectedNeed(need)} className="relative block h-32 overflow-hidden bg-violet-50 xl:h-full xl:min-h-[132px]">
                         {need.cover ? <RuntimeImage src={need.cover} alt={need.title} className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]" /> : <span className="grid h-full w-full place-items-center text-violet-300"><ClipboardList className="h-8 w-8" /></span>}
                       </button>
                       <button type="button" onClick={() => setSelectedNeed(need)} className="min-w-0 p-4 text-right">
@@ -4989,7 +4989,7 @@ function NeedsDashboardPanel() {
                           <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-emerald-700">{toFa(need.testers)} تستر آماده</span>
                         </div>
                       </button>
-                      <div className="flex flex-row gap-2 border-t border-slate-100 bg-slate-50/70 p-3 sm:flex-col sm:justify-center sm:border-r sm:border-t-0">
+                      <div className="flex flex-row gap-2 border-t border-slate-100 bg-slate-50/70 p-3 xl:flex-col xl:justify-center xl:border-r xl:border-t-0">
                         <button type="button" onClick={() => setSelectedNeed(need)} className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-2xl bg-violet-700 px-3 text-[11px] font-black text-white transition hover:bg-violet-800"><Pencil className="h-3.5 w-3.5" /> مدیریت</button>
                         <button type="button" onClick={() => setConfirmDel(need)} className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-2xl text-[11px] font-black text-rose-600 transition hover:bg-rose-50"><Trash2 className="h-3.5 w-3.5" /> حذف</button>
                       </div>
@@ -5032,7 +5032,7 @@ function ManageStat({ icon: Icon, label, value, tone }: { icon: LucideIcon; labe
   return (
     <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-3 text-center">
       <span className={cn("mx-auto mb-1.5 grid h-8 w-8 place-items-center rounded-xl", t.soft, t.text)}><Icon className="h-4 w-4" /></span>
-      <p className="text-[15px] font-black text-slate-900">{value}</p>
+      <p className="min-w-0 break-words text-[15px] font-black text-slate-900 [overflow-wrap:anywhere]">{value}</p>
       <p className="mt-0.5 text-[10px] font-bold text-slate-400">{label}</p>
     </div>
   );
@@ -5661,7 +5661,7 @@ function NeedManageDetail({
           </div>
         </div>
 
-        <div className="grid gap-4 p-4 sm:grid-cols-2 sm:p-5 xl:grid-cols-[repeat(4,minmax(0,1fr))_auto] xl:items-center">
+        <div className="grid grid-cols-2 gap-2.5 p-3 sm:gap-4 sm:p-5 xl:grid-cols-[repeat(4,minmax(0,1fr))_auto] xl:items-center">
           <ManageStat icon={Heart} label="حمایت کاربران" value={toFa(item.wants)} tone="rose" />
           <ManageStat icon={CheckCircle2} label="حاضر به تست" value={toFa(item.testers)} tone="emerald" />
           <ManageStat icon={CircleDollarSign} label="آماده پرداخت" value={toFa(item.willingToPay ?? 0)} tone="orange" />
@@ -5673,7 +5673,7 @@ function NeedManageDetail({
         </div>
       </section>
 
-      <nav className="dashboard-card grid gap-2 p-2 sm:grid-cols-2 xl:grid-cols-4" aria-label="بخش‌های مدیریت نیاز">
+      <nav className="dashboard-card grid grid-cols-2 gap-2 p-2 xl:grid-cols-4" aria-label="بخش‌های مدیریت نیاز">
         {([
           { id: "info", label: "اطلاعات اصلی", icon: ClipboardList },
           { id: "public", label: "صفحه عمومی", icon: LayoutGrid },

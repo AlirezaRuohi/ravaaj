@@ -1365,7 +1365,7 @@ export function ContentAdminClient({
           <ToastNotice message={message} onClose={() => setMessage(null)} />
         ) : null}
 
-        <div className="grid gap-3 md:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-4">
           <MetricCard title={`کل ${copy.singular}ها`} value={metrics.total} icon={<Icon className="h-5 w-5" />} />
           <MetricCard title="در صف بررسی" value={metrics.pending} tone="amber" icon={<AlertTriangle className="h-5 w-5" />} />
           <MetricCard title="تأیید/منتشر شده" value={metrics.live} tone="emerald" icon={<CheckCircle2 className="h-5 w-5" />} />
@@ -2010,10 +2010,10 @@ function ContentRow({
   return (
     <article className="group relative overflow-hidden bg-white transition hover:bg-violet-50/25">
       <div className="absolute inset-y-5 right-0 w-1 rounded-l-full bg-violet-600 opacity-0 transition group-hover:opacity-100" />
-      <div className="grid gap-4 p-4 lg:grid-cols-[116px_minmax(0,1fr)] lg:p-5">
+      <div className="grid min-w-0 gap-3 p-3 sm:grid-cols-[112px_minmax(0,1fr)] sm:gap-4 sm:p-4 lg:grid-cols-[116px_minmax(0,1fr)] lg:p-5">
         <Link
           href={detailPath}
-          className="group/media relative min-h-[116px] overflow-hidden rounded-[1.75rem] bg-slate-100 text-right ring-1 ring-slate-100 transition hover:ring-violet-200"
+          className="group/media relative block h-36 min-w-0 overflow-hidden rounded-[1.4rem] bg-slate-100 text-right ring-1 ring-slate-100 transition hover:ring-violet-200 sm:h-auto sm:min-h-[116px] sm:rounded-[1.75rem]"
         >
           {item.coverImage || item.image ? (
             <RuntimeImage
@@ -2040,7 +2040,7 @@ function ContentRow({
           </span>
         </Link>
 
-        <div className="min-w-0 rounded-[1.75rem] border border-slate-100 bg-white/80 p-4 shadow-[0_14px_40px_rgba(15,23,42,0.04)] transition group-hover:border-violet-100 group-hover:shadow-[0_20px_60px_rgba(124,58,237,0.10)]">
+        <div className="min-w-0 max-w-full rounded-[1.4rem] border border-slate-100 bg-white/80 p-3 shadow-[0_14px_40px_rgba(15,23,42,0.04)] transition group-hover:border-violet-100 group-hover:shadow-[0_20px_60px_rgba(124,58,237,0.10)] sm:rounded-[1.75rem] sm:p-4">
           <div className="flex flex-col gap-3 xl:flex-row xl:items-start xl:justify-between">
             <div className="min-w-0 flex-1">
               <div className="mb-2 flex flex-wrap items-center gap-2">
@@ -2055,7 +2055,7 @@ function ContentRow({
               </div>
               <Link
                 href={detailPath}
-                className="block max-w-full text-right text-lg font-black leading-8 text-slate-950 transition hover:text-violet-700"
+                className="block max-w-full break-words text-right text-base font-black leading-7 text-slate-950 transition hover:text-violet-700 sm:text-lg sm:leading-8"
               >
                 {item.title}
               </Link>
@@ -2073,8 +2073,8 @@ function ContentRow({
 
           <ContentStatPills item={item} entity={entity} />
 
-          <div className="mt-4 flex flex-col gap-3 border-t border-slate-100 pt-4 xl:flex-row xl:items-center xl:justify-between">
-            <div className="grid gap-2 text-[11px] font-black text-slate-400 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-4 flex min-w-0 flex-col gap-3 border-t border-slate-100 pt-4 xl:flex-row xl:items-center xl:justify-between">
+            <div className="grid min-w-0 gap-2 text-[11px] font-black text-slate-400 sm:grid-cols-2 xl:grid-cols-4">
               <span className="rounded-2xl bg-slate-50 px-3 py-2">مالک: {item.ownerName || item.creatorName || "—"}</span>
               <span className="rounded-2xl bg-slate-50 px-3 py-2">دسته: {item.category || "بدون دسته"}</span>
               <span className="rounded-2xl bg-slate-50 px-3 py-2">آپدیت: {item.updatedAtFa || item.publishedAtFa || "—"}</span>
@@ -2082,7 +2082,7 @@ function ContentRow({
                 {primaryMetric ? primaryMetric.toLocaleString("fa-IR") : "۰"} {entity === "campaigns" ? "همراه" : "تعامل"}
               </span>
             </div>
-            <div className="flex flex-wrap items-center gap-2 xl:justify-end">
+            <div className="flex min-w-0 flex-wrap items-center gap-2 xl:justify-end">
               <SmartContentActions item={item} onStatus={onStatus} />
               <Button size="sm" variant="danger" onClick={() => onDelete(item)}>
                 <Trash2 className="h-4 w-4" /> حذف
@@ -2143,7 +2143,7 @@ function ContentGridCard({
         </div>
       </Link>
 
-      <div className="flex flex-1 flex-col p-5">
+      <div className="flex min-w-0 flex-1 flex-col p-4 sm:p-5">
         <div className="min-w-0">
           <Link href={detailPath} className="line-clamp-2 block text-lg font-black leading-8 text-slate-950 transition hover:text-violet-700">{item.title}</Link>
           <p className="mt-2 line-clamp-3 text-sm font-bold leading-7 text-slate-500">{item.summary || item.subtitle || item.description || (entity === "campaigns" ? "معرفی کوتاهی برای همراهی ثبت نشده است." : "خلاصه‌ای ثبت نشده است.")}</p>
@@ -2155,7 +2155,7 @@ function ContentGridCard({
           {meta.map((entry) => (
             <div key={entry.label} className="rounded-2xl bg-slate-50 px-3 py-2.5 ring-1 ring-slate-100">
               <p className="text-[11px] font-black text-slate-400">{entry.label}</p>
-              <p className="mt-1 truncate text-xs font-black text-slate-700">{entry.value}</p>
+              <p className="mt-1 break-words text-xs font-black text-slate-700 [overflow-wrap:anywhere]">{entry.value}</p>
             </div>
           ))}
         </div>

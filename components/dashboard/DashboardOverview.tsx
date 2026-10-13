@@ -404,7 +404,7 @@ export function DashboardOverview() {
           </div>
         </section>
       ) : content ? (
-        <section className="grid gap-2.5 md:grid-cols-3">
+        <section className="grid grid-cols-2 gap-2.5 md:grid-cols-3">
           {metrics.map((metric) => {
             const Icon = metric.icon;
             return (
@@ -412,13 +412,13 @@ export function DashboardOverview() {
                 key={metric.label}
                 href={metric.href}
                 onClick={(event) => navigateDashboard(metric.href, event)}
-                className="group rounded-[1.35rem] bg-white p-4 text-right no-underline shadow-[0_8px_24px_rgba(15,23,42,.045)] ring-1 ring-slate-100/90 transition hover:ring-violet-100 hover:shadow-[0_12px_28px_rgba(76,29,149,.06)]"
+                className="group min-w-0 rounded-[1.35rem] bg-white p-3 text-right no-underline shadow-[0_8px_24px_rgba(15,23,42,.045)] ring-1 ring-slate-100/90 transition hover:ring-violet-100 hover:shadow-[0_12px_28px_rgba(76,29,149,.06)] sm:p-4"
               >
                 <div className="flex items-center justify-between gap-3">
                   <span className="grid h-10 w-10 place-items-center rounded-[14px] bg-violet-50 text-violet-700">
                     <Icon className="h-5 w-5" />
                   </span>
-                  <strong className="text-2xl font-black text-slate-950">{fa(metric.value)}</strong>
+                  <strong className="break-words text-xl font-black text-slate-950 sm:text-2xl [overflow-wrap:anywhere]">{fa(metric.value)}</strong>
                 </div>
                 <p className="mt-3 text-sm font-black text-slate-800">{metric.label}</p>
                 <p className="mt-1 text-[11px] font-bold text-slate-400">{metric.detail}</p>
