@@ -17,11 +17,9 @@ function run(command, args) {
   if (result.status !== 0) process.exit(result.status ?? 1);
 }
 
-// Branding stays fully static: app/icon.ico is the browser favicon.
-// The install prompt uses /icons/ravaj-install.svg, while the launcher
-// uses the dedicated /icons/ravaj-pwa.svg maskable asset.
-// Remove only stale App Router metadata files left by older revisions.
+// Remove obsolete icon routes and prepare versioned WebP assets before release tests.
 run(process.execPath, ["scripts/remove-generated-brand-icons.mjs"]);
+run(process.execPath, ["scripts/prepare-pwa-icons.mjs"]);
 
 if (isProductionDeployment || process.env.VALIDATE_PRODUCTION_ENV === "true") {
   run(process.execPath, ["scripts/validate-production-env.mjs"]);
