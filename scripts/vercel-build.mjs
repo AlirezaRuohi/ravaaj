@@ -49,6 +49,7 @@ if (isProductionDeployment) {
   run(process.execPath, ["scripts/assert-production-database-provider.mjs"]);
   run(process.execPath, ["scripts/reconcile-production-migrations.mjs"]);
   run(executable("prisma"), ["migrate", "deploy"]);
+  run(executable("tsx"), ["scripts/repair-personal-workspace-provisioning.ts"]);
   run(executable("tsx"), ["scripts/database-doctor.ts"]);
   run(executable("prisma"), ["migrate", "status"]);
   run(yarn, ["rawag-plus:preflight:production"]);
