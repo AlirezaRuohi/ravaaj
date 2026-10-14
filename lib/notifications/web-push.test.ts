@@ -64,9 +64,12 @@ test("VAPID token is ES256 and validates against the configured public key", () 
   const ecdh = crypto.createECDH("prime256v1");
   ecdh.generateKeys();
   const publicBytes = ecdh.getPublicKey();
+  const rawPrivateKey = ecdh.getPrivateKey();
+  const privateKey = Buffer.alloc(32);
+  rawPrivateKey.copy(privateKey, 32 - rawPrivateKey.length);
   const config = parseWebPushConfig({
     publicKey: publicBytes.toString("base64url"),
-    privateKey: ecdh.getPrivateKey().toString("base64url"),
+    privateKey: privateKey.toString("base64url"),
     subject: "https://rawag.ir",
   });
   assert.ok(config);
