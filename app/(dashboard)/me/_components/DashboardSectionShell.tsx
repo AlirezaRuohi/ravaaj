@@ -15,7 +15,7 @@ export function DashboardSectionShell({
   children: ReactNode;
 }) {
   return (
-    <section className="dashboard-card p-4 sm:p-5">
+    <section className="dashboard-card w-full min-w-0 max-w-full p-3 sm:p-5">
       <div className="mb-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
         <div className="flex items-start gap-3 text-right">
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-700">

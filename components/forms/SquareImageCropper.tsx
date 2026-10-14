@@ -114,7 +114,7 @@ export function SquareImageCropper({
   }
 
   return (
-    <div className="rounded-3xl border border-violet-100 bg-white p-4 text-center shadow-[0_20px_60px_rgba(88,28,135,0.14)]" dir="rtl">
+    <div className="w-full min-w-0 max-w-full rounded-3xl border border-violet-100 bg-white p-2 text-center shadow-[0_20px_60px_rgba(88,28,135,0.14)] sm:p-4" dir="rtl">
       <p className="text-sm font-black text-slate-950">{title}</p>
       <p className="mt-1 text-[11px] font-bold leading-5 text-slate-500">{hint}</p>
       <div className="mt-4 flex justify-center">

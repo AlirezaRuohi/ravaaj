@@ -834,3 +834,25 @@
     padding-bottom: .75rem;
   }
 }
+
+/* Product list, detail and editor: mobile width is constrained to the viewport. */
+.admin-product-layout {
+  width: 100%;
+  min-width: 0;
+  max-width: 1280px;
+}
+.admin-product-layout .grid > * {
+  min-width: 0;
+}
+.admin-product-layout :where(.admin-card, .admin-product-editor-shell, input, select, textarea) {
+  min-width: 0;
+  max-width: 100%;
+}
+.admin-product-layout :where(h1, h2, h3, p, a) {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 767px) {
+  .admin-product-layout {
+    max-width: calc(100vw - 24px);
+  }
+}

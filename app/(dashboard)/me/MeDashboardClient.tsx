@@ -3105,7 +3105,7 @@ function ProductManageDetail({
   const productTagSuggestions = (PRODUCT_EDIT_TAG_SUGGESTIONS[editValues.category] ?? PRODUCT_EDIT_DEFAULT_TAGS).filter((tag) => !editValues.tags.includes(tag));
 
   return (
-    <div className="dashboard-panel-enter space-y-5">
+    <div data-product-dashboard className="dashboard-product-layout dashboard-panel-enter mx-auto w-full min-w-0 max-w-[calc(100vw-24px)] space-y-4 sm:max-w-[1280px] sm:space-y-5">
       <UploadRulesDialog rule={uploadRule?.rule ?? null} onClose={() => setUploadRule(null)} onContinue={() => uploadRule?.onContinue()} />
       <section className="dashboard-card overflow-hidden p-4 sm:p-5 lg:p-6">
         <button type="button" onClick={onBack} className="ravaj-back-link mb-4">
@@ -3160,13 +3160,13 @@ function ProductManageDetail({
         })}
       </section>
 
-      <section className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="space-y-5">
+      <section className="grid w-full min-w-0 max-w-full grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-[minmax(0,1fr)_360px] xl:gap-5">
+        <div className="min-w-0 max-w-full space-y-5">
           <SectionShell title="ویرایش اطلاعات محصول" icon={ClipboardList}>
             <div className="space-y-4">
               {productEditError ? <p className="rounded-2xl bg-rose-50 px-3 py-2.5 text-[11px] font-black text-rose-600 ring-1 ring-rose-100">{productEditError}</p> : null}
 
-              <div className="grid gap-3 md:grid-cols-2">
+              <div className="grid min-w-0 max-w-full grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-2">
                   <DashboardEditInput label="نام محصول" value={editValues.name} onChange={(v) => setEditField("name", v)} />
                   <DashboardEditSelect label="دسته‌بندی" value={editValues.category} onChange={(v) => setEditField("category", v)} options={PRODUCT_EDIT_CATEGORIES} placeholder="انتخاب دسته‌بندی" />
 
@@ -3191,7 +3191,7 @@ function ProductManageDetail({
           </SectionShell>
 
           <SectionShell title="مدیریت مدیا" icon={Video}>
-            <div className="grid gap-3 lg:grid-cols-2">
+            <div className="grid min-w-0 max-w-full grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-2">
               <div className="rounded-3xl border border-violet-100 bg-violet-50/60 p-3 text-right ring-1 ring-violet-100/60">
                 <div className="mb-3 flex items-start justify-between gap-3">
                   <div>
@@ -3285,13 +3285,13 @@ function ProductManageDetail({
                   ) : null}
                 </div>
               </div>
-              <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+              <div className="grid min-w-0 max-w-full grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
                 <input dir="ltr" value={manualGalleryUrls} onChange={(e) => setManualGalleryUrls(e.target.value)} placeholder="https://example.com/one.webp, https://example.com/two.jpg" className="h-11 rounded-2xl border border-slate-200 bg-white px-3 text-left text-xs font-bold text-slate-700 outline-none transition focus:border-violet-300 focus:ring-4 focus:ring-violet-100" />
                 <button type="button" disabled={savingMedia !== null || !manualGalleryUrls.trim()} onClick={addManualGalleryUrls} className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-violet-700 px-4 text-xs font-black text-white transition hover:bg-violet-800 disabled:opacity-50">
                   <Plus className="h-4 w-4" /> افزودن URL
                 </button>
               </div>
-              <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+              <div className="mt-3 grid min-w-0 max-w-full grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
                 {gallery.length ? gallery.map((g) => (
                   <div key={g.src} className="group relative overflow-hidden rounded-2xl bg-white ring-1 ring-slate-100">
                     <RuntimeImage src={g.src} alt={g.alt || item.name} className="h-28 w-full object-cover transition duration-500 group-hover:scale-105" />
@@ -3359,8 +3359,8 @@ function ProductManageDetail({
                       </div>
                     ) : null}
                     {replyOpen === d.id ? (
-                      <div className="mt-2.5 flex items-end gap-2">
-                        <textarea value={replyText} onChange={(e) => setReplyText(e.target.value)} rows={2} placeholder="پاسخت را بنویس…" className="min-h-[44px] flex-1 resize-none rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs font-semibold leading-6 text-slate-700 outline-none transition focus:border-violet-300 focus:bg-white focus:ring-4 focus:ring-violet-100" />
+                      <div className="mt-2.5 flex min-w-0 max-w-full flex-wrap items-end gap-2 sm:flex-nowrap">
+                        <textarea value={replyText} onChange={(e) => setReplyText(e.target.value)} rows={2} placeholder="پاسخت را بنویس…" className="min-h-[44px] min-w-0 flex-[1_1_180px] resize-none rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs font-semibold leading-6 text-slate-700 outline-none transition focus:border-violet-300 focus:bg-white focus:ring-4 focus:ring-violet-100" />
                         <button type="button" onClick={() => sendReply(d.id)} disabled={sendingReply || !replyText.trim()} className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-violet-700 px-3 text-xs font-black text-white transition hover:bg-violet-800 disabled:opacity-50">
                           <Send className={cn("h-3.5 w-3.5", sendingReply && "animate-pulse")} /> ارسال
                         </button>
@@ -3531,7 +3531,7 @@ function ProductManageDetail({
               {productEditError ? <p className="rounded-2xl bg-rose-50 px-3 py-2.5 text-[11px] font-black text-rose-600 ring-1 ring-rose-100">{productEditError}</p> : null}
 
               <div className="rounded-2xl bg-slate-50/70 p-3 ring-1 ring-slate-100">
-                <div className="grid gap-2.5 md:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)]">
+                <div className="grid min-w-0 max-w-full grid-cols-[minmax(0,1fr)] gap-2.5 md:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)]">
                   <DashboardEditInput label="سؤال" value={faqQuestionDraft} onChange={setFaqQuestionDraft} />
                   <DashboardEditTextArea label="پاسخ" value={faqAnswerDraft} onChange={setFaqAnswerDraft} rows={1} />
                 </div>
@@ -3577,7 +3577,7 @@ function ProductManageDetail({
           </section>
         </div>
 
-        <div className="space-y-5">
+        <div className="min-w-0 max-w-full space-y-5">
           <SectionShell title="ثبت تغییرات محصول" icon={Save}>
             <div className="space-y-3">
               <p className="text-xs font-bold leading-6 text-slate-500">تمام تغییرات اطلاعات، نشان‌ها، محصولات مرتبط و پرسش‌های متداول فقط با همین دکمه ذخیره می‌شود.</p>
@@ -3700,9 +3700,9 @@ function ProductManageDetail({
                 { label: "تاریخ ثبت", value: createdFa },
                 { label: "نشانی صفحه", value: `/products/${item.slug}` },
               ].map((f) => (
-                <div key={f.label} className="flex items-center justify-between gap-3 rounded-2xl border border-slate-100 bg-white px-3.5 py-2.5">
+                <div key={f.label} className="flex min-w-0 max-w-full items-center justify-between gap-3 rounded-2xl border border-slate-100 bg-white px-3.5 py-2.5">
                   <span className="shrink-0 text-xs font-bold text-slate-400">{f.label}</span>
-                  <span className="truncate text-xs font-black text-slate-800" dir={f.label === "نشانی صفحه" ? "ltr" : "rtl"}>{f.value}</span>
+                  <span className="min-w-0 max-w-full flex-1 truncate text-xs font-black text-slate-800" dir={f.label === "نشانی صفحه" ? "ltr" : "rtl"} title={f.value}>{f.value}</span>
                 </div>
               ))}
             </div>
@@ -4090,7 +4090,7 @@ function ProductsDashboardPanel() {
   }
 
   return (
-    <div className="dashboard-panel-enter space-y-5">
+    <div data-product-dashboard className="dashboard-product-layout dashboard-panel-enter mx-auto w-full min-w-0 max-w-[calc(100vw-24px)] space-y-4 sm:max-w-[1280px] sm:space-y-5">
       <TabPageHeader
         eyebrow="مدیریت محصولات"
         title="محصولات من"
@@ -4157,9 +4157,9 @@ function ProductsDashboardPanel() {
             <button type="button" onClick={() => { setProductQuery(""); setProductTab("all"); setPage(1); }} className="mt-3 text-xs font-black text-violet-700 hover:underline">پاک کردن فیلترها</button>
           </div>
         ) : (
-          <div className={productView === "grid" ? "grid gap-3 sm:grid-cols-2 xl:grid-cols-3" : "space-y-3"}>
+          <div className={productView === "grid" ? "grid min-w-0 max-w-full grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 xl:grid-cols-3" : "min-w-0 max-w-full space-y-3"}>
             {pagedProducts.map((item) => (
-              <div key={item.slug || item.title} className={cn("group relative transition-all duration-200 ease-out", removing === item.slug && "scale-95 opacity-0")}>
+              <div key={item.slug || item.title} className={cn("group relative min-w-0 max-w-full transition-all duration-200 ease-out", removing === item.slug && "scale-95 opacity-0")}>
                 {productView === "grid" ? <WorkItemCard item={item} onOpen={() => setSelectedProduct(item)} /> : <WorkItemListRow item={item} onOpen={() => setSelectedProduct(item)} />}
                 <CardHoverActions editLabel="مدیریت محصول" onEdit={(e) => { e.stopPropagation(); setSelectedProduct(item); }} onDelete={(e) => { e.stopPropagation(); setConfirmDel(item); }} />
               </div>
@@ -4173,7 +4173,7 @@ function ProductsDashboardPanel() {
             نمایش {(safePage - 1) * currentPerPage + 1} تا {Math.min(safePage * currentPerPage, sortedProducts.length)} از {sortedProducts.length} محصول
           </p>
 
-          <div className="flex items-center gap-2">
+          <div className="flex max-w-full flex-wrap items-center justify-center gap-2">
             <button
               type="button"
               disabled={safePage === 1}
@@ -6828,9 +6828,9 @@ function ConfirmDeleteModal({ message, title = "حذف از داشبورد", con
 
 function DashboardEditInput({ label, value, onChange, placeholder, maxLength, dir = "rtl" }: { label: string; value: string; onChange: (value: string) => void; placeholder?: string; maxLength?: number; dir?: "rtl" | "ltr" }) {
   return (
-    <label className="block">
+    <label className="block min-w-0 max-w-full">
       <span className="mb-1.5 block text-xs font-black text-slate-600">{label}</span>
-      <div className="relative">
+      <div className="relative min-w-0 max-w-full">
         <input
           value={value}
           maxLength={maxLength}
@@ -6838,7 +6838,7 @@ function DashboardEditInput({ label, value, onChange, placeholder, maxLength, di
           placeholder={placeholder}
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={(e) => e.stopPropagation()}
-          className="h-11 w-full rounded-2xl border border-slate-200 bg-white px-3 text-sm font-bold text-slate-800 outline-none transition placeholder:text-slate-300 focus:border-violet-300 focus:ring-4 focus:ring-violet-100"
+          className="h-11 w-full min-w-0 max-w-full rounded-2xl border border-slate-200 bg-white px-3 text-sm font-bold text-slate-800 outline-none transition placeholder:text-slate-300 focus:border-violet-300 focus:ring-4 focus:ring-violet-100"
         />
         {maxLength ? <span className="pointer-events-none absolute bottom-1.5 left-2 rounded-full bg-white/85 px-2 py-0.5 text-[10px] font-black text-slate-400">{value.length}/{maxLength}</span> : null}
       </div>
@@ -6876,7 +6876,7 @@ function DashboardEditSelect({ label, value, onChange, options, placeholder = "�
   };
 
   return (
-    <div ref={wrapRef} className="relative">
+    <div ref={wrapRef} className="relative min-w-0 max-w-full">
       <span className="mb-1.5 block text-xs font-black text-slate-600">{label}</span>
       <button
         type="button"
@@ -6885,7 +6885,7 @@ function DashboardEditSelect({ label, value, onChange, options, placeholder = "�
         onClick={() => setOpen((current) => !current)}
         onKeyDown={(e) => e.stopPropagation()}
         className={cn(
-          "group flex h-11 w-full items-center justify-between gap-3 rounded-2xl border bg-white px-3 text-right text-sm font-bold outline-none transition",
+          "group flex h-11 w-full min-w-0 max-w-full items-center justify-between gap-3 rounded-2xl border bg-white px-3 text-right text-sm font-bold outline-none transition",
           open ? "border-violet-300 ring-4 ring-violet-100" : "border-slate-200 hover:border-violet-200 hover:bg-violet-50/40",
           value ? "text-slate-800" : "text-slate-400",
         )}
@@ -6896,7 +6896,7 @@ function DashboardEditSelect({ label, value, onChange, options, placeholder = "�
         </span>
       </button>
       {open ? (
-        <div className="absolute left-0 right-0 top-[calc(100%+8px)] z-[80] overflow-hidden rounded-2xl border border-violet-100 bg-white p-1.5 text-right shadow-[0_24px_70px_rgba(49,32,105,0.18)] ring-1 ring-violet-50" role="listbox">
+        <div className="absolute left-0 right-0 max-w-full top-[calc(100%+8px)] z-[80] overflow-hidden rounded-2xl border border-violet-100 bg-white p-1.5 text-right shadow-[0_24px_70px_rgba(49,32,105,0.18)] ring-1 ring-violet-50" role="listbox">
           <button
             type="button"
             onClick={() => choose("")}
@@ -6936,10 +6936,10 @@ function DashboardEditSelect({ label, value, onChange, options, placeholder = "�
 
 function DashboardEditTextArea({ label, value, onChange, placeholder, maxLength, rows = 3, hint }: { label: string; value: string; onChange: (value: string) => void; placeholder?: string; maxLength?: number; rows?: number; hint?: string }) {
   return (
-    <label className="block">
+    <label className="block min-w-0 max-w-full">
       <span className="mb-1.5 block text-xs font-black text-slate-600">{label}</span>
       {hint ? <span className="mb-1.5 block text-[11px] font-bold leading-5 text-slate-400">{hint}</span> : null}
-      <div className="relative">
+      <div className="relative min-w-0 max-w-full">
         <textarea
           value={value}
           rows={rows}
@@ -6947,7 +6947,7 @@ function DashboardEditTextArea({ label, value, onChange, placeholder, maxLength,
           placeholder={placeholder}
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={(e) => e.stopPropagation()}
-          className="w-full resize-none rounded-2xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold leading-7 text-slate-700 outline-none transition placeholder:text-slate-300 focus:border-violet-300 focus:ring-4 focus:ring-violet-100"
+          className="w-full min-w-0 max-w-full resize-none rounded-2xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold leading-7 text-slate-700 outline-none transition placeholder:text-slate-300 focus:border-violet-300 focus:ring-4 focus:ring-violet-100"
         />
         {maxLength ? <span className="pointer-events-none absolute bottom-2 left-3 rounded-full bg-white/85 px-2 py-0.5 text-[10px] font-black text-slate-400">{value.length}/{maxLength}</span> : null}
       </div>

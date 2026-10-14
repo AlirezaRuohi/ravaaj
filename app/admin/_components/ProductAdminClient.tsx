@@ -1191,7 +1191,7 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
 
   if (mode === "detail") {
     return (
-      <div className="space-y-4">
+      <div className="admin-product-layout mx-auto w-full min-w-0 max-w-[1280px] space-y-4">
         {common}
         {loading ? <LoadingState text="در حال دریافت جزئیات محصول…" /> : selectedProduct ? (
           <ProductDetail product={selectedProduct} onDelete={requestDeleteProduct} onQuickStatus={quickStatus} />
@@ -1202,7 +1202,7 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
 
   if (mode === "edit" || mode === "new") {
     return (
-      <div className="space-y-4">
+      <div className="admin-product-layout mx-auto w-full min-w-0 max-w-[1280px] space-y-4">
         {common}
         {loading && mode === "edit" ? <LoadingState text="در حال آماده‌سازی فرم ویرایش…" /> : (
           <ProductEditor
@@ -1230,7 +1230,7 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
   }
 
   return (
-    <div className="space-y-4">
+    <div className="admin-product-layout mx-auto w-full min-w-0 max-w-[1280px] space-y-4">
       {common}
       <div className="grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-4">
         <Metric title="کل محصولات" value={metrics.total} hint="تعداد واقعی نتیجه سمت سرور" />
@@ -1245,7 +1245,7 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
               <h2 className="text-base font-black text-slate-950">لیست عملیاتی محصولات</h2>
               <p className="mt-1 text-xs font-bold text-slate-400">محصولات را با جستجو، فیلتر وضعیت و اکشن‌های سریع مدیریت کن.</p>
             </div>
-            <div className="flex min-w-0 flex-col gap-2 xl:min-w-[760px]">
+            <div className="flex w-full min-w-0 max-w-full flex-col gap-2 xl:w-auto xl:min-w-[min(760px,100%)]">
               <div className="relative min-w-0">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                 <input value={query} onChange={(e) => { setQuery(e.target.value); setPage(1); }} className="admin-search-input" placeholder="جستجو در محصول، مالک یا slug…" />
@@ -1274,10 +1274,10 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
             </div>
           </div>
         </div>
-        <div className="max-h-[calc(100dvh-280px)] overflow-y-auto p-3 admin-scrollbar">
+        <div className="max-h-[calc(100dvh-280px)] min-w-0 max-w-full overflow-y-auto p-2.5 admin-scrollbar sm:p-3">
           {loading ? <LoadingState text="در حال دریافت محصولات…" /> : null}
           {!loading && filtered.length === 0 ? <div className="rounded-2xl bg-slate-50 p-8 text-center text-sm font-black text-slate-400">محصولی با این فیلترها پیدا نشد.</div> : null}
-          <div className={cn("grid gap-3 transition-all duration-300", viewMode === "double" ? "xl:grid-cols-2" : "grid-cols-1")}>
+          <div className={cn("grid min-w-0 max-w-full grid-cols-[minmax(0,1fr)] gap-3 transition-all duration-300", viewMode === "double" && "xl:grid-cols-2")}>
             {filtered.map((p) => (
               <ProductListCard key={p.id} product={p} onQuickStatus={quickStatus} onDelete={requestDeleteProduct} />
             ))}
@@ -1496,7 +1496,7 @@ function ProductDetail({ product, onDelete, onQuickStatus }: { product: AdminPro
   ];
 
   return (
-    <div className="space-y-4">
+    <div className="min-w-0 max-w-full space-y-4">
       {correctionOpen ? (
         <div className="fixed inset-0 z-[96] grid place-items-center bg-slate-950/45 p-4 backdrop-blur-sm" role="presentation" onMouseDown={() => setCorrectionOpen(false)}>
           <div role="dialog" aria-modal="true" aria-labelledby="product-correction-title" className="w-full max-w-lg rounded-[2rem] border border-amber-100 bg-white p-5 text-right shadow-[0_30px_90px_rgba(15,23,42,0.22)]" onMouseDown={(event) => event.stopPropagation()} onKeyDown={(event) => { if (event.key === "Escape") setCorrectionOpen(false); }}>
@@ -1522,7 +1522,7 @@ function ProductDetail({ product, onDelete, onQuickStatus }: { product: AdminPro
       ) : null}
       <Card className="overflow-hidden">
         <div className="h-1.5 bg-gradient-to-l from-violet-700 via-violet-600 to-amber-400" />
-        <div className="grid gap-5 p-4 xl:grid-cols-[minmax(0,1fr)_300px] xl:p-5">
+        <div className="grid w-full min-w-0 max-w-full grid-cols-[minmax(0,1fr)] gap-5 p-4 xl:grid-cols-[minmax(0,1fr)_300px] xl:p-5">
           <div className="flex min-w-0 flex-col gap-4 md:flex-row">
             <div className="h-32 w-full shrink-0 overflow-hidden rounded-[1.75rem] bg-slate-100 ring-1 ring-slate-100 md:w-40">
               {product.coverImage ? <ResilientImage src={product.coverImage} alt={product.title} className="h-full w-full object-cover" fallback={<div className="grid h-full place-items-center text-xs font-black text-rose-500">کاور قابل دریافت نیست</div>} /> : <div className="grid h-full place-items-center text-xs font-black text-slate-400">بدون کاور</div>}
@@ -1592,7 +1592,7 @@ function ProductDetail({ product, onDelete, onQuickStatus }: { product: AdminPro
       </Card>
 
       {activeTab === "overview" ? (
-        <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="grid w-full min-w-0 max-w-full grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
           <Section title="اطلاعات اصلی" icon={Info}>
             <div className="grid gap-2 md:grid-cols-2">
               <InfoRow label="عنوان" value={product.title} />
@@ -1682,7 +1682,7 @@ function ProductDetail({ product, onDelete, onQuickStatus }: { product: AdminPro
       ) : null}
 
       {activeTab === "media" ? (
-        <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="grid w-full min-w-0 max-w-full grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
           <Section title="رسانه‌های محصول" icon={Images}>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {product.gallery.length ? product.gallery.map((item) => (
@@ -1701,7 +1701,7 @@ function ProductDetail({ product, onDelete, onQuickStatus }: { product: AdminPro
       ) : null}
 
       {activeTab === "engagement" ? (
-        <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="grid w-full min-w-0 max-w-full grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
           <Section title="گفت‌وگوها و کامنت‌های محصول" icon={MessageCircle}>
             <AdminInlineComments entityType="product" entityId={product.id} entityTitle={product.title} onRowsChange={({ count }) => setInlineDiscussionCount(count)} />
           </Section>
@@ -1717,7 +1717,7 @@ function ProductDetail({ product, onDelete, onQuickStatus }: { product: AdminPro
       ) : null}
 
       {activeTab === "technical" ? (
-        <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="grid w-full min-w-0 max-w-full grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
           <Section title="زمان‌بندی و داده‌های سیستمی" icon={CalendarClock}>
             <div className="grid gap-2 md:grid-cols-2">
               <InfoRow label="ثبت" value={product.createdAtFa} />
