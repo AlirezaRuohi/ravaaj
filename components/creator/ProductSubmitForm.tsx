@@ -335,9 +335,51 @@ function StepBar({
   canNavigateTo: (step: number) => boolean;
   onStepClick: (step: number) => void;
 }) {
+  const visiblePairStart = Math.floor(step / 2) * 2;
   return (
-    <nav className="mx-auto w-full" aria-label="مراحل ثبت محصول" dir="rtl">
-      <ol className="grid gap-y-7 px-1 pt-4 sm:grid-cols-2 sm:gap-x-6 xl:grid-cols-4 xl:gap-x-0">
+    <nav className="mx-auto w-full min-w-0 max-w-full" aria-label="مراحل ثبت محصول" dir="rtl">
+      <ol className="relative grid grid-cols-2 gap-2 px-1 pb-2 pt-3 sm:hidden" aria-label="مرحله‌های قابل مشاهده در موبایل">
+        {STEPS.slice(visiblePairStart, visiblePairStart + 2).map((item, offset) => {
+          const index = visiblePairStart + offset;
+          const active = index === step;
+          const done = isStepComplete(index) && !active;
+          const accessible = canNavigateTo(index);
+          const Icon = item.icon;
+          const stateText = active ? "در حال تکمیل" : done ? "تکمیل شده" : accessible ? "آماده تکمیل" : "قفل شده";
+          return (
+            <li key={item.label} className="relative min-w-0">
+              {index > 0 ? <span aria-hidden="true" className="pointer-events-none absolute start-0 end-[calc(50%+29px)] top-[30px] border-t-2 border-dashed border-violet-200" /> : null}
+              {index < STEPS.length - 1 ? <span aria-hidden="true" className="pointer-events-none absolute end-0 start-[calc(50%+29px)] top-[30px] border-t-2 border-dashed border-violet-200" /> : null}
+              <button
+                type="button"
+                disabled={!accessible}
+                onClick={() => accessible && onStepClick(index)}
+                aria-current={active ? "step" : undefined}
+                aria-disabled={!accessible}
+                aria-label={`${item.label}، مرحله ${index + 1} از ${STEPS.length}، ${stateText}`}
+                className={classNames(
+                  "group relative z-10 flex w-full min-w-0 flex-col items-center gap-1.5 rounded-2xl px-1 py-1 text-center transition duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600",
+                  !accessible ? "cursor-not-allowed opacity-45" : active ? "opacity-100" : "cursor-pointer hover:-translate-y-0.5",
+                )}
+              >
+                <span className={classNames(
+                  "relative grid h-[52px] w-[52px] shrink-0 place-items-center overflow-hidden rounded-full border-2 transition duration-300",
+                  active ? "border-violet-600 bg-violet-600 text-white shadow-[0_10px_26px_rgba(109,40,217,0.2)]" :
+                  done ? "border-violet-200 bg-violet-50 text-violet-700" : "border-slate-200 bg-white text-slate-400",
+                )}>
+                  {done ? <Check className="h-5 w-5" strokeWidth={3} /> : <Icon className="h-5 w-5" strokeWidth={2.3} />}
+                </span>
+                <span className={classNames("max-w-full text-[11px] font-black leading-5 [overflow-wrap:anywhere]", active || done ? "text-violet-700" : "text-slate-500")}>{item.label}</span>
+                <span className={classNames(
+                  "max-w-full rounded-full px-2 py-0.5 text-[10px] font-bold leading-4",
+                  active ? "bg-violet-100 text-violet-700" : done ? "bg-violet-50 text-violet-600" : "bg-slate-100 text-slate-400",
+                )}>{stateText}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+      <ol className="hidden gap-y-7 px-1 pt-4 sm:grid sm:grid-cols-2 sm:gap-x-6 xl:grid-cols-4 xl:gap-x-0" aria-label="همه مراحل ثبت محصول">
         {STEPS.map((item, index) => {
           const active = index === step;
           const done = isStepComplete(index) && !active;
@@ -2689,9 +2731,9 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
   }
 
   return (
-    <div className={embedded ? "w-full pt-4 sm:pt-5" : "min-h-screen bg-slate-50 px-4 pb-10 pt-14 sm:pt-16"}>
-      <div ref={formTopRef} className="mx-auto mt-3 w-full max-w-6xl scroll-mt-24 sm:mt-4" dir="rtl">
-        <div className="mb-8 rounded-[2rem] border border-slate-200 bg-white/90 px-4 py-6 text-center shadow-[0_24px_80px_rgba(15,23,42,0.06)] backdrop-blur sm:px-8 sm:py-8">
+    <div className={embedded ? "w-full min-w-0 max-w-full pt-4 sm:pt-5" : "min-h-screen min-w-0 max-w-full bg-slate-50 px-3 pb-10 pt-14 sm:px-4 sm:pt-16"}>
+      <div ref={formTopRef} className="mx-auto mt-3 w-full min-w-0 max-w-6xl scroll-mt-24 sm:mt-4" dir="rtl">
+        <div className="mb-5 min-w-0 max-w-full rounded-[2rem] border border-slate-200 bg-white/90 px-3 py-5 text-center shadow-[0_24px_80px_rgba(15,23,42,0.06)] backdrop-blur sm:px-8 sm:py-8">
           {!embedded ? (
             <div className="mb-4 flex justify-start">
               <Link href={backHref} className="ravaj-back-link">
@@ -2721,12 +2763,12 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
               </p>
             </div>
           ) : null}
-          <div className="mt-7">
+          <div className="mt-5 min-w-0 max-w-full sm:mt-7">
             <StepBar step={step} isStepComplete={isStepComplete} canNavigateTo={canNavigateToStep} onStepClick={handleStepClick} />
           </div>
         </div>
 
-        <div className="rounded-[2rem] border border-slate-200 bg-white/80 p-3 shadow-[0_24px_80px_rgba(15,23,42,0.06)] sm:p-5">
+        <div className="min-w-0 max-w-full rounded-[2rem] border border-slate-200 bg-white/80 p-3 shadow-[0_24px_80px_rgba(15,23,42,0.06)] sm:p-5">
           {step === 0 ? <Step1 form={form} setForm={setForm} errors={fieldErrors} /> : null}
           {step === 1 ? <Step2 form={form} setForm={setForm} errors={fieldErrors} /> : null}
           {step === 2 ? <Step3 form={form} setForm={setForm} busy={mediaBusy} setBusy={setMediaBusy} /> : null}
