@@ -347,7 +347,6 @@ function StepBar({
     <nav className="mx-auto w-full min-w-0 max-w-full" aria-label="مراحل ثبت محصول" dir="rtl">
       <div ref={mobileViewportRef} className="product-mobile-steps w-full min-w-0 snap-x snap-mandatory overflow-x-auto overscroll-x-contain sm:hidden" role="region" aria-label="مراحل ثبت محصول؛ برای دیدن همه مراحل به صورت افقی بکشید">
         <div className="relative w-max">
-          <span aria-hidden="true" className="pointer-events-none absolute left-[60px] right-[60px] top-[42px] border-t-2 border-dashed border-violet-200" />
           <ol className="relative flex w-max items-start pb-2 pt-3" aria-label="همه مراحل قابل پیمایش در موبایل">
             {STEPS.map((item, index) => {
           const active = index === step;
@@ -357,6 +356,12 @@ function StepBar({
           const stateText = active ? "در حال تکمیل" : done ? "تکمیل شده" : accessible ? "آماده تکمیل" : "قفل شده";
           return (
             <li key={item.label} data-step-index={index} className="relative w-[120px] shrink-0 snap-start">
+              {index < STEPS.length - 1 ? (
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute right-[calc(50%+31px)] top-[30px] z-0 w-[58px] border-t-2 border-dashed border-violet-200"
+                />
+              ) : null}
               <button
                 type="button"
                 disabled={!accessible}
