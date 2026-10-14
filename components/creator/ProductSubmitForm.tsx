@@ -335,20 +335,28 @@ function StepBar({
   canNavigateTo: (step: number) => boolean;
   onStepClick: (step: number) => void;
 }) {
-  const visiblePairStart = Math.max(0, step - 1);
+  const mobileViewportRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const viewport = mobileViewportRef.current;
+    const previousStep = viewport?.querySelector<HTMLElement>(`[data-step-index="${Math.max(0, step - 1)}"]`);
+    if (!viewport || !previousStep) return;
+    const offset = previousStep.getBoundingClientRect().right - viewport.getBoundingClientRect().right;
+    if (Math.abs(offset) > 1) viewport.scrollBy({ left: offset, behavior: "smooth" });
+  }, [step]);
   return (
     <nav className="mx-auto w-full min-w-0 max-w-full" aria-label="مراحل ثبت محصول" dir="rtl">
-      <ol className="relative mx-auto grid w-full max-w-[256px] grid-cols-2 gap-0 pb-2 pt-3 sm:hidden" aria-label="مرحله جاری و مرحله مجاور در موبایل">
-        <span aria-hidden="true" className="pointer-events-none absolute left-[calc(25%+26px)] right-[calc(25%+26px)] top-[42px] z-0 border-t-2 border-dashed border-violet-200" />
-        {STEPS.slice(visiblePairStart, visiblePairStart + 2).map((item, offset) => {
-          const index = visiblePairStart + offset;
+      <div ref={mobileViewportRef} className="product-mobile-steps w-full min-w-0 snap-x snap-mandatory overflow-x-auto overscroll-x-contain sm:hidden" role="region" aria-label="مراحل ثبت محصول؛ برای دیدن همه مراحل به صورت افقی بکشید">
+        <div className="relative w-max">
+          <span aria-hidden="true" className="pointer-events-none absolute left-[60px] right-[60px] top-[42px] border-t-2 border-dashed border-violet-200" />
+          <ol className="relative flex w-max items-start pb-2 pt-3" aria-label="همه مراحل قابل پیمایش در موبایل">
+            {STEPS.map((item, index) => {
           const active = index === step;
           const done = isStepComplete(index) && !active;
           const accessible = canNavigateTo(index);
           const Icon = item.icon;
           const stateText = active ? "در حال تکمیل" : done ? "تکمیل شده" : accessible ? "آماده تکمیل" : "قفل شده";
           return (
-            <li key={item.label} className="relative min-w-0">
+            <li key={item.label} data-step-index={index} className="relative w-[120px] shrink-0 snap-start">
               <button
                 type="button"
                 disabled={!accessible}
@@ -376,9 +384,11 @@ function StepBar({
               </button>
             </li>
           );
-        })}
-      </ol>
-      <ol className="hidden gap-y-7 px-1 pt-4 sm:grid sm:grid-cols-2 sm:gap-x-6 xl:grid-cols-4 xl:gap-x-0" aria-label="همه مراحل ثبت محصول">
+            })}
+          </ol>
+        </div>
+      </div>
+      <ol className="hidden gap-y-7 px-1 pt-4 sm:grid sm:grid-cols-2 sm:gap-x-6 xl:gap-x-0" aria-label="همه مراحل ثبت محصول">
         {STEPS.map((item, index) => {
           const active = index === step;
           const done = isStepComplete(index) && !active;
@@ -464,6 +474,8 @@ function StepBar({
         })}
       </ol>
       <style>{`
+        .product-mobile-steps { scrollbar-width: none; -ms-overflow-style: none; }
+        .product-mobile-steps::-webkit-scrollbar { display: none; width: 0; height: 0; }
         @keyframes productStepFloat {
           0%, 100% { transform: translateY(0) scale(1); }
           50% { transform: translateY(-5px) scale(1.035); }
