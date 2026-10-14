@@ -335,10 +335,11 @@ function StepBar({
   canNavigateTo: (step: number) => boolean;
   onStepClick: (step: number) => void;
 }) {
-  const visiblePairStart = Math.floor(step / 2) * 2;
+  const visiblePairStart = Math.max(0, step - 1);
   return (
     <nav className="mx-auto w-full min-w-0 max-w-full" aria-label="مراحل ثبت محصول" dir="rtl">
-      <ol className="relative grid grid-cols-2 gap-2 px-1 pb-2 pt-3 sm:hidden" aria-label="مرحله‌های قابل مشاهده در موبایل">
+      <ol className="relative mx-auto grid w-full max-w-[256px] grid-cols-2 gap-0 pb-2 pt-3 sm:hidden" aria-label="مرحله جاری و مرحله مجاور در موبایل">
+        <span aria-hidden="true" className="pointer-events-none absolute left-[calc(25%+26px)] right-[calc(25%+26px)] top-[42px] z-0 border-t-2 border-dashed border-violet-200" />
         {STEPS.slice(visiblePairStart, visiblePairStart + 2).map((item, offset) => {
           const index = visiblePairStart + offset;
           const active = index === step;
@@ -348,8 +349,6 @@ function StepBar({
           const stateText = active ? "در حال تکمیل" : done ? "تکمیل شده" : accessible ? "آماده تکمیل" : "قفل شده";
           return (
             <li key={item.label} className="relative min-w-0">
-              {index > 0 ? <span aria-hidden="true" className="pointer-events-none absolute start-0 end-[calc(50%+29px)] top-[30px] border-t-2 border-dashed border-violet-200" /> : null}
-              {index < STEPS.length - 1 ? <span aria-hidden="true" className="pointer-events-none absolute end-0 start-[calc(50%+29px)] top-[30px] border-t-2 border-dashed border-violet-200" /> : null}
               <button
                 type="button"
                 disabled={!accessible}
