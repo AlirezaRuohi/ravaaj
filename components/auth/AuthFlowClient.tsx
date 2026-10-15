@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -10,6 +11,7 @@ import {
   Building2,
   Check,
   CheckCircle2,
+  ChevronDown,
   Gift,
   Loader2,
   LockKeyhole,
@@ -33,6 +35,102 @@ type AuthMode = "mobile" | "email";
 type AuthStep = "login" | "verify" | "profile" | "success";
 type AccountMode = "personal" | "business";
 type OrganizationKind = "startup" | "company" | "brand" | "team" | "other";
+
+
+const organizationOptions: ReadonlyArray<{ value: OrganizationKind; label: string }> = [
+  { value: "startup", label: "استارتاپ" },
+  { value: "company", label: "شرکت" },
+  { value: "brand", label: "برند" },
+  { value: "team", label: "تیم" },
+  { value: "other", label: "سایر" },
+];
+
+function OrganizationTypeSelect({ value, onChange }: { value: OrganizationKind; onChange: (value: OrganizationKind) => void }) {
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  const [position, setPosition] = useState<{ top: number; left: number; width: number; maxHeight: number } | null>(null);
+  const [activeIndex, setActiveIndex] = useState(0);
+
+  useEffect(() => {
+    if (!open) return;
+    const syncPosition = () => {
+      const rect = triggerRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      const pad = 12;
+      const width = Math.min(rect.width, window.innerWidth - pad * 2);
+      const maxHeight = Math.min(252, Math.max(120, window.innerHeight - pad * 2));
+      const below = window.innerHeight - rect.bottom;
+      const above = rect.top;
+      const top = below >= Math.min(maxHeight, 180) || below >= above
+        ? Math.min(rect.bottom + 6, window.innerHeight - maxHeight - pad)
+        : Math.max(pad, rect.top - maxHeight - 6);
+      setPosition({ top: Math.max(pad, top), left: Math.max(pad, Math.min(rect.left, window.innerWidth - width - pad)), width, maxHeight });
+    };
+    const onOutsideClick = (event: MouseEvent) => {
+      if (!triggerRef.current?.contains(event.target as Node) && !menuRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") { setOpen(false); triggerRef.current?.focus(); }
+    };
+    syncPosition();
+    window.addEventListener("resize", syncPosition);
+    window.addEventListener("scroll", syncPosition, true);
+    document.addEventListener("mousedown", onOutsideClick);
+    document.addEventListener("keydown", onEscape);
+    return () => {
+      window.removeEventListener("resize", syncPosition);
+      window.removeEventListener("scroll", syncPosition, true);
+      document.removeEventListener("mousedown", onOutsideClick);
+      document.removeEventListener("keydown", onEscape);
+    };
+  }, [open]);
+
+  const select = (next: OrganizationKind) => {
+    onChange(next);
+    setOpen(false);
+    triggerRef.current?.focus();
+  };
+
+  return (
+    <>
+      <button
+        ref={triggerRef}
+        type="button"
+        aria-label="نوع مجموعه"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => { setActiveIndex(organizationOptions.findIndex((item) => item.value === value)); setOpen((current) => !current); }}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+            event.preventDefault();
+            if (!open) { setActiveIndex(organizationOptions.findIndex((item) => item.value === value)); setOpen(true); }
+            else setActiveIndex((index) => (index + (event.key === "ArrowDown" ? 1 : organizationOptions.length - 1)) % organizationOptions.length);
+          } else if (event.key === "Enter" && open) {
+            event.preventDefault();
+            select(organizationOptions[activeIndex].value);
+          }
+        }}
+        className={`flex h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-2xl border bg-white px-3 text-right text-xs font-extrabold text-slate-700 transition-all duration-200 hover:border-violet-300 focus-visible:border-violet-400 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-100 ${open ? "border-violet-300 ring-4 ring-violet-100" : "border-violet-100"}`}
+      >
+        <span>{organizationOptions.find((item) => item.value === value)?.label}</span>
+        <ChevronDown className={`h-4 w-4 shrink-0 text-violet-600 transition-transform duration-200 ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open && position && createPortal(
+        <div ref={menuRef} dir="rtl" role="listbox" aria-label="نوع مجموعه" className="ravaj-connection-scroll fixed z-[120] overflow-y-auto overscroll-contain rounded-2xl border border-violet-100 bg-white p-1.5 shadow-[0_18px_48px_rgba(76,29,149,0.18)]" style={position}>
+          {organizationOptions.map((item, index) => (
+            <button key={item.value} type="button" role="option" aria-selected={item.value === value}
+              onMouseEnter={() => setActiveIndex(index)}
+              onClick={() => select(item.value)}
+              className={`flex w-full cursor-pointer items-center justify-between rounded-xl px-3 py-2.5 text-right text-xs font-extrabold transition-colors ${index === activeIndex ? "bg-violet-50 text-violet-700" : "text-slate-700 hover:bg-violet-50"}`}>
+              {item.label}
+              {item.value === value ? <Check className="h-4 w-4 text-violet-600" /> : null}
+            </button>
+          ))}
+        </div>, document.body)}
+    </>
+  );
+}
 
 type AuthFlowClientProps = {
   initialStep?: AuthStep;
@@ -513,13 +611,7 @@ export default function AuthFlowClient({ initialStep = "login", initialProfile, 
                       </div>
                     </div>
                     <div className="grid gap-2 sm:grid-cols-2">
-                      <select value={organizationType} onChange={(e) => setOrganizationType(e.target.value as OrganizationKind)} className="h-11 rounded-2xl border border-violet-100 bg-white px-3 text-xs font-extrabold text-slate-700 outline-none focus:border-violet-300">
-                        <option value="startup">استارتاپ</option>
-                        <option value="company">شرکت</option>
-                        <option value="brand">برند</option>
-                        <option value="team">تیم</option>
-                        <option value="other">سایر</option>
-                      </select>
+                      <OrganizationTypeSelect value={organizationType} onChange={setOrganizationType} />
                       <input dir="ltr" value={organizationWebsite} onChange={(e) => setOrganizationWebsite(e.target.value)} placeholder="website.ir (اختیاری)" className="h-11 rounded-2xl border border-violet-100 bg-white px-3 text-left text-xs font-bold text-slate-700 outline-none focus:border-violet-300" />
                     </div>
                     <input value={organizationIndustry} onChange={(e) => setOrganizationIndustry(e.target.value)} placeholder="حوزه فعالیت (اختیاری)" className="h-11 w-full rounded-2xl border border-violet-100 bg-white px-3 text-right text-xs font-bold text-slate-700 outline-none focus:border-violet-300" />
