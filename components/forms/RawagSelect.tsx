@@ -1,7 +1,7 @@
 "use client";
 
 import { createPortal } from "react-dom";
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { CheckCircle2, ChevronDown } from "lucide-react";
 
 export type RawagSelectOption = {
@@ -115,7 +115,7 @@ export function RawagSelect({
     close(true);
   }
 
-  function optionKey(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+  function optionKey(event: ReactKeyboardEvent<HTMLButtonElement>, index: number) {
     const availableIndex = enabled.indexOf(index);
     let next: number | null = null;
     switch (event.key) {
