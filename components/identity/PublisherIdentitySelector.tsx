@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Check, ChevronDown, Loader2 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { IdentityAvatar } from "@/components/identity/IdentityAvatar";
 
 export type PublisherWorkspace = {
@@ -40,6 +40,39 @@ export function PublisherIdentitySelector({
   const [items, setItems] = useState<PublisherWorkspace[]>([]);
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
+
+  useEffect(() => {
+    if (!open || !items.length) return;
+    const selectedIndex = items.findIndex((item) => item.id === value);
+    const frame = window.requestAnimationFrame(() => {
+      optionRefs.current[Math.max(0, selectedIndex)]?.focus({ preventScroll: true });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [open, value, items]);
+
+  useEffect(() => {
+    if (!open) return;
+    const handleOutside = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const handleKeys = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", handleOutside);
+    document.addEventListener("keydown", handleKeys);
+    return () => {
+      document.removeEventListener("pointerdown", handleOutside);
+      document.removeEventListener("keydown", handleKeys);
+    };
+  }, [open]);
+
 
   useEffect(() => {
     let alive = true;
@@ -135,14 +168,22 @@ export function PublisherIdentitySelector({
   }
 
   return (
-    <div className="relative" dir="rtl">
+    <div ref={rootRef} className="relative min-w-0" dir="rtl">
       <button
+        ref={triggerRef}
         type="button"
         disabled={disabled}
         onClick={() => setOpen((current) => !current)}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowDown" && !open) {
+            event.preventDefault();
+            setOpen(true);
+          }
+        }}
         aria-expanded={open}
         aria-haspopup="listbox"
-        className="flex min-h-14 w-full items-center gap-3 rounded-2xl border border-violet-100 bg-white px-3 text-right shadow-sm outline-none transition hover:border-violet-200 focus-visible:ring-4 focus-visible:ring-violet-100 disabled:cursor-not-allowed disabled:opacity-60"
+        aria-label="انتخاب هویت منتشرکننده"
+        className="flex min-h-14 w-full cursor-pointer items-center gap-3 rounded-2xl border border-violet-100 bg-white px-3 text-right shadow-sm outline-none transition hover:border-violet-200 focus-visible:ring-4 focus-visible:ring-violet-100 disabled:cursor-not-allowed disabled:opacity-60"
       >
         {selected ? (
           <IdentityAvatar
@@ -168,26 +209,36 @@ export function PublisherIdentitySelector({
 
       {open ? (
         <div
-          className="absolute left-0 right-0 z-[120] mt-2 overflow-hidden rounded-2xl border border-violet-100 bg-white p-2 shadow-[0_24px_70px_rgba(76,29,149,0.18)]"
+          className="absolute inset-x-0 z-[120] mt-2 min-w-0 max-w-full overflow-hidden rounded-2xl border border-violet-100 bg-white p-2 shadow-[0_24px_70px_rgba(76,29,149,0.18)]"
           role="listbox"
         >
           <p className="px-2 pb-2 pt-1 text-[10px] font-black text-slate-400">
             هویتی را انتخاب کن که این محتوا واقعاً به نام آن منتشر می‌شود.
           </p>
-          <div className="max-h-72 space-y-1 overflow-y-auto">
+          <div className="ravaj-connection-scroll max-h-[min(18rem,45dvh)] space-y-1 overflow-y-auto overscroll-contain">
             {items.map((item) => {
               const active = item.id === selected?.id;
               return (
                 <button
                   key={item.id}
+                  ref={(element) => { optionRefs.current[items.indexOf(item)] = element; }}
                   type="button"
+                  onKeyDown={(event) => {
+                    if (event.key !== "ArrowDown" && event.key !== "ArrowUp" && event.key !== "Home" && event.key !== "End") return;
+                    event.preventDefault();
+                    const index = items.indexOf(item);
+                    const next = event.key === "Home" ? 0 : event.key === "End" ? items.length - 1
+                      : (index + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
+                    optionRefs.current[next]?.focus();
+                  }}
                   role="option"
                   aria-selected={active}
                   onClick={() => {
                     onChange(item.id);
                     setOpen(false);
+                    triggerRef.current?.focus();
                   }}
-                  className={`flex w-full items-center gap-3 rounded-xl px-2 py-2 text-right transition ${active ? "bg-violet-50" : "hover:bg-violet-50/60"}`}
+                  className={`flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-xl px-2 py-2 text-right transition focus-visible:outline-2 focus-visible:outline-violet-500 motion-reduce:transition-none ${active ? "bg-violet-50" : "hover:bg-violet-50/60"}`}
                 >
                   <IdentityAvatar
                     avatar={item.avatar}

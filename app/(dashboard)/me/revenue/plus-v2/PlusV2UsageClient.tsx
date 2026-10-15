@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { BarChart3, Crown, HardDrive, ShieldCheck, UsersRound, RefreshCcw } from "lucide-react";
 import Link from "next/link";
+import { RawagSelect } from "@/components/forms/RawagSelect";
 
 type Usage = {
   ok: boolean;
@@ -95,12 +96,16 @@ function FeedbackManager({ workspaceId, enabled }: { workspaceId: string; enable
       <p className="mt-2 text-xs font-semibold leading-7 text-slate-600">برای محصول، نیاز یا همراهی منتشرشده چهار واکنش اختصاصی تعریف کن. پس از دریافت اولین پاسخ، متن گزینه‌ها ثابت می‌ماند تا گزارش‌ها معتبر باشند.</p>
       {!enabled && <p className="mt-3 rounded-xl border border-amber-100 bg-amber-50 p-3 text-xs font-bold text-amber-900">این ابزار هنوز در Preview غیرفعال است و تا تکمیل مهاجرت دیتابیس نمی‌توان آن را فعال کرد.</p>}
       <div className="mt-4 grid gap-3 md:grid-cols-[160px_minmax(0,1fr)]">
-        <label className="text-xs font-bold text-slate-700">نوع محتوا
-          <select value={targetType} onChange={(event) => { setTargetType(event.target.value as typeof targetType); setResponses(null); }}
-            className="mt-2 min-h-11 w-full cursor-pointer rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800">
-            <option value="product">محصول</option><option value="need">نیاز</option><option value="campaign">همراهی</option>
-          </select>
-        </label>
+        <RawagSelect
+          label="نوع محتوا"
+          value={targetType}
+          onChange={(next) => { setTargetType(next as typeof targetType); setResponses(null); }}
+          options={[
+            { value: "product", label: "محصول" },
+            { value: "need", label: "نیاز" },
+            { value: "campaign", label: "همراهی" },
+          ]}
+        />
         <label className="text-xs font-bold text-slate-700">شناسه یا اسلاگ محتوا
           <input type="text" maxLength={160} value={targetId} onChange={(event) => { setTargetId(event.target.value); setResponses(null); }}
             placeholder="مثلاً my-product" className="mt-2 block min-h-11 w-full rounded-xl border border-slate-200 px-3 text-sm text-slate-800 outline-none focus:border-violet-500" />

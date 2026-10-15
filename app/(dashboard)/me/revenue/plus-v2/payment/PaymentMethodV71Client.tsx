@@ -57,14 +57,14 @@ export default function PaymentMethodV71Client({workspaceId}:{workspaceId?:strin
  const seconds=current?.expiresAt?Math.max(0,Math.ceil((Date.parse(current.expiresAt)-clock)/1000)):0;
  const label=(seconds:number)=>`${String(Math.floor(seconds/60)).padStart(2,"0")}:${String(seconds%60).padStart(2,"0")}`;
  const button="min-h-11 cursor-pointer rounded-xl border px-3 text-xs font-bold transition hover:bg-violet-50 focus-visible:outline-2 focus-visible:outline-violet-500";
- return <main dir="rtl" className="mx-auto w-full max-w-5xl min-w-0 space-y-5 px-3 pb-16 pt-6 sm:px-6">
+ return <main dir="rtl" className="mx-auto w-full max-w-5xl min-w-0 space-y-5 overflow-x-clip px-3 pb-[calc(5rem+env(safe-area-inset-bottom))] pt-6 sm:px-6">
   <section className="rounded-[24px] border border-violet-100 bg-gradient-to-l from-violet-50 to-white p-5 shadow-sm sm:p-7">
    <Link href="/me/revenue/plus-v2/subscriptions" className="cursor-pointer text-xs font-bold text-violet-700 hover:underline">بازگشت به اشتراک‌ها</Link>
    <h1 className="mt-3 text-xl font-black text-slate-900">روش‌های پرداخت رواج پلاس</h1>
    <p className="mt-2 text-xs font-semibold leading-7 text-slate-600">قیمت از کاتالوگ مصوب مدیر گرفته می‌شود. پرداخت تستی واقعی نیست؛ کارت‌به‌کارت فقط پس از تأیید واریز توسط مدیر فعال می‌شود.</p>
   </section>
   {notice&&<p role="status" aria-live="polite" className="rounded-xl border border-violet-100 bg-white p-4 text-sm font-bold text-violet-800">{notice}</p>}
-  <section className="rounded-2xl border border-violet-100 bg-white p-5">
+  <section className="min-w-0 max-w-full rounded-2xl border border-violet-100 bg-white p-4 shadow-sm sm:p-5">
    <h2 className="text-sm font-black">انتخاب پلن و دوره</h2>
    <div role="group" aria-label="پلن" className="mt-3 flex flex-wrap gap-2">
     {plans.map(o=><button key={o.key} type="button" aria-pressed={plan===o.key} onClick={()=>setPlan(o.key)}
@@ -84,7 +84,7 @@ export default function PaymentMethodV71Client({workspaceId}:{workspaceId?:strin
    </div>
    {chosen==="demo"&&<label className="mt-3 block text-xs font-bold">کد محرمانه تست
     <input type="password" autoComplete="off" value={code} maxLength={128} onChange={e=>setCode(e.target.value)}
-      className="mt-2 min-h-11 w-full rounded-xl border border-violet-200 px-3 text-base outline-none focus:ring-2 focus:ring-violet-300"/></label>}
+      className="mt-2 min-h-11 w-full min-w-0 max-w-full rounded-xl border border-violet-200 px-3 text-base outline-none transition-shadow focus-visible:ring-2 focus-visible:ring-violet-300 motion-reduce:transition-none"/></label>}
    <button type="button" disabled={busy||(chosen==="manual"?!status?.methods?.manual.enabled:!status?.methods?.demo.enabled)}
     onClick={()=>void start()} className="mt-4 min-h-12 cursor-pointer rounded-xl bg-violet-700 px-5 text-sm font-black text-white transition hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-40">ثبت درخواست با قیمت مصوب</button>
   </section>
@@ -92,8 +92,8 @@ export default function PaymentMethodV71Client({workspaceId}:{workspaceId?:strin
    <h2 className="text-sm font-black">درخواست {current.orderCode}</h2>
    <p className="mt-2 text-sm font-bold">مبلغ: {current.amount?.toLocaleString("fa-IR")} تومان</p>
    {current.method==="manual"&&<><p role="timer" className="mt-2 text-lg font-black text-violet-700">زمان باقی‌مانده: {label(seconds)}</p>
-    {current.card&&<div className="mt-3 rounded-xl bg-slate-50 p-4 text-xs leading-7 text-slate-700">
-     <p>شماره کارت: <span dir="ltr" className="font-black tabular-nums">{current.card.number}</span></p>
+    {current.card&&<div className="mt-3 min-w-0 break-words rounded-xl bg-slate-50 p-4 text-xs leading-7 text-slate-700">
+     <p>شماره کارت: <span dir="ltr" className="inline-block max-w-full break-all font-black tabular-nums">{current.card.number}</span></p>
      <p>به نام: {current.card.holder} · بانک: {current.card.bank}</p>
     </div>}
     <p className="mt-3 text-xs font-bold text-amber-800">اگر مبلغ را واریز کردی، قبل از پایان مهلت ۱۵ دقیقه‌ای تصویر رسید را بفرست. تا تأیید مستقل ادمین دسترسی فعال نمی‌شود.</p>
@@ -102,7 +102,7 @@ export default function PaymentMethodV71Client({workspaceId}:{workspaceId?:strin
       className="mt-2 min-h-11 w-full rounded-xl border border-violet-200 px-3 text-base outline-none focus:ring-2 focus:ring-violet-300"/></label>
     <label className="mt-3 block text-xs font-bold">تصویر رسید (PNG، JPG یا WebP تا ۲ مگابایت)
      <input type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>setFile(e.target.files?.[0]||null)}
-      className="mt-2 block w-full cursor-pointer text-sm"/></label>
+      className="mt-2 block w-full min-w-0 max-w-full cursor-pointer text-base file:mr-3 file:cursor-pointer file:rounded-xl file:border-0 file:bg-violet-50 file:px-3 file:py-2 file:text-sm file:font-bold file:text-violet-700"/></label>
     <button type="button" disabled={busy||seconds<=0||!file||reference.trim().length<4}
       onClick={()=>void upload()} className="mt-3 min-h-12 cursor-pointer rounded-xl bg-violet-700 px-5 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-40">ارسال خصوصی رسید</button>
    </>}
@@ -111,7 +111,7 @@ export default function PaymentMethodV71Client({workspaceId}:{workspaceId?:strin
   <section className="rounded-2xl border border-violet-100 bg-white p-5">
    <h2 className="text-sm font-black">پیگیری درخواست‌ها</h2>
    <button type="button" onClick={()=>void refresh()} className="mt-2 min-h-11 cursor-pointer rounded-xl border border-violet-200 px-4 text-xs font-bold text-violet-700 hover:bg-violet-50">به‌روزرسانی وضعیت</button>
-   <div className="mt-3 space-y-3">{(status?.requests||[]).map(o=><div key={o.id} className="rounded-xl border border-slate-100 bg-slate-50 p-4 text-xs leading-7">
+   <div className="mt-3 space-y-3">{(status?.requests||[]).map(o=><div key={o.id} className="min-w-0 rounded-xl border border-slate-100 bg-slate-50 p-4 text-xs leading-7 [overflow-wrap:anywhere]">
     <p className="break-words font-black">{o.orderCode} · {o.amount.toLocaleString("fa-IR")} تومان</p>
     <p>وضعیت: {o.mock?"تست (بدون پرداخت) ":o.reviewStatus==="approved"?"تأیید بانکی":o.reviewStatus==="rejected"?"رد شده":o.receiptSubmitted?"در انتظار بررسی مدیر":o.expired?"مهلت پایان یافته":"در انتظار رسید"}</p>
     {!o.mock&&!o.receiptSubmitted&&!o.expired&&<button type="button" className="cursor-pointer text-violet-700 hover:underline"

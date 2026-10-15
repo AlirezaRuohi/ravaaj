@@ -48,8 +48,8 @@ export default function Phase71PaymentSettings() {
     } catch (error) { setNotice(error instanceof Error ? error.message : "ثبت تنظیمات ناموفق بود."); }
     finally { setBusy(false); }
   }
-  const inputClass = "mt-2 min-h-11 w-full min-w-0 rounded-xl border border-violet-200 bg-white px-3 text-base text-slate-900 outline-none transition focus:border-violet-400 focus:ring-4 focus:ring-violet-100 sm:text-sm";
-  return <section dir="rtl" className="space-y-5 rounded-[26px] border border-violet-100 bg-white p-4 shadow-sm sm:p-6" aria-label="کنترل پرداخت فاز ۷.۱">
+  const inputClass = "mt-2 min-h-11 w-full min-w-0 max-w-full rounded-xl border border-violet-200 bg-white px-3 text-base text-slate-900 outline-none transition focus:border-violet-400 focus:ring-4 focus:ring-violet-100 sm:text-sm";
+  return <section dir="rtl" className="w-full min-w-0 max-w-full space-y-5 rounded-[26px] border border-violet-100 bg-white p-4 shadow-sm sm:p-6" aria-label="کنترل پرداخت فاز ۷.۱">
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div><h2 className="text-lg font-black text-slate-900">کنترل روش‌های پرداخت — فاز ۷.۱</h2>
         <p className="mt-1 text-xs font-semibold leading-7 text-slate-600">تغییر روش‌ها، کد محرمانه تست و مشخصات مقصد کارت‌به‌کارت؛ فقط با مجوز تنظیمات ادمین.</p>
@@ -63,7 +63,7 @@ export default function Phase71PaymentSettings() {
       <div className="rounded-2xl border border-violet-100 p-4">
         <div className="flex items-center gap-2"><FlaskConical size={18} className="text-violet-700"/><strong className="text-sm">پرداخت تستی</strong></div>
         <p className="mt-2 text-xs leading-7 text-slate-600">فقط با کد محرمانه حداقل ۱۲ کاراکتری کار می‌کند. کد هش می‌شود؛ هیچ تراکنش بانکی یا دسترسی پولی واقعی ایجاد نمی‌کند.</p>
-        <label className="mt-3 flex min-h-11 cursor-pointer items-center gap-3 text-sm font-bold"><input type="checkbox" checked={form.demoEnabled} onChange={e=>setForm(p=>({...p,demoEnabled:e.target.checked}))} className="size-4 accent-violet-700"/>فعال باشد</label>
+        <label className="mt-3 flex min-h-11 cursor-pointer items-center gap-3 text-sm font-bold focus-within:outline-2 focus-within:outline-violet-400"><input type="checkbox" checked={form.demoEnabled} onChange={e=>setForm(p=>({...p,demoEnabled:e.target.checked}))} className="size-4 accent-violet-700"/>فعال باشد</label>
         <label className="block text-xs font-bold">تعیین یا تغییر کد محرمانه
           <input type="password" autoComplete="new-password" minLength={12} maxLength={128}
             placeholder={saved?.testCodeConfigured ? "کد قبلی تنظیم شده؛ برای تغییر کد جدید بده" : "حداقل ۱۲ کاراکتر"}

@@ -16,8 +16,12 @@ A phase is only "complete" when the implementation, migrations, relevant databas
 - Preview branch `feat/rawag-phase7-billing-lifecycle-20261015`; a separate encrypted DATABASE_URL has now been scoped to this branch using the Neon isolated test clone. A new code-commit Preview is needed to verify its runtime use.
 - Stage: Not complete. Stay on Phase 7 until these conditions are met.
 
-## Phase 8 — UI/UX/mobile (NOT STARTED)
+## Phase 8 — UI/UX/mobile (IN PROGRESS; browser QA pending)
 After Phase 7 closure, audit every current public, customer and admin page. Fix mobile overflow and fixed-header overlaps, native dropdowns, custom scrollbars, cursors, hover/action animations, responsive cards, forms, keyboard focus and reduced-motion. Test on mobile, tablet and desktop before marking done.
 
 ## Guardrail
 Do not claim final payment/gateway test success, staging migration or Production release approval from source-only assertions, a clone of an empty test branch, or a passing Vercel build.
+
+
+## Phase 8 handoff 2026-10-15
+The owner requested proceeding after the Phase 7.1 source/Preview build. Phase 8 begins in a separate child PR with `docs/rawag-phase8-uiux-20261015.md`. No Production/financial activation. Do not treat a READY Preview or source regex test as proof all 172 Next.js routes passed manual responsive QA. The Playwright matrix must be executed before full phase closure.

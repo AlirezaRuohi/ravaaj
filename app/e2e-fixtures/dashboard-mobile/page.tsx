@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { DashboardShell } from "@/components/dashboard/DashboardShell";
 import { ResilientImage } from "@/components/media/ResilientImage";
+import Phase8SelectFixture from "./Phase8SelectFixture";
 
 export const dynamic = "force-dynamic";
 
@@ -46,13 +47,7 @@ export default function DashboardMobileFixturePage() {
               defaultValue="نمونه محصول"
             />
           </label>
-          <label className="block text-xs font-black text-slate-600">
-            نوع
-            <select className="mt-2 h-11 w-full rounded-2xl border border-violet-100 bg-white px-3 text-xs font-bold" defaultValue="product">
-              <option value="product">محصول</option>
-              <option value="service">خدمت</option>
-            </select>
-          </label>
+          <Phase8SelectFixture />
           <label className="block text-xs font-black text-slate-600">
             توضیح
             <textarea

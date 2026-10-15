@@ -97,6 +97,18 @@ export function BeautifulLocationSelect({
 
   useEffect(() => {
     if (!open) return undefined;
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      closePopover();
+      triggerRef.current?.focus();
+    };
+    document.addEventListener("keydown", onEscape);
+    return () => document.removeEventListener("keydown", onEscape);
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return undefined;
     const handlePointerDown = (event: MouseEvent) => {
       const target = event.target as Node;
       if (!rootRef.current?.contains(target) && !popoverRef.current?.contains(target)) {
@@ -137,7 +149,7 @@ export function BeautifulLocationSelect({
           ref={popoverRef}
           role="listbox"
           aria-label={`انتخاب ${label}`}
-          className="fixed z-[120] flex overflow-hidden rounded-[20px] border border-slate-200 bg-white shadow-[0_22px_60px_rgba(15,23,42,0.18)]"
+          className="fixed z-[120] flex overflow-hidden rounded-[20px] border border-violet-100 bg-white shadow-[0_22px_60px_rgba(15,23,42,0.18)]"
           style={{
             left: popoverPosition.left,
             top: popoverPosition.top,
@@ -149,6 +161,14 @@ export function BeautifulLocationSelect({
             <label className="flex h-10 shrink-0 items-center gap-2 rounded-[14px] border border-slate-200 bg-slate-50 px-3 transition focus-within:border-violet-300 focus-within:bg-white focus-within:ring-4 focus-within:ring-violet-100">
               <Search className="h-4 w-4 shrink-0 text-slate-400" />
               <input
+                onKeyDown={(event) => {
+                  if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                    event.preventDefault();
+                    const list = popoverRef.current?.querySelectorAll<HTMLButtonElement>('button[role="option"]');
+                    const target = event.key === "ArrowDown" ? 0 : (list?.length ?? 1) - 1;
+                    list?.[target]?.focus();
+                  }
+                }}
                 ref={searchInputRef}
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
@@ -157,7 +177,7 @@ export function BeautifulLocationSelect({
               />
             </label>
 
-            <div className="mt-2 grid min-h-0 flex-1 gap-1.5 overflow-y-auto overscroll-contain pr-0.5">
+            <div className="ravaj-connection-scroll mt-2 grid min-h-0 flex-1 gap-1.5 overflow-y-auto overscroll-contain pr-0.5">
               {filteredOptions.length ? (
                 filteredOptions.map((option) => {
                   const selected = option === value;
@@ -167,9 +187,20 @@ export function BeautifulLocationSelect({
                       type="button"
                       role="option"
                       aria-selected={selected}
+                      onKeyDown={(event) => {
+                        if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+                        event.preventDefault();
+                        const siblings = popoverRef.current?.querySelectorAll<HTMLButtonElement>('button[role="option"]');
+                        if (!siblings?.length) return;
+                        const active = Array.from(siblings).indexOf(event.currentTarget);
+                        const next = event.key === "Home" ? 0 : event.key === "End" ? siblings.length - 1
+                          : (active + (event.key === "ArrowDown" ? 1 : -1) + siblings.length) % siblings.length;
+                        siblings[next]?.focus();
+                      }}
                       onClick={() => {
                         onChange(option);
                         closePopover();
+                        triggerRef.current?.focus();
                       }}
                       className={cn(
                         "flex min-h-10 w-full items-center justify-between gap-3 rounded-[13px] px-3 py-2 text-right text-sm font-bold transition",
@@ -221,7 +252,7 @@ export function BeautifulLocationSelect({
         >
           {displayValue}
         </span>
-        <ChevronDown className={cn("h-4 w-4 shrink-0 text-slate-400 transition", open && "rotate-180")} />
+        <ChevronDown className={cn("h-4 w-4 shrink-0 text-slate-400 transition motion-reduce:transition-none", open && "rotate-180")} />
       </button>
       {popover}
     </div>

@@ -856,3 +856,30 @@
     max-width: calc(100vw - 24px);
   }
 }
+
+
+/* Rawag phase 8: form/dropdown scroll containers retain the site's violet gradient
+   even inside the more-specific admin scrollbar rules. Sidebar/table styles stay unchanged. */
+.admin-surface .ravaj-connection-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(124, 58, 237, 0.72) transparent;
+  overscroll-behavior: contain;
+}
+.admin-surface .ravaj-connection-scroll::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+.admin-surface .ravaj-connection-scroll::-webkit-scrollbar-thumb {
+  min-height: 42px;
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(196, 181, 253, 0.9), rgba(124, 58, 237, 0.72));
+  background-clip: padding-box;
+}
+.admin-surface .ravaj-connection-scroll::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, rgba(167, 139, 250, 0.95), rgba(109, 40, 217, 0.9));
+  background-clip: padding-box;
+}
+.admin-surface .ravaj-connection-scroll::-webkit-scrollbar-button {
+  display: none;
+}
