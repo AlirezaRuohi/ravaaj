@@ -32,7 +32,7 @@ test("standalone add-ons don't re-bill included active entitlements", () => {
     workspacePlan: "growth", includedUsed: 1, requestedUnits: 1 }).needed, true);
   assert.equal(additionalAddonNeeded({ code: "content-boost", accountPlan: "free",
     workspacePlan: "growth", includedUsed: 1, requestedUnits: 2 }).needed, true);
-  assert.equal(additionalAddonNeeded({ code: "content-boost", accountPlan: "free",
+  assert.deepEqual(additionalAddonNeeded({ code: "content-boost", accountPlan: "free",
     workspacePlan: "growth", includedUsed: 0, requestedUnits: 2 }),
     { needed: true, unitsToBuy: 1, includedRemaining: 1 });
 });
