@@ -39,9 +39,13 @@ export async function verifyPlusV2VercelBuild(env, { fetchImpl = fetch } = {}) {
     if (!response.ok) return { verified: false, reason: "Vercel verification API rejected deployment lookup" };
     const deployment = await response.json();
     const actualSha = String(deployment.meta?.githubCommitSha || "").toLowerCase();
+    const reportedStates = [deployment.state, deployment.readyState].filter(value => value != null);
+    const allStatesReady = reportedStates.length > 0 && reportedStates.every(value => value === "READY");
+    const isPreview = deployment.target === null || deployment.target === "preview";
     if (deployment.id !== deploymentId ||
-        (deployment.state !== "READY" && deployment.readyState !== "READY") ||
-        deployment.target === "production" ||
+        !allStatesReady ||
+        !isPreview ||
+        deployment.source !== "git" ||
         (deployment.project?.id ?? deployment.projectId) !== projectId ||
         deployment.meta?.githubRepo !== "rawag" ||
         deployment.meta?.githubOrg !== "AlirezaRuohi" ||

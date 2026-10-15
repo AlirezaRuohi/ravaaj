@@ -75,9 +75,17 @@ Before activating any `RAWAG_PLUS_V2_*` flag or connecting payment, obtain expli
 
 ## 7. Release decision
 
-Code readiness: **Phase 6 Vercel Preview READY on `b024dfc73d087c15059ce12615d04536e3d853de` as of 2026-10-15; automated Vercel alternative to the unavailable GitHub Actions is being introduced on a following SHA**.
+Code readiness: **Phase 6 Vercel Preview READY on `7139e68502422d62ee38a7504ee5d5025e0acd3a` as of 2026-10-15**, with GitHub Actions removed as a mandatory gate. A later release-candidate SHA requires its own independent READY Preview verification.
 Operational readiness: **BLOCKED**. Future steps require the missing Staging, payment provider, E2E, UI and release approvals. An authenticated, exact-SHA Vercel Preview READY proof and all other independent exact-SHA operational release evidence remain prerequisites; GitHub CI itself is optional due to quota.
-\n## 2026-10-15 addendum — independent staging observations\n\nThe 2026-10-12 historical status above has been superseded where specified. A scoped Neon Preview datasource is now accessible. Read-only Neon queries observed 112 public tables, zero V2 plan prices, zero V2 add-on prices, zero V2 subscriptions and orders, and missing \`_prisma_migrations\`. GitHub Actions reported zero runs for the last successful Preview SHA \`4633afc0248d889708e4970698c88f3261641ac4\`; Vercel preview READY is not equivalent to GitHub CI or provider E2E.\n\nNew command: \`yarn release:plus-v2:staging-audit\`. It refuses Production URLs and only performs read-only queries against a named Rawag staging/test DB; checks required tables, all repo migration names against recorded applied migrations, 12 approved plan term offers, all 18 add-on codes with approved offers, price currency/versions and active paid-order verification. Its expected exit code on the observed empty/untracked staging branch is **nonzero (blocked)**. The tool is diagnostic, not a migration/backup/payment/restore rehearsal or a release approval.\n\nProduction sales, staged rollout and all paid feature flags remain OFF pending independently retained evidence for the exact final SHA. No release-evidence environment variables may be populated based solely on this document or unit tests.\n
+
+
+## 2026-10-15 addendum — independent staging observations
+
+The 2026-10-12 historical status above has been superseded where specified. A scoped Neon Preview datasource is now accessible. Read-only Neon queries observed 112 public tables, zero V2 plan prices, zero V2 add-on prices, zero V2 subscriptions and orders, and missing `_prisma_migrations`. GitHub Actions reported zero runs for the last successful Preview SHA `4633afc0248d889708e4970698c88f3261641ac4`; Vercel preview READY is not equivalent to GitHub CI or provider E2E.
+
+New command: `yarn release:plus-v2:staging-audit`. It refuses Production URLs and only performs read-only queries against a named Rawag staging/test DB; checks required tables, all repo migration names against recorded applied migrations, 12 approved plan term offers, all 18 add-on codes with approved offers, price currency/versions and active paid-order verification. Its expected exit code on the observed empty/untracked staging branch is **nonzero (blocked)**. The tool is diagnostic, not a migration/backup/payment/restore rehearsal or a release approval.
+
+Production sales, staged rollout and all paid feature flags remain OFF pending independently retained evidence for the exact final SHA. No release-evidence environment variables may be populated based solely on this document or unit tests.\n
 ## 2026-10-15 — Vercel-as-CI policy and setup
 
 GitHub Actions run `38780812839` failed before entering any steps (no runner acquired). The project owner confirmed that the GitHub free allocation is unavailable. This is **not** a code-test failure and is no longer an acceptance blocker by itself.
@@ -89,3 +97,7 @@ The production gate validates the exact candidate SHA against a **separate READY
 - Vercel supplies `VERCEL_GIT_COMMIT_SHA`, `VERCEL_ORG_ID`, and `VERCEL_PROJECT_ID` automatically. The verifier requires a READY result, exactly matching GitHub repo/owner and project ID, Preview rather than Production, and a matching commit SHA. Missing token, API failures, wrong project or different SHA all cause a closed gate.
 - The CI-equivalent code checks are Quality Guard, ESLint, TypeScript, Unit + Revenue and Next.js build, all mandatory in `scripts/vercel-build.mjs` before the proof is accepted. Every significant change creates a new SHA, so a new Preview must succeed for that SHA.
 - This does **not** replace database migration history, real provider callbacks, refunds, consent/RBAC, authenticated browser checks, approved prices, backups, operations and explicit financial sign-off. Leave sales flags OFF until these independent release gates are accepted.
+
+## 2026-10-15 follow-up — Preview identity hardening
+
+The Vercel API verifier accepts only Git-sourced deployments for the exact reviewed SHA, in the correct project and repository, with a genuine Preview target (`null` or `preview`). All state fields supplied by Vercel must agree on READY. Staging, Production, CLI/upload deployments, mismatched SHA/project/owner, contradictory states and unavailable API are rejected. This does not constitute Staging DB approval or payment readiness. Any new release commit must pass a fresh Vercel Preview build.
