@@ -23,7 +23,7 @@ const PRESENTATION: Record<ProductApplicationCategoryKey, { description: string;
   },
   "finance-accounting": {
     description: "محصول‌های مالی، پرداخت، حسابداری و ابزارهایی برای مدیریت بهتر پول.",
-    image: "/images/categories/physical.png",
+    image: "/images/categories/tools.png",
   },
   "education-learning": {
     description: "محصول‌هایی برای آموزش، یادگیری مهارت و ساخت تجربه‌های آموزشی.",

@@ -46,9 +46,6 @@ type ProductType =
   | "وب‌سایت"
   | "اپلیکیشن"
   | "ابزار دیجیتال"
-  | "محصول فیزیکی"
-  | "سخت‌افزار"
-  | "خدمات"
   | "نامشخص";
 type ProductStatus =
   | "فعال"
@@ -90,9 +87,6 @@ const productTypes: ProductType[] = [
   "وب‌سایت",
   "اپلیکیشن",
   "ابزار دیجیتال",
-  "محصول فیزیکی",
-  "سخت‌افزار",
-  "خدمات",
 ];
 const statusFilters: ProductStatus[] = [
   "آماده استفاده",
@@ -231,9 +225,6 @@ export default function ProductListClient({
       "وب‌سایت": "website",
       "اپلیکیشن": "app",
       "ابزار دیجیتال": "digital",
-      "محصول فیزیکی": "physical",
-      "سخت‌افزار": "hardware",
-      "خدمات": "service",
     };
     const statusToGroup: Partial<Record<ProductStatus, string>> = {
       "فعال": "ready",
@@ -760,8 +751,7 @@ function HeroSection() {
         </h1>
 
         <p className="mx-auto mt-5 max-w-3xl text-sm font-bold leading-7 text-slate-500 sm:text-lg sm:leading-8 lg:text-[1.35rem] lg:leading-10 xl:text-[1.55rem]">
-          محصولات دیجیتال ایران، ابزارها و اپلیکیشن‌های تازه را کشف کن و در کنار
-          آن محصولات فیزیکی جدید را هم ببین.
+          محصولات دیجیتال ایران، وب‌سایت‌ها، سرویس‌های SaaS، ابزارهای آنلاین و اپلیکیشن‌های تازه را کشف کن.
 
         </p>
 

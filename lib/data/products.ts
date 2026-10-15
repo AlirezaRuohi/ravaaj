@@ -35,6 +35,7 @@ import {
   resolveProductDiscoveryKind,
 } from "@/lib/products/presentation";
 import { isSafeProductExternalUrl, validateProductSubmission } from "@/lib/products/submission-validation";
+import { INDEXABLE_DIGITAL_PRODUCT_FILTER, NON_DIGITAL_PRODUCT_KINDS, NON_DIGITAL_PRODUCT_CATEGORIES, DIGITAL_PRODUCT_KINDS, DIGITAL_PRODUCT_CATEGORIES } from "@/lib/seo/digital-products";
 import { PRODUCT_PUBLICATION_TERMS_VERSION, resolveProductSubmissionKind } from "@/lib/products/submission-policy";
 import {
   appendProductMutationEvent,
@@ -349,7 +350,16 @@ export type ProductListOptions = {
 };
 
 function productListSqlConditions(options: ProductListOptions) {
-  const conditions: Prisma.Sql[] = [Prisma.sql`p.status::text IN ('approved', 'published')`];
+  const conditions: Prisma.Sql[] = [
+    Prisma.sql`p.status::text IN ('approved', 'published')`,
+    Prisma.sql`LOWER(BTRIM(COALESCE(p.kind, ''))) NOT IN (${Prisma.join([...NON_DIGITAL_PRODUCT_KINDS])})`,
+    Prisma.sql`LOWER(BTRIM(REPLACE(COALESCE(p.category, ''), '‌', ' '))) NOT IN (${Prisma.join(NON_DIGITAL_PRODUCT_CATEGORIES.map((value) => value.replace(/\u200c/g, " ").toLowerCase()))})`,
+    Prisma.sql`(
+      LOWER(BTRIM(COALESCE(p.kind, ''))) IN (${Prisma.join([...DIGITAL_PRODUCT_KINDS])})
+      OR LOWER(BTRIM(REPLACE(COALESCE(p.category, ''), '‌', ' '))) IN
+         (${Prisma.join(DIGITAL_PRODUCT_CATEGORIES.map((value) => value.replace(/\u200c/g, " ").toLowerCase()))})
+    )`,
+  ];
   const query = options.query?.trim();
   if (query) {
     const contains = `%${query}%`;
@@ -461,7 +471,7 @@ function publicProductWhere(options: ProductListOptions): Prisma.ProductWhereInp
   return {
     status: { in: PUBLIC_REVIEW_STATUSES },
     ...(category ? { category: { equals: category, mode: "insensitive" } } : {}),
-    ...(and.length ? { AND: and } : {}),
+    AND: [INDEXABLE_DIGITAL_PRODUCT_FILTER, ...and],
   };
 }
 

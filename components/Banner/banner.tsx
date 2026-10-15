@@ -449,6 +449,8 @@ export default function RavajHero({
             alt={visualAlt}
             loading="eager"
             fetchPriority="high"
+            optimizeManagedMedia
+            sizes="(max-width: 1279px) 100vw, 50vw"
             decoding="async"
             className="absolute inset-0 h-full w-full object-contain object-center xl:object-left"
             fallback={<div className="absolute inset-0 grid place-items-center rounded-[2rem] bg-gradient-to-br from-violet-50 via-white to-fuchsia-50 text-sm font-black text-violet-400">تصویر معرفی در دسترس نیست</div>}
