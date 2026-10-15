@@ -391,7 +391,7 @@ export default function PlusStoreClient({ states }: { states: PlusPublicAddonSta
                   </section>
                 </div>
                 <div className={styles.dialogFoot}>
-                  <span><LockKeyhole size={16} aria-hidden="true" /> فروش و پرداخت هنوز فعال نیست؛ می‌توانی درخواست بررسی ثبت کنی.</span>
+                  <span><LockKeyhole size={16} aria-hidden="true" /> فروش این خدمت هنوز فعال نیست. فقط درخواست بررسی بدون پرداخت ثبت می‌شود.</span>
                   {states[selectedAddon.id]?.enabled !== false ? (
                     <a href={`/me/services?service=${encodeURIComponent(selectedAddon.id)}`} className={styles.dialogRequest}>ثبت درخواست این خدمت (بدون پرداخت) <ArrowLeft size={17} aria-hidden="true" /></a>
                   ) : <button type="button" disabled className={styles.dialogDisabled}>ثبت درخواست این خدمت غیرفعال است</button>}
