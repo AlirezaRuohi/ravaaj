@@ -18,8 +18,10 @@ export async function hasActiveAddonAccess(userId: string, code: AddonCode, work
   const row = await prisma.plusV2AddonOrder.findFirst({
     where: { ownerUserId: userId, workspaceId, code, status: "active", remainingUnits: { gt: 0 },
       startsAt: { lte: now }, expiresAt: { gt: now },
-      payment: { is: { status: PaymentStatus.success, refundedAt: null, mock: false,
-        method: PaymentMethod.gateway, purpose: PaymentPurpose.addon_purchase } } },
+      payment: { is: { status: PaymentStatus.success, verifiedAt: { not: null },
+        gatewayRef: { not: null }, refundedAt: null, mock: false,
+        method: PaymentMethod.gateway, purpose: PaymentPurpose.addon_purchase,
+        gateway: { is: { mode: "live", active: true } } } } },
     select: { id: true },
   });
   return Boolean(row);
@@ -83,10 +85,21 @@ async function scopeContext(userId: string, billingWorkspaceId: string, code: Ad
     accountPlan: personalPlan, workspacePlan, grantWindow, grantSubscriptionId: managedGrant?.id ?? null };
 }
 async function usageForIncluded(code: AddonCode, scope: ScopeContext, now: Date) {
-  if (code === "extra-member") return prisma.workspaceMember.count({ where: {
-    workspaceId: scope.billingWorkspaceId, status: "active",
-    role: { in: ["owner", "admin", "content", "finance"] },
-  } });
+  if (code === "extra-member") {
+    const [members, invitations] = await Promise.all([
+      prisma.workspaceMember.count({ where: { workspaceId: scope.billingWorkspaceId, status: "active" } }),
+      prisma.workspaceInvite.count({ where: { workspaceId: scope.billingWorkspaceId,
+        status: "pending", expiresAt: { gt: now } } }),
+    ]);
+    return members + invitations;
+  }
+  if (code === "extra-media-space") {
+    const usage = await prisma.mediaAsset.aggregate({
+      where: { workspaceId: scope.billingWorkspaceId, deletedAt: null },
+      _sum: { size: true, variantBytes: true },
+    });
+    return Math.ceil(((usage._sum.size ?? 0) + (usage._sum.variantBytes ?? 0)) / (1024 * 1024));
+  }
   const map: Partial<Record<AddonCode, string>> = {
     "content-boost": "boost", "linkedin-introduction": "linkedin",
     "article-with-link": "article", "followers-campaign": "followers",
@@ -115,7 +128,6 @@ async function usageForIncluded(code: AddonCode, scope: ScopeContext, now: Date)
   return 0;
 }
 export async function addonStoreOverview(userId: string, billingWorkspaceId: string) {
-  if (!addonSalesEnabled()) return { enabled: false, checkoutAvailable: false, prices: [], orders: [] };
   const member = await getWorkspaceMembership(userId, billingWorkspaceId);
   if (!member || member.status !== "active" || member.workspace.status !== "active")
     throw new PlusV2AddonError("WORKSPACE_FORBIDDEN", "فضای کاری معتبر نیست.", 403);
@@ -126,29 +138,40 @@ export async function addonStoreOverview(userId: string, billingWorkspaceId: str
       orderBy: { createdAt: "desc" }, take: 60,
       select: { id: true, code: true, workspaceId: true, status: true, units: true, remainingUnits: true, priceAmount: true,
         currency: true, createdAt: true, startsAt: true, expiresAt: true, refundedAt: true, canceledAt: true,
-        payment: { select: { status: true, verifiedAt: true, refundedAt: true, orderCode: true } } } }),
+        payment: { select: { status: true, verifiedAt: true, refundedAt: true, orderCode: true } },
+        usages: { orderBy: { createdAt: "desc" }, take: 30,
+          select: { id: true, units: true, reason: true, createdAt: true, resourceId: true } } } }),
   ]);
-  return { enabled: true, checkoutAvailable: false,
+  return { enabled: addonSalesEnabled(), catalogAvailable: true, checkoutAvailable: false,
     prices: prices.filter(p => isAddonCode(p.code) && p.currency === "IRT"),
     orders: orders.filter(o => o.workspaceId === billingWorkspaceId || o.workspaceId === null) };
 }
 export async function addonReadOnlyQuote(input: { userId: string; billingWorkspaceId: string;
   code: unknown; termMonths: unknown; units: unknown }) {
-  if (!addonSalesEnabled()) return { checkoutAvailable: false, code: "PHASE5_DISABLED" };
   const code = ensureCode(input.code), termMonths = monthSize(input.termMonths), units = unitsSize(input.units);
   const now = new Date();
   const scope = await scopeContext(input.userId, input.billingWorkspaceId, code, now);
-  const priceKey: PriceKey = { code, termMonths, units };
-  const price = await prisma.plusV2AddonPrice.findUnique({ where: { code_termMonths_units: priceKey } });
-  if (!validAddonPrice(price)) throw new PlusV2AddonError("PRICE_NOT_APPROVED", "قیمت این خدمت هنوز تأیید نشده است.", 409);
   const used = await usageForIncluded(code, scope, now);
   const plan = getPlusV2Plan(scope.workspacePlan)!;
   const allowance = additionalAddonNeeded({ code, accountPlan: scope.accountPlan, workspacePlan: plan.key,
     includedUsed: used, requestedUnits: units });
-  return { checkoutAvailable: false, saleReady: false, code, termMonths, units, amount: price!.amount,
-    currency: "IRT" as const, priceVersion: price!.priceVersion, scope: addonRule(code).scope,
-    allowance, reason: allowance.needed ? "PAYMENT_PROVIDER_NOT_CONNECTED" : allowance.reason };
+  const common = { checkoutAvailable: false as const, saleReady: false as const,
+    code, termMonths, units, scope: addonRule(code).scope, allowance };
+  if (!allowance.needed) {
+    return { ...common, billableUnits: 0, amount: 0, currency: "IRT" as const,
+      reason: allowance.reason };
+  }
+  const billableUnits = allowance.unitsToBuy;
+  const priceKey: PriceKey = { code, termMonths, units: billableUnits };
+  const price = await prisma.plusV2AddonPrice.findUnique({ where: { code_termMonths_units: priceKey } });
+  if (!validAddonPrice(price))
+    throw new PlusV2AddonError("PRICE_NOT_APPROVED",
+      "برای تعداد واحد اضافه این خدمت هنوز قیمت تأییدشده ثبت نشده است.", 409);
+  return { ...common, billableUnits, amount: price!.amount, currency: "IRT" as const,
+    priceVersion: price!.priceVersion,
+    reason: addonSalesEnabled() ? "PAYMENT_PROVIDER_NOT_CONNECTED" : "SALES_NOT_ENABLED" };
 }
+
 type AddonPaymentQuote = {
   code: AddonCode; ownerUserId: string; billingWorkspaceId: string; workspaceId: string | null;
   termMonths: number; units: number; amount: number; currency: "IRT"; priceVersion: number;
@@ -248,6 +271,8 @@ export async function reservePurchasedAddonUsage(input: {
 }) {
   if (!addonFulfillmentEnabled()) throw new PlusV2AddonError("ADDONS_DISABLED", "این امکان هنوز فعال نیست.", 409);
   unitsSize(input.units);
+  if (typeof input.reason !== "string" || input.reason.trim().length < 3 || input.reason.length > 120)
+    throw new PlusV2AddonError("INVALID_USAGE_REASON", "دلیل مصرف اعتبار معتبر نیست.");
   if (!/^[A-Za-z0-9_-]{12,100}$/.test(input.idempotencyKey))
     throw new PlusV2AddonError("INVALID_KEY", "شناسه مصرف معتبر نیست.");
   return prisma.$transaction(async tx => {
@@ -260,7 +285,11 @@ export async function reservePurchasedAddonUsage(input: {
     if (previous) return { orderId: previous.orderId, duplicate: true };
     const orders = await tx.plusV2AddonOrder.findMany({ where: {
       ownerUserId: input.userId, workspaceId: input.workspaceId, code: input.code,
-      status: "active", startsAt: { lte: now }, expiresAt: { gt: now },
+      status: "active", remainingUnits: { gt: 0 },
+      startsAt: { lte: now }, expiresAt: { gt: now },
+      payment: { is: { status: PaymentStatus.success, verifiedAt: { not: null }, refundedAt: null,
+        mock: false, method: PaymentMethod.gateway, purpose: PaymentPurpose.addon_purchase,
+        gatewayRef: { not: null }, gateway: { is: { mode: "live", active: true } } } },
     }, orderBy: { expiresAt: "asc" }, take: 50 });
     const duplicate = await tx.plusV2AddonUsage.findFirst({ where: {
       orderId: { in: orders.map(o => o.id) }, idempotencyKey: input.idempotencyKey,

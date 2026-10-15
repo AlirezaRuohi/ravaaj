@@ -13,7 +13,7 @@ type Reply = { ok: boolean; orders?: Order[]; order?: Order; workspaceId?: strin
 const panel = "rounded-3xl border border-violet-100 bg-white p-4 shadow-[0_12px_32px_rgba(76,29,149,.055)] sm:p-6";
 const field = "w-full rounded-2xl border border-violet-100 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition focus:border-violet-400 focus:ring-4 focus:ring-violet-100";
 
-export default function ServiceOrdersClient({ initialServiceId }: { initialServiceId: string }) {
+export default function ServiceOrdersClient({ initialServiceId, initialWorkspaceId }: { initialServiceId: string; initialWorkspaceId: string }) {
   const [orders, setOrders] = useState<Order[]>([]);
   const [workspaceId, setWorkspaceId] = useState("");
   const [serviceId, setServiceId] = useState(PLUS_ADDONS.some((a) => a.id === initialServiceId) ? initialServiceId : PLUS_ADDONS[0].id);
@@ -30,7 +30,8 @@ export default function ServiceOrdersClient({ initialServiceId }: { initialServi
 
   const refresh = useCallback(async () => {
     try {
-      const response = await fetch("/api/me/services", { cache: "no-store", credentials: "same-origin" });
+      const query = initialWorkspaceId ? `?workspaceId=${encodeURIComponent(initialWorkspaceId)}` : "";
+      const response = await fetch("/api/me/services" + query, { cache: "no-store", credentials: "same-origin" });
       const data = await response.json() as Reply;
       if (!response.ok || !data.ok) throw Error(data.message || "خواندن درخواست‌ها ناموفق بود.");
       setOrders(data.orders ?? []);
@@ -38,7 +39,7 @@ export default function ServiceOrdersClient({ initialServiceId }: { initialServi
       setError("");
     } catch (e) { setError(e instanceof Error ? e.message : "درخواست‌ها بارگذاری نشدند."); }
     finally { setLoading(false); }
-  }, []);
+  }, [initialWorkspaceId]);
 
   useEffect(() => scheduleEffectTask(() => refresh()), [refresh]);
 

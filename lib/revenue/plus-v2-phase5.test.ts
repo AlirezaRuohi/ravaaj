@@ -43,7 +43,8 @@ test("scope and capacity follow actual ownership and workspace plans", () => {
   assert.equal(includedAddonAllowance("extra-member", "discover", "free"), 1);
   assert.equal(includedAddonAllowance("extra-member", "discover", "peak"), 5);
   assert.equal(includedAddonAllowance("extra-media-space", "discover", "growth"), 1024);
-  assert.equal(includedAddonAllowance("launch-growth-review-session", "free", "growth"), 20);
+  assert.equal(includedAddonAllowance("launch-growth-review-session", "free", "growth"), 1);
+  assert.equal(includedAddonAllowance("launch-growth-review-session", "free", "peak"), 1);
   assert.equal(includedAddonAllowance("launch-growth-review-session", "free", "peak"), 45);
   for (const units of [0, -1, 2.5, 999999]) {
     assert.equal(additionalAddonNeeded({ code: "extra-member", accountPlan: "free",
@@ -92,4 +93,44 @@ test("add-on sales and checkout remain inaccessible before provider and operatio
   assert.ok(schema.includes("model PlusV2AddonOrder"));
   assert.ok(migration.includes("ENABLE ROW LEVEL SECURITY"));
   assert.ok(migration.includes("REVOKE ALL ON TABLE"));
+});
+
+test("staged shop always renders approved offers and owner-scoped history when sales are disabled", () => {
+  const logic = file("./plus-v2-addon-orders.ts");
+  const ui = file("../../app/(dashboard)/me/revenue/plus-v2/addons/PlusV2AddonStoreClient.tsx");
+  const page = file("../../app/(dashboard)/me/services/page.tsx");
+  const request = file("../../app/(dashboard)/me/services/ServiceOrdersClient.tsx");
+  assert.ok(logic.includes("catalogAvailable: true"));
+  assert.ok(logic.includes("enabled: addonSalesEnabled()"));
+  assert.ok(!logic.includes('if (!addonSalesEnabled()) return { enabled: false'));
+  assert.ok(logic.includes('where: { ownerUserId: userId }'));
+  assert.ok(logic.includes("usages: { orderBy:"));
+  assert.ok(ui.includes("offerSelections") && ui.includes("ravaj-connection-scroll"));
+  assert.ok(ui.includes("سوابق مصرف اعتبار"));
+  assert.ok(ui.includes("ثبت درخواست بررسی"));
+  assert.ok(ui.includes("encodeURIComponent(workspaceId)"));
+  assert.ok(page.includes("initialWorkspaceId"));
+  assert.ok(request.includes("initialWorkspaceId"));
+});
+
+test("quote prices only additional units, not units already included in the plan", () => {
+  const logic = file("./plus-v2-addon-orders.ts");
+  assert.match(logic, /const billableUnits = allowance\.unitsToBuy/);
+  assert.match(logic, /code, termMonths, units: billableUnits/);
+  assert.match(logic, /billableUnits: 0, amount: 0/);
+  assert.match(logic, /reason: addonSalesEnabled\(\) \? "PAYMENT_PROVIDER_NOT_CONNECTED"/);
+  assert.deepEqual(additionalAddonNeeded({ code: "content-boost",
+    accountPlan: "free", workspacePlan: "growth", includedUsed: 0, requestedUnits: 2 }),
+    { needed: true, unitsToBuy: 1, includedRemaining: 1 });
+});
+
+test("purchased units need an authenticated live verified payment and storage/seats count real usage", () => {
+  const logic = file("./plus-v2-addon-orders.ts");
+  assert.ok(logic.includes("payment: { is: { status: PaymentStatus.success, verifiedAt: { not: null }"));
+  assert.ok(logic.includes('gateway: { is: { mode: "live", active: true } }'));
+  assert.ok(logic.includes("status: \"pending\", expiresAt: { gt: now }"));
+  assert.ok(logic.includes("Math.ceil(((usage._sum.size ?? 0) + (usage._sum.variantBytes ?? 0))"));
+  assert.ok(logic.includes('throw new PlusV2AddonError("INVALID_USAGE_REASON"'));
+  assert.equal(includedAddonAllowance("launch-growth-review-session", "free", "growth"), 1);
+  assert.equal(includedAddonAllowance("launch-growth-review-session", "free", "peak"), 1);
 });

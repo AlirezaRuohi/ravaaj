@@ -52,7 +52,7 @@ export function includedAddonAllowance(code: AddonCode, accountPlan: PlusV2PlanK
     case "message-credit": return 0;
     case "extra-member": return plan.memberLimit;
     case "extra-media-space": return plan.workspaceStorageMiB;
-    case "launch-growth-review-session": return plan.workspace.consultationMinutesPerMonth;
+    case "launch-growth-review-session": return plan.workspace.consultationMinutesPerMonth > 0 ? 1 : 0;
   }
 }
 export function additionalAddonNeeded(input: {

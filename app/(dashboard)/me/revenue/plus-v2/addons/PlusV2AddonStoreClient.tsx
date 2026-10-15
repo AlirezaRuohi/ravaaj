@@ -7,17 +7,20 @@ import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { AlertCircle, RefreshCw, ShieldCheck } from "lucide-react";
 
 type Price = { code: string; units: number; termMonths: number; amount: number; currency: string };
+type Usage = { id: string; units: number; reason: string; resourceId: string | null; createdAt: string };
 type Order = { id: string; code: string; status: string; units: number; remainingUnits: number; priceAmount: number;
   currency: string; createdAt: string; startsAt: string | null; expiresAt: string | null; refundedAt: string | null;
-  canceledAt: string | null; payment: { status: string; orderCode: string; verifiedAt: string | null } | null };
-type Overview = { enabled: boolean; checkoutAvailable: boolean; prices: Price[]; orders: Order[] };
-type Quote = { ok?: boolean; checkoutAvailable: boolean; allowance?: { needed: boolean; reason?: string; includedRemaining?: number };
-  amount?: number; reason?: string; message?: string; currency?: string };
+  canceledAt: string | null; usages: Usage[]; payment: { status: string; orderCode: string; verifiedAt: string | null } | null };
+type Overview = { enabled: boolean; catalogAvailable?: boolean; checkoutAvailable: boolean; prices: Price[]; orders: Order[] };
+type Quote = { ok?: boolean; checkoutAvailable: boolean;
+  allowance?: { needed: boolean; reason?: string; includedRemaining?: number; unitsToBuy?: number };
+  amount?: number; billableUnits?: number; reason?: string; message?: string; currency?: string };
 const formatAmount = (n: number) => n.toLocaleString("fa-IR");
 
 export default function PlusV2AddonStoreClient({ workspaceId, workspaceName }: { workspaceId: string; workspaceName: string }) {
   const [overview, setOverview] = useState<Overview | null>(null);
   const [quotes, setQuotes] = useState<Record<string, Quote>>({});
+  const [offerSelections, setOfferSelections] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState("");
   const load = async () => {
@@ -58,7 +61,9 @@ export default function PlusV2AddonStoreClient({ workspaceId, workspaceName }: {
     {notice && <p role="alert" className="text-xs font-bold text-rose-700">{notice}</p>}
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {PLUS_ADDONS.map(item => {
-        const price = overview?.prices.find(p => p.code === item.id);
+        const offers = overview?.prices.filter(p => p.code === item.id) ?? [];
+        const offer = offerSelections[item.id];
+        const price = offers.find(p => `${p.termMonths}:${p.units}` === offer) ?? offers[0];
         const quote = quotes[item.id];
         return <article key={item.id} className="flex min-w-0 flex-col rounded-[23px] border border-violet-100 bg-white p-5 shadow-sm">
           <div className="flex items-start gap-3"><span className="grid size-11 shrink-0 place-items-center rounded-xl bg-violet-50 text-violet-700"><item.Icon size={23}/></span>
@@ -67,13 +72,28 @@ export default function PlusV2AddonStoreClient({ workspaceId, workspaceName }: {
           <p className="mt-4 flex-1 text-xs font-semibold leading-7 text-slate-600">{item.details}</p>
           <div className="mt-4 border-t border-slate-100 pt-4">
             <p className="text-xs font-bold text-slate-500">واحد خدمت: {item.unit}</p>
-            <p className="mt-2 text-xs font-black text-slate-800">{price ? `قیمت پیشنهادی مصوب: ${formatAmount(price.amount)} تومان برای ${price.units} واحد / ${price.termMonths} ماه` : "قیمت تأییدشده منتشر نشده است"}</p>
+            <p className="mt-2 text-xs font-black text-slate-800">{price ? `قیمت مصوب: ${formatAmount(price.amount)} تومان برای ${price.units} واحد / ${price.termMonths} ماه` : "قیمت تأییدشده منتشر نشده است"}</p>
+            {offers.length > 1 && <div className="ravaj-connection-scroll mt-3 flex max-w-full gap-2 overflow-x-auto pb-2" role="group" aria-label={`بسته‌های ${item.title}`}>
+              {offers.map(p => {
+                const key = `${p.termMonths}:${p.units}`;
+                const selected = price?.termMonths === p.termMonths && price.units === p.units;
+                return <button key={key} type="button" aria-pressed={selected} onClick={() => {
+                  setOfferSelections(old => ({ ...old, [item.id]: key }));
+                  setQuotes(old => { const next = { ...old }; delete next[item.id]; return next; });
+                }} className={`min-h-10 shrink-0 cursor-pointer rounded-xl border px-3 text-xs font-bold transition hover:bg-violet-50 ${selected ? "border-violet-500 bg-violet-50 text-violet-800" : "border-slate-200 text-slate-600"}`}>
+                  {p.units.toLocaleString("fa-IR")} واحد · {p.termMonths.toLocaleString("fa-IR")} ماه
+                </button>;
+              })}
+            </div>}
             {quote?.message && <p className="mt-2 text-xs font-bold text-amber-800">{quote.message}</p>}
-            {quote?.allowance?.needed === false && <p className="mt-2 text-xs font-bold text-emerald-800">درخواست خرید لازم نیست؛ هنوز از سهمیه پلن برخورداری.</p>}
+            {quote?.allowance?.needed === false && <p className="mt-2 text-xs font-bold text-emerald-800">این تعداد در سهمیه پلن تو موجود است و به خرید اضافه نیاز ندارد.</p>}
+            {quote?.allowance?.needed === true && quote.billableUnits !== undefined && <p className="mt-2 text-xs font-bold text-violet-800">تعداد نیازمند خرید: {formatAmount(quote.billableUnits)} واحد · مبلغ استعلامی: {formatAmount(quote.amount ?? 0)} تومان (پرداخت غیرفعال)</p>}
             {quote?.allowance?.needed === true && <p className="mt-2 text-xs font-bold text-slate-500">سهمیه اضافه نیاز است؛ پرداخت تا پایان آزمون فعال نمی‌شود.</p>}
             <div className="mt-3 flex flex-wrap gap-2">
-              <button type="button" disabled={!overview?.enabled || !price} onClick={() => { if (price) void check(item.id, price.termMonths, price.units); }}
+              <button type="button" disabled={!price} onClick={() => { if (price) void check(item.id, price.termMonths, price.units); }}
                 className="min-h-11 cursor-pointer rounded-xl border border-violet-200 px-3 text-xs font-black text-violet-700 hover:bg-violet-50 disabled:cursor-not-allowed disabled:opacity-40">استعلام سهمیه و قیمت</button>
+              <Link href={`/me/services?service=${encodeURIComponent(item.id)}&workspaceId=${encodeURIComponent(workspaceId)}`}
+                className="inline-flex min-h-11 cursor-pointer items-center rounded-xl bg-violet-700 px-3 text-xs font-black text-white transition hover:bg-violet-800">ثبت درخواست بررسی</Link>
               <button type="button" disabled className="min-h-11 cursor-not-allowed rounded-xl bg-slate-100 px-4 text-xs font-black text-slate-500">پرداخت فعلاً غیرفعال</button>
             </div>
           </div>
@@ -89,7 +109,14 @@ export default function PlusV2AddonStoreClient({ workspaceId, workspaceName }: {
           <div className="flex flex-wrap justify-between gap-2"><strong>{PLUS_ADDONS.find(x => x.id === order.code)?.title ?? order.code}</strong><span>{order.status}</span></div>
           <p>پرداخت: {order.payment?.status || "ناموجود"} · مبلغ: {formatAmount(order.priceAmount)} تومان · اعتبار باقی‌مانده: {formatAmount(order.remainingUnits)} از {formatAmount(order.units)}</p>
           <p>شناسه سفارش: {order.payment?.orderCode || order.id}</p>
+          {order.payment?.verifiedAt && <p>زمان تأیید پرداخت: {new Date(order.payment.verifiedAt).toLocaleString("fa-IR")}</p>}
           {order.refundedAt && <p className="text-rose-700">بازپرداخت ثبت‌شده؛ این اعتبار دیگر قابل استفاده نیست.</p>}
+          {order.usages?.length > 0 && <div className="mt-2 border-t border-slate-200 pt-2">
+            <strong className="block text-xs text-slate-700">سوابق مصرف اعتبار</strong>
+            {order.usages.map(usage => <p key={usage.id} className="break-words text-xs text-slate-600">
+              {new Date(usage.createdAt).toLocaleDateString("fa-IR")} · {formatAmount(usage.units)} واحد · {usage.reason}
+            </p>)}
+          </div>}
           {order.expiresAt && <p>اعتبار تا: {new Date(order.expiresAt).toLocaleDateString("fa-IR")}</p>}
           {order.canceledAt && <p>سفارش لغو شده است.</p>}
         </article>)}
