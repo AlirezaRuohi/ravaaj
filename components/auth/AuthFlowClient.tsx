@@ -45,27 +45,34 @@ const organizationOptions: ReadonlyArray<{ value: OrganizationKind; label: strin
   { value: "other", label: "سایر" },
 ];
 
+type OrganizationMenuPosition = { top: number; left: number; width: number; maxHeight: number };
+
+function getOrganizationMenuPosition(trigger: HTMLButtonElement | null): OrganizationMenuPosition | null {
+  const rect = trigger?.getBoundingClientRect();
+  if (!rect) return null;
+  const pad = 12;
+  const width = Math.min(rect.width, window.innerWidth - pad * 2);
+  const maxHeight = Math.min(252, Math.max(120, window.innerHeight - pad * 2));
+  const below = window.innerHeight - rect.bottom;
+  const above = rect.top;
+  const top = below >= Math.min(maxHeight, 180) || below >= above
+    ? Math.min(rect.bottom + 6, window.innerHeight - maxHeight - pad)
+    : Math.max(pad, rect.top - maxHeight - 6);
+  return { top: Math.max(pad, top), left: Math.max(pad, Math.min(rect.left, window.innerWidth - width - pad)), width, maxHeight };
+}
+
 function OrganizationTypeSelect({ value, onChange }: { value: OrganizationKind; onChange: (value: OrganizationKind) => void }) {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
-  const [position, setPosition] = useState<{ top: number; left: number; width: number; maxHeight: number } | null>(null);
+  const [position, setPosition] = useState<OrganizationMenuPosition | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
 
   useEffect(() => {
     if (!open) return;
     const syncPosition = () => {
-      const rect = triggerRef.current?.getBoundingClientRect();
-      if (!rect) return;
-      const pad = 12;
-      const width = Math.min(rect.width, window.innerWidth - pad * 2);
-      const maxHeight = Math.min(252, Math.max(120, window.innerHeight - pad * 2));
-      const below = window.innerHeight - rect.bottom;
-      const above = rect.top;
-      const top = below >= Math.min(maxHeight, 180) || below >= above
-        ? Math.min(rect.bottom + 6, window.innerHeight - maxHeight - pad)
-        : Math.max(pad, rect.top - maxHeight - 6);
-      setPosition({ top: Math.max(pad, top), left: Math.max(pad, Math.min(rect.left, window.innerWidth - width - pad)), width, maxHeight });
+      const nextPosition = getOrganizationMenuPosition(triggerRef.current);
+      if (nextPosition) setPosition(nextPosition);
     };
     const onOutsideClick = (event: MouseEvent) => {
       if (!triggerRef.current?.contains(event.target as Node) && !menuRef.current?.contains(event.target as Node)) setOpen(false);
@@ -73,7 +80,6 @@ function OrganizationTypeSelect({ value, onChange }: { value: OrganizationKind; 
     const onEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") { setOpen(false); triggerRef.current?.focus(); }
     };
-    syncPosition();
     window.addEventListener("resize", syncPosition);
     window.addEventListener("scroll", syncPosition, true);
     document.addEventListener("mousedown", onOutsideClick);
@@ -100,11 +106,20 @@ function OrganizationTypeSelect({ value, onChange }: { value: OrganizationKind; 
         aria-label="نوع مجموعه"
         aria-haspopup="listbox"
         aria-expanded={open}
-        onClick={() => { setActiveIndex(organizationOptions.findIndex((item) => item.value === value)); setOpen((current) => !current); }}
+        onClick={() => {
+          if (open) { setOpen(false); return; }
+          setPosition(getOrganizationMenuPosition(triggerRef.current));
+          setActiveIndex(organizationOptions.findIndex((item) => item.value === value));
+          setOpen(true);
+        }}
         onKeyDown={(event) => {
           if (event.key === "ArrowDown" || event.key === "ArrowUp") {
             event.preventDefault();
-            if (!open) { setActiveIndex(organizationOptions.findIndex((item) => item.value === value)); setOpen(true); }
+            if (!open) {
+              setPosition(getOrganizationMenuPosition(triggerRef.current));
+              setActiveIndex(organizationOptions.findIndex((item) => item.value === value));
+              setOpen(true);
+            }
             else setActiveIndex((index) => (index + (event.key === "ArrowDown" ? 1 : organizationOptions.length - 1)) % organizationOptions.length);
           } else if (event.key === "Enter" && open) {
             event.preventDefault();
