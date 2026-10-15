@@ -157,7 +157,7 @@ export const PLUS_V2_PLANS: Readonly<Record<PlusV2PlanKey, PlusV2PlanDefinition>
     memberLimit: 5,
     mediaMiBPerContent: 90,
     workspaceStorageMiB: 2048,
-    account: discoverAccountBenefits,
+    account: { ...discoverAccountBenefits, adFree: true },
     workspace: peakWorkspaceBenefits,
   },
 };
