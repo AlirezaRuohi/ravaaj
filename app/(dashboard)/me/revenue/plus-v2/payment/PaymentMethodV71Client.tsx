@@ -19,7 +19,7 @@ export default function PaymentMethodV71Client({workspaceId}:{workspaceId?:strin
  const [reference,setReference]=useState("");
  const [file,setFile]=useState<File|null>(null);
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState("");
- const [clock,setClock]=useState(Date.now());
+ const [clock,setClock]=useState(0);
  const refresh=useCallback(async()=>{
   try {
    const r=await fetch("/api/me/revenue/plus-v2/payment-methods",{credentials:"same-origin",cache:"no-store"});
@@ -29,7 +29,7 @@ export default function PaymentMethodV71Client({workspaceId}:{workspaceId?:strin
   }catch(e){setNotice(e instanceof Error?e.message:"خطا در دریافت روش‌های پرداخت")}
  },[]);
  useEffect(()=>{const t=window.setTimeout(()=>{void refresh()},0);return()=>window.clearTimeout(t)},[refresh]);
- useEffect(()=>{const t=window.setInterval(()=>setClock(Date.now()),1000);return()=>window.clearInterval(t)},[]);
+ useEffect(()=>{const start=window.setTimeout(()=>setClock(Date.now()),0);const t=window.setInterval(()=>setClock(Date.now()),1000);return()=>{window.clearTimeout(start);window.clearInterval(t)}},[]);
  async function start() {
   if(busy)return;setBusy(true);setNotice("");setCurrent(null);
   try {
