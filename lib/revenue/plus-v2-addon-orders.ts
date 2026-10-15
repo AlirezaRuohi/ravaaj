@@ -51,7 +51,7 @@ function unitsSize(value: unknown) {
 
 type ScopeContext = {
   userId: string; billingWorkspaceId: string; workspaceId: string | null; accountPlan: PlusV2PlanKey;
-  workspacePlan: PlusV2PlanKey; grantWindow: { start: Date; end: Date } | null;
+  workspacePlan: PlusV2PlanKey; grantWindow: { start: Date; end: Date } | null; grantSubscriptionId: string | null;
 };
 async function scopeContext(userId: string, billingWorkspaceId: string, code: AddonCode, now: Date): Promise<ScopeContext> {
   const membership = await getWorkspaceMembership(userId, billingWorkspaceId);
@@ -76,9 +76,11 @@ async function scopeContext(userId: string, billingWorkspaceId: string, code: Ad
       : personal.some(r => r.planKey === "growth") ? "growth" : "free";
   const managedGrant = managed.find(r => r.planKey === "peak") ?? managed.find(r => r.planKey === "growth");
   const workspacePlan = (managedGrant?.planKey ?? "free") as PlusV2PlanKey;
-  const grantWindow = managedGrant ? plusV2MonthlyQuotaWindow(managedGrant, now) : null;
+  const grantWindow = managedGrant ? (code === "followers-campaign"
+    ? plusV2MonthlyQuotaWindow(managedGrant, now)
+    : { start: managedGrant.currentPeriodStart, end: managedGrant.currentPeriodEnd }) : null;
   return { userId, billingWorkspaceId, workspaceId: addonRule(code).scope === "workspace" ? billingWorkspaceId : null,
-    accountPlan: personalPlan, workspacePlan, grantWindow };
+    accountPlan: personalPlan, workspacePlan, grantWindow, grantSubscriptionId: managedGrant?.id ?? null };
 }
 async function usageForIncluded(code: AddonCode, scope: ScopeContext, now: Date) {
   if (code === "extra-member") return prisma.workspaceMember.count({ where: {
@@ -93,7 +95,7 @@ async function usageForIncluded(code: AddonCode, scope: ScopeContext, now: Date)
   const kind = map[code];
   if (kind && scope.grantWindow) {
     return prisma.plusV2GrowthRequest.count({ where: {
-      workspaceId: scope.billingWorkspaceId, kind,
+      workspaceId: scope.billingWorkspaceId, kind, subscriptionId: scope.grantSubscriptionId ?? undefined,
       status: { in: ["pending", "approved", "scheduled", "fulfilled"] },
       quotaStart: { gte: scope.grantWindow.start, lt: scope.grantWindow.end },
     } });

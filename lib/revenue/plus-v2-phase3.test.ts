@@ -22,7 +22,7 @@ test("phase3 is disabled by default, and disabling hides all account benefits wi
   }
 });
 
-test("discover and peak grant exactly the personal services; growth only gets ad-free and priority support", () => {
+test("peak alone includes ad-free; discover and growth do not include ad-free", () => {
   const discover = getPlusV2Plan("discover")!.account;
   const growth = getPlusV2Plan("growth")!.account;
   const peak = getPlusV2Plan("peak")!.account;
@@ -30,13 +30,13 @@ test("discover and peak grant exactly the personal services; growth only gets ad
   assert.equal(discover.partnerOffers, true);
   assert.equal(discover.productSelectionRequestsPerMonth, 1);
   assert.equal(discover.personalNotifications, true);
-  assert.equal(discover.adFree, true);
+  assert.equal(discover.adFree, false);
   assert.equal(discover.prioritySupport, true);
   assert.equal(growth.earlyPrivateMessages, false);
   assert.equal(growth.partnerOffers, false);
   assert.equal(growth.productSelectionRequestsPerMonth, 0);
   assert.equal(growth.personalNotifications, false);
-  assert.equal(growth.adFree, true);
+  assert.equal(growth.adFree, false);
   assert.equal(growth.prioritySupport, true);
   assert.deepEqual(peak, discover);
 });

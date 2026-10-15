@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { BadgeCheck, CircleAlert, History, RefreshCw, ShieldCheck, Wallet } from "lucide-react";
+import { BadgeCheck, ChevronDown, CircleAlert, History, RefreshCw, ShieldCheck, Wallet } from "lucide-react";
 import { PLUS_ADDONS } from "@/lib/revenue/plus-v2-addons";
+import { PLUS_V2_MONTHLY_PRICES_TOMAN, PLUS_V2_AD_FREE_ADDON_MONTHLY_TOMAN } from "@/lib/revenue/plus-v2-contract";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 
 type PlanKey = "discover" | "growth" | "peak";
@@ -25,6 +26,54 @@ const historyValue = (value: unknown) => {
   const row = value as Record<string, unknown>;
   return `${typeof row.amount === "number" ? priceText(row.amount) + " تومان" : "بدون قیمت"} · نسخه ${String(row.priceVersion ?? "—")} · ${row.active ? "فعال" : "غیرفعال"}`;
 };
+
+
+type PickerOption = { value: string; label: string };
+function RawagPricePicker({ label, value, options, onChange }: { label: string; value: string; options: readonly PickerOption[]; onChange: (value: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const pointer = (event: PointerEvent) => {
+      if (!root.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("pointerdown", pointer);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", pointer);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [open]);
+  const selected = options.find((option) => option.value === value);
+  const change = (next: string) => { onChange(next); setOpen(false); };
+  return <div ref={root} className="relative min-w-0">
+    <span className="mb-2 block text-xs font-black text-slate-700">{label}</span>
+    <button type="button" aria-label={label} aria-haspopup="listbox" aria-expanded={open}
+      onClick={() => setOpen((old) => !old)}
+      onKeyDown={(event) => {
+        if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+        event.preventDefault();
+        const index = options.findIndex((option) => option.value === value);
+        const next = (index + (event.key === "ArrowDown" ? 1 : options.length - 1)) % options.length;
+        change(options[next].value);
+      }}
+      className="mt-2 flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-violet-200 bg-white px-3 py-2 text-right text-sm text-slate-900 transition hover:border-violet-400 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-100">
+      <span className="min-w-0 truncate">{selected?.label ?? "انتخاب کن"}</span>
+      <ChevronDown size={16} className={`shrink-0 text-violet-600 transition-transform ${open ? "rotate-180" : ""}`} />
+    </button>
+    {open && <div role="listbox" aria-label={label}
+      className="ravaj-connection-scroll absolute inset-x-0 top-full z-50 mt-1.5 max-h-48 overflow-y-auto overscroll-contain rounded-2xl border border-violet-100 bg-white p-1.5 shadow-[0_16px_36px_rgba(88,28,135,.16)]">
+      {options.map((item) => <button key={item.value} type="button" role="option" aria-selected={item.value === value}
+        onClick={() => change(item.value)}
+        className={`flex min-h-10 w-full cursor-pointer items-center rounded-xl px-3 text-right text-xs font-bold transition-colors hover:bg-violet-50 ${value === item.value ? "bg-violet-50 text-violet-700" : "text-slate-700"}`}>
+        {item.label}
+      </button>)}
+    </div>}
+  </div>;
+}
 
 export default function PricingAdminClient() {
   const [type, setType] = useState<"plan" | "addon">("plan");
@@ -59,6 +108,9 @@ export default function PricingAdminClient() {
     ? catalog?.plans.find(p => p.planKey === planKey && p.termMonths === termMonths)
     : catalog?.addons.find(p => p.code === code && p.termMonths === termMonths && p.units === units),
     [catalog, type, planKey, code, termMonths, units]);
+  const catalogReference = termMonths === 1 && (type === "plan" || (code === "ad-free" && units === 1))
+    ? type === "plan" ? PLUS_V2_MONTHLY_PRICES_TOMAN[planKey] : PLUS_V2_AD_FREE_ADDON_MONTHLY_TOMAN
+    : null;
   const chosenName = type === "plan"
     ? plans.find(p => p.key === planKey)?.title ?? planKey
     : PLUS_ADDONS.find(x => x.id === code)?.title ?? code;
@@ -129,21 +181,12 @@ export default function PricingAdminClient() {
       <h2 className="mt-6 text-lg font-black text-slate-900">ویرایش قیمت {type === "plan" ? "اشتراک" : "خدمت جانبی"}</h2>
       <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {type === "plan" ?
-          <label className="text-xs font-black text-slate-700">پلن
-            <select value={planKey} onChange={e => changeField(() => { setPlanKey(e.target.value as PlanKey); setAmount(""); })} className={cls + " mt-2"}>
-              {plans.map(p => <option key={p.key} value={p.key}>{p.title}</option>)}
-            </select>
-          </label> :
-          <label className="text-xs font-black text-slate-700">خدمت جانبی
-            <select value={code} onChange={e => changeField(() => { setCode(e.target.value); setAmount(""); })} className={cls + " mt-2"}>
-              {PLUS_ADDONS.map(p => <option key={p.id} value={p.id}>{p.title}</option>)}
-            </select>
-          </label>}
-        <label className="text-xs font-black text-slate-700">دوره اعتبار
-          <select value={termMonths} onChange={e => changeField(() => { setTermMonths(Number(e.target.value)); setAmount(""); })} className={cls + " mt-2"}>
-            {durations.map(m => <option key={m} value={m}>{m.toLocaleString("fa-IR")} ماه</option>)}
-          </select>
-        </label>
+          <RawagPricePicker label="پلن" value={planKey} options={plans.map(p => ({ value: p.key, label: p.title }))}
+            onChange={v => changeField(() => { setPlanKey(v as PlanKey); setAmount(""); })}/> :
+          <RawagPricePicker label="خدمت جانبی" value={code} options={PLUS_ADDONS.map(p => ({ value: p.id, label: p.title }))}
+            onChange={v => changeField(() => { setCode(v); setAmount(""); })}/>}
+        <RawagPricePicker label="دوره اعتبار" value={String(termMonths)} options={durations.map(m => ({ value: String(m), label: `${m.toLocaleString("fa-IR")} ماه` }))}
+          onChange={v => changeField(() => { setTermMonths(Number(v)); setAmount(""); })}/>
         {type === "addon" && <label className="text-xs font-black text-slate-700">تعداد واحد / اعتبار
           <input type="number" min={1} max={2048} step={1} className={cls + " mt-2"} value={units}
             onChange={e => changeField(() => { setUnits(Number(e.target.value)); setAmount(""); })}/>
@@ -154,6 +197,11 @@ export default function PricingAdminClient() {
             onChange={e => changeField(() => setAmount(e.target.value))}/>
         </label>
       </div>
+      {catalogReference !== null && <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-violet-100 bg-violet-50 p-3 text-xs font-bold text-violet-800">
+        <span>نرخ پایه توافق‌شده: {priceText(catalogReference)} تومان (فقط یک ماه)</span>
+        <button type="button" className="min-h-10 cursor-pointer rounded-xl border border-violet-200 bg-white px-3 text-xs font-bold text-violet-700 transition hover:bg-violet-100"
+          onClick={() => changeField(() => setAmount(String(catalogReference)))}>انتقال مبلغ به فرم (بدون ثبت خودکار)</button>
+      </div>}
       <div className="mt-4 rounded-xl bg-slate-50 p-4 text-xs font-bold leading-7 text-slate-600">
         قیمت فعلی: {current ? `${priceText(current.amount)} تومان · نسخه ${priceText(current.priceVersion)} · ${current.active ? "منتشرشده" : "غیرفعال"}` : "ثبت نشده"}
         {current && <button type="button" className="mr-3 cursor-pointer text-violet-700 underline focus-visible:outline-2" onClick={() => {

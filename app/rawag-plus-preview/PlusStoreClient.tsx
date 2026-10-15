@@ -6,7 +6,7 @@ import {
   ArrowLeft, Check, CircleHelp, Clock3, Crown, Info,
   LayoutGrid, LockKeyhole, Search, ShieldCheck, Compass, BadgeCheck, X
 } from "lucide-react";
-import { PLUS_V2_PLANS, type PaidPlusV2PlanKey } from "@/lib/revenue/plus-v2-contract";
+import { PLUS_V2_PLANS, PLUS_V2_MONTHLY_PRICES_TOMAN, PLUS_V2_AD_FREE_ADDON_MONTHLY_TOMAN, type PaidPlusV2PlanKey } from "@/lib/revenue/plus-v2-contract";
 import {
   PLUS_ADDONS, PLUS_ADDON_CATEGORIES,
   PLUS_STORE_IMAGE_BASE, type AddonCategory, type PlusAddon
@@ -43,7 +43,7 @@ const TIER_DISPLAY: ReadonlyArray<{
       "پیشنهادهای ویژه و اختصاصی همکاران",
       "۱ درخواست راهنمای انتخاب در ماه",
       "اعلان شخصی متناسب با علاقه و بودجه",
-      "حذف تبلیغات و پشتیبانی اولویت‌دار",
+      "پشتیبانی اولویت‌دار؛ حذف تبلیغات فقط جداگانه",
       "۱ فضای کاری با ۱ عضو",
       "۳۰ مگابایت رسانه برای هر محتوا",
       "۵۰۰ مگابایت فضای رسانه مشترک",
@@ -64,12 +64,12 @@ const TIER_DISPLAY: ReadonlyArray<{
       "۴ واکنش انتخابی و فرم بازخورد",
       "مدیریت پیشرفته گفت‌وگوها",
       "آمار پیشرفته، خروجی گزارش و طرح ویژه",
-      "۱ بوست هفت‌روزه در ماه",
-      "۱ معرفی لینکدین در ماه",
-      "۱ مقاله پس از ۳ ماه عضویت پیوسته",
+      "۱ بوست هفت‌روزه در هر خرید اشتراک",
+      "۱ معرفی لینکدین در هر خرید اشتراک",
+      "۱ مقاله در هر خرید اشتراک",
       "۲ کمپین در ماه تا مجموع ۵۰۰ ارسال",
-      "۲۰ دقیقه جلسه مشاوره در ماه",
-      "حذف تبلیغات و پشتیبانی اولویت‌دار",
+      "یک جلسه مشاوره ۲۰ دقیقه‌ای در هر خرید اشتراک",
+      "پشتیبانی اولویت‌دار؛ حذف تبلیغات فقط جداگانه",
     ],
   },
   {
@@ -85,11 +85,11 @@ const TIER_DISPLAY: ReadonlyArray<{
       "۱ فضای کاری با ۵ عضو، شامل مالک",
       "۹۰ مگابایت رسانه برای هر محتوا",
       "۲ گیگابایت فضای رسانه مشترک",
-      "۳ بوست هفت‌روزه در ماه",
-      "۲ معرفی لینکدین در ماه",
-      "۱ مقاله در هر ماه",
+      "۳ بوست هفت‌روزه در هر خرید اشتراک",
+      "۲ معرفی لینکدین در هر خرید اشتراک",
+      "۱ مقاله در هر خرید اشتراک",
       "۶ کمپین در ماه تا مجموع ۲۰۰۰ ارسال",
-      "۴۵ دقیقه جلسه مشاوره در ماه",
+      "یک جلسه مشاوره ۴۵ دقیقه‌ای در هر خرید اشتراک",
       "گزارش عملکرد هفتگی",
       "حذف تبلیغات و پشتیبانی اولویت‌دار",
     ],
@@ -226,7 +226,7 @@ export default function PlusStoreClient() {
                   <p className={styles.planDescription}>{tier.short}</p>
                   <div className={styles.priceLine}>
                     <span>دوره انتخابی: {PERIODS.find((p) => p.months === periodMonths)?.label}</span>
-                    <strong>قیمت در دست نهایی‌سازی</strong>
+                    <strong>{periodMonths === 1 ? `${PLUS_V2_MONTHLY_PRICES_TOMAN[tier.key].toLocaleString("fa-IR")} تومان / یک ماه` : `نرخ پایه ماهانه ${PLUS_V2_MONTHLY_PRICES_TOMAN[tier.key].toLocaleString("fa-IR")} تومان؛ قیمت دوره نیازمند تأیید`}</strong>
                   </div>
                   <button type="button" className={styles.planDisabled} disabled aria-disabled="true">
                     فعال‌سازی به‌زودی
@@ -242,7 +242,8 @@ export default function PlusStoreClient() {
               );
             })}
           </div>
-          <p className={styles.scopeTip}><ShieldCheck size={17} aria-hidden="true" /> مزایای کشف مخصوص حساب شخصی است؛ مزایای رشد برای فضای کاری فعال می‌شود. پلن اوج هر دو را دارد.</p>
+          <p className={styles.scopeTip}><ShieldCheck size={17} aria-hidden="true" /> فقط اوج شامل حذف تبلیغات است؛ سایر پلن‌ها می‌توانند این خدمت را با نرخ پایه ماهانه {PLUS_V2_AD_FREE_ADDON_MONTHLY_TOMAN.toLocaleString("fa-IR")} تومان جداگانه بگیرند. این مبالغ مبنای کاتالوگ‌اند و فروش هنوز فعال نیست.</p>
+          <p className={styles.scopeTip}>سهمیه بوست، مقاله، معرفی در شبکه اجتماعی و جلسه مشاوره به ازای هر خرید اشتراک فقط یک بار تخصیص می‌یابد؛ تمدید خرید سهمیه جدید دارد.</p>
         </section>
 
         <section id="plus-addons" className={styles.addonsSection} aria-labelledby="addons-title">

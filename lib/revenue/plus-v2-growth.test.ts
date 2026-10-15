@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
-import { growthQuotaStatusCounts, growthMonthsBack, hasContinuousGrowthAccess, growthV2Enabled, GROWTH_KINDS } from "./plus-v2-growth";
+import { growthQuotaStatusCounts, growthMonthsBack, hasContinuousGrowthAccess, growthV2Enabled, GROWTH_KINDS, growthIncludedQuotaWindow } from "./plus-v2-growth";
 import { PLUS_V2_PLANS } from "./plus-v2-contract";
 import type { PlusV2SubscriptionSnapshot } from "./plus-v2-access";
 
@@ -26,7 +26,7 @@ test("growth and peak quotas are independent, capped and not additive", () => {
   assert.equal(growth.linkedinPostsPerMonth, 1);
   assert.equal(peak.linkedinPostsPerMonth, 2);
   assert.equal(growth.articlesPerPeriod, 1);
-  assert.equal(growth.articleMinConsecutiveMonths, 3);
+  assert.equal(growth.articleMinConsecutiveMonths, 1);
   assert.equal(peak.articleMinConsecutiveMonths, 1);
   assert.equal(growth.followerCampaignsPerMonth, 2);
   assert.equal(peak.followerCampaignsPerMonth, 6);
@@ -92,4 +92,19 @@ test("growth user and admin APIs are authorized, rate-limited and same-origin", 
   assert.ok(user.includes("getSessionUserId") && user.includes("isSameOriginMutation") && user.includes("consumeRateLimit"));
   assert.ok(admin.includes('hasPermission(a, "settings.manage")') && admin.includes("appendAdminAudit"));
   assert.ok(consent.includes("getSessionUserId") && consent.includes("isSameOriginMutation"));
+});
+
+test("boost, article, LinkedIn and consultation use one allowance per subscription purchase; followers remain monthly", () => {
+  const grant = row("2026-01-15T00:00:00Z", "2026-04-15T00:00:00Z");
+  const now = new Date("2026-03-20T00:00:00Z");
+  for (const kind of ["boost", "linkedin", "article", "consultation"] as const) {
+    const window = growthIncludedQuotaWindow(kind, grant, now);
+    assert.equal(window?.start.toISOString(), "2026-01-15T00:00:00.000Z");
+    assert.equal(window?.end.toISOString(), "2026-04-15T00:00:00.000Z");
+    assert.equal(window?.subscriptionId, grant.id);
+  }
+  const follower = growthIncludedQuotaWindow("followers", grant, now);
+  assert.equal(follower?.start.toISOString(), "2026-03-15T00:00:00.000Z");
+  assert.equal(follower?.end.toISOString(), "2026-04-15T00:00:00.000Z");
+  assert.equal(growthIncludedQuotaWindow("boost", { ...grant, status: "expired" }, now), null);
 });

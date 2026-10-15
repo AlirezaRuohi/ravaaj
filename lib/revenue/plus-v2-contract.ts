@@ -1,5 +1,9 @@
 export const PLUS_V2_PLAN_KEYS = ["free", "discover", "growth", "peak"] as const;
 
+export const PLUS_V2_MONTHLY_PRICES_TOMAN = Object.freeze({ discover: 198_000, growth: 890_000, peak: 1_790_000 });
+export const PLUS_V2_AD_FREE_ADDON_MONTHLY_TOMAN = 108_000;
+export const PLUS_V2_PER_PURCHASE_SERVICES = ["content-boost", "linkedin-introduction", "article-with-link", "launch-growth-review-session"] as const;
+
 export type PlusV2PlanKey = (typeof PLUS_V2_PLAN_KEYS)[number];
 export type PaidPlusV2PlanKey = Exclude<PlusV2PlanKey, "free">;
 
@@ -56,7 +60,7 @@ const discoverAccountBenefits: PlusV2AccountBenefits = {
   partnerOffers: true,
   productSelectionRequestsPerMonth: 1,
   personalNotifications: true,
-  adFree: true,
+  adFree: false,
   prioritySupport: true,
 };
 
@@ -87,8 +91,8 @@ const growthWorkspaceBenefits: PlusV2WorkspaceBenefits = {
   sevenDayBoostsPerMonth: 1,
   linkedinPostsPerMonth: 1,
   articlesPerPeriod: 1,
-  articlePeriodMonths: 3,
-  articleMinConsecutiveMonths: 3,
+  articlePeriodMonths: 1,
+  articleMinConsecutiveMonths: 1,
   followerCampaignsPerMonth: 2,
   followerRecipientsPerMonth: 500,
   consultationMinutesPerMonth: 20,
@@ -141,7 +145,7 @@ export const PLUS_V2_PLANS: Readonly<Record<PlusV2PlanKey, PlusV2PlanDefinition>
     memberLimit: 3,
     mediaMiBPerContent: 60,
     workspaceStorageMiB: 1024,
-    account: { ...noAccountBenefits, adFree: true, prioritySupport: true },
+    account: { ...noAccountBenefits, prioritySupport: true },
     workspace: growthWorkspaceBenefits,
   },
   peak: {

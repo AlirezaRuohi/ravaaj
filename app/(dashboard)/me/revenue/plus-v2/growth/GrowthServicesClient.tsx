@@ -22,7 +22,7 @@ type WorkspaceOption = { id: string; displayName: string };
 const CATALOG: Array<{ kind: Kind; name: string; detail: string; icon: typeof Megaphone }> = [
   { kind: "boost", name: "بوست هفت‌روزه", detail: "درخواست معرفی برجسته یک محصول منتشرشده؛ زمان شروع پس از بررسی ظرفیت مشخص می‌شود.", icon: Megaphone },
   { kind: "linkedin", name: "معرفی در لینکدین", detail: "سفارش محتوای معرفی، مشروط به بررسی و انتشار توسط تیم رواج.", icon: BriefcaseBusiness },
-  { kind: "article", name: "مقاله معرفی", detail: "رشد: پس از ۳ ماه عضویت پیوسته؛ اوج: یک مقاله در هر ماه.", icon: FileText },
+  { kind: "article", name: "مقاله معرفی", detail: "یک مقاله در هر خرید اشتراک؛ انتشار پس از بررسی و تأیید محتوا.", icon: FileText },
   { kind: "followers", name: "کمپین دنبال‌کنندگان", detail: "ارسال درون‌برنامه‌ای فقط به دنبال‌کنندگان رضایت‌داده؛ تماس یا شماره مخاطبان در دسترس سازنده قرار نمی‌گیرد.", icon: Users },
   { kind: "consultation", name: "جلسه مشاوره", detail: "جلسه ۲۰ دقیقه‌ای رشد یا ۴۵ دقیقه‌ای اوج بر اساس زمان‌های تأییدشده.", icon: CalendarClock },
 ];
@@ -118,7 +118,7 @@ export default function GrowthServicesClient({ workspaces, initialWorkspaceId }:
         </button>)}
       </div>
       {limits && <p className="mt-4 rounded-xl bg-slate-50 p-3 text-xs font-bold text-slate-700">
-        سهمیه این خدمت: {Number(limit ?? 0).toLocaleString("fa-IR")} {kind === "consultation" ? "جلسه" : "درخواست"} در دوره مربوط
+        سهمیه این خدمت: {Number(limit ?? 0).toLocaleString("fa-IR")} {kind === "consultation" ? "جلسه" : "درخواست"} {kind === "followers" ? "در هر ماه" : "در هر خرید اشتراک"}
         {kind === "followers" ? `، با حداکثر ${limits.followerRecipientsPerMonth.toLocaleString("fa-IR")} ارسال در ماه` : ""}
         {kind === "consultation" ? `، هر جلسه ${limits.consultationMinutesPerMonth.toLocaleString("fa-IR")} دقیقه` : ""}
         {kind !== "article" && ` | درخواست‌های رزروشده: ${used.toLocaleString("fa-IR")}`}

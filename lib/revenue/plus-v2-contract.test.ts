@@ -39,8 +39,8 @@ test("account and workspace service quotas preserve the promised quantities", ()
   const growth = PLUS_V2_PLANS.growth.workspace;
   const peak = PLUS_V2_PLANS.peak.workspace;
   assert.equal(growth.customReactionsPerContent, 4);
-  assert.equal(growth.articlePeriodMonths, 3);
-  assert.equal(growth.articleMinConsecutiveMonths, 3);
+  assert.equal(growth.articlePeriodMonths, 1);
+  assert.equal(growth.articleMinConsecutiveMonths, 1);
   assert.equal(peak.articlePeriodMonths, 1);
   assert.equal(peak.articleMinConsecutiveMonths, 1);
   assert.equal(growth.linkedinPostsPerMonth, 1);

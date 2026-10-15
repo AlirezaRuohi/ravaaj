@@ -7,6 +7,11 @@ import { plusV2MonthlyQuotaWindow, isEffectiveV2Subscription, type PlusV2Subscri
 
 export type GrowthKind = "boost" | "linkedin" | "article" | "followers" | "consultation";
 export const GROWTH_KINDS: readonly GrowthKind[] = ["boost", "linkedin", "article", "followers", "consultation"];
+export function growthIncludedQuotaWindow(kind: GrowthKind, subscription: PlusV2SubscriptionSnapshot, now = new Date()) {
+  if (!isEffectiveV2Subscription(subscription, now)) return null;
+  if (kind === "followers") return plusV2MonthlyQuotaWindow(subscription, now);
+  return { start: subscription.currentPeriodStart, end: subscription.currentPeriodEnd, subscriptionId: subscription.id };
+}
 type Db = Prisma.TransactionClient;
 
 export class GrowthV2Error extends Error {
@@ -72,7 +77,7 @@ async function assertMaker(userId: string, workspaceId: string) {
 }
 const periodSelect = { id: true, ownerUserId: true, workspaceId: true, planKey: true, status: true,
   billingCycle: true, currentPeriodStart: true, currentPeriodEnd: true } as const;
-async function entitlement(db: Db, workspaceId: string, now: Date) {
+async function entitlement(db: Db, workspaceId: string, kind: GrowthKind, now: Date) {
   const rows = await db.plusV2Subscription.findMany({
     where: { workspaceId, planKey: { in: ["growth", "peak"] }, currentPeriodStart: { lte: now },
       currentPeriodEnd: { gt: now }, status: { in: [SubscriptionStatus.active, SubscriptionStatus.trialing] } },
@@ -81,7 +86,7 @@ async function entitlement(db: Db, workspaceId: string, now: Date) {
   const current = (rows as PlusV2SubscriptionSnapshot[]).filter(row => isEffectiveV2Subscription(row, now));
   const grant = current.find(r => r.planKey === "peak") ?? current.find(r => r.planKey === "growth");
   if (!grant) throw new GrowthV2Error("PLAN_REQUIRED", "برای این خدمت اشتراک رشد یا اوج فعال لازم است.", 403);
-  const window = plusV2MonthlyQuotaWindow(grant, now);
+  const window = growthIncludedQuotaWindow(kind, grant, now);
   if (!window) throw new GrowthV2Error("PLAN_EXPIRED", "دوره اشتراک معتبر نیست.", 403);
   return { grant, window, limits: getPlusV2Plan(grant.planKey)!.workspace };
 }
@@ -127,7 +132,7 @@ export async function reserveGrowthService(input: {
       return { id: duplicate.id, status: duplicate.status, duplicate: true };
     }
     const now = new Date();
-    const { grant, window, limits } = await entitlement(tx, workspaceId, now);
+    const { grant, window, limits } = await entitlement(tx, workspaceId, kind, now);
     const limit = typeLimits(kind, limits);
     if (!limit) throw new GrowthV2Error("SERVICE_UNAVAILABLE", "این خدمت در پلن فعلی وجود ندارد.", 403);
     if (productId) {
@@ -137,25 +142,13 @@ export async function reserveGrowthService(input: {
     }
     const activeStatuses = ["pending", "approved", "scheduled", "fulfilled"];
     const criteria = { workspaceId, kind, status: { in: activeStatuses } };
-    let from = window.start;
-    if (kind === "article") {
-      const history = await tx.plusV2Subscription.findMany({
-        where: { workspaceId, planKey: { in: ["growth", "peak"] }, currentPeriodEnd: { gt: growthMonthsBack(now, 3) },
-          currentPeriodStart: { lte: now }, status: { in: [SubscriptionStatus.active, SubscriptionStatus.trialing, SubscriptionStatus.expired] } },
-        select: periodSelect,
-      });
-      if (grant.planKey === "growth" && !hasContinuousGrowthAccess(history as PlusV2SubscriptionSnapshot[], now))
-        throw new GrowthV2Error("THREE_MONTH_RULE", "مقاله رشد پس از سه ماه عضویت پیوسته قابل درخواست است.", 403);
-      from = grant.planKey === "peak" ? window.start : growthMonthsBack(now, 3);
-    }
     const existing = await tx.plusV2GrowthRequest.findMany({
-      where: { ...criteria, ...(kind === "article" && grant.planKey === "growth"
-        ? { createdAt: { gte: from, lte: now } }
-        : { quotaStart: { gte: from, lte: now } }) },
+      where: { ...criteria, subscriptionId: grant.id,
+        ...(kind === "followers" ? { quotaStart: { gte: window.start, lt: window.end } } : {}) },
       select: { reservedUnits: true, requestedRecipients: true },
     });
     if (existing.length >= limit)
-      throw new GrowthV2Error("MONTHLY_QUOTA_USED", "سهمیه این خدمت در دوره فعلی مصرف شده است.", 409);
+      throw new GrowthV2Error("QUOTA_USED", "سهمیه این خدمت در دوره مجاز مصرف شده است.", 409);
     if (kind === "followers") {
       const campaigns = await tx.plusV2GrowthRequest.findMany({
         where: { workspaceId, kind: "followers", quotaStart: { gte: window.start, lte: now }, status: { in: activeStatuses } },

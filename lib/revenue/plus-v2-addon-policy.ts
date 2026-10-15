@@ -66,8 +66,8 @@ export function additionalAddonNeeded(input: {
   if (rule.mode === "time" && included) return { needed: false, reason: "already_included" as const };
   const used = Math.max(0, input.externalCapacityUsed ?? input.includedUsed);
   const left = Math.max(0, included - used);
-  if (left > 0) return { needed: false, reason: "included_remaining" as const };
-  return { needed: true, unitsToBuy: input.requestedUnits, includedRemaining: 0 };
+  if (input.requestedUnits <= left) return { needed: false, reason: "included_remaining" as const };
+  return { needed: true, unitsToBuy: input.requestedUnits - left, includedRemaining: left };
 }
 export function addonCatalogIntegrity() {
   return PLUS_ADDONS.length === ADDON_RULES.length
