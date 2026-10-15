@@ -60,7 +60,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }));
 
   try {
-    const [products, needs, campaigns, people, makers] = await Promise.all([
+    const [productsResult, needsResult, campaignsResult, peopleResult, makersResult] = await Promise.allSettled([
       prisma.product.findMany({
         where: { status: { in: [...PUBLIC_REVIEW_STATUSES] } },
         select: { slug: true, publishedAt: true, createdAt: true, updatedAt: true },
@@ -117,6 +117,18 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         take: MAX_DYNAMIC_URLS_PER_KIND,
       }),
     ]);
+
+    if (productsResult.status === "rejected") console.error("[sitemap] products failed", productsResult.reason);
+    if (needsResult.status === "rejected") console.error("[sitemap] needs failed", needsResult.reason);
+    if (campaignsResult.status === "rejected") console.error("[sitemap] campaigns failed", campaignsResult.reason);
+    if (peopleResult.status === "rejected") console.error("[sitemap] people failed", peopleResult.reason);
+    if (makersResult.status === "rejected") console.error("[sitemap] makers failed", makersResult.reason);
+
+    const products = productsResult.status === "fulfilled" ? productsResult.value : [];
+    const needs = needsResult.status === "fulfilled" ? needsResult.value : [];
+    const campaigns = campaignsResult.status === "fulfilled" ? campaignsResult.value : [];
+    const people = peopleResult.status === "fulfilled" ? peopleResult.value : [];
+    const makers = makersResult.status === "fulfilled" ? makersResult.value : [];
 
     return [
       ...base,
