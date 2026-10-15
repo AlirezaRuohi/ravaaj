@@ -52,6 +52,9 @@ export async function PATCH(request: Request) {
   if (input.testCode && (input.testCode.length < 12 || input.testCode.length > 128))
     return json({ ok: false, code: "WEAK_TEST_CODE" }, 400);
   const cardholder = input.cardholder.trim(), bankName = input.bankName.trim();
+  const demoEnabled = input.demoEnabled === true, manualEnabled = input.manualEnabled === true;
+  const testCode = typeof input.testCode === "string" ? input.testCode : "";
+  const reason = (input.reason as string).trim();
   let updated;
   try {
     updated = await prisma.$transaction(async tx => {
@@ -62,11 +65,11 @@ export async function PATCH(request: Request) {
       const old = normalizePaymentControl(found?.data);
       if (old.version !== input.expectedVersion) throw new Error("STALE_CONFIG");
       const number = typeof input.cardNumber === "string" && input.cardNumber ? input.cardNumber : old.cardNumber;
-      if (input.manualEnabled && (!validCard(number) || cardholder.length < 3 || bankName.length < 2))
+      if (manualEnabled && (!validCard(number) || cardholder.length < 3 || bankName.length < 2))
         throw new Error("MANUAL_CARD_NOT_CONFIGURED");
-      const hash = input.testCode ? makeTestHash(input.testCode) : old.testCodeHash;
-      if (input.demoEnabled && !hash) throw new Error("TEST_CODE_REQUIRED");
-      const next = { ...old, version: old.version + 1, demoEnabled: input.demoEnabled, manualEnabled: input.manualEnabled,
+      const hash = testCode ? makeTestHash(testCode) : old.testCodeHash;
+      if (demoEnabled && !hash) throw new Error("TEST_CODE_REQUIRED");
+      const next = { ...old, version: old.version + 1, demoEnabled, manualEnabled,
         cardNumber: number, cardholder, bankName, testCodeHash: hash, updatedAt: new Date().toISOString() };
       await tx.adminRecord.upsert({
         where: { entity_recordId: { entity: PAYMENT_CONTROL_ENTITY, recordId: PAYMENT_CONTROL_ID } },
@@ -75,7 +78,7 @@ export async function PATCH(request: Request) {
       });
       await appendAdminAudit(tx, { actorAdminId: session.adminId, actorEmail: session.email, ipAddress: getClientIp(request) },
         { actionType: "payment_method_config_changed", targetEntity: PAYMENT_CONTROL_ENTITY, targetId: PAYMENT_CONTROL_ID,
-          before: view(old), after: view(next), reason: input.reason.trim() });
+          before: view(old), after: view(next), reason });
       return next;
     }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
   } catch (error) {

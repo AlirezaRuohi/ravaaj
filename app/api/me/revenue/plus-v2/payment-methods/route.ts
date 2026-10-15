@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { PaymentMethod, PaymentPurpose, PaymentStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { getSessionUserId } from "@/lib/auth/session";
+import { privateBlobCommandOptions } from "@/lib/media/blob-config";
 import { isSameOriginMutation } from "@/lib/http/same-origin";
 import { consumeRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
 import { resolveRevenueWorkspaceMembership, assertRevenueFinanceRole } from "@/lib/revenue/revenue-center";
@@ -54,13 +55,15 @@ export async function POST(request: Request) {
   if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
   if (!request.headers.get("content-type")?.includes("application/json")) return json({ ok: false, code: "CONTENT_TYPE" }, 415);
   const input = await request.json().catch(() => null) as Start | null;
-  const planKey = input?.planKey, termMonths = input?.termMonths;
+  const planKey = typeof input?.planKey === "string" ? input.planKey : "", termMonths = input?.termMonths;
   if (!isPaidPlusV2PlanKey(planKey) || !isPlusV2TermMonths(termMonths) ||
       (input?.method !== "manual" && input?.method !== "demo"))
     return json({ ok: false, code: "INVALID_ORDER" }, 400);
   const config = await readPaymentControl();
   if (input.method === "manual" && (process.env.RAWAG_PLUS_V2_MANUAL_PAYMENTS_ENABLED !== "true" || !config.manualEnabled || !config.cardNumber))
     return json({ ok: false, code: "METHOD_DISABLED" }, 409);
+  if (input.method === "manual" && !privateBlobCommandOptions())
+    return json({ ok: false, code: "PRIVATE_RECEIPTS_NOT_READY" }, 503);
   if (input.method === "demo") {
     if (!config.demoEnabled || !testCodeMatches(config.testCodeHash, String(input.testCode ?? "")))
       return json({ ok: false, code: "INVALID_TEST_CODE" }, 403);
@@ -76,6 +79,18 @@ export async function POST(request: Request) {
     if (!price || !price.active || !price.approvedAt || price.amount <= 0 || price.currency !== "IRT")
       return json({ ok: false, code: "PRICE_NOT_APPROVED" }, 409);
     const mock = input.method === "demo";
+    if (!mock) {
+      const previous = await prisma.payment.findMany({ where: {
+        userId, billingWorkspaceId: membership.workspace.id,
+        method: PaymentMethod.manual_card_to_card, purpose: PaymentPurpose.subscription_payment,
+        status: PaymentStatus.pending_gateway,
+      }, select: { createdAt: true, metadata: true }, orderBy: { createdAt: "desc" }, take: 10 });
+      if (previous.some(row => { const data = metadata(row.metadata);
+        return data.phase71 === true && (data.reviewStatus === "pending_admin" ||
+          (data.reviewStatus === "awaiting_receipt" && Date.now() < manualDeadline(row.createdAt).getTime()));
+      })) return json({ ok: false, code: "PENDING_MANUAL_ORDER",
+        message: "ابتدا سفارش کارت به کارت قبلی را تکمیل یا تعیین تکلیف کن." }, 409);
+    }
     const order = await prisma.payment.create({ data: {
       orderCode: `R71-${crypto.randomBytes(12).toString("hex").toUpperCase()}`,
       title: `رواج پلاس — ${planKey} — ${termMonths} ماه`,
