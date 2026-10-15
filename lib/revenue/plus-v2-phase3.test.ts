@@ -38,7 +38,8 @@ test("peak alone includes ad-free; discover and growth do not include ad-free", 
   assert.equal(growth.personalNotifications, false);
   assert.equal(growth.adFree, false);
   assert.equal(growth.prioritySupport, true);
-  assert.deepEqual(peak, discover);
+  assert.equal(peak.adFree, true);
+  assert.deepEqual({ ...peak, adFree: false }, discover);
 });
 
 test("interests are bounded, normalized, and reject duplicates and malformed payloads", () => {
