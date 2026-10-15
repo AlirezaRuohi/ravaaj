@@ -120,6 +120,10 @@ function isPublicReviewStatus(status: ReviewStatus) {
 
 export async function POST(request: Request) {
   const body = (await request.json().catch(() => ({}))) as PaymentBody;
+  if (body.decision === "success" || body.decision === "failed") {
+    return NextResponse.json({ ok: false, code: "LEGACY_DEMO_RETIRED",
+      message: "پرداخت نمایشی قدیمی غیرفعال شده است؛ فقط از درگاه تستی محافظت‌شده با کد در رواج پلاس استفاده کن." }, { status: 409 });
+  }
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ message: "برای شروع پرداخت ابتدا وارد شو." }, { status: 401 });
   const clientIp = getClientIp(request);

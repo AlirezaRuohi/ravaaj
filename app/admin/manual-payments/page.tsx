@@ -1,5 +1,2 @@
-import { EntityListClient } from "../_components/EntityListClient";
-
-export default function Page() {
-  return <EntityListClient slug="manual-payments" />;
-}
+import ManualPaymentReviewClient from "../_components/ManualPaymentReviewClient";
+export default function ManualPaymentsPage() { return <ManualPaymentReviewClient />; }

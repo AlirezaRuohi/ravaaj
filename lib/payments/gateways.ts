@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db/prisma";
+import { readPaymentControl } from "./phase71-control";
 import { canAcceptCampaignPayment } from "@/lib/campaign-finance";
 import { campaignPaymentsOnPublishEnabled } from "@/lib/campaign-publication";
 
@@ -8,6 +9,12 @@ export const PAYMENT_GATEWAY_PROVIDER_DEFINITIONS = {
     brand: "ravaj",
     implemented: true,
     modes: ["sandbox"],
+  },
+  behpardakht: {
+    label: "به‌پرداخت ملت",
+    brand: "behpardakht",
+    implemented: false,
+    modes: ["sandbox", "live"],
   },
   zarinpal: {
     label: "زرین‌پال",
@@ -146,7 +153,9 @@ export async function listAvailablePaymentGateways(
     },
   });
 
+  const paymentControl = await readPaymentControl();
   return rows
+    .filter((row) => row.provider !== "demo" || (paymentControl.demoEnabled && Boolean(paymentControl.testCodeHash)))
     .filter((row) => gatewayProviderImplemented(row.provider))
     .filter((row) => gatewayProviderSupportsMode(row.provider, row.mode))
     .filter((row) => !options.campaign || campaignGatewayCanProcess(
@@ -169,6 +178,10 @@ export async function getAuthorizedPaymentGateway(key: string, userId: string) {
     include: { access: { where: { userId }, select: { id: true } } },
   });
   if (!gateway || !gateway.active || !gatewayProviderImplemented(gateway.provider)) return null;
+  if (gateway.provider === "demo") {
+    const control = await readPaymentControl();
+    if (!control.demoEnabled || !control.testCodeHash) return null;
+  }
   if (!gatewayProviderSupportsMode(gateway.provider, gateway.mode)) return null;
   if (gateway.accessMode === "authenticated") return gateway;
   if (gateway.accessMode === "allowlist" && gateway.access.length > 0) return gateway;
