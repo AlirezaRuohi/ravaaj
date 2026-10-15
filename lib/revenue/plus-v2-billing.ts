@@ -139,6 +139,9 @@ export async function schedulePlusV2Cancellation(input: {
     if (sub.status !== SubscriptionStatus.active && sub.status !== SubscriptionStatus.trialing) {
       throw new PlusV2BillingError("SUBSCRIPTION_NOT_ACTIVE");
     }
+    if (sub.currentPeriodStart > new Date() || sub.currentPeriodEnd <= new Date()) {
+      throw new PlusV2BillingError("SUBSCRIPTION_PERIOD_INACTIVE");
+    }
     if (sub.cancelAtPeriodEnd) return { changed: false, cancelAt: sub.currentPeriodEnd };
     const updated = await tx.plusV2Subscription.updateMany({
       where: { id: sub.id, cancelAtPeriodEnd: false, status: sub.status },

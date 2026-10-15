@@ -1,0 +1,23 @@
+# Rawag 11-phase closure gates — 2026-10-15
+
+A phase is only "complete" when the implementation, migrations, relevant database-backed API checks, unit and regression tests, real RTL mobile/desktop checks, and exact-SHA Vercel Preview build have been confirmed. A READY build is not evidence of functional Production readiness.
+
+## Scope and workflow
+1. Before coding, enumerate every deliverable and acceptance test from the 11-phase baseline. Do not turn a partial implementation into a completed phase by renaming its scope.
+2. Make all related changes in one reviewed batch; validate source and tests before the single intended Preview deployment. Investigate actual build failures; a green build alone does not close the phase.
+3. Verify branch-scoped Preview DATABASE_URL points to isolated Neon staging, not Production; verify API paths actually use that database.
+4. Test session/authentication, expected 401/403/409, successful user flow, responsive widths 320/375/390/768 and desktop, focus/keyboard, Rawag custom dropdowns and scrollbar, and reduced motion.
+5. Record evidence for each checklist item with SHA, environment, test type and result. Unexecuted tests remain "not verified". Explicit owner risk waiver may only waive cost-bearing payment *testing*, not price approvals, implementation, financial correctness, or Production security.
+6. No next phase or Production rollout until all non-waived acceptance items pass. No Github Actions quota dependency. Never turn on paid sale flags to make a build green.
+
+## Phase 7 — Subscription and payment (INCOMPLETE)
+- Implemented: existing read-only plan/add-on quotes, admin pricing editor, verified-payment finalizers, renewal/conflict policy, cancellations, add-on history, new subscription history UI.
+- Missing: functional provider-backed plan/add-on checkout creation and callback, verified gift V2 fulfillment, full renewal/change UX, approved staging price catalog and all customer database E2E. Cost-bearing provider testing explicitly waived by owner, but integration implementation is not.
+- Preview branch `feat/rawag-phase7-billing-lifecycle-20261015`; a separate encrypted DATABASE_URL has now been scoped to this branch using the Neon isolated test clone. A new code-commit Preview is needed to verify its runtime use.
+- Stage: Not complete. Stay on Phase 7 until these conditions are met.
+
+## Phase 8 — UI/UX/mobile (NOT STARTED)
+After Phase 7 closure, audit every current public, customer and admin page. Fix mobile overflow and fixed-header overlaps, native dropdowns, custom scrollbars, cursors, hover/action animations, responsive cards, forms, keyboard focus and reduced-motion. Test on mobile, tablet and desktop before marking done.
+
+## Guardrail
+Do not claim final payment/gateway test success, staging migration or Production release approval from source-only assertions, a clone of an empty test branch, or a passing Vercel build.

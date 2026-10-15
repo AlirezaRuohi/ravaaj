@@ -25,11 +25,24 @@ export async function GET() {
         cancelAtPeriodEnd: true, accessSource: true, createdAt: true,
         sourcePayment: { select: {
           orderCode: true, status: true, amount: true, currency: true,
-          verifiedAt: true, refundedAt: true,
+          verifiedAt: true, refundedAt: true, mock: true, method: true, purpose: true,
+          gatewayRef: true, gateway: { select: { active: true, provider: true, mode: true } },
         } },
       },
     });
-    return json({ ok: true, saleReady: false, subscriptions: rows,
+    const subscriptions = rows.map(({ sourcePayment, ...row }) => ({
+      ...row,
+      sourcePayment: sourcePayment ? {
+        orderCode: sourcePayment.orderCode, status: sourcePayment.status,
+        amount: sourcePayment.amount, currency: sourcePayment.currency,
+        verifiedAt: sourcePayment.verifiedAt, refundedAt: sourcePayment.refundedAt,
+        providerVerified: !sourcePayment.mock && sourcePayment.method === "gateway"
+          && sourcePayment.purpose === "subscription_payment"
+          && Boolean(sourcePayment.gatewayRef) && sourcePayment.gateway?.active === true
+          && sourcePayment.gateway.mode === "live" && sourcePayment.gateway.provider !== "demo",
+      } : null,
+    }));
+    return json({ ok: true, saleReady: false, subscriptions,
       message: "دوره‌های اشتراک خودت؛ فروش و تمدید خودکار در این نسخه فعال نیست." });
   } catch (error) {
     if (isDatabaseSchemaDriftError(error)) return json({ ok: false, code: "PLUS_V2_SCHEMA_PENDING" }, 503);

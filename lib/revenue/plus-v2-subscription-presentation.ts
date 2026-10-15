@@ -6,6 +6,7 @@ export type PlusV2SubscriptionView = {
   accessSource: string;
   sourcePayment: {
     status: string;
+    providerVerified: boolean;
     verifiedAt: string | null;
     refundedAt: string | null;
     amount: number;
@@ -27,7 +28,7 @@ export function describePlusV2Subscription(sub: PlusV2SubscriptionView, now = ne
   const cancellationLabel = sub.cancelAtPeriodEnd ? "لغو در پایان دوره ثبت شده است"
     : canRequestCancellation ? "درخواست لغو در پایان دوره" : "درخواست لغو در دسترس نیست";
   const payment = sub.sourcePayment;
-  const hasRecordedVerifiedPayment = sub.accessSource === "paid" && payment?.status === "success"
+  const hasRecordedVerifiedPayment = sub.accessSource === "paid" && payment?.providerVerified === true && payment.status === "success"
     && Boolean(payment.verifiedAt) && !payment.refundedAt;
   const paymentLabel = !payment ? "بدون سابقه پرداخت متصل"
     : payment.refundedAt || payment.status === "refunded" ? "بازپرداخت ثبت شده"

@@ -12,7 +12,7 @@ const row: PlusV2SubscriptionView = {
   cancelAtPeriodEnd: false,
   accessSource: "paid",
   sourcePayment: {
-    status: "success", verifiedAt: "2026-10-01T00:00:00.000Z",
+    status: "success", providerVerified: true, verifiedAt: "2026-10-01T00:00:00.000Z",
     refundedAt: null, amount: 198000, currency: "IRT",
   },
 };
@@ -32,6 +32,7 @@ test("phase7 allows cancellation request only for active or trialing periods", (
 test("phase7 cannot describe a mock, unverified, expired or refunded record as verified", () => {
   assert.equal(describePlusV2Subscription(row, now).paymentLabel, "پرداخت ثبت و تأیید شده");
   assert.notEqual(describePlusV2Subscription({ ...row, sourcePayment: { ...row.sourcePayment!, verifiedAt: null } }, now).paymentLabel, "پرداخت ثبت و تأیید شده");
+  assert.notEqual(describePlusV2Subscription({ ...row, sourcePayment: { ...row.sourcePayment!, providerVerified: false } }, now).paymentLabel, "پرداخت ثبت و تأیید شده");
   assert.equal(describePlusV2Subscription({ ...row, sourcePayment: null }, now).paymentLabel, "بدون سابقه پرداخت متصل");
   assert.equal(describePlusV2Subscription({ ...row, accessSource: "gift" }, now).paymentLabel, "در انتظار بررسی پرداخت");
   assert.equal(describePlusV2Subscription({ ...row, sourcePayment: { ...row.sourcePayment!, status: "refunded", refundedAt: "2026-10-10T00:00:00.000Z" } }, now).paymentLabel, "بازپرداخت ثبت شده");

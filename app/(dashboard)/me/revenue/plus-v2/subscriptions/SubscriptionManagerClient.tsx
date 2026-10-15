@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, CalendarDays, CreditCard, RefreshCcw, ShieldCheck } from "lucide-react";
 import { describePlusV2Subscription, type PlusV2SubscriptionView } from "@/lib/revenue/plus-v2-subscription-presentation";
+import PlusV2TermQuote from "./PlusV2TermQuote";
 
 type SubscriptionRow = PlusV2SubscriptionView & {
   id: string;
@@ -18,6 +19,7 @@ const plans: Record<string, string> = { discover: "کشف", growth: "رشد", pe
 const errors: Record<string, string> = {
   SUBSCRIPTION_NOT_OWNED: "این اشتراک متعلق به حساب تو نیست.",
   SUBSCRIPTION_NOT_ACTIVE: "این اشتراک دیگر فعال نیست.",
+  SUBSCRIPTION_PERIOD_INACTIVE: "دوره اشتراک دیگر قابل لغو نیست.",
   SUBSCRIPTION_CHANGED_RETRY: "وضعیت اشتراک تغییر کرده؛ دوباره بررسی کن.",
   PLUS_V2_SCHEMA_PENDING: "اطلاعات اشتراک در این محیط هنوز آماده نیست.",
   UNTRUSTED_ORIGIN: "درخواست امنیتی معتبر نیست. صفحه را دوباره باز کن.",
@@ -145,6 +147,7 @@ export default function SubscriptionManagerClient() {
                   {row.sourcePayment.orderCode ? ` · شماره سفارش: ${row.sourcePayment.orderCode}` : ""}
                 </p>
               ) : null}
+              <PlusV2TermQuote currentPlan={row.planKey} workspaceId={row.workspaceId} />
               {state.canRequestCancellation ? (
                 <div className="mt-5 border-t border-slate-100 pt-4">
                   {confirmingId === row.id ? (

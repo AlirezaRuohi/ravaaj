@@ -23,3 +23,19 @@ The owner declines **cost-bearing live payment testing**. Phase 6 is accepted as
 
 ## Deployment policy
 Only one Vercel Preview deployment should be generated for this implementation iteration. No Production deployment, no Production migration, no gateway charge, no sales flag activation.
+
+
+## 2026-10-15 — phase-completion audit, second implementation batch
+- Implemented read-only 1/3/6/12-month term and cross-plan quote UI, sourced exclusively from approved DB prices, with no payment initiation or state changes.
+- Made subscription history verification labeling demand recorded non-mock live gateway provenance, including gateway activation, purpose and payment method; never rely on payment `status=success` alone.
+- Guarded cancellation against future/expired periods; added no-charge contract and policy regression tests.
+- Scoped the Preview branch's encrypted DATABASE_URL to its own isolated Neon test clone. Existing deployment predates this configuration; verify on the next exact-commit Preview build.
+- A strict phase acceptance checklist is in `docs/rawag-phase-gates-20261015.md`; technical source work is not synonymous with real payment readiness.
+
+### Open dependencies that cannot be waived as "just tests"
+- Currently `lib/payments/gateways.ts` marks `demo` implemented (sandbox only), while Zarinpal/IDPay/NextPay/custom are not implemented. There is no real provider-signed callback adapter for Plus V2, and checkout POSTs are intentionally disabled. Passing tests cannot prove an unimplemented provider integration.
+- The staging clone has no 12 approved plan-term price records or 18 approved add-on code offers; no independent admin business approval exists for missing terms. Do not fabricate approvals or multiply the monthly price.
+- End-to-end sandbox/browser/admin authorization/restore/concurrency evidence and validated V2 gift upgrade or renewal fulfillment still need review.
+- Paid test transactions remain explicitly waived at owner request. Unexecuted tests are recorded as waived, never passed.
+
+**Current phase-7 classification: source functionality improved, full acceptance blocked by listed dependencies.** Sales flags, payment creation, migrations and Production remain unchanged.
