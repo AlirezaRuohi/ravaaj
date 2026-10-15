@@ -101,3 +101,7 @@ The production gate validates the exact candidate SHA against a **separate READY
 ## 2026-10-15 follow-up — Preview identity hardening
 
 The Vercel API verifier accepts only Git-sourced deployments for the exact reviewed SHA, in the correct project and repository, with a genuine Preview target (`null` or `preview`). All state fields supplied by Vercel must agree on READY. Staging, Production, CLI/upload deployments, mismatched SHA/project/owner, contradictory states and unavailable API are rejected. This does not constitute Staging DB approval or payment readiness. Any new release commit must pass a fresh Vercel Preview build.
+
+## 2026-10-15 — owner-accepted test waiver and Phase 7 hand-off
+
+The owner declines any testing that requires a paid financial transaction. Phase 6 **code/free verification** is accepted as completed with this explicit paid-test waiver; unexecuted gateway/refund integration tests must remain identified as unverified. This approval does not establish independent proof of live payment safety, Staging migration readiness, restore or pricing approval, and does not authorize bypassing the Production fail-closed release gate. The separate 11-phase Rawag roadmap proceeds to Phase 7 billing and subscription lifecycle with all real V2 checkout switches OFF. See `docs/rawag-phase7-billing-20261015.md`.
