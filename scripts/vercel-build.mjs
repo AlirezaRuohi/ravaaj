@@ -44,6 +44,7 @@ run(yarn, ["quality:phase6"]);
 run(executable("next"), ["build"]);
 
 if (isProductionDeployment) {
+  run(process.execPath, ["scripts/phase11-release-gate.mjs"]);
   run(process.execPath, ["scripts/plus-v2-production-gate.mjs"]);
   // A historical admin repair was previously applied to Production without its
   // three original migration records. Reconcile only that reviewed drift and

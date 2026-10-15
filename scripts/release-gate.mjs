@@ -90,6 +90,15 @@ const unitIndex = vercelBuild.indexOf('run(yarn, ["test:unit"])');
 const phase6Index = vercelBuild.indexOf('run(yarn, ["quality:phase6"])');
 const nextBuildIndex = vercelBuild.indexOf('run(executable("next"), ["build"])');
 const providerGuardIndex = vercelBuild.indexOf('run(process.execPath, ["scripts/assert-production-database-provider.mjs"])');
+const phase11ReleaseIndex = vercelBuild.indexOf('run(process.execPath, ["scripts/phase11-release-gate.mjs"])');
+const plusV2ReleaseIndex = vercelBuild.indexOf('run(process.execPath, ["scripts/plus-v2-production-gate.mjs"])');
+if (phase11ReleaseIndex < 0 || (nextBuildIndex >= 0 && phase11ReleaseIndex <= nextBuildIndex)) {
+  failures.push("Phase 11 production approval must run after Next build and before any Production database mutation");
+}
+if (plusV2ReleaseIndex < 0 || (phase11ReleaseIndex >= 0 && plusV2ReleaseIndex <= phase11ReleaseIndex)) {
+  failures.push("Existing Plus V2 payment evidence gate must remain after Phase 11 and before migration");
+}
+
 const reconcileIndex = vercelBuild.indexOf('run(process.execPath, ["scripts/reconcile-production-migrations.mjs"])');
 const migrateIndex = vercelBuild.indexOf('run(executable("prisma"), ["migrate", "deploy"])');
 const doctorIndex = vercelBuild.indexOf('run(executable("tsx"), ["scripts/database-doctor.ts"])');

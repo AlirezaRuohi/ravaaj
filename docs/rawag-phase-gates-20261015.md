@@ -33,3 +33,10 @@ The owner requested proceeding after the Phase 7.1 source/Preview build. Phase 8
 - Live staging clone checked with read-only SQL: 0 users/products/subscriptions/prices and no Prisma migration ledger. Do not silently count code-level tests as validated PostgreSQL financial/auth E2E.
 - Owner's paid-payment-testing waiver does not waive implementation, staging data, gateway safety, migrations or security.
 - Once Phase 10 is fully accepted, **one numbered phase remains: Phase 11 (production release preparation and rollout)**. Phase 11 must not deploy until earlier open acceptance items and strict production gates pass.
+
+
+## Phase 11 — Go/No-Go and Production release (NO-GO pending evidence)
+- Phase 11 release gate and rollback checklist are in `scripts/phase11-release-gate.mjs` and `docs/ops/RAWAG_PHASE11_GO_LIVE.md`.
+- The production build runs the Phase 11 gate **after Next.js compilation and before independent Plus V2 gate, migrations or reconciliation**. The gate verifies master commit SHA, explicit approval, restore rehearsal and individually reviewed QA evidence markers. Preview never invokes production mutation.
+- Actual staging, signed provider/mock/manual payments, verified entitlement effects, browser keyboard/RTL E2E, Search Console and measured mobile CWV remain unverified; all are NO-GO blockers. Source-only tests or READY Preview do not close Phases 7–11.
+- Child PRs #109, #110, #111, #112, #113 and Phase 11 should be reviewed and merged in dependency order. Do not promote the Preview with staging data or run Production migrations while these are Draft.
