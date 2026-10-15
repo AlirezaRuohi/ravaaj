@@ -4,6 +4,7 @@ import { getWorkspaceMembership } from "@/lib/workspaces/service";
 import { canManageWorkspaceContent } from "@/lib/workspaces/types";
 import { getPlusV2Plan, type PlusV2WorkspaceBenefits } from "@/lib/revenue/plus-v2-contract";
 import { plusV2MonthlyQuotaWindow, isEffectiveV2Subscription, type PlusV2SubscriptionSnapshot } from "@/lib/revenue/plus-v2-access";
+import { growthSlotCapacity } from "@/lib/revenue/plus-v2-growth-capacity";
 
 export type GrowthKind = "boost" | "linkedin" | "article" | "followers" | "consultation";
 export const GROWTH_KINDS: readonly GrowthKind[] = ["boost", "linkedin", "article", "followers", "consultation"];
@@ -295,10 +296,9 @@ export async function reviewGrowthService(input: {
         if (!product || product.status !== ReviewStatus.published || product.ownerWorkspaceId !== row.workspaceId)
           throw new GrowthV2Error("PRODUCT_CHANGED", "این محصول دیگر امکان بوست ندارد.", 409);
       }
-      const name = row.kind === "boost" ? "RAWAG_PLUS_V2_BOOST_SLOTS" : "RAWAG_PLUS_V2_CONSULTATION_SLOTS";
-      const limit = Number(process.env[name]);
-      if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100)
-        throw new GrowthV2Error("CAPACITY_NOT_CONFIGURED", "ظرفیت این خدمت باید ابتدا در تنظیمات محیط تعیین شود.", 409);
+      const limit = await growthSlotCapacity(tx, row.kind as "boost" | "consultation");
+      if (limit < 1)
+        throw new GrowthV2Error("CAPACITY_NOT_CONFIGURED", "ظرفیت این خدمت از پنل مدیریت تنظیم نشده یا غیرفعال است.", 409);
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`plus-v2-growth-slot:${row.kind}`}))`;
       const overlap = await tx.plusV2GrowthRequest.count({ where: { kind: row.kind,
         status: { in: ["scheduled", "fulfilled"] },
@@ -361,6 +361,7 @@ export async function deliverFollowerCampaign(input: { requestId: string; actorA
       return !(channels && typeof channels === "object" && !Array.isArray(channels)
         && (channels as Record<string, unknown>).in_app === false);
     }).slice(0, remaining);
+    let recordedDeliveries = 0;
     if (eligible.length) {
       const consentNow = await tx.plusV2GrowthConsent.findMany({
         where: { workspaceId: request.workspaceId, optedIn: true, userId: { in: eligible } }, select: { userId: true },
@@ -372,18 +373,19 @@ export async function deliverFollowerCampaign(input: { requestId: string; actorA
         entitySlug: currentProduct.slug, targetHref: `/products/${encodeURIComponent(currentProduct.slug)}`,
         dedupeKey: `plus-v2:growth:${request.id}:${userId}`,
       })), skipDuplicates: true });
-      await tx.plusV2GrowthDelivery.createMany({ data: confirmed.map(userId => ({ requestId: request.id, userId })), skipDuplicates: true });
+      const deliveries = await tx.plusV2GrowthDelivery.createMany({ data: confirmed.map(userId => ({ requestId: request.id, userId })), skipDuplicates: true });
+      recordedDeliveries = deliveries.count;
     }
     const cursor = page.length ? page[page.length - 1].userId : request.deliveryCursor;
-    const nextCount = request.deliveredRecipients + eligible.length;
+    const nextCount = request.deliveredRecipients + recordedDeliveries;
     const finished = page.length < 50 || nextCount >= request.requestedRecipients;
     await tx.plusV2GrowthRequest.update({ where: { id: request.id }, data: {
       deliveredRecipients: nextCount, deliveryCursor: cursor, status: finished ? "fulfilled" : "approved",
       ...(finished ? { reviewedByAdminId: input.actorAdminId, reviewedAt: new Date() } : {}),
     } });
     await tx.plusV2GrowthAudit.create({ data: { requestId: request.id, actorAdminId: input.actorAdminId,
-      eventType: finished ? "delivery_completed" : "delivery_batch", details: { delivered: eligible.length, scanned: page.length } } });
-    return { delivered: eligible.length, totalDelivered: nextCount, finished };
+      eventType: finished ? "delivery_completed" : "delivery_batch", details: { delivered: recordedDeliveries, scanned: page.length } } });
+    return { delivered: recordedDeliveries, totalDelivered: nextCount, finished };
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, timeout: 15000 });
 }
 export async function publicActiveGrowthBoosts(now = new Date()) {

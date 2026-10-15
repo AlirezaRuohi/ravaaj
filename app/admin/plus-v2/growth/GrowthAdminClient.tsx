@@ -8,7 +8,9 @@ import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 type GrowthRow = { id: string; kind: string; status: string; workspaceId: string; productId: string | null; brief: string;
   requestedRecipients: number; deliveredRecipients: number; reservedUnits: number; scheduledStart: string | null; scheduledEnd: string | null;
   createdAt: string };
-type Data = { ok: boolean; enabled: boolean; queue: GrowthRow[]; message?: string };
+type CapacityKind = "boost" | "consultation";
+type CapacityConfig = { slots: number; updatedAt: string | null };
+type Data = { ok: boolean; enabled: boolean; queue: GrowthRow[]; capacities?: Record<CapacityKind, CapacityConfig>; message?: string };
 const names: Record<string, string> = { boost: "بوست هفت‌روزه", linkedin: "معرفی لینکدین",
   article: "مقاله معرفی", followers: "کمپین دنبال‌کنندگان", consultation: "جلسه مشاوره" };
 const field = "min-h-11 w-full rounded-xl border border-violet-200 bg-white px-3 py-2 text-xs outline-none focus:border-violet-500";
@@ -19,12 +21,14 @@ export default function GrowthAdminClient() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [form, setForm] = useState<Record<string, { note: string; proofUrl: string; startAt: string }>>({});
+  const [capacityDraft, setCapacityDraft] = useState<Record<CapacityKind, string>>({ boost: "0", consultation: "0" });
   async function load() {
     try {
       const response = await fetch("/api/admin/plus-v2/growth", { credentials: "same-origin", cache: "no-store" });
       const payload = await response.json();
       if (!response.ok || !payload.ok) throw Error(payload.message || "صف درخواست‌ها دریافت نشد.");
       setData(payload);
+      if (payload.capacities) setCapacityDraft({ boost: String(payload.capacities.boost.slots), consultation: String(payload.capacities.consultation.slots) });
     } catch (error) { setNotice(error instanceof Error ? error.message : "خطای دریافت داده"); }
   }
   useEffect(() => scheduleEffectTask(() => load()), []);
@@ -49,6 +53,25 @@ export default function GrowthAdminClient() {
     } catch (error) { setNotice(error instanceof Error ? error.message : "عملیات انجام نشد."); }
     finally { setBusy(false); }
   }
+  async function saveCapacity(kind: CapacityKind) {
+    if (busy || !data?.capacities) return;
+    const slots = Number(capacityDraft[kind]);
+    if (!Number.isSafeInteger(slots) || slots < 0 || slots > 100) {
+      setNotice("ظرفیت باید عدد صحیح بین صفر تا ۱۰۰ باشد."); return;
+    }
+    setBusy(true); setNotice("");
+    try {
+      const response = await fetch("/api/admin/plus-v2/growth", {
+        method: "PATCH", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "capacity", kind, slots, expectedUpdatedAt: data.capacities[kind].updatedAt }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.ok) throw Error(result.message || "ثبت ظرفیت انجام نشد؛ دوباره بارگذاری کن.");
+      await load();
+      setNotice("ظرفیت ثبت شد. عدد صفر یعنی رزرو جدید این خدمت غیرفعال است.");
+    } catch (error) { setNotice(error instanceof Error ? error.message : "ذخیره ظرفیت ممکن نیست."); }
+    finally { setBusy(false); }
+  }
   return <main dir="rtl" className="mx-auto w-full max-w-6xl space-y-5 px-3 pb-16 pt-6 sm:px-6">
     <section className="rounded-[25px] border border-violet-100 bg-violet-50 p-6">
       <span className="text-xs font-black text-violet-700">رواج پلاس / عملیات رشد</span>
@@ -65,6 +88,20 @@ export default function GrowthAdminClient() {
     {!data?.enabled && <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs font-bold text-amber-900">
       فاز ۴ هنوز در این محیط غیرفعال است؛ هیچ عملیات ارسالی انجام نمی‌شود.
     </p>}
+    {data?.capacities && <section className="rounded-3xl border border-violet-100 bg-white p-4 shadow-sm sm:p-6">
+      <h2 className="text-lg font-black text-slate-900">ظرفیت بوست و مشاوره</h2>
+      <p className="mt-2 text-xs leading-7 text-slate-600">ظرفیت هم‌زمان را بدون نیاز به تغییر کد تعیین کن. صفر یعنی توقف رزرو جدید؛ رزروهای قبلی حذف نمی‌شوند. فعال‌سازی این فاز همچنان نیازمند تأیید مستقل است.</p>
+      <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        {(["boost", "consultation"] as const).map(kind => <div key={kind} className="rounded-2xl border border-violet-100 bg-violet-50 p-4">
+          <label htmlFor={`growth-slot-${kind}`} className="block text-xs font-black text-slate-800">{kind === "boost" ? "جایگاه بوست ۷ روزه" : "جلسه مشاوره"} — ظرفیت هم‌زمان</label>
+          <input id={`growth-slot-${kind}`} type="number" min="0" max="100" step="1" inputMode="numeric"
+            className={field + " mt-2"} value={capacityDraft[kind]}
+            onChange={event => setCapacityDraft(old => ({ ...old, [kind]: event.target.value }))} />
+          <button type="button" className={button + " mt-3"} disabled={busy || capacityDraft[kind] === String(data.capacities![kind].slots)}
+            onClick={() => void saveCapacity(kind)}>ثبت ظرفیت</button>
+        </div>)}
+      </div>
+    </section>}
     <section className="space-y-4">
       {(data?.queue ?? []).map(row => <article key={row.id} className="rounded-[24px] border border-violet-100 bg-white p-5 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-3">

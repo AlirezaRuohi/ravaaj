@@ -3,6 +3,7 @@ import test from "node:test";
 import { readFileSync } from "node:fs";
 import { growthQuotaStatusCounts, growthMonthsBack, hasContinuousGrowthAccess, growthV2Enabled, GROWTH_KINDS, growthIncludedQuotaWindow } from "./plus-v2-growth";
 import { PLUS_V2_PLANS } from "./plus-v2-contract";
+import { GROWTH_CAPACITY_ENTITY, GROWTH_SLOT_KINDS, isGrowthSlotKind, normalizeGrowthSlotCapacity } from "./plus-v2-growth-capacity";
 import type { PlusV2SubscriptionSnapshot } from "./plus-v2-access";
 
 const source = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
@@ -107,4 +108,34 @@ test("boost, article, LinkedIn and consultation use one allowance per subscripti
   assert.equal(follower?.start.toISOString(), "2026-03-15T00:00:00.000Z");
   assert.equal(follower?.end.toISOString(), "2026-04-15T00:00:00.000Z");
   assert.equal(growthIncludedQuotaWindow("boost", { ...grant, status: "expired" }, now), null);
+});
+
+test("phase 5 capacity is safely disabled by default and rejects invalid slot settings", () => {
+  assert.equal(GROWTH_CAPACITY_ENTITY, "rawag_plus_v2_growth_capacity");
+  assert.deepEqual(GROWTH_SLOT_KINDS, ["boost", "consultation"]);
+  assert.equal(isGrowthSlotKind("boost"), true);
+  assert.equal(isGrowthSlotKind("article"), false);
+  for (const value of [null, undefined, [], {}, { slots: "10" }, { slots: -1 }, { slots: 101 }, { slots: 1.5 }]) {
+    assert.equal(normalizeGrowthSlotCapacity(value), 0);
+  }
+  assert.equal(normalizeGrowthSlotCapacity({ slots: 0 }), 0);
+  assert.equal(normalizeGrowthSlotCapacity({ slots: 1 }), 1);
+  assert.equal(normalizeGrowthSlotCapacity({ slots: 100 }), 100);
+});
+
+test("phase 5 growth capacity is admin-owned, version checked and delivery counts persisted recipients only", () => {
+  const logic = source("./plus-v2-growth.ts");
+  const admin = source("../../app/api/admin/plus-v2/growth/route.ts");
+  const ui = source("../../app/admin/plus-v2/growth/GrowthAdminClient.tsx");
+  const capacity = source("./plus-v2-growth-capacity.ts");
+  assert.ok(logic.includes("await growthSlotCapacity(tx"));
+  assert.ok(!logic.includes("Number(process.env[name])"));
+  assert.ok(logic.includes("recordedDeliveries = deliveries.count"));
+  assert.ok(logic.includes("request.deliveredRecipients + recordedDeliveries"));
+  assert.ok(logic.includes("details: { delivered: recordedDeliveries"));
+  assert.ok(capacity.includes("adminRecord.findUnique"));
+  assert.ok(admin.includes("expectedUpdatedAt") && admin.includes("STALE_CAPACITY"));
+  assert.ok(admin.includes("plus_v2_growth_capacity_update") && admin.includes("appendAdminAudit"));
+  assert.ok(admin.includes('hasPermission(a, "settings.manage")'));
+  assert.ok(ui.includes("saveCapacity") && ui.includes("cursor-pointer"));
 });
