@@ -26,7 +26,7 @@ export async function GET() {
         sourcePayment: { select: {
           orderCode: true, status: true, amount: true, currency: true,
           verifiedAt: true, refundedAt: true, mock: true, method: true, purpose: true,
-          gatewayRef: true, gateway: { select: { active: true, provider: true, mode: true } },
+          gatewayRef: true, metadata: true, gateway: { select: { active: true, provider: true, mode: true } },
         } },
       },
     });
@@ -36,10 +36,20 @@ export async function GET() {
         orderCode: sourcePayment.orderCode, status: sourcePayment.status,
         amount: sourcePayment.amount, currency: sourcePayment.currency,
         verifiedAt: sourcePayment.verifiedAt, refundedAt: sourcePayment.refundedAt,
-        providerVerified: !sourcePayment.mock && sourcePayment.method === "gateway"
-          && sourcePayment.purpose === "subscription_payment"
-          && Boolean(sourcePayment.gatewayRef) && sourcePayment.gateway?.active === true
-          && sourcePayment.gateway.mode === "live" && sourcePayment.gateway.provider !== "demo",
+        providerVerified: !sourcePayment.mock && sourcePayment.purpose === "subscription_payment"
+          && sourcePayment.status === "success" && Boolean(sourcePayment.verifiedAt)
+          && !sourcePayment.refundedAt && (
+            (sourcePayment.method === "gateway" && Boolean(sourcePayment.gatewayRef)
+              && sourcePayment.gateway?.active === true && sourcePayment.gateway.mode === "live"
+              && sourcePayment.gateway.provider !== "demo") ||
+            (sourcePayment.method === "manual_card_to_card" && Boolean(sourcePayment.gatewayRef?.startsWith("MANUAL-"))
+              && sourcePayment.metadata !== null && typeof sourcePayment.metadata === "object"
+              && !Array.isArray(sourcePayment.metadata)
+              && (sourcePayment.metadata as Record<string, unknown>).phase71 === true
+              && (sourcePayment.metadata as Record<string, unknown>).reviewStatus === "approved"
+              && typeof (sourcePayment.metadata as Record<string, unknown>).reviewedByAdminId === "string"
+              && sourcePayment.gatewayRef === `MANUAL-${String((sourcePayment.metadata as Record<string, unknown>).bankReference ?? "")}`)
+          ),
       } : null,
     }));
     return json({ ok: true, saleReady: false, subscriptions,

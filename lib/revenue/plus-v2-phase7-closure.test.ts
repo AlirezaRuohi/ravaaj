@@ -43,3 +43,12 @@ test("renewal/switch quote is strictly read-only, scoped and never charges", () 
   assert.match(route, /PLUS_V2_CHECKOUT_DISABLED/);
   assert.match(route, /checkoutAvailable: false/);
 });
+
+test("manual bank confirmation is recognized only with reviewed bank reference, never receipt alone", () => {
+  const route = file("../../app/api/me/revenue/plus-v2/subscriptions/route.ts");
+  assert.match(route, /sourcePayment.method === "manual_card_to_card"/);
+  assert.match(route, /reviewStatus === "approved"/);
+  assert.match(route, /reviewedByAdminId/);
+  assert.match(route, /gatewayRef === `MANUAL-/);
+  assert.match(route, /!sourcePayment.refundedAt/);
+});
