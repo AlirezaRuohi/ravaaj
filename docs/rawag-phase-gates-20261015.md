@@ -25,3 +25,11 @@ Do not claim final payment/gateway test success, staging migration or Production
 
 ## Phase 8 handoff 2026-10-15
 The owner requested proceeding after the Phase 7.1 source/Preview build. Phase 8 begins in a separate child PR with `docs/rawag-phase8-uiux-20261015.md`. No Production/financial activation. Do not treat a READY Preview or source regex test as proof all 172 Next.js routes passed manual responsive QA. The Playwright matrix must be executed before full phase closure.
+
+
+## Phase 9/10 handoff — 2026-10-16
+- Phase 9 source and exact-commit Preview succeeded at `59c361b0f79ff768da70f36ca3228cb542c417b5`, PR #112, but actual 3-run mobile LCP, Search Console indexing, authenticated product crawler and staging E2E remain open; this is not Phase 9 final acceptance.
+- Phase 10 covers final TypeScript/ESLint/Prisma Validate, Build, security/RBAC/workspace isolation, payment/replay/quotas/concurrency, CSV injection, real mobile/keyboard and database/rollback evidence. See `docs/rawag-phase10-final-qa-20261016.md`.
+- Live staging clone checked with read-only SQL: 0 users/products/subscriptions/prices and no Prisma migration ledger. Do not silently count code-level tests as validated PostgreSQL financial/auth E2E.
+- Owner's paid-payment-testing waiver does not waive implementation, staging data, gateway safety, migrations or security.
+- Once Phase 10 is fully accepted, **one numbered phase remains: Phase 11 (production release preparation and rollout)**. Phase 11 must not deploy until earlier open acceptance items and strict production gates pass.

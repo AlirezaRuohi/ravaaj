@@ -30,6 +30,7 @@ if (isProductionDeployment || process.env.VALIDATE_PRODUCTION_ENV === "true") {
 // the strict React lint gate. The normalizer is idempotent and validates the
 // resulting TypeScript before writing.
 run(process.execPath, ["scripts/normalize-auth-effect-state.mjs"]);
+run(executable("prisma"), ["validate"]);
 run(executable("prisma"), ["generate"]);
 
 // Prove the application is releasable before Production can mutate its database.

@@ -12,6 +12,7 @@ import {
   getPaymentGatewayProviderDefinition,
 } from "@/lib/payments/gateways";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
+import { isSameOriginMutation } from "@/lib/http/same-origin";
 
 export const dynamic = "force-dynamic";
 
@@ -88,10 +89,11 @@ export async function GET(request: Request) {
     }),
     prisma.user.findMany({ where: userWhere, orderBy: { updatedAt: "desc" }, take: query ? 80 : 40, select: { id: true, name: true, phone: true, email: true } }),
   ]);
-  return NextResponse.json({ gateways: gateways.map((gateway) => ({ ...gateway, allowedUsers: gateway.access.map((entry) => entry.user), access: undefined })), users });
+  return NextResponse.json({ gateways: gateways.map((gateway) => ({ ...gateway, allowedUsers: gateway.access.map((entry) => entry.user), access: undefined })), users }, { headers: { "Cache-Control": "private, no-store, max-age=0" } });
 }
 
 export async function POST(request: Request) {
+  if (!isSameOriginMutation(request)) return NextResponse.json({ message: "درخواست از مبدا نامعتبر است." }, { status: 403 });
   const session = await requireSettingsAdmin();
   if (!session) return NextResponse.json({ message: "دسترسی تنظیم درگاه را نداری." }, { status: 403 });
   const limit = await consumeRateLimit({ namespace: "admin-payment-gateways", identifier: session.adminId, limit: 60, windowSeconds: 10 * 60 });
@@ -118,6 +120,7 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
+  if (!isSameOriginMutation(request)) return NextResponse.json({ message: "درخواست از مبدا نامعتبر است." }, { status: 403 });
   const session = await requireSettingsAdmin();
   if (!session) return NextResponse.json({ message: "دسترسی تنظیم درگاه را نداری." }, { status: 403 });
   const limit = await consumeRateLimit({ namespace: "admin-payment-gateways", identifier: session.adminId, limit: 60, windowSeconds: 10 * 60 });
@@ -151,6 +154,7 @@ export async function PATCH(request: Request) {
 }
 
 export async function DELETE(request: Request) {
+  if (!isSameOriginMutation(request)) return NextResponse.json({ message: "درخواست از مبدا نامعتبر است." }, { status: 403 });
   const session = await requireSettingsAdmin();
   if (!session) return NextResponse.json({ message: "دسترسی تنظیم درگاه را نداری." }, { status: 403 });
   const limit = await consumeRateLimit({ namespace: "admin-payment-gateways", identifier: session.adminId, limit: 60, windowSeconds: 10 * 60 });

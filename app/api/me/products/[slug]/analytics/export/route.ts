@@ -2,14 +2,11 @@ import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth/session";
 import { canExportMakerAnalytics, getMakerProductAnalytics } from "@/lib/product-analytics/maker-reports";
 import { MakerAnalyticsRangeError } from "@/lib/product-analytics/maker-access";
+import { csvCell } from "@/lib/security/csv";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-function csvCell(value: unknown) {
-  const text = String(value ?? "").replace(/"/g, '""');
-  return `"${text}"`;
-}
 
 export async function GET(request: Request, { params }: { params: Promise<{ slug: string }> }) {
   const userId = await getSessionUserId();
