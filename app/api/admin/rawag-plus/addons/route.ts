@@ -19,6 +19,8 @@ const patchSchema = z.object({
   id: z.string().min(1).max(90),
   visible: z.boolean(),
   enabled: z.boolean(),
+  pricingMode: z.enum(["quote", "fixed", "monthly"]),
+  unitPriceToman: z.number().int().min(1000).max(1_000_000_000).nullable(),
   expectedUpdatedAt: z.string().datetime().nullable(),
 }).strict();
 
@@ -73,7 +75,9 @@ export async function PATCH(request: Request) {
   if (!parsed.success || !validAddonId(parsed.data?.id ?? ""))
     return json({ ok: false, message: "تنظیم خدمت معتبر نیست." }, 400);
   const input = parsed.data;
-  const currentState = { visible: input.visible, enabled: input.enabled };
+  if (input.pricingMode !== "quote" && input.unitPriceToman === null)
+    return json({ ok: false, message: "برای قیمت قطعی یا ماهانه، مبلغ معتبر لازم است." }, 400);
+  const currentState = { visible: input.visible, enabled: input.enabled, pricingMode: input.pricingMode, unitPriceToman: input.pricingMode === "quote" ? null : input.unitPriceToman };
   try {
     const updated = await prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`plus-addon-control:${input.id}`}))`;

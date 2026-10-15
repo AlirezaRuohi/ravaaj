@@ -5,7 +5,7 @@ import Link from "next/link";
 import { CheckCircle2, Eye, EyeOff, Loader2, RefreshCw, Save, SlidersHorizontal } from "lucide-react";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 
-type Service = { id: string; title: string; category: string; visible: boolean; enabled: boolean; updatedAt: string | null };
+type Service = { id: string; title: string; category: string; visible: boolean; enabled: boolean; pricingMode: "quote" | "fixed" | "monthly"; unitPriceToman: number | null; updatedAt: string | null };
 type ResponseData = { ok: boolean; services?: Service[]; message?: string; service?: Service };
 const primary = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-violet-700 px-4 py-2 text-xs font-black text-white transition hover:bg-violet-800 active:scale-[.98] disabled:opacity-50";
 const secondary = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-50";
@@ -45,7 +45,7 @@ export default function PlusAddonAdminClient() {
         method: "PATCH", credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          id: item.id, enabled: item.enabled, visible: item.visible,
+          id: item.id, enabled: item.enabled, visible: item.visible, pricingMode: item.pricingMode, unitPriceToman: item.unitPriceToman,
           expectedUpdatedAt: saved[item.id]?.updatedAt ?? null,
         }),
       });
@@ -65,7 +65,7 @@ export default function PlusAddonAdminClient() {
       <div>
         <div className="flex items-center gap-2 text-xs font-black text-violet-700"><SlidersHorizontal size={17}/> مدیریت رواج پلاس</div>
         <h1 className="mt-2 text-2xl font-black text-slate-950">مدیریت نمایش و فعال بودن خدمات</h1>
-        <p className="mt-2 text-sm leading-7 text-slate-600">برای هر خدمت مستقل تعیین کن در صفحه عمومی دیده شود یا امکان انتخاب آن فعال باشد. خرید پولی تا اتصال درگاه همچنان بسته است.</p>
+        <p className="mt-2 text-sm leading-7 text-slate-600">برای هر خدمت، نمایش، امکان ثبت درخواست و شیوه قیمت‌گذاری را تنظیم کن. خرید پولی تا اتصال درگاه همچنان بسته است؛ مبالغ صرفاً مرجع بررسی هستند.</p>
       </div>
       <div className="flex flex-wrap gap-2">
         <Link href="/admin/rawag-plus" className={secondary}>بازگشت به رواج پلاس</Link>
@@ -77,7 +77,7 @@ export default function PlusAddonAdminClient() {
     {loading ? <div className="flex min-h-48 items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-violet-700"/><span className="mr-2 text-sm text-slate-600">در حال بارگذاری…</span></div> :
     <div className="grid gap-3">
       {services.map((item) => {
-        const changed = item.enabled !== saved[item.id]?.enabled || item.visible !== saved[item.id]?.visible;
+        const changed = item.enabled !== saved[item.id]?.enabled || item.visible !== saved[item.id]?.visible || item.pricingMode !== saved[item.id]?.pricingMode || item.unitPriceToman !== saved[item.id]?.unitPriceToman;
         return <section key={item.id} className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
             <h2 className="text-base font-black text-slate-900">{item.title}</h2>
@@ -87,6 +87,22 @@ export default function PlusAddonAdminClient() {
               {" · "}
               {item.enabled ? "قابل انتخاب برای مشاهده جزئیات" : "انتخاب خدمت غیرفعال است"}
             </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-bold text-slate-500">شیوه قیمت‌گذاری:</span>
+            {(["quote","fixed","monthly"] as const).map((mode) => (
+              <button key={mode} type="button" onClick={() => setServices((items) => items.map((row) => row.id === item.id ? { ...row, pricingMode: mode, unitPriceToman: mode === "quote" ? null : row.unitPriceToman } : row))}
+                className={`min-h-9 cursor-pointer rounded-xl border px-3 text-xs font-bold transition ${item.pricingMode === mode ? "border-violet-600 bg-violet-50 text-violet-700" : "border-slate-200 text-slate-500 hover:border-violet-200"}`}>
+                {mode === "quote" ? "استعلام قیمت" : mode === "fixed" ? "قیمت ثابت" : "ماهانه"}
+              </button>
+            ))}
+            {item.pricingMode !== "quote" && (
+              <label className="text-xs font-bold text-slate-600">مبلغ هر واحد (تومان)
+                <input type="number" min={1000} max={1000000000} step={1000} value={item.unitPriceToman ?? ""} onChange={(event) =>
+                  setServices((items) => items.map((row) => row.id === item.id ? { ...row, unitPriceToman: event.target.value === "" ? null : Number(event.target.value) } : row))}
+                  className="mr-2 h-10 w-36 rounded-xl border border-violet-100 bg-white px-3 text-sm outline-none focus:border-violet-300" />
+              </label>
+            )}
           </div>
           <div className="flex flex-wrap items-center gap-4">
             <label className="flex cursor-pointer items-center gap-2 text-xs font-bold text-slate-700">

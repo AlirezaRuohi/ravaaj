@@ -276,7 +276,7 @@ export default function PlusStoreClient({ states }: { states: PlusPublicAddonSta
           <div className={styles.sectionTitle}>
             <span className={styles.kicker}>یک امکان مشخص می‌خواهی؟</span>
             <h2 id="addons-title">ابزاری را انتخاب کن که واقعاً به کارت می‌آید</h2>
-            <p>برای یک نیاز مشخص، شاید تمام امکانات یک پلن را لازم نداشته باشی. این خدمات را جداگانه بررسی کن و ببین هرکدام چه کمکی به کار تو می‌کنند؛ فروش هنوز فعال نیست.</p>
+            <p>برای یک نیاز مشخص، شاید تمام امکانات یک پلن را لازم نداشته باشی. این خدمات را جداگانه بررسی کن و برای بررسی شرایط، درخواست ثبت کن؛ فروش و پرداخت هنوز فعال نیست.</p>
           </div>
           <div className={styles.shopToolbar}>
             <div className={styles.categoryBar} role="group" aria-label="دسته‌بندی خدمات جانبی">
@@ -391,15 +391,17 @@ export default function PlusStoreClient({ states }: { states: PlusPublicAddonSta
                   </section>
                 </div>
                 <div className={styles.dialogFoot}>
-                  <span><LockKeyhole size={16} aria-hidden="true" /> فروش این خدمت هنوز فعال نیست.</span>
-                  <button type="button" disabled className={styles.dialogDisabled}>ثبت سفارش فعلاً غیرفعال</button>
+                  <span><LockKeyhole size={16} aria-hidden="true" /> فروش و پرداخت هنوز فعال نیست؛ می‌توانی درخواست بررسی ثبت کنی.</span>
+                  {states[selectedAddon.id]?.enabled !== false ? (
+                    <a href={`/me/services?service=${encodeURIComponent(selectedAddon.id)}`} className={styles.dialogRequest}>ثبت درخواست این خدمت (بدون پرداخت) <ArrowLeft size={17} aria-hidden="true" /></a>
+                  ) : <button type="button" disabled className={styles.dialogDisabled}>ثبت درخواست این خدمت غیرفعال است</button>}
                 </div>
               </div>
             )}
           </dialog>
           <div className={styles.bottomNote}>
             <Clock3 size={21} aria-hidden="true" />
-            <div><strong>فعلاً در مرحله معرفی و مقایسه خدمات هستیم</strong><p>می‌توانی همین حالا کاربرد و محدودیت هر خدمت را بخوانی؛ قیمت و امکان ثبت سفارش پس از تأیید و راه‌اندازی فروش اعلام می‌شود.</p></div>
+            <div><strong>امکان ثبت درخواست بررسی خدمات فعال است</strong><p>می‌توانی جزئیات هر خدمت را بخوانی و درخواست بررسی ثبت کنی؛ قیمت، سهمیه و سفارش قطعی پس از تأیید و راه‌اندازی فروش اعلام می‌شوند.</p></div>
           </div>
         </section>
       </div>
