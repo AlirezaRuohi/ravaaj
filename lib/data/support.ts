@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db/prisma";
+import { accountDiscoverState } from "@/lib/revenue/plus-v2-discover";
 import { persistAdminSupportAttention } from "@/lib/notifications/phase4-events";
 
 export type SupportTicketView = {
@@ -6,6 +7,7 @@ export type SupportTicketView = {
   subject: string;
   message: string;
   category: string | null;
+  priorityTier: string;
   status: string;
   statusLabel: string;
   reply: string | null;
@@ -23,7 +25,7 @@ function statusLabel(s: string): string {
 }
 
 type TicketRow = {
-  id: string; subject: string; message: string; category: string | null; status: string;
+  id: string; subject: string; message: string; category: string | null; status: string; priorityTier: string;
   reply: string | null; createdAt: Date; updatedAt: Date;
 };
 
@@ -33,6 +35,7 @@ function viewOf(t: TicketRow, messageCount: number): SupportTicketView {
     subject: t.subject,
     message: t.message,
     category: t.category,
+    priorityTier: t.priorityTier,
     status: t.status,
     statusLabel: statusLabel(t.status),
     reply: t.reply,
@@ -47,9 +50,10 @@ export async function dbCreateSupportTicket(userId: string | null, input: { subj
   const message = input.message?.trim();
   if (!subject) return { ok: false as const, status: 400, error: "موضوع تیکت لازم است." };
   if (!message) return { ok: false as const, status: 400, error: "متن تیکت لازم است." };
+  const priorityTier = (await accountDiscoverState(userId ?? "")).account.prioritySupport ? "plus" : "normal";
   const t = await prisma.$transaction(async (tx) => {
     const created = await tx.supportTicket.create({
-      data: { userId, subject, message, category: input.category?.trim() || null },
+      data: { userId, subject, message, category: input.category?.trim() || null, priorityTier },
     });
     await persistAdminSupportAttention(tx, {
       ticketId: created.id,

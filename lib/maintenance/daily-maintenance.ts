@@ -9,6 +9,7 @@ import { runLaunchReminderDelivery } from "@/lib/data/launch-reminder-delivery";
 import { runNewsletterCampaignDelivery } from "@/lib/data/newsletter-delivery";
 import { runWeeklyUserDigest } from "@/lib/data/weekly-user-digest";
 import { runGrowthToolsMaintenance } from "@/lib/revenue/performance-alerts";
+import { runDiscoverMatchNotifications } from "@/lib/revenue/plus-v2-discover-notifications";
 import { drainNotificationDispatch } from "@/lib/notifications/worker";
 import { runPlusNotificationMaintenance } from "@/lib/notifications/phase4-events";
 import { releaseExpiredWalletReservations } from "@/lib/wallet/service";
@@ -45,6 +46,7 @@ type DailyCheckpoint = {
   mediaCursor: string | null;
   productScheduleCursor: string | null;
   productAnalyticsDateCursor: string | null;
+  discoverNotificationsCursor: string | null;
 };
 
 type DailyTaskResult = {
@@ -63,6 +65,7 @@ const JOBS = [
   { type: "maintenance.product-schedules", name: "productSchedules", priority: 105, budgetMs: 8_000 },
   { type: "maintenance.product-analytics-aggregation", name: "productAnalyticsAggregation", priority: 103, budgetMs: 8_000 },
   { type: "maintenance.growth-tools", name: "growthTools", priority: 102, budgetMs: 8_000 },
+  { type: "maintenance.plus-v2-discover-notifications", name: "discoverNotifications", priority: 62, budgetMs: 5_000 },
   { type: "maintenance.approval-expiry", name: "approvalExpiry", priority: 100, budgetMs: 4_000 },
   { type: "maintenance.wallet-reservations", name: "walletReservations", priority: 95, budgetMs: 4_000 },
   { type: "maintenance.campaign-lifecycle", name: "campaignLifecycle", priority: 90, budgetMs: 14_000 },
@@ -95,6 +98,7 @@ function checkpointFromJson(value: unknown): DailyCheckpoint {
     mediaCursor: textOrNull(data.mediaCursor),
     productScheduleCursor: textOrNull(data.productScheduleCursor),
     productAnalyticsDateCursor: textOrNull(data.productAnalyticsDateCursor),
+    discoverNotificationsCursor: textOrNull(data.discoverNotificationsCursor),
   };
 }
 
@@ -234,6 +238,17 @@ async function executeDailyJob(input: {
         deadlineAt,
       });
       checkpoint.productAnalyticsDateCursor = result.checkpoint.cursor;
+      await persistCheckpointCursors(lease, checkpoint);
+      return result;
+    }
+    case "maintenance.plus-v2-discover-notifications": {
+      const result = await runDiscoverMatchNotifications({
+        cursor: checkpoint.discoverNotificationsCursor,
+        now,
+        maxUsers: boundedEnv("DAILY_CRON_PLUS_V2_DISCOVER_USERS", 20, 1, 100),
+        deadlineAt,
+      });
+      checkpoint.discoverNotificationsCursor = result.cursor;
       await persistCheckpointCursors(lease, checkpoint);
       return result;
     }

@@ -38,6 +38,15 @@ export async function resolveWorkspacePlusBadges(
         currentPeriodEnd: subscription.currentPeriodEnd,
       }, now)) result.set(subscription.workspaceId, true);
     }
+    if (process.env.RAWAG_PLUS_V2_FEATURES_ENABLED === "true") {
+      const v2 = await prisma.plusV2Subscription.findMany({
+        where: { workspaceId: { in: ids }, planKey: { in: ["growth", "peak"] },
+          status: { in: [SubscriptionStatus.active, SubscriptionStatus.trialing] },
+          currentPeriodStart: { lte: now }, currentPeriodEnd: { gt: now } },
+        select: { workspaceId: true },
+      });
+      for (const row of v2) if (row.workspaceId) result.set(row.workspaceId, true);
+    }
   } catch (error) {
     logServerError("public_plus_badge_resolver_failed", error, { workspaceCount: ids.length });
   }

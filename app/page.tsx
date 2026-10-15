@@ -12,6 +12,7 @@ import RavajHowItWorksSection from "@/components/Sections/RavajHowItWorksSection
 import RavajPromoCardsSection from "@/components/Sections/RavajPromoCardsSection";
 import RecommendedProductsSection from "@/components/Sections/RecommendedProductsSection";
 import SponsoredProductsSection from "@/components/promotions/SponsoredProductsSection";
+import PlusV2GrowthBoostsSection from "@/components/revenue/PlusV2GrowthBoostsSection";
 import UpcomingLaunchesSection from "@/components/Sections/UpcomingLaunchesSection";
 import { getHomeLandingConfig } from "@/lib/data/homepage-cms";
 import { dbListNeeds } from "@/lib/data/needs";
@@ -207,6 +208,7 @@ export default async function Home() {
         <HomeAmbientBand tone="violet">
           <HomeCmsHighlightsSection todayItems={cms.todayItems} promotions={cms.promotions} />
           <SponsoredProductsSection />
+          {process.env.RAWAG_PLUS_V2_GROWTH_ENABLED === "true" ? <PlusV2GrowthBoostsSection /> : null}
           <RecommendedProductsSection />
         </HomeAmbientBand>
 

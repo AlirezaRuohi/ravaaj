@@ -1,6 +1,7 @@
 "use client";
 // صفحه جزئیات نیاز
 import Link from "next/link";
+import PlusV2FeedbackPanel from "@/components/revenue/PlusV2FeedbackPanel";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useParams } from "next/navigation";
@@ -3129,6 +3130,7 @@ export default function NeedDetailsPage() {
           </div>
         </div>
       )}
+      <PlusV2FeedbackPanel targetType="need" targetId={need.slug || slug || ""} />
     </main>
   );
 }

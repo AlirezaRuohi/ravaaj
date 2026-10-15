@@ -66,6 +66,7 @@ enum PaymentPurpose {
   promotion_purchase
   subscription_payment
   b2b_purchase
+  addon_purchase
 }
 
 enum WorkspaceType {
@@ -263,8 +264,10 @@ model User {
   passwordResetRequests  PasswordResetRequest[]
   passwordHistories      PasswordHistory[]
   plusGiftGrants         PlusGiftGrant[]
+  plusV2Subscriptions   PlusV2Subscription[] @relation("PlusV2EntitlementOwner")
   growthFeedbackFormsCreated GrowthFeedbackForm[] @relation("GrowthFeedbackFormCreatedBy")
   growthFeedbackResponses    GrowthFeedbackResponse[]
+  plusV2FeedbackEntries PlusV2FeedbackEntry[]
   performanceAlertRulesCreated PerformanceAlertRule[] @relation("PerformanceAlertRuleCreatedBy")
   productSpecialOffersCreated ProductSpecialOffer[] @relation("ProductSpecialOfferCreatedBy")
 
@@ -362,6 +365,8 @@ model Workspace {
   b2bPurchases    B2BPurchase[]
   followers       WorkspaceFollower[]
   plusGiftGrants  PlusGiftGrant[]
+  plusV2Subscriptions PlusV2Subscription[]
+  plusV2FeedbackConfigs PlusV2FeedbackConfig[]
   growthFeedbackForms GrowthFeedbackForm[]
   performanceAlertRules PerformanceAlertRule[]
   productSpecialOffers ProductSpecialOffer[]
@@ -718,6 +723,7 @@ model SupportTicket {
   message   String
   category  String?
   status    String   @default("open") // open | answered | closed
+  priorityTier String @default("normal")
   reply     String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1122,6 +1128,43 @@ model Product {
   @@index([ownerWorkspaceId, status, updatedAt])
   @@index([createdByUserId, createdAt])
   @@map("products")
+}
+
+model PlusV2FeedbackConfig {
+  id              String    @id @default(cuid())
+  workspaceId     String
+  workspace       Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  targetType      String
+  targetId        String
+  choices         Json
+  active          Boolean   @default(false)
+  textEnabled     Boolean   @default(true)
+  createdByUserId String
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  entries PlusV2FeedbackEntry[]
+
+  @@unique([targetType, targetId])
+  @@index([workspaceId, active, updatedAt])
+  @@map("plus_v2_feedback_configs")
+}
+
+model PlusV2FeedbackEntry {
+  id          String               @id @default(cuid())
+  configId    String
+  config      PlusV2FeedbackConfig @relation(fields: [configId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  choiceIndex Int?
+  choiceLabel String?
+  message     String?
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+
+  @@unique([configId, userId])
+  @@index([configId, createdAt])
+  @@map("plus_v2_feedback_entries")
 }
 
 model GrowthFeedbackForm {
@@ -1669,6 +1712,8 @@ model Payment {
   campaignOrder       CampaignOrder?
   promotionOrder      PromotionOrder?
   subscriptionPayment SubscriptionPayment?
+  plusV2Subscription  PlusV2Subscription?
+  plusV2AddonOrder    PlusV2AddonOrder?
   b2bPurchase         B2BPurchase?
   allocations         PaymentAllocation[]
   walletTransactions  WalletTransaction[]
@@ -1849,6 +1894,180 @@ model SubscriptionPayment {
 
   @@index([subscriptionId, createdAt])
   @@map("subscription_payments")
+}
+
+model PlusV2Price {
+  planKey          String
+  termMonths       Int
+  amount           Int
+  currency         String   @default("IRT")
+  priceVersion     Int      @default(1)
+  active           Boolean  @default(false)
+  approvedAt       DateTime?
+  approvedByUserId String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@id([planKey, termMonths])
+  @@index([active, approvedAt])
+  @@map("plus_v2_prices")
+}
+
+model PlusV2ChatSetting {
+  productId         String   @id
+  workspaceId       String
+  preLaunchEnabled  Boolean  @default(false)
+  postLaunchEnabled Boolean  @default(false)
+  updatedByUserId   String
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([workspaceId, updatedAt])
+  @@map("plus_v2_chat_settings")
+}
+
+model PlusV2ChatThread {
+  id          String   @id @default(cuid())
+  productId   String
+  workspaceId String
+  buyerUserId String
+  status      String   @default("open")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  messages PlusV2ChatMessage[]
+
+  @@unique([productId, buyerUserId])
+  @@index([workspaceId, updatedAt])
+  @@index([buyerUserId, updatedAt])
+  @@map("plus_v2_chat_threads")
+}
+
+model PlusV2ChatMessage {
+  id           String           @id @default(cuid())
+  threadId     String
+  thread       PlusV2ChatThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  senderUserId String
+  side         String
+  body         String
+  createdAt    DateTime         @default(now())
+
+  @@index([threadId, createdAt])
+  @@map("plus_v2_chat_messages")
+}
+
+model PlusV2PartnerOffer {
+  id              String   @id @default(cuid())
+  productId       String
+  workspaceId     String
+  title           String
+  terms           String
+  redemptionCode  String?
+  redemptionUrl   String?
+  capacity        Int
+  used            Int      @default(0)
+  status          String   @default("pending")
+  startsAt        DateTime
+  endsAt          DateTime
+  createdByUserId String
+  approvedByAdminId String?
+  approvedAt      DateTime?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  redemptions PlusV2OfferRedemption[]
+
+  @@index([status, startsAt, endsAt])
+  @@index([workspaceId, status, createdAt])
+  @@map("plus_v2_partner_offers")
+}
+
+model PlusV2OfferRedemption {
+  id        String             @id @default(cuid())
+  offerId   String
+  offer     PlusV2PartnerOffer @relation(fields: [offerId], references: [id], onDelete: Restrict)
+  userId    String
+  createdAt DateTime           @default(now())
+
+  @@unique([offerId, userId])
+  @@index([userId, createdAt])
+  @@map("plus_v2_offer_redemptions")
+}
+
+model PlusV2SelectionRequest {
+  id             String   @id @default(cuid())
+  userId         String
+  subscriptionId String
+  windowStart    DateTime
+  windowEnd      DateTime
+  brief          String
+  category       String?
+  budgetMax      Int?
+  status         String   @default("pending")
+  staffReply     String?
+  resolvedAt     DateTime?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([subscriptionId, windowStart])
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+  @@map("plus_v2_selection_requests")
+}
+
+model PlusV2DiscoverPreference {
+  userId            String   @id
+  categories        Json
+  budgetMin         Int?
+  budgetMax         Int?
+  notificationsOptIn Boolean @default(false)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([notificationsOptIn, updatedAt])
+  @@map("plus_v2_discover_preferences")
+}
+
+model PlusV2Subscription {
+  id                 String             @id @default(cuid())
+  ownerUserId        String
+  owner              User               @relation("PlusV2EntitlementOwner", fields: [ownerUserId], references: [id], onDelete: Restrict)
+  workspaceId        String?
+  workspace          Workspace?         @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  planKey            String
+  status             SubscriptionStatus @default(active)
+  billingCycle       BillingCycle       @default(monthly)
+  currentPeriodStart DateTime
+  currentPeriodEnd   DateTime
+  cancelAtPeriodEnd  Boolean            @default(false)
+  accessSource       String             @default("paid")
+  sourcePaymentId    String?            @unique
+  sourcePayment      Payment?           @relation(fields: [sourcePaymentId], references: [id], onDelete: Restrict)
+  metadata           Json?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  auditEvents        PlusV2SubscriptionAudit[]
+
+  @@index([ownerUserId, status, currentPeriodEnd])
+  @@index([workspaceId, status, currentPeriodEnd])
+  @@index([planKey, status, createdAt])
+  @@map("plus_v2_subscriptions")
+}
+
+model PlusV2SubscriptionAudit {
+  id              String             @id @default(cuid())
+  subscriptionId  String
+  subscription    PlusV2Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+  actorUserId     String?
+  eventType       String
+  paymentId       String?
+  metadata        Json?
+  createdAt       DateTime           @default(now())
+
+  @@index([subscriptionId, createdAt])
+  @@index([eventType, createdAt])
+  @@map("plus_v2_subscription_audit")
 }
 
 model B2BInsightProduct {
@@ -2360,6 +2579,7 @@ model MediaAsset {
   originalName     String
   storedName       String
   size             Int
+  variantBytes     Int                 @default(0)
   sourceSize       Int
   sha256           String
   width            Int?
@@ -2438,4 +2658,156 @@ model ServiceStatusSnapshot {
 
   @@index([checkedAt])
   @@map("service_status_snapshots")
+}
+
+
+model PlusV2GrowthRequest {
+  id                  String   @id @default(cuid())
+  workspaceId         String
+  subscriptionId      String
+  requestedByUserId   String
+  idempotencyKey      String
+  kind                String
+  status              String   @default("pending")
+  brief               String
+  productId           String?
+  quotaStart          DateTime
+  quotaEnd            DateTime
+  reservedUnits       Int      @default(1)
+  requestedRecipients Int      @default(0)
+  deliveredRecipients Int      @default(0)
+  deliveryCursor      String?
+  consentConfirmed    Boolean  @default(false)
+  scheduledStart      DateTime?
+  scheduledEnd        DateTime?
+  proofUrl            String?
+  adminNote           String?
+  reviewedByAdminId   String?
+  reviewedAt          DateTime?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  @@unique([workspaceId, idempotencyKey])
+  @@index([workspaceId, kind, quotaStart, status])
+  @@index([status, kind, createdAt])
+  @@index([productId, status, scheduledStart, scheduledEnd])
+  @@map("plus_v2_growth_requests")
+}
+
+model PlusV2GrowthConsent {
+  workspaceId String
+  userId      String
+  optedIn     Boolean  @default(false)
+  consentAt   DateTime?
+  revokedAt   DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@id([workspaceId, userId])
+  @@index([workspaceId, optedIn, userId])
+  @@map("plus_v2_growth_consents")
+}
+
+model PlusV2GrowthDelivery {
+  id         String   @id @default(cuid())
+  requestId  String
+  userId     String
+  createdAt  DateTime @default(now())
+
+  @@unique([requestId, userId])
+  @@index([userId, createdAt])
+  @@map("plus_v2_growth_deliveries")
+}
+
+model PlusV2GrowthAudit {
+  id          String   @id @default(cuid())
+  requestId   String
+  actorUserId String?
+  actorAdminId String?
+  eventType   String
+  details     Json?
+  createdAt   DateTime @default(now())
+
+  @@index([requestId, createdAt])
+  @@map("plus_v2_growth_audits")
+}
+
+
+model PlusV2AddonPrice {
+  code           String
+  termMonths     Int
+  units          Int
+  amount         Int
+  currency       String   @default("IRT")
+  priceVersion   Int      @default(1)
+  active         Boolean  @default(false)
+  approvedAt     DateTime?
+  approvedByAdminId String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@id([code, termMonths, units])
+  @@index([active, approvedAt])
+  @@map("plus_v2_addon_prices")
+}
+
+model PlusV2AddonOrder {
+  id             String   @id @default(cuid())
+  ownerUserId    String
+  workspaceId    String?
+  billingWorkspaceId String
+  code           String
+  units          Int
+  termMonths     Int
+  priceAmount    Int
+  currency       String   @default("IRT")
+  priceVersion   Int
+  status         String   @default("pending_payment")
+  idempotencyKey String   @unique
+  paymentId      String?  @unique
+  payment        Payment? @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  startsAt       DateTime?
+  expiresAt      DateTime?
+  remainingUnits Int
+  refundedAt     DateTime?
+  canceledAt     DateTime?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  usages PlusV2AddonUsage[]
+
+  @@index([ownerUserId, createdAt])
+  @@index([workspaceId, status, expiresAt])
+  @@index([status, createdAt])
+  @@map("plus_v2_addon_orders")
+}
+
+model PlusV2AddonUsage {
+  id          String   @id @default(cuid())
+  orderId     String
+  order       PlusV2AddonOrder @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  idempotencyKey String
+  actorUserId String
+  units       Int
+  reason      String
+  resourceId  String?
+  createdAt   DateTime @default(now())
+
+  @@unique([orderId, idempotencyKey])
+  @@index([orderId, createdAt])
+  @@map("plus_v2_addon_usages")
+}
+
+model PlusV2AddonAudit {
+  id           String   @id @default(cuid())
+  orderId      String
+  actorUserId  String?
+  actorAdminId String?
+  eventType    String
+  details      Json?
+  createdAt    DateTime @default(now())
+
+  @@index([orderId, createdAt])
+  @@index([eventType, createdAt])
+  @@map("plus_v2_addon_audits")
 }

@@ -20,6 +20,7 @@ import { userCanManageOwnedEntity } from "@/lib/workspaces/service";
 import { getPlanLimits } from "@/lib/revenue/plus-contract";
 import {
   assertWorkspaceStorageCapacityInTransaction,
+  assertV2PerContentMediaCapacityInTransaction,
   getEffectiveWorkspaceLimitsInTransaction,
   isQuotaIncreaseBlocked,
   WorkspaceQuotaExceededError,
@@ -777,6 +778,7 @@ async function upsertMediaRecord(record: JsonRecord) {
     originalName: cleanStr(record.originalName) || "upload",
     storedName: cleanStr(record.storedName) || path.basename(pathname),
     size: numeric(record.size),
+    variantBytes: numeric(record.variantBytes),
     sourceSize: numeric(record.sourceSize ?? record.size),
     sha256: cleanStr(record.sha256) || "unknown",
     width: optionalNumeric(record.width),
@@ -806,7 +808,14 @@ async function upsertMediaRecord(record: JsonRecord) {
       await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`rawag-workspace-storage:${assetData.workspaceId}`}))`;
       await assertWorkspaceStorageCapacityInTransaction(tx, {
         workspaceId: assetData.workspaceId,
-        nextAssetBytes: assetData.size,
+        nextAssetBytes: assetData.size + assetData.variantBytes,
+        replacingMediaId: id,
+      });
+      await assertV2PerContentMediaCapacityInTransaction(tx, {
+        workspaceId: assetData.workspaceId,
+        ownerType: assetData.ownerType,
+        ownerId: assetData.ownerId,
+        nextAssetBytes: assetData.size + assetData.variantBytes,
         replacingMediaId: id,
       });
     }
@@ -1379,6 +1388,7 @@ export async function saveProcessedMediaPath(
     mimeType: processed.mimeType,
     extension: ext,
     size: processed.size,
+    variantBytes: (processed.poster?.size ?? 0) + (processed.thumbnail?.size ?? 0),
     sizeLabel: `${Math.ceil(processed.size / 1024).toLocaleString("fa-IR")} KB`,
     sha256: processed.sha256,
     publicVisibility,

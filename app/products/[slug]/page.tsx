@@ -8,6 +8,9 @@ import { prisma } from "@/lib/db/prisma";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
 import ProductViewTracker from "@/components/analytics/ProductViewTracker";
 import ProductGrowthToolsPublic from "@/components/products/ProductGrowthToolsPublic";
+import PlusV2FeedbackPanel from "@/components/revenue/PlusV2FeedbackPanel";
+import PlusV2EarlyChatPanel from "@/components/revenue/PlusV2EarlyChatPanel";
+import PlusV2GrowthConsentPanel from "@/components/revenue/PlusV2GrowthConsentPanel";
 import { getPublicProductGrowthTools } from "@/lib/revenue/growth-tools";
 
 export const dynamic = "force-dynamic";
@@ -88,6 +91,9 @@ export default async function ProductPage({ params }: ProductPageProps) {
   // و دیگر بعد از رفرش با تأخیر تغییر نکنند.
   const userId = await getSessionUserId();
   const product = await dbGetProductBySlug(slug, userId ?? undefined);
+  const ownerWorkspaceId = process.env.RAWAG_PLUS_V2_GROWTH_ENABLED === "true" && userId
+    ? (await prisma.product.findFirst({ where: { slug, status: "published" }, select: { ownerWorkspaceId: true } }))?.ownerWorkspaceId ?? null
+    : null;
 
   if (!product) {
     const existing = await prisma.product.findUnique({ where: { slug }, select: { status: true } });
@@ -162,6 +168,10 @@ export default async function ProductPage({ params }: ProductPageProps) {
         offers={growthTools.offers}
         feedbackForm={growthTools.feedbackForm}
       />
+      <PlusV2FeedbackPanel targetType="product" targetId={product.slug} />
+      <PlusV2EarlyChatPanel slug={product.slug} />
+      {process.env.RAWAG_PLUS_V2_GROWTH_ENABLED === "true" && userId && ownerWorkspaceId ?
+        <PlusV2GrowthConsentPanel workspaceId={ownerWorkspaceId} /> : null}
     </>
   );
 }

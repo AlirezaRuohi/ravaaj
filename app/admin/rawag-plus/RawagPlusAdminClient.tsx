@@ -150,6 +150,7 @@ export default function RawagPlusAdminClient() {
           <p className="mt-2 text-sm font-bold text-slate-500">قیمت پلن، وضعیت کمپین هدیه، اشتراک‌ها، پرداخت‌ها و پرونده‌های نیازمند بررسی.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <Link href="/admin/plus-v2/pricing" className="inline-flex h-11 cursor-pointer items-center rounded-xl border border-violet-200 bg-violet-50 px-4 text-xs font-black text-violet-700 transition hover:bg-violet-100">قیمت پلن‌ها و ۱۸ خدمت</Link>
           <Link href="/admin/rawag-plus/addons" className="inline-flex h-11 items-center rounded-xl bg-violet-700 px-4 text-xs font-black text-white hover:bg-violet-800">مدیریت خدمات پلاس</Link>
         <button type="button" onClick={() => void load()} className="inline-flex h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-xs font-black text-slate-700">
           <RefreshCcw className="h-4 w-4" /> تازه‌سازی
