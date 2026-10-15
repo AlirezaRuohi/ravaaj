@@ -39,7 +39,8 @@ export async function GET() {
       const expiresAt = manualDeadline(p.createdAt);
       return { id: p.id, orderCode: p.orderCode, amount: p.amount, currency: p.currency, method: p.method,
         status: p.status, mock: p.mock, planKey: m.planKey, termMonths: m.termMonths,
-        expiresAt: expiresAt.toISOString(), expired: p.status === "created" && Date.now() > expiresAt.getTime(),
+        expiresAt: expiresAt.toISOString(), expired: p.method === PaymentMethod.manual_card_to_card
+          && m.reviewStatus === "awaiting_receipt" && Date.now() > expiresAt.getTime(),
         receiptSubmitted: Boolean(m.receiptPath), reviewStatus: m.reviewStatus || "awaiting_receipt",
         cardSnapshot: p.status === "pending_gateway" && Date.now() <= expiresAt.getTime() ? m.cardSnapshot : null,
         bank: config.manualEnabled && p.method === PaymentMethod.manual_card_to_card

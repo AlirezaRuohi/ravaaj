@@ -63,9 +63,19 @@ test("phase 7.1 bank approval requires independent trace and atomic grant", () =
   assert.match(route, /MANUAL-\$\{bankTrace\}/);
   assert.match(route, /verifyPlusV2Purchase/);
   assert.match(route, /plusV2Subscription\.create/);
-  assert.match(route, /TransactionIsolationLevel\.Serializable/);
+  assert.match(route, /TransactionIsolationLevel\.ReadCommitted/);
+  assert.match(route, /appendAdminAudit\(tx/);
+  assert.match(route, /plusV2Price\.findUnique/);
+  assert.match(route, /approvedPrice\.approvedAt/);
+  assert.match(route, /Date\.parse\(meta\.submittedAt\)/);
   assert.match(route, /manual_bank_verified_activation/);
 });
+test("phase 7.1 expired pending manual requests cannot reappear as uploadable", () => {
+  const route = read("../../app/api/me/revenue/plus-v2/payment-methods/route.ts");
+  assert.match(route, /m.reviewStatus === "awaiting_receipt"/);
+  assert.match(route, /Date.now\(\) > expiresAt.getTime\(\)/);
+});
+
 test("phase 7.1 old simulation cannot create unauthenticated successful financial records", () => {
   const route = read("../../app/api/payments/route.ts");
   assert.match(route, /LEGACY_DEMO_RETIRED/);

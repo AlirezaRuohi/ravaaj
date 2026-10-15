@@ -5,7 +5,7 @@ import { getAdminSession } from "@/lib/auth/admin-auth";
 import { hasPermission } from "@/lib/auth/admin-rbac";
 import { isSameOriginMutation } from "@/lib/http/same-origin";
 import { consumeRateLimit, rateLimitResponse, getClientIp } from "@/lib/security/rate-limit";
-import { writeAdminAudit } from "@/lib/admin/audit-service";
+import { appendAdminAudit } from "@/lib/admin/audit-service";
 import { readPlusV2PurchaseQuote, verifyPlusV2Purchase } from "@/lib/revenue/plus-v2-billing-policy";
 import { canManageWorkspaceFinance } from "@/lib/workspaces/types";
 
@@ -68,6 +68,11 @@ export async function PATCH(request: Request) {
         payment.purpose !== PaymentPurpose.subscription_payment || payment.mock ||
         payment.status !== PaymentStatus.pending_gateway || meta.phase71 !== true ||
         meta.reviewStatus !== "pending_admin" || typeof meta.receiptPath !== "string" ||
+        !meta.receiptPath.startsWith("phase71/receipts/") ||
+        typeof meta.submittedAt !== "string" ||
+        !Number.isFinite(Date.parse(meta.submittedAt)) ||
+        Date.parse(meta.submittedAt) > payment.createdAt.getTime() + 15 * 60 * 1000 ||
+        Date.parse(meta.submittedAt) < payment.createdAt.getTime() ||
         !payment.userId || !payment.billingWorkspaceId) throw new Error("PAYMENT_NOT_REVIEWABLE");
       if (action === "reject") {
         await tx.payment.update({ where: { id: payment.id }, data: {
@@ -75,6 +80,10 @@ export async function PATCH(request: Request) {
           metadata: { ...meta, reviewStatus: "rejected",
             reviewedByAdminId: admin.adminId, reviewReason: reason.trim(), reviewedAt: new Date().toISOString() } as Prisma.InputJsonValue,
         } });
+        await appendAdminAudit(tx, { actorAdminId: admin.adminId, actorEmail: admin.email,
+          ipAddress: getClientIp(request) }, { actionType: "manual_card_payment_rejected",
+          targetEntity: "payments", targetId: payment.id, reason: reason.trim(),
+          after: { status: "failed", reviewStatus: "rejected" } });
         return { state: "rejected" };
       }
       if (meta.amount !== payment.amount || payment.currency !== "IRT") throw new Error("AMOUNT_MISMATCH");
@@ -88,7 +97,11 @@ export async function PATCH(request: Request) {
       }, include: { workspace: { select: { status: true } } } });
       if (!member || member.status !== "active" || member.workspace.status !== "active" ||
         !canManageWorkspaceFinance(member.role)) throw new Error("MEMBERSHIP_CHANGED");
-      const [legacy, existing] = await Promise.all([
+      const [approvedPrice, legacy, existing] = await Promise.all([
+        tx.plusV2Price.findUnique({ where: {
+          planKey_termMonths: { planKey: quote.planKey, termMonths: quote.termMonths },
+        } }),
+
         tx.subscription.findMany({ where: {
           workspaceId: quote.billingWorkspaceId, plan: { key: "pro" },
           status: { in: [SubscriptionStatus.active, SubscriptionStatus.trialing] },
@@ -104,15 +117,17 @@ export async function PATCH(request: Request) {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`manual-bank-reference:${bankTrace}`}))`;
       const usedBankReference = await tx.payment.findFirst({ where: {
         id: { not: payment.id }, method: PaymentMethod.manual_card_to_card,
-        gatewayRef: `MANUAL-${bankTrace}`, status: PaymentStatus.success,
+        gatewayRef: `MANUAL-${bankTrace}`,
+        status: { in: [PaymentStatus.success, PaymentStatus.refunded] },
       }, select: { id: true } });
       if (usedBankReference) throw new Error("BANK_REFERENCE_ALREADY_USED");
       const verifiedAt = new Date();
       const verified = verifyPlusV2Purchase({ quote, periodStart: verifiedAt, legacyPro: legacy,
         existingV2: existing,
-        price: { planKey: quote.planKey, termMonths: quote.termMonths, amount: quote.amount,
-          currency: "IRT", priceVersion: quote.priceVersion,
-          active: true, approvedAt: payment.createdAt } });
+        price: approvedPrice ? { planKey: quote.planKey, termMonths: quote.termMonths,
+          amount: approvedPrice.amount, currency: approvedPrice.currency as "IRT",
+          priceVersion: approvedPrice.priceVersion, active: approvedPrice.active,
+          approvedAt: approvedPrice.approvedAt ?? new Date(NaN) } : null });
       if (!verified.ok) throw new Error(`ENTITLEMENT_${verified.reason}`);
       const subscription = await tx.plusV2Subscription.create({ data: {
         ownerUserId: quote.ownerUserId, workspaceId: quote.workspaceId, planKey: quote.planKey,
@@ -135,16 +150,16 @@ export async function PATCH(request: Request) {
         paymentId: payment.id, eventType: "manual_bank_verified_activation",
         metadata: { reviewAdminId: admin.adminId, priceVersion: quote.priceVersion },
       } });
+      await appendAdminAudit(tx, { actorAdminId: admin.adminId, actorEmail: admin.email,
+        ipAddress: getClientIp(request) }, { actionType: "manual_card_payment_approved",
+        targetEntity: "payments", targetId: payment.id, reason: reason.trim(),
+        after: { status: "success", subscriptionId: subscription.id, bankReference: bankTrace } });
       return { state: "approved", subscriptionId: subscription.id };
-    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, timeout: 15000 });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted, timeout: 15000 });
   } catch (error) {
     const code = error instanceof Error ? error.message : "REVIEW_FAILED";
     return json({ ok: false, code, message: "بررسی بانکی یا اعتبار اشتراک کامل نشد؛ تغییری ثبت نشده است." }, 409);
   }
-  await writeAdminAudit({ actorAdminId: admin.adminId, actorEmail: admin.email, ipAddress: getClientIp(request) },
-    { actionType: `manual_card_payment_${result.state}`, targetEntity: "payments", targetId: paymentId,
-      after: { ...result, paymentId, reference: action === "approve" ? bankReference : null },
-      reason: reason.trim() }).catch(() => undefined);
   return json({ ok: true, ...result, message: result.state === "approved"
     ? "پس از تأیید دستی واریز بانکی، اشتراک فعال شد." : "رسید رد شد؛ هیچ اشتراکی فعال نشد." });
 }
