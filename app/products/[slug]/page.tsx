@@ -9,6 +9,7 @@ import { serializeJsonLd } from "@/lib/seo/json-ld";
 import ProductViewTracker from "@/components/analytics/ProductViewTracker";
 import ProductGrowthToolsPublic from "@/components/products/ProductGrowthToolsPublic";
 import { getPublicProductGrowthTools } from "@/lib/revenue/growth-tools";
+import { isIndexableDigitalProduct } from "@/lib/seo/digital-products";
 
 export const dynamic = "force-dynamic";
 
@@ -22,17 +23,18 @@ type ProductPageProps = {
 
 export async function generateMetadata({ params }: ProductPageProps) {
   const { slug } = await params;
-  const product = await dbGetProductBySlug(slug);
+  const product = await dbGetProductBySlug(decodeSlug(slug));
 
   if (!product) {
     // قالبِ سکشن «| رواج» را اضافه می‌کند؛ پس اینجا فقط بخشِ مخصوصِ صفحه را می‌دهیم.
-    return { title: "محصول پیدا نشد" };
+    return { title: "محصول پیدا نشد", robots: { index: false, follow: false } };
   }
 
   const desc = product.tagline || product.description?.slice(0, 160) || `«${product.name}» در رواج`;
   const canonical = `/products/${product.slug}`;
   const title = `${product.name} | معرفی و بررسی محصول در رواج`;
   const socialImage = product.gallery?.[0]?.src || product.icon || undefined;
+  const indexable = isIndexableDigitalProduct(product);
   const keywords = Array.from(new Set([
     product.name,
     `${product.name} رواج`,
@@ -50,10 +52,10 @@ export async function generateMetadata({ params }: ProductPageProps) {
     category: product.category || product.kind || "محصول",
     alternates: { canonical: `/products/${product.slug}` },
     robots: {
-      index: true,
+      index: indexable,
       follow: true,
       googleBot: {
-        index: true,
+        index: indexable,
         follow: true,
         "max-image-preview": "large" as const,
         "max-snippet": -1,
