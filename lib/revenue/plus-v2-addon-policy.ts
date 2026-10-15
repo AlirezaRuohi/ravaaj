@@ -55,10 +55,14 @@ export function includedAddonAllowance(code: AddonCode, accountPlan: PlusV2PlanK
     case "launch-growth-review-session": return plan.workspace.consultationMinutesPerMonth > 0 ? 1 : 0;
   }
 }
+export type AddonAllowanceDecision =
+  | { needed: false; reason: "invalid_units" | "already_included" | "included_remaining" }
+  | { needed: true; unitsToBuy: number; includedRemaining: number };
+
 export function additionalAddonNeeded(input: {
   code: AddonCode; accountPlan: PlusV2PlanKey; workspacePlan: PlusV2PlanKey;
   includedUsed: number; requestedUnits: number; externalCapacityUsed?: number;
-}) {
+}): AddonAllowanceDecision {
   const included = includedAddonAllowance(input.code, input.accountPlan, input.workspacePlan);
   if (!Number.isSafeInteger(input.requestedUnits) || input.requestedUnits < 1 || input.requestedUnits > 2_048)
     return { needed: false, reason: "invalid_units" as const };

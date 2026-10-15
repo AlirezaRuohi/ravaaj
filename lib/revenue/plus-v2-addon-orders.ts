@@ -162,6 +162,8 @@ export async function addonReadOnlyQuote(input: { userId: string; billingWorkspa
       reason: allowance.reason };
   }
   const billableUnits = allowance.unitsToBuy;
+  if (!Number.isSafeInteger(billableUnits) || billableUnits < 1)
+    throw new PlusV2AddonError("INVALID_BILLABLE_UNITS", "تعداد واحد قابل پرداخت نامعتبر است.", 409);
   const priceKey: PriceKey = { code, termMonths, units: billableUnits };
   const price = await prisma.plusV2AddonPrice.findUnique({ where: { code_termMonths_units: priceKey } });
   if (!validAddonPrice(price))

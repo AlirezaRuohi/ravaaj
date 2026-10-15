@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 import { ADDON_RULES, addonCatalogIntegrity, addonRule, additionalAddonNeeded,
-  includedAddonAllowance, isAddonCode, addonSalesEnabled } from "./plus-v2-addon-policy";
+  includedAddonAllowance, isAddonCode, addonSalesEnabled, type AddonAllowanceDecision } from "./plus-v2-addon-policy";
 import { validAddonPrice, readAddonVerifiedQuote, addonsUserFacingAvailable } from "./plus-v2-addon-orders";
 
 const file = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
@@ -133,4 +133,22 @@ test("purchased units need an authenticated live verified payment and storage/se
   assert.ok(logic.includes('throw new PlusV2AddonError("INVALID_USAGE_REASON"'));
   assert.equal(includedAddonAllowance("launch-growth-review-session", "free", "growth"), 1);
   assert.equal(includedAddonAllowance("launch-growth-review-session", "free", "peak"), 1);
+});
+
+test("add-on allowance decisions are discriminated and billable units are always concrete", () => {
+  const additional: AddonAllowanceDecision = additionalAddonNeeded({
+    code: "content-boost", accountPlan: "free", workspacePlan: "growth",
+    includedUsed: 0, requestedUnits: 2,
+  });
+  assert.equal(additional.needed, true);
+  if (additional.needed) {
+    const billableUnits: number = additional.unitsToBuy;
+    assert.equal(billableUnits, 1);
+    assert.ok(Number.isSafeInteger(billableUnits) && billableUnits > 0);
+  }
+  const covered = additionalAddonNeeded({
+    code: "content-boost", accountPlan: "free", workspacePlan: "growth",
+    includedUsed: 0, requestedUnits: 1,
+  });
+  assert.deepEqual(covered, { needed: false, reason: "included_remaining" });
 });
