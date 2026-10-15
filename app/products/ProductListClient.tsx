@@ -65,7 +65,7 @@ type Product = {
   name: string;
   subtitle: string;
   description: string;
-  type: Exclude<ProductType, "همه">;
+  type: ReturnType<typeof productDiscoveryKindLabelFa>;
   status: ProductStatus;
   category: string;
   image: string;
