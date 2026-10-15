@@ -45,10 +45,10 @@ test("scope and capacity follow actual ownership and workspace plans", () => {
   assert.equal(includedAddonAllowance("extra-media-space", "discover", "growth"), 1024);
   assert.equal(includedAddonAllowance("launch-growth-review-session", "free", "growth"), 1);
   assert.equal(includedAddonAllowance("launch-growth-review-session", "free", "peak"), 1);
-  assert.equal(includedAddonAllowance("launch-growth-review-session", "free", "peak"), 45);
   for (const units of [0, -1, 2.5, 999999]) {
-    assert.equal(additionalAddonNeeded({ code: "extra-member", accountPlan: "free",
-      workspacePlan: "free", includedUsed: 1, requestedUnits: units }).reason, "invalid_units");
+    assert.deepEqual(additionalAddonNeeded({ code: "extra-member", accountPlan: "free",
+      workspacePlan: "free", includedUsed: 1, requestedUnits: units }),
+      { needed: false, reason: "invalid_units" });
   }
 });
 
