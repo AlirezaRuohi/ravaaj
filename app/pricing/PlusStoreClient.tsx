@@ -16,6 +16,8 @@ import type { PlusPublicAddonStates } from "@/lib/revenue/plus-public-addon-cont
 import styles from "./plus-store.module.css";
 
 type PeriodOption = { months: 1 | 3 | 6 | 12; label: string };
+export type PublicPlanPrice = { planKey: string; termMonths: number; amount: number };
+export type PublicAddonPrice = { code: string; amount: number };
 const PERIODS: readonly PeriodOption[] = [
   { months: 1, label: "۱ ماهه" },
   { months: 3, label: "۳ ماهه" },
@@ -100,7 +102,7 @@ const TIER_DISPLAY: ReadonlyArray<{
 
 function numericFa(n: number) { return n.toLocaleString("fa-IR"); }
 
-function AddonCard({ addon, onOpen, hidden, enabled }: { addon: PlusAddon; onOpen: (addon: PlusAddon) => void; hidden: boolean; enabled: boolean }) {
+function AddonCard({ addon, onOpen, hidden, enabled, price }: { addon: PlusAddon; onOpen: (addon: PlusAddon) => void; hidden: boolean; enabled: boolean; price: number | null }) {
   return (
     <article className={styles.addonCard} aria-label={addon.title} hidden={hidden}>
       <button
@@ -120,7 +122,7 @@ function AddonCard({ addon, onOpen, hidden, enabled }: { addon: PlusAddon; onOpe
           </span>
         </span>
         <span className={styles.addonBottom}>
-          <span className={styles.unit}>{addon.unit}</span>
+          <span className={styles.unit}>{addon.unit}{price !== null ? ` · پایه: ${numericFa(price)} تومان` : ""}</span>
           <span className={styles.detailsButton}>{enabled ? "خرید و توضیحات" : "فعلاً غیرفعال"} <ArrowLeft size={16} aria-hidden="true" /></span>
         </span>
       </button>
@@ -128,7 +130,11 @@ function AddonCard({ addon, onOpen, hidden, enabled }: { addon: PlusAddon; onOpe
   );
 }
 
-export default function PlusStoreClient({ states }: { states: PlusPublicAddonStates }) {
+export default function PlusStoreClient({ states, prices, addonPrices }: {
+  states: PlusPublicAddonStates;
+  prices: PublicPlanPrice[];
+  addonPrices: PublicAddonPrice[];
+}) {
   const [periodMonths, setPeriodMonths] = useState<PeriodOption["months"]>(3);
   const [category, setCategory] = useState<"all" | AddonCategory>("all");
   const [searchOpen, setSearchOpen] = useState(false);
@@ -253,9 +259,14 @@ export default function PlusStoreClient({ states }: { states: PlusPublicAddonSta
                   <p className={styles.planDescription}>{tier.short}</p>
                   <div className={styles.priceLine}>
                     <span>دوره انتخابی: {PERIODS.find((p) => p.months === periodMonths)?.label}</span>
-                    <strong>{periodMonths === 1
-                      ? `قیمت پایه ماهانه: ${numericFa(PLUS_V2_MONTHLY_PRICES_TOMAN[tier.key])} تومان`
-                      : "قیمت کل این دوره هنوز در کاتالوگ تأیید نشده است"}</strong>
+                    <strong>{(() => {
+                      const approved = prices.find(p => p.planKey === tier.key && p.termMonths === periodMonths);
+                      return approved
+                        ? `مبلغ کل: ${numericFa(approved.amount)} تومان`
+                        : periodMonths === 1
+                          ? `قیمت مرجع: ${numericFa(PLUS_V2_MONTHLY_PRICES_TOMAN[tier.key])} تومان (در انتظار ثبت)`
+                          : "قیمت کل این دوره هنوز در کاتالوگ تأیید نشده است";
+                    })()}</strong>
                   </div>
                   <a href="/me/revenue/plus-v2/payment"
                     className={`${styles.planDisabled} cursor-pointer transition hover:border-violet-400 hover:text-violet-800 focus-visible:outline-2 focus-visible:outline-violet-600`}>
@@ -331,7 +342,7 @@ export default function PlusStoreClient({ states }: { states: PlusPublicAddonSta
           </div>
           <div className={styles.addonGrid} hidden={filteredAddons.length === 0}>
             {publicAddons.map((addon) => (
-              <AddonCard key={addon.id} addon={addon} hidden={!matchingAddonIds.has(addon.id)} enabled={states[addon.id]?.enabled !== false} onOpen={setSelectedAddon} />
+              <AddonCard key={addon.id} addon={addon} price={addonPrices.find(p => p.code === addon.id)?.amount ?? null} hidden={!matchingAddonIds.has(addon.id)} enabled={states[addon.id]?.enabled !== false} onOpen={setSelectedAddon} />
             ))}
           </div>
           {filteredAddons.length === 0 && (
@@ -368,7 +379,9 @@ export default function PlusStoreClient({ states }: { states: PlusPublicAddonSta
                   <div>
                     <h3 id="plus-addon-dialog-title">{selectedAddon.title}</h3>
                     <p>{selectedAddon.description}</p>
-                    <span className={styles.dialogUnit}>{selectedAddon.unit}</span>
+                    <span className={styles.dialogUnit}>{selectedAddon.unit}{addonPrices.find(p => p.code === selectedAddon.id)
+                      ? ` · قیمت پایه: ${numericFa(addonPrices.find(p => p.code === selectedAddon.id)!.amount)} تومان`
+                      : ""}</span>
                   </div>
                 </div>
                 <div className={styles.dialogDescription}>
