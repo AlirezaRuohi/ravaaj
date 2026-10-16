@@ -51,7 +51,7 @@ async function getInitialNeeds(): Promise<ApiNeed[]> {
         loggedIn: false,
         reviewStatus: need.status,
         isOwner: false,
-        visibility: "public",
+        visibility: "public" as const,
         createdAt: need.createdAt.toISOString(),
         publisher: need.ownerWorkspaceId && publishers.get(need.ownerWorkspaceId)
           ? toPublicPublisherSummary(publishers.get(need.ownerWorkspaceId)!)
