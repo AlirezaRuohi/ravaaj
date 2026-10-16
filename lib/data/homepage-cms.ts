@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { isTrustedPersistedMediaUrl } from "@/lib/media/public-url";
 import { unstable_cache } from "next/cache";
@@ -166,6 +167,50 @@ function promotionValueLabel(data: Record<string, unknown>) {
     : `${value.toLocaleString("fa-IR")} تومان`;
 }
 
+async function countPublicNeeds(): Promise<number> {
+  const rows = await prisma.$queryRaw<Array<{ total: bigint }>>(Prisma.sql`
+    SELECT COUNT(*)::bigint AS "total"
+    FROM "needs" AS n
+    WHERE n."status" IN ('approved', 'published')
+      AND (n."metadata" ->> 'allowPublic') IS DISTINCT FROM 'false'
+  `);
+  return Number(rows[0]?.total ?? 0);
+}
+
+async function countPublicInteractions(): Promise<number> {
+  const rows = await prisma.$queryRaw<Array<{ total: bigint }>>(Prisma.sql`
+    SELECT COUNT(*)::bigint AS "total"
+    FROM "entity_interactions" AS interaction
+    WHERE (
+      interaction."entityType" = 'product'
+      AND EXISTS (
+        SELECT 1 FROM "products" AS product
+        WHERE product."status" IN ('approved', 'published')
+          AND (
+            (interaction."productId" IS NOT NULL AND product."id" = interaction."productId")
+            OR (interaction."productId" IS NULL AND product."slug" = interaction."slug")
+          )
+      )
+    ) OR (
+      interaction."entityType" = 'need'
+      AND EXISTS (
+        SELECT 1 FROM "needs" AS n
+        WHERE n."slug" = interaction."slug"
+          AND n."status" IN ('approved', 'published')
+          AND (n."metadata" ->> 'allowPublic') IS DISTINCT FROM 'false'
+      )
+    ) OR (
+      interaction."entityType" = 'campaign'
+      AND EXISTS (
+        SELECT 1 FROM "campaigns" AS campaign
+        WHERE campaign."slug" = interaction."slug"
+          AND campaign."status" IN ('approved', 'published')
+      )
+    )
+  `);
+  return Number(rows[0]?.total ?? 0);
+}
+
 async function loadHomeLandingConfig(): Promise<HomeLandingConfig> {
   try {
     const [bannerRows, todayRows, promotionRows, users, products, needs, campaigns, interactions] = await Promise.all([
@@ -186,7 +231,7 @@ async function loadHomeLandingConfig(): Promise<HomeLandingConfig> {
       }),
       prisma.user.count({ where: { status: "active" } }),
       prisma.product.count({ where: { status: { in: ["approved", "published"] } } }),
-      prisma.need.count({ where: { status: { in: ["approved", "published"] } } }),
+      countPublicNeeds(),
       prisma.campaign.count({
         where: {
           status: { in: ["approved", "published"] },
@@ -194,7 +239,7 @@ async function loadHomeLandingConfig(): Promise<HomeLandingConfig> {
           OR: [{ endAt: null }, { endAt: { gt: new Date() } }],
         },
       }),
-      prisma.entityInteraction.count(),
+      countPublicInteractions(),
     ]);
 
     const activeBannerRows = bannerRows.filter((row) => isCmsRowCurrentlyVisible(row));
@@ -275,7 +320,7 @@ async function loadHomeLandingConfig(): Promise<HomeLandingConfig> {
 
 export const getHomeLandingConfig = unstable_cache(
   loadHomeLandingConfig,
-  ["home-landing-config-v2"],
+  ["home-landing-config-v3"],
   { revalidate: 120, tags: ["homepage-cms"] },
 );
 
