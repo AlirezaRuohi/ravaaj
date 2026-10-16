@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
+import { dbCountProducts } from "@/lib/data/products";
 import { isTrustedPersistedMediaUrl } from "@/lib/media/public-url";
 import { unstable_cache } from "next/cache";
 
@@ -230,7 +231,7 @@ async function loadHomeLandingConfig(): Promise<HomeLandingConfig> {
         take: 12,
       }),
       prisma.user.count({ where: { status: "active" } }),
-      prisma.product.count({ where: { status: { in: ["approved", "published"] } } }),
+      dbCountProducts(),
       countPublicNeeds(),
       prisma.campaign.count({
         where: {
@@ -320,7 +321,7 @@ async function loadHomeLandingConfig(): Promise<HomeLandingConfig> {
 
 export const getHomeLandingConfig = unstable_cache(
   loadHomeLandingConfig,
-  ["home-landing-config-v3"],
+  ["home-landing-config-v4"],
   { revalidate: 120, tags: ["homepage-cms"] },
 );
 
