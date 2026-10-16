@@ -4,6 +4,7 @@ import { PRODUCTS_FAQS, productsCollectionStructuredData, withProductsItemList }
 import { serializeJsonLd } from "@/lib/seo/json-ld";
 import { dbCountProducts, dbListProducts } from "@/lib/data/products";
 import { resolveProductCategoryQuery } from "@/lib/product-categories";
+import { readPreviewPublicMirror } from "@/lib/data/preview-public-mirror";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -30,15 +31,20 @@ async function getInitialProducts(category?: string): Promise<{
       dbListProducts(options),
       dbCountProducts(options),
     ]);
+    const snapshot = await readPreviewPublicMirror<{ products: ApiProduct[] }>("products");
+    const mirror = (snapshot?.products ?? []).filter((p) =>
+      (!category || p.category === category) && !products.some((existing) => existing.slug === p.slug));
+    const merged = [...products, ...mirror].slice(0, PRODUCTS_PER_PAGE);
+    const combinedTotal = total + mirror.length;
     return {
-      products,
-      topProducts: products.slice(0, 3),
+      products: merged,
+      topProducts: merged.slice(0, 3),
       // تا زمان اتصال به پنل ادمین، چند محصول عمومی بعد از سه رتبه برتر به‌صورت خودکار انتخاب می‌شوند.
       sponsoredProducts: FEATURED_PLACEMENT_ENABLED
-        ? products.slice(3, 3 + FEATURED_PLACEMENT_AUTO_LIMIT)
+        ? merged.slice(3, 3 + FEATURED_PLACEMENT_AUTO_LIMIT)
         : [],
-      total,
-      totalPages: Math.max(1, Math.ceil(total / PRODUCTS_PER_PAGE)),
+      total: combinedTotal,
+      totalPages: Math.max(1, Math.ceil(combinedTotal / PRODUCTS_PER_PAGE)),
     };
   } catch (error) {
     console.error("[products:page] initial server render failed", error);

@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { dbListHamrahiPage } from "@/lib/data/campaigns";
 import { getEntityStatesForSlugs } from "@/lib/data/interactions";
 import { getSessionUserId } from "@/lib/auth/session";
+import { readPreviewPublicMirror } from "@/lib/data/preview-public-mirror";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -57,6 +58,15 @@ export async function GET(request: Request) {
       sort: (params.get("sort") || "suggested") as never,
     });
 
+    const snapshot = await readPreviewPublicMirror<{ items: typeof result.items; total: number }>("hamrahi");
+    if (snapshot?.items?.length) {
+      const extra = snapshot.items.filter((entry) => !result.items.some((local) => local.slug === entry.slug));
+      if (extra.length) {
+        result.items.push(...extra);
+        result.total += extra.length;
+        result.pages = Math.max(1, Math.ceil(result.total / (Number(params.get("limit")) || 12)));
+      }
+    }
     let userId: string | null = null;
     try {
       userId = await getSessionUserId();

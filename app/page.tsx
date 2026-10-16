@@ -19,6 +19,7 @@ import { dbListNeeds } from "@/lib/data/needs";
 import { dbListHamrahiPage } from "@/lib/data/campaigns";
 import { resolvePublisherIdentities, toPublicPublisherSummary } from "@/lib/public-profiles/publisher-identity";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
+import { readPreviewPublicMirror } from "@/lib/data/preview-public-mirror";
 
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").replace(/\/$/, "");
 const PAGE_TITLE = "رواج | کشف محصول، ثبت نیاز و همراهی با سازنده‌ها";
@@ -127,7 +128,7 @@ async function getInitialHomeNeeds(): Promise<ApiNeedItem[]> {
     const publishers = await resolvePublisherIdentities(
       selected.map((need) => need.ownerWorkspaceId).filter((id): id is string => Boolean(id)),
     ).catch(() => new Map());
-    return selected.map((need) => {
+    const local = selected.map((need) => {
         const metadata = need.metadata && typeof need.metadata === "object" && !Array.isArray(need.metadata)
           ? need.metadata as Record<string, unknown>
           : {};
@@ -150,6 +151,9 @@ async function getInitialHomeNeeds(): Promise<ApiNeedItem[]> {
             : null,
         };
       });
+    const snapshot = await readPreviewPublicMirror<{ needs: ApiNeedItem[] }>("needs");
+    return [...local, ...(snapshot?.needs ?? []).filter((item) =>
+      item.visibility === "public" && !local.some((n) => n.slug === item.slug))].slice(0, 6);
   } catch (error) {
     console.error("[home:needs] initial server render failed", error);
     return [];
@@ -164,7 +168,7 @@ async function getInitialHomeHamrahi(): Promise<HomeHamrahiItem[]> {
       sort: "suggested",
     });
 
-    return result.items.map((item) => ({
+    const local = result.items.map((item) => ({
       slug: item.slug,
       title: item.title,
       subtitle: item.subtitle,
@@ -179,6 +183,9 @@ async function getInitialHomeHamrahi(): Promise<HomeHamrahiItem[]> {
         badge === "دعوت فعال" ? "همراهی فعال" : badge,
       ),
     }));
+    const snapshot = await readPreviewPublicMirror<{ items: HomeHamrahiItem[] }>("hamrahi");
+    return [...local, ...(snapshot?.items ?? []).filter((item) =>
+      !local.some((existing) => existing.slug === item.slug))].slice(0, 3);
   } catch (error) {
     console.error("[home:hamrahi] initial server render failed", error);
     return [];

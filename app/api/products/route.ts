@@ -10,6 +10,7 @@ import { productSubmissionSchema } from "@/lib/products/submission-schema";
 import { resolvePublisherIdentity } from "@/lib/public-profiles/publisher-identity";
 import { validateProductSubmission } from "@/lib/products/submission-validation";
 import { resolveProductCategoryQuery } from "@/lib/product-categories";
+import { readPreviewPublicMirror } from "@/lib/data/preview-public-mirror";
 
 export const dynamic = "force-dynamic";
 
@@ -44,10 +45,22 @@ export async function GET(request: Request) {
     const sort = sortValue === "oldest" || sortValue === "popular" || sortValue === "support" ? sortValue : "newest";
     const options = { page, pageSize, query, category, kindGroup, statusGroups, sort } as const;
     const [products, total] = await Promise.all([dbListProducts(options), dbCountProducts(options)]);
+    const snapshot = await readPreviewPublicMirror<{ products: typeof products }>("products");
+    const mirrored = (snapshot?.products ?? []).filter((item) => {
+      if (products.some((local) => local.slug === item.slug)) return false;
+      if (query && ![item.name, item.tagline, item.description, item.category].some((s) => (s ?? "").toLocaleLowerCase("fa-IR").includes(query.toLocaleLowerCase("fa-IR")))) return false;
+      if (category && item.category !== category) return false;
+      if (kindGroup === "physical" || kindGroup === "hardware") return false;
+      if (kindGroup && kindGroup !== "digital" && kindGroup !== item.kind) return false;
+      if (statusGroups.length && !statusGroups.includes(item.status as typeof statusGroups[number])) return false;
+      return true;
+    });
+    const displayed = page === 1 ? [...products, ...mirrored].slice(0, pageSize) : products;
+    const displayedTotal = total + mirrored.length;
     return NextResponse.json(
       {
-        products,
-        pagination: { page, pageSize, total, totalPages: Math.max(1, Math.ceil(total / pageSize)), hasMore: page * pageSize < total },
+        products: displayed,
+        pagination: { page, pageSize, total: displayedTotal, totalPages: Math.max(1, Math.ceil(displayedTotal / pageSize)), hasMore: page * pageSize < displayedTotal },
       },
       {
         headers: {

@@ -1,6 +1,7 @@
 import NeedsListClient, { type ApiNeed } from "./NeedsListClient";
 import { dbListNeeds, deriveNeedSolutionStatuses } from "@/lib/data/needs";
 import { resolvePublisherIdentities, toPublicPublisherSummary } from "@/lib/public-profiles/publisher-identity";
+import { readPreviewPublicMirror } from "@/lib/data/preview-public-mirror";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -25,7 +26,7 @@ async function getInitialNeeds(): Promise<ApiNeed[]> {
       ).catch(() => new Map()),
     ]);
 
-    return rows.map((need) => {
+    const local = rows.map((need) => {
       const metadata = asRecord(need.metadata);
       const solutionStatus = solutionStatuses.get(need.slug) ?? "بدون راه‌حل";
       const cover = text(metadata.coverImage) || text(metadata.cover) || text(metadata.image) || null;
@@ -57,6 +58,9 @@ async function getInitialNeeds(): Promise<ApiNeed[]> {
           : null,
       };
     });
+    const snapshot = await readPreviewPublicMirror<{ needs: ApiNeed[] }>("needs");
+    return [...local, ...(snapshot?.needs ?? []).filter((item) => item.visibility === "public"
+      && !local.some((entry) => entry.slug === item.slug))];
   } catch (error) {
     console.error("[needs:page] initial server render failed", error);
     return [];

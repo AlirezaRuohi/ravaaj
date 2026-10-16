@@ -1,6 +1,7 @@
 import HamrahiListClient, { type Invitation } from "./HamrahiListClient";
 import { dbListHamrahiPage } from "@/lib/data/campaigns";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
+import { readPreviewPublicMirror } from "@/lib/data/preview-public-mirror";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -31,10 +32,14 @@ async function getInitialHamrahi(): Promise<{
         .filter((badge) => allowedBadges.has(badge)) as Invitation["badges"],
     }));
 
+    const snapshot = await readPreviewPublicMirror<{ items: Invitation[] }>("hamrahi");
+    const mirror = (snapshot?.items ?? []).filter((item) =>
+      !items.some((local) => local.slug === item.slug));
+    const combined = [...items, ...mirror];
     return {
-      items,
-      total: result.total,
-      pages: result.pages,
+      items: combined,
+      total: result.total + mirror.length,
+      pages: Math.max(1, Math.ceil((result.total + mirror.length) / 8)),
     };
   } catch (error) {
     console.error("[hamrahi:page] initial server render failed", error);

@@ -12,6 +12,7 @@ import { resolveContentWorkspaceForUser } from "@/lib/workspaces/service";
 import { resolvePublisherIdentities, toPublicPublisherSummary } from "@/lib/public-profiles/publisher-identity";
 import { prisma } from "@/lib/db/prisma";
 import { logServerError } from "@/lib/observability/safe-log";
+import { readPreviewPublicMirror } from "@/lib/data/preview-public-mirror";
 
 export const dynamic = "force-dynamic";
 
@@ -160,8 +161,12 @@ export async function GET(request: Request) {
             : null,
         };
       });
+      const snapshot = await readPreviewPublicMirror<{ needs: typeof needs }>("needs");
+      const publicMirror = (snapshot?.needs ?? []).filter((n) => n.visibility === "public"
+        && !needs.some((local) => local.slug === n.slug))
+        .map((n) => ({ ...n, isOwner: false, supported: false, loggedIn: Boolean(user) }));
       return NextResponse.json(
-        { needs, degraded: degradedReasons.length > 0, degradedReasons },
+        { needs: [...needs, ...publicMirror], degraded: degradedReasons.length > 0, degradedReasons },
         { headers: { "Cache-Control": "private, no-store, max-age=0, must-revalidate" } },
       );
     } catch (error) {
