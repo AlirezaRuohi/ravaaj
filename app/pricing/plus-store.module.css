@@ -670,67 +670,91 @@
 }
 
 
-/* Compact, content-sized service filters, centered independently of search. */
+/* Keep search attached to the category chips; expand the field toward the left. */
 .shopToolbar {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(0, 1fr);
+  display: flex;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: center;
-  column-gap: 12px;
+  gap: 8px;
   width: 100%;
   max-width: 100%;
 }
 .categoryBar {
-  grid-column: 2;
-  grid-row: 1;
-  justify-self: center;
   flex: 0 1 auto;
   width: max-content;
-  max-width: 100%;
-  margin-inline: auto;
+  max-width: calc(100% - 59px);
+  min-width: 0;
+  margin: 0;
   gap: 3px;
   padding: 4px;
   border-radius: 15px;
-  scrollbar-width: thin;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
+.categoryBar::-webkit-scrollbar { display: none; }
 .category,.categoryActive {
   flex: 0 0 auto;
   padding-inline: 12px;
   min-height: 43px;
 }
 .searchGroup {
-  grid-column: 3;
-  grid-row: 1;
-  justify-self: end;
+  display: flex;
   flex: 0 0 auto;
+  flex-direction: row;
+  direction: rtl;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 0;
   width: auto;
+  min-width: 0;
+}
+.searchToggle { flex: 0 0 auto; }
+.searchBox {
+  flex: 0 0 auto;
+  width: 0;
+  min-width: 0;
+  max-width: none;
+  margin-inline-start: 0;
+  padding-inline: 0;
+  border-width: 0;
+  border-color: transparent;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  overflow: hidden;
+  transform: translateX(10px);
+  animation: none;
+  transition: width .3s cubic-bezier(.2,.8,.2,1), margin-inline-start .3s ease,
+    padding .3s ease, border-width .3s ease, opacity .2s ease,
+    transform .3s cubic-bezier(.2,.8,.2,1), visibility 0s linear .3s;
+}
+.searchBoxOpen {
+  width: min(245px, 25vw);
+  margin-inline-start: 8px;
+  padding: 0 7px 0 10px;
+  border-width: 1px;
+  border-color: #cabbeb;
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateX(0);
+  transition: width .3s cubic-bezier(.2,.8,.2,1), margin-inline-start .3s ease,
+    padding .3s ease, border-width .3s ease, opacity .2s ease,
+    transform .3s cubic-bezier(.2,.8,.2,1), visibility 0s;
 }
 @media (max-width: 1120px) {
-  .shopToolbar {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 10px;
-  }
-  .categoryBar {
-    width: max-content;
-    max-width: 100%;
-    margin-inline: auto;
-  }
-  .searchGroup {
-    width: min(100%, 380px);
-    flex-direction: row-reverse;
-    justify-content: center;
-  }
-  .searchBox {
-    flex: 1 1 auto;
-    max-width: none;
-    min-width: 0;
-  }
+  .searchBoxOpen { width: min(210px, 33vw); }
 }
 @media (max-width: 550px) {
+  .shopToolbar { gap: 5px; }
+  .categoryBar { max-width: calc(100% - 50px); }
   .category,.categoryActive { min-height: 44px; padding-inline: 11px; }
+  .searchToggle { width: 45px; height: 45px; }
+  .searchBoxOpen { width: min(175px, 40vw); margin-inline-start: 6px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .searchBox,.searchBoxOpen { transition: none !important; }
 }
 
 /* Cards stay mounted across filters: no repeated image element creation or network decoding. */

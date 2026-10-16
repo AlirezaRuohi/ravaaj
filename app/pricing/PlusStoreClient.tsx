@@ -144,11 +144,13 @@ export default function PlusStoreClient({ states, prices, addonPrices }: {
   const searchToggleRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const closingRef = useRef(false);
+  const closeAnimationRef = useRef<Animation | null>(null);
 
   const closeDetails = () => {
     const dialog = dialogRef.current;
     if (!dialog || closingRef.current) return;
     if (!dialog.open || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      if (dialog.open) dialog.close();
       setSelectedAddon(null);
       return;
     }
@@ -158,10 +160,16 @@ export default function PlusStoreClient({ states, prices, addonPrices }: {
        { opacity: 0, transform: "translateY(10px) scale(.985)" }],
       { duration: 160, easing: "ease-in", fill: "forwards" }
     );
-    void animation.finished.catch(() => undefined).then(() => {
+    closeAnimationRef.current = animation;
+    const finishClose = () => {
+      if (closeAnimationRef.current !== animation) return;
+      if (dialog.open) dialog.close();
+      animation.cancel();
+      closeAnimationRef.current = null;
       closingRef.current = false;
       setSelectedAddon(null);
-    });
+    };
+    void animation.finished.then(finishClose, finishClose);
   };
 
   useEffect(() => {
@@ -305,7 +313,17 @@ export default function PlusStoreClient({ states, prices, addonPrices }: {
               ))}
             </div>
             <div className={styles.searchGroup}>
-              <div id="rawag-plus-addon-search-panel" className={styles.searchBox} hidden={!searchOpen}>
+              <button
+                ref={searchToggleRef}
+                type="button"
+                className={styles.searchToggle}
+                onClick={() => { setSearchOpen((value) => !value); if (searchOpen) setQuery(""); }}
+                aria-expanded={searchOpen}
+                aria-controls="rawag-plus-addon-search-panel"
+                aria-label={searchOpen ? "بستن جست‌وجوی خدمات" : "بازکردن جست‌وجوی خدمات"}
+                title={searchOpen ? "بستن جست‌وجو" : "جست‌وجو"}
+              >{searchOpen ? <X size={21} aria-hidden="true" /> : <Search size={21} aria-hidden="true" />}</button>
+              <div id="rawag-plus-addon-search-panel" className={`${styles.searchBox} ${searchOpen ? styles.searchBoxOpen : ""}`} aria-hidden={!searchOpen}>
                   <label htmlFor="rawag-plus-addon-search" className={styles.visuallyHidden}>جست‌وجو میان خدمات جانبی</label>
                   <input
                     id="rawag-plus-addon-search"
@@ -313,6 +331,7 @@ export default function PlusStoreClient({ states, prices, addonPrices }: {
                     value={query}
                     onChange={(event) => setQuery(event.target.value)}
                     type="search"
+                    tabIndex={searchOpen ? 0 : -1}
                     onKeyDown={(event) => {
                       if (event.key === "Escape") {
                         setSearchOpen(false);
@@ -324,16 +343,6 @@ export default function PlusStoreClient({ states, prices, addonPrices }: {
                   />
                   {query && <button type="button" onClick={() => setQuery("")} aria-label="پاک‌کردن جست‌وجو"><X size={17} /></button>}
               </div>
-              <button
-                ref={searchToggleRef}
-                type="button"
-                className={styles.searchToggle}
-                onClick={() => { setSearchOpen((value) => !value); if (searchOpen) setQuery(""); }}
-                aria-expanded={searchOpen}
-                aria-controls="rawag-plus-addon-search-panel"
-                aria-label={searchOpen ? "بستن جست‌وجوی خدمات" : "بازکردن جست‌وجوی خدمات"}
-                title={searchOpen ? "بستن جست‌وجو" : "جست‌وجو"}
-              >{searchOpen ? <X size={21} aria-hidden="true" /> : <Search size={21} aria-hidden="true" />}</button>
             </div>
           </div>
           <div className={styles.count} aria-live="polite">
@@ -356,7 +365,7 @@ export default function PlusStoreClient({ states, prices, addonPrices }: {
           <dialog
             ref={dialogRef}
             className={styles.detailsDialog}
-            onClose={() => { closingRef.current = false; setSelectedAddon(null); }}
+            onClose={() => { closeAnimationRef.current?.cancel(); closeAnimationRef.current = null; closingRef.current = false; setSelectedAddon(null); }}
             onCancel={(event) => { event.preventDefault(); closeDetails(); }}
             onClick={(event) => {
               if (event.target === event.currentTarget) closeDetails();
