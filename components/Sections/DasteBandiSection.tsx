@@ -15,7 +15,7 @@ import {
   Grid2X2,
   LineChart,
   Rocket,
-  ShoppingBag,
+  GraduationCap,
   Smartphone,
   Star,
 } from "lucide-react";
@@ -80,13 +80,13 @@ const categories: CategoryItem[] = [
     imageAlt: "تصویر سه‌بعدی دسته‌بندی اپلیکیشن‌ها",
   },
   {
-    title: "محصول فیزیکی",
-    description: "گجت‌ها، ابزارها و محصولات واقعی",
-    meta: "محصولات ملموس",
-    href: "/search?category=physical",
-    icon: ShoppingBag,
-    imageSrc: "/images/categories/physical.png",
-    imageAlt: "تصویر سه‌بعدی دسته‌بندی محصول فیزیکی",
+    title: "آموزش و یادگیری",
+    description: "ابزارهای آنلاین آموزش و مهارت‌آموزی",
+    meta: "محصولات دیجیتال آموزشی",
+    href: "/products?category=education-learning",
+    icon: GraduationCap,
+    imageSrc: "/images/categories/apps.png",
+    imageAlt: "تصویر دسته‌بندی آموزش و یادگیری دیجیتال",
   },
 ];
 
@@ -125,14 +125,22 @@ function cn(...classes: Array<string | false | null | undefined>) {
 function isRemovedContentCategory(item: NonNullable<HomeSectionConfig["items"]>[number]) {
   const title = item.title.replace(/\s+/g, " ").trim();
   const href = item.href?.trim() || "";
-  return /مقاله|محتوا/.test(title) || href === "/guide" || item.imageSrc?.includes("/articles.") === true;
+  return /مقاله|محتوا|فیزیکی|سخت‌افزار|گجت/.test(title)
+    || /category=(?:physical|hardware)(?:&|$)/i.test(href)
+    || item.imageSrc?.includes("/physical.") === true
+    || href === "/guide" || item.imageSrc?.includes("/articles.") === true;
 }
 
 export default function DasteBandiSection({ config }: { config?: HomeSectionConfig }) {
   const configuredCategories = config?.items?.filter((item) => !isRemovedContentCategory(item)) ?? [];
-  const displayedCategories: CategoryItem[] = configuredCategories.length
-    ? configuredCategories.slice(0, categories.length).map((item, index) => ({ ...categories[index], title: item.title, description: item.description || categories[index].description, meta: categories[index].meta, href: item.href || categories[index].href, imageSrc: item.imageSrc || categories[index].imageSrc, imageAlt: item.imageAlt || item.title }))
-    : categories;
+  const displayedCategories: CategoryItem[] = categories.map((fallback, index) => {
+    const item = configuredCategories[index];
+    return item
+      ? { ...fallback, title: item.title, description: item.description || fallback.description,
+          meta: fallback.meta, href: item.href || fallback.href,
+          imageSrc: item.imageSrc || fallback.imageSrc, imageAlt: item.imageAlt || item.title }
+      : fallback;
+  });
   return (
     <section
       id="popular-categories"

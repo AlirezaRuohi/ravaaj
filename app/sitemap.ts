@@ -3,6 +3,7 @@ import { PublicProfileVisibility, ReviewStatus } from "@prisma/client";
 import { PUBLIC_CAMPAIGN_LIFECYCLES } from "@/lib/campaign-access-policy";
 import { listPublishedBlogArticles } from "@/lib/blog/article-store";
 import { prisma } from "@/lib/db/prisma";
+import { INDEXABLE_DIGITAL_PRODUCT_FILTER } from "@/lib/seo/digital-products";
 
 const SITE_URL = (
   process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir"
@@ -62,7 +63,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   try {
     const [productsResult, needsResult, campaignsResult, peopleResult, makersResult] = await Promise.allSettled([
       prisma.product.findMany({
-        where: { status: { in: [...PUBLIC_REVIEW_STATUSES] } },
+        where: { status: { in: [...PUBLIC_REVIEW_STATUSES] }, AND: [INDEXABLE_DIGITAL_PRODUCT_FILTER] },
         select: { slug: true, publishedAt: true, createdAt: true, updatedAt: true },
         orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
         take: MAX_DYNAMIC_URLS_PER_KIND,

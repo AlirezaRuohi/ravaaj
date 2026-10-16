@@ -30,14 +30,18 @@ export function ResilientImage({ src, fallback = null, reportFailure = true, opt
 
   if (!src || current.failed || !isDeploySafeMediaUrl(src)) return <>{fallback}</>;
   const renderedSrc = current.attempt === 0 ? src : cacheBustedMediaUrl(src);
-  const optimizedSrcSet = optimizeManagedMedia && /^https:\/\/[^/]+\.public\.blob\.vercel-storage\.com\//i.test(src)
+  const canOptimize = optimizeManagedMedia && (
+    /^https:\/\/[^/]+\.public\.blob\.vercel-storage\.com\//i.test(src)
+    || /^\/images\/[a-z0-9/_-]+\.(?:png|jpe?g|webp|avif)$/i.test(src)
+  );
+  const optimizedSrcSet = canOptimize
     ? getImageProps({
         src,
         alt,
         fill: true,
         sizes: props.sizes ?? "100vw",
         quality: 75,
-        loading: "lazy",
+        loading: props.loading ?? "lazy",
       }).props.srcSet
     : undefined;
   // `next/image` remote patterns cannot safely enumerate user-managed domains;
