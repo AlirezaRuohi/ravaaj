@@ -20,9 +20,9 @@ import { resolvePublisherIdentities, toPublicPublisherSummary } from "@/lib/publ
 import { serializeJsonLd } from "@/lib/seo/json-ld";
 
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").replace(/\/$/, "");
-const PAGE_TITLE = "رواج | کشف محصول، ثبت نیاز و همراهی با سازنده‌ها";
+const PAGE_TITLE = "رواج | کشف محصولات دیجیتال، ثبت نیاز و همراهی با سازنده‌ها";
 const PAGE_DESCRIPTION =
-  "رواج پلتفرمی برای کشف و معرفی محصولات، ثبت نیازهای واقعی و همراهی با سازنده‌هاست؛ جایی که نیاز، سازنده و محصول به هم نزدیک می‌شوند.";
+  "رواج پلتفرمی برای کشف و معرفی محصولات دیجیتال ایرانی، ثبت نیازهای واقعی و همراهی با سازنده‌هاست؛ از اپلیکیشن و SaaS تا ابزارهای آنلاین، بازخورد و لانچ محصول.";
 const SOCIAL_IMAGE = "/images/rawag-og.webp";
 
 export const metadata: Metadata = {
@@ -42,7 +42,7 @@ export const metadata: Metadata = {
         url: SOCIAL_IMAGE,
         width: 1200,
         height: 630,
-        alt: "رواج؛ سکوی معرفی و کشف محصولات تازه",
+        alt: "رواج؛ سکوی معرفی و کشف محصولات دیجیتال ایرانی",
       },
     ],
   },
@@ -79,7 +79,7 @@ const structuredData = {
     "@type": "ItemList",
     name: "مسیرهای اصلی رواج",
     itemListElement: [
-      { "@type": "ListItem", position: 1, name: "کشف محصولات", url: `${SITE_URL}/products` },
+      { "@type": "ListItem", position: 1, name: "کشف محصولات دیجیتال", url: `${SITE_URL}/products` },
       { "@type": "ListItem", position: 2, name: "نیازهای واقعی", url: `${SITE_URL}/needs` },
       { "@type": "ListItem", position: 3, name: "همراهی با سازنده‌ها", url: `${SITE_URL}/hamrahi` },
     ],
