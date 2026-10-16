@@ -30,6 +30,7 @@ function loadRoute(file: string, prisma: unknown, access: () => Promise<unknown>
     "@/lib/product-categories": { resolveProductCategoryQuery },
     "@/lib/auth/session": { getSessionUserId: async () => "user-1" },
     "@/lib/db/prisma": { prisma },
+    "@/lib/data/preview-public-mirror": { readPreviewPublicMirror: async () => null },
     "@/lib/public-profiles/publisher-identity": {
       resolvePublisherIdentity: async () => ({
         workspaceId: "workspace-1",
