@@ -6,7 +6,7 @@ import {
   ArrowLeft, Check, CircleHelp, Clock3, Crown, Info,
   LayoutGrid, LockKeyhole, Search, ShieldCheck, Compass, BadgeCheck, X
 } from "lucide-react";
-import { PLUS_V2_PLANS, type PaidPlusV2PlanKey } from "@/lib/revenue/plus-v2-contract";
+import { PLUS_V2_PLANS, PLUS_V2_MONTHLY_PRICES_TOMAN, type PaidPlusV2PlanKey } from "@/lib/revenue/plus-v2-contract";
 import {
   PLUS_ADDONS, PLUS_ADDON_CATEGORIES,
   PLUS_STORE_IMAGE_BASE, type AddonCategory, type PlusAddon
@@ -45,7 +45,7 @@ const TIER_DISPLAY: ReadonlyArray<{
       "پیشنهادهای ویژه و اختصاصی همکاران",
       "۱ درخواست راهنمای انتخاب در ماه",
       "اعلان شخصی متناسب با علاقه و بودجه",
-      "حذف تبلیغات و پشتیبانی اولویت‌دار",
+      "پشتیبانی اولویت‌دار",
       "۱ فضای کاری با ۱ عضو",
       "۳۰ مگابایت رسانه برای هر محتوا",
       "۵۰۰ مگابایت فضای رسانه مشترک",
@@ -66,12 +66,12 @@ const TIER_DISPLAY: ReadonlyArray<{
       "۴ واکنش انتخابی و فرم بازخورد",
       "مدیریت پیشرفته گفت‌وگوها",
       "آمار پیشرفته، خروجی گزارش و طرح ویژه",
-      "۱ بوست هفت‌روزه در ماه",
-      "۱ معرفی لینکدین در ماه",
-      "۱ مقاله پس از ۳ ماه عضویت پیوسته",
+      "۱ بوست هفت‌روزه برای هر خرید اشتراک",
+      "۱ معرفی لینکدین برای هر خرید اشتراک",
+      "۱ مقاله برای هر خرید اشتراک",
       "۲ کمپین در ماه تا مجموع ۵۰۰ ارسال",
-      "۲۰ دقیقه جلسه مشاوره در ماه",
-      "حذف تبلیغات و پشتیبانی اولویت‌دار",
+      "۱ جلسه مشاوره ۲۰ دقیقه‌ای برای هر خرید اشتراک",
+      "پشتیبانی اولویت‌دار",
     ],
   },
   {
@@ -87,11 +87,11 @@ const TIER_DISPLAY: ReadonlyArray<{
       "۱ فضای کاری با ۵ عضو، شامل مالک",
       "۹۰ مگابایت رسانه برای هر محتوا",
       "۲ گیگابایت فضای رسانه مشترک",
-      "۳ بوست هفت‌روزه در ماه",
-      "۲ معرفی لینکدین در ماه",
-      "۱ مقاله در هر ماه",
+      "۳ بوست هفت‌روزه برای هر خرید اشتراک",
+      "۲ معرفی لینکدین برای هر خرید اشتراک",
+      "۱ مقاله برای هر خرید اشتراک",
       "۶ کمپین در ماه تا مجموع ۲۰۰۰ ارسال",
-      "۴۵ دقیقه جلسه مشاوره در ماه",
+      "۱ جلسه مشاوره ۴۵ دقیقه‌ای برای هر خرید اشتراک",
       "گزارش عملکرد هفتگی",
       "حذف تبلیغات و پشتیبانی اولویت‌دار",
     ],
@@ -253,12 +253,15 @@ export default function PlusStoreClient({ states }: { states: PlusPublicAddonSta
                   <p className={styles.planDescription}>{tier.short}</p>
                   <div className={styles.priceLine}>
                     <span>دوره انتخابی: {PERIODS.find((p) => p.months === periodMonths)?.label}</span>
-                    <strong>قیمت هنوز اعلام نشده</strong>
+                    <strong>{periodMonths === 1
+                      ? `قیمت پایه ماهانه: ${numericFa(PLUS_V2_MONTHLY_PRICES_TOMAN[tier.key])} تومان`
+                      : "قیمت کل این دوره هنوز در کاتالوگ تأیید نشده است"}</strong>
                   </div>
-                  <button type="button" className={styles.planDisabled} disabled aria-disabled="true">
-                    خرید فعلاً غیرفعال است
-                    <LockKeyhole size={16} aria-hidden="true" />
-                  </button>
+                  <a href="/me/revenue/plus-v2/payment"
+                    className={`${styles.planDisabled} cursor-pointer transition hover:border-violet-400 hover:text-violet-800 focus-visible:outline-2 focus-visible:outline-violet-600`}>
+                    بررسی روش‌های پرداخت و وضعیت فعال‌سازی
+                    <ArrowLeft size={16} aria-hidden="true" />
+                  </a>
                   <div className={styles.featuresTitle}>با این پلن چه امکاناتی داری؟</div>
                   <ul className={styles.features}>
                     {tier.bullets.map((feature) => (
