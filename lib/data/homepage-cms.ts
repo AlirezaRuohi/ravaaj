@@ -174,7 +174,7 @@ async function countPublicNeeds(): Promise<number> {
     WHERE n."status" IN ('approved', 'published')
       AND (n."metadata" ->> 'allowPublic') IS DISTINCT FROM 'false'
   `);
-  return Number(rows[0]?.total ?? 0n);
+  return Number(rows[0]?.total ?? 0);
 }
 
 async function countPublicInteractions(): Promise<number> {
@@ -208,7 +208,7 @@ async function countPublicInteractions(): Promise<number> {
       )
     )
   `);
-  return Number(rows[0]?.total ?? 0n);
+  return Number(rows[0]?.total ?? 0);
 }
 
 async function loadHomeLandingConfig(): Promise<HomeLandingConfig> {
