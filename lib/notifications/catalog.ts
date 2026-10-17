@@ -54,6 +54,7 @@ export const NOTIFICATION_EVENT_CATALOG = {
   "support.reply": { label: "پاسخ پشتیبانی", category: "support", defaultChannels: channels({ in_app: true, email: true, push: true }), ttlSeconds: 7 * 86400, pushSensitivity: "private" },
   "reward.ready": { label: "پاداش آماده", category: "payments_rewards", defaultChannels: channels({ in_app: true, email: true, push: true }), ttlSeconds: 14 * 86400, pushSensitivity: "private" },
   "reward.shipped": { label: "پاداش ارسال شد", category: "payments_rewards", defaultChannels: channels({ in_app: true, email: true, push: true }), ttlSeconds: 14 * 86400, pushSensitivity: "private" },
+  "account.login.new": { label: "ورود جدید به حساب", category: "account_security", defaultChannels: channels({ in_app: true, email: true, push: true }), ttlSeconds: 2 * 86400, pushSensitivity: "private" },
   "account.security.changed": { label: "تغییر امنیت حساب", category: "account_security", defaultChannels: channels({ in_app: true, email: true, push: true }), ttlSeconds: 2 * 86400, pushSensitivity: "private" },
   "identity.access.changed": { label: "تغییر دسترسی هویت", category: "subscription_access", defaultChannels: channels({ in_app: true, email: true, push: true }), ttlSeconds: 7 * 86400, pushSensitivity: "private" },
   "subscription.plus.started": { label: "شروع پلاس", category: "subscription_access", defaultChannels: channels({ in_app: true, email: true, push: true }), ttlSeconds: 7 * 86400, pushSensitivity: "private" },
@@ -95,7 +96,7 @@ const LEGACY_TYPE_MAP: Record<string, string> = {
   support_reply: "support.reply",
   reward: "reward.ready",
   security: "account.security.changed",
-  security_login: "account.security.changed",
+  security_login: "account.login.new",
   weekly_digest: "activity.weekly_digest",
 };
 
