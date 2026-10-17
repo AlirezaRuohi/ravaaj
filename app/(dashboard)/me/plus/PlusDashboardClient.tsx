@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowUpLeft, Check, ChevronDown, CircleHelp, Clock3, CreditCard, Search, ShieldCheck, Sparkles, UsersRound, X } from "lucide-react";
+import { ArrowLeft, ArrowUpLeft, BriefcaseBusiness, Check, ChevronDown, CircleHelp, ClipboardList, Clock3, CreditCard, Crown, Layers3, Search, ShieldCheck, Sparkles, UsersRound, X } from "lucide-react";
 import { RawagSelect } from "@/components/forms/RawagSelect";
 import { PLUS_ADDONS, PLUS_ADDON_CATEGORIES, type AddonCategory } from "@/lib/revenue/plus-v2-addons";
 import { PLUS_V2_PLANS, type PlusV2AccountBenefits, type PlusV2WorkspaceBenefits, type PlusV2PlanKey } from "@/lib/revenue/plus-v2-contract";
@@ -94,47 +94,80 @@ export default function PlusDashboardClient({
     return !match || normalize(item.title + " " + item.description + " " + item.details).includes(match);
   }), [addonStates, category, search]);
   const canSeeServiceStatus = addonStates !== null;
+  const includedServices = access === null ? null : PLUS_ADDONS.filter(service => includedService(service.id, access)).length;
   const activeKeys = new Set(subscriptions.map(p => p.planKey));
   const statusLabel = !access ? "اطلاعات دسترسی در دسترس نیست"
     : subscriptions.length ? subscriptions.map(p => PLUS_V2_PLANS[p.planKey as PlusV2PlanKey]?.name ?? p.planKey).join(" + ")
       : "سطح رایگان";
   const addWorkspace = (url: string) => url.includes("?") ? url + "&workspaceId=" + encodeURIComponent(workspaceId) : url + "?workspaceId=" + encodeURIComponent(workspaceId);
 
-  return <main dir="rtl" className="mx-auto w-full min-w-0 max-w-[1320px] space-y-7 overflow-x-clip px-3 pb-16 pt-4 text-slate-900 sm:px-5 sm:pt-6">
-    <header className="relative isolate overflow-hidden rounded-[28px] border border-violet-100 bg-gradient-to-l from-violet-100/80 via-white to-pink-50/40 p-5 shadow-[0_20px_60px_rgba(88,28,135,0.06)] sm:p-8">
-      <div className="pointer-events-none absolute -left-12 -top-20 -z-10 size-56 rounded-full bg-fuchsia-100/70 blur-3xl"/>
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="max-w-2xl">
-          <p className="inline-flex items-center gap-2 text-xs font-black text-violet-700"><Sparkles size={17}/> مدیریت اشتراک و خدمات</p>
-          <h1 className="mt-3 text-2xl font-black tracking-tight sm:text-3xl">رواج پلاس، مخصوص حساب تو</h1>
-          <p className="mt-3 text-sm leading-8 text-slate-600">چهار سطح عضویت، خدمات مستقل، امکانات فعال و مسیر دریافت هر خدمت در یک صفحه؛ بدون جست‌وجو در چند بخش قدیمی.</p>
-        </div>
-        {workspaces.length > 1 && <div className="w-full max-w-64">
-          <RawagSelect label="فضای کاری" value={workspaceId} options={workspaces.map(w => ({ value: w.id, label: w.name }))}
-            onChange={id => { window.location.assign("/me/plus?workspaceId=" + encodeURIComponent(id)); }}/>
-        </div>}
-      </div>
-      <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        <div className="rounded-2xl border border-white/70 bg-white/90 p-4 shadow-sm">
-          <p className="text-xs font-bold text-slate-500">اشتراک فعال</p>
-          <p className="mt-2 text-lg font-black text-violet-800">{statusLabel}</p>
-          {subscriptions.length > 0 && <p className="mt-2 text-xs leading-6 text-slate-500">اعتبار تا {new Date(Math.min(...subscriptions.map(p => new Date(p.expiresAt).getTime()))).toLocaleDateString("fa-IR")}</p>}
-          {!access && <p className="mt-2 text-xs text-amber-700">برای نمایش سهمیه واقعی باید اطلاعات اشتراک بازیابی شود.</p>}
-        </div>
-        <div className="rounded-2xl border border-white/70 bg-white/90 p-4 shadow-sm">
-          <p className="text-xs font-bold text-slate-500">فضای کاری انتخاب‌شده</p>
-          <p className="mt-2 truncate text-lg font-black">{workspaceName}</p>
-          <p className="mt-2 text-xs text-slate-500">پلن فضای کاری: {access ? PLUS_V2_PLANS[access.workspacePlanKey as PlusV2PlanKey]?.name ?? "رایگان" : "نامشخص"}</p>
-        </div>
-        <div className="rounded-2xl border border-white/70 bg-white/90 p-4 shadow-sm sm:col-span-2 lg:col-span-1">
-          <p className="text-xs font-bold text-slate-500">دسترسی و وضعیت سفارش</p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Link href={addWorkspace("/me/revenue/plus-v2")} className="rounded-xl bg-violet-700 px-3 py-2 text-xs font-bold text-white transition hover:bg-violet-800">سهمیه‌های من</Link>
-            <Link href={addWorkspace("/me/services")} className="rounded-xl border border-violet-200 bg-white px-3 py-2 text-xs font-bold text-violet-700 transition hover:bg-violet-50">پیگیری خدمات</Link>
-            <Link href="/me/revenue/plus-v2/subscriptions" className="rounded-xl border border-violet-200 bg-white px-3 py-2 text-xs font-bold text-violet-700 transition hover:bg-violet-50">اشتراک‌ها</Link>
+  return <main dir="rtl" className="mx-auto w-full min-w-0 max-w-[1120px] space-y-6 overflow-x-clip px-3 pb-14 pt-3 text-slate-900 sm:px-5 sm:pt-6">
+    <header className="relative isolate min-w-0 overflow-hidden rounded-[26px] border border-violet-100 bg-[linear-gradient(115deg,#ffffff_10%,#faf8ff_62%,#f3edff_100%)] p-4 shadow-[0_12px_40px_rgba(73,36,137,0.045)] sm:p-6 lg:p-7">
+      <div className="pointer-events-none absolute -left-14 -top-16 -z-10 size-52 rounded-full bg-violet-100/60 blur-3xl"/>
+      <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,0.82fr)_minmax(0,1.18fr)] lg:items-stretch">
+        <div className="flex min-w-0 flex-col justify-center">
+          <p className="inline-flex w-fit items-center gap-2 rounded-full border border-violet-200/80 bg-white/80 px-3 py-1.5 text-[11px] font-black text-violet-700">
+            <Sparkles size={15} aria-hidden="true"/> مدیریت اشتراک و خدمات
+          </p>
+          <h1 className="mt-3 text-[24px] font-black leading-[1.6] tracking-tight text-slate-950 sm:text-[29px]">
+            رواج پلاس <span className="text-violet-700">برای حساب تو</span>
+          </h1>
+          <p className="mt-1.5 max-w-[420px] text-xs leading-7 text-slate-600 sm:text-[13px]">
+            اشتراک، امکانات فعال و خدمات موردنیازت را همین‌جا ببین و مدیریت کن.
+          </p>
+          <div className="mt-4 flex flex-wrap gap-2 text-[11px] font-bold">
+            <span className="rounded-lg border border-violet-100 bg-white/85 px-2.5 py-1.5 text-violet-700">{fa(planKeys.length)} پلن عضویت</span>
+            <span className="rounded-lg border border-violet-100 bg-white/85 px-2.5 py-1.5 text-violet-700">{fa(PLUS_ADDONS.length)} خدمت تعریف‌شده</span>
+            <span className="rounded-lg border border-violet-100 bg-white/85 px-2.5 py-1.5 text-slate-600">{includedServices === null ? "امکانات پلن: نامشخص" : fa(includedServices) + " امکان در پلن شما"}</span>
           </div>
+          <a href="#plus-plans" className="mt-4 inline-flex min-h-10 w-fit cursor-pointer items-center gap-2 rounded-xl bg-violet-700 px-4 py-2 text-xs font-black text-white shadow-[0_7px_18px_rgba(109,40,217,0.15)] transition hover:-translate-y-0.5 hover:bg-violet-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 motion-reduce:transform-none">
+            مقایسه پلن‌ها <ArrowLeft size={16} aria-hidden="true"/>
+          </a>
+        </div>
+        <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+          <section className="flex min-w-0 flex-col rounded-[20px] border border-violet-100/80 bg-white/95 p-4 shadow-[0_5px_20px_rgba(60,31,115,0.04)] sm:p-5" aria-label="وضعیت اشتراک">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-black text-slate-600">اشتراک فعلی</p>
+              <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-violet-100/80 text-violet-700"><Crown size={19} aria-hidden="true"/></span>
+            </div>
+            <p className="mt-3 break-words text-xl font-black leading-8 text-violet-800">{statusLabel}</p>
+            {subscriptions.length > 0
+              ? <p className="mt-1 text-[11px] leading-6 text-slate-500">اعتبار تا {new Date(Math.min(...subscriptions.map(p => new Date(p.expiresAt).getTime()))).toLocaleDateString("fa-IR")}</p>
+              : <p className="mt-1 text-[11px] leading-6 text-slate-500">امکانات پایه حساب در دسترس توست.</p>}
+            {!access && <p role="status" className="mt-2 text-[11px] leading-5 text-amber-700">اطلاعات دقیق دسترسی هنوز بارگذاری نشده است.</p>}
+            <Link href="/me/revenue/plus-v2/subscriptions" className="mt-auto inline-flex min-h-10 items-center justify-between gap-2 rounded-xl border border-violet-100 bg-violet-50/70 px-3 py-2 pt-2 text-xs font-black text-violet-700 transition hover:border-violet-300 hover:bg-violet-100 focus-visible:outline-2 focus-visible:outline-violet-500 sm:mt-5">
+              مدیریت اشتراک <ArrowUpLeft size={16} aria-hidden="true"/>
+            </Link>
+          </section>
+          <section className="flex min-w-0 flex-col rounded-[20px] border border-violet-100/80 bg-white/95 p-4 shadow-[0_5px_20px_rgba(60,31,115,0.04)] sm:p-5" aria-label="فضای کاری">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-black text-slate-600">فضای کاری</p>
+              <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-indigo-50 text-indigo-600"><BriefcaseBusiness size={19} aria-hidden="true"/></span>
+            </div>
+            <p className="mt-3 truncate text-lg font-black leading-8 text-slate-900" title={workspaceName}>{workspaceName}</p>
+            <p className="mt-1 text-[11px] leading-6 text-slate-500">پلن فضای کاری: {access ? PLUS_V2_PLANS[access.workspacePlanKey as PlusV2PlanKey]?.name ?? "رایگان" : "نامشخص"}</p>
+            {workspaces.length > 1 ? <div className="mt-auto pt-3 sm:pt-4">
+              <RawagSelect label="تغییر فضای کاری" value={workspaceId}
+                options={workspaces.map(w => ({ value: w.id, label: w.name }))}
+                onChange={id => { window.location.assign("/me/plus?workspaceId=" + encodeURIComponent(id)); }}/>
+            </div> : <p className="mt-auto pt-4 text-[11px] leading-6 text-violet-700">اطلاعات بر اساس فضای کاری فعلی نمایش داده می‌شود.</p>}
+          </section>
         </div>
       </div>
+      <nav aria-label="دسترسی سریع رواج پلاس" className="mt-4 grid min-w-0 gap-2 border-t border-violet-100 pt-4 sm:grid-cols-3">
+        <Link href="/me/revenue/plus-v2/subscriptions" className="group flex min-h-12 min-w-0 cursor-pointer items-center gap-2.5 rounded-xl border border-violet-100 bg-white/85 px-3 py-2 text-xs font-black text-slate-700 transition hover:-translate-y-0.5 hover:border-violet-300 hover:bg-white hover:text-violet-700 focus-visible:outline-2 focus-visible:outline-violet-500 motion-reduce:transform-none">
+          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-violet-50 text-violet-700"><Layers3 size={17} aria-hidden="true"/></span>
+          <span className="min-w-0 flex-1">اشتراک‌های من</span><ArrowUpLeft size={15} className="shrink-0 text-violet-600" aria-hidden="true"/>
+        </Link>
+        <Link href={addWorkspace("/me/revenue/plus-v2")} className="group flex min-h-12 min-w-0 cursor-pointer items-center gap-2.5 rounded-xl border border-violet-100 bg-white/85 px-3 py-2 text-xs font-black text-slate-700 transition hover:-translate-y-0.5 hover:border-violet-300 hover:bg-white hover:text-violet-700 focus-visible:outline-2 focus-visible:outline-violet-500 motion-reduce:transform-none">
+          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-violet-50 text-violet-700"><ShieldCheck size={17} aria-hidden="true"/></span>
+          <span className="min-w-0 flex-1">سهمیه‌ها و امکانات</span><ArrowUpLeft size={15} className="shrink-0 text-violet-600" aria-hidden="true"/>
+        </Link>
+        <Link href={addWorkspace("/me/services")} className="group flex min-h-12 min-w-0 cursor-pointer items-center gap-2.5 rounded-xl border border-violet-100 bg-white/85 px-3 py-2 text-xs font-black text-slate-700 transition hover:-translate-y-0.5 hover:border-violet-300 hover:bg-white hover:text-violet-700 focus-visible:outline-2 focus-visible:outline-violet-500 motion-reduce:transform-none">
+          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-violet-50 text-violet-700"><ClipboardList size={17} aria-hidden="true"/></span>
+          <span className="min-w-0 flex-1">پیگیری خدمات</span><ArrowUpLeft size={15} className="shrink-0 text-violet-600" aria-hidden="true"/>
+        </Link>
+      </nav>
     </header>
 
     <section id="plus-plans" aria-labelledby="plus-plans-title">
@@ -146,7 +179,7 @@ export default function PlusDashboardClient({
         </div>
         <div className="w-40"><RawagSelect label="دوره اشتراک" value={months} options={periods} onChange={setMonths}/></div>
       </div>
-      <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mt-4 grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {planKeys.map(key => {
           const plan = PLUS_V2_PLANS[key];
           const price = planPrices.find(p => p.planKey === key && p.termMonths === Number(months));
@@ -215,7 +248,7 @@ export default function PlusDashboardClient({
             placeholder="جست‌وجو بین خدمات" className="min-h-11 w-full rounded-xl border border-violet-200 bg-white px-3 text-xs outline-none focus:border-violet-500"/>
         </div>
       </div>
-      <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="mt-4 grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {services.map(service=>{
           const state = addonStates?.[service.id];
           const included = includedService(service.id, access);
