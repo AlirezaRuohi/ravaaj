@@ -83,11 +83,11 @@ test("concurrent admins cannot overwrite stale versions and every price mutation
 
 test("legacy add-on editor is closed, unified editor covers plan and add-on prices", () => {
   const oldApi = source("../../app/api/admin/plus-v2/addons/route.ts");
-  const oldPage = source("../../app/admin/plus-v2/addons/page.tsx");
+  const redirects = source("../../next.config.ts");
   const page = source("../../app/admin/plus-v2/pricing/page.tsx");
   const ui = source("../../app/admin/plus-v2/pricing/PricingAdminClient.tsx");
   assert.ok(oldApi.includes('code: "MOVED_TO_PRICING"'));
-  assert.ok(oldPage.includes('redirect("/admin/plus-v2/pricing")'));
+  assert.ok(redirects.includes('source: "/admin/plus-v2/addons", destination: "/admin/plus-v2/pricing"'));
   assert.ok(page.includes("PRICING_PERMISSION"));
   assert.ok(ui.includes("تاریخچه ۵۰ تغییر آخر"));
   assert.ok(ui.includes("قیمت پلن‌ها و خدمات افزوده"));
