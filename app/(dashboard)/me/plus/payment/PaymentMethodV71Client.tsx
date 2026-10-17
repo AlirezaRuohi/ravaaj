@@ -11,9 +11,10 @@ type Started={ok?:boolean;method?:string;paymentId?:string;orderCode?:string;amo
  expiresAt?:string|null;card?:{number:string;holder:string;bank:string}|null;message?:string;code?:string};
 const terms=[1,3,6,12];
 const plans=[{key:"discover",title:"کشف"},{key:"growth",title:"رشد"},{key:"peak",title:"اوج"}];
-export default function PaymentMethodV71Client({workspaceId}:{workspaceId?:string}) {
+export default function PaymentMethodV71Client({workspaceId,initialPlanKey,initialTermMonths}:{workspaceId?:string;initialPlanKey?:string;initialTermMonths?:string}) {
  const [status,setStatus]=useState<Status|null>(null);
- const [plan,setPlan]=useState("discover"),[term,setTerm]=useState(1);
+ const [plan,setPlan]=useState(plans.some(p=>p.key===initialPlanKey)?initialPlanKey!:"discover");
+ const [term,setTerm]=useState(terms.includes(Number(initialTermMonths))?Number(initialTermMonths):1);
  const [code,setCode]=useState(""),[chosen,setChosen]=useState<"manual"|"demo">("manual");
  const [current,setCurrent]=useState<Started|null>(null);
  const [reference,setReference]=useState("");
@@ -57,9 +58,9 @@ export default function PaymentMethodV71Client({workspaceId}:{workspaceId?:strin
  const seconds=current?.expiresAt?Math.max(0,Math.ceil((Date.parse(current.expiresAt)-clock)/1000)):0;
  const label=(seconds:number)=>`${String(Math.floor(seconds/60)).padStart(2,"0")}:${String(seconds%60).padStart(2,"0")}`;
  const button="min-h-11 cursor-pointer rounded-xl border px-3 text-xs font-bold transition hover:bg-violet-50 focus-visible:outline-2 focus-visible:outline-violet-500";
- return <main dir="rtl" className="mx-auto w-full max-w-5xl min-w-0 space-y-5 overflow-x-clip px-3 pb-[calc(5rem+env(safe-area-inset-bottom))] pt-6 sm:px-6">
+ return <main dir="rtl" className="rawag-plus-ui w-full min-w-0 space-y-5 overflow-x-clip pb-[calc(5rem+env(safe-area-inset-bottom))]">
   <section className="rounded-[24px] border border-violet-100 bg-gradient-to-l from-violet-50 to-white p-5 shadow-sm sm:p-7">
-   <Link href="/me/plus/subscriptions" className="cursor-pointer text-xs font-bold text-violet-700 hover:underline">بازگشت به اشتراک‌ها</Link>
+   
    <h1 className="mt-3 text-xl font-black text-slate-900">روش‌های پرداخت رواج پلاس</h1>
    <p className="mt-2 text-xs font-semibold leading-7 text-slate-600">قیمت از کاتالوگ مصوب مدیر گرفته می‌شود. پرداخت تستی واقعی نیست؛ کارت‌به‌کارت فقط پس از تأیید واریز توسط مدیر فعال می‌شود.</p>
   </section>

@@ -275,7 +275,7 @@ function ClassicSidebarGroup({
   ), 0);
 
   return (
-    <section>
+    <section className={group.label === "رواج پلاس" ? "rawag-plus-sidebar-nav" : undefined}>
       <button
         type="button"
         onClick={() => setOpen((value) => !value)}

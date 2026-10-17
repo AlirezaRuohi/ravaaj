@@ -645,3 +645,63 @@ button:focus-visible svg.lucide-x {
     max-width: calc(100vw - 24px);
   }
 }
+
+
+/* Scoped, layout-stable motion for the active Rawag Plus workflow. */
+.rawag-plus-ui .rawag-plus-card,
+.rawag-plus-ui .rawag-plus-free-strip {
+  transition: transform 300ms cubic-bezier(.22,1,.36,1),
+    border-color 300ms cubic-bezier(.22,1,.36,1),
+    box-shadow 300ms cubic-bezier(.22,1,.36,1);
+}
+.rawag-plus-ui .rawag-plus-action {
+  cursor: pointer;
+  transition: background-color 280ms cubic-bezier(.22,1,.36,1),
+    border-color 280ms cubic-bezier(.22,1,.36,1),
+    color 280ms cubic-bezier(.22,1,.36,1),
+    box-shadow 280ms cubic-bezier(.22,1,.36,1);
+}
+.rawag-plus-ui .rawag-plus-action:focus-visible {
+  outline: 2px solid #7c3aed;
+  outline-offset: 3px;
+}
+.rawag-plus-ui .rawag-plus-action:disabled {
+  cursor: not-allowed;
+  box-shadow: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .rawag-plus-ui .rawag-plus-card:hover {
+    transform: translateY(-3px);
+    border-color: #c4b5fd;
+    box-shadow: 0 14px 30px rgba(76,29,149,.10);
+  }
+  .rawag-plus-ui .rawag-plus-free-strip:hover {
+    transform: translateY(-1px);
+    border-color: #ddd6fe;
+    box-shadow: 0 8px 20px rgba(76,29,149,.06);
+  }
+  .rawag-plus-ui .rawag-plus-action:hover:not(:disabled) {
+    box-shadow: 0 5px 14px rgba(76,29,149,.09);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rawag-plus-ui .rawag-plus-card,
+  .rawag-plus-ui .rawag-plus-free-strip,
+  .rawag-plus-ui .rawag-plus-action {
+    transition: none;
+    transform: none !important;
+  }
+}
+.rawag-plus-sidebar-nav > button,
+.rawag-plus-sidebar-nav a {
+  transition-property: background-color, border-color, color, box-shadow;
+  transition-duration: 300ms;
+  transition-timing-function: cubic-bezier(.22,1,.36,1);
+  font-synthesis: none;
+}
+.rawag-plus-sidebar-nav > button:hover,
+.rawag-plus-sidebar-nav a:hover { translate: none; transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .rawag-plus-sidebar-nav > button,
+  .rawag-plus-sidebar-nav a { transition: none; }
+}

@@ -106,7 +106,7 @@ export default function PlusDashboardClient({
   const serviceModalPrice = modalService ? addonPrices.filter(p => p.code === modalService.id).sort((a,b) => a.amount-b.amount)[0] : null;
 
   return (
-    <main dir="rtl" className="w-full min-w-0 space-y-5 pb-12 text-slate-900">
+    <main dir="rtl" className="rawag-plus-ui w-full min-w-0 space-y-5 pb-12 text-slate-900">
       <header className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-[24px] border border-violet-100 bg-white p-4 shadow-[0_10px_35px_rgba(76,29,149,0.045)] sm:px-5">
         <div className="flex min-w-0 items-center gap-3">
           <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-700"><Sparkles size={21} aria-hidden="true" /></span>
@@ -131,7 +131,7 @@ export default function PlusDashboardClient({
       {view === "plans" ? (
         <section aria-labelledby="plus-plans-title" className="min-w-0 space-y-4">
           {freeActive ? (
-            <div className="flex min-w-0 flex-wrap items-center gap-3 rounded-[20px] border border-violet-100 bg-white px-4 py-3 shadow-sm transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-md motion-reduce:transform-none">
+            <div className="flex min-w-0 flex-wrap items-center gap-3 rawag-plus-free-strip rounded-[20px] border border-violet-100 bg-white px-4 py-3 shadow-sm">
               <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-violet-50 text-violet-700"><Crown size={18} /></span>
               <div className="min-w-0 flex-1">
                 <strong className="text-sm font-black">پلن رایگان</strong>
@@ -139,7 +139,7 @@ export default function PlusDashboardClient({
               </div>
               <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-black text-emerald-700">فعال</span>
               <button type="button" onClick={() => setDetail({ type: "plan", key: "free" })}
-                className="min-h-9 cursor-pointer rounded-xl border border-violet-200 px-3 text-[11px] font-black text-violet-700 transition-colors hover:bg-violet-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600">
+                className="rawag-plus-action min-h-9 rounded-xl border border-violet-200 px-3 text-[11px] font-black text-violet-700 transition-colors hover:bg-violet-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600">
                 جزئیات
               </button>
             </div>
@@ -167,7 +167,7 @@ export default function PlusDashboardClient({
               const price = planPrices.find(p => p.planKey === key && p.termMonths === Number(months));
               const isCurrent = activeKeys.has(key);
               return (
-                <article key={key} className={"flex min-w-0 flex-col rounded-[24px] border bg-white p-4 shadow-sm transition-[border-color,box-shadow,transform] duration-300 hover:-translate-y-1 hover:shadow-[0_18px_40px_rgba(76,29,149,0.12)] motion-reduce:transform-none sm:p-5 " + (isCurrent ? "border-violet-400 ring-2 ring-violet-100" : "border-violet-100 hover:border-violet-300")}>
+                <article key={key} className={"rawag-plus-card flex min-w-0 flex-col rounded-[24px] border bg-white p-4 shadow-sm sm:p-5 " + (isCurrent ? "border-violet-400 ring-2 ring-violet-100" : "border-violet-100 hover:border-violet-300")}>
                   <div className="flex min-h-7 items-center justify-between gap-2 text-[11px] font-bold text-violet-700">
                     <span className="line-clamp-1">{plan.audience}</span>
                     {isCurrent ? <span className="shrink-0 rounded-full bg-violet-100 px-2 py-1 font-black">پلن فعال</span> : null}
@@ -188,11 +188,11 @@ export default function PlusDashboardClient({
                   </div>
                   <div className="mt-5 space-y-2">
                     <button type="button" onClick={() => setDetail({ type: "plan", key })}
-                      className="flex min-h-10 w-full cursor-pointer items-center justify-center rounded-xl border border-violet-200 text-xs font-black text-violet-700 transition-colors hover:border-violet-400 hover:bg-violet-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500">جزئیات و شرایط</button>
+                      className="rawag-plus-action flex min-h-10 w-full items-center justify-center rounded-xl border border-violet-200 text-xs font-black text-violet-700 transition-colors hover:border-violet-400 hover:bg-violet-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500">جزئیات و شرایط</button>
                     {isCurrent ? (
-                      <Link href={addWorkspace("/me/plus/subscriptions")} className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-violet-700 px-3 text-xs font-black text-white transition-[background-color,transform,box-shadow] hover:-translate-y-0.5 hover:bg-violet-800 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500 motion-reduce:transform-none">مدیریت و تمدید اشتراک <ArrowLeft size={15} /></Link>
+                      <Link href={addWorkspace("/me/plus/subscriptions")} className="rawag-plus-action flex min-h-11 items-center justify-center gap-2 rounded-xl bg-violet-700 px-3 text-xs font-black text-white transition-[background-color,box-shadow] hover:bg-violet-800 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500 motion-reduce:transform-none">مدیریت و تمدید اشتراک <ArrowLeft size={15} /></Link>
                     ) : price && access ? (
-                      <Link href={addWorkspace("/me/plus/payment")} className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-violet-700 px-3 text-xs font-black text-white transition-[background-color,transform,box-shadow] hover:-translate-y-0.5 hover:bg-violet-800 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500 motion-reduce:transform-none">بررسی و انتخاب پلن <CreditCard size={15} /></Link>
+                      <Link href={addWorkspace("/me/plus/payment?planKey=" + encodeURIComponent(key) + "&termMonths=" + months)} className="rawag-plus-action flex min-h-11 items-center justify-center gap-2 rounded-xl bg-violet-700 px-3 text-xs font-black text-white transition-[background-color,box-shadow] hover:bg-violet-800 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500 motion-reduce:transform-none">بررسی و انتخاب پلن <CreditCard size={15} /></Link>
                     ) : (
                       <span className="flex min-h-11 items-center justify-center rounded-xl bg-slate-100 px-3 text-xs font-bold text-slate-500">فعلاً قابل خرید نیست</span>
                     )}
@@ -202,10 +202,6 @@ export default function PlusDashboardClient({
             })}
           </div>
           {!pricesAvailable ? <p role="alert" className="rounded-xl bg-amber-50 p-3 text-xs font-bold leading-6 text-amber-800">بخشی از قیمت‌های مصوب در دسترس نیست؛ مبلغ حدسی نمایش داده نمی‌شود.</p> : null}
-          <div className="flex flex-wrap gap-3 text-xs font-black">
-            <Link href={addWorkspace("/me/plus/subscriptions")} className="cursor-pointer rounded-xl border border-violet-200 bg-white px-4 py-3 text-violet-700 transition-colors hover:bg-violet-50 focus-visible:outline-2 focus-visible:outline-violet-600">سابقه و وضعیت اشتراک‌ها</Link>
-            <Link href="/me/revenue" className="cursor-pointer rounded-xl border border-violet-200 bg-white px-4 py-3 text-violet-700 transition-colors hover:bg-violet-50 focus-visible:outline-2 focus-visible:outline-violet-600">سوابق مالی قدیمی</Link>
-          </div>
         </section>
       ) : (
         <section aria-labelledby="plus-services-title" className="min-w-0">
@@ -227,7 +223,7 @@ export default function PlusDashboardClient({
                 if (searchOpen) { setSearch(""); setSearchOpen(false); }
                 else { setSearchOpen(true); window.requestAnimationFrame(() => searchRef.current?.focus()); }
               }}
-              className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-xl bg-violet-700 text-white transition-[background-color,transform] hover:scale-105 hover:bg-violet-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500 motion-reduce:transform-none">
+              className="rawag-plus-action grid size-11 shrink-0 place-items-center rounded-xl bg-violet-700 text-white transition-colors hover:bg-violet-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500 motion-reduce:transform-none">
               {searchOpen ? <X size={18} /> : <Search size={18} />}
             </button>
             <div className={"min-w-0 overflow-hidden transition-[width,opacity] duration-300 motion-reduce:transition-none " + (searchOpen ? "w-52 max-w-full opacity-100" : "w-0 opacity-0")}>
@@ -247,9 +243,11 @@ export default function PlusDashboardClient({
               const offers = addonPrices.filter(p => p.code === service.id).sort((a,b) => a.amount-b.amount);
               const cheapest = offers[0];
               const action = directRoutes[service.id] ?? "/me/services?service=" + encodeURIComponent(service.id);
-              const target = addWorkspace(standalone && ready && cheapest ? "/me/plus/addons" : action);
+              const target = standalone && ready && cheapest && !included
+                ? addWorkspace("/me/plus/addons?code=" + encodeURIComponent(service.id))
+                : addWorkspace(action);
               return (
-                <article key={service.id} className="flex min-w-0 flex-col rounded-[22px] border border-violet-100 bg-white p-4 shadow-sm transition-[border-color,box-shadow,transform] duration-300 hover:-translate-y-0.5 hover:border-violet-300 hover:shadow-md motion-reduce:transform-none">
+                <article key={service.id} className="rawag-plus-card flex min-w-0 flex-col rounded-[22px] border border-violet-100 bg-white p-4 shadow-sm">
                   <div className="flex items-start gap-3">
                     <span className={"grid size-10 shrink-0 place-items-center rounded-xl " + categoryStyles[service.category]}><service.Icon size={20} /></span>
                     <div className="min-w-0 flex-1">
@@ -269,9 +267,9 @@ export default function PlusDashboardClient({
                   </p>
                   <div className="mt-auto grid grid-cols-2 gap-2 pt-3">
                     <button type="button" onClick={() => setDetail({ type: "service", id: service.id })}
-                      className="min-h-10 cursor-pointer rounded-xl border border-violet-200 px-2 text-xs font-black text-violet-700 transition-colors hover:bg-violet-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600">جزئیات</button>
+                      className="rawag-plus-action min-h-10 rounded-xl border border-violet-200 px-2 text-xs font-black text-violet-700 transition-colors hover:bg-violet-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600">جزئیات</button>
                     {enabled && access ? (
-                      <Link href={target} className="flex min-h-10 cursor-pointer items-center justify-center rounded-xl bg-violet-700 px-2 text-center text-xs font-black text-white transition-[background-color,transform] hover:-translate-y-0.5 hover:bg-violet-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 motion-reduce:transform-none">{included ? "استفاده" : standalone && ready && cheapest ? "بررسی خرید" : "درخواست بررسی"}</Link>
+                      <Link href={target} className="rawag-plus-action flex min-h-10 items-center justify-center rounded-xl bg-violet-700 px-2 text-center text-xs font-black text-white transition-colors hover:bg-violet-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 motion-reduce:transform-none">{included ? "استفاده" : standalone && ready && cheapest ? "بررسی خرید" : "درخواست بررسی"}</Link>
                     ) : <span className="flex min-h-10 items-center justify-center rounded-xl bg-slate-100 px-2 text-center text-xs font-bold text-slate-500">فعلاً غیرفعال</span>}
                   </div>
                 </article>
