@@ -152,7 +152,7 @@ const navGroups: DashboardNavGroup[] = [
     label: "رواج پلاس",
     icon: Sparkles,
     items: [
-      { label: "رواج پلاس و اشتراک", href: "/me/revenue?view=pro", icon: Sparkles },
+      { label: "رواج پلاس و اشتراک", href: "/me/plus", icon: Sparkles },
     ],
   },
   {
@@ -176,7 +176,7 @@ const navGroups: DashboardNavGroup[] = [
 function resolveDashboardHref(href: string, workspaceId: string) {
   if (!workspaceId) return href;
   const url = new URL(href, "https://rawag.ir");
-  url.searchParams.set("workspace", workspaceId);
+  url.searchParams.set(url.pathname === "/me/plus" ? "workspaceId" : "workspace", workspaceId);
   return url.pathname + url.search;
 }
 
@@ -860,7 +860,7 @@ function DashboardTopbar({
                   {[
                     { label: "حساب و تنظیمات", href: "/me?view=account", icon: Settings },
                     { label: "هویت و نمایش عمومی", href: "/me/workspaces?view=identity", icon: UserRound },
-                    { label: "رواج پلاس", href: "/me/revenue?view=pro", icon: Sparkles },
+                    { label: "رواج پلاس", href: "/me/plus", icon: Sparkles },
                   ].map((item) => {
                     const Icon = item.icon;
                     return (
