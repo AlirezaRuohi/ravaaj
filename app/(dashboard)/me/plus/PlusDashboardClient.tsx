@@ -1,11 +1,10 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowUpLeft, Check, ChevronDown, CircleHelp, Clock3, CreditCard, Search, ShieldCheck, Sparkles, UsersRound, X } from "lucide-react";
 import { RawagSelect } from "@/components/forms/RawagSelect";
-import { PLUS_ADDONS, PLUS_ADDON_CATEGORIES, PLUS_STORE_IMAGE_BASE, type AddonCategory } from "@/lib/revenue/plus-v2-addons";
+import { PLUS_ADDONS, PLUS_ADDON_CATEGORIES, type AddonCategory } from "@/lib/revenue/plus-v2-addons";
 import { PLUS_V2_PLANS, type PlusV2AccountBenefits, type PlusV2WorkspaceBenefits, type PlusV2PlanKey } from "@/lib/revenue/plus-v2-contract";
 import type { PlusPublicAddonStates } from "@/lib/revenue/plus-public-addon-controls";
 
