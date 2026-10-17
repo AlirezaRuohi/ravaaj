@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic";
 const bodySchema = z.object({
   workspaceId: z.string().min(1).max(120).optional(),
   serviceId: z.string().min(1).max(90),
-  description: z.string().trim().min(20).max(2500),
+  description: z.string().trim().max(2500).default(""),
   quantity: z.number().int().min(1).max(20).default(1),
   referenceUrl: z.union([z.string().trim().url().max(500).refine((v) => /^https?:\/\//i.test(v)), z.literal("")]).optional(),
   requestKey: z.string().uuid(),

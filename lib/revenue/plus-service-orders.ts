@@ -50,7 +50,7 @@ export function readServiceOrderData(value: unknown): ServiceOrderData | null {
   if (!value || Array.isArray(value) || typeof value !== "object") return null;
   const v = value as Partial<ServiceOrderData>;
   if (!v.serviceId || !getServiceOrderAddon(v.serviceId) || !v.workspaceId || !v.createdByUserId
-      || !v.description || !v.requestedAt || !v.updatedAt
+      || typeof v.description !== "string" || !v.requestedAt || !v.updatedAt
       || !SERVICE_ORDER_STATUSES.includes(v.status as ServiceOrderStatus)) return null;
   return {
     serviceId: v.serviceId,

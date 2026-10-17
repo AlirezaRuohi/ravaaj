@@ -93,7 +93,7 @@ export default function ServiceOrdersClient({ initialServiceId, initialWorkspace
     {error && <p role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-3 text-sm font-bold text-rose-700">{error}</p>}
     {feedback && <p role="status" className="flex items-center gap-2 rounded-2xl border border-emerald-100 bg-emerald-50 p-3 text-sm font-bold text-emerald-700"><CheckCircle2 size={18}/>{feedback}</p>}
     <form className={panel + " space-y-4"} onSubmit={(e) => void submit(e)}>
-      <h2 className="text-lg font-black text-slate-900">ثبت درخواست خدمت</h2>
+      <h2 className="text-lg font-black text-slate-900">انتخاب و بررسی خدمت</h2>
       <div className="relative">
         <label className="mb-2 block text-xs font-bold text-slate-600">خدمت مورد نظر</label>
         <button type="button" aria-expanded={chooseOpen} aria-controls="rawag-service-chooser" onClick={() => setChooseOpen((v) => !v)} className={field + " flex cursor-pointer items-center justify-between text-right font-bold"}>
@@ -109,9 +109,9 @@ export default function ServiceOrdersClient({ initialServiceId, initialWorkspace
         </div>}
       </div>
       <p className="rounded-2xl bg-violet-50 p-3 text-sm leading-7 text-violet-800">{SERVICE_ORDER_FIELD_HINTS[serviceId]}</p>
-      <div><label htmlFor="service-details" className="mb-2 block text-xs font-bold text-slate-600">توضیحات درخواست</label>
-        <textarea id="service-details" rows={5} maxLength={2500} minLength={20} required value={description} onChange={(e) => { setDescription(e.target.value); setRequestKey(null); }}
-          placeholder={SERVICE_ORDER_FIELD_HINTS[serviceId]} className={field + " max-h-52 min-h-32 resize-y"}/></div>
+      <div><label htmlFor="service-details" className="mb-2 block text-xs font-bold text-slate-600">توضیح تکمیلی (اختیاری)</label>
+        <textarea id="service-details" rows={3} maxLength={2500} value={description} onChange={(e) => { setDescription(e.target.value); setRequestKey(null); }}
+          placeholder="فقط اطلاعات ضروری که در حساب یا محصول ثبت نکرده‌ای" className={field + " max-h-52 min-h-20 resize-y"}/></div>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="text-xs font-bold text-slate-600">لینک مرتبط (اختیاری)
           <input type="url" inputMode="url" dir="ltr" value={referenceUrl} onChange={(e) => { setReferenceUrl(e.target.value); setRequestKey(null); }} placeholder="https://..." className={field + " mt-2 text-left"}/></label>
@@ -119,7 +119,7 @@ export default function ServiceOrdersClient({ initialServiceId, initialWorkspace
           <input type="number" min={1} max={20} value={quantity} onChange={(e) => { setQuantity(Number(e.target.value)); setRequestKey(null); }} className={field + " mt-2"}/></label>
       </div>
       <p className="text-xs leading-6 text-slate-500">پس از ثبت درخواست، هزینه و ظرفیت توسط تیم رواج بررسی می‌شود. تا زمان اعلام و تأیید شرایط، هیچ پرداخت یا مصرف سهمیه‌ای رخ نمی‌دهد.</p>
-      <button type="submit" disabled={busy || !workspaceId || description.trim().length < 20 || quantity < 1 || quantity > 20}
+      <button type="submit" disabled={busy || !workspaceId || quantity < 1 || quantity > 20}
         className="inline-flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-violet-700 px-5 text-sm font-black text-white transition hover:bg-violet-800 active:scale-[.99] disabled:cursor-not-allowed disabled:opacity-50">
         {busy ? <Loader2 size={18} className="animate-spin"/> : <Send size={18}/>} ثبت درخواست بررسی (بدون پرداخت)
       </button>

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { CalendarClock, Megaphone, FileText, Users, BriefcaseBusiness, RefreshCw, ChevronLeft } from "lucide-react";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
+import { RawagSelect } from "@/components/forms/RawagSelect";
 
 type Kind = "boost" | "linkedin" | "article" | "followers" | "consultation";
 type Limits = {
@@ -100,11 +101,9 @@ export default function GrowthServicesClient({ workspaces, initialWorkspaceId }:
         <button type="button" onClick={() => void load()} className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-violet-200 bg-white px-4 text-xs font-black text-violet-700"><RefreshCw size={16}/> به‌روزرسانی</button>
       </div>
     </section>
-    {workspaces.length > 1 && <label className="block text-xs font-bold text-slate-700">فضای کاری
-      <select className={field} value={workspaceId} onChange={e => { setWorkspaceId(e.target.value); setData(null); setKey(""); }}>
-        {workspaces.map(x => <option key={x.id} value={x.id}>{x.displayName}</option>)}
-      </select>
-    </label>}
+    {workspaces.length > 1 && <RawagSelect label="فضای کاری" value={workspaceId}
+      options={workspaces.map(x=>({value:x.id,label:x.displayName}))}
+      onChange={id=>{setWorkspaceId(id);setProductId("");setData(null);setKey("");}}/>}
     {loading && <p role="status" className="text-xs font-bold text-slate-500">در حال بررسی پلن و سهمیه‌ها...</p>}
     {feedback && <p role="status" className="rounded-xl border border-violet-100 bg-violet-50 p-3 text-xs font-bold leading-7 text-violet-800">{feedback}</p>}
     {!data?.enabled && !loading && <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs font-bold leading-7 text-amber-900">این فاز فعلاً خاموش است؛ رزرو واقعی تا تأیید مهاجرت و ظرفیت فعال نخواهد شد.</p>}
@@ -135,12 +134,9 @@ export default function GrowthServicesClient({ workspaces, initialWorkspaceId }:
           requestedRecipients: kind === "followers" ? Number(recipients) : undefined,
           consentConfirmed: kind === "followers" ? confirmConsent : undefined });
       }}>
-        {productRequired && <label className="block text-xs font-black text-slate-700">محصول منتشرشده
-          <select className={field} required value={productId} onChange={e => setProductId(e.target.value)} disabled={!eligible || busy}>
-            <option value="">محصول موردنظر را انتخاب کن</option>
-            {options.map(x => <option value={x.id} key={x.id}>{x.title}</option>)}
-          </select>
-        </label>}
+        {productRequired && <RawagSelect label="محصول منتشرشده" value={productId}
+          disabled={!eligible || busy} onChange={id=>{setProductId(id);setKey("");}}
+          options={[{value:"",label:"یک محصول انتخاب کن"},...options.map(x=>({value:x.id,label:x.title}))]}/>}
         <label className="block text-xs font-black text-slate-700">توضیحات و هدف درخواست
           <textarea className={field + " min-h-28"} required maxLength={1500} rows={4} value={brief}
             onChange={e => setBrief(e.target.value)} disabled={!eligible || busy}

@@ -109,7 +109,7 @@ async function createPromotionOrder({
 
   const [promotionPackage, product] = await Promise.all([
     prisma.promotionPackage.findUnique({ where: { key: packageKey } }),
-    prisma.product.findUnique({ where: { id: productId }, select: { id: true, ownerWorkspaceId: true, creatorId: true, title: true } }),
+    prisma.product.findUnique({ where: { id: productId }, select: { id: true, ownerWorkspaceId: true, creatorId: true, title: true, status: true } }),
   ]);
   if (!promotionPackage || !promotionPackage.active || promotionPackage.price <= 0) {
     return NextResponse.json({ ok: false, message: "قیمت این پکیج هنوز برای فروش تنظیم نشده است." }, { status: 409 });
@@ -119,6 +119,7 @@ async function createPromotionOrder({
     || (membership.workspace.type === WorkspaceType.personal && !product.ownerWorkspaceId && product.creatorId === userId)
   );
   if (!product || !ownsProduct) return NextResponse.json({ ok: false, message: "محصول انتخاب‌شده متعلق به حساب فعال نیست." }, { status: 403 });
+  if (product.status !== "published") return NextResponse.json({ ok:false, message:"بوست فقط برای محصول تأییدشده و منتشرشده قابل ثبت است." }, { status:409 });
 
   const order = await prisma.promotionOrder.create({
     data: {
