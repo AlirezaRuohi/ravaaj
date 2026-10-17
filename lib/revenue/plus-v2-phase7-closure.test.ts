@@ -30,9 +30,9 @@ test("period cancellation never approves an expired or future subscription", () 
 });
 
 test("renewal/switch quote is strictly read-only, scoped and never charges", () => {
-  const client = file("../../app/(dashboard)/me/revenue/plus-v2/subscriptions/PlusV2TermQuote.tsx");
+  const client = file("../../app/(dashboard)/me/plus/subscriptions/PlusV2TermQuote.tsx");
   const route = file("../../app/api/me/revenue/plus-v2/quote/route.ts");
-  const container = file("../../app/(dashboard)/me/revenue/plus-v2/subscriptions/SubscriptionManagerClient.tsx");
+  const container = file("../../app/(dashboard)/me/plus/subscriptions/SubscriptionManagerClient.tsx");
   assert.match(client, /\/api\/me\/revenue\/plus-v2\/quote/);
   assert.match(client, /credentials: "same-origin"/);
   assert.match(client, /aria-pressed/);

@@ -43,13 +43,13 @@ test("two requested add-on units cannot consume one free included unit without c
     includedUsed: 0, requestedUnits: 2 }), { needed: true, unitsToBuy: 1, includedRemaining: 1 });
 });
 test("preview and admin never silently activate checkout or prices", () => {
-  const publicPage = read("../../app/rawag-plus-preview/PlusStoreClient.tsx");
+  const publicPage = read("../../app/pricing/PlusStoreClient.tsx");
   const admin = read("../../app/admin/plus-v2/pricing/PricingAdminClient.tsx");
   assert.ok(publicPage.includes("PLUS_V2_MONTHLY_PRICES_TOMAN[tier.key]"));
-  assert.ok(publicPage.includes("فروش هنوز فعال نیست"));
+  assert.ok(publicPage.includes("فروش و پرداخت هنوز فعال نیست"));
   assert.ok(admin.includes("PLUS_V2_AD_FREE_ADDON_MONTHLY_TOMAN"));
   assert.ok(admin.includes("بدون ثبت خودکار"));
   assert.ok(admin.includes("ravaj-connection-scroll"));
   assert.ok(!admin.includes("<select"));
-  assert.ok(read("../../app/plus-v2-preview/page.tsx").includes("index: false"));
+  assert.ok(read("../../app/pricing/page.tsx").includes("index: false"));
 });

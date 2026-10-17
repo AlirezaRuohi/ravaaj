@@ -39,7 +39,7 @@ test("phase7 cannot describe a mock, unverified, expired or refunded record as v
 });
 
 test("phase7 subscription UI uses authenticated GET, same-origin POST, inline confirmation and no paid checkout", () => {
-  const file = readFileSync(join(process.cwd(), "app/(dashboard)/me/revenue/plus-v2/subscriptions/SubscriptionManagerClient.tsx"), "utf8");
+  const file = readFileSync(join(process.cwd(), "app/(dashboard)/me/plus/subscriptions/SubscriptionManagerClient.tsx"), "utf8");
   assert.match(file, /api\/me\/revenue\/plus-v2\/subscriptions/);
   assert.match(file, /method: "POST"/);
   assert.match(file, /credentials: "same-origin"/);

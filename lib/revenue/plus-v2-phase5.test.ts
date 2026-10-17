@@ -97,7 +97,7 @@ test("add-on sales and checkout remain inaccessible before provider and operatio
 
 test("staged shop always renders approved offers and owner-scoped history when sales are disabled", () => {
   const logic = file("./plus-v2-addon-orders.ts");
-  const ui = file("../../app/(dashboard)/me/revenue/plus-v2/addons/PlusV2AddonStoreClient.tsx");
+  const ui = file("../../app/(dashboard)/me/plus/addons/PlusV2AddonStoreClient.tsx");
   const page = file("../../app/(dashboard)/me/services/page.tsx");
   const request = file("../../app/(dashboard)/me/services/ServiceOrdersClient.tsx");
   assert.ok(logic.includes("catalogAvailable: true"));
