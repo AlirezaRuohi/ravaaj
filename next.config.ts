@@ -33,7 +33,18 @@ const nextConfig: NextConfig = {
     ],
   },
   async redirects() {
-    return [{ source: "/auth2", destination: "/auth", permanent: true }];
+    return [
+      { source: "/auth2", destination: "/auth", permanent: true },
+      { source: "/rawag-plus-preview", destination: "/pricing", permanent: true },
+      { source: "/plus-v2-preview", destination: "/pricing", permanent: true },
+      { source: "/admin/plus-v2/addons", destination: "/admin/plus-v2/pricing", permanent: false },
+      { source: "/me/revenue/plus-v2", destination: "/me/plus/usage", permanent: false },
+      { source: "/me/revenue/plus-v2/subscriptions", destination: "/me/plus/subscriptions", permanent: false },
+      { source: "/me/revenue/plus-v2/growth", destination: "/me/plus/growth", permanent: false },
+      { source: "/me/revenue/plus-v2/discover", destination: "/me/plus/discover", permanent: false },
+      { source: "/me/revenue/plus-v2/addons", destination: "/me/plus/addons", permanent: false },
+      { source: "/me/revenue/plus-v2/payment", destination: "/me/plus/payment", permanent: false },
+    ];
   },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
