@@ -1,8 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
-import { ArrowRight, CalendarDays, CreditCard, RefreshCcw, ShieldCheck } from "lucide-react";
+import { CalendarDays, CreditCard, RefreshCcw, ShieldCheck } from "lucide-react";
 import { describePlusV2Subscription, type PlusV2SubscriptionView } from "@/lib/revenue/plus-v2-subscription-presentation";
 import PlusV2TermQuote from "./PlusV2TermQuote";
 
