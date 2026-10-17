@@ -6,6 +6,8 @@ import { ArrowRight, CheckCircle2, ChevronDown, Loader2, RefreshCw, Send, X } fr
 import { PLUS_ADDONS } from "@/lib/revenue/plus-v2-addons";
 import { SERVICE_ORDER_FIELD_HINTS, SERVICE_ORDER_STATUS_LABELS, type ServiceOrderData } from "@/lib/revenue/plus-service-orders";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
+import { SERVICE_ORDER_PRODUCT_REQUIRED } from "@/lib/revenue/plus-service-orders";
+import ServiceProductPicker from "@/components/services/ServiceProductPicker";
 
 type Order = ServiceOrderData & { id: string };
 type Reply = { ok: boolean; orders?: Order[]; order?: Order; workspaceId?: string; message?: string };
@@ -13,7 +15,7 @@ type Reply = { ok: boolean; orders?: Order[]; order?: Order; workspaceId?: strin
 const panel = "rounded-3xl border border-violet-100 bg-white p-4 shadow-[0_12px_32px_rgba(76,29,149,.055)] sm:p-6";
 const field = "w-full rounded-2xl border border-violet-100 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition focus:border-violet-400 focus:ring-4 focus:ring-violet-100";
 
-export default function ServiceOrdersClient({ initialServiceId, initialWorkspaceId }: { initialServiceId: string; initialWorkspaceId: string }) {
+export default function ServiceOrdersClient({ initialServiceId, initialWorkspaceId, initialProductId="" }: { initialServiceId: string; initialWorkspaceId: string; initialProductId?: string }) {
   const [orders, setOrders] = useState<Order[]>([]);
   const [workspaceId, setWorkspaceId] = useState("");
   const [serviceId, setServiceId] = useState(PLUS_ADDONS.some((a) => a.id === initialServiceId) ? initialServiceId : PLUS_ADDONS[0].id);
@@ -21,6 +23,7 @@ export default function ServiceOrdersClient({ initialServiceId, initialWorkspace
   const [search, setSearch] = useState("");
   const [description, setDescription] = useState("");
   const [referenceUrl, setReferenceUrl] = useState("");
+  const [productId, setProductId] = useState(initialProductId);
   const [quantity, setQuantity] = useState(1);
   const [requestKey, setRequestKey] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -45,7 +48,7 @@ export default function ServiceOrdersClient({ initialServiceId, initialWorkspace
 
   const filtered = useMemo(() => PLUS_ADDONS.filter((a) => a.title.includes(search.trim()) || a.description.includes(search.trim())), [search]);
   const addon = PLUS_ADDONS.find((a) => a.id === serviceId)!;
-  const changeService = (id: string) => { setServiceId(id); setRequestKey(null); setChooseOpen(false); setSearch(""); setFeedback(""); };
+  const changeService = (id: string) => { setServiceId(id); setProductId(""); setRequestKey(null); setChooseOpen(false); setSearch(""); setFeedback(""); };
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -56,12 +59,12 @@ export default function ServiceOrdersClient({ initialServiceId, initialWorkspace
     try {
       const response = await fetch("/api/me/services", {
         method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ workspaceId, serviceId, description, quantity, referenceUrl, requestKey: key }),
+        body: JSON.stringify({ workspaceId, serviceId, description, quantity, referenceUrl, productId:productId||undefined, requestKey: key }),
       });
       const data = await response.json() as Reply;
       if (!response.ok || !data.ok) throw Error(data.message || "ثبت درخواست ناموفق بود.");
       setFeedback("درخواست ثبت شد؛ بعد از بررسی تیم رواج، وضعیت آن از همین صفحه قابل پیگیری است. پرداختی انجام نشده است.");
-      setDescription(""); setReferenceUrl(""); setQuantity(1); setRequestKey(null);
+      setDescription(""); setReferenceUrl(""); setProductId(""); setQuantity(1); setRequestKey(null);
       await refresh();
     } catch (e) { setError(e instanceof Error ? e.message : "ثبت درخواست ناموفق بود."); }
     finally { setBusy(false); }
@@ -109,6 +112,8 @@ export default function ServiceOrdersClient({ initialServiceId, initialWorkspace
         </div>}
       </div>
       <p className="rounded-2xl bg-violet-50 p-3 text-sm leading-7 text-violet-800">{SERVICE_ORDER_FIELD_HINTS[serviceId]}</p>
+      {SERVICE_ORDER_PRODUCT_REQUIRED.has(serviceId) && <ServiceProductPicker workspaceId={workspaceId} value={productId}
+        onChange={id=>{setProductId(id);setRequestKey(null);}}/>}
       <div><label htmlFor="service-details" className="mb-2 block text-xs font-bold text-slate-600">توضیح تکمیلی (اختیاری)</label>
         <textarea id="service-details" rows={3} maxLength={2500} value={description} onChange={(e) => { setDescription(e.target.value); setRequestKey(null); }}
           placeholder="فقط اطلاعات ضروری که در حساب یا محصول ثبت نکرده‌ای" className={field + " max-h-52 min-h-20 resize-y"}/></div>
@@ -119,7 +124,7 @@ export default function ServiceOrdersClient({ initialServiceId, initialWorkspace
           <input type="number" min={1} max={20} value={quantity} onChange={(e) => { setQuantity(Number(e.target.value)); setRequestKey(null); }} className={field + " mt-2"}/></label>
       </div>
       <p className="text-xs leading-6 text-slate-500">پس از ثبت درخواست، هزینه و ظرفیت توسط تیم رواج بررسی می‌شود. تا زمان اعلام و تأیید شرایط، هیچ پرداخت یا مصرف سهمیه‌ای رخ نمی‌دهد.</p>
-      <button type="submit" disabled={busy || !workspaceId || quantity < 1 || quantity > 20}
+      <button type="submit" disabled={busy || !workspaceId || (SERVICE_ORDER_PRODUCT_REQUIRED.has(serviceId) && !productId) || quantity < 1 || quantity > 20}
         className="inline-flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-violet-700 px-5 text-sm font-black text-white transition hover:bg-violet-800 active:scale-[.99] disabled:cursor-not-allowed disabled:opacity-50">
         {busy ? <Loader2 size={18} className="animate-spin"/> : <Send size={18}/>} ثبت درخواست بررسی (بدون پرداخت)
       </button>
@@ -132,7 +137,8 @@ export default function ServiceOrdersClient({ initialServiceId, initialWorkspace
         <div className="space-y-3">{orders.map((order) => <article key={order.id} className="rounded-2xl border border-slate-100 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-black text-slate-800">{order.serviceTitle}</h3>
             <span className="rounded-full bg-violet-50 px-3 py-1 text-xs font-bold text-violet-700">{SERVICE_ORDER_STATUS_LABELS[order.status]}</span></div>
-          <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-slate-600">{order.description}</p>
+          {order.productTitle && <p className="mt-2 text-xs font-bold text-violet-700">محصول: {order.productTitle}</p>}
+          {order.description && <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-slate-600">{order.description}</p>}
           <p className="mt-2 text-xs text-slate-400">{new Date(order.requestedAt).toLocaleDateString("fa-IR")} · {order.quantity} واحد · {order.pricingMode === "quote" || !order.unitPriceToman ? "قیمت پس از استعلام" : `نرخ مرجع ثبت درخواست: ${order.unitPriceToman.toLocaleString("fa-IR")} تومان برای هر واحد`}</p>
           {order.adminNote && <p className="mt-3 rounded-xl bg-slate-50 p-3 text-sm text-slate-700">پیام تیم رواج: {order.adminNote}</p>}
           {order.status === "submitted" && <button type="button" onClick={() => void cancel(order.id)} disabled={busy} className="mt-3 inline-flex min-h-10 cursor-pointer items-center gap-1 text-xs font-bold text-rose-600 hover:underline"><X size={15}/> لغو درخواست</button>}

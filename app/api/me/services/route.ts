@@ -9,7 +9,7 @@ import { getWorkspaceMembership } from "@/lib/workspaces/service";
 import { isSameOriginMutation } from "@/lib/http/same-origin";
 import { consumeRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
 import { readPlusPublicAddonStates } from "@/lib/revenue/plus-public-addon-controls";
-import { SERVICE_ORDER_ENTITY, getServiceOrderAddon, readServiceOrderData, type ServiceOrderData } from "@/lib/revenue/plus-service-orders";
+import { SERVICE_ORDER_ENTITY, SERVICE_ORDER_PRODUCT_REQUIRED, getServiceOrderAddon, readServiceOrderData, type ServiceOrderData } from "@/lib/revenue/plus-service-orders";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -18,6 +18,7 @@ const bodySchema = z.object({
   workspaceId: z.string().min(1).max(120).optional(),
   serviceId: z.string().min(1).max(90),
   description: z.string().trim().max(2500).default(""),
+  productId: z.string().trim().min(1).max(160).optional(),
   quantity: z.number().int().min(1).max(20).default(1),
   referenceUrl: z.union([z.string().trim().url().max(500).refine((v) => /^https?:\/\//i.test(v)), z.literal("")]).optional(),
   requestKey: z.string().uuid(),
@@ -70,7 +71,18 @@ export async function POST(request: Request) {
   if (!membership) return json({ ok: false, message: "مجوز ثبت درخواست برای این فضای کاری را نداری." }, 403);
   const addon = getServiceOrderAddon(input.serviceId);
   if (!addon) return json({ ok: false, message: "خدمت انتخاب شده معتبر نیست." }, 400);
+  if (SERVICE_ORDER_PRODUCT_REQUIRED.has(addon.id) && !input.productId)
+    return json({ok:false,message:"برای این خدمت محصول منتشرشده را انتخاب کن."},400);
   try {
+    const product = input.productId ? await prisma.product.findUnique({
+      where:{id:input.productId},
+      select:{id:true,title:true,status:true,ownerWorkspaceId:true,creatorId:true,createdByUserId:true},
+    }) : null;
+    if (input.productId && (!product || product.status !== "published" ||
+      !(product.ownerWorkspaceId === membership.workspace.id ||
+        (membership.workspace.type === "personal" && !product.ownerWorkspaceId &&
+         (product.creatorId === userId || product.createdByUserId === userId)))))
+      return json({ok:false,message:"این محصول منتشرشده متعلق به فضای کاری انتخاب‌شده نیست."},403);
     const states = await readPlusPublicAddonStates();
     if (!states[addon.id]?.visible || !states[addon.id]?.enabled)
       return json({ ok: false, message: "ثبت درخواست این خدمت فعلاً فعال نیست." }, 409);
@@ -78,14 +90,14 @@ export async function POST(request: Request) {
     const existing = await prisma.adminRecord.findUnique({ where: { entity_recordId: { entity: SERVICE_ORDER_ENTITY, recordId } } });
     if (existing) {
       const saved = readServiceOrderData(existing.data);
-      if (!saved || saved.serviceId !== addon.id || saved.description !== input.description || saved.quantity !== input.quantity || saved.referenceUrl !== (input.referenceUrl || null))
+      if (!saved || saved.serviceId !== addon.id || saved.description !== input.description || (saved.productId??null)!==(input.productId??null) || saved.quantity !== input.quantity || saved.referenceUrl !== (input.referenceUrl || null))
         return json({ ok: false, message: "شناسه تکراری برای درخواست متفاوت استفاده شده است." }, 409);
       return json({ ok: true, order: { id: existing.id, ...saved }, repeated: true });
     }
     const now = new Date().toISOString();
     const data: ServiceOrderData = {
       serviceId: addon.id, serviceTitle: addon.title, workspaceId: membership.workspace.id,
-      createdByUserId: userId, description: input.description, quantity: input.quantity,
+      createdByUserId: userId, description: input.description, productId:product?.id??null, productTitle:product?.title??null, quantity: input.quantity,
       pricingMode: states[addon.id].pricingMode, unitPriceToman: states[addon.id].unitPriceToman,
       referenceUrl: input.referenceUrl || null, status: "submitted", adminNote: null,
       requestedAt: now, updatedAt: now,
@@ -97,7 +109,7 @@ export async function POST(request: Request) {
       return prisma.adminRecord.findUniqueOrThrow({ where: { entity_recordId: { entity: SERVICE_ORDER_ENTITY, recordId } } });
     });
     const saved = readServiceOrderData(created.data);
-    if (!saved || saved.serviceId !== addon.id || saved.description !== input.description || saved.quantity !== input.quantity || saved.referenceUrl !== (input.referenceUrl || null))
+    if (!saved || saved.serviceId !== addon.id || saved.description !== input.description || (saved.productId??null)!==(input.productId??null) || saved.quantity !== input.quantity || saved.referenceUrl !== (input.referenceUrl || null))
       return json({ ok: false, message: "درخواست تکراری با اطلاعات متفاوت است." }, 409);
     return json({ ok: true, order: { id: created.id, ...saved } }, 201);
   } catch {

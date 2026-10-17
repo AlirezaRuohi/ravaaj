@@ -1,6 +1,10 @@
 import { PLUS_ADDONS } from "@/lib/revenue/plus-v2-addons";
 
 export const SERVICE_ORDER_ENTITY = "rawag_plus_service_orders";
+export const SERVICE_ORDER_PRODUCT_REQUIRED = new Set([
+ "content-boost","feedback-forms-reactions","advanced-analytics-report","special-badges-themes",
+ "linkedin-introduction","article-with-link","followers-campaign"
+]);
 export const SERVICE_ORDER_STATUSES = ["submitted", "reviewing", "in_progress", "completed", "rejected", "cancelled"] as const;
 export type ServiceOrderStatus = (typeof SERVICE_ORDER_STATUSES)[number];
 
@@ -10,6 +14,8 @@ export type ServiceOrderData = {
   workspaceId: string;
   createdByUserId: string;
   description: string;
+  productId?: string | null;
+  productTitle?: string | null;
   quantity: number;
   pricingMode: "quote" | "fixed" | "monthly";
   unitPriceToman: number | null;
@@ -58,6 +64,8 @@ export function readServiceOrderData(value: unknown): ServiceOrderData | null {
     workspaceId: v.workspaceId,
     createdByUserId: v.createdByUserId,
     description: v.description,
+    productId: typeof v.productId === "string" ? v.productId : null,
+    productTitle: typeof v.productTitle === "string" ? v.productTitle : null,
     quantity: typeof v.quantity === "number" && Number.isInteger(v.quantity) && v.quantity > 0 ? v.quantity : 1,
     pricingMode: v.pricingMode === "fixed" || v.pricingMode === "monthly" ? v.pricingMode : "quote",
     unitPriceToman: Number.isSafeInteger(v.unitPriceToman) && Number(v.unitPriceToman) > 0 ? Number(v.unitPriceToman) : null,
