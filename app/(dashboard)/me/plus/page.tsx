@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "پلن‌ها و خدمات رواج پلاس | رواج", robots: { index: false, follow: false } };
 
 export default async function PlusHub({ searchParams }: {
-  searchParams: Promise<{ workspaceId?: string; workspace?: string; view?: string }>;
+  searchParams: Promise<{ workspaceId?: string; workspace?: string; view?: string; productId?: string }>;
 }) {
   const userId = await getSessionUserId();
   if (!userId) redirect("/auth?next=/me/plus");
@@ -64,6 +64,7 @@ export default async function PlusHub({ searchParams }: {
     }));
   return <PlusDashboardClient
     view={params.view === "services" ? "services" : "plans"}
+    initialProductId={params.productId}
     workspaces={workspaces.map(w => ({ id: w.id, name: w.displayName }))}
     workspaceId={selected.id}
     workspaceName={selected.displayName}

@@ -23,6 +23,7 @@ type Props = {
   addonPrices: AddonPrice[];
   addonStates: PlusPublicAddonStates | null;
   pricesAvailable: boolean;
+  initialProductId?: string;
   view?: "plans" | "services";
 };
 
@@ -77,7 +78,7 @@ function includedService(id: string, access: Access | null): boolean {
 
 export default function PlusDashboardClient({
   workspaces, workspaceId, workspaceName, periods: subscriptions, access, planPrices, addonPrices,
-  addonStates, pricesAvailable, view = "plans",
+  addonStates, pricesAvailable, initialProductId, view = "plans",
 }: Props) {
   const [months, setMonths] = useState("1");
   const [category, setCategory] = useState<AddonCategory | "all">("all");
@@ -96,6 +97,7 @@ export default function PlusDashboardClient({
   const currentName = !access ? "وضعیت اشتراک نامشخص"
     : subscriptions.length ? subscriptions.map(p => PLUS_V2_PLANS[p.planKey as PlusV2PlanKey]?.name ?? p.planKey).join(" + ")
       : "رایگان";
+  const withProduct = (url: string) => initialProductId ? url + (url.includes("?") ? "&" : "?") + "productId=" + encodeURIComponent(initialProductId) : url;
   const addWorkspace = (url: string) => {
     const separator = url.includes("?") ? "&" : "?";
     return url + separator + "workspaceId=" + encodeURIComponent(workspaceId);
@@ -122,7 +124,7 @@ export default function PlusDashboardClient({
             <div className="w-44 max-w-full">
               <RawagSelect label="فضای کاری" value={workspaceId}
                 options={workspaces.map(w => ({ value: w.id, label: w.name }))}
-                onChange={id => window.location.assign(addWorkspace(view === "services" ? "/me/plus?view=services" : "/me/plus").replace("workspaceId=" + encodeURIComponent(workspaceId), "workspaceId=" + encodeURIComponent(id)))} />
+                onChange={id => { const url = new URL(window.location.href); url.searchParams.set("workspaceId", id); window.location.assign(url.pathname + url.search); }} />
             </div>
           ) : <span className="max-w-48 truncate rounded-xl bg-slate-50 px-3 py-2" title={workspaceName}>{workspaceName}</span>}
         </div>
@@ -250,8 +252,8 @@ export default function PlusDashboardClient({
                 ? "/me/plus/growth?kind=" + growthKinds[service.id]
                 : directRoutes[service.id] ?? "/me/services?service=" + encodeURIComponent(service.id);
               const target = standalone && ready && cheapest && !included
-                ? addWorkspace("/me/plus/addons?code=" + encodeURIComponent(service.id))
-                : addWorkspace(action);
+                ? addWorkspace(withProduct("/me/plus/addons?code=" + encodeURIComponent(service.id)))
+                : addWorkspace(withProduct(action));
               return (
                 <article key={service.id} className="rawag-plus-card flex min-w-0 flex-col rounded-[22px] border border-violet-100 bg-white p-4 shadow-sm">
                   <div className="flex items-start gap-3">

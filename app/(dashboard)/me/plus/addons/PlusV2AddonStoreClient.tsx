@@ -18,7 +18,7 @@ type Quote = { ok?: boolean; checkoutAvailable: boolean;
   amount?: number; billableUnits?: number; reason?: string; message?: string; currency?: string };
 const formatAmount = (n: number) => n.toLocaleString("fa-IR");
 
-export default function PlusV2AddonStoreClient({ workspaceId, workspaceName, initialCode }: { workspaceId: string; workspaceName: string; initialCode?: string }) {
+export default function PlusV2AddonStoreClient({ workspaceId, workspaceName, initialCode, initialProductId }: { workspaceId: string; workspaceName: string; initialCode?: string; initialProductId?: string }) {
   const [overview, setOverview] = useState<Overview | null>(null);
   const [quotes, setQuotes] = useState<Record<string, Quote>>({});
   const [offerSelections, setOfferSelections] = useState<Record<string, string>>({});
@@ -97,7 +97,7 @@ export default function PlusV2AddonStoreClient({ workspaceId, workspaceName, ini
                 جزئیات
               </button>
               {quote?.ok ? (
-                <Link href={`/me/services?service=${encodeURIComponent(item.id)}&workspaceId=${encodeURIComponent(workspaceId)}`}
+                <Link href={`/me/services?service=${encodeURIComponent(item.id)}&workspaceId=${encodeURIComponent(workspaceId)}${initialProductId ? "&productId=" + encodeURIComponent(initialProductId) : ""}`}
                   className="rawag-plus-action flex min-h-11 cursor-pointer items-center justify-center rounded-xl bg-violet-700 px-2 text-xs font-black text-white hover:bg-violet-800 focus-visible:outline-2 focus-visible:outline-violet-500">ثبت درخواست بررسی</Link>
               ) : price ? (
                 <button type="button" onClick={() => { void check(item.id, price.termMonths, price.units); }}
