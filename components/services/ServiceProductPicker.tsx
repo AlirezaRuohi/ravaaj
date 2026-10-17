@@ -12,7 +12,7 @@ export default function ServiceProductPicker({workspaceId,value,onChange}:{works
   const [loading,setLoading]=useState(false);
   const [error,setError]=useState("");
   useEffect(()=>{
-    if(!workspaceId){setRows([]);return;}
+    if(!workspaceId)return;
     const controller=new AbortController();
     const timer=window.setTimeout(async()=>{
       setLoading(true);setError("");
