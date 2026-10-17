@@ -101,8 +101,22 @@ const TIER_DISPLAY: ReadonlyArray<{
 ];
 
 function numericFa(n: number) { return n.toLocaleString("fa-IR"); }
+const REFERENCE_MONTHLY: Record<PaidPlusV2PlanKey, number> = { discover: 217_000, growth: 979_000, peak: 1_969_000 };
+const SERVICE_ACTIONS: Readonly<Record<string, { href: string; label: string }>> = {
+  "ad-free": { href: "/me/revenue/plus-v2/addons", label: "بررسی دسترسی حذف تبلیغات" },
+  "prelaunch-chat": { href: "/products?status=building", label: "دیدن محصولات در حال ساخت" },
+  "partner-offers": { href: "/me/revenue/plus-v2/discover", label: "مشاهده پیشنهادهای همکاران" },
+  "priority-support": { href: "/me?view=support", label: "مراجعه به پشتیبانی" },
+  "content-boost": { href: "/me/revenue/plus-v2/growth", label: "انتخاب محصول برای بوست" },
+  "linkedin-introduction": { href: "/me/revenue/plus-v2/growth", label: "معرفی محصول در لینکدین" },
+  "article-with-link": { href: "/me/revenue/plus-v2/growth", label: "آماده‌سازی مقاله معرفی" },
+  "followers-campaign": { href: "/me/revenue/plus-v2/growth", label: "آماده‌سازی کمپین" },
+  "launch-growth-review-session": { href: "/me/revenue/plus-v2/growth", label: "بررسی سهمیه جلسه" },
+  "feedback-forms-reactions": { href: "/me/revenue/plus-v2", label: "تنظیم فرم بازخورد" },
+  "advanced-analytics-report": { href: "/me/revenue/plus-v2", label: "مشاهده ابزارهای گزارش" },
+};
 
-function AddonCard({ addon, onOpen, hidden, enabled, price }: { addon: PlusAddon; onOpen: (addon: PlusAddon) => void; hidden: boolean; enabled: boolean; price: number | null }) {
+function AddonCard({ addon, onOpen, hidden, enabled, price, ready }: { addon: PlusAddon; onOpen: (addon: PlusAddon) => void; hidden: boolean; enabled: boolean; price: number | null; ready: boolean }) {
   return (
     <article className={styles.addonCard} aria-label={addon.title} hidden={hidden}>
       <button
@@ -122,7 +136,7 @@ function AddonCard({ addon, onOpen, hidden, enabled, price }: { addon: PlusAddon
           </span>
         </span>
         <span className={styles.addonBottom}>
-          <span className={styles.unit}>{addon.unit}{price !== null ? ` · پایه: ${numericFa(price)} تومان` : ""}</span>
+          <span className={styles.unit}>{addon.unit}{price !== null ? ` · پایه: ${numericFa(price)} تومان` : ""}{!ready ? " · در دست اقدام" : ""}</span>
           <span className={styles.detailsButton}>{enabled ? "خرید و توضیحات" : "فعلاً غیرفعال"} <ArrowLeft size={16} aria-hidden="true" /></span>
         </span>
       </button>
@@ -267,6 +281,7 @@ export default function PlusStoreClient({ states, prices, addonPrices }: {
                   <p className={styles.planDescription}>{tier.short}</p>
                   <div className={styles.priceLine}>
                     <span>دوره انتخابی: {PERIODS.find((p) => p.months === periodMonths)?.label}</span>
+                    <span>قیمت مرجع کل دوره: <del>{numericFa(REFERENCE_MONTHLY[tier.key] * periodMonths)} تومان</del></span>
                     <strong>{(() => {
                       const approved = prices.find(p => p.planKey === tier.key && p.termMonths === periodMonths);
                       return approved
@@ -351,7 +366,7 @@ export default function PlusStoreClient({ states, prices, addonPrices }: {
           </div>
           <div className={styles.addonGrid} hidden={filteredAddons.length === 0}>
             {publicAddons.map((addon) => (
-              <AddonCard key={addon.id} addon={addon} price={addonPrices.find(p => p.code === addon.id)?.amount ?? null} hidden={!matchingAddonIds.has(addon.id)} enabled={states[addon.id]?.enabled !== false} onOpen={setSelectedAddon} />
+              <AddonCard key={addon.id} addon={addon} price={addonPrices.find(p => p.code === addon.id)?.amount ?? null} hidden={!matchingAddonIds.has(addon.id)} ready={states[addon.id]?.fulfillmentReady === true} enabled={states[addon.id]?.enabled !== false} onOpen={setSelectedAddon} />
             ))}
           </div>
           {filteredAddons.length === 0 && (
@@ -416,9 +431,11 @@ export default function PlusStoreClient({ states, prices, addonPrices }: {
                   </section>
                 </div>
                 <div className={styles.dialogFoot}>
+                  {states[selectedAddon.id]?.fulfillmentReady !== true && <p className="rounded-xl bg-amber-50 p-3 text-xs font-bold leading-6 text-amber-800">این خدمت هنوز برای تحویل خودکار آماده نیست. ثبت درخواست، فعال‌شدن سرویس یا مصرف سهمیه را تأیید نمی‌کند.</p>}
+                  {states[selectedAddon.id]?.standaloneSaleEnabled !== true && <p className="text-xs font-bold text-slate-500">فروش مستقل این خدمت در حال حاضر بسته است.</p>}
                   <span><LockKeyhole size={16} aria-hidden="true" /> فروش این خدمت هنوز فعال نیست. فقط درخواست بررسی بدون پرداخت ثبت می‌شود.</span>
                   {states[selectedAddon.id]?.enabled !== false ? (
-                    <a href={`/me/services?service=${encodeURIComponent(selectedAddon.id)}`} className={styles.dialogRequest}>ثبت درخواست این خدمت (بدون پرداخت) <ArrowLeft size={17} aria-hidden="true" /></a>
+                    <a href={SERVICE_ACTIONS[selectedAddon.id]?.href ?? `/me/services?service=${encodeURIComponent(selectedAddon.id)}`} className={styles.dialogRequest}>{SERVICE_ACTIONS[selectedAddon.id]?.label ?? "ثبت درخواست این خدمت (بدون پرداخت)"} <ArrowLeft size={17} aria-hidden="true" /></a>
                   ) : <button type="button" disabled className={styles.dialogDisabled}>ثبت درخواست این خدمت غیرفعال است</button>}
                 </div>
               </div>
