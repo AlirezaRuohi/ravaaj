@@ -33,7 +33,10 @@ const nextConfig: NextConfig = {
     ],
   },
   async redirects() {
-    return [{ source: "/auth2", destination: "/auth", permanent: true }];
+    return [
+      { source: "/auth2", destination: "/auth", permanent: true },
+      { source: "/rawag-plus-preview", destination: "/pricing", permanent: true },
+    ];
   },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
