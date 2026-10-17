@@ -39,17 +39,17 @@ const categoryStyles: Record<AddonCategory, string> = {
   help: "bg-amber-50 text-amber-700",
 };
 const directRoutes: Record<string, string> = {
-  "prelaunch-chat": "/products", "partner-offers": "/me/revenue/plus-v2/discover",
-  "product-selection-guide": "/me/revenue/plus-v2/discover",
+  "prelaunch-chat": "/products", "partner-offers": "/me/plus/discover",
+  "product-selection-guide": "/me/plus/discover",
   "priority-support": "/me?view=support",
-  "content-boost": "/me/revenue/plus-v2/growth",
-  "linkedin-introduction": "/me/revenue/plus-v2/growth",
-  "article-with-link": "/me/revenue/plus-v2/growth",
-  "followers-campaign": "/me/revenue/plus-v2/growth",
-  "launch-growth-review-session": "/me/revenue/plus-v2/growth",
-  "feedback-forms-reactions": "/me/revenue/plus-v2",
-  "advanced-analytics-report": "/me/revenue/plus-v2",
-  "advanced-conversation-management": "/me/revenue/plus-v2",
+  "content-boost": "/me/plus/growth",
+  "linkedin-introduction": "/me/plus/growth",
+  "article-with-link": "/me/plus/growth",
+  "followers-campaign": "/me/plus/growth",
+  "launch-growth-review-session": "/me/plus/growth",
+  "feedback-forms-reactions": "/me/plus/usage",
+  "advanced-analytics-report": "/me/plus/usage",
+  "advanced-conversation-management": "/me/plus/usage",
 };
 const fa = (value: number) => value.toLocaleString("fa-IR");
 const money = (value: number) => fa(value) + " تومان";
@@ -94,7 +94,6 @@ export default function PlusDashboardClient({
     return !match || normalize(item.title + " " + item.description + " " + item.details).includes(match);
   }), [addonStates, category, search]);
   const canSeeServiceStatus = addonStates !== null;
-  const includedServices = access === null ? null : PLUS_ADDONS.filter(service => includedService(service.id, access)).length;
   const activeKeys = new Set(subscriptions.map(p => p.planKey));
   const statusLabel = !access ? "اطلاعات دسترسی در دسترس نیست"
     : subscriptions.length ? subscriptions.map(p => PLUS_V2_PLANS[p.planKey as PlusV2PlanKey]?.name ?? p.planKey).join(" + ")
@@ -118,7 +117,6 @@ export default function PlusDashboardClient({
           <div className="mt-4 flex flex-wrap gap-2 text-[11px] font-bold">
             <span className="rounded-lg border border-violet-100 bg-white/85 px-2.5 py-1.5 text-violet-700">{fa(planKeys.length)} پلن عضویت</span>
             <span className="rounded-lg border border-violet-100 bg-white/85 px-2.5 py-1.5 text-violet-700">{fa(PLUS_ADDONS.length)} خدمت تعریف‌شده</span>
-            <span className="rounded-lg border border-violet-100 bg-white/85 px-2.5 py-1.5 text-slate-600">{includedServices === null ? "امکانات پلن: نامشخص" : fa(includedServices) + " امکان در پلن شما"}</span>
           </div>
           <a href="#plus-plans" className="mt-4 inline-flex min-h-10 w-fit cursor-pointer items-center gap-2 rounded-xl bg-violet-700 px-4 py-2 text-xs font-black text-white shadow-[0_7px_18px_rgba(109,40,217,0.15)] transition hover:-translate-y-0.5 hover:bg-violet-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 motion-reduce:transform-none">
             مقایسه پلن‌ها <ArrowLeft size={16} aria-hidden="true"/>
@@ -135,7 +133,7 @@ export default function PlusDashboardClient({
               ? <p className="mt-1 text-[11px] leading-6 text-slate-500">اعتبار تا {new Date(Math.min(...subscriptions.map(p => new Date(p.expiresAt).getTime()))).toLocaleDateString("fa-IR")}</p>
               : <p className="mt-1 text-[11px] leading-6 text-slate-500">امکانات پایه حساب در دسترس توست.</p>}
             {!access && <p role="status" className="mt-2 text-[11px] leading-5 text-amber-700">اطلاعات دقیق دسترسی هنوز بارگذاری نشده است.</p>}
-            <Link href="/me/revenue/plus-v2/subscriptions" className="mt-auto inline-flex min-h-10 items-center justify-between gap-2 rounded-xl border border-violet-100 bg-violet-50/70 px-3 py-2 pt-2 text-xs font-black text-violet-700 transition hover:border-violet-300 hover:bg-violet-100 focus-visible:outline-2 focus-visible:outline-violet-500 sm:mt-5">
+            <Link href="/me/plus/subscriptions" className="mt-auto inline-flex min-h-10 items-center justify-between gap-2 rounded-xl border border-violet-100 bg-violet-50/70 px-3 py-2 pt-2 text-xs font-black text-violet-700 transition hover:border-violet-300 hover:bg-violet-100 focus-visible:outline-2 focus-visible:outline-violet-500 sm:mt-5">
               مدیریت اشتراک <ArrowUpLeft size={16} aria-hidden="true"/>
             </Link>
           </section>
@@ -155,11 +153,11 @@ export default function PlusDashboardClient({
         </div>
       </div>
       <nav aria-label="دسترسی سریع رواج پلاس" className="mt-4 grid min-w-0 gap-2 border-t border-violet-100 pt-4 sm:grid-cols-3">
-        <Link href="/me/revenue/plus-v2/subscriptions" className="group flex min-h-12 min-w-0 cursor-pointer items-center gap-2.5 rounded-xl border border-violet-100 bg-white/85 px-3 py-2 text-xs font-black text-slate-700 transition hover:-translate-y-0.5 hover:border-violet-300 hover:bg-white hover:text-violet-700 focus-visible:outline-2 focus-visible:outline-violet-500 motion-reduce:transform-none">
+        <Link href="/me/plus/subscriptions" className="group flex min-h-12 min-w-0 cursor-pointer items-center gap-2.5 rounded-xl border border-violet-100 bg-white/85 px-3 py-2 text-xs font-black text-slate-700 transition hover:-translate-y-0.5 hover:border-violet-300 hover:bg-white hover:text-violet-700 focus-visible:outline-2 focus-visible:outline-violet-500 motion-reduce:transform-none">
           <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-violet-50 text-violet-700"><Layers3 size={17} aria-hidden="true"/></span>
           <span className="min-w-0 flex-1">اشتراک‌های من</span><ArrowUpLeft size={15} className="shrink-0 text-violet-600" aria-hidden="true"/>
         </Link>
-        <Link href={addWorkspace("/me/revenue/plus-v2")} className="group flex min-h-12 min-w-0 cursor-pointer items-center gap-2.5 rounded-xl border border-violet-100 bg-white/85 px-3 py-2 text-xs font-black text-slate-700 transition hover:-translate-y-0.5 hover:border-violet-300 hover:bg-white hover:text-violet-700 focus-visible:outline-2 focus-visible:outline-violet-500 motion-reduce:transform-none">
+        <Link href={addWorkspace("/me/plus/usage")} className="group flex min-h-12 min-w-0 cursor-pointer items-center gap-2.5 rounded-xl border border-violet-100 bg-white/85 px-3 py-2 text-xs font-black text-slate-700 transition hover:-translate-y-0.5 hover:border-violet-300 hover:bg-white hover:text-violet-700 focus-visible:outline-2 focus-visible:outline-violet-500 motion-reduce:transform-none">
           <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-violet-50 text-violet-700"><ShieldCheck size={17} aria-hidden="true"/></span>
           <span className="min-w-0 flex-1">سهمیه‌ها و امکانات</span><ArrowUpLeft size={15} className="shrink-0 text-violet-600" aria-hidden="true"/>
         </Link>
@@ -213,7 +211,7 @@ export default function PlusDashboardClient({
               <p>راهنمای انتخاب محصول: {fa(plan.account.productSelectionRequestsPerMonth)} در ماه</p>
             </div>}
             {key === "free" ? <Link href="/me?view=for-me" className="mt-3 flex min-h-11 items-center justify-center rounded-xl bg-slate-100 px-3 text-xs font-black text-slate-700 transition hover:bg-slate-200">ادامه با امکانات رایگان</Link>
-              : <Link href="/me/revenue/plus-v2/payment" className="mt-3 flex min-h-11 items-center justify-center gap-2 rounded-xl bg-violet-700 px-3 text-xs font-black text-white transition hover:bg-violet-800 focus-visible:outline-2 focus-visible:outline-violet-400">
+              : <Link href="/me/plus/payment" className="mt-3 flex min-h-11 items-center justify-center gap-2 rounded-xl bg-violet-700 px-3 text-xs font-black text-white transition hover:bg-violet-800 focus-visible:outline-2 focus-visible:outline-violet-400">
                 <CreditCard size={16}/> {current?"مدیریت یا تمدید":"بررسی شرایط فعال‌سازی"}</Link>}
           </article>;
         })}
@@ -304,8 +302,8 @@ export default function PlusDashboardClient({
       <h2 className="text-lg font-black">سهمیه و سوابق اشتراک</h2>
       <p className="mt-2 text-xs leading-7 text-slate-600">اطلاعات اشتراک‌های قدیمی حذف نمی‌شود؛ این داشبورد نسخه جدید رواج پلاس را نشان می‌دهد و سوابق مالی قبلی مستقل باقی می‌مانند.</p>
       <div className="mt-4 grid gap-3 sm:grid-cols-3">
-        <Link href={addWorkspace("/me/revenue/plus-v2")} className="flex min-h-20 items-center justify-between rounded-2xl border border-violet-100 p-4 text-xs font-black text-violet-700 transition hover:bg-violet-50"><span>مشاهده سهمیه واقعی</span><ArrowUpLeft size={18}/></Link>
-        <Link href="/me/revenue/plus-v2/subscriptions" className="flex min-h-20 items-center justify-between rounded-2xl border border-violet-100 p-4 text-xs font-black text-violet-700 transition hover:bg-violet-50"><span>مدیریت دوره و لغو اشتراک</span><ArrowUpLeft size={18}/></Link>
+        <Link href={addWorkspace("/me/plus/usage")} className="flex min-h-20 items-center justify-between rounded-2xl border border-violet-100 p-4 text-xs font-black text-violet-700 transition hover:bg-violet-50"><span>مشاهده سهمیه واقعی</span><ArrowUpLeft size={18}/></Link>
+        <Link href="/me/plus/subscriptions" className="flex min-h-20 items-center justify-between rounded-2xl border border-violet-100 p-4 text-xs font-black text-violet-700 transition hover:bg-violet-50"><span>مدیریت دوره و لغو اشتراک</span><ArrowUpLeft size={18}/></Link>
         <Link href="/me/revenue" className="flex min-h-20 items-center justify-between rounded-2xl border border-violet-100 p-4 text-xs font-black text-violet-700 transition hover:bg-violet-50"><span>سوابق مالی و اشتراک‌های قدیمی</span><ShieldCheck size={18}/></Link>
       </div>
     </section>

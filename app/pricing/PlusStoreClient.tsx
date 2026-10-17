@@ -103,17 +103,17 @@ const TIER_DISPLAY: ReadonlyArray<{
 function numericFa(n: number) { return n.toLocaleString("fa-IR"); }
 const REFERENCE_MONTHLY: Record<PaidPlusV2PlanKey, number> = { discover: 217_000, growth: 979_000, peak: 1_969_000 };
 const SERVICE_ACTIONS: Readonly<Record<string, { href: string; label: string }>> = {
-  "ad-free": { href: "/me/revenue/plus-v2/addons", label: "بررسی دسترسی حذف تبلیغات" },
+  "ad-free": { href: "/me/plus/addons", label: "بررسی دسترسی حذف تبلیغات" },
   "prelaunch-chat": { href: "/products?status=building", label: "دیدن محصولات در حال ساخت" },
-  "partner-offers": { href: "/me/revenue/plus-v2/discover", label: "مشاهده پیشنهادهای همکاران" },
+  "partner-offers": { href: "/me/plus/discover", label: "مشاهده پیشنهادهای همکاران" },
   "priority-support": { href: "/me?view=support", label: "مراجعه به پشتیبانی" },
-  "content-boost": { href: "/me/revenue/plus-v2/growth", label: "انتخاب محصول برای بوست" },
-  "linkedin-introduction": { href: "/me/revenue/plus-v2/growth", label: "معرفی محصول در لینکدین" },
-  "article-with-link": { href: "/me/revenue/plus-v2/growth", label: "آماده‌سازی مقاله معرفی" },
-  "followers-campaign": { href: "/me/revenue/plus-v2/growth", label: "آماده‌سازی کمپین" },
-  "launch-growth-review-session": { href: "/me/revenue/plus-v2/growth", label: "بررسی سهمیه جلسه" },
-  "feedback-forms-reactions": { href: "/me/revenue/plus-v2", label: "تنظیم فرم بازخورد" },
-  "advanced-analytics-report": { href: "/me/revenue/plus-v2", label: "مشاهده ابزارهای گزارش" },
+  "content-boost": { href: "/me/plus/growth", label: "انتخاب محصول برای بوست" },
+  "linkedin-introduction": { href: "/me/plus/growth", label: "معرفی محصول در لینکدین" },
+  "article-with-link": { href: "/me/plus/growth", label: "آماده‌سازی مقاله معرفی" },
+  "followers-campaign": { href: "/me/plus/growth", label: "آماده‌سازی کمپین" },
+  "launch-growth-review-session": { href: "/me/plus/growth", label: "بررسی سهمیه جلسه" },
+  "feedback-forms-reactions": { href: "/me/plus/usage", label: "تنظیم فرم بازخورد" },
+  "advanced-analytics-report": { href: "/me/plus/usage", label: "مشاهده ابزارهای گزارش" },
 };
 
 function AddonCard({ addon, onOpen, hidden, enabled, price, ready }: { addon: PlusAddon; onOpen: (addon: PlusAddon) => void; hidden: boolean; enabled: boolean; price: number | null; ready: boolean }) {
@@ -291,7 +291,7 @@ export default function PlusStoreClient({ states, prices, addonPrices }: {
                           : "قیمت کل این دوره هنوز در کاتالوگ تأیید نشده است";
                     })()}</strong>
                   </div>
-                  <a href="/me/revenue/plus-v2/payment"
+                  <a href="/me/plus/payment"
                     className={`${styles.planDisabled} cursor-pointer transition hover:border-violet-400 hover:text-violet-800 focus-visible:outline-2 focus-visible:outline-violet-600`}>
                     بررسی روش‌های پرداخت و وضعیت فعال‌سازی
                     <ArrowLeft size={16} aria-hidden="true" />

@@ -68,7 +68,7 @@ export default function PlusV2EarlyChatPanel({ slug }: { slug: string }) {
       ) : (
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-violet-50 p-4">
           <p className="inline-flex items-center gap-2 text-xs font-bold text-violet-800"><LockKeyhole size={16} /> {loggedIn ? "برای گفت‌وگوی پیش از عرضه، پلن کشف یا اوج لازم است." : "برای شروع گفت‌وگو وارد حساب خود شو."}</p>
-          <Link href={loggedIn ? "/rawag-plus-preview" : `/auth?next=${encodeURIComponent(`/products/${slug}`)}`}
+          <Link href={loggedIn ? "/pricing" : `/auth?next=${encodeURIComponent(`/products/${slug}`)}`}
             className="inline-flex min-h-11 items-center rounded-xl bg-white px-4 text-xs font-black text-violet-700 shadow-sm">
             {loggedIn ? "مشاهده پلن‌ها" : "ورود به رواج"}
           </Link>
