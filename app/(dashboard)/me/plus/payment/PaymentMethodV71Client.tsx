@@ -59,7 +59,7 @@ export default function PaymentMethodV71Client({workspaceId}:{workspaceId?:strin
  const button="min-h-11 cursor-pointer rounded-xl border px-3 text-xs font-bold transition hover:bg-violet-50 focus-visible:outline-2 focus-visible:outline-violet-500";
  return <main dir="rtl" className="mx-auto w-full max-w-5xl min-w-0 space-y-5 overflow-x-clip px-3 pb-[calc(5rem+env(safe-area-inset-bottom))] pt-6 sm:px-6">
   <section className="rounded-[24px] border border-violet-100 bg-gradient-to-l from-violet-50 to-white p-5 shadow-sm sm:p-7">
-   <Link href="/me/revenue/plus-v2/subscriptions" className="cursor-pointer text-xs font-bold text-violet-700 hover:underline">بازگشت به اشتراک‌ها</Link>
+   <Link href="/me/plus/subscriptions" className="cursor-pointer text-xs font-bold text-violet-700 hover:underline">بازگشت به اشتراک‌ها</Link>
    <h1 className="mt-3 text-xl font-black text-slate-900">روش‌های پرداخت رواج پلاس</h1>
    <p className="mt-2 text-xs font-semibold leading-7 text-slate-600">قیمت از کاتالوگ مصوب مدیر گرفته می‌شود. پرداخت تستی واقعی نیست؛ کارت‌به‌کارت فقط پس از تأیید واریز توسط مدیر فعال می‌شود.</p>
   </section>

@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "سهمیه و امکانات روا�
 
 export default async function PlusV2UsagePage({ searchParams }: { searchParams: Promise<{ workspaceId?: string }> }) {
   const userId = await getSessionUserId();
-  if (!userId) redirect("/auth?next=/me/revenue/plus-v2");
+  if (!userId) redirect("/auth?next=/me/plus/usage");
   const params = await searchParams;
   return <PlusV2UsageClient workspaceId={params.workspaceId} />;
 }

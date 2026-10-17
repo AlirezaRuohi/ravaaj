@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "فروشگاه خدمات افزوده رواج پلاس", robots: { index: false, follow: false } };
 export default async function AddonsPage({ searchParams }: { searchParams: Promise<{ workspaceId?: string }> }) {
   const userId = await getSessionUserId();
-  if (!userId) redirect("/auth?next=/me/revenue/plus-v2/addons");
+  if (!userId) redirect("/auth?next=/me/plus/addons");
   const spaces = await listUserWorkspaces(userId);
   const params = await searchParams;
   const selected = spaces.find(x => x.id === params.workspaceId) ?? spaces[0];

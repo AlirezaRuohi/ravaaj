@@ -51,7 +51,7 @@ export default function PlusV2AddonStoreClient({ workspaceId, workspaceName }: {
       <h1 className="mt-2 text-2xl font-black text-slate-950">خدمات افزوده، متناسب با نیازت</h1>
       <p className="mt-3 max-w-3xl text-sm font-semibold leading-8 text-slate-600">۱۸ خدمت مستقل برای حساب یا فضای کاری. قیمت‌ها فقط از کاتالوگ تأییدشده نمایش داده می‌شوند. قبل از خرید سهمیه رایگان و سهمیه اشتراک بررسی می‌شود.</p>
       <p className="mt-2 text-xs font-bold text-slate-500">فضای کاری انتخاب‌شده: {workspaceName}</p>
-      <Link href="/me/revenue/plus-v2" className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-white px-4 text-xs font-black text-violet-700">بازگشت به سهمیه‌های اشتراک</Link>
+      <Link href="/me/plus/usage" className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-white px-4 text-xs font-black text-violet-700">بازگشت به سهمیه‌های اشتراک</Link>
     </section>
     <section role="status" className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs font-bold leading-7 text-amber-900">
       <div className="flex items-center gap-2"><ShieldCheck size={19}/> فروش زنده هنوز فعال نشده است</div>

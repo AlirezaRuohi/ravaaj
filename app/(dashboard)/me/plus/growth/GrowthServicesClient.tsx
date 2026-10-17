@@ -97,7 +97,7 @@ export default function GrowthServicesClient({ workspaces, initialWorkspaceId }:
         سهمیه‌ها برای یک فضای کاری هستند. هر خدمت ابتدا رزرو و بعد از بررسی ظرفیت توسط تیم رواج اجرا می‌شود؛ بازدید، فروش یا رتبه گوگل تضمین نیست.
       </p>
       <div className="mt-4 flex flex-wrap gap-3">
-        <Link href="/me/revenue/plus-v2" className="inline-flex min-h-11 items-center rounded-xl bg-white px-4 text-xs font-black text-violet-700"><ChevronLeft size={16}/> سهمیه‌های حساب</Link>
+        <Link href="/me/plus/usage" className="inline-flex min-h-11 items-center rounded-xl bg-white px-4 text-xs font-black text-violet-700"><ChevronLeft size={16}/> سهمیه‌های حساب</Link>
         <button type="button" onClick={() => void load()} className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-violet-200 bg-white px-4 text-xs font-black text-violet-700"><RefreshCw size={16}/> به‌روزرسانی</button>
       </div>
     </section>

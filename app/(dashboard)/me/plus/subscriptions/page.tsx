@@ -11,6 +11,6 @@ export const metadata: Metadata = {
 
 export default async function SubscriptionManagerPage() {
   const userId = await getSessionUserId();
-  if (!userId) redirect("/auth?next=/me/revenue/plus-v2/subscriptions");
+  if (!userId) redirect("/auth?next=/me/plus/subscriptions");
   return <SubscriptionManagerClient />;
 }

@@ -96,7 +96,7 @@ export default function SubscriptionManagerClient() {
   return (
     <main dir="rtl" className="mx-auto w-full max-w-6xl min-w-0 px-3 pb-14 pt-5 sm:px-6 sm:pt-8">
       <div className="rounded-[25px] border border-violet-100 bg-gradient-to-l from-violet-50 via-white to-white p-5 shadow-sm sm:p-8">
-        <Link href="/me/revenue/plus-v2" className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm font-extrabold text-violet-700 transition hover:gap-3 focus-visible:outline-2 focus-visible:outline-violet-500 motion-reduce:transition-none">
+        <Link href="/me/plus/usage" className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm font-extrabold text-violet-700 transition hover:gap-3 focus-visible:outline-2 focus-visible:outline-violet-500 motion-reduce:transition-none">
           <ArrowRight size={17} aria-hidden="true" /> بازگشت به مدیریت رواج پلاس
         </Link>
         <h1 className="mt-3 text-2xl font-black text-slate-900 sm:text-3xl">اشتراک‌ها و دوره‌های پرداخت</h1>

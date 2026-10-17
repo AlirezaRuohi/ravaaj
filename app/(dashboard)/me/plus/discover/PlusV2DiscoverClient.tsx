@@ -112,7 +112,7 @@ export default function PlusV2DiscoverClient() {
       <p className="text-xs font-black text-violet-700">رواج پلاس / فاز کشف</p>
       <h1 className="mt-2 text-2xl font-black text-slate-950 sm:text-3xl">امکانات کشف و ارتباط</h1>
       <p className="mt-3 max-w-3xl text-sm font-semibold leading-8 text-slate-600">پیشنهادهای واقعی، ارتباط مستقیم با سازنده، راهنمای انتخاب و اعلان محصولات مناسب علاقه تو؛ همه با مدیریت و تنظیمات شخصی.</p>
-      <Link href="/me/revenue/plus-v2" className="mt-4 inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-white px-4 text-xs font-black text-violet-700 shadow-sm"><ChevronLeft size={17} /> وضعیت اشتراک و سهمیه‌ها</Link>
+      <Link href="/me/plus/usage" className="mt-4 inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-white px-4 text-xs font-black text-violet-700 shadow-sm"><ChevronLeft size={17} /> وضعیت اشتراک و سهمیه‌ها</Link>
     </section>
     {loading ? <p role="status" className="text-sm font-bold text-slate-600">در حال بررسی امکانات حساب...</p> : null}
     {notice ? <p role="status" className="rounded-xl border border-violet-100 bg-violet-50 p-4 text-xs font-bold leading-7 text-violet-900">{notice}</p> : null}
@@ -142,7 +142,7 @@ export default function PlusV2DiscoverClient() {
             <input disabled={!allowSelection || busy} type="number" min={0} value={budgetMax} onChange={(event) => setBudgetMax(event.target.value)} className={inputClass + " mt-2"} /></label>
         </div>
         <div className="flex flex-wrap items-center gap-3"><button disabled={!allowSelection || busy || !brief.trim()} type="submit" className={buttonClass}><Send size={16} /> ثبت درخواست</button>
-          {!allowSelection && <Link href="/rawag-plus-preview" className="text-xs font-black text-violet-700">مقایسه پلن‌ها</Link>}</div>
+          {!allowSelection && <Link href="/pricing" className="text-xs font-black text-violet-700">مقایسه پلن‌ها</Link>}</div>
       </form>
       {overview?.selectionRequests.length ? <div className="mt-5 space-y-2 border-t border-slate-100 pt-4">
         <h3 className="text-xs font-black text-slate-800">درخواست‌های قبلی</h3>

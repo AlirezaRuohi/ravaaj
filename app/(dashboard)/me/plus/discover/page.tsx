@@ -8,6 +8,6 @@ export const metadata: Metadata = { title: "امکانات کشف | رواج پ�
 
 export default async function PlusV2DiscoverPage() {
   const userId = await getSessionUserId();
-  if (!userId) redirect("/auth?next=/me/revenue/plus-v2/discover");
+  if (!userId) redirect("/auth?next=/me/plus/discover");
   return <PlusV2DiscoverClient />;
 }

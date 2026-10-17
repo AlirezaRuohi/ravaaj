@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "روش‌های پرداخت روا�
 export default async function PaymentV71Page({searchParams}:{
  searchParams:Promise<{workspaceId?:string}>}) {
  const userId=await getSessionUserId();
- if(!userId)redirect("/auth?next=/me/revenue/plus-v2/payment");
+ if(!userId)redirect("/auth?next=/me/plus/payment");
  const query=await searchParams;
  return <PaymentMethodV71Client workspaceId={query.workspaceId}/>;
 }

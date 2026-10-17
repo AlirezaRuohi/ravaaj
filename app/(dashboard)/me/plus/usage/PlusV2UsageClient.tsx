@@ -179,13 +179,13 @@ export default function PlusV2UsageClient({ workspaceId }: { workspaceId?: strin
         </div>
       </section>
       <div className="mt-4 flex flex-wrap gap-3">
-        <Link href="/me/revenue/plus-v2/subscriptions" className="inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-violet-200 bg-white px-4 text-xs font-black text-violet-700 transition hover:bg-violet-50 focus-visible:outline-2 focus-visible:outline-violet-500">اشتراک‌ها و لغو دوره</Link>
-        <Link href="/me/revenue/plus-v2/addons" className="inline-flex min-h-11 items-center rounded-xl border border-violet-200 bg-white px-4 text-xs font-black text-violet-700 hover:bg-violet-50">فروشگاه خدمات افزوده</Link>
-        <Link href={`/me/revenue/plus-v2/growth${data?.scope.workspaceId ? "?workspaceId=" + encodeURIComponent(data.scope.workspaceId) : ""}`}
+        <Link href="/me/plus/subscriptions" className="inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-violet-200 bg-white px-4 text-xs font-black text-violet-700 transition hover:bg-violet-50 focus-visible:outline-2 focus-visible:outline-violet-500">اشتراک‌ها و لغو دوره</Link>
+        <Link href="/me/plus/addons" className="inline-flex min-h-11 items-center rounded-xl border border-violet-200 bg-white px-4 text-xs font-black text-violet-700 hover:bg-violet-50">فروشگاه خدمات افزوده</Link>
+        <Link href={`/me/plus/growth${data?.scope.workspaceId ? "?workspaceId=" + encodeURIComponent(data.scope.workspaceId) : ""}`}
           className="inline-flex min-h-11 items-center rounded-xl border border-violet-200 bg-white px-4 text-xs font-black text-violet-700 hover:bg-violet-50">
           خدمات رشد: بوست، کمپین و مشاوره
         </Link>
-        <Link href="/me/revenue/plus-v2/discover" className="inline-flex min-h-11 items-center rounded-xl border border-violet-200 bg-white px-4 text-xs font-black text-violet-700 hover:bg-violet-50">خدمات کشف</Link>
+        <Link href="/me/plus/discover" className="inline-flex min-h-11 items-center rounded-xl border border-violet-200 bg-white px-4 text-xs font-black text-violet-700 hover:bg-violet-50">خدمات کشف</Link>
       </div>
       {loading ? <p role="status" className="mt-8 text-sm font-bold text-slate-600">در حال دریافت وضعیت سهمیه‌ها...</p> : null}
       {error ? <div role="alert" className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm font-bold leading-7 text-amber-900">{error}</div> : null}
@@ -215,8 +215,8 @@ export default function PlusV2UsageClient({ workspaceId }: { workspaceId?: strin
           {data.quotaWarning ? <p role="status" className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm font-bold leading-7 text-amber-900">{data.quotaWarning}</p> : null}
           <div className="mt-7 flex flex-wrap gap-3 text-sm font-bold">
             <Link href="/me/workspaces" className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl bg-violet-700 px-5 py-2 text-white transition hover:bg-violet-800"><UsersRound size={17} /> مدیریت اعضا</Link>
-            <Link href="/me/revenue/plus-v2/discover" className="inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-violet-200 bg-white px-5 py-2 text-violet-700 transition hover:bg-violet-50">امکانات کشف و ارتباط</Link>
-            <Link href="/plus-v2-preview" className="inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-violet-200 px-5 py-2 text-violet-700 transition hover:bg-violet-50">مقایسه پلن‌ها</Link>
+            <Link href="/me/plus/discover" className="inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-violet-200 bg-white px-5 py-2 text-violet-700 transition hover:bg-violet-50">امکانات کشف و ارتباط</Link>
+            <Link href="/pricing" className="inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-violet-200 px-5 py-2 text-violet-700 transition hover:bg-violet-50">مقایسه پلن‌ها</Link>
           </div>
           <FeedbackManager workspaceId={data.scope.workspaceId} enabled={data.v2FeaturesEnabled} />
         </>

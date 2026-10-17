@@ -12,7 +12,7 @@ export default async function GrowthServicesPage({ searchParams }: {
   searchParams: Promise<{ workspaceId?: string }>;
 }) {
   const userId = await getSessionUserId();
-  if (!userId) redirect("/auth?next=/me/revenue/plus-v2/growth");
+  if (!userId) redirect("/auth?next=/me/plus/growth");
   const rows = await listUserWorkspaces(userId);
   const workspaces = rows.filter(x => canManageWorkspaceContent(x.role))
     .map(x => ({ id: x.id, displayName: x.displayName }));
