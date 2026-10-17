@@ -647,6 +647,28 @@ button:focus-visible svg.lucide-x {
 }
 
 
+
+.rawag-plus-ui :is(a[href], button) {
+  transition-property: background-color, border-color, color, box-shadow;
+  transition-duration: 300ms;
+  transition-timing-function: cubic-bezier(.22,1,.36,1);
+}
+.rawag-plus-ui :is(a[href], button:not(:disabled)) {
+  cursor: pointer;
+}
+.rawag-plus-ui :is(a[href], button):focus-visible {
+  outline: 2px solid #7c3aed;
+  outline-offset: 3px;
+}
+.rawag-plus-ui button:disabled {
+  cursor: not-allowed;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rawag-plus-ui :is(a[href], button) {
+    transition: none;
+  }
+}
+
 /* Scoped, layout-stable motion for the active Rawag Plus workflow. */
 .rawag-plus-ui .rawag-plus-card,
 .rawag-plus-ui .rawag-plus-free-strip {
