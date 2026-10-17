@@ -33,7 +33,7 @@ const statuses: Record<string, string> = {
 };
 const card = "rounded-[24px] border border-violet-100 bg-white p-5 shadow-sm sm:p-6";
 const field = "mt-2 min-h-11 w-full rounded-xl border border-violet-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-100";
-const button = "inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl bg-violet-700 px-4 text-xs font-black text-white hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-40";
+const button = "rawag-plus-action inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl bg-violet-700 px-4 text-xs font-black text-white hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-40";
 const formatDate = (date: string) => new Date(date).toLocaleString("fa-IR", { dateStyle: "medium", timeStyle: "short" });
 
 export default function GrowthServicesClient({ workspaces, initialWorkspaceId, initialKind, initialProductId }: { workspaces: WorkspaceOption[]; initialWorkspaceId: string; initialKind?: Kind; initialProductId?: string }) {
@@ -88,6 +88,7 @@ export default function GrowthServicesClient({ workspaces, initialWorkspaceId, i
     && x.quotaEnd && new Date(x.quotaEnd) > new Date()).length;
   const eligible = data?.enabled && (data.plan === "growth" || data.plan === "peak");
   const productRequired = kind === "boost" || kind === "followers";
+  const briefRequired = kind !== "boost" && kind !== "consultation";
   return <main dir="rtl" className="rawag-plus-ui w-full min-w-0 space-y-5 pb-16">
     <section className="rounded-[26px] border border-violet-100 bg-gradient-to-l from-violet-50 via-white to-white p-6 sm:p-9">
       <p className="text-xs font-black text-violet-700">رواج پلاس / رشد و خدمات اختصاصی</p>
@@ -134,10 +135,10 @@ export default function GrowthServicesClient({ workspaces, initialWorkspaceId, i
       }}>
         {productRequired && <ServiceProductPicker workspaceId={workspaceId} value={productId}
           onChange={id=>{if(eligible&&!busy){setProductId(id);setKey("");}}}/>}
-        <label className="block text-xs font-black text-slate-700">توضیحات و هدف درخواست
-          <textarea className={field + " min-h-28"} required maxLength={1500} rows={4} value={brief}
+        <label className="block text-xs font-black text-slate-700">{briefRequired ? "توضیحات اختصاصی خدمت" : "توضیح تکمیلی (اختیاری)"}
+          <textarea className={field + " min-h-28"} required={briefRequired} maxLength={1500} rows={4} value={brief}
             onChange={e => setBrief(e.target.value)} disabled={!eligible || busy}
-            placeholder="نام محصول، پیام اصلی، مخاطب هدف و توضیحات ضروری را وارد کن." />
+            placeholder={briefRequired ? "پیام اصلی، مخاطب هدف و اطلاعات ضروری اجرا" : "در صورت نیاز توضیح بیشتری بنویس؛ اطلاعات محصول انتخاب‌شده ثبت است."} />
         </label>
         {kind === "followers" && <>
           <label className="block text-xs font-black text-slate-700">حداکثر تعداد گیرندگان رضایت‌داده
@@ -149,7 +150,7 @@ export default function GrowthServicesClient({ workspaces, initialWorkspaceId, i
             می‌پذیرم که پیام فقط به دنبال‌کنندگانی ارسال شود که جداگانه رضایت داده‌اند؛ هیچ اطلاعات تماس یا فهرست خصوصی دریافت نمی‌کنم.
           </label>
         </>}
-        <button type="submit" className={button} disabled={!eligible || busy || !brief.trim() || (productRequired && !productId) || (kind === "followers" && !confirmConsent)}>
+        <button type="submit" className={button} disabled={!eligible || busy || (briefRequired && !brief.trim()) || (productRequired && !productId) || (kind === "followers" && !confirmConsent)}>
           {busy ? "در حال ثبت..." : "ثبت درخواست و رزرو سهمیه"}
         </button>
       </form>

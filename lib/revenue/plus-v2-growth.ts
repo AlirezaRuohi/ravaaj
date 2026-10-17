@@ -106,7 +106,10 @@ export async function reserveGrowthService(input: {
   const workspaceId = required(input.workspaceId, 100, "فضای کاری");
   await assertMaker(input.userId, workspaceId);
   const kind = kindOf(input.kind);
-  const brief = required(input.brief, 1500, "توضیحات درخواست");
+  const brief = (kind === "boost" || kind === "consultation")
+    && (input.brief === undefined || input.brief === null || input.brief === "")
+    ? (kind === "boost" ? "درخواست بوست برای محصول انتخاب‌شده" : "درخواست بررسی زمان جلسه مشاوره")
+    : required(input.brief, 1500, "توضیحات درخواست");
   const key = required(input.idempotencyKey, 80, "شناسه درخواست");
   if (!/^[A-Za-z0-9_-]{12,80}$/.test(key)) throw new GrowthV2Error("INVALID_KEY", "شناسه درخواست معتبر نیست.");
   const productId = typeof input.productId === "string" ? input.productId.trim() : "";

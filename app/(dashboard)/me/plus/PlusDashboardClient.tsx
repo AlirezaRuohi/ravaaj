@@ -242,7 +242,13 @@ export default function PlusDashboardClient({
               const standalone = Boolean(state?.standaloneSaleEnabled);
               const offers = addonPrices.filter(p => p.code === service.id).sort((a,b) => a.amount-b.amount);
               const cheapest = offers[0];
-              const action = directRoutes[service.id] ?? "/me/services?service=" + encodeURIComponent(service.id);
+              const growthKinds: Record<string, string> = {
+                "content-boost": "boost", "linkedin-introduction": "linkedin", "article-with-link": "article",
+                "followers-campaign": "followers", "launch-growth-review-session": "consultation",
+              };
+              const action = growthKinds[service.id]
+                ? "/me/plus/growth?kind=" + growthKinds[service.id]
+                : directRoutes[service.id] ?? "/me/services?service=" + encodeURIComponent(service.id);
               const target = standalone && ready && cheapest && !included
                 ? addWorkspace("/me/plus/addons?code=" + encodeURIComponent(service.id))
                 : addWorkspace(action);

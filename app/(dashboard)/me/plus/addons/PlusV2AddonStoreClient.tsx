@@ -51,7 +51,7 @@ export default function PlusV2AddonStoreClient({ workspaceId, workspaceName, ini
     <section className="rounded-[26px] border border-violet-100 bg-gradient-to-l from-violet-50 via-white to-white p-6 sm:p-9">
       <p className="text-xs font-black text-violet-700">رواج پلاس / فاز ۵</p>
       <h1 className="mt-2 text-2xl font-black text-slate-950">خدمات افزوده، متناسب با نیازت</h1>
-      <p className="mt-3 max-w-3xl text-sm font-semibold leading-8 text-slate-600">۱۸ خدمت مستقل برای حساب یا فضای کاری. قیمت‌ها فقط از کاتالوگ تأییدشده نمایش داده می‌شوند. قبل از خرید سهمیه رایگان و سهمیه اشتراک بررسی می‌شود.</p>
+      <p className="mt-3 max-w-3xl text-sm font-semibold leading-8 text-slate-600">{initialCode ? "جزئیات و وضعیت سفارش خدمت انتخاب‌شده را بررسی کن." : `${PLUS_ADDONS.length.toLocaleString("fa-IR")} خدمت ثبت‌شده در کاتالوگ؛ شرایط هر خدمت قبل از اقدام بررسی می‌شود.`}</p>
       <p className="mt-2 text-xs font-bold text-slate-500">فضای کاری انتخاب‌شده: {workspaceName}</p>
       
     </section>
@@ -71,7 +71,7 @@ export default function PlusV2AddonStoreClient({ workspaceId, workspaceName, ini
           <div className="flex items-start gap-3"><span className="grid size-11 shrink-0 place-items-center rounded-xl bg-violet-50 text-violet-700"><item.Icon size={23}/></span>
             <div><h2 className="text-sm font-black text-slate-900">{item.title}</h2><p className="mt-1 text-xs font-bold text-slate-500">{item.description}</p></div>
           </div>
-          <p className="mt-4 flex-1 text-xs font-semibold leading-7 text-slate-600">{item.description}</p>
+          <div className="flex-1" />
           <div className="mt-4 border-t border-slate-100 pt-4">
             <p className="text-xs font-bold text-slate-500">واحد خدمت: {item.unit}</p>
             <p className="mt-2 text-xs font-black text-slate-800">{price ? `قیمت مصوب: ${formatAmount(price.amount)} تومان برای ${price.units} واحد / ${price.termMonths} ماه` : "قیمت تأییدشده منتشر نشده است"}</p>
@@ -91,12 +91,20 @@ export default function PlusV2AddonStoreClient({ workspaceId, workspaceName, ini
             {quote?.allowance?.needed === false && <p className="mt-2 text-xs font-bold text-emerald-800">این تعداد در سهمیه پلن تو موجود است و به خرید اضافه نیاز ندارد.</p>}
             {quote?.allowance?.needed === true && quote.billableUnits !== undefined && <p className="mt-2 text-xs font-bold text-violet-800">تعداد نیازمند خرید: {formatAmount(quote.billableUnits)} واحد · مبلغ استعلامی: {formatAmount(quote.amount ?? 0)} تومان (پرداخت غیرفعال)</p>}
             {quote?.allowance?.needed === true && <p className="mt-2 text-xs font-bold text-slate-500">سهمیه اضافه نیاز است؛ پرداخت تا پایان آزمون فعال نمی‌شود.</p>}
-            <div className="mt-3 flex flex-wrap gap-2">
-              <button type="button" disabled={!price} onClick={() => { if (price) void check(item.id, price.termMonths, price.units); }}
-                className="min-h-11 cursor-pointer rounded-xl border border-violet-200 px-3 text-xs font-black text-violet-700 hover:bg-violet-50 disabled:cursor-not-allowed disabled:opacity-40">استعلام سهمیه و قیمت</button>
-              <Link href={`/me/services?service=${encodeURIComponent(item.id)}&workspaceId=${encodeURIComponent(workspaceId)}`}
-                className="inline-flex min-h-11 cursor-pointer items-center rounded-xl bg-violet-700 px-3 text-xs font-black text-white transition hover:bg-violet-800">ثبت درخواست بررسی</Link>
-              <button type="button" disabled className="min-h-11 cursor-not-allowed rounded-xl bg-slate-100 px-4 text-xs font-black text-slate-500">پرداخت فعلاً غیرفعال</button>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <button type="button" onClick={() => setDetailCode(item.id)}
+                className="rawag-plus-action min-h-11 cursor-pointer rounded-xl border border-violet-200 px-2 text-xs font-black text-violet-700 hover:bg-violet-50 focus-visible:outline-2 focus-visible:outline-violet-600">
+                جزئیات
+              </button>
+              {quote?.ok ? (
+                <Link href={`/me/services?service=${encodeURIComponent(item.id)}&workspaceId=${encodeURIComponent(workspaceId)}`}
+                  className="rawag-plus-action flex min-h-11 cursor-pointer items-center justify-center rounded-xl bg-violet-700 px-2 text-xs font-black text-white hover:bg-violet-800 focus-visible:outline-2 focus-visible:outline-violet-500">ثبت درخواست بررسی</Link>
+              ) : price ? (
+                <button type="button" onClick={() => { void check(item.id, price.termMonths, price.units); }}
+                  className="rawag-plus-action min-h-11 cursor-pointer rounded-xl bg-violet-700 px-2 text-xs font-black text-white hover:bg-violet-800 focus-visible:outline-2 focus-visible:outline-violet-500">
+                  استعلام سهمیه
+                </button>
+              ) : <span className="flex min-h-11 items-center justify-center rounded-xl bg-slate-100 px-2 text-xs font-bold text-slate-500">قیمت نامشخص</span>}
             </div>
           </div>
         </article>;
@@ -125,5 +133,12 @@ export default function PlusV2AddonStoreClient({ workspaceId, workspaceName, ini
       </div>
     </section>
     <p className="flex items-center gap-2 text-xs font-bold text-slate-500"><AlertCircle size={16}/> نتیجه تبلیغ، فروش، بازدید یا رتبه موتور جست‌وجو تضمین‌شده نیست.</p>
+    {detailCode && (() => {
+      const service = PLUS_ADDONS.find(item => item.id === detailCode);
+      if (!service) return null;
+      return <PlusDetailsDialog key={service.id} title={service.title} description={service.details}
+        lines={["واحد خدمت: " + service.unit, "ثبت درخواست به معنی خرید قطعی نیست."]}
+        onClose={() => setDetailCode(null)} />;
+    })()}
   </main>;
 }
