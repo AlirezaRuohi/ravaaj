@@ -17,6 +17,7 @@ const field = "w-full rounded-2xl border border-violet-100 bg-white px-4 py-3 te
 
 export default function ServiceOrdersClient({ initialServiceId, initialWorkspaceId, initialProductId="" }: { initialServiceId: string; initialWorkspaceId: string; initialProductId?: string }) {
   const [orders, setOrders] = useState<Order[]>([]);
+  const [showNewRequest, setShowNewRequest] = useState(Boolean(initialServiceId));
   const [workspaceId, setWorkspaceId] = useState("");
   const [serviceId, setServiceId] = useState(PLUS_ADDONS.some((a) => a.id === initialServiceId) ? initialServiceId : PLUS_ADDONS[0].id);
   const [chooseOpen, setChooseOpen] = useState(false);
@@ -85,17 +86,35 @@ export default function ServiceOrdersClient({ initialServiceId, initialWorkspace
     finally { setBusy(false); }
   }
 
-  return <main dir="rtl" className="mx-auto w-full max-w-5xl space-y-5 px-3 pb-16 pt-5 sm:px-6">
+  return <main dir="rtl" className="w-full min-w-0 space-y-5 pb-12">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div><p className="text-xs font-black text-violet-700">رواج پلاس · خدمات جانبی</p>
-        <h1 className="mt-1 text-2xl font-black text-slate-900">درخواست‌ها و خدمات من</h1>
-        <p className="mt-2 text-sm leading-7 text-slate-600">هر ۱۸ خدمت را اینجا درخواست بده و مراحل بررسی را دنبال کن. ثبت درخواست به‌معنی خرید یا رزرو قطعی نیست.</p>
+        <h1 className="mt-1 text-2xl font-black text-slate-900">پیگیری خدمات</h1>
+        <p className="mt-2 text-sm leading-7 text-slate-600">وضعیت درخواست‌های اجرایی، نتیجه و پیام‌های تیم رواج را اینجا پیگیری کن.</p>
       </div>
-      <Link href="/pricing" className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-violet-200 px-4 text-sm font-bold text-violet-700 transition hover:bg-violet-50"><ArrowRight size={16}/> خدمات و پلن‌ها</Link>
+      <button type="button" onClick={() => setShowNewRequest(value => !value)} aria-expanded={showNewRequest} aria-controls="plus-service-request-form"
+        className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-violet-200 bg-white px-4 text-sm font-bold text-violet-700 transition-colors hover:bg-violet-50 focus-visible:outline-2 focus-visible:outline-violet-600">
+        {showNewRequest ? "بستن فرم درخواست" : "درخواست خدمت جدید"}</button>
     </div>
     {error && <p role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-3 text-sm font-bold text-rose-700">{error}</p>}
     {feedback && <p role="status" className="flex items-center gap-2 rounded-2xl border border-emerald-100 bg-emerald-50 p-3 text-sm font-bold text-emerald-700"><CheckCircle2 size={18}/>{feedback}</p>}
-    <form className={panel + " space-y-4"} onSubmit={(e) => void submit(e)}>
+    <section className={panel}>
+      <div className="mb-4 flex items-center justify-between gap-3"><h2 className="text-lg font-black text-slate-900">درخواست‌های ثبت شده</h2>
+        <button type="button" onClick={() => void refresh()} disabled={busy || loading} className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border border-violet-100 px-3 text-xs font-bold text-violet-700 hover:bg-violet-50"><RefreshCw size={15}/> به‌روزرسانی</button></div>
+      {loading ? <p className="text-sm text-slate-500">در حال دریافت درخواست‌ها…</p> : error ? <p className="text-sm font-bold text-rose-600">بارگذاری درخواست‌ها ناموفق بود.</p> : orders.length === 0 ?
+        <p className="rounded-xl bg-slate-50 p-5 text-center text-sm text-slate-500">هنوز درخواستی ثبت نکرده‌ای.</p> :
+        <div className="space-y-3">{orders.map((order) => <article key={order.id} className="rounded-2xl border border-slate-100 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-black text-slate-800">{order.serviceTitle}</h3>
+            <span className="rounded-full bg-violet-50 px-3 py-1 text-xs font-bold text-violet-700">{SERVICE_ORDER_STATUS_LABELS[order.status]}</span></div>
+          {order.productTitle && <p className="mt-2 text-xs font-bold text-violet-700">محصول: {order.productTitle}</p>}
+          {order.description && <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-slate-600">{order.description}</p>}
+          <p className="mt-2 text-xs text-slate-400">{new Date(order.requestedAt).toLocaleDateString("fa-IR")} · {order.quantity} واحد · {order.pricingMode === "quote" || !order.unitPriceToman ? "قیمت پس از استعلام" : `نرخ مرجع ثبت درخواست: ${order.unitPriceToman.toLocaleString("fa-IR")} تومان برای هر واحد`}</p>
+          {order.adminNote && <p className="mt-3 rounded-xl bg-slate-50 p-3 text-sm text-slate-700">پیام تیم رواج: {order.adminNote}</p>}
+          {order.status === "submitted" && <button type="button" onClick={() => void cancel(order.id)} disabled={busy} className="mt-3 inline-flex min-h-10 cursor-pointer items-center gap-1 text-xs font-bold text-rose-600 hover:underline"><X size={15}/> لغو درخواست</button>}
+        </article>)}</div>}
+    </section>
+    {showNewRequest ? (
+    <form id="plus-service-request-form" className={panel + " space-y-4"} onSubmit={(e) => void submit(e)}>
       <h2 className="text-lg font-black text-slate-900">انتخاب و بررسی خدمت</h2>
       <div className="relative">
         <label className="mb-2 block text-xs font-bold text-slate-600">خدمت مورد نظر</label>
@@ -129,20 +148,6 @@ export default function ServiceOrdersClient({ initialServiceId, initialWorkspace
         {busy ? <Loader2 size={18} className="animate-spin"/> : <Send size={18}/>} ثبت درخواست بررسی (بدون پرداخت)
       </button>
     </form>
-    <section className={panel}>
-      <div className="mb-4 flex items-center justify-between gap-3"><h2 className="text-lg font-black text-slate-900">درخواست‌های ثبت شده</h2>
-        <button type="button" onClick={() => void refresh()} disabled={busy || loading} className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border border-violet-100 px-3 text-xs font-bold text-violet-700 hover:bg-violet-50"><RefreshCw size={15}/> به‌روزرسانی</button></div>
-      {loading ? <p className="text-sm text-slate-500">در حال دریافت درخواست‌ها…</p> : orders.length === 0 ?
-        <p className="rounded-xl bg-slate-50 p-5 text-center text-sm text-slate-500">هنوز درخواستی ثبت نکرده‌ای.</p> :
-        <div className="space-y-3">{orders.map((order) => <article key={order.id} className="rounded-2xl border border-slate-100 p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-black text-slate-800">{order.serviceTitle}</h3>
-            <span className="rounded-full bg-violet-50 px-3 py-1 text-xs font-bold text-violet-700">{SERVICE_ORDER_STATUS_LABELS[order.status]}</span></div>
-          {order.productTitle && <p className="mt-2 text-xs font-bold text-violet-700">محصول: {order.productTitle}</p>}
-          {order.description && <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-slate-600">{order.description}</p>}
-          <p className="mt-2 text-xs text-slate-400">{new Date(order.requestedAt).toLocaleDateString("fa-IR")} · {order.quantity} واحد · {order.pricingMode === "quote" || !order.unitPriceToman ? "قیمت پس از استعلام" : `نرخ مرجع ثبت درخواست: ${order.unitPriceToman.toLocaleString("fa-IR")} تومان برای هر واحد`}</p>
-          {order.adminNote && <p className="mt-3 rounded-xl bg-slate-50 p-3 text-sm text-slate-700">پیام تیم رواج: {order.adminNote}</p>}
-          {order.status === "submitted" && <button type="button" onClick={() => void cancel(order.id)} disabled={busy} className="mt-3 inline-flex min-h-10 cursor-pointer items-center gap-1 text-xs font-bold text-rose-600 hover:underline"><X size={15}/> لغو درخواست</button>}
-        </article>)}</div>}
-    </section>
+    ) : null}
   </main>;
 }

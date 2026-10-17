@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowUpLeft, BriefcaseBusiness, Check, ChevronDown, CircleHelp, ClipboardList, Clock3, CreditCard, Crown, Layers3, Search, ShieldCheck, Sparkles, UsersRound, X } from "lucide-react";
+import { ArrowLeft, Check, CircleHelp, CreditCard, Crown, Search, Sparkles, X } from "lucide-react";
 import { RawagSelect } from "@/components/forms/RawagSelect";
+import { PlusDetailsDialog } from "@/components/plus/PlusDetailsDialog";
 import { PLUS_ADDONS, PLUS_ADDON_CATEGORIES, type AddonCategory } from "@/lib/revenue/plus-v2-addons";
 import { PLUS_V2_PLANS, type PlusV2AccountBenefits, type PlusV2WorkspaceBenefits, type PlusV2PlanKey } from "@/lib/revenue/plus-v2-contract";
 import type { PlusPublicAddonStates } from "@/lib/revenue/plus-public-addon-controls";
@@ -22,10 +23,11 @@ type Props = {
   addonPrices: AddonPrice[];
   addonStates: PlusPublicAddonStates | null;
   pricesAvailable: boolean;
+  view?: "plans" | "services";
 };
 
 type DetailPlanKey = "free" | "discover" | "growth" | "peak";
-const planKeys: readonly DetailPlanKey[] = ["free", "discover", "growth", "peak"];
+const paidPlanKeys = ["discover", "growth", "peak"] as const;
 const periods = [{ value: "1", label: "۱ ماهه" }, { value: "3", label: "۳ ماهه" }, { value: "6", label: "۶ ماهه" }, { value: "12", label: "۱۲ ماهه" }];
 const planHighlights: Record<DetailPlanKey, readonly string[]> = {
   free: ["امکانات عمومی و ثبت محصول", "۱ عضو در هر فضای کاری", "۳۰ مگابایت رسانه برای هر محتوا", "۵۰۰ مگابایت فضای رسانه"],
@@ -40,15 +42,11 @@ const categoryStyles: Record<AddonCategory, string> = {
 };
 const directRoutes: Record<string, string> = {
   "prelaunch-chat": "/products", "partner-offers": "/me/plus/discover",
-  "product-selection-guide": "/me/plus/discover",
-  "priority-support": "/me?view=support",
-  "content-boost": "/me/plus/growth",
-  "linkedin-introduction": "/me/plus/growth",
-  "article-with-link": "/me/plus/growth",
-  "followers-campaign": "/me/plus/growth",
+  "product-selection-guide": "/me/plus/discover", "priority-support": "/me?view=support",
+  "content-boost": "/me/plus/growth", "linkedin-introduction": "/me/plus/growth",
+  "article-with-link": "/me/plus/growth", "followers-campaign": "/me/plus/growth",
   "launch-growth-review-session": "/me/plus/growth",
-  "feedback-forms-reactions": "/me/plus/usage",
-  "advanced-analytics-report": "/me/plus/usage",
+  "feedback-forms-reactions": "/me/plus/usage", "advanced-analytics-report": "/me/plus/usage",
   "advanced-conversation-management": "/me/plus/usage",
 };
 const fa = (value: number) => value.toLocaleString("fa-IR");
@@ -78,14 +76,14 @@ function includedService(id: string, access: Access | null): boolean {
 }
 
 export default function PlusDashboardClient({
-  workspaces, workspaceId, workspaceName, periods: subscriptions, access, planPrices, addonPrices, addonStates, pricesAvailable,
+  workspaces, workspaceId, workspaceName, periods: subscriptions, access, planPrices, addonPrices,
+  addonStates, pricesAvailable, view = "plans",
 }: Props) {
   const [months, setMonths] = useState("1");
   const [category, setCategory] = useState<AddonCategory | "all">("all");
   const [search, setSearch] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
-  const [expandedService, setExpandedService] = useState<string | null>(null);
-  const [expandedPlan, setExpandedPlan] = useState<DetailPlanKey | null>(null);
+  const [detail, setDetail] = useState<{ type: "plan"; key: DetailPlanKey } | { type: "service"; id: string } | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const services = useMemo(() => PLUS_ADDONS.filter(item => {
     if (addonStates?.[item.id]?.visible === false) return false;
@@ -93,219 +91,233 @@ export default function PlusDashboardClient({
     const match = normalize(search);
     return !match || normalize(item.title + " " + item.description + " " + item.details).includes(match);
   }), [addonStates, category, search]);
-  const canSeeServiceStatus = addonStates !== null;
   const activeKeys = new Set(subscriptions.map(p => p.planKey));
-  const statusLabel = !access ? "اطلاعات دسترسی در دسترس نیست"
+  const freeActive = Boolean(access && subscriptions.length === 0);
+  const currentName = !access ? "وضعیت اشتراک نامشخص"
     : subscriptions.length ? subscriptions.map(p => PLUS_V2_PLANS[p.planKey as PlusV2PlanKey]?.name ?? p.planKey).join(" + ")
-      : "سطح رایگان";
-  const addWorkspace = (url: string) => url.includes("?") ? url + "&workspaceId=" + encodeURIComponent(workspaceId) : url + "?workspaceId=" + encodeURIComponent(workspaceId);
+      : "رایگان";
+  const addWorkspace = (url: string) => {
+    const separator = url.includes("?") ? "&" : "?";
+    return url + separator + "workspaceId=" + encodeURIComponent(workspaceId);
+  };
+  const modalPlan = detail?.type === "plan" ? PLUS_V2_PLANS[detail.key] : null;
+  const modalService = detail?.type === "service" ? PLUS_ADDONS.find(s => s.id === detail.id) : null;
+  const modalServiceState = modalService ? addonStates?.[modalService.id] : null;
+  const serviceModalPrice = modalService ? addonPrices.filter(p => p.code === modalService.id).sort((a,b) => a.amount-b.amount)[0] : null;
 
-  return <main dir="rtl" className="mx-auto w-full min-w-0 max-w-[1120px] space-y-6 overflow-x-clip px-3 pb-14 pt-3 text-slate-900 sm:px-5 sm:pt-6">
-    <header className="relative isolate min-w-0 overflow-hidden rounded-[26px] border border-violet-100 bg-[linear-gradient(115deg,#ffffff_10%,#faf8ff_62%,#f3edff_100%)] p-4 shadow-[0_12px_40px_rgba(73,36,137,0.045)] sm:p-6 lg:p-7">
-      <div className="pointer-events-none absolute -left-14 -top-16 -z-10 size-52 rounded-full bg-violet-100/60 blur-3xl"/>
-      <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,0.82fr)_minmax(0,1.18fr)] lg:items-stretch">
-        <div className="flex min-w-0 flex-col justify-center">
-          <p className="inline-flex w-fit items-center gap-2 rounded-full border border-violet-200/80 bg-white/80 px-3 py-1.5 text-[11px] font-black text-violet-700">
-            <Sparkles size={15} aria-hidden="true"/> مدیریت اشتراک و خدمات
-          </p>
-          <h1 className="mt-3 text-[24px] font-black leading-[1.6] tracking-tight text-slate-950 sm:text-[29px]">
-            رواج پلاس <span className="text-violet-700">برای حساب تو</span>
-          </h1>
-          <p className="mt-1.5 max-w-[420px] text-xs leading-7 text-slate-600 sm:text-[13px]">
-            اشتراک، امکانات فعال و خدمات موردنیازت را همین‌جا ببین و مدیریت کن.
-          </p>
-          <div className="mt-4 flex flex-wrap gap-2 text-[11px] font-bold">
-            <span className="rounded-lg border border-violet-100 bg-white/85 px-2.5 py-1.5 text-violet-700">{fa(planKeys.length)} پلن عضویت</span>
-            <span className="rounded-lg border border-violet-100 bg-white/85 px-2.5 py-1.5 text-violet-700">{fa(PLUS_ADDONS.length)} خدمت تعریف‌شده</span>
+  return (
+    <main dir="rtl" className="w-full min-w-0 space-y-5 pb-12 text-slate-900">
+      <header className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-[24px] border border-violet-100 bg-white p-4 shadow-[0_10px_35px_rgba(76,29,149,0.045)] sm:px-5">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-700"><Sparkles size={21} aria-hidden="true" /></span>
+          <div className="min-w-0">
+            <p className="text-[11px] font-black text-violet-700">رواج پلاس</p>
+            <h1 className="text-xl font-black leading-8 text-slate-950 sm:text-2xl">{view === "plans" ? "پلن‌ها و اشتراک" : "خدمات تکی"}</h1>
+            <p className="text-xs font-semibold leading-6 text-slate-500">{view === "plans" ? "وضعیت اشتراک و پلن‌های قابل انتخاب" : "انتخاب خدمت متناسب با نیاز، با قیمت و شرایط واقعی"}</p>
           </div>
-          <a href="#plus-plans" className="mt-4 inline-flex min-h-10 w-fit cursor-pointer items-center gap-2 rounded-xl bg-violet-700 px-4 py-2 text-xs font-black text-white shadow-[0_7px_18px_rgba(109,40,217,0.15)] transition hover:-translate-y-0.5 hover:bg-violet-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 motion-reduce:transform-none">
-            مقایسه پلن‌ها <ArrowLeft size={16} aria-hidden="true"/>
-          </a>
         </div>
-        <div className="grid min-w-0 gap-3 sm:grid-cols-2">
-          <section className="flex min-w-0 flex-col rounded-[20px] border border-violet-100/80 bg-white/95 p-4 shadow-[0_5px_20px_rgba(60,31,115,0.04)] sm:p-5" aria-label="وضعیت اشتراک">
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-xs font-black text-slate-600">اشتراک فعلی</p>
-              <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-violet-100/80 text-violet-700"><Crown size={19} aria-hidden="true"/></span>
-            </div>
-            <p className="mt-3 break-words text-xl font-black leading-8 text-violet-800">{statusLabel}</p>
-            {subscriptions.length > 0
-              ? <p className="mt-1 text-[11px] leading-6 text-slate-500">اعتبار تا {new Date(Math.min(...subscriptions.map(p => new Date(p.expiresAt).getTime()))).toLocaleDateString("fa-IR")}</p>
-              : <p className="mt-1 text-[11px] leading-6 text-slate-500">امکانات پایه حساب در دسترس توست.</p>}
-            {!access && <p role="status" className="mt-2 text-[11px] leading-5 text-amber-700">اطلاعات دقیق دسترسی هنوز بارگذاری نشده است.</p>}
-            <Link href="/me/plus/subscriptions" className="mt-auto inline-flex min-h-10 items-center justify-between gap-2 rounded-xl border border-violet-100 bg-violet-50/70 px-3 py-2 pt-2 text-xs font-black text-violet-700 transition hover:border-violet-300 hover:bg-violet-100 focus-visible:outline-2 focus-visible:outline-violet-500 sm:mt-5">
-              مدیریت اشتراک <ArrowUpLeft size={16} aria-hidden="true"/>
-            </Link>
-          </section>
-          <section className="flex min-w-0 flex-col rounded-[20px] border border-violet-100/80 bg-white/95 p-4 shadow-[0_5px_20px_rgba(60,31,115,0.04)] sm:p-5" aria-label="فضای کاری">
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-xs font-black text-slate-600">فضای کاری</p>
-              <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-indigo-50 text-indigo-600"><BriefcaseBusiness size={19} aria-hidden="true"/></span>
-            </div>
-            <p className="mt-3 truncate text-lg font-black leading-8 text-slate-900" title={workspaceName}>{workspaceName}</p>
-            <p className="mt-1 text-[11px] leading-6 text-slate-500">پلن فضای کاری: {access ? PLUS_V2_PLANS[access.workspacePlanKey as PlusV2PlanKey]?.name ?? "رایگان" : "نامشخص"}</p>
-            {workspaces.length > 1 ? <div className="mt-auto pt-3 sm:pt-4">
-              <RawagSelect label="تغییر فضای کاری" value={workspaceId}
+        <div className="flex min-w-0 flex-wrap items-center gap-2 text-[11px] font-bold text-slate-600">
+          <span className="rounded-xl bg-violet-50 px-3 py-2">اشتراک: <strong className="text-violet-800">{currentName}</strong></span>
+          {workspaces.length > 1 ? (
+            <div className="w-44 max-w-full">
+              <RawagSelect label="فضای کاری" value={workspaceId}
                 options={workspaces.map(w => ({ value: w.id, label: w.name }))}
-                onChange={id => { window.location.assign("/me/plus?workspaceId=" + encodeURIComponent(id)); }}/>
-            </div> : <p className="mt-auto pt-4 text-[11px] leading-6 text-violet-700">اطلاعات بر اساس فضای کاری فعلی نمایش داده می‌شود.</p>}
-          </section>
+                onChange={id => window.location.assign(addWorkspace(view === "services" ? "/me/plus?view=services" : "/me/plus").replace("workspaceId=" + encodeURIComponent(workspaceId), "workspaceId=" + encodeURIComponent(id)))} />
+            </div>
+          ) : <span className="max-w-48 truncate rounded-xl bg-slate-50 px-3 py-2" title={workspaceName}>{workspaceName}</span>}
         </div>
-      </div>
-      <nav aria-label="دسترسی سریع رواج پلاس" className="mt-4 grid min-w-0 gap-2 border-t border-violet-100 pt-4 sm:grid-cols-3">
-        <Link href="/me/plus/subscriptions" className="group flex min-h-12 min-w-0 cursor-pointer items-center gap-2.5 rounded-xl border border-violet-100 bg-white/85 px-3 py-2 text-xs font-black text-slate-700 transition hover:-translate-y-0.5 hover:border-violet-300 hover:bg-white hover:text-violet-700 focus-visible:outline-2 focus-visible:outline-violet-500 motion-reduce:transform-none">
-          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-violet-50 text-violet-700"><Layers3 size={17} aria-hidden="true"/></span>
-          <span className="min-w-0 flex-1">اشتراک‌های من</span><ArrowUpLeft size={15} className="shrink-0 text-violet-600" aria-hidden="true"/>
-        </Link>
-        <Link href={addWorkspace("/me/plus/usage")} className="group flex min-h-12 min-w-0 cursor-pointer items-center gap-2.5 rounded-xl border border-violet-100 bg-white/85 px-3 py-2 text-xs font-black text-slate-700 transition hover:-translate-y-0.5 hover:border-violet-300 hover:bg-white hover:text-violet-700 focus-visible:outline-2 focus-visible:outline-violet-500 motion-reduce:transform-none">
-          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-violet-50 text-violet-700"><ShieldCheck size={17} aria-hidden="true"/></span>
-          <span className="min-w-0 flex-1">سهمیه‌ها و امکانات</span><ArrowUpLeft size={15} className="shrink-0 text-violet-600" aria-hidden="true"/>
-        </Link>
-        <Link href={addWorkspace("/me/services")} className="group flex min-h-12 min-w-0 cursor-pointer items-center gap-2.5 rounded-xl border border-violet-100 bg-white/85 px-3 py-2 text-xs font-black text-slate-700 transition hover:-translate-y-0.5 hover:border-violet-300 hover:bg-white hover:text-violet-700 focus-visible:outline-2 focus-visible:outline-violet-500 motion-reduce:transform-none">
-          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-violet-50 text-violet-700"><ClipboardList size={17} aria-hidden="true"/></span>
-          <span className="min-w-0 flex-1">پیگیری خدمات</span><ArrowUpLeft size={15} className="shrink-0 text-violet-600" aria-hidden="true"/>
-        </Link>
-      </nav>
-    </header>
+      </header>
 
-    <section id="plus-plans" aria-labelledby="plus-plans-title">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="text-xs font-black text-violet-700">پلن‌های عضویت</p>
-          <h2 id="plus-plans-title" className="mt-1 text-xl font-black sm:text-2xl">همه پلن‌های رواج پلاس</h2>
-          <p className="mt-2 text-xs leading-7 text-slate-600">قیمت قطعی تنها از دوره‌های تأییدشده در دیتابیس خوانده می‌شود. مزایای اشتراک به نوع حساب و فضای کاری بستگی دارد.</p>
-        </div>
-        <div className="w-40"><RawagSelect label="دوره اشتراک" value={months} options={periods} onChange={setMonths}/></div>
-      </div>
-      <div className="mt-4 grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {planKeys.map(key => {
-          const plan = PLUS_V2_PLANS[key];
-          const price = planPrices.find(p => p.planKey === key && p.termMonths === Number(months));
-          const current = key !== "free" ? activeKeys.has(key) : Boolean(access && !subscriptions.length);
-          return <article key={key} className={"flex min-w-0 flex-col rounded-[25px] border bg-white p-5 shadow-sm transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-1 hover:shadow-lg motion-reduce:transform-none "+(current?"border-violet-400 ring-2 ring-violet-100":"border-violet-100")}>
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-black text-violet-700">{plan.audience}</span>
-              {current && <span className="shrink-0 rounded-full bg-violet-100 px-2.5 py-1 text-[11px] font-black text-violet-800">در حساب تو</span>}
+      {view === "plans" ? (
+        <section aria-labelledby="plus-plans-title" className="min-w-0 space-y-4">
+          {freeActive ? (
+            <div className="flex min-w-0 flex-wrap items-center gap-3 rounded-[20px] border border-violet-100 bg-white px-4 py-3 shadow-sm transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-md motion-reduce:transform-none">
+              <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-violet-50 text-violet-700"><Crown size={18} /></span>
+              <div className="min-w-0 flex-1">
+                <strong className="text-sm font-black">پلن رایگان</strong>
+                <p className="text-[11px] leading-5 text-slate-500">امکانات پایه برای شروع در رواج</p>
+              </div>
+              <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-black text-emerald-700">فعال</span>
+              <button type="button" onClick={() => setDetail({ type: "plan", key: "free" })}
+                className="min-h-9 cursor-pointer rounded-xl border border-violet-200 px-3 text-[11px] font-black text-violet-700 transition-colors hover:bg-violet-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600">
+                جزئیات
+              </button>
             </div>
-            <h3 className="mt-3 text-2xl font-black">{plan.name}</h3>
-            <p className="mt-2 min-h-14 text-xs leading-7 text-slate-600">{plan.description}</p>
-            <div className="mt-4 border-y border-slate-100 py-4">
-              <span className="block text-[11px] font-bold text-slate-500">{key === "free" ? "برای همیشه" : "قیمت دوره انتخابی"}</span>
-              <strong className="mt-1 block text-lg font-black text-slate-900">{key === "free" ? "رایگان" : price ? money(price.amount) : "قیمت هنوز تأیید نشده"}</strong>
+          ) : subscriptions.length > 0 ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-[20px] border border-violet-100 bg-violet-50/55 px-4 py-3 text-xs font-bold">
+              <span>اشتراک فعال: <strong className="text-violet-800">{currentName}</strong></span>
+              <span className="text-slate-600">معتبر تا {new Date(Math.min(...subscriptions.map(p => new Date(p.expiresAt).getTime()))).toLocaleDateString("fa-IR")}</span>
+              <Link href={addWorkspace("/me/plus/subscriptions")} className="cursor-pointer text-violet-700 underline-offset-4 transition-colors hover:text-violet-900 hover:underline focus-visible:outline-2 focus-visible:outline-violet-600">سابقه و مدیریت</Link>
             </div>
-            <div className="mt-4 flex-1 space-y-2">
-              {planHighlights[key].map(feature => <p key={feature} className="flex items-start gap-2 text-xs font-semibold leading-6 text-slate-700">
-                <Check size={15} className="mt-1 shrink-0 text-violet-600" aria-hidden="true"/><span>{feature}</span></p>)}
+          ) : (
+            <p role="status" className="rounded-2xl border border-amber-100 bg-amber-50 p-3 text-xs font-bold text-amber-900">وضعیت اشتراک قابل تأیید نیست؛ اطلاعات خرید تا بازیابی وضعیت تغییر نمی‌کنند.</p>
+          )}
+
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2 id="plus-plans-title" className="text-lg font-black sm:text-xl">مقایسه پلن‌های کشف، رشد و اوج</h2>
+              <p className="mt-1 text-xs leading-6 text-slate-500">مبلغ‌ها فقط از قیمت‌های تأییدشده حساب می‌شوند؛ حقوق اشتراک موجود محفوظ است.</p>
             </div>
-            <button type="button" aria-expanded={expandedPlan === key} onClick={() => setExpandedPlan(expandedPlan === key ? null : key)}
-              className="mt-5 flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-violet-200 text-xs font-black text-violet-700 transition hover:border-violet-400 hover:bg-violet-50 focus-visible:outline-2 focus-visible:outline-violet-600">
-              {expandedPlan===key?"بستن مشخصات":"مشخصات کامل پلن"}<ChevronDown size={15} className={"transition-transform "+(expandedPlan===key?"rotate-180":"")}/>
+            <div className="w-40 max-w-full"><RawagSelect label="دوره اشتراک" value={months} options={periods} onChange={setMonths} /></div>
+          </div>
+
+          <div className="grid min-w-0 gap-4 md:grid-cols-3">
+            {paidPlanKeys.map(key => {
+              const plan = PLUS_V2_PLANS[key];
+              const price = planPrices.find(p => p.planKey === key && p.termMonths === Number(months));
+              const isCurrent = activeKeys.has(key);
+              return (
+                <article key={key} className={"flex min-w-0 flex-col rounded-[24px] border bg-white p-4 shadow-sm transition-[border-color,box-shadow,transform] duration-300 hover:-translate-y-1 hover:shadow-[0_18px_40px_rgba(76,29,149,0.12)] motion-reduce:transform-none sm:p-5 " + (isCurrent ? "border-violet-400 ring-2 ring-violet-100" : "border-violet-100 hover:border-violet-300")}>
+                  <div className="flex min-h-7 items-center justify-between gap-2 text-[11px] font-bold text-violet-700">
+                    <span className="line-clamp-1">{plan.audience}</span>
+                    {isCurrent ? <span className="shrink-0 rounded-full bg-violet-100 px-2 py-1 font-black">پلن فعال</span> : null}
+                  </div>
+                  <h3 className="mt-2 text-2xl font-black text-slate-950">{plan.name}</h3>
+                  <p className="mt-1 line-clamp-2 min-h-12 text-xs leading-6 text-slate-600">{plan.description}</p>
+                  <div className="mt-4 min-h-24 border-y border-slate-100 py-3">
+                    <span className="block text-[11px] font-bold text-slate-500">مبلغ دوره {fa(Number(months))} ماهه</span>
+                    <strong className="mt-1 block text-lg font-black text-slate-950">{price ? money(price.amount) : "قیمت تأیید نشده"}</strong>
+                    <span className="mt-1 block text-[11px] text-slate-500">{price ? "مبلغ مصوب قابل بررسی پیش از پرداخت" : "تا تأیید قیمت، پرداخت این دوره ممکن نیست"}</span>
+                  </div>
+                  <div className="mt-3 flex-1 space-y-2">
+                    {planHighlights[key].slice(0,4).map(feature => (
+                      <p key={feature} className="flex items-start gap-2 text-xs font-semibold leading-6 text-slate-700">
+                        <Check size={15} className="mt-1 shrink-0 text-violet-600" aria-hidden="true" /><span>{feature}</span>
+                      </p>
+                    ))}
+                  </div>
+                  <div className="mt-5 space-y-2">
+                    <button type="button" onClick={() => setDetail({ type: "plan", key })}
+                      className="flex min-h-10 w-full cursor-pointer items-center justify-center rounded-xl border border-violet-200 text-xs font-black text-violet-700 transition-colors hover:border-violet-400 hover:bg-violet-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500">جزئیات و شرایط</button>
+                    {isCurrent ? (
+                      <Link href={addWorkspace("/me/plus/subscriptions")} className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-violet-700 px-3 text-xs font-black text-white transition-[background-color,transform,box-shadow] hover:-translate-y-0.5 hover:bg-violet-800 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500 motion-reduce:transform-none">مدیریت و تمدید اشتراک <ArrowLeft size={15} /></Link>
+                    ) : price && access ? (
+                      <Link href={addWorkspace("/me/plus/payment")} className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-violet-700 px-3 text-xs font-black text-white transition-[background-color,transform,box-shadow] hover:-translate-y-0.5 hover:bg-violet-800 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500 motion-reduce:transform-none">بررسی و انتخاب پلن <CreditCard size={15} /></Link>
+                    ) : (
+                      <span className="flex min-h-11 items-center justify-center rounded-xl bg-slate-100 px-3 text-xs font-bold text-slate-500">فعلاً قابل خرید نیست</span>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+          {!pricesAvailable ? <p role="alert" className="rounded-xl bg-amber-50 p-3 text-xs font-bold leading-6 text-amber-800">بخشی از قیمت‌های مصوب در دسترس نیست؛ مبلغ حدسی نمایش داده نمی‌شود.</p> : null}
+          <div className="flex flex-wrap gap-3 text-xs font-black">
+            <Link href={addWorkspace("/me/plus/subscriptions")} className="cursor-pointer rounded-xl border border-violet-200 bg-white px-4 py-3 text-violet-700 transition-colors hover:bg-violet-50 focus-visible:outline-2 focus-visible:outline-violet-600">سابقه و وضعیت اشتراک‌ها</Link>
+            <Link href="/me/revenue" className="cursor-pointer rounded-xl border border-violet-200 bg-white px-4 py-3 text-violet-700 transition-colors hover:bg-violet-50 focus-visible:outline-2 focus-visible:outline-violet-600">سوابق مالی قدیمی</Link>
+          </div>
+        </section>
+      ) : (
+        <section aria-labelledby="plus-services-title" className="min-w-0">
+          <div>
+            <h2 id="plus-services-title" className="text-lg font-black sm:text-xl">کاتالوگ خدمات رواج پلاس</h2>
+            <p className="mt-1 text-xs leading-6 text-slate-500">خدمات مستقل، امکانات داخل پلن و شرایط درخواست هر خدمت را جداگانه بررسی کن.</p>
+          </div>
+          {addonStates === null ? <p role="alert" className="mt-3 rounded-xl border border-amber-100 bg-amber-50 p-3 text-xs font-bold text-amber-800">وضعیت خدمات از مدیریت دریافت نشد؛ انجام سفارش تا بازیابی وضعیت قابل تأیید نیست.</p> : null}
+          <div className="mt-4 flex min-w-0 flex-wrap items-center gap-2">
+            <div className="ravaj-connection-scroll flex max-w-full min-w-0 gap-1 overflow-x-auto rounded-2xl border border-violet-100 bg-white p-1">
+              {PLUS_ADDON_CATEGORIES.map(cat => (
+                <button type="button" key={cat.id} aria-pressed={category === cat.id}
+                  onClick={() => setCategory(cat.id)}
+                  className={"min-h-10 shrink-0 cursor-pointer rounded-xl px-3 text-xs font-black transition-colors hover:bg-violet-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500 " + (category === cat.id ? "bg-violet-700 text-white hover:bg-violet-800" : "text-slate-600")}>{cat.title}</button>
+              ))}
+            </div>
+            <button type="button" aria-label={searchOpen ? "بستن جست‌وجو" : "جست‌وجوی خدمات"} aria-expanded={searchOpen}
+              onClick={() => {
+                if (searchOpen) { setSearch(""); setSearchOpen(false); }
+                else { setSearchOpen(true); window.requestAnimationFrame(() => searchRef.current?.focus()); }
+              }}
+              className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-xl bg-violet-700 text-white transition-[background-color,transform] hover:scale-105 hover:bg-violet-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500 motion-reduce:transform-none">
+              {searchOpen ? <X size={18} /> : <Search size={18} />}
             </button>
-            {expandedPlan === key && <div className="mt-3 rounded-xl bg-violet-50 p-3 text-xs leading-7 text-violet-900">
-              <p>اعضای فضای کاری: {fa(plan.memberLimit)} نفر</p>
-              <p>فضای رسانه: {fa(plan.workspaceStorageMiB)} مگابایت</p>
-              <p>حجم هر محتوا: {fa(plan.mediaMiBPerContent)} مگابایت</p>
-              <p>بوست ۷ روزه: {fa(plan.workspace.sevenDayBoostsPerMonth)} در هر خرید اشتراک</p>
-              <p>کمپین دنبال‌کنندگان: {fa(plan.workspace.followerCampaignsPerMonth)} در ماه</p>
-              <p>سهمیه جلسه: {fa(plan.workspace.consultationMinutesPerMonth)} دقیقه</p>
-              <p>راهنمای انتخاب محصول: {fa(plan.account.productSelectionRequestsPerMonth)} در ماه</p>
-            </div>}
-            {key === "free" ? <Link href="/me?view=for-me" className="mt-3 flex min-h-11 items-center justify-center rounded-xl bg-slate-100 px-3 text-xs font-black text-slate-700 transition hover:bg-slate-200">ادامه با امکانات رایگان</Link>
-              : <Link href="/me/plus/payment" className="mt-3 flex min-h-11 items-center justify-center gap-2 rounded-xl bg-violet-700 px-3 text-xs font-black text-white transition hover:bg-violet-800 focus-visible:outline-2 focus-visible:outline-violet-400">
-                <CreditCard size={16}/> {current?"مدیریت یا تمدید":"بررسی شرایط فعال‌سازی"}</Link>}
-          </article>;
-        })}
-      </div>
-      {!pricesAvailable && <p role="alert" className="mt-4 rounded-xl bg-amber-50 p-3 text-xs font-bold leading-7 text-amber-800">دریافت قیمت مصوب فعلاً ممکن نبود؛ از نمایش مبلغ حدسی جلوگیری شد.</p>}
-    </section>
+            <div className={"min-w-0 overflow-hidden transition-[width,opacity] duration-300 motion-reduce:transition-none " + (searchOpen ? "w-52 max-w-full opacity-100" : "w-0 opacity-0")}>
+              <label htmlFor="plus-service-search" className="sr-only">جست‌وجو بین خدمات</label>
+              <input ref={searchRef} id="plus-service-search" tabIndex={searchOpen ? 0 : -1} value={search}
+                onChange={event => setSearch(event.target.value)} placeholder="نام یا نوع خدمت"
+                className="min-h-11 w-full rounded-xl border border-violet-200 bg-white px-3 text-xs outline-none focus:border-violet-500 focus:ring-4 focus:ring-violet-100" />
+            </div>
+          </div>
+          <div className="mt-4 grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {services.map(service => {
+              const state = addonStates?.[service.id];
+              const included = includedService(service.id, access);
+              const enabled = Boolean(state?.enabled && addonStates);
+              const ready = Boolean(state?.fulfillmentReady);
+              const standalone = Boolean(state?.standaloneSaleEnabled);
+              const offers = addonPrices.filter(p => p.code === service.id).sort((a,b) => a.amount-b.amount);
+              const cheapest = offers[0];
+              const action = directRoutes[service.id] ?? "/me/services?service=" + encodeURIComponent(service.id);
+              const target = addWorkspace(standalone && ready && cheapest ? "/me/plus/addons" : action);
+              return (
+                <article key={service.id} className="flex min-w-0 flex-col rounded-[22px] border border-violet-100 bg-white p-4 shadow-sm transition-[border-color,box-shadow,transform] duration-300 hover:-translate-y-0.5 hover:border-violet-300 hover:shadow-md motion-reduce:transform-none">
+                  <div className="flex items-start gap-3">
+                    <span className={"grid size-10 shrink-0 place-items-center rounded-xl " + categoryStyles[service.category]}><service.Icon size={20} /></span>
+                    <div className="min-w-0 flex-1">
+                      <h3 className="text-sm font-black">{service.title}</h3>
+                      <p className="mt-1 line-clamp-1 text-xs text-slate-500">{service.description}</p>
+                    </div>
+                  </div>
+                  <div className="mt-3 flex flex-wrap gap-1.5 text-[11px] font-bold">
+                    <span className={"rounded-lg px-2 py-1 " + (included ? "bg-emerald-50 text-emerald-800" : "bg-slate-100 text-slate-600")}>{access === null ? "سهمیه نامشخص" : included ? "جزو پلن" : "خدمت تکی"}</span>
+                    <span className={"rounded-lg px-2 py-1 " + (!enabled ? "bg-rose-50 text-rose-700" : ready ? "bg-violet-50 text-violet-700" : "bg-amber-50 text-amber-800")}>
+                      {addonStates === null ? "وضعیت نامشخص" : !enabled ? "غیرفعال" : ready ? "آماده بررسی" : "نیازمند هماهنگی"}
+                    </span>
+                  </div>
+                  <p className="mt-3 min-h-12 text-xs font-black leading-6 text-slate-700">
+                    {cheapest ? money(cheapest.amount) + " / " + fa(cheapest.units) + " واحد" : "قیمت مستقل تأیید نشده"}
+                    {cheapest?.termMonths ? <span className="block font-medium text-slate-500">دوره {fa(cheapest.termMonths)} ماهه</span> : null}
+                  </p>
+                  <div className="mt-auto grid grid-cols-2 gap-2 pt-3">
+                    <button type="button" onClick={() => setDetail({ type: "service", id: service.id })}
+                      className="min-h-10 cursor-pointer rounded-xl border border-violet-200 px-2 text-xs font-black text-violet-700 transition-colors hover:bg-violet-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600">جزئیات</button>
+                    {enabled && access ? (
+                      <Link href={target} className="flex min-h-10 cursor-pointer items-center justify-center rounded-xl bg-violet-700 px-2 text-center text-xs font-black text-white transition-[background-color,transform] hover:-translate-y-0.5 hover:bg-violet-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 motion-reduce:transform-none">{included ? "استفاده" : standalone && ready && cheapest ? "بررسی خرید" : "درخواست بررسی"}</Link>
+                    ) : <span className="flex min-h-10 items-center justify-center rounded-xl bg-slate-100 px-2 text-center text-xs font-bold text-slate-500">فعلاً غیرفعال</span>}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+          {services.length === 0 ? (
+            <div className="mt-4 rounded-2xl border border-dashed border-violet-100 bg-white p-7 text-center">
+              <CircleHelp size={26} className="mx-auto text-violet-500" />
+              <p className="mt-2 text-sm font-black">خدمتی مطابق جست‌وجو پیدا نشد.</p>
+              <button type="button" onClick={() => { setCategory("all"); setSearch(""); }} className="mt-3 min-h-10 cursor-pointer rounded-xl bg-violet-50 px-4 text-xs font-black text-violet-700 transition-colors hover:bg-violet-100">نمایش همه خدمات</button>
+            </div>
+          ) : null}
+        </section>
+      )}
 
-    <section id="plus-services" aria-labelledby="plus-services-title">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="text-xs font-black text-violet-700">خدمات مستقل</p>
-          <h2 id="plus-services-title" className="mt-1 text-xl font-black sm:text-2xl">تمام خدمات رواج پلاس</h2>
-          <p className="mt-2 text-xs leading-7 text-slate-600">جزئیات، قیمت مصوب، سهمیه پلن و آمادگی اجرای هر خدمت جداگانه مشخص شده است.</p>
-        </div>
-        <div className="inline-flex items-center gap-2 rounded-2xl bg-violet-50 px-4 py-2 text-xs font-black text-violet-800">
-          <UsersRound size={16}/> {fa(services.length)} خدمت در این فیلتر
-        </div>
-      </div>
-      {!canSeeServiceStatus && <p role="alert" className="mt-3 rounded-xl border border-amber-100 bg-amber-50 p-3 text-xs font-bold text-amber-800">وضعیت فعال بودن خدمات از مدیریت دریافت نشده؛ تا بازیابی وضعیت، امکان اقدام نمایش داده نمی‌شود.</p>}
-      <div className="mt-5 flex min-w-0 flex-wrap items-center gap-2">
-        <div className="ravaj-connection-scroll flex max-w-full min-w-0 gap-1 overflow-x-auto rounded-2xl border border-violet-100 bg-white p-1">
-          {PLUS_ADDON_CATEGORIES.map(cat => <button type="button" key={cat.id} aria-pressed={category===cat.id}
-            onClick={()=>{setCategory(cat.id);setExpandedService(null);}} className={"min-h-10 shrink-0 cursor-pointer rounded-xl px-3 text-xs font-black transition focus-visible:outline-2 focus-visible:outline-violet-600 "+(category===cat.id?"bg-violet-700 text-white":"text-slate-600 hover:bg-violet-50")}>{cat.title}</button>)}
-        </div>
-        <button type="button" aria-label={searchOpen?"بستن جست‌وجوی خدمات":"بازکردن جست‌وجوی خدمات"} aria-expanded={searchOpen}
-          onClick={()=>{if(searchOpen){setSearch("");setSearchOpen(false);}else{setSearchOpen(true);window.requestAnimationFrame(()=>searchRef.current?.focus());}}}
-          className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full border border-violet-200 bg-violet-700 text-white transition hover:scale-105 hover:bg-violet-800 focus-visible:outline-2 focus-visible:outline-violet-600 motion-reduce:transform-none">
-          {searchOpen?<X size={18}/>:<Search size={18}/>}</button>
-        <div className={"min-w-0 overflow-hidden transition-[width,opacity] duration-300 motion-reduce:transition-none "+(searchOpen?"w-52 max-w-full opacity-100":"w-0 opacity-0")}>
-          <label htmlFor="plus-services-search" className="sr-only">جست‌وجوی خدمت</label>
-          <input id="plus-services-search" ref={searchRef} tabIndex={searchOpen?0:-1} value={search} onChange={event=>setSearch(event.target.value)}
-            placeholder="جست‌وجو بین خدمات" className="min-h-11 w-full rounded-xl border border-violet-200 bg-white px-3 text-xs outline-none focus:border-violet-500"/>
-        </div>
-      </div>
-      <div className="mt-4 grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {services.map(service=>{
-          const state = addonStates?.[service.id];
-          const included = includedService(service.id, access);
-          const isEnabled = Boolean(state?.enabled && addonStates);
-          const ready = Boolean(state?.fulfillmentReady);
-          const standalone = Boolean(state?.standaloneSaleEnabled);
-          const offers = addonPrices.filter(p=>p.code===service.id);
-          const cheapest=offers[0];
-          const expanded=expandedService===service.id;
-          const base = directRoutes[service.id] ?? "/me/services?service="+encodeURIComponent(service.id);
-          const target = addWorkspace(base);
-          return <article key={service.id} className="flex min-w-0 flex-col rounded-[23px] border border-violet-100 bg-white p-4 shadow-sm transition-[border-color,box-shadow] duration-200 hover:border-violet-200 hover:shadow-md sm:p-5">
-            <div className="flex items-start gap-3">
-              <span className={"grid size-12 shrink-0 place-items-center rounded-[15px] "+categoryStyles[service.category]}><service.Icon size={23}/></span>
-              <div className="min-w-0 flex-1"><h3 className="text-sm font-black">{service.title}</h3><p className="mt-1 text-xs leading-6 text-slate-500">{service.description}</p></div>
-            </div>
-            <div className="mt-4 flex flex-wrap items-center gap-1.5">
-              <span className={"rounded-lg px-2 py-1 text-[11px] font-black "+(included?"bg-emerald-50 text-emerald-800":"bg-slate-100 text-slate-600")}>{access===null?"سهمیه نامشخص":included?"جزو امکانات پلن":"خدمت مستقل / خارج از پلن"}</span>
-              <span className={"rounded-lg px-2 py-1 text-[11px] font-bold "+(!isEnabled?"bg-rose-50 text-rose-700":ready?"bg-violet-50 text-violet-800":"bg-amber-50 text-amber-800")}>
-                {!canSeeServiceStatus?"نامشخص":!isEnabled?"غیرفعال":ready?"آماده بررسی استفاده":"در دست اقدام"}</span>
-            </div>
-            <p className="mt-3 text-xs font-black leading-6 text-slate-700">
-              {cheapest ? "بسته مصوب: "+money(cheapest.amount)+" / "+fa(cheapest.units)+" واحد" : "قیمت مستقل تأیید نشده"}
-              {cheapest?.termMonths ? <span className="text-slate-500"> · {fa(cheapest.termMonths)} ماه</span>:null}
-            </p>
-            <p className="mt-1 text-[11px] text-slate-500">نوع خدمت: {service.unit}</p>
-            <div className="mt-auto flex flex-wrap gap-2 pt-4">
-              <button type="button" onClick={()=>setExpandedService(expanded?null:service.id)} aria-expanded={expanded}
-                className="inline-flex min-h-10 flex-1 cursor-pointer items-center justify-center gap-1 rounded-xl border border-violet-200 px-3 text-xs font-black text-violet-700 transition hover:bg-violet-50 focus-visible:outline-2 focus-visible:outline-violet-600">
-                {expanded?"بستن جزئیات":"توضیحات کامل"}<ChevronDown size={15} className={"transition-transform "+(expanded?"rotate-180":"")}/></button>
-              {isEnabled ? <Link href={target} className="inline-flex min-h-10 flex-1 cursor-pointer items-center justify-center gap-1 rounded-xl bg-violet-700 px-3 text-xs font-black text-white transition hover:bg-violet-800 focus-visible:outline-2 focus-visible:outline-violet-500">
-                {ready?"ادامه استفاده":"ثبت بررسی"}<ArrowLeft size={15}/></Link>
-                : <span className="inline-flex min-h-10 flex-1 items-center justify-center rounded-xl bg-slate-100 px-3 text-xs font-bold text-slate-500">فعلاً غیرفعال</span>}
-            </div>
-            {expanded && <div className="mt-4 rounded-2xl border border-violet-100 bg-violet-50/50 p-4 text-xs leading-7 text-slate-700">
-              <p className="font-black text-violet-900">این خدمت شامل چیست؟</p>
-              <p className="mt-1">{service.details}</p>
-              <div className="mt-3 flex items-center gap-1 font-bold text-slate-600"><Clock3 size={15}/> {service.unit}</div>
-              {offers.length>1&&<p className="mt-2">بسته‌های قیمت‌گذاری مصوب: {fa(offers.length)} گزینه. جزئیات بسته‌ها در صفحه سفارش قابل بررسی است.</p>}
-              <p className="mt-2 font-bold text-amber-800">{standalone?"فروش مستقل در پنل مدیریت مجاز شده است؛ پرداخت فقط در صورت فعال بودن درگاه معتبر است.":"فروش مستقل فعلاً فعال نیست. ثبت بررسی به معنای خرید یا رزرو قطعی نیست."}</p>
-              {!ready&&<p className="mt-1 text-slate-600">زمان و ظرفیت اجرا باید جداگانه توسط رواج تأیید شود.</p>}
-            </div>}
-          </article>;
-        })}
-      </div>
-      {services.length===0&&<div className="mt-5 rounded-2xl border border-dashed border-violet-100 bg-white p-8 text-center">
-        <CircleHelp size={28} className="mx-auto text-violet-500"/><p className="mt-3 text-sm font-black">خدمتی با این فیلتر پیدا نشد.</p>
-        <button type="button" onClick={()=>{setCategory("all");setSearch("");}} className="mt-3 min-h-10 rounded-xl bg-violet-50 px-4 text-xs font-black text-violet-700">نمایش همه خدمات</button>
-      </div>}
-    </section>
-
-    <section className="rounded-[25px] border border-violet-100 bg-white p-5 sm:p-7">
-      <h2 className="text-lg font-black">سهمیه و سوابق اشتراک</h2>
-      <p className="mt-2 text-xs leading-7 text-slate-600">اطلاعات اشتراک‌های قدیمی حذف نمی‌شود؛ این داشبورد نسخه جدید رواج پلاس را نشان می‌دهد و سوابق مالی قبلی مستقل باقی می‌مانند.</p>
-      <div className="mt-4 grid gap-3 sm:grid-cols-3">
-        <Link href={addWorkspace("/me/plus/usage")} className="flex min-h-20 items-center justify-between rounded-2xl border border-violet-100 p-4 text-xs font-black text-violet-700 transition hover:bg-violet-50"><span>مشاهده سهمیه واقعی</span><ArrowUpLeft size={18}/></Link>
-        <Link href="/me/plus/subscriptions" className="flex min-h-20 items-center justify-between rounded-2xl border border-violet-100 p-4 text-xs font-black text-violet-700 transition hover:bg-violet-50"><span>مدیریت دوره و لغو اشتراک</span><ArrowUpLeft size={18}/></Link>
-        <Link href="/me/revenue" className="flex min-h-20 items-center justify-between rounded-2xl border border-violet-100 p-4 text-xs font-black text-violet-700 transition hover:bg-violet-50"><span>سوابق مالی و اشتراک‌های قدیمی</span><ShieldCheck size={18}/></Link>
-      </div>
-    </section>
-  </main>;
+      {modalPlan ? (
+        <PlusDetailsDialog
+          key={"plan-" + modalPlan.key}
+          title={"امکانات پلن " + modalPlan.name}
+          description={modalPlan.description}
+          lines={[
+            ...planHighlights[modalPlan.key],
+            "سقف اعضای فضای کاری: " + fa(modalPlan.memberLimit) + " نفر",
+            "فضای رسانه: " + fa(modalPlan.workspaceStorageMiB) + " مگابایت",
+            "رسانه هر محتوا: " + fa(modalPlan.mediaMiBPerContent) + " مگابایت",
+            "بوست هفت‌روزه در هر ماه: " + fa(modalPlan.workspace.sevenDayBoostsPerMonth),
+            "جلسه مشاوره: " + fa(modalPlan.workspace.consultationMinutesPerMonth) + " دقیقه در ماه",
+          ]}
+          onClose={() => setDetail(null)}
+        />
+      ) : null}
+      {modalService ? (
+        <PlusDetailsDialog
+          key={"service-" + modalService.id}
+          title={modalService.title}
+          description={modalService.details}
+          lines={[
+            "واحد خدمت: " + modalService.unit,
+            serviceModalPrice ? "بسته مصوب: " + money(serviceModalPrice.amount) + " برای " + fa(serviceModalPrice.units) + " واحد" : "قیمت مستقل این خدمت تأیید نشده است.",
+            !modalServiceState?.enabled ? "این خدمت فعلاً غیرفعال است." : !modalServiceState?.fulfillmentReady ? "زمان و ظرفیت اجرا باید توسط تیم رواج تأیید شود." : "آمادگی ارائه خدمت در تنظیمات ثبت شده است.",
+            modalServiceState?.standaloneSaleEnabled ? "خرید مستقل فقط پس از استعلام معتبر و فعال بودن درگاه انجام می‌شود." : "ثبت درخواست به معنی خرید یا رزرو قطعی نیست.",
+          ]}
+          onClose={() => setDetail(null)}
+        />
+      ) : null}
+    </main>
+  );
 }

@@ -164,12 +164,12 @@ export default function PlusV2UsageClient({ workspaceId }: { workspaceId?: strin
   }, [workspaceId, reload]);
   const workspace = data?.workspace;
   return (
-    <div className="mx-auto w-full max-w-6xl px-3 pb-12 sm:px-6" dir="rtl">
-      <section className="rounded-[26px] border border-violet-100 bg-gradient-to-l from-violet-50 via-white to-white p-5 sm:p-8">
+    <div className="w-full min-w-0 space-y-4 pb-12" dir="rtl">
+      <section className="rounded-[24px] border border-violet-100 bg-white p-4 sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <span className="text-xs font-black text-violet-700">مدیریت اشتراک</span>
-            <h1 className="mt-2 text-2xl font-black text-slate-900 sm:text-3xl">ظرفیت‌ها و امکانات رواج پلاس</h1>
+            <h1 className="mt-2 text-2xl font-black text-slate-900 sm:text-3xl">امکانات من</h1>
             <p className="mt-2 max-w-2xl text-sm font-semibold leading-8 text-slate-600">سهمیه اعضا، فضای رسانه و ابزارهای پلن را بر اساس اطلاعات واقعی حساب ببین. کاهش پلن، محتوای قبلی را حذف نمی‌کند.</p>
           </div>
           <button type="button" onClick={() => { setLoading(true); setReload((i) => i + 1); }}
@@ -178,15 +178,6 @@ export default function PlusV2UsageClient({ workspaceId }: { workspaceId?: strin
           </button>
         </div>
       </section>
-      <div className="mt-4 flex flex-wrap gap-3">
-        <Link href="/me/plus/subscriptions" className="inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-violet-200 bg-white px-4 text-xs font-black text-violet-700 transition hover:bg-violet-50 focus-visible:outline-2 focus-visible:outline-violet-500">اشتراک‌ها و لغو دوره</Link>
-        <Link href="/me/plus/addons" className="inline-flex min-h-11 items-center rounded-xl border border-violet-200 bg-white px-4 text-xs font-black text-violet-700 hover:bg-violet-50">فروشگاه خدمات افزوده</Link>
-        <Link href={`/me/plus/growth${data?.scope.workspaceId ? "?workspaceId=" + encodeURIComponent(data.scope.workspaceId) : ""}`}
-          className="inline-flex min-h-11 items-center rounded-xl border border-violet-200 bg-white px-4 text-xs font-black text-violet-700 hover:bg-violet-50">
-          خدمات رشد: بوست، کمپین و مشاوره
-        </Link>
-        <Link href="/me/plus/discover" className="inline-flex min-h-11 items-center rounded-xl border border-violet-200 bg-white px-4 text-xs font-black text-violet-700 hover:bg-violet-50">خدمات کشف</Link>
-      </div>
       {loading ? <p role="status" className="mt-8 text-sm font-bold text-slate-600">در حال دریافت وضعیت سهمیه‌ها...</p> : null}
       {error ? <div role="alert" className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm font-bold leading-7 text-amber-900">{error}</div> : null}
       {data && workspace ? (

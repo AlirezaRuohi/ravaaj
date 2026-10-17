@@ -155,7 +155,10 @@ const navGroups: DashboardNavGroup[] = [
     label: "رواج پلاس",
     icon: Sparkles,
     items: [
-      { label: "رواج پلاس و اشتراک", href: "/me/plus", icon: Sparkles },
+      { label: "پلن‌ها و اشتراک", href: "/me/plus", icon: Sparkles },
+      { label: "خدمات تکی", href: "/me/plus?view=services", view: "services", icon: Box },
+      { label: "امکانات من", href: "/me/plus/usage", icon: ShieldCheck },
+      { label: "پیگیری خدمات", href: "/me/services", icon: ClipboardList },
     ],
   },
   {
@@ -179,7 +182,7 @@ const navGroups: DashboardNavGroup[] = [
 function resolveDashboardHref(href: string, workspaceId: string) {
   if (!workspaceId) return href;
   const url = new URL(href, "https://rawag.ir");
-  url.searchParams.set(url.pathname === "/me/plus" ? "workspaceId" : "workspace", workspaceId);
+  url.searchParams.set(url.pathname.startsWith("/me/plus") || url.pathname === "/me/services" ? "workspaceId" : "workspace", workspaceId);
   return url.pathname + url.search;
 }
 
@@ -187,6 +190,7 @@ function isActive(pathname: string, view: string, item: DashboardNavItem) {
   const url = new URL(item.href, "https://rawag.ir");
   if (url.pathname !== pathname) return false;
   if (pathname === "/me") return (item.view ?? "for-me") === (view || "for-me");
+  if (pathname === "/me/plus") return (url.searchParams.get("view") || "plans") === (view === "services" ? "services" : "plans");
   const requested = url.searchParams.get("view");
   return requested ? requested === view : true;
 }
