@@ -916,7 +916,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const view = searchParams.get("view") ?? (pathname === "/me" ? "for-me" : "");
-  const workspaceId = searchParams.get("workspace")?.trim() || "";
+  const workspaceId = (searchParams.get("workspaceId") || searchParams.get("workspace"))?.trim() || "";
   const [mobileOpen, setMobileOpen] = useState(false);
   const [badges, setBadges] = useState<Record<string, number>>({});
   const mobileCloseRef = useRef<HTMLButtonElement | null>(null);
