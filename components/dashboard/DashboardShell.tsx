@@ -785,7 +785,7 @@ function DashboardTopbar({
   };
 
   return (
-    <header ref={rootRef} className="sticky top-2 z-40 mx-auto w-full max-w-[1560px] px-2 sm:top-4 sm:px-5 md:px-6 xl:px-8">
+    <header ref={rootRef} className="sticky top-2 z-40 mx-auto w-full max-w-[1560px] px-3 sm:top-4 sm:px-5 md:px-6 xl:px-8">
       <div className="relative rounded-[24px] border border-violet-100/80 bg-white p-2 shadow-[0_14px_46px_rgba(76,29,149,0.07)] sm:rounded-[30px] sm:p-3 sm:shadow-[0_18px_70px_rgba(76,29,149,0.08)]">
         <div className="flex items-center justify-between gap-2 sm:gap-3" dir="rtl">
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">

@@ -14,12 +14,13 @@ type Props = {
 export function PlusDetailsDialog({ title, description, lines, onClose }: Props) {
   const dialogRef = useRef<HTMLElement>(null);
   const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     const returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const dialog = dialogRef.current;
-    dialog?.querySelector<HTMLButtonElement>("button")?.focus();
+    const focusOnOpen = window.requestAnimationFrame(() => dialogRef.current?.querySelector<HTMLButtonElement>("button")?.focus());
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
@@ -27,17 +28,20 @@ export function PlusDetailsDialog({ title, description, lines, onClose }: Props)
         onCloseRef.current();
         return;
       }
+      const dialog = dialogRef.current;
       if (event.key !== "Tab" || !dialog) return;
       const elements = Array.from(dialog.querySelectorAll<HTMLElement>(
         'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
       )).filter(element => element.getClientRects().length > 0);
       if (!elements.length) { event.preventDefault(); dialog.focus(); return; }
       const first = elements[0], last = elements[elements.length - 1];
+      if (!dialog.contains(document.activeElement)) { event.preventDefault(); (event.shiftKey ? last : first).focus(); return; }
       if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
     };
     document.addEventListener("keydown", onKeyDown);
     return () => {
+      window.cancelAnimationFrame(focusOnOpen);
       document.removeEventListener("keydown", onKeyDown);
       returnFocus?.focus();
     };
@@ -50,7 +54,7 @@ export function PlusDetailsDialog({ title, description, lines, onClose }: Props)
         className="ravaj-animate-dropdown-in flex max-h-[min(86dvh,720px)] w-full max-w-lg flex-col overflow-hidden rounded-[24px] border border-violet-100 bg-white text-right shadow-[0_30px_90px_rgba(40,15,100,0.2)] focus:outline-none motion-reduce:animate-none">
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-violet-100 p-4 sm:p-5">
           <h2 id="plus-details-title" className="min-w-0 text-lg font-black text-slate-950">{title}</h2>
-          <button type="button" onClick={() => onCloseRef.current()} aria-label="بستن جزئیات"
+          <button type="button" autoFocus onClick={() => onCloseRef.current()} aria-label="بستن جزئیات"
             className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-xl bg-violet-50 text-violet-700 transition-colors hover:bg-violet-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600"><X size={19} /></button>
         </div>
         <div className="ravaj-connection-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5">
