@@ -107,12 +107,12 @@ export default function PlusV2DiscoverClient() {
     { icon: Headset, label: "پشتیبانی اولویت‌دار", on: account?.prioritySupport },
   ];
   const sectionDisabled = !enabled;
-  return <main dir="rtl" className="mx-auto w-full max-w-6xl space-y-5 px-3 pb-16 pt-5 sm:px-6">
+  return <main dir="rtl" className="rawag-plus-ui w-full min-w-0 space-y-5 pb-16">
     <section className="rounded-[28px] border border-violet-100 bg-gradient-to-l from-violet-50 via-white to-white p-6 sm:p-9">
       <p className="text-xs font-black text-violet-700">رواج پلاس / فاز کشف</p>
       <h1 className="mt-2 text-2xl font-black text-slate-950 sm:text-3xl">امکانات کشف و ارتباط</h1>
       <p className="mt-3 max-w-3xl text-sm font-semibold leading-8 text-slate-600">پیشنهادهای واقعی، ارتباط مستقیم با سازنده، راهنمای انتخاب و اعلان محصولات مناسب علاقه تو؛ همه با مدیریت و تنظیمات شخصی.</p>
-      <Link href="/me/plus/usage" className="mt-4 inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-white px-4 text-xs font-black text-violet-700 shadow-sm"><ChevronLeft size={17} /> وضعیت اشتراک و سهمیه‌ها</Link>
+      
     </section>
     {loading ? <p role="status" className="text-sm font-bold text-slate-600">در حال بررسی امکانات حساب...</p> : null}
     {notice ? <p role="status" className="rounded-xl border border-violet-100 bg-violet-50 p-4 text-xs font-bold leading-7 text-violet-900">{notice}</p> : null}
@@ -142,7 +142,7 @@ export default function PlusV2DiscoverClient() {
             <input disabled={!allowSelection || busy} type="number" min={0} value={budgetMax} onChange={(event) => setBudgetMax(event.target.value)} className={inputClass + " mt-2"} /></label>
         </div>
         <div className="flex flex-wrap items-center gap-3"><button disabled={!allowSelection || busy || !brief.trim()} type="submit" className={buttonClass}><Send size={16} /> ثبت درخواست</button>
-          {!allowSelection && <Link href="/pricing" className="text-xs font-black text-violet-700">مقایسه پلن‌ها</Link>}</div>
+          </div>
       </form>
       {overview?.selectionRequests.length ? <div className="mt-5 space-y-2 border-t border-slate-100 pt-4">
         <h3 className="text-xs font-black text-slate-800">درخواست‌های قبلی</h3>

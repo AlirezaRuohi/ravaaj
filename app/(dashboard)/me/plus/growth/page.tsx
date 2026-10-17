@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "خدمات رشد رواج پلاس", robots: { index: false, follow: false } };
 
 export default async function GrowthServicesPage({ searchParams }: {
-  searchParams: Promise<{ workspaceId?: string }>;
+  searchParams: Promise<{ workspaceId?: string; kind?: string; productId?: string }>;
 }) {
   const userId = await getSessionUserId();
   if (!userId) redirect("/auth?next=/me/plus/growth");
@@ -23,5 +23,7 @@ export default async function GrowthServicesPage({ searchParams }: {
     <h1 className="text-2xl font-black">خدمات رشد</h1>
     <p className="mt-4 text-sm leading-8">فضای کاری قابل مدیریت در این حساب وجود ندارد.</p>
   </main>;
-  return <GrowthServicesClient workspaces={workspaces} initialWorkspaceId={initialWorkspaceId} />;
+  return <GrowthServicesClient workspaces={workspaces} initialWorkspaceId={initialWorkspaceId}
+    initialKind={params.kind === "boost" || params.kind === "linkedin" || params.kind === "article" || params.kind === "followers" || params.kind === "consultation" ? params.kind : undefined}
+    initialProductId={params.productId} />;
 }

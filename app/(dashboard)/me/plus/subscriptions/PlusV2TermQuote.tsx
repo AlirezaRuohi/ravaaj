@@ -97,13 +97,10 @@ export default function PlusV2TermQuote({ currentPlan, workspaceId }: {
       </div>
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <button type="button" disabled={working} onClick={() => void quote()}
-          className="min-h-11 cursor-pointer rounded-xl bg-violet-700 px-4 text-xs font-black text-white transition hover:-translate-y-0.5 hover:bg-violet-800 focus-visible:outline-2 focus-visible:outline-violet-500 disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transform-none">
+          className="min-h-11 cursor-pointer rounded-xl bg-violet-700 px-4 text-xs font-black text-white rawag-plus-action hover:bg-violet-800 focus-visible:outline-2 focus-visible:outline-violet-500 disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transform-none">
           {working ? "در حال بررسی..." : "استعلام قیمت مصوب"}
         </button>
-        <Link href="/me/plus/payment" className="inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-violet-200 px-4 text-xs font-black text-violet-700 hover:bg-violet-50">روش‌های پرداخت</Link>
-        <Link href="/pricing" className="inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-violet-200 px-4 text-xs font-black text-violet-700 hover:bg-violet-50 focus-visible:outline-2 focus-visible:outline-violet-500">
-          مقایسه امکانات
-        </Link>
+        <Link href={`/me/plus/payment?planKey=${encodeURIComponent(plan)}&termMonths=${months}${workspaceId ? "&workspaceId=" + encodeURIComponent(workspaceId) : ""}`} className="rawag-plus-action inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-violet-200 px-4 text-xs font-black text-violet-700 hover:bg-violet-50">روش‌های پرداخت</Link>
       </div>
       {message && <p role="status" aria-live="polite" className="mt-3 rounded-xl border border-violet-100 bg-violet-50 p-3 text-xs font-bold leading-7 text-violet-900">{message}</p>}
     </section>

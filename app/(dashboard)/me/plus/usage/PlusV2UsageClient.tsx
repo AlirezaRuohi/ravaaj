@@ -164,7 +164,7 @@ export default function PlusV2UsageClient({ workspaceId }: { workspaceId?: strin
   }, [workspaceId, reload]);
   const workspace = data?.workspace;
   return (
-    <div className="w-full min-w-0 space-y-4 pb-12" dir="rtl">
+    <div className="rawag-plus-ui w-full min-w-0 space-y-4 pb-12" dir="rtl">
       <section className="rounded-[24px] border border-violet-100 bg-white p-4 sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
@@ -173,7 +173,7 @@ export default function PlusV2UsageClient({ workspaceId }: { workspaceId?: strin
             <p className="mt-2 max-w-2xl text-sm font-semibold leading-8 text-slate-600">سهمیه اعضا، فضای رسانه و ابزارهای پلن را بر اساس اطلاعات واقعی حساب ببین. کاهش پلن، محتوای قبلی را حذف نمی‌کند.</p>
           </div>
           <button type="button" onClick={() => { setLoading(true); setReload((i) => i + 1); }}
-            className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-violet-200 bg-white px-4 text-xs font-black text-violet-700 transition hover:-translate-y-0.5 hover:bg-violet-50 focus-visible:outline-2 focus-visible:outline-violet-500 motion-reduce:transform-none">
+            className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-violet-200 bg-white px-4 text-xs font-black text-violet-700 rawag-plus-action hover:bg-violet-50 focus-visible:outline-2 focus-visible:outline-violet-500 motion-reduce:transform-none">
             <RefreshCcw size={16} aria-hidden="true" /> به‌روزرسانی
           </button>
         </div>
@@ -196,7 +196,7 @@ export default function PlusV2UsageClient({ workspaceId }: { workspaceId?: strin
               { icon: BarChart3, title: "آمار و خروجی", value: workspace.advancedAnalyticsAndExport ? "فعال" : "در پلن فعلی موجود نیست" },
               { icon: ShieldCheck, title: "واکنش اختصاصی", value: workspace.feedbackChoicesPerContent ? `${workspace.feedbackChoicesPerContent.toLocaleString("fa-IR")} گزینه` : "غیرفعال" },
             ].map(({ icon: Icon, title, value }) => (
-              <article key={title} className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm transition-shadow hover:shadow-md">
+              <article key={title} className="rawag-plus-card rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
                 <Icon className="text-violet-600" size={25} aria-hidden="true" />
                 <p className="mt-3 text-xs font-bold text-slate-500">{title}</p>
                 <strong className="mt-1 block text-sm font-black text-slate-900">{value}</strong>
@@ -206,8 +206,6 @@ export default function PlusV2UsageClient({ workspaceId }: { workspaceId?: strin
           {data.quotaWarning ? <p role="status" className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm font-bold leading-7 text-amber-900">{data.quotaWarning}</p> : null}
           <div className="mt-7 flex flex-wrap gap-3 text-sm font-bold">
             <Link href="/me/workspaces" className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl bg-violet-700 px-5 py-2 text-white transition hover:bg-violet-800"><UsersRound size={17} /> مدیریت اعضا</Link>
-            <Link href="/me/plus/discover" className="inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-violet-200 bg-white px-5 py-2 text-violet-700 transition hover:bg-violet-50">امکانات کشف و ارتباط</Link>
-            <Link href="/pricing" className="inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-violet-200 px-5 py-2 text-violet-700 transition hover:bg-violet-50">مقایسه پلن‌ها</Link>
           </div>
           <FeedbackManager workspaceId={data.scope.workspaceId} enabled={data.v2FeaturesEnabled} />
         </>

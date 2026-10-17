@@ -86,7 +86,7 @@ export default function ServiceOrdersClient({ initialServiceId, initialWorkspace
     finally { setBusy(false); }
   }
 
-  return <main dir="rtl" className="w-full min-w-0 space-y-5 pb-12">
+  return <main dir="rtl" className="rawag-plus-ui w-full min-w-0 space-y-5 pb-12">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div><p className="text-xs font-black text-violet-700">رواج پلاس · خدمات جانبی</p>
         <h1 className="mt-1 text-2xl font-black text-slate-900">پیگیری خدمات</h1>

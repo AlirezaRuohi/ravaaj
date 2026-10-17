@@ -1,8 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import Link from "next/link";
-import { CalendarClock, Megaphone, FileText, Users, BriefcaseBusiness, RefreshCw, ChevronLeft } from "lucide-react";
+import { CalendarClock, Megaphone, FileText, Users, BriefcaseBusiness, RefreshCw } from "lucide-react";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { RawagSelect } from "@/components/forms/RawagSelect";
 import ServiceProductPicker from "@/components/services/ServiceProductPicker";
@@ -37,15 +36,15 @@ const field = "mt-2 min-h-11 w-full rounded-xl border border-violet-200 bg-white
 const button = "inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl bg-violet-700 px-4 text-xs font-black text-white hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-40";
 const formatDate = (date: string) => new Date(date).toLocaleString("fa-IR", { dateStyle: "medium", timeStyle: "short" });
 
-export default function GrowthServicesClient({ workspaces, initialWorkspaceId }: { workspaces: WorkspaceOption[]; initialWorkspaceId: string }) {
+export default function GrowthServicesClient({ workspaces, initialWorkspaceId, initialKind, initialProductId }: { workspaces: WorkspaceOption[]; initialWorkspaceId: string; initialKind?: Kind; initialProductId?: string }) {
   const [workspaceId, setWorkspaceId] = useState(initialWorkspaceId);
   const [data, setData] = useState<Overview | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState("");
-  const [kind, setKind] = useState<Kind>("boost");
+  const [kind, setKind] = useState<Kind>(initialKind ?? "boost");
   const [brief, setBrief] = useState("");
-  const [productId, setProductId] = useState("");
+  const [productId, setProductId] = useState(initialProductId ?? "");
   const [recipients, setRecipients] = useState("50");
   const [confirmConsent, setConfirmConsent] = useState(false);
   const [key, setKey] = useState("");
@@ -89,7 +88,7 @@ export default function GrowthServicesClient({ workspaces, initialWorkspaceId }:
     && x.quotaEnd && new Date(x.quotaEnd) > new Date()).length;
   const eligible = data?.enabled && (data.plan === "growth" || data.plan === "peak");
   const productRequired = kind === "boost" || kind === "followers";
-  return <main dir="rtl" className="mx-auto w-full max-w-6xl space-y-5 px-3 pb-16 pt-6 sm:px-6">
+  return <main dir="rtl" className="rawag-plus-ui w-full min-w-0 space-y-5 pb-16">
     <section className="rounded-[26px] border border-violet-100 bg-gradient-to-l from-violet-50 via-white to-white p-6 sm:p-9">
       <p className="text-xs font-black text-violet-700">رواج پلاس / رشد و خدمات اختصاصی</p>
       <h1 className="mt-2 text-2xl font-black text-slate-950 sm:text-3xl">درخواست خدمات رشد</h1>
@@ -97,7 +96,6 @@ export default function GrowthServicesClient({ workspaces, initialWorkspaceId }:
         سهمیه‌ها برای یک فضای کاری هستند. هر خدمت ابتدا رزرو و بعد از بررسی ظرفیت توسط تیم رواج اجرا می‌شود؛ بازدید، فروش یا رتبه گوگل تضمین نیست.
       </p>
       <div className="mt-4 flex flex-wrap gap-3">
-        <Link href="/me/plus/usage" className="inline-flex min-h-11 items-center rounded-xl bg-white px-4 text-xs font-black text-violet-700"><ChevronLeft size={16}/> سهمیه‌های حساب</Link>
         <button type="button" onClick={() => void load()} className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-violet-200 bg-white px-4 text-xs font-black text-violet-700"><RefreshCw size={16}/> به‌روزرسانی</button>
       </div>
     </section>
@@ -111,7 +109,7 @@ export default function GrowthServicesClient({ workspaces, initialWorkspaceId }:
       <h2 className="text-base font-black text-slate-900">انتخاب خدمت</h2>
       <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {CATALOG.map(({ kind: option, name, detail, icon: Icon }) => <button key={option} type="button"
-          aria-pressed={kind === option} onClick={() => { setKind(option); setKey(""); }} className={`min-h-32 cursor-pointer rounded-2xl border p-4 text-right transition focus-visible:outline-2 focus-visible:outline-violet-500 ${kind === option ? "border-violet-500 bg-violet-50" : "border-slate-100 bg-white hover:border-violet-200"}`}>
+          aria-pressed={kind === option} onClick={() => { setKind(option); setKey(""); }} className={`rawag-plus-action min-h-32 cursor-pointer rounded-2xl border p-4 text-right focus-visible:outline-2 focus-visible:outline-violet-500 ${kind === option ? "border-violet-500 bg-violet-50" : "border-slate-100 bg-white hover:border-violet-200"}`}>
           <Icon size={20} className="text-violet-700" /><span className="mt-2 block text-sm font-black text-slate-900">{name}</span>
           <span className="mt-2 block text-xs font-semibold leading-6 text-slate-500">{detail}</span>
         </button>)}

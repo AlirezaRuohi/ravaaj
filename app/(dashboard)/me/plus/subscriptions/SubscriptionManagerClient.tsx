@@ -94,11 +94,9 @@ export default function SubscriptionManagerClient() {
   }
 
   return (
-    <main dir="rtl" className="mx-auto w-full max-w-6xl min-w-0 px-3 pb-14 pt-5 sm:px-6 sm:pt-8">
+    <main dir="rtl" className="rawag-plus-ui w-full min-w-0 pb-14">
       <div className="rounded-[25px] border border-violet-100 bg-gradient-to-l from-violet-50 via-white to-white p-5 shadow-sm sm:p-8">
-        <Link href="/me/plus/usage" className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm font-extrabold text-violet-700 transition hover:gap-3 focus-visible:outline-2 focus-visible:outline-violet-500 motion-reduce:transition-none">
-          <ArrowRight size={17} aria-hidden="true" /> بازگشت به مدیریت رواج پلاس
-        </Link>
+  
         <h1 className="mt-3 text-2xl font-black text-slate-900 sm:text-3xl">اشتراک‌ها و دوره‌های پرداخت</h1>
         <p className="mt-3 max-w-3xl text-sm font-semibold leading-8 text-slate-600">
           تاریخ شروع و پایان، وضعیت پرداخت ثبت‌شده و درخواست لغو پایان دوره را یکجا ببین.
@@ -106,12 +104,10 @@ export default function SubscriptionManagerClient() {
         </p>
         <div className="mt-5 flex flex-wrap items-center gap-3">
           <button type="button" onClick={refresh} disabled={loading || busyId !== null}
-            className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-violet-200 bg-white px-4 text-sm font-bold text-violet-700 shadow-sm transition hover:-translate-y-0.5 hover:bg-violet-50 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-violet-500 motion-reduce:transform-none">
+            className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-violet-200 bg-white px-4 text-sm font-bold text-violet-700 shadow-sm rawag-plus-action hover:bg-violet-50 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-violet-500 motion-reduce:transform-none">
             <RefreshCcw size={17} aria-hidden="true" /> به‌روزرسانی
           </button>
-          <Link href="/pricing" className="inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-violet-200 px-4 text-sm font-bold text-violet-700 transition hover:bg-violet-50 focus-visible:outline-2 focus-visible:outline-violet-500">
-            مقایسه پلن‌ها
-          </Link>
+    
         </div>
       </div>
 
@@ -127,7 +123,7 @@ export default function SubscriptionManagerClient() {
         {!loading && !loadError ? rows.map(row => {
           const state = describePlusV2Subscription(row);
           return (
-            <article key={row.id} className="min-w-0 rounded-[22px] border border-slate-100 bg-white p-5 shadow-sm transition-shadow hover:shadow-md sm:p-6">
+            <article key={row.id} className="rawag-plus-card min-w-0 rounded-[22px] border border-slate-100 bg-white p-5 shadow-sm sm:p-6">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
                   <h2 className="text-lg font-black text-slate-900">پلن {plans[row.planKey] ?? row.planKey}</h2>

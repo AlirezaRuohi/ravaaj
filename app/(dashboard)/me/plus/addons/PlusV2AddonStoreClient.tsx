@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { PlusDetailsDialog } from "@/components/plus/PlusDetailsDialog";
 import Link from "next/link";
 import { PLUS_ADDONS } from "@/lib/revenue/plus-v2-addons";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
@@ -17,12 +18,13 @@ type Quote = { ok?: boolean; checkoutAvailable: boolean;
   amount?: number; billableUnits?: number; reason?: string; message?: string; currency?: string };
 const formatAmount = (n: number) => n.toLocaleString("fa-IR");
 
-export default function PlusV2AddonStoreClient({ workspaceId, workspaceName }: { workspaceId: string; workspaceName: string }) {
+export default function PlusV2AddonStoreClient({ workspaceId, workspaceName, initialCode }: { workspaceId: string; workspaceName: string; initialCode?: string }) {
   const [overview, setOverview] = useState<Overview | null>(null);
   const [quotes, setQuotes] = useState<Record<string, Quote>>({});
   const [offerSelections, setOfferSelections] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState("");
+  const [detailCode, setDetailCode] = useState<string | null>(null);
   const load = async () => {
     setLoading(true);
     try {
@@ -45,13 +47,13 @@ export default function PlusV2AddonStoreClient({ workspaceId, workspaceName }: {
       setQuotes(old => ({ ...old, [code]: res.ok ? value : { checkoutAvailable: false, message: value.message || "قیمت هنوز تأیید نشده است." } }));
     } catch { setQuotes(old => ({ ...old, [code]: { checkoutAvailable: false, message: "استعلام قیمت در دسترس نیست." } })); }
   }
-  return <main dir="rtl" className="mx-auto w-full max-w-6xl space-y-6 px-3 pb-16 pt-6 sm:px-6">
+  return <main dir="rtl" className="rawag-plus-ui w-full min-w-0 space-y-6 pb-16">
     <section className="rounded-[26px] border border-violet-100 bg-gradient-to-l from-violet-50 via-white to-white p-6 sm:p-9">
       <p className="text-xs font-black text-violet-700">رواج پلاس / فاز ۵</p>
       <h1 className="mt-2 text-2xl font-black text-slate-950">خدمات افزوده، متناسب با نیازت</h1>
       <p className="mt-3 max-w-3xl text-sm font-semibold leading-8 text-slate-600">۱۸ خدمت مستقل برای حساب یا فضای کاری. قیمت‌ها فقط از کاتالوگ تأییدشده نمایش داده می‌شوند. قبل از خرید سهمیه رایگان و سهمیه اشتراک بررسی می‌شود.</p>
       <p className="mt-2 text-xs font-bold text-slate-500">فضای کاری انتخاب‌شده: {workspaceName}</p>
-      <Link href="/me/plus/usage" className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-white px-4 text-xs font-black text-violet-700">بازگشت به سهمیه‌های اشتراک</Link>
+      
     </section>
     <section role="status" className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs font-bold leading-7 text-amber-900">
       <div className="flex items-center gap-2"><ShieldCheck size={19}/> فروش زنده هنوز فعال نشده است</div>
@@ -60,16 +62,16 @@ export default function PlusV2AddonStoreClient({ workspaceId, workspaceName }: {
     {loading && <p className="text-xs font-bold text-slate-500">در حال بارگذاری وضعیت فروشگاه...</p>}
     {notice && <p role="alert" className="text-xs font-bold text-rose-700">{notice}</p>}
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      {PLUS_ADDONS.map(item => {
+      {PLUS_ADDONS.filter(item => !initialCode || !PLUS_ADDONS.some(x => x.id === initialCode) || item.id === initialCode).map(item => {
         const offers = overview?.prices.filter(p => p.code === item.id) ?? [];
         const offer = offerSelections[item.id];
         const price = offers.find(p => `${p.termMonths}:${p.units}` === offer) ?? offers[0];
         const quote = quotes[item.id];
-        return <article key={item.id} className="flex min-w-0 flex-col rounded-[23px] border border-violet-100 bg-white p-5 shadow-sm">
+        return <article key={item.id} className="rawag-plus-card flex min-w-0 flex-col rounded-[23px] border border-violet-100 bg-white p-5 shadow-sm">
           <div className="flex items-start gap-3"><span className="grid size-11 shrink-0 place-items-center rounded-xl bg-violet-50 text-violet-700"><item.Icon size={23}/></span>
             <div><h2 className="text-sm font-black text-slate-900">{item.title}</h2><p className="mt-1 text-xs font-bold text-slate-500">{item.description}</p></div>
           </div>
-          <p className="mt-4 flex-1 text-xs font-semibold leading-7 text-slate-600">{item.details}</p>
+          <p className="mt-4 flex-1 text-xs font-semibold leading-7 text-slate-600">{item.description}</p>
           <div className="mt-4 border-t border-slate-100 pt-4">
             <p className="text-xs font-bold text-slate-500">واحد خدمت: {item.unit}</p>
             <p className="mt-2 text-xs font-black text-slate-800">{price ? `قیمت مصوب: ${formatAmount(price.amount)} تومان برای ${price.units} واحد / ${price.termMonths} ماه` : "قیمت تأییدشده منتشر نشده است"}</p>
