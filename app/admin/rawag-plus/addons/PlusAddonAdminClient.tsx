@@ -5,7 +5,7 @@ import Link from "next/link";
 import { CheckCircle2, Eye, EyeOff, Loader2, RefreshCw, Save, SlidersHorizontal } from "lucide-react";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 
-type Service = { id: string; title: string; category: string; visible: boolean; enabled: boolean; pricingMode: "quote" | "fixed" | "monthly"; unitPriceToman: number | null; updatedAt: string | null };
+type Service = { id: string; title: string; category: string; visible: boolean; enabled: boolean; standaloneSaleEnabled: boolean; fulfillmentReady: boolean; pricingMode: "quote" | "fixed" | "monthly"; unitPriceToman: number | null; updatedAt: string | null };
 type ResponseData = { ok: boolean; services?: Service[]; message?: string; service?: Service };
 const primary = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-violet-700 px-4 py-2 text-xs font-black text-white transition hover:bg-violet-800 active:scale-[.98] disabled:opacity-50";
 const secondary = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-50";
@@ -32,7 +32,7 @@ export default function PlusAddonAdminClient() {
 
   useEffect(() => scheduleEffectTask(() => refresh()), [refresh]);
 
-  function edit(id: string, property: "visible" | "enabled", value: boolean) {
+  function edit(id: string, property: "visible" | "enabled" | "standaloneSaleEnabled" | "fulfillmentReady", value: boolean) {
     setServices((items) => items.map((item) => item.id === id ? { ...item, [property]: value } : item));
     setMessage("");
   }
@@ -45,7 +45,7 @@ export default function PlusAddonAdminClient() {
         method: "PATCH", credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          id: item.id, enabled: item.enabled, visible: item.visible, pricingMode: item.pricingMode, unitPriceToman: item.unitPriceToman,
+          id: item.id, enabled: item.enabled, visible: item.visible, standaloneSaleEnabled:item.standaloneSaleEnabled, fulfillmentReady:item.fulfillmentReady, pricingMode: item.pricingMode, unitPriceToman: item.unitPriceToman,
           expectedUpdatedAt: saved[item.id]?.updatedAt ?? null,
         }),
       });
@@ -77,7 +77,7 @@ export default function PlusAddonAdminClient() {
     {loading ? <div className="flex min-h-48 items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-violet-700"/><span className="mr-2 text-sm text-slate-600">در حال بارگذاری…</span></div> :
     <div className="grid gap-3">
       {services.map((item) => {
-        const changed = item.enabled !== saved[item.id]?.enabled || item.visible !== saved[item.id]?.visible || item.pricingMode !== saved[item.id]?.pricingMode || item.unitPriceToman !== saved[item.id]?.unitPriceToman;
+        const changed = item.enabled !== saved[item.id]?.enabled || item.visible !== saved[item.id]?.visible || item.standaloneSaleEnabled !== saved[item.id]?.standaloneSaleEnabled || item.fulfillmentReady !== saved[item.id]?.fulfillmentReady || item.pricingMode !== saved[item.id]?.pricingMode || item.unitPriceToman !== saved[item.id]?.unitPriceToman;
         return <section key={item.id} className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
             <h2 className="text-base font-black text-slate-900">{item.title}</h2>
@@ -85,7 +85,9 @@ export default function PlusAddonAdminClient() {
             <p className="mt-2 text-xs font-bold text-slate-600">
               {item.visible ? "در صفحه عمومی نمایش داده می‌شود" : "از صفحه عمومی پنهان است"}
               {" · "}
-              {item.enabled ? "قابل انتخاب برای مشاهده جزئیات" : "انتخاب خدمت غیرفعال است"}
+              {item.enabled ? "جزئیات خدمت در دسترس است" : "جزئیات غیرفعال است"}
+              {" · "}{item.standaloneSaleEnabled ? "فروش تکی مجاز" : "فروش تکی بسته"}
+              {" · "}{item.fulfillmentReady ? "اجرای خدمت آماده" : "در دست اقدام"}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -109,6 +111,14 @@ export default function PlusAddonAdminClient() {
               <input className="h-4 w-4 accent-violet-700" type="checkbox" checked={item.visible}
                 onChange={(event) => edit(item.id, "visible", event.target.checked)}/>
               {item.visible ? <Eye size={15}/> : <EyeOff size={15}/>} نمایش عمومی
+            </label>
+            <label className="flex cursor-pointer items-center gap-2 text-xs font-bold text-slate-700">
+              <input className="h-4 w-4 accent-violet-700" type="checkbox" checked={item.standaloneSaleEnabled}
+                onChange={event=>edit(item.id,"standaloneSaleEnabled",event.target.checked)}/> فروش تکی
+            </label>
+            <label className="flex cursor-pointer items-center gap-2 text-xs font-bold text-slate-700">
+              <input className="h-4 w-4 accent-violet-700" type="checkbox" checked={item.fulfillmentReady}
+                onChange={event=>edit(item.id,"fulfillmentReady",event.target.checked)}/> آماده اجرا
             </label>
             <label className="flex cursor-pointer items-center gap-2 text-xs font-bold text-slate-700">
               <input className="h-4 w-4 accent-violet-700" type="checkbox" checked={item.enabled}

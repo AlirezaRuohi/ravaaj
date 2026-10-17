@@ -5,6 +5,7 @@ import Link from "next/link";
 import { CalendarClock, Megaphone, FileText, Users, BriefcaseBusiness, RefreshCw, ChevronLeft } from "lucide-react";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { RawagSelect } from "@/components/forms/RawagSelect";
+import ServiceProductPicker from "@/components/services/ServiceProductPicker";
 
 type Kind = "boost" | "linkedin" | "article" | "followers" | "consultation";
 type Limits = {
@@ -80,7 +81,6 @@ export default function GrowthServicesClient({ workspaces, initialWorkspaceId }:
   }
   const limits = data?.limits;
   const names = CATALOG.find(x => x.kind === kind);
-  const options = data?.products ?? [];
   const limit = kind === "boost" ? limits?.sevenDayBoostsPerMonth : kind === "linkedin" ? limits?.linkedinPostsPerMonth
     : kind === "article" ? limits?.articlesPerPeriod : kind === "followers" ? limits?.followerCampaignsPerMonth
     : limits?.consultationMinutesPerMonth ? 1 : 0;
@@ -134,9 +134,8 @@ export default function GrowthServicesClient({ workspaces, initialWorkspaceId }:
           requestedRecipients: kind === "followers" ? Number(recipients) : undefined,
           consentConfirmed: kind === "followers" ? confirmConsent : undefined });
       }}>
-        {productRequired && <RawagSelect label="محصول منتشرشده" value={productId}
-          disabled={!eligible || busy} onChange={id=>{setProductId(id);setKey("");}}
-          options={[{value:"",label:"یک محصول انتخاب کن"},...options.map(x=>({value:x.id,label:x.title}))]}/>}
+        {productRequired && <ServiceProductPicker workspaceId={workspaceId} value={productId}
+          onChange={id=>{if(eligible&&!busy){setProductId(id);setKey("");}}}/>}
         <label className="block text-xs font-black text-slate-700">توضیحات و هدف درخواست
           <textarea className={field + " min-h-28"} required maxLength={1500} rows={4} value={brief}
             onChange={e => setBrief(e.target.value)} disabled={!eligible || busy}
