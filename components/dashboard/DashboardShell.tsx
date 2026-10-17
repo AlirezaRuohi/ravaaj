@@ -11,6 +11,8 @@ import {
   Bookmark,
   Box,
   CalendarCheck,
+  Check,
+  CheckCheck,
   ChevronDown,
   CreditCard,
   Gift,
@@ -20,6 +22,7 @@ import {
   LayoutGrid,
   LifeBuoy,
   LogOut,
+  Loader2,
   Menu,
   MessageCircle,
   Plus,
@@ -667,19 +670,35 @@ function DashboardTopbar({
   }, [user]);
   const [openPanel, setOpenPanel] = useState<"notifications" | "profile" | null>(null);
   const [notifications, setNotifications] = useState<HeaderNotification[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [notificationBusy, setNotificationBusy] = useState(false);
+  const [notificationError, setNotificationError] = useState("");
+  const notificationMutationRef = useRef(false);
+  const notificationRequestVersionRef = useRef(0);
   const rootRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     let active = true;
     const load = () => {
+      const requestVersion = ++notificationRequestVersionRef.current;
       fetch("/api/me/notifications", { credentials: "include", cache: "no-store" })
-        .then(async (response) => response.ok ? response.json() : { notifications: [] })
-        .then((data: { notifications?: HeaderNotification[] }) => {
-          if (!active) return;
-          setNotifications((data.notifications ?? []).filter((item) => !item.read));
+        .then(async (response) => {
+          if (!response.ok) throw new Error("دریافت اعلان‌ها ناموفق بود.");
+          return response.json() as Promise<{ notifications?: HeaderNotification[]; unread?: number }>;
+        })
+        .then((data) => {
+          if (!active || requestVersion !== notificationRequestVersionRef.current) return;
+          const unreadItems = (data.notifications ?? []).filter((item) => !item.read);
+          setNotifications(unreadItems);
+          setUnreadCount(typeof data.unread === "number" && Number.isFinite(data.unread)
+            ? Math.max(0, data.unread)
+            : unreadItems.length);
+          setNotificationError("");
         })
         .catch(() => {
-          if (active) setNotifications([]);
+          if (active && requestVersion === notificationRequestVersionRef.current) {
+            setNotificationError("دریافت اعلان‌ها ناموفق بود. کمی بعد دوباره تلاش کن.");
+          }
         });
     };
     const initialLoad = window.setTimeout(load, 0);
@@ -711,19 +730,50 @@ function DashboardTopbar({
     };
   }, [openPanel]);
 
-  const unread = notifications.length;
+  const unread = unreadCount;
   const messagesActive = pathname === "/me" && view === "messages";
 
-  const openNotification = (item: HeaderNotification) => {
-    setNotifications((current) => current.filter((entry) => entry.id !== item.id));
-    fetch("/api/me/notifications", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
-      body: JSON.stringify({ ids: [item.id] }),
-    }).catch(() => {});
+  const markNotificationsRead = async (ids?: string[]) => {
+    if (notificationMutationRef.current) return false;
+    notificationMutationRef.current = true;
+    setNotificationBusy(true);
+    setNotificationError("");
+    try {
+      const response = await fetch("/api/me/notifications", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify(ids ? { ids } : { all: true }),
+      });
+      const data = await response.json().catch(() => null) as {
+        ok?: boolean;
+        notifications?: HeaderNotification[];
+        unread?: number;
+      } | null;
+      if (!response.ok || !data?.ok) throw new Error("اعلان‌ها به‌روزرسانی نشدند.");
+
+      notificationRequestVersionRef.current += 1;
+      const unreadItems = (data.notifications ?? []).filter((item) => !item.read);
+      setNotifications(unreadItems);
+      setUnreadCount(typeof data.unread === "number" && Number.isFinite(data.unread)
+        ? Math.max(0, data.unread)
+        : unreadItems.length);
+      window.dispatchEvent(new Event("ravaj:notifications-changed"));
+      return true;
+    } catch {
+      setNotificationError("ثبت وضعیت خوانده‌شده انجام نشد. دوباره تلاش کن.");
+      return false;
+    } finally {
+      notificationMutationRef.current = false;
+      setNotificationBusy(false);
+    }
+  };
+
+  const openNotification = async (item: HeaderNotification) => {
+    const marked = await markNotificationsRead([item.id]);
+    if (!marked) return;
     setOpenPanel(null);
-    if (item.targetHref?.startsWith("/")) {
+    if (item.targetHref?.startsWith("/") && !item.targetHref.startsWith("//")) {
       window.location.assign(item.targetHref);
       return;
     }
@@ -791,34 +841,64 @@ function DashboardTopbar({
               </button>
 
               {openPanel === "notifications" ? (
-                <div className="absolute left-0 top-[calc(100%+10px)] z-[9991] w-[min(330px,calc(100vw-24px))] rounded-[24px] border border-violet-100 bg-white p-2 text-right shadow-[0_24px_70px_rgba(76,29,149,0.18)]">
-                  <div className="mb-2 rounded-[20px] bg-violet-50 p-3">
-                    <p className="text-sm font-black text-slate-800">اعلان‌ها</p>
-                    <p className="mt-1 text-[11px] font-bold text-slate-500">
-                      {unread > 0 ? `${unread.toLocaleString("fa-IR")} اعلان خوانده‌نشده` : "همه اعلان‌ها را دیده‌ای"}
-                    </p>
+                <div dir="rtl" className="absolute left-0 top-[calc(100%+10px)] z-[9991] w-[min(360px,calc(100vw-24px))] rounded-[24px] border border-violet-100 bg-white p-2 text-right shadow-[0_24px_70px_rgba(76,29,149,0.18)]">
+                  <div className="mb-2 flex items-center justify-between gap-2 rounded-[20px] bg-violet-50 p-3">
+                    <div className="min-w-0">
+                      <p className="text-sm font-black text-slate-800">اعلان‌ها</p>
+                      <p className="mt-1 text-[11px] font-bold text-slate-500">
+                        {unread > 0 ? `${unread.toLocaleString("fa-IR")} اعلان خوانده‌نشده` : "همه اعلان‌ها را خوانده‌ای"}
+                      </p>
+                    </div>
+                    {unread > 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => void markNotificationsRead()}
+                        disabled={notificationBusy}
+                        aria-label="خوانده کردن همه اعلان‌ها"
+                        className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-violet-200 bg-white px-2.5 text-[11px] font-black text-violet-700 transition hover:border-violet-300 hover:bg-violet-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500 disabled:cursor-wait disabled:opacity-60"
+                      >
+                        {notificationBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCheck className="h-3.5 w-3.5" />}
+                        خواندن همه
+                      </button>
+                    ) : null}
                   </div>
+                  {notificationError ? (
+                    <p role="alert" className="mb-2 rounded-xl border border-rose-100 bg-rose-50 px-3 py-2 text-[11px] font-bold leading-5 text-rose-700">{notificationError}</p>
+                  ) : null}
                   {notifications.length === 0 ? (
-                    <p className="rounded-[18px] border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-xs font-bold text-slate-400">
-                      فعلاً اعلان تازه‌ای نداری.
+                    <p className="rounded-[18px] border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-xs font-bold text-slate-500">
+                      اعلان خوانده‌نشده‌ای نداری.
                     </p>
                   ) : (
-                    <div className="max-h-[360px] space-y-1 overflow-auto">
+                    <div className="ravaj-connection-scroll max-h-[min(360px,55dvh)] space-y-1.5 overflow-y-auto overscroll-contain">
                       {notifications.slice(0, 8).map((item) => (
-                        <button
-                          key={item.id}
-                          type="button"
-                          onClick={() => openNotification(item)}
-                          className="flex w-full items-start gap-3 rounded-[16px] bg-violet-50/50 p-3 text-right transition hover:bg-violet-50"
-                        >
-                          <span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-2xl bg-violet-100 text-violet-600">
-                            <Bell className="h-4 w-4" />
-                          </span>
-                          <span className="min-w-0 flex-1">
-                            <span className="line-clamp-1 block text-[13px] font-black text-slate-800">{item.title}</span>
-                            {item.body ? <span className="mt-1 line-clamp-2 block text-[11px] font-bold text-slate-500">{item.body}</span> : null}
-                          </span>
-                        </button>
+                        <div key={item.id} className="flex items-start gap-2 rounded-[16px] border border-violet-50 bg-violet-50/50 p-2.5">
+                          <button
+                            type="button"
+                            onClick={() => void openNotification(item)}
+                            disabled={notificationBusy}
+                            className="flex min-w-0 flex-1 cursor-pointer items-start gap-2 text-right transition hover:opacity-80 focus-visible:rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-500 disabled:cursor-wait disabled:opacity-60"
+                          >
+                            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-2xl bg-violet-100 text-violet-600">
+                              <Bell className="h-4 w-4" />
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className="line-clamp-2 block text-[13px] font-black text-slate-800">{item.title}</span>
+                              {item.body ? <span className="mt-1 line-clamp-2 block text-[11px] font-bold text-slate-500">{item.body}</span> : null}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void markNotificationsRead([item.id])}
+                            disabled={notificationBusy}
+                            aria-label={`خوانده کردن اعلان ${item.title}`}
+                            title="علامت‌گذاری به عنوان خوانده‌شده"
+                            className="inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-1 rounded-xl bg-white px-2 text-[10px] font-black text-violet-700 shadow-sm ring-1 ring-violet-100 transition hover:bg-violet-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500 disabled:cursor-wait disabled:opacity-60"
+                          >
+                            <Check className="h-3.5 w-3.5" />
+                            خوانده شد
+                          </button>
+                        </div>
                       ))}
                     </div>
                   )}
