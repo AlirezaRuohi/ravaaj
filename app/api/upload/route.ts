@@ -12,7 +12,7 @@ import {
   assertMediaUploadAllowed,
   getMediaUploadCapabilities,
 } from "@/lib/media/capabilities";
-import { policyForMime } from "@/lib/media/upload-policy";
+import { mediaUploadPolicyError, policyForMime } from "@/lib/media/upload-policy";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -56,6 +56,13 @@ export async function POST(req: Request) {
   const form = await req.formData().catch(() => null);
   const file = form?.get("file");
   if (!(file instanceof File)) return json({ ok: false, message: "فایلی ارسال نشد." }, { status: 400 });
+  const policyError = mediaUploadPolicyError({
+    mimeType: file.type,
+    bytes: file.size,
+    kind: form?.get("kind"),
+    usage: form?.get("usage") ?? form?.get("usageContext"),
+  });
+  if (policyError) return json({ ok: false, message: policyError }, { status: 400 });
   const capabilities = await getMediaUploadCapabilities();
   if (!capabilities.uploads) {
     return json(

@@ -7,6 +7,7 @@ export type SecureMediaUsage =
   | "video"
   | "evidence"
   | "avatar"
+  | "public_avatar"
   | "badge"
   | "other";
 
@@ -18,6 +19,7 @@ export type UploadPolicy = {
 };
 
 export const IMAGE_UPLOAD_MAX_BYTES = 6 * 1024 * 1024;
+export const PUBLIC_PROFILE_AVATAR_MAX_BYTES = 2 * 1024 * 1024;
 export const VIDEO_UPLOAD_MAX_BYTES = 80 * 1024 * 1024;
 export const INCOMING_BLOB_PREFIX = "uploads/media/incoming/";
 
@@ -80,6 +82,7 @@ export function normalizeSecureUsage(
     usage === "video" ||
     usage === "evidence" ||
     usage === "avatar" ||
+    usage === "public_avatar" ||
     usage === "badge" ||
     usage === "other"
   ) {
@@ -112,6 +115,7 @@ export function mediaUploadPolicyError(input: {
   mimeType: unknown;
   bytes: unknown;
   kind?: unknown;
+  usage?: unknown;
   production?: boolean;
   // Browser callers use the authenticated server's capabilities response;
   // server-only environment variables are not present in client bundles.
@@ -133,8 +137,15 @@ export function mediaUploadPolicyError(input: {
     return "فرمت مجاز نیست. تصویر JPG/PNG/WEBP یا ویدیوی MP4/WEBM بفرست.";
   }
 
+  if (clean(input.usage) === "public_avatar" && !["image/png", "image/webp"].includes(mimeType)) {
+    return "برای تصویر هویت عمومی فقط PNG یا WebP مجاز است.";
+  }
+
   const bytes = Number(input.bytes);
   if (!Number.isSafeInteger(bytes) || bytes <= 0) return "فایل خالی یا نامعتبر است.";
+  if (clean(input.usage) === "public_avatar" && bytes > PUBLIC_PROFILE_AVATAR_MAX_BYTES) {
+    return "حجم تصویر هویت عمومی نباید بیشتر از ۲ مگابایت باشد.";
+  }
   if (bytes > policy.maximumSizeInBytes) {
     const maxMb = Math.floor(policy.maximumSizeInBytes / 1024 / 1024);
     return `حجم فایل زیاد است؛ حداکثر ${maxMb.toLocaleString("fa-IR")} مگابایت مجاز است.`;

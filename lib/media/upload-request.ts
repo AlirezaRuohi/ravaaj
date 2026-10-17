@@ -47,10 +47,12 @@ export function parseSecureClientUploadPayload(
   const mimeType = text(raw.mimeType, 100).toLowerCase();
   const expectedBytes = Number(raw.expectedBytes);
   const requestedKind = text(raw.kind, 20).toLowerCase();
+  const metadataRaw = parseObject(raw.metadata);
   const policyError = mediaUploadPolicyError({
     mimeType,
     bytes: expectedBytes,
     kind: requestedKind,
+    usage: metadataRaw.usage,
     production: process.env.NODE_ENV === "production",
   });
   if (policyError) return { ok: false, status: 400, message: policyError };
@@ -62,7 +64,6 @@ export function parseSecureClientUploadPayload(
     return { ok: false, status: 400, message: "نوع فایل با فرمت اعلام‌شده سازگار نیست." };
   }
 
-  const metadataRaw = parseObject(raw.metadata);
   const originalName = path.basename(text(raw.originalName, 180) || "upload");
   const kind = policy.kind as SecureMediaKind;
   const metadata: UploadMetadata = {

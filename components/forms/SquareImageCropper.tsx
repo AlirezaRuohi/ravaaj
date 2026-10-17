@@ -13,6 +13,7 @@ type SquareImageCropperProps = {
   cancelLabel?: string;
   viewport?: number;
   output?: number;
+  outputMimeType?: "image/jpeg" | "image/png" | "image/webp";
   onCancel: () => void;
   onConfirm: (blob: Blob) => void;
 };
@@ -28,6 +29,7 @@ export function SquareImageCropper({
   cancelLabel = "انصراف",
   viewport = 220,
   output = 320,
+  outputMimeType = "image/jpeg",
   onCancel,
   onConfirm,
 }: SquareImageCropperProps) {
@@ -110,7 +112,7 @@ export function SquareImageCropper({
     ctx.drawImage(img, -offset.x / effectiveScale, -offset.y / effectiveScale, viewport / effectiveScale, viewport / effectiveScale, 0, 0, output, output);
     canvas.toBlob((blob) => {
       if (blob) onConfirm(blob);
-    }, "image/jpeg", 0.9);
+    }, outputMimeType, 0.9);
   }
 
   return (

@@ -2,8 +2,11 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { ArrowRight, AtSign, Briefcase, Camera, Check, ChevronDown, Code2, ExternalLink, Eye, EyeOff, Globe2, Link2, Loader2, MapPin, PlayCircle, Plus, Save, Send, ShieldCheck, Trash2, UserRound, Video, X, type LucideIcon } from "lucide-react";
+import { ArrowRight, AtSign, Briefcase, Camera, Check, ChevronDown, Code2, ExternalLink, Eye, EyeOff, Globe2, Link2, Loader2, MapPin, PlayCircle, Plus, Save, Send, ShieldCheck, Trash2, Upload, UserRound, Video, X, type LucideIcon } from "lucide-react";
 import { UserAvatar } from "@/components/UserAvatar";
+import { SquareImageCropper } from "@/components/forms/SquareImageCropper";
+import { uploadManagedMedia } from "@/lib/media/client-upload";
+import { mediaUploadPolicyError } from "@/lib/media/upload-policy";
 import { readyAvatars } from "@/lib/avatars";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { DashboardPageHeader } from "@/components/dashboard/DashboardPageHeader";
@@ -11,6 +14,7 @@ import { showDashboardToast } from "@/components/dashboard/DashboardToast";
 import { isPublicProfileUsernameReady } from "@/lib/auth/username-policy";
 import {
   PUBLIC_PROFILE_LIMITS,
+  normalizePublicAvatarRef,
   PUBLIC_SOCIAL_LINK_KINDS,
   normalizePublicHttpUrl,
   normalizePublicSocialUrl,
@@ -111,6 +115,10 @@ export default function PublicProfileEditorClient({ embedded = false }: { embedd
   const [tab, setTab] = useState<ProfileTab>("identity");
   const [allowPrivateDraft, setAllowPrivateDraft] = useState(false);
   const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
+  const [avatarCropFile, setAvatarCropFile] = useState<File | null>(null);
+  const [avatarUploading, setAvatarUploading] = useState(false);
+  const [avatarUploadError, setAvatarUploadError] = useState("");
+  const avatarUploadInputRef = useRef<HTMLInputElement>(null);
   const [addingLink, setAddingLink] = useState(false);
   const [websiteVisible, setWebsiteVisible] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -241,6 +249,64 @@ export default function PublicProfileEditorClient({ embedded = false }: { embedd
     setFieldErrors((errors) => ({ ...errors, ["portfolio." + id + ".title"]: "", ["portfolio." + id + ".url"]: "" }));
   }
 
+  function choosePublicAvatar(file: File | undefined) {
+    if (!file) return;
+    const error = mediaUploadPolicyError({
+      mimeType: file.type,
+      bytes: file.size,
+      kind: "image",
+      usage: "public_avatar",
+    });
+    if (error) {
+      setAvatarUploadError(error);
+      showDashboardToast({ type: "error", title: "تصویر معتبر نیست", description: error });
+      return;
+    }
+    setAvatarUploadError("");
+    setAvatarCropFile(file);
+  }
+
+  async function uploadPublicAvatar(blob: Blob) {
+    if (avatarUploading) return;
+    const error = mediaUploadPolicyError({
+      mimeType: blob.type,
+      bytes: blob.size,
+      kind: "image",
+      usage: "public_avatar",
+    });
+    if (error) {
+      setAvatarUploadError(error);
+      showDashboardToast({ type: "error", title: "خروجی تصویر معتبر نیست", description: error });
+      return;
+    }
+    setAvatarUploading(true);
+    setAvatarUploadError("");
+    try {
+      const upload = new FormData();
+      upload.append("file", new File([blob], "public-avatar.webp", { type: "image/webp" }));
+      upload.append("kind", "image");
+      upload.append("usage", "public_avatar");
+      upload.append("entityType", "user");
+      upload.append("entityId", "self");
+      const response = await uploadManagedMedia(upload);
+      const data = await response.json().catch(() => ({})) as { url?: string; message?: string };
+      const avatar = normalizePublicAvatarRef(data.url);
+      if (!response.ok || !avatar || !avatar.startsWith("https://")) {
+        throw new Error(data.message || "بارگذاری تصویر کامل نشد.");
+      }
+      setProfile((current) => ({ ...current, avatarRef: avatar, followAccountIdentity: false }));
+      setAvatarCropFile(null);
+      setAvatarPickerOpen(false);
+      showDashboardToast({ type: "success", title: "تصویر آماده است", description: "برای ثبت تصویر در هویت عمومی، ذخیره تغییرات را بزن." });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "آپلود تصویر ناموفق بود.";
+      setAvatarUploadError(message);
+      showDashboardToast({ type: "error", title: "آپلود تصویر ناموفق بود", description: message });
+    } finally {
+      setAvatarUploading(false);
+    }
+  }
+
   function copyAccountSuggestions() {
     setProfile((p) => ({
       ...p, displayName: p.displayName || suggestions.displayName,
@@ -280,7 +346,7 @@ export default function PublicProfileEditorClient({ embedded = false }: { embedd
   }
 
   async function save() {
-    if (saving || !dirty || !validateDraft()) return;
+    if (saving || avatarUploading || !dirty || !validateDraft()) return;
     setSaving(true);
     setFormError("");
     try {
@@ -434,16 +500,49 @@ export default function PublicProfileEditorClient({ embedded = false }: { embedd
                     <button type="button" disabled={profile.followAccountIdentity} onClick={() => setAvatarPickerOpen((open) => !open)} aria-expanded={avatarPickerOpen} className="min-h-11 shrink-0 cursor-pointer rounded-xl border border-violet-200 bg-white px-3 text-xs font-black text-violet-700 disabled:cursor-not-allowed disabled:opacity-50">تغییر تصویر</button>
                   </div>
                   {avatarPickerOpen && !profile.followAccountIdentity ? (
-                    <div className="flex flex-wrap gap-2 rounded-2xl border border-violet-100 p-3">
-                      {readyAvatars.map((avatar) => (
-                        <button key={avatar.id} type="button" aria-label={"انتخاب آواتار " + avatar.label} aria-pressed={profile.avatarRef === avatar.id} onClick={() => setProfile((p) => ({ ...p, avatarRef: avatar.id }))} className={cn("min-h-12 min-w-12 cursor-pointer rounded-2xl border p-1.5", profile.avatarRef === avatar.id ? "border-violet-500 ring-2 ring-violet-200" : "border-violet-100")}>
-                          <UserAvatar avatar={avatar.id} name={profile.displayName} className="h-10 w-10 rounded-xl" />
-                        </button>
-                      ))}
-                      {suggestions.avatarRef && !readyAvatars.some((a) => a.id === suggestions.avatarRef) ? (
-                        <button type="button" onClick={() => setProfile((p) => ({ ...p, avatarRef: suggestions.avatarRef }))} className="rounded-xl border border-violet-200 p-1.5"><UserAvatar avatar={suggestions.avatarRef} name={profile.displayName} className="h-10 w-10 rounded-xl" /></button>
-                      ) : null}
-                      <button type="button" onClick={() => setProfile((p) => ({ ...p, avatarRef: null }))} className="min-h-12 rounded-xl border border-violet-200 px-3 text-xs font-black text-slate-500">بدون تصویر</button>
+                    <div className="min-w-0 space-y-4 rounded-2xl border border-violet-100 bg-white p-3 sm:p-4">
+                      {avatarCropFile ? (
+                        <SquareImageCropper
+                          file={avatarCropFile}
+                          busy={avatarUploading}
+                          viewport={220}
+                          output={512}
+                          outputMimeType="image/webp"
+                          title="تنظیم تصویر هویت عمومی"
+                          hint="قاب تصویر را جابه‌جا کن؛ خروجی WebP مربعی و مناسب نمایش عمومی ذخیره می‌شود."
+                          confirmLabel="برش و آپلود تصویر"
+                          onCancel={() => setAvatarCropFile(null)}
+                          onConfirm={(blob) => { void uploadPublicAvatar(blob); }}
+                        />
+                      ) : (
+                        <>
+                          <div className="flex flex-wrap gap-2">
+                            {readyAvatars.map((avatar) => (
+                              <button key={avatar.id} type="button" aria-label={"انتخاب آواتار " + avatar.label} aria-pressed={profile.avatarRef === avatar.id} onClick={() => setProfile((p) => ({ ...p, avatarRef: avatar.id }))} className={cn("min-h-12 min-w-12 cursor-pointer rounded-2xl border p-1.5 transition hover:border-violet-300 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-100", profile.avatarRef === avatar.id ? "border-violet-500 ring-2 ring-violet-200" : "border-violet-100")}>
+                                <UserAvatar avatar={avatar.id} name={profile.displayName} className="h-10 w-10 rounded-xl" />
+                              </button>
+                            ))}
+                            {suggestions.avatarRef && !readyAvatars.some((a) => a.id === suggestions.avatarRef) ? (
+                              <button type="button" aria-label="استفاده از تصویر حساب" onClick={() => setProfile((p) => ({ ...p, avatarRef: suggestions.avatarRef }))} className="rounded-xl border border-violet-200 p-1.5 transition hover:border-violet-300"><UserAvatar avatar={suggestions.avatarRef} name={profile.displayName} className="h-10 w-10 rounded-xl" /></button>
+                            ) : null}
+                          </div>
+                          <div className="rounded-2xl border border-dashed border-violet-200 bg-violet-50/50 p-4">
+                            <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
+                              <div className="min-w-0">
+                                <p className="text-xs font-black text-slate-900">آیکون یا تصویر اختصاصی</p>
+                                <p className="mt-1 text-[11px] font-bold leading-6 text-slate-500">فقط PNG یا WebP · حداکثر ۲ مگابایت · پیشنهاد: تصویر مربعی ۵۱۲×۵۱۲</p>
+                              </div>
+                              <button type="button" disabled={avatarUploading} onClick={() => avatarUploadInputRef.current?.click()} className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-violet-700 px-4 text-xs font-black text-white shadow-sm transition hover:bg-violet-800 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto">
+                                {avatarUploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+                                انتخاب تصویر
+                              </button>
+                            </div>
+                          </div>
+                        </>
+                      )}
+                      <input ref={avatarUploadInputRef} type="file" accept="image/png,image/webp" className="hidden" aria-label="انتخاب تصویر اختصاصی هویت عمومی" disabled={avatarUploading} onChange={(event) => { choosePublicAvatar(event.currentTarget.files?.[0]); event.currentTarget.value = ""; }} />
+                      {avatarUploadError ? <p role="alert" className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700">{avatarUploadError}</p> : null}
+                      <p className="text-[10px] font-bold text-slate-500">انتخاب تصویر، آواتار حساب شخصی را تغییر نمی‌دهد و تا ذخیره هویت عمومی منتشر نمی‌شود.</p>
                     </div>
                   ) : null}
                   <Field id="public-display-name" label="نام نمایشی عمومی" value={profile.followAccountIdentity ? effectiveDisplayName : profile.displayName} disabled={profile.followAccountIdentity} onChange={(value) => setProfile((p) => ({ ...p, displayName: value }))} maxLength={100} error={fieldErrors.displayName} placeholder="مثلاً مینا حیدری" />
