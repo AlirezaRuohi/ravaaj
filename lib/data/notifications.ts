@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db/prisma";
 import crypto from "node:crypto";
 import { canonicalNotificationEventType } from "@/lib/notifications/catalog";
+import { buildNotificationCopy } from "@/lib/notifications/templates";
 import { emitNotificationEvent } from "@/lib/notifications/events";
 
 export type NotificationView = {
@@ -48,6 +49,7 @@ const notificationSelect = {
   entitySlug: true,
   discussionId: true,
   targetHref: true,
+  dedupeKey: true,
   read: true,
   createdAt: true,
 } as const;
@@ -61,6 +63,7 @@ const notificationSelectWithoutTargetHref = {
   entityType: true,
   entitySlug: true,
   discussionId: true,
+  dedupeKey: true,
   read: true,
   createdAt: true,
 } as const;
@@ -75,6 +78,7 @@ type NotificationRow = {
   entitySlug: string | null;
   discussionId: string | null;
   targetHref?: string | null;
+  dedupeKey: string | null;
   read: boolean;
   createdAt: Date;
 };
@@ -134,21 +138,61 @@ export async function dbListNotifications(
     findNotificationsSafely(where, 50),
     prisma.notification.count({ where: { userId, read: false } }),
   ]);
+
+  // Older successful logins were incorrectly mapped to account.security.changed.
+  // Confirm the original event payload before correcting their labels; a real
+  // password or account-security change must keep its security warning.
+  const legacyDeliveryPrefix = "notification-delivery:";
+  const legacyCandidates = rows.filter((row) =>
+    row.type === "account.security.changed"
+    && row.title === "تنظیمات امنیتی حساب تغییر کرد"
+    && row.dedupeKey?.startsWith(legacyDeliveryPrefix),
+  );
+  const legacyLoginPayloads = new Map<string, Record<string, unknown>>();
+  if (legacyCandidates.length) {
+    const deliveryIds = legacyCandidates.map((row) => row.dedupeKey!.slice(legacyDeliveryPrefix.length));
+    try {
+      const deliveries = await prisma.notificationDelivery.findMany({
+        where: { id: { in: deliveryIds }, userId, channel: "in_app" },
+        select: { id: true, event: { select: { payload: true } } },
+      });
+      for (const delivery of deliveries) {
+        const payload = delivery.event.payload;
+        if (payload && typeof payload === "object" && !Array.isArray(payload)
+          && (payload as Record<string, unknown>).legacyType === "security_login") {
+          legacyLoginPayloads.set(delivery.id, payload as Record<string, unknown>);
+        }
+      }
+    } catch (error) {
+      // The inbox should remain readable even if legacy delivery records were pruned.
+      console.warn("Legacy login notification classification unavailable", {
+        message: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
   return {
     unread,
-    notifications: rows.map((n) => ({
-      id: n.id,
-      type: n.type,
-      actorName: n.actorName,
-      title: n.title,
-      body: n.body,
-      entityType: (n.entityType as NotificationView["entityType"]) ?? null,
-      entitySlug: n.entitySlug,
-      discussionId: n.discussionId,
-      targetHref: n.targetHref ?? null,
-      read: n.read,
-      createdAt: n.createdAt.toISOString(),
-    })),
+    notifications: rows.map((n) => {
+      const id = n.dedupeKey?.startsWith(legacyDeliveryPrefix)
+        ? n.dedupeKey.slice(legacyDeliveryPrefix.length) : "";
+      const legacyLoginPayload = legacyLoginPayloads.get(id);
+      const corrected = legacyLoginPayload
+        ? buildNotificationCopy("account.login.new", legacyLoginPayload, "USER")
+        : null;
+      return {
+        id: n.id,
+        type: corrected ? "account.login.new" : n.type,
+        actorName: n.actorName,
+        title: corrected?.title ?? n.title,
+        body: corrected?.body ?? n.body,
+        entityType: (n.entityType as NotificationView["entityType"]) ?? null,
+        entitySlug: n.entitySlug,
+        discussionId: n.discussionId,
+        targetHref: n.targetHref ?? null,
+        read: n.read,
+        createdAt: n.createdAt.toISOString(),
+      };
+    }),
   };
 }
 
