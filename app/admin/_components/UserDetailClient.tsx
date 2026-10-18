@@ -181,6 +181,7 @@ export function UserDetailClient({ id }: { id: string }) {
     const payments = [...(related.payments ?? []), ...(related.manualPayments ?? [])];
     return {
       payments,
+      products: related.products ?? [],
       comments: related.comments ?? [],
       tickets: related.tickets ?? [],
       needs: related.needs ?? [],
@@ -354,7 +355,7 @@ export function UserDetailClient({ id }: { id: string }) {
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2"><h2 className="truncate text-xl font-black text-slate-950">{name}</h2><StatusBadge status={status} /><RiskBadge risk={getRisk(record)} /></div>
               <p className="mt-2 text-sm font-bold leading-7 text-slate-500">{record.maskedPhone ?? record.phone ?? "موبایل ثبت نشده"} · {record.email ?? "ایمیل ثبت نشده"} · {record.city ?? "شهر نامشخص"}</p>
-              <div className="mt-2 flex flex-wrap gap-2"><Badge tone={Boolean(record.verified ?? record.profileCompleted) ? "emerald" : "slate"}>{Boolean(record.verified ?? record.profileCompleted) ? "پروفایل تاییدشده" : "تکمیل‌نشده"}</Badge>{restrictions.length ? <Badge tone="amber">{restrictions.length} محدودیت فعال</Badge> : <Badge tone="emerald">بدون محدودیت</Badge>}</div>
+              <div className="mt-2 flex flex-wrap gap-2"><Badge tone={Boolean(record.verified ?? record.profileCompleted) ? "emerald" : "slate"}>{Boolean(record.verified ?? record.profileCompleted) ? "پروفایل تاییدشده" : "تکمیل‌نشده"}</Badge>{record.provisionedByAdmin === true ? <Badge tone="violet">ثبت‌شده توسط ادمین</Badge> : null}{record.provisionedByAdmin === true ? <Badge tone={record.claimStatus === "handed_over" ? "emerald" : "amber"}>{record.claimStatus === "handed_over" ? "تحویل‌داده‌شده" : "تحویل‌داده‌نشده"}</Badge> : null}{restrictions.length ? <Badge tone="amber">{restrictions.length} محدودیت فعال</Badge> : <Badge tone="emerald">بدون محدودیت</Badge>}</div>
             </div>
           </div>
           <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4">
@@ -394,7 +395,7 @@ export function UserDetailClient({ id }: { id: string }) {
             </Card>
           ) : null}
 
-          {activeTab === "security" && canResetPassword ? (
+          {activeTab === "security" && canResetPassword && !(record.provisionedByAdmin === true && record.claimStatus !== "handed_over") ? (
             <Card id="user-password-card" className="p-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
@@ -451,7 +452,9 @@ export function UserDetailClient({ id }: { id: string }) {
             </Card>
           ) : null}
 
+          {activeTab === "overview" ? <RelatedSection title="محصولات این پروفایل" rows={activity.products} empty="محصولی برای این شخص ثبت نشده" hrefBase="/admin/products" /> : null}
           {activeTab === "activity" ? <>
+            <RelatedSection title="محصولات این شخص" rows={activity.products} empty="محصولی ثبت نشده" hrefBase="/admin/products" />
             <RelatedSection title="کامنت‌های کاربر" rows={activity.comments} empty="کامنتی برای این کاربر ثبت نشده" hrefBase="/admin/comments" />
             <RelatedSection title="پرداخت‌ها و همراهی‌ها" rows={activity.payments} empty="پرداختی برای این کاربر پیدا نشد" hrefBase="/admin/payments" />
             <RelatedSection title="نیازها و سیگنال‌ها" rows={[...activity.needs, ...activity.signals]} empty="نیاز یا سیگنالی برای این کاربر ثبت نشده" hrefBase="/admin/needs" />
