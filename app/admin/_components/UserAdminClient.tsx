@@ -181,7 +181,7 @@ export function userToForm(record: AnyRecord): UserForm {
     city: String(record.city ?? ""),
     address: String(record.address ?? ""),
     postalCode: String(record.postalCode ?? ""),
-    avatarUrl: String(record.avatarUrl ?? ""),
+    avatarUrl: String(record.avatarUrl ?? record.avatar ?? ""),
     bio: String(record.bio ?? ""),
     status: String(record.status ?? "active"),
     riskLevel: String(record.riskLevel ?? "low"),
