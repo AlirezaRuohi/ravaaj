@@ -195,6 +195,7 @@ export default async function Home() {
       <link rel="preload" as="font" type="font/woff2" href="/font/Vazir-Bold.woff2" crossOrigin="anonymous" />
       <link rel="preload" as="font" type="font/woff2" href="/font/Vazir-Medium.woff2" crossOrigin="anonymous" />
       <link rel="preload" as="font" type="font/woff2" href="/font/Vazir.woff2" crossOrigin="anonymous" media="(min-width: 1280px)" />
+      <link rel="preload" as="image" href={cms.hero?.visualSrc || "/images/banner/Rawag_Banner.webp"} fetchPriority="high" media="(max-width: 1279px)" />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(structuredData) }}
