@@ -70,7 +70,9 @@ export function ReferralLinkDesigner({ mode }: { mode: "admin" }) {
   function changeTab(next: Tab) {
     setTab(next);
     setNotice(null);
-    if (next !== "custom") setEditing(null);
+    setCode("");
+    setStandardResult("");
+    setEditing(null);
   }
 
   function chooseOwner(user: UserOption) {
@@ -215,7 +217,7 @@ export function ReferralLinkDesigner({ mode }: { mode: "admin" }) {
   const actionClass = "inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-2xl bg-violet-700 px-5 text-xs font-black text-white transition-all duration-200 hover:bg-violet-800 hover:shadow-md hover:shadow-violet-100 disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none";
 
   return (
-    <section dir="rtl" className="mx-auto w-full max-w-[1120px] space-y-5">
+    <section dir="rtl" data-mode={mode} className="mx-auto w-full max-w-[1120px] space-y-5">
       <div className="flex flex-wrap gap-2 rounded-[1.4rem] border border-violet-100 bg-white p-2 shadow-sm">
         {([
           { id: "standard", label: "لینک استاندارد", icon: Link2 },
