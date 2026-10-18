@@ -1084,6 +1084,16 @@ export async function updateAdminUser(id: string, body: Record<string, unknown>,
         );
       }
       await upsertUserProfileInTransaction(tx, recordId, next);
+      if (before.provisionedByAdmin === true && before.claimStatus !== "handed_over") {
+        await tx.userPublicProfile.updateMany({
+          where: { userId: recordId },
+          data: {
+            displayName: cleanStr(next.displayName) || cleanStr(next.name),
+            avatarRef: normalizeOptionalString(next.avatarUrl ?? next.avatar) ?? null,
+            bio: normalizeOptionalString(next.bio) ?? null,
+          },
+        });
+      }
       return { next, authenticationContextChanged };
     });
 
