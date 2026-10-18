@@ -10,7 +10,7 @@ import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security
 export const dynamic = "force-dynamic";
 
 const canRead = (session: NonNullable<Awaited<ReturnType<typeof getAdminSession>>>) => hasPermission(session, ["growth.manage", "users.view", "promotions.manage"]);
-const canWrite = (session: NonNullable<Awaited<ReturnType<typeof getAdminSession>>>) => hasPermission(session, ["growth.manage", "users.edit", "promotions.manage", "users.view"]);
+const canWrite = (session: NonNullable<Awaited<ReturnType<typeof getAdminSession>>>) => hasPermission(session, ["growth.manage", "users.edit", "promotions.manage"]);
 
 export async function GET(request: Request) {
   const session = await getAdminSession();
