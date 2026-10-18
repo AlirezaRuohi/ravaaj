@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import ReferralCapture from "@/components/ReferralCapture";
@@ -80,7 +81,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteSchema) }} />
       </head>
       <body>
-        <ReferralCapture />
+        <Suspense fallback={null}><ReferralCapture /></Suspense>
         <ProductAnalyticsRuntime />
         <SmoothScroll />
         <ScrollManager />
