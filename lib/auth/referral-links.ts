@@ -2,7 +2,6 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 
 const ENTITY = "referralAliases";
-const MAX_ACTIVE_USER_LINKS = 3;
 const RESERVED = new Set(["ADMIN", "RAWAG", "SUPPORT", "HELP", "LOGIN", "SIGNUP", "REGISTER", "API", "SYSTEM", "SECURITY", "ROOT", "OFFICIAL", "REFERRAL", "INVITE", "PLUS", "GIFT", "WALLET", "PROMO"]);
 
 export type ReferralTheme = "violet" | "blue" | "orange";
@@ -95,7 +94,7 @@ export async function referralAliasExists(code: string) {
 export async function createReferralLink(input: {
   code: unknown;
   ownerUserId: string | null;
-  createdBy: "user" | "admin";
+  createdBy: "admin";
   createdById: string;
   title?: unknown;
   description?: unknown;
@@ -109,10 +108,6 @@ export async function createReferralLink(input: {
   if (input.ownerUserId) {
     const owner = await prisma.user.findUnique({ where: { id: input.ownerUserId }, select: { id: true } });
     if (!owner) return { ok: false as const, status: 404, message: "کاربر انتخاب‌شده پیدا نشد." };
-    if (input.createdBy === "user") {
-      const active = (await listReferralLinks(input.ownerUserId)).filter(link => link.active && link.createdBy === "user");
-      if (active.length >= MAX_ACTIVE_USER_LINKS) return { ok: false as const, status: 409, message: "حداکثر سه لینک شخصی فعال مجاز است. ابتدا یکی را غیرفعال کن." };
-    }
   }
   const conflict = await prisma.user.findUnique({ where: { referralCode: code }, select: { id: true } });
   if (conflict || await referralAliasExists(code)) return { ok: false as const, status: 409, message: "این شناسه قبلاً استفاده شده است." };
@@ -145,7 +140,7 @@ export async function createReferralLink(input: {
 export async function updateReferralLink(input: {
   code: string;
   actorUserId?: string;
-  actorIsAdmin?: boolean;
+  actorIsAdmin: true;
   active?: boolean;
   title?: unknown;
   description?: unknown;
@@ -153,9 +148,6 @@ export async function updateReferralLink(input: {
 }) {
   const current = await getReferralLink(input.code);
   if (!current) return { ok: false as const, status: 404, message: "لینک دعوت پیدا نشد." };
-  if (!input.actorIsAdmin && (!input.actorUserId || current.ownerUserId !== input.actorUserId || current.createdBy !== "user")) {
-    return { ok: false as const, status: 403, message: "اجازه ویرایش این لینک را نداری." };
-  }
   const presentation = validateInvitePresentation({
     title: input.title === undefined ? current.title : input.title,
     description: input.description === undefined ? current.description : input.description,
@@ -163,12 +155,6 @@ export async function updateReferralLink(input: {
   });
   if (!presentation.ok) return { ok: false as const, status: 400, message: presentation.message };
   const active = input.active === undefined ? current.active : input.active;
-  if (active && !current.active && !input.actorIsAdmin && current.ownerUserId) {
-    const links = await listReferralLinks(current.ownerUserId);
-    if (links.filter(link => link.active && link.createdBy === "user").length >= MAX_ACTIVE_USER_LINKS) {
-      return { ok: false as const, status: 409, message: "حداکثر سه لینک شخصی فعال مجاز است." };
-    }
-  }
   const updated = await prisma.adminRecord.update({
     where: { entity_recordId: { entity: ENTITY, recordId: current.code } },
     data: {
