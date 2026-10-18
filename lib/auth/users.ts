@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db/prisma";
-import { isUnclaimedProvisionalUser } from "@/lib/admin/provisional-owners";
+import { isUnclaimedProvisionalUser } from "@/lib/auth/provisional-access";
 
 export type UserRole = "maker" | "explorer" | "both";
 
