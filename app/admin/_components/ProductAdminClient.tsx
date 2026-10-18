@@ -85,6 +85,9 @@ type Owner = {
   phone?: string | null;
   email?: string | null;
   city?: string | null;
+  avatar?: string | null;
+  provisionedByAdmin?: boolean;
+  claimStatus?: string;
 };
 
 type RelatedProductOption = {
@@ -221,6 +224,12 @@ type Draft = {
   contactMethods: string[];
   creatorId: string;
   creatorName: string;
+  ownerMode: "existing" | "new";
+  newOwnerName: string;
+  newOwnerPhone: string;
+  newOwnerEmail: string;
+  newOwnerAvatar: string;
+  newOwnerCity: string;
   platform: string;
   language: string;
   accessModel: string;
@@ -277,6 +286,12 @@ const EMPTY_DRAFT: Draft = {
   contactMethods: [],
   creatorId: "",
   creatorName: "",
+  ownerMode: "existing",
+  newOwnerName: "",
+  newOwnerPhone: "",
+  newOwnerEmail: "",
+  newOwnerAvatar: "",
+  newOwnerCity: "",
   platform: "",
   language: "فارسی",
   accessModel: "",
@@ -627,6 +642,12 @@ function draftFromProduct(p: AdminProduct): Draft {
     contactMethods: p.contactMethods ?? [],
     creatorId: p.creatorId ?? "",
     creatorName: p.creatorName ?? p.ownerName ?? "",
+    ownerMode: "existing",
+    newOwnerName: "",
+    newOwnerPhone: "",
+    newOwnerEmail: "",
+    newOwnerAvatar: "",
+    newOwnerCity: "",
     platform: p.platform ?? "",
     language: p.language ?? "",
     accessModel: p.accessModel ?? "",
@@ -648,6 +669,7 @@ function payloadFromDraft(draft: Draft) {
 
   return {
     ...draft,
+    newOwner: draft.ownerMode === "new" ? { name: draft.newOwnerName.trim(), phone: draft.newOwnerPhone.trim() || null, email: draft.newOwnerEmail.trim() || null, avatarUrl: draft.newOwnerAvatar.trim() || null, city: draft.newOwnerCity.trim() || null } : undefined,
     purchaseUrl: draft.purchaseUrl,
     priceType: "",
     priceLabel: "",
@@ -863,6 +885,8 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
   const [viewMode, setViewMode] = useState<"single" | "double">("double");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const saveInFlight = useRef(false);
+  const requestKeyRef = useRef("");
   const [uploading, setUploading] = useState<UploadSlot | null>(null);
   const [message, setMessage] = useState<{ type: "ok" | "warning" | "error"; text: string } | null>(null);
   const [deleteCandidate, setDeleteCandidate] = useState<AdminProduct | null>(null);
@@ -983,6 +1007,9 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
   }
 
   async function saveDraft() {
+    if (saveInFlight.current) return;
+    saveInFlight.current = true;
+    if (!requestKeyRef.current) requestKeyRef.current = crypto.randomUUID();
     setSaving(true);
     setMessage(null);
     try {
@@ -990,7 +1017,7 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
       const res = await fetch(isEdit ? `/api/admin/products/${encodeURIComponent(draft.id!)}` : "/api/admin/products", {
         method: isEdit ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payloadFromDraft(draft)),
+        body: JSON.stringify({ ...payloadFromDraft(draft), requestKey: requestKeyRef.current }),
       });
       const data = await readJson(res);
       const pendingApproval = Boolean(data?.data?.pendingApproval);
@@ -1001,6 +1028,7 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
       if (!pendingApproval) {
         const saved = data.data as AdminProduct | undefined;
         if (saved) {
+          requestKeyRef.current = "";
           setDraft(draftFromProduct(saved));
           router.push(`/admin/products/${encodeURIComponent(saved.id)}`);
         } else {
@@ -1011,6 +1039,7 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
       setMessage({ type: "error", text: err instanceof Error ? err.message : "ذخیره ناموفق بود." });
     } finally {
       setSaving(false);
+      saveInFlight.current = false;
     }
   }
 
@@ -2156,7 +2185,7 @@ function ProductEditor({
   const [mediaDeleteCandidate, setMediaDeleteCandidate] = useState<{ kind: "icon" | "cover" | "gallery" | "gallery-cover" | "video"; src: string } | null>(null);
 
   const validationErrors = {
-    creatorId: draft.creatorId.trim() ? "" : "مالک محصول را انتخاب کن.",
+    creatorId: draft.ownerMode === "new" ? draft.newOwnerName.trim() ? "" : "نام صاحب محصول جدید را وارد کن." : draft.creatorId.trim() ? "" : "مالک محصول را انتخاب کن.",
     title: draft.title.trim() ? "" : "عنوان محصول الزامی است.",
     category: draft.category.trim() ? "" : "دسته‌بندی محصول الزامی است.",
     tagline: draft.tagline.trim() ? "" : "توضیح زیر عنوان الزامی است.",
@@ -2181,7 +2210,7 @@ function ProductEditor({
   const changedFieldLabels = changedFields.map((key) => changeLabels[key] ?? String(key));
   const editorChecklist = [
     Boolean(draft.title.trim()), Boolean(draft.category.trim()), Boolean(draft.tagline.trim()), Boolean(draft.shortDescription.trim()),
-    Boolean(draft.description.trim()), Boolean(draft.creatorId.trim()), Boolean(draft.coverImage), Boolean(draft.demoUrl || draft.website),
+    Boolean(draft.description.trim()), Boolean(draft.ownerMode === "new" ? draft.newOwnerName.trim() : draft.creatorId.trim()), Boolean(draft.coverImage), Boolean(draft.demoUrl || draft.website),
   ];
   const editorCompleteness = Math.round((editorChecklist.filter(Boolean).length / editorChecklist.length) * 100);
   const workspaceErrorCounts: Partial<Record<ProductEditorWorkspace, number>> = {
@@ -2653,29 +2682,55 @@ function ProductEditor({
               تغییر مالک، ریسک یا زمان‌بندی انتشار از عملیات مدیریتی حساس است و در Audit ثبت می‌شود. وضعیت محصول فقط از صفحه Review تغییر می‌کند.
             </div>
             <div className="grid gap-3 md:grid-cols-2">
-              <Field label="ثبت/انتساب به نام کاربر" hint="جست‌وجو سمت سرور است و مالک انتخاب‌شده حتی خارج از صفحه اول حفظ می‌شود." error={showValidation ? validationErrors.creatorId : ""}>
-                <div className="space-y-2">
-                  <div className="relative">
-                    <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-violet-500" />
-                    <input value={ownerSearch} onChange={(event) => setOwnerSearch(event.target.value)} placeholder="نام، نام کاربری، موبایل یا ایمیل…" className={cn("admin-input pr-9", showValidation && validationErrors.creatorId && "admin-input-error")} />
-                  </div>
-                  <div className="max-h-56 space-y-1 overflow-auto rounded-2xl border border-slate-100 bg-white p-2 admin-scrollbar">
-                    {ownerOptions.map((owner) => {
-                      const active = draft.creatorId === owner.id;
-                      return (
-                        <button key={owner.id} type="button" onClick={() => setDraft((prev) => ({ ...prev, creatorId: owner.id, creatorName: owner.label || prev.creatorName }))} className={cn("flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-right text-xs font-black transition", active ? "bg-violet-600 text-white" : "text-slate-600 hover:bg-violet-50 hover:text-violet-700")}>
-                          <span className="min-w-0 truncate">{owner.label}</span>
-                          <span dir="ltr" className={cn("shrink-0 text-[10px]", active ? "text-violet-100" : "text-slate-400")}>{owner.phone || owner.email || ""}</span>
-                        </button>
-                      );
-                    })}
-                    {!ownerOptions.length ? <p className="p-3 text-center text-xs font-bold text-slate-400">کاربری پیدا نشد.</p> : null}
-                    {ownerHasMore ? <button type="button" onClick={() => void loadMoreOwners()} className="w-full rounded-xl bg-slate-50 px-3 py-2 text-xs font-black text-violet-700">نمایش کاربران بیشتر</button> : null}
-                  </div>
+              <div className="md:col-span-2 space-y-3">
+                <p className="text-xs font-black text-slate-700">صاحب محصول</p>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {[{ value: "existing" as const, label: "انتخاب از کاربران و پروفایل‌های موجود" }, { value: "new" as const, label: "ثبت صاحب محصول جدید" }].map((option) => (
+                    <button key={option.value} type="button" onClick={() => setDraft((prev) => ({ ...prev, ownerMode: option.value }))} className={cn("min-h-12 cursor-pointer rounded-2xl border px-3 py-2 text-right text-xs font-black transition-all duration-200", draft.ownerMode === option.value ? "border-violet-400 bg-violet-50 text-violet-800 shadow-sm" : "border-slate-200 bg-white text-slate-600 hover:border-violet-200 hover:bg-violet-50/30")}>
+                      {option.label}
+                    </button>
+                  ))}
                 </div>
-              </Field>
-              <Field label="نام نمایشی سازنده">
-                <TextInput value={draft.creatorName} onChange={(v) => set("creatorName", v)} placeholder="مثلاً تیم رزرویار" />
+                {draft.ownerMode === "new" ? (
+                  <div className="grid gap-3 rounded-2xl border border-violet-100 bg-violet-50/40 p-3 sm:grid-cols-2">
+                    <Field label="نام صاحب محصول *" error={showValidation ? validationErrors.creatorId : ""}>
+                      <TextInput value={draft.newOwnerName} onChange={(value) => set("newOwnerName", value)} placeholder="نام یا نام نمایشی" />
+                    </Field>
+                    <Field label="شهر (اختیاری)"><TextInput value={draft.newOwnerCity} onChange={(value) => set("newOwnerCity", value)} /></Field>
+                    <Field label="شماره (اختیاری)"><TextInput value={draft.newOwnerPhone} onChange={(value) => set("newOwnerPhone", value)} /></Field>
+                    <Field label="ایمیل (اختیاری)"><TextInput value={draft.newOwnerEmail} onChange={(value) => set("newOwnerEmail", value)} /></Field>
+                    <Field label="تصویر / URL (اختیاری)"><TextInput value={draft.newOwnerAvatar} onChange={(value) => set("newOwnerAvatar", value)} /></Field>
+                    <p className="self-center text-xs font-bold leading-6 text-violet-700">این پروفایل ابتدا تحویل‌داده‌نشده است و امکان ورود ندارد. با ذخیره نهایی، مالک و محصول هم‌زمان ثبت می‌شوند.</p>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    <div className="relative">
+                      <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-violet-500" />
+                      <input value={ownerSearch} onChange={(event) => setOwnerSearch(event.target.value)} placeholder="جست‌وجوی نام، شناسه، شماره یا ایمیل…" className={cn("admin-input pr-9", showValidation && validationErrors.creatorId && "admin-input-error")} />
+                    </div>
+                    <div className="max-h-56 space-y-1 overflow-auto rounded-2xl border border-slate-100 bg-white p-2 admin-scrollbar">
+                      {ownerOptions.map((owner) => {
+                        const active = draft.creatorId === owner.id;
+                        return (
+                          <button key={owner.id} type="button" onClick={() => setDraft((prev) => ({ ...prev, creatorId: owner.id, creatorName: owner.name || owner.label || prev.creatorName }))} className={cn("flex w-full cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-right text-xs font-black transition-colors duration-200", active ? "bg-violet-600 text-white" : "text-slate-600 hover:bg-violet-50 hover:text-violet-700")}>
+                            {owner.avatar ? <img src={owner.avatar} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover" /> : <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-violet-100 text-violet-700">{(owner.label || "?").slice(0, 1)}</span>}
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate">{owner.label}</span>
+                              <span dir="ltr" className={cn("block truncate text-[10px]", active ? "text-violet-100" : "text-slate-400")}>{owner.id}</span>
+                            </span>
+                            {owner.provisionedByAdmin ? <span className={cn("rounded-full px-2 py-1 text-[10px]", active ? "bg-white/15 text-white" : "bg-amber-50 text-amber-700")}>{owner.claimStatus === "handed_over" ? "تحویل‌شده" : "ثبت ادمین"}</span> : null}
+                          </button>
+                        );
+                      })}
+                      {!ownerOptions.length ? <p className="p-3 text-center text-xs font-bold text-slate-400">پروفایلی پیدا نشد.</p> : null}
+                      {ownerHasMore ? <button type="button" onClick={() => void loadMoreOwners()} className="w-full cursor-pointer rounded-xl bg-slate-50 px-3 py-2 text-xs font-black text-violet-700">نمایش بیشتر</button> : null}
+                    </div>
+                    {showValidation && validationErrors.creatorId ? <p className="text-xs text-rose-600">{validationErrors.creatorId}</p> : null}
+                  </div>
+                )}
+              </div>
+              <Field label="نام نمایشی سازنده" hint="به‌صورت پیش‌فرض نام صاحب محصول استفاده می‌شود.">
+                <TextInput value={draft.ownerMode === "new" ? draft.newOwnerName : draft.creatorName} onChange={(v) => draft.ownerMode === "new" ? set("newOwnerName", v) : set("creatorName", v)} placeholder="نام صاحب محصول" />
               </Field>
               <div className="rounded-2xl border border-violet-100 bg-violet-50/45 p-3">
                 <p className="text-xs font-black text-slate-600">وضعیت بررسی/انتشار</p>
