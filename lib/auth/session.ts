@@ -3,7 +3,7 @@ import { cache } from "react";
 import { cookies } from "next/headers";
 import { redis } from "@/lib/redis";
 import { prisma } from "@/lib/db/prisma";
-import { isUnclaimedProvisionalUser } from "@/lib/admin/provisional-owners";
+import { isUnclaimedProvisionalUser } from "@/lib/auth/provisional-access";
 import { findUserPasswordCredential } from "@/lib/auth/user-password-compat";
 import { clearConflictingAdminSession } from "@/lib/auth/session-isolation";
 import {
