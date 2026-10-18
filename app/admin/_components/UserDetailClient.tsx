@@ -9,6 +9,7 @@ import { DeleteUserDialog, UserFormFields, userToForm, type UserForm } from "./U
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { ActionHub } from "./ActionHub";
 import { validatePasswordPolicy } from "@/lib/auth/password-policy";
+import { ResilientImage } from "@/components/media/ResilientImage";
 
 type ToastMessage = { type: "ok" | "error" | "warning"; text: string } | null;
 type DetailTab = "overview" | "edit" | "security" | "activity";
@@ -104,6 +105,7 @@ export function UserDetailClient({ id }: { id: string }) {
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState<UserForm | null>(null);
   const [saving, setSaving] = useState(false);
+  const [avatarUploading, setAvatarUploading] = useState(false);
   const [message, setMessage] = useState<ToastMessage>(null);
   const [deleteTarget, setDeleteTarget] = useState<AnyRecord | null>(null);
   const [canResetPassword, setCanResetPassword] = useState(false);
@@ -233,7 +235,7 @@ export function UserDetailClient({ id }: { id: string }) {
   }
 
   async function save(nextForm = form) {
-    if (!nextForm || !record) return;
+    if (!nextForm || !record || avatarUploading || saving) return;
     if (!nextForm.name.trim()) {
       setMessage({ type: "warning", text: "نام کاربر برای ذخیره الزامی است." });
       return;
@@ -381,7 +383,7 @@ export function UserDetailClient({ id }: { id: string }) {
         <div className="h-1 bg-violet-700" />
         <div className="grid gap-4 p-5 xl:grid-cols-[minmax(0,1fr)_340px] xl:items-center">
           <div className="flex min-w-0 items-start gap-4">
-            <div className={cn("grid h-16 w-16 shrink-0 place-items-center rounded-[1.3rem] text-lg font-black ring-1", ["banned", "suspended", "removed"].includes(status) ? "bg-rose-50 text-rose-700 ring-rose-100" : status === "limited" ? "bg-amber-50 text-amber-700 ring-amber-100" : "bg-violet-50 text-violet-700 ring-violet-100")}>{userInitials(name)}</div>
+            <div className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-[1.3rem] bg-violet-50 text-lg font-black text-violet-700 ring-1 ring-violet-100">{String(record.avatarUrl ?? record.avatar ?? "").trim() ? <ResilientImage src={String(record.avatarUrl ?? record.avatar)} alt={name} className="h-full w-full object-cover" fallback={userInitials(name)} /> : userInitials(name)}</div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2"><h2 className="truncate text-xl font-black text-slate-950">{name}</h2><StatusBadge status={status} /><RiskBadge risk={getRisk(record)} /></div>
               <p className="mt-2 text-sm font-bold leading-7 text-slate-500">{record.maskedPhone ?? record.phone ?? "موبایل ثبت نشده"} · {record.email ?? "ایمیل ثبت نشده"} · {record.city ?? "شهر نامشخص"}</p>
@@ -419,9 +421,9 @@ export function UserDetailClient({ id }: { id: string }) {
             <Card className="overflow-visible">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-4">
                 <div><p className="text-sm font-black text-slate-950">ویرایش اختصاصی کاربر</p><p className="mt-1 text-xs font-bold text-slate-500">این فرم فقط برای کاربران است و از فرم عمومی موجودیت‌ها جداست.</p></div>
-                <Button onClick={() => save()} disabled={saving}><Save className="h-4 w-4" />{saving ? "در حال ذخیره…" : "ذخیره تغییرات"}</Button>
+                <Button onClick={() => save()} disabled={saving || avatarUploading}><Save className="h-4 w-4" />{saving ? "در حال ذخیره…" : "ذخیره تغییرات"}</Button>
               </div>
-              <div className="p-4"><UserFormFields form={form} onChange={setForm} onToggleRestriction={updateRestriction} /></div>
+              <div className="p-4"><UserFormFields form={form} onChange={setForm} onToggleRestriction={updateRestriction} onAvatarBusyChange={setAvatarUploading} /></div>
             </Card>
           ) : null}
 
