@@ -28,6 +28,7 @@ import persian_fa from "react-date-object/locales/persian_fa";
 import { type MouseEvent as ReactMouseEvent, type ReactNode, type SyntheticEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { SquareImageCropper } from "@/components/forms/SquareImageCropper";
+import { ReferralLinkDesigner, type CustomReferralLink } from "@/components/referrals/ReferralLinkDesigner";
 import { DashboardSectionShell as SectionShell } from "./_components/DashboardSectionShell";
 import { ModalPortal } from "@/components/dashboard/ModalPortal";
 import { useCurrentUser } from "@/lib/hooks/useCurrentUser";
@@ -7339,6 +7340,8 @@ function RemindersDashboardPanel() {
 
 type ReferralData = {
   code: string;
+  primaryCode: string;
+  links: CustomReferralLink[];
   successful: number;
   pending: number;
   creditEarned: number;
@@ -7366,7 +7369,7 @@ function InviteFriendsDashboardPanel() {
   }, []);
 
   const referralCode = data?.code ?? "------";
-  const referralLink = data?.code ? `${origin || "https://rawag.ir"}/?ref=${data.code}` : "";
+  const referralLink = data?.code ? `https://rawag.ir/invite/${encodeURIComponent((data.primaryCode || data.code).toLowerCase())}` : "";
   const successful = data?.successful ?? 0;
   const pending = data?.pending ?? 0;
   const creditEarned = data?.creditEarned ?? 0;
