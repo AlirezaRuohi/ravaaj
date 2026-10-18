@@ -1103,10 +1103,7 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
       fd.append("usage", usage);
       fd.append("title", draft.title || file.name);
       fd.append("altText", draft.title || file.name);
-      if (draft.id) {
-        fd.append("entityType", "product");
-        fd.append("entityId", draft.id);
-      }
+      fd.append("entityType", "admin");
       const res = await fetch("/api/admin/upload", { method: "POST", body: fd });
       const data = await readJson(res);
       return data as { id?: string; url: string; name: string; kind?: string; usage?: string };
@@ -1122,15 +1119,20 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
     if (!file) return false;
     const data = await upload(file, "image", "cover", "cover");
     if (!data) return false;
-    set("coverImage", data.url);
+    setDraft((prev) => ({
+      ...prev,
+      coverImage: data.url,
+      gallery: prev.gallery.filter((item) => item.src !== prev.coverImage),
+    }));
     return true;
   }
 
-  async function uploadIcon(file?: File) {
-    if (!file) return;
+  async function uploadIcon(file?: File): Promise<boolean> {
+    if (!file) return false;
     const data = await upload(file, "image", "icon", "icon");
-    if (!data) return;
+    if (!data) return false;
     set("iconImage", data.url);
+    return true;
   }
 
   async function uploadGallery(files?: FileList | null) {
@@ -1164,25 +1166,6 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
     return data?.url ?? "";
   }
 
-
-  async function deleteMediaByUrl(url: string, label = "رسانه") {
-    const cleanUrl = url.trim();
-    if (!cleanUrl) return true;
-    setMessage(null);
-    try {
-      const res = await fetch("/api/admin/media", {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: cleanUrl, mode: "hard", reason: `حذف ${label} از فرم محصول` }),
-      });
-      const data = await readJson(res);
-      if (data?.message) setMessage({ type: "ok", text: `${data.message} برای ثبت حذف از محصول، ذخیره تغییرات را بزن.` });
-      return true;
-    } catch (err) {
-      setMessage({ type: "error", text: err instanceof Error ? err.message : "حذف رسانه ناموفق بود." });
-      return false;
-    }
-  }
 
   const currentProductId = draft.id || initialId || selectedProduct?.id || "";
   const currentProductDetailHref = currentProductId ? `/admin/products/${encodeURIComponent(currentProductId)}` : "/admin/products";
@@ -1254,7 +1237,6 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
             onUploadGallery={uploadGallery}
             onUploadVideo={uploadVideo}
             onUploadBadgeImage={uploadBadgeImage}
-            onDeleteMediaUrl={deleteMediaByUrl}
             hasChanges={productHasDraftChanges}
           />
         )}
@@ -2119,7 +2101,6 @@ function ProductEditor({
   onUploadVideo,
   onUploadBadgeImage,
   onAvatarBusyChange,
-  onDeleteMediaUrl,
   hasChanges = true,
   showCancel = true,
 }: {
@@ -2134,12 +2115,11 @@ function ProductEditor({
   onSave: () => void;
   onCancel: () => void;
   onUploadCover: (file?: File) => Promise<boolean>;
-  onUploadIcon: (file?: File) => void;
+  onUploadIcon: (file?: File) => Promise<boolean>;
   onUploadGallery: (files?: FileList | null) => void;
   onUploadVideo: (file?: File) => void;
   onUploadBadgeImage: (file?: File) => Promise<string>;
   onAvatarBusyChange: (busy: boolean) => void;
-  onDeleteMediaUrl: (url: string, label?: string) => Promise<boolean>;
   hasChanges?: boolean;
   showCancel?: boolean;
 }) {
@@ -2190,7 +2170,7 @@ function ProductEditor({
   const [showValidation, setShowValidation] = useState(false);
   const [activeWorkspace, setActiveWorkspace] = useState<ProductEditorWorkspace>("content");
   const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
-  const [mediaDeleteCandidate, setMediaDeleteCandidate] = useState<{ kind: "icon" | "cover" | "gallery" | "gallery-cover" | "video"; src: string } | null>(null);
+  const [mediaDeleteCandidate, setMediaDeleteCandidate] = useState<{ kind: "icon" | "cover" | "gallery" | "video"; src: string } | null>(null);
 
   const validationErrors = {
     creatorId: draft.ownerMode === "new" ? draft.newOwnerName.trim() ? "" : "نام صاحب محصول جدید را وارد کن." : draft.creatorId.trim() ? "" : "مالک محصول را انتخاب کن.",
@@ -2528,11 +2508,12 @@ function ProductEditor({
     setManualGalleryOpen(false);
   }
 
-  async function saveCroppedIcon(blob: Blob) {
+  async function saveCroppedIcon(blob: Blob): Promise<boolean> {
     const file = new File([blob], "product-icon.jpg", { type: "image/jpeg" });
-    if (validateUploadFile(file, MEDIA_UPLOAD_RULES.icon)) return;
-    await onUploadIcon(file);
-    setIconCropFile(null);
+    if (validateUploadFile(file, MEDIA_UPLOAD_RULES.icon)) return false;
+    const uploaded = await onUploadIcon(file);
+    if (uploaded) setIconCropFile(null);
+    return uploaded;
   }
 
   function selectCoverForCrop(file?: File) {
@@ -2572,7 +2553,7 @@ function ProductEditor({
   }
 
   function removeGallery(src: string) {
-    setMediaDeleteCandidate({ kind: draft.coverImage === src ? "gallery-cover" : "gallery", src });
+    setMediaDeleteCandidate({ kind: draft.coverImage === src ? "cover" : "gallery", src });
   }
 
   function removeVideo() {
@@ -2580,38 +2561,24 @@ function ProductEditor({
     setMediaDeleteCandidate({ kind: "video", src: draft.videoUrl });
   }
 
-  async function confirmMediaRemoval() {
+  function confirmMediaRemoval() {
     const candidate = mediaDeleteCandidate;
     if (!candidate) return;
-    setMediaDeleteCandidate(null);
-
-    if (candidate.kind === "gallery-cover") {
-      set("gallery", draft.gallery.filter((item) => item.src !== candidate.src));
-      return;
-    }
-    if (candidate.kind === "icon") {
-      await onDeleteMediaUrl(candidate.src, "آیکون");
-      set("iconImage", "");
-      return;
-    }
-    if (candidate.kind === "cover") {
-      const deleted = await onDeleteMediaUrl(candidate.src, "کاور");
-      if (deleted) {
-        setDraft((prev) => ({
+    setDraft((prev) => {
+      if (candidate.kind === "gallery") {
+        return { ...prev, gallery: prev.gallery.filter((item) => item.src !== candidate.src) };
+      }
+      if (candidate.kind === "icon") return { ...prev, iconImage: "" };
+      if (candidate.kind === "cover") {
+        return {
           ...prev,
           coverImage: "",
           gallery: prev.gallery.filter((item) => item.src !== candidate.src),
-        }));
+        };
       }
-      return;
-    }
-    if (candidate.kind === "gallery") {
-      const deleted = await onDeleteMediaUrl(candidate.src, "تصویر گالری");
-      if (deleted) set("gallery", draft.gallery.filter((item) => item.src !== candidate.src));
-      return;
-    }
-    const deleted = await onDeleteMediaUrl(candidate.src, "ویدیو");
-    if (deleted) set("videoUrl", "");
+      return { ...prev, videoUrl: "" };
+    });
+    setMediaDeleteCandidate(null);
   }
 
   function toggleContactMethod(value: ContactMethodValue) {
@@ -2652,15 +2619,15 @@ function ProductEditor({
               <div>
                 <h2 id="product-media-delete-title" className="text-base font-black text-slate-950">حذف رسانه محصول</h2>
                 <p className="mt-1 text-xs font-bold leading-6 text-slate-500">
-                  {mediaDeleteCandidate.kind === "gallery-cover"
-                    ? "این تصویر کاور فعلی است؛ فقط از فهرست گالری حذف می‌شود و فایل/کاور دست‌نخورده می‌ماند."
-                    : "اگر فایل داخل فضای ذخیره‌سازی رواج باشد، حذف آن از همان منبع هم انجام می‌شود."}
+                  {mediaDeleteCandidate.kind === "cover"
+                    ? "این تصویر کاور محصول است و ممکن است در گالری هم باشد. با ذخیره تغییرات، از کاور و گالری محصول جدا می‌شود؛ فایل اصلی حذف دائمی نمی‌شود."
+                    : "این رسانه با ذخیره تغییرات از محصول جدا می‌شود. فایل اصلی و رسانه‌های استفاده‌شده در جاهای دیگر حذف دائمی نمی‌شوند."}
                 </p>
               </div>
             </div>
             <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row">
               <Button variant="secondary" onClick={() => setMediaDeleteCandidate(null)} autoFocus className="sm:flex-1">انصراف</Button>
-              <Button variant="danger" onClick={() => void confirmMediaRemoval()} className="sm:flex-1"><Trash2 className="h-4 w-4" /> تأیید حذف</Button>
+              <Button variant="danger" onClick={confirmMediaRemoval} className="sm:flex-1"><Trash2 className="h-4 w-4" /> تأیید حذف</Button>
             </div>
           </div>
         </div>
@@ -2857,7 +2824,7 @@ function ProductEditor({
                       hint="تصویر را داخل کادر آیکون جابه‌جا کن؛ خروجی دقیقاً مربعی ذخیره می‌شود."
                       confirmLabel="ذخیره آیکون"
                       onCancel={() => setIconCropFile(null)}
-                      onConfirm={(blob) => { void saveCroppedIcon(blob); }}
+                      onConfirm={saveCroppedIcon}
                     />
                   ) : (
                     <>
