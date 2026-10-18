@@ -28,17 +28,13 @@ function address(code: string) {
 }
 
 export function ReferralLinkDesigner({
-  mode = "user",
-  initialLinks = [],
-  onChanged,
+  mode,
 }: {
-  mode?: "user" | "admin";
-  initialLinks?: CustomReferralLink[];
-  onChanged?: () => void;
+  mode: "admin";
 }) {
   const admin = mode === "admin";
-  const endpoint = admin ? "/api/admin/referral-links" : "/api/me/referrals/links";
-  const [links, setLinks] = useState(initialLinks);
+  const endpoint = "/api/admin/referral-links";
+  const [links, setLinks] = useState<CustomReferralLink[]>([]);
   const [code, setCode] = useState("");
   const [title, setTitle] = useState("به رواج دعوت شدی!");
   const [description, setDescription] = useState("بیا محصولات دیجیتال تازه را کشف کنیم و با سازندگان و فرصت‌های جدید آشنا شویم.");
@@ -48,6 +44,9 @@ export function ReferralLinkDesigner({
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const [copied, setCopied] = useState("");
   const [ownerUserId, setOwnerUserId] = useState("");
+  const [selectedOwnerName, setSelectedOwnerName] = useState("");
+  const [standardLink, setStandardLink] = useState("");
+  const [standardWorking, setStandardWorking] = useState(false);
   const [userQuery, setUserQuery] = useState("");
   const [users, setUsers] = useState<UserOption[]>([]);
   const [searching, setSearching] = useState(false);
@@ -112,7 +111,6 @@ export function ReferralLinkDesigner({
       if (!response.ok || !data.ok) throw new Error(data.message || "ذخیره لینک انجام نشد.");
       setNotice({ ok: true, text: method === "POST" ? "لینک اختصاصی ساخته شد." : "تغییرات لینک ذخیره شد." });
       await reload();
-      onChanged?.();
       resetForm();
     } catch (error) {
       setNotice({ ok: false, text: error instanceof Error ? error.message : "خطای ذخیره‌سازی لینک" });
@@ -124,6 +122,39 @@ export function ReferralLinkDesigner({
   async function toggle(link: CustomReferralLink) {
     if (working) return;
     await request("PATCH", { code: link.code, active: !link.active });
+  }
+
+  async function makeStandardInvite() {
+    if (!ownerUserId || standardWorking || working) return;
+    setStandardWorking(true);
+    setNotice(null);
+    setStandardLink("");
+    try {
+      const response = await fetch(endpoint, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "standard", ownerUserId }),
+      });
+      const data = await response.json() as { ok?: boolean; message?: string; standardLink?: string };
+      if (!response.ok || !data.ok || !data.standardLink) throw new Error(data.message || "دریافت لینک استاندارد انجام نشد.");
+      setStandardLink(data.standardLink);
+      setNotice({ ok: true, text: "لینک استاندارد این کاربر آماده است. همین لینک در دعوت دوستان او هم استفاده می‌شود." });
+    } catch (error) {
+      setNotice({ ok: false, text: error instanceof Error ? error.message : "خطا در ساخت لینک استاندارد" });
+    } finally {
+      setStandardWorking(false);
+    }
+  }
+
+  async function copyStandardInvite() {
+    if (!standardLink) return;
+    try {
+      await navigator.clipboard.writeText(standardLink);
+      setNotice({ ok: true, text: "لینک دعوت استاندارد کپی شد." });
+    } catch {
+      setNotice({ ok: false, text: "کپی خودکار انجام نشد؛ لینک را از کادر انتخاب کن." });
+    }
   }
 
   async function copy(linkCode: string) {
@@ -145,8 +176,8 @@ export function ReferralLinkDesigner({
       <div className="flex items-start gap-3">
         <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-700"><Palette className="h-5 w-5" /></span>
         <div>
-          <h2 className="text-base font-black text-slate-900 sm:text-lg">{admin ? "مدیریت لینک‌های اختصاصی دعوت" : "لینک دعوتت را طراحی کن"}</h2>
-          <p className="mt-1 text-xs font-medium leading-7 text-slate-500">شناسه، عنوان، پیام و رنگ دعوت‌نامه را انتخاب کن. کد دعوت اصلی و سوابق پاداش تغییر نمی‌کنند.</p>
+          <h2 className="text-base font-black text-slate-900 sm:text-lg">مدیریت روش‌های دعوت</h2>
+          <p className="mt-1 text-xs font-medium leading-7 text-slate-500">ادمین می‌تواند برای هر کاربر لینک استاندارد بسازد یا دعوت‌نامه‌ای با شناسه، پیام و رنگ اختصاصی طراحی کند. کد دعوت اصلی و سوابق پاداش تغییر نمی‌کنند.</p>
         </div>
       </div>
 
@@ -154,8 +185,8 @@ export function ReferralLinkDesigner({
         <div className="rounded-2xl border border-violet-100 bg-slate-50/80 p-3">
           <p className="mb-2 text-xs font-bold text-slate-700">صاحب لینک دعوت</p>
           <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={() => setOwnerUserId("")} className={`rounded-xl px-3 py-2 text-xs font-bold transition ${!ownerUserId ? "bg-violet-700 text-white" : "bg-white text-slate-500 hover:bg-violet-50"}`}>لینک عمومی رواج (بدون پاداش معرفی)</button>
-            {ownerUserId ? <span className="inline-flex items-center gap-2 rounded-xl bg-violet-50 px-3 py-2 text-[11px] font-bold text-violet-700"><Users className="h-4 w-4" /> کاربر انتخاب شده: {ownerUserId.slice(0, 18)} <button type="button" onClick={() => setOwnerUserId("")} aria-label="حذف انتخاب کاربر"><X className="h-3 w-3" /></button></span> : null}
+            <button type="button" onClick={() => { setOwnerUserId(""); setSelectedOwnerName(""); setStandardLink(""); }} className={`rounded-xl px-3 py-2 text-xs font-bold transition ${!ownerUserId ? "bg-violet-700 text-white" : "bg-white text-slate-500 hover:bg-violet-50"}`}>لینک عمومی رواج (بدون پاداش معرفی)</button>
+            {ownerUserId ? <span className="inline-flex items-center gap-2 rounded-xl bg-violet-50 px-3 py-2 text-[11px] font-bold text-violet-700"><Users className="h-4 w-4" /> کاربر انتخاب‌شده: {selectedOwnerName || ownerUserId.slice(0, 18)} <button type="button" onClick={() => { setOwnerUserId(""); setSelectedOwnerName(""); setStandardLink(""); }} aria-label="حذف انتخاب کاربر"><X className="h-3 w-3" /></button></span> : null}
           </div>
           <div className="mt-3 flex gap-2">
             <input className="min-w-0 flex-1 rounded-xl border border-violet-100 bg-white px-3 py-2 text-xs outline-none focus:border-violet-400" value={userQuery} onChange={(event) => setUserQuery(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void searchOwners(); } }} placeholder="جست‌وجوی نام، شماره یا ایمیل کاربر" />
@@ -164,7 +195,7 @@ export function ReferralLinkDesigner({
           {users.length ? (
             <div className="mt-2 max-h-40 space-y-1 overflow-y-auto rounded-xl border border-violet-100 bg-white p-1 [scrollbar-color:#a78bfa_#f5f3ff] [scrollbar-width:thin]">
               {users.map((user) => (
-                <button type="button" key={user.id} onClick={() => { setOwnerUserId(user.id); setUsers([]); }} className="flex w-full items-center justify-between gap-3 rounded-lg p-2 text-right text-xs font-bold text-slate-700 transition hover:bg-violet-50">
+                <button type="button" key={user.id} onClick={() => { setOwnerUserId(user.id); setSelectedOwnerName(user.name || user.username || "کاربر بدون نام"); setStandardLink(""); setUsers([]); }} className="flex w-full items-center justify-between gap-3 rounded-lg p-2 text-right text-xs font-bold text-slate-700 transition hover:bg-violet-50">
                   <span>{user.name || user.username || "کاربر بدون نام"}</span><span className="truncate font-mono text-[10px] text-slate-400" dir="ltr">{user.id.slice(0, 12)}</span>
                 </button>
               ))}
@@ -173,6 +204,33 @@ export function ReferralLinkDesigner({
           <p className="mt-2 text-[11px] font-medium leading-5 text-slate-500">برای لینک شخصیِ ادمین، کاربر را از نتایج انتخاب کن. بدون انتخاب کاربر، لینک فقط برای معرفی عمومی ساخته می‌شود و پاداشی ندارد.</p>
         </div>
       ) : null}
+
+      <section className="rounded-[1.4rem] border border-violet-100 bg-gradient-to-l from-violet-50/80 via-white to-white p-4 sm:p-5">
+        <div className="flex items-center gap-3">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-violet-100 text-violet-700"><Copy className="h-5 w-5" /></span>
+          <div>
+            <h3 className="text-sm font-black text-slate-900">روش اول: لینک دعوت استاندارد</h3>
+            <p className="mt-1 text-xs font-medium leading-6 text-slate-500">دقیقاً همان لینک قدیمی کاربران رواج به شکل rawag.ir/?ref=CODE. ابتدا کاربر را در بالا انتخاب کن؛ کد اصلی او بدون تغییر استفاده می‌شود.</p>
+          </div>
+        </div>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <button type="button" disabled={!ownerUserId || standardWorking || working} onClick={() => void makeStandardInvite()} className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-violet-700 px-4 text-xs font-black text-white transition hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-40">
+            {standardWorking ? <Loader2 className="h-4 w-4 animate-spin" /> : <Copy className="h-4 w-4" />}
+            {standardWorking ? "در حال آماده‌سازی…" : "دریافت لینک استاندارد کاربر"}
+          </button>
+          {standardLink ? <button type="button" onClick={() => void copyStandardInvite()} className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-violet-200 bg-white px-4 text-xs font-black text-violet-700 transition hover:bg-violet-50"><Copy className="h-4 w-4" /> کپی لینک</button> : null}
+        </div>
+        {standardLink ? <input aria-label="لینک استاندارد کاربر" value={standardLink} readOnly dir="ltr" onFocus={(event) => event.currentTarget.select()} className="mt-3 w-full min-w-0 rounded-xl border border-violet-100 bg-white px-3 py-3 text-left text-xs font-black text-slate-700 outline-none focus:border-violet-400" /> : null}
+        {!ownerUserId ? <p className="mt-3 text-[11px] font-medium text-slate-500">برای دعوت با پاداش، کاربر صاحب لینک را از جست‌وجوی بالا انتخاب کن. بدون کاربر فقط می‌توان از آدرس اصلی rawag.ir برای معرفی عمومی استفاده کرد.</p> : null}
+      </section>
+
+      <div className="flex items-start gap-3 pt-1">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-orange-50 text-orange-700"><Palette className="h-5 w-5" /></span>
+        <div>
+          <h3 className="text-sm font-black text-slate-900">روش دوم: دعوت‌نامه با طراحی اختصاصی</h3>
+          <p className="mt-1 text-xs font-medium leading-6 text-slate-500">صفحه مستقل با نشانی دلخواه، عنوان، توضیح و رنگ؛ فقط مدیران رواج می‌توانند این نوع لینک را بسازند و ویرایش کنند.</p>
+        </div>
+      </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <form onSubmit={(event) => {
@@ -241,7 +299,7 @@ export function ReferralLinkDesigner({
           <h3 className="text-sm font-black text-slate-900">لینک‌های ساخته‌شده</h3>
           <button type="button" onClick={() => void reload()} className="inline-flex items-center gap-1.5 text-xs font-bold text-violet-700 hover:text-violet-900"><RefreshCw className="h-3.5 w-3.5" /> به‌روزرسانی</button>
         </div>
-        {links.length === 0 ? <p className="rounded-xl bg-slate-50 p-4 text-xs leading-7 text-slate-500">هنوز لینک اختصاصی نساخته‌ای. فرم بالا را تکمیل کن تا اولین دعوت‌نامه ایجاد شود.</p> : (
+        {links.length === 0 ? <p className="rounded-xl bg-slate-50 p-4 text-xs leading-7 text-slate-500">هنوز دعوت‌نامه اختصاصی ساخته نشده است. از فرم روش دوم استفاده کن.</p> : (
           <div className="grid gap-2">
             {links.map((link) => (
               <div key={link.code} className="flex min-w-0 flex-col gap-2 rounded-2xl border border-violet-100 bg-slate-50/50 p-3 sm:flex-row sm:items-center sm:justify-between">
@@ -262,7 +320,7 @@ export function ReferralLinkDesigner({
           </div>
         )}
       </div>
-      <p className="flex items-start gap-2 text-[11px] leading-6 text-slate-400"><ShieldCheck className="mt-1 h-4 w-4 shrink-0 text-violet-500" /> لینک‌های قبلی حذف نمی‌شوند تا نسبت‌دادن دعوت‌های گذشته محفوظ بماند. لینک غیرفعال به صفحه دعوت نمی‌رسد. پاداش فقط برای دعوت معتبر و تکمیل پروفایل طبق قوانین رواج پرداخت می‌شود.</p>
+      <p className="flex items-start gap-2 text-[11px] leading-6 text-slate-400"><ShieldCheck className="mt-1 h-4 w-4 shrink-0 text-violet-500" /> لینک استاندارد کاربران همچنان بدون تغییر کار می‌کند. دعوت‌نامه‌های اختصاصی هم فقط از پنل ادمین مدیریت می‌شوند. پاداش فقط برای دعوت معتبر و تکمیل پروفایل طبق قوانین رواج محاسبه می‌شود.</p>
     </section>
   );
 }
