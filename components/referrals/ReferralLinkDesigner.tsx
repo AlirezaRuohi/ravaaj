@@ -59,9 +59,8 @@ export function ReferralLinkDesigner({
   }, [endpoint]);
 
   useEffect(() => {
-    if (!admin) return;
     void reload();
-  }, [admin, reload]);
+  }, [reload]);
 
   async function searchOwners() {
     if (userQuery.trim().length < 2) {
@@ -252,7 +251,7 @@ export function ReferralLinkDesigner({
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   <button type="button" disabled={working} onClick={() => void copy(link.code)} className="inline-flex min-h-9 items-center gap-1 rounded-xl bg-white px-3 text-[11px] font-black text-violet-700 ring-1 ring-violet-100 transition hover:bg-violet-50"><Copy className="h-3.5 w-3.5" />{copied === link.code ? "کپی شد" : "کپی"}</button>
-                  <button type="button" onClick={() => edit(link)} className="inline-flex min-h-9 items-center gap-1 rounded-xl bg-white px-3 text-[11px] font-black text-slate-700 ring-1 ring-slate-100 transition hover:bg-slate-100"><Pencil className="h-3.5 w-3.5" />ویرایش</button>
+                  {(admin || link.createdBy === "user") ? <button type="button" onClick={() => edit(link)} className="inline-flex min-h-9 items-center gap-1 rounded-xl bg-white px-3 text-[11px] font-black text-slate-700 ring-1 ring-slate-100 transition hover:bg-slate-100"><Pencil className="h-3.5 w-3.5" />ویرایش</button> : null}
                   {(admin || link.createdBy === "user") ? (
                     <button type="button" disabled={working} onClick={() => void toggle(link)} className={`inline-flex min-h-9 items-center gap-1 rounded-xl px-3 text-[11px] font-black transition disabled:opacity-50 ${link.active ? "bg-rose-50 text-rose-700 hover:bg-rose-100" : "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"}`}>{link.active ? "غیرفعال‌کردن" : "فعال‌کردن"}</button>
                   ) : null}
