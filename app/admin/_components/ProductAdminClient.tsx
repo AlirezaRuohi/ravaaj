@@ -2713,7 +2713,7 @@ function ProductEditor({
                         const active = draft.creatorId === owner.id;
                         return (
                           <button key={owner.id} type="button" onClick={() => setDraft((prev) => ({ ...prev, creatorId: owner.id, creatorName: owner.name || owner.label || prev.creatorName }))} className={cn("flex w-full cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-right text-xs font-black transition-colors duration-200", active ? "bg-violet-600 text-white" : "text-slate-600 hover:bg-violet-50 hover:text-violet-700")}>
-                            {owner.avatar ? <img src={owner.avatar} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover" /> : <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-violet-100 text-violet-700">{(owner.label || "?").slice(0, 1)}</span>}
+                            {owner.avatar ? <ResilientImage src={owner.avatar} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover" fallback={<span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-violet-100 text-violet-700">{(owner.label || "?").slice(0, 1)}</span>} /> : <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-violet-100 text-violet-700">{(owner.label || "?").slice(0, 1)}</span>}
                             <span className="min-w-0 flex-1">
                               <span className="block truncate">{owner.label}</span>
                               <span dir="ltr" className={cn("block truncate text-[10px]", active ? "text-violet-100" : "text-slate-400")}>{owner.id}</span>
