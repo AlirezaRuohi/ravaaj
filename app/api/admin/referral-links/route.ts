@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getAdminSession } from "@/lib/auth/admin-auth";
 import { hasPermission } from "@/lib/auth/admin-rbac";
 import { prisma } from "@/lib/db/prisma";
+import { ensureReferralCode } from "@/lib/auth/referrals";
 import { createReferralLink, listAdminReferralLinks, updateReferralLink } from "@/lib/auth/referral-links";
 import { writeAdminAudit } from "@/lib/admin/audit-service";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
@@ -41,6 +42,19 @@ export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
   if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ message: "درخواست معتبر نیست." }, { status: 400 });
   const input = body as Record<string, unknown>;
+  if (input.action === "standard") {
+    const ownerUserId = typeof input.ownerUserId === "string" ? input.ownerUserId.trim() : "";
+    if (!ownerUserId || ownerUserId.length > 128) {
+      return NextResponse.json({ ok: false, message: "برای ساخت لینک دعوت استاندارد، ابتدا کاربر را انتخاب کن." }, { status: 400 });
+    }
+    const owner = await prisma.user.findUnique({ where: { id: ownerUserId }, select: { id: true } });
+    if (!owner) return NextResponse.json({ ok: false, message: "کاربر انتخاب‌شده پیدا نشد." }, { status: 404 });
+    const code = await ensureReferralCode(owner.id);
+    return NextResponse.json({ ok: true, code, standardLink: `https://rawag.ir/?ref=${encodeURIComponent(code)}`, ownerUserId: owner.id });
+  }
+  if (input.action !== undefined && input.action !== "custom") {
+    return NextResponse.json({ ok: false, message: "روش ساخت لینک معتبر نیست." }, { status: 400 });
+  }
   const ownerUserId = typeof input.ownerUserId === "string" && input.ownerUserId.trim() ? input.ownerUserId.trim() : null;
   const result = await createReferralLink({ code: input.code, title: input.title, description: input.description, theme: input.theme, ownerUserId, createdBy: "admin", createdById: session.adminId });
   if (!result.ok) return NextResponse.json({ ok: false, message: result.message }, { status: result.status });
