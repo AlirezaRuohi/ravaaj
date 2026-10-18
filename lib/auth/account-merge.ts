@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
+import { isUnclaimedProvisionalUser } from "@/lib/auth/provisional-access";
 import { redis } from "@/lib/redis";
 import { revokeUserSessions } from "@/lib/auth/session";
 import { mergeWalletAccounts } from "@/lib/wallet/service";
@@ -522,6 +523,9 @@ export async function mergeUserAccounts(input: {
   if (input.adminOverride && (!input.adminOverride.supportTicketId.trim() || input.adminOverride.reason.trim().length < 10)) {
     throw new AccountMergeConflictError("ادغام پشتیبانی به تیکت معتبر و دلیل کامل نیاز دارد.");
   }
+  if (input.sourceUserId === input.targetUserId && await isUnclaimedProvisionalUser(input.sourceUserId)) {
+    throw new AccountMergeConflictError("پروفایل ثبت‌شده توسط ادمین بدون تأیید مالکیت قابل تحویل یا تغییر اطلاعات ورود نیست.");
+  }
   if (input.sourceUserId === input.targetUserId) {
     if (input.adminOverride) throw new AccountMergeConflictError("حساب مبدأ و مقصد نمی‌توانند یکسان باشند.");
     return prisma.user.update({
@@ -552,6 +556,16 @@ export async function mergeUserAccounts(input: {
       throw new AccountMergeConflictError("ادغام فقط بین دو حساب فعال مجاز است.");
     if (source.mergedIntoUserId || target.mergedIntoUserId)
       throw new AccountMergeConflictError("یکی از حساب‌ها قبلاً ادغام شده است.");
+    const sourceProfile = await tx.adminRecord.findUnique({
+      where: { entity_recordId: { entity: "userAdminProfiles", recordId: source.id } },
+      select: { data: true },
+    });
+    const sourceProfileData = sourceProfile?.data && typeof sourceProfile.data === "object" && !Array.isArray(sourceProfile.data)
+      ? sourceProfile.data as Record<string, unknown> : null;
+    if (sourceProfileData?.provisionedByAdmin === true && sourceProfileData.claimStatus !== "handed_over") {
+      if (!input.adminOverride) throw new AccountMergeConflictError("تحویل این پروفایل نیازمند بررسی و تأیید مدیریتی مستند است.");
+      if (!target.phoneVerifiedAt && !target.emailVerifiedAt) throw new AccountMergeConflictError("حساب دریافت‌کننده هنوز راه ارتباطی احرازشده ندارد.");
+    }
 
     let supportTicket: { id: string } | null = null;
     if (input.adminOverride) {
