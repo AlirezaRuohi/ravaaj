@@ -2900,7 +2900,7 @@ function ProductEditor({
                       viewport={220}
                       output={320}
                       title="تنظیم آیکون محصول"
-                      hint="تصویر را داخل کادر آیکون جابه‌جا کن؛ خروجی دقیقاً مربعی ذخیره می‌شود."
+                      hint="تصویر را جابه‌جا کن یا از ۲۵ تا ۴۰۰ درصد بزرگ و کوچک کن؛ خروجی مربعی ذخیره می‌شود."
                       confirmLabel="ذخیره آیکون"
                       onCancel={() => setIconCropFile(null)}
                       onConfirm={saveCroppedIcon}
@@ -2912,6 +2912,7 @@ function ProductEditor({
                           {uploading === "icon" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
                           {draft.iconImage ? "تغییر آیکون" : "آپلود آیکون"}
                         </button>
+                        {draft.iconImage ? <button type="button" disabled={uploading !== null || saving || loadingSavedMedia !== null} onClick={() => void editSavedImage("icon", draft.iconImage)} className="admin-soft-link cursor-pointer bg-violet-100 text-violet-800 ring-violet-200 hover:bg-violet-200"><PencilLine className="h-3.5 w-3.5" />{loadingSavedMedia === "icon" ? "در حال باز کردن…" : "ویرایش قاب آیکون فعلی"}</button> : null}
                         <input ref={iconUploadInputRef} type="file" accept="image/png,image/jpeg,image/webp" disabled={uploading === "icon"} className="hidden" onChange={(e) => { const file = e.target.files?.[0]; if (file && !localUploadFileError(file, MEDIA_UPLOAD_RULES.icon)) setIconCropFile(file); e.currentTarget.value = ""; }} />
                         <button type="button" onClick={() => setManualIconOpen((prev) => !prev)} className="admin-soft-link bg-white text-slate-700 ring-slate-100 hover:bg-slate-100">
                           <Link2 className="h-3.5 w-3.5" /> {manualIconOpen ? "بستن URL آیکون" : "تنظیم URL آیکون"}
@@ -2922,6 +2923,7 @@ function ProductEditor({
                           </button>
                         ) : null}
                       </div>
+                      {iconCropError ? <p role="alert" className="text-xs font-bold leading-6 text-rose-600">{iconCropError}</p> : null}
                       {manualIconOpen ? (
                         <div className="rounded-2xl bg-white p-3 ring-1 ring-slate-100">
                           <Field label="URL آیکون برای ویرایش دستی" hint="بهتر است تصویر مربعی باشد؛ اگر نیاز به کراپ داری از آپلود آیکون استفاده کن.">
@@ -2954,7 +2956,7 @@ function ProductEditor({
                     outputHeight={720}
                     outputMimeType="image/jpeg"
                     title="تنظیم قاب کاور محصول"
-                    hint="قسمت دلخواه را در کادر ۱۶:۹ قرار بده؛ زوم ۱۰۰ تا ۴۰۰ درصد و جابه‌جایی با لمس یا ماوس پشتیبانی می‌شود."
+                    hint="قسمت دلخواه را در کادر ۱۶:۹ قرار بده؛ زوم ۲۵ تا ۴۰۰ درصد و جابه‌جایی با لمس یا ماوس پشتیبانی می‌شود."
                     confirmLabel="تأیید قاب و آپلود کاور"
                     onCancel={() => { setCoverCropFile(null); setCoverCropError(""); }}
                     onConfirm={saveCroppedCover}
@@ -2965,6 +2967,7 @@ function ProductEditor({
                       {uploading === "cover" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
                       {draft.coverImage ? "تغییر و تنظیم قاب کاور" : "آپلود و تنظیم قاب کاور"}
                     </button>
+                    {draft.coverImage ? <button type="button" disabled={uploading !== null || saving || loadingSavedMedia !== null} onClick={() => void editSavedImage("cover", draft.coverImage)} className="admin-soft-link cursor-pointer bg-violet-100 text-violet-800 ring-violet-200 hover:bg-violet-200"><PencilLine className="h-3.5 w-3.5" />{loadingSavedMedia === "cover" ? "در حال باز کردن…" : "ویرایش قاب کاور فعلی"}</button> : null}
                     <input ref={coverUploadInputRef} type="file" accept="image/png,image/jpeg,image/webp" disabled={uploading !== null || saving} className="hidden" onChange={(e) => { selectCoverForCrop(e.target.files?.[0]); e.currentTarget.value = ""; }} />
                     <button type="button" disabled={uploading !== null || saving} onClick={() => setManualCoverOpen((prev) => !prev)} className="admin-soft-link cursor-pointer bg-white text-slate-700 ring-slate-100 hover:bg-slate-100">
                       <Link2 className="h-3.5 w-3.5" /> {manualCoverOpen ? "بستن URL کاور" : "تنظیم URL کاور"}
@@ -3018,12 +3021,32 @@ function ProductEditor({
                   </div>
                 </div>
               ) : null}
+              {galleryCropFile ? (
+                <SquareImageCropper
+                  file={galleryCropFile}
+                  busy={uploading === "gallery"}
+                  viewport={272}
+                  viewportHeight={153}
+                  output={1280}
+                  outputHeight={720}
+                  outputMimeType="image/jpeg"
+                  title="تنظیم قاب تصویر گالری"
+                  hint="تصویر فعلی را از ۲۵ تا ۴۰۰ درصد کوچک یا بزرگ کن و جای آن را تنظیم کن."
+                  confirmLabel="تأیید و جایگزینی تصویر گالری"
+                  onCancel={() => { setGalleryCropFile(null); setGalleryCropSource(""); setGalleryCropError(""); }}
+                  onConfirm={saveCroppedGallery}
+                />
+              ) : null}
+              {galleryCropError ? <p role="alert" className="text-xs font-bold leading-6 text-rose-600">{galleryCropError}</p> : null}
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
                 {draft.gallery.map((item) => (
                   <div key={item.src} className="group relative overflow-hidden rounded-2xl bg-white ring-1 ring-slate-100">
                     <RuntimeImage src={item.src} alt={item.alt || "gallery"} className="h-28 w-full object-cover transition duration-500 group-hover:scale-105" />
                     <span className="absolute bottom-2 left-2 rounded-full bg-white/90 px-2 py-1 text-[10px] font-black text-slate-700 shadow">گالری</span>
-                    <button type="button" onClick={() => { void removeGallery(item.src); }} className="group absolute left-2 top-2 grid h-7 w-7 place-items-center rounded-full bg-white/90 text-rose-600 opacity-0 shadow transition group-hover:opacity-100"><X className="h-4 w-4 transition-transform duration-300 group-hover:rotate-90" /></button>
+                    <div className="absolute left-2 top-2 flex gap-1.5">
+                      <button type="button" disabled={uploading !== null || saving || loadingSavedMedia !== null || galleryCropFile !== null} onClick={() => void editSavedImage(item.src === draft.coverImage ? "cover" : "gallery", item.src)} aria-label={`ویرایش قاب ${item.title || "تصویر گالری"}`} title="ویرایش قاب تصویر فعلی" className="grid h-8 w-8 cursor-pointer place-items-center rounded-full bg-white/95 text-violet-700 shadow transition hover:bg-violet-100 disabled:cursor-not-allowed disabled:opacity-50"><PencilLine className="h-4 w-4" /></button>
+                      <button type="button" onClick={() => removeGallery(item.src)} aria-label={`حذف ${item.title || "تصویر گالری"}`} className="grid h-8 w-8 cursor-pointer place-items-center rounded-full bg-white/95 text-rose-600 shadow transition hover:bg-rose-50"><X className="h-4 w-4" /></button>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -3506,7 +3529,7 @@ function ProductEditor({
               </div>
             ) : null}
             <div className="mt-4 flex flex-col gap-2">
-              <Button onClick={handleEditorSave} disabled={saving || uploading !== null || Boolean(coverCropFile) || Boolean(iconCropFile) || !hasChanges} className="w-full">
+              <Button onClick={handleEditorSave} disabled={saving || uploading !== null || loadingSavedMedia !== null || Boolean(galleryCropFile) || Boolean(coverCropFile) || Boolean(iconCropFile) || !hasChanges} className="w-full">
                 {saving || uploading !== null ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
                 {uploading !== null ? "در حال آپلود فایل…" : hasChanges ? (draft.id ? "ثبت تغییرات محصول" : "ثبت محصول") : "تغییری برای ذخیره نیست"}
               </Button>
@@ -3522,7 +3545,7 @@ function ProductEditor({
 
       <div className="admin-editor-mobile-actions xl:hidden">
         {showCancel ? <Button variant="secondary" onClick={handleEditorCancel} disabled={saving || uploading !== null}>انصراف</Button> : null}
-        <Button onClick={handleEditorSave} disabled={saving || uploading !== null || Boolean(coverCropFile) || Boolean(iconCropFile) || !hasChanges}>
+        <Button onClick={handleEditorSave} disabled={saving || uploading !== null || loadingSavedMedia !== null || Boolean(galleryCropFile) || Boolean(coverCropFile) || Boolean(iconCropFile) || !hasChanges}>
           {saving || uploading !== null ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
           {hasChanges ? "ذخیره تغییرات" : "بدون تغییر"}
         </Button>
