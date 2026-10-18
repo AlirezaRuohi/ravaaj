@@ -2889,8 +2889,8 @@ function ProductEditor({
               </div>
             </div>
             <div className="grid gap-3 md:grid-cols-[160px_1fr]">
-              <div className="relative overflow-hidden rounded-2xl bg-slate-100 ring-1 ring-slate-100">
-                {draft.coverImage ? <ResilientImage src={draft.coverImage} alt="cover" className="h-36 w-full object-cover" fallback={<div className="grid h-36 place-items-center text-xs font-black text-rose-500">کاور قابل دریافت نیست</div>} /> : <div className="grid h-36 place-items-center text-xs font-black text-slate-400">کاور</div>}
+              <div className="relative aspect-video w-full overflow-hidden rounded-2xl bg-slate-100 ring-1 ring-slate-100">
+                {draft.coverImage ? <ResilientImage src={draft.coverImage} alt="پیش‌نمایش کاور محصول" className="h-full w-full object-cover" fallback={<div className="grid h-full place-items-center text-xs font-black text-rose-500">کاور قابل دریافت نیست</div>} /> : <div className="grid h-full place-items-center text-xs font-black text-slate-400">کاور</div>}
                 {draft.coverImage ? <span className="absolute bottom-2 right-2 rounded-full bg-white/90 px-2 py-1 text-[10px] font-black text-violet-700 shadow">کاور فعلی</span> : null}
               </div>
               <div className="min-w-0 space-y-3">
