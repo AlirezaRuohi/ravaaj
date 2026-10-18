@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { Dispatch, ReactNode, SetStateAction } from "react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
@@ -512,7 +512,7 @@ function UserTableRow({ user, onEdit, onDelete }: { user: AnyRecord; onEdit: (ro
   );
 }
 
-function UserDrawer({ mode, form, saving, onAvatarBusyChange, onChange, onToggleRestriction, onClose, onSave }: { mode: "create" | "edit"; form: UserForm; saving: boolean; onAvatarBusyChange: (busy: boolean) => void; onChange: (form: UserForm) => void; onToggleRestriction: (value: string) => void; onClose: () => void; onSave: () => void }) {
+function UserDrawer({ mode, form, saving, onAvatarBusyChange, onChange, onToggleRestriction, onClose, onSave }: { mode: "create" | "edit"; form: UserForm; saving: boolean; onAvatarBusyChange: (busy: boolean) => void; onChange: Dispatch<SetStateAction<UserForm>>; onToggleRestriction: (value: string) => void; onClose: () => void; onSave: () => void }) {
   return (
     <div className="fixed inset-0 z-[90] flex justify-end bg-slate-950/45 p-3 backdrop-blur-sm" role="dialog" aria-modal="true">
       <button className="absolute inset-0" aria-label="بستن" onClick={onClose} />
@@ -560,7 +560,7 @@ export function DeleteUserDialog({ user, saving, onClose, onDelete }: { user: An
   );
 }
 
-export function UserFormFields({ form, onChange, onToggleRestriction, onAvatarBusyChange, mode = "edit" }: { form: UserForm; onChange: (form: UserForm) => void; onToggleRestriction: (value: string) => void; onAvatarBusyChange?: (busy: boolean) => void; mode?: "create" | "edit" }) {
+export function UserFormFields({ form, onChange, onToggleRestriction, onAvatarBusyChange, mode = "edit" }: { form: UserForm; onChange: Dispatch<SetStateAction<UserForm>>; onToggleRestriction: (value: string) => void; onAvatarBusyChange?: (busy: boolean) => void; mode?: "create" | "edit" }) {
   const [activeTab, setActiveTab] = useState<UserFormTab>("basic");
   const tabs: Array<{ id: UserFormTab; label: string; icon: ReactNode }> = [
     { id: "basic", label: "اطلاعات اصلی", icon: <Fingerprint className="h-4 w-4" /> },
@@ -603,7 +603,7 @@ export function UserFormFields({ form, onChange, onToggleRestriction, onAvatarBu
           </div>
           <div className="grid gap-3 md:grid-cols-2">
             <Field label="آدرس"><input className="admin-input" value={form.address} onChange={(e) => onChange({ ...form, address: e.target.value })} /></Field>
-            <AdminAvatarUploadField value={form.avatarUrl} ownerId={mode === "edit" ? form.id : undefined} onBusyChange={onAvatarBusyChange} onChange={(avatarUrl) => onChange({ ...form, avatarUrl })} />
+            <AdminAvatarUploadField value={form.avatarUrl} ownerId={mode === "edit" ? form.id : undefined} onBusyChange={onAvatarBusyChange} onChange={(avatarUrl) => onChange((current) => ({ ...current, avatarUrl }))} />
           </div>
           <Field label="بیو / توضیح پروفایل"><textarea className="admin-textarea" value={form.bio} onChange={(e) => onChange({ ...form, bio: e.target.value })} /></Field>
         </FormSection>
