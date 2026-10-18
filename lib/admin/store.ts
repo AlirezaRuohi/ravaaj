@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { createAdminProvisionalUser } from "@/lib/admin/provisional-owners";
 import { revalidateTag } from "next/cache";
 import { prisma } from "@/lib/db/prisma";
 import { writeAdminAudit } from "@/lib/admin/audit-service";
