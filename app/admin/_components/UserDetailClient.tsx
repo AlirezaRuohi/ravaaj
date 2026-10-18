@@ -423,7 +423,7 @@ export function UserDetailClient({ id }: { id: string }) {
                 <div><p className="text-sm font-black text-slate-950">ویرایش اختصاصی کاربر</p><p className="mt-1 text-xs font-bold text-slate-500">این فرم فقط برای کاربران است و از فرم عمومی موجودیت‌ها جداست.</p></div>
                 <Button onClick={() => save()} disabled={saving || avatarUploading}><Save className="h-4 w-4" />{saving ? "در حال ذخیره…" : "ذخیره تغییرات"}</Button>
               </div>
-              <div className="p-4"><UserFormFields form={form} onChange={setForm} onToggleRestriction={updateRestriction} onAvatarBusyChange={setAvatarUploading} /></div>
+              <div className="p-4"><UserFormFields form={form} onChange={(update) => setForm((current) => current ? typeof update === "function" ? update(current) : update : current)} onToggleRestriction={updateRestriction} onAvatarBusyChange={setAvatarUploading} /></div>
             </Card>
           ) : null}
 
