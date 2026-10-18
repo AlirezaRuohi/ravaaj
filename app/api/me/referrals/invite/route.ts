@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth/session";
 import { validateAuthIdentity } from "@/lib/auth/identity";
 import { ensureReferralCode } from "@/lib/auth/referrals";
+import { listReferralLinks } from "@/lib/auth/referral-links";
 import { prisma } from "@/lib/db/prisma";
 import {
   sendReferralInviteEmail,
@@ -83,7 +84,9 @@ export async function POST(request: Request) {
   }
 
   const referralCode = await ensureReferralCode(userId);
-  const referralLink = `${publicSiteUrl()}/?ref=${encodeURIComponent(referralCode)}`;
+  const aliases = await listReferralLinks(userId);
+  const preferredCode = aliases.find((alias) => alias.active)?.code ?? referralCode;
+  const referralLink = `${publicSiteUrl()}/invite/${encodeURIComponent(preferredCode.toLowerCase())}`;
 
   try {
     if (identity.channel === "email") {
