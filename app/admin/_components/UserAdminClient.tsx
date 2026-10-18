@@ -28,6 +28,8 @@ import { formatMoney, getRisk, getStatus, type AnyRecord } from "../_lib/admin-c
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { useDebouncedValue } from "../_hooks/useDebouncedValue";
 import { normalizeNationalCode } from "@/lib/auth/national-code";
+import { AdminAvatarUploadField } from "./AdminAvatarUploadField";
+import { ResilientImage } from "@/components/media/ResilientImage";
 
 type ToastMessage = { type: "ok" | "error" | "warning"; text: string } | null;
 type UserFormTab = "basic" | "access" | "finance" | "moderation";
@@ -259,6 +261,7 @@ export function UserAdminClient() {
   const [form, setForm] = useState<UserForm>(emptyForm);
   const [deleteTarget, setDeleteTarget] = useState<AnyRecord | null>(null);
   const [saving, setSaving] = useState(false);
+  const [avatarUploading, setAvatarUploading] = useState(false);
   const [message, setMessage] = useState<ToastMessage>(null);
 
   const load = useCallback(async () => {
@@ -328,6 +331,7 @@ export function UserAdminClient() {
   }
 
   async function saveUser() {
+    if (saving || avatarUploading) return;
     if (!form.name.trim() && !form.displayName.trim()) {
       setMessage({ type: "warning", text: "نام کاربر الزامی است." });
       return;
@@ -432,7 +436,7 @@ export function UserAdminClient() {
       {!loading && !error ? <UsersTable rows={filtered} onEdit={openEdit} onDelete={setDeleteTarget} /> : null}
       {total > 50 ? <div className="flex flex-wrap items-center justify-center gap-3 rounded-2xl bg-white p-3 text-xs font-black text-slate-700"><Button variant="secondary" disabled={page <= 1 || loading} onClick={() => setPage((v) => Math.max(1, v - 1))}>صفحه قبل</Button><span>صفحه {page} از {Math.ceil(total / 50)}</span><Button variant="secondary" disabled={page * 50 >= total || loading} onClick={() => setPage((v) => v + 1)}>صفحه بعد</Button></div> : null}
 
-      {drawerMode ? <UserDrawer mode={drawerMode} form={form} saving={saving} onChange={setForm} onToggleRestriction={updateRestriction} onClose={() => setDrawerMode(null)} onSave={saveUser} /> : null}
+      {drawerMode ? <UserDrawer mode={drawerMode} form={form} saving={saving || avatarUploading} onAvatarBusyChange={setAvatarUploading} onChange={setForm} onToggleRestriction={updateRestriction} onClose={() => setDrawerMode(null)} onSave={saveUser} /> : null}
       {deleteTarget ? <DeleteUserDialog user={deleteTarget} saving={saving} onClose={() => setDeleteTarget(null)} onDelete={deleteUser} /> : null}
     </div>
   );
@@ -486,7 +490,7 @@ function UserTableRow({ user, onEdit, onDelete }: { user: AnyRecord; onEdit: (ro
   return (
     <div className="grid gap-4 p-4 transition hover:bg-violet-50/35 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,.95fr)_minmax(0,.95fr)_150px] xl:items-center">
       <div className="flex min-w-0 items-center gap-3">
-        <div className={cn("grid h-11 w-11 shrink-0 place-items-center rounded-2xl text-sm font-black ring-1", ["banned", "suspended", "removed"].includes(status) ? "bg-rose-50 text-rose-700 ring-rose-100" : status === "limited" ? "bg-amber-50 text-amber-700 ring-amber-100" : "bg-violet-50 text-violet-700 ring-violet-100")}>{userInitials(name)}</div>
+        <div className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-2xl bg-violet-50 text-violet-700 ring-1 ring-violet-100">{String(user.avatarUrl ?? user.avatar ?? "").trim() ? <ResilientImage src={String(user.avatarUrl ?? user.avatar)} alt={name} className="h-full w-full object-cover" fallback={<span className="text-sm font-black">{userInitials(name)}</span>} /> : <span className="text-sm font-black">{userInitials(name)}</span>}</div>
         <div className="min-w-0">
           <Link href={`/admin/users/${encodeURIComponent(String(user.id))}`} className="block truncate text-sm font-black text-slate-950 hover:text-violet-700">{name}</Link>
           <div className="mt-1 flex flex-wrap gap-1.5 text-xs font-bold text-slate-500">
@@ -508,7 +512,7 @@ function UserTableRow({ user, onEdit, onDelete }: { user: AnyRecord; onEdit: (ro
   );
 }
 
-function UserDrawer({ mode, form, saving, onChange, onToggleRestriction, onClose, onSave }: { mode: "create" | "edit"; form: UserForm; saving: boolean; onChange: (form: UserForm) => void; onToggleRestriction: (value: string) => void; onClose: () => void; onSave: () => void }) {
+function UserDrawer({ mode, form, saving, onAvatarBusyChange, onChange, onToggleRestriction, onClose, onSave }: { mode: "create" | "edit"; form: UserForm; saving: boolean; onAvatarBusyChange: (busy: boolean) => void; onChange: (form: UserForm) => void; onToggleRestriction: (value: string) => void; onClose: () => void; onSave: () => void }) {
   return (
     <div className="fixed inset-0 z-[90] flex justify-end bg-slate-950/45 p-3 backdrop-blur-sm" role="dialog" aria-modal="true">
       <button className="absolute inset-0" aria-label="بستن" onClick={onClose} />
@@ -523,7 +527,7 @@ function UserDrawer({ mode, form, saving, onChange, onToggleRestriction, onClose
           <button type="button" onClick={onClose} className="grid h-10 w-10 place-items-center rounded-2xl bg-slate-100 text-slate-600"><X className="h-5 w-5" /></button>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto p-4 admin-scrollbar">
-          <UserFormFields form={form} onChange={onChange} onToggleRestriction={onToggleRestriction} mode={mode} />
+          <UserFormFields form={form} onChange={onChange} onToggleRestriction={onToggleRestriction} onAvatarBusyChange={onAvatarBusyChange} mode={mode} />
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-white p-4">
           <Button variant="secondary" onClick={onClose}>انصراف</Button>
@@ -556,7 +560,7 @@ export function DeleteUserDialog({ user, saving, onClose, onDelete }: { user: An
   );
 }
 
-export function UserFormFields({ form, onChange, onToggleRestriction, mode = "edit" }: { form: UserForm; onChange: (form: UserForm) => void; onToggleRestriction: (value: string) => void; mode?: "create" | "edit" }) {
+export function UserFormFields({ form, onChange, onToggleRestriction, onAvatarBusyChange, mode = "edit" }: { form: UserForm; onChange: (form: UserForm) => void; onToggleRestriction: (value: string) => void; onAvatarBusyChange?: (busy: boolean) => void; mode?: "create" | "edit" }) {
   const [activeTab, setActiveTab] = useState<UserFormTab>("basic");
   const tabs: Array<{ id: UserFormTab; label: string; icon: ReactNode }> = [
     { id: "basic", label: "اطلاعات اصلی", icon: <Fingerprint className="h-4 w-4" /> },
@@ -599,7 +603,7 @@ export function UserFormFields({ form, onChange, onToggleRestriction, mode = "ed
           </div>
           <div className="grid gap-3 md:grid-cols-2">
             <Field label="آدرس"><input className="admin-input" value={form.address} onChange={(e) => onChange({ ...form, address: e.target.value })} /></Field>
-            <Field label="آواتار / URL"><input className="admin-input" value={form.avatarUrl} onChange={(e) => onChange({ ...form, avatarUrl: e.target.value })} dir="ltr" /></Field>
+            <AdminAvatarUploadField value={form.avatarUrl} ownerId={mode === "edit" ? form.id : undefined} onBusyChange={onAvatarBusyChange} onChange={(avatarUrl) => onChange({ ...form, avatarUrl })} />
           </div>
           <Field label="بیو / توضیح پروفایل"><textarea className="admin-textarea" value={form.bio} onChange={(e) => onChange({ ...form, bio: e.target.value })} /></Field>
         </FormSection>
