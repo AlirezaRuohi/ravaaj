@@ -1,6 +1,6 @@
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/db/prisma";
-import { isUnclaimedProvisionalUser } from "@/lib/admin/provisional-owners";
+import { isUnclaimedProvisionalUser } from "@/lib/auth/provisional-access";
 import { validateAuthIdentity } from "@/lib/auth/identity";
 import { UserAccessBlockedError } from "@/lib/auth/users";
 import { revokeOtherUserSessions, revokeUserSessions } from "@/lib/auth/session";
