@@ -772,6 +772,15 @@ async function handlePOST(req: Request) {
     ]);
     if (!source || !target || !ticket) return json({ status: "error", error_code: "ACCOUNT_MERGE_TARGET_NOT_FOUND", error: "حساب‌ها یا تیکت بازِ ادغام پیدا نشد." }, { status: 404 });
     if (source.status !== "active" || target.status !== "active") return json({ status: "error", error_code: "ACCOUNT_MERGE_INACTIVE", error: "ادغام فقط بین دو حساب فعال مجاز است." }, { status: 409 });
+    if (await isUnclaimedProvisionalUser(sourceUserId)) {
+      const verifiedTarget = await prisma.user.findUnique({
+        where: { id },
+        select: { phoneVerifiedAt: true, emailVerifiedAt: true },
+      });
+      if (!verifiedTarget?.phoneVerifiedAt && !verifiedTarget?.emailVerifiedAt) {
+        return json({ status: "error", error_code: "PROVISIONAL_HANDOVER_REQUIRES_VERIFICATION", error: "حساب دریافت‌کننده باید پیش از تحویل با کد معتبر تلفن یا ایمیل احراز شده باشد." }, { status: 409 });
+      }
+    }
     if (isSuperAdmin(session)) {
       const merged = await mergeUserAccounts({
         sourceUserId,
