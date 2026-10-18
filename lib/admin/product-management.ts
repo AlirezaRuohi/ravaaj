@@ -900,8 +900,11 @@ export async function updateAdminProduct(idOrSlug: string, payload: ProductSaveP
   const slug = requestedSlug !== current.slug ? await uniqueSlug(requestedSlug, current.id) : current.slug;
   const scheduledApprovalAt = isoOrEmpty(payload.scheduledApprovalAt ?? currentMeta.scheduledApprovalAt);
   const status = normalizeStatus(payload.status ?? current.status, scheduledApprovalAt);
+  const newOwner = payload.newOwner && typeof payload.newOwner === "object" && !Array.isArray(payload.newOwner) ? payload.newOwner : null;
+  if (newOwner) validateProvisionalOwner(newOwner);
   const creatorId = str(payload.creatorId) || current.creatorId || "";
-  const creatorName = str(payload.creatorName) || (creatorId ? await userLabel(creatorId, current.creatorName ?? "") : current.creatorName ?? "سازنده رواج");
+  if (!newOwner && !creatorId) return { ok: false as const, status: 400, error: "مالک محصول را انتخاب کن." };
+  const creatorName = str(payload.creatorName) || (newOwner ? str(newOwner.name) || str(newOwner.displayName) : creatorId ? await userLabel(creatorId, current.creatorName ?? "") : current.creatorName ?? "سازنده رواج");
   const category = str(payload.category) || current.category || "";
   const kind = str(payload.kind) || current.kind || "website";
   const stage = str(payload.stage) || current.stage || "";
@@ -916,7 +919,14 @@ export async function updateAdminProduct(idOrSlug: string, payload: ProductSaveP
   const meta = buildMetadata({ payload, existingMeta: current.metadata, title, slug, status, category, kind, stage, creatorName, contact, coverImage, gallery, iconImage });
   const publishAt = dateOrNull(payload.publishedAt) ?? (["approved", "published"].includes(status) ? current.publishedAt ?? new Date() : current.publishedAt);
 
-  await prisma.$transaction(async (tx) => {
+  const ownership = await prisma.$transaction(async (tx) => {
+    const owner = newOwner ? await createProvisionalOwnerInTransaction(tx, newOwner, ctx) : null;
+    const resolvedCreatorId = owner?.userId ?? creatorId;
+    const exists = await tx.user.findUnique({ where: { id: resolvedCreatorId }, select: { id: true } });
+    if (!exists) throw new Error("کاربر مالک پیدا نشد.");
+    const ownerWorkspaceId = owner?.workspaceId ?? (resolvedCreatorId !== current.creatorId || !current.ownerWorkspaceId
+      ? (await ensurePersonalWorkspaceForUser(resolvedCreatorId, tx)).id
+      : current.ownerWorkspaceId);
     await tx.product.update({
       where: { id: current.id },
       data: {
@@ -936,7 +946,8 @@ export async function updateAdminProduct(idOrSlug: string, payload: ProductSaveP
         gallery: gallery as Prisma.InputJsonValue,
         tags: stringArray(payload.tags ?? current.tags) as Prisma.InputJsonValue,
         contact: contact as Prisma.InputJsonValue,
-        creatorId: creatorId || null,
+        creatorId: resolvedCreatorId,
+        ownerWorkspaceId,
         creatorName,
         metadata: meta,
         publishedAt: publishAt,
@@ -961,21 +972,22 @@ export async function updateAdminProduct(idOrSlug: string, payload: ProductSaveP
       entityId: current.id,
       entitySlug: slug,
       title,
-      ownerUserId: creatorId || null,
+      ownerUserId: resolvedCreatorId,
       actorAdminId: ctx.actorAdminId ?? null,
       beforeStatus: current.status,
       afterStatus: status,
       publicReason: str(payload.publicReason) || null,
       targetHref: `/me/products/${encodeURIComponent(slug)}`,
     });
+    return { creatorId: resolvedCreatorId, ownerWorkspaceId, createdOwnerId: owner?.userId ?? null };
   });
   await kickNotificationDispatch();
 
   await writeProductAudit(ctx, {
     actionType: "product_update",
     targetId: current.id,
-    before: { slug: current.slug, title: current.title, status: current.status, creatorId: current.creatorId },
-    after: { slug, title, status, creatorId, scheduledApprovalAt },
+    before: { slug: current.slug, title: current.title, status: current.status, creatorId: current.creatorId, ownerWorkspaceId: current.ownerWorkspaceId },
+    after: { slug, title, status, creatorId: ownership.creatorId, ownerWorkspaceId: ownership.ownerWorkspaceId, createdOwnerId: ownership.createdOwnerId, scheduledApprovalAt },
     reason: str(payload.reason) || "ویرایش محصول از پنل ادمین",
   });
 
