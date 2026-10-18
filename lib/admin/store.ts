@@ -900,7 +900,7 @@ async function getMergedUser(id: string): Promise<AnyRecord | undefined> {
 }
 
 export async function createAdminUser(body: Record<string, unknown>, ctx: AdminRecordMutationContext): Promise<MutationResult> {
-  if (body.provisionedByAdmin === true) return createAdminProvisionalUser(body, ctx);
+  if (body.provisionedByAdmin === true || (!cleanStr(body.phone) && !cleanStr(body.email))) return createAdminProvisionalUser(body, ctx);
   const authorizationFieldError = adminUserAuthorizationFieldError(body);
   if (authorizationFieldError) return { ok: false, status: 400, error: authorizationFieldError };
   const name = cleanStr(body.name);
