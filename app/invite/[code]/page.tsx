@@ -64,13 +64,13 @@ export default async function InvitationLandingPage({ params }: Props) {
             <p className="text-xs font-medium leading-7 text-slate-600">در رواج می‌توانی محصولات و خدمات دیجیتال را بشناسی، ایده‌ها و نیازهایت را مطرح کنی و فرصت‌های همکاری پیدا کنی.</p>
           </div>
         </div>
-        <Link
+        <a
           href={`/?ref=${encodeURIComponent(link.code)}`}
           className={`mt-7 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl px-5 py-3 text-sm font-black text-white shadow-lg transition-all duration-200 hover:-translate-y-0.5 ${colors.primary}`}
         >
           پذیرفتن دعوت و ورود به رواج
           <ArrowLeft className="h-4 w-4" />
-        </Link>
+        </a>
         <p className="mt-5 text-center text-[11px] font-medium leading-6 text-slate-400">عضویت اختیاری است. فقط پس از ثبت‌نام معتبر، دعوت به حساب دعوت‌کننده نسبت داده می‌شود.</p>
       </section>
     </main>
