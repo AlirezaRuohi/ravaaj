@@ -899,6 +899,7 @@ async function getMergedUser(id: string): Promise<AnyRecord | undefined> {
 }
 
 export async function createAdminUser(body: Record<string, unknown>, ctx: AdminRecordMutationContext): Promise<MutationResult> {
+  if (body.provisionedByAdmin === true) return createAdminProvisionalUser(body, ctx);
   const authorizationFieldError = adminUserAuthorizationFieldError(body);
   if (authorizationFieldError) return { ok: false, status: 400, error: authorizationFieldError };
   const name = cleanStr(body.name);
@@ -1045,7 +1046,10 @@ export async function updateAdminUser(id: string, body: Record<string, unknown>,
 
   try {
     const transactionResult = await prisma.$transaction(async (tx) => {
-      const next = buildUserProfileRecord(recordId, normalizedBody, before);
+      const safeBody = before.provisionedByAdmin === true && before.claimStatus !== "handed_over"
+        ? { ...normalizedBody, verified: false, profileCompleted: false, phoneVerified: false, emailVerified: false }
+        : normalizedBody;
+      const next = buildUserProfileRecord(recordId, safeBody, before);
       const coreData = coreUserDataFromProfile(next);
       const existing = await tx.user.findUnique({ where: { id: recordId } });
       let authenticationContextChanged = false;
