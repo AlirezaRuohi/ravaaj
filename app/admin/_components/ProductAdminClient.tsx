@@ -1135,6 +1135,11 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
     return true;
   }
 
+  async function uploadGalleryFile(file: File): Promise<string> {
+    const data = await upload(file, "image", "gallery", "gallery");
+    return data?.url ?? "";
+  }
+
   async function uploadGallery(files?: FileList | null) {
     if (!files?.length) return;
     const currentGallery = draft.gallery;
@@ -1235,6 +1240,7 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
             onUploadCover={uploadCover}
             onUploadIcon={uploadIcon}
             onUploadGallery={uploadGallery}
+            onUploadGalleryFile={uploadGalleryFile}
             onUploadVideo={uploadVideo}
             onUploadBadgeImage={uploadBadgeImage}
             hasChanges={productHasDraftChanges}
@@ -2098,6 +2104,7 @@ function ProductEditor({
   onUploadCover,
   onUploadIcon,
   onUploadGallery,
+  onUploadGalleryFile,
   onUploadVideo,
   onUploadBadgeImage,
   onAvatarBusyChange,
@@ -2117,6 +2124,7 @@ function ProductEditor({
   onUploadCover: (file?: File) => Promise<boolean>;
   onUploadIcon: (file?: File) => Promise<boolean>;
   onUploadGallery: (files?: FileList | null) => void;
+  onUploadGalleryFile: (file: File) => Promise<string>;
   onUploadVideo: (file?: File) => void;
   onUploadBadgeImage: (file?: File) => Promise<string>;
   onAvatarBusyChange: (busy: boolean) => void;
@@ -2127,6 +2135,11 @@ function ProductEditor({
   const [iconCropFile, setIconCropFile] = useState<File | null>(null);
   const [coverCropFile, setCoverCropFile] = useState<File | null>(null);
   const [coverCropError, setCoverCropError] = useState("");
+  const [iconCropError, setIconCropError] = useState("");
+  const [galleryCropFile, setGalleryCropFile] = useState<File | null>(null);
+  const [galleryCropSource, setGalleryCropSource] = useState("");
+  const [galleryCropError, setGalleryCropError] = useState("");
+  const [loadingSavedMedia, setLoadingSavedMedia] = useState<"icon" | "cover" | "gallery" | null>(null);
   const iconUploadInputRef = useRef<HTMLInputElement>(null);
   const coverUploadInputRef = useRef<HTMLInputElement>(null);
   const galleryUploadInputRef = useRef<HTMLInputElement>(null);
@@ -2217,7 +2230,7 @@ function ProductEditor({
   }, [hasChanges]);
 
   function handleEditorSave() {
-    if (coverCropFile || iconCropFile || uploading !== null) return;
+    if (coverCropFile || iconCropFile || galleryCropFile || loadingSavedMedia || uploading !== null) return;
     if (validationErrorCount) {
       setShowValidation(true);
       setActiveWorkspace(workspaceErrorCounts.content ? "content" : "governance");
@@ -2514,6 +2527,72 @@ function ProductEditor({
     const uploaded = await onUploadIcon(file);
     if (uploaded) setIconCropFile(null);
     return uploaded;
+  }
+
+
+  async function editSavedImage(kind: "icon" | "cover" | "gallery", url: string) {
+    if (!url || loadingSavedMedia || uploading !== null || saving) return;
+    setLoadingSavedMedia(kind);
+    if (kind === "icon") setIconCropError("");
+    if (kind === "cover") setCoverCropError("");
+    if (kind === "gallery") setGalleryCropError("");
+    try {
+      const absoluteUrl = new URL(url, window.location.origin);
+      if (!["http:", "https:"].includes(absoluteUrl.protocol)) throw new Error("آدرس این تصویر برای ویرایش مستقیم معتبر نیست.");
+      const response = await fetch(absoluteUrl.toString(), {
+        credentials: absoluteUrl.origin === window.location.origin ? "same-origin" : "omit",
+        referrerPolicy: "no-referrer",
+      });
+      if (!response.ok) throw new Error("دریافت تصویر ذخیره‌شده ناموفق بود.");
+      const maxBytes = 12 * 1024 * 1024;
+      const reportedSize = Number(response.headers.get("content-length") || "0");
+      if (reportedSize > maxBytes) throw new Error("حجم تصویر برای ویرایش مستقیم بیش از حد مجاز است؛ فایل را دوباره آپلود کن.");
+      const blob = await response.blob();
+      if (!blob.size || blob.size > maxBytes) throw new Error("تصویر برای ویرایش مستقیم قابل پردازش نیست؛ فایل را دوباره آپلود کن.");
+      const mime = blob.type.split(";")[0].trim().toLowerCase();
+      const extension = absoluteUrl.pathname.toLowerCase().split(".").pop() ?? "";
+      const supportedMime = ["image/jpeg", "image/png", "image/webp"];
+      const fallbackMime = extension === "png" ? "image/png" : extension === "webp" ? "image/webp" : ["jpg", "jpeg"].includes(extension) ? "image/jpeg" : "";
+      const imageType = supportedMime.includes(mime) ? mime : mime === "application/octet-stream" || !mime ? fallbackMime : "";
+      if (!imageType) throw new Error("فرمت تصویر ذخیره‌شده قابل ویرایش مستقیم نیست؛ یک فایل PNG، JPG یا WebP انتخاب کن.");
+      const imageFile = new File([blob], `rawag-saved-${kind}.${imageType === "image/png" ? "png" : imageType === "image/webp" ? "webp" : "jpg"}`, { type: imageType });
+      if (kind === "icon") setIconCropFile(imageFile);
+      else if (kind === "cover") setCoverCropFile(imageFile);
+      else {
+        setGalleryCropSource(url);
+        setGalleryCropFile(imageFile);
+      }
+    } catch (error) {
+      const message = error instanceof TypeError
+        ? "مرورگر اجازه دسترسی به فایل اصلی را نمی‌دهد. برای ویرایش این تصویر آن را دانلود و دوباره آپلود کن."
+        : error instanceof Error ? error.message : "باز کردن تصویر برای ویرایش ناموفق بود.";
+      if (kind === "icon") setIconCropError(message);
+      else if (kind === "cover") setCoverCropError(message);
+      else setGalleryCropError(message);
+    } finally {
+      setLoadingSavedMedia(null);
+    }
+  }
+
+  async function saveCroppedGallery(blob: Blob): Promise<boolean> {
+    if (!galleryCropSource) return false;
+    const file = new File([blob], "product-gallery-edited.jpg", { type: "image/jpeg" });
+    const error = validateUploadFile(file, MEDIA_UPLOAD_RULES.gallery);
+    if (error) {
+      setGalleryCropError(error);
+      return false;
+    }
+    const newUrl = await onUploadGalleryFile(file);
+    if (!newUrl) return false;
+    const oldUrl = galleryCropSource;
+    setDraft((prev) => ({
+      ...prev,
+      gallery: prev.gallery.map((item) => item.src === oldUrl ? { ...item, src: newUrl } : item),
+    }));
+    setGalleryCropSource("");
+    setGalleryCropFile(null);
+    setGalleryCropError("");
+    return true;
   }
 
   function selectCoverForCrop(file?: File) {
