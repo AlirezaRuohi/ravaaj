@@ -1,4 +1,5 @@
 import { databaseFailure } from "@/lib/db/error-policy";
+import { isUnclaimedProvisionalUser } from "@/lib/auth/provisional-access";
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
@@ -619,7 +620,8 @@ async function handleGET(req: Request) {
       })).map((audit) => auditView(audit)),
     };
     if (tail === "related") {
-      return json({ request_id: crypto.randomUUID(), status: "ok", entity, id, related });
+      const products = entity === "users" ? await prisma.product.findMany({ where: { creatorId: id }, orderBy: { createdAt: "desc" }, take: 100, select: { id: true, title: true, status: true, slug: true, createdAt: true } }) : [];
+      return json({ request_id: crypto.randomUUID(), status: "ok", entity, id, related: { ...related, products } });
     }
     return json({ request_id: crypto.randomUUID(), status: "ok", entity, slug, data: record });
   }
@@ -668,6 +670,7 @@ async function handlePOST(req: Request) {
 
 
   if (slug === "users" && id && parts[2] === "password") {
+    if (await isUnclaimedProvisionalUser(id)) return json({ status: "error", error: "پروفایل هنوز تحویل داده نشده و امکان ساخت رمز ندارد." }, { status: 409 });
     if (!isSuperAdmin(session) && !hasPermission(session, "users.credentials_reset")) {
       return forbidden({
         error: "برای تغییر رمز کاربران مجوز مدیریت اعتبارنامه لازم است.",
