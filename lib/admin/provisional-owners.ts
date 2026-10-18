@@ -137,7 +137,7 @@ export async function createAdminProvisionalUser(
         : null;
     };
     const previous = await readPrevious();
-    if (previous) return { ok: true as const, status: 200, message: "پروفایل قبلاً ثبت شده است.", data: previous.data };
+    if (previous) return { ok: true as const, status: 200, message: "پروفایل قبلاً ثبت شده است.", data: previous.data && typeof previous.data === "object" && !Array.isArray(previous.data) ? previous.data as Record<string, unknown> : {} };
     const result = await prisma.$transaction(async (tx) => {
       const created = await createProvisionalOwnerInTransaction(tx, input, actor);
       if (requestKey) {
@@ -165,7 +165,7 @@ export async function createAdminProvisionalUser(
         ? stringValue((value as Record<string, unknown>).userId) : "";
       if (id) {
         const profile = await prisma.adminRecord.findUnique({ where: { entity_recordId: { entity: "userAdminProfiles", recordId: id } } });
-        if (profile) return { ok: true as const, status: 200, message: "پروفایل قبلاً ثبت شده است.", data: profile.data };
+        if (profile) return { ok: true as const, status: 200, message: "پروفایل قبلاً ثبت شده است.", data: profile.data && typeof profile.data === "object" && !Array.isArray(profile.data) ? profile.data as Record<string, unknown> : {} };
       }
     }
     const message = error instanceof Error ? error.message : "خطای ثبت پروفایل";
