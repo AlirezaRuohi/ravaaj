@@ -4,6 +4,8 @@ import { prisma } from "@/lib/db/prisma";
 import { slugify as makeSlug, decodeSlug } from "@/lib/slugify";
 import { saveMediaUpload } from "@/lib/admin/media-management";
 import { writeAdminAudit } from "@/lib/admin/audit-service";
+import { ensurePersonalWorkspaceForUser } from "@/lib/workspaces/service";
+import { createProvisionalOwnerInTransaction, validateProvisionalOwner, type ProvisionalOwnerInput } from "@/lib/admin/provisional-owners";
 
 export type ProductAdminContext = { actorEmail?: string; actorAdminId?: string; ipAddress?: string; userAgent?: string };
 
@@ -12,7 +14,7 @@ type JsonRecord = Record<string, unknown>;
 const adminProductSelect = {
   id: true, slug: true, title: true, tagline: true, description: true, category: true, kind: true, stage: true, status: true, riskLevel: true,
   priceType: true, priceLabel: true, priceAmount: true, priceNote: true, website: true, demoUrl: true, videoUrl: true, coverImage: true, gallery: true, tags: true, contact: true,
-  viewCount: true, reactionCount: true, saveCount: true, followCount: true, creatorId: true, creatorName: true, metadata: true, publishedAt: true, createdAt: true, updatedAt: true,
+  viewCount: true, reactionCount: true, saveCount: true, followCount: true, creatorId: true, creatorName: true, ownerWorkspaceId: true, metadata: true, publishedAt: true, createdAt: true, updatedAt: true,
   creator: { select: { id: true, name: true, username: true, phone: true, email: true, city: true, avatar: true } },
   _count: { select: { discussions: true, reactions: true } },
 } satisfies Prisma.ProductSelect;
@@ -68,6 +70,8 @@ type ProductSavePayload = {
   contactMethods?: unknown;
   creatorId?: unknown;
   creatorName?: unknown;
+  newOwner?: ProvisionalOwnerInput;
+  requestKey?: unknown;
   platform?: unknown;
   language?: unknown;
   accessModel?: unknown;
@@ -798,63 +802,93 @@ export async function createAdminProduct(payload: ProductSavePayload, ctx: Produ
   if (!str(payload.shortDescription)) return { ok: false as const, status: 400, error: "توضیح کوتاه محصول الزامی است." };
   if (!str(payload.description)) return { ok: false as const, status: 400, error: "توضیحات محصول الزامی است." };
   if (!str(payload.category)) return { ok: false as const, status: 400, error: "دسته‌بندی محصول الزامی است." };
-  const creatorId = str(payload.creatorId);
-  if (!creatorId) return { ok: false as const, status: 400, error: "برای ثبت محصول به نام کاربر، کاربر مالک را انتخاب کن." };
-  const owner = await prisma.user.findUnique({ where: { id: creatorId }, select: { id: true, name: true, username: true, phone: true, email: true } });
-  if (!owner) return { ok: false as const, status: 404, error: "کاربر مالک پیدا نشد." };
-
-  const scheduledApprovalAt = isoOrEmpty(payload.scheduledApprovalAt);
-  const status = normalizeStatus(payload.status, scheduledApprovalAt);
-  const slug = await uniqueSlug(str(payload.slug) || title);
-  const category = str(payload.category);
-  const kind = str(payload.kind) || "website";
-  const stage = str(payload.stage) || "ایده اولیه";
-  const creatorName = str(payload.creatorName) || owner.name || owner.username || owner.phone || owner.email || "کاربر رواج";
-  const contact = buildContact(payload);
-  const coverImage = str(payload.coverImage);
-  const gallery = buildGallery(payload, {}, title);
-  const iconImage = str(payload.iconImage);
-  const meta = buildMetadata({ payload, title, slug, status, category, kind, stage, creatorName, contact, coverImage, gallery, iconImage });
-  const publishAt = dateOrNull(payload.publishedAt) ?? (["approved", "published"].includes(status) ? new Date() : null);
-
-  const product = await prisma.product.create({
-    data: {
-      slug,
-      title,
-      tagline: nullable(payload.tagline),
-      description: nullable(payload.description),
-      category,
-      kind,
-      stage,
-      status: status as ReviewStatus,
-      riskLevel: normalizeRisk(payload.riskLevel) as RiskLevel,
-      priceType: null,
-      priceLabel: null,
-      priceAmount: null,
-      priceNote: null,
-      website: nullable(payload.website),
-      demoUrl: nullable(payload.demoUrl),
-      videoUrl: nullable(payload.videoUrl),
-      coverImage: coverImage || null,
-      gallery: gallery as Prisma.InputJsonValue,
-      tags: stringArray(payload.tags) as Prisma.InputJsonValue,
-      contact: contact as Prisma.InputJsonValue,
-      creatorId,
-      creatorName,
-      metadata: meta,
-      publishedAt: publishAt,
-    },
-    select: { id: true },
-  });
-
-  await writeProductAudit(ctx, {
-    actionType: "product_create_as_user",
-    targetId: product.id,
-    after: { id: product.id, slug, title, creatorId, status, scheduledApprovalAt },
-    reason: str(payload.reason) || "ثبت محصول توسط ادمین به نام کاربر",
-  });
-
-  return { ok: true as const, message: "محصول به نام کاربر ثبت شد.", data: await getAdminProduct(product.id) };
+  const newOwner = payload.newOwner && typeof payload.newOwner === "object" && !Array.isArray(payload.newOwner)
+    ? payload.newOwner : null;
+  const requestedOwnerId = str(payload.creatorId);
+  if (!newOwner && !requestedOwnerId) return { ok: false as const, status: 400, error: "مالک محصول را انتخاب کن." };
+  const requestKey = str(payload.requestKey);
+  if (requestKey && !/^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(requestKey)) {
+    return { ok: false as const, status: 400, error: "شناسه درخواست نامعتبر است." };
+  }
+  try {
+    if (newOwner) validateProvisionalOwner(newOwner);
+    const previousProductId = async () => {
+      if (!requestKey) return "";
+      const saved = await prisma.adminRecord.findUnique({
+        where: { entity_recordId: { entity: "adminProductSaveRequests", recordId: requestKey } },
+        select: { data: true },
+      });
+      const d = saved?.data;
+      return d && typeof d === "object" && !Array.isArray(d) ? str((d as JsonRecord).productId) : "";
+    };
+    const previousId = await previousProductId();
+    if (previousId) return { ok: true as const, message: "محصول قبلاً ذخیره شده است.", data: await getAdminProduct(previousId) };
+    const scheduledApprovalAt = isoOrEmpty(payload.scheduledApprovalAt);
+    const status = normalizeStatus(payload.status, scheduledApprovalAt);
+    const slug = await uniqueSlug(str(payload.slug) || title);
+    const category = str(payload.category);
+    const kind = str(payload.kind) || "website";
+    const stage = str(payload.stage) || "ایده اولیه";
+    const contact = buildContact(payload);
+    const coverImage = str(payload.coverImage);
+    const gallery = buildGallery(payload, {}, title);
+    const iconImage = str(payload.iconImage);
+    const publishedAt = dateOrNull(payload.publishedAt) ?? (["approved", "published"].includes(status) ? new Date() : null);
+    const created = await prisma.$transaction(async (tx) => {
+      const owner = newOwner
+        ? await createProvisionalOwnerInTransaction(tx, newOwner, ctx)
+        : null;
+      const creatorId = owner?.userId ?? requestedOwnerId;
+      const account = await tx.user.findUnique({
+        where: { id: creatorId },
+        select: { id: true, name: true, username: true, phone: true, email: true },
+      });
+      if (!account || account.id !== creatorId) throw new Error("کاربر مالک پیدا نشد.");
+      const workspaceId = owner?.workspaceId ?? (await ensurePersonalWorkspaceForUser(creatorId, tx)).id;
+      const creatorName = account.name || account.username || account.phone || account.email || creatorId;
+      const metadata = buildMetadata({ payload, title, slug, status, category, kind, stage, creatorName, contact, coverImage, gallery, iconImage });
+      const product = await tx.product.create({
+        data: {
+          slug, title, tagline: nullable(payload.tagline), description: nullable(payload.description),
+          category, kind, stage, status: status as ReviewStatus,
+          riskLevel: normalizeRisk(payload.riskLevel) as RiskLevel,
+          priceType: null, priceLabel: null, priceAmount: null, priceNote: null,
+          website: nullable(payload.website), demoUrl: nullable(payload.demoUrl), videoUrl: nullable(payload.videoUrl),
+          coverImage: coverImage || null, gallery: gallery as Prisma.InputJsonValue,
+          tags: stringArray(payload.tags) as Prisma.InputJsonValue, contact: contact as Prisma.InputJsonValue,
+          creatorId, ownerWorkspaceId: workspaceId, creatorName, metadata,
+          publishedAt,
+        },
+        select: { id: true },
+      });
+      if (requestKey) await tx.adminRecord.create({
+        data: {
+          entity: "adminProductSaveRequests", recordId: requestKey, status: "completed",
+          data: { productId: product.id, createdOwnerId: owner?.userId ?? null },
+        },
+      });
+      return { productId: product.id, creatorId, workspaceId, createdOwnerId: owner?.userId ?? null };
+    });
+    await writeProductAudit(ctx, {
+      actionType: newOwner ? "product_create_with_provisional_owner" : "product_create_as_user",
+      targetId: created.productId,
+      after: { id: created.productId, slug, title, creatorId: created.creatorId, ownerWorkspaceId: created.workspaceId, createdOwnerId: created.createdOwnerId, status, scheduledApprovalAt },
+      reason: str(payload.reason) || "ثبت محصول توسط ادمین برای صاحب واقعی",
+    });
+    return { ok: true as const, message: "محصول برای مالک انتخاب‌شده ثبت شد.", data: await getAdminProduct(created.productId) };
+  } catch (error) {
+    if (requestKey && error && typeof error === "object" && "code" in error && error.code === "P2002") {
+      const saved = await prisma.adminRecord.findUnique({
+        where: { entity_recordId: { entity: "adminProductSaveRequests", recordId: requestKey } },
+        select: { data: true },
+      });
+      const data = saved?.data;
+      const id = data && typeof data === "object" && !Array.isArray(data) ? str((data as JsonRecord).productId) : "";
+      if (id) return { ok: true as const, message: "محصول قبلاً ذخیره شده است.", data: await getAdminProduct(id) };
+    }
+    const conflict = error && typeof error === "object" && "code" in error && error.code === "P2002";
+    return { ok: false as const, status: conflict ? 409 : error instanceof Error && /پیدا نشد|نامعتبر|الزامی|معتبر نیست/.test(error.message) ? 400 : 500, error: conflict ? "شناسه محصول یا اطلاعات تماس صاحب آن تکراری است." : error instanceof Error ? error.message : "ذخیره محصول انجام نشد." };
+  }
 }
 
 export async function updateAdminProduct(idOrSlug: string, payload: ProductSavePayload, ctx: ProductAdminContext) {
