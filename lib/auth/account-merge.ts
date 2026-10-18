@@ -599,6 +599,24 @@ export async function mergeUserAccounts(input: {
     await mergePaymentGatewayAccessRows(tx, source.id, target.id);
     await mergeLaunchReminderRows(tx, source.id, target.id);
     await mergeAdminRecordUserReferences(tx, source.id, target.id);
+    const provisional = await tx.adminRecord.findUnique({
+      where: { entity_recordId: { entity: "userAdminProfiles", recordId: source.id } },
+    });
+    const provisionalData = provisional?.data && typeof provisional.data === "object" && !Array.isArray(provisional.data)
+      ? provisional.data as Record<string, unknown> : null;
+    if (provisional && provisionalData?.provisionedByAdmin === true && provisionalData.claimStatus !== "handed_over") {
+      await tx.adminRecord.update({
+        where: { id: provisional.id },
+        data: { data: {
+          ...provisionalData,
+          claimStatus: "handed_over",
+          handedOverToUserId: target.id,
+          handedOverAt: new Date().toISOString(),
+          handoverSupportTicketId: input.adminOverride?.supportTicketId ?? null,
+          handedOverByAdminId: input.adminOverride?.approvedByAdminId ?? null,
+        } as Prisma.InputJsonValue },
+      });
+    }
     await mergeUserWorkspaceState(tx, source.id, target.id);
     await mergePlusGiftGrantIdentity(tx, source.id, target.id);
     await mergeWorkspaceUserReferences(tx, source.id, target.id);
