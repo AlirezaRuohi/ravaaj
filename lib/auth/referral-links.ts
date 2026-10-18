@@ -58,7 +58,7 @@ function asLink(record: { recordId: string; data: Prisma.JsonValue; status: stri
 
 export async function listReferralLinks(ownerUserId: string): Promise<ReferralLink[]> {
   const rows = await prisma.adminRecord.findMany({
-    where: { entity: ENTITY, data: { path: ["ownerUserId"], equals: ownerUserId } },
+    where: { entity: ENTITY, status: { not: "deleted" }, data: { path: ["ownerUserId"], equals: ownerUserId } },
     orderBy: { createdAt: "desc" },
     take: 30,
     select: { recordId: true, data: true, status: true, createdAt: true },
@@ -68,7 +68,7 @@ export async function listReferralLinks(ownerUserId: string): Promise<ReferralLi
 
 export async function listAdminReferralLinks() {
   const rows = await prisma.adminRecord.findMany({
-    where: { entity: ENTITY },
+    where: { entity: ENTITY, status: { not: "deleted" } },
     orderBy: { createdAt: "desc" },
     take: 150,
     select: { recordId: true, data: true, status: true, createdAt: true },
@@ -83,7 +83,7 @@ export async function getReferralLink(code: string): Promise<ReferralLink | null
     where: { entity_recordId: { entity: ENTITY, recordId: clean } },
     select: { recordId: true, data: true, status: true, createdAt: true },
   });
-  return row ? asLink(row) : null;
+  return row && row.status !== "deleted" ? asLink(row) : null;
 }
 
 export async function referralAliasExists(code: string) {
@@ -107,7 +107,6 @@ export async function createReferralLink(input: {
   if (error) return { ok: false as const, status: 400, message: error };
   const code = normalizeInviteCode(input.code);
   const kind = input.kind === "standard" ? "standard" : "custom";
-  if (kind === "standard" && !input.ownerUserId) return { ok: false as const, status: 400, message: "برای لینک استاندارد باید یک کاربر انتخاب شود." };
   const presentation = validateInvitePresentation(input);
   if (!presentation.ok) return { ok: false as const, status: 400, message: presentation.message };
   if (input.ownerUserId) {
@@ -178,6 +177,17 @@ export async function updateReferralLink(input: {
     select: { recordId: true, data: true, status: true, createdAt: true },
   });
   return { ok: true as const, link: asLink(updated) };
+}
+
+export async function deleteReferralLink(code: string) {
+  const clean = normalizeInviteCode(code);
+  const existing = await getReferralLink(clean);
+  if (!existing) return { ok: false as const, status: 404, message: "لینک اختصاصی پیدا نشد یا قبلاً حذف شده است." };
+  await prisma.adminRecord.update({
+    where: { entity_recordId: { entity: ENTITY, recordId: clean } },
+    data: { status: "deleted" },
+  });
+  return { ok: true as const, link: existing };
 }
 
 export async function resolveReferralOwner(code: string): Promise<string | null> {
