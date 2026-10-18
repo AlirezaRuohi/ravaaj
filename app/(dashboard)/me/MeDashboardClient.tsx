@@ -28,7 +28,6 @@ import persian_fa from "react-date-object/locales/persian_fa";
 import { type MouseEvent as ReactMouseEvent, type ReactNode, type SyntheticEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { SquareImageCropper } from "@/components/forms/SquareImageCropper";
-import { ReferralLinkDesigner, type CustomReferralLink } from "@/components/referrals/ReferralLinkDesigner";
 import { DashboardSectionShell as SectionShell } from "./_components/DashboardSectionShell";
 import { ModalPortal } from "@/components/dashboard/ModalPortal";
 import { useCurrentUser } from "@/lib/hooks/useCurrentUser";
@@ -7340,8 +7339,6 @@ function RemindersDashboardPanel() {
 
 type ReferralData = {
   code: string;
-  primaryCode: string;
-  links: CustomReferralLink[];
   successful: number;
   pending: number;
   creditEarned: number;
@@ -7366,7 +7363,7 @@ function InviteFriendsDashboardPanel() {
   }, []);
 
   const referralCode = data?.code ?? "------";
-  const referralLink = data?.code ? `https://rawag.ir/invite/${encodeURIComponent((data.primaryCode || data.code).toLowerCase())}` : "";
+  const referralLink = data?.code ? `https://rawag.ir/?ref=${encodeURIComponent(data.code)}` : "";
   const successful = data?.successful ?? 0;
   const pending = data?.pending ?? 0;
   const creditEarned = data?.creditEarned ?? 0;
@@ -7529,16 +7526,6 @@ function InviteFriendsDashboardPanel() {
           </div>
         </aside>
       </section>
-
-      <ReferralLinkDesigner
-        initialLinks={data?.links ?? []}
-        onChanged={() => {
-          void fetch("/api/me/referrals", { credentials: "include", cache: "no-store" })
-            .then((response) => response.json())
-            .then((updated: ReferralData) => { if (updated.code) setData(updated); })
-            .catch(() => undefined);
-        }}
-      />
 
       <section className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
         <div className="dashboard-card p-4 sm:p-5">
