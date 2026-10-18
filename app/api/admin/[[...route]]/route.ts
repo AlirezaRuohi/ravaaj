@@ -853,6 +853,7 @@ async function handlePOST(req: Request) {
     const guard = checkSlugAccess(session, "products", "create");
     if (guard !== true) return forbidden(guard);
     const body = await req.json().catch(() => ({}));
+    if (body?.newOwner && checkSlugAccess(session, "users", "create") !== true) return forbidden({ error: "برای ساخت صاحب محصول جدید، دسترسی ثبت کاربر لازم است.", required: ["users.create"] });
     const result = await createAdminProduct(body, { actorEmail: session.email, actorAdminId: session.adminId });
     if (!result.ok) return json({ status: "error", error_code: "PRODUCT_CREATE_FAILED", error: result.error }, { status: result.status });
     return json({ request_id: crypto.randomUUID(), status: "ok", message: result.message, data: result.data }, { status: 201 });
@@ -1301,7 +1302,9 @@ async function handlePATCH(req: Request) {
     const body = await req.json().catch(() => ({})) as Record<string, unknown>;
     const current = await getAdminProduct(id) as Record<string, unknown> | null;
     if (!current) return json({ status: "error", error_code: "ENTITY_NOT_FOUND", error: "محصول پیدا نشد." }, { status: 404 });
+    if (body?.newOwner && checkSlugAccess(session, "users", "create") !== true) return forbidden({ error: "برای ساخت صاحب محصول جدید، دسترسی ثبت کاربر لازم است.", required: ["users.create"] });
     const sensitiveFields = changedSensitiveFields(body, current, SENSITIVE_PRODUCT_UPDATE_FIELDS);
+    if (body?.newOwner && !sensitiveFields.includes("creatorId")) sensitiveFields.push("creatorId");
     if (sensitiveFields.length && !isSuperAdmin(session)) {
       const approval = await createApprovalRequest({
         actionKind: "admin.specialized_update",
