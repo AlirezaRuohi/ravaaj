@@ -12,7 +12,9 @@ type SquareImageCropperProps = {
   confirmLabel?: string;
   cancelLabel?: string;
   viewport?: number;
+  viewportHeight?: number;
   output?: number;
+  outputHeight?: number;
   outputMimeType?: "image/jpeg" | "image/png" | "image/webp";
   onCancel: () => void;
   onConfirm: (blob: Blob) => void;
@@ -20,10 +22,10 @@ type SquareImageCropperProps = {
 
 type Offset = { x: number; y: number };
 
-function clampOffset(position: Offset, viewport: number, imageWidth: number, imageHeight: number): Offset {
+function clampOffset(position: Offset, viewport: number, viewportHeight: number, imageWidth: number, imageHeight: number): Offset {
   return {
     x: Math.min(0, Math.max(viewport - imageWidth, position.x)),
-    y: Math.min(0, Math.max(viewport - imageHeight, position.y)),
+    y: Math.min(0, Math.max(viewportHeight - imageHeight, position.y)),
   };
 }
 
@@ -39,7 +41,9 @@ export function SquareImageCropper({
   confirmLabel = "تأیید قاب و ذخیره",
   cancelLabel = "انصراف",
   viewport = 220,
+  viewportHeight = viewport,
   output = 320,
+  outputHeight = output,
   outputMimeType = "image/jpeg",
   onCancel,
   onConfirm,
@@ -84,22 +88,22 @@ export function SquareImageCropper({
     };
   }, [file]);
 
-  const coverScale = natural ? Math.max(viewport / natural.w, viewport / natural.h) : 1;
+  const coverScale = natural ? Math.max(viewport / natural.w, viewportHeight / natural.h) : 1;
   const effectiveScale = coverScale * zoom;
   const displayW = natural ? natural.w * effectiveScale : viewport;
-  const displayH = natural ? natural.h * effectiveScale : viewport;
+  const displayH = natural ? natural.h * effectiveScale : viewportHeight;
 
   useEffect(() => {
     if (!natural) return;
-    const fitScale = Math.max(viewport / natural.w, viewport / natural.h);
+    const fitScale = Math.max(viewport / natural.w, viewportHeight / natural.h);
     const width = natural.w * fitScale;
     const height = natural.h * fitScale;
     let active = true;
     queueMicrotask(() => {
-      if (active) setOffset(clampOffset({ x: (viewport - width) / 2, y: (viewport - height) / 2 }, viewport, width, height));
+      if (active) setOffset(clampOffset({ x: (viewport - width) / 2, y: (viewportHeight - height) / 2 }, viewport, viewportHeight, width, height));
     });
     return () => { active = false; };
-  }, [natural, viewport]);
+  }, [natural, viewport, viewportHeight]);
 
   function changeZoom(value: number) {
     if (!natural || busy || exporting) return;
@@ -107,17 +111,17 @@ export function SquareImageCropper({
     if (nextZoom === zoom) return;
     const nextScale = coverScale * nextZoom;
     const sourceCenterX = (viewport / 2 - offset.x) / effectiveScale;
-    const sourceCenterY = (viewport / 2 - offset.y) / effectiveScale;
+    const sourceCenterY = (viewportHeight / 2 - offset.y) / effectiveScale;
     setOffset(clampOffset({
       x: viewport / 2 - sourceCenterX * nextScale,
-      y: viewport / 2 - sourceCenterY * nextScale,
-    }, viewport, natural.w * nextScale, natural.h * nextScale));
+      y: viewportHeight / 2 - sourceCenterY * nextScale,
+    }, viewport, viewportHeight, natural.w * nextScale, natural.h * nextScale));
     setZoom(nextZoom);
   }
 
   function nudge(dx: number, dy: number) {
     if (busy || exporting || !natural) return;
-    setOffset((previous) => clampOffset({ x: previous.x + dx, y: previous.y + dy }, viewport, displayW, displayH));
+    setOffset((previous) => clampOffset({ x: previous.x + dx, y: previous.y + dy }, viewport, viewportHeight, displayW, displayH));
   }
 
   function reset() {
@@ -125,7 +129,7 @@ export function SquareImageCropper({
     const width = natural.w * coverScale;
     const height = natural.h * coverScale;
     setZoom(1);
-    setOffset(clampOffset({ x: (viewport - width) / 2, y: (viewport - height) / 2 }, viewport, width, height));
+    setOffset(clampOffset({ x: (viewport - width) / 2, y: (viewportHeight - height) / 2 }, viewport, viewportHeight, width, height));
   }
 
   function onPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
@@ -158,7 +162,7 @@ export function SquareImageCropper({
       await image.decode();
       const canvas = document.createElement("canvas");
       canvas.width = output;
-      canvas.height = output;
+      canvas.height = outputHeight;
       const context = canvas.getContext("2d");
       if (!context) throw new Error("امکان پردازش تصویر در این مرورگر وجود ندارد.");
       context.imageSmoothingEnabled = true;
@@ -168,8 +172,8 @@ export function SquareImageCropper({
         -offset.x / effectiveScale,
         -offset.y / effectiveScale,
         viewport / effectiveScale,
-        viewport / effectiveScale,
-        0, 0, output, output,
+        viewportHeight / effectiveScale,
+        0, 0, output, outputHeight,
       );
       const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, outputMimeType, 0.92));
       if (!blob) throw new Error("ساخت خروجی آیکون موفق نبود. دوباره تلاش کن.");
@@ -193,9 +197,9 @@ export function SquareImageCropper({
       <p className="mt-1 text-[11px] font-bold leading-6 text-slate-500">{hint}</p>
       <div className="mt-4 flex justify-center">
         <div
-          aria-label="قاب برش آیکون؛ تصویر را برای جابه‌جایی بکش"
+          aria-label="قاب برش تصویر؛ تصویر را برای جابه‌جایی بکش"
           className="relative max-w-full overflow-hidden rounded-[26px] bg-slate-900 shadow-[0_15px_38px_rgba(15,23,42,0.20)] ring-4 ring-violet-100"
-          style={{ width: viewport, height: viewport, touchAction: "none", cursor: "grab" }}
+          style={{ width: viewport, height: viewportHeight, touchAction: "none", cursor: "grab" }}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerEnd}
