@@ -811,7 +811,7 @@ function isProductInfoDate(label: string) {
 
 function ProductInfoCard({ product }: { product: ProductDetail }) {
   return (
-    <section className="rounded-[1.5rem] border border-violet-100 bg-gradient-to-br from-white via-violet-50/45 to-sky-50/35 p-3.5 text-right shadow-[0_14px_38px_rgba(88,28,135,0.06)] ring-1 ring-violet-100/70 sm:rounded-[1.75rem] sm:p-4 sm:shadow-[0_18px_55px_rgba(88,28,135,0.07)]" dir="rtl">
+    <section className="w-full min-w-0 overflow-hidden rounded-[1.5rem] border border-violet-100 bg-gradient-to-br from-white via-violet-50/45 to-sky-50/35 p-3.5 text-right shadow-[0_14px_38px_rgba(88,28,135,0.06)] ring-1 ring-violet-100/70 sm:rounded-[1.75rem] sm:p-4 sm:shadow-[0_18px_55px_rgba(88,28,135,0.07)]" dir="rtl">
       <h2 className="mb-3 text-base font-black text-slate-950">اطلاعات محصول</h2>
       <div>
         {product.productInfo.map((item) => (
@@ -844,7 +844,7 @@ function ProductInfoRow({ item, product }: { item: ProductDetail["productInfo"][
           : "official_link";
 
   return (
-    <div className="flex flex-col items-start gap-1.5 border-b border-slate-200/70 px-2.5 py-3 last:border-b-0 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-3">
+    <div className="flex w-full min-w-0 flex-col items-stretch gap-1.5 overflow-hidden border-b border-slate-200/70 px-2.5 py-3 last:border-b-0 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-3">
       <span className="shrink-0 text-xs font-black text-slate-400">{item.label}</span>
       {isStatus ? (
         <span
@@ -866,6 +866,7 @@ function ProductInfoRow({ item, product }: { item: ProductDetail["productInfo"][
         </span>
       ) : isEmail || isSocial || isLink ? (
         <PublicExternalValue
+          className="min-w-0 max-w-full sm:flex-shrink"
           value={externalValue}
           kind={isEmail ? "email" : isSocial ? "social" : "website"}
           socialHint={isSocial ? item.label : undefined}
