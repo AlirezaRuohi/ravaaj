@@ -561,6 +561,7 @@ async function handleGET(req: Request) {
       q: search,
       risk,
       status,
+      provisionalFilter: url.searchParams.get("provisionalFilter"),
       entityType,
       entityId,
       page,
