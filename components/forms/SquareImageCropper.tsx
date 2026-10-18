@@ -24,13 +24,13 @@ type Offset = { x: number; y: number };
 
 function clampOffset(position: Offset, viewport: number, viewportHeight: number, imageWidth: number, imageHeight: number): Offset {
   return {
-    x: Math.min(0, Math.max(viewport - imageWidth, position.x)),
-    y: Math.min(0, Math.max(viewportHeight - imageHeight, position.y)),
+    x: Math.min(Math.max(0, viewport - imageWidth), Math.max(Math.min(0, viewport - imageWidth), position.x)),
+    y: Math.min(Math.max(0, viewportHeight - imageHeight), Math.max(Math.min(0, viewportHeight - imageHeight), position.y)),
   };
 }
 
 function limitedZoom(value: number) {
-  return Math.min(4, Math.max(1, Number.isFinite(value) ? value : 1));
+  return Math.min(4, Math.max(0.25, Number.isFinite(value) ? value : 1));
 }
 
 export function SquareImageCropper({
@@ -171,16 +171,11 @@ export function SquareImageCropper({
         context.fillStyle = "#ffffff";
         context.fillRect(0, 0, output, outputHeight);
       }
-      context.drawImage(
-        image,
-        -offset.x / effectiveScale,
-        -offset.y / effectiveScale,
-        viewport / effectiveScale,
-        viewportHeight / effectiveScale,
-        0, 0, output, outputHeight,
-      );
+      const outputScaleX = output / viewport;
+      const outputScaleY = outputHeight / viewportHeight;
+      context.drawImage(image, offset.x * outputScaleX, offset.y * outputScaleY, displayW * outputScaleX, displayH * outputScaleY);
       const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, outputMimeType, 0.92));
-      if (!blob) throw new Error("ساخت خروجی آیکون موفق نبود. دوباره تلاش کن.");
+      if (!blob) throw new Error("ساخت خروجی تصویر موفق نبود. دوباره تلاش کن.");
       confirmed.current = true;
       setDidConfirm(true);
       const successful = await onConfirm(blob);
@@ -204,7 +199,7 @@ export function SquareImageCropper({
       <div className="mt-4 flex justify-center">
         <div
           aria-label="قاب برش تصویر؛ تصویر را برای جابه‌جایی بکش"
-          className="relative max-w-full overflow-hidden rounded-[26px] bg-slate-900 shadow-[0_15px_38px_rgba(15,23,42,0.20)] ring-4 ring-violet-100"
+          className="relative max-w-full overflow-hidden rounded-[26px] bg-white shadow-[0_15px_38px_rgba(15,23,42,0.20)] ring-4 ring-violet-100"
           style={{ width: viewport, height: viewportHeight, touchAction: "none", cursor: "grab" }}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
@@ -225,9 +220,9 @@ export function SquareImageCropper({
           <label htmlFor="icon-crop-zoom">درصد بزرگ‌نمایی</label>
           <div className="flex items-center gap-1" dir="ltr">
             <input
-              aria-label="درصد زوم آیکون"
+              aria-label="درصد زوم تصویر"
               className="w-16 rounded-lg border border-violet-100 bg-violet-50 px-2 py-1 text-center text-xs font-black tabular-nums text-violet-800 outline-none focus:border-violet-400"
-              type="number" min={100} max={400} step={5} value={percent}
+              type="number" min={25} max={400} step={5} value={percent}
               disabled={disabled}
               onChange={(event) => changeZoom(Number(event.target.value) / 100)}
             />
@@ -235,10 +230,11 @@ export function SquareImageCropper({
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <button type="button" disabled={disabled || zoom <= 1} onClick={() => changeZoom(zoom - 0.1)} className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-xl bg-violet-50 text-violet-700 transition hover:bg-violet-100 disabled:cursor-not-allowed disabled:opacity-40" aria-label="کم کردن زوم"><ZoomOut className="h-4 w-4" /></button>
-          <input id="icon-crop-zoom" type="range" min={1} max={4} step={0.01} value={zoom} disabled={disabled} onChange={(event) => changeZoom(Number(event.target.value))} className="h-2 min-w-0 flex-1 cursor-pointer accent-violet-700" />
+          <button type="button" disabled={disabled || zoom <= 0.25} onClick={() => changeZoom(zoom - 0.1)} className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-xl bg-violet-50 text-violet-700 transition hover:bg-violet-100 disabled:cursor-not-allowed disabled:opacity-40" aria-label="کم کردن زوم"><ZoomOut className="h-4 w-4" /></button>
+          <input id="icon-crop-zoom" type="range" min={0.25} max={4} step={0.01} value={zoom} disabled={disabled} onChange={(event) => changeZoom(Number(event.target.value))} className="h-2 min-w-0 flex-1 cursor-pointer accent-violet-700" />
           <button type="button" disabled={disabled || zoom >= 4} onClick={() => changeZoom(zoom + 0.1)} className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-xl bg-violet-50 text-violet-700 transition hover:bg-violet-100 disabled:cursor-not-allowed disabled:opacity-40" aria-label="زیاد کردن زوم"><ZoomIn className="h-4 w-4" /></button>
         </div>
+        <p className="text-[11px] font-bold text-slate-500">۱۰۰٪ یعنی پر شدن قاب؛ تا ۲۵٪ می‌توانی تصویر را کوچک کنی. در خروجی JPG فضای خالی سفید خواهد بود.</p>
         <p className="text-[11px] font-bold text-slate-500">تصویر را داخل قاب بکش یا با جهت‌ها جابه‌جا کن.</p>
         <div className="flex flex-wrap items-center justify-center gap-1.5">
           {[
