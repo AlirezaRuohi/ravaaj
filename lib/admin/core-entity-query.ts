@@ -14,6 +14,7 @@ type QueryOptions = {
   q?: string;
   status?: string | null;
   risk?: string | null;
+  provisionalFilter?: string | null;
   entityType?: string | null;
   entityId?: string | null;
   page: number;
@@ -69,7 +70,20 @@ function discussionEntity(row: { productId: string | null; campaignId: string | 
 async function userPage(options: QueryOptions): Promise<AdminCorePage> {
   const skip = (options.page - 1) * options.pageSize;
   const q = options.q?.trim();
+  const restricted = options.provisionalFilter === "admin" || options.provisionalFilter === "unclaimed";
+  const provisionalProfiles = restricted ? await prisma.adminRecord.findMany({
+    where: { entity: "userAdminProfiles", data: { path: ["provisionedByAdmin"], equals: true } },
+    select: { recordId: true, data: true },
+  }) : [];
+  const matchingIds = provisionalProfiles
+    .filter((entry) => {
+      if (options.provisionalFilter !== "unclaimed") return true;
+      const data = jsonObject(entry.data);
+      return data.claimStatus !== "handed_over";
+    })
+    .map((entry) => entry.recordId);
   const where: Prisma.UserWhereInput = {
+    ...(restricted ? { id: { in: matchingIds } } : {}),
     ...(q
       ? {
           OR: [
