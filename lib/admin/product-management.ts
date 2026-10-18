@@ -892,6 +892,20 @@ export async function createAdminProduct(payload: ProductSavePayload, ctx: Produ
 }
 
 export async function updateAdminProduct(idOrSlug: string, payload: ProductSavePayload, ctx: ProductAdminContext) {
+  const requestKey = str(payload.requestKey);
+  if (requestKey && !/^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(requestKey)) {
+    return { ok: false as const, status: 400, error: "شناسه درخواست نامعتبر است." };
+  }
+  if (requestKey) {
+    const completed = await prisma.adminRecord.findUnique({
+      where: { entity_recordId: { entity: "adminProductSaveRequests", recordId: requestKey } },
+      select: { data: true },
+    });
+    const d = completed?.data;
+    if (d && typeof d === "object" && !Array.isArray(d) && str((d as JsonRecord).productId) === decodeSlug(idOrSlug)) {
+      return { ok: true as const, message: "تغییرات این درخواست قبلاً ذخیره شده است.", data: await getAdminProduct(idOrSlug) };
+    }
+  }
   const current = await prisma.product.findFirst({ where: { OR: [{ id: decodeSlug(idOrSlug) }, { slug: decodeSlug(idOrSlug) }] }, select: adminProductSelect });
   if (!current) return { ok: false as const, status: 404, error: "محصول پیدا نشد." };
   const currentMeta = asRecord(current.metadata);
@@ -904,7 +918,7 @@ export async function updateAdminProduct(idOrSlug: string, payload: ProductSaveP
   if (newOwner) validateProvisionalOwner(newOwner);
   const creatorId = str(payload.creatorId) || current.creatorId || "";
   if (!newOwner && !creatorId) return { ok: false as const, status: 400, error: "مالک محصول را انتخاب کن." };
-  const creatorName = str(payload.creatorName) || (newOwner ? str(newOwner.name) || str(newOwner.displayName) : creatorId ? await userLabel(creatorId, current.creatorName ?? "") : current.creatorName ?? "سازنده رواج");
+  const creatorName = newOwner ? (str(newOwner.name) || str(newOwner.displayName)) : (str(payload.creatorName) || (creatorId ? await userLabel(creatorId, current.creatorName ?? "") : current.creatorName ?? "سازنده رواج"));
   const category = str(payload.category) || current.category || "";
   const kind = str(payload.kind) || current.kind || "website";
   const stage = str(payload.stage) || current.stage || "";
@@ -978,6 +992,14 @@ export async function updateAdminProduct(idOrSlug: string, payload: ProductSaveP
       afterStatus: status,
       publicReason: str(payload.publicReason) || null,
       targetHref: `/me/products/${encodeURIComponent(slug)}`,
+    });
+    if (requestKey) await tx.adminRecord.create({
+      data: {
+        entity: "adminProductSaveRequests",
+        recordId: requestKey,
+        status: "completed",
+        data: { productId: current.id, createdOwnerId: owner?.userId ?? null },
+      },
     });
     return { creatorId: resolvedCreatorId, ownerWorkspaceId, createdOwnerId: owner?.userId ?? null };
   });
