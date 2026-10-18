@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Check, Copy, Link2, Loader2, Palette, Pencil, Plus, RefreshCw, ShieldCheck, Users, X } from "lucide-react";
+import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
+import { Check, Copy, Loader2, Palette, Pencil, Plus, RefreshCw, ShieldCheck, Users, X } from "lucide-react";
 
 export type CustomReferralLink = {
   code: string;
@@ -59,7 +60,7 @@ export function ReferralLinkDesigner({
   }, [endpoint]);
 
   useEffect(() => {
-    void reload();
+    return scheduleEffectTask(() => { void reload(); });
   }, [reload]);
 
   async function searchOwners() {
