@@ -118,6 +118,11 @@ export function UserDetailClient({ id }: { id: string }) {
   const [temporaryPassword, setTemporaryPassword] = useState("");
   const [canSetManualPassword, setCanSetManualPassword] = useState(false);
   const [activeTab, setActiveTab] = useState<DetailTab>("overview");
+  const [handoverTargetId, setHandoverTargetId] = useState("");
+  const [handoverTicketId, setHandoverTicketId] = useState("");
+  const [handoverReason, setHandoverReason] = useState("");
+  const [handoverBusy, setHandoverBusy] = useState(false);
+
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -164,6 +169,31 @@ export function UserDetailClient({ id }: { id: string }) {
       setActiveTab("security");
     }
   }), []);
+
+  async function submitHandover() {
+    if (handoverBusy || !record?.id) return;
+    if (!handoverTargetId.trim() || !handoverTicketId.trim() || handoverReason.trim().length < 10) {
+      setMessage({ type: "warning", text: "شناسه حساب احرازشده، تیکت ادغام و دلیل حداقل ۱۰ کاراکتری الزامی‌اند." });
+      return;
+    }
+    setHandoverBusy(true);
+    try {
+      const response = await fetch(`/api/admin/users/${encodeURIComponent(handoverTargetId.trim())}/merge`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sourceUserId: String(record.id), supportTicketId: handoverTicketId.trim(), reason: handoverReason.trim() }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.error || "تحویل پروفایل ناموفق بود.");
+      setMessage({ type: body?.data?.pendingApproval ? "warning" : "ok", text: body.message || "درخواست تحویل ثبت شد." });
+      if (!body?.data?.pendingApproval) await load();
+    } catch (error) {
+      setMessage({ type: "error", text: error instanceof Error ? error.message : "ثبت درخواست تحویل ناموفق بود." });
+    } finally {
+      setHandoverBusy(false);
+    }
+  }
 
   const copyUserId = useCallback(async () => {
     const userId = String(record?.id ?? "").trim();
@@ -465,6 +495,16 @@ export function UserDetailClient({ id }: { id: string }) {
         <div className="space-y-4 xl:sticky xl:top-4 xl:self-start">
           {activeTab === "overview" ? <>
             <ActionHub slug="users" entity="users" record={record} onDone={load} compact />
+            {record.provisionedByAdmin === true && record.claimStatus !== "handed_over" ? (
+              <Card className="space-y-3 p-4">
+                <p className="text-sm font-black text-slate-950">تحویل کنترل‌شده پروفایل</p>
+                <p className="text-xs font-bold leading-6 text-slate-600">فقط پس از تأیید راه تماس در حساب واقعی دریافت‌کننده و بررسی مستند مالکیت، از مسیر ادغام حساب استفاده کن. نام مشابه یا ورود اطلاعات تماس به تنهایی کافی نیست.</p>
+                <input className="admin-input" value={handoverTargetId} onChange={(e) => setHandoverTargetId(e.target.value)} placeholder="شناسه حساب واقعی دریافت‌کننده" dir="ltr" aria-label="شناسه حساب دریافت‌کننده" />
+                <input className="admin-input" value={handoverTicketId} onChange={(e) => setHandoverTicketId(e.target.value)} placeholder="شناسه تیکت معتبر ادغام" dir="ltr" aria-label="شناسه تیکت ادغام" />
+                <textarea className="admin-textarea min-h-20" value={handoverReason} onChange={(e) => setHandoverReason(e.target.value)} placeholder="دلیل و مستند بررسی مالکیت (حداقل ۱۰ کاراکتر)" aria-label="دلیل تحویل" />
+                <Button onClick={() => void submitHandover()} disabled={handoverBusy} className="w-full justify-center">{handoverBusy ? "در حال بررسی…" : "بررسی و ثبت تحویل پروفایل"}</Button>
+              </Card>
+            ) : null}
             <Card className="p-4">
               <div className="flex items-center gap-2"><UserCog className="h-5 w-5 text-violet-700" /><p className="text-sm font-black text-slate-950">اقدام‌های سریع حساب</p></div>
               <p className="mt-2 text-xs font-bold leading-6 text-slate-500">برای تغییر وضعیت کلی حساب، یکی از اقدام‌های زیر را انتخاب کنید.</p>
