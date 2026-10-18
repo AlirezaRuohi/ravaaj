@@ -49,7 +49,7 @@ export async function GET(request: Request) {
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       skip: (page - 1) * pageSize,
       take: pageSize,
-      select: { id: true, name: true, username: true, phone: true, email: true, city: true },
+      select: { id: true, name: true, username: true, phone: true, email: true, city: true, avatar: true },
     }),
     prisma.user.count({ where }),
     selectedId
@@ -64,6 +64,9 @@ export async function GET(request: Request) {
     .filter((row): row is NonNullable<typeof row> => Boolean(row))
     .filter((row, index, all) => all.findIndex((candidate) => candidate.id === row.id) === index);
 
+  const profiles = merged.length ? await prisma.adminRecord.findMany({ where: { entity: "userAdminProfiles", recordId: { in: merged.map((row) => row.id) } }, select: { recordId: true, data: true } }) : [];
+  const profileMap = new Map(profiles.map((entry) => [entry.recordId, entry.data && typeof entry.data === "object" && !Array.isArray(entry.data) ? entry.data as Record<string, unknown> : {}]));
+
   return NextResponse.json({
     data: merged.map((user) => ({
       id: user.id,
@@ -77,6 +80,9 @@ export async function GET(request: Request) {
       phone: canViewSensitiveUsers ? user.phone : null,
       email: canViewSensitiveUsers ? user.email : null,
       city: user.city,
+      avatar: user.avatar,
+      provisionedByAdmin: profileMap.get(user.id)?.provisionedByAdmin === true,
+      claimStatus: String(profileMap.get(user.id)?.claimStatus ?? ""),
     })),
     total,
     page,
