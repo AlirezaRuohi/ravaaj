@@ -49,6 +49,7 @@ export function SquareImageCropper({
   const [zoom, setZoom] = useState(1);
   const [offset, setOffset] = useState<Offset>({ x: 0, y: 0 });
   const [exporting, setExporting] = useState(false);
+  const [didConfirm, setDidConfirm] = useState(false);
   const [exportError, setExportError] = useState("");
   const drag = useRef<{ pointerId: number; x: number; y: number; ox: number; oy: number } | null>(null);
   const confirmed = useRef(false);
@@ -64,6 +65,7 @@ export function SquareImageCropper({
       setOffset({ x: 0, y: 0 });
       setExportError("");
       setExporting(false);
+      setDidConfirm(false);
       confirmed.current = false;
     });
     const image = document.createElement("img");
@@ -172,8 +174,11 @@ export function SquareImageCropper({
       const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, outputMimeType, 0.92));
       if (!blob) throw new Error("ساخت خروجی آیکون موفق نبود. دوباره تلاش کن.");
       confirmed.current = true;
+      setDidConfirm(true);
       onConfirm(blob);
     } catch (error) {
+      confirmed.current = false;
+      setDidConfirm(false);
       setExportError(error instanceof Error ? error.message : "برش آیکون ناموفق بود.");
       setExporting(false);
     }
@@ -190,7 +195,7 @@ export function SquareImageCropper({
         <div
           aria-label="قاب برش آیکون؛ تصویر را برای جابه‌جایی بکش"
           className="relative max-w-full overflow-hidden rounded-[26px] bg-slate-900 shadow-[0_15px_38px_rgba(15,23,42,0.20)] ring-4 ring-violet-100"
-          style={{ width: viewport, height: viewport, touchAction: "none", cursor: drag.current ? "grabbing" : "grab" }}
+          style={{ width: viewport, height: viewport, touchAction: "none", cursor: "grab" }}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerEnd}
@@ -239,7 +244,7 @@ export function SquareImageCropper({
       </div>
       {exportError ? <p role="alert" className="mt-2 text-xs font-bold text-rose-600">{exportError}</p> : null}
       <div className="mt-4 grid gap-2 sm:grid-cols-2">
-        <button type="button" disabled={disabled || confirmed.current} onClick={() => void confirm()} className="min-h-11 cursor-pointer rounded-2xl bg-violet-700 px-4 py-2.5 text-xs font-black text-white transition hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-60">{exporting || busy ? "در حال آماده‌سازی…" : confirmLabel}</button>
+        <button type="button" disabled={disabled || didConfirm} onClick={() => void confirm()} className="min-h-11 cursor-pointer rounded-2xl bg-violet-700 px-4 py-2.5 text-xs font-black text-white transition hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-60">{exporting || busy ? "در حال آماده‌سازی…" : confirmLabel}</button>
         <button type="button" disabled={busy || exporting} onClick={onCancel} className="min-h-11 cursor-pointer rounded-2xl border border-violet-100 bg-white px-4 py-2.5 text-xs font-black text-slate-600 transition hover:bg-violet-50 disabled:cursor-not-allowed disabled:opacity-60">{cancelLabel}</button>
       </div>
     </div>
