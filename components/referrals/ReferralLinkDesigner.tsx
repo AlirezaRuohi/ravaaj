@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Check, Copy, ExternalLink, LayoutTemplate, Link2, Loader2, Palette, Pencil, Plus, RefreshCw, Search, ShieldCheck, Users, X } from "lucide-react";
+import { Check, Copy, ExternalLink, LayoutTemplate, Link2, Loader2, Palette, Pencil, Plus, RefreshCw, Search, ShieldCheck, Trash2, Users, X } from "lucide-react";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 
 export type CustomReferralLink = {
@@ -51,6 +51,7 @@ export function ReferralLinkDesigner({ mode }: { mode: "admin" }) {
   const [standardResult, setStandardResult] = useState("");
   const [listQuery, setListQuery] = useState("");
   const [listKind, setListKind] = useState<"all" | "standard" | "custom">("all");
+  const [deleteTarget, setDeleteTarget] = useState<CustomReferralLink | null>(null);
 
   const reload = useCallback(async () => {
     try {
@@ -111,7 +112,7 @@ export function ReferralLinkDesigner({ mode }: { mode: "admin" }) {
     }
   }
 
-  async function send(method: "POST" | "PATCH", payload: Record<string, unknown>) {
+  async function send(method: "POST" | "PATCH" | "DELETE", payload: Record<string, unknown>) {
     const response = await fetch(ENDPOINT, {
       method,
       credentials: "include",
@@ -124,14 +125,14 @@ export function ReferralLinkDesigner({ mode }: { mode: "admin" }) {
   }
 
   async function createStandard() {
-    if (!ownerUserId || working) return;
+    if ((!ownerUserId && !code.trim()) || working) return;
     setWorking(true);
     setNotice(null);
     setStandardResult("");
     try {
       const data = await send("POST", { action: "standard", ownerUserId, code: code.trim() });
       setStandardResult(data.standardLink || "");
-      setNotice({ ok: true, text: code.trim() ? "کد استاندارد اختصاصی ثبت شد؛ لینک قبلی کاربر همچنان معتبر است." : "لینک اصلی کاربر آماده شد." });
+      setNotice({ ok: true, text: code.trim() ? (ownerUserId ? "کد استاندارد اختصاصی ثبت شد؛ لینک قبلی کاربر همچنان معتبر است." : "لینک عمومی رواج بدون وابستگی به حساب کاربری ساخته شد.") : "لینک اصلی کاربر آماده شد." });
       await reload();
     } catch (error) {
       setNotice({ ok: false, text: error instanceof Error ? error.message : "خطای ساخت لینک" });
@@ -195,6 +196,27 @@ export function ReferralLinkDesigner({ mode }: { mode: "admin" }) {
     }
   }
 
+  async function confirmDelete() {
+    if (!deleteTarget || working) return;
+    const target = deleteTarget;
+    setWorking(true);
+    setNotice(null);
+    try {
+      await send("DELETE", { code: target.code });
+      setDeleteTarget(null);
+      if (editing === target.code) {
+        setEditing(null);
+        setCode("");
+      }
+      setNotice({ ok: true, text: "لینک حذف شد و دیگر دعوت جدیدی با آن انجام نمی‌شود. سوابق قبلی محفوظ مانده‌اند." });
+      await reload();
+    } catch (error) {
+      setNotice({ ok: false, text: error instanceof Error ? error.message : "حذف لینک ناموفق بود." });
+    } finally {
+      setWorking(false);
+    }
+  }
+
   async function copy(text: string) {
     try {
       await navigator.clipboard.writeText(text);
@@ -237,7 +259,7 @@ export function ReferralLinkDesigner({ mode }: { mode: "admin" }) {
             <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-700"><Users className="h-5 w-5" /></span>
             <div>
               <h2 className="text-base font-black text-slate-900">انتخاب صاحب لینک</h2>
-              <p className="mt-1 text-xs leading-7 text-slate-500">{tab === "standard" ? "در حالت استاندارد انتخاب کاربر الزامی است و پاداش دعوت به همان حساب اختصاص می‌یابد." : "در دعوت‌نامه طراحی‌شده می‌توانی صاحب لینک را انتخاب کنی یا آن را به‌صورت عمومی، بدون پاداش معرفی، بسازی."}</p>
+              <p className="mt-1 text-xs leading-7 text-slate-500">{tab === "standard" ? "می‌توانی به کاربر مشخص لینک اختصاص بدهی یا بدون انتخاب کاربر، لینک عمومی رواج بسازی؛ دعوت عمومی پاداش کاربری ندارد." : "در دعوت‌نامه طراحی‌شده می‌توانی صاحب لینک را انتخاب کنی یا آن را به‌صورت عمومی، بدون پاداش معرفی، بسازی."}</p>
             </div>
           </div>
           <div className="mt-4 space-y-3">
@@ -262,7 +284,7 @@ export function ReferralLinkDesigner({ mode }: { mode: "admin" }) {
                 ))}
               </div>
             ) : null}
-            {!ownerUserId && tab === "custom" ? <span className="text-[11px] text-slate-500">بدون انتخاب کاربر، دعوت‌نامه عمومی است.</span> : null}
+            {!ownerUserId ? <span className="text-[11px] text-slate-500">لینک بدون صاحب، عمومی است و پاداش دعوت به هیچ حسابی تعلق نمی‌گیرد.</span> : null}
           </div>
         </div>
       ) : null}
@@ -271,19 +293,19 @@ export function ReferralLinkDesigner({ mode }: { mode: "admin" }) {
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(280px,.8fr)]">
           <div className="min-w-0 rounded-[1.6rem] border border-violet-100 bg-white p-4 shadow-sm sm:p-6">
             <h2 className="text-lg font-black text-slate-950">لینک دعوت استاندارد</h2>
-            <p className="mt-2 text-xs leading-7 text-slate-500">می‌توانی کد اصلی کاربر را دریافت کنی یا یک کد خوانا و دلخواه برای همان حساب بسازی. کد قبلی کاربر هرگز تغییر یا حذف نمی‌شود.</p>
+            <p className="mt-2 text-xs leading-7 text-slate-500">با انتخاب کاربر، کد اصلی او را دریافت یا کد دلخواهی برایش بساز. بدون انتخاب کاربر هم می‌توانی با کد دلخواه، لینک استاندارد عمومی رواج ایجاد کنی.</p>
             <label htmlFor="standard-code" className="mt-5 block text-xs font-black text-slate-700">کد دلخواه <span className="font-medium text-slate-400">(اختیاری)</span></label>
             <div className="mt-2 flex min-w-0 flex-col gap-2 rounded-2xl border border-violet-100 bg-slate-50 p-2 sm:flex-row sm:items-center">
               <span dir="ltr" className="shrink-0 px-2 text-left text-xs font-bold text-slate-500">rawag.ir/?ref=</span>
               <input id="standard-code" dir="ltr" value={code} maxLength={16} onChange={(event) => { setCode(event.target.value.replace(/[^A-Za-z0-9-]/g, "").slice(0, 16)); setStandardResult(""); }} placeholder="MYTEAM2026" className="min-h-10 min-w-0 flex-1 rounded-xl bg-white px-3 text-left text-sm font-black text-violet-700 outline-none ring-1 ring-violet-100 focus:ring-violet-400" />
             </div>
-            <p className="mt-2 text-[11px] leading-6 text-slate-400">۴ تا ۱۶ نویسه انگلیسی؛ با حرف شروع شود. فقط حروف، عدد و خط تیره. خالی بگذار تا لینک اصلی کاربر نمایش داده شود.</p>
-            <button type="button" disabled={working || !ownerUserId || (Boolean(code.trim()) && !isValidCode)} onClick={() => void createStandard()} className={`${actionClass} mt-5 w-full sm:w-auto`}>{working ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}{code.trim() ? "ساخت کد استاندارد دلخواه" : "دریافت لینک اصلی کاربر"}</button>
+            <p className="mt-2 text-[11px] leading-6 text-slate-400">۴ تا ۱۶ نویسه انگلیسی؛ با حرف شروع شود. خالی‌گذاشتن شناسه فقط هنگام انتخاب کاربر برای دریافت کد اصلی مجاز است.</p>
+            <button type="button" disabled={working || (!ownerUserId && !code.trim()) || (Boolean(code.trim()) && !isValidCode)} onClick={() => void createStandard()} className={`${actionClass} mt-5 w-full sm:w-auto`}>{working ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}{code.trim() ? ownerUserId ? "ساخت کد استاندارد کاربر" : "ساخت لینک عمومی استاندارد" : "دریافت لینک اصلی کاربر"}</button>
           </div>
           <div className="min-w-0 rounded-[1.6rem] border border-violet-100 bg-gradient-to-bl from-violet-50 via-white to-white p-4 sm:p-6">
             <div className="flex items-center gap-2 text-xs font-black text-violet-700"><Link2 className="h-4 w-4" /> پیش‌نمایش لینک</div>
             <div className="mt-6 rounded-2xl border border-violet-100 bg-white px-4 py-5 text-left" dir="ltr"><p className="break-all text-sm font-bold text-slate-800">{standardResult || (code.trim() && isValidCode ? classicUrl(code) : "https://rawag.ir/?ref=CODE")}</p></div>
-            <p className="mt-4 text-xs leading-7 text-slate-500">{standardResult ? "لینک آماده استفاده است و از همان سیستم ثبت معرف رواج استفاده می‌کند." : "برای فعال شدن کد دلخواه باید ابتدا کاربر را انتخاب و دکمه ساخت را بزنی."}</p>
+            <p className="mt-4 text-xs leading-7 text-slate-500">{standardResult ? "لینک آماده استفاده است و از همان سیستم ثبت معرف رواج استفاده می‌کند." : "کد دلخواه بدون کاربر هم قابل ساخت است؛ در این حالت صفحه رواج باز می‌شود اما پاداش معرفی به کاربری تعلق نمی‌گیرد."}</p>
             {standardResult ? <button type="button" onClick={() => void copy(standardResult)} className={`${actionClass} mt-5 w-full`}><Copy className="h-4 w-4" />کپی لینک فعال</button> : null}
           </div>
         </div>
@@ -317,15 +339,25 @@ export function ReferralLinkDesigner({ mode }: { mode: "admin" }) {
 
       {tab === "links" ? (
         <div className="min-w-0 rounded-[1.6rem] border border-violet-100 bg-white p-4 shadow-sm sm:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-black text-slate-950">لینک‌های ثبت‌شده</h2><p className="mt-1 text-xs leading-7 text-slate-500">جست‌وجو، مشاهده وضعیت، بازکردن، کپی و مدیریت دعوت‌نامه‌های قبلی.</p></div><button type="button" onClick={() => void reload()} className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-violet-50 px-3 py-2 text-xs font-black text-violet-700 hover:bg-violet-100"><RefreshCw className="h-4 w-4" />بازخوانی</button></div>
+          <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-black text-slate-950">لینک‌های ثبت‌شده</h2><p className="mt-1 text-xs leading-7 text-slate-500">جست‌وجو، مشاهده، ویرایش، فعال/غیرفعال‌کردن یا حذف لینک‌های اختصاصی. حذف کد اصلی کاربران مجاز نیست.</p></div><button type="button" onClick={() => void reload()} className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-violet-50 px-3 py-2 text-xs font-black text-violet-700 hover:bg-violet-100"><RefreshCw className="h-4 w-4" />بازخوانی</button></div>
           <div className="mt-5 flex flex-wrap gap-3"><input value={listQuery} onChange={(event) => setListQuery(event.target.value)} placeholder="جست‌وجوی لینک، کد یا صاحب لینک…" className={`${inputClass} flex-1 sm:w-[290px]`} /><div className="flex flex-wrap gap-1.5 rounded-2xl bg-violet-50 p-1.5">{([{id:"all",label:"همه"},{id:"standard",label:"استاندارد"},{id:"custom",label:"طراحی‌شده"}] as const).map((item) => <button type="button" key={item.id} aria-pressed={listKind===item.id} onClick={() => setListKind(item.id)} className={`min-h-9 cursor-pointer rounded-xl px-3 text-[11px] font-black transition-colors ${listKind===item.id ? "bg-white text-violet-800 shadow-sm" : "text-slate-600 hover:text-violet-700"}`}>{item.label}</button>)}</div></div>
           <div className="mt-4 space-y-2">{loading ? <p className="py-10 text-center text-xs text-slate-500">در حال دریافت لینک‌ها…</p> : filteredLinks.length ? filteredLinks.map((link) => <div key={link.code} className="flex min-w-0 flex-col gap-3 rounded-2xl border border-violet-100 bg-white px-4 py-4 transition-colors hover:bg-violet-50/30 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0 space-y-1"><div className="flex flex-wrap items-center gap-2"><h3 className="text-sm font-black text-slate-900">{link.kind==="standard" ? link.code : link.title}</h3><span className={`rounded-full px-2 py-1 text-[10px] font-bold ${link.kind==="standard" ? "bg-sky-50 text-sky-700" : "bg-violet-50 text-violet-700"}`}>{link.kind==="standard"?"استاندارد":"طراحی‌شده"}</span><span className={`rounded-full px-2 py-1 text-[10px] font-bold ${link.active?"bg-emerald-50 text-emerald-700":"bg-rose-50 text-rose-700"}`}>{link.active?"فعال":"غیرفعال"}</span></div><p dir="ltr" className="break-all text-left text-[11px] font-semibold text-slate-500">{linkUrl(link)}</p><p className="text-[11px] text-slate-400">{link.ownerUserId ? `صاحب لینک: ${link.ownerName || link.ownerUserId.slice(0,14)}` : "لینک عمومی رواج"}</p></div>
-            <div className="flex shrink-0 flex-wrap gap-1.5"><a href={linkUrl(link)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-xl bg-slate-50 px-3 text-[11px] font-black text-slate-700 transition-colors hover:bg-slate-100"><ExternalLink className="h-3.5 w-3.5" />بازکردن</a><button type="button" onClick={() => void copy(linkUrl(link))} className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-xl bg-violet-50 px-3 text-[11px] font-black text-violet-700 hover:bg-violet-100"><Copy className="h-3.5 w-3.5" />کپی</button>{link.kind==="custom" ? <button type="button" onClick={() => editBranded(link)} className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-xl bg-slate-50 px-3 text-[11px] font-black text-slate-700 hover:bg-slate-100"><Pencil className="h-3.5 w-3.5" />ویرایش</button> : null}<button type="button" disabled={working} onClick={() => void toggle(link)} className={`inline-flex min-h-9 cursor-pointer items-center rounded-xl px-3 text-[11px] font-black transition-colors disabled:opacity-50 ${link.active ? "bg-rose-50 text-rose-700 hover:bg-rose-100" : "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"}`}>{link.active?"غیرفعال‌کردن":"فعال‌کردن"}</button></div>
+            <div className="flex shrink-0 flex-wrap gap-1.5"><a href={linkUrl(link)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-xl bg-slate-50 px-3 text-[11px] font-black text-slate-700 transition-colors hover:bg-slate-100"><ExternalLink className="h-3.5 w-3.5" />بازکردن</a><button type="button" onClick={() => void copy(linkUrl(link))} className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-xl bg-violet-50 px-3 text-[11px] font-black text-violet-700 hover:bg-violet-100"><Copy className="h-3.5 w-3.5" />کپی</button>{link.kind==="custom" ? <button type="button" onClick={() => editBranded(link)} className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-xl bg-slate-50 px-3 text-[11px] font-black text-slate-700 hover:bg-slate-100"><Pencil className="h-3.5 w-3.5" />ویرایش</button> : null}<button type="button" disabled={working} onClick={() => void toggle(link)} className={`inline-flex min-h-9 cursor-pointer items-center rounded-xl px-3 text-[11px] font-black transition-colors disabled:opacity-50 ${link.active ? "bg-rose-50 text-rose-700 hover:bg-rose-100" : "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"}`}>{link.active?"غیرفعال‌کردن":"فعال‌کردن"}</button><button type="button" disabled={working} onClick={() => setDeleteTarget(link)} className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-rose-100 bg-white px-3 text-[11px] font-black text-rose-700 transition-colors hover:bg-rose-50 disabled:opacity-50"><Trash2 className="h-3.5 w-3.5" />حذف لینک</button></div>
           </div>) : <p className="rounded-2xl bg-slate-50 p-8 text-center text-xs leading-7 text-slate-500">لینکی با این فیلتر پیدا نشد.</p>}</div>
         </div>
       ) : null}
 
+      {deleteTarget ? (
+        <div role="alertdialog" aria-modal="true" aria-labelledby="referral-delete-heading" className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-[1.6rem] border border-rose-100 bg-white p-6 shadow-2xl">
+            <div className="flex items-center gap-2 text-rose-700"><Trash2 className="h-5 w-5" /><h3 id="referral-delete-heading" className="text-lg font-black">حذف لینک اختصاصی</h3></div>
+            <p className="mt-3 break-all text-left text-xs font-semibold text-slate-700" dir="ltr">{linkUrl(deleteTarget)}</p>
+            <p className="mt-3 text-xs font-medium leading-7 text-slate-600">این لینک دیگر قابل استفاده نخواهد بود و از فهرست حذف می‌شود. برای جلوگیری از تغییر آمار و نسبت‌دهی دعوت‌های قبلی، تاریخچه و شناسه لینک در سوابق سیستم محفوظ می‌ماند.</p>
+            <div className="mt-5 flex gap-2"><button type="button" disabled={working} onClick={() => setDeleteTarget(null)} className="min-h-11 flex-1 cursor-pointer rounded-xl bg-slate-100 px-3 text-xs font-black text-slate-700 hover:bg-slate-200">انصراف</button><button type="button" disabled={working} onClick={() => void confirmDelete()} className="inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl bg-rose-600 px-3 text-xs font-black text-white hover:bg-rose-700 disabled:opacity-50">{working ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}تأیید حذف</button></div>
+          </div>
+        </div>
+      ) : null}
       {notice ? <p role="status" className={`rounded-2xl px-4 py-3 text-xs font-black leading-7 ${notice.ok ? "bg-emerald-50 text-emerald-800" : "bg-rose-50 text-rose-700"}`}>{notice.text}</p> : null}
       <p className="flex gap-2 rounded-2xl bg-white px-4 py-3 text-[11px] leading-7 text-slate-500"><ShieldCheck className="mt-1 h-4 w-4 shrink-0 text-violet-600" />کد اصلی هر کاربر، لینک‌های قبلی و تاریخچه پاداش‌ها محفوظ می‌مانند. فقط مدیران دارای مجوز می‌توانند کد یا دعوت‌نامه اختصاصی ثبت کنند. پاداش تنها برای دعوت معتبر مطابق قوانین رواج محاسبه می‌شود.</p>
     </section>
