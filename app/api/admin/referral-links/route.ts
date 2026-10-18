@@ -30,7 +30,13 @@ export async function GET(request: Request) {
         select: { id: true, name: true, username: true },
       })
     : [];
-  return NextResponse.json({ links: await listAdminReferralLinks(), users });
+  const links = await listAdminReferralLinks();
+  const ownerIds = [...new Set(links.map((link) => link.ownerUserId).filter((id): id is string => Boolean(id)))];
+  const owners = ownerIds.length
+    ? await prisma.user.findMany({ where: { id: { in: ownerIds } }, select: { id: true, name: true, username: true } })
+    : [];
+  const names = new Map(owners.map((user) => [user.id, user.name || user.username || "کاربر بدون نام"]));
+  return NextResponse.json({ links: links.map((link) => ({ ...link, ownerName: link.ownerUserId ? names.get(link.ownerUserId) ?? null : null })), users });
 }
 
 export async function POST(request: Request) {
