@@ -143,7 +143,7 @@ export function SquareImageCropper({
     setOffset(clampOffset({
       x: drag.current.ox + event.clientX - drag.current.x,
       y: drag.current.oy + event.clientY - drag.current.y,
-    }, viewport, displayW, displayH));
+    }, viewport, viewportHeight, displayW, displayH));
   }
 
   function onPointerEnd(event: ReactPointerEvent<HTMLDivElement>) {
