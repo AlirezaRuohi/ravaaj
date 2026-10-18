@@ -8,6 +8,7 @@ export type ReferralTheme = "violet" | "blue" | "orange";
 export type ReferralLink = {
   code: string;
   ownerUserId: string | null;
+  kind: "standard" | "custom";
   title: string;
   description: string;
   theme: ReferralTheme;
@@ -45,6 +46,7 @@ function asLink(record: { recordId: string; data: Prisma.JsonValue; status: stri
   return {
     code: record.recordId,
     ownerUserId: typeof data.ownerUserId === "string" ? data.ownerUserId : null,
+    kind: data.kind === "standard" ? "standard" : "custom",
     title: String(data.title || "دعوت به رواج"),
     description: String(data.description || ""),
     theme: data.theme === "blue" || data.theme === "orange" ? data.theme : "violet",
@@ -96,6 +98,7 @@ export async function createReferralLink(input: {
   ownerUserId: string | null;
   createdBy: "admin";
   createdById: string;
+  kind?: "standard" | "custom";
   title?: unknown;
   description?: unknown;
   theme?: unknown;
@@ -103,6 +106,8 @@ export async function createReferralLink(input: {
   const error = validateInviteCode(input.code);
   if (error) return { ok: false as const, status: 400, message: error };
   const code = normalizeInviteCode(input.code);
+  const kind = input.kind === "standard" ? "standard" : "custom";
+  if (kind === "standard" && !input.ownerUserId) return { ok: false as const, status: 400, message: "برای لینک استاندارد باید یک کاربر انتخاب شود." };
   const presentation = validateInvitePresentation(input);
   if (!presentation.ok) return { ok: false as const, status: 400, message: presentation.message };
   if (input.ownerUserId) {
@@ -119,6 +124,7 @@ export async function createReferralLink(input: {
         status: "active",
         data: {
           ownerUserId: input.ownerUserId,
+          kind,
           title: presentation.title,
           description: presentation.description,
           theme: presentation.theme,
@@ -161,6 +167,7 @@ export async function updateReferralLink(input: {
       status: active ? "active" : "inactive",
       data: {
         ownerUserId: current.ownerUserId,
+        kind: current.kind,
         title: presentation.title,
         description: presentation.description,
         theme: presentation.theme,
