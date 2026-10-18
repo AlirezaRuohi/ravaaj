@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db/prisma";
 import { slugify as makeSlug, decodeSlug } from "@/lib/slugify";
 import { saveMediaUpload } from "@/lib/admin/media-management";
 import { writeAdminAudit } from "@/lib/admin/audit-service";
+import { markManagedMediaAttachedFromValue } from "@/lib/admin/media-management";
 import { ensurePersonalWorkspaceForUser } from "@/lib/workspaces/service";
 import { createProvisionalOwnerInTransaction, validateProvisionalOwner, type ProvisionalOwnerInput } from "@/lib/admin/provisional-owners";
 
@@ -869,6 +870,7 @@ export async function createAdminProduct(payload: ProductSavePayload, ctx: Produ
       });
       return { productId: product.id, creatorId, workspaceId, createdOwnerId: owner?.userId ?? null };
     });
+    if (newOwner) await markManagedMediaAttachedFromValue(newOwner.avatarUrl).catch((error) => console.error("[admin:avatar-attachment]", error));
     await writeProductAudit(ctx, {
       actionType: newOwner ? "product_create_with_provisional_owner" : "product_create_as_user",
       targetId: created.productId,
@@ -1003,6 +1005,7 @@ export async function updateAdminProduct(idOrSlug: string, payload: ProductSaveP
     });
     return { creatorId: resolvedCreatorId, ownerWorkspaceId, createdOwnerId: owner?.userId ?? null };
   });
+  if (newOwner) await markManagedMediaAttachedFromValue(newOwner.avatarUrl).catch((error) => console.error("[admin:avatar-attachment]", error));
   await kickNotificationDispatch();
 
   await writeProductAudit(ctx, {
