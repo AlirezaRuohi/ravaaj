@@ -55,7 +55,7 @@ export async function GET(request: Request) {
     selectedId
       ? prisma.user.findUnique({
           where: { id: selectedId },
-          select: { id: true, name: true, username: true, phone: true, email: true, city: true },
+          select: { id: true, name: true, username: true, phone: true, email: true, city: true, avatar: true },
         })
       : Promise.resolve(null),
   ]);
