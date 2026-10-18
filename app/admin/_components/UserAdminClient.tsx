@@ -34,6 +34,9 @@ type UserFormTab = "basic" | "access" | "finance" | "moderation";
 export type UserForm = {
   id: string;
   name: string;
+  provisionedByAdmin: boolean;
+  claimStatus: string;
+  requestKey: string;
   username: string;
   displayName: string;
   phone: string;
@@ -120,6 +123,9 @@ function emptyForm(): UserForm {
   return {
     id: "",
     name: "",
+    provisionedByAdmin: false,
+    claimStatus: "",
+    requestKey: crypto.randomUUID(),
     username: "",
     displayName: "",
     phone: "",
@@ -158,6 +164,9 @@ export function userToForm(record: AnyRecord): UserForm {
     ...emptyForm(),
     id: String(record.id ?? ""),
     name: String(record.name ?? record.title ?? ""),
+    provisionedByAdmin: record.provisionedByAdmin === true,
+    claimStatus: String(record.claimStatus ?? ""),
+    requestKey: "",
     username: String(record.username ?? ""),
     displayName: String(record.displayName ?? record.name ?? record.title ?? ""),
     phone: String(record.phone ?? ""),
@@ -239,6 +248,7 @@ export function UserAdminClient() {
   const [status, setStatus] = useState("all");
   const [verified, setVerified] = useState("all");
   const [risk, setRisk] = useState("all");
+  const [provisionedFilter, setProvisionedFilter] = useState("all");
   const [sort, setSort] = useState("newest");
   const [drawerMode, setDrawerMode] = useState<"create" | "edit" | null>(null);
   const [selectedUser, setSelectedUser] = useState<AnyRecord | null>(null);
@@ -272,7 +282,8 @@ export function UserAdminClient() {
       const okStatus = status === "all" || String(getStatus(row)) === status;
       const okVerified = matchesVerification(row, verified);
       const okRisk = risk === "all" || String(getRisk(row)) === risk;
-      return okQuery && okStatus && okVerified && okRisk;
+      const okProvisioned = provisionedFilter === "all" || (provisionedFilter === "admin" && row.provisionedByAdmin === true) || (provisionedFilter === "unclaimed" && row.provisionedByAdmin === true && row.claimStatus !== "handed_over");
+      return okQuery && okStatus && okVerified && okRisk && okProvisioned;
     });
 
     return [...result].sort((a, b) => {
@@ -282,7 +293,7 @@ export function UserAdminClient() {
       if (sort === "last_activity") return String(b.lastLoginAt ?? b.updatedAt ?? "").localeCompare(String(a.lastLoginAt ?? a.updatedAt ?? ""));
       return String(b.createdAt ?? b.joinedAt ?? "").localeCompare(String(a.createdAt ?? a.joinedAt ?? ""));
     });
-  }, [rows, query, status, verified, risk, sort]);
+  }, [rows, query, status, verified, risk, sort, provisionedFilter]);
 
   const activeCount = rows.filter((row) => getStatus(row) === "active").length;
   const lockedCount = rows.filter((row) => ["limited", "suspended", "banned", "removed"].includes(getStatus(row))).length;
@@ -311,11 +322,11 @@ export function UserAdminClient() {
   }
 
   async function saveUser() {
-    if (!form.name.trim()) {
+    if (!form.name.trim() && !form.displayName.trim()) {
       setMessage({ type: "warning", text: "نام کاربر الزامی است." });
       return;
     }
-    if (drawerMode === "create" && !form.phone.trim() && !form.email.trim()) {
+    if (drawerMode === "create" && !form.provisionedByAdmin && !form.phone.trim() && !form.email.trim()) {
       setMessage({ type: "warning", text: "برای ساخت کاربر، حداقل یک موبایل یا ایمیل معتبر وارد کنید." });
       return;
     }
@@ -399,8 +410,9 @@ export function UserAdminClient() {
             <FilterSelect label="وضعیت" value={status} onChange={setStatus} options={STATUS_OPTIONS} />
             <FilterSelect label="تأیید" value={verified} onChange={setVerified} options={VERIFICATION_OPTIONS} />
             <FilterSelect label="ریسک" value={risk} onChange={setRisk} options={RISK_OPTIONS} />
+            <FilterSelect label="منبع / تحویل پروفایل" value={provisionedFilter} onChange={setProvisionedFilter} options={[{value:"all",label:"همه کاربران"},{value:"admin",label:"ثبت‌شده توسط ادمین"},{value:"unclaimed",label:"تحویل‌داده‌نشده"}]} />
             <FilterSelect label="مرتب‌سازی" value={sort} onChange={setSort} options={SORT_OPTIONS} />
-            <Button variant="secondary" className="self-end" onClick={() => { setQuery(""); setStatus("all"); setVerified("all"); setRisk("all"); setSort("newest"); }}>پاک‌کردن</Button>
+            <Button variant="secondary" className="self-end" onClick={() => { setQuery(""); setStatus("all"); setVerified("all"); setRisk("all"); setProvisionedFilter("all"); setSort("newest"); }}>پاک‌کردن</Button>
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-2 text-xs font-black text-slate-500">
             <Badge tone="violet">{filtered.length} نتیجه</Badge>
@@ -478,7 +490,7 @@ function UserTableRow({ user, onEdit, onDelete }: { user: AnyRecord; onEdit: (ro
           </div>
         </div>
       </div>
-      <div className="flex flex-wrap gap-1.5"><StatusBadge status={status} />{Boolean(user.verified ?? user.profileCompleted) ? <Badge tone="emerald">تأییدشده</Badge> : <Badge tone="slate">تأییدنشده</Badge>}</div>
+      <div className="flex flex-wrap gap-1.5"><StatusBadge status={status} />{Boolean(user.verified ?? user.profileCompleted) ? <Badge tone="emerald">تأییدشده</Badge> : <Badge tone="slate">تأییدنشده</Badge>}{user.provisionedByAdmin === true ? <Badge tone="violet">ثبت‌شده توسط ادمین</Badge> : null}{user.provisionedByAdmin === true && user.claimStatus !== "handed_over" ? <Badge tone="amber">تحویل‌داده‌نشده</Badge> : null}</div>
       <div className="flex flex-wrap gap-1.5"><RiskBadge risk={getRisk(user)} />{restrictions.length ? <Badge tone="amber">{restrictions.length} محدودیت</Badge> : <Badge tone="emerald">بدون محدودیت</Badge>}<Badge tone="slate">اعتبار هدیه {formatMoney(asNumber(user.credit))}</Badge></div>
       <div className="flex flex-wrap justify-end gap-2">
         <Link href={`/admin/users/${encodeURIComponent(String(user.id))}`} className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-700 transition hover:bg-slate-200" aria-label="جزئیات کاربر"><Eye className="h-4 w-4" /></Link>
@@ -559,7 +571,11 @@ export function UserFormFields({ form, onChange, onToggleRestriction, mode = "ed
       </div>
 
       {activeTab === "basic" ? (
-        <FormSection title="اطلاعات اصلی کاربر" description={mode === "create" ? "برای ساخت کاربر جدید حداقل یکی از موبایل یا ایمیل را وارد کنید؛ وجود هر دو لازم نیست." : "برای ویرایش کاربر موجود، موبایل و ایمیل اختیاری‌اند و فقط فیلدهای واردشده اعتبارسنجی می‌شوند."} icon={<UserCheck className="h-5 w-5" />}>
+        <FormSection title="اطلاعات اصلی کاربر" description={mode === "create" ? "می‌توان پروفایل فاقد اطلاعات تماس را بدون ایجاد امکان ورود ثبت کرد." : "اطلاعات تماس اختیاری‌اند و تغییر آن‌ها به معنی تحویل پروفایل یا تأیید هویت نیست."} icon={<UserCheck className="h-5 w-5" />}>
+          {mode === "create" ? <label className="mb-4 flex cursor-pointer items-center gap-3 rounded-2xl border border-violet-100 bg-violet-50/60 p-4 text-sm font-black text-violet-900">
+            <input type="checkbox" checked={form.provisionedByAdmin} onChange={(e) => onChange({ ...form, provisionedByAdmin: e.target.checked })} className="h-4 w-4 accent-violet-700" />
+            ثبت پروفایل بدون اطلاعات تماس
+          </label> : form.provisionedByAdmin ? <div className="mb-4 flex flex-wrap gap-2"><Badge tone="violet">ثبت‌شده توسط ادمین</Badge><Badge tone={form.claimStatus === "handed_over" ? "emerald" : "amber"}>{form.claimStatus === "handed_over" ? "تحویل‌داده‌شده" : "تحویل‌داده‌نشده"}</Badge></div> : null}
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {mode === "create" ? <Field label="شناسه سفارشی / اختیاری"><input className="admin-input" value={form.id} onChange={(e) => onChange({ ...form, id: e.target.value })} placeholder="خالی بماند خودکار ساخته می‌شود" dir="ltr" /></Field> : <Field label="شناسه کاربر"><input className="admin-input bg-slate-50" value={form.id} readOnly dir="ltr" /></Field>}
             <Field label="نام و نام خانوادگی"><input className="admin-input" value={form.name} onChange={(e) => onChange({ ...form, name: e.target.value })} placeholder="مثلاً علی رضایی" /></Field>
