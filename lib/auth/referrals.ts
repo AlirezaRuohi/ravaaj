@@ -2,6 +2,7 @@ import { prisma } from "@/lib/db/prisma";
 import { dbCreateNotification } from "@/lib/data/notifications";
 import { creditWallet } from "@/lib/wallet/service";
 import { WalletBucket } from "@prisma/client";
+import { listReferralLinks, referralAliasExists, resolveReferralOwner, type ReferralLink } from "@/lib/auth/referral-links";
 
 // اعتبار هدیه به ازای هر دعوتِ موفق (وقتی دعوت‌شده پروفایلش را کامل کند)
 export const REFERRAL_REWARD = 5000;
@@ -21,6 +22,7 @@ export async function ensureReferralCode(userId: string): Promise<string> {
   if (user?.referralCode) return user.referralCode;
   for (let attempt = 0; attempt < 6; attempt++) {
     const code = randomCode(6);
+    if (await referralAliasExists(code)) continue;
     try {
       await prisma.user.update({ where: { id: userId }, data: { referralCode: code } });
       return code;
@@ -28,18 +30,27 @@ export async function ensureReferralCode(userId: string): Promise<string> {
       // برخوردِ یکتایی → دوباره تلاش با کد جدید
     }
   }
-  const fallback = randomCode(9);
-  await prisma.user.update({ where: { id: userId }, data: { referralCode: fallback } });
-  return fallback;
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const fallback = randomCode(9);
+    if (await referralAliasExists(fallback)) continue;
+    try {
+      await prisma.user.update({ where: { id: userId }, data: { referralCode: fallback } });
+      return fallback;
+    } catch {
+      const existing = await prisma.user.findUnique({ where: { id: userId }, select: { referralCode: true } });
+      if (existing?.referralCode) return existing.referralCode;
+    }
+  }
+  throw new Error("امکان ساخت کد دعوت یکتا وجود ندارد.");
 }
 
 // هنگام ساخت کاربرِ جدید: اگر با کد دعوتِ معتبری آمده، او را به دعوت‌کننده وصل کن.
 export async function applyReferralOnSignup(newUserId: string, code: string | null | undefined) {
   const clean = code?.trim().toUpperCase();
   if (!clean) return;
-  const inviter = await prisma.user.findUnique({ where: { referralCode: clean }, select: { id: true } });
-  if (!inviter || inviter.id === newUserId) return;
-  await prisma.user.update({ where: { id: newUserId }, data: { referredById: inviter.id } });
+  const inviterId = await resolveReferralOwner(clean);
+  if (!inviterId || inviterId === newUserId) return;
+  await prisma.user.update({ where: { id: newUserId, referredById: null }, data: { referredById: inviterId } });
 }
 
 // وقتی دعوت‌شده برای اولین بار پروفایلش را کامل کرد: به دعوت‌کننده اعتبار + اعلان بده.
@@ -65,6 +76,8 @@ export async function rewardReferrer(inviterId: string, newUserId: string, newUs
 
 export type ReferralOverview = {
   code: string;
+  links: ReferralLink[];
+  primaryCode: string;
   successful: number;
   pending: number;
   creditEarned: number;
@@ -75,15 +88,17 @@ export type ReferralOverview = {
 // خلاصهٔ واقعیِ دعوت‌های کاربر برای پنل «دعوت دوستان».
 export async function getReferralOverview(userId: string): Promise<ReferralOverview> {
   const code = await ensureReferralCode(userId);
-  const referred = await prisma.user.findMany({
+  const [links, referred] = await Promise.all([listReferralLinks(userId), prisma.user.findMany({
     where: { referredById: userId },
     select: { name: true, profileCompleted: true, createdAt: true },
     orderBy: { createdAt: "desc" },
-  });
+  })]);
   const successful = referred.filter((u) => u.profileCompleted).length;
   const pending = referred.length - successful;
   return {
     code,
+    links,
+    primaryCode: links.find((link) => link.active)?.code ?? code,
     successful,
     pending,
     creditEarned: successful * REFERRAL_REWARD,
