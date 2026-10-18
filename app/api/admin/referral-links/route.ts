@@ -3,7 +3,7 @@ import { getAdminSession } from "@/lib/auth/admin-auth";
 import { hasPermission } from "@/lib/auth/admin-rbac";
 import { prisma } from "@/lib/db/prisma";
 import { ensureReferralCode } from "@/lib/auth/referrals";
-import { createReferralLink, listAdminReferralLinks, updateReferralLink } from "@/lib/auth/referral-links";
+import { createReferralLink, deleteReferralLink, listAdminReferralLinks, updateReferralLink } from "@/lib/auth/referral-links";
 import { writeAdminAudit } from "@/lib/admin/audit-service";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
 
@@ -50,19 +50,25 @@ export async function POST(request: Request) {
   const input = body as Record<string, unknown>;
   if (input.action === "standard") {
     const ownerUserId = typeof input.ownerUserId === "string" ? input.ownerUserId.trim() : "";
-    if (!ownerUserId || ownerUserId.length > 128) {
-      return NextResponse.json({ ok: false, message: "برای ساخت لینک دعوت استاندارد، ابتدا کاربر را انتخاب کن." }, { status: 400 });
+    if (ownerUserId.length > 128) {
+      return NextResponse.json({ ok: false, message: "شناسه کاربر معتبر نیست." }, { status: 400 });
     }
-    const owner = await prisma.user.findUnique({ where: { id: ownerUserId }, select: { id: true } });
-    if (!owner) return NextResponse.json({ ok: false, message: "کاربر انتخاب‌شده پیدا نشد." }, { status: 404 });
-    const nativeCode = await ensureReferralCode(owner.id);
     const manualCode = typeof input.code === "string" ? input.code.trim() : "";
-    if (!manualCode || manualCode.toUpperCase() === nativeCode.toUpperCase()) {
-      return NextResponse.json({ ok: true, code: nativeCode, standardLink: `https://rawag.ir/?ref=${encodeURIComponent(nativeCode)}`, ownerUserId: owner.id, original: true });
+    let owner: { id: string } | null = null;
+    if (ownerUserId) {
+      owner = await prisma.user.findUnique({ where: { id: ownerUserId }, select: { id: true } });
+      if (!owner) return NextResponse.json({ ok: false, message: "کاربر انتخاب‌شده پیدا نشد." }, { status: 404 });
+    }
+    if (!manualCode && !owner) {
+      return NextResponse.json({ ok: false, message: "برای دعوت عمومی یک کد دلخواه وارد کن. کد خودکار فقط برای کاربران ساخته می‌شود." }, { status: 400 });
+    }
+    const nativeCode = owner ? await ensureReferralCode(owner.id) : null;
+    if (nativeCode && (!manualCode || manualCode.toUpperCase() === nativeCode.toUpperCase())) {
+      return NextResponse.json({ ok: true, code: nativeCode, standardLink: `https://rawag.ir/?ref=${encodeURIComponent(nativeCode)}`, ownerUserId: owner?.id, original: true });
     }
     const result = await createReferralLink({
       code: manualCode,
-      ownerUserId: owner.id,
+      ownerUserId: owner?.id ?? null,
       createdBy: "admin",
       createdById: session.adminId,
       kind: "standard",
@@ -70,9 +76,9 @@ export async function POST(request: Request) {
     if (!result.ok) return NextResponse.json({ ok: false, message: result.message }, { status: result.status });
     await writeAdminAudit(
       { actorAdminId: session.adminId, actorEmail: session.email, ipAddress: getClientIp(request), userAgent: request.headers.get("user-agent") ?? undefined },
-      { actionType: "referral_link_create", targetEntity: "referralAliases", targetId: result.link.code, after: { code: result.link.code, ownerUserId: owner.id, kind: "standard" } },
+      { actionType: "referral_link_create", targetEntity: "referralAliases", targetId: result.link.code, after: { code: result.link.code, ownerUserId: owner?.id ?? null, kind: "standard" } },
     );
-    return NextResponse.json({ ok: true, code: result.link.code, standardLink: `https://rawag.ir/?ref=${encodeURIComponent(result.link.code)}`, ownerUserId: owner.id, original: false }, { status: 201 });
+    return NextResponse.json({ ok: true, code: result.link.code, standardLink: `https://rawag.ir/?ref=${encodeURIComponent(result.link.code)}`, ownerUserId: owner?.id ?? null, original: false }, { status: 201 });
   }
   if (input.action !== undefined && input.action !== "custom") {
     return NextResponse.json({ ok: false, message: "روش ساخت لینک معتبر نیست." }, { status: 400 });
@@ -96,4 +102,23 @@ export async function PATCH(request: Request) {
   if (!result.ok) return NextResponse.json({ ok: false, message: result.message }, { status: result.status });
   await writeAdminAudit({ actorAdminId: session.adminId, actorEmail: session.email, ipAddress: getClientIp(request), userAgent: request.headers.get("user-agent") ?? undefined }, { actionType: "referral_link_update", targetEntity: "referralAliases", targetId: result.link.code, after: { active: result.link.active, ownerUserId: result.link.ownerUserId, title: result.link.title, theme: result.link.theme } });
   return NextResponse.json({ ok: true, link: result.link });
+}
+
+export async function DELETE(request: Request) {
+  const session = await getAdminSession();
+  if (!session) return NextResponse.json({ message: "ورود به پنل مدیریت لازم است." }, { status: 401 });
+  if (!canWrite(session)) return NextResponse.json({ message: "دسترسی حذف لینک دعوت را نداری." }, { status: 403 });
+  const limit = await consumeRateLimit({ namespace: "admin-referral-link-delete", identifier: session.adminId, limit: 15, windowSeconds: 60 * 60 });
+  if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
+  const body = await request.json().catch(() => null);
+  if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ message: "درخواست معتبر نیست." }, { status: 400 });
+  const code = (body as Record<string, unknown>).code;
+  if (typeof code !== "string" || !code.trim() || code.length > 32) return NextResponse.json({ message: "شناسه لینک معتبر نیست." }, { status: 400 });
+  const result = await deleteReferralLink(code);
+  if (!result.ok) return NextResponse.json({ ok: false, message: result.message }, { status: result.status });
+  await writeAdminAudit(
+    { actorAdminId: session.adminId, actorEmail: session.email, ipAddress: getClientIp(request), userAgent: request.headers.get("user-agent") ?? undefined },
+    { actionType: "referral_link_delete", targetEntity: "referralAliases", targetId: result.link.code, before: { code: result.link.code, kind: result.link.kind, ownerUserId: result.link.ownerUserId, active: result.link.active }, after: { status: "deleted" }, reason: "حذف لینک اختصاصی از فهرست فعال توسط ادمین" },
+  );
+  return NextResponse.json({ ok: true, message: "لینک از فهرست حذف شد و دیگر معتبر نیست. سابقه حسابرسی و دعوت‌های قبلی محفوظ ماند." });
 }
