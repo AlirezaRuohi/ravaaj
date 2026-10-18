@@ -160,7 +160,7 @@ export function RawagSelect({
           id={id + "-list"}
           role="listbox"
           aria-labelledby={id + "-label"}
-          className="ravaj-connection-scroll fixed z-[150] overflow-y-auto overscroll-contain rounded-[20px] border border-violet-100 bg-white p-2 shadow-[0_22px_60px_rgba(76,29,149,0.18)]"
+          className="ravaj-connection-scroll fixed z-[150] flex flex-col gap-2 overflow-y-auto overscroll-contain rounded-[20px] border border-violet-100 bg-white p-2.5 shadow-[0_22px_60px_rgba(76,29,149,0.18)]"
           style={position}
           dir="rtl"
         >
@@ -177,7 +177,7 @@ export function RawagSelect({
                 tabIndex={focused === index ? 0 : -1}
                 onKeyDown={(event) => optionKey(event, index)}
                 onClick={() => choose(index)}
-                className={`flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-[13px] px-3 py-2 text-right text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-violet-500 disabled:cursor-not-allowed disabled:opacity-45 motion-reduce:transition-none ${active ? "bg-violet-50 text-violet-800" : "text-slate-700 hover:bg-violet-50"}`}
+                className={`flex min-h-11 w-full shrink-0 cursor-pointer items-center justify-between gap-2 rounded-[13px] border px-3 py-2 text-right text-sm font-bold transition-[background-color,border-color,color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-violet-500 disabled:cursor-not-allowed disabled:opacity-45 motion-reduce:transition-none ${active ? "border-violet-200 bg-violet-100 text-violet-800" : "border-transparent text-slate-700 hover:border-violet-100 hover:bg-violet-50 hover:text-violet-800"}`}
               >
                 <span className="min-w-0 truncate">{option.label}</span>
                 {active ? <CheckCircle2 aria-hidden="true" className="size-4 shrink-0" /> : null}
