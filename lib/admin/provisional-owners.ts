@@ -71,6 +71,16 @@ export async function createProvisionalOwnerInTransaction(
     select: { id: true, createdAt: true },
   });
   const workspace = await ensurePersonalWorkspaceForUser(user.id, tx);
+  await tx.userPublicProfile.create({
+    data: {
+      userId: user.id,
+      displayName: data.displayName,
+      avatarRef: data.avatar,
+      bio: data.bio,
+      followAccountIdentity: false,
+      visibility: "private",
+    },
+  });
   const profile = {
     id: user.id,
     name: data.name,
