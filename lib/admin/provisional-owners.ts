@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db/prisma";
 import { validatePhone } from "@/lib/auth/phone";
 import { ensurePersonalWorkspaceForUser } from "@/lib/workspaces/service";
 import { writeAdminAudit } from "@/lib/admin/audit-service";
+import { markManagedMediaAttachedFromValue } from "@/lib/admin/media-management";
 
 type AdminActor = { actorAdminId?: string; actorEmail?: string; ipAddress?: string; userAgent?: string };
 export type ProvisionalOwnerInput = {
@@ -147,6 +148,7 @@ export async function createAdminProvisionalUser(
       }
       return created;
     });
+    await markManagedMediaAttachedFromValue(result.profile.avatarUrl).catch((error) => console.error("[admin:avatar-attachment]", error));
     await writeAdminAudit(actor, {
       actionType: "user_provisional_create",
       targetEntity: "users",
