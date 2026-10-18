@@ -26,6 +26,7 @@ import {
 import { AdminToast, Badge, Button, Card, FilterSelect, PageHeader, PermissionNotice, RiskBadge, StatusBadge, cn } from "./AdminPrimitives";
 import { formatMoney, getRisk, getStatus, type AnyRecord } from "../_lib/admin-config";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
+import { useDebouncedValue } from "../_hooks/useDebouncedValue";
 import { normalizeNationalCode } from "@/lib/auth/national-code";
 
 type ToastMessage = { type: "ok" | "error" | "warning"; text: string } | null;
@@ -242,6 +243,8 @@ function formPayload(form: UserForm) {
 
 export function UserAdminClient() {
   const [rows, setRows] = useState<AnyRecord[]>([]);
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
@@ -249,6 +252,7 @@ export function UserAdminClient() {
   const [verified, setVerified] = useState("all");
   const [risk, setRisk] = useState("all");
   const [provisionedFilter, setProvisionedFilter] = useState("all");
+  const debouncedQuery = useDebouncedValue(query.trim(), 300);
   const [sort, setSort] = useState("newest");
   const [drawerMode, setDrawerMode] = useState<"create" | "edit" | null>(null);
   const [selectedUser, setSelectedUser] = useState<AnyRecord | null>(null);
@@ -261,28 +265,30 @@ export function UserAdminClient() {
     setLoading(true);
     setError("");
     try {
-      const res = await fetch("/api/admin/users?pageSize=250", { cache: "no-store" });
+      const params = new URLSearchParams({ page: String(page), pageSize: "50", q: debouncedQuery, provisionalFilter: provisionedFilter });
+      const res = await fetch(`/api/admin/users?${params.toString()}`, { cache: "no-store" });
       const json = await res.json();
       if (!res.ok) throw new Error(json?.error ?? "خطا در دریافت کاربران");
       setRows(json.data ?? []);
+      setTotal(Number(json.total ?? 0));
     } catch (err) {
       setError(err instanceof Error ? err.message : "خطای نامشخص");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [page, debouncedQuery, provisionedFilter]);
 
   useEffect(() => scheduleEffectTask(load), [load]);
 
   const filtered = useMemo(() => {
-    const term = normalizeText(query);
+    const term = normalizeText(debouncedQuery);
     const result = rows.filter((row) => {
       const haystack = [row.id, row.name, row.displayName, row.username, row.title, row.phone, row.maskedPhone, row.email, row.city, row.province, row.nationalCode, row.status, row.internalNote, row.tags, row.badges].filter(Boolean).join(" ").toLowerCase();
       const okQuery = !term || haystack.includes(term);
       const okStatus = status === "all" || String(getStatus(row)) === status;
       const okVerified = matchesVerification(row, verified);
       const okRisk = risk === "all" || String(getRisk(row)) === risk;
-      const okProvisioned = provisionedFilter === "all" || (provisionedFilter === "admin" && row.provisionedByAdmin === true) || (provisionedFilter === "unclaimed" && row.provisionedByAdmin === true && row.claimStatus !== "handed_over");
+      const okProvisioned = true;
       return okQuery && okStatus && okVerified && okRisk && okProvisioned;
     });
 
@@ -293,7 +299,7 @@ export function UserAdminClient() {
       if (sort === "last_activity") return String(b.lastLoginAt ?? b.updatedAt ?? "").localeCompare(String(a.lastLoginAt ?? a.updatedAt ?? ""));
       return String(b.createdAt ?? b.joinedAt ?? "").localeCompare(String(a.createdAt ?? a.joinedAt ?? ""));
     });
-  }, [rows, query, status, verified, risk, sort, provisionedFilter]);
+  }, [rows, debouncedQuery, status, verified, risk, sort, provisionedFilter]);
 
   const activeCount = rows.filter((row) => getStatus(row) === "active").length;
   const lockedCount = rows.filter((row) => ["limited", "suspended", "banned", "removed"].includes(getStatus(row))).length;
@@ -396,13 +402,13 @@ export function UserAdminClient() {
       <PermissionNotice />
       <AdminToast message={message} onClose={() => setMessage(null)} />
 
-      <CompactUserStats total={rows.length} active={activeCount} review={reviewCount} locked={lockedCount + highRiskCount} />
+      <CompactUserStats total={total} active={activeCount} review={reviewCount} locked={lockedCount + highRiskCount} />
 
       <Card className="overflow-visible">
         <div className="border-b border-slate-100 bg-white p-4">
           <label className="relative block min-w-0">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="جست‌وجو بر اساس نام، موبایل، ایمیل، شهر یا شناسه…" className="admin-search-input" />
+            <input value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); }} placeholder="جست‌وجو بر اساس نام، موبایل، ایمیل، شهر یا شناسه…" className="admin-search-input" />
           </label>
         </div>
         <div className="bg-slate-50/70 p-4">
@@ -410,9 +416,9 @@ export function UserAdminClient() {
             <FilterSelect label="وضعیت" value={status} onChange={setStatus} options={STATUS_OPTIONS} />
             <FilterSelect label="تأیید" value={verified} onChange={setVerified} options={VERIFICATION_OPTIONS} />
             <FilterSelect label="ریسک" value={risk} onChange={setRisk} options={RISK_OPTIONS} />
-            <FilterSelect label="منبع / تحویل پروفایل" value={provisionedFilter} onChange={setProvisionedFilter} options={[{value:"all",label:"همه کاربران"},{value:"admin",label:"ثبت‌شده توسط ادمین"},{value:"unclaimed",label:"تحویل‌داده‌نشده"}]} />
+            <FilterSelect label="منبع / تحویل پروفایل" value={provisionedFilter} onChange={(value) => { setProvisionedFilter(value); setPage(1); }} options={[{value:"all",label:"همه کاربران"},{value:"admin",label:"ثبت‌شده توسط ادمین"},{value:"unclaimed",label:"تحویل‌داده‌نشده"}]} />
             <FilterSelect label="مرتب‌سازی" value={sort} onChange={setSort} options={SORT_OPTIONS} />
-            <Button variant="secondary" className="self-end" onClick={() => { setQuery(""); setStatus("all"); setVerified("all"); setRisk("all"); setProvisionedFilter("all"); setSort("newest"); }}>پاک‌کردن</Button>
+            <Button variant="secondary" className="self-end" onClick={() => { setQuery(""); setStatus("all"); setVerified("all"); setRisk("all"); setProvisionedFilter("all"); setPage(1); setSort("newest"); }}>پاک‌کردن</Button>
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-2 text-xs font-black text-slate-500">
             <Badge tone="violet">{filtered.length} نتیجه</Badge>
@@ -424,6 +430,7 @@ export function UserAdminClient() {
       {loading ? <Card className="p-10 text-center text-sm font-black text-slate-400">در حال دریافت کاربران…</Card> : null}
       {error ? <Card className="border-rose-100 bg-rose-50 p-4 text-sm font-black text-rose-700">{error}</Card> : null}
       {!loading && !error ? <UsersTable rows={filtered} onEdit={openEdit} onDelete={setDeleteTarget} /> : null}
+      {total > 50 ? <div className="flex flex-wrap items-center justify-center gap-3 rounded-2xl bg-white p-3 text-xs font-black text-slate-700"><Button variant="secondary" disabled={page <= 1 || loading} onClick={() => setPage((v) => Math.max(1, v - 1))}>صفحه قبل</Button><span>صفحه {page} از {Math.ceil(total / 50)}</span><Button variant="secondary" disabled={page * 50 >= total || loading} onClick={() => setPage((v) => v + 1)}>صفحه بعد</Button></div> : null}
 
       {drawerMode ? <UserDrawer mode={drawerMode} form={form} saving={saving} onChange={setForm} onToggleRestriction={updateRestriction} onClose={() => setDrawerMode(null)} onSave={saveUser} /> : null}
       {deleteTarget ? <DeleteUserDialog user={deleteTarget} saving={saving} onClose={() => setDeleteTarget(null)} onDelete={deleteUser} /> : null}
