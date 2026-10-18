@@ -1118,11 +1118,12 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
     }
   }
 
-  async function uploadCover(file?: File) {
-    if (!file) return;
+  async function uploadCover(file?: File): Promise<boolean> {
+    if (!file) return false;
     const data = await upload(file, "image", "cover", "cover");
-    if (!data) return;
+    if (!data) return false;
     set("coverImage", data.url);
+    return true;
   }
 
   async function uploadIcon(file?: File) {
@@ -2132,7 +2133,7 @@ function ProductEditor({
   uploading: UploadSlot | null;
   onSave: () => void;
   onCancel: () => void;
-  onUploadCover: (file?: File) => void;
+  onUploadCover: (file?: File) => Promise<boolean>;
   onUploadIcon: (file?: File) => void;
   onUploadGallery: (files?: FileList | null) => void;
   onUploadVideo: (file?: File) => void;
@@ -2144,6 +2145,8 @@ function ProductEditor({
 }) {
   const [manualIconOpen, setManualIconOpen] = useState(false);
   const [iconCropFile, setIconCropFile] = useState<File | null>(null);
+  const [coverCropFile, setCoverCropFile] = useState<File | null>(null);
+  const [coverCropError, setCoverCropError] = useState("");
   const iconUploadInputRef = useRef<HTMLInputElement>(null);
   const coverUploadInputRef = useRef<HTMLInputElement>(null);
   const galleryUploadInputRef = useRef<HTMLInputElement>(null);
@@ -2234,6 +2237,7 @@ function ProductEditor({
   }, [hasChanges]);
 
   function handleEditorSave() {
+    if (coverCropFile || iconCropFile || uploading !== null) return;
     if (validationErrorCount) {
       setShowValidation(true);
       setActiveWorkspace(workspaceErrorCounts.content ? "content" : "governance");
@@ -2529,6 +2533,32 @@ function ProductEditor({
     if (validateUploadFile(file, MEDIA_UPLOAD_RULES.icon)) return;
     await onUploadIcon(file);
     setIconCropFile(null);
+  }
+
+  function selectCoverForCrop(file?: File) {
+    if (!file || uploading !== null || saving) return;
+    const error = validateUploadFile(file, MEDIA_UPLOAD_RULES.cover);
+    if (error) {
+      setCoverCropError(error);
+      return;
+    }
+    setCoverCropError("");
+    setCoverCropFile(file);
+  }
+
+  async function saveCroppedCover(blob: Blob): Promise<boolean> {
+    const file = new File([blob], "product-cover.jpg", { type: "image/jpeg" });
+    const error = validateUploadFile(file, MEDIA_UPLOAD_RULES.cover);
+    if (error) {
+      setCoverCropError(error);
+      return false;
+    }
+    const completed = await onUploadCover(file);
+    if (completed) {
+      setCoverCropFile(null);
+      setCoverCropError("");
+    }
+    return completed;
   }
 
   function removeIcon() {
@@ -2863,22 +2893,44 @@ function ProductEditor({
                 {draft.coverImage ? <ResilientImage src={draft.coverImage} alt="cover" className="h-36 w-full object-cover" fallback={<div className="grid h-36 place-items-center text-xs font-black text-rose-500">کاور قابل دریافت نیست</div>} /> : <div className="grid h-36 place-items-center text-xs font-black text-slate-400">کاور</div>}
                 {draft.coverImage ? <span className="absolute bottom-2 right-2 rounded-full bg-white/90 px-2 py-1 text-[10px] font-black text-violet-700 shadow">کاور فعلی</span> : null}
               </div>
-              <div className="space-y-3">
-                <div className="flex flex-wrap gap-2">
-                  <button type="button" disabled={uploading === "cover"} onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.cover, () => coverUploadInputRef.current?.click())} className={cn("inline-flex h-10 cursor-pointer items-center gap-2 rounded-2xl bg-violet-700 px-4 text-xs font-black text-white transition-colors duration-150 hover:bg-violet-800 hover:shadow-lg hover:shadow-violet-100", uploading === "cover" && "opacity-75")}>
-                    {uploading === "cover" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-                    آپلود کاور
-                  </button>
-                  <input ref={coverUploadInputRef} type="file" accept="image/png,image/jpeg,image/webp" disabled={uploading === "cover"} className="hidden" onChange={(e) => { void onUploadCover(e.target.files?.[0]); e.currentTarget.value = ""; }} />
-                  <button type="button" onClick={() => setManualCoverOpen((prev) => !prev)} className="admin-soft-link bg-white text-slate-700 ring-slate-100 hover:bg-slate-100">
-                    <Link2 className="h-3.5 w-3.5" /> {manualCoverOpen ? "بستن URL کاور" : "تنظیم URL کاور"}
-                  </button>
-                  {draft.coverImage ? (
-                    <button type="button" onClick={() => { void removeCover(); }} className="group admin-soft-link bg-rose-50 text-rose-700 ring-rose-100 hover:bg-rose-100">
-                      <X className="h-3.5 w-3.5 transition-transform duration-300 group-hover:rotate-90" /> حذف کاور
-                    </button>
-                  ) : null}
+              <div className="min-w-0 space-y-3">
+                <div>
+                  <p className="text-xs font-black text-slate-700">کاور محصول</p>
+                  <p className="mt-1 text-[11px] font-bold leading-6 text-slate-500">کاور در قالب افقی ۱۶:۹ برش می‌خورد. می‌توانی قبل از آپلود تصویر را زوم و جابه‌جا کنی.</p>
                 </div>
+                {coverCropFile ? (
+                  <SquareImageCropper
+                    file={coverCropFile}
+                    busy={uploading === "cover"}
+                    viewport={272}
+                    viewportHeight={153}
+                    output={1280}
+                    outputHeight={720}
+                    outputMimeType="image/jpeg"
+                    title="تنظیم قاب کاور محصول"
+                    hint="قسمت دلخواه را در کادر ۱۶:۹ قرار بده؛ زوم ۱۰۰ تا ۴۰۰ درصد و جابه‌جایی با لمس یا ماوس پشتیبانی می‌شود."
+                    confirmLabel="تأیید قاب و آپلود کاور"
+                    onCancel={() => { setCoverCropFile(null); setCoverCropError(""); }}
+                    onConfirm={saveCroppedCover}
+                  />
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" disabled={uploading !== null || saving} onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.cover, () => coverUploadInputRef.current?.click())} className={cn("inline-flex h-10 cursor-pointer items-center gap-2 rounded-2xl bg-violet-700 px-4 text-xs font-black text-white transition-colors duration-200 hover:bg-violet-800 hover:shadow-lg hover:shadow-violet-100", uploading !== null && "opacity-75")}>
+                      {uploading === "cover" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+                      {draft.coverImage ? "تغییر و تنظیم قاب کاور" : "آپلود و تنظیم قاب کاور"}
+                    </button>
+                    <input ref={coverUploadInputRef} type="file" accept="image/png,image/jpeg,image/webp" disabled={uploading !== null || saving} className="hidden" onChange={(e) => { selectCoverForCrop(e.target.files?.[0]); e.currentTarget.value = ""; }} />
+                    <button type="button" disabled={uploading !== null || saving} onClick={() => setManualCoverOpen((prev) => !prev)} className="admin-soft-link cursor-pointer bg-white text-slate-700 ring-slate-100 hover:bg-slate-100">
+                      <Link2 className="h-3.5 w-3.5" /> {manualCoverOpen ? "بستن URL کاور" : "تنظیم URL کاور"}
+                    </button>
+                    {draft.coverImage ? (
+                      <button type="button" disabled={uploading !== null || saving} onClick={() => { void removeCover(); }} className="group admin-soft-link cursor-pointer bg-rose-50 text-rose-700 ring-rose-100 hover:bg-rose-100">
+                        <X className="h-3.5 w-3.5 transition-transform duration-300 group-hover:rotate-90" /> حذف کاور
+                      </button>
+                    ) : null}
+                  </div>
+                )}
+                {coverCropError ? <p role="alert" className="text-xs font-black leading-5 text-rose-600">{coverCropError}</p> : null}
                 <p className="text-[11px] font-bold leading-5 text-slate-400">آدرس خام کاور در حالت عادی نمایش داده نمی‌شود. برای وارد کردن تصویر از سایت دیگر، «تنظیم URL کاور» را باز کن.</p>
                 {manualCoverOpen ? (
                   <div className="rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-100">
@@ -3408,7 +3460,7 @@ function ProductEditor({
               </div>
             ) : null}
             <div className="mt-4 flex flex-col gap-2">
-              <Button onClick={handleEditorSave} disabled={saving || uploading !== null || !hasChanges} className="w-full">
+              <Button onClick={handleEditorSave} disabled={saving || uploading !== null || Boolean(coverCropFile) || Boolean(iconCropFile) || !hasChanges} className="w-full">
                 {saving || uploading !== null ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
                 {uploading !== null ? "در حال آپلود فایل…" : hasChanges ? (draft.id ? "ثبت تغییرات محصول" : "ثبت محصول") : "تغییری برای ذخیره نیست"}
               </Button>
@@ -3424,7 +3476,7 @@ function ProductEditor({
 
       <div className="admin-editor-mobile-actions xl:hidden">
         {showCancel ? <Button variant="secondary" onClick={handleEditorCancel} disabled={saving || uploading !== null}>انصراف</Button> : null}
-        <Button onClick={handleEditorSave} disabled={saving || uploading !== null || !hasChanges}>
+        <Button onClick={handleEditorSave} disabled={saving || uploading !== null || Boolean(coverCropFile) || Boolean(iconCropFile) || !hasChanges}>
           {saving || uploading !== null ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
           {hasChanges ? "ذخیره تغییرات" : "بدون تغییر"}
         </Button>
