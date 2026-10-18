@@ -60,14 +60,15 @@ export function PublicExternalValue({
       href={href}
       target={kind === "email" ? undefined : "_blank"}
       rel={kind === "email" ? undefined : "noopener noreferrer"}
+      title={display}
       className={cn(
-        "group/publicLink inline-flex max-w-full items-center gap-1.5 rounded-lg px-1.5 py-1 text-left text-xs font-black no-underline outline-none transition-all duration-300 hover:-translate-y-px hover:shadow-[0_6px_16px_rgba(15,23,42,0.05)] focus:ring-2 sm:max-w-[300px] sm:text-[13px]",
+        "group/publicLink inline-flex w-full min-w-0 max-w-full items-center gap-1.5 overflow-hidden rounded-lg px-1.5 py-1 text-left text-xs font-black no-underline outline-none transition-all duration-300 hover:-translate-y-px hover:shadow-[0_6px_16px_rgba(15,23,42,0.05)] focus:ring-2 sm:w-auto sm:max-w-[300px] sm:text-[13px]",
         tone,
         className,
       )}
       dir="ltr"
     >
-      <span className="relative min-w-0 truncate pb-0.5">
+      <span className="relative block min-w-0 flex-1 truncate pb-0.5">
         {display}
         <span className="link-line absolute inset-x-0 bottom-0 h-px origin-right scale-x-0 transition-transform duration-300 ease-out group-hover/publicLink:origin-left group-hover/publicLink:scale-x-100" />
       </span>
