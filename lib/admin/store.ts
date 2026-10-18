@@ -969,6 +969,7 @@ export async function createAdminUser(body: Record<string, unknown>, ctx: AdminR
       return { user, profile };
     });
 
+    await markManagedMediaAttachedFromValue(result.profile.avatarUrl).catch((error) => console.error("[admin:avatar-attachment]", error));
     await writeAdminRecordAudit(ctx, {
       actionType: "user_create_real",
       targetEntity: "users",
@@ -1097,6 +1098,7 @@ export async function updateAdminUser(id: string, body: Record<string, unknown>,
       return { next, authenticationContextChanged };
     });
 
+    await markManagedMediaAttachedFromValue(transactionResult.next.avatarUrl ?? transactionResult.next.avatar).catch((error) => console.error("[admin:avatar-attachment]", error));
     if (transactionResult.authenticationContextChanged) {
       await revokeUserSessions(recordId).catch(() => undefined);
     }
