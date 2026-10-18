@@ -17,7 +17,7 @@ type SquareImageCropperProps = {
   outputHeight?: number;
   outputMimeType?: "image/jpeg" | "image/png" | "image/webp";
   onCancel: () => void;
-  onConfirm: (blob: Blob) => void;
+  onConfirm: (blob: Blob) => void | boolean | Promise<void | boolean>;
 };
 
 type Offset = { x: number; y: number };
@@ -167,6 +167,10 @@ export function SquareImageCropper({
       if (!context) throw new Error("امکان پردازش تصویر در این مرورگر وجود ندارد.");
       context.imageSmoothingEnabled = true;
       context.imageSmoothingQuality = "high";
+      if (outputMimeType === "image/jpeg") {
+        context.fillStyle = "#ffffff";
+        context.fillRect(0, 0, output, outputHeight);
+      }
       context.drawImage(
         image,
         -offset.x / effectiveScale,
@@ -179,11 +183,13 @@ export function SquareImageCropper({
       if (!blob) throw new Error("ساخت خروجی آیکون موفق نبود. دوباره تلاش کن.");
       confirmed.current = true;
       setDidConfirm(true);
-      onConfirm(blob);
+      const successful = await onConfirm(blob);
+      if (successful === false) throw new Error("آپلود تصویر انجام نشد. دوباره تلاش کن.");
     } catch (error) {
       confirmed.current = false;
       setDidConfirm(false);
-      setExportError(error instanceof Error ? error.message : "برش آیکون ناموفق بود.");
+      setExportError(error instanceof Error ? error.message : "برش تصویر ناموفق بود.");
+    } finally {
       setExporting(false);
     }
   }
