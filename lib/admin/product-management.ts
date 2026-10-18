@@ -582,6 +582,8 @@ function buildMetadata(args: {
     launchAt,
     scheduledApprovalAt,
     coverImage: args.coverImage,
+    cover: args.coverImage,
+    image: args.coverImage,
     // Price is informational/external product metadata only. It never starts
     // an internal payment, but an unrelated admin edit must not erase it.
     priceLabel: str(args.payload.priceLabel ?? args.payload.priceAmount) || str(meta.priceLabel ?? meta.price),
@@ -870,7 +872,7 @@ export async function createAdminProduct(payload: ProductSavePayload, ctx: Produ
       });
       return { productId: product.id, creatorId, workspaceId, createdOwnerId: owner?.userId ?? null };
     });
-    if (newOwner) await markManagedMediaAttachedFromValue(newOwner.avatarUrl).catch((error) => console.error("[admin:avatar-attachment]", error));
+    await markManagedMediaAttachedFromValue({ coverImage, iconImage, gallery, videoUrl: payload.videoUrl, badges: payload.badges, ownerAvatar: newOwner?.avatarUrl }).catch((error) => console.error("[admin:product-media-attachment]", error));
     await writeProductAudit(ctx, {
       actionType: newOwner ? "product_create_with_provisional_owner" : "product_create_as_user",
       targetId: created.productId,
@@ -1005,7 +1007,7 @@ export async function updateAdminProduct(idOrSlug: string, payload: ProductSaveP
     });
     return { creatorId: resolvedCreatorId, ownerWorkspaceId, createdOwnerId: owner?.userId ?? null };
   });
-  if (newOwner) await markManagedMediaAttachedFromValue(newOwner.avatarUrl).catch((error) => console.error("[admin:avatar-attachment]", error));
+  await markManagedMediaAttachedFromValue({ coverImage, iconImage, gallery, videoUrl: payload.videoUrl ?? current.videoUrl, badges: payload.badges, ownerAvatar: newOwner?.avatarUrl }).catch((error) => console.error("[admin:product-media-attachment]", error));
   await kickNotificationDispatch();
 
   await writeProductAudit(ctx, {
