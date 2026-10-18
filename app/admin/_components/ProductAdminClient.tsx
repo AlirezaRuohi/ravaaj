@@ -4,6 +4,7 @@
 import { RuntimeImage } from "@/components/media/RuntimeImage";
 import Link from "next/link";
 import { ResilientImage } from "@/components/media/ResilientImage";
+import { AdminAvatarUploadField } from "./AdminAvatarUploadField";
 import { useRouter } from "next/navigation";
 import { Children, isValidElement, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import DatePicker, { DateObject } from "react-multi-date-picker";
@@ -885,6 +886,7 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
   const [viewMode, setViewMode] = useState<"single" | "double">("double");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [ownerAvatarUploading, setOwnerAvatarUploading] = useState(false);
   const saveInFlight = useRef(false);
   const requestKeyRef = useRef("");
   const [uploading, setUploading] = useState<UploadSlot | null>(null);
@@ -1007,7 +1009,7 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
   }
 
   async function saveDraft() {
-    if (saveInFlight.current) return;
+    if (saveInFlight.current || ownerAvatarUploading) return;
     saveInFlight.current = true;
     if (!requestKeyRef.current) requestKeyRef.current = crypto.randomUUID();
     setSaving(true);
@@ -1241,8 +1243,9 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
             owners={owners}
             productOptions={products}
             selectedProduct={selectedProduct}
-            saving={saving}
+            saving={saving || ownerAvatarUploading}
             uploading={uploading}
+            onAvatarBusyChange={setOwnerAvatarUploading}
             onSave={saveDraft}
             onCancel={() => router.push(draft.id ? `/admin/products/${encodeURIComponent(draft.id)}` : "/admin/products")}
             onUploadCover={uploadCover}
@@ -2114,6 +2117,7 @@ function ProductEditor({
   onUploadGallery,
   onUploadVideo,
   onUploadBadgeImage,
+  onAvatarBusyChange,
   onDeleteMediaUrl,
   hasChanges = true,
   showCancel = true,
@@ -2133,6 +2137,7 @@ function ProductEditor({
   onUploadGallery: (files?: FileList | null) => void;
   onUploadVideo: (file?: File) => void;
   onUploadBadgeImage: (file?: File) => Promise<string>;
+  onAvatarBusyChange: (busy: boolean) => void;
   onDeleteMediaUrl: (url: string, label?: string) => Promise<boolean>;
   hasChanges?: boolean;
   showCancel?: boolean;
@@ -2699,7 +2704,7 @@ function ProductEditor({
                     <Field label="شهر (اختیاری)"><TextInput value={draft.newOwnerCity} onChange={(value) => set("newOwnerCity", value)} /></Field>
                     <Field label="شماره (اختیاری)"><TextInput value={draft.newOwnerPhone} onChange={(value) => set("newOwnerPhone", value)} /></Field>
                     <Field label="ایمیل (اختیاری)"><TextInput value={draft.newOwnerEmail} onChange={(value) => set("newOwnerEmail", value)} /></Field>
-                    <Field label="تصویر / URL (اختیاری)"><TextInput value={draft.newOwnerAvatar} onChange={(value) => set("newOwnerAvatar", value)} /></Field>
+                    <div className="sm:col-span-2"><AdminAvatarUploadField label="تصویر صاحب محصول" value={draft.newOwnerAvatar} onChange={(value) => set("newOwnerAvatar", value)} onBusyChange={onAvatarBusyChange} /></div>
                     <p className="self-center text-xs font-bold leading-6 text-violet-700">این پروفایل ابتدا تحویل‌داده‌نشده است و امکان ورود ندارد. با ذخیره نهایی، مالک و محصول هم‌زمان ثبت می‌شوند.</p>
                   </div>
                 ) : (
