@@ -49,8 +49,24 @@ export async function POST(request: Request) {
     }
     const owner = await prisma.user.findUnique({ where: { id: ownerUserId }, select: { id: true } });
     if (!owner) return NextResponse.json({ ok: false, message: "کاربر انتخاب‌شده پیدا نشد." }, { status: 404 });
-    const code = await ensureReferralCode(owner.id);
-    return NextResponse.json({ ok: true, code, standardLink: `https://rawag.ir/?ref=${encodeURIComponent(code)}`, ownerUserId: owner.id });
+    const nativeCode = await ensureReferralCode(owner.id);
+    const manualCode = typeof input.code === "string" ? input.code.trim() : "";
+    if (!manualCode || manualCode.toUpperCase() === nativeCode.toUpperCase()) {
+      return NextResponse.json({ ok: true, code: nativeCode, standardLink: `https://rawag.ir/?ref=${encodeURIComponent(nativeCode)}`, ownerUserId: owner.id, original: true });
+    }
+    const result = await createReferralLink({
+      code: manualCode,
+      ownerUserId: owner.id,
+      createdBy: "admin",
+      createdById: session.adminId,
+      kind: "standard",
+    });
+    if (!result.ok) return NextResponse.json({ ok: false, message: result.message }, { status: result.status });
+    await writeAdminAudit(
+      { actorAdminId: session.adminId, actorEmail: session.email, ipAddress: getClientIp(request), userAgent: request.headers.get("user-agent") ?? undefined },
+      { actionType: "referral_link_create", targetEntity: "referralAliases", targetId: result.link.code, after: { code: result.link.code, ownerUserId: owner.id, kind: "standard" } },
+    );
+    return NextResponse.json({ ok: true, code: result.link.code, standardLink: `https://rawag.ir/?ref=${encodeURIComponent(result.link.code)}`, ownerUserId: owner.id, original: false }, { status: 201 });
   }
   if (input.action !== undefined && input.action !== "custom") {
     return NextResponse.json({ ok: false, message: "روش ساخت لینک معتبر نیست." }, { status: 400 });
