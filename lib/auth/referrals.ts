@@ -2,7 +2,7 @@ import { prisma } from "@/lib/db/prisma";
 import { dbCreateNotification } from "@/lib/data/notifications";
 import { creditWallet } from "@/lib/wallet/service";
 import { WalletBucket } from "@prisma/client";
-import { listReferralLinks, referralAliasExists, resolveReferralOwner, type ReferralLink } from "@/lib/auth/referral-links";
+import { referralAliasExists, resolveReferralOwner } from "@/lib/auth/referral-links";
 
 // اعتبار هدیه به ازای هر دعوتِ موفق (وقتی دعوت‌شده پروفایلش را کامل کند)
 export const REFERRAL_REWARD = 5000;
@@ -76,8 +76,6 @@ export async function rewardReferrer(inviterId: string, newUserId: string, newUs
 
 export type ReferralOverview = {
   code: string;
-  links: ReferralLink[];
-  primaryCode: string;
   successful: number;
   pending: number;
   creditEarned: number;
@@ -88,17 +86,15 @@ export type ReferralOverview = {
 // خلاصهٔ واقعیِ دعوت‌های کاربر برای پنل «دعوت دوستان».
 export async function getReferralOverview(userId: string): Promise<ReferralOverview> {
   const code = await ensureReferralCode(userId);
-  const [links, referred] = await Promise.all([listReferralLinks(userId), prisma.user.findMany({
+  const referred = await prisma.user.findMany({
     where: { referredById: userId },
     select: { name: true, profileCompleted: true, createdAt: true },
     orderBy: { createdAt: "desc" },
-  })]);
+  });
   const successful = referred.filter((u) => u.profileCompleted).length;
   const pending = referred.length - successful;
   return {
     code,
-    links,
-    primaryCode: links.find((link) => link.active)?.code ?? code,
     successful,
     pending,
     creditEarned: successful * REFERRAL_REWARD,
