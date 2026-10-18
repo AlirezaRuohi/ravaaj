@@ -7353,19 +7353,16 @@ function InviteFriendsDashboardPanel() {
   const [data, setData] = useState<ReferralData | null>(null);
   const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState(false);
-  const [origin, setOrigin] = useState("");
   const [inviteTo, setInviteTo] = useState("");
   const [sendingInvite, setSendingInvite] = useState(false);
   const [inviteNotice, setInviteNotice] = useState<{ tone: "success" | "error"; text: string } | null>(null);
 
   useEffect(() => {
-    const cancelOriginUpdate = scheduleEffectTask(() => setOrigin(window.location.origin));
     fetch("/api/me/referrals", { credentials: "include" })
       .then((r) => r.json())
       .then((d) => { if (d?.code) setData(d as ReferralData); })
       .catch(() => {})
       .finally(() => setLoading(false));
-    return cancelOriginUpdate;
   }, []);
 
   const referralCode = data?.code ?? "------";
@@ -7532,6 +7529,16 @@ function InviteFriendsDashboardPanel() {
           </div>
         </aside>
       </section>
+
+      <ReferralLinkDesigner
+        initialLinks={data?.links ?? []}
+        onChanged={() => {
+          void fetch("/api/me/referrals", { credentials: "include", cache: "no-store" })
+            .then((response) => response.json())
+            .then((updated: ReferralData) => { if (updated.code) setData(updated); })
+            .catch(() => undefined);
+        }}
+      />
 
       <section className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
         <div className="dashboard-card p-4 sm:p-5">
