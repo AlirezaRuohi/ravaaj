@@ -336,10 +336,6 @@ export function UserAdminClient() {
       setMessage({ type: "warning", text: "نام کاربر الزامی است." });
       return;
     }
-    if (drawerMode === "create" && !form.provisionedByAdmin && !form.phone.trim() && !form.email.trim()) {
-      setMessage({ type: "warning", text: "برای ساخت کاربر، حداقل یک موبایل یا ایمیل معتبر وارد کنید." });
-      return;
-    }
     setSaving(true);
     try {
       const isEdit = drawerMode === "edit" && selectedUser?.id;
@@ -347,7 +343,7 @@ export function UserAdminClient() {
       const res = await fetch(isEdit ? `/api/admin/users/${id}` : "/api/admin/users", {
         method: isEdit ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(formPayload(form)),
+        body: JSON.stringify({ ...formPayload(form), provisionedByAdmin: isEdit ? form.provisionedByAdmin : form.provisionedByAdmin || (!form.phone.trim() && !form.email.trim()) }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json?.error ?? "ذخیره کاربر ناموفق بود");
@@ -585,8 +581,13 @@ export function UserFormFields({ form, onChange, onToggleRestriction, onAvatarBu
         <FormSection title="اطلاعات اصلی کاربر" description={mode === "create" ? "می‌توان پروفایل فاقد اطلاعات تماس را بدون ایجاد امکان ورود ثبت کرد." : "اطلاعات تماس اختیاری‌اند و تغییر آن‌ها به معنی تحویل پروفایل یا تأیید هویت نیست."} icon={<UserCheck className="h-5 w-5" />}>
           {mode === "create" ? <label className="mb-4 flex cursor-pointer items-center gap-3 rounded-2xl border border-violet-100 bg-violet-50/60 p-4 text-sm font-black text-violet-900">
             <input type="checkbox" checked={form.provisionedByAdmin} onChange={(e) => onChange({ ...form, provisionedByAdmin: e.target.checked })} className="h-4 w-4 accent-violet-700" />
-            ثبت پروفایل بدون اطلاعات تماس
+            ساخت پروفایل موقت بدون امکان ورود (حتی با اطلاعات تماس)
           </label> : form.provisionedByAdmin ? <div className="mb-4 flex flex-wrap gap-2"><Badge tone="violet">ثبت‌شده توسط ادمین</Badge><Badge tone={form.claimStatus === "handed_over" ? "emerald" : "amber"}>{form.claimStatus === "handed_over" ? "تحویل‌داده‌شده" : "تحویل‌داده‌نشده"}</Badge></div> : null}
+          {mode === "create" && !form.phone.trim() && !form.email.trim() ? (
+            <div className="mb-4 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-bold leading-7 text-emerald-900" role="status">
+              شماره و ایمیل خالی هستند؛ با ثبت فرم، پروفایل موقتِ بدون امکان ورود به طور خودکار ساخته می‌شود. فقط نام را وارد کن. برای ساخت حساب دارای امکان ورود، شماره یا ایمیل معتبر درج کن.
+            </div>
+          ) : null}
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {mode === "create" ? <Field label="شناسه سفارشی / اختیاری"><input className="admin-input" value={form.id} onChange={(e) => onChange({ ...form, id: e.target.value })} placeholder="خالی بماند خودکار ساخته می‌شود" dir="ltr" /></Field> : <Field label="شناسه کاربر"><input className="admin-input bg-slate-50" value={form.id} readOnly dir="ltr" /></Field>}
             <Field label="نام و نام خانوادگی"><input className="admin-input" value={form.name} onChange={(e) => onChange({ ...form, name: e.target.value })} placeholder="مثلاً علی رضایی" /></Field>
