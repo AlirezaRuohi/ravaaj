@@ -38,6 +38,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { ResilientImage } from "@/components/media/ResilientImage";
+import { ImageLightbox } from "@/components/media/ImageLightbox";
 import { EntityBreadcrumb } from "@/components/shared/EntityBreadcrumb";
 import { PublicExternalValue } from "@/components/shared/PublicExternalValue";
 import { withRawagReferral } from "@/lib/links/public-external-link";
@@ -245,6 +246,8 @@ function ProductGallery({ images, videoUrl }: { images: ProductImage[]; videoUrl
   const hasVideo = Boolean(videoUrl && videoUrl.trim());
   const hasImages = images.length > 0;
   const [activeIndex, setActiveIndex] = useState(0);
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const skipLightboxClick = useRef(false);
   const [mediaMode, setMediaMode] = useState<"image" | "video">(hasImages ? "image" : "video");
   const [isDragging, setIsDragging] = useState(false);
   const [dragOffset, setDragOffset] = useState(0);
@@ -346,6 +349,7 @@ function ProductGallery({ images, videoUrl }: { images: ProductImage[]; videoUrl
     setDragOffset(0);
 
     if (wasHorizontalDrag && Math.abs(delta) > dragThreshold) {
+      skipLightboxClick.current = true;
       if (delta < 0) {
         goToPrevious();
       } else {
@@ -393,6 +397,7 @@ function ProductGallery({ images, videoUrl }: { images: ProductImage[]; videoUrl
         ref={sliderRef}
         className={cn(
           "relative w-full flex-none overflow-hidden rounded-[1.25rem] bg-gradient-to-br from-[#170a3a] via-[#35117b] to-[#7c3aed] sm:rounded-[1.55rem]",
+          !showVideo && totalImages > 0 && "cursor-zoom-in",
           hasVideo || hasImages
             ? "aspect-[16/9] min-h-[220px] sm:min-h-[330px] md:min-h-[400px] lg:aspect-auto lg:min-h-[430px] lg:flex-1 xl:min-h-[480px]"
             : "h-[170px] min-h-0 sm:h-[190px] md:h-[210px] lg:h-auto lg:flex-1",
@@ -404,6 +409,15 @@ function ProductGallery({ images, videoUrl }: { images: ProductImage[]; videoUrl
         onPointerUp={finishDragging}
         onPointerCancel={finishDragging}
         onPointerLeave={finishDragging}
+        onClick={(event) => {
+          if (skipLightboxClick.current) {
+            skipLightboxClick.current = false;
+            return;
+          }
+          if (!showVideo && totalImages > 0 && !(event.target as HTMLElement).closest("button,video")) {
+            setLightboxIndex(activeIndex);
+          }
+        }}
       >
         {showVideo ? (
           <video
@@ -562,6 +576,12 @@ function ProductGallery({ images, videoUrl }: { images: ProductImage[]; videoUrl
           ))}
         </div>
       ) : null}
+      <ImageLightbox
+        images={images}
+        activeIndex={lightboxIndex}
+        onSelect={setLightboxIndex}
+        onClose={() => setLightboxIndex(null)}
+      />
     </section>
   );
 }

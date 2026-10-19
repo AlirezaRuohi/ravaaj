@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ChevronDown } from "lucide-react";
 import ProductListClient, { type ApiProduct } from "./ProductListClient";
 import { PRODUCTS_FAQS, productsCollectionStructuredData, withProductsItemList } from "./seo-data";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
@@ -188,8 +189,11 @@ function ProductsSeoContent() {
                   key={item.question}
                   className="group rounded-[1.25rem] border border-violet-100 bg-white p-4 open:bg-violet-50/40 sm:p-5"
                 >
-                  <summary className="cursor-pointer list-none text-sm font-black leading-7 text-slate-900 sm:text-base">
-                    {item.question}
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl text-sm font-black leading-7 text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 sm:text-base [&::-webkit-details-marker]:hidden">
+                    <span>{item.question}</span>
+                    <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-violet-100 bg-violet-50 text-violet-700 transition-all duration-300 ease-out group-hover:border-violet-200 group-hover:bg-violet-100 group-open:rotate-180 group-open:bg-violet-700 group-open:text-white">
+                      <ChevronDown className="h-5 w-5" />
+                    </span>
                   </summary>
                   <p className="mt-3 text-sm font-semibold leading-7 text-slate-600">
                     {item.answer}
