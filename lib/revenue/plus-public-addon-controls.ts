@@ -3,13 +3,19 @@ import { PLUS_ADDONS } from "@/lib/revenue/plus-v2-addons";
 
 export const ADDON_CONTROL_ENTITY = "rawag_plus_public_addons";
 
-export type PlusPublicAddonState = { visible: boolean; enabled: boolean };
+export type PlusPublicAddonState = { visible: boolean; enabled: boolean; deliveryReady: boolean; orderable: boolean };
+export const PLUS_ADDON_CHECKOUT_READY = false;
 export type PlusPublicAddonStates = Record<string, PlusPublicAddonState>;
 
 export function normalizeAddonControls(data: unknown): PlusPublicAddonState {
-  if (!data || typeof data !== "object" || Array.isArray(data)) return { visible: true, enabled: true };
-  const value = data as Record<string, unknown>;
-  return { visible: value.visible !== false, enabled: value.enabled !== false };
+  const value = data && typeof data === "object" && !Array.isArray(data) ? data as Record<string, unknown> : {};
+  const visible = value.visible !== false;
+  const enabled = value.enabled !== false;
+  const deliveryReady = value.deliveryReady === true;
+  return {
+    visible, enabled, deliveryReady,
+    orderable: value.orderable === true && enabled && deliveryReady && PLUS_ADDON_CHECKOUT_READY,
+  };
 }
 
 export function validAddonId(id: string): boolean {
@@ -23,6 +29,6 @@ export async function readPlusPublicAddonStates(): Promise<PlusPublicAddonStates
   });
   const overrides = new Map(rows.map((row) => [row.recordId, normalizeAddonControls(row.data)]));
   return Object.fromEntries(PLUS_ADDONS.map((addon) =>
-    [addon.id, overrides.get(addon.id) ?? { visible: true, enabled: true }]
+    [addon.id, overrides.get(addon.id) ?? normalizeAddonControls(null)]
   ));
 }

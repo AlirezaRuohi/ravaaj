@@ -1,4 +1,5 @@
 import { BillingCycle } from "@prisma/client";
+import { getPlusV2Plan } from "./plus-v2-contract";
 
 export const RAWAG_FREE_PLAN_KEY = "free" as const;
 export const RAWAG_PLUS_PLAN_KEY = "pro" as const;
@@ -101,7 +102,19 @@ export function isRawagPlusSaleAllowed(input: {
 }
 
 export function getPlanLimits(planKey: string | null | undefined): Readonly<RawagPlanLimits> {
-  return planKey === RAWAG_PLUS_PLAN_KEY ? RAWAG_PLAN_LIMITS.pro : RAWAG_PLAN_LIMITS.free;
+  if (planKey === RAWAG_PLUS_PLAN_KEY) return RAWAG_PLAN_LIMITS.pro;
+  const v2 = getPlusV2Plan(planKey);
+  if (!v2 || v2.key === "free") return RAWAG_PLAN_LIMITS.free;
+  const workspace = v2.workspace;
+  return {
+    analyticsHistoryDays: workspace.advancedAnalyticsAndExport ? 365 : 30,
+    productGalleryImages: workspace.advancedAnalyticsAndExport ? 20 : 10,
+    workspaceStorageBytes: v2.workspaceStorageMiB * MEBIBYTE,
+    managingMembers: v2.memberLimit,
+    activeFeedbackFormsPerEntity: workspace.customFeedbackText ? 1 : 0,
+    activePerformanceAlertRules: workspace.weeklyPerformanceDigest ? 5 : 0,
+    activeSpecialOffersPerProduct: workspace.advancedConversationManagement ? 5 : 1,
+  };
 }
 
 export function isPeriodEffective(

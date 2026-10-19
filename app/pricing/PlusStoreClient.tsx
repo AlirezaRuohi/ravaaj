@@ -108,7 +108,7 @@ function AddonCard({ addon, onOpen, hidden, enabled }: { addon: PlusAddon; onOpe
         className={styles.addonHitArea}
         onClick={() => onOpen(addon)}
         disabled={!enabled}
-        aria-label={enabled ? `خرید و توضیحات ${addon.title}` : `${addon.title} فعلاً غیرفعال است`}
+        aria-label={enabled ? `جزئیات خدمت ${addon.title}` : `${addon.title} فعلاً غیرفعال است`}
       >
         <span className={styles.addonTop}>
           <span className={styles.addonArtwork}>
@@ -121,7 +121,7 @@ function AddonCard({ addon, onOpen, hidden, enabled }: { addon: PlusAddon; onOpe
         </span>
         <span className={styles.addonBottom}>
           <span className={styles.unit}>{addon.unit}</span>
-          <span className={styles.detailsButton}>{enabled ? "خرید و توضیحات" : "فعلاً غیرفعال"} <ArrowLeft size={16} aria-hidden="true" /></span>
+          <span className={styles.detailsButton}>{enabled ? "جزئیات خدمت" : "فعلاً غیرفعال"} <ArrowLeft size={16} aria-hidden="true" /></span>
         </span>
       </button>
     </article>
@@ -353,7 +353,7 @@ export default function PlusStoreClient({ states }: { states: PlusPublicAddonSta
             {selectedAddon && (
               <div className={styles.dialogContent}>
                 <div className={styles.dialogTopBar}>
-                  <span className={styles.dialogEyebrow}>خرید و توضیحات خدمت</span>
+                  <span className={styles.dialogEyebrow}>جزئیات خدمت</span>
                   <button type="button" className={styles.dialogClose} onClick={closeDetails} aria-label="بستن جزئیات">
                     <X size={21} aria-hidden="true" />
                   </button>

@@ -20,6 +20,9 @@ const patchSchema = z.object({
   visible: z.boolean(),
   enabled: z.boolean(),
   expectedUpdatedAt: z.string().datetime().nullable(),
+  deliveryReady: z.boolean().optional(),
+  orderable: z.boolean().optional(),
+  reason: z.string().trim().max(500).optional(),
 }).strict();
 
 function json(value: unknown, status = 200) {
@@ -73,16 +76,26 @@ export async function PATCH(request: Request) {
   if (!parsed.success || !validAddonId(parsed.data?.id ?? ""))
     return json({ ok: false, message: "تنظیم خدمت معتبر نیست." }, 400);
   const input = parsed.data;
-  const currentState = { visible: input.visible, enabled: input.enabled };
+  if (input.orderable === true) return json({ ok: false, code: "CHECKOUT_NOT_READY", message: "زیرساخت سفارش این خدمت هنوز آماده نیست و امکان فعال کردن فروش وجود ندارد." }, 409);
   try {
     const updated = await prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`plus-addon-control:${input.id}`}))`;
+      await tx.$queryRaw`SELECT 1::int AS "locked" FROM pg_advisory_xact_lock(hashtext(${`plus-addon-control:${input.id}`}))`;
       const existing = await tx.adminRecord.findUnique({
         where: { entity_recordId: { entity: ADDON_CONTROL_ENTITY, recordId: input.id } },
       });
       const version = existing?.updatedAt.toISOString() ?? null;
       if (version !== input.expectedUpdatedAt) return null;
       const before = normalizeAddonControls(existing?.data);
+      const currentState = normalizeAddonControls({
+        visible: input.visible,
+        enabled: input.enabled,
+        deliveryReady: input.deliveryReady ?? before.deliveryReady,
+        orderable: input.orderable ?? before.orderable,
+      });
+      const changed = Object.keys(currentState).some((key) =>
+        currentState[key as keyof typeof currentState] !== before[key as keyof typeof before]
+      );
+      if (changed && (input.reason?.length ?? 0) < 8) return { error: "REASON_REQUIRED" as const };
       const saved = await tx.adminRecord.upsert({
         where: { entity_recordId: { entity: ADDON_CONTROL_ENTITY, recordId: input.id } },
         create: { entity: ADDON_CONTROL_ENTITY, recordId: input.id, data: currentState, status: currentState.visible ? (currentState.enabled ? "active" : "inactive") : "hidden" },
@@ -94,11 +107,12 @@ export async function PATCH(request: Request) {
       }, {
         actionType: "rawag_plus_public_addon_control_update",
         targetEntity: ADDON_CONTROL_ENTITY, targetId: input.id,
-        before, after: currentState, reason: "ویرایش وضعیت فعال بودن یا نمایش عمومی خدمت در پنل مدیریت",
+        before, after: currentState, reason: input.reason,
       });
       return { ...currentState, updatedAt: saved.updatedAt.toISOString() };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted, timeout: 12000 });
     if (!updated) return json({ ok: false, code: "STALE_VERSION", message: "این خدمت توسط مدیر دیگری تغییر کرده؛ صفحه را تازه‌سازی کن." }, 409);
+    if ("error" in updated) return json({ ok: false, code: "REASON_REQUIRED", message: "دلیل تغییر باید حداقل ۸ کاراکتر باشد." }, 400);
     return json({ ok: true, service: { id: input.id, ...updated } });
   } catch (error) {
     console.error("[plus-public-addons PATCH]", error instanceof Error ? error.name : "unknown");

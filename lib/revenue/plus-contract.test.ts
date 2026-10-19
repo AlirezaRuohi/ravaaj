@@ -129,3 +129,14 @@ test("gift duration is exactly 30 x 24 hours from qualification", () => {
     30 * 24 * 60 * 60 * 1000,
   );
 });
+
+test("tier-specific growth/peak/discover limits no longer fall back to free or legacy pro", () => {
+  assert.equal(getPlanLimits("discover").managingMembers, 1);
+  assert.equal(getPlanLimits("discover").analyticsHistoryDays, 30);
+  assert.equal(getPlanLimits("growth").managingMembers, 3);
+  assert.equal(getPlanLimits("growth").workspaceStorageBytes, 1024 * 1024 * 1024);
+  assert.equal(getPlanLimits("peak").managingMembers, 5);
+  assert.equal(getPlanLimits("peak").analyticsHistoryDays, 365);
+  assert.equal(getPlanLimits("peak").workspaceStorageBytes, 2048 * 1024 * 1024);
+  assert.equal(getPlanLimits("unknown").managingMembers, getPlanLimits("free").managingMembers);
+});

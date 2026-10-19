@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import ManualGiftAdminClient from "./ManualGiftAdminClient";
 import { AlertTriangle, CheckCircle2, Loader2, RefreshCcw, Save, Sparkles } from "lucide-react";
 
 type AdminResponse = {
@@ -199,6 +200,8 @@ export default function RawagPlusAdminClient() {
         </div>
       </section>
 
+      <ManualGiftAdminClient />
+
       <section className="rounded-[24px] border border-slate-200 bg-white p-5">
         <div className="flex items-center justify-between gap-3">
           <div><h2 className="font-black text-slate-950">پرونده‌های نیازمند بررسی</h2><p className="mt-1 text-xs font-bold text-slate-500">تعارض هدیه با timeline پرداختی یا merge حساب.</p></div>
@@ -209,7 +212,7 @@ export default function RawagPlusAdminClient() {
             <article key={grant.id} className="rounded-2xl border border-amber-100 bg-amber-50/40 p-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <p className="font-black text-slate-900">{grant.workspace.displayName}</p>
+                  <Link href={"/admin/rawag-plus/workspaces/" + encodeURIComponent(grant.workspace.id)} className="font-black text-violet-700 hover:underline">{grant.workspace.displayName}</Link>
                   <p className="mt-1 text-[11px] font-bold text-slate-500" dir="ltr">{grant.id}</p>
                   <p className="mt-2 text-xs font-bold text-amber-800">{grant.adminReason || grant.status}</p>
                   <p className="mt-1 text-xs font-bold text-slate-500">{grant.user.name || grant.user.email || grant.user.phone || grant.user.id}</p>
