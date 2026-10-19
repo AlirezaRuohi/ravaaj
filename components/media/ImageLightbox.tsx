@@ -74,7 +74,7 @@ export function ImageLightbox({
             </>
           ) : null}
         </div>
-        <p className="text-center text-xs font-semibold text-white/60">برای بستن از Escape استفاده کن</p>
+        <p className="hidden text-center text-xs font-semibold text-white/60 xl:block">برای بستن از Escape استفاده کن</p>
       </div>
     </div>,
     document.body,
