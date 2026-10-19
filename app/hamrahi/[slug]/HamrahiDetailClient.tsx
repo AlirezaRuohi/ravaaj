@@ -442,7 +442,7 @@ function MediaGallery({ items = [] }: { items?: HamrahiMediaItem[] }) {
 
       <div className="relative mx-3 overflow-hidden rounded-[1.15rem] bg-slate-950 text-white shadow-[0_8px_22px_rgba(15,23,42,0.07)] sm:mx-4 sm:rounded-[1.45rem]">
         <div
-          className={cn("group/media relative h-[240px] overflow-hidden bg-slate-950 min-[430px]:h-[300px] sm:h-[380px] md:h-[430px] lg:h-[480px] 2xl:h-[570px]", !isVideo && activeSrc && "cursor-zoom-in")}
+          className={cn("group/media relative h-[240px] overflow-hidden bg-slate-950 min-[430px]:h-[300px] sm:h-[380px] md:h-[430px] lg:h-[480px] 2xl:h-[570px]", !isVideo && activeSrc && "cursor-pointer")}
           onClick={(event) => {
             if (isVideo || !activeSrc || (event.target as HTMLElement).closest("button,video")) return;
             const imageIndex = safeItems.filter((media) => media.type === "image").findIndex((media) => media.id === activeItem?.id);
@@ -467,7 +467,7 @@ function MediaGallery({ items = [] }: { items?: HamrahiMediaItem[] }) {
                 key={`image-${activeItem?.id ?? "empty"}`}
                 src={activeSrc}
                 alt={activeItem?.alt ?? "رسانه همراهی"}
-                className={cn("ravaj-media-frame h-full w-full object-cover object-center", slideDirection === "next" ? "from-next" : "from-prev")}
+                className={cn("ravaj-media-frame h-full w-full cursor-pointer object-cover object-center", slideDirection === "next" ? "from-next" : "from-prev")}
                 fallback={<div className="grid h-full place-items-center bg-violet-950 text-violet-200"><ImageIcon className="h-12 w-12" /></div>}
               />
             )

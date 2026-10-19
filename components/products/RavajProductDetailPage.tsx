@@ -397,11 +397,11 @@ function ProductGallery({ images, videoUrl }: { images: ProductImage[]; videoUrl
         ref={sliderRef}
         className={cn(
           "relative w-full flex-none overflow-hidden rounded-[1.25rem] bg-gradient-to-br from-[#170a3a] via-[#35117b] to-[#7c3aed] sm:rounded-[1.55rem]",
-          !showVideo && totalImages > 0 && "cursor-zoom-in",
+          !showVideo && totalImages > 0 && "cursor-pointer",
           hasVideo || hasImages
             ? "aspect-[16/9] min-h-[220px] sm:min-h-[330px] md:min-h-[400px] lg:aspect-auto lg:min-h-[430px] lg:flex-1 xl:min-h-[480px]"
             : "h-[170px] min-h-0 sm:h-[190px] md:h-[210px] lg:h-auto lg:flex-1",
-          totalImages > 1 && "cursor-grab touch-pan-y active:cursor-grabbing",
+          totalImages > 1 && "touch-pan-y active:cursor-grabbing",
           isDragging && "cursor-grabbing",
         )}
         onPointerDown={handlePointerDown}
@@ -447,7 +447,7 @@ function ProductGallery({ images, videoUrl }: { images: ProductImage[]; videoUrl
                 <ResilientImage
                   src={image.src}
                   alt={image.alt}
-                  className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-700 lg:scale-[1.08] xl:scale-[1.1]"
+                  className="absolute inset-0 h-full w-full cursor-pointer object-cover object-center transition-transform duration-700 lg:scale-[1.08] xl:scale-[1.1]"
                   draggable={false}
                   onDragStart={(event) => event.preventDefault()}
                 />
