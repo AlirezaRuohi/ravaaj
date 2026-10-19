@@ -62,7 +62,7 @@ export function AdminManagementClient() {
       }
       setDraft(null);
       setShowPassword(false);
-      setMessage({ type: "ok", text: json.message ?? "ذخیره شد." });
+      setMessage({ type: json.reloginRequired ? "warning" : "ok", text: json.message ?? "ذخیره شد." });
       await load();
     } catch (error) {
       setMessage({ type: "error", text: error instanceof Error ? error.message : "ارتباط با سرور برای ذخیره ادمین برقرار نشد." });

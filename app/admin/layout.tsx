@@ -23,7 +23,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
     redirect(adminLoginPath());
   }
 
-  const allowedSlugs = allowedAdminSlugs(session);
+  const allowedSlugs = session.mustChangePassword ? [] : allowedAdminSlugs(session);
   const slug = adminSlugFromPath(pathname);
   if (slug === "account") {
     return <AdminShell admin={{ name: session.name, email: session.email, role: session.role }} allowedSlugs={allowedSlugs}>{children}</AdminShell>;
