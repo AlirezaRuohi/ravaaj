@@ -3,7 +3,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { getAdminSession } from "@/lib/auth/admin-auth";
 import { hasPermission } from "@/lib/auth/admin-rbac";
-import { parseAnalyticsRange } from "@/lib/product-analytics/reports";
+import { parseAudienceReportRange, parseAudiencePage } from "@/lib/product-analytics/audience-range";
 import { getProductAnalyticsCoverageSnapshot } from "@/lib/product-analytics/coverage";
 
 export const dynamic = "force-dynamic";
@@ -43,7 +43,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const type = (INTERACTION_TYPES as readonly string[]).includes(requestedType) ? requestedType : "";
   const requestedReaction = url.searchParams.get("reactionType") || "";
   const reactionType = (REACTION_TYPES as readonly string[]).includes(requestedReaction) ? requestedReaction : "";
-  const page = positiveInteger(url.searchParams.get("page"), 1);
+  const page = parseAudiencePage(url.searchParams.get("page"));
   const requestedPageSize = positiveInteger(url.searchParams.get("pageSize"), 25);
   const pageSize = Math.min(100, Math.max(10, requestedPageSize));
   const skip = (page - 1) * pageSize;
@@ -56,12 +56,14 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const orderDirection = Prisma.raw(sort === "oldest" ? "ASC" : "DESC");
   const fromRaw = url.searchParams.get("from");
   const toRaw = url.searchParams.get("to");
-  const from = fromRaw ? new Date(fromRaw) : null;
-  const to = toRaw ? new Date(toRaw.length === 10 ? new Date(toRaw + "T00:00:00Z").getTime() + 86400000 : toRaw) : null;
-  if ((from && Number.isNaN(from.getTime())) || (to && Number.isNaN(to.getTime())) ||
-      (from && to && from.getTime() >= to.getTime())) {
+  let range;
+  try {
+    range = parseAudienceReportRange(url.searchParams);
+  } catch {
     return NextResponse.json({ error: "INVALID_DATE_RANGE" }, { status: 400 });
   }
+  const from = fromRaw ? range.from : null;
+  const to = toRaw ? range.to : null;
 
   if (state === "active") {
     const sourceRows = Prisma.sql`
@@ -120,12 +122,6 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     });
   }
 
-  let range;
-  try {
-    range = parseAnalyticsRange(url.searchParams);
-  } catch (error) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : "INVALID_RANGE" }, { status: 400 });
-  }
   const coverageSnapshot = await getProductAnalyticsCoverageSnapshot(range);
 
   const historyTypes = type ? [type] : [...INTERACTION_TYPES];
@@ -133,7 +129,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     productId: id,
     interactionType: { in: historyTypes },
     transition: { not: "unchanged" },
-    occurredAt: { gte: from ?? range.from, lt: to ?? range.to },
+    occurredAt: { gte: range.from, lt: range.to },
     ...(reactionType ? {
       interactionType: "reaction",
       metadata: { path: ["reactionType"], equals: reactionType },
