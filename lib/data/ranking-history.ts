@@ -354,6 +354,34 @@ async function computeHistoryWeek(
   return { offset, key: periodKey, label: `هفته ${offset} قبل`, dateRange: period.dateRange, items, degraded: false };
 }
 
+async function computeRankingHistoryFirstActivity() {
+  if (!process.env.DATABASE_URL) return null;
+
+  const rows = await prisma.$queryRaw<{ firstAt: Date | null }[]>(Prisma.sql`
+    SELECT MIN("moment") AS "firstAt"
+    FROM (
+      SELECT MIN("createdAt") AS "moment" FROM "analytics_events"
+      UNION ALL SELECT MIN("createdAt") FROM "entity_interactions"
+      UNION ALL SELECT MIN("createdAt") FROM "reactions"
+      UNION ALL SELECT MIN("createdAt") FROM "discussions"
+      UNION ALL SELECT MIN("createdAt") FROM "campaign_orders"
+    ) AS activity
+  `);
+
+  return rows[0]?.firstAt?.toISOString() ?? null;
+}
+
+const cachedFirstActivity = unstable_cache(
+  computeRankingHistoryFirstActivity,
+  ["ranking-history-first-activity-v1"],
+  { revalidate: 60 * 60 },
+);
+
+export async function getRankingHistoryFirstActivity(): Promise<Date | null> {
+  const timestamp = await cachedFirstActivity();
+  return timestamp ? new Date(timestamp) : null;
+}
+
 const cachedHistoryWeek = unstable_cache(computeHistoryWeek, ["ranking-history-v1"], { revalidate: 24 * 60 * 60 });
 
 export async function getRankingHistoryWeek(offset: number): Promise<RankingHistoryWeek> {

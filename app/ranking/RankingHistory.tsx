@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   CalendarDays,
   ChevronDown,
@@ -12,8 +12,15 @@ import {
 import { RankingVisualMedia } from "@/components/ranking/RankingVisualMedia";
 import type { RankingItem } from "./RankingClient";
 import type { RankingHistoryWeek } from "@/lib/data/ranking-history";
+import type { RankingArchiveRange } from "@/lib/data/ranking-archive-range";
 
-const PAGE_SIZE = 5;
+const PAGE_SIZE = 4;
+const RANGE_OPTIONS: Array<{ value: RankingArchiveRange; label: string }> = [
+  { value: "1m", label: "۱ ماه گذشته" },
+  { value: "3m", label: "۳ ماه گذشته" },
+  { value: "6m", label: "۶ ماه گذشته" },
+  { value: "all", label: "کل زمان" },
+];
 const TOP_PRODUCTS_PER_WEEK = 4;
 
 type HistoryResponse = {
@@ -86,20 +93,62 @@ function buildTemplateItems(source: RankingItem[], offset: number): HistoryItem[
 }
 
 export default function RankingHistory({
-  initialWeeks,
   templateItems = [],
 }: {
-  initialWeeks: RankingHistoryWeek[];
   templateItems?: RankingItem[];
 }) {
-  const [weeks, setWeeks] = useState(initialWeeks);
-  const [nextOffset, setNextOffset] = useState(1 + initialWeeks.length);
-  const [hasMore, setHasMore] = useState(initialWeeks.length === PAGE_SIZE);
-  const [loading, setLoading] = useState(false);
+  const [range, setRange] = useState<RankingArchiveRange>("1m");
+  const [weeks, setWeeks] = useState<RankingHistoryWeek[]>([]);
+  const [nextOffset, setNextOffset] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [expandedWeeks, setExpandedWeeks] = useState<Set<string>>(
-    () => new Set(initialWeeks.slice(0, 1).map((week) => week.key)),
-  );
+  const [retryCount, setRetryCount] = useState(0);
+  const requestRef = useRef<AbortController | null>(null);
+  const [expandedWeeks, setExpandedWeeks] = useState<Set<string>>(() => new Set());
+
+  useEffect(() => {
+    const controller = new AbortController();
+    requestRef.current = controller;
+
+    const fetchFirstPage = async () => {
+      try {
+        const response = await fetch(
+          `/api/ranking-history?range=${range}&offset=1&limit=${PAGE_SIZE}`,
+          { credentials: "include", cache: "no-store", signal: controller.signal },
+        );
+        const payload = (await response.json()) as HistoryResponse;
+        if (!response.ok) throw new Error(payload.message || "دریافت آرشیو ناموفق بود.");
+        if (controller.signal.aborted) return;
+
+        const incoming = Array.isArray(payload.weeks) ? payload.weeks : [];
+        setWeeks(incoming);
+        setNextOffset(Number(payload.nextOffset ?? 1 + incoming.length));
+        setHasMore(Boolean(payload.hasMore));
+        setExpandedWeeks(new Set(incoming.slice(0, 1).map((week) => week.key)));
+      } catch (loadError) {
+        if (controller.signal.aborted) return;
+        setError(loadError instanceof Error ? loadError.message : "دریافت آرشیو ناموفق بود.");
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    };
+
+    void fetchFirstPage();
+    return () => controller.abort();
+  }, [range, retryCount]);
+
+  function selectRange(nextRange: RankingArchiveRange) {
+    if (nextRange === range) return;
+    requestRef.current?.abort();
+    setRange(nextRange);
+    setWeeks([]);
+    setNextOffset(1);
+    setHasMore(false);
+    setLoading(true);
+    setError("");
+    setExpandedWeeks(new Set());
+  }
 
   function toggleWeek(key: string) {
     setExpandedWeeks((current) => {
@@ -131,24 +180,41 @@ export default function RankingHistory({
 
   async function loadMore() {
     if (loading || !hasMore) return;
+
+    const controller = new AbortController();
+    requestRef.current = controller;
     setLoading(true);
     setError("");
+
     try {
-      const response = await fetch(`/api/ranking-history?offset=${nextOffset}&limit=${PAGE_SIZE}`, {
-        credentials: "include",
-        cache: "no-store",
-      });
+      const response = await fetch(
+        `/api/ranking-history?range=${range}&offset=${nextOffset}&limit=${PAGE_SIZE}`,
+        { credentials: "include", cache: "no-store", signal: controller.signal },
+      );
       const payload = (await response.json()) as HistoryResponse;
       if (!response.ok) throw new Error(payload.message || "دریافت هفته‌های قبلی ناموفق بود.");
+      if (controller.signal.aborted) return;
+
       const incoming = Array.isArray(payload.weeks) ? payload.weeks : [];
       setWeeks((current) => [...current, ...incoming]);
       setNextOffset(Number(payload.nextOffset ?? nextOffset + incoming.length));
       setHasMore(Boolean(payload.hasMore));
     } catch (loadError) {
+      if (controller.signal.aborted) return;
       setError(loadError instanceof Error ? loadError.message : "دریافت هفته‌های قبلی ناموفق بود.");
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
+  }
+
+  function retry() {
+    if (weeks.length > 0) {
+      void loadMore();
+      return;
+    }
+    setLoading(true);
+    setError("");
+    setRetryCount((current) => current + 1);
   }
 
   return (
@@ -164,7 +230,7 @@ export default function RankingHistory({
               محصولات برتر هفته‌های قبل
             </h2>
             <p className="mt-2 max-w-2xl text-[13px] font-medium leading-7 text-slate-500 sm:text-sm">
-              هر هفته را جداگانه باز یا جمع کن؛ هفته‌های قدیمی‌تر هم با دکمه پایین به آرشیو اضافه می‌شوند.
+              بازه زمانی دلخواهت را انتخاب کن و رتبه‌بندی هفته‌های گذشته را ببین.
             </p>
           </div>
           <span className="self-start rounded-full border border-violet-100 bg-white px-3 py-2 text-xs font-bold text-slate-500 sm:self-auto">
@@ -172,7 +238,40 @@ export default function RankingHistory({
           </span>
         </div>
 
-        <div className="mt-7 space-y-5">
+        <div role="group" aria-label="بازه زمانی آرشیو رتبه‌بندی" className="mt-6 flex flex-wrap gap-2 sm:mt-7">
+          {RANGE_OPTIONS.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              aria-pressed={range === option.value}
+              onClick={() => selectRange(option.value)}
+              className={`cursor-pointer rounded-full border px-4 py-2.5 text-xs font-black transition-colors duration-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-400 sm:px-5 sm:text-sm ${
+                range === option.value
+                  ? "border-[#6426f3] bg-[#6426f3] text-white"
+                  : "border-violet-100 bg-white text-slate-600 hover:border-violet-200 hover:bg-violet-50 hover:text-[#6426f3]"
+              }`}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="mt-7 space-y-5" aria-busy={loading}>
+          {loading && displayWeeks.length === 0 ? (
+            <div role="status" aria-label="در حال دریافت آرشیو رتبه‌بندی" className="space-y-4">
+              {[0, 1, 2].map((index) => (
+                <div key={index} className="flex animate-pulse items-center gap-3 rounded-[22px] border border-violet-100 bg-white p-4 sm:rounded-[28px] sm:p-5">
+                  <div className="h-11 w-11 shrink-0 rounded-2xl bg-violet-100/80" />
+                  <div className="flex-1 space-y-2.5">
+                    <div className="h-4 w-36 max-w-[65%] rounded-full bg-violet-100" />
+                    <div className="h-3 w-52 max-w-[80%] rounded-full bg-slate-100" />
+                  </div>
+                  <Loader2 className="h-5 w-5 animate-spin text-[#6426f3]" aria-hidden="true" />
+                </div>
+              ))}
+              <span className="sr-only">در حال بارگذاری هفته‌های آرشیو...</span>
+            </div>
+          ) : null}
           {displayWeeks.map((week) => {
             const expanded = expandedWeeks.has(week.key);
             const panelId = `ranking-history-week-${week.offset}`;
@@ -266,9 +365,22 @@ export default function RankingHistory({
           })}
         </div>
 
-        {error ? <p className="mt-4 text-center text-sm font-bold text-rose-600">{error}</p> : null}
+        {!loading && !error && displayWeeks.length === 0 ? (
+          <div className="mt-6 rounded-[22px] border border-violet-100 bg-white px-5 py-8 text-center text-sm font-bold text-slate-500">
+            در این بازه زمانی، آرشیوی برای نمایش وجود ندارد.
+          </div>
+        ) : null}
 
-        {hasMore ? (
+        {error ? (
+          <div role="alert" className="mt-5 flex flex-col items-center gap-3 text-center">
+            <p className="text-sm font-bold text-rose-600">{error}</p>
+            <button type="button" onClick={retry} className="cursor-pointer rounded-full border border-violet-200 bg-white px-5 py-2 text-xs font-black text-[#6426f3] hover:bg-violet-50">
+              تلاش دوباره
+            </button>
+          </div>
+        ) : null}
+
+        {hasMore && !error ? (
           <div className="mt-7 flex justify-center">
             <button
               type="button"
