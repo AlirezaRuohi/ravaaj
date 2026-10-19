@@ -90,10 +90,14 @@ export async function POST(request: Request) {
   let workspaceId: string | null = null;
   let resolvedEntityId: string | null = entityId;
   let resolvedEntitySlug: string | null = entitySlug;
+  let productOwnerId: string | null = null;
+  let productOwnerWorkspaceId: string | null = null;
 
   if (entityType === "product") {
-    const item = await prisma.product.findFirst({ where: entityId ? { id: entityId } : { slug: entitySlug ?? "" }, select: { id: true, slug: true, ownerWorkspaceId: true, status: true } });
+    const item = await prisma.product.findFirst({ where: entityId ? { id: entityId } : { slug: entitySlug ?? "" }, select: { id: true, slug: true, ownerWorkspaceId: true, creatorId: true, status: true } });
     if (!item || !["approved", "published"].includes(item.status)) return NextResponse.json({ ok: false }, { status: 404 });
+    productOwnerId = item.creatorId;
+    productOwnerWorkspaceId = item.ownerWorkspaceId;
     workspaceId = item.ownerWorkspaceId;
     resolvedEntityId = item.id;
     resolvedEntitySlug = item.slug;
@@ -128,6 +132,24 @@ export async function POST(request: Request) {
     resolvedEntitySlug = item.slug;
   }
 
+  let countProductView = eventType === "PRODUCT_VIEW";
+  if (countProductView && actorUserId) {
+    if (productOwnerId === actorUserId) {
+      countProductView = false;
+    } else if (productOwnerWorkspaceId) {
+      const membership = await prisma.workspaceMember.findUnique({
+        where: {
+          workspaceId_userId: {
+            workspaceId: productOwnerWorkspaceId,
+            userId: actorUserId,
+          },
+        },
+        select: { status: true },
+      });
+      if (membership?.status === "active") countProductView = false;
+    }
+  }
+
   const promotionOrderId = typeof metadata?.promotionOrderId === "string" ? metadata.promotionOrderId : null;
   let validPromotionOrderId: string | null = null;
   if (eventType === "PROMOTION_IMPRESSION" || eventType === "PROMOTION_CLICK") {
@@ -152,6 +174,9 @@ export async function POST(request: Request) {
   try {
     await prisma.$transaction(async (tx) => {
       await tx.analyticsEvent.create({ data: { workspaceId, actorUserId, eventType, entityType, entityId: resolvedEntityId, entitySlug: resolvedEntitySlug, source, sessionKey, metadata } });
+      if (countProductView && resolvedEntityId) {
+        await tx.product.update({ where: { id: resolvedEntityId }, data: { viewCount: { increment: 1 } } });
+      }
       if (validPromotionOrderId && eventType === "PROMOTION_IMPRESSION") {
         await tx.promotionOrder.update({ where: { id: validPromotionOrderId }, data: { impressions: { increment: 1 } } });
       }
