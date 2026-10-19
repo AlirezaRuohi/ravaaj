@@ -14,6 +14,7 @@ import {
   CreditCard,
   FileText,
   Flag,
+  Gift,
   Image,
   LayoutDashboard,
   LifeBuoy,
@@ -84,6 +85,7 @@ const routeIcons: Record<string, IconComponent> = {
   "weekly-discovery": TrendingUp,
   promotions: TrendingUp,
   "referral-links": Users,
+  "personal-invitations": Gift,
   approvals: ShieldCheck,
   audit: FileText,
   "sensitive-logs": LockKeyhole,
@@ -108,6 +110,7 @@ export function AdminShell({ children, admin, allowedSlugs }: { children: ReactN
     const base = adminRoutes.filter((route) => allowedSlugs.includes(route.slug));
     if (allowedSlugs.includes("users") || allowedSlugs.includes("promotions") || allowedSlugs.includes("communications")) {
       base.push({ slug: "referral-links", entity: "users", title: "لینک‌های دعوت", singular: "لینک دعوت", description: "ساخت و مدیریت لینک‌های اختصاصی کاربران و دعوت‌نامه‌های رواج", group: "رشد" });
+      base.push({ slug: "personal-invitations", entity: "users", title: "دعوت‌نامه‌های شخصی", singular: "دعوت‌نامه", description: "ساخت دعوت‌نامه اختصاصی برای سازندگان محصولات، کپی لینک و مدیریت ارسال", group: "رشد" });
     }
     return base;
   }, [allowedSlugs]);

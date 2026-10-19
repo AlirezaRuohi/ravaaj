@@ -31,7 +31,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
   if (session.mustChangePassword) {
     redirect("/admin/account?firstLogin=1");
   }
-  if (slug === "referral-links") {
+  if (slug === "referral-links" || slug === "personal-invitations") {
     if (!hasPermission(session, ["growth.manage", "users.view", "promotions.manage"])) redirect("/403");
   } else if (slug && !canAccessAdminRoute(session, slug, "read")) {
     redirect("/403");
