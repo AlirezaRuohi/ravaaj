@@ -66,6 +66,7 @@ export async function publishCampaignLifecycle(
       status: true,
       lifecycleStatus: true,
       creatorId: true,
+      ownerWorkspaceId: true,
       productId: true,
       title: true,
       summary: true,
@@ -120,6 +121,24 @@ export async function publishCampaignLifecycle(
   });
   if (!publicationContent.ok) {
     throw new CampaignPublicationValidationError(publicationContent.errors);
+  }
+  const creatorVerification = campaign.creatorId
+    ? await tx.creator.findFirst({
+        where: {
+          OR: [
+            ...(campaign.ownerWorkspaceId ? [{ workspaceId: campaign.ownerWorkspaceId }] : []),
+            { userId: campaign.creatorId, workspaceId: null },
+          ],
+        },
+        select: { verification: true, status: true },
+      })
+    : null;
+  const creatorVerified = creatorVerification?.verification === "verified"
+    && ["approved", "active", "verified"].includes(creatorVerification.status);
+  if (!creatorVerified) {
+    throw new CampaignPublicationValidationError([
+      "CREATOR_VERIFICATION_REQUIRED: پیش از انتشار و فعال‌سازی همراهی مالی، احراز سازنده باید تأیید شود.",
+    ]);
   }
   const durationDays = normalizeCampaignDuration(metadata.durationDays);
   const endAt = calculateEndAt(now, durationDays);
