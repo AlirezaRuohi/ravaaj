@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight, X, ZoomIn } from "lucide-react";
 import { ResilientImage } from "@/components/media/ResilientImage";
@@ -18,13 +18,8 @@ export function ImageLightbox({
   onSelect: (index: number) => void;
   onClose: () => void;
 }) {
-  const [mounted, setMounted] = useState(false);
   const isOpen = activeIndex !== null && Boolean(images[activeIndex]?.src);
   const count = images.length;
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -42,7 +37,7 @@ export function ImageLightbox({
     };
   }, [activeIndex, count, isOpen, onClose, onSelect]);
 
-  if (!mounted || !isOpen || activeIndex === null) return null;
+  if (!isOpen || activeIndex === null || typeof document === "undefined") return null;
   const image = images[activeIndex];
   return createPortal(
     <div
