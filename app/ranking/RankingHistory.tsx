@@ -134,7 +134,7 @@ export default function RankingHistory({
       }
     };
 
-    void fetchFirstPage();
+    void Promise.resolve().then(fetchFirstPage);
     return () => controller.abort();
   }, [range, retryCount]);
 
