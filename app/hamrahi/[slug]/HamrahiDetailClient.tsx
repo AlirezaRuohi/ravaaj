@@ -400,6 +400,7 @@ function MediaGallery({ items = [] }: { items?: HamrahiMediaItem[] }) {
   };
 
   return (
+    <>
     <div className="h-full overflow-hidden rounded-[1.35rem] border border-slate-200/80 bg-white shadow-[0_10px_28px_rgba(15,23,42,0.035)] sm:rounded-[1.65rem]" dir="rtl">
       <div className="flex flex-col gap-3 px-3 pb-3 pt-3 md:flex-row md:items-center md:justify-between sm:px-4 sm:pt-4">
         <div className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-violet-50 px-3 py-2 text-xs font-black text-violet-700 ring-1 ring-violet-100 sm:w-fit sm:justify-start">
@@ -583,6 +584,7 @@ function MediaGallery({ items = [] }: { items?: HamrahiMediaItem[] }) {
         onSelect={setLightboxIndex}
         onClose={() => setLightboxIndex(null)}
       />
+    </>
   );
 }
 
