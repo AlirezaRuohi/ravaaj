@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { withApiErrors } from "@/lib/http/api-errors";
+import { assertWorkspaceContentAccess } from "@/lib/workspaces/service";
 import { Prisma, WorkspaceType } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { getSessionUserId } from "@/lib/auth/session";
@@ -30,8 +32,10 @@ function privateJson(data: unknown, init?: ResponseInit) {
   return NextResponse.json(data, { ...init, headers });
 }
 
-async function verificationSnapshot(userId: string) {
-  const membership = await getActiveWorkspaceForUser(userId);
+async function verificationSnapshot(userId: string, requestedWorkspaceId?: string | null) {
+  const membership = requestedWorkspaceId
+    ? await assertWorkspaceContentAccess(userId, requestedWorkspaceId)
+    : await getActiveWorkspaceForUser(userId);
   const workspace = await prisma.workspace.findUnique({
     where: { id: membership.workspace.id },
     include: { organization: true, creatorProfile: true },
@@ -86,30 +90,40 @@ async function legacyVerificationSnapshot(userId: string) {
   return { user, creator, state: normalizeVerificationState(creator), missing };
 }
 
-export async function GET() {
-  const userId = await getSessionUserId();
-  if (!userId) return privateJson({ ok: false, message: "ابتدا وارد حساب شو." }, { status: 401 });
-  return withWorkspaceSchemaFallback("me:creator-verification", async () => {
-    const snapshot = await verificationSnapshot(userId);
-    if (!snapshot) return privateJson({ ok: false, message: "حساب پیدا نشد." }, { status: 404 });
-    return privateJson({
-      ok: true,
-      workspace: { id: snapshot.workspace.id, displayName: snapshot.workspace.displayName, type: snapshot.workspace.type },
-      state: snapshot.state,
-      missing: snapshot.missing,
-      updatedAt: snapshot.creator?.updatedAt?.toISOString() ?? null,
-    });
-  }, async () => {
-    const legacy = await legacyVerificationSnapshot(userId);
-    if (!legacy) return privateJson({ ok: false, message: "حساب پیدا نشد." }, { status: 404 });
-    return privateJson({
-      ok: true,
-      workspace: null,
-      state: legacy.state,
-      missing: legacy.missing,
-      updatedAt: legacy.creator?.updatedAt?.toISOString() ?? null,
-      degraded: true,
-      code: WORKSPACE_SCHEMA_PENDING_CODE,
+export async function GET(request: Request) {
+  return withApiErrors("me:creator-verification:GET", "دریافت وضعیت احراز سازنده", async () => {
+    const userId = await getSessionUserId();
+    if (!userId) return privateJson({ ok: false, message: "ابتدا وارد حساب شو." }, { status: 401 });
+    const workspaceId = new URL(request.url).searchParams.get("workspaceId")?.trim() || null;
+    return withWorkspaceSchemaFallback("me:creator-verification", async () => {
+      const snapshot = await verificationSnapshot(userId, workspaceId);
+      if (!snapshot) return privateJson({ ok: false, message: "حساب پیدا نشد." }, { status: 404 });
+      return privateJson({
+        ok: true,
+        workspace: { id: snapshot.workspace.id, displayName: snapshot.workspace.displayName, type: snapshot.workspace.type },
+        state: snapshot.state,
+        missing: snapshot.missing,
+        updatedAt: snapshot.creator?.updatedAt?.toISOString() ?? null,
+      });
+    }, async () => {
+      if (workspaceId) {
+        return privateJson({
+          ok: false,
+          code: WORKSPACE_SCHEMA_PENDING_CODE,
+          message: "وضعیت احراز هویت انتخاب‌شده موقتاً در دسترس نیست. دوباره تلاش کن.",
+        }, { status: 503 });
+      }
+      const legacy = await legacyVerificationSnapshot(userId);
+      if (!legacy) return privateJson({ ok: false, message: "حساب پیدا نشد." }, { status: 404 });
+      return privateJson({
+        ok: true,
+        workspace: null,
+        state: legacy.state,
+        missing: legacy.missing,
+        updatedAt: legacy.creator?.updatedAt?.toISOString() ?? null,
+        degraded: true,
+        code: WORKSPACE_SCHEMA_PENDING_CODE,
+      });
     });
   });
 }
@@ -130,21 +144,29 @@ function verificationGuardResponse(state: VerificationState, missing: string[]) 
   return null;
 }
 
-export async function POST() {
-  const userId = await getSessionUserId();
-  if (!userId) return privateJson({ ok: false, message: "ابتدا وارد حساب شو." }, { status: 401 });
-  const limited = await authenticatedWriteRateLimit("creator-verification", userId, { limit: 5 });
-  if (limited) return limited;
+export async function POST(request: Request) {
+  return withApiErrors("me:creator-verification:POST", "ارسال درخواست احراز سازنده", async () => {
+    const userId = await getSessionUserId();
+    if (!userId) return privateJson({ ok: false, message: "ابتدا وارد حساب شو." }, { status: 401 });
+    const limited = await authenticatedWriteRateLimit("creator-verification", userId, { limit: 5 });
+    if (limited) return limited;
+    const body = await request.json().catch(() => null);
+    const workspaceId = body && typeof body === "object" && !Array.isArray(body) && typeof body.workspaceId === "string"
+      ? body.workspaceId.trim().slice(0, 160) || null
+      : null;
 
-  return withWorkspaceSchemaFallback(
-    "me:creator-verification",
-    () => submitWorkspaceVerification(userId),
-    () => submitLegacyVerification(userId),
-  );
+    return withWorkspaceSchemaFallback(
+      "me:creator-verification",
+      () => submitWorkspaceVerification(userId, workspaceId),
+      () => workspaceId
+        ? privateJson({ ok: false, code: WORKSPACE_SCHEMA_PENDING_CODE, message: "احراز هویت انتخاب‌شده فعلاً در دسترس نیست." }, { status: 503 })
+        : submitLegacyVerification(userId),
+    );
+  });
 }
 
-async function submitWorkspaceVerification(userId: string) {
-  const snapshot = await verificationSnapshot(userId);
+async function submitWorkspaceVerification(userId: string, workspaceId?: string | null) {
+  const snapshot = await verificationSnapshot(userId, workspaceId);
   if (!snapshot) return privateJson({ ok: false, message: "حساب پیدا نشد." }, { status: 404 });
   if (!canManageWorkspaceContent(snapshot.membership.role)) {
     return privateJson({ ok: false, message: "در این حساب اجازه ارسال درخواست احراز نداری." }, { status: 403 });
