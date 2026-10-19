@@ -45,6 +45,9 @@ const displayType = (type: string, reaction: string | null) => {
 const dateFormat = new Intl.DateTimeFormat("fa-IR", {
   year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit",
 });
+const PAGE_SIZE = 20;
+const formatDate = (raw: string) => { const date = new Date(raw); return Number.isNaN(date.getTime()) ? "نامشخص" : dateFormat.format(date); };
+const statusLabel = (state: "active" | "history", transition: string) => state === "active" ? "فعال" : transition === "removed" ? "لغوشده" : transition === "added" ? "ثبت‌شده" : transition;
 const buttonStyle = "min-h-10 cursor-pointer rounded-xl border border-violet-200 bg-white px-3 text-xs font-black text-violet-700 transition-colors duration-300 hover:bg-violet-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none";
 
 export function AdminProductAudience({ productId, initialType = "all" }: {
@@ -81,7 +84,7 @@ export function AdminProductAudience({ productId, initialType = "all" }: {
 
   useEffect(() => {
     const abort = new AbortController();
-    const params = new URLSearchParams({ state, page: String(page), pageSize: "20", sort });
+    const params = new URLSearchParams({ state, page: String(page), pageSize: String(PAGE_SIZE), sort });
     if (type !== "all") params.set("type", type);
     if (reaction !== "all" && (type === "all" || type === "reaction")) params.set("reactionType", reaction);
     if (search) params.set("search", search);
@@ -112,7 +115,8 @@ export function AdminProductAudience({ productId, initialType = "all" }: {
   }, [productId, state, type, reaction, search, from, to, sort, page, refresh]);
 
   const changeState = (value: "active" | "history") => { setState(value); setPage(1); };
-  const maxPage = Math.max(1, Math.ceil((data?.total ?? 0) / 20));
+  const maxPage = Math.max(1, Math.ceil((data?.total ?? 0) / PAGE_SIZE));
+  const clearFilters = () => { setType("all"); setReaction("all"); setQuery(""); setSearch(""); setFrom(""); setTo(""); setSort("newest"); setPage(1); };
   const filters = (
     <div className="mt-4 grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
       <RawagSelect label="نوع تعامل" value={type} options={types} onChange={value => { setType(value); setPage(1); setReaction("all"); }} />
@@ -128,6 +132,7 @@ export function AdminProductAudience({ productId, initialType = "all" }: {
       <label className="text-xs font-bold text-slate-600">تا تاریخ
         <input type="date" className="admin-input mt-2 w-full min-w-0" dir="ltr" value={to} onChange={event => { setTo(event.target.value); setPage(1); }} />
       </label>
+      <div className="flex items-end"><button type="button" className={buttonStyle + " w-full"} onClick={clearFilters}>پاک‌کردن فیلترها</button></div>
     </div>
   );
   return <section dir="rtl" className="min-w-0 rounded-[24px] border border-violet-100 bg-white p-4 text-right shadow-sm sm:p-5">
@@ -143,26 +148,48 @@ export function AdminProductAudience({ productId, initialType = "all" }: {
       )}
     </div>
     {filters}
-    {failure ? <p role="alert" className="mt-4 flex items-center gap-2 rounded-xl bg-rose-50 p-3 text-xs font-bold leading-6 text-rose-800"><AlertCircle size={16}/>{failure}</p> : null}
+    {failure ? <div role="alert" className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-rose-50 p-3 text-xs font-bold leading-6 text-rose-800">
+      <p className="flex min-w-0 items-center gap-2"><AlertCircle size={16} aria-hidden="true" className="shrink-0"/>{failure}</p>
+      <button type="button" className={buttonStyle} onClick={() => setRefresh(value => value + 1)} disabled={loading}>تلاش دوباره</button>
+    </div> : null}
     {loading ? <p role="status" className="mt-4 rounded-xl bg-slate-50 p-5 text-xs font-bold text-slate-600">در حال دریافت فهرست کاربران…</p> : !failure ? <>
       <p aria-live="polite" className="mt-4 text-xs font-bold leading-6 text-slate-600">
         {Number(data?.total ?? 0).toLocaleString("fa-IR")} تعامل قابل بازیابی · {Number(data?.uniqueUsers ?? 0).toLocaleString("fa-IR")} کاربر یکتا
       </p>
       {(data?.items ?? []).length ? (
-        <div className="mt-3 min-w-0 max-w-full overflow-x-auto rounded-2xl border border-slate-100">
+        <>
+        <div className="mt-3 grid min-w-0 gap-2 md:hidden">
+          {(data?.items ?? []).map(item => (
+            <article key={"mobile:" + item.id + ":" + item.type} className="min-w-0 rounded-2xl border border-violet-100 bg-white p-3 shadow-sm">
+              <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
+                <Link className="min-w-0 max-w-full break-words font-black text-violet-700 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-violet-600" href={"/admin/users/" + encodeURIComponent(item.user.id)}>
+                  {item.user.name || item.user.username || "کاربر بدون نام"}
+                </Link>
+                <span className="max-w-full rounded-lg bg-violet-50 px-2 py-1 text-xs font-bold text-violet-800">{displayType(item.type, item.reactionType)}</span>
+              </div>
+              <p dir="ltr" className="mt-1 break-all text-left text-[11px] text-slate-500">@{item.user.username || item.user.id}</p>
+              <div className="mt-3 grid grid-cols-2 gap-3 border-t border-slate-100 pt-3 text-xs">
+                <div className="min-w-0"><span className="block text-slate-500">{state === "active" ? "زمان ثبت" : "زمان تغییر"}</span><span className="mt-1 block font-bold text-slate-700">{formatDate(item.occurredAt)}</span></div>
+                <div className="min-w-0"><span className="block text-slate-500">وضعیت</span><span className="mt-1 block font-bold text-slate-700">{statusLabel(state, item.transition)}</span></div>
+              </div>
+            </article>
+          ))}
+        </div>
+        <div className="admin-scrollbar mt-3 hidden min-w-0 max-w-full overflow-x-auto rounded-2xl border border-slate-100 md:block">
           <table className="min-w-[650px] w-full text-right text-xs">
             <thead className="bg-violet-50 text-slate-700"><tr>
               <th className="p-3">کاربر</th><th className="p-3">نوع تعامل</th><th className="p-3">{state === "active" ? "زمان ثبت" : "زمان تغییر"}</th><th className="p-3">وضعیت</th>
             </tr></thead>
             <tbody>{(data?.items ?? []).map(item => <tr key={item.id + ":" + item.type} className="border-t border-slate-100">
-              <td className="p-3"><Link className="cursor-pointer font-black text-violet-700 underline-offset-4 hover:underline" href={"/admin/users/" + encodeURIComponent(item.user.id)}>{item.user.name || item.user.username || "کاربر بدون نام"}</Link>
+              <td className="p-3"><Link className="cursor-pointer font-black text-violet-700 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-violet-600" href={"/admin/users/" + encodeURIComponent(item.user.id)}>{item.user.name || item.user.username || "کاربر بدون نام"}</Link>
                 <div dir="ltr" className="max-w-48 truncate text-left text-[11px] text-slate-500" title={item.user.id}>@{item.user.username || item.user.id}</div></td>
               <td className="p-3 font-bold">{displayType(item.type, item.reactionType)}</td>
-              <td className="p-3 tabular-nums">{dateFormat.format(new Date(item.occurredAt))}</td>
-              <td className="p-3 font-bold">{state === "active" ? "فعال" : item.transition === "removed" ? "لغوشده" : item.transition === "added" ? "ثبت‌شده" : item.transition}</td>
+              <td className="p-3 tabular-nums">{formatDate(item.occurredAt)}</td>
+              <td className="p-3 font-bold">{statusLabel(state, item.transition)}</td>
             </tr>)}</tbody>
           </table>
         </div>
+        </>
       ) : <p className="mt-3 rounded-xl border border-dashed border-slate-200 p-6 text-center text-xs font-bold text-slate-500">برای این فیلتر، جزئیات قابل بازیابی وجود ندارد؛ آمار تجمیعی قدیمی لزوماً دارای فهرست کاربران نیست.</p>}
       <div className="mt-4 flex items-center justify-between gap-3 text-xs font-bold">
         <button type="button" className={buttonStyle} disabled={page <= 1} onClick={() => setPage(value => value - 1)}>صفحه قبل</button>

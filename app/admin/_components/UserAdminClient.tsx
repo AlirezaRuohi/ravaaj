@@ -23,7 +23,8 @@ import {
   WalletCards,
   X,
 } from "lucide-react";
-import { AdminToast, Badge, Button, Card, FilterSelect, PageHeader, PermissionNotice, RiskBadge, StatusBadge, cn } from "./AdminPrimitives";
+import { AdminToast, Badge, Button, Card, PageHeader, PermissionNotice, RiskBadge, StatusBadge, cn } from "./AdminPrimitives";
+import { RawagSelect as FilterSelect } from "@/components/forms/RawagSelect";
 import { formatMoney, getRisk, getStatus, type AnyRecord } from "../_lib/admin-config";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { useDebouncedValue } from "../_hooks/useDebouncedValue";
@@ -509,24 +510,34 @@ function UserTableRow({ user, onEdit, onDelete }: { user: AnyRecord; onEdit: (ro
 }
 
 function UserDrawer({ mode, form, saving, onAvatarBusyChange, onChange, onToggleRestriction, onClose, onSave }: { mode: "create" | "edit"; form: UserForm; saving: boolean; onAvatarBusyChange: (busy: boolean) => void; onChange: Dispatch<SetStateAction<UserForm>>; onToggleRestriction: (value: string) => void; onClose: () => void; onSave: () => void }) {
+  useEffect(() => {
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented || saving) return;
+      event.preventDefault();
+      onClose();
+    };
+    window.addEventListener("keydown", handleEscape);
+    return () => window.removeEventListener("keydown", handleEscape);
+  }, [onClose, saving]);
+
   return (
-    <div className="fixed inset-0 z-[90] flex justify-end bg-slate-950/45 p-3 backdrop-blur-sm" role="dialog" aria-modal="true">
-      <button className="absolute inset-0" aria-label="بستن" onClick={onClose} />
+    <div className="fixed inset-0 z-[90] flex justify-end bg-slate-950/45 p-3 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="admin-user-drawer-title">
+      <button type="button" className="absolute inset-0" aria-label="بستن فرم کاربر" onClick={onClose} disabled={saving} />
       <Card className="relative flex h-full w-full max-w-4xl flex-col overflow-hidden shadow-2xl">
         <div className="h-1 bg-violet-700" />
         <div className="flex items-start justify-between gap-3 border-b border-slate-100 p-4">
           <div className="min-w-0">
             <p className="text-xs font-black text-violet-700">{mode === "create" ? "کاربر جدید" : "ویرایش کاربر"}</p>
-            <h2 className="mt-1 truncate text-lg font-black text-slate-950">{mode === "create" ? "ساخت کاربر" : form.name || "ویرایش کاربر"}</h2>
+            <h2 id="admin-user-drawer-title" className="mt-1 truncate text-lg font-black text-slate-950">{mode === "create" ? "ساخت کاربر" : form.name || "ویرایش کاربر"}</h2>
             <div className="mt-2 flex flex-wrap gap-2"><StatusBadge status={form.status} /><RiskBadge risk={form.riskLevel} /></div>
           </div>
-          <button type="button" onClick={onClose} className="grid h-10 w-10 place-items-center rounded-2xl bg-slate-100 text-slate-600"><X className="h-5 w-5" /></button>
+          <button type="button" onClick={onClose} disabled={saving} aria-label="بستن فرم کاربر" className="grid h-10 w-10 cursor-pointer place-items-center rounded-2xl bg-slate-100 text-slate-600 transition-colors hover:bg-slate-200 focus-visible:outline-2 focus-visible:outline-violet-600 disabled:cursor-not-allowed disabled:opacity-50"><X className="h-5 w-5" /></button>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto p-4 admin-scrollbar">
           <UserFormFields form={form} onChange={onChange} onToggleRestriction={onToggleRestriction} onAvatarBusyChange={onAvatarBusyChange} mode={mode} />
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-white p-4">
-          <Button variant="secondary" onClick={onClose}>انصراف</Button>
+          <Button variant="secondary" onClick={onClose} disabled={saving}>انصراف</Button>
           <Button onClick={onSave} disabled={saving}>{saving ? "در حال ذخیره…" : mode === "create" ? "ثبت کاربر" : "ذخیره تغییرات"}</Button>
         </div>
       </Card>
@@ -558,26 +569,29 @@ export function DeleteUserDialog({ user, saving, onClose, onDelete }: { user: An
 
 export function UserFormFields({ form, onChange, onToggleRestriction, onAvatarBusyChange, mode = "edit" }: { form: UserForm; onChange: Dispatch<SetStateAction<UserForm>>; onToggleRestriction: (value: string) => void; onAvatarBusyChange?: (busy: boolean) => void; mode?: "create" | "edit" }) {
   const [activeTab, setActiveTab] = useState<UserFormTab>("basic");
-  const tabs: Array<{ id: UserFormTab; label: string; icon: ReactNode }> = [
+  const provisionalCreation = mode === "create" && (form.provisionedByAdmin || (!form.phone.trim() && !form.email.trim()));
+  const visibleTab = provisionalCreation ? "basic" : activeTab;
+  const allTabs: Array<{ id: UserFormTab; label: string; icon: ReactNode }> = [
     { id: "basic", label: "اطلاعات اصلی", icon: <Fingerprint className="h-4 w-4" /> },
     { id: "access", label: "وضعیت و امنیت", icon: <UserCog className="h-4 w-4" /> },
     { id: "finance", label: "مالی و اعتماد", icon: <WalletCards className="h-4 w-4" /> },
     { id: "moderation", label: "محدودیت و یادداشت", icon: <ShieldAlert className="h-4 w-4" /> },
   ];
+  const tabs = provisionalCreation ? allTabs.filter((tab) => tab.id === "basic") : allTabs;
 
   return (
     <div className="space-y-4">
       <div className="sticky top-0 z-10 rounded-2xl border border-slate-200 bg-white/95 p-2 shadow-sm backdrop-blur">
-        <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
           {tabs.map((tab) => (
-            <button key={tab.id} type="button" onClick={() => setActiveTab(tab.id)} className={cn("flex h-11 items-center justify-center gap-2 rounded-2xl text-xs font-black transition", activeTab === tab.id ? "bg-violet-700 text-white shadow-lg shadow-violet-100" : "bg-slate-50 text-slate-600 hover:bg-slate-100")}>
+            <button key={tab.id} type="button" onClick={() => setActiveTab(tab.id)} className={cn("flex h-11 items-center justify-center gap-2 rounded-2xl text-xs font-black transition", visibleTab === tab.id ? "bg-violet-700 text-white shadow-lg shadow-violet-100" : "bg-slate-50 text-slate-600 hover:bg-slate-100")}>
               {tab.icon}{tab.label}
             </button>
           ))}
         </div>
       </div>
 
-      {activeTab === "basic" ? (
+      {visibleTab === "basic" ? (
         <FormSection title="اطلاعات اصلی کاربر" description={mode === "create" ? "می‌توان پروفایل فاقد اطلاعات تماس را بدون ایجاد امکان ورود ثبت کرد." : "اطلاعات تماس اختیاری‌اند و تغییر آن‌ها به معنی تحویل پروفایل یا تأیید هویت نیست."} icon={<UserCheck className="h-5 w-5" />}>
           {mode === "create" ? <label className="mb-4 flex cursor-pointer items-center gap-3 rounded-2xl border border-violet-100 bg-violet-50/60 p-4 text-sm font-black text-violet-900">
             <input type="checkbox" checked={form.provisionedByAdmin} onChange={(e) => onChange({ ...form, provisionedByAdmin: e.target.checked })} className="h-4 w-4 accent-violet-700" />
@@ -588,29 +602,30 @@ export function UserFormFields({ form, onChange, onToggleRestriction, onAvatarBu
               شماره و ایمیل خالی هستند؛ با ثبت فرم، پروفایل موقتِ بدون امکان ورود به طور خودکار ساخته می‌شود. فقط نام را وارد کن. برای ساخت حساب دارای امکان ورود، شماره یا ایمیل معتبر درج کن.
             </div>
           ) : null}
+          {provisionalCreation ? <p role="status" className="mb-3 rounded-xl bg-amber-50 px-3 py-2 text-xs font-bold leading-6 text-amber-900">در حالت پروفایل موقت فقط نام، نام نمایشی، شماره یا ایمیل اختیاری، شهر، تصویر و توضیح ذخیره می‌شوند. تأیید هویت و تحویل حساب نیازمند فرایند جداگانه و معتبر است.</p> : null}
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {mode === "create" ? <Field label="شناسه سفارشی / اختیاری"><input className="admin-input" value={form.id} onChange={(e) => onChange({ ...form, id: e.target.value })} placeholder="خالی بماند خودکار ساخته می‌شود" dir="ltr" /></Field> : <Field label="شناسه کاربر"><input className="admin-input bg-slate-50" value={form.id} readOnly dir="ltr" /></Field>}
+            {mode === "create" && !provisionalCreation ? <Field label="شناسه سفارشی / اختیاری"><input className="admin-input" value={form.id} onChange={(e) => onChange({ ...form, id: e.target.value })} placeholder="خالی بماند خودکار ساخته می‌شود" dir="ltr" /></Field> : mode === "edit" ? <Field label="شناسه کاربر"><input className="admin-input bg-slate-50" value={form.id} readOnly dir="ltr" /></Field> : null}
             <Field label="نام و نام خانوادگی"><input className="admin-input" value={form.name} onChange={(e) => onChange({ ...form, name: e.target.value })} placeholder="مثلاً علی رضایی" /></Field>
             <Field label="نام نمایشی"><input className="admin-input" value={form.displayName} onChange={(e) => onChange({ ...form, displayName: e.target.value })} /></Field>
-            <Field label="نام کاربری"><input className="admin-input" value={form.username} onChange={(e) => onChange({ ...form, username: e.target.value })} placeholder="username" dir="ltr" /></Field>
+            {!provisionalCreation ? <Field label="نام کاربری"><input className="admin-input" value={form.username} onChange={(e) => onChange({ ...form, username: e.target.value })} placeholder="username" dir="ltr" /></Field> : null}
             <Field label="موبایل"><input className="admin-input" value={form.phone} onChange={(e) => onChange({ ...form, phone: e.target.value })} placeholder="0912…" dir="ltr" /></Field>
             <Field label="ایمیل"><input className="admin-input" value={form.email} onChange={(e) => onChange({ ...form, email: e.target.value })} placeholder="user@example.com" dir="ltr" /></Field>
-            <Field label="کد ملی"><input className="admin-input" value={form.nationalCode} onChange={(e) => onChange({ ...form, nationalCode: normalizeNationalCode(e.target.value).slice(0, 10) })} inputMode="numeric" maxLength={10} placeholder="۱۰ رقم و یکتا" dir="ltr" /></Field>
-            <Field label="تاریخ تولد"><input className="admin-input" value={form.birthDate} onChange={(e) => onChange({ ...form, birthDate: e.target.value })} placeholder="۱۳۷۸/۰۴/۲۱" /></Field>
-            <FilterSelect label="جنسیت" value={form.gender} onChange={(value) => onChange({ ...form, gender: value })} options={[{ value: "not_set", label: "ثبت نشده" }, { value: "male", label: "مرد" }, { value: "female", label: "زن" }, { value: "other", label: "سایر" }]} />
-            <Field label="استان"><input className="admin-input" value={form.province} onChange={(e) => onChange({ ...form, province: e.target.value })} /></Field>
+            {!provisionalCreation ? <Field label="کد ملی"><input className="admin-input" value={form.nationalCode} onChange={(e) => onChange({ ...form, nationalCode: normalizeNationalCode(e.target.value).slice(0, 10) })} inputMode="numeric" maxLength={10} placeholder="۱۰ رقم و یکتا" dir="ltr" /></Field> : null}
+            {!provisionalCreation ? <Field label="تاریخ تولد"><input className="admin-input" value={form.birthDate} onChange={(e) => onChange({ ...form, birthDate: e.target.value })} placeholder="۱۳۷۸/۰۴/۲۱" /></Field> : null}
+            {!provisionalCreation ? <FilterSelect label="جنسیت" value={form.gender} onChange={(value) => onChange({ ...form, gender: value })} options={[{ value: "not_set", label: "ثبت نشده" }, { value: "male", label: "مرد" }, { value: "female", label: "زن" }, { value: "other", label: "سایر" }]} /> : null}
+            {!provisionalCreation ? <Field label="استان"><input className="admin-input" value={form.province} onChange={(e) => onChange({ ...form, province: e.target.value })} /></Field> : null}
             <Field label="شهر"><input className="admin-input" value={form.city} onChange={(e) => onChange({ ...form, city: e.target.value })} /></Field>
-            <Field label="کد پستی"><input className="admin-input" value={form.postalCode} onChange={(e) => onChange({ ...form, postalCode: e.target.value })} dir="ltr" /></Field>
+            {!provisionalCreation ? <Field label="کد پستی"><input className="admin-input" value={form.postalCode} onChange={(e) => onChange({ ...form, postalCode: e.target.value })} dir="ltr" /></Field> : null}
           </div>
           <div className="grid gap-3 md:grid-cols-2">
-            <Field label="آدرس"><input className="admin-input" value={form.address} onChange={(e) => onChange({ ...form, address: e.target.value })} /></Field>
+            {!provisionalCreation ? <Field label="آدرس"><input className="admin-input" value={form.address} onChange={(e) => onChange({ ...form, address: e.target.value })} /></Field> : null}
             <AdminAvatarUploadField value={form.avatarUrl} ownerId={mode === "edit" ? form.id : undefined} onBusyChange={onAvatarBusyChange} onChange={(avatarUrl) => onChange((current) => ({ ...current, avatarUrl }))} />
           </div>
           <Field label="بیو / توضیح پروفایل"><textarea className="admin-textarea" value={form.bio} onChange={(e) => onChange({ ...form, bio: e.target.value })} /></Field>
         </FormSection>
       ) : null}
 
-      {activeTab === "access" ? (
+      {visibleTab === "access" ? (
         <FormSection
           title="وضعیت و امنیت"
           description="این بخش وضعیت و محدودیت‌های حساب کاربری را مدیریت می‌کند؛ مجوزهای پنل مدیریت فقط از حساب‌های مستقل ادمین اعمال می‌شوند."
@@ -639,7 +654,7 @@ export function UserFormFields({ form, onChange, onToggleRestriction, onAvatarBu
         </FormSection>
       ) : null}
 
-      {activeTab === "finance" ? (
+      {visibleTab === "finance" ? (
         <FormSection title="مالی، اعتماد و رشد" description="اطلاعات پشتیبانی و تصمیم‌گیری عملیاتی کاربر." icon={<WalletCards className="h-5 w-5" />}>
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             <div className="rounded-2xl border border-violet-100 bg-violet-50/60 p-3">
@@ -658,7 +673,7 @@ export function UserFormFields({ form, onChange, onToggleRestriction, onAvatarBu
         </FormSection>
       ) : null}
 
-      {activeTab === "moderation" ? (
+      {visibleTab === "moderation" ? (
         <FormSection title="محدودیت‌ها و یادداشت داخلی" description="برای هر محدودیت یا تغییر وضعیت مهم، دلیل قابل پیگیری ثبت شود." icon={<ShieldAlert className="h-5 w-5" />}>
           <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
             {RESTRICTION_OPTIONS.map((item) => {

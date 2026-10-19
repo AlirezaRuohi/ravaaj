@@ -900,18 +900,22 @@ export async function updateAdminProduct(idOrSlug: string, payload: ProductSaveP
   if (requestKey && !/^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(requestKey)) {
     return { ok: false as const, status: 400, error: "شناسه درخواست نامعتبر است." };
   }
+  const current = await prisma.product.findFirst({ where: { OR: [{ id: decodeSlug(idOrSlug) }, { slug: decodeSlug(idOrSlug) }] }, select: adminProductSelect });
+  if (!current) return { ok: false as const, status: 404, error: "محصول پیدا نشد." };
   if (requestKey) {
     const completed = await prisma.adminRecord.findUnique({
       where: { entity_recordId: { entity: "adminProductSaveRequests", recordId: requestKey } },
       select: { data: true },
     });
     const d = completed?.data;
-    if (d && typeof d === "object" && !Array.isArray(d) && str((d as JsonRecord).productId) === decodeSlug(idOrSlug)) {
-      return { ok: true as const, message: "تغییرات این درخواست قبلاً ذخیره شده است.", data: await getAdminProduct(idOrSlug) };
+    const completedProductId = d && typeof d === "object" && !Array.isArray(d) ? str((d as JsonRecord).productId) : "";
+    if (completedProductId === current.id) {
+      return { ok: true as const, message: "تغییرات این درخواست قبلاً ذخیره شده است.", data: await getAdminProduct(current.id) };
+    }
+    if (completedProductId) {
+      return { ok: false as const, status: 409, error: "شناسه درخواست قبلاً برای محصول دیگری استفاده شده است." };
     }
   }
-  const current = await prisma.product.findFirst({ where: { OR: [{ id: decodeSlug(idOrSlug) }, { slug: decodeSlug(idOrSlug) }] }, select: adminProductSelect });
-  if (!current) return { ok: false as const, status: 404, error: "محصول پیدا نشد." };
   const currentMeta = asRecord(current.metadata);
   const title = str(payload.title ?? payload.name) || current.title;
   const requestedSlug = str(payload.slug) || current.slug;
@@ -937,7 +941,9 @@ export async function updateAdminProduct(idOrSlug: string, payload: ProductSaveP
   const meta = buildMetadata({ payload, existingMeta: current.metadata, title, slug, status, category, kind, stage, creatorName, contact, coverImage, gallery, iconImage });
   const publishAt = dateOrNull(payload.publishedAt) ?? (["approved", "published"].includes(status) ? current.publishedAt ?? new Date() : current.publishedAt);
 
-  const ownership = await prisma.$transaction(async (tx) => {
+  let ownership: { creatorId: string; ownerWorkspaceId: string; createdOwnerId: string | null };
+  try {
+    ownership = await prisma.$transaction(async (tx) => {
     const owner = newOwner ? await createProvisionalOwnerInTransaction(tx, newOwner, ctx) : null;
     const resolvedCreatorId = owner?.userId ?? creatorId;
     const exists = await tx.user.findUnique({ where: { id: resolvedCreatorId }, select: { id: true } });
@@ -1006,7 +1012,24 @@ export async function updateAdminProduct(idOrSlug: string, payload: ProductSaveP
       },
     });
     return { creatorId: resolvedCreatorId, ownerWorkspaceId, createdOwnerId: owner?.userId ?? null };
-  });
+    });
+  } catch (error) {
+    const conflict = error && typeof error === "object" && "code" in error && error.code === "P2002";
+    if (requestKey && conflict) {
+      const completed = await prisma.adminRecord.findUnique({
+        where: { entity_recordId: { entity: "adminProductSaveRequests", recordId: requestKey } },
+        select: { data: true },
+      });
+      const d = completed?.data;
+      const completedProductId = d && typeof d === "object" && !Array.isArray(d) ? str((d as JsonRecord).productId) : "";
+      if (completedProductId === current.id) {
+        return { ok: true as const, message: "تغییرات این درخواست قبلاً ذخیره شده است.", data: await getAdminProduct(current.id) };
+      }
+      if (completedProductId) return { ok: false as const, status: 409, error: "شناسه درخواست قبلاً برای محصول دیگری استفاده شده است." };
+    }
+    console.error("[admin:product-update]", { code: conflict ? "P2002" : "UPDATE_FAILED" });
+    return { ok: false as const, status: conflict ? 409 : 500, error: conflict ? "شناسه محصول یا مالک تکراری است." : "ذخیره محصول انجام نشد؛ دوباره تلاش کن." };
+  }
   await markManagedMediaAttachedFromValue({ coverImage, iconImage, gallery, videoUrl: payload.videoUrl ?? current.videoUrl, badges: payload.badges, ownerAvatar: newOwner?.avatarUrl }).catch((error) => console.error("[admin:product-media-attachment]", error));
   await kickNotificationDispatch();
 
