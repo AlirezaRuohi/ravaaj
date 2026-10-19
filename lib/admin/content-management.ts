@@ -7,6 +7,7 @@ import { getNeedRank } from "@/lib/data/ranking";
 import { DEFAULT_NEED_TIMELINE_STEPS } from "@/lib/data/needs";
 import { getNeedSignalCounts, getNeedSignalCountsForSlugs } from "@/lib/data/interactions";
 import { normalizeContentCategory } from "@/lib/content-taxonomy";
+import { readPublicNeedBadge, MAX_PUBLIC_NEED_BADGE_LENGTH } from "@/lib/needs/public-badge";
 import { calculateEndAt } from "@/lib/campaign-finance";
 import { campaignFundingPolicyText, validateCampaignFinancialTerms } from "@/lib/campaign-rules";
 import { campaignPlatformFeePercent, normalizeCampaignFeePercent } from "@/lib/campaign-platform-settings";
@@ -98,6 +99,7 @@ type ContentSavePayload = {
   currentSolution?: unknown;
   problemContext?: unknown;
   solutionStatus?: unknown;
+  publicNeedBadge?: unknown;
   expectedPrice?: unknown;
   urgency?: unknown;
   referenceUrl?: unknown;
@@ -524,6 +526,9 @@ function buildNeedMeta(payload: ContentSavePayload, existingMeta: unknown, args:
     similarNeedSlugs,
     currentSolutions,
     solutionStatus: str(payload.solutionStatus ?? meta.solutionStatus) || null,
+    publicNeedBadge: payload.publicNeedBadge !== undefined
+      ? str(payload.publicNeedBadge).slice(0, MAX_PUBLIC_NEED_BADGE_LENGTH)
+      : readPublicNeedBadge(meta),
     stage: str(payload.stage ?? meta.stage) || null,
     currentSolution: str(payload.currentSolution ?? payload.problemContext ?? meta.currentSolution) || null,
     timelineSteps,
@@ -595,6 +600,7 @@ function toAdminNeed(n: AdminNeedRow, rankInfo?: NeedAdminRank | null) {
     currentSolution: n.currentSolution ?? str(meta.currentSolution),
     currentSolutions: safeJson(meta.currentSolutions, []),
     solutionStatus: str(meta.solutionStatus),
+    publicNeedBadge: readPublicNeedBadge(meta),
     stage: n.stage ?? str(meta.stage),
     timelineSteps: safeJson(meta.timelineSteps ?? meta.customTimeline, DEFAULT_NEED_TIMELINE_STEPS),
     builderUpdateText: str(meta.builderUpdateText ?? asRecord(meta.builderUpdate).text),
