@@ -443,7 +443,7 @@ const sidebarGroups: SidebarNavGroup[] = [
     title: "رواج پلاس",
     icon: Star,
     items: [
-      { id: "ravaj-plus", title: "رواج پلاس و اشتراک", icon: Star, href: "/me/revenue?view=pro" },
+      { id: "ravaj-plus", title: "پلن‌ها و اشتراک", icon: Star, href: "/me/revenue/plus" },
     ],
   },
   {

@@ -152,7 +152,10 @@ const navGroups: DashboardNavGroup[] = [
     label: "رواج پلاس",
     icon: Sparkles,
     items: [
-      { label: "رواج پلاس و اشتراک", href: "/me/revenue?view=pro", icon: Sparkles },
+      { label: "پلن‌ها و اشتراک", href: "/me/revenue/plus", icon: Sparkles },
+      { label: "خدمات تکی", href: "/me/revenue/plus/services", icon: LayoutGrid },
+      { label: "امکانات من", href: "/me/revenue/plus/benefits", icon: Gift },
+      { label: "پیگیری خدمات", href: "/me/revenue/plus/tracking", icon: CreditCard },
     ],
   },
   {

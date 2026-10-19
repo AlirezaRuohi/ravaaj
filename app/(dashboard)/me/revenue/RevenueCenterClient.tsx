@@ -454,7 +454,6 @@ export default function RevenueCenterClient() {
   const tabs: Array<{ id: View; label: string; icon: typeof Rocket }> = [
     { id: "overview", label: "نمای کلی", icon: BarChart3 },
     { id: "promotions", label: "افزایش دیده‌شدن", icon: Rocket },
-    { id: "pro", label: "رواج پلاس", icon: Sparkles },
     ...(insights?.purchases?.length
       ? [{ id: "insights" as const, label: "گزارش‌های قبلی", icon: BriefcaseBusiness }]
       : []),
