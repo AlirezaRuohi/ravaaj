@@ -863,7 +863,7 @@ function DashboardTopbar({
                   {[
                     { label: "حساب و تنظیمات", href: "/me?view=account", icon: Settings },
                     { label: "هویت و نمایش عمومی", href: "/me/workspaces?view=identity", icon: UserRound },
-                    { label: "رواج پلاس", href: "/me/revenue?view=pro", icon: Sparkles },
+                    { label: "رواج پلاس", href: "/me/revenue/plus", icon: Sparkles },
                   ].map((item) => {
                     const Icon = item.icon;
                     return (
