@@ -153,7 +153,7 @@ export default function RankingHistory({
 
   return (
     <section dir="rtl" className="mx-auto w-full max-w-[1500px] px-3 pb-20 sm:px-5 lg:px-6 xl:px-10">
-      <div className="mt-8 border-t border-violet-100 pt-8 sm:mt-12 sm:pt-12">
+      <div className="mt-4 border-t border-violet-100 pt-7 sm:mt-6 sm:pt-9">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <div className="inline-flex items-center gap-2 text-sm font-black text-[#6426f3]">

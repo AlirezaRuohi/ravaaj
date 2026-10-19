@@ -257,14 +257,14 @@ export default function RankingClient({
     <div
       dir="rtl"
       style={{ direction: "rtl" }}
-      className="relative min-h-screen w-full overflow-x-hidden bg-[#FBFAFF] text-right text-[#111827]"
+      className="relative w-full overflow-x-hidden bg-[#FBFAFF] text-right text-[#111827]"
     >
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 top-0 h-[680px] bg-[radial-gradient(circle_at_10%_0%,rgba(167,139,250,0.28)_0%,rgba(255,255,255,0)_34%),radial-gradient(circle_at_90%_18%,rgba(196,181,253,0.26)_0%,rgba(255,255,255,0)_31%),linear-gradient(180deg,#F6F1FF_0%,#FFFFFF_58%,rgba(251,250,255,0)_100%)]"
       />
 
-      <div className="relative mx-auto w-full max-w-[1760px] px-3 pb-16 sm:px-5 lg:px-6 xl:px-10">
+      <div className="relative mx-auto w-full max-w-[1760px] px-3 pb-3 sm:px-5 sm:pb-5 lg:px-6 xl:px-10">
         <section
           ref={heroRef}
           onPointerMove={(event) => updateHeroMotion(event.clientX, event.clientY, event.pointerType)}
