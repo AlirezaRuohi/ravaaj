@@ -79,7 +79,7 @@ export async function POST(request: Request) {
       actionType: "personal_invitation_create",
       targetEntity: PERSONAL_INVITATION_ENTITY,
       targetId: token,
-      after: { ...parsed.data, active: true },
+      after: { active: true },
     });
     return record;
   });
@@ -130,10 +130,46 @@ export async function PATCH(request: Request) {
       actionType: active === previousData.active ? "personal_invitation_update" : "personal_invitation_status_change",
       targetEntity: PERSONAL_INVITATION_ENTITY,
       targetId: token,
-      before: previousData,
-      after: { ...parsed.data, active },
+      before: { active: previousData.active },
+      after: { active },
     });
     return record;
   });
   return reply({ ok: true, item: publicPersonalInvitation(updated) });
+}
+
+export async function DELETE(request: Request) {
+  const session = await getAdminSession();
+  if (!session) return reply({ message: "ابتدا وارد پنل مدیریت شو." }, 401);
+  if (!hasPermission(session, writePermissions)) return reply({ message: "دسترسی حذف دعوت‌نامه نداری." }, 403);
+  if (!isSameOriginMutation(request)) return reply({ message: "مبدأ درخواست معتبر نیست." }, 403);
+  const rate = await consumeRateLimit({ namespace: "admin-personal-invitation-delete", identifier: session.adminId, limit: 30, windowSeconds: 3600 });
+  if (!rate.allowed) return rateLimitResponse(rate.retryAfter);
+  const body = await readBoundedJsonObject(request, 1024);
+  if (!body.ok) return reply({ message: body.message }, body.status);
+  const token = body.value.token;
+  if (typeof token !== "string" || !PERSONAL_INVITATION_TOKEN_RE.test(token)) return reply({ message: "شناسه دعوت‌نامه معتبر نیست." }, 400);
+
+  const context = {
+    actorAdminId: session.adminId, actorEmail: session.email,
+    ipAddress: getClientIp(request), userAgent: request.headers.get("user-agent") ?? undefined,
+  };
+  try {
+    await prisma.$transaction(async (tx) => {
+      await tx.adminRecord.delete({
+        where: { entity_recordId: { entity: PERSONAL_INVITATION_ENTITY, recordId: token } },
+      });
+      await appendAdminAudit(tx, context, {
+        actionType: "personal_invitation_hard_delete",
+        targetEntity: PERSONAL_INVITATION_ENTITY,
+        targetId: token,
+        reason: "Permanent deletion initiated by admin",
+        after: { deleted: true },
+      });
+    });
+    return reply({ ok: true, message: "دعوت‌نامه از جدول اصلی حذف شد." });
+  } catch (error) {
+    if (error && typeof error === "object" && "code" in error && error.code === "P2025") return reply({ message: "دعوت‌نامه یافت نشد." }, 404);
+    throw error;
+  }
 }

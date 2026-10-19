@@ -1,9 +1,5 @@
-import PersonalInvitationsClient from "./PersonalInvitationsClient";
-
-export const metadata = {
-  title: "دعوت‌نامه‌های شخصی | مدیریت رواج",
-};
+import { redirect } from "next/navigation";
 
 export default function AdminPersonalInvitationsPage() {
-  return <PersonalInvitationsClient />;
+  redirect("/admin/referral-links?view=personal");
 }

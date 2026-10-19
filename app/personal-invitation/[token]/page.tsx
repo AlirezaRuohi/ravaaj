@@ -1,8 +1,9 @@
+import InvitationBanner from "@/components/invitations/InvitationBanner";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowUpLeft, ExternalLink, Gift, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowLeft, ArrowUpLeft, ExternalLink, Gift, ShieldCheck, Package } from "lucide-react";
 import { getPublicPersonalInvitation } from "@/lib/invitations/personal";
 
 export const dynamic = "force-dynamic";
@@ -45,7 +46,7 @@ export default async function PersonalInvitationPage({ params }: Props) {
           <span className="inline-flex min-h-10 items-center gap-2 rounded-full border border-amber-200 bg-gradient-to-l from-amber-50 to-[#fff5ce] px-4 py-2 text-xs font-black text-amber-900 shadow-[0_10px_26px_rgba(245,158,11,.09)] sm:text-sm">
             <Gift className="h-4 w-4 text-amber-700" />
             یک دعوت ویژه، برای یک شروع تازه
-            <Sparkles className="h-4 w-4 text-amber-600" />
+
           </span>
 
           <p className="mt-7 max-w-full break-words text-lg font-black leading-9 text-violet-700 sm:mt-9 sm:text-xl">{invitation.recipientName} عزیز،</p>
@@ -59,7 +60,7 @@ export default async function PersonalInvitationPage({ params }: Props) {
           <div className="mt-7 max-w-[600px] rounded-[1.35rem] border border-violet-100 bg-white/90 p-3.5 shadow-[0_16px_48px_rgba(75,32,145,.055)] sm:p-4">
             <div className="flex min-w-0 items-center gap-3">
               <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-violet-100 text-violet-700">
-                <Sparkles className="h-6 w-6" />
+                <Package className="h-6 w-6" />
               </span>
               <div className="min-w-0 flex-1">
                 <p className="text-[11px] font-black text-violet-600 sm:text-xs">محصولی که توجه ما را جلب کرده</p>
@@ -87,7 +88,7 @@ export default async function PersonalInvitationPage({ params }: Props) {
 
         <div className="relative mx-auto flex w-full max-w-[650px] items-center justify-center lg:max-w-none">
           <div aria-hidden className="pointer-events-none absolute inset-[12%_10%] -z-10 rounded-full bg-violet-200/45 blur-[80px]" />
-          <Image src="/images/personal-invitation/banner.svg" width={760} height={690} priority alt="پاکت بنفش دعوت ویژه رواج، همراه با نمادهای خلاقیت و محصولات دیجیتال" className="h-auto w-full drop-shadow-[0_22px_32px_rgba(84,36,152,.10)]" />
+          <InvitationBanner priority className="h-auto w-full drop-shadow-[0_22px_32px_rgba(84,36,152,.10)]" />
         </div>
       </section>
       <footer className="mx-auto flex max-w-[1370px] flex-wrap items-center justify-between gap-3 border-t border-violet-100 px-4 py-5 text-[11px] font-medium text-slate-500 sm:px-7 lg:px-10">

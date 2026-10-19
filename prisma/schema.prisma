@@ -2439,3 +2439,26 @@ model ServiceStatusSnapshot {
   @@index([checkedAt])
   @@map("service_status_snapshots")
 }
+
+model ReferralLinkVisit {
+  id          String   @id @default(cuid())
+  code        String
+  visitorHash String
+  viewCount   Int      @default(1)
+  firstSeenAt DateTime @default(now())
+  lastSeenAt  DateTime @updatedAt
+
+  @@unique([code, visitorHash])
+  @@index([code, lastSeenAt])
+  @@map("referral_link_visits")
+}
+
+model ReferralLinkSignup {
+  id        String   @id @default(cuid())
+  code      String
+  userId    String   @unique
+  createdAt DateTime @default(now())
+
+  @@index([code, createdAt])
+  @@map("referral_link_signups")
+}

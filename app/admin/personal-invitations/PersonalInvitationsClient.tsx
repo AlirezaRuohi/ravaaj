@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import Image from "next/image";
-import { ArrowUpLeft, Check, Copy, ExternalLink, Gift, Link2, Loader2, Pencil, Plus, RefreshCw, Search, Send, ShieldCheck, Sparkles, X } from "lucide-react";
+import InvitationBanner from "@/components/invitations/InvitationBanner";
+import { ArrowUpLeft, Check, Copy, ExternalLink, Gift, Link2, Loader2, Pencil, Plus, RefreshCw, Package, Search, Send, ShieldCheck, Sparkles, Trash2, X } from "lucide-react";
 import type { PersonalInvitation } from "@/lib/invitations/personal";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 
@@ -16,7 +16,7 @@ const labelClass = "mb-2 block text-xs font-black text-slate-700";
 const buttonClass = "inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-violet-700 px-5 py-3 text-sm font-black text-white transition hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-50";
 const inviteUrl = (token: string) => "https://rawag.ir/personal-invitation/" + token;
 
-export default function PersonalInvitationsClient() {
+export default function PersonalInvitationsClient({ embedded = false }: { embedded?: boolean }) {
   const formRef = useRef<HTMLFormElement>(null);
   const [items, setItems] = useState<PersonalInvitation[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -30,6 +30,7 @@ export default function PersonalInvitationsClient() {
   const [productUrl, setProductUrl] = useState("");
   const [editingToken, setEditingToken] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const [deleteTarget, setDeleteTarget] = useState<PersonalInvitation | null>(null);
 
   const load = useCallback(async (cursor?: string) => {
     if (cursor) setLoadingMore(true);
@@ -113,6 +114,30 @@ export default function PersonalInvitationsClient() {
     }
   }
 
+  async function deleteInvitation() {
+    if (!deleteTarget || working || !canWrite) return;
+    setWorking(true);
+    setNotice(null);
+    try {
+      const response = await fetch(ENDPOINT, {
+        method: "DELETE", credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: deleteTarget.token }),
+      });
+      const data = await response.json().catch(() => null) as { ok?: boolean; message?: string } | null;
+      if (!response.ok || !data?.ok) throw new Error(data?.message || "حذف دعوت‌نامه انجام نشد.");
+      const removed = deleteTarget.token;
+      setItems((current) => current.filter((item) => item.token !== removed));
+      if (editingToken === removed) reset();
+      setDeleteTarget(null);
+      setNotice({ ok: true, message: "دعوت‌نامه و اطلاعات اصلی آن برای همیشه از جدول دعوت‌نامه‌ها حذف شد." });
+    } catch (error) {
+      setNotice({ ok: false, message: error instanceof Error ? error.message : "خطا در حذف دعوت‌نامه." });
+    } finally {
+      setWorking(false);
+    }
+  }
+
   async function copy(value: string) {
     try {
       await navigator.clipboard.writeText(value);
@@ -137,11 +162,11 @@ export default function PersonalInvitationsClient() {
 
   return (
     <div dir="rtl" className="space-y-6">
-      <div className="relative overflow-hidden rounded-[1.8rem] border border-violet-100 bg-gradient-to-l from-violet-100/75 via-white to-white px-5 py-7 shadow-sm sm:px-8">
+      {!embedded ? <div className="relative overflow-hidden rounded-[1.8rem] border border-violet-100 bg-gradient-to-l from-violet-100/75 via-white to-white px-5 py-7 shadow-sm sm:px-8">
         <span className="inline-flex items-center gap-2 rounded-full bg-white/85 px-3 py-2 text-xs font-black text-violet-700"><Gift className="h-4 w-4" />رشد و ارتباط با سازندگان</span>
         <h1 className="mt-4 text-2xl font-black tracking-tight text-slate-950 sm:text-3xl">دعوت‌نامه‌های شخصی رواج</h1>
         <p className="mt-2 max-w-3xl text-sm font-medium leading-8 text-slate-600">برای سازنده‌ای که شناسایی کرده‌ای، دعوت‌نامه‌ای با نام خودش و محصولش بساز. لینک آماده را کپی کن یا مستقیم در تلگرام به اشتراک بگذار؛ حتی اگر مخاطب هنوز حساب رواج نداشته باشد.</p>
-      </div>
+      </div> : null}
       {notice ? <div role="status" className={notice.ok ? "rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-bold leading-7 text-emerald-900" : "rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-bold leading-7 text-rose-800"}>{notice.message}</div> : null}
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.04fr)_minmax(300px,.96fr)]">
@@ -179,13 +204,13 @@ export default function PersonalInvitationsClient() {
         <section className="relative flex min-w-0 flex-col overflow-hidden rounded-[1.7rem] border border-violet-100 bg-[radial-gradient(ellipse_at_40%_25%,rgba(221,214,254,.8),transparent_65%),linear-gradient(150deg,#ffffff,#fbfaff)] p-5 shadow-sm sm:p-7" aria-label="پیش‌نمایش دعوت‌نامه">
           <div className="flex items-center gap-2 text-sm font-black text-violet-700"><Sparkles className="h-4 w-4" />پیش‌نمایش اطلاعات مخاطب</div>
           <div className="relative mx-auto mt-3 w-full max-w-[370px]">
-            <Image src="/images/personal-invitation/banner.svg" width={760} height={690} alt="تصویر پاکت دعوت ویژه رواج" className="h-auto w-full" />
+            <InvitationBanner className="h-auto w-full" />
           </div>
           <div className="relative mt-auto rounded-[1.3rem] border border-violet-100 bg-white/85 px-5 py-4 shadow-sm">
             <p className="break-words text-sm font-black text-violet-700">{recipientName.trim() || "نام مخاطب"} عزیز،</p>
             <h3 className="mt-2 text-lg font-black leading-8 text-slate-950">ما به آنچه ساخته‌اید توجه کرده‌ایم.</h3>
             <div className="mt-3 flex min-w-0 items-center gap-2 rounded-xl bg-violet-50 px-3 py-3 text-sm text-violet-800">
-              <Gift className="h-4 w-4 shrink-0" /><span className="min-w-0 break-words font-black">{productName.trim() || "نام محصول شما"}</span>
+              <Package className="h-4 w-4 shrink-0" /><span className="min-w-0 break-words font-black">{productName.trim() || "نام محصول شما"}</span>
             </div>
             <p className="mt-3 text-xs leading-6 text-slate-500">این فقط پیش‌نمایش است؛ آدرس نهایی پس از ذخیره ساخته می‌شود.</p>
           </div>
@@ -210,6 +235,7 @@ export default function PersonalInvitationsClient() {
                   <button type="button" onClick={() => void copy(inviteUrl(item.token))} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-violet-700 px-3 text-xs font-black text-white hover:bg-violet-800"><Copy className="h-4 w-4" />کپی لینک</button>
                   {item.active ? <a href={inviteUrl(item.token)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-violet-100 bg-white px-3 text-xs font-black text-violet-700 hover:bg-violet-50"><ExternalLink className="h-4 w-4" />نمایش</a> : null}
                   {item.active ? <button type="button" onClick={() => shareTelegram(item)} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-sky-100 bg-sky-50 px-3 text-xs font-black text-sky-700 hover:bg-sky-100"><Send className="h-4 w-4" />ارسال در تلگرام</button> : null}
+                  {canWrite ? <button type="button" onClick={() => setDeleteTarget(item)} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-rose-100 bg-rose-50 px-3 text-xs font-black text-rose-700 hover:bg-rose-100"><Trash2 className="h-4 w-4" />حذف دائمی</button> : null}
                   {canWrite ? <button type="button" onClick={() => startEdit(item)} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-200 px-3 text-xs font-black text-slate-600 hover:bg-slate-50"><Pencil className="h-4 w-4" />ویرایش</button> : null}
                   {canWrite ? <button type="button" disabled={working} onClick={() => void changeActive(item)} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-200 px-3 text-xs font-black text-slate-600 hover:bg-slate-50 disabled:opacity-50">{item.active ? <X className="h-4 w-4" /> : <RefreshCw className="h-4 w-4" />}{item.active ? "لغو لینک" : "فعال‌سازی"}</button> : null}
                 </div>
@@ -220,6 +246,22 @@ export default function PersonalInvitationsClient() {
         {nextCursor ? <button type="button" disabled={loadingMore} onClick={() => void load(nextCursor)} className="mt-5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-violet-100 bg-violet-50 text-sm font-black text-violet-700 transition hover:bg-violet-100 disabled:opacity-50">{loadingMore ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowUpLeft className="h-4 w-4" />}نمایش دعوت‌نامه‌های بیشتر</button> : null}
         <p className="mt-5 flex items-start gap-2 text-[11px] leading-6 text-slate-400"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />دعوت‌نامه‌های شخصی مستقل از کدهای معرفی و پاداش رفرال رواج هستند.</p>
       </section>
+      {deleteTarget ? (
+        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/40 px-4 py-6 backdrop-blur-[3px]" role="alertdialog" aria-modal="true" aria-labelledby="personal-delete-title">
+          <div className="w-full max-w-[440px] rounded-[1.6rem] bg-white p-5 shadow-2xl sm:p-7">
+            <h2 id="personal-delete-title" className="text-lg font-black text-rose-700">حذف دائمی دعوت‌نامه</h2>
+            <p className="mt-3 break-words text-sm leading-8 text-slate-600">
+              دعوت‌نامه «{deleteTarget.recipientName}» برای محصول «{deleteTarget.productName}» از جدول اصلی دیتابیس حذف می‌شود و لینک آن دیگر کار نخواهد کرد. این عملیات قابل بازگشت نیست. فقط لاگ ممیزی امنیتی حفظ می‌شود.
+            </p>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <button type="button" disabled={working} onClick={() => void deleteInvitation()} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 text-sm font-black text-white hover:bg-rose-700 disabled:opacity-50">
+                {working ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}حذف غیرقابل بازگشت
+              </button>
+              <button type="button" disabled={working} onClick={() => setDeleteTarget(null)} className="min-h-11 rounded-xl border border-slate-200 px-5 text-sm font-black text-slate-700 hover:bg-slate-50">انصراف</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -15,6 +15,14 @@ export default function ReferralCapture() {
       const clean = ref.trim().toUpperCase().slice(0, 16);
       if (!clean) return;
       document.cookie = `ravaj_ref=${encodeURIComponent(clean)}; path=/; max-age=${60 * 60 * 24 * 30}; samesite=lax`;
+      void fetch("/api/referrals/visit", {
+        method: "POST",
+        credentials: "include",
+        cache: "no-store",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: clean }),
+        keepalive: true,
+      }).catch(() => undefined);
       params.delete("ref");
       const qs = params.toString();
       window.history.replaceState(null, "", window.location.pathname + (qs ? `?${qs}` : "") + window.location.hash);

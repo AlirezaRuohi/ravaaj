@@ -3,6 +3,7 @@ import { getAdminSession } from "@/lib/auth/admin-auth";
 import { hasPermission } from "@/lib/auth/admin-rbac";
 import { prisma } from "@/lib/db/prisma";
 import { ensureReferralCode } from "@/lib/auth/referrals";
+import { referralLinkMetrics } from "@/lib/auth/referral-analytics";
 import { createReferralLink, deleteReferralLink, listAdminReferralLinks, updateReferralLink } from "@/lib/auth/referral-links";
 import { writeAdminAudit } from "@/lib/admin/audit-service";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
@@ -36,7 +37,38 @@ export async function GET(request: Request) {
     ? await prisma.user.findMany({ where: { id: { in: ownerIds } }, select: { id: true, name: true, username: true } })
     : [];
   const names = new Map(owners.map((user) => [user.id, user.name || user.username || "کاربر بدون نام"]));
-  return NextResponse.json({ links: links.map((link) => ({ ...link, ownerName: link.ownerUserId ? names.get(link.ownerUserId) ?? null : null })), users });
+  const nativeOwners = await prisma.user.findMany({
+    where: { referralCode: { not: null } },
+    orderBy: { createdAt: "desc" },
+    take: 1001,
+    select: { id: true, name: true, username: true, referralCode: true, createdAt: true },
+  });
+  const nativeLimited = nativeOwners.length > 1000;
+  const nativeLinks = nativeOwners.slice(0, 1000).filter((owner) => owner.referralCode).map((owner) => ({
+    code: owner.referralCode!,
+    ownerUserId: owner.id,
+    ownerName: owner.name || owner.username || "کاربر بدون نام",
+    kind: "standard" as const,
+    title: "",
+    description: "",
+    theme: "violet" as const,
+    active: true,
+    createdAt: owner.createdAt.toISOString(),
+    createdBy: "user" as const,
+  }));
+  const standardLinks = links.filter((link) => link.kind === "standard").map((link) => ({
+    ...link,
+    ownerName: link.ownerUserId ? names.get(link.ownerUserId) ?? null : null,
+  }));
+  const allLinks = [...standardLinks, ...nativeLinks];
+  const metrics = await referralLinkMetrics(allLinks.map((link) => link.code));
+  return NextResponse.json({
+    links: allLinks.map((link) => ({
+      ...link,
+      metrics: metrics[link.code] ?? { views: 0, uniqueVisitors: 0, signups: 0, conversionRate: 0 },
+    })),
+    nativeLimited, users,
+  });
 }
 
 export async function POST(request: Request) {
@@ -80,14 +112,7 @@ export async function POST(request: Request) {
     );
     return NextResponse.json({ ok: true, code: result.link.code, standardLink: `https://rawag.ir/?ref=${encodeURIComponent(result.link.code)}`, ownerUserId: owner?.id ?? null, original: false }, { status: 201 });
   }
-  if (input.action !== undefined && input.action !== "custom") {
-    return NextResponse.json({ ok: false, message: "روش ساخت لینک معتبر نیست." }, { status: 400 });
-  }
-  const ownerUserId = typeof input.ownerUserId === "string" && input.ownerUserId.trim() ? input.ownerUserId.trim() : null;
-  const result = await createReferralLink({ code: input.code, title: input.title, description: input.description, theme: input.theme, ownerUserId, createdBy: "admin", createdById: session.adminId });
-  if (!result.ok) return NextResponse.json({ ok: false, message: result.message }, { status: result.status });
-  await writeAdminAudit({ actorAdminId: session.adminId, actorEmail: session.email, ipAddress: getClientIp(request), userAgent: request.headers.get("user-agent") ?? undefined }, { actionType: "referral_link_create", targetEntity: "referralAliases", targetId: result.link.code, after: { code: result.link.code, ownerUserId, theme: result.link.theme } });
-  return NextResponse.json({ ok: true, link: result.link }, { status: 201 });
+  return NextResponse.json({ ok: false, message: "دعوت‌نامه قدیمی حذف شده است. برای دعوت شخصی از بخش جدید استفاده کن." }, { status: 410 });
 }
 
 export async function PATCH(request: Request) {
@@ -98,7 +123,8 @@ export async function PATCH(request: Request) {
   if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ message: "درخواست معتبر نیست." }, { status: 400 });
   const input = body as Record<string, unknown>;
   if (typeof input.code !== "string" || (input.active !== undefined && typeof input.active !== "boolean")) return NextResponse.json({ message: "درخواست معتبر نیست." }, { status: 400 });
-  const result = await updateReferralLink({ code: input.code, actorIsAdmin: true, actorUserId: session.adminId, active: input.active as boolean | undefined, title: input.title, description: input.description, theme: input.theme });
+  if (input.title !== undefined || input.description !== undefined || input.theme !== undefined) return NextResponse.json({ message: "ویرایش قالب قدیمی غیرفعال است." }, { status: 410 });
+  const result = await updateReferralLink({ code: input.code, actorIsAdmin: true, actorUserId: session.adminId, active: input.active as boolean | undefined });
   if (!result.ok) return NextResponse.json({ ok: false, message: result.message }, { status: result.status });
   await writeAdminAudit({ actorAdminId: session.adminId, actorEmail: session.email, ipAddress: getClientIp(request), userAgent: request.headers.get("user-agent") ?? undefined }, { actionType: "referral_link_update", targetEntity: "referralAliases", targetId: result.link.code, after: { active: result.link.active, ownerUserId: result.link.ownerUserId, title: result.link.title, theme: result.link.theme } });
   return NextResponse.json({ ok: true, link: result.link });

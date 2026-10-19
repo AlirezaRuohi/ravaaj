@@ -115,6 +115,11 @@ export async function createReferralLink(input: {
   }
   const conflict = await prisma.user.findUnique({ where: { referralCode: code }, select: { id: true } });
   if (conflict || await referralAliasExists(code)) return { ok: false as const, status: 409, message: "این شناسه قبلاً استفاده شده است." };
+  const previouslyDeleted = await prisma.adminAuditLog.findFirst({
+    where: { targetEntity: ENTITY, targetId: code, actionType: "referral_link_delete" },
+    select: { id: true },
+  });
+  if (previouslyDeleted) return { ok: false as const, status: 409, message: "شناسه حذف‌شده برای جلوگیری از انتساب اشتباه دوباره قابل استفاده نیست." };
   try {
     const record = await prisma.adminRecord.create({
       data: {
@@ -183,9 +188,10 @@ export async function deleteReferralLink(code: string) {
   const clean = normalizeInviteCode(code);
   const existing = await getReferralLink(clean);
   if (!existing) return { ok: false as const, status: 404, message: "لینک اختصاصی پیدا نشد یا قبلاً حذف شده است." };
-  await prisma.adminRecord.update({
-    where: { entity_recordId: { entity: ENTITY, recordId: clean } },
-    data: { status: "deleted" },
+  await prisma.$transaction(async (tx) => {
+    await tx.referralLinkVisit.deleteMany({ where: { code: clean } });
+    await tx.referralLinkSignup.deleteMany({ where: { code: clean } });
+    await tx.adminRecord.delete({ where: { entity_recordId: { entity: ENTITY, recordId: clean } } });
   });
   return { ok: true as const, link: existing };
 }

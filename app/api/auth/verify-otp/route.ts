@@ -6,6 +6,7 @@ import { validateAuthIdentity } from "@/lib/auth/identity";
 import { findOrCreateUserByIdentity, UserAccessBlockedError } from "@/lib/auth/users";
 import { createSession } from "@/lib/auth/session";
 import { applyReferralOnSignup, REFERRAL_COOKIE } from "@/lib/auth/referrals";
+import { recordReferralSignup } from "@/lib/auth/referral-analytics";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
 import { dbCreateNotification } from "@/lib/data/notifications";
 import { findUserPasswordCredential } from "@/lib/auth/user-password-compat";
@@ -55,6 +56,9 @@ export async function POST(request: Request) {
       const ref = store.get(REFERRAL_COOKIE)?.value;
       if (ref) {
         await applyReferralOnSignup(user.id, ref);
+        await recordReferralSignup(ref, user.id).catch((error) => {
+          console.error("Referral signup attribution metric failed", { error: error instanceof Error ? error.message : String(error) });
+        });
         store.delete(REFERRAL_COOKIE);
       }
     }
