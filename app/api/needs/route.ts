@@ -1,3 +1,4 @@
+import { readPublicNeedBadge } from "@/lib/needs/public-badge";
 import { createHash } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { withApiErrors } from "@/lib/http/api-errors";
@@ -147,6 +148,7 @@ export async function GET(request: Request) {
           hasSolution: solutionStatus !== "بدون راه‌حل",
           hasRelatedProduct: solutionStatus === "محصول مرتبط دارد",
           solutionStatus,
+          publicNeedBadge: readPublicNeedBadge(meta),
           createdAt: n.createdAt.toISOString(),
           rank: rankBySlug.get(n.slug)?.rank ?? null,
           rankScore: rankBySlug.get(n.slug)?.score ?? 0,

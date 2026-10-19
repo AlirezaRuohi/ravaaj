@@ -6,6 +6,7 @@ import { isDatabaseSchemaDriftError } from "@/lib/db/schema-compat";
 import { slugify as makeSlug, decodeSlug } from "@/lib/slugify";
 import { getNeedRank } from "@/lib/data/ranking";
 import { getNeedSignalCounts, getNeedSignalCountsForSlugs } from "@/lib/data/interactions";
+import { readPublicNeedBadge } from "@/lib/needs/public-badge";
 import { NEED_SOLUTION_STATUS, needUrgencyLabel, normalizeContentCategory, normalizeNeedTags, normalizeNeedUrgency, type NeedSolutionStatus } from "@/lib/content-taxonomy";
 import { isTrustedPersistedMediaUrl } from "@/lib/media/public-url";
 import { queueContentEditRequest } from "@/lib/data/content-review";
@@ -83,7 +84,7 @@ export type NeedSubmission = {
 export type NeedDetailView = {
   slug: string;
   category: string;
-  tag: NeedSolutionStatus;
+  tag: string;
   title: string;
   summary: string;
   description: string;
@@ -542,7 +543,7 @@ export async function dbGetNeedDetailBySlug(
     showTimeline: meta.showTimeline !== false,
     slug: n.slug,
     category: normalizeContentCategory(n.category),
-    tag: solutionStatus,
+    tag: readPublicNeedBadge(meta),
     title: n.title,
     summary,
     description: n.description,

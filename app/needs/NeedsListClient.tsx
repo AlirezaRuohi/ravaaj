@@ -32,10 +32,10 @@ import {
 import { useEntityInteraction } from "@/lib/hooks/useEntityInteraction";
 import { MakerIdentity } from "@/components/identity/MakerIdentity";
 import type { PublicPublisherSummary } from "@/lib/public-profiles/publisher-types";
-import { CONTENT_CATEGORIES, NEED_SOLUTION_STATUS, normalizeContentCategory, type NeedSolutionStatus } from "@/lib/content-taxonomy";
+import { CONTENT_CATEGORIES, normalizeContentCategory } from "@/lib/content-taxonomy";
 
 type NeedCategory = "همه نیازها" | (typeof CONTENT_CATEGORIES)[number];
-type NeedStatus = NeedSolutionStatus;
+type NeedStatus = string;
 type SortKey = "today" | "support" | "fund" | "ready" | "newest";
 
 type Need = {
@@ -93,9 +93,7 @@ const sortOptions: { key: SortKey; label: string; icon: LucideIcon }[] = [
   { key: "newest", label: "جدیدترین", icon: Clock3 },
 ];
 
-const needStatuses: NeedStatus[] = Object.values(NEED_SOLUTION_STATUS);
 const NEED_TONES: Need["imageTone"][] = ["travel", "city", "key", "shop", "invoice", "wallet"];
-const NEED_STATUS_SET = new Set<string>(needStatuses);
 
 const NEED_CARD_SUMMARY_LIMIT = 96;
 
@@ -120,6 +118,7 @@ export type ApiNeed = {
   hasSolution: boolean;
   hasRelatedProduct?: boolean;
   solutionStatus?: string;
+  publicNeedBadge?: string;
   supported?: boolean;
   loggedIn?: boolean;
   reviewStatus?: string;
@@ -132,9 +131,7 @@ export type ApiNeed = {
 // نگاشتِ نیازِ دیتابیس به شکلِ نمایشیِ صفحه (با coercionِ دسته/وضعیت به مقادیر مجاز).
 function apiToNeed(item: ApiNeed, index: number): Need {
   const category = normalizeContentCategory(item.category);
-  const status = typeof item.solutionStatus === "string" && NEED_STATUS_SET.has(item.solutionStatus)
-    ? (item.solutionStatus as NeedStatus)
-    : NEED_SOLUTION_STATUS.none;
+  const status = typeof item.publicNeedBadge === "string" ? item.publicNeedBadge.trim() : "";
   return {
     id: index + 1,
     slug: item.slug,
@@ -283,6 +280,7 @@ export default function Needs({ initialNeeds }: { initialNeeds: ApiNeed[] }) {
     };
   }, []);
   const needs = realNeeds;
+  const needStatuses: NeedStatus[] = [...new Set(needs.map((need) => need.status).filter(Boolean))];
 
   const filteredNeeds = useMemo(() => {
     const normalizedSearch = searchQuery.trim().toLowerCase();
@@ -382,6 +380,7 @@ export default function Needs({ initialNeeds }: { initialNeeds: ApiNeed[] }) {
           setActiveCategory={setActiveCategory}
           activeStatuses={activeStatuses}
           setActiveStatuses={setActiveStatuses}
+          needStatuses={needStatuses}
           sort={sort}
           setSort={setSort}
           searchQuery={searchQuery}
@@ -487,6 +486,7 @@ function FilterPanel({
   setActiveCategory,
   activeStatuses,
   setActiveStatuses,
+  needStatuses,
   sort,
   setSort,
   searchQuery,
@@ -497,6 +497,7 @@ function FilterPanel({
   setActiveCategory: (value: NeedCategory) => void;
   activeStatuses: NeedStatus[];
   setActiveStatuses: (value: NeedStatus[]) => void;
+  needStatuses: NeedStatus[];
   sort: SortKey;
   setSort: (value: SortKey) => void;
   searchQuery: string;
@@ -897,9 +898,11 @@ function NeedCard({ need, index }: { need: Need; index: number }) {
       </Link>
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-        <span className={cn("rounded-full border px-3 py-1 text-[11px] font-black", statusClass(need.status))}>
-          {need.status}
-        </span>
+        {need.status ? (
+          <span className={cn("rounded-full border px-3 py-1 text-[11px] font-black", statusClass(need.status))}>
+            {need.status}
+          </span>
+        ) : null}
         <span className="rounded-full bg-violet-50 px-3 py-1 text-[11px] font-black text-violet-700">
           {need.category}
         </span>
