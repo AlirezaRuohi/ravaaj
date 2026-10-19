@@ -121,7 +121,7 @@ export function AdminAccountClient({ admin }: { admin: AdminAccount }) {
 
   return <div dir="rtl" className="space-y-5">
     <PageHeader title="حساب ادمین" description="مشخصات، امنیت و نشست‌های ورود حساب مدیریتی را از یک جای مشخص کنترل کن." badge={admin.role} />
-    {admin.mustChangePassword ? <div role="alert" className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-4 text-sm font-black leading-7 text-amber-900"><ShieldAlert className="mt-0.5 h-5 w-5 shrink-0" /><span>برای فعال‌شدن دسترسی‌های مدیریتی، رمز اولیه را در بخش امنیت همین صفحه تغییر بده. سپس نشست فعلی به‌صورت امن بسته می‌شود و باید یک بار با رمز جدید وارد پنل شوی. تا تکمیل این مرحله، بخش‌های دیگر پنل در دسترس نیستند.</span></div> : null}
+    {admin.mustChangePassword ? <div role="alert" className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-4 text-sm font-black leading-7 text-amber-900"><ShieldAlert className="mt-0.5 h-5 w-5 shrink-0" /><span>برای فعال‌شدن دسترسی پنل، رمز اولیه را در بخش امنیت همین صفحه تغییر بده. سپس نشست فعلی به‌صورت امن بسته می‌شود و باید یک بار با رمز جدید وارد پنل شوی. تا تکمیل این مرحله، بخش‌های دیگر پنل در دسترس نیستند.</span></div> : null}
     <AdminToast message={message} onClose={closeMessage} />
 
     <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
