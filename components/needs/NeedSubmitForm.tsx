@@ -392,6 +392,7 @@ export default function NeedSubmitForm({ embedded = false, onSuccess }: NeedSubm
   const [tagInput, setTagInput] = useState("");
   const [urgency, setUrgency] = useState<NeedUrgency>("medium");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [finalReviewConfirmed, setFinalReviewConfirmed] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [submitStatus, setSubmitStatus] = useState<"idle" | "success" | "error">("idle");
   const [submittedSlug, setSubmittedSlug] = useState("");
@@ -429,13 +430,16 @@ export default function NeedSubmitForm({ embedded = false, onSuccess }: NeedSubm
   }
 
   function changeStep(next: number) {
-    setStep(Math.max(0, Math.min(next, STEPS.length - 1)));
+    const targetStep = Math.max(0, Math.min(next, STEPS.length - 1));
+    if (targetStep !== step) setFinalReviewConfirmed(false);
+    setStep(targetStep);
     setErrorMessage("");
     setSubmitStatus("idle");
     scrollTop();
   }
 
   function goNext() {
+    if (step >= STEPS.length - 1 || isSubmitting || isUploading) return;
     if (!isStepComplete(step)) {
       setSubmitStatus("error");
       setErrorMessage(step === 0 ? "عنوان، خلاصه و دسته‌بندی نیاز را کامل کن." : "صورت مسئله و زمینه و تجربه آن را وارد کن.");
@@ -477,6 +481,7 @@ export default function NeedSubmitForm({ embedded = false, onSuccess }: NeedSubm
     setUrgency("medium");
     setSubmitStatus("idle");
     setSubmittedSlug("");
+    setFinalReviewConfirmed(false);
     submissionKeyRef.current = "";
     submissionInFlightRef.current = false;
     setErrorMessage("");
@@ -517,6 +522,11 @@ export default function NeedSubmitForm({ embedded = false, onSuccess }: NeedSubm
       submitIntent: submitter?.dataset.submitIntent,
       inFlight: submissionInFlightRef.current,
     })) return;
+    if (!finalReviewConfirmed || isUploading) {
+      setSubmitStatus("error");
+      setErrorMessage("ابتدا مرحله کاور و مرور نهایی را بررسی و ارسال نیاز را تایید کن.");
+      return;
+    }
     if (!ownerWorkspaceId) {
       setErrorMessage("برای ثبت نیاز، هویت منتشرکننده را از بخش «انتشار به نام» انتخاب کن.");
       showDashboardToast({ type: "warning", title: "هویت منتشرکننده انتخاب نشده", description: "هویت انتشار را مشخص کن." });
@@ -781,6 +791,17 @@ export default function NeedSubmitForm({ embedded = false, onSuccess }: NeedSubm
                   ))}
                 </div>
               </SectionCard>
+
+              <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-violet-200 bg-violet-50/65 px-4 py-4 text-right text-sm font-bold leading-7 text-violet-900 transition hover:bg-violet-50">
+                <input
+                  type="checkbox"
+                  checked={finalReviewConfirmed}
+                  onChange={(event) => setFinalReviewConfirmed(event.target.checked)}
+                  disabled={isSubmitting || isUploading}
+                  className="mt-1.5 h-5 w-5 shrink-0 accent-violet-700"
+                />
+                <span>اطلاعات نیاز و بخش تصویر را بررسی کردم و می‌خواهم این نیاز برای بررسی ارسال شود.</span>
+              </label>
             </div>
           ) : null}
 
@@ -804,7 +825,7 @@ export default function NeedSubmitForm({ embedded = false, onSuccess }: NeedSubm
               <button
                 type="button"
                 onClick={goNext}
-                disabled={!isStepComplete(step)}
+                disabled={!isStepComplete(step) || isSubmitting || isUploading}
                 className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-violet-600 px-6 text-sm font-black text-white shadow-lg shadow-violet-200 transition hover:-translate-y-0.5 hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-45 sm:h-14 sm:w-auto"
               >
                 ادامه <ArrowLeft className="h-5 w-5" />
@@ -813,7 +834,7 @@ export default function NeedSubmitForm({ embedded = false, onSuccess }: NeedSubm
               <button
                 type="submit"
                 data-submit-intent="final"
-                disabled={isSubmitting || isUploading || !title.trim() || !summary.trim() || !category || !problem.trim() || !description.trim()}
+                disabled={isSubmitting || isUploading || !finalReviewConfirmed || !title.trim() || !summary.trim() || !category || !problem.trim() || !description.trim()}
                 className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-violet-600 px-6 text-sm font-black text-white shadow-lg shadow-violet-200 transition hover:-translate-y-0.5 hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-45 sm:h-14 sm:w-auto"
               >
                 {isSubmitting ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}
