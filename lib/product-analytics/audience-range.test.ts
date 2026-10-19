@@ -33,7 +33,11 @@ test("invalid, reversed and overlong ranges fail closed", () => {
     { from: "2024-01-01", to: "2026-10-19" },
     { from: "2026-10-01T00:00:00Z" },
   ]) {
-    assert.throws(() => parseAudienceReportRange(new URLSearchParams(params), now), /INVALID_DATE_RANGE/);
+    const search = new URLSearchParams();
+    for (const [key, value] of Object.entries(params)) {
+      if (typeof value === "string") search.set(key, value);
+    }
+    assert.throws(() => parseAudienceReportRange(search, now), /INVALID_DATE_RANGE/);
   }
 });
 
