@@ -5,6 +5,7 @@ import { RuntimeImage } from "@/components/media/RuntimeImage";
 import Link from "next/link";
 import { ResilientImage } from "@/components/media/ResilientImage";
 import { AdminAvatarUploadField } from "./AdminAvatarUploadField";
+import { AdminProductAudience } from "./AdminProductAudience";
 import { useRouter } from "next/navigation";
 import { Children, isValidElement, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import DatePicker, { DateObject } from "react-multi-date-picker";
@@ -1486,12 +1487,14 @@ function SmartReviewActions({ product, onQuickStatus, onRequestCorrection }: { p
 function ProductDetail({ product, onDelete, onQuickStatus }: { product: AdminProduct; onDelete: (product: AdminProduct) => void; onQuickStatus: (product: AdminProduct, nextStatus: string, reason?: string) => void }) {
   const [inlineDiscussionCount, setInlineDiscussionCount] = useState<number | null>(null);
   const [activeTab, setActiveTab] = useState<"overview" | "content" | "media" | "engagement" | "technical">("overview");
+  const [audienceType, setAudienceType] = useState("all");
   const [correctionOpen, setCorrectionOpen] = useState(false);
   const [correctionReason, setCorrectionReason] = useState("");
 
   useEffect(() => scheduleEffectTask(() => {
     setInlineDiscussionCount(null);
     setActiveTab("overview");
+    setAudienceType("all");
     setCorrectionOpen(false);
     setCorrectionReason("");
   }), [product.id, product.discussionCount]);
@@ -1584,9 +1587,9 @@ function ProductDetail({ product, onDelete, onQuickStatus }: { product: AdminPro
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <Stat icon={Eye} label="بازدید" value={product.viewCount} />
-        <Stat icon={Bookmark} label="ذخیره" value={product.saveCount} tone="blue" />
-        <Stat icon={Heart} label="دنبال‌کننده" value={product.followCount} tone="rose" />
-        <Stat icon={ThumbsUp} label="واکنش" value={product.reactionCount} tone="violet" />
+        <button type="button" className="min-w-0 cursor-pointer rounded-2xl text-right focus-visible:outline-2 focus-visible:outline-violet-600" onClick={() => { setAudienceType("save"); setActiveTab("engagement"); }} aria-label="مشاهده کاربران ذخیره‌کننده"><Stat icon={Bookmark} label="ذخیره" value={product.saveCount} tone="blue" /></button>
+        <button type="button" className="min-w-0 cursor-pointer rounded-2xl text-right focus-visible:outline-2 focus-visible:outline-violet-600" onClick={() => { setAudienceType("follow"); setActiveTab("engagement"); }} aria-label="مشاهده کاربران دنبال‌کننده"><Stat icon={Heart} label="دنبال‌کننده" value={product.followCount} tone="rose" /></button>
+        <button type="button" className="min-w-0 cursor-pointer rounded-2xl text-right focus-visible:outline-2 focus-visible:outline-violet-600" onClick={() => { setAudienceType("reaction"); setActiveTab("engagement"); }} aria-label="مشاهده کاربران ثبت‌کننده واکنش سریع"><Stat icon={ThumbsUp} label="واکنش" value={product.reactionCount} tone="violet" /></button>
         <Stat icon={MessageCircle} label="گفت‌وگو" value={visibleDiscussionCount} tone="emerald" />
       </div>
 
@@ -1722,18 +1725,21 @@ function ProductDetail({ product, onDelete, onQuickStatus }: { product: AdminPro
       ) : null}
 
       {activeTab === "engagement" ? (
-        <div className="grid w-full min-w-0 max-w-full grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
-          <Section title="گفت‌وگوها و کامنت‌های محصول" icon={MessageCircle}>
-            <AdminInlineComments entityType="product" entityId={product.id} entityTitle={product.title} onRowsChange={({ count }) => setInlineDiscussionCount(count)} />
-          </Section>
-          <Section title="تنظیمات تعامل" icon={Users}>
-            <div className="space-y-2">
-              <InfoRow label="رأی‌ها" value={product.allowVotes ? "فعال" : "غیرفعال"} />
-              <InfoRow label="گفت‌وگو" value={product.allowDiscussions ? "فعال" : "غیرفعال"} />
-              <InfoRow label="حمایت" value={product.allowSupport ? "فعال" : "غیرفعال"} />
-              <InfoRow label="تعداد گفت‌وگو" value={visibleDiscussionCount.toLocaleString("fa-IR")} />
+        <div className="min-w-0 max-w-full space-y-4">
+          <AdminProductAudience productId={product.id} initialType={audienceType} />
+          <div className="grid w-full min-w-0 max-w-full grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
+            <Section title="گفت‌وگوها و کامنت‌های محصول" icon={MessageCircle}>
+              <AdminInlineComments entityType="product" entityId={product.id} entityTitle={product.title} onRowsChange={({ count }) => setInlineDiscussionCount(count)} />
+            </Section>
+            <Section title="تنظیمات تعامل" icon={Users}>
+              <div className="space-y-2">
+                <InfoRow label="رأی‌ها" value={product.allowVotes ? "فعال" : "غیرفعال"} />
+                <InfoRow label="گفت‌وگو" value={product.allowDiscussions ? "فعال" : "غیرفعال"} />
+                <InfoRow label="حمایت" value={product.allowSupport ? "فعال" : "غیرفعال"} />
+                <InfoRow label="تعداد گفت‌وگو" value={visibleDiscussionCount.toLocaleString("fa-IR")} />
             </div>
-          </Section>
+            </Section>
+          </div>
         </div>
       ) : null}
 
