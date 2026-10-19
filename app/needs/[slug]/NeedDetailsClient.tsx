@@ -2099,10 +2099,12 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
                   <Icon name="package" className="h-4 w-4" />
                   {need.category}
                 </span>
-                <span className="safe-line inline-flex items-center gap-2 rounded-full bg-orange-50 px-4 py-2 text-xs font-black text-orange-600 ring-1 ring-orange-100">
-                  <Icon name="flame" className="h-4 w-4" />
-                  {need.tag}
-                </span>
+                {need.tag ? (
+                  <span className="safe-line inline-flex items-center gap-2 rounded-full bg-orange-50 px-4 py-2 text-xs font-black text-orange-600 ring-1 ring-orange-100">
+                    <Icon name="flame" className="h-4 w-4" />
+                    {need.tag}
+                  </span>
+                ) : null}
                 <span className="safe-line inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-xs font-black text-slate-500 ring-1 ring-slate-200">
                   <Icon name="star" className="h-4 w-4 text-orange-400" />
                   {need.rank}

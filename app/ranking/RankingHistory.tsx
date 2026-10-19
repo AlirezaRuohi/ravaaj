@@ -9,7 +9,7 @@ import {
   Loader2,
   Trophy,
 } from "lucide-react";
-import { RuntimeImage } from "@/components/media/RuntimeImage";
+import { RankingVisualMedia } from "@/components/ranking/RankingVisualMedia";
 import type { RankingItem } from "./RankingClient";
 import type { RankingHistoryWeek } from "@/lib/data/ranking-history";
 
@@ -229,18 +229,12 @@ export default function RankingHistory({
                             className="group min-w-0 overflow-hidden rounded-[16px] border border-violet-100/80 bg-white transition-all duration-300 hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-[0_14px_34px_rgba(100,38,243,0.08)] sm:flex sm:min-h-[156px] sm:rounded-[20px] xl:block xl:min-h-0"
                           >
                             <div className="relative aspect-[16/9] overflow-hidden bg-slate-100 sm:aspect-auto sm:w-[42%] sm:shrink-0 sm:self-stretch xl:aspect-[16/10] xl:w-full">
-                              {item.image ? (
-                                <RuntimeImage
-                                  src={item.image}
-                                  alt={item.title}
-                                  loading="lazy"
-                                  className="h-full w-full object-cover p-0 transition-transform duration-500 group-hover:scale-[1.025]"
-                                />
-                              ) : (
-                                <div className="grid h-full w-full place-items-center bg-violet-50 text-3xl font-black text-violet-600">
-                                  {item.title.slice(0, 1)}
-                                </div>
-                              )}
+                              <RankingVisualMedia
+                                key={item.image}
+                                src={item.image}
+                                alt={item.title}
+                                imageClassName="h-full w-full object-cover p-0 transition-transform duration-500 group-hover:scale-[1.025]"
+                              />
                               <span className="absolute right-3 top-3 grid h-8 w-8 place-items-center rounded-full bg-white/95 text-xs font-black text-[#6426f3] shadow-sm backdrop-blur">
                                 {fa(index + 1)}
                               </span>

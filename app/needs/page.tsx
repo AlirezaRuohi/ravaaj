@@ -1,6 +1,7 @@
 import NeedsListClient, { type ApiNeed } from "./NeedsListClient";
 import { dbListNeeds, deriveNeedSolutionStatuses } from "@/lib/data/needs";
 import { resolvePublisherIdentities, toPublicPublisherSummary } from "@/lib/public-profiles/publisher-identity";
+import { readPublicNeedBadge } from "@/lib/needs/public-badge";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -46,6 +47,7 @@ async function getInitialNeeds(): Promise<ApiNeed[]> {
         hasSolution: solutionStatus !== "بدون راه‌حل",
         hasRelatedProduct: solutionStatus === "محصول مرتبط دارد",
         solutionStatus,
+        publicNeedBadge: readPublicNeedBadge(metadata),
         supported: false,
         loggedIn: false,
         reviewStatus: need.status,

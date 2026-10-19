@@ -16,7 +16,7 @@ import {
   Trophy,
   Users,
 } from "lucide-react";
-import { RuntimeImage } from "@/components/media/RuntimeImage";
+import { RankingVisualMedia } from "@/components/ranking/RankingVisualMedia";
 
 export type RankingItemType = "product" | "idea" | "campaign";
 
@@ -689,18 +689,13 @@ function ItemVisual({
     <div
       className={`relative mt-4 overflow-hidden bg-[radial-gradient(circle_at_50%_18%,rgba(255,255,255,.95),rgba(245,243,255,.72)_48%,rgba(124,58,237,.08)_100%)] ${sizeClass} ${compactVisual ? "mt-0" : ""}`}
     >
-      {item.image ? (
-        <RuntimeImage
-          src={item.image}
-          alt={item.title}
-          loading="lazy"
-          className="h-full w-full object-cover p-0 transition duration-500 group-hover:scale-[1.03]"
-        />
-      ) : (
-        <div className="grid h-full w-full place-items-center bg-violet-50 text-3xl font-black text-violet-600">
-          {item.title.slice(0, 1)}
-        </div>
-      )}
+      <RankingVisualMedia
+        key={item.image}
+        src={item.image}
+        alt={item.title}
+        compact={compactVisual}
+        imageClassName="h-full w-full object-cover p-0 transition duration-500 group-hover:scale-[1.03]"
+      />
     </div>
   );
 }

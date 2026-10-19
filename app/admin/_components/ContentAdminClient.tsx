@@ -156,6 +156,7 @@ type AdminContent = {
   currentSolution?: string;
   currentSolutions?: unknown;
   solutionStatus?: string;
+  publicNeedBadge?: string;
   expectedPrice?: string | number;
   urgency?: string;
   referenceUrl?: string;
@@ -231,6 +232,7 @@ type Draft = {
   currentSolution: string;
   currentSolutions: string;
   solutionStatus: string;
+  publicNeedBadge: string;
   expectedPrice: string;
   urgency: string;
   referenceUrl: string;
@@ -342,6 +344,7 @@ const EMPTY_DRAFT: Draft = {
   currentSolution: "",
   currentSolutions: "[]",
   solutionStatus: "بدون راه‌حل",
+  publicNeedBadge: "",
   expectedPrice: "",
   urgency: "",
   referenceUrl: "",
@@ -596,6 +599,7 @@ function draftFromItem(item: AdminContent, entity: Entity): Draft {
     currentSolution: item.currentSolution ?? "",
     currentSolutions: jsonText(item.currentSolutions),
     solutionStatus: item.solutionStatus ?? "بدون راه‌حل",
+    publicNeedBadge: item.publicNeedBadge ?? "",
     expectedPrice: String(item.expectedPrice ?? ""),
     urgency: item.urgency ?? "",
     referenceUrl: item.referenceUrl ?? "",
@@ -689,6 +693,7 @@ function payloadFromDraft(draft: Draft, entity: Entity) {
       allowPublic: draft.allowPublic === "true",
       showTimeline: draft.showTimeline === "true",
       contentKind: "need",
+      publicNeedBadge: draft.publicNeedBadge.trim(),
     };
   }
   return common;
@@ -2641,7 +2646,7 @@ function NeedIdeaEditor({
   const changeLabels: Partial<Record<keyof Draft, string>> = {
     title: "عنوان", slug: "Slug", summary: "خلاصه", description: "توضیحات", category: "دسته‌بندی", ownerId: "مالک", ownerName: "نام مالک",
     riskLevel: "ریسک", scheduledApprovalAt: "زمان‌بندی تأیید", publishedAt: "تاریخ انتشار", audience: "مخاطب", problem: "صورت مسئله",
-    solution: "راه‌حل/انتظار", currentSolution: "زمینه راه‌حل فعلی", currentSolutions: "راه‌حل‌های فعلی", solutionStatus: "وضعیت راه‌حل",
+    solution: "راه‌حل/انتظار", currentSolution: "زمینه راه‌حل فعلی", currentSolutions: "راه‌حل‌های فعلی", solutionStatus: "وضعیت راه‌حل", publicNeedBadge: "برچسب نمایشی نیاز",
     expectedPrice: "قیمت مورد انتظار", urgency: "فوریت", referenceUrl: "لینک مرجع", demoUrl: "دمو", readinessScore: "آمادگی", stage: "مرحله",
     coverImage: "کاور", gallery: "گالری", videoUrl: "ویدیو", similarNeeds: "نیازهای مشابه", timelineSteps: "مسیر", builderUpdateText: "آپدیت سازنده",
     allowPublic: "نمایش عمومی", showTimeline: "نمایش مسیر", tags: "تگ‌ها", badges: "نشان‌ها", reason: "یادداشت Audit",
@@ -2777,6 +2782,19 @@ function NeedIdeaEditor({
                 <Field label={`عنوان ${copy.singular}`} error={showValidation ? validationErrors.title : ""}><TextInput value={draft.title} invalid={showValidation && Boolean(validationErrors.title)} onChange={(v) => set("title", v)} /></Field>
                 <Field label="دسته‌بندی" error={showValidation ? validationErrors.category : ""}><Select value={draft.category} invalid={showValidation && Boolean(validationErrors.category)} onChange={(v) => set("category", v)}><option value="">انتخاب دسته…</option>{(entity === "ideas" ? IDEA_CATEGORIES : NEED_CATEGORIES).map((category) => <option key={category} value={category}>{category}</option>)}</Select></Field>
                 <Field label="مخاطب هدف"><TextInput value={draft.audience} onChange={(v) => set("audience", v)} placeholder="چه کسی و در چه موقعیتی با این مسئله روبه‌روست؟" /></Field>
+                {entity === "needs" ? (
+                  <div className="md:col-span-2 space-y-3 rounded-2xl border border-violet-200 bg-violet-50/45 p-4">
+                    <Field label="برچسب نمایشی نیاز (اختیاری)" hint="این برچسب فقط توسط ادمین تعیین می‌شود؛ اگر خالی باشد روی صفحه نیاز نمایش داده نمی‌شود.">
+                      <TextInput value={draft.publicNeedBadge} onChange={(value) => set("publicNeedBadge", value.slice(0, 48))} placeholder="مثلاً در انتظار سازنده" />
+                    </Field>
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      {draft.publicNeedBadge.trim() ? (
+                        <span className="inline-flex items-center rounded-full border border-orange-100 bg-orange-50 px-3 py-1.5 text-xs font-black text-orange-600">{draft.publicNeedBadge.trim()}</span>
+                      ) : <span className="text-xs font-bold text-slate-500">بدون برچسب عمومی</span>}
+                      <button type="button" disabled={!draft.publicNeedBadge} onClick={() => set("publicNeedBadge", "")} className="rounded-xl border border-rose-200 bg-white px-3 py-2 text-xs font-black text-rose-600 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-40">حذف برچسب</button>
+                    </div>
+                  </div>
+                ) : null}
                 {entity === "ideas" ? <Field label="مرحله ساخت"><Select value={draft.stage} onChange={(v) => set("stage", v)}>{IDEA_STAGE_OPTIONS.map((stage) => <option key={stage} value={stage}>{stage || "بدون مرحله"}</option>)}</Select></Field> : null}
               </div>
               <div className="mt-3 space-y-3">
