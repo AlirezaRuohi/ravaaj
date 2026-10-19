@@ -98,8 +98,17 @@ test("product analytics permissions keep audience access stricter than summary a
     permissions: [],
   };
   assert.equal(hasPermission(contentAdmin, "view.analytics.products"), true);
-  assert.equal(hasPermission(contentAdmin, "view.audience.products"), false);
+  assert.equal(hasPermission(contentAdmin, "view.audience.products"), true);
   assert.equal(hasPermission(contentAdmin, "users.view"), false);
+  const summaryOnly: AdminSession = {
+    adminId: "admin-summary-only",
+    email: "summary-only@example.test",
+    name: "Summary only",
+    role: "custom",
+    permissions: ["view.analytics.products", "products.view"],
+  };
+  assert.equal(hasPermission(summaryOnly, "view.analytics.products"), true);
+  assert.equal(hasPermission(summaryOnly, "view.audience.products"), false);
   assert.equal(hasPermission(analyst, "view.analytics.products"), true);
   assert.equal(hasPermission(analyst, "view.audience.products"), true);
   assert.equal(hasPermission(analyst, "users.view"), true);
