@@ -2,6 +2,7 @@ import { Prisma, ReviewStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import type { SearchableItem, SearchParamsShape } from "@/lib/search-types";
 import { normalizePublicSearchText, publicSearchTokens } from "@/lib/search/normalization";
+import { firstMediaUrl } from "@/lib/search/media-url";
 import {
   getSearchCategoryNormalizedAliases,
   searchCategoryKeyFromValue,
@@ -163,23 +164,6 @@ function searchExcerpt(value: unknown, fallback = "", max = 220): string {
   const sliced = text.slice(0, max + 1);
   const boundary = sliced.lastIndexOf(" ");
   return `${sliced.slice(0, boundary >= Math.floor(max * 0.7) ? boundary : max).trim()}…`;
-}
-
-function firstMediaUrl(value: unknown): string | null {
-  if (typeof value === "string") return value.trim() || null;
-  if (Array.isArray(value)) {
-    for (const item of value) {
-      const url = firstMediaUrl(item);
-      if (url) return url;
-    }
-    return null;
-  }
-  const record = asObject(value);
-  for (const key of ["url", "src", "imageUrl", "image", "coverImage", "cover", "posterUrl"]) {
-    const url = firstMediaUrl(record[key]);
-    if (url) return url;
-  }
-  return null;
 }
 
 function validValue<T extends string>(value: unknown, allowed: readonly T[]): T | undefined {
