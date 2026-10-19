@@ -5,7 +5,6 @@ import { getAdminSession } from "@/lib/auth/admin-auth";
 import { hasPermission } from "@/lib/auth/admin-rbac";
 import { parseAnalyticsRange } from "@/lib/product-analytics/reports";
 import { getProductAnalyticsCoverageSnapshot } from "@/lib/product-analytics/coverage";
-import { productAnalyticsAdminEnabled } from "@/lib/product-analytics/flags";
 
 export const dynamic = "force-dynamic";
 
@@ -34,11 +33,8 @@ function positiveInteger(raw: string | null, fallback: number) {
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const session = await getAdminSession();
   if (!session) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
-  if (!hasPermission(session, "view.audience.products") || !hasPermission(session, "users.view")) {
+  if (!hasPermission(session, "view.audience.products") || !hasPermission(session, "products.view")) {
     return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
-  }
-  if (!productAnalyticsAdminEnabled()) {
-    return NextResponse.json({ error: "PRODUCT_ANALYTICS_ADMIN_DISABLED" }, { status: 503 });
   }
 
   const url = new URL(request.url);
@@ -52,72 +48,75 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const pageSize = Math.min(100, Math.max(10, requestedPageSize));
   const skip = (page - 1) * pageSize;
   const id = (await params).id;
+  const product = await prisma.product.findUnique({ where: { id }, select: { id: true, slug: true } });
+  if (!product) return NextResponse.json({ error: "PRODUCT_NOT_FOUND" }, { status: 404 });
+  const search = (url.searchParams.get("search") || "").trim().slice(0, 120);
+  const searchLike = "%" + search + "%";
+  const sort = url.searchParams.get("sort") === "oldest" ? "oldest" : "newest";
+  const orderDirection = Prisma.raw(sort === "oldest" ? "ASC" : "DESC");
+  const fromRaw = url.searchParams.get("from");
+  const toRaw = url.searchParams.get("to");
+  const from = fromRaw ? new Date(fromRaw) : null;
+  const to = toRaw ? new Date(toRaw.length === 10 ? new Date(toRaw + "T00:00:00Z").getTime() + 86400000 : toRaw) : null;
+  if ((from && Number.isNaN(from.getTime())) || (to && Number.isNaN(to.getTime())) ||
+      (from && to && from.getTime() >= to.getTime())) {
+    return NextResponse.json({ error: "INVALID_DATE_RANGE" }, { status: 400 });
+  }
 
   if (state === "active") {
-    const items = await prisma.$queryRaw<ActiveAudienceRow[]>(Prisma.sql`
-      WITH active_rows AS (
-        SELECT
-          ei."id",
-          ei."type"::text AS type,
-          NULL::text AS "reactionType",
-          ei."createdAt" AS "occurredAt",
-          'active'::text AS transition,
-          NULL::text AS "acquisitionChannel",
-          NULL::text AS "discoveryPlacement",
-          u."id" AS "userId",
-          u."name" AS "userName",
-          u."username"
-        FROM "entity_interactions" ei
-        INNER JOIN "users" u ON u."id"=ei."userId"
-        WHERE ei."productId"=${id}
-          AND ei."entityType"='product'
-          AND (${type}='' OR ei."type"=${type})
-        UNION ALL
-        SELECT
-          r."id",
-          'reaction'::text AS type,
-          r."reactionType",
-          r."createdAt" AS "occurredAt",
-          'active'::text AS transition,
-          NULL::text AS "acquisitionChannel",
-          NULL::text AS "discoveryPlacement",
-          u."id" AS "userId",
-          u."name" AS "userName",
-          u."username"
-        FROM "reactions" r
-        INNER JOIN "users" u ON u."id"=r."userId"
-        WHERE r."productId"=${id}
-          AND (${type}='' OR ${type}='reaction')
-          AND (${reactionType}='' OR r."reactionType"=${reactionType})
-      )
-      SELECT *, COUNT(*) OVER()::bigint AS total
-      FROM active_rows
-      ORDER BY "occurredAt" DESC, "id" DESC
-      LIMIT ${pageSize} OFFSET ${skip}
-    `);
-
-    const total = Number(items[0]?.total ?? BigInt(0));
+    const sourceRows = Prisma.sql`
+      SELECT ei."id", ei."type"::text AS "type", NULL::text AS "reactionType",
+        ei."createdAt" AS "occurredAt", 'active'::text AS "transition",
+        NULL::text AS "acquisitionChannel", NULL::text AS "discoveryPlacement",
+        u."id" AS "userId", u."name" AS "userName", u."username"
+      FROM "entity_interactions" ei
+      INNER JOIN "users" u ON u."id" = ei."userId"
+      WHERE ei."entityType" = 'product'
+        AND (ei."productId" = ${id} OR (ei."productId" IS NULL AND ei."slug" = ${product.slug}))
+        AND (${type} = '' OR ei."type" = ${type})
+        AND (${reactionType} = '')
+        AND (${search} = '' OR u."name" ILIKE ${searchLike} OR u."username" ILIKE ${searchLike} OR u."id" ILIKE ${searchLike})
+        AND (${from}::timestamp IS NULL OR ei."createdAt" >= ${from}::timestamp)
+        AND (${to}::timestamp IS NULL OR ei."createdAt" < ${to}::timestamp)
+      UNION ALL
+      SELECT r."id", 'reaction'::text AS "type", r."reactionType",
+        r."createdAt" AS "occurredAt", 'active'::text AS "transition",
+        NULL::text AS "acquisitionChannel", NULL::text AS "discoveryPlacement",
+        u."id" AS "userId", u."name" AS "userName", u."username"
+      FROM "reactions" r
+      INNER JOIN "users" u ON u."id" = r."userId"
+      WHERE r."productId" = ${id}
+        AND (${type} = '' OR ${type} = 'reaction')
+        AND (${reactionType} = '' OR r."reactionType" = ${reactionType})
+        AND (${search} = '' OR u."name" ILIKE ${searchLike} OR u."username" ILIKE ${searchLike} OR u."id" ILIKE ${searchLike})
+        AND (${from}::timestamp IS NULL OR r."createdAt" >= ${from}::timestamp)
+        AND (${to}::timestamp IS NULL OR r."createdAt" < ${to}::timestamp)
+    `;
+    const [items, summary] = await Promise.all([
+      prisma.$queryRaw<ActiveAudienceRow[]>(Prisma.sql`
+        WITH audience_rows AS (${sourceRows})
+        SELECT *, COUNT(*) OVER()::bigint AS "total"
+        FROM audience_rows ORDER BY "occurredAt" ${orderDirection}, "id" ${orderDirection}
+        LIMIT ${pageSize} OFFSET ${skip}
+      `),
+      prisma.$queryRaw<Array<{ total: bigint; uniqueUsers: bigint }>>(Prisma.sql`
+        WITH audience_rows AS (${sourceRows})
+        SELECT COUNT(*)::bigint AS "total", COUNT(DISTINCT "userId")::bigint AS "uniqueUsers"
+        FROM audience_rows
+      `),
+    ]);
     return NextResponse.json({
       items: items.map((item) => ({
-        id: item.id,
-        type: item.type,
-        reactionType: item.reactionType,
-        occurredAt: item.occurredAt,
-        transition: item.transition,
-        acquisitionChannel: item.acquisitionChannel,
-        discoveryPlacement: item.discoveryPlacement,
-        user: {
-          id: item.userId,
-          name: item.userName,
-          username: item.username,
-        },
+        id: item.id, type: item.type, reactionType: item.reactionType,
+        occurredAt: item.occurredAt, transition: item.transition,
+        acquisitionChannel: item.acquisitionChannel, discoveryPlacement: item.discoveryPlacement,
+        user: { id: item.userId, name: item.userName, username: item.username },
       })),
-      total,
-      page,
-      pageSize,
-      state,
-      type: type || "all",
-      reactionType: reactionType || null,
+      total: Number(summary[0]?.total ?? BigInt(0)),
+      uniqueUsers: Number(summary[0]?.uniqueUsers ?? BigInt(0)),
+      page, pageSize, state, sort, type: type || "all",
+      reactionType: reactionType || null, search, from: fromRaw, to: toRaw,
+      coverageNote: "Legacy-only aggregate counts do not imply identifiable users.",
     });
   }
 
@@ -130,36 +129,35 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const coverageSnapshot = await getProductAnalyticsCoverageSnapshot(range);
 
   const historyTypes = type ? [type] : [...INTERACTION_TYPES];
-  const [items, total] = await Promise.all([
+  const historyWhere: Prisma.ProductInteractionEventWhereInput = {
+    productId: id,
+    interactionType: { in: historyTypes },
+    transition: { not: "unchanged" },
+    occurredAt: { gte: from ?? range.from, lt: to ?? range.to },
+    ...(reactionType ? {
+      interactionType: "reaction",
+      metadata: { path: ["reactionType"], equals: reactionType },
+    } : {}),
+    ...(search ? { user: { is: { OR: [
+      { id: { contains: search, mode: "insensitive" } },
+      { name: { contains: search, mode: "insensitive" } },
+      { username: { contains: search, mode: "insensitive" } },
+    ] } } } : {}),
+  };
+  const [items, total, distinct] = await Promise.all([
     prisma.productInteractionEvent.findMany({
-      where: {
-        productId: id,
-        interactionType: { in: historyTypes },
-        transition: { not: "unchanged" },
-        occurredAt: { gte: range.from, lt: range.to },
-      },
-      orderBy: [{ occurredAt: "desc" }, { id: "desc" }],
+      where: historyWhere,
+      orderBy: [{ occurredAt: sort === "oldest" ? "asc" : "desc" }, { id: sort === "oldest" ? "asc" : "desc" }],
       skip,
       take: pageSize,
       select: {
-        id: true,
-        interactionType: true,
-        transition: true,
-        occurredAt: true,
-        acquisitionChannel: true,
-        discoveryPlacement: true,
-        metadata: true,
+        id: true, interactionType: true, transition: true, occurredAt: true,
+        acquisitionChannel: true, discoveryPlacement: true, metadata: true,
         user: { select: { id: true, name: true, username: true } },
       },
     }),
-    prisma.productInteractionEvent.count({
-      where: {
-        productId: id,
-        interactionType: { in: historyTypes },
-        transition: { not: "unchanged" },
-        occurredAt: { gte: range.from, lt: range.to },
-      },
-    }),
+    prisma.productInteractionEvent.count({ where: historyWhere }),
+    prisma.productInteractionEvent.groupBy({ by: ["userId"], where: historyWhere }),
   ]);
 
   return NextResponse.json({
@@ -182,9 +180,14 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       };
     }),
     total,
+    uniqueUsers: distinct.length,
     page,
     pageSize,
     state,
+    sort,
+    search,
+    from: fromRaw,
+    to: toRaw,
     type: type || "all",
     reactionType: null,
     coverage: coverageSnapshot.interactionCoverage,
