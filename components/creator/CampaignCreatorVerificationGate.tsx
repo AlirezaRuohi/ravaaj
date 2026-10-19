@@ -105,7 +105,7 @@ export function CampaignCreatorVerificationGate({
         {children}
       </div>
       {!isVerified ? (
-        <div className="absolute inset-0 z-20 flex items-start justify-center overflow-y-auto rounded-[2rem] bg-white/15 px-3 pb-5 pt-5 backdrop-blur-[1px] sm:px-5 sm:pt-8">
+        <div className="absolute inset-0 z-20 flex items-start justify-center rounded-[2rem] bg-white/15 px-3 pb-5 pt-5 backdrop-blur-[1px] sm:px-5 sm:pt-8">
           <section
             role="status"
             aria-live="polite"
