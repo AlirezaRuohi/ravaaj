@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db/prisma";
 import { dbCreateNotification } from "@/lib/data/notifications";
+import { isWeeklyUserDigestEnabled } from "@/lib/config/weekly-user-digest";
 
 function startOfPersianWeek(now: Date) {
   const start = new Date(now);
@@ -18,6 +19,9 @@ export async function runWeeklyUserDigest(
   const deadlineAt = options.deadlineAt ?? Date.now() + 8_000;
   const weekStart = startOfPersianWeek(now);
   const weekKey = weekStart.toISOString().slice(0, 10);
+  if (!isWeeklyUserDigestEnabled()) {
+    return { scanned: 0, eligible: 0, created: 0, weekKey, paused: true };
+  }
 
   const users = await prisma.user.findMany({
     where: { status: "active", mergedIntoUserId: null },

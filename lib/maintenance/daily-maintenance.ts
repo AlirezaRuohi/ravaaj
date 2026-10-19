@@ -8,6 +8,7 @@ import { runCampaignLifecycle } from "@/lib/data/campaign-lifecycle";
 import { runLaunchReminderDelivery } from "@/lib/data/launch-reminder-delivery";
 import { runNewsletterCampaignDelivery } from "@/lib/data/newsletter-delivery";
 import { runWeeklyUserDigest } from "@/lib/data/weekly-user-digest";
+import { isWeeklyUserDigestEnabled } from "@/lib/config/weekly-user-digest";
 import { runGrowthToolsMaintenance } from "@/lib/revenue/performance-alerts";
 import { drainNotificationDispatch } from "@/lib/notifications/worker";
 import { runPlusNotificationMaintenance } from "@/lib/notifications/phase4-events";
@@ -55,7 +56,7 @@ type DailyTaskResult = {
   error?: string;
 };
 
-const JOBS = [
+const JOBS = ([
   { type: "maintenance.notification-dispatch", name: "notificationDispatch", priority: 130, budgetMs: 10_000 },
   { type: "maintenance.plus-notifications", name: "plusNotifications", priority: 125, budgetMs: 6_000 },
   { type: "maintenance.status-snapshot", name: "statusSnapshot", priority: 120, budgetMs: 10_000 },
@@ -73,7 +74,7 @@ const JOBS = [
   { type: "maintenance.orphan-cleanup", name: "orphanCleanup", priority: 50, budgetMs: 5_000 },
   { type: "maintenance.media-retention", name: "mediaRetention", priority: 45, budgetMs: 5_000 },
   { type: "maintenance.job-prune", name: "jobPrune", priority: 10, budgetMs: 2_000 },
-] as const;
+] as const).filter((job) => job.type !== "maintenance.weekly-user-digest" || isWeeklyUserDigestEnabled());
 
 type DailyJobType = (typeof JOBS)[number]["type"];
 
