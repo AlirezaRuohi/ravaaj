@@ -258,8 +258,9 @@ function ClassicSidebarGroup({
 }) {
   const GroupIcon = group.icon;
   const active = group.items.some((item) => isActive(pathname, view, item));
-  const [open, setOpen] = useState(false);
-  const expanded = active || open;
+  const routeKey = `${pathname}:${view}:${workspaceId}`;
+  const [expansionOverride, setExpansionOverride] = useState<{ routeKey: string; expanded: boolean } | null>(null);
+  const expanded = expansionOverride?.routeKey === routeKey ? expansionOverride.expanded : active;
 
   const count = group.items.reduce((sum, item) => (
     sum + (item.badgeKey ? badges[item.badgeKey] ?? 0 : 0)
@@ -269,7 +270,7 @@ function ClassicSidebarGroup({
     <section>
       <button
         type="button"
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => setExpansionOverride({ routeKey, expanded: !expanded })}
         className={cn(
           "group relative flex h-[54px] w-full cursor-pointer items-center justify-between gap-1 overflow-visible rounded-[18px] px-2 text-right transition-all duration-300 ease-out",
           "before:absolute before:inset-y-3 before:right-0 before:w-1 before:rounded-full before:transition-all before:duration-300",
@@ -308,10 +309,14 @@ function ClassicSidebarGroup({
         </span>
       </button>
 
-      <div className={cn(
-        "grid transition-all duration-300",
-        expanded ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
-      )}>
+      <div
+        aria-hidden={!expanded}
+        inert={!expanded}
+        className={cn(
+          "grid transition-all duration-300",
+          expanded ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
+        )}
+      >
         <div className="overflow-hidden">
           <div className="mr-5 mt-2 space-y-1.5 border-r border-violet-100 pr-2.5 pl-1">
             {group.items.map((item) => (
