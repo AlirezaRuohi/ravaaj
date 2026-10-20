@@ -38,8 +38,8 @@ export async function GET(request: Request) {
     const category = resolveProductCategoryQuery(explicitCategory ?? referrerCategory);
     const kindValue = search.get("kind");
     const kindGroup = kindValue === "website" || kindValue === "app" || kindValue === "digital" || kindValue === "physical" || kindValue === "hardware" || kindValue === "service" ? kindValue : undefined;
-    const allowedStatus = new Set(["ready", "sale", "beta", "building"] as const);
-    const statusGroups = (search.get("status") || "").split(",").filter((value): value is "ready" | "sale" | "beta" | "building" => allowedStatus.has(value as "ready" | "sale" | "beta" | "building"));
+    const allowedStatus = new Set(["ready", "launched", "sale", "beta", "building"] as const);
+    const statusGroups = (search.get("status") || "").split(",").filter((value): value is "ready" | "launched" | "sale" | "beta" | "building" => allowedStatus.has(value as "ready" | "launched" | "sale" | "beta" | "building"));
     const sortValue = search.get("sort");
     const sort = sortValue === "oldest" || sortValue === "popular" || sortValue === "support" ? sortValue : "newest";
     const options = { page, pageSize, query, category, kindGroup, statusGroups, sort } as const;

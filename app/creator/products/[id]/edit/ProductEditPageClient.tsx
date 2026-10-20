@@ -12,6 +12,7 @@ const PRODUCT_STAGE_VALUES: ProductStage[] = [
   "در حال ساخت",
   "نسخه آزمایشی",
   "آماده عرضه",
+  "عرضه شده",
 ];
 
 type ProductEditApiItem = {

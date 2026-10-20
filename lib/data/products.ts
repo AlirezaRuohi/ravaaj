@@ -345,7 +345,7 @@ export type ProductListOptions = {
   query?: string;
   category?: string;
   kindGroup?: "website" | "app" | "digital" | "physical" | "hardware" | "service";
-  statusGroups?: Array<"ready" | "sale" | "beta" | "building">;
+  statusGroups?: Array<"ready" | "launched" | "sale" | "beta" | "building">;
   sort?: "newest" | "oldest" | "popular" | "support";
 };
 
@@ -383,7 +383,8 @@ function productListSqlConditions(options: ProductListOptions) {
     )`);
   }
   const statusConditions: Record<NonNullable<ProductListOptions["statusGroups"]>[number], Prisma.Sql> = {
-    ready: Prisma.sql`(COALESCE(p.stage, '') ILIKE '%ready%' OR COALESCE(p.stage, '') ILIKE '%استفاده%' OR COALESCE(p.stage, '') ILIKE '%فعال%')`,
+    ready: Prisma.sql`(COALESCE(p.stage, '') ILIKE '%ready%' OR COALESCE(p.stage, '') ILIKE '%استفاده%' OR COALESCE(p.stage, '') ILIKE '%فعال%' OR COALESCE(p.stage, '') ILIKE '%آماده عرضه%')`,
+    launched: Prisma.sql`(LOWER(TRIM(COALESCE(p.stage, ''))) IN ('launched', 'released', 'عرضه شده', 'عرضه‌شده'))`,
     sale: Prisma.sql`(COALESCE(p.stage, '') ILIKE '%sale%' OR COALESCE(p.stage, '') ILIKE '%فروش%')`,
     beta: Prisma.sql`(COALESCE(p.stage, '') ILIKE '%beta%' OR COALESCE(p.stage, '') ILIKE '%بتا%')`,
     building: Prisma.sql`(COALESCE(p.stage, '') ILIKE '%build%' OR COALESCE(p.stage, '') ILIKE '%ساخت%')`,
@@ -440,7 +441,8 @@ function publicProductWhere(options: ProductListOptions): Prisma.ProductWhereInp
   const category = options.category?.trim();
 
   const stageFilters: Record<NonNullable<ProductListOptions["statusGroups"]>[number], Prisma.ProductWhereInput> = {
-    ready: { OR: [{ stage: { contains: "ready", mode: "insensitive" } }, { stage: { contains: "استفاده" } }, { stage: { contains: "فعال" } }] },
+    ready: { OR: [{ stage: { contains: "ready", mode: "insensitive" } }, { stage: { contains: "استفاده" } }, { stage: { contains: "فعال" } }, { stage: { contains: "آماده عرضه" } }] },
+    launched: { OR: [{ stage: { in: ["launched", "released"], mode: "insensitive" } }, { stage: { in: ["عرضه شده", "عرضه‌شده"] } }] },
     sale: { OR: [{ stage: { contains: "sale", mode: "insensitive" } }, { stage: { contains: "فروش" } }] },
     beta: { OR: [{ stage: { contains: "beta", mode: "insensitive" } }, { stage: { contains: "بتا" } }] },
     building: { OR: [{ stage: { contains: "build", mode: "insensitive" } }, { stage: { contains: "ساخت" } }, { status: { in: [ReviewStatus.draft, ReviewStatus.pending_review, ReviewStatus.needs_edit] } }] },

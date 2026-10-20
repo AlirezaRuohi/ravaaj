@@ -55,6 +55,7 @@ export const PRODUCT_SUBMISSION_STAGES = [
   "در حال ساخت",
   "نسخه آزمایشی",
   "آماده عرضه",
+  "عرضه شده",
 ] as const;
 
 function clean(value: unknown) {

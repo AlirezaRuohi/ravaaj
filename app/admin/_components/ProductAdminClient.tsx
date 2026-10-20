@@ -344,7 +344,7 @@ const KIND_BY_CATEGORY: Record<string, string> = {
   "خدمات": "service",
   "سخت‌افزار": "hardware",
 };
-const STAGE_OPTIONS = ["ایده اولیه", "در حال ساخت", "نسخه آزمایشی", "آماده عرضه"];
+const STAGE_OPTIONS = ["ایده اولیه", "در حال ساخت", "نسخه آزمایشی", "آماده عرضه", "عرضه شده"];
 const PRODUCT_EDIT_PLATFORMS = ["وب", "SaaS", "Android", "iOS", "Android و iOS", "PWA", "دسکتاپ", "موبایل", "افزونه مرورگر", "بات تلگرام", "API", "ویدیو", "متن", "صوت", "دوره آنلاین"];
 const PRODUCT_EDIT_LANGUAGES = ["فارسی", "انگلیسی", "فارسی و انگلیسی", "چندزبانه", "وابسته به بازار هدف"];
 const PRODUCT_EDIT_ACCESS_MODELS = ["رایگان", "پرداخت یک‌باره", "اشتراک ماهانه", "فریمیوم", "دعوت‌نامه‌ای", "سفارشی"];

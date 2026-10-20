@@ -3,6 +3,7 @@ export type ProductLifecycleStage =
   | "beta"
   | "building"
   | "ready"
+  | "launched"
   | "preorder"
   | "out-of-stock"
   | "prototype"
@@ -10,7 +11,7 @@ export type ProductLifecycleStage =
   | "unknown";
 
 export type ProductDiscoveryKind = "website" | "app" | "digital" | "physical" | "hardware" | "service" | "unknown";
-export type ProductLifecycleStageLabel = "فعال" | "بتا" | "در حال ساخت" | "آماده استفاده" | "آماده فروش" | "ناموجود" | "نمونه اولیه" | "متوقف" | "نامشخص";
+export type ProductLifecycleStageLabel = "فعال" | "بتا" | "در حال ساخت" | "آماده استفاده" | "عرضه شده" | "آماده فروش" | "ناموجود" | "نمونه اولیه" | "متوقف" | "نامشخص";
 export type ProductDiscoveryKindLabel = "وب‌سایت" | "اپلیکیشن" | "ابزار دیجیتال" | "محصول فیزیکی" | "سخت‌افزار" | "خدمات" | "نامشخص";
 
 function normalizedText(value: unknown) {
@@ -21,6 +22,7 @@ export function normalizeProductLifecycleStage(value: unknown): ProductLifecycle
   const raw = normalizedText(value);
   const normalized = raw.toLowerCase();
   if (normalized === "active" || ["فعال", "آماده استفاده"].includes(raw)) return "active";
+  if (normalized === "launched" || normalized === "released" || ["عرضه شده", "عرضه‌شده"].includes(raw)) return "launched";
   if (normalized === "beta" || normalized.includes("beta") || raw.includes("بتا") || raw.includes("آزمایشی")) return "beta";
   if (normalized === "prototype" || normalized.includes("prototype") || raw.includes("نمونه اولیه") || raw === "ایده اولیه") return "prototype";
   if (normalized === "preorder" || normalized.includes("preorder") || raw.includes("پیش‌فروش") || raw.includes("پیش فروش")) return "preorder";
@@ -37,6 +39,7 @@ export function productLifecycleStageLabelFa(stage: ProductLifecycleStage): Prod
     beta: "بتا",
     building: "در حال ساخت",
     ready: "آماده استفاده",
+    launched: "عرضه شده",
     preorder: "آماده فروش",
     "out-of-stock": "ناموجود",
     prototype: "نمونه اولیه",
@@ -96,6 +99,6 @@ export function productDiscoveryKindLabelFa(kind: ProductDiscoveryKind): Product
 export function productSearchStatusGroup(stage: ProductLifecycleStage, hasDemo = false) {
   if (hasDemo || stage === "beta" || stage === "prototype") return "testable" as const;
   if (stage === "building") return "building" as const;
-  if (stage === "active" || stage === "ready" || stage === "preorder") return "ready" as const;
+  if (stage === "active" || stage === "ready" || stage === "launched" || stage === "preorder") return "ready" as const;
   return undefined;
 }

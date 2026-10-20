@@ -91,7 +91,8 @@ export type ProductStage =
   | "ایده اولیه"
   | "در حال ساخت"
   | "نسخه آزمایشی"
-  | "آماده عرضه";
+  | "آماده عرضه"
+  | "عرضه شده";
 
 export type ProductCategory = "" | ProductApplicationCategoryTitle;
 export type ProductKind = "" | ProductSubmissionKind;
@@ -229,6 +230,7 @@ const STAGES: ProductStage[] = [
   "در حال ساخت",
   "نسخه آزمایشی",
   "آماده عرضه",
+  "عرضه شده",
 ];
 
 const ACCESS_MODELS = ["رایگان", "پرداخت یک‌باره", "اشتراک ماهانه", "فریمیوم", "دعوت‌نامه‌ای", "سفارشی"];
@@ -726,7 +728,7 @@ function Chip({ children, onRemove }: { children: ReactNode; onRemove?: () => vo
 
 function StageChoiceGroup({ value, onChange }: { value: ProductStage; onChange: (value: ProductStage) => void }) {
   return (
-    <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4" dir="rtl">
+    <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-5" dir="rtl">
       {STAGES.map((stage) => {
         const active = value === stage;
         return (

@@ -50,6 +50,7 @@ type ProductType =
 type ProductStatus =
   | "فعال"
   | "آماده استفاده"
+  | "عرضه شده"
   | "آماده فروش"
   | "بتا"
   | "در حال ساخت"
@@ -90,6 +91,7 @@ const productTypes: ProductType[] = [
 ];
 const statusFilters: ProductStatus[] = [
   "آماده استفاده",
+  "عرضه شده",
   "آماده فروش",
   "در حال ساخت",
 ];
@@ -158,6 +160,7 @@ function statusStyle(status: ProductStatus) {
   switch (status) {
     case "فعال":
     case "آماده استفاده":
+    case "عرضه شده":
       return "bg-emerald-50 text-emerald-600 ring-emerald-100";
     case "آماده فروش":
       return "bg-amber-50 text-amber-600 ring-amber-100";
@@ -229,6 +232,7 @@ export default function ProductListClient({
     const statusToGroup: Partial<Record<ProductStatus, string>> = {
       "فعال": "ready",
       "آماده استفاده": "ready",
+      "عرضه شده": "launched",
       "آماده فروش": "sale",
       "بتا": "beta",
       "در حال ساخت": "building",
