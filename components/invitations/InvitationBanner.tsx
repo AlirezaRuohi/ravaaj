@@ -4,7 +4,7 @@ import Image from "next/image";
 import { useState } from "react";
 
 export default function InvitationBanner({ priority = false, className = "" }: { priority?: boolean; className?: string }) {
-  const [source, setSource] = useState("/images/personal-invitation/banner.png");
+  const [source, setSource] = useState("/images/personal-invitation/banner.webp");
 
   return (
     <Image
