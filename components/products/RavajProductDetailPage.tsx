@@ -38,6 +38,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { ResilientImage } from "@/components/media/ResilientImage";
+import { ImageLightbox } from "@/components/media/ImageLightbox";
 import { EntityBreadcrumb } from "@/components/shared/EntityBreadcrumb";
 import { PublicExternalValue } from "@/components/shared/PublicExternalValue";
 import { withRawagReferral } from "@/lib/links/public-external-link";
@@ -245,6 +246,8 @@ function ProductGallery({ images, videoUrl }: { images: ProductImage[]; videoUrl
   const hasVideo = Boolean(videoUrl && videoUrl.trim());
   const hasImages = images.length > 0;
   const [activeIndex, setActiveIndex] = useState(0);
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const skipLightboxClick = useRef(false);
   const [mediaMode, setMediaMode] = useState<"image" | "video">(hasImages ? "image" : "video");
   const [isDragging, setIsDragging] = useState(false);
   const [dragOffset, setDragOffset] = useState(0);
@@ -346,6 +349,7 @@ function ProductGallery({ images, videoUrl }: { images: ProductImage[]; videoUrl
     setDragOffset(0);
 
     if (wasHorizontalDrag && Math.abs(delta) > dragThreshold) {
+      skipLightboxClick.current = true;
       if (delta < 0) {
         goToPrevious();
       } else {
@@ -393,10 +397,11 @@ function ProductGallery({ images, videoUrl }: { images: ProductImage[]; videoUrl
         ref={sliderRef}
         className={cn(
           "relative w-full flex-none overflow-hidden rounded-[1.25rem] bg-gradient-to-br from-[#170a3a] via-[#35117b] to-[#7c3aed] sm:rounded-[1.55rem]",
+          !showVideo && totalImages > 0 && "cursor-pointer",
           hasVideo || hasImages
             ? "aspect-[16/9] min-h-[220px] sm:min-h-[330px] md:min-h-[400px] lg:aspect-auto lg:min-h-[430px] lg:flex-1 xl:min-h-[480px]"
             : "h-[170px] min-h-0 sm:h-[190px] md:h-[210px] lg:h-auto lg:flex-1",
-          totalImages > 1 && "cursor-grab touch-pan-y active:cursor-grabbing",
+          totalImages > 1 && "touch-pan-y active:cursor-grabbing",
           isDragging && "cursor-grabbing",
         )}
         onPointerDown={handlePointerDown}
@@ -404,6 +409,15 @@ function ProductGallery({ images, videoUrl }: { images: ProductImage[]; videoUrl
         onPointerUp={finishDragging}
         onPointerCancel={finishDragging}
         onPointerLeave={finishDragging}
+        onClick={(event) => {
+          if (skipLightboxClick.current) {
+            skipLightboxClick.current = false;
+            return;
+          }
+          if (!showVideo && totalImages > 0 && !(event.target as HTMLElement).closest("button,video")) {
+            setLightboxIndex(activeIndex);
+          }
+        }}
       >
         {showVideo ? (
           <video
@@ -433,7 +447,7 @@ function ProductGallery({ images, videoUrl }: { images: ProductImage[]; videoUrl
                 <ResilientImage
                   src={image.src}
                   alt={image.alt}
-                  className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-700 lg:scale-[1.08] xl:scale-[1.1]"
+                  className="absolute inset-0 h-full w-full cursor-pointer object-cover object-center transition-transform duration-700 lg:scale-[1.08] xl:scale-[1.1]"
                   draggable={false}
                   onDragStart={(event) => event.preventDefault()}
                 />
@@ -562,6 +576,12 @@ function ProductGallery({ images, videoUrl }: { images: ProductImage[]; videoUrl
           ))}
         </div>
       ) : null}
+      <ImageLightbox
+        images={images}
+        activeIndex={lightboxIndex}
+        onSelect={setLightboxIndex}
+        onClose={() => setLightboxIndex(null)}
+      />
     </section>
   );
 }
@@ -811,7 +831,7 @@ function isProductInfoDate(label: string) {
 
 function ProductInfoCard({ product }: { product: ProductDetail }) {
   return (
-    <section className="rounded-[1.5rem] border border-violet-100 bg-gradient-to-br from-white via-violet-50/45 to-sky-50/35 p-3.5 text-right shadow-[0_14px_38px_rgba(88,28,135,0.06)] ring-1 ring-violet-100/70 sm:rounded-[1.75rem] sm:p-4 sm:shadow-[0_18px_55px_rgba(88,28,135,0.07)]" dir="rtl">
+    <section className="w-full min-w-0 overflow-hidden rounded-[1.5rem] border border-violet-100 bg-gradient-to-br from-white via-violet-50/45 to-sky-50/35 p-3.5 text-right shadow-[0_14px_38px_rgba(88,28,135,0.06)] ring-1 ring-violet-100/70 sm:rounded-[1.75rem] sm:p-4 sm:shadow-[0_18px_55px_rgba(88,28,135,0.07)]" dir="rtl">
       <h2 className="mb-3 text-base font-black text-slate-950">اطلاعات محصول</h2>
       <div>
         {product.productInfo.map((item) => (
@@ -844,7 +864,7 @@ function ProductInfoRow({ item, product }: { item: ProductDetail["productInfo"][
           : "official_link";
 
   return (
-    <div className="flex flex-col items-start gap-1.5 border-b border-slate-200/70 px-2.5 py-3 last:border-b-0 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-3">
+    <div className="flex w-full min-w-0 flex-col items-stretch gap-1.5 overflow-hidden border-b border-slate-200/70 px-2.5 py-3 last:border-b-0 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-3">
       <span className="shrink-0 text-xs font-black text-slate-400">{item.label}</span>
       {isStatus ? (
         <span
@@ -866,6 +886,7 @@ function ProductInfoRow({ item, product }: { item: ProductDetail["productInfo"][
         </span>
       ) : isEmail || isSocial || isLink ? (
         <PublicExternalValue
+          className="min-w-0 max-w-full sm:flex-shrink"
           value={externalValue}
           kind={isEmail ? "email" : isSocial ? "social" : "website"}
           socialHint={isSocial ? item.label : undefined}

@@ -14,6 +14,7 @@ import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { readDiscussionDeepLinkId } from "@/lib/discussion-deep-link";
 import { CampaignOverview } from "@/components/hamrahi/CampaignOverview";
 import { ResilientImage } from "@/components/media/ResilientImage";
+import { ImageLightbox } from "@/components/media/ImageLightbox";
 import { EntityBreadcrumb } from "@/components/shared/EntityBreadcrumb";
 import { IdentityAvatar } from "@/components/identity/IdentityAvatar";
 import { CampaignDiscussions, QuestionsSection, RoadmapSection, UpdatesSection } from "@/components/hamrahi/CampaignCommunitySections";
@@ -323,6 +324,7 @@ function AnimatedButton({
 function MediaGallery({ items = [] }: { items?: HamrahiMediaItem[] }) {
   const safeItems = items;
   const [activeIndex, setActiveIndex] = useState(0);
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [mediaMode, setMediaMode] = useState<"image" | "video">(safeItems.some((item) => item.type === "image") ? "image" : safeItems[0]?.type ?? "image");
   const [slideDirection, setSlideDirection] = useState<"next" | "prev">("next");
 
@@ -398,6 +400,7 @@ function MediaGallery({ items = [] }: { items?: HamrahiMediaItem[] }) {
   };
 
   return (
+    <>
     <div className="h-full overflow-hidden rounded-[1.35rem] border border-slate-200/80 bg-white shadow-[0_10px_28px_rgba(15,23,42,0.035)] sm:rounded-[1.65rem]" dir="rtl">
       <div className="flex flex-col gap-3 px-3 pb-3 pt-3 md:flex-row md:items-center md:justify-between sm:px-4 sm:pt-4">
         <div className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-violet-50 px-3 py-2 text-xs font-black text-violet-700 ring-1 ring-violet-100 sm:w-fit sm:justify-start">
@@ -438,7 +441,14 @@ function MediaGallery({ items = [] }: { items?: HamrahiMediaItem[] }) {
       </div>
 
       <div className="relative mx-3 overflow-hidden rounded-[1.15rem] bg-slate-950 text-white shadow-[0_8px_22px_rgba(15,23,42,0.07)] sm:mx-4 sm:rounded-[1.45rem]">
-        <div className="group/media relative h-[240px] overflow-hidden bg-slate-950 min-[430px]:h-[300px] sm:h-[380px] md:h-[430px] lg:h-[480px] 2xl:h-[570px]">
+        <div
+          className={cn("group/media relative h-[240px] overflow-hidden bg-slate-950 min-[430px]:h-[300px] sm:h-[380px] md:h-[430px] lg:h-[480px] 2xl:h-[570px]", !isVideo && activeSrc && "cursor-pointer")}
+          onClick={(event) => {
+            if (isVideo || !activeSrc || (event.target as HTMLElement).closest("button,video")) return;
+            const imageIndex = safeItems.filter((media) => media.type === "image").findIndex((media) => media.id === activeItem?.id);
+            if (imageIndex >= 0) setLightboxIndex(imageIndex);
+          }}
+        >
           {activeSrc ? (
             isVideo ? (
               <video
@@ -457,7 +467,7 @@ function MediaGallery({ items = [] }: { items?: HamrahiMediaItem[] }) {
                 key={`image-${activeItem?.id ?? "empty"}`}
                 src={activeSrc}
                 alt={activeItem?.alt ?? "رسانه همراهی"}
-                className={cn("ravaj-media-frame h-full w-full object-cover object-center", slideDirection === "next" ? "from-next" : "from-prev")}
+                className={cn("ravaj-media-frame h-full w-full cursor-pointer object-cover object-center", slideDirection === "next" ? "from-next" : "from-prev")}
                 fallback={<div className="grid h-full place-items-center bg-violet-950 text-violet-200"><ImageIcon className="h-12 w-12" /></div>}
               />
             )
@@ -568,6 +578,13 @@ function MediaGallery({ items = [] }: { items?: HamrahiMediaItem[] }) {
         </div>
       </div>
     </div>
+      <ImageLightbox
+        images={safeItems.filter((media) => media.type === "image").map((media) => ({ src: media.src, alt: media.alt, title: media.title }))}
+        activeIndex={lightboxIndex}
+        onSelect={setLightboxIndex}
+        onClose={() => setLightboxIndex(null)}
+      />
+    </>
   );
 }
 

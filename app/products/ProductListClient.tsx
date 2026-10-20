@@ -1584,8 +1584,8 @@ const TopProductPodiumCard = memo(function TopProductPodiumCard({
   const podiumPosition = isFirst
     ? "sm:col-span-2 lg:col-span-1 lg:order-2 lg:-translate-y-5"
     : rank === 2
-      ? "lg:order-1"
-      : "lg:order-3";
+      ? "lg:order-3 lg:-translate-y-2"
+      : "lg:order-1";
 
   const shellTone = isFirst
     ? "border-violet-200/90 shadow-[0_20px_55px_rgba(109,40,217,0.13)] hover:shadow-[0_24px_65px_rgba(109,40,217,0.18)]"
@@ -1601,7 +1601,9 @@ const TopProductPodiumCard = memo(function TopProductPodiumCard({
 
   const mediaHeight = isFirst
     ? "h-[230px] min-[420px]:h-[250px] sm:h-[292px] lg:h-[300px] xl:h-[325px]"
-    : "h-[220px] sm:h-[235px] lg:h-[250px] xl:h-[270px]";
+    : rank === 2
+      ? "h-[220px] sm:h-[235px] lg:h-[267px] xl:h-[288px]"
+      : "h-[220px] sm:h-[235px] lg:h-[250px] xl:h-[270px]";
 
   return (
     <article ref={setAnalyticsNode} className={["group relative overflow-visible transition-transform duration-300 ease-out hover:-translate-y-1", podiumPosition].join(" ")}>

@@ -7350,23 +7350,20 @@ function InviteFriendsDashboardPanel() {
   const [data, setData] = useState<ReferralData | null>(null);
   const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState(false);
-  const [origin, setOrigin] = useState("");
   const [inviteTo, setInviteTo] = useState("");
   const [sendingInvite, setSendingInvite] = useState(false);
   const [inviteNotice, setInviteNotice] = useState<{ tone: "success" | "error"; text: string } | null>(null);
 
   useEffect(() => {
-    const cancelOriginUpdate = scheduleEffectTask(() => setOrigin(window.location.origin));
     fetch("/api/me/referrals", { credentials: "include" })
       .then((r) => r.json())
       .then((d) => { if (d?.code) setData(d as ReferralData); })
       .catch(() => {})
       .finally(() => setLoading(false));
-    return cancelOriginUpdate;
   }, []);
 
   const referralCode = data?.code ?? "------";
-  const referralLink = data?.code ? `${origin || "https://rawag.ir"}/?ref=${data.code}` : "";
+  const referralLink = data?.code ? `https://rawag.ir/?ref=${encodeURIComponent(data.code)}` : "";
   const successful = data?.successful ?? 0;
   const pending = data?.pending ?? 0;
   const creditEarned = data?.creditEarned ?? 0;

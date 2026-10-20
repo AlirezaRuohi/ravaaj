@@ -1,5 +1,6 @@
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/db/prisma";
+import { isUnclaimedProvisionalUser } from "@/lib/auth/provisional-access";
 import { validateAuthIdentity } from "@/lib/auth/identity";
 import { UserAccessBlockedError } from "@/lib/auth/users";
 import { revokeOtherUserSessions, revokeUserSessions } from "@/lib/auth/session";
@@ -27,6 +28,7 @@ export async function setUserPassword(userId: string, rawPassword: unknown) {
   });
   if (!user) return { ok: false as const, message: "کاربر پیدا نشد." };
   if (user.mergedIntoUserId) return { ok: false as const, message: "برای حساب ادغام‌شده امکان تعیین رمز وجود ندارد." };
+  if (await isUnclaimedProvisionalUser(userId)) return { ok: false as const, message: "این پروفایل هنوز تحویل داده نشده است." };
 
   const passwordHash = await bcrypt.hash(validation.password, BCRYPT_ROUNDS);
   const changedAt = new Date();
@@ -165,7 +167,7 @@ export async function authenticateUserPassword(input: {
   if (credential?.temporaryExpiresAt && credential.temporaryExpiresAt.getTime() <= Date.now()) {
     return { ok: false as const, message: "رمز موقت منقضی شده است. برای دریافت رمز جدید با پشتیبانی تماس بگیرید." };
   }
-  if (user.status !== "active" || user.mergedIntoUserId) {
+  if (user.status !== "active" || user.mergedIntoUserId || await isUnclaimedProvisionalUser(user.id)) {
     throw new UserAccessBlockedError(user.status);
   }
 

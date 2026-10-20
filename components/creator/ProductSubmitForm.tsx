@@ -393,7 +393,7 @@ function StepBar({
           </ol>
         </div>
       </div>
-      <ol className="hidden gap-y-7 px-1 pt-4 sm:grid sm:grid-cols-2 sm:gap-x-6 xl:gap-x-0" aria-label="همه مراحل ثبت محصول">
+      <ol className="hidden gap-y-7 px-1 pt-4 sm:grid sm:grid-cols-2 sm:gap-x-6 lg:grid-cols-4 lg:gap-x-0 lg:gap-y-0" aria-label="همه مراحل ثبت محصول">
         {STEPS.map((item, index) => {
           const active = index === step;
           const done = isStepComplete(index) && !active;
@@ -409,7 +409,7 @@ function StepBar({
                 <span
                   aria-hidden="true"
                   className={classNames(
-                    "pointer-events-none absolute top-[31px] z-0 hidden h-1 rounded-full transition-colors duration-300 xl:block",
+                    "pointer-events-none absolute top-[31px] z-0 hidden h-1 rounded-full transition-colors duration-300 lg:block",
                     "start-[calc(50%+42px)] w-[calc(100%-84px)]",
                     lineActive
                       ? "bg-gradient-to-l from-violet-500/45 to-violet-400/45"

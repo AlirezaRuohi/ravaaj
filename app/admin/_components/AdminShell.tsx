@@ -83,6 +83,7 @@ const routeIcons: Record<string, IconComponent> = {
   today: LayoutDashboard,
   "weekly-discovery": TrendingUp,
   promotions: TrendingUp,
+  "referral-links": Users,
   approvals: ShieldCheck,
   audit: FileText,
   "sensitive-logs": LockKeyhole,
@@ -103,7 +104,13 @@ export function AdminShell({ children, admin, allowedSlugs }: { children: ReactN
   const [mobileOpen, setMobileOpen] = useState(false);
   const [compact, setCompact] = useState(false);
 
-  const visibleRoutes = useMemo(() => adminRoutes.filter((route) => allowedSlugs.includes(route.slug)), [allowedSlugs]);
+  const visibleRoutes = useMemo(() => {
+    const base = adminRoutes.filter((route) => allowedSlugs.includes(route.slug));
+    if (allowedSlugs.includes("users") || allowedSlugs.includes("promotions") || allowedSlugs.includes("communications")) {
+      base.push({ slug: "referral-links", entity: "users", title: "لینک‌های دعوت", singular: "لینک دعوت", description: "ساخت لینک استاندارد، آمار بازدید و ثبت‌نام و دعوت‌نامه شخصی سازندگان", group: "رشد" });
+    }
+    return base;
+  }, [allowedSlugs]);
   const activeRoute = useMemo(
     () => visibleRoutes.find((route) => pathname === `/admin/${route.slug}` || pathname.startsWith(`/admin/${route.slug}/`)),
     [pathname, visibleRoutes],

@@ -37,7 +37,8 @@ test("phase 3 audience supports active inventory, history, reaction types and pa
   const route = source("app/api/admin/products/[id]/analytics/audience/route.ts");
   const client = source("app/admin/products/[id]/analytics/_components/ProductAnalyticsDetailClient.tsx");
   assert.match(route, /view\.audience\.products/);
-  assert.match(route, /users\.view/);
+  assert.match(route, /products\.view/);
+  assert.doesNotMatch(route, /hasPermission\(session, "users\.view"\)/);
   assert.match(route, /FROM "reactions"/);
   assert.match(route, /productInteractionEvent\.findMany/);
   assert.match(route, /reactionType/);

@@ -4,6 +4,8 @@
 import { RuntimeImage } from "@/components/media/RuntimeImage";
 import Link from "next/link";
 import { ResilientImage } from "@/components/media/ResilientImage";
+import { AdminAvatarUploadField } from "./AdminAvatarUploadField";
+import { AdminProductAudience } from "./AdminProductAudience";
 import { useRouter } from "next/navigation";
 import { Children, isValidElement, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import DatePicker, { DateObject } from "react-multi-date-picker";
@@ -85,6 +87,9 @@ type Owner = {
   phone?: string | null;
   email?: string | null;
   city?: string | null;
+  avatar?: string | null;
+  provisionedByAdmin?: boolean;
+  claimStatus?: string;
 };
 
 type RelatedProductOption = {
@@ -221,6 +226,12 @@ type Draft = {
   contactMethods: string[];
   creatorId: string;
   creatorName: string;
+  ownerMode: "existing" | "new";
+  newOwnerName: string;
+  newOwnerPhone: string;
+  newOwnerEmail: string;
+  newOwnerAvatar: string;
+  newOwnerCity: string;
   platform: string;
   language: string;
   accessModel: string;
@@ -277,6 +288,12 @@ const EMPTY_DRAFT: Draft = {
   contactMethods: [],
   creatorId: "",
   creatorName: "",
+  ownerMode: "existing",
+  newOwnerName: "",
+  newOwnerPhone: "",
+  newOwnerEmail: "",
+  newOwnerAvatar: "",
+  newOwnerCity: "",
   platform: "",
   language: "فارسی",
   accessModel: "",
@@ -627,6 +644,12 @@ function draftFromProduct(p: AdminProduct): Draft {
     contactMethods: p.contactMethods ?? [],
     creatorId: p.creatorId ?? "",
     creatorName: p.creatorName ?? p.ownerName ?? "",
+    ownerMode: "existing",
+    newOwnerName: "",
+    newOwnerPhone: "",
+    newOwnerEmail: "",
+    newOwnerAvatar: "",
+    newOwnerCity: "",
     platform: p.platform ?? "",
     language: p.language ?? "",
     accessModel: p.accessModel ?? "",
@@ -648,6 +671,7 @@ function payloadFromDraft(draft: Draft) {
 
   return {
     ...draft,
+    newOwner: draft.ownerMode === "new" ? { name: draft.newOwnerName.trim(), phone: draft.newOwnerPhone.trim() || null, email: draft.newOwnerEmail.trim() || null, avatarUrl: draft.newOwnerAvatar.trim() || null, city: draft.newOwnerCity.trim() || null } : undefined,
     purchaseUrl: draft.purchaseUrl,
     priceType: "",
     priceLabel: "",
@@ -863,6 +887,9 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
   const [viewMode, setViewMode] = useState<"single" | "double">("double");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [ownerAvatarUploading, setOwnerAvatarUploading] = useState(false);
+  const saveInFlight = useRef(false);
+  const requestKeyRef = useRef("");
   const [uploading, setUploading] = useState<UploadSlot | null>(null);
   const [message, setMessage] = useState<{ type: "ok" | "warning" | "error"; text: string } | null>(null);
   const [deleteCandidate, setDeleteCandidate] = useState<AdminProduct | null>(null);
@@ -983,6 +1010,9 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
   }
 
   async function saveDraft() {
+    if (saveInFlight.current || ownerAvatarUploading) return;
+    saveInFlight.current = true;
+    if (!requestKeyRef.current) requestKeyRef.current = crypto.randomUUID();
     setSaving(true);
     setMessage(null);
     try {
@@ -990,7 +1020,7 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
       const res = await fetch(isEdit ? `/api/admin/products/${encodeURIComponent(draft.id!)}` : "/api/admin/products", {
         method: isEdit ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payloadFromDraft(draft)),
+        body: JSON.stringify({ ...payloadFromDraft(draft), requestKey: requestKeyRef.current }),
       });
       const data = await readJson(res);
       const pendingApproval = Boolean(data?.data?.pendingApproval);
@@ -1001,6 +1031,7 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
       if (!pendingApproval) {
         const saved = data.data as AdminProduct | undefined;
         if (saved) {
+          requestKeyRef.current = "";
           setDraft(draftFromProduct(saved));
           router.push(`/admin/products/${encodeURIComponent(saved.id)}`);
         } else {
@@ -1011,6 +1042,7 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
       setMessage({ type: "error", text: err instanceof Error ? err.message : "ذخیره ناموفق بود." });
     } finally {
       setSaving(false);
+      saveInFlight.current = false;
     }
   }
 
@@ -1072,10 +1104,7 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
       fd.append("usage", usage);
       fd.append("title", draft.title || file.name);
       fd.append("altText", draft.title || file.name);
-      if (draft.id) {
-        fd.append("entityType", "product");
-        fd.append("entityId", draft.id);
-      }
+      fd.append("entityType", "admin");
       const res = await fetch("/api/admin/upload", { method: "POST", body: fd });
       const data = await readJson(res);
       return data as { id?: string; url: string; name: string; kind?: string; usage?: string };
@@ -1087,18 +1116,29 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
     }
   }
 
-  async function uploadCover(file?: File) {
-    if (!file) return;
+  async function uploadCover(file?: File): Promise<boolean> {
+    if (!file) return false;
     const data = await upload(file, "image", "cover", "cover");
-    if (!data) return;
-    set("coverImage", data.url);
+    if (!data) return false;
+    setDraft((prev) => ({
+      ...prev,
+      coverImage: data.url,
+      gallery: prev.gallery.filter((item) => item.src !== prev.coverImage),
+    }));
+    return true;
   }
 
-  async function uploadIcon(file?: File) {
-    if (!file) return;
+  async function uploadIcon(file?: File): Promise<boolean> {
+    if (!file) return false;
     const data = await upload(file, "image", "icon", "icon");
-    if (!data) return;
+    if (!data) return false;
     set("iconImage", data.url);
+    return true;
+  }
+
+  async function uploadGalleryFile(file: File): Promise<string> {
+    const data = await upload(file, "image", "gallery", "gallery");
+    return data?.url ?? "";
   }
 
   async function uploadGallery(files?: FileList | null) {
@@ -1132,25 +1172,6 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
     return data?.url ?? "";
   }
 
-
-  async function deleteMediaByUrl(url: string, label = "رسانه") {
-    const cleanUrl = url.trim();
-    if (!cleanUrl) return true;
-    setMessage(null);
-    try {
-      const res = await fetch("/api/admin/media", {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: cleanUrl, mode: "hard", reason: `حذف ${label} از فرم محصول` }),
-      });
-      const data = await readJson(res);
-      if (data?.message) setMessage({ type: "ok", text: `${data.message} برای ثبت حذف از محصول، ذخیره تغییرات را بزن.` });
-      return true;
-    } catch (err) {
-      setMessage({ type: "error", text: err instanceof Error ? err.message : "حذف رسانه ناموفق بود." });
-      return false;
-    }
-  }
 
   const currentProductId = draft.id || initialId || selectedProduct?.id || "";
   const currentProductDetailHref = currentProductId ? `/admin/products/${encodeURIComponent(currentProductId)}` : "/admin/products";
@@ -1212,16 +1233,17 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
             owners={owners}
             productOptions={products}
             selectedProduct={selectedProduct}
-            saving={saving}
+            saving={saving || ownerAvatarUploading}
             uploading={uploading}
+            onAvatarBusyChange={setOwnerAvatarUploading}
             onSave={saveDraft}
             onCancel={() => router.push(draft.id ? `/admin/products/${encodeURIComponent(draft.id)}` : "/admin/products")}
             onUploadCover={uploadCover}
             onUploadIcon={uploadIcon}
             onUploadGallery={uploadGallery}
+            onUploadGalleryFile={uploadGalleryFile}
             onUploadVideo={uploadVideo}
             onUploadBadgeImage={uploadBadgeImage}
-            onDeleteMediaUrl={deleteMediaByUrl}
             hasChanges={productHasDraftChanges}
           />
         )}
@@ -1465,12 +1487,14 @@ function SmartReviewActions({ product, onQuickStatus, onRequestCorrection }: { p
 function ProductDetail({ product, onDelete, onQuickStatus }: { product: AdminProduct; onDelete: (product: AdminProduct) => void; onQuickStatus: (product: AdminProduct, nextStatus: string, reason?: string) => void }) {
   const [inlineDiscussionCount, setInlineDiscussionCount] = useState<number | null>(null);
   const [activeTab, setActiveTab] = useState<"overview" | "content" | "media" | "engagement" | "technical">("overview");
+  const [audienceType, setAudienceType] = useState("all");
   const [correctionOpen, setCorrectionOpen] = useState(false);
   const [correctionReason, setCorrectionReason] = useState("");
 
   useEffect(() => scheduleEffectTask(() => {
     setInlineDiscussionCount(null);
     setActiveTab("overview");
+    setAudienceType("all");
     setCorrectionOpen(false);
     setCorrectionReason("");
   }), [product.id, product.discussionCount]);
@@ -1563,9 +1587,9 @@ function ProductDetail({ product, onDelete, onQuickStatus }: { product: AdminPro
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <Stat icon={Eye} label="بازدید" value={product.viewCount} />
-        <Stat icon={Bookmark} label="ذخیره" value={product.saveCount} tone="blue" />
-        <Stat icon={Heart} label="دنبال‌کننده" value={product.followCount} tone="rose" />
-        <Stat icon={ThumbsUp} label="واکنش" value={product.reactionCount} tone="violet" />
+        <button type="button" className="min-w-0 cursor-pointer rounded-2xl text-right focus-visible:outline-2 focus-visible:outline-violet-600" onClick={() => { setAudienceType("save"); setActiveTab("engagement"); }} aria-label="مشاهده کاربران ذخیره‌کننده"><Stat icon={Bookmark} label="ذخیره" value={product.saveCount} tone="blue" /></button>
+        <button type="button" className="min-w-0 cursor-pointer rounded-2xl text-right focus-visible:outline-2 focus-visible:outline-violet-600" onClick={() => { setAudienceType("follow"); setActiveTab("engagement"); }} aria-label="مشاهده کاربران دنبال‌کننده"><Stat icon={Heart} label="دنبال‌کننده" value={product.followCount} tone="rose" /></button>
+        <button type="button" className="min-w-0 cursor-pointer rounded-2xl text-right focus-visible:outline-2 focus-visible:outline-violet-600" onClick={() => { setAudienceType("reaction"); setActiveTab("engagement"); }} aria-label="مشاهده کاربران ثبت‌کننده واکنش سریع"><Stat icon={ThumbsUp} label="واکنش" value={product.reactionCount} tone="violet" /></button>
         <Stat icon={MessageCircle} label="گفت‌وگو" value={visibleDiscussionCount} tone="emerald" />
       </div>
 
@@ -1701,18 +1725,21 @@ function ProductDetail({ product, onDelete, onQuickStatus }: { product: AdminPro
       ) : null}
 
       {activeTab === "engagement" ? (
-        <div className="grid w-full min-w-0 max-w-full grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
-          <Section title="گفت‌وگوها و کامنت‌های محصول" icon={MessageCircle}>
-            <AdminInlineComments entityType="product" entityId={product.id} entityTitle={product.title} onRowsChange={({ count }) => setInlineDiscussionCount(count)} />
-          </Section>
-          <Section title="تنظیمات تعامل" icon={Users}>
-            <div className="space-y-2">
-              <InfoRow label="رأی‌ها" value={product.allowVotes ? "فعال" : "غیرفعال"} />
-              <InfoRow label="گفت‌وگو" value={product.allowDiscussions ? "فعال" : "غیرفعال"} />
-              <InfoRow label="حمایت" value={product.allowSupport ? "فعال" : "غیرفعال"} />
-              <InfoRow label="تعداد گفت‌وگو" value={visibleDiscussionCount.toLocaleString("fa-IR")} />
+        <div className="min-w-0 max-w-full space-y-4">
+          <AdminProductAudience productId={product.id} initialType={audienceType} />
+          <div className="grid w-full min-w-0 max-w-full grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
+            <Section title="گفت‌وگوها و کامنت‌های محصول" icon={MessageCircle}>
+              <AdminInlineComments entityType="product" entityId={product.id} entityTitle={product.title} onRowsChange={({ count }) => setInlineDiscussionCount(count)} />
+            </Section>
+            <Section title="تنظیمات تعامل" icon={Users}>
+              <div className="space-y-2">
+                <InfoRow label="رأی‌ها" value={product.allowVotes ? "فعال" : "غیرفعال"} />
+                <InfoRow label="گفت‌وگو" value={product.allowDiscussions ? "فعال" : "غیرفعال"} />
+                <InfoRow label="حمایت" value={product.allowSupport ? "فعال" : "غیرفعال"} />
+                <InfoRow label="تعداد گفت‌وگو" value={visibleDiscussionCount.toLocaleString("fa-IR")} />
             </div>
-          </Section>
+            </Section>
+          </div>
         </div>
       ) : null}
 
@@ -2083,9 +2110,10 @@ function ProductEditor({
   onUploadCover,
   onUploadIcon,
   onUploadGallery,
+  onUploadGalleryFile,
   onUploadVideo,
   onUploadBadgeImage,
-  onDeleteMediaUrl,
+  onAvatarBusyChange,
   hasChanges = true,
   showCancel = true,
 }: {
@@ -2099,17 +2127,25 @@ function ProductEditor({
   uploading: UploadSlot | null;
   onSave: () => void;
   onCancel: () => void;
-  onUploadCover: (file?: File) => void;
-  onUploadIcon: (file?: File) => void;
+  onUploadCover: (file?: File) => Promise<boolean>;
+  onUploadIcon: (file?: File) => Promise<boolean>;
   onUploadGallery: (files?: FileList | null) => void;
+  onUploadGalleryFile: (file: File) => Promise<string>;
   onUploadVideo: (file?: File) => void;
   onUploadBadgeImage: (file?: File) => Promise<string>;
-  onDeleteMediaUrl: (url: string, label?: string) => Promise<boolean>;
+  onAvatarBusyChange: (busy: boolean) => void;
   hasChanges?: boolean;
   showCancel?: boolean;
 }) {
   const [manualIconOpen, setManualIconOpen] = useState(false);
   const [iconCropFile, setIconCropFile] = useState<File | null>(null);
+  const [coverCropFile, setCoverCropFile] = useState<File | null>(null);
+  const [coverCropError, setCoverCropError] = useState("");
+  const [iconCropError, setIconCropError] = useState("");
+  const [galleryCropFile, setGalleryCropFile] = useState<File | null>(null);
+  const [galleryCropSource, setGalleryCropSource] = useState("");
+  const [galleryCropError, setGalleryCropError] = useState("");
+  const [loadingSavedMedia, setLoadingSavedMedia] = useState<"icon" | "cover" | "gallery" | null>(null);
   const iconUploadInputRef = useRef<HTMLInputElement>(null);
   const coverUploadInputRef = useRef<HTMLInputElement>(null);
   const galleryUploadInputRef = useRef<HTMLInputElement>(null);
@@ -2153,10 +2189,10 @@ function ProductEditor({
   const [showValidation, setShowValidation] = useState(false);
   const [activeWorkspace, setActiveWorkspace] = useState<ProductEditorWorkspace>("content");
   const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
-  const [mediaDeleteCandidate, setMediaDeleteCandidate] = useState<{ kind: "icon" | "cover" | "gallery" | "gallery-cover" | "video"; src: string } | null>(null);
+  const [mediaDeleteCandidate, setMediaDeleteCandidate] = useState<{ kind: "icon" | "cover" | "gallery" | "video"; src: string } | null>(null);
 
   const validationErrors = {
-    creatorId: draft.creatorId.trim() ? "" : "مالک محصول را انتخاب کن.",
+    creatorId: draft.ownerMode === "new" ? draft.newOwnerName.trim() ? "" : "نام صاحب محصول جدید را وارد کن." : draft.creatorId.trim() ? "" : "مالک محصول را انتخاب کن.",
     title: draft.title.trim() ? "" : "عنوان محصول الزامی است.",
     category: draft.category.trim() ? "" : "دسته‌بندی محصول الزامی است.",
     tagline: draft.tagline.trim() ? "" : "توضیح زیر عنوان الزامی است.",
@@ -2181,7 +2217,7 @@ function ProductEditor({
   const changedFieldLabels = changedFields.map((key) => changeLabels[key] ?? String(key));
   const editorChecklist = [
     Boolean(draft.title.trim()), Boolean(draft.category.trim()), Boolean(draft.tagline.trim()), Boolean(draft.shortDescription.trim()),
-    Boolean(draft.description.trim()), Boolean(draft.creatorId.trim()), Boolean(draft.coverImage), Boolean(draft.demoUrl || draft.website),
+    Boolean(draft.description.trim()), Boolean(draft.ownerMode === "new" ? draft.newOwnerName.trim() : draft.creatorId.trim()), Boolean(draft.coverImage), Boolean(draft.demoUrl || draft.website),
   ];
   const editorCompleteness = Math.round((editorChecklist.filter(Boolean).length / editorChecklist.length) * 100);
   const workspaceErrorCounts: Partial<Record<ProductEditorWorkspace, number>> = {
@@ -2200,6 +2236,7 @@ function ProductEditor({
   }, [hasChanges]);
 
   function handleEditorSave() {
+    if (coverCropFile || iconCropFile || galleryCropFile || loadingSavedMedia || uploading !== null) return;
     if (validationErrorCount) {
       setShowValidation(true);
       setActiveWorkspace(workspaceErrorCounts.content ? "content" : "governance");
@@ -2490,11 +2527,104 @@ function ProductEditor({
     setManualGalleryOpen(false);
   }
 
-  async function saveCroppedIcon(blob: Blob) {
+  async function saveCroppedIcon(blob: Blob): Promise<boolean> {
     const file = new File([blob], "product-icon.jpg", { type: "image/jpeg" });
-    if (validateUploadFile(file, MEDIA_UPLOAD_RULES.icon)) return;
-    await onUploadIcon(file);
-    setIconCropFile(null);
+    if (validateUploadFile(file, MEDIA_UPLOAD_RULES.icon)) return false;
+    const uploaded = await onUploadIcon(file);
+    if (uploaded) setIconCropFile(null);
+    return uploaded;
+  }
+
+
+  async function editSavedImage(kind: "icon" | "cover" | "gallery", url: string) {
+    if (!url || loadingSavedMedia || uploading !== null || saving) return;
+    setLoadingSavedMedia(kind);
+    if (kind === "icon") setIconCropError("");
+    if (kind === "cover") setCoverCropError("");
+    if (kind === "gallery") setGalleryCropError("");
+    try {
+      const absoluteUrl = new URL(url, window.location.origin);
+      if (!["http:", "https:"].includes(absoluteUrl.protocol)) throw new Error("آدرس این تصویر برای ویرایش مستقیم معتبر نیست.");
+      const response = await fetch(absoluteUrl.toString(), {
+        credentials: absoluteUrl.origin === window.location.origin ? "same-origin" : "omit",
+        referrerPolicy: "no-referrer",
+      });
+      if (!response.ok) throw new Error("دریافت تصویر ذخیره‌شده ناموفق بود.");
+      const maxBytes = 12 * 1024 * 1024;
+      const reportedSize = Number(response.headers.get("content-length") || "0");
+      if (reportedSize > maxBytes) throw new Error("حجم تصویر برای ویرایش مستقیم بیش از حد مجاز است؛ فایل را دوباره آپلود کن.");
+      const blob = await response.blob();
+      if (!blob.size || blob.size > maxBytes) throw new Error("تصویر برای ویرایش مستقیم قابل پردازش نیست؛ فایل را دوباره آپلود کن.");
+      const mime = blob.type.split(";")[0].trim().toLowerCase();
+      const extension = absoluteUrl.pathname.toLowerCase().split(".").pop() ?? "";
+      const supportedMime = ["image/jpeg", "image/png", "image/webp"];
+      const fallbackMime = extension === "png" ? "image/png" : extension === "webp" ? "image/webp" : ["jpg", "jpeg"].includes(extension) ? "image/jpeg" : "";
+      const imageType = supportedMime.includes(mime) ? mime : mime === "application/octet-stream" || !mime ? fallbackMime : "";
+      if (!imageType) throw new Error("فرمت تصویر ذخیره‌شده قابل ویرایش مستقیم نیست؛ یک فایل PNG، JPG یا WebP انتخاب کن.");
+      const imageFile = new File([blob], `rawag-saved-${kind}.${imageType === "image/png" ? "png" : imageType === "image/webp" ? "webp" : "jpg"}`, { type: imageType });
+      if (kind === "icon") setIconCropFile(imageFile);
+      else if (kind === "cover") setCoverCropFile(imageFile);
+      else {
+        setGalleryCropSource(url);
+        setGalleryCropFile(imageFile);
+      }
+    } catch (error) {
+      const message = error instanceof TypeError
+        ? "مرورگر اجازه دسترسی به فایل اصلی را نمی‌دهد. برای ویرایش این تصویر آن را دانلود و دوباره آپلود کن."
+        : error instanceof Error ? error.message : "باز کردن تصویر برای ویرایش ناموفق بود.";
+      if (kind === "icon") setIconCropError(message);
+      else if (kind === "cover") setCoverCropError(message);
+      else setGalleryCropError(message);
+    } finally {
+      setLoadingSavedMedia(null);
+    }
+  }
+
+  async function saveCroppedGallery(blob: Blob): Promise<boolean> {
+    if (!galleryCropSource) return false;
+    const file = new File([blob], "product-gallery-edited.jpg", { type: "image/jpeg" });
+    const error = validateUploadFile(file, MEDIA_UPLOAD_RULES.gallery);
+    if (error) {
+      setGalleryCropError(error);
+      return false;
+    }
+    const newUrl = await onUploadGalleryFile(file);
+    if (!newUrl) return false;
+    const oldUrl = galleryCropSource;
+    setDraft((prev) => ({
+      ...prev,
+      gallery: prev.gallery.map((item) => item.src === oldUrl ? { ...item, src: newUrl } : item),
+    }));
+    setGalleryCropSource("");
+    setGalleryCropFile(null);
+    setGalleryCropError("");
+    return true;
+  }
+
+  function selectCoverForCrop(file?: File) {
+    if (!file || uploading !== null || saving) return;
+    const error = validateUploadFile(file, MEDIA_UPLOAD_RULES.cover);
+    if (error) {
+      setCoverCropError(error);
+      return;
+    }
+    setCoverCropError("");
+    setCoverCropFile(file);
+  }
+
+  async function saveCroppedCover(blob: Blob): Promise<boolean> {
+    const file = new File([blob], "product-cover.jpg", { type: "image/jpeg" });
+    const error = validateUploadFile(file, MEDIA_UPLOAD_RULES.cover);
+    if (error) {
+      setCoverCropError(error);
+      return false;
+    }
+    const completed = await onUploadCover(file);
+    if (completed) {
+      setCoverCropFile(null);
+      setCoverCropError("");
+    }
+    return completed;
   }
 
   function removeIcon() {
@@ -2508,7 +2638,7 @@ function ProductEditor({
   }
 
   function removeGallery(src: string) {
-    setMediaDeleteCandidate({ kind: draft.coverImage === src ? "gallery-cover" : "gallery", src });
+    setMediaDeleteCandidate({ kind: draft.coverImage === src ? "cover" : "gallery", src });
   }
 
   function removeVideo() {
@@ -2516,38 +2646,24 @@ function ProductEditor({
     setMediaDeleteCandidate({ kind: "video", src: draft.videoUrl });
   }
 
-  async function confirmMediaRemoval() {
+  function confirmMediaRemoval() {
     const candidate = mediaDeleteCandidate;
     if (!candidate) return;
-    setMediaDeleteCandidate(null);
-
-    if (candidate.kind === "gallery-cover") {
-      set("gallery", draft.gallery.filter((item) => item.src !== candidate.src));
-      return;
-    }
-    if (candidate.kind === "icon") {
-      await onDeleteMediaUrl(candidate.src, "آیکون");
-      set("iconImage", "");
-      return;
-    }
-    if (candidate.kind === "cover") {
-      const deleted = await onDeleteMediaUrl(candidate.src, "کاور");
-      if (deleted) {
-        setDraft((prev) => ({
+    setDraft((prev) => {
+      if (candidate.kind === "gallery") {
+        return { ...prev, gallery: prev.gallery.filter((item) => item.src !== candidate.src) };
+      }
+      if (candidate.kind === "icon") return { ...prev, iconImage: "" };
+      if (candidate.kind === "cover") {
+        return {
           ...prev,
           coverImage: "",
           gallery: prev.gallery.filter((item) => item.src !== candidate.src),
-        }));
+        };
       }
-      return;
-    }
-    if (candidate.kind === "gallery") {
-      const deleted = await onDeleteMediaUrl(candidate.src, "تصویر گالری");
-      if (deleted) set("gallery", draft.gallery.filter((item) => item.src !== candidate.src));
-      return;
-    }
-    const deleted = await onDeleteMediaUrl(candidate.src, "ویدیو");
-    if (deleted) set("videoUrl", "");
+      return { ...prev, videoUrl: "" };
+    });
+    setMediaDeleteCandidate(null);
   }
 
   function toggleContactMethod(value: ContactMethodValue) {
@@ -2588,15 +2704,15 @@ function ProductEditor({
               <div>
                 <h2 id="product-media-delete-title" className="text-base font-black text-slate-950">حذف رسانه محصول</h2>
                 <p className="mt-1 text-xs font-bold leading-6 text-slate-500">
-                  {mediaDeleteCandidate.kind === "gallery-cover"
-                    ? "این تصویر کاور فعلی است؛ فقط از فهرست گالری حذف می‌شود و فایل/کاور دست‌نخورده می‌ماند."
-                    : "اگر فایل داخل فضای ذخیره‌سازی رواج باشد، حذف آن از همان منبع هم انجام می‌شود."}
+                  {mediaDeleteCandidate.kind === "cover"
+                    ? "این تصویر کاور محصول است و ممکن است در گالری هم باشد. با ذخیره تغییرات، از کاور و گالری محصول جدا می‌شود؛ فایل اصلی حذف دائمی نمی‌شود."
+                    : "این رسانه با ذخیره تغییرات از محصول جدا می‌شود. فایل اصلی و رسانه‌های استفاده‌شده در جاهای دیگر حذف دائمی نمی‌شوند."}
                 </p>
               </div>
             </div>
             <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row">
               <Button variant="secondary" onClick={() => setMediaDeleteCandidate(null)} autoFocus className="sm:flex-1">انصراف</Button>
-              <Button variant="danger" onClick={() => void confirmMediaRemoval()} className="sm:flex-1"><Trash2 className="h-4 w-4" /> تأیید حذف</Button>
+              <Button variant="danger" onClick={confirmMediaRemoval} className="sm:flex-1"><Trash2 className="h-4 w-4" /> تأیید حذف</Button>
             </div>
           </div>
         </div>
@@ -2653,29 +2769,55 @@ function ProductEditor({
               تغییر مالک، ریسک یا زمان‌بندی انتشار از عملیات مدیریتی حساس است و در Audit ثبت می‌شود. وضعیت محصول فقط از صفحه Review تغییر می‌کند.
             </div>
             <div className="grid gap-3 md:grid-cols-2">
-              <Field label="ثبت/انتساب به نام کاربر" hint="جست‌وجو سمت سرور است و مالک انتخاب‌شده حتی خارج از صفحه اول حفظ می‌شود." error={showValidation ? validationErrors.creatorId : ""}>
-                <div className="space-y-2">
-                  <div className="relative">
-                    <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-violet-500" />
-                    <input value={ownerSearch} onChange={(event) => setOwnerSearch(event.target.value)} placeholder="نام، نام کاربری، موبایل یا ایمیل…" className={cn("admin-input pr-9", showValidation && validationErrors.creatorId && "admin-input-error")} />
-                  </div>
-                  <div className="max-h-56 space-y-1 overflow-auto rounded-2xl border border-slate-100 bg-white p-2 admin-scrollbar">
-                    {ownerOptions.map((owner) => {
-                      const active = draft.creatorId === owner.id;
-                      return (
-                        <button key={owner.id} type="button" onClick={() => setDraft((prev) => ({ ...prev, creatorId: owner.id, creatorName: owner.label || prev.creatorName }))} className={cn("flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-right text-xs font-black transition", active ? "bg-violet-600 text-white" : "text-slate-600 hover:bg-violet-50 hover:text-violet-700")}>
-                          <span className="min-w-0 truncate">{owner.label}</span>
-                          <span dir="ltr" className={cn("shrink-0 text-[10px]", active ? "text-violet-100" : "text-slate-400")}>{owner.phone || owner.email || ""}</span>
-                        </button>
-                      );
-                    })}
-                    {!ownerOptions.length ? <p className="p-3 text-center text-xs font-bold text-slate-400">کاربری پیدا نشد.</p> : null}
-                    {ownerHasMore ? <button type="button" onClick={() => void loadMoreOwners()} className="w-full rounded-xl bg-slate-50 px-3 py-2 text-xs font-black text-violet-700">نمایش کاربران بیشتر</button> : null}
-                  </div>
+              <div className="md:col-span-2 space-y-3">
+                <p className="text-xs font-black text-slate-700">صاحب محصول</p>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {[{ value: "existing" as const, label: "انتخاب از کاربران و پروفایل‌های موجود" }, { value: "new" as const, label: "ثبت صاحب محصول جدید" }].map((option) => (
+                    <button key={option.value} type="button" onClick={() => setDraft((prev) => ({ ...prev, ownerMode: option.value }))} className={cn("min-h-12 cursor-pointer rounded-2xl border px-3 py-2 text-right text-xs font-black transition-all duration-200", draft.ownerMode === option.value ? "border-violet-400 bg-violet-50 text-violet-800 shadow-sm" : "border-slate-200 bg-white text-slate-600 hover:border-violet-200 hover:bg-violet-50/30")}>
+                      {option.label}
+                    </button>
+                  ))}
                 </div>
-              </Field>
-              <Field label="نام نمایشی سازنده">
-                <TextInput value={draft.creatorName} onChange={(v) => set("creatorName", v)} placeholder="مثلاً تیم رزرویار" />
+                {draft.ownerMode === "new" ? (
+                  <div className="grid gap-3 rounded-2xl border border-violet-100 bg-violet-50/40 p-3 sm:grid-cols-2">
+                    <Field label="نام صاحب محصول *" error={showValidation ? validationErrors.creatorId : ""}>
+                      <TextInput value={draft.newOwnerName} onChange={(value) => set("newOwnerName", value)} placeholder="نام یا نام نمایشی" />
+                    </Field>
+                    <Field label="شهر (اختیاری)"><TextInput value={draft.newOwnerCity} onChange={(value) => set("newOwnerCity", value)} /></Field>
+                    <Field label="شماره (اختیاری)"><TextInput value={draft.newOwnerPhone} onChange={(value) => set("newOwnerPhone", value)} /></Field>
+                    <Field label="ایمیل (اختیاری)"><TextInput value={draft.newOwnerEmail} onChange={(value) => set("newOwnerEmail", value)} /></Field>
+                    <div className="sm:col-span-2"><AdminAvatarUploadField label="تصویر صاحب محصول" value={draft.newOwnerAvatar} onChange={(value) => set("newOwnerAvatar", value)} onBusyChange={onAvatarBusyChange} /></div>
+                    <p className="self-center text-xs font-bold leading-6 text-violet-700">این پروفایل ابتدا تحویل‌داده‌نشده است و امکان ورود ندارد. با ذخیره نهایی، مالک و محصول هم‌زمان ثبت می‌شوند.</p>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    <div className="relative">
+                      <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-violet-500" />
+                      <input value={ownerSearch} onChange={(event) => setOwnerSearch(event.target.value)} placeholder="جست‌وجوی نام، شناسه، شماره یا ایمیل…" className={cn("admin-input pr-9", showValidation && validationErrors.creatorId && "admin-input-error")} />
+                    </div>
+                    <div className="max-h-56 space-y-1 overflow-auto rounded-2xl border border-slate-100 bg-white p-2 admin-scrollbar">
+                      {ownerOptions.map((owner) => {
+                        const active = draft.creatorId === owner.id;
+                        return (
+                          <button key={owner.id} type="button" onClick={() => setDraft((prev) => ({ ...prev, creatorId: owner.id, creatorName: owner.name || owner.label || prev.creatorName }))} className={cn("flex w-full cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-right text-xs font-black transition-colors duration-200", active ? "bg-violet-600 text-white" : "text-slate-600 hover:bg-violet-50 hover:text-violet-700")}>
+                            {owner.avatar ? <ResilientImage src={owner.avatar} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover" fallback={<span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-violet-100 text-violet-700">{(owner.label || "?").slice(0, 1)}</span>} /> : <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-violet-100 text-violet-700">{(owner.label || "?").slice(0, 1)}</span>}
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate">{owner.label}</span>
+                              <span dir="ltr" className={cn("block truncate text-[10px]", active ? "text-violet-100" : "text-slate-400")}>{owner.id}</span>
+                            </span>
+                            {owner.provisionedByAdmin ? <span className={cn("rounded-full px-2 py-1 text-[10px]", active ? "bg-white/15 text-white" : "bg-amber-50 text-amber-700")}>{owner.claimStatus === "handed_over" ? "تحویل‌شده" : "ثبت ادمین"}</span> : null}
+                          </button>
+                        );
+                      })}
+                      {!ownerOptions.length ? <p className="p-3 text-center text-xs font-bold text-slate-400">پروفایلی پیدا نشد.</p> : null}
+                      {ownerHasMore ? <button type="button" onClick={() => void loadMoreOwners()} className="w-full cursor-pointer rounded-xl bg-slate-50 px-3 py-2 text-xs font-black text-violet-700">نمایش بیشتر</button> : null}
+                    </div>
+                    {showValidation && validationErrors.creatorId ? <p className="text-xs text-rose-600">{validationErrors.creatorId}</p> : null}
+                  </div>
+                )}
+              </div>
+              <Field label="نام نمایشی سازنده" hint="به‌صورت پیش‌فرض نام صاحب محصول استفاده می‌شود.">
+                <TextInput value={draft.ownerMode === "new" ? draft.newOwnerName : draft.creatorName} onChange={(v) => draft.ownerMode === "new" ? set("newOwnerName", v) : set("creatorName", v)} placeholder="نام صاحب محصول" />
               </Field>
               <div className="rounded-2xl border border-violet-100 bg-violet-50/45 p-3">
                 <p className="text-xs font-black text-slate-600">وضعیت بررسی/انتشار</p>
@@ -2764,10 +2906,10 @@ function ProductEditor({
                       viewport={220}
                       output={320}
                       title="تنظیم آیکون محصول"
-                      hint="تصویر را داخل کادر آیکون جابه‌جا کن؛ خروجی دقیقاً مربعی ذخیره می‌شود."
+                      hint="تصویر را جابه‌جا کن یا از ۲۵ تا ۴۰۰ درصد بزرگ و کوچک کن؛ خروجی مربعی ذخیره می‌شود."
                       confirmLabel="ذخیره آیکون"
                       onCancel={() => setIconCropFile(null)}
-                      onConfirm={(blob) => { void saveCroppedIcon(blob); }}
+                      onConfirm={saveCroppedIcon}
                     />
                   ) : (
                     <>
@@ -2776,6 +2918,7 @@ function ProductEditor({
                           {uploading === "icon" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
                           {draft.iconImage ? "تغییر آیکون" : "آپلود آیکون"}
                         </button>
+                        {draft.iconImage ? <button type="button" disabled={uploading !== null || saving || loadingSavedMedia !== null} onClick={() => void editSavedImage("icon", draft.iconImage)} className="admin-soft-link cursor-pointer bg-violet-100 text-violet-800 ring-violet-200 hover:bg-violet-200"><PencilLine className="h-3.5 w-3.5" />{loadingSavedMedia === "icon" ? "در حال باز کردن…" : "ویرایش قاب آیکون فعلی"}</button> : null}
                         <input ref={iconUploadInputRef} type="file" accept="image/png,image/jpeg,image/webp" disabled={uploading === "icon"} className="hidden" onChange={(e) => { const file = e.target.files?.[0]; if (file && !localUploadFileError(file, MEDIA_UPLOAD_RULES.icon)) setIconCropFile(file); e.currentTarget.value = ""; }} />
                         <button type="button" onClick={() => setManualIconOpen((prev) => !prev)} className="admin-soft-link bg-white text-slate-700 ring-slate-100 hover:bg-slate-100">
                           <Link2 className="h-3.5 w-3.5" /> {manualIconOpen ? "بستن URL آیکون" : "تنظیم URL آیکون"}
@@ -2786,6 +2929,7 @@ function ProductEditor({
                           </button>
                         ) : null}
                       </div>
+                      {iconCropError ? <p role="alert" className="text-xs font-bold leading-6 text-rose-600">{iconCropError}</p> : null}
                       {manualIconOpen ? (
                         <div className="rounded-2xl bg-white p-3 ring-1 ring-slate-100">
                           <Field label="URL آیکون برای ویرایش دستی" hint="بهتر است تصویر مربعی باشد؛ اگر نیاز به کراپ داری از آپلود آیکون استفاده کن.">
@@ -2799,26 +2943,49 @@ function ProductEditor({
               </div>
             </div>
             <div className="grid gap-3 md:grid-cols-[160px_1fr]">
-              <div className="relative overflow-hidden rounded-2xl bg-slate-100 ring-1 ring-slate-100">
-                {draft.coverImage ? <ResilientImage src={draft.coverImage} alt="cover" className="h-36 w-full object-cover" fallback={<div className="grid h-36 place-items-center text-xs font-black text-rose-500">کاور قابل دریافت نیست</div>} /> : <div className="grid h-36 place-items-center text-xs font-black text-slate-400">کاور</div>}
+              <div className="relative aspect-video w-full overflow-hidden rounded-2xl bg-slate-100 ring-1 ring-slate-100">
+                {draft.coverImage ? <ResilientImage src={draft.coverImage} alt="پیش‌نمایش کاور محصول" className="h-full w-full object-cover" fallback={<div className="grid h-full place-items-center text-xs font-black text-rose-500">کاور قابل دریافت نیست</div>} /> : <div className="grid h-full place-items-center text-xs font-black text-slate-400">کاور</div>}
                 {draft.coverImage ? <span className="absolute bottom-2 right-2 rounded-full bg-white/90 px-2 py-1 text-[10px] font-black text-violet-700 shadow">کاور فعلی</span> : null}
               </div>
-              <div className="space-y-3">
-                <div className="flex flex-wrap gap-2">
-                  <button type="button" disabled={uploading === "cover"} onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.cover, () => coverUploadInputRef.current?.click())} className={cn("inline-flex h-10 cursor-pointer items-center gap-2 rounded-2xl bg-violet-700 px-4 text-xs font-black text-white transition-colors duration-150 hover:bg-violet-800 hover:shadow-lg hover:shadow-violet-100", uploading === "cover" && "opacity-75")}>
-                    {uploading === "cover" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-                    آپلود کاور
-                  </button>
-                  <input ref={coverUploadInputRef} type="file" accept="image/png,image/jpeg,image/webp" disabled={uploading === "cover"} className="hidden" onChange={(e) => { void onUploadCover(e.target.files?.[0]); e.currentTarget.value = ""; }} />
-                  <button type="button" onClick={() => setManualCoverOpen((prev) => !prev)} className="admin-soft-link bg-white text-slate-700 ring-slate-100 hover:bg-slate-100">
-                    <Link2 className="h-3.5 w-3.5" /> {manualCoverOpen ? "بستن URL کاور" : "تنظیم URL کاور"}
-                  </button>
-                  {draft.coverImage ? (
-                    <button type="button" onClick={() => { void removeCover(); }} className="group admin-soft-link bg-rose-50 text-rose-700 ring-rose-100 hover:bg-rose-100">
-                      <X className="h-3.5 w-3.5 transition-transform duration-300 group-hover:rotate-90" /> حذف کاور
-                    </button>
-                  ) : null}
+              <div className="min-w-0 space-y-3">
+                <div>
+                  <p className="text-xs font-black text-slate-700">کاور محصول</p>
+                  <p className="mt-1 text-[11px] font-bold leading-6 text-slate-500">کاور در قالب افقی ۱۶:۹ برش می‌خورد. می‌توانی قبل از آپلود تصویر را زوم و جابه‌جا کنی.</p>
                 </div>
+                {coverCropFile ? (
+                  <SquareImageCropper
+                    file={coverCropFile}
+                    busy={uploading === "cover"}
+                    viewport={272}
+                    viewportHeight={153}
+                    output={1280}
+                    outputHeight={720}
+                    outputMimeType="image/jpeg"
+                    title="تنظیم قاب کاور محصول"
+                    hint="قسمت دلخواه را در کادر ۱۶:۹ قرار بده؛ زوم ۲۵ تا ۴۰۰ درصد و جابه‌جایی با لمس یا ماوس پشتیبانی می‌شود."
+                    confirmLabel="تأیید قاب و آپلود کاور"
+                    onCancel={() => { setCoverCropFile(null); setCoverCropError(""); }}
+                    onConfirm={saveCroppedCover}
+                  />
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" disabled={uploading !== null || saving} onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.cover, () => coverUploadInputRef.current?.click())} className={cn("inline-flex h-10 cursor-pointer items-center gap-2 rounded-2xl bg-violet-700 px-4 text-xs font-black text-white transition-colors duration-200 hover:bg-violet-800 hover:shadow-lg hover:shadow-violet-100", uploading !== null && "opacity-75")}>
+                      {uploading === "cover" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+                      {draft.coverImage ? "تغییر و تنظیم قاب کاور" : "آپلود و تنظیم قاب کاور"}
+                    </button>
+                    {draft.coverImage ? <button type="button" disabled={uploading !== null || saving || loadingSavedMedia !== null} onClick={() => void editSavedImage("cover", draft.coverImage)} className="admin-soft-link cursor-pointer bg-violet-100 text-violet-800 ring-violet-200 hover:bg-violet-200"><PencilLine className="h-3.5 w-3.5" />{loadingSavedMedia === "cover" ? "در حال باز کردن…" : "ویرایش قاب کاور فعلی"}</button> : null}
+                    <input ref={coverUploadInputRef} type="file" accept="image/png,image/jpeg,image/webp" disabled={uploading !== null || saving} className="hidden" onChange={(e) => { selectCoverForCrop(e.target.files?.[0]); e.currentTarget.value = ""; }} />
+                    <button type="button" disabled={uploading !== null || saving} onClick={() => setManualCoverOpen((prev) => !prev)} className="admin-soft-link cursor-pointer bg-white text-slate-700 ring-slate-100 hover:bg-slate-100">
+                      <Link2 className="h-3.5 w-3.5" /> {manualCoverOpen ? "بستن URL کاور" : "تنظیم URL کاور"}
+                    </button>
+                    {draft.coverImage ? (
+                      <button type="button" disabled={uploading !== null || saving} onClick={() => { void removeCover(); }} className="group admin-soft-link cursor-pointer bg-rose-50 text-rose-700 ring-rose-100 hover:bg-rose-100">
+                        <X className="h-3.5 w-3.5 transition-transform duration-300 group-hover:rotate-90" /> حذف کاور
+                      </button>
+                    ) : null}
+                  </div>
+                )}
+                {coverCropError ? <p role="alert" className="text-xs font-black leading-5 text-rose-600">{coverCropError}</p> : null}
                 <p className="text-[11px] font-bold leading-5 text-slate-400">آدرس خام کاور در حالت عادی نمایش داده نمی‌شود. برای وارد کردن تصویر از سایت دیگر، «تنظیم URL کاور» را باز کن.</p>
                 {manualCoverOpen ? (
                   <div className="rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-100">
@@ -2860,12 +3027,32 @@ function ProductEditor({
                   </div>
                 </div>
               ) : null}
+              {galleryCropFile ? (
+                <SquareImageCropper
+                  file={galleryCropFile}
+                  busy={uploading === "gallery"}
+                  viewport={272}
+                  viewportHeight={153}
+                  output={1280}
+                  outputHeight={720}
+                  outputMimeType="image/jpeg"
+                  title="تنظیم قاب تصویر گالری"
+                  hint="تصویر فعلی را از ۲۵ تا ۴۰۰ درصد کوچک یا بزرگ کن و جای آن را تنظیم کن."
+                  confirmLabel="تأیید و جایگزینی تصویر گالری"
+                  onCancel={() => { setGalleryCropFile(null); setGalleryCropSource(""); setGalleryCropError(""); }}
+                  onConfirm={saveCroppedGallery}
+                />
+              ) : null}
+              {galleryCropError ? <p role="alert" className="text-xs font-bold leading-6 text-rose-600">{galleryCropError}</p> : null}
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
                 {draft.gallery.map((item) => (
                   <div key={item.src} className="group relative overflow-hidden rounded-2xl bg-white ring-1 ring-slate-100">
                     <RuntimeImage src={item.src} alt={item.alt || "gallery"} className="h-28 w-full object-cover transition duration-500 group-hover:scale-105" />
                     <span className="absolute bottom-2 left-2 rounded-full bg-white/90 px-2 py-1 text-[10px] font-black text-slate-700 shadow">گالری</span>
-                    <button type="button" onClick={() => { void removeGallery(item.src); }} className="group absolute left-2 top-2 grid h-7 w-7 place-items-center rounded-full bg-white/90 text-rose-600 opacity-0 shadow transition group-hover:opacity-100"><X className="h-4 w-4 transition-transform duration-300 group-hover:rotate-90" /></button>
+                    <div className="absolute left-2 top-2 flex gap-1.5">
+                      <button type="button" disabled={uploading !== null || saving || loadingSavedMedia !== null || galleryCropFile !== null} onClick={() => void editSavedImage(item.src === draft.coverImage ? "cover" : "gallery", item.src)} aria-label={`ویرایش قاب ${item.title || "تصویر گالری"}`} title="ویرایش قاب تصویر فعلی" className="grid h-8 w-8 cursor-pointer place-items-center rounded-full bg-white/95 text-violet-700 shadow transition hover:bg-violet-100 disabled:cursor-not-allowed disabled:opacity-50"><PencilLine className="h-4 w-4" /></button>
+                      <button type="button" onClick={() => removeGallery(item.src)} aria-label={`حذف ${item.title || "تصویر گالری"}`} className="grid h-8 w-8 cursor-pointer place-items-center rounded-full bg-white/95 text-rose-600 shadow transition hover:bg-rose-50"><X className="h-4 w-4" /></button>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -3348,7 +3535,7 @@ function ProductEditor({
               </div>
             ) : null}
             <div className="mt-4 flex flex-col gap-2">
-              <Button onClick={handleEditorSave} disabled={saving || uploading !== null || !hasChanges} className="w-full">
+              <Button onClick={handleEditorSave} disabled={saving || uploading !== null || loadingSavedMedia !== null || Boolean(galleryCropFile) || Boolean(coverCropFile) || Boolean(iconCropFile) || !hasChanges} className="w-full">
                 {saving || uploading !== null ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
                 {uploading !== null ? "در حال آپلود فایل…" : hasChanges ? (draft.id ? "ثبت تغییرات محصول" : "ثبت محصول") : "تغییری برای ذخیره نیست"}
               </Button>
@@ -3364,7 +3551,7 @@ function ProductEditor({
 
       <div className="admin-editor-mobile-actions xl:hidden">
         {showCancel ? <Button variant="secondary" onClick={handleEditorCancel} disabled={saving || uploading !== null}>انصراف</Button> : null}
-        <Button onClick={handleEditorSave} disabled={saving || uploading !== null || !hasChanges}>
+        <Button onClick={handleEditorSave} disabled={saving || uploading !== null || loadingSavedMedia !== null || Boolean(galleryCropFile) || Boolean(coverCropFile) || Boolean(iconCropFile) || !hasChanges}>
           {saving || uploading !== null ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
           {hasChanges ? "ذخیره تغییرات" : "بدون تغییر"}
         </Button>

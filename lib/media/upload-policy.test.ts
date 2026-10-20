@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   IMAGE_UPLOAD_MAX_BYTES,
+  PUBLIC_PROFILE_AVATAR_MAX_BYTES,
   incomingPathnameFor,
   isPrivateMediaUsage,
   mediaUploadPolicyError,
@@ -80,4 +81,36 @@ test("client payload is normalized and produces the exact expected path", () => 
 test("evidence is private while public product media is not", () => {
   assert.equal(isPrivateMediaUsage("evidence"), true);
   assert.equal(isPrivateMediaUsage("cover"), false);
+});
+
+
+test("public identity uploads allow PNG and WebP only within 2 MB", () => {
+  for (const mimeType of ["image/png", "image/webp"]) {
+    assert.equal(mediaUploadPolicyError({
+      mimeType, bytes: PUBLIC_PROFILE_AVATAR_MAX_BYTES, usage: "public_avatar",
+    }), null);
+    assert.match(mediaUploadPolicyError({
+      mimeType, bytes: PUBLIC_PROFILE_AVATAR_MAX_BYTES + 1, usage: "public_avatar",
+    }) ?? "", /۲ مگابایت/);
+  }
+  assert.match(mediaUploadPolicyError({
+    mimeType: "image/jpeg", bytes: 100, usage: "public_avatar",
+  }) ?? "", /PNG یا WebP/);
+  assert.equal(mediaUploadPolicyError({
+    mimeType: "image/jpeg", bytes: 100, usage: "avatar",
+  }), null);
+});
+
+test("server upload reservation cannot bypass public identity image policy", () => {
+  const body = (mimeType: string, expectedBytes: number) => JSON.stringify({
+    sessionId: SESSION_ID,
+    expectedBytes,
+    mimeType,
+    kind: "image",
+    originalName: "public-avatar.webp",
+    metadata: { usage: "public_avatar", entityType: "user", entityId: "self" },
+  });
+  assert.equal(parseSecureClientUploadPayload(body("image/webp", 100)).ok, true);
+  assert.equal(parseSecureClientUploadPayload(body("image/jpeg", 100)).ok, false);
+  assert.equal(parseSecureClientUploadPayload(body("image/png", PUBLIC_PROFILE_AVATAR_MAX_BYTES + 1)).ok, false);
 });

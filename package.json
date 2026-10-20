@@ -25,7 +25,7 @@
     "test": "yarn test:unit && yarn test:payments",
     "test:unit": "yarn test:campaigns && yarn test:auth && yarn test:notifications && yarn test:media && yarn test:maintenance && yarn test:payments-unit && yarn test:release && yarn test:database-contracts && yarn test:product-analytics && yarn test:revenue",
     "test:campaigns": "node --import tsx --test lib/campaign-finance.test.ts lib/campaign-publication.test.ts lib/campaign-rules.test.ts lib/campaign-schema.test.ts lib/campaign-operations.test.ts lib/campaign-access-policy.test.ts lib/admin/campaign-stop-policy.test.ts",
-    "test:auth": "node --import tsx --test lib/auth/identity.test.ts lib/auth/email-otp-template.test.ts lib/auth/otp.test.ts lib/auth/password-policy.test.ts lib/auth/admin-entry-path.test.ts lib/auth/admin-rbac.test.ts lib/auth/admin-session-side-effects.test.ts lib/auth/admin-mfa-resend-contract.test.ts lib/public-profiles/portfolio-links.test.ts lib/communications/newsletter.test.ts lib/communications/normalized-storage.test.ts lib/data/discussion-security.test.ts app/manifest.test.ts",
+    "test:auth": "node --import tsx --test lib/auth/identity.test.ts lib/auth/email-otp-template.test.ts lib/auth/otp.test.ts lib/auth/password-policy.test.ts lib/auth/admin-entry-path.test.ts lib/auth/admin-rbac.test.ts lib/auth/admin-session-side-effects.test.ts lib/auth/admin-mfa-resend-contract.test.ts lib/admin/provisional-owners.test.ts lib/invitations/personal.test.ts lib/auth/referral-analytics.test.ts lib/public-profiles/portfolio-links.test.ts lib/communications/newsletter.test.ts lib/communications/normalized-storage.test.ts lib/data/discussion-security.test.ts app/manifest.test.ts",
     "test:media": "node --import tsx --test lib/media/*.test.ts tests/integration/media-upload-flow.test.ts",
     "test:payments": "playwright test tests/payment",
     "test:payments-unit": "node --import tsx --test lib/payments/*.test.ts",
@@ -37,7 +37,7 @@
     "ci:quality": "yarn pwa:icons && yarn auth:normalize && yarn db:generate && yarn quality:phase5 && yarn lint:ci && yarn typecheck && yarn test:unit && yarn quality:phase6 && next build",
     "ci:integration": "yarn rawag-plus:preflight && yarn test:integration",
     "ci:e2e": "yarn test:auth-e2e && yarn test:payments && yarn test:mobile",
-    "test:maintenance": "node --import tsx --test lib/maintenance/*.test.ts lib/data/homepage-cms.test.ts lib/pagination/date-id-cursor.test.ts lib/admin/list-query.test.ts lib/search/query-params.test.ts app/api/health/ready/route.test.ts",
+    "test:maintenance": "node --import tsx --test lib/maintenance/*.test.ts lib/data/homepage-cms.test.ts lib/pagination/date-id-cursor.test.ts lib/admin/list-query.test.ts lib/search/query-params.test.ts lib/search/media-url.test.ts app/api/health/ready/route.test.ts",
     "typecheck:tests": "tsc --noEmit -p tsconfig.tests.json",
     "lint:ci": "eslint --quiet",
     "lint:advisory": "eslint",
@@ -80,12 +80,12 @@
     "bcryptjs": "3.0.3",
     "ioredis": "5.11.1",
     "lucide-react": "1.16.0",
-    "next": "16.2.6",
+    "next": "16.4.2",
     "prisma": "6.19.3",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "react-multi-date-picker": "^4.5.2",
-    "sharp": "0.34.5",
+    "sharp": "0.35.5",
     "zod": "4.4.3"
   },
   "devDependencies": {
@@ -96,20 +96,20 @@
     "@playwright/test": "^1.54.1",
     "dotenv": "17.4.2",
     "eslint": "9.39.4",
-    "eslint-config-next": "16.2.6",
+    "eslint-config-next": "16.4.2",
     "tailwindcss": "4.3.0",
     "tsx": "4.22.4",
     "typescript": "5.9.3",
-    "postcss": "8.5.16"
+    "postcss": "8.5.23"
   },
   "packageManager": "yarn@1.22.22",
   "engines": {
     "node": "24.x"
   },
   "resolutions": {
-    "postcss": "8.5.16"
+    "postcss": "8.5.23"
   },
   "overrides": {
-    "postcss": "8.5.16"
+    "postcss": "8.5.23"
   }
 }

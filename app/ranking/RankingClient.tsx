@@ -16,7 +16,7 @@ import {
   Trophy,
   Users,
 } from "lucide-react";
-import { RuntimeImage } from "@/components/media/RuntimeImage";
+import { RankingVisualMedia } from "@/components/ranking/RankingVisualMedia";
 
 export type RankingItemType = "product" | "idea" | "campaign";
 
@@ -257,14 +257,14 @@ export default function RankingClient({
     <div
       dir="rtl"
       style={{ direction: "rtl" }}
-      className="relative min-h-screen w-full overflow-x-hidden bg-[#FBFAFF] text-right text-[#111827]"
+      className="relative w-full overflow-x-hidden bg-[#FBFAFF] text-right text-[#111827]"
     >
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 top-0 h-[680px] bg-[radial-gradient(circle_at_10%_0%,rgba(167,139,250,0.28)_0%,rgba(255,255,255,0)_34%),radial-gradient(circle_at_90%_18%,rgba(196,181,253,0.26)_0%,rgba(255,255,255,0)_31%),linear-gradient(180deg,#F6F1FF_0%,#FFFFFF_58%,rgba(251,250,255,0)_100%)]"
       />
 
-      <div className="relative mx-auto w-full max-w-[1760px] px-3 pb-16 sm:px-5 lg:px-6 xl:px-10">
+      <div className="relative mx-auto w-full max-w-[1760px] px-3 pb-3 sm:px-5 sm:pb-5 lg:px-6 xl:px-10">
         <section
           ref={heroRef}
           onPointerMove={(event) => updateHeroMotion(event.clientX, event.clientY, event.pointerType)}
@@ -689,18 +689,13 @@ function ItemVisual({
     <div
       className={`relative mt-4 overflow-hidden bg-[radial-gradient(circle_at_50%_18%,rgba(255,255,255,.95),rgba(245,243,255,.72)_48%,rgba(124,58,237,.08)_100%)] ${sizeClass} ${compactVisual ? "mt-0" : ""}`}
     >
-      {item.image ? (
-        <RuntimeImage
-          src={item.image}
-          alt={item.title}
-          loading="lazy"
-          className="h-full w-full object-cover p-0 transition duration-500 group-hover:scale-[1.03]"
-        />
-      ) : (
-        <div className="grid h-full w-full place-items-center bg-violet-50 text-3xl font-black text-violet-600">
-          {item.title.slice(0, 1)}
-        </div>
-      )}
+      <RankingVisualMedia
+        key={item.image}
+        src={item.image}
+        alt={item.title}
+        compact={compactVisual}
+        imageClassName="h-full w-full object-cover p-0 transition duration-500 group-hover:scale-[1.03]"
+      />
     </div>
   );
 }

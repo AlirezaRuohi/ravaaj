@@ -2,7 +2,6 @@ import RankingClient, { type RankingItem } from "./RankingClient";
 import RankingHistory from "./RankingHistory";
 import { dbGetWeeklyDiscoverySnapshot } from "@/lib/data/weekly";
 import { getCurrentWeeklyPeriod } from "@/lib/data/weekly-period";
-import { getRankingHistoryWeeks } from "@/lib/data/ranking-history";
 import { dbListProducts } from "@/lib/data/products";
 
 export const dynamic = "force-dynamic";
@@ -185,11 +184,6 @@ async function loadRankingData() {
 
 export default async function RankingPage() {
   const ranking = await loadRankingData();
-  const initialHistory = await getRankingHistoryWeeks(1, 5).catch((error) => {
-    console.error("[ranking:page] history preload failed", error);
-    return [];
-  });
-
   return (
     <>
       <RankingClient
@@ -198,7 +192,7 @@ export default async function RankingPage() {
         degraded={ranking.degraded}
         loadError={ranking.loadError}
       />
-      <RankingHistory initialWeeks={initialHistory} templateItems={ranking.items} />
+      <RankingHistory templateItems={ranking.items} />
     </>
   );
 }

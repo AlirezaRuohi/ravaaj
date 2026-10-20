@@ -383,6 +383,7 @@ export async function uploadManagedMedia(
     mimeType: file.type,
     bytes: file.size,
     kind: requestedKind,
+    usage: value(form, "usage", "usageContext"),
     production: true,
     videoEnabled: serverCapabilities.videos,
   });

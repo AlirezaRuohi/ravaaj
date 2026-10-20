@@ -1,4 +1,5 @@
 import { databaseFailure } from "@/lib/db/error-policy";
+import { isUnclaimedProvisionalUser } from "@/lib/auth/provisional-access";
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
@@ -560,6 +561,7 @@ async function handleGET(req: Request) {
       q: search,
       risk,
       status,
+      provisionalFilter: url.searchParams.get("provisionalFilter"),
       entityType,
       entityId,
       page,
@@ -619,7 +621,8 @@ async function handleGET(req: Request) {
       })).map((audit) => auditView(audit)),
     };
     if (tail === "related") {
-      return json({ request_id: crypto.randomUUID(), status: "ok", entity, id, related });
+      const products = entity === "users" ? await prisma.product.findMany({ where: { creatorId: id }, orderBy: { createdAt: "desc" }, take: 100, select: { id: true, title: true, status: true, slug: true, createdAt: true } }) : [];
+      return json({ request_id: crypto.randomUUID(), status: "ok", entity, id, related: { ...related, products } });
     }
     return json({ request_id: crypto.randomUUID(), status: "ok", entity, slug, data: record });
   }
@@ -668,6 +671,7 @@ async function handlePOST(req: Request) {
 
 
   if (slug === "users" && id && parts[2] === "password") {
+    if (await isUnclaimedProvisionalUser(id)) return json({ status: "error", error: "پروفایل هنوز تحویل داده نشده و امکان ساخت رمز ندارد." }, { status: 409 });
     if (!isSuperAdmin(session) && !hasPermission(session, "users.credentials_reset")) {
       return forbidden({
         error: "برای تغییر رمز کاربران مجوز مدیریت اعتبارنامه لازم است.",
@@ -769,6 +773,15 @@ async function handlePOST(req: Request) {
     ]);
     if (!source || !target || !ticket) return json({ status: "error", error_code: "ACCOUNT_MERGE_TARGET_NOT_FOUND", error: "حساب‌ها یا تیکت بازِ ادغام پیدا نشد." }, { status: 404 });
     if (source.status !== "active" || target.status !== "active") return json({ status: "error", error_code: "ACCOUNT_MERGE_INACTIVE", error: "ادغام فقط بین دو حساب فعال مجاز است." }, { status: 409 });
+    if (await isUnclaimedProvisionalUser(sourceUserId)) {
+      const verifiedTarget = await prisma.user.findUnique({
+        where: { id },
+        select: { phoneVerifiedAt: true, emailVerifiedAt: true },
+      });
+      if (!verifiedTarget?.phoneVerifiedAt && !verifiedTarget?.emailVerifiedAt) {
+        return json({ status: "error", error_code: "PROVISIONAL_HANDOVER_REQUIRES_VERIFICATION", error: "حساب دریافت‌کننده باید پیش از تحویل با کد معتبر تلفن یا ایمیل احراز شده باشد." }, { status: 409 });
+      }
+    }
     if (isSuperAdmin(session)) {
       const merged = await mergeUserAccounts({
         sourceUserId,
@@ -853,6 +866,7 @@ async function handlePOST(req: Request) {
     const guard = checkSlugAccess(session, "products", "create");
     if (guard !== true) return forbidden(guard);
     const body = await req.json().catch(() => ({}));
+    if (body?.newOwner && checkSlugAccess(session, "users", "create") !== true) return forbidden({ error: "برای ساخت صاحب محصول جدید، دسترسی ثبت کاربر لازم است.", required: ["users.create"] });
     const result = await createAdminProduct(body, { actorEmail: session.email, actorAdminId: session.adminId });
     if (!result.ok) return json({ status: "error", error_code: "PRODUCT_CREATE_FAILED", error: result.error }, { status: result.status });
     return json({ request_id: crypto.randomUUID(), status: "ok", message: result.message, data: result.data }, { status: 201 });
@@ -1301,7 +1315,9 @@ async function handlePATCH(req: Request) {
     const body = await req.json().catch(() => ({})) as Record<string, unknown>;
     const current = await getAdminProduct(id) as Record<string, unknown> | null;
     if (!current) return json({ status: "error", error_code: "ENTITY_NOT_FOUND", error: "محصول پیدا نشد." }, { status: 404 });
+    if (body?.newOwner && checkSlugAccess(session, "users", "create") !== true) return forbidden({ error: "برای ساخت صاحب محصول جدید، دسترسی ثبت کاربر لازم است.", required: ["users.create"] });
     const sensitiveFields = changedSensitiveFields(body, current, SENSITIVE_PRODUCT_UPDATE_FIELDS);
+    if (body?.newOwner && !sensitiveFields.includes("creatorId")) sensitiveFields.push("creatorId");
     if (sensitiveFields.length && !isSuperAdmin(session)) {
       const approval = await createApprovalRequest({
         actionKind: "admin.specialized_update",

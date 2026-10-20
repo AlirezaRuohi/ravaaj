@@ -150,7 +150,7 @@ export async function POST(request: Request) {
   try {
     const admin = await createAdminRecord({ userId, email: finalEmail, name: finalName, role, status, mfaEnabled, mustChangePassword: true, permissions: Array.isArray(body.permissions) ? body.permissions.map(String) : [], passwordHash: await bcrypt.hash(passwordResult.password, 12) });
     await writeAdminAudit({ actorAdminId: session.adminId, actorEmail: session.email, ipAddress: request.headers.get("x-forwarded-for") ?? undefined, userAgent: request.headers.get("user-agent") ?? undefined }, { actionType: "admin_created", targetEntity: "admin_users", targetId: admin.id, after: { userId, email: finalEmail, name: finalName, role, status, mfaEnabled }, reason: userId ? "ارتقای کاربر موجود به ادمین" : "ساخت ادمین جدید" });
-    return NextResponse.json({ data: safeAdmin(admin), message: "ادمین جدید ساخته شد." }, { status: 201 });
+    return NextResponse.json({ data: safeAdmin(admin), message: "ادمین جدید ساخته شد. ادمین باید با ایمیل و رمز اولیه وارد پنل شود، رمز اولیه را تغییر دهد و سپس با رمز جدید دوباره وارد شود." }, { status: 201 });
   } catch (error) {
     const duplicate = adminUniqueViolationField(error);
     if (duplicate === "userId") return NextResponse.json({ error: "این کاربر از قبل ادمین است." }, { status: 409 });

@@ -150,9 +150,9 @@ export default function NotFound() {
                 href="/products"
                 className="secondary-cta group inline-flex h-[60px] cursor-pointer items-center justify-center gap-3 overflow-hidden rounded-[18px] border-2 border-transparent bg-white px-5 text-[15px] font-black text-[#d6962d] shadow-[0_18px_42px_rgba(255,168,0,0.10)] transition-all duration-300 active:translate-y-0 sm:h-[62px] sm:px-6 sm:text-base xl:px-5 xl:text-[15px] 2xl:px-6 2xl:text-base"
               >
-                <span className="secondary-fill" aria-hidden="true" />
-                <span className="secondary-shine" aria-hidden="true" />
-                <span className="secondary-pulse" aria-hidden="true" />
+                
+                
+                
                 <span className="cta-icon">
                   <BagIcon />
                 </span>
@@ -164,9 +164,9 @@ export default function NotFound() {
                 href="/"
                 className="primary-cta group inline-flex h-[60px] cursor-pointer items-center justify-center gap-3 overflow-hidden rounded-[18px] border-2 border-transparent px-5 text-[15px] font-black text-white shadow-[0_22px_48px_rgba(100,38,243,0.32)] transition-all duration-300 active:translate-y-0 sm:h-[62px] sm:px-6 sm:text-base xl:px-5 xl:text-[15px] 2xl:px-6 2xl:text-base"
               >
-                <span className="primary-fill" aria-hidden="true" />
-                <span className="primary-shine" aria-hidden="true" />
-                <span className="primary-pulse" aria-hidden="true" />
+                
+                
+                
                 <span className="cta-icon">
                   <ArrowRight className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden="true" />
                 </span>
@@ -341,168 +341,30 @@ function PageAnimations() {
       .secondary-cta {
         position: relative;
         isolation: isolate;
-        transition:
-          transform .36s cubic-bezier(.16, 1, .3, 1),
-          color .26s ease,
-          box-shadow .36s ease,
-          filter .36s ease;
+        transition: background-color .2s ease, box-shadow .2s ease, border-color .2s ease, color .2s ease;
       }
-
       .primary-cta {
-        background:
-          linear-gradient(135deg, #8a35ff 0%, #6426f3 48%, #4b14d6 100%) padding-box,
-          linear-gradient(135deg, #9f63ff, #6e2bff, #4b14d6) border-box;
+        background: linear-gradient(135deg, #8a35ff, #6426f3 52%, #4b14d6);
       }
-
       .secondary-cta {
-        background:
-          linear-gradient(#fff, #fff) padding-box,
-          linear-gradient(135deg, #d4972f, #f4c65f 46%, #d28014) border-box;
+        background: #fff;
+        border-color: #d0a14e;
       }
-
-      .primary-cta > .cta-icon,
-      .primary-cta > .cta-label,
-      .secondary-cta > .cta-icon,
-      .secondary-cta > .cta-label {
-        position: relative;
-        z-index: 4;
-      }
-
-      .primary-fill,
-      .secondary-fill {
-        position: absolute;
-        inset: -2px;
-        border-radius: inherit;
-        z-index: 1;
-      }
-
-      .primary-fill {
-        background:
-          radial-gradient(circle at 78% 50%, rgba(255,255,255,.34), transparent 18%),
-          linear-gradient(135deg, #a855f7 0%, #7c3aed 46%, #4c1d95 100%);
-        clip-path: circle(0% at 78% 50%);
-        transition: clip-path .58s cubic-bezier(.16, 1, .3, 1);
-      }
-
-      .secondary-fill {
-        background:
-          radial-gradient(circle at 78% 50%, rgba(255,255,255,.34), transparent 18%),
-          linear-gradient(135deg, #ffbf36 0%, #f59e0b 44%, #d97706 100%);
-        clip-path: circle(0% at 78% 50%);
-        transition: clip-path .58s cubic-bezier(.16, 1, .3, 1);
-      }
-
-      .primary-shine,
-      .secondary-shine {
-        position: absolute;
-        top: -40%;
-        bottom: -40%;
-        right: -34%;
-        width: 30%;
-        transform: rotate(18deg) translateX(0);
-        background: linear-gradient(90deg, transparent, rgba(255,255,255,.72), transparent);
-        opacity: 0;
-        z-index: 2;
-      }
-
-      .primary-pulse,
-      .secondary-pulse {
-        position: absolute;
-        right: 24%;
-        top: 50%;
-        height: 14px;
-        width: 14px;
-        border-radius: 999px;
-        border: 2px solid rgba(255,255,255,.75);
-        opacity: 0;
-        transform: translateY(-50%) scale(.4);
-        z-index: 2;
-      }
-
-      .primary-cta .cta-label,
-      .secondary-cta .cta-label {
-        transition:
-          transform .36s cubic-bezier(.16, 1, .3, 1),
-          letter-spacing .36s ease;
-      }
-
-      .primary-cta .cta-icon,
-      .secondary-cta .cta-icon {
-        display: inline-flex;
-        transition: transform .36s cubic-bezier(.16, 1, .3, 1);
-      }
-
-      .primary-cta:hover,
-      .secondary-cta:hover {
-        transform: translateY(-6px) scale(1.025);
-        filter: saturate(1.08);
-      }
-
       .primary-cta:hover {
-        box-shadow:
-          0 34px 78px rgba(100, 38, 243, .42),
-          0 12px 28px rgba(76, 29, 149, .22),
-          inset 0 1px 0 rgba(255,255,255,.45);
+        box-shadow: 0 14px 32px rgba(100,38,243,.24);
       }
-
       .secondary-cta:hover {
-        color: #fff;
-        box-shadow:
-          0 32px 72px rgba(245, 158, 11, .34),
-          0 10px 24px rgba(217, 119, 6, .18),
-          inset 0 1px 0 rgba(255,255,255,.45);
+        color: #b27a20;
+        border-color: #bf8a32;
+        background: #fffaf0;
+        box-shadow: 0 10px 26px rgba(215,154,47,.12);
       }
-
-      .primary-cta:hover .primary-fill,
-      .secondary-cta:hover .secondary-fill {
-        clip-path: circle(145% at 78% 50%);
-      }
-
-      .primary-cta:hover .primary-shine,
-      .secondary-cta:hover .secondary-shine {
-        opacity: 1;
-        animation: ctaShine .72s ease forwards;
-      }
-
-      .primary-cta:hover .primary-pulse,
-      .secondary-cta:hover .secondary-pulse {
-        animation: ctaPulse .72s ease-out forwards;
-      }
-
-      .primary-cta:hover .cta-label,
-      .secondary-cta:hover .cta-label {
-        transform: translateX(-3px);
-        letter-spacing: -0.02em;
-      }
-
-      .primary-cta:hover .cta-icon {
-        animation: loginPop .58s cubic-bezier(.16, 1, .3, 1) forwards;
-      }
-
-      .secondary-cta:hover .cta-icon {
-        animation: bagPop .58s cubic-bezier(.16, 1, .3, 1) forwards;
-      }
-
       .primary-cta:active,
       .secondary-cta:active {
-        transform: translateY(-2px) scale(.99);
+        transform: none;
       }
-
-      @keyframes ctaShine {
-        0% { right: -34%; }
-        100% { right: 116%; }
-      }
-
-      @keyframes ctaPulse {
-        0% { opacity: .85; transform: translateY(-50%) scale(.35); }
-        80% { opacity: 0; transform: translateY(-50%) scale(4.8); }
-        100% { opacity: 0; transform: translateY(-50%) scale(4.8); }
-      }
-
-      @keyframes loginPop {
-        0% { transform: translateX(0) scale(1); }
-        42% { transform: translateX(9px) scale(1.22); }
-        100% { transform: translateX(5px) scale(1.13); }
+      @media (prefers-reduced-motion: reduce) {
+        .primary-cta, .secondary-cta { transition: none; }
       }
 
       @keyframes bagPop {

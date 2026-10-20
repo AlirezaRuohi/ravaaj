@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import type { BackgroundJob } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
+import { isWeeklyUserDigestEnabled } from "@/lib/config/weekly-user-digest";
 import { EmailDeliveryUncertainError, sendUserAlertEmail } from "@/lib/communications/email";
 import {
   claimNextBackgroundJob,
@@ -89,6 +90,10 @@ async function dispatchDelivery(deliveryId: string): Promise<{ retry: boolean; d
     include: { event: true, pushSubscription: true },
   });
   if (!delivery || !["queued", "retrying"].includes(delivery.status)) return { retry: false };
+  if (delivery.event.type === "activity.weekly_digest" && !isWeeklyUserDigestEnabled()) {
+    await skip(delivery.id, "weekly_digest_paused");
+    return { retry: false };
+  }
   const now = new Date();
   if (delivery.nextAttemptAt > now) return { retry: true };
   if (delivery.event.supersededAt) {

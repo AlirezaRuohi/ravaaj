@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { Dispatch, ReactNode, SetStateAction } from "react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
@@ -26,7 +26,10 @@ import {
 import { AdminToast, Badge, Button, Card, FilterSelect, PageHeader, PermissionNotice, RiskBadge, StatusBadge, cn } from "./AdminPrimitives";
 import { formatMoney, getRisk, getStatus, type AnyRecord } from "../_lib/admin-config";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
+import { useDebouncedValue } from "../_hooks/useDebouncedValue";
 import { normalizeNationalCode } from "@/lib/auth/national-code";
+import { AdminAvatarUploadField } from "./AdminAvatarUploadField";
+import { ResilientImage } from "@/components/media/ResilientImage";
 
 type ToastMessage = { type: "ok" | "error" | "warning"; text: string } | null;
 type UserFormTab = "basic" | "access" | "finance" | "moderation";
@@ -34,6 +37,9 @@ type UserFormTab = "basic" | "access" | "finance" | "moderation";
 export type UserForm = {
   id: string;
   name: string;
+  provisionedByAdmin: boolean;
+  claimStatus: string;
+  requestKey: string;
   username: string;
   displayName: string;
   phone: string;
@@ -120,6 +126,9 @@ function emptyForm(): UserForm {
   return {
     id: "",
     name: "",
+    provisionedByAdmin: false,
+    claimStatus: "",
+    requestKey: crypto.randomUUID(),
     username: "",
     displayName: "",
     phone: "",
@@ -158,6 +167,9 @@ export function userToForm(record: AnyRecord): UserForm {
     ...emptyForm(),
     id: String(record.id ?? ""),
     name: String(record.name ?? record.title ?? ""),
+    provisionedByAdmin: record.provisionedByAdmin === true,
+    claimStatus: String(record.claimStatus ?? ""),
+    requestKey: "",
     username: String(record.username ?? ""),
     displayName: String(record.displayName ?? record.name ?? record.title ?? ""),
     phone: String(record.phone ?? ""),
@@ -169,7 +181,7 @@ export function userToForm(record: AnyRecord): UserForm {
     city: String(record.city ?? ""),
     address: String(record.address ?? ""),
     postalCode: String(record.postalCode ?? ""),
-    avatarUrl: String(record.avatarUrl ?? ""),
+    avatarUrl: String(record.avatarUrl ?? record.avatar ?? ""),
     bio: String(record.bio ?? ""),
     status: String(record.status ?? "active"),
     riskLevel: String(record.riskLevel ?? "low"),
@@ -233,46 +245,54 @@ function formPayload(form: UserForm) {
 
 export function UserAdminClient() {
   const [rows, setRows] = useState<AnyRecord[]>([]);
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("all");
   const [verified, setVerified] = useState("all");
   const [risk, setRisk] = useState("all");
+  const [provisionedFilter, setProvisionedFilter] = useState("all");
+  const debouncedQuery = useDebouncedValue(query.trim(), 300);
   const [sort, setSort] = useState("newest");
   const [drawerMode, setDrawerMode] = useState<"create" | "edit" | null>(null);
   const [selectedUser, setSelectedUser] = useState<AnyRecord | null>(null);
   const [form, setForm] = useState<UserForm>(emptyForm);
   const [deleteTarget, setDeleteTarget] = useState<AnyRecord | null>(null);
   const [saving, setSaving] = useState(false);
+  const [avatarUploading, setAvatarUploading] = useState(false);
   const [message, setMessage] = useState<ToastMessage>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
-      const res = await fetch("/api/admin/users?pageSize=250", { cache: "no-store" });
+      const params = new URLSearchParams({ page: String(page), pageSize: "50", q: debouncedQuery, provisionalFilter: provisionedFilter });
+      const res = await fetch(`/api/admin/users?${params.toString()}`, { cache: "no-store" });
       const json = await res.json();
       if (!res.ok) throw new Error(json?.error ?? "خطا در دریافت کاربران");
       setRows(json.data ?? []);
+      setTotal(Number(json.total ?? 0));
     } catch (err) {
       setError(err instanceof Error ? err.message : "خطای نامشخص");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [page, debouncedQuery, provisionedFilter]);
 
   useEffect(() => scheduleEffectTask(load), [load]);
 
   const filtered = useMemo(() => {
-    const term = normalizeText(query);
+    const term = normalizeText(debouncedQuery);
     const result = rows.filter((row) => {
       const haystack = [row.id, row.name, row.displayName, row.username, row.title, row.phone, row.maskedPhone, row.email, row.city, row.province, row.nationalCode, row.status, row.internalNote, row.tags, row.badges].filter(Boolean).join(" ").toLowerCase();
       const okQuery = !term || haystack.includes(term);
       const okStatus = status === "all" || String(getStatus(row)) === status;
       const okVerified = matchesVerification(row, verified);
       const okRisk = risk === "all" || String(getRisk(row)) === risk;
-      return okQuery && okStatus && okVerified && okRisk;
+      const okProvisioned = true;
+      return okQuery && okStatus && okVerified && okRisk && okProvisioned;
     });
 
     return [...result].sort((a, b) => {
@@ -282,7 +302,7 @@ export function UserAdminClient() {
       if (sort === "last_activity") return String(b.lastLoginAt ?? b.updatedAt ?? "").localeCompare(String(a.lastLoginAt ?? a.updatedAt ?? ""));
       return String(b.createdAt ?? b.joinedAt ?? "").localeCompare(String(a.createdAt ?? a.joinedAt ?? ""));
     });
-  }, [rows, query, status, verified, risk, sort]);
+  }, [rows, debouncedQuery, status, verified, risk, sort, provisionedFilter]);
 
   const activeCount = rows.filter((row) => getStatus(row) === "active").length;
   const lockedCount = rows.filter((row) => ["limited", "suspended", "banned", "removed"].includes(getStatus(row))).length;
@@ -311,12 +331,9 @@ export function UserAdminClient() {
   }
 
   async function saveUser() {
-    if (!form.name.trim()) {
+    if (saving || avatarUploading) return;
+    if (!form.name.trim() && !form.displayName.trim()) {
       setMessage({ type: "warning", text: "نام کاربر الزامی است." });
-      return;
-    }
-    if (drawerMode === "create" && !form.phone.trim() && !form.email.trim()) {
-      setMessage({ type: "warning", text: "برای ساخت کاربر، حداقل یک موبایل یا ایمیل معتبر وارد کنید." });
       return;
     }
     setSaving(true);
@@ -326,7 +343,7 @@ export function UserAdminClient() {
       const res = await fetch(isEdit ? `/api/admin/users/${id}` : "/api/admin/users", {
         method: isEdit ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(formPayload(form)),
+        body: JSON.stringify({ ...formPayload(form), provisionedByAdmin: isEdit ? form.provisionedByAdmin : form.provisionedByAdmin || (!form.phone.trim() && !form.email.trim()) }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json?.error ?? "ذخیره کاربر ناموفق بود");
@@ -385,13 +402,13 @@ export function UserAdminClient() {
       <PermissionNotice />
       <AdminToast message={message} onClose={() => setMessage(null)} />
 
-      <CompactUserStats total={rows.length} active={activeCount} review={reviewCount} locked={lockedCount + highRiskCount} />
+      <CompactUserStats total={total} active={activeCount} review={reviewCount} locked={lockedCount + highRiskCount} />
 
       <Card className="overflow-visible">
         <div className="border-b border-slate-100 bg-white p-4">
           <label className="relative block min-w-0">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="جست‌وجو بر اساس نام، موبایل، ایمیل، شهر یا شناسه…" className="admin-search-input" />
+            <input value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); }} placeholder="جست‌وجو بر اساس نام، موبایل، ایمیل، شهر یا شناسه…" className="admin-search-input" />
           </label>
         </div>
         <div className="bg-slate-50/70 p-4">
@@ -399,8 +416,9 @@ export function UserAdminClient() {
             <FilterSelect label="وضعیت" value={status} onChange={setStatus} options={STATUS_OPTIONS} />
             <FilterSelect label="تأیید" value={verified} onChange={setVerified} options={VERIFICATION_OPTIONS} />
             <FilterSelect label="ریسک" value={risk} onChange={setRisk} options={RISK_OPTIONS} />
+            <FilterSelect label="منبع / تحویل پروفایل" value={provisionedFilter} onChange={(value) => { setProvisionedFilter(value); setPage(1); }} options={[{value:"all",label:"همه کاربران"},{value:"admin",label:"ثبت‌شده توسط ادمین"},{value:"unclaimed",label:"تحویل‌داده‌نشده"}]} />
             <FilterSelect label="مرتب‌سازی" value={sort} onChange={setSort} options={SORT_OPTIONS} />
-            <Button variant="secondary" className="self-end" onClick={() => { setQuery(""); setStatus("all"); setVerified("all"); setRisk("all"); setSort("newest"); }}>پاک‌کردن</Button>
+            <Button variant="secondary" className="self-end" onClick={() => { setQuery(""); setStatus("all"); setVerified("all"); setRisk("all"); setProvisionedFilter("all"); setPage(1); setSort("newest"); }}>پاک‌کردن</Button>
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-2 text-xs font-black text-slate-500">
             <Badge tone="violet">{filtered.length} نتیجه</Badge>
@@ -412,8 +430,9 @@ export function UserAdminClient() {
       {loading ? <Card className="p-10 text-center text-sm font-black text-slate-400">در حال دریافت کاربران…</Card> : null}
       {error ? <Card className="border-rose-100 bg-rose-50 p-4 text-sm font-black text-rose-700">{error}</Card> : null}
       {!loading && !error ? <UsersTable rows={filtered} onEdit={openEdit} onDelete={setDeleteTarget} /> : null}
+      {total > 50 ? <div className="flex flex-wrap items-center justify-center gap-3 rounded-2xl bg-white p-3 text-xs font-black text-slate-700"><Button variant="secondary" disabled={page <= 1 || loading} onClick={() => setPage((v) => Math.max(1, v - 1))}>صفحه قبل</Button><span>صفحه {page} از {Math.ceil(total / 50)}</span><Button variant="secondary" disabled={page * 50 >= total || loading} onClick={() => setPage((v) => v + 1)}>صفحه بعد</Button></div> : null}
 
-      {drawerMode ? <UserDrawer mode={drawerMode} form={form} saving={saving} onChange={setForm} onToggleRestriction={updateRestriction} onClose={() => setDrawerMode(null)} onSave={saveUser} /> : null}
+      {drawerMode ? <UserDrawer mode={drawerMode} form={form} saving={saving || avatarUploading} onAvatarBusyChange={setAvatarUploading} onChange={setForm} onToggleRestriction={updateRestriction} onClose={() => setDrawerMode(null)} onSave={saveUser} /> : null}
       {deleteTarget ? <DeleteUserDialog user={deleteTarget} saving={saving} onClose={() => setDeleteTarget(null)} onDelete={deleteUser} /> : null}
     </div>
   );
@@ -467,7 +486,7 @@ function UserTableRow({ user, onEdit, onDelete }: { user: AnyRecord; onEdit: (ro
   return (
     <div className="grid gap-4 p-4 transition hover:bg-violet-50/35 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,.95fr)_minmax(0,.95fr)_150px] xl:items-center">
       <div className="flex min-w-0 items-center gap-3">
-        <div className={cn("grid h-11 w-11 shrink-0 place-items-center rounded-2xl text-sm font-black ring-1", ["banned", "suspended", "removed"].includes(status) ? "bg-rose-50 text-rose-700 ring-rose-100" : status === "limited" ? "bg-amber-50 text-amber-700 ring-amber-100" : "bg-violet-50 text-violet-700 ring-violet-100")}>{userInitials(name)}</div>
+        <div className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-2xl bg-violet-50 text-violet-700 ring-1 ring-violet-100">{String(user.avatarUrl ?? user.avatar ?? "").trim() ? <ResilientImage src={String(user.avatarUrl ?? user.avatar)} alt={name} className="h-full w-full object-cover" fallback={<span className="text-sm font-black">{userInitials(name)}</span>} /> : <span className="text-sm font-black">{userInitials(name)}</span>}</div>
         <div className="min-w-0">
           <Link href={`/admin/users/${encodeURIComponent(String(user.id))}`} className="block truncate text-sm font-black text-slate-950 hover:text-violet-700">{name}</Link>
           <div className="mt-1 flex flex-wrap gap-1.5 text-xs font-bold text-slate-500">
@@ -478,7 +497,7 @@ function UserTableRow({ user, onEdit, onDelete }: { user: AnyRecord; onEdit: (ro
           </div>
         </div>
       </div>
-      <div className="flex flex-wrap gap-1.5"><StatusBadge status={status} />{Boolean(user.verified ?? user.profileCompleted) ? <Badge tone="emerald">تأییدشده</Badge> : <Badge tone="slate">تأییدنشده</Badge>}</div>
+      <div className="flex flex-wrap gap-1.5"><StatusBadge status={status} />{Boolean(user.verified ?? user.profileCompleted) ? <Badge tone="emerald">تأییدشده</Badge> : <Badge tone="slate">تأییدنشده</Badge>}{user.provisionedByAdmin === true ? <Badge tone="violet">ثبت‌شده توسط ادمین</Badge> : null}{user.provisionedByAdmin === true && user.claimStatus !== "handed_over" ? <Badge tone="amber">تحویل‌داده‌نشده</Badge> : null}</div>
       <div className="flex flex-wrap gap-1.5"><RiskBadge risk={getRisk(user)} />{restrictions.length ? <Badge tone="amber">{restrictions.length} محدودیت</Badge> : <Badge tone="emerald">بدون محدودیت</Badge>}<Badge tone="slate">اعتبار هدیه {formatMoney(asNumber(user.credit))}</Badge></div>
       <div className="flex flex-wrap justify-end gap-2">
         <Link href={`/admin/users/${encodeURIComponent(String(user.id))}`} className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-700 transition hover:bg-slate-200" aria-label="جزئیات کاربر"><Eye className="h-4 w-4" /></Link>
@@ -489,7 +508,7 @@ function UserTableRow({ user, onEdit, onDelete }: { user: AnyRecord; onEdit: (ro
   );
 }
 
-function UserDrawer({ mode, form, saving, onChange, onToggleRestriction, onClose, onSave }: { mode: "create" | "edit"; form: UserForm; saving: boolean; onChange: (form: UserForm) => void; onToggleRestriction: (value: string) => void; onClose: () => void; onSave: () => void }) {
+function UserDrawer({ mode, form, saving, onAvatarBusyChange, onChange, onToggleRestriction, onClose, onSave }: { mode: "create" | "edit"; form: UserForm; saving: boolean; onAvatarBusyChange: (busy: boolean) => void; onChange: Dispatch<SetStateAction<UserForm>>; onToggleRestriction: (value: string) => void; onClose: () => void; onSave: () => void }) {
   return (
     <div className="fixed inset-0 z-[90] flex justify-end bg-slate-950/45 p-3 backdrop-blur-sm" role="dialog" aria-modal="true">
       <button className="absolute inset-0" aria-label="بستن" onClick={onClose} />
@@ -504,7 +523,7 @@ function UserDrawer({ mode, form, saving, onChange, onToggleRestriction, onClose
           <button type="button" onClick={onClose} className="grid h-10 w-10 place-items-center rounded-2xl bg-slate-100 text-slate-600"><X className="h-5 w-5" /></button>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto p-4 admin-scrollbar">
-          <UserFormFields form={form} onChange={onChange} onToggleRestriction={onToggleRestriction} mode={mode} />
+          <UserFormFields form={form} onChange={onChange} onToggleRestriction={onToggleRestriction} onAvatarBusyChange={onAvatarBusyChange} mode={mode} />
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-white p-4">
           <Button variant="secondary" onClick={onClose}>انصراف</Button>
@@ -537,7 +556,7 @@ export function DeleteUserDialog({ user, saving, onClose, onDelete }: { user: An
   );
 }
 
-export function UserFormFields({ form, onChange, onToggleRestriction, mode = "edit" }: { form: UserForm; onChange: (form: UserForm) => void; onToggleRestriction: (value: string) => void; mode?: "create" | "edit" }) {
+export function UserFormFields({ form, onChange, onToggleRestriction, onAvatarBusyChange, mode = "edit" }: { form: UserForm; onChange: Dispatch<SetStateAction<UserForm>>; onToggleRestriction: (value: string) => void; onAvatarBusyChange?: (busy: boolean) => void; mode?: "create" | "edit" }) {
   const [activeTab, setActiveTab] = useState<UserFormTab>("basic");
   const tabs: Array<{ id: UserFormTab; label: string; icon: ReactNode }> = [
     { id: "basic", label: "اطلاعات اصلی", icon: <Fingerprint className="h-4 w-4" /> },
@@ -559,7 +578,16 @@ export function UserFormFields({ form, onChange, onToggleRestriction, mode = "ed
       </div>
 
       {activeTab === "basic" ? (
-        <FormSection title="اطلاعات اصلی کاربر" description={mode === "create" ? "برای ساخت کاربر جدید حداقل یکی از موبایل یا ایمیل را وارد کنید؛ وجود هر دو لازم نیست." : "برای ویرایش کاربر موجود، موبایل و ایمیل اختیاری‌اند و فقط فیلدهای واردشده اعتبارسنجی می‌شوند."} icon={<UserCheck className="h-5 w-5" />}>
+        <FormSection title="اطلاعات اصلی کاربر" description={mode === "create" ? "می‌توان پروفایل فاقد اطلاعات تماس را بدون ایجاد امکان ورود ثبت کرد." : "اطلاعات تماس اختیاری‌اند و تغییر آن‌ها به معنی تحویل پروفایل یا تأیید هویت نیست."} icon={<UserCheck className="h-5 w-5" />}>
+          {mode === "create" ? <label className="mb-4 flex cursor-pointer items-center gap-3 rounded-2xl border border-violet-100 bg-violet-50/60 p-4 text-sm font-black text-violet-900">
+            <input type="checkbox" checked={form.provisionedByAdmin} onChange={(e) => onChange({ ...form, provisionedByAdmin: e.target.checked })} className="h-4 w-4 accent-violet-700" />
+            ساخت پروفایل موقت بدون امکان ورود (حتی با اطلاعات تماس)
+          </label> : form.provisionedByAdmin ? <div className="mb-4 flex flex-wrap gap-2"><Badge tone="violet">ثبت‌شده توسط ادمین</Badge><Badge tone={form.claimStatus === "handed_over" ? "emerald" : "amber"}>{form.claimStatus === "handed_over" ? "تحویل‌داده‌شده" : "تحویل‌داده‌نشده"}</Badge></div> : null}
+          {mode === "create" && !form.phone.trim() && !form.email.trim() ? (
+            <div className="mb-4 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-bold leading-7 text-emerald-900" role="status">
+              شماره و ایمیل خالی هستند؛ با ثبت فرم، پروفایل موقتِ بدون امکان ورود به طور خودکار ساخته می‌شود. فقط نام را وارد کن. برای ساخت حساب دارای امکان ورود، شماره یا ایمیل معتبر درج کن.
+            </div>
+          ) : null}
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {mode === "create" ? <Field label="شناسه سفارشی / اختیاری"><input className="admin-input" value={form.id} onChange={(e) => onChange({ ...form, id: e.target.value })} placeholder="خالی بماند خودکار ساخته می‌شود" dir="ltr" /></Field> : <Field label="شناسه کاربر"><input className="admin-input bg-slate-50" value={form.id} readOnly dir="ltr" /></Field>}
             <Field label="نام و نام خانوادگی"><input className="admin-input" value={form.name} onChange={(e) => onChange({ ...form, name: e.target.value })} placeholder="مثلاً علی رضایی" /></Field>
@@ -576,7 +604,7 @@ export function UserFormFields({ form, onChange, onToggleRestriction, mode = "ed
           </div>
           <div className="grid gap-3 md:grid-cols-2">
             <Field label="آدرس"><input className="admin-input" value={form.address} onChange={(e) => onChange({ ...form, address: e.target.value })} /></Field>
-            <Field label="آواتار / URL"><input className="admin-input" value={form.avatarUrl} onChange={(e) => onChange({ ...form, avatarUrl: e.target.value })} dir="ltr" /></Field>
+            <AdminAvatarUploadField value={form.avatarUrl} ownerId={mode === "edit" ? form.id : undefined} onBusyChange={onAvatarBusyChange} onChange={(avatarUrl) => onChange((current) => ({ ...current, avatarUrl }))} />
           </div>
           <Field label="بیو / توضیح پروفایل"><textarea className="admin-textarea" value={form.bio} onChange={(e) => onChange({ ...form, bio: e.target.value })} /></Field>
         </FormSection>

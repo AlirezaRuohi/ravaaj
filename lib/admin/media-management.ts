@@ -38,6 +38,7 @@ export type MediaUsage =
   | "document"
   | "evidence"
   | "avatar"
+  | "public_avatar"
   | "badge"
   | "other";
 export type MediaOwnerType =
@@ -329,6 +330,7 @@ function normalizeUsage(value: unknown, kind: MediaKind): MediaUsage {
       "document",
       "evidence",
       "avatar",
+      "public_avatar",
       "badge",
       "other",
     ].includes(usage)

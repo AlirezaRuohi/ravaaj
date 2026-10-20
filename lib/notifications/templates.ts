@@ -103,6 +103,17 @@ export function buildNotificationCopy(
   if (eventType === "support.reply") {
     return { title: "پشتیبانی رواج پاسخ داده است", body: "پاسخ جدید برای درخواست پشتیبانی شما ثبت شده است.", ctaLabel: "مشاهده تیکت", targetHref, pushTitle: "پاسخ جدید پشتیبانی", pushBody: "برای خواندن پاسخ وارد رواج شو." };
   }
+  if (eventType === "account.login.new") {
+    const loginDetail = text(payload.notificationBody);
+    return {
+      title: "ورود جدید به حساب رواج",
+      body: loginDetail || "یک ورود موفق جدید به حساب رواج ثبت شد. اگر خودت وارد نشده‌ای، نشست‌های فعال را بررسی کن.",
+      ctaLabel: "بررسی ورودهای حساب",
+      targetHref,
+      pushTitle: "ورود جدید به حساب رواج",
+      pushBody: "ورود موفق جدیدی به حساب شما ثبت شده است.",
+    };
+  }
   if (eventType === "account.security.changed") {
     return { title: "تنظیمات امنیتی حساب تغییر کرد", body: "یک تغییر امنیتی در حساب ثبت شده است. اگر این تغییر را انجام ندادی، امنیت حسابت را بررسی کن.", ctaLabel: "بررسی امنیت حساب", targetHref, pushTitle: "تغییر امنیتی در حساب", pushBody: "برای بررسی جزئیات وارد رواج شو." };
   }

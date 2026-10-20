@@ -3,6 +3,7 @@ import { cache } from "react";
 import { cookies } from "next/headers";
 import { redis } from "@/lib/redis";
 import { prisma } from "@/lib/db/prisma";
+import { isUnclaimedProvisionalUser } from "@/lib/auth/provisional-access";
 import { findUserPasswordCredential } from "@/lib/auth/user-password-compat";
 import { clearConflictingAdminSession } from "@/lib/auth/session-isolation";
 import {
@@ -132,6 +133,7 @@ async function forgetSession(sessionId: string, userId?: string | null) {
 }
 
 export async function createSession(userId: string, metadata: SessionMetadata = {}) {
+  if (await isUnclaimedProvisionalUser(userId)) throw new Error("UNCLAIMED_PROFILE_CANNOT_LOGIN");
   const id = crypto.randomBytes(24).toString("hex");
   const sessionVersion = (await redis.get(userSessionVersionKey(userId))) ?? "0";
   const now = new Date();
@@ -196,7 +198,7 @@ async function resolveSessionUserId(): Promise<string | null> {
     where: { id: parsed.userId },
     select: { id: true, status: true, mergedIntoUserId: true },
   });
-  if (!user || !ACTIVE_USER_STATUSES.has(user.status) || user.mergedIntoUserId) {
+  if (!user || !ACTIVE_USER_STATUSES.has(user.status) || user.mergedIntoUserId || await isUnclaimedProvisionalUser(user.id)) {
     await forgetSession(id, parsed.userId);
     return null;
   }

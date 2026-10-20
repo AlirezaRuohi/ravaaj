@@ -202,7 +202,13 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       );
     }
 
-    return NextResponse.json({ data: safeAdmin(admin), message: "تنظیمات ادمین ذخیره شد." });
+    return NextResponse.json({
+      data: safeAdmin(admin),
+      reloginRequired: securityContextChanged,
+      message: securityContextChanged
+        ? "نقش یا تنظیمات امنیتی ادمین ذخیره شد. نشست‌های قبلی او باطل شدند؛ برای اعمال دسترسی جدید باید مجدداً وارد پنل شود. اگر اولین ورود اوست، تغییر رمز اولیه هم الزامی است."
+        : "تنظیمات ادمین ذخیره شد.",
+    });
   } catch (error) {
     if (typeof error === "object" && error && "code" in error && (error as { code?: string }).code === "P2002") return NextResponse.json({ error: "این ایمیل قبلاً برای یک ادمین ثبت شده است." }, { status: 409 });
     return NextResponse.json({ error: "ویرایش ادمین انجام نشد." }, { status: 500 });

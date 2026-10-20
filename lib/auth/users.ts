@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db/prisma";
+import { isUnclaimedProvisionalUser } from "@/lib/auth/provisional-access";
 
 export type UserRole = "maker" | "explorer" | "both";
 
@@ -11,6 +12,7 @@ const ACCOUNT_ACCESS_MESSAGES: Record<string, string> = {
   inactive: "این حساب غیرفعال شده است. با پشتیبانی تماس بگیر.",
   limited: "این حساب محدود شده است. با پشتیبانی تماس بگیر.",
   blocked: "این حساب مسدود شده است. با پشتیبانی تماس بگیر.",
+  unclaimed: "این پروفایل هنوز تحویل داده نشده است. برای بررسی مالکیت با پشتیبانی تماس بگیر.",
   banned: "این حساب مسدود شده است. با پشتیبانی تماس بگیر.",
 };
 
@@ -31,11 +33,12 @@ export class UserAccessBlockedError extends Error {
   }
 }
 
-function assertLoginAllowed(user: { status: string; mergedIntoUserId?: string | null }) {
+async function assertLoginAllowed(user: { id: string; status: string; mergedIntoUserId?: string | null }) {
   if (user.status !== "active" || user.mergedIntoUserId) {
     // حساب ادغام‌شده status فعال دارد، پس جداگانه پیام می‌گیرد.
     throw new UserAccessBlockedError(user.mergedIntoUserId ? "merged" : user.status);
   }
+  if (await isUnclaimedProvisionalUser(user.id)) throw new UserAccessBlockedError("unclaimed");
 }
 
 export type LoginEligibility =
@@ -60,18 +63,19 @@ export async function checkIdentityLoginEligibility(identity: {
 
   const user = await prisma.user.findUnique({
     where,
-    select: { status: true, mergedIntoUserId: true },
+    select: { id: true, status: true, mergedIntoUserId: true },
   });
-  if (!user || (user.status === "active" && !user.mergedIntoUserId)) return { allowed: true };
+  if (!user) return { allowed: true };
+  if (user.status === "active" && !user.mergedIntoUserId && !await isUnclaimedProvisionalUser(user.id)) return { allowed: true };
 
-  const status = user.mergedIntoUserId ? "merged" : user.status;
+  const status = user.mergedIntoUserId ? "merged" : user.status !== "active" ? user.status : "unclaimed";
   return { allowed: false, status, message: accountAccessMessage(status) };
 }
 
 export async function findOrCreateUserByPhone(phone: string) {
   const existing = await prisma.user.findUnique({ where: { phone } });
   if (existing) {
-    assertLoginAllowed(existing);
+    await assertLoginAllowed(existing);
     const user = await prisma.user.update({
       where: { id: existing.id },
       // ورود موفق با کد پیامکی خودِ شماره را تأیید می‌کند؛ تاریخ تأیید قبلی بازنویسی نمی‌شود.

@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { createAdminProvisionalUser } from "@/lib/admin/provisional-owners";
 import { revalidateTag } from "next/cache";
 import { prisma } from "@/lib/db/prisma";
 import { writeAdminAudit } from "@/lib/admin/audit-service";
@@ -899,6 +900,7 @@ async function getMergedUser(id: string): Promise<AnyRecord | undefined> {
 }
 
 export async function createAdminUser(body: Record<string, unknown>, ctx: AdminRecordMutationContext): Promise<MutationResult> {
+  if (body.provisionedByAdmin === true || (!cleanStr(body.phone) && !cleanStr(body.email))) return createAdminProvisionalUser(body, ctx);
   const authorizationFieldError = adminUserAuthorizationFieldError(body);
   if (authorizationFieldError) return { ok: false, status: 400, error: authorizationFieldError };
   const name = cleanStr(body.name);
@@ -967,6 +969,7 @@ export async function createAdminUser(body: Record<string, unknown>, ctx: AdminR
       return { user, profile };
     });
 
+    await markManagedMediaAttachedFromValue(result.profile.avatarUrl).catch((error) => console.error("[admin:avatar-attachment]", error));
     await writeAdminRecordAudit(ctx, {
       actionType: "user_create_real",
       targetEntity: "users",
@@ -1045,7 +1048,10 @@ export async function updateAdminUser(id: string, body: Record<string, unknown>,
 
   try {
     const transactionResult = await prisma.$transaction(async (tx) => {
-      const next = buildUserProfileRecord(recordId, normalizedBody, before);
+      const safeBody = before.provisionedByAdmin === true && before.claimStatus !== "handed_over"
+        ? { ...normalizedBody, verified: false, profileCompleted: false, phoneVerified: false, emailVerified: false }
+        : normalizedBody;
+      const next = buildUserProfileRecord(recordId, safeBody, before);
       const coreData = coreUserDataFromProfile(next);
       const existing = await tx.user.findUnique({ where: { id: recordId } });
       let authenticationContextChanged = false;
@@ -1079,9 +1085,20 @@ export async function updateAdminUser(id: string, body: Record<string, unknown>,
         );
       }
       await upsertUserProfileInTransaction(tx, recordId, next);
+      if (before.provisionedByAdmin === true && before.claimStatus !== "handed_over") {
+        await tx.userPublicProfile.updateMany({
+          where: { userId: recordId },
+          data: {
+            displayName: cleanStr(next.displayName) || cleanStr(next.name),
+            avatarRef: normalizeOptionalString(next.avatarUrl ?? next.avatar) ?? null,
+            bio: normalizeOptionalString(next.bio) ?? null,
+          },
+        });
+      }
       return { next, authenticationContextChanged };
     });
 
+    await markManagedMediaAttachedFromValue(transactionResult.next.avatarUrl ?? transactionResult.next.avatar).catch((error) => console.error("[admin:avatar-attachment]", error));
     if (transactionResult.authenticationContextChanged) {
       await revokeUserSessions(recordId).catch(() => undefined);
     }
