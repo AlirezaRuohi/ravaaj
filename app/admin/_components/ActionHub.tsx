@@ -252,7 +252,7 @@ function OperationFormModal({
                     <input
                       value={values[f.name] ?? ""}
                       onChange={(e) => set(f.name, e.target.value)}
-                      inputMode={f.type === "amount" || f.type === "number" ? "numeric" : undefined}
+                      inputMode={f.type === "number" ? "numeric" : undefined}
                       className="admin-input"
                       placeholder={f.placeholder}
                     />
