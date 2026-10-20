@@ -319,7 +319,14 @@ export default function AuthFlowClient() {
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.message || "کد واردشده صحیح نیست.");
+      if (!res.ok) {
+        if (data.code === "OTP_INVALID_CODE") {
+          setCode(Array(OTP_LENGTH).fill(""));
+          autoVerifyAvailableRef.current = true;
+          window.requestAnimationFrame(() => otpRefs.current[0]?.focus());
+        }
+        throw new Error(data.message || "کد واردشده صحیح نیست.");
+      }
       if (mode === "email") clearPendingEmailCodeSession(SIGN_IN_EMAIL_CODE_SESSION_KEY);
       if (data.user?.profileCompleted) {
         setStep("success");
@@ -467,6 +474,7 @@ export default function AuthFlowClient() {
                       autoComplete={index === 0 ? "one-time-code" : "off"}
                       maxLength={index === 0 ? OTP_LENGTH : 1}
                       value={value}
+                      disabled={loading}
                       onChange={(event) => applyOtpDigits(index, event.target.value)}
                       onPaste={(event) => {
                         event.preventDefault();

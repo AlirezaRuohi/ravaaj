@@ -363,7 +363,7 @@ export async function verifyOtp(
   identifier: string,
   code: string,
   options?: { consume?: boolean },
-): Promise<{ ok: true } | { ok: false; message: string }> {
+): Promise<{ ok: true } | { ok: false; reason: "invalid_code" | "attempts_exhausted" | "expired"; message: string }> {
   const consume = options?.consume !== false;
   const result = Number(await redis.eval(
     `
@@ -399,9 +399,9 @@ export async function verifyOtp(
   ));
 
   if (result === 1) return { ok: true };
-  if (result === -1) return { ok: false, message: "کد واردشده درست نیست." };
-  if (result === -2) return { ok: false, message: "تعداد تلاش‌ها زیاد شد. لطفاً دوباره کد بگیر." };
-  return { ok: false, message: "کد تایید پیدا نشد یا منقضی شده. لطفاً دوباره کد بگیر." };
+  if (result === -1) return { ok: false, reason: "invalid_code", message: "کد واردشده درست نیست." };
+  if (result === -2) return { ok: false, reason: "attempts_exhausted", message: "تعداد تلاش‌ها زیاد شد. لطفاً دوباره کد بگیر." };
+  return { ok: false, reason: "expired", message: "کد تایید پیدا نشد یا منقضی شده. لطفاً دوباره کد بگیر." };
 }
 
 export async function deleteOtp(identifier: string) {

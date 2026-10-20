@@ -337,9 +337,15 @@ export default function AuthModal({
 
       const data = (await response.json()) as VerifyResponse & {
         message?: string;
+        code?: string;
       };
 
       if (!response.ok) {
+        if (data.code === "OTP_INVALID_CODE") {
+          setOtp(Array(OTP_LENGTH).fill(""));
+          autoVerifyAvailableRef.current = true;
+          window.requestAnimationFrame(() => otpRefs.current[0]?.focus());
+        }
         throw new Error(data.message || "کد واردشده صحیح نیست.");
       }
 
@@ -749,6 +755,7 @@ export default function AuthModal({
                           otpRefs.current[index] = node;
                         }}
                         value={digit}
+                        disabled={loading}
                         onChange={(event) => {
                           updateOtp(index, event.target.value);
                           if (error) setError("");

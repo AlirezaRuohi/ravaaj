@@ -406,7 +406,13 @@ export default function AuthFlowClient({ initialStep = "login", initialProfile, 
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.message || "کد واردشده صحیح نیست.");
+      if (!res.ok) {
+        if (data.code === "OTP_INVALID_CODE") {
+          setCode(Array(OTP_LENGTH).fill(""));
+          window.requestAnimationFrame(() => otpInputRefs.current[0]?.focus());
+        }
+        throw new Error(data.message || "کد واردشده صحیح نیست.");
+      }
       if (mode === "email") clearPendingEmailCodeSession(SIGN_IN_EMAIL_CODE_SESSION_KEY);
       const serverRedirect =
         typeof data.redirectTo === "string" &&
@@ -550,7 +556,8 @@ export default function AuthFlowClient({ initialStep = "login", initialProfile, 
                       autoComplete={index === 0 ? "one-time-code" : "off"}
                       maxLength={1}
                       value={value}
-                      onChange={(event) => setOtpValue(index, event.target.value)}
+                      disabled={loading}
+                      onChange={(event) => setOtpValue(index, event.target.value)
                       onKeyDown={(event) => handleOtpKeyDown(index, event.key)}
                       className="h-12 rounded-2xl border border-violet-200 bg-white text-center text-xl font-black text-slate-950 shadow-sm shadow-violet-100 outline-none focus:border-violet-600 focus:ring-4 focus:ring-violet-100 sm:h-14"
                     />

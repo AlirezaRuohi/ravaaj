@@ -42,7 +42,7 @@ export async function POST(request: Request) {
 
     const otpResult = await verifyOtp(identityResult.identifier, codeResult.code);
     if (!otpResult.ok) {
-      return NextResponse.json({ message: otpResult.message }, { status: 400 });
+      return NextResponse.json({ message: otpResult.message, code: otpResult.reason === "invalid_code" ? "OTP_INVALID_CODE" : undefined }, { status: 400 });
     }
 
     const { user, isNewUser } = await findOrCreateUserByIdentity({
