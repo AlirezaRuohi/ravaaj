@@ -178,7 +178,7 @@ function StepDots({ step }: { step: AuthStep }) {
   const current = step === "login" ? 1 : step === "verify" ? 2 : step === "profile" ? 3 : 4;
   return (
     <div className="flex items-center justify-center gap-1.5 text-xs font-extrabold text-slate-400">
-      <span>مرحله {current} از ۴</span>
+      <span>مرحله {current} از 4</span>
       <div className="mr-2 flex items-center gap-1.5" aria-hidden="true">
         {[1, 2, 3, 4].map((item) => (
           <span key={item} className={`h-2 rounded-full transition-all duration-300 ${item === current ? "w-7 bg-violet-700" : item < current ? "w-2 bg-violet-300" : "w-2 bg-slate-200"}`} />
