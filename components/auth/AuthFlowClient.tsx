@@ -557,7 +557,7 @@ export default function AuthFlowClient({ initialStep = "login", initialProfile, 
                       maxLength={1}
                       value={value}
                       disabled={loading}
-                      onChange={(event) => setOtpValue(index, event.target.value)
+                      onChange={(event) => setOtpValue(index, event.target.value)}
                       onKeyDown={(event) => handleOtpKeyDown(index, event.key)}
                       className="h-12 rounded-2xl border border-violet-200 bg-white text-center text-xl font-black text-slate-950 shadow-sm shadow-violet-100 outline-none focus:border-violet-600 focus:ring-4 focus:ring-violet-100 sm:h-14"
                     />
