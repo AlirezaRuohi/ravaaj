@@ -48,7 +48,7 @@ import { createProductAnalyticsEvent, ensureAnalyticsSession, readProductAnalyti
 import { useProductCardAnalytics } from "@/lib/hooks/useProductCardAnalytics";
 
 export type ProductKind = "website" | "app" | "physical" | "hardware" | "service" | "saas" | "ai" | "plugin" | "api" | "mvp" | "digital" | "unknown";
-export type ProductStatus = "active" | "beta" | "building" | "ready" | "preorder" | "out-of-stock" | "prototype" | "stopped" | "unknown";
+export type ProductStatus = "active" | "beta" | "building" | "ready" | "launched" | "preorder" | "out-of-stock" | "prototype" | "stopped" | "unknown";
 type ActiveTab = "intro" | "faq" | "discussions" | "updates" | "badges" | "similar";
 
 export type ProductImage = {
@@ -201,6 +201,7 @@ export const statusLabel: Record<ProductStatus, string> = {
   beta: "بتا",
   building: "در حال ساخت",
   ready: "آماده عرضه",
+  launched: "عرضه شده",
   preorder: "در انتظار عرضه",
   "out-of-stock": "ناموجود",
   prototype: "نمونه اولیه",
@@ -777,6 +778,11 @@ function StatusPill({ status, compact = false }: { status: ProductStatus; compac
       icon: "bg-[linear-gradient(180deg,#9b6bff,#7c3aed)] shadow-[0_6px_14px_rgba(124,58,237,0.22)]",
       shimmer: "via-violet-300/20",
     },
+    launched: {
+      root: "border-emerald-200/65 bg-[linear-gradient(180deg,rgba(255,255,255,0.98),rgba(236,253,245,0.95))] text-emerald-700 shadow-[0_8px_22px_rgba(5,150,105,0.08)]",
+      icon: "bg-[linear-gradient(180deg,#34d399,#059669)] shadow-[0_6px_14px_rgba(5,150,105,0.20)]",
+      shimmer: "via-emerald-300/20",
+    },
     preorder: {
       root: "border-fuchsia-200/65 bg-[linear-gradient(180deg,rgba(255,255,255,0.98),rgba(253,244,255,0.95))] text-fuchsia-700 shadow-[0_8px_22px_rgba(192,38,211,0.08)]",
       icon: "bg-[linear-gradient(180deg,#e879f9,#c026d3)] shadow-[0_6px_14px_rgba(192,38,211,0.20)]",
@@ -873,6 +879,7 @@ function ProductInfoRow({ item, product }: { item: ProductDetail["productInfo"][
             product.status === "active" && "text-emerald-600",
             product.status === "beta" && "text-sky-600",
             product.status === "ready" && "text-violet-600",
+            product.status === "launched" && "text-emerald-600",
             product.status === "building" && "text-amber-600",
             product.status === "preorder" && "text-fuchsia-600",
             product.status === "out-of-stock" && "text-slate-500",
