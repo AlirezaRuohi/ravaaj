@@ -1,5 +1,7 @@
 "use client";
 
+import MoneyInput from "@/components/forms/MoneyInput";
+
 
 import Link from "next/link";
 import { showDashboardToast } from "@/components/dashboard/DashboardToast";
@@ -727,7 +729,7 @@ export default function NeedSubmitForm({ embedded = false, onSuccess }: NeedSubm
                   </div>
                   <div>
                     <FieldLabel>مبلغ مورد انتظار</FieldLabel>
-                    <TextInput value={expectedPrice} onChange={(value) => setExpectedPrice(numericText(value))} placeholder="مثلاً ۱۵۰۰۰۰ تومان" dir="ltr" />
+                    <MoneyInput value={expectedPrice} onValueChange={setExpectedPrice} placeholder="مثلاً 150,000 تومان" className="h-12 w-full rounded-2xl border border-slate-200 bg-white px-4 text-base font-bold text-slate-800 outline-none transition sm:text-sm placeholder:text-slate-400 hover:border-violet-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-100" />
                   </div>
                 </div>
               </SectionCard>

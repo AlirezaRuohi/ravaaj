@@ -1,5 +1,7 @@
 "use client";
 
+import MoneyInput from "@/components/forms/MoneyInput";
+
 
 import { RuntimeImage } from "@/components/media/RuntimeImage";
 import { uploadManagedMedia } from "@/lib/media/client-upload";
@@ -5705,7 +5707,7 @@ function NeedManageDetail({
             <NeedManageSection title="ارزیابی نیاز" icon={Target}>
               <div className="grid gap-4 md:grid-cols-2">
                 <DashboardEditSelect label="فوریت نیاز" value={needValues.urgency} onChange={(v) => setNeedField("urgency", v)} placeholder="میزان فوریت را انتخاب کن" options={[...NEED_URGENCY_OPTIONS]} />
-                <DashboardEditInput label="مبلغ مورد انتظار" value={needValues.expectedPrice} onChange={(v) => setNeedField("expectedPrice", dashboardNumericText(v))} placeholder="مثلاً ۳۰۰۰۰۰ تومان" dir="ltr" />
+                <DashboardEditInput label="مبلغ مورد انتظار" value={needValues.expectedPrice} onChange={(v) => setNeedField("expectedPrice", v)} placeholder="مثلاً 300,000 تومان" dir="ltr" money />
                 <DashboardEditInput label="مخاطب نیاز" value={needValues.targetAudience} onChange={(v) => setNeedField("targetAudience", v)} placeholder="مثلاً فروشگاه‌های کوچک آنلاین" maxLength={140} />
                 <NeedToggleField title="نمایش عمومی نیاز" checked={needValues.allowPublic} onChange={(checked) => setNeedField("allowPublic", checked)} />
                 <div className="md:col-span-2">
@@ -6826,11 +6828,14 @@ function ConfirmDeleteModal({ message, title = "حذف از داشبورد", con
 }
 
 
-function DashboardEditInput({ label, value, onChange, placeholder, maxLength, dir = "rtl" }: { label: string; value: string; onChange: (value: string) => void; placeholder?: string; maxLength?: number; dir?: "rtl" | "ltr" }) {
+function DashboardEditInput({ label, value, onChange, placeholder, maxLength, dir = "rtl", money = false }: { label: string; value: string; onChange: (value: string) => void; placeholder?: string; maxLength?: number; dir?: "rtl" | "ltr"; money?: boolean }) {
   return (
     <label className="block min-w-0 max-w-full">
       <span className="mb-1.5 block text-xs font-black text-slate-600">{label}</span>
       <div className="relative min-w-0 max-w-full">
+        {money ? (
+          <MoneyInput value={value} onValueChange={onChange} placeholder={placeholder} onKeyDown={(event) => event.stopPropagation()} className="h-11 w-full min-w-0 max-w-full rounded-2xl border border-slate-200 bg-white px-3 text-sm font-bold text-slate-800 outline-none transition placeholder:text-slate-300 focus:border-violet-300 focus:ring-4 focus:ring-violet-100" />
+        ) : (
         <input
           value={value}
           maxLength={maxLength}
@@ -6839,7 +6844,8 @@ function DashboardEditInput({ label, value, onChange, placeholder, maxLength, di
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={(e) => e.stopPropagation()}
           className="h-11 w-full min-w-0 max-w-full rounded-2xl border border-slate-200 bg-white px-3 text-sm font-bold text-slate-800 outline-none transition placeholder:text-slate-300 focus:border-violet-300 focus:ring-4 focus:ring-violet-100"
-        />
+        /> 
+        )}
         {maxLength ? <span className="pointer-events-none absolute bottom-1.5 left-2 rounded-full bg-white/85 px-2 py-0.5 text-[10px] font-black text-slate-400">{value.length}/{maxLength}</span> : null}
       </div>
     </label>

@@ -1,5 +1,8 @@
 "use client";
 
+import MoneyInput from "@/components/forms/MoneyInput";
+import { formatMoneyInput } from "@/lib/format/money-input";
+
 
 import { RuntimeImage } from "@/components/media/RuntimeImage";
 import Link from "next/link";
@@ -1827,7 +1830,7 @@ function ContentDetailPreview({
               <div className="grid gap-3 md:grid-cols-2">
                 <InfoTile title="مخاطب / مسئله" value={item.audience || item.problem || "—"} multiline />
                 <InfoTile title="راه‌حل / وضعیت فعلی" value={item.solution || item.currentSolution || item.solutionStatus || "—"} multiline />
-                <InfoTile title="قیمت/بودجه مورد انتظار" value={String(item.expectedPrice || "—")} />
+                <InfoTile title="قیمت/بودجه مورد انتظار" value={item.expectedPrice == null || item.expectedPrice === "" ? "—" : formatMoneyInput(item.expectedPrice)} />
                 <InfoTile title="لینک مرجع/دمو" value={item.demoUrl || item.referenceUrl || "—"} />
               </div>
               <div className="grid gap-3 md:grid-cols-2">
@@ -2813,7 +2816,7 @@ function NeedIdeaEditor({
                   <div className="grid gap-3 md:grid-cols-2">
                     <Field label="وضعیت راه‌حل"><Select value={draft.solutionStatus} onChange={(v) => set("solutionStatus", v)}>{["بدون راه‌حل", "راه‌حل دستی دارد", "در حال ساخت", "محصول مرتبط دارد"].map((value) => <option key={value} value={value}>{value}</option>)}</Select></Field>
                     <Field label="امتیاز آمادگی" hint="۰ تا ۱۰۰؛ این عدد تصمیم ادمین را جایگزین نمی‌کند."><TextInput value={draft.readinessScore} onChange={(v) => set("readinessScore", v.replace(/[^0-9]/g, "").slice(0, 3))} placeholder="0 تا 100" /></Field>
-                    <Field label="قیمت مورد انتظار"><TextInput value={draft.expectedPrice} onChange={(v) => set("expectedPrice", v.replace(/[^0-9]/g, ""))} /></Field>
+                    <Field label="قیمت مورد انتظار"><MoneyInput value={draft.expectedPrice} onValueChange={(v) => set("expectedPrice", v)} className="admin-input" /></Field>
                     <Field label="فوریت"><TextInput value={draft.urgency} onChange={(v) => set("urgency", v)} placeholder="بالا، متوسط، پایین" /></Field>
                   </div>
                   <Field label="زمینه / راه‌حل فعلی"><TextArea value={draft.currentSolution} onChange={(v) => set("currentSolution", v)} rows={3} /></Field>
@@ -2821,7 +2824,7 @@ function NeedIdeaEditor({
               ) : (
                 <div className="grid gap-3 md:grid-cols-2">
                   <Field label="فوریت"><Select value={draft.urgency || "medium"} onChange={(v) => set("urgency", v)}>{NEED_URGENCY_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</Select></Field>
-                  <Field label="مبلغ مورد انتظار مالک نیاز"><TextInput value={draft.expectedPrice} onChange={(v) => set("expectedPrice", v.replace(/[^0-9]/g, ""))} /></Field>
+                  <Field label="مبلغ مورد انتظار مالک نیاز"><MoneyInput value={draft.expectedPrice} onValueChange={(v) => set("expectedPrice", v)} className="admin-input" /></Field>
                   <div className="md:col-span-2"><Field label="انتظار از یک راه‌حل خوب" hint="نتیجه یا ویژگی مورد انتظار را بنویس، نه طراحی محصول نهایی."><TextArea value={draft.solution} onChange={(v) => set("solution", v)} rows={3} /></Field></div>
                 </div>
               )}
@@ -3790,10 +3793,11 @@ function IdeaFields({
           </Select>
         </Field>
         <Field label="قیمت مورد انتظار">
-          <TextInput
+          <MoneyInput
             value={draft.expectedPrice}
-            onChange={(v) => set("expectedPrice", v)}
-            placeholder="مثلاً 150000"
+            onValueChange={(v) => set("expectedPrice", v)}
+            placeholder="مثلاً 150,000"
+            className="admin-input"
           />
         </Field>
         <Field label="فوریت">
@@ -3990,9 +3994,10 @@ function IdeaFields({
           />
         </Field>
         <Field label="مبلغ جمع‌شده">
-          <TextInput
+          <MoneyInput
             value={draft.collectedAmount}
-            onChange={(v) => set("collectedAmount", v)}
+            onValueChange={(v) => set("collectedAmount", v)}
+            className="admin-input"
           />
         </Field>
       </div>
@@ -4025,7 +4030,7 @@ function NeedFields({
     <Section title={title}>
       <div className="grid gap-3 md:grid-cols-2">
         <Field label="مخاطب هدف"><TextInput value={draft.audience} onChange={(v) => set("audience", v)} /></Field>
-        <Field label="مبلغ مورد انتظار مالک نیاز"><TextInput value={draft.expectedPrice} onChange={(v) => set("expectedPrice", v.replace(/[^0-9]/g, ""))} placeholder="مثلاً 150000" /></Field>
+        <Field label="مبلغ مورد انتظار مالک نیاز"><MoneyInput value={draft.expectedPrice} onValueChange={(v) => set("expectedPrice", v)} placeholder="مثلاً 150,000" className="admin-input" /></Field>
         <Field label="فوریت">
           <Select value={draft.urgency || "medium"} onChange={(v) => set("urgency", v)}>
             {NEED_URGENCY_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
@@ -4159,7 +4164,7 @@ function CampaignFields({
         </div>
         <div className="grid gap-3 md:grid-cols-3">
           <Field label="هدف مالی">
-            <TextInput value={draft.targetAmount} onChange={(v) => set("targetAmount", digitsOnly(v))} placeholder="مثلاً 50000000" />
+            <MoneyInput value={draft.targetAmount} onValueChange={(v) => set("targetAmount", v)} placeholder="مثلاً 50,000,000" className="admin-input" />
           </Field>
           <Field label="اجازه حمایت آزاد" hint="حامی بدون انتخاب سطح هدیه می‌تواند مبلغ دلخواه بپردازد.">
             <Select value={draft.allowOpenSupport} onChange={(v) => set("allowOpenSupport", v)}>
@@ -4168,7 +4173,7 @@ function CampaignFields({
             </Select>
           </Field>
           {draft.allowOpenSupport === "true" ? <Field label="حداقل مبلغ حمایت آزاد">
-            <TextInput value={draft.openSupportMinAmount} onChange={(v) => set("openSupportMinAmount", digitsOnly(v))} placeholder="مثلاً 100000" />
+            <MoneyInput value={draft.openSupportMinAmount} onValueChange={(v) => set("openSupportMinAmount", v)} placeholder="مثلاً 100,000" className="admin-input" />
           </Field> : null}
           <Field label="مدت کمپین (روز)">
             <TextInput value={draft.durationDays} onChange={(v) => set("durationDays", digitsOnly(v))} placeholder="30" />
@@ -4214,7 +4219,7 @@ function CampaignFields({
             renderRow={({ row, update }) => (
               <div className="grid gap-3 md:grid-cols-2">
                 <Field label="عنوان"><TextInput value={String(row.title ?? "")} onChange={(v) => update({ title: v })} placeholder="مثلاً همراه آغازین" /></Field>
-                <Field label="حداقل مبلغ"><TextInput value={String(row.minAmount ?? row.amount ?? "")} onChange={(v) => update({ minAmount: digitsOnly(v), amount: undefined })} placeholder="100000" /></Field>
+                <Field label="حداقل مبلغ"><MoneyInput value={String(row.minAmount ?? row.amount ?? "")} onValueChange={(v) => update({ minAmount: v, amount: undefined })} placeholder="100,000" className="admin-input" /></Field>
                 <Field label="شرح"><TextArea value={String(row.description ?? "")} onChange={(v) => update({ description: v })} rows={2} /></Field>
                 <Field label="زمان یا شیوه تحویل"><TextArea value={String(row.delivery ?? "")} onChange={(v) => update({ delivery: v })} rows={2} /></Field>
                 <Field label="نوع هدیه">
@@ -4241,7 +4246,7 @@ function CampaignFields({
             renderRow={({ row, update }) => (
               <div className="grid gap-3 md:grid-cols-[1fr_180px]">
                 <Field label="عنوان"><TextInput value={String(row.title ?? "")} onChange={(v) => update({ title: v })} /></Field>
-                <Field label="مبلغ هدف"><TextInput value={String(row.targetAmount ?? "")} onChange={(v) => update({ targetAmount: digitsOnly(v) })} /></Field>
+                <Field label="مبلغ هدف"><MoneyInput value={String(row.targetAmount ?? "")} onValueChange={(v) => update({ targetAmount: v })} className="admin-input" /></Field>
                 <div className="md:col-span-2"><Field label="خروجی"><TextArea value={String(row.description ?? "")} onChange={(v) => update({ description: v })} rows={2} /></Field></div>
               </div>
             )}

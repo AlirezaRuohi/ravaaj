@@ -1,5 +1,7 @@
 "use client";
 
+import MoneyInput from "@/components/forms/MoneyInput";
+
 
 import { RuntimeImage } from "@/components/media/RuntimeImage";
 import { uploadManagedMedia } from "@/lib/media/client-upload";
@@ -371,11 +373,9 @@ function SelectInput({
 function AmountInput({ value, onChange, placeholder, disabled = false }: { value: string; onChange: (value: string) => void; placeholder?: string; disabled?: boolean }) {
   return (
     <div className="relative">
-      <input
-        type="text"
-        inputMode="numeric"
+      <MoneyInput
         value={value}
-        onChange={(event) => onChange(normalizeDigits(event.target.value).replace(/[^0-9]/g, ""))}
+        onValueChange={onChange}
         placeholder={placeholder}
         disabled={disabled}
         className="h-12 w-full rounded-2xl border border-slate-200 bg-white py-3 pl-20 pr-4 text-right text-base font-bold sm:text-sm text-slate-800 outline-none transition placeholder:text-slate-400 hover:border-violet-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-100 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500 disabled:hover:border-slate-200"

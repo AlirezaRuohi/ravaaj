@@ -1,5 +1,7 @@
 "use client";
 
+import MoneyInput from "@/components/forms/MoneyInput";
+
 
 import { RuntimeImage } from "@/components/media/RuntimeImage";
 import Link from "next/link";
@@ -600,7 +602,7 @@ export function AdminNeedSubmitForm() {
               </div>
               <div>
                 <FieldLabel>قیمت موردانتظار</FieldLabel>
-                <TextInput value={form.expectedPrice} onChange={(expectedPrice) => patch({ expectedPrice: onlyDigits(expectedPrice) })} placeholder="مثلاً ۲۰۰۰۰۰" dir="ltr" />
+                <MoneyInput value={form.expectedPrice} onValueChange={(expectedPrice) => patch({ expectedPrice })} placeholder="مثلاً 200,000" className="h-12 w-full rounded-2xl border border-slate-200 bg-white px-4 text-sm font-bold text-slate-800 outline-none transition placeholder:text-slate-400 hover:border-violet-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-100" />
               </div>
             </div>
             <div>

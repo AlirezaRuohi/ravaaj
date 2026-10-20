@@ -1,4 +1,6 @@
 "use client";
+
+import MoneyInput from "@/components/forms/MoneyInput";
 // صفحه جزئیات نیاز
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -3089,12 +3091,10 @@ export default function NeedDetailsPage() {
 
             <label className="block text-right">
               <span className="mb-2 block text-xs font-black text-slate-600">مبلغ (تومان)</span>
-              <input
-                dir="ltr"
-                inputMode="numeric"
+              <MoneyInput
                 value={payAmount}
-                onChange={(e) => setPayAmount(numericInput(e.target.value))}
-                placeholder={String(need.expectedPrice || 50000)}
+                onValueChange={setPayAmount}
+                placeholder={(need.expectedPrice || 50000).toLocaleString("en-US")}
                 className="h-12 w-full rounded-2xl border border-slate-200 bg-slate-50/70 px-4 text-left text-base font-black text-slate-800 outline-none transition focus:border-violet-300 focus:bg-white focus:ring-4 focus:ring-violet-100"
               />
             </label>

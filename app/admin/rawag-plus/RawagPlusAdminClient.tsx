@@ -1,5 +1,7 @@
 "use client";
 
+import MoneyInput from "@/components/forms/MoneyInput";
+
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, CheckCircle2, Loader2, RefreshCcw, Save, Sparkles } from "lucide-react";
@@ -174,7 +176,7 @@ export default function RawagPlusAdminClient() {
           <h2 className="font-black text-slate-950">پلن رواج پلاس</h2>
           <p className="mt-1 text-xs font-bold leading-6 text-slate-500">این بخش فقط Plan DB را مدیریت می‌کند؛ فروش بدون فعال بودن Environment باز نمی‌شود.</p>
           <label className="mt-4 block text-xs font-black text-slate-600">قیمت ماهانه (تومان)
-            <input value={price} onChange={(event) => setPrice(event.target.value)} inputMode="numeric" className="mt-2 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm font-bold outline-none focus:border-violet-400" />
+            <MoneyInput value={price} onValueChange={setPrice} className="mt-2 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm font-bold outline-none focus:border-violet-400" />
           </label>
           <label className="mt-3 flex items-center gap-3 rounded-xl bg-slate-50 p-3 text-xs font-black text-slate-700">
             <input type="checkbox" checked={active} onChange={(event) => setActive(event.target.checked)} className="accent-violet-700" />

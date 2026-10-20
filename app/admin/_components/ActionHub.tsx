@@ -1,5 +1,7 @@
 "use client";
 
+import MoneyInput from "@/components/forms/MoneyInput";
+
 import { useMemo, useState } from "react";
 import {
   AlertTriangle,
@@ -239,6 +241,13 @@ function OperationFormModal({
                     <select value={values[f.name] ?? ""} onChange={(e) => set(f.name, e.target.value)} className="admin-select">
                       {(f.options ?? []).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                     </select>
+                  ) : f.type === "amount" ? (
+                    <MoneyInput
+                      value={values[f.name] ?? ""}
+                      onValueChange={(value) => set(f.name, value)}
+                      className="admin-input"
+                      placeholder={f.placeholder}
+                    />
                   ) : (
                     <input
                       value={values[f.name] ?? ""}
