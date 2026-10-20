@@ -572,7 +572,7 @@ function Hero({ stats }: { stats: Stat[] }) {
               <Users className={cn("h-5 w-5", iconMotion)} />
             </Link>
             <Link
-              href="/me?view=product-submit"
+              href="/me?view=hamrahi-submit"
               className={cn(
                 orangeButtonMotion,
                 "inline-flex h-14 items-center justify-center gap-2 rounded-2xl border border-orange-300 bg-white px-7 text-base font-black text-orange-500 shadow-[0_14px_30px_rgba(245,158,11,.1)]",
