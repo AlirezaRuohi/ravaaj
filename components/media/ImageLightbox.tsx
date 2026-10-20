@@ -54,7 +54,7 @@ export function ImageLightbox({
         <button
           type="button"
           onClick={onClose}
-          className="absolute left-0 top-[-38px] z-20 grid h-10 w-10 place-items-center rounded-xl border border-white/20 bg-white/15 text-white transition hover:bg-violet-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300 sm:top-[-31px]"
+          className="absolute left-0 top-[-38px] z-20 grid h-10 w-10 cursor-pointer place-items-center rounded-xl border border-white/20 bg-white/15 text-white transition hover:bg-violet-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300 sm:top-[-31px]"
           aria-label="بستن تصویر"
         >
           <X className="h-5 w-5" />
@@ -69,8 +69,8 @@ export function ImageLightbox({
           />
           {count > 1 ? (
             <>
-              <button type="button" onClick={() => onSelect((activeIndex - 1 + count) % count)} aria-label="تصویر قبلی" className="absolute right-2 top-1/2 z-10 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-xl bg-white/90 text-violet-700 shadow-lg transition hover:bg-white sm:right-4"><ChevronRight className="h-5 w-5" /></button>
-              <button type="button" onClick={() => onSelect((activeIndex + 1) % count)} aria-label="تصویر بعدی" className="absolute left-2 top-1/2 z-10 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-xl bg-white/90 text-violet-700 shadow-lg transition hover:bg-white sm:left-4"><ChevronLeft className="h-5 w-5" /></button>
+              <button type="button" onClick={() => onSelect((activeIndex - 1 + count) % count)} aria-label="تصویر قبلی" className="absolute right-2 top-1/2 z-10 grid h-11 w-11 -translate-y-1/2 cursor-pointer place-items-center rounded-xl bg-white/90 text-violet-700 shadow-lg transition hover:bg-white sm:right-4"><ChevronRight className="h-5 w-5" /></button>
+              <button type="button" onClick={() => onSelect((activeIndex + 1) % count)} aria-label="تصویر بعدی" className="absolute left-2 top-1/2 z-10 grid h-11 w-11 -translate-y-1/2 cursor-pointer place-items-center rounded-xl bg-white/90 text-violet-700 shadow-lg transition hover:bg-white sm:left-4"><ChevronLeft className="h-5 w-5" /></button>
             </>
           ) : null}
         </div>
