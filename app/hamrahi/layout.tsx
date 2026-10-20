@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").replace(/\/$/, "");
 const PAGE_PATH = "/hamrahi";
 const PAGE_URL = `${SITE_URL}${PAGE_PATH}`;
-const pageTitle = "همراهی و کرادفاندینگ محصول | پیش‌خرید، حمایت جمعی و کاربران اولیه — رواج";
+const pageTitle = "کرادفاندینگ و همراهی با محصولات دیجیتال | رواج";
 const pageDescription =
   "همراهی‌های رواج برای کرادفاندینگ محصول، پیش‌خرید، پیش‌دسترسی و حمایت جمعی از ساخت و عرضه محصول؛ همراه با کاربران اولیه و بازخورد واقعی.";
 
