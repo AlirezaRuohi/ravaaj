@@ -19,12 +19,12 @@ export const metadata: Metadata = {
   verification: { google: "o0xhVmx5hQ0-SZGG_XdhAChRz880rMSRsCOYdFGZNCI" },
   applicationName: "رواج",
   title: "رواج | کشف محصول، ثبت نیاز و همراهی با سازنده‌ها",
-  description: "رواج پلتفرمی برای کشف و معرفی محصولات، ثبت نیازهای واقعی و همراهی با سازنده‌هاست؛ جایی که نیاز، سازنده و محصول به هم نزدیک می‌شوند.",
+  description: "رواج پلتفرمی برای کشف و معرفی محصولات دیجیتال ایرانی، ثبت نیازهای واقعی و همراهی با سازندگان اپلیکیشن‌ها، وب‌سایت‌ها و سرویس‌های آنلاین است.",
   keywords: ["رواج", "rawag", "محصول", "معرفی محصول", "ثبت نیاز"],
   manifest: "/manifest.webmanifest",
   openGraph: {
     title: "رواج | کشف محصول، ثبت نیاز و همراهی با سازنده‌ها",
-    description: "محصولات تازه را کشف کنید، نیازهای واقعی را ببینید و با سازنده‌ها همراه شوید.",
+    description: "محصولات دیجیتال ایرانی را کشف کنید، نیازهای واقعی را ببینید و با سازندگان اپلیکیشن‌ها و سرویس‌های آنلاین همراه شوید.",
     siteName: "رواج",
     locale: "fa_IR",
     type: "website",
@@ -34,7 +34,7 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     title: "رواج | کشف محصول، ثبت نیاز و همراهی با سازنده‌ها",
-    description: "محصولات تازه را کشف کنید، نیازهای واقعی را ببینید و با سازنده‌ها همراه شوید.",
+    description: "محصولات دیجیتال ایرانی را کشف کنید، نیازهای واقعی را ببینید و با سازندگان اپلیکیشن‌ها و سرویس‌های آنلاین همراه شوید.",
     images: ["/images/rawag-og.webp"],
   },
   robots: { index: true, follow: true },
@@ -53,7 +53,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     name: "رواج",
     alternateName: "Rawag",
     url: SITE_URL,
-    description: "پلتفرمی برای کشف و معرفی محصولات، ثبت نیازهای واقعی و همراهی با سازنده‌ها.",
+    description: "پلتفرمی برای کشف و معرفی محصولات دیجیتال ایرانی، ثبت نیازهای واقعی و همراهی با سازندگان نرم‌افزارها و سرویس‌های آنلاین.",
     logo: {
       "@type": "ImageObject",
       "@id": `${SITE_URL}#logo`,
