@@ -50,6 +50,8 @@ export async function GET(request: Request) {
             audience: contract.audience,
             memberLimit: contract.memberLimit, mediaMiB: contract.mediaMiBPerContent,
             storageMiB: contract.workspaceStorageMiB,
+            account: contract.account,
+            workspaceBenefits: contract.workspace,
             price: configured?.active && configured.monthlyPrice > 0 ? configured.monthlyPrice : null,
             currency: configured?.currency ?? "IRT", configured: configured?.active === true,
             // No V2 checkout flow exists yet. Never manufacture a purchase action.
