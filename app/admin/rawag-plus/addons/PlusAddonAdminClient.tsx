@@ -4,8 +4,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { CheckCircle2, Eye, EyeOff, Loader2, RefreshCw, Save, SlidersHorizontal } from "lucide-react";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
+import PlusOrdersAdminClient from "./PlusOrdersAdminClient";
 
-type Service = { id: string; title: string; category: string; visible: boolean; enabled: boolean; deliveryReady: boolean; orderable: boolean; updatedAt: string | null };
+type Service = { id: string; title: string; category: string; visible: boolean; enabled: boolean; deliveryReady: boolean; orderable: boolean; saleConfigReady: boolean; updatedAt: string | null };
 type ResponseData = { ok: boolean; services?: Service[]; message?: string; service?: Service };
 const primary = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-violet-700 px-4 py-2 text-xs font-black text-white transition hover:bg-violet-800 active:scale-[.98] disabled:opacity-50";
 const secondary = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-50";
@@ -35,6 +36,7 @@ export default function PlusAddonAdminClient() {
           visible: draft.visible !== base.visible ? draft.visible : remote.visible,
           enabled: draft.enabled !== base.enabled ? draft.enabled : remote.enabled,
           deliveryReady: draft.deliveryReady !== base.deliveryReady ? draft.deliveryReady : remote.deliveryReady,
+          orderable: draft.orderable !== base.orderable ? draft.orderable : remote.orderable,
         };
       }));
       const versions = Object.fromEntries(result.services.map((item) => [item.id, item]));
@@ -47,7 +49,7 @@ export default function PlusAddonAdminClient() {
   useEffect(() => { draftsRef.current = services; }, [services]);
   useEffect(() => scheduleEffectTask(() => refresh()), [refresh]);
 
-  function edit(id: string, property: "visible" | "enabled" | "deliveryReady", value: boolean) {
+  function edit(id: string, property: "visible" | "enabled" | "deliveryReady" | "orderable", value: boolean) {
     setServices((items) => items.map((item) => item.id === id ? { ...item, [property]: value } : item));
     setFeedback((old) => { const next = { ...old }; delete next[id]; return next; });
   }
@@ -76,6 +78,7 @@ export default function PlusAddonAdminClient() {
         visible: row.visible !== item.visible ? row.visible : updated.visible,
         enabled: row.enabled !== item.enabled ? row.enabled : updated.enabled,
         deliveryReady: row.deliveryReady !== item.deliveryReady ? row.deliveryReady : updated.deliveryReady,
+        orderable: row.orderable !== item.orderable ? row.orderable : updated.orderable,
       } : row));
       savedRef.current = { ...savedRef.current, [item.id]: updated };
       setSaved((old) => ({ ...old, [item.id]: updated }));
@@ -101,7 +104,7 @@ export default function PlusAddonAdminClient() {
     {loading ? <div className="flex min-h-48 items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-violet-700"/><span className="mr-2 text-sm text-slate-600">در حال بارگذاری…</span></div> :
     <div className="grid gap-3">
       {services.map((item) => {
-        const changed = item.enabled !== saved[item.id]?.enabled || item.visible !== saved[item.id]?.visible || item.deliveryReady !== saved[item.id]?.deliveryReady;
+        const changed = item.enabled !== saved[item.id]?.enabled || item.visible !== saved[item.id]?.visible || item.deliveryReady !== saved[item.id]?.deliveryReady || item.orderable !== saved[item.id]?.orderable;
         return <section key={item.id} className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
           <div className="min-w-0">
             <h2 className="text-base font-black text-slate-900">{item.title}</h2>
@@ -132,9 +135,9 @@ export default function PlusAddonAdminClient() {
                 onChange={(event) => edit(item.id, "deliveryReady", event.target.checked)}/>
               آماده ارائه
             </label>
-            <label className="flex cursor-not-allowed items-center gap-2 text-xs font-bold text-slate-500" title="مسیر سفارش هنوز پیاده‌سازی نشده است">
-              <input type="checkbox" checked={item.orderable} disabled className="h-4 w-4 accent-violet-700" />
-              قابل سفارش (قفل)
+            <label className={"flex items-center gap-2 text-xs font-bold " + (item.saleConfigReady && item.enabled && item.deliveryReady ? "cursor-pointer text-slate-700" : "cursor-not-allowed text-slate-500")} title={!item.saleConfigReady ? "شماره کارت و مبلغ این خدمت هنوز تنظیم نشده‌اند." : !item.deliveryReady || !item.enabled ? "ابتدا خدمت را فعال و آماده ارائه کن." : "فعال‌کردن ثبت سفارش"}>
+              <input type="checkbox" checked={item.orderable} disabled={!item.saleConfigReady || !item.enabled || !item.deliveryReady} onChange={(event) => edit(item.id, "orderable", event.target.checked)} className="h-4 w-4 accent-violet-700" />
+              قابل سفارش
             </label>
             <label className="min-w-[190px] flex-1 text-xs font-bold text-slate-600">
               دلیل تغییر
@@ -152,5 +155,6 @@ export default function PlusAddonAdminClient() {
         </section>;
       })}
     </div>}
+    <PlusOrdersAdminClient />
   </main>;
 }
