@@ -159,6 +159,7 @@ export type ProductDetail = {
     responseRate: string;
     responseTime: string;
     profileSlug?: string;
+    profileHref?: string;
     organizationType?: string;
     plusBadge?: boolean;
   };
@@ -1342,25 +1343,37 @@ function Sidebar({ product, onCreatorChat }: { product: ProductDetail; onCreator
   const creatorName = product.creator.name.trim() === "سازنده رواج" ? "سازنده محصول" : product.creator.name;
   const creatorBio = product.creator.bio?.trim()
     || "اطلاعات عمومی بیشتری از سازنده این محصول فعلاً در دسترس نیست.";
+  const creatorHref = product.creator.profileHref;
+  const avatar = (
+    <div className="relative shrink-0">
+      <span className="absolute -inset-1.5 rounded-[1.45rem] bg-violet-500/10 opacity-75 blur-lg" />
+      <IdentityAvatar
+        avatar={product.creator.avatarUrl || "ravag"}
+        name={creatorName}
+        plusBadge={product.creator.plusBadge}
+        className="relative h-16 w-16"
+        avatarClassName="rounded-[1.2rem] text-xl shadow-[0_12px_28px_rgba(109,40,217,0.16)] ring-[3px] ring-violet-50 transition-shadow duration-300 hover:shadow-[0_16px_34px_rgba(109,40,217,0.22)]"
+        imgClassName={product.creator.avatarUrl?.startsWith("http") || product.creator.avatarUrl?.startsWith("/") || product.creator.avatarUrl?.startsWith("data:") ? "h-full w-full object-cover" : "h-full w-full object-contain p-1"}
+      />
+    </div>
+  );
 
   return (
     <aside className="space-y-4 xl:space-y-5" dir="rtl">
       <Card title="سازنده محصول">
         <div className="flex items-start gap-3 px-0.5 py-1.5 sm:gap-4 sm:px-1 sm:py-2">
-          <div className="relative shrink-0">
-            <span className="absolute -inset-1.5 rounded-[1.45rem] bg-violet-500/10 opacity-75 blur-lg" />
-            <IdentityAvatar
-              avatar={product.creator.avatarUrl || "ravag"}
-              name={creatorName}
-              plusBadge={product.creator.plusBadge}
-              className="relative h-16 w-16"
-              avatarClassName="rounded-[1.2rem] text-xl shadow-[0_12px_28px_rgba(109,40,217,0.16)] ring-[3px] ring-violet-50 transition-shadow duration-300 hover:shadow-[0_16px_34px_rgba(109,40,217,0.22)]"
-              imgClassName={product.creator.avatarUrl?.startsWith("http") || product.creator.avatarUrl?.startsWith("/") || product.creator.avatarUrl?.startsWith("data:") ? "h-full w-full object-cover" : "h-full w-full object-contain p-1"}
-            />
-          </div>
+          {creatorHref ? (
+            <Link
+              href={creatorHref}
+              aria-label={`مشاهده پروفایل ${creatorName}`}
+              className="block shrink-0 cursor-pointer rounded-[1.2rem] outline-none transition-transform duration-200 hover:-translate-y-0.5 focus-visible:ring-4 focus-visible:ring-violet-200"
+            >
+              {avatar}
+            </Link>
+          ) : avatar}
           <div className="min-w-0 flex-1 pt-0.5 text-right">
-            {product.creator.profileSlug ? (
-              <Link href={`/creators/${encodeURIComponent(product.creator.profileSlug)}`} className="break-words text-lg font-black leading-7 text-slate-950 transition-colors hover:text-violet-700 [overflow-wrap:anywhere] sm:text-xl">
+            {creatorHref ? (
+              <Link href={creatorHref} className="cursor-pointer break-words text-lg font-black leading-7 text-slate-950 transition-colors hover:text-violet-700 hover:underline hover:underline-offset-4 focus-visible:rounded-lg focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200 [overflow-wrap:anywhere] sm:text-xl">
                 {creatorName}
               </Link>
             ) : (

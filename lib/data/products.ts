@@ -808,6 +808,12 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
       }
     : null;
   const isPrivateLegacyOwner = Boolean(p.creatorId) && !p.ownerWorkspaceId && !legacyPersonIdentity;
+  const creatorProfileHref =
+    workspaceCreator?.status === "active"
+    && PUBLIC_REVIEW_STATUSES.includes(p.status)
+    && workspaceCreator.slug
+      ? `/creators/${encodeURIComponent(workspaceCreator.slug)}`
+      : publisherIdentity?.profileHref ?? null;
 
   const creator = baseCreator
     ? publisherIdentity
@@ -817,7 +823,8 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
           bio: publisherIdentity.bio || "",
           avatarUrl: publisherIdentity.image || "ravag",
           products: typeof creatorProductCount === "number" ? new Intl.NumberFormat("fa-IR").format(creatorProductCount) : baseCreator.products,
-          profileSlug: publisherIdentity.profileHref?.split("/").filter(Boolean).at(-1) || undefined,
+          profileSlug: creatorProfileHref?.split("/").filter(Boolean).at(-1) || undefined,
+          profileHref: creatorProfileHref ?? undefined,
           organizationType: publisherIdentity.organizationType || undefined,
           plusBadge: publisherIdentity.plusBadge === true,
         }
@@ -829,6 +836,7 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
             avatarUrl: legacyPersonIdentity.avatarUrl,
             products: typeof creatorProductCount === "number" ? new Intl.NumberFormat("fa-IR").format(creatorProductCount) : baseCreator.products,
             profileSlug: legacyPersonIdentity.profileSlug,
+            profileHref: `/people/${encodeURIComponent(legacyPersonIdentity.profileSlug)}`,
             organizationType: undefined,
             plusBadge: legacyPersonIdentity.plusBadge,
           }
