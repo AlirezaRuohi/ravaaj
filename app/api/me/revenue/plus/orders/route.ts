@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
-import { PaymentMethod, PaymentPurpose, PaymentStatus, Prisma, WorkspaceType } from "@prisma/client";
+import { PaymentMethod, PaymentPurpose, PaymentStatus, Prisma, ReviewStatus, WorkspaceType } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { getSessionUserId } from "@/lib/auth/session";
 import { requestedRevenueWorkspaceId, resolveRevenueWorkspaceMembership, assertRevenueFinanceRole } from "@/lib/revenue/revenue-center";
@@ -70,7 +70,7 @@ export async function POST(request: Request) {
     let product: { id: string; title: string; slug: string } | null = null;
     if (requiresProduct) {
       product = await prisma.product.findFirst({
-        where: { id: requestedProduct, OR: [
+        where: { id: requestedProduct, status: { in: [ReviewStatus.approved, ReviewStatus.published] }, OR: [
           { ownerWorkspaceId: membership.workspace.id },
           ...(membership.workspace.type === WorkspaceType.personal ? [{ ownerWorkspaceId: null, creatorId: userId }] : []),
         ] }, select: { id: true, title: true, slug: true },
