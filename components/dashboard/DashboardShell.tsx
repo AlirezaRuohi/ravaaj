@@ -261,8 +261,8 @@ function ClassicSidebarGroup({
 }) {
   const GroupIcon = group.icon;
   const active = group.items.some((item) => isActive(pathname, view, item));
-  const [open, setOpen] = useState(false);
-  const expanded = active || open;
+  const [open, setOpen] = useState(active);
+  const expanded = open;
 
   const count = group.items.reduce((sum, item) => (
     sum + (item.badgeKey ? badges[item.badgeKey] ?? 0 : 0)
@@ -311,9 +311,9 @@ function ClassicSidebarGroup({
         </span>
       </button>
 
-      <div className={cn(
-        "grid transition-all duration-300",
-        expanded ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
+      <div inert={!expanded} aria-hidden={!expanded} className={cn(
+        "grid transition-all duration-300 motion-reduce:transition-none",
+        expanded ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0 pointer-events-none",
       )}>
         <div className="overflow-hidden">
           <div className="mr-5 mt-2 space-y-1.5 border-r border-violet-100 pr-2.5 pl-1">
@@ -734,7 +734,7 @@ function DashboardTopbar({
   };
 
   return (
-    <header ref={rootRef} className="sticky top-2 z-40 mx-auto w-full max-w-[1560px] px-2 sm:top-4 sm:px-5 md:px-6 xl:px-8">
+    <header ref={rootRef} className="sticky top-2 z-40 mx-auto w-full max-w-[1560px] px-3 sm:top-4 sm:px-5 md:px-6 xl:px-8">
       <div className="relative rounded-[24px] border border-violet-100/80 bg-white p-2 shadow-[0_14px_46px_rgba(76,29,149,0.07)] sm:rounded-[30px] sm:p-3 sm:shadow-[0_18px_70px_rgba(76,29,149,0.08)]">
         <div className="flex items-center justify-between gap-2 sm:gap-3" dir="rtl">
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
