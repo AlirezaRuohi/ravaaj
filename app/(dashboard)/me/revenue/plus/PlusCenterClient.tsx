@@ -294,7 +294,7 @@ export default function PlusCenterClient({ section }: { section: PlusSection }) 
             </div>
             <p className="mt-3 line-clamp-2 min-h-10 flex-1 text-xs font-bold leading-6 text-slate-600">{item.description}</p>
             <p className="mt-3 text-[11px] font-black text-slate-500">{!item.enabled ? "موقتاً غیرفعال" : !item.deliveryReady ? "در حال آماده‌سازی" : !item.orderable ? "قابل مشاهده؛ فروش هنوز فعال نیست" : "قابل سفارش"}</p>
-            <button type="button" onClick={e => openDetail(item,e)} className={action + " mt-3 w-full"}>جزئیات خدمت <ArrowLeft className="h-4 w-4"/></button>
+            <button type="button" onClick={e => openDetail(item,e)} disabled={!item.enabled} className={action + " mt-3 w-full"}>{item.enabled ? "جزئیات خدمت" : "جزئیات غیرفعال"} <ArrowLeft className="h-4 w-4"/></button>
           </article>)}
         </div> : <section className={tile + " space-y-3 text-xs font-bold text-slate-500"}><p>خدمتی با این عبارت و دسته‌بندی پیدا نشد.</p><button type="button" className={action} onClick={resetSearch}>پاک‌کردن فیلترها و نمایش همه خدمات</button></section>}
       </> : null}
@@ -343,7 +343,7 @@ export default function PlusCenterClient({ section }: { section: PlusSection }) 
               <p className="mt-2 break-all font-mono text-[11px] text-slate-500" dir="ltr">{item.payment.orderCode}</p>
             </article>)}</div> : <p className="mt-3 text-xs font-bold text-slate-500">رسید اشتراکی ثبت نشده است.</p>}
           </section>
-        </> : null}
+        </> : <section className={tile + " text-xs font-bold text-slate-500"}>داده‌ای دریافت نشد. دوباره تلاش کن.</section>}
         <section className={tile + " border-amber-100"}>
           <h2 className="text-sm font-black text-slate-900">درخواست‌های اجرایی رواج پلاس</h2>
           <p className="mt-2 text-xs font-bold leading-6 text-slate-600">درخواست جدیدی برای خدمات اجرایی این فضای کاری نمایش داده نشده است. سفارش‌های قدیمی ابزارهای رشد را از بخش رشد و درآمد پیگیری کن.</p>
