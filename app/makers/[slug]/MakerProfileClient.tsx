@@ -403,7 +403,7 @@ function ProductsGrid({ items, compact = false }: { items: PublicMakerProfileDat
   );
 }
 
-function CampaignsGrid({ items, compact = false }: { items: PublicMakerProfileData["campaigns"]; compact?: boolean }) {
+export function CampaignsGrid({ items, compact = false }: { items: PublicMakerProfileData["campaigns"]; compact?: boolean }) {
   if (!items.length) return <EmptyState icon={Rocket} title="هنوز همراهی عمومی ندارد" description="همراهی‌های فعال و منتشرشده اینجا نمایش داده می‌شوند." />;
   return (
     <div className={compact ? "grid gap-3 md:grid-cols-3" : "grid gap-4 sm:grid-cols-2 xl:grid-cols-3"}>
@@ -422,7 +422,7 @@ function CampaignsGrid({ items, compact = false }: { items: PublicMakerProfileDa
   );
 }
 
-function NeedsGrid({ items, compact = false }: { items: PublicMakerProfileData["needs"]; compact?: boolean }) {
+export function NeedsGrid({ items, compact = false }: { items: PublicMakerProfileData["needs"]; compact?: boolean }) {
   if (!items.length) return <EmptyState icon={Lightbulb} title="هنوز نیاز عمومی ندارد" description="نیازهای تأییدشده و منتشرشده اینجا نمایش داده می‌شوند." />;
   return (
     <div className={compact ? "grid gap-3 md:grid-cols-3" : "grid gap-4 sm:grid-cols-2 xl:grid-cols-3"}>
