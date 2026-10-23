@@ -309,21 +309,20 @@ export default function PlusCenterClient({ section }: { section: PlusSection }) 
             </article>)}
         </section>
         <section className={tile}>
-          <h2 className="text-base font-black text-slate-950">مسیرهای قابل استفاده</h2>
-          <p className="mt-2 text-xs font-bold leading-6 text-slate-500">فقط امکانات متصل به عملکرد واقعی نمایش داده می‌شوند. خدمات اجرایی آماده‌نشده به‌عنوان سهمیه قابل‌مصرف نشان داده نمی‌شوند.</p>
-          <div className="mt-4 grid min-w-0 gap-3 sm:grid-cols-2">
-            {[
-              {title:"مدیریت محتوا",description:"محصولات، نیازها و همراهی‌های فضای کاری",href:"/me?view=products",icon:Package},
-              {title:"هویت و اعضا",description:"تنظیمات فضای کاری و دسترسی‌ها",href:"/me/workspaces?view=identity",icon:ShieldCheck},
-              {title:"گفت‌وگوها",description:"مشاهده پیام‌های موجود",href:"/me?view=messages",icon:FileText},
-              {title:"خدمات تکی",description:"وضعیت واقعی خدمات و جزئیات هر مورد",href:"/me/revenue/plus/services",icon:LayoutGrid},
-            ].map(({title,description,href,icon:Icon}) => <Link key={title} href={href + (workspaceId ? (href.includes("?")?"&":"?")+"workspace="+encodeURIComponent(workspaceId) : "")}
-              className={"flex min-w-0 cursor-pointer items-center gap-3 rounded-2xl border border-slate-100 p-3 no-underline " + soft}>
-              <Icon className="h-5 w-5 shrink-0 text-violet-700"/><span className="min-w-0"><strong className="block text-sm text-slate-900">{title}</strong><span className="mt-1 block text-xs font-bold leading-5 text-slate-500">{description}</span></span>
-              <ArrowLeft className="mr-auto h-4 w-4 shrink-0 text-slate-400"/>
-            </Link>)}
-          </div>
-          {currentKey !== "free" && currentPlan ? <p className="mt-4 rounded-xl bg-violet-50 p-3 text-xs font-bold text-violet-800">سقف‌های این فضا براساس پلن {currentPlan.name} محاسبه شده‌اند. این صفحه تأیید انجام خدمت یا تحویل آن نیست.</p> : null}
+          <h2 className="text-base font-black text-slate-950">امکانات پلن فعلی</h2>
+          <p className="mt-2 text-xs font-bold leading-6 text-slate-500">سقف‌ها و امکانات مطابق قرارداد پلن فضای کاری نمایش داده می‌شوند.</p>
+          {currentPlan ? <div className="mt-4 grid min-w-0 gap-3 sm:grid-cols-2">
+            <div className="rounded-2xl border border-violet-100 bg-violet-50/40 p-4">
+              <h3 className="font-black text-violet-900">ظرفیت پلن</h3>
+              <p className="mt-2 text-xs font-bold leading-7 text-slate-700">عضو: {formatNumber(currentPlan.memberLimit)} · رسانه در هر محتوا: {formatNumber(currentPlan.mediaMiB)} مگابایت · فضای کاری: {formatNumber(currentPlan.storageMiB)} مگابایت</p>
+            </div>
+            <div className="rounded-2xl border border-violet-100 bg-violet-50/40 p-4">
+              <h3 className="font-black text-violet-900">امکانات تعریف‌شده در قرارداد</h3>
+              <p className="mt-2 text-xs font-bold leading-7 text-slate-700">{[...accountFields.map(([key, label]) => currentPlan.account[key] ? label : null), ...workspaceFields.map(([key, label]) => currentPlan.workspaceBenefits[key] ? label : null)].filter(Boolean).slice(0, 7).join(" · ") || "امکانات پایه رواج"}</p>
+              <p className="mt-2 text-[11px] text-slate-500">مشمول‌بودن در پلن به معنی انجام خودکار خدمات اجرایی نیست.</p>
+            </div>
+          </div> : null}
+          {currentKey !== "free" && currentPlan ? <p className="mt-4 rounded-xl bg-violet-50 p-3 text-xs font-bold text-violet-800">سقف‌های فعلی مطابق پلن {currentPlan.name} نمایش داده می‌شوند.</p> : null}
         </section>
       </> : null}
 
