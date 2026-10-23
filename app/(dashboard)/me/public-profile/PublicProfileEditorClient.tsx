@@ -120,7 +120,6 @@ export default function PublicProfileEditorClient({ embedded = false }: { embedd
   const [avatarUploadError, setAvatarUploadError] = useState("");
   const avatarUploadInputRef = useRef<HTMLInputElement>(null);
   const [addingLink, setAddingLink] = useState(false);
-  const [websiteVisible, setWebsiteVisible] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState("");
@@ -157,7 +156,6 @@ export default function PublicProfileEditorClient({ embedded = false }: { embedd
     setSavedProfile(incoming);
     setProfile((current) => preserveCurrent && sameOwner ? current : (readDraft(scopedKey) ?? incoming));
     setSuggestions(data.accountSuggestions ?? EMPTY_SUGGESTIONS);
-    setWebsiteVisible(Boolean(incoming.websiteUrl));
     setLoadError("");
   }, []);
 
@@ -230,11 +228,21 @@ export default function PublicProfileEditorClient({ embedded = false }: { embedd
     }));
     setFieldErrors((errors) => ({ ...errors, ["socialLinks." + kind]: "" }));
   }
-  function addSocial(kind: PublicSocialLinkKind | "website") {
-    if (kind === "website") setWebsiteVisible(true);
-    else setProfile((p) => p.socialLinks.some((item) => item.kind === kind) ? p
+  function addSocial(kind: PublicSocialLinkKind) {
+    setProfile((p) => p.socialLinks.some((item) => item.kind === kind) ? p
       : { ...p, socialLinks: [...p.socialLinks, { kind, url: "" }] });
     setAddingLink(false);
+  }
+  function updateLinkedin(url: string) {
+    setProfile((current) => ({
+      ...current,
+      socialLinks: url.trim()
+        ? current.socialLinks.some((item) => item.kind === "linkedin")
+          ? current.socialLinks.map((item) => item.kind === "linkedin" ? { ...item, url } : item)
+          : [...current.socialLinks, { kind: "linkedin", url }]
+        : current.socialLinks.filter((item) => item.kind !== "linkedin"),
+    }));
+    setFieldErrors((errors) => ({ ...errors, "socialLinks.linkedin": "" }));
   }
   function addPortfolio() {
     if (profile.portfolioLinks.length >= PUBLIC_PROFILE_LIMITS.portfolioLinks) return;
@@ -577,10 +585,12 @@ export default function PublicProfileEditorClient({ embedded = false }: { embedd
                   ))}
                   <button type="button" disabled={profile.portfolioLinks.length >= PUBLIC_PROFILE_LIMITS.portfolioLinks} onClick={addPortfolio} className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-2xl border border-violet-200 bg-violet-50 px-4 text-xs font-black text-violet-700 hover:bg-violet-100 disabled:opacity-40"><Plus className="h-4 w-4" />افزودن نمونه‌کار</button>
                   <div className="border-t border-violet-100 pt-5"><h2 className="text-base font-black text-slate-950">لینک‌های ارتباطی</h2><p className="mt-1 text-xs font-bold leading-6 text-slate-500">فقط شبکه‌هایی که خودت اضافه می‌کنی در صفحه نمایش داده می‌شوند.</p></div>
-                  {websiteVisible || profile.websiteUrl ? (
-                    <div className="flex items-end gap-2"><div className="min-w-0 flex-1"><Field id="public-website" label="وب‌سایت" value={profile.websiteUrl} onChange={(value) => setProfile((p) => ({ ...p, websiteUrl: value }))} dir="ltr" maxLength={500} placeholder="https://example.com" error={fieldErrors.websiteUrl} /></div><button type="button" aria-label="حذف وب‌سایت" onClick={() => { setWebsiteVisible(false); setProfile((p) => ({ ...p, websiteUrl: "" })); }} className="grid h-12 w-11 cursor-pointer place-items-center rounded-xl bg-rose-50 text-rose-600"><Trash2 className="h-4 w-4" /></button></div>
-                  ) : null}
-                  {profile.socialLinks.map((social) => (
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <Field id="public-creator-website" label="وب‌سایت یا سامانه سازنده" icon={<Globe2 className="h-4 w-4" />} value={profile.websiteUrl} onChange={(value) => setProfile((p) => ({ ...p, websiteUrl: value }))} dir="ltr" maxLength={500} placeholder="https://example.com" error={fieldErrors.websiteUrl} />
+                    <Field id="public-creator-linkedin" label="لینکدین سازنده" icon={<SocialIcon kind="linkedin" />} value={socialMap.get("linkedin") ?? ""} onChange={updateLinkedin} dir="ltr" maxLength={500} placeholder="https://www.linkedin.com/in/username" error={fieldErrors["socialLinks.linkedin"]} />
+                  </div>
+                  <p className="text-xs font-semibold leading-6 text-slate-500">لینک‌های سازنده پس از ذخیره در صفحه عمومی سازنده نمایش داده می‌شوند. این تنظیمات از اطلاعات خصوصی حساب جدا هستند.</p>
+                  {profile.socialLinks.filter((social) => social.kind !== "linkedin").map((social) => (
                     <div key={social.kind} className="flex items-end gap-2">
                       <div className="min-w-0 flex-1"><Field id={"social-" + social.kind} label={SOCIAL_NAMES[social.kind]} icon={<SocialIcon kind={social.kind} />} value={socialMap.get(social.kind) ?? ""} onChange={(value) => setSocial(social.kind, value)} dir="ltr" maxLength={500} placeholder="https://" error={fieldErrors["socialLinks." + social.kind]} /></div>
                       <button type="button" aria-label={"حذف لینک " + SOCIAL_NAMES[social.kind]} onClick={() => setProfile((p) => ({ ...p, socialLinks: p.socialLinks.filter((item) => item.kind !== social.kind) }))} className="grid h-12 w-11 cursor-pointer place-items-center rounded-xl bg-rose-50 text-rose-600"><Trash2 className="h-4 w-4" /></button>
@@ -588,8 +598,7 @@ export default function PublicProfileEditorClient({ embedded = false }: { embedd
                   ))}
                   {addingLink ? (
                     <div className="grid gap-2 rounded-[20px] border border-violet-200 bg-violet-50 p-3 sm:grid-cols-3">
-                      {(!websiteVisible && !profile.websiteUrl) ? <button type="button" onClick={() => addSocial("website")} className="min-h-11 cursor-pointer rounded-xl bg-white px-3 text-xs font-black text-violet-700">وب‌سایت</button> : null}
-                      {PUBLIC_SOCIAL_LINK_KINDS.filter((kind) => !profile.socialLinks.some((item) => item.kind === kind)).map((kind) => <button type="button" key={kind} onClick={() => addSocial(kind)} className="min-h-11 cursor-pointer rounded-xl bg-white px-3 text-xs font-black text-violet-700">{SOCIAL_NAMES[kind]}</button>)}
+                      {PUBLIC_SOCIAL_LINK_KINDS.filter((kind) => kind !== "linkedin" && !profile.socialLinks.some((item) => item.kind === kind)).map((kind) => <button type="button" key={kind} onClick={() => addSocial(kind)} className="min-h-11 cursor-pointer rounded-xl bg-white px-3 text-xs font-black text-violet-700">{SOCIAL_NAMES[kind]}</button>)}
                       <button type="button" onClick={() => setAddingLink(false)} className="min-h-11 cursor-pointer rounded-xl border border-violet-200 bg-white px-3 text-xs font-black text-slate-600"><X className="ml-1 inline h-4 w-4" />بستن</button>
                     </div>
                   ) : (

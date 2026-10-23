@@ -3,6 +3,7 @@ import { Prisma, PublicProfileVisibility } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db/prisma";
 import { getSessionUserId } from "@/lib/auth/session";
+import { ensurePersonalWorkspaceForUser } from "@/lib/workspaces/service";
 import { isSameOriginMutation } from "@/lib/http/same-origin";
 import { authenticatedWriteRateLimit } from "@/lib/security/rate-limit";
 import { isPublicProfileUsernameReady } from "@/lib/auth/username-policy";
@@ -115,6 +116,16 @@ export async function GET() {
   if (!user) return privateJson({ ok: false, message: "حساب پیدا نشد." }, { status: 404 });
 
   const profile = publicProfilePayload(user.publicProfile);
+  const personalWorkspace = await ensurePersonalWorkspaceForUser(userId);
+  const workspace = await prisma.workspace.findUnique({
+    where: { id: personalWorkspace.id },
+    select: { websiteUrl: true, publicProfile: { select: { socialLinks: true } } },
+  });
+  if (!profile.websiteUrl) profile.websiteUrl = normalizePublicHttpUrl(workspace?.websiteUrl) ?? "";
+  const workspaceLinkedin = normalizePublicSocialLinks(workspace?.publicProfile?.socialLinks).find((item) => item.kind === "linkedin");
+  if (workspaceLinkedin && !profile.socialLinks.some((item) => item.kind === "linkedin") && profile.socialLinks.length < PUBLIC_PROFILE_LIMITS.socialLinks) {
+    profile.socialLinks = [...profile.socialLinks, workspaceLinkedin];
+  }
   return privateJson({
     ok: true,
     loggedIn: true,
@@ -248,7 +259,8 @@ export async function PATCH(request: Request) {
     }
   }
 
-  const saved = await prisma.userPublicProfile.upsert({
+  const { saved, creatorSlug } = await prisma.$transaction(async (tx) => {
+    const saved = await tx.userPublicProfile.upsert({
     where: { userId },
     create: {
       userId,
@@ -290,9 +302,38 @@ export async function PATCH(request: Request) {
       followAccountIdentity: true,
       visibility: true,
     },
+    });
+
+    const workspace = await ensurePersonalWorkspaceForUser(userId, tx);
+    const current = await tx.workspace.findUnique({
+      where: { id: workspace.id },
+      select: { publicProfile: { select: { socialLinks: true } } },
+    });
+    if (!current) throw new Error("Personal creator workspace not found");
+    await tx.workspace.update({
+      where: { id: workspace.id },
+      data: { websiteUrl: website.value },
+    });
+
+    const otherSocialLinks = normalizePublicSocialLinks(current.publicProfile?.socialLinks).filter((item) => item.kind !== "linkedin");
+    const linkedin = socials.links.find((item) => item.kind === "linkedin");
+    const nextSocialLinks = linkedin ? [...otherSocialLinks, linkedin] : otherSocialLinks;
+    if (current.publicProfile || nextSocialLinks.length > 0) {
+      await tx.workspacePublicProfile.upsert({
+        where: { workspaceId: workspace.id },
+        create: {
+          workspaceId: workspace.id,
+          socialLinks: nextSocialLinks as Prisma.InputJsonValue,
+          visibility: PublicProfileVisibility.unlisted,
+        },
+        update: { socialLinks: nextSocialLinks as Prisma.InputJsonValue },
+      });
+    }
+    return { saved, creatorSlug: workspace.slug };
   });
 
   if (user.username) revalidatePath(`/people/${encodeURIComponent(user.username)}`);
+  revalidatePath(`/creators/${encodeURIComponent(creatorSlug)}`);
 
   return privateJson({
     ok: true,
