@@ -1,0 +1,765 @@
+{
+  "paths": {
+    "/api/me/security/sessions": {
+      "get": {
+        "tags": [
+          "پنل کاربری"
+        ],
+        "summary": "نشست‌های فعال",
+        "description": "عملیات حساب کاربری؛ مستلزم نشست و مجوزهای مرتبط با نقش و مالکیت.",
+        "operationId": "panel4_0_GET",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "عملیات موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم"
+          },
+          "403": {
+            "description": "دسترسی کافی نیست"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "پنل کاربری"
+        ],
+        "summary": "نشست‌های فعال — DELETE",
+        "description": "عملیات حساب کاربری؛ مستلزم نشست و مجوزهای مرتبط با نقش و مالکیت.",
+        "operationId": "panel4_0_DELETE",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "description": "فیلدهای شناسایی‌شده از کد؛ اعتبارسنجی نهایی در سرور انجام می‌شود.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "عملیات موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم"
+          },
+          "403": {
+            "description": "دسترسی کافی نیست"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "پنل کاربری"
+        ],
+        "summary": "نشست‌های فعال — POST",
+        "description": "عملیات حساب کاربری؛ مستلزم نشست و مجوزهای مرتبط با نقش و مالکیت.",
+        "operationId": "panel4_0_POST",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "description": "فیلدهای شناسایی‌شده از کد؛ اعتبارسنجی نهایی در سرور انجام می‌شود.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "عملیات موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم"
+          },
+          "403": {
+            "description": "دسترسی کافی نیست"
+          }
+        }
+      }
+    },
+    "/api/me/settlement-account": {
+      "get": {
+        "tags": [
+          "پنل کاربری"
+        ],
+        "summary": "حساب تسویه",
+        "description": "عملیات حساب کاربری؛ مستلزم نشست و مجوزهای مرتبط با نقش و مالکیت.",
+        "operationId": "panel4_1_GET",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "عملیات موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم"
+          },
+          "403": {
+            "description": "دسترسی کافی نیست"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "پنل کاربری"
+        ],
+        "summary": "حساب تسویه — POST",
+        "description": "عملیات حساب کاربری؛ مستلزم نشست و مجوزهای مرتبط با نقش و مالکیت.",
+        "operationId": "panel4_1_POST",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "description": "فیلدهای شناسایی‌شده از کد؛ اعتبارسنجی نهایی در سرور انجام می‌شود.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "description": "پارامتر"
+                  },
+                  "iban": {
+                    "description": "پارامتر"
+                  },
+                  "accountHolderName": {
+                    "description": "پارامتر"
+                  },
+                  "disabledCampaigns": {
+                    "description": "پارامتر"
+                  },
+                  "degraded": {
+                    "description": "پارامتر"
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "عملیات موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم"
+          },
+          "403": {
+            "description": "دسترسی کافی نیست"
+          }
+        }
+      }
+    },
+    "/api/me/shortcuts": {
+      "get": {
+        "tags": [
+          "پنل کاربری"
+        ],
+        "summary": "میانبرهای پنل",
+        "description": "عملیات حساب کاربری؛ مستلزم نشست و مجوزهای مرتبط با نقش و مالکیت.",
+        "operationId": "panel4_2_GET",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "عملیات موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم"
+          },
+          "403": {
+            "description": "دسترسی کافی نیست"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "پنل کاربری"
+        ],
+        "summary": "میانبرهای پنل — POST",
+        "description": "عملیات حساب کاربری؛ مستلزم نشست و مجوزهای مرتبط با نقش و مالکیت.",
+        "operationId": "panel4_2_POST",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "description": "فیلدهای شناسایی‌شده از کد؛ اعتبارسنجی نهایی در سرور انجام می‌شود.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "عملیات موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم"
+          },
+          "403": {
+            "description": "دسترسی کافی نیست"
+          }
+        }
+      }
+    },
+    "/api/me/support/{id}/messages": {
+      "post": {
+        "tags": [
+          "پنل کاربری"
+        ],
+        "summary": "پیام‌های تیکت — POST",
+        "description": "عملیات حساب کاربری؛ مستلزم نشست و مجوزهای مرتبط با نقش و مالکیت.",
+        "operationId": "panel4_3_POST",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "فیلدهای شناسایی‌شده از کد؛ اعتبارسنجی نهایی در سرور انجام می‌شود.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "body": {
+                    "description": "پارامتر"
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "عملیات موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم"
+          },
+          "403": {
+            "description": "دسترسی کافی نیست"
+          }
+        }
+      }
+    },
+    "/api/me/support/{id}": {
+      "get": {
+        "tags": [
+          "پنل کاربری"
+        ],
+        "summary": "جزئیات تیکت",
+        "description": "عملیات حساب کاربری؛ مستلزم نشست و مجوزهای مرتبط با نقش و مالکیت.",
+        "operationId": "panel4_4_GET",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "عملیات موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم"
+          },
+          "403": {
+            "description": "دسترسی کافی نیست"
+          }
+        }
+      }
+    },
+    "/api/me/support": {
+      "get": {
+        "tags": [
+          "پنل کاربری"
+        ],
+        "summary": "تیکت‌های پشتیبانی",
+        "description": "عملیات حساب کاربری؛ مستلزم نشست و مجوزهای مرتبط با نقش و مالکیت.",
+        "operationId": "panel4_5_GET",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "عملیات موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم"
+          },
+          "403": {
+            "description": "دسترسی کافی نیست"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "پنل کاربری"
+        ],
+        "summary": "تیکت‌های پشتیبانی — POST",
+        "description": "عملیات حساب کاربری؛ مستلزم نشست و مجوزهای مرتبط با نقش و مالکیت.",
+        "operationId": "panel4_5_POST",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "description": "فیلدهای شناسایی‌شده از کد؛ اعتبارسنجی نهایی در سرور انجام می‌شود.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "description": "پارامتر"
+                  },
+                  "status": {
+                    "description": "پارامتر"
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "عملیات موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم"
+          },
+          "403": {
+            "description": "دسترسی کافی نیست"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "پنل کاربری"
+        ],
+        "summary": "تیکت‌های پشتیبانی — PATCH",
+        "description": "عملیات حساب کاربری؛ مستلزم نشست و مجوزهای مرتبط با نقش و مالکیت.",
+        "operationId": "panel4_5_PATCH",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "description": "فیلدهای شناسایی‌شده از کد؛ اعتبارسنجی نهایی در سرور انجام می‌شود.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "description": "پارامتر"
+                  },
+                  "status": {
+                    "description": "پارامتر"
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "عملیات موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم"
+          },
+          "403": {
+            "description": "دسترسی کافی نیست"
+          }
+        }
+      }
+    },
+    "/api/me/team-invites": {
+      "get": {
+        "tags": [
+          "پنل کاربری"
+        ],
+        "summary": "دعوت به تیم",
+        "description": "عملیات حساب کاربری؛ مستلزم نشست و مجوزهای مرتبط با نقش و مالکیت.",
+        "operationId": "panel4_6_GET",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "عملیات موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم"
+          },
+          "403": {
+            "description": "دسترسی کافی نیست"
+          }
+        }
+      }
+    },
+    "/api/me/team-members/{memberId}": {
+      "patch": {
+        "tags": [
+          "پنل کاربری"
+        ],
+        "summary": "ویرایش عضو تیم — PATCH",
+        "description": "عملیات حساب کاربری؛ مستلزم نشست و مجوزهای مرتبط با نقش و مالکیت.",
+        "operationId": "panel4_7_PATCH",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "memberId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "فیلدهای شناسایی‌شده از کد؛ اعتبارسنجی نهایی در سرور انجام می‌شود.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "visible": {
+                    "description": "پارامتر"
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "عملیات موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم"
+          },
+          "403": {
+            "description": "دسترسی کافی نیست"
+          }
+        }
+      }
+    },
+    "/api/me/team-members": {
+      "get": {
+        "tags": [
+          "پنل کاربری"
+        ],
+        "summary": "اعضای تیم",
+        "description": "عملیات حساب کاربری؛ مستلزم نشست و مجوزهای مرتبط با نقش و مالکیت.",
+        "operationId": "panel4_8_GET",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "عملیات موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم"
+          },
+          "403": {
+            "description": "دسترسی کافی نیست"
+          }
+        }
+      }
+    },
+    "/api/me/team-memberships": {
+      "get": {
+        "tags": [
+          "پنل کاربری"
+        ],
+        "summary": "عضویت‌های تیمی",
+        "description": "عملیات حساب کاربری؛ مستلزم نشست و مجوزهای مرتبط با نقش و مالکیت.",
+        "operationId": "panel4_9_GET",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "عملیات موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم"
+          },
+          "403": {
+            "description": "دسترسی کافی نیست"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "پنل کاربری"
+        ],
+        "summary": "عضویت‌های تیمی — PATCH",
+        "description": "عملیات حساب کاربری؛ مستلزم نشست و مجوزهای مرتبط با نقش و مالکیت.",
+        "operationId": "panel4_9_PATCH",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "description": "فیلدهای شناسایی‌شده از کد؛ اعتبارسنجی نهایی در سرور انجام می‌شود.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "memberId": {
+                    "description": "پارامتر"
+                  },
+                  "visible": {
+                    "description": "پارامتر"
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "عملیات موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم"
+          },
+          "403": {
+            "description": "دسترسی کافی نیست"
+          }
+        }
+      }
+    }
+  }
+}

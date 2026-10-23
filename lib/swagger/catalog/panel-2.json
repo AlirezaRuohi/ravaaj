@@ -1,0 +1,1053 @@
+{
+  "paths": {
+    "/api/me/notification-settings": {
+      "get": {
+        "tags": [
+          "پنل کاربری"
+        ],
+        "summary": "تنظیمات اعلان‌ها",
+        "operationId": "panel2_0_GET",
+        "description": "مسیر واقعی پنل کاربری؛ دسترسی طبق نشست و مجوزهای سرور کنترل می‌شود.",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "نیازمند ورود"
+          },
+          "403": {
+            "description": "مجوز ناکافی"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "پنل کاربری"
+        ],
+        "summary": "تنظیمات اعلان‌ها — POST",
+        "operationId": "panel2_0_POST",
+        "description": "مسیر واقعی پنل کاربری؛ دسترسی طبق نشست و مجوزهای سرور کنترل می‌شود.",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": false,
+          "description": "ساختار اولیه فیلدهای پیاده‌سازی؛ الزامی بودن به اعتبارسنجی سرور بستگی دارد.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "etag": {
+                    "description": "فیلد ورودی"
+                  },
+                  "patch": {
+                    "description": "فیلد ورودی"
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "نیازمند ورود"
+          },
+          "403": {
+            "description": "مجوز ناکافی"
+          }
+        }
+      }
+    },
+    "/api/me/notifications": {
+      "get": {
+        "tags": [
+          "پنل کاربری"
+        ],
+        "summary": "اعلان‌های کاربر",
+        "operationId": "panel2_1_GET",
+        "description": "مسیر واقعی پنل کاربری؛ دسترسی طبق نشست و مجوزهای سرور کنترل می‌شود.",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "scope",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "all",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "نیازمند ورود"
+          },
+          "403": {
+            "description": "مجوز ناکافی"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "پنل کاربری"
+        ],
+        "summary": "اعلان‌های کاربر — POST",
+        "operationId": "panel2_1_POST",
+        "description": "مسیر واقعی پنل کاربری؛ دسترسی طبق نشست و مجوزهای سرور کنترل می‌شود.",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "scope",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "all",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "description": "ساختار اولیه فیلدهای پیاده‌سازی؛ الزامی بودن به اعتبارسنجی سرور بستگی دارد.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ids": {
+                    "description": "فیلد ورودی"
+                  },
+                  "all": {
+                    "description": "فیلد ورودی"
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "نیازمند ورود"
+          },
+          "403": {
+            "description": "مجوز ناکافی"
+          }
+        }
+      }
+    },
+    "/api/me/overview": {
+      "get": {
+        "tags": [
+          "پنل کاربری"
+        ],
+        "summary": "نمای کلی حساب",
+        "operationId": "panel2_2_GET",
+        "description": "مسیر واقعی پنل کاربری؛ دسترسی طبق نشست و مجوزهای سرور کنترل می‌شود.",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "نیازمند ورود"
+          },
+          "403": {
+            "description": "مجوز ناکافی"
+          }
+        }
+      }
+    },
+    "/api/me/payments": {
+      "get": {
+        "tags": [
+          "پنل کاربری"
+        ],
+        "summary": "پرداخت‌های کاربر",
+        "operationId": "panel2_3_GET",
+        "description": "مسیر واقعی پنل کاربری؛ دسترسی طبق نشست و مجوزهای سرور کنترل می‌شود.",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "نیازمند ورود"
+          },
+          "403": {
+            "description": "مجوز ناکافی"
+          }
+        }
+      }
+    },
+    "/api/me/products/{slug}/analytics/export": {
+      "get": {
+        "tags": [
+          "پنل کاربری"
+        ],
+        "summary": "دریافت گزارش تحلیلی محصول",
+        "operationId": "panel2_4_GET",
+        "description": "مسیر واقعی پنل کاربری؛ دسترسی طبق نشست و مجوزهای سرور کنترل می‌شود.",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "نیازمند ورود"
+          },
+          "403": {
+            "description": "مجوز ناکافی"
+          }
+        }
+      }
+    },
+    "/api/me/products/{slug}/growth": {
+      "get": {
+        "tags": [
+          "پنل کاربری"
+        ],
+        "summary": "رشد و تحلیل محصول",
+        "operationId": "panel2_5_GET",
+        "description": "مسیر واقعی پنل کاربری؛ دسترسی طبق نشست و مجوزهای سرور کنترل می‌شود.",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "workspaceId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tool",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "نیازمند ورود"
+          },
+          "403": {
+            "description": "مجوز ناکافی"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "پنل کاربری"
+        ],
+        "summary": "رشد و تحلیل محصول — POST",
+        "operationId": "panel2_5_POST",
+        "description": "مسیر واقعی پنل کاربری؛ دسترسی طبق نشست و مجوزهای سرور کنترل می‌شود.",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "workspaceId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tool",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "description": "ساختار اولیه فیلدهای پیاده‌سازی؛ الزامی بودن به اعتبارسنجی سرور بستگی دارد.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "tool": {
+                    "description": "فیلد ورودی"
+                  },
+                  "action": {
+                    "description": "فیلد ورودی"
+                  },
+                  "id": {
+                    "description": "فیلد ورودی"
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "نیازمند ورود"
+          },
+          "403": {
+            "description": "مجوز ناکافی"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "پنل کاربری"
+        ],
+        "summary": "رشد و تحلیل محصول — PATCH",
+        "operationId": "panel2_5_PATCH",
+        "description": "مسیر واقعی پنل کاربری؛ دسترسی طبق نشست و مجوزهای سرور کنترل می‌شود.",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "workspaceId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tool",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "description": "ساختار اولیه فیلدهای پیاده‌سازی؛ الزامی بودن به اعتبارسنجی سرور بستگی دارد.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "tool": {
+                    "description": "فیلد ورودی"
+                  },
+                  "action": {
+                    "description": "فیلد ورودی"
+                  },
+                  "id": {
+                    "description": "فیلد ورودی"
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "نیازمند ورود"
+          },
+          "403": {
+            "description": "مجوز ناکافی"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "پنل کاربری"
+        ],
+        "summary": "رشد و تحلیل محصول — DELETE",
+        "operationId": "panel2_5_DELETE",
+        "description": "مسیر واقعی پنل کاربری؛ دسترسی طبق نشست و مجوزهای سرور کنترل می‌شود.",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "workspaceId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tool",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "description": "ساختار اولیه فیلدهای پیاده‌سازی؛ الزامی بودن به اعتبارسنجی سرور بستگی دارد.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "tool": {
+                    "description": "فیلد ورودی"
+                  },
+                  "action": {
+                    "description": "فیلد ورودی"
+                  },
+                  "id": {
+                    "description": "فیلد ورودی"
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "نیازمند ورود"
+          },
+          "403": {
+            "description": "مجوز ناکافی"
+          }
+        }
+      }
+    },
+    "/api/me/products": {
+      "get": {
+        "tags": [
+          "پنل کاربری"
+        ],
+        "summary": "محصولات من",
+        "operationId": "panel2_6_GET",
+        "description": "مسیر واقعی پنل کاربری؛ دسترسی طبق نشست و مجوزهای سرور کنترل می‌شود.",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "نیازمند ورود"
+          },
+          "403": {
+            "description": "مجوز ناکافی"
+          }
+        }
+      }
+    },
+    "/api/me/public-profile": {
+      "get": {
+        "tags": [
+          "پنل کاربری"
+        ],
+        "summary": "پروفایل عمومی کاربر",
+        "operationId": "panel2_7_GET",
+        "description": "مسیر واقعی پنل کاربری؛ دسترسی طبق نشست و مجوزهای سرور کنترل می‌شود.",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "نیازمند ورود"
+          },
+          "403": {
+            "description": "مجوز ناکافی"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "پنل کاربری"
+        ],
+        "summary": "پروفایل عمومی کاربر — PATCH",
+        "operationId": "panel2_7_PATCH",
+        "description": "مسیر واقعی پنل کاربری؛ دسترسی طبق نشست و مجوزهای سرور کنترل می‌شود.",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": false,
+          "description": "ساختار اولیه فیلدهای پیاده‌سازی؛ الزامی بودن به اعتبارسنجی سرور بستگی دارد.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "visibility": {
+                    "description": "فیلد ورودی"
+                  },
+                  "displayName": {
+                    "description": "فیلد ورودی"
+                  },
+                  "followAccountIdentity": {
+                    "description": "فیلد ورودی"
+                  },
+                  "headline": {
+                    "description": "فیلد ورودی"
+                  },
+                  "bio": {
+                    "description": "فیلد ورودی"
+                  },
+                  "publicCity": {
+                    "description": "فیلد ورودی"
+                  },
+                  "websiteUrl": {
+                    "description": "فیلد ورودی"
+                  },
+                  "portfolioUrl": {
+                    "description": "فیلد ورودی"
+                  },
+                  "portfolioLinks": {
+                    "description": "فیلد ورودی"
+                  },
+                  "avatarRef": {
+                    "description": "فیلد ورودی"
+                  },
+                  "socialLinks": {
+                    "description": "فیلد ورودی"
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "نیازمند ورود"
+          },
+          "403": {
+            "description": "مجوز ناکافی"
+          }
+        }
+      }
+    },
+    "/api/me/push-subscriptions": {
+      "get": {
+        "tags": [
+          "پنل کاربری"
+        ],
+        "summary": "اشتراک پوش",
+        "operationId": "panel2_8_GET",
+        "description": "مسیر واقعی پنل کاربری؛ دسترسی طبق نشست و مجوزهای سرور کنترل می‌شود.",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "installationId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "نیازمند ورود"
+          },
+          "403": {
+            "description": "مجوز ناکافی"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "پنل کاربری"
+        ],
+        "summary": "اشتراک پوش — POST",
+        "operationId": "panel2_8_POST",
+        "description": "مسیر واقعی پنل کاربری؛ دسترسی طبق نشست و مجوزهای سرور کنترل می‌شود.",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "installationId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "description": "ساختار اولیه فیلدهای پیاده‌سازی؛ الزامی بودن به اعتبارسنجی سرور بستگی دارد.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "installationId": {
+                    "description": "فیلد ورودی"
+                  },
+                  "endpoint": {
+                    "description": "فیلد ورودی"
+                  },
+                  "p256dh": {
+                    "description": "فیلد ورودی"
+                  },
+                  "auth": {
+                    "description": "فیلد ورودی"
+                  },
+                  "deviceName": {
+                    "description": "فیلد ورودی"
+                  },
+                  "id": {
+                    "description": "فیلد ورودی"
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "نیازمند ورود"
+          },
+          "403": {
+            "description": "مجوز ناکافی"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "پنل کاربری"
+        ],
+        "summary": "اشتراک پوش — DELETE",
+        "operationId": "panel2_8_DELETE",
+        "description": "مسیر واقعی پنل کاربری؛ دسترسی طبق نشست و مجوزهای سرور کنترل می‌شود.",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "installationId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "description": "ساختار اولیه فیلدهای پیاده‌سازی؛ الزامی بودن به اعتبارسنجی سرور بستگی دارد.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "installationId": {
+                    "description": "فیلد ورودی"
+                  },
+                  "endpoint": {
+                    "description": "فیلد ورودی"
+                  },
+                  "p256dh": {
+                    "description": "فیلد ورودی"
+                  },
+                  "auth": {
+                    "description": "فیلد ورودی"
+                  },
+                  "deviceName": {
+                    "description": "فیلد ورودی"
+                  },
+                  "id": {
+                    "description": "فیلد ورودی"
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "نیازمند ورود"
+          },
+          "403": {
+            "description": "مجوز ناکافی"
+          }
+        }
+      }
+    },
+    "/api/me/push-subscriptions/test": {
+      "post": {
+        "tags": [
+          "پنل کاربری"
+        ],
+        "summary": "آزمایش اعلان پوش — POST",
+        "operationId": "panel2_9_POST",
+        "description": "مسیر واقعی پنل کاربری؛ دسترسی طبق نشست و مجوزهای سرور کنترل می‌شود.",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": false,
+          "description": "ساختار اولیه فیلدهای پیاده‌سازی؛ الزامی بودن به اعتبارسنجی سرور بستگی دارد.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "description": "فیلد ورودی"
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "نیازمند ورود"
+          },
+          "403": {
+            "description": "مجوز ناکافی"
+          }
+        }
+      }
+    }
+  }
+}

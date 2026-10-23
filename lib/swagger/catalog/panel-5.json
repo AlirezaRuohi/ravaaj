@@ -1,0 +1,912 @@
+{
+  "paths": {
+    "/api/me/wallet": {
+      "get": {
+        "tags": [
+          "هویت و تیم"
+        ],
+        "summary": "کیف پول",
+        "description": "API مربوط به هویت و مدیریت تیم/صورتحساب. دسترسی طبق نقش در فضای کاری و وضعیت عضویت تعیین می‌شود.",
+        "operationId": "panel5_0_GET",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "take",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم"
+          },
+          "403": {
+            "description": "دسترسی محدود به اعضای مجاز"
+          }
+        }
+      }
+    },
+    "/api/me/wallet/topup": {
+      "post": {
+        "tags": [
+          "هویت و تیم"
+        ],
+        "summary": "شارژ کیف پول — POST",
+        "description": "API مربوط به هویت و مدیریت تیم/صورتحساب. دسترسی طبق نقش در فضای کاری و وضعیت عضویت تعیین می‌شود.",
+        "operationId": "panel5_1_POST",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "description": "پارامترهای استخراج‌شده از پیاده‌سازی؛ این فرم جایگزین پنل واقعی نیست.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "amount": {
+                    "description": "فیلد ورودی"
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم"
+          },
+          "403": {
+            "description": "دسترسی محدود به اعضای مجاز"
+          }
+        }
+      }
+    },
+    "/api/me/workspaces/{id}/billing": {
+      "get": {
+        "tags": [
+          "هویت و تیم"
+        ],
+        "summary": "صورتحساب هویت کاری",
+        "description": "API مربوط به هویت و مدیریت تیم/صورتحساب. دسترسی طبق نقش در فضای کاری و وضعیت عضویت تعیین می‌شود.",
+        "operationId": "panel5_2_GET",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم"
+          },
+          "403": {
+            "description": "دسترسی محدود به اعضای مجاز"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "هویت و تیم"
+        ],
+        "summary": "صورتحساب هویت کاری — PATCH",
+        "description": "API مربوط به هویت و مدیریت تیم/صورتحساب. دسترسی طبق نقش در فضای کاری و وضعیت عضویت تعیین می‌شود.",
+        "operationId": "panel5_2_PATCH",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "پارامترهای استخراج‌شده از پیاده‌سازی؛ این فرم جایگزین پنل واقعی نیست.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "legalName": {
+                    "description": "فیلد ورودی"
+                  },
+                  "registrationNumber": {
+                    "description": "فیلد ورودی"
+                  },
+                  "nationalId": {
+                    "description": "فیلد ورودی"
+                  },
+                  "economicCode": {
+                    "description": "فیلد ورودی"
+                  },
+                  "billingAddress": {
+                    "description": "فیلد ورودی"
+                  },
+                  "financeEmail": {
+                    "description": "فیلد ورودی"
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم"
+          },
+          "403": {
+            "description": "دسترسی محدود به اعضای مجاز"
+          }
+        }
+      }
+    },
+    "/api/me/workspaces/{id}/members/{memberId}": {
+      "patch": {
+        "tags": [
+          "هویت و تیم"
+        ],
+        "summary": "عضو فضای کاری — PATCH",
+        "description": "API مربوط به هویت و مدیریت تیم/صورتحساب. دسترسی طبق نقش در فضای کاری و وضعیت عضویت تعیین می‌شود.",
+        "operationId": "panel5_3_PATCH",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "memberId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "پارامترهای استخراج‌شده از پیاده‌سازی؛ این فرم جایگزین پنل واقعی نیست.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم"
+          },
+          "403": {
+            "description": "دسترسی محدود به اعضای مجاز"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "هویت و تیم"
+        ],
+        "summary": "عضو فضای کاری — DELETE",
+        "description": "API مربوط به هویت و مدیریت تیم/صورتحساب. دسترسی طبق نقش در فضای کاری و وضعیت عضویت تعیین می‌شود.",
+        "operationId": "panel5_3_DELETE",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "memberId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "پارامترهای استخراج‌شده از پیاده‌سازی؛ این فرم جایگزین پنل واقعی نیست.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم"
+          },
+          "403": {
+            "description": "دسترسی محدود به اعضای مجاز"
+          }
+        }
+      }
+    },
+    "/api/me/workspaces/{id}/members/invites/{inviteId}": {
+      "post": {
+        "tags": [
+          "هویت و تیم"
+        ],
+        "summary": "دعوت عضو فضای کاری — POST",
+        "description": "API مربوط به هویت و مدیریت تیم/صورتحساب. دسترسی طبق نقش در فضای کاری و وضعیت عضویت تعیین می‌شود.",
+        "operationId": "panel5_4_POST",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "inviteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "پارامترهای استخراج‌شده از پیاده‌سازی؛ این فرم جایگزین پنل واقعی نیست.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم"
+          },
+          "403": {
+            "description": "دسترسی محدود به اعضای مجاز"
+          }
+        }
+      }
+    },
+    "/api/me/workspaces/{id}/members": {
+      "get": {
+        "tags": [
+          "هویت و تیم"
+        ],
+        "summary": "مدیریت اعضای فضای کاری",
+        "description": "API مربوط به هویت و مدیریت تیم/صورتحساب. دسترسی طبق نقش در فضای کاری و وضعیت عضویت تعیین می‌شود.",
+        "operationId": "panel5_5_GET",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم"
+          },
+          "403": {
+            "description": "دسترسی محدود به اعضای مجاز"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "هویت و تیم"
+        ],
+        "summary": "مدیریت اعضای فضای کاری — POST",
+        "description": "API مربوط به هویت و مدیریت تیم/صورتحساب. دسترسی طبق نقش در فضای کاری و وضعیت عضویت تعیین می‌شود.",
+        "operationId": "panel5_5_POST",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "پارامترهای استخراج‌شده از پیاده‌سازی؛ این فرم جایگزین پنل واقعی نیست.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "identifier": {
+                    "description": "فیلد ورودی"
+                  },
+                  "role": {
+                    "description": "فیلد ورودی"
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم"
+          },
+          "403": {
+            "description": "دسترسی محدود به اعضای مجاز"
+          }
+        }
+      }
+    },
+    "/api/me/workspaces/{id}/payout-accounts": {
+      "get": {
+        "tags": [
+          "هویت و تیم"
+        ],
+        "summary": "حساب‌های تسویه فضای کاری",
+        "description": "API مربوط به هویت و مدیریت تیم/صورتحساب. دسترسی طبق نقش در فضای کاری و وضعیت عضویت تعیین می‌شود.",
+        "operationId": "panel5_6_GET",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم"
+          },
+          "403": {
+            "description": "دسترسی محدود به اعضای مجاز"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "هویت و تیم"
+        ],
+        "summary": "حساب‌های تسویه فضای کاری — POST",
+        "description": "API مربوط به هویت و مدیریت تیم/صورتحساب. دسترسی طبق نقش در فضای کاری و وضعیت عضویت تعیین می‌شود.",
+        "operationId": "panel5_6_POST",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "پارامترهای استخراج‌شده از پیاده‌سازی؛ این فرم جایگزین پنل واقعی نیست.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "iban": {
+                    "description": "فیلد ورودی"
+                  },
+                  "holderName": {
+                    "description": "فیلد ورودی"
+                  },
+                  "isDefault": {
+                    "description": "فیلد ورودی"
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم"
+          },
+          "403": {
+            "description": "دسترسی محدود به اعضای مجاز"
+          }
+        }
+      }
+    },
+    "/api/me/workspaces/{id}/public-team": {
+      "get": {
+        "tags": [
+          "هویت و تیم"
+        ],
+        "summary": "تیم عمومی سازنده",
+        "description": "API مربوط به هویت و مدیریت تیم/صورتحساب. دسترسی طبق نقش در فضای کاری و وضعیت عضویت تعیین می‌شود.",
+        "operationId": "panel5_7_GET",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم"
+          },
+          "403": {
+            "description": "دسترسی محدود به اعضای مجاز"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "هویت و تیم"
+        ],
+        "summary": "تیم عمومی سازنده — PATCH",
+        "description": "API مربوط به هویت و مدیریت تیم/صورتحساب. دسترسی طبق نقش در فضای کاری و وضعیت عضویت تعیین می‌شود.",
+        "operationId": "panel5_7_PATCH",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "پارامترهای استخراج‌شده از پیاده‌سازی؛ این فرم جایگزین پنل واقعی نیست.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "memberId": {
+                    "description": "فیلد ورودی"
+                  },
+                  "publicTitle": {
+                    "description": "فیلد ورودی"
+                  },
+                  "publicBio": {
+                    "description": "فیلد ورودی"
+                  },
+                  "managerVisible": {
+                    "description": "فیلد ورودی"
+                  },
+                  "publicOrder": {
+                    "description": "فیلد ورودی"
+                  },
+                  "remove": {
+                    "description": "فیلد ورودی"
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم"
+          },
+          "403": {
+            "description": "دسترسی محدود به اعضای مجاز"
+          }
+        }
+      }
+    },
+    "/api/me/workspaces/{id}/related-content": {
+      "get": {
+        "tags": [
+          "هویت و تیم"
+        ],
+        "summary": "محتوای مرتبط با هویت کاری",
+        "description": "API مربوط به هویت و مدیریت تیم/صورتحساب. دسترسی طبق نقش در فضای کاری و وضعیت عضویت تعیین می‌شود.",
+        "operationId": "panel5_8_GET",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم"
+          },
+          "403": {
+            "description": "دسترسی محدود به اعضای مجاز"
+          }
+        }
+      }
+    },
+    "/api/me/workspaces/{id}": {
+      "get": {
+        "tags": [
+          "هویت و تیم"
+        ],
+        "summary": "اطلاعات هویت کاری",
+        "description": "API مربوط به هویت و مدیریت تیم/صورتحساب. دسترسی طبق نقش در فضای کاری و وضعیت عضویت تعیین می‌شود.",
+        "operationId": "panel5_9_GET",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم"
+          },
+          "403": {
+            "description": "دسترسی محدود به اعضای مجاز"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "هویت و تیم"
+        ],
+        "summary": "اطلاعات هویت کاری — PATCH",
+        "description": "API مربوط به هویت و مدیریت تیم/صورتحساب. دسترسی طبق نقش در فضای کاری و وضعیت عضویت تعیین می‌شود.",
+        "operationId": "panel5_9_PATCH",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "پارامترهای استخراج‌شده از پیاده‌سازی؛ این فرم جایگزین پنل واقعی نیست.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "slug": {
+                    "description": "فیلد ورودی"
+                  },
+                  "websiteUrl": {
+                    "description": "فیلد ورودی"
+                  },
+                  "linkedinUrl": {
+                    "description": "فیلد ورودی"
+                  },
+                  "organizationType": {
+                    "description": "فیلد ورودی"
+                  },
+                  "displayName": {
+                    "description": "فیلد ورودی"
+                  },
+                  "avatar": {
+                    "description": "فیلد ورودی"
+                  },
+                  "bio": {
+                    "description": "فیلد ورودی"
+                  },
+                  "industry": {
+                    "description": "فیلد ورودی"
+                  },
+                  "city": {
+                    "description": "فیلد ورودی"
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم"
+          },
+          "403": {
+            "description": "دسترسی محدود به اعضای مجاز"
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,757 @@
+{
+  "paths": {
+    "/api/products": {
+      "get": {
+        "tags": [
+          "محتوا و رسانه"
+        ],
+        "summary": "مدیریت و مشاهده محصولات",
+        "description": "مسیر عمومی یا متناسب با نشست کاربر؛ دسترسی و داده‌های شخصی با قوانین رواج محدود می‌شوند.",
+        "operationId": "related_0_GET",
+        "parameters": [
+          {
+            "name": "category",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "نیازمند نشست"
+          },
+          "403": {
+            "description": "اجازه لازم وجود ندارد"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "محتوا و رسانه"
+        ],
+        "summary": "مدیریت و مشاهده محصولات — POST",
+        "description": "درخواست تغییر داده، آپلود یا عملیات حساس؛ اجرا در Swagger غیرفعال است. ممکن است نیازمند نشست، مالکیت، ضد CSRF و محتوای چندبخشی باشد.",
+        "operationId": "related_0_POST",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "category",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "شِمای عمومی فیلدهای قابل شناسایی؛ برای بعضی مسیرها مانند آپلود ممکن است فرم multipart یا پروتکل اختصاصی لازم باشد.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ownerWorkspaceId": {
+                    "description": "فیلد ورودی"
+                  },
+                  "publishMode": {
+                    "description": "فیلد ورودی"
+                  },
+                  "name": {
+                    "description": "فیلد ورودی"
+                  },
+                  "tagline": {
+                    "description": "فیلد ورودی"
+                  },
+                  "shortDescription": {
+                    "description": "فیلد ورودی"
+                  },
+                  "description": {
+                    "description": "فیلد ورودی"
+                  },
+                  "kind": {
+                    "description": "فیلد ورودی"
+                  },
+                  "category": {
+                    "description": "فیلد ورودی"
+                  },
+                  "stage": {
+                    "description": "فیلد ورودی"
+                  },
+                  "tags": {
+                    "description": "فیلد ورودی"
+                  },
+                  "draftSlug": {
+                    "description": "فیلد ورودی"
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "نیازمند نشست"
+          },
+          "403": {
+            "description": "اجازه لازم وجود ندارد"
+          }
+        }
+      }
+    },
+    "/api/needs": {
+      "get": {
+        "tags": [
+          "محتوا و رسانه"
+        ],
+        "summary": "مدیریت و مشاهده نیازها",
+        "description": "مسیر عمومی یا متناسب با نشست کاربر؛ دسترسی و داده‌های شخصی با قوانین رواج محدود می‌شوند.",
+        "operationId": "related_1_GET",
+        "parameters": [
+          {
+            "name": "includeMine",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "نیازمند نشست"
+          },
+          "403": {
+            "description": "اجازه لازم وجود ندارد"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "محتوا و رسانه"
+        ],
+        "summary": "مدیریت و مشاهده نیازها — POST",
+        "description": "درخواست تغییر داده، آپلود یا عملیات حساس؛ اجرا در Swagger غیرفعال است. ممکن است نیازمند نشست، مالکیت، ضد CSRF و محتوای چندبخشی باشد.",
+        "operationId": "related_1_POST",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "includeMine",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "شِمای عمومی فیلدهای قابل شناسایی؛ برای بعضی مسیرها مانند آپلود ممکن است فرم multipart یا پروتکل اختصاصی لازم باشد.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "clientKey": {
+                    "description": "فیلد ورودی"
+                  },
+                  "userId": {
+                    "description": "فیلد ورودی"
+                  },
+                  "workspaceId": {
+                    "description": "فیلد ورودی"
+                  },
+                  "payload": {
+                    "description": "فیلد ورودی"
+                  },
+                  "ownerWorkspaceId": {
+                    "description": "فیلد ورودی"
+                  },
+                  "contentKind": {
+                    "description": "فیلد ورودی"
+                  },
+                  "title": {
+                    "description": "فیلد ورودی"
+                  },
+                  "summary": {
+                    "description": "فیلد ورودی"
+                  },
+                  "category": {
+                    "description": "فیلد ورودی"
+                  },
+                  "problem": {
+                    "description": "فیلد ورودی"
+                  },
+                  "description": {
+                    "description": "فیلد ورودی"
+                  },
+                  "solution": {
+                    "description": "فیلد ورودی"
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "نیازمند نشست"
+          },
+          "403": {
+            "description": "اجازه لازم وجود ندارد"
+          }
+        }
+      }
+    },
+    "/api/campaigns": {
+      "post": {
+        "tags": [
+          "محتوا و رسانه"
+        ],
+        "summary": "کمپین‌ها — POST",
+        "description": "درخواست تغییر داده، آپلود یا عملیات حساس؛ اجرا در Swagger غیرفعال است. ممکن است نیازمند نشست، مالکیت، ضد CSRF و محتوای چندبخشی باشد.",
+        "operationId": "related_2_POST",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "requestBody": {
+          "description": "شِمای عمومی فیلدهای قابل شناسایی؛ برای بعضی مسیرها مانند آپلود ممکن است فرم multipart یا پروتکل اختصاصی لازم باشد.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ownerWorkspaceId": {
+                    "description": "فیلد ورودی"
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "نیازمند نشست"
+          },
+          "403": {
+            "description": "اجازه لازم وجود ندارد"
+          }
+        }
+      }
+    },
+    "/api/interactions": {
+      "get": {
+        "tags": [
+          "محتوا و رسانه"
+        ],
+        "summary": "تعامل با محتوا",
+        "description": "مسیر عمومی یا متناسب با نشست کاربر؛ دسترسی و داده‌های شخصی با قوانین رواج محدود می‌شوند.",
+        "operationId": "related_3_GET",
+        "parameters": [
+          {
+            "name": "entityType",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "slug",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "نیازمند نشست"
+          },
+          "403": {
+            "description": "اجازه لازم وجود ندارد"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "محتوا و رسانه"
+        ],
+        "summary": "تعامل با محتوا — POST",
+        "description": "درخواست تغییر داده، آپلود یا عملیات حساس؛ اجرا در Swagger غیرفعال است. ممکن است نیازمند نشست، مالکیت، ضد CSRF و محتوای چندبخشی باشد.",
+        "operationId": "related_3_POST",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "entityType",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "slug",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "شِمای عمومی فیلدهای قابل شناسایی؛ برای بعضی مسیرها مانند آپلود ممکن است فرم multipart یا پروتکل اختصاصی لازم باشد.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "entityType": {
+                    "description": "فیلد ورودی"
+                  },
+                  "slug": {
+                    "description": "فیلد ورودی"
+                  },
+                  "type": {
+                    "description": "فیلد ورودی"
+                  },
+                  "desiredState": {
+                    "description": "فیلد ورودی"
+                  },
+                  "requestId": {
+                    "description": "فیلد ورودی"
+                  },
+                  "analyticsContext": {
+                    "description": "فیلد ورودی"
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "نیازمند نشست"
+          },
+          "403": {
+            "description": "اجازه لازم وجود ندارد"
+          }
+        }
+      }
+    },
+    "/api/search/items": {
+      "get": {
+        "tags": [
+          "محتوا و رسانه"
+        ],
+        "summary": "جستجوی محتوا",
+        "description": "مسیر عمومی یا متناسب با نشست کاربر؛ دسترسی و داده‌های شخصی با قوانین رواج محدود می‌شوند.",
+        "operationId": "related_4_GET",
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "نیازمند نشست"
+          },
+          "403": {
+            "description": "اجازه لازم وجود ندارد"
+          }
+        }
+      }
+    },
+    "/api/search/makers": {
+      "get": {
+        "tags": [
+          "محتوا و رسانه"
+        ],
+        "summary": "جستجوی سازنده‌ها",
+        "description": "مسیر عمومی یا متناسب با نشست کاربر؛ دسترسی و داده‌های شخصی با قوانین رواج محدود می‌شوند.",
+        "operationId": "related_5_GET",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "نیازمند نشست"
+          },
+          "403": {
+            "description": "اجازه لازم وجود ندارد"
+          }
+        }
+      }
+    },
+    "/api/upload/capabilities": {
+      "get": {
+        "tags": [
+          "محتوا و رسانه"
+        ],
+        "summary": "قابلیت‌های آپلود",
+        "description": "مسیر عمومی یا متناسب با نشست کاربر؛ دسترسی و داده‌های شخصی با قوانین رواج محدود می‌شوند.",
+        "operationId": "related_6_GET",
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "نیازمند نشست"
+          },
+          "403": {
+            "description": "اجازه لازم وجود ندارد"
+          }
+        }
+      }
+    },
+    "/api/upload": {
+      "post": {
+        "tags": [
+          "محتوا و رسانه"
+        ],
+        "summary": "آپلود رسانه — POST",
+        "description": "درخواست تغییر داده، آپلود یا عملیات حساس؛ اجرا در Swagger غیرفعال است. ممکن است نیازمند نشست، مالکیت، ضد CSRF و محتوای چندبخشی باشد.",
+        "operationId": "related_7_POST",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "requestBody": {
+          "description": "شِمای عمومی فیلدهای قابل شناسایی؛ برای بعضی مسیرها مانند آپلود ممکن است فرم multipart یا پروتکل اختصاصی لازم باشد.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "نیازمند نشست"
+          },
+          "403": {
+            "description": "اجازه لازم وجود ندارد"
+          }
+        }
+      }
+    },
+    "/api/upload/client": {
+      "post": {
+        "tags": [
+          "محتوا و رسانه"
+        ],
+        "summary": "آپلود مستقیم کلاینت — POST",
+        "description": "درخواست تغییر داده، آپلود یا عملیات حساس؛ اجرا در Swagger غیرفعال است. ممکن است نیازمند نشست، مالکیت، ضد CSRF و محتوای چندبخشی باشد.",
+        "operationId": "related_8_POST",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "requestBody": {
+          "description": "شِمای عمومی فیلدهای قابل شناسایی؛ برای بعضی مسیرها مانند آپلود ممکن است فرم multipart یا پروتکل اختصاصی لازم باشد.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "description": "فیلد ورودی"
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "نیازمند نشست"
+          },
+          "403": {
+            "description": "اجازه لازم وجود ندارد"
+          }
+        }
+      }
+    },
+    "/api/upload/finalize": {
+      "post": {
+        "tags": [
+          "محتوا و رسانه"
+        ],
+        "summary": "نهایی کردن آپلود — POST",
+        "description": "درخواست تغییر داده، آپلود یا عملیات حساس؛ اجرا در Swagger غیرفعال است. ممکن است نیازمند نشست، مالکیت، ضد CSRF و محتوای چندبخشی باشد.",
+        "operationId": "related_9_POST",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "requestBody": {
+          "description": "شِمای عمومی فیلدهای قابل شناسایی؛ برای بعضی مسیرها مانند آپلود ممکن است فرم multipart یا پروتکل اختصاصی لازم باشد.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "sessionId": {
+                    "description": "فیلد ورودی"
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "نیازمند نشست"
+          },
+          "403": {
+            "description": "اجازه لازم وجود ندارد"
+          }
+        }
+      }
+    }
+  }
+}

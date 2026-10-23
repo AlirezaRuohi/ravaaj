@@ -1,0 +1,577 @@
+{
+  "paths": {
+    "/api/me/referrals/invite": {
+      "post": {
+        "tags": [
+          "پنل کاربری"
+        ],
+        "summary": "ارسال دعوت ارجاعی — POST",
+        "operationId": "panel3_0_POST",
+        "description": "عملیات پنل کاربری رواج؛ برای عملیات مالی، بازگشت 200 به معنی تأیید پرداخت نیست. نشست و مجوزهای لازم در سرور بررسی می‌شوند.",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "description": "صرفاً مستندات مقدماتی فیلدهای موجود در پیاده‌سازی؛ برای تراکنش واقعی از UI سایت استفاده کنید.",
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم است"
+          },
+          "403": {
+            "description": "دسترسی مجاز نیست"
+          }
+        }
+      }
+    },
+    "/api/me/referrals": {
+      "get": {
+        "tags": [
+          "پنل کاربری"
+        ],
+        "summary": "دعوت‌های ارجاعی",
+        "operationId": "panel3_1_GET",
+        "description": "عملیات پنل کاربری رواج؛ برای عملیات مالی، بازگشت 200 به معنی تأیید پرداخت نیست. نشست و مجوزهای لازم در سرور بررسی می‌شوند.",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "پاسخ عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم است"
+          },
+          "403": {
+            "description": "دسترسی مجاز نیست"
+          }
+        }
+      }
+    },
+    "/api/me/revenue/checkout": {
+      "get": {
+        "tags": [
+          "پنل کاربری"
+        ],
+        "summary": "فرایند خرید خدمات",
+        "operationId": "panel3_2_GET",
+        "description": "عملیات پنل کاربری رواج؛ برای عملیات مالی، بازگشت 200 به معنی تأیید پرداخت نیست. نشست و مجوزهای لازم در سرور بررسی می‌شوند.",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "purpose",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "promotion",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "plan",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cycle",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم است"
+          },
+          "403": {
+            "description": "دسترسی مجاز نیست"
+          }
+        }
+      }
+    },
+    "/api/me/revenue/entitlements": {
+      "get": {
+        "tags": [
+          "پنل کاربری"
+        ],
+        "summary": "مجوزها و دسترسی‌های خریداری‌شده",
+        "operationId": "panel3_3_GET",
+        "description": "عملیات پنل کاربری رواج؛ برای عملیات مالی، بازگشت 200 به معنی تأیید پرداخت نیست. نشست و مجوزهای لازم در سرور بررسی می‌شوند.",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "پاسخ عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم است"
+          },
+          "403": {
+            "description": "دسترسی مجاز نیست"
+          }
+        }
+      }
+    },
+    "/api/me/revenue/insights/{slug}": {
+      "get": {
+        "tags": [
+          "پنل کاربری"
+        ],
+        "summary": "آمار درآمد محصول",
+        "operationId": "panel3_4_GET",
+        "description": "عملیات پنل کاربری رواج؛ برای عملیات مالی، بازگشت 200 به معنی تأیید پرداخت نیست. نشست و مجوزهای لازم در سرور بررسی می‌شوند.",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم است"
+          },
+          "403": {
+            "description": "دسترسی مجاز نیست"
+          }
+        }
+      }
+    },
+    "/api/me/revenue/insights": {
+      "get": {
+        "tags": [
+          "پنل کاربری"
+        ],
+        "summary": "گزارش‌های درآمد",
+        "operationId": "panel3_5_GET",
+        "description": "عملیات پنل کاربری رواج؛ برای عملیات مالی، بازگشت 200 به معنی تأیید پرداخت نیست. نشست و مجوزهای لازم در سرور بررسی می‌شوند.",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "پاسخ عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم است"
+          },
+          "403": {
+            "description": "دسترسی مجاز نیست"
+          }
+        }
+      }
+    },
+    "/api/me/revenue/overview": {
+      "get": {
+        "tags": [
+          "پنل کاربری"
+        ],
+        "summary": "خلاصه درآمد",
+        "operationId": "panel3_6_GET",
+        "description": "عملیات پنل کاربری رواج؛ برای عملیات مالی، بازگشت 200 به معنی تأیید پرداخت نیست. نشست و مجوزهای لازم در سرور بررسی می‌شوند.",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "پاسخ عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم است"
+          },
+          "403": {
+            "description": "دسترسی مجاز نیست"
+          }
+        }
+      }
+    },
+    "/api/me/revenue/promotions": {
+      "get": {
+        "tags": [
+          "پنل کاربری"
+        ],
+        "summary": "پیشنهادهای ویژه",
+        "operationId": "panel3_7_GET",
+        "description": "عملیات پنل کاربری رواج؛ برای عملیات مالی، بازگشت 200 به معنی تأیید پرداخت نیست. نشست و مجوزهای لازم در سرور بررسی می‌شوند.",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "پاسخ عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم است"
+          },
+          "403": {
+            "description": "دسترسی مجاز نیست"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "پنل کاربری"
+        ],
+        "summary": "پیشنهادهای ویژه — POST",
+        "operationId": "panel3_7_POST",
+        "description": "عملیات پنل کاربری رواج؛ برای عملیات مالی، بازگشت 200 به معنی تأیید پرداخت نیست. نشست و مجوزهای لازم در سرور بررسی می‌شوند.",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "description": "صرفاً مستندات مقدماتی فیلدهای موجود در پیاده‌سازی؛ برای تراکنش واقعی از UI سایت استفاده کنید.",
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "packageKey": {
+                    "description": "ورودی"
+                  },
+                  "productId": {
+                    "description": "ورودی"
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم است"
+          },
+          "403": {
+            "description": "دسترسی مجاز نیست"
+          }
+        }
+      }
+    },
+    "/api/me/revenue/subscriptions": {
+      "get": {
+        "tags": [
+          "پنل کاربری"
+        ],
+        "summary": "اشتراک‌های کاربر",
+        "operationId": "panel3_8_GET",
+        "description": "عملیات پنل کاربری رواج؛ برای عملیات مالی، بازگشت 200 به معنی تأیید پرداخت نیست. نشست و مجوزهای لازم در سرور بررسی می‌شوند.",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "پاسخ عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم است"
+          },
+          "403": {
+            "description": "دسترسی مجاز نیست"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "پنل کاربری"
+        ],
+        "summary": "اشتراک‌های کاربر — PATCH",
+        "operationId": "panel3_8_PATCH",
+        "description": "عملیات پنل کاربری رواج؛ برای عملیات مالی، بازگشت 200 به معنی تأیید پرداخت نیست. نشست و مجوزهای لازم در سرور بررسی می‌شوند.",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "description": "صرفاً مستندات مقدماتی فیلدهای موجود در پیاده‌سازی؛ برای تراکنش واقعی از UI سایت استفاده کنید.",
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "description": "ورودی"
+                  },
+                  "userId": {
+                    "description": "ورودی"
+                  },
+                  "requestedWorkspaceId": {
+                    "description": "ورودی"
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم است"
+          },
+          "403": {
+            "description": "دسترسی مجاز نیست"
+          }
+        }
+      }
+    },
+    "/api/me/security/password": {
+      "get": {
+        "tags": [
+          "پنل کاربری"
+        ],
+        "summary": "تغییر رمز ورود",
+        "operationId": "panel3_9_GET",
+        "description": "عملیات پنل کاربری رواج؛ برای عملیات مالی، بازگشت 200 به معنی تأیید پرداخت نیست. نشست و مجوزهای لازم در سرور بررسی می‌شوند.",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "پاسخ عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم است"
+          },
+          "403": {
+            "description": "دسترسی مجاز نیست"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "پنل کاربری"
+        ],
+        "summary": "تغییر رمز ورود — POST",
+        "operationId": "panel3_9_POST",
+        "description": "عملیات پنل کاربری رواج؛ برای عملیات مالی، بازگشت 200 به معنی تأیید پرداخت نیست. نشست و مجوزهای لازم در سرور بررسی می‌شوند.",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "description": "صرفاً مستندات مقدماتی فیلدهای موجود در پیاده‌سازی؛ برای تراکنش واقعی از UI سایت استفاده کنید.",
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "password": {
+                    "description": "ورودی"
+                  },
+                  "confirmPassword": {
+                    "description": "ورودی"
+                  },
+                  "currentPassword": {
+                    "description": "ورودی"
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم است"
+          },
+          "403": {
+            "description": "دسترسی مجاز نیست"
+          }
+        }
+      }
+    }
+  }
+}

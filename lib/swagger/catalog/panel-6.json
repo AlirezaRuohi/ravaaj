@@ -1,0 +1,591 @@
+{
+  "paths": {
+    "/api/me/workspaces/{id}/slug": {
+      "patch": {
+        "tags": [
+          "هویت و تیم"
+        ],
+        "summary": "تغییر اسلاگ فضای کاری — PATCH",
+        "description": "API فضای کاری با کنترل نقش و مالکیت. تغییر مالکیت و اسلاگ عملیات حساس هستند و فقط در پنل اصلی انجام شوند.",
+        "operationId": "panel6_0_PATCH",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "پارامترهای قابل استخراج؛ ساختار و الزامات نهایی برعهده سرور.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "عملیات موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم"
+          },
+          "403": {
+            "description": "مجوز کافی نیست"
+          }
+        }
+      }
+    },
+    "/api/me/workspaces/{id}/team/invites/{inviteId}": {
+      "post": {
+        "tags": [
+          "هویت و تیم"
+        ],
+        "summary": "مدیریت دعوت تیم — POST",
+        "description": "API فضای کاری با کنترل نقش و مالکیت. تغییر مالکیت و اسلاگ عملیات حساس هستند و فقط در پنل اصلی انجام شوند.",
+        "operationId": "panel6_1_POST",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "inviteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "پارامترهای قابل استخراج؛ ساختار و الزامات نهایی برعهده سرور.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "description": "فیلد ورودی"
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "عملیات موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم"
+          },
+          "403": {
+            "description": "مجوز کافی نیست"
+          }
+        }
+      }
+    },
+    "/api/me/workspaces/{id}/team/invites": {
+      "get": {
+        "tags": [
+          "هویت و تیم"
+        ],
+        "summary": "دعوت‌های تیم فضای کاری",
+        "description": "API فضای کاری با کنترل نقش و مالکیت. تغییر مالکیت و اسلاگ عملیات حساس هستند و فقط در پنل اصلی انجام شوند.",
+        "operationId": "panel6_2_GET",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "عملیات موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم"
+          },
+          "403": {
+            "description": "مجوز کافی نیست"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "هویت و تیم"
+        ],
+        "summary": "دعوت‌های تیم فضای کاری — POST",
+        "description": "API فضای کاری با کنترل نقش و مالکیت. تغییر مالکیت و اسلاگ عملیات حساس هستند و فقط در پنل اصلی انجام شوند.",
+        "operationId": "panel6_2_POST",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "پارامترهای قابل استخراج؛ ساختار و الزامات نهایی برعهده سرور.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "identifier": {
+                    "description": "فیلد ورودی"
+                  },
+                  "displayName": {
+                    "description": "فیلد ورودی"
+                  },
+                  "publicTitle": {
+                    "description": "فیلد ورودی"
+                  },
+                  "publicBio": {
+                    "description": "فیلد ورودی"
+                  },
+                  "avatarUrl": {
+                    "description": "فیلد ورودی"
+                  },
+                  "portfolioUrl": {
+                    "description": "فیلد ورودی"
+                  },
+                  "websiteUrl": {
+                    "description": "فیلد ورودی"
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "عملیات موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم"
+          },
+          "403": {
+            "description": "مجوز کافی نیست"
+          }
+        }
+      }
+    },
+    "/api/me/workspaces/{id}/team/members/{memberId}": {
+      "patch": {
+        "tags": [
+          "هویت و تیم"
+        ],
+        "summary": "مدیریت عضو تیم فضای کاری — PATCH",
+        "description": "API فضای کاری با کنترل نقش و مالکیت. تغییر مالکیت و اسلاگ عملیات حساس هستند و فقط در پنل اصلی انجام شوند.",
+        "operationId": "panel6_3_PATCH",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "memberId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "پارامترهای قابل استخراج؛ ساختار و الزامات نهایی برعهده سرور.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "displayName": {
+                    "description": "فیلد ورودی"
+                  },
+                  "publicTitle": {
+                    "description": "فیلد ورودی"
+                  },
+                  "publicBio": {
+                    "description": "فیلد ورودی"
+                  },
+                  "portfolioUrl": {
+                    "description": "فیلد ورودی"
+                  },
+                  "websiteUrl": {
+                    "description": "فیلد ورودی"
+                  },
+                  "managerVisible": {
+                    "description": "فیلد ورودی"
+                  },
+                  "publicOrder": {
+                    "description": "فیلد ورودی"
+                  },
+                  "remove": {
+                    "description": "فیلد ورودی"
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "عملیات موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم"
+          },
+          "403": {
+            "description": "مجوز کافی نیست"
+          }
+        }
+      }
+    },
+    "/api/me/workspaces/{id}/team/members": {
+      "get": {
+        "tags": [
+          "هویت و تیم"
+        ],
+        "summary": "اعضای تیم فضای کاری",
+        "description": "API فضای کاری با کنترل نقش و مالکیت. تغییر مالکیت و اسلاگ عملیات حساس هستند و فقط در پنل اصلی انجام شوند.",
+        "operationId": "panel6_4_GET",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "عملیات موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم"
+          },
+          "403": {
+            "description": "مجوز کافی نیست"
+          }
+        }
+      }
+    },
+    "/api/me/workspaces/invites": {
+      "post": {
+        "tags": [
+          "هویت و تیم"
+        ],
+        "summary": "دعوت‌های دریافت‌شده — POST",
+        "description": "API فضای کاری با کنترل نقش و مالکیت. تغییر مالکیت و اسلاگ عملیات حساس هستند و فقط در پنل اصلی انجام شوند.",
+        "operationId": "panel6_5_POST",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "description": "پارامترهای قابل استخراج؛ ساختار و الزامات نهایی برعهده سرور.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "description": "فیلد ورودی"
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "عملیات موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم"
+          },
+          "403": {
+            "description": "مجوز کافی نیست"
+          }
+        }
+      }
+    },
+    "/api/me/workspaces/ownership-transfer": {
+      "post": {
+        "tags": [
+          "هویت و تیم"
+        ],
+        "summary": "انتقال مالکیت فضای کاری — POST",
+        "description": "API فضای کاری با کنترل نقش و مالکیت. تغییر مالکیت و اسلاگ عملیات حساس هستند و فقط در پنل اصلی انجام شوند.",
+        "operationId": "panel6_6_POST",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "description": "پارامترهای قابل استخراج؛ ساختار و الزامات نهایی برعهده سرور.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "entityType": {
+                    "description": "فیلد ورودی"
+                  },
+                  "sourceWorkspaceId": {
+                    "description": "فیلد ورودی"
+                  },
+                  "targetWorkspaceId": {
+                    "description": "فیلد ورودی"
+                  },
+                  "slug": {
+                    "description": "فیلد ورودی"
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "عملیات موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم"
+          },
+          "403": {
+            "description": "مجوز کافی نیست"
+          }
+        }
+      }
+    },
+    "/api/me/workspaces": {
+      "get": {
+        "tags": [
+          "هویت و تیم"
+        ],
+        "summary": "فضاهای کاری حساب",
+        "description": "API فضای کاری با کنترل نقش و مالکیت. تغییر مالکیت و اسلاگ عملیات حساس هستند و فقط در پنل اصلی انجام شوند.",
+        "operationId": "panel6_7_GET",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "عملیات موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم"
+          },
+          "403": {
+            "description": "مجوز کافی نیست"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "هویت و تیم"
+        ],
+        "summary": "فضاهای کاری حساب — POST",
+        "description": "API فضای کاری با کنترل نقش و مالکیت. تغییر مالکیت و اسلاگ عملیات حساس هستند و فقط در پنل اصلی انجام شوند.",
+        "operationId": "panel6_7_POST",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "description": "پارامترهای قابل استخراج؛ ساختار و الزامات نهایی برعهده سرور.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "displayName": {
+                    "description": "فیلد ورودی"
+                  },
+                  "slug": {
+                    "description": "فیلد ورودی"
+                  },
+                  "organizationType": {
+                    "description": "فیلد ورودی"
+                  },
+                  "websiteUrl": {
+                    "description": "فیلد ورودی"
+                  },
+                  "industry": {
+                    "description": "فیلد ورودی"
+                  },
+                  "city": {
+                    "description": "فیلد ورودی"
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "عملیات موفق",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم"
+          },
+          "403": {
+            "description": "مجوز کافی نیست"
+          }
+        }
+      }
+    }
+  }
+}

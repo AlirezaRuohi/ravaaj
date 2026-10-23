@@ -1,0 +1,638 @@
+{
+  "paths": {
+    "/api/me/addresses": {
+      "get": {
+        "tags": [
+          "پنل کاربری"
+        ],
+        "summary": "نشانی‌های کاربر",
+        "description": "مسیر موجود در کد رواج. نیازمند نشست معتبر حساب و رعایت دسترسی‌های مالکیت و سایر کنترل‌های سمت سرور.",
+        "operationId": "meaddressesGET",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "پارامتر درخواست"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق؛ ساختار متناسب با عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "نشست کاربری لازم است"
+          },
+          "403": {
+            "description": "اجازه دسترسی وجود ندارد"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "پنل کاربری"
+        ],
+        "summary": "نشانی‌های کاربر — PATCH",
+        "description": "مسیر موجود در کد رواج. نیازمند نشست معتبر حساب و رعایت دسترسی‌های مالکیت و سایر کنترل‌های سمت سرور.",
+        "operationId": "meaddressesPATCH",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "پارامتر درخواست"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "description": "ساختار داده بر اساس فیلدهای قابل مشاهده در پیاده‌سازی؛ فیلدهای الزامی و قواعد تجاری توسط سرور تعیین می‌شوند.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "description": "فیلد ورودی",
+                    "nullable": true
+                  },
+                  "label": {
+                    "description": "فیلد ورودی",
+                    "nullable": true
+                  },
+                  "recipientName": {
+                    "description": "فیلد ورودی",
+                    "nullable": true
+                  },
+                  "recipientPhone": {
+                    "description": "فیلد ورودی",
+                    "nullable": true
+                  },
+                  "province": {
+                    "description": "فیلد ورودی",
+                    "nullable": true
+                  },
+                  "city": {
+                    "description": "فیلد ورودی",
+                    "nullable": true
+                  },
+                  "address": {
+                    "description": "فیلد ورودی",
+                    "nullable": true
+                  },
+                  "postalCode": {
+                    "description": "فیلد ورودی",
+                    "nullable": true
+                  },
+                  "isDefault": {
+                    "description": "فیلد ورودی",
+                    "nullable": true
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق؛ ساختار متناسب با عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "نشست کاربری لازم است"
+          },
+          "403": {
+            "description": "اجازه دسترسی وجود ندارد"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "پنل کاربری"
+        ],
+        "summary": "نشانی‌های کاربر — DELETE",
+        "description": "مسیر موجود در کد رواج. نیازمند نشست معتبر حساب و رعایت دسترسی‌های مالکیت و سایر کنترل‌های سمت سرور.",
+        "operationId": "meaddressesDELETE",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "پارامتر درخواست"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "description": "ساختار داده بر اساس فیلدهای قابل مشاهده در پیاده‌سازی؛ فیلدهای الزامی و قواعد تجاری توسط سرور تعیین می‌شوند.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "description": "فیلد ورودی",
+                    "nullable": true
+                  },
+                  "label": {
+                    "description": "فیلد ورودی",
+                    "nullable": true
+                  },
+                  "recipientName": {
+                    "description": "فیلد ورودی",
+                    "nullable": true
+                  },
+                  "recipientPhone": {
+                    "description": "فیلد ورودی",
+                    "nullable": true
+                  },
+                  "province": {
+                    "description": "فیلد ورودی",
+                    "nullable": true
+                  },
+                  "city": {
+                    "description": "فیلد ورودی",
+                    "nullable": true
+                  },
+                  "address": {
+                    "description": "فیلد ورودی",
+                    "nullable": true
+                  },
+                  "postalCode": {
+                    "description": "فیلد ورودی",
+                    "nullable": true
+                  },
+                  "isDefault": {
+                    "description": "فیلد ورودی",
+                    "nullable": true
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق؛ ساختار متناسب با عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "نشست کاربری لازم است"
+          },
+          "403": {
+            "description": "اجازه دسترسی وجود ندارد"
+          }
+        }
+      }
+    },
+    "/api/me/campaign-tracking": {
+      "get": {
+        "tags": [
+          "پنل کاربری"
+        ],
+        "summary": "پیگیری همراهی‌ها",
+        "description": "مسیر موجود در کد رواج. نیازمند نشست معتبر حساب و رعایت دسترسی‌های مالکیت و سایر کنترل‌های سمت سرور.",
+        "operationId": "mecampaign_trackingGET",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق؛ ساختار متناسب با عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "نشست کاربری لازم است"
+          },
+          "403": {
+            "description": "اجازه دسترسی وجود ندارد"
+          }
+        }
+      }
+    },
+    "/api/me/campaigns": {
+      "get": {
+        "tags": [
+          "پنل کاربری"
+        ],
+        "summary": "همراهی‌های من",
+        "description": "مسیر موجود در کد رواج. نیازمند نشست معتبر حساب و رعایت دسترسی‌های مالکیت و سایر کنترل‌های سمت سرور.",
+        "operationId": "mecampaignsGET",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "پارامتر درخواست"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق؛ ساختار متناسب با عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "نشست کاربری لازم است"
+          },
+          "403": {
+            "description": "اجازه دسترسی وجود ندارد"
+          }
+        }
+      }
+    },
+    "/api/me/creator-verification": {
+      "get": {
+        "tags": [
+          "پنل کاربری"
+        ],
+        "summary": "احراز هویت سازنده",
+        "description": "مسیر موجود در کد رواج. نیازمند نشست معتبر حساب و رعایت دسترسی‌های مالکیت و سایر کنترل‌های سمت سرور.",
+        "operationId": "mecreator_verificationGET",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "پارامتر درخواست"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق؛ ساختار متناسب با عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "نشست کاربری لازم است"
+          },
+          "403": {
+            "description": "اجازه دسترسی وجود ندارد"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "پنل کاربری"
+        ],
+        "summary": "احراز هویت سازنده — POST",
+        "description": "مسیر موجود در کد رواج. نیازمند نشست معتبر حساب و رعایت دسترسی‌های مالکیت و سایر کنترل‌های سمت سرور.",
+        "operationId": "mecreator_verificationPOST",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "پارامتر درخواست"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "description": "ساختار داده بر اساس فیلدهای قابل مشاهده در پیاده‌سازی؛ فیلدهای الزامی و قواعد تجاری توسط سرور تعیین می‌شوند.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "workspaceId": {
+                    "description": "فیلد ورودی",
+                    "nullable": true
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق؛ ساختار متناسب با عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "نشست کاربری لازم است"
+          },
+          "403": {
+            "description": "اجازه دسترسی وجود ندارد"
+          }
+        }
+      }
+    },
+    "/api/me/dashboard-overview": {
+      "get": {
+        "tags": [
+          "پنل کاربری"
+        ],
+        "summary": "خلاصه داشبورد",
+        "description": "مسیر موجود در کد رواج. نیازمند نشست معتبر حساب و رعایت دسترسی‌های مالکیت و سایر کنترل‌های سمت سرور.",
+        "operationId": "medashboard_overviewGET",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "پارامتر درخواست"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق؛ ساختار متناسب با عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "نشست کاربری لازم است"
+          },
+          "403": {
+            "description": "اجازه دسترسی وجود ندارد"
+          }
+        }
+      }
+    },
+    "/api/me/data-export": {
+      "get": {
+        "tags": [
+          "پنل کاربری"
+        ],
+        "summary": "خروجی داده‌های حساب",
+        "description": "مسیر موجود در کد رواج. نیازمند نشست معتبر حساب و رعایت دسترسی‌های مالکیت و سایر کنترل‌های سمت سرور.",
+        "operationId": "medata_exportGET",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق؛ ساختار متناسب با عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "نشست کاربری لازم است"
+          },
+          "403": {
+            "description": "اجازه دسترسی وجود ندارد"
+          }
+        }
+      }
+    },
+    "/api/me/discussions": {
+      "get": {
+        "tags": [
+          "پنل کاربری"
+        ],
+        "summary": "گفت‌وگوهای من",
+        "description": "مسیر موجود در کد رواج. نیازمند نشست معتبر حساب و رعایت دسترسی‌های مالکیت و سایر کنترل‌های سمت سرور.",
+        "operationId": "mediscussionsGET",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق؛ ساختار متناسب با عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "نشست کاربری لازم است"
+          },
+          "403": {
+            "description": "اجازه دسترسی وجود ندارد"
+          }
+        }
+      }
+    },
+    "/api/me/interactions": {
+      "get": {
+        "tags": [
+          "پنل کاربری"
+        ],
+        "summary": "تعامل‌های من",
+        "description": "مسیر موجود در کد رواج. نیازمند نشست معتبر حساب و رعایت دسترسی‌های مالکیت و سایر کنترل‌های سمت سرور.",
+        "operationId": "meinteractionsGET",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق؛ ساختار متناسب با عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "نشست کاربری لازم است"
+          },
+          "403": {
+            "description": "اجازه دسترسی وجود ندارد"
+          }
+        }
+      }
+    },
+    "/api/me/nav-badges": {
+      "get": {
+        "tags": [
+          "پنل کاربری"
+        ],
+        "summary": "نشان‌های ناوبری",
+        "description": "مسیر موجود در کد رواج. نیازمند نشست معتبر حساب و رعایت دسترسی‌های مالکیت و سایر کنترل‌های سمت سرور.",
+        "operationId": "menav_badgesGET",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق؛ ساختار متناسب با عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "نشست کاربری لازم است"
+          },
+          "403": {
+            "description": "اجازه دسترسی وجود ندارد"
+          }
+        }
+      }
+    },
+    "/api/me/needs": {
+      "get": {
+        "tags": [
+          "پنل کاربری"
+        ],
+        "summary": "نیازهای من",
+        "description": "مسیر موجود در کد رواج. نیازمند نشست معتبر حساب و رعایت دسترسی‌های مالکیت و سایر کنترل‌های سمت سرور.",
+        "operationId": "meneedsGET",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "پارامتر درخواست"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق؛ ساختار متناسب با عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "نشست کاربری لازم است"
+          },
+          "403": {
+            "description": "اجازه دسترسی وجود ندارد"
+          }
+        }
+      }
+    }
+  }
+}
