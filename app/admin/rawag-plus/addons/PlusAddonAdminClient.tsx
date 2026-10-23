@@ -89,7 +89,7 @@ export default function PlusAddonAdminClient() {
       <div>
         <div className="flex items-center gap-2 text-xs font-black text-violet-700"><SlidersHorizontal size={17}/> مدیریت رواج پلاس</div>
         <h1 className="mt-2 text-2xl font-black text-slate-950">مدیریت نمایش، آمادگی و سفارش خدمات</h1>
-        <p className="mt-2 text-sm leading-7 text-slate-600">برای هر خدمت نمایش عمومی، دسترسی به جزئیات و آمادگی ارائه را مستقل تنظیم کن. فروش فقط پس از اتصال مسیر سفارش و تایید عملیاتی باز می‌شود؛ فعلا غیرفعال است.</p>
+        <p className="mt-2 text-sm leading-7 text-slate-600">نمایش عمومی، مشاهده جزئیات و آمادگی ارائه هر خدمت به‌صورت مستقل تنظیم می‌شود.</p>
       </div>
       <div className="flex flex-wrap gap-2">
         <Link href="/admin/rawag-plus" className={secondary}>بازگشت به رواج پلاس</Link>
@@ -102,14 +102,14 @@ export default function PlusAddonAdminClient() {
     <div className="grid gap-3">
       {services.map((item) => {
         const changed = item.enabled !== saved[item.id]?.enabled || item.visible !== saved[item.id]?.visible || item.deliveryReady !== saved[item.id]?.deliveryReady;
-        return <section key={item.id} className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+        return <section key={item.id} className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
           <div className="min-w-0">
             <h2 className="text-base font-black text-slate-900">{item.title}</h2>
             <p className="mt-1 text-xs text-slate-500">{item.id}</p>
             <p className="mt-2 text-xs font-bold text-slate-600">
               {item.visible ? "در صفحه عمومی نمایش داده می‌شود" : "از صفحه عمومی پنهان است"}
               {" · "}
-              {item.enabled ? "جزئیات قابل مشاهده" : "جزئیات غیرفعال است"}
+              {item.enabled ? "مشاهده جزئیات فعال" : "مشاهده جزئیات غیرفعال"}
               {" · "}
               {item.deliveryReady ? "آمادگی ارائه تایید شده" : "ارائه هنوز آماده نیست"}
               {" · "}
@@ -138,15 +138,17 @@ export default function PlusAddonAdminClient() {
             </label>
             <label className="min-w-[190px] flex-1 text-xs font-bold text-slate-600">
               دلیل تغییر
-              <input className="admin-input mt-1 w-full" maxLength={500} value={reasons[item.id] ?? ""}
+              <input className="admin-input mt-1 w-full" maxLength={500} aria-describedby={"plus-reason-help-" + item.id} value={reasons[item.id] ?? ""}
                 onChange={(event) => setReasons((old) => ({ ...old, [item.id]: event.target.value }))}
                 placeholder="علت تنظیم این خدمت…" />
+              <span id={"plus-reason-help-" + item.id} className={"mt-1 block text-[11px] " + (changed && (reasons[item.id]?.trim().length ?? 0) < 8 ? "text-rose-600" : "text-slate-500")}>{changed ? "برای ذخیره تغییر، حداقل ۸ نویسه دلیل بنویس." : "برای تغییر وضعیت، دلیل لازم است."}</span>
             </label>
             <button type="button" disabled={!changed || !!busyId || (reasons[item.id]?.trim().length ?? 0) < 8} className={primary}
               onClick={() => void save(item)}>
               {busyId === item.id ? <Loader2 className="h-4 w-4 animate-spin"/> : <Save size={15}/>} ذخیره
             </button>
           </div>
+          {feedback[item.id] ? <p role={feedback[item.id].ok ? "status" : "alert"} className={"rounded-lg px-3 py-2 text-xs font-bold " + (feedback[item.id].ok ? "bg-emerald-50 text-emerald-800" : "bg-rose-50 text-rose-800")}>{feedback[item.id].text}</p> : null}
         </section>;
       })}
     </div>}
