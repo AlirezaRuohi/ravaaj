@@ -66,6 +66,7 @@ enum PaymentPurpose {
   promotion_purchase
   subscription_payment
   b2b_purchase
+  plus_addon_purchase
 }
 
 enum WorkspaceType {
