@@ -16,6 +16,7 @@ type Plan = {
   key: string; name: string; description: string; audience: string;
   memberLimit: number; mediaMiB: number; storageMiB: number;
   price: number | null; currency: string; configured: boolean; purchaseEnabled: boolean;
+  account: Record<string, number | boolean>; workspaceBenefits: Record<string, number | boolean>;
 };
 type Addon = {
   id: string; title: string; description: string; details: string;
@@ -49,12 +50,12 @@ type Billing = {
 };
 const sections: Record<PlusSection, { title: string; subtitle: string }> = {
   plans: { title: "پلن‌ها و اشتراک", subtitle: "پلن فعلی، قیمت‌های ثبت‌شده و وضعیت اشتراک فضای کاری" },
-  services: { title: "خدمات تکی", subtitle: "یک کاتالوگ واحد، بدون انتخاب مجدد خدمت در صفحه‌ای دیگر" },
-  benefits: { title: "امکانات من", subtitle: "مصرف واقعی، سقف‌های فعلی و مسیرهای قابل استفاده" },
-  tracking: { title: "پیگیری خدمات", subtitle: "رسیدها و وضعیت درخواست‌ها، بدون نمایش وضعیت ساختگی" },
+  services: { title: "خدمات تکی", subtitle: "خدمات متناسب با نیازت را پیدا و بررسی کن" },
+  benefits: { title: "امکانات من", subtitle: "امکانات و سهمیه‌های واقعی پلن" },
+  tracking: { title: "پیگیری خدمات", subtitle: "وضعیت اشتراک‌ها و سفارش‌های خدمات" },
 };
-const tile = "min-w-0 rounded-[23px] border border-violet-100 bg-white p-4 shadow-[0_8px_28px_rgba(76,29,149,0.045)] sm:p-5";
-const soft = "transition-[border-color,background-color,box-shadow,transform] duration-200 ease-out motion-reduce:transition-none motion-reduce:transform-none hover:border-violet-200 hover:shadow-[0_15px_30px_rgba(76,29,149,0.09)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600";
+const tile = "plus-center-card min-w-0 rounded-[23px] border border-violet-100 bg-white p-4 shadow-[0_8px_28px_rgba(76,29,149,0.045)] sm:p-5";
+const soft = "transition-[border-color,background-color,box-shadow,transform] duration-[225ms] ease-out motion-reduce:transition-none motion-reduce:transform-none hover:-translate-y-0.5 hover:border-violet-300 hover:shadow-[0_16px_36px_rgba(76,29,149,0.12)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600";
 const action = "inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-xl border border-violet-200 bg-violet-50 px-3 py-2 text-xs font-black text-violet-700 transition-colors hover:bg-violet-100 focus-visible:outline-2 focus-visible:outline-violet-600 disabled:cursor-not-allowed disabled:opacity-45";
 const date = (v: string | null) => v ? new Intl.DateTimeFormat("fa-IR", { dateStyle: "medium" }).format(new Date(v)) : "ثبت نشده";
 const formatNumber = (n: number) => n.toLocaleString("fa-IR");
@@ -66,10 +67,45 @@ const benefits: Record<string, string[]> = {
   peak: ["امکانات کشف و رشد", "مدیریت فضای کاری تا ۵ عضو", "گزارش هفتگی و ظرفیت معرفی بیشتر"],
 };
 
+const normalizeSearch = (value: string) => value.toLocaleLowerCase("fa")
+  .replace(/[يى]/g, "ی").replace(/ك/g, "ک").replace(/[\u200c\u200d\u200e\u200f\s]+/g, " ").trim();
+const accountFields: Array<[string, string, string?]> = [
+  ["earlyPrivateMessages", "گفت‌وگوی پیش از عرضه"], ["partnerOffers", "پیشنهادهای همکاران"],
+  ["productSelectionRequestsPerMonth", "راهنمای انتخاب محصول", "درخواست در ماه"],
+  ["personalNotifications", "اعلان‌های شخصی"], ["adFree", "حذف تبلیغات مشمول"],
+  ["prioritySupport", "پشتیبانی اولویت‌دار"],
+];
+const workspaceFields: Array<[string, string, string?]> = [
+  ["customReactionsPerContent", "واکنش‌های سفارشی", "واکنش برای هر محتوا"],
+  ["customFeedbackText", "فرم بازخورد سفارشی"],
+  ["advancedConversationManagement", "مدیریت پیشرفته گفت‌وگو"],
+  ["advancedAnalyticsAndExport", "گزارش و خروجی آمار پیشرفته"],
+  ["premiumProfileDesigns", "طرح‌ها و نشان‌های ویژه"],
+  ["weeklyPerformanceDigest", "گزارش هفتگی عملکرد"],
+  ["sevenDayBoostsPerMonth", "بوست هفت‌روزه", "در ماه"],
+  ["linkedinPostsPerMonth", "معرفی لینکدین", "پست در ماه"],
+  ["articlesPerPeriod", "مقاله معرفی", "مقاله در هر دوره"],
+  ["articlePeriodMonths", "دوره مقاله", "ماه"],
+  ["articleMinConsecutiveMonths", "حداقل تداوم مقاله", "ماه"],
+  ["followerCampaignsPerMonth", "کمپین دنبال‌کنندگان", "کمپین در ماه"],
+  ["followerRecipientsPerMonth", "ظرفیت مخاطبان کمپین", "نفر در ماه"],
+  ["consultationMinutesPerMonth", "مشاوره", "دقیقه در ماه"],
+];
+const describeQuota = (v: boolean | number, unit?: string) => typeof v === "boolean"
+  ? v ? "شامل پلن" : "در این پلن نیست" : v > 0 ? formatNumber(v) + (unit ? " " + unit : "") : "بدون سهمیه";
+const paymentStatus = (status: string): [string, string] => ({
+  created: ["ثبت اولیه", "bg-slate-100 text-slate-700"],
+  pending_gateway: ["در انتظار بررسی", "bg-amber-50 text-amber-800"],
+  success: ["تأییدشده", "bg-emerald-50 text-emerald-800"],
+  failed: ["ناموفق", "bg-rose-50 text-rose-800"],
+  refunded: ["بازگشت وجه", "bg-slate-100 text-slate-700"],
+} as Record<string, [string, string]>)[status] ?? ["در حال بررسی", "bg-amber-50 text-amber-800"];
 export default function PlusCenterClient({ section }: { section: PlusSection }) {
   const query = useSearchParams();
   const workspaceId = query.get("workspace")?.trim() || "";
   const [data, setData] = useState<PlusPayload | null>(null);
+  const [dataWorkspaceKey, setDataWorkspaceKey] = useState<string | null>(null);
+  const [closing, setClosing] = useState<"plan" | "addon" | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [refresh, setRefresh] = useState(0);
@@ -84,12 +120,15 @@ export default function PlusCenterClient({ section }: { section: PlusSection }) 
   const [billing, setBilling] = useState<Billing | null>(null);
   const [billingError, setBillingError] = useState("");
   const [billingLoading, setBillingLoading] = useState(false);
+  const billingWorkspaceId = !loading && !error && dataWorkspaceKey === workspaceId ? data?.workspace.id : null;
 
   useEffect(() => {
     const controller = new AbortController();
     const cancel = scheduleEffectTask(async () => {
       setLoading(true);
-      setError("");
+      setError(""); setData(null); setDataWorkspaceKey(null);
+      setSelected(null); setSelectedPlan(null); setClosing(null);
+      setBilling(null); setBillingError("");
       try {
         const args = new URLSearchParams();
         if (workspaceId) args.set("workspaceId", workspaceId);
@@ -98,32 +137,32 @@ export default function PlusCenterClient({ section }: { section: PlusSection }) 
         });
         const body = await response.json() as PlusPayload & { message?: string };
         if (!response.ok || !body.ok) throw new Error(body.message || "دریافت اطلاعات ناموفق بود.");
-        if (!controller.signal.aborted) setData(body);
+        if (!controller.signal.aborted) { setDataWorkspaceKey(workspaceId); setData(body); }
       } catch (cause) {
-        if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "اطلاعات رواج پلاس دریافت نشد.");
+        if (!controller.signal.aborted) { setData(null); setError(cause instanceof Error ? cause.message : "اطلاعات رواج پلاس دریافت نشد."); }
       } finally { if (!controller.signal.aborted) setLoading(false); }
     });
     return () => { cancel(); controller.abort(); };
   }, [workspaceId, refresh]);
 
   useEffect(() => {
-    if (section !== "tracking" || !data || !data.canManageFinance) return;
+    if (section !== "tracking" || !billingWorkspaceId || !data?.canManageFinance) return;
     const controller = new AbortController();
     const cancel = scheduleEffectTask(async () => {
-      setBillingLoading(true); setBillingError("");
+      setBillingLoading(true); setBillingError(""); setBilling(null);
       try {
         const args = new URLSearchParams();
-        if (data.workspace.id) args.set("workspaceId", data.workspace.id);
+        args.set("workspaceId", billingWorkspaceId);
         const response = await fetch("/api/me/revenue/subscriptions?" + args, { credentials: "same-origin", cache: "no-store", signal: controller.signal });
         const body = await response.json() as Billing & { message?: string };
         if (!response.ok || !body.ok) throw new Error(body.message || "سوابق دریافت نشد.");
         if (!controller.signal.aborted) setBilling(body);
       } catch (cause) {
-        if (!controller.signal.aborted) setBillingError(cause instanceof Error ? cause.message : "دریافت سوابق ناموفق بود.");
+        if (!controller.signal.aborted) { setBilling(null); setBillingError(cause instanceof Error ? cause.message : "دریافت سوابق ناموفق بود."); }
       } finally { if (!controller.signal.aborted) setBillingLoading(false); }
     });
     return () => { cancel(); controller.abort(); };
-  }, [section, data, refresh]);
+  }, [section, billingWorkspaceId, data?.canManageFinance]);
 
   useEffect(() => {
     if (!selected && !selectedPlan) return;
@@ -150,17 +189,18 @@ export default function PlusCenterClient({ section }: { section: PlusSection }) 
 
   const filtered = useMemo(() => (data?.addons ?? []).filter((item) =>
     (filter === "all" || item.category === filter)
-    && (item.title + " " + item.description).toLocaleLowerCase("fa").includes(search.trim().toLocaleLowerCase("fa"))
+    && normalizeSearch([item.title, item.description, item.details, item.unit].join(" ")).includes(normalizeSearch(search))
   ), [data?.addons, filter, search]);
 
   const openDetail = (item: Addon, event: MouseEvent<HTMLButtonElement>) => {
     opener.current = event.currentTarget;
     setSelected(item);
   };
-  const currentKey = data?.current.key || "free";
+  const visibleData = !loading && !error && dataWorkspaceKey === workspaceId ? data : null;
+  const currentKey = visibleData?.current.key || "free";
   const title = sections[section];
-  const currentPlan = data?.plans.find((plan) => plan.key === currentKey);
-  const free = !data?.current || currentKey === "free";
+  const currentPlan = visibleData?.plans.find((plan) => plan.key === currentKey);
+  const free = !visibleData?.current || currentKey === "free";
 
   return <main dir="rtl" className="w-full min-w-0 max-w-full space-y-4 pb-10">
     <DashboardPageHeader eyebrow="رواج پلاس" title={title.title} subtitle={title.subtitle} icon={Sparkles} />
@@ -171,7 +211,7 @@ export default function PlusCenterClient({ section }: { section: PlusSection }) 
     {loading ? <div role="status" className={tile + " flex items-center gap-3 text-sm font-bold text-slate-500"}>
       <Loader2 className="h-5 w-5 animate-spin text-violet-600"/> در حال دریافت اطلاعات فضای کاری…
     </div> : null}
-    {!loading && data ? <>
+    {visibleData ? <>
       <section className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-2xl border border-violet-100 bg-violet-50/60 px-4 py-3">
         <div className="min-w-0">
           <p className="text-[11px] font-bold text-slate-500">فضای کاری انتخاب‌شده</p>
@@ -180,7 +220,7 @@ export default function PlusCenterClient({ section }: { section: PlusSection }) 
         <span className="rounded-xl bg-white px-3 py-2 text-xs font-black text-violet-700">{data.current.name}</span>
       </section>
       {section === "plans" ? <>
-        {free ? <div className={tile + " flex min-w-0 flex-wrap items-center justify-between gap-2 py-3"}>
+        {free ? <div className={tile + " " + soft + " flex min-w-0 flex-wrap items-center justify-between gap-2 py-3"}>
           <p className="flex items-center gap-2 text-sm font-black text-slate-800"><ShieldCheck className="h-4 w-4 text-emerald-600" /> پلن رایگان <span className="rounded-full bg-emerald-50 px-2 py-1 text-[11px] text-emerald-700">فعال</span></p>
           <span className="text-xs font-bold text-slate-500">امکانات پایه حساب و فضای کاری</span>
         </div> : <div className={tile + " flex flex-wrap items-center justify-between gap-2 py-3"}>
