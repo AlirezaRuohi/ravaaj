@@ -339,23 +339,23 @@ export default function PlusCenterClient({ section }: { section: PlusSection }) 
             <h2 className="flex items-center gap-2 text-base font-black text-slate-900"><CreditCard className="h-5 w-5 text-violet-600"/> رسیدها و پرداخت‌ها</h2>
             {billing.billingHistory.length ? <div className="mt-4 grid gap-3 sm:grid-cols-2">{billing.billingHistory.map(item => <article key={item.id} className="min-w-0 rounded-xl border border-slate-100 p-3 text-xs">
               <p className="font-black text-slate-900">{money(item.payment.amount,"IRT")}</p>
-              <p className="mt-1 font-bold text-slate-500">وضعیت: {item.payment.status} · {date(item.payment.createdAt)}</p>
+              <p className="mt-1 font-bold text-slate-500">وضعیت: <span className={"inline-flex rounded-full px-2 py-1 " + paymentStatus(item.payment.status)[1]}>{paymentStatus(item.payment.status)[0]}</span> · {date(item.payment.createdAt)}</p>
               <p className="mt-2 break-all font-mono text-[11px] text-slate-500" dir="ltr">{item.payment.orderCode}</p>
             </article>)}</div> : <p className="mt-3 text-xs font-bold text-slate-500">رسید اشتراکی ثبت نشده است.</p>}
           </section>
         </> : null}
         <section className={tile + " border-amber-100"}>
           <h2 className="text-sm font-black text-slate-900">درخواست‌های اجرایی رواج پلاس</h2>
-          <p className="mt-2 text-xs font-bold leading-6 text-slate-600">مسیر یکپارچه سفارش تا تحویل خدمات جدید هنوز به سامانه عملیاتی متصل نیست. به‌جای نمایش «بدون سفارش»، این بخش تا اتصال سفارش‌ها، زمان‌بندی و تحویل به‌عنوان آماده‌سازی نمایش داده می‌شود. سفارش‌های قدیمی ابزارهای رشد همچنان در بخش رشد و درآمد سابق قابل پیگیری‌اند.</p>
+          <p className="mt-2 text-xs font-bold leading-6 text-slate-600">درخواست جدیدی برای خدمات اجرایی این فضای کاری نمایش داده نشده است. سفارش‌های قدیمی ابزارهای رشد را از بخش رشد و درآمد پیگیری کن.</p>
         </section>
       </> : null}
     </> : null}
-    {selectedPlan ? <div className="fixed inset-0 z-[110] flex items-end justify-center p-3 sm:items-center sm:p-5" role="presentation">
-      <button type="button" className="absolute inset-0 cursor-pointer bg-slate-950/55 backdrop-blur-[3px]" aria-label="بستن جزئیات پلن" onClick={()=>setSelectedPlan(null)}/>
-      <div ref={dialog} role="dialog" aria-modal="true" aria-labelledby="plus-plan-dialog-title" className="relative z-10 flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-[26px] bg-white shadow-[0_25px_70px_rgba(15,23,42,0.25)]">
+    {selectedPlan && visibleData ? <div className="fixed inset-0 z-[110] flex items-end justify-center p-3 sm:items-center sm:p-5" role="presentation">
+      <button type="button" className="absolute inset-0 cursor-pointer bg-slate-950/55 backdrop-blur-[3px]" aria-label="بستن جزئیات پلن" onClick={closePlan}/>
+      <div ref={dialog} role="dialog" aria-modal="true" aria-labelledby="plus-plan-dialog-title" className={"relative z-10 flex max-h-[90dvh] w-full max-w-xl min-w-0 flex-col overflow-hidden rounded-[26px] bg-white shadow-[0_25px_70px_rgba(15,23,42,0.25)] " + (closing === "plan" ? "plus-dialog-exit" : "plus-dialog-enter")}>
         <div className="flex items-center justify-between border-b border-slate-100 p-4">
           <h2 id="plus-plan-dialog-title" className="font-black text-slate-950">جزئیات پلن {selectedPlan.name}</h2>
-          <button type="button" aria-label="بستن" className={action} onClick={()=>setSelectedPlan(null)}><X className="h-4 w-4"/></button>
+          <button type="button" aria-label="بستن" className={action} onClick={closePlan}><X className="h-4 w-4"/></button>
         </div>
         <div className="ravaj-connection-scroll min-h-0 overflow-y-auto p-5 text-xs font-bold leading-7 text-slate-600">
           <p>{selectedPlan.description}</p>
@@ -363,24 +363,34 @@ export default function PlusCenterClient({ section }: { section: PlusSection }) 
           <p className="mt-2">اعضا: {formatNumber(selectedPlan.memberLimit)} · رسانه برای هر محتوا: {formatNumber(selectedPlan.mediaMiB)} مگابایت · فضای کاری: {formatNumber(selectedPlan.storageMiB)} مگابایت</p>
           <p className="mt-3 rounded-xl bg-violet-50 p-3 font-black text-violet-900">{selectedPlan.price != null ? "قیمت ثبت‌شده ماهانه: "+money(selectedPlan.price,selectedPlan.currency) : "قیمت هنوز اعلام نشده است."}</p>
           <ul className="mt-3 space-y-2">{(benefits[selectedPlan.key] || []).map(x=><li key={x} className="flex gap-2"><Check className="mt-1 h-4 w-4 shrink-0 text-violet-700"/>{x}</li>)}</ul>
-          <p className="mt-3">خرید و تمدید پلن جدید فقط پس از فعال‌شدن مسیر پرداخت و اعمال دسترسی واقعی امکان‌پذیر است.</p>
+          <div className="mt-4 space-y-4">
+            <section className="rounded-xl border border-violet-100 p-3">
+              <h3 className="text-sm font-black text-slate-900">امکانات حساب</h3>
+              <dl className="mt-2 grid gap-2 sm:grid-cols-2">{accountFields.map(([key, label, unit]) => <div key={key} className="flex flex-wrap justify-between gap-2 border-b border-slate-100 py-1"><dt>{label}</dt><dd className="font-black text-violet-800">{describeQuota(selectedPlan.account[key], unit)}</dd></div>)}</dl>
+            </section>
+            <section className="rounded-xl border border-violet-100 p-3">
+              <h3 className="text-sm font-black text-slate-900">امکانات فضای کاری و شرایط ظرفیت</h3>
+              <dl className="mt-2 grid gap-2 sm:grid-cols-2">{workspaceFields.map(([key, label, unit]) => <div key={key} className="flex flex-wrap justify-between gap-2 border-b border-slate-100 py-1"><dt>{label}</dt><dd className="font-black text-violet-800">{describeQuota(selectedPlan.workspaceBenefits[key], unit)}</dd></div>)}</dl>
+            </section>
+          </div>
+          <p className="mt-3">فروش پلن به فعال‌بودن پرداخت وابسته است. خدمات اجرایی بر اساس شرایط و ظرفیت همان خدمت بررسی می‌شوند.</p>
         </div>
-        <div className="border-t border-slate-100 p-4"><button type="button" className={action+" w-full"} onClick={()=>setSelectedPlan(null)}>بستن</button></div>
+        <div className="border-t border-slate-100 p-4"><button type="button" className={action+" w-full"} onClick={closePlan}>بستن</button></div>
       </div>
     </div> : null}
-    {selected ? <div className="fixed inset-0 z-[110] flex items-end justify-center p-3 sm:items-center sm:p-5" role="presentation">
-      <button type="button" aria-label="بستن جزئیات" className="absolute inset-0 cursor-pointer bg-slate-950/55 backdrop-blur-[3px]" onClick={()=>setSelected(null)}/>
-      <div ref={dialog} role="dialog" aria-modal="true" aria-labelledby="plus-addon-dialog-title" className="relative z-10 flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-[26px] bg-white shadow-[0_25px_70px_rgba(15,23,42,0.25)]">
+    {selected && visibleData ? <div className="fixed inset-0 z-[110] flex items-end justify-center p-3 sm:items-center sm:p-5" role="presentation">
+      <button type="button" aria-label="بستن جزئیات" className="absolute inset-0 cursor-pointer bg-slate-950/55 backdrop-blur-[3px]" onClick={closeAddon}/>
+      <div ref={dialog} role="dialog" aria-modal="true" aria-labelledby="plus-addon-dialog-title" className={"relative z-10 flex max-h-[90dvh] w-full max-w-xl min-w-0 flex-col overflow-hidden rounded-[26px] bg-white shadow-[0_25px_70px_rgba(15,23,42,0.25)] " + (closing === "addon" ? "plus-dialog-exit" : "plus-dialog-enter")}>
         <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-5 py-4">
           <h2 id="plus-addon-dialog-title" className="min-w-0 text-lg font-black text-slate-950">{selected.title}</h2>
-          <button type="button" aria-label="بستن" className={action + " shrink-0"} onClick={()=>setSelected(null)}><X className="h-4 w-4"/></button>
+          <button type="button" aria-label="بستن" className={action + " shrink-0"} onClick={closeAddon}><X className="h-4 w-4"/></button>
         </div>
         <div className="ravaj-connection-scroll min-h-0 overflow-y-auto px-5 py-4">
           <p className="text-sm font-bold leading-8 text-slate-600">{selected.details}</p>
           <p className="mt-4 rounded-xl bg-violet-50 p-3 text-xs font-black text-violet-800">واحد خدمت: {selected.unit}</p>
           <p className="mt-3 rounded-xl bg-slate-50 p-3 text-xs font-bold leading-6 text-slate-700">{selected.orderable ? "وضعیت سفارش: قابل انجام" : !selected.enabled ? "این خدمت فعلاً غیرفعال است." : !selected.deliveryReady ? "این خدمت هنوز آماده ارائه نیست." : "جزئیات فعال است؛ فروش این خدمت هنوز باز نشده است."}</p>
         </div>
-        <div className="border-t border-slate-100 p-4"><button type="button" className={action + " w-full"} onClick={()=>setSelected(null)}>متوجه شدم <Check className="h-4 w-4"/></button></div>
+        <div className="border-t border-slate-100 p-4"><button type="button" className={action + " w-full"} onClick={closeAddon}>متوجه شدم <Check className="h-4 w-4"/></button></div>
       </div>
     </div> : null}
   </main>;
