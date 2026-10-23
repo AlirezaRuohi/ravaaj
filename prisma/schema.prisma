@@ -366,6 +366,7 @@ model Workspace {
   performanceAlertRules PerformanceAlertRule[]
   productSpecialOffers ProductSpecialOffer[]
   slugAliases      WorkspaceSlugAlias[]
+  discussions      Discussion[]
 
   @@index([type, status, createdAt])
   @@index([createdByUserId])
@@ -1219,6 +1220,8 @@ model Discussion {
   campaign         Campaign? @relation(fields: [campaignId], references: [id], onDelete: Cascade)
   needId           String?
   need             Need?     @relation(fields: [needId], references: [id], onDelete: Cascade)
+  workspaceId      String?
+  workspace        Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   userId           String?
   user             User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
   userName         String?
@@ -1237,6 +1240,7 @@ model Discussion {
   @@index([productId])
   @@index([campaignId])
   @@index([needId])
+  @@index([workspaceId])
   @@map("discussions")
 }
 

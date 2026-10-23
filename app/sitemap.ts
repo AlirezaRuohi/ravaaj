@@ -154,7 +154,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         priority: 0.7,
       })),
       ...makers.map((item) => ({
-        url: encodedPath("/makers/", item.slug),
+        url: encodedPath("/creators/", item.slug),
         lastModified: item.publicProfile?.updatedAt,
         changeFrequency: "weekly" as const,
         priority: 0.6,

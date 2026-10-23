@@ -1360,7 +1360,7 @@ function Sidebar({ product, onCreatorChat }: { product: ProductDetail; onCreator
           </div>
           <div className="min-w-0 flex-1 pt-0.5 text-right">
             {product.creator.profileSlug ? (
-              <Link href={`/makers/${encodeURIComponent(product.creator.profileSlug)}`} className="break-words text-lg font-black leading-7 text-slate-950 transition-colors hover:text-violet-700 [overflow-wrap:anywhere] sm:text-xl">
+              <Link href={`/creators/${encodeURIComponent(product.creator.profileSlug)}`} className="break-words text-lg font-black leading-7 text-slate-950 transition-colors hover:text-violet-700 [overflow-wrap:anywhere] sm:text-xl">
                 {creatorName}
               </Link>
             ) : (

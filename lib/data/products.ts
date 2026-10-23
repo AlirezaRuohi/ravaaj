@@ -71,6 +71,7 @@ export type ProductSummary = {
   badges?: string[];
   isLandingFeatured?: boolean;
   publisher: PublicPublisherSummary;
+  ownerWorkspaceSlug?: string | null;
 };
 
 const PUBLIC_REVIEW_STATUSES: ReviewStatus[] = [ReviewStatus.approved, ReviewStatus.published];
@@ -347,6 +348,7 @@ export type ProductListOptions = {
   kindGroup?: "website" | "app" | "digital" | "physical" | "hardware" | "service";
   statusGroups?: Array<"ready" | "launched" | "sale" | "beta" | "building">;
   sort?: "newest" | "oldest" | "popular" | "support";
+  ownerWorkspaceId?: string;
 };
 
 function productListSqlConditions(options: ProductListOptions) {
@@ -373,6 +375,9 @@ function productListSqlConditions(options: ProductListOptions) {
   }
   if (options.category?.trim()) {
     conditions.push(Prisma.sql`LOWER(COALESCE(p.category, '')) = LOWER(${options.category.trim()})`);
+  }
+  if (options.ownerWorkspaceId?.trim()) {
+    conditions.push(Prisma.sql`p."ownerWorkspaceId" = ${options.ownerWorkspaceId.trim()}`);
   }
   if (options.kindGroup) {
     const kindValues = PRODUCT_DISCOVERY_KIND_DB_VALUES[options.kindGroup];
@@ -473,6 +478,7 @@ function publicProductWhere(options: ProductListOptions): Prisma.ProductWhereInp
   return {
     status: { in: PUBLIC_REVIEW_STATUSES },
     ...(category ? { category: { equals: category, mode: "insensitive" } } : {}),
+    ...(options.ownerWorkspaceId?.trim() ? { ownerWorkspaceId: options.ownerWorkspaceId.trim() } : {}),
     AND: [INDEXABLE_DIGITAL_PRODUCT_FILTER, ...and],
   };
 }
@@ -541,11 +547,15 @@ export async function dbListProducts(options: ProductListOptions = {}): Promise<
   rows.sort((a, b) => (position.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (position.get(b.id) ?? Number.MAX_SAFE_INTEGER));
 
   const publisherByProduct = new Map<string, PublicPublisherSummary>();
+  const workspaceSlugByProduct = new Map<string, string>();
   try {
     const ownershipRows = await prisma.product.findMany({
       where: { id: { in: rows.map((row) => row.id) } },
-      select: { id: true, ownerWorkspaceId: true },
+      select: { id: true, ownerWorkspaceId: true, ownerWorkspace: { select: { slug: true } } },
     });
+    for (const row of ownershipRows) {
+      if (row.ownerWorkspace?.slug) workspaceSlugByProduct.set(row.id, row.ownerWorkspace.slug);
+    }
     const workspaceIds = ownershipRows
       .map((row) => row.ownerWorkspaceId)
       .filter((id): id is string => Boolean(id));
@@ -619,6 +629,7 @@ export async function dbListProducts(options: ProductListOptions = {}): Promise<
         tags,
         badges,
         isLandingFeatured,
+        ownerWorkspaceSlug: workspaceSlugByProduct.get(p.id) ?? null,
         publisher: publisherByProduct.get(p.id) ?? legacyPublicPublisherSummary({
           displayName: p.creatorName,
         }),
@@ -2184,6 +2195,33 @@ export async function dbListUserReplies(userId: string) {
       };
     })
     .filter((x): x is NonNullable<typeof x> => x !== null);
+}
+
+export async function dbListWorkspaceProductBadges(workspaceId: string, limit = 6): Promise<ProductBadge[]> {
+  const rows = await prisma.product.findMany({
+    where: { ownerWorkspaceId: workspaceId, status: { in: PUBLIC_REVIEW_STATUSES } },
+    select: { metadata: true, tags: true },
+    orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }, { id: "asc" }],
+    take: 50,
+  });
+  const maxBadges = Math.min(12, Math.max(1, limit));
+  const badges: ProductBadge[] = [];
+  const seen = new Set<string>();
+
+  for (const row of rows) {
+    const meta = row.metadata && typeof row.metadata === "object" && !Array.isArray(row.metadata)
+      ? row.metadata as PublicProductMetadata
+      : {};
+    for (const badge of normalizeProductBadges(meta.badges, row.tags)) {
+      const key = `${badge.title}|${badge.type ?? ""}|${badge.imageUrl ?? ""}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      badges.push(badge);
+      if (badges.length >= maxBadges) return badges;
+    }
+  }
+
+  return badges;
 }
 
 // ── گفت‌وگوهای نیاز (DB-backed، مثل محصول/کمپین) ──────────────────────

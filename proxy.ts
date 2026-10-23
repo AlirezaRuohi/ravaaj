@@ -210,7 +210,7 @@ export function proxy(request: NextRequest) {
     return pass();
   }
 
-  if (pathname.startsWith("/me") || pathname.startsWith("/creator")) {
+  if (pathname.startsWith("/me") || pathname === "/creator" || pathname.startsWith("/creator/")) {
     if (!request.cookies.has(USER_COOKIE)) {
       const url = new URL("/auth", request.url);
       url.searchParams.set("next", `${pathname}${request.nextUrl.search}`);

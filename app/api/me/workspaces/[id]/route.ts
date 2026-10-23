@@ -1,10 +1,11 @@
 import { withWorkspaceErrors } from "@/lib/workspaces/errors";
 import { NextResponse } from "next/server";
-import { OrganizationType } from "@prisma/client";
+import { OrganizationType, Prisma, PublicProfileVisibility } from "@prisma/client";
 import { getSessionUserId } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
 import { getWorkspaceMembership, normalizeWorkspaceWebsiteUrl } from "@/lib/workspaces/service";
 import { canManageWorkspaceFinance } from "@/lib/workspaces/types";
+import { PUBLIC_PROFILE_LIMITS, normalizePublicHttpUrl, normalizePublicSocialLinks, normalizePublicSocialUrl } from "@/lib/public-profiles/validation";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +22,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
     if (!membership || membership.status !== "active" || membership.workspace.status !== "active") return NextResponse.json({ message: "دسترسی نداری." }, { status: 403 });
     const workspace = await prisma.workspace.findUnique({
       where: { id },
-      include: { organization: true, creatorProfile: true },
+      include: { organization: true, creatorProfile: true, publicProfile: { select: { socialLinks: true, visibility: true } } },
     });
     if (!workspace) return NextResponse.json({ message: "فضای کاری پیدا نشد." }, { status: 404 });
     const financial = canManageWorkspaceFinance(membership.role)
@@ -43,7 +44,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     if (!access || access.status !== "active" || access.workspace.status !== "active" || !["owner", "admin"].includes(access.role)) return NextResponse.json({ message: "اجازه ویرایش این حساب را نداری." }, { status: 403 });
     const body = (await request.json().catch(() => null)) as Record<string, unknown>;
     if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ message: "اطلاعات ارسالی معتبر نیست. فرم را بررسی و دوباره ارسال کن." }, { status: 400 });
-    const workspace = await prisma.workspace.findUnique({ where: { id }, include: { organization: true } });
+    const workspace = await prisma.workspace.findUnique({ where: { id }, include: { organization: true, publicProfile: { select: { socialLinks: true, visibility: true } } } });
     if (!workspace) return NextResponse.json({ message: "فضای کاری پیدا نشد." }, { status: 404 });
     if (body.slug !== undefined) {
       return NextResponse.json(
@@ -51,6 +52,37 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         { status: 400 },
       );
     }
+
+    if (body.websiteUrl !== undefined) {
+      if (typeof body.websiteUrl !== "string" && body.websiteUrl !== null) {
+        return NextResponse.json({ message: "آدرس وب‌سایت یا سامانه معتبر نیست." }, { status: 400 });
+      }
+      const website = typeof body.websiteUrl === "string" ? body.websiteUrl.trim() : "";
+      if (website && (website.length > PUBLIC_PROFILE_LIMITS.externalUrl || !normalizePublicHttpUrl(website))) {
+        return NextResponse.json({ message: "آدرس وب‌سایت یا سامانه باید یک لینک عمومی معتبر باشد." }, { status: 400 });
+      }
+    }
+
+    let nextSocialLinks: ReturnType<typeof normalizePublicSocialLinks> | null = null;
+    if (body.linkedinUrl !== undefined) {
+      if (workspace.type !== "organization") {
+        return NextResponse.json({ message: "لینکدین هویت شخصی را از بخش پروفایل عمومی ویرایش کن." }, { status: 400 });
+      }
+      if (typeof body.linkedinUrl !== "string" || body.linkedinUrl.length > PUBLIC_PROFILE_LIMITS.externalUrl) {
+        return NextResponse.json({ message: "آدرس لینکدین معتبر نیست." }, { status: 400 });
+      }
+      const rawLinkedin = body.linkedinUrl.trim();
+      const linkedin = rawLinkedin ? normalizePublicSocialUrl("linkedin", rawLinkedin) : null;
+      if (rawLinkedin && !linkedin) {
+        return NextResponse.json({ message: "لینکدین باید یک آدرس معتبر در linkedin.com باشد." }, { status: 400 });
+      }
+      const others = normalizePublicSocialLinks(workspace.publicProfile?.socialLinks).filter((item) => item.kind !== "linkedin");
+      nextSocialLinks = linkedin ? [...others, { kind: "linkedin", url: linkedin }] : others;
+      if (nextSocialLinks.length > PUBLIC_PROFILE_LIMITS.socialLinks) {
+        return NextResponse.json({ message: "تعداد لینک‌های اجتماعی از حد مجاز بیشتر است." }, { status: 400 });
+      }
+    }
+
     const organizationType = clean(body.organizationType, 20) as OrganizationType;
 
     try {
@@ -79,6 +111,17 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
                 },
               }
             : {}),
+          ...(nextSocialLinks !== null && (workspace.publicProfile || nextSocialLinks.length > 0) ? {
+            publicProfile: {
+              upsert: {
+                create: {
+                  socialLinks: nextSocialLinks as Prisma.InputJsonValue,
+                  visibility: PublicProfileVisibility.public,
+                },
+                update: { socialLinks: nextSocialLinks as Prisma.InputJsonValue },
+              },
+            },
+          } : {}),
           creatorProfile: {
             upsert: {
               create: { brandName: clean(body.displayName, 100) || workspace.displayName, status: "active" },
@@ -90,7 +133,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
             },
           },
         },
-        include: { organization: true, creatorProfile: true },
+        include: { organization: true, creatorProfile: true, publicProfile: { select: { socialLinks: true, visibility: true } } },
       });
       return NextResponse.json({ ok: true, workspace: updated });
     } catch (error) {

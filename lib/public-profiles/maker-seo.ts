@@ -15,7 +15,7 @@ export function getPublicSiteUrl(value: string | null | undefined) {
 }
 
 export function getMakerCanonicalPath(slug: string) {
-  return `/makers/${encodeURIComponent(slug)}`;
+  return `/creators/${encodeURIComponent(slug)}`;
 }
 
 export function toAbsolutePublicUrl(value: string | null | undefined, siteUrl: string) {

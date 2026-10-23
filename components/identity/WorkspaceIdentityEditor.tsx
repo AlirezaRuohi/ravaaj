@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { ExternalLink, Link2, Loader2, MapPin, Save } from "lucide-react";
+import { ExternalLink, Globe2, Link2, Loader2, MapPin, Save } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
+import { normalizePublicHttpUrl, normalizePublicSocialUrl } from "@/lib/public-profiles/validation";
 
 type OrganizationType = "startup" | "company" | "brand" | "team" | "other";
 
@@ -15,6 +16,10 @@ type WorkspaceRecord = {
   avatar: string | null;
   bio: string | null;
   websiteUrl: string | null;
+  publicProfile?: {
+    socialLinks: Array<{ kind: string; url: string }> | null;
+    visibility: "public" | "unlisted" | "private";
+  } | null;
   organization: {
     organizationType: OrganizationType;
     industry: string | null;
@@ -28,6 +33,7 @@ type FormState = {
   avatar: string;
   bio: string;
   websiteUrl: string;
+  linkedinUrl: string;
   organizationType: OrganizationType;
   industry: string;
   city: string;
@@ -39,6 +45,7 @@ const EMPTY: FormState = {
   avatar: "",
   bio: "",
   websiteUrl: "",
+  linkedinUrl: "",
   organizationType: "other",
   industry: "",
   city: "",
@@ -51,6 +58,9 @@ function fromWorkspace(workspace: WorkspaceRecord): FormState {
     avatar: workspace.avatar ?? "",
     bio: workspace.bio ?? "",
     websiteUrl: workspace.websiteUrl ?? "",
+    linkedinUrl: Array.isArray(workspace.publicProfile?.socialLinks)
+      ? workspace.publicProfile.socialLinks.find((link) => link.kind === "linkedin")?.url ?? ""
+      : "",
     organizationType: workspace.organization?.organizationType ?? "other",
     industry: workspace.organization?.industry ?? "",
     city: workspace.organization?.city ?? "",
@@ -123,8 +133,12 @@ export default function WorkspaceIdentityEditor({
       setMessage({ type: "error", text: "نام عمومی باید حداقل ۲ نویسه داشته باشد." });
       return;
     }
-    if (form.websiteUrl.trim() && !/^https?:\/\//i.test(form.websiteUrl.trim())) {
-      setMessage({ type: "error", text: "وب‌سایت باید با http:// یا https:// شروع شود." });
+    if (form.websiteUrl.trim() && !normalizePublicHttpUrl(form.websiteUrl.trim())) {
+      setMessage({ type: "error", text: "وب‌سایت یا سامانه باید آدرس عمومی معتبر داشته باشد." });
+      return;
+    }
+    if (form.linkedinUrl.trim() && !normalizePublicSocialUrl("linkedin", form.linkedinUrl.trim())) {
+      setMessage({ type: "error", text: "لینکدین باید یک لینک معتبر در linkedin.com باشد." });
       return;
     }
 
@@ -142,6 +156,7 @@ export default function WorkspaceIdentityEditor({
           avatar: form.avatar.trim(),
           bio: form.bio.trim(),
           websiteUrl: form.websiteUrl.trim(),
+          linkedinUrl: form.linkedinUrl.trim(),
           industry: form.industry.trim(),
           city: form.city.trim(),
         }),
@@ -205,7 +220,7 @@ export default function WorkspaceIdentityEditor({
             <h2 className="mt-1 text-lg font-black text-slate-950">اطلاعات عمومی منتشرکننده</h2>
             <p className="mt-1 text-xs font-bold leading-6 text-slate-500">انتخاب کن نام و تصویر تو یا کسب‌وکارت روی محصول‌ها، نیازها و همراهی‌ها چگونه نمایش داده شود.</p>
           </div>
-          <Link href={`/makers/${encodeURIComponent(saved.slug || slugPreview)}`} target="_blank" className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-xl border border-violet-100 px-3 text-xs font-black text-violet-700 no-underline transition-colors duration-150 hover:bg-violet-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200">
+          <Link href={`/creators/${encodeURIComponent(saved.slug || slugPreview)}`} target="_blank" className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-xl border border-violet-100 px-3 text-xs font-black text-violet-700 no-underline transition-colors duration-150 hover:bg-violet-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200">
             <ExternalLink className="h-4 w-4" /> پیش‌نمایش عمومی
           </Link>
         </div>
@@ -216,7 +231,8 @@ export default function WorkspaceIdentityEditor({
         <div className="mt-5 grid gap-4 sm:grid-cols-2">
           <Field label="نام عمومی / برند" value={form.displayName} onChange={(displayName) => setForm((current) => ({ ...current, displayName }))} disabled={!canEdit} maxLength={100} />
           <Field label="آدرس لوگو یا آواتار" value={form.avatar} onChange={(avatar) => setForm((current) => ({ ...current, avatar }))} disabled={!canEdit} maxLength={500} dir="ltr" placeholder="https://..." />
-          <Field label="وب‌سایت" value={form.websiteUrl} onChange={(websiteUrl) => setForm((current) => ({ ...current, websiteUrl }))} disabled={!canEdit} maxLength={500} dir="ltr" placeholder="https://example.com" />
+          <Field label="وب‌سایت یا سامانه سازنده" value={form.websiteUrl} onChange={(websiteUrl) => setForm((current) => ({ ...current, websiteUrl }))} disabled={!canEdit} maxLength={500} dir="ltr" placeholder="https://example.com" icon={<Globe2 className="h-4 w-4 text-violet-600" />} />
+          <Field label="لینکدین سازنده" value={form.linkedinUrl} onChange={(linkedinUrl) => setForm((current) => ({ ...current, linkedinUrl }))} disabled={!canEdit} maxLength={500} dir="ltr" placeholder="https://www.linkedin.com/company/example" icon={<ExternalLink className="h-4 w-4 text-violet-600" />} />
           <label className="block">
             <span className="mb-2 block text-xs font-black text-slate-600">نوع هویت</span>
             <select disabled={!canEdit} value={form.organizationType} onChange={(event) => setForm((current) => ({ ...current, organizationType: event.target.value as OrganizationType }))} className="h-12 w-full rounded-[18px] border border-violet-100 bg-white px-3 text-sm font-bold text-slate-700 outline-none disabled:bg-slate-50">
@@ -230,6 +246,8 @@ export default function WorkspaceIdentityEditor({
           <Field label="حوزه فعالیت" value={form.industry} onChange={(industry) => setForm((current) => ({ ...current, industry }))} disabled={!canEdit} maxLength={120} />
           <Field label="شهر عمومی" value={form.city} onChange={(city) => setForm((current) => ({ ...current, city }))} disabled={!canEdit} maxLength={80} icon={<MapPin className="h-4 w-4" />} />
         </div>
+
+        <p className="mt-3 text-xs font-semibold leading-6 text-slate-500">وب‌سایت یا سامانه و لینکدین پس از ذخیره، در بخش معرفی صفحه سازنده نمایش داده می‌شوند؛ لینکدین در صورت خصوصی نبودن پروفایل عمومی قابل مشاهده است.</p>
 
         <label className="mt-4 block">
           <span className="mb-2 block text-xs font-black text-slate-600">معرفی عمومی</span>
@@ -259,7 +277,7 @@ export default function WorkspaceIdentityEditor({
         <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
           <div className="min-w-0 flex-1">
             <Field label="شناسه جدید" value={slugDraft} onChange={setSlugDraft} disabled={!canEdit || slugSaving} maxLength={64} dir="ltr" />
-            <p dir="ltr" className="mt-2 truncate text-left text-[10px] font-bold text-slate-400">/makers/{slugPreview || saved.slug}</p>
+            <p dir="ltr" className="mt-2 truncate text-left text-[10px] font-bold text-slate-400">/creators/{slugPreview || saved.slug}</p>
           </div>
           {canEdit ? (
             <button

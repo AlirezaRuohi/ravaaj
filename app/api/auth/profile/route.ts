@@ -10,8 +10,27 @@ import { consumeRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
 import { validateUsernamePolicy } from "@/lib/auth/username-policy";
 import { normalizeReadyAvatarId } from "@/lib/avatars";
 import { citiesForProvince, formatIranLocation, parseIranLocation } from "@/lib/iran-locations";
+import { ensurePersonalWorkspaceForUser } from "@/lib/workspaces/service";
+import { PUBLIC_PROFILE_LIMITS, normalizePublicHttpUrl, normalizePublicSocialLinks, normalizePublicSocialUrl } from "@/lib/public-profiles/validation";
 
 export const dynamic = "force-dynamic";
+
+export async function GET() {
+  const userId = await getSessionUserId();
+  if (!userId) return NextResponse.json({ message: "ابتدا وارد شو." }, { status: 401 });
+  const workspace = await ensurePersonalWorkspaceForUser(userId);
+  const snapshot = await prisma.workspace.findUnique({
+    where: { id: workspace.id },
+    select: { websiteUrl: true, publicProfile: { select: { socialLinks: true } } },
+  });
+  if (!snapshot) return NextResponse.json({ message: "هویت سازنده پیدا نشد." }, { status: 404 });
+  const socialLinks = normalizePublicSocialLinks(snapshot.publicProfile?.socialLinks);
+  return NextResponse.json({
+    ok: true,
+    websiteUrl: snapshot.websiteUrl ?? "",
+    linkedinUrl: socialLinks.find((link) => link.kind === "linkedin")?.url ?? "",
+  }, { headers: { "Cache-Control": "private, no-store" } });
+}
 
 
 export async function POST(request: Request) {
@@ -37,7 +56,28 @@ export async function POST(request: Request) {
     postalCode?: string;
     bio?: string;
     avatar?: string;
+    websiteUrl?: string;
+    linkedinUrl?: string;
   };
+
+  const websiteSubmitted = body.websiteUrl !== undefined;
+  const linkedinSubmitted = body.linkedinUrl !== undefined;
+  if (websiteSubmitted && (typeof body.websiteUrl !== "string" || body.websiteUrl.length > PUBLIC_PROFILE_LIMITS.externalUrl)) {
+    return NextResponse.json({ message: "آدرس وب‌سایت یا سامانه معتبر نیست." }, { status: 400 });
+  }
+  if (linkedinSubmitted && (typeof body.linkedinUrl !== "string" || body.linkedinUrl.length > PUBLIC_PROFILE_LIMITS.externalUrl)) {
+    return NextResponse.json({ message: "آدرس لینکدین معتبر نیست." }, { status: 400 });
+  }
+  const rawWebsite = body.websiteUrl?.trim() ?? "";
+  const rawLinkedin = body.linkedinUrl?.trim() ?? "";
+  const websiteUrl = rawWebsite ? normalizePublicHttpUrl(rawWebsite) : null;
+  const linkedinUrl = rawLinkedin ? normalizePublicSocialUrl("linkedin", rawLinkedin) : null;
+  if (websiteSubmitted && rawWebsite && !websiteUrl) {
+    return NextResponse.json({ message: "آدرس وب‌سایت یا سامانه را به‌درستی وارد کن." }, { status: 400 });
+  }
+  if (linkedinSubmitted && rawLinkedin && !linkedinUrl) {
+    return NextResponse.json({ message: "آدرس لینکدین باید متعلق به linkedin.com باشد." }, { status: 400 });
+  }
 
   const data: Prisma.UserUpdateInput = {};
 
@@ -121,6 +161,8 @@ export async function POST(request: Request) {
   }
 
   try {
+    let creatorLinks: { websiteUrl: string; linkedinUrl: string } | undefined;
+    let creatorSlug: string | undefined;
     const user = await prisma.$transaction(async (tx) => {
       const updated = await tx.user.update({ where: { id: userId }, data });
       const location = parseIranLocation(updated.city);
@@ -171,13 +213,50 @@ export async function POST(request: Request) {
           data: { visibility: PublicProfileVisibility.private },
         });
       }
+      if (websiteSubmitted || linkedinSubmitted) {
+        const personalWorkspace = await ensurePersonalWorkspaceForUser(userId, tx);
+        const currentWorkspace = await tx.workspace.findUnique({
+          where: { id: personalWorkspace.id },
+          select: { websiteUrl: true, publicProfile: { select: { socialLinks: true } } },
+        });
+        if (!currentWorkspace) throw new Error("Personal workspace missing");
+        const existingSocials = normalizePublicSocialLinks(currentWorkspace.publicProfile?.socialLinks);
+        const savedLinkedin = existingSocials.find((link) => link.kind === "linkedin")?.url ?? "";
+        const nextSocials = linkedinSubmitted
+          ? [
+              ...existingSocials.filter((link) => link.kind !== "linkedin"),
+              ...(linkedinUrl ? [{ kind: "linkedin" as const, url: linkedinUrl }] : []),
+            ]
+          : existingSocials;
+
+        if (websiteSubmitted) {
+          await tx.workspace.update({ where: { id: personalWorkspace.id }, data: { websiteUrl } });
+        }
+        if (linkedinSubmitted && (currentWorkspace.publicProfile || nextSocials.length > 0)) {
+          await tx.workspacePublicProfile.upsert({
+            where: { workspaceId: personalWorkspace.id },
+            create: {
+              workspaceId: personalWorkspace.id,
+              socialLinks: nextSocials as Prisma.InputJsonValue,
+              visibility: PublicProfileVisibility.unlisted,
+            },
+            update: { socialLinks: nextSocials as Prisma.InputJsonValue },
+          });
+        }
+        creatorLinks = {
+          websiteUrl: websiteSubmitted ? websiteUrl ?? "" : currentWorkspace.websiteUrl ?? "",
+          linkedinUrl: linkedinSubmitted ? linkedinUrl ?? "" : savedLinkedin,
+        };
+        creatorSlug = personalWorkspace.slug;
+      }
       return updated;
     });
+    if (creatorSlug) revalidatePath(`/creators/${encodeURIComponent(creatorSlug)}`);
     if (body.username !== undefined && existingAccount.username !== user.username) {
       if (existingAccount.username) revalidatePath(`/people/${encodeURIComponent(existingAccount.username)}`);
       if (user.username) revalidatePath(`/people/${encodeURIComponent(user.username)}`);
     }
-    return NextResponse.json({ ok: true, user: publicUser(user), message: "تغییرات ذخیره شد." });
+    return NextResponse.json({ ok: true, user: publicUser(user), creatorLinks, message: "تغییرات ذخیره شد." });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       const target = error.meta?.target;

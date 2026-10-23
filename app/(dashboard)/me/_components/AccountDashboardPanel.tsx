@@ -23,6 +23,7 @@ import {
   Eye,
   EyeOff,
   Globe2,
+  ExternalLink,
   Heart,
   KeyRound,
   LoaderCircle,
@@ -45,6 +46,7 @@ import { IdentityAvatar } from "@/components/identity/IdentityAvatar";
 import { avatarById, normalizeReadyAvatarId, readyAvatars } from "@/lib/avatars";
 import { validatePasswordPolicy } from "@/lib/auth/password-policy";
 import { isPublicProfileUsernameReady } from "@/lib/auth/username-policy";
+import { normalizePublicHttpUrl, normalizePublicSocialUrl } from "@/lib/public-profiles/validation";
 import { useCurrentUser } from "@/lib/hooks/useCurrentUser";
 import {
   MEDIA_UPLOAD_RULES,
@@ -274,6 +276,9 @@ function EditableField({
   placeholder,
   dir = "rtl",
   type = "text",
+  id,
+  maxLength,
+  disabled = false,
 }: {
   label: string;
   value: string;
@@ -282,6 +287,9 @@ function EditableField({
   placeholder?: string;
   dir?: "rtl" | "ltr";
   type?: string;
+  id?: string;
+  maxLength?: number;
+  disabled?: boolean;
 }) {
   return (
     <label className="block text-right">
@@ -291,8 +299,11 @@ function EditableField({
       <span className="flex h-[54px] items-center gap-3 rounded-[22px] border border-violet-100 bg-white px-4 shadow-[0_10px_28px_rgba(76,29,149,0.035)] transition focus-within:border-violet-300 focus-within:ring-4 focus-within:ring-violet-100">
         <Icon className="h-5 w-5 shrink-0 text-violet-600" />
         <input
+          id={id}
           dir={dir}
           type={type}
+          maxLength={maxLength}
+          disabled={disabled}
           value={value}
           placeholder={placeholder}
           onChange={(event) => onChange(event.target.value)}
@@ -1520,6 +1531,8 @@ export default function AccountDashboardPanel() {
     address: "",
     postalCode: "",
     bio: "",
+    websiteUrl: "",
+    linkedinUrl: "",
   });
   const [savedForm, setSavedForm] = useState({
     name: "",
@@ -1529,7 +1542,12 @@ export default function AccountDashboardPanel() {
     address: "",
     postalCode: "",
     bio: "",
+    websiteUrl: "",
+    linkedinUrl: "",
   });
+  const [creatorLinksLoading, setCreatorLinksLoading] = useState(true);
+  const [creatorLinksError, setCreatorLinksError] = useState(false);
+  const [creatorLinksReload, setCreatorLinksReload] = useState(0);
   const [saving, setSaving] = useState(false);
   const [emailDraft, setEmailDraft] = useState("");
   const [emailCode, setEmailCode] = useState("");
@@ -1683,8 +1701,8 @@ export default function AccountDashboardPanel() {
       postalCode: user.postalCode ?? "",
       bio: user.bio ?? "",
     };
-    setForm(nextForm);
-    setSavedForm(nextForm);
+    setForm((current) => ({ ...current, ...nextForm }));
+    setSavedForm((current) => ({ ...current, ...nextForm }));
 
     const isNewUserSnapshot = initializedEmailUserRef.current !== user.id;
     initializedEmailUserRef.current = user.id;
@@ -1768,6 +1786,42 @@ export default function AccountDashboardPanel() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!user?.id) return;
+    let active = true;
+    const controller = new AbortController();
+    const loadCreatorLinks = async () => {
+      setCreatorLinksLoading(true);
+      setCreatorLinksError(false);
+      try {
+        const response = await fetch("/api/auth/profile", {
+          credentials: "include",
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        const payload = await response.json().catch(() => ({})) as {
+          ok?: boolean;
+          websiteUrl?: string;
+          linkedinUrl?: string;
+        };
+        if (!response.ok || payload.ok !== true) throw new Error("Creator links fetch failed");
+        if (!active) return;
+        const links = {
+          websiteUrl: payload.websiteUrl ?? "",
+          linkedinUrl: payload.linkedinUrl ?? "",
+        };
+        setForm((current) => ({ ...current, ...links }));
+        setSavedForm((current) => ({ ...current, ...links }));
+      } catch {
+        if (active) setCreatorLinksError(true);
+      } finally {
+        if (active) setCreatorLinksLoading(false);
+      }
+    };
+    const cancel = scheduleEffectTask(() => { void loadCreatorLinks(); });
+    return () => { active = false; cancel(); controller.abort(); };
+  }, [user?.id, creatorLinksReload]);
+
   const normalizeProfileValue = (value: string | null | undefined) => (value ?? "").trim();
   const isProfileDirty = (
     normalizeProfileValue(form.name) !== normalizeProfileValue(savedForm.name)
@@ -1777,6 +1831,8 @@ export default function AccountDashboardPanel() {
     || normalizeProfileValue(form.address) !== normalizeProfileValue(savedForm.address)
     || normalizeProfileValue(form.postalCode) !== normalizeProfileValue(savedForm.postalCode)
     || (form.bio ?? "") !== (savedForm.bio ?? "")
+    || normalizeProfileValue(form.websiteUrl) !== normalizeProfileValue(savedForm.websiteUrl)
+    || normalizeProfileValue(form.linkedinUrl) !== normalizeProfileValue(savedForm.linkedinUrl)
   );
 
   const userName = form.name.trim() || user?.name?.trim() || "—";
@@ -2067,6 +2123,20 @@ export default function AccountDashboardPanel() {
 
   async function saveProfile(extra?: { avatar?: string }) {
     if (saving) return false;
+    if (!extra?.avatar && (creatorLinksLoading || creatorLinksError)) {
+      showDashboardToast({ type: "error", title: "لینک‌های سازنده دریافت نشد", description: "ابتدا دریافت لینک‌ها را دوباره امتحان کن." });
+      return false;
+    }
+    if (!extra?.avatar && form.websiteUrl.trim() && !normalizePublicHttpUrl(form.websiteUrl)) {
+      showDashboardToast({ type: "error", title: "وب‌سایت معتبر نیست", description: "یک آدرس عمومی معتبر وارد کن." });
+      document.getElementById("account-creator-website")?.focus();
+      return false;
+    }
+    if (!extra?.avatar && form.linkedinUrl.trim() && !normalizePublicSocialUrl("linkedin", form.linkedinUrl)) {
+      showDashboardToast({ type: "error", title: "لینکدین معتبر نیست", description: "لینک باید متعلق به linkedin.com باشد." });
+      document.getElementById("account-creator-linkedin")?.focus();
+      return false;
+    }
     if (form.address.trim().length > 0 && form.address.trim().length < 10) {
       showDashboardToast({ type: "error", title: "نشانی کامل نیست", description: "برای نشانی دست‌کم ۱۰ نویسه وارد کن." });
       document.getElementById("account-shipping-address")?.focus();
@@ -2090,10 +2160,11 @@ export default function AccountDashboardPanel() {
           address: form.address,
           postalCode: form.postalCode,
           bio: form.bio,
+          ...(!extra?.avatar ? { websiteUrl: form.websiteUrl, linkedinUrl: form.linkedinUrl } : {}),
           ...extra,
         }),
       });
-      const data = await res.json().catch(() => ({})) as { ok?: boolean; message?: string; error?: string; user?: typeof user };
+      const data = await res.json().catch(() => ({})) as { ok?: boolean; message?: string; error?: string; user?: typeof user; creatorLinks?: { websiteUrl: string; linkedinUrl: string } };
       if (!res.ok || data.ok === false || !data.user) {
         const message = data.message || data.error || "ذخیره توسط سرور تأیید نشد.";
         showDashboardToast({
@@ -2114,9 +2185,11 @@ export default function AccountDashboardPanel() {
           address: savedUser.address ?? "",
           postalCode: savedUser.postalCode ?? "",
           bio: savedUser.bio ?? "",
+          websiteUrl: data.creatorLinks?.websiteUrl ?? form.websiteUrl,
+          linkedinUrl: data.creatorLinks?.linkedinUrl ?? form.linkedinUrl,
         };
-        setForm(nextForm);
-        setSavedForm(nextForm);
+        setForm((current) => ({ ...current, ...nextForm }));
+        setSavedForm((current) => ({ ...current, ...nextForm }));
         if (typeof savedUser.avatar === "string" && savedUser.avatar.trim()) {
           const savedAvatar = savedUser.avatar.trim();
           const isUrl = savedAvatar.startsWith("/") || savedAvatar.startsWith("http") || savedAvatar.startsWith("data:");
@@ -2679,6 +2752,43 @@ export default function AccountDashboardPanel() {
                   onChange={(city) => setForm((current) => ({ ...current, city }))}
                 />
               </div>
+
+              <div className="grid gap-4 md:grid-cols-2">
+                <EditableField
+                  id="account-creator-website"
+                  label="وب‌سایت یا سامانه سازنده"
+                  icon={Globe2}
+                  value={form.websiteUrl}
+                  onChange={(value) => setForm((current) => ({ ...current, websiteUrl: value }))}
+                  placeholder="https://example.com"
+                  dir="ltr"
+                  type="url"
+                  maxLength={500}
+                  disabled={creatorLinksLoading || creatorLinksError}
+                />
+                <EditableField
+                  id="account-creator-linkedin"
+                  label="لینکدین سازنده"
+                  icon={ExternalLink}
+                  value={form.linkedinUrl}
+                  onChange={(value) => setForm((current) => ({ ...current, linkedinUrl: value }))}
+                  placeholder="https://www.linkedin.com/in/username"
+                  dir="ltr"
+                  type="url"
+                  maxLength={500}
+                  disabled={creatorLinksLoading || creatorLinksError}
+                />
+              </div>
+              {creatorLinksLoading ? (
+                <p className="text-xs font-bold text-slate-500">در حال دریافت لینک‌های سازنده…</p>
+              ) : creatorLinksError ? (
+                <div className="flex flex-wrap items-center gap-3 text-xs font-bold text-rose-700">
+                  <span>دریافت لینک‌های سازنده ناموفق بود.</span>
+                  <button type="button" className="cursor-pointer rounded-xl bg-rose-50 px-3 py-2 hover:bg-rose-100" onClick={() => setCreatorLinksReload((n) => n + 1)}>تلاش دوباره</button>
+                </div>
+              ) : (
+                <p className="text-xs font-semibold leading-6 text-slate-500">این لینک‌ها در صفحه عمومی سازنده نمایش داده می‌شوند. نمایش لینکدین تابع وضعیت انتشار پروفایل عمومی است.</p>
+              )}
 
               <div className="grid gap-4">
                 <label className="block text-right">

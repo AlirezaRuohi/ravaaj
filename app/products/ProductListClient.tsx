@@ -110,13 +110,14 @@ export type ApiProduct = {
   status: string; category: string; cover: string; supportCount: number; voteCount?: number;
   discussionCount: number; followerCount: number; rank: number; growthRank?: number; growthScore?: number; releasedAt: string;
   publisher: PublicPublisherSummary;
+  ownerWorkspaceSlug?: string | null;
 };
 
 function mapApiStatus(stage: string): ProductStatus {
   return productLifecycleStageLabelFa(normalizeProductLifecycleStage(stage));
 }
 
-function apiToProduct(p: ApiProduct, i: number): Product {
+export function apiToProduct(p: ApiProduct, i: number): Product {
   return {
     id: i + 1,
     slug: p.slug,
@@ -137,7 +138,9 @@ function apiToProduct(p: ApiProduct, i: number): Product {
     growthRank: p.growthRank || 999,
     growthScore: p.growthScore || 0,
     releasedAt: p.releasedAt || new Date().toISOString(),
-    publisher: p.publisher,
+    publisher: p.publisher && p.ownerWorkspaceSlug
+      ? { ...p.publisher, profileHref: `/creators/${encodeURIComponent(p.ownerWorkspaceSlug)}` }
+      : p.publisher,
   };
 }
 
@@ -1721,13 +1724,13 @@ const TopProductPodiumCard = memo(function TopProductPodiumCard({
   );
 });
 
-const ProductCard = memo(function ProductCard({
+export const ProductCard = memo(function ProductCard({
   product,
   placement,
   onRankingSignalChange,
 }: {
   product: Product;
-  placement: "products" | "search";
+  placement: "products" | "search" | "maker";
   onRankingSignalChange?: () => void | Promise<void>;
 }) {
   const { setAnalyticsNode, trackClick } = useProductCardAnalytics({
