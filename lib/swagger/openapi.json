@@ -1,0 +1,561 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Rawag API | مستندات رواج",
+    "version": "1.0.0",
+    "description": "مستندات اولیه مبتنی بر کد واقعی. ورود به Swagger فقط برای دسترسی به مستندات است؛ مجوزهای APIهای خصوصی رواج جداگانه بررسی می‌شوند. Try it out فقط برای GET فعال است.",
+    "contact": {
+      "name": "Rawag",
+      "url": "https://rawag.ir"
+    }
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "دامنه فعلی رواج"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Health",
+      "description": "سلامت اولیه سرویس"
+    },
+    {
+      "name": "Products",
+      "description": "محصولات"
+    },
+    {
+      "name": "Needs",
+      "description": "نیازها"
+    },
+    {
+      "name": "Hamrahi",
+      "description": "همراهی‌ها"
+    },
+    {
+      "name": "Account",
+      "description": "حساب کاربر رواج"
+    }
+  ],
+  "paths": {
+    "/api/health": {
+      "get": {
+        "tags": [
+          "Health"
+        ],
+        "summary": "وضعیت اولیه سرویس",
+        "operationId": "getHealth",
+        "responses": {
+          "200": {
+            "description": "پاسخ شامل ok، status و timestamp؛ تست اتصال دیتابیس نیست",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/products": {
+      "get": {
+        "tags": [
+          "Products"
+        ],
+        "summary": "دریافت فهرست محصولات",
+        "operationId": "listProducts",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "description": "شماره صفحه",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "description": "تعداد در هر صفحه",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 24,
+              "maximum": 60
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "جستجو",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "description": "دسته‌بندی",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "description": "نوع محصول",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "website",
+                "app",
+                "digital",
+                "physical",
+                "hardware",
+                "service"
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "description": "وضعیت‌ها، جداشده با کاما",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "description": "مرتب‌سازی",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "newest",
+                "oldest",
+                "popular",
+                "support"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "داده محصولات و pagination",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "products": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": true
+                      }
+                    },
+                    "pagination": {
+                      "type": "object",
+                      "properties": {
+                        "page": {
+                          "type": "integer"
+                        },
+                        "pageSize": {
+                          "type": "integer"
+                        },
+                        "total": {
+                          "type": "integer"
+                        },
+                        "totalPages": {
+                          "type": "integer"
+                        },
+                        "hasMore": {
+                          "type": "boolean"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "خطای سرور",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/products/{slug}": {
+      "get": {
+        "tags": [
+          "Products"
+        ],
+        "summary": "جزئیات یک محصول",
+        "operationId": "getProduct",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "شناسه یا اسلاگ موجودیت"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "مشخصات محصول",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "پیدا نشد",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "محصول حذف شده است",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/needs": {
+      "get": {
+        "tags": [
+          "Needs"
+        ],
+        "summary": "فهرست نیازها و ایده‌ها",
+        "operationId": "listNeeds",
+        "parameters": [
+          {
+            "name": "includeMine",
+            "in": "query",
+            "description": "با مقدار 1 و نشست معتبر، موارد متعلق به کاربر را هم شامل می‌شود",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "لیست نیازهای قابل مشاهده",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "خطای سرور",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/needs/{slug}": {
+      "get": {
+        "tags": [
+          "Needs"
+        ],
+        "summary": "جزئیات یک نیاز",
+        "operationId": "getNeed",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "شناسه یا اسلاگ موجودیت"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "نیاز و اطلاعات بیننده",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "پیدا نشد",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "حذف شده است",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/hamrahi": {
+      "get": {
+        "tags": [
+          "Hamrahi"
+        ],
+        "summary": "فهرست همراهی‌ها",
+        "operationId": "listHamrahi",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "description": "شماره صفحه",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "تعداد موارد",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 12
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "جستجو",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "description": "دسته",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "stage",
+            "in": "query",
+            "description": "مرحله",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "gift",
+            "in": "query",
+            "description": "نوع گیفت",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "quick",
+            "in": "query",
+            "description": "فیلتر سریع",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "description": "مرتب‌سازی",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "فهرست همراهی‌ها",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "سرویس موقتاً در دسترس نیست",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/hamrahi/{slug}": {
+      "get": {
+        "tags": [
+          "Hamrahi"
+        ],
+        "summary": "جزئیات یک همراهی",
+        "operationId": "getHamrahi",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "شناسه یا اسلاگ موجودیت"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "جزئیات همراهی و اطلاعات مجاز بیننده",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "دسترسی مجاز نیست",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "پیدا نشد",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "حذف شده است",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/me/workspaces": {
+      "get": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "هویت‌های حساب فعلی",
+        "operationId": "getMyWorkspaces",
+        "description": "این API نیازمند نشست واقعی رواج است؛ رمز Swagger آن را باز نمی‌کند.",
+        "responses": {
+          "200": {
+            "description": "هویت‌های حساب",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "نشست کاربری معتبر موجود نیست",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

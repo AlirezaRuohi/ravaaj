@@ -66,12 +66,13 @@ function consumeProxyBurst(pathname: string, request: NextRequest) {
   return Math.max(1, Math.ceil((entry.resetAt - now) / 1000));
 }
 
-function contentSecurityPolicy(nonce: string) {
+function contentSecurityPolicy(nonce: string, pathname: string) {
+  const swagger = pathname === "/swagger" || pathname.startsWith("/swagger/");
   const production = process.env.NODE_ENV === "production";
   return [
     "default-src 'self'",
-    `script-src 'self'${production ? "" : " 'unsafe-eval'"} 'unsafe-inline' https://va.vercel-scripts.com https://vercel.live`,
-    "style-src 'self' 'unsafe-inline'",
+    `script-src 'self'${production ? "" : " 'unsafe-eval'"} 'unsafe-inline' https://va.vercel-scripts.com https://vercel.live${swagger ? " https://cdn.jsdelivr.net" : ""}`,
+    `style-src 'self' 'unsafe-inline'${swagger ? " https://cdn.jsdelivr.net" : ""}`,
     "img-src 'self' data: blob: https:",
     "media-src 'self' blob: https:",
     "font-src 'self' data:",
@@ -90,7 +91,7 @@ export function proxy(request: NextRequest) {
   const normalizedPath = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
   const adminRewriteSource = request.headers.get("x-admin-entry-source");
   const nonce = crypto.randomUUID().replaceAll("-", "");
-  const csp = contentSecurityPolicy(nonce);
+  const csp = contentSecurityPolicy(nonce, normalizedPath);
 
   const requestHeaders = new Headers(request.headers);
   requestHeaders.delete("x-admin-entry-source");
