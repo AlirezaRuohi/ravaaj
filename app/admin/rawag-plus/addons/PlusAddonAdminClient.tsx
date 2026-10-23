@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { CheckCircle2, Eye, EyeOff, Loader2, RefreshCw, Save, SlidersHorizontal } from "lucide-react";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
@@ -16,7 +16,9 @@ export default function PlusAddonAdminClient() {
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [reasons, setReasons] = useState<Record<string, string>>({});
-  const [message, setMessage] = useState("");
+  const [feedback, setFeedback] = useState<Record<string, { ok: boolean; text: string }>>({});
+  const savedRef = useRef<Record<string, Service>>({});
+  const draftsRef = useRef<Service[]>([]);
   const [error, setError] = useState("");
 
   const refresh = useCallback(async () => {
@@ -25,22 +27,34 @@ export default function PlusAddonAdminClient() {
       const res = await fetch("/api/admin/rawag-plus/addons", { credentials: "same-origin", cache: "no-store" });
       const result = await res.json() as ResponseData;
       if (!res.ok || !result.ok || !result.services) throw Error(result.message || "دریافت خدمات ناموفق بود.");
-      setServices(result.services);
-      setSaved(Object.fromEntries(result.services.map((item) => [item.id, item])));
+      setServices(result.services.map((remote) => {
+        const draft = draftsRef.current.find((row) => row.id === remote.id);
+        const base = savedRef.current[remote.id];
+        if (!draft || !base) return remote;
+        return { ...remote,
+          visible: draft.visible !== base.visible ? draft.visible : remote.visible,
+          enabled: draft.enabled !== base.enabled ? draft.enabled : remote.enabled,
+          deliveryReady: draft.deliveryReady !== base.deliveryReady ? draft.deliveryReady : remote.deliveryReady,
+        };
+      }));
+      const versions = Object.fromEntries(result.services.map((item) => [item.id, item]));
+      savedRef.current = versions;
+      setSaved(versions);
     } catch (err) { setError(err instanceof Error ? err.message : "خطا در دریافت خدمات"); }
     finally { setLoading(false); }
   }, []);
 
+  useEffect(() => { draftsRef.current = services; }, [services]);
   useEffect(() => scheduleEffectTask(() => refresh()), [refresh]);
 
   function edit(id: string, property: "visible" | "enabled" | "deliveryReady", value: boolean) {
     setServices((items) => items.map((item) => item.id === id ? { ...item, [property]: value } : item));
-    setMessage("");
+    setFeedback((old) => { const next = { ...old }; delete next[id]; return next; });
   }
 
   async function save(item: Service) {
     if (busyId) return;
-    setBusyId(item.id); setMessage(""); setError("");
+    setBusyId(item.id); setFeedback((old) => { const next = { ...old }; delete next[item.id]; return next; }); setError("");
     try {
       const response = await fetch("/api/admin/rawag-plus/addons", {
         method: "PATCH", credentials: "same-origin",
@@ -57,10 +71,16 @@ export default function PlusAddonAdminClient() {
         throw Error(result.message || "ذخیره وضعیت خدمت ناموفق بود.");
       const updated = { ...item, ...result.service };
       setReasons((old) => ({ ...old, [item.id]: "" }));
-      setServices((items) => items.map((row) => row.id === item.id ? updated : row));
+      setServices((items) => items.map((row) => row.id === item.id ? {
+        ...updated,
+        visible: row.visible !== item.visible ? row.visible : updated.visible,
+        enabled: row.enabled !== item.enabled ? row.enabled : updated.enabled,
+        deliveryReady: row.deliveryReady !== item.deliveryReady ? row.deliveryReady : updated.deliveryReady,
+      } : row));
+      savedRef.current = { ...savedRef.current, [item.id]: updated };
       setSaved((old) => ({ ...old, [item.id]: updated }));
-      setMessage(`وضعیت «${item.title}» ذخیره شد. این تغییر در نمایش عمومی /pricing اعمال می‌شود.`);
-    } catch (err) { setError(err instanceof Error ? err.message : "خطا در ذخیره"); }
+      setFeedback((old) => ({ ...old, [item.id]: { ok: true, text: "وضعیت این خدمت ذخیره شد." } }));
+    } catch (err) { setFeedback((old) => ({ ...old, [item.id]: { ok: false, text: err instanceof Error ? err.message : "خطا در ذخیره" } })); }
     finally { setBusyId(null); }
   }
 
@@ -77,7 +97,7 @@ export default function PlusAddonAdminClient() {
       </div>
     </header>
     {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm font-bold text-rose-800">{error}</p>}
-    {message && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-bold text-emerald-800"><CheckCircle2 className="ml-2 inline h-4 w-4"/>{message}</p>}
+
     {loading ? <div className="flex min-h-48 items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-violet-700"/><span className="mr-2 text-sm text-slate-600">در حال بارگذاری…</span></div> :
     <div className="grid gap-3">
       {services.map((item) => {
