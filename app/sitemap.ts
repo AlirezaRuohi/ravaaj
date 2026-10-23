@@ -22,6 +22,7 @@ function staticEntries(): MetadataRoute.Sitemap {
     { url: `${SITE_URL}/hamrahi`, changeFrequency: "daily", priority: 0.9 },
     { url: `${SITE_URL}/categories`, changeFrequency: "daily", priority: 0.8 },
     { url: `${SITE_URL}/weekly-discovery`, changeFrequency: "weekly", priority: 0.8 },
+    { url: `${SITE_URL}/ranking`, changeFrequency: "weekly", priority: 0.8 },
     { url: `${SITE_URL}/launch`, changeFrequency: "weekly", priority: 0.9 },
     { url: `${SITE_URL}/guide`, changeFrequency: "weekly", priority: 0.8 },
     ...["signup", "needs", "products", "hamrahi", "campaign-management", "messages", "support-products", "payments"].map((slug) => ({
