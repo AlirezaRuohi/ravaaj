@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   ArrowLeft, Check, Clock3, CreditCard, FileText, Info,
@@ -121,6 +121,15 @@ export default function PlusCenterClient({ section }: { section: PlusSection }) 
   const [billingError, setBillingError] = useState("");
   const [billingLoading, setBillingLoading] = useState(false);
   const billingWorkspaceId = !loading && !error && dataWorkspaceKey === workspaceId ? data?.workspace.id : null;
+  const closePlan = useCallback(() => {
+    setClosing("plan");
+    window.setTimeout(() => { setSelectedPlan(null); setClosing(null); }, 180);
+  }, []);
+  const closeAddon = useCallback(() => {
+    setClosing("addon");
+    window.setTimeout(() => { setSelected(null); setClosing(null); }, 180);
+  }, []);
+
 
   useEffect(() => {
     const controller = new AbortController();
@@ -185,7 +194,7 @@ export default function PlusCenterClient({ section }: { section: PlusSection }) 
       cancelAnimationFrame(frame);
       opener.current?.focus();
     };
-  }, [selected, selectedPlan]);
+  }, [selected, selectedPlan, closePlan, closeAddon]);
 
   const filtered = useMemo(() => (data?.addons ?? []).filter((item) =>
     (filter === "all" || item.category === filter)
@@ -193,8 +202,6 @@ export default function PlusCenterClient({ section }: { section: PlusSection }) 
   ), [data?.addons, filter, search]);
 
   const resetSearch = () => { setSearch(""); setFilter("all"); };
-  const closePlan = () => { setClosing("plan"); window.setTimeout(() => { setSelectedPlan(null); setClosing(null); }, 180); };
-  const closeAddon = () => { setClosing("addon"); window.setTimeout(() => { setSelected(null); setClosing(null); }, 180); };
   const openDetail = (item: Addon, event: MouseEvent<HTMLButtonElement>) => {
     opener.current = event.currentTarget;
     setSelected(item);
