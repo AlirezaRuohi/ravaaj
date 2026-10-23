@@ -169,7 +169,7 @@ export default function PlusCenterClient({ section }: { section: PlusSection }) 
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const keydown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") { event.preventDefault(); setSelected(null); setSelectedPlan(null); return; }
+      if (event.key === "Escape") { event.preventDefault(); if (selectedPlan) closePlan(); else closeAddon(); return; }
       if (event.key !== "Tab") return;
       const focusable = dialog.current?.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])');
       if (!focusable?.length) return;
@@ -192,6 +192,9 @@ export default function PlusCenterClient({ section }: { section: PlusSection }) 
     && normalizeSearch([item.title, item.description, item.details, item.unit].join(" ")).includes(normalizeSearch(search))
   ), [data?.addons, filter, search]);
 
+  const resetSearch = () => { setSearch(""); setFilter("all"); };
+  const closePlan = () => { setClosing("plan"); window.setTimeout(() => { setSelectedPlan(null); setClosing(null); }, 180); };
+  const closeAddon = () => { setClosing("addon"); window.setTimeout(() => { setSelected(null); setClosing(null); }, 180); };
   const openDetail = (item: Addon, event: MouseEvent<HTMLButtonElement>) => {
     opener.current = event.currentTarget;
     setSelected(item);
@@ -257,14 +260,14 @@ export default function PlusCenterClient({ section }: { section: PlusSection }) 
 
       {section === "services" ? <>
         <section className={tile + " space-y-3"}>
-          <div className="flex min-w-0 items-center gap-2">
-            <div className="ravaj-connection-scroll flex min-w-0 flex-1 gap-2 overflow-x-auto py-1">
+          <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center">
+            <div className="ravaj-connection-scroll flex min-w-0 w-full flex-1 gap-2 overflow-x-auto py-1">
               {data.categories.map(cat => <button type="button" key={cat.id} onClick={() => setFilter(cat.id)}
                 aria-pressed={filter === cat.id}
                 className={"min-h-10 shrink-0 cursor-pointer rounded-xl px-3 text-xs font-black transition-[color,background-color,box-shadow] duration-200 focus-visible:outline-2 focus-visible:outline-violet-600 " + (filter === cat.id ? "bg-violet-700 text-white shadow-sm" : "bg-slate-50 text-slate-600 hover:bg-violet-50 hover:text-violet-700")}>{cat.title}</button>)}
             </div>
-            <div className="flex shrink-0 items-center gap-2">
-              <div className={"overflow-hidden transition-[width,opacity] duration-200 motion-reduce:transition-none " + (searchOpen ? "w-32 opacity-100 sm:w-52" : "w-0 opacity-0")}>
+            <div className="flex min-w-0 shrink-0 items-center justify-end gap-2 max-sm:w-full">
+              <div className={"overflow-hidden transition-[width,opacity] duration-200 motion-reduce:transition-none " + (searchOpen ? "w-full opacity-100 sm:w-52" : "w-0 opacity-0")}>
                 <input ref={searchInput} className="w-full min-w-0 rounded-xl border border-violet-200 px-3 py-2.5 text-xs outline-none focus:border-violet-500" value={search} onChange={e => setSearch(e.target.value)} placeholder="جست‌وجوی خدمت" aria-label="جست‌وجوی خدمات رواج پلاس" tabIndex={searchOpen ? 0 : -1}/>
               </div>
               <button type="button" onClick={() => {
@@ -276,7 +279,7 @@ export default function PlusCenterClient({ section }: { section: PlusSection }) 
               </button>
             </div>
           </div>
-          <p className="text-[11px] font-bold leading-6 text-slate-500">نمایش خدمات به معنی آماده‌بودن سفارش نیست. هزینه، سهمیه و زمان اجرا پیش از سفارش واقعی باید تأیید شوند.</p>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-slate-500"><span>{formatNumber(filtered.length)} نتیجه از {formatNumber(data.addons.length)} خدمت</span>{search || filter !== "all" ? <button className={action} type="button" onClick={resetSearch}>نمایش همه خدمات</button> : null}</div>
         </section>
         {filtered.length ? <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {filtered.map(item => <article key={item.id} className={tile + " " + soft + " flex min-w-0 flex-col"}>
@@ -293,7 +296,7 @@ export default function PlusCenterClient({ section }: { section: PlusSection }) 
             <p className="mt-3 text-[11px] font-black text-slate-500">{!item.enabled ? "موقتاً غیرفعال" : !item.deliveryReady ? "در حال آماده‌سازی" : !item.orderable ? "قابل مشاهده؛ فروش هنوز فعال نیست" : "قابل سفارش"}</p>
             <button type="button" onClick={e => openDetail(item,e)} className={action + " mt-3 w-full"}>جزئیات خدمت <ArrowLeft className="h-4 w-4"/></button>
           </article>)}
-        </div> : <p className={tile + " text-xs font-bold text-slate-500"}>خدمتی با این جست‌وجو و دسته‌بندی پیدا نشد. فیلتر را تغییر بده.</p>}
+        </div> : <section className={tile + " space-y-3 text-xs font-bold text-slate-500"}><p>خدمتی با این عبارت و دسته‌بندی پیدا نشد.</p><button type="button" className={action} onClick={resetSearch}>پاک‌کردن فیلترها و نمایش همه خدمات</button></section>}
       </> : null}
 
       {section === "benefits" ? <>
