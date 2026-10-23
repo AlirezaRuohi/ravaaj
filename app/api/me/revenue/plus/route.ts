@@ -5,6 +5,7 @@ import { getWorkspaceEntitlementState } from "@/lib/revenue/entitlements";
 import { getWorkspaceQuotaUsage } from "@/lib/revenue/quotas";
 import { PLUS_V2_PLANS, PLUS_V2_PLAN_KEYS } from "@/lib/revenue/plus-v2-contract";
 import { PLUS_ADDONS, PLUS_ADDON_CATEGORIES } from "@/lib/revenue/plus-v2-addons";
+import { plusAddonUnitPrice } from "@/lib/revenue/plus-addon-card-config";
 import { readPlusPublicAddonStates } from "@/lib/revenue/plus-public-addon-controls";
 import { requestedRevenueWorkspaceId, resolveRevenueWorkspaceMembership, revenueRoleSummary } from "@/lib/revenue/revenue-center";
 import { withWorkspaceSchemaFallback, workspaceSchemaPendingResponse } from "@/lib/workspaces/context";
@@ -60,7 +61,7 @@ export async function GET(request: Request) {
         }),
         categories: PLUS_ADDON_CATEGORIES,
         addons: PLUS_ADDONS.filter((addon) => addonStates[addon.id]?.visible).map((addon) => ({
-          id: addon.id, title: addon.title, description: addon.description, details: addon.details,
+          id: addon.id, title: addon.title, description: addon.description, details: addon.details, unitPrice: plusAddonUnitPrice(addon.id),
           unit: addon.unit, category: addon.category, image: addon.image,
           enabled: addonStates[addon.id].enabled,
           deliveryReady: addonStates[addon.id].deliveryReady,
