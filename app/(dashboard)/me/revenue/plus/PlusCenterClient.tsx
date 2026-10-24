@@ -225,20 +225,20 @@ export default function PlusCenterClient({ section }: { section: PlusSection }) 
       <section className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-2xl border border-violet-100 bg-violet-50/60 px-4 py-3">
         <div className="min-w-0">
           <p className="text-[11px] font-bold text-slate-500">فضای کاری انتخاب‌شده</p>
-          <p className="mt-1 truncate text-sm font-black text-slate-900">{data.workspace.name}</p>
+          <p className="mt-1 truncate text-sm font-black text-slate-900">{visibleData.workspace.name}</p>
         </div>
-        <span className="rounded-xl bg-white px-3 py-2 text-xs font-black text-violet-700">{data.current.name}</span>
+        <span className="rounded-xl bg-white px-3 py-2 text-xs font-black text-violet-700">{visibleData.current.name}</span>
       </section>
       {section === "plans" ? <>
         {free ? <div className={tile + " " + soft + " flex min-w-0 flex-wrap items-center justify-between gap-2 py-3"}>
           <p className="flex items-center gap-2 text-sm font-black text-slate-800"><ShieldCheck className="h-4 w-4 text-emerald-600" /> پلن رایگان <span className="rounded-full bg-emerald-50 px-2 py-1 text-[11px] text-emerald-700">فعال</span></p>
           <span className="text-xs font-bold text-slate-500">امکانات پایه حساب و فضای کاری</span>
         </div> : <div className={tile + " flex flex-wrap items-center justify-between gap-2 py-3"}>
-          <p className="text-sm font-black text-violet-800">اشتراک فعلی: {data.current.name}</p>
-          <p className="text-xs font-bold text-slate-600">پایان دوره: {date(data.current.periodEnd)}</p>
+          <p className="text-sm font-black text-violet-800">اشتراک فعلی: {visibleData.current.name}</p>
+          <p className="text-xs font-bold text-slate-600">پایان دوره: {date(visibleData.current.periodEnd)}</p>
         </div>}
         <div className="grid min-w-0 gap-4 md:grid-cols-3">
-          {data.plans.filter(p => p.key !== "free").map(plan => {
+          {visibleData.plans.filter(p => p.key !== "free").map(plan => {
             const active = plan.key === currentKey;
             return <article key={plan.key} className={tile + " " + soft + " flex min-w-0 flex-col"}>
               <div className="flex items-center justify-between gap-2">
@@ -269,7 +269,7 @@ export default function PlusCenterClient({ section }: { section: PlusSection }) 
         <section className={tile + " space-y-3"}>
           <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center">
             <div className="ravaj-connection-scroll flex min-w-0 w-full flex-1 gap-2 overflow-x-auto py-1">
-              {data.categories.map(cat => <button type="button" key={cat.id} onClick={() => setFilter(cat.id)}
+              {visibleData.categories.map(cat => <button type="button" key={cat.id} onClick={() => setFilter(cat.id)}
                 aria-pressed={filter === cat.id}
                 className={"min-h-10 shrink-0 cursor-pointer rounded-xl px-3 text-xs font-black transition-[color,background-color,box-shadow] duration-200 focus-visible:outline-2 focus-visible:outline-violet-600 " + (filter === cat.id ? "bg-violet-700 text-white shadow-sm" : "bg-slate-50 text-slate-600 hover:bg-violet-50 hover:text-violet-700")}>{cat.title}</button>)}
             </div>
@@ -286,7 +286,7 @@ export default function PlusCenterClient({ section }: { section: PlusSection }) 
               </button>
             </div>
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-slate-500"><span>{formatNumber(filtered.length)} نتیجه از {formatNumber(data.addons.length)} خدمت</span>{search || filter !== "all" ? <button className={action} type="button" onClick={resetSearch}>نمایش همه خدمات</button> : null}</div>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-slate-500"><span>{formatNumber(filtered.length)} نتیجه از {formatNumber(visibleData.addons.length)} خدمت</span>{search || filter !== "all" ? <button className={action} type="button" onClick={resetSearch}>نمایش همه خدمات</button> : null}</div>
         </section>
         {filtered.length ? <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {filtered.map(item => <article key={item.id} className={tile + " " + soft + " flex min-w-0 flex-col"}>
@@ -308,8 +308,8 @@ export default function PlusCenterClient({ section }: { section: PlusSection }) 
 
       {section === "benefits" ? <>
         <section className="grid min-w-0 gap-3 sm:grid-cols-2">
-          {[{label:"اعضا و دعوت‌های رزروشده",used:data.usage.members.used,limit:data.usage.members.limit,format:formatNumber},
-            {label:"فضای رسانه‌ای",used:data.usage.storageBytes.used,limit:data.usage.storageBytes.limit,format:bytes}].map(item => <article key={item.label} className={tile}>
+          {[{label:"اعضا و دعوت‌های رزروشده",used:visibleData.usage.members.used,limit:visibleData.usage.members.limit,format:formatNumber},
+            {label:"فضای رسانه‌ای",used:visibleData.usage.storageBytes.used,limit:visibleData.usage.storageBytes.limit,format:bytes}].map(item => <article key={item.label} className={tile}>
               <h2 className="text-sm font-black text-slate-900">{item.label}</h2>
               <p className="mt-3 text-sm font-bold text-slate-600">{item.format(item.used)} از {item.format(item.limit)}</p>
               <div className="mt-3 h-2 overflow-hidden rounded-full bg-violet-100"><div className="h-full rounded-full bg-violet-600" style={{width:Math.min(100,Math.round(100*item.used/Math.max(1,item.limit)))+"%"}}/></div>
@@ -334,7 +334,7 @@ export default function PlusCenterClient({ section }: { section: PlusSection }) 
       </> : null}
 
       {section === "tracking" ? <>
-        {!data.canManageFinance ? <section className={tile}><ShieldCheck className="h-5 w-5 text-violet-600"/><p className="mt-2 text-sm font-bold text-slate-600">نمایش رسیدهای مالی فقط برای مالک، مدیر یا مسئول مالی فضای کاری مجاز است.</p></section> : billingLoading ? <section className={tile + " text-xs font-bold text-slate-500"}><Loader2 className="ml-2 inline h-4 w-4 animate-spin"/> در حال دریافت سوابق…</section> : billingError ? <section role="alert" className={tile + " border-rose-200"}><p className="text-sm font-bold text-rose-700">{billingError}</p><button className={action + " mt-3"} type="button" onClick={()=>setRefresh(v=>v+1)}>تلاش دوباره</button></section> : billing ? <>
+        {!visibleData.canManageFinance ? <section className={tile}><ShieldCheck className="h-5 w-5 text-violet-600"/><p className="mt-2 text-sm font-bold text-slate-600">نمایش رسیدهای مالی فقط برای مالک، مدیر یا مسئول مالی فضای کاری مجاز است.</p></section> : billingLoading ? <section className={tile + " text-xs font-bold text-slate-500"}><Loader2 className="ml-2 inline h-4 w-4 animate-spin"/> در حال دریافت سوابق…</section> : billingError ? <section role="alert" className={tile + " border-rose-200"}><p className="text-sm font-bold text-rose-700">{billingError}</p><button className={action + " mt-3"} type="button" onClick={()=>setRefresh(v=>v+1)}>تلاش دوباره</button></section> : billing ? <>
           {billing.current ? <section className={tile}>
             <h2 className="flex items-center gap-2 text-base font-black text-slate-900"><Check className="h-5 w-5 text-emerald-600"/> اشتراک جاری</h2>
             <p className="mt-3 text-sm font-bold text-slate-600">{billing.current.plan.name} · {billing.current.accessSource === "gift" ? "هدیه" : "اشتراک"}</p>

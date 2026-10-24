@@ -324,7 +324,7 @@ async function loadDashboardSummary(session: Awaited<ReturnType<typeof requireAd
     `),
     queueEntities.length
       ? prisma.adminRecord.findMany({
-          where: { entity: "reviewQueues" },
+          where: { entity: "reviewQueues", status: { in: ["open", "assigned", "in_review", "escalated"] } },
           orderBy: { updatedAt: "desc" },
           take: 8,
           select: { recordId: true, data: true, status: true, riskLevel: true },
@@ -332,6 +332,25 @@ async function loadDashboardSummary(session: Awaited<ReturnType<typeof requireAd
       : Promise.resolve([]),
   ]);
   const counts = Object.fromEntries(operationalCounts.map((row) => [row.entity, Number(row.count)]));
+  const openCounts = await Promise.all([
+    allowed.has("queues") && hasPermission(session, "products.view") ? prisma.product.count({ where: { status: "pending_review" } }) : Promise.resolve(0),
+    allowed.has("queues") && hasPermission(session, "needs.view") ? prisma.need.count({ where: { status: "pending_review" } }) : Promise.resolve(0),
+    allowed.has("queues") && hasPermission(session, "campaigns.view") ? prisma.campaign.count({ where: { status: "pending_review" } }) : Promise.resolve(0),
+    allowed.has("queues") && hasPermission(session, "organizations.verify") ? prisma.creator.count({ where: { verification: "pending" } }) : Promise.resolve(0),
+    allowed.has("queues") && hasPermission(session, "organizations.manage_payout") ? prisma.payoutAccount.count({ where: { status: "pending" } }) : Promise.resolve(0),
+    allowed.has("queues") && hasPermission(session, ["products.edit_review", "products.view"]) ? prisma.adminRecord.count({ where: { entity: "productEditRequests", status: { in: ["submitted", "in_review"] } } }) : Promise.resolve(0),
+    allowed.has("queues") && hasPermission(session, "queues.view") ? prisma.adminRecord.count({ where: { entity: "reviewQueues", status: { in: ["open", "assigned", "in_review", "escalated"] } } }) : Promise.resolve(0),
+    allowed.has("queues") && hasPermission(session, "tickets.manage") ? prisma.supportTicket.count({ where: { status: { in: ["open", "in_review", "escalated"] } } }) : Promise.resolve(0),
+    allowed.has("queues") && hasPermission(session, ["media.view", "product_media.view"]) ? prisma.mediaAsset.count({ where: { reviewStatus: { in: ["pending_review", "flagged"] }, deletedAt: null } }) : Promise.resolve(0),
+    allowed.has("queues") && hasPermission(session, "comments.view") ? prisma.adminRecord.count({ where: { entity: "comments", status: { in: ["pending_review", "flagged", "in_review"] } } }) : Promise.resolve(0),
+    allowed.has("queues") && hasPermission(session, "complaints.view") ? prisma.adminRecord.count({ where: { entity: "complaints", status: { in: ["open", "in_review", "escalated"] } } }) : Promise.resolve(0),
+    allowed.has("queues") && hasPermission(session, "payments.verify") ? prisma.adminRecord.count({ where: { entity: "manualPayments", status: { in: ["pending_finance_review", "in_review", "suspicious"] } } }) : Promise.resolve(0),
+    allowed.has("queues") && hasPermission(session, "refunds.update") ? prisma.adminRecord.count({ where: { entity: "refunds", status: { in: ["requested", "in_review", "approved"] } } }) : Promise.resolve(0),
+    allowed.has("queues") && hasPermission(session, "risk.manage") ? prisma.adminRecord.count({ where: { entity: "riskFlags", status: { in: ["open", "flagged", "in_review", "escalated"] } } }) : Promise.resolve(0),
+    allowed.has("queues") && hasPermission(session, "roles.manage") ? prisma.adminRecord.count({ where: { entity: "approvals", status: "pending" } }) : Promise.resolve(0),
+  ]);
+  const openQueueTotal = openCounts.reduce((sum, n) => sum + n, 0);
+
   const queues = queueRows.map((row) => {
     const data = row.data && typeof row.data === "object" && !Array.isArray(row.data)
       ? (row.data as AnyRecord)
@@ -347,7 +366,7 @@ async function loadDashboardSummary(session: Awaited<ReturnType<typeof requireAd
     products,
     campaigns,
     campaignAmount: campaignAmount._sum.currentAmount ?? 0,
-    queue: counts.reviewQueues ?? 0,
+    queue: openQueueTotal,
     risk: counts.riskFlags ?? 0,
     finance: (counts.manualPayments ?? 0) + (counts.refunds ?? 0) + (counts.settlements ?? 0),
     complaints: counts.complaints ?? 0,

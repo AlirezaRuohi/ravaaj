@@ -61,6 +61,7 @@ const routeIcons: Record<string, IconComponent> = {
   campaigns: Megaphone,
   users: Users,
   organizations: Building2,
+  "creator-verifications": ShieldCheck,
   comments: MessageSquare,
   signals: Activity,
   messages: MessageSquare,
