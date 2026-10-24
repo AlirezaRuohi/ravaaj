@@ -10,7 +10,7 @@ import { isSameOriginMutation } from "@/lib/http/same-origin";
 import { PLUS_ADDONS } from "@/lib/revenue/plus-v2-addons";
 import { plusAddonCanAcceptOrder } from "@/lib/revenue/plus-addon-card-config";
 import {
-  ADDON_CONTROL_ENTITY, normalizeAddonControls, readPlusPublicAddonStates, validAddonId
+  ADDON_CONTROL_ENTITY, PLUS_ADDON_CHECKOUT_READY, normalizeAddonControls, readPlusPublicAddonStates, validAddonId
 } from "@/lib/revenue/plus-public-addon-controls";
 
 export const runtime = "nodejs";
@@ -77,7 +77,7 @@ export async function PATCH(request: Request) {
   if (!parsed.success || !validAddonId(parsed.data?.id ?? ""))
     return json({ ok: false, message: "تنظیم خدمت معتبر نیست." }, 400);
   const input = parsed.data;
-  if (input.orderable === true && (!input.enabled || !input.deliveryReady || !plusAddonCanAcceptOrder(input.id))) return json({ ok: false, code: "CHECKOUT_NOT_READY", message: "ابتدا وضعیت فعال و آماده ارائه و همچنین مبلغ و کارت مقصد معتبر را تنظیم کن." }, 409);
+  if (input.orderable === true && (!PLUS_ADDON_CHECKOUT_READY || !input.enabled || !input.deliveryReady || !plusAddonCanAcceptOrder(input.id))) return json({ ok: false, code: "CHECKOUT_NOT_READY", message: "ابتدا وضعیت فعال و آماده ارائه و همچنین مبلغ و کارت مقصد معتبر را تنظیم کن." }, 409);
   try {
     const updated = await prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT 1::int AS "locked" FROM pg_advisory_xact_lock(hashtext(${`plus-addon-control:${input.id}`}))`;

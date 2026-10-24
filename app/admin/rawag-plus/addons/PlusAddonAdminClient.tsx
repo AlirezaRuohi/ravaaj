@@ -135,9 +135,9 @@ export default function PlusAddonAdminClient() {
                 onChange={(event) => edit(item.id, "deliveryReady", event.target.checked)}/>
               آماده ارائه
             </label>
-            <label className={"flex items-center gap-2 text-xs font-bold " + (item.saleConfigReady && item.enabled && item.deliveryReady ? "cursor-pointer text-slate-700" : "cursor-not-allowed text-slate-500")} title={!item.saleConfigReady ? "شماره کارت و مبلغ این خدمت هنوز تنظیم نشده‌اند." : !item.deliveryReady || !item.enabled ? "ابتدا خدمت را فعال و آماده ارائه کن." : "فعال‌کردن ثبت سفارش"}>
-              <input type="checkbox" checked={item.orderable} disabled={!item.saleConfigReady || !item.enabled || !item.deliveryReady} onChange={(event) => edit(item.id, "orderable", event.target.checked)} className="h-4 w-4 accent-violet-700" />
-              قابل سفارش
+            <label className="flex cursor-not-allowed items-center gap-2 text-xs font-bold text-slate-500" title="ثبت سفارش تا تکمیل و تأیید جریان پرداخت امن غیرفعال است.">
+              <input type="checkbox" checked={false} disabled className="h-4 w-4 accent-violet-700" />
+              قابل سفارش (قفل)
             </label>
             <label className="min-w-[190px] flex-1 text-xs font-bold text-slate-600">
               دلیل تغییر
