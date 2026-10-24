@@ -1315,7 +1315,7 @@ export default function CampaignSubmitForm({
         </div>
 
         {!isEditing ? (
-          <div className="mb-5 max-w-xl rounded-[24px] border border-violet-100 bg-white p-4 shadow-sm">
+          <div id="campaign-publisher-identity" className="mb-5 max-w-xl scroll-mt-28 rounded-[24px] border border-violet-100 bg-white p-4 shadow-sm">
             <PublisherIdentitySelector
               value={ownerWorkspaceId}
               onChange={setOwnerWorkspaceId}

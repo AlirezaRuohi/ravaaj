@@ -32,6 +32,13 @@ function privateJson(data: unknown, init?: ResponseInit) {
   return NextResponse.json(data, { ...init, headers });
 }
 
+function publicVerificationReviewReason(creator?: { metadata?: Prisma.JsonValue | null } | null): string | null {
+  const metadata = creator?.metadata;
+  if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) return null;
+  const reason = (metadata as Record<string, unknown>).verificationDecisionReason;
+  return typeof reason === "string" ? reason.trim().slice(0, 600) || null : null;
+}
+
 async function verificationSnapshot(userId: string, requestedWorkspaceId?: string | null) {
   const membership = requestedWorkspaceId
     ? await assertWorkspaceContentAccess(userId, requestedWorkspaceId)
@@ -47,7 +54,7 @@ async function verificationSnapshot(userId: string, requestedWorkspaceId?: strin
   if (!user || !workspace) return null;
 
   const legacyCreator = workspace.type === WorkspaceType.personal && !workspace.creatorProfile
-    ? await prisma.creator.findUnique({ where: { userId }, select: { status: true, verification: true, updatedAt: true } })
+    ? await prisma.creator.findUnique({ where: { userId }, select: { status: true, verification: true, updatedAt: true, metadata: true } })
     : null;
   const creator = workspace.creatorProfile ?? legacyCreator;
   const missing: string[] = [];
@@ -80,7 +87,7 @@ async function legacyVerificationSnapshot(userId: string) {
   if (!user) return null;
   const creator = await prisma.creator.findUnique({
     where: { userId },
-    select: { status: true, verification: true, updatedAt: true },
+    select: { status: true, verification: true, updatedAt: true, metadata: true },
   });
   const missing: string[] = [];
   if (!user.phoneVerifiedAt) missing.push("تأیید شماره موبایل");
@@ -103,6 +110,7 @@ export async function GET(request: Request) {
         workspace: { id: snapshot.workspace.id, displayName: snapshot.workspace.displayName, type: snapshot.workspace.type },
         state: snapshot.state,
         missing: snapshot.missing,
+        reviewReason: snapshot.state === "rejected" ? publicVerificationReviewReason(snapshot.creator) : null,
         updatedAt: snapshot.creator?.updatedAt?.toISOString() ?? null,
       });
     }, async () => {
@@ -120,6 +128,7 @@ export async function GET(request: Request) {
         workspace: null,
         state: legacy.state,
         missing: legacy.missing,
+        reviewReason: legacy.state === "rejected" ? publicVerificationReviewReason(legacy.creator) : null,
         updatedAt: legacy.creator?.updatedAt?.toISOString() ?? null,
         degraded: true,
         code: WORKSPACE_SCHEMA_PENDING_CODE,
