@@ -35,7 +35,7 @@ type NeedAdminRank = { rank: number; score: number };
 
 const adminNeedSelect = {
   id: true, slug: true, title: true, description: true, category: true, audience: true, currentSolution: true, status: true, riskLevel: true, contentKind: true,
-  stage: true, problem: true, solution: true, demoUrl: true, readinessScore: true, authorUserId: true, wantsCount: true, testersCount: true, willingToPayCount: true,
+  stage: true, problem: true, solution: true, demoUrl: true, readinessScore: true, authorUserId: true, ownerWorkspaceId: true, wantsCount: true, testersCount: true, willingToPayCount: true,
   followerCount: true, commentCount: true, collectedAmount: true, metadata: true, publishedAt: true, createdAt: true, updatedAt: true,
   author: { select: { id: true, name: true, username: true, phone: true, avatar: true } },
   _count: { select: { discussions: true } },
@@ -49,7 +49,7 @@ type AdminNeedRow = Prisma.NeedGetPayload<{ select: typeof adminNeedSelect }> & 
 };
 
 const adminCampaignSelect = {
-  id: true, slug: true, title: true, summary: true, description: true, type: true, status: true, riskLevel: true, creatorId: true, productId: true, needId: true,
+  id: true, slug: true, title: true, summary: true, description: true, type: true, status: true, riskLevel: true, creatorId: true, ownerWorkspaceId: true, productId: true, needId: true,
   lifecycleStatus: true, fundingModel: true, fundStatus: true, endAt: true, scheduledPublishAt: true, endedAt: true, failedAt: true, discussionsClosed: true,
   targetAmount: true, currentAmount: true, supporterCount: true, feePercent: true, platformFeeAmount: true, creatorNetAmount: true, paymentEnabled: true, refundPolicy: true,
   deliveryDate: true, rewards: true, milestones: true, metadata: true, publishedAt: true, createdAt: true, updatedAt: true,
