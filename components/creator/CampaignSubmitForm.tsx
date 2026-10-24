@@ -1288,7 +1288,7 @@ export default function CampaignSubmitForm({
   return (
     <div className={embedded ? "w-full pt-4 sm:pt-5" : "min-h-screen bg-slate-50 px-4 pb-10 pt-14 sm:pt-16"}>
       <div ref={topRef} className="mx-auto mt-3 w-full max-w-6xl scroll-mt-24 sm:mt-4" dir="rtl">
-        <div className="relative mb-7 overflow-hidden rounded-[2.25rem] border border-violet-900/20 bg-gradient-to-br from-violet-950 via-violet-900 to-fuchsia-900 px-4 py-6 shadow-[0_28px_90px_rgba(76,29,149,0.22)] sm:px-7 sm:py-8">
+        <div className="relative mb-7 overflow-hidden rounded-[2.25rem] border border-violet-900/20 bg-gradient-to-br from-violet-950 via-violet-900 to-fuchsia-900 px-4 py-6 shadow-none sm:px-7 sm:py-8">
           <div className="absolute -left-16 -top-20 h-56 w-56 rounded-full bg-fuchsia-400/15 blur-3xl" />
           <div className="absolute -bottom-24 right-1/3 h-52 w-52 rounded-full bg-sky-300/10 blur-3xl" />
           <div className="relative grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-center">
@@ -1315,14 +1315,16 @@ export default function CampaignSubmitForm({
         </div>
 
         {!isEditing ? (
-          <div id="campaign-publisher-identity" className="mb-5 max-w-xl scroll-mt-28 rounded-[24px] border border-violet-100 bg-white p-4 shadow-sm">
+          <div id="campaign-publisher-identity" className="mx-auto mb-6 w-full max-w-2xl scroll-mt-28 px-1 text-center sm:px-0">
+            <h2 className="mb-3 text-sm font-black text-violet-800">هویت نمایشی همراهی</h2>
             <PublisherIdentitySelector
               value={ownerWorkspaceId}
               onChange={setOwnerWorkspaceId}
               onIdentityChange={setPublisherIdentity}
+              flat
               disabled={loading || uploadingCover || uploadingGallery || uploadingVideo}
             />
-            <p className="mt-2 text-[11px] font-bold leading-5 text-slate-400">نام، تصویر و تاج Plus همراهی از هویت انتخاب‌شده می‌آید؛ حساب مالی و اعضای خصوصی نمایش داده نمی‌شوند.</p>
+            <p className="mx-auto mt-3 max-w-xl text-center text-xs font-medium leading-6 text-slate-500">بعد از تأیید و انتشار همراهی، نام و تصویر این هویت در صفحه عمومی آن نمایش داده می‌شود. اطلاعات مالی و اعضای خصوصی مجموعه نمایش داده نمی‌شوند.</p>
           </div>
         ) : null}
 

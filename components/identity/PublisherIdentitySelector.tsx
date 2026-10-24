@@ -29,11 +29,13 @@ export function PublisherIdentitySelector({
   onChange,
   onIdentityChange,
   disabled = false,
+  flat = false,
 }: {
   value: string | null;
   onChange: (workspaceId: string) => void;
   onIdentityChange?: (identity: PublisherWorkspace | null) => void;
   disabled?: boolean;
+  flat?: boolean;
 }) {
   const searchParams = useSearchParams();
   const preferredWorkspaceId = searchParams.get("workspace")?.trim() || null;
@@ -107,7 +109,7 @@ export function PublisherIdentitySelector({
   if (items.length === 1) {
     const only = items[0];
     return (
-      <div className="rounded-2xl border border-violet-100 bg-white p-3 shadow-sm" dir="rtl">
+      <div className={`rounded-2xl border border-violet-100 bg-white p-3 ${flat ? "shadow-none" : "shadow-sm"}`} dir="rtl">
         <div className="flex items-center gap-3">
           <IdentityAvatar
             avatar={only.avatar}
@@ -142,7 +144,7 @@ export function PublisherIdentitySelector({
         onClick={() => setOpen((current) => !current)}
         aria-expanded={open}
         aria-haspopup="listbox"
-        className="flex min-h-14 w-full items-center gap-3 rounded-2xl border border-violet-100 bg-white px-3 text-right shadow-sm outline-none transition hover:border-violet-200 focus-visible:ring-4 focus-visible:ring-violet-100 disabled:cursor-not-allowed disabled:opacity-60"
+        className={`flex min-h-14 w-full items-center gap-3 rounded-2xl border border-violet-100 bg-white px-3 text-right outline-none transition hover:border-violet-200 focus-visible:ring-4 focus-visible:ring-violet-100 disabled:cursor-not-allowed disabled:opacity-60 ${flat ? "shadow-none" : "shadow-sm"}`}
       >
         {selected ? (
           <IdentityAvatar
