@@ -1,5 +1,2 @@
-import { EntityListClient } from "../_components/EntityListClient";
-
-export default function Page() {
-  return <EntityListClient slug="queues" />;
-}
+import { WorkQueueClient } from "./WorkQueueClient";
+export default function Page(){return <WorkQueueClient/>;}
