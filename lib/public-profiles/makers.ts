@@ -183,6 +183,23 @@ export async function getPublicMakerProfile(
       avatar: true,
       bio: true,
       websiteUrl: true,
+      createdBy: {
+        select: {
+          avatar: true,
+          publicProfile: {
+            select: {
+              avatarRef: true,
+              followAccountIdentity: true,
+              websiteUrl: true,
+              socialLinks: true,
+              headline: true,
+              bio: true,
+              publicCity: true,
+              visibility: true,
+            },
+          },
+        },
+      },
       organization: {
         select: {
           organizationType: true,
@@ -470,19 +487,42 @@ export async function getPublicMakerProfile(
 
   const profile = workspace.publicProfile;
   const specialties = extendedProfileVisible ? normalizePublicSpecialties(profile?.specialties) : [];
-  const socialLinks = extendedProfileVisible ? normalizePublicSocialLinks(profile?.socialLinks) : [];
+  const isPersonalWorkspace = workspace.type === "personal";
+  const rawOwnerProfile = isPersonalWorkspace ? workspace.createdBy?.publicProfile ?? null : null;
+  const ownerPublicProfile = rawOwnerProfile && (VISIBLE_PROFILE_STATES as readonly PublicProfileVisibility[]).includes(rawOwnerProfile.visibility)
+    ? rawOwnerProfile : null;
+  // Personal profile fields are exposed only after the owner explicitly makes
+  // the public identity visible. A private draft must never leak on /creators.
+  const socialLinks = isPersonalWorkspace
+    ? ownerPublicProfile ? normalizePublicSocialLinks(ownerPublicProfile.socialLinks) : []
+    : extendedProfileVisible ? normalizePublicSocialLinks(profile?.socialLinks) : [];
+  const avatarUrl = ownerPublicProfile
+    ? ownerPublicProfile.followAccountIdentity
+      ? workspace.createdBy?.avatar ?? null
+      : ownerPublicProfile.avatarRef
+    : workspace.avatar;
+  const websiteUrl = isPersonalWorkspace
+    ? ownerPublicProfile ? normalizePublicHttpUrl(ownerPublicProfile.websiteUrl) : null
+    : normalizePublicHttpUrl(workspace.websiteUrl);
+  const bio = ownerPublicProfile?.bio ?? workspace.bio;
+  const headline = isPersonalWorkspace
+    ? ownerPublicProfile?.headline ?? null
+    : extendedProfileVisible ? profile?.headline ?? null : null;
+  const publicLocation = isPersonalWorkspace
+    ? ownerPublicProfile?.publicCity ?? null
+    : extendedProfileVisible ? profile?.publicLocation ?? null : null;
 
   return {
     maker: {
       id: workspace.id,
       slug: workspace.slug,
       displayName: workspace.displayName,
-      avatarUrl: workspace.avatar,
-      bio: workspace.bio,
-      websiteUrl: normalizePublicHttpUrl(workspace.websiteUrl),
-      headline: extendedProfileVisible ? profile?.headline ?? null : null,
+      avatarUrl,
+      bio,
+      websiteUrl,
+      headline,
       coverImageUrl: extendedProfileVisible ? profile?.coverImageUrl ?? null : null,
-      publicLocation: extendedProfileVisible ? profile?.publicLocation ?? null : null,
+      publicLocation,
       profileVisibility: profile?.visibility ?? PublicProfileVisibility.private,
       type: workspace.type,
       organizationType: workspace.organization?.organizationType ?? null,

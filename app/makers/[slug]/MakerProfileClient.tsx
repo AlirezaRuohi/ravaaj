@@ -25,6 +25,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { RuntimeImage } from "@/components/media/RuntimeImage";
+import { UserAvatar } from "@/components/UserAvatar";
 import { EntityBreadcrumb } from "@/components/shared/EntityBreadcrumb";
 import MakerFollowButton from "@/components/workspaces/MakerFollowButton";
 import { PlusBadge } from "@/components/identity/PlusBadge";
@@ -215,7 +216,7 @@ function MakerHero({ profile, kind }: { profile: PublicMakerProfileData; kind: s
           <div className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-end">
             <div className="grid h-24 w-24 shrink-0 place-items-center overflow-hidden rounded-[30px] border-4 border-white bg-violet-50 shadow-[0_18px_46px_rgba(76,29,149,0.18)] sm:h-28 sm:w-28">
               {maker.avatarUrl ? (
-                <RuntimeImage src={maker.avatarUrl} alt={maker.displayName} width={112} height={112} className="h-full w-full object-cover" />
+                <UserAvatar avatar={maker.avatarUrl} name={maker.displayName} className="h-full w-full" />
               ) : maker.type === "organization" ? (
                 <Building2 className="h-10 w-10 text-violet-700" aria-hidden="true" />
               ) : (
@@ -233,8 +234,11 @@ function MakerHero({ profile, kind }: { profile: PublicMakerProfileData; kind: s
                   </span>
                 ) : null}
               </div>
-              <p className="mt-1 text-xs font-black text-violet-700">{kind}{maker.industry ? ` · ${maker.industry}` : ""}</p>
+              {maker.type === "organization" ? (
+                <p className="mt-1 text-xs font-black text-violet-700">{kind}{maker.industry ? ` · ${maker.industry}` : ""}</p>
+              ) : null}
               {maker.headline ? <p className="mt-3 max-w-3xl text-sm font-bold leading-7 text-slate-600 sm:text-base">{maker.headline}</p> : null}
+              {maker.bio ? <p className="mt-3 line-clamp-5 max-w-3xl whitespace-pre-line text-sm font-semibold leading-7 text-slate-600">{maker.bio}</p> : null}
               {maker.publicLocation ? (
                 <p className="mt-3 inline-flex items-center gap-1.5 text-xs font-bold text-slate-500">
                   <MapPin className="h-4 w-4 text-violet-600" aria-hidden="true" />{maker.publicLocation}

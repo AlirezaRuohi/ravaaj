@@ -1780,6 +1780,14 @@ export const ProductCard = memo(function ProductCard({
           />
         ) : null}
         <div className="absolute inset-0 bg-gradient-to-t from-slate-950/10 via-transparent to-white/5" />
+        <span
+          className={[
+            "pointer-events-none absolute left-2.5 top-2.5 z-10 inline-flex items-center rounded-full px-2.5 py-1 text-[10px] font-black shadow-sm ring-1 backdrop-blur sm:left-3 sm:top-3 sm:px-3 sm:py-1.5 sm:text-[11px]",
+            statusStyle(product.status),
+          ].join(" ")}
+        >
+          {product.status}
+        </span>
         <button
           type="button"
           onClick={(e) => {
@@ -1829,14 +1837,6 @@ export const ProductCard = memo(function ProductCard({
             <MakerIdentity identity={product.publisher} compact className="mt-2" />
           </div>
 
-          <span
-            className={[
-              "shrink-0 rounded-xl px-2 py-1 text-[10px] font-extrabold ring-1 sm:px-3 sm:py-1.5 sm:text-xs",
-              statusStyle(product.status),
-            ].join(" ")}
-          >
-            {product.status}
-          </span>
         </div>
 
         <p className="line-clamp-2 min-h-[42px] text-[13px] font-semibold leading-5 text-slate-600 sm:min-h-[48px] sm:text-sm sm:leading-6">

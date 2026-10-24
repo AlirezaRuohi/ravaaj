@@ -1,0 +1,42 @@
+# Docker images for Rawag master (Node 24, Next.js 16, Prisma 6).
+# Default target: development. Optional target: production.
+FROM node:24-bookworm-slim AS dependencies
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends ca-certificates openssl \
+  && rm -rf /var/lib/apt/lists/* \
+  && rm -f /usr/local/bin/yarn /usr/local/bin/yarnpkg \
+  && npm install --global yarn@1.22.22
+WORKDIR /app
+ENV NEXT_TELEMETRY_DISABLED=1
+COPY package.json yarn.lock ./
+RUN yarn install --frozen-lockfile --non-interactive --network-timeout 600000 --ignore-engines
+
+FROM dependencies AS development
+COPY . .
+RUN yarn db:generate
+EXPOSE 3005
+CMD ["yarn", "dev", "--hostname", "0.0.0.0"]
+
+FROM dependencies AS builder
+COPY . .
+ARG NEXT_PUBLIC_SITE_URL=http://localhost:3005
+ENV NODE_ENV=production \
+    NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL} \
+    DATABASE_URL=postgresql://rawag:docker_build_only@127.0.0.1:5432/rawag?schema=public \
+    DIRECT_URL=postgresql://rawag:docker_build_only@127.0.0.1:5432/rawag?schema=public \
+    REDIS_URL=redis://127.0.0.1:6379
+RUN yarn build
+
+FROM node:24-bookworm-slim AS production
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends ca-certificates openssl \
+  && rm -rf /var/lib/apt/lists/* \
+  && rm -f /usr/local/bin/yarn /usr/local/bin/yarnpkg \
+  && npm install --global yarn@1.22.22
+WORKDIR /app
+ENV NODE_ENV=production \
+    NEXT_TELEMETRY_DISABLED=1
+COPY --from=builder --chown=node:node /app /app
+USER node
+EXPOSE 3005
+CMD ["yarn", "start", "--hostname", "0.0.0.0"]

@@ -1,0 +1,102 @@
+name: rawag-local
+
+x-app-build: &app-build
+  context: .
+  dockerfile: Dockerfile.rawag.local
+  target: ${RAWAG_DOCKER_TARGET:-development}
+  args:
+    NEXT_PUBLIC_SITE_URL: http://localhost:3005
+
+x-app-environment: &app-environment
+  NODE_ENV: ${RAWAG_NODE_ENV:-development}
+  NEXT_TELEMETRY_DISABLED: "1"
+  NEXT_PUBLIC_SITE_URL: http://localhost:3005
+  DATABASE_URL: postgresql://rawag:${RAWAG_LOCAL_DB_PASSWORD:?Set RAWAG_LOCAL_DB_PASSWORD in .env.rawag.docker}@postgres:5432/rawag?schema=public
+  DIRECT_URL: postgresql://rawag:${RAWAG_LOCAL_DB_PASSWORD:?Set RAWAG_LOCAL_DB_PASSWORD in .env.rawag.docker}@postgres:5432/rawag?schema=public
+  REDIS_URL: redis://:${RAWAG_LOCAL_REDIS_PASSWORD:?Set RAWAG_LOCAL_REDIS_PASSWORD in .env.rawag.docker}@redis:6379
+  SESSION_SECRET: ${RAWAG_LOCAL_SESSION_SECRET:?Set RAWAG_LOCAL_SESSION_SECRET in .env.rawag.docker}
+  CRON_SECRET: ${RAWAG_LOCAL_CRON_SECRET:?Set RAWAG_LOCAL_CRON_SECRET in .env.rawag.docker}
+  HEALTHCHECK_SECRET: ${RAWAG_LOCAL_HEALTHCHECK_SECRET:?Set RAWAG_LOCAL_HEALTHCHECK_SECRET in .env.rawag.docker}
+  MEDIA_STORAGE_PROVIDER: local
+  MEDIA_UPLOADS_ENABLED: "true"
+  MEDIA_IMAGE_UPLOADS_ENABLED: "true"
+  MEDIA_VIDEO_UPLOADS_ENABLED: "false"
+  MEDIA_VIDEO_WORKER_ENABLED: "false"
+  EMAIL_LOGIN_ENABLED: "false"
+  NOTIFICATION_EMAIL_ENABLED: "false"
+  NOTIFICATION_SMS_ENABLED: "false"
+  AUTH_EXPOSE_DEV_OTP: ${RAWAG_LOCAL_DEV_OTP:-true}
+  ADMIN_REQUIRE_MFA: "false"
+  ADMIN_LOGIN_PATH: ${RAWAG_LOCAL_ADMIN_LOGIN_PATH:-}
+  RAWAG_PLUS_SALES_ENABLED: "false"
+  RAWAG_PLUS_GIFT_ENABLED: "false"
+
+services:
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: rawag
+      POSTGRES_PASSWORD: ${RAWAG_LOCAL_DB_PASSWORD:?Set RAWAG_LOCAL_DB_PASSWORD in .env.rawag.docker}
+      POSTGRES_DB: rawag
+    ports:
+      - "127.0.0.1:${RAWAG_LOCAL_POSTGRES_PORT:-55434}:5432"
+    volumes:
+      - rawag_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rawag -d rawag"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    environment:
+      RAWAG_LOCAL_REDIS_PASSWORD: ${RAWAG_LOCAL_REDIS_PASSWORD:?Set RAWAG_LOCAL_REDIS_PASSWORD in .env.rawag.docker}
+    command: ["sh", "-c", "exec redis-server --appendonly yes --requirepass \"$$RAWAG_LOCAL_REDIS_PASSWORD\""]
+    ports:
+      - "127.0.0.1:${RAWAG_LOCAL_REDIS_PORT:-6381}:6379"
+    volumes:
+      - rawag_redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$RAWAG_LOCAL_REDIS_PASSWORD\" ping 2>/dev/null | grep -q PONG"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  migrate:
+    image: rawag-local:${RAWAG_IMAGE_TAG:-master-local}
+    build: *app-build
+    restart: "no"
+    environment: *app-environment
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: ["yarn", "db:deploy"]
+
+  app:
+    image: rawag-local:${RAWAG_IMAGE_TAG:-master-local}
+    build: *app-build
+    restart: unless-stopped
+    environment: *app-environment
+    ports:
+      - "127.0.0.1:${RAWAG_LOCAL_APP_PORT:-3005}:3005"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    volumes:
+      - rawag_uploads:/app/public/uploads
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3005/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 8s
+      start_period: 120s
+      retries: 6
+
+volumes:
+  rawag_pg_data:
+  rawag_redis_data:
+  rawag_uploads:

@@ -7,12 +7,12 @@ import {
   Building2,
   ExternalLink,
   Globe2,
-  Mail,
   ShieldCheck,
   Users,
   type LucideIcon,
 } from "lucide-react";
 import { RuntimeImage } from "@/components/media/RuntimeImage";
+import { UserAvatar } from "@/components/UserAvatar";
 import CreatorDiscussionsTab from "@/components/creator/CreatorDiscussionsTab";
 import { apiToProduct, ProductCard } from "@/app/products/ProductListClient";
 import { CampaignsGrid, NeedsGrid } from "@/app/makers/[slug]/MakerProfileClient";
@@ -128,11 +128,7 @@ export default function CreatorPageClient({
   return (
     <div dir="rtl" lang="fa" className="w-full pb-10 text-right text-slate-950">
       <div className="mx-auto mt-17 w-full max-w-[1500px] px-3 pt-4 sm:px-5 sm:pt-6 lg:px-8 lg:pt-8">
-        <CreatorHero
-          profile={profile}
-          socialLinks={socialLinks}
-          onOpenDiscussions={() => setActiveTab("discussions")}
-        />
+        <CreatorHero profile={profile} socialLinks={socialLinks} />
 
         <nav
           role="tablist"
@@ -205,31 +201,23 @@ export default function CreatorPageClient({
 function CreatorHero({
   profile,
   socialLinks,
-  onOpenDiscussions,
 }: {
   profile: PublicMakerProfileData;
   socialLinks: PublicMakerProfileData["socialLinks"];
-  onOpenDiscussions: () => void;
 }) {
   const maker = profile.maker;
   const kind = maker.type === "organization"
     ? makerTypeLabels[maker.organizationType ?? "other"] ?? "کسب‌وکار"
     : "سازنده مستقل";
   const kindLine = [kind, maker.industry].filter(Boolean).join(" · ");
-  const subtitle = maker.headline || kindLine;
+  const subtitle = maker.headline || (maker.type === "organization" ? kindLine : null);
 
   return (
     <section className="rounded-[1.5rem] border border-slate-200 bg-white p-5 shadow-[0_14px_38px_rgba(88,28,135,0.05)] sm:rounded-[1.75rem] sm:p-6 sm:shadow-[0_18px_55px_rgba(88,28,135,0.06)] lg:p-7">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:gap-6">
         <div className="grid h-24 w-24 shrink-0 place-items-center overflow-hidden rounded-2xl border border-violet-100 bg-[radial-gradient(circle_at_70%_18%,rgba(124,58,237,.18),transparent_42%),linear-gradient(140deg,#f5f3ff,#ede9fe)] shadow-[0_14px_34px_rgba(76,29,149,0.12)] sm:h-28 sm:w-28 lg:h-32 lg:w-32">
           {maker.avatarUrl ? (
-            <RuntimeImage
-              src={maker.avatarUrl}
-              alt={maker.displayName}
-              width={128}
-              height={128}
-              className="h-full w-full object-cover"
-            />
+            <UserAvatar avatar={maker.avatarUrl} name={maker.displayName} className="h-full w-full" />
           ) : maker.type === "organization" ? (
             <Building2 className="h-11 w-11 text-violet-700" aria-hidden="true" />
           ) : (
@@ -242,17 +230,13 @@ function CreatorHero({
             {maker.displayName}
           </h1>
 
-          <p className="mt-2 text-sm font-bold leading-7 text-slate-500 sm:text-base">{subtitle}</p>
+          {subtitle ? <p className="mt-2 text-sm font-bold leading-7 text-slate-500 sm:text-base">{subtitle}</p> : null}
 
           {maker.bio ? (
             <p className="mt-4 whitespace-pre-line text-sm font-semibold leading-8 text-slate-600">{maker.bio}</p>
           ) : null}
 
           <div className="mt-5 flex flex-wrap items-center gap-2 sm:mt-6">
-            <HeroAction as="button" onClick={onOpenDiscussions} icon={<Mail className="h-4 w-4" aria-hidden="true" />}>
-              گفتگو با سازنده
-            </HeroAction>
-
             {maker.websiteUrl ? (
               <HeroAction
                 as="a"
