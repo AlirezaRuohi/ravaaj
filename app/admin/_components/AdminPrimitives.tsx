@@ -558,13 +558,13 @@ export function AuditDetailDrawer({ open, onClose, log }: { open: boolean; onClo
   );
 }
 
-export function DecisionDrawer({ open, onClose, entity, record, operation, onSubmit }: { open: boolean; onClose: () => void; entity: EntityKind; record?: AnyRecord | null; operation?: AdminOperation | null; onSubmit: (payload: AnyRecord) => Promise<void> | void }) {
+export function DecisionDrawer({ open, onClose, entity, record, operation, onSubmit }: { open: boolean; onClose: () => void; entity: EntityKind; record?: AnyRecord | null; operation?: AdminOperation | null; onSubmit: (payload: AnyRecord) => Promise<void | boolean> | void | boolean }) {
   const [form, setForm] = useState({ decisionType: "approve", reasonCode: "quality_review", internalNote: "", publicMessage: "", sourceChannel: "پنل ادمین", consentStatus: "لازم نیست", visibleToUser: true, evidenceIds: "", financialReference: "" });
   if (!open || !record) return null;
   const current = getStatus(record);
   // اثرِ این عملیاتِ مشخص (نه auto-advanceِ عمومی)
-  const next = operation?.destructive ? "حذف‌شده" : operation?.nextStatus ?? nextStatusFor(entity, current);
   const decisionType = operation?.key ?? form.decisionType;
+  const next = operation?.destructive ? "حذف‌شده" : operation?.nextStatus ?? (decisionType === "reject" ? "rejected" : decisionType === "request_edit" ? "needs_edit" : nextStatusFor(entity, current));
   const reasonRequired = operation ? Boolean(operation.needsReason) : true;
   return (
     <div className="fixed inset-0 z-[80] flex justify-end bg-slate-950/45 p-3 backdrop-blur-[2px] sm:p-4" role="dialog" aria-modal="true">
@@ -593,16 +593,16 @@ export function DecisionDrawer({ open, onClose, entity, record, operation, onSub
             <Field label="کد دلیل"><select value={form.reasonCode} onChange={(e) => setForm({ ...form, reasonCode: e.target.value })} className="admin-select"><option value="quality_review">بررسی کیفیت</option><option value="financial_review">بررسی مالی</option><option value="risk_policy">ریسک / سیاست</option><option value="user_request">درخواست کاربر/سازنده</option><option value="external_payment_risk">ریسک پرداخت خارج رواج</option></select></Field>
             <Field label={reasonRequired ? "یادداشت داخلی (اجباری)" : "یادداشت داخلی (اختیاری)"}><textarea value={form.internalNote} onChange={(e) => setForm({ ...form, internalNote: e.target.value })} className="admin-textarea" placeholder="دلیل داخلی، اثر سیستم و مستندات تصمیم را بنویسید..." /></Field>
             {entity === "settlements" && decisionType === "settle" ? <Field label="شماره مرجع یا پیگیری تسویه"><input value={form.financialReference} onChange={(e) => setForm({ ...form, financialReference: e.target.value })} className="admin-input" placeholder="مثلاً TRX-1405-0001" /></Field> : null}
-            <Field label="پیام قابل نمایش"><textarea value={form.publicMessage} onChange={(e) => setForm({ ...form, publicMessage: e.target.value })} className="admin-textarea" placeholder="متن قابل نمایش برای کاربر/سازنده در صورت نیاز..." /></Field>
+            <Field label="دلیل قابل نمایش برای کاربر (در رد و درخواست اصلاح الزامی)"><textarea value={form.publicMessage} onChange={(e) => setForm({ ...form, publicMessage: e.target.value })} className="admin-textarea" placeholder="متن قابل نمایش برای کاربر/سازنده در صورت نیاز..." /></Field>
             <div className="grid gap-3 sm:grid-cols-2"><Field label="منبع درخواست"><input value={form.sourceChannel} onChange={(e) => setForm({ ...form, sourceChannel: e.target.value })} className="admin-input" /></Field><Field label="وضعیت رضایت"><select value={form.consentStatus} onChange={(e) => setForm({ ...form, consentStatus: e.target.value })} className="admin-select"><option>تأییدشده</option><option>شفاهی</option><option>در انتظار</option><option>لازم نیست</option></select></Field></div>
             <Field label="شناسه مدارک"><input value={form.evidenceIds} onChange={(e) => setForm({ ...form, evidenceIds: e.target.value })} className="admin-input" placeholder="EV-1, EV-2" /></Field>
-            <label className="flex cursor-pointer items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-slate-50 p-3 text-sm font-black text-slate-700"><span>برای کاربر/سازنده قابل مشاهده باشد</span><input type="checkbox" checked={form.visibleToUser} onChange={(e) => setForm({ ...form, visibleToUser: e.target.checked })} className="h-5 w-5 accent-violet-700" /></label>
+            <p className="rounded-2xl border border-violet-100 bg-violet-50 p-3 text-xs font-bold leading-6 text-violet-800">نتیجه تصمیم از طریق اعلان به صاحب پرونده اطلاع داده می‌شود. فقط متن «دلیل قابل نمایش» به کاربر ارسال می‌شود؛ یادداشت داخلی محرمانه می‌ماند.</p>
             <div className="rounded-2xl border border-amber-200 bg-amber-50 p-3 text-xs font-bold leading-6 text-amber-800"><AlertTriangle className="mb-1 inline h-4 w-4" /> در صورت نیاز به تأیید دوم، تصمیم ابتدا ثبت می‌شود و تا زمان تأیید اجرا نخواهد شد. همه تغییرات در گزارش ممیزی ثبت می‌شوند.</div>
           </div>
         </div>
         <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-slate-100 p-4">
           <Button variant="secondary" onClick={onClose}>انصراف</Button>
-          <Button onClick={async () => { if (reasonRequired && !form.internalNote.trim()) return alert("برای این عملیات، یادداشت داخلی الزامی است."); if (entity === "settlements" && decisionType === "settle" && form.financialReference.trim().length < 4) return alert("شماره مرجع یا پیگیری تسویه را وارد کن."); await onSubmit({ ...form, decisionType, targetType: entity, targetId: record.id, nextStatus: operation?.destructive ? undefined : operation?.nextStatus ?? next, evidenceIds: form.evidenceIds.split(",").map((x) => x.trim()).filter(Boolean) }); onClose(); }}><CheckCircle2 className="h-4 w-4" /> {operation ? `اجرای «${operation.label}»` : "ثبت تصمیم"}</Button>
+          <Button onClick={async () => { if (reasonRequired && !form.internalNote.trim()) return alert("برای این عملیات، یادداشت داخلی الزامی است."); if (["products", "needs", "campaigns", "productEditRequests"].includes(String(entity)) && ["reject", "request_edit", "request_changes"].includes(decisionType) && form.publicMessage.trim().length < 8) return alert("دلیل قابل نمایش برای کاربر باید حداقل ۸ کاراکتر باشد."); if (entity === "settlements" && decisionType === "settle" && form.financialReference.trim().length < 4) return alert("شماره مرجع یا پیگیری تسویه را وارد کن."); const result = await onSubmit({ ...form, decisionType, targetType: entity, targetId: record.id, nextStatus: operation?.destructive ? undefined : next, evidenceIds: form.evidenceIds.split(",").map((x) => x.trim()).filter(Boolean) }); if (result !== false) onClose(); }}><CheckCircle2 className="h-4 w-4" /> {operation ? `اجرای «${operation.label}»` : "ثبت تصمیم"}</Button>
         </footer>
       </aside>
     </div>

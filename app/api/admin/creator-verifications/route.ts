@@ -6,10 +6,13 @@ import { hasPermission } from "@/lib/auth/admin-rbac";
 import { appendAdminAudit } from "@/lib/admin/audit-service";
 import { consumeRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
 import { isSameOriginMutation } from "@/lib/http/same-origin";
+import { persistNotificationEvent } from "@/lib/notifications/events";
+import { resolveReviewRecipients, kickNotificationDispatch } from "@/lib/notifications/business-events";
 
 export const dynamic = "force-dynamic";
 const send = (data: unknown, status = 200) => NextResponse.json(data, { status, headers: { "Cache-Control": "private, no-store" } });
 const obj = (v: unknown): Record<string,unknown> => v && typeof v === "object" && !Array.isArray(v) ? v as Record<string,unknown> : {};
+const strFromMetadata=(value:unknown,key:string)=>{const v=obj(value)[key];return typeof v==="string"&&v.trim()?v.trim():null;};
 const canReview = (session: NonNullable<Awaited<ReturnType<typeof getAdminSession>>>, scope: string) =>
   hasPermission(session, scope === "settlement" ? "organizations.manage_payout" : "organizations.verify");
 
@@ -96,6 +99,18 @@ export async function PATCH(request: Request) {
           actionType:"settlement_account_"+action,targetEntity:"payout_accounts",targetId:id,
           before:{status:before.status},after:{status},reason,
         });
+        const recipients = await resolveReviewRecipients(tx,{ownerWorkspaceId:before.workspaceId});
+        if(recipients.length){
+          await persistNotificationEvent(tx,{
+            eventKey:`settlement-review:${id}:${before.updatedAt.getTime()}:${status}`,
+            type:`identity.settlement.review.${action==="approve"?"approved":"rejected"}`,
+            entityId:id,
+            ownerUserId:recipients[0].id,
+            actorAdminId:session.adminId,
+            payload:{title:"حساب تسویه",publicReason:action==="approve"?null:reason,targetHref:"/me?view=account"},
+            recipients,
+          });
+        }
         return {status};
       }
       const before=await tx.creator.findUnique({where:{id},include:{workspace:{include:{organization:true}}}});
@@ -120,9 +135,26 @@ export async function PATCH(request: Request) {
         actionType:"creator_verification_"+action,targetEntity:"creators",targetId:id,
         before:{verification:before.verification,status:before.status},after:{verification:status},reason,
       });
+      const requestUserId=strFromMetadata(before.metadata,"requestedByUserId");
+      const recipients=await resolveReviewRecipients(tx,{
+        ownerUserId:before.userId??requestUserId,
+        ownerWorkspaceId:before.workspaceId,
+      });
+      if(recipients.length){
+        await persistNotificationEvent(tx,{
+          eventKey:`creator-review:${id}:${before.updatedAt.getTime()}:${action}`,
+          type:`identity.creator.review.${action==="approve"?"approved":action==="request_changes"?"needs_changes":"rejected"}`,
+          entityId:id,
+          ownerUserId:before.userId??requestUserId??recipients[0].id,
+          actorAdminId:session.adminId,
+          payload:{title:before.brandName,publicReason:action==="approve"?null:reason,targetHref:"/me?view=account"},
+          recipients,
+        });
+      }
       return {status};
     },{isolationLevel:Prisma.TransactionIsolationLevel.ReadCommitted});
     if(!result)return send({error:"این درخواست قبلاً رسیدگی شده است؛ فهرست را به‌روزرسانی کن."},409);
+    await kickNotificationDispatch();
     return send({ok:true,message:"تصمیم ذخیره و در سابقه ممیزی ثبت شد.",...result});
   }catch(error){return send({error:error instanceof Error?error.message:"ثبت تصمیم ناموفق بود."},400);}
 }

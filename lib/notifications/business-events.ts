@@ -60,6 +60,26 @@ export async function resolveSelectedAdminRecipients(
     .map((admin) => ({ type: "ADMIN" as const, id: admin.id }));
 }
 
+export async function resolveReviewRecipients(
+  tx: Prisma.TransactionClient,
+  input: { ownerUserId?: string | null; ownerWorkspaceId?: string | null },
+): Promise<NotificationRecipient[]> {
+  const ids = new Set<string>();
+  if (input.ownerUserId) ids.add(input.ownerUserId);
+  if (input.ownerWorkspaceId) {
+    const [workspace, members] = await Promise.all([
+      tx.workspace.findUnique({ where: { id: input.ownerWorkspaceId }, select: { createdByUserId: true } }),
+      tx.workspaceMember.findMany({
+        where: { workspaceId: input.ownerWorkspaceId, status: "active", role: { in: ["owner", "admin", "content"] } },
+        select: { userId: true },
+      }),
+    ]);
+    for (const member of members) ids.add(member.userId);
+    if (members.length === 0 && workspace?.createdByUserId) ids.add(workspace.createdByUserId);
+  }
+  return Array.from(ids, (id) => ({ type: "USER" as const, id }));
+}
+
 function entityLabel(kind: ReviewEntityKind) {
   return kind === "product" ? "product" : kind === "need" ? "need" : "campaign";
 }
@@ -143,6 +163,7 @@ export async function persistContentReviewDecision(
     entitySlug: string;
     title: string;
     ownerUserId: string | null;
+    ownerWorkspaceId?: string | null;
     actorAdminId?: string | null;
     beforeStatus: string;
     afterStatus: string;
@@ -150,9 +171,11 @@ export async function persistContentReviewDecision(
     targetHref: string;
   },
 ) {
-  if (!input.ownerUserId || input.beforeStatus === input.afterStatus) return null;
+  if (input.beforeStatus === input.afterStatus) return null;
   const type = reviewEventType(input.kind, input.afterStatus);
   if (!type) return null;
+  const recipients = await resolveReviewRecipients(tx, input);
+  if (!recipients.length) return null;
   const priorCount = await tx.notificationEvent.count({
     where: {
       entityType: input.kind,
@@ -176,7 +199,7 @@ export async function persistContentReviewDecision(
       publicReason: input.publicReason?.trim() || null,
       targetHref: input.targetHref,
     },
-    recipients: [{ type: "USER", id: input.ownerUserId }],
+    recipients,
   });
 }
 

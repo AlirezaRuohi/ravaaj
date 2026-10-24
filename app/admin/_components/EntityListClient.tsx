@@ -71,8 +71,10 @@ export function EntityListClient({ slug }: { slug: string }) {
           : "تصمیم ثبت شد و در Audit قابل پیگیری است."),
       });
       if (!pendingApproval) await load();
+      return true;
     } catch (err) {
       setMessage({ type: "error", text: err instanceof Error ? err.message : "ثبت تصمیم ناموفق بود" });
+      return false;
     }
   }
 

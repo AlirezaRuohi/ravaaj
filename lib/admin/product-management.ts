@@ -991,6 +991,7 @@ export async function updateAdminProduct(idOrSlug: string, payload: ProductSaveP
       entitySlug: slug,
       title,
       ownerUserId: resolvedCreatorId,
+      ownerWorkspaceId,
       actorAdminId: ctx.actorAdminId ?? null,
       beforeStatus: current.status,
       afterStatus: status,

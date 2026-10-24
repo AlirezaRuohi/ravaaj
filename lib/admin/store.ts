@@ -7,6 +7,7 @@ import { createApprovalRequest } from "@/lib/admin/approval-service";
 import { revokeUserSessions } from "@/lib/auth/session";
 import { permissionRequirementForEntityAction } from "@/lib/auth/admin-rbac";
 import { emitNotificationEvent } from "@/lib/notifications/events";
+import { emitAdminDecisionNotice } from "@/lib/notifications/admin-decision-events";
 import { validatePhone } from "@/lib/auth/phone";
 import { validateUsernamePolicy } from "@/lib/auth/username-policy";
 import { normalizeNationalCode, validateNationalCode } from "@/lib/auth/national-code";
@@ -1732,6 +1733,15 @@ export async function applyAction(params: ActionParams) {
   if (entity === "settlements") {
     throw new Error("تسویه فقط از مسیر اختصاصی و با مرجع مالی قابل تغییر است.");
   }
+  if (["products", "needs", "campaigns", "productEditRequests"].includes(String(entity))) {
+    const rejecting = ["reject", "request_edit", "request_changes"].includes(params.decisionType ?? "")
+      || ["rejected", "needs_edit", "needs_changes"].includes(params.nextStatus ?? "");
+    if (rejecting && (params.publicMessage?.trim().length ?? 0) < 8) {
+      throw new Error("برای رد یا درخواست اصلاح، دلیل قابل نمایش برای کاربر را با حداقل ۸ کاراکتر ثبت کن.");
+    }
+  }
+  if (params.decisionType === "reject" && !params.nextStatus) params.nextStatus = "rejected";
+  if (params.decisionType === "request_edit" && !params.nextStatus) params.nextStatus = "needs_edit";
   let beforeStatus = "active";
   let afterStatus = params.nextStatus ?? "";
 
@@ -2108,6 +2118,12 @@ export async function applyAction(params: ActionParams) {
       entity: "events", recordId: eventId,
       data: { id: eventId, eventType: `${String(entity)}.${params.decisionType ?? "decision"}`, entityType: String(entity), entityId: id, payload: { before: beforeStatus, after: afterStatus, approvalId }, createdAt: now },
     },
+  });
+
+  await emitAdminDecisionNotice({
+    entity: String(entity), id, beforeStatus, afterStatus,
+    actionId: audit.id, decisionType: params.decisionType,
+    publicMessage: params.publicMessage, actorAdminId: params.actorAdminId,
   });
 
   return {

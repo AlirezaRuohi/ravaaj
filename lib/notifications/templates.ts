@@ -30,6 +30,20 @@ export function buildNotificationCopy(
   const targetHref = text(payload.targetHref) || (recipientType === "ADMIN" ? "/admin" : "/me");
   const definition = notificationEventDefinition(eventType);
 
+  if (eventType.startsWith("identity.creator.review.") || eventType.startsWith("identity.settlement.review.")) {
+    const kind = eventType.startsWith("identity.creator.") ? "احراز سازنده" : "حساب تسویه";
+    const status = eventType.endsWith(".review.approved") ? "تأیید شد"
+      : eventType.endsWith(".review.needs_changes") ? "به اصلاح نیاز دارد" : "تأیید نشد";
+    return {
+      title: `${kind} ${status}`,
+      body: publicReason ? `نتیجه بررسی: ${publicReason}` :
+        eventType.endsWith(".review.approved") ? `درخواست ${kind} تأیید شد.` : `نتیجه بررسی درخواست ${kind} در حساب شما ثبت شد.`,
+      ctaLabel: "مشاهده نتیجه بررسی",
+      targetHref,
+      pushTitle: `وضعیت ${kind} تغییر کرد`,
+      pushBody: "برای دیدن نتیجه و اقدام بعدی وارد رواج شو.",
+    };
+  }
   if (eventType.endsWith(".review.approved")) {
     return {
       title: `${title} تأیید شد`,

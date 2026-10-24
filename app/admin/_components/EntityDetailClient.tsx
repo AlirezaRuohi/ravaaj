@@ -98,8 +98,13 @@ export function EntityDetailClient({ slug, id }: { slug: string; id: string }) {
 
   async function submitDecision(payload: AnyRecord) {
     const res = await submitAdminDecisionRequest(payload);
-    if (!res.ok) alert("ثبت تصمیم ناموفق بود");
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      alert(body?.error || "ثبت تصمیم ناموفق بود");
+      return false;
+    }
     await load();
+    return true;
   }
 
   if (loading) return <div className="rounded-2xl bg-white p-10 text-center text-sm font-black text-slate-400">در حال دریافت اطلاعات پرونده…</div>;

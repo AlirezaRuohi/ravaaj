@@ -94,8 +94,8 @@ export function CreatorVerificationAdminClient() {
         <div className="mt-4 flex flex-wrap gap-2">
           {([{key:"approve",label:"تأیید",Icon:CheckCircle2},{key:"reject",label:"رد",Icon:XCircle},...(scope==="identity"?[{key:"request_changes",label:"درخواست اصلاح",Icon:Clock3}]:[])] as const).map(({key,label,Icon})=><button type="button" key={key} className={btn+" "+(decision===key?"bg-violet-700 text-white":"bg-slate-100 text-slate-700")} onClick={()=>setDecision(key as Decision)}><Icon className="h-4 w-4"/>{label}</button>)}
         </div>
-        <label className="mt-4 block text-xs font-black text-slate-700">دلیل تصمیم {decision==="approve"?"(اختیاری)":"(اجباری)"}</label>
-        <textarea className="admin-textarea mt-2 min-h-24 w-full" placeholder="دلیل و مستند تصمیم" value={reason} onChange={e=>setReason(e.target.value)}/>
+        <label className="mt-4 block text-xs font-black text-slate-700">دلیل قابل نمایش برای کاربر {decision==="approve"?"(اختیاری)":"(اجباری)"}</label>
+        <textarea className="admin-textarea mt-2 min-h-24 w-full" placeholder="دلیل عمومی را وارد کن؛ این متن در اعلان کاربر نمایش داده می‌شود." value={reason} onChange={e=>setReason(e.target.value)}/>
         <div className="mt-4 flex justify-end gap-2"><button type="button" onClick={()=>setSelected(null)} className={btn+" bg-slate-100 text-slate-700"}>انصراف</button><button type="button" disabled={saving||(decision!=="approve"&&reason.trim().length<8)} onClick={()=>void submit()} className={btn+" bg-violet-700 text-white disabled:opacity-50"}>{saving?"در حال ثبت…":"ثبت تصمیم"}</button></div>
       </div>
     </div>:null}

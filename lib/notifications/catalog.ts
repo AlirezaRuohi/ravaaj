@@ -48,6 +48,15 @@ export const NOTIFICATION_EVENT_CATALOG = {
   "content.campaign.submitted": { label: "ارسال همراهی برای بررسی", category: "content_review", defaultChannels: channels({ in_app: true }, { in_app: true, email: true, push: true }), ttlSeconds: 3 * 86400, pushSensitivity: "title_allowed" },
   "content.campaign.resubmitted": { label: "ارسال مجدد همراهی", category: "content_review", defaultChannels: channels({ in_app: true }, { in_app: true, email: true, push: true }), ttlSeconds: 3 * 86400, pushSensitivity: "title_allowed" },
 
+  "content.edit.review.approved": { label: "تأیید درخواست ویرایش", category: "content_review", defaultChannels: channels({ in_app: true, email: true, push: true }), ttlSeconds: 7 * 86400, pushSensitivity: "private" },
+  "content.edit.review.rejected": { label: "رد درخواست ویرایش", category: "content_review", defaultChannels: channels({ in_app: true, email: true, push: true }), ttlSeconds: 7 * 86400, pushSensitivity: "private" },
+  "content.edit.review.needs_changes": { label: "اصلاح درخواست ویرایش", category: "content_review", defaultChannels: channels({ in_app: true, email: true, push: true }), ttlSeconds: 7 * 86400, pushSensitivity: "private" },
+  "identity.creator.review.approved": { label: "تأیید احراز سازنده", category: "subscription_access", defaultChannels: channels({ in_app: true, email: true, push: true }), ttlSeconds: 7 * 86400, pushSensitivity: "private" },
+  "identity.creator.review.rejected": { label: "رد احراز سازنده", category: "subscription_access", defaultChannels: channels({ in_app: true, email: true, push: true }), ttlSeconds: 7 * 86400, pushSensitivity: "private" },
+  "identity.creator.review.needs_changes": { label: "اصلاح احراز سازنده", category: "subscription_access", defaultChannels: channels({ in_app: true, email: true, push: true }), ttlSeconds: 7 * 86400, pushSensitivity: "private" },
+  "identity.settlement.review.approved": { label: "تأیید حساب تسویه", category: "payments_rewards", defaultChannels: channels({ in_app: true, email: true, push: true }), ttlSeconds: 7 * 86400, pushSensitivity: "private" },
+  "identity.settlement.review.rejected": { label: "رد حساب تسویه", category: "payments_rewards", defaultChannels: channels({ in_app: true, email: true, push: true }), ttlSeconds: 7 * 86400, pushSensitivity: "private" },
+
   "payment.succeeded": { label: "پرداخت موفق", category: "payments_rewards", defaultChannels: channels({ in_app: true, email: true, push: true }), ttlSeconds: 7 * 86400, pushSensitivity: "private" },
   "payment.refunded": { label: "بازپرداخت", category: "payments_rewards", defaultChannels: channels({ in_app: true, email: true, push: true }), ttlSeconds: 7 * 86400, pushSensitivity: "private" },
   "payment.action_required": { label: "پرداخت نیازمند اقدام", category: "payments_rewards", defaultChannels: channels({ in_app: true, email: true, push: true }), ttlSeconds: 2 * 86400, pushSensitivity: "private" },
