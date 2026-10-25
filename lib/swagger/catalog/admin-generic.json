@@ -1,0 +1,539 @@
+{
+  "paths": {
+    "/api/admin/{slug}": {
+      "get": {
+        "tags": [
+          "پنل مدیریتی — مسیرهای عمومی"
+        ],
+        "summary": "GET /api/admin/{slug}",
+        "description": "الگوی عمومی API پنل ادمین (catch-all). مسیر واقعی به slug، شناسه، عملیات و سطح دسترسی وابسته است؛ ساختار Payload برای همه بخش‌ها یکسان نیست. درخواست‌ها فقط در API اصلی بررسی می‌شوند و اجرای مستقیم در Swagger غیرفعال است.",
+        "operationId": "admin_generic__api_admin__slug__get",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "description": "نام بخش پنل مدیریتی. دسترسی به هر بخش مستقل کنترل می‌شود.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "queues",
+                "products",
+                "product-edits",
+                "media",
+                "needs",
+                "campaigns",
+                "users",
+                "organizations",
+                "comments",
+                "signals",
+                "messages",
+                "tickets",
+                "complaints",
+                "evidence",
+                "risks",
+                "payments",
+                "manual-payments",
+                "refunds",
+                "settlements",
+                "reconciliation",
+                "ledger",
+                "communications",
+                "badges",
+                "tags",
+                "banners",
+                "today",
+                "weekly-discovery",
+                "promotions",
+                "approvals",
+                "audit",
+                "sensitive-logs",
+                "roles",
+                "settings",
+                "reports",
+                "incidents"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ وابسته به عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ورودی نامعتبر"
+          },
+          "401": {
+            "description": "نشست ادمین لازم است"
+          },
+          "403": {
+            "description": "مجوز کافی نیست"
+          },
+          "404": {
+            "description": "مسیر یا رکورد یافت نشد"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "پنل مدیریتی — مسیرهای عمومی"
+        ],
+        "summary": "POST /api/admin/{slug}",
+        "description": "الگوی عمومی API پنل ادمین (catch-all). مسیر واقعی به slug، شناسه، عملیات و سطح دسترسی وابسته است؛ ساختار Payload برای همه بخش‌ها یکسان نیست. درخواست‌ها فقط در API اصلی بررسی می‌شوند و اجرای مستقیم در Swagger غیرفعال است.",
+        "operationId": "admin_generic__api_admin__slug__post",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "description": "نام بخش پنل مدیریتی. دسترسی به هر بخش مستقل کنترل می‌شود.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "queues",
+                "products",
+                "product-edits",
+                "media",
+                "needs",
+                "campaigns",
+                "users",
+                "organizations",
+                "comments",
+                "signals",
+                "messages",
+                "tickets",
+                "complaints",
+                "evidence",
+                "risks",
+                "payments",
+                "manual-payments",
+                "refunds",
+                "settlements",
+                "reconciliation",
+                "ledger",
+                "communications",
+                "badges",
+                "tags",
+                "banners",
+                "today",
+                "weekly-discovery",
+                "promotions",
+                "approvals",
+                "audit",
+                "sensitive-logs",
+                "roles",
+                "settings",
+                "reports",
+                "incidents"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ وابسته به عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ورودی نامعتبر"
+          },
+          "401": {
+            "description": "نشست ادمین لازم است"
+          },
+          "403": {
+            "description": "مجوز کافی نیست"
+          },
+          "404": {
+            "description": "مسیر یا رکورد یافت نشد"
+          }
+        }
+      }
+    },
+    "/api/admin/{slug}/{id}": {
+      "get": {
+        "tags": [
+          "پنل مدیریتی — مسیرهای عمومی"
+        ],
+        "summary": "GET /api/admin/{slug}/{id}",
+        "description": "الگوی عمومی API پنل ادمین (catch-all). مسیر واقعی به slug، شناسه، عملیات و سطح دسترسی وابسته است؛ ساختار Payload برای همه بخش‌ها یکسان نیست. درخواست‌ها فقط در API اصلی بررسی می‌شوند و اجرای مستقیم در Swagger غیرفعال است.",
+        "operationId": "admin_generic__api_admin__slug___id__get",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "description": "نام بخش پنل مدیریتی. دسترسی به هر بخش مستقل کنترل می‌شود.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "queues",
+                "products",
+                "product-edits",
+                "media",
+                "needs",
+                "campaigns",
+                "users",
+                "organizations",
+                "comments",
+                "signals",
+                "messages",
+                "tickets",
+                "complaints",
+                "evidence",
+                "risks",
+                "payments",
+                "manual-payments",
+                "refunds",
+                "settlements",
+                "reconciliation",
+                "ledger",
+                "communications",
+                "badges",
+                "tags",
+                "banners",
+                "today",
+                "weekly-discovery",
+                "promotions",
+                "approvals",
+                "audit",
+                "sensitive-logs",
+                "roles",
+                "settings",
+                "reports",
+                "incidents"
+              ]
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ وابسته به عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ورودی نامعتبر"
+          },
+          "401": {
+            "description": "نشست ادمین لازم است"
+          },
+          "403": {
+            "description": "مجوز کافی نیست"
+          },
+          "404": {
+            "description": "مسیر یا رکورد یافت نشد"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "پنل مدیریتی — مسیرهای عمومی"
+        ],
+        "summary": "PATCH /api/admin/{slug}/{id}",
+        "description": "الگوی عمومی API پنل ادمین (catch-all). مسیر واقعی به slug، شناسه، عملیات و سطح دسترسی وابسته است؛ ساختار Payload برای همه بخش‌ها یکسان نیست. درخواست‌ها فقط در API اصلی بررسی می‌شوند و اجرای مستقیم در Swagger غیرفعال است.",
+        "operationId": "admin_generic__api_admin__slug___id__patch",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "description": "نام بخش پنل مدیریتی. دسترسی به هر بخش مستقل کنترل می‌شود.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "queues",
+                "products",
+                "product-edits",
+                "media",
+                "needs",
+                "campaigns",
+                "users",
+                "organizations",
+                "comments",
+                "signals",
+                "messages",
+                "tickets",
+                "complaints",
+                "evidence",
+                "risks",
+                "payments",
+                "manual-payments",
+                "refunds",
+                "settlements",
+                "reconciliation",
+                "ledger",
+                "communications",
+                "badges",
+                "tags",
+                "banners",
+                "today",
+                "weekly-discovery",
+                "promotions",
+                "approvals",
+                "audit",
+                "sensitive-logs",
+                "roles",
+                "settings",
+                "reports",
+                "incidents"
+              ]
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ وابسته به عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ورودی نامعتبر"
+          },
+          "401": {
+            "description": "نشست ادمین لازم است"
+          },
+          "403": {
+            "description": "مجوز کافی نیست"
+          },
+          "404": {
+            "description": "مسیر یا رکورد یافت نشد"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "پنل مدیریتی — مسیرهای عمومی"
+        ],
+        "summary": "DELETE /api/admin/{slug}/{id}",
+        "description": "الگوی عمومی API پنل ادمین (catch-all). مسیر واقعی به slug، شناسه، عملیات و سطح دسترسی وابسته است؛ ساختار Payload برای همه بخش‌ها یکسان نیست. درخواست‌ها فقط در API اصلی بررسی می‌شوند و اجرای مستقیم در Swagger غیرفعال است.",
+        "operationId": "admin_generic__api_admin__slug___id__delete",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "description": "نام بخش پنل مدیریتی. دسترسی به هر بخش مستقل کنترل می‌شود.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "queues",
+                "products",
+                "product-edits",
+                "media",
+                "needs",
+                "campaigns",
+                "users",
+                "organizations",
+                "comments",
+                "signals",
+                "messages",
+                "tickets",
+                "complaints",
+                "evidence",
+                "risks",
+                "payments",
+                "manual-payments",
+                "refunds",
+                "settlements",
+                "reconciliation",
+                "ledger",
+                "communications",
+                "badges",
+                "tags",
+                "banners",
+                "today",
+                "weekly-discovery",
+                "promotions",
+                "approvals",
+                "audit",
+                "sensitive-logs",
+                "roles",
+                "settings",
+                "reports",
+                "incidents"
+              ]
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ وابسته به عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ورودی نامعتبر"
+          },
+          "401": {
+            "description": "نشست ادمین لازم است"
+          },
+          "403": {
+            "description": "مجوز کافی نیست"
+          },
+          "404": {
+            "description": "مسیر یا رکورد یافت نشد"
+          }
+        }
+      }
+    },
+    "/api/admin/dashboard": {
+      "get": {
+        "tags": [
+          "داشبورد مدیریتی"
+        ],
+        "summary": "اطلاعات کلی داشبورد",
+        "operationId": "admin_dashboard_get",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "خلاصه داشبورد"
+          },
+          "401": {
+            "description": "نیاز به ورود"
+          }
+        }
+      }
+    },
+    "/api/admin/me": {
+      "get": {
+        "tags": [
+          "داشبورد مدیریتی"
+        ],
+        "summary": "مجوزها و وضعیت نشست ادمین",
+        "operationId": "admin_me_get",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "اطلاعات نشست"
+          },
+          "401": {
+            "description": "نیاز به ورود"
+          }
+        }
+      }
+    }
+  }
+}

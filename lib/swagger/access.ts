@@ -1,6 +1,6 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 
-export const SWAGGER_PATH = "/swagger";
+export const SWAGGER_PATH = "/api-reference/user";
 export const SWAGGER_COOKIE = "rawag_swagger_session";
 export const SWAGGER_SESSION_SECONDS = 6 * 60 * 60;
 

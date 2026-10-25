@@ -16,7 +16,7 @@ const LOGIN_HTML = `<!doctype html>
 <h1>Swagger UI</h1>
 <p>Sign in to view the API documentation.</p>
 {{ERROR}}
-<form method="POST" action="/swagger/login" autocomplete="on">
+<form method="POST" action="/api-reference/user/login" autocomplete="on">
 <p><label for="username">Username</label> <input id="username" name="username" type="text" autocomplete="username" maxlength="64" spellcheck="false" required></p>
 <p><label for="password">Password</label> <input id="password" name="password" type="password" autocomplete="current-password" maxlength="256" required></p>
 <p><button type="submit">Sign in</button></p>
@@ -33,11 +33,11 @@ const DOCS_HTML = `<!doctype html>
 <title>Swagger UI - Rawag API</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.33.3/swagger-ui.css">
 <script src="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.33.3/swagger-ui-bundle.js" defer></script>
-<script src="/swagger/dashboard.js" defer></script>
+<script src="/api-reference/swagger-ui.js" defer></script>
 </head>
 <body>
-<form action="/swagger/logout" method="POST"><button type="submit">Sign out</button></form>
-<div id="swagger-ui"></div>
+<form action="/api-reference/user/logout" method="POST"><button type="submit">Sign out</button></form>
+<div id="swagger-ui" data-spec-url="/api-reference/user/openapi.json"></div>
 </body>
 </html>`;
 

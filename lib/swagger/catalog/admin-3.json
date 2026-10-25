@@ -1,0 +1,592 @@
+{
+  "paths": {
+    "/api/admin/media/{id}/moderate": {
+      "post": {
+        "tags": [
+          "رسانه"
+        ],
+        "summary": "media / {id} / moderate — POST",
+        "description": "متد استخراج‌شده از Handler واقعی رواج. پاسخ، مجوز و قواعد ورودی توسط سرور تعیین می‌شوند.",
+        "operationId": "admin__api_admin_media_id_moderate_post",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم است"
+          },
+          "403": {
+            "description": "دسترسی ناکافی"
+          }
+        }
+      }
+    },
+    "/api/admin/notification-readiness": {
+      "get": {
+        "tags": [
+          "اعلان‌ها"
+        ],
+        "summary": "notification-readiness — GET",
+        "description": "متد استخراج‌شده از Handler واقعی رواج. پاسخ، مجوز و قواعد ورودی توسط سرور تعیین می‌شوند.",
+        "operationId": "admin__api_admin_notification_readiness_get",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم است"
+          },
+          "403": {
+            "description": "دسترسی ناکافی"
+          }
+        }
+      }
+    },
+    "/api/admin/notification-recipients": {
+      "get": {
+        "tags": [
+          "اعلان‌ها"
+        ],
+        "summary": "notification-recipients — GET",
+        "description": "متد استخراج‌شده از Handler واقعی رواج. پاسخ، مجوز و قواعد ورودی توسط سرور تعیین می‌شوند.",
+        "operationId": "admin__api_admin_notification_recipients_get",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم است"
+          },
+          "403": {
+            "description": "دسترسی ناکافی"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "اعلان‌ها"
+        ],
+        "summary": "notification-recipients — POST",
+        "description": "متد استخراج‌شده از Handler واقعی رواج. پاسخ، مجوز و قواعد ورودی توسط سرور تعیین می‌شوند.",
+        "operationId": "admin__api_admin_notification_recipients_post",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم است"
+          },
+          "403": {
+            "description": "دسترسی ناکافی"
+          }
+        }
+      }
+    },
+    "/api/admin/notification-settings": {
+      "get": {
+        "tags": [
+          "اعلان‌ها"
+        ],
+        "summary": "notification-settings — GET",
+        "description": "متد استخراج‌شده از Handler واقعی رواج. پاسخ، مجوز و قواعد ورودی توسط سرور تعیین می‌شوند.",
+        "operationId": "admin__api_admin_notification_settings_get",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم است"
+          },
+          "403": {
+            "description": "دسترسی ناکافی"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "اعلان‌ها"
+        ],
+        "summary": "notification-settings — POST",
+        "description": "متد استخراج‌شده از Handler واقعی رواج. پاسخ، مجوز و قواعد ورودی توسط سرور تعیین می‌شوند.",
+        "operationId": "admin__api_admin_notification_settings_post",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم است"
+          },
+          "403": {
+            "description": "دسترسی ناکافی"
+          }
+        }
+      }
+    },
+    "/api/admin/notification-system": {
+      "get": {
+        "tags": [
+          "اعلان‌ها"
+        ],
+        "summary": "notification-system — GET",
+        "description": "متد استخراج‌شده از Handler واقعی رواج. پاسخ، مجوز و قواعد ورودی توسط سرور تعیین می‌شوند.",
+        "operationId": "admin__api_admin_notification_system_get",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم است"
+          },
+          "403": {
+            "description": "دسترسی ناکافی"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "اعلان‌ها"
+        ],
+        "summary": "notification-system — POST",
+        "description": "متد استخراج‌شده از Handler واقعی رواج. پاسخ، مجوز و قواعد ورودی توسط سرور تعیین می‌شوند.",
+        "operationId": "admin__api_admin_notification_system_post",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم است"
+          },
+          "403": {
+            "description": "دسترسی ناکافی"
+          }
+        }
+      }
+    },
+    "/api/admin/notifications": {
+      "get": {
+        "tags": [
+          "اعلان‌ها"
+        ],
+        "summary": "notifications — GET",
+        "description": "متد استخراج‌شده از Handler واقعی رواج. پاسخ، مجوز و قواعد ورودی توسط سرور تعیین می‌شوند.",
+        "operationId": "admin__api_admin_notifications_get",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم است"
+          },
+          "403": {
+            "description": "دسترسی ناکافی"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "اعلان‌ها"
+        ],
+        "summary": "notifications — POST",
+        "description": "متد استخراج‌شده از Handler واقعی رواج. پاسخ، مجوز و قواعد ورودی توسط سرور تعیین می‌شوند.",
+        "operationId": "admin__api_admin_notifications_post",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم است"
+          },
+          "403": {
+            "description": "دسترسی ناکافی"
+          }
+        }
+      }
+    },
+    "/api/admin/payment-gateways": {
+      "get": {
+        "tags": [
+          "مالی"
+        ],
+        "summary": "payment-gateways — GET",
+        "description": "متد استخراج‌شده از Handler واقعی رواج. پاسخ، مجوز و قواعد ورودی توسط سرور تعیین می‌شوند.",
+        "operationId": "admin__api_admin_payment_gateways_get",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم است"
+          },
+          "403": {
+            "description": "دسترسی ناکافی"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "مالی"
+        ],
+        "summary": "payment-gateways — POST",
+        "description": "متد استخراج‌شده از Handler واقعی رواج. پاسخ، مجوز و قواعد ورودی توسط سرور تعیین می‌شوند.",
+        "operationId": "admin__api_admin_payment_gateways_post",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم است"
+          },
+          "403": {
+            "description": "دسترسی ناکافی"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "مالی"
+        ],
+        "summary": "payment-gateways — PATCH",
+        "description": "متد استخراج‌شده از Handler واقعی رواج. پاسخ، مجوز و قواعد ورودی توسط سرور تعیین می‌شوند.",
+        "operationId": "admin__api_admin_payment_gateways_patch",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم است"
+          },
+          "403": {
+            "description": "دسترسی ناکافی"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "مالی"
+        ],
+        "summary": "payment-gateways — DELETE",
+        "description": "متد استخراج‌شده از Handler واقعی رواج. پاسخ، مجوز و قواعد ورودی توسط سرور تعیین می‌شوند.",
+        "operationId": "admin__api_admin_payment_gateways_delete",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم است"
+          },
+          "403": {
+            "description": "دسترسی ناکافی"
+          }
+        }
+      }
+    }
+  }
+}

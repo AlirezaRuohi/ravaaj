@@ -67,7 +67,7 @@ function consumeProxyBurst(pathname: string, request: NextRequest) {
 }
 
 function contentSecurityPolicy(nonce: string, pathname: string) {
-  const swagger = pathname === "/swagger" || pathname.startsWith("/swagger/");
+  const swagger = pathname.startsWith("/api-reference/");
   const production = process.env.NODE_ENV === "production";
   return [
     "default-src 'self'",
@@ -226,6 +226,7 @@ export function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     "/((?!api|_next/static|_next/image|sitemap.xml|robots.txt|74277773\\.txt|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
+    "/api-reference/:path*",
     "/api/system/admin-session",
     "/api/admin/auth/login",
     "/api/auth/request-otp",

@@ -2,6 +2,7 @@
   "use strict";
 
   const mount = document.getElementById("swagger-ui");
+  const specUrl = mount?.getAttribute("data-spec-url") || "/api-reference/user/openapi.json";
   if (!mount) return;
   if (typeof window.SwaggerUIBundle !== "function") {
     mount.textContent = "Swagger UI could not load. Check the connection to cdn.jsdelivr.net.";
@@ -9,7 +10,7 @@
   }
 
   window.SwaggerUIBundle({
-    url: "/swagger/openapi.json",
+    url: specUrl,
     dom_id: "#swagger-ui",
     deepLinking: true,
     docExpansion: "none",

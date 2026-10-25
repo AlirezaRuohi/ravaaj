@@ -1,0 +1,476 @@
+{
+  "paths": {
+    "/api/admin/admins/{id}": {
+      "patch": {
+        "tags": [
+          "احراز و مدیریت ادمین"
+        ],
+        "summary": "admins / {id} — PATCH",
+        "description": "مبتنی بر Handler موجود؛ نیازمند مجوزهای واقعی پنل مدیریت. Swagger قابلیت اجرای مستقیم درخواست‌ها را غیرفعال می‌کند.",
+        "operationId": "admin__api_admin_admins_id__patch",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ API (بسته به عملیات)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "نشست مدیریتی نامعتبر"
+          },
+          "403": {
+            "description": "دسترسی ناکافی"
+          },
+          "404": {
+            "description": "مسیر یا رکورد ناموجود"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "احراز و مدیریت ادمین"
+        ],
+        "summary": "admins / {id} — DELETE",
+        "description": "مبتنی بر Handler موجود؛ نیازمند مجوزهای واقعی پنل مدیریت. Swagger قابلیت اجرای مستقیم درخواست‌ها را غیرفعال می‌کند.",
+        "operationId": "admin__api_admin_admins_id__delete",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ API (بسته به عملیات)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "نشست مدیریتی نامعتبر"
+          },
+          "403": {
+            "description": "دسترسی ناکافی"
+          },
+          "404": {
+            "description": "مسیر یا رکورد ناموجود"
+          }
+        }
+      }
+    },
+    "/api/admin/admins": {
+      "get": {
+        "tags": [
+          "احراز و مدیریت ادمین"
+        ],
+        "summary": "admins — GET",
+        "description": "مبتنی بر Handler موجود؛ نیازمند مجوزهای واقعی پنل مدیریت. Swagger قابلیت اجرای مستقیم درخواست‌ها را غیرفعال می‌کند.",
+        "operationId": "admin__api_admin_admins_get",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ API (بسته به عملیات)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "نشست مدیریتی نامعتبر"
+          },
+          "403": {
+            "description": "دسترسی ناکافی"
+          },
+          "404": {
+            "description": "مسیر یا رکورد ناموجود"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "احراز و مدیریت ادمین"
+        ],
+        "summary": "admins — POST",
+        "description": "مبتنی بر Handler موجود؛ نیازمند مجوزهای واقعی پنل مدیریت. Swagger قابلیت اجرای مستقیم درخواست‌ها را غیرفعال می‌کند.",
+        "operationId": "admin__api_admin_admins_post",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ API (بسته به عملیات)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "نشست مدیریتی نامعتبر"
+          },
+          "403": {
+            "description": "دسترسی ناکافی"
+          },
+          "404": {
+            "description": "مسیر یا رکورد ناموجود"
+          }
+        }
+      }
+    },
+    "/api/admin/auth/login": {
+      "get": {
+        "tags": [
+          "احراز و مدیریت ادمین"
+        ],
+        "summary": "مسیر غیرفعال — auth / login — GET",
+        "description": "این مسیر عمداً فقط HTTP 404 برمی‌گرداند؛ ورود واقعی مدیریت از مسیر اختصاصی سایت انجام می‌شود.",
+        "operationId": "admin__api_admin_auth_login_get",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ API (بسته به عملیات)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "نشست مدیریتی نامعتبر"
+          },
+          "403": {
+            "description": "دسترسی ناکافی"
+          },
+          "404": {
+            "description": "مسیر یا رکورد ناموجود"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "احراز و مدیریت ادمین"
+        ],
+        "summary": "مسیر غیرفعال — auth / login — POST",
+        "description": "این مسیر عمداً فقط HTTP 404 برمی‌گرداند؛ ورود واقعی مدیریت از مسیر اختصاصی سایت انجام می‌شود.",
+        "operationId": "admin__api_admin_auth_login_post",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ API (بسته به عملیات)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "نشست مدیریتی نامعتبر"
+          },
+          "403": {
+            "description": "دسترسی ناکافی"
+          },
+          "404": {
+            "description": "مسیر یا رکورد ناموجود"
+          }
+        }
+      }
+    },
+    "/api/admin/auth/logout": {
+      "post": {
+        "tags": [
+          "احراز و مدیریت ادمین"
+        ],
+        "summary": "auth / logout — POST",
+        "description": "مبتنی بر Handler موجود؛ نیازمند مجوزهای واقعی پنل مدیریت. Swagger قابلیت اجرای مستقیم درخواست‌ها را غیرفعال می‌کند.",
+        "operationId": "admin__api_admin_auth_logout_post",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ API (بسته به عملیات)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "نشست مدیریتی نامعتبر"
+          },
+          "403": {
+            "description": "دسترسی ناکافی"
+          },
+          "404": {
+            "description": "مسیر یا رکورد ناموجود"
+          }
+        }
+      }
+    },
+    "/api/admin/auth/password-change": {
+      "post": {
+        "tags": [
+          "احراز و مدیریت ادمین"
+        ],
+        "summary": "auth / password-change — POST",
+        "description": "مبتنی بر Handler موجود؛ نیازمند مجوزهای واقعی پنل مدیریت. Swagger قابلیت اجرای مستقیم درخواست‌ها را غیرفعال می‌کند.",
+        "operationId": "admin__api_admin_auth_password_change_post",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ API (بسته به عملیات)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "نشست مدیریتی نامعتبر"
+          },
+          "403": {
+            "description": "دسترسی ناکافی"
+          },
+          "404": {
+            "description": "مسیر یا رکورد ناموجود"
+          }
+        }
+      }
+    },
+    "/api/admin/auth/password-recovery": {
+      "post": {
+        "tags": [
+          "احراز و مدیریت ادمین"
+        ],
+        "summary": "auth / password-recovery — POST",
+        "description": "مبتنی بر Handler موجود؛ نیازمند مجوزهای واقعی پنل مدیریت. Swagger قابلیت اجرای مستقیم درخواست‌ها را غیرفعال می‌کند.",
+        "operationId": "admin__api_admin_auth_password_recovery_post",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ API (بسته به عملیات)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "نشست مدیریتی نامعتبر"
+          },
+          "403": {
+            "description": "دسترسی ناکافی"
+          },
+          "404": {
+            "description": "مسیر یا رکورد ناموجود"
+          }
+        }
+      }
+    },
+    "/api/admin/auth/profile": {
+      "patch": {
+        "tags": [
+          "احراز و مدیریت ادمین"
+        ],
+        "summary": "auth / profile — PATCH",
+        "description": "مبتنی بر Handler موجود؛ نیازمند مجوزهای واقعی پنل مدیریت. Swagger قابلیت اجرای مستقیم درخواست‌ها را غیرفعال می‌کند.",
+        "operationId": "admin__api_admin_auth_profile_patch",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ API (بسته به عملیات)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "نشست مدیریتی نامعتبر"
+          },
+          "403": {
+            "description": "دسترسی ناکافی"
+          },
+          "404": {
+            "description": "مسیر یا رکورد ناموجود"
+          }
+        }
+      }
+    }
+  }
+}
