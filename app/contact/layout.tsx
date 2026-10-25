@@ -59,8 +59,8 @@ const contactPageJsonLd = {
     url: siteUrl,
     logo: {
       "@type": "ImageObject",
-      url: `${siteUrl}/ravaj2.svg`,
-      contentUrl: `${siteUrl}/ravaj2.svg`,
+      url: `${siteUrl}/icons/ravaj.svg`,
+      contentUrl: `${siteUrl}/icons/ravaj.svg`,
       caption: "رواج",
     },
     email: "support@ravaj.com",
