@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isSameOriginMutation } from "@/lib/http/same-origin";
 import { consumeLocalBurstLimit, consumeRateLimit, getClientIp } from "@/lib/security/rate-limit";
-import { SWAGGER_COOKIE, SWAGGER_SESSION_SECONDS, checkSwaggerPassword, createSwaggerSession, swaggerConfig, swaggerSecurityHeaders } from "@/lib/swagger/access";
+import { SWAGGER_COOKIE, SWAGGER_SESSION_SECONDS, checkSwaggerPassword, createSwaggerSession, swaggerConfig, swaggerSecurityHeaders } from "@/lib/api-reference/user/access";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -32,13 +32,13 @@ export async function POST(request: NextRequest) {
   const username = input.get("username") ?? "";
   const password = input.get("password") ?? "";
   if (!checkSwaggerPassword(username, password, config)) {
-    return NextResponse.redirect(new URL("/swagger?error=1", request.url), { status: 303, headers: swaggerSecurityHeaders() });
+    return NextResponse.redirect(new URL("/api-reference/user?error=1", request.url), { status: 303, headers: swaggerSecurityHeaders() });
   }
 
-  const response = NextResponse.redirect(new URL("/swagger", request.url), { status: 303, headers: swaggerSecurityHeaders() });
+  const response = NextResponse.redirect(new URL("/api-reference/user", request.url), { status: 303, headers: swaggerSecurityHeaders() });
   response.cookies.set(SWAGGER_COOKIE, createSwaggerSession(config), {
     httpOnly: true, secure: process.env.NODE_ENV === "production",
-    sameSite: "strict", path: "/swagger", maxAge: SWAGGER_SESSION_SECONDS,
+    sameSite: "strict", path: "/api-reference/user", maxAge: SWAGGER_SESSION_SECONDS,
   });
   return response;
 }

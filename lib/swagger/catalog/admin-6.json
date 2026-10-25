@@ -1,0 +1,271 @@
+{
+  "paths": {
+    "/api/admin/referral-links": {
+      "get": {
+        "tags": [
+          "معرفی کاربران"
+        ],
+        "summary": "referral-links — GET",
+        "description": "متد استخراج‌شده از API واقعی؛ مجوز سمت سرور الزامی است و Swagger صرفاً خواندنی است.",
+        "operationId": "admin__api_admin_referral_links_get",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم است"
+          },
+          "403": {
+            "description": "دسترسی ناکافی"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "معرفی کاربران"
+        ],
+        "summary": "referral-links — POST",
+        "description": "متد استخراج‌شده از API واقعی؛ مجوز سمت سرور الزامی است و Swagger صرفاً خواندنی است.",
+        "operationId": "admin__api_admin_referral_links_post",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم است"
+          },
+          "403": {
+            "description": "دسترسی ناکافی"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "معرفی کاربران"
+        ],
+        "summary": "referral-links — PATCH",
+        "description": "متد استخراج‌شده از API واقعی؛ مجوز سمت سرور الزامی است و Swagger صرفاً خواندنی است.",
+        "operationId": "admin__api_admin_referral_links_patch",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم است"
+          },
+          "403": {
+            "description": "دسترسی ناکافی"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "معرفی کاربران"
+        ],
+        "summary": "referral-links — DELETE",
+        "description": "متد استخراج‌شده از API واقعی؛ مجوز سمت سرور الزامی است و Swagger صرفاً خواندنی است.",
+        "operationId": "admin__api_admin_referral_links_delete",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم است"
+          },
+          "403": {
+            "description": "دسترسی ناکافی"
+          }
+        }
+      }
+    },
+    "/api/admin/system-status": {
+      "get": {
+        "tags": [
+          "عملیات و صف کاری"
+        ],
+        "summary": "system-status — GET",
+        "description": "متد استخراج‌شده از API واقعی؛ مجوز سمت سرور الزامی است و Swagger صرفاً خواندنی است.",
+        "operationId": "admin__api_admin_system_status_get",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم است"
+          },
+          "403": {
+            "description": "دسترسی ناکافی"
+          }
+        }
+      }
+    },
+    "/api/admin/work-queue": {
+      "get": {
+        "tags": [
+          "عملیات و صف کاری"
+        ],
+        "summary": "work-queue — GET",
+        "description": "متد استخراج‌شده از API واقعی؛ مجوز سمت سرور الزامی است و Swagger صرفاً خواندنی است.",
+        "operationId": "admin__api_admin_work_queue_get",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ورود لازم است"
+          },
+          "403": {
+            "description": "دسترسی ناکافی"
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,751 @@
+{
+  "paths": {
+    "/api/admin/auth/sessions": {
+      "get": {
+        "tags": [
+          "تنظیمات و مدیریت"
+        ],
+        "summary": "auth / sessions — GET",
+        "description": "متد استخراج‌شده از API واقعی؛ مجوز و اعتبارسنجی با سرور است. اجرای درخواست‌ها در محیط مستندات غیرفعال است.",
+        "operationId": "admin__api_admin_auth_sessions_get",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "نتیجه عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ورودی نامعتبر"
+          },
+          "401": {
+            "description": "نشست مدیریتی لازم است"
+          },
+          "403": {
+            "description": "مجوز ناکافی"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "تنظیمات و مدیریت"
+        ],
+        "summary": "auth / sessions — DELETE",
+        "description": "متد استخراج‌شده از API واقعی؛ مجوز و اعتبارسنجی با سرور است. اجرای درخواست‌ها در محیط مستندات غیرفعال است.",
+        "operationId": "admin__api_admin_auth_sessions_delete",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "نتیجه عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ورودی نامعتبر"
+          },
+          "401": {
+            "description": "نشست مدیریتی لازم است"
+          },
+          "403": {
+            "description": "مجوز ناکافی"
+          }
+        }
+      }
+    },
+    "/api/admin/blog/{id}": {
+      "get": {
+        "tags": [
+          "وبلاگ"
+        ],
+        "summary": "blog / {id} — GET",
+        "description": "متد استخراج‌شده از API واقعی؛ مجوز و اعتبارسنجی با سرور است. اجرای درخواست‌ها در محیط مستندات غیرفعال است.",
+        "operationId": "admin__api_admin_blog_id__get",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "نتیجه عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ورودی نامعتبر"
+          },
+          "401": {
+            "description": "نشست مدیریتی لازم است"
+          },
+          "403": {
+            "description": "مجوز ناکافی"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "وبلاگ"
+        ],
+        "summary": "blog / {id} — PATCH",
+        "description": "متد استخراج‌شده از API واقعی؛ مجوز و اعتبارسنجی با سرور است. اجرای درخواست‌ها در محیط مستندات غیرفعال است.",
+        "operationId": "admin__api_admin_blog_id__patch",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "نتیجه عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ورودی نامعتبر"
+          },
+          "401": {
+            "description": "نشست مدیریتی لازم است"
+          },
+          "403": {
+            "description": "مجوز ناکافی"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "وبلاگ"
+        ],
+        "summary": "blog / {id} — DELETE",
+        "description": "متد استخراج‌شده از API واقعی؛ مجوز و اعتبارسنجی با سرور است. اجرای درخواست‌ها در محیط مستندات غیرفعال است.",
+        "operationId": "admin__api_admin_blog_id__delete",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "نتیجه عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ورودی نامعتبر"
+          },
+          "401": {
+            "description": "نشست مدیریتی لازم است"
+          },
+          "403": {
+            "description": "مجوز ناکافی"
+          }
+        }
+      }
+    },
+    "/api/admin/blog": {
+      "get": {
+        "tags": [
+          "وبلاگ"
+        ],
+        "summary": "blog — GET",
+        "description": "متد استخراج‌شده از API واقعی؛ مجوز و اعتبارسنجی با سرور است. اجرای درخواست‌ها در محیط مستندات غیرفعال است.",
+        "operationId": "admin__api_admin_blog_get",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "نتیجه عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ورودی نامعتبر"
+          },
+          "401": {
+            "description": "نشست مدیریتی لازم است"
+          },
+          "403": {
+            "description": "مجوز ناکافی"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "وبلاگ"
+        ],
+        "summary": "blog — POST",
+        "description": "متد استخراج‌شده از API واقعی؛ مجوز و اعتبارسنجی با سرور است. اجرای درخواست‌ها در محیط مستندات غیرفعال است.",
+        "operationId": "admin__api_admin_blog_post",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "نتیجه عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ورودی نامعتبر"
+          },
+          "401": {
+            "description": "نشست مدیریتی لازم است"
+          },
+          "403": {
+            "description": "مجوز ناکافی"
+          }
+        }
+      }
+    },
+    "/api/admin/content-categories": {
+      "get": {
+        "tags": [
+          "تنظیمات و مدیریت"
+        ],
+        "summary": "content-categories — GET",
+        "description": "متد استخراج‌شده از API واقعی؛ مجوز و اعتبارسنجی با سرور است. اجرای درخواست‌ها در محیط مستندات غیرفعال است.",
+        "operationId": "admin__api_admin_content_categories_get",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "نتیجه عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ورودی نامعتبر"
+          },
+          "401": {
+            "description": "نشست مدیریتی لازم است"
+          },
+          "403": {
+            "description": "مجوز ناکافی"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "تنظیمات و مدیریت"
+        ],
+        "summary": "content-categories — POST",
+        "description": "متد استخراج‌شده از API واقعی؛ مجوز و اعتبارسنجی با سرور است. اجرای درخواست‌ها در محیط مستندات غیرفعال است.",
+        "operationId": "admin__api_admin_content_categories_post",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "نتیجه عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ورودی نامعتبر"
+          },
+          "401": {
+            "description": "نشست مدیریتی لازم است"
+          },
+          "403": {
+            "description": "مجوز ناکافی"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "تنظیمات و مدیریت"
+        ],
+        "summary": "content-categories — PATCH",
+        "description": "متد استخراج‌شده از API واقعی؛ مجوز و اعتبارسنجی با سرور است. اجرای درخواست‌ها در محیط مستندات غیرفعال است.",
+        "operationId": "admin__api_admin_content_categories_patch",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "نتیجه عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ورودی نامعتبر"
+          },
+          "401": {
+            "description": "نشست مدیریتی لازم است"
+          },
+          "403": {
+            "description": "مجوز ناکافی"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "تنظیمات و مدیریت"
+        ],
+        "summary": "content-categories — DELETE",
+        "description": "متد استخراج‌شده از API واقعی؛ مجوز و اعتبارسنجی با سرور است. اجرای درخواست‌ها در محیط مستندات غیرفعال است.",
+        "operationId": "admin__api_admin_content_categories_delete",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "نتیجه عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ورودی نامعتبر"
+          },
+          "401": {
+            "description": "نشست مدیریتی لازم است"
+          },
+          "403": {
+            "description": "مجوز ناکافی"
+          }
+        }
+      }
+    },
+    "/api/admin/creator-verifications": {
+      "get": {
+        "tags": [
+          "احراز و اعتماد"
+        ],
+        "summary": "creator-verifications — GET",
+        "description": "متد استخراج‌شده از API واقعی؛ مجوز و اعتبارسنجی با سرور است. اجرای درخواست‌ها در محیط مستندات غیرفعال است.",
+        "operationId": "admin__api_admin_creator_verifications_get",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "نتیجه عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ورودی نامعتبر"
+          },
+          "401": {
+            "description": "نشست مدیریتی لازم است"
+          },
+          "403": {
+            "description": "مجوز ناکافی"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "احراز و اعتماد"
+        ],
+        "summary": "creator-verifications — PATCH",
+        "description": "متد استخراج‌شده از API واقعی؛ مجوز و اعتبارسنجی با سرور است. اجرای درخواست‌ها در محیط مستندات غیرفعال است.",
+        "operationId": "admin__api_admin_creator_verifications_patch",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "نتیجه عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ورودی نامعتبر"
+          },
+          "401": {
+            "description": "نشست مدیریتی لازم است"
+          },
+          "403": {
+            "description": "مجوز ناکافی"
+          }
+        }
+      }
+    },
+    "/api/admin/media-metrics": {
+      "get": {
+        "tags": [
+          "رسانه"
+        ],
+        "summary": "media-metrics — GET",
+        "description": "متد استخراج‌شده از API واقعی؛ مجوز و اعتبارسنجی با سرور است. اجرای درخواست‌ها در محیط مستندات غیرفعال است.",
+        "operationId": "admin__api_admin_media_metrics_get",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "نتیجه عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ورودی نامعتبر"
+          },
+          "401": {
+            "description": "نشست مدیریتی لازم است"
+          },
+          "403": {
+            "description": "مجوز ناکافی"
+          }
+        }
+      }
+    },
+    "/api/admin/media-settings": {
+      "get": {
+        "tags": [
+          "رسانه"
+        ],
+        "summary": "media-settings — GET",
+        "description": "متد استخراج‌شده از API واقعی؛ مجوز و اعتبارسنجی با سرور است. اجرای درخواست‌ها در محیط مستندات غیرفعال است.",
+        "operationId": "admin__api_admin_media_settings_get",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "نتیجه عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ورودی نامعتبر"
+          },
+          "401": {
+            "description": "نشست مدیریتی لازم است"
+          },
+          "403": {
+            "description": "مجوز ناکافی"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "رسانه"
+        ],
+        "summary": "media-settings — PATCH",
+        "description": "متد استخراج‌شده از API واقعی؛ مجوز و اعتبارسنجی با سرور است. اجرای درخواست‌ها در محیط مستندات غیرفعال است.",
+        "operationId": "admin__api_admin_media_settings_patch",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "نتیجه عملیات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ورودی نامعتبر"
+          },
+          "401": {
+            "description": "نشست مدیریتی لازم است"
+          },
+          "403": {
+            "description": "مجوز ناکافی"
+          }
+        }
+      }
+    }
+  }
+}

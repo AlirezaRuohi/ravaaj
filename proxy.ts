@@ -67,7 +67,7 @@ function consumeProxyBurst(pathname: string, request: NextRequest) {
 }
 
 function contentSecurityPolicy(nonce: string, pathname: string) {
-  const swagger = pathname === "/swagger" || pathname.startsWith("/swagger/");
+  const swagger = pathname.startsWith("/api-reference/");
   const production = process.env.NODE_ENV === "production";
   return [
     "default-src 'self'",

@@ -1,1 +1,0 @@
-(function(){var b=document.getElementById("showPassword"),f=document.getElementById("password");if(!b||!f)return;b.addEventListener("click",function(){var showing=f.type==="password";f.type=showing?"text":"password";b.textContent=showing?"پنهان":"نمایش";b.setAttribute("aria-pressed",String(showing));});})();
