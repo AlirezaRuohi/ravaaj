@@ -1,46 +1,23 @@
-(function(){
-"use strict";
-const state={spec:null,group:"all",method:"all",search:"",view:"catalog",expanded:new Set(),loading:false};
-const $=(id)=>document.getElementById(id);
-function el(tag,cls,value){const e=document.createElement(tag);if(cls)e.className=cls;if(value!==undefined)e.textContent=String(value);return e;}
-function append(parent,...children){for(const c of children)if(c)parent.appendChild(c);return parent;}
-function button(text,cls,fn){const b=el("button",cls,text);b.type="button";b.addEventListener("click",fn);return b;}
-function countEntries(){return Object.entries(state.spec.paths||{}).flatMap(([path,operations])=>Object.entries(operations).filter(([m])=>["get","post","put","patch","delete"].includes(m)).map(([method,op])=>({path,method:method.toUpperCase(),op,group:op.tags?.[0]||"سایر"})));}
-function toast(message){const old=$("docsToast");if(old)old.remove();const e=el("div","toast",message);e.id="docsToast";e.setAttribute("role","status");document.body.append(e);setTimeout(()=>e.remove(),3000);}
-async function copy(value){try{await navigator.clipboard.writeText(value);toast("در کلیپ‌بورد کپی شد");}catch{toast("کپی خودکار در این مرورگر در دسترس نیست");}}
-function closeSide(){$("sidebar").classList.remove("open");$("sidebarScrim").classList.remove("active");$("mobileToggle").setAttribute("aria-expanded","false");}
-function setView(view){state.view=view;const classic=view==="classic";$("catalogView").hidden=classic;$("classicView").hidden=!classic;$("viewCatalog").classList.toggle("active",!classic);$("viewClassic").classList.toggle("active",classic);$("viewCatalog").setAttribute("aria-pressed",String(!classic));$("viewClassic").setAttribute("aria-pressed",String(classic));if(classic){loadClassic();}else{render();}closeSide();}
-function matches(item){if(state.group!=="all"&&item.group!==state.group)return false;if(state.method!=="all"&&item.method!==state.method)return false;const haystack=[item.path,item.method,item.op.summary||"",item.op.description||"",item.group].join(" ").toLocaleLowerCase();return !state.search||haystack.includes(state.search);}
-function renderNav(){const nav=$("sectionNav");nav.replaceChildren();const entries=countEntries();const groups=[["all","همه مسیرها"],...Array.from(new Set(entries.map(o=>o.group))).map(g=>[g,g])];for(const [key,label] of groups){const n=entries.filter(x=>key==="all"||x.group===key).length;const b=button(label,"side-link"+(state.group===key?" active":""),()=>{state.group=key;renderNav();render();setView("catalog");$("libraryTitle").scrollIntoView({behavior:"smooth",block:"start"});closeSide();});b.setAttribute("aria-current",state.group===key?"true":"false");const c=el("span","side-count",n);b.append(c);nav.append(b);}}
-function renderFilters(){const host=$("methodFilters");host.replaceChildren();const entries=countEntries();for(const type of ["all","GET","POST","PATCH","PUT","DELETE"]){const n=type==="all"?entries.length:entries.filter(x=>x.method===type).length;if(!n)continue;const b=button((type==="all"?"همه":type)+" · "+n,"filter-btn"+(type!=="all"?" method-"+type:"")+(state.method===type?" active":""),()=>{state.method=type;renderFilters();render();});b.setAttribute("aria-pressed",String(state.method===type));host.append(b);}}
-function makeTable(parameters){const t=el("table","params-table");const head=el("thead");const tr=el("tr");for(const title of ["پارامتر","موقعیت","توضیح"])tr.append(el("th","",title));head.append(tr);t.append(head);const body=el("tbody");for(const p of parameters){const row=el("tr");const td=el("td");td.append(el("code","",p.name));row.append(td,el("td","",p.in+(p.required?" • الزامی":"")),el("td","",p.description||p.schema?.type||"—"));body.append(row);}t.append(body);return t;}
-function renderOperation(item){const id=item.method+":"+item.path;const open=state.expanded.has(id);const card=el("article","operation"+(open?" expanded":""));const head=button("","op-head",()=>{if(state.expanded.has(id))state.expanded.delete(id);else state.expanded.add(id);render();});head.setAttribute("aria-expanded",String(open));const method=el("span","op-method "+item.method,item.method);const main=el("span","op-main");const path=el("span","op-path",item.path);path.setAttribute("dir","ltr");main.append(path,el("span","op-summary",item.op.summary||item.path));const locked=item.op.security?.length?el("span","op-locked","🔒 نیازمند نشست"):null;const chev=el("span","op-chevron","⌄");append(head,method,main,locked,chev);card.append(head);if(!open)return card;
-const body=el("div","op-body");body.append(el("p","op-description",item.op.description||"عملیات تعریف‌شده در کد رواج"));const parameters=item.op.parameters||[];if(parameters.length){body.append(el("h3","detail-head","پارامترهای مسیر و Query"),makeTable(parameters));}
-const requestBody=item.op.requestBody;if(requestBody){body.append(el("h3","detail-head","بدنه درخواست"));const desc=el("p","op-description",requestBody.description||"");body.append(desc);const props=requestBody.content?.["application/json"]?.schema?.properties||{};if(Object.keys(props).length){body.append(makeTable(Object.keys(props).map(k=>({name:k,in:"JSON",description:props[k]?.description||"فیلد ورودی"}))));}else{body.append(el("p","op-description","فیلدهای ساختاریافته مشخص نشده‌اند. شرایط دقیق با اعتبارسنجی سرور تعیین می‌شود."));}}
-const actions=el("div","op-actions");
-const urlPath=item.path.replace(/\{[^}]+\}/g,"sample-slug");
-const url=location.origin+urlPath;
-actions.append(button("کپی آدرس","",()=>copy(url)),button("نمونه cURL","",()=>copy('curl -X '+item.method+" '"+url+"'")));
-const safe=item.method==="GET"&&(/^\/api\/health$/.test(item.path)||/^\/api\/(products|needs|hamrahi)(?:\/\{slug\})?$/.test(item.path));
-const inputs=[];
-if(safe){const paramContainer=el("div");paramContainer.style.display="flex";paramContainer.style.flexWrap="wrap";paramContainer.style.gap="8px";
-for(const par of parameters){const wrap=el("label","",par.name+" ");wrap.style.fontSize="11px";wrap.style.color="#68758b";const inp=el("input");inp.type="text";inp.placeholder=par.name;inp.setAttribute("aria-label",par.name);inp.style.cssText="width:138px;max-width:100%;padding:7px 10px;margin:4px;border:1px solid #e0d9f5;border-radius:9px;background:white;direction:ltr;text-align:left";wrap.append(inp);paramContainer.append(wrap);inputs.push({par,inp});}
-body.append(paramContainer);
-const run=button("اجرای GET","run-btn",async()=>{run.disabled=true;run.textContent="در حال دریافت...";const target=new URL(item.path,location.origin);for(const {par,inp} of inputs){const v=inp.value.trim();if(par.in==="path"){if(!v){toast("شناسه مسیر "+par.name+" را وارد کن");run.disabled=false;run.textContent="اجرای GET";return;}target.pathname=target.pathname.replace("{"+par.name+"}",encodeURIComponent(v));}else if(v)target.searchParams.set(par.name,v);}
-try{const response=await fetch(target,{method:"GET",credentials:"same-origin",cache:"no-store"});let txt=await response.text();try{txt=JSON.stringify(JSON.parse(txt),null,2);}catch{}const result=el("div","response-box");result.append(el("h3","detail-head","پاسخ سرور: HTTP "+response.status));const code=el("pre","codebox",txt.slice(0,16000)+(txt.length>16000?"\n… خروجی کوتاه شده است":""));result.append(code);const old=body.querySelector(".response-box");if(old)old.remove();body.append(result);}catch{toast("ارتباط با سرور برقرار نشد");}finally{run.disabled=false;run.textContent="اجرای GET";}});actions.append(run);
-}else{actions.append(el("span","op-description","اجرای این عملیات از مستندات غیرفعال است."));}
-body.append(actions);
-const codes=item.op.responses||{};body.append(el("h3","detail-head","پاسخ‌های مستندشده"),makeTable(Object.entries(codes).map(([status,val])=>({name:status,in:"HTTP",description:val.description||"پاسخ سرور"}))));
-body.append(el("pre","codebox",item.method+" "+item.path+"\nAccept: application/json\n"+(item.op.security?.length?"Cookie: ravaj_session=<session>\n":"")+"\n# دسترسی‌ها و اعتبارسنجی در API اصلی رواج کنترل می‌شوند."));
-card.append(body);return card;}
-function render(){if(!state.spec)return;const entries=countEntries(),selected=entries.filter(matches),target=$("operations");target.replaceChildren();$("resultsCount").textContent=selected.length.toLocaleString("fa-IR")+" عملیات";if(!selected.length){const empty=el("div","empty-state");empty.append(el("strong","","نتیجه‌ای پیدا نشد"),el("span","","عبارت جستجو یا فیلتر را تغییر بده."));target.append(empty);return;}const groups=[...new Set(selected.map(i=>i.group))];for(const group of groups){const list=selected.filter(i=>i.group===group);const h=el("h3","group-head",group);h.append(el("small","",list.length.toLocaleString("fa-IR")+" عملیات"));target.append(h);for(const item of list)target.append(renderOperation(item));}}
-let classicLoaded=false;function loadClassic(){if(classicLoaded)return;classicLoaded=true;const target=$("swagger-ui");const start=function(){if(typeof window.SwaggerUIBundle!=="function"){target.textContent="بارگذاری Swagger UI ناموفق بود. از نمای اصلی API استفاده کنید.";return;}window.SwaggerUIBundle({url:"/swagger/openapi.json",dom_id:"#swagger-ui",deepLinking:true,docExpansion:"none",filter:true,displayRequestDuration:true,supportedSubmitMethods:[],validatorUrl:null,withCredentials:true,persistAuthorization:false});};const css=document.createElement("link");css.rel="stylesheet";css.href="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.33.3/swagger-ui.css";document.head.append(css);const script=document.createElement("script");script.src="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.33.3/swagger-ui-bundle.js";script.onload=start;script.onerror=function(){target.textContent="کتابخانه Swagger UI بارگذاری نشده؛ اتصال به CDN را بررسی کنید. نمای اختصاصی رواج قابل استفاده است.";};document.head.append(script);}
-async function init(){try{const r=await fetch("/swagger/openapi.json",{credentials:"same-origin",cache:"no-store"});if(r.status===401){location.href="/swagger";return;}if(!r.ok)throw Error("OpenAPI HTTP "+r.status);state.spec=await r.json();const entries=countEntries();$("statsPaths").textContent=Object.keys(state.spec.paths||{}).length.toLocaleString("fa-IR");$("statsOps").textContent=entries.length.toLocaleString("fa-IR");$("statsGroups").textContent=new Set(entries.map(x=>x.group)).size.toLocaleString("fa-IR");$("statsMethods").textContent=new Set(entries.map(x=>x.method)).size.toLocaleString("fa-IR");renderNav();renderFilters();render();}catch(err){const target=$("operations");target.replaceChildren();const alert=el("div","empty-state");alert.append(el("strong","","بارگذاری مستندات ناموفق بود"),el("p","",String(err)));target.append(alert);}}
-$("searchApi").addEventListener("input",e=>{state.search=e.target.value.trim().toLocaleLowerCase();render();});
-$("viewCatalog").addEventListener("click",()=>setView("catalog"));
-$("viewClassic").addEventListener("click",()=>setView("classic"));
-$("mobileToggle").addEventListener("click",()=>{const active=$("sidebar").classList.toggle("open");$("sidebarScrim").classList.toggle("active",active);$("mobileToggle").setAttribute("aria-expanded",String(active));});
-$("sidebarScrim").addEventListener("click",closeSide);
-document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSide();if(e.key==="/"&&!["INPUT","TEXTAREA"].includes(document.activeElement?.tagName)){e.preventDefault();setView("catalog");$("searchApi").focus();}});
-init();
+(function () {
+  "use strict";
+
+  const mount = document.getElementById("swagger-ui");
+  if (!mount) return;
+  if (typeof window.SwaggerUIBundle !== "function") {
+    mount.textContent = "Swagger UI could not load. Check the connection to cdn.jsdelivr.net.";
+    return;
+  }
+
+  window.SwaggerUIBundle({
+    url: "/swagger/openapi.json",
+    dom_id: "#swagger-ui",
+    deepLinking: true,
+    docExpansion: "none",
+    filter: true,
+    displayRequestDuration: true,
+    supportedSubmitMethods: [],
+    validatorUrl: null,
+    withCredentials: true,
+    persistAuthorization: false,
+  });
 })();

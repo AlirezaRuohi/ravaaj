@@ -4,20 +4,53 @@ import { SWAGGER_COOKIE, swaggerConfig, swaggerSecurityHeaders, validSwaggerSess
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-const LOGIN_HTML = "<!doctype html><html lang=\"fa\" dir=\"rtl\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"robots\" content=\"noindex,nofollow\"><title>ورود به مستندات API | رواج</title><link rel=\"stylesheet\" href=\"/swagger/theme.css\"></head>\n<body class=\"login-body\"><div class=\"login-layout\"><aside class=\"login-showcase\"><a class=\"login-identity\" href=\"/\" aria-label=\"صفحه اصلی رواج\" style=\"text-decoration:none;color:#fff\"><span class=\"brand-icon\">ر</span><span>رواج <small style=\"font-weight:500;opacity:.8;font-size:11px;display:block;margin-top:2px\">Developer Platform</small></span></a><div class=\"login-story\"><h2>مستندات یکپارچه،<br>توسعه‌ای مطمئن‌تر.</h2><p>تمام مسیرهای ضروری توسعه در یک فضای مرتب و امن. ساختار APIها را مرور کنید، پارامترها را بشناسید و در محیط مستندات جستجو کنید.</p></div><div class=\"login-badges\"><span>◈ OpenAPI 3.0</span><span>⌁ دسترسی کنترل‌شده</span><span>◉ نسخه ۱ مستندات</span></div></aside>\n<main class=\"login-panel\"><div class=\"login-card\"><div class=\"mobile-brand\"></div><span class=\"login-eyebrow\">RAWAG / SECURE API DOCUMENTATION</span><h1>ورود به مرکز API رواج</h1><p>با اطلاعات دسترسی مستندات وارد شوید. این حساب فقط اجازه مشاهده مستندات را دارد و هیچ مجوز مدیریتی یا دسترسی به اطلاعات کاربران صادر نمی‌کند.</p>{{ERROR}}<form method=\"POST\" action=\"/swagger/login\" autocomplete=\"on\"><label for=\"username\">نام کاربری</label><div class=\"login-input-wrap\"><input id=\"username\" type=\"text\" name=\"username\" autocomplete=\"username\" maxlength=\"64\" required placeholder=\"Username\" spellcheck=\"false\"></div><label for=\"password\">رمز عبور</label><div class=\"login-input-wrap\"><input id=\"password\" type=\"password\" name=\"password\" autocomplete=\"current-password\" maxlength=\"256\" required placeholder=\"Password\"><button id=\"showPassword\" class=\"toggle-password\" type=\"button\" aria-pressed=\"false\">نمایش</button></div><button class=\"login-submit\" type=\"submit\">ورود به مستندات ←</button></form><p class=\"login-hint\">نشست امن شش‌ساعته · ارتباط رمزگذاری‌شده · اطلاعات ورود را با افراد غیرمجاز به اشتراک نگذارید</p></div></main></div><script src=\"/swagger/login.js\" defer></script></body></html>";
-const DOCS_HTML = "<!doctype html><html lang=\"fa\" dir=\"rtl\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"robots\" content=\"noindex,nofollow\"><title>مرکز توسعه‌دهندگان | API رواج</title><link rel=\"stylesheet\" href=\"/swagger/theme.css\"></head><body><div class=\"docs-shell\"><aside class=\"sidebar\" id=\"sidebar\"><a href=\"/swagger\" class=\"side-brand\"><span class=\"brand-icon\">ر</span><span><strong>رواج | API</strong><small>Developer Documentation</small></span></a><div class=\"side-label\">کاوش مستندات</div><nav id=\"sectionNav\" aria-label=\"گروه‌های API\"><div class=\"side-link\">در حال بارگذاری فهرست…</div></nav><div class=\"side-footer\"><span class=\"side-status\"><span class=\"status-dot\"></span> مستندات محافظت‌شده</span><p>ورود به مستندات هیچ دسترسی جدیدی به عملیات حساب کاربری یا پنل مدیریت نمی‌دهد.</p><a href=\"https://rawag.ir\" style=\"color:#6540b6;text-decoration:none\">بازگشت به رواج ←</a></div></aside><div id=\"sidebarScrim\" class=\"docs-scrim\" aria-hidden=\"true\"></div>\n<div class=\"main-zone\"><header class=\"topbar\"><div class=\"crumb\"><button type=\"button\" id=\"mobileToggle\" class=\"action-btn mobile-toggle\" aria-label=\"باز کردن فهرست\" aria-expanded=\"false\">☰</button><span>رواج</span><span>›</span><span>مرکز توسعه‌دهندگان</span></div><div class=\"top-actions\"><button type=\"button\" class=\"action-btn active\" id=\"viewCatalog\" aria-pressed=\"true\"><span>◈</span><span class=\"desktop-label\">کاوش API</span></button><button type=\"button\" class=\"action-btn\" id=\"viewClassic\" aria-pressed=\"false\"><span>⌘</span><span class=\"desktop-label\">Swagger تعاملی</span></button><a href=\"/swagger/openapi.json\" class=\"action-btn\" target=\"_blank\" rel=\"noopener noreferrer\">JSON <span class=\"desktop-label\">OpenAPI</span></a><form method=\"POST\" action=\"/swagger/logout\" style=\"margin:0\"><button type=\"submit\" class=\"action-btn logout-btn\" title=\"خروج از مستندات\">خروج ↗</button></form></div></header>\n<main class=\"content-area\"><div id=\"catalogView\"><section class=\"hero\"><div class=\"hero-content\"><span class=\"hero-kicker\">◉ RAWAG DEVELOPER PORTAL · نسخه ۱</span><h1>مستندات API رواج،<br>ساده، دقیق و در دسترس.</h1><p>مسیرهای واقعی سیستم، اطلاعات پنل کاربری و سرویس‌های عمومی را به تفکیک عملیات پیدا کنید. جستجو، فیلتر و مشاهده پارامترها بدون خروج از صفحه انجام می‌شود.</p></div></section>\n<div class=\"stat-grid\" aria-label=\"آمار مستندات\"><article class=\"stat-card\"><div><b id=\"statsPaths\">—</b><span>مسیر مستندشده</span></div><span class=\"stat-icon\">⌘</span></article><article class=\"stat-card\"><div><b id=\"statsOps\">—</b><span>عملیات API</span></div><span class=\"stat-icon\">⌁</span></article><article class=\"stat-card\"><div><b id=\"statsGroups\">—</b><span>دسته‌بندی تخصصی</span></div><span class=\"stat-icon\">▦</span></article><article class=\"stat-card\"><div><b id=\"statsMethods\">—</b><span>نوع متد</span></div><span class=\"stat-icon\">⇄</span></article></div>\n<section class=\"library\" aria-label=\"فهرست APIها\"><div class=\"section-head\" id=\"libraryTitle\"><div><h2>کتابخانه API</h2><p>هر مسیر را باز کنید تا پارامترها، بدنه درخواست و پاسخ‌های آن را ببینید.</p></div><span id=\"resultsCount\" style=\"color:#8774b1;font-size:12px;font-weight:750\"></span></div>\n<div class=\"notice\">🔐 مسیرهای خصوصی فقط با نشست معتبر کاربر رواج کار می‌کنند. اجرای عملیات تغییردهنده داده و APIهای خصوصی از این صفحه غیرفعال است. توضیحات برخی فیلدها مقدماتی است و اعتبارسنجی نهایی را سرور انجام می‌دهد.</div>\n<div class=\"search-row\"><label class=\"search-wrap\" for=\"searchApi\"><span style=\"font-size:20px\">⌕</span><input id=\"searchApi\" type=\"search\" placeholder=\"جستجو در آدرس، عنوان یا عملکرد API... ( / )\" autocomplete=\"off\"></label><div class=\"method-filters\" id=\"methodFilters\" aria-label=\"فیلتر متد\"></div></div><div id=\"operations\" aria-live=\"polite\"><div class=\"empty-state\">در حال دریافت مستندات…</div></div></section></div>\n<div id=\"classicView\" hidden><div class=\"classic-banner\"><div><h2>Swagger UI</h2><p>نمای فنی استاندارد OpenAPI برای بررسی دقیق ساختار endpointها</p></div><button type=\"button\" class=\"action-btn\" onclick=\"document.getElementById('viewCatalog').click()\">بازگشت به نمای رواج</button></div><div class=\"notice\">نمای استاندارد Swagger فقط برای مطالعه فعال است. اجرای درخواست‌ها از این قسمت غیرفعال شده؛ برای آزمایش GET عمومی از نمای اصلی استفاده کنید.</div><div class=\"classic-wrapper\"><div id=\"swagger-ui\"><div class=\"empty-state\">در حال بارگذاری Swagger UI…</div></div></div></div>\n</main></div></div><script src=\"/swagger/dashboard.js\" defer></script></body></html>";
+const LOGIN_HTML = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Swagger UI - Sign in</title>
+</head>
+<body>
+<h1>Swagger UI</h1>
+<p>Sign in to view the API documentation.</p>
+{{ERROR}}
+<form method="POST" action="/swagger/login" autocomplete="on">
+<p><label for="username">Username</label> <input id="username" name="username" type="text" autocomplete="username" maxlength="64" spellcheck="false" required></p>
+<p><label for="password">Password</label> <input id="password" name="password" type="password" autocomplete="current-password" maxlength="256" required></p>
+<p><button type="submit">Sign in</button></p>
+</form>
+</body>
+</html>`;
+
+const DOCS_HTML = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Swagger UI - Rawag API</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.33.3/swagger-ui.css">
+<script src="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.33.3/swagger-ui-bundle.js" defer></script>
+<script src="/swagger/dashboard.js" defer></script>
+</head>
+<body>
+<form action="/swagger/logout" method="POST"><button type="submit">Sign out</button></form>
+<div id="swagger-ui"></div>
+</body>
+</html>`;
 
 function loginPage(error: boolean) {
-  return LOGIN_HTML.replace("{{ERROR}}", error ? "<div class=\"login-error\" role=\"alert\">نام کاربری یا رمز عبور صحیح نیست. دوباره تلاش کنید.</div>" : "");
-}
-
-function docsPage() {
-  return DOCS_HTML;
+  return LOGIN_HTML.replace("{{ERROR}}", error ? "<p role=\"alert\">Invalid username or password.</p>" : "");
 }
 
 export async function GET(request: NextRequest) {
   const config = swaggerConfig();
   if (!config) return new NextResponse(null, { status: 404, headers: swaggerSecurityHeaders() });
   const authorized = validSwaggerSession(request.cookies.get(SWAGGER_COOKIE)?.value, config);
-  return new NextResponse(authorized ? docsPage() : loginPage(request.nextUrl.searchParams.get("error") === "1"), { status: 200, headers: swaggerSecurityHeaders({ "Content-Type": "text/html; charset=utf-8" }) });
+  return new NextResponse(authorized ? DOCS_HTML : loginPage(request.nextUrl.searchParams.get("error") === "1"), {
+    status: 200,
+    headers: swaggerSecurityHeaders({ "Content-Type": "text/html; charset=utf-8" }),
+  });
 }
