@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isSameOriginMutation } from "@/lib/http/same-origin";
-import { SWAGGER_COOKIE, swaggerSecurityHeaders } from "@/lib/api-reference/user/access";
+import { SWAGGER_COOKIE, swaggerSecurityHeaders } from "@/lib/swagger/access";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isSameOriginMutation } from "@/lib/http/same-origin";
 import { consumeLocalBurstLimit, consumeRateLimit, getClientIp } from "@/lib/security/rate-limit";
-import { SWAGGER_COOKIE, SWAGGER_SESSION_SECONDS, checkSwaggerPassword, createSwaggerSession, swaggerConfig, swaggerSecurityHeaders } from "@/lib/api-reference/user/access";
+import { SWAGGER_COOKIE, SWAGGER_SESSION_SECONDS, checkSwaggerPassword, createSwaggerSession, swaggerConfig, swaggerSecurityHeaders } from "@/lib/swagger/access";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
