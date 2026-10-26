@@ -91,8 +91,17 @@ export async function GET(request:Request){
       for(const r of mapped.slice(0,limit)){const meta=obj(r.data);tasks.push(make(c,r.recordId,String(meta.title??meta.subject??meta.name??r.recordId),String(meta.contentType??meta.description??"پرونده منتظر رسیدگی"),r.status||"pending",r.updatedAt,high(r.riskLevel)));}
     })());
   }
-  try{await Promise.all(jobs);}catch(error){console.error("work-queue read",error);return send({error:"دریافت صف کاری ناموفق بود. وضعیت دیتابیس را بررسی کن."},500);}
+  const results=await Promise.allSettled(jobs);
+  const failedCategories=results.flatMap((result,index)=>{
+    if(result.status==="fulfilled")return [];
+    const source=active[index];
+    console.error("[admin:work-queue] category read failed",{category:source?.key,error:result.reason});
+    return source?[source.key]:[];
+  });
+  if(active.length>0&&failedCategories.length===active.length){
+    return send({error:"دریافت همه بخش‌های صف کاری ناموفق بود. دوباره تلاش کن.",failedCategories},503);
+  }
   tasks.sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)||a.id.localeCompare(b.id));
   const total=Object.values(counts).reduce((n,v)=>n+v,0);
-  return send({items:tasks.slice((page-1)*pageSize,page*pageSize),page,pageSize,total,counts,categories:visible.map(c=>({key:c.key,label:c.label}))});
+  return send({items:tasks.slice((page-1)*pageSize,page*pageSize),page,pageSize,total,counts,categories:visible.map(c=>({key:c.key,label:c.label})),degraded:failedCategories.length>0,failedCategories});
 }

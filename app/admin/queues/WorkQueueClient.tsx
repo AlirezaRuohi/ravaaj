@@ -6,7 +6,7 @@ import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { AlertTriangle, ArrowLeft, ClipboardList, RefreshCw, Search } from "lucide-react";
 
 type Task={id:string;category:string;label:string;title:string;description:string;href:string;status:string;updatedAt:string;priority:"normal"|"high"};
-type Queue={items:Task[];total:number;page:number;pageSize:number;counts:Record<string,number>;categories:{key:string;label:string}[];error?:string};
+type Queue={items:Task[];total:number;page:number;pageSize:number;counts:Record<string,number>;categories:{key:string;label:string}[];error?:string;degraded?:boolean;failedCategories?:string[]};
 const btn="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-black transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600";
 const date=(s:string)=>new Date(s).toLocaleString("fa-IR",{dateStyle:"medium",timeStyle:"short"});
 export function WorkQueueClient(){
@@ -42,6 +42,7 @@ export function WorkQueueClient(){
       </div>
       <form onSubmit={e=>{e.preventDefault();setQuery(search);setPage(1)}} className="flex min-w-0 items-center gap-2"><input className="admin-input min-w-0 flex-1" aria-label="جست‌وجو در صف" placeholder="جست‌وجوی عنوان، شناسه یا پرونده" value={search} onChange={e=>setSearch(e.target.value)}/><button type="submit" className={btn+" bg-violet-700 text-white"}><Search className="h-4 w-4"/> جست‌وجو</button></form>
       {error?<p role="alert" className="mt-4 rounded-xl bg-rose-50 p-3 text-sm font-black text-rose-700">{error}</p>:null}
+      {data.degraded&&!loading&&!error?<p role="status" className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm font-bold text-amber-900">برخی بخش‌های صف کاری دریافت نشدند. درخواست‌های قابل دریافت نمایش داده شده‌اند. {data.failedCategories?.length?`بخش‌های ناموفق: ${data.failedCategories.map(key=>data.categories.find(item=>item.key===key)?.label??key).join("، ")}`:""} برای دریافت مجدد، روی «به‌روزرسانی» بزن.</p>:null}
       {loading?<div aria-busy="true" className="mt-4 space-y-3">{[1,2,3].map(k=><div key={k} className="h-24 animate-pulse rounded-2xl bg-slate-100"/>)}</div>:!data.items.length?<p className="mt-4 rounded-xl bg-slate-50 p-6 text-sm font-bold text-slate-500">پرونده بازی در این دسته پیدا نشد.</p>:<div className="mt-4 grid gap-3 lg:grid-cols-2">
         {data.items.map(item=><article key={item.id} className="min-w-0 rounded-2xl border border-slate-200 p-4 transition-colors hover:border-violet-200">
           <div className="flex flex-wrap items-start justify-between gap-2"><span className="rounded-lg bg-violet-50 px-2 py-1 text-[11px] font-black text-violet-700">{item.label}</span>{item.priority==="high"?<span className="inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2 py-1 text-[11px] font-black text-amber-800"><AlertTriangle className="h-3.5 w-3.5"/> اولویت بالا</span>:null}</div>
