@@ -64,7 +64,7 @@ export function isSafeProductExternalUrl(value: unknown) {
 
 export function normalizeProductViewingUrl(value: unknown): string {
   const raw = text(value);
-  if (/^[^\\s/:?#@]+\\.[^\\s/:?#@]+(?::\\d+)?(?:[/?#]|$)/u.test(raw) && !raw.includes("\\\\")) {
+  if (/^[^\s/:?#@]+\.[^\s/:?#@]+(?::\d+)?(?:[/?#]|$)/u.test(raw) && !raw.includes("\\")) {
     return `https://${raw}`;
   }
   return raw;
