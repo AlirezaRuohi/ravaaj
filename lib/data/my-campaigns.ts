@@ -22,6 +22,8 @@ const creatorCampaignDashboardSelect = {
   type: true,
   status: true,
   targetAmount: true,
+  currentAmount: true,
+  supporterCount: true,
   fundingModel: true,
   refundPolicy: true,
   metadata: true,
@@ -74,8 +76,8 @@ export async function getCreatorCampaignDashboardItems(
 ) {
   const rows = await creatorCampaignRows(userId, options);
 
-  const payments = rows.length
-    ? await prisma.payment.findMany({
+  const paymentResult = await Promise.allSettled([rows.length
+    ? prisma.payment.findMany({
         where: {
           campaignId: { in: rows.map((row) => row.id) },
           status: PaymentStatus.success,
@@ -87,7 +89,10 @@ export async function getCreatorCampaignDashboardItems(
           campaignOrder: { select: { rewardShippingCost: true } },
         },
       })
-    : [];
+    : Promise.resolve([])]);
+  const payments = paymentResult[0].status === "fulfilled" ? paymentResult[0].value : [];
+  const paymentStatsAvailable = paymentResult[0].status === "fulfilled";
+  if (paymentResult[0].status === "rejected") console.error("[me:campaigns] payment enrichment unavailable", paymentResult[0].reason);
 
   const stats = new Map<string, { amount: number; users: Set<string>; guests: number }>();
   for (const payment of payments) {
@@ -143,8 +148,8 @@ export async function getCreatorCampaignDashboardItems(
       type: campaign.type ?? "hamrahi",
       status: campaign.status,
       targetAmount: campaign.targetAmount ?? 0,
-      currentAmount: stat?.amount ?? 0,
-      supporterCount: stat ? stat.users.size + stat.guests : 0,
+      currentAmount: paymentStatsAvailable ? stat?.amount ?? 0 : campaign.currentAmount,
+      supporterCount: paymentStatsAvailable ? (stat ? stat.users.size + stat.guests : 0) : campaign.supporterCount,
       orderCount: campaign._count.orders,
       lifecycleStatus: campaign.lifecycleStatus,
       fundStatus: campaign.fundStatus,
