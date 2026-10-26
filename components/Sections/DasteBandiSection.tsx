@@ -308,7 +308,7 @@ function CategoryCard({
           width={360}
           height={360}
           sizes="(max-width: 640px) 142px, (max-width: 768px) 158px, (max-width: 1024px) 170px, (max-width: 1280px) 100px, (max-width: 1440px) 110px, (max-width: 1536px) 122px, 150px"
-          priority={category.featured}
+          loading="lazy"
           draggable={false}
           className="h-full w-full object-contain transition-transform duration-500 ease-out group-hover:scale-110 group-hover:-rotate-3"
         />
