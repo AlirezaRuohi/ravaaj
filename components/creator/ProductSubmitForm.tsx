@@ -1353,7 +1353,7 @@ function Step2({ form, setForm, errors }: { form: ProductFormData; setForm: Disp
             />
           </div>
           <div>
-            <FieldLabel>لینک مشاهده محصول</FieldLabel>
+            <FieldLabel required>لینک مشاهده محصول</FieldLabel>
             <TextInput
               value={form.demoUrl}
               onChange={(value) => setForm((current) => ({ ...current, demoUrl: value }))}
