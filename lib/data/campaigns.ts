@@ -1,4 +1,4 @@
-import { kickNotificationDispatch, persistContentSubmittedEvents } from "@/lib/notifications/business-events";
+import { kickNotificationDispatch, nextReviewRound, persistContentSubmittedEvents } from "@/lib/notifications/business-events";
 import { PublicRequestError } from "@/lib/http/public-request-error";
 import { PaymentStatus, Prisma, ReviewStatus } from "@prisma/client";
 import type { HamrahiAudienceItem, HamrahiMedia, HamrahiSummary, HamrahiSupportPackage } from "@/lib/ravaj-hamrahi";
@@ -1175,11 +1175,13 @@ export async function dbUpdateCampaign(
       return { ok: true as const, slug: c.slug, pendingReview: true as const, requestId: queued.requestId };
     }
 
+    const resubmittingForReview = c.status === ReviewStatus.needs_edit && !options?.bypassReview;
     await prisma.$transaction(async (tx) => {
       await tx.campaign.update({
         where: { id: c.id },
         data: {
           slug: newSlug,
+          ...(resubmittingForReview ? { status: ReviewStatus.pending_review, lifecycleStatus: "pending_review" } : {}),
           title,
           summary: fields.subtitle !== undefined || fields.summary !== undefined ? cleanText(fields.subtitle ?? fields.summary) || null : c.summary,
           description,
@@ -1215,8 +1217,23 @@ export async function dbUpdateCampaign(
       if (gallery !== undefined) {
         await syncCampaignMedia(tx, c.id, campaignMediaRows(gallery, nextCover, fields.videoUrl ?? cleanText(nextMeta.videoUrl)));
       }
+      if (resubmittingForReview) {
+        await persistContentSubmittedEvents(tx, {
+          kind: "campaign",
+          entityId: c.id,
+          entitySlug: newSlug,
+          title,
+          ownerUserId: c.creatorId,
+          submittedByUserId: userId,
+          resubmitted: true,
+          reviewRound: await nextReviewRound(tx, "campaign", c.id),
+          targetHref: `/me/campaigns/${encodeURIComponent(newSlug)}`,
+          adminTargetHref: `/admin/campaigns/${encodeURIComponent(c.id)}`,
+        });
+      }
     });
-    return { ok: true as const, slug: newSlug, pendingReview: false as const };
+    if (resubmittingForReview) await kickNotificationDispatch();
+    return { ok: true as const, slug: newSlug, pendingReview: resubmittingForReview };
   } catch (error) {
     if (!(error instanceof PublicRequestError)) throw error;
     const message = error.message;

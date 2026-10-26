@@ -842,6 +842,7 @@ export default function CampaignSubmitForm({
   const [step, setStep] = useState(0);
   const [submitted, setSubmitted] = useState(false);
   const [submittedSlug, setSubmittedSlug] = useState("");
+  const [submittedForReview, setSubmittedForReview] = useState(false);
   const [loading, setLoading] = useState(false);
   const [uploadingCover, setUploadingCover] = useState(false);
   const [uploadingGallery, setUploadingGallery] = useState(false);
@@ -1228,14 +1229,15 @@ export default function CampaignSubmitForm({
           acceptPlatformFee: form.agreeTerms,
         }),
       });
-      const data = await res.json().catch(() => null) as { ok?: boolean; slug?: string; message?: string; error?: string } | null;
+      const data = await res.json().catch(() => null) as { ok?: boolean; slug?: string; pendingReview?: boolean; message?: string; error?: string } | null;
       const savedSlug = typeof data?.slug === "string" ? data.slug.trim() : "";
       if (!res.ok || data?.ok !== true || !savedSlug) {
         setError(data?.message || data?.error || "ثبت همراهی در سرور تأیید نشد. دوباره وضعیت درخواست را بررسی کن.");
         return;
       }
       setSubmittedSlug(savedSlug);
-      showDashboardToast({ type: "success", title: isEditing ? "همراهی ذخیره شد" : "همراهی ثبت شد و برای بررسی ارسال شد", description: isEditing ? "تغییرات همراهی ذخیره شد." : "انتشار نهایی پس از بررسی انجام می‌شود." });
+      setSubmittedForReview(!isEditing || data.pendingReview === true);
+      showDashboardToast({ type: "success", title: isEditing ? data.pendingReview ? "همراهی دوباره برای بررسی ارسال شد" : "همراهی ذخیره شد" : "همراهی ثبت شد و برای بررسی ارسال شد", description: data.pendingReview ? "درخواست در صف بررسی ادمین قرار گرفت." : isEditing ? "تغییرات همراهی ذخیره شد." : "انتشار نهایی پس از بررسی انجام می‌شود." });
       setSubmitted(true);
     } catch {
       setError("ثبت همراهی ناموفق بود. اتصال اینترنت را بررسی کن.");
@@ -1261,9 +1263,9 @@ export default function CampaignSubmitForm({
           <span className="mx-auto grid h-20 w-20 place-items-center rounded-full bg-emerald-100 text-emerald-600">
             <Check className="h-10 w-10" />
           </span>
-          <h1 className="mt-5 text-2xl font-black text-slate-950">{isEditing ? "تغییرات همراهی ذخیره شد" : "درخواست همراهی ارسال شد"}</h1>
+          <h1 className="mt-5 text-2xl font-black text-slate-950">{submittedForReview ? "درخواست همراهی ارسال شد" : "تغییرات همراهی ذخیره شد"}</h1>
           <p className="mt-3 text-sm font-bold leading-7 text-slate-500">
-            {isEditing
+            {isEditing && !submittedForReview
               ? "اطلاعات جدید ذخیره شد و در مدیریت همراهی در دسترس است."
               : resolvedNeedSlug
                 ? "اتصال همراهی به نیاز هم ثبت شد. بعد از تأیید و انتشار، کارت همراهی در صفحه نیاز نمایش داده می‌شود."
