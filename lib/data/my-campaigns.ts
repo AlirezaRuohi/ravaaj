@@ -92,7 +92,7 @@ export async function getCreatorCampaignDashboardItems(
     : Promise.resolve([])]);
   const payments = paymentResult[0].status === "fulfilled" ? paymentResult[0].value : [];
   const paymentStatsAvailable = paymentResult[0].status === "fulfilled";
-  if (!paymentStatsAvailable) console.error("[me:campaigns] payment enrichment unavailable", paymentResult[0].reason);
+  if (paymentResult[0].status === "rejected") console.error("[me:campaigns] payment enrichment unavailable", paymentResult[0].reason);
 
   const stats = new Map<string, { amount: number; users: Set<string>; guests: number }>();
   for (const payment of payments) {
