@@ -62,6 +62,14 @@ export function isSafeProductExternalUrl(value: unknown) {
   }
 }
 
+export function normalizeProductViewingUrl(value: unknown): string {
+  const raw = text(value);
+  if (/^[^\s/:?#@]+\.[^\s/:?#@]+(?::\d+)?(?:[/?#]|$)/u.test(raw) && !raw.includes("\\")) {
+    return `https://${raw}`;
+  }
+  return raw;
+}
+
 export function isValidProductContactEmail(value: unknown) {
   const raw = text(value);
   if (!raw) return true;
@@ -135,8 +143,10 @@ export function validateProductSubmission(
     ["purchaseUrl", "لینک خرید"],
   ] as const) {
     const value = text(input[field]);
-    if (value && !isSafeProductExternalUrl(value)) {
-      add(field, `${label} باید یک آدرس عمومی HTTPS بدون نام کاربری یا رمز باشد.`, 1);
+    if (value && !isSafeProductExternalUrl(field === "demoUrl" ? normalizeProductViewingUrl(value) : value)) {
+      add(field, field === "demoUrl"
+        ? "لینک مشاهده محصول باید آدرس عمومی معتبر باشد؛ مانند test.com یا https://test.com."
+        : `${label} باید یک آدرس عمومی HTTPS بدون نام کاربری یا رمز باشد.`, 1);
     }
   }
 

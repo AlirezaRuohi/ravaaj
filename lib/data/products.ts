@@ -34,7 +34,7 @@ import {
   PRODUCT_DISCOVERY_KIND_DB_VALUES,
   resolveProductDiscoveryKind,
 } from "@/lib/products/presentation";
-import { isSafeProductExternalUrl, validateProductSubmission } from "@/lib/products/submission-validation";
+import { isSafeProductExternalUrl, normalizeProductViewingUrl, validateProductSubmission } from "@/lib/products/submission-validation";
 import { INDEXABLE_DIGITAL_PRODUCT_FILTER, NON_DIGITAL_PRODUCT_KINDS, NON_DIGITAL_PRODUCT_CATEGORIES, DIGITAL_PRODUCT_KINDS, DIGITAL_PRODUCT_CATEGORIES } from "@/lib/seo/digital-products";
 import { PRODUCT_PUBLICATION_TERMS_VERSION, resolveProductSubmissionKind } from "@/lib/products/submission-policy";
 import {
@@ -1047,6 +1047,7 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
     shortDescription: textValue(input.shortDescription) || textValue(input.tagline) || "پیش‌نویس محصول",
     description: textValue(input.description) || textValue(input.tagline) || "پیش‌نویس محصول",
     tags: Array.isArray(input.tags) ? input.tags : [],
+    demoUrl: normalizeProductViewingUrl(input.demoUrl),
   };
   const galleryLimit = await productGalleryLimitForWorkspace(owner.workspaceId);
   const galleryImageCount = countSubmittedProductGalleryImages(input);
@@ -1255,6 +1256,9 @@ export async function dbUpdateProduct(
   if (!p) return { ok: false as const, status: 404, error: "Product not found" };
   if (!(await userCanManageOwnedEntity({ userId, ownerWorkspaceId: p.ownerWorkspaceId, legacyOwnerUserId: p.creatorId }))) return { ok: false as const, status: 403, error: "Not your product" };
 
+  if (typeof fields.demoUrl === "string") {
+    fields = { ...fields, demoUrl: normalizeProductViewingUrl(fields.demoUrl) };
+  }
   const validationIssues = validateProductSubmission(fields as Record<string, unknown>, {
     requirePublicationFields: fields.publishMode === "review" || fields.publishMode === "scheduled",
   });
