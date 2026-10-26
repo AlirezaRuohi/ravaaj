@@ -53,6 +53,7 @@ import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { requestProductMutation } from "@/lib/products/mutation-client";
 import {
   isSafeProductExternalUrl,
+  normalizeProductViewingUrl,
   productSubmissionFieldErrors,
   validateProductSubmission,
   validateProductSubmissionStep,
@@ -1357,13 +1358,13 @@ function Step2({ form, setForm, errors }: { form: ProductFormData; setForm: Disp
             <TextInput
               value={form.demoUrl}
               onChange={(value) => setForm((current) => ({ ...current, demoUrl: value }))}
-              placeholder="https://example.com/product"
+              placeholder="test.com/product"
               dir="ltr"
               icon={<ExternalLink className="h-4 w-4" />}
               fieldName="demoUrl"
               error={errors.demoUrl}
             />
-            <p className="mt-2 text-xs font-bold leading-6 text-slate-500">این لینک دکمه اصلی «مشاهده محصول» در صفحه جزئیات محصول می‌شود.</p>
+            <p className="mt-2 text-xs font-bold leading-6 text-slate-500">آدرس را می‌توانی بدون http یا https وارد کنی؛ هنگام ذخیره به لینک امن HTTPS تبدیل می‌شود. این لینک دکمه اصلی «مشاهده محصول» است.</p>
           </div>
           <div>
             <FieldLabel>ایمیل تماس</FieldLabel>
@@ -2557,7 +2558,7 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
       features: normalizeStringList(form.features),
       suitableFor: normalizeStringList(form.suitableFor),
       website: form.website.trim(),
-      demoUrl: form.demoUrl.trim(),
+      demoUrl: normalizeProductViewingUrl(form.demoUrl),
       purchaseUrl: "",
       price: "",
       priceNote: "",

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { validateProductSubmissionStep } from "./submission-validation";
+import { normalizeProductViewingUrl, validateProductSubmissionStep } from "./submission-validation";
 
 const demoLinkIssues = (demoUrl: unknown, requirePublicationFields = true) =>
   validateProductSubmissionStep({ demoUrl }, 1, { requirePublicationFields });
@@ -11,8 +11,20 @@ test("product review requires a non-empty product viewing link", () => {
   assert.match(demoLinkIssues("")[0]?.message ?? "", /لینک مشاهده محصول/);
 });
 
+test("product viewing links without a scheme are accepted and normalized to HTTPS", () => {
+  for (const [input, expected] of [
+    ["test.com", "https://test.com"],
+    ["www.test.com", "https://www.test.com"],
+    ["test.com/product?tab=details", "https://test.com/product?tab=details"],
+    ["https://test.com/product", "https://test.com/product"],
+  ]) {
+    assert.deepEqual(demoLinkIssues(input).map((issue) => issue.field), []);
+    assert.equal(normalizeProductViewingUrl(input), expected);
+  }
+});
+
 test("product viewing link requires a safe public HTTPS URL", () => {
-  for (const unsafe of ["http://example.com/product", "https://localhost/private", "https://127.0.0.1/private", "javascript:alert(1)"]) {
+  for (const unsafe of ["http://example.com/product", "localhost", "127.0.0.1", "https://localhost/private", "https://127.0.0.1/private", "javascript:alert(1)", "ftp://example.com/product", "//example.com/product", "test", "test.com@evil.example"]) {
     assert.deepEqual(demoLinkIssues(unsafe).map((issue) => issue.field), ["demoUrl"]);
   }
   assert.deepEqual(demoLinkIssues("https://example.com/product"), []);
