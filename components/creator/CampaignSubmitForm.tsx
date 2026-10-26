@@ -841,6 +841,7 @@ export default function CampaignSubmitForm({
   const [availableNeeds, setAvailableNeeds] = useState<Array<{ slug: string; title: string }>>([]);
   const [step, setStep] = useState(0);
   const [submitted, setSubmitted] = useState(false);
+  const [submittedSlug, setSubmittedSlug] = useState("");
   const [loading, setLoading] = useState(false);
   const [uploadingCover, setUploadingCover] = useState(false);
   const [uploadingGallery, setUploadingGallery] = useState(false);
@@ -1227,11 +1228,13 @@ export default function CampaignSubmitForm({
           acceptPlatformFee: form.agreeTerms,
         }),
       });
-      const data = await res.json().catch(() => ({})) as { ok?: boolean; message?: string; error?: string };
-      if (!res.ok || data.ok === false) {
-        setError(data.message || data.error || "ثبت همراهی ناموفق بود.");
+      const data = await res.json().catch(() => null) as { ok?: boolean; slug?: string; message?: string; error?: string } | null;
+      const savedSlug = typeof data?.slug === "string" ? data.slug.trim() : "";
+      if (!res.ok || data?.ok !== true || !savedSlug) {
+        setError(data?.message || data?.error || "ثبت همراهی در سرور تأیید نشد. دوباره وضعیت درخواست را بررسی کن.");
         return;
       }
+      setSubmittedSlug(savedSlug);
       showDashboardToast({ type: "success", title: isEditing ? "همراهی ذخیره شد" : "همراهی ثبت شد و برای بررسی ارسال شد", description: isEditing ? "تغییرات همراهی ذخیره شد." : "انتشار نهایی پس از بررسی انجام می‌شود." });
       setSubmitted(true);
     } catch {
@@ -1266,6 +1269,11 @@ export default function CampaignSubmitForm({
                 ? "اتصال همراهی به نیاز هم ثبت شد. بعد از تأیید و انتشار، کارت همراهی در صفحه نیاز نمایش داده می‌شود."
                 : "تیم رواج همراهی را بررسی می‌کند و بعد از تأیید، صفحه همراهی منتشر می‌شود."}
           </p>
+          {submittedSlug ? (
+            <p className="mt-3 text-xs font-bold text-slate-500">
+              شناسه همراهی: <span dir="ltr" className="inline-block select-all font-mono text-slate-700">{submittedSlug}</span>
+            </p>
+          ) : null}
           <div className="mt-6 grid gap-3 sm:grid-cols-2">
             <Link
               href={resolvedSuccessPrimaryHref}
