@@ -2,6 +2,26 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { validateProductSubmissionStep } from "./submission-validation";
 
+const demoLinkIssues = (demoUrl: unknown, requirePublicationFields = true) =>
+  validateProductSubmissionStep({ demoUrl }, 1, { requirePublicationFields });
+
+test("product review requires a non-empty product viewing link", () => {
+  assert.deepEqual(demoLinkIssues("").map((issue) => issue.field), ["demoUrl"]);
+  assert.deepEqual(demoLinkIssues("   ").map((issue) => issue.field), ["demoUrl"]);
+  assert.match(demoLinkIssues("")[0]?.message ?? "", /لینک مشاهده محصول/);
+});
+
+test("product viewing link requires a safe public HTTPS URL", () => {
+  for (const unsafe of ["http://example.com/product", "https://localhost/private", "https://127.0.0.1/private", "javascript:alert(1)"]) {
+    assert.deepEqual(demoLinkIssues(unsafe).map((issue) => issue.field), ["demoUrl"]);
+  }
+  assert.deepEqual(demoLinkIssues("https://example.com/product"), []);
+});
+
+test("saving a product draft does not require a product viewing link", () => {
+  assert.deepEqual(demoLinkIssues("", false), []);
+});
+
 const mediaIssues = (coverImageUrl: unknown, galleryUrls: unknown, requirePublicationFields = true) =>
   validateProductSubmissionStep({ coverImageUrl, galleryUrls }, 2, { requirePublicationFields });
 

@@ -121,6 +121,10 @@ export function validateProductSubmission(
     }
   }
 
+  if (requirePublicationFields && !text(input.demoUrl)) {
+    add("demoUrl", "لینک مشاهده محصول را وارد کن.", 1);
+  }
+
   if (!isValidProductContactEmail(input.email)) {
     add("email", "ایمیل تماس معتبر نیست؛ نمونه درست: hello@example.com", 1);
   }
