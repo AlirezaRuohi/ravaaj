@@ -16,6 +16,8 @@ export type ProductSubmissionValidationField =
   | "shortDescription"
   | "description"
   | "stage"
+  | "coverImageUrl"
+  | "galleryUrls"
   | "email"
   | "website"
   | "demoUrl"
@@ -108,6 +110,15 @@ export function validateProductSubmission(
     if (!text(input.shortDescription)) add("shortDescription", "توضیح کوتاه محصول را کامل کن.", 0);
     if (!text(input.description)) add("description", "معرفی محصول را کامل کن.", 0);
     if (!text(input.stage) || !isProductSubmissionStage(input.stage)) add("stage", "وضعیت توسعه محصول معتبر نیست.", 0);
+  }
+
+  if (requirePublicationFields) {
+    const coverImageUrl = text(input.coverImageUrl);
+    const galleryUrls = Array.isArray(input.galleryUrls) ? input.galleryUrls.map(text).filter(Boolean) : [];
+    if (!coverImageUrl) add("coverImageUrl", "برای ارسال محصول، تصویر کاور را بارگذاری کن.", 2);
+    if (!galleryUrls.some((url) => url !== coverImageUrl)) {
+      add("galleryUrls", "حداقل یک تصویر جدا از کاور به گالری محصول اضافه کن.", 2);
+    }
   }
 
   if (!isValidProductContactEmail(input.email)) {

@@ -1619,7 +1619,7 @@ function UploadDropZone({
   );
 }
 
-function Step3({ form, setForm, busy, setBusy }: { form: ProductFormData; setForm: Dispatch<SetStateAction<ProductFormData>>; busy: ProductMediaBusy; setBusy: Dispatch<SetStateAction<ProductMediaBusy>> }) {
+function Step3({ form, setForm, busy, setBusy, errors }: { form: ProductFormData; setForm: Dispatch<SetStateAction<ProductFormData>>; busy: ProductMediaBusy; setBusy: Dispatch<SetStateAction<ProductMediaBusy>>; errors: Partial<Record<ProductSubmissionValidationField, string>> }) {
   const iconInputRef = useRef<HTMLInputElement>(null);
   const coverInputRef = useRef<HTMLInputElement>(null);
   const galleryInputRef = useRef<HTMLInputElement>(null);
@@ -1777,8 +1777,9 @@ function Step3({ form, setForm, busy, setBusy }: { form: ProductFormData; setFor
         </div>
       </SectionCard>
 
-      <SectionCard title="تصویر کاور" description="تصویر اصلی محصول که در صفحه محصول و کارت‌ها نمایش داده می‌شود." icon={<ImageIcon className="h-5 w-5" />}>
-        <div className="grid gap-4 lg:grid-cols-[220px_minmax(0,1fr)]">
+      <SectionCard title="تصویر کاور (الزامی)" description="برای ارسال محصول، بارگذاری تصویر اصلی الزامی است." icon={<ImageIcon className="h-5 w-5" />}>
+        {errors.coverImageUrl ? <p id="product-error-coverImageUrl" role="alert" className="mb-3 text-xs font-black text-rose-600">{errors.coverImageUrl}</p> : null}
+        <div data-product-field="coverImageUrl" tabIndex={-1} aria-invalid={Boolean(errors.coverImageUrl)} aria-describedby={errors.coverImageUrl ? "product-error-coverImageUrl" : undefined} className="grid gap-4 lg:grid-cols-[220px_minmax(0,1fr)]">
           <div className="overflow-hidden rounded-3xl border border-slate-200 bg-slate-50">
             {form.coverImageUrl ? (
               <div className="group relative aspect-[4/3]">
@@ -1819,8 +1820,9 @@ function Step3({ form, setForm, busy, setBusy }: { form: ProductFormData; setFor
         </div>
       </SectionCard>
 
-      <SectionCard title="گالری تصاویر" description="تصاویر بیشتر از محصول برای نمایش جزئیات بهتر." icon={<ImageIcon className="h-5 w-5" />}>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+      <SectionCard title="گالری تصاویر (الزامی)" description="حداقل یک تصویر جدا از کاور برای معرفی محصول بارگذاری کن." icon={<ImageIcon className="h-5 w-5" />}>
+        {errors.galleryUrls ? <p id="product-error-galleryUrls" role="alert" className="mb-3 text-xs font-black text-rose-600">{errors.galleryUrls}</p> : null}
+        <div data-product-field="galleryUrls" tabIndex={-1} aria-invalid={Boolean(errors.galleryUrls)} aria-describedby={errors.galleryUrls ? "product-error-galleryUrls" : undefined} className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           {form.galleryUrls.map((url, index) => (
             <div key={`${url}-${index}`} className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-slate-50">
               <RuntimeImage src={url} alt={form.galleryNames[index] || `تصویر ${index + 1}`} className="aspect-square h-full w-full object-cover" />
@@ -2459,11 +2461,12 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
     setFieldErrors(productSubmissionFieldErrors(issues));
     setError(issues[0].message);
     const field = issues[0].field;
-    window.requestAnimationFrame(() => {
+    if (issues[0].step !== step) setStep(issues[0].step);
+    window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
       const target = document.querySelector<HTMLElement>(`[data-product-field="${field}"]`);
       target?.focus();
       target?.scrollIntoView({ behavior: "smooth", block: "center" });
-    });
+    }));
     return true;
   }
 
@@ -2789,7 +2792,7 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
         <div className="min-w-0 max-w-full rounded-[2rem] border border-slate-200 bg-white/80 p-3 shadow-[0_24px_80px_rgba(15,23,42,0.06)] sm:p-5">
           {step === 0 ? <Step1 form={form} setForm={setForm} errors={fieldErrors} /> : null}
           {step === 1 ? <Step2 form={form} setForm={setForm} errors={fieldErrors} /> : null}
-          {step === 2 ? <Step3 form={form} setForm={setForm} busy={mediaBusy} setBusy={setMediaBusy} /> : null}
+          {step === 2 ? <Step3 form={form} setForm={setForm} busy={mediaBusy} setBusy={setMediaBusy} errors={fieldErrors} /> : null}
           {step === 3 ? (
             <div className="space-y-4">
               {!isEditMode ? <PublisherReviewCard identity={publisherIdentity} contentLabel="محصول" /> : null}

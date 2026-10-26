@@ -133,6 +133,12 @@ function galleryNamesFromProduct(product: ProductEditApiItem) {
 }
 
 function mapProductToInitialData(product: ProductEditApiItem): ProductSubmitInitialData {
+  const coverImageUrl = textValue(product.coverImageUrl || product.cover).trim();
+  const galleryUrls = galleryUrlsFromProduct(product);
+  const galleryNames = galleryNamesFromProduct(product);
+  const galleryImages = galleryUrls
+    .map((url, index) => ({ url, name: galleryNames[index] || `تصویر ${index + 1}` }))
+    .filter(({ url }) => url !== coverImageUrl);
   return {
     name: product.title ?? "",
     slug: product.slug,
@@ -167,9 +173,9 @@ function mapProductToInitialData(product: ProductEditApiItem): ProductSubmitInit
     iconImageName: textValue(product.iconImageName),
     iconImageUrl: textValue(product.iconImageUrl || product.icon),
     coverImageName: textValue(product.coverImageName),
-    coverImageUrl: textValue(product.coverImageUrl || product.cover),
-    galleryUrls: galleryUrlsFromProduct(product),
-    galleryNames: galleryNamesFromProduct(product),
+    coverImageUrl,
+    galleryUrls: galleryImages.map((item) => item.url),
+    galleryNames: galleryImages.map((item) => item.name),
     videoUrl: textValue(product.videoUrl),
     videoFileUrl: textValue(product.videoFileUrl || product.videoUrl),
     documents: objectListValue(product.documents, (doc) => {
