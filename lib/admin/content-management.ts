@@ -718,7 +718,7 @@ async function campaignAdminContext(rows: Array<{ id: string; productId: string 
   const campaignIds = rows.map((row) => row.id);
   const productIds = [...new Set(rows.map((row) => row.productId).filter((id): id is string => Boolean(id)))];
   const needIds = [...new Set(rows.map((row) => row.needId).filter((id): id is string => Boolean(id)))];
-  const [payments, products, needs] = await Promise.all([
+  const [paymentsResult, productsResult, needsResult] = await Promise.allSettled([
     campaignIds.length
       ? prisma.payment.findMany({
           where: { campaignId: { in: campaignIds }, status: PaymentStatus.success },
@@ -728,6 +728,12 @@ async function campaignAdminContext(rows: Array<{ id: string; productId: string 
     productIds.length ? prisma.product.findMany({ where: { id: { in: productIds } }, select: { id: true, slug: true } }) : Promise.resolve([]),
     needIds.length ? prisma.need.findMany({ where: { id: { in: needIds } }, select: { id: true, slug: true } }) : Promise.resolve([]),
   ]);
+  if (paymentsResult.status === "rejected") console.error("[admin:campaigns] payment enrichment unavailable", paymentsResult.reason);
+  if (productsResult.status === "rejected") console.error("[admin:campaigns] product link enrichment unavailable", productsResult.reason);
+  if (needsResult.status === "rejected") console.error("[admin:campaigns] need link enrichment unavailable", needsResult.reason);
+  const payments = paymentsResult.status === "fulfilled" ? paymentsResult.value : [];
+  const products = productsResult.status === "fulfilled" ? productsResult.value : [];
+  const needs = needsResult.status === "fulfilled" ? needsResult.value : [];
   const stats = new Map<string, CampaignAdminStats>();
   const userSets = new Map<string, Set<string>>();
   const guestCounts = new Map<string, number>();
@@ -745,10 +751,12 @@ async function campaignAdminContext(rows: Array<{ id: string; productId: string 
       guestCounts.set(payment.campaignId, (guestCounts.get(payment.campaignId) ?? 0) + 1);
     }
   }
-  for (const id of campaignIds) {
-    const current = stats.get(id) ?? { amount: 0, supporters: 0, paymentCount: 0 };
-    current.supporters = (userSets.get(id)?.size ?? 0) + (guestCounts.get(id) ?? 0);
-    stats.set(id, current);
+  if (paymentsResult.status === "fulfilled") {
+    for (const id of campaignIds) {
+      const current = stats.get(id) ?? { amount: 0, supporters: 0, paymentCount: 0 };
+      current.supporters = (userSets.get(id)?.size ?? 0) + (guestCounts.get(id) ?? 0);
+      stats.set(id, current);
+    }
   }
   const productById = new Map(products.map((row) => [row.id, row.slug] as const));
   const needById = new Map(needs.map((row) => [row.id, row.slug] as const));
