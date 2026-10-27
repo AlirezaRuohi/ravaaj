@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://rawag.ir";
+const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.ravaaj.ir").replace(/\/$/, "");
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
@@ -21,7 +21,7 @@ export const metadata: Metadata = {
     siteName: "رواج",
     title: "تماس با ما | رواج",
     description:
-      "تیم رواج از طریق ایمیل، واتساپ و شبکه‌های اجتماعی پاسخ‌گوی شماست.",
+      "برای ارسال پیام، پیگیری درخواست یا گزارش مشکل از فرم تماس رواج استفاده کنید.",
     images: [
       {
         url: "/images/contact-og.webp",
@@ -62,12 +62,6 @@ const contactPageJsonLd = {
       url: `${siteUrl}/icons/ravaj.svg`,
       contentUrl: `${siteUrl}/icons/ravaj.svg`,
       caption: "رواج",
-    },
-    email: "support@ravaj.com",
-    contactPoint: {
-      "@type": "ContactPoint",
-      contactType: "customer support",
-      availableLanguage: ["fa"],
     },
   },
 };
