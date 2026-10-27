@@ -82,11 +82,11 @@ const jsonLd = [
     description:
       "راهنمای محاسبه امتیاز هفتگی رواج بر پایه فعالیت کاربران و نرمال‌سازی داخل هر نوع محتوا.",
     inLanguage: "fa-IR",
-    url: "https://rawag.ir/guide/ranking-score",
+    url: "https://www.ravaaj.ir/guide/ranking-score",
     isPartOf: {
       "@type": "WebSite",
       name: "رواج",
-      url: "https://rawag.ir",
+      url: "https://www.ravaaj.ir",
     },
   },
   {
@@ -97,19 +97,19 @@ const jsonLd = [
         "@type": "ListItem",
         position: 1,
         name: "خانه",
-        item: "https://rawag.ir",
+        item: "https://www.ravaaj.ir",
       },
       {
         "@type": "ListItem",
         position: 2,
         name: "راهنمای رواج",
-        item: "https://rawag.ir/guide",
+        item: "https://www.ravaaj.ir/guide",
       },
       {
         "@type": "ListItem",
         position: 3,
         name: "نحوه محاسبه امتیاز",
-        item: "https://rawag.ir/guide/ranking-score",
+        item: "https://www.ravaaj.ir/guide/ranking-score",
       },
     ],
   },
