@@ -12,7 +12,7 @@ import { MediaUploadProgress } from "@/components/media/MediaUploadProgress";
 import SessionExpiryToast from "@/components/auth/SessionExpiryToast";
 import ProductAnalyticsRuntime from "@/components/analytics/ProductAnalyticsRuntime";
 
-const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").replace(/\/$/, "");
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.ravaaj.ir").replace(/\/$/, "");
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),

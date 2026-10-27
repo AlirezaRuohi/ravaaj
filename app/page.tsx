@@ -19,7 +19,7 @@ import { dbListHamrahiPage } from "@/lib/data/campaigns";
 import { resolvePublisherIdentities, toPublicPublisherSummary } from "@/lib/public-profiles/publisher-identity";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
 
-const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").replace(/\/$/, "");
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.ravaaj.ir").replace(/\/$/, "");
 const PAGE_TITLE = "رواج | کشف محصولات دیجیتال، ثبت نیاز و همراهی با سازنده‌ها";
 const PAGE_DESCRIPTION =
   "رواج پلتفرمی برای کشف و معرفی محصولات دیجیتال ایرانی، ثبت نیازهای واقعی و همراهی با سازنده‌هاست؛ از اپلیکیشن و SaaS تا ابزارهای آنلاین، بازخورد و لانچ محصول.";

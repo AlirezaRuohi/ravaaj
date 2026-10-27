@@ -6,7 +6,7 @@ import { prisma } from "@/lib/db/prisma";
 import { INDEXABLE_DIGITAL_PRODUCT_FILTER } from "@/lib/seo/digital-products";
 
 const SITE_URL = (
-  process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir"
+  process.env.NEXT_PUBLIC_SITE_URL || "https://www.ravaaj.ir"
 ).replace(/\/$/, "");
 
 const PUBLIC_REVIEW_STATUSES = [ReviewStatus.approved, ReviewStatus.published] as const;
