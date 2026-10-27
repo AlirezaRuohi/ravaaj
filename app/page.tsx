@@ -122,7 +122,7 @@ async function getInitialHomeNeeds(): Promise<ApiNeedItem[]> {
     const selected = rows
       .slice()
       .sort((left, right) => right.createdAt.getTime() - left.createdAt.getTime())
-      .slice(0, 6);
+      .slice(0, 3);
     const publishers = await resolvePublisherIdentities(
       selected.map((need) => need.ownerWorkspaceId).filter((id): id is string => Boolean(id)),
     ).catch(() => new Map());

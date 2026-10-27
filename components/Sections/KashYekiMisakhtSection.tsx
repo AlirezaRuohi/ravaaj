@@ -188,7 +188,7 @@ function mergeRealNeed(slot: NeedItem, real: ApiNeedItem): NeedItem {
 }
 
 export default function KashYekiMisakhtSection({ initialNeeds = [] }: { initialNeeds?: ApiNeedItem[] }) {
-  const [realNeeds, setRealNeeds] = useState<ApiNeedItem[]>(initialNeeds);
+  const [realNeeds, setRealNeeds] = useState<ApiNeedItem[]>(initialNeeds.slice(0, 3));
   const [needsLoaded, setNeedsLoaded] = useState(initialNeeds.length > 0);
   const [needsLoadError, setNeedsLoadError] = useState("");
   useEffect(() => {
@@ -206,7 +206,7 @@ export default function KashYekiMisakhtSection({ initialNeeds = [] }: { initialN
       })
       .then((payload) => {
         if (!active) return;
-        setRealNeeds((current) => Array.isArray(payload.needs) ? payload.needs : current);
+        setRealNeeds((current) => Array.isArray(payload.needs) ? payload.needs.slice(0, 3) : current);
         setNeedsLoadError("");
       })
       .catch((error) => {
@@ -218,7 +218,7 @@ export default function KashYekiMisakhtSection({ initialNeeds = [] }: { initialN
   }, []);
 
   const displayNeeds = useMemo(
-    () => realNeeds.map((real, i) => mergeRealNeed(needs[i % needs.length], real)),
+    () => realNeeds.slice(0, 3).map((real, i) => mergeRealNeed(needs[i % needs.length], real)),
     [realNeeds],
   );
 
