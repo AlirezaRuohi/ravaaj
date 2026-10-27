@@ -6,7 +6,7 @@ import { serializeJsonLd } from "@/lib/seo/json-ld";
 
 export const revalidate = 300;
 
-const weeklyDiscoveryUrl = "https://rawag.ir/weekly-discovery";
+const weeklyDiscoveryUrl = "https://www.ravaaj.ir/weekly-discovery";
 const weeklyDiscoveryTitle = "کشف هفتگی رواج؛ محصولات تازه، لانچ‌ها و ترندهای رشد";
 const weeklyDiscoveryDescription =
   "محصولات تازه، نیازها و همراهی‌های در حال رشد رواج را بر اساس بازدید و تعامل واقعی این هفته کشف کنید و لانچ‌های تازه را زودتر ببینید.";
@@ -20,7 +20,7 @@ function typeLabel(type: WeeklyItem["type"]) {
 function absoluteUrl(value: string | undefined) {
   if (!value) return undefined;
   if (/^https?:\/\//i.test(value)) return value;
-  return `https://rawag.ir${value.startsWith("/") ? value : `/${value}`}`;
+  return `https://www.ravaaj.ir${value.startsWith("/") ? value : `/${value}`}`;
 }
 
 function weeklyDiscoveryJsonLd(items: WeeklyItem[]) {
@@ -34,15 +34,15 @@ function weeklyDiscoveryJsonLd(items: WeeklyItem[]) {
         name: weeklyDiscoveryTitle,
         description: weeklyDiscoveryDescription,
         inLanguage: "fa-IR",
-        isPartOf: { "@id": "https://rawag.ir#website" },
-        about: { "@id": "https://rawag.ir#organization" },
+        isPartOf: { "@id": "https://www.ravaaj.ir#website" },
+        about: { "@id": "https://www.ravaaj.ir#organization" },
         mainEntity: { "@id": `${weeklyDiscoveryUrl}#weekly-ranking` },
       },
       {
         "@type": "BreadcrumbList",
         "@id": `${weeklyDiscoveryUrl}#breadcrumb`,
         itemListElement: [
-          { "@type": "ListItem", position: 1, name: "رواج", item: "https://rawag.ir/" },
+          { "@type": "ListItem", position: 1, name: "رواج", item: "https://www.ravaaj.ir/" },
           { "@type": "ListItem", position: 2, name: weeklyDiscoveryTitle, item: weeklyDiscoveryUrl },
         ],
       },

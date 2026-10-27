@@ -143,7 +143,7 @@ const toneClasses: Record<GuideCard["tone"], string> = {
   amber: "bg-amber-50 text-amber-600 ring-amber-100",
 };
 
-const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").replace(/\/$/, "");
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.ravaaj.ir").replace(/\/$/, "");
 
 const jsonLd = {
   "@context": "https://schema.org",

@@ -65,7 +65,7 @@ export default async function HamrahiPage() {
   const faqJsonLd = {
     "@context": "https://schema.org",
     "@type": "FAQPage",
-    "@id": "https://rawag.ir/hamrahi#crowdfunding-faq",
+    "@id": "https://www.ravaaj.ir/hamrahi#crowdfunding-faq",
     mainEntity: crowdfundingFaq.map((item) => ({
       "@type": "Question",
       name: item.question,

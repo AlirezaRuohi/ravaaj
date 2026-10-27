@@ -635,7 +635,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   // برندِ تکراری را از تایتل حذف می‌کنیم تا قالبِ «%s | رواج» فقط یک‌بار «رواج» بگذارد.
   const cleanTitle = guide.seo.title.replace(/\s*\|\s*رواج\s*$/u, "").replace(/\s+در رواج\s*$/u, "").trim();
   return {
-    metadataBase: new URL("https://rawag.ir"),
+    metadataBase: new URL("https://www.ravaaj.ir"),
     title: cleanTitle,
     description: guide.seo.description,
     keywords: guide.seo.keywords,
@@ -879,11 +879,11 @@ export default async function GuideTrainingPage({ params }: PageProps) {
       name: guide.seo.title,
       description: guide.seo.description,
       inLanguage: "fa-IR",
-      url: `https://rawag.ir${guide.seo.canonical}`,
+      url: `https://www.ravaaj.ir${guide.seo.canonical}`,
       isPartOf: {
         "@type": "WebSite",
         name: "رواج",
-        url: "https://rawag.ir",
+        url: "https://www.ravaaj.ir",
       },
     },
     {
@@ -891,7 +891,7 @@ export default async function GuideTrainingPage({ params }: PageProps) {
       "@type": "HowTo",
       name: guide.seo.title,
       description: guide.seo.description,
-      image: `https://rawag.ir${guide.heroImage}`,
+      image: `https://www.ravaaj.ir${guide.heroImage}`,
       totalTime: "PT7M",
       step: guide.steps.map((step, index) => ({
         "@type": "HowToStep",
@@ -908,19 +908,19 @@ export default async function GuideTrainingPage({ params }: PageProps) {
           "@type": "ListItem",
           position: 1,
           name: "خانه",
-          item: "https://rawag.ir",
+          item: "https://www.ravaaj.ir",
         },
         {
           "@type": "ListItem",
           position: 2,
           name: "راهنمای رواج",
-          item: "https://rawag.ir/guide",
+          item: "https://www.ravaaj.ir/guide",
         },
         {
           "@type": "ListItem",
           position: 3,
           name: guide.seo.title,
-          item: `https://rawag.ir${guide.seo.canonical}`,
+          item: `https://www.ravaaj.ir${guide.seo.canonical}`,
         },
       ],
     },

@@ -4,7 +4,7 @@ import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://rawag.ir"),
+  metadataBase: new URL("https://www.ravaaj.ir"),
   title: {
     default: "راهنمای رواج",
     template: "%s | رواج",

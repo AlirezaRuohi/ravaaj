@@ -2,7 +2,7 @@ import RavajFooter from "@/components/layout/Footer";
 import RavajHeader from "@/components/layout/PublicHeader";
 import type { Metadata, Viewport } from "next";
 
-const siteUrl = "https://rawag.ir";
+const siteUrl = "https://www.ravaaj.ir";
 const pagePath = "/weekly-discovery";
 const title =
   "کشف هفتگی محصولات تازه | لانچ‌ها و ترندهای رشد — رواج";
