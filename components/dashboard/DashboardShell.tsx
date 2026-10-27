@@ -694,6 +694,7 @@ function DashboardTopbar({
           const unreadItems = (data.notifications ?? []).filter((item) => !item.read);
           setNotifications(unreadItems);
           setUnreadTotal(typeof data.unread === "number" ? data.unread : unreadItems.length);
+          setNotificationError("");
         })
         .catch(() => {
           if (active) setNotificationError("دریافت اعلان‌ها ناموفق بود. دوباره تلاش کن.");
