@@ -51,7 +51,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     "@type": "Organization",
     "@id": `${SITE_URL}#organization`,
     name: "رواج",
-    alternateName: "Rawag",
+    alternateName: ["Rawag", "Ravaaj"],
     url: SITE_URL,
     description: "پلتفرمی برای کشف و معرفی محصولات دیجیتال ایرانی، ثبت نیازهای واقعی و همراهی با سازندگان نرم‌افزارها و سرویس‌های آنلاین.",
     logo: {
@@ -68,7 +68,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     "@type": "WebSite",
     "@id": `${SITE_URL}#website`,
     name: "رواج",
-    alternateName: "Rawag",
+    alternateName: ["Rawag", "Ravaaj"],
     url: SITE_URL,
     inLanguage: "fa-IR",
     publisher: { "@id": `${SITE_URL}#organization` },
