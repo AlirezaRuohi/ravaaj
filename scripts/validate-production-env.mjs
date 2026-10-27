@@ -47,10 +47,10 @@ if (valueOf("MEDIA_VIDEO_UPLOADS_ENABLED").toLowerCase() === "true") {
 
 
 const configuredSiteUrl = valueOf("NEXT_PUBLIC_SITE_URL").replace(/\/+$/, "");
-if (configuredSiteUrl && configuredSiteUrl !== "https://rawag.ir") {
-  errors.push("NEXT_PUBLIC_SITE_URL must be https://rawag.ir when it is configured");
+if (configuredSiteUrl && configuredSiteUrl !== "https://www.ravaaj.ir") {
+  errors.push("NEXT_PUBLIC_SITE_URL must be https://www.ravaaj.ir when it is configured");
 } else if (!configuredSiteUrl) {
-  warnings.push("NEXT_PUBLIC_SITE_URL is not configured; the application fallback https://rawag.ir will be used");
+  warnings.push("NEXT_PUBLIC_SITE_URL is not configured; the application fallback https://www.ravaaj.ir will be used");
 }
 
 const adminLoginPath = valueOf("ADMIN_LOGIN_PATH").replace(/\/+$/, "");
