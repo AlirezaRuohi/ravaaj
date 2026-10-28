@@ -13,7 +13,7 @@ import {
 import { serializeJsonLd } from "@/lib/seo/json-ld";
 import styles from "../blog.module.css";
 
-const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").replace(/\/$/, "");
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.ravaaj.ir").replace(/\/$/, "");
 
 export const dynamic = "force-dynamic";
 

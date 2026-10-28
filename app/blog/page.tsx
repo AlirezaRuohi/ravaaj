@@ -10,7 +10,7 @@ import BlogExplorer, { type BlogArticleCard } from "./BlogExplorer";
 import { blogCategories } from "./articles";
 import styles from "./blog.module.css";
 
-const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").replace(/\/$/, "");
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.ravaaj.ir").replace(/\/$/, "");
 const HERO_IMAGE = "/images/blog/rawag-blog-hero.webp";
 
 export const dynamic = "force-dynamic";
