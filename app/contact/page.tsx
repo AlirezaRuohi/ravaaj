@@ -23,14 +23,6 @@ function InstagramIcon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
-function WhatsAppIcon(props: SVGProps<SVGSVGElement>) {
-  return (
-    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" {...props}>
-      <path d="M12.04 2a9.84 9.84 0 0 0-8.46 14.84L2 22l5.3-1.55A9.98 9.98 0 1 0 12.04 2Zm0 17.98a8 8 0 0 1-4.08-1.12l-.29-.17-3.14.92.94-3.06-.19-.31a7.94 7.94 0 1 1 6.76 3.74Zm4.37-5.94c-.24-.12-1.42-.7-1.64-.78-.22-.08-.38-.12-.54.12-.16.24-.62.78-.76.94-.14.16-.28.18-.52.06-.24-.12-1.01-.37-1.93-1.19a7.2 7.2 0 0 1-1.33-1.65c-.14-.24-.01-.37.1-.49.11-.11.24-.28.36-.42.12-.14.16-.24.24-.4.08-.16.04-.3-.02-.42-.06-.12-.54-1.3-.74-1.78-.19-.47-.39-.41-.54-.42h-.46a.88.88 0 0 0-.64.3c-.22.24-.84.82-.84 2s.86 2.32.98 2.48c.12.16 1.7 2.59 4.12 3.63.58.25 1.03.4 1.38.51.58.18 1.1.16 1.52.1.46-.07 1.42-.58 1.62-1.14.2-.56.2-1.04.14-1.14-.06-.1-.22-.16-.46-.28Z" />
-    </svg>
-  );
-}
-
 const primaryChannels = [
   {
     title: "پشتیبانی ایمیلی",
@@ -41,11 +33,11 @@ const primaryChannels = [
     iconClass: "bg-gradient-to-br from-violet-500 to-violet-700 text-white",
   },
   {
-    title: "واتساپ",
-    description: "برای ارتباط سریع‌تر با تیم رواج",
-    note: "پاسخ در کمتر از ۲ ساعت",
-    href: "https://wa.me/989001234567",
-    icon: <WhatsAppIcon className="h-7 w-7" />,
+    title: "فرم تماس",
+    description: "برای ارسال پیام مستقیم به تیم رواج",
+    note: "ثبت درخواست در همین صفحه",
+    href: "#contact-form-title",
+    icon: <Mail className="h-7 w-7" />,
     iconClass: "bg-gradient-to-br from-emerald-400 to-emerald-600 text-white",
   },
   {
@@ -501,23 +493,21 @@ export default function ContactPage() {
                   </a>
 
                   <a
-                    href="https://wa.me/989001234567"
-                    target="_blank"
-                    rel="noreferrer"
+                    href="#contact-form-title"
                     className="group flex cursor-pointer items-center gap-3 rounded-2xl border border-slate-100 p-3 transition duration-300 hover:-translate-y-0.5 hover:border-emerald-300 hover:bg-emerald-50/60 hover:shadow-sm active:scale-[.99]"
                   >
                     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-600 transition duration-300 group-hover:-rotate-6 group-hover:scale-110">
-                      <WhatsAppIcon className="h-5 w-5" />
+                      <Mail className="h-5 w-5" />
                     </span>
                     <span className="min-w-0 flex-1 text-right">
                       <span className="block text-right text-xs text-slate-400">
-                        واتساپ
+                        فرم تماس
                       </span>
                       <span
                         dir="ltr"
                         className="mt-1 block text-right text-xs font-semibold text-slate-700 [unicode-bidi:plaintext]"
                       >
-                        +98 900 123 4567
+                        ارسال درخواست از همین صفحه
                       </span>
                     </span>
                     <ChevronLeft className="h-4 w-4 text-slate-400 transition-transform duration-300 group-hover:-translate-x-1 group-hover:text-violet-600" />
