@@ -176,8 +176,6 @@ export function normalizePublicHttpUrl(value: unknown) {
 const TRUSTED_PUBLIC_IMAGE_HOSTS = [
   "rawag.ir",
   "www.rawag.ir",
-  "ravaaj.ir",
-  "www.ravaaj.ir",
   "public.blob.vercel-storage.com",
 ] as const;
 

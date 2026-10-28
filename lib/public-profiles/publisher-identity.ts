@@ -3,8 +3,6 @@ import { prisma } from "@/lib/db/prisma";
 import { normalizePublicAvatarRef } from "@/lib/public-profiles/validation";
 import { resolveWorkspacePlusBadges } from "@/lib/public-profiles/plus-badge";
 import type { PublicPublisherSummary } from "@/lib/public-profiles/publisher-types";
-import { NEUTRAL_CREATOR_NAME, resolveCreatorDisplayIdentity } from "@/lib/public-profiles/creator-display";
-import { resolveCreatorAvatar } from "@/lib/public-profiles/creator-avatar";
 
 export type PublicPublisherIdentity = {
   workspaceId: string;
@@ -20,7 +18,7 @@ export type PublicPublisherIdentity = {
   plusBadge: boolean;
 };
 
-const NEUTRAL_PUBLISHER_NAME = NEUTRAL_CREATOR_NAME;
+const NEUTRAL_PUBLISHER_NAME = "سازنده رواج";
 
 export function toPublicPublisherSummary(identity: PublicPublisherIdentity): PublicPublisherSummary {
   return {
@@ -127,51 +125,31 @@ export async function resolvePublisherIdentities(
       const username = clean(owner?.username);
       const profileIsVisible = Boolean(profile && profile.visibility !== "private");
       const followsAccountIdentity = profile?.followAccountIdentity === true;
-      const publicPersonName = profileIsVisible
-        ? (followsAccountIdentity ? owner?.name : profile?.displayName)
-        : null;
-      const publicPersonIdentity = resolveCreatorDisplayIdentity(
-        publicPersonName,
-        profileIsVisible && username ? `/people/${encodeURIComponent(username)}` : null,
-      );
-      const workspaceIdentity = resolveCreatorDisplayIdentity(
-        workspace.displayName,
-        clean(workspace.slug) ? `/creators/${encodeURIComponent(workspace.slug)}` : null,
-      );
-      const displayIdentity = publicPersonIdentity.isComplete ? publicPersonIdentity : workspaceIdentity;
-      const usePublicPerson = publicPersonIdentity.isComplete;
       result.set(workspace.id, {
         workspaceId: workspace.id,
-        displayName: displayIdentity.name,
-        image: resolveCreatorAvatar({
-          identityComplete: displayIdentity.isComplete,
-          personProfileVisible: profileIsVisible,
-          followAccountIdentity: followsAccountIdentity,
-          publicProfileAvatar: profile?.avatarRef,
-          accountAvatar: owner?.avatar,
-          workspaceAvatar: workspace.avatar,
-        }),
-        profileHref: displayIdentity.profileHref,
+        displayName: followsAccountIdentity
+          ? (clean(owner?.name) ?? NEUTRAL_PUBLISHER_NAME)
+          : (clean(profile?.displayName) ?? NEUTRAL_PUBLISHER_NAME),
+        image: followsAccountIdentity
+          ? normalizePublicAvatarRef(owner?.avatar)
+          : normalizePublicAvatarRef(profile?.avatarRef),
+        profileHref: profileIsVisible && username ? `/people/${encodeURIComponent(username)}` : null,
         displayType: "person",
         organizationType: null,
-        headline: usePublicPerson ? clean(profile?.headline) : clean(workspace.publicProfile?.headline),
-        bio: usePublicPerson ? clean(profile?.bio) : clean(workspace.bio),
-        publicLocation: usePublicPerson ? clean(profile?.publicCity) : clean(workspace.publicProfile?.publicLocation),
-        websiteUrl: usePublicPerson ? clean(profile?.websiteUrl) : clean(workspace.websiteUrl),
-        plusBadge: displayIdentity.isComplete && plusBadge,
+        headline: clean(profile?.headline),
+        bio: clean(profile?.bio),
+        publicLocation: clean(profile?.publicCity),
+        websiteUrl: clean(profile?.websiteUrl),
+        plusBadge,
       });
       continue;
     }
 
-    const displayIdentity = resolveCreatorDisplayIdentity(
-      workspace.displayName,
-      clean(workspace.slug) ? `/makers/${encodeURIComponent(workspace.slug)}` : null,
-    );
     result.set(workspace.id, {
       workspaceId: workspace.id,
-      displayName: displayIdentity.name,
-      image: displayIdentity.isComplete ? normalizePublicAvatarRef(workspace.avatar) : null,
-      profileHref: displayIdentity.profileHref,
+      displayName: clean(workspace.displayName) ?? NEUTRAL_PUBLISHER_NAME,
+      image: normalizePublicAvatarRef(workspace.avatar),
+      profileHref: clean(workspace.slug) ? `/makers/${encodeURIComponent(workspace.slug)}` : null,
       displayType: "organization",
       organizationType: workspace.organization?.organizationType ?? null,
       headline: clean(workspace.publicProfile?.headline),

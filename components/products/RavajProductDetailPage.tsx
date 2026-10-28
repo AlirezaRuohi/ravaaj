@@ -46,7 +46,6 @@ import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { discussionAnchorId, readDiscussionDeepLinkId, scrollToDiscussionDeepLink } from "@/lib/discussion-deep-link";
 import { createProductAnalyticsEvent, ensureAnalyticsSession, readProductAnalyticsContext, sendProductAnalyticsEvent } from "@/lib/product-analytics/browser";
 import { useProductCardAnalytics } from "@/lib/hooks/useProductCardAnalytics";
-import { resolveCreatorDisplayIdentity } from "@/lib/public-profiles/creator-display";
 
 export type ProductKind = "website" | "app" | "physical" | "hardware" | "service" | "saas" | "ai" | "plugin" | "api" | "mvp" | "digital" | "unknown";
 export type ProductStatus = "active" | "beta" | "building" | "ready" | "launched" | "preorder" | "out-of-stock" | "prototype" | "stopped" | "unknown";
@@ -613,7 +612,7 @@ function ProductFallbackIcon({ name, slug }: { name: string; slug: string }) {
 function ProductFactsGrid({ product, className }: { product: ProductDetail; className?: string }) {
   return (
     <div className={cn("grid grid-cols-2 gap-2 text-sm font-bold text-slate-600 sm:gap-3", className)}>
-      <InfoPill label="سازنده" value={resolveCreatorDisplayIdentity(product.creator.name).name} />
+      <InfoPill label="سازنده" value={product.creator.name} />
       <InfoPill label="معرفی شده" value={product.introducedAt} />
       <InfoPill label="آخرین آپدیت" value={product.lastUpdate} />
       <InfoPill label="دسته‌بندی" value={product.category} />
@@ -1341,18 +1340,17 @@ function FaqTab({ product }: { product: ProductDetail }) {
 }
 
 function Sidebar({ product, onCreatorChat }: { product: ProductDetail; onCreatorChat: () => void }) {
-  const displayIdentity = resolveCreatorDisplayIdentity(product.creator.name, product.creator.profileHref);
-  const creatorName = displayIdentity.name;
-  const creatorBio = displayIdentity.isComplete ? product.creator.bio?.trim()
-    || "اطلاعات عمومی بیشتری از سازنده این محصول فعلاً در دسترس نیست." : "اطلاعات عمومی این سازنده هنوز تکمیل نشده است.";
-  const creatorHref = displayIdentity.profileHref;
+  const creatorName = product.creator.name;
+  const creatorBio = product.creator.bio?.trim()
+    || "اطلاعات عمومی بیشتری از سازنده این محصول فعلاً در دسترس نیست.";
+  const creatorHref = product.creator.profileHref;
   const avatar = (
     <div className="relative shrink-0">
       <span className="absolute -inset-1.5 rounded-[1.45rem] bg-violet-500/10 opacity-75 blur-lg" />
       <IdentityAvatar
-        avatar={displayIdentity.isComplete ? product.creator.avatarUrl || "ravag" : "ravag"}
+        avatar={product.creator.avatarUrl || "ravag"}
         name={creatorName}
-        plusBadge={displayIdentity.isComplete && product.creator.plusBadge}
+        plusBadge={product.creator.plusBadge}
         className="relative h-16 w-16"
         avatarClassName="rounded-[1.2rem] text-xl shadow-[0_12px_28px_rgba(109,40,217,0.16)] ring-[3px] ring-violet-50 transition-shadow duration-300 hover:shadow-[0_16px_34px_rgba(109,40,217,0.22)]"
         imgClassName={product.creator.avatarUrl?.startsWith("http") || product.creator.avatarUrl?.startsWith("/") || product.creator.avatarUrl?.startsWith("data:") ? "h-full w-full object-cover" : "h-full w-full object-contain p-1"}
