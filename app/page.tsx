@@ -161,6 +161,7 @@ async function getInitialHomeHamrahi(): Promise<HomeHamrahiItem[]> {
       page: 1,
       limit: 3,
       sort: "suggested",
+      quick: "active",
     });
 
     return result.items.map((item) => ({
