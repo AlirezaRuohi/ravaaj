@@ -1343,7 +1343,7 @@ function Sidebar({ product, onCreatorChat }: { product: ProductDetail; onCreator
   const creatorName = product.creator.name;
   const creatorBio = product.creator.bio?.trim()
     || "اطلاعات عمومی بیشتری از سازنده این محصول فعلاً در دسترس نیست.";
-  const creatorHref = product.creator.profileHref;
+  const creatorHref = creatorName.trim() === "سازنده رواج" ? null : product.creator.profileHref;
   const avatar = (
     <div className="relative shrink-0">
       <span className="absolute -inset-1.5 rounded-[1.45rem] bg-violet-500/10 opacity-75 blur-lg" />
