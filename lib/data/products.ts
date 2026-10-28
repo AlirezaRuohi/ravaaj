@@ -26,6 +26,7 @@ import {
   toPublicPublisherSummary,
 } from "@/lib/public-profiles/publisher-identity";
 import type { PublicPublisherSummary } from "@/lib/public-profiles/publisher-types";
+import { adminProductCreatorName } from "@/lib/public-profiles/product-attribution";
 import { getPublicPersonProfileByUsername } from "@/lib/public-profiles/people";
 import { isQuotaIncreaseBlocked } from "@/lib/revenue/quotas";
 import {
@@ -630,9 +631,11 @@ export async function dbListProducts(options: ProductListOptions = {}): Promise<
         badges,
         isLandingFeatured,
         ownerWorkspaceSlug: workspaceSlugByProduct.get(p.id) ?? null,
-        publisher: publisherByProduct.get(p.id) ?? legacyPublicPublisherSummary({
-          displayName: null,
-        }),
+        publisher: (() => {
+          const identity = publisherByProduct.get(p.id) ?? legacyPublicPublisherSummary({ displayName: null });
+          const adminName = adminProductCreatorName(p.creatorName, p.metadata);
+          return adminName ? { ...identity, displayName: adminName } : identity;
+        })(),
       };
     });
 }
@@ -796,6 +799,7 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
   // - legacy user-owned products may use a public/unlisted person profile
   // - private legacy accounts never fall back to raw User.name/avatar/bio
   const baseCreator = meta.creator;
+  const adminCreatorName = adminProductCreatorName(p.creatorName, p.metadata);
   const workspaceCreator = p.ownerWorkspace;
   const creatorProductCount = workspaceCreator?._count?.products ?? p.creator?._count?.products;
   const legacyPersonIdentity = legacyPublicCreator
@@ -821,7 +825,7 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
     ? publisherIdentity
       ? {
           ...baseCreator,
-          name: publisherIdentity.displayName,
+          name: adminCreatorName ?? publisherIdentity.displayName,
           bio: publisherIdentity.bio || "",
           avatarUrl: publisherIdentity.image || "ravag",
           products: typeof creatorProductCount === "number" ? new Intl.NumberFormat("fa-IR").format(creatorProductCount) : baseCreator.products,
@@ -845,7 +849,7 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
         : isPrivateLegacyOwner
           ? {
               ...baseCreator,
-              name: "سازنده رواج",
+              name: adminCreatorName ?? "سازنده رواج",
               bio: "",
               avatarUrl: "ravag",
               profileSlug: undefined,

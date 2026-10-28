@@ -21,7 +21,13 @@ export function publicCreatorProfileIssues(profile: PublicCreatorProfileInput): 
   return errors;
 }
 
+export function isPublicCreatorProfileReadable(profile: PublicCreatorProfileInput): boolean {
+  if (profile.visibility !== "public" && profile.visibility !== "unlisted") return false;
+  const name = (profile.followAccountIdentity ? profile.accountName : profile.displayName)?.trim();
+  return Boolean(name && name !== NEUTRAL_CREATOR_NAME);
+}
+
 export function isPublicCreatorProfileComplete(profile: PublicCreatorProfileInput): boolean {
-  return (profile.visibility === "public" || profile.visibility === "unlisted")
+  return isPublicCreatorProfileReadable(profile)
     && Object.keys(publicCreatorProfileIssues(profile)).length === 0;
 }

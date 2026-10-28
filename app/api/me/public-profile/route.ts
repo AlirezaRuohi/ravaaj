@@ -7,7 +7,7 @@ import { ensurePersonalWorkspaceForUser } from "@/lib/workspaces/service";
 import { isSameOriginMutation } from "@/lib/http/same-origin";
 import { authenticatedWriteRateLimit } from "@/lib/security/rate-limit";
 import { isPublicProfileUsernameReady } from "@/lib/auth/username-policy";
-import { publicCreatorProfileIssues, isPublicCreatorProfileComplete } from "@/lib/public-profiles/publication-policy";
+import { publicCreatorProfileIssues, isPublicCreatorProfileReadable, isPublicCreatorProfileComplete } from "@/lib/public-profiles/publication-policy";
 import {
   PUBLIC_PROFILE_LIMITS,
   PUBLIC_SOCIAL_LINK_KINDS,
@@ -132,7 +132,7 @@ export async function GET() {
     loggedIn: true,
     userId: user.id,
     username: user.username,
-    publicUrl: user.username && isPublicCreatorProfileComplete({ visibility: profile.visibility, followAccountIdentity: profile.followAccountIdentity, displayName: profile.displayName, accountName: user.name, bio: profile.bio }) ? `/people/${encodeURIComponent(user.username)}` : null,
+    publicUrl: user.username && isPublicCreatorProfileReadable({ visibility: profile.visibility, followAccountIdentity: profile.followAccountIdentity, displayName: profile.displayName, accountName: user.name, bio: profile.bio }) ? `/people/${encodeURIComponent(user.username)}` : null,
     profile,
     // These are owner-only suggestions. They never become public unless the
     // user explicitly copies them into the form and saves the public profile,

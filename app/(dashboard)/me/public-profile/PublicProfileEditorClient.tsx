@@ -501,7 +501,7 @@ export default function PublicProfileEditorClient({ embedded = false }: { embedd
             <div id={"public-profile-panel-" + tab} role="tabpanel" aria-labelledby={"public-profile-tab-" + tab} tabIndex={0} className="dashboard-card min-w-0 space-y-5 p-4 outline-none sm:p-6">
               {tab === "identity" ? (
                 <>
-                  <div><h2 className="text-base font-black text-slate-950">هویت و معرفی</h2><p className="mt-1 text-xs font-bold leading-6 text-slate-500">برای انتشار هویت عمومی، نام نمایشی و «درباره من» ضروری‌اند. پیش‌نویس خصوصی بدون تکمیل آن‌ها هم ذخیره می‌شود.</p></div>
+                  <div><h2 className="text-base font-black text-slate-950">هویت و معرفی</h2><p className="mt-1 text-xs font-bold leading-6 text-slate-500">فیلدهای ستاره‌دار برای انتشار عمومی یا فقط با لینک ضروری‌اند؛ پیش‌نویس خصوصی بدون تکمیل آن‌ها هم قابل ذخیره است.</p></div>
                   <div className="grid gap-2 sm:grid-cols-2">
                     <Choice active={profile.followAccountIdentity} title="دنبال‌کردن نام و تصویر حساب" text="نام و آواتار مؤثر با حساب هماهنگ می‌شود." onClick={() => setProfile((p) => ({ ...p, followAccountIdentity: true }))} />
                     <Choice active={!profile.followAccountIdentity} title="تنظیم مستقل" text="نام و تصویر دلخواه مخصوص صفحه عمومی." onClick={() => setProfile((p) => ({ ...p, followAccountIdentity: false }))} />
@@ -559,10 +559,10 @@ export default function PublicProfileEditorClient({ embedded = false }: { embedd
                       <p className="text-[10px] font-bold text-slate-500">انتخاب تصویر، آواتار حساب شخصی را تغییر نمی‌دهد و تا ذخیره هویت عمومی منتشر نمی‌شود.</p>
                     </div>
                   ) : null}
-                  <Field id="public-display-name" label={profile.visibility === "private" ? "نام نمایشی عمومی" : "نام نمایشی عمومی *"} value={profile.followAccountIdentity ? effectiveDisplayName : profile.displayName} disabled={profile.followAccountIdentity} onChange={(value) => setProfile((p) => ({ ...p, displayName: value }))} maxLength={100} error={fieldErrors.displayName} placeholder="مثلاً مینا حیدری" />
+                  <Field id="public-display-name" label="نام نمایشی عمومی" required value={profile.followAccountIdentity ? effectiveDisplayName : profile.displayName} disabled={profile.followAccountIdentity} onChange={(value) => setProfile((p) => ({ ...p, displayName: value }))} maxLength={100} error={fieldErrors.displayName} placeholder="مثلاً مینا حیدری" />
                   <Field id="public-headline" label="عنوان کوتاه" value={profile.headline} onChange={(value) => setProfile((p) => ({ ...p, headline: value }))} maxLength={140} placeholder="طراح محصول و هم‌بنیان‌گذار" />
                   <label className="block">
-                    <span className="mb-2 block text-xs font-black text-slate-600">درباره من{profile.visibility === "private" ? "" : " *"}</span>
+                    <span className="mb-2 block text-xs font-black text-slate-600">درباره من <span aria-hidden="true" className="text-rose-600">*</span></span>
                     <textarea value={profile.bio} onChange={(event) => setProfile((p) => ({ ...p, bio: event.target.value }))} rows={5} maxLength={1200} placeholder="معرفی عمومی کوتاه..." aria-invalid={Boolean(fieldErrors.bio)} aria-describedby={fieldErrors.bio ? "public-bio-error" : undefined} className={cn("h-44 w-full min-w-0 resize-none overflow-y-auto rounded-[20px] border bg-white p-4 text-sm font-semibold leading-8 text-slate-700 outline-none focus:ring-2", fieldErrors.bio ? "border-rose-400 focus:ring-rose-100" : "border-violet-100 focus:border-violet-300 focus:ring-violet-100")} />
                     {fieldErrors.bio ? <span id="public-bio-error" className="mt-1 block text-[11px] font-bold leading-5 text-rose-700">{fieldErrors.bio}</span> : null}
                   </label>
@@ -623,7 +623,7 @@ export default function PublicProfileEditorClient({ embedded = false }: { embedd
                     <VisibilityCard active={profile.visibility === "unlisted"} icon={Eye} title="فقط با لینک" text="با نشانی مستقیم دیده می‌شود؛ noindex." disabled={!usernameReady} onClick={() => setProfile((p) => ({ ...p, visibility: "unlisted" }))} />
                     <VisibilityCard active={profile.visibility === "public"} icon={Globe2} title="عمومی" text="قابل مشاهده و ایندکس." disabled={!usernameReady} onClick={() => setProfile((p) => ({ ...p, visibility: "public" }))} />
                   </div>
-                  {!usernameReady ? <Link href={accountHref} className="text-xs font-black text-violet-700 underline">برای فعال کردن انتشار، نام کاربری ثبت کن.</Link> : null}
+                  {!usernameReady ? <Link href={accountHref} className="text-xs font-black text-violet-700 underline">برای فعال کردن انتشار، نام کاربری * ثبت کن.</Link> : null}
                   {fieldErrors.visibility ? <p className="text-xs font-black text-rose-700">{fieldErrors.visibility}</p> : null}
                 </>
               ) : null}
@@ -678,12 +678,12 @@ export default function PublicProfileEditorClient({ embedded = false }: { embedd
   );
 }
 
-function Field({ id, label, value, onChange, placeholder, dir = "rtl", maxLength = 500, icon, disabled = false, error }: {
+function Field({ id, label, value, onChange, placeholder, dir = "rtl", maxLength = 500, icon, disabled = false, error, required = false }: {
   id: string; label: string; value: string; onChange: (value: string) => void; placeholder?: string;
-  dir?: "rtl" | "ltr"; maxLength?: number; icon?: ReactNode; disabled?: boolean; error?: string;
+  dir?: "rtl" | "ltr"; maxLength?: number; icon?: ReactNode; disabled?: boolean; error?: string; required?: boolean;
 }) {
   return <label htmlFor={id} className="block min-w-0">
-    <span className="mb-2 block text-xs font-black text-slate-600">{label}</span>
+    <span className="mb-2 block text-xs font-black text-slate-600">{label}{required ? <> <span aria-hidden="true" className="text-rose-600">*</span></> : null}</span>
     <span className={cn("flex h-12 min-w-0 items-center gap-2 rounded-[18px] border bg-white px-3 transition focus-within:ring-2", error ? "border-rose-400 focus-within:ring-rose-100" : "border-violet-100 focus-within:ring-violet-100", disabled && "bg-slate-50 opacity-70")}>
       {icon}
       <input id={id} dir={dir} disabled={disabled} value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} maxLength={maxLength} aria-invalid={Boolean(error)} aria-describedby={error ? id + "-error" : undefined} className={cn("h-full min-w-0 flex-1 bg-transparent text-sm font-bold text-slate-700 outline-none disabled:cursor-not-allowed", dir === "ltr" ? "text-left" : "text-right")} />

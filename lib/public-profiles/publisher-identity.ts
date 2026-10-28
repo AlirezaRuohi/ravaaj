@@ -3,7 +3,7 @@ import { prisma } from "@/lib/db/prisma";
 import { normalizePublicAvatarRef } from "@/lib/public-profiles/validation";
 import { resolveWorkspacePlusBadges } from "@/lib/public-profiles/plus-badge";
 import type { PublicPublisherSummary } from "@/lib/public-profiles/publisher-types";
-import { isPublicCreatorProfileComplete } from "@/lib/public-profiles/publication-policy";
+import { isPublicCreatorProfileReadable } from "@/lib/public-profiles/publication-policy";
 
 export type PublicPublisherIdentity = {
   workspaceId: string;
@@ -125,7 +125,7 @@ export async function resolvePublisherIdentities(
       const profile = owner?.publicProfile ?? null;
       const username = clean(owner?.username);
       const followsAccountIdentity = profile?.followAccountIdentity === true;
-      const profileIsPublished = Boolean(username && profile && isPublicCreatorProfileComplete({
+      const profileIsPublished = Boolean(username && profile && isPublicCreatorProfileReadable({
         visibility: profile.visibility,
         followAccountIdentity: followsAccountIdentity,
         displayName: profile.displayName,

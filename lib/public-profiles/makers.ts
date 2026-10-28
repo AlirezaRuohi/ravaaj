@@ -10,7 +10,7 @@ import { PUBLIC_CAMPAIGN_LIFECYCLES } from "@/lib/campaign-access-policy";
 import { prisma } from "@/lib/db/prisma";
 import { isDatabaseSchemaDriftError } from "@/lib/db/schema-compat";
 import { resolvePublicTeamDestination } from "@/lib/public-profiles/navigation";
-import { isPublicCreatorProfileComplete } from "@/lib/public-profiles/publication-policy";
+import { isPublicCreatorProfileReadable } from "@/lib/public-profiles/publication-policy";
 import {
   normalizePublicHttpUrl,
   normalizePublicSocialLinks,
@@ -126,7 +126,7 @@ export async function getPublicMakerIdentity(rawSlug: string) {
   }).then((workspace) => {
     if (workspace?.type !== "personal") return workspace ? { id: workspace.id, slug: workspace.slug } : null;
     const profile = workspace.createdBy?.publicProfile;
-    return profile && isPublicCreatorProfileComplete({ ...profile, accountName: workspace.createdBy?.name })
+    return profile && isPublicCreatorProfileReadable({ ...profile, accountName: workspace.createdBy?.name })
       ? { id: workspace.id, slug: workspace.slug }
       : null;
   });
@@ -152,7 +152,7 @@ export async function getPublicMakerMetadata(rawSlug: string) {
   if (!workspace) return null;
   if (workspace.type === "personal") {
     const profile = workspace.createdBy?.publicProfile;
-    if (!profile || !isPublicCreatorProfileComplete({ ...profile, accountName: workspace.createdBy?.name })) return null;
+    if (!profile || !isPublicCreatorProfileReadable({ ...profile, accountName: workspace.createdBy?.name })) return null;
   }
   const baseEligible = Boolean(workspace.products.length || workspace.campaigns.length || workspace.publicProfile);
   if (!baseEligible && !(await hasPublicNeed(workspace.id))) return null;
@@ -340,7 +340,7 @@ export async function getPublicMakerProfile(
   if (!workspace) return null;
   if (workspace.type === "personal") {
     const profile = workspace.createdBy?.publicProfile;
-    if (!profile || !isPublicCreatorProfileComplete({ ...profile, accountName: workspace.createdBy?.name })) return null;
+    if (!profile || !isPublicCreatorProfileReadable({ ...profile, accountName: workspace.createdBy?.name })) return null;
   }
   const baseEligible = Boolean(workspace.products.length || workspace.campaigns.length || workspace.publicProfile);
   if (!baseEligible && !(await hasPublicNeed(workspace.id))) return null;

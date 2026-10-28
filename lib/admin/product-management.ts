@@ -495,6 +495,7 @@ function buildMetadata(args: {
   return {
     ...meta,
     _userCreated: true,
+    adminCreatorAttribution: { source: "admin", displayName: args.creatorName },
     name: args.title,
     slug: args.slug,
     tagline: str(args.payload.tagline ?? meta.tagline),
@@ -848,7 +849,7 @@ export async function createAdminProduct(payload: ProductSavePayload, ctx: Produ
       });
       if (!account || account.id !== creatorId) throw new Error("کاربر مالک پیدا نشد.");
       const workspaceId = owner?.workspaceId ?? (await ensurePersonalWorkspaceForUser(creatorId, tx)).id;
-      const creatorName = account.name || account.username || account.phone || account.email || creatorId;
+      const creatorName = str(payload.creatorName) || account.name || account.username || account.phone || account.email || creatorId;
       const metadata = buildMetadata({ payload, title, slug, status, category, kind, stage, creatorName, contact, coverImage, gallery, iconImage });
       const product = await tx.product.create({
         data: {
