@@ -446,7 +446,8 @@ function ProductCard({ product, variant = "regular" }: { product: Product; varia
       aria-describedby={`${product.slug}-description`}
       className={cn(
         "group relative flex h-full flex-col overflow-hidden rounded-[22px] bg-white shadow-[0_14px_40px_rgba(15,23,42,0.055)] ring-1 ring-slate-100 transition-all duration-500 ease-out xl:hover:-translate-y-1 xl:hover:shadow-[0_24px_60px_rgba(124,58,237,0.16)] xl:hover:ring-violet-200 sm:rounded-[26px]",
-        isCompact ? "p-3 sm:p-4" : "p-3 sm:p-4"
+        isCompact ? "p-3 sm:p-4" : "p-3 sm:p-4",
+        product.isLandingFeatured && "ring-amber-200"
       )}
     >
       <meta itemProp="name" content={product.title} />
@@ -456,17 +457,18 @@ function ProductCard({ product, variant = "regular" }: { product: Product; varia
       {product.imageSrc ? <meta itemProp="image" content={product.imageSrc} /> : null}
       <Link href={product.productHref} aria-label={`مشاهده محصول ${product.title}`} className={cn("relative block overflow-hidden rounded-[22px] transition-transform duration-500 group-hover:scale-[1.02]", isCompact ? "h-36 sm:h-40 lg:h-36 xl:h-44" : "h-32 sm:h-36 xl:h-40")}>
         <ProductVisual type={product.visual} imageSrc={product.imageSrc} imageAlt={product.imageAlt} title={product.title} />
-        {product.badge && (
+        {(product.badge || product.isLandingFeatured) && (
           <span
             className={cn(
               "absolute left-3 top-3 rounded-full px-3 py-1.5 text-[10px] font-black",
+              product.isLandingFeatured && !product.badge && "bg-amber-50 text-amber-700",
               product.badgeTone === "green" && "bg-emerald-50 text-emerald-600",
               product.badgeTone === "orange" && "bg-orange-50 text-orange-600",
               product.badgeTone === "blue" && "bg-sky-50 text-blue-600",
               product.badgeTone === "purple" && "bg-white text-violet-600"
             )}
           >
-            {product.badge}
+            {product.badge || "ویژه"}
           </span>
         )}
       </Link>
@@ -831,13 +833,7 @@ export default function RecommendedProductsSection() {
     [selectedProducts],
   );
 
-  const featuredIndex = displayProducts.findIndex((product) => product.isLandingFeatured);
-  const featured = featuredIndex >= 0 ? displayProducts[featuredIndex] : null;
-  const restProducts = featured ? displayProducts.filter((_, index) => index !== featuredIndex) : displayProducts;
   if (!displayProducts.length) return null;
-
-  const compactProducts = featured ? restProducts.slice(0, 2) : [];
-  const regularProducts = featured ? restProducts.slice(2) : restProducts;
 
   return (
     <section id="recommended-products" dir="rtl" aria-labelledby={SECTION_TITLE_ID} aria-describedby={SECTION_DESCRIPTION_ID} className="bg-transparent px-3 py-6 text-slate-900 sm:px-5 sm:py-8 lg:px-6 2xl:px-8">
@@ -855,28 +851,10 @@ export default function RecommendedProductsSection() {
             />
 
             {activeTab === "all" ? (
-              <div className="mt-6 space-y-4 sm:mt-8 sm:space-y-5">
-                {featured ? (
-                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:auto-rows-fr xl:grid-cols-[repeat(14,minmax(0,1fr))] 2xl:gap-5">
-                    <div className="md:col-span-2 xl:col-span-6">
-                      <ProductCard product={featured} variant="featured" />
-                    </div>
-
-                    {compactProducts.map((p) => (
-                      <div key={p.slug} className="xl:col-span-4">
-                        <ProductCard product={p} variant="compact" />
-                      </div>
-                    ))}
-                  </div>
-                ) : null}
-
-                {regularProducts.length ? (
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:auto-rows-fr xl:grid-cols-4 2xl:gap-5">
-                    {regularProducts.map((p) => (
-                      <ProductCard key={p.slug} product={p} variant="regular" />
-                    ))}
-                  </div>
-                ) : null}
+              <div className="mt-6 grid grid-cols-1 gap-4 sm:mt-8 sm:grid-cols-2 lg:auto-rows-fr xl:grid-cols-3 2xl:gap-5">
+                {displayProducts.map((product) => (
+                  <ProductCard key={product.slug} product={product} variant="regular" />
+                ))}
               </div>
             ) : tabLoading ? (
               <div role="status" aria-live="polite" className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
