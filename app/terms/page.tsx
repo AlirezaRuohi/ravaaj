@@ -275,48 +275,74 @@ function renderBlocks(
   return output;
 }
 
-function NavigationList({ onNavigate }: { onNavigate?: () => void }) {
-  // کلیک روی فهرست: بخشِ هدف را باز می‌کند و با اسکرولِ نرم به آن می‌رود.
-  // بدون این، لینکِ هش فقط جابه‌جا می‌شد و آکاردئونِ <details> بسته می‌ماند،
-  // پس کاربر حس می‌کرد «چیزی عوض نمی‌شود».
-  const handleNavigate = (
-    event: ReactMouseEvent<HTMLAnchorElement>,
-    href: string,
-  ) => {
-    const target = document.getElementById(href.replace("#", ""));
-    if (!target) return;
-
+function NavigationList({ onClearSearch }: { onClearSearch?: () => void }) {
+  const handleNavigate = (event: ReactMouseEvent<HTMLAnchorElement>, href: string) => {
     event.preventDefault();
-    // بستنِ آکاردئونِ فهرست در موبایل (در دسکتاپ والدِ <details> ندارد).
-    event.currentTarget.closest("details")?.removeAttribute("open");
-    if (target instanceof HTMLDetailsElement) target.open = true;
-    target.scrollIntoView({ behavior: "smooth", block: "start" });
-    window.history.replaceState(null, "", href);
-    onNavigate?.();
+    const revealSection = () => {
+      const target = document.getElementById(href.slice(1));
+      if (!target) return;
+      if (target instanceof HTMLDetailsElement) target.open = true;
+      target.scrollIntoView({ behavior: "smooth", block: "start" });
+      window.history.replaceState(null, "", href);
+    };
+    event.currentTarget.closest(".terms-mobile-navigation")?.removeAttribute("open");
+    if (document.getElementById(href.slice(1))) revealSection();
+    else {
+      onClearSearch?.();
+      window.requestAnimationFrame(() => window.requestAnimationFrame(revealSection));
+    }
   };
-
+  const shortcuts = [
+    { label: "حساب کاربری", href: "#section-4" },
+    { label: "ثبت محصول", href: "#section-8" },
+    { label: "همراهی‌ها", href: "#section-12" },
+    { label: "پرداخت و کارمزد", href: "#section-14" },
+  ];
   return (
-    <nav aria-label="فهرست قوانین" className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1">
-      {navigationGroups.map(({ label, href, icon: Icon }) => (
-        <a
-          key={href}
-          href={href}
-          onClick={(event) => handleNavigate(event, href)}
-          className="group flex cursor-pointer items-center justify-between gap-3 rounded-2xl border border-transparent px-3.5 py-3 text-sm font-bold text-slate-600 transition duration-300 hover:-translate-y-0.5 hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500"
-        >
-          <span className="flex min-w-0 items-center gap-3">
-            <span className="grid size-9 shrink-0 place-items-center rounded-xl border border-violet-100 bg-white text-violet-600 transition duration-300 group-hover:rotate-3 group-hover:scale-110 group-hover:border-violet-200">
-              <Icon className="size-4.5" aria-hidden="true" />
-            </span>
-            <span className="line-clamp-2 whitespace-normal text-right leading-6">{label}</span>
-          </span>
-
-          <ChevronLeft
-            className="size-4 shrink-0 text-violet-400 transition duration-300 group-hover:-translate-x-1"
-            aria-hidden="true"
-          />
-        </a>
-      ))}
+    <nav aria-label="دسترسی به بخش‌های شرایط استفاده" className="space-y-3">
+      <div className="rounded-2xl border border-violet-100 bg-violet-50/50 p-3">
+        <p className="mb-2 px-1 text-xs font-black text-violet-800">دسترسی سریع</p>
+        <div className="grid grid-cols-2 gap-2">
+          {shortcuts.map(({ label, href }) => (
+            <a key={href} href={href} onClick={(event) => handleNavigate(event, href)}
+              className="flex min-h-10 cursor-pointer items-center justify-between gap-1 rounded-xl border border-violet-100 bg-white px-2.5 py-2 text-[11px] font-bold text-slate-700 no-underline transition hover:border-violet-300 hover:bg-violet-50 hover:text-violet-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400">
+              <span>{label}</span><ChevronLeft className="size-3.5 shrink-0 text-violet-500" aria-hidden="true" />
+            </a>
+          ))}
+        </div>
+      </div>
+      <p className="px-1 text-xs font-black text-slate-600">موضوعات قوانین</p>
+      <div className="space-y-2">
+        {navigationGroups.map(({ label, href, icon: Icon }, index) => {
+          const first = Number(href.replace("#section-", ""));
+          const next = navigationGroups[index + 1]
+            ? Number(navigationGroups[index + 1].href.replace("#section-", ""))
+            : termsSections.length + 1;
+          const groupSections = termsSections.slice(first - 1, next - 1);
+          return (
+            <details key={href} className="group/topic overflow-hidden rounded-2xl border border-violet-100 bg-white transition hover:border-violet-200 open:border-violet-200 open:bg-violet-50/30">
+              <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2.5 px-3 py-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-violet-400 [&::-webkit-details-marker]:hidden">
+                <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-violet-50 text-violet-700"><Icon className="size-4.5" aria-hidden="true" /></span>
+                <span className="min-w-0 flex-1 text-right text-xs font-extrabold leading-5 text-slate-700">{label}</span>
+                <span className="shrink-0 text-[10px] font-bold text-slate-400">{groupSections.length.toLocaleString("fa-IR")}</span>
+                <ChevronLeft className="size-4 shrink-0 text-violet-500 transition-transform group-open/topic:-rotate-90" aria-hidden="true" />
+              </summary>
+              <div className="space-y-1 border-t border-violet-100 px-2 pb-2 pt-2">
+                {groupSections.map((section, offset) => {
+                  const sectionHref = `#section-${first + offset}`;
+                  return (
+                    <a key={section.number} href={sectionHref} onClick={(event) => handleNavigate(event, sectionHref)}
+                      className="flex min-h-10 cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-[11px] font-semibold leading-5 text-slate-600 no-underline transition hover:bg-white hover:text-violet-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 sm:text-xs">
+                      <span className="size-1.5 shrink-0 rounded-full bg-violet-300" aria-hidden="true" />
+                      <span className="min-w-0">{section.title}</span>
+                    </a>
+                  );
+                })}
+              </div>
+            </details>
+          );
+        })}
+      </div>
     </nav>
   );
 }
@@ -567,13 +593,13 @@ export default function TermsPage() {
         </section>
 
         <div className="mt-5 lg:hidden">
-          <details className="group rounded-[20px] border border-violet-100 bg-white p-3 shadow-sm sm:rounded-[24px] sm:p-4">
+          <details className="terms-mobile-navigation group rounded-[20px] border border-violet-100 bg-white p-3 shadow-sm sm:rounded-[24px] sm:p-4">
             <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded-2xl px-2 py-1 font-black text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 [&::-webkit-details-marker]:hidden">
               <span className="flex min-w-0 items-center gap-3">
                 <span className="grid size-10 place-items-center rounded-xl bg-violet-50 text-violet-700">
                   <FileText className="size-5" aria-hidden="true" />
                 </span>
-                فهرست قوانین
+                راهنمای قوانین
               </span>
               <ChevronLeft
                 className="size-5 text-violet-500 transition duration-300 group-open:-rotate-90"
@@ -581,7 +607,7 @@ export default function TermsPage() {
               />
             </summary>
             <div className="mt-4">
-              <NavigationList />
+              <NavigationList onClearSearch={() => setSearchQuery("")} />
             </div>
           </details>
         </div>
@@ -599,11 +625,11 @@ export default function TermsPage() {
               <div className="mb-3 flex items-center gap-3 px-2 py-2">
                 <span className="size-2 rounded-full bg-violet-600" />
                 <h2 className="text-base font-black text-slate-950">
-                  فهرست قوانین
+                  راهنمای قوانین
                 </h2>
               </div>
 
-              <NavigationList />
+              <NavigationList onClearSearch={() => setSearchQuery("")} />
 
               <div className="mt-5 rounded-2xl bg-gradient-to-br from-violet-50 to-white p-4 text-center">
                 <Headphones
@@ -846,8 +872,8 @@ export default function TermsPage() {
               </h2>
             </div>
             <p className="mt-3 max-w-2xl text-sm leading-7 text-slate-600 sm:text-base">
-              از صفحه تماس با ما، موضوع را برای تیم پشتیبانی رواج ارسال کن تا
-              دقیق‌تر راهنمایی شوی.
+              اگر درباره یکی از بندها سوالی دارید، می‌توانید موضوع را از طریق
+              صفحه تماس با ما با تیم پشتیبانی رواج در میان بگذارید.
             </p>
           </div>
 
@@ -863,10 +889,6 @@ export default function TermsPage() {
           </a>
         </section>
 
-        <p className="mt-6 text-center text-xs leading-6 text-slate-400">
-          این صفحه بر اساس متن قوانین ارائه‌شده آماده شده است. پیش از انتشار
-          نهایی، تاریخ، اطلاعات مالک و راه‌های رسمی پشتیبانی را تکمیل کنید.
-        </p>
       </div>
     </main>
   );
