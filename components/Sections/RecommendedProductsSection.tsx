@@ -774,10 +774,12 @@ function mergeRealProduct(slot: Product, real: ApiProduct, index: number): Produ
 export default function RecommendedProductsSection() {
   const [activeTab, setActiveTab] = useState<LandingTabKey>("all");
   const [realProducts, setRealProducts] = useState<ApiProduct[]>([]);
-  const [selectedProducts, setSelectedProducts] = useState<ApiProduct[]>([]);
-  const [tabLoading, setTabLoading] = useState(false);
-  const [tabError, setTabError] = useState(false);
+  const [tabResult, setTabResult] = useState<{ key: string; products: ApiProduct[]; error: boolean } | null>(null);
   const [retryKey, setRetryKey] = useState(0);
+  const activeRequestKey = `${activeTab}:${retryKey}`;
+  const tabLoading = activeTab !== "all" && tabResult?.key !== activeRequestKey;
+  const tabError = activeTab !== "all" && tabResult?.key === activeRequestKey && tabResult.error;
+  const selectedProducts = tabResult?.key === activeRequestKey ? tabResult.products : [];
 
   useEffect(() => {
     let active = true;
@@ -794,9 +796,7 @@ export default function RecommendedProductsSection() {
   useEffect(() => {
     if (activeTab === "all") return;
     const controller = new AbortController();
-    setTabLoading(true);
-    setTabError(false);
-    setSelectedProducts([]);
+    const requestKey = `${activeTab}:${retryKey}`;
     fetch(`/api/products?primaryKind=${encodeURIComponent(activeTab)}&pageSize=24&sort=newest`, {
       signal: controller.signal,
       cache: "no-store",
@@ -807,13 +807,11 @@ export default function RecommendedProductsSection() {
       })
       .then((data) => {
         if (controller.signal.aborted) return;
-        setSelectedProducts(Array.isArray(data.products) ? data.products as ApiProduct[] : []);
-        setTabLoading(false);
+        setTabResult({ key: requestKey, products: Array.isArray(data.products) ? data.products as ApiProduct[] : [], error: false });
       })
       .catch(() => {
         if (controller.signal.aborted) return;
-        setTabError(true);
-        setTabLoading(false);
+        setTabResult({ key: requestKey, products: [], error: true });
       });
     return () => controller.abort();
   }, [activeTab, retryKey]);
