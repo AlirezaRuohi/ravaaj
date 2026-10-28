@@ -631,7 +631,7 @@ export async function dbListProducts(options: ProductListOptions = {}): Promise<
         isLandingFeatured,
         ownerWorkspaceSlug: workspaceSlugByProduct.get(p.id) ?? null,
         publisher: publisherByProduct.get(p.id) ?? legacyPublicPublisherSummary({
-          displayName: p.creatorName,
+          displayName: null,
         }),
       };
     });
@@ -808,12 +808,14 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
       }
     : null;
   const isPrivateLegacyOwner = Boolean(p.creatorId) && !p.ownerWorkspaceId && !legacyPersonIdentity;
-  const creatorProfileHref =
-    workspaceCreator?.status === "active"
-    && PUBLIC_REVIEW_STATUSES.includes(p.status)
-    && workspaceCreator.slug
-      ? `/creators/${encodeURIComponent(workspaceCreator.slug)}`
-      : publisherIdentity?.profileHref ?? null;
+  const creatorProfileHref = publisherIdentity?.profileHref
+    ? workspaceCreator?.type === "organization"
+      && workspaceCreator.status === "active"
+      && PUBLIC_REVIEW_STATUSES.includes(p.status)
+      && workspaceCreator.slug
+        ? `/creators/${encodeURIComponent(workspaceCreator.slug)}`
+        : publisherIdentity.profileHref
+    : null;
 
   const creator = baseCreator
     ? publisherIdentity
@@ -847,6 +849,7 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
               bio: "",
               avatarUrl: "ravag",
               profileSlug: undefined,
+              profileHref: undefined,
               organizationType: undefined,
               plusBadge: false,
             }

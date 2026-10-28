@@ -12,6 +12,7 @@ import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { DashboardPageHeader } from "@/components/dashboard/DashboardPageHeader";
 import { showDashboardToast } from "@/components/dashboard/DashboardToast";
 import { isPublicProfileUsernameReady } from "@/lib/auth/username-policy";
+import { publicCreatorProfileIssues } from "@/lib/public-profiles/publication-policy";
 import {
   PUBLIC_PROFILE_LIMITS,
   normalizePublicAvatarRef,
@@ -340,8 +341,13 @@ export default function PublicProfileEditorClient({ embedded = false }: { embedd
     if (profile.websiteUrl.trim() && !normalizePublicHttpUrl(profile.websiteUrl))
       errors.websiteUrl = "آدرس وب‌سایت معتبر نیست.";
     if (profile.visibility !== "private" && !usernameReady) errors.visibility = "برای انتشار ابتدا نام کاربری ثبت کن.";
-    if (profile.visibility !== "private" && !profile.followAccountIdentity && !profile.displayName.trim())
-      errors.displayName = "نام نمایشی عمومی را وارد کن.";
+    Object.assign(errors, publicCreatorProfileIssues({
+      visibility: profile.visibility,
+      followAccountIdentity: profile.followAccountIdentity,
+      displayName: profile.displayName,
+      accountName: suggestions.displayName,
+      bio: profile.bio,
+    }));
     setFieldErrors(errors);
     if (Object.keys(errors).length) {
       const first = Object.keys(errors)[0];
@@ -495,7 +501,7 @@ export default function PublicProfileEditorClient({ embedded = false }: { embedd
             <div id={"public-profile-panel-" + tab} role="tabpanel" aria-labelledby={"public-profile-tab-" + tab} tabIndex={0} className="dashboard-card min-w-0 space-y-5 p-4 outline-none sm:p-6">
               {tab === "identity" ? (
                 <>
-                  <div><h2 className="text-base font-black text-slate-950">هویت و معرفی</h2><p className="mt-1 text-xs font-bold leading-6 text-slate-500">اطلاعات عمومی با مشخصات خصوصی ورود به حساب یکسان نیست.</p></div>
+                  <div><h2 className="text-base font-black text-slate-950">هویت و معرفی</h2><p className="mt-1 text-xs font-bold leading-6 text-slate-500">برای انتشار هویت عمومی، نام نمایشی و «درباره من» ضروری‌اند. پیش‌نویس خصوصی بدون تکمیل آن‌ها هم ذخیره می‌شود.</p></div>
                   <div className="grid gap-2 sm:grid-cols-2">
                     <Choice active={profile.followAccountIdentity} title="دنبال‌کردن نام و تصویر حساب" text="نام و آواتار مؤثر با حساب هماهنگ می‌شود." onClick={() => setProfile((p) => ({ ...p, followAccountIdentity: true }))} />
                     <Choice active={!profile.followAccountIdentity} title="تنظیم مستقل" text="نام و تصویر دلخواه مخصوص صفحه عمومی." onClick={() => setProfile((p) => ({ ...p, followAccountIdentity: false }))} />
@@ -553,11 +559,12 @@ export default function PublicProfileEditorClient({ embedded = false }: { embedd
                       <p className="text-[10px] font-bold text-slate-500">انتخاب تصویر، آواتار حساب شخصی را تغییر نمی‌دهد و تا ذخیره هویت عمومی منتشر نمی‌شود.</p>
                     </div>
                   ) : null}
-                  <Field id="public-display-name" label="نام نمایشی عمومی" value={profile.followAccountIdentity ? effectiveDisplayName : profile.displayName} disabled={profile.followAccountIdentity} onChange={(value) => setProfile((p) => ({ ...p, displayName: value }))} maxLength={100} error={fieldErrors.displayName} placeholder="مثلاً مینا حیدری" />
+                  <Field id="public-display-name" label={profile.visibility === "private" ? "نام نمایشی عمومی" : "نام نمایشی عمومی *"} value={profile.followAccountIdentity ? effectiveDisplayName : profile.displayName} disabled={profile.followAccountIdentity} onChange={(value) => setProfile((p) => ({ ...p, displayName: value }))} maxLength={100} error={fieldErrors.displayName} placeholder="مثلاً مینا حیدری" />
                   <Field id="public-headline" label="عنوان کوتاه" value={profile.headline} onChange={(value) => setProfile((p) => ({ ...p, headline: value }))} maxLength={140} placeholder="طراح محصول و هم‌بنیان‌گذار" />
                   <label className="block">
-                    <span className="mb-2 block text-xs font-black text-slate-600">درباره من</span>
-                    <textarea value={profile.bio} onChange={(event) => setProfile((p) => ({ ...p, bio: event.target.value }))} rows={5} maxLength={1200} placeholder="معرفی عمومی کوتاه..." className="h-44 w-full min-w-0 resize-none overflow-y-auto rounded-[20px] border border-violet-100 bg-white p-4 text-sm font-semibold leading-8 text-slate-700 outline-none focus:border-violet-300 focus:ring-2 focus:ring-violet-100" />
+                    <span className="mb-2 block text-xs font-black text-slate-600">درباره من{profile.visibility === "private" ? "" : " *"}</span>
+                    <textarea value={profile.bio} onChange={(event) => setProfile((p) => ({ ...p, bio: event.target.value }))} rows={5} maxLength={1200} placeholder="معرفی عمومی کوتاه..." aria-invalid={Boolean(fieldErrors.bio)} aria-describedby={fieldErrors.bio ? "public-bio-error" : undefined} className={cn("h-44 w-full min-w-0 resize-none overflow-y-auto rounded-[20px] border bg-white p-4 text-sm font-semibold leading-8 text-slate-700 outline-none focus:ring-2", fieldErrors.bio ? "border-rose-400 focus:ring-rose-100" : "border-violet-100 focus:border-violet-300 focus:ring-violet-100")} />
+                    {fieldErrors.bio ? <span id="public-bio-error" className="mt-1 block text-[11px] font-bold leading-5 text-rose-700">{fieldErrors.bio}</span> : null}
                   </label>
                   <details className="group overflow-hidden rounded-2xl border border-violet-100 bg-slate-50/40">
                     <summary className="flex min-h-16 w-full cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-xs font-black text-slate-700 transition-colors hover:bg-violet-50/70 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-violet-200 [&::-webkit-details-marker]:hidden">گزینه‌های تکمیلی <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 transition-transform group-open:rotate-180" /></summary>

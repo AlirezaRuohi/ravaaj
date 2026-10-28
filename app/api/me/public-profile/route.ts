@@ -7,6 +7,7 @@ import { ensurePersonalWorkspaceForUser } from "@/lib/workspaces/service";
 import { isSameOriginMutation } from "@/lib/http/same-origin";
 import { authenticatedWriteRateLimit } from "@/lib/security/rate-limit";
 import { isPublicProfileUsernameReady } from "@/lib/auth/username-policy";
+import { publicCreatorProfileIssues, isPublicCreatorProfileComplete } from "@/lib/public-profiles/publication-policy";
 import {
   PUBLIC_PROFILE_LIMITS,
   PUBLIC_SOCIAL_LINK_KINDS,
@@ -131,7 +132,7 @@ export async function GET() {
     loggedIn: true,
     userId: user.id,
     username: user.username,
-    publicUrl: user.username && profile.visibility !== PublicProfileVisibility.private ? `/people/${encodeURIComponent(user.username)}` : null,
+    publicUrl: user.username && isPublicCreatorProfileComplete({ visibility: profile.visibility, followAccountIdentity: profile.followAccountIdentity, displayName: profile.displayName, accountName: user.name, bio: profile.bio }) ? `/people/${encodeURIComponent(user.username)}` : null,
     profile,
     // These are owner-only suggestions. They never become public unless the
     // user explicitly copies them into the form and saves the public profile,
@@ -200,7 +201,7 @@ export async function PATCH(request: Request) {
     return privateJson({ ok: false, message: "اطلاعات ارسالی معتبر نیست." }, { status: 400 });
   }
 
-  const user = await prisma.user.findUnique({ where: { id: userId }, select: { username: true, publicProfile: { select: { visibility: true, portfolioLinks: true, portfolioUrl: true } } } });
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { username: true, name: true, publicProfile: { select: { visibility: true, portfolioLinks: true, portfolioUrl: true } } } });
   if (!user) return privateJson({ ok: false, message: "حساب پیدا نشد." }, { status: 404 });
 
   const rawVisibility = typeof body.visibility === "string" ? body.visibility.trim() : "";
@@ -254,8 +255,9 @@ export async function PATCH(request: Request) {
     if (!isPublicProfileUsernameReady(user.username)) {
       return privateJson({ ok: false, code: "USERNAME_REQUIRED", message: "برای انتشار پروفایل عمومی ابتدا یک نام کاربری معتبر برای حسابت ثبت کن." }, { status: 409 });
     }
-    if (!followAccountIdentity && !displayName) {
-      return privateJson({ ok: false, code: "DISPLAY_NAME_REQUIRED", message: "برای انتشار پروفایل، نام نمایشی عمومی را وارد کن." }, { status: 409 });
+    const fieldErrors = publicCreatorProfileIssues({ visibility, followAccountIdentity, displayName, accountName: user.name, bio });
+    if (Object.keys(fieldErrors).length) {
+      return privateJson({ ok: false, code: "PUBLIC_PROFILE_INCOMPLETE", message: "برای انتشار، اطلاعات ضروری را تکمیل کن.", fieldErrors }, { status: 422 });
     }
   }
 
@@ -338,7 +340,7 @@ export async function PATCH(request: Request) {
   return privateJson({
     ok: true,
     profile: publicProfilePayload(saved),
-    publicUrl: user.username && visibility !== PublicProfileVisibility.private ? `/people/${encodeURIComponent(user.username)}` : null,
+    publicUrl: user.username && isPublicCreatorProfileComplete({ visibility, followAccountIdentity, displayName, accountName: user.name, bio }) ? `/people/${encodeURIComponent(user.username)}` : null,
     message: visibility === PublicProfileVisibility.private ? "پیش‌نویس خصوصی ذخیره شد." : visibility === PublicProfileVisibility.unlisted ? "پروفایل با لینک قابل مشاهده است و برای موتورهای جستجو منتشر نمی‌شود." : "پروفایل عمومی منتشر شد.",
   });
 }

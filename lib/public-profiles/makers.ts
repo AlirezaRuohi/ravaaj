@@ -10,6 +10,7 @@ import { PUBLIC_CAMPAIGN_LIFECYCLES } from "@/lib/campaign-access-policy";
 import { prisma } from "@/lib/db/prisma";
 import { isDatabaseSchemaDriftError } from "@/lib/db/schema-compat";
 import { resolvePublicTeamDestination } from "@/lib/public-profiles/navigation";
+import { isPublicCreatorProfileComplete } from "@/lib/public-profiles/publication-policy";
 import {
   normalizePublicHttpUrl,
   normalizePublicSocialLinks,
@@ -121,7 +122,13 @@ export async function getPublicMakerIdentity(rawSlug: string) {
   if (!canonicalSlug) return null;
   return prisma.workspace.findFirst({
     where: makerEligibilityWhere(canonicalSlug),
-    select: { id: true, slug: true },
+    select: { id: true, slug: true, type: true, createdBy: { select: { name: true, publicProfile: { select: { visibility: true, followAccountIdentity: true, displayName: true, bio: true } } } } },
+  }).then((workspace) => {
+    if (workspace?.type !== "personal") return workspace ? { id: workspace.id, slug: workspace.slug } : null;
+    const profile = workspace.createdBy?.publicProfile;
+    return profile && isPublicCreatorProfileComplete({ ...profile, accountName: workspace.createdBy?.name })
+      ? { id: workspace.id, slug: workspace.slug }
+      : null;
   });
 }
 
@@ -133,14 +140,20 @@ export async function getPublicMakerMetadata(rawSlug: string) {
     where: makerEligibilityWhere(canonicalSlug),
     select: {
       id: true,
+      type: true,
       displayName: true,
       bio: true,
+      createdBy: { select: { name: true, publicProfile: { select: { visibility: true, followAccountIdentity: true, displayName: true, bio: true } } } },
       publicProfile: { select: { headline: true, visibility: true } },
       products: { select: { id: true }, where: { status: { in: [...PUBLIC_REVIEW_STATUSES] } } },
       campaigns: { select: { id: true }, where: { status: { in: [...PUBLIC_REVIEW_STATUSES] } } },
     },
   });
   if (!workspace) return null;
+  if (workspace.type === "personal") {
+    const profile = workspace.createdBy?.publicProfile;
+    if (!profile || !isPublicCreatorProfileComplete({ ...profile, accountName: workspace.createdBy?.name })) return null;
+  }
   const baseEligible = Boolean(workspace.products.length || workspace.campaigns.length || workspace.publicProfile);
   if (!baseEligible && !(await hasPublicNeed(workspace.id))) return null;
   const extendedProfileIsVisible = Boolean(
@@ -186,8 +199,10 @@ export async function getPublicMakerProfile(
       createdBy: {
         select: {
           avatar: true,
+          name: true,
           publicProfile: {
             select: {
+              displayName: true,
               avatarRef: true,
               followAccountIdentity: true,
               websiteUrl: true,
@@ -323,6 +338,10 @@ export async function getPublicMakerProfile(
   });
 
   if (!workspace) return null;
+  if (workspace.type === "personal") {
+    const profile = workspace.createdBy?.publicProfile;
+    if (!profile || !isPublicCreatorProfileComplete({ ...profile, accountName: workspace.createdBy?.name })) return null;
+  }
   const baseEligible = Boolean(workspace.products.length || workspace.campaigns.length || workspace.publicProfile);
   if (!baseEligible && !(await hasPublicNeed(workspace.id))) return null;
 
@@ -516,7 +535,7 @@ export async function getPublicMakerProfile(
     maker: {
       id: workspace.id,
       slug: workspace.slug,
-      displayName: workspace.displayName,
+      displayName: isPersonalWorkspace && ownerPublicProfile ? (ownerPublicProfile.followAccountIdentity ? workspace.createdBy?.name : ownerPublicProfile.displayName) || workspace.displayName : workspace.displayName,
       avatarUrl,
       bio,
       websiteUrl,

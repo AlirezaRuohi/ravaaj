@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db/prisma";
 import { normalizePublicAvatarRef } from "@/lib/public-profiles/validation";
 import { resolveWorkspacePlusBadges } from "@/lib/public-profiles/plus-badge";
 import type { PublicPublisherSummary } from "@/lib/public-profiles/publisher-types";
+import { isPublicCreatorProfileComplete } from "@/lib/public-profiles/publication-policy";
 
 export type PublicPublisherIdentity = {
   workspaceId: string;
@@ -123,24 +124,30 @@ export async function resolvePublisherIdentities(
       const owner = workspace.createdByUserId ? ownerById.get(workspace.createdByUserId) : null;
       const profile = owner?.publicProfile ?? null;
       const username = clean(owner?.username);
-      const profileIsVisible = Boolean(profile && profile.visibility !== "private");
       const followsAccountIdentity = profile?.followAccountIdentity === true;
+      const profileIsPublished = Boolean(username && profile && isPublicCreatorProfileComplete({
+        visibility: profile.visibility,
+        followAccountIdentity: followsAccountIdentity,
+        displayName: profile.displayName,
+        accountName: owner?.name,
+        bio: profile.bio,
+      }));
       result.set(workspace.id, {
         workspaceId: workspace.id,
-        displayName: followsAccountIdentity
-          ? (clean(owner?.name) ?? NEUTRAL_PUBLISHER_NAME)
-          : (clean(profile?.displayName) ?? NEUTRAL_PUBLISHER_NAME),
-        image: followsAccountIdentity
-          ? normalizePublicAvatarRef(owner?.avatar)
-          : normalizePublicAvatarRef(profile?.avatarRef),
-        profileHref: profileIsVisible && username ? `/people/${encodeURIComponent(username)}` : null,
+        displayName: profileIsPublished
+          ? followsAccountIdentity ? clean(owner?.name)! : clean(profile?.displayName)!
+          : NEUTRAL_PUBLISHER_NAME,
+        image: profileIsPublished
+          ? followsAccountIdentity ? normalizePublicAvatarRef(owner?.avatar) : normalizePublicAvatarRef(profile?.avatarRef)
+          : null,
+        profileHref: profileIsPublished ? `/people/${encodeURIComponent(username!)}` : null,
         displayType: "person",
         organizationType: null,
-        headline: clean(profile?.headline),
-        bio: clean(profile?.bio),
-        publicLocation: clean(profile?.publicCity),
-        websiteUrl: clean(profile?.websiteUrl),
-        plusBadge,
+        headline: profileIsPublished ? clean(profile?.headline) : null,
+        bio: profileIsPublished ? clean(profile?.bio) : null,
+        publicLocation: profileIsPublished ? clean(profile?.publicCity) : null,
+        websiteUrl: profileIsPublished ? clean(profile?.websiteUrl) : null,
+        plusBadge: profileIsPublished && plusBadge,
       });
       continue;
     }

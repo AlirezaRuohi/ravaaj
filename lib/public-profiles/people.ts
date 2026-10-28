@@ -3,6 +3,7 @@ import { PublicProfileVisibility } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { normalizePublicAvatarRef, normalizePublicHttpUrl, normalizePublicSocialLinks, normalizePublicPortfolioLinks } from "@/lib/public-profiles/validation";
 import { resolveWorkspacePlusBadges } from "@/lib/public-profiles/plus-badge";
+import { isPublicCreatorProfileComplete } from "@/lib/public-profiles/publication-policy";
 
 const PUBLIC_VISIBILITIES = [PublicProfileVisibility.public, PublicProfileVisibility.unlisted] as const;
 
@@ -116,6 +117,7 @@ export const getPublicPersonProfileByUsername = cache(async (rawUsername: string
 
   if (!row?.username || !row.publicProfile) return null;
   const profile = row.publicProfile;
+  if (!isPublicCreatorProfileComplete({ visibility: profile.visibility, followAccountIdentity: profile.followAccountIdentity, displayName: profile.displayName, accountName: row.name, bio: profile.bio })) return null;
   const personalWorkspace = await prisma.workspace.findFirst({
     where: { type: "personal", status: "active", createdByUserId: row.id },
     select: { id: true },
