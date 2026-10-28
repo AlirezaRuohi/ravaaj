@@ -26,8 +26,8 @@ import {
   toPublicPublisherSummary,
 } from "@/lib/public-profiles/publisher-identity";
 import type { PublicPublisherSummary } from "@/lib/public-profiles/publisher-types";
-import { adminProductCreatorName } from "@/lib/public-profiles/product-attribution";
-import { findAdminSelectedAvatars } from "@/lib/public-profiles/admin-avatar";
+import { adminProductCreatorName, selectedProductPublisher } from "@/lib/public-profiles/product-attribution";
+import { findAdminProvisionedPublisherAssets } from "@/lib/public-profiles/admin-avatar";
 import { getPublicPersonProfileByUsername } from "@/lib/public-profiles/people";
 import { isQuotaIncreaseBlocked } from "@/lib/revenue/quotas";
 import {
@@ -580,7 +580,7 @@ export async function dbListProducts(options: ProductListOptions = {}): Promise<
     .filter((row) => adminProductCreatorName(row.creatorName, row.metadata) && row.creatorId)
     .map((row) => row.creatorId)
     .filter((id): id is string => Boolean(id));
-  const adminAvatars = await findAdminSelectedAvatars(adminOwnerIds);
+  const adminAssets = await findAdminProvisionedPublisherAssets(adminOwnerIds);
   const slugs = rows.map((row) => row.slug);
   const [rankResult, growthResult, interactionsResult] = await Promise.allSettled([
     computeRanking(),
@@ -640,9 +640,15 @@ export async function dbListProducts(options: ProductListOptions = {}): Promise<
         ownerWorkspaceSlug: workspaceSlugByProduct.get(p.id) ?? null,
         publisher: (() => {
           const identity = publisherByProduct.get(p.id) ?? legacyPublicPublisherSummary({ displayName: null });
-          const adminName = adminProductCreatorName(p.creatorName, p.metadata);
-          return adminName
-            ? { ...identity, displayName: adminName, image: identity.image || (p.creatorId ? adminAvatars.get(p.creatorId) : null) || null }
+          const selected = selectedProductPublisher(p.metadata);
+          if (selected) {
+            return { ...identity, displayName: selected.displayName, image: selected.image ?? identity.image };
+          }
+          const adminName = p.creatorId && adminAssets.has(p.creatorId)
+            ? adminProductCreatorName(p.creatorName, p.metadata)
+            : null;
+          return adminName && p.creatorId
+            ? { ...identity, displayName: adminName, image: adminAssets.get(p.creatorId) ?? identity.image }
             : identity;
         })(),
       };
@@ -808,10 +814,13 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
   // - legacy user-owned products may use a public/unlisted person profile
   // - private legacy accounts never fall back to raw User.name/avatar/bio
   const baseCreator = meta.creator;
-  const adminCreatorName = adminProductCreatorName(p.creatorName, p.metadata);
-  const adminLogo = adminCreatorName && p.creatorId
-    ? (await findAdminSelectedAvatars([p.creatorId])).get(p.creatorId) ?? null
-    : null;
+  const selectedPublisher = selectedProductPublisher(p.metadata);
+  const adminAttribution = adminProductCreatorName(p.creatorName, p.metadata);
+  const adminAssets = adminAttribution && p.creatorId
+    ? await findAdminProvisionedPublisherAssets([p.creatorId])
+    : new Map<string, string | null>();
+  const adminCreatorName = p.creatorId && adminAssets.has(p.creatorId) ? adminAttribution : null;
+  const adminLogo = p.creatorId ? adminAssets.get(p.creatorId) ?? null : null;
   const workspaceCreator = p.ownerWorkspace;
   const creatorProductCount = workspaceCreator?._count?.products ?? p.creator?._count?.products;
   const legacyPersonIdentity = legacyPublicCreator
@@ -837,9 +846,9 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
     ? publisherIdentity
       ? {
           ...baseCreator,
-          name: adminCreatorName ?? publisherIdentity.displayName,
-          bio: publisherIdentity.bio || "",
-          avatarUrl: publisherIdentity.image || adminLogo || "ravag",
+          name: selectedPublisher?.displayName ?? adminCreatorName ?? publisherIdentity.displayName,
+          bio: selectedPublisher ? (typeof baseCreator.bio === "string" ? baseCreator.bio : "") : publisherIdentity.bio || "",
+          avatarUrl: selectedPublisher?.image ?? adminLogo ?? publisherIdentity.image ?? "ravag",
           products: typeof creatorProductCount === "number" ? new Intl.NumberFormat("fa-IR").format(creatorProductCount) : baseCreator.products,
           profileSlug: creatorProfileHref?.split("/").filter(Boolean).at(-1) || undefined,
           profileHref: creatorProfileHref ?? undefined,
@@ -861,9 +870,9 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
         : isPrivateLegacyOwner
           ? {
               ...baseCreator,
-              name: adminCreatorName ?? "سازنده رواج",
-              bio: "",
-              avatarUrl: adminLogo || "ravag",
+              name: selectedPublisher?.displayName ?? adminCreatorName ?? "سازنده رواج",
+              bio: selectedPublisher ? (typeof baseCreator.bio === "string" ? baseCreator.bio : "") : "",
+              avatarUrl: selectedPublisher?.image ?? adminLogo ?? "ravag",
               profileSlug: undefined,
               profileHref: undefined,
               organizationType: undefined,
