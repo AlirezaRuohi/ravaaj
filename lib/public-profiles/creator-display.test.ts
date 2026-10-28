@@ -19,3 +19,15 @@ test("completed publisher identity keeps real name and public profile link", () 
   });
   assert.equal(resolveCreatorDisplayIdentity("علی", null).profileHref, null);
 });
+
+
+test("a complete workspace identity is not hidden when the person-profile identity is missing", () => {
+  const publishedWorkspace = resolveCreatorDisplayIdentity("فرجاد سامانه شریف", "/creators/ferjad");
+  const privatePerson = resolveCreatorDisplayIdentity(null, null);
+  const effective = privatePerson.isComplete ? privatePerson : publishedWorkspace;
+  assert.equal(effective.name, "فرجاد سامانه شریف");
+  assert.equal(effective.profileHref, "/creators/ferjad");
+  const missingWorkspace = resolveCreatorDisplayIdentity("", "/creators/personal-user");
+  assert.equal(missingWorkspace.name, NEUTRAL_CREATOR_NAME);
+  assert.equal(missingWorkspace.profileHref, null);
+});

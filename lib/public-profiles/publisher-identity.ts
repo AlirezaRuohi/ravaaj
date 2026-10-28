@@ -126,23 +126,32 @@ export async function resolvePublisherIdentities(
       const username = clean(owner?.username);
       const profileIsVisible = Boolean(profile && profile.visibility !== "private");
       const followsAccountIdentity = profile?.followAccountIdentity === true;
-      const displayIdentity = resolveCreatorDisplayIdentity(
-        profileIsVisible ? (followsAccountIdentity ? owner?.name : profile?.displayName) : null,
+      const publicPersonName = profileIsVisible
+        ? (followsAccountIdentity ? owner?.name : profile?.displayName)
+        : null;
+      const publicPersonIdentity = resolveCreatorDisplayIdentity(
+        publicPersonName,
         profileIsVisible && username ? `/people/${encodeURIComponent(username)}` : null,
       );
+      const workspaceIdentity = resolveCreatorDisplayIdentity(
+        workspace.displayName,
+        clean(workspace.slug) ? `/creators/${encodeURIComponent(workspace.slug)}` : null,
+      );
+      const displayIdentity = publicPersonIdentity.isComplete ? publicPersonIdentity : workspaceIdentity;
+      const usePublicPerson = publicPersonIdentity.isComplete;
       result.set(workspace.id, {
         workspaceId: workspace.id,
         displayName: displayIdentity.name,
-        image: displayIdentity.isComplete
+        image: !displayIdentity.isComplete ? null : usePublicPerson
           ? (followsAccountIdentity ? normalizePublicAvatarRef(owner?.avatar) : normalizePublicAvatarRef(profile?.avatarRef))
-          : null,
+          : normalizePublicAvatarRef(workspace.avatar),
         profileHref: displayIdentity.profileHref,
         displayType: "person",
         organizationType: null,
-        headline: clean(profile?.headline),
-        bio: clean(profile?.bio),
-        publicLocation: clean(profile?.publicCity),
-        websiteUrl: clean(profile?.websiteUrl),
+        headline: usePublicPerson ? clean(profile?.headline) : clean(workspace.publicProfile?.headline),
+        bio: usePublicPerson ? clean(profile?.bio) : clean(workspace.bio),
+        publicLocation: usePublicPerson ? clean(profile?.publicCity) : clean(workspace.publicProfile?.publicLocation),
+        websiteUrl: usePublicPerson ? clean(profile?.websiteUrl) : clean(workspace.websiteUrl),
         plusBadge: displayIdentity.isComplete && plusBadge,
       });
       continue;
