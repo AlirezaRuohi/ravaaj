@@ -27,6 +27,7 @@ import {
 } from "@/lib/public-profiles/publisher-identity";
 import type { PublicPublisherSummary } from "@/lib/public-profiles/publisher-types";
 import { getPublicPersonProfileByUsername } from "@/lib/public-profiles/people";
+import { NEUTRAL_CREATOR_NAME, resolveCreatorDisplayIdentity } from "@/lib/public-profiles/creator-display";
 import { isQuotaIncreaseBlocked } from "@/lib/revenue/quotas";
 import {
   normalizeProductLifecycleStage,
@@ -798,7 +799,7 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
   const baseCreator = meta.creator;
   const workspaceCreator = p.ownerWorkspace;
   const creatorProductCount = workspaceCreator?._count?.products ?? p.creator?._count?.products;
-  const legacyPersonIdentity = legacyPublicCreator
+  const legacyPersonIdentity = legacyPublicCreator && resolveCreatorDisplayIdentity(legacyPublicCreator.profile.displayName).isComplete
     ? {
         name: legacyPublicCreator.profile.displayName,
         bio: legacyPublicCreator.profile.bio || legacyPublicCreator.profile.headline || "",
@@ -808,25 +809,30 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
       }
     : null;
   const isPrivateLegacyOwner = Boolean(p.creatorId) && !p.ownerWorkspaceId && !legacyPersonIdentity;
+  const publicPublisherIdentity = publisherIdentity
+    ? resolveCreatorDisplayIdentity(publisherIdentity.displayName, publisherIdentity.profileHref)
+    : null;
   const creatorProfileHref =
-    workspaceCreator?.status === "active"
+    publicPublisherIdentity?.profileHref
+    && workspaceCreator?.type === "organization"
+    && workspaceCreator.status === "active"
     && PUBLIC_REVIEW_STATUSES.includes(p.status)
     && workspaceCreator.slug
       ? `/creators/${encodeURIComponent(workspaceCreator.slug)}`
-      : publisherIdentity?.profileHref ?? null;
+      : publicPublisherIdentity?.profileHref ?? null;
 
   const creator = baseCreator
     ? publisherIdentity
       ? {
           ...baseCreator,
-          name: publisherIdentity.displayName,
-          bio: publisherIdentity.bio || "",
-          avatarUrl: publisherIdentity.image || "ravag",
+          name: publicPublisherIdentity?.name ?? NEUTRAL_CREATOR_NAME,
+          bio: publicPublisherIdentity?.isComplete ? publisherIdentity.bio || "" : "",
+          avatarUrl: publicPublisherIdentity?.isComplete ? publisherIdentity.image || "ravag" : "ravag",
           products: typeof creatorProductCount === "number" ? new Intl.NumberFormat("fa-IR").format(creatorProductCount) : baseCreator.products,
           profileSlug: creatorProfileHref?.split("/").filter(Boolean).at(-1) || undefined,
           profileHref: creatorProfileHref ?? undefined,
           organizationType: publisherIdentity.organizationType || undefined,
-          plusBadge: publisherIdentity.plusBadge === true,
+          plusBadge: publicPublisherIdentity?.isComplete === true && publisherIdentity.plusBadge === true,
         }
       : legacyPersonIdentity
         ? {
@@ -843,10 +849,11 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
         : isPrivateLegacyOwner
           ? {
               ...baseCreator,
-              name: "سازنده محصول",
+              name: NEUTRAL_CREATOR_NAME,
               bio: "",
               avatarUrl: "ravag",
               profileSlug: undefined,
+              profileHref: undefined,
               organizationType: undefined,
               plusBadge: false,
             }

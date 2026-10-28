@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db/prisma";
 import { normalizePublicAvatarRef } from "@/lib/public-profiles/validation";
 import { resolveWorkspacePlusBadges } from "@/lib/public-profiles/plus-badge";
 import type { PublicPublisherSummary } from "@/lib/public-profiles/publisher-types";
+import { NEUTRAL_CREATOR_NAME, resolveCreatorDisplayIdentity } from "@/lib/public-profiles/creator-display";
 
 export type PublicPublisherIdentity = {
   workspaceId: string;
@@ -18,7 +19,7 @@ export type PublicPublisherIdentity = {
   plusBadge: boolean;
 };
 
-const NEUTRAL_PUBLISHER_NAME = "سازنده رواج";
+const NEUTRAL_PUBLISHER_NAME = NEUTRAL_CREATOR_NAME;
 
 export function toPublicPublisherSummary(identity: PublicPublisherIdentity): PublicPublisherSummary {
   return {
@@ -125,31 +126,37 @@ export async function resolvePublisherIdentities(
       const username = clean(owner?.username);
       const profileIsVisible = Boolean(profile && profile.visibility !== "private");
       const followsAccountIdentity = profile?.followAccountIdentity === true;
+      const displayIdentity = resolveCreatorDisplayIdentity(
+        profileIsVisible ? (followsAccountIdentity ? owner?.name : profile?.displayName) : null,
+        profileIsVisible && username ? `/people/${encodeURIComponent(username)}` : null,
+      );
       result.set(workspace.id, {
         workspaceId: workspace.id,
-        displayName: followsAccountIdentity
-          ? (clean(owner?.name) ?? NEUTRAL_PUBLISHER_NAME)
-          : (clean(profile?.displayName) ?? NEUTRAL_PUBLISHER_NAME),
-        image: followsAccountIdentity
-          ? normalizePublicAvatarRef(owner?.avatar)
-          : normalizePublicAvatarRef(profile?.avatarRef),
-        profileHref: profileIsVisible && username ? `/people/${encodeURIComponent(username)}` : null,
+        displayName: displayIdentity.name,
+        image: displayIdentity.isComplete
+          ? (followsAccountIdentity ? normalizePublicAvatarRef(owner?.avatar) : normalizePublicAvatarRef(profile?.avatarRef))
+          : null,
+        profileHref: displayIdentity.profileHref,
         displayType: "person",
         organizationType: null,
         headline: clean(profile?.headline),
         bio: clean(profile?.bio),
         publicLocation: clean(profile?.publicCity),
         websiteUrl: clean(profile?.websiteUrl),
-        plusBadge,
+        plusBadge: displayIdentity.isComplete && plusBadge,
       });
       continue;
     }
 
+    const displayIdentity = resolveCreatorDisplayIdentity(
+      workspace.displayName,
+      clean(workspace.slug) ? `/makers/${encodeURIComponent(workspace.slug)}` : null,
+    );
     result.set(workspace.id, {
       workspaceId: workspace.id,
-      displayName: clean(workspace.displayName) ?? NEUTRAL_PUBLISHER_NAME,
-      image: normalizePublicAvatarRef(workspace.avatar),
-      profileHref: clean(workspace.slug) ? `/makers/${encodeURIComponent(workspace.slug)}` : null,
+      displayName: displayIdentity.name,
+      image: displayIdentity.isComplete ? normalizePublicAvatarRef(workspace.avatar) : null,
+      profileHref: displayIdentity.profileHref,
       displayType: "organization",
       organizationType: workspace.organization?.organizationType ?? null,
       headline: clean(workspace.publicProfile?.headline),
