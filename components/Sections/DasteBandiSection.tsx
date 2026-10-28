@@ -1,6 +1,6 @@
 // v24: added a small inline-end padding to the borderless trending text so it has breathing room from the next pill.
 // Put transparent PNG/WebP files inside /public/images/categories/ with these names:
-// ai.png, tools.png, websites.png, apps.png, physical.png
+// ai.png, tools.png, websites.png, apps.png
 
 import type { HomeSectionConfig } from "@/lib/data/homepage-cms";
 import Image from "next/image";
@@ -126,7 +126,8 @@ function isRemovedContentCategory(item: NonNullable<HomeSectionConfig["items"]>[
   const title = item.title.replace(/\s+/g, " ").trim();
   const href = item.href?.trim() || "";
   return /مقاله|محتوا|فیزیکی|سخت‌افزار|گجت/.test(title)
-    || /category=(?:physical|hardware)(?:&|$)/i.test(href)
+    || /(?:^|[?&])(?:category|kind|type)=(?:physical(?:-products?)?|hardware)(?:&|$)/i.test(href)
+    || /\bphysical(?:\s|-)*products?\b|\bhardware\b/i.test(title)
     || item.imageSrc?.includes("/physical.") === true
     || href === "/guide" || item.imageSrc?.includes("/articles.") === true;
 }
