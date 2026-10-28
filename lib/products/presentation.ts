@@ -11,6 +11,17 @@ export type ProductLifecycleStage =
   | "unknown";
 
 export type ProductDiscoveryKind = "website" | "app" | "digital" | "physical" | "hardware" | "service" | "unknown";
+export const PRODUCT_LANDING_KIND_DB_VALUES = {
+  website: ["website", "web", "saas"],
+  app: ["mobile", "app", "application"],
+  digital: ["tool", "digital"],
+  automation: ["automation"],
+  agent: ["agent"],
+  bot: ["bot"],
+} as const;
+
+export type ProductLandingKind = keyof typeof PRODUCT_LANDING_KIND_DB_VALUES;
+
 export type ProductLifecycleStageLabel = "فعال" | "بتا" | "در حال ساخت" | "آماده استفاده" | "عرضه شده" | "آماده فروش" | "ناموجود" | "نمونه اولیه" | "متوقف" | "نامشخص";
 export type ProductDiscoveryKindLabel = "وب‌سایت" | "اپلیکیشن" | "ابزار دیجیتال" | "محصول فیزیکی" | "سخت‌افزار" | "خدمات" | "نامشخص";
 

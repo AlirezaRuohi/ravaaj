@@ -7,6 +7,7 @@ import { getProductFallbackIconText, getProductFallbackIconTone } from "@/lib/pr
 import { UserAvatar } from "@/components/UserAvatar";
 import { MakerIdentity } from "@/components/identity/MakerIdentity";
 import type { PublicPublisherSummary } from "@/lib/public-profiles/publisher-types";
+import type { ProductLandingKind } from "@/lib/products/presentation";
 import { useProductCardAnalytics } from "@/lib/hooks/useProductCardAnalytics";
 import {
   AppWindow,
@@ -24,6 +25,9 @@ import {
   Package,
   PenTool,
   MessageCircle,
+  Bot,
+  Workflow,
+  BrainCircuit,
   Rocket,
   Star,
   ThumbsUp,
@@ -63,12 +67,16 @@ type CardVariant = "compact" | "regular" | "featured";
 const SECTION_TITLE_ID = "recommended-products-title";
 const SECTION_DESCRIPTION_ID = "recommended-products-description";
 
-const tabs = [
-  { label: "همه", icon: Grid2X2 },
-  { label: "اپلیکیشن", icon: MonitorSmartphone },
-  { label: "محصول فیزیکی", icon: Package },
-  { label: "وبسایت", icon: AppWindow },
-  { label: "ابزار", icon: PenTool },
+type LandingTabKey = "all" | ProductLandingKind;
+
+const tabs: Array<{ key: LandingTabKey; label: string; icon: React.ElementType }> = [
+  { key: "all", label: "همه", icon: Grid2X2 },
+  { key: "website", label: "وب‌سایت", icon: AppWindow },
+  { key: "app", label: "اپلیکیشن", icon: MonitorSmartphone },
+  { key: "digital", label: "ابزار دیجیتال", icon: PenTool },
+  { key: "automation", label: "اتوماسیون", icon: Workflow },
+  { key: "agent", label: "ایجنت", icon: BrainCircuit },
+  { key: "bot", label: "بات", icon: Bot },
 ];
 
 const products: Record<string, Product> = {
@@ -614,8 +622,8 @@ function HeaderBlock({
   onSelect,
   mobileContentBeforeFilters,
 }: {
-  activeTab: string;
-  onSelect: (label: string) => void;
+  activeTab: LandingTabKey;
+  onSelect: (key: LandingTabKey) => void;
   mobileContentBeforeFilters?: React.ReactNode;
 }) {
   return (
@@ -638,12 +646,12 @@ function HeaderBlock({
         <nav aria-label="دسته‌بندی محصولات پیشنهادی" className="mx-auto flex max-w-full flex-nowrap items-center justify-start gap-2 overflow-x-auto overflow-y-hidden scroll-smooth rounded-[26px] px-5 pb-4 pt-3 snap-x snap-mandatory scroll-px-5 [scrollbar-color:#7c3aed_#ede9fe] [scrollbar-width:thin] sm:flex-wrap sm:justify-center sm:gap-3 sm:overflow-visible sm:rounded-none sm:px-0 sm:py-0 [&::-webkit-scrollbar]:h-2 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-violet-100/90 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-violet-600 [&::-webkit-scrollbar-thumb:hover]:bg-violet-700">
           {tabs.map((tab) => {
             const Icon = tab.icon;
-            const isActive = tab.label === activeTab;
+            const isActive = tab.key === activeTab;
             return (
               <button
-                key={tab.label}
+                key={tab.key}
                 type="button"
-                onClick={() => onSelect(tab.label)}
+                onClick={() => onSelect(tab.key)}
                 aria-pressed={isActive}
                 className={cn(
                   "group/tab flex h-10 shrink-0 snap-start cursor-pointer items-center gap-2 rounded-2xl px-4 text-xs font-black shadow-sm ring-1 transition-all duration-300 hover:shadow-lg active:scale-[0.97] sm:h-11 sm:px-5 sm:hover:-translate-y-0.5",
@@ -671,6 +679,7 @@ type ApiProduct = {
   tagline: string;
   description: string;
   kind?: string;
+  primaryKind?: ProductLandingKind | null;
   status?: string;
   category: string;
   cover: string;
@@ -692,11 +701,13 @@ type ApiProduct = {
 };
 const SLOT_ORDER = ["taskino", "fitness", "lesson", "codesnap", "smartbox", "landino", "factorino"] as const;
 const VISUAL_ORDER: Product["visual"][] = ["taskino", "fitness", "lesson", "code", "box", "landing", "invoice"];
-const TAB_ICON: Record<string, React.ElementType> = {
-  "اپلیکیشن": MonitorSmartphone,
-  "محصول فیزیکی": Package,
-  "وبسایت": AppWindow,
-  "ابزار": PenTool,
+const TAB_ICON: Record<ProductLandingKind, React.ElementType> = {
+  website: AppWindow,
+  app: MonitorSmartphone,
+  digital: PenTool,
+  automation: Workflow,
+  agent: BrainCircuit,
+  bot: Bot,
 };
 
 function compactCount(value?: number) {
@@ -705,13 +716,11 @@ function compactCount(value?: number) {
   return n.toLocaleString("fa-IR");
 }
 
-function tabForRealProduct(product: Pick<ApiProduct, "kind" | "category">) {
-  const kind = (product.kind || "").toLowerCase();
-  const category = product.category || "";
-  if (["physical", "hardware"].some((x) => kind.includes(x)) || category.includes("فیزیکی") || category.includes("سخت‌افزار")) return "محصول فیزیکی";
-  if (["app", "mobile", "application"].some((x) => kind.includes(x)) || category.includes("اپلیکیشن") || category.includes("موبایل")) return "اپلیکیشن";
-  if (["tool", "digital"].some((x) => kind.includes(x)) || category.includes("ابزار") || category.includes("دیجیتال")) return "ابزار";
-  return "وبسایت";
+function tabForRealProduct(product: Pick<ApiProduct, "primaryKind" | "kind">): ProductLandingKind {
+  if (product.primaryKind) return product.primaryKind;
+  if (product.kind === "app") return "app";
+  if (product.kind === "website") return "website";
+  return "digital";
 }
 
 function normalizedLabel(value: string) {
@@ -729,7 +738,7 @@ function landingBadgeFromProduct(real: ApiProduct): { badge?: string; badgeTone?
 
 function mergeRealProduct(slot: Product, real: ApiProduct, index: number): Product {
   const tab = tabForRealProduct(real);
-  const Icon = TAB_ICON[tab] ?? slot.icon;
+  const Icon = TAB_ICON[tab];
   const supportCount = Number(real.supportCount ?? 0);
   const discussionCount = Number(real.discussionCount ?? 0);
   const growthPercent = Number.isFinite(Number(real.growthPercent)) ? Math.round(Number(real.growthPercent)) : 0;
@@ -741,7 +750,7 @@ function mergeRealProduct(slot: Product, real: ApiProduct, index: number): Produ
     slug: real.slug,
     title: real.name,
     subtitle: real.tagline || real.description || "بدون توضیح",
-    category: real.category || tab,
+    category: real.category || tabs.find((item) => item.key === tab)?.label || "محصول دیجیتال",
     categoryIcon: Icon,
     icon: Icon,
     iconSrc: real.icon || undefined,
@@ -763,17 +772,51 @@ function mergeRealProduct(slot: Product, real: ApiProduct, index: number): Produ
 }
 
 export default function RecommendedProductsSection() {
-  const [activeTab, setActiveTab] = useState("همه");
+  const [activeTab, setActiveTab] = useState<LandingTabKey>("all");
   const [realProducts, setRealProducts] = useState<ApiProduct[]>([]);
+  const [selectedProducts, setSelectedProducts] = useState<ApiProduct[]>([]);
+  const [tabLoading, setTabLoading] = useState(false);
+  const [tabError, setTabError] = useState(false);
+  const [retryKey, setRetryKey] = useState(0);
 
   useEffect(() => {
     let active = true;
-    fetch("/api/products", { cache: "no-store" })
-      .then((r) => r.json())
-      .then((d) => { if (active && Array.isArray(d.products)) setRealProducts(d.products as ApiProduct[]); })
+    fetch("/api/products?pageSize=24&sort=newest", { cache: "no-store" })
+      .then((response) => {
+        if (!response.ok) throw new Error("products unavailable");
+        return response.json();
+      })
+      .then((data) => { if (active && Array.isArray(data.products)) setRealProducts(data.products as ApiProduct[]); })
       .catch(() => {});
     return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    if (activeTab === "all") return;
+    const controller = new AbortController();
+    setTabLoading(true);
+    setTabError(false);
+    setSelectedProducts([]);
+    fetch(`/api/products?primaryKind=${encodeURIComponent(activeTab)}&pageSize=24&sort=newest`, {
+      signal: controller.signal,
+      cache: "no-store",
+    })
+      .then((response) => {
+        if (!response.ok) throw new Error("products unavailable");
+        return response.json();
+      })
+      .then((data) => {
+        if (controller.signal.aborted) return;
+        setSelectedProducts(Array.isArray(data.products) ? data.products as ApiProduct[] : []);
+        setTabLoading(false);
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        setTabError(true);
+        setTabLoading(false);
+      });
+    return () => controller.abort();
+  }, [activeTab, retryKey]);
 
   const rankedProducts = useMemo(
     () => [...realProducts].sort((a, b) => (Number(a.growthRank ?? 999) - Number(b.growthRank ?? 999)) || (Number(b.growthScore ?? 0) - Number(a.growthScore ?? 0)) || (Number(a.rank ?? 999) - Number(b.rank ?? 999))),
@@ -786,8 +829,8 @@ export default function RecommendedProductsSection() {
   );
 
   const filtered = useMemo(
-    () => activeTab === "همه" ? displayProducts : displayProducts.filter((p) => tabForRealProduct({ kind: undefined, category: p.category }) === activeTab || p.category === activeTab),
-    [activeTab, displayProducts],
+    () => selectedProducts.slice(0, 12).map((real, i) => mergeRealProduct(products[SLOT_ORDER[i % SLOT_ORDER.length]], real, i)),
+    [selectedProducts],
   );
 
   const featuredIndex = displayProducts.findIndex((product) => product.isLandingFeatured);
@@ -813,7 +856,7 @@ export default function RecommendedProductsSection() {
               mobileContentBeforeFilters={<LeadersCard products={displayProducts} />}
             />
 
-            {activeTab === "همه" ? (
+            {activeTab === "all" ? (
               <div className="mt-6 space-y-4 sm:mt-8 sm:space-y-5">
                 {featured ? (
                   <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:auto-rows-fr xl:grid-cols-[repeat(14,minmax(0,1fr))] 2xl:gap-5">
@@ -837,6 +880,20 @@ export default function RecommendedProductsSection() {
                   </div>
                 ) : null}
               </div>
+            ) : tabLoading ? (
+              <div role="status" aria-live="polite" className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                {Array.from({ length: 3 }, (_, index) => (
+                  <div key={index} className="h-72 animate-pulse rounded-[24px] border border-violet-100 bg-violet-50/80" />
+                ))}
+                <span className="sr-only">در حال دریافت محصولات دسته انتخاب‌شده</span>
+              </div>
+            ) : tabError ? (
+              <div className="mt-8 rounded-[24px] border border-dashed border-violet-200 bg-white px-6 py-12 text-center">
+                <p className="text-sm font-bold text-slate-600">دریافت محصولات این دسته ممکن نشد.</p>
+                <button type="button" onClick={() => setRetryKey((value) => value + 1)} className="mt-4 inline-flex h-10 cursor-pointer items-center justify-center rounded-2xl bg-violet-700 px-5 text-xs font-black text-white transition hover:bg-violet-800">
+                  تلاش دوباره
+                </button>
+              </div>
             ) : filtered.length > 0 ? (
               <div className="mt-6 grid grid-cols-1 gap-4 sm:mt-8 sm:grid-cols-2 lg:auto-rows-fr xl:grid-cols-3 2xl:gap-5">
                 {filtered.map((p) => (
@@ -845,8 +902,8 @@ export default function RecommendedProductsSection() {
               </div>
             ) : (
               <div className="mt-8 rounded-[24px] border border-dashed border-violet-200 bg-white px-6 py-12 text-center">
-                <p className="text-sm font-black text-slate-500">فعلاً محصولی در دستهٔ «{activeTab}» منتشر نشده است.</p>
-                <button type="button" onClick={() => setActiveTab("همه")} className="mt-4 inline-flex h-10 items-center justify-center rounded-2xl bg-violet-700 px-5 text-xs font-black text-white transition hover:bg-violet-800">
+                <p className="text-sm font-black text-slate-500">فعلاً محصولی در دستهٔ «{tabs.find((tab) => tab.key === activeTab)?.label}» منتشر نشده است.</p>
+                <button type="button" onClick={() => setActiveTab("all")} className="mt-4 inline-flex h-10 items-center justify-center rounded-2xl bg-violet-700 px-5 text-xs font-black text-white transition hover:bg-violet-800">
                   دیدن همه
                 </button>
               </div>

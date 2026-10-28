@@ -10,6 +10,7 @@ import { productSubmissionSchema } from "@/lib/products/submission-schema";
 import { resolvePublisherIdentity } from "@/lib/public-profiles/publisher-identity";
 import { validateProductSubmission } from "@/lib/products/submission-validation";
 import { resolveProductCategoryQuery } from "@/lib/product-categories";
+import { PRODUCT_LANDING_KIND_DB_VALUES, type ProductLandingKind } from "@/lib/products/presentation";
 
 export const dynamic = "force-dynamic";
 
@@ -36,13 +37,16 @@ export async function GET(request: Request) {
     const explicitCategory = search.get("category")?.trim() || undefined;
     const referrerCategory = explicitCategory ? undefined : getCategoryFromSameOriginReferrer(request);
     const category = resolveProductCategoryQuery(explicitCategory ?? referrerCategory);
+    const requestedPrimaryKind = search.get("primaryKind")?.trim() || "";
+    const primaryKind = Object.prototype.hasOwnProperty.call(PRODUCT_LANDING_KIND_DB_VALUES, requestedPrimaryKind)
+      ? requestedPrimaryKind as ProductLandingKind : undefined;
     const kindValue = search.get("kind");
     const kindGroup = kindValue === "website" || kindValue === "app" || kindValue === "digital" || kindValue === "physical" || kindValue === "hardware" || kindValue === "service" ? kindValue : undefined;
     const allowedStatus = new Set(["ready", "launched", "sale", "beta", "building"] as const);
     const statusGroups = (search.get("status") || "").split(",").filter((value): value is "ready" | "launched" | "sale" | "beta" | "building" => allowedStatus.has(value as "ready" | "launched" | "sale" | "beta" | "building"));
     const sortValue = search.get("sort");
     const sort = sortValue === "oldest" || sortValue === "popular" || sortValue === "support" ? sortValue : "newest";
-    const options = { page, pageSize, query, category, kindGroup, statusGroups, sort } as const;
+    const options = { page, pageSize, query, category, kindGroup, primaryKind, statusGroups, sort } as const;
     const [products, total] = await Promise.all([dbListProducts(options), dbCountProducts(options)]);
     return NextResponse.json(
       {

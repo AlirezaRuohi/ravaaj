@@ -34,7 +34,9 @@ import {
   normalizeProductLifecycleStage,
   PRODUCT_DISCOVERY_KIND_CATEGORY_VALUES,
   PRODUCT_DISCOVERY_KIND_DB_VALUES,
+  PRODUCT_LANDING_KIND_DB_VALUES,
   resolveProductDiscoveryKind,
+  type ProductLandingKind,
 } from "@/lib/products/presentation";
 import { isSafeProductExternalUrl, normalizeProductViewingUrl, validateProductSubmission } from "@/lib/products/submission-validation";
 import { INDEXABLE_DIGITAL_PRODUCT_FILTER, NON_DIGITAL_PRODUCT_KINDS, NON_DIGITAL_PRODUCT_CATEGORIES, DIGITAL_PRODUCT_KINDS, DIGITAL_PRODUCT_CATEGORIES } from "@/lib/seo/digital-products";
@@ -55,6 +57,7 @@ export type ProductSummary = {
   shortDescription?: string;
   description: string;
   kind: string;
+  primaryKind?: ProductLandingKind | null;
   status: string;
   category: string;
   primaryCtaLabel: string;
@@ -348,6 +351,7 @@ export type ProductListOptions = {
   query?: string;
   category?: string;
   kindGroup?: "website" | "app" | "digital" | "physical" | "hardware" | "service";
+  primaryKind?: ProductLandingKind;
   statusGroups?: Array<"ready" | "launched" | "sale" | "beta" | "building">;
   sort?: "newest" | "oldest" | "popular" | "support";
   ownerWorkspaceId?: string;
@@ -388,6 +392,9 @@ function productListSqlConditions(options: ProductListOptions) {
       LOWER(COALESCE(p.kind, '')) IN (${Prisma.join(kindValues)})
       OR LOWER(COALESCE(p.category, '')) IN (${Prisma.join(categoryValues.map((value) => value.toLowerCase()))})
     )`);
+  }
+  if (options.primaryKind) {
+    conditions.push(Prisma.sql`LOWER(BTRIM(COALESCE(p.kind, ''))) IN (${Prisma.join([...PRODUCT_LANDING_KIND_DB_VALUES[options.primaryKind]])})`);
   }
   const statusConditions: Record<NonNullable<ProductListOptions["statusGroups"]>[number], Prisma.Sql> = {
     ready: Prisma.sql`(COALESCE(p.stage, '') ILIKE '%ready%' OR COALESCE(p.stage, '') ILIKE '%استفاده%' OR COALESCE(p.stage, '') ILIKE '%فعال%' OR COALESCE(p.stage, '') ILIKE '%آماده عرضه%')`,
@@ -473,6 +480,9 @@ function publicProductWhere(options: ProductListOptions): Prisma.ProductWhereInp
         { category: { in: [...PRODUCT_DISCOVERY_KIND_CATEGORY_VALUES[options.kindGroup]], mode: "insensitive" } },
       ],
     });
+  }
+  if (options.primaryKind) {
+    and.push({ kind: { in: [...PRODUCT_LANDING_KIND_DB_VALUES[options.primaryKind]], mode: "insensitive" } });
   }
   if (options.statusGroups?.length) {
     and.push({ OR: options.statusGroups.map((group) => stageFilters[group]) });
@@ -620,6 +630,8 @@ export async function dbListProducts(options: ProductListOptions = {}): Promise<
         shortDescription: textValue(meta.shortDescription ?? meta.heroDescription ?? meta.summary),
         description: p.description ?? meta.description ?? p.tagline ?? "",
         kind: resolveProductDiscoveryKind(p.kind ?? meta.kind, p.category ?? meta.category),
+        primaryKind: (Object.entries(PRODUCT_LANDING_KIND_DB_VALUES) as Array<[ProductLandingKind, readonly string[]]>)
+          .find(([, values]) => values.includes(String(p.kind ?? "").trim().toLowerCase()))?.[0] ?? null,
         status: p.stage ?? meta.status ?? "active",
         category: p.category ?? meta.category ?? "",
         primaryCtaLabel: meta.primaryCtaLabel ?? "مشاهده محصول",
