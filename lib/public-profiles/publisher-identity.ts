@@ -4,6 +4,7 @@ import { normalizePublicAvatarRef } from "@/lib/public-profiles/validation";
 import { resolveWorkspacePlusBadges } from "@/lib/public-profiles/plus-badge";
 import type { PublicPublisherSummary } from "@/lib/public-profiles/publisher-types";
 import { NEUTRAL_CREATOR_NAME, resolveCreatorDisplayIdentity } from "@/lib/public-profiles/creator-display";
+import { resolveCreatorAvatar } from "@/lib/public-profiles/creator-avatar";
 
 export type PublicPublisherIdentity = {
   workspaceId: string;
@@ -142,9 +143,14 @@ export async function resolvePublisherIdentities(
       result.set(workspace.id, {
         workspaceId: workspace.id,
         displayName: displayIdentity.name,
-        image: !displayIdentity.isComplete ? null : usePublicPerson
-          ? (followsAccountIdentity ? normalizePublicAvatarRef(owner?.avatar) : normalizePublicAvatarRef(profile?.avatarRef))
-          : normalizePublicAvatarRef(workspace.avatar),
+        image: resolveCreatorAvatar({
+          identityComplete: displayIdentity.isComplete,
+          personProfileVisible: profileIsVisible,
+          followAccountIdentity: followsAccountIdentity,
+          publicProfileAvatar: profile?.avatarRef,
+          accountAvatar: owner?.avatar,
+          workspaceAvatar: workspace.avatar,
+        }),
         profileHref: displayIdentity.profileHref,
         displayType: "person",
         organizationType: null,
