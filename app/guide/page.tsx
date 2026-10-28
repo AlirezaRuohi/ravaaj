@@ -338,6 +338,37 @@ export default function GuidePage() {
         </div>
       </section>
 
+      <section aria-labelledby="guide-quick-answers" className="px-4 pb-8 sm:px-6 sm:pb-10 lg:px-8">
+        <div className="mx-auto max-w-7xl rounded-[1.5rem] border border-violet-100 bg-violet-50/40 p-5 sm:rounded-[2rem] sm:p-8">
+          <h2 id="guide-quick-answers" className="text-xl font-black text-slate-950 sm:text-2xl">
+            برای شروع در رواج کدام مسیر مناسب من است؟
+          </h2>
+          <p className="mt-3 max-w-3xl text-sm leading-7 text-slate-600">
+            انتخاب مسیر به این بستگی دارد که هنوز دنبال حل یک مسئله هستی، محصولی برای معرفی داری یا می‌خواهی برای تکمیل محصولت همراه پیدا کنی.
+          </p>
+          <div className="mt-6 grid gap-4 md:grid-cols-3">
+            <article className="rounded-2xl border border-violet-100 bg-white p-5">
+              <h3 className="text-base font-extrabold text-slate-900">هنوز محصولی نساخته‌ام؛ از کجا شروع کنم؟</h3>
+              <p className="mt-3 text-sm leading-7 text-slate-600">
+                اگر مشکلی را تجربه کرده‌ای که راه‌حل مناسبی برایش پیدا نمی‌کنی، ابتدا آن را روشن و قابل‌فهم ثبت کن. توضیح بده چه کسی با این مسئله روبه‌روست و چرا حل آن مهم است. برای آشنایی با مراحل، <Link href="/guide/needs" className="font-bold text-violet-700 underline underline-offset-4 hover:text-violet-900">راهنمای ثبت نیاز</Link> را بخوان.
+              </p>
+            </article>
+            <article className="rounded-2xl border border-violet-100 bg-white p-5">
+              <h3 className="text-base font-extrabold text-slate-900">محصول دیجیتال دارم؛ چطور معرفی‌اش کنم؟</h3>
+              <p className="mt-3 text-sm leading-7 text-slate-600">
+                نام محصول، مسئله‌ای که حل می‌کند، مخاطب هدف و روش استفاده از آن را آماده کن. اسکرین‌شات‌های واقعی و وضعیت عرضه را هم مشخص کن تا بازدیدکننده بداند چه چیزی در اختیارش قرار می‌گیرد. مراحل ارسال برای بررسی را در <Link href="/guide/products" className="font-bold text-violet-700 underline underline-offset-4 hover:text-violet-900">آموزش ثبت محصول</Link> ببین.
+              </p>
+            </article>
+            <article className="rounded-2xl border border-violet-100 bg-white p-5">
+              <h3 className="text-base font-extrabold text-slate-900">چه زمانی برای محصولم همراهی بسازم؟</h3>
+              <p className="mt-3 text-sm leading-7 text-slate-600">
+                وقتی هدف ساخت یا تکمیل محصول، برنامه انجام کار و آنچه همراهان دریافت می‌کنند روشن است، می‌توانی مسیر همراهی را بررسی کنی. پیش از ارسال، شرایط و تعهدات را دقیق بنویس و <Link href="/guide/hamrahi" className="font-bold text-violet-700 underline underline-offset-4 hover:text-violet-900">راهنمای ثبت همراهی</Link> را مطالعه کن.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
       <section className="px-4 pb-12 pt-6 sm:px-6 sm:pb-16 lg:px-8">
         <div className="mx-auto grid max-w-7xl gap-4 rounded-[1.5rem] border border-violet-100 bg-white p-4 shadow-xl shadow-violet-100/50 sm:rounded-[2rem] sm:p-6 lg:grid-cols-[1fr_auto] lg:items-center">
           <div className="flex items-center gap-3">
