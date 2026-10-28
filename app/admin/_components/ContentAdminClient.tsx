@@ -3914,7 +3914,7 @@ function IdeaFields({
                 <TextInput value={String(row.slug ?? "")} onChange={(v) => update({ slug: v })} placeholder="need-slug" />
               </Field>
               <Field label="حمایت">
-                <TextInput value={String(row.support ?? "")} onChange={(v) => update({ support: v.replace(/[^0-9]/g, "") })} placeholder="0" />
+                <MoneyInput value={String(row.support ?? "")} onValueChange={(value) => update({ support: value })} placeholder="0" className="admin-input" />
               </Field>
             </div>
           )}
