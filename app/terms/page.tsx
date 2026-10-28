@@ -292,25 +292,8 @@ function NavigationList({ onClearSearch }: { onClearSearch?: () => void }) {
       window.requestAnimationFrame(() => window.requestAnimationFrame(revealSection));
     }
   };
-  const shortcuts = [
-    { label: "حساب کاربری", href: "#section-4" },
-    { label: "ثبت محصول", href: "#section-8" },
-    { label: "همراهی‌ها", href: "#section-12" },
-    { label: "پرداخت و کارمزد", href: "#section-14" },
-  ];
   return (
-    <nav aria-label="دسترسی به بخش‌های شرایط استفاده" className="space-y-3">
-      <div className="rounded-2xl border border-violet-100 bg-violet-50/50 p-3">
-        <p className="mb-2 px-1 text-xs font-black text-violet-800">دسترسی سریع</p>
-        <div className="grid grid-cols-2 gap-2">
-          {shortcuts.map(({ label, href }) => (
-            <a key={href} href={href} onClick={(event) => handleNavigate(event, href)}
-              className="flex min-h-10 cursor-pointer items-center justify-between gap-1 rounded-xl border border-violet-100 bg-white px-2.5 py-2 text-[11px] font-bold text-slate-700 no-underline transition hover:border-violet-300 hover:bg-violet-50 hover:text-violet-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400">
-              <span>{label}</span><ChevronLeft className="size-3.5 shrink-0 text-violet-500" aria-hidden="true" />
-            </a>
-          ))}
-        </div>
-      </div>
+    <nav aria-label="دسترسی به بخش‌های شرایط استفاده" className="space-y-2">
       <p className="px-1 text-xs font-black text-slate-600">موضوعات قوانین</p>
       <div className="space-y-2">
         {navigationGroups.map(({ label, href, icon: Icon }, index) => {
