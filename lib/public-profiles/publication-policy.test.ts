@@ -27,3 +27,16 @@ test("existing public profiles without the newly required bio remain viewable", 
   assert.equal(isPublicCreatorProfileReadable({ ...existing, visibility: "private" }), false);
   assert.equal(isPublicCreatorProfileReadable({ ...existing, displayName: "" }), false);
 });
+
+test("untouched account names are not accidentally published", () => {
+  assert.equal(isPublicCreatorProfileReadable({
+    visibility: "public", followAccountIdentity: true, accountName: "امیر فراهانی",
+    displayName: null, avatarRef: null, bio: null,
+  }), false);
+  assert.equal(isPublicCreatorProfileReadable({
+    visibility: "public", followAccountIdentity: false, displayName: "ریپلو", avatarRef: "ravaj2",
+  }), true);
+  assert.equal(isPublicCreatorProfileReadable({
+    visibility: "public", followAccountIdentity: true, accountName: "آزمایشی", avatarRef: "slate",
+  }), true);
+});

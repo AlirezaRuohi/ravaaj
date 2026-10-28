@@ -122,7 +122,7 @@ export async function getPublicMakerIdentity(rawSlug: string) {
   if (!canonicalSlug) return null;
   return prisma.workspace.findFirst({
     where: makerEligibilityWhere(canonicalSlug),
-    select: { id: true, slug: true, type: true, createdBy: { select: { name: true, publicProfile: { select: { visibility: true, followAccountIdentity: true, displayName: true, bio: true } } } } },
+    select: { id: true, slug: true, type: true, createdBy: { select: { name: true, publicProfile: { select: { visibility: true, followAccountIdentity: true, displayName: true, bio: true, avatarRef: true, headline: true, websiteUrl: true, publicCity: true, portfolioUrl: true } } } } },
   }).then((workspace) => {
     if (workspace?.type !== "personal") return workspace ? { id: workspace.id, slug: workspace.slug } : null;
     const profile = workspace.createdBy?.publicProfile;
@@ -143,7 +143,7 @@ export async function getPublicMakerMetadata(rawSlug: string) {
       type: true,
       displayName: true,
       bio: true,
-      createdBy: { select: { name: true, publicProfile: { select: { visibility: true, followAccountIdentity: true, displayName: true, bio: true } } } },
+      createdBy: { select: { name: true, publicProfile: { select: { visibility: true, followAccountIdentity: true, displayName: true, bio: true, avatarRef: true, headline: true, websiteUrl: true, publicCity: true, portfolioUrl: true } } } },
       publicProfile: { select: { headline: true, visibility: true } },
       products: { select: { id: true }, where: { status: { in: [...PUBLIC_REVIEW_STATUSES] } } },
       campaigns: { select: { id: true }, where: { status: { in: [...PUBLIC_REVIEW_STATUSES] } } },
@@ -516,9 +516,8 @@ export async function getPublicMakerProfile(
     ? ownerPublicProfile ? normalizePublicSocialLinks(ownerPublicProfile.socialLinks) : []
     : extendedProfileVisible ? normalizePublicSocialLinks(profile?.socialLinks) : [];
   const avatarUrl = ownerPublicProfile
-    ? ownerPublicProfile.followAccountIdentity
-      ? workspace.createdBy?.avatar ?? null
-      : ownerPublicProfile.avatarRef
+    ? normalizePublicAvatarRef(ownerPublicProfile.avatarRef)
+      ?? (ownerPublicProfile.followAccountIdentity ? normalizePublicAvatarRef(workspace.createdBy?.avatar) : null)
     : workspace.avatar;
   const websiteUrl = isPersonalWorkspace
     ? ownerPublicProfile ? normalizePublicHttpUrl(ownerPublicProfile.websiteUrl) : null

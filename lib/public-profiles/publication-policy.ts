@@ -6,6 +6,11 @@ export type PublicCreatorProfileInput = {
   displayName?: string | null;
   accountName?: string | null;
   bio?: string | null;
+  avatarRef?: string | null;
+  headline?: string | null;
+  websiteUrl?: string | null;
+  publicCity?: string | null;
+  portfolioUrl?: string | null;
 };
 
 export function publicCreatorProfileIssues(profile: PublicCreatorProfileInput): Record<string, string> {
@@ -24,7 +29,16 @@ export function publicCreatorProfileIssues(profile: PublicCreatorProfileInput): 
 export function isPublicCreatorProfileReadable(profile: PublicCreatorProfileInput): boolean {
   if (profile.visibility !== "public" && profile.visibility !== "unlisted") return false;
   const name = (profile.followAccountIdentity ? profile.accountName : profile.displayName)?.trim();
-  return Boolean(name && name !== NEUTRAL_CREATOR_NAME);
+  const hasExplicitPublicDetails = Boolean(
+    profile.displayName?.trim()
+    || profile.avatarRef?.trim()
+    || profile.bio?.trim()
+    || profile.headline?.trim()
+    || profile.websiteUrl?.trim()
+    || profile.publicCity?.trim()
+    || profile.portfolioUrl?.trim()
+  );
+  return Boolean(name && name !== NEUTRAL_CREATOR_NAME && hasExplicitPublicDetails);
 }
 
 export function isPublicCreatorProfileComplete(profile: PublicCreatorProfileInput): boolean {

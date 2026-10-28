@@ -131,6 +131,10 @@ export async function resolvePublisherIdentities(
         displayName: profile.displayName,
         accountName: owner?.name,
         bio: profile.bio,
+        avatarRef: profile.avatarRef,
+        headline: profile.headline,
+        websiteUrl: profile.websiteUrl,
+        publicCity: profile.publicCity,
       }));
       result.set(workspace.id, {
         workspaceId: workspace.id,
@@ -138,7 +142,8 @@ export async function resolvePublisherIdentities(
           ? followsAccountIdentity ? clean(owner?.name)! : clean(profile?.displayName)!
           : NEUTRAL_PUBLISHER_NAME,
         image: profileIsPublished
-          ? followsAccountIdentity ? normalizePublicAvatarRef(owner?.avatar) : normalizePublicAvatarRef(profile?.avatarRef)
+          ? normalizePublicAvatarRef(profile?.avatarRef)
+            ?? (followsAccountIdentity ? normalizePublicAvatarRef(owner?.avatar) : null)
           : null,
         profileHref: profileIsPublished ? `/people/${encodeURIComponent(username!)}` : null,
         displayType: "person",

@@ -117,7 +117,7 @@ export const getPublicPersonProfileByUsername = cache(async (rawUsername: string
 
   if (!row?.username || !row.publicProfile) return null;
   const profile = row.publicProfile;
-  if (!isPublicCreatorProfileReadable({ visibility: profile.visibility, followAccountIdentity: profile.followAccountIdentity, displayName: profile.displayName, accountName: row.name, bio: profile.bio })) return null;
+  if (!isPublicCreatorProfileReadable({ ...profile, accountName: row.name })) return null;
   const personalWorkspace = await prisma.workspace.findFirst({
     where: { type: "personal", status: "active", createdByUserId: row.id },
     select: { id: true },
@@ -136,9 +136,8 @@ export const getPublicPersonProfileByUsername = cache(async (rawUsername: string
       displayName: profile.followAccountIdentity
         ? (row.name?.trim() || "سازنده رواج")
         : (profile.displayName?.trim() || "سازنده رواج"),
-      avatarRef: profile.followAccountIdentity
-        ? normalizePublicAvatarRef(row.avatar)
-        : normalizePublicAvatarRef(profile.avatarRef),
+      avatarRef: normalizePublicAvatarRef(profile.avatarRef)
+        ?? (profile.followAccountIdentity ? normalizePublicAvatarRef(row.avatar) : null),
       headline: profile.headline?.trim() || null,
       bio: profile.bio?.trim() || null,
       publicCity: profile.publicCity?.trim() || null,

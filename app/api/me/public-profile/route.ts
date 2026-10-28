@@ -132,7 +132,7 @@ export async function GET() {
     loggedIn: true,
     userId: user.id,
     username: user.username,
-    publicUrl: user.username && isPublicCreatorProfileReadable({ visibility: profile.visibility, followAccountIdentity: profile.followAccountIdentity, displayName: profile.displayName, accountName: user.name, bio: profile.bio }) ? `/people/${encodeURIComponent(user.username)}` : null,
+    publicUrl: user.username && isPublicCreatorProfileReadable({ ...profile, accountName: user.name }) ? `/people/${encodeURIComponent(user.username)}` : null,
     profile,
     // These are owner-only suggestions. They never become public unless the
     // user explicitly copies them into the form and saves the public profile,
