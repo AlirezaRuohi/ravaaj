@@ -812,14 +812,13 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
   const publicPublisherIdentity = publisherIdentity
     ? resolveCreatorDisplayIdentity(publisherIdentity.displayName, publisherIdentity.profileHref)
     : null;
-  const creatorProfileHref =
-    publicPublisherIdentity?.profileHref
-    && workspaceCreator?.type === "organization"
-    && workspaceCreator.status === "active"
-    && PUBLIC_REVIEW_STATUSES.includes(p.status)
-    && workspaceCreator.slug
+  const creatorProfileHref = publicPublisherIdentity?.profileHref
+    ? workspaceCreator?.status === "active"
+      && PUBLIC_REVIEW_STATUSES.includes(p.status)
+      && workspaceCreator.slug
       ? `/creators/${encodeURIComponent(workspaceCreator.slug)}`
-      : publicPublisherIdentity?.profileHref ?? null;
+      : publicPublisherIdentity.profileHref
+    : null;
 
   const creator = baseCreator
     ? publisherIdentity
