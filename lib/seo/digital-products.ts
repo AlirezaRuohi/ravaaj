@@ -1,7 +1,7 @@
 import type { Prisma } from "@prisma/client";
 
 export const DIGITAL_PRODUCT_KINDS = [
-  "website", "web", "saas", "mobile", "app", "application", "tool", "digital",
+  "website", "web", "saas", "mobile", "app", "application", "tool", "digital", "automation", "agent", "bot",
 ] as const;
 
 export const DIGITAL_PRODUCT_CATEGORIES = [

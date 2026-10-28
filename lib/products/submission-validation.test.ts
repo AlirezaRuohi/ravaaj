@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { normalizeProductViewingUrl, validateProductSubmissionStep } from "./submission-validation";
-import { PRODUCT_PRIMARY_CATEGORIES, isProductSubmissionCategory } from "./submission-policy";
+import { PRODUCT_PRIMARY_CATEGORIES, PRODUCT_PRIMARY_KIND_OPTIONS, isDigitalProductSubmissionKind, isProductSubmissionCategory, productSubmissionKindLabel, resolveProductSubmissionKind } from "./submission-policy";
 
 const demoLinkIssues = (demoUrl: unknown, requirePublicationFields = true) =>
   validateProductSubmissionStep({ demoUrl }, 1, { requirePublicationFields });
@@ -86,4 +86,26 @@ test("existing legacy categories remain valid without being shown as new main ca
     assert.equal(PRODUCT_PRIMARY_CATEGORIES.some((title) => title === legacy), false);
   }
   assert.equal(isProductSubmissionCategory("محصول فیزیکی"), false);
+});
+
+
+test("primary product type selector offers exactly the five agreed categories", () => {
+  assert.deepEqual(PRODUCT_PRIMARY_KIND_OPTIONS.map((option) => option.value), ["website", "app", "automation", "agent", "bot"]);
+  assert.deepEqual(PRODUCT_PRIMARY_KIND_OPTIONS.map((option) => option.label), ["وب‌سایت", "اپلیکیشن", "اتوماسیون", "ایجنت", "بات"]);
+  for (const option of PRODUCT_PRIMARY_KIND_OPTIONS) {
+    assert.equal(resolveProductSubmissionKind(option.value), option.value);
+    assert.equal(isDigitalProductSubmissionKind(option.value), true);
+    assert.equal(productSubmissionKindLabel(option.value), option.label);
+    const input = {
+      name: "محصول نمونه",
+      kind: option.value,
+      category: "برنامه‌نویسی و فناوری",
+      tagline: "توضیح کوتاه",
+      shortDescription: "معرفی محصول",
+      description: "محصول دیجیتال",
+      stage: "ایده اولیه",
+    };
+    assert.deepEqual(validateProductSubmissionStep(input, 0, { requirePublicationFields: true }), [], option.value);
+    assert.deepEqual(validateProductSubmissionStep({ ...input, category: "" }, 0, { requirePublicationFields: true }).map((issue) => issue.field), ["category"], option.value);
+  }
 });

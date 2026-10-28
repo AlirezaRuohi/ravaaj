@@ -1647,7 +1647,7 @@ type ProductEditValues = {
 type ProductOptionItem = { slug: string; name: string; tagline?: string; cover?: string; icon?: string; category?: string };
 
 
-const PRODUCT_EDIT_CATEGORIES = ["اپلیکیشن موبایل", "وب‌سایت و SaaS", "ابزار دیجیتال", "محصول فیزیکی", "خدمات", "سخت‌افزار"];
+const PRODUCT_EDIT_CATEGORIES = ["کسب‌وکار و بهره‌وری", "بازاریابی و فروش", "برنامه‌نویسی و فناوری", "طراحی و تولید محتوا", "آموزش و یادگیری", "مالی و حسابداری", "سلامت و سبک زندگی", "بازی و سرگرمی", "ارتباطات و شبکه‌های اجتماعی", "ابزارها و خدمات آنلاین"];
 const PRODUCT_EDIT_STAGES = ["ایده اولیه", "در حال ساخت", "نسخه آزمایشی", "آماده عرضه"];
 const PRODUCT_EDIT_LANGUAGES = ["فارسی", "انگلیسی", "فارسی و انگلیسی", "چندزبانه", "وابسته به بازار هدف"];
 const PRODUCT_EDIT_ACCESS_MODELS = ["رایگان", "پرداخت یک‌باره", "اشتراک ماهانه", "فریمیوم", "دعوت‌نامه‌ای", "سفارشی"];
@@ -3170,7 +3170,7 @@ function ProductManageDetail({
 
               <div className="grid min-w-0 max-w-full grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-2">
                   <DashboardEditInput label="نام محصول" value={editValues.name} onChange={(v) => setEditField("name", v)} />
-                  <DashboardEditSelect label="دسته‌بندی" value={editValues.category} onChange={(v) => setEditField("category", v)} options={PRODUCT_EDIT_CATEGORIES} placeholder="انتخاب دسته‌بندی" />
+                  <DashboardEditSelect label="دسته‌بندی" value={editValues.category} onChange={(v) => setEditField("category", v)} options={editValues.category && !PRODUCT_EDIT_CATEGORIES.includes(editValues.category) ? [editValues.category, ...PRODUCT_EDIT_CATEGORIES] : PRODUCT_EDIT_CATEGORIES} placeholder="انتخاب حوزه کاربرد" />
 
                   <div className="md:col-span-2">
                     <DashboardEditTextArea label="توضیح زیر عنوان" value={editValues.shortDescription || editValues.tagline} onChange={setProductSummaryField} maxLength={PRODUCT_SHORT_DESCRIPTION_MAX_LENGTH} rows={2} />

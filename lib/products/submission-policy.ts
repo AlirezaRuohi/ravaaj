@@ -1,9 +1,17 @@
 export const PRODUCT_PUBLICATION_TERMS_VERSION = "2026-10-02";
 export const PRODUCT_MAX_TAGS = 3;
 
+export const PRODUCT_PRIMARY_KIND_OPTIONS = [
+  { value: "website", label: "وب‌سایت", digital: true },
+  { value: "app", label: "اپلیکیشن", digital: true },
+  { value: "automation", label: "اتوماسیون", digital: true },
+  { value: "agent", label: "ایجنت", digital: true },
+  { value: "bot", label: "بات", digital: true },
+] as const;
+
 export const PRODUCT_SUBMISSION_KINDS = [
-  { value: "app", label: "اپلیکیشن موبایل", digital: true },
-  { value: "website", label: "وب‌سایت و SaaS", digital: true },
+  ...PRODUCT_PRIMARY_KIND_OPTIONS,
+
   { value: "digital", label: "ابزار دیجیتال", digital: true },
   { value: "physical", label: "محصول فیزیکی", digital: false },
   { value: "hardware", label: "سخت‌افزار", digital: false },
@@ -101,6 +109,13 @@ export function resolveProductSubmissionKind(value: unknown, legacyCategory?: un
     app: "app",
     application: "app",
     mobile: "app",
+    "اپلیکیشن": "app",
+    automation: "automation",
+    "اتوماسیون": "automation",
+    agent: "agent",
+    "ایجنت": "agent",
+    bot: "bot",
+    "بات": "bot",
     "اپلیکیشن موبایل": "app",
     website: "website",
     web: "website",
@@ -132,7 +147,7 @@ export function isProductSubmissionKind(value: unknown): value is ProductSubmiss
 
 export function isDigitalProductSubmissionKind(value: unknown) {
   const kind = resolveProductSubmissionKind(value);
-  return kind === "app" || kind === "website" || kind === "digital";
+  return kind === "app" || kind === "website" || kind === "digital" || kind === "automation" || kind === "agent" || kind === "bot";
 }
 
 export function productSubmissionKindLabel(value: unknown) {

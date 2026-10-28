@@ -52,7 +52,7 @@ export function productLifecycleStageLabelFa(stage: ProductLifecycleStage): Prod
 export const PRODUCT_DISCOVERY_KIND_DB_VALUES: Record<Exclude<ProductDiscoveryKind, "unknown">, readonly string[]> = {
   website: ["website", "web", "saas"],
   app: ["mobile", "app", "application"],
-  digital: ["tool", "digital"],
+  digital: ["tool", "digital", "automation", "agent", "bot"],
   physical: ["physical"],
   hardware: ["hardware"],
   service: ["service", "services"],

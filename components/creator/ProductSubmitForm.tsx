@@ -63,7 +63,7 @@ import {
 import {
   PRODUCT_MAX_TAGS,
   PRODUCT_PRIMARY_CATEGORIES,
-  PRODUCT_SUBMISSION_KINDS,
+  PRODUCT_PRIMARY_KIND_OPTIONS,
   isDigitalProductSubmissionKind,
   productSubmissionKindLabel,
   type ProductSubmissionCategoryTitle,
@@ -224,7 +224,7 @@ const INITIAL_FORM: ProductFormData = {
 };
 
 const CATEGORIES: ProductCategory[] = [...PRODUCT_PRIMARY_CATEGORIES];
-const KIND_OPTIONS = PRODUCT_SUBMISSION_KINDS.map((item) => ({ value: item.value, label: item.label }));
+const KIND_OPTIONS = PRODUCT_PRIMARY_KIND_OPTIONS.map((item) => ({ value: item.value, label: item.label }));
 
 const STAGES: ProductStage[] = [
   "ایده اولیه",
@@ -248,9 +248,12 @@ const PLATFORM_OPTIONS_BY_KIND: Partial<Record<ProductSubmissionKind, string[]>>
   app: ["Android", "iOS", "Android و iOS", "وب‌اپلیکیشن", "PWA"],
   website: ["وب", "SaaS", "PWA", "API", "افزونه مرورگر"],
   digital: ["وب", "دسکتاپ", "موبایل", "افزونه مرورگر", "بات تلگرام", "API"],
+  automation: ["وب", "دسکتاپ", "موبایل", "API"],
+  agent: ["وب", "دسکتاپ", "موبایل", "API"],
+  bot: ["تلگرام", "سروش پلاس", "دیسکورد", "وب", "API"],
 };
-const KIND_HAS_LANGUAGE: ProductSubmissionKind[] = ["app", "website", "digital"];
-const KIND_HAS_ACCESS_MODEL: ProductSubmissionKind[] = ["app", "website", "digital", "service"];
+const KIND_HAS_LANGUAGE: ProductSubmissionKind[] = ["app", "website", "digital", "automation", "agent", "bot"];
+const KIND_HAS_ACCESS_MODEL: ProductSubmissionKind[] = ["app", "website", "digital", "automation", "agent", "bot", "service"];
 const DEFAULT_SUGGESTED_TAGS = ["نوآوری", "کسب‌وکار", "کاربردی"];
 const CATEGORY_TAG_SUGGESTIONS: Partial<Record<ProductSubmissionCategoryTitle, string[]>> = {
   "کسب‌وکار و بهره‌وری": ["بهره‌وری", "مدیریت تیم", "اتوماسیون"],
@@ -267,6 +270,9 @@ const CATEGORY_TAG_SUGGESTIONS: Partial<Record<ProductSubmissionCategoryTitle, s
   "آموزش و یادگیری": ["آموزش", "یادگیری", "مهارت"],
 };
 const KIND_TAG_SUGGESTIONS: Partial<Record<ProductSubmissionKind, string[]>> = {
+  automation: ["اتوماسیون", "مدیریت فرآیند", "گردش کار"],
+  agent: ["ایجنت", "دستیار هوشمند", "هوش مصنوعی"],
+  bot: ["بات", "پیام‌رسان", "ربات هوشمند"],
   physical: ["محصول فیزیکی", "طراحی صنعتی", "روزمره"],
   hardware: ["سخت‌افزار", "IoT", "نمونه اولیه"],
   service: ["خدمات", "مشاوره", "پشتیبانی"],
@@ -977,7 +983,7 @@ function Step1({ form, setForm, errors }: { form: ProductFormData; setForm: Disp
             />
           </div>
           <div>
-            <FieldLabel required>نوع عرضه</FieldLabel>
+            <FieldLabel required>دسته اصلی محصول</FieldLabel>
             <SelectInput
               value={form.kind}
               onChange={(value) => setForm((current) => ({
@@ -985,8 +991,10 @@ function Step1({ form, setForm, errors }: { form: ProductFormData; setForm: Disp
                 kind: value as ProductKind,
                 category: isDigitalProductSubmissionKind(value) ? current.category : "",
               }))}
-              options={KIND_OPTIONS}
-              placeholder="انتخاب نوع عرضه"
+              options={form.kind && !KIND_OPTIONS.some((option) => option.value === form.kind)
+                ? [{ value: form.kind, label: productSubmissionKindLabel(form.kind) + " (دسته قبلی)" }, ...KIND_OPTIONS]
+                : [...KIND_OPTIONS]}
+              placeholder="انتخاب دسته اصلی محصول"
               fieldName="kind"
               error={errors.kind}
             />
@@ -995,14 +1003,14 @@ function Step1({ form, setForm, errors }: { form: ProductFormData; setForm: Disp
 
         {isDigitalProductSubmissionKind(form.kind) ? (
           <div className="mt-4">
-            <FieldLabel required>دسته اصلی محصول</FieldLabel>
+            <FieldLabel required>حوزه کاربرد محصول</FieldLabel>
             <SelectInput
               value={form.category}
               onChange={(value) => setForm((current) => ({ ...current, category: value as ProductCategory }))}
               options={form.category && !CATEGORIES.includes(form.category)
                 ? [{ value: form.category, label: form.category + " (دسته‌بندی قبلی)" }, ...CATEGORIES]
                 : CATEGORIES}
-              placeholder="انتخاب دسته اصلی"
+              placeholder="انتخاب حوزه کاربرد"
               fieldName="category"
               error={errors.category}
             />

@@ -100,10 +100,10 @@ export function validateProductSubmission(
     if (!text(input.name)) add("name", "نام محصول را وارد کن.", 0);
     const kind = resolveProductSubmissionKind(input.kind, input.category);
     if (!kind || !isProductSubmissionKind(kind)) {
-      add("kind", "نوع عرضه محصول را انتخاب کن.", 0);
+      add("kind", "دسته اصلی محصول را انتخاب کن.", 0);
     }
     if (kind && isDigitalProductSubmissionKind(kind) && (!text(input.category) || !isProductSubmissionCategory(input.category))) {
-      add("category", "برای محصول دیجیتال یک دسته کاربردی معتبر انتخاب کن.", 0);
+      add("category", "حوزه کاربرد معتبر برای محصول انتخاب کن.", 0);
     }
     const tags = Array.isArray(input.tags)
       ? input.tags.map((item) => text(item)).filter(Boolean)

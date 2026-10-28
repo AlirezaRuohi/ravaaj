@@ -76,7 +76,7 @@ async function createProduct(request: Request) {
   const limit = await consumeRateLimit({ namespace: "product-create", identifier: user.id, limit: 12, windowSeconds: 60 * 60 });
   if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
 
-  const textFields: Record<string, string> = { name: "نام محصول", tagline: "شعار محصول", shortDescription: "توضیح کوتاه", description: "توضیحات", kind: "نوع عرضه", category: "دسته کاربردی", stage: "مرحله محصول", draftSlug: "شناسه پیش‌نویس" };
+  const textFields: Record<string, string> = { name: "نام محصول", tagline: "شعار محصول", shortDescription: "توضیح کوتاه", description: "توضیحات", kind: "دسته اصلی محصول", category: "حوزه کاربرد", stage: "مرحله محصول", draftSlug: "شناسه پیش‌نویس" };
   const parsed = productSubmissionSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
