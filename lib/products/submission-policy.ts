@@ -48,7 +48,23 @@ export const PRODUCT_APPLICATION_CATEGORIES = [
 export type ProductApplicationCategoryKey = (typeof PRODUCT_APPLICATION_CATEGORIES)[number]["key"];
 export type ProductApplicationCategoryTitle = (typeof PRODUCT_APPLICATION_CATEGORIES)[number]["title"];
 
-export const PRODUCT_SUBMISSION_CATEGORIES = PRODUCT_APPLICATION_CATEGORIES.map((category) => category.title);
+export const PRODUCT_PRIMARY_CATEGORIES = [
+  "کسب‌وکار و بهره‌وری",
+  "بازاریابی و فروش",
+  "برنامه‌نویسی و فناوری",
+  "طراحی و تولید محتوا",
+  "آموزش و یادگیری",
+  "مالی و حسابداری",
+  "سلامت و سبک زندگی",
+  "بازی و سرگرمی",
+  "ارتباطات و شبکه‌های اجتماعی",
+  "ابزارها و خدمات آنلاین",
+] as const;
+
+export type ProductPrimaryCategoryTitle = (typeof PRODUCT_PRIMARY_CATEGORIES)[number];
+export type ProductSubmissionCategoryTitle = ProductPrimaryCategoryTitle | ProductApplicationCategoryTitle;
+
+export const PRODUCT_SUBMISSION_CATEGORIES = [...PRODUCT_PRIMARY_CATEGORIES];
 
 export const PRODUCT_SUBMISSION_STAGES = [
   "ایده اولیه",
@@ -73,8 +89,10 @@ export function resolveProductApplicationCategory(value: unknown): ProductApplic
   return undefined;
 }
 
-export function isProductSubmissionCategory(value: unknown): value is ProductApplicationCategoryTitle {
-  return Boolean(resolveProductApplicationCategory(value) && PRODUCT_SUBMISSION_CATEGORIES.includes(resolveProductApplicationCategory(value)!));
+export function isProductSubmissionCategory(value: unknown): value is ProductSubmissionCategoryTitle {
+  const category = clean(value);
+  return PRODUCT_SUBMISSION_CATEGORIES.some((title) => title === category)
+    || Boolean(resolveProductApplicationCategory(category));
 }
 
 export function resolveProductSubmissionKind(value: unknown, legacyCategory?: unknown): ProductSubmissionKind | undefined {

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { normalizeProductViewingUrl, validateProductSubmissionStep } from "./submission-validation";
+import { PRODUCT_PRIMARY_CATEGORIES, isProductSubmissionCategory } from "./submission-policy";
 
 const demoLinkIssues = (demoUrl: unknown, requirePublicationFields = true) =>
   validateProductSubmissionStep({ demoUrl }, 1, { requirePublicationFields });
@@ -58,4 +59,31 @@ test("product review accepts a cover and at least one different gallery image", 
 
 test("drafts can be saved without images", () => {
   assert.deepEqual(mediaIssues("", [], false), []);
+});
+
+
+test("registration offers ten primary categories accepted by server validation", () => {
+  assert.equal(PRODUCT_PRIMARY_CATEGORIES.length, 10);
+  assert.equal(new Set(PRODUCT_PRIMARY_CATEGORIES).size, 10);
+  for (const category of PRODUCT_PRIMARY_CATEGORIES) {
+    assert.equal(isProductSubmissionCategory(category), true);
+    const issues = validateProductSubmissionStep({
+      name: "محصول نمونه",
+      kind: "website",
+      category,
+      tagline: "معرفی محصول",
+      shortDescription: "معرفی کوتاه محصول",
+      description: "توضیحات محصول",
+      stage: "ایده اولیه",
+    }, 0, { requirePublicationFields: true });
+    assert.deepEqual(issues.map((issue) => issue.field), [], category);
+  }
+});
+
+test("existing legacy categories remain valid without being shown as new main categories", () => {
+  for (const legacy of ["بهره‌وری و مدیریت کسب‌وکار", "برنامه‌نویسی و ساخت محصول"]) {
+    assert.equal(isProductSubmissionCategory(legacy), true);
+    assert.equal(PRODUCT_PRIMARY_CATEGORIES.some((title) => title === legacy), false);
+  }
+  assert.equal(isProductSubmissionCategory("محصول فیزیکی"), false);
 });

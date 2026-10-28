@@ -60,13 +60,13 @@ import {
   type ProductSubmissionValidationField,
   type ProductSubmissionValidationIssue,
 } from "@/lib/products/submission-validation";
-import { productCategories } from "@/lib/product-categories";
 import {
   PRODUCT_MAX_TAGS,
+  PRODUCT_PRIMARY_CATEGORIES,
   PRODUCT_SUBMISSION_KINDS,
   isDigitalProductSubmissionKind,
   productSubmissionKindLabel,
-  type ProductApplicationCategoryTitle,
+  type ProductSubmissionCategoryTitle,
   type ProductSubmissionKind,
 } from "@/lib/products/submission-policy";
 
@@ -95,7 +95,7 @@ export type ProductStage =
   | "آماده عرضه"
   | "عرضه شده";
 
-export type ProductCategory = "" | ProductApplicationCategoryTitle;
+export type ProductCategory = "" | ProductSubmissionCategoryTitle;
 export type ProductKind = "" | ProductSubmissionKind;
 
 export type PublishMode = "draft" | "review";
@@ -223,7 +223,7 @@ const INITIAL_FORM: ProductFormData = {
   acceptedTerms: false,
 };
 
-const CATEGORIES: ProductCategory[] = productCategories.map((category) => category.title);
+const CATEGORIES: ProductCategory[] = [...PRODUCT_PRIMARY_CATEGORIES];
 const KIND_OPTIONS = PRODUCT_SUBMISSION_KINDS.map((item) => ({ value: item.value, label: item.label }));
 
 const STAGES: ProductStage[] = [
@@ -252,8 +252,14 @@ const PLATFORM_OPTIONS_BY_KIND: Partial<Record<ProductSubmissionKind, string[]>>
 const KIND_HAS_LANGUAGE: ProductSubmissionKind[] = ["app", "website", "digital"];
 const KIND_HAS_ACCESS_MODEL: ProductSubmissionKind[] = ["app", "website", "digital", "service"];
 const DEFAULT_SUGGESTED_TAGS = ["نوآوری", "کسب‌وکار", "کاربردی"];
-const CATEGORY_TAG_SUGGESTIONS: Partial<Record<ProductApplicationCategoryTitle, string[]>> = {
+const CATEGORY_TAG_SUGGESTIONS: Partial<Record<ProductSubmissionCategoryTitle, string[]>> = {
+  "کسب‌وکار و بهره‌وری": ["بهره‌وری", "مدیریت تیم", "اتوماسیون"],
   "بهره‌وری و مدیریت کسب‌وکار": ["بهره‌وری", "مدیریت تیم", "اتوماسیون"],
+  "برنامه‌نویسی و فناوری": ["برنامه‌نویسی", "زیرساخت", "امنیت"],
+  "سلامت و سبک زندگی": ["سلامت", "ورزش", "سبک زندگی"],
+  "بازی و سرگرمی": ["بازی", "سرگرمی", "تعاملی"],
+  "ارتباطات و شبکه‌های اجتماعی": ["ارتباطات", "پیام‌رسان", "جامعه آنلاین"],
+  "ابزارها و خدمات آنلاین": ["ابزار آنلاین", "خدمات دیجیتال", "کاربردی"],
   "بازاریابی و فروش": ["بازاریابی", "فروش", "رشد"],
   "برنامه‌نویسی و ساخت محصول": ["برنامه‌نویسی", "توسعه محصول", "ابزار توسعه"],
   "طراحی و تولید محتوا": ["طراحی", "تولید محتوا", "خلاقیت"],
@@ -989,12 +995,14 @@ function Step1({ form, setForm, errors }: { form: ProductFormData; setForm: Disp
 
         {isDigitalProductSubmissionKind(form.kind) ? (
           <div className="mt-4">
-            <FieldLabel required>دسته کاربردی</FieldLabel>
+            <FieldLabel required>دسته اصلی محصول</FieldLabel>
             <SelectInput
               value={form.category}
               onChange={(value) => setForm((current) => ({ ...current, category: value as ProductCategory }))}
-              options={CATEGORIES}
-              placeholder="انتخاب دسته کاربردی"
+              options={form.category && !CATEGORIES.includes(form.category)
+                ? [{ value: form.category, label: form.category + " (دسته‌بندی قبلی)" }, ...CATEGORIES]
+                : CATEGORIES}
+              placeholder="انتخاب دسته اصلی"
               fieldName="category"
               error={errors.category}
             />
