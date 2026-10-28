@@ -12,6 +12,7 @@ import { isDatabaseSchemaDriftError } from "@/lib/db/schema-compat";
 import { resolvePublicTeamDestination } from "@/lib/public-profiles/navigation";
 import { isPublicCreatorProfileReadable } from "@/lib/public-profiles/publication-policy";
 import {
+  normalizePublicAvatarRef,
   normalizePublicHttpUrl,
   normalizePublicSocialLinks,
   normalizePublicSpecialties,
