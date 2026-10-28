@@ -9,6 +9,7 @@ import { withApiErrors } from "../http/api-errors";
 import { PublicRequestError } from "../http/public-request-error";
 import { productMutationFailure } from "../products/mutation-errors";
 import { productSubmissionSchema } from "../products/submission-schema";
+import { PRODUCT_LANDING_KIND_DB_VALUES } from "../products/presentation";
 import { validateProductSubmission } from "../products/submission-validation";
 import { isProductSubmissionCategory, isProductSubmissionStage } from "../products/submission-policy";
 import { resolveProductCategoryQuery } from "../product-categories";
@@ -28,6 +29,7 @@ function loadRoute(file: string, prisma: unknown, access: () => Promise<unknown>
     "@/lib/products/submission-validation": { validateProductSubmission },
     "@/lib/products/submission-policy": { isProductSubmissionCategory, isProductSubmissionStage },
     "@/lib/product-categories": { resolveProductCategoryQuery },
+    "@/lib/products/presentation": { PRODUCT_LANDING_KIND_DB_VALUES },
     "@/lib/auth/session": { getSessionUserId: async () => "user-1" },
     "@/lib/db/prisma": { prisma },
     "@/lib/public-profiles/publisher-identity": {
