@@ -1386,7 +1386,7 @@ export default function CampaignSubmitForm({
           </div>
         ) : null}
 
-        <CampaignCreatorVerificationGate key={ownerWorkspaceId ?? "unselected"} workspaceId={ownerWorkspaceId} enabled={!isEditing}>
+        <CampaignCreatorVerificationGate key={ownerWorkspaceId ?? "unselected"} workspaceId={ownerWorkspaceId} enabled={!isEditing} allowSubmissionForReview>
         <div className="rounded-[2rem] border border-violet-100 bg-gradient-to-b from-white to-violet-50/25 p-3 shadow-[0_24px_80px_rgba(76,29,149,0.07)] sm:p-5">
           {step === 0 ? (
             <div className="grid gap-5 lg:grid-cols-[1.05fr_0.95fr]">
