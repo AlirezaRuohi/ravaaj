@@ -21,7 +21,7 @@ export function RequiredFieldsTooltip({
 
   return (
     <span
-      className={`group relative inline-flex min-w-0 ${className}`}
+      className={`group relative inline-grid min-w-0 ${className}`}
       tabIndex={disabled && items.length ? 0 : undefined}
       aria-describedby={items.length ? tooltipId : undefined}
     >
