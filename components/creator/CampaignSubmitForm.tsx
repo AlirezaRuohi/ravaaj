@@ -1,6 +1,7 @@
 "use client";
 
 import MoneyInput from "@/components/forms/MoneyInput";
+import { RequiredFieldsTooltip } from "@/components/forms/RequiredFieldsTooltip";
 
 
 import { RuntimeImage } from "@/components/media/RuntimeImage";
@@ -1080,6 +1081,46 @@ export default function CampaignSubmitForm({
     return canCompleteStep(3);
   }
 
+  function missingFieldsForStep(target: number = step): string[] {
+    if (target === 3) {
+      return Array.from(new Set([
+        ...missingFieldsForStep(0),
+        ...missingFieldsForStep(1),
+        ...missingFieldsForStep(2),
+        !form.agreeTerms ? "پذیرش شرایط استفاده" : "",
+        !isEditing && !ownerWorkspaceId ? "انتخاب هویت منتشرکننده" : "",
+      ].filter(Boolean)));
+    }
+
+    const missing: string[] = [];
+    if (target === 0) {
+      if (form.title.trim().length < 4) missing.push("عنوان همراهی (حداقل ۴ نویسه)");
+      if (!form.category.trim()) missing.push("دسته‌بندی همراهی");
+      if (!form.coverImageUrl.trim()) missing.push("تصویر کاور");
+    }
+    if (target === 1) {
+      if (!form.campaignType) missing.push("نوع همراهی");
+      if (!form.durationDays) missing.push("مدت زمان همراهی");
+      if (!fundingSetupValidation.ok) {
+        if (fundingSetupValidation.errors.length) missing.push(...fundingSetupValidation.errors);
+        else missing.push("اطلاعات مالی همراهی");
+      }
+    }
+    if (target === 2) {
+      if (form.pitch.trim().length < 30) missing.push("شرح همراهی (حداقل ۳۰ نویسه)");
+      if (!financialTermsLocked && !financialValidation.ok) {
+        if (financialValidation.errors.length) missing.push(...financialValidation.errors);
+        else missing.push("جزئیات مالی و سطح‌های همراهی");
+      }
+      if (!financialTermsLocked && form.campaignType === "pre-order" && (!form.deliveryDate || !deliveryDateIsValid)) {
+        missing.push("زمان تقریبی تکمیل پروژه");
+      }
+    }
+    return Array.from(new Set(missing.filter(Boolean)));
+  }
+
+  const actionMissingFields = missingFieldsForStep(step);
+
   function appendCampaignUploadOwner(data: FormData) {
     data.append("entityType", isEditing ? "campaign" : "user");
     data.append("entityId", isEditing ? editSlug : "self");
@@ -1669,14 +1710,18 @@ export default function CampaignSubmitForm({
               <ArrowRight className="h-4 w-4" /> قبلی
             </button>
             {step < STEPS.length - 1 ? (
+              <RequiredFieldsTooltip missingFields={actionMissingFields} disabled={!canCompleteStep(step) || loading || uploadingCover || uploadingGallery || uploadingVideo} className="w-full sm:w-auto">
               <button type="button" onClick={() => changeStep(step + 1)} disabled={!canCompleteStep(step) || loading || uploadingCover || uploadingGallery || uploadingVideo} className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-violet-700 px-6 text-sm font-black text-white shadow-lg shadow-violet-100 transition hover:-translate-y-0.5 hover:bg-violet-800 disabled:translate-y-0 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none sm:w-auto">
                 ادامه <ArrowLeft className="h-4 w-4" />
               </button>
+              </RequiredFieldsTooltip>
             ) : (
-              <button type="button" onClick={handleSubmit} disabled={!isValid() || loading || uploadingCover || uploadingGallery || uploadingVideo} className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-violet-700 px-6 text-sm font-black text-white shadow-lg shadow-violet-100 transition hover:-translate-y-0.5 hover:bg-violet-800 disabled:translate-y-0 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none sm:w-auto">
+              <RequiredFieldsTooltip missingFields={actionMissingFields} disabled={!isValid() || loading || uploadingCover || uploadingGallery || uploadingVideo || (!isEditing && !ownerWorkspaceId)} className="w-full sm:w-auto">
+              <button type="button" onClick={handleSubmit} disabled={!isValid() || loading || uploadingCover || uploadingGallery || uploadingVideo || (!isEditing && !ownerWorkspaceId)} className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-violet-700 px-6 text-sm font-black text-white shadow-lg shadow-violet-100 transition hover:-translate-y-0.5 hover:bg-violet-800 disabled:translate-y-0 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none sm:w-auto">
                 {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
                 {loading ? (isEditing ? "در حال ذخیره…" : "در حال ارسال…") : (isEditing ? "ذخیره تغییرات" : "ارسال برای بررسی")}
               </button>
+              </RequiredFieldsTooltip>
             )}
           </div>
         </div>
