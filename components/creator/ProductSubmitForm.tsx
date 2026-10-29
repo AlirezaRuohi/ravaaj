@@ -2640,6 +2640,18 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
     changeStep(step - 1);
   }
 
+  function getActionMissingFields() {
+    const missing = validateProductSubmissionStep(
+      submissionPayloadForValidation(),
+      step,
+      { requirePublicationFields: true },
+    ).map((issue) => issue.message);
+    if (step === STEPS.length - 1 && !isEditMode && !ownerWorkspaceId) {
+      missing.push("هویت منتشرکننده را انتخاب کن.");
+    }
+    return missing;
+  }
+
   async function handleSubmit() {
     if (mediaBusy) {
       setError("تا پایان آپلود فایل‌ها صبر کن.");
@@ -2709,15 +2721,6 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
     } finally {
       setLoading(false);
     }
-  }
-
-  const actionMissingFields = validateProductSubmissionStep(
-    submissionPayloadForValidation(),
-    step,
-    { requirePublicationFields: true },
-  ).map((issue) => issue.message);
-  if (step === STEPS.length - 1 && !isEditMode && !ownerWorkspaceId) {
-    actionMissingFields.push("هویت منتشرکننده را انتخاب کن.");
   }
 
   if (submitted) {
@@ -2839,7 +2842,7 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
           <WizardActions
             step={step}
             canNext={canNextStep()}
-            missingFields={actionMissingFields}
+            missingFields={getActionMissingFields()}
             loading={loading || draftSaving || Boolean(mediaBusy)}
             onBack={handleBack}
             onNext={handleNext}
