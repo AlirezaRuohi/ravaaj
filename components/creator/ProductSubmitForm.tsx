@@ -1,6 +1,6 @@
 "use client";
 
-
+import { RequiredFieldsTooltip } from "@/components/forms/RequiredFieldsTooltip";
 import { RuntimeImage } from "@/components/media/RuntimeImage";
 import { uploadManagedMedia } from "@/lib/media/client-upload";
 import Link from "next/link";
@@ -900,6 +900,7 @@ function TagEditorCard({
 function WizardActions({
   step,
   canNext,
+  missingFields,
   loading,
   onBack,
   onNext,
@@ -910,6 +911,7 @@ function WizardActions({
 }: {
   step: number;
   canNext: boolean;
+  missingFields: string[];
   loading: boolean;
   onBack: () => void;
   onNext: () => void;
@@ -941,15 +943,17 @@ function WizardActions({
           ذخیره پیش‌نویس
         </button>
       ) : null}
+      <RequiredFieldsTooltip missingFields={missingFields} disabled={loading || !canNext || (isFinal && missingFields.length > 0)} className="w-full">
       <button
         type="button"
         onClick={isFinal ? onSubmit : onNext}
-        disabled={loading || !canNext}
+        disabled={loading || !canNext || (isFinal && missingFields.length > 0)}
         className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-violet-600 px-6 text-sm font-black text-white shadow-lg shadow-violet-200 transition hover:-translate-y-0.5 hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-45 sm:h-14 sm:w-auto"
       >
         {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : isFinal ? <Send className="h-5 w-5" /> : <ArrowLeft className="h-5 w-5" />}
         {loading ? "در حال ارسال..." : isFinal ? finalLabel : "ادامه"}
       </button>
+      </RequiredFieldsTooltip>
     </div>
   );
 }
@@ -2707,6 +2711,15 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
     }
   }
 
+  const actionMissingFields = validateProductSubmissionStep(
+    submissionPayloadForValidation(),
+    step,
+    { requirePublicationFields: true },
+  ).map((issue) => issue.message);
+  if (step === STEPS.length - 1 && !isEditMode && !ownerWorkspaceId) {
+    actionMissingFields.push("هویت منتشرکننده را انتخاب کن.");
+  }
+
   if (submitted) {
     return (
       <div className={embedded ? "w-full pt-10 sm:pt-16" : "min-h-screen bg-slate-50 px-4 py-20 sm:py-24"}>
@@ -2826,6 +2839,7 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
           <WizardActions
             step={step}
             canNext={canNextStep()}
+            missingFields={actionMissingFields}
             loading={loading || draftSaving || Boolean(mediaBusy)}
             onBack={handleBack}
             onNext={handleNext}
