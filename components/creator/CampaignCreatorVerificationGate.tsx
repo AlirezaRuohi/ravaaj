@@ -48,10 +48,12 @@ function requirementsFor(type: "personal" | "organization", workspaceId: string)
 export function CampaignCreatorVerificationGate({
   workspaceId,
   enabled,
+  allowSubmissionForReview = false,
   children,
 }: {
   workspaceId: string | null;
   enabled: boolean;
+  allowSubmissionForReview?: boolean;
   children: React.ReactNode;
 }) {
   const [snapshot, setSnapshot] = useState<VerificationSnapshot>({ status: "loading" });
@@ -133,6 +135,57 @@ export function CampaignCreatorVerificationGate({
     } finally {
       setSending(false);
     }
+  }
+
+  if (allowSubmissionForReview) {
+    return (
+      <div className="space-y-4">
+        {!isVerified && workspaceId ? (
+          <section role="status" aria-live="polite" className="rounded-2xl border border-amber-200 bg-amber-50/80 p-4 text-right text-xs font-bold leading-7 text-amber-950 sm:px-5">
+            <div className="flex items-start gap-2">
+              <ShieldCheck className="mt-1 h-5 w-5 shrink-0 text-amber-700" />
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-black">ثبت همراهی برای بررسی آزاد است</p>
+                <p className="mt-1">
+                  فرم را تکمیل کن و همراهی را برای بررسی بفرست. انتشار عمومی و فعال‌سازی پرداخت، بعد از تأیید احراز سازنده و سایر شرایط لازم انجام می‌شود.
+                </p>
+                {snapshot.status === "ready" ? (
+                  <p className="mt-2 text-amber-800">
+                    {isPending
+                      ? "درخواست احراز این هویت در انتظار تأیید مدیریت است."
+                      : rejected
+                        ? "درخواست احراز قبلی رد شده و نیاز به بررسی دوباره دارد."
+                        : missing.length
+                          ? `برای تأیید احراز، ${missing.join("، ")} را تکمیل کن.`
+                          : "اطلاعات احراز تکمیل شده و می‌توانی درخواست تأیید ثبت کنی."}
+                  </p>
+                ) : snapshot.status === "error" ? (
+                  <p className="mt-2 text-amber-800">وضعیت احراز فعلاً دریافت نشد؛ این مشکل مانع ارسال همراهی برای بررسی نیست.</p>
+                ) : null}
+                {actionError ? <p className="mt-2 text-rose-700">{actionError}</p> : null}
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <Link href={snapshot.status === "ready" && snapshot.workspaceType === "organization"
+                    ? `/me/workspaces?view=identity&workspace=${encodeURIComponent(workspaceId)}`
+                    : ACCOUNT_HREF} className="inline-flex min-h-9 items-center rounded-xl border border-amber-300 bg-white px-3 text-[11px] font-black text-amber-900 transition hover:bg-amber-100">
+                    تکمیل اطلاعات احراز
+                  </Link>
+                  {actionPossible ? (
+                    <button type="button" disabled={sending} onClick={() => void requestVerification()} className="inline-flex min-h-9 cursor-pointer items-center rounded-xl bg-violet-700 px-3 text-[11px] font-black text-white disabled:opacity-50">
+                      {sending ? "در حال ارسال…" : "ارسال درخواست احراز"}
+                    </button>
+                  ) : snapshot.status === "error" ? (
+                    <button type="button" onClick={refreshVerification} className="inline-flex min-h-9 cursor-pointer items-center rounded-xl border border-amber-300 bg-white px-3 text-[11px] font-black text-amber-900">
+                      بررسی دوباره احراز
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+            </div>
+          </section>
+        ) : null}
+        {children}
+      </div>
+    );
   }
 
   return (
