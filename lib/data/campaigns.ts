@@ -480,6 +480,7 @@ export type CampaignListQuery = {
   gift?: string;
   quick?: "all" | "active" | "closest" | "fresh" | "ending" | "demo" | "verified";
   sort?: "suggested" | "closest" | "funded" | "supporters" | "newest";
+  includeTotal?: boolean;
 };
 
 export async function dbListHamrahiPage(query: CampaignListQuery) {
@@ -533,24 +534,25 @@ export async function dbListHamrahiPage(query: CampaignListQuery) {
     const creatorJoin = workspaceAware
       ? Prisma.sql`LEFT JOIN "creators" cr ON (cr."workspaceId" = c."ownerWorkspaceId" OR (c."ownerWorkspaceId" IS NULL AND cr."userId" = u."id"))`
       : Prisma.sql`LEFT JOIN "creators" cr ON cr."userId" = u."id"`;
-    return Promise.all([
-      prisma.$queryRaw<Array<{ id: string }>>(Prisma.sql`
-        SELECT c."id" FROM "campaigns" c
-        LEFT JOIN "users" u ON u."id" = c."creatorId"
-        ${creatorJoin}
-        ${paymentJoin}
-        WHERE ${where}
-        ORDER BY ${order}
-        LIMIT ${limit} OFFSET ${offset}
-      `),
-      prisma.$queryRaw<Array<{ count: bigint }>>(Prisma.sql`
-        SELECT COUNT(*)::bigint AS "count" FROM "campaigns" c
-        LEFT JOIN "users" u ON u."id" = c."creatorId"
-        ${creatorJoin}
-        ${paymentJoin}
-        WHERE ${where}
-      `),
-    ]);
+    const idsQuery = prisma.$queryRaw<Array<{ id: string }>>(Prisma.sql`
+      SELECT c."id" FROM "campaigns" c
+      LEFT JOIN "users" u ON u."id" = c."creatorId"
+      ${creatorJoin}
+      ${paymentJoin}
+      WHERE ${where}
+      ORDER BY ${order}
+      LIMIT ${limit} OFFSET ${offset}
+    `);
+    const countQuery = query.includeTotal === false
+      ? Promise.resolve([] as Array<{ count: bigint }>)
+      : prisma.$queryRaw<Array<{ count: bigint }>>(Prisma.sql`
+          SELECT COUNT(*)::bigint AS "count" FROM "campaigns" c
+          LEFT JOIN "users" u ON u."id" = c."creatorId"
+          ${creatorJoin}
+          ${paymentJoin}
+          WHERE ${where}
+        `);
+    return Promise.all([idsQuery, countQuery]);
   }
 
   let workspaceAware = true;
