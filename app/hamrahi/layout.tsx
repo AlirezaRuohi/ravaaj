@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 
 export const dynamic = "force-dynamic";
 
-const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").replace(/\/$/, "");
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.ravaaj.ir").replace(/\/$/, "");
 const PAGE_PATH = "/hamrahi";
 const PAGE_URL = `${SITE_URL}${PAGE_PATH}`;
 const pageTitle = "کرادفاندینگ و همراهی با محصولات دیجیتال | رواج";
