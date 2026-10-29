@@ -47,11 +47,16 @@ export async function GET(request: Request) {
     const sortValue = search.get("sort");
     const sort = sortValue === "oldest" || sortValue === "popular" || sortValue === "support" ? sortValue : "newest";
     const options = { page, pageSize, query, category, kindGroup, primaryKind, statusGroups, sort } as const;
-    const [products, total] = await Promise.all([dbListProducts(options), dbCountProducts(options)]);
+    const includeTotal = search.get("includeTotal") !== "false";
+    const [products, total] = includeTotal
+      ? await Promise.all([dbListProducts(options), dbCountProducts(options)])
+      : [await dbListProducts(options), null] as const;
     return NextResponse.json(
       {
         products,
-        pagination: { page, pageSize, total, totalPages: Math.max(1, Math.ceil(total / pageSize)), hasMore: page * pageSize < total },
+        ...(total === null ? {} : {
+          pagination: { page, pageSize, total, totalPages: Math.max(1, Math.ceil(total / pageSize)), hasMore: page * pageSize < total },
+        }),
       },
       {
         headers: {
