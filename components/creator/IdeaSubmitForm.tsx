@@ -451,8 +451,8 @@ export default function IdeaSubmitForm({ embedded = false }: { embedded?: boolea
               <Send size={18} />
             )}
             {loading ? "در حال ارسال..." : "ثبت ایده"}
-          </butto
-          </RequiredFieldsTooltip>n>
+          </button>
+          </RequiredFieldsTooltip>
         </div>
       </div>
     </div>
