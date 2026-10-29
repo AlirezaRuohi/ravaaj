@@ -785,7 +785,7 @@ export default function RecommendedProductsSection() {
 
   useEffect(() => {
     let active = true;
-    fetch("/api/products?pageSize=24&sort=newest", { cache: "no-store" })
+    fetch("/api/products?pageSize=24&sort=newest&includeTotal=false", { cache: "no-store" })
       .then((response) => {
         if (!response.ok) throw new Error("products unavailable");
         return response.json();
@@ -799,7 +799,7 @@ export default function RecommendedProductsSection() {
     if (activeTab === "all") return;
     const controller = new AbortController();
     const requestKey = `${activeTab}:${retryKey}`;
-    fetch(`/api/products?primaryKind=${encodeURIComponent(activeTab)}&pageSize=24&sort=newest`, {
+    fetch(`/api/products?primaryKind=${encodeURIComponent(activeTab)}&pageSize=24&sort=newest&includeTotal=false`, {
       signal: controller.signal,
       cache: "no-store",
     })

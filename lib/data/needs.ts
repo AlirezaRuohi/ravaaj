@@ -744,6 +744,7 @@ async function listLegacyNeedsFromAdminRecords(options: {
   viewerUserId: string;
   includeOwnerNonPublic: boolean;
   ownerOnly?: boolean;
+  limit?: number;
 }): Promise<Need[]> {
   const [table] = await prisma.$queryRaw<Array<{ exists: boolean }>>(Prisma.sql`
     SELECT to_regclass(current_schema() || '.admin_records') IS NOT NULL AS "exists"
@@ -752,12 +753,18 @@ async function listLegacyNeedsFromAdminRecords(options: {
 
   const ownerExpression = Prisma.sql`COALESCE(NULLIF("data"->>'authorUserId', ''), NULLIF("data"->>'ownerId', ''), NULLIF("data"->>'userId', ''))`;
   const statusExpression = Prisma.sql`COALESCE(NULLIF("data"->>'status', ''), NULLIF("status", ''), 'pending_review')`;
+  const publicPredicate = Prisma.sql`(${statusExpression} IN ('approved', 'published') AND COALESCE("data"->'allowPublic', 'true'::jsonb) <> 'false'::jsonb)`;
   const ownerPredicate = options.includeOwnerNonPublic
     ? Prisma.sql`OR (${ownerExpression} = ${options.viewerUserId} AND ${statusExpression} <> 'removed')`
     : Prisma.empty;
   const visibilityPredicate = options.ownerOnly
     ? Prisma.sql`${ownerExpression} = ${options.viewerUserId} AND ${statusExpression} <> 'removed'`
-    : Prisma.sql`(${statusExpression} IN ('approved', 'published') ${ownerPredicate})`;
+    : Prisma.sql`(${publicPredicate} ${ownerPredicate})`;
+  const rowLimit = options.ownerOnly
+    ? 100
+    : typeof options.limit === "number" && Number.isFinite(options.limit)
+      ? Math.min(100, Math.max(1, Math.trunc(options.limit)))
+      : 100;
 
   return prisma.$queryRaw<Need[]>(Prisma.sql`
     SELECT
@@ -791,7 +798,7 @@ async function listLegacyNeedsFromAdminRecords(options: {
     WHERE "entity" = 'needs'
       AND ${visibilityPredicate}
     ORDER BY "createdAt" DESC
-    LIMIT 100
+    LIMIT ${rowLimit}
   `);
 }
 
@@ -806,6 +813,7 @@ async function listNeedsWithSchemaCompatibility(options: {
   viewerUserId: string;
   includeOwnerNonPublic: boolean;
   ownerOnly?: boolean;
+  limit?: number;
 }): Promise<Need[]> {
   const capabilities = await readNeedSchemaCapabilities();
   const essentialColumns = ["id", "slug", "title"];
@@ -839,7 +847,7 @@ async function listNeedsWithSchemaCompatibility(options: {
       ? Prisma.sql`COALESCE(NULLIF(lower("metadata"->>'contentKind'), ''), NULLIF(lower("metadata"->>'sourceKind'), ''), 'need') <> 'idea'`
       : Prisma.sql`TRUE`;
   const publicPredicate = has("status")
-    ? Prisma.sql`${statusExpression} IN ('approved', 'published')`
+    ? Prisma.sql`${statusExpression} IN ('approved', 'published') AND COALESCE(${metadataExpression}->'allowPublic', 'true'::jsonb) <> 'false'::jsonb`
     : Prisma.sql`FALSE`;
   const ownerVisibilityPredicate = has("authorUserId")
     ? has("status")
@@ -851,7 +859,14 @@ async function listNeedsWithSchemaCompatibility(options: {
     : options.includeOwnerNonPublic
       ? Prisma.sql`(${publicPredicate} OR (${ownerVisibilityPredicate}))`
       : publicPredicate;
-  const limitClause = options.ownerOnly ? Prisma.sql`LIMIT 100` : Prisma.empty;
+  const requestedLimit = typeof options.limit === "number" && Number.isFinite(options.limit)
+    ? Math.min(100, Math.max(1, Math.trunc(options.limit)))
+    : undefined;
+  const limitClause = options.ownerOnly
+    ? Prisma.sql`LIMIT 100`
+    : requestedLimit
+      ? Prisma.sql`LIMIT ${requestedLimit}`
+      : Prisma.empty;
   const orderExpression = has("createdAt") ? Prisma.sql`"createdAt"` : Prisma.sql`"id"`;
 
   return prisma.$queryRaw<Need[]>(Prisma.sql`
@@ -926,10 +941,11 @@ export async function dbListNeedsForWorkspace(workspaceId: string, legacyOwnerUs
 export async function dbListNeeds(options?: {
   viewerUserId?: string | null;
   includeOwnerNonPublic?: boolean;
+  limit?: number;
 }) {
   const viewerUserId = str(options?.viewerUserId);
   const includeOwnerNonPublic = Boolean(viewerUserId && options?.includeOwnerNonPublic);
-  const rows = await listNeedsWithSchemaCompatibility({ viewerUserId, includeOwnerNonPublic });
+  const rows = await listNeedsWithSchemaCompatibility({ viewerUserId, includeOwnerNonPublic, limit: options?.limit });
   const visibleRows = rows.filter((row) => {
     const isPublic = PUBLIC_REVIEW_STATUSES.includes(row.status) && metadataIsPublic(asRecord(row.metadata));
     const isOwner = includeOwnerNonPublic && row.authorUserId === viewerUserId;

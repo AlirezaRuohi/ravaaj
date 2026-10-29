@@ -118,11 +118,8 @@ function HomeAmbientBand({
 
 async function getInitialHomeNeeds(): Promise<ApiNeedItem[]> {
   try {
-    const rows = await dbListNeeds();
-    const selected = rows
-      .slice()
-      .sort((left, right) => right.createdAt.getTime() - left.createdAt.getTime())
-      .slice(0, 3);
+    const rows = await dbListNeeds({ limit: 3 });
+    const selected = rows.slice(0, 3);
     const publishers = await resolvePublisherIdentities(
       selected.map((need) => need.ownerWorkspaceId).filter((id): id is string => Boolean(id)),
     ).catch(() => new Map());
@@ -162,6 +159,7 @@ async function getInitialHomeHamrahi(): Promise<HomeHamrahiItem[]> {
       limit: 3,
       sort: "suggested",
       quick: "active",
+      includeTotal: false,
     });
 
     return result.items.map((item) => ({
