@@ -715,7 +715,7 @@ function StepVisual({ type }: { type: VisualType }) {
       <div className={`${baseCard} p-3`}>
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-2 rounded-lg bg-violet-50 px-3 py-2">
-            <span className="text-[10px] font-bold text-slate-500">قیمت</span>
+            <span className="text-[10px] font-bold text-slate-500">قیمت نمونه</span>
             <span className="rounded-lg bg-white px-6 py-1 text-[10px] font-bold text-slate-600">۴۵۰,۰۰۰</span>
           </div>
           <div className="flex items-center justify-between gap-2 rounded-lg bg-violet-50 px-3 py-2">
@@ -749,6 +749,7 @@ function StepVisual({ type }: { type: VisualType }) {
   if (type === "analytics") {
     return (
       <div className={`${baseCard} p-3`}>
+        <p className="mb-2 text-center text-[10px] font-semibold text-slate-500">نمونه نمایشی داشبورد؛ اعداد واقعی نیستند.</p>
         <div className="mb-3 grid grid-cols-4 gap-2">
           {["۱,۲۴۸", "۲۳۶", "۱۷۸", "۳۲"].map((value) => (
             <div key={value} className="rounded-lg bg-violet-50 px-2 py-2 text-center">
