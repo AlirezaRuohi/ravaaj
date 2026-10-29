@@ -1,6 +1,7 @@
 "use client";
 
 import MoneyInput from "@/components/forms/MoneyInput";
+import { RequiredFieldsTooltip } from "@/components/forms/RequiredFieldsTooltip";
 
 
 import Link from "next/link";
@@ -427,6 +428,29 @@ export default function NeedSubmitForm({ embedded = false, onSuccess }: NeedSubm
     return true;
   }
 
+  function missingFieldsForStep(index: number = step): string[] {
+    if (index === 0) {
+      return [
+        !title.trim() ? "عنوان نیاز" : "",
+        !summary.trim() ? "توضیح زیر عنوان" : "",
+        !category ? "دسته‌بندی نیاز" : "",
+      ].filter(Boolean);
+    }
+    if (index === 1) {
+      return [
+        !problem.trim() ? "صورت مسئله" : "",
+        !description.trim() ? "زمینه و تجربه مسئله" : "",
+      ].filter(Boolean);
+    }
+    if (index === 2) return urgency ? [] : ["فوریت نیاز"];
+    return Array.from(new Set([
+      ...missingFieldsForStep(0),
+      ...missingFieldsForStep(1),
+      !finalReviewConfirmed ? "تأیید مرور نهایی" : "",
+      !ownerWorkspaceId ? "انتخاب هویت منتشرکننده" : "",
+    ].filter(Boolean)));
+  }
+
   function scrollTop() {
     window.requestAnimationFrame(() => formTopRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
   }
@@ -824,6 +848,7 @@ export default function NeedSubmitForm({ embedded = false, onSuccess }: NeedSubm
               <ArrowRight className="h-4 w-4" /> بازگشت
             </button>
             {step < STEPS.length - 1 ? (
+              <RequiredFieldsTooltip missingFields={missingFieldsForStep(step)} disabled={!isStepComplete(step) || isSubmitting || isUploading} className="w-full sm:w-auto">
               <button
                 type="button"
                 onClick={goNext}
@@ -832,16 +857,19 @@ export default function NeedSubmitForm({ embedded = false, onSuccess }: NeedSubm
               >
                 ادامه <ArrowLeft className="h-5 w-5" />
               </button>
+              </RequiredFieldsTooltip>
             ) : (
+              <RequiredFieldsTooltip missingFields={missingFieldsForStep(step)} disabled={isSubmitting || isUploading || !finalReviewConfirmed || !title.trim() || !summary.trim() || !category || !problem.trim() || !description.trim() || !ownerWorkspaceId} className="w-full sm:w-auto">
               <button
                 type="submit"
                 data-submit-intent="final"
-                disabled={isSubmitting || isUploading || !finalReviewConfirmed || !title.trim() || !summary.trim() || !category || !problem.trim() || !description.trim()}
+                disabled={isSubmitting || isUploading || !finalReviewConfirmed || !title.trim() || !summary.trim() || !category || !problem.trim() || !description.trim() || !ownerWorkspaceId}
                 className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-violet-600 px-6 text-sm font-black text-white shadow-lg shadow-violet-200 transition hover:-translate-y-0.5 hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-45 sm:h-14 sm:w-auto"
               >
                 {isSubmitting ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}
                 {isSubmitting ? "در حال ثبت…" : "ارسال برای بررسی"}
               </button>
+              </RequiredFieldsTooltip>
             )}
           </div>
         </form>
