@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import SlugField from "@/components/forms/SlugField";
+import { RequiredFieldsTooltip } from "@/components/forms/RequiredFieldsTooltip";
 import {
   ArrowRight,
   Check,
@@ -102,8 +103,19 @@ export default function IdeaSubmitForm({ embedded = false }: { embedded?: boolea
   }
 
   function isValid() {
-    return !!(form.title && form.category && form.problem.length >= 20 && form.solution.length >= 20);
+    return !!(form.title.trim() && form.category && form.problem.trim().length >= 20 && form.solution.trim().length >= 20);
   }
+
+  function getMissingRequiredFields() {
+    return [
+      !form.title.trim() ? "عنوان ایده" : "",
+      !form.category ? "دسته‌بندی ایده" : "",
+      form.problem.trim().length < 20 ? "مسئله‌ای که حل می‌کند (حداقل ۲۰ نویسه)" : "",
+      form.solution.trim().length < 20 ? "راه‌حل پیشنهادی (حداقل ۲۰ نویسه)" : "",
+    ].filter(Boolean);
+  }
+
+  const missingFields = getMissingRequiredFields();
 
   async function handleSubmit() {
     if (!isValid()) return;
@@ -426,6 +438,7 @@ export default function IdeaSubmitForm({ embedded = false }: { embedded?: boolea
               {error}
             </div>
           ) : null}
+          <RequiredFieldsTooltip missingFields={missingFields} disabled={!isValid() || loading} className="w-full">
           <button
             type="button"
             onClick={handleSubmit}
@@ -438,7 +451,8 @@ export default function IdeaSubmitForm({ embedded = false }: { embedded?: boolea
               <Send size={18} />
             )}
             {loading ? "در حال ارسال..." : "ثبت ایده"}
-          </button>
+          </butto
+          </RequiredFieldsTooltip>n>
         </div>
       </div>
     </div>
