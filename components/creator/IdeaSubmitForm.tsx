@@ -103,15 +103,15 @@ export default function IdeaSubmitForm({ embedded = false }: { embedded?: boolea
   }
 
   function isValid() {
-    return !!(form.title.trim() && form.category && form.problem.trim().length >= 20 && form.solution.trim().length >= 20);
+    return !!(form.title && form.category && form.problem.length >= 20 && form.solution.length >= 20);
   }
 
   function getMissingRequiredFields() {
     return [
-      !form.title.trim() ? "عنوان ایده" : "",
+      !form.title ? "عنوان ایده" : "",
       !form.category ? "دسته‌بندی ایده" : "",
-      form.problem.trim().length < 20 ? "مسئله‌ای که حل می‌کند (حداقل ۲۰ نویسه)" : "",
-      form.solution.trim().length < 20 ? "راه‌حل پیشنهادی (حداقل ۲۰ نویسه)" : "",
+      form.problem.length < 20 ? "مسئله‌ای که حل می‌کند (حداقل ۲۰ نویسه)" : "",
+      form.solution.length < 20 ? "راه‌حل پیشنهادی (حداقل ۲۰ نویسه)" : "",
     ].filter(Boolean);
   }
 
