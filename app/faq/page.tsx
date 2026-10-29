@@ -7,7 +7,7 @@ import { serializeJsonLd } from "@/lib/seo/json-ld";
 const SITE_URL = (
   process.env.SITE_URL ??
   process.env.NEXT_PUBLIC_SITE_URL ??
-  "https://rawag.ir"
+  "https://www.ravaaj.ir"
 ).replace(/\/$/, "");
 
 const FAQ_PATH = "/faq";
@@ -82,7 +82,7 @@ const structuredData = {
       "@id": `${SITE_URL}#website`,
       url: `${SITE_URL}/`,
       name: "رواج",
-      alternateName: "Rawag",
+      alternateName: ["Rawag", "Ravaaj"],
       inLanguage: "fa-IR",
       publisher: { "@id": `${SITE_URL}#organization` },
     },
