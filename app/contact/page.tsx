@@ -27,7 +27,7 @@ const primaryChannels = [
   {
     title: "پشتیبانی ایمیلی",
     description: "برای سؤال‌های عمومی و پیگیری‌ها",
-    note: "پاسخ در کمتر از ۲۴ ساعت",
+    note: "پیگیری از طریق ایمیل",
     href: "mailto:support@ravaj.com",
     icon: <Mail className="h-7 w-7" />,
     iconClass: "bg-gradient-to-br from-violet-500 to-violet-700 text-white",
@@ -43,7 +43,7 @@ const primaryChannels = [
   {
     title: "اینستاگرام",
     description: "خبرها و ارتباط نزدیک‌تر با جامعه رواج",
-    note: "پاسخ در کمتر از ۱۲ ساعت",
+    note: "خبرها و ارتباط با جامعه رواج",
     href: "https://instagram.com/ravaj_platform",
     icon: <InstagramIcon className="h-7 w-7" />,
     iconClass:
@@ -457,11 +457,10 @@ export default function ContactPage() {
                 </span>
                 <div className="text-right">
                   <h2 className="text-right font-black text-slate-900">
-                    زمان پاسخ‌گویی
+                    پیگیری درخواست‌ها
                   </h2>
                   <p className="mt-1 text-right text-sm text-slate-500">
-                    معمولاً کمتر از{" "}
-                    <strong className="text-violet-700">۲۴ ساعت</strong>
+                    پیام‌ها پس از ثبت بررسی می‌شوند.
                   </p>
                 </div>
               </div>
