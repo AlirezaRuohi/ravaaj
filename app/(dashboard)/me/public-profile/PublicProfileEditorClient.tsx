@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, 
 import { ArrowRight, AtSign, Briefcase, Camera, Check, ChevronDown, Code2, ExternalLink, Eye, EyeOff, Globe2, Link2, Loader2, MapPin, PlayCircle, Plus, Save, Send, ShieldCheck, Trash2, Upload, UserRound, Video, X, type LucideIcon } from "lucide-react";
 import { UserAvatar } from "@/components/UserAvatar";
 import { SquareImageCropper } from "@/components/forms/SquareImageCropper";
+import { RequiredFieldsTooltip } from "@/components/forms/RequiredFieldsTooltip";
 import { uploadManagedMedia } from "@/lib/media/client-upload";
 import { mediaUploadPolicyError } from "@/lib/media/upload-policy";
 import { readyAvatars } from "@/lib/avatars";
@@ -415,6 +416,29 @@ export default function PublicProfileEditorClient({ embedded = false }: { embedd
     }
   }
 
+  const saveMissingFields = dirty ? Array.from(new Set([
+    ...Object.keys(publicCreatorProfileIssues({
+      visibility: profile.visibility,
+      followAccountIdentity: profile.followAccountIdentity,
+      displayName: profile.displayName,
+      accountName: suggestions.displayName,
+      bio: profile.bio,
+    })).map((field) => field === "displayName" ? "نام نمایشی عمومی" : field === "bio" ? "بخش درباره من" : field),
+    ...profile.portfolioLinks.flatMap((link, index) => [
+      !link.url.trim() || link.url.trim().length > PUBLIC_PROFILE_LIMITS.externalUrl || !normalizePublicHttpUrl(link.url)
+        ? `لینک نمونه‌کار ${(index + 1).toLocaleString("fa-IR")}`
+        : "",
+      link.title.length > PUBLIC_PROFILE_LIMITS.portfolioTitle
+        ? `عنوان نمونه‌کار ${(index + 1).toLocaleString("fa-IR")}`
+        : "",
+    ]),
+    ...profile.socialLinks
+      .filter((social) => !social.url.trim() || social.url.trim().length > PUBLIC_PROFILE_LIMITS.externalUrl || !normalizePublicSocialUrl(social.kind, social.url))
+      .map((social) => `لینک ${SOCIAL_NAMES[social.kind]}`),
+    profile.websiteUrl.trim() && !normalizePublicHttpUrl(profile.websiteUrl) ? "لینک وب‌سایت" : "",
+    profile.visibility !== "private" && !usernameReady ? "نام کاربری برای انتشار" : "",
+  ].filter(Boolean))) : [];
+
   if (loading) return (
     <div dir="rtl" className="dashboard-card flex min-h-48 items-center justify-center gap-2 p-8 text-sm font-black text-slate-500">
       <Loader2 className="h-5 w-5 animate-spin text-violet-700" />در حال دریافت اطلاعات…
@@ -633,7 +657,9 @@ export default function PublicProfileEditorClient({ embedded = false }: { embedd
               {formError ? <p className="mb-2 rounded-xl bg-rose-50 p-2 text-xs font-bold leading-6 text-rose-700">{formError}</p> : null}
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                 <span className="text-[11px] font-bold text-slate-500 sm:flex-1">{dirty ? "تغییرات آماده ذخیره هستند." : "تغییری برای ذخیره وجود ندارد."}</span>
-                <button type="button" disabled={saving || !dirty} onClick={() => void save()} className="inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-violet-700 to-purple-500 px-5 text-sm font-black text-white shadow-sm disabled:cursor-not-allowed disabled:opacity-50">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}{saving ? "در حال ذخیره…" : "ذخیره تغییرات"}</button>
+                <RequiredFieldsTooltip missingFields={saveMissingFields} disabled={saving || !dirty} className="w-full sm:w-auto">
+                  <button type="button" disabled={saving || !dirty} onClick={() => void save()} className="inline-flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-violet-700 to-purple-500 px-5 text-sm font-black text-white shadow-sm disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}{saving ? "در حال ذخیره…" : "ذخیره تغییرات"}</button>
+                </RequiredFieldsTooltip>
                 <button type="button" disabled={saving || !dirty} onClick={() => { setProfile(savedProfile); setFieldErrors({}); setFormError(""); }} className="min-h-12 cursor-pointer rounded-2xl border border-violet-100 bg-white px-4 text-xs font-black text-slate-600 disabled:cursor-not-allowed disabled:opacity-40">لغو تغییرات</button>
               </div>
             </div>
