@@ -459,7 +459,7 @@ export default function RavajHero({
             />
           ) : (
             <Image
-              src="/images/banner/Rawag_Banner_LCP.webp"
+              src="/images/banner/Rawag_Banner.webp"
               alt={visualAlt}
               fill
               unoptimized
