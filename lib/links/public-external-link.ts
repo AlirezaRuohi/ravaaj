@@ -2,7 +2,7 @@ export type PublicOutboundEntity = "product" | "need" | "campaign" | "generic";
 export type PublicLinkKind = "website" | "reference" | "social" | "email";
 export type SocialNetworkKind = "instagram" | "telegram" | "whatsapp" | "x" | "linkedin" | "youtube" | "generic";
 
-const RAWAG_HOST = /(^|\.)rawag\.ir$/i;
+const PLATFORM_HOST = /(^|\.)(?:rawag|ravaaj)\.ir$/i;
 
 export function normalizePublicExternalHref(value: string | null | undefined, kind: PublicLinkKind = "website") {
   const raw = String(value ?? "").trim();
@@ -61,13 +61,13 @@ export function withRawagReferral(
 
   try {
     const url = new URL(href);
-    if (RAWAG_HOST.test(url.hostname)) return href;
+    if (PLATFORM_HOST.test(url.hostname)) return href;
 
-    url.searchParams.set("utm_source", "rawag");
+    url.searchParams.set("utm_source", "ravaaj.ir");
     url.searchParams.set("utm_medium", "referral");
-    url.searchParams.set("utm_campaign", `rawag_${options.entityType ?? "generic"}_detail`);
+    url.searchParams.set("utm_campaign", `ravaaj_${options.entityType ?? "generic"}_detail`);
     if (options.placement) url.searchParams.set("utm_content", options.placement);
-    if (options.entitySlug) url.searchParams.set("rawag_entity", options.entitySlug);
+    if (options.entitySlug) url.searchParams.set("ravaaj_entity", options.entitySlug);
 
     return url.toString();
   } catch {

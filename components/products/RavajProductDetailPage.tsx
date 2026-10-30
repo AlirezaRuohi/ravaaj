@@ -2198,7 +2198,7 @@ function SimilarProductsTab({ products }: { products: SimilarProduct[] }) {
 
 function ShareCard({ product }: { product: ProductDetail }) {
   const [copied, setCopied] = useState(false);
-  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").replace(/\/$/, "");
+  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.ravaaj.ir").replace(/\/$/, "");
   const url = `${siteUrl}/products/${product.slug}`;
   const handleCopy = async () => {
     recordProductBrowserEvent(product, "intent_share_product", "share");

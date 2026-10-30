@@ -107,7 +107,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
     getPublicProductGrowthTools(slug),
   ]);
 
-  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").replace(/\/$/, "");
+  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.ravaaj.ir").replace(/\/$/, "");
   const productUrl = `${siteUrl}/products/${encodeURIComponent(product.slug)}`;
   const productImages = product.gallery.map((image) => image.src).filter(Boolean);
   if (!productImages.length && product.icon) productImages.push(product.icon);

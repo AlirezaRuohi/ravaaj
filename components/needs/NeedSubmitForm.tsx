@@ -1,4 +1,5 @@
 "use client";
+import { FileDropPasteArea } from "@/components/media/FileDropPasteArea";
 
 import MoneyInput from "@/components/forms/MoneyInput";
 import { RequiredFieldsTooltip } from "@/components/forms/RequiredFieldsTooltip";
@@ -786,7 +787,7 @@ export default function NeedSubmitForm({ embedded = false, onSuccess }: NeedSubm
             <div className="space-y-5">
               <PublisherReviewCard identity={publisherIdentity} contentLabel="نیاز" />
               <SectionCard title="کاور نیاز" description="کاور فقط روی کارت‌ها و فهرست نیازها نمایش داده می‌شود." icon={ImagePlus}>
-                <div className="grid gap-5 lg:grid-cols-[320px_minmax(0,1fr)] lg:items-center">
+                <FileDropPasteArea ariaLabel="کاور نیاز" disabled={isUploading} onFiles={(files) => { void uploadCover(files[0]); }} className="grid gap-5 rounded-3xl lg:grid-cols-[320px_minmax(0,1fr)] lg:items-center">
                   <div className="aspect-[16/10] overflow-hidden rounded-3xl border border-dashed border-violet-200 bg-violet-50/50">
                     {coverImageUrl ? (
                       <RuntimeImage src={coverImageUrl} alt="کاور نیاز" className="h-full w-full object-cover" />
@@ -819,7 +820,7 @@ export default function NeedSubmitForm({ embedded = false, onSuccess }: NeedSubm
                     </div>
                     <p className="mt-3 text-xs font-bold leading-6 text-slate-400">فرمت پیشنهادی JPG، PNG یا WEBP با تصویر افقی و واضح است.</p>
                   </div>
-                </div>
+                </FileDropPasteArea>
               </SectionCard>
 
               <SectionCard title="مرور نهایی" icon={CheckCircle2}>

@@ -1,4 +1,5 @@
 "use client";
+import { FileDropPasteArea } from "@/components/media/FileDropPasteArea";
 
 
 import { RuntimeImage } from "@/components/media/RuntimeImage";
@@ -286,12 +287,14 @@ function UploadPanel({ open, onClose, onUploaded }: { open: boolean; onClose: ()
             <button type="button" onClick={onClose} className="grid h-10 w-10 cursor-pointer place-items-center rounded-2xl bg-slate-100 text-slate-600 hover:bg-slate-200"><X className="h-5 w-5" /></button>
           </div>
           <div className="grid max-h-[76vh] gap-4 overflow-y-auto p-4 sm:grid-cols-2">
-            <button type="button" onClick={() => inputRef.current?.click()} className={cn("sm:col-span-2 grid cursor-pointer place-items-center rounded-[1.5rem] border-2 border-dashed p-8 text-center transition", draft.file ? "border-emerald-200 bg-emerald-50" : "border-violet-200 bg-violet-50/60 hover:bg-violet-50")}>
+            <FileDropPasteArea ariaLabel="فایل رسانه" disabled={busy} onFiles={(files) => set("file", files[0])} className="rounded-[1.5rem] sm:col-span-2">
+            <button type="button" onClick={() => inputRef.current?.click()} className={cn("grid w-full cursor-pointer place-items-center rounded-[1.5rem] border-2 border-dashed p-8 text-center transition", draft.file ? "border-emerald-200 bg-emerald-50" : "border-violet-200 bg-violet-50/60 hover:bg-violet-50")}>
               <input ref={inputRef} type="file" accept="image/png,image/jpeg,image/webp,video/mp4,video/webm" className="hidden" onChange={(e) => set("file", e.target.files?.[0] ?? null)} />
               <Upload className="mb-3 h-8 w-8 text-violet-700" />
               <p className="text-sm font-black text-slate-800">{draft.file ? draft.file.name : "برای انتخاب فایل کلیک کن"}</p>
               <p className="mt-1 text-xs font-bold text-slate-500">تصویر JPG/PNG/WEBP تا ۶MB؛ ویدیو فقط با پردازش FFmpeg</p>
             </button>
+            </FileDropPasteArea>
             <label className="space-y-1"><span className="text-xs font-black text-slate-600">نوع فایل</span><SelectInput value={draft.kind} onChange={(v) => set("kind", v)} options={[{ value: "image", label: "تصویر" }, { value: "video", label: "ویدیو" }]} /></label>
             <label className="space-y-1"><span className="text-xs font-black text-slate-600">کاربرد</span><SelectInput value={draft.usage} onChange={(v) => set("usage", v)} options={[{ value: "cover", label: "کاور" }, { value: "gallery", label: "گالری" }, { value: "icon", label: "آیکون" }, { value: "video", label: "ویدیو" }, { value: "evidence", label: "مدرک" }, { value: "other", label: "سایر" }]} /></label>
             <label className="space-y-1"><span className="text-xs font-black text-slate-600">نوع موجودیت</span><SelectInput value={draft.entityType} onChange={(v) => set("entityType", v)} options={[{ value: "none", label: "بدون اتصال" }, { value: "product", label: "محصول" }, { value: "need", label: "نیاز" }, { value: "idea", label: "ایده" }, { value: "campaign", label: "همراهی" }]} /></label>

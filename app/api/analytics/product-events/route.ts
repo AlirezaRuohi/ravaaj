@@ -20,7 +20,7 @@ function isSameSiteOrigin(request: Request) {
     const requestHost = new URL(request.url).host;
     const originHost = new URL(origin).host;
     const expectedHost = new URL(
-      process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir",
+      process.env.NEXT_PUBLIC_SITE_URL || "https://www.ravaaj.ir",
     ).host;
     return originHost === requestHost || originHost === expectedHost;
   } catch {
