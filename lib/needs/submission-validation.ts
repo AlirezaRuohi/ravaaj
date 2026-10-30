@@ -24,7 +24,7 @@ export function validateNeedSubmission(
   };
 
   const rules: Array<[string, string, number, boolean?]> = [
-    ["title", "عنوان", 110],
+    ["title", "عنوان", contentKind === "idea" ? 120 : 110],
     ["summary", "توضیح زیر عنوان", 140, true],
     ["category", "دسته‌بندی", 80],
     ["description", "شرح نیاز", 3000, true],
