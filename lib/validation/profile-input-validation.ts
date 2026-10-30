@@ -46,7 +46,7 @@ function optionalUrlIssue(
   field: string,
   label: string,
   validator: (value: unknown) => boolean,
-  max = PUBLIC_PROFILE_LIMITS.externalUrl,
+  max: number = PUBLIC_PROFILE_LIMITS.externalUrl,
 ): ProfileInputIssue | null {
   if (!has(input, field) || input[field] === null || input[field] === "" || input[field] === undefined) return null;
   if (typeof input[field] !== "string" || input[field].length > max || !validator(input[field])) {
