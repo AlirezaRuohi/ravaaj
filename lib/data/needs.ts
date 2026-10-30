@@ -634,7 +634,7 @@ export async function dbCreateNeed(
   author?: string | { userId: string; workspaceId?: string | null },
   options?: { idempotency?: { key: string; payloadHash: string } },
 ) {
-  const validationIssues = validateNeedSubmission(input as unknown as Record<string, unknown>, {
+  const validationIssues = validateNeedSubmission({ ...input, summary: input.summary ?? input.subtitle } as unknown as Record<string, unknown>, {
     requireBase: true,
     contentKind: input.contentKind === "idea" ? "idea" : "need",
   });
