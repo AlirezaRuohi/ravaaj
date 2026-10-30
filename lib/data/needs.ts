@@ -13,6 +13,7 @@ import { queueContentEditRequest } from "@/lib/data/content-review";
 import { applyNeedConnectionCommand, type NeedConnectionCommand } from "@/lib/data/need-connections";
 import { userCanManageOwnedEntity } from "@/lib/workspaces/service";
 import { resolvePublisherIdentity } from "@/lib/public-profiles/publisher-identity";
+import { validateNeedSubmission } from "@/lib/needs/submission-validation";
 
 const PUBLIC_REVIEW_STATUSES: ReviewStatus[] = [ReviewStatus.approved, ReviewStatus.published];
 
@@ -633,6 +634,11 @@ export async function dbCreateNeed(
   author?: string | { userId: string; workspaceId?: string | null },
   options?: { idempotency?: { key: string; payloadHash: string } },
 ) {
+  const validationIssues = validateNeedSubmission(input as unknown as Record<string, unknown>, {
+    requireBase: true,
+    contentKind: input.contentKind === "idea" ? "idea" : "need",
+  });
+  if (validationIssues.length) throw new NeedValidationError(validationIssues[0].message);
   const authorUserId = typeof author === "string" ? author : author?.userId;
   const ownerWorkspaceId = typeof author === "object" ? author.workspaceId ?? null : null;
   const title = str(input.title);
@@ -978,6 +984,13 @@ export async function dbUpdateNeed(
   });
   if (!n) return { ok: false as const, status: 404, error: "Need not found" };
   if (!(await userCanManageOwnedEntity({ userId, ownerWorkspaceId: n.ownerWorkspaceId, legacyOwnerUserId: n.authorUserId }))) return { ok: false as const, status: 403, error: "Not your need" };
+  if (fields.contentKind !== undefined && fields.contentKind !== n.contentKind) {
+    throw new NeedValidationError("نوع محتوای ثبت‌شده قابل تغییر نیست.");
+  }
+  const validationIssues = validateNeedSubmission(fields as unknown as Record<string, unknown>, {
+    contentKind: n.contentKind === "idea" ? "idea" : "need",
+  });
+  if (validationIssues.length) throw new NeedValidationError(validationIssues[0].message);
 
   const meta = asRecord(n.metadata);
   const nextTitle = fields.title !== undefined ? str(fields.title) : n.title;
