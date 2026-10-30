@@ -112,8 +112,11 @@ export function validateNeedSubmission(
         if (typeof item === "string") return !isValidTextInput(item, { min: 1, max: 320, multiline: true });
         if (!item || typeof item !== "object" || Array.isArray(item)) return true;
         const record = item as Record<string, unknown>;
-        return !isValidTextInput(record.title, { min: 1, max: 100 })
-          || !isValidTextInput(record.description, { min: 1, max: 320, multiline: true });
+        const title = record.title;
+        const description = record.description ?? record.text ?? record.problem;
+        return (!isValidTextInput(title, { max: 100 }) && !isValidTextInput(description, { max: 320, multiline: true }))
+          || (title !== undefined && title !== "" && !isValidTextInput(title, { max: 100 }))
+          || (description !== undefined && description !== "" && !isValidTextInput(description, { max: 320, multiline: true }));
       })) {
       add("currentSolutions", "حداکثر ۸ راه‌حل فعلی با عنوان و توضیح معتبر مجاز است.");
     }
@@ -124,11 +127,11 @@ export function validateNeedSubmission(
       || input.timelineSteps.some((item) => {
         if (!item || typeof item !== "object" || Array.isArray(item)) return true;
         const record = item as Record<string, unknown>;
-        const date = typeof record.date === "string" ? record.date.trim() : "";
+        const date = record.date ?? record.time ?? record.dueAt;
         const status = record.status;
-        return !isValidTextInput(record.title, { min: 1, max: 100 })
-          || (date !== "" && Number.isNaN(Date.parse(date)))
-          || (status !== undefined && !["done", "current", "planned"].includes(String(status)));
+        return !isValidTextInput(record.title ?? record.name ?? record.label, { min: 1, max: 100 })
+          || (date !== undefined && date !== null && date !== "" && !isValidTextInput(date, { max: 80 }))
+          || (status !== undefined && status !== null && !isValidTextInput(status, { max: 30 }));
       })) {
       add("timelineSteps", "برنامه زمانی باید حداکثر ۱۰ مرحله با عنوان، تاریخ و وضعیت معتبر داشته باشد.");
     }
