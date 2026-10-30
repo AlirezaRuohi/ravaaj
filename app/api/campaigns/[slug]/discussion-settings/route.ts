@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { readBoundedJsonObject } from "@/lib/http/bounded-json";
 import { getSessionUserId } from "@/lib/auth/session";
 import { dbMutateCampaignSubcontent } from "@/lib/data/campaigns";
 import { authenticatedWriteRateLimit } from "@/lib/security/rate-limit";
@@ -14,10 +15,13 @@ export async function PATCH(
   const limited = await authenticatedWriteRateLimit("campaign-discussion-settings", userId, { limit: 30 });
   if (limited) return limited;
   const { slug } = await params;
-  const body = (await request.json().catch(() => ({}))) as { closed?: boolean };
+  const bodyResult = await readBoundedJsonObject(request, 8 * 1024);
+  if (!bodyResult.ok) return NextResponse.json({ error: bodyResult.message }, { status: bodyResult.status });
+  const body = bodyResult.value;
+  if (typeof body.closed !== "boolean") return NextResponse.json({ error: "وضعیت گفت‌وگو باید به‌صورت روشن یا خاموش ارسال شود." }, { status: 400 });
   const result = await dbMutateCampaignSubcontent(slug, userId, {
     operation: "discussion-settings.update",
-    closed: Boolean(body.closed),
+    closed: body.closed,
   });
   if (!result.ok) {
     return NextResponse.json({ error: result.error }, { status: result.status });
@@ -25,7 +29,7 @@ export async function PATCH(
   return NextResponse.json(
     {
       ok: true,
-      closed: Boolean(body.closed),
+      closed: body.closed,
       pendingReview: result.pendingReview,
       requestId: result.requestId,
       message: result.pendingReview

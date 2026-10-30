@@ -47,3 +47,11 @@ test("rejects an oversized declared content length before reading the body", asy
   assert.equal(result.ok, false);
   if (!result.ok) assert.equal(result.status, 413);
 });
+
+test("fails closed when the configured byte ceiling is not finite", async () => {
+  for (const limit of [Number.NaN, Number.POSITIVE_INFINITY]) {
+    const result = await readBoundedJsonObject(request("{}"), limit);
+    assert.equal(result.ok, false);
+    if (!result.ok) assert.equal(result.status, 413);
+  }
+});

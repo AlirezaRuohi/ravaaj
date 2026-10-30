@@ -1,4 +1,5 @@
 import { validatePhone } from "@/lib/auth/phone";
+import { isValidEmailAddress } from "@/lib/validation/input-validation";
 
 export type AuthChannel = "sms" | "email";
 

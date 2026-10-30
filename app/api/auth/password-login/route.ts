@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { readBoundedJsonObject } from "@/lib/http/bounded-json";
+import { USER_PASSWORD_MAX_LENGTH } from "@/lib/auth/password-policy";
 import { authenticateUserPassword } from "@/lib/auth/user-password";
 import { UserAccessBlockedError } from "@/lib/auth/users";
 import { createSession } from "@/lib/auth/session";
@@ -16,8 +18,11 @@ export async function POST(request: Request) {
     const localBurst = consumeLocalBurstLimit({ namespace: "password-login-burst", identifier: ip, limit: 12, windowSeconds: 10 });
     if (!localBurst.allowed) return rateLimitResponse(localBurst.retryAfter);
 
-    const body = await request.json().catch(() => ({}));
+    const bodyResult = await readBoundedJsonObject(request, 16 * 1024);
+    if (!bodyResult.ok) return NextResponse.json({ message: INVALID_LOGIN_MESSAGE }, { status: 400 });
+    const body = bodyResult.value;
     const identifier = String(body.identifier ?? body.email ?? body.phone ?? "").trim().toLowerCase();
+    const password = typeof body.password === "string" && body.password.length <= USER_PASSWORD_MAX_LENGTH ? body.password : "";
 
     const [ipLimit, identityLimit] = await Promise.all([
       consumeRateLimit({ namespace: "password-login-ip", identifier: ip, limit: 30, windowSeconds: 15 * 60 }),
@@ -29,7 +34,7 @@ export async function POST(request: Request) {
     const result = await authenticateUserPassword({
       identifier,
       channel: body.channel,
-      password: body.password,
+      password,
     });
     if (!result.ok) {
       return NextResponse.json({ message: INVALID_LOGIN_MESSAGE }, { status: 401 });

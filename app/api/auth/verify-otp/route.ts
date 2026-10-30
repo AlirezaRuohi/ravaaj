@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { readBoundedJsonObject } from "@/lib/http/bounded-json";
 import { cookies } from "next/headers";
 import { verifyOtp } from "@/lib/auth/otp";
 import { validateOtpCode } from "@/lib/auth/phone";
@@ -17,7 +18,9 @@ import { persistSuccessfulRegistrationAdminEvent } from "@/lib/notifications/bus
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
+    const bodyResult = await readBoundedJsonObject(request, 16 * 1024);
+    if (!bodyResult.ok) return NextResponse.json({ message: bodyResult.message }, { status: bodyResult.status });
+    const body = bodyResult.value;
 
     const identityResult = validateAuthIdentity(
       body.identifier ?? body.email ?? body.phone,

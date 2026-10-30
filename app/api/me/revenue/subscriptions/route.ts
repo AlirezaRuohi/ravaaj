@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { readBoundedJsonObject } from "@/lib/http/bounded-json";
 import { SubscriptionStatus } from "@prisma/client";
 import { getSessionUserId } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
@@ -219,8 +220,10 @@ async function listSubscriptions(userId: string, requestedWorkspaceId: string | 
 export async function PATCH(request: Request) {
   const userId = await getSessionUserId();
   if (!userId) return privateJson({ ok: false, message: "ابتدا وارد حساب شو." }, 401);
-  const body = await request.json().catch(() => ({})) as { action?: string };
-  const action = String(body.action ?? "").trim();
+  const bodyResult = await readBoundedJsonObject(request, 16 * 1024);
+  if (!bodyResult.ok) return privateJson({ ok: false, message: bodyResult.message }, bodyResult.status);
+  const body = bodyResult.value;
+  const action = typeof body.action === "string" ? body.action.trim() : "";
   if (action !== "cancel" && action !== "resume") {
     return privateJson({ ok: false, message: "عملیات اشتراک معتبر نیست." }, 400);
   }

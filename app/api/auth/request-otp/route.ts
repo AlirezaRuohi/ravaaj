@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { readBoundedJsonObject } from "@/lib/http/bounded-json";
 import crypto from "crypto";
 import { validateAuthIdentity } from "@/lib/auth/identity";
 import { checkIdentityLoginEligibility } from "@/lib/auth/users";
@@ -111,7 +112,9 @@ export async function POST(request: Request) {
     });
     if (!localBurst.allowed) return rateLimitResponse(localBurst.retryAfter);
 
-    const body = await request.json();
+    const bodyResult = await readBoundedJsonObject(request, 16 * 1024);
+    if (!bodyResult.ok) return NextResponse.json({ ok: false, message: bodyResult.message }, { status: bodyResult.status });
+    const body = bodyResult.value;
     const rawIdentifier = body.identifier ?? body.email ?? body.phone;
     const result = validateAuthIdentity(rawIdentifier, body.channel);
 

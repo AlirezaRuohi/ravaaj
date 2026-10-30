@@ -1,5 +1,6 @@
 import { withApiErrors } from "@/lib/http/api-errors";
 import { NextResponse } from "next/server";
+import { readBoundedJsonObject } from "@/lib/http/bounded-json";
 import { dbDeleteCampaign, dbGetCampaignForOwner, dbUpdateCampaign, type CampaignSubmission } from "@/lib/data/campaigns";
 import { getSessionUserId } from "@/lib/auth/session";
 import { decodeSlug } from "@/lib/slugify";
@@ -25,8 +26,9 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ sl
     if (!userId) return NextResponse.json({ message: "ابتدا وارد شو." }, { status: 401 });
     const limited = await authenticatedWriteRateLimit("campaign-update", userId, { limit: 30 });
     if (limited) return limited;
-    const body = (await request.json().catch(() => null)) as Partial<CampaignSubmission>;
-    if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ message: "اطلاعات فرم معتبر نیست. فرم را بررسی و دوباره ارسال کن." }, { status: 400 });
+    const bodyResult = await readBoundedJsonObject(request, 128 * 1024);
+    if (!bodyResult.ok) return NextResponse.json({ message: bodyResult.message }, { status: bodyResult.status });
+    const body = bodyResult.value as Partial<CampaignSubmission>;
     const result = await dbUpdateCampaign(decodeSlug(rawSlug), userId, body);
     if (!result.ok) return NextResponse.json({ message: result.error }, { status: result.status });
     return NextResponse.json({

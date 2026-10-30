@@ -1,5 +1,6 @@
 import { withWorkspaceErrors } from "@/lib/workspaces/errors";
 import { NextResponse } from "next/server";
+import { readBoundedJsonObject } from "@/lib/http/bounded-json";
 import { OrganizationType } from "@prisma/client";
 import { getSessionUserId } from "@/lib/auth/session";
 import { createOrganizationWorkspace, listUserWorkspaces } from "@/lib/workspaces/service";
@@ -65,8 +66,13 @@ export async function POST(request: Request) {
     if (!userId) return noStore({ message: "ابتدا وارد رواج شو." }, 401);
     const limit = await consumeRateLimit({ namespace: "workspace-create", identifier: userId, limit: 5, windowSeconds: 24 * 60 * 60 });
     if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
-    const body = (await request.json().catch(() => null)) as Record<string, unknown>;
-    if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ message: "اطلاعات ارسالی معتبر نیست. فرم را بررسی و دوباره ارسال کن." }, { status: 400 });
+    const bodyResult = await readBoundedJsonObject(request, 32 * 1024);
+    if (!bodyResult.ok) return NextResponse.json({ message: bodyResult.message }, { status: bodyResult.status });
+    const body = bodyResult.value;
+    const allowedTextFields = ["displayName", "slug", "organizationType", "websiteUrl", "industry", "city"];
+    if (allowedTextFields.some((field) => body[field] !== undefined && body[field] !== null && typeof body[field] !== "string")) {
+      return NextResponse.json({ message: "فیلدهای فضای کاری باید متن معتبر باشند." }, { status: 400 });
+    }
     try {
       const workspace = await createOrganizationWorkspace({
         userId,

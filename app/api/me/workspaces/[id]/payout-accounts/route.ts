@@ -1,5 +1,7 @@
 import { withWorkspaceErrors } from "@/lib/workspaces/errors";
 import { NextResponse } from "next/server";
+import { readBoundedJsonObject } from "@/lib/http/bounded-json";
+import { isValidTextInput } from "@/lib/validation/input-validation";
 import { VerificationStatus } from "@prisma/client";
 import { getSessionUserId } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
@@ -25,11 +27,15 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (!userId) return NextResponse.json({ message: "ابتدا وارد رواج شو." }, { status: 401 });
     const { id } = await params;
     await assertWorkspaceFinanceAccess(userId, id);
-    const body = (await request.json().catch(() => null)) as Record<string, unknown>;
-    if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ message: "اطلاعات ارسالی معتبر نیست. فرم را بررسی و دوباره ارسال کن." }, { status: 400 });
+    const bodyResult = await readBoundedJsonObject(request, 32 * 1024);
+    if (!bodyResult.ok) return NextResponse.json({ message: bodyResult.message }, { status: bodyResult.status });
+    const body = bodyResult.value;
+    if (body.holderName !== undefined && typeof body.holderName !== "string") return NextResponse.json({ message: "نام صاحب حساب معتبر نیست." }, { status: 400 });
+    if (body.iban !== undefined && typeof body.iban !== "string") return NextResponse.json({ message: "شماره شبا معتبر نیست." }, { status: 400 });
+    if (body.isDefault !== undefined && typeof body.isDefault !== "boolean") return NextResponse.json({ message: "وضعیت حساب پیش‌فرض معتبر نیست." }, { status: 400 });
     const iban = normalizeIranIban(body.iban);
     const holderName = clean(body.holderName, 160);
-    if (!holderName || !isValidIranIban(iban)) return NextResponse.json({ message: "نام صاحب حساب و شماره شبای معتبر را وارد کن." }, { status: 400 });
+    if (!isValidTextInput(holderName, { min: 2, max: 160 }) || !isValidIranIban(iban)) return NextResponse.json({ message: "نام صاحب حساب و شماره شبای معتبر را وارد کن." }, { status: 400 });
     const workspace = await prisma.workspace.findUnique({ where: { id }, select: { type: true } });
     if (!workspace) return NextResponse.json({ message: "فضای کاری پیدا نشد." }, { status: 404 });
     const account = await prisma.$transaction(async (tx) => {

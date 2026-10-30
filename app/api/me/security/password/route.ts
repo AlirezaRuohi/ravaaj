@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { readBoundedJsonObject } from "@/lib/http/bounded-json";
 import { destroySession, getSessionUserId } from "@/lib/auth/session";
 import { readUserPasswordCredentialState } from "@/lib/auth/user-password-compat";
 import {
@@ -60,7 +61,9 @@ export async function POST(request: Request) {
   const limited = await authenticatedWriteRateLimit("account-password", userId, { limit: 10, windowSeconds: 15 * 60 });
   if (limited) return limited;
 
-  const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+  const bodyResult = await readBoundedJsonObject(request, 16 * 1024);
+  if (!bodyResult.ok) return NextResponse.json({ ok: false, message: bodyResult.message }, { status: bodyResult.status });
+  const body = bodyResult.value;
   const password = typeof body.password === "string" ? body.password : "";
   const confirmPassword = typeof body.confirmPassword === "string" ? body.confirmPassword : "";
   const currentPassword = typeof body.currentPassword === "string" ? body.currentPassword : "";

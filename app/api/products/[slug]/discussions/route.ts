@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { readBoundedJsonObject } from "@/lib/http/bounded-json";
+import { isValidTextInput } from "@/lib/validation/input-validation";
 import { dbAddDiscussion, dbGetProductBySlug } from "@/lib/data/products";
 import { getSessionUserId } from "@/lib/auth/session";
 import { consumeRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
@@ -19,13 +21,13 @@ export async function GET(_request: Request, { params }: { params: Promise<{ slu
 
 export async function POST(request: Request, { params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const body = (await request.json().catch(() => ({}))) as {
-    question?: string;
-    tag?: string;
-    user?: string;
-    role?: string;
-    analyticsContext?: ProductMutationAnalyticsContext;
-  };
+  const bodyResult = await readBoundedJsonObject(request, 16 * 1024);
+  if (!bodyResult.ok) return NextResponse.json({ message: bodyResult.message }, { status: bodyResult.status });
+  const body = bodyResult.value as { question?: string; tag?: string; user?: string; role?: string; analyticsContext?: ProductMutationAnalyticsContext };
+  if (!isValidTextInput(body.question, { min: 3, max: 1000, multiline: true })
+    || (body.tag !== undefined && !isValidTextInput(body.tag, { max: 40 }))) {
+    return NextResponse.json({ message: "متن گفت‌وگو یا برچسب آن معتبر نیست." }, { status: 400 });
+  }
   const userId = (await getSessionUserId()) ?? undefined;
   if (!userId) return NextResponse.json({ message: "برای ثبت گفت‌وگو ابتدا وارد شو." }, { status: 401 });
   const limit = await consumeRateLimit({ namespace: "product-discussion-user", identifier: userId, limit: 10, windowSeconds: 10 * 60 });

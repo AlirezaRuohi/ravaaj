@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { readBoundedJsonObject } from "@/lib/http/bounded-json";
+import { isValidEmailAddress } from "@/lib/validation/input-validation";
 import crypto from "crypto";
 import { prisma } from "@/lib/db/prisma";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
@@ -25,9 +27,11 @@ export async function POST(req: Request) {
   });
   if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
 
-  const body = (await req.json().catch(() => ({}))) as { email?: string };
-  const email = String(body.email ?? "").slice(0, 160).trim().toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+  const bodyResult = await readBoundedJsonObject(req, 8 * 1024);
+  if (!bodyResult.ok) return NextResponse.json({ message: bodyResult.message }, { status: bodyResult.status });
+  const body = bodyResult.value;
+  const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+  if (!isValidEmailAddress(email)) {
     return NextResponse.json({ message: "ایمیل معتبر وارد کن." }, { status: 400 });
   }
 

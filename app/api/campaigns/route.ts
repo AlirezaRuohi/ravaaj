@@ -1,5 +1,6 @@
 import { withApiErrors } from "@/lib/http/api-errors";
 import { NextResponse } from "next/server";
+import { readBoundedJsonObject } from "@/lib/http/bounded-json";
 import { dbCreateCampaign, type CampaignSubmission } from "@/lib/data/campaigns";
 import { getCurrentUser } from "@/lib/auth/session";
 import { consumeRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
@@ -16,8 +17,9 @@ export async function POST(request: Request) {
     const limit = await consumeRateLimit({ namespace: "campaign-create", identifier: user.id, limit: 8, windowSeconds: 60 * 60 });
     if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
 
-    const body = (await request.json().catch(() => null)) as Partial<CampaignSubmission>;
-    if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ message: "اطلاعات فرم معتبر نیست. فرم را بررسی و دوباره ارسال کن." }, { status: 400 });
+    const bodyResult = await readBoundedJsonObject(request, 128 * 1024);
+    if (!bodyResult.ok) return NextResponse.json({ message: bodyResult.message }, { status: bodyResult.status });
+    const body = bodyResult.value as Partial<CampaignSubmission>;
 
     const activeMembership = await resolveContentWorkspaceForUser(user.id, body.ownerWorkspaceId);
     const activeWorkspace = activeMembership.workspace;

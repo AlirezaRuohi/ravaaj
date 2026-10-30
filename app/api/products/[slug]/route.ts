@@ -1,5 +1,6 @@
 import { withApiErrors } from "@/lib/http/api-errors";
 import { NextResponse } from "next/server";
+import { readBoundedJsonObject } from "@/lib/http/bounded-json";
 import { dbGetProductBySlug, dbUpdateProduct, dbDeleteProduct } from "@/lib/data/products";
 import { getSessionUserId } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
@@ -41,7 +42,9 @@ async function updateProduct(request: Request, params: Promise<{ slug: string }>
   if (!userId) return NextResponse.json({ message: "ابتدا وارد شو." }, { status: 401 });
   const limited = await authenticatedWriteRateLimit("product-update", userId, { limit: 30 });
   if (limited) return limited;
-  const rawBody = await request.json().catch(() => null);
+  const bodyResult = await readBoundedJsonObject(request, 128 * 1024);
+  if (!bodyResult.ok) return NextResponse.json({ message: bodyResult.message }, { status: bodyResult.status });
+  const rawBody = bodyResult.value;
   const parsed = productSubmissionSchema.safeParse(rawBody);
   if (!parsed.success) {
     const issue = parsed.error.issues[0];

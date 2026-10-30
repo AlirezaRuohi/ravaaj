@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { readBoundedJsonObject } from "@/lib/http/bounded-json";
 import { destroySession, getSessionUserId } from "@/lib/auth/session";
 import { changeUserPassword } from "@/lib/auth/user-password";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
@@ -11,9 +12,11 @@ export async function POST(request: Request) {
   const limit = await consumeRateLimit({ namespace: "password-change", identifier: `${userId}:${getClientIp(request)}`, limit: 10, windowSeconds: 60 * 60 });
   if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
 
-  const body = await request.json().catch(() => ({}));
+  const bodyResult = await readBoundedJsonObject(request, 16 * 1024);
+  if (!bodyResult.ok) return NextResponse.json({ message: bodyResult.message }, { status: bodyResult.status });
+  const body = bodyResult.value;
   const password = body.password;
-  const confirmPassword = String(body.confirmPassword ?? "");
+  const confirmPassword = typeof body.confirmPassword === "string" ? body.confirmPassword : "";
   const normalizedPassword = typeof password === "string" ? password.normalize("NFKC") : "";
   if (normalizedPassword !== confirmPassword.normalize("NFKC")) {
     return NextResponse.json({ message: "تکرار رمز عبور با رمز جدید یکسان نیست." }, { status: 400 });

@@ -1,5 +1,6 @@
 import { withApiErrors } from "@/lib/http/api-errors";
 import { NextResponse } from "next/server";
+import { readBoundedJsonObject } from "@/lib/http/bounded-json";
 import { ReviewStatus } from "@prisma/client";
 import { dbCountProducts, dbCreateProduct, dbListProducts, dbUpdateProduct, type ProductSubmission } from "@/lib/data/products";
 import { getCurrentUser } from "@/lib/auth/session";
@@ -86,7 +87,9 @@ async function createProduct(request: Request) {
   if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
 
   const textFields: Record<string, string> = { name: "نام محصول", tagline: "شعار محصول", shortDescription: "توضیح کوتاه", description: "توضیحات", kind: "دسته اصلی محصول", category: "حوزه کاربرد", stage: "مرحله محصول", draftSlug: "شناسه پیش‌نویس" };
-  const parsed = productSubmissionSchema.safeParse(await request.json().catch(() => null));
+  const bodyResult = await readBoundedJsonObject(request, 128 * 1024);
+  if (!bodyResult.ok) return NextResponse.json({ message: bodyResult.message }, { status: bodyResult.status });
+  const parsed = productSubmissionSchema.safeParse(bodyResult.value);
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
     const field = String(issue?.path[0] ?? "");
