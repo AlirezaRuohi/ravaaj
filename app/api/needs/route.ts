@@ -201,7 +201,7 @@ export async function POST(request: Request) {
     const body = (await request.json().catch(() => null)) as Partial<NeedSubmission>;
     if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ message: "اطلاعات فرم معتبر نیست. فرم را بررسی و دوباره ارسال کن." }, { status: 400 });
     const isIdea = body.contentKind === "idea";
-    const validationIssues = validateNeedSubmission(body as unknown as Record<string, unknown>, {
+    const validationIssues = validateNeedSubmission({ ...body, summary: body.summary ?? body.subtitle } as unknown as Record<string, unknown>, {
       requireBase: true,
       contentKind: isIdea ? "idea" : "need",
     });
