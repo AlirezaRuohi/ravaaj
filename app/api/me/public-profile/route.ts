@@ -7,6 +7,7 @@ import { ensurePersonalWorkspaceForUser } from "@/lib/workspaces/service";
 import { isSameOriginMutation } from "@/lib/http/same-origin";
 import { authenticatedWriteRateLimit } from "@/lib/security/rate-limit";
 import { isPublicProfileUsernameReady } from "@/lib/auth/username-policy";
+import { isValidTextInput } from "@/lib/validation/input-validation";
 import { publicCreatorProfileIssues, isPublicCreatorProfileReadable, isPublicCreatorProfileComplete } from "@/lib/public-profiles/publication-policy";
 import {
   PUBLIC_PROFILE_LIMITS,
@@ -207,6 +208,24 @@ export async function PATCH(request: Request) {
   const rawVisibility = typeof body.visibility === "string" ? body.visibility.trim() : "";
   if (!VISIBILITIES.has(rawVisibility)) return privateJson({ ok: false, message: "وضعیت انتشار پروفایل معتبر نیست." }, { status: 400 });
   const visibility = rawVisibility as PublicProfileVisibility;
+
+  const publicTextRules: Array<[string, string, number, boolean?]> = [
+    ["displayName", "نام نمایشی", PUBLIC_PROFILE_LIMITS.displayName],
+    ["headline", "عنوان کوتاه", PUBLIC_PROFILE_LIMITS.headline],
+    ["bio", "معرفی عمومی", PUBLIC_PROFILE_LIMITS.bio, true],
+    ["publicCity", "شهر عمومی", PUBLIC_PROFILE_LIMITS.location],
+  ];
+  for (const [field, label, max, multiline] of publicTextRules) {
+    const value = body[field];
+    if (value === undefined || value === null || value === "") continue;
+    if (!isValidTextInput(value, { max, multiline: multiline === true })) {
+      return privateJson({
+        ok: false,
+        message: `${label} بیش از حد مجاز یا دارای نویسه نامعتبر است.`,
+        fieldErrors: { [field]: `${label} را در محدوده مجاز وارد کن.` },
+      }, { status: 400 });
+    }
+  }
 
   const displayName = cleanPublicText(body.displayName, PUBLIC_PROFILE_LIMITS.displayName);
   if (typeof body.followAccountIdentity !== "boolean") {
