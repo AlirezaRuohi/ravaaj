@@ -81,22 +81,29 @@ export default function GlobalTooltip() {
   const hideTimer = useRef<number | null>(null);
 
 
-  // تضمینِ سراسری: هر `title`ِ موجود/جدید فوراً به `data-tooltip` منتقل و حذف می‌شود تا
-  // تول‌تیپِ بومیِ مرورگر هیچ‌وقت — حتی پیش از هاور — ظاهر نشود.
+  // عناصر جدید و تغییرکرده در همان زیرشاخه پردازش می‌شوند؛ عناصر موجود هنگام هاور یا فوکوس به‌صورت lazy منتقل می‌شوند.
   useEffect(() => {
     if (!mounted) return;
-    const migrateAll = () => {
-      document.querySelectorAll("[title]").forEach((el) => readTooltip(el));
+    const migrateElement = (element: Element) => {
+      if (element.hasAttribute("title")) readTooltip(element);
+      element.querySelectorAll("[title]").forEach((item) => readTooltip(item));
     };
-    migrateAll();
 
-    let scheduled = false;
-    const observer = new MutationObserver(() => {
-      if (scheduled) return;
-      scheduled = true;
-      window.setTimeout(() => { scheduled = false; migrateAll(); }, 0); // coalesce بستِ تغییرات
+    const observer = new MutationObserver((mutations) => {
+      for (const mutation of mutations) {
+        if (mutation.type === "attributes") {
+          const target = mutation.target;
+          if (target instanceof Element && target.hasAttribute("title")) readTooltip(target);
+          continue;
+        }
+
+        mutation.addedNodes.forEach((node) => {
+          if (node instanceof Element) migrateElement(node);
+        });
+      }
     });
     observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["title"] });
+
     return () => observer.disconnect();
   }, [mounted]);
 

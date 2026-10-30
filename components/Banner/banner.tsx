@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { Plus, Search } from "lucide-react";
 import { ResilientImage } from "@/components/media/ResilientImage";
@@ -15,7 +16,7 @@ const HERO_DESCRIPTION_ID = "ravaj-hero-description";
 
 export default function RavajHero({
   className = "",
-  visualSrc = "/images/banner/Rawag_Banner.webp",
+  visualSrc,
   visualAlt = "تصویر معرفی رواج برای کشف محصول، ثبت نیاز و همراهی با سازنده‌ها",
   discoverHref = "/products",
   submitProductHref = "/me?view=product-submit",
@@ -444,17 +445,30 @@ export default function RavajHero({
 
       <div className="mx-auto grid w-full max-w-[1440px] grid-cols-1 items-center gap-8 px-5 sm:px-6 md:gap-10 lg:gap-12 lg:px-8 xl:min-h-[620px] xl:grid-cols-[1.04fr_0.96fr] xl:gap-8 xl:px-10 xl:[direction:ltr]">
         <div className="relative order-2 min-h-[340px] w-full min-w-0 sm:min-h-[500px] lg:min-h-[560px] xl:order-1 xl:min-h-[640px]">
-          <ResilientImage
-            src={visualSrc}
-            alt={visualAlt}
-            loading="eager"
-            fetchPriority="high"
-            optimizeManagedMedia
-            sizes="(max-width: 1279px) 100vw, 50vw"
-            decoding="async"
-            className="absolute inset-0 h-full w-full object-contain object-center xl:object-left"
-            fallback={<div className="absolute inset-0 grid place-items-center rounded-[2rem] bg-gradient-to-br from-violet-50 via-white to-fuchsia-50 text-sm font-black text-violet-400">تصویر معرفی در دسترس نیست</div>}
-          />
+          {visualSrc ? (
+            <ResilientImage
+              src={visualSrc}
+              alt={visualAlt}
+              loading="eager"
+              fetchPriority="high"
+              optimizeManagedMedia
+              sizes="(max-width: 1279px) 100vw, 50vw"
+              decoding="async"
+              className="absolute inset-0 h-full w-full object-contain object-center xl:object-left"
+              fallback={<div className="absolute inset-0 grid place-items-center rounded-[2rem] bg-gradient-to-br from-violet-50 via-white to-fuchsia-50 text-sm font-black text-violet-400">تصویر معرفی در دسترس نیست</div>}
+            />
+          ) : (
+            <Image
+              src="/images/banner/Rawag_Banner_LCP.webp"
+              alt={visualAlt}
+              fill
+              unoptimized
+              preload
+              sizes="(max-width: 1279px) 100vw, 50vw"
+              decoding="async"
+              className="absolute inset-0 h-full w-full object-contain object-center xl:object-left"
+            />
+          )}
         </div>
 
         <div dir="rtl" className="order-1 flex w-full min-w-0 flex-col items-center text-center xl:order-2 xl:items-start xl:text-right xl:pr-0">
