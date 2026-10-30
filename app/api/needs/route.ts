@@ -13,6 +13,7 @@ import { resolveContentWorkspaceForUser } from "@/lib/workspaces/service";
 import { resolvePublisherIdentities, toPublicPublisherSummary } from "@/lib/public-profiles/publisher-identity";
 import { prisma } from "@/lib/db/prisma";
 import { logServerError } from "@/lib/observability/safe-log";
+import { validateNeedSubmission } from "@/lib/needs/submission-validation";
 
 export const dynamic = "force-dynamic";
 
@@ -199,6 +200,18 @@ export async function POST(request: Request) {
 
     const body = (await request.json().catch(() => null)) as Partial<NeedSubmission>;
     if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ message: "اطلاعات فرم معتبر نیست. فرم را بررسی و دوباره ارسال کن." }, { status: 400 });
+    const isIdea = body.contentKind === "idea";
+    const validationIssues = validateNeedSubmission(body as unknown as Record<string, unknown>, {
+      requireBase: true,
+      contentKind: isIdea ? "idea" : "need",
+    });
+    if (validationIssues.length) {
+      return NextResponse.json({
+        message: validationIssues[0].message,
+        fields: validationIssues.map((issue) => issue.field),
+      }, { status: 400 });
+    }
+
     const activeMembership = await resolveContentWorkspaceForUser(user.id, body.ownerWorkspaceId);
     const idempotency = needIdempotency({
       userId: user.id,
@@ -208,20 +221,6 @@ export async function POST(request: Request) {
     });
     if (request.headers.has("idempotency-key") && !idempotency) {
       return NextResponse.json({ message: "شناسه درخواست معتبر نیست." }, { status: 400 });
-    }
-    const textFields = { title: "عنوان", summary: "توضیح کوتاه", category: "دسته‌بندی", problem: "صورت مسئله", description: "شرح نیاز", solution: "راه‌حل پیشنهادی" };
-    const invalidField = Object.entries(textFields).find(([key]) => {
-      const value = (body as Record<string, unknown>)[key];
-      return value !== undefined && value !== null && typeof value !== "string";
-    });
-    if (invalidField) return NextResponse.json({ message: invalidField[1] + " باید به‌صورت متن وارد شود." }, { status: 400 });
-    const isIdea = body.contentKind === "idea";
-    const missingBase = !body.title?.trim() || !body.summary?.trim() || !body.category?.trim() || !body.problem?.trim() || !body.description?.trim();
-    if (missingBase || (isIdea && !body.solution?.trim())) {
-      const message = isIdea
-        ? "عنوان، دسته‌بندی، مسئله و راه‌حل پیشنهادی ایده را کامل کن."
-        : "عنوان، توضیح کوتاه، دسته‌بندی، صورت مسئله و زمینه و تجربه آن را وارد کن.";
-      return NextResponse.json({ message }, { status: 400 });
     }
 
     try {
