@@ -2091,7 +2091,7 @@ export default function AccountDashboardPanel() {
       document.getElementById("account-shipping-address")?.focus();
       return false;
     }
-    if (form.postalCode && !/^\d{10}$/.test(form.postalCode)) {
+    if (form.postalCode && !isValidIranianPostalCode(form.postalCode)) {
       showDashboardToast({ type: "error", title: "کد پستی معتبر نیست", description: "کد پستی باید ۱۰ رقم باشد." });
       document.getElementById("account-postal-code")?.focus();
       return false;
