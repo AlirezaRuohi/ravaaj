@@ -3,54 +3,18 @@ import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { getAdminSession } from "@/lib/auth/admin-auth";
+import { readBoundedJsonObject } from "@/lib/http/bounded-json";
 import { hasPermission } from "@/lib/auth/admin-rbac";
 import { writeAdminAudit } from "@/lib/admin/audit-service";
+import { parsePaymentGatewayInput } from "@/lib/payments/gateway-input-validation";
+import { isValidTextInput } from "@/lib/validation/input-validation";
 import {
-  PAYMENT_GATEWAY_PROVIDERS,
   gatewayProviderImplemented,
-  gatewayProviderSupportsMode,
   getPaymentGatewayProviderDefinition,
 } from "@/lib/payments/gateways";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
 
 export const dynamic = "force-dynamic";
-
-type GatewayInput = {
-  id?: unknown;
-  key?: unknown;
-  displayName?: unknown;
-  provider?: unknown;
-  mode?: unknown;
-  description?: unknown;
-  active?: unknown;
-  accessMode?: unknown;
-  sortOrder?: unknown;
-  allowedUserIds?: unknown;
-};
-
-function clean(value: unknown, max = 240) {
-  return String(value ?? "").trim().slice(0, max);
-}
-
-function parseInput(body: GatewayInput) {
-  const key = clean(body.key, 40).toLowerCase();
-  const displayName = clean(body.displayName, 100);
-  const provider = clean(body.provider, 30).toLowerCase();
-  const requestedMode = clean(body.mode, 20) === "live" ? "live" : "sandbox";
-  const mode = requestedMode;
-  const accessMode = clean(body.accessMode, 30) === "authenticated" ? "authenticated" : "allowlist";
-  const active = body.active === true;
-  const allowedUserIds = Array.isArray(body.allowedUserIds)
-    ? [...new Set(body.allowedUserIds.map((value) => clean(value, 80)).filter(Boolean))].slice(0, 1000)
-    : [];
-  if (!/^[a-z0-9][a-z0-9-]{2,39}$/.test(key)) return { error: "کلید درگاه باید ۳ تا ۴۰ نویسه انگلیسی، عدد یا خط تیره باشد." } as const;
-  if (displayName.length < 3) return { error: "نام نمایشی درگاه را کامل وارد کن." } as const;
-  if (!PAYMENT_GATEWAY_PROVIDERS.includes(provider as (typeof PAYMENT_GATEWAY_PROVIDERS)[number])) return { error: "Provider درگاه پشتیبانی نمی‌شود." } as const;
-  if (!gatewayProviderSupportsMode(provider, mode)) return { error: "حالت انتخاب‌شده برای این Provider پشتیبانی نمی‌شود." } as const;
-  if (active && !gatewayProviderImplemented(provider)) return { error: "Adapter این Provider هنوز پیاده‌سازی نشده و نمی‌تواند فعال شود." } as const;
-  if (active && accessMode === "allowlist" && allowedUserIds.length === 0) return { error: "برای درگاه محدود، حداقل یک کاربر مجاز انتخاب کن." } as const;
-  return { data: { key, displayName, provider, mode, description: clean(body.description, 500) || null, active, accessMode, sortOrder: Math.max(0, Math.min(10_000, Number(body.sortOrder) || 0)), allowedUserIds } } as const;
-}
 
 async function allAllowedUsersExist(userIds: string[]) {
   if (!userIds.length) return true;
@@ -71,7 +35,9 @@ function auditContext(request: Request, session: NonNullable<Awaited<ReturnType<
 export async function GET(request: Request) {
   const session = await requireSettingsAdmin();
   if (!session) return NextResponse.json({ message: "دسترسی تنظیم درگاه را نداری." }, { status: 403 });
-  const query = clean(new URL(request.url).searchParams.get("q"), 120);
+  const rawQuery = new URL(request.url).searchParams.get("q") ?? "";
+  if (!isValidTextInput(rawQuery, { max: 120 })) return NextResponse.json({ message: "عبارت جست‌وجو معتبر نیست." }, { status: 400 });
+  const query = rawQuery.trim();
   const userWhere: Prisma.UserWhereInput = {
     status: "active",
     ...(query ? { OR: [
@@ -96,8 +62,10 @@ export async function POST(request: Request) {
   if (!session) return NextResponse.json({ message: "دسترسی تنظیم درگاه را نداری." }, { status: 403 });
   const limit = await consumeRateLimit({ namespace: "admin-payment-gateways", identifier: session.adminId, limit: 60, windowSeconds: 10 * 60 });
   if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
-  const parsed = parseInput(await request.json().catch(() => ({})) as GatewayInput);
-  if ("error" in parsed) return NextResponse.json({ message: parsed.error }, { status: 400 });
+  const bodyResult = await readBoundedJsonObject(request, 128 * 1024);
+  if (!bodyResult.ok) return NextResponse.json({ message: bodyResult.message }, { status: bodyResult.status });
+  const parsed = parsePaymentGatewayInput(bodyResult.value, { idMode: "forbidden" });
+  if (!parsed.ok) return NextResponse.json({ message: parsed.error }, { status: 400 });
   if (!(await allAllowedUsersExist(parsed.data.allowedUserIds))) return NextResponse.json({ message: "یک یا چند کاربر انتخاب‌شده معتبر نیستند." }, { status: 400 });
   try {
     const gateway = await prisma.$transaction(async (tx) => {
@@ -122,11 +90,12 @@ export async function PATCH(request: Request) {
   if (!session) return NextResponse.json({ message: "دسترسی تنظیم درگاه را نداری." }, { status: 403 });
   const limit = await consumeRateLimit({ namespace: "admin-payment-gateways", identifier: session.adminId, limit: 60, windowSeconds: 10 * 60 });
   if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
-  const body = await request.json().catch(() => ({})) as GatewayInput;
-  const id = clean(body.id, 100);
+  const bodyResult = await readBoundedJsonObject(request, 128 * 1024);
+  if (!bodyResult.ok) return NextResponse.json({ message: bodyResult.message }, { status: bodyResult.status });
+  const parsed = parsePaymentGatewayInput(bodyResult.value, { idMode: "required" });
+  if (!parsed.ok) return NextResponse.json({ message: parsed.error }, { status: 400 });
+  const id = parsed.data.id;
   if (!id) return NextResponse.json({ message: "شناسه درگاه لازم است." }, { status: 400 });
-  const parsed = parseInput(body);
-  if ("error" in parsed) return NextResponse.json({ message: parsed.error }, { status: 400 });
   if (!(await allAllowedUsersExist(parsed.data.allowedUserIds))) return NextResponse.json({ message: "یک یا چند کاربر انتخاب‌شده معتبر نیستند." }, { status: 400 });
   const before = await prisma.paymentGateway.findUnique({ where: { id }, include: { access: { select: { userId: true } } } });
   if (!before) return NextResponse.json({ message: "درگاه پیدا نشد." }, { status: 404 });
@@ -155,7 +124,8 @@ export async function DELETE(request: Request) {
   if (!session) return NextResponse.json({ message: "دسترسی تنظیم درگاه را نداری." }, { status: 403 });
   const limit = await consumeRateLimit({ namespace: "admin-payment-gateways", identifier: session.adminId, limit: 60, windowSeconds: 10 * 60 });
   if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
-  const id = clean(new URL(request.url).searchParams.get("id"), 100);
+  const id = new URL(request.url).searchParams.get("id")?.trim() ?? "";
+  if (!isValidTextInput(id, { min: 1, max: 100 })) return NextResponse.json({ message: "شناسه درگاه معتبر نیست." }, { status: 400 });
   const gateway = await prisma.paymentGateway.findUnique({ where: { id }, include: { _count: { select: { payments: true } } } });
   if (!gateway) return NextResponse.json({ message: "درگاه پیدا نشد." }, { status: 404 });
   if (gateway._count.payments > 0) {

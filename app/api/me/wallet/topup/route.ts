@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth/session";
+import { readBoundedJsonObject } from "@/lib/http/bounded-json";
 import { CAMPAIGN_PAYMENT_MAX, CAMPAIGN_PAYMENT_MIN } from "@/lib/campaign-rules";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
 import { deviceFingerprintFromRequest } from "@/lib/payments/gateway-callback";
@@ -21,8 +22,11 @@ export async function POST(request: Request) {
   const rejected = limits.find((limit) => !limit.allowed);
   if (rejected) return rateLimitResponse(rejected.retryAfter);
 
-  const body = await request.json().catch(() => null) as { amount?: number | string } | null;
-  const amount = parseLocalizedIntegerAmount(body?.amount, { min: CAMPAIGN_PAYMENT_MIN, max: CAMPAIGN_PAYMENT_MAX });
+  const bodyResult = await readBoundedJsonObject(request, 2 * 1024);
+  if (!bodyResult.ok) return NextResponse.json({ message: bodyResult.message }, { status: bodyResult.status });
+  const body = bodyResult.value;
+  if (Object.keys(body).some((key) => key !== "amount")) return NextResponse.json({ message: "درخواست شارژ شامل فیلد ناشناخته است." }, { status: 400 });
+  const amount = parseLocalizedIntegerAmount(body.amount, { min: CAMPAIGN_PAYMENT_MIN, max: CAMPAIGN_PAYMENT_MAX });
   if (amount === null) {
     return NextResponse.json({ message: "مبلغ شارژ باید بین ۱۰ هزار تا یک میلیارد تومان باشد." }, { status: 400 });
   }

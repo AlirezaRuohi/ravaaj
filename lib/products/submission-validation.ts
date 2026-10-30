@@ -6,7 +6,7 @@ import {
   isProductSubmissionStage,
   resolveProductSubmissionKind,
 } from "@/lib/products/submission-policy";
-import { isValidEmailAddress, isValidIranianPhone, isValidPublicHttpUrl, isValidSlug, isValidTextInput } from "@/lib/validation/input-validation";
+import { isValidEmailAddress, isValidIranianPhone, isValidPublicHttpUrl, isValidSlug, isValidTextInput, isValidIsoDateTime } from "@/lib/validation/input-validation";
 
 export type ProductSubmissionValidationField =
   | "name"
@@ -293,7 +293,7 @@ export function validateProductSubmission(
 
   if (input.publishMode === "scheduled") {
     const scheduledAt = text(input.scheduledAt);
-    if (!scheduledAt || Number.isNaN(Date.parse(scheduledAt)) || Date.parse(scheduledAt) <= Date.now()) {
+    if (!isValidIsoDateTime(scheduledAt) || Date.parse(scheduledAt) <= Date.now()) {
       add("scheduledAt", "زمان انتشار برنامه‌ریزی‌شده باید معتبر و در آینده باشد.", 3);
     }
   }

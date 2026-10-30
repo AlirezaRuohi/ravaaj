@@ -129,6 +129,36 @@ export function isValidPublicHttpUrl(value: unknown, options: PublicUrlValidatio
   }
 }
 
+export function isValidIsoDateTime(value: unknown): boolean {
+  if (typeof value !== "string") return false;
+  const raw = value.trim();
+  const match = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?(Z|([+-])(\d{2}):(\d{2}))?)?$/u.exec(raw);
+  if (!match) return false;
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const hour = match[4] === undefined ? null : Number(match[4]);
+  const minute = match[5] === undefined ? null : Number(match[5]);
+  const second = match[6] === undefined ? 0 : Number(match[6]);
+  const offsetHour = match[10] === undefined ? null : Number(match[10]);
+  const offsetMinute = match[11] === undefined ? null : Number(match[11]);
+
+  if (month < 1 || month > 12 || day < 1 || day > 31) return false;
+  const calendarDate = new Date(0);
+  calendarDate.setUTCFullYear(year, month - 1, day);
+  calendarDate.setUTCHours(0, 0, 0, 0);
+  if (calendarDate.getUTCFullYear() !== year
+    || calendarDate.getUTCMonth() !== month - 1
+    || calendarDate.getUTCDate() !== day) return false;
+
+  if (hour !== null && (hour > 23 || minute === null || minute > 59 || second > 59)) return false;
+  if (offsetHour !== null && offsetMinute !== null
+    && (offsetHour > 14 || offsetMinute > 59 || (offsetHour === 14 && offsetMinute !== 0))) return false;
+
+  return Number.isFinite(Date.parse(raw));
+}
+
 export function isValidIntegerInput(value: unknown, options: { min?: number; max?: number } = {}): boolean {
   const normalized = normalizeInputDigits(value).trim();
   if (!/^\d+$/u.test(normalized)) return false;

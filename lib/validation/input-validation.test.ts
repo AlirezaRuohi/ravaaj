@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   isValidEmailAddress,
   isValidIntegerInput,
+  isValidIsoDateTime,
   isValidIranianMobile,
   isValidIranianPhone,
   isValidIranianPostalCode,
@@ -73,6 +74,27 @@ test("validates safe public HTTP destinations", () => {
   assert.equal(isValidPublicHttpUrl("https://localhost/private"), false);
   assert.equal(isValidPublicHttpUrl("https://192.168.1.10/private"), false);
   assert.equal(isValidPublicHttpUrl("//example.com/path"), false);
+});
+
+test("validates ISO dates and date-times without accepting normalized invalid dates", () => {
+  assert.equal(isValidIsoDateTime("2026-10-30"), true);
+  assert.equal(isValidIsoDateTime("2026-10-30T14:30"), true);
+  assert.equal(isValidIsoDateTime("2026-10-30T14:30:15.123Z"), true);
+  assert.equal(isValidIsoDateTime("2026-10-30T14:30:15+03:30"), true);
+  assert.equal(isValidIsoDateTime("2026-10-30T14:30:15+14:00"), true);
+  for (const value of [
+    "01/02/2026",
+    "2026-02-30T10:00:00Z",
+    "2026-13-01",
+    "2026-10-30 10:00",
+    "2026-10-30T25:00Z",
+    "2026-10-30T10:61Z",
+    "2026-10-30T10:00+14:01",
+    "2026-10-30T10",
+    20261030,
+  ]) {
+    assert.equal(isValidIsoDateTime(value), false, String(value));
+  }
 });
 
 test("validates bounded integer input", () => {

@@ -64,9 +64,10 @@ export function validateNeedSubmission(
     add("contentKind", "نوع محتوای ارسالی معتبر نیست.");
   }
 
-  if (input.slug !== undefined && input.slug !== null && String(input.slug).trim()
-    && !isValidSlug(input.slug, 70)) {
-    add("slug", "شناسه صفحه فقط می‌تواند شامل حروف، اعداد و خط تیره باشد.");
+  if (input.slug !== undefined && input.slug !== null && input.slug !== "") {
+    if (typeof input.slug !== "string" || !isValidSlug(input.slug, 70)) {
+      add("slug", "شناسه صفحه فقط می‌تواند شامل حروف، اعداد و خط تیره باشد.");
+    }
   }
 
   if (input.expectedPrice !== undefined && input.expectedPrice !== null && input.expectedPrice !== "") {
@@ -76,7 +77,7 @@ export function validateNeedSubmission(
   }
 
   if (input.urgency !== undefined && input.urgency !== null && input.urgency !== "") {
-    const raw = String(input.urgency).trim().toLowerCase();
+    const raw = typeof input.urgency === "string" ? input.urgency.trim().toLowerCase() : "";
     if (!["low", "medium", "high", "کم", "متوسط", "بالا", "بالا (فوری)", "فوری"].includes(raw)) {
       add("urgency", "میزان فوریت انتخاب‌شده معتبر نیست.");
     }
@@ -144,7 +145,9 @@ export function validateNeedSubmission(
   }
 
   if (input.ownerWorkspaceId !== undefined && input.ownerWorkspaceId !== null
-    && (typeof input.ownerWorkspaceId !== "string" || input.ownerWorkspaceId.length > 100)) {
+    && (typeof input.ownerWorkspaceId !== "string"
+      || (input.ownerWorkspaceId !== "" && (input.ownerWorkspaceId !== input.ownerWorkspaceId.trim()
+        || !isValidTextInput(input.ownerWorkspaceId, { min: 1, max: 100 }))))) {
     add("ownerWorkspaceId", "شناسه فضای کاری معتبر نیست.");
   }
 

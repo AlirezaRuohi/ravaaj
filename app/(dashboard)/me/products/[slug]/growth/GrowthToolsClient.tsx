@@ -29,6 +29,7 @@ import type {
 } from "@/lib/revenue/growth-tools";
 import { DashboardPageHeader } from "@/components/dashboard/DashboardPageHeader";
 import { showDashboardToast } from "@/components/dashboard/DashboardToast";
+import { isGrowthToolName, validateGrowthToolPayload } from "@/lib/revenue/growth-tools-validation";
 
 const metricLabels: Record<string, string> = {
   valid_views: "بازدید معتبر",
@@ -76,8 +77,13 @@ export default function GrowthToolsClient({ initial }: { initial: GrowthToolsMan
     query = "",
   ) {
     setError("");
-    setBusy(`${method}:${body?.tool ?? query}`);
     try {
+      if (body && (method === "POST" || method === "PATCH") && body.action !== "mark-feedback-seen") {
+        const tool = typeof body.tool === "string" ? body.tool : "";
+        if (!isGrowthToolName(tool)) throw new Error("نوع ابزار معتبر نیست.");
+        validateGrowthToolPayload(tool, body, method === "POST" ? "create" : "update");
+      }
+      setBusy(`${method}:${body?.tool ?? query}`);
       const response = await fetch(apiHref(query), {
         method,
         credentials: "include",
@@ -127,12 +133,6 @@ export default function GrowthToolsClient({ initial }: { initial: GrowthToolsMan
     const threshold = Number(data.get("threshold"));
     const windowDays = Number(data.get("windowDays"));
     const cooldownHours = Number(data.get("cooldownHours"));
-    if (!Number.isSafeInteger(threshold) || threshold < 0 || ![1, 7, 30].includes(windowDays)
-      || !Number.isSafeInteger(cooldownHours) || cooldownHours < 1 || cooldownHours > 168) {
-      setError("آستانه، بازه و فاصله هشدار باید مقادیر عددی معتبر داشته باشند.");
-      showDashboardToast({ type: "error", title: "مقادیر هشدار معتبر نیستند", description: "آستانه باید عدد صحیح نامنفی و فاصله هشدار بین ۱ تا ۱۶۸ ساعت باشد." });
-      return;
-    }
     void request("POST", {
       tool: "alert",
       metric: String(data.get("metric") ?? "valid_views"),
@@ -153,21 +153,16 @@ export default function GrowthToolsClient({ initial }: { initial: GrowthToolsMan
     const data = new FormData(form);
     const startsRaw = String(data.get("startsAt") ?? "");
     const endsRaw = String(data.get("endsAt") ?? "");
-    const startsAt = startsRaw ? new Date(startsRaw) : new Date();
-    const endsAt = endsRaw ? new Date(endsRaw) : null;
-    if (!Number.isFinite(startsAt.getTime()) || !endsAt || !Number.isFinite(endsAt.getTime())) {
-      setError("زمان شروع یا پایان پیشنهاد معتبر نیست.");
-      showDashboardToast({ type: "error", title: "زمان پیشنهاد معتبر نیست", description: "زمان شروع و پایان را بررسی کن." });
-      return;
-    }
+    const startsAt = startsRaw || new Date().toISOString();
+    const endsAt = endsRaw;
     void request("POST", {
       tool: "offer",
       title: String(data.get("title") ?? ""),
       description: String(data.get("description") ?? ""),
       ctaLabel: String(data.get("ctaLabel") ?? ""),
       ctaUrl: String(data.get("ctaUrl") ?? ""),
-      startsAt: startsAt.toISOString(),
-      endsAt: endsAt.toISOString(),
+      startsAt,
+      endsAt,
       status: String(data.get("status") ?? "active"),
     }).then((ok) => {
       if (ok) form.reset();
@@ -364,7 +359,7 @@ export default function GrowthToolsClient({ initial }: { initial: GrowthToolsMan
                 <Textarea name="description" maxLength={1000} placeholder="توضیح کوتاه پیشنهاد" />
                 <div className="grid gap-2 sm:grid-cols-2">
                   <Input name="ctaLabel" maxLength={80} placeholder="متن دکمه" />
-                  <Input name="ctaUrl" type="url" maxLength={1000} placeholder="https://..." />
+                  <Input name="ctaUrl" type="url" maxLength={500} placeholder="https://..." />
                 </div>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   <label className="text-[11px] font-black text-slate-500">

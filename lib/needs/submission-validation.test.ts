@@ -52,3 +52,18 @@ test("rejects oversized current-solution and timeline collections", () => {
   assert.equal(validateNeedSubmission({ currentSolutions: Array.from({ length: 9 }, () => "راه‌حل") })[0]?.field, "currentSolutions");
   assert.equal(validateNeedSubmission({ timelineSteps: Array.from({ length: 11 }, () => "مرحله") })[0]?.field, "timelineSteps");
 });
+test("rejects coerced and malformed identifiers, urgency and workspace ids", () => {
+  const cases: Array<{ input: Record<string, unknown>; field: string }> = [
+    { input: { slug: 123 }, field: "slug" },
+    { input: { slug: { toString: "not-a-slug" } }, field: "slug" },
+    { input: { urgency: true }, field: "urgency" },
+    { input: { urgency: { value: "high" } }, field: "urgency" },
+    { input: { ownerWorkspaceId: "x".repeat(101) }, field: "ownerWorkspaceId" },
+    { input: { ownerWorkspaceId: " workspace-1 " }, field: "ownerWorkspaceId" },
+    { input: { ownerWorkspaceId: "workspace\\u0000id" }, field: "ownerWorkspaceId" },
+  ];
+  for (const item of cases) {
+    assert.ok(validateNeedSubmission(item.input).some((issue) => issue.field === item.field), item.field);
+  }
+  assert.equal(validateNeedSubmission({ slug: "valid-need-1", urgency: "high", ownerWorkspaceId: "" }).length, 0);
+});

@@ -8,6 +8,7 @@ import {
 import { CAMPAIGN_PAYMENT_MAX, CAMPAIGN_PAYMENT_MIN } from "@/lib/campaign-rules";
 import {
   isValidIntegerInput,
+  isValidIsoDateTime,
   isValidPublicHttpUrl,
   isValidSlug,
   isValidTextInput,
@@ -71,8 +72,10 @@ export function validateCampaignSubmission(
     if (typeof input.description === "string" && input.description.trim().length < 30) add("description", "شرح همراهی باید حداقل ۳۰ نویسه داشته باشد.");
   }
 
-  if (input.slug !== undefined && input.slug !== null && String(input.slug).trim() && !isValidSlug(input.slug, 70)) {
-    add("slug", "شناسه همراهی فقط می‌تواند شامل حروف، اعداد و خط تیره باشد.");
+  if (input.slug !== undefined && input.slug !== null && input.slug !== "") {
+    if (typeof input.slug !== "string" || !isValidSlug(input.slug, 70)) {
+      add("slug", "شناسه همراهی فقط می‌تواند شامل حروف، اعداد و خط تیره باشد.");
+    }
   }
 
   if (input.category !== undefined && input.category !== null && input.category !== ""
@@ -151,14 +154,15 @@ export function validateCampaignSubmission(
 
   for (const field of ["productId", "needId", "ownerWorkspaceId"] as const) {
     const value = input[field];
-    if (value !== undefined && value !== null && (typeof value !== "string" || value.length > 100)) {
+    if (value !== undefined && value !== null && value !== ""
+      && (typeof value !== "string" || value !== value.trim() || !isValidTextInput(value, { min: 1, max: 100 }))) {
       add(field, "شناسه اتصال یا فضای کاری معتبر نیست.");
     }
   }
 
   if (input.deliveryDate !== undefined && input.deliveryDate !== null && input.deliveryDate !== "") {
     const value = input.deliveryDate;
-    if (typeof value !== "string" || value.length > 40 || Number.isNaN(Date.parse(value))) {
+    if (typeof value !== "string" || value.length > 40 || !isValidIsoDateTime(value)) {
       add("deliveryDate", "تاریخ تکمیل پروژه معتبر نیست.");
     }
   }

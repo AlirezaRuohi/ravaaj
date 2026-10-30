@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Loader2, Plus, Save, ShieldCheck, Trash2, Users } from "lucide-react";
 import { PageHeader } from "./AdminPrimitives";
+import { parsePaymentGatewayInput } from "@/lib/payments/gateway-input-validation";
 
 type UserOption = { id: string; name: string | null; phone: string | null; email: string | null };
 type Gateway = {
@@ -85,14 +86,28 @@ export function PaymentGatewaysAdminClient() {
   }, [query, users, form.allowedUserIds]);
 
   function toggleUser(userId: string) {
-    setForm((current) => ({ ...current, allowedUserIds: current.allowedUserIds.includes(userId) ? current.allowedUserIds.filter((id) => id !== userId) : [...current.allowedUserIds, userId] }));
+    if (!form.allowedUserIds.includes(userId) && form.allowedUserIds.length >= 1000) {
+      setMessage("حداکثر ۱۰۰۰ کاربر را می‌توان انتخاب کرد.");
+      return;
+    }
+    setForm((current) => ({
+      ...current,
+      allowedUserIds: current.allowedUserIds.includes(userId)
+        ? current.allowedUserIds.filter((id) => id !== userId)
+        : [...current.allowedUserIds, userId],
+    }));
   }
 
   async function save() {
+    const validation = parsePaymentGatewayInput(form, { idMode: form.id ? "required" : "forbidden" });
+    if (!validation.ok) {
+      setMessage(validation.error);
+      return;
+    }
     setSaving(true);
     setMessage("");
     try {
-      const response = await fetch("/api/admin/payment-gateways", { method: form.id ? "PATCH" : "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) });
+      const response = await fetch("/api/admin/payment-gateways", { method: form.id ? "PATCH" : "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(validation.data) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.message || "ذخیره درگاه ناموفق بود.");
       setMessage("تنظیمات درگاه ذخیره شد.");
@@ -136,16 +151,16 @@ export function PaymentGatewaysAdminClient() {
         <section className="rounded-2xl border border-slate-200 bg-white p-5">
           <div className="mb-5 flex items-center gap-2"><ShieldCheck className="h-5 w-5 text-violet-700" /><h2 className="font-black text-slate-900">{form.id ? "ویرایش درگاه" : "افزودن درگاه"}</h2></div>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="نام نمایشی"><input value={form.displayName} onChange={(event) => setForm({ ...form, displayName: event.target.value })} className="admin-gateway-input" placeholder="مثلاً زرین‌پال" /></Field>
-            <Field label="کلید فنی"><input value={form.key} onChange={(event) => setForm({ ...form, key: event.target.value.toLowerCase() })} className="admin-gateway-input text-left" dir="ltr" placeholder="zarinpal-main" /></Field>
+            <Field label="نام نمایشی"><input value={form.displayName} onChange={(event) => setForm({ ...form, displayName: event.target.value })} className="admin-gateway-input" placeholder="مثلاً زرین‌پال" required minLength={3} maxLength={100} /></Field>
+            <Field label="کلید فنی"><input value={form.key} onChange={(event) => setForm({ ...form, key: event.target.value.toLowerCase() })} className="admin-gateway-input text-left" dir="ltr" placeholder="zarinpal-main" required minLength={3} maxLength={40} pattern="[a-z0-9][a-z0-9-]{2,39}" /></Field>
             <Field label="Provider"><select value={form.provider} onChange={(event) => { const provider = event.target.value; setForm({ ...form, provider, mode: provider === "demo" ? "sandbox" : form.mode, active: provider === "demo" ? form.active : false }); }} className="admin-gateway-input"><option value="zarinpal">زرین‌پال</option><option value="idpay">آیدی‌پی</option><option value="nextpay">نکست‌پی</option><option value="custom">درگاه سفارشی</option><option value="demo">درگاه داخلی رواج</option></select></Field>
             <Field label="حالت اجرا"><select value={form.mode} onChange={(event) => setForm({ ...form, mode: event.target.value })} className="admin-gateway-input"><option value="sandbox">Sandbox / توسعه</option><option value="live" disabled={form.provider === "demo"}>Live / عملیاتی</option></select></Field>
-            <Field label="ترتیب نمایش"><input type="number" min={0} value={form.sortOrder} onChange={(event) => setForm({ ...form, sortOrder: Number(event.target.value) })} className="admin-gateway-input" /></Field>
+            <Field label="ترتیب نمایش"><input type="number" min={0} max={10000} step={1} required value={form.sortOrder} onChange={(event) => setForm({ ...form, sortOrder: Number(event.target.value) })} className="admin-gateway-input" /></Field>
             <Field label="دامنه دسترسی"><select value={form.accessMode} onChange={(event) => setForm({ ...form, accessMode: event.target.value })} className="admin-gateway-input"><option value="allowlist">فقط کاربران منتخب</option><option value="authenticated">همه کاربران واردشده</option></select></Field>
-            <Field label="توضیح" wide><textarea value={form.description ?? ""} onChange={(event) => setForm({ ...form, description: event.target.value })} rows={3} className="admin-gateway-input h-auto py-3" placeholder="متنی که کاربر هنگام انتخاب درگاه می‌بیند" /></Field>
+            <Field label="توضیح" wide><textarea value={form.description ?? ""} onChange={(event) => setForm({ ...form, description: event.target.value })} rows={3} maxLength={500} className="admin-gateway-input h-auto py-3" placeholder="متنی که کاربر هنگام انتخاب درگاه می‌بیند" /></Field>
           </div>
 
-          {form.accessMode === "allowlist" ? <div className="mt-5 rounded-2xl border border-violet-100 bg-violet-50/40 p-4"><div className="flex items-center gap-2"><Users className="h-4 w-4 text-violet-700" /><p className="text-sm font-black text-slate-800">کاربران مجاز ({form.allowedUserIds.length})</p></div><input value={query} onChange={(event) => setQuery(event.target.value)} className="admin-gateway-input mt-3" placeholder="جست‌وجوی نام، موبایل، ایمیل یا شناسه" /><div className="mt-3 max-h-56 space-y-2 overflow-y-auto pl-1">{visibleUsers.map((user) => <label key={user.id} className="flex cursor-pointer items-center gap-3 rounded-xl bg-white px-3 py-2 text-xs font-bold text-slate-600 ring-1 ring-violet-100"><input type="checkbox" checked={form.allowedUserIds.includes(user.id)} onChange={() => toggleUser(user.id)} className="accent-violet-700" /><span className="min-w-0"><span className="block truncate font-black text-slate-800">{user.name || "کاربر بدون نام"}</span><span className="block truncate text-[10px] text-slate-400" dir="ltr">{user.phone || user.email || user.id}</span></span></label>)}</div></div> : null}
+          {form.accessMode === "allowlist" ? <div className="mt-5 rounded-2xl border border-violet-100 bg-violet-50/40 p-4"><div className="flex items-center gap-2"><Users className="h-4 w-4 text-violet-700" /><p className="text-sm font-black text-slate-800">کاربران مجاز ({form.allowedUserIds.length})</p></div><input value={query} onChange={(event) => setQuery(event.target.value)} maxLength={120} className="admin-gateway-input mt-3" placeholder="جست‌وجوی نام، موبایل، ایمیل یا شناسه" /><div className="mt-3 max-h-56 space-y-2 overflow-y-auto pl-1">{visibleUsers.map((user) => <label key={user.id} className="flex cursor-pointer items-center gap-3 rounded-xl bg-white px-3 py-2 text-xs font-bold text-slate-600 ring-1 ring-violet-100"><input type="checkbox" checked={form.allowedUserIds.includes(user.id)} onChange={() => toggleUser(user.id)} className="accent-violet-700" /><span className="min-w-0"><span className="block truncate font-black text-slate-800">{user.name || "کاربر بدون نام"}</span><span className="block truncate text-[10px] text-slate-400" dir="ltr">{user.phone || user.email || user.id}</span></span></label>)}</div></div> : null}
 
           <label className="mt-5 flex items-center gap-3 rounded-2xl border border-slate-100 bg-slate-50 px-4 py-3 text-sm font-black text-slate-700"><input type="checkbox" checked={form.active} disabled={form.provider !== "demo"} onChange={(event) => setForm({ ...form, active: event.target.checked })} className="accent-violet-700" />فعال و قابل نمایش به کاربران مجاز</label>
           {form.provider !== "demo" ? <p className="mt-2 text-xs font-bold leading-6 text-amber-700">این Provider ثبت می‌شود، اما تا زمان افزودن کلیدهای مرچنت و Adapter سرور قابل فعال‌سازی نیست. پس از آماده‌شدن Adapter، بدون تغییر صفحه پرداخت در فهرست کاربران نمایش داده می‌شود.</p> : null}
