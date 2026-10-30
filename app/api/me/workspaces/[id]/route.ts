@@ -5,8 +5,9 @@ import { getSessionUserId } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
 import { getWorkspaceMembership, normalizeWorkspaceWebsiteUrl } from "@/lib/workspaces/service";
 import { canManageWorkspaceFinance } from "@/lib/workspaces/types";
-import { PUBLIC_PROFILE_LIMITS, normalizePublicHttpUrl, normalizePublicSocialLinks, normalizePublicSocialUrl } from "@/lib/public-profiles/validation";
-import { isValidTextInput } from "@/lib/validation/input-validation";
+import { PUBLIC_PROFILE_LIMITS, normalizePublicSocialLinks, normalizePublicSocialUrl } from "@/lib/public-profiles/validation";
+import { readBoundedJsonObject } from "@/lib/http/bounded-json";
+import { validateWorkspaceIdentityInput } from "@/lib/validation/profile-input-validation";
 
 export const dynamic = "force-dynamic";
 
@@ -43,8 +44,11 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     const { id } = await params;
     const access = await getWorkspaceMembership(userId, id);
     if (!access || access.status !== "active" || access.workspace.status !== "active" || !["owner", "admin"].includes(access.role)) return NextResponse.json({ message: "اجازه ویرایش این حساب را نداری." }, { status: 403 });
-    const body = (await request.json().catch(() => null)) as Record<string, unknown>;
-    if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ message: "اطلاعات ارسالی معتبر نیست. فرم را بررسی و دوباره ارسال کن." }, { status: 400 });
+    const bodyResult = await readBoundedJsonObject(request, 16 * 1024);
+    if (!bodyResult.ok) return NextResponse.json({ message: bodyResult.message }, { status: bodyResult.status });
+    const body = bodyResult.value;
+    const validationIssue = validateWorkspaceIdentityInput(body)[0];
+    if (validationIssue) return NextResponse.json({ message: validationIssue.message, field: validationIssue.field }, { status: 400 });
     const workspace = await prisma.workspace.findUnique({ where: { id }, include: { organization: true, publicProfile: { select: { socialLinks: true, visibility: true } } } });
     if (!workspace) return NextResponse.json({ message: "فضای کاری پیدا نشد." }, { status: 404 });
     if (body.slug !== undefined) {
@@ -54,36 +58,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       );
     }
 
-    const workspaceTextRules = [
-      ["displayName", "نام عمومی مجموعه", 100, 2, false],
-      ["bio", "معرفی مجموعه", 1000, 0, true],
-      ["industry", "حوزه فعالیت", 120, 0, false],
-      ["city", "شهر", 80, 0, false],
-    ] as const;
-    for (const [field, label, max, min, multiline] of workspaceTextRules) {
-      const value = body[field];
-      if (value === undefined || value === null) continue;
-      if (typeof value !== "string" || !isValidTextInput(value, { min, max, multiline })) {
-        return NextResponse.json({ message: `${label} باید حداکثر ${max.toLocaleString("fa-IR")} نویسه معتبر داشته باشد.` }, { status: 400 });
-      }
-    }
-    if (body.organizationType !== undefined
-      && !["startup", "company", "brand", "team", "other"].includes(String(body.organizationType))) {
-      return NextResponse.json({ message: "نوع مجموعه از گزینه‌های مجاز انتخاب نشده است." }, { status: 400 });
-    }
-    if (body.avatar !== undefined && body.avatar !== null
-      && (typeof body.avatar !== "string" || body.avatar.length > 500 || /[\\u0000-\\u001F\\u007F]/u.test(body.avatar))) {
-      return NextResponse.json({ message: "شناسه یا نشانی تصویر مجموعه معتبر نیست." }, { status: 400 });
-    }
-
-    if (body.websiteUrl !== undefined) {
-      if (typeof body.websiteUrl !== "string" && body.websiteUrl !== null) {
-        return NextResponse.json({ message: "آدرس وب‌سایت یا سامانه معتبر نیست." }, { status: 400 });
-      }
-      const website = typeof body.websiteUrl === "string" ? body.websiteUrl.trim() : "";
-      if (website && (website.length > PUBLIC_PROFILE_LIMITS.externalUrl || !normalizePublicHttpUrl(website))) {
-        return NextResponse.json({ message: "آدرس وب‌سایت یا سامانه باید یک لینک عمومی معتبر باشد." }, { status: 400 });
-      }
+    if (body.linkedinUrl !== undefined && body.linkedinUrl !== null && workspace.type !== "organization") {
+      return NextResponse.json({ message: "لینکدین هویت شخصی را از بخش پروفایل عمومی ویرایش کن." }, { status: 400 });
     }
 
     let nextSocialLinks: ReturnType<typeof normalizePublicSocialLinks> | null = null;
@@ -91,10 +67,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       if (workspace.type !== "organization") {
         return NextResponse.json({ message: "لینکدین هویت شخصی را از بخش پروفایل عمومی ویرایش کن." }, { status: 400 });
       }
-      if (typeof body.linkedinUrl !== "string" || body.linkedinUrl.length > PUBLIC_PROFILE_LIMITS.externalUrl) {
-        return NextResponse.json({ message: "آدرس لینکدین معتبر نیست." }, { status: 400 });
-      }
-      const rawLinkedin = body.linkedinUrl.trim();
+      const rawLinkedin = typeof body.linkedinUrl === "string" ? body.linkedinUrl.trim() : "";
       const linkedin = rawLinkedin ? normalizePublicSocialUrl("linkedin", rawLinkedin) : null;
       if (rawLinkedin && !linkedin) {
         return NextResponse.json({ message: "لینکدین باید یک آدرس معتبر در linkedin.com باشد." }, { status: 400 });

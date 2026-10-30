@@ -12,7 +12,9 @@ import { normalizeReadyAvatarId } from "@/lib/avatars";
 import { citiesForProvince, formatIranLocation, parseIranLocation } from "@/lib/iran-locations";
 import { ensurePersonalWorkspaceForUser } from "@/lib/workspaces/service";
 import { PUBLIC_PROFILE_LIMITS, normalizePublicHttpUrl, normalizePublicSocialLinks, normalizePublicSocialUrl } from "@/lib/public-profiles/validation";
-import { isValidPersonName, isValidIranianPostalCode, isValidTextInput, normalizeInputDigits } from "@/lib/validation/input-validation";
+import { normalizeInputDigits } from "@/lib/validation/input-validation";
+import { readBoundedJsonObject } from "@/lib/http/bounded-json";
+import { validateAccountProfileInput } from "@/lib/validation/profile-input-validation";
 
 export const dynamic = "force-dynamic";
 
@@ -48,7 +50,9 @@ export async function POST(request: Request) {
   });
   if (!existingAccount) return NextResponse.json({ message: "حساب پیدا نشد." }, { status: 404 });
 
-  const body = (await request.json().catch(() => ({}))) as {
+  const bodyResult = await readBoundedJsonObject(request, 16 * 1024);
+  if (!bodyResult.ok) return NextResponse.json({ message: bodyResult.message }, { status: bodyResult.status });
+  const body = bodyResult.value as {
     name?: string;
     username?: string;
     email?: string;
@@ -60,6 +64,8 @@ export async function POST(request: Request) {
     websiteUrl?: string;
     linkedinUrl?: string;
   };
+  const validationIssue = validateAccountProfileInput(body)[0];
+  if (validationIssue) return NextResponse.json({ message: validationIssue.message, field: validationIssue.field }, { status: 400 });
 
   const websiteSubmitted = body.websiteUrl !== undefined;
   const linkedinSubmitted = body.linkedinUrl !== undefined;
@@ -83,10 +89,7 @@ export async function POST(request: Request) {
   const data: Prisma.UserUpdateInput = {};
 
   if (body.name !== undefined) {
-    const name = String(body.name).trim();
-    if (!isValidPersonName(name, { min: 3, max: 100 })) {
-      return NextResponse.json({ message: "نام باید بین ۳ تا ۱۰۰ نویسه و فقط شامل حروف معتبر باشد." }, { status: 400 });
-    }
+    const name = body.name!.trim();
     data.name = name;
   }
 
@@ -99,7 +102,7 @@ export async function POST(request: Request) {
   }
 
   if (body.email !== undefined) {
-    const requestedEmail = String(body.email).trim().toLowerCase() || null;
+    const requestedEmail = body.email!.trim().toLowerCase() || null;
     if (requestedEmail !== existingAccount.email) {
       return NextResponse.json(
         { message: "تغییر ایمیل فقط با کد تأیید انجام می‌شود." },
@@ -109,10 +112,7 @@ export async function POST(request: Request) {
   }
 
   if (body.city !== undefined) {
-    const rawLocation = String(body.city).trim();
-    if (rawLocation.length > 160 || !isValidTextInput(rawLocation, { max: 160 })) {
-      return NextResponse.json({ message: "استان و شهر انتخاب‌شده معتبر نیست." }, { status: 400 });
-    }
+    const rawLocation = body.city!.trim();
     if (!rawLocation) {
       data.city = null;
     } else {
@@ -124,26 +124,19 @@ export async function POST(request: Request) {
     }
   }
   if (body.address !== undefined) {
-    const address = String(body.address).trim();
-    if (address && !isValidTextInput(address, { min: 10, max: 800, multiline: true })) {
-      return NextResponse.json({ message: "نشانی باید بین ۱۰ تا ۸۰۰ نویسه معتبر باشد." }, { status: 400 });
-    }
+    const address = body.address!.trim();
     data.address = address || null;
   }
   if (body.postalCode !== undefined) {
     const postalCode = normalizeInputDigits(body.postalCode).trim();
-    if (postalCode && !isValidIranianPostalCode(postalCode)) return NextResponse.json({ message: "کد پستی باید دقیقاً ۱۰ رقم باشد و نویسه دیگری نداشته باشد." }, { status: 400 });
     data.postalCode = postalCode || null;
   }
   if (body.bio !== undefined) {
-    const bio = String(body.bio);
-    if (!isValidTextInput(bio, { max: 400, multiline: true })) {
-      return NextResponse.json({ message: "معرفی کوتاه حداکثر ۴۰۰ نویسه معتبر می‌تواند داشته باشد." }, { status: 400 });
-    }
+    const bio = body.bio!;
     data.bio = bio.trim() || null;
   }
   if (body.avatar !== undefined) {
-    const avatar = String(body.avatar).trim().slice(0, 1200);
+    const avatar = body.avatar!.trim();
     if (!avatar) {
       data.avatar = null;
     } else {

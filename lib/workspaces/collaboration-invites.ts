@@ -21,7 +21,8 @@ import {
 } from "@/lib/public-profiles/validation";
 import { assertWorkspaceMemberAdminAccess } from "@/lib/workspaces/service";
 import { assertCanReserveWorkspaceMember } from "@/lib/revenue/quotas";
-import { isValidEmailAddress, isValidIranianMobile, isValidPublicHttpUrl, isValidTextInput } from "@/lib/validation/input-validation";
+import { isValidEmailAddress, isValidIranianMobile } from "@/lib/validation/input-validation";
+import { validatePublicTeamInviteInput } from "@/lib/validation/profile-input-validation";
 
 const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const DELIVERY_COOLDOWN_MS = 60 * 1000;
@@ -51,8 +52,9 @@ type Recipient = {
 };
 
 function normalizeRecipient(value: unknown): Recipient {
-  const raw = typeof value === "string" ? value.trim().slice(0, 160) : "";
+  const raw = typeof value === "string" ? value.trim() : "";
   if (!raw) throw new CollaborationInviteError("IDENTIFIER_REQUIRED", "ایمیل یا شماره موبایل همکار را وارد کن.");
+  if (raw.length > 160) throw new CollaborationInviteError("INVALID_IDENTIFIER", "ایمیل یا شماره موبایل همکار بیش از حد طولانی است.");
   const isEmail = raw.includes("@");
   const identifier = isEmail ? raw.toLowerCase() : normalizeIranPhone(raw);
   if (isEmail && !isValidEmailAddress(identifier)) {
@@ -277,24 +279,12 @@ export type CreateCollaborationInviteInput = {
 
 export async function createCollaborationInvite(input: CreateCollaborationInviteInput) {
   await assertWorkspaceMemberAdminAccess(input.actorUserId, input.workspaceId);
+  const validationIssue = validatePublicTeamInviteInput(input as unknown as Record<string, unknown>)[0];
+  if (validationIssue) throw new CollaborationInviteError("INVALID_INPUT", validationIssue.message);
   const recipient = normalizeRecipient(input.identifier);
   const displayName = cleanPublicText(input.displayName, PUBLIC_PROFILE_LIMITS.displayName);
   const publicTitle = cleanPublicText(input.publicTitle, PUBLIC_PROFILE_LIMITS.headline);
-  if (!displayName || !isValidTextInput(input.displayName, { min: 2, max: PUBLIC_PROFILE_LIMITS.displayName })) {
-    throw new CollaborationInviteError("DISPLAY_NAME_REQUIRED", "نام همکار باید بین ۲ تا ۱۰۰ نویسه معتبر باشد.");
-  }
-  if (!publicTitle || !isValidTextInput(input.publicTitle, { min: 2, max: PUBLIC_PROFILE_LIMITS.headline })) {
-    throw new CollaborationInviteError("PUBLIC_TITLE_REQUIRED", "عنوان عمومی همکار باید بین ۲ تا ۱۴۰ نویسه معتبر باشد.");
-  }
-  if (input.publicBio != null && !isValidTextInput(input.publicBio, { max: PUBLIC_PROFILE_LIMITS.bio, multiline: true })) {
-    throw new CollaborationInviteError("INVALID_PUBLIC_BIO", "معرفی عمومی همکار بیش از حد مجاز یا دارای نویسه نامعتبر است.");
-  }
-  for (const [field, value] of [["نمونه‌کار", input.portfolioUrl], ["وب‌سایت", input.websiteUrl]] as const) {
-    if (value != null && typeof value !== "string") throw new CollaborationInviteError("INVALID_PUBLIC_URL", `آدرس ${field} معتبر نیست.`);
-    if (typeof value === "string" && value.trim() && !isValidPublicHttpUrl(value, { max: PUBLIC_PROFILE_LIMITS.externalUrl, httpsOnly: true, allowBareDomain: true })) {
-      throw new CollaborationInviteError("INVALID_PUBLIC_URL", `آدرس ${field} باید یک لینک عمومی HTTPS معتبر باشد.`);
-    }
-  }
+  if (!displayName || !publicTitle) throw new CollaborationInviteError("INVALID_INPUT", "نام و عنوان عمومی همکار را کامل وارد کن.");
   const publicBio = cleanPublicMultilineText(input.publicBio, PUBLIC_PROFILE_LIMITS.bio);
   const avatarUrl = normalizePublicImageUrl(input.avatarUrl);
   const portfolioUrl = normalizePublicHttpUrl(input.portfolioUrl);

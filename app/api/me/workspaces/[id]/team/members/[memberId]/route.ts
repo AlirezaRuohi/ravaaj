@@ -36,7 +36,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       websiteUrl: body.websiteUrl,
       managerVisible: body.managerVisible,
       publicOrder: body.publicOrder,
-      remove: body.remove === true,
+      remove: body.remove as boolean | undefined,
     });
     return json({ ok: true, member });
   } catch (error) {

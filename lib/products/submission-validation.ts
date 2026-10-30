@@ -47,7 +47,10 @@ export type ProductSubmissionValidationField =
   | "socialNetwork"
   | "platform"
   | "language"
-  | "accessModel";
+  | "accessModel"
+  | "launchAt"
+  | "telegram"
+  | "relatedProducts";
 
 export type ProductSubmissionValidationIssue = {
   field: ProductSubmissionValidationField;

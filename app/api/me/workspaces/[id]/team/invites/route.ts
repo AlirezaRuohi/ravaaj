@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth/session";
 import { isSameOriginMutation } from "@/lib/http/same-origin";
 import { authenticatedWriteRateLimit } from "@/lib/security/rate-limit";
+import { validatePublicTeamInviteInput } from "@/lib/validation/profile-input-validation";
 import {
   collaborationInviteErrorResponse,
   createCollaborationInvite,
@@ -44,14 +45,16 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   } catch {
     return json({ message: "اطلاعات ارسالی معتبر نیست." }, 400);
   }
+  const validationIssue = validatePublicTeamInviteInput(body)[0];
+  if (validationIssue) return json({ message: validationIssue.message, field: validationIssue.field }, 400);
   const { id } = await params;
   try {
     const invite = await createCollaborationInvite({
       actorUserId: userId,
       workspaceId: id,
-      identifier: String(body.identifier ?? ""),
-      displayName: String(body.displayName ?? ""),
-      publicTitle: String(body.publicTitle ?? ""),
+      identifier: body.identifier as string,
+      displayName: body.displayName as string,
+      publicTitle: body.publicTitle as string,
       publicBio: typeof body.publicBio === "string" ? body.publicBio : null,
       avatarUrl: typeof body.avatarUrl === "string" ? body.avatarUrl : null,
       portfolioUrl: typeof body.portfolioUrl === "string" ? body.portfolioUrl : null,

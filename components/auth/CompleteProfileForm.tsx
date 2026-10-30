@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState, type ElementType, type FormEvent } from "react";
 import { validateUsernamePolicy } from "@/lib/auth/username-policy";
+import { isValidPersonName } from "@/lib/validation/input-validation";
 import {
   ArrowLeft,
   ArrowRight,
@@ -20,13 +21,9 @@ type CompleteProfileFormProps = {
 };
 
 function validateName(value: string) {
-  const trimmedValue = value.trim();
-
-  if (!trimmedValue) return "نام و نام خانوادگی را وارد کن.";
-  if (trimmedValue.length < 3) return "نام را کمی کامل‌تر وارد کن.";
-  if (/\d/.test(trimmedValue)) return "نام نباید شامل عدد باشد.";
-
-  return "";
+  return isValidPersonName(value, { min: 3, max: 100 })
+    ? ""
+    : "نام باید بین ۳ تا ۱۰۰ نویسه و فقط شامل حروف معتبر باشد.";
 }
 
 function validateUsername(value: string) {
@@ -174,6 +171,7 @@ export default function CompleteProfileForm({
                   }}
                   placeholder="مثلاً سارا محمدی"
                   icon={UserRound}
+                  maxLength={100}
                 />
 
                 <Field
@@ -239,6 +237,7 @@ function Field({
   icon: Icon,
   dir,
   optional,
+  maxLength,
 }: {
   label: string;
   value: string;
@@ -247,6 +246,7 @@ function Field({
   icon: ElementType;
   dir?: "rtl" | "ltr";
   optional?: boolean;
+  maxLength?: number;
 }) {
   return (
     <div>
@@ -265,6 +265,7 @@ function Field({
           onChange={(event) => onChange(event.target.value)}
           placeholder={placeholder}
           dir={dir ?? "rtl"}
+          maxLength={maxLength}
           className={`min-w-0 flex-1 bg-transparent text-[13px] font-bold text-slate-700 outline-none placeholder:text-slate-400 ${
             dir === "ltr" ? "text-left" : "text-right"
           }`}

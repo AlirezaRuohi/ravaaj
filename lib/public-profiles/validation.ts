@@ -1,4 +1,5 @@
 import { normalizeReadyAvatarId } from "@/lib/avatars";
+import { isValidTextInput } from "@/lib/validation/input-validation";
 
 export const PUBLIC_PROFILE_LIMITS = {
   displayName: 100,
@@ -66,7 +67,7 @@ export function parseStrictPublicPortfolioLinks(value: unknown):
     const id = typeof item.id === "string" ? item.id.trim() : "";
     if (!id || id.length > PUBLIC_PROFILE_LIMITS.portfolioId || ids.has(id))
       return { ok: false, message: "شناسه نمونه‌کار معتبر یا یکتا نیست.", index, field: "id" };
-    if (typeof item.title !== "string" || item.title.trim().length > PUBLIC_PROFILE_LIMITS.portfolioTitle)
+    if (typeof item.title !== "string" || !isValidTextInput(item.title, { max: PUBLIC_PROFILE_LIMITS.portfolioTitle }))
       return { ok: false, message: "عنوان نمونه‌کار بیش از حد طولانی یا نامعتبر است.", index, field: "title" };
     if (typeof item.url !== "string" || !item.url.trim() || item.url.trim().length > PUBLIC_PROFILE_LIMITS.externalUrl)
       return { ok: false, message: "نشانی نمونه‌کار را کامل و معتبر وارد کن.", index, field: "url" };

@@ -3,6 +3,7 @@ import { Prisma, WorkspaceMemberRole, WorkspaceTeamMemberStatus, WorkspaceTeamMe
 import { prisma } from "@/lib/db/prisma";
 import { cleanPublicMultilineText, cleanPublicText, normalizePublicHttpUrl, PUBLIC_PROFILE_LIMITS } from "@/lib/public-profiles/validation";
 import { assertWorkspaceMemberAdminAccess } from "@/lib/workspaces/service";
+import { validatePublicTeamMemberInput } from "@/lib/validation/profile-input-validation";
 
 export class PublicTeamError extends Error {
   constructor(public code: string, message: string, public httpStatus = 400) {
@@ -90,6 +91,8 @@ export async function updateManagedPublicTeamMember(input: {
   publicOrder?: unknown;
   remove?: boolean;
 }) {
+  const validationIssue = validatePublicTeamMemberInput(input as unknown as Record<string, unknown>)[0];
+  if (validationIssue) throw new PublicTeamError("INVALID_INPUT", validationIssue.message);
   return prisma.$transaction(async (tx) => {
     await assertAdminInTx(tx, input.actorUserId, input.workspaceId);
     if (input.remove) {

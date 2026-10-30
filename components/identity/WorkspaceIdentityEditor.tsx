@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ExternalLink, Globe2, Link2, Loader2, MapPin, Save } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
-import { normalizePublicHttpUrl, normalizePublicSocialUrl } from "@/lib/public-profiles/validation";
+import { validateWorkspaceIdentityInput } from "@/lib/validation/profile-input-validation";
 
 type OrganizationType = "startup" | "company" | "brand" | "team" | "other";
 
@@ -128,19 +128,12 @@ export default function WorkspaceIdentityEditor({
 
   async function save() {
     if (!canEdit || saving) return;
+    const validationIssue = validateWorkspaceIdentityInput({ ...form })[0];
+    if (validationIssue) {
+      setMessage({ type: "error", text: validationIssue.message });
+      return;
+    }
     const displayName = form.displayName.trim();
-    if (displayName.length < 2) {
-      setMessage({ type: "error", text: "نام عمومی باید حداقل ۲ نویسه داشته باشد." });
-      return;
-    }
-    if (form.websiteUrl.trim() && !normalizePublicHttpUrl(form.websiteUrl.trim())) {
-      setMessage({ type: "error", text: "وب‌سایت یا سامانه باید آدرس عمومی معتبر داشته باشد." });
-      return;
-    }
-    if (form.linkedinUrl.trim() && !normalizePublicSocialUrl("linkedin", form.linkedinUrl.trim())) {
-      setMessage({ type: "error", text: "لینکدین باید یک لینک معتبر در linkedin.com باشد." });
-      return;
-    }
 
     setSaving(true);
     setMessage(null);

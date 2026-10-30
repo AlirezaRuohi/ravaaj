@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
-import { isValidEmailAddress, isValidIranianMobile, isValidPublicHttpUrl, isValidTextInput } from "@/lib/validation/input-validation";
+import { validatePublicTeamInviteInput, validatePublicTeamMemberInput } from "@/lib/validation/profile-input-validation";
 
 type TeamMember = {
   id: string;
@@ -126,17 +126,7 @@ export default function PublicTeamManager({
   useEffect(() => scheduleEffectTask(load), [load]);
 
   function validateInvite() {
-    const identifier = form.identifier.trim();
-    if (!identifier) return "ایمیل یا شماره موبایل را وارد کن.";
-    if (identifier.includes("@") ? !isValidEmailAddress(identifier) : !isValidIranianMobile(identifier)) {
-      return "ایمیل یا شماره موبایل معتبر نیست.";
-    }
-    if (!isValidTextInput(form.displayName, { min: 2, max: 100 })) return "نام عمومی باید بین ۲ تا ۱۰۰ نویسه معتبر باشد.";
-    if (!isValidTextInput(form.publicTitle, { min: 2, max: 140 })) return "عنوان عضو باید بین ۲ تا ۱۴۰ نویسه معتبر باشد.";
-    if (!isValidTextInput(form.publicBio, { max: 1200, multiline: true })) return "معرفی عمومی حداکثر ۱۲۰۰ نویسه مجاز است.";
-    if (form.portfolioUrl.trim() && !isValidPublicHttpUrl(form.portfolioUrl, { max: 500, httpsOnly: true, allowBareDomain: true })) return "لینک نمونه‌کار باید یک آدرس عمومی HTTPS معتبر باشد.";
-    if (form.websiteUrl.trim() && !isValidPublicHttpUrl(form.websiteUrl, { max: 500, httpsOnly: true, allowBareDomain: true })) return "وب‌سایت باید یک آدرس عمومی HTTPS معتبر باشد.";
-    return "";
+    return validatePublicTeamInviteInput({ ...form })[0]?.message ?? "";
   }
 
   async function createInvite() {
@@ -185,6 +175,11 @@ export default function PublicTeamManager({
 
   async function patchMember(member: TeamMember, patch: Record<string, unknown>, successText: string) {
     if (saving) return;
+    const validationIssue = validatePublicTeamMemberInput(patch)[0];
+    if (validationIssue) {
+      setMessage({ type: "error", text: validationIssue.message });
+      return;
+    }
     setSaving(true);
     setMessage(null);
     try {
@@ -361,7 +356,7 @@ export default function PublicTeamManager({
                       <div className="flex flex-wrap gap-2">
                         <button
                           type="button"
-                          disabled={saving || editForm.displayName.trim().length < 2 || !editForm.publicTitle.trim()}
+                          disabled={saving}
                           onClick={() => void patchMember(member, editForm, "اطلاعات معرفی عمومی ذخیره شد.")}
                           className="min-h-11 cursor-pointer rounded-xl bg-violet-700 px-4 text-xs font-black text-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200 disabled:cursor-not-allowed disabled:opacity-50"
                         >
