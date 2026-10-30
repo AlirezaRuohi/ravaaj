@@ -1,0 +1,83 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  isValidEmailAddress,
+  isValidIntegerInput,
+  isValidIranianMobile,
+  isValidIranianPhone,
+  isValidIranianPostalCode,
+  isValidPersonName,
+  isValidPublicHttpUrl,
+  isValidSlug,
+  isValidTextInput,
+  normalizeInputDigits,
+  normalizeIranianPhone,
+} from "./input-validation";
+
+test("normalizes Persian and Arabic digits", () => {
+  assert.equal(normalizeInputDigits("۰۱۲۳۴۵۶۷۸۹"), "0123456789");
+  assert.equal(normalizeInputDigits("٠١٢٣٤٥٦٧٨٩"), "0123456789");
+});
+
+test("validates names without rejecting Persian or Latin names", () => {
+  assert.equal(isValidPersonName("علی اصغر شریعت حسینی"), true);
+  assert.equal(isValidPersonName("Mary-Jane O'Connor"), true);
+  assert.equal(isValidPersonName("نام123"), false);
+  assert.equal(isValidPersonName(""), false);
+});
+
+test("validates text length and rejects control characters", () => {
+  assert.equal(isValidTextInput("توضیح معتبر", { min: 2, max: 20 }), true);
+  assert.equal(isValidTextInput("x".repeat(21), { max: 20 }), false);
+  assert.equal(isValidTextInput("خط اول\nخط دوم", { max: 30, multiline: true }), true);
+  assert.equal(isValidTextInput("خط اول\nخط دوم", { max: 30 }), false);
+  assert.equal(isValidTextInput("متن\u0000مخرب", { max: 30, multiline: true }), false);
+});
+
+test("normalizes and validates Iranian mobile and landline numbers", () => {
+  assert.equal(normalizeIranianPhone("+98 912 345 6789"), "09123456789");
+  assert.equal(isValidIranianMobile("۰۹۱۲۳۴۵۶۷۸۹"), true);
+  assert.equal(isValidIranianMobile("02156524025"), false);
+  assert.equal(isValidIranianPhone("02156524025"), true);
+  assert.equal(isValidIranianPhone("12345"), false);
+});
+
+test("validates ten-digit postal codes", () => {
+  assert.equal(isValidIranianPostalCode("۱۲۳۴۵۶۷۸۹۰"), true);
+  assert.equal(isValidIranianPostalCode("123456789"), false);
+  assert.equal(isValidIranianPostalCode("12345678901"), false);
+});
+
+test("validates email addresses", () => {
+  assert.equal(isValidEmailAddress("hello@example.com"), true);
+  assert.equal(isValidEmailAddress("first.last+tag@example.co.uk"), true);
+  assert.equal(isValidEmailAddress("hello@@example.com"), false);
+  assert.equal(isValidEmailAddress("hello @example.com"), false);
+  assert.equal(isValidEmailAddress("hello@example"), false);
+});
+
+test("validates Persian and Latin slugs", () => {
+  assert.equal(isValidSlug("فرجاد-سامانه-شریف"), true);
+  assert.equal(isValidSlug("rawag-2026"), true);
+  assert.equal(isValidSlug("bad_slug"), false);
+  assert.equal(isValidSlug("bad/slug"), false);
+  assert.equal(isValidSlug("x".repeat(71)), false);
+});
+
+test("validates safe public HTTP destinations", () => {
+  assert.equal(isValidPublicHttpUrl("https://example.com/path"), true);
+  assert.equal(isValidPublicHttpUrl("http://example.com", { httpsOnly: true }), false);
+  assert.equal(isValidPublicHttpUrl("example.com", { allowBareDomain: true, httpsOnly: true }), true);
+  assert.equal(isValidPublicHttpUrl("javascript:alert(1)"), false);
+  assert.equal(isValidPublicHttpUrl("https://user:pass@example.com"), false);
+  assert.equal(isValidPublicHttpUrl("https://localhost/private"), false);
+  assert.equal(isValidPublicHttpUrl("https://192.168.1.10/private"), false);
+  assert.equal(isValidPublicHttpUrl("//example.com/path"), false);
+});
+
+test("validates bounded integer input", () => {
+  assert.equal(isValidIntegerInput("۱۲۳", { min: 1, max: 200 }), true);
+  assert.equal(isValidIntegerInput("12.5", { min: 1, max: 200 }), false);
+  assert.equal(isValidIntegerInput("-1", { min: 0 }), false);
+  assert.equal(isValidIntegerInput("201", { min: 1, max: 200 }), false);
+});
