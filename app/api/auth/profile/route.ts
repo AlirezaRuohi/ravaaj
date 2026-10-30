@@ -12,6 +12,7 @@ import { normalizeReadyAvatarId } from "@/lib/avatars";
 import { citiesForProvince, formatIranLocation, parseIranLocation } from "@/lib/iran-locations";
 import { ensurePersonalWorkspaceForUser } from "@/lib/workspaces/service";
 import { PUBLIC_PROFILE_LIMITS, normalizePublicHttpUrl, normalizePublicSocialLinks, normalizePublicSocialUrl } from "@/lib/public-profiles/validation";
+import { isValidPersonName, isValidIranianPostalCode, isValidTextInput, normalizeInputDigits } from "@/lib/validation/input-validation";
 
 export const dynamic = "force-dynamic";
 
@@ -83,8 +84,9 @@ export async function POST(request: Request) {
 
   if (body.name !== undefined) {
     const name = String(body.name).trim();
-    if (name.length < 3) return NextResponse.json({ message: "نام را کامل‌تر وارد کن." }, { status: 400 });
-    if (/\d/.test(name)) return NextResponse.json({ message: "نام نباید شامل عدد باشد." }, { status: 400 });
+    if (!isValidPersonName(name, { min: 3, max: 100 })) {
+      return NextResponse.json({ message: "نام باید بین ۳ تا ۱۰۰ نویسه و فقط شامل حروف معتبر باشد." }, { status: 400 });
+    }
     data.name = name;
   }
 
@@ -107,7 +109,10 @@ export async function POST(request: Request) {
   }
 
   if (body.city !== undefined) {
-    const rawLocation = String(body.city).trim().slice(0, 160);
+    const rawLocation = String(body.city).trim();
+    if (rawLocation.length > 160 || !isValidTextInput(rawLocation, { max: 160 })) {
+      return NextResponse.json({ message: "استان و شهر انتخاب‌شده معتبر نیست." }, { status: 400 });
+    }
     if (!rawLocation) {
       data.city = null;
     } else {
@@ -119,16 +124,24 @@ export async function POST(request: Request) {
     }
   }
   if (body.address !== undefined) {
-    const address = String(body.address).trim().slice(0, 800);
-    if (address && address.length < 10) return NextResponse.json({ message: "نشانی را کامل‌تر وارد کن." }, { status: 400 });
+    const address = String(body.address).trim();
+    if (address && !isValidTextInput(address, { min: 10, max: 800, multiline: true })) {
+      return NextResponse.json({ message: "نشانی باید بین ۱۰ تا ۸۰۰ نویسه معتبر باشد." }, { status: 400 });
+    }
     data.address = address || null;
   }
   if (body.postalCode !== undefined) {
-    const postalCode = String(body.postalCode).replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit))).replace(/\D/g, "").slice(0, 10);
-    if (postalCode && postalCode.length !== 10) return NextResponse.json({ message: "کد پستی باید ۱۰ رقم باشد." }, { status: 400 });
+    const postalCode = normalizeInputDigits(body.postalCode).trim();
+    if (postalCode && !isValidIranianPostalCode(postalCode)) return NextResponse.json({ message: "کد پستی باید دقیقاً ۱۰ رقم باشد و نویسه دیگری نداشته باشد." }, { status: 400 });
     data.postalCode = postalCode || null;
   }
-  if (body.bio !== undefined) data.bio = String(body.bio).slice(0, 400) || null;
+  if (body.bio !== undefined) {
+    const bio = String(body.bio);
+    if (!isValidTextInput(bio, { max: 400, multiline: true })) {
+      return NextResponse.json({ message: "معرفی کوتاه حداکثر ۴۰۰ نویسه معتبر می‌تواند داشته باشد." }, { status: 400 });
+    }
+    data.bio = bio.trim() || null;
+  }
   if (body.avatar !== undefined) {
     const avatar = String(body.avatar).trim().slice(0, 1200);
     if (!avatar) {
