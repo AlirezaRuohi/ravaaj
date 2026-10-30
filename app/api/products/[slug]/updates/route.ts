@@ -18,7 +18,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
   if (!bodyResult.ok) return NextResponse.json({ error: bodyResult.message }, { status: bodyResult.status });
   const body = bodyResult.value as { title?: string; type?: string; description?: string; body?: string; date?: string };
   const textRules = { title: { min: 3, max: 120 }, type: { max: 40 }, description: { max: 500 }, body: { min: 3, max: 3000 }, date: { max: 40 } } as const;
-  for (const [field, rule] of Object.entries(textRules)) {
+  for (const field of Object.keys(textRules) as Array<keyof typeof textRules>) {
+    const rule = textRules[field];
     const value = body[field];
     if (value !== undefined && (typeof value !== "string" || !isValidTextInput(value, { ...rule, multiline: field === "description" || field === "body" }))) {
       return NextResponse.json({ error: "یکی از فیلدهای به‌روزرسانی معتبر نیست یا از حد مجاز بیشتر است." }, { status: 400 });
