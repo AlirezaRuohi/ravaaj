@@ -1,4 +1,5 @@
 "use client";
+import { FileDropPasteArea } from "@/components/media/FileDropPasteArea";
 
 import { useRef, useState } from "react";
 import { ImagePlus, Loader2, Link2, RotateCcw, Trash2, UserRound } from "lucide-react";
@@ -132,7 +133,7 @@ export function AdminAvatarUploadField({
           onConfirm={(blob) => { void upload(new File([blob], "profile-avatar.png", { type: "image/png" })); }}
         />
       ) : (
-      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-violet-100 bg-violet-50/40 p-3">
+      <FileDropPasteArea ariaLabel={label} disabled={busy} onFiles={(files) => selectFile(files[0])} className="flex flex-wrap items-center gap-3 rounded-2xl border border-violet-100 bg-violet-50/40 p-3">
         <div className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-2xl bg-white text-violet-500 ring-1 ring-violet-100">
           {value ? <ResilientImage src={value} alt="پیش‌نمایش تصویر کاربر" className="h-full w-full object-cover" fallback={<UserRound className="h-7 w-7" />} /> : <UserRound className="h-7 w-7" />}
         </div>
@@ -149,7 +150,7 @@ export function AdminAvatarUploadField({
           {value ? <button type="button" disabled={busy} onClick={() => { onChange(""); setFeedback(""); setError(""); }} className="inline-flex min-h-10 cursor-pointer items-center gap-1 rounded-xl bg-white px-3 py-2 text-xs font-black text-rose-700 ring-1 ring-rose-100 transition hover:bg-rose-50 disabled:opacity-50"><Trash2 className="h-4 w-4" />حذف تصویر</button> : null}
           <button type="button" disabled={busy} onClick={() => setShowUrlInput((current) => !current)} className="inline-flex min-h-10 cursor-pointer items-center gap-1 rounded-xl bg-white px-3 py-2 text-xs font-bold text-slate-600 ring-1 ring-slate-200 transition hover:bg-slate-50 disabled:opacity-50"><Link2 className="h-4 w-4" />{showUrlInput ? "بستن لینک" : "ثبت با لینک"}</button>
         </div>
-      </div>
+      </FileDropPasteArea>
       )}
       <p className="text-[11px] font-bold text-slate-500">PNG یا WebP، حداکثر ۲ مگابایت. پیش از آپلود، زوم و جای تصویر را تنظیم کن.</p>
       {showUrlInput ? <input className="admin-input" type="url" dir="ltr" disabled={busy} aria-label="آدرس تصویر پروفایل" placeholder="https://..." value={value} onChange={(event) => { onChange(event.target.value); setError(""); setFeedback(""); }} /> : null}

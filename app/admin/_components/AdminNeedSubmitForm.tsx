@@ -1,4 +1,5 @@
 "use client";
+import { FileDropPasteArea } from "@/components/media/FileDropPasteArea";
 
 import MoneyInput from "@/components/forms/MoneyInput";
 
@@ -649,7 +650,7 @@ export function AdminNeedSubmitForm() {
 
         <div className="space-y-5">
           <SectionCard title="تصویر کار" description="تصویر اصلی نیاز؛ همان تصویری که در کارت و صفحه جزئیات نمایش داده می‌شود." icon={<ImageIcon className="h-5 w-5" />}>
-            <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-3">
+            <FileDropPasteArea ariaLabel="تصویر نیاز" disabled={uploadingCover} onFiles={(files) => { void uploadCover(files[0]); }} className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-3">
               {form.coverImage ? (
                 <div className="mb-3 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-100">
                   <RuntimeImage src={form.coverImage} alt="تصویر کار" className="h-48 w-full object-cover" />
@@ -676,7 +677,7 @@ export function AdminNeedSubmitForm() {
                 ) : null}
               </div>
               {uploadError ? <p className="mt-2 text-xs font-bold text-rose-500">{uploadError}</p> : null}
-            </div>
+            </FileDropPasteArea>
           </SectionCard>
 
           <SectionCard title="تنظیمات ادمین و انتشار" description="وضعیت انتشار، سطح ریسک و دسترسی عمومی را تعیین کن." icon={<ShieldCheck className="h-5 w-5" />}>

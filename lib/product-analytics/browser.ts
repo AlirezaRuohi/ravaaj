@@ -48,7 +48,7 @@ function internalHosts() {
   const hosts = new Set<string>();
   addCanonicalHostVariants(hosts, window.location.hostname);
   try {
-    const expected = new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir");
+    const expected = new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://www.ravaaj.ir");
     addCanonicalHostVariants(hosts, expected.hostname);
   } catch {}
   return hosts;

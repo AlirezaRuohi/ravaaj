@@ -1,4 +1,5 @@
 "use client";
+import { FileDropPasteArea } from "@/components/media/FileDropPasteArea";
 
 import MoneyInput from "@/components/forms/MoneyInput";
 import { RequiredFieldsTooltip } from "@/components/forms/RequiredFieldsTooltip";
@@ -1151,7 +1152,7 @@ export default function CampaignSubmitForm({
     }
   }
 
-  async function uploadGalleryImages(files?: FileList | null) {
+  async function uploadGalleryImages(files?: FileList | File[] | null) {
     const selected = Array.from(files ?? []).slice(0, Math.max(0, 8 - form.gallery.filter((item) => item.type === "image").length));
     if (!selected.length) return;
     setUploadError("");
@@ -1423,7 +1424,7 @@ export default function CampaignSubmitForm({
               </SectionCard>
 
               <SectionCard title="کاور همراهی" description="کاور برای انتشار الزامی است و فقط از مسیر امن رواج بارگذاری می‌شود." icon={<ImageIcon className="h-5 w-5" />}>
-                <div className="rounded-3xl border border-dashed border-slate-200 bg-slate-50 p-3">
+                <FileDropPasteArea ariaLabel="کاور همراهی" disabled={uploadingCover} onFiles={(files) => { void uploadCover(files[0]); }} className="rounded-3xl border border-dashed border-slate-200 bg-slate-50 p-3">
                   {form.coverImageUrl ? (
                     <div className="mb-3 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-100">
                       <RuntimeImage src={form.coverImageUrl} alt="تصویر همراهی" className="h-48 w-full object-cover" />
@@ -1447,21 +1448,25 @@ export default function CampaignSubmitForm({
                   </div>
                   {form.coverImageName ? <p className="mt-2 text-xs font-bold text-slate-500">{form.coverImageName}</p> : null}
                   {uploadError ? <p className="mt-2 text-xs font-bold text-rose-500">{uploadError}</p> : null}
-                </div>
+                </FileDropPasteArea>
               </SectionCard>
 
               <SectionCard title="گالری و ویدیو" description="تصاویر و ویدیویی که در صفحه جزئیات همراهی نمایش داده می‌شوند." icon={<Images className="h-5 w-5" />}>
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <label className={cn("inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-2xl px-4 py-3 text-xs font-black text-white transition", uploadingGallery ? "bg-slate-400" : "bg-violet-700 hover:bg-violet-800")}>
+                  <FileDropPasteArea ariaLabel="گالری همراهی" disabled={uploadingGallery} multiple onFiles={(files) => { void uploadGalleryImages(files); }} className="rounded-2xl">
+<label className={cn("flex w-full min-h-12 cursor-pointer items-center justify-center gap-2 rounded-2xl px-4 py-3 text-xs font-black text-white transition", uploadingGallery ? "bg-slate-400" : "bg-violet-700 hover:bg-violet-800")}>
                     {uploadingGallery ? <Loader2 className="h-4 w-4 animate-spin" /> : <Images className="h-4 w-4" />}
                     {uploadingGallery ? "در حال آپلود تصاویر…" : "آپلود تصاویر گالری"}
                     <input type="file" accept="image/png,image/jpeg,image/webp" multiple className="hidden" disabled={uploadingGallery} onChange={(event) => { void uploadGalleryImages(event.target.files); event.currentTarget.value = ""; }} />
                   </label>
-                  <label className={cn("inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-2xl px-4 py-3 text-xs font-black text-white transition", uploadingVideo ? "bg-slate-400" : "bg-slate-900 hover:bg-slate-800")}>
+</FileDropPasteArea>
+                  <FileDropPasteArea ariaLabel="ویدیوی همراهی" disabled={uploadingVideo} onFiles={(files) => { void uploadVideo(files[0]); }} className="rounded-2xl">
+<label className={cn("flex w-full min-h-12 cursor-pointer items-center justify-center gap-2 rounded-2xl px-4 py-3 text-xs font-black text-white transition", uploadingVideo ? "bg-slate-400" : "bg-slate-900 hover:bg-slate-800")}>
                     {uploadingVideo ? <Loader2 className="h-4 w-4 animate-spin" /> : <Video className="h-4 w-4" />}
                     {uploadingVideo ? "در حال آپلود ویدیو…" : form.videoUrl ? "تغییر ویدیو" : "آپلود ویدیو معرفی"}
                     <input type="file" accept="video/mp4,video/webm" className="hidden" disabled={uploadingVideo} onChange={(event) => { void uploadVideo(event.target.files?.[0]); event.currentTarget.value = ""; }} />
                   </label>
+</FileDropPasteArea>
                 </div>
                 <FieldHint>حداکثر ۸ تصویر و یک ویدیو. ویدیوهای MP4/WEBM تا ۸۰ مگابایت پشتیبانی می‌شوند.</FieldHint>
                 {form.gallery.length ? (

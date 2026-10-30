@@ -1,4 +1,5 @@
 "use client";
+import { FileDropPasteArea } from "@/components/media/FileDropPasteArea";
 
 import { RequiredFieldsTooltip } from "@/components/forms/RequiredFieldsTooltip";
 import { RuntimeImage } from "@/components/media/RuntimeImage";
@@ -1428,10 +1429,12 @@ function Step2({ form, setForm, errors }: { form: ProductFormData; setForm: Disp
               {badgeImageSource === "url" ? (
                 <TextInput value={badgeImageInput} onChange={setBadgeImageInput} placeholder="https://example.com/badge.png" dir="ltr" />
               ) : (
+                <FileDropPasteArea ariaLabel="تصویر نشان محصول" disabled={badgeUploading} onFiles={(files) => { void uploadBadgeImage(files[0]); }} className="rounded-xl">
                 <button type="button" disabled={badgeUploading} onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.badge, () => badgeUploadInputRef.current?.click())} className={classNames("inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-violet-100 bg-white px-3 py-2 text-[11px] font-black text-violet-700 transition hover:bg-violet-50", badgeUploading && "opacity-60")}>
                   {badgeUploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ImagePlus className="h-3.5 w-3.5" />}
                   {badgeUploading ? "آپلود…" : activeBadgeImageUrl ? "تغییر عکس" : "آپلود عکس"}
                 </button>
+                </FileDropPasteArea>
               )}
               {activeBadgeImageUrl ? (
                 <div className="flex items-center gap-2 rounded-xl border border-violet-100 bg-white p-2">
@@ -1613,19 +1616,15 @@ function UploadDropZone({
   description: string;
   busy: boolean;
   onClick: () => void;
-  onDrop: (files: FileList) => void;
+  onDrop: (files: File[]) => void;
   compact?: boolean;
 }) {
   return (
+    <FileDropPasteArea ariaLabel={title} disabled={busy} onFiles={onDrop} className="rounded-3xl">
     <button
       type="button"
       onClick={onClick}
       disabled={busy}
-      onDragOver={(event) => event.preventDefault()}
-      onDrop={(event) => {
-        event.preventDefault();
-        if (event.dataTransfer.files.length) onDrop(event.dataTransfer.files);
-      }}
       className={classNames(
         "group flex w-full flex-col items-center justify-center rounded-3xl border border-dashed border-violet-300 bg-violet-50/30 text-center transition hover:border-violet-500 hover:bg-violet-50 disabled:opacity-60",
         compact ? "min-h-32 p-5" : "min-h-44 p-7",
@@ -1637,6 +1636,7 @@ function UploadDropZone({
       <span className="text-sm font-black text-violet-700">{busy ? "در حال آپلود..." : title}</span>
       <span className="mt-2 max-w-md text-xs font-bold leading-6 text-slate-500">{description}</span>
     </button>
+    </FileDropPasteArea>
   );
 }
 
@@ -1788,7 +1788,7 @@ function Step3({ form, setForm, busy, setBusy, errors }: { form: ProductFormData
             )}
           </button>
           <UploadDropZone
-            title="برای آپلود آیکون، فایل را اینجا بکشید یا کلیک کنید"
+            title="آپلود آیکون محصول"
             description="فرمت‌های مجاز: JPG، PNG، WEBP — حداکثر حجم ۲MB — پیشنهاد: تصویر مربعی ۵۱۲×۵۱۲"
             busy={busy === "icon"}
             onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.icon, () => iconInputRef.current?.click())}
@@ -1832,7 +1832,7 @@ function Step3({ form, setForm, busy, setBusy, errors }: { form: ProductFormData
             </button>
           </div>
           <UploadDropZone
-            title="برای آپلود تصویر، فایل را اینجا بکشید یا کلیک کنید"
+            title="آپلود تصویر کاور"
             description="فرمت‌های مجاز: JPG، PNG، WEBP — حداکثر حجم ۵MB — ابعاد پیشنهادی 1280×720"
             busy={busy === "cover"}
             onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.cover, () => coverInputRef.current?.click())}
@@ -1858,6 +1858,7 @@ function Step3({ form, setForm, busy, setBusy, errors }: { form: ProductFormData
             </div>
           ))}
           {form.galleryUrls.length < 10 ? (
+            <FileDropPasteArea ariaLabel="گالری محصول" multiple disabled={busy === "gallery"} onFiles={(files) => { void uploadGallery(files); }} className="rounded-2xl">
             <button
               type="button"
               onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.gallery, () => galleryInputRef.current?.click())}
@@ -1866,6 +1867,7 @@ function Step3({ form, setForm, busy, setBusy, errors }: { form: ProductFormData
               {busy === "gallery" ? <Loader2 className="mb-2 h-6 w-6 animate-spin" /> : <Upload className="mb-2 h-6 w-6" />}
               افزودن تصویر
             </button>
+            </FileDropPasteArea>
           ) : null}
         </div>
         <p className="mt-3 text-xs font-bold text-slate-400">حداکثر ۱۰ تصویر — هر تصویر حداکثر ۵MB</p>

@@ -1,4 +1,5 @@
 "use client";
+import { FileDropPasteArea } from "@/components/media/FileDropPasteArea";
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
@@ -572,7 +573,7 @@ export default function PublicProfileEditorClient({ embedded = false }: { embedd
                               <button type="button" aria-label="استفاده از تصویر حساب" onClick={() => setProfile((p) => ({ ...p, avatarRef: suggestions.avatarRef }))} className="rounded-xl border border-violet-200 p-1.5 transition hover:border-violet-300"><UserAvatar avatar={suggestions.avatarRef} name={profile.displayName} className="h-10 w-10 rounded-xl" /></button>
                             ) : null}
                           </div>
-                          <div className="rounded-2xl border border-dashed border-violet-200 bg-violet-50/50 p-4">
+                          <FileDropPasteArea ariaLabel="تصویر هویت عمومی" disabled={avatarUploading} onFiles={(files) => choosePublicAvatar(files[0])} className="rounded-2xl border border-dashed border-violet-200 bg-violet-50/50 p-4">
                             <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
                               <div className="min-w-0">
                                 <p className="text-xs font-black text-slate-900">آیکون یا تصویر اختصاصی</p>
@@ -583,7 +584,7 @@ export default function PublicProfileEditorClient({ embedded = false }: { embedd
                                 انتخاب تصویر
                               </button>
                             </div>
-                          </div>
+                          </FileDropPasteArea>
                         </>
                       )}
                       <input ref={avatarUploadInputRef} type="file" accept="image/png,image/webp" className="hidden" aria-label="انتخاب تصویر اختصاصی هویت عمومی" disabled={avatarUploading} onChange={(event) => { choosePublicAvatar(event.currentTarget.files?.[0]); event.currentTarget.value = ""; }} />
