@@ -50,7 +50,7 @@ test("validates campaign amounts as integers within their configured ranges", ()
 test("rejects coerced campaign identifiers, malformed workspace ids and non-ISO delivery dates", () => {
   assert.equal(validateCampaignSubmission({ slug: 123 })[0]?.field, "slug");
   assert.equal(validateCampaignSubmission({ ownerWorkspaceId: " workspace-1 " })[0]?.field, "ownerWorkspaceId");
-  assert.equal(validateCampaignSubmission({ ownerWorkspaceId: "workspace\\u0000id" })[0]?.field, "ownerWorkspaceId");
+  assert.equal(validateCampaignSubmission({ ownerWorkspaceId: "workspace\u0000id" })[0]?.field, "ownerWorkspaceId");
   assert.equal(validateCampaignSubmission({ deliveryDate: "01/11/2026" })[0]?.field, "deliveryDate");
   assert.deepEqual(validateCampaignSubmission({ deliveryDate: "2026-11-01" }), []);
 });

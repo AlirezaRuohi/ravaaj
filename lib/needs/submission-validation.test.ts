@@ -60,7 +60,7 @@ test("rejects coerced and malformed identifiers, urgency and workspace ids", () 
     { input: { urgency: { value: "high" } }, field: "urgency" },
     { input: { ownerWorkspaceId: "x".repeat(101) }, field: "ownerWorkspaceId" },
     { input: { ownerWorkspaceId: " workspace-1 " }, field: "ownerWorkspaceId" },
-    { input: { ownerWorkspaceId: "workspace\\u0000id" }, field: "ownerWorkspaceId" },
+    { input: { ownerWorkspaceId: "workspace\u0000id" }, field: "ownerWorkspaceId" },
   ];
   for (const item of cases) {
     assert.ok(validateNeedSubmission(item.input).some((issue) => issue.field === item.field), item.field);
