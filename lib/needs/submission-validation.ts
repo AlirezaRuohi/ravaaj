@@ -125,6 +125,7 @@ export function validateNeedSubmission(
   if (input.timelineSteps !== undefined && input.timelineSteps !== null) {
     if (!Array.isArray(input.timelineSteps) || input.timelineSteps.length > 10
       || input.timelineSteps.some((item) => {
+        if (typeof item === "string") return !isValidTextInput(item, { min: 1, max: 180 });
         if (!item || typeof item !== "object" || Array.isArray(item)) return true;
         const record = item as Record<string, unknown>;
         const date = record.date ?? record.time ?? record.dueAt;
