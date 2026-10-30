@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect } from "react";
+import { filesFromClipboard, hasFileDrag } from "@/lib/media/file-intake";
+import { showDashboardToast } from "@/components/dashboard/DashboardToast";
 import { createPortal } from "react-dom";
 import { ShieldCheck, Upload, X } from "lucide-react";
 import { useHasMounted } from "@/lib/hooks/useHasMounted";
@@ -118,10 +120,12 @@ export function UploadRulesDialog({
   rule,
   onClose,
   onContinue,
+  onFiles,
 }: {
   rule: UploadRule | null;
   onClose: () => void;
   onContinue: () => void;
+  onFiles?: (files: File[]) => void;
 }) {
   const mounted = useHasMounted();
   const { capabilities, loading } = useMediaUploadCapabilities();
@@ -160,6 +164,67 @@ export function UploadRulesDialog({
       window.removeEventListener("keydown", handleKeyDown);
     };
   }, [onClose, rule]);
+
+  useEffect(() => {
+    if (!rule || !onFiles) return;
+
+    const receiveFiles = (files: File[]) => {
+      if (!files.length || loading || !capabilityEnabled) return;
+      const selected = rule.multiple ? files : files.slice(0, 1);
+      const invalidFormat = selected.find((file) => {
+        const mime = file.type.toLowerCase();
+        const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
+        if (rule.key === "video") {
+          return !(["video/mp4", "video/webm"].includes(mime) || (!mime && ["mp4", "webm"].includes(extension)));
+        }
+        if (rule.key === "document") return true;
+        return !(["image/png", "image/jpeg", "image/webp"].includes(mime) || (!mime && ["png", "jpg", "jpeg", "webp"].includes(extension)));
+      });
+      if (invalidFormat) {
+        showDashboardToast({ type: "error", title: "فرمت فایل مجاز نیست", description: "فرمت فایل انتخاب شده با قوانین این بخش مطابقت ندارد." });
+        return;
+      }
+      const sizeError = selected
+        .map((file) => validateUploadFile(file, { ...rule, maxBytes: effectiveMaxBytes }))
+        .find(Boolean);
+      if (sizeError) {
+        showDashboardToast({ type: "error", title: "فایل مناسب نیست", description: sizeError });
+        return;
+      }
+
+      onClose();
+      onFiles(selected);
+    };
+
+    const handlePaste = (event: ClipboardEvent) => {
+      if (!event.clipboardData) return;
+      const files = filesFromClipboard(event.clipboardData);
+      if (!files.length) return;
+      event.preventDefault();
+      event.stopPropagation();
+      receiveFiles(files);
+    };
+    const handleDragOver = (event: DragEvent) => {
+      if (!event.dataTransfer || !hasFileDrag(event.dataTransfer.types)) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = capabilityEnabled && !loading ? "copy" : "none";
+    };
+    const handleDrop = (event: DragEvent) => {
+      if (!event.dataTransfer || (!hasFileDrag(event.dataTransfer.types) && !event.dataTransfer.files.length)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      receiveFiles(Array.from(event.dataTransfer.files));
+    };
+
+    document.addEventListener("paste", handlePaste, true);
+    document.addEventListener("dragover", handleDragOver, true);
+    document.addEventListener("drop", handleDrop, true);
+    return () => {
+      document.removeEventListener("paste", handlePaste, true);
+      document.removeEventListener("dragover", handleDragOver, true);
+      document.removeEventListener("drop", handleDrop, true);
+    };
+  }, [rule, onFiles, onClose, loading, capabilityEnabled, effectiveMaxBytes]);
 
   if (!mounted || !rule) return null;
 

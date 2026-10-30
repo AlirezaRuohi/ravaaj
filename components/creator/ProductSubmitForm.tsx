@@ -1258,7 +1258,7 @@ function Step2({ form, setForm, errors }: { form: ProductFormData; setForm: Disp
 
   return (
     <div className="space-y-5" dir="rtl">
-      <UploadRulesDialog rule={uploadRule?.rule ?? null} onClose={() => setUploadRule(null)} onContinue={() => uploadRule?.onContinue()} />
+      <UploadRulesDialog rule={uploadRule?.rule ?? null} onClose={() => setUploadRule(null)} onContinue={() => uploadRule?.onContinue()} onFiles={(files) => { void uploadBadgeImage(files[0]); }} />
       <input ref={badgeUploadInputRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" disabled={badgeUploading} onChange={(event) => { void uploadBadgeImage(event.target.files?.[0]); event.currentTarget.value = ""; }} />
 
       <SectionCard title="جزئیات محصول" icon={<ListChecks className="h-5 w-5" />}>
@@ -1759,7 +1759,17 @@ function Step3({ form, setForm, busy, setBusy, errors }: { form: ProductFormData
 
   return (
     <div className="space-y-5" dir="rtl">
-      <UploadRulesDialog rule={uploadRule?.rule ?? null} onClose={() => setUploadRule(null)} onContinue={() => uploadRule?.onContinue()} />
+      <UploadRulesDialog
+        rule={uploadRule?.rule ?? null}
+        onClose={() => setUploadRule(null)}
+        onContinue={() => uploadRule?.onContinue()}
+        onFiles={(files) => {
+          if (uploadRule?.rule.key === "icon") void uploadIcon(files[0]);
+          else if (uploadRule?.rule.key === "cover") void uploadCover(files[0]);
+          else if (uploadRule?.rule.key === "gallery") void uploadGallery(files);
+          else if (uploadRule?.rule.key === "video") void uploadVideo(files[0]);
+        }}
+      />
       <input ref={iconInputRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(event) => { void uploadIcon(event.target.files?.[0]); event.currentTarget.value = ""; }} />
       <input ref={coverInputRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(event) => { void uploadCover(event.target.files?.[0]); event.currentTarget.value = ""; }} />
       <input ref={galleryInputRef} type="file" multiple accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(event) => { void uploadGallery(Array.from(event.target.files ?? [])); event.currentTarget.value = ""; }} />
