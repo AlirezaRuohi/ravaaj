@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  isPlainInputRecord,
   parseLocalizedIntegerAmount,
   validateDashboardTextFields,
   validateSupportMessageInput,
@@ -51,6 +52,12 @@ test("admin text rules reject non-string, multiline single-line and oversized va
   }), null);
 });
 
+test("support route guards reject null and array JSON bodies", () => {
+  assert.equal(isPlainInputRecord(null), false);
+  assert.equal(isPlainInputRecord([]), false);
+  assert.equal(isPlainInputRecord("invalid"), false);
+  assert.equal(isPlainInputRecord({ id: "ticket-id", status: "closed" }), true);
+});
 test("localized wallet amounts accept Persian digits and valid grouping only", () => {
   assert.equal(parseLocalizedIntegerAmount(250000, { min: 10000, max: 1000000000 }), 250000);
   assert.equal(parseLocalizedIntegerAmount("۲۵۰٬۰۰۰", { min: 10000, max: 1000000000 }), 250000);

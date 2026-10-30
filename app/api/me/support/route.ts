@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth/session";
 import { dbCreateSupportTicket, dbListMyTickets, dbCloseTicket } from "@/lib/data/support";
 import { consumeRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
+import { isPlainInputRecord } from "@/lib/validation/dashboard-input-validation";
+import { isValidTextInput } from "@/lib/validation/input-validation";
 
 export const dynamic = "force-dynamic";
 
@@ -26,9 +28,13 @@ export async function POST(request: Request) {
 export async function PATCH(request: Request) {
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ error: "ابتدا وارد شو." }, { status: 401 });
-  const body = (await request.json().catch(() => ({}))) as { id?: string; status?: string };
-  if (!body.id || body.status !== "closed") return NextResponse.json({ error: "ورودی نامعتبر." }, { status: 400 });
-  const result = await dbCloseTicket(userId, body.id);
+  const body: unknown = await request.json().catch(() => null);
+  if (!isPlainInputRecord(body)) return NextResponse.json({ error: "ورودی نامعتبر." }, { status: 400 });
+  const ticketId = typeof body.id === "string" ? body.id.trim() : "";
+  if (!isValidTextInput(ticketId, { min: 1, max: 128 }) || body.status !== "closed") {
+    return NextResponse.json({ error: "ورودی نامعتبر." }, { status: 400 });
+  }
+  const result = await dbCloseTicket(userId, ticketId);
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
   return NextResponse.json({ ok: true });
 }
