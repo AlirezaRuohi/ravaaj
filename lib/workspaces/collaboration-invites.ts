@@ -21,6 +21,7 @@ import {
 } from "@/lib/public-profiles/validation";
 import { assertWorkspaceMemberAdminAccess } from "@/lib/workspaces/service";
 import { assertCanReserveWorkspaceMember } from "@/lib/revenue/quotas";
+import { isValidEmailAddress, isValidIranianMobile, isValidPublicHttpUrl, isValidTextInput } from "@/lib/validation/input-validation";
 
 const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const DELIVERY_COOLDOWN_MS = 60 * 1000;
@@ -54,10 +55,10 @@ function normalizeRecipient(value: unknown): Recipient {
   if (!raw) throw new CollaborationInviteError("IDENTIFIER_REQUIRED", "ایمیل یا شماره موبایل همکار را وارد کن.");
   const isEmail = raw.includes("@");
   const identifier = isEmail ? raw.toLowerCase() : normalizeIranPhone(raw);
-  if (isEmail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(identifier)) {
+  if (isEmail && !isValidEmailAddress(identifier)) {
     throw new CollaborationInviteError("INVALID_EMAIL", "ایمیل همکار معتبر نیست.");
   }
-  if (!isEmail && !/^09\d{9}$/.test(identifier)) {
+  if (!isEmail && !isValidIranianMobile(identifier)) {
     throw new CollaborationInviteError("INVALID_PHONE", "شماره موبایل همکار معتبر نیست.");
   }
   const recipientKey = crypto.createHash("sha256").update(`${isEmail ? "email" : "phone"}:${identifier}`).digest("hex");
@@ -279,8 +280,21 @@ export async function createCollaborationInvite(input: CreateCollaborationInvite
   const recipient = normalizeRecipient(input.identifier);
   const displayName = cleanPublicText(input.displayName, PUBLIC_PROFILE_LIMITS.displayName);
   const publicTitle = cleanPublicText(input.publicTitle, PUBLIC_PROFILE_LIMITS.headline);
-  if (!displayName) throw new CollaborationInviteError("DISPLAY_NAME_REQUIRED", "نام همکار را وارد کن.");
-  if (!publicTitle) throw new CollaborationInviteError("PUBLIC_TITLE_REQUIRED", "عنوان عمومی همکار را وارد کن.");
+  if (!displayName || !isValidTextInput(input.displayName, { min: 2, max: PUBLIC_PROFILE_LIMITS.displayName })) {
+    throw new CollaborationInviteError("DISPLAY_NAME_REQUIRED", "نام همکار باید بین ۲ تا ۱۰۰ نویسه معتبر باشد.");
+  }
+  if (!publicTitle || !isValidTextInput(input.publicTitle, { min: 2, max: PUBLIC_PROFILE_LIMITS.headline })) {
+    throw new CollaborationInviteError("PUBLIC_TITLE_REQUIRED", "عنوان عمومی همکار باید بین ۲ تا ۱۴۰ نویسه معتبر باشد.");
+  }
+  if (input.publicBio != null && !isValidTextInput(input.publicBio, { max: PUBLIC_PROFILE_LIMITS.bio, multiline: true })) {
+    throw new CollaborationInviteError("INVALID_PUBLIC_BIO", "معرفی عمومی همکار بیش از حد مجاز یا دارای نویسه نامعتبر است.");
+  }
+  for (const [field, value] of [["نمونه‌کار", input.portfolioUrl], ["وب‌سایت", input.websiteUrl]] as const) {
+    if (value != null && typeof value !== "string") throw new CollaborationInviteError("INVALID_PUBLIC_URL", `آدرس ${field} معتبر نیست.`);
+    if (typeof value === "string" && value.trim() && !isValidPublicHttpUrl(value, { max: PUBLIC_PROFILE_LIMITS.externalUrl, httpsOnly: true, allowBareDomain: true })) {
+      throw new CollaborationInviteError("INVALID_PUBLIC_URL", `آدرس ${field} باید یک لینک عمومی HTTPS معتبر باشد.`);
+    }
+  }
   const publicBio = cleanPublicMultilineText(input.publicBio, PUBLIC_PROFILE_LIMITS.bio);
   const avatarUrl = normalizePublicImageUrl(input.avatarUrl);
   const portfolioUrl = normalizePublicHttpUrl(input.portfolioUrl);
