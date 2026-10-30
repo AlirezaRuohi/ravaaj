@@ -9,6 +9,18 @@ import { citiesForProvince, formatIranLocation } from "@/lib/iran-locations";
 
 export const dynamic = "force-dynamic";
 
+type AddressPatchBody = {
+  id?: string;
+  isDefault?: boolean;
+  label?: string;
+  recipientName?: string;
+  recipientPhone?: string;
+  province?: string;
+  city?: string;
+  address?: string;
+  postalCode?: string;
+};
+
 const MAX_SAVED_ADDRESSES = 1;
 
 function privateJson(data: unknown, init?: ResponseInit) {
@@ -44,7 +56,7 @@ export async function PATCH(request: Request) {
   if (limited) return limited;
   const bodyResult = await readBoundedJsonObject(request, 32 * 1024);
   if (!bodyResult.ok) return privateJson({ ok: false, message: bodyResult.message }, { status: bodyResult.status });
-  const body = bodyResult.value;
+  const body = bodyResult.value as AddressPatchBody;
   const id = typeof body.id === "string" ? body.id.trim() : "";
   if (!isValidTextInput(id, { min: 1, max: 100 })) return privateJson({ ok: false, message: "شناسه آدرس معتبر نیست." }, { status: 400 });
 
