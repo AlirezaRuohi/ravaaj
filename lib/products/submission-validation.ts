@@ -59,16 +59,6 @@ function text(value: unknown) {
   return typeof value === "string" ? value.trim() : "";
 }
 
-function isPrivateHost(hostname: string) {
-  const host = hostname.toLowerCase();
-  return host === "localhost"
-    || host === "127.0.0.1"
-    || host === "0.0.0.0"
-    || host === "::1"
-    || /^10\./.test(host)
-    || /^192\.168\./.test(host)
-    || /^172\.(1[6-9]|2\d|3[01])\./.test(host);
-}
 
 export function isSafeProductExternalUrl(value: unknown) {
   return isValidPublicHttpUrl(value, { max: 500, httpsOnly: true });
@@ -236,6 +226,9 @@ export function validateProductSubmission(
       ? input.tags.map((item) => text(item)).filter(Boolean)
       : [];
     const uniqueTags = new Set(tags.map((item) => item.toLocaleLowerCase("fa-IR")));
+    if (tags.some((item) => !isValidTextInput(item, { min: 1, max: 48 }))) {
+      add("tags", "هر برچسب باید بین ۱ تا ۴۸ نویسه معتبر داشته باشد.", 0);
+    }
     if (tags.length > PRODUCT_MAX_TAGS) {
       add("tags", `برای انتشار حداکثر ${PRODUCT_MAX_TAGS.toLocaleString("fa-IR")} برچسب کاربردی انتخاب کن.`, 0);
     } else if (uniqueTags.size !== tags.length) {
