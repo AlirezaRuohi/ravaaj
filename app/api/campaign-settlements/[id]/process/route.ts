@@ -1,9 +1,12 @@
+import { readBoundedJsonObject } from "@/lib/http/bounded-json";
 import { NextResponse } from "next/server";
 import { getAdminSession } from "@/lib/auth/admin-auth";
 import { hasPermission, isSuperAdmin } from "@/lib/auth/admin-rbac";
 import { createApprovalRequest } from "@/lib/admin/approval-service";
 import { executeCampaignSettlementProcess } from "@/lib/admin/campaign-sensitive-actions";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
+
+const MAX_BODY_BYTES = 8192;
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const admin = await getAdminSession();
@@ -13,7 +16,9 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
 
   const { id } = await params;
-  const body = (await request.json().catch(() => ({}))) as { status?: string; reference?: string };
+  const bodyResult = await readBoundedJsonObject(request, MAX_BODY_BYTES);
+  if (!bodyResult.ok) return NextResponse.json({ error: bodyResult.message }, { status: bodyResult.status });
+  const body = bodyResult.value as { status?: string; reference?: string };
   const status = String(body.status);
   const reference = String(body.reference ?? "").trim().slice(0, 240);
   if (!["processing", "settled", "rejected"].includes(status)) return NextResponse.json({ error: "وضعیت تسویه نامعتبر است." }, { status: 400 });

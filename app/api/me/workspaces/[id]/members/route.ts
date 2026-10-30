@@ -1,3 +1,4 @@
+import { readBoundedJsonObject } from "@/lib/http/bounded-json";
 import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth/session";
 import { isSameOriginMutation } from "@/lib/http/same-origin";
@@ -45,18 +46,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       });
       if (limited) return limited;
 
-      const raw = await request.text().catch(() => "");
-      if (new TextEncoder().encode(raw).byteLength > MAX_BODY_BYTES) {
-        return json({ message: "حجم درخواست بیش از حد مجاز است." }, 413);
-      }
-      let body: { identifier?: unknown; role?: unknown };
-      try {
-        const parsed = JSON.parse(raw || "{}");
-        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("invalid");
-        body = parsed as typeof body;
-      } catch {
-        return json({ message: "اطلاعات ارسالی معتبر نیست." }, 400);
-      }
+      const bodyResult = await readBoundedJsonObject(request, MAX_BODY_BYTES);
+      if (!bodyResult.ok) return json({ message: bodyResult.message }, bodyResult.status);
+      const body = bodyResult.value as { identifier?: unknown; role?: unknown };
 
       const { id } = await params;
       const invite = await createWorkspaceAccessInvite({

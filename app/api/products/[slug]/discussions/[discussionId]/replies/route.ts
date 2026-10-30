@@ -1,7 +1,10 @@
+import { readBoundedJsonObject } from "@/lib/http/bounded-json";
 import { NextResponse } from "next/server";
 import { dbAddReply } from "@/lib/data/products";
 import { getSessionUserId } from "@/lib/auth/session";
 import { consumeRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
+
+const MAX_BODY_BYTES = 8192;
 
 export const dynamic = "force-dynamic";
 
@@ -10,7 +13,9 @@ export async function POST(
   { params }: { params: Promise<{ slug: string; discussionId: string }> },
 ) {
   const { slug, discussionId } = await params;
-  const body = (await request.json().catch(() => ({}))) as {
+  const bodyResult = await readBoundedJsonObject(request, MAX_BODY_BYTES);
+  if (!bodyResult.ok) return NextResponse.json({ message: bodyResult.message }, { status: bodyResult.status });
+  const body = bodyResult.value as {
     text?: string;
     user?: string;
     role?: string;

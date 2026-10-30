@@ -10,8 +10,9 @@ export type PublicUrlValidationOptions = {
   allowBareDomain?: boolean;
 };
 
-const CONTROL_CHARACTERS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/u;
-const SINGLE_LINE_BREAKS = /[\r\n\t]/u;
+const CONTROL_CHARACTERS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]/u;
+const SINGLE_LINE_BREAKS = /[\r\n\t\u2028\u2029]/u;
+const BIDI_OVERRIDE_CONTROLS = /[\u202A-\u202E\u2066-\u2069]/u;
 const PERSIAN_DIGITS = "۰۱۲۳۴۵۶۷۸۹";
 const ARABIC_DIGITS = "٠١٢٣٤٥٦٧٨٩";
 
@@ -30,7 +31,7 @@ export function isValidTextInput(value: unknown, options: TextValidationOptions)
   const normalized = value.trim();
   const length = Array.from(normalized).length;
   if (length < (options.min ?? 0) || length > options.max) return false;
-  if (CONTROL_CHARACTERS.test(value)) return false;
+  if (CONTROL_CHARACTERS.test(value) || BIDI_OVERRIDE_CONTROLS.test(value)) return false;
   if (!options.multiline && SINGLE_LINE_BREAKS.test(value)) return false;
   return true;
 }
@@ -87,27 +88,51 @@ export function isValidSlug(value: unknown, max = 70): boolean {
     && /^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$/u.test(slug);
 }
 
-function isPrivateIpv4(hostname: string): boolean {
+function isNonPublicIpv4(hostname: string): boolean {
   const parts = hostname.split(".");
   if (parts.length !== 4 || parts.some((part) => !/^\d{1,3}$/.test(part))) return false;
-  const [a, b, c] = parts.map(Number);
-  if ([a, b, c].some((part) => !Number.isInteger(part) || part < 0 || part > 255)) return true;
-  return a === 0 || a === 10 || a === 127 || (a === 169 && b === 254)
-    || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || a >= 224;
+  const [a, b, c, d] = parts.map(Number);
+  if ([a, b, c, d].some((part) => !Number.isInteger(part) || part < 0 || part > 255)) return true;
+  return a === 0 || a === 10 || a === 127
+    || (a === 100 && b >= 64 && b <= 127)
+    || (a === 169 && b === 254)
+    || (a === 172 && b >= 16 && b <= 31)
+    || (a === 192 && (b === 0 || b === 2 || b === 168))
+    || (a === 192 && b === 88 && c === 99)
+    || (a === 198 && (b === 18 || b === 19 || (b === 51 && c === 100)))
+    || (a === 203 && b === 0 && c === 113)
+    || a >= 224;
 }
 
 function isUnsafeHostname(hostname: string): boolean {
   const host = hostname.toLowerCase().replace(/\.$/u, "");
   if (!host || host === "localhost" || host.endsWith(".localhost")
-    || host.endsWith(".local") || host.endsWith(".internal")) return true;
-  if (isPrivateIpv4(host)) return true;
-  const ipv6 = host.replace(/^\[/u, "").replace(/\]$/u, "");
-  if (ipv6.includes(":")) {
-    const normalized = ipv6.toLowerCase();
-    if (normalized === "::" || normalized === "::1" || normalized.startsWith("fc")
-      || normalized.startsWith("fd") || /^fe[89ab]/u.test(normalized)) return true;
+    || host.endsWith(".local") || host.endsWith(".internal")
+    || host.endsWith(".test") || host.endsWith(".example")
+    || host.endsWith(".invalid") || host.endsWith(".onion")
+    || host.endsWith(".home.arpa")) return true;
+
+  if (host.includes(":")) {
+    const ipv6 = host.replace(/^\[/u, "").replace(/\]$/u, "");
+    const groups = ipv6.split(":");
+    const firstGroup = Number.parseInt(groups[0] ?? "", 16);
+    const secondGroup = Number.parseInt(groups[1] || "0", 16);
+    if (!Number.isInteger(firstGroup) || !Number.isInteger(secondGroup)
+      || firstGroup < 0x2000 || firstGroup > 0x3fff) return true;
+    if (firstGroup === 0x2001 && (secondGroup <= 0x01ff || secondGroup === 0x0db8)) return true;
+    if (firstGroup === 0x2002) return true;
+    if (firstGroup === 0x3fff && secondGroup <= 0x0fff) return true;
+    return false;
   }
-  return false;
+
+  if (isNonPublicIpv4(host)) return true;
+  if (/^\d{1,3}(?:\.\d{1,3}){3}$/u.test(host)) return false;
+  if (host.length > 253) return true;
+  const labels = host.split(".");
+  if (labels.length < 2 || labels.some((label) => label.length < 1 || label.length > 63
+    || !/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/u.test(label))) return true;
+  const topLevelLabel = labels[labels.length - 1] ?? "";
+  return topLevelLabel.length < 2 || !/[a-z]/u.test(topLevelLabel);
 }
 
 export function isValidPublicHttpUrl(value: unknown, options: PublicUrlValidationOptions = {}): boolean {
@@ -122,7 +147,6 @@ export function isValidPublicHttpUrl(value: unknown, options: PublicUrlValidatio
     const url = new URL(candidate);
     if (url.protocol !== "https:" && (options.httpsOnly || url.protocol !== "http:")) return false;
     if (url.username || url.password || isUnsafeHostname(url.hostname)) return false;
-    if (!url.hostname.includes(".") && !/^\d{1,3}(?:\.\d{1,3}){3}$/u.test(url.hostname)) return false;
     return true;
   } catch {
     return false;

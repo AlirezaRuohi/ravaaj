@@ -46,6 +46,13 @@ test("validates campaign amounts as integers within their configured ranges", ()
   assert.equal(validateCampaignSubmission({ targetAmount: -1000 })[0]?.field, "targetAmount");
   assert.equal(validateCampaignSubmission({ targetAmount: "10,000 تومان" })[0]?.field, "targetAmount");
   assert.deepEqual(validateCampaignSubmission({ targetAmount: "۱۰٬۰۰۰" }), []);
+  assert.deepEqual(validateCampaignSubmission({ targetAmount: "10,000" }), []);
+  for (const malformed of ["10,00", "1,,000", "10 000", "10,000٬000", "1,2,3"]) {
+    assert.equal(validateCampaignSubmission({ targetAmount: malformed })[0]?.field, "targetAmount", malformed);
+  }
+  assert.equal(validateCampaignSubmission({
+    rewards: [{ title: "سطح", amount: "1,2,3", kind: "access" }],
+  })[0]?.field, "rewards");
 });
 test("rejects coerced campaign identifiers, malformed workspace ids and non-ISO delivery dates", () => {
   assert.equal(validateCampaignSubmission({ slug: 123 })[0]?.field, "slug");

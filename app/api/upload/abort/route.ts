@@ -1,3 +1,4 @@
+import { readBoundedJsonObject } from "@/lib/http/bounded-json";
 import { del } from "@vercel/blob";
 import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth/session";
@@ -11,6 +12,8 @@ import {
 import { isValidUploadSessionId } from "@/lib/media/upload-policy";
 
 export const runtime = "nodejs";
+const MAX_BODY_BYTES = 4096;
+
 export const dynamic = "force-dynamic";
 
 function sameOrigin(request: Request) {
@@ -33,10 +36,9 @@ export async function POST(request: Request) {
   if (!userId) {
     return NextResponse.json({ ok: false }, { status: 401 });
   }
-  const body = (await request.json().catch(() => null)) as
-    | { sessionId?: unknown }
-    | null;
-  const sessionId = typeof body?.sessionId === "string" ? body.sessionId : "";
+  const bodyResult = await readBoundedJsonObject(request, MAX_BODY_BYTES);
+  if (!bodyResult.ok) return NextResponse.json({ ok: false, message: bodyResult.message }, { status: bodyResult.status });
+  const sessionId = typeof bodyResult.value.sessionId === "string" ? bodyResult.value.sessionId : "";
   if (!isValidUploadSessionId(sessionId)) {
     return NextResponse.json({ ok: false }, { status: 400 });
   }

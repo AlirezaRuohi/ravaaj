@@ -1,3 +1,4 @@
+import { readBoundedJsonObject } from "@/lib/http/bounded-json";
 import { del, issueSignedToken } from "@vercel/blob";
 import {
   handleUploadPresigned,
@@ -26,6 +27,8 @@ import {
 import { getClientIp, consumeRateLimit } from "@/lib/security/rate-limit";
 
 export const runtime = "nodejs";
+const MAX_BODY_BYTES = 65536;
+
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
 
@@ -84,12 +87,9 @@ async function tokenRateLimit(request: Request, userId: string) {
 }
 
 export async function POST(request: Request) {
-  let body: HandleUploadPresignedBody;
-  try {
-    body = (await request.json()) as HandleUploadPresignedBody;
-  } catch {
-    return json({ error: "Invalid upload request" }, { status: 400 });
-  }
+  const bodyResult = await readBoundedJsonObject(request, MAX_BODY_BYTES);
+  if (!bodyResult.ok) return json({ error: bodyResult.message }, { status: bodyResult.status });
+  const body = bodyResult.value as unknown as HandleUploadPresignedBody;
 
   let privateBlobOptions: ReturnType<typeof requirePrivateBlobCommandOptions>;
   let webhookPublicKey: string;

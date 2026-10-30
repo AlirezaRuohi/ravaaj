@@ -1,3 +1,4 @@
+import { readBoundedJsonObject } from "@/lib/http/bounded-json";
 import bcrypt from "bcryptjs";
 import { NextResponse } from "next/server";
 import { getAdminSession, isMissingAdminLinkColumn, isMissingFirstLoginColumn, revokeAllAdminSessions } from "@/lib/auth/admin-auth";
@@ -132,6 +133,8 @@ function removalFailure(error: unknown, actorAdminId: string, targetId: string) 
   return NextResponse.json({ error: "حذف ادمین انجام نشد." }, { status: 500 });
 }
 
+const MAX_BODY_BYTES = 16384;
+
 export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
   const session = await getAdminSession();
   if (!session) return NextResponse.json({ error: "ابتدا وارد پنل مدیریت شوید." }, { status: 401 });
@@ -139,7 +142,9 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   const { id } = await context.params;
   const before = await findAdminForMutation(id);
   if (!before) return NextResponse.json({ error: "ادمین پیدا نشد." }, { status: 404 });
-  const body = await request.json().catch(() => ({}));
+  const bodyResult = await readBoundedJsonObject(request, MAX_BODY_BYTES);
+  if (!bodyResult.ok) return NextResponse.json({ error: bodyResult.message }, { status: bodyResult.status });
+  const body = bodyResult.value;
   if (body.demoteToUser === true) {
     if (!before.userId) return NextResponse.json({ error: "این حساب به کاربر عادی متصل نیست." }, { status: 400 });
     const blocked = await guardAdminRemoval(before, session);
@@ -232,7 +237,9 @@ export async function DELETE(request: Request, context: { params: Promise<{ id: 
   const blocked = await guardAdminRemoval(before, session);
   if (blocked) return blocked;
 
-  const body = await request.json().catch(() => ({})) as Record<string, unknown>;
+  const bodyResult = await readBoundedJsonObject(request, MAX_BODY_BYTES);
+  if (!bodyResult.ok) return NextResponse.json({ error: bodyResult.message }, { status: bodyResult.status });
+  const body = bodyResult.value;
   const reason = String(body.reason ?? new URL(request.url).searchParams.get("reason") ?? "").trim().slice(0, 1200)
     || "حذف حساب ادمین از پنل مدیریت";
   try {

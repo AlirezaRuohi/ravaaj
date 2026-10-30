@@ -1,3 +1,4 @@
+import { readBoundedJsonObject } from "@/lib/http/bounded-json";
 import { NextResponse } from "next/server";
 import { getAdminSession } from "@/lib/auth/admin-auth";
 import { hasEveryPermission, isSuperAdmin } from "@/lib/auth/admin-rbac";
@@ -6,6 +7,8 @@ import { executeCampaignStopReview } from "@/lib/admin/campaign-sensitive-action
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
 import { campaignStopRequiredPermissions, campaignStopReviewSchema, normalizeCampaignStopFinancialDecision } from "@/lib/admin/campaign-stop-policy";
 
+const MAX_BODY_BYTES = 16384;
+
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const admin = await getAdminSession();
   if (!admin) return NextResponse.json({ error: "دسترسی ادمین لازم است." }, { status: 401 });
@@ -13,7 +16,9 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
 
   const { id } = await params;
-  const parsed = campaignStopReviewSchema.safeParse(await request.json().catch(() => ({})));
+  const bodyResult = await readBoundedJsonObject(request, MAX_BODY_BYTES);
+  if (!bodyResult.ok) return NextResponse.json({ error: bodyResult.message }, { status: bodyResult.status });
+  const parsed = campaignStopReviewSchema.safeParse(bodyResult.value);
   if (!parsed.success) {
     return NextResponse.json({
       error: parsed.error.issues[0]?.message ?? "برای تأیید توقف، تصمیم مالی نهایی را مشخص کن.",

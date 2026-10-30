@@ -1,3 +1,4 @@
+import { readBoundedJsonObject } from "@/lib/http/bounded-json";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createAdminPasswordRecovery, resetAdminPassword, verifyAdminPasswordRecovery } from "@/lib/auth/admin-password-recovery";
@@ -9,11 +10,15 @@ import { completeOtpSend, releaseOtpSend, reserveOtpSend, OTP_SEND_COOLDOWN_SECO
 const requestSchema = z.object({ action: z.literal("request"), email: z.string().trim().email().max(254) });
 const resetSchema = z.object({ action: z.literal("reset"), email: z.string().trim().email().max(254), code: z.string().regex(/^\d{6}$/), password: z.string().min(1).max(256), confirmPassword: z.string().min(1).max(256) });
 
+const MAX_BODY_BYTES = 8192;
+
 export async function POST(request: Request) {
   const ip = getClientIp(request);
   const limit = await consumeRateLimit({ namespace: "admin-password-recovery", identifier: ip, limit: 12, windowSeconds: 15 * 60 });
   if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
-  const body = await request.json().catch(() => ({}));
+  const bodyResult = await readBoundedJsonObject(request, MAX_BODY_BYTES);
+  if (!bodyResult.ok) return NextResponse.json({ message: bodyResult.message }, { status: bodyResult.status });
+  const body = bodyResult.value;
 
   const requestBody = requestSchema.safeParse(body);
   if (requestBody.success) {

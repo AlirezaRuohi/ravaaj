@@ -23,9 +23,9 @@ export type CampaignSubmissionValidationIssue = {
 function isAmountInRange(value: unknown, min: number, max: number): boolean {
   if (typeof value === "number") return Number.isSafeInteger(value) && value >= min && value <= max;
   if (typeof value !== "string") return false;
-  const normalized = normalizeInputDigits(value).replace(/[\s,٬]/gu, "");
-  if (!/^\d+$/u.test(normalized)) return false;
-  const amount = Number(normalized);
+  const normalized = normalizeInputDigits(value).trim();
+  if (!/^(?:\d+|\d{1,3}(?:,\d{3})+|\d{1,3}(?:٬\d{3})+)$/u.test(normalized)) return false;
+  const amount = Number(normalized.replace(/[,٬]/gu, ""));
   return Number.isSafeInteger(amount) && amount >= min && amount <= max;
 }
 

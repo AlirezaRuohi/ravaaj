@@ -89,7 +89,7 @@ export function parseLocalizedIntegerAmount(
   if (typeof value !== "string") return null;
 
   const normalized = normalizeInputDigits(value).trim();
-  if (!normalized || !/^(?:\d+|\d{1,3}(?:[,٬]\d{3})+)$/u.test(normalized)) return null;
+  if (!normalized || !/^(?:\d+|\d{1,3}(?:,\d{3})+|\d{1,3}(?:٬\d{3})+)$/u.test(normalized)) return null;
 
   const amount = Number(normalized.replace(/[,٬]/gu, ""));
   return Number.isSafeInteger(amount) && amount >= bounds.min && amount <= bounds.max

@@ -62,6 +62,9 @@ test("localized wallet amounts accept Persian digits and valid grouping only", (
   assert.equal(parseLocalizedIntegerAmount(250000, { min: 10000, max: 1000000000 }), 250000);
   assert.equal(parseLocalizedIntegerAmount("۲۵۰٬۰۰۰", { min: 10000, max: 1000000000 }), 250000);
   assert.equal(parseLocalizedIntegerAmount("1,000,000", { min: 10000, max: 1000000000 }), 1000000);
+  assert.equal(parseLocalizedIntegerAmount("1٬000٬000", { min: 10000, max: 1000000000 }), 1000000);
+  assert.equal(parseLocalizedIntegerAmount("1,000٬000", { min: 10000, max: 1000000000 }), null);
+  assert.equal(parseLocalizedIntegerAmount("1,2,3", { min: 10000, max: 1000000000 }), null);
   assert.equal(parseLocalizedIntegerAmount("10,00", { min: 10000, max: 1000000000 }), null);
   assert.equal(parseLocalizedIntegerAmount("-100000", { min: 10000, max: 1000000000 }), null);
   assert.equal(parseLocalizedIntegerAmount("10000 تومان", { min: 10000, max: 1000000000 }), null);

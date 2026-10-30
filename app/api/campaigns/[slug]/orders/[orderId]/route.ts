@@ -1,3 +1,4 @@
+import { readBoundedJsonObject } from "@/lib/http/bounded-json";
 import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
@@ -31,6 +32,8 @@ function statusLabel(value: string) {
   } as Record<string, string>)[value] ?? value;
 }
 
+const MAX_BODY_BYTES = 8192;
+
 export async function PATCH(request: Request, { params }: { params: Promise<{ slug: string; orderId: string }> }) {
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ error: "ابتدا وارد شو." }, { status: 401 });
@@ -39,7 +42,9 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ sl
 
   const { slug, orderId } = await params;
   const decodedSlug = decodeSlug(slug);
-  const body = (await request.json().catch(() => ({}))) as { status?: string; trackingCode?: string; carrier?: string; note?: string };
+  const bodyResult = await readBoundedJsonObject(request, MAX_BODY_BYTES);
+  if (!bodyResult.ok) return NextResponse.json({ error: bodyResult.message }, { status: bodyResult.status });
+  const body = bodyResult.value as { status?: string; trackingCode?: string; carrier?: string; note?: string };
   const nextStatus = String(body.status ?? "");
   if (!isFulfillmentStatus(nextStatus)) {
     return NextResponse.json({ error: "وضعیت تحویل نامعتبر است." }, { status: 400 });
