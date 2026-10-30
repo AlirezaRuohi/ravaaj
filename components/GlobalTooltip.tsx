@@ -81,8 +81,7 @@ export default function GlobalTooltip() {
   const hideTimer = useRef<number | null>(null);
 
 
-  // تضمینِ سراسری: هر `title`ِ موجود/جدید فوراً به `data-tooltip` منتقل و حذف می‌شود تا
-  // تول‌تیپِ بومیِ مرورگر هیچ‌وقت — حتی پیش از هاور — ظاهر نشود.
+  // عناصر جدید و تغییرکرده در همان زیرشاخه پردازش می‌شوند؛ عناصر موجود هنگام هاور یا فوکوس به‌صورت lazy منتقل می‌شوند.
   useEffect(() => {
     if (!mounted) return;
     const migrateElement = (element: Element) => {
@@ -105,23 +104,7 @@ export default function GlobalTooltip() {
     });
     observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["title"] });
 
-    let idleHandle: number | null = null;
-    let fallbackTimer: number | null = null;
-    const migrateExisting = () => {
-      document.querySelectorAll("[title]").forEach((element) => readTooltip(element));
-    };
-
-    if (typeof window.requestIdleCallback === "function") {
-      idleHandle = window.requestIdleCallback(migrateExisting, { timeout: 2500 });
-    } else {
-      fallbackTimer = window.setTimeout(migrateExisting, 1500);
-    }
-
-    return () => {
-      observer.disconnect();
-      if (idleHandle !== null) window.cancelIdleCallback(idleHandle);
-      if (fallbackTimer !== null) window.clearTimeout(fallbackTimer);
-    };
+    return () => observer.disconnect();
   }, [mounted]);
 
   useEffect(() => {
