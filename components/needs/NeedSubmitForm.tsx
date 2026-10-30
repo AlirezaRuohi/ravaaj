@@ -36,6 +36,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { canStartNeedFinalSubmission } from "@/lib/needs/submission-policy";
+import { validateNeedSubmission } from "@/lib/needs/submission-validation";
 import {
   CONTENT_CATEGORIES,
   NEED_TAG_LIMIT,
@@ -566,6 +567,33 @@ export default function NeedSubmitForm({ embedded = false, onSuccess }: NeedSubm
       return;
     }
 
+    const currentSolutions = currentSolutionsText
+      .split("\n")
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .map((line) => ({ title: "راه‌حل فعلی", description: line }));
+    const validationIssues = validateNeedSubmission({
+      ownerWorkspaceId,
+      title: title.trim(),
+      summary: summary.trim(),
+      problem: problem.trim(),
+      description: description.trim(),
+      category,
+      audience: audience.trim(),
+      currentSolutions,
+      solution: solution.trim(),
+      expectedPrice: Number(numericText(expectedPrice)) || undefined,
+      urgency,
+      tags: selectedTags,
+      coverImageUrl,
+    }, { requireBase: true });
+    if (validationIssues.length) {
+      setSubmitStatus("error");
+      setErrorMessage(validationIssues[0].message);
+      showDashboardToast({ type: "error", title: "اطلاعات نیاز معتبر نیست", description: validationIssues[0].message });
+      return;
+    }
+
     submissionInFlightRef.current = true;
     setIsSubmitting(true);
     setSubmitStatus("idle");
@@ -579,12 +607,6 @@ export default function NeedSubmitForm({ embedded = false, onSuccess }: NeedSubm
     }
 
     try {
-      const currentSolutions = currentSolutionsText
-        .split("\n")
-        .map((line) => line.trim())
-        .filter(Boolean)
-        .map((line) => ({ title: "راه‌حل فعلی", description: line }));
-
       const response = await fetch("/api/needs", {
         method: "POST",
         headers: {
