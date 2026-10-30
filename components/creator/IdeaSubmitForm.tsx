@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { showDashboardToast } from "@/components/dashboard/DashboardToast";
 import { CONTENT_CATEGORIES, type ContentCategory } from "@/lib/content-taxonomy";
+import { validateNeedSubmission } from "@/lib/needs/submission-validation";
 
 // ─── Types ─────────────────────────────────────────────────────────────────
 
@@ -96,7 +97,7 @@ export default function IdeaSubmitForm({ embedded = false }: { embedded?: boolea
 
   function addTag() {
     const t = tagInput.trim();
-    if (t && !form.tags.includes(t) && form.tags.length < 6) {
+    if (t && t.length <= 48 && !form.tags.includes(t) && form.tags.length < 6) {
       setForm((f) => ({ ...f, tags: [...f.tags, t] }));
       setTagInput("");
     }
@@ -119,6 +120,25 @@ export default function IdeaSubmitForm({ embedded = false }: { embedded?: boolea
 
   async function handleSubmit() {
     if (!isValid()) return;
+    const validationIssues = validateNeedSubmission({
+      title: form.title,
+      slug: form.slug,
+      category: form.category,
+      summary: form.problem.trim().replace(/\s+/g, " ").slice(0, 140),
+      description: form.problem,
+      problem: form.problem,
+      solution: form.solution,
+      targetAudience: form.targetAudience,
+      ideaMaturity: form.stage,
+      contentKind: "idea",
+      demoUrl: form.demoUrl,
+      referenceUrl: form.demoUrl,
+      tags: form.tags,
+    }, { requireBase: true, contentKind: "idea" });
+    if (validationIssues.length) {
+      setError(validationIssues[0].message);
+      return;
+    }
     setLoading(true);
     setError("");
     try {
@@ -330,6 +350,7 @@ export default function IdeaSubmitForm({ embedded = false }: { embedded?: boolea
                 <input
                   type="url"
                   value={form.demoUrl}
+                  maxLength={500}
                   onChange={(e) => setForm((f) => ({ ...f, demoUrl: e.target.value }))}
                   placeholder="https://figma.com/... یا https://aparat.com/..."
                   className="w-full rounded-xl border-2 border-slate-200 bg-white pr-9 pl-4 py-2.5 text-sm focus:border-[#35108E] focus:outline-none"
@@ -389,7 +410,8 @@ export default function IdeaSubmitForm({ embedded = false }: { embedded?: boolea
               <input
                 type="text"
                 value={tagInput}
-                onChange={(e) => setTagInput(e.target.value)}
+                maxLength={48}
+                onChange={(e) => setTagInput(e.target.value.slice(0, 48))}
                 onKeyDown={(e) => {
                   if (e.key === "Enter") {
                     e.preventDefault();
