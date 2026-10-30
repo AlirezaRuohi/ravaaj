@@ -6,6 +6,7 @@ import { prisma } from "@/lib/db/prisma";
 import { getWorkspaceMembership, normalizeWorkspaceWebsiteUrl } from "@/lib/workspaces/service";
 import { canManageWorkspaceFinance } from "@/lib/workspaces/types";
 import { PUBLIC_PROFILE_LIMITS, normalizePublicHttpUrl, normalizePublicSocialLinks, normalizePublicSocialUrl } from "@/lib/public-profiles/validation";
+import { isValidTextInput } from "@/lib/validation/input-validation";
 
 export const dynamic = "force-dynamic";
 
@@ -51,6 +52,28 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         { message: "تغییر آدرس عمومی یک عملیات مستقل است و از بخش «تغییر آدرس عمومی» انجام می‌شود." },
         { status: 400 },
       );
+    }
+
+    const workspaceTextRules = [
+      ["displayName", "نام عمومی مجموعه", 100, 2, false],
+      ["bio", "معرفی مجموعه", 1000, 0, true],
+      ["industry", "حوزه فعالیت", 120, 0, false],
+      ["city", "شهر", 80, 0, false],
+    ] as const;
+    for (const [field, label, max, min, multiline] of workspaceTextRules) {
+      const value = body[field];
+      if (value === undefined || value === null) continue;
+      if (typeof value !== "string" || !isValidTextInput(value, { min, max, multiline })) {
+        return NextResponse.json({ message: `${label} باید حداکثر ${max.toLocaleString("fa-IR")} نویسه معتبر داشته باشد.` }, { status: 400 });
+      }
+    }
+    if (body.organizationType !== undefined
+      && !["startup", "company", "brand", "team", "other"].includes(String(body.organizationType))) {
+      return NextResponse.json({ message: "نوع مجموعه از گزینه‌های مجاز انتخاب نشده است." }, { status: 400 });
+    }
+    if (body.avatar !== undefined && body.avatar !== null
+      && (typeof body.avatar !== "string" || body.avatar.length > 500 || /[\\u0000-\\u001F\\u007F]/u.test(body.avatar))) {
+      return NextResponse.json({ message: "شناسه یا نشانی تصویر مجموعه معتبر نیست." }, { status: 400 });
     }
 
     if (body.websiteUrl !== undefined) {
