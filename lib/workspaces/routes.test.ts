@@ -9,6 +9,7 @@ import { withApiErrors } from "../http/api-errors";
 import { PublicRequestError } from "../http/public-request-error";
 import { productMutationFailure } from "../products/mutation-errors";
 import { productSubmissionSchema } from "../products/submission-schema";
+import { readBoundedJsonObject } from "../http/bounded-json";
 import { PRODUCT_LANDING_KIND_DB_VALUES } from "../products/presentation";
 import { validateProductSubmission } from "../products/submission-validation";
 import { isProductSubmissionCategory, isProductSubmissionStage } from "../products/submission-policy";
@@ -26,6 +27,7 @@ function loadRoute(file: string, prisma: unknown, access: () => Promise<unknown>
     "@/lib/http/api-errors": { withApiErrors },
     "@/lib/products/mutation-errors": { productMutationFailure },
     "@/lib/products/submission-schema": { productSubmissionSchema },
+    "@/lib/http/bounded-json": { readBoundedJsonObject },
     "@/lib/products/submission-validation": { validateProductSubmission },
     "@/lib/products/submission-policy": { isProductSubmissionCategory, isProductSubmissionStage },
     "@/lib/product-categories": { resolveProductCategoryQuery },
