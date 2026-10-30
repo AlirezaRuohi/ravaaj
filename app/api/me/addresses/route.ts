@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { readBoundedJsonObject } from "@/lib/http/bounded-json";
+import { isValidIranianMobile, isValidIranianPostalCode, isValidTextInput, normalizeInputDigits, normalizeIranianPhone } from "@/lib/validation/input-validation";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { getSessionUserId } from "@/lib/auth/session";
@@ -6,6 +8,18 @@ import { authenticatedWriteRateLimit } from "@/lib/security/rate-limit";
 import { citiesForProvince, formatIranLocation } from "@/lib/iran-locations";
 
 export const dynamic = "force-dynamic";
+
+type AddressPatchBody = {
+  id?: string;
+  isDefault?: boolean;
+  label?: string;
+  recipientName?: string;
+  recipientPhone?: string;
+  province?: string;
+  city?: string;
+  address?: string;
+  postalCode?: string;
+};
 
 const MAX_SAVED_ADDRESSES = 1;
 
@@ -40,38 +54,38 @@ export async function PATCH(request: Request) {
   if (!userId) return privateJson({ ok: false, message: "ابتدا وارد حساب شو." }, { status: 401 });
   const limited = await authenticatedWriteRateLimit("saved-address-update", userId, { limit: 30 });
   if (limited) return limited;
-  const body = await request.json().catch(() => ({})) as {
-    id?: string;
-    isDefault?: boolean;
-    label?: string;
-    recipientName?: string;
-    recipientPhone?: string;
-    province?: string;
-    city?: string;
-    address?: string;
-    postalCode?: string;
-  };
-  const id = String(body.id ?? "").trim();
-  if (!id) return privateJson({ ok: false, message: "شناسه آدرس معتبر نیست." }, { status: 400 });
+  const bodyResult = await readBoundedJsonObject(request, 32 * 1024);
+  if (!bodyResult.ok) return privateJson({ ok: false, message: bodyResult.message }, { status: bodyResult.status });
+  const body = bodyResult.value as AddressPatchBody;
+  const id = typeof body.id === "string" ? body.id.trim() : "";
+  if (!isValidTextInput(id, { min: 1, max: 100 })) return privateJson({ ok: false, message: "شناسه آدرس معتبر نیست." }, { status: 400 });
 
-  const normalizeDigits = (value: unknown) => String(value ?? "")
-    .replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
-    .replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));
-  const label = body.label === undefined ? undefined : String(body.label).trim().slice(0, 80) || "آدرس ارسال";
-  const recipientName = body.recipientName === undefined ? undefined : String(body.recipientName).trim().slice(0, 120);
-  const recipientPhone = body.recipientPhone === undefined ? undefined : normalizeDigits(body.recipientPhone).replace(/\D/g, "").slice(0, 11);
-  const province = body.province === undefined ? undefined : String(body.province).trim().slice(0, 80);
-  const city = body.city === undefined ? undefined : String(body.city).trim().slice(0, 80);
-  const address = body.address === undefined ? undefined : String(body.address).trim().slice(0, 800);
-  const postalCode = body.postalCode === undefined ? undefined : normalizeDigits(body.postalCode).replace(/\D/g, "").slice(0, 10);
+  const optionalFields = ["label", "recipientName", "recipientPhone", "province", "city", "address", "postalCode"] as const;
+  if (optionalFields.some((field) => body[field] !== undefined && typeof body[field] !== "string")) {
+    return privateJson({ ok: false, message: "فیلدهای آدرس باید متن معتبر باشند." }, { status: 400 });
+  }
+  if (body.isDefault !== undefined && typeof body.isDefault !== "boolean") {
+    return privateJson({ ok: false, message: "وضعیت آدرس معتبر نیست." }, { status: 400 });
+  }
 
-  if (recipientName !== undefined && recipientName.length < 3) return privateJson({ ok: false, message: "نام گیرنده را کامل وارد کن." }, { status: 400 });
-  if (recipientPhone !== undefined && !/^09\d{9}$/.test(recipientPhone)) return privateJson({ ok: false, message: "شماره همراه گیرنده معتبر نیست." }, { status: 400 });
+  const label = typeof body.label === "string" ? body.label.trim() || "آدرس ارسال" : undefined;
+  const recipientName = typeof body.recipientName === "string" ? body.recipientName.trim() : undefined;
+  const recipientPhone = typeof body.recipientPhone === "string" ? normalizeIranianPhone(body.recipientPhone) : undefined;
+  const province = typeof body.province === "string" ? body.province.trim() : undefined;
+  const city = typeof body.city === "string" ? body.city.trim() : undefined;
+  const address = typeof body.address === "string" ? body.address.trim() : undefined;
+  const postalCode = typeof body.postalCode === "string" ? normalizeInputDigits(body.postalCode).trim() : undefined;
+
+  if (label !== undefined && !isValidTextInput(label, { max: 80 })) return privateJson({ ok: false, message: "عنوان آدرس حداکثر ۸۰ نویسه معتبر می‌تواند داشته باشد." }, { status: 400 });
+  if (recipientName !== undefined && !isValidTextInput(recipientName, { min: 3, max: 120 })) return privateJson({ ok: false, message: "نام گیرنده باید بین ۳ تا ۱۲۰ نویسه معتبر باشد." }, { status: 400 });
+  if (recipientPhone !== undefined && !isValidIranianMobile(recipientPhone)) return privateJson({ ok: false, message: "شماره همراه گیرنده معتبر نیست." }, { status: 400 });
+  if (province !== undefined && !isValidTextInput(province, { min: 1, max: 80 })) return privateJson({ ok: false, message: "استان انتخاب‌شده معتبر نیست." }, { status: 400 });
+  if (city !== undefined && !isValidTextInput(city, { min: 1, max: 80 })) return privateJson({ ok: false, message: "شهر انتخاب‌شده معتبر نیست." }, { status: 400 });
   if ((province !== undefined || city !== undefined) && (!province || !city || !citiesForProvince(province).includes(city as never))) {
     return privateJson({ ok: false, message: "استان و شهر انتخاب‌شده معتبر نیست." }, { status: 400 });
   }
-  if (address !== undefined && address.length < 10) return privateJson({ ok: false, message: "نشانی را کامل‌تر وارد کن." }, { status: 400 });
-  if (postalCode !== undefined && !/^\d{10}$/.test(postalCode)) return privateJson({ ok: false, message: "کد پستی باید ۱۰ رقم باشد." }, { status: 400 });
+  if (address !== undefined && !isValidTextInput(address, { min: 10, max: 800, multiline: true })) return privateJson({ ok: false, message: "نشانی باید بین ۱۰ تا ۸۰۰ نویسه معتبر باشد." }, { status: 400 });
+  if (postalCode !== undefined && !isValidIranianPostalCode(postalCode)) return privateJson({ ok: false, message: "کد پستی باید دقیقاً ۱۰ رقم باشد." }, { status: 400 });
 
   const result = await prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`user-addresses:${userId}`}))`;

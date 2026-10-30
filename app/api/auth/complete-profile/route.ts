@@ -7,23 +7,8 @@ import { createOrganizationWorkspace, ensurePersonalWorkspaceForUser, syncPerson
 import { setActiveWorkspaceCookie } from "@/lib/workspaces/context";
 import { consumeRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
 import { validateUsernamePolicy } from "@/lib/auth/username-policy";
-
-function validateName(value: unknown) {
-  if (typeof value !== "string" || !value.trim()) return "نام و نام خانوادگی را وارد کن.";
-  if (value.trim().length < 3) return "نام را کمی کامل‌تر وارد کن.";
-  if (/\d/.test(value)) return "نام نباید شامل عدد باشد.";
-  return null;
-}
-
-const validOrganizationTypes = new Set<string>(["startup", "company", "brand", "team", "other"]);
-
-function validateBusinessProfile(body: Record<string, unknown>) {
-  if (body.accountMode !== "business") return null;
-  const organizationName = typeof body.organizationName === "string" ? body.organizationName.trim() : "";
-  if (organizationName.length < 2) return "نام شرکت، استارتاپ یا تیم را وارد کن.";
-  if (!validOrganizationTypes.has(String(body.organizationType ?? ""))) return "نوع مجموعه را انتخاب کن.";
-  return null;
-}
+import { readBoundedJsonObject } from "@/lib/http/bounded-json";
+import { validateCompleteProfileInput } from "@/lib/validation/profile-input-validation";
 
 export async function POST(request: Request) {
   try {
@@ -34,16 +19,15 @@ export async function POST(request: Request) {
     const limit = await consumeRateLimit({ namespace: "auth-complete-profile", identifier: userId, limit: 12, windowSeconds: 60 * 60 });
     if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
 
-    const body = (await request.json()) as Record<string, unknown>;
+    const bodyResult = await readBoundedJsonObject(request, 16 * 1024);
+    if (!bodyResult.ok) return NextResponse.json({ message: bodyResult.message }, { status: bodyResult.status });
+    const body = bodyResult.value;
 
-    const nameError = validateName(body.name);
-    if (nameError) return NextResponse.json({ message: nameError }, { status: 400 });
+    const validationIssue = validateCompleteProfileInput(body)[0];
+    if (validationIssue) return NextResponse.json({ message: validationIssue.message, field: validationIssue.field }, { status: 400 });
 
     const username = validateUsernamePolicy(body.username, { optional: true });
     if (!username.ok) return NextResponse.json({ message: username.message }, { status: 400 });
-
-    const businessError = validateBusinessProfile(body);
-    if (businessError) return NextResponse.json({ message: businessError }, { status: 400 });
 
     // وضعیتِ پیش از تکمیل را بخوان تا پاداشِ دعوت فقط یک‌بار (در اولین تکمیل) داده شود.
     const before = await prisma.user.findUnique({
@@ -79,7 +63,7 @@ export async function POST(request: Request) {
       const user = await tx.user.update({
         where: { id: userId },
         data: {
-          name: String(body.name).trim(),
+          name: (body.name as string).trim(),
           username: username.username,
           role: "explorer",
           profileCompleted: true,
@@ -94,9 +78,9 @@ export async function POST(request: Request) {
       if (body.accountMode === "business") {
         const organization = await createOrganizationWorkspace({
           userId: user.id,
-          displayName: String(body.organizationName ?? ""),
+          displayName: body.organizationName as string,
           slug: typeof body.organizationSlug === "string" ? body.organizationSlug : undefined,
-          organizationType: String(body.organizationType ?? "other") as OrganizationType,
+          organizationType: body.organizationType as OrganizationType,
           websiteUrl: typeof body.organizationWebsite === "string" ? body.organizationWebsite : undefined,
           industry: typeof body.organizationIndustry === "string" ? body.organizationIndustry : undefined,
           city: typeof body.organizationCity === "string" ? body.organizationCity : undefined,

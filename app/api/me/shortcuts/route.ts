@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { readBoundedJsonObject } from "@/lib/http/bounded-json";
 import { getSessionUserId } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
 import { resolveShortcuts, sanitizeShortcuts } from "@/lib/dashboard/shortcuts";
@@ -18,8 +19,10 @@ export async function POST(req: Request) {
   if (!userId) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const limited = await authenticatedWriteRateLimit("dashboard-shortcuts", userId, { limit: 30 });
   if (limited) return limited;
-  const body = await req.json().catch(() => null);
-  const shortcuts = sanitizeShortcuts(body?.shortcuts);
+  const bodyResult = await readBoundedJsonObject(req, 16 * 1024);
+  if (!bodyResult.ok) return NextResponse.json({ error: bodyResult.message }, { status: bodyResult.status });
+  const body = bodyResult.value;
+  const shortcuts = sanitizeShortcuts(body.shortcuts);
   if (shortcuts.length === 0) {
     return NextResponse.json({ error: "حداقل یک بخش انتخاب کن." }, { status: 400 });
   }

@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth/session";
 import { authenticatedWriteRateLimit } from "@/lib/security/rate-limit";
+import { readBoundedJsonObject } from "@/lib/http/bounded-json";
+import { isValidTextInput } from "@/lib/validation/input-validation";
 import {
   archiveGrowthTool,
   createGrowthTool,
@@ -14,7 +16,12 @@ import {
 export const dynamic = "force-dynamic";
 
 function requestedWorkspaceId(request: Request) {
-  return new URL(request.url).searchParams.get("workspaceId")?.trim() || null;
+  const raw = new URL(request.url).searchParams.get("workspaceId");
+  if (raw === null) return null;
+  if (!isValidTextInput(raw, { min: 1, max: 100 }) || raw !== raw.trim()) {
+    throw new GrowthToolError("INVALID_INPUT", "شناسه فضای کاری معتبر نیست.", 400);
+  }
+  return raw;
 }
 
 function privateJson(body: unknown, status = 200) {
@@ -52,9 +59,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
   if (!userId) return privateJson({ ok: false, message: "ابتدا وارد حساب شو." }, 401);
   const limited = await authenticatedWriteRateLimit("growth-tools-create", userId, { limit: 30 });
   if (limited) return limited;
-  const body = await request.json().catch(() => null) as Record<string, unknown> | null;
-  const tool = typeof body?.tool === "string" ? body.tool : "";
-  if (!body || !isGrowthToolName(tool)) return NextResponse.json({ ok: false, message: "نوع ابزار معتبر نیست." }, { status: 400 });
+  const bodyResult = await readBoundedJsonObject(request, 16 * 1024);
+  if (!bodyResult.ok) return privateJson({ ok: false, message: bodyResult.message }, bodyResult.status);
+  const body = bodyResult.value;
+  const tool = typeof body.tool === "string" ? body.tool : "";
+  if (!isGrowthToolName(tool)) return privateJson({ ok: false, message: "نوع ابزار معتبر نیست." }, 400);
   try {
     const result = await createGrowthTool({
       userId,
@@ -72,11 +81,14 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ sl
   if (!userId) return privateJson({ ok: false, message: "ابتدا وارد حساب شو." }, 401);
   const limited = await authenticatedWriteRateLimit("growth-tools-update", userId, { limit: 60 });
   if (limited) return limited;
-  const body = await request.json().catch(() => null) as Record<string, unknown> | null;
-  const action = typeof body?.action === "string" ? body.action : "";
+  const bodyResult = await readBoundedJsonObject(request, 16 * 1024);
+  if (!bodyResult.ok) return privateJson({ ok: false, message: bodyResult.message }, bodyResult.status);
+  const body = bodyResult.value;
+  const action = typeof body.action === "string" ? body.action : "";
   const slug = decodeURIComponent((await params).slug);
 
   if (action === "mark-feedback-seen") {
+    if (Object.keys(body).some((key) => key !== "action")) return privateJson({ ok: false, message: "درخواست معتبر نیست." }, 400);
     try {
       return NextResponse.json({
         ok: true,
@@ -87,9 +99,9 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ sl
     }
   }
 
-  const tool = typeof body?.tool === "string" ? body.tool : "";
-  const id = typeof body?.id === "string" ? body.id.trim() : "";
-  if (!body || !id || !isGrowthToolName(tool)) return NextResponse.json({ ok: false, message: "درخواست معتبر نیست." }, { status: 400 });
+  const tool = typeof body.tool === "string" ? body.tool : "";
+  const id = typeof body.id === "string" ? body.id.trim() : "";
+  if (!isValidTextInput(id, { min: 1, max: 128 }) || !isGrowthToolName(tool)) return privateJson({ ok: false, message: "درخواست معتبر نیست." }, 400);
   try {
     return privateJson({
       ok: true,
@@ -113,7 +125,7 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ s
   const url = new URL(request.url);
   const tool = url.searchParams.get("tool") ?? "";
   const id = url.searchParams.get("id")?.trim() ?? "";
-  if (!id || !isGrowthToolName(tool)) return NextResponse.json({ ok: false, message: "درخواست معتبر نیست." }, { status: 400 });
+  if (!isValidTextInput(id, { min: 1, max: 128 }) || !isGrowthToolName(tool)) return privateJson({ ok: false, message: "درخواست معتبر نیست." }, 400);
   try {
     return privateJson({
       ok: true,

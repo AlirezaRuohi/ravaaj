@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
+import { validatePublicTeamInviteInput, validatePublicTeamMemberInput } from "@/lib/validation/profile-input-validation";
 
 type TeamMember = {
   id: string;
@@ -125,12 +126,7 @@ export default function PublicTeamManager({
   useEffect(() => scheduleEffectTask(load), [load]);
 
   function validateInvite() {
-    if (!form.identifier.trim()) return "ایمیل یا شماره موبایل را وارد کن.";
-    if (form.displayName.trim().length < 2) return "نام عمومی باید حداقل ۲ نویسه داشته باشد.";
-    if (!form.publicTitle.trim()) return "عنوان عضو را وارد کن.";
-    if (form.portfolioUrl.trim() && !/^https?:\/\//i.test(form.portfolioUrl.trim())) return "لینک نمونه‌کار باید با http:// یا https:// شروع شود.";
-    if (form.websiteUrl.trim() && !/^https?:\/\//i.test(form.websiteUrl.trim())) return "وب‌سایت باید با http:// یا https:// شروع شود.";
-    return "";
+    return validatePublicTeamInviteInput({ ...form })[0]?.message ?? "";
   }
 
   async function createInvite() {
@@ -179,6 +175,11 @@ export default function PublicTeamManager({
 
   async function patchMember(member: TeamMember, patch: Record<string, unknown>, successText: string) {
     if (saving) return;
+    const validationIssue = validatePublicTeamMemberInput(patch)[0];
+    if (validationIssue) {
+      setMessage({ type: "error", text: validationIssue.message });
+      return;
+    }
     setSaving(true);
     setMessage(null);
     try {
@@ -355,7 +356,7 @@ export default function PublicTeamManager({
                       <div className="flex flex-wrap gap-2">
                         <button
                           type="button"
-                          disabled={saving || editForm.displayName.trim().length < 2 || !editForm.publicTitle.trim()}
+                          disabled={saving}
                           onClick={() => void patchMember(member, editForm, "اطلاعات معرفی عمومی ذخیره شد.")}
                           className="min-h-11 cursor-pointer rounded-xl bg-violet-700 px-4 text-xs font-black text-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200 disabled:cursor-not-allowed disabled:opacity-50"
                         >

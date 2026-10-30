@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth/session";
 import { isSameOriginMutation } from "@/lib/http/same-origin";
+import { readBoundedJsonObject } from "@/lib/http/bounded-json";
 import { authenticatedWriteRateLimit } from "@/lib/security/rate-limit";
+import { validatePublicTeamInviteInput } from "@/lib/validation/profile-input-validation";
 import {
   collaborationInviteErrorResponse,
   createCollaborationInvite,
@@ -34,24 +36,21 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!userId) return json({ message: "ابتدا وارد رواج شو." }, 401);
   const limited = await authenticatedWriteRateLimit("workspace-collaboration-invite", userId, { limit: 30, windowSeconds: 10 * 60 });
   if (limited) return limited;
-  const raw = await request.text().catch(() => "");
-  if (new TextEncoder().encode(raw).byteLength > MAX_BODY_BYTES) return json({ message: "حجم درخواست بیش از حد مجاز است." }, 413);
-  let body: Record<string, unknown>;
-  try {
-    const parsed = JSON.parse(raw || "{}");
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("invalid");
-    body = parsed as Record<string, unknown>;
-  } catch {
-    return json({ message: "اطلاعات ارسالی معتبر نیست." }, 400);
-  }
+  const bodyResult = await readBoundedJsonObject(request, MAX_BODY_BYTES);
+  if (!bodyResult.ok) return json({ message: bodyResult.message }, bodyResult.status);
+  const body = bodyResult.value;
+  const allowedFields = new Set(["identifier", "displayName", "publicTitle", "publicBio", "avatarUrl", "portfolioUrl", "websiteUrl"]);
+  if (Object.keys(body).some((key) => !allowedFields.has(key))) return json({ message: "درخواست دعوت شامل فیلد ناشناخته است." }, 400);
+  const validationIssue = validatePublicTeamInviteInput(body)[0];
+  if (validationIssue) return json({ message: validationIssue.message, field: validationIssue.field }, 400);
   const { id } = await params;
   try {
     const invite = await createCollaborationInvite({
       actorUserId: userId,
       workspaceId: id,
-      identifier: String(body.identifier ?? ""),
-      displayName: String(body.displayName ?? ""),
-      publicTitle: String(body.publicTitle ?? ""),
+      identifier: body.identifier as string,
+      displayName: body.displayName as string,
+      publicTitle: body.publicTitle as string,
       publicBio: typeof body.publicBio === "string" ? body.publicBio : null,
       avatarUrl: typeof body.avatarUrl === "string" ? body.avatarUrl : null,
       portfolioUrl: typeof body.portfolioUrl === "string" ? body.portfolioUrl : null,

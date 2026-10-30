@@ -21,6 +21,8 @@ import {
 } from "@/lib/public-profiles/validation";
 import { assertWorkspaceMemberAdminAccess } from "@/lib/workspaces/service";
 import { assertCanReserveWorkspaceMember } from "@/lib/revenue/quotas";
+import { isValidEmailAddress, isValidIranianMobile } from "@/lib/validation/input-validation";
+import { validatePublicTeamInviteInput } from "@/lib/validation/profile-input-validation";
 
 const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const DELIVERY_COOLDOWN_MS = 60 * 1000;
@@ -50,14 +52,15 @@ type Recipient = {
 };
 
 function normalizeRecipient(value: unknown): Recipient {
-  const raw = typeof value === "string" ? value.trim().slice(0, 160) : "";
+  const raw = typeof value === "string" ? value.trim() : "";
   if (!raw) throw new CollaborationInviteError("IDENTIFIER_REQUIRED", "ایمیل یا شماره موبایل همکار را وارد کن.");
+  if (raw.length > 160) throw new CollaborationInviteError("INVALID_IDENTIFIER", "ایمیل یا شماره موبایل همکار بیش از حد طولانی است.");
   const isEmail = raw.includes("@");
   const identifier = isEmail ? raw.toLowerCase() : normalizeIranPhone(raw);
-  if (isEmail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(identifier)) {
+  if (isEmail && !isValidEmailAddress(identifier)) {
     throw new CollaborationInviteError("INVALID_EMAIL", "ایمیل همکار معتبر نیست.");
   }
-  if (!isEmail && !/^09\d{9}$/.test(identifier)) {
+  if (!isEmail && !isValidIranianMobile(identifier)) {
     throw new CollaborationInviteError("INVALID_PHONE", "شماره موبایل همکار معتبر نیست.");
   }
   const recipientKey = crypto.createHash("sha256").update(`${isEmail ? "email" : "phone"}:${identifier}`).digest("hex");
@@ -276,11 +279,12 @@ export type CreateCollaborationInviteInput = {
 
 export async function createCollaborationInvite(input: CreateCollaborationInviteInput) {
   await assertWorkspaceMemberAdminAccess(input.actorUserId, input.workspaceId);
+  const validationIssue = validatePublicTeamInviteInput(input as unknown as Record<string, unknown>)[0];
+  if (validationIssue) throw new CollaborationInviteError("INVALID_INPUT", validationIssue.message);
   const recipient = normalizeRecipient(input.identifier);
   const displayName = cleanPublicText(input.displayName, PUBLIC_PROFILE_LIMITS.displayName);
   const publicTitle = cleanPublicText(input.publicTitle, PUBLIC_PROFILE_LIMITS.headline);
-  if (!displayName) throw new CollaborationInviteError("DISPLAY_NAME_REQUIRED", "نام همکار را وارد کن.");
-  if (!publicTitle) throw new CollaborationInviteError("PUBLIC_TITLE_REQUIRED", "عنوان عمومی همکار را وارد کن.");
+  if (!displayName || !publicTitle) throw new CollaborationInviteError("INVALID_INPUT", "نام و عنوان عمومی همکار را کامل وارد کن.");
   const publicBio = cleanPublicMultilineText(input.publicBio, PUBLIC_PROFILE_LIMITS.bio);
   const avatarUrl = normalizePublicImageUrl(input.avatarUrl);
   const portfolioUrl = normalizePublicHttpUrl(input.portfolioUrl);

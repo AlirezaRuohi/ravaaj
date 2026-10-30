@@ -1392,7 +1392,7 @@ function Step2({ form, setForm, errors }: { form: ProductFormData; setForm: Disp
           </div>
           <div>
             <FieldLabel>تلفن تماس</FieldLabel>
-            <TextInput value={form.phone} onChange={(value) => setForm((current) => ({ ...current, phone: value }))} placeholder="09xxxxxxxxx" dir="ltr" />
+            <TextInput value={form.phone} onChange={(value) => setForm((current) => ({ ...current, phone: value }))} placeholder="09xxxxxxxxx" dir="ltr" fieldName="phone" error={errors.phone} />
           </div>
           <div className="relative z-10">
             <FieldLabel>نوع شبکه اجتماعی</FieldLabel>
@@ -1881,6 +1881,8 @@ function Step3({ form, setForm, busy, setBusy, errors }: { form: ProductFormData
               placeholder="https://www.aparat.com/v/xyz"
               dir="ltr"
               icon={<Link2 className="h-4 w-4" />}
+              fieldName="videoUrl"
+              error={errors.videoUrl}
             />
             <div className="grid gap-3 sm:grid-cols-2">
               <UploadDropZone

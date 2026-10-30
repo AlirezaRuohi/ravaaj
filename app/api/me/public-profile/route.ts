@@ -5,8 +5,10 @@ import { prisma } from "@/lib/db/prisma";
 import { getSessionUserId } from "@/lib/auth/session";
 import { ensurePersonalWorkspaceForUser } from "@/lib/workspaces/service";
 import { isSameOriginMutation } from "@/lib/http/same-origin";
+import { readBoundedJsonObject } from "@/lib/http/bounded-json";
 import { authenticatedWriteRateLimit } from "@/lib/security/rate-limit";
 import { isPublicProfileUsernameReady } from "@/lib/auth/username-policy";
+import { validatePublicProfileTextInput } from "@/lib/validation/profile-input-validation";
 import { publicCreatorProfileIssues, isPublicCreatorProfileReadable, isPublicCreatorProfileComplete } from "@/lib/public-profiles/publication-policy";
 import {
   PUBLIC_PROFILE_LIMITS,
@@ -187,19 +189,11 @@ export async function PATCH(request: Request) {
   const limited = await authenticatedWriteRateLimit("public-profile", userId, { limit: 20, windowSeconds: 10 * 60 });
   if (limited) return limited;
 
-  const rawBody = await request.text().catch(() => "");
-  if (new TextEncoder().encode(rawBody).byteLength > MAX_BODY_BYTES) {
-    return privateJson({ ok: false, message: "حجم اطلاعات پروفایل بیش از حد مجاز است." }, { status: 413 });
+  const bodyResult = await readBoundedJsonObject(request, MAX_BODY_BYTES);
+  if (!bodyResult.ok) {
+    return privateJson({ ok: false, message: bodyResult.message }, { status: bodyResult.status });
   }
-
-  let body: Record<string, unknown>;
-  try {
-    const parsed = JSON.parse(rawBody || "{}");
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("invalid");
-    body = parsed as Record<string, unknown>;
-  } catch {
-    return privateJson({ ok: false, message: "اطلاعات ارسالی معتبر نیست." }, { status: 400 });
-  }
+  const body = bodyResult.value;
 
   const user = await prisma.user.findUnique({ where: { id: userId }, select: { username: true, name: true, publicProfile: { select: { visibility: true, portfolioLinks: true, portfolioUrl: true } } } });
   if (!user) return privateJson({ ok: false, message: "حساب پیدا نشد." }, { status: 404 });
@@ -207,6 +201,15 @@ export async function PATCH(request: Request) {
   const rawVisibility = typeof body.visibility === "string" ? body.visibility.trim() : "";
   if (!VISIBILITIES.has(rawVisibility)) return privateJson({ ok: false, message: "وضعیت انتشار پروفایل معتبر نیست." }, { status: 400 });
   const visibility = rawVisibility as PublicProfileVisibility;
+
+  const textIssue = validatePublicProfileTextInput(body)[0];
+  if (textIssue) {
+    return privateJson({
+      ok: false,
+      message: textIssue.message,
+      fieldErrors: { [textIssue.field]: textIssue.message },
+    }, { status: 400 });
+  }
 
   const displayName = cleanPublicText(body.displayName, PUBLIC_PROFILE_LIMITS.displayName);
   if (typeof body.followAccountIdentity !== "boolean") {

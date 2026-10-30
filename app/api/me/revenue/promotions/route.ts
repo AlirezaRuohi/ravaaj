@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { readBoundedJsonObject } from "@/lib/http/bounded-json";
+import { isValidTextInput } from "@/lib/validation/input-validation";
 import { WorkspaceError } from "@/lib/workspaces/errors";
 import { PromotionStatus, WorkspaceType } from "@prisma/client";
 import { getSessionUserId } from "@/lib/auth/session";
@@ -74,9 +76,16 @@ export async function POST(request: Request) {
   if (limited) return limited;
   try {
     const requestedWorkspaceId = requestedRevenueWorkspaceId(request);
-    const body = await request.json().catch(() => ({})) as { productId?: string; packageKey?: string };
-    const packageKey = String(body.packageKey ?? "").trim().toLowerCase();
-    const productId = String(body.productId ?? "").trim();
+    const bodyResult = await readBoundedJsonObject(request, 16 * 1024);
+    if (!bodyResult.ok) return NextResponse.json({ ok: false, message: bodyResult.message }, { status: bodyResult.status });
+    const body = bodyResult.value;
+    if (typeof body.packageKey !== "string" || typeof body.productId !== "string"
+      || !isValidTextInput(body.packageKey, { min: 1, max: 80 })
+      || !isValidTextInput(body.productId, { min: 1, max: 100 })) {
+      return NextResponse.json({ ok: false, message: "شناسه محصول یا بسته تبلیغاتی معتبر نیست." }, { status: 400 });
+    }
+    const packageKey = body.packageKey.trim().toLowerCase();
+    const productId = body.productId.trim();
     return await withWorkspaceSchemaFallback(
       "me:revenue-promotions",
       () => createPromotionOrder({ userId, requestedWorkspaceId, packageKey, productId }),

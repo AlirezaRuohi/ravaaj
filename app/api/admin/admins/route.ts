@@ -1,3 +1,4 @@
+import { readBoundedJsonObject } from "@/lib/http/bounded-json";
 import bcrypt from "bcryptjs";
 import { NextResponse } from "next/server";
 import { getAdminSession, isMissingAdminLinkColumn, isMissingFirstLoginColumn } from "@/lib/auth/admin-auth";
@@ -65,6 +66,8 @@ async function createAdminRecord(input: NewAdminUserInput) {
   return created;
 }
 
+const MAX_BODY_BYTES = 16384;
+
 export async function GET() {
   const session = await getAdminSession();
   if (!session) return NextResponse.json({ error: "ابتدا وارد پنل مدیریت شوید." }, { status: 401 });
@@ -110,7 +113,9 @@ export async function POST(request: Request) {
   const session = await getAdminSession();
   if (!session) return NextResponse.json({ error: "ابتدا وارد پنل مدیریت شوید." }, { status: 401 });
   if (!isSuperAdmin(session)) return denied();
-  const body = await request.json().catch(() => ({}));
+  const bodyResult = await readBoundedJsonObject(request, MAX_BODY_BYTES);
+  if (!bodyResult.ok) return NextResponse.json({ error: bodyResult.message }, { status: bodyResult.status });
+  const body = bodyResult.value;
   const identifier = String(body.userId ?? "").trim();
   const email = String(body.email ?? "").trim().toLowerCase();
   const name = String(body.name ?? "").trim();

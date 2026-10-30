@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
+import { readBoundedJsonObject } from "@/lib/http/bounded-json";
 import { prisma } from "@/lib/db/prisma";
 import { getSessionUserId } from "@/lib/auth/session";
 import { authenticatedWriteRateLimit } from "@/lib/security/rate-limit";
@@ -215,7 +216,9 @@ export async function POST(request: Request) {
   const limited = await authenticatedWriteRateLimit("notification-settings-v2", userId, { limit: 40 });
   if (limited) return limited;
 
-  const body = object(await request.json().catch(() => ({})));
+  const bodyResult = await readBoundedJsonObject(request, 32 * 1024);
+  if (!bodyResult.ok) return privateJson({ ok: false, title: "درخواست نامعتبر", message: bodyResult.message }, { status: bodyResult.status });
+  const body = object(bodyResult.value);
   const expectedEtag = Number.isInteger(body.etag) ? Number(body.etag) : undefined;
   let patch: Partial<NotificationPreferenceSettings>;
   try {

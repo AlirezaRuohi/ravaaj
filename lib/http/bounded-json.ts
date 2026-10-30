@@ -14,7 +14,7 @@ export async function readBoundedJsonObject(
   request: Request,
   maxBytes: number,
 ): Promise<BoundedJsonObjectResult> {
-  const safeMaxBytes = Math.max(1, Math.floor(maxBytes));
+  const safeMaxBytes = Number.isFinite(maxBytes) ? Math.max(1, Math.floor(maxBytes)) : 1;
   const declaredLength = request.headers.get("content-length")?.trim();
   if (declaredLength) {
     const parsedLength = Number(declaredLength);
@@ -26,7 +26,7 @@ export async function readBoundedJsonObject(
   if (!request.body) return { ok: true, value: {} };
 
   const reader = request.body.getReader();
-  const decoder = new TextDecoder();
+  const decoder = new TextDecoder("utf-8", { fatal: true });
   let totalBytes = 0;
   let text = "";
 

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { normalizeProductViewingUrl, validateProductSubmissionStep } from "./submission-validation";
+import { normalizeProductViewingUrl, validateProductSubmission, validateProductSubmissionStep } from "./submission-validation";
 import { PRODUCT_PRIMARY_CATEGORIES, PRODUCT_PRIMARY_KIND_OPTIONS, isDigitalProductSubmissionKind, isProductSubmissionCategory, productSubmissionKindLabel, resolveProductSubmissionKind } from "./submission-policy";
 
 const demoLinkIssues = (demoUrl: unknown, requirePublicationFields = true) =>
@@ -108,4 +108,39 @@ test("primary product type selector offers exactly the five agreed categories", 
     assert.deepEqual(validateProductSubmissionStep(input, 0, { requirePublicationFields: true }), [], option.value);
     assert.deepEqual(validateProductSubmissionStep({ ...input, category: "" }, 0, { requirePublicationFields: true }).map((issue) => issue.field), ["category"], option.value);
   }
+});
+
+
+test("product optional contact fields reject malformed email and phone values", () => {
+  const issues = validateProductSubmission({ email: "not-an-email", phone: "12345" });
+  assert.deepEqual(issues.map((issue) => issue.field).sort(), ["email", "phone"]);
+  assert.deepEqual(validateProductSubmission({ email: "hello@example.com", phone: "۰۹۱۲۳۴۵۶۷۸۹" }), []);
+});
+
+test("product free-text fields enforce maximum lengths and reject control characters", () => {
+  assert.equal(validateProductSubmission({ notes: "x".repeat(1201) })[0]?.field, "notes");
+  assert.equal(validateProductSubmission({ tagline: "متن\u0000نامعتبر" })[0]?.field, "tagline");
+  assert.deepEqual(validateProductSubmission({ description: "توضیح\nچندخطی" }), []);
+});
+
+test("product slug and social identifiers use their own formats", () => {
+  assert.equal(validateProductSubmission({ slug: "bad_slug" })[0]?.field, "slug");
+  assert.deepEqual(validateProductSubmission({ slug: "فرجاد-سامانه-شریف", socialUrl: "@rawag_team" }), []);
+  assert.equal(validateProductSubmission({ socialUrl: "bad handle!" })[0]?.field, "socialUrl");
+});
+
+test("product feature, audience and FAQ collections have bounded valid entries", () => {
+  assert.equal(validateProductSubmission({ features: Array.from({ length: 11 }, () => "ویژگی") })[0]?.field, "features");
+  assert.equal(validateProductSubmission({ suitableFor: [""] })[0]?.field, "suitableFor");
+  assert.equal(validateProductSubmission({ faq: Array.from({ length: 9 }, () => ({ question: "سوال", answer: "پاسخ" })) })[0]?.field, "faq");
+});
+
+test("product video links must be public HTTPS URLs", () => {
+  assert.equal(validateProductSubmission({ videoUrl: "javascript:alert(1)" })[0]?.field, "videoUrl");
+  assert.deepEqual(validateProductSubmission({ videoUrl: "https://example.com/video" }), []);
+});
+
+test("scheduled product publication must be in the future", () => {
+  assert.equal(validateProductSubmission({ publishMode: "scheduled", scheduledAt: "2020-01-01T10:00:00.000Z" })[0]?.field, "scheduledAt");
+  assert.deepEqual(validateProductSubmission({ publishMode: "scheduled", scheduledAt: "2099-01-01T10:00:00.000Z" }), []);
 });

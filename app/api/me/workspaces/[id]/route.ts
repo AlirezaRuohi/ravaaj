@@ -5,7 +5,9 @@ import { getSessionUserId } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
 import { getWorkspaceMembership, normalizeWorkspaceWebsiteUrl } from "@/lib/workspaces/service";
 import { canManageWorkspaceFinance } from "@/lib/workspaces/types";
-import { PUBLIC_PROFILE_LIMITS, normalizePublicHttpUrl, normalizePublicSocialLinks, normalizePublicSocialUrl } from "@/lib/public-profiles/validation";
+import { PUBLIC_PROFILE_LIMITS, normalizePublicSocialLinks, normalizePublicSocialUrl } from "@/lib/public-profiles/validation";
+import { readBoundedJsonObject } from "@/lib/http/bounded-json";
+import { validateWorkspaceIdentityInput } from "@/lib/validation/profile-input-validation";
 
 export const dynamic = "force-dynamic";
 
@@ -42,8 +44,11 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     const { id } = await params;
     const access = await getWorkspaceMembership(userId, id);
     if (!access || access.status !== "active" || access.workspace.status !== "active" || !["owner", "admin"].includes(access.role)) return NextResponse.json({ message: "اجازه ویرایش این حساب را نداری." }, { status: 403 });
-    const body = (await request.json().catch(() => null)) as Record<string, unknown>;
-    if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ message: "اطلاعات ارسالی معتبر نیست. فرم را بررسی و دوباره ارسال کن." }, { status: 400 });
+    const bodyResult = await readBoundedJsonObject(request, 16 * 1024);
+    if (!bodyResult.ok) return NextResponse.json({ message: bodyResult.message }, { status: bodyResult.status });
+    const body = bodyResult.value;
+    const validationIssue = validateWorkspaceIdentityInput(body)[0];
+    if (validationIssue) return NextResponse.json({ message: validationIssue.message, field: validationIssue.field }, { status: 400 });
     const workspace = await prisma.workspace.findUnique({ where: { id }, include: { organization: true, publicProfile: { select: { socialLinks: true, visibility: true } } } });
     if (!workspace) return NextResponse.json({ message: "فضای کاری پیدا نشد." }, { status: 404 });
     if (body.slug !== undefined) {
@@ -53,14 +58,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       );
     }
 
-    if (body.websiteUrl !== undefined) {
-      if (typeof body.websiteUrl !== "string" && body.websiteUrl !== null) {
-        return NextResponse.json({ message: "آدرس وب‌سایت یا سامانه معتبر نیست." }, { status: 400 });
-      }
-      const website = typeof body.websiteUrl === "string" ? body.websiteUrl.trim() : "";
-      if (website && (website.length > PUBLIC_PROFILE_LIMITS.externalUrl || !normalizePublicHttpUrl(website))) {
-        return NextResponse.json({ message: "آدرس وب‌سایت یا سامانه باید یک لینک عمومی معتبر باشد." }, { status: 400 });
-      }
+    if (body.linkedinUrl !== undefined && body.linkedinUrl !== null && workspace.type !== "organization") {
+      return NextResponse.json({ message: "لینکدین هویت شخصی را از بخش پروفایل عمومی ویرایش کن." }, { status: 400 });
     }
 
     let nextSocialLinks: ReturnType<typeof normalizePublicSocialLinks> | null = null;
@@ -68,10 +67,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       if (workspace.type !== "organization") {
         return NextResponse.json({ message: "لینکدین هویت شخصی را از بخش پروفایل عمومی ویرایش کن." }, { status: 400 });
       }
-      if (typeof body.linkedinUrl !== "string" || body.linkedinUrl.length > PUBLIC_PROFILE_LIMITS.externalUrl) {
-        return NextResponse.json({ message: "آدرس لینکدین معتبر نیست." }, { status: 400 });
-      }
-      const rawLinkedin = body.linkedinUrl.trim();
+      const rawLinkedin = typeof body.linkedinUrl === "string" ? body.linkedinUrl.trim() : "";
       const linkedin = rawLinkedin ? normalizePublicSocialUrl("linkedin", rawLinkedin) : null;
       if (rawLinkedin && !linkedin) {
         return NextResponse.json({ message: "لینکدین باید یک آدرس معتبر در linkedin.com باشد." }, { status: 400 });

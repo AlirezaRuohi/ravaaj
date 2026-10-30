@@ -2,8 +2,10 @@ import { NextResponse } from "next/server";
 import { Prisma, VerificationStatus, WorkspaceType } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { getSessionUserId } from "@/lib/auth/session";
+import { readBoundedJsonObject } from "@/lib/http/bounded-json";
 import { authenticatedWriteRateLimit } from "@/lib/security/rate-limit";
 import { isValidIranIban, normalizeIranIban } from "@/lib/campaign-taxonomy";
+import { isValidTextInput } from "@/lib/validation/input-validation";
 import { creatorSettlementAccount } from "@/lib/campaign-settlement";
 import {
   getActiveWorkspaceForUser,
@@ -168,11 +170,22 @@ export async function POST(request: Request) {
   const limited = await authenticatedWriteRateLimit("settlement-account", userId, { limit: 8 });
   if (limited) return limited;
 
-  const body = await request.json().catch(() => ({})) as { iban?: string; accountHolderName?: string };
+  const bodyResult = await readBoundedJsonObject(request, 4 * 1024);
+  if (!bodyResult.ok) return privateJson({ ok: false, message: bodyResult.message }, { status: bodyResult.status });
+  const body = bodyResult.value;
+  if (Object.keys(body).some((key) => key !== "iban" && key !== "accountHolderName")) {
+    return privateJson({ ok: false, message: "درخواست حساب تسویه شامل فیلد ناشناخته است." }, { status: 400 });
+  }
+  if (typeof body.iban !== "string" || typeof body.accountHolderName !== "string") {
+    return privateJson({ ok: false, message: "اطلاعات صاحب حساب و شماره شبا معتبر نیست." }, { status: 400 });
+  }
   const iban = normalizeIranIban(body.iban);
-  const accountHolderName = String(body.accountHolderName ?? "").trim().replace(/\s+/g, " ").slice(0, 120);
+  const accountHolderName = body.accountHolderName.replace(/\s+/g, " ").trim();
+
   if (!isValidIranIban(iban)) return privateJson({ ok: false, message: "شماره شبای معتبر ۲۶ کاراکتری وارد کن." }, { status: 400 });
-  if (accountHolderName.length < 3 || /\d/.test(accountHolderName)) return privateJson({ ok: false, message: "نام صاحب حساب را کامل و بدون عدد وارد کن." }, { status: 400 });
+  if (!isValidTextInput(accountHolderName, { min: 3, max: 120 }) || /\d/u.test(accountHolderName)) {
+    return privateJson({ ok: false, message: "نام صاحب حساب باید بین ۳ تا ۱۲۰ نویسه و بدون عدد باشد." }, { status: 400 });
+  }
 
   return withWorkspaceSchemaFallback(
     "me:settlement-account",

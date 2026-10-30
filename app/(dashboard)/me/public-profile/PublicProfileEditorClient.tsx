@@ -24,6 +24,7 @@ import {
   type PublicSocialLink,
   type PublicSocialLinkKind,
 } from "@/lib/public-profiles/validation";
+import { validatePublicProfileTextInput } from "@/lib/validation/profile-input-validation";
 import MyTeamMembershipsPanel from "./MyTeamMembershipsPanel";
 
 type Visibility = "private" | "unlisted" | "public";
@@ -329,6 +330,13 @@ export default function PublicProfileEditorClient({ embedded = false }: { embedd
 
   function validateDraft(): boolean {
     const errors: Record<string, string> = {};
+    const textIssues = validatePublicProfileTextInput({
+      displayName: profile.displayName,
+      headline: profile.headline,
+      bio: profile.bio,
+      publicCity: profile.publicCity,
+    });
+    for (const issue of textIssues) errors[issue.field] = issue.message;
     for (const link of profile.portfolioLinks) {
       if (!link.url.trim() || link.url.trim().length > PUBLIC_PROFILE_LIMITS.externalUrl || !normalizePublicHttpUrl(link.url))
         errors["portfolio." + link.id + ".url"] = "لینک عمومی معتبر وارد کن.";

@@ -1,3 +1,4 @@
+import { readBoundedJsonObject } from "@/lib/http/bounded-json";
 import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
@@ -8,6 +9,8 @@ import { authenticatedWriteRateLimit } from "@/lib/security/rate-limit";
 import { userCanManageOwnedEntity } from "@/lib/workspaces/service";
 import { persistNotificationEvent } from "@/lib/notifications/events";
 import { resolveSelectedAdminRecipients } from "@/lib/notifications/business-events";
+
+const MAX_BODY_BYTES = 8192;
 
 export const dynamic = "force-dynamic";
 
@@ -32,7 +35,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
 
   const { slug } = await params;
   const decodedSlug = decodeSlug(slug);
-  const body = (await request.json().catch(() => ({}))) as { reason?: string; refundDecision?: string };
+  const bodyResult = await readBoundedJsonObject(request, MAX_BODY_BYTES);
+  if (!bodyResult.ok) return NextResponse.json({ error: bodyResult.message }, { status: bodyResult.status });
+  const body = bodyResult.value as { reason?: string; refundDecision?: string };
   const reason = String(body.reason ?? "").trim().slice(0, 1200);
   if (reason.length < 20) return NextResponse.json({ error: "دلیل توقف را حداقل در ۲۰ نویسه توضیح بده." }, { status: 400 });
   const refundDecision = ["review", "refund_all", "settle_collected"].includes(String(body.refundDecision))

@@ -1,6 +1,8 @@
 import { withWorkspaceErrors } from "@/lib/workspaces/errors";
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
+import { readBoundedJsonObject } from "@/lib/http/bounded-json";
+import { isValidTextInput } from "@/lib/validation/input-validation";
 import { Prisma, WorkspaceMemberRole } from "@prisma/client";
 import { getSessionUserId } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
@@ -16,10 +18,11 @@ export async function POST(request: Request) {
     if (!isSameOriginMutation(request)) return NextResponse.json({ message: "Origin درخواست معتبر نیست." }, { status: 403 });
     const userId = await getSessionUserId();
     if (!userId) return NextResponse.json({ message: "ابتدا وارد رواج شو." }, { status: 401 });
-    const body = await request.json().catch(() => null) as { token?: string };
-    if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ message: "اطلاعات ارسالی معتبر نیست. فرم را بررسی و دوباره ارسال کن." }, { status: 400 });
-    const raw = String(body.token ?? "").trim();
-    if (!raw) return NextResponse.json({ message: "کد دعوت را وارد کن." }, { status: 400 });
+    const bodyResult = await readBoundedJsonObject(request, 16 * 1024);
+    if (!bodyResult.ok) return NextResponse.json({ message: bodyResult.message }, { status: bodyResult.status });
+    const body = bodyResult.value;
+    const raw = typeof body.token === "string" ? body.token.trim() : "";
+    if (!isValidTextInput(raw, { min: 16, max: 256 }) || /\s/u.test(raw)) return NextResponse.json({ message: "کد دعوت معتبر نیست." }, { status: 400 });
     const tokenHash = crypto.createHash("sha256").update(raw).digest("hex");
     const user = await prisma.user.findUnique({ where: { id: userId }, select: { email: true, emailVerifiedAt: true, phone: true, phoneVerifiedAt: true, status: true } });
     const invite = await prisma.workspaceInvite.findUnique({ where: { tokenHash }, include: { workspace: { select: { id: true, displayName: true, status: true } } } });

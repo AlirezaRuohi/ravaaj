@@ -40,6 +40,7 @@ import {
   toPublicPublisherSummary,
 } from "@/lib/public-profiles/publisher-identity";
 import type { PublicPublisherSummary } from "@/lib/public-profiles/publisher-types";
+import { validateCampaignSubmission } from "@/lib/campaign-submission-validation";
 
 export const PUBLIC_CAMPAIGN_STATUSES: ReviewStatus[] = [ReviewStatus.approved, ReviewStatus.published];
 type JsonRecord = Record<string, unknown>;
@@ -745,6 +746,8 @@ async function resolveCampaignConnections(input: Pick<CampaignSubmission, "needI
 }
 
 function validateCampaign(input: CampaignSubmission, requireIban = true, hasProduct = false) {
+  const validationIssues = validateCampaignSubmission(input as unknown as Record<string, unknown>, { requireBase: true });
+  if (validationIssues.length) throw new PublicRequestError(validationIssues[0].message);
   const title = cleanText(input.title);
   const description = cleanText(input.description ?? input.summary);
   const iban = normalizeIranIban(input.bankAccountIban);
@@ -1047,6 +1050,8 @@ export async function dbUpdateCampaign(
     const submittedKeys = Object.entries(fields).filter(([, value]) => value !== undefined).map(([key]) => key);
     if (!submittedKeys.length) return { ok: false as const, status: 400, error: "تغییری برای ذخیره ارسال نشده است." };
     if (fields.bankAccountIban !== undefined) return { ok: false as const, status: 400, error: "شماره شبا فقط از تنظیمات حساب تسویه قابل تغییر است." };
+    const validationIssues = validateCampaignSubmission(fields as unknown as Record<string, unknown>);
+    if (validationIssues.length) throw new PublicRequestError(validationIssues[0].message);
 
     const connections = { needId: c.needId, productId: c.productId };
     if (fields.needId !== undefined || fields.needSlug !== undefined) {

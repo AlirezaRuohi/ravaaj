@@ -59,6 +59,7 @@ import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { toEnglishDigits } from "@/lib/auth/phone";
 import { IRAN_PROVINCES, citiesForProvince, formatIranLocation, parseIranLocation } from "@/lib/iran-locations";
 import { isValidIranIban, normalizeIranIban } from "@/lib/campaign-taxonomy";
+import { isValidPersonName, isValidIranianPostalCode, isValidTextInput } from "@/lib/validation/input-validation";
 import { BeautifulLocationSelect } from "@/components/forms/BeautifulLocationSelect";
 import RecentAccountActivityPanel from "./RecentAccountActivityPanel";
 import AccountPhoneField from "./AccountPhoneField";
@@ -2077,12 +2078,20 @@ export default function AccountDashboardPanel() {
 
   async function saveProfile(extra?: { avatar?: string }) {
     if (saving) return false;
-    if (form.address.trim().length > 0 && form.address.trim().length < 10) {
+    if (!isValidPersonName(form.name, { min: 3, max: 100 })) {
+      showDashboardToast({ type: "error", title: "نام معتبر نیست", description: "نام باید بین ۳ تا ۱۰۰ نویسه و فقط شامل حروف معتبر باشد." });
+      return false;
+    }
+    if (!isValidTextInput(form.bio, { max: 400, multiline: true })) {
+      showDashboardToast({ type: "error", title: "معرفی کوتاه معتبر نیست", description: "معرفی کوتاه حداکثر ۴۰۰ نویسه مجاز است." });
+      return false;
+    }
+    if (form.address.trim().length > 0 && !isValidTextInput(form.address, { min: 10, max: 800, multiline: true })) {
       showDashboardToast({ type: "error", title: "نشانی کامل نیست", description: "برای نشانی دست‌کم ۱۰ نویسه وارد کن." });
       document.getElementById("account-shipping-address")?.focus();
       return false;
     }
-    if (form.postalCode && !/^\d{10}$/.test(form.postalCode)) {
+    if (form.postalCode && !isValidIranianPostalCode(form.postalCode)) {
       showDashboardToast({ type: "error", title: "کد پستی معتبر نیست", description: "کد پستی باید ۱۰ رقم باشد." });
       document.getElementById("account-postal-code")?.focus();
       return false;

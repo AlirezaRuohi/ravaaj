@@ -1,3 +1,4 @@
+import { readBoundedJsonObject } from "@/lib/http/bounded-json";
 import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth/session";
 import { finalizeManagedUpload } from "@/lib/media/finalize-upload";
@@ -5,6 +6,7 @@ import { finalizeManagedUpload } from "@/lib/media/finalize-upload";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
+const MAX_BODY_BYTES = 4096;
 
 function sameOrigin(request: Request) {
   const origin = request.headers.get("origin");
@@ -33,9 +35,13 @@ export async function POST(request: Request) {
       { status: 401, headers: { "Cache-Control": "no-store" } },
     );
   }
-  const body = (await request.json().catch(() => null)) as
-    | { sessionId?: unknown }
-    | null;
-  const sessionId = typeof body?.sessionId === "string" ? body.sessionId : "";
+  const bodyResult = await readBoundedJsonObject(request, MAX_BODY_BYTES);
+  if (!bodyResult.ok) {
+    return NextResponse.json(
+      { ok: false, message: bodyResult.message },
+      { status: bodyResult.status, headers: { "Cache-Control": "no-store" } },
+    );
+  }
+  const sessionId = typeof bodyResult.value.sessionId === "string" ? bodyResult.value.sessionId : "";
   return finalizeManagedUpload(request, userId, sessionId);
 }

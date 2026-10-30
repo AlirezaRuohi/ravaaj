@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { readBoundedJsonObject } from "@/lib/http/bounded-json";
+import { isValidIntegerInput, normalizeInputDigits } from "@/lib/validation/input-validation";
 import { getSessionUserId } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
 import { decodeSlug } from "@/lib/slugify";
@@ -23,9 +25,17 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
   const limit = await consumeRateLimit({ namespace: "need-willing-to-pay", identifier: userId, limit: 30, windowSeconds: 10 * 60 });
   if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
   const slug = decodeSlug((await params).slug);
-  const body = await request.json().catch(() => ({})) as { amount?: number | string; active?: boolean };
-  const amountRaw = Number(body.amount ?? 0);
-  const amount = Number.isFinite(amountRaw) && amountRaw >= 10_000 && amountRaw <= 1_000_000_000 ? Math.round(amountRaw) : null;
+  const bodyResult = await readBoundedJsonObject(request, 8 * 1024);
+  if (!bodyResult.ok) return NextResponse.json({ message: bodyResult.message }, { status: bodyResult.status });
+  const body = bodyResult.value;
+  if (body.active !== undefined && typeof body.active !== "boolean") return NextResponse.json({ message: "وضعیت تمایل به پرداخت معتبر نیست." }, { status: 400 });
+  if (body.amount !== undefined && body.amount !== null && body.amount !== ""
+    && !isValidIntegerInput(body.amount, { min: 10_000, max: 1_000_000_000 })) {
+    return NextResponse.json({ message: "مبلغ باید عدد صحیح و بین ۱۰ هزار تا یک میلیارد تومان باشد." }, { status: 400 });
+  }
+  const amount = body.amount === undefined || body.amount === null || body.amount === ""
+    ? null
+    : Number(normalizeInputDigits(body.amount));
   const need = await prisma.need.findFirst({ where: { slug, status: { in: ["approved", "published"] } }, select: { id: true, ownerWorkspaceId: true, authorUserId: true } });
   if (!need) return NextResponse.json({ message: "نیاز عمومی پیدا نشد." }, { status: 404 });
   const managesNeed = await userCanManageOwnedEntity({ userId, ownerWorkspaceId: need.ownerWorkspaceId, legacyOwnerUserId: need.authorUserId });

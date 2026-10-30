@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { readBoundedJsonObject } from "@/lib/http/bounded-json";
+import { isValidTextInput } from "@/lib/validation/input-validation";
 import crypto from "crypto";
 import { prisma } from "@/lib/db/prisma";
 import { getCurrentUser } from "@/lib/auth/session";
@@ -16,19 +18,19 @@ export async function POST(req: Request) {
   });
   if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
 
-  const body = (await req.json().catch(() => ({}))) as {
-    name?: string;
-    contact?: string;
-    subject?: string;
-    message?: string;
-  };
-  const name = String(body.name ?? "").slice(0, 120).trim();
-  const contact = String(body.contact ?? "").slice(0, 160).trim();
-  const subject = String(body.subject ?? "").slice(0, 60).trim();
-  const message = String(body.message ?? "").slice(0, 4000).trim();
+  const bodyResult = await readBoundedJsonObject(req, 16 * 1024);
+  if (!bodyResult.ok) return NextResponse.json({ message: bodyResult.message }, { status: bodyResult.status });
+  const body = bodyResult.value;
+  const name = typeof body.name === "string" ? body.name.trim() : "";
+  const contact = typeof body.contact === "string" ? body.contact.trim() : "";
+  const subject = typeof body.subject === "string" ? body.subject.trim() : "";
+  const message = typeof body.message === "string" ? body.message.trim() : "";
 
-  if (!name || !contact || !message) {
-    return NextResponse.json({ message: "نام، راه ارتباطی و پیام لازم است." }, { status: 400 });
+  if (!isValidTextInput(name, { min: 2, max: 120 })
+    || !isValidTextInput(contact, { min: 3, max: 160 })
+    || (subject && !isValidTextInput(subject, { max: 60 }))
+    || !isValidTextInput(message, { min: 5, max: 4000, multiline: true })) {
+    return NextResponse.json({ message: "نام، راه ارتباطی، موضوع یا متن پیام معتبر نیست یا از حد مجاز بیشتر است." }, { status: 400 });
   }
 
   const user = await getCurrentUser();

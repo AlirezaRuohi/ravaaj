@@ -48,6 +48,7 @@ import { PublisherIdentitySelector, PublisherReviewCard, type PublisherWorkspace
 import { CampaignCreatorVerificationGate } from "@/components/creator/CampaignCreatorVerificationGate";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { DEFAULT_CAMPAIGN_FEE_PERCENT } from "@/lib/campaign-platform-constants";
+import { validateCampaignSubmission } from "@/lib/campaign-submission-validation";
 import {
   CAMPAIGN_CATEGORIES,
   CAMPAIGN_DURATION_OPTIONS,
@@ -1229,6 +1230,47 @@ export default function CampaignSubmitForm({
       setError("برای ثبت همراهی، هویت منتشرکننده را از بخش «انتشار به نام» انتخاب کن.");
       return;
     }
+
+    const payload = {
+      ownerWorkspaceId: isEditing ? undefined : ownerWorkspaceId ?? undefined,
+      title: form.title.trim(),
+      slug: form.slug.trim() || undefined,
+      subtitle: form.subtitle.trim() || undefined,
+      summary: form.subtitle.trim() || undefined,
+      description: form.pitch.trim(),
+      category: form.category.trim() || undefined,
+      stage: form.stage.trim() || undefined,
+      image: form.coverImageUrl.trim() || undefined,
+      gallery: form.gallery,
+      videoUrl: form.videoUrl.trim() || undefined,
+      videoPosterUrl: form.coverImageUrl.trim() || undefined,
+      durationDays: Number(normalizeDigits(form.durationDays).replace(/[^0-9]/g, "")) || undefined,
+      type: "hamrahi",
+      campaignType: form.campaignType,
+      fundingModel: form.fundingModel,
+      targetAmount: Number(normalizeDigits(form.goalAmount).replace(/[^0-9]/g, "")) || undefined,
+      allowOpenSupport: form.allowOpenSupport,
+      openSupportMinAmount: form.allowOpenSupport ? Number(normalizeDigits(form.openSupportMinAmount).replace(/[^0-9]/g, "")) || undefined : undefined,
+      risks: form.risks.trim() || undefined,
+      refundPolicyNote: form.refundPolicy.trim() || undefined,
+      suitableFor: form.suitableFor
+        .map((item) => ({ id: item.id, title: item.title.trim(), description: item.description.trim() }))
+        .filter((item) => item.title)
+        .slice(0, 8),
+      suitableForDescription: form.suitableForDescription.trim() || undefined,
+      rewards: form.rewards,
+      productSlug: form.productId.trim(),
+      needSlug: form.needSlug.trim(),
+      deliveryDate: form.deliveryDate || undefined,
+      acceptPlatformFee: form.agreeTerms,
+    };
+    const validationIssues = validateCampaignSubmission(payload, { requireBase: true });
+    if (validationIssues.length) {
+      setError(validationIssues[0].message);
+      showDashboardToast({ type: "error", title: "اطلاعات همراهی معتبر نیست", description: validationIssues[0].message });
+      return;
+    }
+
     setLoading(true);
     setError("");
     try {
@@ -1236,39 +1278,7 @@ export default function CampaignSubmitForm({
         method: isEditing ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({
-          ownerWorkspaceId: isEditing ? undefined : ownerWorkspaceId ?? undefined,
-          title: form.title.trim(),
-          slug: form.slug.trim() || undefined,
-          subtitle: form.subtitle.trim() || undefined,
-          summary: form.subtitle.trim() || undefined,
-          description: form.pitch.trim(),
-          category: form.category.trim() || undefined,
-          stage: form.stage.trim() || undefined,
-          image: form.coverImageUrl.trim() || undefined,
-          gallery: form.gallery,
-          videoUrl: form.videoUrl.trim() || undefined,
-          videoPosterUrl: form.coverImageUrl.trim() || undefined,
-          durationDays: Number(normalizeDigits(form.durationDays).replace(/[^0-9]/g, "")) || undefined,
-          type: "hamrahi",
-          campaignType: form.campaignType,
-          fundingModel: form.fundingModel,
-          targetAmount: Number(normalizeDigits(form.goalAmount).replace(/[^0-9]/g, "")) || undefined,
-          allowOpenSupport: form.allowOpenSupport,
-          openSupportMinAmount: form.allowOpenSupport ? Number(normalizeDigits(form.openSupportMinAmount).replace(/[^0-9]/g, "")) || undefined : undefined,
-          risks: form.risks.trim() || undefined,
-          refundPolicyNote: form.refundPolicy.trim() || undefined,
-          suitableFor: form.suitableFor
-            .map((item) => ({ id: item.id, title: item.title.trim(), description: item.description.trim() }))
-            .filter((item) => item.title)
-            .slice(0, 8),
-          suitableForDescription: form.suitableForDescription.trim() || undefined,
-          rewards: form.rewards,
-          productSlug: form.productId.trim(),
-          needSlug: form.needSlug.trim(),
-          deliveryDate: form.deliveryDate || undefined,
-          acceptPlatformFee: form.agreeTerms,
-        }),
+        body: JSON.stringify(payload),
       });
       const data = await res.json().catch(() => null) as { ok?: boolean; slug?: string; pendingReview?: boolean; message?: string; error?: string } | null;
       const savedSlug = typeof data?.slug === "string" ? data.slug.trim() : "";

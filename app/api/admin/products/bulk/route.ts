@@ -1,3 +1,4 @@
+import { readBoundedJsonObject } from "@/lib/http/bounded-json";
 import { NextResponse } from "next/server";
 import { getAdminSession } from "@/lib/auth/admin-auth";
 import { hasPermission } from "@/lib/auth/admin-rbac";
@@ -13,6 +14,8 @@ import {
   parseAnalyticsRange,
   resolveProductAnalyticsSelectionIds,
 } from "@/lib/product-analytics/reports";
+
+const MAX_BODY_BYTES = 131072;
 
 export const dynamic = "force-dynamic";
 
@@ -83,7 +86,9 @@ export async function POST(request: Request) {
   const session = await getAdminSession();
   if (!session) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
 
-  const body = (await request.json().catch(() => ({}))) as StartBody;
+  const bodyResult = await readBoundedJsonObject(request, MAX_BODY_BYTES);
+  if (!bodyResult.ok) return NextResponse.json({ error: bodyResult.message }, { status: bodyResult.status });
+  const body = bodyResult.value as StartBody;
   try {
     if (body.jobId) {
       const existing = await getProductBulkJob(body.jobId, session);

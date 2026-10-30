@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth/session";
+import { readBoundedJsonObject } from "@/lib/http/bounded-json";
+import { isValidTextInput } from "@/lib/validation/input-validation";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
 import { GrowthToolError, submitProductFeedback } from "@/lib/revenue/growth-tools";
 
@@ -15,9 +17,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
     windowSeconds: 3600,
   });
   if (!limited.allowed) return rateLimitResponse(limited.retryAfter);
-  const body = await request.json().catch(() => null) as Record<string, unknown> | null;
-  const formId = typeof body?.formId === "string" ? body.formId.trim() : "";
-  if (!body || !formId) return NextResponse.json({ ok: false, message: "فرم بازخورد معتبر نیست." }, { status: 400 });
+  const bodyResult = await readBoundedJsonObject(request, 12 * 1024);
+  if (!bodyResult.ok) return NextResponse.json({ ok: false, message: bodyResult.message }, { status: bodyResult.status });
+  const body = bodyResult.value;
+  if (Object.keys(body).some((key) => !["formId", "rating", "message"].includes(key))) return NextResponse.json({ ok: false, message: "درخواست بازخورد شامل فیلد ناشناخته است." }, { status: 400 });
+  const formId = typeof body.formId === "string" ? body.formId.trim() : "";
+  if (!isValidTextInput(formId, { min: 1, max: 128 })) return NextResponse.json({ ok: false, message: "فرم بازخورد معتبر نیست." }, { status: 400 });
   try {
     const result = await submitProductFeedback({ slug, formId, userId, rating: body.rating, message: body.message });
     return NextResponse.json({ ok: true, result }, { status: 201 });

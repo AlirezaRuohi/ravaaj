@@ -29,6 +29,7 @@ import type {
 } from "@/lib/revenue/growth-tools";
 import { DashboardPageHeader } from "@/components/dashboard/DashboardPageHeader";
 import { showDashboardToast } from "@/components/dashboard/DashboardToast";
+import { isGrowthToolName, validateGrowthToolPayload } from "@/lib/revenue/growth-tools-validation";
 
 const metricLabels: Record<string, string> = {
   valid_views: "بازدید معتبر",
@@ -76,8 +77,13 @@ export default function GrowthToolsClient({ initial }: { initial: GrowthToolsMan
     query = "",
   ) {
     setError("");
-    setBusy(`${method}:${body?.tool ?? query}`);
     try {
+      if (body && (method === "POST" || method === "PATCH") && body.action !== "mark-feedback-seen") {
+        const tool = typeof body.tool === "string" ? body.tool : "";
+        if (!isGrowthToolName(tool)) throw new Error("نوع ابزار معتبر نیست.");
+        validateGrowthToolPayload(tool, body, method === "POST" ? "create" : "update");
+      }
+      setBusy(`${method}:${body?.tool ?? query}`);
       const response = await fetch(apiHref(query), {
         method,
         credentials: "include",
@@ -124,13 +130,16 @@ export default function GrowthToolsClient({ initial }: { initial: GrowthToolsMan
     if (!initial.gates.alert.canCreateActive) return;
     const form = event.currentTarget;
     const data = new FormData(form);
+    const threshold = Number(data.get("threshold"));
+    const windowDays = Number(data.get("windowDays"));
+    const cooldownHours = Number(data.get("cooldownHours"));
     void request("POST", {
       tool: "alert",
       metric: String(data.get("metric") ?? "valid_views"),
       operator: String(data.get("operator") ?? "gte"),
-      threshold: Number(data.get("threshold")),
-      windowDays: Number(data.get("windowDays")),
-      cooldownHours: Number(data.get("cooldownHours")),
+      threshold,
+      windowDays,
+      cooldownHours,
       status: String(data.get("status") ?? "active"),
     }).then((ok) => {
       if (ok) form.reset();
@@ -144,21 +153,16 @@ export default function GrowthToolsClient({ initial }: { initial: GrowthToolsMan
     const data = new FormData(form);
     const startsRaw = String(data.get("startsAt") ?? "");
     const endsRaw = String(data.get("endsAt") ?? "");
-    const startsAt = startsRaw ? new Date(startsRaw) : new Date();
-    const endsAt = endsRaw ? new Date(endsRaw) : null;
-    if (!Number.isFinite(startsAt.getTime()) || !endsAt || !Number.isFinite(endsAt.getTime())) {
-      setError("زمان شروع یا پایان پیشنهاد معتبر نیست.");
-      showDashboardToast({ type: "error", title: "زمان پیشنهاد معتبر نیست", description: "زمان شروع و پایان را بررسی کن." });
-      return;
-    }
+    const startsAt = startsRaw || new Date().toISOString();
+    const endsAt = endsRaw;
     void request("POST", {
       tool: "offer",
       title: String(data.get("title") ?? ""),
       description: String(data.get("description") ?? ""),
       ctaLabel: String(data.get("ctaLabel") ?? ""),
       ctaUrl: String(data.get("ctaUrl") ?? ""),
-      startsAt: startsAt.toISOString(),
-      endsAt: endsAt.toISOString(),
+      startsAt,
+      endsAt,
       status: String(data.get("status") ?? "active"),
     }).then((ok) => {
       if (ok) form.reset();
@@ -255,8 +259,8 @@ export default function GrowthToolsClient({ initial }: { initial: GrowthToolsMan
             <GateNotice gate={initial.gates.feedback} purchase={initial.purchase} revenueHref={revenueHref} />
             <form onSubmit={submitFeedback} className="mt-3 space-y-3">
               <fieldset disabled={!initial.gates.feedback.canCreateActive || busy.startsWith("POST:feedback")} className="space-y-3 disabled:opacity-60">
-                <Input name="title" placeholder="مثلاً تجربه استفاده از محصول" required />
-                <Textarea name="prompt" placeholder="چه چیزی را دوست داری از کاربران بپرسی؟" required />
+                <Input name="title" minLength={3} maxLength={120} placeholder="مثلاً تجربه استفاده از محصول" required />
+                <Textarea name="prompt" minLength={3} maxLength={1000} placeholder="چه چیزی را دوست داری از کاربران بپرسی؟" required />
                 <StatusSelect />
                 <SubmitButton busy={busy.startsWith("POST:feedback")} disabled={!initial.gates.feedback.canCreateActive}>
                   ساخت فرم
@@ -304,7 +308,7 @@ export default function GrowthToolsClient({ initial }: { initial: GrowthToolsMan
                     <option value="gte">بیشتر یا مساوی</option>
                     <option value="lte">کمتر یا مساوی</option>
                   </select>
-                  <Input name="threshold" type="number" min="0" step="1" placeholder="آستانه" required />
+                  <Input name="threshold" type="number" min="0" max={Number.MAX_SAFE_INTEGER} step="1" placeholder="آستانه" required />
                 </div>
                 <div className="grid gap-2 sm:grid-cols-2">
                   <select name="windowDays" defaultValue="7" className={fieldClass}>
@@ -312,7 +316,7 @@ export default function GrowthToolsClient({ initial }: { initial: GrowthToolsMan
                     <option value="7">۷ روز</option>
                     <option value="30">۳۰ روز</option>
                   </select>
-                  <Input name="cooldownHours" type="number" min="1" max="168" defaultValue="24" placeholder="فاصله هشدار (ساعت)" />
+                  <Input name="cooldownHours" type="number" min="1" max="168" step="1" defaultValue="24" placeholder="فاصله هشدار (ساعت)" required />
                 </div>
                 <StatusSelect />
                 <SubmitButton busy={busy.startsWith("POST:alert")} disabled={!initial.gates.alert.canCreateActive}>
@@ -351,11 +355,11 @@ export default function GrowthToolsClient({ initial }: { initial: GrowthToolsMan
             <GateNotice gate={initial.gates.offer} purchase={initial.purchase} revenueHref={revenueHref} />
             <form onSubmit={submitOffer} className="mt-3 space-y-3">
               <fieldset disabled={!initial.gates.offer.canCreateActive || busy.startsWith("POST:offer")} className="space-y-3 disabled:opacity-60">
-                <Input name="title" placeholder="مثلاً ۲۰٪ تخفیف لانچ" required />
-                <Textarea name="description" placeholder="توضیح کوتاه پیشنهاد" />
+                <Input name="title" minLength={3} maxLength={140} placeholder="مثلاً ۲۰٪ تخفیف لانچ" required />
+                <Textarea name="description" maxLength={1000} placeholder="توضیح کوتاه پیشنهاد" />
                 <div className="grid gap-2 sm:grid-cols-2">
-                  <Input name="ctaLabel" placeholder="متن دکمه" />
-                  <Input name="ctaUrl" type="url" placeholder="https://..." />
+                  <Input name="ctaLabel" maxLength={80} placeholder="متن دکمه" />
+                  <Input name="ctaUrl" type="url" maxLength={500} placeholder="https://..." />
                 </div>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   <label className="text-[11px] font-black text-slate-500">

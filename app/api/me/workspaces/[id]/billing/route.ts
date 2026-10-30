@@ -1,5 +1,7 @@
 import { withWorkspaceErrors } from "@/lib/workspaces/errors";
 import { NextResponse } from "next/server";
+import { readBoundedJsonObject } from "@/lib/http/bounded-json";
+import { isValidEmailAddress, isValidTextInput } from "@/lib/validation/input-validation";
 import { getSessionUserId } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
 import { assertWorkspaceFinanceAccess } from "@/lib/workspaces/service";
@@ -23,11 +25,19 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     if (!userId) return NextResponse.json({ message: "ابتدا وارد رواج شو." }, { status: 401 });
     const { id } = await params;
     await assertWorkspaceFinanceAccess(userId, id);
-    const body = (await request.json().catch(() => null)) as Record<string, unknown>;
-    if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ message: "اطلاعات ارسالی معتبر نیست. فرم را بررسی و دوباره ارسال کن." }, { status: 400 });
-    const fields = ["legalName", "registrationNumber", "nationalId", "economicCode", "billingAddress", "financeEmail"];
-    if (fields.some((field) => body[field] !== undefined && body[field] !== null && typeof body[field] !== "string")) {
-      return NextResponse.json({ message: "اطلاعات صورتحساب باید به‌صورت متن ارسال شود. فیلدهای فرم را بررسی کن." }, { status: 400 });
+    const bodyResult = await readBoundedJsonObject(request, 32 * 1024);
+    if (!bodyResult.ok) return NextResponse.json({ message: bodyResult.message }, { status: bodyResult.status });
+    const body = bodyResult.value;
+    const textRules = { legalName: 160, registrationNumber: 80, nationalId: 80, economicCode: 80, billingAddress: 800, financeEmail: 160 } as const;
+    for (const [field, max] of Object.entries(textRules)) {
+      const value = body[field];
+      if (value !== undefined && value !== null
+        && (typeof value !== "string" || !isValidTextInput(value, { max, multiline: field === "billingAddress" }))) {
+        return NextResponse.json({ message: "یکی از فیلدهای صورتحساب بیش از حد مجاز یا دارای نویسه نامعتبر است." }, { status: 400 });
+      }
+    }
+    if (typeof body.financeEmail === "string" && body.financeEmail.trim() && !isValidEmailAddress(body.financeEmail)) {
+      return NextResponse.json({ message: "ایمیل مالی معتبر نیست." }, { status: 400 });
     }
     const profile = await prisma.billingProfile.upsert({
       where: { workspaceId: id },

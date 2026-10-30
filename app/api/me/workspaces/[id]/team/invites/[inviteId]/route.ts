@@ -1,3 +1,4 @@
+import { readBoundedJsonObject } from "@/lib/http/bounded-json";
 import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth/session";
 import { isSameOriginMutation } from "@/lib/http/same-origin";
@@ -21,10 +22,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!userId) return json({ message: "ابتدا وارد رواج شو." }, 401);
   const limited = await authenticatedWriteRateLimit("workspace-collaboration-invite-action", userId, { limit: 50, windowSeconds: 10 * 60 });
   if (limited) return limited;
-  const raw = await request.text().catch(() => "");
-  if (new TextEncoder().encode(raw).byteLength > MAX_BODY_BYTES) return json({ message: "حجم درخواست بیش از حد مجاز است." }, 413);
-  let body: { action?: unknown };
-  try { body = JSON.parse(raw || "{}") as typeof body; } catch { return json({ message: "اطلاعات ارسالی معتبر نیست." }, 400); }
+  const bodyResult = await readBoundedJsonObject(request, MAX_BODY_BYTES);
+  if (!bodyResult.ok) return json({ message: bodyResult.message }, bodyResult.status);
+  const body = bodyResult.value as { action?: unknown };
   const { id, inviteId } = await params;
   try {
     if (body.action === "resend") return json(await resendCollaborationInvite(userId, id, inviteId));

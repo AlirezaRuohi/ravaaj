@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
+import { readBoundedJsonObject } from "@/lib/http/bounded-json";
 import { BillingCycle, PaymentMethod, PaymentPurpose, PaymentStatus, Prisma, PromotionStatus, ReviewStatus, SubscriptionStatus, WorkspaceType } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { getSessionUserId } from "@/lib/auth/session";
@@ -119,7 +120,9 @@ function isPublicReviewStatus(status: ReviewStatus) {
 }
 
 export async function POST(request: Request) {
-  const body = (await request.json().catch(() => ({}))) as PaymentBody;
+  const bodyResult = await readBoundedJsonObject(request, 128 * 1024);
+  if (!bodyResult.ok) return NextResponse.json({ message: bodyResult.message }, { status: bodyResult.status });
+  const body = bodyResult.value as PaymentBody;
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ message: "برای شروع پرداخت ابتدا وارد شو." }, { status: 401 });
   const clientIp = getClientIp(request);

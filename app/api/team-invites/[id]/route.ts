@@ -1,3 +1,4 @@
+import { readBoundedJsonObject } from "@/lib/http/bounded-json";
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth/session";
@@ -21,14 +22,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!isSameOriginMutation(request)) return json({ message: "Origin درخواست معتبر نیست." }, 403);
   const sessionUserId = await getSessionUserId().catch(() => null);
   const { id } = await params;
-  const raw = await request.text().catch(() => "");
-  if (new TextEncoder().encode(raw).byteLength > MAX_BODY_BYTES) return json({ message: "حجم درخواست بیش از حد مجاز است." }, 413);
-  let body: { action?: unknown; token?: unknown; visible?: unknown };
-  try {
-    body = JSON.parse(raw || "{}") as typeof body;
-  } catch {
-    return json({ message: "اطلاعات ارسالی معتبر نیست." }, 400);
-  }
+  const bodyResult = await readBoundedJsonObject(request, MAX_BODY_BYTES);
+  if (!bodyResult.ok) return json({ message: bodyResult.message }, bodyResult.status);
+  const body = bodyResult.value as { action?: unknown; token?: unknown; visible?: unknown };
   try {
     const common = { id, sessionUserId, rawToken: typeof body.token === "string" ? body.token : null };
     if (body.action === "inspect") return json({ invite: await inspectCollaborationInvite(common) });

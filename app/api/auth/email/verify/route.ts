@@ -1,5 +1,7 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
+import { readBoundedJsonObject } from "@/lib/http/bounded-json";
+import { isValidEmailAddress } from "@/lib/validation/input-validation";
 import { getSessionUserId } from "@/lib/auth/session";
 import { deleteOtp, verifyOtp } from "@/lib/auth/otp";
 import { validateOtpCode } from "@/lib/auth/phone";
@@ -135,9 +137,11 @@ export async function POST(request: Request) {
       { status: 401 },
     );
 
-  const body = await request.json().catch(() => ({}));
-  const email = normalizeEmail(body.email);
-  if (!isEmail(email))
+  const bodyResult = await readBoundedJsonObject(request, 16 * 1024);
+  if (!bodyResult.ok) return NextResponse.json({ message: bodyResult.message, errorCode: "REQUEST_BODY_INVALID" }, { status: bodyResult.status });
+  const body = bodyResult.value;
+  const email = typeof body.email === "string" ? normalizeEmail(body.email) : "";
+  if (!isValidEmailAddress(email))
     return NextResponse.json(
       {
         title: "ایمیل را بررسی کن",
