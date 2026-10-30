@@ -1,6 +1,7 @@
 "use client";
 
 import MoneyInput from "@/components/forms/MoneyInput";
+import { isValidTextInput } from "@/lib/validation/input-validation";
 
 
 import { RuntimeImage } from "@/components/media/RuntimeImage";
@@ -6061,7 +6062,11 @@ function SupportDashboardPanel() {
 
   const sendMessage = async () => {
     const text = replyText.trim();
-    if (!text || !selectedTicketId || sendingMsg) return;
+    if (!selectedTicketId || sendingMsg) return;
+    if (!isValidTextInput(text, { min: 1, max: 5000, multiline: true })) {
+      showDashboardToast({ type: "warning", title: "متن پیام معتبر نیست", description: "پیام باید حداکثر ۵۰۰۰ نویسه و غیرخالی باشد." });
+      return;
+    }
     setSendingMsg(true);
     try {
       const data = await fetchDashboardJson<{ message?: SupportThreadMsg; reopened?: boolean }>(
@@ -6085,13 +6090,23 @@ function SupportDashboardPanel() {
   };
 
   const submitTicket = async () => {
-    if (!ticketSubject.trim() || !ticketMessage.trim() || submitting) return;
+    if (submitting) return;
+    const subject = ticketSubject.trim();
+    const message = ticketMessage.trim();
+    if (!isValidTextInput(subject, { min: 3, max: 120 })) {
+      showDashboardToast({ type: "warning", title: "موضوع تیکت معتبر نیست", description: "موضوع باید بین ۳ تا ۱۲۰ نویسه و در یک خط باشد." });
+      return;
+    }
+    if (!isValidTextInput(message, { min: 5, max: 5000, multiline: true })) {
+      showDashboardToast({ type: "warning", title: "توضیحات تیکت معتبر نیست", description: "توضیحات باید بین ۵ تا ۵۰۰۰ نویسه باشد." });
+      return;
+    }
     setSubmitting(true);
     try {
       await fetchDashboardJson("/api/me/support", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          subject: ticketSubject.trim(), message: ticketMessage.trim(),
+          subject, message,
           category: TICKET_CATEGORY_LABEL[ticketCategory] ?? ticketCategory,
         }),
       }, { requireOk: true });
@@ -6171,6 +6186,9 @@ function SupportDashboardPanel() {
                 <input
                   value={ticketSubject}
                   onChange={(e) => setTicketSubject(e.target.value)}
+                  minLength={3}
+                  maxLength={120}
+                  required
                   placeholder="مثلاً: پاداش همراهی به حسابم اضافه نشده"
                   className="h-[52px] w-full rounded-[20px] border border-violet-100 bg-white px-4 text-sm font-extrabold text-slate-700 outline-none transition placeholder:text-slate-300 focus:border-violet-300 focus:ring-4 focus:ring-violet-100"
                 />
@@ -6205,6 +6223,9 @@ function SupportDashboardPanel() {
                 <textarea
                   value={ticketMessage}
                   onChange={(e) => setTicketMessage(e.target.value)}
+                  minLength={5}
+                  maxLength={5000}
+                  required
                   placeholder="چه کاری انجام دادی و چه مشکلی پیش آمد؟ اگر لینک یا شماره پیگیری داری، اینجا اضافه کن."
                   className="min-h-[150px] w-full resize-none rounded-[22px] border border-violet-100 bg-white p-4 text-sm font-semibold leading-8 text-slate-700 outline-none transition placeholder:text-slate-300 focus:border-violet-300 focus:ring-4 focus:ring-violet-100"
                 />
@@ -6324,6 +6345,7 @@ function SupportDashboardPanel() {
                 <textarea
                   value={replyText}
                   onChange={(e) => setReplyText(e.target.value)}
+                  maxLength={5000}
                   rows={2}
                   placeholder="پیامت را بنویس…"
                   dir="rtl" className="min-h-[56px] w-full resize-none rounded-[22px] border border-violet-100 bg-white px-4 py-3 text-right text-sm font-bold leading-7 text-slate-700 outline-none transition placeholder:text-right placeholder:text-slate-300 focus:border-violet-300 focus:ring-4 focus:ring-violet-100"

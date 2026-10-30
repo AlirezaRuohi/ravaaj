@@ -27,6 +27,8 @@ import { reconcileCampaignFinancials, refundPaymentAndReconcile } from "@/lib/pa
 import { canAdminTransitionPaymentStatus } from "@/lib/payments/payment-state";
 import { isValidIranIban, normalizeIranIban } from "@/lib/campaign-taxonomy";
 import { campaignJsonRecord, campaignPaymentsOnPublishEnabled, pauseCampaignLifecycle, publishCampaignLifecycle, resumeCampaignLifecycle } from "@/lib/campaign-publication";
+import { isValidIntegerInput, isValidTextInput, normalizeInputDigits } from "@/lib/validation/input-validation";
+import { validateDashboardTextFields } from "@/lib/validation/dashboard-input-validation";
 
 // Entities backed by real, normalized tables. Everything else in the template
 // DB is persisted generically in `admin_records`.
@@ -61,9 +63,7 @@ function cleanStr(value: unknown): string {
   return typeof value === "string" ? value.trim() : value == null ? "" : String(value).trim();
 }
 function toSafeNumber(value: unknown, fallback = 0): number {
-  const normalized = String(value ?? "")
-    .replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
-    .replace(/[^\d-]/g, "");
+  const normalized = normalizeInputDigits(value).replace(/[^\d-]/g, "");
   const number = Number(normalized);
   return Number.isFinite(number) ? number : fallback;
 }
@@ -143,6 +143,22 @@ function coreDiscussionAdminRow(d: {
 }
 
 export async function createAdminComment(body: Record<string, unknown>, ctx: AdminRecordMutationContext): Promise<MutationResult> {
+  const inputError = validateDashboardTextFields(body, {
+    body: { label: "متن کامنت", min: 1, max: 5000, multiline: true },
+    title: { label: "عنوان کامنت", max: 140 },
+    entityType: { label: "نوع مقصد", max: 40 },
+    entityId: { label: "شناسه مقصد", min: 1, max: 240 },
+    authorUserId: { label: "شناسه نویسنده", max: 240 },
+    userId: { label: "شناسه کاربر", max: 240 },
+    authorName: { label: "نام نویسنده", max: 120 },
+    tag: { label: "برچسب", max: 40 },
+    adminNote: { label: "یادداشت داخلی", max: 1200, multiline: true },
+    originalBody: { label: "متن اصلی کامنت", max: 5000, multiline: true },
+  });
+  if (inputError) return { ok: false, status: 400, error: inputError };
+  if (body.reportCount !== undefined && !isValidIntegerInput(body.reportCount, { min: 0, max: 1_000_000 })) {
+    return { ok: false, status: 400, error: "تعداد گزارش باید عدد صحیح بین صفر تا یک میلیون باشد." };
+  }
   const commentBody = cleanStr(body.body);
   if (!commentBody) return { ok: false, status: 400, error: "متن کامنت الزامی است." };
 
@@ -378,6 +394,21 @@ export async function updateAdminCampaignOrder(
 }
 
 export async function updateAdminComment(id: string, body: Record<string, unknown>, ctx: AdminRecordMutationContext): Promise<MutationResult> {
+  const inputError = validateDashboardTextFields(body, {
+    body: { label: "متن کامنت", min: 1, max: 5000, multiline: true },
+    title: { label: "عنوان کامنت", max: 140 },
+    entityType: { label: "نوع مقصد", max: 40 },
+    entityId: { label: "شناسه مقصد", min: 1, max: 240 },
+    authorUserId: { label: "شناسه نویسنده", max: 240 },
+    userId: { label: "شناسه کاربر", max: 240 },
+    tag: { label: "برچسب", max: 40 },
+    adminNote: { label: "یادداشت داخلی", max: 1200, multiline: true },
+    reason: { label: "دلیل ویرایش", max: 1200, multiline: true },
+  });
+  if (inputError) return { ok: false, status: 400, error: inputError };
+  if (body.reportCount !== undefined && !isValidIntegerInput(body.reportCount, { min: 0, max: 1_000_000 })) {
+    return { ok: false, status: 400, error: "تعداد گزارش باید عدد صحیح بین صفر تا یک میلیون باشد." };
+  }
   const recordId = cleanStr(id);
   if (!recordId) return { ok: false, status: 400, error: "شناسه کامنت معتبر نیست." };
 
@@ -461,6 +492,9 @@ export async function updateAdminComment(id: string, body: Record<string, unknow
 }
 
 export async function deleteAdminComment(id: string, ctx: AdminRecordMutationContext, reason?: string): Promise<MutationResult> {
+  if (reason !== undefined && !isValidTextInput(reason, { max: 1200, multiline: true })) {
+    return { ok: false, status: 400, error: "دلیل حذف حداکثر می‌تواند ۱۲۰۰ نویسه باشد." };
+  }
   const recordId = cleanStr(id);
   if (!recordId) return { ok: false, status: 400, error: "شناسه کامنت معتبر نیست." };
   const core = await prisma.discussion.findUnique({
@@ -1390,6 +1424,24 @@ function complaintFromBody(id: string, body: Record<string, unknown>, before?: A
 }
 
 export async function createAdminTicket(body: Record<string, unknown>, ctx: AdminRecordMutationContext): Promise<MutationResult> {
+  const inputError = validateDashboardTextFields(body, {
+    subject: { label: "موضوع تیکت", min: 3, max: 120 },
+    title: { label: "عنوان تیکت", min: 3, max: 120 },
+    body: { label: "متن تیکت", min: 5, max: 5000, multiline: true },
+    message: { label: "متن تیکت", min: 5, max: 5000, multiline: true },
+    audienceId: { label: "شناسه مخاطب", max: 240 },
+    userId: { label: "شناسه کاربر", max: 240 },
+    audienceName: { label: "نام مخاطب", max: 120 },
+    category: { label: "دسته‌بندی", max: 80 },
+    ticketType: { label: "نوع تیکت", max: 80 },
+    relatedEntityId: { label: "شناسه موجودیت مرتبط", max: 240 },
+    assignedAdminId: { label: "شناسه ادمین مسئول", max: 120 },
+    assignedTeam: { label: "تیم مسئول", max: 80 },
+    dueAt: { label: "مهلت پرونده", max: 80 },
+    channels: { label: "کانال‌ها", max: 240 },
+    internalNote: { label: "یادداشت داخلی", max: 1200, multiline: true },
+  });
+  if (inputError) return { ok: false, status: 400, error: inputError };
   const subject = cleanStr(body.subject) || cleanStr(body.title);
   const message = cleanStr(body.body) || cleanStr(body.message);
   if (!subject) return { ok: false, status: 400, error: "موضوع تیکت الزامی است." };
@@ -1428,6 +1480,26 @@ export async function createAdminTicket(body: Record<string, unknown>, ctx: Admi
 }
 
 export async function updateAdminTicket(id: string, body: Record<string, unknown>, ctx: AdminRecordMutationContext): Promise<MutationResult> {
+  const inputError = validateDashboardTextFields(body, {
+    subject: { label: "موضوع تیکت", min: 3, max: 120 },
+    title: { label: "عنوان تیکت", min: 3, max: 120 },
+    body: { label: "متن تیکت", min: 5, max: 5000, multiline: true },
+    message: { label: "متن تیکت", min: 5, max: 5000, multiline: true },
+    replyText: { label: "پاسخ تیکت", min: 1, max: 5000, multiline: true },
+    replyMessage: { label: "پاسخ تیکت", min: 1, max: 5000, multiline: true },
+    adminReply: { label: "پاسخ تیکت", min: 1, max: 5000, multiline: true },
+    noteText: { label: "یادداشت داخلی", min: 1, max: 1200, multiline: true },
+    caseNote: { label: "یادداشت داخلی", min: 1, max: 1200, multiline: true },
+    closeReason: { label: "دلیل بستن پرونده", min: 1, max: 1200, multiline: true },
+    internalNote: { label: "یادداشت داخلی", max: 1200, multiline: true },
+    audienceName: { label: "نام مخاطب", max: 120 },
+    audienceId: { label: "شناسه مخاطب", max: 240 },
+    assignedAdminId: { label: "شناسه ادمین مسئول", max: 120 },
+    assignedTeam: { label: "تیم مسئول", max: 80 },
+    relatedEntityId: { label: "شناسه موجودیت مرتبط", max: 240 },
+    channels: { label: "کانال‌ها", max: 240 },
+  });
+  if (inputError) return { ok: false, status: 400, error: inputError };
   const recordId = cleanStr(id);
   if (!recordId) return { ok: false, status: 400, error: "شناسه تیکت معتبر نیست." };
   const before = await getMergedTicket(recordId) ?? await findOperationalRecord("tickets", recordId);
@@ -1506,6 +1578,13 @@ export async function updateAdminTicket(id: string, body: Record<string, unknown
 }
 
 export async function updateAdminTicketMessage(ticketId: string, messageId: string, body: Record<string, unknown>, ctx: AdminRecordMutationContext): Promise<MutationResult> {
+  const inputError = validateDashboardTextFields(body, {
+    body: { label: "متن پیام", min: 1, max: 5000, multiline: true },
+    message: { label: "متن پیام", min: 1, max: 5000, multiline: true },
+    text: { label: "متن پیام", min: 1, max: 5000, multiline: true },
+    reason: { label: "دلیل ویرایش", max: 1200, multiline: true },
+  });
+  if (inputError) return { ok: false, status: 400, error: inputError };
   const recordId = cleanStr(ticketId);
   const msgId = cleanStr(messageId);
   const nextBody = cleanStr(body.body ?? body.message ?? body.text);
@@ -1553,6 +1632,9 @@ export async function updateAdminTicketMessage(ticketId: string, messageId: stri
 }
 
 export async function deleteAdminTicketMessage(ticketId: string, messageId: string, ctx: AdminRecordMutationContext, reason?: string): Promise<MutationResult> {
+  if (reason !== undefined && !isValidTextInput(reason, { max: 1200, multiline: true })) {
+    return { ok: false, status: 400, error: "دلیل حذف پیام حداکثر می‌تواند ۱۲۰۰ نویسه باشد." };
+  }
   const recordId = cleanStr(ticketId);
   const msgId = cleanStr(messageId);
   if (!recordId || !msgId) return { ok: false, status: 400, error: "شناسه تیکت یا پیام معتبر نیست." };
@@ -1586,6 +1668,9 @@ export async function deleteAdminTicketMessage(ticketId: string, messageId: stri
 }
 
 export async function deleteAdminTicket(id: string, ctx: AdminRecordMutationContext, reason?: string, _mode: "soft" | "hard" = "soft"): Promise<MutationResult> {
+  if (reason !== undefined && !isValidTextInput(reason, { max: 1200, multiline: true })) {
+    return { ok: false, status: 400, error: "دلیل حذف تیکت حداکثر می‌تواند ۱۲۰۰ نویسه باشد." };
+  }
   const recordId = cleanStr(id);
   if (!recordId) return { ok: false, status: 400, error: "شناسه تیکت معتبر نیست." };
   const before = await getMergedTicket(recordId) ?? await findOperationalRecord("tickets", recordId);
@@ -1601,6 +1686,22 @@ export async function deleteAdminTicket(id: string, ctx: AdminRecordMutationCont
 }
 
 export async function createAdminComplaint(body: Record<string, unknown>, ctx: AdminRecordMutationContext): Promise<MutationResult> {
+  const inputError = validateDashboardTextFields(body, {
+    title: { label: "عنوان شکایت", min: 3, max: 140 },
+    subject: { label: "عنوان شکایت", min: 3, max: 140 },
+    body: { label: "شرح شکایت", max: 5000, multiline: true },
+    message: { label: "شرح شکایت", max: 5000, multiline: true },
+    complainantUserId: { label: "شناسه شاکی", max: 240 },
+    complainantName: { label: "نام شاکی", max: 120 },
+    audienceName: { label: "نام شاکی", max: 120 },
+    againstId: { label: "شناسه طرف شکایت", max: 240 },
+    relatedEntityId: { label: "شناسه موجودیت مرتبط", max: 240 },
+    evidenceIds: { label: "شناسه مدارک", max: 1200 },
+    internalNote: { label: "یادداشت داخلی", max: 1200, multiline: true },
+    assignedAdminId: { label: "شناسه ادمین مسئول", max: 120 },
+    assignedTeam: { label: "تیم مسئول", max: 80 },
+  });
+  if (inputError) return { ok: false, status: 400, error: inputError };
   const title = cleanStr(body.title) || cleanStr(body.subject);
   if (!title) return { ok: false, status: 400, error: "عنوان شکایت الزامی است." };
   const recordId = cleanStr(body.id) || `CMPA-${Date.now().toString(36).toUpperCase()}`;
@@ -1614,6 +1715,24 @@ export async function createAdminComplaint(body: Record<string, unknown>, ctx: A
 }
 
 export async function updateAdminComplaint(id: string, body: Record<string, unknown>, ctx: AdminRecordMutationContext): Promise<MutationResult> {
+  const inputError = validateDashboardTextFields(body, {
+    title: { label: "عنوان شکایت", min: 3, max: 140 },
+    subject: { label: "عنوان شکایت", min: 3, max: 140 },
+    body: { label: "شرح شکایت", max: 5000, multiline: true },
+    message: { label: "شرح شکایت", max: 5000, multiline: true },
+    decisionText: { label: "متن تصمیم", min: 1, max: 2000, multiline: true },
+    decision: { label: "متن تصمیم", min: 1, max: 2000, multiline: true },
+    enforcementText: { label: "اقدام اجرایی", max: 2000, multiline: true },
+    enforcementAction: { label: "اقدام اجرایی", max: 2000, multiline: true },
+    noteText: { label: "یادداشت داخلی", min: 1, max: 1200, multiline: true },
+    caseNote: { label: "یادداشت داخلی", min: 1, max: 1200, multiline: true },
+    closeReason: { label: "دلیل بستن پرونده", min: 1, max: 1200, multiline: true },
+    publicMessage: { label: "پیام قابل نمایش به کاربر", max: 2000, multiline: true },
+    internalNote: { label: "یادداشت داخلی", max: 1200, multiline: true },
+    assignedAdminId: { label: "شناسه ادمین مسئول", max: 120 },
+    assignedTeam: { label: "تیم مسئول", max: 80 },
+  });
+  if (inputError) return { ok: false, status: 400, error: inputError };
   const recordId = cleanStr(id);
   if (!recordId) return { ok: false, status: 400, error: "شناسه شکایت معتبر نیست." };
   const before = await getMergedComplaint(recordId) ?? await findOperationalRecord("complaints", recordId);
@@ -1649,6 +1768,9 @@ export async function updateAdminComplaint(id: string, body: Record<string, unkn
 }
 
 export async function deleteAdminComplaint(id: string, ctx: AdminRecordMutationContext, reason?: string, _mode: "soft" | "hard" = "soft"): Promise<MutationResult> {
+  if (reason !== undefined && !isValidTextInput(reason, { max: 1200, multiline: true })) {
+    return { ok: false, status: 400, error: "دلیل حذف شکایت حداکثر می‌تواند ۱۲۰۰ نویسه باشد." };
+  }
   const recordId = cleanStr(id);
   if (!recordId) return { ok: false, status: 400, error: "شناسه شکایت معتبر نیست." };
   const before = await getMergedComplaint(recordId) ?? await findOperationalRecord("complaints", recordId);

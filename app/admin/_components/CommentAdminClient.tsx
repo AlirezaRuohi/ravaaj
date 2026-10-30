@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react
 import { AdminToast, Badge, Button, Card, EmptyState, FilterSelect, MetricCard, PageHeader, PermissionNotice, RiskBadge, StatusBadge, cn } from "./AdminPrimitives";
 import { entityDisplayName, getRisk, getStatus, routeBySlug, type AnyRecord } from "../_lib/admin-config";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
+import { isValidIntegerInput, isValidTextInput, normalizeInputDigits } from "@/lib/validation/input-validation";
 
 type ToastMessage = { type: "ok" | "error" | "warning"; text: string } | null;
 type CommentFormState = {
@@ -77,8 +78,9 @@ function toForm(record: AnyRecord): CommentFormState {
 }
 
 function normalizeNumber(value: string) {
-  const normalized = value.replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit))).replace(/[^\d-]/g, "");
-  return Math.max(0, Number(normalized) || 0);
+  const normalized = normalizeInputDigits(value).trim();
+  const number = Number(normalized);
+  return Number.isSafeInteger(number) && number >= 0 ? number : 0;
 }
 
 function buildPayload(form: CommentFormState) {
@@ -236,12 +238,22 @@ export function CommentAdminClient() {
 
   async function submitForm() {
     const payload = buildPayload(form);
-    if (!payload.body) {
-      setMessage({ type: "warning", text: "متن کامنت را وارد کن." });
+    if (!isValidTextInput(payload.body, { min: 1, max: 5000, multiline: true })) {
+      setMessage({ type: "warning", text: "متن کامنت باید حداکثر ۵۰۰۰ نویسه و غیرخالی باشد." });
       return;
     }
-    if (!payload.entityId) {
-      setMessage({ type: "warning", text: "شناسه محصول/کمپین/نیاز مقصد را وارد کن." });
+    if (!isValidTextInput(payload.entityId, { min: 1, max: 240 })) {
+      setMessage({ type: "warning", text: "شناسه محصول/کمپین/نیاز مقصد معتبر نیست." });
+      return;
+    }
+    if (!isValidTextInput(payload.title, { max: 140 })
+      || !isValidTextInput(payload.authorUserId, { max: 240 })
+      || !isValidTextInput(payload.adminNote, { max: 1200, multiline: true })) {
+      setMessage({ type: "warning", text: "یکی از فیلدهای متنی از طول مجاز خارج است." });
+      return;
+    }
+    if (!isValidIntegerInput(form.reportCount, { min: 0, max: 1_000_000 })) {
+      setMessage({ type: "warning", text: "تعداد گزارش باید عدد صحیح بین صفر تا یک میلیون باشد." });
       return;
     }
     setSaving(true);
@@ -430,19 +442,19 @@ function CommentFormDrawer({ open, mode, form, saving, onChange, onClose, onSubm
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 admin-scrollbar">
           <div className="grid gap-3 sm:grid-cols-2">
             <FilterSelect label="نوع مقصد" value={form.entityType} onChange={(value) => onChange({ ...form, entityType: value })} options={entityTypeOptions} />
-            <Field label="شناسه مقصد"><input value={form.entityId} onChange={(event) => onChange({ ...form, entityId: event.target.value })} className="admin-input" placeholder="مثلاً PRD-3001" /></Field>
+            <Field label="شناسه مقصد"><input value={form.entityId} onChange={(event) => onChange({ ...form, entityId: event.target.value })} className="admin-input" maxLength={240} required placeholder="مثلاً PRD-3001" /></Field>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <FilterSelect label="وضعیت انتشار" value={form.status} onChange={(value) => onChange({ ...form, status: value })} options={formStatusOptions} />
             <FilterSelect label="سطح ریسک" value={form.riskLevel} onChange={(value) => onChange({ ...form, riskLevel: value })} options={formRiskOptions} />
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="شناسه نویسنده"><input value={form.authorUserId} onChange={(event) => onChange({ ...form, authorUserId: event.target.value })} className="admin-input" placeholder="ADMIN یا USR-1001" /></Field>
-            <Field label="تعداد گزارش"><input value={form.reportCount} onChange={(event) => onChange({ ...form, reportCount: event.target.value })} className="admin-input" inputMode="numeric" /></Field>
+            <Field label="شناسه نویسنده"><input value={form.authorUserId} onChange={(event) => onChange({ ...form, authorUserId: event.target.value })} className="admin-input" maxLength={240} placeholder="ADMIN یا USR-1001" /></Field>
+            <Field label="تعداد گزارش"><input value={form.reportCount} onChange={(event) => onChange({ ...form, reportCount: event.target.value })} className="admin-input" type="number" min={0} max={1_000_000} step={1} inputMode="numeric" /></Field>
           </div>
-          <Field label="عنوان"><input value={form.title} onChange={(event) => onChange({ ...form, title: event.target.value })} className="admin-input" placeholder="عنوان داخلی/نمایشی کامنت" /></Field>
-          <Field label="متن کامنت"><textarea value={form.body} onChange={(event) => onChange({ ...form, body: event.target.value })} className="admin-textarea min-h-[9rem]" placeholder="متن کامنتی که باید ثبت یا ویرایش شود…" /></Field>
-          <Field label="یادداشت داخلی"><textarea value={form.adminNote} onChange={(event) => onChange({ ...form, adminNote: event.target.value })} className="admin-textarea" placeholder="دلیل ثبت/ویرایش برای Audit و پیگیری داخلی…" /></Field>
+          <Field label="عنوان"><input value={form.title} onChange={(event) => onChange({ ...form, title: event.target.value })} className="admin-input" maxLength={140} placeholder="عنوان داخلی/نمایشی کامنت" /></Field>
+          <Field label="متن کامنت"><textarea value={form.body} onChange={(event) => onChange({ ...form, body: event.target.value })} className="admin-textarea min-h-[9rem]" maxLength={5000} required placeholder="متن کامنتی که باید ثبت یا ویرایش شود…" /></Field>
+          <Field label="یادداشت داخلی"><textarea value={form.adminNote} onChange={(event) => onChange({ ...form, adminNote: event.target.value })} className="admin-textarea" maxLength={1200} placeholder="دلیل ثبت/ویرایش برای Audit و پیگیری داخلی…" /></Field>
           <div className="rounded-2xl border border-amber-200 bg-amber-50 p-3 text-xs font-bold leading-6 text-amber-800">برای کامنت‌هایی که متنشان توسط ادمین تغییر می‌کند، مقدار originalBody حفظ می‌شود و فقط body جدید نمایش داده می‌شود.</div>
         </div>
         <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-slate-100 p-4">
@@ -465,7 +477,7 @@ function DeleteCommentDialog({ record, reason, saving, onReason, onCancel, onCon
         </div>
         <div className="space-y-3 p-4">
           <div className="rounded-2xl bg-slate-50 p-3 text-sm font-bold leading-7 text-slate-700">{commentSummary(record)}</div>
-          <Field label="دلیل حذف"><textarea value={reason} onChange={(event) => onReason(event.target.value)} className="admin-textarea" placeholder="مثلاً درخواست کاربر، محتوای نامناسب، تکراری…" /></Field>
+          <Field label="دلیل حذف"><textarea value={reason} onChange={(event) => onReason(event.target.value)} className="admin-textarea" maxLength={1200} placeholder="مثلاً درخواست کاربر، محتوای نامناسب، تکراری…" /></Field>
         </div>
         <div className="flex items-center justify-between gap-3 border-t border-slate-100 p-4">
           <Button variant="secondary" onClick={onCancel} disabled={saving}>انصراف</Button>

@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db/prisma";
 import { persistAdminSupportAttention } from "@/lib/notifications/phase4-events";
+import { validateSupportMessageInput, validateSupportTicketInput } from "@/lib/validation/dashboard-input-validation";
 
 export type SupportTicketView = {
   id: string;
@@ -42,14 +43,13 @@ function viewOf(t: TicketRow, messageCount: number): SupportTicketView {
   };
 }
 
-export async function dbCreateSupportTicket(userId: string | null, input: { subject?: string; message?: string; category?: string }) {
-  const subject = input.subject?.trim();
-  const message = input.message?.trim();
-  if (!subject) return { ok: false as const, status: 400, error: "موضوع تیکت لازم است." };
-  if (!message) return { ok: false as const, status: 400, error: "متن تیکت لازم است." };
+export async function dbCreateSupportTicket(userId: string | null, input: unknown) {
+  const validation = validateSupportTicketInput(input);
+  if (!validation.ok) return { ok: false as const, status: 400, error: validation.error };
+  const { subject, message, category } = validation;
   const t = await prisma.$transaction(async (tx) => {
     const created = await tx.supportTicket.create({
-      data: { userId, subject, message, category: input.category?.trim() || null },
+      data: { userId, subject, message, category },
     });
     await persistAdminSupportAttention(tx, {
       ticketId: created.id,
@@ -95,9 +95,10 @@ export async function dbGetTicketThread(userId: string, id: string) {
 }
 
 // کاربر روی تیکتِ خودش پیام می‌فرستد؛ اگر تیکت «بسته» بوده باشد، دوباره «باز» می‌شود.
-export async function dbAddSupportMessage(userId: string, id: string, body: string) {
-  const text = body?.trim();
-  if (!text) return { ok: false as const, status: 400, error: "متن پیام لازم است." };
+export async function dbAddSupportMessage(userId: string, id: string, body: unknown) {
+  const validation = validateSupportMessageInput(body);
+  if (!validation.ok) return { ok: false as const, status: 400, error: validation.error };
+  const text = validation.message;
   const result = await prisma.$transaction(async (tx) => {
     const t = await tx.supportTicket.findUnique({ where: { id }, select: { userId: true, status: true, subject: true } });
     if (!t) return { error: { status: 404, error: "تیکت پیدا نشد." } } as const;

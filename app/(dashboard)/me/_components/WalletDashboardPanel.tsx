@@ -13,6 +13,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { showDashboardToast } from "@/components/dashboard/DashboardToast";
+import { CAMPAIGN_PAYMENT_MAX, CAMPAIGN_PAYMENT_MIN } from "@/lib/campaign-rules";
+import { parseLocalizedIntegerAmount } from "@/lib/validation/dashboard-input-validation";
 
 const PRESETS = [100_000, 250_000, 500_000, 1_000_000];
 
@@ -55,14 +57,6 @@ function faMoney(value: number) {
   return `${Math.max(0, value).toLocaleString("fa-IR")} تومان`;
 }
 
-function parseLocalizedAmount(value: string) {
-  return Number(
-    value
-      .replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
-      .replace(/\D/g, ""),
-  ) || 0;
-}
-
 export function WalletDashboardPanel() {
   const [data, setData] = useState<WalletPayload>({ wallet: null });
   const [loading, setLoading] = useState(true);
@@ -70,7 +64,11 @@ export function WalletDashboardPanel() {
   const [error, setError] = useState("");
   const [loadError, setLoadError] = useState("");
   const [reloadVersion, setReloadVersion] = useState(0);
-  const [amount, setAmount] = useState(250_000);
+  const [amountInput, setAmountInput] = useState("۲۵۰٬۰۰۰");
+  const amount = parseLocalizedIntegerAmount(amountInput, {
+    min: CAMPAIGN_PAYMENT_MIN,
+    max: CAMPAIGN_PAYMENT_MAX,
+  });
 
   useEffect(() => {
     const controller = new AbortController();
@@ -97,6 +95,11 @@ export function WalletDashboardPanel() {
   }, [reloadVersion]);
 
   async function startTopup() {
+    if (amount === null) {
+      setError("مبلغ باید بین ۱۰ هزار تا یک میلیارد تومان و با قالب عددی معتبر وارد شود.");
+      return;
+    }
+    const validatedAmount = amount;
     setBusy(true);
     setError("");
     try {
@@ -109,7 +112,7 @@ export function WalletDashboardPanel() {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-Device-Id": deviceId },
         credentials: "include",
-        body: JSON.stringify({ amount }),
+        body: JSON.stringify({ amount: validatedAmount }),
       });
       const payload = await response.json();
       if (!response.ok || payload.ok === false) throw new Error(payload.message || "شروع شارژ کیف پول ناموفق بود.");
@@ -214,7 +217,7 @@ export function WalletDashboardPanel() {
                 <button
                   key={preset}
                   type="button"
-                  onClick={() => setAmount(preset)}
+                  onClick={() => setAmountInput(preset.toLocaleString("fa-IR"))}
                   className={classNames(
                     "h-11 rounded-2xl border text-xs font-black transition",
                     amount === preset
@@ -231,19 +234,29 @@ export function WalletDashboardPanel() {
               مبلغ دلخواه
               <div className="relative mt-2">
                 <input
-                  value={amount ? amount.toLocaleString("fa-IR") : ""}
-                  onChange={(event) => setAmount(parseLocalizedAmount(event.target.value))}
+                  value={amountInput}
+                  onChange={(event) => setAmountInput(event.target.value)}
                   inputMode="numeric"
+                  maxLength={15}
+                  aria-invalid={Boolean(amountInput.trim()) && amount === null}
                   className="h-12 w-full rounded-2xl border border-slate-200 px-4 pl-20 text-center text-sm font-black outline-none transition focus:border-violet-400 focus:ring-4 focus:ring-violet-50"
                 />
                 <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-xs font-black text-slate-400">تومان</span>
               </div>
             </label>
+            <p className="mt-2 text-[11px] font-bold leading-5 text-slate-400">
+              مبلغ مجاز: ۱۰ هزار تا یک میلیارد تومان
+            </p>
+            {amountInput.trim() && amount === null ? (
+              <p role="alert" className="mt-2 text-xs font-black text-rose-600">
+                مبلغ یا جداکننده‌های عددی معتبر نیستند.
+              </p>
+            ) : null}
 
             <button
               type="button"
               onClick={() => void startTopup()}
-              disabled={busy || amount < 10_000}
+              disabled={busy || amount === null}
               className="mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-violet-700 text-sm font-black text-white shadow-[0_14px_30px_rgba(109,40,217,0.16)] transition hover:-translate-y-0.5 hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <Plus className="h-5 w-5" />}

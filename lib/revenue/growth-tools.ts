@@ -8,11 +8,12 @@ import { getEffectiveWorkspaceLimitsInTransaction } from "@/lib/revenue/quotas";
 import { buildRevenuePlanCatalog } from "@/lib/revenue/revenue-center";
 import { RAWAG_FREE_PLAN_KEY, RAWAG_PLUS_PLAN_KEY } from "@/lib/revenue/plus-contract";
 import { logServerError, logServerWarning } from "@/lib/observability/safe-log";
+import { isValidIntegerInput, isValidPublicHttpUrl, isValidTextInput, normalizeInputDigits } from "@/lib/validation/input-validation";
 import {
   PERFORMANCE_ALERT_METRICS,
   PERFORMANCE_ALERT_OPERATORS,
+  PERFORMANCE_ALERT_WINDOWS,
   isGrowthActivationBlocked,
-  normalizePerformanceAlertWindow,
   type PerformanceAlertMetric,
   type PerformanceAlertOperator,
 } from "@/lib/revenue/growth-policy";
@@ -32,30 +33,49 @@ export class GrowthToolError extends Error {
   }
 }
 
-function text(value: unknown, max: number) {
-  return typeof value === "string" ? value.trim().slice(0, max) : "";
+function text(value: unknown, max: number, multiline = false) {
+  if (value === undefined || value === null) return "";
+  if (typeof value !== "string" || !isValidTextInput(value, { max, multiline })) {
+    throw new GrowthToolError("INVALID_INPUT", "یکی از فیلدهای متنی از محدودیت طول یا قالب مجاز خارج است.", 400);
+  }
+  return value.trim();
 }
 
-function requiredText(value: unknown, max: number, label: string) {
-  const result = text(value, max);
-  if (!result) throw new GrowthToolError("INVALID_INPUT", `${label} الزامی است.`, 400);
+function requiredText(value: unknown, max: number, label: string, min = 3, multiline = false) {
+  const result = text(value, max, multiline);
+  if (!isValidTextInput(result, { min, max, multiline })) {
+    throw new GrowthToolError("INVALID_INPUT", label + " باید بین " + min + " تا " + max + " نویسه باشد.", 400);
+  }
   return result;
 }
 
 function mutableStatus(value: unknown): MutableStatus {
-  return value === "active" ? "active" : "paused";
+  if (value === "active" || value === "paused") return value;
+  throw new GrowthToolError("INVALID_STATUS", "وضعیت ابزار رشد معتبر نیست.", 400);
+}
+
+function boundedInteger(value: unknown, min: number, max: number, label: string) {
+  if (!isValidIntegerInput(value, { min, max })) {
+    throw new GrowthToolError("INVALID_NUMBER", label + " باید عدد صحیح بین " + min + " و " + max + " باشد.", 400);
+  }
+  return Number(normalizeInputDigits(value));
+}
+
+function performanceAlertWindow(value: unknown) {
+  const parsed = boundedInteger(value, 1, 30, "بازه هشدار");
+  if (!(PERFORMANCE_ALERT_WINDOWS as readonly number[]).includes(parsed)) {
+    throw new GrowthToolError("INVALID_WINDOW", "بازه هشدار باید ۱، ۷ یا ۳۰ روز باشد.", 400);
+  }
+  return parsed;
 }
 
 function safeHttpUrl(value: unknown) {
   const raw = text(value, 1000);
   if (!raw) return null;
-  try {
-    const url = new URL(raw);
-    if (url.protocol !== "https:" && url.protocol !== "http:") throw new Error("unsupported");
-    return url.toString();
-  } catch {
-    throw new GrowthToolError("INVALID_URL", "لینک پیشنهاد ویژه معتبر نیست.", 400);
+  if (!isValidPublicHttpUrl(raw)) {
+    throw new GrowthToolError("INVALID_URL", "لینک پیشنهاد ویژه باید یک آدرس عمومی معتبر با http یا https باشد.", 400);
   }
+  return new URL(raw).toString();
 }
 
 function parseDate(value: unknown, fallback?: Date) {
@@ -464,14 +484,16 @@ export async function createGrowthTool(input: { userId: string; slug: string; to
     return await runGrowthSerializableTransaction(async (tx) => {
       await acquireTransactionAdvisoryLock(tx, `rawag-growth:${workspaceId}:${input.tool}:${product.id}`);
       if (input.tool === "feedback") {
-        const status = mutableStatus(input.body.status);
+        const status = input.body.status === undefined ? "active" : mutableStatus(input.body.status);
+        const allowAnonymous = input.body.allowAnonymous === undefined ? true : input.body.allowAnonymous;
+        if (typeof allowAnonymous !== "boolean") throw new GrowthToolError("INVALID_INPUT", "تنظیم ناشناس‌بودن بازخورد معتبر نیست.", 400);
         if (status === "active") await assertCanActivate(tx, { tool: "feedback", workspaceId, productId: product.id });
         const created = await tx.growthFeedbackForm.create({
           data: {
             workspaceId, productId: product.id,
             title: requiredText(input.body.title, 120, "عنوان فرم"),
-            prompt: requiredText(input.body.prompt, 1000, "متن درخواست بازخورد"),
-            status, allowAnonymous: input.body.allowAnonymous !== false, createdByUserId: input.userId,
+            prompt: requiredText(input.body.prompt, 1000, "متن درخواست بازخورد", 3, true),
+            status, allowAnonymous, createdByUserId: input.userId,
           },
         });
         await audit(tx, { workspaceId, actorUserId: input.userId, productId: product.id, productSlug: product.slug, tool: "feedback", action: "created", toolId: created.id, status: created.status });
@@ -482,22 +504,21 @@ export async function createGrowthTool(input: { userId: string; slug: string; to
         const operator = text(input.body.operator, 10) as PerformanceAlertOperator;
         if (!(PERFORMANCE_ALERT_METRICS as readonly string[]).includes(metric)) throw new GrowthToolError("INVALID_METRIC", "شاخص هشدار معتبر نیست.", 400);
         if (!(PERFORMANCE_ALERT_OPERATORS as readonly string[]).includes(operator)) throw new GrowthToolError("INVALID_OPERATOR", "شرط هشدار معتبر نیست.", 400);
-        const threshold = Number(input.body.threshold);
-        if (!Number.isFinite(threshold) || threshold < 0) throw new GrowthToolError("INVALID_THRESHOLD", "آستانه هشدار معتبر نیست.", 400);
-        const status = mutableStatus(input.body.status);
+        const threshold = boundedInteger(input.body.threshold, 0, Number.MAX_SAFE_INTEGER, "آستانه هشدار");
+        const status = input.body.status === undefined ? "active" : mutableStatus(input.body.status);
         if (status === "active") await assertCanActivate(tx, { tool: "alert", workspaceId, productId: product.id });
         const created = await tx.performanceAlertRule.create({
           data: {
             workspaceId, productId: product.id, metric, operator, threshold,
-            windowDays: normalizePerformanceAlertWindow(input.body.windowDays),
-            cooldownHours: Math.max(1, Math.min(168, Math.floor(Number(input.body.cooldownHours) || 24))),
+            windowDays: performanceAlertWindow(input.body.windowDays ?? 7),
+            cooldownHours: boundedInteger(input.body.cooldownHours ?? 24, 1, 168, "فاصله هشدار"),
             status, createdByUserId: input.userId,
           },
         });
         await audit(tx, { workspaceId, actorUserId: input.userId, productId: product.id, productSlug: product.slug, tool: "alert", action: "created", toolId: created.id, status: created.status });
         return { tool: input.tool, id: created.id, status: created.status };
       }
-      const status = mutableStatus(input.body.status);
+      const status = input.body.status === undefined ? "active" : mutableStatus(input.body.status);
       const startsAt = parseDate(input.body.startsAt, new Date());
       const endsAt = parseDate(input.body.endsAt);
       if (endsAt.getTime() <= startsAt.getTime()) throw new GrowthToolError("INVALID_OFFER_RANGE", "پایان پیشنهاد باید بعد از شروع آن باشد.", 400);
@@ -505,7 +526,7 @@ export async function createGrowthTool(input: { userId: string; slug: string; to
       const created = await tx.productSpecialOffer.create({
         data: {
           workspaceId, productId: product.id, title: requiredText(input.body.title, 140, "عنوان پیشنهاد"),
-          description: text(input.body.description, 1000) || null, ctaLabel: text(input.body.ctaLabel, 80) || null,
+          description: text(input.body.description, 1000, true) || null, ctaLabel: text(input.body.ctaLabel, 80) || null,
           ctaUrl: safeHttpUrl(input.body.ctaUrl), startsAt, endsAt, status, createdByUserId: input.userId,
         },
       });
@@ -528,12 +549,13 @@ export async function updateGrowthTool(input: { userId: string; slug: string; to
         if (!current) throw new GrowthToolError("NOT_FOUND", "فرم پیدا نشد.", 404);
         const status = input.body.status === undefined ? current.status : mutableStatus(input.body.status);
         if (status === "active" && current.status !== "active") await assertCanActivate(tx, { tool: "feedback", workspaceId, productId: product.id, excludeId: current.id });
+        if (input.body.allowAnonymous !== undefined && typeof input.body.allowAnonymous !== "boolean") throw new GrowthToolError("INVALID_INPUT", "تنظیم ناشناس‌بودن بازخورد معتبر نیست.", 400);
         const updated = await tx.growthFeedbackForm.update({
           where: { id: current.id },
           data: {
             title: input.body.title === undefined ? undefined : requiredText(input.body.title, 120, "عنوان فرم"),
-            prompt: input.body.prompt === undefined ? undefined : requiredText(input.body.prompt, 1000, "متن درخواست بازخورد"),
-            allowAnonymous: input.body.allowAnonymous === undefined ? undefined : input.body.allowAnonymous !== false,
+            prompt: input.body.prompt === undefined ? undefined : requiredText(input.body.prompt, 1000, "متن درخواست بازخورد", 3, true),
+            allowAnonymous: input.body.allowAnonymous === undefined ? undefined : input.body.allowAnonymous,
             status,
           },
         });
@@ -549,14 +571,15 @@ export async function updateGrowthTool(input: { userId: string; slug: string; to
         const operator = input.body.operator === undefined ? current.operator : text(input.body.operator, 10);
         if (!(PERFORMANCE_ALERT_METRICS as readonly string[]).includes(metric)) throw new GrowthToolError("INVALID_METRIC", "شاخص هشدار معتبر نیست.", 400);
         if (!(PERFORMANCE_ALERT_OPERATORS as readonly string[]).includes(operator)) throw new GrowthToolError("INVALID_OPERATOR", "شرط هشدار معتبر نیست.", 400);
-        const threshold = input.body.threshold === undefined ? current.threshold : Number(input.body.threshold);
-        if (!Number.isFinite(threshold) || threshold < 0) throw new GrowthToolError("INVALID_THRESHOLD", "آستانه هشدار معتبر نیست.", 400);
+        const threshold = input.body.threshold === undefined
+          ? current.threshold
+          : boundedInteger(input.body.threshold, 0, Number.MAX_SAFE_INTEGER, "آستانه هشدار");
         const updated = await tx.performanceAlertRule.update({
           where: { id: current.id },
           data: {
             metric, operator, threshold,
-            windowDays: input.body.windowDays === undefined ? current.windowDays : normalizePerformanceAlertWindow(input.body.windowDays),
-            cooldownHours: input.body.cooldownHours === undefined ? current.cooldownHours : Math.max(1, Math.min(168, Math.floor(Number(input.body.cooldownHours) || 24))),
+            windowDays: input.body.windowDays === undefined ? current.windowDays : performanceAlertWindow(input.body.windowDays),
+            cooldownHours: input.body.cooldownHours === undefined ? current.cooldownHours : boundedInteger(input.body.cooldownHours, 1, 168, "فاصله هشدار"),
             status,
           },
         });
@@ -574,7 +597,7 @@ export async function updateGrowthTool(input: { userId: string; slug: string; to
         where: { id: current.id },
         data: {
           title: input.body.title === undefined ? undefined : requiredText(input.body.title, 140, "عنوان پیشنهاد"),
-          description: input.body.description === undefined ? undefined : text(input.body.description, 1000) || null,
+          description: input.body.description === undefined ? undefined : text(input.body.description, 1000, true) || null,
           ctaLabel: input.body.ctaLabel === undefined ? undefined : text(input.body.ctaLabel, 80) || null,
           ctaUrl: input.body.ctaUrl === undefined ? undefined : safeHttpUrl(input.body.ctaUrl),
           startsAt, endsAt, status,
@@ -636,7 +659,7 @@ export async function submitProductFeedback(input: { slug: string; formId: strin
   const ratingRaw = input.rating === undefined || input.rating === null || input.rating === "" ? null : Number(input.rating);
   const rating = ratingRaw === null ? null : Number.isInteger(ratingRaw) && ratingRaw >= 1 && ratingRaw <= 5 ? ratingRaw : NaN;
   if (Number.isNaN(rating)) throw new GrowthToolError("INVALID_RATING", "امتیاز باید بین ۱ تا ۵ باشد.", 400);
-  const message = text(input.message, 2000) || null;
+  const message = text(input.message, 2000, true) || null;
   if (rating === null && !message) throw new GrowthToolError("EMPTY_FEEDBACK", "یک امتیاز یا متن بازخورد وارد کن.", 400);
   try {
     const form = await prisma.growthFeedbackForm.findFirst({

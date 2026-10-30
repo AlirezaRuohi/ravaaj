@@ -39,6 +39,7 @@ import {
   type AnyRecord,
 } from "../_lib/admin-config";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
+import { isValidTextInput } from "@/lib/validation/input-validation";
 
 type CaseKind = "tickets" | "complaints";
 type DetailTab = "summary" | "conversation" | "actions" | "timeline";
@@ -440,7 +441,40 @@ export function SupportCaseAdminClient({
     }
   }
 
+  function validateCaseForm() {
+    const title = kind === "tickets" ? form.subject || form.title : form.title || form.subject;
+    const titleMax = kind === "tickets" ? 120 : 140;
+    if (!isValidTextInput(title, { min: 3, max: titleMax })) {
+      setToast({ type: "warning", text: "موضوع پرونده باید بین ۳ تا " + titleMax + " نویسه باشد." });
+      return false;
+    }
+    if (kind === "tickets" && !isValidTextInput(form.body, { min: 5, max: 5000, multiline: true })) {
+      setToast({ type: "warning", text: "شرح تیکت باید بین ۵ تا ۵۰۰۰ نویسه باشد." });
+      return false;
+    }
+    const optionalFields: Array<[string, number, boolean]> = [
+      [form.body, 5000, true],
+      [form.audienceId, 240, false],
+      [form.complainantUserId, 240, false],
+      [form.audienceName, 120, false],
+      [form.againstId, 240, false],
+      [form.relatedEntityId, 240, false],
+      [form.assignedAdminId, 120, false],
+      [form.assignedTeam, 80, false],
+      [form.dueAt, 80, false],
+      [form.evidenceIds, 1200, false],
+      [form.channels, 240, false],
+      [form.internalNote, 1200, true],
+    ];
+    if (optionalFields.some(([value, max, multiline]) => !isValidTextInput(value, { max, multiline }))) {
+      setToast({ type: "warning", text: "یکی از فیلدهای پرونده از طول یا قالب مجاز خارج است." });
+      return false;
+    }
+    return true;
+  }
+
   async function submitCreate() {
+    if (!validateCaseForm()) return;
     const payload =
       kind === "tickets"
         ? {
@@ -491,7 +525,7 @@ export function SupportCaseAdminClient({
   }
 
   async function submitEdit() {
-    if (!selected) return;
+    if (!selected || !validateCaseForm()) return;
     const payload =
       kind === "tickets"
         ? {
@@ -547,8 +581,8 @@ export function SupportCaseAdminClient({
 
   async function sendReply() {
     if (saving || sendingReplyRef.current) return;
-    if (!selected || !replyText.trim()) {
-      setToast({ type: "warning", text: "متن پاسخ را وارد کن." });
+    if (!selected || !isValidTextInput(replyText, { min: 1, max: 5000, multiline: true })) {
+      setToast({ type: "warning", text: "متن پاسخ باید حداکثر ۵۰۰۰ نویسه و غیرخالی باشد." });
       return;
     }
     sendingReplyRef.current = true;
@@ -564,8 +598,8 @@ export function SupportCaseAdminClient({
   }
 
   async function editMessage(messageId: string, body: string) {
-    if (!selected || !messageId || !body.trim()) {
-      setToast({ type: "warning", text: "متن پیام نمی‌تواند خالی باشد." });
+    if (!selected || !messageId || !isValidTextInput(body, { min: 1, max: 5000, multiline: true })) {
+      setToast({ type: "warning", text: "متن پیام باید حداکثر ۵۰۰۰ نویسه و غیرخالی باشد." });
       return;
     }
     await request(
@@ -585,8 +619,8 @@ export function SupportCaseAdminClient({
   }
 
   async function addNote() {
-    if (!selected || !noteText.trim()) {
-      setToast({ type: "warning", text: "متن یادداشت داخلی را وارد کن." });
+    if (!selected || !isValidTextInput(noteText, { min: 1, max: 1200, multiline: true })) {
+      setToast({ type: "warning", text: "یادداشت داخلی باید حداکثر ۱۲۰۰ نویسه و غیرخالی باشد." });
       return;
     }
     const data = await request("PATCH", apiPath(kind, String(selected.id)), {
@@ -596,8 +630,9 @@ export function SupportCaseAdminClient({
   }
 
   async function submitDecision() {
-    if (!selected || !decisionText.trim()) {
-      setToast({ type: "warning", text: "متن تصمیم را وارد کن." });
+    if (!selected || !isValidTextInput(decisionText, { min: 1, max: 2000, multiline: true })
+      || !isValidTextInput(enforcementText, { max: 2000, multiline: true })) {
+      setToast({ type: "warning", text: "متن تصمیم باید غیرخالی و متن اقدام اجرایی حداکثر ۲۰۰۰ نویسه باشد." });
       return;
     }
     const data = await request("PATCH", apiPath(kind, String(selected.id)), {
@@ -612,8 +647,8 @@ export function SupportCaseAdminClient({
   }
 
   async function closeCase() {
-    if (!selected || !closeReason.trim()) {
-      setToast({ type: "warning", text: "برای بستن پرونده دلیل لازم است." });
+    if (!selected || !isValidTextInput(closeReason, { min: 1, max: 1200, multiline: true })) {
+      setToast({ type: "warning", text: "دلیل بستن پرونده باید حداکثر ۱۲۰۰ نویسه و غیرخالی باشد." });
       return;
     }
     const data = await request("PATCH", apiPath(kind, String(selected.id)), {
@@ -630,8 +665,8 @@ export function SupportCaseAdminClient({
 
   async function confirmRemove() {
     if (!selected) return;
-    if (!deleteReason.trim()) {
-      setToast({ type: "warning", text: "برای حذف نمایشی دلیل لازم است." });
+    if (!isValidTextInput(deleteReason, { min: 1, max: 1200, multiline: true })) {
+      setToast({ type: "warning", text: "دلیل حذف باید حداکثر ۱۲۰۰ نویسه و غیرخالی باشد." });
       return;
     }
     const data = await request("DELETE", apiPath(kind, String(selected.id)), {
@@ -1144,6 +1179,7 @@ function CaseDetail(props: {
                   button="ارسال پاسخ"
                   onSubmit={props.onReply}
                   disabled={props.saving}
+                  maxLength={5000}
                 />
               </>
             ) : (
@@ -1188,12 +1224,14 @@ function CaseDetail(props: {
                     value={props.decisionText}
                     onChange={(e) => props.setDecisionText(e.target.value)}
                     className="admin-textarea min-h-24"
+                    maxLength={2000}
                     placeholder="تصمیم نهایی یا مرحله فعلی رسیدگی…"
                   />
                   <textarea
                     value={props.enforcementText}
                     onChange={(e) => props.setEnforcementText(e.target.value)}
                     className="admin-textarea mt-2 min-h-20"
+                    maxLength={2000}
                     placeholder="اقدام اجرایی: اخطار، توقف محصول، توقف تسویه، ارجاع حقوقی…"
                   />
                   <Button
@@ -1253,6 +1291,7 @@ function CaseDetail(props: {
                 button="ثبت یادداشت"
                 onSubmit={props.onNote}
                 disabled={props.saving}
+                maxLength={1200}
                 variant="secondary"
               />
               <Composer
@@ -1264,6 +1303,7 @@ function CaseDetail(props: {
                 button="بستن پرونده"
                 onSubmit={props.onClose}
                 disabled={props.saving}
+                maxLength={1200}
                 variant="danger"
               />
             </div>
@@ -1407,6 +1447,7 @@ function MessageBubble({
           <textarea
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
+            maxLength={5000}
             className="admin-textarea min-h-24 bg-white"
             placeholder="متن پیام…"
           />
@@ -1487,6 +1528,7 @@ function Composer({
   onSubmit,
   disabled,
   variant = "primary",
+  maxLength = 5000,
 }: {
   title: string;
   icon: ReactNode;
@@ -1497,6 +1539,7 @@ function Composer({
   onSubmit: () => void;
   disabled: boolean;
   variant?: "primary" | "secondary" | "danger";
+  maxLength?: number;
 }) {
   return (
     <Card className="p-4 shadow-none">
@@ -1507,6 +1550,7 @@ function Composer({
       <textarea
         value={value}
         onChange={(e) => onChange(e.target.value)}
+        maxLength={maxLength}
         className="admin-textarea min-h-24"
         placeholder={placeholder}
       />
@@ -1570,11 +1614,14 @@ function CaseDrawer({
                   value={form.subject}
                   onChange={(v) => setField("subject", v)}
                   required
+                  minLength={3}
+                  maxLength={120}
                 />
                 <Field
                   label="شناسه کاربر / مخاطب"
                   value={form.audienceId}
                   onChange={(v) => setField("audienceId", v)}
+                  maxLength={240}
                   hint="اگر شناسه کاربر واقعی باشد، تیکت واقعی برای او ساخته می‌شود."
                 />
                 <FilterSelect
@@ -1587,6 +1634,7 @@ function CaseDrawer({
                   label="نام نمایشی مخاطب"
                   value={form.audienceName}
                   onChange={(v) => setField("audienceName", v)}
+                  maxLength={120}
                 />
               </>
             ) : (
@@ -1596,11 +1644,14 @@ function CaseDrawer({
                   value={form.title}
                   onChange={(v) => setField("title", v)}
                   required
+                  minLength={3}
+                  maxLength={140}
                 />
                 <Field
                   label="شناسه شاکی"
                   value={form.complainantUserId}
                   onChange={(v) => setField("complainantUserId", v)}
+                  maxLength={240}
                 />
                 <FilterSelect
                   label="نوع شکایت"
@@ -1612,6 +1663,7 @@ function CaseDrawer({
                   label="نام نمایشی شاکی"
                   value={form.audienceName}
                   onChange={(v) => setField("audienceName", v)}
+                  maxLength={120}
                 />
                 <FilterSelect
                   label="نوع طرف شکایت"
@@ -1623,6 +1675,7 @@ function CaseDrawer({
                   label="شناسه طرف شکایت"
                   value={form.againstId}
                   onChange={(v) => setField("againstId", v)}
+                  maxLength={240}
                 />
                 <Field
                   label="شناسه‌های Evidence"
@@ -1661,12 +1714,14 @@ function CaseDrawer({
               value={form.assignedAdminId}
               onChange={(v) => setField("assignedAdminId", v)}
               placeholder="ADM-004 یا ایمیل ادمین"
+              maxLength={120}
             />
             <Field
               label="مهلت/SLA"
               value={form.dueAt}
               onChange={(v) => setField("dueAt", v)}
               placeholder="مثلاً ۱۴۰۵/۰۴/۰۱ ۱۸:۰۰"
+              maxLength={80}
             />
             <FilterSelect
               label="نوع موجودیت مرتبط"
@@ -1678,12 +1733,14 @@ function CaseDrawer({
               label="شناسه موجودیت مرتبط"
               value={form.relatedEntityId}
               onChange={(v) => setField("relatedEntityId", v)}
+              maxLength={240}
             />
             {kind === "tickets" ? (
               <Field
                 label="کانال‌ها"
                 value={form.channels}
                 onChange={(v) => setField("channels", v)}
+                maxLength={240}
                 hint="dashboard, notification, email"
               />
             ) : null}
@@ -1695,6 +1752,9 @@ function CaseDrawer({
                 <textarea
                   value={form.body}
                   onChange={(e) => setField("body", e.target.value)}
+                  minLength={kind === "tickets" ? 5 : undefined}
+                  maxLength={5000}
+                  required={kind === "tickets"}
                   className="admin-textarea min-h-32"
                   placeholder="متن تیکت یا شرح شکایت…"
                 />
@@ -1708,6 +1768,7 @@ function CaseDrawer({
                 <textarea
                   value={form.internalNote}
                   onChange={(e) => setField("internalNote", e.target.value)}
+                  maxLength={1200}
                   className="admin-textarea min-h-24"
                   placeholder="یادداشت فقط برای ادمین‌ها…"
                 />
@@ -1740,6 +1801,8 @@ function Field({
   placeholder,
   hint,
   required,
+  minLength,
+  maxLength,
 }: {
   label: string;
   value: string;
@@ -1747,6 +1810,8 @@ function Field({
   placeholder?: string;
   hint?: string;
   required?: boolean;
+  minLength?: number;
+  maxLength?: number;
 }) {
   return (
     <label className="block min-w-0">
@@ -1758,6 +1823,9 @@ function Field({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
+        required={required}
+        minLength={minLength}
+        maxLength={maxLength}
         className="admin-input"
       />
       {hint ? (
@@ -1815,6 +1883,7 @@ function DeleteDialog({
             className="admin-textarea mt-3 min-h-28"
             value={reason}
             onChange={(e) => onReason(e.target.value)}
+            maxLength={1200}
             placeholder="مثلاً تکراری، خطای ثبت، ادغام در پرونده دیگر…"
           />
         </div>
