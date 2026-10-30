@@ -171,6 +171,8 @@ export function validateCampaignSubmission(
         const kind = reward.kind;
         if (kind !== undefined && !["physical", "digital", "service", "access", "donation"].includes(String(kind))) return true;
         if (!isValidTextInput(reward.title, { min: 1, max: 120 })) return true;
+        const rewardAmount = reward.amount ?? reward.minAmount;
+        if (!isAmountInRange(rewardAmount, CAMPAIGN_PAYMENT_MIN, CAMPAIGN_PAYMENT_MAX)) return true;
         if (reward.description !== undefined && reward.description !== null
           && !isValidTextInput(reward.description, { max: 800, multiline: true })) return true;
         if (reward.pickupInstructions !== undefined && reward.pickupInstructions !== null
