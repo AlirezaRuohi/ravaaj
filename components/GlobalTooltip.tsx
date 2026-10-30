@@ -85,19 +85,43 @@ export default function GlobalTooltip() {
   // تول‌تیپِ بومیِ مرورگر هیچ‌وقت — حتی پیش از هاور — ظاهر نشود.
   useEffect(() => {
     if (!mounted) return;
-    const migrateAll = () => {
-      document.querySelectorAll("[title]").forEach((el) => readTooltip(el));
+    const migrateElement = (element: Element) => {
+      if (element.hasAttribute("title")) readTooltip(element);
+      element.querySelectorAll("[title]").forEach((item) => readTooltip(item));
     };
-    migrateAll();
 
-    let scheduled = false;
-    const observer = new MutationObserver(() => {
-      if (scheduled) return;
-      scheduled = true;
-      window.setTimeout(() => { scheduled = false; migrateAll(); }, 0); // coalesce بستِ تغییرات
+    const observer = new MutationObserver((mutations) => {
+      for (const mutation of mutations) {
+        if (mutation.type === "attributes") {
+          const target = mutation.target;
+          if (target instanceof Element && target.hasAttribute("title")) readTooltip(target);
+          continue;
+        }
+
+        mutation.addedNodes.forEach((node) => {
+          if (node instanceof Element) migrateElement(node);
+        });
+      }
     });
     observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["title"] });
-    return () => observer.disconnect();
+
+    let idleHandle: number | null = null;
+    let fallbackTimer: number | null = null;
+    const migrateExisting = () => {
+      document.querySelectorAll("[title]").forEach((element) => readTooltip(element));
+    };
+
+    if (typeof window.requestIdleCallback === "function") {
+      idleHandle = window.requestIdleCallback(migrateExisting, { timeout: 2500 });
+    } else {
+      fallbackTimer = window.setTimeout(migrateExisting, 1500);
+    }
+
+    return () => {
+      observer.disconnect();
+      if (idleHandle !== null) window.cancelIdleCallback(idleHandle);
+      if (fallbackTimer !== null) window.clearTimeout(fallbackTimer);
+    };
   }, [mounted]);
 
   useEffect(() => {

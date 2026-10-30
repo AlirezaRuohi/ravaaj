@@ -24,6 +24,13 @@ const nextConfig: NextConfig = {
     ? { devIndicators: false as const }
     : {}),
   // Weekly share cards are rendered client-side; no Chromium runtime bundle is needed.
+  experimental: {
+    cssChunking: {
+      type: "graph",
+      requestCost: 20000,
+      weightDistribution: 0.1,
+    },
+  },
   poweredByHeader: false,
   images: {
     qualities: [72, 75],
