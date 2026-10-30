@@ -4,7 +4,7 @@ import {
   isValidSlug,
   isValidTextInput,
 } from "@/lib/validation/input-validation";
-import { NEED_TAG_LIMIT, normalizeNeedUrgency } from "@/lib/content-taxonomy";
+import { NEED_TAG_LIMIT } from "@/lib/content-taxonomy";
 
 export type NeedSubmissionValidationIssue = {
   field: string;
@@ -77,8 +77,7 @@ export function validateNeedSubmission(
 
   if (input.urgency !== undefined && input.urgency !== null && input.urgency !== "") {
     const raw = String(input.urgency).trim().toLowerCase();
-    if (!["low", "medium", "high", "کم", "متوسط", "بالا", "بالا (فوری)", "فوری"].includes(raw)
-      && normalizeNeedUrgency(input.urgency) === "medium") {
+    if (!["low", "medium", "high", "کم", "متوسط", "بالا", "بالا (فوری)", "فوری"].includes(raw)) {
       add("urgency", "میزان فوریت انتخاب‌شده معتبر نیست.");
     }
   }
@@ -101,7 +100,7 @@ export function validateNeedSubmission(
   for (const field of ["demoUrl", "referenceUrl"] as const) {
     const value = input[field];
     if (value === undefined || value === null || value === "") continue;
-    if (typeof value !== "string" || !isValidPublicHttpUrl(value, { max: 500, httpsOnly: true, allowBareDomain: true })) {
+    if (typeof value !== "string" || !isValidPublicHttpUrl(value, { max: 500, allowBareDomain: true })) {
       add(field, "لینک باید یک آدرس عمومی HTTPS معتبر باشد.");
     }
   }
