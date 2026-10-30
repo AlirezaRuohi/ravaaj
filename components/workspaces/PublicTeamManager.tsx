@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
+import { isValidEmailAddress, isValidIranianMobile, isValidPublicHttpUrl, isValidTextInput } from "@/lib/validation/input-validation";
 
 type TeamMember = {
   id: string;
@@ -125,11 +126,16 @@ export default function PublicTeamManager({
   useEffect(() => scheduleEffectTask(load), [load]);
 
   function validateInvite() {
-    if (!form.identifier.trim()) return "ایمیل یا شماره موبایل را وارد کن.";
-    if (form.displayName.trim().length < 2) return "نام عمومی باید حداقل ۲ نویسه داشته باشد.";
-    if (!form.publicTitle.trim()) return "عنوان عضو را وارد کن.";
-    if (form.portfolioUrl.trim() && !/^https?:\/\//i.test(form.portfolioUrl.trim())) return "لینک نمونه‌کار باید با http:// یا https:// شروع شود.";
-    if (form.websiteUrl.trim() && !/^https?:\/\//i.test(form.websiteUrl.trim())) return "وب‌سایت باید با http:// یا https:// شروع شود.";
+    const identifier = form.identifier.trim();
+    if (!identifier) return "ایمیل یا شماره موبایل را وارد کن.";
+    if (identifier.includes("@") ? !isValidEmailAddress(identifier) : !isValidIranianMobile(identifier)) {
+      return "ایمیل یا شماره موبایل معتبر نیست.";
+    }
+    if (!isValidTextInput(form.displayName, { min: 2, max: 100 })) return "نام عمومی باید بین ۲ تا ۱۰۰ نویسه معتبر باشد.";
+    if (!isValidTextInput(form.publicTitle, { min: 2, max: 140 })) return "عنوان عضو باید بین ۲ تا ۱۴۰ نویسه معتبر باشد.";
+    if (!isValidTextInput(form.publicBio, { max: 1200, multiline: true })) return "معرفی عمومی حداکثر ۱۲۰۰ نویسه مجاز است.";
+    if (form.portfolioUrl.trim() && !isValidPublicHttpUrl(form.portfolioUrl, { max: 500, httpsOnly: true, allowBareDomain: true })) return "لینک نمونه‌کار باید یک آدرس عمومی HTTPS معتبر باشد.";
+    if (form.websiteUrl.trim() && !isValidPublicHttpUrl(form.websiteUrl, { max: 500, httpsOnly: true, allowBareDomain: true })) return "وب‌سایت باید یک آدرس عمومی HTTPS معتبر باشد.";
     return "";
   }
 
