@@ -60,20 +60,26 @@ export default async function PersonalInvitationPage({ params }: Props) {
             در میان محصولات دیجیتال و ایده‌های ارزشمند، تلاش و خلاقیت شما توجه ما را جلب کرده است. دوست داریم شما را به رواج دعوت کنیم؛ جایی برای معرفی محصولات دیجیتال، دریافت بازخورد و ارتباط با افرادی که برای ایده‌های نو ارزش قائل‌اند.
           </p>
 
-          <div className="mt-7 max-w-[600px] rounded-[1.35rem] border border-violet-100 bg-white/90 p-3.5 shadow-[0_16px_48px_rgba(75,32,145,.055)] sm:p-4">
+          <a
+            href={invitation.productUrl}
+            target="_blank"
+            rel="noopener noreferrer nofollow"
+            aria-label={`مشاهده صفحه محصول ${invitation.productName}`}
+            className="group mt-7 block max-w-[600px] rounded-[1.35rem] border border-violet-100 bg-white/90 p-3.5 text-inherit no-underline shadow-[0_16px_48px_rgba(75,32,145,.055)] transition-all duration-200 hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-[0_20px_52px_rgba(75,32,145,.10)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-100 sm:p-4"
+          >
             <div className="flex min-w-0 items-center gap-3">
-              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-violet-100 text-violet-700">
-                <Package className="h-6 w-6" />
+              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-violet-100 text-violet-700 transition-colors group-hover:bg-violet-200">
+                <Package className="h-6 w-6" aria-hidden="true" />
               </span>
               <div className="min-w-0 flex-1">
                 <p className="text-[11px] font-black text-violet-600 sm:text-xs">محصولی که توجه ما را جلب کرده</p>
                 <p className="mt-1 break-words text-base font-black text-[#17142f] sm:text-lg">{invitation.productName}</p>
               </div>
-              <a href={invitation.productUrl} target="_blank" rel="noopener noreferrer nofollow" aria-label="باز کردن محصول شما" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-violet-100 text-violet-700 transition-colors hover:bg-violet-50">
+              <span aria-hidden="true" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-violet-100 text-violet-700 transition-colors group-hover:bg-violet-50">
                 <ExternalLink className="h-5 w-5" />
-              </a>
+              </span>
             </div>
-          </div>
+          </a>
 
           <div className="mt-6 flex max-w-[600px] flex-col gap-3 sm:flex-row sm:flex-wrap">
             <Link href="/me?view=product-submit" className="inline-flex min-h-14 flex-1 items-center justify-center gap-2 rounded-2xl bg-violet-700 px-6 py-3 text-sm font-black text-white shadow-[0_15px_35px_rgba(109,40,217,.20)] transition-all hover:-translate-y-0.5 hover:bg-violet-800 hover:shadow-[0_20px_45px_rgba(109,40,217,.26)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 sm:min-w-[235px]">
