@@ -17,3 +17,7 @@ export function normalizeRavaajMailtoSubject(value: string): string {
   if (!subject.toLowerCase().startsWith("mailto:")) return subject;
   return `mailto:${normalizeRavaajEmailAddress(subject.slice(7))}`;
 }
+
+export function getRavaajSupportEmailAddress(): string {
+  return normalizeRavaajEmailAddress(process.env.SUPPORT_EMAIL_ADDRESS?.trim() || "support@ravaaj.ir");
+}

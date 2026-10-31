@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { buildEmailOtpContent } from "@/lib/auth/delivery";
-import { normalizeRavaajEmailAddress, normalizeRavaajEmailSender, normalizeRavaajMailtoSubject } from "@/lib/communications/email-domain";
+import { getRavaajSupportEmailAddress, normalizeRavaajEmailAddress, normalizeRavaajEmailSender, normalizeRavaajMailtoSubject } from "@/lib/communications/email-domain";
 
 const loginCode = "012345";
 const loginValidity = "۹۰ ثانیه";
@@ -114,4 +114,15 @@ test("legacy Rawag email addresses are normalized to the canonical Ravaaj domain
   assert.equal(normalizeRavaajEmailAddress("person@example.com"), "person@example.com");
   assert.equal(normalizeRavaajEmailSender("رواج <login@rawag.ir>"), "رواج <login@ravaaj.ir>");
   assert.equal(normalizeRavaajMailtoSubject("mailto:security@rawag.ir"), "mailto:security@ravaaj.ir");
+});
+
+test("support replies use the canonical Ravaaj address", () => {
+  const previous = process.env.SUPPORT_EMAIL_ADDRESS;
+  process.env.SUPPORT_EMAIL_ADDRESS = "help@rawag.ir";
+  try {
+    assert.equal(getRavaajSupportEmailAddress(), "help@ravaaj.ir");
+  } finally {
+    if (previous === undefined) delete process.env.SUPPORT_EMAIL_ADDRESS;
+    else process.env.SUPPORT_EMAIL_ADDRESS = previous;
+  }
 });

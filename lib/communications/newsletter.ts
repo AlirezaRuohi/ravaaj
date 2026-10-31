@@ -2,7 +2,7 @@ import crypto from "crypto";
 import { sessionSigningSecret } from "@/lib/security/runtime-secrets";
 import { isNewsletterEmailEnabled } from "@/lib/config/email-features";
 import { getPublicSiteUrl } from "@/lib/site-url";
-import { normalizeRavaajEmailSender } from "@/lib/communications/email-domain";
+import { getRavaajSupportEmailAddress, normalizeRavaajEmailSender } from "@/lib/communications/email-domain";
 
 export function createNewsletterToken() {
   return crypto.randomBytes(32).toString("base64url");
@@ -62,6 +62,7 @@ export async function sendNewsletterConfirmation(input: {
     body: JSON.stringify({
       from: normalizeRavaajEmailSender(process.env.EMAIL_OTP_FROM?.trim() || "رواج <login@ravaaj.ir>"),
       to: [input.email],
+      reply_to: getRavaajSupportEmailAddress(),
       subject: "تایید عضویت در خبرنامه رواج",
       text: `برای تایید عضویت این لینک را باز کنید:\n${confirmUrl}\n\nاگر این درخواست را ثبت نکرده‌اید، از این لینک استفاده کنید:\n${unsubscribeUrl}`,
       html: `<div dir="rtl" style="font-family:Tahoma,Arial,sans-serif;line-height:2;color:#172033"><h2>خبرنامه رواج</h2><p>برای تکمیل عضویت، ایمیل خود را تایید کنید.</p><p><a href="${confirmUrl}" style="display:inline-block;background:#6d28d9;color:#fff;text-decoration:none;padding:10px 20px;border-radius:12px">تایید عضویت</a></p><p style="font-size:12px"><a href="${unsubscribeUrl}">لغو این درخواست</a></p></div>`,

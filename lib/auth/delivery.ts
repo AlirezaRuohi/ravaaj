@@ -1,7 +1,7 @@
 import type { AuthChannel } from "@/lib/auth/identity";
 import { getSmsIrConfig } from "@/lib/communications/sms-ir-config";
 import { getPublicSiteUrl } from "@/lib/site-url";
-import { normalizeRavaajEmailAddress } from "@/lib/communications/email-domain";
+import { getRavaajSupportEmailAddress, normalizeRavaajEmailAddress } from "@/lib/communications/email-domain";
 
 const SMS_IR_VERIFY_URL = "https://api.sms.ir/v1/send/verify";
 
@@ -295,6 +295,7 @@ async function sendEmailOtp(
       body: JSON.stringify({
         from,
         to: [email],
+        reply_to: getRavaajSupportEmailAddress(),
         subject: content.subject,
         text: content.text,
         html: content.html,
