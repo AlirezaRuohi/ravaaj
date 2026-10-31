@@ -2,6 +2,7 @@
 
 import MoneyInput from "@/components/forms/MoneyInput";
 import { isValidTextInput } from "@/lib/validation/input-validation";
+import { getPublicSiteUrl } from "@/lib/site-url";
 
 
 import { RuntimeImage } from "@/components/media/RuntimeImage";
@@ -7391,7 +7392,7 @@ function InviteFriendsDashboardPanel() {
   }, []);
 
   const referralCode = data?.code ?? "------";
-  const referralLink = data?.code ? `https://rawag.ir/?ref=${encodeURIComponent(data.code)}` : "";
+  const referralLink = data?.code ? `${getPublicSiteUrl()}/?ref=${encodeURIComponent(data.code)}` : "";
   const successful = data?.successful ?? 0;
   const pending = data?.pending ?? 0;
   const creditEarned = data?.creditEarned ?? 0;

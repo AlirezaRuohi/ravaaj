@@ -5,6 +5,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowUpLeft, ExternalLink, Gift, ShieldCheck, Package } from "lucide-react";
 import { getPublicPersonalInvitation } from "@/lib/invitations/personal";
+import { getPublicSiteUrl } from "@/lib/site-url";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -22,6 +23,8 @@ export default async function PersonalInvitationPage({ params }: Props) {
   const { token } = await params;
   const invitation = await getPublicPersonalInvitation(token);
   if (!invitation) notFound();
+  const siteUrl = getPublicSiteUrl();
+  const siteHost = new URL(siteUrl).host;
 
   return (
     <main dir="rtl" className="relative isolate min-h-dvh overflow-hidden bg-[#fbfcff] text-slate-950">
@@ -93,7 +96,7 @@ export default async function PersonalInvitationPage({ params }: Props) {
       </section>
       <footer className="mx-auto flex max-w-[1370px] flex-wrap items-center justify-between gap-3 border-t border-violet-100 px-4 py-5 text-[11px] font-medium text-slate-500 sm:px-7 lg:px-10">
         <span>با احترام، تیم رواج</span>
-        <a href="https://rawag.ir" className="font-black text-violet-700 hover:text-violet-900" rel="noopener noreferrer">rawag.ir</a>
+        <a href={siteUrl} className="font-black text-violet-700 hover:text-violet-900" rel="noopener noreferrer">{siteHost}</a>
       </footer>
     </main>
   );

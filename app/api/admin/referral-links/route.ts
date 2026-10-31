@@ -6,6 +6,7 @@ import { ensureReferralCode } from "@/lib/auth/referrals";
 import { referralLinkMetrics } from "@/lib/auth/referral-analytics";
 import { createReferralLink, deleteReferralLink, listAdminReferralLinks, updateReferralLink } from "@/lib/auth/referral-links";
 import { writeAdminAudit } from "@/lib/admin/audit-service";
+import { getPublicSiteUrl } from "@/lib/site-url";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
 
 export const dynamic = "force-dynamic";
@@ -96,7 +97,7 @@ export async function POST(request: Request) {
     }
     const nativeCode = owner ? await ensureReferralCode(owner.id) : null;
     if (nativeCode && (!manualCode || manualCode.toUpperCase() === nativeCode.toUpperCase())) {
-      return NextResponse.json({ ok: true, code: nativeCode, standardLink: `https://rawag.ir/?ref=${encodeURIComponent(nativeCode)}`, ownerUserId: owner?.id, original: true });
+      return NextResponse.json({ ok: true, code: nativeCode, standardLink: `${getPublicSiteUrl()}/?ref=${encodeURIComponent(nativeCode)}`, ownerUserId: owner?.id, original: true });
     }
     const result = await createReferralLink({
       code: manualCode,
@@ -110,7 +111,7 @@ export async function POST(request: Request) {
       { actorAdminId: session.adminId, actorEmail: session.email, ipAddress: getClientIp(request), userAgent: request.headers.get("user-agent") ?? undefined },
       { actionType: "referral_link_create", targetEntity: "referralAliases", targetId: result.link.code, after: { code: result.link.code, ownerUserId: owner?.id ?? null, kind: "standard" } },
     );
-    return NextResponse.json({ ok: true, code: result.link.code, standardLink: `https://rawag.ir/?ref=${encodeURIComponent(result.link.code)}`, ownerUserId: owner?.id ?? null, original: false }, { status: 201 });
+    return NextResponse.json({ ok: true, code: result.link.code, standardLink: `${getPublicSiteUrl()}/?ref=${encodeURIComponent(result.link.code)}`, ownerUserId: owner?.id ?? null, original: false }, { status: 201 });
   }
   return NextResponse.json({ ok: false, message: "دعوت‌نامه قدیمی حذف شده است. برای دعوت شخصی از بخش جدید استفاده کن." }, { status: 410 });
 }

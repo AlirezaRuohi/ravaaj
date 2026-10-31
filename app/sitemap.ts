@@ -4,10 +4,9 @@ import { PUBLIC_CAMPAIGN_LIFECYCLES } from "@/lib/campaign-access-policy";
 import { listPublishedBlogArticles } from "@/lib/blog/article-store";
 import { prisma } from "@/lib/db/prisma";
 import { INDEXABLE_DIGITAL_PRODUCT_FILTER } from "@/lib/seo/digital-products";
+import { getPublicSiteUrl } from "@/lib/site-url";
 
-const SITE_URL = (
-  process.env.NEXT_PUBLIC_SITE_URL || "https://www.ravaaj.ir"
-).replace(/\/$/, "");
+const SITE_URL = getPublicSiteUrl();
 
 const PUBLIC_REVIEW_STATUSES = [ReviewStatus.approved, ReviewStatus.published] as const;
 const MAX_DYNAMIC_URLS_PER_KIND = 5_000;

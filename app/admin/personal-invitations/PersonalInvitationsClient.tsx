@@ -5,6 +5,7 @@ import InvitationBanner from "@/components/invitations/InvitationBanner";
 import { ArrowUpLeft, Check, Copy, ExternalLink, Gift, Link2, Loader2, Pencil, Plus, RefreshCw, Package, Search, Send, ShieldCheck, Sparkles, Trash2, X } from "lucide-react";
 import type { PersonalInvitation } from "@/lib/invitations/personal";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
+import { getPublicSiteUrl } from "@/lib/site-url";
 
 type Notice = { ok: boolean; message: string };
 type ListResponse = { items?: PersonalInvitation[]; nextCursor?: string | null; canWrite?: boolean; message?: string };
@@ -14,7 +15,7 @@ const ENDPOINT = "/api/admin/personal-invitations";
 const inputClass = "min-h-12 w-full min-w-0 rounded-2xl border border-violet-100 bg-white px-4 py-3 text-sm font-medium text-slate-900 outline-none transition-colors placeholder:text-slate-400 focus:border-violet-400 focus:ring-2 focus:ring-violet-100";
 const labelClass = "mb-2 block text-xs font-black text-slate-700";
 const buttonClass = "inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-violet-700 px-5 py-3 text-sm font-black text-white transition hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-50";
-const inviteUrl = (token: string) => "https://rawag.ir/personal-invitation/" + token;
+const inviteUrl = (token: string) => `${getPublicSiteUrl()}/personal-invitation/${token}`;
 
 export default function PersonalInvitationsClient({ embedded = false }: { embedded?: boolean }) {
   const formRef = useRef<HTMLFormElement>(null);

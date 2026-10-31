@@ -11,8 +11,9 @@ import PwaRegistrar from "@/components/PwaRegistrar";
 import { MediaUploadProgress } from "@/components/media/MediaUploadProgress";
 import SessionExpiryToast from "@/components/auth/SessionExpiryToast";
 import ProductAnalyticsRuntime from "@/components/analytics/ProductAnalyticsRuntime";
+import { getPublicSiteUrl } from "@/lib/site-url";
 
-const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.ravaaj.ir").replace(/\/$/, "");
+const SITE_URL = getPublicSiteUrl();
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
