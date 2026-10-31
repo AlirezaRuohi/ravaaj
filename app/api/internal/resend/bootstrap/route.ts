@@ -29,9 +29,9 @@ function rows(payload: Record<string, unknown> | null) {
   return Array.isArray(payload?.data) ? payload.data as Record<string, unknown>[] : [];
 }
 
-export async function POST(request: Request) {
+async function bootstrap(receivedToken: string | null) {
   const token = process.env.RESEND_BOOTSTRAP_TOKEN?.trim();
-  if (process.env.VERCEL_ENV !== "preview" || !token || !safeEqual(request.headers.get("x-resend-bootstrap-token"), token)) {
+  if (process.env.VERCEL_ENV !== "preview" || !token || !safeEqual(receivedToken, token)) {
     return NextResponse.json({ ok: false }, { status: 404 });
   }
 
@@ -71,7 +71,7 @@ export async function POST(request: Request) {
   }
 
   const inbox = existingInbox
-    ? await resendRequest(`/inboxes/${encodeURIComponent("support@ravaaj.ir")}`, apiKey)
+    ? { ok: true, status: 200, payload: { data: existingInbox } }
     : inboxResult;
 
   const records = Array.isArray(domain?.records)
@@ -101,4 +101,12 @@ export async function POST(request: Request) {
     inboxCreateStatus: inboxResult?.status ?? null,
     inboxCreateError: inboxResult && !inboxResult.ok ? inboxResult.payload : null,
   }, { headers: { "Cache-Control": "no-store" } });
+}
+
+export async function GET(request: Request) {
+  return bootstrap(new URL(request.url).searchParams.get("token"));
+}
+
+export async function POST(request: Request) {
+  return bootstrap(request.headers.get("x-resend-bootstrap-token"));
 }
