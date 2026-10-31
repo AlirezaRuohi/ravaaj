@@ -103,10 +103,6 @@ async function bootstrap(receivedToken: string | null) {
   }, { headers: { "Cache-Control": "no-store" } });
 }
 
-export async function GET(request: Request) {
-  return bootstrap(new URL(request.url).searchParams.get("token"));
-}
-
 export async function POST(request: Request) {
   return bootstrap(request.headers.get("x-resend-bootstrap-token"));
 }
