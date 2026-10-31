@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Activity, Copy, ExternalLink, Gift, Link2, Loader2, Plus, Search, ShieldCheck, Trash2, Users, X } from "lucide-react";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
+import { getPublicSiteUrl } from "@/lib/site-url";
 import PersonalInvitationsClient from "@/app/admin/personal-invitations/PersonalInvitationsClient";
 
 type Metrics = { views: number; uniqueVisitors: number; signups: number; conversionRate: number };
@@ -20,7 +21,7 @@ type UserOption = { id: string; name: string | null; username: string | null };
 type Tab = "standard" | "personal" | "links";
 const CODE_PATTERN = /^[A-Za-z][A-Za-z0-9-]{3,15}$/;
 const ENDPOINT = "/api/admin/referral-links";
-const linkUrl = (code: string) => "https://rawag.ir/?ref=" + encodeURIComponent(code.toUpperCase());
+const linkUrl = (code: string) => `${getPublicSiteUrl()}/?ref=${encodeURIComponent(code.toUpperCase())}`;
 const fieldClass = "min-h-12 w-full min-w-0 rounded-2xl border border-violet-100 bg-white px-4 py-3 text-sm font-semibold text-slate-800 outline-none transition focus:border-violet-400 focus:ring-2 focus:ring-violet-100";
 const actionClass = "inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-violet-700 px-4 py-2.5 text-xs font-black text-white transition hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-45";
 const format = (value: number) => value.toLocaleString("fa-IR");
@@ -191,7 +192,7 @@ export function ReferralLinkDesigner({ mode }: { mode: "admin" }) {
 
           <section className="min-w-0 rounded-[1.6rem] border border-violet-100 bg-gradient-to-bl from-violet-50 via-white to-white p-5 shadow-sm sm:p-7">
             <div className="flex items-center gap-2 text-sm font-black text-violet-700"><Link2 className="h-5 w-5" />پیش‌نمایش لینک</div>
-            <div dir="ltr" className="mt-6 break-all rounded-2xl border border-violet-100 bg-white px-4 py-5 text-left text-sm font-bold text-slate-800">{standardResult || (code.trim() && codeValid ? linkUrl(code) : "https://rawag.ir/?ref=CODE")}</div>
+            <div dir="ltr" className="mt-6 break-all rounded-2xl border border-violet-100 bg-white px-4 py-5 text-left text-sm font-bold text-slate-800">{standardResult || (code.trim() && codeValid ? linkUrl(code) : linkUrl("CODE"))}</div>
             <p className="mt-4 text-xs font-medium leading-8 text-slate-600">هر بازدید تأییدشده توسط مرورگر در آمار ثبت می‌شود. بازدیدکننده یکتا با شناسه ناشناس مرورگر شمارش می‌شود و ثبت‌نام تنها پس از تأیید حساب ثبت خواهد شد.</p>
             <p className="mt-3 text-[11px] leading-6 text-slate-500">این گزارش‌ها از زمان فعال شدن سیستم جدید شروع می‌شوند؛ آمار قبل از آن در دسترس نیست.</p>
             {standardResult ? <button type="button" onClick={() => void copy(standardResult)} className={actionClass + " mt-6 w-full"}><Copy className="h-4 w-4" />کپی لینک ساخته‌شده</button> : null}

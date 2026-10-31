@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth/session";
+import { getPublicSiteUrl } from "@/lib/site-url";
 import { validateAuthIdentity } from "@/lib/auth/identity";
 import { ensureReferralCode } from "@/lib/auth/referrals";
 import { prisma } from "@/lib/db/prisma";
@@ -12,10 +13,6 @@ import {
   getClientIp,
   rateLimitResponse,
 } from "@/lib/security/rate-limit";
-
-function publicSiteUrl() {
-  return (process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").replace(/\/+$/, "");
-}
 
 export async function POST(request: Request) {
   const userId = await getSessionUserId();
@@ -83,7 +80,7 @@ export async function POST(request: Request) {
   }
 
   const referralCode = await ensureReferralCode(userId);
-  const referralLink = `${publicSiteUrl()}/?ref=${encodeURIComponent(referralCode)}`;
+  const referralLink = `${getPublicSiteUrl()}/?ref=${encodeURIComponent(referralCode)}`;
 
   try {
     if (identity.channel === "email") {

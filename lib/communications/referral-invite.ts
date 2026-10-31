@@ -1,4 +1,5 @@
 import { getSmsIrConfig } from "@/lib/communications/sms-ir-config";
+import { getPublicSiteUrl } from "@/lib/site-url";
 
 const SMS_IR_VERIFY_URL = "https://api.sms.ir/v1/send/verify";
 const RESEND_EMAIL_URL = "https://api.resend.com/emails";
@@ -81,7 +82,8 @@ export async function sendReferralInviteEmail(input: {
   const safeInviterName = escapeHtml(inviterName);
   const safeReferralLink = escapeHtml(input.referralLink);
   const subject = `${inviterName} تو را به رواج دعوت کرده است`;
-  const text = `${inviterName} تو را به رواج دعوت کرده است.\n\nرواج جایی برای معرفی محصول‌ها، ثبت نیازها و همراهی با ایده‌های خوب است.\n\nبرای عضویت از این لینک استفاده کن:\n${input.referralLink}\n\nrawag.ir`;
+  const siteHost = new URL(getPublicSiteUrl()).host;
+  const text = `${inviterName} تو را به رواج دعوت کرده است.\n\nرواج جایی برای معرفی محصول‌ها، ثبت نیازها و همراهی با ایده‌های خوب است.\n\nبرای عضویت از این لینک استفاده کن:\n${input.referralLink}\n\n${siteHost}`;
 
   const response = await fetch(RESEND_EMAIL_URL, {
     method: "POST",
