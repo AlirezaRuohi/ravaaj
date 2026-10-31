@@ -28,7 +28,7 @@ const primaryChannels = [
     title: "پشتیبانی ایمیلی",
     description: "برای سؤال‌های عمومی و پیگیری‌ها",
     note: "پیگیری از طریق ایمیل",
-    href: "mailto:support@ravaj.com",
+    href: "mailto:support@ravaaj.ir",
     icon: <Mail className="h-7 w-7" />,
     iconClass: "bg-gradient-to-br from-violet-500 to-violet-700 text-white",
   },
@@ -471,7 +471,7 @@ export default function ContactPage() {
                 </h3>
                 <div className="mt-3 space-y-3">
                   <a
-                    href="mailto:support@ravaj.com"
+                    href="mailto:support@ravaaj.ir"
                     className="group flex cursor-pointer items-center gap-3 rounded-2xl border border-slate-100 p-3 transition duration-300 hover:-translate-y-0.5 hover:border-violet-300 hover:bg-violet-50/70 hover:shadow-sm active:scale-[.99]"
                   >
                     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-violet-100 text-violet-700 transition duration-300 group-hover:-rotate-6 group-hover:scale-110">
@@ -485,7 +485,7 @@ export default function ContactPage() {
                         dir="ltr"
                         className="mt-1 block break-all text-right text-xs font-semibold text-slate-700 [unicode-bidi:plaintext] sm:truncate"
                       >
-                        support@ravaj.com
+                        support@ravaaj.ir
                       </span>
                     </span>
                     <ChevronLeft className="h-4 w-4 text-slate-400 transition-transform duration-300 group-hover:-translate-x-1 group-hover:text-violet-600" />

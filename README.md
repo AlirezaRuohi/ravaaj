@@ -7,7 +7,7 @@
 از طریق SMS.ir برای موبایل و Resend برای ایمیل ارسال می‌شود:
 
 - **OTP موبایل:** قالب SMS.ir با شناسه `115980` و پارامتر `CODE`.
-- **OTP ایمیل:** ارسال از دامنه تاییدشده `rawag.ir` با Resend.
+- **OTP ایمیل:** ارسال از دامنه تاییدشده `ravaaj.ir` با Resend.
 - کد OTP در Production نه در پاسخ API و نه در لاگ نمایش داده نمی‌شود.
 - **پرداخت:** رجیستری قابل‌گسترش در `/admin/payment-gateways`؛ درگاه آزمایشی فقط برای کاربران
   منتخب ادمین نمایش داده می‌شود. رکورد با `mock=true` ذخیره می‌شود و برای آزمودن کل چرخه روی
@@ -130,7 +130,7 @@ verify امضای Provider و reconciliation، همان رجیستری و UI ا�
 Vercel تنظیم کنید. ورود ایمیلی با آماده‌بودن Resend فعال می‌شود، مگر اینکه
 `EMAIL_LOGIN_ENABLED=false` تنظیم شده باشد. برای فرم تماس نیز `CONTACT_NOTIFICATION_TO`
 لازم است. مقدار
-`NEXT_PUBLIC_SITE_URL` باید `https://rawag.ir` باشد. Migration دیگر هنگام Build اجرا نمی‌شود؛
+`NEXT_PUBLIC_SITE_URL` باید `https://www.ravaaj.ir` باشد. Migration دیگر هنگام Build اجرا نمی‌شود؛
 پیش از انتشار نسخه دارای Migration، `yarn release` را با متغیرهای Production در یک Job امن اجرا کنید.
 Workflow دستی `.github/workflows/release-database.yml` برای همین کار وجود دارد؛ Migration هرگز داخل
 Build یا Preview اجرا نمی‌شود. Workflow هفتگی `backup-restore-verify.yml` نیز Backup را واقعاً روی

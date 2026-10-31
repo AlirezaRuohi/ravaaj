@@ -1703,7 +1703,7 @@ export const termsSections: TermsSection[] = [
       },
       {
         "type": "bullet",
-        "text": "صفحه تماس با ما: rawag.ir/contact"
+        "text": "صفحه تماس با ما: www.ravaaj.ir/contact"
       },
       {
         "type": "paragraph",

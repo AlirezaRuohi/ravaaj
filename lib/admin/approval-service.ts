@@ -409,7 +409,7 @@ export async function expireStaleApprovalRequests(options: {
           data: { status: next.status, data: next as unknown as Prisma.InputJsonValue },
         });
         if (!result.count) return false;
-        await appendAdminAudit(tx, { actorEmail: "system@rawag.ir" }, {
+        await appendAdminAudit(tx, { actorEmail: "system@ravaaj.ir" }, {
           actionType: wasExecuting ? "second_approval_execution_stale" : "second_approval_expired",
           targetEntity: current.targetEntity,
           targetId: current.targetId,

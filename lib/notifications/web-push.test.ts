@@ -70,7 +70,7 @@ test("VAPID token is ES256 and validates against the configured public key", () 
   const config = parseWebPushConfig({
     publicKey: publicBytes.toString("base64url"),
     privateKey: privateKey.toString("base64url"),
-    subject: "https://rawag.ir",
+    subject: "https://www.ravaaj.ir",
   });
   assert.ok(config);
   const authorization = createVapidAuthorization("https://push.example.test/send/abc", config!, 2_000_000_000);
@@ -80,7 +80,7 @@ test("VAPID token is ES256 and validates against the configured public key", () 
   const [header, payload, signature] = match![1].split(".");
   const parsed = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
   assert.equal(parsed.aud, "https://push.example.test");
-  assert.equal(parsed.sub, "https://rawag.ir");
+  assert.equal(parsed.sub, "https://www.ravaaj.ir");
   assert.equal(parsed.exp, 2_000_043_200);
 
   const publicKey = crypto.createPublicKey({
@@ -115,4 +115,21 @@ test("Push endpoints are restricted to browser push-service hosts", () => {
     p256dh: client.getPublicKey().toString("base64url"),
     auth: crypto.randomBytes(16).toString("base64url"),
   }), /provider is not allowed/);
+});
+
+
+test("legacy VAPID mailto contacts are normalized to the canonical Ravaaj domain", () => {
+  const ecdh = crypto.createECDH("prime256v1");
+  ecdh.generateKeys();
+  const publicBytes = ecdh.getPublicKey();
+  const rawPrivateKey = ecdh.getPrivateKey();
+  const privateKey = Buffer.alloc(32);
+  rawPrivateKey.copy(privateKey, 32 - rawPrivateKey.length);
+  const config = parseWebPushConfig({
+    publicKey: publicBytes.toString("base64url"),
+    privateKey: privateKey.toString("base64url"),
+    subject: "mailto:security@rawag.ir",
+  });
+  assert.ok(config);
+  assert.equal(config.subject, "mailto:security@ravaaj.ir");
 });

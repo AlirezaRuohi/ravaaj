@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
 import { isNewsletterConfirmationExpired, newsletterTokenMatches } from "@/lib/communications/newsletter";
+import { getPublicSiteUrl } from "@/lib/site-url";
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const id = url.searchParams.get("id") || "";
   const token = url.searchParams.get("token") || "";
-  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").replace(/\/$/, "");
+  const siteUrl = getPublicSiteUrl();
   const row = await prisma.newsletterSubscriber.findUnique({ where: { id } });
   if (
     !row ||

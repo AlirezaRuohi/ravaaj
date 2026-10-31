@@ -1,21 +1,19 @@
 import { prisma } from "@/lib/db/prisma";
 import { webPushConfigured } from "@/lib/notifications/web-push";
+import { getPublicSiteUrl } from "@/lib/site-url";
+import { normalizeRavaajEmailAddress } from "@/lib/communications/email-domain";
 
 let providerCache: { expiresAt: number; reachable: boolean; domainVerified: boolean | null; status: string | null } | null = null;
 
 function senderDomain() {
   const sender = process.env.NOTIFICATION_EMAIL_FROM?.trim() || process.env.EMAIL_OTP_FROM?.trim() || "";
-  const match = sender.match(/<([^>]+)>/)?.[1] ?? sender;
-  const at = match.lastIndexOf("@");
-  return at > 0 ? match.slice(at + 1).trim().toLowerCase() : null;
+  const normalizedSender = normalizeRavaajEmailAddress(sender.match(/<([^>]+)>/)?.[1] ?? sender);
+  const at = normalizedSender.lastIndexOf("@");
+  return at > 0 ? normalizedSender.slice(at + 1).trim().toLowerCase() : null;
 }
 
 function siteOrigin() {
-  try {
-    return new URL(process.env.NEXT_PUBLIC_SITE_URL?.trim() || "https://rawag.ir").origin;
-  } catch {
-    return "https://rawag.ir";
-  }
+  return getPublicSiteUrl();
 }
 
 async function checkResendDomain() {

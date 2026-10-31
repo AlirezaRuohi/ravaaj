@@ -1,5 +1,6 @@
 import { getSmsIrConfig } from "@/lib/communications/sms-ir-config";
 import { getPublicSiteUrl } from "@/lib/site-url";
+import { normalizeRavaajEmailSender } from "@/lib/communications/email-domain";
 
 const SMS_IR_VERIFY_URL = "https://api.sms.ir/v1/send/verify";
 const RESEND_EMAIL_URL = "https://api.resend.com/emails";
@@ -70,9 +71,11 @@ export async function sendReferralInviteEmail(input: {
   referralLink: string;
 }) {
   const apiKey = process.env.RESEND_API_KEY?.trim();
-  const from =
+  const from = normalizeRavaajEmailSender(
     process.env.INVITE_EMAIL_FROM?.trim() ||
-    process.env.EMAIL_OTP_FROM?.trim();
+    process.env.EMAIL_OTP_FROM?.trim() ||
+    "",
+  );
 
   if (!apiKey || !from) {
     return { sent: false as const, reason: "not-configured" as const };

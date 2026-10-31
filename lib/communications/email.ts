@@ -1,4 +1,6 @@
 import { isContactEmailEnabled } from "@/lib/config/email-features";
+import { getPublicSiteUrl } from "@/lib/site-url";
+import { normalizeRavaajEmailAddress, normalizeRavaajEmailSender } from "@/lib/communications/email-domain";
 type ContactNotification = {
   trackingId: string;
   name: string;
@@ -10,7 +12,7 @@ type ContactNotification = {
 export async function sendContactNotification(data: ContactNotification) {
   if (!isContactEmailEnabled()) return { sent: false as const, reason: "not-configured" as const };
   const apiKey = process.env.RESEND_API_KEY!.trim();
-  const to = process.env.CONTACT_NOTIFICATION_TO!.trim();
+  const to = normalizeRavaajEmailAddress(process.env.CONTACT_NOTIFICATION_TO!.trim());
 
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
@@ -19,7 +21,7 @@ export async function sendContactNotification(data: ContactNotification) {
       Authorization: `Bearer ${apiKey}`,
     },
     body: JSON.stringify({
-      from: process.env.EMAIL_OTP_FROM?.trim() || "رواج <login@rawag.ir>",
+      from: normalizeRavaajEmailSender(process.env.EMAIL_OTP_FROM?.trim() || "رواج <login@ravaaj.ir>"),
       to: [to],
       subject: `[${data.trackingId}] پیام جدید تماس با رواج`,
       text: `نام: ${data.name}\nراه ارتباطی: ${data.contact}\nموضوع: ${data.subject}\n\n${data.message}`,
@@ -56,13 +58,7 @@ function escapeEmailHtml(value: string) {
 }
 
 function notificationTarget(targetHref?: string | null) {
-  const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim() || "https://rawag.ir";
-  let base: URL;
-  try {
-    base = new URL(configured);
-  } catch {
-    base = new URL("https://rawag.ir");
-  }
+  const base = new URL(getPublicSiteUrl());
   try {
     const target = new URL(targetHref || "/me", base);
     if (target.origin !== base.origin) return new URL("/me", base).toString();
@@ -74,7 +70,7 @@ function notificationTarget(targetHref?: string | null) {
 
 export async function sendUserAlertEmail(data: UserAlertEmail) {
   const apiKey = process.env.RESEND_API_KEY?.trim();
-  const configuredFrom = process.env.NOTIFICATION_EMAIL_FROM?.trim() || process.env.EMAIL_OTP_FROM?.trim();
+  const configuredFrom = normalizeRavaajEmailSender(process.env.NOTIFICATION_EMAIL_FROM?.trim() || process.env.EMAIL_OTP_FROM?.trim() || "");
   if (!apiKey || !configuredFrom || process.env.NOTIFICATION_EMAIL_ENABLED === "false") {
     return { sent: false as const, reason: "not-configured" as const };
   }
@@ -86,6 +82,7 @@ export async function sendUserAlertEmail(data: UserAlertEmail) {
   const safeBody = escapeEmailHtml(body);
   const safeCta = escapeEmailHtml(ctaLabel);
   const absoluteTarget = notificationTarget(data.targetHref);
+  const siteHost = new URL(getPublicSiteUrl()).host;
 
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
@@ -102,8 +99,8 @@ export async function sendUserAlertEmail(data: UserAlertEmail) {
         from: configuredFrom,
         to: [data.to],
         subject,
-        text: `${subject}\n\n${body}\n\n${ctaLabel}: ${absoluteTarget}\n\nرواج — rawag.ir`,
-        html: `<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"></head><body style="margin:0;background:#f6f4f9;font-family:Tahoma,'Segoe UI',Arial,sans-serif;color:#18151f"><table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center" style="padding:24px 12px"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#fff;border:1px solid #e7e1ed;border-radius:20px;overflow:hidden"><tr><td style="height:4px;background:#6d28d9;font-size:0;line-height:0">&nbsp;</td></tr><tr><td style="padding:26px;text-align:right"><div style="font-size:18px;font-weight:900;color:#6d28d9">رواج</div><div style="margin-top:2px;font-size:11px;color:#91899a">rawag.ir</div><h1 style="margin:20px 0 8px;font-size:21px;line-height:1.9;color:#18151f">${safeTitle}</h1><p style="margin:0;color:#6b6472;font-size:14px;line-height:2.1;white-space:pre-wrap">${safeBody}</p><a href="${absoluteTarget}" style="display:inline-block;margin-top:22px;background:#6d28d9;color:#fff;text-decoration:none;border-radius:12px;padding:11px 18px;font-size:13px;font-weight:900">${safeCta}</a><p style="margin:22px 0 0;border-top:1px solid #eee9f2;padding-top:16px;color:#958d9d;font-size:11px;line-height:1.9">این پیام برای اطلاع‌رسانی حساب رواج ارسال شده است. تنظیمات دریافت را از حساب خودت می‌توانی تغییر بدهی.</p></td></tr></table></td></tr></table></body></html>`,
+        text: `${subject}\n\n${body}\n\n${ctaLabel}: ${absoluteTarget}\n\nرواج — ${siteHost}`,
+        html: `<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"></head><body style="margin:0;background:#f6f4f9;font-family:Tahoma,'Segoe UI',Arial,sans-serif;color:#18151f"><table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center" style="padding:24px 12px"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#fff;border:1px solid #e7e1ed;border-radius:20px;overflow:hidden"><tr><td style="height:4px;background:#6d28d9;font-size:0;line-height:0">&nbsp;</td></tr><tr><td style="padding:26px;text-align:right"><div style="font-size:18px;font-weight:900;color:#6d28d9">رواج</div><div style="margin-top:2px;font-size:11px;color:#91899a">${siteHost}</div><h1 style="margin:20px 0 8px;font-size:21px;line-height:1.9;color:#18151f">${safeTitle}</h1><p style="margin:0;color:#6b6472;font-size:14px;line-height:2.1;white-space:pre-wrap">${safeBody}</p><a href="${absoluteTarget}" style="display:inline-block;margin-top:22px;background:#6d28d9;color:#fff;text-decoration:none;border-radius:12px;padding:11px 18px;font-size:13px;font-weight:900">${safeCta}</a><p style="margin:22px 0 0;border-top:1px solid #eee9f2;padding-top:16px;color:#958d9d;font-size:11px;line-height:1.9">این پیام برای اطلاع‌رسانی حساب رواج ارسال شده است. تنظیمات دریافت را از حساب خودت می‌توانی تغییر بدهی.</p></td></tr></table></td></tr></table></body></html>`,
         tags: data.deliveryId ? [{ name: "rawag_delivery_id", value: data.deliveryId.slice(0, 256) }] : undefined,
       }),
       signal: AbortSignal.timeout(10_000),

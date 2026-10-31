@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { normalizeRavaajMailtoSubject } from "@/lib/communications/email-domain";
 
 const MAX_PUSH_PAYLOAD_BYTES = 3000;
 const DEFAULT_RECORD_SIZE = 4096;
@@ -51,7 +52,7 @@ function decodeBase64Url(value: string, label: string) {
 
 function normalizeVapidSubject(value: string) {
   const subject = value.trim();
-  if (subject.startsWith("mailto:") && subject.length > 7) return subject;
+  if (subject.startsWith("mailto:") && subject.length > 7) return normalizeRavaajMailtoSubject(subject);
   try {
     const url = new URL(subject);
     if (url.protocol === "https:") return url.origin;

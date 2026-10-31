@@ -21,8 +21,9 @@ import { serializeJsonLd } from "@/lib/seo/json-ld";
 import AboutMotion from "./AboutMotion";
 import AdditionalTeamMembers from "./AdditionalTeamMembers";
 import styles from "./about.module.css";
+import { getPublicSiteUrl } from "@/lib/site-url";
 
-const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").replace(/\/$/, "");
+const SITE_URL = getPublicSiteUrl();
 const HERO_IMAGE = "/images/about/hero.webp";
 
 export const metadata: Metadata = {

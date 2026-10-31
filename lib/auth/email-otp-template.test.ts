@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { buildEmailOtpContent } from "@/lib/auth/delivery";
+import { normalizeRavaajEmailAddress, normalizeRavaajEmailSender, normalizeRavaajMailtoSubject } from "@/lib/communications/email-domain";
 
 const loginCode = "012345";
 const loginValidity = "۹۰ ثانیه";
@@ -104,4 +105,13 @@ test("dynamic values are escaped before interpolation into OTP HTML", () => {
   assert.ok(content.html.includes("۹۰ &lt;ثانیه&gt; &amp; &quot;کمتر&quot;"));
   assert.doesNotMatch(content.html, /12<&"/);
   assert.doesNotMatch(content.html, /<ثانیه>/);
+});
+
+
+test("legacy Rawag email addresses are normalized to the canonical Ravaaj domain", () => {
+  assert.equal(normalizeRavaajEmailAddress("login@rawag.ir"), "login@ravaaj.ir");
+  assert.equal(normalizeRavaajEmailAddress("team@www.rawag.ir"), "team@ravaaj.ir");
+  assert.equal(normalizeRavaajEmailAddress("person@example.com"), "person@example.com");
+  assert.equal(normalizeRavaajEmailSender("رواج <login@rawag.ir>"), "رواج <login@ravaaj.ir>");
+  assert.equal(normalizeRavaajMailtoSubject("mailto:security@rawag.ir"), "mailto:security@ravaaj.ir");
 });
