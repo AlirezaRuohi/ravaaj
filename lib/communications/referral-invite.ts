@@ -1,5 +1,6 @@
 import { getSmsIrConfig } from "@/lib/communications/sms-ir-config";
 import { getPublicSiteUrl } from "@/lib/site-url";
+import { getRavaajSupportEmailAddress, normalizeRavaajEmailSender } from "@/lib/communications/email-domain";
 
 const SMS_IR_VERIFY_URL = "https://api.sms.ir/v1/send/verify";
 const RESEND_EMAIL_URL = "https://api.resend.com/emails";
@@ -70,9 +71,11 @@ export async function sendReferralInviteEmail(input: {
   referralLink: string;
 }) {
   const apiKey = process.env.RESEND_API_KEY?.trim();
-  const from =
+  const from = normalizeRavaajEmailSender(
     process.env.INVITE_EMAIL_FROM?.trim() ||
-    process.env.EMAIL_OTP_FROM?.trim();
+    process.env.EMAIL_OTP_FROM?.trim() ||
+    "",
+  );
 
   if (!apiKey || !from) {
     return { sent: false as const, reason: "not-configured" as const };
@@ -94,6 +97,7 @@ export async function sendReferralInviteEmail(input: {
     body: JSON.stringify({
       from,
       to: [input.to],
+      reply_to: getRavaajSupportEmailAddress(),
       subject,
       text,
       html: `<!doctype html><html lang="fa" dir="rtl"><body style="margin:0;background:#f6f4f9;font-family:Tahoma,Arial,sans-serif;color:#18151f"><table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center" style="padding:24px 12px"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:520px;background:#fff;border:1px solid #e7e1ed;border-radius:20px"><tr><td style="padding:28px;text-align:right"><div style="font-size:18px;font-weight:900;color:#6d28d9">رواج</div><h1 style="margin:20px 0 10px;font-size:21px;line-height:1.8">دعوت‌نامه عضویت در رواج</h1><p style="margin:0;color:#625b69;font-size:14px;line-height:2"><strong>${safeInviterName}</strong> تو را به رواج دعوت کرده است؛ جایی برای معرفی محصول‌ها، ثبت نیازها و همراهی با ایده‌های خوب.</p><a href="${safeReferralLink}" style="display:inline-block;margin-top:22px;background:#6d28d9;color:#fff;text-decoration:none;border-radius:12px;padding:12px 20px;font-size:13px;font-weight:900">پذیرفتن دعوت</a><p style="margin:22px 0 0;color:#9a93a0;font-size:11px;line-height:1.9">این پیام توسط یکی از کاربران رواج برایت ارسال شده است.</p></td></tr></table></td></tr></table></body></html>`,

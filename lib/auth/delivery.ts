@@ -1,5 +1,7 @@
 import type { AuthChannel } from "@/lib/auth/identity";
 import { getSmsIrConfig } from "@/lib/communications/sms-ir-config";
+import { getPublicSiteUrl } from "@/lib/site-url";
+import { getRavaajSupportEmailAddress, normalizeRavaajEmailAddress } from "@/lib/communications/email-domain";
 
 const SMS_IR_VERIFY_URL = "https://api.sms.ir/v1/send/verify";
 
@@ -149,6 +151,8 @@ export function buildEmailOtpContent(input: {
   const copy = emailOtpCopy(input.purpose, input.code);
   const securityNote =
     "اگر این درخواست را ثبت نکرده‌اید، این پیام را نادیده بگیرید. کد را در اختیار دیگران قرار ندهید.";
+  const siteUrl = getPublicSiteUrl();
+  const siteHost = new URL(siteUrl).host;
   const preheader = `${copy.preheaderLabel}: ${input.code}`;
   const text = `${preheader}
 ${copy.description}
@@ -159,7 +163,7 @@ ${copy.description}
 ${securityNote}
 
 رواج
-rawag.ir`;
+${siteHost}`;
 
   const htmlSubject = escapeEmailHtml(copy.subject);
   const htmlPreheader = escapeEmailHtml(preheader);
@@ -203,8 +207,8 @@ rawag.ir`;
                 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
                   <tr>
                     <td align="center" style="text-align:center;">
-                      <a href="https://rawag.ir" style="color:#211f26;text-decoration:none;font-size:20px;line-height:1.6;font-weight:800;">رواج</a>
-                      <span style="display:block;margin-top:1px;color:#8a8490;font-size:12px;line-height:1.7;">rawag.ir</span>
+                      <a href="${siteUrl}" style="color:#211f26;text-decoration:none;font-size:20px;line-height:1.6;font-weight:800;">رواج</a>
+                      <span style="display:block;margin-top:1px;color:#8a8490;font-size:12px;line-height:1.7;">${siteHost}</span>
                     </td>
                   </tr>
                   <tr>
@@ -230,7 +234,7 @@ rawag.ir`;
                     <td style="padding-top:18px;color:#716b76;font-size:13px;line-height:1.95;text-align:right;">${htmlSecurityNote}</td>
                   </tr>
                   <tr>
-                    <td style="padding-top:18px;border-top:1px solid #efedf1;color:#9a949f;font-size:11px;line-height:1.8;text-align:center;">رواج · rawag.ir</td>
+                    <td style="padding-top:18px;border-top:1px solid #efedf1;color:#9a949f;font-size:11px;line-height:1.8;text-align:center;">رواج · ${siteHost}</td>
                   </tr>
                 </table>
               </td>
@@ -247,7 +251,7 @@ rawag.ir`;
 
 function brandedEmailSender(configuredFrom: string) {
   const match = configuredFrom.match(/<([^<>]+)>/);
-  const address = (match?.[1] ?? configuredFrom).trim();
+  const address = normalizeRavaajEmailAddress((match?.[1] ?? configuredFrom).trim());
   return `رواج <${address}>`;
 }
 
@@ -267,7 +271,7 @@ async function sendEmailOtp(
     ? brandedEmailSender(configuredFrom)
     : process.env.NODE_ENV === "production"
       ? ""
-      : "رواج <login@rawag.ir>";
+      : "رواج <login@ravaaj.ir>";
   if (!apiKey) throw deliveryError("configuration", "RESEND_API_KEY تنظیم نشده است.");
   if (!from) throw deliveryError("configuration", "EMAIL_OTP_FROM در محیط Production تنظیم نشده است.");
 
@@ -291,6 +295,7 @@ async function sendEmailOtp(
       body: JSON.stringify({
         from,
         to: [email],
+        reply_to: getRavaajSupportEmailAddress(),
         subject: content.subject,
         text: content.text,
         html: content.html,

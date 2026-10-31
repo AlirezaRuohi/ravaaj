@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { sendSmsMessage } from "@/lib/communications/sms";
+import { getPublicSiteUrl } from "@/lib/site-url";
 
 const MAX_ATTEMPTS = 5;
 const PROCESSING_STALE_MS = 10 * 60_000;
@@ -95,7 +96,7 @@ export async function runLaunchReminderDelivery(
     try {
       const delivery = await sendSmsMessage(
         row.phone,
-        `«${row.productTitle}» در رواج رونمایی شد.\nhttps://rawag.ir/products/${encodeURIComponent(row.productSlug)}`,
+        `«${row.productTitle}» در رواج رونمایی شد.\n${getPublicSiteUrl()}/products/${encodeURIComponent(row.productSlug)}`,
       );
       await prisma.launchReminder.update({
         where: { id: row.id },

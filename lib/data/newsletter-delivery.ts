@@ -3,6 +3,8 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { newsletterUnsubscribeToken } from "@/lib/communications/newsletter";
 import { isNewsletterEmailEnabled } from "@/lib/config/email-features";
+import { getPublicSiteUrl } from "@/lib/site-url";
+import { getRavaajSupportEmailAddress, normalizeRavaajEmailSender } from "@/lib/communications/email-domain";
 
 type JsonObject = Record<string, unknown>;
 
@@ -28,8 +30,9 @@ async function sendEmail(input: { email: string; subject: string; body: string; 
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
     body: JSON.stringify({
-      from: process.env.NEWSLETTER_FROM?.trim() || process.env.EMAIL_OTP_FROM?.trim() || "رواج <login@rawag.ir>",
+      from: normalizeRavaajEmailSender(process.env.NEWSLETTER_FROM?.trim() || process.env.EMAIL_OTP_FROM?.trim() || "رواج <login@ravaaj.ir>"),
       to: [input.email],
+      reply_to: getRavaajSupportEmailAddress(),
       subject: input.subject,
       text: `${input.body}\n\nلغو عضویت: ${input.unsubscribeUrl}`,
       html: `<div dir="rtl" style="font-family:Tahoma,Arial,sans-serif;line-height:2;color:#172033"><div>${escapeHtml(input.body).replaceAll("\n", "<br>")}</div><hr style="border:0;border-top:1px solid #eee;margin:24px 0"><p style="font-size:12px"><a href="${escapeHtml(input.unsubscribeUrl)}">لغو عضویت از خبرنامه رواج</a></p></div>`,
@@ -98,7 +101,7 @@ export async function runNewsletterCampaignDelivery(now = new Date(), options: {
       processed += 1;
       const recordId = existing?.id || `DEL-${crypto.createHash("sha256").update(`${campaign.recordId}:${subscriber.id}`).digest("hex").slice(0, 28).toUpperCase()}`;
       const attempts = (existing?.attempts ?? 0) + 1;
-      const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").replace(/\/$/, "");
+      const siteUrl = getPublicSiteUrl();
       const unsubscribeUrl = `${siteUrl}/api/newsletter/unsubscribe?id=${encodeURIComponent(subscriber.id)}&token=${encodeURIComponent(newsletterUnsubscribeToken(subscriber.id))}`;
 
       try {

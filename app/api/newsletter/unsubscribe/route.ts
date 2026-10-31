@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
 import { newsletterUnsubscribeTokenMatches } from "@/lib/communications/newsletter";
+import { getPublicSiteUrl } from "@/lib/site-url";
 
 function escapeHtml(value: string) {
   return value.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" })[char] ?? char);
@@ -16,7 +17,7 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const id = url.searchParams.get("id") || "";
   const token = url.searchParams.get("token") || "";
-  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").replace(/\/$/, "");
+  const siteUrl = getPublicSiteUrl();
   const { row, valid } = await validRequest(id, token);
   if (!row || !valid) {
     return NextResponse.redirect(`${siteUrl}/?newsletter=invalid`);
@@ -28,7 +29,7 @@ export async function POST(request: Request) {
   const form = await request.formData();
   const id = String(form.get("id") ?? "");
   const token = String(form.get("token") ?? "");
-  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").replace(/\/$/, "");
+  const siteUrl = getPublicSiteUrl();
   const { row, valid } = await validRequest(id, token);
   if (!row || !valid) return NextResponse.redirect(`${siteUrl}/?newsletter=invalid`, 303);
   await prisma.newsletterSubscriber.update({
