@@ -808,6 +808,8 @@ async function handlePOST(req: Request) {
     const guard = checkSlugAccess(session, "comments", "create");
     if (guard !== true) return forbidden(guard);
     const body = await req.json().catch(() => ({}));
+    if (body?.status === "removed" || body?.moderationStatus === "removed")
+      return json({ error: "ثبت مستقیم کامنت در وضعیت حذف‌شده مجاز نیست؛ از سیستم بایگانی استفاده کن." }, { status: 409 });
     const result = await createAdminComment(body, { actorEmail: session.email, actorAdminId: session.adminId });
     if (!result.ok) return json({ status: "error", error_code: "COMMENT_CREATE_FAILED", error: result.error }, { status: result.status });
     return json({ request_id: crypto.randomUUID(), status: "ok", message: result.message, data: result.data }, { status: result.status ?? 201 });

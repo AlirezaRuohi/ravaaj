@@ -1823,7 +1823,7 @@ type ActionParams = {
 
 async function deleteRecord(entity: EntityKind, id: string, params: ActionParams): Promise<boolean> {
   const { isArchiveKind, stageDeletion } = await import("@/lib/admin/deletion-archive");
-  if (!isArchiveKind(String(entity)) || entity === "replies") {
+  if (!isArchiveKind(String(entity)) || String(entity) === "replies") {
     throw new Error("این نوع رکورد از سیستم بایگانی جدید پشتیبانی نمی‌کند؛ حذف مستقیم مسدود است.");
   }
   const result = await stageDeletion(String(entity) as Exclude<import("@/lib/admin/deletion-archive").ArchiveKind, "replies">, id, {

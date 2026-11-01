@@ -520,7 +520,7 @@ function DeleteCommentDialog({ record, reason, saving, onReason, onCancel, onCon
     <div className="fixed inset-0 z-[75] grid place-items-center bg-slate-950/40 p-4 backdrop-blur-sm" role="dialog" aria-modal="true">
       <div className="w-full max-w-md overflow-hidden rounded-[1.5rem] bg-white shadow-2xl ring-1 ring-slate-200">
         <div className="border-b border-rose-100 bg-rose-50 p-4">
-          <p className="text-sm font-black text-rose-700">حذف کامنت</p>
+          <p className="text-sm font-black text-rose-700">{record.replyParentId ? "انتقال پاسخ به بایگانی" : "انتقال کامنت به بایگانی"}</p>
           <p className="mt-1 text-xs font-bold leading-6 text-rose-600">این مورد به بایگانی منتقل می‌شود. حذف دائمی فقط از بایگانی و با دسترسی مدیر کل انجام می‌شود.</p>
         </div>
         <div className="space-y-3 p-4">
