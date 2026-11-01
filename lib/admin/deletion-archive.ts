@@ -1,4 +1,5 @@
 import { Prisma, ReviewStatus } from "@prisma/client";
+import { EXTRA_KINDS, isExtraKind, stageExtendedDeletion, manageExtendedDeletion } from "@/lib/admin/deletion-archive-extended";
 import { prisma } from "@/lib/db/prisma";
 import { deleteAdminProduct } from "@/lib/admin/product-management";
 import { deleteAdminUser } from "@/lib/admin/store";
@@ -6,7 +7,7 @@ import { deleteMediaAsset } from "@/lib/admin/media-management";
 import { writeAdminAudit } from "@/lib/admin/audit-service";
 
 export const ARCHIVE_ENTITY = "deletionArchive";
-export const KINDS = ["products", "media", "users"] as const;
+export const KINDS = ["products", "media", "users", ...EXTRA_KINDS] as const;
 export type ArchiveKind = (typeof KINDS)[number];
 export type Actor = { actorAdminId: string; actorEmail: string; ipAddress?: string; userAgent?: string };
 type Result = { ok: true; message: string; data?: Record<string, unknown> } | { ok: false; status: number; error: string };
@@ -39,6 +40,7 @@ async function audit(actor: Actor, actionType: string, row: Snapshot, reason = r
 }
 
 export async function stageDeletion(kind: ArchiveKind, lookup: string, actor: Actor, reason: string, forceDetach = false): Promise<Result> {
+  if (isExtraKind(kind)) return stageExtendedDeletion(kind, lookup, actor, reason);
   if (reason.trim().length < 5 || reason.trim().length > 1200) return { ok: false, status: 400, error: "دلیل حذف باید بین ۵ تا ۱۲۰۰ نویسه باشد." };
   const id = lookup.trim();
   if (!id) return { ok: false, status: 400, error: "شناسه معتبر نیست." };
@@ -123,14 +125,22 @@ export async function listDeletionArchive() {
     where: { entity: ARCHIVE_ENTITY, status: "archived" },
     orderBy: { createdAt: "desc" }, select: { data: true, createdAt: true },
   });
-  const items = rows.map((r) => ({ ...(obj(r.data) as unknown as Snapshot), archivedAt: text(obj(r.data).archivedAt) || r.createdAt.toISOString() }))
-    .filter((r) => isArchiveKind(r.kind));
-  const names: Record<ArchiveKind, string> = { products: "محصولات", media: "رسانه‌ها", users: "کاربران" };
+  const items = rows.map((r) => {
+    const data = obj(r.data);
+    return {
+      kind: text(data.kind), id: text(data.id), title: text(data.title),
+      status: text(data.status), reason: text(data.reason),
+      archivedAt: text(data.archivedAt) || r.createdAt.toISOString(),
+      by: text(data.by), legacy: data.legacy === true,
+    };
+  }).filter((r) => isArchiveKind(r.kind));
+  const names: Record<ArchiveKind, string> = { products: "محصولات", media: "رسانه‌ها", users: "کاربران", comments: "کامنت‌ها", replies: "پاسخ‌ها", tickets: "تیکت‌ها", ticketMessages: "پیام‌های تیکت", complaints: "شکایت‌ها", needs: "نیازها", campaigns: "همراهی‌ها", blog: "مقالات", categories: "دسته‌بندی‌ها", referralLinks: "لینک‌های دعوت" };
   const categories = KINDS.map((kind) => ({ kind, title: names[kind], count: items.filter((r) => r.kind === kind).length })).filter((r) => r.count > 0);
   return { categories, items };
 }
 
 export async function manageDeletion(kind: ArchiveKind, id: string, action: "restore" | "purge", actor: Actor, reason: string): Promise<Result> {
+  if (isExtraKind(kind)) return manageExtendedDeletion(kind, id, action, actor, reason);
   const rec = await prisma.adminRecord.findUnique({ where: { entity_recordId: { entity: ARCHIVE_ENTITY, recordId: keyOf(kind, id) } } });
   if (!rec || rec.status !== "archived") return { ok: false, status: 404, error: "آیتم بایگانی پیدا نشد." };
   const snapshot = obj(rec.data) as unknown as Snapshot;
@@ -180,12 +190,22 @@ export async function manageDeletion(kind: ArchiveKind, id: string, action: "res
       if (!result.ok) return { ok: false, status: result.status, error: result.error };
       await prisma.adminRecord.delete({ where: { id: rec.id } });
     } else if (kind === "products") {
-      const [campaigns, discussions, paymentOrders] = await Promise.all([
-        prisma.campaign.count({ where: { productId: id } }),
-        prisma.discussion.count({ where: { productId: id } }),
-        prisma.promotionOrder.count({ where: { productId: id } }),
-      ]);
-      if (campaigns || discussions || paymentOrders) return { ok: false, status: 409, error: "محصول دارای همراهی، گفت‌وگو یا سفارش متصل است. حذف دائمی تا تعیین تکلیف وابستگی‌ها مسدود است." };
+      const product = await prisma.product.findUnique({
+        where: { id },
+        select: {
+          status: true,
+          _count: { select: {
+            campaigns: true, discussions: true, promotionOrders: true, reactions: true,
+            entityInteractions: true, analyticsEvents: true, interactionEvents: true,
+            analyticsDaily: true, growthFeedbackForms: true, performanceAlertRules: true,
+            specialOffers: true,
+          } },
+        },
+      });
+      if (product?.status !== ReviewStatus.removed) throw new Error("ARCHIVE_CHANGED");
+      if (Object.values(product._count).some((count) => count > 0)) {
+        return { ok: false, status: 409, error: "محصول سابقه همراهی، گفت‌وگو، سفارش، تعامل یا داده تحلیلی متصل دارد؛ حذف دائمی تا تعیین تکلیف همه وابستگی‌ها مسدود است." };
+      }
       await prisma.$transaction(async (tx) => {
         const product = await tx.product.findUnique({ where: { id }, select: { status: true } });
         if (product?.status !== ReviewStatus.removed) throw new Error("ARCHIVE_CHANGED");
@@ -193,19 +213,41 @@ export async function manageDeletion(kind: ArchiveKind, id: string, action: "res
         await tx.adminRecord.delete({ where: { id: rec.id } });
       });
     } else {
-      const [products, needs, campaigns, payments, memberships, referrals, wallet, transactions, reservations] = await Promise.all([
-        prisma.product.count({ where: { creatorId: id } }),
-        prisma.need.count({ where: { authorUserId: id } }),
-        prisma.campaign.count({ where: { creatorId: id } }),
-        prisma.payment.count({ where: { userId: id } }),
-        prisma.workspaceMember.count({ where: { userId: id } }),
-        prisma.user.count({ where: { referredById: id } }),
-        prisma.walletAccount.findUnique({ where: { userId: id }, select: { cashBalance: true, bonusBalance: true, reservedCash: true, reservedBonus: true } }),
-        prisma.walletTransaction.count({ where: { userId: id } }),
-        prisma.walletReservation.count({ where: { userId: id } }),
-      ]);
-      const hasMoney = wallet ? [wallet.cashBalance, wallet.bonusBalance, wallet.reservedCash, wallet.reservedBonus].some((amount) => amount !== 0) : false;
-      if (products || needs || campaigns || payments || memberships || referrals || hasMoney || transactions || reservations) return { ok: false, status: 409, error: "کاربر وابستگی محتوایی، مالی یا سازمانی دارد؛ حذف دائمی تا تعیین تکلیف این وابستگی‌ها مسدود است." };
+      const user = await prisma.user.findUnique({
+        where: { id },
+        select: {
+          status: true,
+          adminAccount: { select: { id: true } },
+          creator: { select: { id: true } },
+          mergedInto: { select: { id: true } },
+          walletAccount: { select: { cashBalance: true, bonusBalance: true, reservedCash: true, reservedBonus: true } },
+          _count: { select: {
+            products: true, needs: true, campaigns: true, payments: true, campaignOrders: true,
+            campaignStopRequests: true, discussionReports: true, discussions: true, replies: true,
+            reactions: true, interactions: true, notifications: true, notificationPushSubscriptions: true,
+            notificationDeliveries: true, notificationEventsOwned: true, notificationEventsActed: true,
+            supportTickets: true, paymentGatewayAccess: true, launchReminders: true, contactMessages: true,
+            mediaUploadSessions: true, mediaQuotaLedgers: true, mediaProcessingJobs: true, mediaAssets: true,
+            mediaMetricEvents: true, walletTransactions: true, walletReservations: true, createdWorkspaces: true,
+            workspaceMemberships: true, workspaceInvitesSent: true, collaborationInvitesSent: true,
+            collaborationInvitesReceived: true, publicTeamMemberships: true, productsCreated: true,
+            needsCreated: true, campaignsCreated: true, promotionOrdersCreated: true, analyticsEvents: true,
+            productAnalyticsEvents: true, productInteractionEvents: true, b2bPurchasesCreated: true,
+            needDemandSignals: true, followedWorkspaces: true, passwordResetRequests: true,
+            passwordHistories: true, plusGiftGrants: true, growthFeedbackFormsCreated: true,
+            growthFeedbackResponses: true, performanceAlertRulesCreated: true, productSpecialOffersCreated: true,
+            referrals: true, mergedAccounts: true,
+          } },
+        },
+      });
+      if (!user || user.status !== "removed" || user.adminAccount) throw new Error("ARCHIVE_CHANGED");
+      const hasMoney = user.walletAccount
+        ? [user.walletAccount.cashBalance, user.walletAccount.bonusBalance, user.walletAccount.reservedCash, user.walletAccount.reservedBonus].some((amount) => amount !== 0)
+        : false;
+      const hasLinkedRecords = Object.values(user._count).some((count) => count > 0);
+      if (user.creator || user.mergedInto || hasLinkedRecords || hasMoney) {
+        return { ok: false, status: 409, error: "کاربر سابقه محتوایی، مالی، تعاملی، رسانه‌ای یا سازمانی دارد؛ حذف دائمی تا تعیین تکلیف همه وابستگی‌ها مسدود است." };
+      }
       await prisma.$transaction(async (tx) => {
         const user = await tx.user.findUnique({ where: { id }, select: { status: true, adminAccount: { select: { id: true } } } });
         if (user?.status !== "removed" || user.adminAccount) throw new Error("ARCHIVE_CHANGED");

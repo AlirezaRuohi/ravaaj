@@ -188,10 +188,9 @@ export async function deleteReferralLink(code: string) {
   const clean = normalizeInviteCode(code);
   const existing = await getReferralLink(clean);
   if (!existing) return { ok: false as const, status: 404, message: "لینک اختصاصی پیدا نشد یا قبلاً حذف شده است." };
-  await prisma.$transaction(async (tx) => {
-    await tx.referralLinkVisit.deleteMany({ where: { code: clean } });
-    await tx.referralLinkSignup.deleteMany({ where: { code: clean } });
-    await tx.adminRecord.delete({ where: { entity_recordId: { entity: ENTITY, recordId: clean } } });
+  await prisma.adminRecord.update({
+    where: { entity_recordId: { entity: ENTITY, recordId: clean } },
+    data: { status: "deleted" },
   });
   return { ok: true as const, link: existing };
 }

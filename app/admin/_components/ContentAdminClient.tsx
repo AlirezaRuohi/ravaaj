@@ -1346,7 +1346,7 @@ export function ContentAdminClient({
         <AdminConfirmDialog
           open={Boolean(deleteCandidate)}
           title={`حذف ${copy.singular}`}
-          description={deleteCandidate ? `${copy.singular} «${deleteCandidate.title}» به حالت حذف‌شده منتقل شود؟ تاریخچه و Audit حفظ خواهد شد.` : ""}
+          description={deleteCandidate ? `${copy.singular} «${deleteCandidate.title}» به بایگانی منتقل شود؟ حذف دائمی فقط از بایگانی و با مجوز مدیر کل انجام می‌شود.` : ""}
           confirmLabel={`حذف ${copy.singular}`}
           onCancel={() => setDeleteCandidate(null)}
           onConfirm={confirmDeleteItem}
@@ -1500,7 +1500,7 @@ export function ContentAdminClient({
         <AdminConfirmDialog
           open={Boolean(deleteCandidate)}
           title={`حذف ${copy.singular}`}
-          description={deleteCandidate ? `${copy.singular} «${deleteCandidate.title}» به حالت حذف‌شده منتقل شود؟ تاریخچه و Audit حفظ خواهد شد.` : ""}
+          description={deleteCandidate ? `${copy.singular} «${deleteCandidate.title}» به بایگانی منتقل شود؟ حذف دائمی فقط از بایگانی و با مجوز مدیر کل انجام می‌شود.` : ""}
           confirmLabel={`حذف ${copy.singular}`}
           onCancel={() => setDeleteCandidate(null)}
           onConfirm={confirmDeleteItem}

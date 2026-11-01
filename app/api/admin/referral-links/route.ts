@@ -4,7 +4,8 @@ import { hasPermission } from "@/lib/auth/admin-rbac";
 import { prisma } from "@/lib/db/prisma";
 import { ensureReferralCode } from "@/lib/auth/referrals";
 import { referralLinkMetrics } from "@/lib/auth/referral-analytics";
-import { createReferralLink, deleteReferralLink, listAdminReferralLinks, updateReferralLink } from "@/lib/auth/referral-links";
+import { createReferralLink, listAdminReferralLinks, updateReferralLink } from "@/lib/auth/referral-links";
+import { stageDeletion } from "@/lib/admin/deletion-archive";
 import { writeAdminAudit } from "@/lib/admin/audit-service";
 import { getPublicSiteUrl } from "@/lib/site-url";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
@@ -141,11 +142,12 @@ export async function DELETE(request: Request) {
   if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ message: "درخواست معتبر نیست." }, { status: 400 });
   const code = (body as Record<string, unknown>).code;
   if (typeof code !== "string" || !code.trim() || code.length > 32) return NextResponse.json({ message: "شناسه لینک معتبر نیست." }, { status: 400 });
-  const result = await deleteReferralLink(code);
-  if (!result.ok) return NextResponse.json({ ok: false, message: result.message }, { status: result.status });
-  await writeAdminAudit(
-    { actorAdminId: session.adminId, actorEmail: session.email, ipAddress: getClientIp(request), userAgent: request.headers.get("user-agent") ?? undefined },
-    { actionType: "referral_link_delete", targetEntity: "referralAliases", targetId: result.link.code, before: { code: result.link.code, kind: result.link.kind, ownerUserId: result.link.ownerUserId, active: result.link.active }, after: { status: "deleted" }, reason: "حذف لینک اختصاصی از فهرست فعال توسط ادمین" },
-  );
-  return NextResponse.json({ ok: true, message: "لینک از فهرست حذف شد و دیگر معتبر نیست. سابقه حسابرسی و دعوت‌های قبلی محفوظ ماند." });
+  const result = await stageDeletion("referralLinks", code.trim(), {
+    actorAdminId: session.adminId,
+    actorEmail: session.email,
+    ipAddress: getClientIp(request),
+    userAgent: request.headers.get("user-agent") ?? undefined,
+  }, "حذف لینک دعوت از فهرست فعال توسط ادمین");
+  if (!result.ok) return NextResponse.json({ ok: false, message: result.error }, { status: result.status });
+  return NextResponse.json({ ok: true, message: result.message });
 }

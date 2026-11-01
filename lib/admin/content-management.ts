@@ -918,7 +918,7 @@ export async function listAdminNeeds(params?: { q?: string; status?: string; ris
   }
   if (params?.contentKind) filters.push({ contentKind: params.contentKind });
   const where: Prisma.NeedWhereInput = filters.length ? { AND: filters } : {};
-  if (Object.values(ReviewStatus).includes(status as ReviewStatus)) where.status = status as ReviewStatus;
+  if (Object.values(ReviewStatus).includes(status as ReviewStatus) && status !== ReviewStatus.removed) where.status = status as ReviewStatus;
   if (Object.values(RiskLevel).includes(risk as RiskLevel)) where.riskLevel = risk as RiskLevel;
 
   const [rows, total] = await Promise.all([
@@ -1137,7 +1137,7 @@ export async function listAdminCampaigns(params?: { q?: string; status?: string;
       [field]: { contains: q, mode: "insensitive" },
     })) as Prisma.CampaignWhereInput[];
   }
-  if (Object.values(ReviewStatus).includes(status as ReviewStatus)) where.status = status as ReviewStatus;
+  if (Object.values(ReviewStatus).includes(status as ReviewStatus) && status !== ReviewStatus.removed) where.status = status as ReviewStatus;
   if (Object.values(RiskLevel).includes(risk as RiskLevel)) where.riskLevel = risk as RiskLevel;
 
   const [rows, total] = await Promise.all([

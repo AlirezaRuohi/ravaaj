@@ -1,16 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Archive, ArrowRight, Loader2, RotateCcw, ShieldAlert, Trash2, Package, Image as ImageIcon, Users } from "lucide-react";
+import { Archive, ArrowRight, Loader2, RotateCcw, ShieldAlert, Trash2, Package, Image as ImageIcon, Users, MessageSquare, MessageCircle, LifeBuoy, ShieldCheck, Lightbulb, Handshake, BookOpen, Layers, Link2 } from "lucide-react";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { Button, Card, PageHeader } from "./AdminPrimitives";
 
-type Kind = "products" | "media" | "users";
+type Kind = "products" | "media" | "users" | "comments" | "replies" | "tickets" | "ticketMessages" | "complaints" | "needs" | "campaigns" | "blog" | "categories" | "referralLinks";
 type Category = { kind: Kind; title: string; count: number };
-type Entry = { kind: Kind; id: string; title: string; status: string; reason: string; archivedAt: string; by: string };
+type Entry = { kind: Kind; id: string; title: string; status: string; reason: string; archivedAt: string; by: string; legacy?: boolean };
 type Pending = { entry: Entry; action: "restore" | "purge" };
 
-const icons = { products: Package, media: ImageIcon, users: Users };
+const icons = { products: Package, media: ImageIcon, users: Users, comments: MessageSquare, replies: MessageCircle, tickets: LifeBuoy, ticketMessages: MessageSquare, complaints: ShieldCheck, needs: Lightbulb, campaigns: Handshake, blog: BookOpen, categories: Layers, referralLinks: Link2 };
 const digits = (value: number) => new Intl.NumberFormat("fa-IR").format(value);
 
 export function DeletionArchiveClient() {
@@ -55,6 +55,24 @@ export function DeletionArchiveClient() {
     setError("");
   }
 
+  async function importOld() {
+    if (!canPurge || saving) return;
+    setSaving(true);
+    setError("");
+    try {
+      const response = await fetch("/api/admin/deletion-archive", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "import_legacy" }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.error || "بررسی حذف‌های قدیمی ناموفق بود.");
+      setNotice(body.message || "موارد قدیمی بررسی شدند.");
+      await refresh();
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "خطا در ثبت حذف‌های قدیمی");
+    } finally { setSaving(false); }
+  }
+
   async function execute() {
     if (!pending || saving) return;
     if (pending.action === "purge" && (confirmation !== "حذف دائمی" || reason.trim().length < 5)) return;
@@ -85,7 +103,10 @@ export function DeletionArchiveClient() {
         title="بایگانی حذف‌شده‌ها"
         description="حذف اولیه قابل بازیابی است. تنها مدیر کل می‌تواند از این صفحه حذف دائمی انجام دهد."
         badge="بایگانی امن"
-        action={<Button variant="secondary" onClick={refresh} disabled={loading}><RotateCcw className="h-4 w-4" /> تازه‌سازی</Button>}
+        action={<div className="flex flex-wrap gap-2">
+          {canPurge ? <Button variant="secondary" disabled={loading || saving} onClick={() => void importOld()}>ثبت حذف‌های قدیمی</Button> : null}
+          <Button variant="secondary" onClick={refresh} disabled={loading}><RotateCcw className="h-4 w-4" /> تازه‌سازی</Button>
+        </div>}
       />
       {notice ? <p role="status" className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-800">{notice}</p> : null}
       {error && !pending ? <p role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-bold text-rose-800">{error}</p> : null}
@@ -93,7 +114,7 @@ export function DeletionArchiveClient() {
         <Card className="flex min-h-64 flex-col items-center justify-center gap-3 p-8 text-center">
           <span className="grid h-16 w-16 place-items-center rounded-3xl bg-violet-50 text-violet-600"><Archive className="h-8 w-8" /></span>
           <h2 className="text-lg font-black text-slate-900">بایگانی هنوز خالی است</h2>
-          <p className="max-w-md text-sm font-medium leading-7 text-slate-500">وقتی محصول، رسانه یا کاربری را حذف کنی، دسته آن به همراه تعداد آیتم‌های حذف‌شده در اینجا ظاهر می‌شود.</p>
+          <p className="max-w-md text-sm font-medium leading-7 text-slate-500">موارد حذف‌شده از بخش‌های مختلف پنل اینجا قابل بازیابی یا حذف دائمی کنترل‌شده هستند.</p>
         </Card>
       ) : (
         <>
@@ -125,9 +146,10 @@ export function DeletionArchiveClient() {
                       <h3 className="break-words text-sm font-black text-slate-900">{entry.title}</h3>
                       <p className="mt-1 break-all text-xs text-slate-500" dir="ltr">{entry.id}</p>
                       <p className="mt-2 text-xs text-slate-500">تاریخ حذف: {new Date(entry.archivedAt).toLocaleString("fa-IR")} | علت: {entry.reason}</p>
+                      {entry.legacy ? <p className="mt-1 text-xs font-bold text-amber-700">حذف قدیمی؛ وضعیت قبل از حذف ذخیره نشده و بازیابی ممکن نیست.</p> : null}
                     </div>
                     <div className="flex shrink-0 flex-wrap gap-2">
-                      <Button variant="secondary" onClick={() => ask(entry, "restore")}><RotateCcw className="h-4 w-4" /> بازیابی</Button>
+                      {!entry.legacy ? <Button variant="secondary" onClick={() => ask(entry, "restore")}><RotateCcw className="h-4 w-4" /> بازیابی</Button> : null}
                       {canPurge ? <Button variant="danger" onClick={() => ask(entry, "purge")}><Trash2 className="h-4 w-4" /> حذف دائمی</Button> : null}
                     </div>
                   </div>

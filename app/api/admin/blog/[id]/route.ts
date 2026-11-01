@@ -4,7 +4,8 @@ import { databaseFailure } from "@/lib/db/error-policy";
 import { getAdminSession } from "@/lib/auth/admin-auth";
 import { hasPermission } from "@/lib/auth/admin-rbac";
 import { getClientIp } from "@/lib/security/rate-limit";
-import { getAdminBlogArticle, removeBlogArticle, updateBlogArticle } from "@/lib/blog/article-store";
+import { getAdminBlogArticle, updateBlogArticle } from "@/lib/blog/article-store";
+import { stageDeletion } from "@/lib/admin/deletion-archive";
 
 export const dynamic = "force-dynamic";
 
@@ -137,8 +138,9 @@ export async function DELETE(
   if (!auth.ok) return auth.response;
   try {
     const { id } = await params;
-    const result = await removeBlogArticle(id, auditContext(request, auth.session));
-    return json({ data: result, message: "مقاله از انتشار خارج و حذف شد." });
+    const result = await stageDeletion("blog", id, auditContext(request, auth.session), "حذف مقاله از پنل مدیریت");
+    if (!result.ok) return json({ error: result.error }, { status: result.status });
+    return json({ data: result.data, message: result.message });
   } catch (error) {
     const parsed = parseError(error);
     return json(parsed.body, { status: parsed.status });
