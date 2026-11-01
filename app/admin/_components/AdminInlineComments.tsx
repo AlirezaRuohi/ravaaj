@@ -37,7 +37,7 @@ const statusOptions = [
   { value: "pending_review", label: "در انتظار بررسی" },
   { value: "flagged", label: "پرچم‌دار" },
   { value: "hidden", label: "مخفی" },
-  { value: "removed", label: "حذف‌شده" },
+
   { value: "rejected", label: "ردشده" },
 ];
 

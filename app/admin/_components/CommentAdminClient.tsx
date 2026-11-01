@@ -46,7 +46,7 @@ const statusOptions = [
   { value: "removed", label: "حذف‌شده" },
   { value: "rejected", label: "ردشده" },
 ];
-const formStatusOptions = statusOptions.filter((option) => option.value !== "all");
+const formStatusOptions = statusOptions.filter((option) => option.value !== "all" && option.value !== "removed");
 const riskOptions = [
   { value: "all", label: "همه ریسک‌ها" },
   { value: "low", label: "کم" },

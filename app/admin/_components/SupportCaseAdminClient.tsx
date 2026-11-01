@@ -98,7 +98,6 @@ const TICKET_STATUS_OPTIONS = [
   { value: "escalated", label: "ارجاع‌شده" },
   { value: "resolved", label: "حل‌شده" },
   { value: "closed", label: "بسته" },
-  { value: "removed", label: "حذف نمایشی" },
 ];
 
 const COMPLAINT_STATUS_OPTIONS = [
@@ -111,7 +110,6 @@ const COMPLAINT_STATUS_OPTIONS = [
   { value: "resolved", label: "حل‌شده" },
   { value: "rejected", label: "رد شده" },
   { value: "closed", label: "بسته" },
-  { value: "removed", label: "حذف نمایشی" },
 ];
 
 const TEAM_OPTIONS = [
@@ -666,8 +664,8 @@ export function SupportCaseAdminClient({
 
   async function confirmRemove() {
     if (!selected) return;
-    if (!isValidTextInput(deleteReason, { min: 1, max: 1200, multiline: true })) {
-      setToast({ type: "warning", text: "دلیل حذف باید حداکثر ۱۲۰۰ نویسه و غیرخالی باشد." });
+    if (!isValidTextInput(deleteReason, { min: 5, max: 1200, multiline: true })) {
+      setToast({ type: "warning", text: "دلیل حذف باید بین ۵ تا ۱۲۰۰ نویسه باشد." });
       return;
     }
     const data = await request("DELETE", apiPath(kind, String(selected.id)), {
@@ -951,7 +949,7 @@ export function SupportCaseAdminClient({
       ) : null}
       {deleteOpen && selected ? (
         <DeleteDialog
-          title={kind === "tickets" ? "حذف نمایشی تیکت" : "حذف نمایشی شکایت"}
+          title={kind === "tickets" ? "انتقال تیکت به بایگانی" : "انتقال شکایت به بایگانی"}
           record={selected}
           reason={deleteReason}
           onReason={setDeleteReason}
@@ -1072,7 +1070,7 @@ function CaseDetail(props: {
               ویرایش
             </Button>
             <Button variant="danger" onClick={props.onRemove}>
-              <Trash2 className="h-4 w-4" /> حذف نمایشی
+              <Trash2 className="h-4 w-4" /> انتقال به بایگانی
             </Button>
           </div>
         </div>
@@ -1879,8 +1877,8 @@ function DeleteDialog({
         </div>
         <div className="p-4">
           <p className="text-sm font-bold leading-7 text-slate-600">
-            این حذف از نوع نمایشی است و در Audit ثبت می‌شود. برای ادامه، دلیل
-            حذف را وارد کن.
+            رکورد ابتدا به بایگانی منتقل می‌شود. بازیابی و حذف دائمی کنترل‌شده
+            از صفحه بایگانی قابل انجام است. دلیل حذف را وارد کن.
           </p>
           <textarea
             className="admin-textarea mt-3 min-h-28"
@@ -1894,8 +1892,8 @@ function DeleteDialog({
           <Button variant="secondary" onClick={onClose}>
             انصراف
           </Button>
-          <Button variant="danger" onClick={onSubmit} disabled={saving}>
-            {saving ? "در حال حذف…" : "حذف نمایشی"}
+          <Button variant="danger" onClick={onSubmit} disabled={saving || reason.trim().length < 5}>
+            {saving ? "در حال انتقال…" : "انتقال به بایگانی"}
           </Button>
         </div>
       </Card>
