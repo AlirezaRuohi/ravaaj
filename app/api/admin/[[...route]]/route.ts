@@ -1,3 +1,4 @@
+import { stageDeletion } from "@/lib/admin/deletion-archive";
 import { databaseFailure } from "@/lib/db/error-policy";
 import { isUnclaimedProvisionalUser } from "@/lib/auth/provisional-access";
 import { NextResponse } from "next/server";
@@ -204,6 +205,12 @@ async function executeApprovedAdminDelete(
 ) {
   const { slug, id, tail, childId } = payload;
   const body = payload.body ?? {};
+  if (id && (slug === "products" || slug === "users" || slug === "media")) {
+    return stageDeletion(slug, id, {
+      actorAdminId: session.adminId, actorEmail: session.email,
+      ipAddress: getClientIp(request), userAgent: request.headers.get("user-agent") ?? undefined,
+    }, String(body.reason ?? body.adminNote ?? "حذف از پنل ادمین"), body.forceDetach === true);
+  }
   const actor = { actorEmail: session.email, actorAdminId: session.adminId };
   const mediaActor = {
     ...actor,
@@ -1470,6 +1477,14 @@ async function handleDELETE(req: Request) {
         error: `این رسانه هنوز در ${references.length.toLocaleString("fa-IR")} محل استفاده می‌شود (${targets}). برای ثبت درخواست جداسازی و حذف، گزینه حذف اجباری را تأیید کن.`,
       }, { status: 409 });
     }
+  }
+  if (id && (slug === "products" || slug === "users" || slug === "media")) {
+    const result = await stageDeletion(slug, id, {
+      actorAdminId: session.adminId, actorEmail: session.email,
+      ipAddress: getClientIp(req), userAgent: req.headers.get("user-agent") ?? undefined,
+    }, String(body.reason ?? body.adminNote ?? "حذف از پنل ادمین"), body.forceDetach === true);
+    if (!result.ok) return json({ status: "error", error_code: "ARCHIVE_DELETE_FAILED", error: result.error }, { status: result.status });
+    return json({ request_id: crypto.randomUUID(), status: "ok", message: result.message, data: result.data });
   }
   const targetId = id || String(body.url ?? body.publicUrl ?? "").trim().slice(0, 240);
   if (!slug || !targetId) {
