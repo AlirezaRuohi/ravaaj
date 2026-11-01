@@ -6,6 +6,7 @@ import type { ComponentType, ReactNode } from "react";
 import { useEffect, useId, useMemo, useState } from "react";
 import {
   Activity,
+  Archive,
   BarChart3,
   Building2,
   ChevronDown,
@@ -51,6 +52,7 @@ const groupMeta: Record<string, { icon: IconComponent; hint: string }> = {
 };
 
 const routeIcons: Record<string, IconComponent> = {
+  "deletion-archive": Archive,
   "system-status": Activity,
   queues: Activity,
   products: Package,
