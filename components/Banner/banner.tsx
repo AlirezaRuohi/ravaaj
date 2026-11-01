@@ -519,10 +519,6 @@ export default function RavajHero({
               </span>
             </Link>
           </div>
-          <Link href="/launch" className="mt-5 text-sm font-bold text-violet-700 underline-offset-4 hover:underline focus-visible:underline">
-            راهنمای لانچ و رشد استارتاپ
-          </Link>
-
         </div>
       </div>
     </section>
