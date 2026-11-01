@@ -11,6 +11,7 @@ import AnalyticsTracker from "@/components/analytics/AnalyticsTracker";
 import ProductGrowthToolsPublic from "@/components/products/ProductGrowthToolsPublic";
 import { getPublicProductGrowthTools } from "@/lib/revenue/growth-tools";
 import { isIndexableDigitalProduct } from "@/lib/seo/digital-products";
+import { getPublicSiteUrl } from "@/lib/site-url";
 
 export const dynamic = "force-dynamic";
 
@@ -107,7 +108,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
     getPublicProductGrowthTools(slug),
   ]);
 
-  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.ravaaj.ir").replace(/\/$/, "");
+  const siteUrl = getPublicSiteUrl();
   const productUrl = `${siteUrl}/products/${encodeURIComponent(product.slug)}`;
   const productImages = product.gallery.map((image) => image.src).filter(Boolean);
   if (!productImages.length && product.icon) productImages.push(product.icon);
