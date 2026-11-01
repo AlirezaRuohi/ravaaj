@@ -1030,6 +1030,10 @@ async function handlePOST(req: Request) {
     }
     const guard = checkEntityActionAccess(session, entity, body.decisionType);
     if (guard !== true) return forbidden(guard);
+    if (body.decisionType === "delete") {
+      const deleteGuard = checkSlugAccess(session, String(entity), "delete");
+      if (deleteGuard !== true) return forbidden(deleteGuard);
+    }
 
     const result = await applyAction({
       entity,
@@ -1080,6 +1084,12 @@ async function handlePATCH(req: Request) {
   const [slug, id, tail, childId] = routeParts(req);
   const guard = checkSlugAccess(session, slug, "update");
   if (guard !== true) return forbidden(guard);
+  if (id && ["comments", "tickets", "complaints", "needs", "campaigns", "products", "users"].includes(slug)) {
+    const next = await req.clone().json().catch(() => ({})) as Record<string, unknown>;
+    if (next.status === "removed" || next.moderationStatus === "removed" || next.nextStatus === "removed") {
+      return json({ status: "error", error_code: "ARCHIVE_DELETE_REQUIRED", error: "تغییر وضعیت به حذف‌شده تنها از مسیر بایگانی انجام می‌شود." }, { status: 409 });
+    }
+  }
 
   if (slug === "approvals" && id) {
     const body = await req.json().catch(() => ({})) as { decision?: string; status?: string; note?: string; internalNote?: string };
@@ -1109,6 +1119,9 @@ async function handlePATCH(req: Request) {
           typeof payload.decisionType === "string" ? payload.decisionType : undefined,
         );
         if (currentGuard !== true) throw new Error("مجوز فعلی برای اجرای این اکشن کافی نیست.");
+        if (payload.decisionType === "delete" && checkSlugAccess(session, String(entity), "delete") !== true) {
+          throw new Error("مجوز حذف رکورد برای اجرای این تأیید کافی نیست.");
+        }
         const result = await applyAction({
           entity,
           id: String(payload.id ?? claimed.approval.targetId),

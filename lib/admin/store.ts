@@ -1821,21 +1821,18 @@ type ActionParams = {
   userAgent?: string;
 };
 
-async function deleteRecord(entity: EntityKind, id: string): Promise<boolean> {
-  if (CORE_ENTITIES.includes(entity)) {
-    const delegate = CORE_DELEGATE[entity];
-    if (!delegate) return false;
-    const current = await delegate.find(id);
-    if (!current) return false;
-    if (entity === "payments") return false;
-    await delegate.update(id, "removed");
-    if (entity === "users") await revokeUserSessions(id).catch(() => undefined);
-    return true;
+async function deleteRecord(entity: EntityKind, id: string, params: ActionParams): Promise<boolean> {
+  const { isArchiveKind, stageDeletion } = await import("@/lib/admin/deletion-archive");
+  if (!isArchiveKind(String(entity)) || entity === "replies") {
+    throw new Error("این نوع رکورد از سیستم بایگانی جدید پشتیبانی نمی‌کند؛ حذف مستقیم مسدود است.");
   }
-  const rec = await prisma.adminRecord.findFirst({ where: { entity: String(entity), recordId: { equals: id, mode: "insensitive" } } });
-  if (!rec) return false;
-  const data = { ...((rec.data ?? {}) as AnyRecord), status: "removed", removedAt: new Date().toISOString() };
-  await prisma.adminRecord.update({ where: { id: rec.id }, data: { status: "removed", data } });
+  const result = await stageDeletion(String(entity) as Exclude<import("@/lib/admin/deletion-archive").ArchiveKind, "replies">, id, {
+    actorAdminId: params.actorAdminId ?? "",
+    actorEmail: params.actorEmail ?? "",
+    ipAddress: params.ipAddress,
+    userAgent: params.userAgent,
+  }, (params.internalNote ?? params.reasonCode ?? "حذف از عملیات پنل مدیریت").trim());
+  if (!result.ok) throw new Error(result.error);
   return true;
 }
 
@@ -1931,8 +1928,11 @@ export async function applyAction(params: ActionParams) {
     };
   }
 
+  if (params.nextStatus === "removed" && params.decisionType !== "delete") {
+    throw new Error("برای حذف رکورد باید مسیر بایگانی و مجوز حذف استفاده شود.");
+  }
   if (params.decisionType === "delete") {
-    const ok = await deleteRecord(entity, id);
+    const ok = await deleteRecord(entity, id, params);
     if (!ok) return { notFound: true as const };
     afterStatus = "deleted";
   } else if (CORE_ENTITIES.includes(entity)) {

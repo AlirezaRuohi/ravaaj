@@ -131,7 +131,7 @@ export async function manageExtendedDeletion(kind: ExtraKind, id: string, action
   const archiveId = key(kind, id);
   const rec = await prisma.adminRecord.findUnique({ where: { entity_recordId: { entity: ENTITY, recordId: archiveId } } });
   if (rec?.status !== "archived") return { ok: false, status: 404, error: "مورد در بایگانی پیدا نشد." };
-  const snap = obj(rec.data) as ArchiveSnapshot;
+  const snap = obj(rec.data) as unknown as ArchiveSnapshot;
   if (snap.kind !== kind || snap.id !== id) return { ok: false, status: 409, error: "اطلاعات بایگانی معتبر نیست." };
   if (action === "restore" && snap.legacy) return { ok: false, status: 409, error: "برای این حذف قدیمی، وضعیت پیش از حذف ذخیره نشده است و بازیابی خودکار ممکن نیست." };
   if (action === "purge" && (reason.trim().length < 5 || reason.trim().length > 1200))
@@ -155,6 +155,12 @@ export async function manageExtendedDeletion(kind: ExtraKind, id: string, action
         await prisma.adminRecord.delete({ where: { id: rec.id } });
       }
     } else if (kind === "comments") {
+      if (action === "purge") {
+        const archivedReplies = await prisma.adminRecord.count({
+          where: { entity: ENTITY, status: "archived", data: { path: ["reply", "discussionId"], equals: id } },
+        });
+        if (archivedReplies) return { ok: false, status: 409, error: "ابتدا پاسخ‌های این گفت‌وگو را از بایگانی تعیین تکلیف کن." };
+      }
       if (snap.source === "core") {
         await prisma.$transaction(async (tx) => {
           const current = await tx.discussion.findUnique({ where: { id }, select: { moderationStatus: true } });
