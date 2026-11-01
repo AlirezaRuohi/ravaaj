@@ -7,15 +7,15 @@ import { z } from "zod";
 import { prisma } from "@/lib/db/prisma";
 import { type EntityKind } from "../_mock/ravaj-template-db";
 import { isSensitiveEntity, routeBySlug, type AnyRecord } from "../../../admin/_lib/admin-config";
-import { applyAction, createAdminComment, createAdminComplaint, createAdminTicket, createAdminUser, deleteAdminComment, deleteAdminComplaint, deleteAdminTicket, deleteAdminTicketMessage, deleteAdminUser, revealSensitive, updateAdminCampaignOrder, updateAdminComment, updateAdminComplaint, updateAdminTicket, updateAdminTicketMessage, updateAdminUser } from "@/lib/admin/store";
+import { applyAction, createAdminComment, createAdminComplaint, createAdminTicket, createAdminUser, revealSensitive, updateAdminCampaignOrder, updateAdminComment, updateAdminComplaint, updateAdminTicket, updateAdminTicketMessage, updateAdminUser } from "@/lib/admin/store";
 import { runOperation } from "@/lib/admin/operations";
 import { getAdminSession } from "@/lib/auth/admin-auth";
 import { accessSummary, checkEntityActionAccess, checkOperationAccess, checkSlugAccess, hasEveryPermission, hasPermission, isGenericAdminActionEntity, isSuperAdmin, requiredPermissionsForSlug } from "@/lib/auth/admin-rbac";
-import { ADMIN_PRODUCT_SORTS, createAdminProduct, deleteAdminProduct, getAdminProduct, listAdminProducts, listProductOwners, saveAdminUpload, updateAdminProduct } from "@/lib/admin/product-management";
-import { ADMIN_CONTENT_SORTS, createAdminCampaign, createAdminNeed, deleteAdminCampaign, deleteAdminNeed, getAdminCampaign, getAdminNeed, listAdminCampaigns, listAdminNeeds, listContentOwners, updateAdminCampaign, updateAdminNeed } from "@/lib/admin/content-management";
+import { ADMIN_PRODUCT_SORTS, createAdminProduct, getAdminProduct, listAdminProducts, listProductOwners, saveAdminUpload, updateAdminProduct } from "@/lib/admin/product-management";
+import { ADMIN_CONTENT_SORTS, createAdminCampaign, createAdminNeed, getAdminCampaign, getAdminNeed, listAdminCampaigns, listAdminNeeds, listContentOwners, updateAdminCampaign, updateAdminNeed } from "@/lib/admin/content-management";
 import { dbGetWeeklyDiscoveryCandidates } from "@/lib/data/weekly";
 import { getWeeklyDiscoverySettings, saveWeeklyDiscoverySettings } from "@/lib/data/weekly-discovery-settings";
-import { deleteMediaAsset, findManagedMediaByUrl, getManagedMediaById, updateMediaAsset } from "@/lib/admin/media-management";
+import { findManagedMediaByUrl, getManagedMediaById, updateMediaAsset } from "@/lib/admin/media-management";
 import { findMediaReferences } from "@/lib/media/references";
 import { claimApprovalRequest, completeApprovalRequest, createApprovalRequest, failApprovalRequest, rejectApprovalRequest } from "@/lib/admin/approval-service";
 import { executeCampaignSettlementProcess, executeCampaignStopReview } from "@/lib/admin/campaign-sensitive-actions";
@@ -205,57 +205,42 @@ async function executeApprovedAdminDelete(
 ) {
   const { slug, id, tail, childId } = payload;
   const body = payload.body ?? {};
-  if (id && (slug === "products" || slug === "users" || slug === "media")) {
-    return stageDeletion(slug, id, {
-      actorAdminId: session.adminId, actorEmail: session.email,
-      ipAddress: getClientIp(request), userAgent: request.headers.get("user-agent") ?? undefined,
-    }, String(body.reason ?? body.adminNote ?? "حذف از پنل ادمین"), body.forceDetach === true);
-  }
-  const actor = { actorEmail: session.email, actorAdminId: session.adminId };
-  const mediaActor = {
-    ...actor,
-    uploadedByType: "admin" as const,
+  const actor = {
+    actorAdminId: session.adminId,
+    actorEmail: session.email,
     ipAddress: getClientIp(request),
     userAgent: request.headers.get("user-agent") ?? undefined,
   };
-
-  if (slug === "media" && id) return deleteMediaAsset(id, body, mediaActor);
+  const reason = String(body.reason ?? body.adminNote ?? "حذف از پنل ادمین").trim() || "حذف از پنل ادمین";
+  if (slug === "comments" && id && tail === "replies" && childId) {
+    const reply = await prisma.discussionReply.findUnique({ where: { id: childId }, select: { discussionId: true } });
+    if (!reply || reply.discussionId !== id) return { ok: false as const, status: 404, error: "پاسخ برای این گفت‌وگو پیدا نشد." };
+    return stageDeletion("replies", childId, actor, String(body.reason ?? body.adminNote ?? "حذف پاسخ از پنل ادمین"));
+  }
+  if (slug === "tickets" && id && tail === "messages" && childId) {
+    return stageDeletion("ticketMessages", `${id}:${childId}`, actor, String(body.reason ?? body.adminNote ?? "حذف پیام تیکت از پنل ادمین"));
+  }
   if (slug === "media" && !id) {
     const url = String(body.url ?? body.publicUrl ?? "").trim();
     const existing = url ? await findManagedMediaByUrl(url) : null;
     const foundId = String(existing?.id ?? "").trim();
     if (!foundId) return { ok: false as const, status: 404, error: "رسانه ثبت‌شده‌ای برای این آدرس پیدا نشد؛ حذف مستقیم فایل بدون بایگانی مجاز نیست." };
-    return stageDeletion("media", foundId, {
-      actorAdminId: session.adminId, actorEmail: session.email,
-      ipAddress: getClientIp(request), userAgent: request.headers.get("user-agent") ?? undefined,
-    }, String(body.reason ?? body.adminNote ?? "حذف از پنل ادمین"), body.forceDetach === true);
+    return stageDeletion("media", foundId, actor, reason, body.forceDetach === true);
   }
-  if (slug === "users" && id) return deleteAdminUser(id, actor, String(body.reason ?? body.adminNote ?? ""), "soft");
-  if (slug === "comments" && id) return deleteAdminComment(id, actor, String(body.reason ?? body.adminNote ?? ""));
-  if (slug === "tickets" && id && tail === "messages" && childId) {
-    return deleteAdminTicketMessage(id, childId, actor, String(body.reason ?? body.adminNote ?? ""));
+  if (id && isArchiveKind(slug) && slug !== "replies" && slug !== "ticketMessages") {
+    return stageDeletion(slug, id, actor, reason, body.forceDetach === true);
   }
-  if (slug === "tickets" && id) return deleteAdminTicket(id, actor, String(body.reason ?? body.adminNote ?? ""), "soft");
-  if (slug === "complaints" && id) return deleteAdminComplaint(id, actor, String(body.reason ?? body.adminNote ?? ""), "soft");
-  if (slug === "products" && id) return deleteAdminProduct(id, actor);
-  if (slug === "needs" && id) return deleteAdminNeed(id, actor);
-  if (slug === "campaigns" && id) return deleteAdminCampaign(id, actor);
   if (slug === "creators" && id) {
     return { ok: false as const, status: 409, error: "حذف سازنده هنوز در چرخه بایگانی پشتیبانی نمی‌شود. برای محدود کردن فعالیت از ابزارهای مدیریت وضعیت استفاده کن." };
   }
   if (slug === "payments" && id) {
-    return {
-      ok: false as const,
-      status: 405,
-      error: "رکورد مالی تغییرناپذیر است و امکان حذف یا مخفی‌کردن آن وجود ندارد.",
-    };
+    return { ok: false as const, status: 405, error: "رکورد مالی تغییرناپذیر است و امکان حذف یا مخفی‌کردن آن وجود ندارد." };
   }
   if (id) {
     return { ok: false as const, status: 409, error: "حذف این نوع رکورد هنوز به بایگانی متصل نشده و برای جلوگیری از حذف نمایشی بی‌سابقه مسدود است." };
   }
   return { ok: false as const, status: 404, error: "مسیر حذف پشتیبانی نمی‌شود." };
 }
-
 
 async function loadDashboardSummary(session: Awaited<ReturnType<typeof requireAdmin>>) {
   if (!session) return null;
@@ -1442,32 +1427,28 @@ async function handleDELETE(req: Request) {
     const existing = url ? await findManagedMediaByUrl(url) : null;
     const foundId = String(existing?.id ?? "").trim();
     if (!foundId) return json({ status: "error", error_code: "MEDIA_NOT_MANAGED", error: "رسانه مدیریت‌شده پیدا نشد؛ حذف فایل بدون بایگانی مجاز نیست." }, { status: 404 });
-    const result = await stageDeletion("media", foundId, {
-      actorAdminId: session.adminId, actorEmail: session.email,
-      ipAddress: getClientIp(req), userAgent: req.headers.get("user-agent") ?? undefined,
-    }, String(body.reason ?? body.adminNote ?? "حذف از پنل ادمین"), body.forceDetach === true);
-    if (!result.ok) return json({ status: "error", error_code: "ARCHIVE_DELETE_FAILED", error: result.error }, { status: result.status });
-    return json({ request_id: crypto.randomUUID(), status: "ok", message: result.message, data: result.data });
   }
   if (slug === "comments" && id && tail === "replies" && childId) {
     const reply = await prisma.discussionReply.findUnique({ where: { id: childId }, select: { discussionId: true } });
     if (!reply || reply.discussionId !== id) return json({ error: "پاسخ برای این گفت‌وگو پیدا نشد." }, { status: 404 });
-    const result = await stageDeletion("replies", childId, {
-      actorAdminId: session.adminId, actorEmail: session.email,
-      ipAddress: getClientIp(req), userAgent: req.headers.get("user-agent") ?? undefined,
-    }, String(body.reason ?? body.adminNote ?? "حذف پاسخ از پنل ادمین"));
-    if (!result.ok) return json({ status: "error", error_code: "ARCHIVE_REPLY_FAILED", error: result.error }, { status: result.status });
-    return json({ request_id: crypto.randomUUID(), status: "ok", message: result.message, data: result.data });
   }
-  if (id && isArchiveKind(slug) && slug !== "replies") {
-    const result = await stageDeletion(slug, id, {
-      actorAdminId: session.adminId, actorEmail: session.email,
-      ipAddress: getClientIp(req), userAgent: req.headers.get("user-agent") ?? undefined,
-    }, String(body.reason ?? body.adminNote ?? "حذف از پنل ادمین"), body.forceDetach === true);
-    if (!result.ok) return json({ status: "error", error_code: "ARCHIVE_DELETE_FAILED", error: result.error }, { status: result.status });
-    return json({ request_id: crypto.randomUUID(), status: "ok", message: result.message, data: result.data });
+  if (slug === "tickets" && id && tail === "messages" && childId) {
+    if (childId === `${id}-init`) return json({ error: "پیام اولیه تیکت قابل حذف نیست؛ فقط می‌توانی ویرایشش کنی." }, { status: 400 });
+    const [ticket, overlay, coreMessage] = await Promise.all([
+      prisma.supportTicket.findUnique({ where: { id }, select: { id: true, reply: true } }),
+      prisma.adminRecord.findUnique({ where: { entity_recordId: { entity: "tickets", recordId: id } }, select: { id: true, data: true } }),
+      prisma.supportMessage.findFirst({ where: { id: childId, ticketId: id }, select: { id: true } }),
+    ]);
+    const overlayData = overlay?.data && typeof overlay.data === "object" && !Array.isArray(overlay.data) ? overlay.data as Record<string, unknown> : {};
+    const overlayMessages = Array.isArray(overlayData.messages) ? overlayData.messages as Array<Record<string, unknown>> : [];
+    const overlayMessage = overlayMessages.some((message) => String(message.id ?? "") === childId);
+    const legacyReplyBody = String(overlayData.reply ?? "").trim() || String(ticket?.reply ?? "").trim();
+    const legacyReply = childId === `${id}-legacy-reply` && Boolean(legacyReplyBody);
+    if ((!ticket && !overlay) || (!coreMessage && !overlayMessage && !legacyReply)) {
+      return json({ error: "پیام تیکت پیدا نشد." }, { status: 404 });
+    }
   }
-  const targetId = id || String(body.url ?? body.publicUrl ?? "").trim().slice(0, 240);
+  const targetId = tail && childId ? `${id ?? ""}:${tail}:${childId}` : id || String(body.url ?? body.publicUrl ?? "").trim().slice(0, 240);
   if (!slug || !targetId) {
     return json({ status: "error", error_code: "INVALID_DELETE_TARGET", error: "هدف حذف معتبر نیست." }, { status: 400 });
   }

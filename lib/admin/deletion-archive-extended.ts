@@ -6,7 +6,7 @@ import { writeAdminAudit } from "@/lib/admin/audit-service";
 import { removeBlogArticle } from "@/lib/blog/article-store";
 import { deleteContentCategory } from "@/lib/data/content-categories";
 
-export const EXTRA_KINDS = ["comments", "replies", "tickets", "complaints", "needs", "campaigns", "blog", "categories"] as const;
+export const EXTRA_KINDS = ["comments", "replies", "tickets", "ticketMessages", "complaints", "needs", "campaigns", "blog", "categories", "referralLinks"] as const;
 export type ExtraKind = (typeof EXTRA_KINDS)[number];
 export const isExtraKind = (kind: string): kind is ExtraKind => (EXTRA_KINDS as readonly string[]).includes(kind);
 type Actor = { actorAdminId: string; actorEmail: string; ipAddress?: string; userAgent?: string };
@@ -16,9 +16,10 @@ type ArchiveSnapshot = {
   source?: "core" | "record"; legacy?: boolean; deletedAt?: string | null;
   lifecycleStatus?: string; paymentEnabled?: boolean; recordStatus?: string | null; recordData?: unknown;
   reply?: { discussionId: string; userId: string | null; userName: string | null; userRole: string | null; text: string; createdAt: string };
+  ticketMessage?: { ticketId: string; messageId: string; source: "core" | "overlay" | "legacy-reply"; message: Record<string, unknown> };
 };
 const ENTITY = "deletionArchive";
-const recordEntity = (kind: ExtraKind) => kind === "blog" ? "blogArticle" : kind === "categories" ? "contentCategory" : kind;
+const recordEntity = (kind: ExtraKind) => kind === "blog" ? "blogArticle" : kind === "categories" ? "contentCategory" : kind === "referralLinks" ? "referralAliases" : kind;
 const key = (kind: ExtraKind, id: string) => kind + ":" + id;
 const obj = (value: unknown): Record<string, unknown> => value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
 const str = (value: unknown) => typeof value === "string" ? value.trim() : "";
@@ -36,7 +37,83 @@ async function audit(actor: Actor, action: string, snap: ArchiveSnapshot, reason
     reason });
 }
 
+async function stageTicketMessageDeletion(lookup: string, actor: Actor, reason: string): Promise<Result> {
+  if (reason.trim().length < 5 || reason.trim().length > 1200) return { ok: false, status: 400, error: "دلیل حذف باید بین ۵ تا ۱۲۰۰ نویسه باشد." };
+  const separator = lookup.indexOf(":");
+  const ticketId = separator > 0 ? lookup.slice(0, separator).trim() : "";
+  const messageId = separator > 0 ? lookup.slice(separator + 1).trim() : "";
+  if (!ticketId || !messageId || ticketId.length > 120 || messageId.length > 160) return { ok: false, status: 400, error: "شناسه تیکت یا پیام معتبر نیست." };
+  if (messageId === `${ticketId}-init`) return { ok: false, status: 400, error: "پیام اولیه تیکت قابل حذف نیست؛ فقط می‌توانی ویرایشش کنی." };
+  const [ticket, overlay] = await Promise.all([
+    prisma.supportTicket.findUnique({ where: { id: ticketId }, include: { messages: { where: { id: messageId } } } }),
+    prisma.adminRecord.findUnique({ where: { entity_recordId: { entity: "tickets", recordId: ticketId } } }),
+  ]);
+  const overlayData = obj(overlay?.data);
+  const overlayMessages = Array.isArray(overlayData.messages) ? overlayData.messages.map(obj) : [];
+  const coreMessage = ticket?.messages.find((message) => message.id === messageId);
+  const overlayMessage = overlayMessages.find((message) => str(message.id) === messageId);
+  const isLegacyReply = messageId === `${ticketId}-legacy-reply`;
+  const overlayReplyBody = typeof overlayData.reply === "string" ? overlayData.reply : "";
+  const coreReplyBody = typeof ticket?.reply === "string" ? ticket.reply : "";
+  const legacyBody = overlayReplyBody.trim() ? overlayReplyBody : coreReplyBody;
+  const message: Record<string, unknown> | undefined = coreMessage
+    ? { ...coreMessage, createdAt: coreMessage.createdAt.toISOString() }
+    : isLegacyReply && legacyBody
+      ? { id: messageId, sender: "support", body: legacyBody, createdAt: str(overlayData.updatedAt) || ticket?.updatedAt.toISOString() || new Date().toISOString(), legacy: true }
+      : overlayMessage;
+  if ((!ticket && !overlay) || !message) return { ok: false, status: 404, error: "پیام تیکت پیدا نشد." };
+  const source: "core" | "overlay" | "legacy-reply" = coreMessage ? "core" : isLegacyReply ? "legacy-reply" : "overlay";
+  const legacy = str(message.body) === "[پیام توسط ادمین حذف شده است]" || message.deleted === true;
+  const snap: ArchiveSnapshot = {
+    kind: "ticketMessages",
+    id: lookup,
+    title: `پیام تیکت · ${str(ticket?.subject) || str(overlayData.subject) || ticketId}`.slice(0, 110),
+    status: "published",
+    archivedAt: new Date().toISOString(),
+    reason: reason.trim(),
+    by: actor.actorAdminId,
+    legacy,
+    ticketMessage: { ticketId, messageId, source, message },
+  };
+  const archiveId = key("ticketMessages", lookup);
+  try {
+    await prisma.$transaction(async (tx) => {
+      await tx.adminRecord.create({ data: { entity: ENTITY, recordId: archiveId, status: "preparing", data: archiveJson(snap) } });
+      if (source === "core" && !legacy) {
+        const updated = await tx.supportMessage.updateMany({
+          where: { id: messageId, ticketId },
+          data: { body: "[پیام توسط ادمین حذف شده است]" },
+        });
+        if (!updated.count) throw new Error("ARCHIVE_CHANGED");
+      } else if (source === "legacy-reply") {
+        await tx.supportTicket.updateMany({ where: { id: ticketId }, data: { reply: null } });
+      }
+      if (overlay) {
+        const nextData = {
+          ...overlayData,
+          messages: overlayMessages.filter((item) => str(item.id) !== messageId),
+          ...(source === "legacy-reply" ? { reply: "" } : {}),
+        };
+        await tx.adminRecord.update({ where: { id: overlay.id }, data: { data: archiveJson(nextData) } });
+      }
+      await tx.adminRecord.update({ where: { entity_recordId: { entity: ENTITY, recordId: archiveId } }, data: { status: "archived" } });
+    });
+  } catch (error) {
+    const code = error && typeof error === "object" && "code" in error ? String(error.code) : "";
+    if (code === "P2002") return { ok: false, status: 409, error: "این پیام قبلاً وارد بایگانی شده است." };
+    return failure(error);
+  }
+  try { await audit(actor, "admin_deletion_archived", snap, reason); }
+  catch (error) { console.error("Ticket message archive audit failed", { ticketId, messageId, error }); }
+  return {
+    ok: true,
+    message: legacy ? "پیام حذف‌شده قدیمی در بایگانی ثبت شد؛ بازیابی آن ممکن نیست." : "پیام تیکت به بایگانی حذف‌شده‌ها منتقل شد.",
+    data: { kind: "ticketMessages", id: lookup, archived: true, legacy },
+  };
+}
+
 export async function stageExtendedDeletion(kind: ExtraKind, lookup: string, actor: Actor, reason: string): Promise<Result> {
+  if (kind === "ticketMessages") return stageTicketMessageDeletion(lookup, actor, reason);
   const id = lookup.trim();
   if (!id || id.length > 240) return { ok: false, status: 400, error: "شناسه معتبر نیست." };
   if (reason.trim().length < 5 || reason.trim().length > 1200) return { ok: false, status: 400, error: "دلیل حذف باید بین ۵ تا ۱۲۰۰ نویسه باشد." };
@@ -59,6 +136,13 @@ export async function stageExtendedDeletion(kind: ExtraKind, lookup: string, act
     snap = { ...base, id, title: reply.text.slice(0, 110), status: "published",
       reply: { discussionId: reply.discussionId, userId: reply.userId, userName: reply.userName,
         userRole: reply.userRole, text: reply.text, createdAt: reply.createdAt.toISOString() } };
+  } else if (kind === "referralLinks") {
+    const rec = await prisma.adminRecord.findUnique({ where: { entity_recordId: { entity: recordEntity(kind), recordId: id } } });
+    if (!rec) return { ok: false, status: 404, error: "لینک دعوت پیدا نشد." };
+    const data = obj(rec.data);
+    const status = rec.status ?? (str(data.status) || "active");
+    snap = { ...base, id, title: str(data.title) || id, status, recordStatus: rec.status,
+      recordData: rec.data, source: "record", legacy: status === "deleted" };
   } else if (kind === "blog" || kind === "categories") {
     if (kind === "blog" && id.startsWith("legacy:"))
       return { ok: false, status: 409, error: "مقاله قدیمی ثابت از مسیر مدیریت ویرایش می‌شود و در بایگانی رکوردهای قابل بازیابی جای نمی‌گیرد." };
@@ -103,6 +187,10 @@ export async function stageExtendedDeletion(kind: ExtraKind, lookup: string, act
           await tx.discussionReply.delete({ where: { id: snap.id } });
           await tx.adminRecord.update({ where: { entity_recordId: { entity: ENTITY, recordId: archiveId } }, data: { status: "archived" } });
         });
+      } else if (kind === "referralLinks") {
+        const current = await prisma.adminRecord.findUnique({ where: { entity_recordId: { entity: recordEntity(kind), recordId: snap.id } } });
+        if (!current || current.status === "deleted") throw new Error("ARCHIVE_CHANGED");
+        await prisma.adminRecord.update({ where: { id: current.id }, data: { status: "deleted" } });
       } else {
         const actorCtx = { actorAdminId: actor.actorAdminId, actorEmail: actor.actorEmail, ipAddress: actor.ipAddress, userAgent: actor.userAgent };
         const result = kind === "comments" ? await deleteAdminComment(snap.id, actorCtx, reason)
@@ -124,7 +212,7 @@ export async function stageExtendedDeletion(kind: ExtraKind, lookup: string, act
       : kind === "comments" && snap.source === "core" ? (await prisma.discussion.findUnique({ where: { id: snap.id }, select: { moderationStatus: true } }))?.moderationStatus === "removed"
         : kind === "needs" ? (await prisma.need.findUnique({ where: { id: snap.id }, select: { status: true } }))?.status === "removed"
           : kind === "campaigns" ? (await prisma.campaign.findUnique({ where: { id: snap.id }, select: { status: true } }))?.status === "removed"
-            : (await prisma.adminRecord.findUnique({ where: { entity_recordId: { entity: recordEntity(kind), recordId: snap.id } }, select: { status: true } }))?.status === "removed";
+            : (await prisma.adminRecord.findUnique({ where: { entity_recordId: { entity: recordEntity(kind), recordId: snap.id } }, select: { status: true } }))?.status === (kind === "referralLinks" ? "deleted" : "removed");
     if (changed || snap.legacy) {
       await prisma.adminRecord.updateMany({ where: { entity: ENTITY, recordId: archiveId, status: "preparing" }, data: { status: "archived" } });
       console.error("Archive recovered after staged mutation", { kind, id: snap.id, error: err });
@@ -177,6 +265,7 @@ export async function importLegacyDeletions(actor: Actor): Promise<{ imported: n
     { kind: "comments", entity: "comments" },
     { kind: "blog", entity: "blogArticle" },
     { kind: "categories", entity: "contentCategory" },
+    { kind: "referralLinks", entity: "referralAliases" },
   ];
   const [core, overlay] = await Promise.all([
     Promise.all(coreQueries.map(async ({ kind, sql }) => ({
@@ -237,12 +326,47 @@ export async function manageExtendedDeletion(kind: ExtraKind, id: string, action
       } else {
         await prisma.adminRecord.delete({ where: { id: rec.id } });
       }
+    } else if (kind === "ticketMessages") {
+      const message = snap.ticketMessage;
+      if (!message) return { ok: false, status: 409, error: "اطلاعات نسخه اصلی پیام موجود نیست." };
+      await prisma.$transaction(async (tx) => {
+        const ticket = await tx.supportTicket.findUnique({ where: { id: message.ticketId }, select: { id: true, status: true } });
+        const overlay = await tx.adminRecord.findUnique({ where: { entity_recordId: { entity: "tickets", recordId: message.ticketId } } });
+        if (action === "restore") {
+          if ((!ticket && !overlay) || ticket?.status === "removed" || overlay?.status === "removed") throw new Error("ARCHIVE_CHANGED");
+          const overlayData = obj(overlay?.data);
+          const messageBody = typeof message.message.body === "string" ? message.message.body : "";
+          if (message.source === "core") {
+            const current = await tx.supportMessage.findFirst({ where: { id: message.messageId, ticketId: message.ticketId }, select: { id: true } });
+            if (!current) throw new Error("ARCHIVE_CHANGED");
+            await tx.supportMessage.update({ where: { id: current.id }, data: { body: messageBody } });
+          } else if (message.source === "legacy-reply") {
+            if (ticket) await tx.supportTicket.update({ where: { id: message.ticketId }, data: { reply: messageBody } });
+            if (overlay) await tx.adminRecord.update({ where: { id: overlay.id }, data: {
+              data: archiveJson({ ...overlayData, reply: messageBody }),
+            } });
+          } else {
+            const messages = Array.isArray(overlayData.messages) ? overlayData.messages.map(obj) : [];
+            if (!messages.some((item) => str(item.id) === message.messageId)) messages.push(message.message);
+            if (overlay) {
+              await tx.adminRecord.update({ where: { id: overlay.id }, data: { data: archiveJson({ ...overlayData, messages }) } });
+            } else if (ticket) {
+              await tx.adminRecord.create({ data: { entity: "tickets", recordId: message.ticketId, status: ticket.status, data: archiveJson({ id: message.ticketId, status: ticket.status, messages }) } });
+            } else throw new Error("ARCHIVE_CHANGED");
+          }
+        } else if (message.source === "core") {
+          await tx.supportMessage.deleteMany({ where: { id: message.messageId, ticketId: message.ticketId } });
+        }
+        await tx.adminRecord.delete({ where: { id: rec.id } });
+      });
     } else if (kind === "comments") {
       if (action === "purge") {
-        const archivedReplies = await prisma.adminRecord.count({
-          where: { entity: ENTITY, status: "archived", data: { path: ["reply", "discussionId"], equals: id } },
-        });
-        if (archivedReplies) return { ok: false, status: 409, error: "ابتدا پاسخ‌های این گفت‌وگو را از بایگانی تعیین تکلیف کن." };
+        const [liveReplies, reports, archivedReplies] = await Promise.all([
+          prisma.discussionReply.count({ where: { discussionId: id } }),
+          prisma.discussionReport.count({ where: { discussionId: id } }),
+          prisma.adminRecord.count({ where: { entity: ENTITY, status: { in: ["preparing", "archived"] }, data: { path: ["reply", "discussionId"], equals: id } } }),
+        ]);
+        if (liveReplies || reports || archivedReplies) return { ok: false, status: 409, error: "ابتدا پاسخ‌ها و گزارش‌های این گفت‌وگو را تعیین تکلیف کن؛ حذف دائمی نباید تاریخچه آن‌ها را از بین ببرد." };
       }
       if (snap.source === "core") {
         await prisma.$transaction(async (tx) => {
@@ -258,18 +382,26 @@ export async function manageExtendedDeletion(kind: ExtraKind, id: string, action
       } else await manageRecordDeletion(kind, id, action, snap, rec.id);
     } else if (kind === "needs" || kind === "campaigns") {
       if (action === "purge") {
-        const [discussions, payments, campaigns, orders, signals] = await Promise.all([
+        const [discussions, payments, campaigns, orders, signals, campaignChildren] = await Promise.all([
           prisma.discussion.count({ where: kind === "needs" ? { needId: id } : { campaignId: id } }),
           prisma.payment.count({ where: kind === "needs" ? { needId: id } : { campaignId: id } }),
           kind === "needs" ? prisma.campaign.count({ where: { needId: id } }) : Promise.resolve(0),
           kind === "campaigns" ? prisma.campaignOrder.count({ where: { campaignId: id } }) : Promise.resolve(0),
           kind === "needs" ? prisma.needDemandSignal.count({ where: { needId: id } }) : Promise.resolve(0),
+          kind === "campaigns" ? prisma.campaign.findUnique({ where: { id }, select: {
+            settlement: { select: { id: true } },
+            _count: { select: { updates: true, rewardTiers: true, stopRequests: true, roadmapItems: true, faqItems: true, mediaItems: true } },
+          } }) : Promise.resolve(null),
         ]);
         const monetary = kind === "needs"
           ? await prisma.need.findUnique({ where: { id }, select: { collectedAmount: true } }).then((row) => Boolean(row?.collectedAmount))
           : await prisma.campaign.findUnique({ where: { id }, select: { currentAmount: true, supporterCount: true } })
             .then((row) => Boolean(row?.currentAmount || row?.supporterCount));
-        if (discussions || payments || campaigns || orders || signals || monetary) return { ok: false, status: 409, error: "مورد دارای گفت‌وگو، پرداخت، همراهی، مشارکت مالی یا سایر داده‌های متصل است و برای حفظ تاریخچه امکان حذف دائمی ندارد." };
+        const hasCampaignChildren = Boolean(campaignChildren?.settlement)
+          || Object.values(campaignChildren?._count ?? {}).some((count) => count > 0);
+        if (discussions || payments || campaigns || orders || signals || monetary || hasCampaignChildren) {
+          return { ok: false, status: 409, error: "مورد دارای گفت‌وگو، پرداخت، مشارکت، تسویه یا داده‌های وابسته است؛ حذف دائمی برای حفظ تاریخچه مسدود است." };
+        }
       }
       await prisma.$transaction(async (tx) => {
         if (kind === "needs") {
@@ -290,6 +422,18 @@ export async function manageExtendedDeletion(kind: ExtraKind, id: string, action
     } else if (kind === "blog" || kind === "categories") {
       await manageRecordDeletion(kind, id, action, snap, rec.id);
     } else if (kind === "tickets") {
+      if (action === "purge") {
+        const [core, overlay, archivedMessages] = await Promise.all([
+          prisma.supportTicket.findUnique({ where: { id }, select: { reply: true, _count: { select: { messages: true } } } }),
+          prisma.adminRecord.findUnique({ where: { entity_recordId: { entity: "tickets", recordId: id } } }),
+          prisma.adminRecord.count({ where: { entity: ENTITY, status: { in: ["preparing", "archived"] }, data: { path: ["ticketMessage", "ticketId"], equals: id } } }),
+        ]);
+        const overlayData = obj(overlay?.data);
+        const overlayMessages = Array.isArray(overlayData.messages) ? overlayData.messages.map(obj).filter((item) => str(item.id) !== `${id}-init`) : [];
+        if ((core?._count.messages ?? 0) || archivedMessages || overlayMessages.length || str(core?.reply) || str(overlayData.reply)) {
+          return { ok: false, status: 409, error: "ابتدا پیام‌های تیکت را جداگانه به بایگانی منتقل و از آنجا تعیین تکلیف کن؛ حذف تیکت نباید پیام‌ها را با Cascade از بین ببرد." };
+        }
+      }
       await prisma.$transaction(async (tx) => {
         const core = await tx.supportTicket.findUnique({ where: { id }, select: { status: true } });
         const overlay = await tx.adminRecord.findUnique({ where: { entity_recordId: { entity: "tickets", recordId: id } } });
@@ -308,6 +452,15 @@ export async function manageExtendedDeletion(kind: ExtraKind, id: string, action
         }
         await tx.adminRecord.delete({ where: { id: rec.id } });
       });
+    } else if (kind === "referralLinks") {
+      if (action === "purge") {
+        const [visits, signups] = await Promise.all([
+          prisma.referralLinkVisit.count({ where: { code: id } }),
+          prisma.referralLinkSignup.count({ where: { code: id } }),
+        ]);
+        if (visits || signups) return { ok: false, status: 409, error: "این لینک سابقه بازدید یا ثبت‌نام دارد؛ حذف دائمی برای حفظ گزارش و انتساب دعوت مسدود است." };
+      }
+      await manageRecordDeletion(kind, id, action, snap, rec.id);
     } else await manageRecordDeletion(kind, id, action, snap, rec.id);
     try { await audit(actor, action === "restore" ? "admin_deletion_restored" : "admin_deletion_permanent", snap, reason.trim() || snap.reason); }
     catch (err) { console.error("Archive audit failed after mutation", { kind, id, error: err }); }
@@ -317,11 +470,11 @@ export async function manageExtendedDeletion(kind: ExtraKind, id: string, action
   }
 }
 
-async function manageRecordDeletion(kind: "comments" | "complaints" | "blog" | "categories", id: string, action: "restore" | "purge",
+async function manageRecordDeletion(kind: "comments" | "complaints" | "blog" | "categories" | "referralLinks", id: string, action: "restore" | "purge",
   snap: ArchiveSnapshot, archiveId: string) {
   await prisma.$transaction(async (tx) => {
     const current = await tx.adminRecord.findUnique({ where: { entity_recordId: { entity: recordEntity(kind), recordId: id } } });
-    if (current?.status !== "removed") throw new Error("ARCHIVE_CHANGED");
+    if (current?.status !== (kind === "referralLinks" ? "deleted" : "removed")) throw new Error("ARCHIVE_CHANGED");
     if (action === "restore") {
       await tx.adminRecord.update({ where: { id: current.id }, data: {
         status: snap.recordStatus ?? snap.status, data: archiveJson(snap.recordData ?? {}),

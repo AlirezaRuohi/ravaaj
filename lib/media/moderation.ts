@@ -71,6 +71,15 @@ export async function moderateMediaAsset(input: {
   if (!current) {
     return { ok: false as const, status: 404, error: "رسانه پیدا نشد." };
   }
+  if (input.action === "soft_delete") {
+    const { stageDeletion } = await import("@/lib/admin/deletion-archive");
+    return stageDeletion("media", input.id, {
+      actorAdminId: input.context.actorAdminId ?? "",
+      actorEmail: input.context.actorEmail ?? "",
+      ipAddress: input.context.ipAddress,
+      userAgent: input.context.userAgent,
+    }, input.reason?.trim() || "حذف رسانه از صف مدیریت");
+  }
   let transition: ReturnType<typeof mediaModerationTransition>;
   try {
     transition = mediaModerationTransition({

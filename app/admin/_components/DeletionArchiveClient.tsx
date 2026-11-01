@@ -1,16 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Archive, ArrowRight, Loader2, RotateCcw, ShieldAlert, Trash2, Package, Image as ImageIcon, Users, MessageSquare, MessageCircle, LifeBuoy, ShieldCheck, Lightbulb, Handshake, BookOpen, Layers } from "lucide-react";
+import { Archive, ArrowRight, Loader2, RotateCcw, ShieldAlert, Trash2, Package, Image as ImageIcon, Users, MessageSquare, MessageCircle, LifeBuoy, ShieldCheck, Lightbulb, Handshake, BookOpen, Layers, Link2 } from "lucide-react";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { Button, Card, PageHeader } from "./AdminPrimitives";
 
-type Kind = "products" | "media" | "users" | "comments" | "replies" | "tickets" | "complaints" | "needs" | "campaigns" | "blog" | "categories";
+type Kind = "products" | "media" | "users" | "comments" | "replies" | "tickets" | "ticketMessages" | "complaints" | "needs" | "campaigns" | "blog" | "categories" | "referralLinks";
 type Category = { kind: Kind; title: string; count: number };
 type Entry = { kind: Kind; id: string; title: string; status: string; reason: string; archivedAt: string; by: string; legacy?: boolean };
 type Pending = { entry: Entry; action: "restore" | "purge" };
 
-const icons = { products: Package, media: ImageIcon, users: Users, comments: MessageSquare, replies: MessageCircle, tickets: LifeBuoy, complaints: ShieldCheck, needs: Lightbulb, campaigns: Handshake, blog: BookOpen, categories: Layers };
+const icons = { products: Package, media: ImageIcon, users: Users, comments: MessageSquare, replies: MessageCircle, tickets: LifeBuoy, ticketMessages: MessageSquare, complaints: ShieldCheck, needs: Lightbulb, campaigns: Handshake, blog: BookOpen, categories: Layers, referralLinks: Link2 };
 const digits = (value: number) => new Intl.NumberFormat("fa-IR").format(value);
 
 export function DeletionArchiveClient() {

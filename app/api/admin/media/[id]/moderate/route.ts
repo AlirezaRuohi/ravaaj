@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getAdminSession } from "@/lib/auth/admin-auth";
-import { hasPermission } from "@/lib/auth/admin-rbac";
+import { checkSlugAccess, hasPermission } from "@/lib/auth/admin-rbac";
 import { moderateMediaAsset } from "@/lib/media/moderation";
 
 export const runtime = "nodejs";
@@ -43,6 +43,13 @@ export async function POST(
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
     return NextResponse.json({ ok: false, message: "درخواست Moderation معتبر نیست." }, { status: 400 });
+  }
+  if (parsed.data.action === "soft_delete") {
+    const access = checkSlugAccess(admin, "media", "delete");
+    if (access !== true) return NextResponse.json({ ok: false, message: access.error }, { status: 403 });
+    if (parsed.data.reason && parsed.data.reason.trim().length < 5) {
+      return NextResponse.json({ ok: false, message: "دلیل حذف باید حداقل ۵ نویسه باشد." }, { status: 400 });
+    }
   }
   const { id } = await params;
   const result = await moderateMediaAsset({

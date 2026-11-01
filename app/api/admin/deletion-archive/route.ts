@@ -11,7 +11,9 @@ export const dynamic = "force-dynamic";
 function canManageArchiveKind(session: NonNullable<Awaited<ReturnType<typeof getAdminSession>>>, kind: string, mode: "read" | "delete") {
   if (kind === "blog") return hasPermission(session, mode === "read" ? ["products.view", "growth.manage", "reports.view"] : ["products.edit_review", "growth.manage"]);
   if (kind === "categories") return hasPermission(session, mode === "read" ? ["products.view", "needs.view", "ideas.view", "campaigns.view", "growth.manage", "tags.manage"] : ["products.edit_review", "needs.approve", "ideas.approve", "campaigns.manage_status", "growth.manage", "tags.manage"]);
-  return checkSlugAccess(session, kind === "replies" ? "comments" : kind, mode) === true;
+  if (kind === "referralLinks") return hasPermission(session, mode === "read" ? ["growth.manage", "users.view", "promotions.manage"] : ["growth.manage", "users.edit", "promotions.manage"]);
+  const slug = kind === "replies" ? "comments" : kind === "ticketMessages" ? "tickets" : kind;
+  return checkSlugAccess(session, slug, mode) === true;
 }
 
 export async function GET() {

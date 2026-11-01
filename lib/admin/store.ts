@@ -1632,39 +1632,18 @@ export async function updateAdminTicketMessage(ticketId: string, messageId: stri
 }
 
 export async function deleteAdminTicketMessage(ticketId: string, messageId: string, ctx: AdminRecordMutationContext, reason?: string): Promise<MutationResult> {
-  if (reason !== undefined && !isValidTextInput(reason, { max: 1200, multiline: true })) {
-    return { ok: false, status: 400, error: "دلیل حذف پیام حداکثر می‌تواند ۱۲۰۰ نویسه باشد." };
-  }
   const recordId = cleanStr(ticketId);
   const msgId = cleanStr(messageId);
   if (!recordId || !msgId) return { ok: false, status: 400, error: "شناسه تیکت یا پیام معتبر نیست." };
-  if (msgId === `${recordId}-init`) return { ok: false, status: 400, error: "پیام اولیه تیکت قابل حذف نیست؛ فقط می‌توانی ویرایشش کنی." };
-  const before = await getMergedTicket(recordId) ?? await findOperationalRecord("tickets", recordId);
-  const core = await prisma.supportTicket.findUnique({ where: { id: recordId } }).catch(() => null);
-  if (!before && !core) return { ok: false, status: 404, error: "تیکت پیدا نشد." };
-  const next = ticketOverlayFromBody(recordId, {}, before ?? { id: recordId, status: core?.status ?? "open", subject: core?.subject, body: core?.message, message: core?.message, reply: core?.reply ?? "", realTicket: Boolean(core) });
-  let deleted = false;
-  if (msgId === `${recordId}-legacy-reply`) {
-    next.reply = "";
-    if (core) await prisma.supportTicket.update({ where: { id: core.id }, data: { reply: null } }).catch(() => undefined);
-    deleted = true;
-  } else if (core) {
-    const message = await prisma.supportMessage.findFirst({ where: { id: msgId, ticketId: core.id } }).catch(() => null);
-    if (message) {
-      await prisma.supportMessage.update({
-        where: { id: message.id },
-        data: { body: "[پیام توسط ادمین حذف شده است]" },
-      }).catch(() => undefined);
-      deleted = true;
-    }
-  }
-  if (!deleted) return { ok: false, status: 404, error: "پیام پیدا نشد یا قابل حذف نیست." };
-  next.messages = normalizeTicketMessages(recordId, (Array.isArray(next.messages) ? next.messages : []).filter((m) => String(m.id) !== msgId), next.reply, next.updatedAt);
-  next.timeline = [buildTimelineItem("message_delete", cleanStr(reason) || `حذف پیام ${msgId}`, ctx, { messageId: msgId, internal: true }), ...parseOperationalTimeline(before?.timeline)];
-  next.updatedAt = fa(new Date());
-  await upsertOperationalRecord("tickets", recordId, next);
-  await writeAdminRecordAudit(ctx, { actionType: "ticket_message_delete", targetEntity: "tickets", targetId: recordId, before, after: { messageId: msgId, deleted: true }, reason: cleanStr(reason) || "حذف پیام تیکت توسط ادمین" });
-  return { ok: true, message: "پیام تیکت حذف شد.", data: next };
+  const { stageDeletion } = await import("@/lib/admin/deletion-archive");
+  const result = await stageDeletion("ticketMessages", `${recordId}:${msgId}`, {
+    actorAdminId: ctx.actorAdminId ?? "",
+    actorEmail: ctx.actorEmail ?? "",
+    ipAddress: ctx.ipAddress,
+    userAgent: ctx.userAgent,
+  }, reason?.trim() || "حذف پیام تیکت توسط ادمین");
+  if (!result.ok) return { ok: false, status: result.status, error: result.error };
+  return { ok: true, message: result.message, data: result.data ?? {} };
 }
 
 export async function deleteAdminTicket(id: string, ctx: AdminRecordMutationContext, reason?: string, _mode: "soft" | "hard" = "soft"): Promise<MutationResult> {
