@@ -4,12 +4,13 @@ import CategoryExplorer from "./CategoryExplorer";
 import RavajFooter from "@/components/layout/Footer";
 import RavajHeader from "@/components/layout/PublicHeader";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
+import { getPublicSiteUrl } from "@/lib/site-url";
 import styles from "./categories.module.css";
 import polish from "./categories-polish.module.css";
 import finalStyles from "./categories-final.module.css";
 import tabletStyles from "./categories-tablet.module.css";
 
-const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").replace(/\/$/, "");
+const SITE_URL = getPublicSiteUrl();
 const PAGE_TITLE = "دسته‌بندی‌های رواج | کشف محصول، نیاز و همراهی بر اساس موضوع";
 const PAGE_DESCRIPTION =
   "محصول‌ها، نیازهای واقعی و فرصت‌های همراهی رواج را بر اساس موضوع پیدا کنید و سریع‌تر به سازنده‌ها و راه‌حل‌های مرتبط برسید.";
