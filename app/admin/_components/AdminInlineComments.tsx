@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { AlertTriangle, CheckCircle2, Loader2, MessageSquarePlus, PencilLine, RefreshCw, Save, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AdminToast, Badge, Button, Card, EmptyState, FilterSelect, RiskBadge, StatusBadge, cn } from "./AdminPrimitives";
