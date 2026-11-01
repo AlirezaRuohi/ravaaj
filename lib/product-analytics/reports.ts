@@ -276,6 +276,7 @@ export async function listProductAnalytics(input: {
       OR lower(p."slug") ILIKE ${"%" + normalizedQuery + "%"}
       OR p."id" = ${q}
     )
+      AND p."status"::text <> 'removed'
       AND (${status} = '' OR p."status"::text = ${status})
       AND (${category} = '' OR p."category" = ${category})
       AND (
@@ -695,6 +696,7 @@ export async function resolveProductAnalyticsSelectionIds(input: {
       OR lower(p."slug") ILIKE ${"%" + normalizedQuery + "%"}
       OR p."id" = ${q}
     )
+      AND p."status"::text <> 'removed'
       AND (${status} = '' OR p."status"::text = ${status})
       AND (${category} = '' OR p."category" = ${category})
       AND (

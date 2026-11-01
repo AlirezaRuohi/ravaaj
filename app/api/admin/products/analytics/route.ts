@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAdminSession } from "@/lib/auth/admin-auth";
-import { hasPermission } from "@/lib/auth/admin-rbac";
+import { checkSlugAccess, hasPermission } from "@/lib/auth/admin-rbac";
 import { listProductAnalytics, parseAnalyticsRange } from "@/lib/product-analytics/reports";
 import { productAnalyticsAdminEnabled } from "@/lib/product-analytics/flags";
 
@@ -47,6 +47,7 @@ export async function GET(request: Request) {
           hasPermission(session, "products.pause") &&
           hasPermission(session, "products.edit_review"),
         bulkCategory: hasPermission(session, "products.edit_review"),
+        deleteProduct: checkSlugAccess(session, "products", "delete") === true,
       },
     });
   } catch (error) {
