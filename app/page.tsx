@@ -83,7 +83,6 @@ const structuredData = {
       { "@type": "ListItem", position: 1, name: "کشف محصولات دیجیتال", url: `${SITE_URL}/products` },
       { "@type": "ListItem", position: 2, name: "نیازهای واقعی", url: `${SITE_URL}/needs` },
       { "@type": "ListItem", position: 3, name: "همراهی با سازنده‌ها", url: `${SITE_URL}/hamrahi` },
-      { "@type": "ListItem", position: 4, name: "راهنمای لانچ و رشد استارتاپ", url: `${SITE_URL}/launch` },
     ],
   },
 };
