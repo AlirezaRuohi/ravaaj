@@ -141,33 +141,63 @@ export async function stageExtendedDeletion(kind: ExtraKind, lookup: string, act
 }
 
 export async function importLegacyDeletions(actor: Actor): Promise<{ imported: number; remainingHint: string; skipped: number }> {
-  const [comments, needs, campaigns, tickets, overlayTickets, complaints, operationalComments, blog, categories] = await Promise.all([
-    prisma.discussion.findMany({ where: { moderationStatus: "removed" }, select: { id: true }, take: 40 }),
-    prisma.need.findMany({ where: { status: ReviewStatus.removed }, select: { id: true }, take: 40 }),
-    prisma.campaign.findMany({ where: { status: ReviewStatus.removed }, select: { id: true }, take: 40 }),
-    prisma.supportTicket.findMany({ where: { status: "removed" }, select: { id: true }, take: 40 }),
-    prisma.adminRecord.findMany({ where: { entity: "tickets", status: "removed" }, select: { recordId: true }, take: 40 }),
-    prisma.adminRecord.findMany({ where: { entity: "complaints", status: "removed" }, select: { recordId: true }, take: 40 }),
-    prisma.adminRecord.findMany({ where: { entity: "comments", status: "removed" }, select: { recordId: true }, take: 40 }),
-    prisma.adminRecord.findMany({ where: { entity: "blogArticle", status: "removed" }, select: { recordId: true }, take: 40 }),
-    prisma.adminRecord.findMany({ where: { entity: "contentCategory", status: "removed" }, select: { recordId: true }, take: 40 }),
-  ]);
-  const candidates: Array<{ kind: ExtraKind; id: string }> = [
-    ...comments.map((r) => ({ kind: "comments" as const, id: r.id })),
-    ...needs.map((r) => ({ kind: "needs" as const, id: r.id })),
-    ...campaigns.map((r) => ({ kind: "campaigns" as const, id: r.id })),
-    ...tickets.map((r) => ({ kind: "tickets" as const, id: r.id })),
-    ...overlayTickets.map((r) => ({ kind: "tickets" as const, id: r.recordId })),
-    ...complaints.map((r) => ({ kind: "complaints" as const, id: r.recordId })),
-    ...operationalComments.map((r) => ({ kind: "comments" as const, id: r.recordId })),
-    ...blog.map((r) => ({ kind: "blog" as const, id: r.recordId })),
-    ...categories.map((r) => ({ kind: "categories" as const, id: r.recordId })),
+  const coreQueries: Array<{ kind: ExtraKind; sql: Prisma.Sql }> = [
+    { kind: "comments", sql: Prisma.sql`
+      SELECT source."id" AS id FROM "discussions" source
+      WHERE source."moderationStatus" = 'removed'
+        AND NOT EXISTS (SELECT 1 FROM "admin_records" archived
+          WHERE archived."entity" = 'deletionArchive' AND archived."recordId" = 'comments:' || source."id")
+      ORDER BY source."id" LIMIT 15
+    ` },
+    { kind: "needs", sql: Prisma.sql`
+      SELECT source."id" AS id FROM "needs" source
+      WHERE source."status"::text = 'removed'
+        AND NOT EXISTS (SELECT 1 FROM "admin_records" archived
+          WHERE archived."entity" = 'deletionArchive' AND archived."recordId" = 'needs:' || source."id")
+      ORDER BY source."id" LIMIT 15
+    ` },
+    { kind: "campaigns", sql: Prisma.sql`
+      SELECT source."id" AS id FROM "campaigns" source
+      WHERE source."status"::text = 'removed'
+        AND NOT EXISTS (SELECT 1 FROM "admin_records" archived
+          WHERE archived."entity" = 'deletionArchive' AND archived."recordId" = 'campaigns:' || source."id")
+      ORDER BY source."id" LIMIT 15
+    ` },
+    { kind: "tickets", sql: Prisma.sql`
+      SELECT source."id" AS id FROM "support_tickets" source
+      WHERE source."status" = 'removed'
+        AND NOT EXISTS (SELECT 1 FROM "admin_records" archived
+          WHERE archived."entity" = 'deletionArchive' AND archived."recordId" = 'tickets:' || source."id")
+      ORDER BY source."id" LIMIT 15
+    ` },
   ];
-  const distinct = [...new Map(candidates.map((x) => [key(x.kind, x.id), x])).values()];
-  const existing = await prisma.adminRecord.findMany({ where: { entity: ENTITY, recordId: { in: distinct.map((x) => key(x.kind, x.id)) } }, select: { recordId: true } });
-  const known = new Set(existing.map((x) => x.recordId));
+  const overlayQueries: Array<{ kind: ExtraKind; entity: string }> = [
+    { kind: "tickets", entity: "tickets" },
+    { kind: "complaints", entity: "complaints" },
+    { kind: "comments", entity: "comments" },
+    { kind: "blog", entity: "blogArticle" },
+    { kind: "categories", entity: "contentCategory" },
+  ];
+  const [core, overlay] = await Promise.all([
+    Promise.all(coreQueries.map(async ({ kind, sql }) => ({
+      kind, records: await prisma.$queryRaw<Array<{ id: string }>>(sql),
+    }))),
+    Promise.all(overlayQueries.map(async ({ kind, entity }) => ({
+      kind, records: await prisma.$queryRaw<Array<{ id: string }>>(Prisma.sql`
+        SELECT source."recordId" AS id FROM "admin_records" source
+        WHERE source."entity" = ${entity} AND source."status" = 'removed'
+          AND NOT EXISTS (SELECT 1 FROM "admin_records" archived
+            WHERE archived."entity" = 'deletionArchive'
+              AND archived."recordId" = ${kind + ":"} || source."recordId")
+        ORDER BY source."recordId" LIMIT 15
+      `),
+    }))),
+  ]);
+  const candidates = [...new Map([...core, ...overlay]
+    .flatMap((batch) => batch.records.map((row) => ({ kind: batch.kind, id: row.id })))
+    .map((item) => [key(item.kind, item.id), item])).values()].slice(0, 15);
   let imported = 0, skipped = 0;
-  for (const candidate of distinct.filter((x) => !known.has(key(x.kind, x.id)))) {
+  for (const candidate of candidates) {
     try {
       const result = await stageExtendedDeletion(candidate.kind, candidate.id, actor, "ثبت حذف قدیمی در بایگانی مدیریت");
       if (result.ok) imported++;
@@ -177,7 +207,7 @@ export async function importLegacyDeletions(actor: Actor): Promise<{ imported: n
       skipped++;
     }
   }
-  return { imported, skipped, remainingHint: "در هر اجرا فقط ۴۰ رکورد نخست هر دسته بررسی می‌شود؛ اگر موارد بیشتری وجود داشته باشد، باید دامنه بررسی گسترش یابد." };
+  return { imported, skipped, remainingHint: "در هر اجرا حداکثر ۱۵ مورد قبلاً بایگانی‌نشده پردازش می‌شود؛ برای ادامه این عملیات را تکرار کن." };
 }
 
 export async function manageExtendedDeletion(kind: ExtraKind, id: string, action: "restore" | "purge", actor: Actor, reason: string): Promise<Result> {
@@ -266,9 +296,12 @@ export async function manageExtendedDeletion(kind: ExtraKind, id: string, action
         if (core?.status !== "removed" && overlay?.status !== "removed") throw new Error("ARCHIVE_CHANGED");
         if (action === "restore") {
           if (core) await tx.supportTicket.update({ where: { id }, data: { status: snap.status === "removed" ? "open" : snap.status } });
-          if (overlay) await tx.adminRecord.update({ where: { id: overlay.id }, data: {
-            status: snap.recordStatus ?? snap.status, data: archiveJson(snap.recordData ?? {}),
-          } });
+          if (overlay) {
+            if (snap.source === "core") await tx.adminRecord.delete({ where: { id: overlay.id } });
+            else await tx.adminRecord.update({ where: { id: overlay.id }, data: {
+              status: snap.recordStatus ?? snap.status, data: archiveJson(snap.recordData ?? {}),
+            } });
+          }
         } else {
           if (core) await tx.supportTicket.delete({ where: { id } });
           if (overlay) await tx.adminRecord.delete({ where: { id: overlay.id } });
