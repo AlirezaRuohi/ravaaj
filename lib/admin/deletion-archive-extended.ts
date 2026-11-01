@@ -47,7 +47,7 @@ export async function stageExtendedDeletion(kind: ExtraKind, lookup: string, act
       const rec = await prisma.adminRecord.findUnique({ where: { entity_recordId: { entity: "comments", recordId: id } } });
       if (!rec) return { ok: false, status: 404, error: "کامنت پیدا نشد." };
       snap = { ...base, id, title: str(obj(rec.data).title) || id, status: rec.status ?? (str(obj(rec.data).status) || "published"),
-        recordStatus: rec.status, recordData: rec.data, source: "record", legacy: rec.status === "removed" };
+        recordStatus: rec.status, recordData: rec.data, source: "record", legacy: rec.status === "removed" || str(obj(rec.data).status) === "removed" };
     }
   } else if (kind === "replies") {
     const reply = await prisma.discussionReply.findUnique({ where: { id },
@@ -218,7 +218,11 @@ export async function manageExtendedDeletion(kind: ExtraKind, id: string, action
           kind === "campaigns" ? prisma.campaignOrder.count({ where: { campaignId: id } }) : Promise.resolve(0),
           kind === "needs" ? prisma.needDemandSignal.count({ where: { needId: id } }) : Promise.resolve(0),
         ]);
-        if (discussions || payments || campaigns || orders || signals) return { ok: false, status: 409, error: "مورد دارای گفت‌وگو، پرداخت، همراهی یا سایر داده‌های متصل است و برای حفظ تاریخچه امکان حذف دائمی ندارد." };
+        const monetary = kind === "needs"
+          ? await prisma.need.findUnique({ where: { id }, select: { collectedAmount: true } }).then((row) => Boolean(row?.collectedAmount))
+          : await prisma.campaign.findUnique({ where: { id }, select: { currentAmount: true, supporterCount: true } })
+            .then((row) => Boolean(row?.currentAmount || row?.supporterCount));
+        if (discussions || payments || campaigns || orders || signals || monetary) return { ok: false, status: 409, error: "مورد دارای گفت‌وگو، پرداخت، همراهی، مشارکت مالی یا سایر داده‌های متصل است و برای حفظ تاریخچه امکان حذف دائمی ندارد." };
       }
       await prisma.$transaction(async (tx) => {
         if (kind === "needs") {
