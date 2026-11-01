@@ -95,7 +95,7 @@ async function userPage(options: QueryOptions): Promise<AdminCorePage> {
           ],
         }
       : {}),
-    ...(options.status && options.status !== "all" ? { status: options.status } : {}),
+    status: options.status && options.status !== "all" && options.status !== "removed" ? options.status : { not: "removed" },
     ...(options.risk && options.risk !== "all" ? { riskLevel: options.risk as never } : {}),
   };
   async function loadUsers(withAdminFilter: boolean) {
