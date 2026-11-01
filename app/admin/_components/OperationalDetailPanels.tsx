@@ -23,6 +23,7 @@ import {
 import { useEffect, useState, type ReactNode } from "react";
 import type { EntityKind } from "../_data/ravaj-template-db";
 import { entityDisplayName, formatMoney, getRisk, getStatus, mapStatusToFa, operationsFor, type AdminOperation, type AnyRecord } from "../_lib/admin-config";
+import { AdminUserIdTooltip } from "./AdminUserIdTooltip";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { Badge, Button, Card, EmptyState, MetricCard, RiskBadge, StatusBadge, cn } from "./AdminPrimitives";
 import { AdminInlineComments } from "./AdminInlineComments";
@@ -987,7 +988,7 @@ function StatsPanel({ stats, className = "" }: { stats: Record<string, unknown>;
 
 function KeyValuePanel({ record }: { record: AnyRecord }) {
   const rows = Object.entries(record).filter(([, value]) => typeof value !== "object" || value === null).slice(0, 36);
-  return <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{rows.map(([key, value]) => <div key={key} className="min-w-0 rounded-2xl border border-slate-100 bg-slate-50 p-3"><p className="text-[11px] font-black text-slate-400">{key}</p><p className="mt-1 truncate text-sm font-black text-slate-800">{String(value ?? "—")}</p></div>)}</div>;
+  return <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{rows.map(([key, value]) => <div key={key} className="min-w-0 rounded-2xl border border-slate-100 bg-slate-50 p-3"><p className="text-[11px] font-black text-slate-400">{key}</p><p className="mt-1 truncate text-sm font-black text-slate-800">{/^(userId|authorUserId|creatorId|createdByUserId|targetUserId)$/.test(key) && typeof value === "string" && value ? <AdminUserIdTooltip userId={value} /> : String(value ?? "—")}</p></div>)}</div>;
 }
 
 function RelatedGroups({ related }: { related: Record<string, AnyRecord[]> }) {

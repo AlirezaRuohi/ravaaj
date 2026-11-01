@@ -399,7 +399,7 @@ export function UserDetailClient({ id }: { id: string }) {
               <Mini
                 label="شناسه"
                 value={compactIdentifier(record.id)}
-                title={String(record.id ?? "")}
+                title={`نام کاربر: ${name}`}
                 interactive
                 onClick={() => void copyUserId()}
               />

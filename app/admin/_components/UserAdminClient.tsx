@@ -24,6 +24,7 @@ import {
   X,
 } from "lucide-react";
 import { AdminToast, Badge, Button, Card, FilterSelect, PageHeader, PermissionNotice, RiskBadge, StatusBadge, cn } from "./AdminPrimitives";
+import { AdminUserIdTooltip } from "./AdminUserIdTooltip";
 import { formatMoney, getRisk, getStatus, type AnyRecord } from "../_lib/admin-config";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { useDebouncedValue } from "../_hooks/useDebouncedValue";
@@ -490,7 +491,7 @@ function UserTableRow({ user, onEdit, onDelete }: { user: AnyRecord; onEdit: (ro
         <div className="min-w-0">
           <Link href={`/admin/users/${encodeURIComponent(String(user.id))}`} className="block truncate text-sm font-black text-slate-950 hover:text-violet-700">{name}</Link>
           <div className="mt-1 flex flex-wrap gap-1.5 text-xs font-bold text-slate-500">
-            <span className="truncate">{String(user.id)}</span>
+            <AdminUserIdTooltip userId={String(user.id)} knownName={name} className="truncate" />
             <span>·</span>
             <span className="inline-flex items-center gap-1"><Phone className="h-3.5 w-3.5" />{visibleContact(user)}</span>
             {user.email ? <span className="inline-flex items-center gap-1"><Mail className="h-3.5 w-3.5" />{String(user.email)}</span> : null}

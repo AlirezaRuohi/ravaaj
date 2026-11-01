@@ -579,6 +579,14 @@ async function discussionPage(options: QueryOptions): Promise<AdminCorePage> {
         product: { select: { title: true, slug: true } },
         campaign: { select: { title: true, slug: true } },
         need: { select: { title: true, slug: true } },
+        replies: {
+          orderBy: { createdAt: "desc" },
+          take: 5,
+          select: {
+            id: true, userId: true, userName: true, text: true, createdAt: true,
+            user: { select: { name: true } },
+          },
+        },
         _count: { select: { replies: true, reports: true } },
       },
       orderBy: { createdAt: "desc" },
@@ -619,6 +627,17 @@ async function discussionPage(options: QueryOptions): Promise<AdminCorePage> {
         createdAt: iso(row.createdAt),
         updatedAt: iso(row.editedAt ?? row.createdAt),
         ...overlay.get(row.id),
+        ...relation,
+        entitySlug: entity?.slug ?? "",
+        entityTitle: entity?.title ?? "",
+        replyCount: row._count.replies,
+        replies: row.replies.map((reply) => ({
+          id: reply.id,
+          userId: reply.userId,
+          userName: reply.user?.name || reply.userName || "",
+          text: reply.text,
+          createdAt: iso(reply.createdAt),
+        })),
       };
     }),
   };
