@@ -55,6 +55,24 @@ export function DeletionArchiveClient() {
     setError("");
   }
 
+  async function importOld() {
+    if (!canPurge || saving) return;
+    setSaving(true);
+    setError("");
+    try {
+      const response = await fetch("/api/admin/deletion-archive", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "import_legacy" }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.error || "بررسی حذف‌های قدیمی ناموفق بود.");
+      setNotice(body.message || "موارد قدیمی بررسی شدند.");
+      await refresh();
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "خطا در ثبت حذف‌های قدیمی");
+    } finally { setSaving(false); }
+  }
+
   async function execute() {
     if (!pending || saving) return;
     if (pending.action === "purge" && (confirmation !== "حذف دائمی" || reason.trim().length < 5)) return;
@@ -85,7 +103,10 @@ export function DeletionArchiveClient() {
         title="بایگانی حذف‌شده‌ها"
         description="حذف اولیه قابل بازیابی است. تنها مدیر کل می‌تواند از این صفحه حذف دائمی انجام دهد."
         badge="بایگانی امن"
-        action={<Button variant="secondary" onClick={refresh} disabled={loading}><RotateCcw className="h-4 w-4" /> تازه‌سازی</Button>}
+        action={<div className="flex flex-wrap gap-2">
+          {canPurge ? <Button variant="secondary" disabled={loading || saving} onClick={() => void importOld()}>ثبت حذف‌های قدیمی</Button> : null}
+          <Button variant="secondary" onClick={refresh} disabled={loading}><RotateCcw className="h-4 w-4" /> تازه‌سازی</Button>
+        </div>}
       />
       {notice ? <p role="status" className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-800">{notice}</p> : null}
       {error && !pending ? <p role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-bold text-rose-800">{error}</p> : null}

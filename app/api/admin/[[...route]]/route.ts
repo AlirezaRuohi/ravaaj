@@ -241,6 +241,7 @@ async function executeApprovedAdminDelete(
   if (slug === "needs" && id) return deleteAdminNeed(id, actor);
   if (slug === "campaigns" && id) return deleteAdminCampaign(id, actor);
   if (slug === "creators" && id) {
+    return { ok: false as const, status: 409, error: "حذف سازنده هنوز در چرخه بایگانی پشتیبانی نمی‌شود. برای محدود کردن فعالیت از ابزارهای مدیریت وضعیت استفاده کن." };
     const current = await prisma.creator.findUnique({
       where: { id },
       select: {
@@ -284,6 +285,7 @@ async function executeApprovedAdminDelete(
     };
   }
   if (id) {
+    return { ok: false as const, status: 409, error: "حذف این نوع رکورد هنوز به بایگانی متصل نشده و برای جلوگیری از حذف نمایشی بی‌سابقه مسدود است." };
     const entity = getEntity(slug);
     if (!entity) return { ok: false as const, status: 404, error: "نوع موجودیت حذف‌شونده معتبر نیست." };
     const row = await prisma.adminRecord.findFirst({

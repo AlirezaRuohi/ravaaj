@@ -75,7 +75,7 @@ export async function stageExtendedDeletion(kind: ExtraKind, lookup: string, act
     const status = kind === "tickets" ? (str(data.status) || rec?.status || ticket?.status || "open") : (rec?.status || str(data.status) || "open");
     snap = { ...base, id, title: str(data.title) || str(data.subject) || ticket?.subject || id, status,
       source: rec ? "record" : "core", recordData: rec?.data, recordStatus: rec?.status,
-      legacy: status === "removed" };
+      legacy: status === "removed" || ticket?.status === "removed" };
   }
   const archiveId = key(kind, snap.id);
   try {
@@ -125,6 +125,42 @@ export async function stageExtendedDeletion(kind: ExtraKind, lookup: string, act
   catch (err) { console.error("Archive audit failed", { kind, id: snap.id, error: err }); }
   return { ok: true, message: snap.legacy ? "حذف قدیمی در بایگانی ثبت شد؛ به دلیل نامشخص بودن وضعیت قبلی، بازیابی آن ممکن نیست." : "مورد به بایگانی حذف‌شده‌ها منتقل شد.",
     data: { kind, id: snap.id, archived: true, legacy: Boolean(snap.legacy) } };
+}
+
+export async function importLegacyDeletions(actor: Actor): Promise<{ imported: number; remainingHint: string; skipped: number }> {
+  const [comments, needs, campaigns, tickets, overlayTickets, complaints, operationalComments] = await Promise.all([
+    prisma.discussion.findMany({ where: { moderationStatus: "removed" }, select: { id: true }, take: 40 }),
+    prisma.need.findMany({ where: { status: ReviewStatus.removed }, select: { id: true }, take: 40 }),
+    prisma.campaign.findMany({ where: { status: ReviewStatus.removed }, select: { id: true }, take: 40 }),
+    prisma.supportTicket.findMany({ where: { status: "removed" }, select: { id: true }, take: 40 }),
+    prisma.adminRecord.findMany({ where: { entity: "tickets", status: "removed" }, select: { recordId: true }, take: 40 }),
+    prisma.adminRecord.findMany({ where: { entity: "complaints", status: "removed" }, select: { recordId: true }, take: 40 }),
+    prisma.adminRecord.findMany({ where: { entity: "comments", status: "removed" }, select: { recordId: true }, take: 40 }),
+  ]);
+  const candidates: Array<{ kind: ExtraKind; id: string }> = [
+    ...comments.map((r) => ({ kind: "comments" as const, id: r.id })),
+    ...needs.map((r) => ({ kind: "needs" as const, id: r.id })),
+    ...campaigns.map((r) => ({ kind: "campaigns" as const, id: r.id })),
+    ...tickets.map((r) => ({ kind: "tickets" as const, id: r.id })),
+    ...overlayTickets.map((r) => ({ kind: "tickets" as const, id: r.recordId })),
+    ...complaints.map((r) => ({ kind: "complaints" as const, id: r.recordId })),
+    ...operationalComments.map((r) => ({ kind: "comments" as const, id: r.recordId })),
+  ];
+  const distinct = [...new Map(candidates.map((x) => [key(x.kind, x.id), x])).values()];
+  const existing = await prisma.adminRecord.findMany({ where: { entity: ENTITY, recordId: { in: distinct.map((x) => key(x.kind, x.id)) } }, select: { recordId: true } });
+  const known = new Set(existing.map((x) => x.recordId));
+  let imported = 0, skipped = 0;
+  for (const candidate of distinct.filter((x) => !known.has(key(x.kind, x.id)))) {
+    try {
+      const result = await stageExtendedDeletion(candidate.kind, candidate.id, actor, "ثبت حذف قدیمی در بایگانی مدیریت");
+      if (result.ok) imported++;
+      else skipped++;
+    } catch (error) {
+      console.error("Legacy archive import failed", { kind: candidate.kind, id: candidate.id, error });
+      skipped++;
+    }
+  }
+  return { imported, skipped, remainingHint: "هر بار حداکثر ۴۰ رکورد از هر دسته بررسی می‌شود؛ برای بررسی موارد بیشتر این عملیات را تکرار کن." };
 }
 
 export async function manageExtendedDeletion(kind: ExtraKind, id: string, action: "restore" | "purge", actor: Actor, reason: string): Promise<Result> {
