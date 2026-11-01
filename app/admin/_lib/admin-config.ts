@@ -13,6 +13,7 @@ export type AdminRouteConfig = {
 };
 
 export const adminRoutes: AdminRouteConfig[] = [
+  { slug: "deletion-archive", entity: "auditLogs", title: "بایگانی حذف‌شده‌ها", singular: "مورد حذف‌شده", description: "بایگانی دو مرحله‌ای با شمارنده دسته‌ها، بازیابی و حذف دائمی کنترل‌شده", group: "سیستم" },
   { slug: "system-status", entity: "incidents", title: "وضعیت سرویس‌ها", singular: "سرویس", description: "مانیتورینگ زنده سرویس‌ها، خطاها، Alertها، Jobها و Cronهای عملیاتی", group: "عملیات", badge: "Live", critical: true },
   { slug: "admins", entity: "admins", title: "مدیریت ادمین‌ها", singular: "ادمین", description: "ساخت و مدیریت حساب‌های مستقل پنل، نقش، وضعیت و ورود دومرحله‌ای", group: "سیستم", badge: "فقط سوپرادمین" },
   { slug: "queues", entity: "reviewQueues", title: "صف‌های کاری", singular: "آیتم صف", description: "تخصیص مسئول، مهلت رسیدگی، قفل پرونده، ارجاع و کارهای فوری", group: "عملیات", badge: "P0", primaryAction: "تخصیص آیتم" },

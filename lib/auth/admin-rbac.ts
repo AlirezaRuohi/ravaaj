@@ -39,6 +39,7 @@ const ROLE_DEFAULT_PERMISSIONS: Record<string, string[]> = {
 };
 
 export const ROUTE_POLICIES: Record<string, RoutePolicy> = {
+  "deletion-archive": { title: "بایگانی حذف‌شده‌ها", entity: "auditLogs", read: ["products.view", "media.view", "product_media.view", "users.view"], delete: ["products.delete", "media.delete", "users.delete"] },
   admins: { title: "مدیریت ادمین‌ها", entity: "admins", read: ["admins.manage"], create: ["admins.manage"], update: ["admins.manage"], delete: ["admins.manage"], sensitive: ["admins.manage"] },
   "system-status": { title: "وضعیت سرویس‌ها", entity: "incidents", read: ["system_status.view"] },
   queues: { title: "صف‌های کاری", entity: "reviewQueues", read: ["queues.view"], update: ["queues.assign", "queues.lock"] },

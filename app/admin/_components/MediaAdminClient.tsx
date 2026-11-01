@@ -366,7 +366,7 @@ export function MediaAdminClient() {
     try {
       const result = await apiJson<{ message?: string; data?: { pendingApproval?: boolean } }>(`/api/admin/media/${encodeURIComponent(row.id)}`, { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reason, mode: "soft" }) });
       if (result.data?.pendingApproval) window.alert(result.message ?? "درخواست حذف برای تأیید دوم ثبت شد.");
-      else setRows((current) => current.map((x) => x.id === row.id ? { ...x, status: "removed", reviewStatus: "removed", publicVisibility: "hidden" } : x));
+      else setRows((current) => current.filter((x) => x.id !== row.id));
     } catch (error) {
       const message = error instanceof Error ? error.message : "حذف رسانه ناموفق بود.";
       if (!message.includes("استفاده")) { window.alert(message); return; }
@@ -374,7 +374,7 @@ export function MediaAdminClient() {
       if (!force) return;
       const result = await apiJson<{ message?: string; data?: { pendingApproval?: boolean } }>(`/api/admin/media/${encodeURIComponent(row.id)}`, { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reason, mode: "soft", forceDetach: true }) });
       if (result.data?.pendingApproval) window.alert(result.message ?? "درخواست جداسازی و حذف برای تأیید دوم ثبت شد.");
-      else setRows((current) => current.map((x) => x.id === row.id ? { ...x, status: "removed", reviewStatus: "removed", publicVisibility: "hidden" } : x));
+      else setRows((current) => current.filter((x) => x.id !== row.id));
     }
   }
 
