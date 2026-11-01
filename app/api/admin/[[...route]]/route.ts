@@ -599,6 +599,7 @@ async function handleGET(req: Request) {
     // Operational entities live in AdminRecord. Query and paginate them directly
     // instead of hydrating every core table and every admin row for each list page.
       const filters: Prisma.Sql[] = [Prisma.sql`"entity" = ${String(entity)}`];
+      if (entity === "mediaAssets") filters.push(Prisma.sql`COALESCE("status", "data"->>'status', '') <> 'removed'`);
       if (search) filters.push(Prisma.sql`("recordId" ILIKE ${`%${search}%`} OR to_tsvector('simple'::regconfig, COALESCE("recordId", '') || ' ' || COALESCE("data"->>'title', '') || ' ' || COALESCE("data"->>'name', '') || ' ' || COALESCE("data"->>'subject', '') || ' ' || COALESCE("data"->>'email', '') || ' ' || COALESCE("data"->>'phone', '') || ' ' || COALESCE("data"->>'description', '') || ' ' || COALESCE("data"->>'body', '')) @@ plainto_tsquery('simple', ${search}))`);
       if (risk && risk !== "all") filters.push(Prisma.sql`COALESCE("riskLevel", "data"->>'riskLevel', "data"->>'severity') = ${risk}`);
       if (status && status !== "all") filters.push(Prisma.sql`COALESCE("status", "data"->>'status', '') ILIKE ${`%${status}%`}`);
