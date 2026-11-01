@@ -160,7 +160,7 @@ export async function importLegacyDeletions(actor: Actor): Promise<{ imported: n
       skipped++;
     }
   }
-  return { imported, skipped, remainingHint: "هر بار حداکثر ۴۰ رکورد از هر دسته بررسی می‌شود؛ برای بررسی موارد بیشتر این عملیات را تکرار کن." };
+  return { imported, skipped, remainingHint: "در هر اجرا فقط ۴۰ رکورد نخست هر دسته بررسی می‌شود؛ اگر موارد بیشتری وجود داشته باشد، باید دامنه بررسی گسترش یابد." };
 }
 
 export async function manageExtendedDeletion(kind: ExtraKind, id: string, action: "restore" | "purge", actor: Actor, reason: string): Promise<Result> {

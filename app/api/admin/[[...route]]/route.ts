@@ -242,40 +242,6 @@ async function executeApprovedAdminDelete(
   if (slug === "campaigns" && id) return deleteAdminCampaign(id, actor);
   if (slug === "creators" && id) {
     return { ok: false as const, status: 409, error: "حذف سازنده هنوز در چرخه بایگانی پشتیبانی نمی‌شود. برای محدود کردن فعالیت از ابزارهای مدیریت وضعیت استفاده کن." };
-    const current = await prisma.creator.findUnique({
-      where: { id },
-      select: {
-        id: true, userId: true, brandName: true, bio: true, websiteUrl: true,
-        trustLevel: true, status: true, verification: true, riskLevel: true,
-        metadata: true, createdAt: true, updatedAt: true,
-      },
-    });
-    if (!current) return { ok: false as const, status: 404, error: "سازنده پیدا نشد." };
-    const metadata = current.metadata && typeof current.metadata === "object" && !Array.isArray(current.metadata)
-      ? current.metadata as Record<string, unknown>
-      : {};
-    const next = await prisma.creator.update({
-      where: { id },
-      data: {
-        status: "restricted",
-        metadata: {
-          ...metadata,
-          administrativelyRemovedAt: new Date().toISOString(),
-          administrativelyRemovedBy: session.adminId,
-          removeReason: String(body.reason ?? body.adminNote ?? "").trim().slice(0, 1200) || null,
-        } as Prisma.InputJsonValue,
-      },
-      select: {
-        id: true, userId: true, brandName: true, bio: true, websiteUrl: true,
-        trustLevel: true, status: true, verification: true, riskLevel: true,
-        metadata: true, createdAt: true, updatedAt: true,
-      },
-    });
-    await writeAdminAudit(
-      { ...actor, ipAddress: getClientIp(request), userAgent: request.headers.get("user-agent") ?? undefined },
-      { actionType: "creator_restricted", targetEntity: "creators", targetId: id, before: current, after: next, reason: String(body.reason ?? body.adminNote ?? "") },
-    );
-    return { ok: true as const, message: "سازنده بدون حذف تاریخچه محدود شد.", data: next };
   }
   if (slug === "payments" && id) {
     return {
@@ -286,38 +252,6 @@ async function executeApprovedAdminDelete(
   }
   if (id) {
     return { ok: false as const, status: 409, error: "حذف این نوع رکورد هنوز به بایگانی متصل نشده و برای جلوگیری از حذف نمایشی بی‌سابقه مسدود است." };
-    const entity = getEntity(slug);
-    if (!entity) return { ok: false as const, status: 404, error: "نوع موجودیت حذف‌شونده معتبر نیست." };
-    const row = await prisma.adminRecord.findFirst({
-      where: {
-        entity,
-        OR: [{ recordId: id }, { recordId: normalizeLookupId(id) }],
-      },
-    });
-    if (!row) return { ok: false as const, status: 404, error: "رکورد عملیاتی پیدا نشد." };
-    const currentData = row.data && typeof row.data === "object" && !Array.isArray(row.data)
-      ? row.data as Record<string, unknown>
-      : {};
-    const removedAt = new Date().toISOString();
-    const nextData = {
-      ...currentData,
-      status: "removed",
-      reviewStatus: "removed",
-      publicVisibility: "hidden",
-      deletedAt: removedAt,
-      deleteReason: String(body.reason ?? body.adminNote ?? "").trim().slice(0, 1200) || null,
-      deletedByAdminId: session.adminId,
-      updatedAt: removedAt,
-    };
-    const next = await prisma.adminRecord.update({
-      where: { id: row.id },
-      data: { status: "removed", data: nextData as Prisma.InputJsonValue },
-    });
-    await writeAdminAudit(
-      { ...actor, ipAddress: getClientIp(request), userAgent: request.headers.get("user-agent") ?? undefined },
-      { actionType: "admin_record_soft_delete", targetEntity: String(entity), targetId: row.recordId, before: row.data, after: nextData, reason: String(body.reason ?? body.adminNote ?? "") },
-    );
-    return { ok: true as const, message: "رکورد بدون حذف تاریخچه به وضعیت removed منتقل شد.", data: next };
   }
   return { ok: false as const, status: 404, error: "مسیر حذف پشتیبانی نمی‌شود." };
 }
