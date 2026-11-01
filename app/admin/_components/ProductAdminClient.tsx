@@ -1080,7 +1080,7 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
       const res = await fetch(`/api/admin/products/${encodeURIComponent(product.id)}`, { method: "DELETE" });
       const data = await readJson(res);
       const pendingApproval = Boolean(data?.data?.pendingApproval);
-      setMessage({ type: pendingApproval ? "warning" : "ok", text: data.message || (pendingApproval ? "درخواست حذف برای تأیید دوم ثبت شد." : "حذف شد.") });
+      setMessage({ type: pendingApproval ? "warning" : "ok", text: data.message || (pendingApproval ? "درخواست حذف برای تأیید دوم ثبت شد." : "به بایگانی منتقل شد.") });
       if (!pendingApproval && (mode === "detail" || mode === "edit")) router.push("/admin/products");
       else await load();
     } catch (err) {
@@ -1342,12 +1342,12 @@ function ProductDeleteDialog({
             <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white text-rose-600 ring-1 ring-rose-100"><Trash2 className="h-5 w-5" /></span>
             <div className="min-w-0 flex-1">
               <h2 id="product-delete-title" className="text-base font-black text-slate-950">انتقال محصول به حذف‌شده</h2>
-              <p className="mt-1 text-xs font-bold leading-6 text-slate-500">این عملیات به‌صورت قابل حسابرسی انجام می‌شود و ممکن است نیازمند تأیید دوم باشد.</p>
+              <p className="mt-1 text-xs font-bold leading-6 text-slate-500">این محصول ابتدا به بایگانی حذف‌شده‌ها منتقل می‌شود و در صورت نیاز قابل بازیابی است.</p>
             </div>
           </div>
         </div>
         <div className="p-5">
-          <p className="text-sm font-bold leading-7 text-slate-600">محصول «{product.title}» به وضعیت حذف‌شده منتقل شود؟</p>
+          <p className="text-sm font-bold leading-7 text-slate-600">محصول «{product.title}» به بایگانی حذف‌شده‌ها منتقل شود؟</p>
           <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row">
             <Button variant="secondary" onClick={onClose} autoFocus className="sm:flex-1">انصراف</Button>
             <Button variant="danger" onClick={onConfirm} className="sm:flex-1"><Trash2 className="h-4 w-4" /> تأیید حذف</Button>

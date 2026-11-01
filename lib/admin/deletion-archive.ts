@@ -76,22 +76,45 @@ export async function stageDeletion(kind: ArchiveKind, lookup: string, actor: Ac
     if (code === "P2002") return { ok: false, status: 409, error: "این رکورد قبلاً وارد بایگانی یا فرایند حذف شده است." };
     throw err;
   }
-  const mutation = kind === "products"
-    ? await deleteAdminProduct(snapshot.id, actor)
-    : kind === "users"
-      ? await deleteAdminUser(snapshot.id, actor, reason, "soft")
-      : await deleteMediaAsset(snapshot.id, { mode: "soft", reason, forceDetach }, { ...actor, uploadedByType: "admin" });
-  if (!mutation.ok) {
-    await prisma.adminRecord.delete({ where: { entity_recordId: { entity: ARCHIVE_ENTITY, recordId: archiveId } } });
-    return { ok: false, status: mutation.status, error: mutation.error };
+  try {
+    const mutation = kind === "products"
+      ? await deleteAdminProduct(snapshot.id, actor)
+      : kind === "users"
+        ? await deleteAdminUser(snapshot.id, actor, reason, "soft")
+        : await deleteMediaAsset(snapshot.id, { mode: "soft", reason, forceDetach }, { ...actor, uploadedByType: "admin" });
+    if (!mutation.ok) {
+      await prisma.adminRecord.deleteMany({ where: { entity: ARCHIVE_ENTITY, recordId: archiveId, status: "preparing" } });
+      return { ok: false, status: mutation.status, error: mutation.error };
+    }
+    if (kind === "media") {
+      const rec = await prisma.adminRecord.findUnique({ where: { entity_recordId: { entity: "mediaAssets", recordId: snapshot.id } } });
+      if (rec) await prisma.adminRecord.update({ where: { id: rec.id }, data: { data: { ...obj(rec.data), retentionUntil: null } as Prisma.InputJsonValue } });
+      await prisma.mediaAsset.updateMany({ where: { id: snapshot.id }, data: { retentionUntil: null } });
+    }
+    await prisma.adminRecord.update({ where: { entity_recordId: { entity: ARCHIVE_ENTITY, recordId: archiveId } }, data: { status: "archived" } });
+  } catch (error) {
+    const removed = kind === "products"
+      ? await prisma.product.findUnique({ where: { id: snapshot.id }, select: { status: true } }).then((r) => r?.status === "removed")
+      : kind === "users"
+        ? await prisma.user.findUnique({ where: { id: snapshot.id }, select: { status: true } }).then((r) => r?.status === "removed")
+        : await prisma.adminRecord.findUnique({ where: { entity_recordId: { entity: "mediaAssets", recordId: snapshot.id } }, select: { status: true } }).then((r) => r?.status === "removed");
+    if (removed) {
+      await prisma.adminRecord.updateMany({ where: { entity: ARCHIVE_ENTITY, recordId: archiveId, status: "preparing" }, data: { status: "archived" } });
+      if (kind === "media") {
+        await prisma.mediaAsset.updateMany({ where: { id: snapshot.id }, data: { retentionUntil: null } });
+      }
+      console.error("Admin archive post-delete recovery", { kind, id: snapshot.id, error });
+      return { ok: true, message: "حذف اولیه انجام شد و مورد در بایگانی قرار گرفت؛ جزئیات خطا در لاگ ثبت شد.", data: { archived: true, id: snapshot.id, kind } };
+    }
+    await prisma.adminRecord.deleteMany({ where: { entity: ARCHIVE_ENTITY, recordId: archiveId, status: "preparing" } });
+    console.error("Admin archive deletion failed before status change", { kind, id: snapshot.id, error });
+    return { ok: false, status: 503, error: "انتقال به بایگانی تکمیل نشد. بدون تغییر اطلاعات، دوباره تلاش کن." };
   }
-  if (kind === "media") {
-    const rec = await prisma.adminRecord.findUnique({ where: { entity_recordId: { entity: "mediaAssets", recordId: snapshot.id } } });
-    if (rec) await prisma.adminRecord.update({ where: { id: rec.id }, data: { data: { ...obj(rec.data), retentionUntil: null } as Prisma.InputJsonValue } });
-    await prisma.mediaAsset.updateMany({ where: { id: snapshot.id }, data: { retentionUntil: null } });
+  try {
+    await audit(actor, "admin_deletion_archived", snapshot);
+  } catch (error) {
+    console.error("Admin archive audit failed", { kind, id: snapshot.id, error });
   }
-  await prisma.adminRecord.update({ where: { entity_recordId: { entity: ARCHIVE_ENTITY, recordId: archiveId } }, data: { status: "archived" } });
-  await audit(actor, "admin_deletion_archived", snapshot);
   return { ok: true, message: "مورد به بایگانی حذف‌شده‌ها منتقل شد.", data: { archived: true, id: snapshot.id, kind } };
 }
 

@@ -546,7 +546,7 @@ export function DeleteUserDialog({ user, saving, onClose, onDelete }: { user: An
           <div className="flex items-start gap-3"><div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-rose-50 text-rose-700"><AlertTriangle className="h-6 w-6" /></div><div><h2 className="text-lg font-black text-slate-950">حذف کاربر</h2><p className="mt-2 text-sm font-bold leading-7 text-slate-500">حساب «{name}» به حذف نمایشی منتقل می‌شود؛ ورود و نشست‌های فعال قطع می‌شوند، اما داده‌های اصلی برای حفظ تراکنش‌ها، ارتباطات و Audit باقی می‌مانند.</p></div></div>
           <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-right text-amber-900">
             <p className="text-sm font-black">حذف امن و قابل حسابرسی</p>
-            <p className="mt-1 text-xs font-bold leading-6">حذف دائمی کاربران در پنل مجاز نیست. وضعیت حساب به Removed تغییر می‌کند و سابقه مدیریتی حفظ می‌شود.</p>
+            <p className="mt-1 text-xs font-bold leading-6">کاربر ابتدا به بایگانی حذف‌شده‌ها می‌رود. بازیابی از آنجا ممکن است؛ حذف دائمی فقط برای مدیر کل و در نبود وابستگی‌های محافظت‌شده انجام می‌شود.</p>
           </div>
           <Field label="دلیل حذف"><textarea className="admin-textarea" value={reason} onChange={(event) => setReason(event.target.value)} placeholder="دلیل قابل ثبت در Audit…" /></Field>
         </div>

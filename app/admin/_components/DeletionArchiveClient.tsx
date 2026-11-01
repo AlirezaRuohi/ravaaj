@@ -149,7 +149,7 @@ export function DeletionArchiveClient() {
                 <label className="block space-y-2"><span className="text-xs font-black text-slate-700">دلیل حذف دائمی</span><textarea className="admin-textarea w-full" rows={3} value={reason} onChange={(event) => setReason(event.target.value)} placeholder="دلیل را وارد کن..." /></label>
                 <label className="block space-y-2"><span className="text-xs font-black text-slate-700">برای تأیید، عبارت «حذف دائمی» را بنویس</span><input className="admin-input w-full" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} autoComplete="off" /></label>
               </>
-            ) : <p className="text-xs font-medium leading-6 text-slate-500">پس از بازیابی، رکورد با وضعیت قبلی به فهرست مدیریت برمی‌گردد.</p>}
+            ) : <p className="text-xs font-medium leading-6 text-slate-500">پس از بازیابی، رکورد با وضعیت قبلی به فهرست مدیریت برمی‌گردد. اگر رسانه هنگام حذف از محتواهای متصل جدا شده باشد، اتصال‌های قبلی به‌طور خودکار برقرار نمی‌شوند.</p>}
             {error ? <p role="alert" className="text-xs font-bold leading-6 text-rose-700">{error}</p> : null}
             <div className="flex flex-wrap justify-end gap-3 pt-2">
               <Button variant="secondary" disabled={saving} onClick={() => { setPending(null); setError(""); }}>انصراف</Button>
