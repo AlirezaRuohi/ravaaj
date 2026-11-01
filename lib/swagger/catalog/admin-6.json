@@ -266,6 +266,124 @@
           }
         }
       }
+    },
+    "/api/admin/deletion-archive": {
+      "get": {
+        "tags": [
+          "بایگانی حذف‌شده‌ها"
+        ],
+        "summary": "فهرست دسته‌های حذف‌شده و تعداد هر دسته",
+        "operationId": "admin_deletion_archive_get",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ بایگانی",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "درخواست نامعتبر"
+          },
+          "401": {
+            "description": "ورود ادمین لازم است"
+          },
+          "403": {
+            "description": "مجوز کافی نیست"
+          },
+          "409": {
+            "description": "وابستگی یا تغییر وضعیت رکورد"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "بایگانی حذف‌شده‌ها"
+        ],
+        "summary": "بازیابی یا حذف دائمی کنترل‌شده یک مورد",
+        "description": "حذف دائمی به مدیر کل، عبارت تأیید صریح و نبود وابستگی محافظت‌شده محدود است.",
+        "operationId": "admin_deletion_archive_post",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "kind",
+                  "id",
+                  "action"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "products",
+                      "media",
+                      "users"
+                    ]
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "restore",
+                      "purge"
+                    ]
+                  },
+                  "reason": {
+                    "type": "string"
+                  },
+                  "confirm": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ بایگانی",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "درخواست نامعتبر"
+          },
+          "401": {
+            "description": "ورود ادمین لازم است"
+          },
+          "403": {
+            "description": "مجوز کافی نیست"
+          },
+          "409": {
+            "description": "وابستگی یا تغییر وضعیت رکورد"
+          }
+        }
+      }
     }
   }
 }

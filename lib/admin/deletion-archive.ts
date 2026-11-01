@@ -193,15 +193,19 @@ export async function manageDeletion(kind: ArchiveKind, id: string, action: "res
         await tx.adminRecord.delete({ where: { id: rec.id } });
       });
     } else {
-      const [products, needs, campaigns, payments, memberships, referrals] = await Promise.all([
+      const [products, needs, campaigns, payments, memberships, referrals, wallet, transactions, reservations] = await Promise.all([
         prisma.product.count({ where: { creatorId: id } }),
         prisma.need.count({ where: { authorUserId: id } }),
         prisma.campaign.count({ where: { creatorId: id } }),
         prisma.payment.count({ where: { userId: id } }),
         prisma.workspaceMember.count({ where: { userId: id } }),
         prisma.user.count({ where: { referredById: id } }),
+        prisma.walletAccount.findUnique({ where: { userId: id }, select: { cashBalance: true, bonusBalance: true, reservedCash: true, reservedBonus: true } }),
+        prisma.walletTransaction.count({ where: { userId: id } }),
+        prisma.walletReservation.count({ where: { userId: id } }),
       ]);
-      if (products || needs || campaigns || payments || memberships || referrals) return { ok: false, status: 409, error: "کاربر وابستگی محتوایی، مالی یا سازمانی دارد؛ حذف دائمی تا تعیین تکلیف این وابستگی‌ها مسدود است." };
+      const hasMoney = wallet ? [wallet.cashBalance, wallet.bonusBalance, wallet.reservedCash, wallet.reservedBonus].some((amount) => amount !== 0) : false;
+      if (products || needs || campaigns || payments || memberships || referrals || hasMoney || transactions || reservations) return { ok: false, status: 409, error: "کاربر وابستگی محتوایی، مالی یا سازمانی دارد؛ حذف دائمی تا تعیین تکلیف این وابستگی‌ها مسدود است." };
       await prisma.$transaction(async (tx) => {
         const user = await tx.user.findUnique({ where: { id }, select: { status: true, adminAccount: { select: { id: true } } } });
         if (user?.status !== "removed" || user.adminAccount) throw new Error("ARCHIVE_CHANGED");

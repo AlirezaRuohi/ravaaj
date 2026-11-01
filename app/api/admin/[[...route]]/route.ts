@@ -15,7 +15,7 @@ import { ADMIN_PRODUCT_SORTS, createAdminProduct, deleteAdminProduct, getAdminPr
 import { ADMIN_CONTENT_SORTS, createAdminCampaign, createAdminNeed, deleteAdminCampaign, deleteAdminNeed, getAdminCampaign, getAdminNeed, listAdminCampaigns, listAdminNeeds, listContentOwners, updateAdminCampaign, updateAdminNeed } from "@/lib/admin/content-management";
 import { dbGetWeeklyDiscoveryCandidates } from "@/lib/data/weekly";
 import { getWeeklyDiscoverySettings, saveWeeklyDiscoverySettings } from "@/lib/data/weekly-discovery-settings";
-import { deleteMediaAsset, deleteMediaAssetByUrl, getManagedMediaById, updateMediaAsset } from "@/lib/admin/media-management";
+import { deleteMediaAsset, findManagedMediaByUrl, getManagedMediaById, updateMediaAsset } from "@/lib/admin/media-management";
 import { findMediaReferences } from "@/lib/media/references";
 import { claimApprovalRequest, completeApprovalRequest, createApprovalRequest, failApprovalRequest, rejectApprovalRequest } from "@/lib/admin/approval-service";
 import { executeCampaignSettlementProcess, executeCampaignStopReview } from "@/lib/admin/campaign-sensitive-actions";
@@ -221,7 +221,14 @@ async function executeApprovedAdminDelete(
 
   if (slug === "media" && id) return deleteMediaAsset(id, body, mediaActor);
   if (slug === "media" && !id) {
-    return deleteMediaAssetByUrl(String(body.url ?? body.publicUrl ?? ""), body, mediaActor);
+    const url = String(body.url ?? body.publicUrl ?? "").trim();
+    const existing = url ? await findManagedMediaByUrl(url) : null;
+    const foundId = String(existing?.id ?? "").trim();
+    if (!foundId) return { ok: false as const, status: 404, error: "رسانه ثبت‌شده‌ای برای این آدرس پیدا نشد؛ حذف مستقیم فایل بدون بایگانی مجاز نیست." };
+    return stageDeletion("media", foundId, {
+      actorAdminId: session.adminId, actorEmail: session.email,
+      ipAddress: getClientIp(request), userAgent: request.headers.get("user-agent") ?? undefined,
+    }, String(body.reason ?? body.adminNote ?? "حذف از پنل ادمین"), body.forceDetach === true);
   }
   if (slug === "users" && id) return deleteAdminUser(id, actor, String(body.reason ?? body.adminNote ?? ""), "soft");
   if (slug === "comments" && id) return deleteAdminComment(id, actor, String(body.reason ?? body.adminNote ?? ""));
@@ -1478,6 +1485,18 @@ async function handleDELETE(req: Request) {
         error: `این رسانه هنوز در ${references.length.toLocaleString("fa-IR")} محل استفاده می‌شود (${targets}). برای ثبت درخواست جداسازی و حذف، گزینه حذف اجباری را تأیید کن.`,
       }, { status: 409 });
     }
+  }
+  if (slug === "media" && !id) {
+    const url = String(body.url ?? body.publicUrl ?? "").trim();
+    const existing = url ? await findManagedMediaByUrl(url) : null;
+    const foundId = String(existing?.id ?? "").trim();
+    if (!foundId) return json({ status: "error", error_code: "MEDIA_NOT_MANAGED", error: "رسانه مدیریت‌شده پیدا نشد؛ حذف فایل بدون بایگانی مجاز نیست." }, { status: 404 });
+    const result = await stageDeletion("media", foundId, {
+      actorAdminId: session.adminId, actorEmail: session.email,
+      ipAddress: getClientIp(req), userAgent: req.headers.get("user-agent") ?? undefined,
+    }, String(body.reason ?? body.adminNote ?? "حذف از پنل ادمین"), body.forceDetach === true);
+    if (!result.ok) return json({ status: "error", error_code: "ARCHIVE_DELETE_FAILED", error: result.error }, { status: result.status });
+    return json({ request_id: crypto.randomUUID(), status: "ok", message: result.message, data: result.data });
   }
   if (id && (slug === "products" || slug === "users" || slug === "media")) {
     const result = await stageDeletion(slug, id, {
