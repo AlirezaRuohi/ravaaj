@@ -73,6 +73,7 @@ type Payload = {
     bulkApprove: boolean;
     bulkPause: boolean;
     bulkCategory: boolean;
+    deleteProduct: boolean;
   };
 };
 
@@ -289,6 +290,11 @@ export default function ProductAnalyticsAdminClient() {
   const [bulkState, setBulkState] = useState<BulkState | null>(null);
   const [bulkError, setBulkError] = useState("");
   const [bulkBusy, setBulkBusy] = useState(false);
+  const [deleteCandidate, setDeleteCandidate] = useState<Row | null>(null);
+  const [deleteReason, setDeleteReason] = useState("");
+  const [deleteError, setDeleteError] = useState("");
+  const [deleteNotice, setDeleteNotice] = useState("");
+  const [deleteBusy, setDeleteBusy] = useState(false);
 
   const params = useMemo(() => {
     const p = new URLSearchParams(sp.toString());
@@ -568,6 +574,55 @@ export default function ProductAnalyticsAdminClient() {
     }
   }
 
+
+  function openDelete(row: Row) {
+    setDeleteCandidate(row);
+    setDeleteReason("");
+    setDeleteError("");
+    setDeleteNotice("");
+  }
+
+  async function confirmDelete() {
+    if (!deleteCandidate || deleteBusy || deleteReason.trim().length < 5) return;
+    setDeleteBusy(true);
+    setDeleteError("");
+    const target = deleteCandidate;
+    try {
+      const response = await fetch(`/api/admin/products/${encodeURIComponent(target.id)}`, {
+        method: "DELETE",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason: deleteReason.trim(), mode: "soft" }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || result.status === "error") {
+        throw new Error(result.error || result.message || "انتقال محصول به بایگانی انجام نشد.");
+      }
+      if (result.data?.pendingApproval) {
+        setDeleteNotice(result.message || "درخواست حذف برای تأیید دوم ثبت شد.");
+      } else {
+        setDeleteNotice(result.message || "محصول به بایگانی حذف‌شده‌ها منتقل شد.");
+        setSelectedIds((current) => {
+          const next = new Set(current);
+          next.delete(target.id);
+          return next;
+        });
+        setAllFilteredSelected(false);
+        if (data?.items.length === 1 && page > 1) {
+          setParam("page", String(page - 1));
+        } else {
+          setReloadKey((value) => value + 1);
+        }
+      }
+      setDeleteCandidate(null);
+      setDeleteReason("");
+    } catch (cause) {
+      setDeleteError(cause instanceof Error ? cause.message : "حذف محصول ناموفق بود.");
+    } finally {
+      setDeleteBusy(false);
+    }
+  }
+
   return (
     <main dir="rtl" className="p-4 sm:p-6 lg:p-8">
       <div className="mx-auto max-w-[1500px] space-y-5">
@@ -579,6 +634,9 @@ export default function ProductAnalyticsAdminClient() {
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
+            <Link href="/admin/deletion-archive" className="rounded-xl border border-violet-200 bg-violet-50 px-4 py-2.5 text-sm font-black text-violet-800 no-underline hover:bg-violet-100">
+              بایگانی حذف‌شده‌ها
+            </Link>
             <button type="button" onClick={saveCurrentView} className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-black text-slate-700">
               ذخیره این نما
             </button>
@@ -587,6 +645,8 @@ export default function ProductAnalyticsAdminClient() {
             </Link>
           </div>
         </div>
+
+        {deleteNotice ? <div role="status" className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-800">{deleteNotice}</div> : null}
 
         {data ? (
           <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
@@ -662,7 +722,7 @@ export default function ProductAnalyticsAdminClient() {
             <input value={owner} onChange={(event) => setOwner(event.target.value)} placeholder="مالک یا workspace" className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-violet-400" />
             <select value={sp.get("status") || ""} onChange={(event) => setParam("status", event.target.value)} className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm">
               <option value="">همه وضعیت‌ها</option>
-              {Object.entries(statusLabel).map(([key, value]) => <option key={key} value={key}>{value}</option>)}
+              {Object.entries(statusLabel).filter(([key]) => key !== "removed").map(([key, value]) => <option key={key} value={key}>{value}</option>)}
             </select>
             <input value={sp.get("category") || ""} onChange={(event) => setParam("category", event.target.value)} placeholder="دسته‌بندی" className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm" />
 
@@ -886,6 +946,12 @@ export default function ProductAnalyticsAdminClient() {
                         <div className="min-w-0">
                           <div className="truncate font-black text-slate-900">{row.title}</div>
                           <div className="mt-1 truncate text-[11px] font-mono text-slate-400">{row.slug}</div>
+                          {data?.capabilities.deleteProduct ? (
+                            <button type="button" onClick={() => openDelete(row)}
+                              className="mt-2 inline-flex min-h-8 items-center rounded-lg border border-rose-200 bg-rose-50 px-3 py-1 text-[11px] font-black text-rose-700 transition hover:bg-rose-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300">
+                              حذف محصول
+                            </button>
+                          ) : null}
                         </div>
                       </div>
                     </td>
@@ -913,6 +979,11 @@ export default function ProductAnalyticsAdminClient() {
                       <div className="flex gap-2">
                         <Link href={`/admin/products/${row.id}/analytics?returnTo=${encodeURIComponent(returnTo)}`} className="font-black text-violet-700">تحلیل</Link>
                         <Link href={`/admin/products/${row.id}`} className="font-black text-slate-600">ویرایش</Link>
+                        {data?.capabilities.deleteProduct ? (
+                          <button type="button" onClick={() => openDelete(row)} className="font-black text-rose-700 hover:text-rose-900">
+                            حذف
+                          </button>
+                        ) : null}
                       </div>
                     </td>
                   </tr>
@@ -927,6 +998,38 @@ export default function ProductAnalyticsAdminClient() {
           </div>
         </div>
       </div>
+
+      {deleteCandidate ? (
+        <div className="fixed inset-0 z-[110] grid place-items-center bg-slate-950/55 p-4 backdrop-blur-sm"
+          role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !deleteBusy) setDeleteCandidate(null); }}>
+          <section role="dialog" aria-modal="true" aria-labelledby="admin-product-archive-title"
+            onKeyDown={(event) => { if (event.key === "Escape" && !deleteBusy) setDeleteCandidate(null); }}
+            className="w-full max-w-lg rounded-3xl border border-rose-100 bg-white p-5 text-right shadow-2xl sm:p-6">
+            <h2 id="admin-product-archive-title" className="text-lg font-black text-slate-950">انتقال محصول به بایگانی</h2>
+            <p className="mt-3 break-words text-sm font-bold leading-7 text-slate-700">
+              محصول «{deleteCandidate.title}» از فهرست محصولات خارج می‌شود و در بایگانی حذف‌شده‌ها قابل بازیابی خواهد بود.
+            </p>
+            <label className="mt-4 block space-y-2">
+              <span className="text-xs font-black text-slate-700">دلیل حذف (حداقل ۵ نویسه)</span>
+              <textarea value={deleteReason} onChange={(event) => setDeleteReason(event.target.value)}
+                className="admin-textarea min-h-24 w-full" maxLength={1200} rows={3} autoFocus
+                placeholder="دلیل انتقال به بایگانی را وارد کن..." />
+            </label>
+            {deleteError ? <p role="alert" className="mt-3 text-xs font-bold leading-6 text-rose-700">{deleteError}</p> : null}
+            <div className="mt-5 flex flex-wrap justify-end gap-2">
+              <button type="button" disabled={deleteBusy} onClick={() => setDeleteCandidate(null)}
+                className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-black text-slate-700 disabled:opacity-50">
+                انصراف
+              </button>
+              <button type="button" disabled={deleteBusy || deleteReason.trim().length < 5}
+                onClick={() => void confirmDelete()}
+                className="rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-black text-white transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-50">
+                {deleteBusy ? "در حال انتقال…" : "تأیید و انتقال به بایگانی"}
+              </button>
+            </div>
+          </section>
+        </div>
+      ) : null}
     </main>
   );
 }
