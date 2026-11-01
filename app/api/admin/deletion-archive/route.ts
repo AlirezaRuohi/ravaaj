@@ -3,15 +3,22 @@ import { getAdminSession } from "@/lib/auth/admin-auth";
 import { checkSlugAccess, isSuperAdmin } from "@/lib/auth/admin-rbac";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
 import { isArchiveKind, listDeletionArchive, manageDeletion } from "@/lib/admin/deletion-archive";
+import { hasPermission } from "@/lib/auth/admin-rbac";
 import { importLegacyDeletions } from "@/lib/admin/deletion-archive-extended";
 
 export const dynamic = "force-dynamic";
+
+function canManageArchiveKind(session: NonNullable<Awaited<ReturnType<typeof getAdminSession>>>, kind: string, mode: "read" | "delete") {
+  if (kind === "blog") return hasPermission(session, mode === "read" ? ["products.view", "growth.manage", "reports.view"] : ["products.edit_review", "growth.manage"]);
+  if (kind === "categories") return hasPermission(session, mode === "read" ? ["products.view", "needs.view", "ideas.view", "campaigns.view", "growth.manage", "tags.manage"] : ["products.edit_review", "needs.approve", "ideas.approve", "campaigns.manage_status", "growth.manage", "tags.manage"]);
+  return checkSlugAccess(session, kind === "replies" ? "comments" : kind, mode) === true;
+}
 
 export async function GET() {
   const session = await getAdminSession();
   if (!session) return NextResponse.json({ error: "دسترسی نیازمند ورود ادمین است." }, { status: 401 });
   const archive = await listDeletionArchive();
-  const accessible = archive.categories.filter((category) => checkSlugAccess(session, category.kind === "replies" ? "comments" : category.kind, "read") === true);
+  const accessible = archive.categories.filter((category) => canManageArchiveKind(session, category.kind, "read"));
   const allowedKinds = new Set(accessible.map((category) => category.kind));
   return NextResponse.json({
     categories: accessible, items: archive.items.filter((item) => allowedKinds.has(item.kind)),
@@ -39,8 +46,8 @@ export async function POST(req: Request) {
   }
   const action = body.action;
   if (action !== "restore" && action !== "purge") return NextResponse.json({ error: "عملیات معتبر نیست." }, { status: 400 });
-  const allowed = checkSlugAccess(session, body.kind === "replies" ? "comments" : body.kind, "delete");
-  if (allowed !== true) return NextResponse.json({ error: allowed.error }, { status: 403 });
+  if (!canManageArchiveKind(session, body.kind, "delete"))
+    return NextResponse.json({ error: "دسترسی لازم برای مدیریت این دسته را نداری." }, { status: 403 });
   if (action === "purge") {
     if (!isSuperAdmin(session)) return NextResponse.json({ error: "حذف دائمی تنها برای مدیر کل مجاز است." }, { status: 403 });
     if (body.confirm !== "حذف دائمی") return NextResponse.json({ error: "عبارت تأیید حذف دائمی صحیح نیست." }, { status: 400 });

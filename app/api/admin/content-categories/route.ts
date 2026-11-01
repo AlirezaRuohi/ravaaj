@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { stageDeletion } from "@/lib/admin/deletion-archive";
 import { z } from "zod";
 import { databaseFailure } from "@/lib/db/error-policy";
 import { getAdminSession } from "@/lib/auth/admin-auth";
@@ -7,7 +8,6 @@ import { getClientIp } from "@/lib/security/rate-limit";
 import {
   CONTENT_CATEGORY_SCOPES,
   createContentCategory,
-  deleteContentCategory,
   listContentCategoriesWithUsage,
   updateContentCategory,
 } from "@/lib/data/content-categories";
@@ -194,8 +194,9 @@ export async function DELETE(request: Request) {
   if (!auth.ok) return auth.response;
   try {
     const body = deleteSchema.parse(await request.json());
-    const result = await deleteContentCategory(body.id, auditContext(request, auth.session));
-    return json({ data: result, message: "دسته‌بندی حذف شد." });
+    const result = await stageDeletion("categories", body.id, auditContext(request, auth.session), "حذف دسته‌بندی محتوا از پنل مدیریت");
+    if (!result.ok) return json({ error: result.error }, { status: result.status });
+    return json({ data: result.data, message: result.message });
   } catch (error) {
     const parsed = parseError(error);
     return json(parsed.body, { status: parsed.status });

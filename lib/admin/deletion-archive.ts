@@ -127,7 +127,7 @@ export async function listDeletionArchive() {
   });
   const items = rows.map((r) => ({ ...(obj(r.data) as unknown as Snapshot), archivedAt: text(obj(r.data).archivedAt) || r.createdAt.toISOString() }))
     .filter((r) => isArchiveKind(r.kind));
-  const names: Record<ArchiveKind, string> = { products: "محصولات", media: "رسانه‌ها", users: "کاربران", comments: "کامنت‌ها", replies: "پاسخ‌ها", tickets: "تیکت‌ها", complaints: "شکایت‌ها", needs: "نیازها", campaigns: "همراهی‌ها" };
+  const names: Record<ArchiveKind, string> = { products: "محصولات", media: "رسانه‌ها", users: "کاربران", comments: "کامنت‌ها", replies: "پاسخ‌ها", tickets: "تیکت‌ها", complaints: "شکایت‌ها", needs: "نیازها", campaigns: "همراهی‌ها", blog: "مقالات", categories: "دسته‌بندی‌ها" };
   const categories = KINDS.map((kind) => ({ kind, title: names[kind], count: items.filter((r) => r.kind === kind).length })).filter((r) => r.count > 0);
   return { categories, items };
 }
