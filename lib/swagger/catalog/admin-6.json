@@ -384,6 +384,61 @@
           }
         }
       }
+    },
+    "/api/admin/user-display-name": {
+      "get": {
+        "tags": [
+          "مدیریت کاربران"
+        ],
+        "summary": "نمایش نام کاربر برای تولتیپ شناسه در پنل مدیریت",
+        "description": "فقط پس از احراز هویت و احراز مجوز ادمین، نام یا نام کاربری یک شناسه معتبر را برمی‌گرداند؛ هیچ اطلاعات تماس یا داده حساس در پاسخ ارائه نمی‌شود.",
+        "operationId": "admin_user_display_name_get",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 160
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "نام کاربر یا نتیجه پیدا نشدن شناسه",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "found": {
+                      "type": "boolean"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "شناسه نامعتبر"
+          },
+          "401": {
+            "description": "ورود ادمین لازم است"
+          },
+          "403": {
+            "description": "مجوز کافی نیست"
+          }
+        }
+      }
     }
   }
 }
