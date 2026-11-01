@@ -8,6 +8,8 @@ import { AdminToast, Badge, Button, Card, EmptyState, FilterSelect, MetricCard, 
 import { entityDisplayName, getRisk, getStatus, routeBySlug, type AnyRecord } from "../_lib/admin-config";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { isValidIntegerInput, isValidTextInput, normalizeInputDigits } from "@/lib/validation/input-validation";
+import { adminCommentDestination } from "@/lib/admin/comment-destination";
+import { AdminUserIdTooltip } from "./AdminUserIdTooltip";
 
 type ToastMessage = { type: "ok" | "error" | "warning"; text: string } | null;
 type CommentFormState = {
@@ -395,6 +397,10 @@ function CommentFilters({ query, onQuery, status, onStatus, risk, onRisk, onClea
 
 function CommentCard({ record, onEdit, onDelete }: { record: AnyRecord; onEdit: (record: AnyRecord) => void; onDelete: (record: AnyRecord) => void }) {
   const id = String(record.id ?? "");
+  const destination = adminCommentDestination(record);
+  const replies = Array.isArray(record.replies) ? record.replies as AnyRecord[] : [];
+  const replyCount = Number(record.replyCount ?? replies.length);
+  const destinationTitle = String(record.entityTitle ?? "").trim() || String(record.entityId ?? "").trim() || "مقصد نامشخص";
   return (
     <Card className="overflow-hidden">
       <div className="flex flex-col gap-4 p-4 sm:flex-row sm:items-start sm:justify-between">
@@ -410,11 +416,47 @@ function CommentCard({ record, onEdit, onDelete }: { record: AnyRecord; onEdit: 
             {entityDisplayName(record)}
           </Link>
           <p className="mt-2 line-clamp-3 text-sm font-bold leading-7 text-slate-600">{commentSummary(record)}</p>
-          <div className="mt-3 flex flex-wrap gap-2 text-xs font-black text-slate-400">
-            <Badge>{record.entityType ?? "entity"}: {record.entityId ?? "—"}</Badge>
-            <Badge>نویسنده: {record.authorUserId ?? record.userId ?? "ADMIN"}</Badge>
-            <Badge>آپدیت: {record.updatedAt ?? "—"}</Badge>
+          <div className="mt-3 rounded-xl border border-violet-100 bg-violet-50/60 p-3">
+            <p className="text-xs font-black text-violet-800">محل ثبت این گفت‌وگو</p>
+            <div className="mt-1 flex flex-wrap items-center gap-2 text-sm font-bold text-slate-700">
+              <span>{destination.label}: {destinationTitle}</span>
+              {destination.href ? (
+                <Link href={destination.href} target={destination.isPublic ? "_blank" : undefined}
+                  rel={destination.isPublic ? "noopener noreferrer" : undefined}
+                  className="rounded-lg border border-violet-200 bg-white px-2.5 py-1.5 text-xs font-black text-violet-700 hover:bg-violet-100">
+                  {destination.isPublic ? "مشاهده مستقیم کامنت در سایت" : "مشاهده مقصد در پنل"}
+                </Link>
+              ) : <span className="text-xs text-amber-700">آدرس مستقیم این مقصد موجود نیست</span>}
+            </div>
+            <div className="mt-2 flex flex-wrap gap-2 text-[11px] font-bold text-slate-500">
+              <span>شناسه مقصد: <span dir="ltr">{String(record.entityId ?? "—")}</span></span>
+              <span>· شناسه گفت‌وگو: <span dir="ltr">{id}</span></span>
+            </div>
           </div>
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-xs font-black text-slate-500">
+            <Badge>نویسنده: <AdminUserIdTooltip userId={String(record.authorUserId ?? record.userId ?? "ADMIN")} /></Badge>
+            <Badge>آپدیت: {record.updatedAt ?? "—"}</Badge>
+            {replyCount > 0 ? <Badge tone="blue">{replyCount.toLocaleString("fa-IR")} پاسخ</Badge> : null}
+          </div>
+          {replies.length > 0 ? (
+            <details className="mt-3 rounded-xl border border-slate-100 bg-slate-50 p-3">
+              <summary className="cursor-pointer text-xs font-black text-slate-700">
+                {replyCount > replies.length ? `مشاهده آخرین ${replies.length.toLocaleString("fa-IR")} پاسخ از ${replyCount.toLocaleString("fa-IR")} پاسخ` : `مشاهده ${replyCount.toLocaleString("fa-IR")} پاسخ`}
+              </summary>
+              <div className="mt-3 space-y-2">
+                {replies.map((reply) => (
+                  <div key={String(reply.id)} className="rounded-lg border border-slate-100 bg-white p-3 text-xs leading-6">
+                    <p className="whitespace-pre-wrap font-bold text-slate-700">{String(reply.text ?? "")}</p>
+                    <p className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
+                      <span>پاسخ توسط <AdminUserIdTooltip userId={String(reply.userId ?? "—")} knownName={null} /></span>
+                      <span>· در گفت‌وگوی «{destinationTitle}»</span>
+                    </p>
+                    {destination.href ? <Link href={destination.href} target={destination.isPublic ? "_blank" : undefined} rel={destination.isPublic ? "noopener noreferrer" : undefined} className="mt-1 inline-flex text-[11px] font-black text-violet-700 hover:underline">رفتن به محل پاسخ</Link> : null}
+                  </div>
+                ))}
+              </div>
+            </details>
+          ) : null}
         </div>
         <div className="flex shrink-0 flex-wrap gap-2 sm:flex-col">
           <Button type="button" variant="secondary" size="sm" onClick={() => onEdit(record)}><PencilLine className="h-4 w-4" /> ویرایش</Button>

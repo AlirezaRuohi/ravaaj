@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { AdminUserIdTooltip } from "./AdminUserIdTooltip";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -836,7 +837,9 @@ export function SupportCaseAdminClient({
                       <RiskBadge risk={getRisk(row)} />
                     </div>
                     <div className="text-xs font-black text-slate-500">
-                      {getOwner(row, kind)}
+                      {(kind === "tickets" ? row.audienceName : row.complainantName)
+                        ? getOwner(row, kind)
+                        : <AdminUserIdTooltip userId={getOwner(row, kind)} />}
                     </div>
                     <Badge
                       tone={priorityTone(String(row.priority ?? "normal"))}

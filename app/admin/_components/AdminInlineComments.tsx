@@ -1,9 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { AlertTriangle, CheckCircle2, Loader2, MessageSquarePlus, PencilLine, RefreshCw, Save, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AdminToast, Badge, Button, Card, EmptyState, FilterSelect, RiskBadge, StatusBadge, cn } from "./AdminPrimitives";
 import { entityDisplayName, getRisk, getStatus, type AnyRecord } from "../_lib/admin-config";
+import { adminCommentDestination } from "@/lib/admin/comment-destination";
+import { AdminUserIdTooltip } from "./AdminUserIdTooltip";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 
 type ToastMessage = { type: "ok" | "error" | "warning"; text: string } | null;
@@ -334,7 +337,15 @@ export function AdminInlineComments({
                         <p className="text-sm font-black text-slate-950">{entityDisplayName(record)}</p>
                         <p className="mt-2 whitespace-pre-line rounded-2xl bg-white p-3 text-sm font-bold leading-7 text-slate-600 ring-1 ring-slate-100">{commentSummary(record)}</p>
                         <div className="mt-3 flex flex-wrap gap-2 text-[11px] font-black text-slate-400">
-                          <Badge>نویسنده: <span dir="ltr">{record.authorUserId ?? record.userId ?? "ADMIN"}</span></Badge>
+                          <Badge>نویسنده: <AdminUserIdTooltip userId={String(record.authorUserId ?? record.userId ?? "ADMIN")} /></Badge>
+                          {(() => {
+                            const location = adminCommentDestination(record);
+                            return location.href ? <Link href={location.href} target={location.isPublic ? "_blank" : undefined}
+                              rel={location.isPublic ? "noopener noreferrer" : undefined}
+                              className="inline-flex items-center rounded-lg border border-violet-100 bg-white px-2 py-1 text-violet-700 hover:bg-violet-50">
+                              {location.isPublic ? "مشاهده محل کامنت" : "مشاهده مقصد"}
+                            </Link> : null;
+                          })()}
                           <Badge>آپدیت: {record.updatedAt ?? "—"}</Badge>
                           {record.adminNote ? <Badge tone="blue">یادداشت داخلی دارد</Badge> : null}
                         </div>

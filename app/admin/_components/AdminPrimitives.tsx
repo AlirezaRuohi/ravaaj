@@ -16,6 +16,7 @@ import {
 } from "../_lib/admin-config";
 import type { EntityKind } from "../_data/ravaj-template-db";
 import { auditActionLabel, auditSubjectTitle, auditSummary, auditTargetLabel, summarizeAuditChanges } from "@/lib/admin/audit-labels";
+import { AdminUserIdTooltip } from "./AdminUserIdTooltip";
 
 export function cn(...classes: Array<string | false | null | undefined>) {
   return classes.filter(Boolean).join(" ");
@@ -354,7 +355,9 @@ export function AdminTable({ slug, rows, onAction }: { entity: EntityKind; slug:
 
 function OwnerCell({ record }: { record: AnyRecord }) {
   const owner = record.ownerName ?? record.brandName ?? record.assignedTeam ?? record.creatorId ?? record.userId ?? record.authorUserId ?? "—";
-  return <div><p className="text-sm font-black text-slate-700">{owner}</p><p className="mt-1 text-xs font-bold text-slate-400">{record.assignedAdminId ?? record.assigned_admin_id ?? "بدون مسئول"}</p></div>;
+  const id = String(record.creatorId ?? record.userId ?? record.authorUserId ?? "");
+  const shouldResolve = id && !record.ownerName && !record.brandName && !record.assignedTeam;
+  return <div><p className="text-sm font-black text-slate-700">{shouldResolve ? <AdminUserIdTooltip userId={id} /> : owner}</p><p className="mt-1 text-xs font-bold text-slate-400">{record.assignedAdminId ?? record.assigned_admin_id ?? "بدون مسئول"}</p></div>;
 }
 
 function SlaCell({ record }: { record: AnyRecord }) {

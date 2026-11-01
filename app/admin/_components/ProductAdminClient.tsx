@@ -3,6 +3,7 @@
 
 import { RuntimeImage } from "@/components/media/RuntimeImage";
 import Link from "next/link";
+import { AdminUserIdTooltip } from "./AdminUserIdTooltip";
 import { ResilientImage } from "@/components/media/ResilientImage";
 import { AdminAvatarUploadField } from "./AdminAvatarUploadField";
 import { AdminProductAudience } from "./AdminProductAudience";
@@ -1810,7 +1811,7 @@ function InfoRow({ label, value, dir }: { label: string; value?: string | number
   return (
     <div className="rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-100">
       <p className="text-[11px] font-black text-slate-400">{label}</p>
-      <p dir={dir} className={cn("mt-1 break-words text-sm font-black text-slate-800", dir === "ltr" && "text-left")}>{value || "—"}</p>
+      <p dir={dir} className={cn("mt-1 break-words text-sm font-black text-slate-800", dir === "ltr" && "text-left")}>{label === "شناسه مالک" && typeof value === "string" && value ? <AdminUserIdTooltip userId={value} /> : value || "—"}</p>
     </div>
   );
 }
