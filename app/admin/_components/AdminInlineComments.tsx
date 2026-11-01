@@ -236,13 +236,13 @@ export function AdminInlineComments({
 
   async function confirmDelete() {
     const recordId = String(deleting?.id ?? "");
-    if (!recordId) return;
+    if (!recordId || deleteReason.trim().length < 5) return;
     setSaving(true);
     try {
       const res = await fetch(`/api/admin/comments/${encodeURIComponent(recordId)}`, {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ reason: deleteReason.trim() || "حذف کامنت از جزئیات آیتم" }),
+        body: JSON.stringify({ reason: deleteReason.trim() }),
       });
       const json = await readAdminJson(res);
       if (!res.ok) throw new Error(json?.error ?? "حذف کامنت ناموفق بود");
@@ -373,7 +373,7 @@ export function AdminInlineComments({
             </div>
             <div className="flex shrink-0 gap-2">
               <Button variant="secondary" size="sm" onClick={() => { setDeleting(null); setDeleteReason(""); }} disabled={saving}><X className="h-4 w-4" /> انصراف</Button>
-              <Button variant="danger" size="sm" onClick={confirmDelete} disabled={saving}><Trash2 className="h-4 w-4" /> حذف قطعی</Button>
+              <Button variant="danger" size="sm" onClick={confirmDelete} disabled={saving || deleteReason.trim().length < 5}><Trash2 className="h-4 w-4" /> انتقال به بایگانی</Button>
             </div>
           </div>
         </div>

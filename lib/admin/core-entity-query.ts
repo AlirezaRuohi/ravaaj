@@ -567,7 +567,7 @@ async function discussionPage(options: QueryOptions): Promise<AdminCorePage> {
           ],
         }
       : {}),
-    ...(options.status && options.status !== "all" ? { moderationStatus: options.status } : {}),
+    moderationStatus: options.status && options.status !== "all" ? options.status : { not: "removed" },
     ...(entityType === "product" ? { productId: options.entityId || { not: null } } : {}),
     ...(entityType === "campaign" ? { campaignId: options.entityId || { not: null } } : {}),
     ...(entityType === "need" ? { needId: options.entityId || { not: null } } : {}),
@@ -647,6 +647,7 @@ async function ticketPage(options: QueryOptions): Promise<AdminCorePage> {
   const skip = (options.page - 1) * options.pageSize;
   const q = options.q?.trim();
   const where: Prisma.SupportTicketWhereInput = {
+    status: options.status && options.status !== "all" ? options.status : { not: "removed" },
     ...(q
       ? {
           OR: [

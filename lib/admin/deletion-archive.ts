@@ -1,4 +1,5 @@
 import { Prisma, ReviewStatus } from "@prisma/client";
+import { EXTRA_KINDS, isExtraKind, stageExtendedDeletion, manageExtendedDeletion } from "@/lib/admin/deletion-archive-extended";
 import { prisma } from "@/lib/db/prisma";
 import { deleteAdminProduct } from "@/lib/admin/product-management";
 import { deleteAdminUser } from "@/lib/admin/store";
@@ -6,7 +7,7 @@ import { deleteMediaAsset } from "@/lib/admin/media-management";
 import { writeAdminAudit } from "@/lib/admin/audit-service";
 
 export const ARCHIVE_ENTITY = "deletionArchive";
-export const KINDS = ["products", "media", "users"] as const;
+export const KINDS = ["products", "media", "users", ...EXTRA_KINDS] as const;
 export type ArchiveKind = (typeof KINDS)[number];
 export type Actor = { actorAdminId: string; actorEmail: string; ipAddress?: string; userAgent?: string };
 type Result = { ok: true; message: string; data?: Record<string, unknown> } | { ok: false; status: number; error: string };
@@ -39,6 +40,7 @@ async function audit(actor: Actor, actionType: string, row: Snapshot, reason = r
 }
 
 export async function stageDeletion(kind: ArchiveKind, lookup: string, actor: Actor, reason: string, forceDetach = false): Promise<Result> {
+  if (isExtraKind(kind)) return stageExtendedDeletion(kind, lookup, actor, reason);
   if (reason.trim().length < 5 || reason.trim().length > 1200) return { ok: false, status: 400, error: "دلیل حذف باید بین ۵ تا ۱۲۰۰ نویسه باشد." };
   const id = lookup.trim();
   if (!id) return { ok: false, status: 400, error: "شناسه معتبر نیست." };
@@ -125,12 +127,13 @@ export async function listDeletionArchive() {
   });
   const items = rows.map((r) => ({ ...(obj(r.data) as unknown as Snapshot), archivedAt: text(obj(r.data).archivedAt) || r.createdAt.toISOString() }))
     .filter((r) => isArchiveKind(r.kind));
-  const names: Record<ArchiveKind, string> = { products: "محصولات", media: "رسانه‌ها", users: "کاربران" };
+  const names: Record<ArchiveKind, string> = { products: "محصولات", media: "رسانه‌ها", users: "کاربران", comments: "کامنت‌ها", replies: "پاسخ‌ها", tickets: "تیکت‌ها", complaints: "شکایت‌ها", needs: "نیازها", campaigns: "همراهی‌ها" };
   const categories = KINDS.map((kind) => ({ kind, title: names[kind], count: items.filter((r) => r.kind === kind).length })).filter((r) => r.count > 0);
   return { categories, items };
 }
 
 export async function manageDeletion(kind: ArchiveKind, id: string, action: "restore" | "purge", actor: Actor, reason: string): Promise<Result> {
+  if (isExtraKind(kind)) return manageExtendedDeletion(kind, id, action, actor, reason);
   const rec = await prisma.adminRecord.findUnique({ where: { entity_recordId: { entity: ARCHIVE_ENTITY, recordId: keyOf(kind, id) } } });
   if (!rec || rec.status !== "archived") return { ok: false, status: 404, error: "آیتم بایگانی پیدا نشد." };
   const snapshot = obj(rec.data) as unknown as Snapshot;

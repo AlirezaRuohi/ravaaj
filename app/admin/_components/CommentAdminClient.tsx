@@ -280,13 +280,16 @@ export function CommentAdminClient() {
   }
 
   async function confirmDelete() {
-    if (!deleting?.id) return;
+    if (!deleting?.id || deleteReason.trim().length < 5) return;
     setSaving(true);
     try {
-      const res = await fetch(`/api/admin/comments/${encodeURIComponent(String(deleting.id))}`, {
+      const target = deleting.replyParentId
+        ? `/api/admin/comments/${encodeURIComponent(String(deleting.replyParentId))}/replies/${encodeURIComponent(String(deleting.id))}`
+        : `/api/admin/comments/${encodeURIComponent(String(deleting.id))}`;
+      const res = await fetch(target, {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ reason: deleteReason.trim() || "حذف کامنت از پنل ادمین" }),
+        body: JSON.stringify({ reason: deleteReason.trim() }),
       });
       const json = await readCommentAdminJson(res);
       if (!res.ok) throw new Error(json?.error ?? "حذف کامنت ناموفق بود");
@@ -451,7 +454,10 @@ function CommentCard({ record, onEdit, onDelete }: { record: AnyRecord; onEdit: 
                       <span>پاسخ توسط <AdminUserIdTooltip userId={String(reply.userId ?? "—")} knownName={null} /></span>
                       <span>· در گفت‌وگوی «{destinationTitle}»</span>
                     </p>
-                    {destination.href ? <Link href={destination.href} target={destination.isPublic ? "_blank" : undefined} rel={destination.isPublic ? "noopener noreferrer" : undefined} className="mt-1 inline-flex text-[11px] font-black text-violet-700 hover:underline">رفتن به محل پاسخ</Link> : null}
+                    <div className="mt-2 flex flex-wrap items-center gap-3">
+                      {destination.href ? <Link href={destination.href} target={destination.isPublic ? "_blank" : undefined} rel={destination.isPublic ? "noopener noreferrer" : undefined} className="inline-flex text-[11px] font-black text-violet-700 hover:underline">رفتن به محل پاسخ</Link> : null}
+                      <button type="button" onClick={() => onDelete({ ...reply, replyParentId: id, body: reply.text })} className="text-[11px] font-black text-rose-700 hover:underline">حذف پاسخ</button>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -460,7 +466,7 @@ function CommentCard({ record, onEdit, onDelete }: { record: AnyRecord; onEdit: 
         </div>
         <div className="flex shrink-0 flex-wrap gap-2 sm:flex-col">
           <Button type="button" variant="secondary" size="sm" onClick={() => onEdit(record)}><PencilLine className="h-4 w-4" /> ویرایش</Button>
-          <Button type="button" variant="danger" size="sm" onClick={() => onDelete(record)}><Trash2 className="h-4 w-4" /> حذف</Button>
+          <Button type="button" variant="danger" size="sm" onClick={() => onDelete(record)}><Trash2 className="h-4 w-4" /> انتقال به بایگانی</Button>
         </div>
       </div>
     </Card>
@@ -515,7 +521,7 @@ function DeleteCommentDialog({ record, reason, saving, onReason, onCancel, onCon
       <div className="w-full max-w-md overflow-hidden rounded-[1.5rem] bg-white shadow-2xl ring-1 ring-slate-200">
         <div className="border-b border-rose-100 bg-rose-50 p-4">
           <p className="text-sm font-black text-rose-700">حذف کامنت</p>
-          <p className="mt-1 text-xs font-bold leading-6 text-rose-600">این عملیات رکورد کامنت را حذف می‌کند و در گزارش ممیزی ثبت می‌شود.</p>
+          <p className="mt-1 text-xs font-bold leading-6 text-rose-600">این مورد به بایگانی منتقل می‌شود. حذف دائمی فقط از بایگانی و با دسترسی مدیر کل انجام می‌شود.</p>
         </div>
         <div className="space-y-3 p-4">
           <div className="rounded-2xl bg-slate-50 p-3 text-sm font-bold leading-7 text-slate-700">{commentSummary(record)}</div>
@@ -523,7 +529,7 @@ function DeleteCommentDialog({ record, reason, saving, onReason, onCancel, onCon
         </div>
         <div className="flex items-center justify-between gap-3 border-t border-slate-100 p-4">
           <Button variant="secondary" onClick={onCancel} disabled={saving}>انصراف</Button>
-          <Button variant="danger" onClick={onConfirm} disabled={saving}><Trash2 className="h-4 w-4" /> {saving ? "در حال حذف…" : "حذف قطعی"}</Button>
+          <Button variant="danger" onClick={onConfirm} disabled={saving || reason.trim().length < 5}><Trash2 className="h-4 w-4" /> {saving ? "در حال انتقال…" : "انتقال به بایگانی"}</Button>
         </div>
       </div>
     </div>

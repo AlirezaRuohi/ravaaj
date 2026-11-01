@@ -46,7 +46,7 @@ export async function stageExtendedDeletion(kind: ExtraKind, lookup: string, act
     else {
       const rec = await prisma.adminRecord.findUnique({ where: { entity_recordId: { entity: "comments", recordId: id } } });
       if (!rec) return { ok: false, status: 404, error: "کامنت پیدا نشد." };
-      snap = { ...base, id, title: str(obj(rec.data).title) || id, status: rec.status ?? str(obj(rec.data).status) || "published",
+      snap = { ...base, id, title: str(obj(rec.data).title) || id, status: rec.status ?? (str(obj(rec.data).status) || "published"),
         recordStatus: rec.status, recordData: rec.data, source: "record", legacy: rec.status === "removed" };
     }
   } else if (kind === "replies") {
@@ -163,7 +163,7 @@ export async function manageExtendedDeletion(kind: ExtraKind, id: string, action
             moderationStatus: snap.status, deletedAt: date(snap.deletedAt), editedAt: new Date(),
           } });
           else await tx.discussion.delete({ where: { id } });
-          await tx.adminRecord.deleteMany({ where: { entity: "comments", recordId: id } });
+          if (action === "purge") await tx.adminRecord.deleteMany({ where: { entity: "comments", recordId: id } });
           await tx.adminRecord.delete({ where: { id: rec.id } });
         });
       } else await manageRecordDeletion(kind, id, action, snap, rec.id);

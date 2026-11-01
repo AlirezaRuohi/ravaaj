@@ -10,7 +10,7 @@ export async function GET() {
   const session = await getAdminSession();
   if (!session) return NextResponse.json({ error: "دسترسی نیازمند ورود ادمین است." }, { status: 401 });
   const archive = await listDeletionArchive();
-  const accessible = archive.categories.filter((category) => checkSlugAccess(session, category.kind, "read") === true);
+  const accessible = archive.categories.filter((category) => checkSlugAccess(session, category.kind === "replies" ? "comments" : category.kind, "read") === true);
   const allowedKinds = new Set(accessible.map((category) => category.kind));
   return NextResponse.json({
     categories: accessible, items: archive.items.filter((item) => allowedKinds.has(item.kind)),
@@ -29,7 +29,7 @@ export async function POST(req: Request) {
   }
   const action = body.action;
   if (action !== "restore" && action !== "purge") return NextResponse.json({ error: "عملیات معتبر نیست." }, { status: 400 });
-  const allowed = checkSlugAccess(session, body.kind, "delete");
+  const allowed = checkSlugAccess(session, body.kind === "replies" ? "comments" : body.kind, "delete");
   if (allowed !== true) return NextResponse.json({ error: allowed.error }, { status: 403 });
   if (action === "purge") {
     if (!isSuperAdmin(session)) return NextResponse.json({ error: "حذف دائمی تنها برای مدیر کل مجاز است." }, { status: 403 });

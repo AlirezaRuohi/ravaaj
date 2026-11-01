@@ -1,4 +1,4 @@
-import { stageDeletion } from "@/lib/admin/deletion-archive";
+import { isArchiveKind, stageDeletion } from "@/lib/admin/deletion-archive";
 import { databaseFailure } from "@/lib/db/error-policy";
 import { isUnclaimedProvisionalUser } from "@/lib/auth/provisional-access";
 import { NextResponse } from "next/server";
@@ -606,7 +606,7 @@ async function handleGET(req: Request) {
     // Operational entities live in AdminRecord. Query and paginate them directly
     // instead of hydrating every core table and every admin row for each list page.
       const filters: Prisma.Sql[] = [Prisma.sql`"entity" = ${String(entity)}`];
-      if (entity === "mediaAssets") filters.push(Prisma.sql`COALESCE("status", "data"->>'status', '') <> 'removed'`);
+      if (entity === "mediaAssets" || entity === "complaints" || entity === "comments") filters.push(Prisma.sql`COALESCE("status", "data"->>'status', '') <> 'removed'`);
       if (search) filters.push(Prisma.sql`("recordId" ILIKE ${`%${search}%`} OR to_tsvector('simple'::regconfig, COALESCE("recordId", '') || ' ' || COALESCE("data"->>'title', '') || ' ' || COALESCE("data"->>'name', '') || ' ' || COALESCE("data"->>'subject', '') || ' ' || COALESCE("data"->>'email', '') || ' ' || COALESCE("data"->>'phone', '') || ' ' || COALESCE("data"->>'description', '') || ' ' || COALESCE("data"->>'body', '')) @@ plainto_tsquery('simple', ${search}))`);
       if (risk && risk !== "all") filters.push(Prisma.sql`COALESCE("riskLevel", "data"->>'riskLevel', "data"->>'severity') = ${risk}`);
       if (status && status !== "all") filters.push(Prisma.sql`COALESCE("status", "data"->>'status', '') ILIKE ${`%${status}%`}`);
@@ -1498,7 +1498,17 @@ async function handleDELETE(req: Request) {
     if (!result.ok) return json({ status: "error", error_code: "ARCHIVE_DELETE_FAILED", error: result.error }, { status: result.status });
     return json({ request_id: crypto.randomUUID(), status: "ok", message: result.message, data: result.data });
   }
-  if (id && (slug === "products" || slug === "users" || slug === "media")) {
+  if (slug === "comments" && id && tail === "replies" && childId) {
+    const reply = await prisma.discussionReply.findUnique({ where: { id: childId }, select: { discussionId: true } });
+    if (!reply || reply.discussionId !== id) return json({ error: "پاسخ برای این گفت‌وگو پیدا نشد." }, { status: 404 });
+    const result = await stageDeletion("replies", childId, {
+      actorAdminId: session.adminId, actorEmail: session.email,
+      ipAddress: getClientIp(req), userAgent: req.headers.get("user-agent") ?? undefined,
+    }, String(body.reason ?? body.adminNote ?? "حذف پاسخ از پنل ادمین"));
+    if (!result.ok) return json({ status: "error", error_code: "ARCHIVE_REPLY_FAILED", error: result.error }, { status: result.status });
+    return json({ request_id: crypto.randomUUID(), status: "ok", message: result.message, data: result.data });
+  }
+  if (id && isArchiveKind(slug) && slug !== "replies") {
     const result = await stageDeletion(slug, id, {
       actorAdminId: session.adminId, actorEmail: session.email,
       ipAddress: getClientIp(req), userAgent: req.headers.get("user-agent") ?? undefined,
