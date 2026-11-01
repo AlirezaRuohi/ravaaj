@@ -21,7 +21,7 @@ export async function GET() {
   if (!session) return NextResponse.json({ error: "دسترسی نیازمند ورود ادمین است." }, { status: 401 });
   const archive = await listDeletionArchive();
   const accessible = archive.categories.filter((category) => canManageArchiveKind(session, category.kind, "read"));
-  const allowedKinds = new Set(accessible.map((category) => category.kind));
+  const allowedKinds = new Set<string>(accessible.map((category) => category.kind));
   return NextResponse.json({
     categories: accessible, items: archive.items.filter((item) => allowedKinds.has(item.kind)),
     canPurge: isSuperAdmin(session),
