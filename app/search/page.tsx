@@ -1,6 +1,14 @@
+import type { Metadata } from "next";
 import RavajSearchPage from "@/components/ravaj-search-page";
 import { dbListPublicSearchPage } from "@/lib/data/public-search";
 import { cleanPublicSearchParams } from "@/lib/search/query-params";
+
+export const metadata: Metadata = {
+  title: "جست‌وجوی استارتاپ‌ها، محصولات دیجیتال و نیازها | رواج",
+  description: "در رواج میان استارتاپ‌ها، محصولات دیجیتال ایرانی، نیازهای بازار و فرصت‌های همراهی جست‌وجو کن.",
+  alternates: { canonical: "/search" },
+  robots: { index: true, follow: true },
+};
 
 type SearchPageProps = {
   searchParams?: Promise<Record<string, string | string[] | undefined>>;

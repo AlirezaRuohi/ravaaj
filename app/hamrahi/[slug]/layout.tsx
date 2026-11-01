@@ -2,8 +2,10 @@ import type { ReactNode } from "react";
 import type { Metadata } from "next";
 import { dbGetHamrahiBySlug } from "@/lib/data/campaigns";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
+import { isTestCampaignSlug } from "@/lib/seo/indexing-policy";
+import { getPublicSiteUrl } from "@/lib/site-url";
 
-const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").replace(/\/$/, "");
+const siteUrl = getPublicSiteUrl();
 
 // تایتل و متادیتای اختصاصی هر همراهی؛ قالب نام برند از hamrahi/layout اعمال می‌شود.
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
@@ -17,6 +19,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     title: item.title,
     description,
     alternates: { canonical },
+    robots: { index: !isTestCampaignSlug(item.slug), follow: true },
     openGraph: {
       title: `${item.title} | رواج`,
       description,

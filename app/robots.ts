@@ -9,7 +9,8 @@ export default function robots(): MetadataRoute.Robots {
       userAgent: "*",
       allow: "/",
       disallow: [
-        "/admin/",
+        "/admin",
+        "/blog-admin",
         "/ravaj-ops/",
         "/api/",
         "/auth/",
@@ -19,7 +20,6 @@ export default function robots(): MetadataRoute.Robots {
         "/creator/",
         "/complete-profile/",
         "/payment/",
-        "/search",
         "/copy-code",
         "/test-500",
         "/offline",

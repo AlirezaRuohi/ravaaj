@@ -5,6 +5,7 @@ import { listPublishedBlogArticles } from "@/lib/blog/article-store";
 import { prisma } from "@/lib/db/prisma";
 import { INDEXABLE_DIGITAL_PRODUCT_FILTER } from "@/lib/seo/digital-products";
 import { getPublicSiteUrl } from "@/lib/site-url";
+import { isTestCampaignSlug } from "@/lib/seo/indexing-policy";
 
 const SITE_URL = getPublicSiteUrl();
 
@@ -20,6 +21,7 @@ function staticEntries(): MetadataRoute.Sitemap {
     { url: `${SITE_URL}/needs`, changeFrequency: "daily", priority: 0.9 },
     { url: `${SITE_URL}/hamrahi`, changeFrequency: "daily", priority: 0.9 },
     { url: `${SITE_URL}/categories`, changeFrequency: "daily", priority: 0.8 },
+    { url: `${SITE_URL}/search`, changeFrequency: "weekly", priority: 0.6 },
     { url: `${SITE_URL}/weekly-discovery`, changeFrequency: "weekly", priority: 0.8 },
     { url: `${SITE_URL}/ranking`, changeFrequency: "weekly", priority: 0.8 },
     { url: `${SITE_URL}/launch`, changeFrequency: "weekly", priority: 0.9 },
@@ -146,7 +148,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         changeFrequency: "weekly" as const,
         priority: 0.7,
       })),
-      ...campaigns.map((item) => ({
+      ...campaigns.filter((item) => !isTestCampaignSlug(item.slug)).map((item) => ({
         url: encodedPath("/hamrahi/", item.slug),
         lastModified: item.publishedAt ?? item.createdAt,
         changeFrequency: "weekly" as const,
