@@ -1062,8 +1062,6 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
             reason,
             publicReason: publicReason || "درخواست اصلاح محصول",
             resendCorrection: true,
-            creatorId: product.creatorId,
-            creatorName: product.creatorName,
             coverImage: product.coverImage,
             iconImage: product.iconImage,
             gallery: product.gallery,
