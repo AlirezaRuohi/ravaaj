@@ -462,9 +462,9 @@ export default function RavajHero({
               src="/images/banner/Rawag_Banner.webp"
               alt={visualAlt}
               fill
-              unoptimized
+              quality={85}
               preload
-              sizes="(max-width: 1279px) 100vw, 50vw"
+              sizes="(max-width: 639px) calc(100vw - 40px), (max-width: 1023px) calc(100vw - 48px), (max-width: 1279px) calc(100vw - 64px), 50vw"
               decoding="async"
               className="absolute inset-0 h-full w-full object-contain object-center xl:object-left"
             />
