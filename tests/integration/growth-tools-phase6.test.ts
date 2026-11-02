@@ -164,14 +164,14 @@ test("phase 6 serializes concurrent quota activation", { skip: !enabled }, async
     slug: productSlug,
     tool: "offer",
     requestedWorkspaceId: workspaceId,
-    body: { title: "پیشنهاد اول", startsAt: now.toISOString(), endsAt: end, status: "paused" },
+    body: { tool: "offer", title: "پیشنهاد اول", startsAt: now.toISOString(), endsAt: end, status: "paused" },
   });
   const second = await createGrowthTool({
     userId: ownerId,
     slug: productSlug,
     tool: "offer",
     requestedWorkspaceId: workspaceId,
-    body: { title: "پیشنهاد دوم", startsAt: now.toISOString(), endsAt: end, status: "paused" },
+    body: { tool: "offer", title: "پیشنهاد دوم", startsAt: now.toISOString(), endsAt: end, status: "paused" },
   });
 
   const results = await Promise.allSettled([
@@ -181,7 +181,7 @@ test("phase 6 serializes concurrent quota activation", { skip: !enabled }, async
       tool: "offer",
       id: first.id,
       requestedWorkspaceId: workspaceId,
-      body: { status: "active" },
+      body: { tool: "offer", status: "active" },
     }),
     updateGrowthTool({
       userId: ownerId,
@@ -189,7 +189,7 @@ test("phase 6 serializes concurrent quota activation", { skip: !enabled }, async
       tool: "offer",
       id: second.id,
       requestedWorkspaceId: workspaceId,
-      body: { status: "active" },
+      body: { tool: "offer", status: "active" },
     }),
   ]);
 
@@ -221,6 +221,7 @@ test("phase 6 downgrade preserves data, blocks growth, and allows reduction", { 
     tool: "offer",
     requestedWorkspaceId: workspaceId,
     body: {
+      tool: "offer",
       title: "پیشنهاد اول",
       startsAt: now.toISOString(),
       endsAt: new Date(now.getTime() + 86_400_000).toISOString(),
@@ -246,6 +247,7 @@ test("phase 6 downgrade preserves data, blocks growth, and allows reduction", { 
     tool: "offer",
     requestedWorkspaceId: workspaceId,
     body: {
+      tool: "offer",
       title: "پیشنهاد دوم",
       startsAt: now.toISOString(),
       endsAt: new Date(now.getTime() + 2 * 86_400_000).toISOString(),
@@ -276,7 +278,7 @@ test("phase 6 downgrade preserves data, blocks growth, and allows reduction", { 
     tool: "offer",
     id: second.id,
     requestedWorkspaceId: workspaceId,
-    body: { status: "paused" },
+    body: { tool: "offer", status: "paused" },
   });
 
   await assert.rejects(
@@ -286,7 +288,7 @@ test("phase 6 downgrade preserves data, blocks growth, and allows reduction", { 
       tool: "offer",
       id: second.id,
       requestedWorkspaceId: workspaceId,
-      body: { status: "active" },
+      body: { tool: "offer", status: "active" },
     }),
     (error: unknown) =>
       error instanceof GrowthToolError
