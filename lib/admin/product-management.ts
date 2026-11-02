@@ -82,6 +82,7 @@ type ProductSavePayload = {
   documents?: unknown;
   reason?: unknown;
   publicReason?: unknown;
+  resendCorrection?: unknown;
 };
 
 const REVIEW_STATUSES = new Set<string>(Object.values(ReviewStatus));
@@ -908,6 +909,7 @@ export async function updateAdminProduct(idOrSlug: string, payload: ProductSaveP
     });
     const d = completed?.data;
     if (d && typeof d === "object" && !Array.isArray(d) && str((d as JsonRecord).productId) === decodeSlug(idOrSlug)) {
+      await kickNotificationDispatch();
       return { ok: true as const, message: "تغییرات این درخواست قبلاً ذخیره شده است.", data: await getAdminProduct(idOrSlug) };
     }
   }
@@ -997,6 +999,7 @@ export async function updateAdminProduct(idOrSlug: string, payload: ProductSaveP
       beforeStatus: current.status,
       afterStatus: status,
       publicReason: str(payload.publicReason) || null,
+      force: payload.resendCorrection === true,
       targetHref: `/me/products/${encodeURIComponent(slug)}`,
     });
     if (requestKey) await tx.adminRecord.create({
@@ -1020,7 +1023,17 @@ export async function updateAdminProduct(idOrSlug: string, payload: ProductSaveP
     reason: str(payload.reason) || "ویرایش محصول از پنل ادمین",
   });
 
-  return { ok: true as const, message: "محصول ذخیره شد.", data: await getAdminProduct(current.id) };
+  const correctionRequested = payload.resendCorrection === true;
+  const correctionResent = correctionRequested && current.status === ReviewStatus.needs_edit;
+  return {
+    ok: true as const,
+    message: correctionResent
+      ? "درخواست اصلاح مجدد برای سازنده ارسال شد."
+      : correctionRequested
+        ? "درخواست اصلاح برای سازنده ارسال شد."
+        : "محصول ذخیره شد.",
+    data: await getAdminProduct(current.id),
+  };
 }
 
 export async function deleteAdminProduct(idOrSlug: string, ctx: ProductAdminContext) {

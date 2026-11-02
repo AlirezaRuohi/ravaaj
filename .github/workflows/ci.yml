@@ -50,7 +50,7 @@ jobs:
           cache: yarn
       - run: corepack enable
       - run: yarn install --frozen-lockfile --ignore-engines
-      - run: yarn prisma migrate deploy
+      - run: node scripts/ci-migrate-deploy.mjs
       - name: Verify quality and release gates
         run: yarn ci:quality
       - name: Verify Rawag Plus schema and integration contracts

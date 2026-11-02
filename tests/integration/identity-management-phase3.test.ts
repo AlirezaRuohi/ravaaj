@@ -260,13 +260,14 @@ test("financial campaigns and unauthorized target identities fail closed", { ski
 });
 
 
-test("independent personal identity survives account sync", { skip: !enabled }, async () => {
+test("public independent personal identity survives account sync", { skip: !enabled }, async () => {
   const policyUserId = `phase3-policy-user-${suffix}`;
   let personalWorkspaceId: string | null = null;
 
   await prisma.user.create({
     data: {
       id: policyUserId,
+      username: `p3-${suffix}`,
       name: "Account name before",
       avatar: "ravag",
       status: "active",
@@ -288,7 +289,7 @@ test("independent personal identity survives account sync", { skip: !enabled }, 
         displayName: "Independent public name",
         avatarRef: "violet",
         followAccountIdentity: false,
-        visibility: "private",
+        visibility: "public",
       },
     });
     await prisma.workspace.update({

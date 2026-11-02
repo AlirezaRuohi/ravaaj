@@ -205,7 +205,7 @@ test(
     const queuedProductEdit = await dbUpdateProduct(ids.productSlug, ids.owner, {
       price: "۲۵۰ هزار تومان",
       priceNote: "پرداخت در وب‌سایت سازنده انجام می‌شود.",
-      purchaseUrl: "https://example.test/buy",
+      purchaseUrl: "https://example.com/buy",
     });
     assert.equal(queuedProductEdit.ok, true);
     assert.equal("pendingReview" in queuedProductEdit && queuedProductEdit.pendingReview, true);
@@ -220,7 +220,7 @@ test(
       proposedFields: {
         price: "۲۵۰ هزار تومان",
         priceNote: "پرداخت در وب‌سایت سازنده انجام می‌شود.",
-        purchaseUrl: "https://example.test/buy",
+        purchaseUrl: "https://example.com/buy",
       },
     });
     assert.equal(approvedProductEdit.ok, true);
@@ -231,7 +231,7 @@ test(
     assert.equal(productAfterApprovedEdit.priceNote, "پرداخت در وب‌سایت سازنده انجام می‌شود.");
     assert.equal(
       String((productAfterApprovedEdit.contact as Record<string, unknown>).purchaseUrl),
-      "https://example.test/buy",
+      "https://example.com/buy",
     );
 
     const campaignUpdate = await dbMutateCampaignSubcontent(ids.campaignSlug, ids.owner, {

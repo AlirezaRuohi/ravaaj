@@ -720,10 +720,10 @@ function TextInput({ value, onChange, placeholder, type = "text", maxLength, inv
   return <input type={type} value={value} maxLength={maxLength} aria-invalid={invalid || undefined} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className={cn("admin-input", invalid && "admin-input-error")} />;
 }
 
-function TextArea({ value, onChange, placeholder, rows = 4, maxLength, invalid = false }: { value: string; onChange: (value: string) => void; placeholder?: string; rows?: number; maxLength?: number; invalid?: boolean }) {
+function TextArea({ value, onChange, placeholder, rows = 4, maxLength, invalid = false, disabled = false }: { value: string; onChange: (value: string) => void; placeholder?: string; rows?: number; maxLength?: number; invalid?: boolean; disabled?: boolean }) {
   return (
     <div className="relative">
-      <textarea value={value} maxLength={maxLength} aria-invalid={invalid || undefined} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} rows={rows} className={cn("admin-textarea", invalid && "admin-input-error")} />
+      <textarea value={value} maxLength={maxLength} aria-invalid={invalid || undefined} disabled={disabled} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} rows={rows} className={cn("admin-textarea", invalid && "admin-input-error")} />
       {maxLength ? <span className="pointer-events-none absolute bottom-2 left-3 rounded-full bg-white/90 px-2 py-0.5 text-xs font-black text-slate-400">{value.length}/{maxLength}</span> : null}
     </div>
   );
@@ -894,6 +894,10 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
   const [uploading, setUploading] = useState<UploadSlot | null>(null);
   const [message, setMessage] = useState<{ type: "ok" | "warning" | "error"; text: string } | null>(null);
   const [deleteCandidate, setDeleteCandidate] = useState<AdminProduct | null>(null);
+  const [correctionCandidate, setCorrectionCandidate] = useState<AdminProduct | null>(null);
+  const [correctionReason, setCorrectionReason] = useState("");
+  const [correctionRequestKey, setCorrectionRequestKey] = useState("");
+  const [correctionSubmitting, setCorrectionSubmitting] = useState(false);
 
   const filtered = products;
 
@@ -1047,10 +1051,29 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
     }
   }
 
-  async function quickStatus(product: AdminProduct, nextStatus: string, auditReason?: string) {
+  async function quickStatus(product: AdminProduct, nextStatus: string, auditReason?: string, requestKey?: string): Promise<boolean> {
     setMessage(null);
     try {
-      const body = { ...payloadFromDraft(draftFromProduct(product)), status: nextStatus, reason: auditReason?.trim() || `تغییر سریع وضعیت به ${nextStatus}` };
+      const isCorrectionRequest = nextStatus === "needs_edit";
+      const publicReason = auditReason?.trim().replace(/^درخواست اصلاح:\s*/i, "").trim();
+      const reason = auditReason?.trim() || `تغییر سریع وضعیت به ${nextStatus}`;
+      const body = isCorrectionRequest
+        ? {
+            status: nextStatus,
+            reason,
+            publicReason: publicReason || "درخواست اصلاح محصول",
+            resendCorrection: true,
+            requestKey,
+            coverImage: product.coverImage,
+            iconImage: product.iconImage,
+            gallery: product.gallery,
+            videoUrl: product.videoUrl,
+          }
+        : {
+            ...payloadFromDraft(draftFromProduct(product)),
+            status: nextStatus,
+            reason,
+          };
       const res = await fetch(`/api/admin/products/${encodeURIComponent(product.id)}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -1063,8 +1086,40 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
         text: data.message || (pendingApproval ? "تغییر وضعیت برای تأیید ادمین دوم ثبت شد." : "وضعیت تغییر کرد."),
       });
       if (!pendingApproval) await load();
+      return true;
     } catch (err) {
       setMessage({ type: "error", text: err instanceof Error ? err.message : "تغییر وضعیت ناموفق بود." });
+      return false;
+    }
+  }
+
+  function requestCorrection(product: AdminProduct) {
+    setCorrectionReason("");
+    setCorrectionRequestKey(crypto.randomUUID());
+    setCorrectionCandidate(product);
+  }
+
+  function updateCorrectionReason(value: string) {
+    if (value !== correctionReason) setCorrectionRequestKey(crypto.randomUUID());
+    setCorrectionReason(value);
+  }
+
+  async function submitCorrection() {
+    const product = correctionCandidate;
+    const reason = correctionReason.trim();
+    if (!product || !reason || correctionSubmitting) return;
+    const requestKey = correctionRequestKey || crypto.randomUUID();
+    if (!correctionRequestKey) setCorrectionRequestKey(requestKey);
+    setCorrectionSubmitting(true);
+    try {
+      const submitted = await quickStatus(product, "needs_edit", `درخواست اصلاح: ${reason}`, requestKey);
+      if (submitted) {
+        setCorrectionCandidate(null);
+        setCorrectionReason("");
+        setCorrectionRequestKey("");
+      }
+    } finally {
+      setCorrectionSubmitting(false);
     }
   }
 
@@ -1208,6 +1263,14 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
         onClose={() => setDeleteCandidate(null)}
         onConfirm={() => void confirmDeleteProduct()}
       />
+      <ProductCorrectionDialog
+        product={correctionCandidate}
+        reason={correctionReason}
+        submitting={correctionSubmitting}
+        onReasonChange={updateCorrectionReason}
+        onClose={() => { if (!correctionSubmitting) { setCorrectionCandidate(null); setCorrectionReason(""); setCorrectionRequestKey(""); } }}
+        onSubmit={() => void submitCorrection()}
+      />
     </>
   );
 
@@ -1216,7 +1279,7 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
       <div className="admin-product-layout mx-auto w-full min-w-0 max-w-[1280px] space-y-4">
         {common}
         {loading ? <LoadingState text="در حال دریافت جزئیات محصول…" /> : selectedProduct ? (
-          <ProductDetail product={selectedProduct} onDelete={requestDeleteProduct} onQuickStatus={quickStatus} />
+          <ProductDetail product={selectedProduct} onDelete={requestDeleteProduct} onQuickStatus={quickStatus} onRequestCorrection={requestCorrection} />
         ) : <EmptyProductState />}
       </div>
     );
@@ -1302,7 +1365,7 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
           {!loading && filtered.length === 0 ? <div className="rounded-2xl bg-slate-50 p-8 text-center text-sm font-black text-slate-400">محصولی با این فیلترها پیدا نشد.</div> : null}
           <div className={cn("grid min-w-0 max-w-full grid-cols-[minmax(0,1fr)] gap-3 transition-all duration-300", viewMode === "double" && "xl:grid-cols-2")}>
             {filtered.map((p) => (
-              <ProductListCard key={p.id} product={p} onQuickStatus={quickStatus} onDelete={requestDeleteProduct} />
+              <ProductListCard key={p.id} product={p} onQuickStatus={quickStatus} onDelete={requestDeleteProduct} onRequestCorrection={requestCorrection} />
             ))}
           </div>
         </div>
@@ -1353,6 +1416,47 @@ function ProductDeleteDialog({
             <Button variant="secondary" onClick={onClose} autoFocus className="sm:flex-1">انصراف</Button>
             <Button variant="danger" onClick={onConfirm} className="sm:flex-1"><Trash2 className="h-4 w-4" /> تأیید حذف</Button>
           </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ProductCorrectionDialog({
+  product,
+  reason,
+  submitting,
+  onReasonChange,
+  onClose,
+  onSubmit,
+}: {
+  product: AdminProduct | null;
+  reason: string;
+  submitting: boolean;
+  onReasonChange: (value: string) => void;
+  onClose: () => void;
+  onSubmit: () => void;
+}) {
+  if (!product) return null;
+  return (
+    <div className="fixed inset-0 z-[96] grid place-items-center bg-slate-950/45 p-4 backdrop-blur-sm" role="presentation" onMouseDown={() => { if (!submitting) onClose(); }}>
+      <div role="dialog" aria-modal="true" aria-labelledby="product-correction-title" className="w-full max-w-lg rounded-[2rem] border border-amber-100 bg-white p-5 text-right shadow-[0_30px_90px_rgba(15,23,42,0.22)]" onMouseDown={(event) => event.stopPropagation()} onKeyDown={(event) => { if (event.key === "Escape" && !submitting) onClose(); }}>
+        <div className="flex items-start gap-3">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-amber-50 text-amber-700 ring-1 ring-amber-100"><AlertTriangle className="h-5 w-5" /></span>
+          <div>
+            <h2 id="product-correction-title" className="text-base font-black text-slate-950">{product.status === "needs_edit" ? "ارسال درخواست اصلاح مجدد" : "ثبت درخواست اصلاح"}</h2>
+            <p className="mt-1 text-xs font-bold leading-6 text-slate-500">{product.status === "needs_edit" ? "اگر پس از دریافت اصلاحات هنوز ایرادی باقی مانده، دلیل جدید را ثبت کن تا دوباره برای سازنده ارسال شود." : "دلیل اصلاح را مشخص کن تا تصمیم مدیریتی در Audit قابل پیگیری باشد. این کار محتوای محصول را تغییر نمی‌دهد."}</p>
+          </div>
+        </div>
+        <div className="mt-4 flex flex-wrap gap-2">
+          {PRODUCT_CORRECTION_REASONS.map((item) => (
+            <button key={item} type="button" disabled={submitting} onClick={() => onReasonChange(item)} className={cn("rounded-full px-3 py-2 text-xs font-black ring-1 transition", reason === item ? "bg-amber-400 text-slate-950 ring-amber-300" : "bg-amber-50 text-amber-800 ring-amber-100 hover:bg-amber-100")}>{item}</button>
+          ))}
+        </div>
+        <div className="mt-4"><Field label="توضیح اصلاح"><TextArea value={reason} onChange={onReasonChange} rows={3} disabled={submitting} placeholder="مشکل را کوتاه و قابل اقدام توضیح بده…" /></Field></div>
+        <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row">
+          <Button variant="secondary" onClick={onClose} disabled={submitting} className="sm:flex-1">انصراف</Button>
+          <Button onClick={onSubmit} disabled={!reason.trim() || submitting} className="sm:flex-1"><AlertTriangle className="h-4 w-4" /> {submitting ? "در حال ارسال..." : product.status === "needs_edit" ? "ارسال اصلاحیه مجدد" : "ثبت درخواست اصلاح"}</Button>
         </div>
       </div>
     </div>
@@ -1414,7 +1518,7 @@ function Metric({ title, value, hint, tone = "slate" }: { title: string; value: 
   );
 }
 
-function ProductListCard({ product, onQuickStatus, onDelete }: { product: AdminProduct; onQuickStatus: (product: AdminProduct, nextStatus: string) => void; onDelete: (product: AdminProduct) => void }) {
+function ProductListCard({ product, onQuickStatus, onDelete, onRequestCorrection }: { product: AdminProduct; onQuickStatus: (product: AdminProduct, nextStatus: string, reason?: string) => Promise<boolean>; onDelete: (product: AdminProduct) => void; onRequestCorrection: (product: AdminProduct) => void }) {
   return (
     <article className="group relative min-w-0 max-w-full overflow-hidden rounded-[1.4rem] border border-slate-100 bg-white p-3 transition duration-300 hover:-translate-y-1 hover:border-violet-200 hover:shadow-[0_18px_50px_rgba(76,29,149,0.10)] sm:p-4">
       <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-violet-600 opacity-0 transition duration-300 group-hover:opacity-100" />
@@ -1449,7 +1553,7 @@ function ProductListCard({ product, onQuickStatus, onDelete }: { product: AdminP
             <Link href={`/admin/products/${encodeURIComponent(product.id)}`} className="admin-soft-link bg-violet-50 text-violet-700 ring-violet-100 hover:bg-violet-100">
               <Eye className="h-3.5 w-3.5" /> جزئیات محصول
             </Link>
-            <SmartReviewActions product={product} onQuickStatus={onQuickStatus} />
+            <SmartReviewActions product={product} onQuickStatus={onQuickStatus} onRequestCorrection={() => onRequestCorrection(product)} />
             <Link href={`/products/${encodeURIComponent(product.slug)}`} target="_blank" className="admin-soft-link bg-blue-50 text-blue-700 ring-blue-100 hover:bg-blue-100">
               <ExternalLink className="h-3.5 w-3.5" /> نمای عمومی
             </Link>
@@ -1463,41 +1567,37 @@ function ProductListCard({ product, onQuickStatus, onDelete }: { product: AdminP
   );
 }
 
-function SmartReviewActions({ product, onQuickStatus, onRequestCorrection }: { product: AdminProduct; onQuickStatus: (product: AdminProduct, nextStatus: string, reason?: string) => void; onRequestCorrection?: () => void }) {
+function SmartReviewActions({ product, onQuickStatus, onRequestCorrection }: { product: AdminProduct; onQuickStatus: (product: AdminProduct, nextStatus: string, reason?: string) => Promise<boolean>; onRequestCorrection?: () => void }) {
   const isLive = product.status === "approved" || product.status === "published";
   const isRemoved = product.status === "removed";
   if (isRemoved) {
-    return <button type="button" onClick={() => onQuickStatus(product, "pending_review")} className="admin-soft-link bg-amber-50 text-amber-700 ring-amber-100 hover:bg-amber-100"><RefreshCw className="h-3.5 w-3.5" /> بازگشت به بررسی</button>;
+    return <button type="button" onClick={() => void onQuickStatus(product, "pending_review")} className="admin-soft-link bg-amber-50 text-amber-700 ring-amber-100 hover:bg-amber-100"><RefreshCw className="h-3.5 w-3.5" /> بازگشت به بررسی</button>;
   }
   if (isLive) {
     return (
       <>
-        <button type="button" onClick={() => onQuickStatus(product, "paused")} className="admin-soft-link bg-violet-50 text-violet-700 ring-violet-100 hover:bg-violet-100"><PauseCircle className="h-3.5 w-3.5" /> توقف</button>
-        <button type="button" onClick={() => onQuickStatus(product, "rejected")} className="group admin-soft-link bg-rose-50 text-rose-700 ring-rose-100 hover:bg-rose-100"><Ban className="h-3.5 w-3.5" /> رد</button>
+        <button type="button" onClick={() => void onQuickStatus(product, "paused")} className="admin-soft-link bg-violet-50 text-violet-700 ring-violet-100 hover:bg-violet-100"><PauseCircle className="h-3.5 w-3.5" /> توقف</button>
+        <button type="button" onClick={() => void onQuickStatus(product, "rejected")} className="group admin-soft-link bg-rose-50 text-rose-700 ring-rose-100 hover:bg-rose-100"><Ban className="h-3.5 w-3.5" /> رد</button>
       </>
     );
   }
   return (
     <>
-      <button type="button" onClick={() => onQuickStatus(product, "approved")} className="admin-soft-link bg-emerald-50 text-emerald-700 ring-emerald-100 hover:bg-emerald-100"><ShieldCheck className="h-3.5 w-3.5" /> تأیید</button>
-      {product.status !== "needs_edit" && onRequestCorrection ? <button type="button" onClick={onRequestCorrection} className="admin-soft-link bg-amber-50 text-amber-700 ring-amber-100 hover:bg-amber-100"><AlertTriangle className="h-3.5 w-3.5" /> درخواست اصلاح</button> : null}
+      <button type="button" onClick={() => void onQuickStatus(product, "approved")} className="admin-soft-link bg-emerald-50 text-emerald-700 ring-emerald-100 hover:bg-emerald-100"><ShieldCheck className="h-3.5 w-3.5" /> تأیید</button>
+      {onRequestCorrection ? <button type="button" onClick={onRequestCorrection} className="admin-soft-link bg-amber-50 text-amber-700 ring-amber-100 hover:bg-amber-100"><AlertTriangle className="h-3.5 w-3.5" /> {product.status === "needs_edit" ? "ارسال اصلاحیه مجدد" : "درخواست اصلاح"}</button> : null}
     </>
   );
 }
 
-function ProductDetail({ product, onDelete, onQuickStatus }: { product: AdminProduct; onDelete: (product: AdminProduct) => void; onQuickStatus: (product: AdminProduct, nextStatus: string, reason?: string) => void }) {
+function ProductDetail({ product, onDelete, onQuickStatus, onRequestCorrection }: { product: AdminProduct; onDelete: (product: AdminProduct) => void; onQuickStatus: (product: AdminProduct, nextStatus: string, reason?: string) => Promise<boolean>; onRequestCorrection: (product: AdminProduct) => void }) {
   const [inlineDiscussionCount, setInlineDiscussionCount] = useState<number | null>(null);
   const [activeTab, setActiveTab] = useState<"overview" | "content" | "media" | "engagement" | "technical">("overview");
   const [audienceType, setAudienceType] = useState("all");
-  const [correctionOpen, setCorrectionOpen] = useState(false);
-  const [correctionReason, setCorrectionReason] = useState("");
 
   useEffect(() => scheduleEffectTask(() => {
     setInlineDiscussionCount(null);
     setActiveTab("overview");
     setAudienceType("all");
-    setCorrectionOpen(false);
-    setCorrectionReason("");
   }), [product.id, product.discussionCount]);
 
   const visibleDiscussionCount = inlineDiscussionCount ?? product.discussionCount;
@@ -1522,29 +1622,6 @@ function ProductDetail({ product, onDelete, onQuickStatus }: { product: AdminPro
 
   return (
     <div className="min-w-0 max-w-full space-y-4">
-      {correctionOpen ? (
-        <div className="fixed inset-0 z-[96] grid place-items-center bg-slate-950/45 p-4 backdrop-blur-sm" role="presentation" onMouseDown={() => setCorrectionOpen(false)}>
-          <div role="dialog" aria-modal="true" aria-labelledby="product-correction-title" className="w-full max-w-lg rounded-[2rem] border border-amber-100 bg-white p-5 text-right shadow-[0_30px_90px_rgba(15,23,42,0.22)]" onMouseDown={(event) => event.stopPropagation()} onKeyDown={(event) => { if (event.key === "Escape") setCorrectionOpen(false); }}>
-            <div className="flex items-start gap-3">
-              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-amber-50 text-amber-700 ring-1 ring-amber-100"><AlertTriangle className="h-5 w-5" /></span>
-              <div>
-                <h2 id="product-correction-title" className="text-base font-black text-slate-950">ثبت درخواست اصلاح</h2>
-                <p className="mt-1 text-xs font-bold leading-6 text-slate-500">دلیل اصلاح را مشخص کن تا تصمیم مدیریتی در Audit قابل پیگیری باشد. این کار محتوای محصول را تغییر نمی‌دهد.</p>
-              </div>
-            </div>
-            <div className="mt-4 flex flex-wrap gap-2">
-              {PRODUCT_CORRECTION_REASONS.map((reason) => (
-                <button key={reason} type="button" onClick={() => setCorrectionReason(reason)} className={cn("rounded-full px-3 py-2 text-xs font-black ring-1 transition", correctionReason === reason ? "bg-amber-400 text-slate-950 ring-amber-300" : "bg-amber-50 text-amber-800 ring-amber-100 hover:bg-amber-100")}>{reason}</button>
-              ))}
-            </div>
-            <div className="mt-4"><Field label="توضیح اصلاح"><TextArea value={correctionReason} onChange={setCorrectionReason} rows={3} placeholder="مشکل را کوتاه و قابل اقدام توضیح بده…" /></Field></div>
-            <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row">
-              <Button variant="secondary" onClick={() => setCorrectionOpen(false)} className="sm:flex-1">انصراف</Button>
-              <Button onClick={() => { const reason = correctionReason.trim(); if (!reason) return; setCorrectionOpen(false); void onQuickStatus(product, "needs_edit", `درخواست اصلاح: ${reason}`); }} disabled={!correctionReason.trim()} className="sm:flex-1"><AlertTriangle className="h-4 w-4" /> ثبت درخواست اصلاح</Button>
-            </div>
-          </div>
-        </div>
-      ) : null}
       <Card className="overflow-hidden">
         <div className="h-1.5 bg-gradient-to-l from-violet-700 via-violet-600 to-amber-400" />
         <div className="grid w-full min-w-0 max-w-full grid-cols-[minmax(0,1fr)] gap-5 p-4 xl:grid-cols-[minmax(0,1fr)_300px] xl:p-5">
@@ -1671,7 +1748,7 @@ function ProductDetail({ product, onDelete, onQuickStatus }: { product: AdminPro
 
             <Section title="اقدامات مدیریتی" subtitle="فقط برای تغییر وضعیت یا حذف محصول استفاده کن." icon={ShieldCheck}>
               <div className="flex flex-wrap gap-2">
-                <SmartReviewActions product={product} onQuickStatus={onQuickStatus} onRequestCorrection={() => { setCorrectionReason(""); setCorrectionOpen(true); }} />
+                <SmartReviewActions product={product} onQuickStatus={onQuickStatus} onRequestCorrection={() => onRequestCorrection(product)} />
               </div>
               <div className="mt-4 border-t border-slate-100 pt-4">
                 <button type="button" onClick={() => onDelete(product)} className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-rose-50 px-4 text-xs font-black text-rose-700 ring-1 ring-rose-100 transition hover:bg-rose-100">
