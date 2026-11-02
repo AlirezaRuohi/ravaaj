@@ -1055,12 +1055,25 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
     try {
       const isCorrectionRequest = nextStatus === "needs_edit";
       const publicReason = auditReason?.trim().replace(/^درخواست اصلاح:\s*/i, "").trim();
-      const body = {
-        ...payloadFromDraft(draftFromProduct(product)),
-        status: nextStatus,
-        reason: auditReason?.trim() || `تغییر سریع وضعیت به ${nextStatus}`,
-        ...(isCorrectionRequest ? { publicReason: publicReason || "درخواست اصلاح محصول", resendCorrection: true } : {}),
-      };
+      const reason = auditReason?.trim() || `تغییر سریع وضعیت به ${nextStatus}`;
+      const body = isCorrectionRequest
+        ? {
+            status: nextStatus,
+            reason,
+            publicReason: publicReason || "درخواست اصلاح محصول",
+            resendCorrection: true,
+            creatorId: product.creatorId,
+            creatorName: product.creatorName,
+            coverImage: product.coverImage,
+            iconImage: product.iconImage,
+            gallery: product.gallery,
+            videoUrl: product.videoUrl,
+          }
+        : {
+            ...payloadFromDraft(draftFromProduct(product)),
+            status: nextStatus,
+            reason,
+          };
       const res = await fetch(`/api/admin/products/${encodeURIComponent(product.id)}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
