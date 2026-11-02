@@ -720,10 +720,10 @@ function TextInput({ value, onChange, placeholder, type = "text", maxLength, inv
   return <input type={type} value={value} maxLength={maxLength} aria-invalid={invalid || undefined} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className={cn("admin-input", invalid && "admin-input-error")} />;
 }
 
-function TextArea({ value, onChange, placeholder, rows = 4, maxLength, invalid = false }: { value: string; onChange: (value: string) => void; placeholder?: string; rows?: number; maxLength?: number; invalid?: boolean }) {
+function TextArea({ value, onChange, placeholder, rows = 4, maxLength, invalid = false, disabled = false }: { value: string; onChange: (value: string) => void; placeholder?: string; rows?: number; maxLength?: number; invalid?: boolean; disabled?: boolean }) {
   return (
     <div className="relative">
-      <textarea value={value} maxLength={maxLength} aria-invalid={invalid || undefined} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} rows={rows} className={cn("admin-textarea", invalid && "admin-input-error")} />
+      <textarea value={value} maxLength={maxLength} aria-invalid={invalid || undefined} disabled={disabled} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} rows={rows} className={cn("admin-textarea", invalid && "admin-input-error")} />
       {maxLength ? <span className="pointer-events-none absolute bottom-2 left-3 rounded-full bg-white/90 px-2 py-0.5 text-xs font-black text-slate-400">{value.length}/{maxLength}</span> : null}
     </div>
   );
@@ -896,6 +896,7 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
   const [deleteCandidate, setDeleteCandidate] = useState<AdminProduct | null>(null);
   const [correctionCandidate, setCorrectionCandidate] = useState<AdminProduct | null>(null);
   const [correctionReason, setCorrectionReason] = useState("");
+  const [correctionRequestKey, setCorrectionRequestKey] = useState("");
   const [correctionSubmitting, setCorrectionSubmitting] = useState(false);
 
   const filtered = products;
@@ -1050,7 +1051,7 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
     }
   }
 
-  async function quickStatus(product: AdminProduct, nextStatus: string, auditReason?: string): Promise<boolean> {
+  async function quickStatus(product: AdminProduct, nextStatus: string, auditReason?: string, requestKey?: string): Promise<boolean> {
     setMessage(null);
     try {
       const isCorrectionRequest = nextStatus === "needs_edit";
@@ -1062,6 +1063,7 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
             reason,
             publicReason: publicReason || "درخواست اصلاح محصول",
             resendCorrection: true,
+            requestKey,
             coverImage: product.coverImage,
             iconImage: product.iconImage,
             gallery: product.gallery,
@@ -1093,19 +1095,28 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
 
   function requestCorrection(product: AdminProduct) {
     setCorrectionReason("");
+    setCorrectionRequestKey(crypto.randomUUID());
     setCorrectionCandidate(product);
+  }
+
+  function updateCorrectionReason(value: string) {
+    if (value !== correctionReason) setCorrectionRequestKey(crypto.randomUUID());
+    setCorrectionReason(value);
   }
 
   async function submitCorrection() {
     const product = correctionCandidate;
     const reason = correctionReason.trim();
     if (!product || !reason || correctionSubmitting) return;
+    const requestKey = correctionRequestKey || crypto.randomUUID();
+    if (!correctionRequestKey) setCorrectionRequestKey(requestKey);
     setCorrectionSubmitting(true);
     try {
-      const submitted = await quickStatus(product, "needs_edit", `درخواست اصلاح: ${reason}`);
+      const submitted = await quickStatus(product, "needs_edit", `درخواست اصلاح: ${reason}`, requestKey);
       if (submitted) {
         setCorrectionCandidate(null);
         setCorrectionReason("");
+        setCorrectionRequestKey("");
       }
     } finally {
       setCorrectionSubmitting(false);
@@ -1256,8 +1267,8 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
         product={correctionCandidate}
         reason={correctionReason}
         submitting={correctionSubmitting}
-        onReasonChange={setCorrectionReason}
-        onClose={() => { if (!correctionSubmitting) { setCorrectionCandidate(null); setCorrectionReason(""); } }}
+        onReasonChange={updateCorrectionReason}
+        onClose={() => { if (!correctionSubmitting) { setCorrectionCandidate(null); setCorrectionReason(""); setCorrectionRequestKey(""); } }}
         onSubmit={() => void submitCorrection()}
       />
     </>
@@ -1442,7 +1453,7 @@ function ProductCorrectionDialog({
             <button key={item} type="button" disabled={submitting} onClick={() => onReasonChange(item)} className={cn("rounded-full px-3 py-2 text-xs font-black ring-1 transition", reason === item ? "bg-amber-400 text-slate-950 ring-amber-300" : "bg-amber-50 text-amber-800 ring-amber-100 hover:bg-amber-100")}>{item}</button>
           ))}
         </div>
-        <div className="mt-4"><Field label="توضیح اصلاح"><TextArea value={reason} onChange={onReasonChange} rows={3} placeholder="مشکل را کوتاه و قابل اقدام توضیح بده…" /></Field></div>
+        <div className="mt-4"><Field label="توضیح اصلاح"><TextArea value={reason} onChange={onReasonChange} rows={3} disabled={submitting} placeholder="مشکل را کوتاه و قابل اقدام توضیح بده…" /></Field></div>
         <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row">
           <Button variant="secondary" onClick={onClose} disabled={submitting} className="sm:flex-1">انصراف</Button>
           <Button onClick={onSubmit} disabled={!reason.trim() || submitting} className="sm:flex-1"><AlertTriangle className="h-4 w-4" /> {submitting ? "در حال ارسال..." : product.status === "needs_edit" ? "ارسال اصلاحیه مجدد" : "ثبت درخواست اصلاح"}</Button>
