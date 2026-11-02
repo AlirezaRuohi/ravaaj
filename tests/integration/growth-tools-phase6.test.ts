@@ -181,7 +181,7 @@ test("phase 6 serializes concurrent quota activation", { skip: !enabled }, async
       tool: "offer",
       id: first.id,
       requestedWorkspaceId: workspaceId,
-      body: { tool: "offer", status: "active" },
+      body: { tool: "offer", id: first.id, status: "active" },
     }),
     updateGrowthTool({
       userId: ownerId,
@@ -189,7 +189,7 @@ test("phase 6 serializes concurrent quota activation", { skip: !enabled }, async
       tool: "offer",
       id: second.id,
       requestedWorkspaceId: workspaceId,
-      body: { tool: "offer", status: "active" },
+      body: { tool: "offer", id: second.id, status: "active" },
     }),
   ]);
 
@@ -278,7 +278,7 @@ test("phase 6 downgrade preserves data, blocks growth, and allows reduction", { 
     tool: "offer",
     id: second.id,
     requestedWorkspaceId: workspaceId,
-    body: { tool: "offer", status: "paused" },
+    body: { tool: "offer", id: second.id, status: "paused" },
   });
 
   await assert.rejects(
@@ -288,7 +288,7 @@ test("phase 6 downgrade preserves data, blocks growth, and allows reduction", { 
       tool: "offer",
       id: second.id,
       requestedWorkspaceId: workspaceId,
-      body: { tool: "offer", status: "active" },
+      body: { tool: "offer", id: second.id, status: "active" },
     }),
     (error: unknown) =>
       error instanceof GrowthToolError
