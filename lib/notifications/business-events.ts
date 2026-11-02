@@ -168,10 +168,11 @@ export async function persistContentReviewDecision(
     beforeStatus: string;
     afterStatus: string;
     publicReason?: string | null;
+    force?: boolean;
     targetHref: string;
   },
 ) {
-  if (input.beforeStatus === input.afterStatus) return null;
+  if (input.beforeStatus === input.afterStatus && !input.force) return null;
   const type = reviewEventType(input.kind, input.afterStatus);
   if (!type) return null;
   const recipients = await resolveReviewRecipients(tx, input);
