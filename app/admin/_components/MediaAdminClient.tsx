@@ -438,8 +438,8 @@ export function MediaAdminClient() {
         </div>
       </div>
 
-      <UploadPanel open={uploadOpen} onClose={() => setUploadOpen(false)} onUploaded={(row) => setRows((current) => [row, ...current.filter((x) => x.id !== row.id)])} />
-      {editing ? <EditPanel row={editing} onClose={() => setEditing(null)} onSaved={(row) => setRows((current) => current.map((x) => x.id === row.id ? row : x))} /> : null}
+      <UploadPanel open={uploadOpen} onClose={() => setUploadOpen(false)} onUploaded={(row) => { setRows((current) => [row, ...current.filter((x) => x.id !== row.id)]); void load(); }} />
+      {editing ? <EditPanel row={editing} onClose={() => setEditing(null)} onSaved={() => { void load(); }} /> : null}
     </div>
   );
 }
