@@ -34,7 +34,7 @@ const nextConfig: NextConfig = {
   },
   poweredByHeader: false,
   images: {
-    qualities: [72, 75],
+    qualities: [72, 75, 85],
     remotePatterns: [
       { protocol: "https", hostname: "*.public.blob.vercel-storage.com" },
       { protocol: "https", hostname: "public.blob.vercel-storage.com" },
