@@ -1332,6 +1332,7 @@ function collectManagedUrls(value: unknown, urls = new Set<string>()) {
 
 export async function markManagedMediaAttachedFromValue(value: unknown) {
   const urls = Array.from(collectManagedUrls(value)).slice(0, 100);
+  const now = new Date();
   let updated = 0;
   for (const url of urls) {
     const row = await prisma.adminRecord.findFirst({
@@ -1343,31 +1344,45 @@ export async function markManagedMediaAttachedFromValue(value: unknown) {
           { data: { path: ["downloadUrl"], equals: url } },
         ],
       },
-      select: { id: true, data: true },
+      select: { id: true, recordId: true, data: true },
     });
     if (!row) continue;
     const data = (row.data ?? {}) as JsonRecord;
     const privateMedia = cleanStr(data.storageAccess) === "private";
-    await prisma.adminRecord.update({
-      where: { id: row.id },
-      data: {
-        status: cleanStr(data.status) === "removed" ? "removed" : "approved",
+    const nextStatus = cleanStr(data.status) === "removed" ? "removed" : "approved";
+    const nextVisibility =
+      nextStatus === "removed"
+        ? "hidden"
+        : privateMedia
+          ? "private"
+          : "public";
+    const nextData: JsonRecord = {
+      ...data,
+      status: nextStatus,
+      reviewStatus: nextStatus,
+      attachmentStatus: privateMedia ? "private" : "attached",
+      pendingAttachmentAt: null,
+      attachedAt: privateMedia ? cleanStr(data.attachedAt) || null : cleanStr(data.attachedAt) || now.toISOString(),
+      publicVisibility: nextVisibility,
+      updatedAt: fa(now),
+    };
+    await prisma.$transaction(async (tx) => {
+      await tx.adminRecord.update({
+        where: { id: row.id },
         data: {
-          ...data,
-          status: cleanStr(data.status) === "removed" ? "removed" : "approved",
-          reviewStatus: cleanStr(data.status) === "removed" ? "removed" : "approved",
-          attachmentStatus: privateMedia ? "private" : "attached",
-          pendingAttachmentAt: null,
-          attachedAt: privateMedia ? cleanStr(data.attachedAt) || null : new Date().toISOString(),
-          publicVisibility:
-            cleanStr(data.status) === "removed"
-              ? "hidden"
-              : privateMedia
-                ? "private"
-                : "public",
-          updatedAt: fa(new Date()),
-        } as Prisma.InputJsonValue,
-      },
+          status: nextStatus,
+          data: nextData as Prisma.InputJsonValue,
+        },
+      });
+      await tx.mediaAsset.updateMany({
+        where: { id: row.recordId },
+        data: {
+          status: nextStatus,
+          reviewStatus: nextStatus,
+          publicVisibility: nextVisibility,
+          metadata: nextData as Prisma.InputJsonValue,
+        },
+      });
     });
     updated += 1;
   }
