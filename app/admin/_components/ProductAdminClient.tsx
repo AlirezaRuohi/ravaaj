@@ -1050,14 +1050,13 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
   async function quickStatus(product: AdminProduct, nextStatus: string, auditReason?: string) {
     setMessage(null);
     try {
-      const reason = auditReason?.trim() || `تغییر سریع وضعیت به ${nextStatus}`;
       const isCorrectionRequest = nextStatus === "needs_edit";
-      const publicReason = reason.replace(/^درخواست اصلاح:\s*/i, "").trim();
+      const publicReason = auditReason?.trim().replace(/^درخواست اصلاح:\s*/i, "").trim();
       const body = {
         ...payloadFromDraft(draftFromProduct(product)),
         status: nextStatus,
-        reason,
-        ...(isCorrectionRequest ? { publicReason: publicReason || reason, resendCorrection: true } : {}),
+        reason: auditReason?.trim() || `تغییر سریع وضعیت به ${nextStatus}`,
+        ...(isCorrectionRequest ? { publicReason: publicReason || "درخواست اصلاح محصول", resendCorrection: true } : {}),
       };
       const res = await fetch(`/api/admin/products/${encodeURIComponent(product.id)}`, {
         method: "PATCH",
