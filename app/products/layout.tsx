@@ -2,6 +2,7 @@ import RavajFooter from "@/components/layout/Footer";
 import RavajHeader from "@/components/layout/PublicHeader";
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
+import { getPublicSiteUrl } from "@/lib/site-url";
 import {
   PRODUCTS_FAQS,
   PRODUCTS_KEYWORDS,
@@ -11,7 +12,7 @@ import {
   PRODUCTS_PATH,
 } from "./seo-data";
 
-const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").replace(/\/$/, "");
+const SITE_URL = getPublicSiteUrl();
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
