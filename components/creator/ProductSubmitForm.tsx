@@ -72,16 +72,22 @@ import {
 } from "@/lib/products/submission-policy";
 
 type ProductMediaBusy = "" | "icon" | "cover" | "gallery" | "video" | "docs";
+type ProductMediaOwner = { entityType: "product"; entityId: string };
 
 async function uploadToServer(
   file: File,
   kind: "image" | "video" | "document",
   usage?: string,
+  mediaOwner?: ProductMediaOwner,
 ): Promise<{ url: string; name: string }> {
   const fd = new FormData();
   fd.append("file", file);
   fd.append("kind", kind);
   if (usage) fd.append("usage", usage);
+  if (mediaOwner) {
+    fd.append("entityType", mediaOwner.entityType);
+    fd.append("entityId", mediaOwner.entityId);
+  }
 
   const res = await uploadManagedMedia(fd);
   const data = await res.json();
@@ -1105,7 +1111,7 @@ function Step1({ form, setForm, errors }: { form: ProductFormData; setForm: Disp
   );
 }
 
-function Step2({ form, setForm, errors }: { form: ProductFormData; setForm: Dispatch<SetStateAction<ProductFormData>>; errors: Partial<Record<ProductSubmissionValidationField, string>> }) {
+function Step2({ form, setForm, errors, mediaOwner }: { form: ProductFormData; setForm: Dispatch<SetStateAction<ProductFormData>>; errors: Partial<Record<ProductSubmissionValidationField, string>>; mediaOwner?: ProductMediaOwner }) {
   const [featureInput, setFeatureInput] = useState("");
   const [audienceInput, setAudienceInput] = useState("");
   const [badgeTitleInput, setBadgeTitleInput] = useState("");
@@ -1158,7 +1164,7 @@ function Step2({ form, setForm, errors }: { form: ProductFormData; setForm: Disp
     }
     setBadgeUploading(true);
     try {
-      const data = await uploadToServer(file, "image", "product-badge");
+      const data = await uploadToServer(file, "image", "badge", mediaOwner);
       setBadgeImageSource("upload");
       setBadgeImageInput(data.url);
       setBadgeImageName(data.name || file.name);
@@ -1640,7 +1646,7 @@ function UploadDropZone({
   );
 }
 
-function Step3({ form, setForm, busy, setBusy, errors }: { form: ProductFormData; setForm: Dispatch<SetStateAction<ProductFormData>>; busy: ProductMediaBusy; setBusy: Dispatch<SetStateAction<ProductMediaBusy>>; errors: Partial<Record<ProductSubmissionValidationField, string>> }) {
+function Step3({ form, setForm, busy, setBusy, errors, mediaOwner }: { form: ProductFormData; setForm: Dispatch<SetStateAction<ProductFormData>>; busy: ProductMediaBusy; setBusy: Dispatch<SetStateAction<ProductMediaBusy>>; errors: Partial<Record<ProductSubmissionValidationField, string>>; mediaOwner?: ProductMediaOwner }) {
   const iconInputRef = useRef<HTMLInputElement>(null);
   const coverInputRef = useRef<HTMLInputElement>(null);
   const galleryInputRef = useRef<HTMLInputElement>(null);
@@ -1667,7 +1673,7 @@ function Step3({ form, setForm, busy, setBusy, errors }: { form: ProductFormData
     }
     setBusy("icon");
     try {
-      const data = await uploadToServer(file, "image", "product-icon");
+      const data = await uploadToServer(file, "image", "icon", mediaOwner);
       setForm((current) => ({ ...current, iconImageUrl: data.url, iconImageName: data.name || file.name }));
     } catch (error) {
       showDashboardToast({ type: "error", title: "آپلود ناموفق بود", description: error instanceof Error ? error.message : "آیکون محصول آپلود نشد." });
@@ -1685,7 +1691,7 @@ function Step3({ form, setForm, busy, setBusy, errors }: { form: ProductFormData
     }
     setBusy("cover");
     try {
-      const data = await uploadToServer(file, "image", "product-cover");
+      const data = await uploadToServer(file, "image", "cover", mediaOwner);
       setForm((current) => ({ ...current, coverImageUrl: data.url, coverImageName: data.name || file.name }));
     } catch (error) {
       showDashboardToast({ type: "error", title: "آپلود ناموفق بود", description: error instanceof Error ? error.message : "تصویر کاور آپلود نشد." });
@@ -1705,7 +1711,7 @@ function Step3({ form, setForm, busy, setBusy, errors }: { form: ProductFormData
     }
     setBusy("gallery");
     try {
-      const uploaded = await Promise.all(selected.map((file) => uploadToServer(file, "image", "product-gallery")));
+      const uploaded = await Promise.all(selected.map((file) => uploadToServer(file, "image", "gallery", mediaOwner)));
       setForm((current) => ({
         ...current,
         galleryUrls: [...current.galleryUrls, ...uploaded.map((item) => item.url)].slice(0, 10),
@@ -1727,7 +1733,7 @@ function Step3({ form, setForm, busy, setBusy, errors }: { form: ProductFormData
     }
     setBusy("video");
     try {
-      const data = await uploadToServer(file, "video", "product-video");
+      const data = await uploadToServer(file, "video", "video", mediaOwner);
       setForm((current) => ({ ...current, videoFileUrl: data.url }));
     } catch (error) {
       showDashboardToast({ type: "error", title: "آپلود ناموفق بود", description: error instanceof Error ? error.message : "ویدیو آپلود نشد." });
@@ -1745,7 +1751,7 @@ function Step3({ form, setForm, busy, setBusy, errors }: { form: ProductFormData
     }
     setBusy("docs");
     try {
-      const uploaded = await Promise.all(files.map((file) => uploadToServer(file, "document", "product-document")));
+      const uploaded = await Promise.all(files.map((file) => uploadToServer(file, "document", "document", mediaOwner)));
       setForm((current) => ({
         ...current,
         documents: [...current.documents, ...uploaded.map((item, index) => ({ name: item.name || files[index]?.name || mediaFileNameFromUrl(item.url), url: item.url }))],
@@ -2437,6 +2443,7 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
   const [publisherIdentity, setPublisherIdentity] = useState<PublisherWorkspace | null>(null);
   const sourceNeedSlug = (needSlugProp ?? "").trim();
   const sourceNeedHref = sourceNeedSlug ? `/needs/${encodeURIComponent(sourceNeedSlug)}` : "";
+  const mediaOwner = isEditMode && productSlug ? { entityType: "product" as const, entityId: productSlug } : undefined;
   const formTopRef = useRef<HTMLDivElement>(null);
 
   // فرم ثبت محصول جدید همیشه خالی شروع می‌شود.
@@ -2838,8 +2845,8 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
 
         <div className="min-w-0 max-w-full rounded-[2rem] border border-slate-200 bg-white/80 p-3 shadow-[0_24px_80px_rgba(15,23,42,0.06)] sm:p-5">
           {step === 0 ? <Step1 form={form} setForm={setForm} errors={fieldErrors} /> : null}
-          {step === 1 ? <Step2 form={form} setForm={setForm} errors={fieldErrors} /> : null}
-          {step === 2 ? <Step3 form={form} setForm={setForm} busy={mediaBusy} setBusy={setMediaBusy} errors={fieldErrors} /> : null}
+          {step === 1 ? <Step2 form={form} setForm={setForm} errors={fieldErrors} mediaOwner={mediaOwner} /> : null}
+          {step === 2 ? <Step3 form={form} setForm={setForm} busy={mediaBusy} setBusy={setMediaBusy} errors={fieldErrors} mediaOwner={mediaOwner} /> : null}
           {step === 3 ? (
             <div className="space-y-4">
               {!isEditMode ? <PublisherReviewCard identity={publisherIdentity} contentLabel="محصول" /> : null}

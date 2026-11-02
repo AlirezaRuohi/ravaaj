@@ -1,5 +1,6 @@
 import { Prisma, ReviewStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
+import { reassignUserManagedMediaOwnerFromValue } from "@/lib/admin/media-management";
 import { isDatabaseSchemaDriftError } from "@/lib/db/schema-compat";
 import { isTrustedPersistedMediaUrl } from "@/lib/media/public-url";
 import {
@@ -1586,6 +1587,12 @@ export async function dbUpdateProduct(
   }
 
   await prisma.product.update({ where: { slug }, data: { ...data, metadata: meta as Prisma.InputJsonValue } });
+  await reassignUserManagedMediaOwnerFromValue({
+    value: fields,
+    userId,
+    ownerType: "product",
+    ownerId: p.id,
+  });
   return { ok: true as const, pendingReview: false as const };
 }
 

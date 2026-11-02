@@ -9,6 +9,7 @@ export type SecureMediaUsage =
   | "avatar"
   | "public_avatar"
   | "badge"
+  | "document"
   | "other";
 
 export type UploadPolicy = {
@@ -75,18 +76,28 @@ export function normalizeSecureUsage(
   kind: SecureMediaKind,
 ): SecureMediaUsage {
   const usage = clean(value);
+  const aliases: Record<string, SecureMediaUsage> = {
+    "product-cover": "cover",
+    "product-gallery": "gallery",
+    "product-icon": "icon",
+    "product-video": "video",
+    "product-badge": "badge",
+    "product-document": "document",
+  };
+  const normalized = aliases[usage] ?? usage;
   if (
-    usage === "cover" ||
-    usage === "gallery" ||
-    usage === "icon" ||
-    usage === "video" ||
-    usage === "evidence" ||
-    usage === "avatar" ||
-    usage === "public_avatar" ||
-    usage === "badge" ||
-    usage === "other"
+    normalized === "cover" ||
+    normalized === "gallery" ||
+    normalized === "icon" ||
+    normalized === "video" ||
+    normalized === "evidence" ||
+    normalized === "avatar" ||
+    normalized === "public_avatar" ||
+    normalized === "badge" ||
+    normalized === "document" ||
+    normalized === "other"
   ) {
-    return usage;
+    return normalized;
   }
   return kind === "video" ? "video" : "gallery";
 }

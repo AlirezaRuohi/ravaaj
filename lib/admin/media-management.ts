@@ -321,6 +321,15 @@ function normalizeKind(value: unknown): MediaKind {
 
 function normalizeUsage(value: unknown, kind: MediaKind): MediaUsage {
   const usage = cleanStr(value).toLowerCase();
+  const aliases: Record<string, MediaUsage> = {
+    "product-cover": "cover",
+    "product-gallery": "gallery",
+    "product-icon": "icon",
+    "product-video": "video",
+    "product-document": "document",
+    "product-badge": "badge",
+  };
+  const normalized = aliases[usage] ?? usage;
   if (
     [
       "cover",
@@ -333,9 +342,9 @@ function normalizeUsage(value: unknown, kind: MediaKind): MediaUsage {
       "public_avatar",
       "badge",
       "other",
-    ].includes(usage)
+    ].includes(normalized)
   )
-    return usage as MediaUsage;
+    return normalized as MediaUsage;
   if (kind === "video") return "video";
   if (kind === "document") return "document";
   return "gallery";
@@ -1377,6 +1386,7 @@ export async function reassignUserManagedMediaOwnerFromValue(input: {
   if (!userId || !ownerId || ownerType === "none" || ownerType === "admin") return 0;
 
   const urls = Array.from(collectManagedUrls(input.value)).slice(0, 100);
+  const now = new Date();
   let updated = 0;
   for (const url of urls) {
     const row = await prisma.adminRecord.findFirst({
@@ -1388,36 +1398,47 @@ export async function reassignUserManagedMediaOwnerFromValue(input: {
           { data: { path: ["downloadUrl"], equals: url } },
         ],
       },
-      select: { id: true, data: true },
+      select: { id: true, recordId: true, data: true },
     });
     if (!row) continue;
     const data = (row.data ?? {}) as JsonRecord;
+    const currentOwnerType = normalizeOwnerType(data.ownerType ?? data.entityType);
+    const currentOwnerId = cleanStr(data.ownerId ?? data.entityId);
+    const userOwned = currentOwnerType === "user" && currentOwnerId === userId;
+    const alreadyAttachedToTarget = currentOwnerType === ownerType && currentOwnerId === ownerId;
     if (
       cleanStr(data.uploadedByType) !== "user" ||
       cleanStr(data.uploaderUserId ?? data.uploadedById) !== userId ||
       cleanStr(data.status) === "removed" ||
-      cleanStr(data.storageAccess) === "private"
+      cleanStr(data.storageAccess) === "private" ||
+      (!userOwned && !alreadyAttachedToTarget)
     ) continue;
 
-    await prisma.adminRecord.update({
-      where: { id: row.id },
-      data: {
-        status: "approved",
+    const nextData: JsonRecord = {
+      ...data,
+      ownerType,
+      ownerId,
+      entityType: ownerType,
+      entityId: ownerId,
+      attachmentStatus: "attached",
+      pendingAttachmentAt: null,
+      attachedAt: cleanStr(data.attachedAt) || now.toISOString(),
+      updatedAt: fa(now),
+    };
+
+    await prisma.$transaction(async (tx) => {
+      await tx.adminRecord.update({
+        where: { id: row.id },
+        data: { data: nextData as Prisma.InputJsonValue },
+      });
+      await tx.mediaAsset.updateMany({
+        where: { id: row.recordId },
         data: {
-          ...data,
-          status: "approved",
-          reviewStatus: "approved",
           ownerType,
           ownerId,
-          entityType: ownerType,
-          entityId: ownerId,
-          attachmentStatus: "attached",
-          pendingAttachmentAt: null,
-          attachedAt: cleanStr(data.attachedAt) || new Date().toISOString(),
-          publicVisibility: "public",
-          updatedAt: fa(new Date()),
-        } as Prisma.InputJsonValue,
-      },
+          metadata: nextData as Prisma.InputJsonValue,
+        },
+      });
     });
     updated += 1;
   }

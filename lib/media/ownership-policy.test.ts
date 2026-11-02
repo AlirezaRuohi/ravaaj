@@ -73,3 +73,34 @@ test("unbound user upload is rejected", () => {
     },
   );
 });
+
+
+test("owner can attach media directly to a product that needs edits", () => {
+  assert.deepEqual(
+    decideUserMediaOwnerAccess({
+      ownerType: "product",
+      requestedOwnerId: "product-slug",
+      userId: "u1",
+      ownerUserId: "u1",
+      canonicalOwnerId: "p1",
+      found: true,
+      status: "needs_edit",
+    }),
+    { ok: true, canAttach: true, canonicalOwnerId: "p1" },
+  );
+});
+
+test("published product media remains review-only until the edit is approved", () => {
+  assert.deepEqual(
+    decideUserMediaOwnerAccess({
+      ownerType: "product",
+      requestedOwnerId: "product-slug",
+      userId: "u1",
+      ownerUserId: "u1",
+      canonicalOwnerId: "p1",
+      found: true,
+      status: "published",
+    }),
+    { ok: true, canAttach: false, canonicalOwnerId: "p1" },
+  );
+});
