@@ -15,7 +15,7 @@ import { ADMIN_PRODUCT_SORTS, createAdminProduct, getAdminProduct, listAdminProd
 import { ADMIN_CONTENT_SORTS, createAdminCampaign, createAdminNeed, getAdminCampaign, getAdminNeed, listAdminCampaigns, listAdminNeeds, listContentOwners, updateAdminCampaign, updateAdminNeed } from "@/lib/admin/content-management";
 import { dbGetWeeklyDiscoveryCandidates } from "@/lib/data/weekly";
 import { getWeeklyDiscoverySettings, saveWeeklyDiscoverySettings } from "@/lib/data/weekly-discovery-settings";
-import { findManagedMediaByUrl, getManagedMediaById, updateMediaAsset } from "@/lib/admin/media-management";
+import { enrichAdminMediaRows, findManagedMediaByUrl, getManagedMediaById, updateMediaAsset } from "@/lib/admin/media-management";
 import { findMediaReferences } from "@/lib/media/references";
 import { claimApprovalRequest, completeApprovalRequest, createApprovalRequest, failApprovalRequest, rejectApprovalRequest } from "@/lib/admin/approval-service";
 import { executeCampaignSettlementProcess, executeCampaignStopReview } from "@/lib/admin/campaign-sensitive-actions";
@@ -558,7 +558,8 @@ async function handleGET(req: Request) {
           riskLevel: value.riskLevel ?? row.riskLevel,
         };
       });
-      return json({ request_id: crypto.randomUUID(), status: "ok", entity, slug, total: Number(totals[0]?.count ?? 0), page, pageSize, data });
+      const displayData = entity === "mediaAssets" ? await enrichAdminMediaRows(data) : data;
+      return json({ request_id: crypto.randomUUID(), status: "ok", entity, slug, total: Number(totals[0]?.count ?? 0), page, pageSize, data: displayData });
   }
 
   const [coreRecord, targeted] = await Promise.all([

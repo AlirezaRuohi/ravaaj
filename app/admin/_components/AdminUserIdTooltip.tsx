@@ -82,9 +82,13 @@ export function AdminUserIdTooltip({
     const rect = ref.current?.getBoundingClientRect();
     if (!rect) return;
     const width = 264;
+    const tooltipHeight = 72;
+    const top = rect.bottom + tooltipHeight + 8 <= window.innerHeight - 8
+      ? rect.bottom + 8
+      : Math.max(8, rect.top - tooltipHeight - 8);
     setPosition({
       left: Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8)),
-      top: rect.bottom + 8,
+      top,
     });
     setVisible(true);
     setError("");
