@@ -267,7 +267,7 @@ test("public independent personal identity survives account sync", { skip: !enab
   await prisma.user.create({
     data: {
       id: policyUserId,
-      username: `phase3-policy-${suffix}`,
+      username: `p3-${suffix}`,
       name: "Account name before",
       avatar: "ravag",
       status: "active",
