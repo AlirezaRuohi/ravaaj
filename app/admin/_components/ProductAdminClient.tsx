@@ -1050,7 +1050,15 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
   async function quickStatus(product: AdminProduct, nextStatus: string, auditReason?: string) {
     setMessage(null);
     try {
-      const body = { ...payloadFromDraft(draftFromProduct(product)), status: nextStatus, reason: auditReason?.trim() || `تغییر سریع وضعیت به ${nextStatus}` };
+      const reason = auditReason?.trim() || `تغییر سریع وضعیت به ${nextStatus}`;
+      const isCorrectionRequest = nextStatus === "needs_edit";
+      const publicReason = reason.replace(/^درخواست اصلاح:\s*/i, "").trim();
+      const body = {
+        ...payloadFromDraft(draftFromProduct(product)),
+        status: nextStatus,
+        reason,
+        ...(isCorrectionRequest ? { publicReason: publicReason || reason, resendCorrection: true } : {}),
+      };
       const res = await fetch(`/api/admin/products/${encodeURIComponent(product.id)}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -1480,7 +1488,7 @@ function SmartReviewActions({ product, onQuickStatus, onRequestCorrection }: { p
   return (
     <>
       <button type="button" onClick={() => onQuickStatus(product, "approved")} className="admin-soft-link bg-emerald-50 text-emerald-700 ring-emerald-100 hover:bg-emerald-100"><ShieldCheck className="h-3.5 w-3.5" /> تأیید</button>
-      {product.status !== "needs_edit" && onRequestCorrection ? <button type="button" onClick={onRequestCorrection} className="admin-soft-link bg-amber-50 text-amber-700 ring-amber-100 hover:bg-amber-100"><AlertTriangle className="h-3.5 w-3.5" /> درخواست اصلاح</button> : null}
+      {onRequestCorrection ? <button type="button" onClick={onRequestCorrection} className="admin-soft-link bg-amber-50 text-amber-700 ring-amber-100 hover:bg-amber-100"><AlertTriangle className="h-3.5 w-3.5" /> {product.status === "needs_edit" ? "ارسال اصلاحیه مجدد" : "درخواست اصلاح"}</button> : null}
     </>
   );
 }
@@ -1528,8 +1536,8 @@ function ProductDetail({ product, onDelete, onQuickStatus }: { product: AdminPro
             <div className="flex items-start gap-3">
               <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-amber-50 text-amber-700 ring-1 ring-amber-100"><AlertTriangle className="h-5 w-5" /></span>
               <div>
-                <h2 id="product-correction-title" className="text-base font-black text-slate-950">ثبت درخواست اصلاح</h2>
-                <p className="mt-1 text-xs font-bold leading-6 text-slate-500">دلیل اصلاح را مشخص کن تا تصمیم مدیریتی در Audit قابل پیگیری باشد. این کار محتوای محصول را تغییر نمی‌دهد.</p>
+                <h2 id="product-correction-title" className="text-base font-black text-slate-950">{product.status === "needs_edit" ? "ارسال درخواست اصلاح مجدد" : "ثبت درخواست اصلاح"}</h2>
+                <p className="mt-1 text-xs font-bold leading-6 text-slate-500">{product.status === "needs_edit" ? "اگر پس از دریافت اصلاحات هنوز ایرادی باقی مانده، دلیل جدید را ثبت کن تا دوباره برای سازنده ارسال شود." : "دلیل اصلاح را مشخص کن تا تصمیم مدیریتی در Audit قابل پیگیری باشد. این کار محتوای محصول را تغییر نمی‌دهد."}</p>
               </div>
             </div>
             <div className="mt-4 flex flex-wrap gap-2">
@@ -1540,7 +1548,7 @@ function ProductDetail({ product, onDelete, onQuickStatus }: { product: AdminPro
             <div className="mt-4"><Field label="توضیح اصلاح"><TextArea value={correctionReason} onChange={setCorrectionReason} rows={3} placeholder="مشکل را کوتاه و قابل اقدام توضیح بده…" /></Field></div>
             <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row">
               <Button variant="secondary" onClick={() => setCorrectionOpen(false)} className="sm:flex-1">انصراف</Button>
-              <Button onClick={() => { const reason = correctionReason.trim(); if (!reason) return; setCorrectionOpen(false); void onQuickStatus(product, "needs_edit", `درخواست اصلاح: ${reason}`); }} disabled={!correctionReason.trim()} className="sm:flex-1"><AlertTriangle className="h-4 w-4" /> ثبت درخواست اصلاح</Button>
+              <Button onClick={() => { const reason = correctionReason.trim(); if (!reason) return; setCorrectionOpen(false); void onQuickStatus(product, "needs_edit", `درخواست اصلاح: ${reason}`); }} disabled={!correctionReason.trim()} className="sm:flex-1"><AlertTriangle className="h-4 w-4" /> {product.status === "needs_edit" ? "ارسال اصلاحیه مجدد" : "ثبت درخواست اصلاح"}</Button>
             </div>
           </div>
         </div>
