@@ -1,7 +1,6 @@
 import { mkdtemp, readdir, rename, rm } from "node:fs/promises";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import os from "node:os";
 
 const root = process.cwd();
 const migrationsPath = path.join(root, "prisma", "migrations");
@@ -83,7 +82,7 @@ async function main() {
   if (targetIndex < 0) throw new Error(`Required CI data migration was not found: ${targetMigration}`);
 
   const postponed = migrationNames.slice(targetIndex);
-  const holdPath = await mkdtemp(path.join(os.tmpdir(), "rawag-ci-migrations-"));
+  const holdPath = await mkdtemp(path.join(root, ".ci-migrations-"));
   const moved = [];
   let fixtureCreated = false;
 
