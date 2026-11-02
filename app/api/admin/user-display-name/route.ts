@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
   const session = await getAdminSession();
   if (!session) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
-  const canSeeUser = ["users", "comments", "tickets", "payments", "products", "needs", "campaigns"]
+  const canSeeUser = ["users", "comments", "tickets", "payments", "products", "needs", "campaigns", "media"]
     .some((slug) => checkSlugAccess(session, slug, "read") === true);
   if (!canSeeUser) return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
   const id = new URL(request.url).searchParams.get("id")?.trim() ?? "";

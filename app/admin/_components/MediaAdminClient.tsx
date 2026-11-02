@@ -6,6 +6,7 @@ import { RuntimeImage } from "@/components/media/RuntimeImage";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Archive, Download, Eye, FileText, Filter, Image as ImageIcon, Link2, Loader2, PlayCircle, Plus, RefreshCw, Search, ShieldCheck, Trash2, Upload, X } from "lucide-react";
 import { Badge, Button, Card, PageHeader, StatusBadge, RiskBadge, cn } from "./AdminPrimitives";
+import { AdminUserIdTooltip } from "./AdminUserIdTooltip";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 
 type MediaKind = "image" | "video" | "document";
@@ -24,6 +25,14 @@ type MediaRow = {
   ownerId?: string;
   entityType?: string;
   entityId?: string;
+  ownerTitle?: string;
+  ownerUserId?: string;
+  ownerUserName?: string;
+  ownerWorkspaceName?: string;
+  uploaderUserId?: string;
+  uploaderName?: string;
+  uploadedById?: string;
+  uploadedByType?: string;
   url?: string;
   originalName?: string;
   mimeType?: string;
@@ -112,8 +121,9 @@ function titleOf(row: MediaRow) {
 function ownerLabel(row: MediaRow) {
   const type = String(row.ownerType ?? row.entityType ?? "none");
   const id = String(row.ownerId ?? row.entityId ?? "");
+  const title = String(row.ownerTitle ?? "").trim();
   const labels: Record<string, string> = { product: "محصول", need: "نیاز", idea: "ایده", campaign: "همراهی", user: "کاربر", creator: "سازنده", admin: "ادمین", none: "بدون اتصال" };
-  return id ? `${labels[type] ?? type} · ${id}` : labels[type] ?? "بدون اتصال";
+  return id ? `${labels[type] ?? type} · ${title || id}` : labels[type] ?? "بدون اتصال";
 }
 
 function MediaKindIcon({
@@ -129,8 +139,17 @@ function MediaKindIcon({
 }
 
 function usageLabel(value?: string) {
-  const map: Record<string, string> = { cover: "کاور", gallery: "گالری", icon: "آیکون", video: "ویدیو", document: "سند", evidence: "مدرک", avatar: "آواتار", other: "سایر" };
+  const map: Record<string, string> = { cover: "کاور", gallery: "گالری", icon: "آیکون", video: "ویدیو", document: "سند", evidence: "مدرک", avatar: "آواتار", public_avatar: "آواتار عمومی", badge: "نشان", other: "سایر" };
   return map[String(value ?? "")] ?? value ?? "—";
+}
+
+function UserReference({ userId, name }: { userId: string; name?: string }) {
+  return (
+    <span className="inline-flex min-w-0 max-w-full items-center gap-1">
+      {name ? <span className="truncate">{name}</span> : <span>کاربر</span>}
+      <AdminUserIdTooltip userId={userId} knownName={name} className="text-violet-700" />
+    </span>
+  );
 }
 
 async function apiJson<T>(url: string, init?: RequestInit): Promise<T> {
@@ -166,12 +185,18 @@ function MediaCard({ row, onEdit, onDelete }: { row: MediaRow; onEdit: (row: Med
         <div className="flex flex-wrap items-center gap-2">
           <StatusBadge status={row.status ?? row.reviewStatus} />
           <RiskBadge risk={row.riskLevel} />
-          <Badge tone="slate">{usageLabel(row.usageContext)}</Badge>
+          <Badge tone="slate">بخش: {usageLabel(row.usageContext)}</Badge>
         </div>
-        <div className="grid grid-cols-2 gap-2 text-[11px] font-bold text-slate-500">
-          <span className="rounded-2xl bg-slate-50 px-3 py-2">حجم: {row.sizeLabel || (row.size ? `${faNumber(Math.ceil(row.size / 1024))} KB` : "—")}</span>
-          <span className="rounded-2xl bg-slate-50 px-3 py-2">ابعاد: {row.width && row.height ? `${row.width}×${row.height}` : "—"}</span>
-          <span className="col-span-2 truncate rounded-2xl bg-slate-50 px-3 py-2">اتصال: {ownerLabel(row)}</span>
+        <div className="grid gap-2 text-[11px] font-bold text-slate-500">
+          <span className="rounded-2xl bg-slate-50 px-3 py-2">حجم: {row.sizeLabel || (row.size ? `${faNumber(Math.ceil(row.size / 1024))} KB` : "—")} · ابعاد: {row.width && row.height ? `${row.width}×${row.height}` : "—"}</span>
+          <span className="rounded-2xl bg-slate-50 px-3 py-2">اتصال به: {ownerLabel(row)}</span>
+          {row.ownerWorkspaceName ? <span className="rounded-2xl bg-slate-50 px-3 py-2">فضای کاری: {row.ownerWorkspaceName}</span> : null}
+          {row.ownerUserId ? <span className="rounded-2xl bg-slate-50 px-3 py-2">مالک محتوا: <UserReference userId={row.ownerUserId} name={row.ownerUserName} /></span> : null}
+          <span className="rounded-2xl bg-slate-50 px-3 py-2">
+            بارگذاری توسط: {row.uploaderUserId
+              ? <UserReference userId={row.uploaderUserId} name={row.uploaderName} />
+              : row.uploaderName || (row.uploadedByType === "admin" ? "مدیر پنل" : "نامشخص")}
+          </span>
         </div>
         <div className="flex flex-wrap gap-2 pt-1">
           {row.url ? <a href={row.url} target="_blank" className="admin-soft-link cursor-pointer"><Eye className="h-4 w-4" /> مشاهده</a> : null}
@@ -216,14 +241,13 @@ function EditPanel({ row, onClose, onSaved }: { row: MediaRow; onClose: () => vo
     }
   }
   return (
-    <div className="fixed inset-0 z-[90] bg-slate-950/35 p-4 backdrop-blur-sm" onMouseDown={onClose}>
-      <div className="mx-auto flex h-full max-w-4xl items-center justify-center">
-        <section className="max-h-[92vh] w-full overflow-hidden rounded-[1.35rem] border border-slate-200/80 bg-white shadow-[0_14px_40px_rgba(15,23,42,0.045)]" onMouseDown={(e) => e.stopPropagation()}>
-          <div className="flex items-center justify-between border-b border-slate-100 p-4">
+    <div className="fixed inset-0 z-[90] flex items-center justify-center overflow-y-auto bg-slate-950/35 p-2 backdrop-blur-sm sm:p-4" onMouseDown={onClose}>
+        <section className="mx-auto flex h-[calc(100dvh-2rem)] max-h-[56rem] min-h-0 w-full max-w-4xl flex-col overflow-hidden rounded-[1.35rem] border border-slate-200/80 bg-white shadow-[0_14px_40px_rgba(15,23,42,0.045)]" onMouseDown={(e) => e.stopPropagation()}>
+          <div className="flex shrink-0 items-center justify-between border-b border-slate-100 p-4">
             <div><h2 className="text-lg font-black text-slate-950">ویرایش و اتصال رسانه</h2><p className="text-xs font-bold text-slate-500">رسانه را به محصول، نیاز، ایده یا همراهی وصل کن.</p></div>
             <button type="button" onClick={onClose} className="grid h-10 w-10 cursor-pointer place-items-center rounded-2xl bg-slate-100 text-slate-600 hover:bg-slate-200"><X className="h-5 w-5" /></button>
           </div>
-          <div className="grid max-h-[74vh] gap-4 overflow-y-auto p-4 lg:grid-cols-[280px_1fr]">
+          <div className="grid min-h-0 flex-1 gap-4 overflow-y-auto overscroll-contain p-4 lg:grid-cols-[280px_1fr]">
             <div className="overflow-hidden rounded-[1.3rem] border border-slate-100 bg-slate-50">
               <div className="h-56"><MediaPreview row={row} /></div>
               <div className="space-y-2 p-3 text-xs font-bold text-slate-500">
@@ -247,12 +271,11 @@ function EditPanel({ row, onClose, onSaved }: { row: MediaRow; onClose: () => vo
               <label className="space-y-1 sm:col-span-2"><span className="text-xs font-black text-slate-600">یادداشت داخلی</span><TextInput value={draft.internalNote} onChange={(v) => set("internalNote", v)} /></label>
             </div>
           </div>
-          <div className="flex justify-end gap-2 border-t border-slate-100 p-4">
+          <div className="flex shrink-0 justify-end gap-2 border-t border-slate-100 bg-white p-4">
             <Button variant="secondary" onClick={onClose}>انصراف</Button>
             <Button onClick={save} disabled={saving}>{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />} ذخیره و اتصال</Button>
           </div>
         </section>
-      </div>
     </div>
   );
 }
@@ -279,14 +302,13 @@ function UploadPanel({ open, onClose, onUploaded }: { open: boolean; onClose: ()
     } finally { setBusy(false); }
   }
   return (
-    <div className="fixed inset-0 z-[90] bg-slate-950/35 p-4 backdrop-blur-sm" onMouseDown={onClose}>
-      <div className="mx-auto flex h-full max-w-3xl items-center justify-center">
-        <section className="w-full overflow-hidden rounded-[1.35rem] border border-slate-200/80 bg-white shadow-[0_14px_40px_rgba(15,23,42,0.045)]" onMouseDown={(e) => e.stopPropagation()}>
-          <div className="flex items-center justify-between border-b border-slate-100 p-4">
+    <div className="fixed inset-0 z-[90] flex items-center justify-center overflow-y-auto bg-slate-950/35 p-2 backdrop-blur-sm sm:p-4" onMouseDown={onClose}>
+        <section className="mx-auto flex h-[calc(100dvh-2rem)] max-h-[56rem] min-h-0 w-full max-w-3xl flex-col overflow-hidden rounded-[1.35rem] border border-slate-200/80 bg-white shadow-[0_14px_40px_rgba(15,23,42,0.045)]" onMouseDown={(e) => e.stopPropagation()}>
+          <div className="flex shrink-0 items-center justify-between border-b border-slate-100 p-4">
             <div><h2 className="text-lg font-black text-slate-950">آپلود رسانه امن</h2><p className="text-xs font-bold text-slate-500">فایل validate می‌شود، hash می‌گیرد، در کتابخانه ثبت می‌شود و در صورت نیاز به موجودیت وصل می‌شود.</p></div>
             <button type="button" onClick={onClose} className="grid h-10 w-10 cursor-pointer place-items-center rounded-2xl bg-slate-100 text-slate-600 hover:bg-slate-200"><X className="h-5 w-5" /></button>
           </div>
-          <div className="grid max-h-[76vh] gap-4 overflow-y-auto p-4 sm:grid-cols-2">
+          <div className="grid min-h-0 flex-1 gap-4 overflow-y-auto overscroll-contain p-4 sm:grid-cols-2">
             <FileDropPasteArea ariaLabel="فایل رسانه" disabled={busy} onFiles={(files) => set("file", files[0])} className="rounded-[1.5rem] sm:col-span-2">
             <button type="button" onClick={() => inputRef.current?.click()} className={cn("grid w-full cursor-pointer place-items-center rounded-[1.5rem] border-2 border-dashed p-8 text-center transition", draft.file ? "border-emerald-200 bg-emerald-50" : "border-violet-200 bg-violet-50/60 hover:bg-violet-50")}>
               <input ref={inputRef} type="file" accept="image/png,image/jpeg,image/webp,video/mp4,video/webm" className="hidden" onChange={(e) => set("file", e.target.files?.[0] ?? null)} />
@@ -305,9 +327,8 @@ function UploadPanel({ open, onClose, onUploaded }: { open: boolean; onClose: ()
             <label className="space-y-1"><span className="text-xs font-black text-slate-600">مالکیت</span><SelectInput value={draft.ownershipStatus} onChange={(v) => set("ownershipStatus", v)} options={[{ value: "owned", label: "مالکیت تأییدشده" }, { value: "licensed", label: "دارای مجوز" }, { value: "needs_proof", label: "نیازمند مدرک" }]} /></label>
             <label className="space-y-1 sm:col-span-2"><span className="text-xs font-black text-slate-600">کپشن</span><TextInput value={draft.caption} onChange={(v) => set("caption", v)} /></label>
           </div>
-          <div className="flex justify-end gap-2 border-t border-slate-100 p-4"><Button variant="secondary" onClick={onClose}>انصراف</Button><Button onClick={upload} disabled={!draft.file || busy}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />} آپلود</Button></div>
+          <div className="flex shrink-0 justify-end gap-2 border-t border-slate-100 bg-white p-4"><Button variant="secondary" onClick={onClose}>انصراف</Button><Button onClick={upload} disabled={!draft.file || busy}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />} آپلود</Button></div>
         </section>
-      </div>
     </div>
   );
 }

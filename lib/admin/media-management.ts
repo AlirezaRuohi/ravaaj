@@ -1028,6 +1028,266 @@ export async function getManagedMediaById(idRaw: string): Promise<JsonRecord | n
   return getMediaRecord(id);
 }
 
+
+
+const mediaDisplayUserSelect = {
+  id: true,
+  name: true,
+  username: true,
+  email: true,
+  phone: true,
+} as const;
+
+type MediaDisplayUser = {
+  id: string;
+  name: string | null;
+  username: string | null;
+  email: string | null;
+  phone: string | null;
+};
+
+function mediaDisplayUserName(user: MediaDisplayUser | null | undefined) {
+  return cleanStr(user?.name) || cleanStr(user?.username) || cleanStr(user?.email) || cleanStr(user?.phone);
+}
+
+export async function enrichAdminMediaRows(rows: JsonRecord[]) {
+  if (!rows.length) return rows;
+
+  const userIds = new Set<string>();
+  const adminIds = new Set<string>();
+  const productIds = new Set<string>();
+  const needIds = new Set<string>();
+  const campaignIds = new Set<string>();
+  const creatorIds = new Set<string>();
+
+  for (const row of rows) {
+    const ownerType = normalizeOwnerType(row.ownerType ?? row.entityType);
+    const ownerId = cleanStr(row.ownerId ?? row.entityId);
+    const uploadedByType = cleanStr(row.uploadedByType).toLowerCase();
+    const uploadedById = cleanStr(row.uploadedById);
+    const uploaderUserId = cleanStr(row.uploaderUserId) || (uploadedByType === "user" ? uploadedById : "");
+
+    if (ownerType === "user" && ownerId) userIds.add(ownerId);
+    if (ownerType === "admin" && ownerId) adminIds.add(ownerId);
+    if (ownerType === "product" && ownerId) productIds.add(ownerId);
+    if ((ownerType === "need" || ownerType === "idea") && ownerId) needIds.add(ownerId);
+    if (ownerType === "campaign" && ownerId) campaignIds.add(ownerId);
+    if (ownerType === "creator" && ownerId) creatorIds.add(ownerId);
+    if (uploaderUserId) userIds.add(uploaderUserId);
+    if (uploadedByType === "admin" && uploadedById) adminIds.add(uploadedById);
+    if (!uploadedByType && !cleanStr(row.uploaderUserId) && uploadedById) {
+      userIds.add(uploadedById);
+      adminIds.add(uploadedById);
+    }
+  }
+
+  const productWhere = productIds.size
+    ? { OR: [{ id: { in: Array.from(productIds) } }, { slug: { in: Array.from(productIds) } }] }
+    : { id: { in: [] as string[] } };
+  const needWhere = needIds.size
+    ? { OR: [{ id: { in: Array.from(needIds) } }, { slug: { in: Array.from(needIds) } }] }
+    : { id: { in: [] as string[] } };
+  const campaignWhere = campaignIds.size
+    ? { OR: [{ id: { in: Array.from(campaignIds) } }, { slug: { in: Array.from(campaignIds) } }] }
+    : { id: { in: [] as string[] } };
+  const creatorWhere = creatorIds.size
+    ? { OR: [{ id: { in: Array.from(creatorIds) } }, { userId: { in: Array.from(creatorIds) } }] }
+    : { id: { in: [] as string[] } };
+
+  const [users, admins, products, needs, campaigns, creators] = await Promise.all([
+    prisma.user.findMany({
+      where: { id: { in: Array.from(userIds) } },
+      select: mediaDisplayUserSelect,
+    }),
+    prisma.adminUser.findMany({
+      where: { id: { in: Array.from(adminIds) } },
+      select: { id: true, name: true, email: true },
+    }),
+    prisma.product.findMany({
+      where: productWhere,
+      select: {
+        id: true,
+        slug: true,
+        title: true,
+        creatorId: true,
+        createdByUserId: true,
+        creator: { select: mediaDisplayUserSelect },
+        createdBy: { select: mediaDisplayUserSelect },
+        ownerWorkspace: {
+          select: {
+            displayName: true,
+            createdByUserId: true,
+            createdBy: { select: mediaDisplayUserSelect },
+          },
+        },
+      },
+    }),
+    prisma.need.findMany({
+      where: needWhere,
+      select: {
+        id: true,
+        slug: true,
+        title: true,
+        contentKind: true,
+        authorUserId: true,
+        createdByUserId: true,
+        author: { select: mediaDisplayUserSelect },
+        createdBy: { select: mediaDisplayUserSelect },
+        ownerWorkspace: {
+          select: {
+            displayName: true,
+            createdByUserId: true,
+            createdBy: { select: mediaDisplayUserSelect },
+          },
+        },
+      },
+    }),
+    prisma.campaign.findMany({
+      where: campaignWhere,
+      select: {
+        id: true,
+        slug: true,
+        title: true,
+        creatorId: true,
+        createdByUserId: true,
+        creator: { select: mediaDisplayUserSelect },
+        createdBy: { select: mediaDisplayUserSelect },
+        ownerWorkspace: {
+          select: {
+            displayName: true,
+            createdByUserId: true,
+            createdBy: { select: mediaDisplayUserSelect },
+          },
+        },
+      },
+    }),
+    prisma.creator.findMany({
+      where: creatorWhere,
+      select: {
+        id: true,
+        userId: true,
+        brandName: true,
+        user: { select: mediaDisplayUserSelect },
+        workspace: {
+          select: {
+            displayName: true,
+            createdByUserId: true,
+            createdBy: { select: mediaDisplayUserSelect },
+          },
+        },
+      },
+    }),
+  ]);
+
+  const userMap = new Map(users.map((user) => [user.id, user]));
+  const adminMap = new Map(admins.map((admin) => [admin.id, admin]));
+  const productMap = new Map<string, (typeof products)[number]>();
+  const needMap = new Map<string, (typeof needs)[number]>();
+  const campaignMap = new Map<string, (typeof campaigns)[number]>();
+  const creatorMap = new Map<string, (typeof creators)[number]>();
+
+  for (const item of products) {
+    productMap.set(item.id, item);
+    productMap.set(item.slug, item);
+  }
+  for (const item of needs) {
+    needMap.set(item.id, item);
+    needMap.set(item.slug, item);
+  }
+  for (const item of campaigns) {
+    campaignMap.set(item.id, item);
+    campaignMap.set(item.slug, item);
+  }
+  for (const item of creators) {
+    creatorMap.set(item.id, item);
+    if (item.userId) creatorMap.set(item.userId, item);
+  }
+
+  return rows.map((row) => {
+    const ownerType = normalizeOwnerType(row.ownerType ?? row.entityType);
+    const ownerId = cleanStr(row.ownerId ?? row.entityId);
+    const uploadedByType = cleanStr(row.uploadedByType).toLowerCase();
+    const uploadedById = cleanStr(row.uploadedById);
+    const fallbackUploaderId = !uploadedByType && !cleanStr(row.uploaderUserId) ? uploadedById : "";
+    const uploaderUserId = cleanStr(row.uploaderUserId)
+      || (uploadedByType === "user" ? uploadedById : "")
+      || (fallbackUploaderId && userMap.has(fallbackUploaderId) ? fallbackUploaderId : "");
+    const uploaderAdminId = uploadedByType === "admin"
+      ? uploadedById
+      : fallbackUploaderId && !uploaderUserId
+        ? fallbackUploaderId
+        : "";
+    const uploaderUser = userMap.get(uploaderUserId);
+    const uploaderAdmin = adminMap.get(uploaderAdminId);
+
+    let ownerTitle = "";
+    let ownerUserId = "";
+    let ownerUserName = "";
+    let ownerWorkspaceName = "";
+
+    if (ownerType === "user") {
+      const owner = userMap.get(ownerId);
+      ownerTitle = mediaDisplayUserName(owner);
+      ownerUserId = owner?.id ?? ownerId;
+      ownerUserName = mediaDisplayUserName(owner);
+    } else if (ownerType === "admin") {
+      const owner = adminMap.get(ownerId);
+      ownerTitle = cleanStr(owner?.name) || cleanStr(owner?.email) || ownerId;
+    } else if (ownerType === "product") {
+      const owner = productMap.get(ownerId);
+      if (owner) {
+        const ownerUser = owner.creator ?? owner.ownerWorkspace?.createdBy ?? owner.createdBy;
+        ownerTitle = owner.title;
+        ownerUserId = ownerUser?.id ?? owner.creatorId ?? owner.ownerWorkspace?.createdByUserId ?? owner.createdByUserId ?? "";
+        ownerUserName = mediaDisplayUserName(ownerUser);
+        ownerWorkspaceName = cleanStr(owner.ownerWorkspace?.displayName);
+      }
+    } else if (ownerType === "need" || ownerType === "idea") {
+      const owner = needMap.get(ownerId);
+      if (owner) {
+        const ownerUser = owner.author ?? owner.ownerWorkspace?.createdBy ?? owner.createdBy;
+        ownerTitle = owner.title;
+        ownerUserId = ownerUser?.id ?? owner.authorUserId ?? owner.ownerWorkspace?.createdByUserId ?? owner.createdByUserId ?? "";
+        ownerUserName = mediaDisplayUserName(ownerUser);
+        ownerWorkspaceName = cleanStr(owner.ownerWorkspace?.displayName);
+      }
+    } else if (ownerType === "campaign") {
+      const owner = campaignMap.get(ownerId);
+      if (owner) {
+        const ownerUser = owner.creator ?? owner.ownerWorkspace?.createdBy ?? owner.createdBy;
+        ownerTitle = owner.title;
+        ownerUserId = ownerUser?.id ?? owner.creatorId ?? owner.ownerWorkspace?.createdByUserId ?? owner.createdByUserId ?? "";
+        ownerUserName = mediaDisplayUserName(ownerUser);
+        ownerWorkspaceName = cleanStr(owner.ownerWorkspace?.displayName);
+      }
+    } else if (ownerType === "creator") {
+      const owner = creatorMap.get(ownerId);
+      if (owner) {
+        const ownerUser = owner.user ?? owner.workspace?.createdBy;
+        ownerTitle = cleanStr(owner.brandName) || cleanStr(owner.workspace?.displayName);
+        ownerUserId = ownerUser?.id ?? owner.userId ?? owner.workspace?.createdByUserId ?? "";
+        ownerUserName = mediaDisplayUserName(ownerUser);
+        ownerWorkspaceName = cleanStr(owner.workspace?.displayName);
+      }
+    }
+
+    const uploaderName = mediaDisplayUserName(uploaderUser)
+      || cleanStr(uploaderAdmin?.name)
+      || (uploaderAdminId ? "مدیر پنل" : "");
+
+    return {
+      ...row,
+      ownerTitle,
+      ownerUserId,
+      ownerUserName,
+      ownerWorkspaceName,
+      uploaderUserId,
+      uploaderName,
+      uploadedByType: uploaderUserId ? "user" : uploaderAdminId ? "admin" : uploadedByType,
+    };
+  });
+}
+
 export async function findManagedMediaByUrl(urlRaw: string): Promise<JsonRecord | null> {
   const url = cleanStr(urlRaw);
   if (!url) return null;
