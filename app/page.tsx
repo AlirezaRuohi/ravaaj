@@ -21,9 +21,9 @@ import { serializeJsonLd } from "@/lib/seo/json-ld";
 import { getPublicSiteUrl } from "@/lib/site-url";
 
 const SITE_URL = getPublicSiteUrl();
-const PAGE_TITLE = "رواج | معرفی استارتاپ‌ها و رشد محصولات دیجیتال";
+const PAGE_TITLE = "رواج | کشف محصولات دیجیتال، ثبت نیاز و همراهی با سازنده‌ها";
 const PAGE_DESCRIPTION =
-  "در رواج استارتاپ‌ها و تیم‌های سازنده می‌توانند محصولات دیجیتال خود را معرفی کنند، نیازهای بازار را بسنجند، بازخورد کاربران اولیه بگیرند و برای لانچ و رشد محصول همراه پیدا کنند.";
+  "رواج پلتفرمی برای کشف و معرفی محصولات دیجیتال ایرانی، ثبت نیازهای واقعی و همراهی با سازنده‌هاست؛ از اپلیکیشن و SaaS تا ابزارهای آنلاین، بازخورد و لانچ محصول.";
 const SOCIAL_IMAGE = "/images/rawag-og.webp";
 
 export const metadata: Metadata = {
@@ -43,7 +43,7 @@ export const metadata: Metadata = {
         url: SOCIAL_IMAGE,
         width: 1200,
         height: 630,
-        alt: "رواج؛ معرفی و رشد استارتاپ‌ها و محصولات دیجیتال ایرانی",
+        alt: "رواج؛ سکوی معرفی و کشف محصولات دیجیتال ایرانی",
       },
     ],
   },
