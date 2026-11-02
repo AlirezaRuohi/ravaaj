@@ -3,12 +3,9 @@ import type { Metadata } from "next";
 import { FaqPageClient } from "../../components/faq/faq-page-client";
 import { faqItems } from "../../data/faq-data";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
+import { getPublicSiteUrl } from "@/lib/site-url";
 
-const SITE_URL = (
-  process.env.SITE_URL ??
-  process.env.NEXT_PUBLIC_SITE_URL ??
-  "https://www.ravaaj.ir"
-).replace(/\/$/, "");
+const SITE_URL = getPublicSiteUrl();
 
 const FAQ_PATH = "/faq";
 const FAQ_URL = `${SITE_URL}${FAQ_PATH}`;
