@@ -909,6 +909,7 @@ export async function updateAdminProduct(idOrSlug: string, payload: ProductSaveP
     });
     const d = completed?.data;
     if (d && typeof d === "object" && !Array.isArray(d) && str((d as JsonRecord).productId) === decodeSlug(idOrSlug)) {
+      await kickNotificationDispatch();
       return { ok: true as const, message: "تغییرات این درخواست قبلاً ذخیره شده است.", data: await getAdminProduct(idOrSlug) };
     }
   }
