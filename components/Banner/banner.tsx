@@ -17,7 +17,7 @@ const HERO_DESCRIPTION_ID = "ravaj-hero-description";
 export default function RavajHero({
   className = "",
   visualSrc,
-  visualAlt = "تصویر معرفی رواج برای استارتاپ‌ها، محصولات دیجیتال و تیم‌های سازنده",
+  visualAlt = "تصویر معرفی رواج برای کشف محصول، ثبت نیاز و همراهی با سازنده‌ها",
   discoverHref = "/products",
   submitProductHref = "/me?view=product-submit",
 }: RavajHeroProps) {
@@ -475,7 +475,7 @@ export default function RavajHero({
           <span className="ravaj-hero-badge mb-3 sm:mb-4 xl:mb-5">
             <span className="ravaj-hero-badge__shine" aria-hidden="true" />
             <span className="ravaj-hero-badge__text">
-              از ایده استارتاپی تا ساخت و لانچ محصول
+              از یک نیاز واقعی تا محصولی که ارزش ساختن دارد
             </span>
           </span>
 
@@ -484,7 +484,7 @@ export default function RavajHero({
             dir="rtl"
             className="m-0 w-full max-w-[760px] text-[30px] font-black leading-[1.42] tracking-[-0.055em] text-[#11131A] sm:text-[42px] md:text-[48px] lg:max-w-[760px] lg:text-[52px] xl:max-w-[640px] xl:text-[56px]"
           >
-            <span className="block">رواج؛ معرفی و رشد استارتاپ‌ها و محصولات دیجیتال</span>
+            <span className="block">رواج؛ کشف محصول، ثبت نیاز و همراهی با سازنده‌ها</span>
           </h1>
 
           <p
@@ -492,8 +492,9 @@ export default function RavajHero({
             dir="rtl"
             className="mt-5 max-w-[720px] text-[15px] font-medium leading-[2] text-[#4B5563] sm:mt-6 sm:text-[17px] md:text-[18px] lg:max-w-[760px] lg:text-[18px] xl:max-w-[600px] xl:text-[18px]"
           >
-            رواج جایی برای استارتاپ‌ها و تیم‌های سازنده است؛ محصولت را معرفی کن، ایده‌ات را با نیازهای واقعی بازار بسنج، از کاربران اولیه بازخورد بگیر و برای ساخت، لانچ و رشد همراه پیدا کن.{" "}
-            دنبال راه‌حل تازه‌ای؟ استارتاپ‌ها و محصولات ایرانی را کشف کن و با سازنده‌ها ارتباط بگیر.
+            در رواج می‌توانی محصولات تازه را کشف کنی، نیازهایی را که هنوز راه‌حل خوبی ندارند مطرح کنی و با سازنده‌ها از مرحله ایده تا ساخت و عرضه همراه شوی.{" "}
+            سازنده‌ای؟{" "}
+            محصولت را معرفی کن، از کاربران واقعی بازخورد بگیر و بفهم چه چیزی واقعاً ارزش ادامه‌دادن دارد.
           </p>
 
           <div className="mt-7 flex w-full max-w-[560px] flex-col-reverse gap-4 sm:mt-8 sm:max-w-[620px] sm:flex-row sm:gap-4 lg:max-w-[640px] xl:max-w-[560px]">
