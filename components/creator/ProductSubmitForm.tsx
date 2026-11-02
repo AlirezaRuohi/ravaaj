@@ -1158,7 +1158,7 @@ function Step2({ form, setForm, errors }: { form: ProductFormData; setForm: Disp
     }
     setBadgeUploading(true);
     try {
-      const data = await uploadToServer(file, "image", "product-badge");
+      const data = await uploadToServer(file, "image", "badge");
       setBadgeImageSource("upload");
       setBadgeImageInput(data.url);
       setBadgeImageName(data.name || file.name);
@@ -1667,7 +1667,7 @@ function Step3({ form, setForm, busy, setBusy, errors }: { form: ProductFormData
     }
     setBusy("icon");
     try {
-      const data = await uploadToServer(file, "image", "product-icon");
+      const data = await uploadToServer(file, "image", "icon");
       setForm((current) => ({ ...current, iconImageUrl: data.url, iconImageName: data.name || file.name }));
     } catch (error) {
       showDashboardToast({ type: "error", title: "آپلود ناموفق بود", description: error instanceof Error ? error.message : "آیکون محصول آپلود نشد." });
@@ -1685,7 +1685,7 @@ function Step3({ form, setForm, busy, setBusy, errors }: { form: ProductFormData
     }
     setBusy("cover");
     try {
-      const data = await uploadToServer(file, "image", "product-cover");
+      const data = await uploadToServer(file, "image", "cover");
       setForm((current) => ({ ...current, coverImageUrl: data.url, coverImageName: data.name || file.name }));
     } catch (error) {
       showDashboardToast({ type: "error", title: "آپلود ناموفق بود", description: error instanceof Error ? error.message : "تصویر کاور آپلود نشد." });
@@ -1705,7 +1705,7 @@ function Step3({ form, setForm, busy, setBusy, errors }: { form: ProductFormData
     }
     setBusy("gallery");
     try {
-      const uploaded = await Promise.all(selected.map((file) => uploadToServer(file, "image", "product-gallery")));
+      const uploaded = await Promise.all(selected.map((file) => uploadToServer(file, "image", "gallery")));
       setForm((current) => ({
         ...current,
         galleryUrls: [...current.galleryUrls, ...uploaded.map((item) => item.url)].slice(0, 10),
@@ -1727,7 +1727,7 @@ function Step3({ form, setForm, busy, setBusy, errors }: { form: ProductFormData
     }
     setBusy("video");
     try {
-      const data = await uploadToServer(file, "video", "product-video");
+      const data = await uploadToServer(file, "video", "video");
       setForm((current) => ({ ...current, videoFileUrl: data.url }));
     } catch (error) {
       showDashboardToast({ type: "error", title: "آپلود ناموفق بود", description: error instanceof Error ? error.message : "ویدیو آپلود نشد." });
@@ -1745,7 +1745,7 @@ function Step3({ form, setForm, busy, setBusy, errors }: { form: ProductFormData
     }
     setBusy("docs");
     try {
-      const uploaded = await Promise.all(files.map((file) => uploadToServer(file, "document", "product-document")));
+      const uploaded = await Promise.all(files.map((file) => uploadToServer(file, "document", "document")));
       setForm((current) => ({
         ...current,
         documents: [...current.documents, ...uploaded.map((item, index) => ({ name: item.name || files[index]?.name || mediaFileNameFromUrl(item.url), url: item.url }))],

@@ -5,6 +5,7 @@ import {
   PUBLIC_PROFILE_AVATAR_MAX_BYTES,
   incomingPathnameFor,
   isPrivateMediaUsage,
+  normalizeSecureUsage,
   mediaUploadPolicyError,
   policyForMime,
 } from "@/lib/media/upload-policy";
@@ -113,4 +114,29 @@ test("server upload reservation cannot bypass public identity image policy", () 
   assert.equal(parseSecureClientUploadPayload(body("image/webp", 100)).ok, true);
   assert.equal(parseSecureClientUploadPayload(body("image/jpeg", 100)).ok, false);
   assert.equal(parseSecureClientUploadPayload(body("image/png", PUBLIC_PROFILE_AVATAR_MAX_BYTES + 1)).ok, false);
+});
+
+
+test("legacy product upload labels normalize to the canonical media usage", () => {
+  assert.equal(normalizeSecureUsage("product-cover", "image"), "cover");
+  assert.equal(normalizeSecureUsage("product-gallery", "image"), "gallery");
+  assert.equal(normalizeSecureUsage("product-icon", "image"), "icon");
+  assert.equal(normalizeSecureUsage("product-video", "video"), "video");
+  assert.equal(normalizeSecureUsage("product-badge", "image"), "badge");
+  assert.equal(normalizeSecureUsage("product-document", "image"), "document");
+});
+
+test("secure upload payload preserves the authorized product owner", () => {
+  const parsed = parseSecureClientUploadPayload(JSON.stringify({
+    sessionId: SESSION_ID,
+    expectedBytes: 1_024,
+    mimeType: "image/webp",
+    originalName: "gallery.webp",
+    kind: "image",
+    metadata: { usage: "gallery", entityType: "product", entityId: "product-slug" },
+  }));
+  assert.equal(parsed.ok, true);
+  if (!parsed.ok) return;
+  assert.equal(parsed.data.metadata.entityType, "product");
+  assert.equal(parsed.data.metadata.entityId, "product-slug");
 });
