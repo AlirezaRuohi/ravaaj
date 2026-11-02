@@ -15,6 +15,14 @@ import styles from "../blog.module.css";
 
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.ravaaj.ir").replace(/\/$/, "");
 
+const LEGACY_SEO_TITLES: Record<string, string> = {
+  "get-useful-user-feedback": "چطور بازخورد مفید کاربران بگیریم؟",
+  "introduce-your-product-clearly": "چطور محصول دیجیتال را شفاف معرفی کنیم؟",
+  "pre-launch-product-checklist": "چک‌لیست پیش از انتشار محصول",
+  "ship-consistently-with-a-small-team": "انتشار منظم محصول با تیم کوچک",
+  "validate-problem-before-mvp": "اعتبارسنجی مسئله پیش از ساخت MVP",
+};
+
 export const dynamic = "force-dynamic";
 
 function absoluteUrl(path: string) {
@@ -32,14 +40,17 @@ export async function generateMetadata({
   if (!article) return {};
 
   const imagePath = getBlogArticleCoverPath(article);
+  const seoTitle = article.source === "legacy"
+    ? LEGACY_SEO_TITLES[article.slug] || article.seoTitle || article.title
+    : article.seoTitle || article.title;
 
   return {
-    title: `${article.seoTitle || article.title} | مجله رواج`,
+    title: `${seoTitle} | مجله رواج`,
     description: article.seoDescription || article.excerpt,
     keywords: article.seoKeywords,
     alternates: { canonical: `/blog/${article.slug}` },
     openGraph: {
-      title: article.seoTitle || article.title,
+      title: seoTitle,
       description: article.seoDescription || article.excerpt,
       url: `/blog/${article.slug}`,
       type: "article",
@@ -59,7 +70,7 @@ export async function generateMetadata({
     },
     twitter: {
       card: "summary_large_image",
-      title: article.seoTitle || article.title,
+      title: seoTitle,
       description: article.seoDescription || article.excerpt,
       images: [imagePath],
     },
