@@ -55,6 +55,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     alternateName: ["Rawag", "Ravaaj"],
     url: SITE_URL,
     description: "پلتفرمی برای معرفی و رشد استارتاپ‌ها و محصولات دیجیتال ایرانی، اعتبارسنجی ایده، بازخورد کاربران اولیه و همراهی با سازندگان.",
+    contactPoint: {
+      "@type": "ContactPoint",
+      contactType: "customer support",
+      email: "support@ravaaj.ir",
+      availableLanguage: "fa",
+    },
+    sameAs: ["https://instagram.com/ravaj_platform"],
     logo: {
       "@type": "ImageObject",
       "@id": `${SITE_URL}#logo`,
