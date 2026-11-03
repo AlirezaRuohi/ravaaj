@@ -5,6 +5,7 @@ import { getCurrentWeeklyPeriod, getCurrentWeeklyWindow } from "@/lib/data/weekl
 import { resolveProductCover, type PublicProductMetadata } from "@/lib/data/products";
 import { isTrustedPersistedMediaUrl } from "@/lib/media/public-url";
 import type { WeeklyDiscoveryItem } from "@/lib/data/weekly";
+import { computeWeeklyActivityTrend } from "@/lib/data/weekly-activity-trend";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_ITEMS = 24;
@@ -123,12 +124,6 @@ function rawScore(metrics: Metrics, period: "current" | "previous") {
     Math.max(0, metrics.buyIntent[period]) * 14 +
     Math.min(20, Math.log1p(Math.max(0, metrics.amount[period]) / 100_000) * 4)
   );
-}
-
-function growth(current: number, previous: number) {
-  if (current <= 0 && previous <= 0) return 0;
-  if (previous <= 0) return 100;
-  return Math.max(-99, Math.min(999, Math.round(((current - previous) / previous) * 100)));
 }
 
 function metadataCover(value: unknown) {
@@ -314,7 +309,7 @@ async function computeHistoryWeek(
       type: "product", slug: product.slug, href: `/products/${product.slug}`, title: product.title,
       creator: product.creatorName ?? "سازندهٔ رواج", description: product.tagline || product.description?.slice(0, 90) || "محصول رواج",
       likes: metrics.engagements.current, views: metrics.views.current, comments: metrics.comments.current,
-      buyIntent: metrics.buyIntent.current, growth: growth(current, previous), rawScore: current, emoji: "📦",
+      buyIntent: metrics.buyIntent.current, ...computeWeeklyActivityTrend(current, previous), rawScore: current, emoji: "📦",
       image: resolveProductCover(product.coverImage, product.gallery, meta), imageTone: "from-violet-100 via-fuchsia-50 to-emerald-50",
     });
   }
@@ -326,7 +321,7 @@ async function computeHistoryWeek(
       type: "idea", slug: need.slug, href: `/needs/${need.slug}`, title: need.title, creator: "جامعهٔ رواج",
       description: need.description?.slice(0, 90) || "نیاز کاربران", likes: metrics.engagements.current,
       views: metrics.views.current, comments: metrics.comments.current, buyIntent: metrics.buyIntent.current,
-      growth: growth(current, previous), rawScore: current, emoji: "💡", image: metadataCover(need.metadata), imageTone: "from-sky-100 via-violet-50 to-fuchsia-50",
+      ...computeWeeklyActivityTrend(current, previous), rawScore: current, emoji: "💡", image: metadataCover(need.metadata), imageTone: "from-sky-100 via-violet-50 to-fuchsia-50",
     });
   }
   for (const campaign of campaigns) {
@@ -339,7 +334,7 @@ async function computeHistoryWeek(
       creator: typeof metadata.maker === "string" && metadata.maker.trim() ? metadata.maker.trim() : "سازندهٔ رواج",
       description: campaign.summary || campaign.description?.slice(0, 90) || "کمپین همراهی", likes: metrics.engagements.current,
       views: metrics.views.current, comments: metrics.comments.current, buyIntent: metrics.buyIntent.current,
-      growth: growth(current, previous), rawScore: current, emoji: "🚀", image: metadataCover(campaign.metadata), imageTone: "from-emerald-100 via-violet-50 to-sky-50",
+      ...computeWeeklyActivityTrend(current, previous), rawScore: current, emoji: "🚀", image: metadataCover(campaign.metadata), imageTone: "from-emerald-100 via-violet-50 to-sky-50",
     });
   }
 
@@ -382,7 +377,7 @@ export async function getRankingHistoryFirstActivity(): Promise<Date | null> {
   return timestamp ? new Date(timestamp) : null;
 }
 
-const cachedHistoryWeek = unstable_cache(computeHistoryWeek, ["ranking-history-v1"], { revalidate: 24 * 60 * 60 });
+const cachedHistoryWeek = unstable_cache(computeHistoryWeek, ["ranking-history-v2"], { revalidate: 24 * 60 * 60 });
 
 export async function getRankingHistoryWeek(offset: number): Promise<RankingHistoryWeek> {
   const safeOffset = Math.max(1, Math.floor(offset));
