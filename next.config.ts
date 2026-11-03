@@ -25,7 +25,7 @@ const nextConfig: NextConfig = {
     : {}),
   // Weekly share cards are rendered client-side; no Chromium runtime bundle is needed.
   experimental: {
-    inlineCss: true,
+    inlineCss: false,
     cssChunking: {
       type: "graph",
       requestCost: 20000,
