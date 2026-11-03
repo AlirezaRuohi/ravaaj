@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db/prisma";
 import { isUnclaimedProvisionalUser } from "@/lib/auth/provisional-access";
 import { redis } from "@/lib/redis";
 import { revokeUserSessions } from "@/lib/auth/session";
+import { hasExplicitAccountMergeConsent, type AccountMergeConsent } from "@/lib/auth/account-merge-consent";
 import { mergeWalletAccounts } from "@/lib/wallet/service";
 
 export class AccountMergeConflictError extends Error {
@@ -853,7 +854,7 @@ export async function mergeUserAccounts(input: {
   return result;
 }
 
-export async function linkVerifiedEmail(userId: string, email: string) {
+export async function linkVerifiedEmail(userId: string, email: string, consent?: AccountMergeConsent) {
   const normalizedEmail = email.trim().toLowerCase();
   const owner = await prisma.user.findUnique({
     where: { email: normalizedEmail },
@@ -865,6 +866,9 @@ export async function linkVerifiedEmail(userId: string, email: string) {
       data: { email: normalizedEmail, emailVerifiedAt: new Date() },
     });
   }
+  if (!hasExplicitAccountMergeConsent(consent, owner.id)) {
+    throw new AccountMergeConflictError("MERGE_CONSENT_REQUIRED");
+  }
   return mergeUserAccounts({
     sourceUserId: owner.id,
     targetUserId: userId,
@@ -872,7 +876,7 @@ export async function linkVerifiedEmail(userId: string, email: string) {
   });
 }
 
-export async function linkVerifiedPhone(userId: string, phone: string) {
+export async function linkVerifiedPhone(userId: string, phone: string, consent?: AccountMergeConsent) {
   const normalizedPhone = phone.trim();
   const owner = await prisma.user.findUnique({
     where: { phone: normalizedPhone },
@@ -883,6 +887,9 @@ export async function linkVerifiedPhone(userId: string, phone: string) {
       where: { id: userId },
       data: { phone: normalizedPhone, phoneVerifiedAt: new Date() },
     });
+  }
+  if (!hasExplicitAccountMergeConsent(consent, owner.id)) {
+    throw new AccountMergeConflictError("MERGE_CONSENT_REQUIRED");
   }
   return mergeUserAccounts({
     sourceUserId: owner.id,
