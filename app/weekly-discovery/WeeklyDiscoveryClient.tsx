@@ -150,7 +150,8 @@ type WeeklyCardImage = {
 };
 
 const WEEKLY_DISCOVERY_LOAD_TIMEOUT_MS = 12000;
-const WEEKLY_CARD_SIZE = 1024;
+const WEEKLY_CARD_WIDTH = 960;
+const WEEKLY_CARD_PIXEL_RATIO = 1.25;
 const WEEKLY_CARD_SHARE_URL = "https://ravaaj.ir/weekly-discovery";
 const WEEKLY_CARD_FALLBACK_IMAGE = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ede9fe"/><stop offset="1" stop-color="#ddd6fe"/></linearGradient></defs><rect width="160" height="160" rx="28" fill="url(#g)"/><rect x="32" y="37" width="96" height="86" rx="18" fill="#fff" stroke="#8b5cf6" stroke-width="4"/><circle cx="101" cy="61" r="9" fill="#fbbf24"/><path d="M44 107l26-31 20 20 11-13 17 24" fill="none" stroke="#7c3aed" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/></svg>',
@@ -176,7 +177,7 @@ async function waitForWeeklyCardImages(target: HTMLElement) {
 
 async function renderWeeklyCardImage(): Promise<WeeklyCardImage> {
   const target = document.getElementById("weekly-card-export-target");
-  if (!target || target.offsetWidth !== WEEKLY_CARD_SIZE) {
+  if (!target || target.offsetWidth !== WEEKLY_CARD_WIDTH) {
     throw new Error("قالب کارت هفتگی برای خروجی آماده نیست.");
   }
 
@@ -187,11 +188,16 @@ async function renderWeeklyCardImage(): Promise<WeeklyCardImage> {
     waitForWeeklyCardImages(target),
   ]);
 
+  const cardHeight = Math.ceil(target.scrollHeight);
+  if (!Number.isFinite(cardHeight) || cardHeight < 350 || cardHeight > 1600) {
+    throw new Error("ابعاد کارت هفتگی معتبر نیست.");
+  }
+
   const { toBlob } = await import("html-to-image");
   const blob = await toBlob(target, {
-    width: WEEKLY_CARD_SIZE,
-    height: WEEKLY_CARD_SIZE,
-    pixelRatio: 2,
+    width: WEEKLY_CARD_WIDTH,
+    height: cardHeight,
+    pixelRatio: WEEKLY_CARD_PIXEL_RATIO,
     backgroundColor: "#faf7ff",
     cacheBust: false,
     imagePlaceholder: WEEKLY_CARD_FALLBACK_IMAGE,
@@ -346,7 +352,7 @@ export default function WeeklyDiscoveryClient({
               "#site-header,footer{display:none!important}body{background:transparent!important}",
           }}
         />
-        <div id="weekly-card-export-target" className="h-[1024px] w-[1024px] min-w-[1024px] max-w-none bg-transparent p-0">
+        <div id="weekly-card-export-target" className="w-[960px] min-w-[960px] max-w-none bg-transparent p-0">
           <SharePreview
             topThree={allRanked.slice(0, 3)}
             totalLikes={totalLikes}
@@ -1159,8 +1165,8 @@ function WeeklyShareCardSection({
 
   return (
     <>
-      <div aria-hidden="true" className="pointer-events-none fixed -left-[30000px] top-0 z-[-1] h-[1024px] w-[1024px] overflow-hidden">
-        <div id="weekly-card-export-target" className="h-[1024px] w-[1024px]">
+      <div data-weekly-export-mount aria-hidden="true" className="pointer-events-none fixed left-0 top-0 -z-10 h-0 w-0 overflow-hidden">
+        <div id="weekly-card-export-target" className="w-[960px]">
           <SharePreview
             topThree={topThree}
             totalLikes={totalLikes}
@@ -1216,25 +1222,25 @@ function WeeklyShareCardSection({
           </div>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2 md:min-w-[360px]">
+        <div className="grid min-w-0 gap-3 sm:grid-cols-2 md:min-w-[360px]">
           <button
             type="button"
             onClick={handleShareCard}
             disabled={isSharing || isDownloading || topThree.length === 0}
-            className="group relative inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-[18px] bg-gradient-to-l from-[#5b21b6] via-[#7c3aed] to-[#4c1d95] bg-[length:180%_100%] px-5 py-3 text-sm font-black text-white shadow-[0_14px_28px_rgba(124,58,237,0.2)] transition-all duration-300 hover:-translate-y-0.5 hover:bg-[position:100%_0] hover:shadow-[0_18px_34px_rgba(124,58,237,0.28)] active:scale-[0.98] disabled:pointer-events-none disabled:opacity-55"
+            className="group relative inline-flex h-12 w-full min-w-0 shrink-0 cursor-pointer items-center justify-center gap-2 overflow-hidden whitespace-nowrap rounded-[18px] bg-gradient-to-l from-[#5b21b6] via-[#7c3aed] to-[#4c1d95] bg-[length:180%_100%] px-3 py-2 text-[12px] font-black leading-none text-white sm:text-[13px] shadow-[0_14px_28px_rgba(124,58,237,0.2)] transition-all duration-300 hover:-translate-y-0.5 hover:bg-[position:100%_0] hover:shadow-[0_18px_34px_rgba(124,58,237,0.28)] active:scale-[0.98] disabled:pointer-events-none disabled:opacity-55"
           >
-            <span className="relative z-10">{isSharing ? "در حال ساخت تصویر..." : "اشتراک‌گذاری تصویر"}</span>
-            <Share2 className="relative z-10 h-4 w-4 transition duration-300 group-hover:-translate-y-0.5 group-hover:rotate-12 group-hover:scale-110" />
+            <span className="relative z-10 whitespace-nowrap">{isSharing ? "در حال ساخت..." : "اشتراک‌گذاری تصویر"}</span>
+            {isSharing ? <LoaderCircle className="relative z-10 h-4 w-4 shrink-0 animate-spin" /> : <Share2 className="relative z-10 h-4 w-4 shrink-0 transition duration-300 group-hover:-translate-y-0.5 group-hover:rotate-12 group-hover:scale-110" />}
           </button>
 
           <button
             type="button"
             onClick={handleDownloadImage}
             disabled={isDownloading || isSharing || topThree.length === 0}
-            className="group relative inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-[18px] border border-violet-200 bg-white px-5 py-3 text-sm font-black text-violet-700 shadow-sm transition duration-300 before:absolute before:inset-y-0 before:left-0 before:w-0 before:bg-violet-50 before:transition-all before:duration-500 hover:-translate-y-0.5 hover:shadow-[0_12px_24px_rgba(124,58,237,0.14)] hover:before:w-full active:scale-[0.98] disabled:pointer-events-none disabled:opacity-55"
+            className="group relative inline-flex h-12 w-full min-w-0 shrink-0 cursor-pointer items-center justify-center gap-2 overflow-hidden whitespace-nowrap rounded-[18px] border border-violet-200 bg-white px-3 py-2 text-[12px] font-black leading-none text-violet-700 sm:text-[13px] shadow-sm transition duration-300 before:absolute before:inset-y-0 before:left-0 before:w-0 before:bg-violet-50 before:transition-all before:duration-500 hover:-translate-y-0.5 hover:shadow-[0_12px_24px_rgba(124,58,237,0.14)] hover:before:w-full active:scale-[0.98] disabled:pointer-events-none disabled:opacity-55"
           >
-            <span className="relative z-10">{isDownloading ? "در حال ساخت تصویر..." : "دانلود تصویر"}</span>
-            <Download className="relative z-10 h-4 w-4 transition duration-300 group-hover:-translate-y-0.5 group-hover:scale-110 group-hover:stroke-[2.8]" />
+            <span className="relative z-10 whitespace-nowrap">{isDownloading ? "در حال ساخت..." : "دانلود تصویر"}</span>
+            {isDownloading ? <LoaderCircle className="relative z-10 h-4 w-4 shrink-0 animate-spin" /> : <Download className="relative z-10 h-4 w-4 shrink-0 transition duration-300 group-hover:-translate-y-0.5 group-hover:scale-110 group-hover:stroke-[2.8]" />}
           </button>
         </div>
       </div>
@@ -1281,10 +1287,10 @@ function SharePreview({
     <section
       className={cn(
         'relative rounded-[30px] bg-white p-2 shadow-[0_14px_34px_rgba(92,52,170,0.08)] md:rounded-[34px] md:p-3 print:rounded-none print:bg-transparent print:p-0 print:shadow-none',
-        forExport && 'h-[1024px] w-[1024px] rounded-[46px] bg-[#faf7ff] p-4 shadow-none'
+        forExport && 'w-[960px] rounded-[42px] bg-[#faf7ff] p-3 shadow-none'
       )}
     >
-      <div className={cn("relative overflow-hidden rounded-[30px] border border-violet-200/80 bg-[linear-gradient(145deg,#ffffff_0%,#faf7ff_48%,#fff8ea_100%)] p-4 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.65)] md:p-5", forExport && "flex h-full flex-col rounded-[40px] p-7")}>
+      <div className={cn("relative overflow-hidden rounded-[30px] border border-violet-200/80 bg-[linear-gradient(145deg,#ffffff_0%,#faf7ff_48%,#fff8ea_100%)] p-4 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.65)] md:p-5", forExport && "rounded-[36px] p-6 md:p-6")}>
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_18%_15%,rgba(124,58,237,0.11),transparent_28%),radial-gradient(circle_at_82%_80%,rgba(251,191,36,0.14),transparent_26%)]" />
         <div className="pointer-events-none absolute -left-16 -top-12 h-44 w-44 rounded-full border border-violet-100/90" />
         <div className="pointer-events-none absolute -left-8 top-16 h-28 w-28 rounded-full border border-violet-100/60" />
@@ -1293,13 +1299,13 @@ function SharePreview({
         <div className="pointer-events-none absolute bottom-6 left-6 h-10 w-10 rounded-bl-[18px] border-b-[4px] border-l-[4px] border-violet-200" />
         <div className="pointer-events-none absolute bottom-6 right-6 h-10 w-10 rounded-br-[18px] border-b-[4px] border-r-[4px] border-violet-200" />
 
-        <div dir="rtl" className={cn("relative z-10", forExport && "flex h-full flex-col font-['Vazirmatn']")}>
+        <div dir="rtl" className={cn("relative z-10", forExport && "font-['Vazirmatn']")}>
           <div className="text-center">
             <div className="inline-flex items-center gap-2 rounded-full bg-white/90 px-4 py-1.5 text-[16px] font-black text-violet-700 shadow-[0_8px_18px_rgba(124,58,237,0.10)]">
               <WalletCards className="h-4 w-4" />
               رواج
             </div>
-            <h3 className={cn("mx-auto mt-4 max-w-[580px] text-[30px] font-black leading-[1.12] tracking-[-0.05em] text-slate-950 md:text-[40px]", forExport && "max-w-[850px] text-[44px]")}>
+            <h3 className={cn("mx-auto mt-4 max-w-[580px] text-[30px] font-black leading-[1.12] tracking-[-0.05em] text-slate-950 md:text-[40px]", forExport && "max-w-[820px] text-[40px]")}>
               کشف‌های این هفته رواج
             </h3>
             <div className="mt-3 inline-flex items-center gap-2 rounded-full border border-amber-200 bg-white px-5 py-2 text-[14px] font-black text-violet-700 shadow-[0_8px_18px_rgba(251,191,36,0.10)]">
@@ -1321,7 +1327,7 @@ function SharePreview({
             {third ? <ExportCompactWinner item={third} rank={3} accent="emerald" /> : null}
           </div>
 
-          <div className={cn("mt-4 rounded-[22px] border border-amber-200 bg-[linear-gradient(90deg,#fff9ea_0%,#ffffff_45%,#fff7e6_100%)] px-4 py-3 shadow-[0_12px_22px_rgba(251,191,36,0.10)] md:px-4 md:py-3", forExport && "mt-auto rounded-[26px] px-6 py-5")}>
+          <div className={cn("mt-4 rounded-[22px] border border-amber-200 bg-[linear-gradient(90deg,#fff9ea_0%,#ffffff_45%,#fff7e6_100%)] px-4 py-3 shadow-[0_12px_22px_rgba(251,191,36,0.10)] md:px-4 md:py-3", forExport && "rounded-[24px] px-5 py-4")}>
             <div className="flex items-center gap-4">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-600 to-violet-500 text-white shadow-[0_12px_20px_rgba(124,58,237,0.22)]">
                 <Users className="h-5 w-5" />
@@ -1340,7 +1346,7 @@ function SharePreview({
             </div>
           </div>
           {forExport ? (
-            <div dir="ltr" className="mt-4 flex items-center justify-center gap-4 text-[19px] font-black tracking-[0.005em] text-violet-700">
+            <div dir="ltr" className="mt-3 flex items-center justify-center gap-4 text-[17px] font-black tracking-[0.005em] text-violet-700">
               <span className="h-px w-20 bg-violet-200" />
               ravaaj.ir/weekly-discovery
               <span className="h-px w-20 bg-violet-200" />
