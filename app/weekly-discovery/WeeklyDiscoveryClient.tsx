@@ -1235,6 +1235,7 @@ function WeeklyShareCardSection({
 
           <button
             type="button"
+            data-testid="weekly-image-download"
             onClick={handleDownloadImage}
             disabled={isDownloading || isSharing || topThree.length === 0}
             className="group relative inline-flex h-12 w-full min-w-0 shrink-0 cursor-pointer items-center justify-center gap-2 overflow-hidden whitespace-nowrap rounded-[18px] border border-violet-200 bg-white px-3 py-2 text-[12px] font-black leading-none text-violet-700 sm:text-[13px] shadow-sm transition duration-300 before:absolute before:inset-y-0 before:left-0 before:w-0 before:bg-violet-50 before:transition-all before:duration-500 hover:-translate-y-0.5 hover:shadow-[0_12px_24px_rgba(124,58,237,0.14)] hover:before:w-full active:scale-[0.98] disabled:pointer-events-none disabled:opacity-55"

@@ -4,7 +4,7 @@ test("weekly image export stays clipped and download controls do not resize", as
   await page.goto("/weekly-discovery", { waitUntil: "domcontentloaded" });
   const exportMount = page.locator("[data-weekly-export-mount]");
   const exportTarget = page.locator("#weekly-card-export-target");
-  const download = page.getByRole("button", { name: "دانلود تصویر" });
+  const download = page.getByTestId("weekly-image-download");
 
   await expect(exportMount).toHaveCSS("width", "0px");
   await expect(exportMount).toHaveCSS("height", "0px");
