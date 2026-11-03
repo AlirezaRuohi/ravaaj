@@ -25,11 +25,11 @@ const FOOTER_CTA_BACKGROUND_IMAGE = "/images/footer/ravaj-footer-cta-bg.webp";
 // تصویر CTA همراهی را در این مسیر قرار بده:
 const HAMRAHI_CTA_IMAGE = "/images/hamrahi/cta-section.webp";
 
-const ENAMAD_CODE = "CDP9g93A5qH7XuThjjSmxBtt0XbKCmUy";
+const ENAMAD_CODE = "t11BmVrVymn2W3LgyyBRJI7hstx2yMxB";
 const ENAMAD_SEAL_URL =
-  `https://trustseal.enamad.ir/?id=774754&Code=${ENAMAD_CODE}`;
+  `https://trustseal.enamad.ir/?id=8519939&Code=${ENAMAD_CODE}`;
 const ENAMAD_LOGO_URL =
-  `https://trustseal.enamad.ir/logo.aspx?id=774754&Code=${ENAMAD_CODE}`;
+  `https://trustseal.enamad.ir/logo.aspx?id=8519939&Code=${ENAMAD_CODE}`;
 
 type RavajFooterProps = {
   /** نمایش یا عدم نمایش CTA پیش‌فرض معرفی محصول */
