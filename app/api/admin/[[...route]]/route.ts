@@ -1465,7 +1465,7 @@ async function handleDELETE(req: Request) {
     return json({
       request_id: crypto.randomUUID(),
       status: "ok",
-      message: "عملیات حذف مستقیماً توسط مدیر کل انجام شد.",
+      message: `عملیات حذف مستقیماً توسط مدیر کل انجام شد. ${result.message ?? ""}`.trim(),
       data: { ...directData, directSuperAdminExecution: true },
     });
   }
