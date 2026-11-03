@@ -359,8 +359,8 @@ export default function PublicProfileEditorClient({ embedded = false }: { embedd
     setFieldErrors(errors);
     if (Object.keys(errors).length) {
       const first = Object.keys(errors)[0];
-      selectTab(first.startsWith("portfolio.") || first.startsWith("socialLinks.") || first === "websiteUrl"
-        ? "links" : first === "visibility" ? "publication" : "identity");
+      if (first === "visibility") previewRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      else selectTab(first.startsWith("portfolio.") || first.startsWith("socialLinks.") || first === "websiteUrl" ? "links" : "identity");
       showDashboardToast({ type: "error", title: "برخی اطلاعات نیاز به اصلاح دارند", description: errors[first] });
       return false;
     }
