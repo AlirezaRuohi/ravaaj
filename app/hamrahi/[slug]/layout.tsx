@@ -11,17 +11,18 @@ const siteUrl = getPublicSiteUrl();
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const item = await dbGetHamrahiBySlug(slug).catch(() => null);
-  if (!item) return { title: "همراهی پیدا نشد", robots: { index: false, follow: false } };
+  if (!item) return { title: { absolute: "رواج | همراهی پیدا نشد" }, robots: { index: false, follow: false } };
 
+  const seoTitle = `رواج | ${item.title}`;
   const description = (item.description || item.subtitle || `همراهی با «${item.title}» در رواج.`).slice(0, 160);
   const canonical = `/hamrahi/${item.slug}`;
   return {
-    title: item.title,
+    title: { absolute: seoTitle },
     description,
     alternates: { canonical },
     robots: { index: !isTestCampaignSlug(item.slug), follow: true },
     openGraph: {
-      title: `${item.title} | رواج`,
+      title: seoTitle,
       description,
       type: "article",
       url: canonical,
@@ -29,7 +30,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     },
     twitter: {
       card: "summary_large_image",
-      title: `${item.title} | رواج`,
+      title: seoTitle,
       description,
       images: item.image ? [item.image] : undefined,
     },
