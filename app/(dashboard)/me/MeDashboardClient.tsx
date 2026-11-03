@@ -4323,6 +4323,9 @@ function stringifyDashboardStructuredRows(rows: DashboardStructuredRow[], fields
     .join("\n");
 }
 
+const NEED_CURRENT_SOLUTION_EDITOR_FIELDS: DashboardStructuredField[] = [{ key: "title", label: "عنوان راه‌حل", placeholder: "مثلاً اکسل دستی" }, { key: "description", label: "توضیح کوتاه", placeholder: "کاربرها الان چطور این نیاز را حل می‌کنند؟", type: "textarea" }, { key: "badge", label: "برچسب", placeholder: "فعلی / دستی / گران" }];
+const NEED_SIMILAR_EDITOR_FIELDS: DashboardStructuredField[] = [{ key: "slug", label: "Slug نیاز منتشرشده", placeholder: "need-slug" }];
+
 function DashboardStructuredRowsEditor({
   title,
   hint,
@@ -4331,6 +4334,7 @@ function DashboardStructuredRowsEditor({
   fields,
   emptyRow,
   addLabel,
+  maxRows,
 }: {
   title: string;
   hint?: string;
@@ -4339,6 +4343,7 @@ function DashboardStructuredRowsEditor({
   fields: DashboardStructuredField[];
   emptyRow: DashboardStructuredRow;
   addLabel: string;
+  maxRows?: number;
 }) {
   const [rows, setRows] = useState<DashboardStructuredRow[]>(() => parseDashboardStructuredRows(value, fields));
 
@@ -4375,7 +4380,7 @@ function DashboardStructuredRowsEditor({
           <p className="text-sm font-black text-slate-900">{title}</p>
           {hint ? <p className="mt-1 text-[11px] font-bold leading-5 text-slate-400">{hint}</p> : null}
         </div>
-        <button type="button" onClick={() => setRows((current) => [...current, { ...emptyRow }])} className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-2xl bg-gradient-to-l from-violet-700 to-violet-600 px-4 text-[11px] font-black text-white shadow-sm shadow-violet-100 transition hover:-translate-y-0.5 hover:shadow-md">
+        <button type="button" onClick={() => setRows((current) => maxRows && current.length >= maxRows ? current : [...current, { ...emptyRow }])} disabled={Boolean(maxRows && rows.length >= maxRows)} className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-2xl bg-gradient-to-l from-violet-700 to-violet-600 px-4 text-[11px] font-black text-white shadow-sm shadow-violet-100 transition hover:-translate-y-0.5 hover:shadow-md disabled:cursor-not-allowed disabled:opacity-40">
           <Plus className="h-3.5 w-3.5" /> {addLabel}
         </button>
       </div>
@@ -5521,11 +5526,12 @@ function NeedManageDetail({
           demoUrl: normalized.demoUrl,
         }),
       });
-      const responseBody = await res.json().catch(() => null) as { error?: string } | null;
-      if (!res.ok) throw new Error(responseBody?.error || "ذخیره تغییرات نیاز ناموفق بود.");
+      const responseBody = await res.json().catch(() => null) as { error?: string; message?: string; pendingReview?: boolean } | null;
+      if (!res.ok) throw new Error(responseBody?.error || responseBody?.message || "ذخیره تغییرات نیاز ناموفق بود.");
+      const pendingReview = responseBody?.pendingReview === true;
       setSavedNeedValues(normalized);
       setNeedValues(normalized);
-      onNeedSaved?.({
+      if (!pendingReview) onNeedSaved?.({
         title: normalized.title,
         summary: normalized.summary,
         subtitle: normalized.summary,
@@ -5550,7 +5556,7 @@ function NeedManageDetail({
         solution: normalized.solution,
         demoUrl: normalized.demoUrl,
       });
-      showDashboardToast({ type: "success", title: "تغییرات نیاز ذخیره شد" });
+      showDashboardToast({ type: pendingReview ? "info" : "success", title: pendingReview ? "تغییرات برای بررسی ادمین ارسال شد" : "تغییرات نیاز ذخیره شد" });
     } catch (error) {
       const message = error instanceof Error ? error.message : "ذخیره تغییرات نیاز ناموفق بود. دوباره تلاش کن.";
       setNeedEditError(message);
@@ -5748,8 +5754,8 @@ function NeedManageDetail({
       {manageTab === "public" ? (
         <section className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
           <div className="space-y-4">
-            <DashboardStructuredRowsEditor title="راه‌حل‌های فعلی کاربران" value={needValues.currentSolutionsText} onChange={(v) => setNeedField("currentSolutionsText", v)} emptyRow={{ title: "", description: "", badge: "" }} addLabel="افزودن راه‌حل" fields={[{ key: "title", label: "عنوان راه‌حل", placeholder: "مثلاً اکسل دستی" }, { key: "description", label: "توضیح کوتاه", placeholder: "کاربرها الان چطور این نیاز را حل می‌کنند؟", type: "textarea" }, { key: "badge", label: "برچسب", placeholder: "فعلی / دستی / گران" }]} />
-            <DashboardStructuredRowsEditor title="نیازهای مشابه" value={needValues.similarNeedsText} onChange={(v) => setNeedField("similarNeedsText", v)} emptyRow={{ slug: "" }} addLabel="افزودن نیاز" fields={[{ key: "slug", label: "Slug نیاز منتشرشده", placeholder: "need-slug" }]} />
+            <DashboardStructuredRowsEditor title="راه‌حل‌های فعلی کاربران" hint="اختیاری؛ از صفر تا حداکثر ۸ راه‌حل قابل ثبت است." value={needValues.currentSolutionsText} onChange={(v) => setNeedField("currentSolutionsText", v)} emptyRow={{ title: "", description: "", badge: "" }} addLabel="افزودن راه‌حل" maxRows={8} fields={NEED_CURRENT_SOLUTION_EDITOR_FIELDS} />
+            <DashboardStructuredRowsEditor title="نیازهای مشابه" value={needValues.similarNeedsText} onChange={(v) => setNeedField("similarNeedsText", v)} emptyRow={{ slug: "" }} addLabel="افزودن نیاز" maxRows={8} fields={NEED_SIMILAR_EDITOR_FIELDS} />
             <NeedToggleField title="نمایش مسیر در صفحه عمومی" checked={needValues.showTimeline} onChange={(checked) => setNeedField("showTimeline", checked)} />
             <NeedTimelineEditor value={needValues.timelineStepsText} onChange={(v) => setNeedField("timelineStepsText", v)} />
             <NeedManageSection title="آخرین آپدیت سازنده" icon={Bell}>
