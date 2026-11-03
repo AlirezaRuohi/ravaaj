@@ -975,7 +975,7 @@ function EmailVerificationModal({
   onRequest,
   onVerify,
   onEditEmail,
-  mergeSourceUserId,
+  mergeIntentToken,
   onMergeCompleted,
   onRejectMerge,
 }: {
@@ -995,7 +995,7 @@ function EmailVerificationModal({
   onRequest: () => void;
   onVerify: () => void;
   onEditEmail: () => void;
-  mergeSourceUserId: string | null;
+  mergeIntentToken: string | null;
   onMergeCompleted: () => void;
   onRejectMerge: () => void;
 }) {
@@ -1135,9 +1135,9 @@ function EmailVerificationModal({
                   </button>
                 </div>
 
-                {mergeSourceUserId ? (
+                {mergeIntentToken ? (
                   <AccountMergeConfirmation
-                    mergeIntentToken={mergeSourceUserId}
+                    mergeIntentToken={mergeIntentToken}
                     identityLabel="ایمیل"
                     onCancel={onRejectMerge}
                     onCompleted={onMergeCompleted}
@@ -1559,7 +1559,7 @@ export default function AccountDashboardPanel() {
   const [saving, setSaving] = useState(false);
   const [emailDraft, setEmailDraft] = useState("");
   const [emailCode, setEmailCode] = useState("");
-  const [emailMergeSourceUserId, setEmailMergeSourceUserId] = useState<string | null>(null);
+  const [emailMergeIntentToken, setEmailMergeIntentToken] = useState<string | null>(null);
   const [emailStep, setEmailStep] = useState<"idle" | "code">("idle");
   const [emailBusy, setEmailBusy] = useState(false);
   const emailRequestInFlightRef = useRef(false);
@@ -1725,7 +1725,7 @@ export default function AccountDashboardPanel() {
       setEmailExpiresAt(null);
       setEmailResendAt(null);
       setEmailFeedback(null);
-      setEmailMergeSourceUserId(null);
+      setEmailMergeIntentToken(null);
     }
     if (user.avatar) {
       const isUrl =
@@ -2192,7 +2192,7 @@ export default function AccountDashboardPanel() {
 
     const normalizedEmail = emailDraft.trim().toLowerCase();
     setEmailFeedback(null);
-    setEmailMergeSourceUserId(null);
+    setEmailMergeIntentToken(null);
     if (!normalizedEmail) {
       setEmailFeedback({
         title: "ایمیل را وارد کن",
@@ -2290,10 +2290,10 @@ export default function AccountDashboardPanel() {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         if (data.requiresMergeConsent && typeof data.mergeIntentToken === "string") {
-          setEmailMergeSourceUserId(data.mergeIntentToken);
+          setEmailMergeIntentToken(data.mergeIntentToken);
           return;
         }
-        setEmailMergeSourceUserId(null);
+        setEmailMergeIntentToken(null);
         const feedback = emailFeedbackFromPayload(
           data,
           "ثبت ایمیل انجام نشد",
@@ -2313,7 +2313,7 @@ export default function AccountDashboardPanel() {
       setEmailExpiresAt(null);
       setEmailResendAt(null);
       setEmailFeedback(null);
-      setEmailMergeSourceUserId(null);
+      setEmailMergeIntentToken(null);
       setEmailModalOpen(false);
       await refresh();
       showDashboardToast({
@@ -2348,7 +2348,7 @@ export default function AccountDashboardPanel() {
   const canResendEmailCode = emailStep === "code" && emailResendSecondsLeft === 0;
 
   function editPendingEmail() {
-    setEmailMergeSourceUserId(null);
+    setEmailMergeIntentToken(null);
     setEmailStep("idle");
     setEmailCode("");
     setEmailExpiresAt(null);
@@ -2985,12 +2985,12 @@ export default function AccountDashboardPanel() {
 
       <EmailVerificationModal
         open={emailModalOpen}
-        onClose={() => { setEmailMergeSourceUserId(null); setEmailModalOpen(false); }}
+        onClose={() => { setEmailMergeIntentToken(null); setEmailModalOpen(false); }}
         emailDraft={emailDraft}
         onEmailDraftChange={(value) => {
           setEmailDraft(value);
           setEmailFeedback(null);
-          setEmailMergeSourceUserId(null);
+          setEmailMergeIntentToken(null);
         }}
         emailCode={emailCode}
         onEmailCodeChange={(value) => {
@@ -3007,9 +3007,9 @@ export default function AccountDashboardPanel() {
         onRequest={() => void requestEmailVerification()}
         onVerify={() => void verifyAndLinkEmail()}
         onEditEmail={editPendingEmail}
-        mergeSourceUserId={emailMergeSourceUserId}
+        mergeIntentToken={emailMergeIntentToken}
         onMergeCompleted={() => {
-          setEmailMergeSourceUserId(null);
+          setEmailMergeIntentToken(null);
           setEmailStep("idle");
           setEmailCode("");
           setEmailFeedback(null);
@@ -3017,7 +3017,7 @@ export default function AccountDashboardPanel() {
           void refresh();
           showDashboardToast({ type: "success", title: "حساب‌ها با احراز مالکیت ادغام شدند" });
         }}
-        onRejectMerge={() => { setEmailMergeSourceUserId(null); setEmailStep("idle"); setEmailCode(""); setEmailFeedback(null); }}
+        onRejectMerge={() => { setEmailMergeIntentToken(null); setEmailStep("idle"); setEmailCode(""); setEmailFeedback(null); }}
       />
 
       {avatarModalOpen ? (
