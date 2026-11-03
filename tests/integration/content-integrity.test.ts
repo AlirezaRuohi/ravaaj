@@ -331,6 +331,8 @@ test(
   async () => {
     const { mergeUserAccounts, resolveMergedUserId } =
       await import("@/lib/auth/account-merge");
+    const { createAccountMergeIntent, authorizeAccountMergeIntent, targetMergeContact, deleteAccountMergeIntent } =
+      await import("@/lib/auth/account-merge-intent");
 
     await prisma.user.createMany({
       data: [
@@ -430,11 +432,37 @@ test(
     });
     const verifiedEmail = `source-${suffix}@example.test`;
 
-    const merged = await mergeUserAccounts({
+    const accountMergeInput = {
       sourceUserId: ids.source,
       targetUserId: ids.target,
       verifiedEmail,
+    };
+    await assert.rejects(
+      () => mergeUserAccounts(accountMergeInput),
+      /MERGE_CONSENT_REQUIRED/,
+    );
+    const mergeIntentToken = await createAccountMergeIntent({
+      sourceUserId: ids.source, targetUserId: ids.target,
+      sourceChannel: "email", sourceIdentifier: verifiedEmail,
     });
+    const consent = { confirmed: true, expectedSourceUserId: ids.source };
+    await assert.rejects(
+      () => mergeUserAccounts({ ...accountMergeInput, consent, mergeIntentToken }),
+      /MERGE_TARGET_VERIFICATION_REQUIRED/,
+    );
+    const currentContact = await targetMergeContact(ids.target);
+    assert.ok(currentContact);
+    assert.equal(
+      await authorizeAccountMergeIntent(mergeIntentToken, ids.target, currentContact.channel, currentContact.identifier),
+      true,
+    );
+
+    const merged = await mergeUserAccounts({
+      ...accountMergeInput,
+      consent,
+      mergeIntentToken,
+    });
+    await deleteAccountMergeIntent(mergeIntentToken);
     assert.equal(merged.id, ids.target);
     assert.equal(merged.email, verifiedEmail);
     assert.ok(merged.emailVerifiedAt);
