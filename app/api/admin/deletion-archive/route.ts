@@ -5,6 +5,7 @@ import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security
 import { isArchiveKind, listDeletionArchive, manageDeletion } from "@/lib/admin/deletion-archive";
 import { hasPermission } from "@/lib/auth/admin-rbac";
 import { importLegacyDeletions } from "@/lib/admin/deletion-archive-extended";
+import { inspectArchivePurgeDependencies } from "@/lib/admin/deletion-archive-inspection";
 
 export const dynamic = "force-dynamic";
 
@@ -16,9 +17,30 @@ function canManageArchiveKind(session: NonNullable<Awaited<ReturnType<typeof get
   return checkSlugAccess(session, slug, mode) === true;
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   const session = await getAdminSession();
   if (!session) return NextResponse.json({ error: "دسترسی نیازمند ورود ادمین است." }, { status: 401 });
+
+  const url = new URL(request.url);
+  if (url.searchParams.get("inspect") === "purge") {
+    if (!isSuperAdmin(session)) return NextResponse.json({ error: "بررسی حذف دائمی تنها برای مدیر کل مجاز است." }, { status: 403 });
+    const kind = url.searchParams.get("kind") || "";
+    const id = url.searchParams.get("id")?.trim() || "";
+    if (!isArchiveKind(kind) || !id || id.length > 240) {
+      return NextResponse.json({ error: "شناسه یا نوع رکورد معتبر نیست." }, { status: 400 });
+    }
+    if (!canManageArchiveKind(session, kind, "delete")) {
+      return NextResponse.json({ error: "دسترسی لازم برای بررسی این دسته را نداری." }, { status: 403 });
+    }
+    try {
+      const inspection = await inspectArchivePurgeDependencies(kind, id);
+      return NextResponse.json(inspection, { headers: { "Cache-Control": "private, no-store" } });
+    } catch (error) {
+      console.error("Archive purge preflight failed", { kind, id, error });
+      return NextResponse.json({ error: "بررسی وابستگی‌های حذف دائمی ممکن نشد؛ برای جلوگیری از حذف اشتباهی دوباره تلاش کن." }, { status: 503, headers: { "Cache-Control": "private, no-store" } });
+    }
+  }
+
   const archive = await listDeletionArchive();
   const accessible = archive.categories.filter((category) => canManageArchiveKind(session, category.kind, "read"));
   const allowedKinds = new Set<string>(accessible.map((category) => category.kind));
@@ -58,6 +80,16 @@ export async function POST(req: Request) {
     actorAdminId: session.adminId, actorEmail: session.email,
     ipAddress: getClientIp(req), userAgent: req.headers.get("user-agent") || undefined,
   }, typeof body.reason === "string" ? body.reason : "");
-  if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
+  if (!result.ok) {
+    if (action === "purge" && result.status === 409) {
+      try {
+        const inspection = await inspectArchivePurgeDependencies(body.kind, body.id.trim());
+        return NextResponse.json({ error: result.error, inspection }, { status: result.status, headers: { "Cache-Control": "private, no-store" } });
+      } catch (error) {
+        console.error("Archive post-delete inspection failed", { kind: body.kind, id: body.id, error });
+      }
+    }
+    return NextResponse.json({ error: result.error }, { status: result.status, headers: { "Cache-Control": "private, no-store" } });
+  }
   return NextResponse.json({ message: result.message }, { headers: { "Cache-Control": "no-store" } });
 }
