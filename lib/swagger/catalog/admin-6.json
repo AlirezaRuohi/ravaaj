@@ -439,6 +439,155 @@
           }
         }
       }
+    },
+    "/api/admin/card-to-card": {
+      "get": {
+        "tags": [
+          "مدیریت مالی"
+        ],
+        "summary": "فهرست درخواست‌های کارت‌به‌کارت و تنظیمات",
+        "operationId": "rawagCardTransferadminGETSettings",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ معتبر سرور",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ورودی نامعتبر یا مهلت تمام‌شده"
+          },
+          "401": {
+            "description": "ورود لازم است"
+          },
+          "403": {
+            "description": "دسترسی کافی نیست"
+          },
+          "409": {
+            "description": "تعارض وضعیت درخواست"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "مدیریت مالی"
+        ],
+        "summary": "تنظیم کارت مقصد و فعال‌سازی روش پرداخت",
+        "operationId": "rawagCardTransferadminPATCHSettings",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "requestBody": {
+          "description": "اطلاعات درخواست مطابق با کنترل‌های سرور",
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ معتبر سرور",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ورودی نامعتبر یا مهلت تمام‌شده"
+          },
+          "401": {
+            "description": "ورود لازم است"
+          },
+          "403": {
+            "description": "دسترسی کافی نیست"
+          },
+          "409": {
+            "description": "تعارض وضعیت درخواست"
+          }
+        }
+      }
+    },
+    "/api/admin/card-to-card/{id}/review": {
+      "post": {
+        "tags": [
+          "مدیریت مالی"
+        ],
+        "summary": "تأیید یا رد رسید پس از تطبیق واریز بانکی",
+        "operationId": "rawagCardTransferadminByIdPOSTReceiptReview",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "اطلاعات درخواست مطابق با کنترل‌های سرور",
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ معتبر سرور",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ورودی نامعتبر یا مهلت تمام‌شده"
+          },
+          "401": {
+            "description": "ورود لازم است"
+          },
+          "403": {
+            "description": "دسترسی کافی نیست"
+          },
+          "409": {
+            "description": "تعارض وضعیت درخواست"
+          }
+        }
+      }
     }
   }
 }

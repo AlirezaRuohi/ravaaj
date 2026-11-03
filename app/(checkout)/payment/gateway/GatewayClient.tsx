@@ -109,13 +109,28 @@ export default function GatewayClient({ initialParams }: { initialParams: Gatewa
       .then(async (response) => {
         const data = await response.json();
         if (!response.ok) throw new Error(data.message || "درگاه‌های پرداخت دریافت نشدند.");
-        const available = data.gateways ?? [];
+        const available = Array.isArray(data.gateways) ? [...data.gateways] : [];
+        if (isWalletTopup) {
+          try {
+            const cardResponse = await fetch("/api/me/wallet/card-to-card", { credentials: "include", cache: "no-store" });
+            if (cardResponse.ok) {
+              const card = await cardResponse.json();
+              if (card.available) available.push({
+                key: "card-to-card",
+                displayName: "کارت‌به‌کارت",
+                description: "۱۵ دقیقه برای بارگذاری رسید؛ شارژ پس از تأیید ادمین",
+                brand: null,
+                mode: "live",
+              });
+            }
+          } catch {}
+        }
         setGateways(available);
         setSelectedGateway(available[0]?.key ?? "");
       })
       .catch((cause) => setGatewayError(cause instanceof Error ? cause.message : "درگاه‌های پرداخت دریافت نشدند."))
       .finally(() => setGatewaysLoading(false));
-  }, [campaignSlug, invalidTarget]);
+  }, [campaignSlug, invalidTarget, isWalletTopup]);
 
   useEffect(() => {
     if (invalidTarget || isRevenuePurchase) {
@@ -251,6 +266,27 @@ export default function GatewayClient({ initialParams }: { initialParams: Gatewa
       const normalizedPostal = postalCode.replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit))).replace(/\D/g, "");
       if (normalizedPostal.length !== 10) { setError("کد پستی ۱۰ رقمی برای ارسال پستی الزامی است."); return; }
     }
+    if (isWalletTopup && selectedGateway === "card-to-card") {
+      setLoading("success");
+      setError("");
+      try {
+        const response = await fetch("/api/me/wallet/card-to-card", {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ attemptToken: topupAttempt, amount: totalAmountNumber }),
+        });
+        const result = await readJsonResponse(response);
+        if (!response.ok || typeof result.id !== "string") {
+          throw new Error(typeof result.message === "string" ? result.message : "ساخت درخواست کارت‌به‌کارت ناموفق بود.");
+        }
+        window.location.href = `/payment/card-to-card/${encodeURIComponent(result.id)}`;
+      } catch (cause) {
+        setError(cause instanceof Error ? cause.message : "شروع کارت‌به‌کارت ناموفق بود.");
+        setLoading("");
+      }
+      return;
+    }
     const payload = JSON.stringify({ decision, attemptToken: topupAttempt || undefined, purpose: isWalletTopup || isRevenuePurchase ? purpose : undefined, workspaceId: isRevenuePurchase ? workspaceId || undefined : undefined, promotionOrderId: promotionOrderId || undefined, planKey: planKey || undefined, billingCycle: isSubscriptionPurchase ? billingCycle : undefined, insightSlug: insightSlug || undefined, useWallet: useWallet && walletAllowed && !isWalletTopup && !isRevenuePurchase, gatewayKey: selectedGateway || undefined, amountLabel: verifiedAmount, title: verifiedTitle, orderReference, campaignSlug, rewardId, needSlug, privacyMode, hideAmount, publicDisplayName, recipientName, recipientPhone, shippingProvince, shippingCity, shippingAddress, postalCode, saveShippingAddress, savedAddressId: addressMode === "saved" ? selectedSavedAddressId : undefined, addressLabel });
     // A deliberate new decision/body gets a fresh key. Only an ambiguous network
     // retry reuses the same key, so a lost response cannot create a duplicate.
@@ -299,7 +335,7 @@ export default function GatewayClient({ initialParams }: { initialParams: Gatewa
       dir="rtl"
       className="min-h-dvh bg-[#fbf9ff] px-3 py-3 sm:px-5 sm:py-4 lg:grid lg:h-dvh lg:place-items-center lg:overflow-hidden"
     >
-      <section className="mx-auto w-full max-w-5xl rounded-[2rem] border border-violet-100 bg-white p-4 shadow-xl shadow-violet-100/50 sm:p-5 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto lg:p-6">
+      <section className={`mx-auto w-full rounded-[2rem] border border-violet-100 bg-white p-4 shadow-xl shadow-violet-100/50 sm:p-5 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto lg:p-6 ${isWalletTopup ? "max-w-3xl" : "max-w-5xl"}`}>
         <header className="flex items-center justify-between gap-3 border-b border-violet-100 pb-4">
           <div className="flex min-w-0 items-center gap-3">
             <RuntimeImage
@@ -323,11 +359,11 @@ export default function GatewayClient({ initialParams }: { initialParams: Gatewa
           </div>
         </header>
 
-        <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(300px,.85fr)] lg:items-start">
+        <div className={isWalletTopup ? "mt-4 grid gap-4" : "mt-4 grid gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(300px,.85fr)] lg:items-start"}>
           <div className="min-w-0 space-y-4">
             <section aria-labelledby="gateway-selection-title" data-testid="gateway-list">
               <h2 id="gateway-selection-title" className="text-sm font-black text-slate-900">
-                {successNeedsGateway ? "درگاه پرداخت را انتخاب کن" : "پرداخت از کیف پول"}
+                {successNeedsGateway ? (isWalletTopup ? "روش شارژ کیف پول را انتخاب کن" : "درگاه پرداخت را انتخاب کن") : "پرداخت از کیف پول"}
               </h2>
               {!successNeedsGateway ? (
                 <div className="mt-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-black leading-6 text-emerald-700">
@@ -382,7 +418,7 @@ export default function GatewayClient({ initialParams }: { initialParams: Gatewa
               aria-labelledby="payment-amount-title"
             >
               <p id="payment-amount-title" className="text-xs font-black text-slate-500">مبلغ قابل پرداخت</p>
-              <p className="mt-1 text-2xl font-black text-violet-700 sm:text-3xl">{verifiedAmount || "در حال دریافت مبلغ…"}</p>
+              <p className="mt-1 text-2xl font-black text-violet-700 sm:text-3xl">{isWalletTopup && totalAmountNumber > 0 ? `${totalAmountNumber.toLocaleString("fa-IR")} تومان` : verifiedAmount || "در حال دریافت مبلغ…"}</p>
               {rewardInfo && !rewardInfo.isOpenSupport && Number(rewardInfo.shippingCost ?? 0) > 0 ? (
                 <div className="mx-auto mt-2 max-w-xs rounded-xl bg-white/80 px-3 py-2 text-[11px] font-bold text-slate-500 ring-1 ring-violet-100">
                   <div className="flex justify-between"><span>مبلغ سطح</span><span>{Number(rewardInfo.baseAmount ?? 0).toLocaleString("fa-IR")} تومان</span></div>
@@ -394,7 +430,7 @@ export default function GatewayClient({ initialParams }: { initialParams: Gatewa
             </section>
           </div>
 
-          <aside className="min-w-0 space-y-4">
+          {!isWalletTopup ? <aside className="min-w-0 space-y-4">
             {showWalletSection ? (
               <section className="rounded-2xl border border-violet-100 bg-violet-50/50 p-3" aria-labelledby="wallet-payment-title">
                 <div className="flex items-center justify-between gap-3">
@@ -466,7 +502,7 @@ export default function GatewayClient({ initialParams }: { initialParams: Gatewa
                 <button type="button" onClick={() => { setAddressMode("new"); setSelectedSavedAddressId(""); if (addressMode === "saved") { setRecipientName(""); setRecipientPhone(""); setShippingProvince(""); setShippingCity(""); setShippingAddress(""); setPostalCode(""); setAddressLabel("آدرس ارسال"); } setSaveShippingAddress(true); setAddressModalOpen(true); }} className="mt-2 inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-violet-200 bg-white px-4 text-xs font-black text-violet-700 transition hover:bg-violet-50"><MapPin className="h-4 w-4" /> {addressMode === "new" && shippingAddress ? "ویرایش آدرس" : "ثبت آدرس"}</button>
               </section>
             ) : null}
-          </aside>
+          </aside> : null}
         </div>
 
         {error ? <p role="alert" className="mt-4 rounded-2xl border border-rose-100 bg-rose-50 px-4 py-3 text-xs font-black leading-6 text-rose-600">{error}</p> : null}
@@ -478,7 +514,7 @@ export default function GatewayClient({ initialParams }: { initialParams: Gatewa
           className="mt-4 inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-violet-700 px-5 text-sm font-black text-white transition hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {loading === "success" ? <Loader2 className="h-5 w-5 animate-spin" /> : <CheckCircle2 className="h-5 w-5" />}
-          {isWalletTopup ? "ادامه و شارژ کیف پول" : walletPlan.gatewayAmount === 0 && useWallet ? "پرداخت از کیف پول" : "ادامه و پرداخت"}
+          {isWalletTopup ? (selectedGateway === "card-to-card" ? "دریافت شماره کارت و ثبت رسید" : "ادامه و شارژ کیف پول") : walletPlan.gatewayAmount === 0 && useWallet ? "پرداخت از کیف پول" : "ادامه و پرداخت"}
         </button>
       </section>
       {addressModalOpen && rewardInfo?.requiresShipping ? (
