@@ -29,7 +29,7 @@ import { validatePublicProfileTextInput } from "@/lib/validation/profile-input-v
 import MyTeamMembershipsPanel from "./MyTeamMembershipsPanel";
 
 type Visibility = "private" | "unlisted" | "public";
-type ProfileTab = "identity" | "links" | "publication";
+type ProfileTab = "identity" | "links";
 type Profile = {
   displayName: string;
   avatarRef: string | null;
@@ -55,7 +55,6 @@ type ApiFailure = { ok?: boolean; code?: string; message?: string; error?: strin
 const TAB_INFO: Array<{ id: ProfileTab; title: string }> = [
   { id: "identity", title: "هویت و معرفی" },
   { id: "links", title: "لینک‌ها و نمونه‌کار" },
-  { id: "publication", title: "انتشار و حریم خصوصی" },
 ];
 const SOCIAL_NAMES: Record<PublicSocialLinkKind, string> = {
   instagram: "اینستاگرام", linkedin: "لینکدین", github: "گیت‌هاب", x: "ایکس",
@@ -124,7 +123,6 @@ export default function PublicProfileEditorClient({ embedded = false }: { embedd
   const [avatarUploadError, setAvatarUploadError] = useState("");
   const avatarUploadInputRef = useRef<HTMLInputElement>(null);
   const [addingLink, setAddingLink] = useState(false);
-  const [previewOpen, setPreviewOpen] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState("");
   const [storageKey, setStorageKey] = useState("");
@@ -398,7 +396,7 @@ export default function PublicProfileEditorClient({ embedded = false }: { embedd
           setFieldErrors(errors);
           const first = Object.keys(errors)[0];
           if (first?.startsWith("portfolio.") || first?.startsWith("socialLinks.") || first === "websiteUrl") selectTab("links");
-          else if (first === "visibility") selectTab("publication");
+          else if (first === "visibility") previewRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
           else if (first) selectTab("identity");
         }
         if (data.code === "DISPLAY_NAME_REQUIRED") {
@@ -493,7 +491,7 @@ export default function PublicProfileEditorClient({ embedded = false }: { embedd
               {dirty ? <p role="status" className="mt-2 text-xs font-bold text-amber-700">تغییرات جدید هنوز ذخیره نشده‌اند.</p> : null}
             </div>
           </div>
-          <button type="button" onClick={() => { setPreviewOpen(true); window.requestAnimationFrame(() => previewRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })); }} className="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl border border-violet-200 bg-white px-3 text-[11px] font-black text-violet-700 xl:hidden">
+          <button type="button" onClick={() => window.requestAnimationFrame(() => previewRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }))} className="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl border border-violet-200 bg-white px-3 text-[11px] font-black text-violet-700 xl:hidden">
             <Eye className="h-4 w-4" />مشاهده پیش‌نمایش
           </button>
         </section>
@@ -508,7 +506,7 @@ export default function PublicProfileEditorClient({ embedded = false }: { embedd
 
       <div className={cn("relative isolate min-w-0", gated && "min-h-[34rem] overflow-hidden rounded-[28px]")}>
         <div inert={gated || saving} aria-hidden={gated} className={cn("space-y-5", gated && "pointer-events-none h-[34rem] select-none overflow-hidden blur-[3px] opacity-40", saving && "opacity-75")}>
-        <nav role="tablist" aria-label="بخش‌های هویت عمومی" className="grid grid-cols-1 gap-2 rounded-[24px] border border-violet-100 bg-white p-2 sm:grid-cols-3">
+        <nav role="tablist" aria-label="بخش‌های هویت عمومی" className="grid grid-cols-2 gap-2 rounded-[24px] border border-violet-100 bg-white p-2">
           {TAB_INFO.map((item) => (
             <button
               key={item.id}
@@ -647,19 +645,7 @@ export default function PublicProfileEditorClient({ embedded = false }: { embedd
                 </>
               ) : null}
 
-              {tab === "publication" ? (
-                <>
-                  <div className="flex items-center gap-2"><ShieldCheck className="h-5 w-5 text-violet-700" /><h2 className="text-base font-black text-slate-950">انتشار و حریم خصوصی</h2></div>
-                  <p className="text-xs font-bold leading-7 text-slate-500">انتخاب این حالت فقط پیش‌نویس را تغییر می‌دهد؛ تا ذخیره نکنی وضعیت واقعی صفحه عوض نمی‌شود.</p>
-                  <div className="grid gap-3 sm:grid-cols-3">
-                    <VisibilityCard active={profile.visibility === "private"} icon={EyeOff} title="خصوصی" text="فقط داخل پنل دیده می‌شود." onClick={() => setProfile((p) => ({ ...p, visibility: "private" }))} />
-                    <VisibilityCard active={profile.visibility === "unlisted"} icon={Eye} title="فقط با لینک" text="با نشانی مستقیم دیده می‌شود؛ noindex." disabled={!usernameReady} onClick={() => setProfile((p) => ({ ...p, visibility: "unlisted" }))} />
-                    <VisibilityCard active={profile.visibility === "public"} icon={Globe2} title="عمومی" text="قابل مشاهده و ایندکس." disabled={!usernameReady} onClick={() => setProfile((p) => ({ ...p, visibility: "public" }))} />
-                  </div>
-                  {!usernameReady ? <Link href={accountHref} className="text-xs font-black text-violet-700 underline">برای فعال کردن انتشار، نام کاربری * ثبت کن.</Link> : null}
-                  {fieldErrors.visibility ? <p className="text-xs font-black text-rose-700">{fieldErrors.visibility}</p> : null}
-                </>
-              ) : null}
+
             </div>
 
             <div className="sticky bottom-[calc(4.8rem+env(safe-area-inset-bottom))] z-20 rounded-[22px] border border-violet-100 bg-white/95 p-3 shadow-[0_8px_35px_rgba(76,29,149,0.10)] backdrop-blur-xl lg:bottom-3">
@@ -674,7 +660,7 @@ export default function PublicProfileEditorClient({ embedded = false }: { embedd
             </div>
           </div>
 
-          <div ref={previewRef} className={cn("min-w-0 space-y-4 xl:sticky xl:top-5", previewOpen ? "block" : "hidden xl:block")}>
+          <div ref={previewRef} className="min-w-0 space-y-4 xl:sticky xl:top-5">
             <section className="dashboard-card min-w-0 space-y-4 p-5">
               <div className="flex items-center justify-between gap-2"><strong className="text-sm font-black text-violet-700">پیش‌نمایش صفحه شخصی</strong>{dirty ? <span className="rounded-full bg-amber-50 px-2 py-1 text-[10px] font-black text-amber-700">ذخیره‌نشده</span> : <Check className="h-4 w-4 text-emerald-600" />}</div>
               <div className="flex min-w-0 items-center gap-3"><UserAvatar avatar={effectiveAvatar} name={effectiveDisplayName} className="h-16 w-16 shrink-0 rounded-[20px]" /><div className="min-w-0"><p className="break-words text-base font-black text-slate-950">{effectiveDisplayName}</p>{profile.headline ? <p className="mt-1 break-words text-xs font-bold leading-6 text-slate-600">{profile.headline}</p> : null}</div></div>
@@ -688,10 +674,37 @@ export default function PublicProfileEditorClient({ embedded = false }: { embedd
               ) : null}
               <p className="text-[11px] font-bold leading-6 text-slate-400">این فقط پیش‌نمایش اطلاعات فرم است و نشان‌دهنده انتشار آن نیست.</p>
             </section>
+
+            <section aria-label="انتشار و حریم خصوصی پروفایل" className="dashboard-card min-w-0 space-y-4 p-4 sm:p-5">
+              <div className="flex items-center gap-2"><ShieldCheck className="h-5 w-5 text-violet-700" /><h2 className="text-sm font-black text-slate-950">انتشار و حریم خصوصی</h2></div>
+              <div className="rounded-2xl border border-violet-100 bg-violet-50/60 p-3">
+                <p className="text-[11px] font-bold text-violet-700">وضعیت فعلی صفحه (ذخیره‌شده)</p>
+                <p className="mt-1 text-sm font-black text-slate-900">{publicationTitle}</p>
+                <p className="mt-1 text-xs font-semibold leading-6 text-slate-600">{publicationDescription}</p>
+              </div>
+              <div>
+                <p className="mb-2 text-xs font-black text-slate-700">چه کسانی بتوانند صفحه تو را ببینند؟</p>
+                <div className="grid gap-2">
+                  <VisibilityCard active={profile.visibility === "private"} icon={EyeOff} title="خصوصی" text="فقط خودت در پنل می‌بینی؛ دیگران به صفحه دسترسی ندارند." onClick={() => setProfile((p) => ({ ...p, visibility: "private" }))} />
+                  <VisibilityCard active={profile.visibility === "unlisted"} icon={Eye} title="فقط با لینک" text="هر کسی که لینک مستقیم را داشته باشد می‌بیند؛ برای ایندکس در موتورهای جست‌وجو تنظیم نشده است." disabled={!usernameReady} onClick={() => setProfile((p) => ({ ...p, visibility: "unlisted" }))} />
+                  <VisibilityCard active={profile.visibility === "public"} icon={Globe2} title="عمومی" text="همه می‌توانند صفحه را ببینند و امکان نمایش آن در نتایج جست‌وجو وجود دارد." disabled={!usernameReady} onClick={() => setProfile((p) => ({ ...p, visibility: "public" }))} />
+                </div>
+              </div>
+              {dirty ? (
+                <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-black leading-6 text-amber-800">حالت انتخاب‌شده هنوز اعمال نشده است. برای تغییر وضعیت واقعی، «ذخیره تغییرات» را بزن.</p>
+              ) : (
+                <p role="status" className="text-xs font-bold leading-6 text-emerald-700">این تنظیمات ذخیره شده‌اند.</p>
+              )}
+              {!usernameReady ? <Link href={accountHref} className="block text-xs font-black text-violet-700 underline">برای انتشار عمومی یا فقط با لینک، ابتدا نام کاربری ثبت کن.</Link> : null}
+              {fieldErrors.visibility ? <p role="alert" className="text-xs font-black text-rose-700">{fieldErrors.visibility}</p> : null}
+              <button type="button" disabled={saving || !dirty || avatarUploading} onClick={() => void save()} className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-violet-700 px-4 text-xs font-black text-white transition hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-40">
+                {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                {saving ? "در حال ذخیره…" : "ذخیره تغییرات"}
+              </button>
+            </section>
           </div>
         </div>
 
-        <button type="button" onClick={() => { setPreviewOpen(true); window.requestAnimationFrame(() => previewRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })); }} className="inline-flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-violet-200 bg-white px-4 text-sm font-black text-violet-700 xl:hidden"><Eye className="h-4 w-4" />مشاهده پیش‌نمایش</button>
       </div>
         {gated ? (
           <section role="region" aria-label="ثبت نام کاربری برای انتشار" className="absolute inset-0 z-20 flex items-center justify-center p-3 sm:p-6">

@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { PublicProfileVisibility } from "@prisma/client";
 import { ArrowLeft, BriefcaseBusiness, CheckCircle2, ExternalLink, Globe2, MapPin, UserRound, UsersRound } from "lucide-react";
 import { IdentityAvatar } from "@/components/identity/IdentityAvatar";
+import PersonFollowButton from "@/components/identity/PersonFollowButton";
 import { PlusBadge } from "@/components/identity/PlusBadge";
 import { RuntimeImage } from "@/components/media/RuntimeImage";
 import { getPublicPersonProfileByUsername } from "@/lib/public-profiles/people";
@@ -117,7 +118,8 @@ export default async function PersonProfilePage({ params }: Props) {
                 </div>
               </div>
 
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <PersonFollowButton username={person.username} />
                 {person.profile.portfolioLinks.map((item, index) => (
                   <ExternalAction key={item.id} href={item.url} primary={index === 0} label={item.title || `نمونه‌کار ${(index + 1).toLocaleString("fa-IR")}`} />
                 ))}

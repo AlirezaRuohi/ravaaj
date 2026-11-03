@@ -641,8 +641,8 @@ export default function WeeklyDiscoveryClient({
           }
         }
       `}</style>
-    <main id="weekly-discovery-page" dir="rtl" aria-labelledby="weekly-discovery-title" aria-describedby="weekly-discovery-description" itemScope itemType="https://schema.org/CollectionPage" className="min-h-screen w-full max-w-full overflow-x-clip bg-[#f7f3fc] px-3 pb-14 pt-20 text-slate-950 md:px-6 md:pb-16 md:pt-20 lg:pt-24 xl:pt-24">
-      <div className="mx-auto w-full min-w-0 max-w-[1500px]">
+    <main id="weekly-discovery-page" dir="rtl" aria-labelledby="weekly-discovery-title" aria-describedby="weekly-discovery-description" itemScope itemType="https://schema.org/CollectionPage" className="min-h-screen w-full min-w-0 max-w-full overflow-x-clip bg-[#f7f3fc] pb-14 pt-20 text-slate-950 md:pb-16 md:pt-20 lg:pt-24 xl:pt-24">
+      <div className="mx-auto w-full min-w-0 max-w-[1500px] px-3 sm:px-5 lg:px-8">
         <HeroSection
           period={period}
           totalLikes={totalLikes}

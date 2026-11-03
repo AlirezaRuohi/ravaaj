@@ -4,7 +4,7 @@ import { getSessionUserId } from "@/lib/auth/session";
 import RevenueCenterClient from "./RevenueCenterClient";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "رشد و درآمد | رواج", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "گزارش‌های مالی | رواج", robots: { index: false, follow: false } };
 
 export default async function RevenueCenterPage() {
   const userId = await getSessionUserId();

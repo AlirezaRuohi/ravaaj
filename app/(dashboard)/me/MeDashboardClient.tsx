@@ -140,6 +140,10 @@ const CampaignTrackingDashboardPanel = dynamic(
   () => import("./_components/CampaignTrackingDashboardPanel").then((module) => module.CampaignTrackingDashboardPanel),
   { ssr: false, loading: dashboardFormLoading },
 );
+const FollowedPeopleDashboardPanel = dynamic(
+  () => import("./_components/FollowedPeopleDashboardPanel"),
+  { ssr: false, loading: dashboardFormLoading },
+);
 const WalletDashboardPanel = dynamic(
   () => import("./_components/WalletDashboardPanel").then((module) => module.WalletDashboardPanel),
   { ssr: false, loading: dashboardFormLoading },
@@ -223,6 +227,7 @@ type DashboardView =
   | "invite"
   | "saved"
   | "following"
+  | "followed-people"
   | "reminders"
   | "rewards"
   | "wallet"
@@ -249,6 +254,7 @@ const DASHBOARD_VIEWS: DashboardView[] = [
   "invite",
   "saved",
   "following",
+  "followed-people",
   "reminders",
   "rewards",
   "wallet",
@@ -319,8 +325,6 @@ function emitNotificationSync(detail: { notifications?: NotificationBadgeSource[
 
 type SidebarItemId =
   | DashboardView
-  | "growth-tools"
-  | "ravaj-plus"
   | "public-identity"
   | "workspace-members";
 
@@ -332,7 +336,7 @@ type NavItem = {
   href?: string;
 };
 
-type SidebarGroupId = "manage" | "tracking" | "growth" | "plus" | "identity" | "finance";
+type SidebarGroupId = "manage" | "tracking" | "growth" | "identity" | "finance";
 
 type SidebarNavGroup = {
   id: SidebarGroupId;
@@ -430,6 +434,7 @@ const sidebarGroups: SidebarNavGroup[] = [
       { id: "messages", title: "گفت‌وگوهای من", icon: MessageCircle },
       { id: "saved", title: "ذخیره‌شده‌ها", icon: Bookmark },
       { id: "following", title: "دنبال‌شده‌ها", icon: Bell },
+      { id: "followed-people", title: "پروفایل‌های دنبال‌شده", icon: Users },
       { id: "reminders", title: "یادآوری‌های لانچ", icon: CalendarCheck },
     ],
   },
@@ -439,15 +444,6 @@ const sidebarGroups: SidebarNavGroup[] = [
     icon: TrendingUp,
     items: [
       { id: "badges", title: "رشد و اعتبار", icon: Award },
-      { id: "growth-tools", title: "ابزارهای رشد", icon: Rocket, href: "/me/revenue?view=promotions" },
-    ],
-  },
-  {
-    id: "plus",
-    title: "رواج پلاس",
-    icon: Star,
-    items: [
-      { id: "ravaj-plus", title: "رواج پلاس و اشتراک", icon: Star, href: "/me/revenue?view=pro" },
     ],
   },
   {
@@ -905,6 +901,8 @@ function DashboardTabContent({
       return <SavedDashboardPanel />;
     case "following":
       return <FollowingDashboardPanel />;
+    case "followed-people":
+      return <FollowedPeopleDashboardPanel />;
     case "reminders":
       return <RemindersDashboardPanel />;
     case "rewards":
