@@ -6,6 +6,9 @@ import { CheckCircle2, ClipboardCopy, Clock3, CreditCard, FileUp, LoaderCircle, 
 
 type Transfer = {
   id: string;
+  purpose?: "wallet_topup" | "campaign_support";
+  campaignTitle?: string | null;
+  campaignSlug?: string | null;
   amount: number;
   cardNumber: string;
   cardholderName: string;
@@ -53,6 +56,7 @@ export default function CardTransferClient({ id }: { id: string }) {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, []);
+  const isCampaignSupport = transfer?.purpose === "campaign_support";
   const remaining = transfer ? Math.max(0, Math.ceil((new Date(transfer.expiresAt).getTime() - now) / 1000)) : 0;
   const status = transfer?.status === "awaiting_receipt" && remaining === 0 && now > 0 ? "expired" : transfer?.status;
   const minutes = String(Math.floor(remaining / 60)).padStart(2, "0");
@@ -88,7 +92,7 @@ export default function CardTransferClient({ id }: { id: string }) {
     <main dir="rtl" className="min-h-dvh bg-[#fbf9ff] px-3 py-6 text-slate-950 sm:px-5">
       <div className="mx-auto w-full max-w-2xl space-y-4">
         <header className="rounded-[28px] border border-violet-100 bg-white p-5 shadow-sm sm:p-7">
-          <div className="flex items-center gap-3"><span className="grid h-12 w-12 place-items-center rounded-2xl bg-violet-100 text-violet-700"><CreditCard className="h-6 w-6" /></span><div><h1 className="text-xl font-black sm:text-2xl">شارژ کیف پول با کارت‌به‌کارت</h1><p className="mt-1 text-xs font-bold text-slate-500">پرداخت دستی با بررسی رسید توسط ادمین رواج</p></div></div>
+          <div className="flex items-center gap-3"><span className="grid h-12 w-12 place-items-center rounded-2xl bg-violet-100 text-violet-700"><CreditCard className="h-6 w-6" /></span><div><h1 className="text-xl font-black sm:text-2xl">{isCampaignSupport ? "پرداخت همراهی با کارت‌به‌کارت" : "شارژ کیف پول با کارت‌به‌کارت"}</h1><p className="mt-1 text-xs font-bold text-slate-500">پرداخت دستی با بررسی رسید توسط ادمین رواج</p></div></div>
         </header>
         {loading ? <div className="grid h-36 place-items-center rounded-3xl bg-white"><LoaderCircle className="h-6 w-6 animate-spin text-violet-700" /></div> : null}
         {error ? <p role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-bold text-rose-700">{error}</p> : null}
@@ -100,6 +104,7 @@ export default function CardTransferClient({ id }: { id: string }) {
                 <span className="text-xs font-black text-slate-500">مبلغ قابل انتقال</span>
                 <span className="text-2xl font-black text-violet-700">{money(transfer.amount)}</span>
               </div>
+              {isCampaignSupport && transfer.campaignTitle ? <p className="mt-3 text-sm font-black text-violet-700">همراهی: {transfer.campaignTitle}</p> : null}
               <div className="mt-5 rounded-2xl bg-violet-50/70 p-4">
                 <p className="text-xs font-bold text-violet-700">شماره کارت مقصد</p>
                 <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
@@ -109,7 +114,7 @@ export default function CardTransferClient({ id }: { id: string }) {
                 <p className="mt-3 text-sm font-black text-slate-800">{transfer.cardholderName} — {transfer.bankName}</p>
               </div>
               <div className={`mt-4 flex items-center justify-between gap-3 rounded-2xl p-4 ${status === "awaiting_receipt" ? "bg-amber-50 text-amber-800" : status === "approved" ? "bg-emerald-50 text-emerald-700" : status === "rejected" || status === "expired" ? "bg-rose-50 text-rose-700" : "bg-violet-50 text-violet-700"}`}>
-                <div className="flex min-w-0 items-center gap-2"><ShieldCheck className="h-5 w-5 shrink-0" /><span className="text-xs font-black leading-6">{statusText[status || ""] || status}</span></div>
+                <div className="flex min-w-0 items-center gap-2"><ShieldCheck className="h-5 w-5 shrink-0" /><span className="text-xs font-black leading-6">{status === "approved" && isCampaignSupport ? "واریز تأیید و حمایت به همراهی اختصاص یافت" : statusText[status || ""] || status}</span></div>
                 {status === "awaiting_receipt" ? <span dir="ltr" className="inline-flex shrink-0 items-center gap-1 text-xl font-black tabular-nums"><Clock3 className="h-4 w-4" />{minutes}:{seconds}</span> : status === "approved" ? <CheckCircle2 className="h-6 w-6" /> : status === "rejected" || status === "expired" ? <XCircle className="h-6 w-6" /> : null}
               </div>
               {transfer.reviewReason ? <p className="mt-3 rounded-xl bg-rose-50 p-3 text-xs font-bold leading-6 text-rose-700">توضیح بررسی: {transfer.reviewReason}</p> : null}
@@ -129,10 +134,10 @@ export default function CardTransferClient({ id }: { id: string }) {
               </section>
             ) : null}
             {transfer.hasReceipt ? <a href={`/api/me/wallet/card-to-card/${encodeURIComponent(id)}/receipt`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-4 text-xs font-bold text-violet-700 ring-1 ring-violet-100">مشاهده رسید ارسالی</a> : null}
-            <p className="rounded-2xl bg-amber-50 p-4 text-xs font-bold leading-6 text-amber-800">موجودی کیف پول فقط پس از مشاهده دریافت واقعی وجه در حساب بانکی و تأیید ادمین افزایش می‌یابد. در صورت انقضای مهلت، برای رسید جدید از کیف پول یک درخواست تازه بساز.</p>
+            <p className="rounded-2xl bg-amber-50 p-4 text-xs font-bold leading-6 text-amber-800">{isCampaignSupport ? "این پرداخت فقط پس از بررسی واقعی انتقال وجه، تأیید ادمین و بررسی مجدد ظرفیت و حساب تسویه به همراهی اختصاص پیدا می‌کند. در صورت تغییر شرایط همراهی، بازپرداخت احتمالی باید جداگانه بررسی شود." : "موجودی کیف پول فقط پس از مشاهده دریافت واقعی وجه در حساب بانکی و تأیید ادمین افزایش می‌یابد. در صورت انقضای مهلت، برای رسید جدید از کیف پول یک درخواست تازه بساز."}</p>
           </>
         ) : null}
-        <div className="text-center"><Link href="/me?view=wallet" className="inline-flex min-h-11 items-center rounded-xl bg-white px-5 text-xs font-black text-violet-700 ring-1 ring-violet-100">بازگشت به کیف پول</Link></div>
+        <div className="text-center"><Link href={isCampaignSupport && transfer?.campaignSlug ? `/hamrahi/${encodeURIComponent(transfer.campaignSlug)}` : "/me?view=wallet"} className="inline-flex min-h-11 items-center rounded-xl bg-white px-5 text-xs font-black text-violet-700 ring-1 ring-violet-100">{isCampaignSupport ? "بازگشت به همراهی" : "بازگشت به کیف پول"}</Link></div>
       </div>
     </main>
   );

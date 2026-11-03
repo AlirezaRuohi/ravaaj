@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { PaymentPurpose } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { getSessionUserId } from "@/lib/auth/session";
 import { cardTransferStatus } from "@/lib/payments/card-transfer";
@@ -12,8 +13,11 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   if (id.length > 100) return NextResponse.json({ message: "شناسه نامعتبر است." }, { status: 400 });
   const row = await prisma.cardTransferTopup.findFirst({
     where: { id, userId },
-    select: { id: true, amount: true, cardNumber: true, cardholderName: true, bankName: true, expiresAt: true, status: true, createdAt: true, submittedAt: true, reviewedAt: true, reviewReason: true, transferReference: true },
+    select: { id: true, amount: true, cardNumber: true, cardholderName: true, bankName: true, expiresAt: true, status: true, createdAt: true, submittedAt: true, reviewedAt: true, reviewReason: true, transferReference: true,
+      payment: { select: { purpose: true, campaign: { select: { title: true, slug: true } } } },
+    },
   });
   if (!row) return NextResponse.json({ message: "درخواست کارت‌به‌کارت پیدا نشد." }, { status: 404 });
-  return NextResponse.json({ topup: { ...row, status: cardTransferStatus(row), hasReceipt: Boolean(row.submittedAt) } }, { headers: { "Cache-Control": "private, no-store" } });
+  const { payment, ...topup } = row;
+  return NextResponse.json({ topup: { ...topup, purpose: payment.purpose === PaymentPurpose.campaign_support ? "campaign_support" : "wallet_topup", campaignTitle: payment.campaign?.title ?? null, campaignSlug: payment.campaign?.slug ?? null, status: cardTransferStatus(row), hasReceipt: Boolean(row.submittedAt) } }, { headers: { "Cache-Control": "private, no-store" } });
 }

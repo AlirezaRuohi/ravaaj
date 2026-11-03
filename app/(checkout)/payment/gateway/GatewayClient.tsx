@@ -287,7 +287,8 @@ export default function GatewayClient({ initialParams }: { initialParams: Gatewa
       }
       return;
     }
-    const payload = JSON.stringify({ decision, attemptToken: topupAttempt || undefined, purpose: isWalletTopup || isRevenuePurchase ? purpose : undefined, workspaceId: isRevenuePurchase ? workspaceId || undefined : undefined, promotionOrderId: promotionOrderId || undefined, planKey: planKey || undefined, billingCycle: isSubscriptionPurchase ? billingCycle : undefined, insightSlug: insightSlug || undefined, useWallet: useWallet && walletAllowed && !isWalletTopup && !isRevenuePurchase, gatewayKey: selectedGateway || undefined, amountLabel: verifiedAmount, title: verifiedTitle, orderReference, campaignSlug, rewardId, needSlug, privacyMode, hideAmount, publicDisplayName, recipientName, recipientPhone, shippingProvince, shippingCity, shippingAddress, postalCode, saveShippingAddress, savedAddressId: addressMode === "saved" ? selectedSavedAddressId : undefined, addressLabel });
+    const manualCampaignTransfer = Boolean(campaignSlug && selectedGateway === "card-to-card" && !useWallet);
+    const payload = JSON.stringify({ decision: manualCampaignTransfer ? "manual" : decision, attemptToken: topupAttempt || undefined, purpose: isWalletTopup || isRevenuePurchase ? purpose : undefined, workspaceId: isRevenuePurchase ? workspaceId || undefined : undefined, promotionOrderId: promotionOrderId || undefined, planKey: planKey || undefined, billingCycle: isSubscriptionPurchase ? billingCycle : undefined, insightSlug: insightSlug || undefined, useWallet: useWallet && walletAllowed && !isWalletTopup && !isRevenuePurchase, gatewayKey: selectedGateway || undefined, amountLabel: verifiedAmount, title: verifiedTitle, orderReference, campaignSlug, rewardId, needSlug, privacyMode, hideAmount, publicDisplayName, recipientName, recipientPhone, shippingProvince, shippingCity, shippingAddress, postalCode, saveShippingAddress, savedAddressId: addressMode === "saved" ? selectedSavedAddressId : undefined, addressLabel });
     // A deliberate new decision/body gets a fresh key. Only an ambiguous network
     // retry reuses the same key, so a lost response cannot create a duplicate.
     const previous = retryableAttempt.current;
@@ -397,7 +398,7 @@ export default function GatewayClient({ initialParams }: { initialParams: Gatewa
                             name="gateway"
                             value={gateway.key}
                             checked={selected}
-                            onChange={() => setSelectedGateway(gateway.key)}
+                            onChange={() => { setSelectedGateway(gateway.key); if (gateway.key === "card-to-card") setUseWallet(false); }}
                             className="h-4 w-4 accent-violet-700"
                           />
                         </div>
@@ -441,7 +442,7 @@ export default function GatewayClient({ initialParams }: { initialParams: Gatewa
                   <input
                     type="checkbox"
                     checked={useWallet}
-                    onChange={(event) => setUseWallet(event.target.checked)}
+                    onChange={(event) => { setUseWallet(event.target.checked); if (event.target.checked && selectedGateway === "card-to-card") setSelectedGateway(""); }}
                     className="h-4 w-4 accent-violet-700"
                     aria-label="استفاده از موجودی کیف پول"
                   />
@@ -514,7 +515,7 @@ export default function GatewayClient({ initialParams }: { initialParams: Gatewa
           className="mt-4 inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-violet-700 px-5 text-sm font-black text-white transition hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {loading === "success" ? <Loader2 className="h-5 w-5 animate-spin" /> : <CheckCircle2 className="h-5 w-5" />}
-          {isWalletTopup ? (selectedGateway === "card-to-card" ? "دریافت شماره کارت و ثبت رسید" : "ادامه و شارژ کیف پول") : walletPlan.gatewayAmount === 0 && useWallet ? "پرداخت از کیف پول" : "ادامه و پرداخت"}
+          {isWalletTopup ? (selectedGateway === "card-to-card" ? "دریافت شماره کارت و ثبت رسید" : "ادامه و شارژ کیف پول") : campaignSlug && selectedGateway === "card-to-card" && !useWallet ? "دریافت شماره کارت و ثبت رسید" : walletPlan.gatewayAmount === 0 && useWallet ? "پرداخت از کیف پول" : "ادامه و پرداخت"}
         </button>
       </section>
       {addressModalOpen && rewardInfo?.requiresShipping ? (

@@ -18,7 +18,7 @@ export async function GET() {
   if (!userId) return NextResponse.json({ message: "برای مشاهده روش پرداخت وارد شو." }, { status: 401 });
   const [config, rows] = await Promise.all([
     prisma.cardTransferConfig.findUnique({ where: { id: "main" } }),
-    prisma.cardTransferTopup.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, take: 10, select: { id: true, amount: true, status: true, expiresAt: true, submittedAt: true, createdAt: true } }),
+    prisma.cardTransferTopup.findMany({ where: { userId, payment: { purpose: PaymentPurpose.wallet_topup } }, orderBy: { createdAt: "desc" }, take: 10, select: { id: true, amount: true, status: true, expiresAt: true, submittedAt: true, createdAt: true } }),
   ]);
   const enabled = Boolean(config?.enabled && normalizeCardNumber(config.cardNumber) && config.cardholderName && config.bankName && privateBlobCommandOptions());
   return NextResponse.json({

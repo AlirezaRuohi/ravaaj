@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
-import { isCreatorSettlementVerified } from "@/lib/campaign-settlement";
+import { campaignCheckoutSettlementReady } from "@/lib/payments/campaign-settlement-access";
+import { campaignWalletCanProcess } from "@/lib/payments/gateways";
+import { privateBlobCommandOptions } from "@/lib/media/blob-config";
+import { normalizeCardNumber } from "@/lib/payments/card-transfer";
 import { decodeSlug } from "@/lib/slugify";
 import { listAvailablePaymentGateways } from "@/lib/payments/gateways";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
@@ -23,6 +26,8 @@ export async function GET(request: Request) {
   const campaign = await prisma.campaign.findUnique({
     where: { slug: decodeSlug(campaignSlug) },
     select: {
+      ownerWorkspaceId: true,
+      creatorId: true,
       lifecycleStatus: true,
       paymentEnabled: true,
       endAt: true,
@@ -32,7 +37,19 @@ export async function GET(request: Request) {
   });
   if (!campaign) return NextResponse.json({ message: "همراهی برای انتخاب درگاه پیدا نشد." }, { status: 404 });
 
-  const settlementVerified = isCreatorSettlementVerified(campaign.creator?.creator?.metadata);
+  const settlementVerified = await campaignCheckoutSettlementReady(campaign);
   const gateways = await listAvailablePaymentGateways(userId, { campaign, settlementVerified });
+  if (campaignWalletCanProcess(campaign, settlementVerified)) {
+    const config = await prisma.cardTransferConfig.findUnique({ where: { id: "main" } });
+    if (config?.enabled && normalizeCardNumber(config.cardNumber) && config.cardholderName && config.bankName && privateBlobCommandOptions()) {
+      gateways.push({
+        key: "card-to-card",
+        displayName: "کارت‌به‌کارت",
+        description: "۱۵ دقیقه فرصت ارسال رسید؛ تخصیص وجه پس از تأیید ادمین",
+        brand: "ravaj",
+        mode: "live",
+      });
+    }
+  }
   return NextResponse.json({ gateways });
 }

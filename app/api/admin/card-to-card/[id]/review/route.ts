@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { isSameOriginMutation } from "@/lib/http/same-origin";
-import { Prisma, PaymentStatus } from "@prisma/client";
+import { Prisma, PaymentPurpose, PaymentMethod, PaymentStatus } from "@prisma/client";
+import { validateManualCampaignApproval, completeManualCampaignApproval, ManualCampaignApprovalBlocked } from "@/lib/payments/manual-campaign-approval";
+import { persistPaymentLifecycleNotification } from "@/lib/notifications/phase4-events";
 import { prisma } from "@/lib/db/prisma";
 import { getAdminSession } from "@/lib/auth/admin-auth";
 import { hasPermission } from "@/lib/auth/admin-rbac";
@@ -39,17 +41,23 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const { id } = await params;
   if (!id || id.length > 100) return NextResponse.json({ message: "شناسه نامعتبر است." }, { status: 400 });
   const row = await prisma.cardTransferTopup.findUnique({
-    where: { id }, include: { user: { select: { status: true } } },
+    where: { id }, include: { user: { select: { status: true } }, payment: true },
   });
   if (!row) return NextResponse.json({ message: "درخواست پیدا نشد." }, { status: 404 });
   if (row.status !== "pending_review" || !row.receiptBlobPath || !row.receiptHash || !row.submittedAt) {
     return NextResponse.json({ message: "فقط رسید ثبت‌شده و در انتظار بررسی قابل تصمیم‌گیری است." }, { status: 409 });
+  }
+  if ((row.payment.purpose !== PaymentPurpose.wallet_topup && row.payment.purpose !== PaymentPurpose.campaign_support) || row.payment.method !== PaymentMethod.manual_card_to_card) {
+    return NextResponse.json({ message: "نوع پرداخت دستی قابل بررسی نیست." }, { status: 409 });
   }
   if (approval && row.user.status !== "active") {
     return NextResponse.json({ message: "حساب کاربر فعال نیست. تأیید مالی تا بررسی وضعیت حساب متوقف است." }, { status: 409 });
   }
   try {
     await prisma.$transaction(async (tx) => {
+      const manualCampaign = approval && row.payment.purpose === PaymentPurpose.campaign_support
+        ? await validateManualCampaignApproval(tx, row.payment)
+        : null;
       const changed = await tx.cardTransferTopup.updateMany({
         where: { id, status: "pending_review", receiptBlobPath: { not: null } },
         data: {
@@ -70,8 +78,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         outcome: approval ? "success" : "failed",
         metadataPatch: { manualReviewRequired: true, bankReference: approval ? reference : null },
       });
-      if (result.duplicate) throw new Error("CARD_TRANSFER_PAYMENT_CONFLICT");
+      if (result.duplicate || result.payment.status !== (approval ? PaymentStatus.success : PaymentStatus.failed)) throw new Error("CARD_TRANSFER_PAYMENT_CONFLICT");
       if (approval) await tx.payment.update({ where: { id: row.paymentId }, data: { gatewayRef: reference } });
+      if (manualCampaign) await completeManualCampaignApproval(tx, row.payment, manualCampaign);
+      await persistPaymentLifecycleNotification(tx, {
+        id: row.paymentId, userId: row.userId, status: result.payment.status,
+        amount: row.amount, orderCode: result.payment.orderCode, title: row.payment.title,
+      });
       await appendAdminAudit(tx, {
         actorAdminId: admin.adminId, actorEmail: admin.email,
         ipAddress: getClientIp(request), userAgent: request.headers.get("user-agent") ?? undefined,
@@ -85,11 +98,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted, timeout: 20000 });
     return NextResponse.json({
       ok: true, status: approval ? "approved" : "rejected",
-      message: approval ? "واریز تأیید شد و کیف پول دقیقاً یک بار شارژ شد." : "رسید رد شد و موجودی کیف پول تغییری نکرد.",
+      message: approval ? (row.payment.purpose === PaymentPurpose.campaign_support ? "واریز تأیید شد و حمایت به همراهی اختصاص یافت." : "واریز تأیید شد و کیف پول دقیقاً یک بار شارژ شد.") : "رسید رد شد؛ در صورت دریافت واقعی وجه، بازپرداخت باید جداگانه بررسی شود.",
     });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       return NextResponse.json({ message: "این شناسه تراکنش بانکی قبلاً برای شارژ دیگری استفاده شده است." }, { status: 409 });
+    }
+    if (error instanceof ManualCampaignApprovalBlocked) {
+      return NextResponse.json({ message: error.message }, { status: 409 });
     }
     if (error instanceof Error && error.message.startsWith("CARD_TRANSFER_")) {
       return NextResponse.json({ message: "این درخواست قبلاً بررسی شده یا وضعیت پرداخت تغییر کرده است." }, { status: 409 });
