@@ -54,6 +54,7 @@ import {
 } from "@/components/media/UploadRulesDialog";
 import { showDashboardToast } from "@/components/dashboard/DashboardToast";
 import { ModalPortal } from "@/components/dashboard/ModalPortal";
+import { AccountMergeConfirmation } from "@/components/auth/AccountMergeConfirmation";
 import { useHasMounted } from "@/lib/hooks/useHasMounted";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { toEnglishDigits } from "@/lib/auth/phone";
@@ -975,7 +976,7 @@ function EmailVerificationModal({
   onVerify,
   onEditEmail,
   mergeSourceUserId,
-  onConfirmMerge,
+  onMergeCompleted,
   onRejectMerge,
 }: {
   open: boolean;
@@ -995,7 +996,7 @@ function EmailVerificationModal({
   onVerify: () => void;
   onEditEmail: () => void;
   mergeSourceUserId: string | null;
-  onConfirmMerge: () => void;
+  onMergeCompleted: () => void;
   onRejectMerge: () => void;
 }) {
   if (!open) return null;
@@ -1135,15 +1136,12 @@ function EmailVerificationModal({
                 </div>
 
                 {mergeSourceUserId ? (
-                  <div role="alert" className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4">
-                    <p className="text-sm font-black text-amber-900">این ایمیل متعلق به حساب دیگری است</p>
-                    <p className="mt-2 text-xs font-bold leading-7 text-amber-900">اگر ادامه بدهی، حساب قبلی دیگر به صورت مستقل قابل ورود نخواهد بود و اطلاعات، محصولات و سوابق مرتبط آن به حساب فعلی منتقل می‌شود. ممکن است شماره قبلی دیگر برای ورود در دسترس نباشد. این تغییر به صورت خودکار قابل بازگشت نیست.</p>
-                    <p className="mt-2 text-xs font-bold text-amber-900">آیا با ادغام حساب قبلی در حساب فعلی موافقی؟</p>
-                    <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-                      <button type="button" disabled={busy} onClick={onRejectMerge} className="min-h-11 flex-1 rounded-xl border border-amber-300 bg-white px-3 text-xs font-black text-amber-900 disabled:opacity-50">خیر، حساب‌ها جدا بمانند</button>
-                      <button type="button" disabled={busy || expired} onClick={onConfirmMerge} className="min-h-11 flex-1 rounded-xl bg-amber-800 px-3 text-xs font-black text-white disabled:opacity-50">{busy ? "در حال بررسی…" : "بله، ادغام حساب‌ها را تأیید می‌کنم"}</button>
-                    </div>
-                  </div>
+                  <AccountMergeConfirmation
+                    mergeIntentToken={mergeSourceUserId}
+                    identityLabel="ایمیل"
+                    onCancel={onRejectMerge}
+                    onCompleted={onMergeCompleted}
+                  />
                 ) : (
                   <button
                     type="submit"
@@ -2270,7 +2268,7 @@ export default function AccountDashboardPanel() {
     }
   }
 
-  async function verifyAndLinkEmail(consentToMerge = false) {
+  async function verifyAndLinkEmail() {
     const normalizedCode = normalizeEmailOtpInput(emailCode);
     setEmailFeedback(null);
     if (normalizedCode.length !== 5) {
@@ -2287,16 +2285,12 @@ export default function AccountDashboardPanel() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({
-          email: emailDraft.trim().toLowerCase(),
-          code: normalizedCode,
-          ...(consentToMerge && emailMergeSourceUserId ? { consentToMerge: true, expectedMergeSourceUserId: emailMergeSourceUserId } : {}),
-        }),
+        body: JSON.stringify({ email: emailDraft.trim().toLowerCase(), code: normalizedCode }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        if (data.requiresMergeConsent && typeof data.mergeSourceUserId === "string") {
-          setEmailMergeSourceUserId(data.mergeSourceUserId);
+        if (data.requiresMergeConsent && typeof data.mergeIntentToken === "string") {
+          setEmailMergeSourceUserId(data.mergeIntentToken);
           return;
         }
         setEmailMergeSourceUserId(null);
@@ -3014,7 +3008,15 @@ export default function AccountDashboardPanel() {
         onVerify={() => void verifyAndLinkEmail()}
         onEditEmail={editPendingEmail}
         mergeSourceUserId={emailMergeSourceUserId}
-        onConfirmMerge={() => void verifyAndLinkEmail(true)}
+        onMergeCompleted={() => {
+          setEmailMergeSourceUserId(null);
+          setEmailStep("idle");
+          setEmailCode("");
+          setEmailFeedback(null);
+          setEmailModalOpen(false);
+          void refresh();
+          showDashboardToast({ type: "success", title: "حساب‌ها با احراز مالکیت ادغام شدند" });
+        }}
         onRejectMerge={() => { setEmailMergeSourceUserId(null); setEmailStep("idle"); setEmailCode(""); setEmailFeedback(null); }}
       />
 
