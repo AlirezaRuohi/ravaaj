@@ -6,7 +6,7 @@ import { getAdminSession } from "@/lib/auth/admin-auth";
 import { hasPermission } from "@/lib/auth/admin-rbac";
 import { readBoundedJsonObject } from "@/lib/http/bounded-json";
 import { appendAdminAudit } from "@/lib/admin/audit-service";
-import { creditWalletTopup } from "@/lib/wallet/service";
+import { finalizePaymentAttempt } from "@/lib/payments/payment-lifecycle";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
 
 export const dynamic = "force-dynamic";
@@ -60,14 +60,18 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         },
       });
       if (changed.count !== 1) throw new Error("CARD_TRANSFER_ALREADY_REVIEWED");
-      const paymentChanged = await tx.payment.updateMany({
-        where: { id: row.paymentId, userId: row.userId, status: PaymentStatus.pending_gateway },
-        data: approval
-          ? { status: PaymentStatus.success, verifiedAt: new Date(), gatewayRef: reference }
-          : { status: PaymentStatus.failed, failedAt: new Date() },
+      const payment = await tx.payment.findFirst({
+        where: { id: row.paymentId, userId: row.userId, amount: row.amount, status: PaymentStatus.pending_gateway },
+        select: { id: true },
       });
-      if (paymentChanged.count !== 1) throw new Error("CARD_TRANSFER_PAYMENT_CONFLICT");
-      if (approval) await creditWalletTopup(tx, { userId: row.userId, paymentId: row.paymentId, amount: row.amount });
+      if (!payment) throw new Error("CARD_TRANSFER_PAYMENT_CONFLICT");
+      const result = await finalizePaymentAttempt(tx, {
+        paymentId: row.paymentId,
+        outcome: approval ? "success" : "failed",
+        metadataPatch: { manualReviewRequired: true, bankReference: approval ? reference : null },
+      });
+      if (result.duplicate) throw new Error("CARD_TRANSFER_PAYMENT_CONFLICT");
+      if (approval) await tx.payment.update({ where: { id: row.paymentId }, data: { gatewayRef: reference } });
       await appendAdminAudit(tx, {
         actorAdminId: admin.adminId, actorEmail: admin.email,
         ipAddress: getClientIp(request), userAgent: request.headers.get("user-agent") ?? undefined,
