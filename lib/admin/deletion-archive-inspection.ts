@@ -1,51 +1,11 @@
-import { ReviewStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { findMediaReferences } from "@/lib/media/references";
+import { planProductPurge, planUserPurge } from "@/lib/admin/deletion-archive-purge-plan";
 
 export type PurgeBlocker = { code: string; label: string; count: number };
-export type PurgeInspection = { status: "blocked" | "clear" | "unknown"; blockers: PurgeBlocker[]; message: string };
+export type PurgeInspection = { status: "blocked" | "clear" | "unknown"; blockers: PurgeBlocker[]; automatic?: PurgeBlocker[]; message: string };
 export type PurgeKind = "products" | "media" | "users" | "comments" | "replies" | "tickets"
   | "ticketMessages" | "complaints" | "needs" | "campaigns" | "blog" | "categories" | "referralLinks";
-
-const productLabels: Record<string, string> = {
-  campaigns: "همراهی‌های متصل", discussions: "گفت‌وگوهای محصول",
-  promotionOrders: "سفارش‌های تبلیغاتی", reactions: "واکنش‌های کاربران",
-  entityInteractions: "تعامل‌های ثبت‌شده", analyticsEvents: "رویدادهای تحلیلی",
-  interactionEvents: "رویدادهای تعامل", analyticsDaily: "گزارش‌های روزانه",
-  growthFeedbackForms: "فرم‌های بازخورد", performanceAlertRules: "قوانین هشدار عملکرد",
-  specialOffers: "پیشنهادهای ویژه",
-};
-
-const userLabels: Record<string, string> = {
-  products: "محصولات", needs: "نیازها", campaigns: "همراهی‌ها", payments: "پرداخت‌ها",
-  campaignOrders: "سفارش‌های همراهی", campaignStopRequests: "درخواست‌های توقف همراهی",
-  discussionReports: "گزارش‌های گفت‌وگو", discussions: "گفت‌وگوها", replies: "پاسخ‌ها",
-  reactions: "واکنش‌ها", interactions: "تعامل‌ها", notifications: "اعلان‌ها",
-  notificationPushSubscriptions: "اشتراک‌های اعلان", notificationDeliveries: "ارسال‌های اعلان",
-  notificationEventsOwned: "رویدادهای اعلان", notificationEventsActed: "اقدام‌های اعلان",
-  supportTickets: "تیکت‌های پشتیبانی", paymentGatewayAccess: "دسترسی‌های درگاه پرداخت",
-  launchReminders: "یادآوری‌های رونمایی", contactMessages: "پیام‌های تماس",
-  mediaUploadSessions: "نشست‌های آپلود رسانه", mediaQuotaLedgers: "سوابق سهمیه رسانه",
-  mediaProcessingJobs: "پردازش‌های رسانه", mediaAssets: "فایل‌های رسانه",
-  mediaMetricEvents: "رویدادهای رسانه", walletTransactions: "تراکنش‌های کیف پول",
-  walletReservations: "رزروهای کیف پول", createdWorkspaces: "فضاهای کاری ایجادشده",
-  workspaceMemberships: "عضویت‌های فضای کاری", workspaceInvitesSent: "دعوت‌های فضای کاری",
-  collaborationInvitesSent: "دعوت‌های همکاری ارسال‌شده",
-  collaborationInvitesReceived: "دعوت‌های همکاری دریافت‌شده",
-  publicTeamMemberships: "عضویت‌های تیم عمومی", productsCreated: "محصولات ایجادشده در فضای کاری",
-  needsCreated: "نیازهای ایجادشده در فضای کاری", campaignsCreated: "همراهی‌های ایجادشده در فضای کاری",
-  promotionOrdersCreated: "سفارش‌های تبلیغاتی ساخته‌شده", analyticsEvents: "رویدادهای تحلیلی",
-  productAnalyticsEvents: "رویدادهای تحلیل محصولات",
-  productInteractionEvents: "رویدادهای تعامل محصولات",
-  b2bPurchasesCreated: "خریدهای سازمانی", needDemandSignals: "سیگنال‌های تقاضا",
-  followedWorkspaces: "پروفایل‌ها و فضاهای دنبال‌شده", passwordResetRequests: "درخواست‌های بازیابی رمز",
-  passwordHistories: "سوابق رمز عبور", plusGiftGrants: "سوابق دسترسی پلاس",
-  growthFeedbackFormsCreated: "فرم‌های بازخورد ایجادشده",
-  growthFeedbackResponses: "پاسخ‌های فرم بازخورد",
-  performanceAlertRulesCreated: "قوانین هشدار ایجادشده",
-  productSpecialOffersCreated: "پیشنهادهای ویژه ساخته‌شده",
-  referrals: "سوابق دعوت کاربران", mergedAccounts: "حساب‌های ادغام‌شده",
-};
 
 function one(code: string, label: string, count = 1): PurgeBlocker {
   return { code, label, count };
@@ -55,12 +15,12 @@ function addCounts(items: PurgeBlocker[], counts: object, names: Record<string, 
     if (typeof count === "number" && count > 0) items.push(one(code, names[code] || code, count));
   }
 }
-function inspection(blockers: PurgeBlocker[]): PurgeInspection {
+function inspection(blockers: PurgeBlocker[], automatic: PurgeBlocker[] = []): PurgeInspection {
   return blockers.length ? {
-    status: "blocked", blockers,
+    status: "blocked", blockers, automatic,
     message: "حذف دائمی به دلیل وابستگی‌های زیر مسدود است. موارد باید جداگانه بررسی و تعیین تکلیف شوند.",
   } : {
-    status: "clear", blockers: [],
+    status: "clear", blockers: [], automatic,
     message: "در بررسی اولیه وابستگی مسدودکننده‌ای پیدا نشد؛ سرور در زمان حذف مجدداً وضعیت و وابستگی‌ها را بررسی می‌کند.",
   };
 }
@@ -73,63 +33,13 @@ export async function inspectArchivePurgeDependencies(kind: PurgeKind, id: strin
   if (archive?.status !== "archived") return inspection([one("archive", "رکورد دیگر در وضعیت بایگانی نیست")]);
 
   if (kind === "products") {
-    const product = await prisma.product.findUnique({
-      where: { id },
-      select: {
-        status: true,
-        _count: { select: {
-          campaigns: true, discussions: true, promotionOrders: true, reactions: true,
-          entityInteractions: true, analyticsEvents: true, interactionEvents: true,
-          analyticsDaily: true, growthFeedbackForms: true, performanceAlertRules: true,
-          specialOffers: true,
-        } },
-      },
-    });
-    if (product?.status !== ReviewStatus.removed) return inspection([one("status", "وضعیت محصول تغییر کرده است")]);
-    const blockers: PurgeBlocker[] = [];
-    addCounts(blockers, product._count, productLabels);
-    return inspection(blockers);
+    const plan = await planProductPurge(prisma, id);
+    return inspection(plan.blockers, plan.automatic);
   }
 
   if (kind === "users") {
-    const user = await prisma.user.findUnique({
-      where: { id },
-      select: {
-        status: true,
-        adminAccount: { select: { id: true } },
-        creator: { select: { id: true } },
-        mergedInto: { select: { id: true } },
-        walletAccount: { select: { cashBalance: true, bonusBalance: true, reservedCash: true, reservedBonus: true } },
-        _count: { select: {
-          products: true, needs: true, campaigns: true, payments: true, campaignOrders: true,
-          campaignStopRequests: true, discussionReports: true, discussions: true, replies: true,
-          reactions: true, interactions: true, notifications: true, notificationPushSubscriptions: true,
-          notificationDeliveries: true, notificationEventsOwned: true, notificationEventsActed: true,
-          supportTickets: true, paymentGatewayAccess: true, launchReminders: true, contactMessages: true,
-          mediaUploadSessions: true, mediaQuotaLedgers: true, mediaProcessingJobs: true, mediaAssets: true,
-          mediaMetricEvents: true, walletTransactions: true, walletReservations: true, createdWorkspaces: true,
-          workspaceMemberships: true, workspaceInvitesSent: true, collaborationInvitesSent: true,
-          collaborationInvitesReceived: true, publicTeamMemberships: true, productsCreated: true,
-          needsCreated: true, campaignsCreated: true, promotionOrdersCreated: true, analyticsEvents: true,
-          productAnalyticsEvents: true, productInteractionEvents: true, b2bPurchasesCreated: true,
-          needDemandSignals: true, followedWorkspaces: true, passwordResetRequests: true,
-          passwordHistories: true, plusGiftGrants: true, growthFeedbackFormsCreated: true,
-          growthFeedbackResponses: true, performanceAlertRulesCreated: true, productSpecialOffersCreated: true,
-          referrals: true, mergedAccounts: true,
-        } },
-      },
-    });
-    if (!user || user.status !== "removed") return inspection([one("status", "وضعیت کاربر تغییر کرده است")]);
-    const blockers: PurgeBlocker[] = [];
-    if (user.adminAccount) blockers.push(one("adminAccount", "حساب مدیریتی متصل"));
-    if (user.creator) blockers.push(one("creator", "پروفایل سازنده متصل"));
-    if (user.mergedInto) blockers.push(one("mergedInto", "ادغام حساب با حساب دیگر"));
-    if (user.walletAccount && [
-      user.walletAccount.cashBalance, user.walletAccount.bonusBalance,
-      user.walletAccount.reservedCash, user.walletAccount.reservedBonus,
-    ].some((amount) => amount !== 0)) blockers.push(one("walletBalance", "مانده یا مبلغ رزروشده کیف پول"));
-    addCounts(blockers, user._count, userLabels);
-    return inspection(blockers);
+    const plan = await planUserPurge(prisma, id);
+    return inspection(plan.blockers, plan.automatic);
   }
 
   if (kind === "media") {

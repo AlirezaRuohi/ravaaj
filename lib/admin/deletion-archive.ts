@@ -5,6 +5,7 @@ import { deleteAdminProduct } from "@/lib/admin/product-management";
 import { deleteAdminUser } from "@/lib/admin/store";
 import { deleteMediaAsset } from "@/lib/admin/media-management";
 import { writeAdminAudit } from "@/lib/admin/audit-service";
+import { planProductPurge, planUserPurge } from "@/lib/admin/deletion-archive-purge-plan";
 
 export const ARCHIVE_ENTITY = "deletionArchive";
 export const KINDS = ["products", "media", "users", ...EXTRA_KINDS] as const;
@@ -27,7 +28,7 @@ export function isArchiveKind(value: string): value is ArchiveKind { return (KIN
 function errorResult(error: unknown): Result {
   const code = error && typeof error === "object" && "code" in error ? String(error.code) : "";
   if (code === "P2003" || code === "P2014") return { ok: false, status: 409, error: "این رکورد وابستگی داده‌ای دارد و حذف دائمی آن بدون بررسی وابستگی‌ها مجاز نیست." };
-  if (code === "P2025") return { ok: false, status: 409, error: "رکورد تغییر کرده است؛ صفحه را دوباره بارگذاری کن." };
+  if (code === "P2025" || code === "P2034") return { ok: false, status: 409, error: "رکورد در زمان حذف تغییر کرده است؛ دوباره بررسی کن." };
   throw error;
 }
 async function audit(actor: Actor, actionType: string, row: Snapshot, reason = row.reason) {
@@ -190,71 +191,41 @@ export async function manageDeletion(kind: ArchiveKind, id: string, action: "res
       if (!result.ok) return { ok: false, status: result.status, error: result.error };
       await prisma.adminRecord.delete({ where: { id: rec.id } });
     } else if (kind === "products") {
-      const product = await prisma.product.findUnique({
-        where: { id },
-        select: {
-          status: true,
-          _count: { select: {
-            campaigns: true, discussions: true, promotionOrders: true, reactions: true,
-            entityInteractions: true, analyticsEvents: true, interactionEvents: true,
-            analyticsDaily: true, growthFeedbackForms: true, performanceAlertRules: true,
-            specialOffers: true,
-          } },
-        },
-      });
-      if (product?.status !== ReviewStatus.removed) throw new Error("ARCHIVE_CHANGED");
-      if (Object.values(product._count).some((count) => count > 0)) {
-        return { ok: false, status: 409, error: "محصول سابقه همراهی، گفت‌وگو، سفارش، تعامل یا داده تحلیلی متصل دارد؛ حذف دائمی تا تعیین تکلیف همه وابستگی‌ها مسدود است." };
-      }
-      await prisma.$transaction(async (tx) => {
-        const product = await tx.product.findUnique({ where: { id }, select: { status: true } });
-        if (product?.status !== ReviewStatus.removed) throw new Error("ARCHIVE_CHANGED");
+      const deleted = await prisma.$transaction(async (tx) => {
+        const plan = await planProductPurge(tx, id);
+        if (plan.blockers.length) return false;
         await tx.product.delete({ where: { id } });
+        await tx.adminRecord.deleteMany({ where: { entity: "products", recordId: id } });
         await tx.adminRecord.delete({ where: { id: rec.id } });
-      });
+        return true;
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, timeout: 20000 });
+      if (!deleted) return { ok: false, status: 409, error: "محصول هنوز وابستگی محافظت‌شده دارد. بخش «بررسی امکان حذف دائمی» را دوباره بررسی کن." };
     } else {
-      const user = await prisma.user.findUnique({
-        where: { id },
-        select: {
-          status: true,
-          adminAccount: { select: { id: true } },
-          creator: { select: { id: true } },
-          mergedInto: { select: { id: true } },
-          walletAccount: { select: { cashBalance: true, bonusBalance: true, reservedCash: true, reservedBonus: true } },
-          _count: { select: {
-            products: true, needs: true, campaigns: true, payments: true, campaignOrders: true,
-            campaignStopRequests: true, discussionReports: true, discussions: true, replies: true,
-            reactions: true, interactions: true, notifications: true, notificationPushSubscriptions: true,
-            notificationDeliveries: true, notificationEventsOwned: true, notificationEventsActed: true,
-            supportTickets: true, paymentGatewayAccess: true, launchReminders: true, contactMessages: true,
-            mediaUploadSessions: true, mediaQuotaLedgers: true, mediaProcessingJobs: true, mediaAssets: true,
-            mediaMetricEvents: true, walletTransactions: true, walletReservations: true, createdWorkspaces: true,
-            workspaceMemberships: true, workspaceInvitesSent: true, collaborationInvitesSent: true,
-            collaborationInvitesReceived: true, publicTeamMemberships: true, productsCreated: true,
-            needsCreated: true, campaignsCreated: true, promotionOrdersCreated: true, analyticsEvents: true,
-            productAnalyticsEvents: true, productInteractionEvents: true, b2bPurchasesCreated: true,
-            needDemandSignals: true, followedWorkspaces: true, passwordResetRequests: true,
-            passwordHistories: true, plusGiftGrants: true, growthFeedbackFormsCreated: true,
-            growthFeedbackResponses: true, performanceAlertRulesCreated: true, productSpecialOffersCreated: true,
-            referrals: true, mergedAccounts: true,
-          } },
-        },
-      });
-      if (!user || user.status !== "removed" || user.adminAccount) throw new Error("ARCHIVE_CHANGED");
-      const hasMoney = user.walletAccount
-        ? [user.walletAccount.cashBalance, user.walletAccount.bonusBalance, user.walletAccount.reservedCash, user.walletAccount.reservedBonus].some((amount) => amount !== 0)
-        : false;
-      const hasLinkedRecords = Object.values(user._count).some((count) => count > 0);
-      if (user.creator || user.mergedInto || hasLinkedRecords || hasMoney) {
-        return { ok: false, status: 409, error: "کاربر سابقه محتوایی، مالی، تعاملی، رسانه‌ای یا سازمانی دارد؛ حذف دائمی تا تعیین تکلیف همه وابستگی‌ها مسدود است." };
-      }
-      await prisma.$transaction(async (tx) => {
-        const user = await tx.user.findUnique({ where: { id }, select: { status: true, adminAccount: { select: { id: true } } } });
-        if (user?.status !== "removed" || user.adminAccount) throw new Error("ARCHIVE_CHANGED");
+      const deleted = await prisma.$transaction(async (tx) => {
+        const plan = await planUserPurge(tx, id);
+        if (plan.blockers.length) return false;
+
+        await tx.notificationEvent.deleteMany({
+          where: {
+            ownerUserId: id,
+            actorAdminId: null,
+            deliveries: { every: { userId: id, adminId: null } },
+          },
+        });
+        await tx.launchReminder.deleteMany({ where: { userId: id } });
+        await tx.workspace.deleteMany({
+          where: {
+            id: "ws_personal_" + id,
+            createdByUserId: id,
+            type: "personal",
+          },
+        });
         await tx.user.delete({ where: { id } });
         await tx.adminRecord.deleteMany({ where: { entity: "userAdminProfiles", recordId: id } });
         await tx.adminRecord.delete({ where: { id: rec.id } });
-      });
+        return true;
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, timeout: 20000 });
+      if (!deleted) return { ok: false, status: 409, error: "حساب هنوز وابستگی محافظت‌شده دارد. بخش «بررسی امکان حذف دائمی» را دوباره بررسی کن." };
     }
     await audit(actor, "admin_deletion_permanent", snapshot, reason.trim());
     return { ok: true, message: "مورد برای همیشه از بایگانی حذف شد." };
