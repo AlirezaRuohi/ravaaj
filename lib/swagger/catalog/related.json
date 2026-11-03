@@ -752,6 +752,96 @@
           }
         }
       }
+    },
+    "/api/people/{username}/follow": {
+      "get": {
+        "tags": [
+          "هویت و تیم"
+        ],
+        "summary": "دریافت شمار دنبال‌کننده‌ها و وضعیت دنبال‌کردن پروفایل شخصی",
+        "operationId": "person_follow_get",
+        "parameters": [
+          {
+            "name": "username",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "نام کاربری صفحه شخصی"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "وضعیت و شمار دنبال‌کننده‌ها"
+          },
+          "404": {
+            "description": "پروفایل عمومی پیدا نشد"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "هویت و تیم"
+        ],
+        "summary": "دنبال‌کردن یا لغو دنبال‌کردن پروفایل شخصی",
+        "description": "نیازمند نشست کاربر و درخواست هم‌مبدأ؛ دنبال‌کردن پروفایل خصوصی مجاز نیست.",
+        "operationId": "person_follow_post",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "username",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "نام کاربری صفحه شخصی"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "active"
+                ],
+                "properties": {
+                  "active": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "وضعیت دنبال‌کردن ثبت شد"
+          },
+          "400": {
+            "description": "ورودی نامعتبر"
+          },
+          "401": {
+            "description": "ورود لازم است"
+          },
+          "403": {
+            "description": "درخواست معتبر نیست"
+          },
+          "404": {
+            "description": "پروفایل پیدا نشد"
+          },
+          "409": {
+            "description": "دنبال کردن پروفایل خود مجاز نیست"
+          }
+        }
+      }
     }
   }
 }
