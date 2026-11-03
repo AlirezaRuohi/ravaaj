@@ -46,11 +46,16 @@ for (const viewport of viewports) {
       await moreButton.click();
       const moreDialog = page.getByRole("dialog", { name: "منوی داشبورد" });
       await expect(moreDialog).toBeVisible();
-      await expect(moreDialog.getByText("رواج پلاس و اشتراک", { exact: true })).toBeVisible();
-      await expect(moreDialog.getByText("هویت و نمایش عمومی", { exact: true })).toBeVisible();
+      await expect(page.getByRole("button", { name: "بستن منو", exact: true })).toBeFocused();
+      await expect(moreDialog.getByText("رواج پلاس و اشتراک", { exact: true })).toHaveCount(0);
+      await expect(moreDialog.getByText("ابزارهای رشد", { exact: true })).toHaveCount(0);
+      await moreDialog.getByRole("button", { name: /^پیگیری‌های من/ }).click();
+      await expect(moreDialog.getByRole("link", { name: /پروفایل‌های دنبال‌شده/ })).toHaveAttribute("href", /view=followed-people/);
+      await moreDialog.getByRole("button", { name: /^هویت عمومی/ }).click();
+      await expect(moreDialog.getByRole("link", { name: /هویت و نمایش عمومی/ })).toBeVisible();
+      await moreDialog.getByRole("button", { name: /^اعلان‌ها/ }).click();
       await expect(moreDialog.getByRole("link", { name: /^اعلان‌ها/ })).toHaveAttribute("href", /view=notifications/);
       await expect(moreDialog.getByRole("link", { name: /تنظیمات اعلان/ })).toHaveAttribute("href", /view=notification-settings/);
-      await expect(page.getByRole("button", { name: "بستن منو", exact: true })).toBeFocused();
 
       await page.keyboard.press("Escape");
       await expect(moreDialog).toBeHidden();
