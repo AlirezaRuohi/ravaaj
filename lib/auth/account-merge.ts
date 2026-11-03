@@ -4,6 +4,7 @@ import { isUnclaimedProvisionalUser } from "@/lib/auth/provisional-access";
 import { redis } from "@/lib/redis";
 import { revokeUserSessions } from "@/lib/auth/session";
 import { hasExplicitAccountMergeConsent, type AccountMergeConsent } from "@/lib/auth/account-merge-consent";
+import { assertAuthorizedMergeIntent } from "@/lib/auth/account-merge-intent";
 import { mergeWalletAccounts } from "@/lib/wallet/service";
 
 export class AccountMergeConflictError extends Error {
@@ -517,6 +518,7 @@ export async function mergeUserAccounts(input: {
   verifiedEmail?: string;
   verifiedPhone?: string;
   consent?: AccountMergeConsent;
+  mergeIntentToken?: string;
   adminOverride?: AdminAccountMergeOverride;
 }) {
   if (!input.verifiedEmail && !input.verifiedPhone && !input.adminOverride) {
@@ -524,6 +526,15 @@ export async function mergeUserAccounts(input: {
   }
   if (!input.adminOverride && !hasExplicitAccountMergeConsent(input.consent, input.sourceUserId)) {
     throw new AccountMergeConflictError("MERGE_CONSENT_REQUIRED");
+  }
+  if (!input.adminOverride && !await assertAuthorizedMergeIntent({
+    token: input.mergeIntentToken,
+    sourceUserId: input.sourceUserId,
+    targetUserId: input.targetUserId,
+    sourceChannel: input.verifiedEmail ? "email" : "sms",
+    sourceIdentifier: input.verifiedEmail ?? input.verifiedPhone ?? "",
+  })) {
+    throw new AccountMergeConflictError("MERGE_TARGET_VERIFICATION_REQUIRED");
   }
   if (input.adminOverride && (!input.adminOverride.supportTicketId.trim() || input.adminOverride.reason.trim().length < 10)) {
     throw new AccountMergeConflictError("ادغام پشتیبانی به تیکت معتبر و دلیل کامل نیاز دارد.");
@@ -864,7 +875,7 @@ export async function mergeUserAccounts(input: {
   return result;
 }
 
-export async function linkVerifiedEmail(userId: string, email: string, consent?: AccountMergeConsent) {
+export async function linkVerifiedEmail(userId: string, email: string) {
   const normalizedEmail = email.trim().toLowerCase();
   const owner = await prisma.user.findUnique({
     where: { email: normalizedEmail },
@@ -876,18 +887,10 @@ export async function linkVerifiedEmail(userId: string, email: string, consent?:
       data: { email: normalizedEmail, emailVerifiedAt: new Date() },
     });
   }
-  if (!hasExplicitAccountMergeConsent(consent, owner.id)) {
-    throw new AccountMergeConflictError("MERGE_CONSENT_REQUIRED");
-  }
-  return mergeUserAccounts({
-    sourceUserId: owner.id,
-    targetUserId: userId,
-    verifiedEmail: normalizedEmail,
-    consent,
-  });
+  throw new AccountMergeConflictError("MERGE_CONSENT_REQUIRED");
 }
 
-export async function linkVerifiedPhone(userId: string, phone: string, consent?: AccountMergeConsent) {
+export async function linkVerifiedPhone(userId: string, phone: string) {
   const normalizedPhone = phone.trim();
   const owner = await prisma.user.findUnique({
     where: { phone: normalizedPhone },
@@ -899,15 +902,7 @@ export async function linkVerifiedPhone(userId: string, phone: string, consent?:
       data: { phone: normalizedPhone, phoneVerifiedAt: new Date() },
     });
   }
-  if (!hasExplicitAccountMergeConsent(consent, owner.id)) {
-    throw new AccountMergeConflictError("MERGE_CONSENT_REQUIRED");
-  }
-  return mergeUserAccounts({
-    sourceUserId: owner.id,
-    targetUserId: userId,
-    verifiedPhone: normalizedPhone,
-    consent,
-  });
+  throw new AccountMergeConflictError("MERGE_CONSENT_REQUIRED");
 }
 
 export async function createMergeSupportTicket(input: {

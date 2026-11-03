@@ -6,6 +6,7 @@ import { AccountMergeConflictError, createMergeSupportTicket, linkVerifiedPhone 
 import { publicUser } from "@/lib/auth/user-payload";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
 import { prisma } from "@/lib/db/prisma";
+import { createAccountMergeIntent } from "@/lib/auth/account-merge-intent";
 
 const otpIdentity = (userId: string, phone: string) => `account-phone:${userId}:${phone}`;
 
@@ -27,10 +28,7 @@ export async function POST(request: Request) {
   if (!verification.ok) return NextResponse.json({ message: verification.message }, { status: 400 });
 
   try {
-    const user = await linkVerifiedPhone(userId, phoneResult.phone, {
-      confirmed: body.consentToMerge === true,
-      expectedSourceUserId: typeof body.expectedMergeSourceUserId === "string" ? body.expectedMergeSourceUserId : null,
-    });
+    const user = await linkVerifiedPhone(userId, phoneResult.phone);
     await deleteOtp(identity);
     return NextResponse.json({ ok: true, user: publicUser(user), message: "شماره موبایل تأیید و به حساب متصل شد." });
   } catch (error) {
@@ -38,11 +36,15 @@ export async function POST(request: Request) {
       if (error.message === "MERGE_CONSENT_REQUIRED") {
         const owner = await prisma.user.findUnique({ where: { phone: phoneResult.phone }, select: { id: true } });
         if (!owner || owner.id === userId) return NextResponse.json({ message: "وضعیت حساب تغییر کرده است. دوباره تلاش کن." }, { status: 409 });
+        const mergeIntentToken = await createAccountMergeIntent({
+          sourceUserId: owner.id, targetUserId: userId, sourceChannel: "sms", sourceIdentifier: phoneResult.phone,
+        });
+        await deleteOtp(identity);
         return NextResponse.json({
           message: "اتصال این شماره به ادغام دو حساب نیاز دارد. بدون موافقت تو هیچ ادغامی انجام نمی‌شود.",
           errorCode: "ACCOUNT_MERGE_CONSENT_REQUIRED",
           requiresMergeConsent: true,
-          mergeSourceUserId: owner.id,
+          mergeIntentToken,
         }, { status: 409 });
       }
       if (error.message === "MERGE_SUPPORT_REQUIRED") {
