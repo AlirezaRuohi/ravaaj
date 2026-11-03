@@ -81,31 +81,9 @@ export default function GlobalTooltip() {
   const hideTimer = useRef<number | null>(null);
 
 
-  // عناصر جدید و تغییرکرده در همان زیرشاخه پردازش می‌شوند؛ عناصر موجود هنگام هاور یا فوکوس به‌صورت lazy منتقل می‌شوند.
-  useEffect(() => {
-    if (!mounted) return;
-    const migrateElement = (element: Element) => {
-      if (element.hasAttribute("title")) readTooltip(element);
-      element.querySelectorAll("[title]").forEach((item) => readTooltip(item));
-    };
-
-    const observer = new MutationObserver((mutations) => {
-      for (const mutation of mutations) {
-        if (mutation.type === "attributes") {
-          const target = mutation.target;
-          if (target instanceof Element && target.hasAttribute("title")) readTooltip(target);
-          continue;
-        }
-
-        mutation.addedNodes.forEach((node) => {
-          if (node instanceof Element) migrateElement(node);
-        });
-      }
-    });
-    observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["title"] });
-
-    return () => observer.disconnect();
-  }, [mounted]);
+  // Resolve native title and truncated-text tooltips only when the user
+  // actually focuses or hovers an element. A whole-document MutationObserver
+  // is unnecessary and can scan large sections as the homepage streams.
 
   useEffect(() => {
     if (!mounted) return;
