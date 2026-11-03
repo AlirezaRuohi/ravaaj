@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db/prisma";
 import { isUnclaimedProvisionalUser } from "@/lib/auth/provisional-access";
 import { redis } from "@/lib/redis";
 import { revokeUserSessions } from "@/lib/auth/session";
+import { ACCOUNT_CONTACT_IN_USE } from "@/lib/auth/account-contact-conflict";
 import { mergeWalletAccounts } from "@/lib/wallet/service";
 
 export class AccountMergeConflictError extends Error {
@@ -865,11 +866,7 @@ export async function linkVerifiedEmail(userId: string, email: string) {
       data: { email: normalizedEmail, emailVerifiedAt: new Date() },
     });
   }
-  return mergeUserAccounts({
-    sourceUserId: owner.id,
-    targetUserId: userId,
-    verifiedEmail: normalizedEmail,
-  });
+  throw new AccountMergeConflictError(ACCOUNT_CONTACT_IN_USE);
 }
 
 export async function linkVerifiedPhone(userId: string, phone: string) {
@@ -884,11 +881,7 @@ export async function linkVerifiedPhone(userId: string, phone: string) {
       data: { phone: normalizedPhone, phoneVerifiedAt: new Date() },
     });
   }
-  return mergeUserAccounts({
-    sourceUserId: owner.id,
-    targetUserId: userId,
-    verifiedPhone: normalizedPhone,
-  });
+  throw new AccountMergeConflictError(ACCOUNT_CONTACT_IN_USE);
 }
 
 export async function createMergeSupportTicket(input: {

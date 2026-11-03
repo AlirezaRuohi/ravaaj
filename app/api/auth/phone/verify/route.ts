@@ -2,10 +2,10 @@ import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth/session";
 import { verifyOtp } from "@/lib/auth/otp";
 import { validateOtpCode, validatePhone } from "@/lib/auth/phone";
-import { AccountMergeConflictError, createMergeSupportTicket, linkVerifiedPhone } from "@/lib/auth/account-merge";
+import { AccountMergeConflictError, linkVerifiedPhone } from "@/lib/auth/account-merge";
+import { accountContactConflictPayload, isAccountContactUniqueError } from "@/lib/auth/account-contact-conflict";
 import { publicUser } from "@/lib/auth/user-payload";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
-import { prisma } from "@/lib/db/prisma";
 
 const otpIdentity = (userId: string, phone: string) => `account-phone:${userId}:${phone}`;
 
@@ -29,19 +29,8 @@ export async function POST(request: Request) {
     const user = await linkVerifiedPhone(userId, phoneResult.phone);
     return NextResponse.json({ ok: true, user: publicUser(user), message: "شماره موبایل تأیید و به حساب متصل شد." });
   } catch (error) {
-    if (error instanceof AccountMergeConflictError) {
-      if (error.message === "MERGE_SUPPORT_REQUIRED") {
-        const owner = await prisma.user.findUnique({ where: { phone: phoneResult.phone }, select: { id: true } });
-        const ticket = owner
-          ? await createMergeSupportTicket({ targetUserId: userId, sourceUserId: owner.id, identity: phoneResult.phone })
-          : null;
-        return NextResponse.json({
-          message: "هر دو حساب پروفایل سازنده دارند؛ درخواست بررسی پشتیبانی ساخته شد.",
-          requiresSupport: true,
-          ticketId: ticket?.id,
-        }, { status: 409 });
-      }
-      return NextResponse.json({ message: error.message, requiresSupport: true }, { status: 409 });
+    if (error instanceof AccountMergeConflictError || isAccountContactUniqueError(error)) {
+      return NextResponse.json(accountContactConflictPayload("phone"), { status: 409 });
     }
     console.error("Phone account linking failed", error);
     return NextResponse.json({ message: "اتصال شماره موبایل انجام نشد." }, { status: 500 });

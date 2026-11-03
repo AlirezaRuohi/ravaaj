@@ -7,6 +7,7 @@ import { validatePhone } from "@/lib/auth/phone";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
 import { prisma } from "@/lib/db/prisma";
 import { OTP_POLICY } from "@/lib/auth/otp-policy";
+import { accountContactConflictPayload, isAccountContactUsedByAnotherUser } from "@/lib/auth/account-contact-conflict";
 
 const otpIdentity = (userId: string, phone: string) => `account-phone:${userId}:${phone}`;
 
@@ -29,6 +30,10 @@ export async function POST(request: Request) {
   if (!ipLimit.allowed) return rateLimitResponse(ipLimit.retryAfter);
   const accountLimit = await consumeRateLimit({ namespace: "phone-link-account", identifier: `${userId}:${phone}`, limit: 4, windowSeconds: 15 * 60 });
   if (!accountLimit.allowed) return rateLimitResponse(accountLimit.retryAfter);
+
+  if (await isAccountContactUsedByAnotherUser("phone", phone, userId)) {
+    return NextResponse.json(accountContactConflictPayload("phone"), { status: 409 });
+  }
 
   const identity = otpIdentity(userId, phone);
   const exposeDevCode = canExposeDevelopmentOtp();

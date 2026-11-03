@@ -7,10 +7,10 @@ import { deleteOtp, verifyOtp } from "@/lib/auth/otp";
 import { validateOtpCode } from "@/lib/auth/phone";
 import {
   AccountMergeConflictError,
-  createMergeSupportTicket,
   linkVerifiedEmail,
 } from "@/lib/auth/account-merge";
 import { prisma } from "@/lib/db/prisma";
+import { accountContactConflictPayload } from "@/lib/auth/account-contact-conflict";
 import { isAccountEmailVerificationEnabled } from "@/lib/config/email-features";
 import { publicUser } from "@/lib/auth/user-payload";
 import {
@@ -72,17 +72,11 @@ function accountLinkFailure(error: unknown, requestId: string) {
   }
 
   if (code === "P2002") {
-    return jsonAccountLinkFailure(
-      {
-        title: "این ایمیل به حساب دیگری متصل است",
-        message: "نمی‌توانیم این ایمیل را خودکار به حساب فعلی وصل کنیم.",
-        suggestion: "با همان ایمیل وارد حساب قبلی شو یا از پشتیبانی کمک بگیر.",
-        errorCode: "ACCOUNT_LINK_CONFLICT",
-        requestId,
-        reason: "UNIQUE_DATA_CONFLICT",
-      },
-      409,
-    );
+    return jsonAccountLinkFailure({
+      ...accountContactConflictPayload("email"),
+      requestId,
+      reason: "UNIQUE_DATA_CONFLICT",
+    }, 409);
   }
 
   if (code === "P2021" || code === "P2022") {
@@ -201,49 +195,13 @@ export async function POST(request: Request) {
       message: "ایمیل تأیید و به حساب متصل شد.",
     });
   } catch (error) {
-    const conflictResponse = async (conflict: AccountMergeConflictError) => {
-      if (conflict.message === "MERGE_SUPPORT_REQUIRED") {
-        const owner = await prisma.user.findUnique({
-          where: { email },
-          select: { id: true },
-        });
-        const ticket = owner
-          ? await createMergeSupportTicket({
-              targetUserId: userId,
-              sourceUserId: owner.id,
-              identity: email,
-            })
-          : null;
-        await deleteOtp(identity);
-        return NextResponse.json(
-          {
-            title: "این ایمیل به حساب دیگری متصل است",
-            message: "برای حفظ اطلاعات حساب‌ها، اتصال خودکار انجام نشد.",
-            suggestion: ticket?.id
-              ? `درخواست بررسی پشتیبانی با شناسه ${ticket.id} ساخته شد.`
-              : "درخواست را از بخش پشتیبانی پیگیری کن.",
-            errorCode: "ACCOUNT_LINK_SUPPORT_REQUIRED",
-            requiresSupport: true,
-            ticketId: ticket?.id,
-          },
-          { status: 409 },
-        );
-      }
+    const conflictResponse = async () => {
       await deleteOtp(identity);
-      return NextResponse.json(
-        {
-          title: "این ایمیل به حساب دیگری متصل است",
-          message: "اتصال این ایمیل باید توسط پشتیبانی بررسی شود.",
-          suggestion: "هیچ اطلاعاتی حذف نشده است. از بخش پشتیبانی پیگیری کن.",
-          errorCode: "ACCOUNT_LINK_CONFLICT",
-          requiresSupport: true,
-        },
-        { status: 409 },
-      );
+      return NextResponse.json(accountContactConflictPayload("email"), { status: 409 });
     };
 
     if (error instanceof AccountMergeConflictError) {
-      return conflictResponse(error);
+      return conflictResponse();
     }
 
     let failure: unknown = error;
@@ -265,7 +223,7 @@ export async function POST(request: Request) {
         });
       } catch (repairError) {
         if (repairError instanceof AccountMergeConflictError) {
-          return conflictResponse(repairError);
+          return conflictResponse();
         }
         failure = repairError;
       }
