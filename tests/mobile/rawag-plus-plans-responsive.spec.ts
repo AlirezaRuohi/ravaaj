@@ -104,7 +104,8 @@ for (const viewport of viewports) {
     await expect(dialog.getByText("دقیقاً چه چیزی دریافت می‌کنی؟")).toBeVisible();
     await expect(dialog.getByText("فروش این خدمت هنوز فعال نیست.")).toBeVisible();
     const firstCardImage = page.locator("#plus-addons article img").first();
-    await expect(firstCardImage).toHaveAttribute("sizes", "160px");
+    await expect(firstCardImage).toHaveAttribute("width", "256");
+    await expect(firstCardImage).toHaveAttribute("height", "256");
     const cardImageSrc = await firstCardImage.getAttribute("src");
     await expect(dialog.locator("img")).toHaveAttribute("src", cardImageSrc!);
     const scrollArea = dialog.locator("[class*='dialogContent']");
