@@ -974,6 +974,9 @@ function EmailVerificationModal({
   onRequest,
   onVerify,
   onEditEmail,
+  mergeSourceUserId,
+  onConfirmMerge,
+  onRejectMerge,
 }: {
   open: boolean;
   onClose: () => void;
@@ -991,6 +994,9 @@ function EmailVerificationModal({
   onRequest: () => void;
   onVerify: () => void;
   onEditEmail: () => void;
+  mergeSourceUserId: string | null;
+  onConfirmMerge: () => void;
+  onRejectMerge: () => void;
 }) {
   if (!open) return null;
 
@@ -1128,14 +1134,26 @@ function EmailVerificationModal({
                   </button>
                 </div>
 
-                <button
-                  type="submit"
-                  disabled={busy || expired || emailCode.length !== 5}
-                  className="mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-[16px] bg-violet-700 px-5 text-sm font-black text-white shadow-[0_14px_30px_rgba(109,40,217,0.20)] transition hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-45"
-                >
-                  {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
-                  {busy ? "در حال بررسی کد" : "تأیید و ثبت ایمیل"}
-                </button>
+                {mergeSourceUserId ? (
+                  <div role="alert" className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4">
+                    <p className="text-sm font-black text-amber-900">این ایمیل متعلق به حساب دیگری است</p>
+                    <p className="mt-2 text-xs font-bold leading-7 text-amber-900">اگر ادامه بدهی، حساب قبلی دیگر به صورت مستقل قابل ورود نخواهد بود و اطلاعات، محصولات و سوابق مرتبط آن به حساب فعلی منتقل می‌شود. ممکن است شماره قبلی دیگر برای ورود در دسترس نباشد. این تغییر به صورت خودکار قابل بازگشت نیست.</p>
+                    <p className="mt-2 text-xs font-bold text-amber-900">آیا با ادغام حساب قبلی در حساب فعلی موافقی؟</p>
+                    <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+                      <button type="button" disabled={busy} onClick={onRejectMerge} className="min-h-11 flex-1 rounded-xl border border-amber-300 bg-white px-3 text-xs font-black text-amber-900 disabled:opacity-50">خیر، حساب‌ها جدا بمانند</button>
+                      <button type="button" disabled={busy || expired} onClick={onConfirmMerge} className="min-h-11 flex-1 rounded-xl bg-amber-800 px-3 text-xs font-black text-white disabled:opacity-50">{busy ? "در حال بررسی…" : "بله، ادغام حساب‌ها را تأیید می‌کنم"}</button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    type="submit"
+                    disabled={busy || expired || emailCode.length !== 5}
+                    className="mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-[16px] bg-violet-700 px-5 text-sm font-black text-white shadow-[0_14px_30px_rgba(109,40,217,0.20)] transition hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-45"
+                  >
+                    {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
+                    {busy ? "در حال بررسی کد" : "تأیید و ثبت ایمیل"}
+                  </button>
+                )}
               </>
             )}
           </form>
@@ -1543,6 +1561,7 @@ export default function AccountDashboardPanel() {
   const [saving, setSaving] = useState(false);
   const [emailDraft, setEmailDraft] = useState("");
   const [emailCode, setEmailCode] = useState("");
+  const [emailMergeSourceUserId, setEmailMergeSourceUserId] = useState<string | null>(null);
   const [emailStep, setEmailStep] = useState<"idle" | "code">("idle");
   const [emailBusy, setEmailBusy] = useState(false);
   const emailRequestInFlightRef = useRef(false);
@@ -1708,6 +1727,7 @@ export default function AccountDashboardPanel() {
       setEmailExpiresAt(null);
       setEmailResendAt(null);
       setEmailFeedback(null);
+      setEmailMergeSourceUserId(null);
     }
     if (user.avatar) {
       const isUrl =
@@ -2174,6 +2194,7 @@ export default function AccountDashboardPanel() {
 
     const normalizedEmail = emailDraft.trim().toLowerCase();
     setEmailFeedback(null);
+    setEmailMergeSourceUserId(null);
     if (!normalizedEmail) {
       setEmailFeedback({
         title: "ایمیل را وارد کن",
@@ -2249,7 +2270,7 @@ export default function AccountDashboardPanel() {
     }
   }
 
-  async function verifyAndLinkEmail() {
+  async function verifyAndLinkEmail(consentToMerge = false) {
     const normalizedCode = normalizeEmailOtpInput(emailCode);
     setEmailFeedback(null);
     if (normalizedCode.length !== 5) {
@@ -2266,10 +2287,19 @@ export default function AccountDashboardPanel() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ email: emailDraft.trim().toLowerCase(), code: normalizedCode }),
+        body: JSON.stringify({
+          email: emailDraft.trim().toLowerCase(),
+          code: normalizedCode,
+          ...(consentToMerge && emailMergeSourceUserId ? { consentToMerge: true, expectedMergeSourceUserId: emailMergeSourceUserId } : {}),
+        }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
+        if (data.requiresMergeConsent && typeof data.mergeSourceUserId === "string") {
+          setEmailMergeSourceUserId(data.mergeSourceUserId);
+          return;
+        }
+        setEmailMergeSourceUserId(null);
         const feedback = emailFeedbackFromPayload(
           data,
           "ثبت ایمیل انجام نشد",
@@ -2289,6 +2319,7 @@ export default function AccountDashboardPanel() {
       setEmailExpiresAt(null);
       setEmailResendAt(null);
       setEmailFeedback(null);
+      setEmailMergeSourceUserId(null);
       setEmailModalOpen(false);
       await refresh();
       showDashboardToast({
@@ -2323,6 +2354,7 @@ export default function AccountDashboardPanel() {
   const canResendEmailCode = emailStep === "code" && emailResendSecondsLeft === 0;
 
   function editPendingEmail() {
+    setEmailMergeSourceUserId(null);
     setEmailStep("idle");
     setEmailCode("");
     setEmailExpiresAt(null);
@@ -2959,11 +2991,12 @@ export default function AccountDashboardPanel() {
 
       <EmailVerificationModal
         open={emailModalOpen}
-        onClose={() => setEmailModalOpen(false)}
+        onClose={() => { setEmailMergeSourceUserId(null); setEmailModalOpen(false); }}
         emailDraft={emailDraft}
         onEmailDraftChange={(value) => {
           setEmailDraft(value);
           setEmailFeedback(null);
+          setEmailMergeSourceUserId(null);
         }}
         emailCode={emailCode}
         onEmailCodeChange={(value) => {
@@ -2980,6 +3013,9 @@ export default function AccountDashboardPanel() {
         onRequest={() => void requestEmailVerification()}
         onVerify={() => void verifyAndLinkEmail()}
         onEditEmail={editPendingEmail}
+        mergeSourceUserId={emailMergeSourceUserId}
+        onConfirmMerge={() => void verifyAndLinkEmail(true)}
+        onRejectMerge={() => { setEmailMergeSourceUserId(null); setEmailStep("idle"); setEmailCode(""); setEmailFeedback(null); }}
       />
 
       {avatarModalOpen ? (
