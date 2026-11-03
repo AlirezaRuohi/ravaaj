@@ -1605,7 +1605,7 @@ function ExportFeaturedWinner({
             <ExportMetric icon={Activity} label="تعامل" value={fa(item.likes)} tone="rose" />
             <ExportMetric icon={Eye} label="بازدید" value={fa(item.views)} tone="violet" />
             <ExportMetric icon={ShoppingCart} label="اقدام جدی" value={item.buyIntent ? fa(item.buyIntent) : '—'} tone="amber" />
-            <ExportMetric icon={TrendingUp} label="رشد" value={growthLabel(item)} tone="emerald" />
+            <ExportMetric icon={TrendingUp} label="روند فعالیت" value={growthLabel(item)} tone="emerald" />
           </div>
         </div>
       </div>
