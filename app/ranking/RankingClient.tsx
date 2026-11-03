@@ -17,6 +17,7 @@ import {
   Users,
 } from "lucide-react";
 import { RankingVisualMedia } from "@/components/ranking/RankingVisualMedia";
+import type { WeeklyActivityDirection } from "@/lib/data/weekly-activity-trend";
 
 export type RankingItemType = "product" | "idea" | "campaign";
 
@@ -31,6 +32,7 @@ export type RankingItem = {
   comments: number;
   buyIntent: number;
   growth: number;
+  growthTrend?: WeeklyActivityDirection;
   score: number;
   emoji: string;
   image: string;
@@ -73,7 +75,7 @@ const rankingModes: Array<{
   {
     key: "growth",
     label: "بیشترین رشد",
-    description: "مواردی که در روزهای اخیر سریع‌تر رشد کرده‌اند",
+    description: "شاخص افزایش فعالیت و رشد نسبی، با بازه ۰ تا ۱۰۰",
     icon: TrendingUp,
   },
   {
@@ -126,7 +128,7 @@ function engagementScore(item: RankingItem) {
 function sortItems(items: RankingItem[], mode: RankingMode) {
   const copy = [...items];
   if (mode === "growth") {
-    return copy.sort((a, b) => b.growth - a.growth || b.score - a.score);
+    return copy.sort((a, b) => activityTrendRank(b) - activityTrendRank(a) || b.score - a.score);
   }
   if (mode === "engagement") {
     return copy.sort(
@@ -136,12 +138,26 @@ function sortItems(items: RankingItem[], mode: RankingMode) {
   return copy.sort((a, b) => b.score - a.score || b.likes - a.likes);
 }
 
+function boundedGrowthIndex(item: RankingItem) {
+  return Number.isFinite(item.growth) ? Math.min(100, Math.max(0, Math.round(item.growth))) : 0;
+}
+
+function activityTrendRank(item: RankingItem) {
+  const index = boundedGrowthIndex(item);
+  if (item.growthTrend === "up") return 100 + index;
+  if (item.growthTrend === "down") return -index;
+  if (item.growthTrend === "new" || item.growthTrend === "steady") return 0;
+  return index;
+}
+
 function metricFor(item: RankingItem, mode: RankingMode) {
   if (mode === "growth") {
-    return {
-      label: "رشد",
-      value: `${item.growth > 0 ? "+" : ""}${fa(Math.round(item.growth))}٪`,
-    };
+    const index = boundedGrowthIndex(item);
+    if (item.growthTrend === "up") return { label: "شاخص افزایش", value: `${fa(index)}٪` };
+    if (item.growthTrend === "down") return { label: "شاخص کاهش", value: `${fa(index)}٪` };
+    if (item.growthTrend === "new") return { label: "روند فعالیت", value: "فعالیت تازه" };
+    if (item.growthTrend === "steady") return { label: "روند فعالیت", value: "بدون تغییر" };
+    return { label: "شاخص رشد نسبی", value: `${fa(index)}٪` };
   }
   if (mode === "engagement") {
     return {

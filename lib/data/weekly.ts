@@ -6,6 +6,7 @@ import {
   MAX_WEEKLY_DISCOVERY_DISPLAY_LIMIT,
 } from "@/lib/data/weekly-discovery-settings";
 import { getCurrentWeeklyWindow } from "@/lib/data/weekly-period";
+import { computeWeeklyActivityTrend, type WeeklyActivityDirection } from "@/lib/data/weekly-activity-trend";
 import {
   resolveProductCover,
   type PublicProductMetadata,
@@ -34,6 +35,7 @@ export type WeeklyDiscoveryItem = {
   comments: number;
   buyIntent: number;
   growth: number;
+  growthTrend: WeeklyActivityDirection;
   score: number;
   emoji: string;
   image: string;
@@ -300,13 +302,6 @@ function rawActivityScore(metrics: EntityMetrics, period: "current" | "previous"
   const amountPoints = Math.min(20, Math.log1p(Math.max(0, amount) / 100_000) * 4);
 
   return viewPoints + engagementPoints + commentPoints + intentPoints + amountPoints;
-}
-
-function growthPercent(current: number, previous: number) {
-  if (current <= 0 && previous <= 0) return 0;
-  if (previous <= 0) return 100;
-  const value = Math.round(((current - previous) / previous) * 100);
-  return Math.max(-99, Math.min(999, value));
 }
 
 function typeNormalizedScores<T extends { type: WeeklyDiscoveryItem["type"]; rawScore: number }>(rows: T[]) {
@@ -610,7 +605,7 @@ async function computeWeeklyDiscoverySnapshot(
       views: metrics.views.current,
       comments: metrics.comments.current,
       buyIntent: metrics.buyIntent.current,
-      growth: growthPercent(rawScore, previousRawScore),
+      ...computeWeeklyActivityTrend(rawScore, previousRawScore),
       rawScore,
       emoji: "📦",
       image: resolveProductCover(product.coverImage, product.gallery, meta),
@@ -633,7 +628,7 @@ async function computeWeeklyDiscoverySnapshot(
       views: metrics.views.current,
       comments: metrics.comments.current,
       buyIntent: metrics.buyIntent.current,
-      growth: growthPercent(rawScore, previousRawScore),
+      ...computeWeeklyActivityTrend(rawScore, previousRawScore),
       rawScore,
       emoji: "💡",
       image: metadataCover(need.metadata),
@@ -659,7 +654,7 @@ async function computeWeeklyDiscoverySnapshot(
       views: metrics.views.current,
       comments: metrics.comments.current,
       buyIntent: metrics.buyIntent.current,
-      growth: growthPercent(rawScore, previousRawScore),
+      ...computeWeeklyActivityTrend(rawScore, previousRawScore),
       rawScore,
       emoji: "🚀",
       image: metadataCover(campaign.metadata),
@@ -704,7 +699,7 @@ async function computeWeeklyDiscoverySnapshot(
 
 const getCachedWeeklyDiscoverySnapshot = unstable_cache(
   computeWeeklyDiscoverySnapshot,
-  ["weekly-discovery-ranking-v2"],
+  ["weekly-discovery-ranking-v3"],
   { revalidate: WEEKLY_CACHE_SECONDS },
 );
 

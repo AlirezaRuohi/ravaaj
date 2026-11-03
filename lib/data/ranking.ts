@@ -60,7 +60,7 @@ function rankGrowth(scored: ProductGrowthScored[]): Map<string, ProductGrowthInf
       growthRank: index + 1,
       growthTotal: scored.length,
       growthScore: Number(item.score.toFixed(2)),
-      growthPercent: maxScore > 0 ? clamp(Math.round((item.score / maxScore) * 100), 1, 100) : 0,
+      growthPercent: maxScore > 0 && item.score > 0 ? clamp(Math.round((item.score / maxScore) * 100), 1, 100) : 0,
       recentScore: Number(item.recentScore.toFixed(2)),
       velocityScore: Number(item.velocityScore.toFixed(2)),
       freshnessScore: Number(item.freshnessScore.toFixed(2)),
