@@ -29,7 +29,6 @@ import {
   Rocket,
   Settings,
   Share2,
-  Sparkles,
   UserRound,
   WalletCards,
   X,
