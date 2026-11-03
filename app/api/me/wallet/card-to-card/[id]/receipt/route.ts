@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { isSameOriginMutation } from "@/lib/http/same-origin";
 import { del, get, put } from "@vercel/blob";
-import { Prisma } from "@prisma/client";
+import { PaymentPurpose, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { getSessionUserId } from "@/lib/auth/session";
 import { getAdminSession } from "@/lib/auth/admin-auth";
@@ -50,7 +50,7 @@ export async function POST(request: Request, { params }: Params) {
   if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
   const headerLength = Number(request.headers.get("content-length") ?? 0);
   if (headerLength > CARD_TRANSFER_MAX_RECEIPT_BYTES + 500_000) return NextResponse.json({ message: "حجم فایل رسید نباید بیشتر از ۵ مگابایت باشد." }, { status: 413 });
-  const current = await prisma.cardTransferTopup.findFirst({ where: { id, userId }, select: { id: true, status: true, expiresAt: true } });
+  const current = await prisma.cardTransferTopup.findFirst({ where: { id, userId }, select: { id: true, status: true, expiresAt: true, payment: { select: { purpose: true } } } });
   if (!current) return NextResponse.json({ message: "درخواست پیدا نشد." }, { status: 404 });
   if (current.status !== "awaiting_receipt") return NextResponse.json({ message: "برای این درخواست رسید قبلاً ثبت شده یا پرونده بسته شده است." }, { status: 409 });
   if (current.expiresAt <= new Date()) return NextResponse.json({ message: "مهلت ۱۵ دقیقه‌ای ارسال رسید به پایان رسیده است؛ شارژ جدید ایجاد کن." }, { status: 410 });
@@ -87,7 +87,7 @@ export async function POST(request: Request, { params }: Params) {
     if (result.count !== 1) {
       return NextResponse.json({ message: "مهلت ارسال تمام شده یا رسید قبلاً ثبت شده است." }, { status: 409 });
     }
-    return NextResponse.json({ ok: true, status: "pending_review", message: "رسید ثبت شد و در انتظار بررسی ادمین است. هنوز مبلغی به کیف پول اضافه نشده است." });
+    return NextResponse.json({ ok: true, status: "pending_review", message: current.payment.purpose === PaymentPurpose.campaign_support ? "رسید ثبت شد و در انتظار بررسی ادمین است. حمایت هنوز به همراهی اختصاص پیدا نکرده است." : "رسید ثبت شد و در انتظار بررسی ادمین است. هنوز مبلغی به کیف پول اضافه نشده است." });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       return NextResponse.json({ message: "این فایل رسید قبلاً استفاده شده است." }, { status: 409 });

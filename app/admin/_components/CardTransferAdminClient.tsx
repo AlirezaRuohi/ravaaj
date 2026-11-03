@@ -7,6 +7,7 @@ import { PageHeader } from "./AdminPrimitives";
 type Settings = { enabled: boolean; cardNumber: string; cardholderName: string; bankName: string };
 type TransferRow = {
   id: string; amount: number; status: string; orderCode: string; userId: string;
+  purpose?: "campaign_support" | "wallet_topup"; campaignTitle?: string | null; campaignSlug?: string | null;
   user: { name: string | null; email: string | null; phone: string | null };
   createdAt: string; expiresAt: string; submittedAt: string | null;
   reviewedAt: string | null; reviewReason: string | null; transferReference: string | null;
@@ -126,6 +127,7 @@ export default function CardTransferAdminClient() {
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-sm font-black text-slate-900">{row.user.name || row.user.phone || row.user.email || "کاربر"} — {fmt(row.amount)}</p>
+                    <p className="mt-1 text-xs font-bold text-violet-700">{row.purpose === "campaign_support" ? `پرداخت همراهی: ${row.campaignTitle || "همراهی"}` : "شارژ کیف پول"}</p>
                     <p className="mt-1 break-all text-xs font-bold text-slate-500" dir="ltr">{row.orderCode}</p>
                     <p className="mt-2 text-xs text-slate-500">ثبت: {new Date(row.createdAt).toLocaleString("fa-IR")} | آخرین مهلت ارسال: {new Date(row.expiresAt).toLocaleString("fa-IR")}</p>
                     {row.transferReference ? <p className="mt-1 text-xs text-slate-600">شماره پیگیری اعلامی کاربر: {row.transferReference}</p> : null}
@@ -142,7 +144,7 @@ export default function CardTransferAdminClient() {
                         <input value={bankReference[row.id] || ""} onChange={(event) => setBankReference((v) => ({ ...v, [row.id]: event.target.value }))} maxLength={100} className="mt-2 h-11 w-full rounded-xl border border-violet-100 bg-white px-3 text-sm outline-none" />
                       </label>
                       <label className="flex items-start gap-2 text-xs font-bold leading-6 text-slate-700"><input type="checkbox" checked={Boolean(bankChecked[row.id])} onChange={(event) => setBankChecked((v) => ({ ...v, [row.id]: event.target.checked }))} className="mt-1 h-4 w-4 accent-violet-700" />دریافت وجه، مبلغ و شناسه را در صورت‌حساب بانک بررسی و تطبیق دادم.</label>
-                      <button type="button" disabled={Boolean(reviewing) || !bankChecked[row.id] || (bankReference[row.id] || "").trim().length < 6} onClick={() => void review(row.id, "approve")} className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 text-xs font-black text-white disabled:opacity-50"><CheckCircle2 className="h-4 w-4" />تأیید و شارژ کیف پول</button>
+                      <button type="button" disabled={Boolean(reviewing) || !bankChecked[row.id] || (bankReference[row.id] || "").trim().length < 6} onClick={() => void review(row.id, "approve")} className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 text-xs font-black text-white disabled:opacity-50"><CheckCircle2 className="h-4 w-4" />{row.purpose === "campaign_support" ? "تأیید و تخصیص به همراهی" : "تأیید و شارژ کیف پول"}</button>
                     </div>
                     <div className="space-y-2">
                       <label className="block text-xs font-black text-slate-700">علت رد و توضیح برای کاربر

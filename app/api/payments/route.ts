@@ -1,6 +1,9 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { readBoundedJsonObject } from "@/lib/http/bounded-json";
+import { isSameOriginMutation } from "@/lib/http/same-origin";
+import { privateBlobCommandOptions } from "@/lib/media/blob-config";
+import { normalizeCardNumber, CARD_TRANSFER_WINDOW_MS } from "@/lib/payments/card-transfer";
 import { BillingCycle, PaymentMethod, PaymentPurpose, PaymentStatus, Prisma, PromotionStatus, ReviewStatus, SubscriptionStatus, WorkspaceMemberRole, WorkspaceType } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { getSessionUserId } from "@/lib/auth/session";
@@ -120,6 +123,7 @@ function isPublicReviewStatus(status: ReviewStatus) {
 }
 
 export async function POST(request: Request) {
+  if (!isSameOriginMutation(request)) return NextResponse.json({ message: "درخواست باید از خود سایت رواج ارسال شود." }, { status: 403 });
   const bodyResult = await readBoundedJsonObject(request, 128 * 1024);
   if (!bodyResult.ok) return NextResponse.json({ message: bodyResult.message }, { status: bodyResult.status });
   const body = bodyResult.value as PaymentBody;
@@ -143,6 +147,9 @@ export async function POST(request: Request) {
   const isSubscriptionPayment = requestedPurpose === PaymentPurpose.subscription_payment && Boolean(clean(body.planKey));
   const isB2BPurchase = requestedPurpose === PaymentPurpose.b2b_purchase && Boolean(clean(body.insightSlug));
   const isRevenuePurchase = isPromotionPurchase || isSubscriptionPayment || isB2BPurchase;
+  const manualCampaignTransfer = body.decision === "manual" && hasCampaignTarget && clean(body.gatewayKey, 40) === "card-to-card" && !isWalletTopup && !isRevenuePurchase;
+  if (body.decision === "manual" && !manualCampaignTransfer) return NextResponse.json({ message: "روش پرداخت دستی فقط برای همراهی معتبر است." }, { status: 400 });
+  if (manualCampaignTransfer && body.useWallet) return NextResponse.json({ message: "پرداخت ترکیبی کیف پول و کارت‌به‌کارت برای همراهی پشتیبانی نمی‌شود." }, { status: 400 });
   if (isWalletTopup) {
     const topupLimits = await Promise.all([
       consumeRateLimit({ namespace: "wallet-topup-pay-user-hour", identifier: userId, limit: 5, windowSeconds: 60 * 60 }),
@@ -169,16 +176,16 @@ export async function POST(request: Request) {
 
   const duplicate = await prisma.payment.findUnique({
     where: { idempotencyKey },
-    select: { orderCode: true, status: true, metadata: true },
+    select: { orderCode: true, status: true, metadata: true, cardTransferTopup: { select: { id: true } } },
   });
   if (duplicate) {
     const storedFingerprint = jsonObject(duplicate.metadata).requestFingerprint;
     if (typeof storedFingerprint === "string" && storedFingerprint !== fingerprint) {
       return NextResponse.json({ message: "این شناسه پرداخت قبلاً برای درخواست دیگری استفاده شده است؛ دوباره تلاش کن." }, { status: 409 });
     }
-    return NextResponse.json({ ok: true, duplicate: true, orderCode: duplicate.orderCode, status: duplicate.status, redirectTo: receiptHref(duplicate.status, duplicate.orderCode) });
+    return NextResponse.json({ ok: true, duplicate: true, orderCode: duplicate.orderCode, status: duplicate.status, redirectTo: duplicate.cardTransferTopup ? `/payment/card-to-card/${encodeURIComponent(duplicate.cardTransferTopup.id)}` : receiptHref(duplicate.status, duplicate.orderCode) });
   }
-  const status = body.decision === "success" ? PaymentStatus.success : PaymentStatus.failed;
+  const status = manualCampaignTransfer ? PaymentStatus.pending_gateway : body.decision === "success" ? PaymentStatus.success : PaymentStatus.failed;
   let amount = typeof body.amount === "number" ? body.amount : toNumber(body.amountLabel ?? body.amount);
   let title = clean(body.title) || "پرداخت سفارش رواج";
   let campaignId = clean(body.campaignId) || null;
@@ -380,7 +387,7 @@ export async function POST(request: Request) {
     if (!reward || reward.amount <= 0) return NextResponse.json({ message: "سطح همراهی انتخاب‌شده معتبر نیست." }, { status: 400 });
 
     const needsShipping = reward.requiresShipping;
-    if (status === PaymentStatus.success && needsShipping) {
+    if ((status === PaymentStatus.success || manualCampaignTransfer) && needsShipping) {
       if (shippingDetails.savedAddressId === "profile-default") {
         const profileAddress = await prisma.user.findUnique({
           where: { id: userId },
@@ -454,10 +461,16 @@ export async function POST(request: Request) {
   const walletPreview = isWalletTopup || isRevenuePurchase
     ? { bonusAmount: 0, cashAmount: 0, walletAmount: 0, gatewayAmount: amount }
     : planWalletPayment(amount, walletSnapshot!, Boolean(body.useWallet));
-  const gatewayRequired = status !== PaymentStatus.success || isWalletTopup || walletPreview.gatewayAmount > 0;
+  const gatewayRequired = !manualCampaignTransfer && (status !== PaymentStatus.success || isWalletTopup || walletPreview.gatewayAmount > 0);
   const gateway = gatewayRequired
     ? await getAuthorizedPaymentGateway(clean(body.gatewayKey, 40), userId)
     : null;
+  const cardSettings = manualCampaignTransfer
+    ? await prisma.cardTransferConfig.findUnique({ where: { id: "main" } })
+    : null;
+  if (manualCampaignTransfer && (!cardSettings?.enabled || !normalizeCardNumber(cardSettings.cardNumber) || !cardSettings.cardholderName || !cardSettings.bankName || !privateBlobCommandOptions())) {
+    return NextResponse.json({ message: "کارت‌به‌کارت برای این همراهی فعال نیست." }, { status: 503 });
+  }
   if (gatewayRequired && !gateway) return NextResponse.json({ message: "برای بخش بانکی پرداخت، یک درگاه مجاز انتخاب کن." }, { status: 403 });
 
   if (campaign) {
@@ -494,6 +507,7 @@ export async function POST(request: Request) {
   }
   class PaymentTargetChangedError extends Error {}
   let payment: { id: string; orderCode: string; status: PaymentStatus };
+  let manualTransferId: string | null = null;
   try {
     payment = await prisma.$transaction(async (tx) => {
       // The public availability check above is only an early UX guard. The
@@ -645,9 +659,9 @@ export async function POST(request: Request) {
           title,
           amount,
           currency: CAMPAIGN_CURRENCY,
-          status: gateway ? PaymentStatus.pending_gateway : PaymentStatus.created,
+          status: gateway || manualCampaignTransfer ? PaymentStatus.pending_gateway : PaymentStatus.created,
           purpose: paymentPurpose,
-          method: gateway
+          method: manualCampaignTransfer ? PaymentMethod.manual_card_to_card : gateway
             ? sandboxGateway
               ? PaymentMethod.mock_gateway
               : walletPreview.walletAmount > 0
@@ -655,7 +669,7 @@ export async function POST(request: Request) {
                 : PaymentMethod.gateway
             : PaymentMethod.wallet,
           mock: sandboxGateway,
-          gatewayRef: gatewayReference,
+          gatewayRef: manualCampaignTransfer ? null : gatewayReference,
           userId,
           billingWorkspaceId,
           campaignId,
@@ -663,7 +677,7 @@ export async function POST(request: Request) {
           gatewayId: gateway?.id ?? null,
           metadata: {
             demoOnly: sandboxGateway,
-            paymentMode: sandboxGateway ? "sandbox" : gateway ? "gateway" : "wallet",
+            paymentMode: manualCampaignTransfer ? "manual_card_to_card" : sandboxGateway ? "sandbox" : gateway ? "gateway" : "wallet",
             affectsTestData: sandboxGateway,
             gatewayKey: gateway?.key ?? null,
             gatewayName: gateway?.displayName ?? null,
@@ -680,6 +694,14 @@ export async function POST(request: Request) {
             subscriptionBillingCycle: subscriptionTarget?.billingCycle ?? null,
             rewardId: reward?.id ?? null,
             rewardTitle: reward?.title ?? null,
+            rewardKind: reward?.kind ?? null,
+            rewardRequiresShipping: reward?.requiresShipping ?? false,
+            rewardAddressRequired: reward?.addressRequired ?? false,
+            rewardCapacity: reward?.capacity ?? null,
+            rewardPerUserLimit: reward?.perUserLimit ?? null,
+            privacyMode,
+            hideAmount: Boolean(body.hideAmount),
+            publicDisplayName: displayName,
             rewardDescription: reward?.description ?? null,
             rewardDeliveryEstimate: reward?.deliveryEstimate ?? null,
             rewardDeliveryDaysAfterEnd: reward?.deliveryDaysAfterEnd ?? null,
@@ -706,6 +728,21 @@ export async function POST(request: Request) {
         select: { id: true, orderCode: true, status: true },
       });
 
+      if (manualCampaignTransfer && cardSettings) {
+        const record = await tx.cardTransferTopup.create({
+          data: {
+            paymentId: created.id, userId, amount,
+            cardNumber: normalizeCardNumber(cardSettings.cardNumber)!,
+            cardholderName: cardSettings.cardholderName!,
+            bankName: cardSettings.bankName,
+            status: "awaiting_receipt",
+            expiresAt: new Date(Date.now() + CARD_TRANSFER_WINDOW_MS),
+          },
+          select: { id: true },
+        });
+        manualTransferId = record.id;
+        return created;
+      }
       if (!isWalletTopup && !isRevenuePurchase && body.useWallet) {
         await reserveWalletForPayment(tx, {
           userId,
@@ -960,14 +997,14 @@ export async function POST(request: Request) {
     if (code === "P2002") {
       const existing = await prisma.payment.findUnique({
         where: { idempotencyKey },
-        select: { orderCode: true, status: true, metadata: true },
+        select: { orderCode: true, status: true, metadata: true, cardTransferTopup: { select: { id: true } } },
       });
       if (existing) {
         const storedFingerprint = jsonObject(existing.metadata).requestFingerprint;
         if (typeof storedFingerprint === "string" && storedFingerprint !== fingerprint) {
           return NextResponse.json({ message: "این شناسه پرداخت هم‌زمان برای درخواست دیگری استفاده شد؛ دوباره تلاش کن." }, { status: 409 });
         }
-        return NextResponse.json({ ok: true, duplicate: true, orderCode: existing.orderCode, status: existing.status, redirectTo: receiptHref(existing.status, existing.orderCode) });
+        return NextResponse.json({ ok: true, duplicate: true, orderCode: existing.orderCode, status: existing.status, redirectTo: existing.cardTransferTopup ? `/payment/card-to-card/${encodeURIComponent(existing.cardTransferTopup.id)}` : receiptHref(existing.status, existing.orderCode) });
       }
     }
     if (code === "P2034") return NextResponse.json({ message: "ثبت هم‌زمان دیگری انجام شد؛ دوباره تلاش کن." }, { status: 409 });
@@ -1020,5 +1057,5 @@ export async function POST(request: Request) {
   // شکست اعلان نباید نتیجه پرداخت ثبت‌شده و قابل تکرار را به خطای ۵۰۰ تبدیل کند.
   await Promise.allSettled(notificationTasks);
 
-  return NextResponse.json({ ok: true, demo: sandboxGateway, orderCode: payment.orderCode, status: payment.status, redirectTo: receiptHref(payment.status, payment.orderCode) });
+  return NextResponse.json({ ok: true, demo: sandboxGateway, orderCode: payment.orderCode, status: payment.status, redirectTo: manualTransferId ? `/payment/card-to-card/${encodeURIComponent(manualTransferId)}` : receiptHref(payment.status, payment.orderCode) });
 }

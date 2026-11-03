@@ -6,7 +6,7 @@ import { parseCampaignAmount } from "@/lib/campaign-taxonomy";
 import { decodeSlug } from "@/lib/slugify";
 import { getSessionUserId } from "@/lib/auth/session";
 import { citiesForProvince, parseIranLocation } from "@/lib/iran-locations";
-import { isCreatorSettlementVerified } from "@/lib/campaign-settlement";
+import { campaignCheckoutSettlementReady } from "@/lib/payments/campaign-settlement-access";
 import { listAvailablePaymentGateways } from "@/lib/payments/gateways";
 
 export const dynamic = "force-dynamic";
@@ -30,12 +30,12 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
   const lifecycleAccess = canAcceptCampaignPayment({ lifecycleStatus: campaign.lifecycleStatus, paymentEnabled: true, endAt: campaign.endAt });
   if (!lifecycleAccess.ok) return NextResponse.json({ error: lifecycleAccess.reason }, { status: 409 });
 
-  const settlementVerified = isCreatorSettlementVerified(campaign.creator?.creator?.metadata);
+  const settlementVerified = await campaignCheckoutSettlementReady(campaign);
   const availableGateways = await listAvailablePaymentGateways(userId, { campaign, settlementVerified });
-  if (!availableGateways.length) {
-    return NextResponse.json({ error: "درگاه فعالی برای این همراهی در دسترس نیست." }, { status: 409 });
-  }
   const walletAllowed = campaign.paymentEnabled && settlementVerified;
+  if (!availableGateways.length && !walletAllowed) {
+    return NextResponse.json({ error: "برای این همراهی روش پرداخت فعالی وجود ندارد. وضعیت حساب تسویه سازنده و دریافت وجه را بررسی کن." }, { status: 409 });
+  }
   const meta = campaign.metadata && typeof campaign.metadata === "object" && !Array.isArray(campaign.metadata) ? campaign.metadata as Record<string, unknown> : {};
   const allowOpenSupport = Boolean(meta.allowOpenSupport) || parseCampaignAmount(meta.minPledge) > 0;
   const openSupportMinAmount = parseCampaignAmount(meta.openSupportMinAmount ?? meta.minPledge);
