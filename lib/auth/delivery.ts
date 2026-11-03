@@ -76,7 +76,7 @@ async function sendSmsOtp(phone: string, code: string) {
   }
 }
 
-type EmailOtpPurpose = "login" | "account-email" | "admin" | "admin-password-reset" | "user-password-reset";
+type EmailOtpPurpose = "login" | "account-email" | "account-merge" | "admin" | "admin-password-reset" | "user-password-reset";
 
 function formatEmailOtpValidity(seconds?: number, fallback?: string) {
   if (fallback) return fallback;
@@ -123,6 +123,15 @@ function emailOtpCopy(purpose: EmailOtpPurpose, code: string) {
       eyebrow: "ورود امن مدیریت",
       title: "کد ورود دومرحله‌ای",
       description: "این کد را برای ادامه ورود دومرحله‌ای پنل مدیریت وارد کنید.",
+    };
+  }
+  if (purpose === "account-merge") {
+    return {
+      subject: "کد تأیید ادغام حساب‌ها در رواج",
+      preheaderLabel: "تأیید امنیتی ادغام حساب‌ها",
+      eyebrow: "حفاظت از حساب کاربری",
+      title: "تأیید مالکیت پیش از ادغام",
+      description: "این کد برای تأیید مالکیت حساب فعلی پیش از ادغام دو حساب است. اگر درخواستی نداده‌اید، کد را در اختیار کسی قرار ندهید.",
     };
   }
   if (purpose === "account-email") {
@@ -320,6 +329,18 @@ export async function deliverOtp(
   expiresInSeconds?: number,
 ) {
   if (channel === "email") return sendEmailOtp(identifier, code, { expiresInSeconds });
+  return sendSmsOtp(identifier, code);
+}
+
+export function deliverAccountMergeApprovalCode(
+  channel: AuthChannel,
+  identifier: string,
+  code: string,
+  expiresInSeconds: number,
+) {
+  if (channel === "email") {
+    return sendEmailOtp(identifier, code, { purpose: "account-merge", expiresInSeconds });
+  }
   return sendSmsOtp(identifier, code);
 }
 

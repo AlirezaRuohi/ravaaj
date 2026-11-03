@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth/session";
 import { readBoundedJsonObject } from "@/lib/http/bounded-json";
 import { prisma } from "@/lib/db/prisma";
-import { canExposeDevelopmentOtp, deliverOtp } from "@/lib/auth/delivery";
+import { canExposeDevelopmentOtp, deliverAccountMergeApprovalCode } from "@/lib/auth/delivery";
 import { issueOtpChallenge } from "@/lib/auth/otp-challenge";
 import {
   currentAccountChallengeIdentity, maskMergeContact,
@@ -52,7 +52,7 @@ export async function POST(request: Request) {
     destination: destination.identifier,
     challengeIdentifier: identifier,
     exposeDevelopmentCode: exposeDevCode,
-    deliver: (code, expiresIn) => deliverOtp(destination.channel, destination.identifier, code, expiresIn),
+    deliver: (code, expiresIn) => deliverAccountMergeApprovalCode(destination.channel, destination.identifier, code, expiresIn),
   });
   if (!issued.ok) {
     return NextResponse.json({

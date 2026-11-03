@@ -55,6 +55,11 @@ test("all OTP purposes retain their purpose-specific Persian copy", () => {
       title: "کد تأیید ایمیل",
     },
     {
+      purpose: "account-merge" as const,
+      subject: "کد تأیید ادغام حساب‌ها در رواج",
+      title: "تأیید مالکیت پیش از ادغام",
+    },
+    {
       purpose: "admin-password-reset" as const,
       subject: "کد بازیابی رمز مدیریت رواج",
       title: "کد بازیابی رمز مدیریت",

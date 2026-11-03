@@ -4,7 +4,7 @@ import { readBoundedJsonObject } from "@/lib/http/bounded-json";
 import { validateOtpCode } from "@/lib/auth/phone";
 import { deleteOtp, verifyOtp } from "@/lib/auth/otp";
 import { prisma } from "@/lib/db/prisma";
-import { AccountMergeConflictError, mergeUserAccounts } from "@/lib/auth/account-merge";
+import { AccountMergeConflictError, createMergeSupportTicket, mergeUserAccounts } from "@/lib/auth/account-merge";
 import { publicUser } from "@/lib/auth/user-payload";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
 import {
@@ -64,11 +64,18 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, user: publicUser(user), message: "حساب‌ها پس از تأیید مالکیت هر دو حساب ادغام شدند." });
   } catch (error) {
     if (error instanceof AccountMergeConflictError) {
+      const requiresSupport = error.message === "MERGE_SUPPORT_REQUIRED";
+      const ticket = requiresSupport
+        ? await createMergeSupportTicket({
+          sourceUserId: intent.sourceUserId, targetUserId: currentUserId, identity: intent.sourceIdentifier,
+        }).catch(() => null)
+        : null;
       return NextResponse.json({
-        message: error.message === "MERGE_SUPPORT_REQUIRED"
-          ? "این دو حساب نیازمند بررسی پشتیبانی هستند. ادغام خودکار انجام نشد."
+        message: requiresSupport
+          ? "برای حفظ محصولات و اطلاعات هر دو حساب، ادغام باید توسط پشتیبانی بررسی شود."
           : "امکان ادغام حساب‌ها وجود ندارد. هیچ حسابی غیرفعال نشد.",
-        requiresSupport: error.message === "MERGE_SUPPORT_REQUIRED",
+        requiresSupport,
+        ticketId: ticket?.id,
         errorCode: "ACCOUNT_MERGE_REJECTED",
       }, { status: 409 });
     }
