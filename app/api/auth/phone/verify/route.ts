@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth/session";
-import { verifyOtp } from "@/lib/auth/otp";
+import { deleteOtp, verifyOtp } from "@/lib/auth/otp";
 import { validateOtpCode, validatePhone } from "@/lib/auth/phone";
 import { AccountMergeConflictError, createMergeSupportTicket, linkVerifiedPhone } from "@/lib/auth/account-merge";
 import { publicUser } from "@/lib/auth/user-payload";
@@ -22,14 +22,29 @@ export async function POST(request: Request) {
   const limit = await consumeRateLimit({ namespace: "phone-link-verify", identifier: `${getClientIp(request)}:${userId}`, limit: 12, windowSeconds: 15 * 60 });
   if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
 
-  const verification = await verifyOtp(otpIdentity(userId, phoneResult.phone), codeResult.code);
+  const identity = otpIdentity(userId, phoneResult.phone);
+  const verification = await verifyOtp(identity, codeResult.code, { consume: false });
   if (!verification.ok) return NextResponse.json({ message: verification.message }, { status: 400 });
 
   try {
-    const user = await linkVerifiedPhone(userId, phoneResult.phone);
+    const user = await linkVerifiedPhone(userId, phoneResult.phone, {
+      confirmed: body.consentToMerge === true,
+      expectedSourceUserId: typeof body.expectedMergeSourceUserId === "string" ? body.expectedMergeSourceUserId : null,
+    });
+    await deleteOtp(identity);
     return NextResponse.json({ ok: true, user: publicUser(user), message: "شماره موبایل تأیید و به حساب متصل شد." });
   } catch (error) {
     if (error instanceof AccountMergeConflictError) {
+      if (error.message === "MERGE_CONSENT_REQUIRED") {
+        const owner = await prisma.user.findUnique({ where: { phone: phoneResult.phone }, select: { id: true } });
+        if (!owner || owner.id === userId) return NextResponse.json({ message: "وضعیت حساب تغییر کرده است. دوباره تلاش کن." }, { status: 409 });
+        return NextResponse.json({
+          message: "اتصال این شماره به ادغام دو حساب نیاز دارد. بدون موافقت تو هیچ ادغامی انجام نمی‌شود.",
+          errorCode: "ACCOUNT_MERGE_CONSENT_REQUIRED",
+          requiresMergeConsent: true,
+          mergeSourceUserId: owner.id,
+        }, { status: 409 });
+      }
       if (error.message === "MERGE_SUPPORT_REQUIRED") {
         const owner = await prisma.user.findUnique({ where: { phone: phoneResult.phone }, select: { id: true } });
         const ticket = owner

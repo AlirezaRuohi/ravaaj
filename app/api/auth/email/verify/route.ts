@@ -193,7 +193,10 @@ export async function POST(request: Request) {
     );
 
   try {
-    const user = await linkVerifiedEmail(userId, email);
+    const user = await linkVerifiedEmail(userId, email, {
+      confirmed: body.consentToMerge === true,
+      expectedSourceUserId: typeof body.expectedMergeSourceUserId === "string" ? body.expectedMergeSourceUserId : null,
+    });
     await deleteOtp(identity);
     return NextResponse.json({
       ok: true,
@@ -202,6 +205,17 @@ export async function POST(request: Request) {
     });
   } catch (error) {
     const conflictResponse = async (conflict: AccountMergeConflictError) => {
+      if (conflict.message === "MERGE_CONSENT_REQUIRED") {
+        const owner = await prisma.user.findUnique({ where: { email }, select: { id: true } });
+        if (!owner || owner.id === userId) return accountLinkFailure(conflict, requestId);
+        return NextResponse.json({
+          title: "این ایمیل به حساب دیگری متصل است",
+          message: "اتصال این ایمیل به ادغام دو حساب نیاز دارد. بدون موافقت تو هیچ ادغامی انجام نمی‌شود.",
+          errorCode: "ACCOUNT_MERGE_CONSENT_REQUIRED",
+          requiresMergeConsent: true,
+          mergeSourceUserId: owner.id,
+        }, { status: 409 });
+      }
       if (conflict.message === "MERGE_SUPPORT_REQUIRED") {
         const owner = await prisma.user.findUnique({
           where: { email },
@@ -255,7 +269,10 @@ export async function POST(request: Request) {
     if (isAccountLinkSchemaError(error)) {
       try {
         await ensureAccountLinkSchema();
-        const repairedUser = await linkVerifiedEmail(userId, email);
+        const repairedUser = await linkVerifiedEmail(userId, email, {
+      confirmed: body.consentToMerge === true,
+      expectedSourceUserId: typeof body.expectedMergeSourceUserId === "string" ? body.expectedMergeSourceUserId : null,
+    });
         await deleteOtp(identity);
         return NextResponse.json({
           ok: true,
