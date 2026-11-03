@@ -10,7 +10,7 @@ type Category = { kind: Kind; title: string; count: number };
 type Entry = { kind: Kind; id: string; title: string; status: string; reason: string; archivedAt: string; by: string; legacy?: boolean };
 type Pending = { entry: Entry; action: "restore" | "purge" };
 type PurgeBlocker = { code: string; label: string; count: number };
-type PurgeInspection = { status: "blocked" | "clear" | "unknown"; blockers: PurgeBlocker[]; message: string };
+type PurgeInspection = { status: "blocked" | "clear" | "unknown"; blockers: PurgeBlocker[]; automatic?: PurgeBlocker[]; message: string };
 
 const icons = { products: Package, media: ImageIcon, users: Users, comments: MessageSquare, replies: MessageCircle, tickets: LifeBuoy, ticketMessages: MessageSquare, complaints: ShieldCheck, needs: Lightbulb, campaigns: Handshake, blog: BookOpen, categories: Layers, referralLinks: Link2 };
 const digits = (value: number) => new Intl.NumberFormat("fa-IR").format(value);
@@ -220,7 +220,7 @@ export function DeletionArchiveClient() {
             <p className="text-sm font-bold leading-7 text-slate-600">{pending.entry.title}</p>
             {pending.action === "purge" ? (
               <>
-                <p className="text-xs font-medium leading-6 text-rose-700">این عملیات برگشت‌ناپذیر است. دلیل‌های واقعی مسدودشدن حذف در کادر زیر بررسی می‌شوند.</p>
+                <p className="text-xs font-medium leading-6 text-rose-700">این عملیات برگشت‌ناپذیر است. وابستگی‌های قابل پاک‌سازی خودکار و موانع واقعی پیش از تأیید مشخص می‌شوند.</p>
                 <div aria-label="نتیجه بررسی وابستگی‌های حذف دائمی" className="rounded-2xl border border-violet-100 bg-violet-50/50 p-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <strong className="text-xs font-black text-slate-900">بررسی امکان حذف دائمی</strong>
@@ -245,8 +245,22 @@ export function DeletionArchiveClient() {
                           ))}
                         </ul>
                       ) : null}
+                      {(inspection.automatic?.length ?? 0) > 0 ? (
+                        <div className="rounded-xl border border-emerald-100 bg-emerald-50/70 p-3">
+                          <h3 className="text-xs font-black text-emerald-900">وابستگی‌هایی که همراه حذف دائمی خودکار مدیریت می‌شوند</h3>
+                          <ul className="mt-2 max-h-44 space-y-1 overflow-y-auto">
+                            {(inspection.automatic ?? []).map((item) => (
+                              <li key={item.code} className="flex min-w-0 items-center justify-between gap-3 py-1 text-xs font-semibold leading-5 text-slate-700">
+                                <span>{item.label}</span>
+                                <span className="shrink-0 tabular-nums text-emerald-800">{digits(item.count)} مورد</span>
+                              </li>
+                            ))}
+                          </ul>
+                          <p className="mt-2 text-[11px] font-bold leading-5 text-emerald-800">پاک‌سازی یا قطع ارجاع این موارد، فقط بعد از تأیید نهایی و داخل عملیات امن سرور انجام می‌شود.</p>
+                        </div>
+                      ) : null}
                       {inspection.status === "blocked" ? (
-                        <p className="text-xs font-semibold leading-6 text-slate-600">این اطلاعات برای تشخیص علت هستند؛ رکوردهای دارای سوابق مالی، حقوقی یا تعاملی نباید با حذف زنجیره‌ای از بین بروند.</p>
+                        <p className="text-xs font-semibold leading-6 text-slate-600">فقط وابستگی‌های محافظت‌شده مانند سوابق مالی، گزارش‌های ثبت‌شده یا محتوای مستقلِ دیگران مانع حذف هستند.</p>
                       ) : null}
                     </div>
                   ) : null}
