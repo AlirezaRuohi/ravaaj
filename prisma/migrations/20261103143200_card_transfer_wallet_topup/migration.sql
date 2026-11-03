@@ -22,6 +22,7 @@ CREATE TABLE "card_transfer_topups" (
     "expiresAt" TIMESTAMP(3) NOT NULL,
     "receiptBlobPath" TEXT,
     "receiptHash" TEXT,
+    "bankReference" TEXT,
     "receiptType" TEXT,
     "receiptSize" INTEGER,
     "transferReference" TEXT,
@@ -39,6 +40,7 @@ CREATE TABLE "card_transfer_topups" (
 CREATE UNIQUE INDEX "card_transfer_topups_paymentId_key" ON "card_transfer_topups"("paymentId");
 CREATE UNIQUE INDEX "card_transfer_topups_receiptBlobPath_key" ON "card_transfer_topups"("receiptBlobPath");
 CREATE UNIQUE INDEX "card_transfer_topups_receiptHash_key" ON "card_transfer_topups"("receiptHash");
+CREATE UNIQUE INDEX "card_transfer_topups_bankReference_key" ON "card_transfer_topups"("bankReference");
 CREATE INDEX "card_transfer_topups_userId_createdAt_idx" ON "card_transfer_topups"("userId", "createdAt");
 CREATE INDEX "card_transfer_topups_status_createdAt_idx" ON "card_transfer_topups"("status", "createdAt");
 ALTER TABLE "card_transfer_topups" ADD CONSTRAINT "card_transfer_topups_paymentId_fkey" FOREIGN KEY ("paymentId") REFERENCES "payments"("id") ON DELETE RESTRICT ON UPDATE CASCADE;

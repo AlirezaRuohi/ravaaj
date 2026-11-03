@@ -2093,6 +2093,7 @@ model CardTransferTopup {
   expiresAt         DateTime
   receiptBlobPath   String?  @unique
   receiptHash       String?  @unique
+  bankReference     String?  @unique
   receiptType       String?
   receiptSize       Int?
   transferReference String?

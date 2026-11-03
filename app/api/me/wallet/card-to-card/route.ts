@@ -6,7 +6,7 @@ import { getSessionUserId } from "@/lib/auth/session";
 import { readBoundedJsonObject } from "@/lib/http/bounded-json";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
 import { verifyWalletTopupAttemptToken } from "@/lib/payments/topup-attempt";
-import { cardTransferAttemptKey, cardTransferStatus, normalizeCardNumber } from "@/lib/payments/card-transfer";
+import { CARD_TRANSFER_WINDOW_MS, cardTransferAttemptKey, cardTransferStatus, normalizeCardNumber } from "@/lib/payments/card-transfer";
 import { privateBlobCommandOptions } from "@/lib/media/blob-config";
 import { CAMPAIGN_PAYMENT_MAX, CAMPAIGN_PAYMENT_MIN } from "@/lib/campaign-rules";
 
@@ -78,7 +78,7 @@ export async function POST(request: Request) {
         data: {
           userId, paymentId: payment.id, amount: amount as number,
           cardNumber, cardholderName: config.cardholderName!, bankName: config.bankName,
-          status: "awaiting_receipt", expiresAt: new Date(attempt.expiresAt * 1000),
+          status: "awaiting_receipt", expiresAt: new Date(Date.now() + CARD_TRANSFER_WINDOW_MS),
         },
       });
     }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
