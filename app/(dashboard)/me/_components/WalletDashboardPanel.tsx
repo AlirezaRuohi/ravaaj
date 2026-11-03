@@ -37,6 +37,14 @@ const TONE_CLASSES = {
   sky: { soft: "bg-sky-50", text: "text-sky-700", dot: "bg-sky-500" },
 } as const;
 
+type CardTopup = {
+  id: string;
+  amount: number;
+  status: string;
+  expiresAt: string;
+  createdAt: string;
+};
+
 type WalletPayload = {
   wallet: {
     cashBalance: number;
@@ -59,6 +67,7 @@ function faMoney(value: number) {
 
 export function WalletDashboardPanel() {
   const [data, setData] = useState<WalletPayload>({ wallet: null });
+  const [cardTopups, setCardTopups] = useState<CardTopup[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -72,6 +81,14 @@ export function WalletDashboardPanel() {
 
   useEffect(() => {
     const controller = new AbortController();
+
+    fetch("/api/me/wallet/card-to-card", { credentials: "include", cache: "no-store", signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) return;
+        const body = await response.json() as { topups?: CardTopup[] };
+        if (!controller.signal.aborted) setCardTopups(Array.isArray(body.topups) ? body.topups : []);
+      })
+      .catch(() => undefined);
 
     fetch("/api/me/wallet?take=10", {
       credentials: "include",
@@ -197,7 +214,7 @@ export function WalletDashboardPanel() {
             <div>
               <h2 className="text-lg font-black text-slate-950">شارژ کیف پول</h2>
               <p className="mt-1 text-xs font-bold leading-6 text-slate-500">
-                مبلغ را انتخاب کن؛ موجودی نقدی فقط بعد از تأیید موفق درگاه افزایش پیدا می‌کند.
+                مبلغ را انتخاب کن؛ پرداخت درگاه پس از تأیید بانکی و کارت‌به‌کارت فقط پس از بررسی رسید و تأیید ادمین به کیف پول اضافه می‌شود.
               </p>
             </div>
           </div>
@@ -281,6 +298,23 @@ export function WalletDashboardPanel() {
           </aside>
         </div>
       </section>
+
+      {cardTopups.length > 0 ? (
+        <section className="dashboard-card p-4 sm:p-5">
+          <h2 className="text-base font-black text-slate-950">پیگیری شارژهای کارت‌به‌کارت</h2>
+          <p className="mt-1 text-xs font-bold leading-6 text-slate-500">ارسال رسید به معنی تأیید پرداخت نیست. فقط شارژهای تأییدشده به موجودی اضافه می‌شوند.</p>
+          <div className="mt-4 grid gap-2">
+            {cardTopups.map((topup) => {
+              const status = topup.status;
+              const label = status === "awaiting_receipt" ? "در انتظار رسید" : status === "pending_review" ? "در انتظار تأیید ادمین" : status === "approved" ? "تأیید و شارژ شد" : status === "rejected" ? "رد شد" : "مهلت ارسال تمام شد";
+              return <a key={topup.id} href={`/payment/card-to-card/${encodeURIComponent(topup.id)}`} className="flex min-h-14 flex-wrap items-center justify-between gap-3 rounded-2xl border border-violet-100 bg-white p-3 text-xs font-black text-slate-800 hover:border-violet-300">
+                <span>{faMoney(topup.amount)}</span>
+                <span className={status === "approved" ? "text-emerald-700" : status === "rejected" || status === "expired" ? "text-rose-600" : "text-violet-700"}>{label}</span>
+              </a>;
+            })}
+          </div>
+        </section>
+      ) : null}
     </div>
   );
 }
