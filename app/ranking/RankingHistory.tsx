@@ -85,7 +85,7 @@ function buildTemplateItems(source: RankingItem[], offset: number): HistoryItem[
     comments: item.comments,
     buyIntent: item.buyIntent,
     growth: item.growth,
-    growthTrend: item.growthTrend,
+    growthTrend: item.growthTrend ?? "unknown",
     score: item.score,
     emoji: item.emoji,
     image: item.image,

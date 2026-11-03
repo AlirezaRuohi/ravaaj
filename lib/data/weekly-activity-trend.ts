@@ -1,4 +1,4 @@
-export type WeeklyActivityDirection = "up" | "down" | "steady" | "new";
+export type WeeklyActivityDirection = "up" | "down" | "steady" | "new" | "unknown";
 
 export type WeeklyActivityTrend = {
   growth: number;
