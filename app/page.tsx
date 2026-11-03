@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import RavajHeroBanner from "@/components/Banner/banner";
 import RavajFooter from "@/components/layout/Footer";
 import RavajHeader from "@/components/layout/PublicHeader";
@@ -13,7 +13,7 @@ import RavajPromoCardsSection from "@/components/Sections/RavajPromoCardsSection
 import RecommendedProductsSection from "@/components/Sections/RecommendedProductsSection";
 import SponsoredProductsSection from "@/components/promotions/SponsoredProductsSection";
 import UpcomingLaunchesSection from "@/components/Sections/UpcomingLaunchesSection";
-import { getHomeLandingConfig } from "@/lib/data/homepage-cms";
+import { getHomeHeroConfig, getHomeLandingConfig } from "@/lib/data/homepage-cms";
 import { dbListNeeds } from "@/lib/data/needs";
 import { dbListHamrahiPage } from "@/lib/data/campaigns";
 import { resolvePublisherIdentities, toPublicPublisherSummary } from "@/lib/public-profiles/publisher-identity";
@@ -184,7 +184,7 @@ async function getInitialHomeHamrahi(): Promise<HomeHamrahiItem[]> {
   }
 }
 
-export default async function Home() {
+async function HomeBelowFold() {
   const [cms, initialNeeds, initialHamrahi] = await Promise.all([
     getHomeLandingConfig(),
     getInitialHomeNeeds(),
@@ -192,16 +192,6 @@ export default async function Home() {
   ]);
   return (
     <>
-      <link rel="preload" as="font" type="font/woff2" href="/font/Vazir-Bold.woff2" crossOrigin="anonymous" />
-      <link rel="preload" as="font" type="font/woff2" href="/font/Vazir.woff2" crossOrigin="anonymous" media="(min-width: 1280px)" />
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: serializeJsonLd(structuredData) }}
-      />
-      <RavajHeader />
-      <main className="home-landing-canvas">
-        <RavajHeroBanner visualSrc={cms.hero?.visualSrc} />
-
         <HomeAmbientBand tone="violet">
           <HomeCmsHighlightsSection todayItems={cms.todayItems} promotions={cms.promotions} />
           <SponsoredProductsSection />
@@ -223,6 +213,27 @@ export default async function Home() {
           {cms.sections.promoCards.visible !== false ? <RavajPromoCardsSection config={cms.sections.promoCards} /> : null}
           <HomeCommunityStatsSection stats={cms.communityStats} config={cms.sections.community} />
         </HomeAmbientBand>
+    </>
+  );
+}
+
+export default async function Home() {
+  const hero = await getHomeHeroConfig();
+  return (
+    <>
+      <link rel="preload" as="font" type="font/woff2" href="/font/Vazir-Bold.woff2" crossOrigin="anonymous" />
+      <link rel="preload" as="font" type="font/woff2" href="/font/Vazir.woff2" crossOrigin="anonymous" media="(min-width: 1280px)" />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(structuredData) }}
+      />
+      <RavajHeader />
+      <main className="home-landing-canvas">
+        <RavajHeroBanner visualSrc={hero?.visualSrc} />
+
+        <Suspense fallback={<div aria-hidden="true" className="min-h-[420px] sm:min-h-[560px]" />}>
+          <HomeBelowFold />
+        </Suspense>
       </main>
       <RavajFooter />
     </>
