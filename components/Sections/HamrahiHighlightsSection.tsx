@@ -66,9 +66,11 @@ const faCompact = (value: number) => {
 };
 
 function apiHamrahiToCard(item: HomeHamrahiItem, index: number): HamrahiCardItem {
-  const goal = Math.max(0, item.goal ?? 0);
-  const raised = Math.max(0, item.collected ?? 0);
-  const progress = goal > 0 ? Math.min(100, Math.round((raised / goal) * 100)) : 0;
+  const rawGoal = Number(item.goal ?? 0);
+  const rawRaised = Number(item.collected ?? 0);
+  const goal = Number.isFinite(rawGoal) ? Math.max(0, rawGoal) : 0;
+  const raised = Number.isFinite(rawRaised) ? Math.max(0, rawRaised) : 0;
+  const progress = goal > 0 ? Math.max(0, Math.min(100, Math.round((raised / goal) * 100))) : 0;
   const visuals: HamrahiVisualType[] = ["digital", "physical", "prototype"];
   const stageIcons = [MousePointerClick, Layers3, FlaskConical];
   return {

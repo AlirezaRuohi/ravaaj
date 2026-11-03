@@ -163,9 +163,11 @@ function promotionValueLabel(data: Record<string, unknown>) {
   const value = number(data.value);
   if (!value) return undefined;
   const type = text(data.promotionType).toLowerCase();
-  return type === "percent" || type === "percentage"
-    ? `${value.toLocaleString("fa-IR")}٪`
-    : `${value.toLocaleString("fa-IR")} تومان`;
+  if (type === "percent" || type === "percentage") {
+    if (!Number.isFinite(value) || value <= 0 || value > 100) return undefined;
+    return `${value.toLocaleString("fa-IR")}٪`;
+  }
+  return `${value.toLocaleString("fa-IR")} تومان`;
 }
 
 async function countPublicNeeds(): Promise<number> {

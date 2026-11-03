@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import type { WeeklyPeriod } from "@/lib/data/weekly-period";
+import type { WeeklyActivityDirection } from "@/lib/data/weekly-activity-trend";
 import { MakerIdentity } from "@/components/identity/MakerIdentity";
 import type { PublicPublisherSummary } from "@/lib/public-profiles/publisher-types";
 
@@ -53,6 +54,7 @@ export type WeeklyItem = {
   comments: number;
   buyIntent: number;
   growth: number;
+  growthTrend: WeeklyActivityDirection;
   score: number;
   emoji: string;
   image: string;
@@ -116,15 +118,21 @@ function compact(value: number) {
   return String(value);
 }
 
-function growthLabel(value: number) {
-  if (value > 0) return `+${fa(value)}٪`;
-  if (value < 0) return `−${fa(Math.abs(value))}٪`;
-  return `${fa(0)}٪`;
+function growthLabel(item: WeeklyItem) {
+  const value = Number.isFinite(item.growth)
+    ? Math.min(100, Math.max(0, Math.round(item.growth)))
+    : 0;
+  if (item.growthTrend === "up") return `شاخص افزایش ${fa(value)}٪`;
+  if (item.growthTrend === "down") return `شاخص کاهش ${fa(value)}٪`;
+  if (item.growthTrend === "new") return "فعالیت تازه";
+  if (item.growthTrend === "steady") return "بدون تغییر";
+  return "روند نامشخص";
 }
 
-function growthTone(value: number) {
-  if (value > 0) return "text-emerald-600";
-  if (value < 0) return "text-rose-600";
+function growthTone(item: WeeklyItem) {
+  if (item.growthTrend === "up") return "text-emerald-600";
+  if (item.growthTrend === "down") return "text-rose-600";
+  if (item.growthTrend === "new") return "text-violet-700";
   return "text-slate-500";
 }
 
@@ -661,6 +669,9 @@ export default function WeeklyDiscoveryClient({
               <p itemProp="description" className="mt-2 text-sm font-bold text-slate-500 md:text-[15px]">
                 همه در یک میدان؛ فقط محبوب‌ترین‌ها برنده می‌شوند.
               </p>
+              <p className="mt-1 max-w-xl text-[11px] font-semibold leading-5 text-slate-500">
+                شاخص تغییر فعالیت از ۰ تا ۱۰۰ است و تفاوت دو هفته را نسبت به هفته پرفعال‌تر نشان می‌دهد؛ نه نرخ رشد خام.
+              </p>
             </div>
 
             <div role="group" aria-label="فیلتر جدول رقابت هفتگی" className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap">
@@ -1126,8 +1137,8 @@ function TopRankCard({ item, rank, featured, isCompact }: { item: WeeklyItem; ra
               <Activity className="h-5 w-5 fill-current" />
               {fa(item.likes)}
             </span>
-            <span className={cn("rounded-full bg-slate-50 px-3 py-1.5 text-sm font-black ring-1 ring-slate-100", growthTone(item.growth))}>
-              {growthLabel(item.growth)} رشد
+            <span className={cn("rounded-full bg-slate-50 px-3 py-1.5 text-sm font-black ring-1 ring-slate-100", growthTone(item))}>
+              {growthLabel(item)}
             </span>
           </div>
 
@@ -1187,7 +1198,7 @@ function SmallRankCard({ item, rank, className }: { item: WeeklyItem; rank: numb
               <Activity className="h-3.5 w-3.5 fill-current" />
               {fa(item.likes)}
             </span>
-            <span className={cn("text-[11px] font-black", growthTone(item.growth))}>{growthLabel(item.growth)}</span>
+            <span className={cn("text-[11px] font-black", growthTone(item))}>{growthLabel(item)}</span>
           </div>
 
           <div className="mt-2 grid grid-cols-3 gap-1.5 text-[10.5px] font-black text-slate-400">
@@ -1594,7 +1605,7 @@ function ExportFeaturedWinner({
             <ExportMetric icon={Activity} label="تعامل" value={fa(item.likes)} tone="rose" />
             <ExportMetric icon={Eye} label="بازدید" value={fa(item.views)} tone="violet" />
             <ExportMetric icon={ShoppingCart} label="اقدام جدی" value={item.buyIntent ? fa(item.buyIntent) : '—'} tone="amber" />
-            <ExportMetric icon={TrendingUp} label="رشد" value={growthLabel(item.growth)} tone="emerald" />
+            <ExportMetric icon={TrendingUp} label="رشد" value={growthLabel(item)} tone="emerald" />
           </div>
         </div>
       </div>
@@ -1645,7 +1656,7 @@ function ExportCompactWinner({
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[12px] font-black">
             <span className="inline-flex items-center gap-1 text-rose-500"><Activity className="h-3.5 w-3.5 fill-current" />{fa(item.likes)}</span>
             <span className="inline-flex items-center gap-1 text-slate-500"><Eye className="h-3.5 w-3.5" />{fa(item.views)}</span>
-            <span className={cn("inline-flex items-center gap-1", growthTone(item.growth))}><TrendingUp className="h-3.5 w-3.5" />{growthLabel(item.growth)}</span>
+            <span className={cn("inline-flex items-center gap-1", growthTone(item))}><TrendingUp className="h-3.5 w-3.5" />{growthLabel(item)}</span>
           </div>
         </div>
       </div>

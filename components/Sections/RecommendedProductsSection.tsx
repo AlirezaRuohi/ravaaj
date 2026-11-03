@@ -416,7 +416,7 @@ function ProductCard({ product, variant = "regular" }: { product: Product; varia
               <ParticipantStack participants={product.participants} total={product.participantCount} />
 
               <div className="grid w-full flex-1 grid-cols-3 gap-0">
-                <Metric label="رشد" value={product.growth} positive />
+                <Metric label="شاخص رشد" value={product.growth} positive />
                 <Metric label="نظر" value={String(product.comments)} icon={MessageCircle} />
                 <Metric label="حمایت" value={product.votes} icon={ThumbsUp} />
               </div>
@@ -507,7 +507,7 @@ function ProductCard({ product, variant = "regular" }: { product: Product; varia
         </div>
 
         <div className={cn("mt-auto -mx-2 grid grid-cols-3 gap-0 border-t border-slate-50 px-1 pt-4", isCompact ? "pt-4 xl:pt-5" : "pt-4")}>
-          <Metric label="رشد" value={product.growth} positive />
+          <Metric label="شاخص رشد" value={product.growth} positive />
           <Metric label="نظر" value={String(product.comments)} icon={MessageCircle} />
           <Metric label="حمایت" value={product.votes} icon={ThumbsUp} />
         </div>
@@ -636,7 +636,7 @@ function HeaderBlock({
           تازه‌های رواج
         </h2>
         <p id={SECTION_DESCRIPTION_ID} className="mx-auto mt-3 max-w-xl text-xs font-semibold leading-6 text-slate-500 sm:text-sm">
-          تازه‌ترین محصول‌های منتشرشده در رواج که بیشترین شانس دیده‌شدن و رشد را دارند
+          تازه‌ترین محصولات رواج؛ شاخص رشد نسبی هر محصول بین ۰ تا ۱۰۰ و در مقایسه با بالاترین امتیاز رشد محاسبه می‌شود.
         </p>
       </header>
 
@@ -743,8 +743,11 @@ function mergeRealProduct(slot: Product, real: ApiProduct, index: number): Produ
   const Icon = TAB_ICON[tab];
   const supportCount = Number(real.supportCount ?? 0);
   const discussionCount = Number(real.discussionCount ?? 0);
-  const growthPercent = Number.isFinite(Number(real.growthPercent)) ? Math.round(Number(real.growthPercent)) : 0;
-  const growth = growthPercent > 0 ? `+${Math.max(0, Math.min(100, growthPercent))}%` : "—";
+  const rawGrowthIndex = Number(real.growthPercent);
+  const growthIndex = Number.isFinite(rawGrowthIndex)
+    ? Math.max(0, Math.min(100, Math.round(rawGrowthIndex)))
+    : 0;
+  const growth = growthIndex > 0 ? `${growthIndex.toLocaleString("fa-IR")}٪` : "—";
   const landingBadge = landingBadgeFromProduct(real);
 
   return {
