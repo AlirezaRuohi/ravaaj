@@ -609,6 +609,251 @@
           }
         }
       }
+    },
+    "/api/me/wallet/card-to-card": {
+      "get": {
+        "tags": [
+          "کیف پول"
+        ],
+        "summary": "دریافت وضعیت و سابقه شارژ کارت‌به‌کارت",
+        "operationId": "rawagCardTransferuserGET",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ معتبر سرور",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ورودی نامعتبر یا مهلت تمام‌شده"
+          },
+          "401": {
+            "description": "ورود لازم است"
+          },
+          "403": {
+            "description": "دسترسی کافی نیست"
+          },
+          "409": {
+            "description": "تعارض وضعیت درخواست"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "کیف پول"
+        ],
+        "summary": "شروع شارژ کارت‌به‌کارت با بازه ارسال رسید ۱۵ دقیقه‌ای",
+        "operationId": "rawagCardTransferuserPOSTReceipt",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "requestBody": {
+          "description": "اطلاعات درخواست مطابق با کنترل‌های سرور",
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ معتبر سرور",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ورودی نامعتبر یا مهلت تمام‌شده"
+          },
+          "401": {
+            "description": "ورود لازم است"
+          },
+          "403": {
+            "description": "دسترسی کافی نیست"
+          },
+          "409": {
+            "description": "تعارض وضعیت درخواست"
+          }
+        }
+      }
+    },
+    "/api/me/wallet/card-to-card/{id}": {
+      "get": {
+        "tags": [
+          "کیف پول"
+        ],
+        "summary": "پیگیری وضعیت درخواست شارژ دستی",
+        "operationId": "rawagCardTransferuserByIdGET",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ معتبر سرور",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ورودی نامعتبر یا مهلت تمام‌شده"
+          },
+          "401": {
+            "description": "ورود لازم است"
+          },
+          "403": {
+            "description": "دسترسی کافی نیست"
+          },
+          "409": {
+            "description": "تعارض وضعیت درخواست"
+          }
+        }
+      }
+    },
+    "/api/me/wallet/card-to-card/{id}/receipt": {
+      "get": {
+        "tags": [
+          "کیف پول"
+        ],
+        "summary": "نمایش خصوصی رسید کارت‌به‌کارت",
+        "operationId": "rawagCardTransferuserByIdGETReceipt",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ معتبر سرور",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ورودی نامعتبر یا مهلت تمام‌شده"
+          },
+          "401": {
+            "description": "ورود لازم است"
+          },
+          "403": {
+            "description": "دسترسی کافی نیست"
+          },
+          "409": {
+            "description": "تعارض وضعیت درخواست"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "کیف پول"
+        ],
+        "summary": "بارگذاری خصوصی رسید کارت‌به‌کارت",
+        "operationId": "rawagCardTransferuserByIdPOSTReceipt",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "اطلاعات درخواست مطابق با کنترل‌های سرور",
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ معتبر سرور",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ورودی نامعتبر یا مهلت تمام‌شده"
+          },
+          "401": {
+            "description": "ورود لازم است"
+          },
+          "403": {
+            "description": "دسترسی کافی نیست"
+          },
+          "409": {
+            "description": "تعارض وضعیت درخواست"
+          }
+        }
+      }
     }
   }
 }
