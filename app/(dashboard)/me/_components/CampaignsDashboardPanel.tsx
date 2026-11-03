@@ -647,7 +647,7 @@ function CampaignsDashboardPanel() {
       <>
       <TabPageHeader
         eyebrow="مدیریت همراهی‌ها"
-        title="همراهی‌های ساخته‌شده"
+        title="همراهی‌های من"
         subtitle="همراهی‌هایی که ثبت کرده‌ای، وضعیت بررسی، پرداخت‌ها، هدیه‌ها و گزارش‌های مسیر ساخت را از اینجا مدیریت کن."
         icon={Rocket}
         primaryAction="ساخت همراهی جدید"
