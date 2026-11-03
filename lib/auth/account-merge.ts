@@ -521,6 +521,9 @@ export async function mergeUserAccounts(input: {
   if (!input.verifiedEmail && !input.verifiedPhone && !input.adminOverride) {
     throw new AccountMergeConflictError("راه ارتباطی تأییدشده برای ادغام مشخص نشده است.");
   }
+  if (input.sourceUserId !== input.targetUserId && !input.adminOverride) {
+    throw new AccountMergeConflictError("ACCOUNT_MERGE_REQUIRES_ADMIN_REVIEW");
+  }
   if (input.adminOverride && (!input.adminOverride.supportTicketId.trim() || input.adminOverride.reason.trim().length < 10)) {
     throw new AccountMergeConflictError("ادغام پشتیبانی به تیکت معتبر و دلیل کامل نیاز دارد.");
   }
