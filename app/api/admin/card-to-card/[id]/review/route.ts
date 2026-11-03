@@ -1,0 +1,93 @@
+import { NextResponse } from "next/server";
+import { Prisma, PaymentStatus } from "@prisma/client";
+import { prisma } from "@/lib/db/prisma";
+import { getAdminSession } from "@/lib/auth/admin-auth";
+import { hasPermission } from "@/lib/auth/admin-rbac";
+import { readBoundedJsonObject } from "@/lib/http/bounded-json";
+import { appendAdminAudit } from "@/lib/admin/audit-service";
+import { creditWalletTopup } from "@/lib/wallet/service";
+import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
+
+export const dynamic = "force-dynamic";
+
+export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const admin = await getAdminSession();
+  if (!admin) return NextResponse.json({ message: "ابتدا وارد پنل ادمین شو." }, { status: 401 });
+  const limited = await consumeRateLimit({ namespace: "admin-card-transfer-review", identifier: admin.adminId, limit: 50, windowSeconds: 3600 });
+  if (!limited.allowed) return rateLimitResponse(limited.retryAfter);
+  const body = await readBoundedJsonObject(request, 3000);
+  if (!body.ok) return NextResponse.json({ message: body.message }, { status: body.status });
+  const data = body.value;
+  if (Object.keys(data).some((key) => !["decision", "bankReference", "reason", "bankChecked"].includes(key))) {
+    return NextResponse.json({ message: "فیلد ناشناخته در تصمیم مالی." }, { status: 400 });
+  }
+  if (data.decision !== "approve" && data.decision !== "reject") return NextResponse.json({ message: "تصمیم معتبر نیست." }, { status: 400 });
+  const approval = data.decision === "approve";
+  if (!hasPermission(admin, approval ? "payments.verify" : "payments.flag")) {
+    return NextResponse.json({ message: "مجوز تصمیم مالی را نداری." }, { status: 403 });
+  }
+  const reference = typeof data.bankReference === "string" ? data.bankReference.trim() : "";
+  const reason = typeof data.reason === "string" ? data.reason.trim() : "";
+  if (approval && (data.bankChecked !== true || reference.length < 6 || reference.length > 100 || !/^[\p{L}\p{N} _/-]+$/u.test(reference))) {
+    return NextResponse.json({ message: "برای تأیید، واریز را در صورت‌حساب بانک بررسی کن و شناسه یکتای تراکنش بانکی را وارد کن." }, { status: 400 });
+  }
+  if (!approval && (reason.length < 5 || reason.length > 1000)) {
+    return NextResponse.json({ message: "علت رد پرداخت را حداقل در ۵ نویسه مشخص کن." }, { status: 400 });
+  }
+  const { id } = await params;
+  if (!id || id.length > 100) return NextResponse.json({ message: "شناسه نامعتبر است." }, { status: 400 });
+  const row = await prisma.cardTransferTopup.findUnique({
+    where: { id }, include: { user: { select: { status: true } } },
+  });
+  if (!row) return NextResponse.json({ message: "درخواست پیدا نشد." }, { status: 404 });
+  if (row.status !== "pending_review" || !row.receiptBlobPath || !row.receiptHash || !row.submittedAt) {
+    return NextResponse.json({ message: "فقط رسید ثبت‌شده و در انتظار بررسی قابل تصمیم‌گیری است." }, { status: 409 });
+  }
+  if (approval && row.user.status !== "active") {
+    return NextResponse.json({ message: "حساب کاربر فعال نیست. تأیید مالی تا بررسی وضعیت حساب متوقف است." }, { status: 409 });
+  }
+  try {
+    await prisma.$transaction(async (tx) => {
+      const changed = await tx.cardTransferTopup.updateMany({
+        where: { id, status: "pending_review", receiptBlobPath: { not: null } },
+        data: {
+          status: approval ? "approved" : "rejected",
+          reviewedAt: new Date(), reviewedByAdminId: admin.adminId,
+          reviewReason: approval ? null : reason,
+          bankReference: approval ? reference : null,
+        },
+      });
+      if (changed.count !== 1) throw new Error("CARD_TRANSFER_ALREADY_REVIEWED");
+      const paymentChanged = await tx.payment.updateMany({
+        where: { id: row.paymentId, userId: row.userId, status: PaymentStatus.pending_gateway },
+        data: approval
+          ? { status: PaymentStatus.success, verifiedAt: new Date(), gatewayRef: reference }
+          : { status: PaymentStatus.failed, failedAt: new Date() },
+      });
+      if (paymentChanged.count !== 1) throw new Error("CARD_TRANSFER_PAYMENT_CONFLICT");
+      if (approval) await creditWalletTopup(tx, { userId: row.userId, paymentId: row.paymentId, amount: row.amount });
+      await appendAdminAudit(tx, {
+        actorAdminId: admin.adminId, actorEmail: admin.email,
+        ipAddress: getClientIp(request), userAgent: request.headers.get("user-agent") ?? undefined,
+      }, {
+        actionType: approval ? "card_transfer_approved" : "card_transfer_rejected",
+        targetEntity: "cardTransferTopup", targetId: id,
+        before: { status: "pending_review", amount: row.amount, userId: row.userId },
+        after: { status: approval ? "approved" : "rejected", amount: row.amount, bankReference: approval ? reference : null },
+        reason: approval ? "بانک بررسی و تراکنش دریافت‌شده تأیید شد." : reason,
+      });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted, timeout: 20000 });
+    return NextResponse.json({
+      ok: true, status: approval ? "approved" : "rejected",
+      message: approval ? "واریز تأیید شد و کیف پول دقیقاً یک بار شارژ شد." : "رسید رد شد و موجودی کیف پول تغییری نکرد.",
+    });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      return NextResponse.json({ message: "این شناسه تراکنش بانکی قبلاً برای شارژ دیگری استفاده شده است." }, { status: 409 });
+    }
+    if (error instanceof Error && error.message.startsWith("CARD_TRANSFER_")) {
+      return NextResponse.json({ message: "این درخواست قبلاً بررسی شده یا وضعیت پرداخت تغییر کرده است." }, { status: 409 });
+    }
+    throw error;
+  }
+}
