@@ -1111,7 +1111,7 @@ function EmailVerificationModal({
                       autoComplete="one-time-code"
                       dir="ltr"
                       value={emailCode}
-                      disabled={expired}
+                      disabled={expired || Boolean(mergeIntentToken)}
                       onChange={(event) => onEmailCodeChange(normalizeEmailOtpInput(event.target.value))}
                       placeholder="•••••"
                       aria-label="کد تأیید ایمیل"

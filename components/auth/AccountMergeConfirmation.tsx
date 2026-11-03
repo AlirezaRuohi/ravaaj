@@ -17,6 +17,7 @@ type MergeResponse = {
   expiresIn?: number;
   resendAfter?: number;
   requiresSupport?: boolean;
+  ticketId?: string;
   devCode?: string;
 };
 
@@ -99,7 +100,8 @@ export function AccountMergeConfirmation({ mergeIntentToken, identityLabel, onCa
       });
       const data = await response.json().catch(() => ({})) as MergeResponse;
       if (!response.ok || !data.ok) {
-        setError(data.message || "ادغام حساب‌ها انجام نشد.");
+        setError((data.message || "ادغام حساب‌ها انجام نشد.") +
+          (data.ticketId ? ` شناسه پیگیری: ${data.ticketId}` : ""));
         return;
       }
       await onCompleted();

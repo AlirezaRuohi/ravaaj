@@ -231,7 +231,7 @@ export default function AccountPhoneField({
                     setStep("phone");
                     setPhoneDraft("");
                     setCodeDraft("");
-                    await onVerified();
+                    await Promise.resolve(onVerified()).catch(() => undefined);
                     showDashboardToast({ type: "success", title: "حساب‌ها با احراز مالکیت ادغام شدند" });
                   }}
                 />
