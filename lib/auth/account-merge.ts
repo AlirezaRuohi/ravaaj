@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db/prisma";
 import { isUnclaimedProvisionalUser } from "@/lib/auth/provisional-access";
 import { redis } from "@/lib/redis";
 import { revokeUserSessions } from "@/lib/auth/session";
+import { ACCOUNT_CONTACT_IN_USE } from "@/lib/auth/account-contact-conflict";
 import { mergeWalletAccounts } from "@/lib/wallet/service";
 
 export class AccountMergeConflictError extends Error {
@@ -520,6 +521,9 @@ export async function mergeUserAccounts(input: {
   if (!input.verifiedEmail && !input.verifiedPhone && !input.adminOverride) {
     throw new AccountMergeConflictError("راه ارتباطی تأییدشده برای ادغام مشخص نشده است.");
   }
+  if (input.sourceUserId !== input.targetUserId && !input.adminOverride) {
+    throw new AccountMergeConflictError("ACCOUNT_MERGE_REQUIRES_ADMIN_REVIEW");
+  }
   if (input.adminOverride && (!input.adminOverride.supportTicketId.trim() || input.adminOverride.reason.trim().length < 10)) {
     throw new AccountMergeConflictError("ادغام پشتیبانی به تیکت معتبر و دلیل کامل نیاز دارد.");
   }
@@ -855,8 +859,8 @@ export async function mergeUserAccounts(input: {
 
 export async function linkVerifiedEmail(userId: string, email: string) {
   const normalizedEmail = email.trim().toLowerCase();
-  const owner = await prisma.user.findUnique({
-    where: { email: normalizedEmail },
+  const owner = await prisma.user.findFirst({
+    where: { email: { equals: normalizedEmail, mode: "insensitive" }, id: { not: userId } },
     select: { id: true },
   });
   if (!owner || owner.id === userId) {
@@ -865,11 +869,7 @@ export async function linkVerifiedEmail(userId: string, email: string) {
       data: { email: normalizedEmail, emailVerifiedAt: new Date() },
     });
   }
-  return mergeUserAccounts({
-    sourceUserId: owner.id,
-    targetUserId: userId,
-    verifiedEmail: normalizedEmail,
-  });
+  throw new AccountMergeConflictError(ACCOUNT_CONTACT_IN_USE);
 }
 
 export async function linkVerifiedPhone(userId: string, phone: string) {
@@ -884,11 +884,7 @@ export async function linkVerifiedPhone(userId: string, phone: string) {
       data: { phone: normalizedPhone, phoneVerifiedAt: new Date() },
     });
   }
-  return mergeUserAccounts({
-    sourceUserId: owner.id,
-    targetUserId: userId,
-    verifiedPhone: normalizedPhone,
-  });
+  throw new AccountMergeConflictError(ACCOUNT_CONTACT_IN_USE);
 }
 
 export async function createMergeSupportTicket(input: {

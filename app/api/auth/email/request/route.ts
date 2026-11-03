@@ -16,6 +16,7 @@ import {
 } from "@/lib/security/rate-limit";
 import { prisma } from "@/lib/db/prisma";
 import { isAccountEmailVerificationEnabled } from "@/lib/config/email-features";
+import { accountContactConflictPayload, isAccountContactUsedByAnotherUser } from "@/lib/auth/account-contact-conflict";
 
 const normalizeEmail = (value: unknown) =>
   String(value ?? "")
@@ -100,6 +101,10 @@ export async function POST(request: Request) {
   });
   if (!identityLimit.allowed)
     return rateLimitResponse(identityLimit.retryAfter);
+
+  if (await isAccountContactUsedByAnotherUser("email", email, userId)) {
+    return NextResponse.json(accountContactConflictPayload("email"), { status: 409 });
+  }
 
   const identity = otpIdentity(userId, email);
   const exposeDevCode = canExposeDevelopmentOtp();

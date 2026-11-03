@@ -429,11 +429,45 @@ test(
       },
     });
     const verifiedEmail = `source-${suffix}@example.test`;
+    const { linkVerifiedEmail, linkVerifiedPhone } = await import("@/lib/auth/account-merge");
 
+    await assert.rejects(() => linkVerifiedEmail(ids.target, verifiedEmail), /ACCOUNT_CONTACT_IN_USE/);
+    await assert.rejects(() => linkVerifiedPhone(ids.source, `0912${suffix.replace(/\D/g, "").slice(-7).padStart(7, "0")}`), /ACCOUNT_CONTACT_IN_USE/);
+    const [sourceBeforeMerge, targetBeforeMerge] = await Promise.all([
+      prisma.user.findUniqueOrThrow({ where: { id: ids.source } }),
+      prisma.user.findUniqueOrThrow({ where: { id: ids.target } }),
+    ]);
+    assert.equal(sourceBeforeMerge.status, "active");
+    assert.equal(targetBeforeMerge.status, "active");
+    assert.equal(sourceBeforeMerge.email, verifiedEmail);
+    assert.equal(targetBeforeMerge.email, null);
+    assert.equal((await prisma.product.findUniqueOrThrow({ where: { id: product.id } })).creatorId, ids.source);
+
+    await assert.rejects(() => mergeUserAccounts({
+      sourceUserId: ids.source,
+      targetUserId: ids.target,
+      verifiedEmail,
+    }), /ACCOUNT_MERGE_REQUIRES_ADMIN_REVIEW/);
+
+    const mergeApprovalTicket = await prisma.supportTicket.create({
+      data: {
+        userId: ids.target,
+        subject: "درخواست بررسی ادغام",
+        category: "account_merge",
+        status: "open",
+        message: `درخواست مستند بررسی انتقال از ${ids.source} به ${ids.target}`,
+      },
+    });
     const merged = await mergeUserAccounts({
       sourceUserId: ids.source,
       targetUserId: ids.target,
       verifiedEmail,
+      adminOverride: {
+        supportTicketId: mergeApprovalTicket.id,
+        reason: "Documented test-only support approval for legacy account recovery",
+        approvedByAdminId: "integration-admin",
+        approvedByEmail: "integration-admin@example.test",
+      },
     });
     assert.equal(merged.id, ids.target);
     assert.equal(merged.email, verifiedEmail);

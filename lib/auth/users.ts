@@ -98,7 +98,7 @@ export async function findOrCreateUserByIdentity(identity: {
     : await prisma.user.findUnique({ where: { email: identity.email! } });
 
   if (existing) {
-    assertLoginAllowed(existing);
+    await assertLoginAllowed(existing);
     const user = await prisma.user.update({
       where: { id: existing.id },
       // هر کانالی که کاربر با آن وارد شده، همان کانال تأیید می‌شود:
