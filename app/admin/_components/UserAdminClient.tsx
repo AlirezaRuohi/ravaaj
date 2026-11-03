@@ -261,6 +261,7 @@ export function UserAdminClient() {
   const [selectedUser, setSelectedUser] = useState<AnyRecord | null>(null);
   const [form, setForm] = useState<UserForm>(emptyForm);
   const [deleteTarget, setDeleteTarget] = useState<AnyRecord | null>(null);
+  const [deleteError, setDeleteError] = useState("");
   const [saving, setSaving] = useState(false);
   const [avatarUploading, setAvatarUploading] = useState(false);
   const [message, setMessage] = useState<ToastMessage>(null);
@@ -366,7 +367,21 @@ export function UserAdminClient() {
     }
   }
 
+  function openDeleteUser(target: AnyRecord) {
+    setDeleteError("");
+    setMessage(null);
+    setDeleteTarget(target);
+  }
+
+  function closeDeleteUser() {
+    if (saving) return;
+    setDeleteTarget(null);
+    setDeleteError("");
+  }
+
   async function deleteUser(target: AnyRecord, reason: string) {
+    if (saving) return;
+    setDeleteError("");
     setSaving(true);
     try {
       const res = await fetch(`/api/admin/users/${encodeURIComponent(String(target.id))}`, {
@@ -375,13 +390,14 @@ export function UserAdminClient() {
         body: JSON.stringify({ mode: "soft", reason }),
       });
       const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(json?.error ?? "حذف کاربر ناموفق بود");
+      if (!res.ok) throw new Error((json?.error ?? "حذف کاربر ناموفق بود") + (json?.request_id ? " (شناسه پیگیری: " + json.request_id + ")" : ""));
       const pendingApproval = Boolean(json?.data?.pendingApproval);
       setMessage({ type: pendingApproval ? "warning" : "ok", text: json?.message ?? (pendingApproval ? "درخواست حذف برای تأیید دوم ثبت شد." : "عملیات حذف انجام شد.") });
       setDeleteTarget(null);
+      setDeleteError("");
       await load();
     } catch (err) {
-      setMessage({ type: "error", text: err instanceof Error ? err.message : "حذف کاربر ناموفق بود" });
+      setDeleteError(err instanceof Error ? err.message : "حذف کاربر ناموفق بود");
     } finally {
       setSaving(false);
     }
@@ -430,11 +446,11 @@ export function UserAdminClient() {
 
       {loading ? <Card className="p-10 text-center text-sm font-black text-slate-400">در حال دریافت کاربران…</Card> : null}
       {error ? <Card className="border-rose-100 bg-rose-50 p-4 text-sm font-black text-rose-700">{error}</Card> : null}
-      {!loading && !error ? <UsersTable rows={filtered} onEdit={openEdit} onDelete={setDeleteTarget} /> : null}
+      {!loading && !error ? <UsersTable rows={filtered} onEdit={openEdit} onDelete={openDeleteUser} /> : null}
       {total > 50 ? <div className="flex flex-wrap items-center justify-center gap-3 rounded-2xl bg-white p-3 text-xs font-black text-slate-700"><Button variant="secondary" disabled={page <= 1 || loading} onClick={() => setPage((v) => Math.max(1, v - 1))}>صفحه قبل</Button><span>صفحه {page} از {Math.ceil(total / 50)}</span><Button variant="secondary" disabled={page * 50 >= total || loading} onClick={() => setPage((v) => v + 1)}>صفحه بعد</Button></div> : null}
 
       {drawerMode ? <UserDrawer mode={drawerMode} form={form} saving={saving || avatarUploading} onAvatarBusyChange={setAvatarUploading} onChange={setForm} onToggleRestriction={updateRestriction} onClose={() => setDrawerMode(null)} onSave={saveUser} /> : null}
-      {deleteTarget ? <DeleteUserDialog user={deleteTarget} saving={saving} onClose={() => setDeleteTarget(null)} onDelete={deleteUser} /> : null}
+      {deleteTarget ? <DeleteUserDialog user={deleteTarget} saving={saving} error={deleteError} onClose={closeDeleteUser} onDelete={deleteUser} /> : null}
     </div>
   );
 }
@@ -535,23 +551,44 @@ function UserDrawer({ mode, form, saving, onAvatarBusyChange, onChange, onToggle
   );
 }
 
-export function DeleteUserDialog({ user, saving, onClose, onDelete }: { user: AnyRecord; saving: boolean; onClose: () => void; onDelete: (user: AnyRecord, reason: string) => void }) {
+export function DeleteUserDialog({ user, saving, error = "", onClose, onDelete }: { user: AnyRecord; saving: boolean; error?: string; onClose: () => void; onDelete: (user: AnyRecord, reason: string) => void }) {
   const [reason, setReason] = useState("");
   const name = String(user.name ?? user.title ?? user.id);
   return (
-    <div className="fixed inset-0 z-[95] flex items-end justify-center bg-slate-950/45 p-3 backdrop-blur-sm sm:items-center" role="dialog" aria-modal="true">
-      <button className="absolute inset-0" aria-label="بستن" onClick={onClose} />
-      <Card className="relative w-full max-w-xl overflow-hidden shadow-2xl">
-        <div className="bg-rose-600 p-1" />
+    <div className="fixed inset-0 z-[95] flex items-end justify-center overflow-y-auto bg-slate-950/45 p-3 backdrop-blur-sm sm:items-center" role="dialog" aria-modal="true" aria-labelledby="admin-user-delete-title">
+      <button type="button" className="absolute inset-0" aria-label="بستن" onClick={onClose} disabled={saving} />
+      <Card className="admin-scrollbar relative max-h-[calc(100dvh-1.5rem)] w-full max-w-xl overflow-y-auto shadow-2xl">
+        <div className="h-1 bg-rose-600" />
         <div className="p-5">
-          <div className="flex items-start gap-3"><div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-rose-50 text-rose-700"><AlertTriangle className="h-6 w-6" /></div><div><h2 className="text-lg font-black text-slate-950">حذف کاربر</h2><p className="mt-2 text-sm font-bold leading-7 text-slate-500">حساب «{name}» به حذف نمایشی منتقل می‌شود؛ ورود و نشست‌های فعال قطع می‌شوند، اما داده‌های اصلی برای حفظ تراکنش‌ها، ارتباطات و Audit باقی می‌مانند.</p></div></div>
+          <div className="flex items-start gap-3">
+            <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-rose-50 text-rose-700"><AlertTriangle className="h-6 w-6" /></div>
+            <div className="min-w-0">
+              <h2 id="admin-user-delete-title" className="text-lg font-black text-slate-950">حذف حساب کاربری</h2>
+              <p className="mt-2 text-sm font-bold leading-7 text-slate-500">حساب «{name}» غیرفعال و از فهرست کاربران فعال حذف می‌شود. نشست‌ها لغو می‌شوند؛ سوابق مالی و Audit محفوظ می‌مانند.</p>
+            </div>
+          </div>
           <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-right text-amber-900">
             <p className="text-sm font-black">حذف امن و قابل حسابرسی</p>
-            <p className="mt-1 text-xs font-bold leading-6">کاربر ابتدا به بایگانی حذف‌شده‌ها می‌رود. بازیابی از آنجا ممکن است؛ حذف دائمی فقط برای مدیر کل و در نبود وابستگی‌های محافظت‌شده انجام می‌شود.</p>
+            <p className="mt-1 text-xs font-bold leading-6">حساب به بایگانی منتقل می‌شود و قابل بازیابی است. حذف دائمی تنها با مجوز مدیر کل و پس از بررسی وابستگی‌ها مجاز است.</p>
           </div>
-          <Field label="دلیل حذف"><textarea className="admin-textarea" value={reason} onChange={(event) => setReason(event.target.value)} placeholder="دلیل قابل ثبت در Audit…" /></Field>
+          <Field label="دلیل حذف (الزامی)"><textarea className="admin-textarea" value={reason} onChange={(event) => setReason(event.target.value)} placeholder="دلیل حذف را حداقل در ۵ کاراکتر بنویس…" maxLength={1200} /></Field>
+          {reason.trim().length < 5 ? <p className="mt-1 text-xs font-bold text-slate-500">برای فعال شدن دکمه حذف، دلیل را با حداقل ۵ کاراکتر وارد کن.</p> : null}
+          {error ? (
+            <div role="alert" className="mt-3 rounded-2xl border border-rose-200 bg-rose-50 p-3 text-right text-xs font-bold leading-6 text-rose-800">
+              <div className="flex items-start gap-2">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                <div className="min-w-0"><strong className="block text-sm">علت انجام نشدن حذف</strong>{error}</div>
+              </div>
+              <p className="mt-2 font-semibold text-rose-700">حساب حذف نشده است. علت بالا را بررسی کن و در صورت رفع مشکل دوباره تلاش کن.</p>
+            </div>
+          ) : null}
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 p-4"><Button variant="secondary" onClick={onClose}>انصراف</Button><Button variant="danger" disabled={saving || reason.trim().length < 5} onClick={() => onDelete(user, reason)}><Trash2 className="h-4 w-4" />{saving ? "در حال حذف…" : "تایید حذف"}</Button></div>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 p-4">
+          <Button variant="secondary" onClick={onClose} disabled={saving}>انصراف</Button>
+          <Button variant="danger" disabled={saving || reason.trim().length < 5} onClick={() => onDelete(user, reason)}>
+            <Trash2 className="h-4 w-4" />{saving ? "در حال حذف…" : "حذف و انتقال به بایگانی"}
+          </Button>
+        </div>
       </Card>
     </div>
   );

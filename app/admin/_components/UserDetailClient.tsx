@@ -108,6 +108,7 @@ export function UserDetailClient({ id }: { id: string }) {
   const [avatarUploading, setAvatarUploading] = useState(false);
   const [message, setMessage] = useState<ToastMessage>(null);
   const [deleteTarget, setDeleteTarget] = useState<AnyRecord | null>(null);
+  const [deleteError, setDeleteError] = useState("");
   const [canResetPassword, setCanResetPassword] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [newPassword, setNewPassword] = useState("");
@@ -316,6 +317,8 @@ export function UserDetailClient({ id }: { id: string }) {
   }
 
   async function deleteUser(target: AnyRecord, reason: string) {
+    if (saving) return;
+    setDeleteError("");
     setSaving(true);
     try {
       const res = await fetch(`/api/admin/users/${encodeURIComponent(String(target.id))}`, {
@@ -324,13 +327,14 @@ export function UserDetailClient({ id }: { id: string }) {
         body: JSON.stringify({ mode: "soft", reason }),
       });
       const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(json?.error ?? "حذف کاربر ناموفق بود");
+      if (!res.ok) throw new Error((json?.error ?? "حذف کاربر ناموفق بود") + (json?.request_id ? " (شناسه پیگیری: " + json.request_id + ")" : ""));
       const pendingApproval = Boolean(json?.data?.pendingApproval);
       setMessage({ type: pendingApproval ? "warning" : "ok", text: json?.message ?? (pendingApproval ? "درخواست حذف برای تأیید دوم ثبت شد." : "عملیات حذف انجام شد.") });
       setDeleteTarget(null);
+      setDeleteError("");
       await load();
     } catch (err) {
-      setMessage({ type: "error", text: err instanceof Error ? err.message : "حذف کاربر ناموفق بود" });
+      setDeleteError(err instanceof Error ? err.message : "حذف کاربر ناموفق بود");
     } finally {
       setSaving(false);
     }
@@ -512,7 +516,7 @@ export function UserDetailClient({ id }: { id: string }) {
               <p className="mt-2 text-xs font-bold leading-6 text-slate-500">برای تغییر وضعیت کلی حساب، یکی از اقدام‌های زیر را انتخاب کنید.</p>
               <div className="mt-3 grid gap-2">
                 {QUICK_STATUSES.map((item) => { const Icon = item.icon; return <Button key={item.status} variant={item.tone} onClick={() => quickStatus(item.status)} disabled={saving || status === item.status} className="w-full justify-start"><Icon className="h-4 w-4" />{item.label}</Button>; })}
-                <Button variant="danger" onClick={() => setDeleteTarget(record)} disabled={saving} className="w-full justify-start"><Ban className="h-4 w-4" />حذف کاربر</Button>
+                {status === "removed" ? <Link href="/admin/deletion-archive" className="inline-flex min-h-11 w-full items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 text-xs font-black text-amber-800 no-underline hover:bg-amber-100"><Ban className="h-4 w-4" />این حساب حذف شده؛ مشاهده بایگانی</Link> : <Button variant="danger" onClick={() => { setDeleteError(""); setMessage(null); setDeleteTarget(record); }} disabled={saving} className="w-full justify-start"><Ban className="h-4 w-4" />حذف حساب کاربری</Button>}
               </div>
             </Card>
           </> : null}
@@ -538,7 +542,7 @@ export function UserDetailClient({ id }: { id: string }) {
           </Card> : null}
         </div>
       </div>
-      {deleteTarget ? <DeleteUserDialog user={deleteTarget} saving={saving} onClose={() => setDeleteTarget(null)} onDelete={deleteUser} /> : null}
+      {deleteTarget ? <DeleteUserDialog user={deleteTarget} saving={saving} error={deleteError} onClose={() => { if (saving) return; setDeleteTarget(null); setDeleteError(""); }} onDelete={deleteUser} /> : null}
     </div>
   );
 }
