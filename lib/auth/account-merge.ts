@@ -516,10 +516,14 @@ export async function mergeUserAccounts(input: {
   targetUserId: string;
   verifiedEmail?: string;
   verifiedPhone?: string;
+  consent?: AccountMergeConsent;
   adminOverride?: AdminAccountMergeOverride;
 }) {
   if (!input.verifiedEmail && !input.verifiedPhone && !input.adminOverride) {
     throw new AccountMergeConflictError("راه ارتباطی تأییدشده برای ادغام مشخص نشده است.");
+  }
+  if (!input.adminOverride && !hasExplicitAccountMergeConsent(input.consent, input.sourceUserId)) {
+    throw new AccountMergeConflictError("MERGE_CONSENT_REQUIRED");
   }
   if (input.adminOverride && (!input.adminOverride.supportTicketId.trim() || input.adminOverride.reason.trim().length < 10)) {
     throw new AccountMergeConflictError("ادغام پشتیبانی به تیکت معتبر و دلیل کامل نیاز دارد.");
@@ -557,6 +561,10 @@ export async function mergeUserAccounts(input: {
       throw new AccountMergeConflictError("ادغام فقط بین دو حساب فعال مجاز است.");
     if (source.mergedIntoUserId || target.mergedIntoUserId)
       throw new AccountMergeConflictError("یکی از حساب‌ها قبلاً ادغام شده است.");
+    if ((input.verifiedEmail && source.email !== input.verifiedEmail) ||
+        (input.verifiedPhone && source.phone !== input.verifiedPhone)) {
+      throw new AccountMergeConflictError("راه ارتباطی تأییدشده دیگر متعلق به حساب انتخاب‌شده نیست.");
+    }
     const sourceProfile = await tx.adminRecord.findUnique({
       where: { entity_recordId: { entity: "userAdminProfiles", recordId: source.id } },
       select: { data: true },
@@ -601,6 +609,8 @@ export async function mergeUserAccounts(input: {
           targetCreator: target.creator,
           supportTicketId: input.adminOverride?.supportTicketId ?? null,
           reason: input.adminOverride?.reason ?? "verified_identity_merge",
+          consentMethod: input.adminOverride ? "support_approval" : "verified_otp_and_explicit_confirmation",
+          consentConfirmedAt: input.consent?.confirmed === true ? new Date().toISOString() : null,
           approvedByAdminId: input.adminOverride?.approvedByAdminId ?? null,
           approvedByEmail: input.adminOverride?.approvedByEmail ?? null,
           createdAt: new Date().toISOString(),
@@ -873,6 +883,7 @@ export async function linkVerifiedEmail(userId: string, email: string, consent?:
     sourceUserId: owner.id,
     targetUserId: userId,
     verifiedEmail: normalizedEmail,
+    consent,
   });
 }
 
@@ -895,6 +906,7 @@ export async function linkVerifiedPhone(userId: string, phone: string, consent?:
     sourceUserId: owner.id,
     targetUserId: userId,
     verifiedPhone: normalizedPhone,
+    consent,
   });
 }
 

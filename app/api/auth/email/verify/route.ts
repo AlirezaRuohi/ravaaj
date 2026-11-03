@@ -270,9 +270,9 @@ export async function POST(request: Request) {
       try {
         await ensureAccountLinkSchema();
         const repairedUser = await linkVerifiedEmail(userId, email, {
-      confirmed: body.consentToMerge === true,
-      expectedSourceUserId: typeof body.expectedMergeSourceUserId === "string" ? body.expectedMergeSourceUserId : null,
-    });
+          confirmed: body.consentToMerge === true,
+          expectedSourceUserId: typeof body.expectedMergeSourceUserId === "string" ? body.expectedMergeSourceUserId : null,
+        });
         await deleteOtp(identity);
         return NextResponse.json({
           ok: true,
