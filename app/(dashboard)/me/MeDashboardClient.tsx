@@ -421,7 +421,7 @@ const sidebarGroups: SidebarNavGroup[] = [
     items: [
       { id: "products", title: "محصولات من", icon: Box },
       { id: "needs", title: "نیازهای من", icon: ClipboardList },
-      { id: "campaigns", title: "همراهی‌های ساخته‌شده", icon: Rocket },
+      { id: "campaigns", title: "همراهی‌های من", icon: Rocket },
     ],
   },
   {
@@ -559,7 +559,7 @@ const SHORTCUT_META: Record<ShortcutView, { label: string; description: string; 
   "hamrahi-submit": { label: "ساخت همراهی", description: "یک همراهی تازه بساز", icon: Heart, tone: "violet" },
   products: { label: "محصولات من", description: "محصول‌های ثبت‌شده‌ات را مدیریت کن", icon: Box, tone: "violet" },
   needs: { label: "نیازهای من", description: "نیازهای ثبت‌شده‌ات را مدیریت کن", icon: ClipboardList, tone: "violet" },
-  campaigns: { label: "همراهی‌ها", description: "همراهی‌هایی که ساخته‌ای", icon: Rocket, tone: "violet" },
+  campaigns: { label: "همراهی‌های من", description: "همراهی‌هایی که ساخته‌ای", icon: Rocket, tone: "violet" },
   supports: { label: "حمایت‌های من", description: "حمایت‌ها و پاداش‌هایت", icon: Heart, tone: "rose" },
   messages: { label: "گفت‌وگوهای من", description: "پیام‌ها و پاسخ‌هایت", icon: MessageCircle, tone: "violet" },
   saved: { label: "ذخیره‌شده‌ها", description: "چیزهایی که برای بعد نگه داشته‌ای", icon: Bookmark, tone: "sky" },
@@ -1305,7 +1305,7 @@ function ForMeOverviewCards({ metrics }: { metrics: OverviewMetrics | null }) {
   const cards = [
     { title: "محصولات من", value: metrics ? toFa(metrics.products) : "…", detail: "مدیریت محصول‌های ثبت‌شده", icon: Box, tone: "violet" as Tone, href: "/me?view=products" },
     { title: "نیازهای من", value: metrics ? toFa(metrics.needs) : "…", detail: "مدیریت نیازهای ثبت‌شده", icon: Target, tone: "violet" as Tone, href: "/me?view=needs" },
-    { title: "ایده‌ها و همراهی‌ها", value: metrics ? toFa(metrics.campaigns) : "…", detail: "همراهی‌هایی که ساخته‌ای", icon: Lightbulb, tone: "orange" as Tone, href: "/me?view=campaigns" },
+    { title: "همراهی‌های من", value: metrics ? toFa(metrics.campaigns) : "…", detail: "همراهی‌هایی که ساخته‌ای", icon: Lightbulb, tone: "orange" as Tone, href: "/me?view=campaigns" },
     { title: "پرداخت‌های من", value: metrics ? toFa(metrics.paymentsCount) : "…", detail: `${metrics ? toFa(metrics.paymentsTotal) : "۰"} تومان حمایت موفق`, icon: WalletCards, tone: "emerald" as Tone, href: "/me?view=payments" },
   ];
 
