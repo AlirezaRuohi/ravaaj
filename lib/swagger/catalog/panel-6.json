@@ -586,6 +586,29 @@
           }
         }
       }
+    },
+    "/api/me/followed-people": {
+      "get": {
+        "tags": [
+          "هویت و تیم"
+        ],
+        "summary": "فهرست پروفایل‌های شخصی دنبال‌شده",
+        "description": "فقط پروفایل‌های منتشرشده و قابل مشاهده؛ بدون افشای اطلاعات خصوصی صاحبان حساب.",
+        "operationId": "me_followed_people_get",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "فهرست پروفایل‌های دنبال‌شده"
+          },
+          "401": {
+            "description": "ورود لازم است"
+          }
+        }
+      }
     }
   }
 }

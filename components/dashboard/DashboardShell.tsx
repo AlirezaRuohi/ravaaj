@@ -29,7 +29,6 @@ import {
   Rocket,
   Settings,
   Share2,
-  Sparkles,
   UserRound,
   WalletCards,
   X,
@@ -132,6 +131,7 @@ const navGroups: DashboardNavGroup[] = [
       { label: "گفت‌وگوهای من", href: "/me?view=messages", view: "messages", icon: MessageCircle, badgeKey: "messages" },
       { label: "ذخیره‌شده‌ها", href: "/me?view=saved", view: "saved", icon: Bookmark },
       { label: "دنبال‌شده‌ها", href: "/me?view=following", view: "following", icon: Bell },
+      { label: "پروفایل‌های دنبال‌شده", href: "/me?view=followed-people", view: "followed-people", icon: UserRound },
       { label: "یادآوری‌های لانچ", href: "/me?view=reminders", view: "reminders", icon: CalendarCheck, badgeKey: "reminders" },
     ],
   },
@@ -148,14 +148,6 @@ const navGroups: DashboardNavGroup[] = [
     icon: BarChart3,
     items: [
       { label: "رشد و اعتبار", href: "/me?view=badges", view: "badges", icon: Award, badgeKey: "badges" },
-      { label: "ابزارهای رشد", href: "/me/revenue?view=promotions", icon: Rocket },
-    ],
-  },
-  {
-    label: "رواج پلاس",
-    icon: Sparkles,
-    items: [
-      { label: "رواج پلاس و اشتراک", href: "/me/revenue?view=pro", icon: Sparkles },
     ],
   },
   {
@@ -955,7 +947,6 @@ function DashboardTopbar({
                   {[
                     { label: "حساب و تنظیمات", href: "/me?view=account", icon: Settings },
                     { label: "هویت و نمایش عمومی", href: "/me/workspaces?view=identity", icon: UserRound },
-                    { label: "رواج پلاس", href: "/me/revenue?view=pro", icon: Sparkles },
                   ].map((item) => {
                     const Icon = item.icon;
                     return (
