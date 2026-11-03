@@ -119,7 +119,7 @@ const navGroups: DashboardNavGroup[] = [
     items: [
       { label: "محصولات من", href: "/me?view=products", view: "products", icon: Box, badgeKey: "products" },
       { label: "نیازهای من", href: "/me?view=needs", view: "needs", icon: Inbox, badgeKey: "needs" },
-      { label: "همراهی‌های ساخته‌شده", href: "/me?view=campaigns", view: "campaigns", icon: Rocket },
+      { label: "همراهی‌های من", href: "/me?view=campaigns", view: "campaigns", icon: Rocket },
     ],
   },
   {
