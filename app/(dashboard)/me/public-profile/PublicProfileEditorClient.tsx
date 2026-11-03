@@ -140,9 +140,6 @@ export default function PublicProfileEditorClient({ embedded = false }: { embedd
   const socialMap = useMemo(() => new Map(profile.socialLinks.map((item) => [item.kind, item.url])), [profile.socialLinks]);
   const savedVisibilityLabel = savedProfile.visibility === "public" ? "عمومی"
     : savedProfile.visibility === "unlisted" ? "فقط با لینک" : "خصوصی (منتشر نشده)";
-  const selectedVisibilityHint = profile.visibility === "public" ? "همه می‌بینند؛ قابل نمایش در جستجو."
-    : profile.visibility === "unlisted" ? "فقط با لینک مستقیم؛ بدون نمایش در جستجو."
-    : "فقط خودت می‌بینی.";
 
   const load = useCallback(async (key: string, preserveCurrent = false) => {
     const response = await fetch("/api/me/public-profile", { credentials: "include", cache: "no-store" });
@@ -657,25 +654,29 @@ export default function PublicProfileEditorClient({ embedded = false }: { embedd
               <p className="text-[11px] font-bold leading-6 text-slate-400">این فقط پیش‌نمایش اطلاعات فرم است و نشان‌دهنده انتشار آن نیست.</p>
             </section>
 
-            <section aria-label="انتشار و حریم خصوصی پروفایل" className="dashboard-card min-w-0 space-y-3 p-3 sm:p-4">
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4 text-violet-700" />
-                <h2 className="text-sm font-black text-slate-950">انتشار و حریم خصوصی</h2>
+            <section aria-label="انتشار و حریم خصوصی پروفایل" className="dashboard-card min-w-0 space-y-3 p-4 sm:p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <ShieldCheck className="h-5 w-5 shrink-0 text-violet-700" />
+                  <h2 className="text-sm font-black text-slate-950">انتشار و حریم خصوصی</h2>
+                </div>
+                <span className="rounded-full border border-violet-100 bg-violet-50 px-2.5 py-1 text-[11px] font-bold text-violet-800">
+                  اکنون: {savedVisibilityLabel}
+                </span>
               </div>
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-violet-100 bg-violet-50/60 px-3 py-2 text-xs">
-                <span className="font-semibold text-slate-600">وضعیت ذخیره‌شده</span>
-                <strong className="font-black text-violet-800">{savedVisibilityLabel}</strong>
+              <p className="text-xs font-semibold leading-5 text-slate-500">چه کسانی بتوانند صفحه شخصی‌ات را ببینند؟</p>
+              <div role="group" aria-label="چه کسانی صفحه را ببینند؟" className="flex flex-col gap-2">
+                <VisibilityCard active={profile.visibility === "private"} icon={EyeOff} title="خصوصی" text="فقط خودت به صفحه دسترسی داری." onClick={() => setProfile((p) => ({ ...p, visibility: "private" }))} />
+                <VisibilityCard active={profile.visibility === "unlisted"} icon={Link2} title="فقط با لینک" text="هرکسی لینک را داشته باشد؛ بدون نمایش در جستجو." disabled={!usernameReady} onClick={() => setProfile((p) => ({ ...p, visibility: "unlisted" }))} />
+                <VisibilityCard active={profile.visibility === "public"} icon={Globe2} title="عمومی" text="برای همه قابل مشاهده و قابل یافتن در جستجو." disabled={!usernameReady} onClick={() => setProfile((p) => ({ ...p, visibility: "public" }))} />
               </div>
-              <div role="group" aria-label="چه کسانی صفحه را ببینند؟" className="grid grid-cols-3 gap-1.5 sm:gap-2">
-                <VisibilityCard active={profile.visibility === "private"} icon={EyeOff} title="خصوصی" onClick={() => setProfile((p) => ({ ...p, visibility: "private" }))} />
-                <VisibilityCard active={profile.visibility === "unlisted"} icon={Link2} title="فقط با لینک" disabled={!usernameReady} onClick={() => setProfile((p) => ({ ...p, visibility: "unlisted" }))} />
-                <VisibilityCard active={profile.visibility === "public"} icon={Globe2} title="عمومی" disabled={!usernameReady} onClick={() => setProfile((p) => ({ ...p, visibility: "public" }))} />
-              </div>
-              <p aria-live="polite" className="text-[11px] font-semibold leading-5 text-slate-600">{selectedVisibilityHint}</p>
               {profile.visibility !== savedProfile.visibility ? (
-                <p role="status" className="text-[11px] font-bold text-amber-700">انتخاب جدید هنوز ذخیره نشده است.</p>
+                <p role="status" className="flex items-center gap-1.5 rounded-xl bg-amber-50 px-3 py-2 text-[11px] font-bold leading-5 text-amber-800">
+                  <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" />
+                  این انتخاب هنوز اعمال نشده؛ از دکمه ذخیره اصلی فرم استفاده کن.
+                </p>
               ) : null}
-              {!usernameReady ? <Link href={accountHref} className="block text-[11px] font-black text-violet-700 underline">برای انتشار، ابتدا نام کاربری ثبت کن.</Link> : null}
+              {!usernameReady ? <Link href={accountHref} className="block text-xs font-black text-violet-700 underline">برای انتشار، ابتدا نام کاربری ثبت کن.</Link> : null}
               {fieldErrors.visibility ? <p role="alert" className="text-xs font-black text-rose-700">{fieldErrors.visibility}</p> : null}
             </section>
           </div>
@@ -720,13 +721,25 @@ function Choice({ active, title, text, onClick }: { active: boolean; title: stri
     <strong className="block text-xs font-black">{title}</strong><span className="mt-1 block text-[11px] font-semibold leading-6 text-slate-500">{text}</span>
   </button>;
 }
-function VisibilityCard({ active, icon: Icon, title, onClick, disabled = false }: { active: boolean; icon: typeof Globe2; title: string; onClick: () => void; disabled?: boolean }) {
-  return <button type="button" aria-pressed={active} disabled={disabled} onClick={onClick}
-    className={cn(
-      "flex min-h-14 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border px-1.5 py-2 text-center transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-violet-600 disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-12 sm:flex-row sm:gap-2",
-      active ? "border-violet-500 bg-violet-50 text-violet-800 ring-1 ring-violet-200" : "border-violet-100 bg-white text-slate-700 hover:bg-violet-50/50",
-    )}>
-    <Icon aria-hidden="true" className="h-4 w-4 shrink-0" />
-    <strong className="text-[11px] font-black leading-5">{title}</strong>
-  </button>;
+function VisibilityCard({ active, icon: Icon, title, text, onClick, disabled = false }: { active: boolean; icon: typeof Globe2; title: string; text: string; onClick: () => void; disabled?: boolean }) {
+  return (
+    <button type="button" aria-pressed={active} disabled={disabled} onClick={onClick}
+      className={cn(
+        "flex min-h-[66px] w-full cursor-pointer items-center gap-3 rounded-2xl border px-3 py-2.5 text-right transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 disabled:cursor-not-allowed disabled:opacity-40",
+        active ? "border-violet-400 bg-violet-50/80 shadow-[0_2px_10px_rgba(109,40,217,0.05)]" : "border-violet-100 bg-white hover:border-violet-200 hover:bg-violet-50/30",
+      )}>
+      <span aria-hidden="true" className={cn(
+        "grid h-9 w-9 shrink-0 place-items-center rounded-xl",
+        active ? "bg-violet-700 text-white" : "bg-violet-50 text-violet-600",
+      )}><Icon className="h-[18px] w-[18px]" /></span>
+      <span className="min-w-0 flex-1">
+        <strong className="block text-xs font-black text-slate-900">{title}</strong>
+        <span className="mt-0.5 block text-[11px] font-semibold leading-5 text-slate-500">{text}</span>
+      </span>
+      <span aria-hidden="true" className={cn(
+        "grid h-5 w-5 shrink-0 place-items-center rounded-full border",
+        active ? "border-violet-700 bg-violet-700 text-white" : "border-slate-300 bg-white",
+      )}>{active ? <Check className="h-3 w-3" /> : null}</span>
+    </button>
+  );
 }
