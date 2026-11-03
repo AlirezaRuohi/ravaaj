@@ -48,7 +48,7 @@ export default function PersonFollowButton({ username }: { username: string }) {
   async function toggleFollow() {
     if (busy || !state || state.isOwner) return;
     if (!state.loggedIn) {
-      window.location.assign("/auth2?next=" + encodeURIComponent("/people/" + username));
+      window.location.assign("/auth?next=" + encodeURIComponent("/people/" + username));
       return;
     }
     setBusy(true);
@@ -66,7 +66,7 @@ export default function PersonFollowButton({ username }: { username: string }) {
         message?: string;
       };
       if (response.status === 401) {
-        window.location.assign("/auth2?next=" + encodeURIComponent("/people/" + username));
+        window.location.assign("/auth?next=" + encodeURIComponent("/people/" + username));
         return;
       }
       if (!response.ok) throw new Error(payload.message || "تغییر وضعیت دنبال کردن انجام نشد.");
