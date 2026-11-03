@@ -234,7 +234,7 @@ export function DashboardToastHost() {
               <span className={cn("grid shrink-0 place-items-center ring-1", compact ? "h-8 w-8 rounded-xl" : "h-10 w-10 rounded-2xl", tone.badge)}>
                 <ToastIcon className={compact ? "h-4 w-4" : "h-5 w-5"} />
               </span>
-              <div className={cn("flex min-w-0 flex-col justify-center text-right", compact ? "min-h-8 flex-none" : "min-h-10 flex-1")}>
+              <div className={cn("flex min-w-0 flex-col justify-center text-right", compact ? "flex-none" : "flex-1", compact ? "min-h-8" : "min-h-10")}>
                 <p className="break-words text-sm font-black leading-6 text-slate-950">{toast.title}</p>
                 {toast.description ? <p className="mt-0.5 break-words text-xs font-bold leading-6 text-slate-500">{toast.description}</p> : null}
                 {toast.actionHref && toast.actionLabel ? (
