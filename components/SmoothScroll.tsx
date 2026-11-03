@@ -97,10 +97,11 @@ export default function SmoothScroll() {
     const root = document.documentElement;
     const ravajWindow = window as RavajWindow;
 
-    // Admin and the account dashboard use sticky chrome, dense cards and nested
-    // scrollers. Keep their document scrolling fully native: the public site's
-    // synthetic wheel interpolation adds main-thread work on every wheel frame.
-    if (usesNativeDocumentScroll) {
+    // Dense workspaces and touch-first devices use browser-native document
+    // scrolling. There is no benefit to attaching synthetic wheel/RAF handlers
+    // during mobile hydration when touch scrolling is already native.
+    const touchFirstDevice = window.matchMedia("(hover: none) and (pointer: coarse)").matches;
+    if (usesNativeDocumentScroll || touchFirstDevice) {
       root.classList.remove(ACTIVE_CLASS);
       ravajWindow.__ravajSmoothScrollTo = (top) => {
         window.scrollTo({ top, left: 0, behavior: "auto" });
