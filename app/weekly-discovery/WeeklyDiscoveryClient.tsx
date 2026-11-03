@@ -161,16 +161,15 @@ async function waitForWeeklyCardImages(target: HTMLElement) {
   await Promise.all(images.map((image) => {
     if (image.complete) return Promise.resolve();
     return new Promise<void>((resolve) => {
-      let timeout: number | undefined;
       const settle = () => {
         image.removeEventListener("load", settle);
         image.removeEventListener("error", settle);
-        if (timeout !== undefined) window.clearTimeout(timeout);
+        window.clearTimeout(timeout);
         resolve();
       };
       image.addEventListener("load", settle, { once: true });
       image.addEventListener("error", settle, { once: true });
-      timeout = window.setTimeout(settle, 5000);
+      const timeout = window.setTimeout(settle, 5000);
     });
   }));
 }
