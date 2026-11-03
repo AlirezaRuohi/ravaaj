@@ -13,6 +13,8 @@ type PhoneApiResponse = {
   resendAfter?: number;
   message?: string;
   requiresSupport?: boolean;
+  requiresMergeConsent?: boolean;
+  mergeSourceUserId?: string;
   ticketId?: string;
 };
 
@@ -35,6 +37,7 @@ export default function AccountPhoneField({
   const [step, setStep] = useState<"phone" | "code">("phone");
   const [phoneDraft, setPhoneDraft] = useState("");
   const [codeDraft, setCodeDraft] = useState("");
+  const [mergeSourceUserId, setMergeSourceUserId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const requestInFlight = useRef(false);
   const [error, setError] = useState("");
@@ -53,11 +56,12 @@ export default function AccountPhoneField({
   const expired = step === "code" && expiresAt !== null && expiresSeconds === 0;
 
   function close() {
-    if (!busy) setOpen(false);
+    if (!busy) { setOpen(false); setMergeSourceUserId(null); }
   }
 
   function editNumber() {
     if (busy) return;
+    setMergeSourceUserId(null);
     setStep("phone");
     setCodeDraft("");
     setExpiresAt(null);
@@ -76,6 +80,7 @@ export default function AccountPhoneField({
     requestInFlight.current = true;
     setBusy(true);
     setError("");
+    setMergeSourceUserId(null);
     try {
       const response = await fetch("/api/auth/phone/request", {
         method: "POST",
@@ -111,7 +116,7 @@ export default function AccountPhoneField({
     }
   }
 
-  async function verifyCode() {
+  async function verifyCode(consentToMerge = false) {
     if (busy || step !== "code" || expired) return;
     const phoneResult = validatePhone(phoneDraft);
     const codeResult = validateOtpCode(codeDraft);
@@ -131,10 +136,17 @@ export default function AccountPhoneField({
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone: phoneResult.phone, code: codeResult.code }),
+        body: JSON.stringify({ phone: phoneResult.phone, code: codeResult.code,
+          ...(consentToMerge && mergeSourceUserId ? { consentToMerge: true, expectedMergeSourceUserId: mergeSourceUserId } : {}),
+        }),
       });
       const data = await response.json().catch(() => ({})) as PhoneApiResponse;
       if (!response.ok || !data.ok) {
+        if (data.requiresMergeConsent && typeof data.mergeSourceUserId === "string") {
+          setMergeSourceUserId(data.mergeSourceUserId);
+          return;
+        }
+        setMergeSourceUserId(null);
         const supportText = data.requiresSupport
           ? " این شماره به حساب دیگری مربوط است و بررسی پشتیبانی لازم دارد."
           : "";
@@ -143,6 +155,7 @@ export default function AccountPhoneField({
       }
       setOpen(false);
       setStep("phone");
+      setMergeSourceUserId(null);
       setPhoneDraft("");
       setCodeDraft("");
       setExpiresAt(null);
@@ -161,7 +174,7 @@ export default function AccountPhoneField({
       <span className="mb-2 block text-xs font-black text-slate-600">شماره تماس</span>
       <button
         type="button"
-        onClick={() => { setError(""); setOpen(true); }}
+        onClick={() => { setError(""); setMergeSourceUserId(null); setOpen(true); }}
         aria-label={verified ? "تغییر شماره تماس با تأیید پیامکی" : "ثبت شماره تماس با تأیید پیامکی"}
         className="group flex h-[54px] w-full items-center gap-3 rounded-[18px] border border-violet-100 bg-white px-3.5 text-right shadow-[0_8px_22px_rgba(76,29,149,0.03)] transition hover:border-violet-300 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-100"
       >
@@ -208,6 +221,19 @@ export default function AccountPhoneField({
               </header>
 
               {error ? <div role="alert" className="mt-4 rounded-2xl border border-rose-100 bg-rose-50 p-3 text-xs font-bold leading-6 text-rose-700">{error}</div> : null}
+              {mergeSourceUserId ? (
+                <div role="alert" className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4">
+                  <p className="text-sm font-black text-amber-900">این شماره متعلق به حساب دیگری است</p>
+                  <p className="mt-2 text-xs font-bold leading-7 text-amber-900">اگر ادامه بدهی، حساب قبلی دیگر به صورت مستقل قابل ورود نخواهد بود و اطلاعات، محصولات و سوابق مرتبط آن به حساب فعلی منتقل می‌شود. ممکن است شماره قبلی دیگر برای ورود در دسترس نباشد. این تغییر به صورت خودکار قابل بازگشت نیست.</p>
+                  <p className="mt-2 text-xs font-bold text-amber-900">آیا با ادغام حساب قبلی در حساب فعلی موافقی؟</p>
+                  <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+                    <button type="button" disabled={busy} onClick={() => { setMergeSourceUserId(null); setOpen(false); setStep("phone"); setCodeDraft(""); }} className="min-h-11 flex-1 rounded-xl border border-amber-300 bg-white px-3 text-xs font-black text-amber-900 disabled:opacity-50">خیر، حساب‌ها جدا بمانند</button>
+                    <button type="button" disabled={busy || expired} onClick={() => void verifyCode(true)} className="min-h-11 flex-1 rounded-xl bg-amber-800 px-3 text-xs font-black text-white disabled:opacity-50">
+                      {busy ? "در حال بررسی…" : "بله، ادغام حساب‌ها را تأیید می‌کنم"}
+                    </button>
+                  </div>
+                </div>
+              ) : null}
 
               <form className="mt-5" onSubmit={(event) => { event.preventDefault(); if (step === "code") void verifyCode(); else void requestCode(); }}>
                 {step === "phone" ? (
@@ -253,7 +279,7 @@ export default function AccountPhoneField({
                         onChange={(event) => { setCodeDraft(toEnglishDigits(event.target.value).replace(/\D/g, "").slice(0, 5)); setError(""); }}
                         placeholder="•••••"
                         maxLength={5}
-                        disabled={expired || busy}
+                        disabled={expired || busy || Boolean(mergeSourceUserId)}
                         autoFocus
                         aria-label="کد تأیید پیامکی"
                         className="h-[58px] w-full rounded-[18px] border border-violet-100 bg-white px-4 text-center text-2xl font-black tracking-[0.4em] text-slate-900 outline-none focus:border-violet-300 focus:ring-4 focus:ring-violet-100 disabled:opacity-50"
@@ -267,7 +293,7 @@ export default function AccountPhoneField({
                         {resendSeconds ? "ارسال مجدد تا " + formatSeconds(resendSeconds) : "ارسال دوباره کد"}
                       </button>
                     </div>
-                    <button type="submit" disabled={busy || expired || codeDraft.length !== 5} className="mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-violet-700 px-5 text-sm font-black text-white hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-50">
+                    <button type="submit" disabled={busy || expired || Boolean(mergeSourceUserId) || codeDraft.length !== 5} className="mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-violet-700 px-5 text-sm font-black text-white hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-50">
                       {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
                       {busy ? "در حال بررسی..." : "تأیید و ثبت شماره"}
                     </button>
