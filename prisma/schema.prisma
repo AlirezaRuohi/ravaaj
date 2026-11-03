@@ -239,6 +239,7 @@ model User {
   walletAccount        WalletAccount?
   walletTransactions   WalletTransaction[]
   walletReservations   WalletReservation[]
+  cardTransferTopups  CardTransferTopup[]
 
   // V2 ownership: a human identity can own or belong to multiple workspaces.
   createdWorkspaces      Workspace[]             @relation("WorkspaceCreatedBy")
@@ -1677,6 +1678,7 @@ model Payment {
   allocations         PaymentAllocation[]
   walletTransactions  WalletTransaction[]
   walletReservation   WalletReservation?
+  cardTransferTopup    CardTransferTopup?
   gatewayEvents       PaymentGatewayEvent[]
 
   @@index([status])
@@ -2062,6 +2064,48 @@ model AnalyticsEvent {
   @@index([entityType, entitySlug, eventType, createdAt])
   @@index([actorUserId, createdAt])
   @@map("analytics_events")
+}
+
+model CardTransferConfig {
+  id             String   @id @default("main")
+  enabled        Boolean  @default(false)
+  cardNumber     String?
+  cardholderName String?
+  bankName       String?
+  updatedById    String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@map("card_transfer_config")
+}
+
+model CardTransferTopup {
+  id                String   @id @default(cuid())
+  paymentId         String   @unique
+  payment           Payment  @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  userId            String
+  user              User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  amount            Int
+  cardNumber        String
+  cardholderName    String
+  bankName          String?
+  status            String   @default("awaiting_receipt")
+  expiresAt         DateTime
+  receiptBlobPath   String?  @unique
+  receiptHash       String?  @unique
+  receiptType       String?
+  receiptSize       Int?
+  transferReference String?
+  submittedAt       DateTime?
+  reviewedAt        DateTime?
+  reviewedByAdminId String?
+  reviewReason      String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+  @@map("card_transfer_topups")
 }
 
 // Gateway registry. Provider secrets remain in environment variables; the DB
