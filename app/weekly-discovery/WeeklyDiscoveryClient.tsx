@@ -143,18 +143,6 @@ function getWeeklyItemHref(item: WeeklyItem) {
   return "/hamrahi";
 }
 
-type WeeklyCardExportPayload = {
-  topThree: WeeklyItem[];
-  totalLikes: number;
-  productCount: number;
-  ideaCount: number;
-  campaignCount: number;
-  shareCount: number;
-  viewerRank: number | null;
-  alreadyShared: boolean;
-  period: WeeklyPeriod;
-};
-
 type WeeklyCardImage = {
   blob: Blob;
   fileName: string;
@@ -162,239 +150,60 @@ type WeeklyCardImage = {
 };
 
 const WEEKLY_DISCOVERY_LOAD_TIMEOUT_MS = 12000;
-const WEEKLY_CARD_WIDTH = 920;
-const WEEKLY_CARD_HEIGHT = 1180;
-const WEEKLY_CARD_SCALE = 2;
-const WEEKLY_CARD_FONT = 'Tahoma, "Segoe UI", "Noto Sans Arabic", Arial, sans-serif';
+const WEEKLY_CARD_SIZE = 1024;
+const WEEKLY_CARD_SHARE_URL = "https://ravaaj.ir/weekly-discovery";
+const WEEKLY_CARD_FALLBACK_IMAGE = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ede9fe"/><stop offset="1" stop-color="#ddd6fe"/></linearGradient></defs><rect width="160" height="160" rx="28" fill="url(#g)"/><rect x="32" y="37" width="96" height="86" rx="18" fill="#fff" stroke="#8b5cf6" stroke-width="4"/><circle cx="101" cy="61" r="9" fill="#fbbf24"/><path d="M44 107l26-31 20 20 11-13 17 24" fill="none" stroke="#7c3aed" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/></svg>',
+);
 
-function drawRoundedRect(
-  context: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  width: number,
-  height: number,
-  radius: number,
-  fill: string | CanvasGradient,
-  stroke?: string,
-  lineWidth = 1,
-) {
-  const safeRadius = Math.min(radius, width / 2, height / 2);
-  context.beginPath();
-  context.moveTo(x + safeRadius, y);
-  context.arcTo(x + width, y, x + width, y + height, safeRadius);
-  context.arcTo(x + width, y + height, x, y + height, safeRadius);
-  context.arcTo(x, y + height, x, y, safeRadius);
-  context.arcTo(x, y, x + width, y, safeRadius);
-  context.closePath();
-  context.fillStyle = fill;
-  context.fill();
-  if (stroke) {
-    context.strokeStyle = stroke;
-    context.lineWidth = lineWidth;
-    context.stroke();
-  }
+async function waitForWeeklyCardImages(target: HTMLElement) {
+  const images = Array.from(target.querySelectorAll<HTMLImageElement>("img"));
+  await Promise.all(images.map((image) => {
+    if (image.complete) return Promise.resolve();
+    return new Promise<void>((resolve) => {
+      let timeout: number | undefined;
+      const settle = () => {
+        image.removeEventListener("load", settle);
+        image.removeEventListener("error", settle);
+        if (timeout !== undefined) window.clearTimeout(timeout);
+        resolve();
+      };
+      image.addEventListener("load", settle, { once: true });
+      image.addEventListener("error", settle, { once: true });
+      timeout = window.setTimeout(settle, 5000);
+    });
+  }));
 }
 
-function setWeeklyCardFont(
-  context: CanvasRenderingContext2D,
-  size: number,
-  weight: number | string,
-) {
-  context.font = `${weight} ${size}px ${WEEKLY_CARD_FONT}`;
-}
-
-function fitText(
-  context: CanvasRenderingContext2D,
-  value: string,
-  maxWidth: number,
-) {
-  if (context.measureText(value).width <= maxWidth) return value;
-  let shortened = value;
-  while (shortened.length > 1 && context.measureText(`${shortened}…`).width > maxWidth) {
-    shortened = shortened.slice(0, -1).trimEnd();
-  }
-  return `${shortened}…`;
-}
-
-function drawCenteredText(
-  context: CanvasRenderingContext2D,
-  value: string,
-  x: number,
-  y: number,
-  color: string,
-) {
-  context.fillStyle = color;
-  context.textAlign = "center";
-  context.fillText(value, x, y);
-}
-
-function drawRightText(
-  context: CanvasRenderingContext2D,
-  value: string,
-  x: number,
-  y: number,
-  color: string,
-  maxWidth: number,
-) {
-  context.fillStyle = color;
-  context.textAlign = "right";
-  context.fillText(fitText(context, value, maxWidth), x, y);
-}
-
-function drawWeeklyStat(
-  context: CanvasRenderingContext2D,
-  x: number,
-  label: string,
-  value: number,
-  fill: string,
-  color: string,
-) {
-  drawRoundedRect(context, x, 342, 168, 112, 26, fill);
-  setWeeklyCardFont(context, 18, 700);
-  drawCenteredText(context, label, x + 84, 384, "#64748B");
-  setWeeklyCardFont(context, 31, 900);
-  drawCenteredText(context, fa(value), x + 84, 430, color);
-}
-
-function drawWeeklyWinner(
-  context: CanvasRenderingContext2D,
-  item: WeeklyItem | undefined,
-  rank: number,
-  y: number,
-) {
-  drawRoundedRect(context, 92, y, 736, 164, 30, "#FFFFFF", "#EDE9FE", 2);
-
-  if (!item) {
-    setWeeklyCardFont(context, 23, 700);
-    drawCenteredText(
-      context,
-      "هنوز کشف دیگری برای این رتبه ثبت نشده است",
-      460,
-      y + 95,
-      "#94A3B8",
-    );
-    return;
+async function renderWeeklyCardImage(): Promise<WeeklyCardImage> {
+  const target = document.getElementById("weekly-card-export-target");
+  if (!target || target.offsetWidth !== WEEKLY_CARD_SIZE) {
+    throw new Error("قالب کارت هفتگی برای خروجی آماده نیست.");
   }
 
-  const rankColor = rank === 1 ? "#F59E0B" : rank === 2 ? "#7C3AED" : "#10B981";
-  context.beginPath();
-  context.arc(754, y + 82, 42, 0, Math.PI * 2);
-  context.fillStyle = rankColor;
-  context.fill();
-  setWeeklyCardFont(context, 32, 900);
-  drawCenteredText(context, fa(rank), 754, y + 94, "#FFFFFF");
+  await Promise.all([
+    document.fonts.load('700 20px "Vazirmatn"'),
+    document.fonts.load('400 18px "Vazirmatn"'),
+    document.fonts.ready,
+    waitForWeeklyCardImages(target),
+  ]);
 
-  drawRoundedRect(context, 118, y + 30, 112, 40, 20, "#F5F3FF");
-  setWeeklyCardFont(context, 18, 800);
-  drawCenteredText(context, getWeeklyItemTypeLabel(item.type), 174, y + 57, "#6D28D9");
-
-  setWeeklyCardFont(context, 29, 900);
-  drawRightText(context, item.title, 690, y + 67, "#0F172A", 420);
-
-  setWeeklyCardFont(context, 18, 700);
-  drawRightText(
-    context,
-    `${fa(item.likes)} تعامل  •  ${fa(item.views)} بازدید  •  ${fa(item.comments)} نظر`,
-    690,
-    y + 120,
-    "#64748B",
-    520,
-  );
-}
-
-async function canvasToPngBlob(canvas: HTMLCanvasElement) {
-  return new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob((blob) => {
-      if (blob) resolve(blob);
-      else reject(new Error("Weekly card canvas export failed."));
-    }, "image/png", 0.96);
+  const { toBlob } = await import("html-to-image");
+  const blob = await toBlob(target, {
+    width: WEEKLY_CARD_SIZE,
+    height: WEEKLY_CARD_SIZE,
+    pixelRatio: 2,
+    backgroundColor: "#faf7ff",
+    cacheBust: false,
+    imagePlaceholder: WEEKLY_CARD_FALLBACK_IMAGE,
   });
-}
+  if (!blob) throw new Error("ساخت تصویر کارت هفتگی ناموفق بود.");
 
-async function renderWeeklyCardImage(payload: WeeklyCardExportPayload) {
-  if ("fonts" in document) {
-    await document.fonts.ready.catch(() => undefined);
-  }
-
-  const canvas = document.createElement("canvas");
-  canvas.width = WEEKLY_CARD_WIDTH * WEEKLY_CARD_SCALE;
-  canvas.height = WEEKLY_CARD_HEIGHT * WEEKLY_CARD_SCALE;
-  const context = canvas.getContext("2d");
-  if (!context) throw new Error("مرورگر امکان ساخت تصویر را ندارد.");
-
-  context.scale(WEEKLY_CARD_SCALE, WEEKLY_CARD_SCALE);
-  context.direction = "rtl";
-  context.textBaseline = "alphabetic";
-
-  const background = context.createLinearGradient(40, 20, 880, 1160);
-  background.addColorStop(0, "#F5F3FF");
-  background.addColorStop(0.48, "#FFFFFF");
-  background.addColorStop(1, "#FFF7ED");
-  drawRoundedRect(context, 0, 0, WEEKLY_CARD_WIDTH, WEEKLY_CARD_HEIGHT, 54, background);
-
-  context.beginPath();
-  context.arc(108, 118, 96, 0, Math.PI * 2);
-  context.fillStyle = "rgba(124,58,237,0.08)";
-  context.fill();
-  context.beginPath();
-  context.arc(824, 1050, 128, 0, Math.PI * 2);
-  context.fillStyle = "rgba(245,158,11,0.10)";
-  context.fill();
-
-  context.save();
-  context.shadowColor = "rgba(76,29,149,0.13)";
-  context.shadowBlur = 42;
-  context.shadowOffsetY = 20;
-  drawRoundedRect(context, 56, 54, 808, 1068, 46, "rgba(255,255,255,0.96)");
-  context.restore();
-  drawRoundedRect(context, 57, 55, 806, 1066, 45, "rgba(255,255,255,0)", "#DDD6FE", 2);
-
-  drawRoundedRect(context, 362, 92, 196, 54, 27, "#6D28D9");
-  setWeeklyCardFont(context, 25, 900);
-  drawCenteredText(context, "رواج", 460, 128, "#FFFFFF");
-  setWeeklyCardFont(context, 47, 900);
-  drawCenteredText(context, "کشف‌های این هفته رواج", 460, 218, "#0F172A");
-  setWeeklyCardFont(context, 22, 800);
-  drawCenteredText(
-    context,
-    `${payload.period.label} • ${payload.period.dateRange}`,
-    460,
-    272,
-    "#6D28D9",
-  );
-
-  drawWeeklyStat(context, 92, "تعامل هفته", payload.totalLikes, "#FFF1F2", "#E11D48");
-  drawWeeklyStat(context, 276, "محصول", payload.productCount, "#F5F3FF", "#6D28D9");
-  drawWeeklyStat(context, 460, "نیاز", payload.ideaCount, "#ECFDF5", "#059669");
-  drawWeeklyStat(context, 644, "همراهی", payload.campaignCount, "#FFFBEB", "#D97706");
-
-  drawWeeklyWinner(context, payload.topThree[0], 1, 492);
-  drawWeeklyWinner(context, payload.topThree[1], 2, 674);
-  drawWeeklyWinner(context, payload.topThree[2], 3, 856);
-
-  drawRoundedRect(context, 92, 1036, 736, 68, 30, "#FFF8E7", "#F5D569", 1.5);
-  setWeeklyCardFont(context, 21, 900);
-  drawCenteredText(
-    context,
-    payload.viewerRank
-      ? payload.alreadyShared
-        ? `تو ${fa(payload.viewerRank)}مین نفری هستی که این کارت را به اشتراک گذاشتی`
-        : `تو ${fa(payload.viewerRank)}مین نفری هستی که این کارت را به اشتراک می‌گذاری`
-      : `تو ${fa(payload.shareCount + 1)}مین نفری هستی که این کارت را به اشتراک می‌گذاری`,
-    460,
-    1078,
-    "#0F172A",
-  );
-  context.direction = "ltr";
-  setWeeklyCardFont(context, 20, 800);
-  drawCenteredText(context, "rawag.ir/weekly-discovery", 460, 1142, "#475569");
-
-  const blob = await canvasToPngBlob(canvas);
   return {
     blob,
-    fileName: "ravaj-weekly-card.png",
+    fileName: "ravaaj-weekly-discovery.png",
     mimeType: "image/png",
-  } satisfies WeeklyCardImage;
+  };
 }
 
 function downloadBlob(blob: Blob, fileName: string) {
@@ -538,7 +347,7 @@ export default function WeeklyDiscoveryClient({
               "#site-header,footer{display:none!important}body{background:transparent!important}",
           }}
         />
-        <div id="weekly-card-export-target" className="block w-[860px] min-w-[860px] max-w-none bg-transparent p-5">
+        <div id="weekly-card-export-target" className="h-[1024px] w-[1024px] min-w-[1024px] max-w-none bg-transparent p-0">
           <SharePreview
             topThree={allRanked.slice(0, 3)}
             totalLikes={totalLikes}
@@ -1294,17 +1103,7 @@ function WeeklyShareCardSection({
   }
 
   function getCardImage() {
-    return renderWeeklyCardImage({
-      topThree,
-      totalLikes,
-      productCount,
-      ideaCount,
-      campaignCount,
-      shareCount: shareCount ?? 0,
-      viewerRank,
-      alreadyShared,
-      period,
-    });
+    return renderWeeklyCardImage();
   }
 
   async function handleShareCard() {
@@ -1326,12 +1125,12 @@ function WeeklyShareCardSection({
         await navigator.share({
           title: "کارت هفتگی رواج",
           text: shareText,
-          url: window.location.href,
+          url: WEEKLY_CARD_SHARE_URL,
         });
         shared = true;
       } else {
         downloadBlob(image.blob, image.fileName);
-        await navigator.clipboard?.writeText(`${shareText}\n${window.location.href}`);
+        await navigator.clipboard?.writeText(`${shareText}\n${WEEKLY_CARD_SHARE_URL}`);
         window.alert("تصویر دانلود و متن اشتراک‌گذاری کپی شد.");
         shared = true;
       }
@@ -1360,7 +1159,24 @@ function WeeklyShareCardSection({
   }
 
   return (
-    <section
+    <>
+      <div aria-hidden="true" className="pointer-events-none fixed -left-[30000px] top-0 z-[-1] h-[1024px] w-[1024px] overflow-hidden">
+        <div id="weekly-card-export-target" className="h-[1024px] w-[1024px]">
+          <SharePreview
+            topThree={topThree}
+            totalLikes={totalLikes}
+            productCount={productCount}
+            ideaCount={ideaCount}
+            campaignCount={campaignCount}
+            shareCount={shareCount ?? 0}
+            viewerRank={viewerRank}
+            period={period}
+            alreadyShared={alreadyShared}
+            forExport
+          />
+        </div>
+      </div>
+      <section
       id="weekly-share-card"
       dir="rtl"
       aria-labelledby="weekly-share-card-title"
@@ -1423,7 +1239,8 @@ function WeeklyShareCardSection({
           </button>
         </div>
       </div>
-    </section>
+      </section>
+    </>
   );
 }
 
@@ -1465,10 +1282,10 @@ function SharePreview({
     <section
       className={cn(
         'relative rounded-[30px] bg-white p-2 shadow-[0_14px_34px_rgba(92,52,170,0.08)] md:rounded-[34px] md:p-3 print:rounded-none print:bg-transparent print:p-0 print:shadow-none',
-        forExport && 'rounded-[34px] bg-transparent p-0 shadow-none'
+        forExport && 'h-[1024px] w-[1024px] rounded-[46px] bg-[#faf7ff] p-4 shadow-none'
       )}
     >
-      <div className="relative overflow-hidden rounded-[30px] border border-violet-200/80 bg-[linear-gradient(145deg,#ffffff_0%,#faf7ff_48%,#fff8ea_100%)] p-4 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.65)] md:p-5">
+      <div className={cn("relative overflow-hidden rounded-[30px] border border-violet-200/80 bg-[linear-gradient(145deg,#ffffff_0%,#faf7ff_48%,#fff8ea_100%)] p-4 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.65)] md:p-5", forExport && "flex h-full flex-col rounded-[40px] p-7")}>
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_18%_15%,rgba(124,58,237,0.11),transparent_28%),radial-gradient(circle_at_82%_80%,rgba(251,191,36,0.14),transparent_26%)]" />
         <div className="pointer-events-none absolute -left-16 -top-12 h-44 w-44 rounded-full border border-violet-100/90" />
         <div className="pointer-events-none absolute -left-8 top-16 h-28 w-28 rounded-full border border-violet-100/60" />
@@ -1477,22 +1294,22 @@ function SharePreview({
         <div className="pointer-events-none absolute bottom-6 left-6 h-10 w-10 rounded-bl-[18px] border-b-[4px] border-l-[4px] border-violet-200" />
         <div className="pointer-events-none absolute bottom-6 right-6 h-10 w-10 rounded-br-[18px] border-b-[4px] border-r-[4px] border-violet-200" />
 
-        <div dir="rtl" className="relative z-10">
+        <div dir="rtl" className={cn("relative z-10", forExport && "flex h-full flex-col font-['Vazirmatn']")}>
           <div className="text-center">
             <div className="inline-flex items-center gap-2 rounded-full bg-white/90 px-4 py-1.5 text-[16px] font-black text-violet-700 shadow-[0_8px_18px_rgba(124,58,237,0.10)]">
               <WalletCards className="h-4 w-4" />
               رواج
             </div>
-            <h3 className="mx-auto mt-4 max-w-[580px] text-[30px] font-black leading-[1.12] tracking-[-0.05em] text-slate-950 md:text-[40px]">
+            <h3 className={cn("mx-auto mt-4 max-w-[580px] text-[30px] font-black leading-[1.12] tracking-[-0.05em] text-slate-950 md:text-[40px]", forExport && "max-w-[850px] text-[44px]")}>
               کشف‌های این هفته رواج
             </h3>
             <div className="mt-3 inline-flex items-center gap-2 rounded-full border border-amber-200 bg-white px-5 py-2 text-[14px] font-black text-violet-700 shadow-[0_8px_18px_rgba(251,191,36,0.10)]">
               <CalendarDays className="h-4 w-4 text-amber-500" />
-              {period.label}
+              {period.label} • {period.dateRange}
             </div>
           </div>
 
-          <div className="mt-4 grid grid-cols-2 gap-2.5 md:grid-cols-4">
+          <div className={cn("mt-4 grid grid-cols-2 gap-2.5 md:grid-cols-4", forExport && "grid-cols-4 gap-3")}>
             {stats.map((stat) => (
               <ExportStatCard key={stat.label} icon={stat.icon} label={stat.label} value={stat.value} tone={stat.tone} />
             ))}
@@ -1500,12 +1317,12 @@ function SharePreview({
 
           {first ? <ExportFeaturedWinner item={first} rank={1} /> : null}
 
-          <div className="mt-3 grid gap-3 md:grid-cols-2">
+          <div className={cn("mt-3 grid gap-3 md:grid-cols-2", forExport && "grid-cols-2")}>
             {second ? <ExportCompactWinner item={second} rank={2} accent="violet" /> : null}
             {third ? <ExportCompactWinner item={third} rank={3} accent="emerald" /> : null}
           </div>
 
-          <div className="mt-4 rounded-[22px] border border-amber-200 bg-[linear-gradient(90deg,#fff9ea_0%,#ffffff_45%,#fff7e6_100%)] px-4 py-3 shadow-[0_12px_22px_rgba(251,191,36,0.10)] md:px-4 md:py-3">
+          <div className={cn("mt-4 rounded-[22px] border border-amber-200 bg-[linear-gradient(90deg,#fff9ea_0%,#ffffff_45%,#fff7e6_100%)] px-4 py-3 shadow-[0_12px_22px_rgba(251,191,36,0.10)] md:px-4 md:py-3", forExport && "mt-auto rounded-[26px] px-6 py-5")}>
             <div className="flex items-center gap-4">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-600 to-violet-500 text-white shadow-[0_12px_20px_rgba(124,58,237,0.22)]">
                 <Users className="h-5 w-5" />
@@ -1523,6 +1340,13 @@ function SharePreview({
               </p>
             </div>
           </div>
+          {forExport ? (
+            <div dir="ltr" className="mt-4 flex items-center justify-center gap-4 text-[19px] font-black tracking-[0.005em] text-violet-700">
+              <span className="h-px w-20 bg-violet-200" />
+              ravaaj.ir/weekly-discovery
+              <span className="h-px w-20 bg-violet-200" />
+            </div>
+          ) : null}
         </div>
       </div>
     </section>
@@ -1569,8 +1393,8 @@ function ExportFeaturedWinner({
   const TypeIcon = meta.icon;
 
   return (
-    <div className="mt-5 overflow-hidden rounded-[26px] border border-white/80 bg-white/92 p-4 shadow-[0_18px_34px_rgba(91,33,182,0.08)] md:p-5">
-      <div className="grid items-center gap-5 md:grid-cols-[135px_minmax(0,1fr)]">
+    <div className="mt-5 overflow-hidden rounded-[26px] border border-white/80 bg-white/92 p-5 shadow-[0_18px_34px_rgba(91,33,182,0.08)]">
+      <div className="grid grid-cols-[160px_minmax(0,1fr)] items-center gap-6">
         <div className="relative mx-auto h-36 w-36">
           <WeeklyItemImage
             item={item}
@@ -1593,7 +1417,7 @@ function ExportFeaturedWinner({
             </div>
           </div>
 
-          <h4 className="mt-4 text-[23px] font-black leading-[1.2] tracking-[-0.04em] text-slate-950 md:text-[26px]">
+          <h4 className="mt-4 line-clamp-2 text-[27px] font-black leading-[1.25] tracking-[-0.04em] text-slate-950">
             {item.title}
           </h4>
           <div className="mt-1.5 text-[13px] font-black text-slate-400 md:text-[14px]">{item.creator}</div>
@@ -1601,7 +1425,7 @@ function ExportFeaturedWinner({
             {item.description}
           </p>
 
-          <div className="mt-4 grid grid-cols-2 gap-2 md:grid-cols-4">
+          <div className="mt-4 grid grid-cols-4 gap-2">
             <ExportMetric icon={Activity} label="تعامل" value={fa(item.likes)} tone="rose" />
             <ExportMetric icon={Eye} label="بازدید" value={fa(item.views)} tone="violet" />
             <ExportMetric icon={ShoppingCart} label="اقدام جدی" value={item.buyIntent ? fa(item.buyIntent) : '—'} tone="amber" />
@@ -1634,6 +1458,7 @@ function ExportCompactWinner({
         <div className="relative h-20 w-20 shrink-0">
           <WeeklyItemImage
             item={item}
+            loading="eager"
             className="h-20 w-20 rounded-[20px] border border-white/80 shadow-[0_12px_24px_rgba(100,70,160,0.10)]"
           />
           <div className={cn('absolute -bottom-3 right-1/2 z-20 flex h-9 w-9 translate-x-1/2 items-center justify-center rounded-full border-[3px] bg-white text-[18px] font-black shadow-[0_8px_18px_rgba(15,23,42,0.08)]', accent === 'violet' ? 'border-violet-300 text-violet-700' : 'border-emerald-300 text-emerald-700')}>
@@ -1651,7 +1476,7 @@ function ExportCompactWinner({
               رتبه {fa(rank)}
             </div>
           </div>
-          <h5 className="mt-2 text-[16px] font-black leading-6 tracking-[-0.03em] text-slate-950">{item.title}</h5>
+          <h5 className="mt-2 line-clamp-2 min-h-12 text-[17px] font-black leading-6 tracking-[-0.03em] text-slate-950">{item.title}</h5>
           <div className="mt-0.5 text-[12px] font-black text-slate-400">{item.creator}</div>
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[12px] font-black">
             <span className="inline-flex items-center gap-1 text-rose-500"><Activity className="h-3.5 w-3.5 fill-current" />{fa(item.likes)}</span>
