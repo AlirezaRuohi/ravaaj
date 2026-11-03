@@ -1,5 +1,5 @@
-import { EntityListClient } from "../_components/EntityListClient";
+import CardTransferAdminClient from "../_components/CardTransferAdminClient";
 
 export default function Page() {
-  return <EntityListClient slug="manual-payments" />;
+  return <CardTransferAdminClient />;
 }
