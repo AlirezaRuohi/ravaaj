@@ -857,7 +857,7 @@ export async function mergeUserAccounts(input: {
 export async function linkVerifiedEmail(userId: string, email: string) {
   const normalizedEmail = email.trim().toLowerCase();
   const owner = await prisma.user.findFirst({
-    where: { email: { equals: normalizedEmail, mode: "insensitive" } },
+    where: { email: { equals: normalizedEmail, mode: "insensitive" }, id: { not: userId } },
     select: { id: true },
   });
   if (!owner || owner.id === userId) {

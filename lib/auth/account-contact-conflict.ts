@@ -25,8 +25,8 @@ export async function isAccountContactUsedByAnotherUser(
 ) {
   const owner = await prisma.user.findFirst({
     where: channel === "email"
-      ? { email: { equals: identifier, mode: "insensitive" } }
-      : { phone: identifier },
+      ? { email: { equals: identifier, mode: "insensitive" }, id: { not: currentUserId } }
+      : { phone: identifier, id: { not: currentUserId } },
     select: { id: true },
   });
   return Boolean(owner && owner.id !== currentUserId);
