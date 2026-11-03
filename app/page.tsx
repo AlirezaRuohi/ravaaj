@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense, type ReactNode } from "react";
+import { preload } from "react-dom";
 import RavajHeroBanner from "@/components/Banner/banner";
 import RavajFooter from "@/components/layout/Footer";
 import RavajHeader from "@/components/layout/PublicHeader";
@@ -218,11 +219,11 @@ async function HomeBelowFold() {
 }
 
 export default async function Home() {
+  preload("/font/Vazir-Bold.woff2", { as: "font", type: "font/woff2", crossOrigin: "anonymous" });
+  preload("/font/Vazir.woff2", { as: "font", type: "font/woff2", crossOrigin: "anonymous", media: "(min-width: 1280px)" });
   const hero = await getHomeHeroConfig();
   return (
     <>
-      <link rel="preload" as="font" type="font/woff2" href="/font/Vazir-Bold.woff2" crossOrigin="anonymous" />
-      <link rel="preload" as="font" type="font/woff2" href="/font/Vazir.woff2" crossOrigin="anonymous" media="(min-width: 1280px)" />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(structuredData) }}
