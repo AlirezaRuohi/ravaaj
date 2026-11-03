@@ -13,6 +13,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { showDashboardToast } from "@/components/dashboard/DashboardToast";
+import MoneyInput from "@/components/forms/MoneyInput";
 import { CAMPAIGN_PAYMENT_MAX, CAMPAIGN_PAYMENT_MIN } from "@/lib/campaign-rules";
 import { parseLocalizedIntegerAmount } from "@/lib/validation/dashboard-input-validation";
 
@@ -73,7 +74,7 @@ export function WalletDashboardPanel() {
   const [error, setError] = useState("");
   const [loadError, setLoadError] = useState("");
   const [reloadVersion, setReloadVersion] = useState(0);
-  const [amountInput, setAmountInput] = useState("۲۵۰٬۰۰۰");
+  const [amountInput, setAmountInput] = useState("250000");
   const amount = parseLocalizedIntegerAmount(amountInput, {
     min: CAMPAIGN_PAYMENT_MIN,
     max: CAMPAIGN_PAYMENT_MAX,
@@ -234,7 +235,7 @@ export function WalletDashboardPanel() {
                 <button
                   key={preset}
                   type="button"
-                  onClick={() => setAmountInput(preset.toLocaleString("fa-IR"))}
+                  onClick={() => setAmountInput(String(preset))}
                   className={classNames(
                     "h-11 rounded-2xl border text-xs font-black transition",
                     amount === preset
@@ -250,11 +251,11 @@ export function WalletDashboardPanel() {
             <label className="mt-4 block text-xs font-black text-slate-600">
               مبلغ دلخواه
               <div className="relative mt-2">
-                <input
+                <MoneyInput
                   value={amountInput}
-                  onChange={(event) => setAmountInput(event.target.value)}
+                  onValueChange={setAmountInput}
                   inputMode="numeric"
-                  maxLength={15}
+                  maxLength={16}
                   aria-invalid={Boolean(amountInput.trim()) && amount === null}
                   className="h-12 w-full rounded-2xl border border-slate-200 px-4 pl-20 text-center text-sm font-black outline-none transition focus:border-violet-400 focus:ring-4 focus:ring-violet-50"
                 />
