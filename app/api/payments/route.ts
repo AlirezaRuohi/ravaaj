@@ -1,7 +1,7 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { readBoundedJsonObject } from "@/lib/http/bounded-json";
-import { BillingCycle, PaymentMethod, PaymentPurpose, PaymentStatus, Prisma, PromotionStatus, ReviewStatus, SubscriptionStatus, WorkspaceType } from "@prisma/client";
+import { BillingCycle, PaymentMethod, PaymentPurpose, PaymentStatus, Prisma, PromotionStatus, ReviewStatus, SubscriptionStatus, WorkspaceMemberRole, WorkspaceType } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { getSessionUserId } from "@/lib/auth/session";
 import { dbCreateNotification } from "@/lib/data/notifications";
@@ -199,6 +199,23 @@ export async function POST(request: Request) {
             ? PaymentPurpose.b2b_purchase
             : PaymentPurpose.need_support;
   let billingWorkspaceId: string | null = null;
+  if (!isRevenuePurchase) {
+    const personalMembership = await getWorkspaceMembership(userId, "ws_personal_" + userId);
+    if (
+      !personalMembership ||
+      personalMembership.status !== "active" ||
+      personalMembership.role !== WorkspaceMemberRole.owner ||
+      personalMembership.workspace.type !== WorkspaceType.personal ||
+      personalMembership.workspace.status !== "active" ||
+      personalMembership.workspace.createdByUserId !== userId
+    ) {
+      return NextResponse.json(
+        { message: "فضای شخصی فعال و متعلق به این حساب برای ثبت پرداخت پیدا نشد. وضعیت حساب را بررسی کن." },
+        { status: 409 },
+      );
+    }
+    billingWorkspaceId = personalMembership.workspace.id;
+  }
   let promotionTarget: { id: string; price: number; productId: string; packageId: string; durationDays: number; packageTitle: string } | null = null;
   let subscriptionTarget: { planId: string; planKey: string; planName: string; billingCycle: BillingCycle; periodAmount: number } | null = null;
   let verifiedTopupAttempt: ReturnType<typeof verifyWalletTopupAttemptToken> = null;
