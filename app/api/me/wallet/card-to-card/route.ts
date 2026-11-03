@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
+import { isSameOriginMutation } from "@/lib/http/same-origin";
 import { PaymentMethod, PaymentPurpose, PaymentStatus, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { getSessionUserId } from "@/lib/auth/session";
@@ -27,6 +28,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  if (!isSameOriginMutation(request)) return NextResponse.json({ message: "درخواست باید از خود سایت رواج ارسال شود." }, { status: 403 });
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ message: "برای کارت‌به‌کارت ابتدا وارد شو." }, { status: 401 });
   const limited = await consumeRateLimit({ namespace: "card-transfer-topup-start", identifier: userId + ":" + getClientIp(request), limit: 8, windowSeconds: 3600 });

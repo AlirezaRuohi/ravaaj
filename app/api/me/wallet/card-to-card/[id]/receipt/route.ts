@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
+import { isSameOriginMutation } from "@/lib/http/same-origin";
 import { del, get, put } from "@vercel/blob";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
@@ -40,6 +41,7 @@ export async function GET(_request: Request, { params }: Params) {
 }
 
 export async function POST(request: Request, { params }: Params) {
+  if (!isSameOriginMutation(request)) return NextResponse.json({ message: "درخواست باید از خود سایت رواج ارسال شود." }, { status: 403 });
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ message: "برای ثبت رسید ابتدا وارد شو." }, { status: 401 });
   const { id } = await params;

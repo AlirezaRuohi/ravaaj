@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isSameOriginMutation } from "@/lib/http/same-origin";
 import { prisma } from "@/lib/db/prisma";
 import { getAdminSession } from "@/lib/auth/admin-auth";
 import { hasPermission } from "@/lib/auth/admin-rbac";
@@ -22,7 +23,7 @@ export async function GET(request: Request) {
   if (!["all", "awaiting_receipt", "pending_review", "approved", "rejected", "expired"].includes(filter)) {
     return NextResponse.json({ message: "فیلتر وضعیت معتبر نیست." }, { status: 400 });
   }
-  const where = filter === "all" ? {} : { status: filter };
+  const where = filter === "all" ? {} : filter === "expired" ? { status: "awaiting_receipt", expiresAt: { lte: new Date() } } : filter === "awaiting_receipt" ? { status: "awaiting_receipt", expiresAt: { gt: new Date() } } : { status: filter };
   const [config, rows, total] = await Promise.all([
     prisma.cardTransferConfig.findUnique({ where: { id: "main" } }),
     prisma.cardTransferTopup.findMany({
@@ -47,6 +48,7 @@ export async function GET(request: Request) {
 }
 
 export async function PATCH(request: Request) {
+  if (!isSameOriginMutation(request)) return NextResponse.json({ message: "درخواست باید از خود سایت رواج ارسال شود." }, { status: 403 });
   const session = await getAdminSession();
   if (!session || !hasPermission(session, "settings.manage")) {
     return NextResponse.json({ message: "فقط مدیر دارای دسترسی تنظیمات می‌تواند کارت مقصد را تغییر دهد." }, { status: 403 });

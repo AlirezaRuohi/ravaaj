@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isSameOriginMutation } from "@/lib/http/same-origin";
 import { Prisma, PaymentStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { getAdminSession } from "@/lib/auth/admin-auth";
@@ -11,6 +12,7 @@ import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  if (!isSameOriginMutation(request)) return NextResponse.json({ message: "درخواست باید از خود سایت رواج ارسال شود." }, { status: 403 });
   const admin = await getAdminSession();
   if (!admin) return NextResponse.json({ message: "ابتدا وارد پنل ادمین شو." }, { status: 401 });
   const limited = await consumeRateLimit({ namespace: "admin-card-transfer-review", identifier: admin.adminId, limit: 50, windowSeconds: 3600 });
@@ -26,7 +28,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!hasPermission(admin, approval ? "payments.verify" : "payments.flag")) {
     return NextResponse.json({ message: "مجوز تصمیم مالی را نداری." }, { status: 403 });
   }
-  const reference = typeof data.bankReference === "string" ? data.bankReference.trim() : "";
+  const reference = typeof data.bankReference === "string" ? data.bankReference.trim().toUpperCase() : "";
   const reason = typeof data.reason === "string" ? data.reason.trim() : "";
   if (approval && (data.bankChecked !== true || reference.length < 6 || reference.length > 100 || !/^[\p{L}\p{N} _/-]+$/u.test(reference))) {
     return NextResponse.json({ message: "برای تأیید، واریز را در صورت‌حساب بانک بررسی کن و شناسه یکتای تراکنش بانکی را وارد کن." }, { status: 400 });
