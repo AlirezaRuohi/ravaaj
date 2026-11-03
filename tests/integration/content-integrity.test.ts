@@ -429,6 +429,19 @@ test(
       },
     });
     const verifiedEmail = `source-${suffix}@example.test`;
+    const { linkVerifiedEmail, linkVerifiedPhone } = await import("@/lib/auth/account-merge");
+
+    await assert.rejects(() => linkVerifiedEmail(ids.target, verifiedEmail), /ACCOUNT_CONTACT_IN_USE/);
+    await assert.rejects(() => linkVerifiedPhone(ids.source, `0912${suffix.replace(/\D/g, "").slice(-7).padStart(7, "0")}`), /ACCOUNT_CONTACT_IN_USE/);
+    const [sourceBeforeMerge, targetBeforeMerge] = await Promise.all([
+      prisma.user.findUniqueOrThrow({ where: { id: ids.source } }),
+      prisma.user.findUniqueOrThrow({ where: { id: ids.target } }),
+    ]);
+    assert.equal(sourceBeforeMerge.status, "active");
+    assert.equal(targetBeforeMerge.status, "active");
+    assert.equal(sourceBeforeMerge.email, verifiedEmail);
+    assert.equal(targetBeforeMerge.email, null);
+    assert.equal((await prisma.product.findUniqueOrThrow({ where: { id: product.id } })).creatorId, ids.source);
 
     const merged = await mergeUserAccounts({
       sourceUserId: ids.source,

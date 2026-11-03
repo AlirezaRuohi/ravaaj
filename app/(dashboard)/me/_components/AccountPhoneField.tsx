@@ -13,6 +13,7 @@ type PhoneApiResponse = {
   resendAfter?: number;
   message?: string;
   requiresSupport?: boolean;
+  suggestion?: string;
   ticketId?: string;
 };
 
@@ -85,7 +86,7 @@ export default function AccountPhoneField({
       });
       const data = await response.json().catch(() => ({})) as PhoneApiResponse;
       if (!response.ok || !data.ok) {
-        setError(data.message || "ارسال کد تأیید ناموفق بود.");
+        setError((data.message || "ارسال کد تأیید ناموفق بود.") + (data.suggestion ? " " + data.suggestion : ""));
         return;
       }
       if (data.alreadyVerified) {
@@ -138,7 +139,7 @@ export default function AccountPhoneField({
         const supportText = data.requiresSupport
           ? " این شماره به حساب دیگری مربوط است و بررسی پشتیبانی لازم دارد."
           : "";
-        setError((data.message || "تأیید شماره انجام نشد.") + supportText);
+        setError((data.message || "تأیید شماره انجام نشد.") + supportText + (data.suggestion ? " " + data.suggestion : ""));
         return;
       }
       setOpen(false);

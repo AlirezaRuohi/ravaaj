@@ -23,8 +23,10 @@ export async function isAccountContactUsedByAnotherUser(
   identifier: string,
   currentUserId: string,
 ) {
-  const owner = await prisma.user.findUnique({
-    where: channel === "email" ? { email: identifier } : { phone: identifier },
+  const owner = await prisma.user.findFirst({
+    where: channel === "email"
+      ? { email: { equals: identifier, mode: "insensitive" } }
+      : { phone: identifier },
     select: { id: true },
   });
   return Boolean(owner && owner.id !== currentUserId);
