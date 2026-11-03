@@ -325,6 +325,23 @@ export const getHomeLandingConfig = unstable_cache(
   { revalidate: 120, tags: ["homepage-cms"] },
 );
 
-export async function getHomeHeroConfig(): Promise<HomeHeroConfig | null> {
-  return (await getHomeLandingConfig()).hero;
+async function loadHomeHeroConfig(): Promise<HomeHeroConfig | null> {
+  try {
+    const rows = await prisma.adminRecord.findMany({
+      where: { entity: "banners", status: { in: ["active", "approved", "published", "scheduled"] } },
+      orderBy: { updatedAt: "desc" },
+      select: { status: true, data: true },
+      take: 100,
+    });
+    return heroFromRows(rows.filter((row) => isCmsRowCurrentlyVisible(row)));
+  } catch (error) {
+    console.error("Homepage hero CMS load failed", error);
+    return null;
+  }
 }
+
+export const getHomeHeroConfig = unstable_cache(
+  loadHomeHeroConfig,
+  ["home-hero-config-v1"],
+  { revalidate: 120, tags: ["homepage-cms"] },
+);
