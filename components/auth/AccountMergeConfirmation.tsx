@@ -39,6 +39,27 @@ export function AccountMergeConfirmation({ mergeIntentToken, identityLabel, onCa
   const secondsRemaining = Math.max(0, Math.ceil((expiresAt - clock) / 1000));
   const resendRemaining = Math.max(0, Math.ceil((resendAt - clock) / 1000));
 
+  async function cancelMerge() {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch("/api/auth/account-merge/cancel", {
+        method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mergeIntentToken }),
+      });
+      if (!response.ok) {
+        setError("لغو درخواست روی سرور تأیید نشد؛ دوباره تلاش کن.");
+        return;
+      }
+      onCancel();
+    } catch {
+      setError("ارتباط برقرار نشد. هنوز ادغامی انجام نشده؛ برای لغو دوباره تلاش کن.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function requestCurrentOtp() {
     if (busy) return;
     setBusy(true);
@@ -99,7 +120,7 @@ export function AccountMergeConfirmation({ mergeIntentToken, identityLabel, onCa
           </p>
           <p className="mt-2 text-xs font-bold text-amber-900">آیا با ادغام حساب قبلی در حساب فعلی موافقی؟</p>
           <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-            <button type="button" disabled={busy} onClick={onCancel} className="min-h-11 flex-1 rounded-xl border border-amber-300 bg-white px-3 text-xs font-black text-amber-900 disabled:opacity-50">خیر، حساب‌ها جدا بمانند</button>
+            <button type="button" disabled={busy} onClick={() => void cancelMerge()} className="min-h-11 flex-1 rounded-xl border border-amber-300 bg-white px-3 text-xs font-black text-amber-900 disabled:opacity-50">خیر، حساب‌ها جدا بمانند</button>
             <button type="button" disabled={busy} onClick={() => void requestCurrentOtp()} className="min-h-11 flex-1 rounded-xl bg-amber-800 px-3 text-xs font-black text-white disabled:opacity-50">
               {busy ? "در حال بررسی…" : "بله، ادغام حساب‌ها را تأیید می‌کنم"}
             </button>
@@ -115,7 +136,7 @@ export function AccountMergeConfirmation({ mergeIntentToken, identityLabel, onCa
           </label>
           <p className="mt-2 text-xs text-amber-900">{secondsRemaining > 0 ? `اعتبار کد: ${secondsRemaining} ثانیه` : "کد منقضی شده است."}</p>
           <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-            <button type="button" disabled={busy} onClick={onCancel} className="min-h-11 flex-1 rounded-xl border border-amber-300 bg-white px-3 text-xs font-black text-amber-900 disabled:opacity-50">لغو ادغام</button>
+            <button type="button" disabled={busy} onClick={() => void cancelMerge()} className="min-h-11 flex-1 rounded-xl border border-amber-300 bg-white px-3 text-xs font-black text-amber-900 disabled:opacity-50">لغو ادغام</button>
             <button type="button" disabled={busy || code.length !== 5 || secondsRemaining === 0} onClick={() => void confirmMerge()} className="min-h-11 flex-1 rounded-xl bg-amber-800 px-3 text-xs font-black text-white disabled:opacity-50">{busy ? "در حال بررسی…" : "تأیید نهایی ادغام"}</button>
           </div>
           <button type="button" disabled={busy || resendRemaining > 0} onClick={() => void requestCurrentOtp()} className="mt-3 text-xs font-black text-violet-700 disabled:opacity-40">ارسال مجدد کد حساب فعلی</button>
