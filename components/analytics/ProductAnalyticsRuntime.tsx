@@ -80,7 +80,7 @@ export default function ProductAnalyticsRuntime() {
 
     let active = true;
     let flushing = false;
-    let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    let retryTimer: number | null = null;
     const scheduleRetry = () => {
       if (retryTimer !== null) window.clearTimeout(retryTimer);
       retryTimer = null;
