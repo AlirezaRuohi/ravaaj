@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { HandHeart, ShieldCheck, WalletCards } from "lucide-react";
+import { HandHeart, ShieldCheck, WalletCards, HeartHandshake } from "lucide-react";
 
 export const metadata: Metadata = {
   title: "پرداخت امن | رواج",
-  description: "شروع پرداخت از کیف پول، همراهی‌ها یا خریدهای حرفه‌ای رواج و انتخاب درگاه فعال در مرحله پرداخت.",
+  description: "شروع پرداخت از کیف پول، همراهی‌ها، نیازها یا خریدهای حرفه‌ای رواج؛ پرداخت نیازها فقط با روش تأییدشده انجام می‌شود.",
   robots: { index: false, follow: false, nocache: true },
 };
 
@@ -20,6 +20,12 @@ const destinations = [
     label: "همراهی‌ها",
     description: "یک همراهی و سطح حمایت را انتخاب کن و سپس روش پرداخت را مشخص کن.",
     icon: HandHeart,
+  },
+  {
+    href: "/needs",
+    label: "حمایت از نیازها",
+    description: "یک نیاز را انتخاب کن. پرداخت واقعی آن، در صورت فعال بودن این قابلیت، با کارت‌به‌کارت و تأیید رسید انجام می‌شود.",
+    icon: HeartHandshake,
   },
   {
     href: "/me/revenue",
@@ -40,10 +46,10 @@ export default function PaymentPage() {
           پرداخت امن رواج
         </h1>
         <p className="mx-auto mt-3 max-w-xl text-center text-sm font-bold leading-7 text-slate-500">
-          پرداخت باید از کیف پول، یک همراهی یا یکی از خریدهای معتبر رواج شروع شود تا مبلغ و مقصد آن مشخص باشد. برای نیازها وجهی جابه‌جا نمی‌شود و «حاضرم هزینه بدهم» فقط به‌عنوان سیگنال تقاضا ثبت می‌شود. در مرحله بعد، تمام درگاه‌های فعال سامانه نمایش داده می‌شوند و خودت درگاه را انتخاب می‌کنی.
+          پرداخت باید از کیف پول، یک همراهی، یک نیاز یا یکی از خریدهای معتبر رواج شروع شود تا مبلغ و هدف آن مشخص باشد. حمایت مالی از نیازها فقط در صورت فعال بودن قابلیت و از مسیر کارت‌به‌کارت با بررسی واقعی واریز توسط ادمین انجام می‌شود. گزینه‌های پرداخت سایر بخش‌ها براساس تنظیمات هر بخش نمایش داده می‌شوند.
         </p>
 
-        <div className="mx-auto mt-7 grid max-w-2xl gap-3 sm:grid-cols-3">
+        <div className="mx-auto mt-7 grid max-w-2xl gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {destinations.map((item) => (
             <Link
               key={item.href}
@@ -60,7 +66,7 @@ export default function PaymentPage() {
         <div className="mt-6 flex items-start gap-2 rounded-2xl border border-emerald-100 bg-emerald-50 px-4 py-3 text-xs font-bold leading-6 text-emerald-800">
           <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
           <p>
-            فهرست درگاه‌ها از تنظیمات مدیریت خوانده می‌شود. با اضافه‌شدن زرین‌پال، آیدی‌پی یا هر درگاه واقعی دیگر، همان گزینه بدون تغییر طراحی در صفحه انتخاب درگاه نمایش داده خواهد شد.
+            فهرست درگاه‌ها از تنظیمات مدیریت خوانده می‌شود. تا زمانی که Adapter یک درگاه واقعی فعال نشده باشد، آن روش قابل استفاده نیست. حمایت مالی از نیازها در این نسخه فقط از طریق کارت‌به‌کارتِ دارای تأیید بانکی قابل انجام است.
           </p>
         </div>
       </section>
