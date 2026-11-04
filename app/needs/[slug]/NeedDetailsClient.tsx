@@ -1442,6 +1442,9 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
 
   const [payOpen, setPayOpen] = useState(false);
   const [payAmount, setPayAmount] = useState("");
+  const [payLoading, setPayLoading] = useState(false);
+  const [paySaving, setPaySaving] = useState(false);
+  const [payError, setPayError] = useState("");
   const [isCopied, setIsCopied] = useState(false);
   const [connectionKind, setConnectionKind] = useState<ConnectionKind | null>(null);
   const [connectionOptions, setConnectionOptions] = useState<ConnectionOption[]>([]);
@@ -1826,25 +1829,77 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
       .catch(() => {});
   };
 
-  const submitWillingToPay = async (amount: number) => {
+  const openWillingToPayEditor = async () => {
     if (need.ownerPreview || !slug) return;
     if (!interaction.loggedIn) {
       window.location.href = `/auth2?next=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}`;
       return;
     }
-    const finalAmount = Math.max(10_000, Math.round(amount) || need.expectedPrice || 50_000);
+    setPayError("");
+    setPayAmount(String(need.expectedPrice || 50_000));
+    setPayOpen(true);
+    if (!isPayer) return;
+    setPayLoading(true);
+    try {
+      const response = await fetch(`/api/needs/${encodeURIComponent(slug)}/willing-to-pay`, { credentials: "include", cache: "no-store" });
+      const data = await response.json().catch(() => ({})) as { active?: boolean; amount?: number | null; message?: string };
+      if (!response.ok) throw new Error(data.message || "دریافت مبلغ قبلی انجام نشد.");
+      setIsPayer(Boolean(data.active));
+      setPayAmount(String(data.amount ?? need.expectedPrice ?? 50_000));
+    } catch (cause) {
+      setPayError(cause instanceof Error ? cause.message : "دریافت مبلغ قبلی انجام نشد.");
+    } finally {
+      setPayLoading(false);
+    }
+  };
+
+  const submitWillingToPay = async (amount: number) => {
+    if (need.ownerPreview || !slug || paySaving || payLoading) return;
+    if (!interaction.loggedIn) {
+      window.location.href = `/auth2?next=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}`;
+      return;
+    }
+    if (!Number.isSafeInteger(amount) || amount < 10_000 || amount > 1_000_000_000) {
+      setPayError("مبلغ باید بین ۱۰ هزار تا یک میلیارد تومان باشد.");
+      return;
+    }
+    setPaySaving(true);
+    setPayError("");
     try {
       const response = await fetch(`/api/needs/${encodeURIComponent(slug)}/willing-to-pay`, {
         method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ active: true, amount: finalAmount }),
+        body: JSON.stringify({ active: true, amount }),
       });
-      const data = await response.json().catch(() => ({}));
+      const data = await response.json().catch(() => ({})) as { count?: number; message?: string };
       if (!response.ok) throw new Error(data.message || "ثبت تمایل به پرداخت ناموفق بود.");
       setIsPayer(true);
-      setNeed((current) => ({ ...current, payers: typeof data.count === "number" ? data.count : current.payers, collectedAmount: 0 }));
+      setNeed((current) => ({ ...current, payers: typeof data.count === "number" ? data.count : current.payers }));
       setPayOpen(false);
     } catch (cause) {
-      alert(cause instanceof Error ? cause.message : "ثبت تمایل به پرداخت ناموفق بود.");
+      setPayError(cause instanceof Error ? cause.message : "ثبت تمایل به پرداخت ناموفق بود.");
+    } finally {
+      setPaySaving(false);
+    }
+  };
+
+  const cancelWillingToPay = async () => {
+    if (!slug || paySaving || payLoading) return;
+    setPaySaving(true);
+    setPayError("");
+    try {
+      const response = await fetch(`/api/needs/${encodeURIComponent(slug)}/willing-to-pay`, {
+        method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ active: false }),
+      });
+      const data = await response.json().catch(() => ({})) as { count?: number; message?: string };
+      if (!response.ok) throw new Error(data.message || "لغو تمایل به پرداخت ناموفق بود.");
+      setIsPayer(false);
+      setNeed((current) => ({ ...current, payers: typeof data.count === "number" ? data.count : current.payers }));
+      setPayOpen(false);
+    } catch (cause) {
+      setPayError(cause instanceof Error ? cause.message : "لغو تمایل به پرداخت ناموفق بود.");
+    } finally {
+      setPaySaving(false);
     }
   };
 
@@ -2184,13 +2239,10 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
                       icon="wallet"
                       variant="violet"
                       active={isPayer}
-                      onClick={() => {
-                        setPayAmount(String(need.expectedPrice || 50000));
-                        setPayOpen(true);
-                      }}
+                      onClick={() => { void openWillingToPayEditor(); }}
                       className="w-full"
                     >
-                      {isPayer ? "تمایل به پرداخت ثبت شد" : "حاضرم هزینه بدهم"}
+                      {isPayer ? "ویرایش یا لغو آمادگی پرداخت" : "حاضرم هزینه بدهم"}
                     </AnimatedButton>
                   </div>
                   <p className="mt-3 text-center text-[11px] font-bold leading-6 text-slate-400">
@@ -3062,7 +3114,7 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
           <div className="w-full max-w-md rounded-[1.75rem] border border-violet-100 bg-white p-5 shadow-[0_30px_90px_rgba(76,29,149,0.18)] sm:p-6" onClick={(e) => e.stopPropagation()}>
             <div className="mb-4 flex items-start justify-between gap-3">
               <div>
-                <h3 className="text-lg font-black text-[#18133D]">مبلغ تقریبی را مشخص کن</h3>
+                <h3 className="text-lg font-black text-[#18133D]">{isPayer ? "ویرایش آمادگی پرداخت" : "مبلغ تقریبی را مشخص کن"}</h3>
                 <p className="mt-1 text-xs font-bold leading-6 text-slate-500">مبلغی را که در صورت ساخته‌شدن این راه‌حل حاضر به پرداخت هستی ثبت کن. این فقط سیگنال تقاضاست و هیچ وجهی منتقل نمی‌شود.</p>
               </div>
               <button
@@ -3075,11 +3127,15 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
               </button>
             </div>
 
+            {payError ? <p role="alert" className="mb-3 rounded-xl bg-rose-50 px-3 py-2 text-xs font-bold leading-6 text-rose-600">{payError}</p> : null}
+            {payLoading ? <p className="mb-3 text-xs font-bold text-violet-600">در حال دریافت مبلغ قبلی…</p> : null}
+
             <label className="block text-right">
               <span className="mb-2 block text-xs font-black text-slate-600">مبلغ (تومان)</span>
               <MoneyInput
                 value={payAmount}
                 onValueChange={setPayAmount}
+                disabled={payLoading || paySaving}
                 placeholder={(need.expectedPrice || 50000).toLocaleString("en-US")}
                 className="h-12 w-full rounded-2xl border border-slate-200 bg-slate-50/70 px-4 text-left text-base font-black text-slate-800 outline-none transition focus:border-violet-300 focus:bg-white focus:ring-4 focus:ring-violet-100"
               />
@@ -3091,6 +3147,7 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
                   key={preset}
                   type="button"
                   onClick={() => setPayAmount(String(preset))}
+                  disabled={payLoading || paySaving}
                   className="rounded-full bg-violet-50 px-3 py-1.5 text-[11px] font-black text-violet-700 transition hover:bg-violet-100"
                 >
                   {formatToman(preset)}
@@ -3104,14 +3161,19 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
               <button
                 type="button"
                 onClick={() => void submitWillingToPay(Number(payAmount))}
-                disabled={!payAmount || Number(payAmount) < 10000}
+                disabled={payLoading || paySaving || !payAmount || Number(payAmount) < 10000 || Number(payAmount) > 1_000_000_000}
                 className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-violet-700 to-violet-500 px-4 text-sm font-black text-white transition hover:-translate-y-0.5 disabled:opacity-50"
               >
                 <Icon name="wallet" className="h-4 w-4" />
-                ثبت تمایل به پرداخت
+                {paySaving ? "در حال ثبت…" : isPayer ? "ذخیره مبلغ جدید" : "ثبت تمایل به پرداخت"}
               </button>
-              <button type="button" onClick={() => setPayOpen(false)} className="inline-flex h-12 items-center justify-center rounded-2xl bg-slate-100 px-5 text-sm font-black text-slate-600 transition hover:bg-slate-200">
-                انصراف
+              {isPayer ? (
+                <button type="button" disabled={payLoading || paySaving} onClick={() => void cancelWillingToPay()} className="inline-flex h-12 cursor-pointer items-center justify-center rounded-2xl border border-rose-100 bg-rose-50 px-3 text-xs font-black text-rose-600 transition hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-50">
+                  لغو آمادگی
+                </button>
+              ) : null}
+              <button type="button" disabled={paySaving} onClick={() => setPayOpen(false)} className="inline-flex h-12 items-center justify-center rounded-2xl bg-slate-100 px-5 text-sm font-black text-slate-600 transition hover:bg-slate-200 disabled:opacity-50">
+                بستن
               </button>
             </div>
           </div>
