@@ -2,7 +2,8 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 const source = `
-const VERSION = "rawag-public-v7";
+const VERSION = "rawag-public-v8";
+const NAVIGATION_TIMEOUT_MS = 12000;
 const STATIC_CACHE = VERSION + "-static";
 const OFFLINE_URL = "/offline";
 const CORE_ASSETS = [
@@ -74,22 +75,66 @@ self.addEventListener("activate", (event) => {
   })());
 });
 
-async function handleNavigation(event) {
-  const request = event.request;
-
+async function withNetworkDeadline(operation, timeoutMs) {
+  let timeoutId;
   try {
-    const preloadResponse = await event.preloadResponse;
-    if (preloadResponse) return preloadResponse;
-    return await fetch(request);
-  } catch (error) {
-    const aborted = request.signal?.aborted || error?.name === "AbortError";
-    const networkFailure = error instanceof TypeError || error?.name === "TypeError";
+    return await Promise.race([
+      operation,
+      new Promise((_, reject) => {
+        timeoutId = setTimeout(() => reject(new Error("RAWAG_NAVIGATION_TIMEOUT")), timeoutMs);
+      })
+    ]);
+  } finally {
+    if (timeoutId) clearTimeout(timeoutId);
+  }
+}
 
-    if (aborted || !networkFailure) return Response.error();
-
+async function cachedOfflineDocument() {
+  try {
     const cache = await caches.open(STATIC_CACHE);
     const cachedOffline = await cache.match(OFFLINE_URL, { ignoreSearch: true });
-    return cachedOffline || fallbackDocument();
+    if (cachedOffline) return cachedOffline;
+  } catch {
+    // Cache storage may be unavailable; do not cache or expose private responses.
+  }
+  return fallbackDocument();
+}
+
+async function handleNavigation(event) {
+  const request = event.request;
+  try {
+    return await withNetworkDeadline((async () => {
+      const preloadResponse = await event.preloadResponse;
+      return preloadResponse || fetch(request);
+    })(), NAVIGATION_TIMEOUT_MS);
+  } catch (error) {
+    const aborted = request.signal?.aborted;
+    const timedOut = error?.message === "RAWAG_NAVIGATION_TIMEOUT";
+    const networkFailure = error instanceof TypeError || error?.name === "TypeError" || error?.name === "AbortError";
+    if (aborted || (!timedOut && !networkFailure)) return Response.error();
+    return cachedOfflineDocument();
+  }
+}
+
+async function handleRscRequest(event) {
+  const request = event.request;
+  try {
+    return await withNetworkDeadline(fetch(request), NAVIGATION_TIMEOUT_MS);
+  } catch (error) {
+    const timedOut = error?.message === "RAWAG_NAVIGATION_TIMEOUT";
+    const networkFailure = error instanceof TypeError || error?.name === "TypeError" || error?.name === "AbortError";
+    if (!request.signal?.aborted && (timedOut || networkFailure)) {
+      try {
+        const client = event.clientId ? await self.clients.get(event.clientId) : null;
+        client?.postMessage({
+          type: "RAWAG_NAVIGATION_NETWORK_FAILURE",
+          prefetch: request.headers.get("next-router-prefetch") === "1"
+        });
+      } catch {
+        // The original client may have navigated away.
+      }
+    }
+    return Response.error();
   }
 }
 
@@ -161,9 +206,18 @@ self.addEventListener("fetch", (event) => {
 
   const acceptsHtml = request.headers.get("accept")?.includes("text/html") ?? false;
 
-  if (request.mode === "navigate" && acceptsHtml) {
-    if (isPrivatePath(url.pathname)) return;
+  if (request.mode === "navigate" && acceptsHtml && !url.pathname.startsWith("/api/")) {
     event.respondWith(handleNavigation(event));
+    return;
+  }
+
+  if (url.pathname === "/api" || url.pathname.startsWith("/api/")) return;
+
+  const isRscRequest = request.headers.get("RSC") === "1"
+    || request.headers.get("next-router-state-tree") !== null
+    || url.searchParams.has("_rsc");
+  if (isRscRequest) {
+    event.respondWith(handleRscRequest(event));
     return;
   }
 

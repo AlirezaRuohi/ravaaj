@@ -8,6 +8,7 @@ import SmoothScroll from "@/components/SmoothScroll";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import PwaRegistrar from "@/components/PwaRegistrar";
+import ConnectivityMonitor from "@/components/connectivity/ConnectivityMonitor";
 import { MediaUploadProgress } from "@/components/media/MediaUploadProgress";
 import SessionExpiryToast from "@/components/auth/SessionExpiryToast";
 import ProductAnalyticsRuntime from "@/components/analytics/ProductAnalyticsRuntime";
@@ -94,6 +95,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <SmoothScroll />
         <ScrollManager />
         <PwaRegistrar />
+        <ConnectivityMonitor />
         <MediaUploadProgress />
         {children}
         <SessionExpiryToast />
