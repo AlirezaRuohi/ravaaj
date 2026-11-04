@@ -74,10 +74,10 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     return NextResponse.json({
       summary: {
         lifetimeViews: product.viewCount,
-        todayViews: Number(item?.todayViews ?? 0n),
-        last30Views: Number(item?.last30Views ?? 0n),
-        uniqueVisitors30: Number(item?.uniqueVisitors30 ?? 0n),
-        sessions30: Number(item?.sessions30 ?? 0n),
+        todayViews: Number(item?.todayViews ?? BigInt(0)),
+        last30Views: Number(item?.last30Views ?? BigInt(0)),
+        uniqueVisitors30: Number(item?.uniqueVisitors30 ?? BigInt(0)),
+        sessions30: Number(item?.sessions30 ?? BigInt(0)),
       },
       metadata: {
         today,
