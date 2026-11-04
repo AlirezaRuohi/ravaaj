@@ -235,7 +235,7 @@ export function WalletDashboardPanel() {
                 <button
                   key={preset}
                   type="button"
-                  onClick={() => setAmountInput(String(preset))}
+                  onClick={() => setAmountInput(preset.toLocaleString("fa-IR"))}
                   className={classNames(
                     "h-11 rounded-2xl border text-xs font-black transition",
                     amount === preset
