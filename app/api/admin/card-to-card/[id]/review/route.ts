@@ -9,6 +9,7 @@ import { hasPermission } from "@/lib/auth/admin-rbac";
 import { readBoundedJsonObject } from "@/lib/http/bounded-json";
 import { appendAdminAudit } from "@/lib/admin/audit-service";
 import { finalizePaymentAttempt } from "@/lib/payments/payment-lifecycle";
+import { reconcileNeedFinancials } from "@/lib/payments/reconciliation";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
 
 export const dynamic = "force-dynamic";
@@ -47,7 +48,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (row.status !== "pending_review" || !row.receiptBlobPath || !row.receiptHash || !row.submittedAt) {
     return NextResponse.json({ message: "فقط رسید ثبت‌شده و در انتظار بررسی قابل تصمیم‌گیری است." }, { status: 409 });
   }
-  if ((row.payment.purpose !== PaymentPurpose.wallet_topup && row.payment.purpose !== PaymentPurpose.campaign_support) || row.payment.method !== PaymentMethod.manual_card_to_card) {
+  if (![PaymentPurpose.wallet_topup, PaymentPurpose.campaign_support, PaymentPurpose.need_support].includes(row.payment.purpose) || row.payment.method !== PaymentMethod.manual_card_to_card) {
     return NextResponse.json({ message: "نوع پرداخت دستی قابل بررسی نیست." }, { status: 409 });
   }
   if (approval && row.user.status !== "active") {
@@ -58,6 +59,21 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       const manualCampaign = approval && row.payment.purpose === PaymentPurpose.campaign_support
         ? await validateManualCampaignApproval(tx, row.payment)
         : null;
+      let needSlug: string | null = null;
+      if (approval && row.payment.purpose === PaymentPurpose.need_support) {
+        if (!row.payment.needId || !row.payment.userId) throw new ManualCampaignApprovalBlocked("پرداخت نیاز معتبر نیست.");
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`need-payment:${row.payment.needId}`}))`;
+        const need = await tx.need.findUnique({
+          where: { id: row.payment.needId },
+          select: { slug: true, contentKind: true, status: true, metadata: true },
+        });
+        const metadata = need?.metadata && typeof need.metadata === "object" && !Array.isArray(need.metadata)
+          ? need.metadata as Record<string, unknown> : {};
+        if (!need || need.contentKind !== "need" || !["approved", "published"].includes(need.status) || metadata.allowPublic === false) {
+          throw new ManualCampaignApprovalBlocked("این نیاز دیگر عمومی نیست. وجه دریافت‌شده باید جداگانه بررسی و در صورت لزوم بازپرداخت شود.");
+        }
+        needSlug = need.slug;
+      }
       const changed = await tx.cardTransferTopup.updateMany({
         where: { id, status: "pending_review", receiptBlobPath: { not: null } },
         data: {
@@ -81,6 +97,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       if (result.duplicate || result.payment.status !== (approval ? PaymentStatus.success : PaymentStatus.failed)) throw new Error("CARD_TRANSFER_PAYMENT_CONFLICT");
       if (approval) await tx.payment.update({ where: { id: row.paymentId }, data: { gatewayRef: reference } });
       if (manualCampaign) await completeManualCampaignApproval(tx, row.payment, manualCampaign);
+      if (needSlug) await reconcileNeedFinancials(tx, needSlug);
       await persistPaymentLifecycleNotification(tx, {
         id: row.paymentId, userId: row.userId, status: result.payment.status,
         amount: row.amount, orderCode: result.payment.orderCode, title: row.payment.title,
@@ -98,7 +115,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted, timeout: 20000 });
     return NextResponse.json({
       ok: true, status: approval ? "approved" : "rejected",
-      message: approval ? (row.payment.purpose === PaymentPurpose.campaign_support ? "واریز تأیید شد و حمایت به همراهی اختصاص یافت." : "واریز تأیید شد و کیف پول دقیقاً یک بار شارژ شد.") : "رسید رد شد؛ در صورت دریافت واقعی وجه، بازپرداخت باید جداگانه بررسی شود.",
+      message: approval ? (row.payment.purpose === PaymentPurpose.campaign_support ? "واریز تأیید شد و حمایت به همراهی اختصاص یافت." : row.payment.purpose === PaymentPurpose.need_support ? "واریز تأیید شد و حمایت مالی در نیاز ثبت شد؛ وجه به ثبت‌کننده نیاز منتقل نشده است." : "واریز تأیید شد و کیف پول دقیقاً یک بار شارژ شد.") : "رسید رد شد؛ در صورت دریافت واقعی وجه، بازپرداخت باید جداگانه بررسی شود.",
     });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
