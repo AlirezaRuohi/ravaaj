@@ -5672,7 +5672,7 @@ function NeedManageDetail({
         <div className="grid grid-cols-2 gap-2.5 p-3 sm:gap-4 sm:p-5 xl:grid-cols-[repeat(4,minmax(0,1fr))_auto] xl:items-center">
           <ManageStat icon={Heart} label="حمایت کاربران" value={toFa(item.wants)} tone="rose" />
           <ManageStat icon={CheckCircle2} label="حاضر به تست" value={toFa(item.testers)} tone="emerald" />
-          <ManageStat icon={CircleDollarSign} label="آماده پرداخت" value={toFa(item.willingToPay ?? 0)} tone="orange" />
+          <ManageStat icon={CircleDollarSign} label="حامی مالی تأییدشده" value={toFa(item.willingToPay ?? 0)} tone="orange" />
           <ManageStat icon={Users} label="دنبال‌کننده" value={toFa(item.followers ?? 0)} tone="violet" />
           <div className="grid gap-2 sm:col-span-2 sm:grid-cols-2 xl:col-span-1 xl:grid-cols-1">
             {isLive ? <Link href={`/needs/${encodeURIComponent(item.slug)}`} className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-violet-600 px-4 text-[11px] font-black text-white transition hover:bg-violet-700"><Globe2 className="h-4 w-4" /> صفحه عمومی</Link> : <span className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-slate-50 px-4 text-[11px] font-black text-slate-400 ring-1 ring-slate-100"><Clock className="h-4 w-4" /> در انتظار تأیید</span>}
