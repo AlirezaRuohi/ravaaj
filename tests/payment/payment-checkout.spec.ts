@@ -9,8 +9,8 @@ test.describe("safe payment entry page", () => {
     await expect(page.getByRole("link", { name: /شارژ کیف پول/ })).toBeVisible();
     await expect(page.getByRole("link", { name: /همراهی‌ها/ })).toBeVisible();
     await expect(page.getByRole("link", { name: /خدمات حرفه‌ای/ })).toBeVisible();
-    await expect(page.getByRole("link", { name: /نیازها/ })).toHaveCount(0);
-    await expect(page.getByText(/برای نیازها وجهی جابه‌جا نمی‌شود/)).toBeVisible();
+    await expect(page.getByRole("link", { name: /حمایت از نیازها/ })).toBeVisible();
+    await expect(page.getByText(/حمایت مالی از نیازها فقط در صورت فعال بودن قابلیت/)).toBeVisible();
   });
 
   test("does not overflow horizontally on mobile", async ({ page }) => {
