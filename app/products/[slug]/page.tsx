@@ -7,6 +7,7 @@ import { notFound, permanentRedirect } from "next/navigation";
 import { prisma } from "@/lib/db/prisma";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
 import ProductViewTracker from "@/components/analytics/ProductViewTracker";
+import { productAnalyticsIngestionEnabled } from "@/lib/product-analytics/flags";
 import AnalyticsTracker from "@/components/analytics/AnalyticsTracker";
 import ProductGrowthToolsPublic from "@/components/products/ProductGrowthToolsPublic";
 import { getPublicProductGrowthTools } from "@/lib/revenue/growth-tools";
@@ -155,8 +156,11 @@ export default async function ProductPage({ params }: ProductPageProps) {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(structuredData) }} />
-      <AnalyticsTracker eventType="PRODUCT_VIEW" entityType="product" entitySlug={product.slug} />
-      <ProductViewTracker productSlug={product.slug} />
+      {productAnalyticsIngestionEnabled() ? (
+        <ProductViewTracker productSlug={product.slug} />
+      ) : (
+        <AnalyticsTracker eventType="PRODUCT_VIEW" entityType="product" entitySlug={product.slug} />
+      )}
       <RavajProductDetailPage
         key={product.slug}
         product={product}

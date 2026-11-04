@@ -419,6 +419,13 @@ function writePendingEvents(events: PendingProductAnalyticsEvent[]) {
   try {
     localStorage.setItem(PENDING_EVENTS_KEY, JSON.stringify(events.slice(-MAX_PENDING_EVENTS)));
   } catch {}
+  if (typeof window !== "undefined") window.dispatchEvent(new Event("rawag:product-analytics-queue-change"));
+}
+
+export function nextProductAnalyticsRetryDelayMs(now = Date.now()): number | null {
+  const pending = readPendingEvents();
+  if (!pending.length) return null;
+  return Math.max(0, Math.min(...pending.map((item) => item.nextAttemptAt - now)));
 }
 
 function queuePendingEvent(event: ProductAnalyticsBrowserEvent) {

@@ -66,15 +66,16 @@ export default async function MakerProductAnalyticsPage({ params, searchParams }
   });
   if (!analytics) notFound();
 
-  const { product, access, days, report, comparisonAvailable, sources } = analytics;
+  const { product, access, days, report, today, comparisonAvailable, sources } = analytics;
   const summary = report.summary;
   const metadata = report.metadata;
   const exportAllowed = canExportMakerAnalytics(access);
   const maxViews = Math.max(1, ...report.series.map((item) => item.validViews ?? 0));
   const collectionHealth =
-    typeof metadata.collectionHealth === "string"
-      ? metadata.collectionHealth
-      : "فعال";
+    metadata.collectionHealth.reason === "ingestion_disabled" ? "ثبت رویداد غیرفعال است" :
+    metadata.collectionHealth.reason === "ingestion_errors" ? "اختلال در ثبت رویداد" :
+    metadata.collectionHealth.state === "healthy" ? "جمع آوری سالم" :
+    "وضعیت جمع آوری نامشخص است";
 
   return (
     <main dir="rtl" className="w-full">
@@ -131,6 +132,17 @@ export default async function MakerProductAnalyticsPage({ params, searchParams }
           {metadata.dataStartAt ? <span> · شروع داده قابل اتکا: {new Date(metadata.dataStartAt).toLocaleDateString("fa-IR")}</span> : null}
           {metadata.aggregationLagMinutes != null ? <span> · تأخیر تجمیع: {metadata.aggregationLagMinutes.toLocaleString("fa-IR")} دقیقه</span> : null}
         </div>
+
+        <section className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-violet-100 bg-violet-50/40 p-4">
+          <div>
+            <h2 className="text-sm font-black text-slate-900">بازدید امروز تا این لحظه</h2>
+            <p className="mt-1 text-xs font-bold text-slate-500">بر اساس ساعت تهران؛ جدا از روزهای کامل گذشته</p>
+            {today.coverage !== "complete" ? (
+              <p className="mt-1 text-xs font-bold text-amber-700">{coverageLabel(today.coverage)}؛ آمار ممکن است کامل نباشد</p>
+            ) : null}
+          </div>
+          <strong className="text-2xl font-black tabular-nums text-violet-800">{today.views === null ? "—" : faNumber(today.views)}</strong>
+        </section>
 
         <section className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Metric icon={Eye} label="بازدید معتبر" value={faNumber(summary.validViews)} />

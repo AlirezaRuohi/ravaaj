@@ -6,13 +6,12 @@ import { productAnalyticsEventSchema } from "@/lib/product-analytics/validation"
 import { productAnalyticsIngestionEnabled } from "@/lib/product-analytics/flags";
 import { recordProductAnalyticsIngestion } from "@/lib/product-analytics/health";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
+import { claimProductPageView, rememberProductViewCutover } from "@/lib/product-analytics/view-receipts";
+import { assessProductAnalyticsTraffic } from "@/lib/product-analytics/traffic-quality";
 
 export const dynamic = "force-dynamic";
 
 const MAX_BODY_BYTES = 32 * 1024;
-const KNOWN_BOT =
-  /(?:bot|crawler|spider|slurp|bingpreview|facebookexternalhit|twitterbot|linkedinbot|whatsapp|telegrambot|headlesschrome|lighthouse)/i;
-
 function isSameSiteOrigin(request: Request) {
   const origin = request.headers.get("origin");
   if (!origin) return true;
@@ -87,9 +86,9 @@ export async function POST(request: Request) {
     });
   }
 
-  const userAgent = request.headers.get("user-agent") || "";
-  if (KNOWN_BOT.test(userAgent)) {
-    return trackedJson("ignored", "known_bot");
+  const trafficAssessment = assessProductAnalyticsTraffic(request.headers);
+  if (trafficAssessment.blockReason) {
+    return trackedJson("ignored", trafficAssessment.blockReason);
   }
 
   const actorUserId = await getSessionUserId();
@@ -149,6 +148,18 @@ export async function POST(request: Request) {
     return trackedJson("ignored", "internal_traffic");
   }
 
+  const trafficSignals = [...trafficAssessment.signals];
+  if (body.eventType === "view_product") {
+    const burst = await consumeRateLimit({
+      namespace: "product-analytics-view-burst",
+      identifier: `${product.id}:${getClientIp(request)}:${body.context.anonymousId}`,
+      limit: 60,
+      windowSeconds: 5 * 60,
+    });
+    if (!burst.allowed) return trackedJson("ignored", "view_burst");
+    if (burst.remaining <= 5) trafficSignals.push("approaching_view_burst_limit");
+  }
+
   const validPromotion = body.promotionOrderId
     ? await prisma.promotionOrder.findFirst({
         where: {
@@ -166,8 +177,23 @@ export async function POST(request: Request) {
     return trackedJson("ignored", "invalid_promotion");
   }
 
+  let duplicatePageView = false;
   try {
     await prisma.$transaction(async (tx) => {
+      if (body.eventType === "view_product" && body.pageViewId) {
+        if (!(await claimProductPageView(tx, product.id, body.pageViewId, body.eventId))) {
+          duplicatePageView = true;
+          return;
+        }
+        const previousEvent = await tx.productAnalyticsEvent.findFirst({
+          where: { productId: product.id, eventType: "view_product", pageViewId: body.pageViewId },
+          select: { id: true },
+        });
+        if (previousEvent) {
+          duplicatePageView = true;
+          return;
+        }
+      }
       await tx.productAnalyticsEvent.create({
         data: {
           eventId: body.eventId,
@@ -202,8 +228,17 @@ export async function POST(request: Request) {
           attributionMethod: "session_entry_plus_explicit_discovery",
           attributionVersion: 1,
           qualityStatus: "accepted",
+          metadata: trafficSignals.length ? { trafficSignals } : undefined,
         },
       });
+
+      if (body.eventType === "view_product") {
+        await rememberProductViewCutover(tx, product.id);
+        await tx.$executeRaw`
+          UPDATE "products" SET "viewCount" = "viewCount" + 1
+          WHERE "id" = ${product.id}
+        `;
+      }
 
       if (validPromotion?.id && body.eventType === "impression_card_product") {
         await tx.promotionOrder.update({
@@ -231,5 +266,6 @@ export async function POST(request: Request) {
     throw error;
   }
 
+  if (duplicatePageView) return trackedJson("duplicate", "page_view_duplicate");
   return trackedJson("accepted", "none", 201);
 }

@@ -31,6 +31,7 @@ import {
   Trash2,
   ShieldCheck,
   Trophy,
+  Eye,
   Users,
   Image as ImageIcon,
   Video,
@@ -167,6 +168,7 @@ export type ProductDetail = {
   /** ویدیوی محصول (آپلودی یا لینک) — در گالری کنار تصاویر نمایش داده می‌شود. */
   videoUrl?: string;
   stats: {
+    views?: string;
     supporters: string;
     followers: string;
     discussions: string;
@@ -1087,6 +1089,7 @@ function StatsStrip({
   const followers = typeof live?.follow === "number" ? live.follow : baseFollowers;
   const discussions = parseFaNumber(product.stats.discussions) + extraDiscussions;
   const items = [
+    ...(product.stats.views !== undefined ? [{ label: "بازدید", value: product.stats.views, icon: Eye }] : []),
     { label: "حمایت", value: supporters.toLocaleString("fa-IR"), icon: Heart },
     { label: "دنبال‌کننده", value: followers.toLocaleString("fa-IR"), icon: Users },
     { label: "گفت‌وگو", value: discussions.toLocaleString("fa-IR"), icon: MessageCircle },
@@ -1115,7 +1118,7 @@ function StatsStrip({
   }
 
   return (
-    <section className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4" dir="rtl">
+    <section className={cn("grid grid-cols-2 gap-2 sm:gap-3", items.length > 4 ? "lg:grid-cols-5" : "lg:grid-cols-4")} dir="rtl">
       {items.map(({ label, value, icon: Icon }) => (
         <div key={label} className="rounded-2xl border border-slate-200 bg-white p-3 text-right shadow-[0_12px_32px_rgba(88,28,135,0.05)] sm:rounded-3xl sm:p-4 sm:shadow-[0_16px_45px_rgba(88,28,135,0.06)]">
           <Icon className="mb-3 h-5 w-5 text-violet-600" />

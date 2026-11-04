@@ -806,6 +806,7 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
   });
 
   const stats = {
+    views: new Intl.NumberFormat("fa-IR").format(p.viewCount),
     supporters: new Intl.NumberFormat("fa-IR").format(supportCount),
     followers: new Intl.NumberFormat("fa-IR").format(followerCount),
     discussions: new Intl.NumberFormat("fa-IR").format(discussions.length),

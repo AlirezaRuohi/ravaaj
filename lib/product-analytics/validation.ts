@@ -31,4 +31,6 @@ export const productAnalyticsEventSchema = z.object({
     placementId: nullableString(120),
     discoveryAt: z.string().datetime().nullable().optional(),
   }).strict(),
-}).strict().refine((value) => Boolean(value.productId || value.productSlug), "productId یا productSlug الزامی است");
+}).strict()
+  .refine((value) => Boolean(value.productId || value.productSlug), "productId یا productSlug الزامی است")
+  .refine((value) => value.eventType !== "view_product" || Boolean(value.pageViewId), "pageViewId برای بازدید محصول الزامی است");
