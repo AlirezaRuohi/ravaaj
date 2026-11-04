@@ -1378,7 +1378,6 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
   const [needRank, setNeedRank] = useState<{ rank: number; total: number } | null>(null);
   const [isTester, setIsTester] = useState(false);
   const [testerCountOverride, setTesterCountOverride] = useState<number | null>(null);
-  const [isPayer, setIsPayer] = useState(false);
 
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: "auto" });
@@ -1411,7 +1410,6 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
         }
         setNeed(d.need);
         setIsTester(Boolean(d.viewer?.isTester));
-        setIsPayer(Boolean(d.viewer?.isPayer));
       })
       .catch(() => {
         if (active && !hasInitialNeed) setNeedNotFound(true);
@@ -1442,6 +1440,10 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
 
   const [payOpen, setPayOpen] = useState(false);
   const [payAmount, setPayAmount] = useState("");
+  const [payLoading, setPayLoading] = useState(false);
+  const [payBusy, setPayBusy] = useState(false);
+  const [payGatewayAvailable, setPayGatewayAvailable] = useState(false);
+  const [payError, setPayError] = useState("");
   const [isCopied, setIsCopied] = useState(false);
   const [connectionKind, setConnectionKind] = useState<ConnectionKind | null>(null);
   const [connectionOptions, setConnectionOptions] = useState<ConnectionOption[]>([]);
@@ -1638,17 +1640,17 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
         tone: "emerald",
       },
       {
-        label: "حاضر به پرداخت",
+        label: "حامی مالی",
         value: paidUsers,
-        hint: "سیگنال تقاضا، بدون انتقال وجه",
+        hint: "کاربران دارای پرداخت تأییدشده",
         icon: "card",
         tone: "orange",
       },
       {
-        label: "پرداخت واقعی",
-        value: 0,
+        label: "حمایت مالی تأییدشده",
+        value: collectedAmount,
         suffix: "تومان",
-        hint: "پرداخت واقعی فقط در همراهی انجام می‌شود",
+        hint: "فقط واریزهای بانکی تأییدشده",
         icon: "bar",
         tone: "amber",
       },
@@ -1826,25 +1828,61 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
       .catch(() => {});
   };
 
-  const submitWillingToPay = async (amount: number) => {
+  const openNeedPayment = async () => {
     if (need.ownerPreview || !slug) return;
     if (!interaction.loggedIn) {
       window.location.href = `/auth2?next=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}`;
       return;
     }
-    const finalAmount = Math.max(10_000, Math.round(amount) || need.expectedPrice || 50_000);
+    setPayError("");
+    setPayAmount(String(need.expectedPrice >= 10_000 && need.expectedPrice <= 1_000_000_000 ? need.expectedPrice : 50_000));
+    setPayGatewayAvailable(false);
+    setPayOpen(true);
+    setPayLoading(true);
     try {
-      const response = await fetch(`/api/needs/${encodeURIComponent(slug)}/willing-to-pay`, {
-        method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ active: true, amount: finalAmount }),
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.message || "ثبت تمایل به پرداخت ناموفق بود.");
-      setIsPayer(true);
-      setNeed((current) => ({ ...current, payers: typeof data.count === "number" ? data.count : current.payers, collectedAmount: 0 }));
-      setPayOpen(false);
+      const response = await fetch(`/api/payment-gateways?need=${encodeURIComponent(slug)}`, { cache: "no-store", credentials: "include" });
+      const data = await response.json().catch(() => ({})) as { gateways?: Array<{ key: string }>; message?: string };
+      if (!response.ok) throw new Error(data.message || "دریافت روش پرداخت ناموفق بود.");
+      if (!data.gateways?.some((gateway) => gateway.key === "card-to-card")) {
+        throw new Error(data.message || "در حال حاضر روش پرداخت واقعی برای این نیاز فعال نیست.");
+      }
+      setPayGatewayAvailable(true);
     } catch (cause) {
-      alert(cause instanceof Error ? cause.message : "ثبت تمایل به پرداخت ناموفق بود.");
+      setPayError(cause instanceof Error ? cause.message : "در حال حاضر پرداخت واقعی برای این نیاز در دسترس نیست.");
+    } finally {
+      setPayLoading(false);
+    }
+  };
+
+  const submitNeedPayment = async () => {
+    if (!slug || !payGatewayAvailable || payBusy || payLoading) return;
+    const amount = Number(payAmount);
+    if (!Number.isSafeInteger(amount) || amount < 10_000 || amount > 1_000_000_000) {
+      setPayError("مبلغ حمایت باید عدد صحیح و بین ۱۰ هزار تا یک میلیارد تومان باشد.");
+      return;
+    }
+    setPayBusy(true);
+    setPayError("");
+    try {
+      const response = await fetch("/api/payments", {
+        method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          purpose: "need_support", needSlug: slug, amount,
+          decision: "manual", gatewayKey: "card-to-card",
+          idempotencyKey: window.crypto.randomUUID(),
+        }),
+      });
+      const data = await response.json().catch(() => ({})) as { redirectTo?: string; message?: string };
+      if (response.status === 401) {
+        window.location.href = `/auth2?next=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}`;
+        return;
+      }
+      if (!response.ok) throw new Error(data.message || "شروع پرداخت ناموفق بود.");
+      if (!data.redirectTo?.startsWith("/payment/card-to-card/")) throw new Error("مسیر ثبت رسید پرداخت معتبر نیست.");
+      window.location.assign(data.redirectTo);
+    } catch (cause) {
+      setPayError(cause instanceof Error ? cause.message : "شروع پرداخت ناموفق بود.");
+      setPayBusy(false);
     }
   };
 
@@ -2183,18 +2221,14 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
                     <AnimatedButton
                       icon="wallet"
                       variant="violet"
-                      active={isPayer}
-                      onClick={() => {
-                        setPayAmount(String(need.expectedPrice || 50000));
-                        setPayOpen(true);
-                      }}
+                      onClick={() => { void openNeedPayment(); }}
                       className="w-full"
                     >
-                      {isPayer ? "تمایل به پرداخت ثبت شد" : "حاضرم هزینه بدهم"}
+                      حمایت مالی از حل نیاز
                     </AnimatedButton>
                   </div>
                   <p className="mt-3 text-center text-[11px] font-bold leading-6 text-slate-400">
-                    این‌ها فقط «اعلامِ علاقه و آمادگی» هستند و تا زمانِ پرداختِ رسمی، هیچ تعهدِ مالی ایجاد نمی‌کنند.
+                    اعلام نیاز و داوطلبی تست رایگان‌اند؛ حمایت مالی فقط پس از انتقال واقعی وجه، ارسال رسید و تأیید ادمین ثبت می‌شود.
                   </p>
                 </>
               )}
@@ -2526,13 +2560,13 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
             </SectionCard>
 
   <SectionCard
-              title="تحلیل تمایل به پرداخت"
+              title="گزارش حمایت مالی"
               delay={200}
               headerAction={
                 <span className="inline-flex h-9 shrink-0 items-center justify-center gap-1 rounded-full border border-violet-200 bg-violet-50 px-2.5 text-[11px] font-black leading-none text-violet-700 sm:h-auto sm:gap-2 sm:px-3 sm:py-2 sm:text-xs">
                   <Icon name="users" className="h-4 w-4" />
                   <span className="safe-number sm:hidden">{payerCount} نفر</span>
-                  <span className="safe-line hidden sm:inline">{payerCount} حاضر به پرداخت</span>
+                  <span className="safe-line hidden sm:inline">{payerCount} حامی مالی تأییدشده</span>
                 </span>
               }
             >
@@ -2540,7 +2574,7 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
                 <div className="rounded-[1.1rem] border border-orange-100 bg-orange-50/[0.45] p-3 sm:rounded-[1.35rem] sm:p-4">
                   <div className="mb-3 flex items-center justify-between gap-3">
                     <p className="safe-line text-xs font-black text-orange-600">
-                      انتقال وجه روی نیاز
+                      حمایت مالی تأییدشده
                     </p>
                     <span className="grid h-9 w-9 place-items-center rounded-2xl bg-white text-orange-600 ring-1 ring-orange-100">
                       <Icon name="wallet" className="h-[18px] w-[18px]" />
@@ -2548,10 +2582,10 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
                   </div>
                   <div className="flex items-end gap-2">
                     <p className="safe-number text-2xl font-black tracking-[-0.04em] text-[#18133D] sm:text-3xl">
-                      ۰
+                      {toPersianDigits(collectedAmount)}
                     </p>
                     <span className="safe-line pb-1 text-xs font-extrabold text-slate-500">
-                      تومان — پرداخت فقط در همراهی
+                      تومان
                     </span>
                   </div>
                 </div>
@@ -2559,7 +2593,7 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
                 <div className="rounded-[1.1rem] border border-slate-200/80 bg-slate-50/[0.55] p-3 sm:rounded-[1.35rem] sm:p-4">
                   <div className="mb-3 flex items-center justify-between gap-3">
                     <p className="safe-line text-xs font-black text-slate-500">
-                      مبلغ مورد انتظار مالک نیاز
+                      مبلغ پیشنهادی نیاز
                     </p>
                     <span className="grid h-9 w-9 place-items-center rounded-2xl bg-white text-violet-700 ring-1 ring-violet-100">
                       <Icon name="bar" className="h-[18px] w-[18px]" />
@@ -2577,7 +2611,7 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
                     پراکندگی مبلغ پرداختی
                   </p>
                   <span className="safe-line rounded-full bg-slate-100 px-3 py-1.5 text-[11px] font-extrabold text-slate-500">
-                    بر اساس پرداخت واقعی
+                    فقط واریز بانکی تأییدشده
                   </span>
                 </div>
 
@@ -2606,7 +2640,7 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
 
               {(need.paymentCount ?? 0) > 0 ? (
                 <p className="safe-line mt-3 rounded-2xl bg-slate-50 px-4 py-3 text-xs font-bold leading-6 text-slate-500 ring-1 ring-slate-100">
-                  بر اساس {toPersianDigits(need.paymentCount ?? 0)} پرداخت واقعیِ ثبت‌شده برای این نیاز.
+                  بر اساس {toPersianDigits(need.paymentCount ?? 0)} پرداخت بانکی تأییدشده برای این نیاز.
                 </p>
               ) : null}
             </SectionCard>
@@ -3062,12 +3096,12 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
           <div className="w-full max-w-md rounded-[1.75rem] border border-violet-100 bg-white p-5 shadow-[0_30px_90px_rgba(76,29,149,0.18)] sm:p-6" onClick={(e) => e.stopPropagation()}>
             <div className="mb-4 flex items-start justify-between gap-3">
               <div>
-                <h3 className="text-lg font-black text-[#18133D]">مبلغ تقریبی را مشخص کن</h3>
-                <p className="mt-1 text-xs font-bold leading-6 text-slate-500">مبلغی را که در صورت ساخته‌شدن این راه‌حل حاضر به پرداخت هستی ثبت کن. این فقط سیگنال تقاضاست و هیچ وجهی منتقل نمی‌شود.</p>
+                <h3 className="text-lg font-black text-[#18133D]">حمایت مالی از حل این نیاز</h3>
+                <p className="mt-1 text-xs font-bold leading-6 text-slate-500">مبلغ دلخواهت را انتخاب کن. با ادامه، وارد صفحه کارت‌به‌کارت و ارسال رسید می‌شوی. حمایت فقط پس از تأیید دریافت واقعی وجه ثبت می‌شود.</p>
               </div>
               <button
                 type="button"
-                onClick={() => setPayOpen(false)}
+                onClick={() => { if (!payBusy) setPayOpen(false); }}
                 aria-label="بستن"
                 className="group grid h-9 w-9 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-500 [box-shadow:inset_0_2px_5px_rgba(15,23,42,0.10)] transition-all duration-300 hover:-translate-y-0.5 hover:bg-rose-50 hover:text-rose-500 hover:[box-shadow:inset_0_1px_3px_rgba(244,63,94,0.18),0_6px_16px_rgba(244,63,94,0.16)]"
               >
@@ -3080,6 +3114,7 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
               <MoneyInput
                 value={payAmount}
                 onValueChange={setPayAmount}
+                disabled={payBusy || payLoading}
                 placeholder={(need.expectedPrice || 50000).toLocaleString("en-US")}
                 className="h-12 w-full rounded-2xl border border-slate-200 bg-slate-50/70 px-4 text-left text-base font-black text-slate-800 outline-none transition focus:border-violet-300 focus:bg-white focus:ring-4 focus:ring-violet-100"
               />
@@ -3091,6 +3126,7 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
                   key={preset}
                   type="button"
                   onClick={() => setPayAmount(String(preset))}
+                  disabled={payBusy || payLoading}
                   className="rounded-full bg-violet-50 px-3 py-1.5 text-[11px] font-black text-violet-700 transition hover:bg-violet-100"
                 >
                   {formatToman(preset)}
@@ -3098,20 +3134,23 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
               ))}
             </div>
 
-            <p className="mt-3 text-[11px] font-bold text-slate-400">حداقل مبلغ سیگنال ۱۰٬۰۰۰ تومان است؛ این ثبت، پرداخت یا تعهد مالی نیست.</p>
+            <p className="mt-3 text-[11px] font-bold leading-6 text-slate-500">حداقل ۱۰٬۰۰۰ تومان. این پرداخت به ثبت‌کننده نیاز منتقل نمی‌شود؛ تخصیص به سازنده و بازپرداخت تابع شرایط جداگانه است. از بخش «پرداخت‌های من» می‌توانی درخواست بازپرداخت ثبت کنی.</p>
+            {payLoading ? <p className="mt-3 text-xs font-bold text-violet-600">در حال بررسی روش پرداخت…</p> : null}
+            {payGatewayAvailable ? <p className="mt-3 text-xs font-bold text-emerald-700">روش پرداخت: کارت‌به‌کارت با تأیید بانکی ادمین</p> : null}
+            {payError ? <p role="alert" className="mt-3 rounded-xl bg-rose-50 px-3 py-2 text-xs font-bold leading-6 text-rose-600">{payError}</p> : null}
 
-            <div className="mt-5 flex gap-2">
+            <div className="mt-5 flex flex-wrap gap-2">
               <button
                 type="button"
-                onClick={() => void submitWillingToPay(Number(payAmount))}
-                disabled={!payAmount || Number(payAmount) < 10000}
-                className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-violet-700 to-violet-500 px-4 text-sm font-black text-white transition hover:-translate-y-0.5 disabled:opacity-50"
+                onClick={() => void submitNeedPayment()}
+                disabled={!payGatewayAvailable || payBusy || payLoading || !payAmount || !Number.isSafeInteger(Number(payAmount)) || Number(payAmount) < 10000 || Number(payAmount) > 1_000_000_000}
+                className="inline-flex h-12 w-full sm:flex-1 items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-violet-700 to-violet-500 px-4 text-sm font-black text-white transition hover:-translate-y-0.5 disabled:opacity-50"
               >
                 <Icon name="wallet" className="h-4 w-4" />
-                ثبت تمایل به پرداخت
+                {payBusy ? "در حال ایجاد درخواست…" : "ادامه به پرداخت واقعی"}
               </button>
-              <button type="button" onClick={() => setPayOpen(false)} className="inline-flex h-12 items-center justify-center rounded-2xl bg-slate-100 px-5 text-sm font-black text-slate-600 transition hover:bg-slate-200">
-                انصراف
+              <button type="button" disabled={payBusy} onClick={() => setPayOpen(false)} className="inline-flex h-12 items-center justify-center rounded-2xl bg-slate-100 px-5 text-sm font-black text-slate-600 transition hover:bg-slate-200 disabled:opacity-50">
+                بستن
               </button>
             </div>
           </div>
