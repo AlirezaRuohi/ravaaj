@@ -9,152 +9,29 @@ export const metadata: Metadata = {
 
 const connectivityScript = `
 (() => {
-  const root = document.documentElement;
-  const body = document.body;
   const retryButton = document.getElementById("rawag-offline-retry");
   const status = document.getElementById("rawag-offline-status");
-  const HEALTH_URL = "/api/health";
-  const CHECK_TIMEOUT_MS = 6500;
-  const AUTO_CHECK_MS = 5000;
-  const AUTO_RETRY_GUARD_MS = 20000;
-  const AUTO_RETRY_KEY = "rawag_offline_auto_retry";
-  let checking = false;
-  let autoCheckTimer = 0;
+  let reloading = false;
 
-  root.style.overflow = "hidden";
-  root.style.overscrollBehavior = "none";
-  body.style.margin = "0";
-  body.style.height = "100%";
-  body.style.overflow = "hidden";
-  body.style.overscrollBehavior = "none";
-
-  const setStatus = (message) => {
-    if (status) status.textContent = message;
-  };
-
-  const returnToRequestedPage = (manual) => {
+  const returnToRequestedPage = () => {
+    if (reloading) return;
+    reloading = true;
+    retryButton?.setAttribute("aria-busy", "true");
+    if (status) status.textContent = "در حال بارگذاری دوباره صفحه…";
     if (window.location.pathname === "/offline") {
       window.location.replace("/");
-      return true;
-    }
-
-    if (!manual) {
-      try {
-        const previous = JSON.parse(sessionStorage.getItem(AUTO_RETRY_KEY) || "null");
-        if (
-          previous &&
-          previous.path === window.location.pathname &&
-          Date.now() - Number(previous.at || 0) < AUTO_RETRY_GUARD_MS
-        ) {
-          setStatus("ارتباط اینترنت برقرار است، اما این صفحه هنوز پاسخ نمی‌دهد. کمی بعد دوباره تلاش کن.");
-          return false;
-        }
-      } catch {
-        // A blocked sessionStorage must not prevent a connectivity retry.
-      }
-    }
-
-    try {
-      sessionStorage.setItem(AUTO_RETRY_KEY, JSON.stringify({
-        path: window.location.pathname,
-        at: Date.now()
-      }));
-    } catch {
-      // Storage can be unavailable in hardened browsing modes.
-    }
-
-    window.location.reload();
-    return true;
-  };
-
-  const checkConnection = async ({ manual = false } = {}) => {
-    if (checking) return false;
-    checking = true;
-    retryButton?.setAttribute("aria-busy", "true");
-    setStatus(manual ? "در حال بررسی دوباره ارتباط…" : "در حال بررسی ارتباط با رواج…");
-
-    const controller = new AbortController();
-    const timeout = window.setTimeout(() => controller.abort(), CHECK_TIMEOUT_MS);
-
-    try {
-      const response = await fetch(
-        HEALTH_URL + "?offline-check=" + Date.now(),
-        {
-          method: "GET",
-          cache: "no-store",
-          credentials: "same-origin",
-          headers: {
-            Accept: "application/json",
-            "X-Rawag-Connectivity-Check": "1"
-          },
-          signal: controller.signal
-        }
-      );
-
-      if (!response.ok) throw new Error("health-response-not-ok");
-      const contentType = response.headers.get("content-type") || "";
-      if (!contentType.includes("application/json")) throw new Error("health-response-not-json");
-
-      const payload = await response.json();
-      if (!payload || payload.ok !== true) throw new Error("health-response-invalid");
-
-      setStatus("ارتباط برقرار شد؛ در حال بازگشت به رواج…");
-      window.setTimeout(() => {
-        returnToRequestedPage(manual);
-      }, 280);
-      return true;
-    } catch (error) {
-      const timedOut = error && error.name === "AbortError";
-      if (timedOut) {
-        setStatus("پاسخی از رواج دریافت نشد؛ چند لحظه دیگر دوباره بررسی می‌کنیم.");
-      } else if (navigator.onLine === false) {
-        setStatus("دستگاه آفلاین است؛ پس از برقراری اتصال دوباره بررسی می‌کنیم.");
-      } else {
-        setStatus("اینترنت برقرار است، اما ارتباط با رواج فعلاً پاسخ نمی‌دهد.");
-      }
-      return false;
-    } finally {
-      window.clearTimeout(timeout);
-      retryButton?.removeAttribute("aria-busy");
-      checking = false;
+    } else {
+      window.location.reload();
     }
   };
 
-  retryButton?.addEventListener("click", () => {
-    void checkConnection({ manual: true });
-  });
-
+  retryButton?.addEventListener("click", returnToRequestedPage);
   window.addEventListener("online", () => {
-    void checkConnection({ manual: true });
+    if (navigator.onLine !== false) returnToRequestedPage();
   });
-
-  window.addEventListener("focus", () => {
-    void checkConnection();
-  });
-
-  window.addEventListener("pageshow", () => {
-    void checkConnection();
-  });
-
   window.addEventListener("offline", () => {
-    setStatus("اتصال شبکه قطع شد؛ منتظر برقراری دوباره هستیم.");
+    if (status) status.textContent = "اتصال دستگاه قطع شده است. برای تلاش دوباره از دکمه زیر استفاده کن.";
   });
-
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") void checkConnection();
-  });
-
-  autoCheckTimer = window.setInterval(() => {
-    if (document.visibilityState === "visible") void checkConnection();
-  }, AUTO_CHECK_MS);
-
-  window.addEventListener("pagehide", () => {
-    window.clearInterval(autoCheckTimer);
-  }, { once: true });
-
-  window.setTimeout(() => {
-    void checkConnection();
-  }, 180);
 })();
 `;
 
@@ -351,7 +228,7 @@ export default function OfflinePage() {
             lineHeight: 1.9,
           }}
         >
-          ممکن است اتصال اینترنت ناپایدار باشد یا ارتباط با سرور رواج موقتاً پاسخ ندهد. وضعیت را بررسی می‌کنیم و پس از برقراری ارتباط، صفحه خودکار دوباره باز می‌شود.
+          بارگذاری این صفحه به دلیل مشکل ارتباطی انجام نشد. برای بارگذاری دوباره تلاش کن.
         </p>
 
         <div
@@ -379,7 +256,7 @@ export default function OfflinePage() {
             }}
           />
           <span id="rawag-offline-status" aria-live="polite">
-            در حال بررسی ارتباط با رواج…
+            برای تلاش دوباره دکمه زیر را انتخاب کن.
           </span>
         </div>
 
@@ -405,7 +282,7 @@ export default function OfflinePage() {
             transition: "transform 180ms ease, box-shadow 180ms ease, opacity 180ms ease",
           }}
         >
-          بررسی دوباره
+          تلاش دوباره
         </button>
 
         <p
