@@ -854,6 +854,61 @@
           }
         }
       }
+    },
+    "/api/me/need-refund-requests": {
+      "post": {
+        "tags": [
+          "پرداخت‌ها"
+        ],
+        "summary": "ثبت درخواست بررسی بازپرداخت حمایت مالی تأییدشده از یک نیاز",
+        "operationId": "rawagNeedRefundRequestCreate",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "شناسه پرداخت موفق، واقعی و تأییدشده که به این کاربر تعلق دارد",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "orderCode"
+                ],
+                "properties": {
+                  "orderCode": {
+                    "type": "string",
+                    "pattern": "^RVJ-PAY-[A-Z0-9-]{10,100}$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "درخواست بررسی بازپرداخت ثبت شده یا از قبل موجود است؛ بازپرداخت هنوز انجام نشده است"
+          },
+          "400": {
+            "description": "شناسه پرداخت یا درخواست نامعتبر است"
+          },
+          "401": {
+            "description": "ورود کاربر الزامی است"
+          },
+          "403": {
+            "description": "منشأ درخواست مجاز نیست"
+          },
+          "404": {
+            "description": "پرداخت واجد شرایط و متعلق به کاربر پیدا نشد"
+          },
+          "429": {
+            "description": "محدودیت تعداد درخواست‌ها"
+          }
+        }
+      }
     }
   }
 }

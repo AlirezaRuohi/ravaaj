@@ -17,6 +17,7 @@ export async function GET() {
       campaign: { select: { slug: true, title: true } },
       need: { select: { slug: true, title: true } },
       allocations: { select: { source: true, amount: true } },
+      cardTransferTopup: { select: { id: true, status: true } },
     },
   });
 
@@ -28,7 +29,7 @@ export async function GET() {
     const entitySlug = p.campaign?.slug ?? p.need?.slug ?? null;
     const entityName = p.purpose === "wallet_topup" ? "شارژ کیف پول" : p.campaign?.title ?? p.need?.title ?? null;
     const allocation = Object.fromEntries(p.allocations.map((row) => [row.source, row.amount])) as Record<string, number>;
-    const method = p.method === "wallet" ? "کیف پول رواج" : p.method === "mixed" ? "ترکیبی کیف پول و درگاه" : p.gateway?.displayName ?? (p.mock ? "درگاه پرداخت رواج" : "پرداخت ثبت‌شده");
+    const method = p.method === "wallet" ? "کیف پول رواج" : p.method === "manual_card_to_card" ? "کارت‌به‌کارت" : p.method === "mixed" ? "ترکیبی کیف پول و درگاه" : p.gateway?.displayName ?? (p.mock ? "درگاه پرداخت رواج" : "پرداخت ثبت‌شده");
     return {
       orderCode: p.orderCode,
       title: p.title,
@@ -40,6 +41,9 @@ export async function GET() {
       walletBonusAmount: allocation.wallet_bonus ?? 0,
       gatewayAmount: allocation.gateway ?? 0,
       mock: p.mock,
+      cardTransferId: p.cardTransferTopup?.id ?? null,
+      cardTransferStatus: p.cardTransferTopup?.status ?? null,
+      refundRequestable: p.purpose === "need_support" && p.method === "manual_card_to_card" && p.status === "success" && !p.mock && Boolean(p.verifiedAt) && p.cardTransferTopup?.status === "approved",
       entityKind,
       entityLabel: entityKind ? LABEL[entityKind] : null,
       entityName,

@@ -36,23 +36,28 @@ test("payment route enforces gateway authorization and valid payment targets", (
   assert.match(route, /gatewayId:\s*gateway\?\.id\s*\?\?\s*null/);
   assert.match(route, /mock:\s*sandboxGateway/);
   assert.match(route, /campaignOrder\.create/);
-  assert.match(route, /NEED_PAYMENTS_RETIRED/);
-  assert.match(route, /برای نیازها پول جابه‌جا نمی‌شود/);
+  assert.match(route, /NEED_PAYMENT_METHOD_UNAVAILABLE/);
+  assert.match(route, /NEED_PAYMENTS_NOT_READY/);
+  assert.match(route, /process\.env\.NEED_REAL_PAYMENTS_ENABLED !== "true"/);
+  assert.match(route, /manualNeedTransfer/);
+  assert.match(route, /PaymentPurpose\.need_support/);
+  assert.match(route, /PaymentMethod\.manual_card_to_card/);
+  assert.match(route, /privateBlobCommandOptions/);
   assert.match(route, /PaymentPurpose\.promotion_purchase/);
   assert.match(route, /PaymentPurpose\.subscription_payment/);
   assert.match(route, /PaymentPurpose\.b2b_purchase/);
   assert.match(route, /پرداخت فقط باید از یک همراهی یا خرید معتبر آغاز شود/);
   assert.doesNotMatch(route, /productSlug/);
   assert.doesNotMatch(route, /entityKind === "product"/);
-  // Legacy need payment fields remain only for reconciliation/backward compatibility; new need checkout is retired.
+  // Real need funding must be enabled explicitly and bank-verified; historic need fields remain compatible.
   assert.match(route, /needId/);
   assert.match(route, /willing_to_pay/);
   assert.doesNotMatch(landing, /href:\s*"\/products"/);
-  assert.doesNotMatch(landing, /href:\s*"\/needs"/);
+  assert.match(landing, /href:\s*"\/needs"/);
   assert.match(landing, /href:\s*"\/me\/revenue"/);
-  assert.match(landing, /پرداخت باید از کیف پول، یک همراهی یا یکی از خریدهای معتبر رواج شروع شود/);
-  assert.match(landing, /برای نیازها وجهی جابه‌جا نمی‌شود/);
-  assert.match(landing, /تمام درگاه‌های فعال سامانه نمایش داده می‌شوند/);
+  assert.match(landing, /پرداخت باید از کیف پول، یک همراهی، یک نیاز یا یکی از خریدهای معتبر رواج شروع شود/);
+  assert.match(landing, /کارت‌به‌کارت با بررسی واقعی واریز/);
+  assert.match(landing, /تا زمانی که Adapter یک درگاه واقعی فعال نشده باشد/);
   assert.match(route, /reconcileCampaignFinancials/);
   assert.match(route, /reconcileNeedFinancials/);
   const reconciliation = readFileSync(new URL("./reconciliation.ts", import.meta.url), "utf8");

@@ -1,4 +1,5 @@
 import { databaseFailure } from "@/lib/db/error-policy";
+import { prisma } from "@/lib/db/prisma";
 import { NextResponse } from "next/server";
 import { WorkspaceType } from "@prisma/client";
 import { getSessionUserId } from "@/lib/auth/session";
@@ -131,8 +132,39 @@ export async function GET(request: Request) {
       degraded = true;
       console.error("[me:needs] interaction enrichment failed; returning stored counters", error);
     }
+    const verifiedFunding = new Map<string, { supporters: number; total: number }>();
+    try {
+      if (rows.length) {
+        const grouped = await prisma.payment.groupBy({
+          by: ["needId", "userId"],
+          where: {
+            needId: { in: rows.map((row) => row.id) },
+            userId: { not: null },
+            purpose: "need_support",
+            method: "manual_card_to_card",
+            status: "success",
+            mock: false,
+            verifiedAt: { not: null },
+            cardTransferTopup: { status: "approved" },
+          },
+          _sum: { amount: true },
+        });
+        for (const payment of grouped) {
+          if (!payment.needId) continue;
+          const current = verifiedFunding.get(payment.needId) ?? { supporters: 0, total: 0 };
+          verifiedFunding.set(payment.needId, {
+            supporters: current.supporters + 1,
+            total: current.total + (payment._sum.amount ?? 0),
+          });
+        }
+      }
+    } catch (error) {
+      degraded = true;
+      console.error("[me:needs] real funding summary unavailable", error);
+    }
     const needs = rows.map((n) => {
       const meta = asRecord(n.metadata);
+      const verified = verifiedFunding.get(n.id) ?? { supporters: 0, total: 0 };
       const counts = signals.get(n.slug);
       const summary = str(meta.summary ?? meta.subtitle) || n.description.slice(0, 120);
       const cover = str(meta.coverImage ?? meta.cover ?? meta.image);
@@ -146,9 +178,9 @@ export async function GET(request: Request) {
         status: n.status,
         wants: counts?.support ?? n.wantsCount,
         testers: counts?.tester ?? n.testersCount,
-        willingToPay: counts?.willingToPay ?? n.willingToPayCount,
+        willingToPay: verified.supporters,
         followers: counts?.follow ?? n.followerCount,
-        collectedAmount: n.collectedAmount,
+        collectedAmount: verified.total,
         cover,
         expectedPrice: meta.expectedPrice == null ? "" : String(meta.expectedPrice),
         urgency: normalizeNeedUrgency(meta.urgency),

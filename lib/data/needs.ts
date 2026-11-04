@@ -424,20 +424,22 @@ async function resolveSimilarNeeds(meta: JsonRecord, category: string | null, ex
   return publicRows.map((row) => ({ title: row.title, slug: row.slug, support: signals.get(row.slug)?.support ?? 0 }));
 }
 
-async function needPaymentDistribution(needId: string): Promise<{ rows: { label: string; percent: number }[]; count: number }> {
+async function needPaymentDistribution(needId: string): Promise<{ rows: { label: string; percent: number }[]; count: number; supporters: number; total: number }> {
   const payments = await prisma.payment.findMany({
-    where: { needId, status: PaymentStatus.success },
-    select: { amount: true },
+    where: { needId, purpose: "need_support", method: "manual_card_to_card", status: PaymentStatus.success, mock: false, verifiedAt: { not: null }, cardTransferTopup: { status: "approved" } },
+    select: { amount: true, userId: true },
   });
   const count = payments.length;
+  const supporters = new Set(payments.map((payment) => payment.userId).filter(Boolean)).size;
+  const total = payments.reduce((sum, payment) => sum + payment.amount, 0);
   const buckets = [
     { label: "بیش از ۳۰۰٬۰۰۰ تومان", test: (a: number) => a > 300_000, n: 0 },
     { label: "۱۰۰٬۰۰۰ تا ۳۰۰٬۰۰۰ تومان", test: (a: number) => a >= 100_000 && a <= 300_000, n: 0 },
     { label: "کمتر از ۱۰۰٬۰۰۰ تومان", test: (a: number) => a < 100_000, n: 0 },
   ];
   for (const payment of payments) for (const bucket of buckets) if (bucket.test(payment.amount)) { bucket.n += 1; break; }
-  if (count === 0) return { rows: [], count: 0 };
-  return { rows: buckets.map((bucket) => ({ label: bucket.label, percent: Math.round((bucket.n / count) * 100) })), count };
+  if (count === 0) return { rows: [], count: 0, supporters: 0, total: 0 };
+  return { rows: buckets.map((bucket) => ({ label: bucket.label, percent: Math.round((bucket.n / count) * 100) })), count, supporters, total };
 }
 
 async function validateReferenceSlugs(input: Pick<NeedSubmission, "relatedProducts" | "relatedProductSlugs" | "similarNeeds" | "similarNeedSlugs">, selfSlug?: string) {
@@ -558,11 +560,11 @@ export async function dbGetNeedDetailBySlug(
     rank: rank ? `#${rank.rank.toLocaleString("fa-IR")}` : "—",
     supportCount: signalCounts.support,
     testers: signalCounts.tester,
-    payers: signalCounts.willingToPay,
+    payers: dist.supporters,
     followers: signalCounts.follow,
     expectedPrice: Number(meta.expectedPrice) || 0,
     weeklyGrowth: 0,
-    collectedAmount: n.collectedAmount,
+    collectedAmount: dist.total,
     introducedAt,
     lastUpdate: faNeedDate(n.updatedAt),
     builderUpdate: builderUpdateFrom(meta),

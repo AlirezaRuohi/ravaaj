@@ -14,10 +14,10 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   const row = await prisma.cardTransferTopup.findFirst({
     where: { id, userId },
     select: { id: true, amount: true, cardNumber: true, cardholderName: true, bankName: true, expiresAt: true, status: true, createdAt: true, submittedAt: true, reviewedAt: true, reviewReason: true, transferReference: true,
-      payment: { select: { orderCode: true, purpose: true, campaign: { select: { title: true, slug: true } } } },
+      payment: { select: { orderCode: true, purpose: true, campaign: { select: { title: true, slug: true } }, need: { select: { title: true, slug: true } } } },
     },
   });
   if (!row) return NextResponse.json({ message: "درخواست کارت‌به‌کارت پیدا نشد." }, { status: 404 });
   const { payment, ...topup } = row;
-  return NextResponse.json({ topup: { ...topup, orderCode: payment.orderCode, purpose: payment.purpose === PaymentPurpose.campaign_support ? "campaign_support" : "wallet_topup", campaignTitle: payment.campaign?.title ?? null, campaignSlug: payment.campaign?.slug ?? null, status: cardTransferStatus(row), hasReceipt: Boolean(row.submittedAt) } }, { headers: { "Cache-Control": "private, no-store" } });
+  return NextResponse.json({ topup: { ...topup, orderCode: payment.orderCode, purpose: payment.purpose === PaymentPurpose.campaign_support ? "campaign_support" : payment.purpose === PaymentPurpose.need_support ? "need_support" : "wallet_topup", campaignTitle: payment.campaign?.title ?? null, campaignSlug: payment.campaign?.slug ?? null, needTitle: payment.need?.title ?? null, needSlug: payment.need?.slug ?? null, status: cardTransferStatus(row), hasReceipt: Boolean(row.submittedAt) } }, { headers: { "Cache-Control": "private, no-store" } });
 }
