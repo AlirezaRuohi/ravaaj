@@ -1,6 +1,7 @@
 "use client";
 
 import MoneyInput from "@/components/forms/MoneyInput";
+import NeedPaymentInterestsPanel from "@/components/needs/NeedPaymentInterestsPanel";
 import { isValidTextInput } from "@/lib/validation/input-validation";
 import { getPublicSiteUrl } from "@/lib/site-url";
 
@@ -219,6 +220,7 @@ type DashboardView =
   | "needs"
   | "campaigns"
   | "supports"
+  | "need-payment-interests"
   | "campaign-tracking"
   | "messages"
   | "notifications"
@@ -246,6 +248,7 @@ const DASHBOARD_VIEWS: DashboardView[] = [
   "needs",
   "campaigns",
   "supports",
+  "need-payment-interests",
   "campaign-tracking",
   "messages",
   "notifications",
@@ -430,6 +433,7 @@ const sidebarGroups: SidebarNavGroup[] = [
     icon: Inbox,
     items: [
       { id: "supports", title: "حمایت‌های من", icon: Heart },
+      { id: "need-payment-interests", title: "آمادگی‌های پرداخت", icon: WalletCards },
       { id: "campaign-tracking", title: "همراهی‌های حمایت‌شده", icon: Rocket },
       { id: "messages", title: "گفت‌وگوهای من", icon: MessageCircle },
       { id: "saved", title: "ذخیره‌شده‌ها", icon: Bookmark },
@@ -885,6 +889,8 @@ function DashboardTabContent({
       return <CampaignsDashboardPanel key={workspaceKey} />;
     case "supports":
       return <SupportsDashboardPanel />;
+    case "need-payment-interests":
+      return <NeedPaymentInterestsPanel />;
     case "campaign-tracking":
       return <CampaignTrackingDashboardPanel />;
     case "messages":
