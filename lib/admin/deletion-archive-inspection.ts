@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db/prisma";
+import { isDisposableEmptyCampaignSettlement } from "@/lib/admin/campaign-empty-settlement";
 import { findMediaReferences } from "@/lib/media/references";
 import { planProductPurge, planUserPurge } from "@/lib/admin/deletion-archive-purge-plan";
 
@@ -85,13 +86,14 @@ export async function inspectArchivePurgeDependencies(kind: PurgeKind, id: strin
       kind === "campaigns" ? prisma.campaign.findUnique({
         where: { id },
         select: {
-          settlement: { select: { id: true } },
+          settlement: true,
           currentAmount: true, supporterCount: true,
           _count: { select: { updates: true, rewardTiers: true, stopRequests: true, roadmapItems: true, faqItems: true, mediaItems: true } },
         },
       }) : Promise.resolve(null),
     ]);
     const blockers: PurgeBlocker[] = [];
+    const automatic: PurgeBlocker[] = [];
     addCounts(blockers, { discussions, payments, campaigns, orders, signals }, {
       discussions: "گفت‌وگوهای متصل", payments: "پرداخت‌های ثبت‌شده",
       campaigns: "همراهی‌های وابسته", orders: "سفارش‌های همراهی", signals: "سیگنال‌های تقاضا",
@@ -100,15 +102,22 @@ export async function inspectArchivePurgeDependencies(kind: PurgeKind, id: strin
       const need = await prisma.need.findUnique({ where: { id }, select: { collectedAmount: true } });
       if (need?.collectedAmount) blockers.push(one("collectedAmount", "مبلغ جمع‌آوری‌شده"));
     } else if (children) {
-      if (children.settlement) blockers.push(one("settlement", "رکورد تسویه همراهی"));
+      if (children.settlement) {
+        if (isDisposableEmptyCampaignSettlement(children.settlement)) automatic.push(one("emptySettlement", "رکورد تسویه صفر تومانی بدون هیچ عملیات مالی"));
+        else blockers.push(one("settlement", "سابقه تسویه یا عملیات مالی همراهی"));
+      }
       if (children.currentAmount || children.supporterCount) blockers.push(one("monetary", "سابقه مبلغ یا تعداد حامی"));
-      addCounts(blockers, children._count, {
-        updates: "به‌روزرسانی‌های همراهی", rewardTiers: "سطوح پاداش",
-        stopRequests: "درخواست‌های توقف", roadmapItems: "مراحل نقشه راه",
-        faqItems: "پرسش‌های متداول", mediaItems: "رسانه‌های همراهی",
+      addCounts(blockers, { stopRequests: children._count.stopRequests }, { stopRequests: "درخواست‌های توقف ثبت‌شده" });
+      addCounts(automatic, {
+        updates: children._count.updates, rewardTiers: children._count.rewardTiers,
+        roadmapItems: children._count.roadmapItems, faqItems: children._count.faqItems,
+        mediaItems: children._count.mediaItems,
+      }, {
+        updates: "به‌روزرسانی‌های همراهی", rewardTiers: "سطوح پاداش بدون سفارش",
+        roadmapItems: "مراحل نقشه راه", faqItems: "پرسش‌های متداول", mediaItems: "رسانه‌های همراهی",
       });
     }
-    return inspection(blockers);
+    return inspection(blockers, automatic);
   }
 
   if (kind === "tickets") {

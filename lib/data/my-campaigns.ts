@@ -1,4 +1,4 @@
-import { PaymentStatus, Prisma } from "@prisma/client";
+import { PaymentStatus, Prisma, ReviewStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { isDatabaseSchemaDriftError } from "@/lib/db/schema-compat";
 import {
@@ -56,6 +56,7 @@ async function creatorCampaignRows(
         ...(options.workspaceId
           ? { OR: [{ ownerWorkspaceId: options.workspaceId }, ...(options.includeLegacyUserOwned ? [{ ownerWorkspaceId: null, creatorId: userId }] : [])] }
           : { creatorId: userId }),
+        status: { not: ReviewStatus.removed },
         ...(options.slug ? { slug: options.slug } : {}),
       },
       ...common,
@@ -64,7 +65,7 @@ async function creatorCampaignRows(
     if (!isDatabaseSchemaDriftError(error)) throw error;
     console.warn("[me:campaigns] workspace schema unavailable; using legacy creator ownership");
     return prisma.campaign.findMany({
-      where: { creatorId: userId, ...(options.slug ? { slug: options.slug } : {}) },
+      where: { creatorId: userId, status: { not: ReviewStatus.removed }, ...(options.slug ? { slug: options.slug } : {}) },
       ...common,
     });
   }

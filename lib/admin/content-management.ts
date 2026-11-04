@@ -917,7 +917,7 @@ export async function listAdminNeeds(params?: { q?: string; status?: string; ris
     })) as Prisma.NeedWhereInput[] });
   }
   if (params?.contentKind) filters.push({ contentKind: params.contentKind });
-  const where: Prisma.NeedWhereInput = filters.length ? { AND: filters } : {};
+  const where: Prisma.NeedWhereInput = { ...(filters.length ? { AND: filters } : {}), status: { not: ReviewStatus.removed } };
   if (Object.values(ReviewStatus).includes(status as ReviewStatus) && status !== ReviewStatus.removed) where.status = status as ReviewStatus;
   if (Object.values(RiskLevel).includes(risk as RiskLevel)) where.riskLevel = risk as RiskLevel;
 
@@ -1131,7 +1131,7 @@ export async function listAdminCampaigns(params?: { q?: string; status?: string;
   const risk = str(params?.risk);
   const page = Math.max(1, Number(params?.page) || 1);
   const pageSize = Math.min(100, Math.max(10, Number(params?.pageSize) || 50));
-  const where: Prisma.CampaignWhereInput = {};
+  const where: Prisma.CampaignWhereInput = { status: { not: ReviewStatus.removed } };
   if (q) {
     where.OR = ["title", "slug", "summary", "description", "type", "lifecycleStatus", "fundStatus"].map((field) => ({
       [field]: { contains: q, mode: "insensitive" },

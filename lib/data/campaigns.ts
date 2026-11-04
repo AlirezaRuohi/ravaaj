@@ -1261,26 +1261,81 @@ export async function dbApplyApprovedCampaignEdit(input: { campaignSlug: string;
 }
 
 export async function dbDeleteCampaign(slug: string, userId: string) {
-  const c = await prisma.campaign.findUnique({ where: { slug: decodeSlug(slug) }, select: { id: true, creatorId: true, ownerWorkspaceId: true, status: true, lifecycleStatus: true, metadata: true } });
+  const c = await prisma.campaign.findUnique({
+    where: { slug: decodeSlug(slug) },
+    select: {
+      id: true, title: true, creatorId: true, ownerWorkspaceId: true,
+      status: true, lifecycleStatus: true, paymentEnabled: true, metadata: true,
+    },
+  });
   if (!c) return { ok: false as const, status: 404, error: "همراهی پیدا نشد." };
-  if (!(await userCanManageOwnedEntity({ userId, ownerWorkspaceId: c.ownerWorkspaceId, legacyOwnerUserId: c.creatorId }))) return { ok: false as const, status: 403, error: "اجازه حذف این همراهی را نداری." };
-  const paymentCount = await prisma.payment.count({ where: { campaignId: c.id } });
-  if (paymentCount > 0) return { ok: false as const, status: 409, error: "همراهی دارای سابقه پرداخت است و قابل حذف نیست؛ از جریان درخواست توقف استفاده کن." };
-  if (PUBLIC_CAMPAIGN_STATUSES.includes(c.status)) {
-    const meta = asJsonRecord(c.metadata);
-    await prisma.campaign.update({
-      where: { id: c.id },
-      data: {
-        status: ReviewStatus.removed,
-        lifecycleStatus: "archived",
-        paymentEnabled: false,
-        metadata: { ...meta, removedAt: new Date().toISOString(), removedByUserId: userId, previousStatus: c.status, previousLifecycleStatus: c.lifecycleStatus } as Prisma.InputJsonValue,
-      },
-    });
-    return { ok: true as const, softDeleted: true as const };
+  if (!(await userCanManageOwnedEntity({ userId, ownerWorkspaceId: c.ownerWorkspaceId, legacyOwnerUserId: c.creatorId }))) {
+    return { ok: false as const, status: 403, error: "اجازه حذف این همراهی را نداری." };
   }
-  await prisma.campaign.delete({ where: { id: c.id } });
-  return { ok: true as const, softDeleted: false as const };
+  if (c.status === ReviewStatus.removed) {
+    return { ok: false as const, status: 409, error: "این همراهی قبلاً بایگانی شده است." };
+  }
+
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const [payments, orders, settlement, stopRequests] = await Promise.all([
+        tx.payment.count({ where: { campaignId: c.id } }),
+        tx.campaignOrder.count({ where: { campaignId: c.id } }),
+        tx.campaignSettlement.count({ where: { campaignId: c.id } }),
+        tx.campaignStopRequest.count({ where: { campaignId: c.id } }),
+      ]);
+      if (payments || orders || settlement || stopRequests) {
+        return {
+          ok: false as const, status: 409,
+          error: "این همراهی سابقه پرداخت، سفارش، تسویه یا درخواست توقف دارد. برای حفظ حقوق همراهان، از مسیر درخواست توقف و تعیین تکلیف مالی استفاده کن.",
+        };
+      }
+
+      const archivedAt = new Date().toISOString();
+      const metadata = asJsonRecord(c.metadata);
+      const updated = await tx.campaign.updateMany({
+        where: { id: c.id, status: c.status },
+        data: {
+          status: ReviewStatus.removed,
+          lifecycleStatus: "archived",
+          paymentEnabled: false,
+          metadata: {
+            ...metadata, removedAt: archivedAt, removedByUserId: userId,
+            previousStatus: c.status, previousLifecycleStatus: c.lifecycleStatus,
+          } as Prisma.InputJsonValue,
+        },
+      });
+      if (updated.count !== 1) throw new Error("CAMPAIGN_ARCHIVE_CHANGED");
+      await tx.adminRecord.create({
+        data: {
+          entity: "deletionArchive",
+          recordId: "campaigns:" + c.id,
+          status: "archived",
+          data: {
+            kind: "campaigns",
+            id: c.id,
+            title: c.title,
+            status: c.status,
+            lifecycleStatus: c.lifecycleStatus,
+            paymentEnabled: c.paymentEnabled,
+            reason: "حذف همراهی توسط سازنده",
+            archivedAt,
+            by: "user:" + userId,
+            legacy: false,
+          } as Prisma.InputJsonValue,
+        },
+      });
+      return { ok: true as const, softDeleted: true as const };
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, timeout: 20000 });
+  } catch (error) {
+    if (error instanceof Error && error.message === "CAMPAIGN_ARCHIVE_CHANGED") {
+      return { ok: false as const, status: 409, error: "وضعیت همراهی در زمان حذف تغییر کرده است؛ صفحه را تازه‌سازی کن." };
+    }
+    if (error && typeof error === "object" && "code" in error && ["P2002", "P2034"].includes(String(error.code))) {
+      return { ok: false as const, status: 409, error: "همراهی هم‌زمان تغییر کرده یا قبلاً بایگانی شده است؛ صفحه را تازه‌سازی کن." };
+    }
+    throw error;
+  }
 }
 
 export type CampaignSupporter = { name: string; initial: string; amount: number | null; timeAgo: string };
