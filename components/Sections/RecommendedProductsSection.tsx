@@ -636,7 +636,7 @@ function HeaderBlock({
           تازه‌های رواج
         </h2>
         <p id={SECTION_DESCRIPTION_ID} className="mx-auto mt-3 max-w-xl text-xs font-semibold leading-6 text-slate-500 sm:text-sm">
-          تازه‌ترین محصولات رواج؛ شاخص رشد نسبی هر محصول بین ۰ تا ۱۰۰ و در مقایسه با بالاترین امتیاز رشد محاسبه می‌شود.
+          محصولات تازه‌وارد رواج رو کشف کن؛ از ابزارهای کاربردی تا ساخته‌های خلاقانه‌ای که شاید دقیقاً به کارت بیان.
         </p>
       </header>
 
