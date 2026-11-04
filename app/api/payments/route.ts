@@ -22,6 +22,7 @@ import { callbackPayloadHash, claimGatewayCallback, deviceFingerprintFromRequest
 import { verifyWalletTopupAttemptToken } from "@/lib/payments/topup-attempt";
 import { planWalletPayment } from "@/lib/wallet/allocation";
 import { getActiveWorkspaceForUser } from "@/lib/workspaces/context";
+import { userCanManageOwnedEntity } from "@/lib/workspaces/service";
 import { getWorkspaceMembership } from "@/lib/workspaces/service";
 import { canManageWorkspaceFinance } from "@/lib/workspaces/types";
 import { addBillingPeriod, isRawagPlusSaleAllowed, RAWAG_PLAN_DISPLAY_NAMES, RAWAG_PLUS_PLAN_KEY } from "@/lib/revenue/plus-contract";
@@ -148,8 +149,10 @@ export async function POST(request: Request) {
   const isB2BPurchase = requestedPurpose === PaymentPurpose.b2b_purchase && Boolean(clean(body.insightSlug));
   const isRevenuePurchase = isPromotionPurchase || isSubscriptionPayment || isB2BPurchase;
   const manualCampaignTransfer = body.decision === "manual" && hasCampaignTarget && clean(body.gatewayKey, 40) === "card-to-card" && !isWalletTopup && !isRevenuePurchase;
-  if (body.decision === "manual" && !manualCampaignTransfer) return NextResponse.json({ message: "روش پرداخت دستی فقط برای همراهی معتبر است." }, { status: 400 });
-  if (manualCampaignTransfer && body.useWallet) return NextResponse.json({ message: "پرداخت ترکیبی کیف پول و کارت‌به‌کارت برای همراهی پشتیبانی نمی‌شود." }, { status: 400 });
+  const manualNeedTransfer = body.decision === "manual" && hasNeedTarget && clean(body.gatewayKey, 40) === "card-to-card" && !isWalletTopup && !isRevenuePurchase;
+  const manualSupportTransfer = manualCampaignTransfer || manualNeedTransfer;
+  if (body.decision === "manual" && !manualSupportTransfer) return NextResponse.json({ message: "روش پرداخت دستی برای این هدف معتبر نیست." }, { status: 400 });
+  if (manualSupportTransfer && body.useWallet) return NextResponse.json({ message: "پرداخت ترکیبی کیف پول و کارت‌به‌کارت پشتیبانی نمی‌شود." }, { status: 400 });
   if (isWalletTopup) {
     const topupLimits = await Promise.all([
       consumeRateLimit({ namespace: "wallet-topup-pay-user-hour", identifier: userId, limit: 5, windowSeconds: 60 * 60 }),
@@ -167,11 +170,11 @@ export async function POST(request: Request) {
   if (targetCount !== 1) {
     return NextResponse.json({ message: "هر پرداخت باید دقیقاً یک هدف معتبر داشته باشد." }, { status: 400 });
   }
-  if (hasNeedTarget) {
-    return NextResponse.json({
-      code: "NEED_PAYMENTS_RETIRED",
-      message: "برای نیازها پول جابه‌جا نمی‌شود؛ گزینه «حاضر به پرداخت هستم» را ثبت کن. پرداخت واقعی فقط در همراهی انجام می‌شود.",
-    }, { status: 409 });
+  if (hasNeedTarget && (!manualNeedTransfer || requestedPurpose !== PaymentPurpose.need_support)) {
+    return NextResponse.json({ code: "NEED_PAYMENT_METHOD_UNAVAILABLE", message: "در حال حاضر حمایت مالی از نیاز فقط از مسیر کارت‌به‌کارتِ تأییدشده قابل ثبت است." }, { status: 409 });
+  }
+  if (hasNeedTarget && process.env.NEED_REAL_PAYMENTS_ENABLED !== "true") {
+    return NextResponse.json({ code: "NEED_PAYMENTS_NOT_READY", message: "حمایت مالی نیازها تا تکمیل شرایط نگهداری و بازپرداخت وجه فعال نیست." }, { status: 503 });
   }
 
   const duplicate = await prisma.payment.findUnique({
@@ -185,7 +188,7 @@ export async function POST(request: Request) {
     }
     return NextResponse.json({ ok: true, duplicate: true, orderCode: duplicate.orderCode, status: duplicate.status, redirectTo: duplicate.cardTransferTopup ? `/payment/card-to-card/${encodeURIComponent(duplicate.cardTransferTopup.id)}` : receiptHref(duplicate.status, duplicate.orderCode) });
   }
-  const status = manualCampaignTransfer ? PaymentStatus.pending_gateway : body.decision === "success" ? PaymentStatus.success : PaymentStatus.failed;
+  const status = manualSupportTransfer ? PaymentStatus.pending_gateway : body.decision === "success" ? PaymentStatus.success : PaymentStatus.failed;
   let amount = typeof body.amount === "number" ? body.amount : toNumber(body.amountLabel ?? body.amount);
   let title = clean(body.title) || "پرداخت سفارش رواج";
   let campaignId = clean(body.campaignId) || null;
@@ -442,9 +445,12 @@ export async function POST(request: Request) {
   }
 
   if (!entityKind && body.needSlug) {
-    const need = await prisma.need.findUnique({ where: { slug: clean(body.needSlug) }, select: { id: true, slug: true, title: true, authorUserId: true, status: true, metadata: true } });
+    const need = await prisma.need.findUnique({ where: { slug: clean(body.needSlug) }, select: { id: true, slug: true, title: true, authorUserId: true, ownerWorkspaceId: true, contentKind: true, status: true, metadata: true } });
     const needMeta = need?.metadata && typeof need.metadata === "object" && !Array.isArray(need.metadata) ? need.metadata as Record<string, unknown> : {};
-    if (!need || !isPublicReviewStatus(need.status) || needMeta.allowPublic === false) return NextResponse.json({ message: "نیاز قابل پرداخت پیدا نشد." }, { status: 404 });
+    if (!need || need.contentKind !== "need" || !isPublicReviewStatus(need.status) || needMeta.allowPublic === false) return NextResponse.json({ message: "نیاز قابل پرداخت پیدا نشد." }, { status: 404 });
+    if (await userCanManageOwnedEntity({ userId, ownerWorkspaceId: need.ownerWorkspaceId, legacyOwnerUserId: need.authorUserId })) {
+      return NextResponse.json({ message: "نمی‌توانی برای نیاز متعلق به خودت حمایت مالی ثبت کنی." }, { status: 409 });
+    }
     entityKind = "need"; entitySlug = need.slug; entityName = need.title; entityOwnerId = need.authorUserId;
     needId = need.id;
     title = `حمایت از نیاز «${need.title}»`;
@@ -461,15 +467,15 @@ export async function POST(request: Request) {
   const walletPreview = isWalletTopup || isRevenuePurchase
     ? { bonusAmount: 0, cashAmount: 0, walletAmount: 0, gatewayAmount: amount }
     : planWalletPayment(amount, walletSnapshot!, Boolean(body.useWallet));
-  const gatewayRequired = !manualCampaignTransfer && (status !== PaymentStatus.success || isWalletTopup || walletPreview.gatewayAmount > 0);
+  const gatewayRequired = !manualSupportTransfer && (status !== PaymentStatus.success || isWalletTopup || walletPreview.gatewayAmount > 0);
   const gateway = gatewayRequired
     ? await getAuthorizedPaymentGateway(clean(body.gatewayKey, 40), userId)
     : null;
-  const cardSettings = manualCampaignTransfer
+  const cardSettings = manualSupportTransfer
     ? await prisma.cardTransferConfig.findUnique({ where: { id: "main" } })
     : null;
-  if (manualCampaignTransfer && (!cardSettings?.enabled || !normalizeCardNumber(cardSettings.cardNumber) || !cardSettings.cardholderName || !cardSettings.bankName || !privateBlobCommandOptions())) {
-    return NextResponse.json({ message: "کارت‌به‌کارت برای این همراهی فعال نیست." }, { status: 503 });
+  if (manualSupportTransfer && (!cardSettings?.enabled || !normalizeCardNumber(cardSettings.cardNumber) || !cardSettings.cardholderName || !cardSettings.bankName || !privateBlobCommandOptions())) {
+    return NextResponse.json({ message: "کارت‌به‌کارت برای این پرداخت فعال نیست." }, { status: 503 });
   }
   if (gatewayRequired && !gateway) return NextResponse.json({ message: "برای بخش بانکی پرداخت، یک درگاه مجاز انتخاب کن." }, { status: 403 });
 
@@ -659,9 +665,9 @@ export async function POST(request: Request) {
           title,
           amount,
           currency: CAMPAIGN_CURRENCY,
-          status: gateway || manualCampaignTransfer ? PaymentStatus.pending_gateway : PaymentStatus.created,
+          status: gateway || manualSupportTransfer ? PaymentStatus.pending_gateway : PaymentStatus.created,
           purpose: paymentPurpose,
-          method: manualCampaignTransfer ? PaymentMethod.manual_card_to_card : gateway
+          method: manualSupportTransfer ? PaymentMethod.manual_card_to_card : gateway
             ? sandboxGateway
               ? PaymentMethod.mock_gateway
               : walletPreview.walletAmount > 0
@@ -669,7 +675,7 @@ export async function POST(request: Request) {
                 : PaymentMethod.gateway
             : PaymentMethod.wallet,
           mock: sandboxGateway,
-          gatewayRef: manualCampaignTransfer ? null : gatewayReference,
+          gatewayRef: manualSupportTransfer ? null : gatewayReference,
           userId,
           billingWorkspaceId,
           campaignId,
@@ -677,7 +683,7 @@ export async function POST(request: Request) {
           gatewayId: gateway?.id ?? null,
           metadata: {
             demoOnly: sandboxGateway,
-            paymentMode: manualCampaignTransfer ? "manual_card_to_card" : sandboxGateway ? "sandbox" : gateway ? "gateway" : "wallet",
+            paymentMode: manualSupportTransfer ? "manual_card_to_card" : sandboxGateway ? "sandbox" : gateway ? "gateway" : "wallet",
             affectsTestData: sandboxGateway,
             gatewayKey: gateway?.key ?? null,
             gatewayName: gateway?.displayName ?? null,
@@ -728,7 +734,7 @@ export async function POST(request: Request) {
         select: { id: true, orderCode: true, status: true },
       });
 
-      if (manualCampaignTransfer && cardSettings) {
+      if (manualSupportTransfer && cardSettings) {
         const record = await tx.cardTransferTopup.create({
           data: {
             paymentId: created.id, userId, amount,
