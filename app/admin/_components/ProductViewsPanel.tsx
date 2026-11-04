@@ -143,7 +143,7 @@ export function ProductViewsPanel({
             ) : null}
             {report.summary.observedSignals > 0 ? (
               <Badge tone="amber">{formatCount(report.summary.observedSignals)} رویداد دارای نشانه مشکوک (صرفاً تحت پایش)</Badge>
-            ) : null
+            ) : null}
             {report.metadata.lastEventReceivedAt ? (
               <span className="text-[11px] text-slate-500">
                 آخرین دریافت: {new Date(report.metadata.lastEventReceivedAt).toLocaleString("fa-IR", { timeZone: "Asia/Tehran" })}
