@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { Prisma, WorkspaceType } from "@prisma/client";
+import { Prisma, ReviewStatus, WorkspaceType } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { isDatabaseSchemaDriftError } from "@/lib/db/schema-compat";
 import { normalizeProductBadges, resolveProductCover, resolveProductIcon, textValue, type PublicProductMetadata } from "@/lib/data/products";
@@ -68,7 +68,7 @@ export async function GET(request: Request) {
 
     resolvedWorkspaceId = activeMembership.workspace.id;
     rows = await prisma.product.findMany({
-      where: { OR: [
+      where: { status: { not: ReviewStatus.removed }, OR: [
         { ownerWorkspaceId: activeMembership.workspace.id },
         ...(activeMembership.workspace.type === WorkspaceType.personal ? [{ ownerWorkspaceId: null, creatorId: userId }] : []),
       ] },
@@ -85,7 +85,7 @@ export async function GET(request: Request) {
     }
     console.warn("[me:products] workspace schema unavailable; using legacy creator ownership");
     rows = await prisma.product.findMany({
-      where: { creatorId: userId },
+      where: { creatorId: userId, status: { not: ReviewStatus.removed } },
       orderBy: { createdAt: "desc" },
       select: legacyMyProductSelect,
     });
