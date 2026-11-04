@@ -1131,7 +1131,7 @@ export async function listAdminCampaigns(params?: { q?: string; status?: string;
   const risk = str(params?.risk);
   const page = Math.max(1, Number(params?.page) || 1);
   const pageSize = Math.min(100, Math.max(10, Number(params?.pageSize) || 50));
-  const where: Prisma.CampaignWhereInput = {};
+  const where: Prisma.CampaignWhereInput = { status: { not: ReviewStatus.removed } };
   if (q) {
     where.OR = ["title", "slug", "summary", "description", "type", "lifecycleStatus", "fundStatus"].map((field) => ({
       [field]: { contains: q, mode: "insensitive" },
