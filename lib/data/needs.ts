@@ -426,7 +426,7 @@ async function resolveSimilarNeeds(meta: JsonRecord, category: string | null, ex
 
 async function needPaymentDistribution(needId: string): Promise<{ rows: { label: string; percent: number }[]; count: number; supporters: number; total: number }> {
   const payments = await prisma.payment.findMany({
-    where: { needId, purpose: "need_support", status: PaymentStatus.success, mock: false, verifiedAt: { not: null } },
+    where: { needId, purpose: "need_support", method: "manual_card_to_card", status: PaymentStatus.success, mock: false, verifiedAt: { not: null }, cardTransferTopup: { status: "approved" } },
     select: { amount: true, userId: true },
   });
   const count = payments.length;
