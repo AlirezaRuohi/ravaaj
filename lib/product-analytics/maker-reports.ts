@@ -3,6 +3,8 @@ import { prisma } from "@/lib/db/prisma";
 import { getActiveWorkspaceForUser } from "@/lib/workspaces/context";
 import { userCanManageOwnedEntity } from "@/lib/workspaces/service";
 import { getProductAnalyticsSummary } from "@/lib/product-analytics/reports";
+import { getProductAnalyticsCoverageSnapshot } from "@/lib/product-analytics/coverage";
+import { localDateString, zonedMidnightToUtc } from "@/lib/product-analytics/time";
 import {
   getMakerAnalyticsPlanAccess,
   makerAnalyticsComparisonAvailable,
@@ -132,10 +134,34 @@ export async function getMakerProductAnalytics(input: {
     selectedDays: days.effective,
     historyDays: access.historyDays,
   });
-  const report = await getProductAnalyticsSummary(product.id, range, {
-    includeComparison: comparisonAvailable,
-  });
+  const now = input.now ?? new Date();
+  const todayDate = localDateString(now, range.timezone);
+  const todayStart = zonedMidnightToUtc(todayDate, range.timezone);
+  const todayRange = {
+    from: todayStart,
+    to: now,
+    previousFrom: new Date(todayStart.getTime() - 86_400_000),
+    previousTo: todayStart,
+    timezone: range.timezone,
+  };
+  const [report, todayCount, todayCoverage] = await Promise.all([
+    getProductAnalyticsSummary(product.id, range, { includeComparison: comparisonAvailable }),
+    prisma.productAnalyticsEvent.count({
+      where: {
+        productId: product.id,
+        eventType: "view_product",
+        qualityStatus: "accepted",
+        occurredAt: { gte: todayStart, lt: now },
+      },
+    }),
+    getProductAnalyticsCoverageSnapshot(todayRange),
+  ]);
   if (!report) return null;
+  const today = {
+    date: todayDate,
+    views: todayCoverage.eventCoverage === "no_data" ? null : todayCount,
+    coverage: todayCoverage.eventCoverage,
+  };
 
   const sources = input.includeSources && access.trafficSources
     ? await sourceBreakdown(product.id, range.from, range.to)
@@ -147,6 +173,7 @@ export async function getMakerProductAnalytics(input: {
     days,
     range,
     report,
+    today,
     comparisonAvailable,
     sources,
   };

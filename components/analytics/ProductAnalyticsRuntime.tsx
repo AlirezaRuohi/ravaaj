@@ -5,6 +5,7 @@ import {
   createProductAnalyticsEvent,
   ensureAnalyticsSession,
   flushProductAnalyticsQueue,
+  nextProductAnalyticsRetryDelayMs,
   inferDiscoveryPlacement,
   rememberProductDiscovery,
   sendProductAnalyticsEvent,
@@ -77,21 +78,43 @@ export default function ProductAnalyticsRuntime() {
       void sendProductAnalyticsEvent(eventPayload).catch(() => {});
     };
 
+    let active = true;
+    let flushing = false;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    const scheduleRetry = () => {
+      if (retryTimer !== null) window.clearTimeout(retryTimer);
+      retryTimer = null;
+      if (!active || document.visibilityState !== "visible" || navigator.onLine === false) return;
+      const delay = nextProductAnalyticsRetryDelayMs();
+      if (delay === null) return;
+      retryTimer = window.setTimeout(flush, Math.max(500, delay));
+    };
     const flush = () => {
-      if (document.visibilityState === "visible") {
-        void flushProductAnalyticsQueue();
+      if (!active || flushing) return;
+      if (document.visibilityState !== "visible" || navigator.onLine === false) {
+        scheduleRetry();
+        return;
       }
+      flushing = true;
+      void flushProductAnalyticsQueue().finally(() => {
+        flushing = false;
+        scheduleRetry();
+      });
     };
 
     document.addEventListener("pointerdown", captureProductDiscovery, true);
     window.addEventListener("online", flush);
     document.addEventListener("visibilitychange", flush);
+    window.addEventListener("rawag:product-analytics-queue-change", scheduleRetry);
     flush();
 
     return () => {
+      active = false;
+      if (retryTimer !== null) window.clearTimeout(retryTimer);
       document.removeEventListener("pointerdown", captureProductDiscovery, true);
       window.removeEventListener("online", flush);
       document.removeEventListener("visibilitychange", flush);
+      window.removeEventListener("rawag:product-analytics-queue-change", scheduleRetry);
     };
   }, []);
 
