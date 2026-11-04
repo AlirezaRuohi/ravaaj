@@ -61,6 +61,43 @@ test("duplicate product eventId is rejected by PostgreSQL uniqueness", { skip: !
   );
 });
 
+test("concurrent page-view retries claim one receipt, one event and one lifetime increment", { skip: !enabled }, async () => {
+  const product = await fixture();
+  const { claimProductPageView, rememberProductViewCutover } = await import("@/lib/product-analytics/view-receipts");
+  const pageViewId = randomUUID();
+  const startingCount = (await prisma.product.findUniqueOrThrow({ where: { id: product.id } })).viewCount;
+  const send = (eventId: string) => prisma.$transaction(async (tx) => {
+    if (!(await claimProductPageView(tx, product.id, pageViewId, eventId))) return false;
+    await tx.productAnalyticsEvent.create({
+      data: {
+        eventId, schemaVersion: 1, productId: product.id, eventType: "view_product",
+        pageViewId, occurredAt: new Date(), qualityStatus: "accepted",
+        anonymousId: randomUUID(), sessionId: randomUUID(),
+      },
+    });
+    await rememberProductViewCutover(tx, product.id);
+    await tx.$executeRaw`
+      UPDATE "products" SET "viewCount" = "viewCount" + 1 WHERE "id" = ${product.id}
+    `;
+    return true;
+  });
+  const results = await Promise.all([send(randomUUID()), send(randomUUID())]);
+  assert.deepEqual(results.slice().sort(), [false, true]);
+  assert.equal(await prisma.productAnalyticsEvent.count({
+    where: { productId: product.id, eventType: "view_product", pageViewId },
+  }), 1);
+  assert.equal((await prisma.product.findUniqueOrThrow({ where: { id: product.id } })).viewCount, startingCount + 1);
+  const receiptRows = await prisma.$queryRaw<Array<{ count: bigint }>>`
+    SELECT count(*)::bigint AS count FROM "product_analytics_view_receipts"
+    WHERE "productId" = ${product.id} AND "pageViewId" = ${pageViewId}
+  `;
+  assert.equal(Number(receiptRows[0]?.count ?? BigInt(0)), 1);
+  const cutoverRows = await prisma.$queryRaw<Array<{ baselineCount: number }>>`
+    SELECT "baselineCount" FROM "product_analytics_view_cutovers" WHERE "productId" = ${product.id}
+  `;
+  assert.equal(cutoverRows[0]?.baselineCount, startingCount);
+});
+
 test("concurrent desired-state commands serialize to one active row and one history add", { skip: !enabled }, async () => {
   const product = await fixture();
   const { setEntityInteractionState } = await import("@/lib/data/interactions");

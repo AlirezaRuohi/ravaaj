@@ -6,6 +6,7 @@ import { productAnalyticsEventSchema } from "@/lib/product-analytics/validation"
 import { productAnalyticsIngestionEnabled } from "@/lib/product-analytics/flags";
 import { recordProductAnalyticsIngestion } from "@/lib/product-analytics/health";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
+import { claimProductPageView, rememberProductViewCutover } from "@/lib/product-analytics/view-receipts";
 
 export const dynamic = "force-dynamic";
 
@@ -170,15 +171,15 @@ export async function POST(request: Request) {
   try {
     await prisma.$transaction(async (tx) => {
       if (body.eventType === "view_product" && body.pageViewId) {
-        const viewLock = `product-view:${product.id}:${body.pageViewId}`;
-        await tx.$queryRaw<Array<{ locked: number }>>`
-          SELECT 1::int AS "locked" FROM pg_advisory_xact_lock(hashtext(${viewLock}))
-        `;
-        const existing = await tx.productAnalyticsEvent.findFirst({
+        if (!(await claimProductPageView(tx, product.id, body.pageViewId, body.eventId))) {
+          duplicatePageView = true;
+          return;
+        }
+        const previousEvent = await tx.productAnalyticsEvent.findFirst({
           where: { productId: product.id, eventType: "view_product", pageViewId: body.pageViewId },
           select: { id: true },
         });
-        if (existing) {
+        if (previousEvent) {
           duplicatePageView = true;
           return;
         }
@@ -221,10 +222,11 @@ export async function POST(request: Request) {
       });
 
       if (body.eventType === "view_product") {
-        await tx.product.update({
-          where: { id: product.id },
-          data: { viewCount: { increment: 1 } },
-        });
+        await rememberProductViewCutover(tx, product.id);
+        await tx.$executeRaw`
+          UPDATE "products" SET "viewCount" = "viewCount" + 1
+          WHERE "id" = ${product.id}
+        `;
       }
 
       if (validPromotion?.id && body.eventType === "impression_card_product") {

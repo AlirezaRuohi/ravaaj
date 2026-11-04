@@ -1112,6 +1112,8 @@ model Product {
   promotionOrders PromotionOrder[]
   entityInteractions EntityInteraction[]
   analyticsEvents ProductAnalyticsEvent[]
+  analyticsViewReceipts ProductAnalyticsViewReceipt[]
+  analyticsViewCutover ProductAnalyticsViewCutover?
   interactionEvents ProductInteractionEvent[]
   analyticsDaily ProductAnalyticsDaily[]
   growthFeedbackForms GrowthFeedbackForm[]
@@ -2510,4 +2512,24 @@ model ReferralLinkSignup {
 
   @@index([code, createdAt])
   @@map("referral_link_signups")
+}
+
+model ProductAnalyticsViewReceipt {
+  productId String
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  pageViewId String
+  eventId String
+  createdAt DateTime @default(now())
+
+  @@id([productId, pageViewId])
+  @@map("product_analytics_view_receipts")
+}
+
+model ProductAnalyticsViewCutover {
+  productId String @id
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  baselineCount Int
+  startedAt DateTime @default(now())
+
+  @@map("product_analytics_view_cutovers")
 }
