@@ -520,7 +520,7 @@ function stringifyDraftRows(rows: DraftJsonRow[]) {
       for (const [key, value] of Object.entries(row)) {
         if (typeof value === "boolean") next[key] = value;
         else if (typeof value === "number" && Number.isFinite(value)) next[key] = value;
-        else if (typeof value === "string" && value.trim()) next[key] = value.trim();
+        else if (typeof value === "string" && value.trim()) next[key] = value;
       }
       return next;
     })
