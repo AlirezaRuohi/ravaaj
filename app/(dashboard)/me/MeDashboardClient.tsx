@@ -7785,7 +7785,7 @@ function RewardsDashboardPanel() {
 }
 
 
-type MyPayment = { orderCode: string; title: string; amount: number; status: string; method: string; purpose?: string; walletCashAmount?: number; walletBonusAmount?: number; gatewayAmount?: number; entityKind?: string | null; entityLabel?: string | null; entityName?: string | null; entityHref?: string | null; createdAt: string };
+type MyPayment = { orderCode: string; title: string; amount: number; status: string; method: string; purpose?: string; mock?: boolean; cardTransferId?: string | null; cardTransferStatus?: string | null; refundRequestable?: boolean; walletCashAmount?: number; walletBonusAmount?: number; gatewayAmount?: number; entityKind?: string | null; entityLabel?: string | null; entityName?: string | null; entityHref?: string | null; createdAt: string };
 
 const PAYMENT_STATUS_LABEL: Record<string, string> = {
   success: "پرداخت موفق",
@@ -7794,6 +7794,7 @@ const PAYMENT_STATUS_LABEL: Record<string, string> = {
   failed: "ناموفق",
   created: "در انتظار",
   pending: "در انتظار",
+  pending_gateway: "در انتظار تأیید واریز",
   refunded: "بازگشت داده شد",
 };
 function paymentStatusFa(s: string) {
@@ -7809,7 +7810,7 @@ function paymentTone(s: string): Tone {
   return "orange";
 }
 
-type PaymentCollectionTab = "all" | "success" | "pending" | "failed" | "refunded";
+type PaymentCollectionTab = "all" | "success" | "pending" | "failed" | "refunded" | "needs";
 
 function PaymentsDashboardPanel() {
   const [payments, setPayments] = useState<MyPayment[]>([]);
@@ -7817,6 +7818,7 @@ function PaymentsDashboardPanel() {
   const [highlight, setHighlight] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [activeTab, setActiveTab] = useState<PaymentCollectionTab>("all");
+  const [refundBusy, setRefundBusy] = useState<string | null>(null);
   const [view, setView] = usePersistentCollectionView("rawag-dashboard-payments-view", "list");
 
   useEffect(() => {
@@ -7841,15 +7843,35 @@ function PaymentsDashboardPanel() {
     window.history.replaceState(null, "", url.pathname + url.search);
   }), []);
 
+  async function requestNeedRefund(orderCode: string) {
+    if (refundBusy || !window.confirm("درخواست بررسی بازپرداخت ثبت شود؟ این اقدام وجه را خودکار به حساب تو برنمی‌گرداند.")) return;
+    setRefundBusy(orderCode);
+    try {
+      const response = await fetch("/api/me/need-refund-requests", {
+        method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderCode }),
+      });
+      const data = await response.json().catch(() => ({})) as { message?: string };
+      if (!response.ok) throw new Error(data.message || "ثبت درخواست بازپرداخت ناموفق بود.");
+      showDashboardToast({ type: "info", title: "درخواست بازپرداخت ثبت شد", description: data.message || "برای پیگیری به پشتیبانی مراجعه کن.", actionLabel: "پیگیری درخواست", actionHref: "/me?view=support" });
+    } catch (cause) {
+      showDashboardToast({ type: "error", title: "ثبت درخواست بازپرداخت ناموفق بود", description: cause instanceof Error ? cause.message : "دوباره تلاش کن." });
+    } finally {
+      setRefundBusy(null);
+    }
+  }
+
   const successful = payments.filter((payment) => isPaymentSuccess(payment.status));
-  const supportPayments = successful.filter((payment) => payment.purpose !== "wallet_topup");
+  const supportPayments = successful.filter((payment) => payment.purpose !== "wallet_topup" && !payment.mock);
   const totalPaid = supportPayments.reduce((sum, payment) => sum + payment.amount, 0);
-  const pendingCount = payments.filter((payment) => payment.status === "created" || payment.status === "pending").length;
+  const pendingCount = payments.filter((payment) => ["created", "pending", "pending_gateway"].includes(payment.status)).length;
+  const needsCount = payments.filter((payment) => payment.purpose === "need_support").length;
   const failedCount = payments.filter((payment) => payment.status === "failed").length;
   const refundedCount = payments.filter((payment) => payment.status === "refunded").length;
   const filteredPayments = useMemo(() => payments.filter((payment) => {
     if (activeTab === "success" && !isPaymentSuccess(payment.status)) return false;
-    if (activeTab === "pending" && payment.status !== "created" && payment.status !== "pending") return false;
+    if (activeTab === "pending" && !["created", "pending", "pending_gateway"].includes(payment.status)) return false;
+    if (activeTab === "needs" && payment.purpose !== "need_support") return false;
     if (activeTab === "failed" && payment.status !== "failed") return false;
     if (activeTab === "refunded" && payment.status !== "refunded") return false;
     const normalizedQuery = query.trim().toLocaleLowerCase("fa-IR");
@@ -7891,7 +7913,7 @@ function PaymentsDashboardPanel() {
       <DashboardMetricCards
         items={[
           { label: "کل پرداخت‌ها", value: toFa(payments.length), detail: `${toFa(successful.length)} موفق`, icon: CreditCard, tone: "violet" },
-          { label: "مبلغ حمایت‌ها", value: toFa(totalPaid), detail: "تومان، بدون شارژ کیف پول", icon: WalletCards, tone: "emerald" },
+          { label: "مبلغ حمایت‌ها", value: toFa(totalPaid), detail: "تومان؛ پرداخت موفق و غیرآزمایشی", icon: WalletCards, tone: "emerald" },
           { label: "در انتظار", value: toFa(pendingCount), detail: "تراکنش در جریان", icon: Clock, tone: "orange" },
           { label: "ناموفق", value: toFa(failedCount), detail: "تراکنش ناموفق", icon: ShieldCheck, tone: "sky" },
         ]}
@@ -7908,6 +7930,7 @@ function PaymentsDashboardPanel() {
             { value: "pending", label: "در انتظار", count: pendingCount },
             { value: "failed", label: "ناموفق", count: failedCount },
             { value: "refunded", label: "بازگشت داده‌شده", count: refundedCount },
+            { value: "needs", label: "حمایت از نیازها", count: needsCount },
           ]}
           activeTab={activeTab}
           onTabChange={(tab) => { setActiveTab(tab as PaymentCollectionTab); collection.setPage(1); }}
@@ -7935,7 +7958,7 @@ function PaymentsDashboardPanel() {
                     id={`payment-${payment.orderCode}`}
                     className={cn(
                       "group rounded-2xl border bg-white p-4 text-right shadow-sm transition hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-md",
-                      view === "grid" ? "flex min-h-[210px] flex-col" : "flex items-center gap-3",
+                      view === "grid" ? "flex min-h-[210px] flex-col" : "flex flex-wrap items-center gap-3",
                       highlight === payment.orderCode ? "border-violet-400 ring-2 ring-violet-300" : "border-slate-100",
                     )}
                   >
@@ -7950,9 +7973,14 @@ function PaymentsDashboardPanel() {
                         {(payment.walletBonusAmount ?? 0) + (payment.walletCashAmount ?? 0) > 0 ? <p className="mt-1 text-[10px] font-bold text-violet-500">کیف پول: {toFa((payment.walletBonusAmount ?? 0) + (payment.walletCashAmount ?? 0))} تومان{(payment.gatewayAmount ?? 0) > 0 ? ` · درگاه: ${toFa(payment.gatewayAmount ?? 0)} تومان` : ""}</p> : null}
                       </div>
                     </Link>
-                    <Link href={`/payment/receipt?order=${encodeURIComponent(payment.orderCode)}`} aria-label="مشاهده رسید" className={cn("inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-violet-100 bg-violet-50 px-3 py-2 text-[11px] font-black text-violet-700 transition hover:-translate-y-0.5 hover:border-violet-300 hover:bg-violet-100", view === "grid" && "mt-auto self-start")}>
-                      <ReceiptText className="h-4 w-4" /> رسید
+                    <Link href={payment.cardTransferId && payment.cardTransferStatus !== "approved" ? `/payment/card-to-card/${encodeURIComponent(payment.cardTransferId)}` : `/payment/receipt?order=${encodeURIComponent(payment.orderCode)}`} aria-label={payment.cardTransferId && payment.cardTransferStatus !== "approved" ? "پیگیری کارت‌به‌کارت" : "مشاهده رسید"} className={cn("inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-violet-100 bg-violet-50 px-3 py-2 text-[11px] font-black text-violet-700 transition hover:-translate-y-0.5 hover:border-violet-300 hover:bg-violet-100", view === "grid" && "mt-auto self-start")}>
+                      <ReceiptText className="h-4 w-4" /> {payment.cardTransferId && payment.cardTransferStatus !== "approved" ? "پیگیری و ارسال رسید" : "رسید"}
                     </Link>
+                    {payment.refundRequestable ? (
+                      <button type="button" disabled={Boolean(refundBusy)} onClick={() => void requestNeedRefund(payment.orderCode)} className="inline-flex min-h-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-amber-200 bg-amber-50 px-3 text-[11px] font-black text-amber-800 hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-50">
+                        {refundBusy === payment.orderCode ? "در حال ثبت…" : "درخواست بازپرداخت"}
+                      </button>
+                    ) : null}
                   </article>
                 );
               })}
