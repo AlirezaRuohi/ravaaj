@@ -201,7 +201,10 @@ export async function reconcileNeedFinancials(tx: Tx, needSlug: string) {
     tx.payment.aggregate({
       where: {
         needId: need.id,
+        purpose: PaymentPurpose.need_support,
         status: PaymentStatus.success,
+        mock: false,
+        verifiedAt: { not: null },
       },
       _sum: { amount: true },
     }),
