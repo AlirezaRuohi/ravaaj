@@ -18,7 +18,7 @@ type Transfer = {
   hasReceipt: boolean;
   submittedAt: string | null;
   reviewReason: string | null;
-  transferReference: string | null;
+  orderCode: string;
 };
 const statusText: Record<string, string> = {
   awaiting_receipt: "در انتظار ارسال رسید",
@@ -36,7 +36,6 @@ export default function CardTransferClient({ id }: { id: string }) {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [file, setFile] = useState<File | null>(null);
-  const [reference, setReference] = useState("");
   const [now, setNow] = useState(0);
   const refresh = useCallback(async () => {
     const response = await fetch(`/api/me/wallet/card-to-card/${encodeURIComponent(id)}`, { cache: "no-store", credentials: "include" });
@@ -69,7 +68,6 @@ export default function CardTransferClient({ id }: { id: string }) {
     try {
       const body = new FormData();
       body.append("receipt", file);
-      if (reference.trim()) body.append("reference", reference.trim());
       const response = await fetch(`/api/me/wallet/card-to-card/${encodeURIComponent(id)}/receipt`, { method: "POST", credentials: "include", body });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.message || "ارسال رسید ناموفق بود.");
@@ -105,6 +103,7 @@ export default function CardTransferClient({ id }: { id: string }) {
                 <span className="text-2xl font-black text-violet-700">{money(transfer.amount)}</span>
               </div>
               {isCampaignSupport && transfer.campaignTitle ? <p className="mt-3 text-sm font-black text-violet-700">همراهی: {transfer.campaignTitle}</p> : null}
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50 px-4 py-3 text-xs font-bold text-slate-600"><span>شناسه پرداخت رواج (تولید خودکار)</span><span dir="ltr" className="select-all break-all font-mono text-slate-900">{transfer.orderCode}</span></div>
               <div className="mt-5 rounded-2xl bg-violet-50/70 p-4">
                 <p className="text-xs font-bold text-violet-700">شماره کارت مقصد</p>
                 <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
@@ -123,12 +122,11 @@ export default function CardTransferClient({ id }: { id: string }) {
               <section className="rounded-3xl border border-violet-100 bg-white p-5 shadow-sm sm:p-7">
                 <h2 className="text-base font-black text-slate-900">بارگذاری رسید پرداخت</h2>
                 <p className="mt-2 text-xs font-bold leading-6 text-slate-600">پس از انتقال مبلغ دقیق به کارت بالا، تصویر یا PDF رسید را در مهلت ۱۵ دقیقه‌ای ارسال کن. ارسال رسید به معنی تأیید واریز نیست.</p>
-                <label className="mt-4 block rounded-2xl border-2 border-dashed border-violet-200 bg-violet-50/40 p-5 text-center text-xs font-bold text-violet-700">
-                  <FileUp className="mx-auto mb-2 h-7 w-7" />{file ? file.name : "انتخاب تصویر یا PDF رسید (حداکثر ۵ مگابایت)"}
-                  <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" className="mt-3 block w-full text-xs" onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
-                </label>
-                <label className="mt-4 block text-xs font-bold text-slate-600">شماره پیگیری روی رسید (اختیاری)
-                  <input value={reference} onChange={(event) => setReference(event.target.value)} maxLength={100} className="mt-2 h-12 w-full rounded-xl border border-violet-100 bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-violet-300" />
+                <label className="group mt-4 flex min-h-36 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-violet-200 bg-violet-50/40 p-5 text-center text-xs font-bold text-violet-700 transition-all duration-200 hover:border-violet-500 hover:bg-violet-50 hover:shadow-md hover:shadow-violet-100 focus-within:border-violet-600 focus-within:ring-4 focus-within:ring-violet-100">
+                  <FileUp className="mb-3 h-8 w-8 transition-transform duration-200 group-hover:-translate-y-1" />
+                  <span className="max-w-full break-all">{file ? file.name : "انتخاب تصویر یا PDF رسید (حداکثر ۵ مگابایت)"}</span>
+                  <span className="mt-2 text-[11px] font-medium text-slate-500">{file ? "برای تغییر فایل، دوباره کلیک کن" : "برای انتخاب فایل کلیک کن"}</span>
+                  <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" aria-label="انتخاب فایل رسید پرداخت" className="sr-only" onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
                 </label>
                 <button type="button" disabled={!file || busy || remaining === 0} onClick={() => void upload()} className="mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-violet-700 px-5 text-sm font-black text-white disabled:opacity-50">{busy ? <LoaderCircle className="h-5 w-5 animate-spin" /> : <FileUp className="h-5 w-5" />}ارسال رسید برای بررسی</button>
               </section>

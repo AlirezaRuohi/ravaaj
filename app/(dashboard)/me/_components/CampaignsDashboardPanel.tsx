@@ -586,13 +586,6 @@ function CampaignsDashboardPanel() {
         const nextCampaigns = (d.campaigns ?? []) as MyCampaign[];
         setCampaigns(nextCampaigns);
         setLoadError("");
-        const manageSlug = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("manage") : null;
-        if (manageSlug && nextCampaigns.some((campaign) => campaign.slug === manageSlug)) {
-          window.location.replace(
-            `/me/hamrahi/${encodeURIComponent(manageSlug)}${workspaceId ? `?workspace=${encodeURIComponent(workspaceId)}` : ""}`,
-          );
-          return;
-        }
         setLoading(false);
       })
       .catch((cause) => { if (active) { setLoadError(cause instanceof Error ? cause.message : "دریافت همراهی‌ها انجام نشد."); setLoading(false); } });
@@ -635,11 +628,29 @@ function CampaignsDashboardPanel() {
   }, [campaignQuery, campaignStatus, campaigns]);
   const campaignsPerPage = campaignView === "grid" ? 9 : 10;
   const { page, setPage, pageCount, pageItems, total } = usePaginated(filteredCampaigns, campaignsPerPage);
+  const manageSlug = searchParams.get("manage")?.trim() || "";
+  const managedCampaign = campaigns.find((campaign) => campaign.slug === manageSlug) ?? null;
+  const dashboardQuery = `/me?view=campaigns${workspaceId ? `&workspace=${encodeURIComponent(workspaceId)}` : ""}`;
+  const editQuery = (slug: string) => `/me?view=hamrahi-submit&edit=${encodeURIComponent(slug)}${workspaceId ? `&workspace=${encodeURIComponent(workspaceId)}` : ""}`;
 
   function changeCampaignView(nextView: CampaignCollectionView) {
     setCampaignView(nextView);
     setPage(1);
     window.localStorage.setItem(CAMPAIGN_VIEW_STORAGE_KEY, nextView);
+  }
+
+  if (!loading && managedCampaign) {
+    return (
+      <div className="dashboard-panel-enter space-y-5">
+        <CampaignManageDetail
+          item={managedCampaign}
+          onBack={() => window.location.assign(dashboardQuery)}
+          onEdit={() => window.location.assign(editQuery(managedCampaign.slug))}
+          onDelete={() => setConfirmDel(managedCampaign)}
+        />
+        {confirmDel ? <ConfirmDeleteModal message={`همراهی «${confirmDel.title}» حذف شود؟`} busy={Boolean(removing)} onConfirm={doDelete} onCancel={() => setConfirmDel(null)} /> : null}
+      </div>
+    );
   }
 
   return (

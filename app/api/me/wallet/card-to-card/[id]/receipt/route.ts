@@ -60,10 +60,7 @@ export async function POST(request: Request, { params }: Params) {
   if (!(file instanceof File) || file.size < 12 || file.size > CARD_TRANSFER_MAX_RECEIPT_BYTES) {
     return NextResponse.json({ message: "فایل رسید باید تصویر یا PDF و حداکثر ۵ مگابایت باشد." }, { status: 400 });
   }
-  const reference = form.get("reference");
-  if (reference !== null && (typeof reference !== "string" || reference.trim().length > 100 || /[<>\u0000-\u001f]/.test(reference))) {
-    return NextResponse.json({ message: "شماره پیگیری واردشده معتبر نیست." }, { status: 400 });
-  }
+  if (form.has("reference")) return NextResponse.json({ message: "شناسه پرداخت توسط رواج صادر می‌شود و نباید از طرف کاربر ارسال شود." }, { status: 400 });
   const bytes = Buffer.from(await file.arrayBuffer());
   const contentType = validReceiptContent(bytes);
   if (!contentType) return NextResponse.json({ message: "فقط JPEG، PNG، WebP یا PDF معتبر پذیرفته می‌شود." }, { status: 400 });
@@ -80,7 +77,7 @@ export async function POST(request: Request, { params }: Params) {
       data: {
         status: "pending_review", receiptBlobPath: blob.pathname, receiptHash: hash,
         receiptType: contentType, receiptSize: bytes.length,
-        transferReference: typeof reference === "string" ? reference.trim() || null : null,
+        transferReference: null,
         submittedAt: new Date(),
       },
     });

@@ -2632,7 +2632,7 @@ function NeedIdeaEditor({
   const selectedOwner = owners.find((owner) => owner.id === draft.ownerId);
   const displayedOwnerAvatar = selectedOwner?.avatar ?? selectedItem?.ownerAvatar ?? null;
   const validationErrors = {
-    ownerId: draft.ownerId.trim() ? "" : `مالک ${copy.singular} را انتخاب کن.`,
+    ownerId: draft.id || draft.ownerId.trim() ? "" : `مالک ${copy.singular} را انتخاب کن.`,
     title: draft.title.trim() ? "" : `عنوان ${copy.singular} الزامی است.`,
     category: draft.category.trim() ? "" : "دسته‌بندی الزامی است.",
     description: draft.description.trim() ? "" : entity === "ideas" ? "توضیح ایده الزامی است." : "زمینه و تجربه مسئله الزامی است.",
@@ -2831,7 +2831,8 @@ function NeedIdeaEditor({
               <div className="mt-4">
                 <StructuredRowsEditor
                   title="راه‌حل‌های فعلی کاربران"
-                  hint="این فهرست باید نشان دهد کاربران امروز چگونه مسئله را دور می‌زنند یا حل می‌کنند."
+                  hint="اختیاری؛ صفر تا حداکثر ۸ مورد. بنویس کاربران امروز چگونه مسئله را حل می‌کنند."
+                  maxRows={8}
                   value={draft.currentSolutions}
                   onChange={(value) => set("currentSolutions", value)}
                   emptyRow={{ title: "", description: "", badge: "" }}
@@ -3675,6 +3676,7 @@ function StructuredRowsEditor({
   emptyRow,
   renderRow,
   addLabel = "افزودن مورد",
+  maxRows,
 }: {
   title: string;
   hint?: string;
@@ -3687,6 +3689,7 @@ function StructuredRowsEditor({
     update: (patch: DraftJsonRow) => void;
   }) => ReactNode;
   addLabel?: string;
+  maxRows?: number;
 }) {
   const rows = parseDraftJsonRows(value);
   const visibleRows = rows.length ? rows : [emptyRow];
@@ -3709,8 +3712,9 @@ function StructuredRowsEditor({
         </div>
         <button
           type="button"
-          onClick={() => commit([...rows, emptyRow])}
-          className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-xl bg-violet-700 px-3 text-[11px] font-black text-white transition hover:bg-violet-800"
+          onClick={() => { if (!maxRows || rows.length < maxRows) commit([...rows, emptyRow]); }}
+          disabled={Boolean(maxRows && rows.length >= maxRows)}
+          className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-xl bg-violet-700 px-3 text-[11px] font-black text-white transition hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-40"
         >
           <Plus className="h-3.5 w-3.5" /> {addLabel}
         </button>
