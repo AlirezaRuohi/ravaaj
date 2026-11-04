@@ -166,8 +166,23 @@ export async function POST(request: Request) {
     return trackedJson("ignored", "invalid_promotion");
   }
 
+  let duplicatePageView = false;
   try {
     await prisma.$transaction(async (tx) => {
+      if (body.eventType === "view_product" && body.pageViewId) {
+        const viewLock = `product-view:${product.id}:${body.pageViewId}`;
+        await tx.$queryRaw<Array<{ locked: number }>>`
+          SELECT 1::int AS "locked" FROM pg_advisory_xact_lock(hashtext(${viewLock}))
+        `;
+        const existing = await tx.productAnalyticsEvent.findFirst({
+          where: { productId: product.id, eventType: "view_product", pageViewId: body.pageViewId },
+          select: { id: true },
+        });
+        if (existing) {
+          duplicatePageView = true;
+          return;
+        }
+      }
       await tx.productAnalyticsEvent.create({
         data: {
           eventId: body.eventId,
@@ -205,6 +220,13 @@ export async function POST(request: Request) {
         },
       });
 
+      if (body.eventType === "view_product") {
+        await tx.product.update({
+          where: { id: product.id },
+          data: { viewCount: { increment: 1 } },
+        });
+      }
+
       if (validPromotion?.id && body.eventType === "impression_card_product") {
         await tx.promotionOrder.update({
           where: { id: validPromotion.id },
@@ -231,5 +253,6 @@ export async function POST(request: Request) {
     throw error;
   }
 
+  if (duplicatePageView) return trackedJson("duplicate", "page_view_duplicate");
   return trackedJson("accepted", "none", 201);
 }

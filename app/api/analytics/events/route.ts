@@ -4,6 +4,7 @@ import { ReviewStatus, WorkspaceType } from "@prisma/client";
 import { getSessionUserId } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
 import { redis } from "@/lib/redis";
+import { productAnalyticsIngestionEnabled } from "@/lib/product-analytics/flags";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
 
 export const dynamic = "force-dynamic";
@@ -132,7 +133,7 @@ export async function POST(request: Request) {
     resolvedEntitySlug = item.slug;
   }
 
-  let countProductView = eventType === "PRODUCT_VIEW";
+  let countProductView = eventType === "PRODUCT_VIEW" && !productAnalyticsIngestionEnabled();
   if (countProductView && actorUserId) {
     if (productOwnerId === actorUserId) {
       countProductView = false;
