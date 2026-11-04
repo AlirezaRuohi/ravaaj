@@ -13,6 +13,7 @@ type ViewsResponse = {
     last30Views: number;
     uniqueVisitors30: number;
     sessions30: number;
+    observedSignals: number;
   };
   metadata: {
     today: string;
@@ -137,7 +138,12 @@ export function ProductViewsPanel({
             <span className="text-[11px] font-bold text-slate-500">امروز و ۳۰ روز کامل گذشته، به وقت تهران</span>
             {report.metadata.collectionHealth.state === "degraded" ? (
               <Badge tone="rose">اختلال در ثبت رویداد</Badge>
+            ) : report.metadata.collectionHealth.state === "unknown" ? (
+              <Badge tone="amber">سلامت جمع آوری نامشخص</Badge>
             ) : null}
+            {report.summary.observedSignals > 0 ? (
+              <Badge tone="amber">{formatCount(report.summary.observedSignals)} رویداد دارای نشانه مشکوک (صرفاً تحت پایش)</Badge>
+            ) : null
             {report.metadata.lastEventReceivedAt ? (
               <span className="text-[11px] text-slate-500">
                 آخرین دریافت: {new Date(report.metadata.lastEventReceivedAt).toLocaleString("fa-IR", { timeZone: "Asia/Tehran" })}

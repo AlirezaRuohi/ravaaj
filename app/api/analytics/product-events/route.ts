@@ -7,13 +7,11 @@ import { productAnalyticsIngestionEnabled } from "@/lib/product-analytics/flags"
 import { recordProductAnalyticsIngestion } from "@/lib/product-analytics/health";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
 import { claimProductPageView, rememberProductViewCutover } from "@/lib/product-analytics/view-receipts";
+import { assessProductAnalyticsTraffic } from "@/lib/product-analytics/traffic-quality";
 
 export const dynamic = "force-dynamic";
 
 const MAX_BODY_BYTES = 32 * 1024;
-const KNOWN_BOT =
-  /(?:bot|crawler|spider|slurp|bingpreview|facebookexternalhit|twitterbot|linkedinbot|whatsapp|telegrambot|headlesschrome|lighthouse)/i;
-
 function isSameSiteOrigin(request: Request) {
   const origin = request.headers.get("origin");
   if (!origin) return true;
@@ -88,9 +86,9 @@ export async function POST(request: Request) {
     });
   }
 
-  const userAgent = request.headers.get("user-agent") || "";
-  if (KNOWN_BOT.test(userAgent)) {
-    return trackedJson("ignored", "known_bot");
+  const trafficAssessment = assessProductAnalyticsTraffic(request.headers);
+  if (trafficAssessment.blockReason) {
+    return trackedJson("ignored", trafficAssessment.blockReason);
   }
 
   const actorUserId = await getSessionUserId();
@@ -148,6 +146,18 @@ export async function POST(request: Request) {
   }
   if (internalTraffic) {
     return trackedJson("ignored", "internal_traffic");
+  }
+
+  const trafficSignals = [...trafficAssessment.signals];
+  if (body.eventType === "view_product") {
+    const burst = await consumeRateLimit({
+      namespace: "product-analytics-view-burst",
+      identifier: `${product.id}:${getClientIp(request)}:${body.context.anonymousId}`,
+      limit: 60,
+      windowSeconds: 5 * 60,
+    });
+    if (!burst.allowed) return trackedJson("ignored", "view_burst");
+    if (burst.remaining <= 5) trafficSignals.push("approaching_view_burst_limit");
   }
 
   const validPromotion = body.promotionOrderId
@@ -218,6 +228,7 @@ export async function POST(request: Request) {
           attributionMethod: "session_entry_plus_explicit_discovery",
           attributionVersion: 1,
           qualityStatus: "accepted",
+          metadata: trafficSignals.length ? { trafficSignals } : undefined,
         },
       });
 

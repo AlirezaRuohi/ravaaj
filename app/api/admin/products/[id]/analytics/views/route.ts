@@ -15,6 +15,7 @@ type ViewsRow = {
   last30Views: bigint;
   uniqueVisitors30: bigint;
   sessions30: bigint;
+  observedSignals: bigint;
 };
 
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -55,7 +56,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
           COUNT(*) FILTER (WHERE "occurredAt" >= ${todayStart})::bigint AS "todayViews",
           COUNT(*) FILTER (WHERE "occurredAt" < ${todayStart})::bigint AS "last30Views",
           COUNT(DISTINCT "anonymousId") FILTER (WHERE "occurredAt" < ${todayStart})::bigint AS "uniqueVisitors30",
-          COUNT(DISTINCT "sessionId") FILTER (WHERE "occurredAt" < ${todayStart})::bigint AS "sessions30"
+          COUNT(DISTINCT "sessionId") FILTER (WHERE "occurredAt" < ${todayStart})::bigint AS "sessions30",
+          COUNT(*) FILTER (WHERE jsonb_typeof("metadata"->'trafficSignals') = 'array')::bigint AS "observedSignals"
         FROM "product_analytics_events"
         WHERE "productId" = ${product.id}
           AND "eventType" = 'view_product'
@@ -78,6 +80,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
         last30Views: Number(item?.last30Views ?? BigInt(0)),
         uniqueVisitors30: Number(item?.uniqueVisitors30 ?? BigInt(0)),
         sessions30: Number(item?.sessions30 ?? BigInt(0)),
+        observedSignals: Number(item?.observedSignals ?? BigInt(0)),
       },
       metadata: {
         today,
