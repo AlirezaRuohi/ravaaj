@@ -1,4 +1,5 @@
 import { Prisma, ReviewStatus } from "@prisma/client";
+import { isDisposableEmptyCampaignSettlement } from "@/lib/admin/campaign-empty-settlement";
 import { prisma } from "@/lib/db/prisma";
 import { deleteAdminComment, deleteAdminComplaint, deleteAdminTicket } from "@/lib/admin/store";
 import { deleteAdminCampaign, deleteAdminNeed } from "@/lib/admin/content-management";
@@ -389,7 +390,7 @@ export async function manageExtendedDeletion(kind: ExtraKind, id: string, action
           kind === "campaigns" ? prisma.campaignOrder.count({ where: { campaignId: id } }) : Promise.resolve(0),
           kind === "needs" ? prisma.needDemandSignal.count({ where: { needId: id } }) : Promise.resolve(0),
           kind === "campaigns" ? prisma.campaign.findUnique({ where: { id }, select: {
-            settlement: { select: { id: true } },
+            settlement: true,
             _count: { select: { updates: true, rewardTiers: true, stopRequests: true, roadmapItems: true, faqItems: true, mediaItems: true } },
           } }) : Promise.resolve(null),
         ]);
@@ -397,7 +398,7 @@ export async function manageExtendedDeletion(kind: ExtraKind, id: string, action
           ? await prisma.need.findUnique({ where: { id }, select: { collectedAmount: true } }).then((row) => Boolean(row?.collectedAmount))
           : await prisma.campaign.findUnique({ where: { id }, select: { currentAmount: true, supporterCount: true } })
             .then((row) => Boolean(row?.currentAmount || row?.supporterCount));
-        const hasCampaignChildren = Boolean(campaignChildren?.settlement)
+        const hasCampaignChildren = Boolean(campaignChildren?.settlement && !isDisposableEmptyCampaignSettlement(campaignChildren.settlement))
           || Boolean(campaignChildren?._count.stopRequests);
         if (discussions || payments || campaigns || orders || signals || monetary || hasCampaignChildren) {
           return { ok: false, status: 409, error: "مورد دارای گفت‌وگو، پرداخت، مشارکت، تسویه یا داده‌های وابسته است؛ حذف دائمی برای حفظ تاریخچه مسدود است." };
@@ -415,7 +416,14 @@ export async function manageExtendedDeletion(kind: ExtraKind, id: string, action
           if (action === "restore") await tx.campaign.update({ where: { id }, data: {
             status: snap.status as ReviewStatus, lifecycleStatus: snap.lifecycleStatus ?? "draft", paymentEnabled: snap.paymentEnabled ?? false,
           } });
-          else await tx.campaign.delete({ where: { id } });
+          else {
+            const settlement = await tx.campaignSettlement.findUnique({ where: { campaignId: id } });
+            if (settlement) {
+              if (!isDisposableEmptyCampaignSettlement(settlement)) throw new Error("ARCHIVE_CHANGED");
+              await tx.campaignSettlement.delete({ where: { id: settlement.id } });
+            }
+            await tx.campaign.delete({ where: { id } });
+          }
         }
         await tx.adminRecord.delete({ where: { id: rec.id } });
       });

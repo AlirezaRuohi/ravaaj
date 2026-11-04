@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db/prisma";
+import { isDisposableEmptyCampaignSettlement } from "@/lib/admin/campaign-empty-settlement";
 import { findMediaReferences } from "@/lib/media/references";
 import { planProductPurge, planUserPurge } from "@/lib/admin/deletion-archive-purge-plan";
 
@@ -85,7 +86,7 @@ export async function inspectArchivePurgeDependencies(kind: PurgeKind, id: strin
       kind === "campaigns" ? prisma.campaign.findUnique({
         where: { id },
         select: {
-          settlement: { select: { id: true } },
+          settlement: true,
           currentAmount: true, supporterCount: true,
           _count: { select: { updates: true, rewardTiers: true, stopRequests: true, roadmapItems: true, faqItems: true, mediaItems: true } },
         },
@@ -101,7 +102,10 @@ export async function inspectArchivePurgeDependencies(kind: PurgeKind, id: strin
       const need = await prisma.need.findUnique({ where: { id }, select: { collectedAmount: true } });
       if (need?.collectedAmount) blockers.push(one("collectedAmount", "مبلغ جمع‌آوری‌شده"));
     } else if (children) {
-      if (children.settlement) blockers.push(one("settlement", "رکورد تسویه همراهی"));
+      if (children.settlement) {
+        if (isDisposableEmptyCampaignSettlement(children.settlement)) automatic.push(one("emptySettlement", "رکورد تسویه صفر تومانی بدون هیچ عملیات مالی"));
+        else blockers.push(one("settlement", "سابقه تسویه یا عملیات مالی همراهی"));
+      }
       if (children.currentAmount || children.supporterCount) blockers.push(one("monetary", "سابقه مبلغ یا تعداد حامی"));
       addCounts(blockers, { stopRequests: children._count.stopRequests }, { stopRequests: "درخواست‌های توقف ثبت‌شده" });
       addCounts(automatic, {
