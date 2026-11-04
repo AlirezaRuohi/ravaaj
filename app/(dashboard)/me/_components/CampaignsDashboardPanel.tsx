@@ -631,7 +631,7 @@ function CampaignsDashboardPanel() {
   const manageSlug = searchParams.get("manage")?.trim() || "";
   const managedCampaign = campaigns.find((campaign) => campaign.slug === manageSlug) ?? null;
   const dashboardQuery = `/me?view=campaigns${workspaceId ? `&workspace=${encodeURIComponent(workspaceId)}` : ""}`;
-  const editQuery = (slug: string) => `/me?view=hamrahi-submit&edit=${encodeURIComponent(slug)}${workspaceId ? `&workspace=${encodeURIComponent(workspaceId)}` : ""}`;
+  const editQuery = (slug: string) => `/me/hamrahi/${encodeURIComponent(slug)}/edit${workspaceId ? `?workspace=${encodeURIComponent(workspaceId)}` : ""}`;
 
   function changeCampaignView(nextView: CampaignCollectionView) {
     setCampaignView(nextView);
