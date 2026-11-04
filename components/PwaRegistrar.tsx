@@ -19,13 +19,8 @@ export default function PwaRegistrar() {
       }
     };
 
-    if (document.readyState === "complete") {
-      void register();
-      return;
-    }
-
-    window.addEventListener("load", register, { once: true });
-    return () => window.removeEventListener("load", register);
+    // Slow resources must not delay offline protection until window.load.
+    void register();
   }, []);
 
   return null;
