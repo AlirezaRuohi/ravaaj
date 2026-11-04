@@ -141,9 +141,11 @@ export async function GET(request: Request) {
             needId: { in: rows.map((row) => row.id) },
             userId: { not: null },
             purpose: "need_support",
+            method: "manual_card_to_card",
             status: "success",
             mock: false,
             verifiedAt: { not: null },
+            cardTransferTopup: { status: "approved" },
           },
           _sum: { amount: true },
         });
