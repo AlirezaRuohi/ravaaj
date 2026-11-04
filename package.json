@@ -58,6 +58,7 @@
     "test:database-contracts": "node --import tsx --test lib/db/*.test.ts lib/workspaces/*.test.ts",
     "test:product-analytics": "node --import tsx --test lib/product-analytics/*.test.ts",
     "test:revenue": "node --import tsx --test lib/revenue/*.test.ts",
+    "product-analytics:views:audit": "tsx scripts/product-view-reconciliation-audit.ts",
     "product-analytics:backfill": "tsx scripts/product-analytics-backfill.ts",
     "product-analytics:backfill:check": "tsx scripts/product-analytics-backfill.ts --dry-run",
     "product-analytics:phase5:fixture": "node scripts/product-analytics-phase5-fixture.mjs",

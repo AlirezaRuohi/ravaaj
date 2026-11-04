@@ -65,7 +65,9 @@ test("concurrent page-view retries claim one receipt, one event and one lifetime
   const product = await fixture();
   const { claimProductPageView, rememberProductViewCutover } = await import("@/lib/product-analytics/view-receipts");
   const pageViewId = randomUUID();
-  const startingCount = (await prisma.product.findUniqueOrThrow({ where: { id: product.id } })).viewCount;
+  const beforeCounter = await prisma.product.findUniqueOrThrow({ where: { id: product.id } });
+  const startingCount = beforeCounter.viewCount;
+  const startingUpdatedAt = beforeCounter.updatedAt;
   const send = (eventId: string) => prisma.$transaction(async (tx) => {
     if (!(await claimProductPageView(tx, product.id, pageViewId, eventId))) return false;
     await tx.productAnalyticsEvent.create({
@@ -86,7 +88,9 @@ test("concurrent page-view retries claim one receipt, one event and one lifetime
   assert.equal(await prisma.productAnalyticsEvent.count({
     where: { productId: product.id, eventType: "view_product", pageViewId },
   }), 1);
-  assert.equal((await prisma.product.findUniqueOrThrow({ where: { id: product.id } })).viewCount, startingCount + 1);
+  const afterCounter = await prisma.product.findUniqueOrThrow({ where: { id: product.id } });
+  assert.equal(afterCounter.viewCount, startingCount + 1);
+  assert.equal(afterCounter.updatedAt.getTime(), startingUpdatedAt.getTime(), "Pageviews must not change product edit timestamps");
   const receiptRows = await prisma.$queryRaw<Array<{ count: bigint }>>`
     SELECT count(*)::bigint AS count FROM "product_analytics_view_receipts"
     WHERE "productId" = ${product.id} AND "pageViewId" = ${pageViewId}
