@@ -1443,6 +1443,7 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
   const [payOpen, setPayOpen] = useState(false);
   const [payAmount, setPayAmount] = useState("");
   const [payLoading, setPayLoading] = useState(false);
+  const [payAmountLoaded, setPayAmountLoaded] = useState(false);
   const [paySaving, setPaySaving] = useState(false);
   const [payError, setPayError] = useState("");
   const [isCopied, setIsCopied] = useState(false);
@@ -1837,6 +1838,7 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
     }
     setPayError("");
     setPayAmount(String(need.expectedPrice || 50_000));
+    setPayAmountLoaded(!isPayer);
     setPayOpen(true);
     if (!isPayer) return;
     setPayLoading(true);
@@ -1846,6 +1848,7 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
       if (!response.ok) throw new Error(data.message || "دریافت مبلغ قبلی انجام نشد.");
       setIsPayer(Boolean(data.active));
       setPayAmount(String(data.amount ?? need.expectedPrice ?? 50_000));
+      setPayAmountLoaded(true);
     } catch (cause) {
       setPayError(cause instanceof Error ? cause.message : "دریافت مبلغ قبلی انجام نشد.");
     } finally {
@@ -1854,7 +1857,7 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
   };
 
   const submitWillingToPay = async (amount: number) => {
-    if (need.ownerPreview || !slug || paySaving || payLoading) return;
+    if (need.ownerPreview || !slug || paySaving || payLoading || !payAmountLoaded) return;
     if (!interaction.loggedIn) {
       window.location.href = `/auth2?next=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}`;
       return;
@@ -3157,12 +3160,12 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
 
             <p className="mt-3 text-[11px] font-bold text-slate-400">حداقل مبلغ سیگنال ۱۰٬۰۰۰ تومان است؛ این ثبت، پرداخت یا تعهد مالی نیست.</p>
 
-            <div className="mt-5 flex gap-2">
+            <div className="mt-5 flex flex-wrap gap-2">
               <button
                 type="button"
                 onClick={() => void submitWillingToPay(Number(payAmount))}
-                disabled={payLoading || paySaving || !payAmount || Number(payAmount) < 10000 || Number(payAmount) > 1_000_000_000}
-                className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-violet-700 to-violet-500 px-4 text-sm font-black text-white transition hover:-translate-y-0.5 disabled:opacity-50"
+                disabled={payLoading || paySaving || !payAmountLoaded || !payAmount || Number(payAmount) < 10000 || Number(payAmount) > 1_000_000_000}
+                className="inline-flex h-12 w-full sm:flex-1 items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-violet-700 to-violet-500 px-4 text-sm font-black text-white transition hover:-translate-y-0.5 disabled:opacity-50"
               >
                 <Icon name="wallet" className="h-4 w-4" />
                 {paySaving ? "در حال ثبت…" : isPayer ? "ذخیره مبلغ جدید" : "ثبت تمایل به پرداخت"}
