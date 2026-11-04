@@ -29,7 +29,7 @@ export async function GET(request: Request) {
     prisma.cardTransferConfig.findUnique({ where: { id: "main" } }),
     prisma.cardTransferTopup.findMany({
       where, orderBy: { createdAt: "desc" }, skip: (page - 1) * size, take: size,
-      include: { user: { select: { name: true, email: true, phone: true } }, payment: { select: { orderCode: true, purpose: true, campaign: { select: { title: true, slug: true } } } } },
+      include: { user: { select: { name: true, email: true, phone: true } }, payment: { select: { orderCode: true, purpose: true, campaign: { select: { title: true, slug: true } }, need: { select: { title: true, slug: true } } } } },
     }),
     prisma.cardTransferTopup.count({ where }),
   ]);
@@ -40,8 +40,9 @@ export async function GET(request: Request) {
     total, page, size,
     rows: rows.map((row) => ({
       id: row.id, userId: row.userId, user: row.user, orderCode: row.payment.orderCode,
-      purpose: row.payment.purpose === PaymentPurpose.campaign_support ? "campaign_support" : "wallet_topup",
+      purpose: row.payment.purpose === PaymentPurpose.campaign_support ? "campaign_support" : row.payment.purpose === PaymentPurpose.need_support ? "need_support" : "wallet_topup",
       campaignTitle: row.payment.campaign?.title ?? null, campaignSlug: row.payment.campaign?.slug ?? null,
+      needTitle: row.payment.need?.title ?? null, needSlug: row.payment.need?.slug ?? null,
       amount: row.amount, status: cardTransferStatus(row), expiresAt: row.expiresAt,
       submittedAt: row.submittedAt, reviewedAt: row.reviewedAt, reviewedByAdminId: row.reviewedByAdminId,
       transferReference: row.transferReference, bankReference: row.bankReference, reviewReason: row.reviewReason,
