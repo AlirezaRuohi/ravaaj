@@ -30,6 +30,10 @@ function isSlowNetworkHint() {
     || (typeof information?.downlink === "number" && information.downlink > 0 && information.downlink < 0.65);
 }
 
+function browserReportsOffline() {
+  return navigator.onLine === false;
+}
+
 export default function ConnectivityMonitor() {
   const [mode, setMode] = useState<ConnectionMode>("online");
   const [checking, setChecking] = useState(false);
@@ -47,7 +51,7 @@ export default function ConnectivityMonitor() {
 
     const probe = async () => {
       if (disposed || inFlight) return;
-      if (navigator.onLine === false) {
+      if (browserReportsOffline()) {
         setMode("offline");
         return;
       }
@@ -89,7 +93,7 @@ export default function ConnectivityMonitor() {
         setMode(slow ? "slow" : "online");
       } catch {
         if (disposed) return;
-        if (navigator.onLine === false) {
+        if (browserReportsOffline()) {
           setMode("offline");
         } else {
           failures += 1;
@@ -123,7 +127,7 @@ export default function ConnectivityMonitor() {
     const onServiceWorkerMessage = (event: MessageEvent) => {
       if (event.data?.type !== "RAWAG_NAVIGATION_NETWORK_FAILURE") return;
       if (event.data.prefetch !== true) refreshFailedNavigation = true;
-      if (navigator.onLine === false) setMode("offline");
+      if (browserReportsOffline()) setMode("offline");
       else void probe();
     };
     const onRejectedRequest = (event: PromiseRejectionEvent) => {
@@ -144,7 +148,7 @@ export default function ConnectivityMonitor() {
     navigator.serviceWorker?.addEventListener("message", onServiceWorkerMessage);
     connectionHint()?.addEventListener?.("change", onConnectionChange);
 
-    if (navigator.onLine === false) {
+    if (browserReportsOffline()) {
       window.setTimeout(() => { if (!disposed) setMode("offline"); }, 0);
     } else {
       window.setTimeout(() => { void probe(); }, 1400);
