@@ -85,6 +85,7 @@ type CampaignSubmitFormProps = {
   successSecondaryHref?: string;
   successSecondaryLabel?: string;
   needSlug?: string;
+  editSlug?: string;
 };
 
 interface Reward {
@@ -834,9 +835,10 @@ export default function CampaignSubmitForm({
   successSecondaryHref = "/hamrahi",
   successSecondaryLabel = "مشاهده همراهی‌ها",
   needSlug: needSlugProp,
+  editSlug: editSlugProp,
 }: CampaignSubmitFormProps) {
   const searchParams = useSearchParams();
-  const editSlug = searchParams.get("edit")?.trim() || "";
+  const editSlug = (editSlugProp ?? searchParams.get("edit") ?? "").trim();
   const isEditing = Boolean(editSlug);
   const [form, setForm] = useState<CampaignForm>(INITIAL);
   const [initialLoading, setInitialLoading] = useState(isEditing);
