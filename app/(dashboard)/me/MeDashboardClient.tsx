@@ -4346,14 +4346,19 @@ function DashboardStructuredRowsEditor({
   maxRows?: number;
 }) {
   const [rows, setRows] = useState<DashboardStructuredRow[]>(() => parseDashboardStructuredRows(value, fields));
+  const lastCommittedValue = useRef<string | null>(null);
 
   useEffect(() => scheduleEffectTask(() => {
-    setRows(parseDashboardStructuredRows(value, fields));
+    if (value !== lastCommittedValue.current) {
+      setRows(parseDashboardStructuredRows(value, fields));
+    }
   }), [fields, value]);
 
   function commit(nextRows: DashboardStructuredRow[]) {
     setRows(nextRows);
-    onChange(stringifyDashboardStructuredRows(nextRows, fields));
+    const nextValue = stringifyDashboardStructuredRows(nextRows, fields);
+    lastCommittedValue.current = nextValue;
+    onChange(nextValue);
   }
 
   function updateRow(index: number, patch: DashboardStructuredRow) {
@@ -4458,14 +4463,19 @@ function stringifyNeedTimelineEditorRows(rows: NeedTimelineEditorRow[]) {
 
 function NeedTimelineEditor({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   const [rows, setRows] = useState<NeedTimelineEditorRow[]>(() => parseNeedTimelineEditorRows(value));
+  const lastCommittedValue = useRef<string | null>(null);
 
   useEffect(() => scheduleEffectTask(() => {
-    setRows(parseNeedTimelineEditorRows(value));
+    if (value !== lastCommittedValue.current) {
+      setRows(parseNeedTimelineEditorRows(value));
+    }
   }), [value]);
 
   function commit(nextRows: NeedTimelineEditorRow[]) {
     setRows(nextRows);
-    onChange(stringifyNeedTimelineEditorRows(nextRows));
+    const nextValue = stringifyNeedTimelineEditorRows(nextRows);
+    lastCommittedValue.current = nextValue;
+    onChange(nextValue);
   }
 
   function updateRow(index: number, patch: Partial<NeedTimelineEditorRow>) {
