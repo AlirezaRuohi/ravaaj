@@ -642,6 +642,59 @@
           }
         }
       }
+    },
+    "/api/admin/products/{id}/analytics/views": {
+      "get": {
+        "tags": [
+          "تحلیل محصولات"
+        ],
+        "summary": "آمار بازدید محصول: امروز، ۳۰ روز گذشته و مجموع تاریخی",
+        "description": "دریافت آمار واقعی ثبت‌شده شامل بازدید امروز و ۳۰ روز کامل گذشته (به وقت تهران)، نشست و بازدیدکنندگان یکتا، با وضعیت سلامت و پوشش داده. نیازمند مجوزهای products.view و view.analytics.products.",
+        "operationId": "admin__api_admin_products_id_analytics_views_get",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "آمار بازدید و کیفیت داده",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "نشست ادمین لازم است"
+          },
+          "403": {
+            "description": "مجوز کافی نیست"
+          },
+          "404": {
+            "description": "محصول یافت نشد"
+          },
+          "500": {
+            "description": "خطای دریافت آمار"
+          },
+          "503": {
+            "description": "گزارش Analytics غیرفعال است"
+          }
+        }
+      }
     }
   }
 }
