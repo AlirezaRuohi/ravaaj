@@ -398,7 +398,7 @@ export async function manageExtendedDeletion(kind: ExtraKind, id: string, action
           : await prisma.campaign.findUnique({ where: { id }, select: { currentAmount: true, supporterCount: true } })
             .then((row) => Boolean(row?.currentAmount || row?.supporterCount));
         const hasCampaignChildren = Boolean(campaignChildren?.settlement)
-          || Object.values(campaignChildren?._count ?? {}).some((count) => count > 0);
+          || Boolean(campaignChildren?._count.stopRequests);
         if (discussions || payments || campaigns || orders || signals || monetary || hasCampaignChildren) {
           return { ok: false, status: 409, error: "مورد دارای گفت‌وگو، پرداخت، مشارکت، تسویه یا داده‌های وابسته است؛ حذف دائمی برای حفظ تاریخچه مسدود است." };
         }
