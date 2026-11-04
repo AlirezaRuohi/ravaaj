@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { isSameOriginMutation } from "@/lib/http/same-origin";
-import { PaymentMethod, PaymentPurpose, PaymentStatus, Prisma } from "@prisma/client";
+import { PaymentMethod, PaymentPurpose, PaymentStatus, Prisma, WorkspaceMemberRole, WorkspaceType } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { getSessionUserId } from "@/lib/auth/session";
 import { readBoundedJsonObject } from "@/lib/http/bounded-json";
@@ -10,6 +10,7 @@ import { verifyWalletTopupAttemptToken } from "@/lib/payments/topup-attempt";
 import { CARD_TRANSFER_WINDOW_MS, cardTransferAttemptKey, cardTransferStatus, normalizeCardNumber } from "@/lib/payments/card-transfer";
 import { privateBlobCommandOptions } from "@/lib/media/blob-config";
 import { CAMPAIGN_PAYMENT_MAX, CAMPAIGN_PAYMENT_MIN } from "@/lib/campaign-rules";
+import { getWorkspaceMembership } from "@/lib/workspaces/service";
 
 export const dynamic = "force-dynamic";
 
@@ -59,6 +60,17 @@ export async function POST(request: Request) {
   const idempotencyKey = cardTransferAttemptKey(body.attemptToken);
   const existing = await prisma.payment.findUnique({ where: { idempotencyKey }, select: { cardTransferTopup: { select: { id: true } } } });
   if (existing?.cardTransferTopup) return NextResponse.json({ ok: true, id: existing.cardTransferTopup.id });
+  const personalMembership = await getWorkspaceMembership(userId, "ws_personal_" + userId);
+  if (
+    !personalMembership
+    || personalMembership.status !== "active"
+    || personalMembership.role !== WorkspaceMemberRole.owner
+    || personalMembership.workspace.type !== WorkspaceType.personal
+    || personalMembership.workspace.status !== "active"
+    || personalMembership.workspace.createdByUserId !== userId
+  ) {
+    return NextResponse.json({ message: "فضای کاری شخصی معتبر برای پرداخت پیدا نشد؛ وضعیت حساب را بررسی کن." }, { status: 409 });
+  }
   try {
     const result = await prisma.$transaction(async (tx) => {
       const payment = await tx.payment.create({
@@ -72,6 +84,7 @@ export async function POST(request: Request) {
           purpose: PaymentPurpose.wallet_topup,
           mock: false,
           userId,
+          billingWorkspaceId: personalMembership.workspace.id,
           idempotencyKey,
           metadata: { manualReviewRequired: true },
         },
