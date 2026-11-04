@@ -84,7 +84,7 @@ export async function POST(request: Request, { params }: Params) {
     if (result.count !== 1) {
       return NextResponse.json({ message: "مهلت ارسال تمام شده یا رسید قبلاً ثبت شده است." }, { status: 409 });
     }
-    return NextResponse.json({ ok: true, status: "pending_review", message: current.payment.purpose === PaymentPurpose.campaign_support ? "رسید ثبت شد و در انتظار بررسی ادمین است. حمایت هنوز به همراهی اختصاص پیدا نکرده است." : "رسید ثبت شد و در انتظار بررسی ادمین است. هنوز مبلغی به کیف پول اضافه نشده است." });
+    return NextResponse.json({ ok: true, status: "pending_review", message: current.payment.purpose === PaymentPurpose.campaign_support ? "رسید ثبت شد و در انتظار بررسی ادمین است. حمایت هنوز به همراهی اختصاص پیدا نکرده است." : current.payment.purpose === PaymentPurpose.need_support ? "رسید ثبت شد؛ پس از بررسی و تأیید واریز بانکی، حمایت مالی به نیاز اضافه می‌شود." : "رسید ثبت شد و در انتظار بررسی ادمین است. هنوز مبلغی به کیف پول اضافه نشده است." });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       return NextResponse.json({ message: "این فایل رسید قبلاً استفاده شده است." }, { status: 409 });
