@@ -48,7 +48,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (row.status !== "pending_review" || !row.receiptBlobPath || !row.receiptHash || !row.submittedAt) {
     return NextResponse.json({ message: "فقط رسید ثبت‌شده و در انتظار بررسی قابل تصمیم‌گیری است." }, { status: 409 });
   }
-  if (![PaymentPurpose.wallet_topup, PaymentPurpose.campaign_support, PaymentPurpose.need_support].includes(row.payment.purpose) || row.payment.method !== PaymentMethod.manual_card_to_card) {
+  if ((row.payment.purpose !== PaymentPurpose.wallet_topup && row.payment.purpose !== PaymentPurpose.campaign_support && row.payment.purpose !== PaymentPurpose.need_support) || row.payment.method !== PaymentMethod.manual_card_to_card) {
     return NextResponse.json({ message: "نوع پرداخت دستی قابل بررسی نیست." }, { status: 409 });
   }
   if (approval && row.user.status !== "active") {
