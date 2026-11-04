@@ -56,3 +56,8 @@ test("rejects a forged browser userId because identity is server-derived", () =>
   const event = { ...validEvent(), userId: "forged-user-id" };
   assert.equal(productAnalyticsEventSchema.safeParse(event).success, false);
 });
+
+test("requires pageViewId for each visible product page view", () => {
+  const missing = { ...validEvent(), pageViewId: undefined };
+  assert.equal(productAnalyticsEventSchema.safeParse(missing).success, false);
+});

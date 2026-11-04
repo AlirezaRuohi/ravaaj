@@ -7,6 +7,7 @@ import { AdminUserIdTooltip } from "./AdminUserIdTooltip";
 import { ResilientImage } from "@/components/media/ResilientImage";
 import { AdminAvatarUploadField } from "./AdminAvatarUploadField";
 import { AdminProductAudience } from "./AdminProductAudience";
+import { ProductViewsPanel } from "./ProductViewsPanel";
 import { useRouter } from "next/navigation";
 import { Children, isValidElement, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import DatePicker, { DateObject } from "react-multi-date-picker";
@@ -874,7 +875,7 @@ function JalaliDateTimeInput({ value, onChange }: { value: string; onChange: (va
 
 const PRODUCT_ADMIN_PAGE_SIZE = 12;
 
-export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: string; mode?: "list" | "detail" | "edit" | "new" }) {
+export function ProductAdminClient({ initialId, mode = "list", analyticsEnabled = false }: { initialId?: string; mode?: "list" | "detail" | "edit" | "new"; analyticsEnabled?: boolean }) {
   const router = useRouter();
   const [products, setProducts] = useState<AdminProduct[]>([]);
   const [owners, setOwners] = useState<Owner[]>([]);
@@ -1279,7 +1280,7 @@ export function ProductAdminClient({ initialId, mode = "list" }: { initialId?: s
       <div className="admin-product-layout mx-auto w-full min-w-0 max-w-[1280px] space-y-4">
         {common}
         {loading ? <LoadingState text="در حال دریافت جزئیات محصول…" /> : selectedProduct ? (
-          <ProductDetail product={selectedProduct} onDelete={requestDeleteProduct} onQuickStatus={quickStatus} onRequestCorrection={requestCorrection} />
+          <ProductDetail product={selectedProduct} analyticsEnabled={analyticsEnabled} onDelete={requestDeleteProduct} onQuickStatus={quickStatus} onRequestCorrection={requestCorrection} />
         ) : <EmptyProductState />}
       </div>
     );
@@ -1589,7 +1590,7 @@ function SmartReviewActions({ product, onQuickStatus, onRequestCorrection }: { p
   );
 }
 
-function ProductDetail({ product, onDelete, onQuickStatus, onRequestCorrection }: { product: AdminProduct; onDelete: (product: AdminProduct) => void; onQuickStatus: (product: AdminProduct, nextStatus: string, reason?: string) => Promise<boolean>; onRequestCorrection: (product: AdminProduct) => void }) {
+function ProductDetail({ product, analyticsEnabled, onDelete, onQuickStatus, onRequestCorrection }: { product: AdminProduct; analyticsEnabled: boolean; onDelete: (product: AdminProduct) => void; onQuickStatus: (product: AdminProduct, nextStatus: string, reason?: string) => Promise<boolean>; onRequestCorrection: (product: AdminProduct) => void }) {
   const [inlineDiscussionCount, setInlineDiscussionCount] = useState<number | null>(null);
   const [activeTab, setActiveTab] = useState<"overview" | "content" | "media" | "engagement" | "technical">("overview");
   const [audienceType, setAudienceType] = useState("all");
@@ -1664,12 +1665,14 @@ function ProductDetail({ product, onDelete, onQuickStatus, onRequestCorrection }
       </Card>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-        <Stat icon={Eye} label="بازدید" value={product.viewCount} />
+        <Stat icon={Eye} label="بازدید تجمعی" value={product.viewCount} />
         <button type="button" className="min-w-0 cursor-pointer rounded-2xl text-right focus-visible:outline-2 focus-visible:outline-violet-600" onClick={() => { setAudienceType("save"); setActiveTab("engagement"); }} aria-label="مشاهده کاربران ذخیره‌کننده"><Stat icon={Bookmark} label="ذخیره" value={product.saveCount} tone="blue" /></button>
         <button type="button" className="min-w-0 cursor-pointer rounded-2xl text-right focus-visible:outline-2 focus-visible:outline-violet-600" onClick={() => { setAudienceType("follow"); setActiveTab("engagement"); }} aria-label="مشاهده کاربران دنبال‌کننده"><Stat icon={Heart} label="دنبال‌کننده" value={product.followCount} tone="rose" /></button>
         <button type="button" className="min-w-0 cursor-pointer rounded-2xl text-right focus-visible:outline-2 focus-visible:outline-violet-600" onClick={() => { setAudienceType("reaction"); setActiveTab("engagement"); }} aria-label="مشاهده کاربران ثبت‌کننده واکنش سریع"><Stat icon={ThumbsUp} label="واکنش" value={product.reactionCount} tone="violet" /></button>
         <Stat icon={MessageCircle} label="گفت‌وگو" value={visibleDiscussionCount} tone="emerald" />
       </div>
+
+      <ProductViewsPanel key={product.id} productId={product.id} lifetimeViews={product.viewCount} analyticsEnabled={analyticsEnabled} />
 
       <Card className="p-2">
         <div className="admin-product-tabs" role="tablist" aria-label="بخش‌های جزئیات محصول">
