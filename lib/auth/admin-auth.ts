@@ -7,6 +7,7 @@ import { prisma } from "@/lib/db/prisma";
 import { isDatabaseSchemaDriftError } from "@/lib/db/schema-compat";
 import { ensureAdminAccountSchema, forgetAdminSchemaCapabilities, readAdminSchemaCapabilities } from "@/lib/auth/admin-schema";
 import { clearConflictingUserSession } from "@/lib/auth/session-isolation";
+import { clearInvalidAdminSessionCookie } from "@/lib/auth/admin-session-cookie";
 import {
   ADMIN_SESSION_ABSOLUTE_SECONDS,
   ADMIN_SESSION_COOKIE as ADMIN_SESSION_COOKIE_NAME,
@@ -340,7 +341,7 @@ async function resolveAdminSession(allowPasswordChange: boolean): Promise<AdminS
   if (!id) return null;
   const raw = await redis.get(key(id));
   if (!raw) {
-    store.delete(ADMIN_SESSION_COOKIE);
+    clearInvalidAdminSessionCookie(store);
     return null;
   }
 
@@ -349,7 +350,7 @@ async function resolveAdminSession(allowPasswordChange: boolean): Promise<AdminS
     cached = JSON.parse(raw) as AdminSession;
   } catch {
     await redis.del(key(id)).catch(() => undefined);
-    store.delete(ADMIN_SESSION_COOKIE);
+    clearInvalidAdminSessionCookie(store);
     return null;
   }
 
@@ -361,7 +362,7 @@ async function resolveAdminSession(allowPasswordChange: boolean): Promise<AdminS
   const idleExpired = now - lastSeenAt > ADMIN_SESSION_IDLE_SECONDS * 1000;
   if (absoluteExpired || idleExpired) {
     await cleanupCachedAdminSession(id, cached.adminId);
-    store.delete(ADMIN_SESSION_COOKIE);
+    clearInvalidAdminSessionCookie(store);
     await prisma.adminSession.update({
       where: { id },
       data: {
@@ -379,7 +380,7 @@ async function resolveAdminSession(allowPasswordChange: boolean): Promise<AdminS
   const admin = await findAdminForAuth({ id: cached.adminId });
   if (!admin || admin.status !== "active") {
     await cleanupCachedAdminSession(id, cached.adminId);
-    store.delete(ADMIN_SESSION_COOKIE);
+    clearInvalidAdminSessionCookie(store);
     return null;
   }
 
