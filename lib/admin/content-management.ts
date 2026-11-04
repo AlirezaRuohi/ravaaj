@@ -917,7 +917,7 @@ export async function listAdminNeeds(params?: { q?: string; status?: string; ris
     })) as Prisma.NeedWhereInput[] });
   }
   if (params?.contentKind) filters.push({ contentKind: params.contentKind });
-  const where: Prisma.NeedWhereInput = filters.length ? { AND: filters } : {};
+  const where: Prisma.NeedWhereInput = { ...(filters.length ? { AND: filters } : {}), status: { not: ReviewStatus.removed } };
   if (Object.values(ReviewStatus).includes(status as ReviewStatus) && status !== ReviewStatus.removed) where.status = status as ReviewStatus;
   if (Object.values(RiskLevel).includes(risk as RiskLevel)) where.riskLevel = risk as RiskLevel;
 
