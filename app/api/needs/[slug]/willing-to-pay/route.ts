@@ -36,10 +36,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
   const amount = body.amount === undefined || body.amount === null || body.amount === ""
     ? null
     : Number(normalizeInputDigits(body.amount));
-  const need = await prisma.need.findFirst({ where: { slug, status: { in: ["approved", "published"] } }, select: { id: true, ownerWorkspaceId: true, authorUserId: true } });
-  if (!need) return NextResponse.json({ message: "نیاز عمومی پیدا نشد." }, { status: 404 });
-  const managesNeed = await userCanManageOwnedEntity({ userId, ownerWorkspaceId: need.ownerWorkspaceId, legacyOwnerUserId: need.authorUserId });
-  if (managesNeed) return NextResponse.json({ message: "برای نیاز خودت نمی‌توانی سیگنال تقاضا ثبت کنی." }, { status: 409 });
+  const need = await prisma.need.findUnique({ where: { slug }, select: { id: true, status: true, ownerWorkspaceId: true, authorUserId: true } });
+  if (!need) return NextResponse.json({ message: "نیاز پیدا نشد." }, { status: 404 });
+  if (body.active !== false) {
+    if (!["approved", "published"].includes(need.status)) return NextResponse.json({ message: "این نیاز در دسترس عمومی نیست." }, { status: 404 });
+    const managesNeed = await userCanManageOwnedEntity({ userId, ownerWorkspaceId: need.ownerWorkspaceId, legacyOwnerUserId: need.authorUserId });
+    if (managesNeed) return NextResponse.json({ message: "برای نیاز خودت نمی‌توانی سیگنال تقاضا ثبت کنی." }, { status: 409 });
+  }
 
   const result = await prisma.$transaction(async (tx) => {
     const existing = await tx.needDemandSignal.findUnique({ where: { needId_userId_type: { needId: need.id, userId, type: TYPE } } });
@@ -61,7 +64,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
     }
     const count = await tx.needDemandSignal.count({ where: { needId: need.id, type: TYPE } });
     const aggregate = await tx.needDemandSignal.aggregate({ where: { needId: need.id, type: TYPE, amount: { not: null } }, _avg: { amount: true } });
-    await tx.need.update({ where: { id: need.id }, data: { willingToPayCount: count, collectedAmount: 0 } });
+    await tx.need.update({ where: { id: need.id }, data: { willingToPayCount: count } });
     return { active: shouldActivate, count, averageAmount: Math.round(aggregate._avg.amount ?? 0), amount: shouldActivate ? amount : null };
   });
   return NextResponse.json({ ok: true, ...result });
