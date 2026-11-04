@@ -2,7 +2,7 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 const source = `
-const VERSION = "rawag-public-v8";
+const VERSION = "rawag-public-v9";
 const NAVIGATION_TIMEOUT_MS = 12000;
 const STATIC_CACHE = VERSION + "-static";
 const OFFLINE_URL = "/offline";
