@@ -2,8 +2,6 @@ import crypto from "crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 
-const DAY_MS = 24 * 60 * 60_000;
-
 function positiveLimit(value: string | undefined, fallback: number) {
   const parsed = Number(value);
   return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : fallback;
@@ -45,7 +43,7 @@ export class MediaQuotaDeniedError extends Error {
 
 type QuotaTransaction = Pick<
   Prisma.TransactionClient,
-  "mediaQuotaLedger" | "mediaRuntimeConfig" | "user"
+  "mediaQuotaLedger" | "mediaRuntimeConfig"
 >;
 
 function reservationFrom(row: {
@@ -118,7 +116,6 @@ export async function reserveMediaUploadQuotaInTransaction(
     openUser,
     systemDayFiles,
     incomingBytes,
-    user,
   ] = await Promise.all([
     tx.mediaQuotaLedger.aggregate({
       where: {
@@ -168,10 +165,6 @@ export async function reserveMediaUploadQuotaInTransaction(
       where: { status: "reserved" },
       _sum: { reservedBytes: true },
     }),
-    tx.user.findUnique({
-      where: { id: input.userId },
-      select: { createdAt: true },
-    }),
   ]);
 
   const limits = {
@@ -189,9 +182,6 @@ export async function reserveMediaUploadQuotaInTransaction(
       config?.privateIncomingMaxBytes ??
         BigInt(positiveLimit(process.env.MEDIA_PRIVATE_INCOMING_MAX_BYTES, 50 * 1024 * 1024 * 1024)),
     ),
-    newAccountFiles:
-      config?.newAccountDailyFiles ??
-      positiveLimit(process.env.MEDIA_NEW_ACCOUNT_DAILY_FILE_LIMIT, 5),
   };
 
   const checks: Array<[number, number, string]> = [
@@ -215,22 +205,6 @@ export async function reserveMediaUploadQuotaInTransaction(
   if (systemDayFiles + 1 > limits.dailyFiles) {
     throw new MediaQuotaDeniedError("سقف تعداد فایل روزانه سامانه تکمیل شده است.");
   }
-  const isNewAccount = Boolean(
-    user && now.getTime() - user.createdAt.getTime() < 7 * DAY_MS,
-  );
-  if (isNewAccount) {
-    const newAccountUploads = await tx.mediaQuotaLedger.count({
-      where: {
-        userId: input.userId,
-        status: { in: [...ACTIVE_STATUSES] },
-        createdAt: { gte: dayStart },
-      },
-    });
-    if (newAccountUploads + 1 > limits.newAccountFiles) {
-      throw new MediaQuotaDeniedError("سقف روزانه آپلود برای حساب تازه‌ساخته‌شده تکمیل شده است.");
-    }
-  }
-
   const row = await tx.mediaQuotaLedger.create({
     data: {
       reservationKey,
