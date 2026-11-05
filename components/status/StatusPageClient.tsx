@@ -13,6 +13,7 @@ import {
   HardDrive,
   Mail,
   RefreshCw,
+  ScanSearch,
   ShieldCheck,
   Smartphone,
 } from "lucide-react";
@@ -106,11 +107,22 @@ function faNumber(value: number) {
   return new Intl.NumberFormat("fa-IR").format(value);
 }
 
-function HeartbeatSignal({ status, compact = false }: { status: OverallStatus; compact?: boolean }) {
+function MonitoringEmblem() {
+  return (
+    <span
+      aria-hidden="true"
+      className="relative grid h-11 w-11 shrink-0 place-items-center rounded-[15px] bg-violet-600 text-white shadow-[0_10px_24px_rgba(109,40,217,.2)] before:absolute before:inset-1 before:rounded-[11px] before:border before:border-white/20 sm:h-12 sm:w-12 sm:rounded-[17px] sm:before:rounded-[13px]"
+    >
+      <ScanSearch className="relative h-[22px] w-[22px] sm:h-6 sm:w-6" strokeWidth={2} />
+    </span>
+  );
+}
+
+function HeartbeatSignal({ status }: { status: OverallStatus }) {
   const meta = overallPresentation[status];
   return (
     <div
-      className={`relative grid shrink-0 place-items-center overflow-hidden border ${meta.iconSurface} ${compact ? "h-9 w-12 rounded-xl" : "h-12 w-[70px] rounded-2xl sm:h-14 sm:w-20"}`}
+      className={`relative grid shrink-0 place-items-center overflow-hidden border ${meta.iconSurface} h-12 w-[70px] rounded-2xl sm:h-14 sm:w-20`}
       aria-hidden="true"
     >
       <span className={`absolute h-3 w-3 rounded-full opacity-20 motion-safe:animate-ping ${meta.rail}`} />
@@ -282,7 +294,7 @@ export default function StatusPageClient({ initialStatus }: Props) {
           <div className="relative">
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3 sm:mb-6">
               <div className="flex items-center gap-3">
-                <HeartbeatSignal status={data.status} compact />
+                <MonitoringEmblem />
                 <div>
                   <p className="text-[10px] font-black text-slate-400 sm:text-[11px]">وضعیت سرویس‌ها</p>
                   <p className="mt-0.5 text-[12px] font-black text-slate-800 sm:text-[13px]">پایش خودکار رواج</p>
