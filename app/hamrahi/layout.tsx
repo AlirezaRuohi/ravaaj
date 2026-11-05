@@ -4,10 +4,11 @@ import { dbListHamrahiPage } from "@/lib/data/campaigns";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
+import { getPublicSiteUrl } from "@/lib/site-url";
 
 export const dynamic = "force-dynamic";
 
-const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.ravaaj.ir").replace(/\/$/, "");
+const SITE_URL = getPublicSiteUrl();
 const PAGE_PATH = "/hamrahi";
 const PAGE_URL = `${SITE_URL}${PAGE_PATH}`;
 const pageTitle = "کرادفاندینگ و همراهی با محصولات دیجیتال | رواج";
