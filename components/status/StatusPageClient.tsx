@@ -13,7 +13,6 @@ import {
   HardDrive,
   Mail,
   RefreshCw,
-  ScanSearch,
   ShieldCheck,
   Smartphone,
 } from "lucide-react";
@@ -105,17 +104,6 @@ function formatHistoryAt(value: string) {
 
 function faNumber(value: number) {
   return new Intl.NumberFormat("fa-IR").format(value);
-}
-
-function MonitoringEmblem() {
-  return (
-    <span
-      aria-hidden="true"
-      className="relative grid h-11 w-11 shrink-0 place-items-center rounded-[15px] bg-violet-600 text-white shadow-[0_10px_24px_rgba(109,40,217,.2)] before:absolute before:inset-1 before:rounded-[11px] before:border before:border-white/20 sm:h-12 sm:w-12 sm:rounded-[17px] sm:before:rounded-[13px]"
-    >
-      <ScanSearch className="relative h-[22px] w-[22px] sm:h-6 sm:w-6" strokeWidth={2} />
-    </span>
-  );
 }
 
 function HeartbeatSignal({ status }: { status: OverallStatus }) {
@@ -293,10 +281,13 @@ export default function StatusPageClient({ initialStatus }: Props) {
 
           <div className="relative">
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3 sm:mb-6">
-              <div className="flex items-center gap-3">
-                <MonitoringEmblem />
-                <div>
-                  <p className="text-[10px] font-black text-slate-400 sm:text-[11px]">وضعیت سرویس‌ها</p>
+              <div className="flex min-w-0 items-center gap-3">
+                <span aria-hidden="true" className="h-9 w-1 shrink-0 rounded-full bg-violet-500/80" />
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <p className="text-[10px] font-black text-slate-400 sm:text-[11px]">وضعیت سرویس‌ها</p>
+                    <span className="rounded-full border border-violet-100 bg-violet-50/90 px-2 py-0.5 text-[9px] font-black leading-4 text-violet-600 sm:text-[10px]">هر ۵ دقیقه</span>
+                  </div>
                   <p className="mt-0.5 text-[12px] font-black text-slate-800 sm:text-[13px]">پایش خودکار رواج</p>
                 </div>
               </div>
@@ -347,7 +338,6 @@ export default function StatusPageClient({ initialStatus }: Props) {
           <div className="relative mt-5 grid grid-cols-2 gap-2 border-t border-slate-900/5 pt-4 text-[9px] font-bold leading-5 text-slate-500 sm:mt-7 sm:flex sm:flex-wrap sm:items-center sm:gap-x-5 sm:gap-y-2 sm:text-[11px]">
             <span className="inline-flex min-w-0 items-center gap-1.5 rounded-lg bg-white/55 px-2 py-1.5 sm:bg-transparent sm:px-0 sm:py-0"><Clock3 className="h-3.5 w-3.5" /> آخرین بررسی: {formatClock(data.checkedAt)}</span>
             <span className="inline-flex min-w-0 items-center gap-1.5 rounded-lg bg-white/55 px-2 py-1.5 sm:bg-transparent sm:px-0 sm:py-0"><Gauge className="h-3.5 w-3.5" /> زمان پاسخ: {data.responseTimeMs}ms</span>
-            <span className="rounded-lg bg-white/55 px-2 py-1.5 sm:bg-transparent sm:px-0 sm:py-0">بررسی خودکار هر ۵ دقیقه</span>
             {lastSyncedAt ? <span className="rounded-lg bg-white/55 px-2 py-1.5 text-slate-400 sm:bg-transparent sm:px-0 sm:py-0">بروزرسانی صفحه: {formatClock(lastSyncedAt)}</span> : null}
           </div>
 
