@@ -631,6 +631,11 @@ function CampaignsDashboardPanel() {
   const manageSlug = searchParams.get("manage")?.trim() || "";
   const managedCampaign = campaigns.find((campaign) => campaign.slug === manageSlug) ?? null;
   const dashboardQuery = `/me?view=campaigns${workspaceId ? `&workspace=${encodeURIComponent(workspaceId)}` : ""}`;
+  const manageHref = (slug: string) => {
+    const query = new URLSearchParams({ view: "campaigns", manage: slug });
+    if (workspaceId) query.set("workspace", workspaceId);
+    return `/me?${query.toString()}`;
+  };
   const editQuery = (slug: string) => `/me/hamrahi/${encodeURIComponent(slug)}/edit${workspaceId ? `?workspace=${encodeURIComponent(workspaceId)}` : ""}`;
 
   function changeCampaignView(nextView: CampaignCollectionView) {
@@ -639,7 +644,7 @@ function CampaignsDashboardPanel() {
     window.localStorage.setItem(CAMPAIGN_VIEW_STORAGE_KEY, nextView);
   }
 
-  if (!loading && managedCampaign) {
+  if (!loading && !loadError && managedCampaign) {
     return (
       <div className="dashboard-panel-enter space-y-5">
         <CampaignManageDetail
@@ -664,6 +669,13 @@ function CampaignsDashboardPanel() {
         primaryAction="ساخت همراهی جدید"
         primaryActionView="hamrahi-submit"
       />
+      {!loading && !loadError && manageSlug && !managedCampaign ? (
+        <div role="status" className="dashboard-card mb-4 rounded-2xl border border-amber-200 bg-amber-50 p-5 text-center">
+          <p className="text-sm font-black text-amber-900">این همراهی در فهرست قابل مدیریت این هویت پیدا نشد.</p>
+          <p className="mt-2 text-xs font-bold leading-6 text-amber-800">ممکن است همراهی حذف شده باشد یا دسترسی مدیریت آن را نداشته باشی.</p>
+          <button type="button" onClick={() => window.location.assign(dashboardQuery)} className="mt-3 min-h-10 rounded-xl border border-amber-200 bg-white px-4 text-xs font-black text-amber-900">بازگشت به همراهی‌های من</button>
+        </div>
+      ) : null}
       {loadError ? <div role="alert" className="dashboard-card rounded-2xl border border-rose-100 bg-rose-50 p-5 text-center"><p className="text-sm font-black text-rose-700">{loadError}</p><button type="button" onClick={() => { setLoading(true); setLoadError(""); setReloadVersion((v) => v + 1); }} className="mt-3 min-h-11 rounded-xl bg-white px-4 text-xs font-black text-rose-700">تلاش دوباره</button></div> : <>
       {loading ? <CardGridSkeleton compact /> : <DashboardMetricCards
         items={[
@@ -709,7 +721,7 @@ function CampaignsDashboardPanel() {
                 const pct = c.targetAmount > 0 ? Math.min(100, Math.round((c.currentAmount / c.targetAmount) * 100)) : 0;
                 return (
                   <article key={c.slug} className={cn("group relative flex h-full flex-col overflow-hidden rounded-3xl border border-slate-100 bg-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-xl hover:shadow-violet-100/60", removing === c.slug && "scale-95 opacity-0")}>
-                    <Link href={`/me/hamrahi/${encodeURIComponent(c.slug)}${workspaceId ? `?workspace=${encodeURIComponent(workspaceId)}` : ""}`} className="flex flex-1 flex-col text-right">
+                    <Link href={manageHref(c.slug)} className="flex flex-1 flex-col text-right">
                       <div className="relative h-36 overflow-hidden bg-gradient-to-br from-violet-100 via-fuchsia-50 to-white">
                         {c.image ? <RuntimeImage src={c.image} alt={c.title} className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]" /> : <div className="grid h-full place-items-center bg-[radial-gradient(#ddd6fe_0.8px,transparent_1px)] bg-[length:5px_5px] text-violet-300"><Rocket className="h-10 w-10" /></div>}
                         <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-slate-950/45 to-transparent" />
@@ -724,7 +736,7 @@ function CampaignsDashboardPanel() {
                         <div className="mt-3 flex items-center justify-between text-[10px] font-black text-slate-400"><span className="inline-flex items-center gap-1"><Users className="h-3.5 w-3.5 text-violet-500" />{toFa(c.supporterCount)} همراه</span><span className="inline-flex items-center gap-1"><Gift className="h-3.5 w-3.5 text-emerald-500" />{c.rewardCount ? `${toFa(c.rewardCount)} هدیه` : c.gift}</span></div>
                       </div>
                     </Link>
-                    <div className="grid grid-cols-2 gap-px border-t border-slate-100 bg-slate-50 p-2"><Link href={`/me/hamrahi/${encodeURIComponent(c.slug)}${workspaceId ? `?workspace=${encodeURIComponent(workspaceId)}` : ""}`} className="inline-flex h-10 items-center justify-center gap-2 rounded-2xl text-xs font-black text-violet-700 transition hover:bg-violet-100"><Pencil className="h-3.5 w-3.5" /> مدیریت</Link><button type="button" onClick={() => setConfirmDel(c)} className="inline-flex h-10 items-center justify-center gap-2 rounded-2xl text-xs font-black text-rose-600 transition hover:bg-rose-100"><Trash2 className="h-3.5 w-3.5" /> حذف</button></div>
+                    <div className="grid grid-cols-2 gap-px border-t border-slate-100 bg-slate-50 p-2"><Link href={manageHref(c.slug)} className="inline-flex h-10 items-center justify-center gap-2 rounded-2xl text-xs font-black text-violet-700 transition hover:bg-violet-100"><Pencil className="h-3.5 w-3.5" /> مدیریت</Link><button type="button" onClick={() => setConfirmDel(c)} className="inline-flex h-10 items-center justify-center gap-2 rounded-2xl text-xs font-black text-rose-600 transition hover:bg-rose-100"><Trash2 className="h-3.5 w-3.5" /> حذف</button></div>
                   </article>
                 );
               })}
@@ -736,12 +748,12 @@ function CampaignsDashboardPanel() {
                 return (
                   <article key={c.slug} className={cn("group overflow-hidden rounded-3xl border border-slate-100 bg-white shadow-sm transition hover:border-violet-200 hover:shadow-lg hover:shadow-violet-100/50", removing === c.slug && "scale-[.98] opacity-0")}>
                     <div className="grid min-w-0 gap-0 xl:grid-cols-[190px_minmax(0,1fr)_170px]">
-                      <Link href={`/me/hamrahi/${encodeURIComponent(c.slug)}${workspaceId ? `?workspace=${encodeURIComponent(workspaceId)}` : ""}`} className="relative block h-40 overflow-hidden bg-gradient-to-br from-violet-100 via-fuchsia-50 to-white xl:h-full xl:min-h-[156px]">
+                      <Link href={manageHref(c.slug)} className="relative block h-40 overflow-hidden bg-gradient-to-br from-violet-100 via-fuchsia-50 to-white xl:h-full xl:min-h-[156px]">
                         {c.image ? <RuntimeImage src={c.image} alt={c.title} className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]" /> : <div className="grid h-full place-items-center text-violet-300"><Rocket className="h-10 w-10" /></div>}
                         <div className="absolute inset-0 bg-gradient-to-t from-slate-950/45 via-transparent to-transparent" />
                         <span className="absolute bottom-3 right-3 rounded-full bg-white/90 px-2.5 py-1 text-[10px] font-black text-violet-700">{c.category}</span>
                       </Link>
-                      <Link href={`/me/hamrahi/${encodeURIComponent(c.slug)}${workspaceId ? `?workspace=${encodeURIComponent(workspaceId)}` : ""}`} className="min-w-0 p-4 text-right sm:p-5">
+                      <Link href={manageHref(c.slug)} className="min-w-0 p-4 text-right sm:p-5">
                         <div className="flex flex-wrap items-center gap-2"><span className="rounded-full bg-violet-50 px-2.5 py-1 text-[10px] font-black text-violet-700">{reviewStatusFa(c.status)}</span><span className="rounded-full bg-slate-50 px-2.5 py-1 text-[10px] font-black text-slate-500">{c.stage}</span></div>
                         <h3 className="mt-3 line-clamp-1 text-base font-black text-slate-950 transition group-hover:text-violet-700">{c.title}</h3>
                         <p className="mt-1 line-clamp-2 text-xs font-bold leading-6 text-slate-500">{c.subtitle}</p>
@@ -749,7 +761,7 @@ function CampaignsDashboardPanel() {
                       </Link>
                       <div className="flex flex-col justify-center gap-2 border-t border-slate-100 bg-slate-50/70 p-3 md:border-r md:border-t-0">
                         <div className="grid grid-cols-2 gap-2 text-center md:grid-cols-1"><div className="rounded-2xl bg-white p-2.5 ring-1 ring-slate-100"><p className="text-sm font-black text-violet-700">{toFa(c.supporterCount)}</p><p className="mt-0.5 text-[9px] font-bold text-slate-400">همراه</p></div><div className="rounded-2xl bg-white p-2.5 ring-1 ring-slate-100"><p className="text-sm font-black text-emerald-600">{toFa(c.rewardCount)}</p><p className="mt-0.5 text-[9px] font-bold text-slate-400">هدیه</p></div></div>
-                        <Link href={`/me/hamrahi/${encodeURIComponent(c.slug)}${workspaceId ? `?workspace=${encodeURIComponent(workspaceId)}` : ""}`} className="inline-flex h-10 items-center justify-center gap-2 rounded-2xl bg-violet-700 px-3 text-[11px] font-black text-white transition hover:bg-violet-800"><Pencil className="h-3.5 w-3.5" /> مدیریت</Link>
+                        <Link href={manageHref(c.slug)} className="inline-flex h-10 items-center justify-center gap-2 rounded-2xl bg-violet-700 px-3 text-[11px] font-black text-white transition hover:bg-violet-800"><Pencil className="h-3.5 w-3.5" /> مدیریت</Link>
                         <button type="button" onClick={() => setConfirmDel(c)} className="inline-flex h-9 items-center justify-center gap-2 rounded-2xl text-[10px] font-black text-rose-500 transition hover:bg-rose-50"><Trash2 className="h-3.5 w-3.5" /> حذف</button>
                       </div>
                     </div>
