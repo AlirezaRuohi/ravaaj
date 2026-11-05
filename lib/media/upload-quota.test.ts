@@ -13,6 +13,7 @@ function fakeQuotaTransaction(options: {
   userDayBytes?: number;
 } = {}) {
   let aggregateCalls = 0;
+  let countCalls = 0;
   let created = 0;
   const tx = {
     mediaQuotaLedger: {
@@ -22,7 +23,10 @@ function fakeQuotaTransaction(options: {
         aggregateCalls += 1;
         return { _sum: { reservedBytes } };
       },
-      count: async () => options.existingSystemFiles ?? 5,
+      count: async () => {
+        countCalls += 1;
+        return countCalls === 1 ? 0 : (options.existingSystemFiles ?? 5);
+      },
       create: async ({ data }: { data: {
         reservationKey: string;
         userId: string;
