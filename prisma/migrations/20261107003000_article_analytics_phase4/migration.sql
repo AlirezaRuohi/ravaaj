@@ -24,4 +24,12 @@ ALTER TABLE "article_analytics_visits"
   FOREIGN KEY ("articleId") REFERENCES "articles"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 -- Read/write only through server authorization checks; no direct anon or authenticated RLS grants.
 ALTER TABLE "article_analytics_visits" ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON TABLE "article_analytics_visits" FROM anon, authenticated;
+DO $article_analytics_roles$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+    REVOKE ALL ON TABLE "article_analytics_visits" FROM anon;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+    REVOKE ALL ON TABLE "article_analytics_visits" FROM authenticated;
+  END IF;
+END $article_analytics_roles$;
