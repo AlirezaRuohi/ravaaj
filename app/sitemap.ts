@@ -12,7 +12,9 @@ const SITE_URL = getPublicSiteUrl();
 const PUBLIC_REVIEW_STATUSES = [ReviewStatus.approved, ReviewStatus.published] as const;
 const MAX_DYNAMIC_URLS_PER_KIND = 5_000;
 
-export const revalidate = 3600;
+// The sitemap must be read at request time: a failed build-time DB connection
+// must never publish stale article URLs or prevent Next.js from building.
+export const dynamic = "force-dynamic";
 
 function staticEntries(): MetadataRoute.Sitemap {
   return [
@@ -54,7 +56,11 @@ function metadataAllowsPublic(value: unknown) {
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = staticEntries();
-  const blogArticles = await listPublishedBlogArticles();
+  // A DB outage must not republish retired code-only article URLs.
+  const blogArticles = await listPublishedBlogArticles().catch((error) => {
+    console.error("[sitemap] editorial articles unavailable", error);
+    return [];
+  });
   const blogEntries: MetadataRoute.Sitemap = blogArticles.map((article) => ({
     url: encodedPath("/blog/", article.slug),
     lastModified: new Date(article.updatedAt || article.publishedAt),

@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, CalendarDays, ExternalLink } from "lucide-react";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import RavajFooter from "@/components/layout/Footer";
 import RavajHeader from "@/components/layout/PublicHeader";
 import { RuntimeImage } from "@/components/media/RuntimeImage";
 import {
   getBlogArticleCoverPath,
+  getBlogArticleRedirectBySlug,
   getPublicBlogArticleBySlug,
   listPublishedBlogArticles,
 } from "@/lib/blog/article-store";
@@ -86,7 +87,11 @@ export default async function BlogArticlePage({
   const { slug } = await params;
   const article = await getPublicBlogArticleBySlug(slug);
 
-  if (!article) notFound();
+  if (!article) {
+    const newSlug = await getBlogArticleRedirectBySlug(slug);
+    if (newSlug) permanentRedirect(`/blog/${encodeURIComponent(newSlug)}`);
+    notFound();
+  }
 
   const imagePath = getBlogArticleCoverPath(article);
   const imageUrl = absoluteUrl(imagePath);

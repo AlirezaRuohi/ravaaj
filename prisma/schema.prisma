@@ -2533,3 +2533,76 @@ model ProductAnalyticsViewCutover {
 
   @@map("product_analytics_view_cutovers")
 }
+
+ 
+// Editorial content is normalized independently from generic admin_records.
+// "content" uses a versioned structured-document envelope: sections-v1 until
+// the Tiptap JSON schema is introduced in the editor phase.
+model Article {
+  id               String             @id
+  slug             String             @unique
+  legacySlug       String?            @unique
+  title            String
+  excerpt          String
+  categoryKey      String
+  readTimeMinutes  Int                @default(5)
+  coverImage       String             @default("")
+  content          Json
+  seoTitle         String             @default("")
+  seoDescription   String             @default("")
+  seoKeywords      String[]           @default([])
+  status           String             @default("draft")
+  publishedAt      DateTime?
+  createdByAdminId String?
+  updatedByAdminId String?
+  version          Int                @default(1)
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+  revisions        ArticleRevision[]
+  slugAliases      ArticleSlugAlias[]
+  media            ArticleMedia[]
+
+  @@index([status, publishedAt])
+  @@index([categoryKey, status, publishedAt])
+  @@map("articles")
+}
+
+model ArticleRevision {
+  id           String   @id @default(cuid())
+  articleId    String
+  article      Article  @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  version      Int
+  snapshot     Json
+  actorAdminId String?
+  createdAt    DateTime @default(now())
+
+  @@unique([articleId, version])
+  @@index([articleId, createdAt])
+  @@map("article_revisions")
+}
+
+model ArticleSlugAlias {
+  slug      String   @id
+  articleId String
+  article   Article  @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([articleId])
+  @@map("article_slug_aliases")
+}
+
+model ArticleMedia {
+  id        String   @id @default(cuid())
+  articleId String
+  article   Article  @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  url       String
+  role      String   @default("inline")
+  altText   String   @default("")
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@unique([articleId, url, role])
+  @@index([articleId, role])
+  @@map("article_media")
+}
+
