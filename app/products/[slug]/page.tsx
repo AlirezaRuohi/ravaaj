@@ -13,6 +13,7 @@ import ProductGrowthToolsPublic from "@/components/products/ProductGrowthToolsPu
 import { getPublicProductGrowthTools } from "@/lib/revenue/growth-tools";
 import { isIndexableDigitalProduct } from "@/lib/seo/digital-products";
 import { getPublicSiteUrl } from "@/lib/site-url";
+import { getCanonicalProductUrl } from "@/lib/seo/product-url";
 
 export const dynamic = "force-dynamic";
 
@@ -34,7 +35,7 @@ export async function generateMetadata({ params }: ProductPageProps) {
   }
 
   const desc = product.tagline || product.description?.slice(0, 160) || `«${product.name}» در رواج`;
-  const canonical = `/products/${product.slug}`;
+  const canonical = getCanonicalProductUrl(product.slug);
   const title = `${product.name} | معرفی و بررسی محصول در رواج`;
   const socialImage = product.gallery?.[0]?.src || product.icon || undefined;
   const indexable = isIndexableDigitalProduct(product);
@@ -53,7 +54,7 @@ export async function generateMetadata({ params }: ProductPageProps) {
     description: desc,
     keywords,
     category: product.category || product.kind || "محصول",
-    alternates: { canonical: `/products/${product.slug}` },
+    alternates: { canonical },
     robots: {
       index: indexable,
       follow: true,
@@ -110,7 +111,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
   ]);
 
   const siteUrl = getPublicSiteUrl();
-  const productUrl = `${siteUrl}/products/${encodeURIComponent(product.slug)}`;
+  const productUrl = getCanonicalProductUrl(product.slug);
   const productImages = product.gallery.map((image) => image.src).filter(Boolean);
   if (!productImages.length && product.icon) productImages.push(product.icon);
   const structuredData = {
