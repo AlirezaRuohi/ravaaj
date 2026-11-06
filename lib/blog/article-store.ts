@@ -21,6 +21,7 @@ export type PublicBlogArticle = Omit<BlogArticle, "sections"> & {
   id: string;
   source: "legacy" | "managed";
   status: BlogManagedStatus;
+  isPublic: boolean;
   legacySlug?: string;
   readTimeMinutes: number;
   sections: BlogContentSection[];
@@ -149,7 +150,8 @@ function toPublicArticle(row: Article): PublicBlogArticle {
   return {
     id: row.id,
     source: "managed",
-    status: (isArticlePublic(row) ? "published" : row.status) as BlogManagedStatus,
+    status: row.status as BlogManagedStatus,
+    isPublic: isArticlePublic(row),
     legacySlug: row.legacySlug ?? undefined,
     slug: row.slug,
     title: row.title,
@@ -350,9 +352,9 @@ export async function updateBlogArticle(idValue: string, rawChanges: unknown, co
   return prisma.$transaction(async (tx) => {
     const current = await resolveArticle(tx, decodeURIComponent(idValue));
     if (!current || current.status === "removed") throw new Error("مقاله پیدا نشد.");
-    if (["in_review","approved","scheduled"].includes(current.status)) throw new Error("برای ویرایش مقاله در فرایند بررسی یا زمان‌بندی، ابتدا آن را به پیش‌نویس برگردانید.");
+    if (["in_review","approved","scheduled","published"].includes(current.status)) throw new Error("برای ویرایش مقاله در فرایند بررسی یا انتشار، ابتدا آن را به پیش‌نویس برگردانید یا انتشار را متوقف کنید.");
     const previous = snapshot(current);
-    if (changes.status && changes.status !== current.status && !(current.status==="scheduled" && isArticlePublic(current) && changes.status==="published")) throw new Error("تغییر وضعیت مقاله فقط از مسیر گردش‌کار انتشار مجاز است.");
+    if (changes.status && changes.status !== current.status) throw new Error("تغییر وضعیت مقاله فقط از مسیر گردش‌کار انتشار مجاز است.");
     const merged = blogArticleCreateSchema.parse({ ...editable(toPublicArticle(current)), ...changes, status: current.status });
     const nextSlug = normalizeBlogSlug(merged.slug);
     await availableSlug(tx, nextSlug, current.id);

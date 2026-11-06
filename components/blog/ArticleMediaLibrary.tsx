@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FileDropPasteArea } from "@/components/media/FileDropPasteArea";
 import { RuntimeImage } from "@/components/media/RuntimeImage";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
@@ -9,6 +9,7 @@ import { ImagePlus, RefreshCw, Loader2 } from "lucide-react";
 type MediaRow={id:string;url:string;name:string;altText:string;caption:string};
 type Props={onCover:(url:string)=>void;onInline:(url:string,alt:string,caption:string)=>void};
 export function ArticleMediaLibrary({onCover,onInline}:Props){
+  const fileInput=useRef<HTMLInputElement>(null);
   const [items,setItems]=useState<MediaRow[]>([]);
   const [loading,setLoading]=useState(true),[uploading,setUploading]=useState(false);
   const [progress,setProgress]=useState(0),[error,setError]=useState("");
@@ -31,7 +32,7 @@ export function ArticleMediaLibrary({onCover,onInline}:Props){
     const file=files[0];
     if(!file||uploading)return;
     if(!["image/jpeg","image/png","image/webp","image/gif"].includes(file.type)){setError("فقط تصاویر JPG، PNG، WebP و GIF پشتیبانی می‌شوند.");return;}
-    if(file.size>6*1024*1024){setError("حداکثر حجم تصویر ۶ مگابایت است.");return;}
+    if(file.size>4*1024*1024){setError("حداکثر حجم تصویر ۴ مگابایت است.");return;}
     setUploading(true);setProgress(0);setError("");
     const form=new FormData();
     form.set("file",file);form.set("kind","image");form.set("usage","gallery");
@@ -65,7 +66,9 @@ export function ArticleMediaLibrary({onCover,onInline}:Props){
       <label className="text-xs font-bold text-slate-700">توضیح تصویر<input className="admin-search-input mt-1" value={caption} maxLength={500} onChange={e=>setCaption(e.target.value)}/></label>
     </div>
     <FileDropPasteArea ariaLabel="آپلود تصویر مقاله با کشیدن، رهاکردن یا انتخاب فایل" disabled={uploading} onFiles={upload} className="rounded-xl border-2 border-dashed border-violet-200 bg-violet-50/50 p-6 text-center">
-      <ImagePlus className="mx-auto h-6 w-6 text-violet-700"/><p className="mt-2 text-xs font-black text-violet-700">تصویر را اینجا رها کنید یا برای انتخاب کلیک کنید</p>
+      <ImagePlus className="mx-auto h-6 w-6 text-violet-700"/>
+      <button type="button" disabled={uploading} onClick={()=>fileInput.current?.click()} className="mt-2 rounded-lg px-3 py-2 text-xs font-black text-violet-700 hover:bg-violet-100">انتخاب تصویر یا کشیدن و رها کردن فایل</button>
+      <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="sr-only" aria-label="انتخاب تصویر مقاله" disabled={uploading} onChange={event=>{const file=event.currentTarget.files?.[0];if(file)upload([file]);event.currentTarget.value="";}}/>
     </FileDropPasteArea>
     {uploading?<div className="text-xs font-bold text-violet-700"><Loader2 size={14} className="inline animate-spin"/> در حال آپلود: {progress.toLocaleString("fa-IR")}٪ <progress className="w-full" value={progress} max={100}/></div>:null}
     {error?<p role="alert" className="text-xs text-rose-700">{error}</p>:null}

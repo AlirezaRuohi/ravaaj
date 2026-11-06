@@ -31,6 +31,7 @@ type AdminBlogArticle = {
   id: string;
   source: "legacy" | "managed";
   status: BlogStatus;
+  isPublic: boolean;
   slug: string;
   title: string;
   excerpt: string;
@@ -333,7 +334,7 @@ function BlogList({ basePath, canWrite }: { basePath: string; canWrite: boolean 
                   <div className="mt-auto flex flex-wrap items-center justify-between gap-3">
                     <span className="truncate text-[11px] font-bold text-slate-400" dir="ltr">/blog/{article.slug}</span>
                     <div className="flex gap-2">
-                      {article.status === "published" ? (
+                      {article.isPublic ? (
                         <Link href={`/blog/${article.slug}`} target="_blank" className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-black text-slate-600 hover:bg-slate-50"><ExternalLink className="h-3.5 w-3.5" /> مشاهده</Link>
                       ) : null}
                       {canWrite ? (
@@ -561,7 +562,7 @@ function BlogEditor({ id, isNew, basePath, canPublish }: { id?: string; isNew: b
             <h2 className="text-sm font-black text-slate-900">انتشار و بررسی</h2>
             {article ? <div className="mt-3 flex flex-wrap gap-2"><StatusBadge status={article.status} /><Badge tone={article.source === "legacy" ? "slate" : "blue"}>{article.source === "legacy" ? "محتوای فعلی" : "CMS"}</Badge></div> : null}
             {article && !isNew ? <Link href={`${basePath}/${encodeURIComponent(article.id)}/preview`} target="_blank" className="mt-3 flex w-full justify-center rounded-xl border border-violet-200 p-3 text-xs font-black text-violet-700">پیش‌نمایش خصوصی مقاله</Link> : null}
-            <Button className="mt-4 w-full" onClick={save} disabled={saving || deleting || ["in_review","approved","scheduled"].includes(article?.status??"")} >{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}{isNew ? "ساخت مقاله" : "ذخیره تغییرات"}</Button>
+            <Button className="mt-4 w-full" onClick={save} disabled={saving || deleting || ["in_review","approved","scheduled","published"].includes(article?.status??"")} >{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}{isNew ? "ساخت مقاله" : "ذخیره تغییرات"}</Button>
             {article && !isNew ? <div className="mt-4 space-y-2 border-t border-violet-100 pt-4">
               <p className="text-xs font-bold leading-6 text-slate-500">متن را پیش از تغییر وضعیت ذخیره کنید. ویرایش محتوای تأییدشده یا زمان‌بندی‌شده فقط پس از بازگشت به پیش‌نویس ممکن است.</p>
               {(["draft","paused"].includes(article.status))?<Button className="w-full" variant="secondary" onClick={()=>void workflow("submit_review")} disabled={!!workflowing}>ارسال برای بررسی</Button>:null}

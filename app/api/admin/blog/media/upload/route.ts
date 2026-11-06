@@ -20,8 +20,8 @@ export async function POST(request:Request){
   if(!quota.allowed)return rateLimitResponse(quota.retryAfter);
   const form=await request.formData().catch(()=>null);
   const file=form?.get("file");
-  if(!(file instanceof File)||!["image/jpeg","image/png","image/webp","image/gif"].includes(file.type)||file.size>6*1024*1024){
-    return NextResponse.json({error:"تصویر باید JPG، PNG، WebP یا GIF و حداکثر ۶ مگابایت باشد."},{status:400});
+  if(!(file instanceof File)||!["image/jpeg","image/png","image/webp","image/gif"].includes(file.type)||file.size>4*1024*1024){
+    return NextResponse.json({error:"تصویر باید JPG، PNG، WebP یا GIF و حداکثر ۴ مگابایت باشد."},{status:400});
   }
   try{
     const extra={
