@@ -6,6 +6,7 @@ import RavajFooter from "@/components/layout/Footer";
 import RavajHeader from "@/components/layout/PublicHeader";
 import { RuntimeImage } from "@/components/media/RuntimeImage";
 import { ArticleRichContent } from "@/components/blog/ArticleRichContent";
+import { ArticleReadingTracker } from "@/components/blog/ArticleReadingTracker";
 import {
   getBlogArticleCoverPath,
   getBlogArticleRedirectBySlug,
@@ -150,8 +151,9 @@ export default async function BlogArticlePage({
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(structuredData) }}
       />
       <RavajHeader />
+      <ArticleReadingTracker articleId={article.id} />
       <main dir="rtl" lang="fa" className={`${styles.page} ${styles.articlePage}`}>
-        <article className={styles.articleShell} data-category={article.categoryKey}>
+        <article className={styles.articleShell} data-category={article.categoryKey} data-article-reading-shell>
           <nav aria-label="مسیر صفحه" className="mb-5 flex flex-wrap items-center gap-2 text-xs font-bold text-slate-500">
             <Link href="/" className="transition hover:text-violet-700">خانه</Link>
             <span aria-hidden="true">/</span>
@@ -187,7 +189,7 @@ export default async function BlogArticlePage({
             fetchPriority="high"
           />
 
-          <div className={styles.articleBody}>
+          <div className={styles.articleBody} data-article-reading-body>
             <ArticleRichContent document={article.richDocument} />
           </div>
 

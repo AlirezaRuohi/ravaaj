@@ -32,6 +32,7 @@ type AdminBlogArticle = {
   source: "legacy" | "managed";
   status: BlogStatus;
   isPublic: boolean;
+  views30?: number;
   slug: string;
   title: string;
   excerpt: string;
@@ -265,11 +266,12 @@ function BlogList({ basePath, canWrite }: { basePath: string; canWrite: boolean 
         title="مقالات مجله"
         description="ساخت، ویرایش، پیش‌نویس و انتشار مقاله‌های مجله رواج همراه با تنظیمات SEO و محتوای ساختاریافته."
         badge="CMS"
-        action={canWrite ? (
-          <Link href={`${basePath}/new`} className="inline-flex h-11 items-center gap-2 rounded-xl bg-violet-700 px-4 text-sm font-black text-white hover:bg-violet-800">
+        action={<div className="flex flex-wrap items-center gap-2">
+          <Link href={`${basePath}/analytics`} className="inline-flex h-11 items-center gap-2 rounded-xl border border-violet-200 bg-white px-4 text-sm font-black text-violet-700 hover:bg-violet-50">آمار بازدید مقالات</Link>
+          {canWrite ? <Link href={`${basePath}/new`} className="inline-flex h-11 items-center gap-2 rounded-xl bg-violet-700 px-4 text-sm font-black text-white hover:bg-violet-800">
             <FilePlus2 className="h-4 w-4" /> مقاله جدید
-          </Link>
-        ) : undefined}
+          </Link> : null}
+        </div>}
       />
 
       <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -332,7 +334,10 @@ function BlogList({ basePath, canWrite }: { basePath: string; canWrite: boolean 
                     <p className="mt-1 line-clamp-2 text-xs font-bold leading-6 text-slate-500">{article.excerpt}</p>
                   </div>
                   <div className="mt-auto flex flex-wrap items-center justify-between gap-3">
-                    <span className="truncate text-[11px] font-bold text-slate-400" dir="ltr">/blog/{article.slug}</span>
+                    <div className="flex flex-col gap-1">
+                      <span className="truncate text-[11px] font-bold text-slate-400" dir="ltr">/blog/{article.slug}</span>
+                      <Link href={`${basePath}/analytics?articleId=${encodeURIComponent(article.id)}`} className="text-[11px] font-bold text-violet-700 underline-offset-2 hover:underline">۳۰ روز اخیر: {(article.views30 ?? 0).toLocaleString("fa-IR")} بازدید • جزئیات</Link>
+                    </div>
                     <div className="flex gap-2">
                       {article.isPublic ? (
                         <Link href={`/blog/${article.slug}`} target="_blank" className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-black text-slate-600 hover:bg-slate-50"><ExternalLink className="h-3.5 w-3.5" /> مشاهده</Link>

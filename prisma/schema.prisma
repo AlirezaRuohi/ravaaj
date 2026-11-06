@@ -2564,11 +2564,35 @@ model Article {
   revisions        ArticleRevision[]
   slugAliases      ArticleSlugAlias[]
   media            ArticleMedia[]
+  analyticsVisits  ArticleAnalyticsVisit[]
 
   @@index([status, publishedAt])
   @@index([status, scheduledAt])
   @@index([categoryKey, status, publishedAt])
   @@map("articles")
+}
+
+// One valid reading session per article and UTC calendar day; no raw IP, URL or user agent stored.
+model ArticleAnalyticsVisit {
+  id             String    @id @default(cuid())
+  articleId      String
+  article        Article   @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  visitorHash    String
+  day            DateTime  @db.Date
+  firstSeenAt    DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  referrerSource String    @default("direct")
+  referrerHost   String    @default("")
+  maxScrollDepth Int       @default(0)
+  engagedSeconds Int       @default(0)
+  reachedEnd     Boolean   @default(false)
+  internalClicks Int       @default(0)
+
+  @@unique([articleId, visitorHash, day])
+  @@index([articleId, firstSeenAt])
+  @@index([articleId, day])
+  @@index([firstSeenAt])
+  @@map("article_analytics_visits")
 }
 
 model ArticleRevision {

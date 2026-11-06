@@ -888,6 +888,57 @@
           }
         }
       }
+    },
+    "/api/admin/blog/analytics": {
+      "get": {
+        "tags": [
+          "وبلاگ"
+        ],
+        "summary": "داشبورد معتبر بازدید و تعامل مقالات",
+        "description": "آمار ۲۴ساعته، ۷/۳۰روزه، بازدیدکننده یکتای تقریبی، زمان مطالعه، پایان مقاله، منابع و نمودار روزانه. فقط برای ادمین دارای مجوز مشاهده مقالات.",
+        "operationId": "admin_blog_analytics_get",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "articleId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "شناسه مقاله برای مشاهده گزارش اختصاصی؛ بدون این مقدار نمای کلی برمی‌گردد."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "گزارش آمار مقالات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "شناسه نامعتبر"
+          },
+          "401": {
+            "description": "ورود مدیر لازم است"
+          },
+          "403": {
+            "description": "مجوز مشاهده مقالات وجود ندارد"
+          },
+          "503": {
+            "description": "سرویس آمار در دسترس نیست"
+          }
+        }
+      }
     }
   }
 }

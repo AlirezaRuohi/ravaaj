@@ -310,11 +310,17 @@ export async function getBlogArticleRedirectBySlug(slugValue: string): Promise<s
   return alias?.article && isArticlePublic(alias.article) ? alias.article.slug : null;
 }
 
-export async function listAdminBlogArticles(): Promise<PublicBlogArticle[]> {
-  const rows = await prisma.article.findMany({
-    where: { status: { not: "removed" } }, orderBy: [{ updatedAt: "desc" }],
-  });
-  return rows.map(toPublicArticle);
+export async function listAdminBlogArticles(): Promise<Array<PublicBlogArticle & { views30: number }>> {
+  const [rows, counts] = await Promise.all([
+    prisma.article.findMany({where: { status: { not: "removed" } },orderBy: [{updatedAt: "desc"}]}),
+    prisma.articleAnalyticsVisit.groupBy({
+      by:["articleId"],
+      where:{firstSeenAt:{gte:new Date(Date.now()-30*86_400_000)}},
+      _count:{_all:true},
+    }),
+  ]);
+  const views=new Map(counts.map(c=>[c.articleId,c._count._all]));
+  return rows.map(row=>({...toPublicArticle(row),views30:views.get(row.id)??0}));
 }
 
 export async function getAdminBlogArticle(idValue: string): Promise<PublicBlogArticle | null> {
