@@ -58,7 +58,7 @@ ALTER TABLE "articles" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "article_revisions" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "article_slug_aliases" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "article_media" ENABLE ROW LEVEL SECURITY;
-DO $
+DO $article_roles$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
     REVOKE ALL ON "articles", "article_revisions", "article_slug_aliases", "article_media" FROM anon;
@@ -66,7 +66,7 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
     REVOKE ALL ON "articles", "article_revisions", "article_slug_aliases", "article_media" FROM authenticated;
   END IF;
-END $;
+END $article_roles$;
 
 -- Preserve previous CMS IDs, moderation state, JSON sections, and timestamps.
 -- Fail on slug conflicts, rather than silently overwriting content.
