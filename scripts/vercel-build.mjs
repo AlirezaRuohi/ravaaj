@@ -42,12 +42,6 @@ run(yarn, ["test:unit"]);
 run(yarn, ["quality:phase6"]);
 run(executable("next"), ["build"]);
 
-// Explicitly gated ONE-TIME bootstrap for the isolated SEO PR Preview only.
-// Never runs in Production or on other branches, and refuses any nonempty DB.
-if (process.env.RAVAAJ_SEO_PREVIEW_BOOTSTRAP === "seo-pr209-fresh-db-once-20261106") {
-  run(process.execPath, ["scripts/seo-preview-bootstrap.mjs"]);
-}
-
 if (isProductionDeployment) {
   // A historical admin repair was previously applied to Production without its
   // three original migration records. Reconcile only that reviewed drift and
