@@ -1,6 +1,7 @@
 "use client";
 
 import { EditorContent, useEditor } from "@tiptap/react";
+import { Extension } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import { Image } from "@tiptap/extension-image";
 import { TableKit } from "@tiptap/extension-table";
@@ -15,11 +16,15 @@ import {
   ImagePlus, Link2, Undo2, Redo2, AlignRight, AlignLeft, AlignCenter,
   Minus, Heading2, Heading3, Heading4, Eye, EyeOff,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { validateRichDoc, type RichNode } from "@/lib/blog/rich-document";
 
 type Props={value:RichNode;onChange:(value:RichNode)=>void;readonly?:boolean};
 const lowlight=createLowlight(common);
+const BlockDirection=Extension.create({
+  name:"ravaajBlockDirection",
+  addGlobalAttributes(){return [{types:["paragraph","heading"],attributes:{dir:{default:"rtl",parseHTML:(element:HTMLElement)=>element.getAttribute("dir")||"rtl",renderHTML:(attributes:Record<string,unknown>)=>({dir:attributes.dir==="ltr"?"ltr":"rtl"})}}}];},
+});
 const extensions=[
   StarterKit.configure({codeBlock:false,link:{openOnClick:false,autolink:true,defaultProtocol:"https"}}),
   Image.configure({allowBase64:false,inline:false}),
@@ -28,11 +33,13 @@ const extensions=[
   Placeholder.configure({placeholder:"داستانت را اینجا بنویس…"}),
   CharacterCount,
   Typography,
+  BlockDirection,
   CodeBlockLowlight.configure({lowlight}),
 ];
 
 export function PersianArticleEditor({value,onChange,readonly=false}:Props){
   const [preview,setPreview]=useState(false);
+  const lastEmitted=useRef("");
   const editor=useEditor({
     immediatelyRender:false,
     extensions,
@@ -40,13 +47,15 @@ export function PersianArticleEditor({value,onChange,readonly=false}:Props){
     editable:!readonly,
     editorProps:{attributes:{class:"ravaaj-tiptap-content",dir:"rtl",lang:"fa",role:"textbox","aria-label":"متن مقاله"}},
     onUpdate:({editor})=>{
-      try{onChange(validateRichDoc(editor.getJSON()))}catch{/* Invalid interim selection is not persisted. */}
+      try { const doc=validateRichDoc(editor.getJSON());lastEmitted.current=JSON.stringify(doc);onChange(doc); }catch{/* Invalid interim selection is not persisted. */}
     },
   });
   useEffect(()=>{
     if(!editor)return;
     const incoming=JSON.stringify(value);
+    if(incoming === lastEmitted.current) return;
     if(JSON.stringify(editor.getJSON())!==incoming)editor.commands.setContent(value,{emitUpdate:false});
+    lastEmitted.current=incoming;
   },[editor,value]);
   const count=editor?.storage.characterCount.characters()??0;
   const buttons=useMemo(()=>[
@@ -68,6 +77,11 @@ export function PersianArticleEditor({value,onChange,readonly=false}:Props){
     {title:"بازگردانی",icon:Undo2,active:()=>false,action:()=>editor?.chain().focus().undo().run()},
     {title:"تکرار",icon:Redo2,active:()=>false,action:()=>editor?.chain().focus().redo().run()},
   ],[editor]);
+  function setDirection(dir:"rtl"|"ltr"){
+    if(!editor)return;
+    const type=editor.isActive("heading")?"heading":"paragraph";
+    editor.chain().focus().updateAttributes(type,{dir}).run();
+  }
   function link(){
     if(!editor)return;
     const href=window.prompt("آدرس لینک (https:// یا /):",editor.getAttributes("link").href||"");
@@ -88,6 +102,8 @@ export function PersianArticleEditor({value,onChange,readonly=false}:Props){
   return <div dir="rtl" lang="fa" className="overflow-hidden rounded-2xl border border-violet-200 bg-white shadow-sm">
     {!readonly&&<div role="toolbar" aria-label="ابزارهای ویرایش متن" className="flex flex-wrap items-center gap-1 border-b border-violet-100 bg-slate-50 p-2">
       {buttons.map(b=><button key={b.title} type="button" title={b.title} aria-label={b.title} aria-pressed={Boolean(b.active())} onClick={b.action} className={"grid h-9 w-9 place-items-center rounded-lg transition "+(b.active()?"bg-violet-700 text-white":"text-slate-600 hover:bg-violet-100")}><b.icon size={17}/></button>)}
+      <button type="button" onClick={()=>setDirection("rtl")} title="جهت فارسی (RTL)" aria-label="جهت نوشتن راست‌به‌چپ" className="rounded-lg px-2 py-2 text-xs font-black hover:bg-violet-100">RTL</button>
+      <button type="button" onClick={()=>setDirection("ltr")} title="جهت انگلیسی (LTR)" aria-label="جهت نوشتن چپ‌به‌راست" className="rounded-lg px-2 py-2 text-xs font-black hover:bg-violet-100">LTR</button>
       <button type="button" onClick={link} title="لینک" aria-label="افزودن لینک" className="grid h-9 w-9 place-items-center rounded-lg hover:bg-violet-100"><Link2 size={17}/></button>
       <button type="button" onClick={image} title="تصویر" aria-label="افزودن تصویر" className="grid h-9 w-9 place-items-center rounded-lg hover:bg-violet-100"><ImagePlus size={17}/></button>
       <button type="button" onClick={()=>setPreview(x=>!x)} title="پیش‌نمایش بدون نوار ابزار" className="mr-auto inline-flex h-9 items-center gap-1 rounded-lg px-3 text-xs font-bold hover:bg-violet-100">{preview?<EyeOff size={16}/>:<Eye size={16}/>} {preview?"ویرایش":"پیش‌نمایش"}</button>

@@ -357,6 +357,9 @@ function BlogEditor({ id, isNew, basePath }: { id?: string; isNew: boolean; base
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [draftReady, setDraftReady] = useState(false);
+  const [localSavedAt, setLocalSavedAt] = useState("");
+  const storageKey = `ravaaj:article-editor:${id || "new"}`;
 
   useEffect(() => {
     if (isNew || !id) return;
@@ -384,6 +387,32 @@ function BlogEditor({ id, isNew, basePath }: { id?: string; isNew: boolean; base
     };
   }, [id, isNew]);
 
+  useEffect(() => {
+    if (loading) return;
+    try {
+      const saved=window.localStorage.getItem(storageKey);
+      if(saved){
+        const entry=JSON.parse(saved) as {savedAt?:number;draft?:Draft};
+        const remoteTime=article ? Date.parse(article.updatedAt) || 0 : 0;
+        if(entry.draft && typeof entry.savedAt === "number" && entry.savedAt > remoteTime + 1000 && window.confirm("پیش‌نویس ذخیره‌شده در این مرورگر پیدا شد. مایلید آن را بازیابی کنید؟")){
+          setDraft(entry.draft);
+          setMessage("پیش‌نویس محلی بازیابی شد؛ برای ثبت آن روی سرور دکمه ذخیره را بزنید.");
+        }
+      }
+    }catch{ /* Private browsing may deny local storage. */ }
+    setDraftReady(true);
+    // The saved draft is deliberately read once per article, after remote content loads.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[loading,storageKey]);
+
+  useEffect(() => {
+    if(!draftReady || loading || saving) return;
+    const timer=window.setTimeout(()=>{
+      try{window.localStorage.setItem(storageKey,JSON.stringify({savedAt:Date.now(),draft}));setLocalSavedAt("پیش‌نویس موقت در این مرورگر نگهداری شد.");}catch{/* Storage quota or private mode: explicit server save stays available. */}
+    },1100);
+    return ()=>window.clearTimeout(timer);
+  },[draft,draftReady,loading,saving,storageKey]);
+
   const coverPreview = draft.coverImage.trim() || (draft.slug.trim() ? getBlogArticleImagePath(normalizeSlug(draft.slug)) : "");
 
   async function save() {
@@ -403,6 +432,8 @@ function BlogEditor({ id, isNew, basePath }: { id?: string; isNew: boolean; base
       setArticle(saved);
       setDraft(articleToDraft(saved));
       setMessage(String(body.message ?? "تغییرات ذخیره شد."));
+      try{window.localStorage.removeItem(storageKey);}catch{}
+      setLocalSavedAt("");
       if (isNew) router.replace(`${basePath}/${encodeURIComponent(saved.id)}`);
       router.refresh();
     } catch (saveError) {
@@ -489,6 +520,7 @@ function BlogEditor({ id, isNew, basePath }: { id?: string; isNew: boolean; base
             {article ? <div className="mt-3 flex flex-wrap gap-2"><StatusBadge status={article.status} /><Badge tone={article.source === "legacy" ? "slate" : "blue"}>{article.source === "legacy" ? "محتوای فعلی" : "CMS"}</Badge></div> : null}
             <Button className="mt-4 w-full" onClick={save} disabled={saving || deleting}>{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}{isNew ? "ساخت مقاله" : "ذخیره تغییرات"}</Button>
             {!isNew ? <Button className="mt-2 w-full" variant="danger" onClick={remove} disabled={saving || deleting}>{deleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}حذف مقاله</Button> : null}
+            {localSavedAt ? <p role="status" className="mt-3 text-center text-[11px] font-bold leading-6 text-slate-500">{localSavedAt}<br/>انتشار و ذخیره در سایت فقط با دکمه بالا انجام می‌شود.</p>:null}
             <Link href={basePath} className="mt-2 inline-flex h-10 w-full items-center justify-center rounded-xl text-xs font-black text-slate-500 hover:bg-slate-50">انصراف</Link>
           </Card>
         </div>
