@@ -1,4 +1,5 @@
 import React from "react";
+import { RuntimeImage } from "@/components/media/RuntimeImage";
 import { validateRichDoc, type RichNode } from "@/lib/blog/rich-document";
 
 const inline=(node:RichNode,key:number):React.ReactNode=>{
@@ -33,7 +34,7 @@ function renderNode(node:RichNode,key:number):React.ReactNode{
     case "codeBlock":return <pre key={key} dir="ltr"><code>{c}</code></pre>;
     case "hardBreak":return <br key={key}/>;
     case "horizontalRule":return <hr key={key}/>;
-    case "image":return <figure key={key}><img loading="lazy" src={String(attr.src)} alt={String(attr.alt??"")} className="max-w-full rounded-xl"/>{attr.title?<figcaption>{String(attr.title)}</figcaption>:null}</figure>;
+    case "image":return <figure key={key}><RuntimeImage loading="lazy" src={String(attr.src)} alt={String(attr.alt??"")} className="max-w-full rounded-xl"/>{attr.title?<figcaption>{String(attr.title)}</figcaption>:null}</figure>;
     case "table":return <div key={key} className="my-5 overflow-x-auto"><table className="w-full border-collapse">{c}</table></div>;
     case "tableRow":return <tr key={key}>{c}</tr>;
     case "tableCell":return <td key={key} colSpan={Number(attr.colspan)||1} rowSpan={Number(attr.rowspan)||1} className="border border-violet-200 p-3">{c}</td>;
