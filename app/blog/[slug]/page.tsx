@@ -14,9 +14,10 @@ import {
   listPublishedBlogArticles,
 } from "@/lib/blog/article-store";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
+import { getPublicSiteUrl } from "@/lib/site-url";
 import styles from "../blog.module.css";
 
-const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.ravaaj.ir").replace(/\/$/, "");
+const SITE_URL = getPublicSiteUrl();
 
 const LEGACY_SEO_TITLES: Record<string, string> = {
   "get-useful-user-feedback": "چطور بازخورد مفید کاربران بگیریم؟",
@@ -43,6 +44,7 @@ export async function generateMetadata({
   if (!article) return {};
 
   const imagePath = getBlogArticleCoverPath(article);
+  const articleUrl = `${SITE_URL}/blog/${encodeURIComponent(article.slug)}`;
   const seoTitle = article.source === "legacy"
     ? LEGACY_SEO_TITLES[article.slug] || article.seoTitle || article.title
     : article.seoTitle || article.title;
@@ -51,11 +53,11 @@ export async function generateMetadata({
     title: `${seoTitle} | مجله رواج`,
     description: article.seoDescription || article.excerpt,
     keywords: article.seoKeywords,
-    alternates: { canonical: `/blog/${article.slug}` },
+    alternates: { canonical: articleUrl },
     openGraph: {
       title: seoTitle,
       description: article.seoDescription || article.excerpt,
-      url: `/blog/${article.slug}`,
+      url: articleUrl,
       type: "article",
       siteName: "رواج",
       locale: "fa_IR",
@@ -97,6 +99,7 @@ export default async function BlogArticlePage({
 
   const imagePath = getBlogArticleCoverPath(article);
   const imageUrl = absoluteUrl(imagePath);
+  const articleUrl = `${SITE_URL}/blog/${encodeURIComponent(article.slug)}`;
   const publishedLabel = new Intl.DateTimeFormat("fa-IR", {
     year: "numeric",
     month: "long",
@@ -127,7 +130,7 @@ export default async function BlogArticlePage({
         datePublished: article.publishedAt,
         dateModified: article.updatedAt,
         inLanguage: "fa-IR",
-        mainEntityOfPage: `${SITE_URL}/blog/${article.slug}`,
+        mainEntityOfPage: articleUrl,
         articleSection: article.category,
         keywords: article.seoKeywords.join(", "),
         author: { "@id": `${SITE_URL}#organization` },
@@ -138,7 +141,7 @@ export default async function BlogArticlePage({
         itemListElement: [
           { "@type": "ListItem", position: 1, name: "خانه", item: SITE_URL },
           { "@type": "ListItem", position: 2, name: "مجله رواج", item: `${SITE_URL}/blog` },
-          { "@type": "ListItem", position: 3, name: article.title, item: `${SITE_URL}/blog/${article.slug}` },
+          { "@type": "ListItem", position: 3, name: article.title, item: articleUrl },
         ],
       },
     ],
@@ -209,7 +212,7 @@ export default async function BlogArticlePage({
               {relatedArticles.map((related) => (
                 <Link
                   key={related.slug}
-                  href={`/blog/${related.slug}`}
+                  href={`/blog/${encodeURIComponent(related.slug)}`}
                   className="rounded-2xl border border-violet-100 bg-white p-4 text-sm font-black leading-7 text-slate-800 shadow-[0_10px_28px_rgba(43,31,93,.04)] transition hover:-translate-y-0.5 hover:border-violet-300 hover:text-violet-700"
                 >
                   {related.title}

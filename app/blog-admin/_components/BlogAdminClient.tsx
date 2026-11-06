@@ -267,6 +267,7 @@ function BlogList({ basePath, canWrite }: { basePath: string; canWrite: boolean 
         description="ساخت، ویرایش، پیش‌نویس و انتشار مقاله‌های مجله رواج همراه با تنظیمات SEO و محتوای ساختاریافته."
         badge="CMS"
         action={<div className="flex flex-wrap items-center gap-2">
+          <Link href={`${basePath}/seo`} className="inline-flex h-11 items-center gap-2 rounded-xl border border-violet-200 bg-white px-4 text-sm font-black text-violet-700 hover:bg-violet-50">بررسی سئوی مقالات</Link>
           <Link href={`${basePath}/analytics`} className="inline-flex h-11 items-center gap-2 rounded-xl border border-violet-200 bg-white px-4 text-sm font-black text-violet-700 hover:bg-violet-50">آمار بازدید مقالات</Link>
           {canWrite ? <Link href={`${basePath}/new`} className="inline-flex h-11 items-center gap-2 rounded-xl bg-violet-700 px-4 text-sm font-black text-white hover:bg-violet-800">
             <FilePlus2 className="h-4 w-4" /> مقاله جدید

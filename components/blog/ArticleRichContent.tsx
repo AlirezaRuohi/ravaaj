@@ -11,7 +11,11 @@ const inline=(node:RichNode,key:number):React.ReactNode=>{
       if(mark.type==="strike")element=<s key={key}>{element}</s>;
       if(mark.type==="underline")element=<u key={key}>{element}</u>;
       if(mark.type==="code")element=<code key={key} dir="ltr">{element}</code>;
-      if(mark.type==="link")element=<a key={key} href={String(mark.attrs?.href??"#")} rel="noopener noreferrer nofollow" target="_blank">{element}</a>;
+      if(mark.type==="link"){
+        const href=String(mark.attrs?.href??"#");
+        const external=/^https?:\/\//i.test(href);
+        element=<a key={key} href={href} rel={external?"noopener noreferrer":undefined} target={external?"_blank":undefined}>{element}</a>;
+      }
     }
     return element;
   }
