@@ -32,7 +32,7 @@ async function inspectEmptyDatabase(label, url) {
   const db = new PrismaClient({ datasources: { db: { url } } });
   try {
     const result = await db.$queryRawUnsafe(
-      "SELECT current_database() AS name, count(*)::integer AS tables FROM pg_catalog.pg_tables WHERE schemaname = 'public' GROUP BY current_database()"
+      "SELECT current_database() AS name, (SELECT count(*)::integer FROM pg_catalog.pg_tables WHERE schemaname = 'public') AS tables"
     );
     if (result.length !== 1 || result[0].tables !== 0) {
       throw new Error(`${label}: refusing to migrate an existing or nonempty database.`);
