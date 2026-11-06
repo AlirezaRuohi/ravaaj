@@ -23,7 +23,7 @@
     "media:repair": "tsx scripts/media-audit.ts --apply",
     "media:inventory": "tsx scripts/media-inventory.ts",
     "test": "yarn test:unit && yarn test:payments",
-    "test:unit": "yarn test:campaigns && yarn test:auth && yarn test:validation && yarn test:notifications && yarn test:media && yarn test:maintenance && yarn test:payments-unit && yarn test:release && yarn test:database-contracts && yarn test:product-analytics && yarn test:revenue",
+    "test:unit": "yarn test:campaigns && yarn test:auth && yarn test:validation && yarn test:notifications && yarn test:media && yarn test:maintenance && yarn test:payments-unit && yarn test:release && yarn test:database-contracts && yarn test:product-analytics && yarn test:revenue && yarn test:seo",
     "test:campaigns": "node --import tsx --test lib/campaign-finance.test.ts lib/campaign-publication.test.ts lib/campaign-rules.test.ts lib/campaign-schema.test.ts lib/campaign-operations.test.ts lib/campaign-access-policy.test.ts lib/admin/campaign-stop-policy.test.ts lib/campaign-submission-validation.test.ts",
     "test:auth": "node --import tsx --test lib/auth/identity.test.ts lib/auth/email-otp-template.test.ts lib/auth/otp.test.ts lib/auth/password-policy.test.ts lib/auth/admin-entry-path.test.ts lib/auth/admin-session-cookie.test.ts lib/auth/admin-rbac.test.ts lib/auth/admin-session-side-effects.test.ts lib/auth/admin-mfa-resend-contract.test.ts lib/admin/provisional-owners.test.ts lib/invitations/personal.test.ts lib/site-url.test.ts lib/auth/referral-analytics.test.ts lib/public-profiles/portfolio-links.test.ts lib/communications/newsletter.test.ts lib/communications/normalized-storage.test.ts lib/data/discussion-security.test.ts app/manifest.test.ts",
     "test:media": "node --import tsx --test lib/media/*.test.ts lib/products/submission-validation.test.ts tests/integration/media-upload-flow.test.ts",
@@ -72,7 +72,8 @@
     "rawag-plus:migration-rehearsal": "tsx scripts/verify-database-backup.ts --migrate --rawag-plus-preflight",
     "test:mobile": "playwright test tests/mobile",
     "test:notifications": "node --import tsx --test lib/notifications/*.test.ts",
-    "pwa:icons": "node scripts/prepare-pwa-icons.mjs"
+    "pwa:icons": "node scripts/prepare-pwa-icons.mjs",
+    "test:seo": "node --import tsx --test lib/seo/*.test.ts"
   },
   "dependencies": {
     "@prisma/client": "6.19.3",
