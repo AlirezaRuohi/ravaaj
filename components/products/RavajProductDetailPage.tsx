@@ -43,6 +43,7 @@ import { ImageLightbox } from "@/components/media/ImageLightbox";
 import { EntityBreadcrumb } from "@/components/shared/EntityBreadcrumb";
 import { PublicExternalValue } from "@/components/shared/PublicExternalValue";
 import { withRawagReferral } from "@/lib/links/public-external-link";
+import { getCanonicalProductUrl } from "@/lib/seo/product-url";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { discussionAnchorId, readDiscussionDeepLinkId, scrollToDiscussionDeepLink } from "@/lib/discussion-deep-link";
 import { createProductAnalyticsEvent, ensureAnalyticsSession, readProductAnalyticsContext, sendProductAnalyticsEvent } from "@/lib/product-analytics/browser";
@@ -2201,8 +2202,7 @@ function SimilarProductsTab({ products }: { products: SimilarProduct[] }) {
 
 function ShareCard({ product }: { product: ProductDetail }) {
   const [copied, setCopied] = useState(false);
-  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.ravaaj.ir").replace(/\/$/, "");
-  const url = `${siteUrl}/products/${product.slug}`;
+  const url = getCanonicalProductUrl(product.slug);
   const handleCopy = async () => {
     recordProductBrowserEvent(product, "intent_share_product", "share");
     try {
