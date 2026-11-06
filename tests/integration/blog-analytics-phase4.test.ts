@@ -29,6 +29,11 @@ test("one visitor on the same article/day counts once despite repeated views", {
  assert.equal(await db.articleAnalyticsVisit.count({where:{articleId}}),1);
  assert.equal(await recordArticleView(articleId,second,"https://ravaaj.ir/blog","www.ravaaj.ir"),true);
  assert.equal(await db.articleAnalyticsVisit.count({where:{articleId}}),2);
+ assert.equal(await updateArticleReading(articleId,first,{seconds:1800,depth:100,completed:true}),true);
+ const premature=await db.articleAnalyticsVisit.findFirstOrThrow({where:{articleId},orderBy:{firstSeenAt:"asc"}});
+ assert.ok(premature.engagedSeconds<=7);
+ assert.equal(premature.reachedEnd,false);
+ await db.articleAnalyticsVisit.updateMany({where:{articleId,visitorHash:premature.visitorHash},data:{firstSeenAt:new Date(Date.now()-65_000)}});
  assert.equal(await updateArticleReading(articleId,first,{seconds:40,depth:95,completed:true}),true);
  assert.equal(await recordArticleInternalClick(articleId,first),true);
  const stats=await getArticleAnalytics({articleId});
