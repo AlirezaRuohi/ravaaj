@@ -54,7 +54,7 @@ export async function generateMetadata({ params }: ProductPageProps) {
     description: desc,
     keywords,
     category: product.category || product.kind || "محصول",
-    alternates: { canonical },
+    alternates: { canonical: canonical },
     robots: {
       index: indexable,
       follow: true,
