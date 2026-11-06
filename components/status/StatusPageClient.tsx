@@ -284,10 +284,7 @@ export default function StatusPageClient({ initialStatus }: Props) {
               <div className="flex min-w-0 items-center gap-3">
                 <span aria-hidden="true" className="h-9 w-1 shrink-0 rounded-full bg-violet-500/80" />
                 <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <p className="text-[10px] font-black text-slate-400 sm:text-[11px]">وضعیت سرویس‌ها</p>
-                    <span className="rounded-full border border-violet-100 bg-violet-50/90 px-2 py-0.5 text-[9px] font-black leading-4 text-violet-600 sm:text-[10px]">هر ۵ دقیقه</span>
-                  </div>
+                  <p className="text-[10px] font-black text-slate-400 sm:text-[11px]">وضعیت سرویس‌ها</p>
                   <p className="mt-0.5 text-[12px] font-black text-slate-800 sm:text-[13px]">پایش خودکار رواج</p>
                 </div>
               </div>
