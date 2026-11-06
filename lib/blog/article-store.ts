@@ -5,12 +5,13 @@ import { blogCategories, type BlogArticle, type BlogArticleSection, type BlogCat
 import { getBlogArticleImagePath } from "@/app/blog/articleSeo";
 import { appendAdminAudit, type AdminAuditContext } from "@/lib/admin/audit-service";
 import { prisma } from "@/lib/db/prisma";
+import { ARTICLE_STATUSES, articlePublicWhere, isArticlePublic, effectivePublishedAt, transitionArticleStatus, type ArticleAction, type ArticleStatus } from "@/lib/blog/article-workflow";
 import { richDocumentSchema, sectionsToRichDocument, richDocumentToSections, validateRichDoc, type RichNode } from "@/lib/blog/rich-document";
 
 export const BLOG_ARTICLE_ENTITY = "blogArticle";
 export const BLOG_CATEGORY_KEYS = ["product", "marketing", "users", "growth", "operations"] as const;
-export const BLOG_ADMIN_STATUSES = ["draft", "published", "paused"] as const;
-const BLOG_STORED_STATUSES = ["draft", "published", "paused", "removed"] as const;
+export const BLOG_ADMIN_STATUSES = ["draft", "in_review", "approved", "scheduled", "published", "paused"] as const;
+const BLOG_STORED_STATUSES = ARTICLE_STATUSES;
 
 export type BlogManagedStatus = (typeof BLOG_STORED_STATUSES)[number];
 export type BlogContentLink = { label: string; url: string };
@@ -29,6 +30,8 @@ export type PublicBlogArticle = Omit<BlogArticle, "sections"> & {
   seoDescription: string;
   seoKeywords: string[];
   publishedAt: string;
+  scheduledAt: string | null;
+  reviewedAt: string | null;
   updatedAt: string;
 };
 
@@ -76,6 +79,8 @@ type StoredArticleData = BlogArticleWriteInput & {
   id: string;
   legacySlug?: string;
   publishedAt: string | null;
+  scheduledAt: string | null;
+  reviewedAt: string | null;
   createdAt: string;
   updatedAt: string;
   updatedBy?: string;
@@ -144,7 +149,7 @@ function toPublicArticle(row: Article): PublicBlogArticle {
   return {
     id: row.id,
     source: "managed",
-    status: row.status as BlogManagedStatus,
+    status: (isArticlePublic(row) ? "published" : row.status) as BlogManagedStatus,
     legacySlug: row.legacySlug ?? undefined,
     slug: row.slug,
     title: row.title,
@@ -160,7 +165,9 @@ function toPublicArticle(row: Article): PublicBlogArticle {
     seoTitle: row.seoTitle || row.title,
     seoDescription: row.seoDescription || row.excerpt,
     seoKeywords: row.seoKeywords.length ? row.seoKeywords : [category.label, "مجله رواج", "ساخت محصول", "رواج"],
-    publishedAt: row.publishedAt?.toISOString() ?? row.createdAt.toISOString(),
+    publishedAt: effectivePublishedAt(row).toISOString(),
+    scheduledAt: row.scheduledAt?.toISOString() ?? null,
+    reviewedAt: row.reviewedAt?.toISOString() ?? null,
     updatedAt: row.updatedAt.toISOString(),
   };
 }
@@ -194,9 +201,12 @@ function snapshot(row: Article): StoredArticleData {
   const current = toPublicArticle(row);
   return {
     ...editable(current),
+    status: row.status as BlogManagedStatus,
     id: row.id,
     legacySlug: row.legacySlug ?? undefined,
     publishedAt: row.publishedAt?.toISOString() ?? null,
+    scheduledAt: row.scheduledAt?.toISOString() ?? null,
+    reviewedAt: row.reviewedAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
     updatedBy: row.updatedByAdminId ?? undefined,
@@ -234,6 +244,22 @@ async function syncCoverMedia(tx: ArticleTx, articleId: string, before: string, 
   }
 }
 
+async function syncInlineMedia(tx:ArticleTx, articleId:string, doc?:RichNode) {
+  const urls=new Map<string,{url:string;altText:string;sortOrder:number}>();
+  function walk(node:RichNode){
+    if(node.type==="image"){
+      const url=String(node.attrs?.src??"");
+      if(url && !urls.has(url))urls.set(url,{url,altText:String(node.attrs?.alt??"").slice(0,250),sortOrder:urls.size});
+    }
+    for(const child of node.content??[])walk(child);
+  }
+  if(doc)walk(doc);
+  await tx.articleMedia.deleteMany({where:{articleId,role:"inline"}});
+  if(urls.size)await tx.articleMedia.createMany({
+    data:[...urls.values()].map(v=>({articleId,role:"inline",...v})),
+  });
+}
+
 async function revision(tx: ArticleTx, row: Article, actorAdminId?: string) {
   await tx.articleRevision.create({
     data: {
@@ -262,7 +288,7 @@ export function getBlogArticleCoverPath(article: Pick<PublicBlogArticle, "slug" 
 
 export async function listPublishedBlogArticles(): Promise<PublicBlogArticle[]> {
   const rows = await prisma.article.findMany({
-    where: { status: "published" },
+    where: articlePublicWhere(),
     orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
   });
   return rows.map(toPublicArticle);
@@ -271,15 +297,15 @@ export async function listPublishedBlogArticles(): Promise<PublicBlogArticle[]> 
 export async function getPublicBlogArticleBySlug(slugValue: string): Promise<PublicBlogArticle | null> {
   const slug = normalizeBlogSlug(slugValue);
   const row = await prisma.article.findUnique({ where: { slug } });
-  return row?.status === "published" ? toPublicArticle(row) : null;
+  return row && isArticlePublic(row) ? toPublicArticle(row) : null;
 }
 
 export async function getBlogArticleRedirectBySlug(slugValue: string): Promise<string | null> {
   const alias = await prisma.articleSlugAlias.findUnique({
     where: { slug: normalizeBlogSlug(slugValue) },
-    include: { article: { select: { slug: true, status: true } } },
+    include: { article: { select: { slug: true, status: true, scheduledAt: true } } },
   });
-  return alias?.article.status === "published" ? alias.article.slug : null;
+  return alias?.article && isArticlePublic(alias.article) ? alias.article.slug : null;
 }
 
 export async function listAdminBlogArticles(): Promise<PublicBlogArticle[]> {
@@ -297,6 +323,7 @@ export async function getAdminBlogArticle(idValue: string): Promise<PublicBlogAr
 
 export async function createBlogArticle(rawInput: unknown, context: AdminAuditContext) {
   const input = blogArticleCreateSchema.parse(rawInput);
+  if (input.status !== "draft") throw new Error("مقاله جدید ابتدا باید به‌صورت پیش‌نویس ساخته شود.");
   const id = `BLOG-${randomUUID()}`;
   return prisma.$transaction(async (tx) => {
     const slug = normalizeBlogSlug(input.slug);
@@ -309,6 +336,7 @@ export async function createBlogArticle(rawInput: unknown, context: AdminAuditCo
     });
     await revision(tx, row, context.actorAdminId);
     await syncCoverMedia(tx, id, "", row.coverImage, row.title);
+    await syncInlineMedia(tx, id, input.richDocument);
     await appendAdminAudit(tx, context, {
       actionType: "blog.article.create", targetEntity: BLOG_ARTICLE_ENTITY,
       targetId: id, after: snapshot(row),
@@ -322,8 +350,10 @@ export async function updateBlogArticle(idValue: string, rawChanges: unknown, co
   return prisma.$transaction(async (tx) => {
     const current = await resolveArticle(tx, decodeURIComponent(idValue));
     if (!current || current.status === "removed") throw new Error("مقاله پیدا نشد.");
+    if (["in_review","approved","scheduled"].includes(current.status)) throw new Error("برای ویرایش مقاله در فرایند بررسی یا زمان‌بندی، ابتدا آن را به پیش‌نویس برگردانید.");
     const previous = snapshot(current);
-    const merged = blogArticleCreateSchema.parse({ ...editable(toPublicArticle(current)), ...changes });
+    if (changes.status && changes.status !== current.status && !(current.status==="scheduled" && isArticlePublic(current) && changes.status==="published")) throw new Error("تغییر وضعیت مقاله فقط از مسیر گردش‌کار انتشار مجاز است.");
+    const merged = blogArticleCreateSchema.parse({ ...editable(toPublicArticle(current)), ...changes, status: current.status });
     const nextSlug = normalizeBlogSlug(merged.slug);
     await availableSlug(tx, nextSlug, current.id);
     const publishedAt = merged.status === "published" ? current.publishedAt ?? new Date() : current.publishedAt;
@@ -344,6 +374,7 @@ export async function updateBlogArticle(idValue: string, rawChanges: unknown, co
     const row = await tx.article.findUniqueOrThrow({ where: { id: current.id } });
     await revision(tx, row, context.actorAdminId);
     await syncCoverMedia(tx, row.id, current.coverImage, row.coverImage, row.title);
+    await syncInlineMedia(tx, row.id, merged.richDocument);
     await appendAdminAudit(tx, context, {
       actionType: "blog.article.update", targetEntity: BLOG_ARTICLE_ENTITY,
       targetId: current.id, before: previous, after: snapshot(row),
@@ -440,5 +471,44 @@ export async function manageArchivedBlogArticle(
     }
     await tx.adminRecord.delete({ where: { id: archive.id } });
     return { id, action };
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
+}
+
+/** Role-checked API controls workflow transitions; the generic PATCH cannot publish. */
+export async function transitionBlogArticle(
+  idValue: string,
+  action: ArticleAction,
+  options: { scheduledAt?: string | null; reason?: string },
+  context: AdminAuditContext,
+) {
+  return prisma.$transaction(async (tx) => {
+    const current = await resolveArticle(tx, decodeURIComponent(idValue));
+    if (!current || current.status === "removed") throw new Error("مقاله پیدا نشد.");
+    const before = snapshot(current);
+    const change = transitionArticleStatus(current.status as ArticleStatus, { action, ...options });
+    const at = new Date();
+    const applied = await tx.article.updateMany({
+      where: { id: current.id, version: current.version, status: current.status },
+      data: {
+        status: change.status,
+        scheduledAt: change.scheduledAt,
+        publishedAt: change.status === "published" ? (current.publishedAt ?? at) : current.publishedAt,
+        reviewedAt: action === "approve" ? at : current.reviewedAt,
+        reviewedByAdminId: action === "approve" ? context.actorAdminId ?? null : current.reviewedByAdminId,
+        updatedByAdminId: context.actorAdminId,
+        version: { increment: 1 },
+      },
+    });
+    if (applied.count !== 1) throw new Error("مقاله هم‌زمان توسط مدیر دیگری تغییر کرده است؛ صفحه را تازه‌سازی کنید.");
+    const updated = await tx.article.findUniqueOrThrow({ where: { id: current.id } });
+    await revision(tx, updated, context.actorAdminId);
+    await appendAdminAudit(tx, context, {
+      actionType: `blog.article.workflow.${action}`,
+      targetEntity: BLOG_ARTICLE_ENTITY,
+      targetId: current.id,
+      before, after: snapshot(updated),
+      reason: options.reason?.trim().slice(0, 1200),
+    });
+    return toPublicArticle(updated);
   }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
 }

@@ -49,7 +49,7 @@ test("migration seeds the original ten articles with their canonical URLs and in
 
 test("article CRUD, unique slugs, revisions, redirects, archive, restore and purge work with the normalized model", { skip: !enabled }, async () => {
   const {
-    createBlogArticle, updateBlogArticle, getPublicBlogArticleBySlug,
+    createBlogArticle, updateBlogArticle, transitionBlogArticle, getPublicBlogArticleBySlug,
     getBlogArticleRedirectBySlug,
   } = await import("@/lib/blog/article-store");
   const { stageExtendedDeletion, manageExtendedDeletion } = await import("@/lib/admin/deletion-archive-extended");
@@ -63,6 +63,10 @@ test("article CRUD, unique slugs, revisions, redirects, archive, restore and pur
     sections: [{ heading: "مقدمه", paragraphs: ["این محتوای ساختاریافته برای تست کامل چرخه حیات ذخیره می‌شود."], links: [] }],
     seoTitle: "عنوان سئو تست", seoDescription: "توضیحات تست", seoKeywords: ["رواج", "مقاله"],
     status: "draft",
+    richDocument:{type:"doc",content:[
+      {type:"paragraph",content:[{type:"text",text:"محتوای کامل فارسی برای بررسی ذخیره مقاله در CMS رواج."}]},
+      {type:"image",attrs:{src:"/media/article-phase3-test.png",alt:"تصویر آزمایشی"}}
+    ]},
   }, actor);
   assert.ok(created);
   assert.equal(await getPublicBlogArticleBySlug(slug), null);
@@ -74,20 +78,28 @@ test("article CRUD, unique slugs, revisions, redirects, archive, restore and pur
   };
   await assert.rejects(createBlogArticle(duplicate, actor), /اسلاگ/);
   assert.equal(await db.articleMedia.count({ where: { articleId: created!.id, role: "cover" } }), 1);
+  assert.equal(await db.articleMedia.count({where:{articleId:created!.id,role:"inline"}}),1);
 
-  const edited = await updateBlogArticle(created!.id, { slug: renamed, status: "published" }, actor);
+  const edited = await updateBlogArticle(created!.id, { slug: renamed }, actor);
+  await transitionBlogArticle(created!.id, "submit_review", {}, actor);
+  await transitionBlogArticle(created!.id, "approve", {}, actor);
+  await transitionBlogArticle(created!.id, "schedule", {scheduledAt:new Date(Date.now()+3600_000).toISOString()}, actor);
+  assert.equal(await getPublicBlogArticleBySlug(renamed), null);
+  await db.article.update({where:{id:created!.id},data:{scheduledAt:new Date(Date.now()-60_000)}});
+  assert.ok(await getPublicBlogArticleBySlug(renamed));
+  await transitionBlogArticle(created!.id, "publish", {}, actor);
   assert.equal(edited.slug, renamed);
   assert.equal(await getBlogArticleRedirectBySlug(slug), renamed);
   assert.equal((await getPublicBlogArticleBySlug(renamed))?.title, "مقاله آزمایشی فاز یک");
   assert.equal(await getPublicBlogArticleBySlug(slug), null);
-  assert.equal(await db.articleRevision.count({ where: { articleId: created!.id } }), 2);
+  assert.equal(await db.articleRevision.count({ where: { articleId: created!.id } }), 6);
 
   const archived = await stageExtendedDeletion("blog", created!.id, actor, "حذف آزمایشی مقاله");
   assert.equal(archived.ok, true);
   assert.equal(await getPublicBlogArticleBySlug(renamed), null);
   assert.equal(await getBlogArticleRedirectBySlug(slug), null);
   assert.equal((await db.article.findUniqueOrThrow({ where: { id: created!.id } })).status, "removed");
-  assert.equal(await db.articleRevision.count({ where: { articleId: created!.id } }), 3);
+  assert.equal(await db.articleRevision.count({ where: { articleId: created!.id } }), 7);
 
   const restored = await manageExtendedDeletion("blog", created!.id, "restore", actor, "");
   assert.equal(restored.ok, true);

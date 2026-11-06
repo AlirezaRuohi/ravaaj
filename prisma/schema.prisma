@@ -2553,6 +2553,9 @@ model Article {
   seoKeywords      String[]           @default([])
   status           String             @default("draft")
   publishedAt      DateTime?
+  scheduledAt      DateTime?
+  reviewedAt       DateTime?
+  reviewedByAdminId String?
   createdByAdminId String?
   updatedByAdminId String?
   version          Int                @default(1)
@@ -2563,6 +2566,7 @@ model Article {
   media            ArticleMedia[]
 
   @@index([status, publishedAt])
+  @@index([status, scheduledAt])
   @@index([categoryKey, status, publishedAt])
   @@map("articles")
 }

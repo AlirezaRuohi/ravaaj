@@ -18,10 +18,12 @@ import { Badge, Button, Card, MetricCard, PageHeader, StatusBadge } from "@/app/
 import { RuntimeImage } from "@/components/media/RuntimeImage";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { PersianArticleEditor } from "@/components/blog/PersianArticleEditor";
+import { ArticleMediaLibrary } from "@/components/blog/ArticleMediaLibrary";
+import type { ArticleAction } from "@/lib/blog/article-workflow";
 import { sectionsToRichDocument, richDocumentToSections, type RichNode } from "@/lib/blog/rich-document";
 
 type BlogCategoryKey = "product" | "marketing" | "users" | "growth" | "operations";
-type BlogStatus = "draft" | "published" | "paused" | "removed";
+type BlogStatus = "draft" | "in_review" | "approved" | "scheduled" | "published" | "paused" | "removed";
 type ArticleLink = { label: string; url: string };
 type ArticleSection = { heading?: string; paragraphs: string[]; links: ArticleLink[] };
 
@@ -43,6 +45,8 @@ type AdminBlogArticle = {
   seoDescription: string;
   seoKeywords: string[];
   publishedAt: string;
+  scheduledAt: string | null;
+  reviewedAt: string | null;
   updatedAt: string;
 };
 
@@ -58,7 +62,7 @@ type Draft = {
   seoTitle: string;
   seoDescription: string;
   seoKeywords: string;
-  status: "draft" | "published" | "paused";
+  status: Exclude<BlogStatus, "removed">;
 };
 
 type ListPayload = {
@@ -66,6 +70,9 @@ type ListPayload = {
   total: number;
   published: number;
   drafts: number;
+  inReview: number;
+  approved: number;
+  scheduled: number;
   paused: number;
 };
 
@@ -93,6 +100,7 @@ const EMPTY_DRAFT: Draft = {
 };
 
 const PAGE_SIZE = 12;
+const BLOG_STATUS_NAMES: Record<BlogStatus, string>={draft:"پیش‌نویس",in_review:"در انتظار بررسی",approved:"تأییدشده",scheduled:"زمان‌بندی‌شده",published:"منتشرشده",paused:"متوقف",removed:"بایگانی‌شده"};
 
 function normalizeSlug(value: string) {
   return value
@@ -162,10 +170,10 @@ function errorMessage(value: unknown) {
   return "عملیات انجام نشد.";
 }
 
-export function BlogAdminClient({ mode, id, basePath = "/admin/articles", canWrite = true }: { mode: "list" | "new" | "edit"; id?: string; basePath?: string; canWrite?: boolean }) {
+export function BlogAdminClient({ mode, id, basePath = "/admin/articles", canWrite = true, canPublish = false }: { mode: "list" | "new" | "edit"; id?: string; basePath?: string; canWrite?: boolean; canPublish?: boolean }) {
   return mode === "list"
     ? <BlogList basePath={basePath} canWrite={canWrite} />
-    : <BlogEditor id={id} isNew={mode === "new"} basePath={basePath} />;
+    : <BlogEditor id={id} isNew={mode === "new"} basePath={basePath} canPublish={canPublish} />;
 }
 
 function BlogList({ basePath, canWrite }: { basePath: string; canWrite: boolean }) {
@@ -267,6 +275,9 @@ function BlogList({ basePath, canWrite }: { basePath: string; canWrite: boolean 
         <MetricCard title="همه مقاله‌ها" value={(payload?.total ?? 0).toLocaleString("fa-IR")} icon={<BookOpenText className="h-4 w-4" />} />
         <MetricCard title="منتشرشده" value={(payload?.published ?? 0).toLocaleString("fa-IR")} tone="emerald" />
         <MetricCard title="پیش‌نویس" value={(payload?.drafts ?? 0).toLocaleString("fa-IR")} tone="amber" />
+        <MetricCard title="در انتظار بررسی" value={(payload?.inReview ?? 0).toLocaleString("fa-IR")} tone="amber" />
+        <MetricCard title="تأییدشده" value={(payload?.approved ?? 0).toLocaleString("fa-IR")} tone="emerald" />
+        <MetricCard title="زمان‌بندی‌شده" value={(payload?.scheduled ?? 0).toLocaleString("fa-IR")} tone="violet" />
         <MetricCard title="متوقف" value={(payload?.paused ?? 0).toLocaleString("fa-IR")} tone="slate" />
       </div>
 
@@ -283,6 +294,9 @@ function BlogList({ basePath, canWrite }: { basePath: string; canWrite: boolean 
               <option value="all">همه وضعیت‌ها</option>
               <option value="published">منتشرشده</option>
               <option value="draft">پیش‌نویس</option>
+              <option value="in_review">در انتظار بررسی</option>
+              <option value="approved">تأیید شده</option>
+              <option value="scheduled">زمان‌بندی شده</option>
               <option value="paused">متوقف</option>
             </select>
           </Field>
@@ -308,7 +322,7 @@ function BlogList({ basePath, canWrite }: { basePath: string; canWrite: boolean 
                 <RuntimeImage src={article.coverImage || getBlogArticleImagePath(article.slug)} alt={`کاور ${article.title}`} width={1200} height={630} loading="lazy" className="h-full min-h-36 w-full object-cover" />
                 <div className="flex min-w-0 flex-col gap-3 p-4 sm:p-5">
                   <div className="flex flex-wrap items-center gap-2">
-                    <StatusBadge status={article.status} />
+                    <StatusBadge status={article.status} /><span className="text-[10px] font-black text-violet-700">{BLOG_STATUS_NAMES[article.status]}</span>
                     <Badge tone="violet">{article.category}</Badge>
                     <Badge tone={article.source === "legacy" ? "slate" : "blue"}>{article.source === "legacy" ? "محتوای فعلی" : "CMS"}</Badge>
                   </div>
@@ -348,7 +362,7 @@ function BlogList({ basePath, canWrite }: { basePath: string; canWrite: boolean 
   );
 }
 
-function BlogEditor({ id, isNew, basePath }: { id?: string; isNew: boolean; basePath: string }) {
+function BlogEditor({ id, isNew, basePath, canPublish }: { id?: string; isNew: boolean; basePath: string; canPublish: boolean }) {
   const router = useRouter();
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
   const [article, setArticle] = useState<AdminBlogArticle | null>(null);
@@ -359,6 +373,8 @@ function BlogEditor({ id, isNew, basePath }: { id?: string; isNew: boolean; base
   const [message, setMessage] = useState("");
   const [draftReady, setDraftReady] = useState(false);
   const [localSavedAt, setLocalSavedAt] = useState("");
+  const [workflowing, setWorkflowing] = useState<ArticleAction | null>(null);
+  const [scheduleLocal, setScheduleLocal] = useState("");
   const storageKey = `ravaaj:article-editor:${id || "new"}`;
 
   useEffect(() => {
@@ -373,6 +389,7 @@ function BlogEditor({ id, isNew, basePath }: { id?: string; isNew: boolean; base
           const loaded = body.data as AdminBlogArticle;
           setArticle(loaded);
           setDraft(articleToDraft(loaded));
+          if(loaded.scheduledAt){const d=new Date(loaded.scheduledAt);setScheduleLocal(new Date(d.getTime()-d.getTimezoneOffset()*60_000).toISOString().slice(0,16));}
           setError("");
         }
       } catch (loadError) {
@@ -446,6 +463,24 @@ function BlogEditor({ id, isNew, basePath }: { id?: string; isNew: boolean; base
     }
   }
 
+  async function workflow(action:ArticleAction) {
+    if(!article||!id||saving||workflowing)return;
+    if(!window.confirm("وضعیت مقاله تغییر می‌کند. تغییرات متن را ابتدا ذخیره کرده‌اید؟"))return;
+    setWorkflowing(action);setError("");setMessage("");
+    try {
+      const scheduledAt=action==="schedule" && scheduleLocal ? new Date(scheduleLocal).toISOString() : undefined;
+      const reason=action==="reject" ? window.prompt("دلیل بازگشت مقاله برای اصلاح:","") ?? "" : "";
+      const response=await fetch(`/api/admin/blog/${encodeURIComponent(id)}/workflow`,{
+        method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,scheduledAt,reason}),
+      });
+      const data=await response.json();
+      if(!response.ok)throw new Error(errorMessage(data));
+      const saved=data.data as AdminBlogArticle;
+      setArticle(saved);setDraft(articleToDraft(saved));setMessage(String(data.message??"وضعیت مقاله تغییر کرد."));router.refresh();
+    }catch(e){setError(e instanceof Error?e.message:"تغییر وضعیت انجام نشد.");}
+    finally{setWorkflowing(null);}
+  }
+
   async function remove() {
     if (!id || !window.confirm("این مقاله از نمایش عمومی خارج و به بایگانی قابل بازیابی منتقل شود؟")) return;
     setDeleting(true);
@@ -492,7 +527,7 @@ function BlogEditor({ id, isNew, basePath }: { id?: string; isNew: boolean; base
               <Field label="دسته‌بندی"><select value={draft.categoryKey} onChange={(event) => setDraft((current) => ({ ...current, categoryKey: event.target.value as BlogCategoryKey }))} className="admin-search-input">{CATEGORIES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></Field>
               <Field label="خلاصه مقاله" hint={`${draft.excerpt.length.toLocaleString("fa-IR")} / ۶۰۰`} className="sm:col-span-2"><textarea value={draft.excerpt} onChange={(event) => setDraft((current) => ({ ...current, excerpt: event.target.value }))} className="admin-search-input min-h-28 resize-y py-3" maxLength={600} /></Field>
               <Field label="زمان مطالعه (دقیقه)"><input type="number" min={1} max={90} value={draft.readTimeMinutes} onChange={(event) => setDraft((current) => ({ ...current, readTimeMinutes: Number(event.target.value) }))} className="admin-search-input" /></Field>
-              <Field label="وضعیت انتشار"><select value={draft.status} onChange={(event) => setDraft((current) => ({ ...current, status: event.target.value as Draft["status"] }))} className="admin-search-input"><option value="draft">پیش‌نویس</option><option value="published">منتشرشده</option><option value="paused">متوقف</option></select></Field>
+              <Field label="وضعیت انتشار"><div className="admin-search-input flex items-center bg-slate-50 text-xs font-black">{({draft:"پیش‌نویس",in_review:"در انتظار بررسی",approved:"تأییدشده",scheduled:"زمان‌بندی‌شده",published:"منتشرشده",paused:"متوقف"})[draft.status]}</div></Field>
             </div>
           </Card>
 
@@ -518,10 +553,27 @@ function BlogEditor({ id, isNew, basePath }: { id?: string; isNew: boolean; base
             <div className="p-4"><input value={draft.coverImage} onChange={(event) => setDraft((current) => ({ ...current, coverImage: event.target.value }))} placeholder="/media/... یا https://..." className="admin-search-input" dir="ltr" /></div>
           </Card>
 
+          <ArticleMediaLibrary
+            onCover={url=>setDraft(old=>({...old,coverImage:url}))}
+            onInline={(url,alt,caption)=>setDraft(old=>({...old,richDocument:{...old.richDocument,content:[...(old.richDocument.content??[]),{type:"image",attrs:{src:url,alt,title:caption}},{type:"paragraph"}]}}))}
+          />
           <Card className="p-4">
-            <h2 className="text-sm font-black text-slate-900">انتشار</h2>
+            <h2 className="text-sm font-black text-slate-900">انتشار و بررسی</h2>
             {article ? <div className="mt-3 flex flex-wrap gap-2"><StatusBadge status={article.status} /><Badge tone={article.source === "legacy" ? "slate" : "blue"}>{article.source === "legacy" ? "محتوای فعلی" : "CMS"}</Badge></div> : null}
-            <Button className="mt-4 w-full" onClick={save} disabled={saving || deleting}>{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}{isNew ? "ساخت مقاله" : "ذخیره تغییرات"}</Button>
+            {article && !isNew ? <Link href={`${basePath}/${encodeURIComponent(article.id)}/preview`} target="_blank" className="mt-3 flex w-full justify-center rounded-xl border border-violet-200 p-3 text-xs font-black text-violet-700">پیش‌نمایش خصوصی مقاله</Link> : null}
+            <Button className="mt-4 w-full" onClick={save} disabled={saving || deleting || ["in_review","approved","scheduled"].includes(article?.status??"")} >{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}{isNew ? "ساخت مقاله" : "ذخیره تغییرات"}</Button>
+            {article && !isNew ? <div className="mt-4 space-y-2 border-t border-violet-100 pt-4">
+              <p className="text-xs font-bold leading-6 text-slate-500">متن را پیش از تغییر وضعیت ذخیره کنید. ویرایش محتوای تأییدشده یا زمان‌بندی‌شده فقط پس از بازگشت به پیش‌نویس ممکن است.</p>
+              {(["draft","paused"].includes(article.status))?<Button className="w-full" variant="secondary" onClick={()=>void workflow("submit_review")} disabled={!!workflowing}>ارسال برای بررسی</Button>:null}
+              {article.status==="in_review"?<div className="flex gap-2">{canPublish?<Button className="flex-1" onClick={()=>void workflow("approve")} disabled={!!workflowing}>تأیید مقاله</Button>:null}{canPublish?<Button className="flex-1" variant="secondary" onClick={()=>void workflow("reject")} disabled={!!workflowing}>بازگشت برای اصلاح</Button>:null}<Button className="flex-1" variant="ghost" onClick={()=>void workflow("withdraw")} disabled={!!workflowing}>انصراف</Button></div>:null}
+              {["approved","scheduled"].includes(article.status) && canPublish?<label className="block text-xs font-bold text-slate-600">زمان انتشار (منطقه زمانی مرورگر شما)<input type="datetime-local" className="admin-search-input mt-1" value={scheduleLocal} onChange={e=>setScheduleLocal(e.target.value)}/></label>:null}
+              {canPublish && ["approved","scheduled","paused"].includes(article.status)?<div className="flex gap-2">
+                <Button className="flex-1" onClick={()=>void workflow("publish")} disabled={!!workflowing}>انتشار فوری</Button>
+                {["approved","scheduled"].includes(article.status)?<Button className="flex-1" variant="secondary" onClick={()=>void workflow("schedule")} disabled={!!workflowing||!scheduleLocal}>زمان‌بندی</Button>:null}
+              </div>:null}
+              {["approved","scheduled"].includes(article.status)?<Button className="w-full" variant="ghost" onClick={()=>void workflow("withdraw")} disabled={!!workflowing}>بازگرداندن به پیش‌نویس</Button>:null}
+              {canPublish && ["published","scheduled"].includes(article.status)?<Button className="w-full" variant="secondary" onClick={()=>void workflow("pause")} disabled={!!workflowing}>توقف نمایش عمومی</Button>:null}
+            </div>:null}
             {!isNew ? <Button className="mt-2 w-full" variant="danger" onClick={remove} disabled={saving || deleting}>{deleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}حذف مقاله</Button> : null}
             {localSavedAt ? <p role="status" className="mt-3 text-center text-[11px] font-bold leading-6 text-slate-500">{localSavedAt}<br/>انتشار و ذخیره در سایت فقط با دکمه بالا انجام می‌شود.</p>:null}
             <Link href={basePath} className="mt-2 inline-flex h-10 w-full items-center justify-center rounded-xl text-xs font-black text-slate-500 hover:bg-slate-50">انصراف</Link>
