@@ -32,9 +32,10 @@ export async function POST(request:Request){
     };
     const result=await saveAdminUpload(file,"image",extra);
     if(!result.ok)return NextResponse.json({error:result.error},{status:result.status});
-    const url=String(result.data.publicUrl??result.data.url??"");
+    const stored = result.data as Record<string,unknown>;
+    const url=String(stored.publicUrl??stored.url??"");
     if(!url||!(/^(https?:\/\/|\/(?!\/))/.test(url)))return NextResponse.json({error:"فایل ثبت شد اما نشانی عمومی در دسترس نیست."},{status:409});
-    return NextResponse.json({data:{id:result.data.id,url,publicUrl:url}},{status:201,headers:{"Cache-Control":"no-store"}});
+    return NextResponse.json({data:{id:String(stored.id??""),url,publicUrl:url}},{status:201,headers:{"Cache-Control":"no-store"}});
   }catch(error){
     console.error("[admin:blog:image-upload] failed",error);
     return NextResponse.json({error:"آپلود تصویر مقاله ناموفق بود."},{status:500});
