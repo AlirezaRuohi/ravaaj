@@ -80,7 +80,9 @@ function getRoute(slug: string) {
 }
 
 function getEntity(slug: string): EntityKind | null {
-  return getRoute(slug)?.entity ?? null;
+  const entity = getRoute(slug)?.entity;
+  // Blog articles are managed only by the dedicated CMS API, not generic entity operations.
+  return entity === "blogArticle" ? null : entity ?? null;
 }
 
 function normalizeLookupId(value: unknown): string {
