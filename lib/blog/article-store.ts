@@ -238,8 +238,8 @@ export async function listPublishedBlogArticles(): Promise<PublicBlogArticle[]> 
       .map(legacyArticle);
     return [...publishedManaged, ...legacy];
   } catch (error) {
-    console.error("[blog] managed article discovery failed; refusing stale legacy fallback", error);
-    throw error;
+    console.error("[blog] managed article discovery failed; serving legacy articles", error);
+    return blogArticles.map(legacyArticle);
   }
 }
 
@@ -251,8 +251,7 @@ export async function getPublicBlogArticleBySlug(slugValue: string): Promise<Pub
     if (exact) return exact.status === "published" ? exact : null;
     if (managed.some((article) => article.legacySlug === slug)) return null;
   } catch (error) {
-    console.error("[blog] managed article lookup failed; refusing stale legacy fallback", error);
-    throw error;
+    console.error("[blog] managed article lookup failed; checking legacy content", error);
   }
   const legacy = blogArticles.find((article) => article.slug === slug);
   return legacy ? legacyArticle(legacy) : null;
