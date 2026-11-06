@@ -5,6 +5,7 @@ import { notFound, permanentRedirect } from "next/navigation";
 import RavajFooter from "@/components/layout/Footer";
 import RavajHeader from "@/components/layout/PublicHeader";
 import { RuntimeImage } from "@/components/media/RuntimeImage";
+import { ArticleRichContent } from "@/components/blog/ArticleRichContent";
 import {
   getBlogArticleCoverPath,
   getBlogArticleRedirectBySlug,
@@ -187,33 +188,7 @@ export default async function BlogArticlePage({
           />
 
           <div className={styles.articleBody}>
-            {article.sections.map((section, index) => (
-              <section key={`${article.slug}-${index}`} className={styles.articleSection}>
-                {section.heading ? <h2>{section.heading}</h2> : null}
-                {section.paragraphs.map((paragraph, paragraphIndex) => (
-                  <p key={`${article.slug}-${index}-${paragraphIndex}`}>{paragraph}</p>
-                ))}
-                {section.links.length ? (
-                  <div className="mt-5 flex flex-wrap gap-2" aria-label="لینک‌های مرتبط با این بخش">
-                    {section.links.map((link) => {
-                      const external = /^https?:\/\//i.test(link.url);
-                      return (
-                        <Link
-                          key={`${link.label}-${link.url}`}
-                          href={link.url}
-                          target={external ? "_blank" : undefined}
-                          rel={external ? "noopener noreferrer" : undefined}
-                          className="inline-flex items-center gap-1.5 rounded-xl border border-violet-100 bg-violet-50/70 px-3 py-2 text-xs font-black text-violet-700 transition hover:border-violet-300 hover:bg-violet-100"
-                        >
-                          {link.label}
-                          {external ? <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" /> : <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />}
-                        </Link>
-                      );
-                    })}
-                  </div>
-                ) : null}
-              </section>
-            ))}
+            <ArticleRichContent document={article.richDocument} />
           </div>
 
           <aside className="mt-14 border-t border-[#ebe7f3] pt-9" aria-labelledby="related-articles-title">

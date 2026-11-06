@@ -7,19 +7,18 @@ import {
   BookOpenText,
   ExternalLink,
   FilePlus2,
-  Link2,
   Loader2,
-  Plus,
   Save,
   Search,
   Trash2,
-  X,
 } from "lucide-react";
 import { getBlogArticleImagePath } from "@/app/blog/articleSeo";
 import { AdminPagination } from "@/app/admin/_components/AdminPagination";
 import { Badge, Button, Card, MetricCard, PageHeader, StatusBadge } from "@/app/admin/_components/AdminPrimitives";
 import { RuntimeImage } from "@/components/media/RuntimeImage";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
+import { PersianArticleEditor } from "@/components/blog/PersianArticleEditor";
+import { sectionsToRichDocument, richDocumentToSections, type RichNode } from "@/lib/blog/rich-document";
 
 type BlogCategoryKey = "product" | "marketing" | "users" | "growth" | "operations";
 type BlogStatus = "draft" | "published" | "paused" | "removed";
@@ -38,6 +37,7 @@ type AdminBlogArticle = {
   readTimeMinutes: number;
   readTime: string;
   sections: ArticleSection[];
+  richDocument: RichNode;
   coverImage: string;
   seoTitle: string;
   seoDescription: string;
@@ -54,6 +54,7 @@ type Draft = {
   readTimeMinutes: number;
   coverImage: string;
   sections: ArticleSection[];
+  richDocument: RichNode;
   seoTitle: string;
   seoDescription: string;
   seoKeywords: string;
@@ -84,6 +85,7 @@ const EMPTY_DRAFT: Draft = {
   readTimeMinutes: 5,
   coverImage: "",
   sections: [{ heading: "", paragraphs: [""], links: [] }],
+  richDocument: { type: "doc", content: [{ type: "paragraph" }] },
   seoTitle: "",
   seoDescription: "",
   seoKeywords: "",
@@ -112,6 +114,7 @@ function articleToDraft(article: AdminBlogArticle): Draft {
     categoryKey: article.categoryKey,
     readTimeMinutes: article.readTimeMinutes,
     coverImage: article.coverImage,
+    richDocument: article.richDocument ?? sectionsToRichDocument(article.sections),
     sections: article.sections.map((section) => ({
       heading: section.heading ?? "",
       paragraphs: section.paragraphs.length ? section.paragraphs : [""],
@@ -129,15 +132,11 @@ function cleanDraft(draft: Draft) {
     ...draft,
     slug: normalizeSlug(draft.slug),
     readTimeMinutes: Math.max(1, Math.min(90, Number(draft.readTimeMinutes) || 5)),
-    sections: draft.sections
-      .map((section) => ({
-        heading: section.heading?.trim() ?? "",
-        paragraphs: section.paragraphs.map((item) => item.trim()).filter(Boolean),
-        links: section.links
-          .map((link) => ({ label: link.label.trim(), url: link.url.trim() }))
-          .filter((link) => link.label && link.url),
-      }))
-      .filter((section) => section.paragraphs.length),
+    richDocument: draft.richDocument,
+    sections: richDocumentToSections(draft.richDocument)
+      .map((section) => ({...section,paragraphs:section.paragraphs.filter(Boolean)}))
+      .filter((section) => section.paragraphs.length)
+      .concat(!richDocumentToSections(draft.richDocument).some(x=>x.paragraphs.some(Boolean)) ? [{heading:"",paragraphs:["متن مقاله هنوز تکمیل نشده است."],links:[]}] : []),
     seoKeywords: draft.seoKeywords
       .split(/[،,\n]/g)
       .map((item) => item.trim())
@@ -387,13 +386,6 @@ function BlogEditor({ id, isNew, basePath }: { id?: string; isNew: boolean; base
 
   const coverPreview = draft.coverImage.trim() || (draft.slug.trim() ? getBlogArticleImagePath(normalizeSlug(draft.slug)) : "");
 
-  function updateSection(index: number, updater: (section: ArticleSection) => ArticleSection) {
-    setDraft((current) => ({
-      ...current,
-      sections: current.sections.map((section, sectionIndex) => sectionIndex === index ? updater(section) : section),
-    }));
-  }
-
   async function save() {
     setSaving(true);
     setError("");
@@ -471,15 +463,8 @@ function BlogEditor({ id, isNew, basePath }: { id?: string; isNew: boolean; base
           </Card>
 
           <Card className="p-4 sm:p-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div><h2 className="text-sm font-black text-slate-900">محتوای مقاله</h2><p className="mt-1 text-xs font-bold text-slate-500">عنوان، پاراگراف و لینک مرتبط را برای هر بخش مدیریت کنید.</p></div>
-              <Button type="button" variant="secondary" size="sm" onClick={() => setDraft((current) => ({ ...current, sections: [...current.sections, { heading: "", paragraphs: [""], links: [] }] }))}><Plus className="h-4 w-4" /> افزودن بخش</Button>
-            </div>
-            <div className="mt-4 space-y-4">
-              {draft.sections.map((section, sectionIndex) => (
-                <SectionEditor key={sectionIndex} section={section} sectionIndex={sectionIndex} sectionCount={draft.sections.length} updateSection={updateSection} removeSection={() => setDraft((current) => ({ ...current, sections: current.sections.filter((_, index) => index !== sectionIndex) }))} />
-              ))}
-            </div>
+            <div className="mb-4"><h2 className="text-sm font-black text-slate-900">ویرایشگر حرفه‌ای مقاله</h2><p className="mt-1 text-xs font-bold text-slate-500">نوشتن فارسی و انگلیسی، تیترها، لینک، جدول، تصویر، کد و پیش‌نمایش.</p></div>
+            <PersianArticleEditor value={draft.richDocument} onChange={(richDocument) => setDraft(current=>({...current,richDocument}))}/>
           </Card>
 
           <Card className="p-4 sm:p-5">
@@ -509,45 +494,6 @@ function BlogEditor({ id, isNew, basePath }: { id?: string; isNew: boolean; base
         </div>
       </div>
     </>
-  );
-}
-
-function SectionEditor({ section, sectionIndex, sectionCount, updateSection, removeSection }: {
-  section: ArticleSection;
-  sectionIndex: number;
-  sectionCount: number;
-  updateSection: (index: number, updater: (section: ArticleSection) => ArticleSection) => void;
-  removeSection: () => void;
-}) {
-  return (
-    <div className="rounded-2xl border border-violet-100 bg-violet-50/30 p-4">
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-xs font-black text-violet-700">بخش {(sectionIndex + 1).toLocaleString("fa-IR")}</span>
-        <button type="button" onClick={removeSection} disabled={sectionCount <= 1} className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-30" aria-label="حذف بخش"><Trash2 className="h-4 w-4" /></button>
-      </div>
-      <input value={section.heading ?? ""} onChange={(event) => updateSection(sectionIndex, (current) => ({ ...current, heading: event.target.value }))} placeholder="عنوان بخش (اختیاری)" className="admin-search-input mt-3" maxLength={180} />
-      <div className="mt-3 space-y-2">
-        {section.paragraphs.map((paragraph, paragraphIndex) => (
-          <div key={paragraphIndex} className="flex items-start gap-2">
-            <textarea value={paragraph} onChange={(event) => updateSection(sectionIndex, (current) => ({ ...current, paragraphs: current.paragraphs.map((item, index) => index === paragraphIndex ? event.target.value : item) }))} placeholder="متن پاراگراف…" className="admin-search-input min-h-28 flex-1 resize-y py-3" maxLength={6000} />
-            <button type="button" onClick={() => updateSection(sectionIndex, (current) => ({ ...current, paragraphs: current.paragraphs.filter((_, index) => index !== paragraphIndex) }))} disabled={section.paragraphs.length <= 1} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-30" aria-label="حذف پاراگراف"><X className="h-4 w-4" /></button>
-          </div>
-        ))}
-        <Button type="button" variant="ghost" size="sm" onClick={() => updateSection(sectionIndex, (current) => ({ ...current, paragraphs: [...current.paragraphs, ""] }))}><Plus className="h-4 w-4" /> پاراگراف جدید</Button>
-      </div>
-      <div className="mt-4 border-t border-violet-100 pt-4">
-        <div className="mb-2 flex items-center justify-between gap-2"><span className="inline-flex items-center gap-1.5 text-xs font-black text-slate-600"><Link2 className="h-3.5 w-3.5" /> لینک‌های این بخش</span><Button type="button" variant="ghost" size="sm" onClick={() => updateSection(sectionIndex, (current) => ({ ...current, links: [...current.links, { label: "", url: "" }] }))}><Plus className="h-4 w-4" /> لینک</Button></div>
-        <div className="space-y-2">
-          {section.links.map((link, linkIndex) => (
-            <div key={linkIndex} className="grid gap-2 sm:grid-cols-[minmax(0,.8fr)_minmax(0,1.2fr)_40px]">
-              <input value={link.label} onChange={(event) => updateSection(sectionIndex, (current) => ({ ...current, links: current.links.map((item, index) => index === linkIndex ? { ...item, label: event.target.value } : item) }))} placeholder="متن لینک" className="admin-search-input" />
-              <input value={link.url} onChange={(event) => updateSection(sectionIndex, (current) => ({ ...current, links: current.links.map((item, index) => index === linkIndex ? { ...item, url: event.target.value } : item) }))} placeholder="/products یا https://…" className="admin-search-input" dir="ltr" />
-              <button type="button" onClick={() => updateSection(sectionIndex, (current) => ({ ...current, links: current.links.filter((_, index) => index !== linkIndex) }))} className="grid h-10 w-10 place-items-center rounded-xl text-slate-400 hover:bg-rose-50 hover:text-rose-600" aria-label="حذف لینک"><Trash2 className="h-4 w-4" /></button>
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
   );
 }
 

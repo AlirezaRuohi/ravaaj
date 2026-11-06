@@ -5,6 +5,7 @@ import { blogCategories, type BlogArticle, type BlogArticleSection, type BlogCat
 import { getBlogArticleImagePath } from "@/app/blog/articleSeo";
 import { appendAdminAudit, type AdminAuditContext } from "@/lib/admin/audit-service";
 import { prisma } from "@/lib/db/prisma";
+import { richDocumentSchema, sectionsToRichDocument, richDocumentToSections, validateRichDoc, type RichNode } from "@/lib/blog/rich-document";
 
 export const BLOG_ARTICLE_ENTITY = "blogArticle";
 export const BLOG_CATEGORY_KEYS = ["product", "marketing", "users", "growth", "operations"] as const;
@@ -22,6 +23,7 @@ export type PublicBlogArticle = Omit<BlogArticle, "sections"> & {
   legacySlug?: string;
   readTimeMinutes: number;
   sections: BlogContentSection[];
+  richDocument: RichNode;
   coverImage: string;
   seoTitle: string;
   seoDescription: string;
@@ -54,6 +56,7 @@ export const blogArticleCreateSchema = z.object({
   readTimeMinutes: z.number().int().min(1).max(90).default(5),
   coverImage: urlSchema.optional().default(""),
   sections: z.array(sectionSchema).min(1).max(40),
+  richDocument: richDocumentSchema.optional(),
   seoTitle: z.string().trim().max(180).optional().default(""),
   seoDescription: z.string().trim().max(320).optional().default(""),
   seoKeywords: z.array(z.string().trim().min(1).max(80)).max(20).optional().default([]),
@@ -106,9 +109,20 @@ function categoryFor(key: BlogCategoryKey) {
   return blogCategories.find((item) => item.key === key) ?? blogCategories[0];
 }
 
+function documentFromContent(value: Prisma.JsonValue): RichNode | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const data=value as Record<string,unknown>;
+  if(data.format !== "tiptap-v1") return null;
+  try {return validateRichDoc(data.document)} catch {return null;}
+}
+
 function sectionsFromContent(value: Prisma.JsonValue): BlogContentSection[] {
   if (!value || Array.isArray(value) || typeof value !== "object") return [];
   const doc = value as Record<string, unknown>;
+  if (doc.format === "tiptap-v1") {
+    const document=documentFromContent(value);
+    return document ? richDocumentToSections(document).filter(s=>s.paragraphs.some(Boolean)) : [];
+  }
   if (doc.format !== "sections-v1" || !Array.isArray(doc.sections)) return [];
   const parsed = z.array(sectionSchema).safeParse(doc.sections);
   if (!parsed.success) return [];
@@ -119,12 +133,13 @@ function sectionsFromContent(value: Prisma.JsonValue): BlogContentSection[] {
   }));
 }
 
-function sectionsDocument(sections: BlogContentSection[]): Prisma.InputJsonValue {
-  return { format: "sections-v1", sections: JSON.parse(JSON.stringify(sections)) };
+function sectionsDocument(sections: BlogContentSection[], richDocument?: RichNode): Prisma.InputJsonValue {
+  return richDocument ? { format: "tiptap-v1", document: richDocument } : { format: "sections-v1", sections: JSON.parse(JSON.stringify(sections)) };
 }
 
 function toPublicArticle(row: Article): PublicBlogArticle {
   const sections = sectionsFromContent(row.content);
+  const richDocument = documentFromContent(row.content) ?? sectionsToRichDocument(sections);
   const category = categoryFor(row.categoryKey as BlogCategoryKey);
   return {
     id: row.id,
@@ -140,6 +155,7 @@ function toPublicArticle(row: Article): PublicBlogArticle {
     readTime: `${row.readTimeMinutes.toLocaleString("fa-IR")} دقیقه مطالعه`,
     publishedLabel: "مقاله رواج",
     sections,
+    richDocument,
     coverImage: row.coverImage,
     seoTitle: row.seoTitle || row.title,
     seoDescription: row.seoDescription || row.excerpt,
@@ -157,6 +173,7 @@ function editable(article: PublicBlogArticle): BlogArticleWriteInput {
     categoryKey: article.categoryKey,
     readTimeMinutes: article.readTimeMinutes,
     coverImage: article.coverImage,
+    richDocument: article.richDocument,
     sections: article.sections.map((section) => ({
       heading: section.heading ?? "",
       paragraphs: section.paragraphs,
@@ -232,7 +249,7 @@ function mutation(input: BlogArticleWriteInput, publishedAt: Date | null, contex
   return {
     title: input.title, slug, excerpt: input.excerpt,
     categoryKey: input.categoryKey, readTimeMinutes: input.readTimeMinutes,
-    coverImage: input.coverImage, content: sectionsDocument(input.sections),
+    coverImage: input.coverImage, content: sectionsDocument(input.sections, input.richDocument),
     seoTitle: input.seoTitle, seoDescription: input.seoDescription,
     seoKeywords: uniqueKeywords(input.seoKeywords), status: input.status,
     publishedAt, updatedByAdminId: context.actorAdminId,
