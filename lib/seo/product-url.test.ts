@@ -21,7 +21,9 @@ test("product canonical URLs use the official domain and encode Persian slugs", 
 test("products collection structured data never falls back to the old rawag domain", () => {
   const canonicalSite = getPublicSiteUrl();
   assert.equal(productsCollectionStructuredData["@graph"][0]["@id"], `${canonicalSite}/products#webpage`);
-  assert.equal(productsCollectionStructuredData["@graph"][0].url, `${canonicalSite}/products`);
+  const firstNode = productsCollectionStructuredData["@graph"][0];
+  assert.ok("url" in firstNode);
+  assert.equal(firstNode.url, `${canonicalSite}/products`);
   const schema = JSON.stringify(withProductsItemList([{ name: "کوییز آف ترونز", slug: "کوییز آف ترونز" }]));
   assert.ok(schema.includes(`${canonicalSite}/products/${encodeURIComponent("کوییز آف ترونز")}`));
   assert.ok(!schema.includes("https://rawag.ir/"));
