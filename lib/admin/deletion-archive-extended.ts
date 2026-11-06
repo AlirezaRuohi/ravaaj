@@ -4,7 +4,7 @@ import { prisma } from "@/lib/db/prisma";
 import { deleteAdminComment, deleteAdminComplaint, deleteAdminTicket } from "@/lib/admin/store";
 import { deleteAdminCampaign, deleteAdminNeed } from "@/lib/admin/content-management";
 import { writeAdminAudit } from "@/lib/admin/audit-service";
-import { removeBlogArticle } from "@/lib/blog/article-store";
+import { archiveLegacyBlogArticle, removeBlogArticle } from "@/lib/blog/article-store";
 import { deleteContentCategory } from "@/lib/data/content-categories";
 
 export const EXTRA_KINDS = ["comments", "replies", "tickets", "ticketMessages", "complaints", "needs", "campaigns", "blog", "categories", "referralLinks"] as const;
@@ -29,7 +29,7 @@ const archiveJson = (value: unknown) => value as Prisma.InputJsonValue;
 const failure = (err: unknown): Result => {
   const code = err && typeof err === "object" && "code" in err ? String(err.code) : "";
   if (code === "P2003" || code === "P2014") return { ok: false, status: 409, error: "این مورد وابستگی ثبت‌شده دارد و حذف دائمی آن مجاز نیست." };
-  if (code === "P2025" || err instanceof Error && err.message === "ARCHIVE_CHANGED") return { ok: false, status: 409, error: "رکورد پس از ورود به بایگانی تغییر کرده است." };
+  if (code === "P2025" || code === "P2034" || err instanceof Error && err.message === "ARCHIVE_CHANGED") return { ok: false, status: 409, error: "رکورد پس از ورود به بایگانی تغییر کرده است." };
   throw err;
 };
 async function audit(actor: Actor, action: string, snap: ArchiveSnapshot, reason: string) {
@@ -118,6 +118,20 @@ export async function stageExtendedDeletion(kind: ExtraKind, lookup: string, act
   const id = lookup.trim();
   if (!id || id.length > 240) return { ok: false, status: 400, error: "شناسه معتبر نیست." };
   if (reason.trim().length < 5 || reason.trim().length > 1200) return { ok: false, status: 400, error: "دلیل حذف باید بین ۵ تا ۱۲۰۰ نویسه باشد." };
+  // Legacy articles have no database row yet. Adopt, tombstone, archive and audit
+  // in one transaction so a rejected deletion cannot leave a half-migrated article.
+  if (kind === "blog" && id.startsWith("legacy:")) {
+    try {
+      const result = await archiveLegacyBlogArticle(id, actor, reason.trim());
+      return { ok: true, message: "مقاله به بایگانی منتقل شد و قابلیت بازیابی دارد.", data: { ...result, kind } };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      if (message === "مقاله پیدا نشد.") return { ok: false, status: 404, error: message };
+      if (message === "این مقاله قبلاً وارد مدیریت محتوای پنل شده است. صفحه را تازه‌سازی کنید.")
+        return { ok: false, status: 409, error: message };
+      return failure(error);
+    }
+  }
   const base = { kind, reason: reason.trim(), archivedAt: new Date().toISOString(), by: actor.actorAdminId };
   let snap: ArchiveSnapshot;
   if (kind === "comments") {
@@ -145,8 +159,6 @@ export async function stageExtendedDeletion(kind: ExtraKind, lookup: string, act
     snap = { ...base, id, title: str(data.title) || id, status, recordStatus: rec.status,
       recordData: rec.data, source: "record", legacy: status === "deleted" };
   } else if (kind === "blog" || kind === "categories") {
-    if (kind === "blog" && id.startsWith("legacy:"))
-      return { ok: false, status: 409, error: "مقاله قدیمی ثابت از مسیر مدیریت ویرایش می‌شود و در بایگانی رکوردهای قابل بازیابی جای نمی‌گیرد." };
     const rec = await prisma.adminRecord.findUnique({ where: { entity_recordId: { entity: recordEntity(kind), recordId: id } } });
     if (!rec) return { ok: false, status: 404, error: kind === "blog" ? "مقاله پیدا نشد." : "دسته‌بندی پیدا نشد." };
     const data = obj(rec.data), status = rec.status ?? (str(data.status) || "published");

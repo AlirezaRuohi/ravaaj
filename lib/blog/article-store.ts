@@ -238,8 +238,8 @@ export async function listPublishedBlogArticles(): Promise<PublicBlogArticle[]> 
       .map(legacyArticle);
     return [...publishedManaged, ...legacy];
   } catch (error) {
-    console.error("[blog] managed article discovery failed; serving legacy articles", error);
-    return blogArticles.map(legacyArticle);
+    console.error("[blog] managed article discovery failed; refusing stale legacy fallback", error);
+    throw error;
   }
 }
 
@@ -251,7 +251,8 @@ export async function getPublicBlogArticleBySlug(slugValue: string): Promise<Pub
     if (exact) return exact.status === "published" ? exact : null;
     if (managed.some((article) => article.legacySlug === slug)) return null;
   } catch (error) {
-    console.error("[blog] managed article lookup failed; checking legacy content", error);
+    console.error("[blog] managed article lookup failed; refusing stale legacy fallback", error);
+    throw error;
   }
   const legacy = blogArticles.find((article) => article.slug === slug);
   return legacy ? legacyArticle(legacy) : null;
@@ -273,7 +274,7 @@ export async function getAdminBlogArticle(idValue: string): Promise<PublicBlogAr
     const slug = normalizeBlogSlug(id.slice("legacy:".length));
     const managed = managedArticlesFromRows(await managedRecords());
     const adopted = managed.find((article) => article.legacySlug === slug || article.slug === slug);
-    if (adopted && adopted.status !== "removed") return adopted;
+    if (adopted) return adopted.status === "removed" ? null : adopted;
     const legacy = blogArticles.find((article) => article.slug === slug);
     return legacy ? legacyArticle(legacy) : null;
   }
@@ -488,6 +489,75 @@ export async function updateBlogArticle(
     });
     return parseStoredArticle(updated);
   }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
+}
+
+/**
+ * Archive a hard-coded legacy article atomically.
+ * A managed tombstone shadows the old slug while its original content is stored
+ * in the standard deletion archive, so the article can be restored later.
+ */
+export async function archiveLegacyBlogArticle(
+  idValue: string,
+  context: AdminAuditContext,
+  reason: string,
+): Promise<{ id: string; archived: true }> {
+  const id = decodeURIComponent(idValue);
+  if (!id.startsWith("legacy:")) throw new Error("مقاله پیدا نشد.");
+  const slug = normalizeBlogSlug(id.slice("legacy:".length));
+  const source = blogArticles.find((article) => article.slug === slug);
+  if (!source) throw new Error("مقاله پیدا نشد.");
+  const base = legacyArticle(source);
+  const newId = `BLOG-${randomUUID()}`;
+
+  return prisma.$transaction(async (tx) => {
+    const rows = await tx.adminRecord.findMany({ where: { entity: BLOG_ARTICLE_ENTITY } });
+    if (rows.map(parseStoredArticle).some((article) => article?.legacySlug === slug)) {
+      throw new Error("این مقاله قبلاً وارد مدیریت محتوای پنل شده است. صفحه را تازه‌سازی کنید.");
+    }
+    await assertUniqueSlug(tx, slug, id);
+    const data = storedDataFromInput(newId, articleToWriteInput(base), {
+      legacySlug: slug,
+      actor: actorLabel(context),
+      previous: {
+        ...storedDataFromInput(newId, articleToWriteInput(base), { legacySlug: slug }),
+        publishedAt: base.publishedAt,
+        createdAt: base.publishedAt,
+        updatedAt: base.updatedAt,
+      },
+    });
+    const snapshot = {
+      kind: "blog",
+      id: newId,
+      title: base.title,
+      status: "published",
+      recordStatus: "published",
+      recordData: data,
+      source: "record",
+      legacy: false,
+      archivedAt: new Date().toISOString(),
+      reason,
+      by: context.actorAdminId,
+    };
+    await tx.adminRecord.create({
+      data: { entity: BLOG_ARTICLE_ENTITY, recordId: newId, data: toJson(data), status: "removed", riskLevel: "low" },
+    });
+    await tx.adminRecord.create({
+      data: {
+        entity: "deletionArchive",
+        recordId: `blog:${newId}`,
+        status: "archived",
+        data: JSON.parse(JSON.stringify(snapshot)) as Prisma.InputJsonValue,
+      },
+    });
+    await appendAdminAudit(tx, context, {
+      actionType: "blog.article.archive_legacy",
+      targetEntity: BLOG_ARTICLE_ENTITY,
+      targetId: newId,
+      before: base,
+      after: { status: "removed", reason, archive: `blog:${newId}` },
+    });
+    return { id: newId, archived: true as const };
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 }
 
 export async function removeBlogArticle(

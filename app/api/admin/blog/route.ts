@@ -8,8 +8,8 @@ import { createBlogArticle, listAdminBlogArticles } from "@/lib/blog/article-sto
 
 export const dynamic = "force-dynamic";
 
-const READ_PERMISSIONS = ["products.view", "growth.manage", "reports.view"];
-const WRITE_PERMISSIONS = ["products.edit_review", "growth.manage"];
+const READ_PERMISSIONS = ["articles.view", "articles.manage"];
+const WRITE_PERMISSIONS = ["articles.manage"];
 
 function json(data: unknown, init?: ResponseInit) {
   return NextResponse.json(data, {

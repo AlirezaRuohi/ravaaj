@@ -147,19 +147,34 @@ function cleanDraft(draft: Draft) {
 
 function errorMessage(value: unknown) {
   if (value && typeof value === "object" && "error" in value) {
-    return String((value as { error?: unknown }).error ?? "خطای نامشخص");
+    const response = value as { error?: unknown; fields?: Record<string, string[]>; request_id?: string };
+    const labels: Record<string, string> = {
+      title: "عنوان", slug: "آدرس مقاله", excerpt: "خلاصه", categoryKey: "دسته‌بندی",
+      readTimeMinutes: "زمان مطالعه", coverImage: "تصویر کاور", sections: "محتوای مقاله",
+      seoTitle: "عنوان SEO", seoDescription: "توضیحات SEO", seoKeywords: "کلمات کلیدی", status: "وضعیت",
+    };
+    const fieldErrors = Object.entries(response.fields ?? {})
+      .flatMap(([key, errors]) => (Array.isArray(errors) ? errors.slice(0, 1) : []).map((message) => `${labels[key] ?? key}: ${message}`))
+      .slice(0, 3);
+    const details = fieldErrors.length ? ` — ${fieldErrors.join("؛ ")}` : "";
+    const reference = response.request_id ? ` (کد پیگیری: ${response.request_id})` : "";
+    return `${String(response.error ?? "خطای نامشخص")}${details}${reference}`;
   }
   return "عملیات انجام نشد.";
 }
 
-export function BlogAdminClient({ mode, id }: { mode: "list" | "new" | "edit"; id?: string }) {
-  return mode === "list" ? <BlogList /> : <BlogEditor id={id} isNew={mode === "new"} />;
+export function BlogAdminClient({ mode, id, basePath = "/admin/articles", canWrite = true }: { mode: "list" | "new" | "edit"; id?: string; basePath?: string; canWrite?: boolean }) {
+  return mode === "list"
+    ? <BlogList basePath={basePath} canWrite={canWrite} />
+    : <BlogEditor id={id} isNew={mode === "new"} basePath={basePath} />;
 }
 
-function BlogList() {
+function BlogList({ basePath, canWrite }: { basePath: string; canWrite: boolean }) {
   const [payload, setPayload] = useState<ListPayload | null>(null);
   const [loading, setLoading] = useState(true);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("all");
   const [category, setCategory] = useState("all");
@@ -211,17 +226,42 @@ function BlogList() {
     setPage(1);
   }
 
+  async function removeFromList(article: AdminBlogArticle) {
+    if (!canWrite || deletingId || !window.confirm(`مقاله «${article.title}» به بایگانی منتقل شود؟ امکان بازیابی از بخش بایگانی وجود دارد.`)) return;
+    setDeletingId(article.id);
+    setError("");
+    setMessage("");
+    try {
+      const response = await fetch(`/api/admin/blog/${encodeURIComponent(article.id)}`, { method: "DELETE" });
+      const body = await response.json();
+      if (!response.ok) throw new Error(errorMessage(body));
+      setPayload((current) => current && ({
+        ...current,
+        data: current.data.filter((item) => item.id !== article.id),
+        total: current.total - 1,
+        published: current.published - Number(article.status === "published"),
+        drafts: current.drafts - Number(article.status === "draft"),
+        paused: current.paused - Number(article.status === "paused"),
+      }));
+      setMessage("مقاله به بایگانی منتقل شد و از نمایش عمومی خارج شد.");
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "انتقال مقاله به بایگانی انجام نشد.");
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
   return (
     <>
       <PageHeader
         title="مقالات مجله"
         description="ساخت، ویرایش، پیش‌نویس و انتشار مقاله‌های مجله رواج همراه با تنظیمات SEO و محتوای ساختاریافته."
         badge="CMS"
-        action={
-          <Link href="/blog-admin/new" className="inline-flex h-11 items-center gap-2 rounded-xl bg-violet-700 px-4 text-sm font-black text-white hover:bg-violet-800">
+        action={canWrite ? (
+          <Link href={`${basePath}/new`} className="inline-flex h-11 items-center gap-2 rounded-xl bg-violet-700 px-4 text-sm font-black text-white hover:bg-violet-800">
             <FilePlus2 className="h-4 w-4" /> مقاله جدید
           </Link>
-        }
+        ) : undefined}
       />
 
       <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -258,6 +298,7 @@ function BlogList() {
       </Card>
 
       {error ? <Notice tone="error">{error}</Notice> : null}
+      {message ? <Notice tone="success">{message}</Notice> : null}
       {loading ? (
         <Card className="grid min-h-48 place-items-center p-6 text-slate-500"><Loader2 className="h-6 w-6 animate-spin" /></Card>
       ) : visible.length ? (
@@ -282,7 +323,14 @@ function BlogList() {
                       {article.status === "published" ? (
                         <Link href={`/blog/${article.slug}`} target="_blank" className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-black text-slate-600 hover:bg-slate-50"><ExternalLink className="h-3.5 w-3.5" /> مشاهده</Link>
                       ) : null}
-                      <Link href={`/blog-admin/${encodeURIComponent(article.id)}`} className="inline-flex h-9 items-center rounded-xl bg-violet-700 px-3 text-xs font-black text-white hover:bg-violet-800">ویرایش مقاله</Link>
+                      {canWrite ? (
+                        <>
+                          <Link href={`${basePath}/${encodeURIComponent(article.id)}`} className="inline-flex h-9 items-center rounded-xl bg-violet-700 px-3 text-xs font-black text-white hover:bg-violet-800">ویرایش مقاله</Link>
+                          <button type="button" disabled={Boolean(deletingId)} onClick={() => void removeFromList(article)} className="inline-flex h-9 items-center gap-1 rounded-xl border border-rose-200 px-3 text-xs font-black text-rose-700 hover:bg-rose-50 disabled:opacity-50">
+                            {deletingId === article.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />} بایگانی
+                          </button>
+                        </>
+                      ) : null}
                     </div>
                   </div>
                 </div>
@@ -301,7 +349,7 @@ function BlogList() {
   );
 }
 
-function BlogEditor({ id, isNew }: { id?: string; isNew: boolean }) {
+function BlogEditor({ id, isNew, basePath }: { id?: string; isNew: boolean; basePath: string }) {
   const router = useRouter();
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
   const [article, setArticle] = useState<AdminBlogArticle | null>(null);
@@ -363,7 +411,7 @@ function BlogEditor({ id, isNew }: { id?: string; isNew: boolean }) {
       setArticle(saved);
       setDraft(articleToDraft(saved));
       setMessage(String(body.message ?? "تغییرات ذخیره شد."));
-      if (isNew) router.replace(`/blog-admin/${encodeURIComponent(saved.id)}`);
+      if (isNew) router.replace(`${basePath}/${encodeURIComponent(saved.id)}`);
       router.refresh();
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : "ذخیره مقاله انجام نشد.");
@@ -373,14 +421,14 @@ function BlogEditor({ id, isNew }: { id?: string; isNew: boolean }) {
   }
 
   async function remove() {
-    if (!id || !window.confirm("این مقاله از انتشار خارج و از فهرست مدیریت حذف شود؟")) return;
+    if (!id || !window.confirm("این مقاله از نمایش عمومی خارج و به بایگانی قابل بازیابی منتقل شود؟")) return;
     setDeleting(true);
     setError("");
     try {
       const response = await fetch(`/api/admin/blog/${encodeURIComponent(id)}`, { method: "DELETE" });
       const body = await response.json();
       if (!response.ok) throw new Error(errorMessage(body));
-      router.push("/blog-admin");
+      router.push(basePath);
       router.refresh();
     } catch (removeError) {
       setError(removeError instanceof Error ? removeError.message : "حذف مقاله انجام نشد.");
@@ -397,7 +445,7 @@ function BlogEditor({ id, isNew }: { id?: string; isNew: boolean }) {
         title={isNew ? "مقاله جدید" : "ویرایش مقاله"}
         description="متن مقاله، بخش‌ها، لینک‌ها، تصویر کاور و اطلاعات SEO را از همین صفحه مدیریت کنید."
         badge={article?.source === "legacy" ? "ورود محتوای فعلی به CMS" : undefined}
-        back={{ href: "/blog-admin", label: "برگشت به مقالات" }}
+        back={{ href: basePath, label: "برگشت به مقالات" }}
         action={article?.status === "published" ? <Link href={`/blog/${article.slug}`} target="_blank" className="inline-flex h-11 items-center gap-2 rounded-xl border border-violet-200 bg-white px-4 text-sm font-black text-violet-700 hover:bg-violet-50"><ExternalLink className="h-4 w-4" /> مشاهده عمومی</Link> : undefined}
       />
       {error ? <Notice tone="error">{error}</Notice> : null}
@@ -456,7 +504,7 @@ function BlogEditor({ id, isNew }: { id?: string; isNew: boolean }) {
             {article ? <div className="mt-3 flex flex-wrap gap-2"><StatusBadge status={article.status} /><Badge tone={article.source === "legacy" ? "slate" : "blue"}>{article.source === "legacy" ? "محتوای فعلی" : "CMS"}</Badge></div> : null}
             <Button className="mt-4 w-full" onClick={save} disabled={saving || deleting}>{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}{isNew ? "ساخت مقاله" : "ذخیره تغییرات"}</Button>
             {!isNew ? <Button className="mt-2 w-full" variant="danger" onClick={remove} disabled={saving || deleting}>{deleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}حذف مقاله</Button> : null}
-            <Link href="/blog-admin" className="mt-2 inline-flex h-10 w-full items-center justify-center rounded-xl text-xs font-black text-slate-500 hover:bg-slate-50">انصراف</Link>
+            <Link href={basePath} className="mt-2 inline-flex h-10 w-full items-center justify-center rounded-xl text-xs font-black text-slate-500 hover:bg-slate-50">انصراف</Link>
           </Card>
         </div>
       </div>
