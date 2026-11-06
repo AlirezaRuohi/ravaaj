@@ -134,7 +134,7 @@ function sectionsFromContent(value: Prisma.JsonValue): BlogContentSection[] {
 }
 
 function sectionsDocument(sections: BlogContentSection[], richDocument?: RichNode): Prisma.InputJsonValue {
-  return richDocument ? { format: "tiptap-v1", document: richDocument } : { format: "sections-v1", sections: JSON.parse(JSON.stringify(sections)) };
+  return richDocument ? json({ format: "tiptap-v1", document: richDocument }) : json({ format: "sections-v1", sections });
 }
 
 function toPublicArticle(row: Article): PublicBlogArticle {
