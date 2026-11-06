@@ -7,7 +7,6 @@ import { getAdminSession } from "@/lib/auth/admin-auth";
 import { hasPermission } from "@/lib/auth/admin-rbac";
 
 export const dynamic="force-dynamic";
-export const metadata={robots:{index:false,follow:false}};
 export const metadata={robots:{index:false,follow:false},title:"پیش‌نمایش خصوصی مقاله | رواج"};
 export default async function ArticlePreviewPage({params}:{params:Promise<{id:string}>}){
   const session=await getAdminSession();
