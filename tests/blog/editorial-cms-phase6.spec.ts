@@ -4,13 +4,16 @@ test("published Persian article has visible RTL content, canonical, and no-index
   const landing = await page.goto("/blog");
   expect(landing?.status()).toBe(200);
   await expect(page.locator('main[dir="rtl"]')).toBeVisible();
-  const articleLink = page.locator('a[href="/blog/introduce-your-product-clearly"]').first();
+  // The magazine is paginated and its first page changes as articles are published.
+  const articleLink = page.locator('a[href^="/blog/"]').first();
   await expect(articleLink).toBeVisible();
+  const visibleHref = await articleLink.getAttribute("href");
+  if (!visibleHref) throw new Error("A public article link is required.");
   await articleLink.click();
   await expect(page.locator("article h1")).toBeVisible();
   await expect(page.locator('[data-article-reading-body]')).toBeVisible();
   const canonical = await page.locator('link[rel="canonical"]').getAttribute("href");
-  expect(canonical).toContain("/blog/introduce-your-product-clearly");
+  expect(canonical).toContain(visibleHref);
   await expect(page.locator('main[lang="fa"][dir="rtl"]')).toBeVisible();
   expect((await page.content()).includes('"@type":"Article"')).toBe(true);
 });
