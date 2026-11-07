@@ -15,9 +15,12 @@ export async function recordArticleView(articleId:string,token:string,referrer:s
 }
 export async function updateArticleReading(articleId:string,token:string,input:{seconds:number;depth:number;completed:boolean},now=new Date()){
   const key={articleId_visitorHash_day:{articleId,visitorHash:hashVisitorToken(token),day:utcArticleDay(now)}};
-  const prior=await prisma.articleAnalyticsVisit.findUnique({where:key,select:{engagedSeconds:true,maxScrollDepth:true,reachedEnd:true}});
+  const prior=await prisma.articleAnalyticsVisit.findUnique({where:key,select:{engagedSeconds:true,maxScrollDepth:true,reachedEnd:true,firstSeenAt:true}});
   if(!prior)return false;
-  const seconds=Math.max(prior.engagedSeconds,Math.min(1800,input.seconds));
+  // Browser-reported engagement can never exceed real wall-clock time since the accepted view.
+  // The tracker starts after five visible seconds, hence the small allowance.
+  const elapsed=Math.max(0,Math.floor((now.getTime()-prior.firstSeenAt.getTime())/1000))+5;
+  const seconds=Math.max(prior.engagedSeconds,Math.min(1800,input.seconds,elapsed));
   const depth=Math.max(prior.maxScrollDepth,Math.min(100,input.depth));
   await prisma.articleAnalyticsVisit.update({
     where:key,

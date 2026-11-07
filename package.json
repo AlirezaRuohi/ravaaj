@@ -36,8 +36,8 @@
     "db:backup:verify": "tsx scripts/verify-database-backup.ts",
     "test:integration": "RUN_DB_INTEGRATION_TESTS=1 node --import tsx --test tests/integration/*.test.ts",
     "ci:quality": "yarn pwa:icons && yarn auth:normalize && yarn db:generate && yarn quality:phase5 && yarn lint:ci && yarn typecheck && yarn test:unit && yarn quality:phase6 && next build",
-    "ci:integration": "yarn rawag-plus:preflight && yarn test:integration",
-    "ci:e2e": "yarn test:auth-e2e && yarn test:payments && yarn test:mobile",
+    "ci:integration": "yarn rawag-plus:preflight && yarn blog:release:preflight && yarn test:integration",
+    "ci:e2e": "yarn test:auth-e2e && yarn test:payments && yarn test:mobile && yarn test:blog-e2e",
     "test:maintenance": "node --import tsx --test lib/maintenance/*.test.ts lib/data/homepage-cms.test.ts lib/data/weekly-activity-trend.test.ts lib/pagination/date-id-cursor.test.ts lib/admin/list-query.test.ts lib/search/query-params.test.ts lib/search/media-url.test.ts app/api/health/ready/route.test.ts",
     "typecheck:tests": "tsc --noEmit -p tsconfig.tests.json",
     "lint:ci": "eslint --quiet",
@@ -73,7 +73,10 @@
     "test:mobile": "playwright test tests/mobile",
     "test:notifications": "node --import tsx --test lib/notifications/*.test.ts",
     "pwa:icons": "node scripts/prepare-pwa-icons.mjs",
-    "test:blog": "node --import tsx --test lib/blog/*.test.ts"
+    "test:blog": "node --import tsx --test lib/blog/*.test.ts",
+    "blog:release:preflight": "tsx scripts/blog-cms-release-preflight.ts",
+    "blog:release:preflight:production": "tsx scripts/blog-cms-release-preflight.ts --production",
+    "test:blog-e2e": "playwright test tests/blog"
   },
   "dependencies": {
     "@prisma/client": "6.19.3",

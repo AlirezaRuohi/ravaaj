@@ -5,6 +5,7 @@ import { useEffect } from "react";
 /** First-party article telemetry: starts only after five visible seconds, never during SSR. */
 export function ArticleReadingTracker({articleId}:{articleId:string}) {
   useEffect(()=>{
+    if(navigator.webdriver)return; // Headless browser automation must not create audience metrics.
     const url=`/api/blog/analytics/${encodeURIComponent(articleId)}`;
     let active=true,recorded=false,inFlight=false,visibleMs=0,last=performance.now();
     let maxDepth=0,lastProgress=0,clicked=0;
