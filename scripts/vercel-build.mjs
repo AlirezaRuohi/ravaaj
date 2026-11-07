@@ -71,7 +71,7 @@ if (process.env.BLOG_CMS_ISOLATED_STAGING_BOOTSTRAP === "approved-ravaaj-isolate
     throw new Error("NO-GO: isolated staging bootstrap is restricted to the approved Preview branch with database URLs.");
   }
   run(process.execPath, ["scripts/blog-cms-isolated-staging-precheck.mjs"]);
-  // Use the official, tracked migration chain, not manual DDL/db push.
+  // Use only the official tracked migration chain and preserve its audit history.
   run(executable("prisma"), ["migrate", "deploy"]);
   run(executable("prisma"), ["migrate", "status"]);
   run(yarn, ["blog:release:preflight"]);
