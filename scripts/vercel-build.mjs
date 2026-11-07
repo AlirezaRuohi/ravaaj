@@ -84,3 +84,17 @@ if (process.env.BLOG_CMS_ISOLATED_STAGING_BOOTSTRAP === "approved-ravaaj-isolate
   run(executable("prisma"), ["migrate", "status"]);
   run(yarn, ["blog:release:preflight"]);
 }
+
+
+// ONE-TIME, disposable staging article fixture, independent of schema bootstrap.
+// Existing production data is explicitly refused; full editorial preflight runs after.
+if (process.env.BLOG_CMS_ISOLATED_STAGING_BOOTSTRAP === "approved-ravaaj-isolated-seed-20261107") {
+  if (process.env.VERCEL_ENV !== "preview"
+    || process.env.VERCEL_GIT_COMMIT_REF !== "feat/blog-cms-phase6-release-gates"
+    || !process.env.DATABASE_URL || !process.env.DIRECT_URL) {
+    throw new Error("NO-GO: isolated staging seed is forbidden outside the approved Preview branch.");
+  }
+  run(executable("prisma"), ["migrate", "status"]);
+  run(process.execPath, ["scripts/blog-cms-isolated-staging-seed.mjs"]);
+  run(yarn, ["blog:release:preflight"]);
+}
