@@ -30,7 +30,7 @@ const archiveJson = (value: unknown) => value as Prisma.InputJsonValue;
 const failure = (err: unknown): Result => {
   const code = err && typeof err === "object" && "code" in err ? String(err.code) : "";
   if (code === "P2003" || code === "P2014") return { ok: false, status: 409, error: "این مورد وابستگی ثبت‌شده دارد و حذف دائمی آن مجاز نیست." };
-  if (code === "P2025" || err instanceof Error && err.message === "ARCHIVE_CHANGED") return { ok: false, status: 409, error: "رکورد پس از ورود به بایگانی تغییر کرده است." };
+  if (code === "P2025" || code === "P2034" || err instanceof Error && err.message === "ARCHIVE_CHANGED") return { ok: false, status: 409, error: "رکورد پس از ورود به بایگانی تغییر کرده است." };
   throw err;
 };
 async function audit(actor: Actor, action: string, snap: ArchiveSnapshot, reason: string) {

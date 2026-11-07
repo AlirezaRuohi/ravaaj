@@ -221,6 +221,11 @@ export function DeletionArchiveClient() {
             {pending.action === "purge" ? (
               <>
                 <p className="text-xs font-medium leading-6 text-rose-700">این عملیات برگشت‌ناپذیر است. وابستگی‌های قابل پاک‌سازی خودکار و موانع واقعی پیش از تأیید مشخص می‌شوند.</p>
+                {pending.entry.kind === "tickets" ? (
+                  <p className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold leading-6 text-rose-900">
+                    با حذف دائمی این تیکت، تمام پیام‌های گفت‌وگو، پاسخ‌ها و اعلان‌های وابسته نیز برای همیشه پاک می‌شوند.
+                  </p>
+                ) : null}
                 <div aria-label="نتیجه بررسی وابستگی‌های حذف دائمی" className="rounded-2xl border border-violet-100 bg-violet-50/50 p-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <strong className="text-xs font-black text-slate-900">بررسی امکان حذف دائمی</strong>
