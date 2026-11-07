@@ -81,7 +81,7 @@ remote_bytes="$(aws --endpoint-url "$b2_endpoint" s3api head-object \
   --query ContentLength --output text)"
 remote_sha="$(aws --endpoint-url "$b2_endpoint" s3api head-object \
   --bucket "$BACKBLAZE_B2_BUCKET" --key "$object_key" \
-  --query 'Metadata.encrypted-sha256' --output text)"
+  --query 'Metadata."encrypted-sha256"' --output text)"
 [[ "$remote_bytes" == "$encrypted_bytes" && "$remote_sha" == "$encrypted_sha" ]] ||
   fail "B2 HEAD validation failed (do not mark this backup verified)"
 printf 'Encrypted backup upload verified (scope=public, bytes=%s, sha256=%s, key=%s).\n' \
