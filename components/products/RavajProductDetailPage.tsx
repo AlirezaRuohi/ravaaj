@@ -39,7 +39,13 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { ResilientImage } from "@/components/media/ResilientImage";
-import { ImageLightbox } from "@/components/media/ImageLightbox";
+import dynamic from "next/dynamic";
+
+// The lightbox is interaction-only; do not hydrate its gallery UI on initial page load.
+const LazyImageLightbox = dynamic(
+  () => import("@/components/media/ImageLightbox").then((module) => module.ImageLightbox),
+  { ssr: false },
+);
 import { EntityBreadcrumb } from "@/components/shared/EntityBreadcrumb";
 import { PublicExternalValue } from "@/components/shared/PublicExternalValue";
 import { withRawagReferral } from "@/lib/links/public-external-link";
@@ -448,11 +454,17 @@ function ProductGallery({ images, videoUrl }: { images: ProductImage[]; videoUrl
             )}
             style={{ transform: `translate3d(calc(${activeIndex * 100}% + ${displayedDragOffset}px), 0, 0)` }}
           >
-            {images.map((image) => (
+            {images.map((image, index) => (
               <div key={image.src} className="relative h-full w-full shrink-0 overflow-hidden">
                 <ResilientImage
                   src={image.src}
                   alt={image.alt}
+                  // The first gallery image is a potential LCP element; every later
+                  // slide stays lazy until the browser needs it.
+                  loading={index === 0 ? "eager" : "lazy"}
+                  fetchPriority={index === 0 ? "high" : "auto"}
+                  sizes="(max-width: 640px) 100vw, (max-width: 1280px) 70vw, 720px"
+                  optimizeManagedMedia
                   className="absolute inset-0 h-full w-full cursor-pointer object-cover object-center transition-transform duration-700 lg:scale-[1.08] xl:scale-[1.1]"
                   draggable={false}
                   onDragStart={(event) => event.preventDefault()}
@@ -577,17 +589,19 @@ function ProductGallery({ images, videoUrl }: { images: ProductImage[]; videoUrl
               )}
               aria-label={image.title}
             >
-              <ResilientImage src={image.src} alt={image.alt} className="h-full w-full rounded-xl object-cover object-center" draggable={false} />
+              <ResilientImage src={image.src} alt={image.alt} className="h-full w-full rounded-xl object-cover object-center" sizes="(max-width: 640px) 112px, 160px" optimizeManagedMedia draggable={false} />
             </button>
           ))}
         </div>
       ) : null}
-      <ImageLightbox
-        images={images}
-        activeIndex={lightboxIndex}
-        onSelect={setLightboxIndex}
-        onClose={() => setLightboxIndex(null)}
-      />
+      {lightboxIndex !== null ? (
+        <LazyImageLightbox
+          images={images}
+          activeIndex={lightboxIndex}
+          onSelect={setLightboxIndex}
+          onClose={() => setLightboxIndex(null)}
+        />
+      ) : null}
     </section>
   );
 }
