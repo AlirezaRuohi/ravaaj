@@ -24,8 +24,8 @@ before(async () => {
         categoryKey: "product", content: { format: "sections-v1", sections: [
           { heading: "محتوا", paragraphs: ["متن معتبر مقاله آزمایشی"], links: [] },
         ] },
-        status,
-        publishedAt: status === "published" ? now : null,
+        status: status === "public" ? "published" : status,
+        publishedAt: status === "public" ? now : null,
         scheduledAt: status === "scheduled" ? new Date(now.getTime() + 3_600_000) : null,
       },
     });
