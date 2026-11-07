@@ -47,3 +47,9 @@
 - `BLOG_CMS_ISOLATED_STAGING_BOOTSTRAP` فقط روی همین Preview فعال است؛ `scripts/vercel-build.mjs` بعد از **موفقیت کامل کامپایل/تست**، شرط `VERCEL_ENV=preview` و نام دقیق شاخه و خالی‌بودن `public` را بررسی می‌کند. تنها در این حالت `prisma migrate deploy`، `prisma migrate status` و preflight خواندنی مقالات اجرا می‌شوند.
 - پس از موفقیت اولین Deployment و صحت Migration باید **متغیر یک‌بارهٔ Bootstrap حذف شود**؛ در Deployهای بعدی با پایگاه دادهٔ دارای جدول، این روش یک‌باره عمدی است و نباید تکرار شود.
 - تا زمانی که خروجی Migrationها، وضعیت نهایی Vercel و تست HTTP واقعی Preview تأیید نشده باشد، Production **NO-GO** است.
+
+
+### بازیابی Migration وابسته به داده در دیتابیس ایزوله
+- اجرای آزمایشی `prisma migrate deploy` روی دیتابیس کاملاً جدید در تاریخ ۷ نوامبر پس از Migrationهای اولیه به `20261023170000_rename_ferjad_creator_slug` رسید؛ این Migration نامک یک فضای کاری واقعی، با شناسه ثابت و اختصاصی رواج را تغییر می‌دهد، و روی دیتابیس بدون کاربر `P3018/P0001` می‌دهد.
+- فایل تاریخی این Migration تغییر نکرد. در اجرای بعدی **فقط در Preview** و با فعال‌سازی صریح recovery، ابتدا در زمان Build بررسی می‌شود که آخرین Migration شکست‌خورده دقیقاً همین نام باشد و تعداد کاربران، مدیران، فضاهای کاری، محصولات و جدول مقالات صفر باشد. فقط آن‌وقت `prisma migrate resolve --applied 20261023170000_rename_ferjad_creator_slug` اجرا شده و سایر Migrationها با `prisma migrate deploy` ادامه می‌یابند.
+- این ثبت `resolve --applied` **تنها برای دیتابیس تستی فاقد محتوای واقعی** مجاز است؛ هرگز به‌عنوان روش اصلاح Migration شکست‌خوردهٔ Production استفاده نشود. در Production مسیر معتبر Backup/Restore و رفع علت واقعی ضروری است.
