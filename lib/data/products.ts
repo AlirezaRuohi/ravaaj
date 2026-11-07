@@ -897,8 +897,9 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
 
   return {
     ...meta,
-    name: meta.name ?? p.title,
+    name: p.title,
     slug: p.slug,
+    seoNoIndex: rawMeta.seoNoIndex === true,
     tagline: p.tagline ?? meta.tagline ?? "",
     shortDescription: textValue(rawMeta.shortDescription ?? rawMeta.heroDescription ?? rawMeta.summary),
     description: p.description ?? meta.description ?? "",
