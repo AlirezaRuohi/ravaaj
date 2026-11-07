@@ -1,4 +1,6 @@
 import Link from "next/link";
+import type { Metadata } from "next";
+import { listQualifiedProductCategoryHubs } from "@/lib/seo/product-category-data";
 import { ChevronDown } from "lucide-react";
 import ProductListClient, { type ApiProduct } from "./ProductListClient";
 import { PRODUCTS_FAQS, productsCollectionStructuredData, withProductsItemList } from "./seo-data";
@@ -12,6 +14,18 @@ export const runtime = "nodejs";
 const PRODUCTS_PER_PAGE = 16;
 const FEATURED_PLACEMENT_ENABLED = false;
 const FEATURED_PLACEMENT_AUTO_LIMIT = 8;
+
+// Filtering does not create new SEO landing pages: all query variants refer to /products.
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}): Promise<Metadata> {
+  const params = await searchParams;
+  return Object.keys(params).some((key) => ["category", "page", "sort", "type", "q", "status"].includes(key))
+    ? { robots: { index: false, follow: true }, alternates: { canonical: "/products" } }
+    : {};
+}
 
 async function getInitialProducts(category?: string): Promise<{
   products: ApiProduct[];
@@ -63,7 +77,7 @@ export default async function ProductsPage({
     ? params.category[0]
     : params.category;
   const category = resolveProductCategoryQuery(rawCategory);
-  const initial = await getInitialProducts(category);
+  const [initial, qualifiedHubs] = await Promise.all([getInitialProducts(category), listQualifiedProductCategoryHubs()]);
 
   return (
     <>
@@ -80,12 +94,12 @@ export default async function ProductsPage({
         initialTotal={initial.total}
         initialTotalPages={initial.totalPages}
       />
-      <ProductsSeoContent />
+      <ProductsSeoContent qualifiedHubs={qualifiedHubs} />
     </>
   );
 }
 
-function ProductsSeoContent() {
+function ProductsSeoContent({ qualifiedHubs }: { qualifiedHubs: Awaited<ReturnType<typeof listQualifiedProductCategoryHubs>> }) {
   return (
     <section
       aria-labelledby="products-seo-heading"
@@ -112,6 +126,18 @@ function ProductsSeoContent() {
             </p>
           </div>
 
+          {qualifiedHubs.length > 0 ? (
+            <nav className="mt-7 border-t border-violet-100 pt-6" aria-label="کشف محصولات بر اساس موضوع">
+              <h3 className="text-lg font-black text-slate-900">کشف محصولات بر اساس موضوع</h3>
+              <div className="mt-4 flex flex-wrap gap-3">
+                {qualifiedHubs.map(({ hub }) => (
+                  <Link key={hub.slug} href={hub.href} className="rounded-full border border-violet-200 bg-violet-50 px-4 py-2 text-sm font-black text-violet-700 hover:bg-violet-100">
+                    {hub.title}
+                  </Link>
+                ))}
+              </div>
+            </nav>
+          ) : null}
           <div className="mt-7 grid gap-4 md:grid-cols-3">
             <article className="rounded-[1.4rem] border border-slate-100 bg-slate-50/70 p-5">
               <h3 className="text-lg font-black text-slate-900">

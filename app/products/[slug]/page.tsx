@@ -14,6 +14,10 @@ import { getPublicProductGrowthTools } from "@/lib/revenue/growth-tools";
 import { publicProductIndexingDecision } from "@/lib/seo/product-content-quality";
 import { getPublicSiteUrl } from "@/lib/site-url";
 import { getCanonicalProductUrl } from "@/lib/seo/product-url";
+import { getQualifiedProductCategoryHub } from "@/lib/seo/product-category-data";
+import { productCategoryHubForLabel } from "@/lib/seo/product-category-hubs";
+import { listPublishedBlogArticles } from "@/lib/blog/article-store";
+import Link from "next/link";
 
 export const dynamic = "force-dynamic";
 
@@ -110,6 +114,17 @@ export default async function ProductPage({ params }: ProductPageProps) {
     getPublicProductGrowthTools(slug),
   ]);
 
+  const linkedHub = productCategoryHubForLabel(product.category);
+  const [qualifiedHub, publicArticles] = await Promise.all([
+    linkedHub && publicProductIndexingDecision(product).indexable
+      ? getQualifiedProductCategoryHub(linkedHub.slug)
+      : Promise.resolve(null),
+    linkedHub ? listPublishedBlogArticles() : Promise.resolve([]),
+  ]);
+  const relevantArticles = linkedHub
+    ? publicArticles.filter((article) => linkedHub.blogKeys.some((key) => key === article.categoryKey)).slice(0, 2)
+    : [];
+
   const siteUrl = getPublicSiteUrl();
   const productUrl = getCanonicalProductUrl(product.slug);
   const productImages = product.gallery.map((image) => image.src).filter(Boolean);
@@ -172,6 +187,18 @@ export default async function ProductPage({ params }: ProductPageProps) {
         offers={growthTools.offers}
         feedbackForm={growthTools.feedbackForm}
       />
+      {(qualifiedHub || relevantArticles.length) ? (
+        <section dir="rtl" aria-label="مطالعه و کشف مرتبط با محصول" className="mx-auto mb-10 mt-6 max-w-6xl rounded-3xl border border-violet-100 bg-white p-5 sm:p-8">
+          <h2 className="text-xl font-black text-slate-950">مسیرهای مرتبط برای شناخت بهتر این حوزه</h2>
+          <p className="mt-2 text-sm leading-8 text-slate-600">برای بررسی گزینه‌های واقعی و آشنایی با نکته‌های ساخت و رشد محصول می‌توانید این مسیرها را دنبال کنید.</p>
+          <div className="mt-5 flex flex-wrap gap-3 text-sm font-black text-violet-700">
+            {qualifiedHub ? <Link className="rounded-xl bg-violet-50 px-4 py-3" href={qualifiedHub.hub.href}>محصولات {qualifiedHub.hub.title}</Link> : null}
+            {relevantArticles.map((article) => (
+              <Link className="rounded-xl bg-violet-50 px-4 py-3" key={article.slug} href={`/blog/${encodeURIComponent(article.slug)}`}>{article.title}</Link>
+            ))}
+          </div>
+        </section>
+      ) : null}
     </>
   );
 }

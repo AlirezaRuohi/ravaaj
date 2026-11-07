@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
+import Link from "next/link";
+import { listQualifiedProductCategoryHubs } from "@/lib/seo/product-category-data";
 import CategoryExplorer from "./CategoryExplorer";
 import RavajFooter from "@/components/layout/Footer";
 import RavajHeader from "@/components/layout/PublicHeader";
@@ -90,7 +92,8 @@ function GridIcon() {
   );
 }
 
-export default function CategoriesPage() {
+export default async function CategoriesPage() {
+  const qualifiedHubs = await listQualifiedProductCategoryHubs();
   return (
     <>
       <script
@@ -133,6 +136,21 @@ export default function CategoriesPage() {
           </div>
         </section>
 
+        {qualifiedHubs.length ? (
+          <section aria-labelledby="indexable-category-hubs" className="mx-auto w-full max-w-6xl px-4 pb-10 pt-6">
+            <h2 id="indexable-category-hubs" className="text-2xl font-black text-slate-950">دسته‌های دارای محصول منتشرشده</h2>
+            <p className="mt-3 text-sm leading-8 text-slate-600">این صفحه‌ها فقط برای موضوع‌هایی نمایش داده می‌شوند که چند محصول واقعی با معرفی عمومی دارند.</p>
+            <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {qualifiedHubs.map(({ hub, products }) => (
+                <Link key={hub.slug} href={hub.href} className="rounded-2xl border border-violet-100 bg-white p-5 text-right shadow-sm transition hover:border-violet-300 hover:shadow-md">
+                  <h3 className="text-lg font-black text-violet-800">{hub.title}</h3>
+                  <p className="mt-2 text-sm leading-7 text-slate-600">{hub.description}</p>
+                  <p className="mt-3 text-xs font-black text-violet-700">{products.length.toLocaleString("fa-IR")} محصول منتشرشده</p>
+                </Link>
+              ))}
+            </div>
+          </section>
+        ) : null}
         <CategoryExplorer />
       </main>
       <RavajFooter />
