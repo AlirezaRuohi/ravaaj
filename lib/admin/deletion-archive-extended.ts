@@ -6,6 +6,7 @@ import { deleteAdminCampaign, deleteAdminNeed } from "@/lib/admin/content-manage
 import { writeAdminAudit } from "@/lib/admin/audit-service";
 import { removeBlogArticle } from "@/lib/blog/article-store";
 import { deleteContentCategory } from "@/lib/data/content-categories";
+import { purgeArchivedTicket } from "@/lib/admin/ticket-purge";
 
 export const EXTRA_KINDS = ["comments", "replies", "tickets", "ticketMessages", "complaints", "needs", "campaigns", "blog", "categories", "referralLinks"] as const;
 export type ExtraKind = (typeof EXTRA_KINDS)[number];
@@ -431,22 +432,16 @@ export async function manageExtendedDeletion(kind: ExtraKind, id: string, action
       await manageRecordDeletion(kind, id, action, snap, rec.id);
     } else if (kind === "tickets") {
       if (action === "purge") {
-        const [core, overlay, archivedMessages] = await Promise.all([
-          prisma.supportTicket.findUnique({ where: { id }, select: { reply: true, _count: { select: { messages: true } } } }),
-          prisma.adminRecord.findUnique({ where: { entity_recordId: { entity: "tickets", recordId: id } } }),
-          prisma.adminRecord.count({ where: { entity: ENTITY, status: { in: ["preparing", "archived"] }, data: { path: ["ticketMessage", "ticketId"], equals: id } } }),
-        ]);
-        const overlayData = obj(overlay?.data);
-        const overlayMessages = Array.isArray(overlayData.messages) ? overlayData.messages.map(obj).filter((item) => str(item.id) !== `${id}-init`) : [];
-        if ((core?._count.messages ?? 0) || archivedMessages || overlayMessages.length || str(core?.reply) || str(overlayData.reply)) {
-          return { ok: false, status: 409, error: "ابتدا پیام‌های تیکت را جداگانه به بایگانی منتقل و از آنجا تعیین تکلیف کن؛ حذف تیکت نباید پیام‌ها را با Cascade از بین ببرد." };
-        }
-      }
-      await prisma.$transaction(async (tx) => {
-        const core = await tx.supportTicket.findUnique({ where: { id }, select: { status: true } });
-        const overlay = await tx.adminRecord.findUnique({ where: { entity_recordId: { entity: "tickets", recordId: id } } });
-        if (core?.status !== "removed" && overlay?.status !== "removed") throw new Error("ARCHIVE_CHANGED");
-        if (action === "restore") {
+        const removed = await prisma.$transaction(
+          (tx) => purgeArchivedTicket(tx, id, rec.id),
+          { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, timeout: 20000 },
+        );
+        if (!removed) return { ok: false, status: 409, error: "وضعیت تیکت یا فرایند بایگانی پیام تغییر کرده است؛ بررسی وابستگی‌ها را دوباره انجام بده." };
+      } else {
+        await prisma.$transaction(async (tx) => {
+          const core = await tx.supportTicket.findUnique({ where: { id }, select: { status: true } });
+          const overlay = await tx.adminRecord.findUnique({ where: { entity_recordId: { entity: "tickets", recordId: id } } });
+          if ((core && core.status !== "removed") || (overlay && overlay.status !== "removed") || (!core && !overlay)) throw new Error("ARCHIVE_CHANGED");
           if (core) await tx.supportTicket.update({ where: { id }, data: { status: snap.status === "removed" ? "open" : snap.status } });
           if (overlay) {
             if (snap.source === "core") await tx.adminRecord.delete({ where: { id: overlay.id } });
@@ -454,12 +449,9 @@ export async function manageExtendedDeletion(kind: ExtraKind, id: string, action
               status: snap.recordStatus ?? snap.status, data: archiveJson(snap.recordData ?? {}),
             } });
           }
-        } else {
-          if (core) await tx.supportTicket.delete({ where: { id } });
-          if (overlay) await tx.adminRecord.delete({ where: { id: overlay.id } });
-        }
-        await tx.adminRecord.delete({ where: { id: rec.id } });
-      });
+          await tx.adminRecord.delete({ where: { id: rec.id } });
+        });
+      }
     } else if (kind === "referralLinks") {
       if (action === "purge") {
         const [visits, signups] = await Promise.all([

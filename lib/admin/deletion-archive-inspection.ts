@@ -2,6 +2,7 @@ import { prisma } from "@/lib/db/prisma";
 import { isDisposableEmptyCampaignSettlement } from "@/lib/admin/campaign-empty-settlement";
 import { findMediaReferences } from "@/lib/media/references";
 import { planProductPurge, planUserPurge } from "@/lib/admin/deletion-archive-purge-plan";
+import { planTicketPurge } from "@/lib/admin/ticket-purge";
 
 export type PurgeBlocker = { code: string; label: string; count: number };
 export type PurgeInspection = { status: "blocked" | "clear" | "unknown"; blockers: PurgeBlocker[]; automatic?: PurgeBlocker[]; message: string };
@@ -121,25 +122,8 @@ export async function inspectArchivePurgeDependencies(kind: PurgeKind, id: strin
   }
 
   if (kind === "tickets") {
-    const [ticket, overlay, archivedMessages] = await Promise.all([
-      prisma.supportTicket.findUnique({ where: { id }, select: { reply: true, _count: { select: { messages: true } } } }),
-      prisma.adminRecord.findUnique({ where: { entity_recordId: { entity: "tickets", recordId: id } }, select: { data: true } }),
-      prisma.adminRecord.count({
-        where: { entity: "deletionArchive", status: { in: ["preparing", "archived"] }, data: { path: ["ticketMessage", "ticketId"], equals: id } },
-      }),
-    ]);
-    const data = overlay?.data && typeof overlay.data === "object" && !Array.isArray(overlay.data)
-      ? overlay.data as Record<string, unknown> : {};
-    const messages = Array.isArray(data.messages) ? data.messages.filter((m) =>
-      Boolean(m && typeof m === "object" && !Array.isArray(m) && (m as Record<string, unknown>).id !== id + "-init")
-    ) : [];
-    const blockers: PurgeBlocker[] = [];
-    if (ticket?._count.messages) blockers.push(one("messages", "پیام‌های ثبت‌شده تیکت", ticket._count.messages));
-    if (archivedMessages) blockers.push(one("archivedMessages", "پیام‌های تیکت در بایگانی", archivedMessages));
-    if (messages.length) blockers.push(one("overlayMessages", "پیام‌های تکمیلی تیکت", messages.length));
-    if ((ticket?.reply ?? "").trim()) blockers.push(one("reply", "پاسخ ذخیره‌شده تیکت"));
-    if (typeof data.reply === "string" && data.reply.trim()) blockers.push(one("overlayReply", "پاسخ در اطلاعات تیکت"));
-    return inspection(blockers);
+    const plan = await planTicketPurge(prisma, id);
+    return inspection(plan.blockers, plan.automatic);
   }
 
   if (kind === "referralLinks") {
