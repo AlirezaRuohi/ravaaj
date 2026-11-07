@@ -74,7 +74,7 @@
     "test:notifications": "node --import tsx --test lib/notifications/*.test.ts",
     "pwa:icons": "node scripts/prepare-pwa-icons.mjs",
     "test:seo": "node --import tsx --test lib/seo/*.test.ts",
-    "test:product-seo": "node --import tsx --test lib/seo/product-url.test.ts lib/seo/digital-products.test.ts lib/seo/product-crawl-check.test.mjs",
+    "test:product-seo": "node --import tsx --test lib/seo/product-url.test.ts lib/seo/digital-products.test.ts lib/seo/product-crawl-check.test.mjs lib/seo/product-content-quality.test.ts",
     "audit:product-crawl": "node scripts/audit-product-crawl.mjs"
   },
   "dependencies": {

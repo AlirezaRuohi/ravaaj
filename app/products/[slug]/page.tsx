@@ -11,7 +11,7 @@ import { productAnalyticsIngestionEnabled } from "@/lib/product-analytics/flags"
 import AnalyticsTracker from "@/components/analytics/AnalyticsTracker";
 import ProductGrowthToolsPublic from "@/components/products/ProductGrowthToolsPublic";
 import { getPublicProductGrowthTools } from "@/lib/revenue/growth-tools";
-import { isIndexableDigitalProduct } from "@/lib/seo/digital-products";
+import { publicProductIndexingDecision } from "@/lib/seo/product-content-quality";
 import { getPublicSiteUrl } from "@/lib/site-url";
 import { getCanonicalProductUrl } from "@/lib/seo/product-url";
 
@@ -38,7 +38,7 @@ export async function generateMetadata({ params }: ProductPageProps) {
   const canonical = getCanonicalProductUrl(product.slug);
   const title = `${product.name} | معرفی و بررسی محصول در رواج`;
   const socialImage = product.gallery?.[0]?.src || product.icon || undefined;
-  const indexable = isIndexableDigitalProduct(product);
+  const indexable = publicProductIndexingDecision(product).indexable;
   const keywords = Array.from(new Set([
     product.name,
     `${product.name} رواج`,

@@ -4,6 +4,7 @@ import { PUBLIC_CAMPAIGN_LIFECYCLES } from "@/lib/campaign-access-policy";
 import { listPublishedBlogArticles } from "@/lib/blog/article-store";
 import { prisma } from "@/lib/db/prisma";
 import { INDEXABLE_DIGITAL_PRODUCT_FILTER } from "@/lib/seo/digital-products";
+import { publicProductIndexingDecision, metadataSeoNoIndex } from "@/lib/seo/product-content-quality";
 import { getPublicSiteUrl } from "@/lib/site-url";
 import { isTestCampaignSlug } from "@/lib/seo/indexing-policy";
 
@@ -66,7 +67,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const [productsResult, needsResult, campaignsResult, peopleResult, makersResult] = await Promise.allSettled([
       prisma.product.findMany({
         where: { status: { in: [...PUBLIC_REVIEW_STATUSES] }, AND: [INDEXABLE_DIGITAL_PRODUCT_FILTER] },
-        select: { slug: true, publishedAt: true, createdAt: true, updatedAt: true },
+        select: { slug: true, title: true, tagline: true, description: true, kind: true, category: true, metadata: true, publishedAt: true, createdAt: true, updatedAt: true },
         orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
         take: MAX_DYNAMIC_URLS_PER_KIND,
       }),
@@ -136,7 +137,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     return [
       ...base,
       ...blogEntries,
-      ...products.map((item) => ({
+      ...products.filter((item) => publicProductIndexingDecision({
+        title: item.title,
+        kind: item.kind,
+        category: item.category,
+        tagline: item.tagline,
+        description: item.description,
+        seoNoIndex: metadataSeoNoIndex(item.metadata),
+      }).indexable).map((item) => ({
         url: encodedPath("/products/", item.slug),
         lastModified: item.updatedAt ?? item.publishedAt ?? item.createdAt,
         changeFrequency: "weekly" as const,
