@@ -77,6 +77,8 @@ export type SimilarProduct = {
 export type ProductDetail = {
   name: string;
   slug: string;
+  /** Explicit editor-controlled opt-out from search indexing. */
+  seoNoIndex?: boolean;
   tagline: string;
   /** توضیح کوتاهِ مخصوص هدر صفحه محصول؛ جدا از معرفی کامل. */
   shortDescription?: string;
