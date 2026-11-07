@@ -15,10 +15,9 @@ concurrency:
 jobs:
   upload-encrypted-backup:
     # Explicit opt-in. Do not attempt any production backup until configured.
-    if: ${{ vars.BACKUP_B2_ENABLED == 'true' && (github.event_name == 'schedule' || github.actor == 'AlirezaRuohi') }}
+    if: ${{ vars.BACKUP_B2_ENABLED == 'true' && github.ref == 'refs/heads/master' && (github.event_name == 'schedule' || github.actor == 'AlirezaRuohi') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    environment: production-backups
     steps:
       - uses: actions/checkout@11bd71901bbe5b163ceea73d27597364c9af683 # v4.2.2
         with:
