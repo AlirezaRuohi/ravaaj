@@ -101,7 +101,7 @@ export async function POST(req: Request) {
     if (content && attachment) {
       const auth = requirePrivateBlobCommandOptions();
       const path = `contact-attachments/${id}/${crypto.randomUUID()}${fileExtension}`;
-      const blob = await put(path, content, {
+      const blob = await put(path, Buffer.from(content), {
         access: "private",
         contentType: attachment.type,
         addRandomSuffix: false,
