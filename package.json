@@ -74,8 +74,10 @@
     "test:notifications": "node --import tsx --test lib/notifications/*.test.ts",
     "pwa:icons": "node scripts/prepare-pwa-icons.mjs",
     "test:seo": "node --import tsx --test lib/seo/*.test.ts",
-    "test:product-seo": "node --import tsx --test lib/seo/product-url.test.ts lib/seo/digital-products.test.ts lib/seo/product-crawl-check.test.mjs lib/seo/product-content-quality.test.ts lib/seo/product-category-hubs.test.ts",
-    "audit:product-crawl": "node scripts/audit-product-crawl.mjs"
+    "test:product-seo": "node --import tsx --test lib/seo/product-url.test.ts lib/seo/digital-products.test.ts lib/seo/product-crawl-check.test.mjs lib/seo/product-content-quality.test.ts lib/seo/product-category-hubs.test.ts lib/seo/search-performance.test.mjs lib/seo/product-web-vitals.test.mjs",
+    "audit:product-crawl": "node scripts/audit-product-crawl.mjs",
+    "seo:search-console:report": "node scripts/report-search-performance.mjs",
+    "seo:cwv:audit": "node scripts/audit-product-cwv.mjs"
   },
   "dependencies": {
     "@prisma/client": "6.19.3",
