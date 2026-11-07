@@ -50,7 +50,6 @@ import { EntityBreadcrumb } from "@/components/shared/EntityBreadcrumb";
 import { PublicExternalValue } from "@/components/shared/PublicExternalValue";
 import { withRawagReferral } from "@/lib/links/public-external-link";
 import { getCanonicalProductUrl } from "@/lib/seo/product-url";
-import { productContentChecklist } from "@/lib/seo/product-content-quality";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { discussionAnchorId, readDiscussionDeepLinkId, scrollToDiscussionDeepLink } from "@/lib/discussion-deep-link";
 import { createProductAnalyticsEvent, ensureAnalyticsSession, readProductAnalyticsContext, sendProductAnalyticsEvent } from "@/lib/product-analytics/browser";
@@ -1285,30 +1284,6 @@ function FaqTab({ product }: { product: ProductDetail }) {
   );
 }
 
-function ProductTransparencyCard({ product }: { product: ProductDetail }) {
-  const report = productContentChecklist(product);
-  const missing = report.checks.filter((check) => !check.complete);
-  return (
-    <section aria-labelledby="product-data-transparency" className="rounded-[1.5rem] border border-violet-100 bg-white p-5 shadow-[0_14px_38px_rgba(88,28,135,0.05)] sm:p-6" dir="rtl">
-      <h2 id="product-data-transparency" className="text-lg font-black text-slate-950">شفافیت اطلاعات محصول</h2>
-      <p className="mt-2 text-sm font-semibold leading-8 text-slate-600">
-        مشخصات، قیمت و ادعاهای معرفی بر اساس اطلاعات ثبت‌شده برای این محصول نمایش داده می‌شوند و تأیید مستقل رواج محسوب نمی‌شوند.
-        تاریخ و هویت سازنده فقط در حد اطلاعات عمومی موجود نشان داده می‌شود.
-      </p>
-      {missing.length > 0 ? (
-        <details className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
-          <summary className="cursor-pointer text-sm font-bold text-slate-700">
-            اطلاعاتی که هنوز برای معرفی کامل ثبت نشده‌اند ({missing.length.toLocaleString("fa-IR")} مورد)
-          </summary>
-          <ul className="mt-3 grid list-disc gap-2 pr-5 text-xs font-semibold leading-6 text-slate-600 sm:grid-cols-2">
-            {missing.map((item) => <li key={item.id}>{item.label}</li>)}
-          </ul>
-        </details>
-      ) : null}
-    </section>
-  );
-}
-
 function Sidebar({ product, onCreatorChat }: { product: ProductDetail; onCreatorChat: () => void }) {
   const creatorName = product.creator.name;
   const creatorBio = product.creator.bio?.trim()
@@ -2368,7 +2343,6 @@ export default function RavajProductDetailPage({ product, initialInteraction }: 
         {product.similarProducts.some((item) => item.slug) ? (
           <div id="product-related" className="mt-5 scroll-mt-24"><SimilarProductsTab products={product.similarProducts.filter((item) => item.slug)} /></div>
         ) : null}
-        <div className="mt-5"><ProductTransparencyCard product={product} /></div>
         <div className="mt-4 lg:hidden" dir="rtl">
           <ShareCard product={product} />
         </div>
