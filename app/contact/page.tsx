@@ -389,9 +389,28 @@ export default function ContactPage() {
                   <legend className="mb-3 text-right text-sm font-bold text-slate-700">
                     موضوع
                   </legend>
-                  <div className="grid grid-cols-1 gap-3 min-[460px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-5 [direction:rtl]">
+                  <div className={`grid grid-cols-1 gap-3 min-[460px]:grid-cols-2 md:grid-cols-3 [direction:rtl] ${subject === "other" ? "xl:grid-cols-6" : "xl:grid-cols-5"}`}>
                     {subjects.map((item) => {
                       const active = subject === item.value;
+
+                      if (item.value === "other") {
+                        return (
+                          <div key={item.value} className={`flex min-w-0 items-center gap-2 rounded-xl border px-3 py-2 transition duration-300 ${active ? "col-span-1 border-violet-500 bg-violet-50 text-violet-700 ring-2 ring-violet-100 min-[460px]:col-span-2" : "border-slate-200 text-slate-600 hover:border-violet-300 hover:bg-violet-50/70"}`}>
+                            <button type="button" aria-pressed={active}
+                              onClick={() => { setSubject("other"); setError(""); window.setTimeout(() => customSubjectRef.current?.focus(), 0); }}
+                              className="flex shrink-0 cursor-pointer items-center gap-2 text-sm font-bold">
+                              <PenLine className="h-4 w-4" />
+                              {active ? <span className="sr-only">سایر موارد، انتخاب‌شده</span> : <span>سایر موارد</span>}
+                            </button>
+                            {active ? (
+                              <input ref={customSubjectRef} name="customSubject" type="text" required minLength={2} maxLength={60}
+                                value={customSubject} onChange={(event) => setCustomSubject(event.target.value)}
+                                placeholder="موضوع دلخواه..." aria-label="موضوع دلخواه"
+                                className="h-9 min-w-0 w-full flex-1 rounded-lg border border-violet-200 bg-white px-2 text-right text-xs font-bold outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-100" />
+                            ) : null}
+                          </div>
+                        );
+                      }
 
                       return (
                         <label
@@ -423,18 +442,6 @@ export default function ContactPage() {
                       );
                     })}
                   </div>
-                  {subject === "other" ? (
-                    <label className="mt-4 block rounded-2xl border border-violet-200 bg-violet-50/70 p-4 text-right">
-                      <span className="mb-2 flex items-center gap-2 text-sm font-bold text-violet-800">
-                        <PenLine className="h-4 w-4" /> موضوع دلخواه شما
-                      </span>
-                      <input ref={customSubjectRef} name="customSubject" type="text" required minLength={2} maxLength={60}
-                        value={customSubject} onChange={(event) => setCustomSubject(event.target.value)}
-                        placeholder="مثلاً: پیشنهاد برای بهبود سایت رواج" aria-label="موضوع دلخواه"
-                        className="h-12 w-full rounded-xl border border-violet-200 bg-white px-4 text-right text-sm outline-none transition focus:border-violet-500 focus:ring-4 focus:ring-violet-100" />
-                      <span className="mt-2 block text-xs text-slate-500">موضوعی که بنویسی، همان‌طور برای تیم پشتیبانی ثبت می‌شود.</span>
-                    </label>
-                  ) : null}
                 </fieldset>
 
                 <label className="block text-right">
