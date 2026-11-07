@@ -11,7 +11,7 @@ export type TicketPurgePlan = { blockers: Dependency[]; automatic: Dependency[] 
 const archiveMessageWhere = (id: string) => ({
   entity: "deletionArchive",
   data: { path: ["ticketMessage", "ticketId"], equals: id },
-}) as const;
+});
 
 const notificationWhere = (id: string) => ({
   OR: [
@@ -21,7 +21,7 @@ const notificationWhere = (id: string) => ({
       "/admin/tickets/" + encodeURIComponent(id),
     ] } },
   ],
-}) as const;
+});
 
 function count(items: Dependency[], code: string, label: string, value: number) {
   if (value > 0) items.push({ code, label, count: value });
