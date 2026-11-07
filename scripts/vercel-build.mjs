@@ -58,3 +58,21 @@ if (isProductionDeployment) {
 
 // Database verification is the final Production release gate. If it fails,
 // vercel-build exits non-zero and the already-built output is never published.
+
+ 
+// ONE-TIME isolated editorial-CMS staging bootstrap. This is never enabled in
+// Production and is scoped to the release-gates Git branch in Vercel.
+// The precheck refuses any database that already contains application tables.
+if (process.env.BLOG_CMS_ISOLATED_STAGING_BOOTSTRAP === "approved-ravaaj-isolated-20261107") {
+  if (process.env.VERCEL_ENV !== "preview"
+    || process.env.VERCEL_GIT_COMMIT_REF !== "feat/blog-cms-phase6-release-gates"
+    || !process.env.DATABASE_URL
+    || !process.env.DIRECT_URL) {
+    throw new Error("NO-GO: isolated staging bootstrap is restricted to the approved Preview branch with database URLs.");
+  }
+  run(process.execPath, ["scripts/blog-cms-isolated-staging-precheck.mjs"]);
+  // Use the official, tracked migration chain, not manual DDL/db push.
+  run(executable("prisma"), ["migrate", "deploy"]);
+  run(executable("prisma"), ["migrate", "status"]);
+  run(yarn, ["blog:release:preflight"]);
+}

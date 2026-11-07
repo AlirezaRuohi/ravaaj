@@ -40,3 +40,10 @@
 - در حین تست، دو حساب تصادفی فقط در دیتابیس CI ساخته می‌شود: مدیر مجاز و مدیر محدود. رمز عبور تصادفی فقط در حافظه آزمون نگهداری می‌شود؛ هیچ نام کاربری/رمز Production در تست قرار ندارد.
 - ورود از endpoint واقعی و کوکی واقعی ادمین، نمایش پنل مدیریت، API ایجاد پیش‌نویس، تغییر متن، گردش‌کار بررسی/تأیید/انتشار، RSS، سئو، آمار، بایگانی، تاریخچه و منع دسترسی نقش نامجاز بررسی می‌شوند.
 - این تست مستقل از شبیه‌سازی API و فراتر از تست‌های قرارداد قبلی است، اما هنوز **آزمون اپراتور در محیط Preview متصل به دیتابیس Migrationشده، بازگردانی Backup، یا GO برای Production نیست**.
+
+
+## مرحله ایزوله‌سازی Preview — ۷ نوامبر ۲۰۲۶
+- دیتابیس جدید `ravaaj-blog-cms-isolated-staging` جدا از `ravaaj-seo-preview` در Prisma ساخته شد و دو متغیر محرمانهٔ `DATABASE_URL` و `DIRECT_URL` فقط روی Preview شاخهٔ `feat/blog-cms-phase6-release-gates` جایگزین شدند.
+- `BLOG_CMS_ISOLATED_STAGING_BOOTSTRAP` فقط روی همین Preview فعال است؛ `scripts/vercel-build.mjs` بعد از **موفقیت کامل کامپایل/تست**، شرط `VERCEL_ENV=preview` و نام دقیق شاخه و خالی‌بودن `public` را بررسی می‌کند. تنها در این حالت `prisma migrate deploy`، `prisma migrate status` و preflight خواندنی مقالات اجرا می‌شوند.
+- پس از موفقیت اولین Deployment و صحت Migration باید **متغیر یک‌بارهٔ Bootstrap حذف شود**؛ در Deployهای بعدی با پایگاه دادهٔ دارای جدول، این روش یک‌باره عمدی است و نباید تکرار شود.
+- تا زمانی که خروجی Migrationها، وضعیت نهایی Vercel و تست HTTP واقعی Preview تأیید نشده باشد، Production **NO-GO** است.
