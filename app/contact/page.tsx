@@ -1,8 +1,9 @@
 "use client";
 
 import Image from "next/image";
+import ContactAttachmentPicker, { validateContactAttachment } from "./ContactAttachmentPicker";
 import { useEffect, useRef, useState, type FormEvent, type SVGProps } from "react";
-import { BadgeHelp, Box, CheckCircle2, ChevronLeft, CircleAlert, Clock3, Handshake, Mail, PackageCheck, Send, ShieldCheck, Star, UsersRound } from "lucide-react";
+import { BadgeHelp, Box, CheckCircle2, ChevronLeft, CircleAlert, Clock3, Handshake, Mail, PackageCheck, PenLine, Send, ShieldCheck, Star, UsersRound } from "lucide-react";
 
 function InstagramIcon(props: SVGProps<SVGSVGElement>) {
   return (
@@ -84,6 +85,12 @@ const subjects = [
     icon: <Handshake className="h-4 w-4" />,
     iconMotion: "group-hover:-rotate-12 group-hover:scale-125",
   },
+  {
+    value: "other",
+    label: "سایر موارد",
+    icon: <PenLine className="h-4 w-4" />,
+    iconMotion: "group-hover:rotate-6 group-hover:scale-110",
+  },
 ];
 
 const useCases = [
@@ -123,6 +130,10 @@ const useCases = [
 
 export default function ContactPage() {
   const [subject, setSubject] = useState("product");
+  const [customSubject, setCustomSubject] = useState("");
+  const [attachment, setAttachment] = useState<File | null>(null);
+  const [attachmentError, setAttachmentError] = useState("");
+  const customSubjectRef = useRef<HTMLInputElement>(null);
   const [submitted, setSubmitted] = useState(false);
   const [trackingId, setTrackingId] = useState("");
   const [sending, setSending] = useState(false);
@@ -145,21 +156,27 @@ export default function ContactPage() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const fd = new FormData(event.currentTarget);
+    if (subject === "other" && (customSubject.trim().length < 2 || customSubject.trim().length > 60)) {
+      setError("لطفاً موضوع دلخواه را بین ۲ تا ۶۰ نویسه وارد کن.");
+      customSubjectRef.current?.focus();
+      return;
+    }
+    if (attachment && validateContactAttachment(attachment)) {
+      setError(validateContactAttachment(attachment));
+      return;
+    }
+    if (attachmentError) {
+      setError("ابتدا مشکل فایل انتخابی را برطرف کن.");
+      return;
+    }
+    const form = new FormData(event.currentTarget);
+    form.set("subject", subject === "other" ? customSubject.trim() : subject);
+    form.delete("attachment");
+    if (attachment) form.set("attachment", attachment, attachment.name);
     setSending(true);
     setError("");
     try {
-      const res = await fetch("/api/contact", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({
-          name: fd.get("name"),
-          contact: fd.get("contact"),
-          subject: (fd.get("subject") as string) || subject,
-          message: fd.get("message"),
-        }),
-      });
+      const res = await fetch("/api/contact", { method: "POST", credentials: "include", body: form });
       if (!res.ok) {
         const d = (await res.json().catch(() => ({}))) as { message?: string };
         setError(d.message || "ارسال پیام ناموفق بود.");
@@ -168,6 +185,10 @@ export default function ContactPage() {
       const data = (await res.json()) as { trackingId?: string };
       setTrackingId(data.trackingId ?? "");
       setSubmitted(true);
+      setAttachment(null);
+      setAttachmentError("");
+      setCustomSubject("");
+      setSubject("product");
     } catch {
       setError("ارسال پیام ناموفق بود. اتصالت را بررسی کن.");
     } finally {
@@ -368,7 +389,7 @@ export default function ContactPage() {
                   <legend className="mb-3 text-right text-sm font-bold text-slate-700">
                     موضوع
                   </legend>
-                  <div className="grid grid-cols-1 gap-3 min-[460px]:grid-cols-2 md:grid-cols-4 [direction:rtl]">
+                  <div className="grid grid-cols-1 gap-3 min-[460px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-5 [direction:rtl]">
                     {subjects.map((item) => {
                       const active = subject === item.value;
 
@@ -386,7 +407,7 @@ export default function ContactPage() {
                             name="subject"
                             value={item.value}
                             checked={active}
-                            onChange={() => setSubject(item.value)}
+                            onChange={() => { setSubject(item.value); setError(""); if (item.value === "other") window.setTimeout(() => customSubjectRef.current?.focus(), 0); }}
                             className="sr-only"
                           />
                           <span
@@ -402,6 +423,18 @@ export default function ContactPage() {
                       );
                     })}
                   </div>
+                  {subject === "other" ? (
+                    <label className="mt-4 block rounded-2xl border border-violet-200 bg-violet-50/70 p-4 text-right">
+                      <span className="mb-2 flex items-center gap-2 text-sm font-bold text-violet-800">
+                        <PenLine className="h-4 w-4" /> موضوع دلخواه شما
+                      </span>
+                      <input ref={customSubjectRef} name="customSubject" type="text" required minLength={2} maxLength={60}
+                        value={customSubject} onChange={(event) => setCustomSubject(event.target.value)}
+                        placeholder="مثلاً: پیشنهاد برای بهبود سایت رواج" aria-label="موضوع دلخواه"
+                        className="h-12 w-full rounded-xl border border-violet-200 bg-white px-4 text-right text-sm outline-none transition focus:border-violet-500 focus:ring-4 focus:ring-violet-100" />
+                      <span className="mt-2 block text-xs text-slate-500">موضوعی که بنویسی، همان‌طور برای تیم پشتیبانی ثبت می‌شود.</span>
+                    </label>
+                  ) : null}
                 </fieldset>
 
                 <label className="block text-right">
@@ -417,6 +450,8 @@ export default function ContactPage() {
                     className="min-h-32 w-full resize-y rounded-xl border border-slate-200 bg-white px-4 py-3 text-right text-sm leading-7 outline-none transition duration-300 placeholder:text-right placeholder:text-slate-400 hover:border-violet-300 hover:shadow-sm focus:-translate-y-0.5 focus:border-violet-500 focus:shadow-md focus:ring-4 focus:ring-violet-100 sm:min-h-36 sm:text-base"
                   />
                 </label>
+
+                <ContactAttachmentPicker file={attachment} onFileChange={setAttachment} error={attachmentError} onError={setAttachmentError} />
 
                 {error ? (
                   <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-center text-sm font-bold text-rose-600">{error}</p>
