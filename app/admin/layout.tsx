@@ -5,6 +5,7 @@ import "./admin.css";
 import "./system-status.css";
 import { AdminShell } from "./_components/AdminShell";
 import { getAdminSession } from "@/lib/auth/admin-auth";
+import { isBackupOwner } from "@/lib/admin/backup-access";
 import { adminLoginPath } from "@/lib/auth/admin-entry-path";
 import { allowedAdminSlugs, canAccessAdminRoute, hasPermission } from "@/lib/auth/admin-rbac";
 
@@ -24,6 +25,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
   }
 
   const allowedSlugs = session.mustChangePassword ? [] : allowedAdminSlugs(session);
+  if (isBackupOwner(session)) allowedSlugs.push("backups");
   const slug = adminSlugFromPath(pathname);
   if (slug === "account") {
     return <AdminShell admin={{ name: session.name, email: session.email, role: session.role }} allowedSlugs={allowedSlugs}>{children}</AdminShell>;
@@ -31,7 +33,9 @@ export default async function AdminLayout({ children }: { children: ReactNode })
   if (session.mustChangePassword) {
     redirect("/admin/account?firstLogin=1");
   }
-  if (slug === "referral-links" || slug === "personal-invitations") {
+  if (slug === "backups") {
+    if (!isBackupOwner(session)) redirect("/403");
+  } else if (slug === "referral-links" || slug === "personal-invitations") {
     if (!hasPermission(session, ["growth.manage", "users.view", "promotions.manage"])) redirect("/403");
   } else if (slug && !canAccessAdminRoute(session, slug, "read")) {
     redirect("/403");
