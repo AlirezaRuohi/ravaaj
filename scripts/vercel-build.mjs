@@ -95,6 +95,7 @@ if (process.env.BLOG_CMS_ISOLATED_STAGING_BOOTSTRAP === "approved-ravaaj-isolate
     throw new Error("NO-GO: isolated staging seed is forbidden outside the approved Preview branch.");
   }
   run(executable("prisma"), ["migrate", "status"]);
+  run(process.execPath, ["scripts/blog-cms-isolated-staging-access.mjs"]);
   run(process.execPath, ["scripts/blog-cms-isolated-staging-seed.mjs"]);
   run(yarn, ["blog:release:preflight"]);
 }

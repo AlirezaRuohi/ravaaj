@@ -48,8 +48,20 @@ async function main() {
     throw new Error("NO-GO: isolated seed requires all editorial migrations applied successfully.");
   }
   if (counts.length !== 1
-    || Object.values(counts[0]).some(value => BigInt(value) !== 0n)) {
-    throw new Error("NO-GO: isolated seed refuses any existing application or editorial data.");
+    || ["users", "admins", "workspaces", "products", "admin_records", "payments"]
+      .some(key => BigInt(counts[0][key]) !== 0n)) {
+    throw new Error("NO-GO: isolated seed refuses any real application data.");
+  }
+  const articles = BigInt(counts[0].articles);
+  const revisions = BigInt(counts[0].revisions);
+  if (articles > 0n && revisions > 0n) {
+    const published = await db.article.count({ where: { status: "published" } });
+    if (!published) throw new Error("NO-GO: staging data exists but there are no published articles.");
+    console.log(`Isolated staging migration already seeded ${articles} articles with ${revisions} revisions; no fixture write needed.`);
+    return;
+  }
+  if (articles !== 0n || revisions !== 0n) {
+    throw new Error("NO-GO: partial staging article data must be investigated manually.");
   }
   await db.$transaction(async tx => {
     for (const entry of entries) {
