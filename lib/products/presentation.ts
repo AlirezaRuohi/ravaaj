@@ -14,7 +14,7 @@ export type ProductDiscoveryKind = "website" | "app" | "digital" | "physical" | 
 export const PRODUCT_LANDING_KIND_DB_VALUES = {
   website: ["website", "web", "saas"],
   app: ["mobile", "app", "application"],
-  digital: ["tool", "digital"],
+  digital: ["tool", "digital", "ai", "plugin", "api", "mvp"],
   automation: ["automation"],
   agent: ["agent"],
   bot: ["bot"],
