@@ -26,24 +26,30 @@ restore. Admin /admin/backups must keep restore and manual buttons disabled.
    Keep the secret identity securely **offline, in two separate protected copies**.
    Extract the PUBLIC recipient `age1...` from the command output.
    Losing the private identity means uploaded files **cannot be restored**.
-4. GitHub -> repository Settings -> Environments:
-   create environment **production-backups** and configure required reviewers.
-   Set these **environment secrets**:
-   - `BACKUP_SOURCE_DATABASE_URL`: the reviewed Supabase production connection
-     for `gwsamcgoxpszwkfhfbzk`, preferably a read-only backup role
-     with adequate access to application tables.
+4. This repository is PRIVATE. GitHub Free does not support **environment
+   secrets** for private repositories, so this workflow intentionally uses
+   **repository-level secrets** (Actions) and a checked `master` ref.
+   GitHub -> repository Settings -> Secrets and variables -> Actions -> Secrets
+   -> New repository secret. Add these **repository secrets**:
+   - `BACKUP_SOURCE_DATABASE_URL`: reviewed source connection string for Supabase
+     production project `gwsamcgoxpszwkfhfbzk`, preferably a separate least-
+     privileged backup-read role. Never use staging or paste this URL into chat.
    - `BACKBLAZE_B2_KEY_ID`: scoped B2 key ID.
    - `BACKBLAZE_B2_APPLICATION_KEY`: scoped B2 application key.
-   Set these **environment variables**:
+   In the **Variables** tab -> New repository variable add:
    - `BACKBLAZE_B2_ENDPOINT`: the bucket's exact HTTPS S3 endpoint.
    - `BACKBLAZE_B2_BUCKET`: private bucket name.
    - `BACKUP_AGE_RECIPIENT`: PUBLIC `age1...` string only.
-5. GitHub -> repository Settings -> Secrets and variables -> Actions -> Variables:
-   set `BACKUP_B2_ENABLED=true` **only when** the previous steps are complete.
-   The default, absent variable, is disabled. Run the workflow manually the
-   first time as repository owner `AlirezaRuohi`.
-   The workflow is intentionally run only from `master` after merge and
-   will otherwise be inert in this draft PR.
+   Repository secrets are accessible to other eligible repository workflows:
+   keep `master` protected and review workflow/CI changes carefully.
+   The present workflow refuses execution except on `master`, and manual runs
+   additionally require the actor `AlirezaRuohi`.
+5. In the same GitHub Actions **Variables** tab, set
+   `BACKUP_B2_ENABLED=true` **only after** all earlier steps are complete,
+   this PR is reviewed/merged, the source backup role is verified read-only,
+   and a trusted restore rehearsal plan exists. Until then, leave it absent
+   or set to `false`. Once enabled, run manually on the `master` branch
+   as repository owner `AlirezaRuohi`, inspect the log, and verify B2.
 6. After the job completes, verify a new encrypted object in the private B2
    bucket. The workflow verifies that the uploaded encrypted file has the same
    length and SHA-256 metadata as the locally encrypted object.
