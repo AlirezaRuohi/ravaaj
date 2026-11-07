@@ -38,7 +38,7 @@ export async function generateMetadata({ params }: ProductPageProps) {
   const canonical = getCanonicalProductUrl(product.slug);
   const title = `${product.name} | معرفی و بررسی محصول در رواج`;
   const socialImage = product.gallery?.[0]?.src || product.icon || undefined;
-  const indexable = isIndexableDigitalProduct(product);
+  const indexable = publicProductIndexingDecision(product).indexable;
   const keywords = Array.from(new Set([
     product.name,
     `${product.name} رواج`,
