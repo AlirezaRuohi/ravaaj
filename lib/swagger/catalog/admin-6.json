@@ -589,6 +589,56 @@
         }
       }
     },
+    "/api/admin/backups": {
+      "get": {
+        "tags": [
+          "پشتیبان‌گیری و بازیابی"
+        ],
+        "summary": "وضعیت پشتیبان‌گیری اختصاصی مالک",
+        "description": "فقط شناسه ثابت ادمین مالک اجازه خواندن دارد. تا استقرار Worker پاسخ فقط وضعیت عدم پیکربندی است.",
+        "operationId": "admin_backups_get",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "وضعیت تنظیمات بکاپ؛ بدون محتوای حساس"
+          },
+          "401": {
+            "description": "احراز هویت لازم است"
+          },
+          "403": {
+            "description": "فقط مالک مجاز است"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "پشتیبان‌گیری و بازیابی"
+        ],
+        "summary": "درخواست بکاپ مالک (فعلاً غیرفعال)",
+        "description": "فقط مالک تأییدشده با MFA. تا استقرار Worker مستقل با پاسخ 503 غیرفعال و بدون اثر جانبی است.",
+        "operationId": "admin_backups_post",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "احراز هویت لازم است"
+          },
+          "403": {
+            "description": "مالک مجاز با MFA لازم است"
+          },
+          "503": {
+            "description": "Worker امن هنوز متصل نشده است"
+          }
+        }
+      }
+    },
     "/api/admin/contact-files/{id}": {
       "get": {
         "tags": [

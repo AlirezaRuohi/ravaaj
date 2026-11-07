@@ -52,6 +52,7 @@ const groupMeta: Record<string, { icon: IconComponent; hint: string }> = {
 };
 
 const routeIcons: Record<string, IconComponent> = {
+  "backups": Archive,
   "deletion-archive": Archive,
   "system-status": Activity,
   queues: Activity,
