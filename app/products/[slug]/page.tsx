@@ -11,7 +11,7 @@ import { productAnalyticsIngestionEnabled } from "@/lib/product-analytics/flags"
 import AnalyticsTracker from "@/components/analytics/AnalyticsTracker";
 import ProductGrowthToolsPublic from "@/components/products/ProductGrowthToolsPublic";
 import { getPublicProductGrowthTools } from "@/lib/revenue/growth-tools";
-import { isIndexableDigitalProduct } from "@/lib/seo/digital-products";
+import { publicProductIndexingDecision } from "@/lib/seo/product-content-quality";
 import { getPublicSiteUrl } from "@/lib/site-url";
 import { getCanonicalProductUrl } from "@/lib/seo/product-url";
 
