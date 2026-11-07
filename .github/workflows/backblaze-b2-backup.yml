@@ -1,0 +1,47 @@
+name: Production public-schema backup to Backblaze B2 (encrypted)
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 3 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ravaaj-backblaze-b2-production-backups
+  cancel-in-progress: false
+
+jobs:
+  upload-encrypted-backup:
+    # Explicit opt-in. Do not attempt any production backup until configured.
+    if: ${{ vars.BACKUP_B2_ENABLED == 'true' && (github.event_name == 'schedule' || github.actor == 'AlirezaRuohi') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: production-backups
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b163ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Install signed PostgreSQL 17 client and backup dependencies
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          sudo apt-get update
+          sudo apt-get install -y ca-certificates curl age awscli
+          sudo install -d -m 0755 /usr/share/postgresql-common/pgdg
+          curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc | sudo tee /usr/share/postgresql-common/pgdg/apt.asc >/dev/null
+          . /etc/os-release
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client-17
+      - name: Dump, encrypt client-side and upload to private Backblaze B2
+        shell: bash
+        env:
+          BACKUP_SOURCE_DATABASE_URL: ${{ secrets.BACKUP_SOURCE_DATABASE_URL }}
+          BACKBLAZE_B2_KEY_ID: ${{ secrets.BACKBLAZE_B2_KEY_ID }}
+          BACKBLAZE_B2_APPLICATION_KEY: ${{ secrets.BACKBLAZE_B2_APPLICATION_KEY }}
+          BACKBLAZE_B2_ENDPOINT: ${{ vars.BACKBLAZE_B2_ENDPOINT }}
+          BACKBLAZE_B2_BUCKET: ${{ vars.BACKBLAZE_B2_BUCKET }}
+          BACKUP_AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
+        run: bash scripts/backup/backblaze-b2-backup.sh
