@@ -638,6 +638,54 @@
           }
         }
       }
+    },
+    "/api/admin/contact-files/{id}": {
+      "get": {
+        "tags": [
+          "تماس با ما — پیوست‌ها"
+        ],
+        "summary": "دریافت امن فایل پیوست پیام تماس با ما توسط مدیر مجاز",
+        "description": "دانلود فقط با نشست معتبر ادمین و مجوز messages.view_sensitive یا tickets.manage انجام می‌شود. فایل‌ها در فضای خصوصی ذخیره شده‌اند.",
+        "operationId": "admin_contact_files_download",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "کد پیگیری پیام تماس (CT-...)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "محتوای فایل پیوست",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "شناسه یا ارجاع نامعتبر"
+          },
+          "403": {
+            "description": "دسترسی ناکافی"
+          },
+          "404": {
+            "description": "فایل یافت نشد"
+          }
+        }
+      }
     }
   }
 }
