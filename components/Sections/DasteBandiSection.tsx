@@ -46,7 +46,7 @@ const categories: CategoryItem[] = [
     title: "هوش مصنوعی",
     description: "محصولات و ابزارهای AI در حال رشد",
     meta: "محصولات منتخب",
-    href: "/search?category=ai",
+    href: "/categories",
     icon: LineChart,
     imageSrc: "/images/categories/ai.png",
     imageAlt: "تصویر سه‌بعدی دسته‌بندی هوش مصنوعی",
@@ -56,7 +56,7 @@ const categories: CategoryItem[] = [
     title: "ابزار و SaaS",
     description: "ابزارهای آنلاین برای کار و تیم‌ها",
     meta: "ابزارهای کاربردی",
-    href: "/search?category=tools",
+    href: "/categories",
     icon: Rocket,
     imageSrc: "/images/categories/tools.png",
     imageAlt: "تصویر سه‌بعدی دسته‌بندی ابزار و SaaS",
@@ -65,7 +65,7 @@ const categories: CategoryItem[] = [
     title: "وب‌سایت‌ها",
     description: "سایت‌های نو برای کشف و رشد",
     meta: "محصولات تحت وب",
-    href: "/search?category=websites",
+    href: "/categories",
     icon: Grid2X2,
     imageSrc: "/images/categories/websites.png",
     imageAlt: "تصویر سه‌بعدی دسته‌بندی وب‌سایت‌ها",
@@ -74,7 +74,7 @@ const categories: CategoryItem[] = [
     title: "اپلیکیشن‌ها",
     description: "اپ‌های تازه برای موبایل و دسکتاپ",
     meta: "محصولات نرم‌افزاری",
-    href: "/search?category=apps",
+    href: "/categories",
     icon: Smartphone,
     imageSrc: "/images/categories/apps.png",
     imageAlt: "تصویر سه‌بعدی دسته‌بندی اپلیکیشن‌ها",
@@ -83,7 +83,7 @@ const categories: CategoryItem[] = [
     title: "آموزش و یادگیری",
     description: "ابزارهای آنلاین آموزش و مهارت‌آموزی",
     meta: "محصولات دیجیتال آموزشی",
-    href: "/products?category=education-learning",
+    href: "/categories",
     icon: GraduationCap,
     imageSrc: "/images/categories/apps.png",
     imageAlt: "تصویر دسته‌بندی آموزش و یادگیری دیجیتال",
@@ -138,7 +138,7 @@ export default function DasteBandiSection({ config }: { config?: HomeSectionConf
     const item = configuredCategories[index];
     return item
       ? { ...fallback, title: item.title, description: item.description || fallback.description,
-          meta: fallback.meta, href: item.href || fallback.href,
+          meta: fallback.meta,
           imageSrc: item.imageSrc || fallback.imageSrc, imageAlt: item.imageAlt || item.title }
       : fallback;
   });
@@ -171,7 +171,7 @@ export default function DasteBandiSection({ config }: { config?: HomeSectionConf
           </div>
 
           <Link
-            href="/products"
+            href="/categories"
             aria-label="مشاهده همه دسته‌بندی‌های رواج"
             title="مشاهده همه دسته‌بندی‌های رواج"
             className="group mt-4 inline-flex h-10 w-fit shrink-0 items-center justify-center gap-2 rounded-2xl px-3 text-[12px] font-black text-violet-700 no-underline transition-all duration-300 hover:-translate-x-1 hover:text-violet-800 md:mt-5 md:text-[13px] lg:absolute lg:left-0 lg:top-4 lg:mt-0 lg:h-10 lg:px-0 lg:text-[13px] xl:text-sm"
