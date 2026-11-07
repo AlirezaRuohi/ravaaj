@@ -7,6 +7,7 @@ import { INDEXABLE_DIGITAL_PRODUCT_FILTER } from "@/lib/seo/digital-products";
 import { publicProductIndexingDecision, metadataSeoNoIndex } from "@/lib/seo/product-content-quality";
 import { getPublicSiteUrl } from "@/lib/site-url";
 import { isTestCampaignSlug } from "@/lib/seo/indexing-policy";
+import { listQualifiedProductCategoryHubs } from "@/lib/seo/product-category-data";
 
 const SITE_URL = getPublicSiteUrl();
 
@@ -133,10 +134,17 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const campaigns = campaignsResult.status === "fulfilled" ? campaignsResult.value : [];
     const people = peopleResult.status === "fulfilled" ? peopleResult.value : [];
     const makers = makersResult.status === "fulfilled" ? makersResult.value : [];
+    const qualifiedCategoryHubs = await listQualifiedProductCategoryHubs();
 
     return [
       ...base,
       ...blogEntries,
+      ...qualifiedCategoryHubs.map(({ hub, products: categoryProducts }) => ({
+        url: `${SITE_URL}${hub.href}`,
+        lastModified: categoryProducts.reduce((latest, product) => product.updatedAt > latest ? product.updatedAt : latest, categoryProducts[0].updatedAt),
+        changeFrequency: "weekly" as const,
+        priority: 0.65,
+      })),
       ...products.filter((item) => publicProductIndexingDecision({
         title: item.title,
         kind: item.kind,

@@ -11,6 +11,8 @@ import {
   listPublishedBlogArticles,
 } from "@/lib/blog/article-store";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
+import { blogCategoryHubSlug } from "@/lib/seo/product-category-hubs";
+import { getQualifiedProductCategoryHub } from "@/lib/seo/product-category-data";
 import styles from "../blog.module.css";
 
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.ravaaj.ir").replace(/\/$/, "");
@@ -98,6 +100,8 @@ export default async function BlogArticlePage({
   }).format(new Date(article.publishedAt));
 
   const allArticles = await listPublishedBlogArticles();
+  const associatedHubSlug = blogCategoryHubSlug(article.categoryKey);
+  const qualifiedHub = associatedHubSlug ? await getQualifiedProductCategoryHub(associatedHubSlug) : null;
   const relatedArticles = [
     ...allArticles.filter(
       (candidate) =>
@@ -210,6 +214,21 @@ export default async function BlogArticlePage({
               </section>
             ))}
           </div>
+
+          {qualifiedHub ? (
+            <aside className="mt-10 rounded-3xl border border-violet-100 bg-violet-50/50 p-5 sm:p-8" aria-labelledby="blog-related-products-title">
+              <h2 id="blog-related-products-title" className="text-xl font-black text-slate-950">محصولات منتشرشده در حوزهٔ مرتبط</h2>
+              <p className="mt-3 text-sm leading-8 text-slate-600">برای دیدن نمونه‌های معرفی‌شده در این موضوع می‌توانید محصولات زیر را بررسی کنید. ارتباط موضوعی، به معنی تأیید کیفیت محصول نیست.</p>
+              <ul className="mt-5 grid gap-3 sm:grid-cols-3">
+                {qualifiedHub.products.slice(0, 3).map((product) => (
+                  <li key={product.slug}>
+                    <Link href={`/products/${encodeURIComponent(product.slug)}`} className="block rounded-2xl border border-violet-100 bg-white p-4 text-sm font-black leading-7 text-violet-800 hover:border-violet-300">{product.title}</Link>
+                  </li>
+                ))}
+              </ul>
+              <Link href={qualifiedHub.hub.href} className="mt-5 inline-flex text-sm font-black text-violet-700 underline underline-offset-4">همهٔ محصولات {qualifiedHub.hub.title}</Link>
+            </aside>
+          ) : null}
 
           <aside className="mt-14 border-t border-[#ebe7f3] pt-9" aria-labelledby="related-articles-title">
             <div className="flex flex-wrap items-end justify-between gap-4">
