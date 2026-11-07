@@ -27,7 +27,17 @@ jobs:
         run: |
           set -Eeuo pipefail
           sudo apt-get update
-          sudo apt-get install -y ca-certificates curl age awscli
+          sudo apt-get install -y ca-certificates curl unzip age
+          # Ubuntu 24.04 does not ship an installable awscli APT package.
+          # Reuse GitHub runner's AWS CLI v2, or install the official AWS CLI v2.
+          if ! command -v aws >/dev/null 2>&1 || ! aws --version 2>&1 | grep -q '^aws-cli/2'; then
+            curl --fail --silent --show-error --location --retry 3 --output "$RUNNER_TEMP/awscliv2.zip" 'https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip'
+            mkdir -p "$RUNNER_TEMP/awscli-extract"
+            unzip -q "$RUNNER_TEMP/awscliv2.zip" -d "$RUNNER_TEMP/awscli-extract"
+            sudo "$RUNNER_TEMP/awscli-extract/aws/install" --bin-dir /usr/local/bin --install-dir /usr/local/aws-cli
+            hash -r
+          fi
+          aws --version 2>&1 | grep -q '^aws-cli/2'
           sudo install -d -m 0755 /usr/share/postgresql-common/pgdg
           curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc | sudo tee /usr/share/postgresql-common/pgdg/apt.asc >/dev/null
           . /etc/os-release
