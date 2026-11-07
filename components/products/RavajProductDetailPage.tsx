@@ -44,6 +44,7 @@ import { EntityBreadcrumb } from "@/components/shared/EntityBreadcrumb";
 import { PublicExternalValue } from "@/components/shared/PublicExternalValue";
 import { withRawagReferral } from "@/lib/links/public-external-link";
 import { getCanonicalProductUrl } from "@/lib/seo/product-url";
+import { productContentChecklist } from "@/lib/seo/product-content-quality";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { discussionAnchorId, readDiscussionDeepLinkId, scrollToDiscussionDeepLink } from "@/lib/discussion-deep-link";
 import { createProductAnalyticsEvent, ensureAnalyticsSession, readProductAnalyticsContext, sendProductAnalyticsEvent } from "@/lib/product-analytics/browser";
@@ -51,7 +52,7 @@ import { useProductCardAnalytics } from "@/lib/hooks/useProductCardAnalytics";
 
 export type ProductKind = "website" | "app" | "physical" | "hardware" | "service" | "saas" | "ai" | "plugin" | "api" | "mvp" | "digital" | "unknown";
 export type ProductStatus = "active" | "beta" | "building" | "ready" | "launched" | "preorder" | "out-of-stock" | "prototype" | "stopped" | "unknown";
-type ActiveTab = "intro" | "faq" | "discussions" | "updates" | "badges" | "similar";
+type ActiveTab = "intro" | "discussions" | "badges";
 
 export type ProductImage = {
   src: string;
@@ -1135,30 +1136,30 @@ function Tabs({ activeTab, setActiveTab, product }: { activeTab: ActiveTab; setA
   // تب‌های خالی نمایش داده نمی‌شوند — «معرفی» و «گفت‌وگوها» همیشه هستند.
   const visibleBadges = normalizeBadgesForDisplay(product.badges);
   const hasVisibleFaqItems = getVisibleFaqItems(product).length > 0;
-  const tabs: { key: ActiveTab; label: string }[] = [
+  const tabs: { key?: ActiveTab; href?: string; label: string }[] = [
     { key: "intro", label: "معرفی" },
-    ...(hasVisibleFaqItems ? [{ key: "faq" as ActiveTab, label: "پرسش‌های متداول" }] : []),
+    ...(hasVisibleFaqItems ? [{ href: "#product-faq", label: "پرسش‌های متداول" }] : []),
     { key: "discussions", label: "گفت‌وگوها" },
-    ...(product.updates.length > 0 ? [{ key: "updates" as ActiveTab, label: "آپدیت‌ها" }] : []),
+    ...(product.updates.length > 0 ? [{ href: "#product-updates", label: "آپدیت‌ها" }] : []),
     ...(visibleBadges.length > 0 ? [{ key: "badges" as ActiveTab, label: "نشان‌ها و رتبه‌ها" }] : []),
-    ...(product.similarProducts.length > 0 ? [{ key: "similar" as ActiveTab, label: "محصولات مرتبط" }] : []),
+    ...(product.similarProducts.some((item) => item.slug) ? [{ href: "#product-related", label: "محصولات مرتبط" }] : []),
   ];
 
   return (
     <div className="flex gap-2 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-1.5 pb-2 shadow-[0_12px_32px_rgba(88,28,135,0.05)] [scrollbar-color:#a78bfa_#f1f5f9] [scrollbar-width:thin] sm:rounded-3xl sm:p-2 sm:shadow-[0_16px_45px_rgba(88,28,135,0.06)] sm:[scrollbar-width:none] sm:[&::-webkit-scrollbar]:hidden [&::-webkit-scrollbar]:h-1.5 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-slate-100 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-violet-300" dir="rtl">
-      {tabs.map((tab) => (
-        <button
-          key={tab.key}
-          type="button"
-          onClick={() => setActiveTab(tab.key)}
-          className={cn(
-            "h-10 shrink-0 cursor-pointer rounded-xl px-4 text-xs font-black transition-all duration-300 focus:outline-none focus:ring-4 focus:ring-violet-100 sm:h-11 sm:rounded-2xl sm:px-5 sm:text-sm",
-            activeTab === tab.key ? "bg-violet-600 text-white shadow-[0_10px_24px_rgba(109,40,217,0.18)]" : "text-slate-500 hover:-translate-y-0.5 hover:bg-violet-50 hover:text-violet-700",
-          )}
-        >
-          {tab.label}
-        </button>
-      ))}
+      {tabs.map((tab) => {
+        const className = cn(
+          "inline-flex h-10 shrink-0 cursor-pointer items-center justify-center rounded-xl px-4 text-xs font-black transition-all duration-300 focus:outline-none focus:ring-4 focus:ring-violet-100 sm:h-11 sm:rounded-2xl sm:px-5 sm:text-sm",
+          tab.key && activeTab === tab.key ? "bg-violet-600 text-white shadow-[0_10px_24px_rgba(109,40,217,0.18)]" : "text-slate-500 hover:-translate-y-0.5 hover:bg-violet-50 hover:text-violet-700",
+        );
+        return tab.key ? (
+          <button key={tab.key} type="button" onClick={() => setActiveTab(tab.key!)} aria-pressed={activeTab === tab.key} className={className}>
+            {tab.label}
+          </button>
+        ) : (
+          <a key={tab.href} href={tab.href} className={className}>{tab.label}</a>
+        );
+      })}
     </div>
   );
 }
@@ -1252,94 +1253,45 @@ function IntroTab({ product, onCreatorChat }: { product: ProductDetail; onCreato
 
 function FaqTab({ product }: { product: ProductDetail }) {
   const faqItems = getVisibleFaqItems(product);
-  const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(faqItems.length ? 0 : null);
-
-  useEffect(() => scheduleEffectTask(() => {
-    setOpenFaqIndex((current) => {
-      if (!faqItems.length) return null;
-      if (current === null || current >= faqItems.length) return 0;
-      return current;
-    });
-  }), [faqItems.length]);
-
   if (!faqItems.length) return null;
 
   return (
     <Card title="پرسش‌های متداول">
-      <div className="space-y-4">
-          {faqItems.map((item, index) => {
-            const isOpen = openFaqIndex === index;
-
-            return (
-              <div
-                key={`${item.question}-${index}`}
-                className={cn(
-                  "group relative overflow-hidden rounded-[1.75rem] border bg-white transition-[transform,box-shadow,border-color,background] duration-300 ease-out will-change-transform",
-                  "shadow-[0_7px_0_#f0e9ff,0_18px_44px_rgba(88,28,135,0.06)]",
-                  isOpen
-                    ? "-translate-y-0.5 border-violet-200 bg-gradient-to-l from-white via-white to-violet-50/80 shadow-[0_8px_0_#d8c7ff,0_28px_64px_rgba(109,40,217,0.14)]"
-                    : "border-violet-100/80 hover:[transform:perspective(900px)_rotateX(1.2deg)_translateY(-4px)] hover:border-violet-200 hover:shadow-[0_12px_0_#eee7ff,0_24px_55px_rgba(109,40,217,0.12)]"
-                )}
-              >
-                <button
-                  type="button"
-                  aria-expanded={isOpen}
-                  onClick={() => setOpenFaqIndex(isOpen ? null : index)}
-                  className={cn(
-                    "flex min-h-[4.35rem] w-full cursor-pointer items-center justify-between gap-3 rounded-[1.55rem] px-4 py-3 text-right outline-none transition duration-300 sm:min-h-[4.75rem] sm:px-5",
-                    isOpen ? "text-violet-700" : "text-slate-950 hover:text-violet-700 focus-visible:bg-violet-50/70 focus-visible:text-violet-700"
-                  )}
-                >
-                  <span className="flex min-w-0 flex-1 items-center gap-3">
-                    <span
-                      className={cn(
-                        "grid h-11 w-11 shrink-0 place-items-center rounded-2xl ring-1 transition duration-300 ease-out",
-                        isOpen
-                          ? "scale-105 bg-violet-600 text-white ring-violet-600 shadow-[0_12px_28px_rgba(109,40,217,0.22)]"
-                          : "bg-violet-50 text-violet-600 ring-violet-100 group-hover:rotate-3 group-hover:bg-white group-hover:text-violet-700 group-hover:shadow-[0_10px_24px_rgba(109,40,217,0.10)]"
-                      )}
-                    >
-                      <MessageCircle className="h-[1.125rem] w-[1.125rem]" />
-                    </span>
-                    <span className="min-w-0 text-sm font-black leading-7 sm:text-[0.95rem]">{item.question}</span>
-                  </span>
-                  <span
-                    className={cn(
-                      "grid h-10 w-10 shrink-0 place-items-center rounded-full ring-1 transition duration-300 ease-out",
-                      isOpen
-                        ? "rotate-180 bg-violet-600 text-white ring-violet-600"
-                        : "bg-white text-slate-400 ring-slate-200 group-hover:text-violet-600 group-hover:ring-violet-200 group-hover:shadow-[0_8px_22px_rgba(109,40,217,0.10)]"
-                    )}
-                  >
-                    <ChevronDown className="h-4 w-4" />
-                  </span>
-                </button>
-
-                <div
-                  className={cn(
-                    "grid transition-[grid-template-rows,opacity,transform] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]",
-                    isOpen ? "grid-rows-[1fr] translate-y-0 opacity-100" : "grid-rows-[0fr] -translate-y-2 opacity-0"
-                  )}
-                >
-                  <div className="min-h-0 overflow-hidden">
-                    <div className="px-4 pb-4 sm:px-5 sm:pb-5">
-                      <div className="pt-3 text-right sm:pt-4">
-                        <span
-                          className={cn(
-                            "mb-3 block h-px rounded-full bg-gradient-to-l from-transparent via-slate-200 to-transparent transition-all duration-500 sm:mb-4",
-                            isOpen ? "scale-x-100 opacity-100" : "scale-x-75 opacity-0"
-                          )}
-                        />
-                        <p className="whitespace-pre-line px-1 text-sm font-semibold leading-8 text-slate-600 sm:px-2">{item.answer}</p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
+      <div className="grid gap-3 sm:grid-cols-2">
+        {faqItems.map((item, index) => (
+          <details key={`${item.question}-${index}`} className="group rounded-[1.4rem] border border-violet-100 bg-white p-4 open:border-violet-200 open:bg-violet-50/40 sm:p-5">
+            <summary className="cursor-pointer text-sm font-black leading-7 text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400">
+              {item.question}
+            </summary>
+            <p className="mt-3 whitespace-pre-line border-t border-violet-100 pt-3 text-sm font-semibold leading-8 text-slate-600">{item.answer}</p>
+          </details>
+        ))}
       </div>
     </Card>
+  );
+}
+
+function ProductTransparencyCard({ product }: { product: ProductDetail }) {
+  const report = productContentChecklist(product);
+  const missing = report.checks.filter((check) => !check.complete);
+  return (
+    <section aria-labelledby="product-data-transparency" className="rounded-[1.5rem] border border-violet-100 bg-white p-5 shadow-[0_14px_38px_rgba(88,28,135,0.05)] sm:p-6" dir="rtl">
+      <h2 id="product-data-transparency" className="text-lg font-black text-slate-950">شفافیت اطلاعات محصول</h2>
+      <p className="mt-2 text-sm font-semibold leading-8 text-slate-600">
+        مشخصات، قیمت و ادعاهای معرفی بر اساس اطلاعات ثبت‌شده برای این محصول نمایش داده می‌شوند و تأیید مستقل رواج محسوب نمی‌شوند.
+        تاریخ و هویت سازنده فقط در حد اطلاعات عمومی موجود نشان داده می‌شود.
+      </p>
+      {missing.length > 0 ? (
+        <details className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
+          <summary className="cursor-pointer text-sm font-bold text-slate-700">
+            اطلاعاتی که هنوز برای معرفی کامل ثبت نشده‌اند ({missing.length.toLocaleString("fa-IR")} مورد)
+          </summary>
+          <ul className="mt-3 grid list-disc gap-2 pr-5 text-xs font-semibold leading-6 text-slate-600 sm:grid-cols-2">
+            {missing.map((item) => <li key={item.id}>{item.label}</li>)}
+          </ul>
+        </details>
+      ) : null}
+    </section>
   );
 }
 
@@ -2323,11 +2275,6 @@ export default function RavajProductDetailPage({ product, initialInteraction }: 
     if (id) setActiveTab("discussions");
   }), [product.slug]);
 
-  useEffect(() => {
-    if (activeTab !== "faq" || hasVisibleFaqItems) return;
-    return scheduleEffectTask(() => setActiveTab("intro"));
-  }, [activeTab, hasVisibleFaqItems]);
-
   const handleVoteButtonClick = () => {
     if (!interaction.loggedIn) {
       window.location.href = `/auth2?next=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}`; // only registered users can vote
@@ -2344,13 +2291,11 @@ export default function RavajProductDetailPage({ product, initialInteraction }: 
 
   const tabsContent = useMemo(() => {
     if (activeTab === "intro") return <IntroTab product={product} onCreatorChat={goToDiscussions} />;
-    if (activeTab === "faq") return hasVisibleFaqItems ? <FaqTab product={product} /> : <IntroTab product={product} onCreatorChat={goToDiscussions} />;
     if (activeTab === "discussions") return <DiscussionsTab discussions={product.discussions} slug={product.slug} onDiscussionAdded={() => setExtraDiscussions((n) => n + 1)} onDiscussionRemoved={() => setExtraDiscussions((n) => n - 1)} highlightId={highlightDiscussion} />;
-    if (activeTab === "updates") return <UpdatesTab updates={product.updates} />;
     if (activeTab === "badges") return <BadgesTab product={product} />;
-    return <SimilarProductsTab products={product.similarProducts} />;
+    return <IntroTab product={product} onCreatorChat={goToDiscussions} />;
      
-  }, [activeTab, product, highlightDiscussion, hasVisibleFaqItems]);
+  }, [activeTab, product, highlightDiscussion]);
 
   return (
     <main dir="rtl" lang="fa" className="min-h-screen bg-[#fbfaff] text-right text-slate-950" style={{ direction: "rtl" }}>
@@ -2400,6 +2345,16 @@ export default function RavajProductDetailPage({ product, initialInteraction }: 
           </div>
         </div>
 
+        {hasVisibleFaqItems ? (
+          <div id="product-faq" className="mt-5 scroll-mt-24"><FaqTab product={product} /></div>
+        ) : null}
+        {product.updates.length > 0 ? (
+          <div id="product-updates" className="mt-5 scroll-mt-24"><UpdatesTab updates={product.updates} /></div>
+        ) : null}
+        {product.similarProducts.some((item) => item.slug) ? (
+          <div id="product-related" className="mt-5 scroll-mt-24"><SimilarProductsTab products={product.similarProducts.filter((item) => item.slug)} /></div>
+        ) : null}
+        <div className="mt-5"><ProductTransparencyCard product={product} /></div>
         <div className="mt-4 lg:hidden" dir="rtl">
           <ShareCard product={product} />
         </div>
