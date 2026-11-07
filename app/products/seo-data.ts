@@ -1,3 +1,5 @@
+import { getPublicSiteUrl } from "@/lib/site-url";
+
 export const PRODUCTS_PATH = "/products";
 export const PRODUCTS_OG_IMAGE = "/images/og/products.png";
 
@@ -40,7 +42,7 @@ export const PRODUCTS_FAQS = [
   },
 ] as const;
 
-const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").replace(/\/$/, "");
+const SITE_URL = getPublicSiteUrl();
 
 export const productsCollectionStructuredData = {
   "@context": "https://schema.org",
