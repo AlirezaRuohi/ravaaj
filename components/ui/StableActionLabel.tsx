@@ -4,7 +4,7 @@ import styles from "./StableActionLabel.module.css";
 
 type StableActionLabelProps = {
   label: string;
-  /** Retained for existing callers; labels are never allowed to dictate width. */
+  /** Kept for compatibility with callers; alternate texts must not affect layout. */
   alternatives?: readonly string[];
   pending: boolean;
   pendingLabel: string;
@@ -12,10 +12,9 @@ type StableActionLabelProps = {
 };
 
 /**
- * Keep the normal label and a tiny three-dot slot in the button's layout.
- * Never reserve the width of alternate/pending text: a card's compact action
- * must not be stretched by a label that is only used for a screen reader.
- * The slot is present in every state, so each animated dot is layout-neutral.
+ * The dots are positioned outside the visible text, not inside the flex row.
+ * This is important for actions that also contain an icon: an invisible dot
+ * slot must never push the centered icon/label group off the button's axis.
  */
 export function StableActionLabel({
   label,
@@ -29,7 +28,7 @@ export function StableActionLabel({
       aria-live="polite"
       aria-atomic="true"
       aria-label={pending ? pendingLabel : label}
-      className={`relative z-10 inline-flex min-w-0 max-w-full items-center justify-center overflow-hidden whitespace-nowrap ${className}`}
+      className={`relative z-10 inline-flex min-w-0 max-w-full items-center justify-center whitespace-nowrap ${className}`}
     >
       <span aria-hidden="true" className="min-w-0 truncate">{label}</span>
       <span aria-hidden="true" className={`${styles.dots} ${pending ? "" : "invisible"}`}>

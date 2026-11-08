@@ -289,6 +289,7 @@ function AnimatedButton({
   className,
   type = "button",
   disabled = false,
+  centerActionLabel = false,
 }: {
   children: React.ReactNode;
   icon?: LucideIcon;
@@ -298,6 +299,7 @@ function AnimatedButton({
   className?: string;
   type?: "button" | "submit" | "reset";
   disabled?: boolean;
+  centerActionLabel?: boolean;
 }) {
   return (
     <button
@@ -306,7 +308,8 @@ function AnimatedButton({
       disabled={disabled}
       aria-busy={disabled && Icon === Loader2}
       className={cn(
-        "ravaj-btn group relative inline-flex min-h-12 min-w-0 max-w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl border px-4 py-3 text-sm font-black transition-[background-color,border-color,box-shadow,color,filter,transform] duration-300 ease-out active:shadow-none",
+        "ravaj-btn group relative min-h-12 min-w-0 max-w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl border px-4 py-3 text-sm font-black transition-[background-color,border-color,box-shadow,color,filter,transform] duration-300 ease-out active:shadow-none",
+        centerActionLabel ? "grid justify-items-end grid-cols-[minmax(1.25rem,1fr)_minmax(0,max-content)_minmax(1.25rem,1fr)]" : "inline-flex",
         `ravaj-btn-${variant}`,
         active && "is-active",
         disabled && "cursor-not-allowed opacity-55 active:translate-y-0",
@@ -318,7 +321,7 @@ function AnimatedButton({
           <Icon className={cn("h-[18px] w-[18px]", Icon === Loader2 && "animate-spin")} />
         </span>
       ) : null}
-      <span className="relative z-10 block min-w-0 max-w-full overflow-hidden">{children}</span>
+      <span className={cn("relative z-10 block min-w-0 max-w-full", centerActionLabel ? "justify-self-center overflow-visible" : "overflow-hidden")}>{children}</span>
     </button>
   );
 }
@@ -648,7 +651,7 @@ function HeroSummary({ item, onShare, initialInteraction, onSupportChange }: { i
       </div>
 
       <div className="mt-6 space-y-3">
-        <AnimatedButton icon={interaction.pending === "support" ? Loader2 : Heart} className="w-full" active={isSupported} disabled={interaction.pending !== ""} onClick={() => act("support")}>
+        <AnimatedButton centerActionLabel icon={interaction.pending === "support" ? Loader2 : Heart} className="w-full" active={isSupported} disabled={interaction.pending !== ""} onClick={() => act("support")}>
           <StableActionLabel
                 pending={interaction.pending === "support"}
                 label={interaction.failedType === "support" || interaction.status === "error" ? "تلاش دوباره" : isSupported ? "حمایتت ثبت شد" : "حمایت از این محصول"}
@@ -657,7 +660,7 @@ function HeroSummary({ item, onShare, initialInteraction, onSupportChange }: { i
               />
         </AnimatedButton>
         <div className="grid gap-3 sm:grid-cols-2">
-          <AnimatedButton icon={interaction.pending === "save" ? Loader2 : Bookmark} variant={saved ? "soft" : "ghost"} disabled={interaction.pending !== ""} onClick={() => act("save")} className="w-full">
+          <AnimatedButton centerActionLabel icon={interaction.pending === "save" ? Loader2 : Bookmark} variant={saved ? "soft" : "ghost"} disabled={interaction.pending !== ""} onClick={() => act("save")} className="w-full">
             <StableActionLabel
                 pending={interaction.pending === "save"}
                 label={interaction.failedType === "save" || interaction.status === "error" ? "تلاش دوباره" : saved ? "ذخیره شد" : "ذخیره"}

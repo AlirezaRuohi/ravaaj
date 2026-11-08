@@ -1026,6 +1026,7 @@ function AnimatedButton({
   onClick,
   disabled = false,
   busy = false,
+  centerActionLabel = false,
   className,
 }: {
   children: ReactNode;
@@ -1035,6 +1036,7 @@ function AnimatedButton({
   onClick?: () => void;
   disabled?: boolean;
   busy?: boolean;
+  centerActionLabel?: boolean;
   className?: string;
 }) {
   return (
@@ -1044,7 +1046,8 @@ function AnimatedButton({
       disabled={disabled}
       aria-busy={busy}
       className={cn(
-        "ravaj-btn group relative inline-flex min-h-11 min-w-0 items-center justify-center gap-2 overflow-hidden rounded-2xl border px-3 py-2.5 text-xs font-black leading-[1.9] transition-[background-color,border-color,box-shadow,color,filter,transform] duration-300 ease-out active:shadow-none sm:min-h-[58px] sm:gap-2.5 sm:px-5 sm:py-3.5 sm:text-sm",
+        "ravaj-btn group relative min-h-11 min-w-0 items-center justify-center gap-2 overflow-hidden rounded-2xl border px-3 py-2.5 text-xs font-black leading-[1.9] transition-[background-color,border-color,box-shadow,color,filter,transform] duration-300 ease-out active:shadow-none sm:min-h-[58px] sm:gap-2.5 sm:px-5 sm:py-3.5 sm:text-sm",
+        centerActionLabel ? "grid justify-items-end grid-cols-[minmax(1.25rem,1fr)_minmax(0,max-content)_minmax(1.25rem,1fr)]" : "inline-flex",
         `ravaj-btn-${variant}`,
         active && "is-active",
         disabled && "cursor-not-allowed opacity-60",
@@ -1061,7 +1064,7 @@ function AnimatedButton({
           {busy ? <Loader2 className="h-4 w-4 animate-spin sm:h-[18px] sm:w-[18px]" /> : <Icon name={icon} className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />}
         </span>
       ) : null}
-      <span className="safe-text relative z-10 block min-w-0 max-w-full overflow-hidden py-[1px] leading-[1.9] sm:py-[2px] sm:leading-[2.1]">
+      <span className={cn("safe-text relative z-10 block min-w-0 max-w-full py-[1px] leading-[1.9] sm:py-[2px] sm:leading-[2.1]", centerActionLabel ? "justify-self-center overflow-visible" : "overflow-hidden")}>
         {children}
       </span>
     </button>
@@ -2229,7 +2232,7 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
                 <>
                   <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                     <AnimatedButton
-                      icon="heart"
+                      centerActionLabel icon="heart"
                       active={isSupported}
                       onClick={() => needAct("support")}
                       disabled={interaction.pending !== ""}
@@ -2244,7 +2247,7 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
               />
                     </AnimatedButton>
                     <AnimatedButton
-                      icon="flask"
+                      centerActionLabel icon="flask"
                       variant="orange"
                       active={isTester}
                       onClick={() => { void toggleTester(); }}
@@ -2260,7 +2263,7 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
               />
                     </AnimatedButton>
                     <AnimatedButton
-                      icon="wallet"
+                      centerActionLabel icon="wallet"
                       variant="violet"
                       onClick={() => { void openNeedPayment(); }}
                       disabled={payStartPending}
@@ -2301,7 +2304,7 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
           ) : (
             <>
               <AnimatedButton
-                icon="bell"
+                centerActionLabel icon="bell"
                 variant="ghost"
                 active={isFollowing}
                 onClick={() => needAct("follow")}
@@ -2317,7 +2320,7 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
               />
               </AnimatedButton>
               <AnimatedButton
-                icon="bookmark"
+                centerActionLabel icon="bookmark"
                 variant="ghost"
                 active={isSaved}
                 onClick={() => needAct("save")}
