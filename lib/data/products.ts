@@ -77,7 +77,6 @@ export type ProductSummary = {
   badges?: string[];
   isLandingFeatured?: boolean;
   publisher: PublicPublisherSummary;
-  ownerWorkspaceSlug?: string | null;
 };
 
 const PUBLIC_REVIEW_STATUSES: ReviewStatus[] = [ReviewStatus.approved, ReviewStatus.published];
@@ -377,7 +376,6 @@ function productListSqlConditions(options: ProductListOptions) {
       OR COALESCE(p.tagline, '') ILIKE ${contains}
       OR COALESCE(p.description, '') ILIKE ${contains}
       OR COALESCE(p.category, '') ILIKE ${contains}
-      OR COALESCE(p."creatorName", '') ILIKE ${contains}
     )`);
   }
   if (options.category?.trim()) {
@@ -470,7 +468,6 @@ function publicProductWhere(options: ProductListOptions): Prisma.ProductWhereInp
         { tagline: { contains: query, mode: "insensitive" } },
         { description: { contains: query, mode: "insensitive" } },
         { category: { contains: query, mode: "insensitive" } },
-        { creatorName: { contains: query, mode: "insensitive" } },
       ],
     });
   }
