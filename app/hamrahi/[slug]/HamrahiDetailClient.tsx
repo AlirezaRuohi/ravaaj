@@ -597,15 +597,14 @@ function HeroSummary({ item, onShare, initialInteraction, onSupportChange }: { i
   const isSupported = interaction.state.support;
   const saved = interaction.state.save;
   const act = (type: "support" | "save") => {
-    if (!interaction.loggedIn) {
-      try {
-        localStorage.setItem("ravaj_pending_interact", JSON.stringify({ entityType: "campaign", slug: item.slug, type }));
-      } catch {}
-      window.location.href = `/auth2?next=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}`;
+    if (interaction.status === "error") {
+      interaction.retry();
       return;
     }
-    interaction.toggle(type);
-    if (type === "support") onSupportChange?.(!isSupported);
+    if (!interaction.interactionReady) return;
+    void interaction.toggle(type).then((active) => {
+      if (type === "support" && typeof active === "boolean") onSupportChange?.(active);
+    });
   };
   const trustNotes = [
     "پرداخت فقط پس از فعال‌سازی همراهی توسط رواج",
@@ -651,12 +650,12 @@ function HeroSummary({ item, onShare, initialInteraction, onSupportChange }: { i
       </div>
 
       <div className="mt-6 space-y-3">
-        <AnimatedButton icon={Heart} className="w-full" active={isSupported} onClick={() => act("support")}>
-          {isSupported ? "حمایتت ثبت شد" : "حمایت از این محصول"}
+        <AnimatedButton icon={Heart} className="w-full" active={isSupported} disabled={interaction.status === "loading" || interaction.pending !== ""} onClick={() => act("support")}>
+          {interaction.status === "loading" ? "در حال بررسی حساب…" : interaction.status === "error" ? "تلاش دوباره" : isSupported ? "حمایتت ثبت شد" : "حمایت از این محصول"}
         </AnimatedButton>
         <div className="grid gap-3 sm:grid-cols-2">
-          <AnimatedButton icon={Bookmark} variant={saved ? "soft" : "ghost"} onClick={() => act("save")} className="w-full">
-            {saved ? "ذخیره شد" : "ذخیره"}
+          <AnimatedButton icon={Bookmark} variant={saved ? "soft" : "ghost"} disabled={interaction.status === "loading" || interaction.pending !== ""} onClick={() => act("save")} className="w-full">
+            {interaction.status === "loading" ? "در حال بررسی…" : interaction.status === "error" ? "تلاش دوباره" : saved ? "ذخیره شد" : "ذخیره"}
           </AnimatedButton>
           <AnimatedButton icon={Share2} variant="ghost" onClick={onShare} className="w-full">
             اشتراک‌گذاری
@@ -821,7 +820,8 @@ function Tabs({ activeTab, onTabClick }: { activeTab: string; onTabClick: (id: s
   return (
     <nav
       aria-label="بخش‌های صفحه همراهی"
-      className="tabs-shell full-width-soft-tabs relative rounded-[1.35rem] border border-violet-100/70 bg-[#f7f3ff] p-1.5 shadow-[inset_4px_4px_10px_rgba(76,29,149,0.045),inset_-4px_-4px_10px_rgba(255,255,255,0.92),0_10px_28px_rgba(76,29,149,0.035)] sm:rounded-[1.65rem] md:p-2"
+      id="hamrahi-tabs"
+      className="tabs-shell full-width-soft-tabs sticky top-[76px] z-30 rounded-[1.35rem] sm:top-[88px] border border-violet-100/70 bg-[#f7f3ff] p-1.5 shadow-[inset_4px_4px_10px_rgba(76,29,149,0.045),inset_-4px_-4px_10px_rgba(255,255,255,0.92),0_10px_28px_rgba(76,29,149,0.035)] sm:rounded-[1.65rem] md:p-2"
       dir="rtl"
     >
       <div
@@ -2213,31 +2213,39 @@ function HamrahiDetailFunctionalPageContent({ initialItem }: { initialItem: Hamr
   }
 
   const handleTabClick = (id: string) => {
+    if (reportScrollFrameRef.current !== null) {
+      window.cancelAnimationFrame(reportScrollFrameRef.current);
+      reportScrollFrameRef.current = null;
+    }
     setActiveTab(id);
+    // Anchor to the navigation, not the content panel; keep the tab titles visible.
     window.requestAnimationFrame(() => {
-      document.getElementById("tab-panel")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      const tabs = document.getElementById("hamrahi-tabs");
+      if (!tabs) return;
+      const stickyTop = Number.parseFloat(window.getComputedStyle(tabs).top) || 76;
+      const target = window.scrollY + tabs.getBoundingClientRect().top - stickyTop - 8;
+      window.scrollTo({ top: Math.max(0, target), behavior: "smooth" });
     });
   };
 
-  // The final CTA starts below the tab content. Switching tabs first can shrink the
-  // page and trigger scroll anchoring, turning a smooth scroll into an abrupt jump.
-  // Travel to the existing panel before rendering the updates tab.
+  // Scroll to the STABLE tab bar before mounting another tab. Replacing a tall
+  // panel while the page is moving would otherwise cause scroll anchoring jumps.
   const handleFollowReports = () => {
     if (reportScrollFrameRef.current !== null) {
       window.cancelAnimationFrame(reportScrollFrameRef.current);
       reportScrollFrameRef.current = null;
     }
 
-    const panel = document.getElementById("tab-panel");
-    if (!panel) {
+    const tabs = document.getElementById("hamrahi-tabs");
+    if (!tabs) {
       setActiveTab("updates");
       return;
     }
 
-    const scrollMargin = Number.parseFloat(window.getComputedStyle(panel).scrollMarginTop) || 96;
+    const stickyTop = Number.parseFloat(window.getComputedStyle(tabs).top) || 76;
     const startY = window.scrollY;
     const maxY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
-    const targetY = Math.max(0, Math.min(maxY, startY + panel.getBoundingClientRect().top - scrollMargin));
+    const targetY = Math.max(0, Math.min(maxY, startY + tabs.getBoundingClientRect().top - stickyTop - 8));
     const distance = targetY - startY;
 
     if (Math.abs(distance) < 12 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -2246,11 +2254,14 @@ function HamrahiDetailFunctionalPageContent({ initialItem }: { initialItem: Hamr
       return;
     }
 
-    const duration = Math.min(950, Math.max(550, Math.abs(distance) * 0.3));
+    // Slower cinematic scroll (1.5–2.6s) with gentle acceleration and deceleration.
+    const duration = Math.min(2600, Math.max(1500, Math.abs(distance) * 0.8));
     const startAt = window.performance.now();
     const animate = (time: number) => {
       const progress = Math.min(1, (time - startAt) / duration);
-      const eased = 1 - Math.pow(1 - progress, 3);
+      const eased = progress < 0.5
+        ? 4 * progress ** 3
+        : 1 - (-2 * progress + 2) ** 3 / 2;
       window.scrollTo({ top: startY + distance * eased, behavior: "instant" });
 
       if (progress < 1) {
