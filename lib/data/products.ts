@@ -734,7 +734,7 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
     ...(p.creatorId ? [p.creatorId] : []),
   ]);
 
-  const [discussions, reactionCounts, rankInfo, resolvedSimilarProducts, supportCount, followerCount, publisherIdentity, legacyPublicCreator] = await Promise.all([
+  const [discussions, reactionCounts, rankInfo, resolvedSimilarProducts, supportCount, followerCount, voteCount, publisherIdentity, legacyPublicCreator] = await Promise.all([
     prisma.discussion.findMany({
       where: { productId: p.id, moderationStatus: "published", deletedAt: null },
       orderBy: { createdAt: "desc" },
@@ -748,6 +748,7 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
     resolveSimilarProducts(rawMeta.relatedProducts ?? meta.similarProducts, p.slug),
     prisma.entityInteraction.count({ where: { entityType: "product", slug: p.slug, type: "support" } }),
     prisma.entityInteraction.count({ where: { entityType: "product", slug: p.slug, type: "follow" } }),
+    prisma.entityInteraction.count({ where: { entityType: "product", slug: p.slug, type: "vote" } }),
     p.ownerWorkspaceId ? resolvePublisherIdentity(p.ownerWorkspaceId) : Promise.resolve(null),
     !p.ownerWorkspaceId && p.creator?.username
       ? getPublicPersonProfileByUsername(p.creator.username)
@@ -798,7 +799,7 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
   });
 
   const stats = {
-    views: new Intl.NumberFormat("fa-IR").format(p.viewCount),
+    votes: new Intl.NumberFormat("fa-IR").format(voteCount),
     supporters: new Intl.NumberFormat("fa-IR").format(supportCount),
     followers: new Intl.NumberFormat("fa-IR").format(followerCount),
     discussions: new Intl.NumberFormat("fa-IR").format(discussions.length),
