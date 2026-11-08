@@ -1742,17 +1742,13 @@ export const ProductCard = memo(function ProductCard({
   const isSaved = interaction.state.save;
   const supportCount = interaction.countsReady ? interaction.counts.support : product.supportCount;
 
-  // logged-out → ذخیره انتخاب و هدایت به ورود (بعد از ورود همان اعمال می‌شود)
+  // Never infer guest from an unresolved client session. The POST endpoint
+  // redirects on a confirmed 401 and remembers the intended action.
   const act = async (type: "support" | "save") => {
-    if (!interaction.loggedIn) {
-      try {
-        localStorage.setItem("ravaj_pending_interact", JSON.stringify({ entityType: "product", slug: product.slug, type }));
-      } catch {}
-      window.location.href = `/auth2?next=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}`;
-      return;
-    }
-    await interaction.toggle(type);
-    if (type === "support") void onRankingSignalChange?.();
+    if (interaction.status === "error") return interaction.retry();
+    if (!interaction.interactionReady) return;
+    const active = await interaction.toggle(type);
+    if (type === "support" && typeof active === "boolean") void onRankingSignalChange?.();
   };
 
   return (
@@ -1794,7 +1790,7 @@ export const ProductCard = memo(function ProductCard({
             e.stopPropagation();
             act("save");
           }}
-          disabled={interaction.pending !== ""}
+          disabled={interaction.status === "loading" || interaction.pending !== ""}
           aria-label={isSaved ? "حذف از ذخیره‌شده‌ها" : "ذخیره محصول"}
           className={[
             "ravaj-bookmark-button absolute right-2.5 top-2.5 z-10 flex h-9 w-9 items-center justify-center rounded-xl border bg-white/92 sm:right-3 sm:top-3 sm:h-10 sm:w-10",
@@ -1867,7 +1863,7 @@ export const ProductCard = memo(function ProductCard({
           <button
             type="button"
             onClick={() => act("support")}
-            disabled={interaction.pending !== ""}
+            disabled={interaction.status === "loading" || interaction.pending !== ""}
             aria-pressed={isSupported}
             className={[
               "ravaj-support-button ravaj-action-button flex h-11 min-w-0 items-center justify-center gap-1.5 rounded-2xl px-3 text-xs font-black leading-none transition-all duration-200 active:scale-[0.98] disabled:opacity-70 sm:h-11 sm:gap-2 sm:px-3 sm:text-sm",
@@ -1885,7 +1881,7 @@ export const ProductCard = memo(function ProductCard({
               />
             )}
             <span className="ravaj-action-label inline-block truncate whitespace-nowrap">
-              {isSupported ? "حمایت شد" : "حمایت"}
+              {interaction.status === "loading" ? "در حال بررسی…" : interaction.status === "error" ? "تلاش دوباره" : isSupported ? "حمایت شد" : "حمایت"}
             </span>
           </button>
 
