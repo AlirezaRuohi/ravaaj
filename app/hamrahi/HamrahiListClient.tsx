@@ -1149,14 +1149,8 @@ function FeaturedInvitation({ invitation }: { invitation: Invitation }) {
   });
   const isSupported = interaction.state.support;
   const onSupport = () => {
-    if (!interaction.loggedIn) {
-      try {
-        localStorage.setItem("ravaj_pending_interact", JSON.stringify({ entityType: "campaign", slug: invitation.slug, type: "support" }));
-      } catch {}
-      window.location.href = `/auth2?next=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}`;
-      return;
-    }
-    interaction.toggle("support");
+    if (interaction.status === "error") return interaction.retry();
+    if (interaction.interactionReady) void interaction.toggle("support");
   };
 
   return (
@@ -1261,7 +1255,7 @@ function FeaturedInvitation({ invitation }: { invitation: Invitation }) {
             <button
               type="button"
               onClick={onSupport}
-              disabled={interaction.pending !== ""}
+              disabled={interaction.status === "loading" || interaction.pending !== ""}
               aria-pressed={isSupported}
               className={cn(
                 primaryButtonMotion,
@@ -1272,7 +1266,7 @@ function FeaturedInvitation({ invitation }: { invitation: Invitation }) {
               )}
             >
               <Users className={cn("h-4 w-4", iconMotion)} />
-              {isSupported ? "همراه شدی" : "همراه محصول شو"}
+              {interaction.status === "loading" ? "در حال بررسی حساب…" : interaction.status === "error" ? "تلاش دوباره" : isSupported ? "همراه شدی" : "همراه محصول شو"}
             </button>
           </div>
         </div>
@@ -1291,14 +1285,8 @@ function InvitationCard({ invitation }: { invitation: Invitation }) {
   const isSupported = interaction.state.support;
   const isSaved = interaction.state.save;
   const act = (type: "support" | "save") => {
-    if (!interaction.loggedIn) {
-      try {
-        localStorage.setItem("ravaj_pending_interact", JSON.stringify({ entityType: "campaign", slug: invitation.slug, type }));
-      } catch {}
-      window.location.href = `/auth2?next=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}`;
-      return;
-    }
-    interaction.toggle(type);
+    if (interaction.status === "error") return interaction.retry();
+    if (interaction.interactionReady) void interaction.toggle(type);
   };
 
   return (
@@ -1339,7 +1327,7 @@ function InvitationCard({ invitation }: { invitation: Invitation }) {
           <button
             type="button"
             onClick={() => act("save")}
-            disabled={interaction.pending !== ""}
+            disabled={interaction.status === "loading" || interaction.pending !== ""}
             aria-label="ذخیره همراهی"
             className={cn(
               iconButtonMotion,
@@ -1443,7 +1431,7 @@ function InvitationCard({ invitation }: { invitation: Invitation }) {
           <button
             type="button"
             onClick={() => act("support")}
-            disabled={interaction.pending !== ""}
+            disabled={interaction.status === "loading" || interaction.pending !== ""}
             aria-pressed={isSupported}
             className={cn(
               primaryButtonMotion,
@@ -1454,7 +1442,7 @@ function InvitationCard({ invitation }: { invitation: Invitation }) {
             )}
           >
             <Users className={cn("h-5 w-5", iconMotion)} />
-            {isSupported ? "همراه شدی" : "همراه شو"}
+            {interaction.status === "loading" ? "در حال بررسی حساب…" : interaction.status === "error" ? "تلاش دوباره" : isSupported ? "همراه شدی" : "همراه شو"}
           </button>
         </div>
       </div>
