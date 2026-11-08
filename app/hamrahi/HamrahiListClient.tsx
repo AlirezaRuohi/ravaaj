@@ -1255,6 +1255,7 @@ function FeaturedInvitation({ invitation }: { invitation: Invitation }) {
               type="button"
               onClick={onSupport}
               disabled={interaction.pending !== ""}
+              aria-busy={interaction.pending === "support"}
               aria-pressed={isSupported}
               className={cn(
                 primaryButtonMotion,
@@ -1326,6 +1327,7 @@ function InvitationCard({ invitation }: { invitation: Invitation }) {
             type="button"
             onClick={() => act("save")}
             disabled={interaction.pending !== ""}
+              aria-busy={interaction.pending === "save"}
             aria-label="ذخیره همراهی"
             className={cn(
               iconButtonMotion,
@@ -1432,6 +1434,7 @@ function InvitationCard({ invitation }: { invitation: Invitation }) {
             type="button"
             onClick={() => act("support")}
             disabled={interaction.pending !== ""}
+              aria-busy={interaction.pending === "support"}
             aria-pressed={isSupported}
             className={cn(
               primaryButtonMotion,
