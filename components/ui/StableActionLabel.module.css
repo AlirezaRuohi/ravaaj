@@ -1,9 +1,13 @@
-/* Reserve a permanent three-dot slot, so the animation never changes layout. */
+/* Keep animated dots outside flex layout, so the icon + label stay centered. */
 .dots {
+  position: absolute;
+  /* Inline-end is the left edge for the RTL label; grow outward from the text. */
+  inset-inline-end: 0;
+  top: 50%;
+  transform: translate(-100%, -50%);
   display: inline-flex;
-  /* In RTL, dot one starts immediately next to the text and grows outward. */
   direction: rtl;
-  flex: none;
+  pointer-events: none;
   width: 1.5em;
   min-width: 1.5em;
   white-space: nowrap;
