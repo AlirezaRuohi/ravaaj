@@ -1022,6 +1022,7 @@ function AnimatedButton({
   variant = "primary",
   active = false,
   onClick,
+  disabled = false,
   className,
 }: {
   children: ReactNode;
@@ -1029,16 +1030,19 @@ function AnimatedButton({
   variant?: ButtonVariant;
   active?: boolean;
   onClick?: () => void;
+  disabled?: boolean;
   className?: string;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
+      disabled={disabled}
       className={cn(
         "ravaj-btn group relative inline-flex min-h-11 min-w-0 items-center justify-center gap-2 overflow-hidden rounded-2xl border px-3 py-2.5 text-xs font-black leading-[1.9] transition-[background-color,border-color,box-shadow,color,filter,transform] duration-300 ease-out active:shadow-none sm:min-h-[58px] sm:gap-2.5 sm:px-5 sm:py-3.5 sm:text-sm",
         `ravaj-btn-${variant}`,
         active && "is-active",
+        disabled && "cursor-not-allowed opacity-60",
         className,
       )}
     >
