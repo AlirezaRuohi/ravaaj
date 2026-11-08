@@ -30,7 +30,6 @@ const legacyMyProductSelect = {
   gallery: true,
   tags: true,
   contact: true,
-  viewCount: true,
   reactionCount: true,
   saveCount: true,
   followCount: true,
@@ -107,9 +106,11 @@ export async function GET(request: Request) {
   const discMap = new Map(discCounts.map((d) => [d.productId, d._count._all]));
   const supMap = new Map<string, number>();
   const folMap = new Map<string, number>();
+  const voteMap = new Map<string, number>();
   for (const i of interCounts) {
     if (i.type === "support") supMap.set(i.slug, i._count._all);
     if (i.type === "follow") folMap.set(i.slug, i._count._all);
+    if (i.type === "vote") voteMap.set(i.slug, i._count._all);
   }
 
   return NextResponse.json({
@@ -132,12 +133,12 @@ export async function GET(request: Request) {
         status: p.status,
         needsEditNote: textValue(meta.needsEditNote ?? meta.editReason ?? meta.reviewNote),
         tags: stringListFromUnknown(p.tags ?? meta.tags),
-        viewCount: p.viewCount,
         reactionCount: p.reactionCount,
         saveCount: p.saveCount,
         discussionCount: discMap.get(p.id) ?? 0,
         supportCount: supMap.get(p.slug) ?? 0,
         followerCount: folMap.get(p.slug) ?? p.followCount,
+        voteCount: voteMap.get(p.slug) ?? 0,
         cover: resolveProductCover(p.coverImage, p.gallery, meta),
         coverImageUrl: resolveProductCover(p.coverImage, p.gallery, meta),
         coverImageName: textValue(meta.coverImageName),
