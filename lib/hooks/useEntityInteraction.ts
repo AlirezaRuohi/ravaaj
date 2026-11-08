@@ -52,6 +52,7 @@ export function useEntityInteraction(entityType: EntityType, slug: string, init?
     resolve: (value: boolean | undefined) => void;
   } | null>(null);
   const actionInFlightRef = useRef(false);
+  const hasLocalMutationRef = useRef(false);
 
   const executeToggle = useCallback(
     async (type: InteractionType): Promise<boolean | undefined> => {
@@ -94,6 +95,7 @@ export function useEntityInteraction(entityType: EntityType, slug: string, init?
           setFailedType(type);
           return undefined;
         }
+        hasLocalMutationRef.current = true;
         setLoggedIn(true);
         setState((previous) => ({ ...previous, [type]: data.active }));
         if (data.counts) {
@@ -166,6 +168,7 @@ export function useEntityInteraction(entityType: EntityType, slug: string, init?
   useEffect(() => {
     if (!hasSeededAuth) return;
     return scheduleEffectTask(() => {
+      if (hasLocalMutationRef.current) return;
       setState({ ...EMPTY_STATE, ...seededState });
       setLoggedIn(Boolean(seededLoggedIn));
       setStatus("ready");
@@ -176,6 +179,7 @@ export function useEntityInteraction(entityType: EntityType, slug: string, init?
     if (hasSeededAuth) return;
     let active = true;
     const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 12000);
     fetch(`/api/interactions?entityType=${entityType}&slug=${encodeURIComponent(slug)}`, {
       credentials: "include",
       cache: "no-store",
@@ -199,9 +203,11 @@ export function useEntityInteraction(entityType: EntityType, slug: string, init?
       })
       .catch(() => {
         if (active) setStatus("error");
-      });
+      })
+      .finally(() => window.clearTimeout(timeout));
     return () => {
       active = false;
+      window.clearTimeout(timeout);
       controller.abort();
     };
   }, [entityType, hasSeededAuth, retryKey, slug]);
