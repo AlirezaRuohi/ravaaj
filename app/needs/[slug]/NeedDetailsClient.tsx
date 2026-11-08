@@ -1,4 +1,5 @@
 "use client";
+import { StableActionLabel } from "@/components/ui/StableActionLabel";
 
 import MoneyInput from "@/components/forms/MoneyInput";
 // صفحه جزئیات نیاز
@@ -43,6 +44,7 @@ import {
   Link2,
   Plus,
   RefreshCw,
+  Loader2,
   Star,
   TrendingUp,
   User,
@@ -1022,6 +1024,8 @@ function AnimatedButton({
   variant = "primary",
   active = false,
   onClick,
+  disabled = false,
+  busy = false,
   className,
 }: {
   children: ReactNode;
@@ -1029,16 +1033,21 @@ function AnimatedButton({
   variant?: ButtonVariant;
   active?: boolean;
   onClick?: () => void;
+  disabled?: boolean;
+  busy?: boolean;
   className?: string;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
+      disabled={disabled}
+      aria-busy={busy}
       className={cn(
         "ravaj-btn group relative inline-flex min-h-11 min-w-0 items-center justify-center gap-2 overflow-hidden rounded-2xl border px-3 py-2.5 text-xs font-black leading-[1.9] transition-[background-color,border-color,box-shadow,color,filter,transform] duration-300 ease-out active:shadow-none sm:min-h-[58px] sm:gap-2.5 sm:px-5 sm:py-3.5 sm:text-sm",
         `ravaj-btn-${variant}`,
         active && "is-active",
+        disabled && "cursor-not-allowed opacity-60",
         className,
       )}
     >
@@ -1049,10 +1058,10 @@ function AnimatedButton({
             icon === "heart" && "ravaj-btn-heart",
           )}
         >
-          <Icon name={icon} className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
+          {busy ? <Loader2 className="h-4 w-4 animate-spin sm:h-[18px] sm:w-[18px]" /> : <Icon name={icon} className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />}
         </span>
       ) : null}
-      <span className="safe-text relative z-10 block whitespace-nowrap py-[1px] leading-[1.9] sm:py-[2px] sm:leading-[2.1]">
+      <span className="safe-text relative z-10 block min-w-0 max-w-full overflow-hidden py-[1px] leading-[1.9] sm:py-[2px] sm:leading-[2.1]">
         {children}
       </span>
     </button>
@@ -1377,6 +1386,8 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
   const [needNotFound, setNeedNotFound] = useState(false);
   const [needRank, setNeedRank] = useState<{ rank: number; total: number } | null>(null);
   const [isTester, setIsTester] = useState(false);
+  const [testerPending, setTesterPending] = useState(false);
+  const [testerError, setTesterError] = useState("");
   const [testerCountOverride, setTesterCountOverride] = useState<number | null>(null);
 
   useEffect(() => {
@@ -1428,17 +1439,11 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
   const isSaved = interaction.state.save;
   const needAct = (type: "support" | "follow" | "save") => {
     if (need.ownerPreview) return;
-    if (!interaction.loggedIn) {
-      try {
-        localStorage.setItem("ravaj_pending_interact", JSON.stringify({ entityType: "need", slug, type }));
-      } catch {}
-      window.location.href = `/auth2?next=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}`;
-      return;
-    }
-    interaction.toggle(type);
+    void interaction.toggle(type);
   };
 
   const [payOpen, setPayOpen] = useState(false);
+  const [payStartPending, setPayStartPending] = useState(false);
   const [payAmount, setPayAmount] = useState("");
   const [payLoading, setPayLoading] = useState(false);
   const [payBusy, setPayBusy] = useState(false);
@@ -1813,33 +1818,54 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
   const previewDiscussionItems = discussionItems.slice(0, visibleDiscussionCount);
   const hasHiddenDiscussions = discussionItems.length > previewDiscussionItems.length;
 
-  const toggleTester = () => {
-    if (need.ownerPreview) return;
-    fetch(`/api/needs/${encodeURIComponent(slug ?? "")}/tester`, { method: "POST", credentials: "include" })
-      .then(async (r) => {
-        if (r.status === 401) { window.location.href = `/auth2?next=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}`; return null; }
-        return r.json();
-      })
-      .then((data) => {
-        if (!data) return;
-        setIsTester(Boolean(data.active));
-        if (typeof data.count === "number") setTesterCountOverride(data.count);
-      })
-      .catch(() => {});
+  const toggleTester = async () => {
+    if (need.ownerPreview || !slug || testerPending) return;
+    setTesterPending(true);
+    setTesterError("");
+    try {
+      const response = await fetch(`/api/needs/${encodeURIComponent(slug)}/tester`, {
+        method: "POST",
+        credentials: "include",
+      });
+      if (response.status === 401) {
+        const next = window.location.pathname + window.location.search + window.location.hash;
+        window.location.assign(`/auth2?next=${encodeURIComponent(next)}`);
+        return;
+      }
+      if (!response.ok) throw new Error("ثبت درخواست تست ناموفق بود.");
+      const data = await response.json();
+      if (typeof data.active !== "boolean") throw new Error("پاسخ نامعتبر از سرور.");
+      setIsTester(data.active);
+      if (typeof data.count === "number") setTesterCountOverride(data.count);
+    } catch {
+      setTesterError("ثبت آمادگی تست ناموفق بود؛ دوباره تلاش کنید.");
+    } finally {
+      setTesterPending(false);
+    }
   };
 
   const openNeedPayment = async () => {
-    if (need.ownerPreview || !slug) return;
-    if (!interaction.loggedIn) {
-      window.location.href = `/auth2?next=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}`;
-      return;
-    }
+    if (need.ownerPreview || !slug || payStartPending) return;
     setPayError("");
-    setPayAmount(String(need.expectedPrice >= 10_000 && need.expectedPrice <= 1_000_000_000 ? need.expectedPrice : 50_000));
-    setPayGatewayAvailable(false);
-    setPayOpen(true);
-    setPayLoading(true);
+    setPayStartPending(true);
     try {
+      // A click while the session is still loading is not evidence of logout.
+      const authResponse = await fetch(`/api/interactions?entityType=need&slug=${encodeURIComponent(slug)}`, {
+        credentials: "include", cache: "no-store",
+      });
+      if (!authResponse.ok) throw new Error("بررسی حساب در دسترس نیست؛ دوباره تلاش کنید.");
+      const auth = await authResponse.json() as { loggedIn?: boolean };
+      if (typeof auth.loggedIn !== "boolean") throw new Error("وضعیت حساب مشخص نیست؛ دوباره تلاش کنید.");
+      if (!auth.loggedIn) {
+        const next = window.location.pathname + window.location.search + window.location.hash;
+        window.location.assign(`/auth2?next=${encodeURIComponent(next)}`);
+        return;
+      }
+
+      setPayAmount(String(need.expectedPrice >= 10_000 && need.expectedPrice <= 1_000_000_000 ? need.expectedPrice : 50_000));
+      setPayGatewayAvailable(false);
+      setPayOpen(true);
+      setPayLoading(true);
       const response = await fetch(`/api/payment-gateways?need=${encodeURIComponent(slug)}`, { cache: "no-store", credentials: "include" });
       const data = await response.json().catch(() => ({})) as { gateways?: Array<{ key: string }>; message?: string };
       if (!response.ok) throw new Error(data.message || "دریافت روش پرداخت ناموفق بود.");
@@ -1851,6 +1877,7 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
       setPayError(cause instanceof Error ? cause.message : "در حال حاضر پرداخت واقعی برای این نیاز در دسترس نیست.");
     } finally {
       setPayLoading(false);
+      setPayStartPending(false);
     }
   };
 
@@ -2205,28 +2232,50 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
                       icon="heart"
                       active={isSupported}
                       onClick={() => needAct("support")}
+                      disabled={interaction.pending !== ""}
+                      busy={interaction.pending === "support"}
                       className="w-full"
                     >
-                      {isSupported ? "حمایتت ثبت شد" : "من هم این را می‌خواهم"}
+                      <StableActionLabel
+                pending={interaction.pending === "support"}
+                label={interaction.failedType === "support" || interaction.status === "error" ? "تلاش دوباره" : isSupported ? "حمایتت ثبت شد" : "من هم این را می‌خواهم"}
+                pendingLabel="در حال ثبت حمایت"
+                alternatives={["حمایتت ثبت شد","من هم این را می‌خواهم","تلاش دوباره"]}
+              />
                     </AnimatedButton>
                     <AnimatedButton
                       icon="flask"
                       variant="orange"
                       active={isTester}
-                      onClick={toggleTester}
+                      onClick={() => { void toggleTester(); }}
+                      disabled={testerPending}
+                      busy={testerPending}
                       className="w-full"
                     >
-                      {isTester ? "آمادگیت برای تست ثبت شد" : "حاضرم تست کنم"}
+                      <StableActionLabel
+                pending={testerPending}
+                label={isTester ? "آمادگیت برای تست ثبت شد" : "حاضرم تست کنم"}
+                pendingLabel="در حال ثبت آمادگی"
+                alternatives={["آمادگیت برای تست ثبت شد","حاضرم تست کنم"]}
+              />
                     </AnimatedButton>
                     <AnimatedButton
                       icon="wallet"
                       variant="violet"
                       onClick={() => { void openNeedPayment(); }}
+                      disabled={payStartPending}
+                      busy={payStartPending}
                       className="w-full"
                     >
-                      حمایت مالی از حل نیاز
+                      <StableActionLabel
+                pending={payStartPending}
+                label={"حمایت مالی از حل نیاز"}
+                pendingLabel="در حال بررسی حساب"
+                alternatives={["حمایت مالی از حل نیاز"]}
+              />
                     </AnimatedButton>
                   </div>
+                  {(testerError || (!payOpen && payError)) ? <p role="alert" className="mt-2 text-center text-xs font-bold text-rose-600">{testerError || payError}</p> : null}
                   <p className="mt-3 text-center text-[11px] font-bold leading-6 text-slate-400">
                     اعلام نیاز و داوطلبی تست رایگان‌اند؛ حمایت مالی فقط پس از انتقال واقعی وجه، ارسال رسید و تأیید ادمین ثبت می‌شود.
                   </p>
@@ -2256,18 +2305,32 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
                 variant="ghost"
                 active={isFollowing}
                 onClick={() => needAct("follow")}
+                disabled={interaction.pending !== ""}
+                busy={interaction.pending === "follow"}
                 className="w-full sm:min-w-[145px] sm:w-auto"
               >
-                {isFollowing ? "دنبال می‌کنید" : "دنبال کردن"}
+                <StableActionLabel
+                pending={interaction.pending === "follow"}
+                label={interaction.failedType === "follow" || interaction.status === "error" ? "تلاش دوباره" : isFollowing ? "دنبال می‌کنید" : "دنبال کردن"}
+                pendingLabel="در حال دنبال‌کردن"
+                alternatives={["دنبال می‌کنید","دنبال کردن","تلاش دوباره"]}
+              />
               </AnimatedButton>
               <AnimatedButton
                 icon="bookmark"
                 variant="ghost"
                 active={isSaved}
                 onClick={() => needAct("save")}
+                disabled={interaction.pending !== ""}
+                busy={interaction.pending === "save"}
                 className="col-span-2 w-full sm:col-span-1 sm:min-w-[145px] sm:w-auto"
               >
-                {isSaved ? "ذخیره شد" : "ذخیره"}
+                <StableActionLabel
+                pending={interaction.pending === "save"}
+                label={interaction.failedType === "save" || interaction.status === "error" ? "تلاش دوباره" : isSaved ? "ذخیره شد" : "ذخیره"}
+                pendingLabel="در حال ذخیره"
+                alternatives={["ذخیره شد","ذخیره","تلاش دوباره"]}
+              />
               </AnimatedButton>
             </>
           )}

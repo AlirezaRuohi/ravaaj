@@ -1,4 +1,5 @@
 "use client";
+import { StableActionLabel } from "@/components/ui/StableActionLabel";
 // products Page
 import Link from "next/link";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
@@ -1742,17 +1743,11 @@ export const ProductCard = memo(function ProductCard({
   const isSaved = interaction.state.save;
   const supportCount = interaction.countsReady ? interaction.counts.support : product.supportCount;
 
-  // logged-out → ذخیره انتخاب و هدایت به ورود (بعد از ورود همان اعمال می‌شود)
+  // Never infer guest from an unresolved client session. The POST endpoint
+  // redirects on a confirmed 401 and remembers the intended action.
   const act = async (type: "support" | "save") => {
-    if (!interaction.loggedIn) {
-      try {
-        localStorage.setItem("ravaj_pending_interact", JSON.stringify({ entityType: "product", slug: product.slug, type }));
-      } catch {}
-      window.location.href = `/auth2?next=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}`;
-      return;
-    }
-    await interaction.toggle(type);
-    if (type === "support") void onRankingSignalChange?.();
+    const active = await interaction.toggle(type);
+    if (type === "support" && typeof active === "boolean") void onRankingSignalChange?.();
   };
 
   return (
@@ -1795,7 +1790,8 @@ export const ProductCard = memo(function ProductCard({
             act("save");
           }}
           disabled={interaction.pending !== ""}
-          aria-label={isSaved ? "حذف از ذخیره‌شده‌ها" : "ذخیره محصول"}
+          aria-label={interaction.pending === "save" ? "در حال ذخیره محصول" : isSaved ? "حذف از ذخیره‌شده‌ها" : "ذخیره محصول"}
+          aria-busy={interaction.pending === "save"}
           className={[
             "ravaj-bookmark-button absolute right-2.5 top-2.5 z-10 flex h-9 w-9 items-center justify-center rounded-xl border bg-white/92 sm:right-3 sm:top-3 sm:h-10 sm:w-10",
             isSaved
@@ -1803,10 +1799,9 @@ export const ProductCard = memo(function ProductCard({
               : "border-violet-100 text-slate-700 hover:text-violet-700",
           ].join(" ")}
         >
-          <Bookmark
-            className="h-4 w-4 sm:h-5 sm:w-5"
-            fill={isSaved ? "currentColor" : "none"}
-          />
+          {interaction.pending === "save" ? <Loader2 className="h-4 w-4 animate-spin sm:h-5 sm:w-5" /> : (
+            <Bookmark className="h-4 w-4 sm:h-5 sm:w-5" fill={isSaved ? "currentColor" : "none"} />
+          )}
         </button>
       </Link>
 
@@ -1869,6 +1864,7 @@ export const ProductCard = memo(function ProductCard({
             onClick={() => act("support")}
             disabled={interaction.pending !== ""}
             aria-pressed={isSupported}
+            aria-busy={interaction.pending === "support"}
             className={[
               "ravaj-support-button ravaj-action-button flex h-11 min-w-0 items-center justify-center gap-1.5 rounded-2xl px-3 text-xs font-black leading-none transition-all duration-200 active:scale-[0.98] disabled:opacity-70 sm:h-11 sm:gap-2 sm:px-3 sm:text-sm",
               isSupported
@@ -1884,9 +1880,12 @@ export const ProductCard = memo(function ProductCard({
                 fill={isSupported ? "currentColor" : "none"}
               />
             )}
-            <span className="ravaj-action-label inline-block truncate whitespace-nowrap">
-              {isSupported ? "حمایت شد" : "حمایت"}
-            </span>
+            <StableActionLabel
+                pending={interaction.pending === "support"}
+                label={interaction.failedType === "support" || interaction.status === "error" ? "تلاش دوباره" : isSupported ? "حمایت شد" : "حمایت"}
+                pendingLabel="در حال ثبت حمایت"
+                alternatives={["حمایت شد","حمایت","تلاش دوباره"]}
+              />
           </button>
 
           <Link

@@ -1,4 +1,5 @@
 "use client";
+import { StableActionLabel } from "@/components/ui/StableActionLabel";
 // صفحه همراهی ها
 import { ResilientImage } from "@/components/media/ResilientImage";
 import Link from "next/link";
@@ -9,7 +10,7 @@ import { useEntityInteraction } from "@/lib/hooks/useEntityInteraction";
 import { CAMPAIGN_CATEGORIES, CAMPAIGN_STAGE_OPTIONS } from "@/lib/campaign-taxonomy";
 import { readJsonResponse } from "@/lib/http/read-json-response";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
-import { ArrowLeft, BarChart3, Bookmark, BookOpenText, Box, CalendarDays, Car, CheckCircle2, ChevronDown, Code2, Gift, GraduationCap, Heart, Leaf, MapPin, PackageCheck, Plus, BadgePlus, Search, ShoppingBag, Star, Target, Users, X, type LucideIcon } from "lucide-react";
+import { ArrowLeft, BarChart3, Bookmark, BookOpenText, Box, CalendarDays, Car, CheckCircle2, ChevronDown, Code2, Gift, GraduationCap, Heart, Leaf, Loader2, MapPin, PackageCheck, Plus, BadgePlus, Search, ShoppingBag, Star, Target, Users, X, type LucideIcon } from "lucide-react";
 
 /**
  * مسیر عکس‌های آماده صفحه.
@@ -1149,14 +1150,7 @@ function FeaturedInvitation({ invitation }: { invitation: Invitation }) {
   });
   const isSupported = interaction.state.support;
   const onSupport = () => {
-    if (!interaction.loggedIn) {
-      try {
-        localStorage.setItem("ravaj_pending_interact", JSON.stringify({ entityType: "campaign", slug: invitation.slug, type: "support" }));
-      } catch {}
-      window.location.href = `/auth2?next=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}`;
-      return;
-    }
-    interaction.toggle("support");
+    void interaction.toggle("support");
   };
 
   return (
@@ -1262,17 +1256,23 @@ function FeaturedInvitation({ invitation }: { invitation: Invitation }) {
               type="button"
               onClick={onSupport}
               disabled={interaction.pending !== ""}
+              aria-busy={interaction.pending === "support"}
               aria-pressed={isSupported}
               className={cn(
                 primaryButtonMotion,
-                "inline-flex h-12 items-center justify-center gap-2 rounded-2xl px-4 text-sm font-black text-white shadow-[0_16px_32px_rgba(124,58,237,.25)] disabled:opacity-70",
+                "inline-flex h-12 min-w-0 max-w-full items-center justify-center gap-2 overflow-hidden rounded-2xl px-4 text-sm font-black text-white shadow-[0_16px_32px_rgba(124,58,237,.25)] disabled:opacity-70",
                 isSupported
                   ? "bg-slate-950"
                   : "bg-[linear-gradient(135deg,#7C3AED,#8B5CF6)]",
               )}
             >
-              <Users className={cn("h-4 w-4", iconMotion)} />
-              {isSupported ? "همراه شدی" : "همراه محصول شو"}
+              {interaction.pending === "support" ? <Loader2 className="h-4 w-4 shrink-0 animate-spin" /> : <Users className={cn("h-4 w-4 shrink-0", iconMotion)} />}
+              <StableActionLabel
+                pending={interaction.pending === "support"}
+                label={interaction.failedType === "support" || interaction.status === "error" ? "تلاش دوباره" : isSupported ? "همراه شدی" : "همراه محصول شو"}
+                pendingLabel="در حال ثبت همراهی"
+                alternatives={["همراه شدی","همراه محصول شو","تلاش دوباره"]}
+              />
             </button>
           </div>
         </div>
@@ -1291,14 +1291,7 @@ function InvitationCard({ invitation }: { invitation: Invitation }) {
   const isSupported = interaction.state.support;
   const isSaved = interaction.state.save;
   const act = (type: "support" | "save") => {
-    if (!interaction.loggedIn) {
-      try {
-        localStorage.setItem("ravaj_pending_interact", JSON.stringify({ entityType: "campaign", slug: invitation.slug, type }));
-      } catch {}
-      window.location.href = `/auth2?next=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}`;
-      return;
-    }
-    interaction.toggle(type);
+    void interaction.toggle(type);
   };
 
   return (
@@ -1340,6 +1333,7 @@ function InvitationCard({ invitation }: { invitation: Invitation }) {
             type="button"
             onClick={() => act("save")}
             disabled={interaction.pending !== ""}
+            aria-busy={interaction.pending === "save"}
             aria-label="ذخیره همراهی"
             className={cn(
               iconButtonMotion,
@@ -1349,12 +1343,14 @@ function InvitationCard({ invitation }: { invitation: Invitation }) {
                 : "text-slate-400 hover:text-violet-700",
             )}
           >
-            <Bookmark
-              className={cn(
-                "h-5 w-5 transition-transform duration-300 group-hover/button:scale-110",
-                isSaved && "fill-current",
-              )}
-            />
+            {interaction.pending === "save" ? <Loader2 className="h-5 w-5 animate-spin" /> : (
+              <Bookmark
+                className={cn(
+                  "h-5 w-5 transition-transform duration-300 group-hover/button:scale-110",
+                  isSaved && "fill-current",
+                )}
+              />
+            )}
           </button>
         </div>
 
@@ -1444,17 +1440,23 @@ function InvitationCard({ invitation }: { invitation: Invitation }) {
             type="button"
             onClick={() => act("support")}
             disabled={interaction.pending !== ""}
+            aria-busy={interaction.pending === "support"}
             aria-pressed={isSupported}
             className={cn(
               primaryButtonMotion,
-              "inline-flex h-12 items-center justify-center gap-2 rounded-[1.25rem] px-3 text-sm font-black text-white shadow-[0_16px_34px_rgba(124,58,237,.24)] disabled:opacity-70",
+              "inline-flex h-12 min-w-0 max-w-full items-center justify-center gap-2 overflow-hidden rounded-[1.25rem] px-3 text-sm font-black text-white shadow-[0_16px_34px_rgba(124,58,237,.24)] disabled:opacity-70",
               isSupported
                 ? "bg-slate-950"
                 : "bg-[linear-gradient(135deg,#7C3AED,#8B5CF6)]",
             )}
           >
-            <Users className={cn("h-5 w-5", iconMotion)} />
-            {isSupported ? "همراه شدی" : "همراه شو"}
+            {interaction.pending === "support" ? <Loader2 className="h-5 w-5 shrink-0 animate-spin" /> : <Users className={cn("h-5 w-5 shrink-0", iconMotion)} />}
+            <StableActionLabel
+                pending={interaction.pending === "support"}
+                label={interaction.failedType === "support" || interaction.status === "error" ? "تلاش دوباره" : isSupported ? "همراه شدی" : "همراه شو"}
+                pendingLabel="در حال ثبت همراهی"
+                alternatives={["همراه شدی","همراه شو","تلاش دوباره"]}
+              />
           </button>
         </div>
       </div>

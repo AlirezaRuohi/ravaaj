@@ -1,4 +1,5 @@
 "use client";
+import { StableActionLabel } from "@/components/ui/StableActionLabel";
 
 // Version: tablet 2x2 gift offers + cleaned gift header + mobile-centered final CTA.
 // Fixes: gift offer preview shows 2 columns x 2 rows on tablet and 1024px, while desktop can show 4 in one row.
@@ -303,8 +304,9 @@ function AnimatedButton({
       type={type}
       onClick={onClick}
       disabled={disabled}
+      aria-busy={disabled && Icon === Loader2}
       className={cn(
-        "ravaj-btn group relative inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl border px-4 py-3 text-sm font-black transition-[background-color,border-color,box-shadow,color,filter,transform] duration-300 ease-out active:shadow-none",
+        "ravaj-btn group relative inline-flex min-h-12 min-w-0 max-w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl border px-4 py-3 text-sm font-black transition-[background-color,border-color,box-shadow,color,filter,transform] duration-300 ease-out active:shadow-none",
         `ravaj-btn-${variant}`,
         active && "is-active",
         disabled && "cursor-not-allowed opacity-55 active:translate-y-0",
@@ -313,10 +315,10 @@ function AnimatedButton({
     >
       {Icon ? (
         <span className="ravaj-btn-icon relative z-10 grid h-8 w-8 shrink-0 place-items-center rounded-full transition-[background-color,color,box-shadow,transform] duration-300">
-          <Icon className="h-[18px] w-[18px]" />
+          <Icon className={cn("h-[18px] w-[18px]", Icon === Loader2 && "animate-spin")} />
         </span>
       ) : null}
-      <span className="relative z-10 whitespace-nowrap">{children}</span>
+      <span className="relative z-10 block min-w-0 max-w-full overflow-hidden">{children}</span>
     </button>
   );
 }
@@ -597,15 +599,10 @@ function HeroSummary({ item, onShare, initialInteraction, onSupportChange }: { i
   const isSupported = interaction.state.support;
   const saved = interaction.state.save;
   const act = (type: "support" | "save") => {
-    if (!interaction.loggedIn) {
-      try {
-        localStorage.setItem("ravaj_pending_interact", JSON.stringify({ entityType: "campaign", slug: item.slug, type }));
-      } catch {}
-      window.location.href = `/auth2?next=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}`;
-      return;
-    }
-    interaction.toggle(type);
-    if (type === "support") onSupportChange?.(!isSupported);
+    // Capture the click immediately; the hook waits for auth if it is still loading.
+    void interaction.toggle(type).then((active) => {
+      if (type === "support" && typeof active === "boolean") onSupportChange?.(active);
+    });
   };
   const trustNotes = [
     "پرداخت فقط پس از فعال‌سازی همراهی توسط رواج",
@@ -651,18 +648,30 @@ function HeroSummary({ item, onShare, initialInteraction, onSupportChange }: { i
       </div>
 
       <div className="mt-6 space-y-3">
-        <AnimatedButton icon={Heart} className="w-full" active={isSupported} onClick={() => act("support")}>
-          {isSupported ? "حمایتت ثبت شد" : "حمایت از این محصول"}
+        <AnimatedButton icon={interaction.pending === "support" ? Loader2 : Heart} className="w-full" active={isSupported} disabled={interaction.pending !== ""} onClick={() => act("support")}>
+          <StableActionLabel
+                pending={interaction.pending === "support"}
+                label={interaction.failedType === "support" || interaction.status === "error" ? "تلاش دوباره" : isSupported ? "حمایتت ثبت شد" : "حمایت از این محصول"}
+                pendingLabel="در حال ثبت حمایت"
+                alternatives={["حمایتت ثبت شد","حمایت از این محصول","تلاش دوباره"]}
+              />
         </AnimatedButton>
         <div className="grid gap-3 sm:grid-cols-2">
-          <AnimatedButton icon={Bookmark} variant={saved ? "soft" : "ghost"} onClick={() => act("save")} className="w-full">
-            {saved ? "ذخیره شد" : "ذخیره"}
+          <AnimatedButton icon={interaction.pending === "save" ? Loader2 : Bookmark} variant={saved ? "soft" : "ghost"} disabled={interaction.pending !== ""} onClick={() => act("save")} className="w-full">
+            <StableActionLabel
+                pending={interaction.pending === "save"}
+                label={interaction.failedType === "save" || interaction.status === "error" ? "تلاش دوباره" : saved ? "ذخیره شد" : "ذخیره"}
+                pendingLabel="در حال ذخیره"
+                alternatives={["ذخیره شد","ذخیره","تلاش دوباره"]}
+              />
           </AnimatedButton>
           <AnimatedButton icon={Share2} variant="ghost" onClick={onShare} className="w-full">
             اشتراک‌گذاری
           </AnimatedButton>
         </div>
       </div>
+
+      {interaction.actionError ? <p role="status" className="text-center text-xs font-bold text-rose-600">{interaction.actionError}</p> : null}
 
       <div className="mt-5 rounded-2xl border border-violet-100 bg-white p-3 sm:p-4">
         <h3 className="mb-3 flex items-center gap-2 text-right text-sm font-black text-slate-900">
@@ -821,7 +830,8 @@ function Tabs({ activeTab, onTabClick }: { activeTab: string; onTabClick: (id: s
   return (
     <nav
       aria-label="بخش‌های صفحه همراهی"
-      className="tabs-shell full-width-soft-tabs relative rounded-[1.35rem] border border-violet-100/70 bg-[#f7f3ff] p-1.5 shadow-[inset_4px_4px_10px_rgba(76,29,149,0.045),inset_-4px_-4px_10px_rgba(255,255,255,0.92),0_10px_28px_rgba(76,29,149,0.035)] sm:rounded-[1.65rem] md:p-2"
+      id="hamrahi-tabs"
+      className="tabs-shell full-width-soft-tabs sticky top-[76px] z-30 rounded-[1.35rem] sm:top-[88px] border border-violet-100/70 bg-[#f7f3ff] p-1.5 shadow-[inset_4px_4px_10px_rgba(76,29,149,0.045),inset_-4px_-4px_10px_rgba(255,255,255,0.92),0_10px_28px_rgba(76,29,149,0.035)] sm:rounded-[1.65rem] md:p-2"
       dir="rtl"
     >
       <div
@@ -2213,31 +2223,39 @@ function HamrahiDetailFunctionalPageContent({ initialItem }: { initialItem: Hamr
   }
 
   const handleTabClick = (id: string) => {
+    if (reportScrollFrameRef.current !== null) {
+      window.cancelAnimationFrame(reportScrollFrameRef.current);
+      reportScrollFrameRef.current = null;
+    }
     setActiveTab(id);
+    // Anchor to the navigation, not the content panel; keep the tab titles visible.
     window.requestAnimationFrame(() => {
-      document.getElementById("tab-panel")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      const tabs = document.getElementById("hamrahi-tabs");
+      if (!tabs) return;
+      const stickyTop = Number.parseFloat(window.getComputedStyle(tabs).top) || 76;
+      const target = window.scrollY + tabs.getBoundingClientRect().top - stickyTop - 8;
+      window.scrollTo({ top: Math.max(0, target), behavior: "smooth" });
     });
   };
 
-  // The final CTA starts below the tab content. Switching tabs first can shrink the
-  // page and trigger scroll anchoring, turning a smooth scroll into an abrupt jump.
-  // Travel to the existing panel before rendering the updates tab.
+  // Scroll to the STABLE tab bar before mounting another tab. Replacing a tall
+  // panel while the page is moving would otherwise cause scroll anchoring jumps.
   const handleFollowReports = () => {
     if (reportScrollFrameRef.current !== null) {
       window.cancelAnimationFrame(reportScrollFrameRef.current);
       reportScrollFrameRef.current = null;
     }
 
-    const panel = document.getElementById("tab-panel");
-    if (!panel) {
+    const tabs = document.getElementById("hamrahi-tabs");
+    if (!tabs) {
       setActiveTab("updates");
       return;
     }
 
-    const scrollMargin = Number.parseFloat(window.getComputedStyle(panel).scrollMarginTop) || 96;
+    const stickyTop = Number.parseFloat(window.getComputedStyle(tabs).top) || 76;
     const startY = window.scrollY;
     const maxY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
-    const targetY = Math.max(0, Math.min(maxY, startY + panel.getBoundingClientRect().top - scrollMargin));
+    const targetY = Math.max(0, Math.min(maxY, startY + tabs.getBoundingClientRect().top - stickyTop - 8));
     const distance = targetY - startY;
 
     if (Math.abs(distance) < 12 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -2246,11 +2264,14 @@ function HamrahiDetailFunctionalPageContent({ initialItem }: { initialItem: Hamr
       return;
     }
 
-    const duration = Math.min(950, Math.max(550, Math.abs(distance) * 0.3));
+    // Slower cinematic scroll (1.5–2.6s) with gentle acceleration and deceleration.
+    const duration = Math.min(2600, Math.max(1500, Math.abs(distance) * 0.8));
     const startAt = window.performance.now();
     const animate = (time: number) => {
       const progress = Math.min(1, (time - startAt) / duration);
-      const eased = 1 - Math.pow(1 - progress, 3);
+      const eased = progress < 0.5
+        ? 4 * progress ** 3
+        : 1 - (-2 * progress + 2) ** 3 / 2;
       window.scrollTo({ top: startY + distance * eased, behavior: "instant" });
 
       if (progress < 1) {

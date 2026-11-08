@@ -1,4 +1,5 @@
 "use client";
+import { StableActionLabel } from "@/components/ui/StableActionLabel";
 
 
 import { RuntimeImage } from "@/components/media/RuntimeImage";
@@ -21,6 +22,7 @@ import {
   Flame,
   Heart,
   MessageCircle,
+  Loader2,
   Send,
   Share2,
   Box,
@@ -699,6 +701,8 @@ function ProductHeroCard({
             type="button"
             onClick={onVoteClick}
             aria-pressed={hasVoted}
+            aria-busy={interaction.pending === "vote"}
+            disabled={interaction.pending !== ""}
             className={cn(
               "group relative inline-flex h-14 min-w-0 cursor-pointer items-center justify-center gap-2.5 overflow-hidden rounded-2xl border px-4 text-sm font-black whitespace-nowrap transition-all duration-300 ease-out active:translate-y-0 active:scale-[0.98] focus:outline-none focus:ring-4 sm:px-5",
               hasVoted
@@ -720,9 +724,14 @@ function ProductHeroCard({
                   : "bg-violet-600 text-white shadow-[0_8px_18px_rgba(109,40,217,0.18)] group-hover:-translate-y-0.5 group-hover:rotate-6 group-hover:scale-105",
               )}
             >
-              {hasVoted ? <CheckCircle2 className="h-4 w-4" /> : <ThumbsUp className="h-4 w-4" />}
+              {interaction.pending === "vote" ? <Loader2 className="h-4 w-4 animate-spin" /> : hasVoted ? <CheckCircle2 className="h-4 w-4" /> : <ThumbsUp className="h-4 w-4" />}
             </span>
-            <span className="relative z-10 min-w-0 truncate whitespace-nowrap">{hasVoted ? "رأی شما ثبت شد" : "رای دادن"}</span>
+            <StableActionLabel
+                pending={interaction.pending === "vote"}
+                label={interaction.failedType === "vote" || interaction.status === "error" ? "تلاش دوباره" : hasVoted ? "رأی شما ثبت شد" : "رای دادن"}
+                pendingLabel="در حال ثبت رأی"
+                alternatives={["رأی شما ثبت شد","رای دادن","تلاش دوباره"]}
+              />
           </button>
         </div>
 
@@ -2265,11 +2274,8 @@ export default function RavajProductDetailPage({ product, initialInteraction }: 
   }), [product.slug]);
 
   const handleVoteButtonClick = () => {
-    if (!interaction.loggedIn) {
-      window.location.href = `/auth2?next=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}`; // only registered users can vote
-      return;
-    }
-    interaction.toggle("vote"); // toggle: کلیک دوباره رای را پس می‌گیرد
+    // Queue early votes; only a confirmed server 401 may send the visitor to login.
+    void interaction.toggle("vote");
   };
   const goToDiscussions = () => {
     setActiveTab("discussions");
