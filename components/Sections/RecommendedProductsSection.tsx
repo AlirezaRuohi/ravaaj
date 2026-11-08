@@ -250,10 +250,11 @@ function ProductFallbackIcon({ product, className, size }: { product: Product; c
   );
 }
 
-function ProductIcon({ product, className, size = 40 }: {
+function ProductIcon({ product, className, size = 40, fit = "cover" }: {
   product: Product;
   className?: string;
   size?: number;
+  fit?: "cover" | "contain";
 }) {
   if (product.iconSrc) {
     return (
@@ -264,7 +265,7 @@ function ProductIcon({ product, className, size = 40 }: {
         height={size}
         loading="lazy"
         decoding="async"
-        className={cn("object-cover", className)}
+        className={cn(fit === "contain" ? "object-contain" : "object-cover", className)}
         fallback={<ProductFallbackIcon product={product} className={className} size={size} />}
       />
     );
@@ -554,13 +555,6 @@ function LeadersCard({ products }: { products: Product[] }) {
   const items = products.slice(0, 5);
   if (!items.length) return null;
 
-  const colors = [
-    "from-violet-600 to-fuchsia-600",
-    "from-purple-700 to-violet-600",
-    "from-emerald-500 to-green-600",
-    "from-indigo-600 to-violet-700",
-    "from-blue-600 to-indigo-600",
-  ];
   const medals = [
     "bg-amber-400 text-amber-950",
     "bg-slate-100 text-slate-500",
@@ -595,13 +589,13 @@ function LeadersCard({ products }: { products: Product[] }) {
               <HoverFullText text={item.category} className="mt-1 text-[10px] font-bold text-slate-500 sm:text-[11px]" />
             </div>
 
-            <div
-              className={cn(
-                "flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[16px] bg-gradient-to-br text-white shadow-lg transition-all duration-300 group-hover/leader:scale-105 group-hover/leader:shadow-xl sm:h-11 sm:w-11 sm:rounded-[18px]",
-                colors[index] ?? colors[0]
-              )}
-            >
-              <ProductIcon product={item} size={48} className="h-[118%] w-[118%] scale-[1.06] transition-transform duration-300 group-hover/leader:-translate-y-0.5 group-hover/leader:scale-110" />
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[16px] border border-slate-200/90 bg-white p-1 shadow-[0_6px_18px_rgba(15,23,42,0.08)] transition-[transform,border-color,box-shadow] duration-300 group-hover/leader:scale-105 group-hover/leader:border-violet-200 group-hover/leader:shadow-[0_10px_24px_rgba(109,40,217,0.13)] sm:h-11 sm:w-11 sm:rounded-[18px] sm:p-[5px]">
+              <ProductIcon
+                product={item}
+                size={48}
+                fit="contain"
+                className="h-full w-full rounded-[11px] transition-transform duration-300 group-hover/leader:scale-[1.04]"
+              />
             </div>
 
             <span className={cn("flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-black transition-transform duration-300 group-hover/leader:scale-110 sm:h-[30px] sm:w-[30px]", medals[index] ?? medals[4])}>
