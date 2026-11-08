@@ -1260,7 +1260,7 @@ function FeaturedInvitation({ invitation }: { invitation: Invitation }) {
               aria-pressed={isSupported}
               className={cn(
                 primaryButtonMotion,
-                "grid justify-items-end grid-cols-[minmax(1.25rem,1fr)_minmax(0,max-content)_minmax(1.25rem,1fr)] h-12 min-w-0 max-w-full items-center justify-center gap-2 overflow-hidden rounded-2xl px-4 text-sm font-black text-white shadow-[0_16px_32px_rgba(124,58,237,.25)] disabled:opacity-70",
+                "inline-flex h-12 min-w-0 max-w-full items-center justify-center gap-2 overflow-hidden rounded-2xl px-4 text-sm font-black text-white shadow-[0_16px_32px_rgba(124,58,237,.25)] disabled:opacity-70",
                 isSupported
                   ? "bg-slate-950"
                   : "bg-[linear-gradient(135deg,#7C3AED,#8B5CF6)]",
@@ -1268,7 +1268,6 @@ function FeaturedInvitation({ invitation }: { invitation: Invitation }) {
             >
               {interaction.pending === "support" ? <Loader2 className="h-4 w-4 shrink-0 animate-spin" /> : <Users className={cn("h-4 w-4 shrink-0", iconMotion)} />}
               <StableActionLabel
-                className="justify-self-center"
                 pending={interaction.pending === "support"}
                 label={interaction.failedType === "support" || interaction.status === "error" ? "تلاش دوباره" : isSupported ? "همراه شدی" : "همراه محصول شو"}
                 pendingLabel="در حال ثبت همراهی"
@@ -1445,7 +1444,7 @@ function InvitationCard({ invitation }: { invitation: Invitation }) {
             aria-pressed={isSupported}
             className={cn(
               primaryButtonMotion,
-              "grid justify-items-end grid-cols-[minmax(1.25rem,1fr)_minmax(0,max-content)_minmax(1.25rem,1fr)] h-12 min-w-0 max-w-full items-center justify-center gap-2 overflow-hidden rounded-[1.25rem] px-3 text-sm font-black text-white shadow-[0_16px_34px_rgba(124,58,237,.24)] disabled:opacity-70",
+              "inline-flex h-12 min-w-0 max-w-full items-center justify-center gap-2 overflow-hidden rounded-[1.25rem] px-3 text-sm font-black text-white shadow-[0_16px_34px_rgba(124,58,237,.24)] disabled:opacity-70",
               isSupported
                 ? "bg-slate-950"
                 : "bg-[linear-gradient(135deg,#7C3AED,#8B5CF6)]",
@@ -1453,7 +1452,6 @@ function InvitationCard({ invitation }: { invitation: Invitation }) {
           >
             {interaction.pending === "support" ? <Loader2 className="h-5 w-5 shrink-0 animate-spin" /> : <Users className={cn("h-5 w-5 shrink-0", iconMotion)} />}
             <StableActionLabel
-                className="justify-self-center"
                 pending={interaction.pending === "support"}
                 label={interaction.failedType === "support" || interaction.status === "error" ? "تلاش دوباره" : isSupported ? "همراه شدی" : "همراه شو"}
                 pendingLabel="در حال ثبت همراهی"
