@@ -9,7 +9,7 @@ import { useEntityInteraction } from "@/lib/hooks/useEntityInteraction";
 import { CAMPAIGN_CATEGORIES, CAMPAIGN_STAGE_OPTIONS } from "@/lib/campaign-taxonomy";
 import { readJsonResponse } from "@/lib/http/read-json-response";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
-import { ArrowLeft, BarChart3, Bookmark, BookOpenText, Box, CalendarDays, Car, CheckCircle2, ChevronDown, Code2, Gift, GraduationCap, Heart, Leaf, MapPin, PackageCheck, Plus, BadgePlus, Search, ShoppingBag, Star, Target, Users, X, type LucideIcon } from "lucide-react";
+import { ArrowLeft, BarChart3, Bookmark, BookOpenText, Box, CalendarDays, Car, CheckCircle2, ChevronDown, Code2, Gift, GraduationCap, Heart, Leaf, Loader2, MapPin, PackageCheck, Plus, BadgePlus, Search, ShoppingBag, Star, Target, Users, X, type LucideIcon } from "lucide-react";
 
 /**
  * مسیر عکس‌های آماده صفحه.
@@ -1149,8 +1149,7 @@ function FeaturedInvitation({ invitation }: { invitation: Invitation }) {
   });
   const isSupported = interaction.state.support;
   const onSupport = () => {
-    if (interaction.status === "error") return interaction.retry();
-    if (interaction.interactionReady) void interaction.toggle("support");
+    void interaction.toggle("support");
   };
 
   return (
@@ -1255,7 +1254,7 @@ function FeaturedInvitation({ invitation }: { invitation: Invitation }) {
             <button
               type="button"
               onClick={onSupport}
-              disabled={interaction.status === "loading" || interaction.pending !== ""}
+              disabled={interaction.pending !== ""}
               aria-pressed={isSupported}
               className={cn(
                 primaryButtonMotion,
@@ -1265,8 +1264,8 @@ function FeaturedInvitation({ invitation }: { invitation: Invitation }) {
                   : "bg-[linear-gradient(135deg,#7C3AED,#8B5CF6)]",
               )}
             >
-              <Users className={cn("h-4 w-4", iconMotion)} />
-              {interaction.status === "loading" ? "در حال بررسی حساب…" : interaction.status === "error" ? "تلاش دوباره" : isSupported ? "همراه شدی" : "همراه محصول شو"}
+              {interaction.pending === "support" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Users className={cn("h-4 w-4", iconMotion)} />}
+              {interaction.pending === "support" ? "در حال ثبت همراهی…" : interaction.failedType === "support" || interaction.status === "error" ? "تلاش دوباره" : isSupported ? "همراه شدی" : "همراه محصول شو"}
             </button>
           </div>
         </div>
@@ -1285,8 +1284,7 @@ function InvitationCard({ invitation }: { invitation: Invitation }) {
   const isSupported = interaction.state.support;
   const isSaved = interaction.state.save;
   const act = (type: "support" | "save") => {
-    if (interaction.status === "error") return interaction.retry();
-    if (interaction.interactionReady) void interaction.toggle(type);
+    void interaction.toggle(type);
   };
 
   return (
@@ -1327,7 +1325,7 @@ function InvitationCard({ invitation }: { invitation: Invitation }) {
           <button
             type="button"
             onClick={() => act("save")}
-            disabled={interaction.status === "loading" || interaction.pending !== ""}
+            disabled={interaction.pending !== ""}
             aria-label="ذخیره همراهی"
             className={cn(
               iconButtonMotion,
@@ -1337,12 +1335,14 @@ function InvitationCard({ invitation }: { invitation: Invitation }) {
                 : "text-slate-400 hover:text-violet-700",
             )}
           >
-            <Bookmark
-              className={cn(
-                "h-5 w-5 transition-transform duration-300 group-hover/button:scale-110",
-                isSaved && "fill-current",
-              )}
-            />
+            {interaction.pending === "save" ? <Loader2 className="h-5 w-5 animate-spin" /> : (
+              <Bookmark
+                className={cn(
+                  "h-5 w-5 transition-transform duration-300 group-hover/button:scale-110",
+                  isSaved && "fill-current",
+                )}
+              />
+            )}
           </button>
         </div>
 
@@ -1431,7 +1431,7 @@ function InvitationCard({ invitation }: { invitation: Invitation }) {
           <button
             type="button"
             onClick={() => act("support")}
-            disabled={interaction.status === "loading" || interaction.pending !== ""}
+            disabled={interaction.pending !== ""}
             aria-pressed={isSupported}
             className={cn(
               primaryButtonMotion,
@@ -1441,8 +1441,8 @@ function InvitationCard({ invitation }: { invitation: Invitation }) {
                 : "bg-[linear-gradient(135deg,#7C3AED,#8B5CF6)]",
             )}
           >
-            <Users className={cn("h-5 w-5", iconMotion)} />
-            {interaction.status === "loading" ? "در حال بررسی حساب…" : interaction.status === "error" ? "تلاش دوباره" : isSupported ? "همراه شدی" : "همراه شو"}
+            {interaction.pending === "support" ? <Loader2 className="h-5 w-5 animate-spin" /> : <Users className={cn("h-5 w-5", iconMotion)} />}
+            {interaction.pending === "support" ? "در حال ثبت همراهی…" : interaction.failedType === "support" || interaction.status === "error" ? "تلاش دوباره" : isSupported ? "همراه شدی" : "همراه شو"}
           </button>
         </div>
       </div>
