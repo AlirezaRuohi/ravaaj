@@ -97,9 +97,11 @@ export function useEntityInteraction(entityType: EntityType, slug: string, init?
   // instead of preserving the initial logged-out placeholder indefinitely.
   useEffect(() => {
     if (!hasSeededAuth) return;
-    setState({ ...EMPTY_STATE, ...seededState });
-    setLoggedIn(Boolean(seededLoggedIn));
-    setStatus("ready");
+    return scheduleEffectTask(() => {
+      setState({ ...EMPTY_STATE, ...seededState });
+      setLoggedIn(Boolean(seededLoggedIn));
+      setStatus("ready");
+    });
   }, [hasSeededAuth, seededLoggedIn, seededState]);
 
   useEffect(() => {
