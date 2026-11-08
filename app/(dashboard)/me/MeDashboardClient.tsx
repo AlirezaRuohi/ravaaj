@@ -1544,7 +1544,7 @@ type ProductDashboardItem = WorkItem & {
   description: string;
   rawStatus: string;
   needsEditNote: string;
-  views: number;
+  votes: number;
   saves: number;
   reactions: number;
   discussions: number;
@@ -3049,7 +3049,7 @@ function ProductManageDetail({
   const completeness = Math.round((checklist.filter((c) => c.ok).length / checklist.length) * 100);
 
   const stats = [
-    { label: "بازدید", value: toFa(item.views), icon: TrendingUp, tone: "violet" as Tone },
+    { label: "رأی", value: toFa(item.votes), icon: ThumbsUp, tone: "violet" as Tone },
     { label: "ذخیره", value: toFa(item.saves), icon: Bookmark, tone: "sky" as Tone },
     { label: "حمایت", value: toFa(item.supports), icon: Heart, tone: "rose" as Tone },
     { label: "گفت‌وگو", value: toFa(item.discussions), icon: MessageCircle, tone: "emerald" as Tone },
@@ -3833,7 +3833,7 @@ function ProductsDashboardPanel() {
         : "/api/me/products";
       fetch(productsUrl, { credentials: "include", cache: "no-store" })
       .then(async (response) => {
-        const body = await response.json().catch(() => ({})) as { message?: string; workspaceId?: string | null; products?: Array<{ slug: string; title: string; tagline?: string; shortDescription?: string; description?: string; category?: string; stage?: string; status: string; needsEditNote?: string; viewCount?: number; saveCount?: number; reactionCount?: number; discussionCount?: number; supportCount?: number; followerCount?: number; cover?: string; icon?: string; videoUrl?: string; gallery?: ProductGalleryItem[]; badges?: unknown; relatedProducts?: string[]; updates?: unknown; features?: unknown; suitableFor?: unknown; faq?: unknown; tags?: unknown; contactMethods?: unknown; email?: string; telegram?: string; socialNetwork?: string; socialUrl?: string; phone?: string; allowVotes?: boolean; allowDiscussions?: boolean; allowSupport?: boolean; website?: string; demoUrl?: string; purchaseUrl?: string; platform?: string; language?: string; accessModel?: string; launchAt?: string; scheduledAt?: string; price?: string; priceNote?: string; problem?: string; solution?: string; competitiveAdvantage?: string; businessModel?: string; targetMarkets?: string; relatedLinks?: string; notes?: string; createdAt?: string }> };
+        const body = await response.json().catch(() => ({})) as { message?: string; workspaceId?: string | null; products?: Array<{ slug: string; title: string; tagline?: string; shortDescription?: string; description?: string; category?: string; stage?: string; status: string; needsEditNote?: string; voteCount?: number; saveCount?: number; reactionCount?: number; discussionCount?: number; supportCount?: number; followerCount?: number; cover?: string; icon?: string; videoUrl?: string; gallery?: ProductGalleryItem[]; badges?: unknown; relatedProducts?: string[]; updates?: unknown; features?: unknown; suitableFor?: unknown; faq?: unknown; tags?: unknown; contactMethods?: unknown; email?: string; telegram?: string; socialNetwork?: string; socialUrl?: string; phone?: string; allowVotes?: boolean; allowDiscussions?: boolean; allowSupport?: boolean; website?: string; demoUrl?: string; purchaseUrl?: string; platform?: string; language?: string; accessModel?: string; launchAt?: string; scheduledAt?: string; price?: string; priceNote?: string; problem?: string; solution?: string; competitiveAdvantage?: string; businessModel?: string; targetMarkets?: string; relatedLinks?: string; notes?: string; createdAt?: string }> };
         if (!response.ok) throw new Error(body.message || "دریافت محصولات این هویت انجام نشد.");
         if (workspaceId && body.workspaceId !== workspaceId) {
           throw new Error("پاسخ محصولات با هویت انتخاب‌شده هم‌خوان نیست.");
@@ -3848,7 +3848,7 @@ function ProductsDashboardPanel() {
             title: p.title,
             subtitle: p.tagline || p.category || "محصول رواج",
             status: s.label,
-            meta: `${(p.viewCount ?? 0).toLocaleString("fa-IR")} بازدید · ${(p.saveCount ?? 0).toLocaleString("fa-IR")} ذخیره · ${(p.discussionCount ?? 0).toLocaleString("fa-IR")} گفت‌وگو`,
+            meta: `${(p.voteCount ?? 0).toLocaleString("fa-IR")} رأی · ${(p.saveCount ?? 0).toLocaleString("fa-IR")} ذخیره · ${(p.discussionCount ?? 0).toLocaleString("fa-IR")} گفت‌وگو`,
             icon: Box,
             tone: s.tone,
             action: s.action,
@@ -3864,7 +3864,7 @@ function ProductsDashboardPanel() {
             description: p.description ?? "",
             rawStatus: p.status,
             needsEditNote: p.needsEditNote ?? "",
-            views: p.viewCount ?? 0,
+            votes: p.voteCount ?? 0,
             saves: p.saveCount ?? 0,
             reactions: p.reactionCount ?? 0,
             discussions: p.discussionCount ?? 0,
@@ -4096,7 +4096,7 @@ function ProductsDashboardPanel() {
       <TabPageHeader
         eyebrow="مدیریت محصولات"
         title="محصولات من"
-        subtitle="همه محصول‌هایی که ثبت کرده‌ای، وضعیت بررسی، بازدید، واکنش‌ها و کارهای لازم برای انتشار اینجا مدیریت می‌شوند."
+        subtitle="همه محصول‌هایی که ثبت کرده‌ای، وضعیت بررسی، رأی‌ها، واکنش‌ها و کارهای لازم برای انتشار اینجا مدیریت می‌شوند."
         icon={Box}
         primaryAction="ثبت محصول جدید"
         primaryActionView="product-submit"
