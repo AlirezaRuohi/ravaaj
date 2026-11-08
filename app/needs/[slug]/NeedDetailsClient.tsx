@@ -1385,6 +1385,8 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
   const [needNotFound, setNeedNotFound] = useState(false);
   const [needRank, setNeedRank] = useState<{ rank: number; total: number } | null>(null);
   const [isTester, setIsTester] = useState(false);
+  const [testerPending, setTesterPending] = useState(false);
+  const [testerError, setTesterError] = useState("");
   const [testerCountOverride, setTesterCountOverride] = useState<number | null>(null);
 
   useEffect(() => {
@@ -1440,6 +1442,7 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
   };
 
   const [payOpen, setPayOpen] = useState(false);
+  const [payStartPending, setPayStartPending] = useState(false);
   const [payAmount, setPayAmount] = useState("");
   const [payLoading, setPayLoading] = useState(false);
   const [payBusy, setPayBusy] = useState(false);
@@ -1814,35 +1817,54 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
   const previewDiscussionItems = discussionItems.slice(0, visibleDiscussionCount);
   const hasHiddenDiscussions = discussionItems.length > previewDiscussionItems.length;
 
-  const toggleTester = () => {
-    if (need.ownerPreview) return;
-    fetch(`/api/needs/${encodeURIComponent(slug ?? "")}/tester`, { method: "POST", credentials: "include" })
-      .then(async (r) => {
-        if (r.status === 401) { window.location.href = `/auth2?next=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}`; return null; }
-        return r.json();
-      })
-      .then((data) => {
-        if (!data) return;
-        setIsTester(Boolean(data.active));
-        if (typeof data.count === "number") setTesterCountOverride(data.count);
-      })
-      .catch(() => {});
+  const toggleTester = async () => {
+    if (need.ownerPreview || !slug || testerPending) return;
+    setTesterPending(true);
+    setTesterError("");
+    try {
+      const response = await fetch(`/api/needs/${encodeURIComponent(slug)}/tester`, {
+        method: "POST",
+        credentials: "include",
+      });
+      if (response.status === 401) {
+        const next = window.location.pathname + window.location.search + window.location.hash;
+        window.location.assign(`/auth2?next=${encodeURIComponent(next)}`);
+        return;
+      }
+      if (!response.ok) throw new Error("ثبت درخواست تست ناموفق بود.");
+      const data = await response.json();
+      if (typeof data.active !== "boolean") throw new Error("پاسخ نامعتبر از سرور.");
+      setIsTester(data.active);
+      if (typeof data.count === "number") setTesterCountOverride(data.count);
+    } catch {
+      setTesterError("ثبت آمادگی تست ناموفق بود؛ دوباره تلاش کنید.");
+    } finally {
+      setTesterPending(false);
+    }
   };
 
   const openNeedPayment = async () => {
-    if (need.ownerPreview || !slug) return;
-    if (interaction.status === "error") return interaction.retry();
-    if (!interaction.interactionReady) return;
-    if (!interaction.loggedIn) {
-      window.location.href = `/auth2?next=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}`;
-      return;
-    }
+    if (need.ownerPreview || !slug || payStartPending) return;
     setPayError("");
-    setPayAmount(String(need.expectedPrice >= 10_000 && need.expectedPrice <= 1_000_000_000 ? need.expectedPrice : 50_000));
-    setPayGatewayAvailable(false);
-    setPayOpen(true);
-    setPayLoading(true);
+    setPayStartPending(true);
     try {
+      // A click while the session is still loading is not evidence of logout.
+      const authResponse = await fetch(`/api/interactions?entityType=need&slug=${encodeURIComponent(slug)}`, {
+        credentials: "include", cache: "no-store",
+      });
+      if (!authResponse.ok) throw new Error("بررسی حساب در دسترس نیست؛ دوباره تلاش کنید.");
+      const auth = await authResponse.json() as { loggedIn?: boolean };
+      if (typeof auth.loggedIn !== "boolean") throw new Error("وضعیت حساب مشخص نیست؛ دوباره تلاش کنید.");
+      if (!auth.loggedIn) {
+        const next = window.location.pathname + window.location.search + window.location.hash;
+        window.location.assign(`/auth2?next=${encodeURIComponent(next)}`);
+        return;
+      }
+
+      setPayAmount(String(need.expectedPrice >= 10_000 && need.expectedPrice <= 1_000_000_000 ? need.expectedPrice : 50_000));
+      setPayGatewayAvailable(false);
+      setPayOpen(true);
+      setPayLoading(true);
       const response = await fetch(`/api/payment-gateways?need=${encodeURIComponent(slug)}`, { cache: "no-store", credentials: "include" });
       const data = await response.json().catch(() => ({})) as { gateways?: Array<{ key: string }>; message?: string };
       if (!response.ok) throw new Error(data.message || "دریافت روش پرداخت ناموفق بود.");
@@ -1854,6 +1876,7 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
       setPayError(cause instanceof Error ? cause.message : "در حال حاضر پرداخت واقعی برای این نیاز در دسترس نیست.");
     } finally {
       setPayLoading(false);
+      setPayStartPending(false);
     }
   };
 
@@ -2218,21 +2241,25 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
                       icon="flask"
                       variant="orange"
                       active={isTester}
-                      onClick={toggleTester}
+                      onClick={() => { void toggleTester(); }}
+                      disabled={testerPending}
+                      busy={testerPending}
                       className="w-full"
                     >
-                      {isTester ? "آمادگیت برای تست ثبت شد" : "حاضرم تست کنم"}
+                      {testerPending ? "در حال ثبت آمادگی…" : isTester ? "آمادگیت برای تست ثبت شد" : "حاضرم تست کنم"}
                     </AnimatedButton>
                     <AnimatedButton
                       icon="wallet"
                       variant="violet"
                       onClick={() => { void openNeedPayment(); }}
-                      disabled={interaction.status === "loading"}
+                      disabled={payStartPending}
+                      busy={payStartPending}
                       className="w-full"
                     >
-                      حمایت مالی از حل نیاز
+                      {payStartPending ? "در حال بررسی حساب…" : "حمایت مالی از حل نیاز"}
                     </AnimatedButton>
                   </div>
+                  {(testerError || (!payOpen && payError)) ? <p role="alert" className="mt-2 text-center text-xs font-bold text-rose-600">{testerError || payError}</p> : null}
                   <p className="mt-3 text-center text-[11px] font-bold leading-6 text-slate-400">
                     اعلام نیاز و داوطلبی تست رایگان‌اند؛ حمایت مالی فقط پس از انتقال واقعی وجه، ارسال رسید و تأیید ادمین ثبت می‌شود.
                   </p>
