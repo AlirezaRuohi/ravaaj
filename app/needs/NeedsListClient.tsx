@@ -859,8 +859,7 @@ function NeedCard({ need, index }: { need: Need; index: number }) {
   const supportCount = interaction.countsReady ? interaction.counts.support : need.supportCount;
   const act = (type: "support" | "save") => {
     if (ownerOnly) return;
-    if (interaction.status === "error") return interaction.retry();
-    if (interaction.interactionReady) void interaction.toggle(type);
+    void interaction.toggle(type);
   };
   const onSupport = () => act("support");
 
@@ -878,7 +877,7 @@ function NeedCard({ need, index }: { need: Need; index: number }) {
           <button
             type="button"
             onClick={(e) => { e.preventDefault(); e.stopPropagation(); act("save"); }}
-            disabled={interaction.status === "loading" || interaction.pending !== ""}
+            disabled={interaction.pending !== ""}
             aria-label={isSaved ? "حذف از ذخیره‌شده‌ها" : "ذخیره نیاز"}
             aria-pressed={isSaved}
             className={cn(
@@ -953,7 +952,7 @@ function NeedCard({ need, index }: { need: Need; index: number }) {
             dir="rtl"
             type="button"
             onClick={onSupport}
-            disabled={interaction.status === "loading" || interaction.pending !== ""}
+            disabled={interaction.pending !== ""}
             aria-pressed={isSupported}
             className={cn(
               "group/support flex h-11 min-w-0 items-center justify-center gap-2 rounded-2xl px-3 text-sm font-black leading-none transition-all duration-300 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] disabled:opacity-70",
@@ -967,7 +966,7 @@ function NeedCard({ need, index }: { need: Need; index: number }) {
             ) : (
               <Heart className="h-4 w-4 shrink-0 transition-transform duration-300 group-hover/support:scale-125" fill={isSupported ? "currentColor" : "none"} />
             )}
-            <span className="truncate">{interaction.status === "loading" ? "در حال بررسی حساب…" : interaction.status === "error" ? "تلاش دوباره" : isSupported ? "حمایت شد" : "حمایت می‌کنم"}</span>
+            <span className="truncate">{interaction.pending === "support" ? "در حال ثبت حمایت…" : interaction.failedType === "support" || interaction.status === "error" ? "تلاش دوباره" : isSupported ? "حمایت شد" : "حمایت می‌کنم"}</span>
           </button>
         )}
       </div>
