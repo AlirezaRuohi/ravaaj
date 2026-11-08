@@ -1866,7 +1866,7 @@ export const ProductCard = memo(function ProductCard({
             aria-pressed={isSupported}
             aria-busy={interaction.pending === "support"}
             className={[
-              "ravaj-support-button ravaj-action-button flex h-11 min-w-0 items-center justify-center gap-1.5 rounded-2xl px-3 text-xs font-black leading-none transition-all duration-200 active:scale-[0.98] disabled:opacity-70 sm:h-11 sm:gap-2 sm:px-3 sm:text-sm",
+              "ravaj-support-button ravaj-action-button grid justify-items-end grid-cols-[minmax(1.25rem,1fr)_minmax(0,max-content)_minmax(1.25rem,1fr)] h-11 min-w-0 items-center justify-center gap-1.5 rounded-2xl px-3 text-xs font-black leading-none transition-all duration-200 active:scale-[0.98] disabled:opacity-70 sm:h-11 sm:gap-2 sm:px-3 sm:text-sm",
               isSupported
                 ? "is-supported bg-violet-100 text-violet-800 ring-1 ring-violet-200 hover:bg-violet-50"
                 : "bg-violet-700 text-white hover:bg-violet-800",
@@ -1881,6 +1881,7 @@ export const ProductCard = memo(function ProductCard({
               />
             )}
             <StableActionLabel
+                className="justify-self-center"
                 pending={interaction.pending === "support"}
                 label={interaction.failedType === "support" || interaction.status === "error" ? "تلاش دوباره" : isSupported ? "حمایت شد" : "حمایت"}
                 pendingLabel="در حال ثبت حمایت"
