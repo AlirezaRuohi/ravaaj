@@ -1,6 +1,6 @@
 # Ravaaj: encrypted, independent Backblaze B2 backups (not Cloudflare)
 
-Status: **DRAFT / NOT ENABLED**. This provides an offsite encrypted `public`-schema dump ONLY.
+Status: **not yet verified with a successful backup and independent restore rehearsal**. This provides an offsite encrypted `public`-schema dump ONLY.
 It is **not a proven full Supabase disaster-recovery backup**, does NOT include managed
 `auth` / `storage` schemas or uploaded Supabase Storage objects, and does NOT prove
 restore. Admin /admin/backups must keep restore and manual buttons disabled.
@@ -8,14 +8,13 @@ restore. Admin /admin/backups must keep restore and manual buttons disabled.
 ## Why Backblaze B2
 - First 10 GB of B2 storage is free according to Backblaze (usage beyond limits can cost money).
 - Private buckets and bucket-restricted application keys.
-- S3-compatible uploads; no Cloudflare dependency.
+- Native Backblaze B2 uploads via rclone (not the S3-compatibility layer); no Cloudflare dependency.
 - Production PostgreSQL 17 source is read-only; local archive is encrypted with `age` before upload.
 - Secret decryption key stays **outside** GitHub, Vercel and Backblaze.
 
 ## Owner setup (no passwords in issues, chat, commits or application logs)
 1. In Backblaze B2 create the account and private bucket `ravaaj-prod-db-backups`
    (if name is unavailable choose a globally unique private name).
-   Record the exact Bucket **Endpoint**, `https://s3.<REGION>.backblazeb2.com`.
    Never make the bucket public. Configure billing caps/alerts and a lifecycle
    strategy; do not rely on keeping unlimited daily backups within 10 GB.
 2. Create a **bucket-scoped** B2 Application Key for that bucket, with only the
@@ -37,7 +36,8 @@ restore. Admin /admin/backups must keep restore and manual buttons disabled.
    - `BACKBLAZE_B2_KEY_ID`: scoped B2 key ID.
    - `BACKBLAZE_B2_APPLICATION_KEY`: scoped B2 application key.
    In the **Variables** tab -> New repository variable add:
-   - `BACKBLAZE_B2_ENDPOINT`: the bucket's exact HTTPS S3 endpoint.
+   - The previous `BACKBLAZE_B2_ENDPOINT` variable is no longer read by this
+     worker because it uses B2's native API. It can be left as is.
    - `BACKBLAZE_B2_BUCKET`: private bucket name.
    - `BACKUP_AGE_RECIPIENT`: PUBLIC `age1...` string only.
    Repository secrets are accessible to other eligible repository workflows:
@@ -45,14 +45,20 @@ restore. Admin /admin/backups must keep restore and manual buttons disabled.
    The present workflow refuses execution except on `master`, and manual runs
    additionally require the actor `AlirezaRuohi`.
 5. In the same GitHub Actions **Variables** tab, set
-   `BACKUP_B2_ENABLED=true` **only after** all earlier steps are complete,
-   this PR is reviewed/merged, the source backup role is verified read-only,
-   and a trusted restore rehearsal plan exists. Until then, leave it absent
-   or set to `false`. Once enabled, run manually on the `master` branch
-   as repository owner `AlirezaRuohi`, inspect the log, and verify B2.
-6. After the job completes, verify a new encrypted object in the private B2
-   bucket. The workflow verifies that the uploaded encrypted file has the same
-   length and SHA-256 metadata as the locally encrypted object.
+   `BACKUP_B2_ENABLED=true` **only for an authorized manual smoke test**.
+   The job is restricted to the `master` branch and manual dispatch by
+   `AlirezaRuohi`. If unset or false, all jobs are skipped.
+   **Daily scheduling is separately disabled by default**: do not set
+   `BACKUP_B2_SCHEDULE_ENABLED=true` until a successful encrypted backup AND
+   independent restore rehearsal have both been confirmed.
+   After a manual smoke test, set `BACKUP_B2_ENABLED=false` again.
+6. After the manual job completes, verify a new `.tar.age` object inside the
+   private B2 bucket. The worker transfers encrypted data with rclone's
+   Backblaze B2 **native** API, checks remote metadata (length + B2 SHA1), and
+   during a manual run reads back the encrypted remote file and confirms its
+   full **SHA256** matches the local encrypted archive. This verifies the
+   ciphertext transfer, but NOT restoration or plaintext database integrity.
+   It does not save or expose the age private identity on the CI runner.
 
 ## Restore and release gate — STILL REQUIRED
 - Obtain an **independent PostgreSQL 17 test database**, never Production.

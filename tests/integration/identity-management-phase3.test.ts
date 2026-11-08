@@ -29,6 +29,11 @@ before(async () => {
       { id: forbiddenId, type: WorkspaceType.organization, displayName: "Phase 3 forbidden", slug: forbiddenSlug },
     ],
   });
+  // The public maker resolver intentionally excludes private organization profiles.
+  // Publish this fixture so an old-slug alias remains a valid public identity.
+  await prisma.workspacePublicProfile.create({
+    data: { workspaceId: sourceId, visibility: "public" },
+  });
   await prisma.workspaceMember.createMany({
     data: [
       { workspaceId: sourceId, userId: ownerId, role: WorkspaceMemberRole.owner, status: "active" },
