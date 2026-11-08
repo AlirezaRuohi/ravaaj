@@ -597,11 +597,7 @@ function HeroSummary({ item, onShare, initialInteraction, onSupportChange }: { i
   const isSupported = interaction.state.support;
   const saved = interaction.state.save;
   const act = (type: "support" | "save") => {
-    if (interaction.status === "error") {
-      interaction.retry();
-      return;
-    }
-    if (!interaction.interactionReady) return;
+    // Capture the click immediately; the hook waits for auth if it is still loading.
     void interaction.toggle(type).then((active) => {
       if (type === "support" && typeof active === "boolean") onSupportChange?.(active);
     });
@@ -650,12 +646,12 @@ function HeroSummary({ item, onShare, initialInteraction, onSupportChange }: { i
       </div>
 
       <div className="mt-6 space-y-3">
-        <AnimatedButton icon={Heart} className="w-full" active={isSupported} disabled={interaction.status === "loading" || interaction.pending !== ""} onClick={() => act("support")}>
-          {interaction.status === "loading" ? "در حال بررسی حساب…" : interaction.status === "error" ? "تلاش دوباره" : isSupported ? "حمایتت ثبت شد" : "حمایت از این محصول"}
+        <AnimatedButton icon={interaction.pending === "support" ? Loader2 : Heart} className="w-full" active={isSupported} disabled={interaction.pending !== ""} onClick={() => act("support")}>
+          {interaction.pending === "support" ? "در حال ثبت حمایت…" : interaction.failedType === "support" || interaction.status === "error" ? "تلاش دوباره" : isSupported ? "حمایتت ثبت شد" : "حمایت از این محصول"}
         </AnimatedButton>
         <div className="grid gap-3 sm:grid-cols-2">
-          <AnimatedButton icon={Bookmark} variant={saved ? "soft" : "ghost"} disabled={interaction.status === "loading" || interaction.pending !== ""} onClick={() => act("save")} className="w-full">
-            {interaction.status === "loading" ? "در حال بررسی…" : interaction.status === "error" ? "تلاش دوباره" : saved ? "ذخیره شد" : "ذخیره"}
+          <AnimatedButton icon={interaction.pending === "save" ? Loader2 : Bookmark} variant={saved ? "soft" : "ghost"} disabled={interaction.pending !== ""} onClick={() => act("save")} className="w-full">
+            {interaction.pending === "save" ? "در حال ذخیره…" : interaction.failedType === "save" || interaction.status === "error" ? "تلاش دوباره" : saved ? "ذخیره شد" : "ذخیره"}
           </AnimatedButton>
           <AnimatedButton icon={Share2} variant="ghost" onClick={onShare} className="w-full">
             اشتراک‌گذاری
