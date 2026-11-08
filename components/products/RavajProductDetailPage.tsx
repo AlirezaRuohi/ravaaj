@@ -704,7 +704,7 @@ function ProductHeroCard({
             aria-busy={interaction.pending === "vote"}
             disabled={interaction.pending !== ""}
             className={cn(
-              "group relative grid justify-items-end grid-cols-[minmax(1.25rem,1fr)_minmax(0,max-content)_minmax(1.25rem,1fr)] h-14 min-w-0 cursor-pointer items-center justify-center gap-2.5 overflow-hidden rounded-2xl border px-4 text-sm font-black whitespace-nowrap transition-all duration-300 ease-out active:translate-y-0 active:scale-[0.98] focus:outline-none focus:ring-4 sm:px-5",
+              "group relative inline-flex h-14 min-w-0 cursor-pointer items-center justify-center gap-2.5 overflow-hidden rounded-2xl border px-4 text-sm font-black whitespace-nowrap transition-all duration-300 ease-out active:translate-y-0 active:scale-[0.98] focus:outline-none focus:ring-4 sm:px-5",
               hasVoted
                 ? "border-violet-300 bg-violet-100 text-violet-700 shadow-[0_8px_20px_rgba(109,40,217,0.10)] hover:-translate-y-0.5 hover:bg-violet-200 hover:shadow-[0_12px_26px_rgba(109,40,217,0.14)] focus:ring-violet-100"
                 : "border-violet-200 bg-white text-violet-700 shadow-[0_8px_20px_rgba(109,40,217,0.10)] hover:-translate-y-1 hover:scale-[1.015] hover:border-violet-300 hover:bg-violet-50 hover:text-violet-800 hover:shadow-[0_14px_30px_rgba(109,40,217,0.18)] focus:ring-violet-100",
@@ -727,7 +727,6 @@ function ProductHeroCard({
               {interaction.pending === "vote" ? <Loader2 className="h-4 w-4 animate-spin" /> : hasVoted ? <CheckCircle2 className="h-4 w-4" /> : <ThumbsUp className="h-4 w-4" />}
             </span>
             <StableActionLabel
-                className="justify-self-center"
                 pending={interaction.pending === "vote"}
                 label={interaction.failedType === "vote" || interaction.status === "error" ? "تلاش دوباره" : hasVoted ? "رأی شما ثبت شد" : "رای دادن"}
                 pendingLabel="در حال ثبت رأی"

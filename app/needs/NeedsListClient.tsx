@@ -958,7 +958,7 @@ function NeedCard({ need, index }: { need: Need; index: number }) {
             aria-busy={interaction.pending === "support"}
             aria-pressed={isSupported}
             className={cn(
-              "group/support grid justify-items-end grid-cols-[minmax(1.25rem,1fr)_minmax(0,max-content)_minmax(1.25rem,1fr)] h-11 min-w-0 items-center justify-center gap-2 rounded-2xl px-3 text-sm font-black leading-none transition-all duration-300 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] disabled:opacity-70",
+              "group/support flex h-11 min-w-0 items-center justify-center gap-2 rounded-2xl px-3 text-sm font-black leading-none transition-all duration-300 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] disabled:opacity-70",
               isSupported
                 ? "bg-violet-100 text-violet-800 ring-1 ring-violet-200 hover:bg-violet-50 hover:shadow-[0_12px_24px_rgba(109,40,217,0.12)]"
                 : "support-button-active bg-violet-700 text-white shadow-[0_12px_26px_rgba(109,40,217,.22)] hover:bg-violet-800 hover:shadow-[0_18px_40px_rgba(109,40,217,.32)]",
@@ -970,7 +970,6 @@ function NeedCard({ need, index }: { need: Need; index: number }) {
               <Heart className="h-4 w-4 shrink-0 transition-transform duration-300 group-hover/support:scale-125" fill={isSupported ? "currentColor" : "none"} />
             )}
             <StableActionLabel
-                className="justify-self-center"
                 pending={interaction.pending === "support"}
                 label={interaction.failedType === "support" || interaction.status === "error" ? "تلاش دوباره" : isSupported ? "حمایت شد" : "حمایت می‌کنم"}
                 pendingLabel="در حال ثبت حمایت"

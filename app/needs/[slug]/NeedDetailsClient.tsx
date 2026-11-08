@@ -1047,7 +1047,7 @@ function AnimatedButton({
       aria-busy={busy}
       className={cn(
         "ravaj-btn group relative min-h-11 min-w-0 items-center justify-center gap-2 overflow-hidden rounded-2xl border px-3 py-2.5 text-xs font-black leading-[1.9] transition-[background-color,border-color,box-shadow,color,filter,transform] duration-300 ease-out active:shadow-none sm:min-h-[58px] sm:gap-2.5 sm:px-5 sm:py-3.5 sm:text-sm",
-        centerActionLabel ? "grid justify-items-end grid-cols-[minmax(1.25rem,1fr)_minmax(0,max-content)_minmax(1.25rem,1fr)]" : "inline-flex",
+        "inline-flex",
         `ravaj-btn-${variant}`,
         active && "is-active",
         disabled && "cursor-not-allowed opacity-60",
@@ -1064,7 +1064,7 @@ function AnimatedButton({
           {busy ? <Loader2 className="h-4 w-4 animate-spin sm:h-[18px] sm:w-[18px]" /> : <Icon name={icon} className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />}
         </span>
       ) : null}
-      <span className={cn("safe-text relative z-10 block min-w-0 max-w-full py-[1px] leading-[1.9] sm:py-[2px] sm:leading-[2.1]", centerActionLabel ? "justify-self-center overflow-visible" : "overflow-hidden")}>
+      <span className={cn("safe-text relative z-10 block min-w-0 max-w-full py-[1px] leading-[1.9] sm:py-[2px] sm:leading-[2.1]", centerActionLabel ? "overflow-visible" : "overflow-hidden")}>
         {children}
       </span>
     </button>

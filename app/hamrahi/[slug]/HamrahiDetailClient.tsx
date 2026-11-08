@@ -309,7 +309,7 @@ function AnimatedButton({
       aria-busy={disabled && Icon === Loader2}
       className={cn(
         "ravaj-btn group relative min-h-12 min-w-0 max-w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl border px-4 py-3 text-sm font-black transition-[background-color,border-color,box-shadow,color,filter,transform] duration-300 ease-out active:shadow-none",
-        centerActionLabel ? "grid justify-items-end grid-cols-[minmax(1.25rem,1fr)_minmax(0,max-content)_minmax(1.25rem,1fr)]" : "inline-flex",
+        "inline-flex",
         `ravaj-btn-${variant}`,
         active && "is-active",
         disabled && "cursor-not-allowed opacity-55 active:translate-y-0",
@@ -321,7 +321,7 @@ function AnimatedButton({
           <Icon className={cn("h-[18px] w-[18px]", Icon === Loader2 && "animate-spin")} />
         </span>
       ) : null}
-      <span className={cn("relative z-10 block min-w-0 max-w-full", centerActionLabel ? "justify-self-center overflow-visible" : "overflow-hidden")}>{children}</span>
+      <span className={cn("relative z-10 block min-w-0 max-w-full", centerActionLabel ? "overflow-visible" : "overflow-hidden")}>{children}</span>
     </button>
   );
 }
