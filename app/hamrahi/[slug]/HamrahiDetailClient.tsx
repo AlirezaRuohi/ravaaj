@@ -1373,7 +1373,7 @@ function SupportersSection({ slug, liveSupporters, youSupport }: { slug?: string
 }
 
 
-function FinalCta({ title, paymentOpen, hasPackages }: { title: string; paymentOpen: boolean; hasPackages: boolean }) {
+function FinalCta({ title, paymentOpen, hasPackages, onFollowReports }: { title: string; paymentOpen: boolean; hasPackages: boolean; onFollowReports: () => void }) {
   const scrollTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
   return (
     <section className="overflow-hidden rounded-[1.5rem] border border-violet-100 bg-violet-50/55 p-4 sm:p-6 md:rounded-[2rem] md:p-8" dir="rtl">
@@ -1384,7 +1384,7 @@ function FinalCta({ title, paymentOpen, hasPackages }: { title: string; paymentO
         </div>
         <div className="mx-auto flex w-full flex-col gap-3 md:mx-0 md:w-[300px] lg:w-[330px]">
           <AnimatedButton icon={paymentOpen && hasPackages ? Gift : Heart} className="w-full" onClick={() => scrollTo(paymentOpen && hasPackages ? "gifts" : "hamrahi-top")}>{paymentOpen && hasPackages ? "انتخاب سطح همراهی" : "مشاهده وضعیت همراهی"}</AnimatedButton>
-          <AnimatedButton icon={Bell} variant="ghost" className="w-full" onClick={() => scrollTo("tab-panel")}>دنبال کردن گزارش‌ها</AnimatedButton>
+          <AnimatedButton icon={Bell} variant="ghost" className="w-full" onClick={onFollowReports}>دنبال کردن گزارش‌ها</AnimatedButton>
         </div>
       </div>
     </section>
@@ -2276,7 +2276,7 @@ function HamrahiDetailFunctionalPageContent({ initialItem }: { initialItem: Hamr
         <ActiveTabPanel activeTab={activeTab} slug={item.slug} supporters={supporters} youSupport={youSupport} campaign={item} />
         <PersistentDecisionSections selectedPackage={selectedPackage} onSelectPackage={setSelectedPackage} campaignSlug={item.slug} packages={liveSupportPackages} paymentEnabled={paymentOpen} paymentUnavailableLabel={paymentUnavailableLabel} />
         <QuestionsSection slug={item.slug} isOwner={false} fundingModel={item.fundingModel} refundPolicy={item.refundPolicy} showFaqContent={false} />
-        <FinalCta title={item.title} paymentOpen={paymentOpen} hasPackages={liveSupportPackages.length > 0} />
+        <FinalCta title={item.title} paymentOpen={paymentOpen} hasPackages={liveSupportPackages.length > 0} onFollowReports={() => handleTabClick("updates")} />
       </div>
     </main>
   );
