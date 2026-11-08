@@ -1266,7 +1266,7 @@ function FeaturedInvitation({ invitation }: { invitation: Invitation }) {
                   : "bg-[linear-gradient(135deg,#7C3AED,#8B5CF6)]",
               )}
             >
-              {interaction.pending === "support" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Users className={cn("h-4 w-4", iconMotion)} />}
+              {interaction.pending === "support" ? <Loader2 className="h-4 w-4 shrink-0 animate-spin" /> : <Users className={cn("h-4 w-4 shrink-0", iconMotion)} />}
               <StableActionLabel
                 pending={interaction.pending === "support"}
                 label={interaction.failedType === "support" || interaction.status === "error" ? "تلاش دوباره" : isSupported ? "همراه شدی" : "همراه محصول شو"}
@@ -1450,7 +1450,7 @@ function InvitationCard({ invitation }: { invitation: Invitation }) {
                 : "bg-[linear-gradient(135deg,#7C3AED,#8B5CF6)]",
             )}
           >
-            {interaction.pending === "support" ? <Loader2 className="h-5 w-5 animate-spin" /> : <Users className={cn("h-5 w-5", iconMotion)} />}
+            {interaction.pending === "support" ? <Loader2 className="h-5 w-5 shrink-0 animate-spin" /> : <Users className={cn("h-5 w-5 shrink-0", iconMotion)} />}
             <StableActionLabel
                 pending={interaction.pending === "support"}
                 label={interaction.failedType === "support" || interaction.status === "error" ? "تلاش دوباره" : isSupported ? "همراه شدی" : "همراه شو"}
