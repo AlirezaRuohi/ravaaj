@@ -31,7 +31,6 @@ import {
   Trash2,
   ShieldCheck,
   Trophy,
-  Eye,
   Users,
   Image as ImageIcon,
   Video,
@@ -175,7 +174,7 @@ export type ProductDetail = {
   /** ویدیوی محصول (آپلودی یا لینک) — در گالری کنار تصاویر نمایش داده می‌شود. */
   videoUrl?: string;
   stats: {
-    views?: string;
+    votes?: string;
     supporters: string;
     followers: string;
     discussions: string;
@@ -1094,17 +1093,18 @@ function StatsStrip({
   embedded = false,
 }: {
   product: ProductDetail;
-  live?: { support: number; follow: number };
+  live?: { support: number; follow: number; vote: number };
   extraDiscussions?: number;
   embedded?: boolean;
 }) {
   const baseSupporters = parseFaNumber(product.stats.supporters);
   const baseFollowers = parseFaNumber(product.stats.followers);
   const supporters = typeof live?.support === "number" ? live.support : baseSupporters;
+  const votes = typeof live?.vote === "number" ? live.vote : parseFaNumber(product.stats.votes ?? "۰");
   const followers = typeof live?.follow === "number" ? live.follow : baseFollowers;
   const discussions = parseFaNumber(product.stats.discussions) + extraDiscussions;
   const items = [
-    ...(product.stats.views !== undefined ? [{ label: "بازدید", value: product.stats.views, icon: Eye }] : []),
+    { label: "رأی", value: votes.toLocaleString("fa-IR"), icon: ThumbsUp },
     { label: "حمایت", value: supporters.toLocaleString("fa-IR"), icon: Heart },
     { label: "دنبال‌کننده", value: followers.toLocaleString("fa-IR"), icon: Users },
     { label: "گفت‌وگو", value: discussions.toLocaleString("fa-IR"), icon: MessageCircle },
