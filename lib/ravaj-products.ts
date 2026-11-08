@@ -121,6 +121,8 @@ export type ProductDetail = {
   /** ویدیوی محصول (آپلودی یا لینک) — در گالری کنار تصاویر نمایش داده می‌شود. */
   videoUrl?: string;
   stats: {
+    /** Public vote total; visitor analytics remain private. */
+    votes?: string;
     supporters: string;
     followers: string;
     discussions: string;
