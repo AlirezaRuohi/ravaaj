@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { getSessionUserId } from "@/lib/auth/session";
 import { getMakerProductAnalytics, canExportMakerAnalytics } from "@/lib/product-analytics/maker-reports";
+import { MAKER_PRODUCT_ANALYTICS_ENABLED } from "@/lib/product-analytics/owner-visibility";
 import { DashboardPageHeader } from "@/components/dashboard/DashboardPageHeader";
 
 export const dynamic = "force-dynamic";
@@ -52,6 +53,8 @@ function coverageTone(value: string) {
 }
 
 export default async function MakerProductAnalyticsPage({ params, searchParams }: Props) {
+  // This page is temporarily unavailable until a deliberate owner-analytics dashboard is ready.
+  if (!MAKER_PRODUCT_ANALYTICS_ENABLED) notFound();
   const userId = await getSessionUserId();
   if (!userId) redirect("/auth?next=/me");
 
