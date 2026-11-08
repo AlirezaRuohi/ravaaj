@@ -1432,8 +1432,7 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
   const isSaved = interaction.state.save;
   const needAct = (type: "support" | "follow" | "save") => {
     if (need.ownerPreview) return;
-    if (interaction.status === "error") return interaction.retry();
-    if (interaction.interactionReady) void interaction.toggle(type);
+    void interaction.toggle(type);
   };
 
   const [payOpen, setPayOpen] = useState(false);
@@ -2205,10 +2204,10 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
                       icon="heart"
                       active={isSupported}
                       onClick={() => needAct("support")}
-                      disabled={interaction.status === "loading" || interaction.pending !== ""}
+                      disabled={interaction.pending !== ""}
                       className="w-full"
                     >
-                      {interaction.status === "loading" ? "در حال بررسی حساب…" : interaction.status === "error" ? "تلاش دوباره" : isSupported ? "حمایتت ثبت شد" : "من هم این را می‌خواهم"}
+                      {interaction.pending === "support" ? "در حال ثبت حمایت…" : interaction.failedType === "support" || interaction.status === "error" ? "تلاش دوباره" : isSupported ? "حمایتت ثبت شد" : "من هم این را می‌خواهم"}
                     </AnimatedButton>
                     <AnimatedButton
                       icon="flask"
@@ -2258,20 +2257,20 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
                 variant="ghost"
                 active={isFollowing}
                 onClick={() => needAct("follow")}
-                disabled={interaction.status === "loading" || interaction.pending !== ""}
+                disabled={interaction.pending !== ""}
                 className="w-full sm:min-w-[145px] sm:w-auto"
               >
-                {interaction.status === "loading" ? "در حال بررسی…" : interaction.status === "error" ? "تلاش دوباره" : isFollowing ? "دنبال می‌کنید" : "دنبال کردن"}
+                {interaction.pending === "follow" ? "در حال دنبال‌کردن…" : interaction.failedType === "follow" || interaction.status === "error" ? "تلاش دوباره" : isFollowing ? "دنبال می‌کنید" : "دنبال کردن"}
               </AnimatedButton>
               <AnimatedButton
                 icon="bookmark"
                 variant="ghost"
                 active={isSaved}
                 onClick={() => needAct("save")}
-                disabled={interaction.status === "loading" || interaction.pending !== ""}
+                disabled={interaction.pending !== ""}
                 className="col-span-2 w-full sm:col-span-1 sm:min-w-[145px] sm:w-auto"
               >
-                {interaction.status === "loading" ? "در حال بررسی…" : interaction.status === "error" ? "تلاش دوباره" : isSaved ? "ذخیره شد" : "ذخیره"}
+                {interaction.pending === "save" ? "در حال ذخیره…" : interaction.failedType === "save" || interaction.status === "error" ? "تلاش دوباره" : isSaved ? "ذخیره شد" : "ذخیره"}
               </AnimatedButton>
             </>
           )}
