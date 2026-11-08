@@ -157,18 +157,24 @@ export async function resolvePublisherIdentities(
       continue;
     }
 
+    // An organization workspace can own published products without ever
+    // publishing a creator profile. That is NOT consent to expose its identity.
+    const organizationIsPublished = workspace.publicProfile?.visibility === "public"
+      || workspace.publicProfile?.visibility === "unlisted";
     result.set(workspace.id, {
       workspaceId: workspace.id,
-      displayName: clean(workspace.displayName) ?? NEUTRAL_PUBLISHER_NAME,
-      image: normalizePublicAvatarRef(workspace.avatar),
-      profileHref: clean(workspace.slug) ? `/makers/${encodeURIComponent(workspace.slug)}` : null,
+      displayName: organizationIsPublished
+        ? clean(workspace.displayName) ?? NEUTRAL_PUBLISHER_NAME : NEUTRAL_PUBLISHER_NAME,
+      image: organizationIsPublished ? normalizePublicAvatarRef(workspace.avatar) : null,
+      profileHref: organizationIsPublished && clean(workspace.slug)
+        ? `/creators/${encodeURIComponent(workspace.slug)}` : null,
       displayType: "organization",
       organizationType: workspace.organization?.organizationType ?? null,
-      headline: clean(workspace.publicProfile?.headline),
-      bio: clean(workspace.bio),
-      publicLocation: clean(workspace.publicProfile?.publicLocation),
-      websiteUrl: clean(workspace.websiteUrl),
-      plusBadge,
+      headline: organizationIsPublished ? clean(workspace.publicProfile?.headline) : null,
+      bio: organizationIsPublished ? clean(workspace.bio) : null,
+      publicLocation: organizationIsPublished ? clean(workspace.publicProfile?.publicLocation) : null,
+      websiteUrl: organizationIsPublished ? clean(workspace.websiteUrl) : null,
+      plusBadge: organizationIsPublished && plusBadge,
     });
   }
 
