@@ -1,4 +1,5 @@
 "use client";
+import { StableActionLabel } from "@/components/ui/StableActionLabel";
 
 
 import { RuntimeImage } from "@/components/media/RuntimeImage";
@@ -968,7 +969,12 @@ function NeedCard({ need, index }: { need: Need; index: number }) {
             ) : (
               <Heart className="h-4 w-4 shrink-0 transition-transform duration-300 group-hover/support:scale-125" fill={isSupported ? "currentColor" : "none"} />
             )}
-            <span className="truncate">{interaction.pending === "support" ? "در حال ثبت حمایت…" : interaction.failedType === "support" || interaction.status === "error" ? "تلاش دوباره" : isSupported ? "حمایت شد" : "حمایت می‌کنم"}</span>
+            <StableActionLabel
+                pending={interaction.pending === "support"}
+                label={interaction.failedType === "support" || interaction.status === "error" ? "تلاش دوباره" : isSupported ? "حمایت شد" : "حمایت می‌کنم"}
+                pendingLabel="در حال ثبت حمایت"
+                alternatives={["حمایت شد","حمایت می‌کنم","تلاش دوباره"]}
+              />
           </button>
         )}
       </div>

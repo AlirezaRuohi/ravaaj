@@ -1,4 +1,5 @@
 "use client";
+import { StableActionLabel } from "@/components/ui/StableActionLabel";
 // products Page
 import Link from "next/link";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
@@ -1879,9 +1880,12 @@ export const ProductCard = memo(function ProductCard({
                 fill={isSupported ? "currentColor" : "none"}
               />
             )}
-            <span className="ravaj-action-label inline-block truncate whitespace-nowrap">
-              {interaction.pending === "support" ? "در حال ثبت حمایت…" : interaction.failedType === "support" || interaction.status === "error" ? "تلاش دوباره" : isSupported ? "حمایت شد" : "حمایت"}
-            </span>
+            <StableActionLabel
+                pending={interaction.pending === "support"}
+                label={interaction.failedType === "support" || interaction.status === "error" ? "تلاش دوباره" : isSupported ? "حمایت شد" : "حمایت"}
+                pendingLabel="در حال ثبت حمایت"
+                alternatives={["حمایت شد","حمایت","تلاش دوباره"]}
+              />
           </button>
 
           <Link

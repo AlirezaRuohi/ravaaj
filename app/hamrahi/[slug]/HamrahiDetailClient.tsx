@@ -1,4 +1,5 @@
 "use client";
+import { StableActionLabel } from "@/components/ui/StableActionLabel";
 
 // Version: tablet 2x2 gift offers + cleaned gift header + mobile-centered final CTA.
 // Fixes: gift offer preview shows 2 columns x 2 rows on tablet and 1024px, while desktop can show 4 in one row.
@@ -305,7 +306,7 @@ function AnimatedButton({
       disabled={disabled}
       aria-busy={disabled && Icon === Loader2}
       className={cn(
-        "ravaj-btn group relative inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl border px-4 py-3 text-sm font-black transition-[background-color,border-color,box-shadow,color,filter,transform] duration-300 ease-out active:shadow-none",
+        "ravaj-btn group relative inline-flex min-h-12 min-w-0 max-w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl border px-4 py-3 text-sm font-black transition-[background-color,border-color,box-shadow,color,filter,transform] duration-300 ease-out active:shadow-none",
         `ravaj-btn-${variant}`,
         active && "is-active",
         disabled && "cursor-not-allowed opacity-55 active:translate-y-0",
@@ -317,7 +318,7 @@ function AnimatedButton({
           <Icon className={cn("h-[18px] w-[18px]", Icon === Loader2 && "animate-spin")} />
         </span>
       ) : null}
-      <span className="relative z-10 whitespace-nowrap">{children}</span>
+      <span className="relative z-10 block min-w-0 max-w-full overflow-hidden">{children}</span>
     </button>
   );
 }
@@ -648,11 +649,21 @@ function HeroSummary({ item, onShare, initialInteraction, onSupportChange }: { i
 
       <div className="mt-6 space-y-3">
         <AnimatedButton icon={interaction.pending === "support" ? Loader2 : Heart} className="w-full" active={isSupported} disabled={interaction.pending !== ""} onClick={() => act("support")}>
-          {interaction.pending === "support" ? "در حال ثبت حمایت…" : interaction.failedType === "support" || interaction.status === "error" ? "تلاش دوباره" : isSupported ? "حمایتت ثبت شد" : "حمایت از این محصول"}
+          <StableActionLabel
+                pending={interaction.pending === "support"}
+                label={interaction.failedType === "support" || interaction.status === "error" ? "تلاش دوباره" : isSupported ? "حمایتت ثبت شد" : "حمایت از این محصول"}
+                pendingLabel="در حال ثبت حمایت"
+                alternatives={["حمایتت ثبت شد","حمایت از این محصول","تلاش دوباره"]}
+              />
         </AnimatedButton>
         <div className="grid gap-3 sm:grid-cols-2">
           <AnimatedButton icon={interaction.pending === "save" ? Loader2 : Bookmark} variant={saved ? "soft" : "ghost"} disabled={interaction.pending !== ""} onClick={() => act("save")} className="w-full">
-            {interaction.pending === "save" ? "در حال ذخیره…" : interaction.failedType === "save" || interaction.status === "error" ? "تلاش دوباره" : saved ? "ذخیره شد" : "ذخیره"}
+            <StableActionLabel
+                pending={interaction.pending === "save"}
+                label={interaction.failedType === "save" || interaction.status === "error" ? "تلاش دوباره" : saved ? "ذخیره شد" : "ذخیره"}
+                pendingLabel="در حال ذخیره"
+                alternatives={["ذخیره شد","ذخیره","تلاش دوباره"]}
+              />
           </AnimatedButton>
           <AnimatedButton icon={Share2} variant="ghost" onClick={onShare} className="w-full">
             اشتراک‌گذاری

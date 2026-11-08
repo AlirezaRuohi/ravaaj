@@ -1,4 +1,5 @@
 "use client";
+import { StableActionLabel } from "@/components/ui/StableActionLabel";
 
 
 import { RuntimeImage } from "@/components/media/RuntimeImage";
@@ -725,7 +726,12 @@ function ProductHeroCard({
             >
               {interaction.pending === "vote" ? <Loader2 className="h-4 w-4 animate-spin" /> : hasVoted ? <CheckCircle2 className="h-4 w-4" /> : <ThumbsUp className="h-4 w-4" />}
             </span>
-            <span className="relative z-10 min-w-0 truncate whitespace-nowrap">{interaction.pending === "vote" ? "در حال ثبت رأی…" : interaction.failedType === "vote" || interaction.status === "error" ? "تلاش دوباره" : hasVoted ? "رأی شما ثبت شد" : "رای دادن"}</span>
+            <StableActionLabel
+                pending={interaction.pending === "vote"}
+                label={interaction.failedType === "vote" || interaction.status === "error" ? "تلاش دوباره" : hasVoted ? "رأی شما ثبت شد" : "رای دادن"}
+                pendingLabel="در حال ثبت رأی"
+                alternatives={["رأی شما ثبت شد","رای دادن","تلاش دوباره"]}
+              />
           </button>
         </div>
 

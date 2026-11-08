@@ -1,4 +1,5 @@
 "use client";
+import { StableActionLabel } from "@/components/ui/StableActionLabel";
 
 import MoneyInput from "@/components/forms/MoneyInput";
 // صفحه جزئیات نیاز
@@ -1060,7 +1061,7 @@ function AnimatedButton({
           {busy ? <Loader2 className="h-4 w-4 animate-spin sm:h-[18px] sm:w-[18px]" /> : <Icon name={icon} className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />}
         </span>
       ) : null}
-      <span className="safe-text relative z-10 block whitespace-nowrap py-[1px] leading-[1.9] sm:py-[2px] sm:leading-[2.1]">
+      <span className="safe-text relative z-10 block min-w-0 max-w-full overflow-hidden py-[1px] leading-[1.9] sm:py-[2px] sm:leading-[2.1]">
         {children}
       </span>
     </button>
@@ -2235,7 +2236,12 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
                       busy={interaction.pending === "support"}
                       className="w-full"
                     >
-                      {interaction.pending === "support" ? "در حال ثبت حمایت…" : interaction.failedType === "support" || interaction.status === "error" ? "تلاش دوباره" : isSupported ? "حمایتت ثبت شد" : "من هم این را می‌خواهم"}
+                      <StableActionLabel
+                pending={interaction.pending === "support"}
+                label={interaction.failedType === "support" || interaction.status === "error" ? "تلاش دوباره" : isSupported ? "حمایتت ثبت شد" : "من هم این را می‌خواهم"}
+                pendingLabel="در حال ثبت حمایت"
+                alternatives={["حمایتت ثبت شد","من هم این را می‌خواهم","تلاش دوباره"]}
+              />
                     </AnimatedButton>
                     <AnimatedButton
                       icon="flask"
@@ -2246,7 +2252,12 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
                       busy={testerPending}
                       className="w-full"
                     >
-                      {testerPending ? "در حال ثبت آمادگی…" : isTester ? "آمادگیت برای تست ثبت شد" : "حاضرم تست کنم"}
+                      <StableActionLabel
+                pending={testerPending}
+                label={isTester ? "آمادگیت برای تست ثبت شد" : "حاضرم تست کنم"}
+                pendingLabel="در حال ثبت آمادگی"
+                alternatives={["آمادگیت برای تست ثبت شد","حاضرم تست کنم"]}
+              />
                     </AnimatedButton>
                     <AnimatedButton
                       icon="wallet"
@@ -2256,7 +2267,12 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
                       busy={payStartPending}
                       className="w-full"
                     >
-                      {payStartPending ? "در حال بررسی حساب…" : "حمایت مالی از حل نیاز"}
+                      <StableActionLabel
+                pending={payStartPending}
+                label={"حمایت مالی از حل نیاز"}
+                pendingLabel="در حال بررسی حساب"
+                alternatives={["حمایت مالی از حل نیاز"]}
+              />
                     </AnimatedButton>
                   </div>
                   {(testerError || (!payOpen && payError)) ? <p role="alert" className="mt-2 text-center text-xs font-bold text-rose-600">{testerError || payError}</p> : null}
@@ -2293,7 +2309,12 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
                 busy={interaction.pending === "follow"}
                 className="w-full sm:min-w-[145px] sm:w-auto"
               >
-                {interaction.pending === "follow" ? "در حال دنبال‌کردن…" : interaction.failedType === "follow" || interaction.status === "error" ? "تلاش دوباره" : isFollowing ? "دنبال می‌کنید" : "دنبال کردن"}
+                <StableActionLabel
+                pending={interaction.pending === "follow"}
+                label={interaction.failedType === "follow" || interaction.status === "error" ? "تلاش دوباره" : isFollowing ? "دنبال می‌کنید" : "دنبال کردن"}
+                pendingLabel="در حال دنبال‌کردن"
+                alternatives={["دنبال می‌کنید","دنبال کردن","تلاش دوباره"]}
+              />
               </AnimatedButton>
               <AnimatedButton
                 icon="bookmark"
@@ -2304,7 +2325,12 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
                 busy={interaction.pending === "save"}
                 className="col-span-2 w-full sm:col-span-1 sm:min-w-[145px] sm:w-auto"
               >
-                {interaction.pending === "save" ? "در حال ذخیره…" : interaction.failedType === "save" || interaction.status === "error" ? "تلاش دوباره" : isSaved ? "ذخیره شد" : "ذخیره"}
+                <StableActionLabel
+                pending={interaction.pending === "save"}
+                label={interaction.failedType === "save" || interaction.status === "error" ? "تلاش دوباره" : isSaved ? "ذخیره شد" : "ذخیره"}
+                pendingLabel="در حال ذخیره"
+                alternatives={["ذخیره شد","ذخیره","تلاش دوباره"]}
+              />
               </AnimatedButton>
             </>
           )}

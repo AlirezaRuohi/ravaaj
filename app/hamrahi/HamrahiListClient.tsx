@@ -1,4 +1,5 @@
 "use client";
+import { StableActionLabel } from "@/components/ui/StableActionLabel";
 // صفحه همراهی ها
 import { ResilientImage } from "@/components/media/ResilientImage";
 import Link from "next/link";
@@ -1259,14 +1260,19 @@ function FeaturedInvitation({ invitation }: { invitation: Invitation }) {
               aria-pressed={isSupported}
               className={cn(
                 primaryButtonMotion,
-                "inline-flex h-12 items-center justify-center gap-2 rounded-2xl px-4 text-sm font-black text-white shadow-[0_16px_32px_rgba(124,58,237,.25)] disabled:opacity-70",
+                "inline-flex h-12 min-w-0 max-w-full items-center justify-center gap-2 overflow-hidden rounded-2xl px-4 text-sm font-black text-white shadow-[0_16px_32px_rgba(124,58,237,.25)] disabled:opacity-70",
                 isSupported
                   ? "bg-slate-950"
                   : "bg-[linear-gradient(135deg,#7C3AED,#8B5CF6)]",
               )}
             >
               {interaction.pending === "support" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Users className={cn("h-4 w-4", iconMotion)} />}
-              {interaction.pending === "support" ? "در حال ثبت همراهی…" : interaction.failedType === "support" || interaction.status === "error" ? "تلاش دوباره" : isSupported ? "همراه شدی" : "همراه محصول شو"}
+              <StableActionLabel
+                pending={interaction.pending === "support"}
+                label={interaction.failedType === "support" || interaction.status === "error" ? "تلاش دوباره" : isSupported ? "همراه شدی" : "همراه محصول شو"}
+                pendingLabel="در حال ثبت همراهی"
+                alternatives={["همراه شدی","همراه محصول شو","تلاش دوباره"]}
+              />
             </button>
           </div>
         </div>
@@ -1327,7 +1333,7 @@ function InvitationCard({ invitation }: { invitation: Invitation }) {
             type="button"
             onClick={() => act("save")}
             disabled={interaction.pending !== ""}
-              aria-busy={interaction.pending === "save"}
+            aria-busy={interaction.pending === "save"}
             aria-label="ذخیره همراهی"
             className={cn(
               iconButtonMotion,
@@ -1434,18 +1440,23 @@ function InvitationCard({ invitation }: { invitation: Invitation }) {
             type="button"
             onClick={() => act("support")}
             disabled={interaction.pending !== ""}
-              aria-busy={interaction.pending === "support"}
+            aria-busy={interaction.pending === "support"}
             aria-pressed={isSupported}
             className={cn(
               primaryButtonMotion,
-              "inline-flex h-12 items-center justify-center gap-2 rounded-[1.25rem] px-3 text-sm font-black text-white shadow-[0_16px_34px_rgba(124,58,237,.24)] disabled:opacity-70",
+              "inline-flex h-12 min-w-0 max-w-full items-center justify-center gap-2 overflow-hidden rounded-[1.25rem] px-3 text-sm font-black text-white shadow-[0_16px_34px_rgba(124,58,237,.24)] disabled:opacity-70",
               isSupported
                 ? "bg-slate-950"
                 : "bg-[linear-gradient(135deg,#7C3AED,#8B5CF6)]",
             )}
           >
             {interaction.pending === "support" ? <Loader2 className="h-5 w-5 animate-spin" /> : <Users className={cn("h-5 w-5", iconMotion)} />}
-            {interaction.pending === "support" ? "در حال ثبت همراهی…" : interaction.failedType === "support" || interaction.status === "error" ? "تلاش دوباره" : isSupported ? "همراه شدی" : "همراه شو"}
+            <StableActionLabel
+                pending={interaction.pending === "support"}
+                label={interaction.failedType === "support" || interaction.status === "error" ? "تلاش دوباره" : isSupported ? "همراه شدی" : "همراه شو"}
+                pendingLabel="در حال ثبت همراهی"
+                alternatives={["همراه شدی","همراه شو","تلاش دوباره"]}
+              />
           </button>
         </div>
       </div>
