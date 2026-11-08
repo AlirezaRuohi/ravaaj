@@ -35,16 +35,21 @@ restore. Admin /admin/backups must keep restore and manual buttons disabled.
      privileged backup-read role. Never use staging or paste this URL into chat.
    - `BACKBLAZE_B2_KEY_ID`: scoped B2 key ID.
    - `BACKBLAZE_B2_APPLICATION_KEY`: scoped B2 application key.
+   For the native API, the bucket-scoped key must allow B2 `listBuckets`,
+   `listFiles`, `readFiles` and `writeFiles` operations. If a permission
+   error occurs, review key capabilities (not the database password).
    In the **Variables** tab -> New repository variable add:
    - The previous `BACKBLAZE_B2_ENDPOINT` variable is no longer read by this
      worker because it uses B2's native API. It can be left as is.
    - `BACKBLAZE_B2_BUCKET`: private bucket name.
    - `BACKUP_AGE_RECIPIENT`: PUBLIC `age1...` string only.
+   The former `BACKBLAZE_B2_ENDPOINT` Variable is no longer read; it may be removed.
    Repository secrets are accessible to other eligible repository workflows:
    keep `master` protected and review workflow/CI changes carefully.
    The present workflow refuses execution except on `master`, and manual runs
    additionally require the actor `AlirezaRuohi`.
-5. In the same GitHub Actions **Variables** tab, set
+5. In the same GitHub Actions **Variables** tab, leave
+   `BACKUP_B2_SCHEDULE_ENABLED=false` for manual tests. Set
    `BACKUP_B2_ENABLED=true` **only for an authorized manual smoke test**.
    The job is restricted to the `master` branch and manual dispatch by
    `AlirezaRuohi`. If unset or false, all jobs are skipped.
