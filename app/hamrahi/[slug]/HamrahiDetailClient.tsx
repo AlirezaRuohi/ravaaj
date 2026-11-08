@@ -5,7 +5,7 @@
 // Place media files in: public/images/hamrahi/order
 // The intro section remains universal for physical, digital, service, and non-physical products.
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import type { HamrahiSummary } from "@/lib/ravaj-hamrahi";
@@ -2070,7 +2070,7 @@ function RavajInteractionStyles() {
 
 export function ActiveTabPanel({ activeTab, slug, supporters, youSupport, campaign }: { activeTab: string; slug?: string; supporters?: CampaignSupportersData | null; youSupport?: boolean; campaign?: HamrahiSummary }) {
   return (
-    <div id="tab-panel" className="tab-panel" dir="rtl">
+    <div id="tab-panel" className="tab-panel scroll-mt-24 md:scroll-mt-28" dir="rtl">
       {activeTab === "intro" && campaign ? <CampaignOverview item={campaign} /> : null}
       {activeTab === "supporters" ? <SupportersSection slug={slug} liveSupporters={supporters} youSupport={youSupport} /> : null}
       {activeTab === "roadmap" ? <RoadmapSection slug={slug} isOwner={false} /> : null}
@@ -2114,6 +2114,11 @@ function HamrahiDetailFunctionalPageContent({ initialItem }: { initialItem: Hamr
   const [youSupport, setYouSupport] = useState(false);
   const [activeTab, setActiveTab] = useState<string>("intro");
   const [selectedPackage, setSelectedPackage] = useState("");
+  const reportScrollFrameRef = useRef<number | null>(null);
+
+  useEffect(() => () => {
+    if (reportScrollFrameRef.current !== null) window.cancelAnimationFrame(reportScrollFrameRef.current);
+  }, []);
 
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: "auto" });
@@ -2214,6 +2219,50 @@ function HamrahiDetailFunctionalPageContent({ initialItem }: { initialItem: Hamr
     });
   };
 
+  // The final CTA starts below the tab content. Switching tabs first can shrink the
+  // page and trigger scroll anchoring, turning a smooth scroll into an abrupt jump.
+  // Travel to the existing panel before rendering the updates tab.
+  const handleFollowReports = () => {
+    if (reportScrollFrameRef.current !== null) {
+      window.cancelAnimationFrame(reportScrollFrameRef.current);
+      reportScrollFrameRef.current = null;
+    }
+
+    const panel = document.getElementById("tab-panel");
+    if (!panel) {
+      setActiveTab("updates");
+      return;
+    }
+
+    const scrollMargin = Number.parseFloat(window.getComputedStyle(panel).scrollMarginTop) || 96;
+    const startY = window.scrollY;
+    const maxY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+    const targetY = Math.max(0, Math.min(maxY, startY + panel.getBoundingClientRect().top - scrollMargin));
+    const distance = targetY - startY;
+
+    if (Math.abs(distance) < 12 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      window.scrollTo({ top: targetY, behavior: "instant" });
+      setActiveTab("updates");
+      return;
+    }
+
+    const duration = Math.min(950, Math.max(550, Math.abs(distance) * 0.3));
+    const startAt = window.performance.now();
+    const animate = (time: number) => {
+      const progress = Math.min(1, (time - startAt) / duration);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      window.scrollTo({ top: startY + distance * eased, behavior: "instant" });
+
+      if (progress < 1) {
+        reportScrollFrameRef.current = window.requestAnimationFrame(animate);
+      } else {
+        reportScrollFrameRef.current = null;
+        setActiveTab("updates");
+      }
+    };
+    reportScrollFrameRef.current = window.requestAnimationFrame(animate);
+  };
+
   const handleShare = async () => {
     const shareData = {
       title: item.title,
@@ -2276,7 +2325,7 @@ function HamrahiDetailFunctionalPageContent({ initialItem }: { initialItem: Hamr
         <ActiveTabPanel activeTab={activeTab} slug={item.slug} supporters={supporters} youSupport={youSupport} campaign={item} />
         <PersistentDecisionSections selectedPackage={selectedPackage} onSelectPackage={setSelectedPackage} campaignSlug={item.slug} packages={liveSupportPackages} paymentEnabled={paymentOpen} paymentUnavailableLabel={paymentUnavailableLabel} />
         <QuestionsSection slug={item.slug} isOwner={false} fundingModel={item.fundingModel} refundPolicy={item.refundPolicy} showFaqContent={false} />
-        <FinalCta title={item.title} paymentOpen={paymentOpen} hasPackages={liveSupportPackages.length > 0} onFollowReports={() => handleTabClick("updates")} />
+        <FinalCta title={item.title} paymentOpen={paymentOpen} hasPackages={liveSupportPackages.length > 0} onFollowReports={handleFollowReports} />
       </div>
     </main>
   );

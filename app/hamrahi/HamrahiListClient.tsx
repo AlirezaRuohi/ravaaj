@@ -18,7 +18,6 @@ import { ArrowLeft, BarChart3, Bookmark, BookOpenText, Box, CalendarDays, Car, C
  */
 const bannerAssets = {
   hero: "/images/hamrahi/hero-banner.webp",
-  featured: "/images/hamrahi/featured-banner.png",
   cta: "/images/hamrahi/cta-banner.webp",
   ctaSection: "/images/hamrahi/cta-section.webp",
 } as const;
@@ -1173,10 +1172,16 @@ function FeaturedInvitation({ invitation }: { invitation: Invitation }) {
         >
           <Link href={`/hamrahi/${invitation.slug}`} aria-label={invitation.title} className="block h-full w-full cursor-pointer">
             <ImageWithFallback
-              src={bannerAssets.featured || invitation.image}
+              src={invitation.image}
               alt={`تصویر همراهی ${invitation.title} در رواج`}
               className="object-cover"
-              fallback={<Artwork tone="shop" featured />}
+              fallback={
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-violet-50 px-6 text-center">
+                  <Box className="h-12 w-12 text-violet-300" aria-hidden="true" />
+                  <p className="max-w-sm text-base font-black text-violet-800">{invitation.title}</p>
+                  <span className="text-xs font-semibold text-violet-500">تصویر این همراهی هنوز ثبت نشده است</span>
+                </div>
+              }
             />
           </Link>
           <span className="pointer-events-none absolute right-5 top-4 rounded-full bg-amber-100 px-4 py-1.5 text-xs font-black text-amber-700 shadow-sm">
