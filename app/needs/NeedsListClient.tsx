@@ -878,6 +878,7 @@ function NeedCard({ need, index }: { need: Need; index: number }) {
             type="button"
             onClick={(e) => { e.preventDefault(); e.stopPropagation(); act("save"); }}
             disabled={interaction.pending !== ""}
+            aria-busy={interaction.pending === "save"}
             aria-label={isSaved ? "حذف از ذخیره‌شده‌ها" : "ذخیره نیاز"}
             aria-pressed={isSaved}
             className={cn(
@@ -953,6 +954,7 @@ function NeedCard({ need, index }: { need: Need; index: number }) {
             type="button"
             onClick={onSupport}
             disabled={interaction.pending !== ""}
+            aria-busy={interaction.pending === "support"}
             aria-pressed={isSupported}
             className={cn(
               "group/support flex h-11 min-w-0 items-center justify-center gap-2 rounded-2xl px-3 text-sm font-black leading-none transition-all duration-300 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] disabled:opacity-70",
