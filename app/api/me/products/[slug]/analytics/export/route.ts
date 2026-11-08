@@ -2,12 +2,14 @@ import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth/session";
 import { canExportMakerAnalytics, getMakerProductAnalytics } from "@/lib/product-analytics/maker-reports";
 import { MakerAnalyticsRangeError } from "@/lib/product-analytics/maker-access";
+import { MAKER_PRODUCT_ANALYTICS_ENABLED } from "@/lib/product-analytics/owner-visibility";
 import { csvCell } from "@/lib/security/csv";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request, { params }: { params: Promise<{ slug: string }> }) {
+  if (!MAKER_PRODUCT_ANALYTICS_ENABLED) return NextResponse.json({ ok: false, message: "گزارش بازدید هنوز منتشر نشده است." }, { status: 404 });
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ ok: false, message: "ابتدا وارد حساب شو." }, { status: 401 });
 
