@@ -10,10 +10,10 @@ const BUTTONS: { type: InteractionType; icon: typeof Heart; label: string; activ
   { type: "follow", icon: Bell, label: "دنبال کردن", activeLabel: "دنبال می‌کنی" },
 ];
 
-type InteractionLike = Pick<ReturnType<typeof useEntityInteraction>, "state" | "pending" | "needLogin" | "toggle">;
+type InteractionLike = Pick<ReturnType<typeof useEntityInteraction>, "state" | "pending" | "needLogin" | "toggle" | "failedType" | "status" | "actionError">;
 
 // presentational: driven by a hook instance passed from the parent (so stats can share state)
-export function InteractionButtonsView({ state, pending, needLogin, toggle }: InteractionLike) {
+export function InteractionButtonsView({ state, pending, needLogin, failedType, status, actionError, toggle }: InteractionLike) {
   return (
     <div className="space-y-2">
       <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
@@ -25,6 +25,7 @@ export function InteractionButtonsView({ state, pending, needLogin, toggle }: In
               type="button"
               onClick={() => toggle(type)}
               disabled={pending !== ""}
+              aria-busy={pending === type}
               aria-pressed={on}
               className={[
                 "group relative inline-flex h-11 cursor-pointer items-center justify-center gap-1.5 overflow-hidden rounded-2xl border px-2 text-[11px] font-black transition-all duration-300 ease-out hover:-translate-y-0.5 active:scale-[0.98] focus:outline-none focus:ring-4 focus:ring-violet-100 disabled:opacity-60 sm:h-12 sm:gap-2 sm:px-3 sm:text-xs",
@@ -38,11 +39,13 @@ export function InteractionButtonsView({ state, pending, needLogin, toggle }: In
               ) : (
                 <Icon className={["relative z-10 h-4 w-4 transition-transform", on ? "fill-current" : ""].join(" ")} />
               )}
-              <span className="relative z-10">{on ? activeLabel : label}</span>
+              <span className="relative z-10">{pending === type ? (type === "save" ? "در حال ذخیره…" : "در حال ثبت…") : failedType === type || status === "error" ? "تلاش دوباره" : on ? activeLabel : label}</span>
             </button>
           );
         })}
       </div>
+
+      {actionError ? <p role="status" className="text-center text-xs font-bold text-rose-600">{actionError}</p> : null}
 
       {needLogin ? (
         <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-bold text-amber-700">
