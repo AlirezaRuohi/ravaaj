@@ -42,14 +42,21 @@ export function useEntityInteraction(entityType: EntityType, slug: string, init?
     setRetryKey((key) => key + 1);
   }, []);
 
-  const toggle = useCallback(
+  const [actionError, setActionError] = useState("");
+  const [failedType, setFailedType] = useState<InteractionType | "">("");
+  // An early click waits for the real session and server interaction state.
+  // The Promise resolves only after the actual write, so callers can refresh
+  // counts/rankings only on successful writes.
+  const queuedActionRef = useRef<{
+    type: InteractionType;
+    resolve: (value: boolean | undefined) => void;
+  } | null>(null);
+  const actionInFlightRef = useRef(false);
+
+  const executeToggle = useCallback(
     async (type: InteractionType): Promise<boolean | undefined> => {
-      // Do not act on a fabricated "guest" or a stale interaction state during loading.
-      if (status !== "ready" || pending !== "") return undefined;
       const requestId = crypto.randomUUID();
       const desiredState = !state[type];
-      latestRequestByType.current[type] = requestId;
-      setPending(type);
       setNeedLogin(false);
       try {
         const res = await fetch("/api/interactions", {
@@ -65,7 +72,7 @@ export function useEntityInteraction(entityType: EntityType, slug: string, init?
             analyticsContext: readProductAnalyticsContext(entityType === "product" ? { productSlug: slug } : undefined),
           }),
         });
-        // Only the authenticated server endpoint may decide whether login is required.
+        // A confirmed write-side 401, never a client-side guess, requires login.
         if (res.status === 401) {
           try {
             localStorage.setItem(PENDING_KEY, JSON.stringify({ entityType, slug, type }));
@@ -75,23 +82,83 @@ export function useEntityInteraction(entityType: EntityType, slug: string, init?
           window.location.assign(`/auth2?next=${encodeURIComponent(next)}`);
           return undefined;
         }
-        if (!res.ok || latestRequestByType.current[type] !== requestId) return undefined;
+        if (!res.ok) {
+          setActionError("ثبت انجام نشد؛ دوباره تلاش کنید.");
+          setFailedType(type);
+          return undefined;
+        }
         const data = await res.json();
-        const active = Boolean(data.active);
-        setState((previous) => ({ ...previous, [type]: active }));
+        if (typeof data.active !== "boolean" || latestRequestByType.current[type] !== requestId) {
+          setActionError("نتیجه ثبت مشخص نیست؛ دوباره تلاش کنید.");
+          setFailedType(type);
+          return undefined;
+        }
+        setLoggedIn(true);
+        setState((previous) => ({ ...previous, [type]: data.active }));
         if (data.counts) {
           setCounts(data.counts);
           setCountsReady(true);
         }
-        return active;
+        return data.active;
       } catch {
+        setActionError("ارتباط با سرور برقرار نشد؛ دوباره تلاش کنید.");
+        setFailedType(type);
         return undefined;
       } finally {
-        if (latestRequestByType.current[type] === requestId) setPending("");
+        actionInFlightRef.current = false;
+        setPending("");
       }
     },
-    [entityType, pending, slug, state, status],
+    [entityType, slug, state],
   );
+
+  const toggle = useCallback(
+    (type: InteractionType): Promise<boolean | undefined> => {
+      // Block duplicate clicks synchronously, even before React updates the UI.
+      if (actionInFlightRef.current) return Promise.resolve(undefined);
+      actionInFlightRef.current = true;
+      latestRequestByType.current[type] = "";
+      setPending(type);
+      setActionError("");
+      setFailedType("");
+
+      if (status === "ready") return executeToggle(type);
+      if (status === "error") retry();
+
+      // Remain visibly pending while the initial session/interaction GET resolves.
+      // Do not send a guessed desiredState or redirect before a server 401.
+      return new Promise<boolean | undefined>((resolve) => {
+        queuedActionRef.current = { type, resolve };
+      });
+    },
+    [executeToggle, retry, status],
+  );
+
+  useEffect(() => {
+    if (status !== "ready") return;
+    // Deferring outside the effect lets the freshly resolved state propagate
+    // before the write computes desiredState, preventing accidental un-support.
+    return scheduleEffectTask(() => {
+      const queued = queuedActionRef.current;
+      if (!queued) return;
+      queuedActionRef.current = null;
+      void executeToggle(queued.type).then(queued.resolve);
+    });
+  }, [executeToggle, status]);
+
+  useEffect(() => {
+    if (status !== "error") return;
+    return scheduleEffectTask(() => {
+      const queued = queuedActionRef.current;
+      if (!queued) return;
+      queuedActionRef.current = null;
+      actionInFlightRef.current = false;
+      setActionError("وضعیت حساب دریافت نشد؛ دوباره تلاش کنید.");
+      setFailedType(queued.type);
+      setPending("");
+      queued.resolve(undefined);
+    });
+  }, [status]);
 
   // When async parent data arrives after hydration, apply its resolved session
   // instead of preserving the initial logged-out placeholder indefinitely.
@@ -154,5 +221,5 @@ export function useEntityInteraction(entityType: EntityType, slug: string, init?
     } catch {}
   }, [entityType, loggedIn, slug, status, toggle]);
 
-  return { state, counts, countsReady, pending, needLogin, loggedIn, status, retry, interactionReady: status === "ready", toggle };
+  return { state, counts, countsReady, pending, needLogin, loggedIn, status, retry, actionError, failedType, interactionReady: status === "ready", toggle };
 }
