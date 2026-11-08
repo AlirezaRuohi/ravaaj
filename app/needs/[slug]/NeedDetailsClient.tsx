@@ -43,6 +43,7 @@ import {
   Link2,
   Plus,
   RefreshCw,
+  Loader2,
   Star,
   TrendingUp,
   User,
@@ -1023,6 +1024,7 @@ function AnimatedButton({
   active = false,
   onClick,
   disabled = false,
+  busy = false,
   className,
 }: {
   children: ReactNode;
@@ -1031,6 +1033,7 @@ function AnimatedButton({
   active?: boolean;
   onClick?: () => void;
   disabled?: boolean;
+  busy?: boolean;
   className?: string;
 }) {
   return (
@@ -1038,6 +1041,7 @@ function AnimatedButton({
       type="button"
       onClick={onClick}
       disabled={disabled}
+      aria-busy={busy}
       className={cn(
         "ravaj-btn group relative inline-flex min-h-11 min-w-0 items-center justify-center gap-2 overflow-hidden rounded-2xl border px-3 py-2.5 text-xs font-black leading-[1.9] transition-[background-color,border-color,box-shadow,color,filter,transform] duration-300 ease-out active:shadow-none sm:min-h-[58px] sm:gap-2.5 sm:px-5 sm:py-3.5 sm:text-sm",
         `ravaj-btn-${variant}`,
@@ -1053,7 +1057,7 @@ function AnimatedButton({
             icon === "heart" && "ravaj-btn-heart",
           )}
         >
-          <Icon name={icon} className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
+          {busy ? <Loader2 className="h-4 w-4 animate-spin sm:h-[18px] sm:w-[18px]" /> : <Icon name={icon} className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />}
         </span>
       ) : null}
       <span className="safe-text relative z-10 block whitespace-nowrap py-[1px] leading-[1.9] sm:py-[2px] sm:leading-[2.1]">
@@ -2205,6 +2209,7 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
                       active={isSupported}
                       onClick={() => needAct("support")}
                       disabled={interaction.pending !== ""}
+                      busy={interaction.pending === "support"}
                       className="w-full"
                     >
                       {interaction.pending === "support" ? "در حال ثبت حمایت…" : interaction.failedType === "support" || interaction.status === "error" ? "تلاش دوباره" : isSupported ? "حمایتت ثبت شد" : "من هم این را می‌خواهم"}
@@ -2258,6 +2263,7 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
                 active={isFollowing}
                 onClick={() => needAct("follow")}
                 disabled={interaction.pending !== ""}
+                busy={interaction.pending === "follow"}
                 className="w-full sm:min-w-[145px] sm:w-auto"
               >
                 {interaction.pending === "follow" ? "در حال دنبال‌کردن…" : interaction.failedType === "follow" || interaction.status === "error" ? "تلاش دوباره" : isFollowing ? "دنبال می‌کنید" : "دنبال کردن"}
@@ -2268,6 +2274,7 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
                 active={isSaved}
                 onClick={() => needAct("save")}
                 disabled={interaction.pending !== ""}
+                busy={interaction.pending === "save"}
                 className="col-span-2 w-full sm:col-span-1 sm:min-w-[145px] sm:w-auto"
               >
                 {interaction.pending === "save" ? "در حال ذخیره…" : interaction.failedType === "save" || interaction.status === "error" ? "تلاش دوباره" : isSaved ? "ذخیره شد" : "ذخیره"}
