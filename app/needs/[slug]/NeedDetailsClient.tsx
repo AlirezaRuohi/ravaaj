@@ -1428,14 +1428,8 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
   const isSaved = interaction.state.save;
   const needAct = (type: "support" | "follow" | "save") => {
     if (need.ownerPreview) return;
-    if (!interaction.loggedIn) {
-      try {
-        localStorage.setItem("ravaj_pending_interact", JSON.stringify({ entityType: "need", slug, type }));
-      } catch {}
-      window.location.href = `/auth2?next=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}`;
-      return;
-    }
-    interaction.toggle(type);
+    if (interaction.status === "error") return interaction.retry();
+    if (interaction.interactionReady) void interaction.toggle(type);
   };
 
   const [payOpen, setPayOpen] = useState(false);
@@ -1830,6 +1824,8 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
 
   const openNeedPayment = async () => {
     if (need.ownerPreview || !slug) return;
+    if (interaction.status === "error") return interaction.retry();
+    if (!interaction.interactionReady) return;
     if (!interaction.loggedIn) {
       window.location.href = `/auth2?next=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}`;
       return;
@@ -2205,9 +2201,10 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
                       icon="heart"
                       active={isSupported}
                       onClick={() => needAct("support")}
+                      disabled={interaction.status === "loading" || interaction.pending !== ""}
                       className="w-full"
                     >
-                      {isSupported ? "حمایتت ثبت شد" : "من هم این را می‌خواهم"}
+                      {interaction.status === "loading" ? "در حال بررسی حساب…" : interaction.status === "error" ? "تلاش دوباره" : isSupported ? "حمایتت ثبت شد" : "من هم این را می‌خواهم"}
                     </AnimatedButton>
                     <AnimatedButton
                       icon="flask"
@@ -2222,6 +2219,7 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
                       icon="wallet"
                       variant="violet"
                       onClick={() => { void openNeedPayment(); }}
+                      disabled={interaction.status === "loading"}
                       className="w-full"
                     >
                       حمایت مالی از حل نیاز
@@ -2256,18 +2254,20 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
                 variant="ghost"
                 active={isFollowing}
                 onClick={() => needAct("follow")}
+                disabled={interaction.status === "loading" || interaction.pending !== ""}
                 className="w-full sm:min-w-[145px] sm:w-auto"
               >
-                {isFollowing ? "دنبال می‌کنید" : "دنبال کردن"}
+                {interaction.status === "loading" ? "در حال بررسی…" : interaction.status === "error" ? "تلاش دوباره" : isFollowing ? "دنبال می‌کنید" : "دنبال کردن"}
               </AnimatedButton>
               <AnimatedButton
                 icon="bookmark"
                 variant="ghost"
                 active={isSaved}
                 onClick={() => needAct("save")}
+                disabled={interaction.status === "loading" || interaction.pending !== ""}
                 className="col-span-2 w-full sm:col-span-1 sm:min-w-[145px] sm:w-auto"
               >
-                {isSaved ? "ذخیره شد" : "ذخیره"}
+                {interaction.status === "loading" ? "در حال بررسی…" : interaction.status === "error" ? "تلاش دوباره" : isSaved ? "ذخیره شد" : "ذخیره"}
               </AnimatedButton>
             </>
           )}
