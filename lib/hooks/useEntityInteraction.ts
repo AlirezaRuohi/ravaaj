@@ -49,16 +49,17 @@ export function useEntityInteraction(entityType: EntityType, slug: string, init?
   // counts/rankings only on successful writes.
   const queuedActionRef = useRef<{
     type: InteractionType;
+    desiredState: boolean;
     resolve: (value: boolean | undefined) => void;
   } | null>(null);
   const actionInFlightRef = useRef(false);
   const hasLocalMutationRef = useRef(false);
 
   const executeToggle = useCallback(
-    async (type: InteractionType): Promise<boolean | undefined> => {
+    async (type: InteractionType, intendedState?: boolean): Promise<boolean | undefined> => {
       const requestId = crypto.randomUUID();
       latestRequestByType.current[type] = requestId;
-      const desiredState = !state[type];
+      const desiredState = intendedState ?? !state[type];
       setNeedLogin(false);
       try {
         const res = await fetch("/api/interactions", {
@@ -131,10 +132,10 @@ export function useEntityInteraction(entityType: EntityType, slug: string, init?
       // Remain visibly pending while the initial session/interaction GET resolves.
       // Do not send a guessed desiredState or redirect before a server 401.
       return new Promise<boolean | undefined>((resolve) => {
-        queuedActionRef.current = { type, resolve };
+        queuedActionRef.current = { type, desiredState: !state[type], resolve };
       });
     },
-    [executeToggle, retry, status],
+    [executeToggle, retry, state, status],
   );
 
   useEffect(() => {
@@ -145,7 +146,7 @@ export function useEntityInteraction(entityType: EntityType, slug: string, init?
       const queued = queuedActionRef.current;
       if (!queued) return;
       queuedActionRef.current = null;
-      void executeToggle(queued.type).then(queued.resolve);
+      void executeToggle(queued.type, queued.desiredState).then(queued.resolve);
     });
   }, [executeToggle, status]);
 
