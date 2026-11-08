@@ -400,8 +400,8 @@ function ProductCard({ product, variant = "regular" }: { product: Product; varia
             {product.badge === "منتخب امروز" ? "منتخب امروز" : "برگزیده"}
           </div>
 
-          <div className="absolute -bottom-7 right-5 flex h-14 w-14 items-center justify-center overflow-hidden rounded-[20px] border-[5px] border-white bg-violet-700 text-white shadow-xl shadow-violet-700/35 sm:-bottom-8 sm:right-6 sm:h-16 sm:w-16 sm:rounded-[22px] sm:border-[6px]">
-            <ProductIcon product={product} size={72} className="h-[118%] w-[118%] scale-[1.06]" />
+          <div className="absolute -bottom-7 right-5 flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-[20px] border border-slate-200/90 bg-white p-1.5 shadow-[0_10px_26px_rgba(15,23,42,0.14)] ring-[4px] ring-white sm:-bottom-8 sm:right-6 sm:h-16 sm:w-16 sm:rounded-[22px] sm:p-2">
+            <ProductIcon product={product} size={72} fit="contain" className="h-full w-full rounded-[12px]" />
           </div>
         </Link>
 
@@ -481,14 +481,9 @@ function ProductCard({ product, variant = "regular" }: { product: Product; varia
             <CategoryIcon className="h-3.5 w-3.5 text-violet-500" />
           </div>
 
-          <div className={cn("flex items-center justify-center gap-3", isCompact ? "mt-4" : "mt-4")}>
-            <span
-              className={cn(
-                "flex items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-violet-700 to-violet-600 text-white shadow-lg shadow-violet-500/25",
-                isCompact ? "h-10 w-10" : "h-10 w-10"
-              )}
-            >
-              <ProductIcon product={product} size={46} className="h-[118%] w-[118%] scale-[1.06]" />
+          <div className={cn("flex min-w-0 items-center justify-center gap-3", isCompact ? "mt-4" : "mt-4")}>
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[16px] border border-slate-200/90 bg-white p-1 shadow-[0_6px_18px_rgba(15,23,42,0.08)] transition-[transform,border-color,box-shadow] duration-300 group-hover:scale-105 group-hover:border-violet-200 group-hover:shadow-[0_10px_24px_rgba(109,40,217,0.13)]">
+              <ProductIcon product={product} size={46} fit="contain" className="h-full w-full rounded-[11px]" />
             </span>
             <h3 id={`${product.slug}-title`} itemProp="name" data-tooltip={product.title} className={cn("font-black text-slate-950", isCompact ? "text-base sm:text-[18px]" : "text-base sm:text-lg")}><Link href={product.productHref} className="transition-colors hover:text-violet-700">{product.title}</Link></h3>
           </div>
