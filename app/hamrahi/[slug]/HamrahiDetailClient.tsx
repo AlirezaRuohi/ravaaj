@@ -303,6 +303,7 @@ function AnimatedButton({
       type={type}
       onClick={onClick}
       disabled={disabled}
+      aria-busy={disabled && Icon === Loader2}
       className={cn(
         "ravaj-btn group relative inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl border px-4 py-3 text-sm font-black transition-[background-color,border-color,box-shadow,color,filter,transform] duration-300 ease-out active:shadow-none",
         `ravaj-btn-${variant}`,
@@ -313,7 +314,7 @@ function AnimatedButton({
     >
       {Icon ? (
         <span className="ravaj-btn-icon relative z-10 grid h-8 w-8 shrink-0 place-items-center rounded-full transition-[background-color,color,box-shadow,transform] duration-300">
-          <Icon className="h-[18px] w-[18px]" />
+          <Icon className={cn("h-[18px] w-[18px]", Icon === Loader2 && "animate-spin")} />
         </span>
       ) : null}
       <span className="relative z-10 whitespace-nowrap">{children}</span>
@@ -658,6 +659,8 @@ function HeroSummary({ item, onShare, initialInteraction, onSupportChange }: { i
           </AnimatedButton>
         </div>
       </div>
+
+      {interaction.actionError ? <p role="status" className="text-center text-xs font-bold text-rose-600">{interaction.actionError}</p> : null}
 
       <div className="mt-5 rounded-2xl border border-violet-100 bg-white p-3 sm:p-4">
         <h3 className="mb-3 flex items-center gap-2 text-right text-sm font-black text-slate-900">
