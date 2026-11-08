@@ -1,7 +1,8 @@
 /* Reserve a permanent three-dot slot, so the animation never changes layout. */
 .dots {
   display: inline-flex;
-  direction: ltr;
+  /* In RTL, dot one starts immediately next to the text and grows outward. */
+  direction: rtl;
   flex: none;
   width: 1.5em;
   min-width: 1.5em;
