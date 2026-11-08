@@ -56,6 +56,7 @@ export function useEntityInteraction(entityType: EntityType, slug: string, init?
   const executeToggle = useCallback(
     async (type: InteractionType): Promise<boolean | undefined> => {
       const requestId = crypto.randomUUID();
+      latestRequestByType.current[type] = requestId;
       const desiredState = !state[type];
       setNeedLogin(false);
       try {
@@ -208,7 +209,7 @@ export function useEntityInteraction(entityType: EntityType, slug: string, init?
   // Never consume or replay a remembered intent until an authenticated session
   // and its actual interaction state are both confirmed.
   useEffect(() => {
-    if (status !== "ready" || !loggedIn) return;
+    if (status !== "ready" || !loggedIn || actionInFlightRef.current) return;
     try {
       const raw = localStorage.getItem(PENDING_KEY);
       if (raw) {
@@ -219,7 +220,7 @@ export function useEntityInteraction(entityType: EntityType, slug: string, init?
         }
       }
     } catch {}
-  }, [entityType, loggedIn, slug, status, toggle]);
+  }, [entityType, loggedIn, pending, slug, status, toggle]);
 
   return { state, counts, countsReady, pending, needLogin, loggedIn, status, retry, actionError, failedType, interactionReady: status === "ready", toggle };
 }
