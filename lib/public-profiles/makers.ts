@@ -102,6 +102,11 @@ function makerEligibilityWhere(slug: string): Prisma.WorkspaceWhereInput {
   return {
     slug,
     status: "active",
+    // A live product must not automatically publish a private maker profile.
+    AND: [{ OR: [
+      { type: "personal" },
+      { type: "organization", publicProfile: { is: { visibility: { in: [...VISIBLE_PROFILE_STATES] } } } },
+    ] }],
     OR: [
       { type: "organization" },
       { creatorProfile: { isNot: null } },

@@ -112,6 +112,8 @@ export type ProductDetail = {
     responseRate: string;
     responseTime: string;
     profileSlug?: string;
+    /** Link only when the creator explicitly published an accessible profile. */
+    profileHref?: string;
     organizationType?: string;
     plusBadge?: boolean;
   };

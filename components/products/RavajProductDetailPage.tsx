@@ -888,8 +888,8 @@ function ProductInfoRow({ item, product }: { item: ProductDetail["productInfo"][
           : "official_link";
 
   return (
-    <div className="flex w-full min-w-0 flex-col items-stretch gap-1.5 overflow-hidden border-b border-slate-200/70 px-2.5 py-3 last:border-b-0 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-3">
-      <span className="shrink-0 text-xs font-black text-slate-400">{item.label}</span>
+    <div className="grid w-full min-w-0 grid-cols-1 items-center gap-1.5 overflow-hidden border-b border-slate-200/70 px-2.5 py-3 last:border-b-0 sm:grid-cols-[minmax(0,0.9fr)_minmax(0,1.5fr)] sm:gap-3 sm:px-3">
+      <span className="min-w-0 break-words text-xs font-black leading-6 text-slate-400 [overflow-wrap:anywhere]">{item.label}</span>
       {isStatus ? (
         <span
           className={cn(
@@ -911,7 +911,7 @@ function ProductInfoRow({ item, product }: { item: ProductDetail["productInfo"][
         </span>
       ) : isEmail || isSocial || isLink ? (
         <PublicExternalValue
-          className="min-w-0 max-w-full sm:flex-shrink"
+          className="min-w-0 w-full max-w-full sm:w-full sm:max-w-full"
           value={externalValue}
           kind={isEmail ? "email" : isSocial ? "social" : "website"}
           socialHint={isSocial ? item.label : undefined}

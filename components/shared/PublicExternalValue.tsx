@@ -62,7 +62,7 @@ export function PublicExternalValue({
       rel={kind === "email" ? undefined : "noopener noreferrer"}
       title={display}
       className={cn(
-        "group/publicLink inline-flex w-full min-w-0 max-w-full items-center gap-1.5 overflow-hidden rounded-lg px-1.5 py-1 text-left text-xs font-black no-underline outline-none transition-all duration-300 hover:-translate-y-px hover:shadow-[0_6px_16px_rgba(15,23,42,0.05)] focus:ring-2 sm:w-auto sm:max-w-[300px] sm:text-[13px]",
+        "group/publicLink inline-flex w-full min-w-0 max-w-full items-center gap-1.5 overflow-hidden rounded-lg px-1.5 py-1 text-left text-xs font-black no-underline outline-none transition-all duration-300 hover:-translate-y-px hover:shadow-[0_6px_16px_rgba(15,23,42,0.05)] focus:ring-2 sm:text-[13px]",
         tone,
         className,
       )}

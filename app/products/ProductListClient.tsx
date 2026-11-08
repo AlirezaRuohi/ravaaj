@@ -110,7 +110,6 @@ export type ApiProduct = {
   status: string; category: string; cover: string; supportCount: number; voteCount?: number;
   discussionCount: number; followerCount: number; rank: number; growthRank?: number; growthScore?: number; releasedAt: string;
   publisher: PublicPublisherSummary;
-  ownerWorkspaceSlug?: string | null;
 };
 
 function mapApiStatus(stage: string): ProductStatus {
@@ -138,9 +137,9 @@ export function apiToProduct(p: ApiProduct, i: number): Product {
     growthRank: p.growthRank || 999,
     growthScore: p.growthScore || 0,
     releasedAt: p.releasedAt || new Date().toISOString(),
-    publisher: p.publisher && p.ownerWorkspaceSlug
-      ? { ...p.publisher, profileHref: `/creators/${encodeURIComponent(p.ownerWorkspaceSlug)}` }
-      : p.publisher,
+    // Never construct a profile link from a workspace slug in the browser.
+    // The public API must explicitly authorize profileHref.
+    publisher: p.publisher,
   };
 }
 

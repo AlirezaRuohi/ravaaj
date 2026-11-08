@@ -77,7 +77,6 @@ export type ProductSummary = {
   badges?: string[];
   isLandingFeatured?: boolean;
   publisher: PublicPublisherSummary;
-  ownerWorkspaceSlug?: string | null;
 };
 
 const PUBLIC_REVIEW_STATUSES: ReviewStatus[] = [ReviewStatus.approved, ReviewStatus.published];
@@ -377,7 +376,6 @@ function productListSqlConditions(options: ProductListOptions) {
       OR COALESCE(p.tagline, '') ILIKE ${contains}
       OR COALESCE(p.description, '') ILIKE ${contains}
       OR COALESCE(p.category, '') ILIKE ${contains}
-      OR COALESCE(p."creatorName", '') ILIKE ${contains}
     )`);
   }
   if (options.category?.trim()) {
@@ -470,7 +468,6 @@ function publicProductWhere(options: ProductListOptions): Prisma.ProductWhereInp
         { tagline: { contains: query, mode: "insensitive" } },
         { description: { contains: query, mode: "insensitive" } },
         { category: { contains: query, mode: "insensitive" } },
-        { creatorName: { contains: query, mode: "insensitive" } },
       ],
     });
   }
@@ -561,15 +558,11 @@ export async function dbListProducts(options: ProductListOptions = {}): Promise<
   rows.sort((a, b) => (position.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (position.get(b.id) ?? Number.MAX_SAFE_INTEGER));
 
   const publisherByProduct = new Map<string, PublicPublisherSummary>();
-  const workspaceSlugByProduct = new Map<string, string>();
   try {
     const ownershipRows = await prisma.product.findMany({
       where: { id: { in: rows.map((row) => row.id) } },
-      select: { id: true, ownerWorkspaceId: true, ownerWorkspace: { select: { slug: true } } },
+      select: { id: true, ownerWorkspaceId: true },
     });
-    for (const row of ownershipRows) {
-      if (row.ownerWorkspace?.slug) workspaceSlugByProduct.set(row.id, row.ownerWorkspace.slug);
-    }
     const workspaceIds = ownershipRows
       .map((row) => row.ownerWorkspaceId)
       .filter((id): id is string => Boolean(id));
@@ -650,7 +643,6 @@ export async function dbListProducts(options: ProductListOptions = {}): Promise<
         tags,
         badges,
         isLandingFeatured,
-        ownerWorkspaceSlug: workspaceSlugByProduct.get(p.id) ?? null,
         publisher: (() => {
           const identity = publisherByProduct.get(p.id) ?? legacyPublicPublisherSummary({ displayName: null });
           const selected = selectedProductPublisher(p.metadata);
@@ -669,7 +661,7 @@ export async function dbListProducts(options: ProductListOptions = {}): Promise<
 }
 
 const publicProductDetailInclude = {
-  creator: { select: { name: true, username: true, avatar: true, bio: true, _count: { select: { products: true } } } },
+  creator: { select: { username: true, _count: { select: { products: true } } } },
   ownerWorkspace: {
     include: {
       organization: { select: { organizationType: true } },
@@ -684,7 +676,7 @@ const legacyPublicProductDetailSelect = {
   priceType: true, priceLabel: true, priceAmount: true, priceNote: true, website: true, demoUrl: true, videoUrl: true, coverImage: true,
   gallery: true, tags: true, contact: true, viewCount: true, reactionCount: true, saveCount: true, followCount: true, creatorId: true, creatorName: true,
   metadata: true, publishedAt: true, createdAt: true, updatedAt: true,
-  creator: { select: { name: true, username: true, avatar: true, bio: true, _count: { select: { products: true } } } },
+  creator: { select: { username: true, _count: { select: { products: true } } } },
 } satisfies Prisma.ProductSelect;
 
 type PublicProductDetailRow = Prisma.ProductGetPayload<{ include: typeof publicProductDetailInclude }>;
@@ -823,11 +815,11 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
       }
     : {};
 
-  // Public creator identity is fail-closed:
-  // - workspace ownership uses the visibility-aware publisher resolver
-  // - legacy user-owned products may use a public/unlisted person profile
-  // - private legacy accounts never fall back to raw User.name/avatar/bio
-  const baseCreator = meta.creator;
+  // Public product responses must not copy creator names, avatars, bios or
+  // profile URLs from legacy product metadata (which may contain User.name).
+  // Only an explicitly published identity or intentionally selected public
+  // attribution is eligible for display; unpublished profiles have no URL.
+  const legacyCreator = (meta.creator ?? {}) as Partial<ProductDetail["creator"]>;
   const selectedPublisher = selectedProductPublisher(p.metadata);
   const adminAttribution = adminProductCreatorName(p.creatorName, p.metadata);
   const adminAssets = adminAttribution && p.creatorId
@@ -842,58 +834,32 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
         name: legacyPublicCreator.profile.displayName,
         bio: legacyPublicCreator.profile.bio || legacyPublicCreator.profile.headline || "",
         avatarUrl: legacyPublicCreator.profile.avatarRef || "ravag",
-        profileSlug: legacyPublicCreator.username,
+        profileHref: `/people/${encodeURIComponent(legacyPublicCreator.username)}`,
         plusBadge: legacyPublicCreator.profile.plusBadge === true,
       }
     : null;
-  const isPrivateLegacyOwner = Boolean(p.creatorId) && !p.ownerWorkspaceId && !legacyPersonIdentity;
-  const creatorProfileHref = publisherIdentity?.profileHref
-    ? workspaceCreator?.type === "organization"
-      && workspaceCreator.status === "active"
-      && PUBLIC_REVIEW_STATUSES.includes(p.status)
-      && workspaceCreator.slug
-        ? `/creators/${encodeURIComponent(workspaceCreator.slug)}`
-        : publisherIdentity.profileHref
-    : null;
-
-  const creator = baseCreator
-    ? publisherIdentity
-      ? {
-          ...baseCreator,
-          name: selectedPublisher?.displayName ?? adminCreatorName ?? publisherIdentity.displayName,
-          bio: selectedPublisher ? (typeof baseCreator.bio === "string" ? baseCreator.bio : "") : publisherIdentity.bio || "",
-          avatarUrl: selectedPublisher?.image ?? adminLogo ?? publisherIdentity.image ?? "ravag",
-          products: typeof creatorProductCount === "number" ? new Intl.NumberFormat("fa-IR").format(creatorProductCount) : baseCreator.products,
-          profileSlug: creatorProfileHref?.split("/").filter(Boolean).at(-1) || undefined,
-          profileHref: creatorProfileHref ?? undefined,
-          organizationType: publisherIdentity.organizationType || undefined,
-          plusBadge: publisherIdentity.plusBadge === true,
-        }
-      : legacyPersonIdentity
-        ? {
-            ...baseCreator,
-            name: legacyPersonIdentity.name,
-            bio: legacyPersonIdentity.bio,
-            avatarUrl: legacyPersonIdentity.avatarUrl,
-            products: typeof creatorProductCount === "number" ? new Intl.NumberFormat("fa-IR").format(creatorProductCount) : baseCreator.products,
-            profileSlug: legacyPersonIdentity.profileSlug,
-            profileHref: `/people/${encodeURIComponent(legacyPersonIdentity.profileSlug)}`,
-            organizationType: undefined,
-            plusBadge: legacyPersonIdentity.plusBadge,
-          }
-        : isPrivateLegacyOwner
-          ? {
-              ...baseCreator,
-              name: selectedPublisher?.displayName ?? adminCreatorName ?? "سازنده رواج",
-              bio: selectedPublisher ? (typeof baseCreator.bio === "string" ? baseCreator.bio : "") : "",
-              avatarUrl: selectedPublisher?.image ?? adminLogo ?? "ravag",
-              profileSlug: undefined,
-              profileHref: undefined,
-              organizationType: undefined,
-              plusBadge: false,
-            }
-          : baseCreator
-    : baseCreator;
+  const creatorProfileHref = publisherIdentity?.profileHref || legacyPersonIdentity?.profileHref || null;
+  const publicCreatorName = selectedPublisher?.displayName
+    ?? adminCreatorName
+    ?? publisherIdentity?.displayName
+    ?? legacyPersonIdentity?.name
+    ?? "سازنده رواج";
+  const creator: ProductDetail["creator"] = {
+    name: publicCreatorName,
+    bio: selectedPublisher ? "" : publisherIdentity?.bio || legacyPersonIdentity?.bio || "",
+    avatarText: publicCreatorName.slice(0, 2),
+    avatarUrl: selectedPublisher?.image ?? adminLogo ?? publisherIdentity?.image ?? legacyPersonIdentity?.avatarUrl ?? "ravag",
+    rating: legacyCreator.rating ?? "—",
+    followers: legacyCreator.followers ?? "0",
+    products: typeof creatorProductCount === "number"
+      ? new Intl.NumberFormat("fa-IR").format(creatorProductCount) : legacyCreator.products ?? "1",
+    responseRate: legacyCreator.responseRate ?? "—",
+    responseTime: legacyCreator.responseTime ?? "—",
+    profileSlug: creatorProfileHref?.split("/").filter(Boolean).at(-1) || undefined,
+    profileHref: creatorProfileHref ?? undefined,
+    organizationType: publisherIdentity?.organizationType ?? undefined,
+    plusBadge: publisherIdentity?.plusBadge === true || legacyPersonIdentity?.plusBadge === true,
+  };
 
   return {
     ...meta,
