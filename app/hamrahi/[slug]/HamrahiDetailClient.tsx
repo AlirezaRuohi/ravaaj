@@ -321,7 +321,7 @@ function AnimatedButton({
           <Icon className={cn("h-[18px] w-[18px]", Icon === Loader2 && "animate-spin")} />
         </span>
       ) : null}
-      <span className={cn("relative z-10 block min-w-0 max-w-full overflow-hidden", centerActionLabel && "justify-self-center")}>{children}</span>
+      <span className={cn("relative z-10 block min-w-0 max-w-full", centerActionLabel ? "justify-self-center overflow-visible" : "overflow-hidden")}>{children}</span>
     </button>
   );
 }

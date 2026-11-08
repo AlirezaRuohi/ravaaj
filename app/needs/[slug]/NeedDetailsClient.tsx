@@ -1064,7 +1064,7 @@ function AnimatedButton({
           {busy ? <Loader2 className="h-4 w-4 animate-spin sm:h-[18px] sm:w-[18px]" /> : <Icon name={icon} className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />}
         </span>
       ) : null}
-      <span className={cn("safe-text relative z-10 block min-w-0 max-w-full overflow-hidden py-[1px] leading-[1.9] sm:py-[2px] sm:leading-[2.1]", centerActionLabel && "justify-self-center")}>
+      <span className={cn("safe-text relative z-10 block min-w-0 max-w-full py-[1px] leading-[1.9] sm:py-[2px] sm:leading-[2.1]", centerActionLabel ? "justify-self-center overflow-visible" : "overflow-hidden")}>
         {children}
       </span>
     </button>
