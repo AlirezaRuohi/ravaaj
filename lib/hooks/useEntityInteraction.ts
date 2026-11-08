@@ -77,7 +77,7 @@ export function useEntityInteraction(entityType: EntityType, slug: string, init?
         // A confirmed write-side 401, never a client-side guess, requires login.
         if (res.status === 401) {
           try {
-            localStorage.setItem(PENDING_KEY, JSON.stringify({ entityType, slug, type }));
+            localStorage.setItem(PENDING_KEY, JSON.stringify({ entityType, slug, type, desiredState }));
           } catch {}
           setNeedLogin(true);
           const next = `${window.location.pathname}${window.location.search}${window.location.hash}`;
@@ -219,14 +219,16 @@ export function useEntityInteraction(entityType: EntityType, slug: string, init?
     try {
       const raw = localStorage.getItem(PENDING_KEY);
       if (raw) {
-        const intent = JSON.parse(raw) as { entityType: EntityType; slug: string; type: InteractionType };
+        const intent = JSON.parse(raw) as { entityType: EntityType; slug: string; type: InteractionType; desiredState?: boolean };
         if (intent.entityType === entityType && intent.slug === slug) {
           localStorage.removeItem(PENDING_KEY);
-          scheduleEffectTask(() => void toggle(intent.type));
+          // If this account already has the requested state, do not flip it off.
+          const desired = typeof intent.desiredState === "boolean" ? intent.desiredState : true;
+          if (state[intent.type] !== desired) scheduleEffectTask(() => void toggle(intent.type));
         }
       }
     } catch {}
-  }, [entityType, loggedIn, pending, slug, status, toggle]);
+  }, [entityType, loggedIn, pending, slug, state, status, toggle]);
 
   return { state, counts, countsReady, pending, needLogin, loggedIn, status, retry, actionError, failedType, interactionReady: status === "ready", toggle };
 }
