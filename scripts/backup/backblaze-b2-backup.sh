@@ -17,11 +17,19 @@ b2_region="${BASH_REMATCH[1]}"
 [[ "$BACKBLAZE_B2_BUCKET" =~ ^[a-z0-9][a-z0-9-]{4,48}[a-z0-9]$ ]] ||
   fail "invalid Backblaze bucket name"
 [[ "$BACKUP_AGE_RECIPIENT" == age1* ]] || fail "BACKUP_AGE_RECIPIENT must be an age public recipient"
-for tool in pg_dump pg_restore age aws sha256sum stat tar; do
+for tool in age aws sha256sum stat tar; do
   command -v "$tool" >/dev/null 2>&1 || fail "$tool is required"
 done
-pg_dump --version | grep -Eq 'PostgreSQL\) 17\.' || fail "pg_dump PostgreSQL 17 required"
-pg_restore --version | grep -Eq 'PostgreSQL\) 17\.' || fail "pg_restore PostgreSQL 17 required"
+# GitHub-hosted runners may have an older pg_dump first in PATH.
+# Always use the reviewed PostgreSQL 17 client installed in the workflow.
+pg17_bin="/usr/lib/postgresql/17/bin"
+pg17_dump="$pg17_bin/pg_dump"
+pg17_restore="$pg17_bin/pg_restore"
+[[ -x "$pg17_dump" ]] || fail "PostgreSQL 17 pg_dump not installed at expected path"
+[[ -x "$pg17_restore" ]] || fail "PostgreSQL 17 pg_restore not installed at expected path"
+"$pg17_dump" --version | grep -Eq 'PostgreSQL\) 17\.' || fail "pg_dump PostgreSQL 17 required"
+"$pg17_restore" --version | grep -Eq 'PostgreSQL\) 17\.' || fail "pg_restore PostgreSQL 17 required"
+printf 'Selected backup tools: %s; %s\n' "$("$pg17_dump" --version)" "$("$pg17_restore" --version)"
 
 workdir="$(mktemp -d)"
 cleanup() { rm -rf -- "$workdir"; }
@@ -35,9 +43,9 @@ object_key="production/public/${stamp}-${run_id}-${run_attempt}.tar.age"
 
 # pg_dump is read-only. Limit scope to the application's public schema;
 # auth/storage managed schemas and actual Storage objects are not covered.
-pg_dump --format=custom --no-owner --no-acl --schema=public \
+"$pg17_dump" --format=custom --no-owner --no-acl --schema=public \
   --file="$workdir/database.dump" "$BACKUP_SOURCE_DATABASE_URL"
-pg_restore --list "$workdir/database.dump" > "$workdir/archive.list"
+"$pg17_restore" --list "$workdir/database.dump" > "$workdir/archive.list"
 dump_bytes="$(stat -c '%s' "$workdir/database.dump")"
 (( dump_bytes >= 1024 )) || fail "dump is unexpectedly small"
 toc_lines="$(wc -l < "$workdir/archive.list")"
