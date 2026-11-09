@@ -99,22 +99,22 @@ async function main() {
   if (!snapshot) throw new Error("Security verification returned no database snapshot.");
 
   const serverRoleCanSafelyUseRls =
-    snapshot.currentRoleBypassesRls || snapshot.currentRoleOwnershipGaps === 0n;
+    snapshot.currentRoleBypassesRls || snapshot.currentRoleOwnershipGaps === BigInt(0);
 
   const checks = {
-    publicTablesExist: snapshot.tableCount > 0n,
+    publicTablesExist: snapshot.tableCount > BigInt(0),
     rlsEnabledOnEveryPublicTable: snapshot.rlsEnabledCount === snapshot.tableCount,
-    noForcedRls: snapshot.forcedRlsCount === 0n,
+    noForcedRls: snapshot.forcedRlsCount === BigInt(0),
     anonymousSchemaAccessBlocked: !snapshot.anonSchemaUsage,
     authenticatedSchemaAccessBlocked: !snapshot.authenticatedSchemaUsage,
-    anonymousTableAccessBlocked: snapshot.anonTableAccessCount === 0n,
-    authenticatedTableAccessBlocked: snapshot.authenticatedTableAccessCount === 0n,
+    anonymousTableAccessBlocked: snapshot.anonTableAccessCount === BigInt(0),
+    authenticatedTableAccessBlocked: snapshot.authenticatedTableAccessCount === BigInt(0),
     trustedServerSchemaAccessPreserved: snapshot.currentRoleSchemaUsage && snapshot.serviceRoleSchemaUsage,
     trustedServerRoleCanUseRls: serverRoleCanSafelyUseRls,
-    currentPrismaTableAccessPreserved: snapshot.currentRoleTableAccessGaps === 0n,
-    serviceRoleTableAccessPreserved: snapshot.serviceRoleTableAccessGaps === 0n,
-    serviceRoleFunctionAccessPreserved: snapshot.serviceRoleFunctionExecuteGaps === 0n,
-    postgresFutureDefaultsLocked: snapshot.postgresDefaultAclLeaks === 0n,
+    currentPrismaTableAccessPreserved: snapshot.currentRoleTableAccessGaps === BigInt(0),
+    serviceRoleTableAccessPreserved: snapshot.serviceRoleTableAccessGaps === BigInt(0),
+    serviceRoleFunctionAccessPreserved: snapshot.serviceRoleFunctionExecuteGaps === BigInt(0),
+    postgresFutureDefaultsLocked: snapshot.postgresDefaultAclLeaks === BigInt(0),
   };
 
   const report = {
