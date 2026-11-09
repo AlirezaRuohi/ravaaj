@@ -50,7 +50,7 @@ For every table with RLS disabled, both `anon` and `authenticated` currently hav
 - UPDATE
 - DELETE
 
-The same table ACLs also include `service_role`. The `service_role` and `postgres` database roles have `BYPASSRLS`; `anon` and `authenticated` do not.
+The same table ACLs also include `service_role`. The `service_role` and `postgres` database roles have `BYPASSRLS`; `supabase_admin` is a superuser and also bypasses RLS. `anon` and `authenticated` do not.
 
 ### Default privileges for future objects
 
@@ -71,6 +71,7 @@ This means fixing only the current 95 tables would leave a regression path for n
 - No SECURITY DEFINER functions were found among the inspected `public` functions.
 - Four functions have mutable `search_path` warnings: `normalize_search_text`, `prevent_legacy_user_credit_write`, `prevent_payment_allocation_mutation`, and `prevent_wallet_transaction_mutation`. These are separate follow-up findings; do not mix their remediation into the first RLS rollout without testing.
 - No sequence objects currently exist in `public`, but default sequence privileges are still permissive.
+- A read-only `pg_stat_activity` snapshot did not identify a Prisma/application connection. The visible sessions were Supavisor/PostgREST and Supabase management, exporter, cron and network-extension processes. The SQL audit connection itself runs as `postgres`; that is **not** evidence of the Production Prisma runtime role. The runtime role remains an explicit Phase 2 verification item.
 - Prisma migration ledger: 88 records, 87 applied, 1 rolled back, 0 unfinished. The repository contains 87 Prisma migration SQL files; this is consistent with the current ledger.
 
 ## Table-by-table access inventory
