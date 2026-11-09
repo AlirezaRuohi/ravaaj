@@ -15,8 +15,8 @@ The Supabase Security Advisor finding is confirmed against the live database:
 - 3 tables have RLS enabled but have no policies.
 - There are 0 policies in `public`.
 - None of the 98 tables has FORCE ROW LEVEL SECURITY enabled.
-- All 95 tables without RLS grant the `anon` role SELECT, INSERT, UPDATE and DELETE.
-- The same four table privileges are granted to `authenticated` on all 95 tables.
+- **All 98 tables** grant `anon` and `authenticated` SELECT, INSERT, UPDATE and DELETE. On the 3 already-RLS-enabled tables, the absence of policies currently produces default-deny, but the grants remain unnecessary.
+- All 98 tables are owned by `postgres`; both `postgres` and `service_role` have `BYPASSRLS`.
 - The `anon` and `authenticated` roles have USAGE on schema `public`.
 - The three tables already protected by default-deny RLS are `user_password_credentials`, `password_reset_requests`, and `password_history`.
 
@@ -181,6 +181,16 @@ The row counts below are the values returned by the Supabase table metadata list
 | `workspace_slug_aliases` | WorkspaceSlugAlias | 1 | OFF | Public content — server-mediated | — |
 | `workspace_team_members` | WorkspaceTeamMember | 0 | OFF | Public content — server-mediated | `externalConsentTokenHash` |
 | `workspaces` | Workspace | 40 | OFF | Workspace — membership-scoped | — |
+
+## Follow-up privilege audit correction
+
+A second read-only privilege query established that the four CRUD grants are present on **all 98 tables**, not only the 95 tables with RLS disabled. The three pre-existing RLS tables have no policies, so those three currently default-deny despite the grants.
+
+Additional findings:
+- Every public table is owned by `postgres`; `postgres` and `service_role` both bypass RLS.
+- All 35 public functions are executable by `anon` and `authenticated`; 31 are owned by `supabase_admin` and 4 by `postgres`. None is SECURITY DEFINER.
+- `graphql_public.graphql` exists but is not SECURITY DEFINER and currently returns an explicit “pg_graphql extension is not enabled” response. The application repository contains no direct Supabase SDK/REST/RPC use.
+- The only default ACLs for the `postgres` role are scoped to `public` and `storage`; the `supabase_admin` defaults for `public` remain platform-owned. The lockdown revokes `public` schema USAGE from browser roles, so those platform-created objects are not resolvable by them.
 
 ## Recommended rollout plan
 
