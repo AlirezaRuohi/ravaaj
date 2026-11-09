@@ -4,7 +4,7 @@ import { prisma } from "@/lib/db/prisma";
 import { deleteAdminComment, deleteAdminComplaint, deleteAdminTicket } from "@/lib/admin/store";
 import { deleteAdminCampaign, deleteAdminNeed } from "@/lib/admin/content-management";
 import { writeAdminAudit } from "@/lib/admin/audit-service";
-import { removeBlogArticle } from "@/lib/blog/article-store";
+import { archiveBlogArticle, manageArchivedBlogArticle } from "@/lib/blog/article-store";
 import { deleteContentCategory } from "@/lib/data/content-categories";
 import { purgeArchivedTicket } from "@/lib/admin/ticket-purge";
 
@@ -119,6 +119,17 @@ export async function stageExtendedDeletion(kind: ExtraKind, lookup: string, act
   const id = lookup.trim();
   if (!id || id.length > 240) return { ok: false, status: 400, error: "شناسه معتبر نیست." };
   if (reason.trim().length < 5 || reason.trim().length > 1200) return { ok: false, status: 400, error: "دلیل حذف باید بین ۵ تا ۱۲۰۰ نویسه باشد." };
+  // Editorial rows use dedicated Prisma models; archive atomically with the article.
+  if (kind === "blog") {
+    try {
+      const archived = await archiveBlogArticle(id, actor, reason.trim());
+      return { ok: true, message: "مقاله به بایگانی منتقل شد و قابلیت بازیابی دارد.", data: { ...archived, kind } };
+    } catch (error) {
+      if (error instanceof Error && error.message === "مقاله پیدا نشد.")
+        return { ok: false, status: 404, error: error.message };
+      return failure(error);
+    }
+  }
   const base = { kind, reason: reason.trim(), archivedAt: new Date().toISOString(), by: actor.actorAdminId };
   let snap: ArchiveSnapshot;
   if (kind === "comments") {
@@ -145,11 +156,9 @@ export async function stageExtendedDeletion(kind: ExtraKind, lookup: string, act
     const status = rec.status ?? (str(data.status) || "active");
     snap = { ...base, id, title: str(data.title) || id, status, recordStatus: rec.status,
       recordData: rec.data, source: "record", legacy: status === "deleted" };
-  } else if (kind === "blog" || kind === "categories") {
-    if (kind === "blog" && id.startsWith("legacy:"))
-      return { ok: false, status: 409, error: "مقاله قدیمی ثابت از مسیر مدیریت ویرایش می‌شود و در بایگانی رکوردهای قابل بازیابی جای نمی‌گیرد." };
+  } else if (kind === "categories") {
     const rec = await prisma.adminRecord.findUnique({ where: { entity_recordId: { entity: recordEntity(kind), recordId: id } } });
-    if (!rec) return { ok: false, status: 404, error: kind === "blog" ? "مقاله پیدا نشد." : "دسته‌بندی پیدا نشد." };
+    if (!rec) return { ok: false, status: 404, error: "دسته‌بندی پیدا نشد." };
     const data = obj(rec.data), status = rec.status ?? (str(data.status) || "published");
     snap = { ...base, id, title: str(data.title) || id, status, recordStatus: rec.status,
       recordData: rec.data, source: "record", legacy: status === "removed" };
@@ -200,8 +209,7 @@ export async function stageExtendedDeletion(kind: ExtraKind, lookup: string, act
             : kind === "complaints" ? await deleteAdminComplaint(snap.id, actorCtx, reason)
               : kind === "needs" ? await deleteAdminNeed(snap.id, actorCtx)
                 : kind === "campaigns" ? await deleteAdminCampaign(snap.id, actorCtx)
-                  : kind === "blog" ? await removeBlogArticle(snap.id, actorCtx).then(() => ({ ok: true as const }))
-                    : await deleteContentCategory(snap.id, actorCtx).then(() => ({ ok: true as const }));
+                  : await deleteContentCategory(snap.id, actorCtx).then(() => ({ ok: true as const }));
         if (!result.ok) {
           await prisma.adminRecord.deleteMany({ where: { entity: ENTITY, recordId: archiveId, status: "preparing" } });
           return { ok: false, status: result.status, error: result.error };
@@ -265,7 +273,6 @@ export async function importLegacyDeletions(actor: Actor): Promise<{ imported: n
     { kind: "tickets", entity: "tickets" },
     { kind: "complaints", entity: "complaints" },
     { kind: "comments", entity: "comments" },
-    { kind: "blog", entity: "blogArticle" },
     { kind: "categories", entity: "contentCategory" },
     { kind: "referralLinks", entity: "referralAliases" },
   ];
@@ -307,6 +314,17 @@ export async function manageExtendedDeletion(kind: ExtraKind, id: string, action
   if (rec?.status !== "archived") return { ok: false, status: 404, error: "مورد در بایگانی پیدا نشد." };
   const snap = obj(rec.data) as unknown as ArchiveSnapshot;
   if (snap.kind !== kind || snap.id !== id) return { ok: false, status: 409, error: "اطلاعات بایگانی معتبر نیست." };
+  if (kind === "blog") {
+    try {
+      await manageArchivedBlogArticle(id, action, actor, reason);
+      // manageArchivedBlogArticle writes its audit atomically inside the transaction.
+      return { ok: true, message: action === "restore" ? "مقاله بازیابی شد." : "مقاله به‌صورت دائمی حذف شد." };
+    } catch (error) {
+      if (error instanceof Error && error.message === "مورد در بایگانی پیدا نشد.")
+        return { ok: false, status: 404, error: error.message };
+      return failure(error);
+    }
+  }
   if (action === "restore" && snap.legacy) return { ok: false, status: 409, error: "برای این حذف قدیمی، وضعیت پیش از حذف ذخیره نشده است و بازیابی خودکار ممکن نیست." };
   if (action === "purge" && (reason.trim().length < 5 || reason.trim().length > 1200))
     return { ok: false, status: 400, error: "دلیل حذف دائمی باید بین ۵ تا ۱۲۰۰ نویسه باشد." };
@@ -428,7 +446,7 @@ export async function manageExtendedDeletion(kind: ExtraKind, id: string, action
         }
         await tx.adminRecord.delete({ where: { id: rec.id } });
       });
-    } else if (kind === "blog" || kind === "categories") {
+    } else if (kind === "categories") {
       await manageRecordDeletion(kind, id, action, snap, rec.id);
     } else if (kind === "tickets") {
       if (action === "purge") {

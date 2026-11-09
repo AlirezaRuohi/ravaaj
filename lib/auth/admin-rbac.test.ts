@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   checkEntityActionAccess,
+  canAccessAdminRoute,
   hasEveryPermission,
   hasPermission,
   isGenericAdminActionEntity,
@@ -114,4 +115,29 @@ test("product analytics permissions keep audience access stricter than summary a
   assert.equal(hasPermission(analyst, "users.view"), true);
   assert.equal(hasPermission(superAdmin, "view.analytics.products"), true);
   assert.equal(hasPermission(superAdmin, "view.audience.products"), true);
+});
+
+test("article navigation and editing use article-scoped permissions, not generic product access", () => {
+  const writer: AdminSession = {
+    adminId: "blog-editor", email: "editor@example.test", name: "Writer",
+    role: "ادمین محتوا", permissions: [],
+  };
+  const reader: AdminSession = {
+    adminId: "blog-reader", email: "reader@example.test", name: "Reader",
+    role: "custom", permissions: ["articles.view"],
+  };
+  const productOnly: AdminSession = {
+    adminId: "product-editor", email: "product@example.test", name: "Product editor",
+    role: "custom", permissions: ["products.view", "products.edit_review"],
+  };
+
+  assert.equal(canAccessAdminRoute(writer, "articles", "read"), true);
+  assert.equal(canAccessAdminRoute(writer, "articles", "create"), true);
+  assert.equal(canAccessAdminRoute(writer, "articles", "delete"), true);
+  assert.equal(canAccessAdminRoute(reader, "articles", "read"), true);
+  assert.equal(canAccessAdminRoute(reader, "articles", "create"), false);
+  assert.equal(canAccessAdminRoute(reader, "articles", "delete"), false);
+  assert.equal(canAccessAdminRoute(productOnly, "articles", "read"), false);
+  assert.equal(canAccessAdminRoute(productOnly, "articles", "update"), false);
+  assert.equal(canAccessAdminRoute(superAdmin, "articles", "delete"), true);
 });
