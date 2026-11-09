@@ -251,3 +251,24 @@ Only after an external backup is verified, isolated migration and regression tes
 - Supabase — [Row Level Security](https://supabase.com/docs/guides/database/postgres/row-level-security)
 - Supabase Security Advisor — [RLS disabled in public](https://supabase.com/docs/guides/database/database-linter?lint=0013_rls_disabled_in_public)
 - Supabase Security Advisor — [RLS enabled without policy](https://supabase.com/docs/guides/database/database-linter?lint=0008_rls_enabled_no_policy)
+
+
+## Emergency containment implementation
+
+The following code change has been prepared on branch `security/rls-data-api-audit-20261109`:
+
+- Prisma migration: `20261109170000_public_data_api_lockdown`.
+- Enable RLS on every current and future public application table created by the Prisma `postgres` role.
+- Revoke schema USAGE from `PUBLIC`, `anon` and `authenticated`, and revoke their existing table/sequence grants. This closes direct Data API object resolution instead of trying to invent `auth.uid()` policies for Ravaaj's Redis session system.
+- Preserve the server-side `postgres` and `service_role` schema access and existing table privileges.
+- Revoke permissive default table/sequence/function privileges for future objects created by `postgres`. Supabase's platform-owned `supabase_admin` defaults cannot be changed by the Prisma role; the schema-usage boundary also blocks browser roles from those future objects.
+- Add `scripts/verify-public-data-api-lockdown.ts`, which is run immediately after `prisma migrate deploy` during a Production Vercel build. It fails the release if RLS, browser-role denial, trusted server access, or Prisma defaults do not match the expected contract.
+- Add static release regression tests in `lib/release/security-audit-phase5.test.mjs`.
+
+**Important deployment evidence and limits:**
+
+- Source/package inspection found no Supabase client SDK or direct REST/RPC use in the current Ravaaj repository. Vercel still has legacy Supabase environment variables configured, so this source scan cannot prove that no external consumer exists.
+- All current public tables are owned by `postgres`; the live Supavisor connection logs show database connections as `postgres`. This supports the server-side RLS bypass assumption, and the new Production verifier checks the actual Prisma connection role before allowing the deployment to complete.
+- The Preview deployment for this security branch was blocked by Vercel team configuration before a build ran. It was not treated as a passed Preview.
+- The latest Backblaze production backup workflow was skipped, and the latest backup/restore verification workflow failed. There is no verified external restore point. This permission-only migration changes no user data and is transaction-bounded/reversible, but the broader backup/restore readiness remains an operational risk.
+- At the time this audit document was updated, the migration had **not yet been applied to Production**. A successful Production deployment and post-migration verification are required before marking the finding remediated.
