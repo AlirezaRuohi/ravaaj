@@ -27,6 +27,54 @@ function runPrisma(args) {
   }
 }
 
+async function prepareSupabaseApiRoleFixture() {
+  const { PrismaClient } = await import("@prisma/client");
+  const db = new PrismaClient();
+  try {
+    await db.$executeRawUnsafe(`
+      DO $roles$
+      BEGIN
+        IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+          EXECUTE 'CREATE ROLE anon NOLOGIN';
+        END IF;
+        IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+          EXECUTE 'CREATE ROLE authenticated NOLOGIN';
+        END IF;
+        IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') THEN
+          EXECUTE 'CREATE ROLE service_role NOLOGIN BYPASSRLS';
+        END IF;
+
+        EXECUTE 'GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role';
+        EXECUTE 'ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated, service_role';
+        EXECUTE 'ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON SEQUENCES TO anon, authenticated, service_role';
+        EXECUTE 'ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT EXECUTE ON FUNCTIONS TO anon, authenticated, service_role';
+      END
+      $roles$;
+    `);
+  } finally {
+    await db.$disconnect();
+  }
+}
+
+const tsxExecutable = path.join(
+  root,
+  "node_modules",
+  ".bin",
+  `tsx${process.platform === "win32" ? ".cmd" : ""}`,
+);
+
+function runTsx(args) {
+  const result = spawnSync(tsxExecutable, args, {
+    cwd: root,
+    env: process.env,
+    stdio: "inherit",
+  });
+  if (result.error) throw result.error;
+  if (result.status !== 0) {
+    throw new Error(`tsx ${args.join(" ")} failed with exit code ${result.status ?? "unknown"}`);
+  }
+}
+
 async function createMigrationFixture() {
   const { PrismaClient } = await import("@prisma/client");
   const db = new PrismaClient();
@@ -72,6 +120,7 @@ async function removeMigrationFixture() {
 
 async function main() {
   runPrisma(["generate"]);
+  await prepareSupabaseApiRoleFixture();
 
   const entries = await readdir(migrationsPath, { withFileTypes: true });
   const migrationNames = entries
@@ -104,6 +153,7 @@ async function main() {
 
   try {
     runPrisma(["migrate", "deploy"]);
+    runTsx(["scripts/verify-public-data-api-lockdown.ts"]);
   } finally {
     if (fixtureCreated) await removeMigrationFixture();
   }
