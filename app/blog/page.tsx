@@ -6,11 +6,12 @@ import RavajFooter from "@/components/layout/Footer";
 import RavajHeader from "@/components/layout/PublicHeader";
 import { listPublishedBlogArticles } from "@/lib/blog/article-store";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
+import { getPublicSiteUrl } from "@/lib/site-url";
 import BlogExplorer, { type BlogArticleCard } from "./BlogExplorer";
 import { blogCategories } from "./articles";
 import styles from "./blog.module.css";
 
-const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.ravaaj.ir").replace(/\/$/, "");
+const SITE_URL = getPublicSiteUrl();
 const HERO_IMAGE = "/images/blog/rawag-blog-hero.webp";
 
 export const dynamic = "force-dynamic";
@@ -20,7 +21,7 @@ export const metadata: Metadata = {
   description:
     "راهنماهای رواج درباره لانچ محصول، ساخت و اعتبارسنجی MVP، معرفی محصول، جذب کاربران اولیه، بازخورد واقعی، تناسب محصول با بازار و رشد.",
   keywords: ["لانچ محصول", "MVP", "اعتبارسنجی ایده", "معرفی محصول", "کاربران اولیه", "جذب کاربر", "بازخورد واقعی", "رشد محصول", "تناسب محصول با بازار"],
-  alternates: { canonical: "/blog" },
+  alternates: { canonical: `${SITE_URL}/blog`, types: { "application/rss+xml": `${SITE_URL}/blog/feed.xml` } },
   openGraph: {
     title: "مجله رواج | لانچ، MVP، کاربران اولیه و رشد محصول",
     description:
@@ -56,7 +57,7 @@ export default async function BlogPage() {
     hasPart: articles.map((article) => ({
       "@type": "Article",
       headline: article.title,
-      url: `${SITE_URL}/blog/${article.slug}`,
+      url: `${SITE_URL}/blog/${encodeURIComponent(article.slug)}`,
     })),
   };
 

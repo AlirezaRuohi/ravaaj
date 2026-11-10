@@ -1,5 +1,5 @@
-import { BlogAdminClient } from "../_components/BlogAdminClient";
+import { redirect } from "next/navigation";
 
-export default function NewBlogArticlePage() {
-  return <BlogAdminClient mode="new" />;
+export default function LegacyNewBlogArticlePage() {
+  redirect("/admin/articles/new");
 }

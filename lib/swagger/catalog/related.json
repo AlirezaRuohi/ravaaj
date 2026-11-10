@@ -842,6 +842,115 @@
           }
         }
       }
+    },
+    "/api/blog/analytics/{id}": {
+      "post": {
+        "tags": [
+          "وبلاگ"
+        ],
+        "summary": "ثبت ناشناس بازدید و مطالعه واقعی مقاله",
+        "description": "فقط از صفحه عمومی قابل مشاهده پس از پنج ثانیه مطالعه؛ محدودسازی ترافیک ربات، ثبت تکراری روزانه و رویدادهای پیشرفت. نشست مرورگر با کوکی HttpOnly نگهداری می‌شود.",
+        "operationId": "article_analytics_public_post",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "view"
+                      },
+                      "referrer": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "progress"
+                      },
+                      "seconds": {
+                        "type": "integer"
+                      },
+                      "depth": {
+                        "type": "integer"
+                      },
+                      "completed": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "seconds",
+                      "depth",
+                      "completed"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "internal_click"
+                      }
+                    },
+                    "required": [
+                      "kind"
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "رویداد معتبر ثبت شد"
+          },
+          "204": {
+            "description": "درخواست ربات یا پیش‌بارگذاری نادیده گرفته شد"
+          },
+          "400": {
+            "description": "درخواست نامعتبر"
+          },
+          "403": {
+            "description": "مبدأ نامعتبر"
+          },
+          "404": {
+            "description": "مقاله منتشرشده پیدا نشد"
+          },
+          "409": {
+            "description": "نشست بازدید معتبر موجود نیست"
+          },
+          "429": {
+            "description": "محدودیت امنیتی ترافیک"
+          },
+          "503": {
+            "description": "سرویس ثبت آمار در دسترس نیست"
+          }
+        }
+      }
     }
   }
 }

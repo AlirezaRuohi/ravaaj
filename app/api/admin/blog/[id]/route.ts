@@ -9,8 +9,8 @@ import { stageDeletion } from "@/lib/admin/deletion-archive";
 
 export const dynamic = "force-dynamic";
 
-const READ_PERMISSIONS = ["products.view", "growth.manage", "reports.view"];
-const WRITE_PERMISSIONS = ["products.edit_review", "growth.manage"];
+const READ_PERMISSIONS = ["articles.view", "articles.manage"];
+const WRITE_PERMISSIONS = ["articles.manage"];
 
 function json(data: unknown, init?: ResponseInit) {
   return NextResponse.json(data, {
@@ -51,6 +51,11 @@ const SAFE_ARTICLE_ERRORS = new Map<string, number>([
   ["این اسلاگ قبلاً برای مقاله دیگری استفاده شده است.", 409],
   ["این اسلاگ متعلق به یکی از مقاله‌های فعلی مجله است. همان مقاله را از پنل ویرایش کنید.", 409],
   ["مقاله پیدا نشد.", 404],
+  ["برای ویرایش مقاله در فرایند بررسی یا انتشار، ابتدا آن را به پیش‌نویس برگردانید یا انتشار را متوقف کنید.", 409],
+  ["برای ویرایش مقاله در فرایند بررسی یا زمان‌بندی، ابتدا آن را به پیش‌نویس برگردانید.", 409],
+  ["مقاله جدید ابتدا باید به‌صورت پیش‌نویس ساخته شود.", 400],
+  ["تغییر وضعیت مقاله فقط از مسیر گردش‌کار انتشار مجاز است.", 409],
+  ["مقاله هم‌زمان توسط مدیر دیگری تغییر کرده است؛ صفحه را تازه‌سازی کنید.", 409],
   ["این مقاله قبلاً وارد مدیریت محتوای پنل شده است. صفحه را تازه‌سازی کنید.", 409],
   ["داده مقاله قابل خواندن نیست.", 409],
 ]);

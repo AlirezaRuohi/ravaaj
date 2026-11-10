@@ -7,7 +7,7 @@ import { getAdminSession } from "@/lib/auth/admin-auth";
 import { adminLoginPath } from "@/lib/auth/admin-entry-path";
 import { hasPermission } from "@/lib/auth/admin-rbac";
 
-const BLOG_READ_PERMISSIONS = ["products.view", "growth.manage", "reports.view"];
+const BLOG_READ_PERMISSIONS = ["articles.view", "articles.manage"];
 
 export const metadata: Metadata = {
   title: "مدیریت مجله رواج",

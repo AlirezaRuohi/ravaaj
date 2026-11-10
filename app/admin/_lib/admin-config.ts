@@ -2,7 +2,7 @@ import type { EntityKind, RavajTemplateDb } from "../_data/ravaj-template-db";
 
 export type AdminRouteConfig = {
   slug: string;
-  entity: EntityKind;
+  entity: EntityKind | "blogArticle";
   title: string;
   singular: string;
   description: string;
@@ -18,6 +18,7 @@ export const adminRoutes: AdminRouteConfig[] = [
   { slug: "system-status", entity: "incidents", title: "وضعیت سرویس‌ها", singular: "سرویس", description: "مانیتورینگ زنده سرویس‌ها، خطاها، Alertها، Jobها و Cronهای عملیاتی", group: "عملیات", badge: "Live", critical: true },
   { slug: "admins", entity: "admins", title: "مدیریت ادمین‌ها", singular: "ادمین", description: "ساخت و مدیریت حساب‌های مستقل پنل، نقش، وضعیت و ورود دومرحله‌ای", group: "سیستم", badge: "فقط سوپرادمین" },
   { slug: "queues", entity: "reviewQueues", title: "صف‌های کاری", singular: "آیتم صف", description: "تخصیص مسئول، مهلت رسیدگی، قفل پرونده، ارجاع و کارهای فوری", group: "عملیات", badge: "P0", primaryAction: "تخصیص آیتم" },
+  { slug: "articles", entity: "blogArticle", title: "مقالات مجله", singular: "مقاله", description: "مدیریت نوشته‌های مجله، ویرایش، انتشار و بایگانی بدون خروج از پنل اصلی", group: "رشد", primaryAction: "مقاله جدید" },
   { slug: "products", entity: "products", title: "محصولات", singular: "محصول", description: "بررسی انتشار، رسانه‌ها، پرداخت خارج از رواج، تگ‌ها، اتصال‌ها و سابقه تصمیم‌ها", group: "موجودیت‌ها", badge: "بررسی", primaryAction: "ثبت محصول برای کاربر یا سازمان" },
   { slug: "product-edits", entity: "productEditRequests", title: "درخواست ویرایش محتوا", singular: "درخواست ویرایش", description: "بررسی تغییرات محصولات، نیازها و همراهی‌های منتشرشده پیش از اعمال عمومی", group: "موجودیت‌ها", primaryAction: "بررسی Diff" },
   { slug: "media", entity: "mediaAssets", title: "رسانه‌ها", singular: "رسانه", description: "عکس، ویدیو، دمو، فایل و Evidence با Review مستقل", group: "موجودیت‌ها", primaryAction: "بررسی رسانه" },

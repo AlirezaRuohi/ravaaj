@@ -7,22 +7,23 @@ import {
   BookOpenText,
   ExternalLink,
   FilePlus2,
-  Link2,
   Loader2,
-  Plus,
   Save,
   Search,
   Trash2,
-  X,
 } from "lucide-react";
 import { getBlogArticleImagePath } from "@/app/blog/articleSeo";
 import { AdminPagination } from "@/app/admin/_components/AdminPagination";
 import { Badge, Button, Card, MetricCard, PageHeader, StatusBadge } from "@/app/admin/_components/AdminPrimitives";
 import { RuntimeImage } from "@/components/media/RuntimeImage";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
+import { PersianArticleEditor } from "@/components/blog/PersianArticleEditor";
+import { ArticleMediaLibrary } from "@/components/blog/ArticleMediaLibrary";
+import type { ArticleAction } from "@/lib/blog/article-workflow";
+import { sectionsToRichDocument, richDocumentToSections, type RichNode } from "@/lib/blog/rich-document";
 
 type BlogCategoryKey = "product" | "marketing" | "users" | "growth" | "operations";
-type BlogStatus = "draft" | "published" | "paused" | "removed";
+type BlogStatus = "draft" | "in_review" | "approved" | "scheduled" | "published" | "paused" | "removed";
 type ArticleLink = { label: string; url: string };
 type ArticleSection = { heading?: string; paragraphs: string[]; links: ArticleLink[] };
 
@@ -30,6 +31,8 @@ type AdminBlogArticle = {
   id: string;
   source: "legacy" | "managed";
   status: BlogStatus;
+  isPublic: boolean;
+  views30?: number;
   slug: string;
   title: string;
   excerpt: string;
@@ -38,11 +41,14 @@ type AdminBlogArticle = {
   readTimeMinutes: number;
   readTime: string;
   sections: ArticleSection[];
+  richDocument: RichNode;
   coverImage: string;
   seoTitle: string;
   seoDescription: string;
   seoKeywords: string[];
   publishedAt: string;
+  scheduledAt: string | null;
+  reviewedAt: string | null;
   updatedAt: string;
 };
 
@@ -54,10 +60,11 @@ type Draft = {
   readTimeMinutes: number;
   coverImage: string;
   sections: ArticleSection[];
+  richDocument: RichNode;
   seoTitle: string;
   seoDescription: string;
   seoKeywords: string;
-  status: "draft" | "published" | "paused";
+  status: Exclude<BlogStatus, "removed">;
 };
 
 type ListPayload = {
@@ -65,6 +72,9 @@ type ListPayload = {
   total: number;
   published: number;
   drafts: number;
+  inReview: number;
+  approved: number;
+  scheduled: number;
   paused: number;
 };
 
@@ -84,6 +94,7 @@ const EMPTY_DRAFT: Draft = {
   readTimeMinutes: 5,
   coverImage: "",
   sections: [{ heading: "", paragraphs: [""], links: [] }],
+  richDocument: { type: "doc", content: [{ type: "paragraph" }] },
   seoTitle: "",
   seoDescription: "",
   seoKeywords: "",
@@ -91,6 +102,7 @@ const EMPTY_DRAFT: Draft = {
 };
 
 const PAGE_SIZE = 12;
+const BLOG_STATUS_NAMES: Record<BlogStatus, string>={draft:"پیش‌نویس",in_review:"در انتظار بررسی",approved:"تأییدشده",scheduled:"زمان‌بندی‌شده",published:"منتشرشده",paused:"متوقف",removed:"بایگانی‌شده"};
 
 function normalizeSlug(value: string) {
   return value
@@ -112,6 +124,7 @@ function articleToDraft(article: AdminBlogArticle): Draft {
     categoryKey: article.categoryKey,
     readTimeMinutes: article.readTimeMinutes,
     coverImage: article.coverImage,
+    richDocument: article.richDocument ?? sectionsToRichDocument(article.sections),
     sections: article.sections.map((section) => ({
       heading: section.heading ?? "",
       paragraphs: section.paragraphs.length ? section.paragraphs : [""],
@@ -129,15 +142,11 @@ function cleanDraft(draft: Draft) {
     ...draft,
     slug: normalizeSlug(draft.slug),
     readTimeMinutes: Math.max(1, Math.min(90, Number(draft.readTimeMinutes) || 5)),
-    sections: draft.sections
-      .map((section) => ({
-        heading: section.heading?.trim() ?? "",
-        paragraphs: section.paragraphs.map((item) => item.trim()).filter(Boolean),
-        links: section.links
-          .map((link) => ({ label: link.label.trim(), url: link.url.trim() }))
-          .filter((link) => link.label && link.url),
-      }))
-      .filter((section) => section.paragraphs.length),
+    richDocument: draft.richDocument,
+    sections: richDocumentToSections(draft.richDocument)
+      .map((section) => ({...section,paragraphs:section.paragraphs.filter(Boolean)}))
+      .filter((section) => section.paragraphs.length)
+      .concat(!richDocumentToSections(draft.richDocument).some(x=>x.paragraphs.some(Boolean)) ? [{heading:"",paragraphs:["متن مقاله هنوز تکمیل نشده است."],links:[]}] : []),
     seoKeywords: draft.seoKeywords
       .split(/[،,\n]/g)
       .map((item) => item.trim())
@@ -147,19 +156,34 @@ function cleanDraft(draft: Draft) {
 
 function errorMessage(value: unknown) {
   if (value && typeof value === "object" && "error" in value) {
-    return String((value as { error?: unknown }).error ?? "خطای نامشخص");
+    const response = value as { error?: unknown; fields?: Record<string, string[]>; request_id?: string };
+    const labels: Record<string, string> = {
+      title: "عنوان", slug: "آدرس مقاله", excerpt: "خلاصه", categoryKey: "دسته‌بندی",
+      readTimeMinutes: "زمان مطالعه", coverImage: "تصویر کاور", sections: "محتوای مقاله",
+      seoTitle: "عنوان SEO", seoDescription: "توضیحات SEO", seoKeywords: "کلمات کلیدی", status: "وضعیت",
+    };
+    const fieldErrors = Object.entries(response.fields ?? {})
+      .flatMap(([key, errors]) => (Array.isArray(errors) ? errors.slice(0, 1) : []).map((message) => `${labels[key] ?? key}: ${message}`))
+      .slice(0, 3);
+    const details = fieldErrors.length ? ` — ${fieldErrors.join("؛ ")}` : "";
+    const reference = response.request_id ? ` (کد پیگیری: ${response.request_id})` : "";
+    return `${String(response.error ?? "خطای نامشخص")}${details}${reference}`;
   }
   return "عملیات انجام نشد.";
 }
 
-export function BlogAdminClient({ mode, id }: { mode: "list" | "new" | "edit"; id?: string }) {
-  return mode === "list" ? <BlogList /> : <BlogEditor id={id} isNew={mode === "new"} />;
+export function BlogAdminClient({ mode, id, basePath = "/admin/articles", canWrite = true, canPublish = false }: { mode: "list" | "new" | "edit"; id?: string; basePath?: string; canWrite?: boolean; canPublish?: boolean }) {
+  return mode === "list"
+    ? <BlogList basePath={basePath} canWrite={canWrite} />
+    : <BlogEditor id={id} isNew={mode === "new"} basePath={basePath} canPublish={canPublish} />;
 }
 
-function BlogList() {
+function BlogList({ basePath, canWrite }: { basePath: string; canWrite: boolean }) {
   const [payload, setPayload] = useState<ListPayload | null>(null);
   const [loading, setLoading] = useState(true);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("all");
   const [category, setCategory] = useState("all");
@@ -211,23 +235,53 @@ function BlogList() {
     setPage(1);
   }
 
+  async function removeFromList(article: AdminBlogArticle) {
+    if (!canWrite || deletingId || !window.confirm(`مقاله «${article.title}» به بایگانی منتقل شود؟ امکان بازیابی از بخش بایگانی وجود دارد.`)) return;
+    setDeletingId(article.id);
+    setError("");
+    setMessage("");
+    try {
+      const response = await fetch(`/api/admin/blog/${encodeURIComponent(article.id)}`, { method: "DELETE" });
+      const body = await response.json();
+      if (!response.ok) throw new Error(errorMessage(body));
+      setPayload((current) => current && ({
+        ...current,
+        data: current.data.filter((item) => item.id !== article.id),
+        total: current.total - 1,
+        published: current.published - Number(article.status === "published"),
+        drafts: current.drafts - Number(article.status === "draft"),
+        paused: current.paused - Number(article.status === "paused"),
+      }));
+      setMessage("مقاله به بایگانی منتقل شد و از نمایش عمومی خارج شد.");
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "انتقال مقاله به بایگانی انجام نشد.");
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
   return (
     <>
       <PageHeader
         title="مقالات مجله"
         description="ساخت، ویرایش، پیش‌نویس و انتشار مقاله‌های مجله رواج همراه با تنظیمات SEO و محتوای ساختاریافته."
         badge="CMS"
-        action={
-          <Link href="/blog-admin/new" className="inline-flex h-11 items-center gap-2 rounded-xl bg-violet-700 px-4 text-sm font-black text-white hover:bg-violet-800">
+        action={<div className="flex flex-wrap items-center gap-2">
+          <Link href={`${basePath}/seo`} className="inline-flex h-11 items-center gap-2 rounded-xl border border-violet-200 bg-white px-4 text-sm font-black text-violet-700 hover:bg-violet-50">بررسی سئوی مقالات</Link>
+          <Link href={`${basePath}/analytics`} className="inline-flex h-11 items-center gap-2 rounded-xl border border-violet-200 bg-white px-4 text-sm font-black text-violet-700 hover:bg-violet-50">آمار بازدید مقالات</Link>
+          {canWrite ? <Link href={`${basePath}/new`} className="inline-flex h-11 items-center gap-2 rounded-xl bg-violet-700 px-4 text-sm font-black text-white hover:bg-violet-800">
             <FilePlus2 className="h-4 w-4" /> مقاله جدید
-          </Link>
-        }
+          </Link> : null}
+        </div>}
       />
 
       <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <MetricCard title="همه مقاله‌ها" value={(payload?.total ?? 0).toLocaleString("fa-IR")} icon={<BookOpenText className="h-4 w-4" />} />
         <MetricCard title="منتشرشده" value={(payload?.published ?? 0).toLocaleString("fa-IR")} tone="emerald" />
         <MetricCard title="پیش‌نویس" value={(payload?.drafts ?? 0).toLocaleString("fa-IR")} tone="amber" />
+        <MetricCard title="در انتظار بررسی" value={(payload?.inReview ?? 0).toLocaleString("fa-IR")} tone="amber" />
+        <MetricCard title="تأییدشده" value={(payload?.approved ?? 0).toLocaleString("fa-IR")} tone="emerald" />
+        <MetricCard title="زمان‌بندی‌شده" value={(payload?.scheduled ?? 0).toLocaleString("fa-IR")} tone="violet" />
         <MetricCard title="متوقف" value={(payload?.paused ?? 0).toLocaleString("fa-IR")} tone="slate" />
       </div>
 
@@ -244,6 +298,9 @@ function BlogList() {
               <option value="all">همه وضعیت‌ها</option>
               <option value="published">منتشرشده</option>
               <option value="draft">پیش‌نویس</option>
+              <option value="in_review">در انتظار بررسی</option>
+              <option value="approved">تأیید شده</option>
+              <option value="scheduled">زمان‌بندی شده</option>
               <option value="paused">متوقف</option>
             </select>
           </Field>
@@ -258,6 +315,7 @@ function BlogList() {
       </Card>
 
       {error ? <Notice tone="error">{error}</Notice> : null}
+      {message ? <Notice tone="success">{message}</Notice> : null}
       {loading ? (
         <Card className="grid min-h-48 place-items-center p-6 text-slate-500"><Loader2 className="h-6 w-6 animate-spin" /></Card>
       ) : visible.length ? (
@@ -268,7 +326,7 @@ function BlogList() {
                 <RuntimeImage src={article.coverImage || getBlogArticleImagePath(article.slug)} alt={`کاور ${article.title}`} width={1200} height={630} loading="lazy" className="h-full min-h-36 w-full object-cover" />
                 <div className="flex min-w-0 flex-col gap-3 p-4 sm:p-5">
                   <div className="flex flex-wrap items-center gap-2">
-                    <StatusBadge status={article.status} />
+                    <StatusBadge status={article.status} /><span className="text-[10px] font-black text-violet-700">{BLOG_STATUS_NAMES[article.status]}</span>
                     <Badge tone="violet">{article.category}</Badge>
                     <Badge tone={article.source === "legacy" ? "slate" : "blue"}>{article.source === "legacy" ? "محتوای فعلی" : "CMS"}</Badge>
                   </div>
@@ -277,12 +335,22 @@ function BlogList() {
                     <p className="mt-1 line-clamp-2 text-xs font-bold leading-6 text-slate-500">{article.excerpt}</p>
                   </div>
                   <div className="mt-auto flex flex-wrap items-center justify-between gap-3">
-                    <span className="truncate text-[11px] font-bold text-slate-400" dir="ltr">/blog/{article.slug}</span>
+                    <div className="flex flex-col gap-1">
+                      <span className="truncate text-[11px] font-bold text-slate-400" dir="ltr">/blog/{article.slug}</span>
+                      <Link href={`${basePath}/analytics?articleId=${encodeURIComponent(article.id)}`} className="text-[11px] font-bold text-violet-700 underline-offset-2 hover:underline">۳۰ روز اخیر: {(article.views30 ?? 0).toLocaleString("fa-IR")} بازدید • جزئیات</Link>
+                    </div>
                     <div className="flex gap-2">
-                      {article.status === "published" ? (
+                      {article.isPublic ? (
                         <Link href={`/blog/${article.slug}`} target="_blank" className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-black text-slate-600 hover:bg-slate-50"><ExternalLink className="h-3.5 w-3.5" /> مشاهده</Link>
                       ) : null}
-                      <Link href={`/blog-admin/${encodeURIComponent(article.id)}`} className="inline-flex h-9 items-center rounded-xl bg-violet-700 px-3 text-xs font-black text-white hover:bg-violet-800">ویرایش مقاله</Link>
+                      {canWrite ? (
+                        <>
+                          <Link href={`${basePath}/${encodeURIComponent(article.id)}`} className="inline-flex h-9 items-center rounded-xl bg-violet-700 px-3 text-xs font-black text-white hover:bg-violet-800">ویرایش مقاله</Link>
+                          <button type="button" disabled={Boolean(deletingId)} onClick={() => void removeFromList(article)} className="inline-flex h-9 items-center gap-1 rounded-xl border border-rose-200 px-3 text-xs font-black text-rose-700 hover:bg-rose-50 disabled:opacity-50">
+                            {deletingId === article.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />} بایگانی
+                          </button>
+                        </>
+                      ) : null}
                     </div>
                   </div>
                 </div>
@@ -301,7 +369,7 @@ function BlogList() {
   );
 }
 
-function BlogEditor({ id, isNew }: { id?: string; isNew: boolean }) {
+function BlogEditor({ id, isNew, basePath, canPublish }: { id?: string; isNew: boolean; basePath: string; canPublish: boolean }) {
   const router = useRouter();
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
   const [article, setArticle] = useState<AdminBlogArticle | null>(null);
@@ -310,6 +378,11 @@ function BlogEditor({ id, isNew }: { id?: string; isNew: boolean }) {
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [draftReady, setDraftReady] = useState(false);
+  const [localSavedAt, setLocalSavedAt] = useState("");
+  const [workflowing, setWorkflowing] = useState<ArticleAction | null>(null);
+  const [scheduleLocal, setScheduleLocal] = useState("");
+  const storageKey = `ravaaj:article-editor:${id || "new"}`;
 
   useEffect(() => {
     if (isNew || !id) return;
@@ -323,6 +396,7 @@ function BlogEditor({ id, isNew }: { id?: string; isNew: boolean }) {
           const loaded = body.data as AdminBlogArticle;
           setArticle(loaded);
           setDraft(articleToDraft(loaded));
+          if(loaded.scheduledAt){const d=new Date(loaded.scheduledAt);setScheduleLocal(new Date(d.getTime()-d.getTimezoneOffset()*60_000).toISOString().slice(0,16));}
           setError("");
         }
       } catch (loadError) {
@@ -337,14 +411,36 @@ function BlogEditor({ id, isNew }: { id?: string; isNew: boolean }) {
     };
   }, [id, isNew]);
 
-  const coverPreview = draft.coverImage.trim() || (draft.slug.trim() ? getBlogArticleImagePath(normalizeSlug(draft.slug)) : "");
+  useEffect(() => {
+    if (loading) return;
+    // Schedule state updates after the effect to satisfy the project's quality gate.
+    const cancel = scheduleEffectTask(() => {
+      try {
+        const saved = window.localStorage.getItem(storageKey);
+        if (saved) {
+          const entry = JSON.parse(saved) as { savedAt?: number; draft?: Draft };
+          const remoteTime = article ? Date.parse(article.updatedAt) || 0 : 0;
+          if (entry.draft && typeof entry.savedAt === "number" && entry.savedAt > remoteTime + 1000
+            && window.confirm("پیش‌نویس ذخیره‌شده در این مرورگر پیدا شد. مایلید آن را بازیابی کنید؟")) {
+            setDraft(entry.draft);
+            setMessage("پیش‌نویس محلی بازیابی شد؛ برای ثبت آن روی سرور دکمه ذخیره را بزنید.");
+          }
+        }
+      } catch { /* Private browsing may deny local storage. */ }
+      setDraftReady(true);
+    });
+    return cancel;
+  }, [loading, storageKey, article]);
 
-  function updateSection(index: number, updater: (section: ArticleSection) => ArticleSection) {
-    setDraft((current) => ({
-      ...current,
-      sections: current.sections.map((section, sectionIndex) => sectionIndex === index ? updater(section) : section),
-    }));
-  }
+  useEffect(() => {
+    if(!draftReady || loading || saving) return;
+    const timer=window.setTimeout(()=>{
+      try{window.localStorage.setItem(storageKey,JSON.stringify({savedAt:Date.now(),draft}));setLocalSavedAt("پیش‌نویس موقت در این مرورگر نگهداری شد.");}catch{/* Storage quota or private mode: explicit server save stays available. */}
+    },1100);
+    return ()=>window.clearTimeout(timer);
+  },[draft,draftReady,loading,saving,storageKey]);
+
+  const coverPreview = draft.coverImage.trim() || (draft.slug.trim() ? getBlogArticleImagePath(normalizeSlug(draft.slug)) : "");
 
   async function save() {
     setSaving(true);
@@ -363,7 +459,9 @@ function BlogEditor({ id, isNew }: { id?: string; isNew: boolean }) {
       setArticle(saved);
       setDraft(articleToDraft(saved));
       setMessage(String(body.message ?? "تغییرات ذخیره شد."));
-      if (isNew) router.replace(`/blog-admin/${encodeURIComponent(saved.id)}`);
+      try{window.localStorage.removeItem(storageKey);}catch{}
+      setLocalSavedAt("");
+      if (isNew) router.replace(`${basePath}/${encodeURIComponent(saved.id)}`);
       router.refresh();
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : "ذخیره مقاله انجام نشد.");
@@ -372,15 +470,33 @@ function BlogEditor({ id, isNew }: { id?: string; isNew: boolean }) {
     }
   }
 
+  async function workflow(action:ArticleAction) {
+    if(!article||!id||saving||workflowing)return;
+    if(!window.confirm("وضعیت مقاله تغییر می‌کند. تغییرات متن را ابتدا ذخیره کرده‌اید؟"))return;
+    setWorkflowing(action);setError("");setMessage("");
+    try {
+      const scheduledAt=action==="schedule" && scheduleLocal ? new Date(scheduleLocal).toISOString() : undefined;
+      const reason=action==="reject" ? window.prompt("دلیل بازگشت مقاله برای اصلاح:","") ?? "" : "";
+      const response=await fetch(`/api/admin/blog/${encodeURIComponent(id)}/workflow`,{
+        method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,scheduledAt,reason}),
+      });
+      const data=await response.json();
+      if(!response.ok)throw new Error(errorMessage(data));
+      const saved=data.data as AdminBlogArticle;
+      setArticle(saved);setDraft(articleToDraft(saved));setMessage(String(data.message??"وضعیت مقاله تغییر کرد."));router.refresh();
+    }catch(e){setError(e instanceof Error?e.message:"تغییر وضعیت انجام نشد.");}
+    finally{setWorkflowing(null);}
+  }
+
   async function remove() {
-    if (!id || !window.confirm("این مقاله از انتشار خارج و از فهرست مدیریت حذف شود؟")) return;
+    if (!id || !window.confirm("این مقاله از نمایش عمومی خارج و به بایگانی قابل بازیابی منتقل شود؟")) return;
     setDeleting(true);
     setError("");
     try {
       const response = await fetch(`/api/admin/blog/${encodeURIComponent(id)}`, { method: "DELETE" });
       const body = await response.json();
       if (!response.ok) throw new Error(errorMessage(body));
-      router.push("/blog-admin");
+      router.push(basePath);
       router.refresh();
     } catch (removeError) {
       setError(removeError instanceof Error ? removeError.message : "حذف مقاله انجام نشد.");
@@ -397,7 +513,7 @@ function BlogEditor({ id, isNew }: { id?: string; isNew: boolean }) {
         title={isNew ? "مقاله جدید" : "ویرایش مقاله"}
         description="متن مقاله، بخش‌ها، لینک‌ها، تصویر کاور و اطلاعات SEO را از همین صفحه مدیریت کنید."
         badge={article?.source === "legacy" ? "ورود محتوای فعلی به CMS" : undefined}
-        back={{ href: "/blog-admin", label: "برگشت به مقالات" }}
+        back={{ href: basePath, label: "برگشت به مقالات" }}
         action={article?.status === "published" ? <Link href={`/blog/${article.slug}`} target="_blank" className="inline-flex h-11 items-center gap-2 rounded-xl border border-violet-200 bg-white px-4 text-sm font-black text-violet-700 hover:bg-violet-50"><ExternalLink className="h-4 w-4" /> مشاهده عمومی</Link> : undefined}
       />
       {error ? <Notice tone="error">{error}</Notice> : null}
@@ -418,20 +534,13 @@ function BlogEditor({ id, isNew }: { id?: string; isNew: boolean }) {
               <Field label="دسته‌بندی"><select value={draft.categoryKey} onChange={(event) => setDraft((current) => ({ ...current, categoryKey: event.target.value as BlogCategoryKey }))} className="admin-search-input">{CATEGORIES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></Field>
               <Field label="خلاصه مقاله" hint={`${draft.excerpt.length.toLocaleString("fa-IR")} / ۶۰۰`} className="sm:col-span-2"><textarea value={draft.excerpt} onChange={(event) => setDraft((current) => ({ ...current, excerpt: event.target.value }))} className="admin-search-input min-h-28 resize-y py-3" maxLength={600} /></Field>
               <Field label="زمان مطالعه (دقیقه)"><input type="number" min={1} max={90} value={draft.readTimeMinutes} onChange={(event) => setDraft((current) => ({ ...current, readTimeMinutes: Number(event.target.value) }))} className="admin-search-input" /></Field>
-              <Field label="وضعیت انتشار"><select value={draft.status} onChange={(event) => setDraft((current) => ({ ...current, status: event.target.value as Draft["status"] }))} className="admin-search-input"><option value="draft">پیش‌نویس</option><option value="published">منتشرشده</option><option value="paused">متوقف</option></select></Field>
+              <Field label="وضعیت انتشار"><div className="admin-search-input flex items-center bg-slate-50 text-xs font-black">{({draft:"پیش‌نویس",in_review:"در انتظار بررسی",approved:"تأییدشده",scheduled:"زمان‌بندی‌شده",published:"منتشرشده",paused:"متوقف"})[draft.status]}</div></Field>
             </div>
           </Card>
 
           <Card className="p-4 sm:p-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div><h2 className="text-sm font-black text-slate-900">محتوای مقاله</h2><p className="mt-1 text-xs font-bold text-slate-500">عنوان، پاراگراف و لینک مرتبط را برای هر بخش مدیریت کنید.</p></div>
-              <Button type="button" variant="secondary" size="sm" onClick={() => setDraft((current) => ({ ...current, sections: [...current.sections, { heading: "", paragraphs: [""], links: [] }] }))}><Plus className="h-4 w-4" /> افزودن بخش</Button>
-            </div>
-            <div className="mt-4 space-y-4">
-              {draft.sections.map((section, sectionIndex) => (
-                <SectionEditor key={sectionIndex} section={section} sectionIndex={sectionIndex} sectionCount={draft.sections.length} updateSection={updateSection} removeSection={() => setDraft((current) => ({ ...current, sections: current.sections.filter((_, index) => index !== sectionIndex) }))} />
-              ))}
-            </div>
+            <div className="mb-4"><h2 className="text-sm font-black text-slate-900">ویرایشگر حرفه‌ای مقاله</h2><p className="mt-1 text-xs font-bold text-slate-500">نوشتن فارسی و انگلیسی، تیترها، لینک، جدول، تصویر، کد و پیش‌نمایش.</p></div>
+            <PersianArticleEditor value={draft.richDocument} onChange={(richDocument) => setDraft(current=>({...current,richDocument}))}/>
           </Card>
 
           <Card className="p-4 sm:p-5">
@@ -451,55 +560,34 @@ function BlogEditor({ id, isNew }: { id?: string; isNew: boolean }) {
             <div className="p-4"><input value={draft.coverImage} onChange={(event) => setDraft((current) => ({ ...current, coverImage: event.target.value }))} placeholder="/media/... یا https://..." className="admin-search-input" dir="ltr" /></div>
           </Card>
 
+          <ArticleMediaLibrary
+            onCover={url=>setDraft(old=>({...old,coverImage:url}))}
+            onInline={(url,alt,caption)=>setDraft(old=>({...old,richDocument:{...old.richDocument,content:[...(old.richDocument.content??[]),{type:"image",attrs:{src:url,alt,title:caption}},{type:"paragraph"}]}}))}
+          />
           <Card className="p-4">
-            <h2 className="text-sm font-black text-slate-900">انتشار</h2>
+            <h2 className="text-sm font-black text-slate-900">انتشار و بررسی</h2>
             {article ? <div className="mt-3 flex flex-wrap gap-2"><StatusBadge status={article.status} /><Badge tone={article.source === "legacy" ? "slate" : "blue"}>{article.source === "legacy" ? "محتوای فعلی" : "CMS"}</Badge></div> : null}
-            <Button className="mt-4 w-full" onClick={save} disabled={saving || deleting}>{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}{isNew ? "ساخت مقاله" : "ذخیره تغییرات"}</Button>
+            {article && !isNew ? <Link href={`${basePath}/${encodeURIComponent(article.id)}/preview`} target="_blank" className="mt-3 flex w-full justify-center rounded-xl border border-violet-200 p-3 text-xs font-black text-violet-700">پیش‌نمایش خصوصی مقاله</Link> : null}
+            <Button className="mt-4 w-full" onClick={save} disabled={saving || deleting || ["in_review","approved","scheduled","published"].includes(article?.status??"")} >{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}{isNew ? "ساخت مقاله" : "ذخیره تغییرات"}</Button>
+            {article && !isNew ? <div className="mt-4 space-y-2 border-t border-violet-100 pt-4">
+              <p className="text-xs font-bold leading-6 text-slate-500">متن را پیش از تغییر وضعیت ذخیره کنید. ویرایش محتوای تأییدشده یا زمان‌بندی‌شده فقط پس از بازگشت به پیش‌نویس ممکن است.</p>
+              {(["draft","paused"].includes(article.status))?<Button className="w-full" variant="secondary" onClick={()=>void workflow("submit_review")} disabled={!!workflowing}>ارسال برای بررسی</Button>:null}
+              {article.status==="in_review"?<div className="flex gap-2">{canPublish?<Button className="flex-1" onClick={()=>void workflow("approve")} disabled={!!workflowing}>تأیید مقاله</Button>:null}{canPublish?<Button className="flex-1" variant="secondary" onClick={()=>void workflow("reject")} disabled={!!workflowing}>بازگشت برای اصلاح</Button>:null}<Button className="flex-1" variant="ghost" onClick={()=>void workflow("withdraw")} disabled={!!workflowing}>انصراف</Button></div>:null}
+              {["approved","scheduled"].includes(article.status) && canPublish?<label className="block text-xs font-bold text-slate-600">زمان انتشار (منطقه زمانی مرورگر شما)<input type="datetime-local" className="admin-search-input mt-1" value={scheduleLocal} onChange={e=>setScheduleLocal(e.target.value)}/></label>:null}
+              {canPublish && ["approved","scheduled","paused"].includes(article.status)?<div className="flex gap-2">
+                <Button className="flex-1" onClick={()=>void workflow("publish")} disabled={!!workflowing}>انتشار فوری</Button>
+                {["approved","scheduled"].includes(article.status)?<Button className="flex-1" variant="secondary" onClick={()=>void workflow("schedule")} disabled={!!workflowing||!scheduleLocal}>زمان‌بندی</Button>:null}
+              </div>:null}
+              {["approved","scheduled"].includes(article.status)?<Button className="w-full" variant="ghost" onClick={()=>void workflow("withdraw")} disabled={!!workflowing}>بازگرداندن به پیش‌نویس</Button>:null}
+              {canPublish && ["published","scheduled"].includes(article.status)?<Button className="w-full" variant="secondary" onClick={()=>void workflow("pause")} disabled={!!workflowing}>توقف نمایش عمومی</Button>:null}
+            </div>:null}
             {!isNew ? <Button className="mt-2 w-full" variant="danger" onClick={remove} disabled={saving || deleting}>{deleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}حذف مقاله</Button> : null}
-            <Link href="/blog-admin" className="mt-2 inline-flex h-10 w-full items-center justify-center rounded-xl text-xs font-black text-slate-500 hover:bg-slate-50">انصراف</Link>
+            {localSavedAt ? <p role="status" className="mt-3 text-center text-[11px] font-bold leading-6 text-slate-500">{localSavedAt}<br/>انتشار و ذخیره در سایت فقط با دکمه بالا انجام می‌شود.</p>:null}
+            <Link href={basePath} className="mt-2 inline-flex h-10 w-full items-center justify-center rounded-xl text-xs font-black text-slate-500 hover:bg-slate-50">انصراف</Link>
           </Card>
         </div>
       </div>
     </>
-  );
-}
-
-function SectionEditor({ section, sectionIndex, sectionCount, updateSection, removeSection }: {
-  section: ArticleSection;
-  sectionIndex: number;
-  sectionCount: number;
-  updateSection: (index: number, updater: (section: ArticleSection) => ArticleSection) => void;
-  removeSection: () => void;
-}) {
-  return (
-    <div className="rounded-2xl border border-violet-100 bg-violet-50/30 p-4">
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-xs font-black text-violet-700">بخش {(sectionIndex + 1).toLocaleString("fa-IR")}</span>
-        <button type="button" onClick={removeSection} disabled={sectionCount <= 1} className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-30" aria-label="حذف بخش"><Trash2 className="h-4 w-4" /></button>
-      </div>
-      <input value={section.heading ?? ""} onChange={(event) => updateSection(sectionIndex, (current) => ({ ...current, heading: event.target.value }))} placeholder="عنوان بخش (اختیاری)" className="admin-search-input mt-3" maxLength={180} />
-      <div className="mt-3 space-y-2">
-        {section.paragraphs.map((paragraph, paragraphIndex) => (
-          <div key={paragraphIndex} className="flex items-start gap-2">
-            <textarea value={paragraph} onChange={(event) => updateSection(sectionIndex, (current) => ({ ...current, paragraphs: current.paragraphs.map((item, index) => index === paragraphIndex ? event.target.value : item) }))} placeholder="متن پاراگراف…" className="admin-search-input min-h-28 flex-1 resize-y py-3" maxLength={6000} />
-            <button type="button" onClick={() => updateSection(sectionIndex, (current) => ({ ...current, paragraphs: current.paragraphs.filter((_, index) => index !== paragraphIndex) }))} disabled={section.paragraphs.length <= 1} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-30" aria-label="حذف پاراگراف"><X className="h-4 w-4" /></button>
-          </div>
-        ))}
-        <Button type="button" variant="ghost" size="sm" onClick={() => updateSection(sectionIndex, (current) => ({ ...current, paragraphs: [...current.paragraphs, ""] }))}><Plus className="h-4 w-4" /> پاراگراف جدید</Button>
-      </div>
-      <div className="mt-4 border-t border-violet-100 pt-4">
-        <div className="mb-2 flex items-center justify-between gap-2"><span className="inline-flex items-center gap-1.5 text-xs font-black text-slate-600"><Link2 className="h-3.5 w-3.5" /> لینک‌های این بخش</span><Button type="button" variant="ghost" size="sm" onClick={() => updateSection(sectionIndex, (current) => ({ ...current, links: [...current.links, { label: "", url: "" }] }))}><Plus className="h-4 w-4" /> لینک</Button></div>
-        <div className="space-y-2">
-          {section.links.map((link, linkIndex) => (
-            <div key={linkIndex} className="grid gap-2 sm:grid-cols-[minmax(0,.8fr)_minmax(0,1.2fr)_40px]">
-              <input value={link.label} onChange={(event) => updateSection(sectionIndex, (current) => ({ ...current, links: current.links.map((item, index) => index === linkIndex ? { ...item, label: event.target.value } : item) }))} placeholder="متن لینک" className="admin-search-input" />
-              <input value={link.url} onChange={(event) => updateSection(sectionIndex, (current) => ({ ...current, links: current.links.map((item, index) => index === linkIndex ? { ...item, url: event.target.value } : item) }))} placeholder="/products یا https://…" className="admin-search-input" dir="ltr" />
-              <button type="button" onClick={() => updateSection(sectionIndex, (current) => ({ ...current, links: current.links.filter((_, index) => index !== linkIndex) }))} className="grid h-10 w-10 place-items-center rounded-xl text-slate-400 hover:bg-rose-50 hover:text-rose-600" aria-label="حذف لینک"><Trash2 className="h-4 w-4" /></button>
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
   );
 }
 

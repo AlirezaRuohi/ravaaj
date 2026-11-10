@@ -746,6 +746,199 @@
           }
         }
       }
+    },
+    "/api/admin/blog/{id}/workflow": {
+      "post": {
+        "tags": [
+          "وبلاگ"
+        ],
+        "summary": "article editorial workflow",
+        "description": "گردش‌کار مقاله با مجوز articles.manage؛ تأیید، انتشار و توقف با articles.publish. ثبت Audit و Revision.",
+        "operationId": "admin_blog_article_editorial_workflow_post",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "نتیجه درخواست",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "درخواست نامعتبر"
+          },
+          "401": {
+            "description": "نشست مدیریتی الزامی است"
+          },
+          "403": {
+            "description": "مجوز ناکافی"
+          },
+          "409": {
+            "description": "تعارض وضعیت یا نسخه"
+          }
+        }
+      }
+    },
+    "/api/admin/blog/media": {
+      "get": {
+        "tags": [
+          "وبلاگ"
+        ],
+        "summary": "article media library",
+        "description": "فهرست رسانه‌های تصویری عمومی برای مدیران محتوا و با کنترل دسترسی.",
+        "operationId": "admin_blog_article_media_library_get",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "نتیجه درخواست",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "درخواست نامعتبر"
+          },
+          "401": {
+            "description": "نشست مدیریتی الزامی است"
+          },
+          "403": {
+            "description": "مجوز ناکافی"
+          },
+          "409": {
+            "description": "تعارض وضعیت یا نسخه"
+          }
+        }
+      }
+    },
+    "/api/admin/blog/media/upload": {
+      "post": {
+        "tags": [
+          "وبلاگ"
+        ],
+        "summary": "article image upload",
+        "description": "آپلود مدیریت‌شده تصویر مقاله با کنترل مجوز، محدودیت اندازه و ذخیره در کتابخانه رسانه.",
+        "operationId": "admin_blog_article_image_upload_post",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "نتیجه درخواست",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "درخواست نامعتبر"
+          },
+          "401": {
+            "description": "نشست مدیریتی الزامی است"
+          },
+          "403": {
+            "description": "مجوز ناکافی"
+          },
+          "409": {
+            "description": "تعارض وضعیت یا نسخه"
+          }
+        }
+      }
+    },
+    "/api/admin/blog/analytics": {
+      "get": {
+        "tags": [
+          "وبلاگ"
+        ],
+        "summary": "داشبورد معتبر بازدید و تعامل مقالات",
+        "description": "آمار ۲۴ساعته، ۷/۳۰روزه، بازدیدکننده یکتای تقریبی، زمان مطالعه، پایان مقاله، منابع و نمودار روزانه. فقط برای ادمین دارای مجوز مشاهده مقالات.",
+        "operationId": "admin_blog_analytics_get",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "articleId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "شناسه مقاله برای مشاهده گزارش اختصاصی؛ بدون این مقدار نمای کلی برمی‌گردد."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "گزارش آمار مقالات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "شناسه نامعتبر"
+          },
+          "401": {
+            "description": "ورود مدیر لازم است"
+          },
+          "403": {
+            "description": "مجوز مشاهده مقالات وجود ندارد"
+          },
+          "503": {
+            "description": "سرویس آمار در دسترس نیست"
+          }
+        }
+      }
     }
   }
 }

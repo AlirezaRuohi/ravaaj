@@ -15,7 +15,7 @@ type NeedCandidate = { id: string; slug: string; metadata: unknown };
 type CampaignCandidate = { id: string; slug: string; metadata: unknown };
 
 export type MediaReference = {
-  entity: "product" | "need" | "campaign" | "user";
+  entity: "product" | "need" | "campaign" | "user" | "article";
   id: string;
   slug?: string;
   field: string;
@@ -95,6 +95,8 @@ export async function findMediaReferences(rawUrl: string): Promise<MediaReferenc
   if (!url) return [];
   const { products, needs, campaigns, campaignMedia, users } = await candidateRows(url);
   const refs: MediaReference[] = [];
+  const articleMedia = await prisma.articleMedia.findMany({where:{url},select:{articleId:true,role:true,article:{select:{slug:true}}}});
+  for(const m of articleMedia) refs.push({entity:"article",id:m.articleId,slug:m.article.slug,field:`media.${m.role}`});
 
   for (const product of products) {
     if (text(product.coverImage) === url) {
@@ -135,6 +137,8 @@ export async function findMediaReferences(rawUrl: string): Promise<MediaReferenc
 export async function detachMediaReferences(rawUrl: string) {
   const url = rawUrl.trim();
   if (!url) return { detached: 0 };
+  const articleMedia=await prisma.articleMedia.count({where:{url}});
+  if(articleMedia)throw new Error("این تصویر در مقاله رواج استفاده می‌شود؛ ابتدا مرجع تصویر را از مقاله حذف کنید.");
   const { products, needs, campaigns, campaignMedia, users } = await candidateRows(url);
   const operations: Prisma.PrismaPromise<unknown>[] = [];
 

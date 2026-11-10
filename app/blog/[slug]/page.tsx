@@ -1,21 +1,25 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, CalendarDays, ExternalLink } from "lucide-react";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import RavajFooter from "@/components/layout/Footer";
 import RavajHeader from "@/components/layout/PublicHeader";
 import { RuntimeImage } from "@/components/media/RuntimeImage";
+import { ArticleRichContent } from "@/components/blog/ArticleRichContent";
+import { ArticleReadingTracker } from "@/components/blog/ArticleReadingTracker";
 import {
   getBlogArticleCoverPath,
+  getBlogArticleRedirectBySlug,
   getPublicBlogArticleBySlug,
   listPublishedBlogArticles,
 } from "@/lib/blog/article-store";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
 import { blogCategoryHubSlug } from "@/lib/seo/product-category-hubs";
 import { getQualifiedProductCategoryHub } from "@/lib/seo/product-category-data";
+import { getPublicSiteUrl } from "@/lib/site-url";
 import styles from "../blog.module.css";
 
-const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.ravaaj.ir").replace(/\/$/, "");
+const SITE_URL = getPublicSiteUrl();
 
 const LEGACY_SEO_TITLES: Record<string, string> = {
   "get-useful-user-feedback": "چطور بازخورد مفید کاربران بگیریم؟",
@@ -42,6 +46,7 @@ export async function generateMetadata({
   if (!article) return {};
 
   const imagePath = getBlogArticleCoverPath(article);
+  const articleUrl = `${SITE_URL}/blog/${encodeURIComponent(article.slug)}`;
   const seoTitle = article.source === "legacy"
     ? LEGACY_SEO_TITLES[article.slug] || article.seoTitle || article.title
     : article.seoTitle || article.title;
@@ -50,11 +55,11 @@ export async function generateMetadata({
     title: `${seoTitle} | مجله رواج`,
     description: article.seoDescription || article.excerpt,
     keywords: article.seoKeywords,
-    alternates: { canonical: `/blog/${article.slug}` },
+    alternates: { canonical: articleUrl },
     openGraph: {
       title: seoTitle,
       description: article.seoDescription || article.excerpt,
-      url: `/blog/${article.slug}`,
+      url: articleUrl,
       type: "article",
       siteName: "رواج",
       locale: "fa_IR",
@@ -88,10 +93,15 @@ export default async function BlogArticlePage({
   const { slug } = await params;
   const article = await getPublicBlogArticleBySlug(slug);
 
-  if (!article) notFound();
+  if (!article) {
+    const newSlug = await getBlogArticleRedirectBySlug(slug);
+    if (newSlug) permanentRedirect(`/blog/${encodeURIComponent(newSlug)}`);
+    notFound();
+  }
 
   const imagePath = getBlogArticleCoverPath(article);
   const imageUrl = absoluteUrl(imagePath);
+  const articleUrl = `${SITE_URL}/blog/${encodeURIComponent(article.slug)}`;
   const publishedLabel = new Intl.DateTimeFormat("fa-IR", {
     year: "numeric",
     month: "long",
@@ -124,7 +134,7 @@ export default async function BlogArticlePage({
         datePublished: article.publishedAt,
         dateModified: article.updatedAt,
         inLanguage: "fa-IR",
-        mainEntityOfPage: `${SITE_URL}/blog/${article.slug}`,
+        mainEntityOfPage: articleUrl,
         articleSection: article.category,
         keywords: article.seoKeywords.join(", "),
         author: { "@id": `${SITE_URL}#organization` },
@@ -135,7 +145,7 @@ export default async function BlogArticlePage({
         itemListElement: [
           { "@type": "ListItem", position: 1, name: "خانه", item: SITE_URL },
           { "@type": "ListItem", position: 2, name: "مجله رواج", item: `${SITE_URL}/blog` },
-          { "@type": "ListItem", position: 3, name: article.title, item: `${SITE_URL}/blog/${article.slug}` },
+          { "@type": "ListItem", position: 3, name: article.title, item: articleUrl },
         ],
       },
     ],
@@ -148,8 +158,9 @@ export default async function BlogArticlePage({
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(structuredData) }}
       />
       <RavajHeader />
+      <ArticleReadingTracker articleId={article.id} />
       <main dir="rtl" lang="fa" className={`${styles.page} ${styles.articlePage}`}>
-        <article className={styles.articleShell} data-category={article.categoryKey}>
+        <article className={styles.articleShell} data-category={article.categoryKey} data-article-reading-shell>
           <nav aria-label="مسیر صفحه" className="mb-5 flex flex-wrap items-center gap-2 text-xs font-bold text-slate-500">
             <Link href="/" className="transition hover:text-violet-700">خانه</Link>
             <span aria-hidden="true">/</span>
@@ -185,34 +196,8 @@ export default async function BlogArticlePage({
             fetchPriority="high"
           />
 
-          <div className={styles.articleBody}>
-            {article.sections.map((section, index) => (
-              <section key={`${article.slug}-${index}`} className={styles.articleSection}>
-                {section.heading ? <h2>{section.heading}</h2> : null}
-                {section.paragraphs.map((paragraph, paragraphIndex) => (
-                  <p key={`${article.slug}-${index}-${paragraphIndex}`}>{paragraph}</p>
-                ))}
-                {section.links.length ? (
-                  <div className="mt-5 flex flex-wrap gap-2" aria-label="لینک‌های مرتبط با این بخش">
-                    {section.links.map((link) => {
-                      const external = /^https?:\/\//i.test(link.url);
-                      return (
-                        <Link
-                          key={`${link.label}-${link.url}`}
-                          href={link.url}
-                          target={external ? "_blank" : undefined}
-                          rel={external ? "noopener noreferrer" : undefined}
-                          className="inline-flex items-center gap-1.5 rounded-xl border border-violet-100 bg-violet-50/70 px-3 py-2 text-xs font-black text-violet-700 transition hover:border-violet-300 hover:bg-violet-100"
-                        >
-                          {link.label}
-                          {external ? <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" /> : <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />}
-                        </Link>
-                      );
-                    })}
-                  </div>
-                ) : null}
-              </section>
-            ))}
+          <div className={styles.articleBody} data-article-reading-body>
+            <ArticleRichContent document={article.richDocument} />
           </div>
 
           {qualifiedHub ? (
@@ -246,7 +231,7 @@ export default async function BlogArticlePage({
               {relatedArticles.map((related) => (
                 <Link
                   key={related.slug}
-                  href={`/blog/${related.slug}`}
+                  href={`/blog/${encodeURIComponent(related.slug)}`}
                   className="rounded-2xl border border-violet-100 bg-white p-4 text-sm font-black leading-7 text-slate-800 shadow-[0_10px_28px_rgba(43,31,93,.04)] transition hover:-translate-y-0.5 hover:border-violet-300 hover:text-violet-700"
                 >
                   {related.title}

@@ -1,10 +1,6 @@
-import { BlogAdminClient } from "../_components/BlogAdminClient";
+import { redirect } from "next/navigation";
 
-export default async function EditBlogArticlePage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+export default async function LegacyEditBlogArticlePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  return <BlogAdminClient mode="edit" id={id} />;
+  redirect(`/admin/articles/${encodeURIComponent(id)}`);
 }
