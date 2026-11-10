@@ -34,7 +34,7 @@ const ENAMAD_LOGO_URL =
 type RavajFooterProps = {
   /** نمایش یا عدم نمایش CTA پیش‌فرض معرفی محصول */
   showCta?: boolean;
-  /** نمایش CTA معرفی محصول در بخش همراهی‌ها */
+  /** نمایش دعوت به ثبت همراهی در فوتر صفحه همراهی‌ها */
   showHamrahiCta?: boolean;
   /** نمایش CTA بخش «کاش یکی می‌ساخت» برای نیازهای کاربران */
   showNeedsCta?: boolean;
@@ -184,31 +184,38 @@ function FooterCta() {
   );
 }
 
-const submitProductIconMotion =
-  "transition-transform duration-500 ease-out group-hover/button:rotate-180 group-hover/button:scale-110";
+const hamrahiCtaPlusMotion =
+  "transition-transform duration-500 ease-out group-hover/button:rotate-90 group-hover/button:scale-110";
 const hamrahiCtaArrowMotion =
   "transition-transform duration-300 group-hover/button:-translate-x-1";
 
 function FooterHamrahiCta({ hasTopGap }: { hasTopGap: boolean }) {
   return (
     <section
+      aria-labelledby="footer-hamrahi-cta-title"
       className={cn(
-        "relative overflow-hidden rounded-[30px] bg-[linear-gradient(135deg,#7C3AED_0%,#8B5CF6_52%,#5522B6_100%)] px-5 py-5 text-white shadow-[0_24px_70px_rgba(109,40,217,0.24)] sm:px-6 lg:px-8",
+        "relative isolate overflow-hidden rounded-[30px] bg-[linear-gradient(110deg,#7C3AED_0%,#8B5CF6_48%,#5522B6_100%)] px-5 py-5 text-white shadow-[0_24px_70px_rgba(109,40,217,0.24)] sm:px-6 sm:py-6 lg:px-8 lg:py-7",
         hasTopGap && "mt-5",
       )}
     >
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_72%_18%,rgba(255,255,255,.16),transparent_24%),radial-gradient(circle_at_28%_70%,rgba(255,255,255,.12),transparent_30%)]" />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_14%_12%,rgba(255,255,255,.16),transparent_30%),radial-gradient(circle_at_90%_100%,rgba(76,29,149,.32),transparent_34%)]"
+      />
 
-      <div className="relative grid items-center gap-4 md:grid-cols-[220px_minmax(0,1fr)] md:[direction:ltr] lg:grid-cols-[260px_minmax(0,1fr)]">
+      <div
+        dir="ltr"
+        className="relative grid items-center gap-4 md:grid-cols-[220px_minmax(0,1fr)] md:gap-6 lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-8"
+      >
         <div
-          dir="rtl"
-          className="relative order-2 mx-auto h-[112px] w-full max-w-[210px] md:order-1 md:mx-0 md:h-[138px] md:max-w-none lg:h-[150px]"
+          dir="ltr"
+          className="order-2 mx-auto flex h-[112px] w-full max-w-[210px] items-center justify-center md:order-1 md:mx-0 md:h-[142px] md:max-w-none lg:h-[158px]"
           aria-hidden="true"
         >
           <RuntimeImage
             src={HAMRAHI_CTA_IMAGE}
             alt=""
-            className="relative z-10 h-full w-full object-contain object-center drop-shadow-[0_22px_34px_rgba(45,16,105,.2)] md:object-left"
+            className="h-full w-full object-contain object-center drop-shadow-[0_18px_30px_rgba(45,16,105,.22)] md:object-left"
             onError={(event) => {
               event.currentTarget.style.display = "none";
             }}
@@ -219,27 +226,30 @@ function FooterHamrahiCta({ hasTopGap }: { hasTopGap: boolean }) {
           dir="rtl"
           className="order-1 w-full text-center md:order-2 md:text-right"
         >
-          <h2 className="mx-auto max-w-none text-[clamp(1.45rem,3vw,2.2rem)] font-black leading-[1.18] tracking-[-0.045em] text-white md:mx-0 lg:whitespace-nowrap">
-            محصولی داری که برای ادامه مسیر به همراه نیاز دارد؟
+          <h2
+            id="footer-hamrahi-cta-title"
+            className="mx-auto max-w-4xl text-[clamp(1.35rem,2.35vw,2.15rem)] font-black leading-[1.35] tracking-[-0.04em] text-white md:mx-0"
+          >
+            برای ساختن، رشد دادن یا ادامه مسیرت دنبال همراه می‌گردی؟
           </h2>
-          <p className="mx-auto mt-2 max-w-none text-[13px] font-extrabold leading-6 text-white/82 sm:text-sm md:mx-0 lg:whitespace-nowrap">
-            محصول آماده یا در حال ساختت را معرفی کن و برای ساخت، تکمیل یا عرضه آن همراه پیدا کن.
+          <p className="mx-auto mt-2 max-w-4xl text-[13px] font-extrabold leading-7 text-white/85 sm:text-sm md:mx-0">
+            همراهی‌ات را ثبت کن تا هم‌بنیان‌گذار، هم‌تیمی، مشاور یا هم‌مسیر مناسب را راحت‌تر پیدا کنی.
           </p>
 
-          <div className="mx-auto mt-4 grid max-w-[460px] gap-3 sm:grid-cols-2 md:mx-0 md:mt-5">
+          <div className="mx-auto mt-4 flex w-full max-w-[620px] flex-col gap-3 sm:flex-row md:mx-0 md:mt-5 md:w-auto">
             <Link
-              href="/me?view=product-submit"
-              className="group/button inline-flex h-[44px] cursor-pointer items-center justify-center gap-2 rounded-[1.15rem] bg-white px-6 text-sm font-black text-violet-700 no-underline shadow-[0_16px_36px_rgba(0,0,0,.14)] transition-all duration-300 ease-out hover:-translate-y-0.5 hover:bg-violet-50 hover:shadow-[0_22px_48px_rgba(0,0,0,.2)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/30 sm:h-[46px]"
+              href="/me?view=hamrahi-submit"
+              className="group/button inline-flex min-h-[48px] items-center justify-center gap-2 rounded-[1.15rem] bg-white px-6 py-3 text-sm font-black text-violet-700 no-underline shadow-[0_16px_36px_rgba(0,0,0,.14)] transition-all duration-300 ease-out hover:-translate-y-0.5 hover:bg-violet-50 hover:shadow-[0_22px_48px_rgba(0,0,0,.2)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/30"
             >
-              <span>معرفی محصول</span>
-              <Plus className={cn("h-4 w-4", submitProductIconMotion)} />
+              <span>ثبت همراهی</span>
+              <Plus className={cn("h-4 w-4", hamrahiCtaPlusMotion)} />
             </Link>
 
             <Link
               href="/hamrahi#guide"
-              className="group/button inline-flex h-[44px] cursor-pointer items-center justify-center gap-2 rounded-[1.15rem] border border-white/25 bg-white/10 px-6 text-sm font-black text-white no-underline backdrop-blur-xl transition-all duration-300 ease-out hover:-translate-y-0.5 hover:border-white/45 hover:bg-white/20 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/30 sm:h-[46px]"
+              className="group/button inline-flex min-h-[48px] items-center justify-center gap-2 rounded-[1.15rem] border border-white/25 bg-white/10 px-6 py-3 text-sm font-black text-white no-underline backdrop-blur-xl transition-all duration-300 ease-out hover:-translate-y-0.5 hover:border-white/45 hover:bg-white/20 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/30"
             >
-              <span>راهنمای سازنده‌ها</span>
+              <span>راهنمای همراهی‌ها</span>
               <ArrowLeft className={cn("h-4 w-4", hamrahiCtaArrowMotion)} />
             </Link>
           </div>
