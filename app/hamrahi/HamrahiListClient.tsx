@@ -19,7 +19,6 @@ import { ArrowLeft, BarChart3, Bookmark, BookOpenText, Box, CalendarDays, Car, C
  */
 const bannerAssets = {
   hero: "/images/hamrahi/hero-banner.webp",
-  ctaSection: "/images/hamrahi/cta-section.webp",
 } as const;
 
 type QuickFilter =
@@ -522,7 +521,6 @@ export default function RavajHamrahiPage({
         </section>
 
         <TrustSection />
-        <HamrahiCtaBanner />
       </div>
     </main>
   );
@@ -1856,87 +1854,6 @@ function TrustSection() {
 }
 
 
-function HamrahiCtaBanner() {
-  return (
-    <section
-      aria-labelledby="hamrahi-cta-title"
-      className="relative isolate mt-8 overflow-hidden rounded-[2.25rem] border border-violet-200/40 bg-[#28105E] shadow-[0_28px_80px_rgba(49,16,101,.20)]"
-    >
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_8%_0%,rgba(168,85,247,.34),transparent_35%),radial-gradient(circle_at_100%_100%,rgba(245,158,11,.18),transparent_30%)]"
-      />
-
-      <div
-        dir="rtl"
-        className="relative grid items-center gap-5 p-4 sm:p-6 lg:grid-cols-2 lg:gap-8 lg:p-8"
-      >
-        <div className="relative mx-auto aspect-[3/2] w-full max-w-[680px] overflow-hidden rounded-[1.75rem] bg-[#4C1D95] shadow-[0_22px_50px_rgba(0,0,0,.22)] ring-1 ring-white/10">
-          <ImageWithFallback
-            src={bannerAssets.ctaSection}
-            alt="سه نفر در حال همکاری برای رشد یک ایده"
-            className="object-cover"
-            fallback={
-              <div className="absolute inset-0 grid place-items-center bg-[linear-gradient(135deg,#4C1D95,#7C3AED)] text-white">
-                <Users className="h-20 w-20" aria-hidden="true" />
-              </div>
-            }
-          />
-        </div>
-
-        <div className="flex flex-col items-start text-right">
-          <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-2 text-xs font-black text-amber-200 backdrop-blur">
-            <Users className="h-4 w-4" aria-hidden="true" />
-            همراهی، مسیر رشد را هموار می‌کند
-          </span>
-
-          <h2
-            id="hamrahi-cta-title"
-            className="mt-5 max-w-2xl text-2xl font-black leading-[1.6] tracking-[-0.035em] text-white sm:text-3xl lg:text-[2.35rem]"
-          >
-            با همراهی هم،{" "}
-            <span className="text-amber-300">ایده‌ها را به محصول</span> تبدیل کنیم
-          </h2>
-
-          <p className="mt-4 max-w-2xl text-sm font-semibold leading-8 text-violet-100 sm:text-base">
-            اگر محصولی برای ساخت، تکمیل یا عرضه داری، در رواج همراهی تازه‌ای بساز.
-            هدف، مرحله پیشرفت و شرایط همراهی را شفاف توضیح بده تا کسانی که به
-            ایده‌ات علاقه‌مندند بتوانند در مسیر ساخت و عرضه کنارت باشند.
-          </p>
-
-          <div className="mt-6 flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
-            <Link
-              href="/me?view=hamrahi-submit"
-              className={cn(
-                buttonMotion,
-                "inline-flex min-h-14 items-center justify-center gap-3 rounded-2xl bg-[linear-gradient(135deg,#FDE68A,#F4B63D)] px-6 py-3 text-sm font-black text-[#32135F] shadow-[0_16px_38px_rgba(245,183,56,.24)] hover:shadow-[0_20px_44px_rgba(245,183,56,.34)]",
-              )}
-            >
-              ثبت همراهی جدید
-              <ArrowLeft className="h-5 w-5" aria-hidden="true" />
-            </Link>
-
-            <Link
-              href="#invitations"
-              className={cn(
-                buttonMotion,
-                "inline-flex min-h-14 items-center justify-center gap-3 rounded-2xl border border-white/25 bg-white/10 px-6 py-3 text-sm font-black text-white hover:border-white/40 hover:bg-white/15",
-              )}
-            >
-              مشاهده همراهی‌های فعال
-              <Users className="h-5 w-5" aria-hidden="true" />
-            </Link>
-          </div>
-
-          <p className="mt-4 text-xs font-semibold leading-6 text-violet-200/85">
-            شفافیت در هدف و شرایط، اولین قدم برای ساختن اعتماد است.
-          </p>
-        </div>
-      </div>
-    </section>
-  );
-}
-
 function HowItWorks() {
   const steps: {
     number: number;
@@ -1965,7 +1882,7 @@ function HowItWorks() {
   ];
 
   return (
-    <section className="mt-7 md:mt-8">
+    <section id="guide" className="mt-7 md:mt-8">
       <div className="mb-5 flex items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <span className="grid h-10 w-10 place-items-center rounded-2xl bg-violet-50 text-violet-700 ring-1 ring-violet-100">
