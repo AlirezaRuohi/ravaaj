@@ -63,6 +63,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       availableLanguage: "fa",
     },
     sameAs: ["https://instagram.com/ravaj_platform"],
+    founder: { "@id": `${SITE_URL}/about#alireza-rohi` },
     logo: {
       "@type": "ImageObject",
       "@id": `${SITE_URL}#logo`,
