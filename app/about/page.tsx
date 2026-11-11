@@ -49,8 +49,8 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "درباره رواج",
-    description: "داستان رواج و آدم‌هایی که پشت ساخت آن هستند.",
+    title: "درباره رواج | علیرضا روحی (Alireza Rohi)، بنیان‌گذار رواج",
+    description: "با رواج و بنیان‌گذار آن، علیرضا روحی (Alireza Rohi)، آشنا شوید؛ داستان شکل‌گیری پلتفرم کشف محصولات دیجیتال و مسیر توسعه آن.",
     images: [HERO_IMAGE],
   },
   robots: { index: true, follow: true },
