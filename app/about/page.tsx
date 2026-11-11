@@ -27,13 +27,13 @@ const SITE_URL = getPublicSiteUrl();
 const HERO_IMAGE = "/images/about/hero.webp";
 
 export const metadata: Metadata = {
-  title: "درباره رواج | پلتفرم کشف محصول، ثبت نیاز و همراهی",
+  title: "درباره رواج | علیرضا روحی (Alireza Rohi)، بنیان‌گذار رواج",
   description:
-    "با رواج، داستان شکل‌گیری پلتفرمی برای کشف و معرفی محصولات، ثبت نیازهای واقعی و نزدیک‌تر شدن کاربران و سازنده‌ها را بشناسید.",
+    "با رواج و بنیان‌گذار آن، علیرضا روحی (Alireza Rohi)، آشنا شوید؛ داستان شکل‌گیری پلتفرم کشف محصولات دیجیتال و مسیر توسعه آن.",
   alternates: { canonical: "/about" },
   openGraph: {
-    title: "درباره رواج",
-    description: "داستان رواج و آدم‌هایی که پشت ساخت آن هستند.",
+    title: "درباره رواج و بنیان‌گذار آن، علیرضا روحی (Alireza Rohi)",
+    description: "داستان رواج و معرفی علیرضا روحی (Alireza Rohi)، بنیان‌گذار و توسعه‌دهنده رواج.",
     url: "/about",
     type: "website",
     siteName: "رواج",
@@ -56,17 +56,37 @@ export const metadata: Metadata = {
   robots: { index: true, follow: true },
 };
 
+const founderId = `${SITE_URL}/about#alireza-rohi`;
+
 const structuredData = {
   "@context": "https://schema.org",
-  "@type": "AboutPage",
-  name: "درباره رواج",
-  url: `${SITE_URL}/about`,
-  inLanguage: "fa-IR",
-  description:
-    "درباره رواج؛ فضایی برای کشف محصولات تازه، ثبت نیاز و ارتباط نزدیک‌تر با سازنده‌ها.",
-  isPartOf: { "@id": `${SITE_URL}#website` },
-  about: { "@id": `${SITE_URL}#organization` },
-  mainEntity: { "@id": `${SITE_URL}#organization` },
+  "@graph": [
+    {
+      "@type": "AboutPage",
+      "@id": `${SITE_URL}/about#about-page`,
+      name: "درباره رواج",
+      url: `${SITE_URL}/about`,
+      inLanguage: "fa-IR",
+      description:
+        "درباره رواج؛ فضایی برای کشف محصولات تازه، ثبت نیاز و ارتباط نزدیک‌تر با سازنده‌ها.",
+      isPartOf: { "@id": `${SITE_URL}#website` },
+      about: { "@id": `${SITE_URL}#organization` },
+      mainEntity: { "@id": `${SITE_URL}#organization` },
+      mentions: { "@id": founderId },
+    },
+    {
+      "@type": "Person",
+      "@id": founderId,
+      name: "علیرضا روحی",
+      alternateName: "Alireza Rohi",
+      jobTitle: "بنیان‌گذار و توسعه‌دهنده رواج",
+      url: `${SITE_URL}/about#alireza-rohi`,
+      description:
+        "علیرضا روحی (Alireza Rohi) بنیان‌گذار و توسعه‌دهنده رواج است و روی طراحی و توسعه محصول کار می‌کند.",
+      worksFor: { "@id": `${SITE_URL}#organization` },
+      sameAs: ["https://github.com/AlirezaRuohi"],
+    },
+  ],
 };
 
 const values = [
@@ -312,6 +332,7 @@ export default function AboutPage() {
 
             <div className="mt-9 grid items-stretch gap-5 lg:grid-cols-2">
               <article
+                id="alireza-rohi"
                 data-about-reveal
                 className={`${styles.reveal} ${styles.glassCard} ${styles.teamCard} h-full rounded-[30px] p-4 sm:p-5`}
               >
@@ -326,7 +347,12 @@ export default function AboutPage() {
                   </div>
 
                   <div dir="rtl" className={`${styles.memberContent} px-1 pb-1 pt-5 sm:px-2 sm:pt-6`}>
-                    <h3 className="text-xl font-black text-slate-950 sm:text-2xl">علیرضا روحی</h3>
+                    <h3 className="text-xl font-black text-slate-950 sm:text-2xl">
+                      <span>علیرضا روحی</span>
+                      <span lang="en" dir="ltr" className="mt-1 block text-sm font-semibold tracking-normal text-slate-500 sm:text-base">
+                        Alireza Rohi
+                      </span>
+                    </h3>
                     <p className="mt-1 text-xs font-black text-violet-700 sm:text-sm">
                       بنیان‌گذار و توسعه‌دهنده رواج
                     </p>
