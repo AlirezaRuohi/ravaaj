@@ -4,23 +4,53 @@ import {
   requirePrivateBlobCommandOptions,
   requirePublicBlobCommandOptions,
 } from "@/lib/media/blob-config";
+import {
+  listSupabaseStorageObjects,
+  mediaStorageProvider,
+  supabaseStoragePathFromPublicUrl,
+} from "@/lib/media/supabase-storage";
 
 async function listStore(input: {
   access: "public" | "private";
   prefix: string;
   maximum: number;
 }) {
-  const auth =
-    input.access === "private"
-      ? requirePrivateBlobCommandOptions()
-      : requirePublicBlobCommandOptions();
-  let cursor: string | undefined;
+  const provider = mediaStorageProvider();
   const blobs: Array<{
     pathname: string;
     size: number;
     uploadedAt: string;
     url: string;
   }> = [];
+  if (provider === "supabase-storage") {
+    let offset = 0;
+    let hasMore = true;
+    while (hasMore && blobs.length < input.maximum) {
+      const page = await listSupabaseStorageObjects(
+        input.access,
+        input.prefix,
+        Math.min(1000, input.maximum - blobs.length),
+        offset,
+      );
+      blobs.push(
+        ...page.objects.map((blob) => ({
+          pathname: blob.pathname,
+          size: blob.size,
+          uploadedAt: blob.uploadedAt.toISOString(),
+          url: blob.url,
+        })),
+      );
+      hasMore = page.hasMore;
+      offset = page.nextOffset;
+    }
+    return blobs;
+  }
+
+  const auth =
+    input.access === "private"
+      ? requirePrivateBlobCommandOptions()
+      : requirePublicBlobCommandOptions();
+  let cursor: string | undefined;
   do {
     const page = await list({
       ...auth,
@@ -65,6 +95,8 @@ export async function buildMediaInventory(options: {
       select: {
         id: true,
         pathname: true,
+        url: true,
+        storageProvider: true,
         storageAccess: true,
         posterUrl: true,
         thumbnailUrl: true,
@@ -100,16 +132,21 @@ export async function buildMediaInventory(options: {
       return "";
     }
   };
+  const supabaseAssets = assets.filter(
+    (asset) =>
+      asset.storageProvider === "supabase-storage" ||
+      Boolean(supabaseStoragePathFromPublicUrl(asset.url ?? "")),
+  );
   const expectedPaths = new Set([
-    ...assets.map((asset) => asset.pathname),
-    ...assets.flatMap((asset) => [
-      variantPath(asset.posterUrl),
-      variantPath(asset.thumbnailUrl),
+    ...supabaseAssets.map((asset) => asset.pathname),
+    ...supabaseAssets.flatMap((asset) => [
+      supabaseStoragePathFromPublicUrl(asset.posterUrl ?? "") ?? variantPath(asset.posterUrl),
+      supabaseStoragePathFromPublicUrl(asset.thumbnailUrl ?? "") ?? variantPath(asset.thumbnailUrl),
     ]),
     ...activeSessions.map((session) => session.pathname),
   ].filter(Boolean));
   const missing = [
-    ...assets.map((asset) => ({
+    ...supabaseAssets.map((asset) => ({
       kind: "asset",
       id: asset.id,
       pathname: asset.pathname,
