@@ -28,6 +28,12 @@ import {
 import { isValidUploadSessionId } from "@/lib/media/upload-policy";
 import { verifyVideoContainerFile } from "@/lib/media/video-container";
 import { consumeRateLimit, getClientIp } from "@/lib/security/rate-limit";
+import {
+  deleteSupabaseStorageObject,
+  getSupabaseStorageObject,
+  mediaStorageProvider,
+  supabaseStorageObjectUrl,
+} from "@/lib/media/supabase-storage";
 
 
 function json(data: unknown, init?: ResponseInit) {
@@ -37,7 +43,12 @@ function json(data: unknown, init?: ResponseInit) {
   });
 }
 
-async function deleteIncomingBlob(pathname: string, auth: BlobAuthOptions) {
+async function deleteIncomingBlob(pathname: string, auth: BlobAuthOptions | null) {
+  if (mediaStorageProvider() === "supabase-storage") {
+    await deleteSupabaseStorageObject("private", pathname);
+    return;
+  }
+  if (!auth) throw new Error("Private Blob credentials are missing.");
   try {
     await del(pathname, { ...auth });
   } catch (error) {
@@ -46,7 +57,7 @@ async function deleteIncomingBlob(pathname: string, auth: BlobAuthOptions) {
   }
 }
 
-async function tryDeleteIncomingBlob(pathname: string, auth: BlobAuthOptions) {
+async function tryDeleteIncomingBlob(pathname: string, auth: BlobAuthOptions | null) {
   try {
     await deleteIncomingBlob(pathname, auth);
     return true;
@@ -58,7 +69,7 @@ async function tryDeleteIncomingBlob(pathname: string, auth: BlobAuthOptions) {
 
 async function rejectMediaAndDelete(input: {
   session: SecureUploadSession;
-  privateBlobOptions: BlobAuthOptions;
+  privateBlobOptions: BlobAuthOptions | null;
   code: string;
   message: string;
   status: number;
@@ -91,8 +102,37 @@ async function rejectMediaAndDelete(input: {
 
 async function getVerifiedIncomingBlob(
   session: SecureUploadSession,
-  privateBlobOptions: BlobAuthOptions,
+  privateBlobOptions: BlobAuthOptions | null,
 ) {
+  if (mediaStorageProvider() === "supabase-storage") {
+    const response = await getSupabaseStorageObject("private", session.pathname);
+    if (!response) return null;
+    const actualType = (response.headers.get("content-type") ?? "")
+      .split(";", 1)[0]
+      ?.trim()
+      .toLowerCase();
+    const size = Number(response.headers.get("content-length"));
+    const exactMatch =
+      Boolean(response.body) &&
+      Number.isSafeInteger(size) &&
+      size === session.expectedBytes &&
+      actualType === session.mimeType;
+    if (!exactMatch) {
+      await response.body?.cancel().catch(() => undefined);
+      return false;
+    }
+    return {
+      blob: {
+        pathname: session.pathname,
+        url: supabaseStorageObjectUrl("private", session.pathname),
+        contentType: actualType,
+        size,
+      },
+      stream: response.body,
+    };
+  }
+
+  if (!privateBlobOptions) throw new Error("Private Blob credentials are missing.");
   const blobResult = await get(session.pathname, {
     access: "private",
     ...privateBlobOptions,
@@ -116,7 +156,7 @@ async function finalizeImageInline(input: {
   request: Request;
   userId: string;
   session: SecureUploadSession;
-  privateBlobOptions: BlobAuthOptions;
+  privateBlobOptions: BlobAuthOptions | null;
 }) {
   const { request, userId, session, privateBlobOptions } = input;
   const incoming = await getVerifiedIncomingBlob(session, privateBlobOptions);
@@ -477,7 +517,10 @@ export async function finalizeManagedUpload(
       return json(session.result, { status: 200 });
     }
 
-    const privateBlobOptions = requirePrivateBlobCommandOptions();
+    const privateBlobOptions =
+      mediaStorageProvider() === "supabase-storage"
+        ? null
+        : requirePrivateBlobCommandOptions();
     if (session.metadata.kind === "image") {
       return await finalizeImageInline({
         request,
