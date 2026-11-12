@@ -39,6 +39,7 @@ export function mediaStorageProvider(): MediaStorageProvider {
   const explicit = value("MEDIA_STORAGE_PROVIDER").toLowerCase();
   if (explicit === "supabase-storage") return "supabase-storage";
   if (explicit === "vercel-blob") return "vercel-blob";
+  if (explicit === "local") return "local";
   if (process.env.NODE_ENV === "production" || process.env.VERCEL === "1") {
     return "vercel-blob";
   }
