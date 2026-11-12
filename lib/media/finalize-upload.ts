@@ -110,7 +110,7 @@ async function getVerifiedIncomingBlob(
     const actualType = (response.headers.get("content-type") ?? "")
       .split(";", 1)[0]
       ?.trim()
-      .toLowerCase();
+      .toLowerCase() || "";
     const size = Number(response.headers.get("content-length"));
     const exactMatch =
       Boolean(response.body) &&
