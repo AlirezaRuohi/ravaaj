@@ -985,7 +985,7 @@ function ForMeDashboardPanel({
   const realStats = metrics
     ? [
         { label: "گفت‌وگوهای من", value: toFa(metrics.discussions), icon: MessageCircle, tone: "violet" as Tone },
-        { label: "اعلان تازه", value: toFa(metrics.unreadNotifications), icon: Bell, tone: "sky" as Tone },
+        { label: "اعلان نخوانده", value: toFa(metrics.unreadNotifications), icon: Bell, tone: "sky" as Tone },
         { label: "پرداخت موفق", value: toFa(metrics.paymentsCount), icon: WalletCards, tone: "emerald" as Tone },
         { label: "تعامل‌ها", value: toFa(metrics.interactions), icon: Heart, tone: "orange" as Tone },
       ]
@@ -9137,13 +9137,13 @@ function WelcomeHero({
 }) {
   const { user } = useCurrentUser();
   const firstName = user?.name?.trim().split(" ")[0] || "رواجی";
-  // متنِ نوار خوش‌آمد بر اساس تعدادِ واقعیِ «اتفاق‌های امروز» (از ابتدای امروزِ تهران).
+  // این پیام دربارهٔ فعالیت‌های ثبت‌شدهٔ امروز است؛ وضعیت خوانده‌شدن اعلان‌ها جداگانه محاسبه می‌شود.
   const todayMessage =
     todayCount == null
-      ? "اینجا همه‌چیزِ مهم برای تو در یک نگاه جمع شده."
+      ? "اینجا خلاصه‌ای از فعالیت‌های حسابت را می‌بینی؛ اعلان‌های نخوانده جداگانه مشخص می‌شوند."
       : todayCount > 0
-        ? `امروز ${toFa(todayCount)} اتفاق مهم در رواج داری. اینجا همه‌چیزِ مهم برای تو جمع شده.`
-        : "امروز فعلاً اتفاق تازه‌ای نیست؛ هر خبری بشه، همین‌جا برات جمع می‌شه.";
+        ? "فعالیت‌های امروزت اینجا جمع شده‌اند؛ اعلان‌های نخوانده را جداگانه در کارت مربوط به آن می‌بینی."
+        : "امروز هنوز فعالیت تازه‌ای در حسابت ثبت نشده؛ هر زمان فعالیتی داشته باشی، اینجا نمایش داده می‌شود.";
   return (
     <section className="dashboard-card overflow-hidden p-4 sm:p-5 xl:p-6">
       <div className="grid items-center gap-5 xl:grid-cols-[280px_minmax(0,1fr)] xl:[direction:ltr] 2xl:grid-cols-[320px_minmax(0,1fr)]">
