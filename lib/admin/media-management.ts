@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import { createReadStream } from "fs";
-import { copyFile, mkdir, stat, unlink, writeFile } from "fs/promises";
+import { copyFile, mkdir, readFile, stat, unlink, writeFile } from "fs/promises";
 import path from "path";
 import { del, head, put } from "@vercel/blob";
 import { Prisma } from "@prisma/client";
@@ -18,6 +18,13 @@ import { isPrivateMediaUsage } from "@/lib/media/upload-policy";
 import { decideUserMediaOwnerAccess } from "@/lib/media/ownership-policy";
 import { userCanManageOwnedEntity } from "@/lib/workspaces/service";
 import { getPlanLimits } from "@/lib/revenue/plus-contract";
+import {
+  deleteSupabaseStorageObject,
+  headSupabaseStorageObject,
+  mediaStorageProvider,
+  supabaseStoragePathFromPublicUrl,
+  uploadSupabaseStorageObject,
+} from "@/lib/media/supabase-storage";
 import {
   assertWorkspaceStorageCapacityInTransaction,
   getEffectiveWorkspaceLimitsInTransaction,
@@ -111,7 +118,7 @@ const PUBLIC_ROOT = "/uploads/media";
 const BLOB_PUBLIC_BASE_PATH = "uploads/media";
 const BLOB_PRIVATE_BASE_PATH = "uploads/media/private";
 
-type StorageProvider = "local" | "vercel-blob";
+type StorageProvider = "local" | "vercel-blob" | "supabase-storage";
 
 type StoredMedia = {
   provider: StorageProvider;
@@ -414,21 +421,7 @@ function localPublicUrlFor(parts: {
 }
 
 function storageProvider(): StorageProvider {
-  const explicit = cleanStr(process.env.MEDIA_STORAGE_PROVIDER).toLowerCase();
-  if (explicit === "vercel-blob") return explicit;
-  if (isProductionRuntime()) return "vercel-blob";
-  if (explicit === "local") return explicit;
-  if (
-    process.env.BLOB_PUBLIC_READ_WRITE_TOKEN ||
-    process.env.BLOB_PRIVATE_READ_WRITE_TOKEN ||
-    process.env.BLOB_PRIVATE_STORE_ID ||
-    process.env.BLOB_PUBLIC_STORE_ID ||
-    process.env.BLOB_READ_WRITE_TOKEN ||
-    process.env.BLOB_STORE_ID ||
-    process.env.VERCEL === "1"
-  )
-    return "vercel-blob";
-  return "local";
+  return mediaStorageProvider();
 }
 
 function blobPathFor(
@@ -467,6 +460,28 @@ async function persistMediaFile(args: {
   access: "public" | "private";
 }): Promise<StoredMedia> {
   const provider = storageProvider();
+
+  if (provider === "supabase-storage") {
+    const pathname = blobPathFor(args, args.access);
+    const stored = await uploadSupabaseStorageObject(
+      args.access,
+      pathname,
+      args.buffer,
+      args.file.type,
+      args.access === "private" ? 60 : 60 * 60 * 24 * 30,
+      true,
+    );
+    return {
+      provider,
+      access: args.access,
+      url:
+        args.access === "private"
+          ? `/api/media/private/${encodeURIComponent(args.mediaId)}`
+          : stored.url,
+      pathname,
+      contentType: args.file.type,
+    };
+  }
 
   if (provider === "vercel-blob") {
     const pathname = blobPathFor(args, args.access);
@@ -541,6 +556,29 @@ async function persistProcessedPath(args: {
   access: "public" | "private";
 }): Promise<StoredMedia> {
   const provider = storageProvider();
+  if (provider === "supabase-storage") {
+    const pathname = blobPathFor(args, args.access);
+    const body = await readFile(args.filePath);
+    const stored = await uploadSupabaseStorageObject(
+      args.access,
+      pathname,
+      body,
+      args.mimeType,
+      args.access === "private" ? 60 : 60 * 60 * 24 * 30,
+      true,
+    );
+    return {
+      provider,
+      access: args.access,
+      url:
+        args.access === "private"
+          ? `/api/media/private/${encodeURIComponent(args.mediaId)}`
+          : stored.url,
+      pathname,
+      contentType: args.mimeType,
+    };
+  }
+
   if (provider === "vercel-blob") {
     const pathname = blobPathFor(args, args.access);
     const auth =
@@ -614,6 +652,16 @@ async function storedMediaAvailability(record: JsonRecord): Promise<boolean | nu
     }
   }
 
+  if (provider === "supabase-storage" || supabaseStoragePathFromPublicUrl(url)) {
+    const target = pathname || supabaseStoragePathFromPublicUrl(url) || "";
+    if (!target) return false;
+    try {
+      return await headSupabaseStorageObject(access, target);
+    } catch {
+      return null;
+    }
+  }
+
   const blobAuth =
     access === "private"
       ? privateBlobCommandOptions()
@@ -651,6 +699,29 @@ async function deleteStoredMedia(record: JsonRecord) {
   const pathname = cleanStr(record.pathname ?? record.storagePath);
   const provider = cleanStr(record.storageProvider);
   const access = cleanStr(record.storageAccess) === "private" ? "private" : "public";
+
+  if (provider === "supabase-storage" || supabaseStoragePathFromPublicUrl(url)) {
+    const target = pathname || supabaseStoragePathFromPublicUrl(url) || "";
+    if (target) {
+      await deleteSupabaseStorageObject(access, target).catch((error) =>
+        console.warn("Media delete: Supabase Storage deletion skipped:", error),
+      );
+    }
+    const variantPaths = [
+      cleanStr(record.posterUrl),
+      cleanStr(record.thumbnailUrl),
+    ]
+      .map((variant) => supabaseStoragePathFromPublicUrl(variant))
+      .filter((variant): variant is string => Boolean(variant));
+    await Promise.all(
+      variantPaths.map((variant) =>
+        deleteSupabaseStorageObject("public", variant).catch((error) =>
+          console.warn("Supabase media variant delete skipped", error),
+        ),
+      ),
+    );
+    return;
+  }
 
   if (provider === "vercel-blob" || isVercelBlobUrl(url)) {
     const target = pathname || (isVercelBlobUrl(url) ? url : "");
@@ -1802,7 +1873,7 @@ export async function savePreparedMediaUpload(
     const currentProvider = storageProvider();
     const existingUrl = cleanStr(base.url);
     const existingProvider = (cleanStr(base.storageProvider) ||
-      (isVercelBlobUrl(existingUrl) ? "vercel-blob" : "local")) as StorageProvider;
+      (isVercelBlobUrl(existingUrl) ? "vercel-blob" : (supabaseStoragePathFromPublicUrl(existingUrl) ? "supabase-storage" : "local"))) as StorageProvider;
     const existingAccess =
       cleanStr(base.storageAccess) === "private" ? "private" : "public";
     const existingAvailability = existing
@@ -2256,6 +2327,40 @@ export async function deleteMediaAssetByUrl(
   const match = await findMediaRecordByUrl(url);
   if (match) {
     return deleteMediaAsset(match.id, { ...body, mode: "hard", reason }, ctx);
+  }
+
+  const supabasePath = supabaseStoragePathFromPublicUrl(url);
+  if (supabasePath) {
+    const references = await findMediaReferences(url);
+    if (references.length && body.forceDetach !== true) {
+      return {
+        ok: false,
+        status: 409,
+        error: "این فایل هنوز توسط محصول یا محتوای عمومی استفاده می‌شود و حذف آن مجاز نیست.",
+      };
+    }
+    if (references.length) await detachMediaReferences(url);
+    try {
+      await deleteSupabaseStorageObject("public", supabasePath);
+      await audit(ctx, {
+        actionType: "media_supabase_storage_delete_without_record",
+        targetId: url.slice(0, 160),
+        before: { url },
+        after: { deleted: true },
+        reason,
+      });
+      return {
+        ok: true,
+        message: "فایل Supabase Storage حذف شد؛ رکوردی در کتابخانه رسانه پیدا نشد.",
+        data: { url, deleted: true, recordFound: false },
+      };
+    } catch (error) {
+      return {
+        ok: false,
+        status: 503,
+        error: error instanceof Error ? error.message : "حذف فایل Supabase Storage ناموفق بود.",
+      };
+    }
   }
 
   if (isVercelBlobUrl(url)) {
