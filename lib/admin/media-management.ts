@@ -634,7 +634,7 @@ function localPrivatePathFromStoragePath(storagePath: string) {
 }
 
 async function storedMediaAvailability(record: JsonRecord): Promise<boolean | null> {
-  const provider = (cleanStr(record.storageProvider) || "local") as StorageProvider;
+  const provider = (cleanStr(record.storageProvider) || (supabaseStoragePathFromPublicUrl(url) ? "supabase-storage" : (isVercelBlobUrl(url) ? "vercel-blob" : "local"))) as StorageProvider;
   const access = cleanStr(record.storageAccess) === "private" ? "private" : "public";
   const url = cleanStr(record.url ?? record.publicUrl);
   const pathname = cleanStr(record.pathname ?? record.storagePath);
