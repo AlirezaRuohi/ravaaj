@@ -2,6 +2,11 @@ import { del, list } from "@vercel/blob";
 import { prisma } from "@/lib/db/prisma";
 import { requirePrivateBlobCommandOptions } from "@/lib/media/blob-config";
 import {
+  deleteSupabaseStorageObject,
+  listSupabaseStorageObjects,
+  mediaStorageProvider,
+} from "@/lib/media/supabase-storage";
+import {
   abortUploadSession,
   acquireUploadFinalizeLock,
   getUploadSession,
@@ -33,7 +38,8 @@ export async function sweepIncomingMedia(options: {
   limit?: number;
   deadlineAt?: number;
 } = {}) {
-  const privateBlobOptions = requirePrivateBlobCommandOptions();
+  const provider = mediaStorageProvider();
+  const privateBlobOptions = provider === "supabase-storage" ? null : requirePrivateBlobCommandOptions();
   const ageMinutes = Math.max(30, options.maxAgeMinutes ?? boundedAgeMinutes());
   const cutoff = Date.now() - ageMinutes * 60 * 1_000;
   const limit = Math.min(Math.max(options.limit ?? 500, 1), 2_000);
@@ -51,13 +57,29 @@ export async function sweepIncomingMedia(options: {
       stoppedByDeadline = true;
       break;
     }
-    const page = await list({
-      ...privateBlobOptions,
-      prefix: INCOMING_BLOB_PREFIX,
-      limit: Math.min(1_000, limit - checked),
-      cursor,
-    });
-    for (const blob of page.blobs) {
+    const page =
+      provider === "supabase-storage"
+        ? await listSupabaseStorageObjects(
+            "private",
+            INCOMING_BLOB_PREFIX,
+            Math.min(1_000, limit - checked),
+            Number(cursor) || 0,
+          ).then((result) => ({
+            objects: result.objects,
+            hasMore: result.hasMore,
+            cursor: String(result.nextOffset),
+          }))
+        : await list({
+            ...(privateBlobOptions ?? {}),
+            prefix: INCOMING_BLOB_PREFIX,
+            limit: Math.min(1_000, limit - checked),
+            cursor,
+          }).then((result) => ({
+            objects: result.blobs,
+            hasMore: result.hasMore,
+            cursor: result.cursor,
+          }));
+    for (const blob of page.objects) {
       if (checked >= limit) break;
       checked += 1;
       incomingBytes += blob.size;
@@ -74,12 +96,17 @@ export async function sweepIncomingMedia(options: {
       try {
         let deleted = false;
         try {
-          await del(blob.pathname, { ...privateBlobOptions });
+          if (provider === "supabase-storage") {
+            await deleteSupabaseStorageObject("private", blob.pathname);
+          } else {
+            if (!privateBlobOptions) throw new Error("Private Blob credentials are missing.");
+            await del(blob.pathname, { ...privateBlobOptions });
+          }
           deleted = true;
           deletedBlobs += 1;
         } catch (error) {
           deleteFailures += 1;
-          console.warn("Incoming sweep could not delete Blob", blob.pathname, error);
+          console.warn("Incoming sweep could not delete Storage object", blob.pathname, error);
         }
         // Never release a reservation while the corresponding orphan still
         // occupies Storage. A later sweep will retry the delete first.
@@ -127,7 +154,12 @@ export async function sweepIncomingMedia(options: {
 
       let deletedOrAbsent = false;
       try {
-        await del(session.pathname, { ...privateBlobOptions });
+        if (provider === "supabase-storage") {
+          await deleteSupabaseStorageObject("private", session.pathname);
+        } else {
+          if (!privateBlobOptions) throw new Error("Private Blob credentials are missing.");
+          await del(session.pathname, { ...privateBlobOptions });
+        }
         deletedOrAbsent = true;
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
@@ -136,7 +168,7 @@ export async function sweepIncomingMedia(options: {
         } else {
           deleteFailures += 1;
           console.warn(
-            "Incoming sweep retained quota because Blob deletion failed",
+            "Incoming sweep retained quota because Storage deletion failed",
             session.pathname,
             error,
           );
@@ -186,7 +218,7 @@ export async function sweepIncomingMedia(options: {
       "media:incoming-sweep-health",
       new Error(
         deleteFailures > 0
-          ? `${deleteFailures} incoming Blob deletion(s) failed`
+          ? `${deleteFailures} incoming Storage deletion(s) failed`
           : storageNearLimit
             ? "Private incoming storage is above 80 percent"
             : "Private incoming storage growth doubled since the previous sweep",
