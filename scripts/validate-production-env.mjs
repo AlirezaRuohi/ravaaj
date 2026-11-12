@@ -67,8 +67,12 @@ if (valueOf("MEDIA_VIDEO_UPLOADS_ENABLED").toLowerCase() === "true") {
 
 
 const configuredSiteUrl = valueOf("NEXT_PUBLIC_SITE_URL").replace(/\/+$/, "");
-if (configuredSiteUrl && configuredSiteUrl !== "https://www.ravaaj.ir") {
-  errors.push("NEXT_PUBLIC_SITE_URL must be https://www.ravaaj.ir when it is configured");
+const allowedProductionSiteUrls = new Set([
+  "https://www.ravaaj.ir",
+  "https://famous-zabaione-2e0d31.netlify.app",
+]);
+if (configuredSiteUrl && !allowedProductionSiteUrls.has(configuredSiteUrl)) {
+  errors.push("NEXT_PUBLIC_SITE_URL must be the Netlify site URL during migration or https://www.ravaaj.ir after domain cutover");
 } else if (!configuredSiteUrl) {
   warnings.push("NEXT_PUBLIC_SITE_URL is not configured; the application fallback https://www.ravaaj.ir will be used");
 }
