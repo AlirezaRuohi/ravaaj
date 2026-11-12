@@ -47,6 +47,8 @@ export function isDeploySafeMediaUrl(value: unknown, production = isProductionRu
 function configuredMediaHosts() {
   const values = [
     CANONICAL_MEDIA_HOST,
+    "ravaaj.ir",
+    "www.ravaaj.ir",
     ...(process.env.MEDIA_EXTERNAL_HOST_ALLOWLIST ?? "")
       .split(",")
       .map((value) => value.trim().toLowerCase())
@@ -58,6 +60,10 @@ function configuredMediaHosts() {
   } catch {
     // The canonical production host remains trusted even if an environment-specific
     // site URL is malformed (for example in a local/CI configuration).
+  }
+  for (const candidate of [process.env.SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_URL]) {
+    if (!candidate) continue;
+    try { values.push(new URL(candidate).hostname.toLowerCase()); } catch { /* ignore malformed optional URL */ }
   }
   return [...new Set(values)];
 }
