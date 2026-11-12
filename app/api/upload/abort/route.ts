@@ -10,6 +10,7 @@ import {
   releaseUploadFinalizeLock,
 } from "@/lib/media/upload-session";
 import { isValidUploadSessionId } from "@/lib/media/upload-policy";
+import { deleteSupabaseStorageObject, mediaStorageProvider } from "@/lib/media/supabase-storage";
 
 export const runtime = "nodejs";
 const MAX_BODY_BYTES = 4096;
@@ -62,9 +63,13 @@ export async function POST(request: Request) {
       );
     }
 
-    const privateBlobOptions = requirePrivateBlobCommandOptions();
     try {
-      await del(session.pathname, { ...privateBlobOptions });
+      if (mediaStorageProvider() === "supabase-storage") {
+        await deleteSupabaseStorageObject("private", session.pathname);
+      } else {
+        const privateBlobOptions = requirePrivateBlobCommandOptions();
+        await del(session.pathname, { ...privateBlobOptions });
+      }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       if (!/404|not found/i.test(message)) {
