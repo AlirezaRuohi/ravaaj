@@ -11,6 +11,11 @@ import {
   publicBlobCommandOptions,
 } from "@/lib/media/blob-config";
 import { INCOMING_BLOB_PREFIX } from "@/lib/media/upload-policy";
+import {
+  mediaStorageProvider,
+  runSupabaseStorageSmoke,
+  supabaseStorageConfigReady,
+} from "@/lib/media/supabase-storage";
 import { IMPLEMENTED_PAYMENT_GATEWAY_PROVIDERS } from "@/lib/payments/gateways";
 
 export const dynamic = "force-dynamic";
@@ -141,17 +146,23 @@ async function buildReadiness() {
     || flagEnabled("CONTACT_EMAIL_ENABLED")
   );
   const emailConfigured = configured(process.env.RESEND_API_KEY, 8) && configured(process.env.EMAIL_OTP_FROM, 6);
-  const storageProvider = (
-    process.env.MEDIA_STORAGE_PROVIDER || (production ? "vercel-blob" : "local")
-  ).trim();
+  const storageProviderName = mediaStorageProvider();
   const publicBlobOptions = publicBlobCommandOptions();
   const privateBlobOptions = privateBlobCommandOptions();
+  const supabaseStorageConfigured =
+    storageProviderName === "supabase-storage" && supabaseStorageConfigReady();
   const publicBlobConfigured =
-    storageProvider === "vercel-blob" && Boolean(publicBlobOptions);
+    supabaseStorageConfigured ||
+    (storageProviderName === "vercel-blob" && Boolean(publicBlobOptions));
   const privateBlobConfigured =
-    storageProvider === "vercel-blob" && Boolean(privateBlobOptions);
+    supabaseStorageConfigured ||
+    (storageProviderName === "vercel-blob" && Boolean(privateBlobOptions));
   const privateSigningConfigured =
-    privateBlobConfigured && configured(privateBlobWebhookPublicKey(), 32);
+    supabaseStorageConfigured ||
+    (privateBlobConfigured && configured(privateBlobWebhookPublicKey(), 32));
+  const supabaseStorageSmoke = supabaseStorageConfigured
+    ? withTimeout(runSupabaseStorageSmoke(), 15_000)
+    : null;
 
   const queueOverdueBefore = new Date(Date.now() - 24 * 60 * 60_000);
   const queueStaleLockBefore = new Date(Date.now() - 30 * 60_000);
@@ -175,32 +186,38 @@ async function buildReadiness() {
       3_000,
     ),
     withTimeout(redis.ping(), 3_000),
-    publicBlobConfigured && publicBlobOptions
-      ? withTimeout(list({ limit: 1, ...publicBlobOptions }), 5_000)
-      : Promise.reject(new Error("public-blob-not-configured")),
-    privateBlobConfigured && privateBlobOptions
-      ? withTimeout(
-          list({
-            limit: 1,
-            prefix: INCOMING_BLOB_PREFIX,
-            ...privateBlobOptions,
-          }),
-          5_000,
-        )
-      : Promise.reject(new Error("private-blob-not-configured")),
-    privateSigningConfigured && privateBlobOptions
-      ? withTimeout(
-          issueSignedToken({
-            ...privateBlobOptions,
-            pathname: `${INCOMING_BLOB_PREFIX}health/${crypto.randomUUID()}.txt`,
-            operations: ["put"],
-            allowedContentTypes: ["text/plain"],
-            maximumSizeInBytes: 1,
-            validUntil: Date.now() + 60_000,
-          }),
-          5_000,
-        )
-      : Promise.reject(new Error("private-blob-signing-not-configured")),
+    storageProviderName === "supabase-storage" && supabaseStorageSmoke
+      ? supabaseStorageSmoke
+      : publicBlobConfigured && publicBlobOptions
+        ? withTimeout(list({ limit: 1, ...publicBlobOptions }), 5_000)
+        : Promise.reject(new Error("public-storage-not-configured")),
+    storageProviderName === "supabase-storage" && supabaseStorageSmoke
+      ? supabaseStorageSmoke
+      : privateBlobConfigured && privateBlobOptions
+        ? withTimeout(
+            list({
+              limit: 1,
+              prefix: INCOMING_BLOB_PREFIX,
+              ...privateBlobOptions,
+            }),
+            5_000,
+          )
+        : Promise.reject(new Error("private-storage-not-configured")),
+    storageProviderName === "supabase-storage" && supabaseStorageSmoke
+      ? supabaseStorageSmoke
+      : privateSigningConfigured && privateBlobOptions
+        ? withTimeout(
+            issueSignedToken({
+              ...privateBlobOptions,
+              pathname: `${INCOMING_BLOB_PREFIX}health/${crypto.randomUUID()}.txt`,
+              operations: ["put"],
+              allowedContentTypes: ["text/plain"],
+              maximumSizeInBytes: 1,
+              validUntil: Date.now() + 60_000,
+            }),
+            5_000,
+          )
+        : Promise.reject(new Error("private-storage-signing-not-configured")),
     withTimeout(
       prisma.cronRun.findFirst({
         where: { job: "media-incoming-sweep", ok: true },
@@ -332,9 +349,9 @@ async function buildReadiness() {
       message: "SESSION_SECRET باید حداقل ۳۲ کاراکتر باشد.",
     },
     siteUrl: {
-      ok: !production || (process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, "") || "https://rawag.ir") === "https://rawag.ir",
+      ok: !production || (process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, "") || "https://rawag.ir") === "https://www.ravaaj.ir",
       required: production,
-      message: "دامنه Production باید https://rawag.ir باشد.",
+      message: "دامنه Production باید https://www.ravaaj.ir باشد.",
     },
     cronSecret: {
       ok: configured(process.env.CRON_SECRET, 24),
@@ -355,29 +372,29 @@ async function buildReadiness() {
     },
     publicBlob: {
       ok: production
-        ? storageProvider === "vercel-blob" &&
+        ? storageProviderName === "vercel-blob" &&
           publicBlobConfigured &&
           publicBlob.status === "fulfilled"
-        : storageProvider === "local" ||
+        : storageProviderName === "local" ||
           (publicBlobConfigured && publicBlob.status === "fulfilled"),
       required: true,
       message: production
-        ? "Public Blob تنظیم نشده یا دسترسی واقعی به آن شکست خورده است."
-        : "در توسعه از Storage محلی یا Blob معتبر استفاده کن.",
+        ? "Public Storage تنظیم نشده یا دسترسی واقعی به آن شکست خورده است."
+        : "در توسعه از Storage محلی یا Storage معتبر استفاده کن.",
     },
     privateBlob: {
       ok:
         privateBlobConfigured &&
         privateBlob.status === "fulfilled",
       required: production,
-      message: "Private Blob یا دسترسی فهرست‌کردن Prefix قرنطینه معتبر نیست.",
+      message: "Private Storage یا دسترسی فهرست‌کردن Prefix قرنطینه معتبر نیست.",
     },
     privateBlobSigning: {
       ok:
         privateSigningConfigured &&
         privateBlobSigning.status === "fulfilled",
       required: production,
-      message: "صدور Signed Token کوتاه‌عمر برای Private Blob شکست خورده است.",
+      message: "صدور مجوز Signed Upload برای Private Storage شکست خورده است.",
     },
     incomingSweep: {
       ok: !production || incomingSweepFresh,
@@ -433,7 +450,7 @@ async function buildReadiness() {
     ok: ready,
     status: ready ? "ready" : "degraded",
     environment: production ? "production" : "development",
-    storageProvider,
+    storageProvider: storageProviderName,
     checks,
     responseTimeMs: Date.now() - startedAt,
     timestamp: new Date().toISOString(),
