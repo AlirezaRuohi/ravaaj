@@ -147,13 +147,13 @@ export async function POST(request: Request) {
             expectedBytes: parsed.data.expectedBytes,
             metadata: parsed.data.metadata,
           }),
-        issueToken: () => createSupabaseSignedUploadUrl("private", pathname),
+        issueToken: async () => (await createSupabaseSignedUploadUrl("private", pathname)).signedUrl,
         markUploading: markUploadSessionUploading,
       });
       if (!authorized.ok) {
         return json({ error: authorized.message }, { status: authorized.status });
       }
-      return json({ signedUrl: authorized.token.signedUrl, pathname });
+      return json({ signedUrl: authorized.token, pathname });
     } catch (error) {
       console.error("Supabase signed upload URL failed", error);
       return json({ error: "صدور مجوز آپلود ناموفق بود." }, { status: 500 });
