@@ -25,6 +25,7 @@ import {
   handleVerifiedUploadCallback,
 } from "@/lib/media/upload-flow";
 import { getClientIp, consumeRateLimit } from "@/lib/security/rate-limit";
+import { createSupabaseSignedUploadUrl, mediaStorageProvider } from "@/lib/media/supabase-storage";
 
 export const runtime = "nodejs";
 const MAX_BODY_BYTES = 65536;
@@ -89,8 +90,77 @@ async function tokenRateLimit(request: Request, userId: string) {
 export async function POST(request: Request) {
   const bodyResult = await readBoundedJsonObject(request, MAX_BODY_BYTES);
   if (!bodyResult.ok) return json({ error: bodyResult.message }, { status: bodyResult.status });
-  const body = bodyResult.value as unknown as HandleUploadPresignedBody;
+  const rawBody = bodyResult.value as Record<string, unknown>;
+  if (mediaStorageProvider() === "supabase-storage") {
+    if (rawBody.type !== "supabase.generate-signed-upload-url") {
+      return json({ error: "نوع درخواست آپلود معتبر نیست." }, { status: 400 });
+    }
+    if (!sameOrigin(request)) {
+      return json({ error: "Origin درخواست معتبر نیست." }, { status: 403 });
+    }
+    const userId = await getSessionUserId();
+    if (!userId) {
+      return json({ error: "برای آپلود ابتدا وارد شو." }, { status: 401 });
+    }
+    const limited = await tokenRateLimit(request, userId);
+    if (!limited.ok) {
+      return json(
+        {
+          error: "تعداد درخواست‌های آپلود زیاد است. کمی بعد دوباره تلاش کن.",
+          retryAfter: limited.retryAfter,
+        },
+        {
+          status: 429,
+          headers: { "Retry-After": String(limited.retryAfter) },
+        },
+      );
+    }
 
+    const clientPayload =
+      typeof rawBody.clientPayload === "string" ? rawBody.clientPayload : null;
+    const parsed = parseSecureClientUploadPayload(clientPayload);
+    if (!parsed.ok) {
+      return json({ error: parsed.message }, { status: parsed.status });
+    }
+    const pathname = expectedIncomingPathname(parsed.data);
+    if (!pathname || rawBody.pathname !== pathname) {
+      return json({ error: "مسیر فایل ورودی معتبر نیست." }, { status: 400 });
+    }
+    const capability = await assertMediaUploadAllowed({
+      kind: parsed.data.metadata.kind,
+      bytes: parsed.data.expectedBytes,
+    });
+    if (!capability.ok) {
+      return json({ error: capability.message }, { status: capability.status });
+    }
+
+    try {
+      const authorized = await authorizeUploadToken({
+        createSession: () =>
+          createOrGetUploadSession({
+            id: parsed.data.sessionId,
+            userId,
+            ipAddress: getClientIp(request),
+            pathname,
+            originalName: parsed.data.originalName,
+            mimeType: parsed.data.mimeType,
+            expectedBytes: parsed.data.expectedBytes,
+            metadata: parsed.data.metadata,
+          }),
+        issueToken: () => createSupabaseSignedUploadUrl("private", pathname),
+        markUploading: markUploadSessionUploading,
+      });
+      if (!authorized.ok) {
+        return json({ error: authorized.message }, { status: authorized.status });
+      }
+      return json({ signedUrl: authorized.token.signedUrl, pathname });
+    } catch (error) {
+      console.error("Supabase signed upload URL failed", error);
+      return json({ error: "صدور مجوز آپلود ناموفق بود." }, { status: 500 });
+    }
+  }
+
+  const body = rawBody as unknown as HandleUploadPresignedBody;
   let privateBlobOptions: ReturnType<typeof requirePrivateBlobCommandOptions>;
   let webhookPublicKey: string;
   try {
