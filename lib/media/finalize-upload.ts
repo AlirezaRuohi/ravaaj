@@ -278,7 +278,7 @@ async function finalizeVideoInline(input: {
   request: Request;
   userId: string;
   session: SecureUploadSession;
-  privateBlobOptions: BlobAuthOptions;
+  privateBlobOptions: BlobAuthOptions | null;
 }) {
   const { request, userId, session, privateBlobOptions } = input;
   const incoming = await getVerifiedIncomingBlob(session, privateBlobOptions);
