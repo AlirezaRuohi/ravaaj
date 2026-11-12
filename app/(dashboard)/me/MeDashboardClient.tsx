@@ -9149,6 +9149,9 @@ function WelcomeHero({
           <h1 className="text-3xl font-black tracking-tight text-slate-950 sm:text-4xl xl:text-5xl">
             سلام {firstName} 👋
           </h1>
+          <p className="mx-auto mt-2 max-w-2xl text-sm font-bold leading-7 text-slate-500 xl:mx-0">
+            اینجا همه‌چیزِ مهم برای تو جمع شده.
+          </p>
 
           <div className="mt-6 grid gap-3 sm:grid-cols-2 2xl:grid-cols-4">
             {stats.map((item) => {
