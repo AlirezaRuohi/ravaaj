@@ -929,7 +929,7 @@ function DashboardTabContent({
   }
 }
 
-type OverviewMetrics = { products: number; needs: number; campaigns: number; paymentsCount: number; paymentsTotal: number; discussions: number; replies: number; interactions: number; unreadNotifications: number; todayCount: number };
+type OverviewMetrics = { products: number; needs: number; campaigns: number; paymentsCount: number; paymentsTotal: number; discussions: number; replies: number; interactions: number; unreadNotifications: number };
 type OverviewActivity = { kind: string; title: string; detail: string; href: string | null; orderCode?: string | null; createdAt: string };
 
 const EMPTY_OVERVIEW_METRICS: OverviewMetrics = {
@@ -942,7 +942,6 @@ const EMPTY_OVERVIEW_METRICS: OverviewMetrics = {
   replies: 0,
   interactions: 0,
   unreadNotifications: 0,
-  todayCount: 0,
 };
 
 function ForMeDashboardPanel({
@@ -993,7 +992,7 @@ function ForMeDashboardPanel({
 
   return (
     <div className="dashboard-panel-enter space-y-6">
-      <WelcomeHero stats={realStats} todayCount={metrics ? metrics.todayCount : null} />
+      <WelcomeHero stats={realStats} />
 
       <ForMeCompactActions />
 
@@ -9130,20 +9129,11 @@ function SidebarActionTile({
 
 function WelcomeHero({
   stats,
-  todayCount,
 }: {
   stats: Array<{ label: string; value: string; icon: LucideIcon; tone: Tone }>;
-  todayCount: number | null;
 }) {
   const { user } = useCurrentUser();
   const firstName = user?.name?.trim().split(" ")[0] || "رواجی";
-  // این پیام دربارهٔ فعالیت‌های ثبت‌شدهٔ امروز است؛ وضعیت خوانده‌شدن اعلان‌ها جداگانه محاسبه می‌شود.
-  const todayMessage =
-    todayCount == null
-      ? "اینجا خلاصه‌ای از فعالیت‌های حسابت را می‌بینی؛ اعلان‌های نخوانده جداگانه مشخص می‌شوند."
-      : todayCount > 0
-        ? "فعالیت‌های امروزت اینجا جمع شده‌اند؛ اعلان‌های نخوانده را جداگانه در کارت مربوط به آن می‌بینی."
-        : "امروز هنوز فعالیت تازه‌ای در حسابت ثبت نشده؛ هر زمان فعالیتی داشته باشی، اینجا نمایش داده می‌شود.";
   return (
     <section className="dashboard-card overflow-hidden p-4 sm:p-5 xl:p-6">
       <div className="grid items-center gap-5 xl:grid-cols-[280px_minmax(0,1fr)] xl:[direction:ltr] 2xl:grid-cols-[320px_minmax(0,1fr)]">
@@ -9159,9 +9149,6 @@ function WelcomeHero({
           <h1 className="text-3xl font-black tracking-tight text-slate-950 sm:text-4xl xl:text-5xl">
             سلام {firstName} 👋
           </h1>
-          <p className="mx-auto mt-2 max-w-2xl text-sm font-bold leading-7 text-slate-500 xl:mx-0">
-            {todayMessage}
-          </p>
 
           <div className="mt-6 grid gap-3 sm:grid-cols-2 2xl:grid-cols-4">
             {stats.map((item) => {
