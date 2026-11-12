@@ -349,7 +349,7 @@ async function buildReadiness() {
       message: "SESSION_SECRET باید حداقل ۳۲ کاراکتر باشد.",
     },
     siteUrl: {
-      ok: !production || (process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, "") || "https://www.ravaaj.ir") === "https://www.ravaaj.ir",
+      ok: !production || new Set(["https://www.ravaaj.ir", "https://famous-zabaione-2e0d31.netlify.app"]).has(process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, "") || "https://www.ravaaj.ir"),
       required: production,
       message: "دامنه Production باید https://www.ravaaj.ir باشد.",
     },
