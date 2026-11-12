@@ -395,12 +395,14 @@ export async function runMediaProcessingJob(input: {
             abortSignal: AbortSignal.timeout(60_000),
           });
     const stream =
-      storageProvider === "supabase-storage" ? blob?.body : blob?.stream;
-    if (
-      !blob ||
-      !stream ||
-      (storageProvider !== "supabase-storage" && blob.statusCode !== 200)
-    ) {
+      storageProvider === "supabase-storage"
+        ? (blob as Response | null)?.body
+        : (blob as Awaited<ReturnType<typeof get>> | null)?.stream;
+    const legacyStatus =
+      storageProvider === "supabase-storage"
+        ? 200
+        : (blob as { statusCode?: number } | null)?.statusCode;
+    if (!blob || !stream || legacyStatus !== 200) {
       throw new MediaJobError("incoming_storage_object_not_found", true);
     }
     await pipeline(
