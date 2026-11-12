@@ -1,6 +1,14 @@
 import type { NextConfig } from "next";
 
 const production = process.env.NODE_ENV === "production";
+const supabaseHostname = (() => {
+  try {
+    const value = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
+    return value ? new URL(value).hostname : "";
+  } catch {
+    return "";
+  }
+})();
 
 // Content-Security-Policy is generated per request in proxy.ts so every page
 // receives a fresh script nonce. Static security headers remain here.
@@ -38,6 +46,7 @@ const nextConfig: NextConfig = {
     remotePatterns: [
       { protocol: "https", hostname: "*.public.blob.vercel-storage.com" },
       { protocol: "https", hostname: "public.blob.vercel-storage.com" },
+      ...(supabaseHostname ? [{ protocol: "https" as const, hostname: supabaseHostname }] : []),
     ],
   },
   async redirects() {
