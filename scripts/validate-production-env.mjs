@@ -17,26 +17,46 @@ const errors = required.flatMap(([name, minLength]) => {
 });
 const warnings = [];
 
-const privateBlobToken = valueOf("BLOB_PRIVATE_READ_WRITE_TOKEN");
-const privateBlobStoreId = valueOf("BLOB_PRIVATE_STORE_ID");
-const privateBlobWebhookPublicKey = valueOf("BLOB_PRIVATE_WEBHOOK_PUBLIC_KEY");
-if (privateBlobToken.length < 20 && privateBlobStoreId.length < 8) {
-  errors.push(
-    "Private Blob is not configured: set BLOB_PRIVATE_STORE_ID for OIDC or BLOB_PRIVATE_READ_WRITE_TOKEN for legacy token auth",
-  );
-}
-if (privateBlobWebhookPublicKey.length < 32) {
-  errors.push(
-    "BLOB_PRIVATE_WEBHOOK_PUBLIC_KEY is missing or too short; presigned upload callbacks cannot be verified",
-  );
-}
+const mediaStorageProvider = valueOf("MEDIA_STORAGE_PROVIDER") || "vercel-blob";
+if (mediaStorageProvider === "supabase-storage") {
+  const supabaseUrl = valueOf("SUPABASE_URL") || valueOf("NEXT_PUBLIC_SUPABASE_URL");
+  const supabaseSecretKey = valueOf("SUPABASE_SECRET_KEY") || valueOf("SUPABASE_SERVICE_ROLE_KEY");
+  if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(supabaseUrl)) {
+    errors.push("SUPABASE_URL or NEXT_PUBLIC_SUPABASE_URL must be a valid Supabase project URL");
+  }
+  if (supabaseSecretKey.length < 20) {
+    errors.push("SUPABASE_SECRET_KEY (or SUPABASE_SERVICE_ROLE_KEY) is required for server-side Storage access");
+  }
+  if (!valueOf("SUPABASE_MEDIA_PUBLIC_BUCKET")) {
+    errors.push("SUPABASE_MEDIA_PUBLIC_BUCKET is required when MEDIA_STORAGE_PROVIDER=supabase-storage");
+  }
+  if (!valueOf("SUPABASE_MEDIA_PRIVATE_BUCKET")) {
+    errors.push("SUPABASE_MEDIA_PRIVATE_BUCKET is required when MEDIA_STORAGE_PROVIDER=supabase-storage");
+  }
+} else if (mediaStorageProvider === "vercel-blob") {
+  const privateBlobToken = valueOf("BLOB_PRIVATE_READ_WRITE_TOKEN");
+  const privateBlobStoreId = valueOf("BLOB_PRIVATE_STORE_ID");
+  const privateBlobWebhookPublicKey = valueOf("BLOB_PRIVATE_WEBHOOK_PUBLIC_KEY");
+  if (privateBlobToken.length < 20 && privateBlobStoreId.length < 8) {
+    errors.push(
+      "Private Blob is not configured: set BLOB_PRIVATE_STORE_ID for OIDC or BLOB_PRIVATE_READ_WRITE_TOKEN for legacy token auth",
+    );
+  }
+  if (privateBlobWebhookPublicKey.length < 32) {
+    errors.push(
+      "BLOB_PRIVATE_WEBHOOK_PUBLIC_KEY is missing or too short; presigned upload callbacks cannot be verified",
+    );
+  }
 
-const publicBlobToken = valueOf("BLOB_PUBLIC_READ_WRITE_TOKEN") || valueOf("BLOB_READ_WRITE_TOKEN");
-const publicBlobStoreId = valueOf("BLOB_PUBLIC_STORE_ID");
-if (publicBlobToken.length < 20 && publicBlobStoreId.length < 8) {
-  errors.push(
-    "Public Blob is not configured: set BLOB_PUBLIC_READ_WRITE_TOKEN (or legacy BLOB_READ_WRITE_TOKEN) or BLOB_PUBLIC_STORE_ID",
-  );
+  const publicBlobToken = valueOf("BLOB_PUBLIC_READ_WRITE_TOKEN") || valueOf("BLOB_READ_WRITE_TOKEN");
+  const publicBlobStoreId = valueOf("BLOB_PUBLIC_STORE_ID");
+  if (publicBlobToken.length < 20 && publicBlobStoreId.length < 8) {
+    errors.push(
+      "Public Blob is not configured: set BLOB_PUBLIC_READ_WRITE_TOKEN (or BLOB_READ_WRITE_TOKEN) or BLOB_PUBLIC_STORE_ID",
+    );
+  }
+} else {
+  errors.push("MEDIA_STORAGE_PROVIDER must be supabase-storage or vercel-blob in Production");
 }
 const vercelNativeVideo = valueOf("VERCEL") === "1";
 if (valueOf("MEDIA_VIDEO_UPLOADS_ENABLED").toLowerCase() === "true") {
