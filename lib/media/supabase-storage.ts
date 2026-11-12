@@ -291,10 +291,10 @@ export async function runSupabaseStorageSmoke() {
     const signed = await createSupabaseSignedUploadUrl("private", privatePath);
     const uploaded = await fetch(signed.signedUrl, {
       method: "PUT",
-      headers: {
+      headers: headers({
         "Content-Type": "text/plain",
         "x-upsert": "false",
-      },
+      }),
       body: "ok",
       cache: "no-store",
       signal: AbortSignal.timeout(10_000),
