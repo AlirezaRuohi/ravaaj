@@ -14,6 +14,11 @@ import {
 } from "@/lib/admin/media-management";
 import { requirePrivateBlobCommandOptions } from "@/lib/media/blob-config";
 import {
+  deleteSupabaseStorageObject,
+  getSupabaseStorageObject,
+  mediaStorageProvider,
+} from "@/lib/media/supabase-storage";
+import {
   completeMediaProcessingJob,
 } from "@/lib/media/processing-queue";
 import {
@@ -368,7 +373,9 @@ export async function runMediaProcessingJob(input: {
     });
     return session.result;
   }
-  const privateBlobOptions = requirePrivateBlobCommandOptions();
+  const storageProvider = mediaStorageProvider();
+  const privateBlobOptions =
+    storageProvider === "supabase-storage" ? null : requirePrivateBlobCommandOptions();
   const dir = await mkdtemp(path.join(tmpdir(), "rawag-media-worker-"));
   const sourcePath = path.join(dir, "incoming.bin");
   const outputPath = path.join(
@@ -378,17 +385,26 @@ export async function runMediaProcessingJob(input: {
   const posterPath = path.join(dir, "poster.jpg");
   const thumbnailPath = path.join(dir, "thumbnail.webp");
   try {
-    const blob = await get(session.pathname, {
-      access: "private",
-      ...privateBlobOptions,
-      useCache: false,
-      abortSignal: AbortSignal.timeout(60_000),
-    });
-    if (!blob || blob.statusCode !== 200) {
-      throw new MediaJobError("incoming_blob_not_found", true);
+    const blob =
+      storageProvider === "supabase-storage"
+        ? await getSupabaseStorageObject("private", session.pathname)
+        : await get(session.pathname, {
+            access: "private",
+            ...(privateBlobOptions ?? {}),
+            useCache: false,
+            abortSignal: AbortSignal.timeout(60_000),
+          });
+    const stream =
+      storageProvider === "supabase-storage" ? blob?.body : blob?.stream;
+    if (
+      !blob ||
+      !stream ||
+      (storageProvider !== "supabase-storage" && blob.statusCode !== 200)
+    ) {
+      throw new MediaJobError("incoming_storage_object_not_found", true);
     }
     await pipeline(
-      Readable.fromWeb(blob.stream as never),
+      Readable.fromWeb(stream as never),
       createWriteStream(sourcePath, { flags: "wx" }),
     );
     const sourceStat = await stat(sourcePath);
@@ -436,8 +452,13 @@ export async function runMediaProcessingJob(input: {
       result: response,
     });
     if (!completed) throw new MediaJobError("quota_or_session_commit_failed", true);
-    await del(session.pathname, { ...privateBlobOptions }).catch((error) => {
-      console.warn("Incoming Blob deletion deferred to sweep", error);
+    await (storageProvider === "supabase-storage"
+      ? deleteSupabaseStorageObject("private", session.pathname)
+      : privateBlobOptions
+        ? del(session.pathname, { ...privateBlobOptions })
+        : Promise.resolve(false)
+    ).catch((error) => {
+      console.warn("Incoming Storage deletion deferred to sweep", error);
     });
     const queueCompleted = await completeMediaProcessingJob({
       job: input.job,
@@ -459,7 +480,12 @@ export async function runMediaProcessingJob(input: {
     if (!mediaError.retryable) {
       let deleted = false;
       try {
-        await del(session.pathname, { ...privateBlobOptions });
+        if (storageProvider === "supabase-storage") {
+          await deleteSupabaseStorageObject("private", session.pathname);
+        } else {
+          if (!privateBlobOptions) throw new Error("Private Blob credentials are missing.");
+          await del(session.pathname, { ...privateBlobOptions });
+        }
         deleted = true;
       } catch (deleteError) {
         const message =
