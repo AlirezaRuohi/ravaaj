@@ -346,6 +346,11 @@ function uploadSupabaseSignedUrl(
     xhr.open("PUT", signedUrl, true);
     xhr.setRequestHeader("Content-Type", file.type || "application/octet-stream");
     xhr.setRequestHeader("x-upsert", "false");
+    const supabaseApiKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+    if (supabaseApiKey) {
+      xhr.setRequestHeader("apikey", supabaseApiKey);
+      xhr.setRequestHeader("Authorization", `Bearer ${supabaseApiKey}`);
+    }
     xhr.upload.addEventListener("progress", (event) => {
       onProgress(event.loaded, event.lengthComputable ? event.total : file.size);
     });
