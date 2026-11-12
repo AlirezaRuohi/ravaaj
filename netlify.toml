@@ -1,0 +1,14 @@
+# Next.js App Router must be processed by the Netlify OpenNext runtime.
+[build]
+  command = "node scripts/netlify-build.mjs"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "24"
+  YARN_VERSION = "1.22.22"
+  NEXT_TELEMETRY_DISABLED = "1"
+  NETLIFY_NEXT_SKEW_PROTECTION = "true"
+
+# Let Netlify select the current supported adapter; do not pin its version.
+[[plugins]]
+  package = "@netlify/plugin-nextjs"
