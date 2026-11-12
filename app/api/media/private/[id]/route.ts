@@ -8,6 +8,7 @@ import { getSessionUserId } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
 import { requirePrivateBlobCommandOptions } from "@/lib/media/blob-config";
 import { decidePrivateMediaAccess } from "@/lib/media/private-access-policy";
+import { getSupabaseStorageObject } from "@/lib/media/supabase-storage";
 import { userCanManageOwnedEntity } from "@/lib/workspaces/service";
 
 export const runtime = "nodejs";
@@ -156,6 +157,17 @@ export async function GET(
     } catch {
       return new Response("Not found", { status: 404 });
     }
+  }
+
+  if (text(record.storageProvider) === "supabase-storage") {
+    const stored = await getSupabaseStorageObject("private", pathname);
+    if (!stored?.body) return new Response("Not found", { status: 404 });
+    const sizeValue = Number(stored.headers.get("content-length"));
+    const size = Number.isSafeInteger(sizeValue) && sizeValue >= 0 ? sizeValue : undefined;
+    return new Response(stored.body, {
+      status: 200,
+      headers: responseHeaders(record, size, download),
+    });
   }
 
   const blob = await get(pathname, {
