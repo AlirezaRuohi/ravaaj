@@ -76,7 +76,9 @@ export function requirePublicBlobCommandOptions(): BlobAuthOptions {
 }
 
 export function secureClientUploadsEnabled() {
-  if (mediaStorageProvider() === "supabase-storage") return supabaseStorageConfigReady();
+  const provider = mediaStorageProvider();
+  if (provider === "supabase-storage") return supabaseStorageConfigReady();
+  if (provider === "local") return false;
   return Boolean(
     privateBlobCommandOptions() &&
       publicBlobCommandOptions() &&
