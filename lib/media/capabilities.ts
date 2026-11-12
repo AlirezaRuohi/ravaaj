@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db/prisma";
+import { mediaStorageProvider } from "@/lib/media/supabase-storage";
 import {
   IMAGE_UPLOAD_MAX_BYTES,
   VIDEO_UPLOAD_MAX_BYTES,
@@ -12,6 +13,7 @@ export type MediaUploadCapabilities = {
   gif: boolean;
   maxImageBytes: number;
   maxVideoBytes: number;
+  storageProvider: ReturnType<typeof mediaStorageProvider>;
   reason?: string;
 };
 
@@ -99,6 +101,7 @@ export async function getMediaUploadCapabilities(options: {
       VIDEO_UPLOAD_MAX_BYTES,
       VIDEO_UPLOAD_MAX_BYTES,
     ),
+    storageProvider: mediaStorageProvider(),
     ...(!uploads
       ? { reason: "آپلود رسانه موقتاً توسط مدیریت غیرفعال شده است." }
       : {}),
