@@ -52,6 +52,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     "@context": "https://schema.org",
     "@type": "Organization",
     "@id": `${SITE_URL}#organization`,
+    founder: { "@id": `${SITE_URL}/about#alireza-rohi` },
     name: "رواج",
     alternateName: ["Rawag", "Ravaaj"],
     url: SITE_URL,

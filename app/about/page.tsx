@@ -58,17 +58,28 @@ export const metadata: Metadata = {
 
 const structuredData = {
   "@context": "https://schema.org",
-  "@type": "AboutPage",
-  name: "درباره رواج",
-  url: `${SITE_URL}/about`,
-  inLanguage: "fa-IR",
-  description:
-    "درباره رواج؛ فضایی برای کشف محصولات تازه، ثبت نیاز و ارتباط نزدیک‌تر با سازنده‌ها.",
-  isPartOf: { "@id": `${SITE_URL}#website` },
-  about: { "@id": `${SITE_URL}#organization` },
-  mainEntity: { "@id": `${SITE_URL}#organization` },
+  "@graph": [
+    {
+      "@type": "AboutPage",
+      name: "درباره رواج",
+      url: `${SITE_URL}/about`,
+      inLanguage: "fa-IR",
+      description:
+        "درباره رواج؛ فضایی برای کشف محصولات تازه، ثبت نیاز و ارتباط نزدیک‌تر با سازنده‌ها.",
+      isPartOf: { "@id": `${SITE_URL}#website` },
+      about: { "@id": `${SITE_URL}#organization` },
+      mainEntity: { "@id": `${SITE_URL}#organization` },
+    },
+    {
+      "@type": "Person",
+      "@id": `${SITE_URL}/about#alireza-rohi`,
+      name: "علیرضا روحی",
+      alternateName: "Alireza Rohi",
+      url: `${SITE_URL}/about#alireza-rohi`,
+      affiliation: { "@id": `${SITE_URL}#organization` },
+    },
+  ],
 };
-
 const values = [
   {
     title: "پیدا کردن راحت‌تر",
@@ -326,7 +337,12 @@ export default function AboutPage() {
                   </div>
 
                   <div dir="rtl" className={`${styles.memberContent} px-1 pb-1 pt-5 sm:px-2 sm:pt-6`}>
-                    <h3 className="text-xl font-black text-slate-950 sm:text-2xl">علیرضا روحی</h3>
+                    <h3 id="alireza-rohi" className="text-xl font-black text-slate-950 sm:text-2xl">
+                      علیرضا روحی
+                      <span dir="ltr" lang="en" className="mt-1 block text-sm font-semibold tracking-normal text-slate-500 sm:text-base">
+                        Alireza Rohi
+                      </span>
+                    </h3>
                     <p className="mt-1 text-xs font-black text-violet-700 sm:text-sm">
                       بنیان‌گذار و توسعه‌دهنده رواج
                     </p>

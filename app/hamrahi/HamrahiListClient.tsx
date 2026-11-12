@@ -19,8 +19,6 @@ import { ArrowLeft, BarChart3, Bookmark, BookOpenText, Box, CalendarDays, Car, C
  */
 const bannerAssets = {
   hero: "/images/hamrahi/hero-banner.webp",
-  cta: "/images/hamrahi/cta-banner.webp",
-  ctaSection: "/images/hamrahi/cta-section.webp",
 } as const;
 
 type QuickFilter =
@@ -1855,6 +1853,7 @@ function TrustSection() {
   );
 }
 
+
 function HowItWorks() {
   const steps: {
     number: number;
@@ -1883,7 +1882,7 @@ function HowItWorks() {
   ];
 
   return (
-    <section className="mt-7 md:mt-8">
+    <section id="guide" className="mt-7 md:mt-8">
       <div className="mb-5 flex items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <span className="grid h-10 w-10 place-items-center rounded-2xl bg-violet-50 text-violet-700 ring-1 ring-violet-100">

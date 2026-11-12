@@ -929,7 +929,7 @@ function DashboardTabContent({
   }
 }
 
-type OverviewMetrics = { products: number; needs: number; campaigns: number; paymentsCount: number; paymentsTotal: number; discussions: number; replies: number; interactions: number; unreadNotifications: number; todayCount: number };
+type OverviewMetrics = { products: number; needs: number; campaigns: number; paymentsCount: number; paymentsTotal: number; discussions: number; replies: number; interactions: number; unreadNotifications: number };
 type OverviewActivity = { kind: string; title: string; detail: string; href: string | null; orderCode?: string | null; createdAt: string };
 
 const EMPTY_OVERVIEW_METRICS: OverviewMetrics = {
@@ -942,7 +942,6 @@ const EMPTY_OVERVIEW_METRICS: OverviewMetrics = {
   replies: 0,
   interactions: 0,
   unreadNotifications: 0,
-  todayCount: 0,
 };
 
 function ForMeDashboardPanel({
@@ -985,7 +984,7 @@ function ForMeDashboardPanel({
   const realStats = metrics
     ? [
         { label: "گفت‌وگوهای من", value: toFa(metrics.discussions), icon: MessageCircle, tone: "violet" as Tone },
-        { label: "اعلان تازه", value: toFa(metrics.unreadNotifications), icon: Bell, tone: "sky" as Tone },
+        { label: "اعلان نخوانده", value: toFa(metrics.unreadNotifications), icon: Bell, tone: "sky" as Tone },
         { label: "پرداخت موفق", value: toFa(metrics.paymentsCount), icon: WalletCards, tone: "emerald" as Tone },
         { label: "تعامل‌ها", value: toFa(metrics.interactions), icon: Heart, tone: "orange" as Tone },
       ]
@@ -993,7 +992,7 @@ function ForMeDashboardPanel({
 
   return (
     <div className="dashboard-panel-enter space-y-6">
-      <WelcomeHero stats={realStats} todayCount={metrics ? metrics.todayCount : null} />
+      <WelcomeHero stats={realStats} />
 
       <ForMeCompactActions />
 
@@ -9130,20 +9129,11 @@ function SidebarActionTile({
 
 function WelcomeHero({
   stats,
-  todayCount,
 }: {
   stats: Array<{ label: string; value: string; icon: LucideIcon; tone: Tone }>;
-  todayCount: number | null;
 }) {
   const { user } = useCurrentUser();
   const firstName = user?.name?.trim().split(" ")[0] || "رواجی";
-  // متنِ نوار خوش‌آمد بر اساس تعدادِ واقعیِ «اتفاق‌های امروز» (از ابتدای امروزِ تهران).
-  const todayMessage =
-    todayCount == null
-      ? "اینجا همه‌چیزِ مهم برای تو در یک نگاه جمع شده."
-      : todayCount > 0
-        ? `امروز ${toFa(todayCount)} اتفاق مهم در رواج داری. اینجا همه‌چیزِ مهم برای تو جمع شده.`
-        : "امروز فعلاً اتفاق تازه‌ای نیست؛ هر خبری بشه، همین‌جا برات جمع می‌شه.";
   return (
     <section className="dashboard-card overflow-hidden p-4 sm:p-5 xl:p-6">
       <div className="grid items-center gap-5 xl:grid-cols-[280px_minmax(0,1fr)] xl:[direction:ltr] 2xl:grid-cols-[320px_minmax(0,1fr)]">
@@ -9160,7 +9150,7 @@ function WelcomeHero({
             سلام {firstName} 👋
           </h1>
           <p className="mx-auto mt-2 max-w-2xl text-sm font-bold leading-7 text-slate-500 xl:mx-0">
-            {todayMessage}
+            اینجا همه‌چیزِ مهم برای تو جمع شده.
           </p>
 
           <div className="mt-6 grid gap-3 sm:grid-cols-2 2xl:grid-cols-4">
