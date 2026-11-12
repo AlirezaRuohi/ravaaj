@@ -1,3 +1,5 @@
+import { mediaStorageProvider, supabaseStorageConfigReady } from "@/lib/media/supabase-storage";
+
 export type BlobAuthOptions = {
   token?: string;
   storeId?: string;
@@ -74,6 +76,7 @@ export function requirePublicBlobCommandOptions(): BlobAuthOptions {
 }
 
 export function secureClientUploadsEnabled() {
+  if (mediaStorageProvider() === "supabase-storage") return supabaseStorageConfigReady();
   return Boolean(
     privateBlobCommandOptions() &&
       publicBlobCommandOptions() &&
