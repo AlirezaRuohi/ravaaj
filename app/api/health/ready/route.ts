@@ -349,7 +349,7 @@ async function buildReadiness() {
       message: "SESSION_SECRET باید حداقل ۳۲ کاراکتر باشد.",
     },
     siteUrl: {
-      ok: !production || (process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, "") || "https://rawag.ir") === "https://www.ravaaj.ir",
+      ok: !production || (process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, "") || "https://www.ravaaj.ir") === "https://www.ravaaj.ir",
       required: production,
       message: "دامنه Production باید https://www.ravaaj.ir باشد.",
     },
@@ -372,9 +372,9 @@ async function buildReadiness() {
     },
     publicBlob: {
       ok: production
-        ? storageProviderName === "vercel-blob" &&
+        ? ((storageProviderName === "supabase-storage" || storageProviderName === "vercel-blob") &&
           publicBlobConfigured &&
-          publicBlob.status === "fulfilled"
+          publicBlob.status === "fulfilled")
         : storageProviderName === "local" ||
           (publicBlobConfigured && publicBlob.status === "fulfilled"),
       required: true,
