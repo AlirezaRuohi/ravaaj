@@ -468,17 +468,23 @@ export async function uploadManagedMedia(
           retryPayloads.delete(sessionId);
           return jsonResponse(current.body, 200);
         }
-        if (["uploaded", "queued", "processing"].includes(phase)) {
+        if (["uploaded", "queued", "processing", "uploading"].includes(phase)) {
           const finalized = await finalizeUpload(
             pending,
             uploadDeviceId(),
             effectiveOptions,
           );
-          if (finalized.ok && finalized.status !== 202) {
-            activeControllers.delete(sessionId);
-            retryPayloads.delete(sessionId);
+          const canRetryMissingIncomingObject =
+            phase === "uploading" &&
+            finalized.status === 409 &&
+            String(finalized.body?.code ?? "") === "upload_not_visible";
+          if (!canRetryMissingIncomingObject) {
+            if (finalized.ok && finalized.status !== 202) {
+              activeControllers.delete(sessionId);
+              retryPayloads.delete(sessionId);
+            }
+            return finalized;
           }
-          return finalized;
         }
         if (["rejected", "failed"].includes(phase)) {
           removePending(sessionId);
