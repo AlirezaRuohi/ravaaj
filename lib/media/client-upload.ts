@@ -325,6 +325,45 @@ async function finalizeUpload(
   );
 }
 
+function uploadSupabaseSignedUrl(
+  signedUrl: string,
+  file: File,
+  signal: AbortSignal,
+  onProgress: (loaded: number, total: number) => void,
+) {
+  return new Promise<void>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    let settled = false;
+    const finish = (error?: Error) => {
+      if (settled) return;
+      settled = true;
+      signal.removeEventListener("abort", abort);
+      if (error) reject(error);
+      else resolve();
+    };
+    const abort = () => xhr.abort();
+
+    xhr.open("PUT", signedUrl, true);
+    xhr.setRequestHeader("Content-Type", file.type || "application/octet-stream");
+    xhr.setRequestHeader("x-upsert", "false");
+    xhr.upload.addEventListener("progress", (event) => {
+      onProgress(event.loaded, event.lengthComputable ? event.total : file.size);
+    });
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) finish();
+      else finish(new Error(`Supabase Storage upload failed (${xhr.status}).`));
+    };
+    xhr.onerror = () => finish(new Error("Supabase Storage upload network error."));
+    xhr.onabort = () => finish(new DOMException("Upload aborted", "AbortError"));
+    if (signal.aborted) {
+      xhr.abort();
+      return;
+    }
+    signal.addEventListener("abort", abort, { once: true });
+    xhr.send(file);
+  });
+}
+
 export async function uploadManagedMedia(
   form: FormData,
   options: ManagedUploadOptions = {},
@@ -488,28 +527,64 @@ export async function uploadManagedMedia(
 
     updatePhase(pending, "uploading", effectiveOptions);
     const startedAt = performance.now();
-    await uploadPresigned(pathname, file, {
-      access: "private",
-      handleUploadUrl: "/api/upload/client",
-      clientPayload,
-      contentType: file.type,
-      multipart: file.size >= 8 * 1024 * 1024,
-      headers: { "x-upload-device-id": deviceId },
-      abortSignal: signal,
-      onUploadProgress: ({ loaded, total, percentage }) => {
-        const elapsed = Math.max(0.25, (performance.now() - startedAt) / 1000);
-        const progress = {
-          sessionId,
-          phase: "uploading",
-          loaded,
-          total,
-          percentage,
-          bytesPerSecond: Math.round(loaded / elapsed),
-        } satisfies ManagedUploadProgress;
-        effectiveOptions.onProgress?.(progress);
-        emitUploadEvent({ ...progress, fileName: file.name });
-      },
-    });
+    const reportProgress = (loaded: number, total: number) => {
+      const elapsed = Math.max(0.25, (performance.now() - startedAt) / 1000);
+      const progress = {
+        sessionId,
+        phase: "uploading",
+        loaded,
+        total,
+        percentage: total > 0 ? Math.round((loaded / total) * 100) : 0,
+        bytesPerSecond: Math.round(loaded / elapsed),
+      } satisfies ManagedUploadProgress;
+      effectiveOptions.onProgress?.(progress);
+      emitUploadEvent({ ...progress, fileName: file.name });
+    };
+
+    if (serverCapabilities.storageProvider === "supabase-storage") {
+      const signedResponse = await fetch("/api/upload/client", {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+          "x-upload-device-id": deviceId,
+        },
+        body: JSON.stringify({
+          type: "supabase.generate-signed-upload-url",
+          pathname,
+          clientPayload,
+        }),
+        signal,
+      });
+      const signedBody = (await signedResponse.json().catch(() => ({}))) as {
+        signedUrl?: unknown;
+        error?: unknown;
+      };
+      if (!signedResponse.ok || typeof signedBody.signedUrl !== "string") {
+        throw new Error(
+          typeof signedBody.error === "string"
+            ? signedBody.error
+            : "صدور لینک امن آپلود ناموفق بود.",
+        );
+      }
+      await uploadSupabaseSignedUrl(
+        signedBody.signedUrl,
+        file,
+        signal,
+        reportProgress,
+      );
+    } else {
+      await uploadPresigned(pathname, file, {
+        access: "private",
+        handleUploadUrl: "/api/upload/client",
+        clientPayload,
+        contentType: file.type,
+        multipart: file.size >= 8 * 1024 * 1024,
+        headers: { "x-upload-device-id": deviceId },
+        abortSignal: signal,
+        onUploadProgress: ({ loaded, total }) => reportProgress(loaded, total),
+      });
+    }
     updatePhase(pending, "uploaded", effectiveOptions);
     const finalized = await finalizeUpload(pending, deviceId, effectiveOptions);
     if (finalized.ok && finalized.status !== 202) {
