@@ -273,12 +273,12 @@ export async function listSupabaseStorageObjects(
 
 export async function runSupabaseStorageSmoke() {
   const id = crypto.randomUUID();
-  const publicPath = `uploads/media/health/${id}.txt`;
-  const privatePath = `uploads/media/incoming/health/${id}.txt`;
+  const publicPath = `uploads/media/health/${id}.webp`;
+  const privatePath = `uploads/media/incoming/health/${id}.webp`;
   let publicCreated = false;
   let privateCreated = false;
   try {
-    await uploadSupabaseStorageObject("public", publicPath, "ok", "text/plain", 60, false);
+    await uploadSupabaseStorageObject("public", publicPath, "ok", "image/webp", 60, false);
     publicCreated = true;
     const publicResponse = await fetch(supabaseStoragePublicUrl(publicPath), {
       cache: "no-store",
@@ -292,7 +292,7 @@ export async function runSupabaseStorageSmoke() {
     const uploaded = await fetch(signed.signedUrl, {
       method: "PUT",
       headers: headers({
-        "Content-Type": "text/plain",
+        "Content-Type": "image/webp",
         "x-upsert": "false",
       }),
       body: "ok",
