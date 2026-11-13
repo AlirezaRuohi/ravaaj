@@ -10,7 +10,7 @@ test("product canonical URLs use the official domain and encode Persian slugs", 
     process.env.NEXT_PUBLIC_SITE_URL = "https://rawag.ir";
     assert.equal(
       getCanonicalProductUrl("کوییز آف ترونز"),
-      "https://www.ravaaj.ir/products/%DA%A9%D9%88%DB%8C%DB%8C%D8%B2%20%D8%A2%D9%81%20%D8%AA%D8%B1%D9%88%D9%86%D8%B2",
+      "https://ravaaj.ir/products/%DA%A9%D9%88%DB%8C%DB%8C%D8%B2%20%D8%A2%D9%81%20%D8%AA%D8%B1%D9%88%D9%86%D8%B2",
     );
   } finally {
     if (previous === undefined) delete process.env.NEXT_PUBLIC_SITE_URL;
