@@ -1,5 +1,3 @@
-import { readFile } from "fs/promises";
-import path from "path";
 import { get } from "@vercel/blob";
 import { getManagedMediaById } from "@/lib/admin/media-management";
 import { writeAdminAudit } from "@/lib/admin/audit-service";
@@ -8,6 +6,7 @@ import { getSessionUserId } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
 import { requirePrivateBlobCommandOptions } from "@/lib/media/blob-config";
 import { decidePrivateMediaAccess } from "@/lib/media/private-access-policy";
+import { readLocalPrivateMedia } from "@/lib/media/private-local-read";
 import { userCanManageOwnedEntity } from "@/lib/workspaces/service";
 
 export const runtime = "nodejs";
@@ -16,14 +15,6 @@ export const maxDuration = 60;
 
 function text(value: unknown) {
   return typeof value === "string" ? value.trim() : "";
-}
-
-function safeLocalPath(storagePath: string) {
-  const root = path.join(process.cwd(), ".data", "media-private");
-  const normalized = storagePath.replace(/\\/g, "/").replace(/^\/+/, "");
-  if (!normalized || normalized.includes("..")) return null;
-  const full = path.join(root, normalized);
-  return full.startsWith(root) ? full : null;
 }
 
 function responseHeaders(
@@ -145,17 +136,12 @@ export async function GET(
   );
 
   if (text(record.storageProvider) === "local") {
-    const full = safeLocalPath(pathname);
-    if (!full) return new Response("Not found", { status: 404 });
-    try {
-      const body = await readFile(full);
-      return new Response(Uint8Array.from(body), {
-        status: 200,
-        headers: responseHeaders(record, body.length, download),
-      });
-    } catch {
-      return new Response("Not found", { status: 404 });
-    }
+    const body = await readLocalPrivateMedia(pathname);
+    if (!body) return new Response("Not found", { status: 404 });
+    return new Response(Uint8Array.from(body), {
+      status: 200,
+      headers: responseHeaders(record, body.length, download),
+    });
   }
 
   const blob = await get(pathname, {
@@ -172,3 +158,4 @@ export async function GET(
     headers: responseHeaders(record, blob.blob.size, download),
   });
 }
+
