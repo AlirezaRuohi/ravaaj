@@ -1,4 +1,4 @@
-const DEFAULT_PUBLIC_SITE_URL = "https://www.ravaaj.ir";
+const DEFAULT_PUBLIC_SITE_URL = "https://ravaaj.ir";
 
 export function getPublicSiteUrl(): string {
   const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim();
@@ -13,7 +13,7 @@ export function getPublicSiteUrl(): string {
       hostname === "rawag.ir"
       || hostname === "www.rawag.ir"
       || hostname.endsWith(".rawag.ir")
-      || hostname === "ravaaj.ir"
+      || hostname === "www.ravaaj.ir"
     ) {
       return DEFAULT_PUBLIC_SITE_URL;
     }
