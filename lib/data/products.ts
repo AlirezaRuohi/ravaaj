@@ -1,6 +1,6 @@
 import { Prisma, ReviewStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
-import { reassignUserManagedMediaOwnerFromValue } from "@/lib/admin/media-management";
+import { reassignUserManagedMediaOwnerFromValue } from "@/lib/media/records";
 import { isDatabaseSchemaDriftError } from "@/lib/db/schema-compat";
 import { isTrustedPersistedMediaUrl } from "@/lib/media/public-url";
 import {
@@ -2438,3 +2438,4 @@ export async function dbAddReply(
     },
   };
 }
+

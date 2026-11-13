@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "node scripts/dev.mjs --port 3005",
-    "build": "yarn pwa:icons && yarn auth:normalize && prisma generate && yarn quality:phase5 && yarn lint:ci && yarn typecheck && yarn test:unit && yarn quality:phase6 && next build",
+    "build": "yarn pwa:icons && yarn auth:normalize && prisma generate && yarn quality:phase5 && yarn lint:ci && yarn typecheck && yarn test:unit && yarn quality:phase6 && next build && node scripts/check-function-traces.mjs",
     "start": "next start -p 3005",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit && tsc --noEmit -p tsconfig.tests.json",
@@ -147,3 +147,4 @@
     "postcss": "8.5.23"
   }
 }
+

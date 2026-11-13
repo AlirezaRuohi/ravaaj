@@ -7,6 +7,8 @@
 
 generator client {
   provider = "prisma-client-js"
+  // Keep native runtime packaging aligned with next.config.ts trace exclusions.
+  engineType = "library"
 }
 
 datasource db {
@@ -2633,4 +2635,5 @@ model ArticleMedia {
   @@index([articleId, role])
   @@map("article_media")
 }
+
 

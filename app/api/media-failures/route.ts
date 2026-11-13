@@ -4,7 +4,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
 import { redis } from "@/lib/redis";
 import { isTrustedPersistedMediaUrl } from "@/lib/media/public-url";
-import { findManagedMediaByUrl } from "@/lib/admin/media-management";
+import { findManagedMediaByUrl } from "@/lib/media/records";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
 
 export async function POST(request: Request) {
@@ -46,3 +46,4 @@ export async function POST(request: Request) {
   });
   return NextResponse.json({ ok: true });
 }
+

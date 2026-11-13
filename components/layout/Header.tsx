@@ -11,6 +11,7 @@ import { IdentityAvatar } from "@/components/identity/IdentityAvatar";
 import { useHasMounted } from "@/lib/hooks/useHasMounted";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import dynamic from "next/dynamic";
+import { startHeaderNotificationPolling } from "@/lib/notifications/header-polling";
 
 const AuthModal = dynamic(() => import("@/components/auth/AuthModal"), { ssr: false });
 
@@ -289,7 +290,6 @@ export default function RavajHeader({
   const [notificationBusyId, setNotificationBusyId] = useState<string | null>(null);
   const [notificationMarkAllBusy, setNotificationMarkAllBusy] = useState(false);
   const [notificationError, setNotificationError] = useState("");
-  const [notificationSession, setNotificationSession] = useState(Boolean(initialUser));
   const notifSignatureRef = useRef("");
   const notificationViewKey = (n: HeaderNotif) => {
     const haystack = [n.type, n.entityType, n.entitySlug, n.title, n.body].filter(Boolean).join(" ").toLowerCase();
@@ -312,50 +312,34 @@ export default function RavajHeader({
   };
 
   useEffect(() => {
-    if (authPending) return;
-    let active = true;
-    const load = () => {
-      fetch("/api/me/notifications", { credentials: "include", cache: "no-store" })
-        .then(async (response) => {
-          if (!response.ok) throw new Error("notifications request failed");
-          return response.json() as Promise<{ notifications?: HeaderNotif[]; unread?: number; loggedIn?: boolean }>;
-        })
-        .then((d) => {
-          if (!active) return;
-          const hasSession = d.loggedIn === true;
-          setNotificationSession(hasSession);
-          if (!hasSession) {
-            setNotifs([]);
-            setUnread(0);
-            publishNotificationSnapshot([], 0);
-            return;
-          }
-          const items = (d.notifications ?? [])
-            .filter((n: HeaderNotif) => !n.read)
-            .sort((a: HeaderNotif, b: HeaderNotif) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-          const count = d.unread ?? items.length;
-          setNotifs(items);
-          setUnread(count);
-          publishNotificationSnapshot(items, count);
-        })
-        .catch(() => {});
-    };
-    const refreshWhenVisible = () => {
-      if (document.visibilityState === "visible") load();
-    };
-    const cancelInitialLoad = scheduleEffectTask(load);
-    window.addEventListener("ravaj:notifications-changed", load);
-    window.addEventListener("focus", load);
-    document.addEventListener("visibilitychange", refreshWhenVisible);
-    const t = window.setInterval(load, 30000);
-    return () => {
-      active = false;
-      cancelInitialLoad();
-      window.removeEventListener("ravaj:notifications-changed", load);
-      window.removeEventListener("focus", load);
-      document.removeEventListener("visibilitychange", refreshWhenVisible);
-      window.clearInterval(t);
-    };
+    if (authPending || !isLoggedIn) return;
+    return startHeaderNotificationPolling({
+      enabled: true,
+      load: (signal) => {
+        return fetch("/api/me/notifications", { credentials: "include", cache: "no-store", signal })
+          .then(async (response) => {
+            if (!response.ok) throw new Error("notifications request failed");
+            return response.json() as Promise<{ notifications?: HeaderNotif[]; unread?: number; loggedIn?: boolean }>;
+          })
+          .then((d) => {
+            if (signal.aborted) return;
+            const hasSession = d.loggedIn === true;
+            if (!hasSession) {
+              setNotifs([]);
+              setUnread(0);
+              publishNotificationSnapshot([], 0);
+              return;
+            }
+            const items = (d.notifications ?? [])
+              .filter((n: HeaderNotif) => !n.read)
+              .sort((a: HeaderNotif, b: HeaderNotif) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+            const count = d.unread ?? items.length;
+            setNotifs(items);
+            setUnread(count);
+            publishNotificationSnapshot(items, count);
+          });
+      },
+    });
   }, [authPending, isLoggedIn, publishNotificationSnapshot]);
 
   const markOneNotifRead = async (id: string) => {
@@ -442,7 +426,7 @@ export default function RavajHeader({
     if (n.entityType === "need") return "مشاهده نیاز";
     return "مشاهده اعلان";
   };
-  const showNotificationBell = isLoggedIn || notificationSession;
+  const showNotificationBell = isLoggedIn;
 
   const pathname = usePathname();
   const router = useRouter();
@@ -1300,3 +1284,4 @@ export default function RavajHeader({
     </>
   );
 }
+

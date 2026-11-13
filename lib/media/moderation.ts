@@ -1,7 +1,7 @@
+import { getManagedMediaById } from "./records";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import {
-  getManagedMediaById,
   updateMediaAsset,
   type MediaUploadContext,
 } from "@/lib/admin/media-management";
@@ -184,3 +184,4 @@ export async function reportMediaAsset(input: {
   );
   return { ok: true as const, status: 201, duplicate: false };
 }
+

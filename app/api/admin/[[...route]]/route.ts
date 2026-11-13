@@ -1,3 +1,4 @@
+import { findManagedMediaByUrl, getManagedMediaById } from "@/lib/media/records";
 import { isArchiveKind, stageDeletion } from "@/lib/admin/deletion-archive";
 import { databaseFailure } from "@/lib/db/error-policy";
 import { isUnclaimedProvisionalUser } from "@/lib/auth/provisional-access";
@@ -15,7 +16,7 @@ import { ADMIN_PRODUCT_SORTS, createAdminProduct, getAdminProduct, listAdminProd
 import { ADMIN_CONTENT_SORTS, createAdminCampaign, createAdminNeed, getAdminCampaign, getAdminNeed, listAdminCampaigns, listAdminNeeds, listContentOwners, updateAdminCampaign, updateAdminNeed } from "@/lib/admin/content-management";
 import { dbGetWeeklyDiscoveryCandidates } from "@/lib/data/weekly";
 import { getWeeklyDiscoverySettings, saveWeeklyDiscoverySettings } from "@/lib/data/weekly-discovery-settings";
-import { enrichAdminMediaRows, findManagedMediaByUrl, getManagedMediaById, updateMediaAsset } from "@/lib/admin/media-management";
+import { enrichAdminMediaRows, updateMediaAsset } from "@/lib/admin/media-management";
 import { findMediaReferences } from "@/lib/media/references";
 import { claimApprovalRequest, completeApprovalRequest, createApprovalRequest, failApprovalRequest, rejectApprovalRequest } from "@/lib/admin/approval-service";
 import { executeCampaignSettlementProcess, executeCampaignStopReview } from "@/lib/admin/campaign-sensitive-actions";
@@ -1566,3 +1567,4 @@ export async function DELETE(req: Request) {
     return adminRequestFailure(req, error);
   }
 }
+

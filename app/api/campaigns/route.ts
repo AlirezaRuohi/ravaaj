@@ -4,7 +4,7 @@ import { readBoundedJsonObject } from "@/lib/http/bounded-json";
 import { dbCreateCampaign, type CampaignSubmission } from "@/lib/data/campaigns";
 import { getCurrentUser } from "@/lib/auth/session";
 import { consumeRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
-import { reassignUserManagedMediaOwnerFromValue } from "@/lib/admin/media-management";
+import { reassignUserManagedMediaOwnerFromValue } from "@/lib/media/records";
 import { resolveContentWorkspaceForUser } from "@/lib/workspaces/service";
 import { resolvePublisherIdentity } from "@/lib/public-profiles/publisher-identity";
 
@@ -42,3 +42,4 @@ export async function POST(request: Request) {
     }
   });
 }
+
