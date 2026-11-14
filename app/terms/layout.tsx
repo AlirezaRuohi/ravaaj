@@ -5,9 +5,9 @@ import { termsSections } from "./terms-data";
 import RavajHeader from "@/components/layout/PublicHeader";
 import RavajFooter from "@/components/layout/Footer";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
+import { getPublicSiteUrl } from "@/lib/site-url";
 
-const SITE_URL =
-  process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ?? "https://rawag.ir";
+const SITE_URL = getPublicSiteUrl();
 
 const PAGE_PATH = "/terms";
 const PAGE_URL = `${SITE_URL}${PAGE_PATH}`;
