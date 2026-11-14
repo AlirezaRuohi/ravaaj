@@ -20,6 +20,7 @@ import {
   WalletCards,
 } from "lucide-react";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
+import { getPublicSiteUrl } from "@/lib/site-url";
 
 export const metadata: Metadata = {
   title: { absolute: "راهنمای رواج | کشف محصول، ثبت نیاز و همراهی با سازنده‌ها" },
@@ -143,7 +144,7 @@ const toneClasses: Record<GuideCard["tone"], string> = {
   amber: "bg-amber-50 text-amber-600 ring-amber-100",
 };
 
-const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.ravaaj.ir").replace(/\/$/, "");
+const SITE_URL = getPublicSiteUrl();
 
 const jsonLd = {
   "@context": "https://schema.org",
