@@ -1,5 +1,7 @@
 "use client";
 
+import { syncMakerNotificationActivity } from "@/lib/notifications/maker-client-sync";
+
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type MouseEvent } from "react";
 import {
@@ -108,6 +110,7 @@ export function NotificationsDashboardPanel() {
       });
       if (!response.ok) throw new Error("notification list request failed");
       const data = await response.json() as NotificationPayload;
+      void syncMakerNotificationActivity();
       const nextItems = Array.isArray(data.notifications) ? data.notifications : [];
       setItems(nextItems);
       setUnread(typeof data.unread === "number" ? data.unread : nextItems.filter((item) => !item.read).length);
@@ -118,7 +121,14 @@ export function NotificationsDashboardPanel() {
     }
   }, []);
 
-  useEffect(() => scheduleEffectTask(load), [load]);
+  useEffect(() => {
+    const cancel = scheduleEffectTask(load);
+    window.addEventListener("ravaj:notifications-changed", load);
+    return () => {
+      cancel();
+      window.removeEventListener("ravaj:notifications-changed", load);
+    };
+  }, [load]);
 
   const filteredItems = useMemo(() => {
     if (filter === "unread") return items.filter((item) => !item.read);

@@ -1,6 +1,12 @@
 import type { NextConfig } from "next";
+import { unusedImagePlatformFiles } from "./lib/media/native-image-platform";
 
 const production = process.env.NODE_ENV === "production";
+const report = process.report?.getReport() as { header?: { glibcVersionRuntime?: string } } | undefined;
+const unusedImageFiles = unusedImagePlatformFiles({
+  vercel: process.env.VERCEL === "1", platform: process.platform, arch: process.arch,
+  glibc: report?.header?.glibcVersionRuntime,
+});
 
 // This app generates the native Prisma library engine (see schema.prisma).
 // The other database/edge WASM engines are not runtime dependencies of it.
@@ -24,7 +30,7 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
-  outputFileTracingExcludes: { "/*": nativePrismaTraceExcludes },
+  outputFileTracingExcludes: { "/*": [...nativePrismaTraceExcludes, ...unusedImageFiles] },
   // Playwright exercises the real dashboard controls in Next dev. The built-in
   // dev indicator is a framework overlay that can cover the bottom navigation
   // on 320/390px viewports, so disable it only for the explicit E2E fixture.
@@ -59,4 +65,3 @@ const nextConfig: NextConfig = {
 };
 
 export default nextConfig;
-

@@ -1,5 +1,8 @@
 "use client";
 
+import { startHeaderNotificationPolling } from "@/lib/notifications/header-polling";
+import { syncMakerNotificationActivity } from "@/lib/notifications/maker-client-sync";
+
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -673,35 +676,27 @@ function DashboardTopbar({
   const [notificationError, setNotificationError] = useState("");
   const rootRef = useRef<HTMLElement | null>(null);
 
-  useEffect(() => {
-    let active = true;
-    const load = () => {
-      fetch("/api/me/notifications", { credentials: "include", cache: "no-store" })
+  useEffect(() => startHeaderNotificationPolling({
+    enabled: true,
+    load: (signal) => {
+      return fetch("/api/me/notifications", { credentials: "include", cache: "no-store", signal })
         .then(async (response) => {
           if (!response.ok) throw new Error("دریافت اعلان‌ها ناموفق بود.");
-          return response.json() as Promise<{ notifications?: HeaderNotification[]; unread?: number }>;
+          return response.json() as Promise<{ notifications?: HeaderNotification[]; unread?: number; loggedIn?: boolean }>;
         })
         .then((data) => {
-          if (!active) return;
+          if (signal.aborted) return;
+          if (data.loggedIn !== false) void syncMakerNotificationActivity();
           const unreadItems = (data.notifications ?? []).filter((item) => !item.read);
           setNotifications(unreadItems);
           setUnreadTotal(typeof data.unread === "number" ? data.unread : unreadItems.length);
           setNotificationError("");
         })
         .catch(() => {
-          if (active) setNotificationError("دریافت اعلان‌ها ناموفق بود. دوباره تلاش کن.");
+          if (!signal.aborted) setNotificationError("دریافت اعلان‌ها ناموفق بود. دوباره تلاش کن.");
         });
-    };
-    const initialLoad = window.setTimeout(load, 0);
-    const timer = window.setInterval(load, 30000);
-    window.addEventListener("ravaj:notifications-changed", load);
-    return () => {
-      active = false;
-      window.clearTimeout(initialLoad);
-      window.clearInterval(timer);
-      window.removeEventListener("ravaj:notifications-changed", load);
-    };
-  }, []);
+    },
+  }), []);
 
   useEffect(() => {
     if (!openPanel) return;

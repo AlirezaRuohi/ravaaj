@@ -1,3 +1,4 @@
+import { mutatePublicDiscovery, readPublicDiscovery } from "@/lib/cache/public-discovery";
 import { kickNotificationDispatch, nextReviewRound, persistContentSubmittedEvents } from "@/lib/notifications/business-events";
 import { PublicRequestError } from "@/lib/http/public-request-error";
 import { PaymentStatus, Prisma, ReviewStatus } from "@prisma/client";
@@ -485,132 +486,134 @@ export type CampaignListQuery = {
 };
 
 export async function dbListHamrahiPage(query: CampaignListQuery) {
-  const page = Math.max(1, Math.trunc(query.page || 1));
-  const limit = Math.min(48, Math.max(1, Math.trunc(query.limit || 12)));
-  const offset = (page - 1) * limit;
-  const conditions: Prisma.Sql[] = [
-    Prisma.sql`c."status"::text IN ('approved', 'published')`,
-    Prisma.sql`c."lifecycleStatus" IN ('active', 'stop_requested', 'paused', 'successful', 'failed', 'ended')`,
-  ];
-  const q = cleanText(query.q);
-  if (q) {
-    const needle = `%${q}%`;
-    conditions.push(Prisma.sql`(c."title" ILIKE ${needle} OR COALESCE(c."summary", '') ILIKE ${needle} OR COALESCE(c."description", '') ILIKE ${needle})`);
-  }
-  if (query.category && query.category !== "همه دسته‌بندی‌ها") conditions.push(Prisma.sql`COALESCE(c."metadata"->>'category', '') = ${query.category}`);
-  if (query.stage && query.stage !== "همه مرحله‌ها") {
-    const normalizedStage = normalizeCampaignStage(query.stage);
-    conditions.push(Prisma.sql`COALESCE(c."metadata"->>'stage', '') = ${normalizedStage}`);
-  }
-  if (query.gift && query.gift !== "همه هدیه‌ها") conditions.push(Prisma.sql`(COALESCE(c."metadata"->>'gift', '') = ${query.gift} OR EXISTS (SELECT 1 FROM "campaign_rewards" rw WHERE rw."campaignId" = c."id" AND rw."active" = true AND rw."title" = ${query.gift}))`);
-  if (query.quick === "active") conditions.push(Prisma.sql`c."lifecycleStatus" = 'active' AND c."endAt" > NOW()`);
-  if (query.quick === "closest") conditions.push(Prisma.sql`COALESCE(c."targetAmount", 0) > 0 AND COALESCE(pay."currentAmount", 0) * 100 >= c."targetAmount" * 75`);
-  if (query.quick === "fresh") conditions.push(Prisma.sql`COALESCE(c."publishedAt", c."createdAt") >= NOW() - INTERVAL '14 days'`);
-  if (query.quick === "ending") conditions.push(Prisma.sql`c."endAt" > NOW() AND c."endAt" <= NOW() + INTERVAL '4 days'`);
-  if (query.quick === "demo") conditions.push(Prisma.sql`(EXISTS (SELECT 1 FROM "campaign_media" cm WHERE cm."campaignId" = c."id" AND cm."type" = 'video') OR COALESCE(c."metadata"->>'stage', '') IN ('demo', 'beta', 'mvp'))`);
-  if (query.quick === "verified") conditions.push(Prisma.sql`cr."verification" = 'verified' AND cr."status" IN ('approved', 'active')`);
-  const where = Prisma.join(conditions, " AND ");
-  const order = query.sort === "closest"
-    ? Prisma.sql`(COALESCE(pay."currentAmount", 0)::numeric / GREATEST(COALESCE(c."targetAmount", 0), 1)) DESC, c."updatedAt" DESC`
-    : query.sort === "funded"
-      ? Prisma.sql`COALESCE(pay."currentAmount", 0) DESC, c."updatedAt" DESC`
-      : query.sort === "supporters"
-        ? Prisma.sql`COALESCE(pay."supporterCount", 0) DESC, c."updatedAt" DESC`
-        : query.sort === "newest"
-          ? Prisma.sql`COALESCE(c."publishedAt", c."createdAt") DESC`
-          : Prisma.sql`((COALESCE(pay."currentAmount", 0)::numeric / GREATEST(COALESCE(c."targetAmount", 0), 1)) * 8 + COALESCE(pay."supporterCount", 0) * 0.1) DESC, c."updatedAt" DESC`;
-
-  const paymentJoin = Prisma.sql`
-    LEFT JOIN (
-      SELECT p."campaignId", SUM(GREATEST(p."amount" - COALESCE(co."rewardShippingCost", 0), 0))::bigint AS "currentAmount",
-        COUNT(DISTINCT COALESCE(p."userId", p."id"))::bigint AS "supporterCount"
-      FROM "payments" p
-      LEFT JOIN "campaign_orders" co ON co."paymentId" = p."id"
-      WHERE p."status"::text = 'success'
-      GROUP BY p."campaignId"
-    ) pay ON pay."campaignId" = c."id"
-  `;
-
-  async function queryIds(workspaceAware: boolean) {
-    const creatorJoin = workspaceAware
-      ? Prisma.sql`LEFT JOIN "creators" cr ON (cr."workspaceId" = c."ownerWorkspaceId" OR (c."ownerWorkspaceId" IS NULL AND cr."userId" = u."id"))`
-      : Prisma.sql`LEFT JOIN "creators" cr ON cr."userId" = u."id"`;
-    const idsQuery = prisma.$queryRaw<Array<{ id: string }>>(Prisma.sql`
-      SELECT c."id" FROM "campaigns" c
-      LEFT JOIN "users" u ON u."id" = c."creatorId"
-      ${creatorJoin}
-      ${paymentJoin}
-      WHERE ${where}
-      ORDER BY ${order}
-      LIMIT ${limit} OFFSET ${offset}
-    `);
-    const countQuery = query.includeTotal === false
-      ? Promise.resolve([] as Array<{ count: bigint }>)
-      : prisma.$queryRaw<Array<{ count: bigint }>>(Prisma.sql`
-          SELECT COUNT(*)::bigint AS "count" FROM "campaigns" c
-          LEFT JOIN "users" u ON u."id" = c."creatorId"
-          ${creatorJoin}
-          ${paymentJoin}
-          WHERE ${where}
-        `);
-    return Promise.all([idsQuery, countQuery]);
-  }
-
-  let workspaceAware = true;
-  let idRows: Array<{ id: string }>;
-  let countRows: Array<{ count: bigint }>;
-  try {
-    [idRows, countRows] = await queryIds(true);
-  } catch (error) {
-    // During a rolling deploy the new app can briefly reach the old DB schema.
-    // Public discovery should fall back to legacy ownership instead of becoming empty.
-    console.warn("[hamrahi:list] workspace columns unavailable; using legacy public ownership query", error);
-    workspaceAware = false;
-    [idRows, countRows] = await queryIds(false);
-  }
-
-  const ids = idRows.map((row) => row.id);
-  if (!ids.length) {
-    const emptyTotal = countRows[0]?.count ? Number(countRows[0].count) : 0;
-    return { items: [] as HamrahiSummary[], total: emptyTotal, page, limit, pages: Math.max(1, Math.ceil(emptyTotal / limit)) };
-  }
-
-  const rows: CampaignRow[] = workspaceAware
-    ? await prisma.campaign.findMany({ where: { id: { in: ids } }, include: campaignOwnerInclude })
-    : (await prisma.campaign.findMany({ where: { id: { in: ids } }, select: legacyPublicCampaignSelect })).map(hydrateLegacyCampaignRow);
-
-  const rowById = new Map(rows.map((row) => [row.id, row] as const));
-  const orderedRows = ids.flatMap((id) => rowById.get(id) ? [rowById.get(id)!] : []);
-  const payments = await prisma.payment.findMany({ where: { campaignId: { in: ids }, status: PaymentStatus.success }, select: { campaignId: true, userId: true, amount: true, createdAt: true, metadata: true, campaignOrder: { select: { rewardShippingCost: true } } } });
-  const paymentByCampaign = new Map<string, PaymentSignal[]>();
-  for (const payment of payments) {
-    if (!payment.campaignId) continue;
-    const list = paymentByCampaign.get(payment.campaignId) ?? [];
-    list.push(payment);
-    paymentByCampaign.set(payment.campaignId, list);
-  }
-  const linked = await linkedItemsForCampaigns(orderedRows);
-  let publisherIdentities = new Map<string, Awaited<ReturnType<typeof resolvePublisherIdentity>> extends infer T ? Exclude<T, null> : never>();
-  if (workspaceAware) {
-    try {
-      publisherIdentities = await resolvePublisherIdentities(
-        orderedRows.map((row) => row.ownerWorkspaceId).filter((id): id is string => Boolean(id)),
-      );
-    } catch (error) {
-      console.error("[hamrahi:list] publisher identity enrichment failed closed", error);
+  return readPublicDiscovery(JSON.stringify(["campaign-list", query]), "campaign", async () => {
+    const page = Math.max(1, Math.trunc(query.page || 1));
+    const limit = Math.min(48, Math.max(1, Math.trunc(query.limit || 12)));
+    const offset = (page - 1) * limit;
+    const conditions: Prisma.Sql[] = [
+      Prisma.sql`c."status"::text IN ('approved', 'published')`,
+      Prisma.sql`c."lifecycleStatus" IN ('active', 'stop_requested', 'paused', 'successful', 'failed', 'ended')`,
+    ];
+    const q = cleanText(query.q);
+    if (q) {
+      const needle = `%${q}%`;
+      conditions.push(Prisma.sql`(c."title" ILIKE ${needle} OR COALESCE(c."summary", '') ILIKE ${needle} OR COALESCE(c."description", '') ILIKE ${needle})`);
     }
-  }
-  const items = await Promise.all(orderedRows.map((row) => {
-    const identity = row.ownerWorkspaceId ? publisherIdentities.get(row.ownerWorkspaceId) : null;
-    return buildHamrahi(
-      row,
-      paymentByCampaign.get(row.id) ?? [],
-      linked.get(row.id),
-      identity ? toPublicPublisherSummary(identity) : null,
-    );
-  }));
-  const total = countRows[0]?.count ? Number(countRows[0].count) : 0;
-  return { items, total, page, limit, pages: Math.max(1, Math.ceil(total / limit)) };
+    if (query.category && query.category !== "همه دسته‌بندی‌ها") conditions.push(Prisma.sql`COALESCE(c."metadata"->>'category', '') = ${query.category}`);
+    if (query.stage && query.stage !== "همه مرحله‌ها") {
+      const normalizedStage = normalizeCampaignStage(query.stage);
+      conditions.push(Prisma.sql`COALESCE(c."metadata"->>'stage', '') = ${normalizedStage}`);
+    }
+    if (query.gift && query.gift !== "همه هدیه‌ها") conditions.push(Prisma.sql`(COALESCE(c."metadata"->>'gift', '') = ${query.gift} OR EXISTS (SELECT 1 FROM "campaign_rewards" rw WHERE rw."campaignId" = c."id" AND rw."active" = true AND rw."title" = ${query.gift}))`);
+    if (query.quick === "active") conditions.push(Prisma.sql`c."lifecycleStatus" = 'active' AND c."endAt" > NOW()`);
+    if (query.quick === "closest") conditions.push(Prisma.sql`COALESCE(c."targetAmount", 0) > 0 AND COALESCE(pay."currentAmount", 0) * 100 >= c."targetAmount" * 75`);
+    if (query.quick === "fresh") conditions.push(Prisma.sql`COALESCE(c."publishedAt", c."createdAt") >= NOW() - INTERVAL '14 days'`);
+    if (query.quick === "ending") conditions.push(Prisma.sql`c."endAt" > NOW() AND c."endAt" <= NOW() + INTERVAL '4 days'`);
+    if (query.quick === "demo") conditions.push(Prisma.sql`(EXISTS (SELECT 1 FROM "campaign_media" cm WHERE cm."campaignId" = c."id" AND cm."type" = 'video') OR COALESCE(c."metadata"->>'stage', '') IN ('demo', 'beta', 'mvp'))`);
+    if (query.quick === "verified") conditions.push(Prisma.sql`cr."verification" = 'verified' AND cr."status" IN ('approved', 'active')`);
+    const where = Prisma.join(conditions, " AND ");
+    const order = query.sort === "closest"
+      ? Prisma.sql`(COALESCE(pay."currentAmount", 0)::numeric / GREATEST(COALESCE(c."targetAmount", 0), 1)) DESC, c."updatedAt" DESC`
+      : query.sort === "funded"
+        ? Prisma.sql`COALESCE(pay."currentAmount", 0) DESC, c."updatedAt" DESC`
+        : query.sort === "supporters"
+          ? Prisma.sql`COALESCE(pay."supporterCount", 0) DESC, c."updatedAt" DESC`
+          : query.sort === "newest"
+            ? Prisma.sql`COALESCE(c."publishedAt", c."createdAt") DESC`
+            : Prisma.sql`((COALESCE(pay."currentAmount", 0)::numeric / GREATEST(COALESCE(c."targetAmount", 0), 1)) * 8 + COALESCE(pay."supporterCount", 0) * 0.1) DESC, c."updatedAt" DESC`;
+
+    const paymentJoin = Prisma.sql`
+      LEFT JOIN (
+        SELECT p."campaignId", SUM(GREATEST(p."amount" - COALESCE(co."rewardShippingCost", 0), 0))::bigint AS "currentAmount",
+          COUNT(DISTINCT COALESCE(p."userId", p."id"))::bigint AS "supporterCount"
+        FROM "payments" p
+        LEFT JOIN "campaign_orders" co ON co."paymentId" = p."id"
+        WHERE p."status"::text = 'success'
+        GROUP BY p."campaignId"
+      ) pay ON pay."campaignId" = c."id"
+    `;
+
+    async function queryIds(workspaceAware: boolean) {
+      const creatorJoin = workspaceAware
+        ? Prisma.sql`LEFT JOIN "creators" cr ON (cr."workspaceId" = c."ownerWorkspaceId" OR (c."ownerWorkspaceId" IS NULL AND cr."userId" = u."id"))`
+        : Prisma.sql`LEFT JOIN "creators" cr ON cr."userId" = u."id"`;
+      const idsQuery = prisma.$queryRaw<Array<{ id: string }>>(Prisma.sql`
+        SELECT c."id" FROM "campaigns" c
+        LEFT JOIN "users" u ON u."id" = c."creatorId"
+        ${creatorJoin}
+        ${paymentJoin}
+        WHERE ${where}
+        ORDER BY ${order}
+        LIMIT ${limit} OFFSET ${offset}
+      `);
+      const countQuery = query.includeTotal === false
+        ? Promise.resolve([] as Array<{ count: bigint }>)
+        : prisma.$queryRaw<Array<{ count: bigint }>>(Prisma.sql`
+            SELECT COUNT(*)::bigint AS "count" FROM "campaigns" c
+            LEFT JOIN "users" u ON u."id" = c."creatorId"
+            ${creatorJoin}
+            ${paymentJoin}
+            WHERE ${where}
+          `);
+      return Promise.all([idsQuery, countQuery]);
+    }
+
+    let workspaceAware = true;
+    let idRows: Array<{ id: string }>;
+    let countRows: Array<{ count: bigint }>;
+    try {
+      [idRows, countRows] = await queryIds(true);
+    } catch (error) {
+      // During a rolling deploy the new app can briefly reach the old DB schema.
+      // Public discovery should fall back to legacy ownership instead of becoming empty.
+      console.warn("[hamrahi:list] workspace columns unavailable; using legacy public ownership query", error);
+      workspaceAware = false;
+      [idRows, countRows] = await queryIds(false);
+    }
+
+    const ids = idRows.map((row) => row.id);
+    if (!ids.length) {
+      const emptyTotal = countRows[0]?.count ? Number(countRows[0].count) : 0;
+      return { items: [] as HamrahiSummary[], total: emptyTotal, page, limit, pages: Math.max(1, Math.ceil(emptyTotal / limit)) };
+    }
+
+    const rows: CampaignRow[] = workspaceAware
+      ? await prisma.campaign.findMany({ where: { id: { in: ids } }, include: campaignOwnerInclude })
+      : (await prisma.campaign.findMany({ where: { id: { in: ids } }, select: legacyPublicCampaignSelect })).map(hydrateLegacyCampaignRow);
+
+    const rowById = new Map(rows.map((row) => [row.id, row] as const));
+    const orderedRows = ids.flatMap((id) => rowById.get(id) ? [rowById.get(id)!] : []);
+    const payments = await prisma.payment.findMany({ where: { campaignId: { in: ids }, status: PaymentStatus.success }, select: { campaignId: true, userId: true, amount: true, createdAt: true, metadata: true, campaignOrder: { select: { rewardShippingCost: true } } } });
+    const paymentByCampaign = new Map<string, PaymentSignal[]>();
+    for (const payment of payments) {
+      if (!payment.campaignId) continue;
+      const list = paymentByCampaign.get(payment.campaignId) ?? [];
+      list.push(payment);
+      paymentByCampaign.set(payment.campaignId, list);
+    }
+    const linked = await linkedItemsForCampaigns(orderedRows);
+    let publisherIdentities = new Map<string, Awaited<ReturnType<typeof resolvePublisherIdentity>> extends infer T ? Exclude<T, null> : never>();
+    if (workspaceAware) {
+      try {
+        publisherIdentities = await resolvePublisherIdentities(
+          orderedRows.map((row) => row.ownerWorkspaceId).filter((id): id is string => Boolean(id)),
+        );
+      } catch (error) {
+        console.error("[hamrahi:list] publisher identity enrichment failed closed", error);
+      }
+    }
+    const items = await Promise.all(orderedRows.map((row) => {
+      const identity = row.ownerWorkspaceId ? publisherIdentities.get(row.ownerWorkspaceId) : null;
+      return buildHamrahi(
+        row,
+        paymentByCampaign.get(row.id) ?? [],
+        linked.get(row.id),
+        identity ? toPublicPublisherSummary(identity) : null,
+      );
+    }));
+    const total = countRows[0]?.count ? Number(countRows[0].count) : 0;
+    return { items, total, page, limit, pages: Math.max(1, Math.ceil(total / limit)) };
+  });
 }
 
 export async function dbGetHamrahiBySlug(rawSlug: string): Promise<HamrahiSummary | null> {
@@ -1039,213 +1042,215 @@ export async function dbUpdateCampaign(
   fields: Partial<CampaignSubmission>,
   options?: { bypassReview?: boolean },
 ) {
-  const c = await prisma.campaign.findUnique({
-    where: { slug: decodeSlug(slug) },
-    include: { mediaItems: { orderBy: { sortOrder: "asc" } } },
-  });
-  if (!c) return { ok: false as const, status: 404, error: "همراهی پیدا نشد." };
-  if (!(await userCanManageOwnedEntity({ userId, ownerWorkspaceId: c.ownerWorkspaceId, legacyOwnerUserId: c.creatorId }))) return { ok: false as const, status: 403, error: "اجازه مدیریت این همراهی را نداری." };
-  const meta = asJsonRecord(c.metadata);
-  try {
-    const submittedKeys = Object.entries(fields).filter(([, value]) => value !== undefined).map(([key]) => key);
-    if (!submittedKeys.length) return { ok: false as const, status: 400, error: "تغییری برای ذخیره ارسال نشده است." };
-    if (fields.bankAccountIban !== undefined) return { ok: false as const, status: 400, error: "شماره شبا فقط از تنظیمات حساب تسویه قابل تغییر است." };
-    const validationIssues = validateCampaignSubmission(fields as unknown as Record<string, unknown>);
-    if (validationIssues.length) throw new PublicRequestError(validationIssues[0].message);
-
-    const connections = { needId: c.needId, productId: c.productId };
-    if (fields.needId !== undefined || fields.needSlug !== undefined) {
-      connections.needId = (await resolveCampaignConnections({ needId: fields.needId, needSlug: fields.needSlug }, userId, c.ownerWorkspaceId)).needId;
-    }
-    if (fields.productId !== undefined || fields.productSlug !== undefined) {
-      connections.productId = (await resolveCampaignConnections({ productId: fields.productId, productSlug: fields.productSlug }, userId, c.ownerWorkspaceId)).productId;
-    }
-
-    const campaignType = fields.campaignType !== undefined ? normalizeCampaignType(fields.campaignType) : normalizeCampaignType(meta.campaignType);
-    const fundingModel = fields.fundingModel !== undefined ? normalizeFundingModel(fields.fundingModel) : normalizeFundingModel(c.fundingModel || meta.fundingModel);
-    const targetAmount = fields.targetAmount !== undefined ? parseCampaignAmount(fields.targetAmount) : c.targetAmount ?? 0;
-    const allowOpenSupport = fields.allowOpenSupport !== undefined
-      ? Boolean(fields.allowOpenSupport)
-      : Boolean(meta.allowOpenSupport) || parseCampaignAmount(meta.minPledge) > 0;
-    const openSupportMinAmount = fields.openSupportMinAmount !== undefined || fields.minPledge !== undefined
-      ? parseCampaignAmount(fields.openSupportMinAmount ?? fields.minPledge)
-      : parseCampaignAmount(meta.openSupportMinAmount ?? meta.minPledge);
-    const rewardsSource = fields.rewards !== undefined ? fields.rewards : c.rewards;
-    const financial = validateCampaignFinancialTerms({
-      campaignType,
-      fundingModel,
-      targetAmount,
-      allowOpenSupport,
-      openSupportMinAmount,
-      rewards: rewardsSource,
-      hasProduct: Boolean(connections.productId),
+  return mutatePublicDiscovery(["product", "need", "campaign"], async () => {
+    const c = await prisma.campaign.findUnique({
+      where: { slug: decodeSlug(slug) },
+      include: { mediaItems: { orderBy: { sortOrder: "asc" } } },
     });
-    if (!financial.ok) throw new PublicRequestError(financial.errors[0] || "شرایط مالی همراهی معتبر نیست.");
-    const rewards = normalizeRewardStorage(financial.rewards, campaignType);
+    if (!c) return { ok: false as const, status: 404, error: "همراهی پیدا نشد." };
+    if (!(await userCanManageOwnedEntity({ userId, ownerWorkspaceId: c.ownerWorkspaceId, legacyOwnerUserId: c.creatorId }))) return { ok: false as const, status: 403, error: "اجازه مدیریت این همراهی را نداری." };
+    const meta = asJsonRecord(c.metadata);
+    try {
+      const submittedKeys = Object.entries(fields).filter(([, value]) => value !== undefined).map(([key]) => key);
+      if (!submittedKeys.length) return { ok: false as const, status: 400, error: "تغییری برای ذخیره ارسال نشده است." };
+      if (fields.bankAccountIban !== undefined) return { ok: false as const, status: 400, error: "شماره شبا فقط از تنظیمات حساب تسویه قابل تغییر است." };
+      const validationIssues = validateCampaignSubmission(fields as unknown as Record<string, unknown>);
+      if (validationIssues.length) throw new PublicRequestError(validationIssues[0].message);
 
-    const title = fields.title !== undefined ? cleanText(fields.title) : c.title;
-    const description = fields.description !== undefined ? cleanText(fields.description) : c.description ?? "";
-    if (title.length < 4) throw new PublicRequestError("عنوان همراهی باید حداقل ۴ نویسه باشد.");
-    if (description.length < 30) throw new PublicRequestError("شرح همراهی باید حداقل ۳۰ نویسه باشد.");
-    const durationDays = fields.durationDays !== undefined ? normalizeCampaignDuration(fields.durationDays) : normalizeCampaignDuration(meta.durationDays);
-    const refundPolicyNote = fields.refundPolicyNote !== undefined || fields.refundPolicy !== undefined
-      ? cleanText(fields.refundPolicyNote ?? fields.refundPolicy)
-      : cleanText(meta.refundPolicyNote);
-    const refundPolicy = [campaignFundingPolicyText(fundingModel), refundPolicyNote].filter(Boolean).join("\n\n");
-    const currentDelivery = c.deliveryDate?.toISOString().slice(0, 10) ?? "";
-    const requestedDelivery = fields.deliveryDate !== undefined ? cleanText(fields.deliveryDate).slice(0, 10) : currentDelivery;
-    const deliveryDate = requestedDelivery
-      ? (requestedDelivery === currentDelivery ? c.deliveryDate : campaignDateOrNull(requestedDelivery, true))
-      : null;
-    if (campaignType === "pre-order" && !deliveryDate) throw new PublicRequestError("برای پیش‌خرید، زمان تقریبی تکمیل پروژه را وارد کن.");
-    const endAt = c.publishedAt ? calculateEndAt(c.publishedAt, durationDays) : null;
-    const deliveryBoundary = endAt ?? calculateEndAt(new Date(), durationDays);
-    if (deliveryDate && !deliveryDateIsAfterEnd(deliveryDate, deliveryBoundary)) throw new PublicRequestError("زمان تکمیل پروژه باید حداقل از روز بعد از پایان همراهی باشد.");
+      const connections = { needId: c.needId, productId: c.productId };
+      if (fields.needId !== undefined || fields.needSlug !== undefined) {
+        connections.needId = (await resolveCampaignConnections({ needId: fields.needId, needSlug: fields.needSlug }, userId, c.ownerWorkspaceId)).needId;
+      }
+      if (fields.productId !== undefined || fields.productSlug !== undefined) {
+        connections.productId = (await resolveCampaignConnections({ productId: fields.productId, productSlug: fields.productSlug }, userId, c.ownerWorkspaceId)).productId;
+      }
 
-    const currentMedia = normalizeCampaignMedia(c.mediaItems.map((media) => ({ id: media.id, type: media.type, src: media.url, poster: media.posterUrl, title: media.title, alt: media.alt })));
-    const currentCover = c.mediaItems.find((media) => media.role === "cover" && media.type === "image")?.url
-      || c.mediaItems.find((media) => media.type === "image")?.url
-      || "";
-    const currentIntroVideo = c.mediaItems.find((media) => media.role === "intro_video" && media.type === "video")
-      || c.mediaItems.find((media) => media.type === "video");
-    const gallery = fields.gallery !== undefined || fields.image !== undefined || fields.videoUrl !== undefined || fields.videoPosterUrl !== undefined
-      ? normalizeCampaignMedia(
-          fields.gallery ?? currentMedia,
-          fields.image !== undefined ? cleanText(fields.image) : currentCover,
-          fields.videoUrl !== undefined ? cleanText(fields.videoUrl) : currentIntroVideo?.url,
-          fields.videoPosterUrl !== undefined ? cleanText(fields.videoPosterUrl) : currentIntroVideo?.posterUrl,
-          true,
-        )
-      : undefined;
-    const nextCover = fields.image !== undefined ? cleanText(fields.image) : currentCover;
-    if (!nextCover || !(gallery ?? currentMedia).some((item) => item.type === "image")) throw new PublicRequestError("کاور همراهی را بارگذاری کن.");
+      const campaignType = fields.campaignType !== undefined ? normalizeCampaignType(fields.campaignType) : normalizeCampaignType(meta.campaignType);
+      const fundingModel = fields.fundingModel !== undefined ? normalizeFundingModel(fields.fundingModel) : normalizeFundingModel(c.fundingModel || meta.fundingModel);
+      const targetAmount = fields.targetAmount !== undefined ? parseCampaignAmount(fields.targetAmount) : c.targetAmount ?? 0;
+      const allowOpenSupport = fields.allowOpenSupport !== undefined
+        ? Boolean(fields.allowOpenSupport)
+        : Boolean(meta.allowOpenSupport) || parseCampaignAmount(meta.minPledge) > 0;
+      const openSupportMinAmount = fields.openSupportMinAmount !== undefined || fields.minPledge !== undefined
+        ? parseCampaignAmount(fields.openSupportMinAmount ?? fields.minPledge)
+        : parseCampaignAmount(meta.openSupportMinAmount ?? meta.minPledge);
+      const rewardsSource = fields.rewards !== undefined ? fields.rewards : c.rewards;
+      const financial = validateCampaignFinancialTerms({
+        campaignType,
+        fundingModel,
+        targetAmount,
+        allowOpenSupport,
+        openSupportMinAmount,
+        rewards: rewardsSource,
+        hasProduct: Boolean(connections.productId),
+      });
+      if (!financial.ok) throw new PublicRequestError(financial.errors[0] || "شرایط مالی همراهی معتبر نیست.");
+      const rewards = normalizeRewardStorage(financial.rewards, campaignType);
 
-    const successfulPaymentCount = await prisma.payment.count({ where: { campaignId: c.id, status: PaymentStatus.success } });
-    if (successfulPaymentCount > 0) {
-      const currentFinancial = {
-        targetAmount: c.targetAmount ?? 0,
-        campaignType: normalizeCampaignType(meta.campaignType),
-        fundingModel: normalizeFundingModel(c.fundingModel || meta.fundingModel),
-        durationDays: normalizeCampaignDuration(meta.durationDays),
-        allowOpenSupport: Boolean(meta.allowOpenSupport) || parseCampaignAmount(meta.minPledge) > 0,
-        openSupportMinAmount: parseCampaignAmount(meta.openSupportMinAmount ?? meta.minPledge),
-        rewards: normalizeRewardStorage(c.rewards, meta.campaignType),
-        refundPolicyNote: cleanText(meta.refundPolicyNote),
-        deliveryDate: currentDelivery,
+      const title = fields.title !== undefined ? cleanText(fields.title) : c.title;
+      const description = fields.description !== undefined ? cleanText(fields.description) : c.description ?? "";
+      if (title.length < 4) throw new PublicRequestError("عنوان همراهی باید حداقل ۴ نویسه باشد.");
+      if (description.length < 30) throw new PublicRequestError("شرح همراهی باید حداقل ۳۰ نویسه باشد.");
+      const durationDays = fields.durationDays !== undefined ? normalizeCampaignDuration(fields.durationDays) : normalizeCampaignDuration(meta.durationDays);
+      const refundPolicyNote = fields.refundPolicyNote !== undefined || fields.refundPolicy !== undefined
+        ? cleanText(fields.refundPolicyNote ?? fields.refundPolicy)
+        : cleanText(meta.refundPolicyNote);
+      const refundPolicy = [campaignFundingPolicyText(fundingModel), refundPolicyNote].filter(Boolean).join("\n\n");
+      const currentDelivery = c.deliveryDate?.toISOString().slice(0, 10) ?? "";
+      const requestedDelivery = fields.deliveryDate !== undefined ? cleanText(fields.deliveryDate).slice(0, 10) : currentDelivery;
+      const deliveryDate = requestedDelivery
+        ? (requestedDelivery === currentDelivery ? c.deliveryDate : campaignDateOrNull(requestedDelivery, true))
+        : null;
+      if (campaignType === "pre-order" && !deliveryDate) throw new PublicRequestError("برای پیش‌خرید، زمان تقریبی تکمیل پروژه را وارد کن.");
+      const endAt = c.publishedAt ? calculateEndAt(c.publishedAt, durationDays) : null;
+      const deliveryBoundary = endAt ?? calculateEndAt(new Date(), durationDays);
+      if (deliveryDate && !deliveryDateIsAfterEnd(deliveryDate, deliveryBoundary)) throw new PublicRequestError("زمان تکمیل پروژه باید حداقل از روز بعد از پایان همراهی باشد.");
+
+      const currentMedia = normalizeCampaignMedia(c.mediaItems.map((media) => ({ id: media.id, type: media.type, src: media.url, poster: media.posterUrl, title: media.title, alt: media.alt })));
+      const currentCover = c.mediaItems.find((media) => media.role === "cover" && media.type === "image")?.url
+        || c.mediaItems.find((media) => media.type === "image")?.url
+        || "";
+      const currentIntroVideo = c.mediaItems.find((media) => media.role === "intro_video" && media.type === "video")
+        || c.mediaItems.find((media) => media.type === "video");
+      const gallery = fields.gallery !== undefined || fields.image !== undefined || fields.videoUrl !== undefined || fields.videoPosterUrl !== undefined
+        ? normalizeCampaignMedia(
+            fields.gallery ?? currentMedia,
+            fields.image !== undefined ? cleanText(fields.image) : currentCover,
+            fields.videoUrl !== undefined ? cleanText(fields.videoUrl) : currentIntroVideo?.url,
+            fields.videoPosterUrl !== undefined ? cleanText(fields.videoPosterUrl) : currentIntroVideo?.posterUrl,
+            true,
+          )
+        : undefined;
+      const nextCover = fields.image !== undefined ? cleanText(fields.image) : currentCover;
+      if (!nextCover || !(gallery ?? currentMedia).some((item) => item.type === "image")) throw new PublicRequestError("کاور همراهی را بارگذاری کن.");
+
+      const successfulPaymentCount = await prisma.payment.count({ where: { campaignId: c.id, status: PaymentStatus.success } });
+      if (successfulPaymentCount > 0) {
+        const currentFinancial = {
+          targetAmount: c.targetAmount ?? 0,
+          campaignType: normalizeCampaignType(meta.campaignType),
+          fundingModel: normalizeFundingModel(c.fundingModel || meta.fundingModel),
+          durationDays: normalizeCampaignDuration(meta.durationDays),
+          allowOpenSupport: Boolean(meta.allowOpenSupport) || parseCampaignAmount(meta.minPledge) > 0,
+          openSupportMinAmount: parseCampaignAmount(meta.openSupportMinAmount ?? meta.minPledge),
+          rewards: normalizeRewardStorage(c.rewards, meta.campaignType),
+          refundPolicyNote: cleanText(meta.refundPolicyNote),
+          deliveryDate: currentDelivery,
+        };
+        const nextFinancial = { targetAmount, campaignType, fundingModel, durationDays, allowOpenSupport: financial.allowOpenSupport, openSupportMinAmount: financial.openSupportMinAmount, rewards, refundPolicyNote, deliveryDate: requestedDelivery };
+        if (JSON.stringify(currentFinancial) !== JSON.stringify(nextFinancial)) {
+          throw new PublicRequestError("پس از ثبت اولین پرداخت موفق، نوع همراهی، هدف، مدل تأمین مالی، حمایت آزاد، سطح‌ها و شرایط تحویل قابل تغییر نیستند.");
+        }
+      }
+
+      const newSlug = fields.slug && cleanText(fields.slug) !== c.slug ? await uniqueSlug(slugify(cleanText(fields.slug)), c.id) : c.slug;
+      const nextMeta: JsonRecord = {
+        ...meta,
+        category: fields.category !== undefined ? normalizeCampaignCategory(fields.category) : normalizeCampaignCategory(meta.category),
+        stage: fields.stage !== undefined ? normalizeCampaignStage(fields.stage) : normalizeCampaignStage(meta.stage),
+        campaignType,
+        fundingModel,
+        durationDays,
+        deliveryLeadDays: campaignDeliveryLeadDays(deliveryDate, deliveryBoundary),
+        enablePaymentsOnPublish: meta.enablePaymentsOnPublish !== false,
+        allowOpenSupport: financial.allowOpenSupport,
+        openSupportMinAmount: financial.openSupportMinAmount,
+        minPledge: financial.allowOpenSupport ? financial.openSupportMinAmount : 0,
+        refundPolicyNote,
       };
-      const nextFinancial = { targetAmount, campaignType, fundingModel, durationDays, allowOpenSupport: financial.allowOpenSupport, openSupportMinAmount: financial.openSupportMinAmount, rewards, refundPolicyNote, deliveryDate: requestedDelivery };
-      if (JSON.stringify(currentFinancial) !== JSON.stringify(nextFinancial)) {
-        throw new PublicRequestError("پس از ثبت اولین پرداخت موفق، نوع همراهی، هدف، مدل تأمین مالی، حمایت آزاد، سطح‌ها و شرایط تحویل قابل تغییر نیستند.");
-      }
-    }
+      delete nextMeta.gift;
+      if (fields.image !== undefined) nextMeta.image = cleanText(fields.image);
+      if (gallery) nextMeta.gallery = gallery;
+      if (fields.videoUrl !== undefined) nextMeta.videoUrl = cleanText(fields.videoUrl);
+      if (fields.videoPosterUrl !== undefined) nextMeta.videoPosterUrl = cleanText(fields.videoPosterUrl);
+      if (fields.suitableFor !== undefined) nextMeta.suitableFor = normalizeCampaignAudience(fields.suitableFor);
+      if (fields.suitableForDescription !== undefined) nextMeta.suitableForDescription = cleanText(fields.suitableForDescription).slice(0, 900);
+      delete nextMeta.whyNow;
+      if (fields.risks !== undefined) nextMeta.risks = cleanText(fields.risks);
 
-    const newSlug = fields.slug && cleanText(fields.slug) !== c.slug ? await uniqueSlug(slugify(cleanText(fields.slug)), c.id) : c.slug;
-    const nextMeta: JsonRecord = {
-      ...meta,
-      category: fields.category !== undefined ? normalizeCampaignCategory(fields.category) : normalizeCampaignCategory(meta.category),
-      stage: fields.stage !== undefined ? normalizeCampaignStage(fields.stage) : normalizeCampaignStage(meta.stage),
-      campaignType,
-      fundingModel,
-      durationDays,
-      deliveryLeadDays: campaignDeliveryLeadDays(deliveryDate, deliveryBoundary),
-      enablePaymentsOnPublish: meta.enablePaymentsOnPublish !== false,
-      allowOpenSupport: financial.allowOpenSupport,
-      openSupportMinAmount: financial.openSupportMinAmount,
-      minPledge: financial.allowOpenSupport ? financial.openSupportMinAmount : 0,
-      refundPolicyNote,
-    };
-    delete nextMeta.gift;
-    if (fields.image !== undefined) nextMeta.image = cleanText(fields.image);
-    if (gallery) nextMeta.gallery = gallery;
-    if (fields.videoUrl !== undefined) nextMeta.videoUrl = cleanText(fields.videoUrl);
-    if (fields.videoPosterUrl !== undefined) nextMeta.videoPosterUrl = cleanText(fields.videoPosterUrl);
-    if (fields.suitableFor !== undefined) nextMeta.suitableFor = normalizeCampaignAudience(fields.suitableFor);
-    if (fields.suitableForDescription !== undefined) nextMeta.suitableForDescription = cleanText(fields.suitableForDescription).slice(0, 900);
-    delete nextMeta.whyNow;
-    if (fields.risks !== undefined) nextMeta.risks = cleanText(fields.risks);
-
-    if (PUBLIC_CAMPAIGN_STATUSES.includes(c.status) && !options?.bypassReview) {
-      const queued = await queueContentEditRequest({
-        contentType: "campaign",
-        contentId: c.id,
-        contentSlug: c.slug,
-        contentTitle: c.title,
-        ownerUserId: userId,
-        proposedFields: fields as Record<string, unknown>,
-        currentSnapshot: {
-          title: c.title, summary: c.summary, description: c.description, targetAmount: c.targetAmount,
-          fundingModel: c.fundingModel, refundPolicy: c.refundPolicy, deliveryDate: c.deliveryDate?.toISOString() ?? null,
-          rewards: c.rewards, milestones: c.milestones, metadata: c.metadata,
-        },
-        highRiskFields: ["image", "gallery", "videoUrl", "videoPosterUrl", "targetAmount", "allowOpenSupport", "openSupportMinAmount", "fundingModel", "campaignType", "rewards", "refundPolicyNote", "deliveryDate"],
-      });
-      return { ok: true as const, slug: c.slug, pendingReview: true as const, requestId: queued.requestId };
-    }
-
-    const resubmittingForReview = c.status === ReviewStatus.needs_edit && !options?.bypassReview;
-    await prisma.$transaction(async (tx) => {
-      await tx.campaign.update({
-        where: { id: c.id },
-        data: {
-          slug: newSlug,
-          ...(resubmittingForReview ? { status: ReviewStatus.pending_review, lifecycleStatus: "pending_review" } : {}),
-          title,
-          summary: fields.subtitle !== undefined || fields.summary !== undefined ? cleanText(fields.subtitle ?? fields.summary) || null : c.summary,
-          description,
-          productId: connections.productId,
-          needId: connections.needId,
-          targetAmount,
-          fundingModel,
-          fundStatus: successfulPaymentCount === 0 ? campaignInitialFundStatus(fundingModel) : undefined,
-          endAt,
-          refundPolicy,
-          deliveryDate,
-          rewards: rewards.length ? (rewards as Prisma.InputJsonValue) : Prisma.JsonNull,
-          milestones: fields.milestones !== undefined ? (fields.milestones as Prisma.InputJsonValue) : undefined,
-          metadata: nextMeta as Prisma.InputJsonValue,
-        },
-      });
-      await syncCampaignRewards(tx, c.id, rewards.map((reward, index) => ({
-        legacyId: reward.id,
-        title: reward.title,
-        description: reward.description || null,
-        kind: reward.kind,
-        amount: reward.amount,
-        capacity: reward.limit,
-        sortOrder: index,
-        deliveryEstimate: reward.deliveryEstimate || null,
-        deliveryDaysAfterEnd: reward.deliveryDaysAfterEnd,
-        requiresShipping: reward.requiresShipping,
-        addressRequired: reward.addressRequired,
-        perUserLimit: reward.perUserLimit,
-        shippingCost: reward.shippingCost,
-        pickupInstructions: reward.pickupInstructions || null,
-      })));
-      if (gallery !== undefined) {
-        await syncCampaignMedia(tx, c.id, campaignMediaRows(gallery, nextCover, fields.videoUrl ?? cleanText(nextMeta.videoUrl)));
-      }
-      if (resubmittingForReview) {
-        await persistContentSubmittedEvents(tx, {
-          kind: "campaign",
-          entityId: c.id,
-          entitySlug: newSlug,
-          title,
-          ownerUserId: c.creatorId,
-          submittedByUserId: userId,
-          resubmitted: true,
-          reviewRound: await nextReviewRound(tx, "campaign", c.id),
-          targetHref: `/me/campaigns/${encodeURIComponent(newSlug)}`,
-          adminTargetHref: `/admin/campaigns/${encodeURIComponent(c.id)}`,
+      if (PUBLIC_CAMPAIGN_STATUSES.includes(c.status) && !options?.bypassReview) {
+        const queued = await queueContentEditRequest({
+          contentType: "campaign",
+          contentId: c.id,
+          contentSlug: c.slug,
+          contentTitle: c.title,
+          ownerUserId: userId,
+          proposedFields: fields as Record<string, unknown>,
+          currentSnapshot: {
+            title: c.title, summary: c.summary, description: c.description, targetAmount: c.targetAmount,
+            fundingModel: c.fundingModel, refundPolicy: c.refundPolicy, deliveryDate: c.deliveryDate?.toISOString() ?? null,
+            rewards: c.rewards, milestones: c.milestones, metadata: c.metadata,
+          },
+          highRiskFields: ["image", "gallery", "videoUrl", "videoPosterUrl", "targetAmount", "allowOpenSupport", "openSupportMinAmount", "fundingModel", "campaignType", "rewards", "refundPolicyNote", "deliveryDate"],
         });
+        return { ok: true as const, slug: c.slug, pendingReview: true as const, requestId: queued.requestId };
       }
-    });
-    if (resubmittingForReview) await kickNotificationDispatch();
-    return { ok: true as const, slug: newSlug, pendingReview: resubmittingForReview };
-  } catch (error) {
-    if (!(error instanceof PublicRequestError)) throw error;
-    const message = error.message;
-    return { ok: false as const, status: message.startsWith("پس از ثبت اولین پرداخت موفق") ? 409 : 400, error: message };
-  }
+
+      const resubmittingForReview = c.status === ReviewStatus.needs_edit && !options?.bypassReview;
+      await prisma.$transaction(async (tx) => {
+        await tx.campaign.update({
+          where: { id: c.id },
+          data: {
+            slug: newSlug,
+            ...(resubmittingForReview ? { status: ReviewStatus.pending_review, lifecycleStatus: "pending_review" } : {}),
+            title,
+            summary: fields.subtitle !== undefined || fields.summary !== undefined ? cleanText(fields.subtitle ?? fields.summary) || null : c.summary,
+            description,
+            productId: connections.productId,
+            needId: connections.needId,
+            targetAmount,
+            fundingModel,
+            fundStatus: successfulPaymentCount === 0 ? campaignInitialFundStatus(fundingModel) : undefined,
+            endAt,
+            refundPolicy,
+            deliveryDate,
+            rewards: rewards.length ? (rewards as Prisma.InputJsonValue) : Prisma.JsonNull,
+            milestones: fields.milestones !== undefined ? (fields.milestones as Prisma.InputJsonValue) : undefined,
+            metadata: nextMeta as Prisma.InputJsonValue,
+          },
+        });
+        await syncCampaignRewards(tx, c.id, rewards.map((reward, index) => ({
+          legacyId: reward.id,
+          title: reward.title,
+          description: reward.description || null,
+          kind: reward.kind,
+          amount: reward.amount,
+          capacity: reward.limit,
+          sortOrder: index,
+          deliveryEstimate: reward.deliveryEstimate || null,
+          deliveryDaysAfterEnd: reward.deliveryDaysAfterEnd,
+          requiresShipping: reward.requiresShipping,
+          addressRequired: reward.addressRequired,
+          perUserLimit: reward.perUserLimit,
+          shippingCost: reward.shippingCost,
+          pickupInstructions: reward.pickupInstructions || null,
+        })));
+        if (gallery !== undefined) {
+          await syncCampaignMedia(tx, c.id, campaignMediaRows(gallery, nextCover, fields.videoUrl ?? cleanText(nextMeta.videoUrl)));
+        }
+        if (resubmittingForReview) {
+          await persistContentSubmittedEvents(tx, {
+            kind: "campaign",
+            entityId: c.id,
+            entitySlug: newSlug,
+            title,
+            ownerUserId: c.creatorId,
+            submittedByUserId: userId,
+            resubmitted: true,
+            reviewRound: await nextReviewRound(tx, "campaign", c.id),
+            targetHref: `/me/campaigns/${encodeURIComponent(newSlug)}`,
+            adminTargetHref: `/admin/campaigns/${encodeURIComponent(c.id)}`,
+          });
+        }
+      });
+      if (resubmittingForReview) await kickNotificationDispatch();
+      return { ok: true as const, slug: newSlug, pendingReview: resubmittingForReview };
+    } catch (error) {
+      if (!(error instanceof PublicRequestError)) throw error;
+      const message = error.message;
+      return { ok: false as const, status: message.startsWith("پس از ثبت اولین پرداخت موفق") ? 409 : 400, error: message };
+    }
+  });
 }
 
 export async function dbApplyApprovedCampaignEdit(input: { campaignSlug: string; ownerUserId: string; proposedFields: Record<string, unknown> }) {
@@ -1261,81 +1266,83 @@ export async function dbApplyApprovedCampaignEdit(input: { campaignSlug: string;
 }
 
 export async function dbDeleteCampaign(slug: string, userId: string) {
-  const c = await prisma.campaign.findUnique({
-    where: { slug: decodeSlug(slug) },
-    select: {
-      id: true, title: true, creatorId: true, ownerWorkspaceId: true,
-      status: true, lifecycleStatus: true, paymentEnabled: true, metadata: true,
-    },
-  });
-  if (!c) return { ok: false as const, status: 404, error: "همراهی پیدا نشد." };
-  if (!(await userCanManageOwnedEntity({ userId, ownerWorkspaceId: c.ownerWorkspaceId, legacyOwnerUserId: c.creatorId }))) {
-    return { ok: false as const, status: 403, error: "اجازه حذف این همراهی را نداری." };
-  }
-  if (c.status === ReviewStatus.removed) {
-    return { ok: false as const, status: 409, error: "این همراهی قبلاً بایگانی شده است." };
-  }
+  return mutatePublicDiscovery(["product", "need", "campaign"], async () => {
+    const c = await prisma.campaign.findUnique({
+      where: { slug: decodeSlug(slug) },
+      select: {
+        id: true, title: true, creatorId: true, ownerWorkspaceId: true,
+        status: true, lifecycleStatus: true, paymentEnabled: true, metadata: true,
+      },
+    });
+    if (!c) return { ok: false as const, status: 404, error: "همراهی پیدا نشد." };
+    if (!(await userCanManageOwnedEntity({ userId, ownerWorkspaceId: c.ownerWorkspaceId, legacyOwnerUserId: c.creatorId }))) {
+      return { ok: false as const, status: 403, error: "اجازه حذف این همراهی را نداری." };
+    }
+    if (c.status === ReviewStatus.removed) {
+      return { ok: false as const, status: 409, error: "این همراهی قبلاً بایگانی شده است." };
+    }
 
-  try {
-    return await prisma.$transaction(async (tx) => {
-      const [payments, orders, settlement, stopRequests] = await Promise.all([
-        tx.payment.count({ where: { campaignId: c.id } }),
-        tx.campaignOrder.count({ where: { campaignId: c.id } }),
-        tx.campaignSettlement.count({ where: { campaignId: c.id } }),
-        tx.campaignStopRequest.count({ where: { campaignId: c.id } }),
-      ]);
-      if (payments || orders || settlement || stopRequests) {
-        return {
-          ok: false as const, status: 409,
-          error: "این همراهی سابقه پرداخت، سفارش، تسویه یا درخواست توقف دارد. برای حفظ حقوق همراهان، از مسیر درخواست توقف و تعیین تکلیف مالی استفاده کن.",
-        };
-      }
+    try {
+      return await prisma.$transaction(async (tx) => {
+        const [payments, orders, settlement, stopRequests] = await Promise.all([
+          tx.payment.count({ where: { campaignId: c.id } }),
+          tx.campaignOrder.count({ where: { campaignId: c.id } }),
+          tx.campaignSettlement.count({ where: { campaignId: c.id } }),
+          tx.campaignStopRequest.count({ where: { campaignId: c.id } }),
+        ]);
+        if (payments || orders || settlement || stopRequests) {
+          return {
+            ok: false as const, status: 409,
+            error: "این همراهی سابقه پرداخت، سفارش، تسویه یا درخواست توقف دارد. برای حفظ حقوق همراهان، از مسیر درخواست توقف و تعیین تکلیف مالی استفاده کن.",
+          };
+        }
 
-      const archivedAt = new Date().toISOString();
-      const metadata = asJsonRecord(c.metadata);
-      const updated = await tx.campaign.updateMany({
-        where: { id: c.id, status: c.status },
-        data: {
-          status: ReviewStatus.removed,
-          lifecycleStatus: "archived",
-          paymentEnabled: false,
-          metadata: {
-            ...metadata, removedAt: archivedAt, removedByUserId: userId,
-            previousStatus: c.status, previousLifecycleStatus: c.lifecycleStatus,
-          } as Prisma.InputJsonValue,
-        },
-      });
-      if (updated.count !== 1) throw new Error("CAMPAIGN_ARCHIVE_CHANGED");
-      await tx.adminRecord.create({
-        data: {
-          entity: "deletionArchive",
-          recordId: "campaigns:" + c.id,
-          status: "archived",
+        const archivedAt = new Date().toISOString();
+        const metadata = asJsonRecord(c.metadata);
+        const updated = await tx.campaign.updateMany({
+          where: { id: c.id, status: c.status },
           data: {
-            kind: "campaigns",
-            id: c.id,
-            title: c.title,
-            status: c.status,
-            lifecycleStatus: c.lifecycleStatus,
-            paymentEnabled: c.paymentEnabled,
-            reason: "حذف همراهی توسط سازنده",
-            archivedAt,
-            by: "user:" + userId,
-            legacy: false,
-          } as Prisma.InputJsonValue,
-        },
-      });
-      return { ok: true as const, softDeleted: true as const };
-    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, timeout: 20000 });
-  } catch (error) {
-    if (error instanceof Error && error.message === "CAMPAIGN_ARCHIVE_CHANGED") {
-      return { ok: false as const, status: 409, error: "وضعیت همراهی در زمان حذف تغییر کرده است؛ صفحه را تازه‌سازی کن." };
+            status: ReviewStatus.removed,
+            lifecycleStatus: "archived",
+            paymentEnabled: false,
+            metadata: {
+              ...metadata, removedAt: archivedAt, removedByUserId: userId,
+              previousStatus: c.status, previousLifecycleStatus: c.lifecycleStatus,
+            } as Prisma.InputJsonValue,
+          },
+        });
+        if (updated.count !== 1) throw new Error("CAMPAIGN_ARCHIVE_CHANGED");
+        await tx.adminRecord.create({
+          data: {
+            entity: "deletionArchive",
+            recordId: "campaigns:" + c.id,
+            status: "archived",
+            data: {
+              kind: "campaigns",
+              id: c.id,
+              title: c.title,
+              status: c.status,
+              lifecycleStatus: c.lifecycleStatus,
+              paymentEnabled: c.paymentEnabled,
+              reason: "حذف همراهی توسط سازنده",
+              archivedAt,
+              by: "user:" + userId,
+              legacy: false,
+            } as Prisma.InputJsonValue,
+          },
+        });
+        return { ok: true as const, softDeleted: true as const };
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, timeout: 20000 });
+    } catch (error) {
+      if (error instanceof Error && error.message === "CAMPAIGN_ARCHIVE_CHANGED") {
+        return { ok: false as const, status: 409, error: "وضعیت همراهی در زمان حذف تغییر کرده است؛ صفحه را تازه‌سازی کن." };
+      }
+      if (error && typeof error === "object" && "code" in error && ["P2002", "P2034"].includes(String(error.code))) {
+        return { ok: false as const, status: 409, error: "همراهی هم‌زمان تغییر کرده یا قبلاً بایگانی شده است؛ صفحه را تازه‌سازی کن." };
+      }
+      throw error;
     }
-    if (error && typeof error === "object" && "code" in error && ["P2002", "P2034"].includes(String(error.code))) {
-      return { ok: false as const, status: 409, error: "همراهی هم‌زمان تغییر کرده یا قبلاً بایگانی شده است؛ صفحه را تازه‌سازی کن." };
-    }
-    throw error;
-  }
+  });
 }
 
 export type CampaignSupporter = { name: string; initial: string; amount: number | null; timeAgo: string };
@@ -1608,49 +1615,51 @@ async function executeCampaignSubcontentCommand(slug: string, userId: string, co
 }
 
 export async function dbMutateCampaignSubcontent(slug: string, userId: string, command: CampaignSubcontentCommand) {
-  const campaign = await prisma.campaign.findUnique({
-    where: { slug: decodeSlug(slug) },
-    select: {
-      id: true,
-      slug: true,
-      title: true,
-      creatorId: true,
-      ownerWorkspaceId: true,
-      status: true,
-      discussionsClosed: true,
-    },
-  });
-  if (!campaign) return { ok: false as const, status: 404, error: "همراهی پیدا نشد." };
-  if (!(await canManageCampaignEntity(campaign, userId))) return { ok: false as const, status: 403, error: "اجازه مدیریت این همراهی را نداری." };
-  if (!PUBLIC_CAMPAIGN_STATUSES.includes(campaign.status)) {
-    const result = await executeCampaignSubcontentCommand(
-      campaign.slug,
-      userId,
-      command,
-    );
-    return result.ok
-      ? { ...result, pendingReview: false as const, requestId: undefined }
-      : result;
-  }
+  return mutatePublicDiscovery(["product", "need", "campaign"], async () => {
+    const campaign = await prisma.campaign.findUnique({
+      where: { slug: decodeSlug(slug) },
+      select: {
+        id: true,
+        slug: true,
+        title: true,
+        creatorId: true,
+        ownerWorkspaceId: true,
+        status: true,
+        discussionsClosed: true,
+      },
+    });
+    if (!campaign) return { ok: false as const, status: 404, error: "همراهی پیدا نشد." };
+    if (!(await canManageCampaignEntity(campaign, userId))) return { ok: false as const, status: 403, error: "اجازه مدیریت این همراهی را نداری." };
+    if (!PUBLIC_CAMPAIGN_STATUSES.includes(campaign.status)) {
+      const result = await executeCampaignSubcontentCommand(
+        campaign.slug,
+        userId,
+        command,
+      );
+      return result.ok
+        ? { ...result, pendingReview: false as const, requestId: undefined }
+        : result;
+    }
 
-  const queued = await queueContentEditRequest({
-    contentType: "campaign",
-    contentId: campaign.id,
-    contentSlug: campaign.slug,
-    contentTitle: campaign.title,
-    ownerUserId: userId,
-    proposedFields: { __campaignSubcontent: command },
-    currentSnapshot: {
-      operation: command.operation,
-      kind: command.kind,
-      targetId: command.id,
-      discussionsClosed: campaign.discussionsClosed,
-    },
-    highRiskFields: ["__campaignSubcontent"],
-    requestScope: `campaign-subcontent:${command.operation}:${command.id ?? Date.now()}`,
-    dedupePending: false,
+    const queued = await queueContentEditRequest({
+      contentType: "campaign",
+      contentId: campaign.id,
+      contentSlug: campaign.slug,
+      contentTitle: campaign.title,
+      ownerUserId: userId,
+      proposedFields: { __campaignSubcontent: command },
+      currentSnapshot: {
+        operation: command.operation,
+        kind: command.kind,
+        targetId: command.id,
+        discussionsClosed: campaign.discussionsClosed,
+      },
+      highRiskFields: ["__campaignSubcontent"],
+      requestScope: `campaign-subcontent:${command.operation}:${command.id ?? Date.now()}`,
+      dedupePending: false,
+    });
+    return { ok: true as const, pendingReview: true as const, requestId: queued.requestId };
   });
-  return { ok: true as const, pendingReview: true as const, requestId: queued.requestId };
 }
 
 function campaignMediaInput(item: Partial<CampaignMediaItem>) {
@@ -1805,29 +1814,33 @@ export async function dbListCampaignUpdates(slug: string, userId?: string | null
 }
 
 export async function dbAddCampaignUpdate(slug: string, userId: string, input: { title?: string; body?: string }) {
-  const c = await prisma.campaign.findUnique({ where: { slug: decodeSlug(slug) }, select: { id: true, creatorId: true, ownerWorkspaceId: true } });
-  if (!c) return { ok: false as const, status: 404, error: "همراهی پیدا نشد." };
-  if (!(await canManageCampaignEntity(c, userId))) return { ok: false as const, status: 403, error: "فقط اعضای مجاز حساب سازنده می‌توانند آپدیت ثبت کنند." };
-  const title = cleanText(input.title);
-  const body = cleanText(input.body);
-  if (!title || !body) return { ok: false as const, status: 400, error: "عنوان و متن آپدیت لازم است." };
-  const update = await prisma.$transaction(async (tx) => {
-    await tx.campaignUpdate.updateMany({ where: { campaignId: c.id }, data: { sortOrder: { increment: 1 } } });
-    return tx.campaignUpdate.create({ data: { campaignId: c.id, title, body, sortOrder: 0 } });
+  return mutatePublicDiscovery(["product", "need", "campaign"], async () => {
+    const c = await prisma.campaign.findUnique({ where: { slug: decodeSlug(slug) }, select: { id: true, creatorId: true, ownerWorkspaceId: true } });
+    if (!c) return { ok: false as const, status: 404, error: "همراهی پیدا نشد." };
+    if (!(await canManageCampaignEntity(c, userId))) return { ok: false as const, status: 403, error: "فقط اعضای مجاز حساب سازنده می‌توانند آپدیت ثبت کنند." };
+    const title = cleanText(input.title);
+    const body = cleanText(input.body);
+    if (!title || !body) return { ok: false as const, status: 400, error: "عنوان و متن آپدیت لازم است." };
+    const update = await prisma.$transaction(async (tx) => {
+      await tx.campaignUpdate.updateMany({ where: { campaignId: c.id }, data: { sortOrder: { increment: 1 } } });
+      return tx.campaignUpdate.create({ data: { campaignId: c.id, title, body, sortOrder: 0 } });
+    });
+    return { ok: true as const, update: { id: update.id, title: update.title, body: update.body, timeAgo: "همین حالا", createdAt: update.publishedAt.toISOString(), sortOrder: update.sortOrder } };
   });
-  return { ok: true as const, update: { id: update.id, title: update.title, body: update.body, timeAgo: "همین حالا", createdAt: update.publishedAt.toISOString(), sortOrder: update.sortOrder } };
 }
 
 export async function dbUpdateCampaignUpdate(slug: string, userId: string, id: string, input: { title?: string; body?: string; sortOrder?: number }) {
-  const campaign = await prisma.campaign.findUnique({ where: { slug: decodeSlug(slug) }, select: { id: true, creatorId: true, ownerWorkspaceId: true } });
-  if (!campaign || !(await canManageCampaignEntity(campaign, userId))) return { ok: false as const, status: 404, error: "آپدیت پیدا نشد یا دسترسی نداری." };
-  const update = await prisma.campaignUpdate.findFirst({ where: { id, campaignId: campaign.id } });
-  if (!update) return { ok: false as const, status: 404, error: "آپدیت پیدا نشد یا دسترسی نداری." };
-  const title = cleanText(input.title ?? update.title);
-  const body = cleanText(input.body ?? update.body);
-  if (!title || !body) return { ok: false as const, status: 400, error: "عنوان و متن آپدیت لازم است." };
-  const saved = await prisma.campaignUpdate.update({ where: { id }, data: { title, body, sortOrder: Number.isFinite(input.sortOrder) ? Number(input.sortOrder) : update.sortOrder } });
-  return { ok: true as const, update: saved };
+  return mutatePublicDiscovery(["product", "need", "campaign"], async () => {
+    const campaign = await prisma.campaign.findUnique({ where: { slug: decodeSlug(slug) }, select: { id: true, creatorId: true, ownerWorkspaceId: true } });
+    if (!campaign || !(await canManageCampaignEntity(campaign, userId))) return { ok: false as const, status: 404, error: "آپدیت پیدا نشد یا دسترسی نداری." };
+    const update = await prisma.campaignUpdate.findFirst({ where: { id, campaignId: campaign.id } });
+    if (!update) return { ok: false as const, status: 404, error: "آپدیت پیدا نشد یا دسترسی نداری." };
+    const title = cleanText(input.title ?? update.title);
+    const body = cleanText(input.body ?? update.body);
+    if (!title || !body) return { ok: false as const, status: 400, error: "عنوان و متن آپدیت لازم است." };
+    const saved = await prisma.campaignUpdate.update({ where: { id }, data: { title, body, sortOrder: Number.isFinite(input.sortOrder) ? Number(input.sortOrder) : update.sortOrder } });
+    return { ok: true as const, update: saved };
+  });
 }
 
 export async function dbReorderCampaignUpdates(slug: string, userId: string, ids: string[]) {
@@ -1842,12 +1855,14 @@ export async function dbReorderCampaignUpdates(slug: string, userId: string, ids
 }
 
 export async function dbDeleteCampaignUpdate(slug: string, userId: string, id: string) {
-  const campaign = await prisma.campaign.findUnique({ where: { slug: decodeSlug(slug) }, select: { id: true, creatorId: true, ownerWorkspaceId: true } });
-  if (!campaign || !(await canManageCampaignEntity(campaign, userId))) return { ok: false as const, status: 404, error: "آپدیت پیدا نشد یا دسترسی نداری." };
-  const update = await prisma.campaignUpdate.findFirst({ where: { id, campaignId: campaign.id }, select: { id: true } });
-  if (!update) return { ok: false as const, status: 404, error: "آپدیت پیدا نشد یا دسترسی نداری." };
-  await prisma.campaignUpdate.delete({ where: { id } });
-  return { ok: true as const };
+  return mutatePublicDiscovery(["product", "need", "campaign"], async () => {
+    const campaign = await prisma.campaign.findUnique({ where: { slug: decodeSlug(slug) }, select: { id: true, creatorId: true, ownerWorkspaceId: true } });
+    if (!campaign || !(await canManageCampaignEntity(campaign, userId))) return { ok: false as const, status: 404, error: "آپدیت پیدا نشد یا دسترسی نداری." };
+    const update = await prisma.campaignUpdate.findFirst({ where: { id, campaignId: campaign.id }, select: { id: true } });
+    if (!update) return { ok: false as const, status: 404, error: "آپدیت پیدا نشد یا دسترسی نداری." };
+    await prisma.campaignUpdate.delete({ where: { id } });
+    return { ok: true as const };
+  });
 }
 
 export async function dbIsCampaignOwner(slug: string, userId: string | null | undefined): Promise<boolean> {

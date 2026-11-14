@@ -1,3 +1,4 @@
+import { readPublicDiscovery } from "@/lib/cache/public-discovery";
 import NeedsListClient, { type ApiNeed } from "./NeedsListClient";
 import { dbListNeeds, deriveNeedSolutionStatuses } from "@/lib/data/needs";
 import { resolvePublisherIdentities, toPublicPublisherSummary } from "@/lib/public-profiles/publisher-identity";
@@ -18,46 +19,48 @@ function text(value: unknown) {
 
 async function getInitialNeeds(): Promise<ApiNeed[]> {
   try {
-    const rows = await dbListNeeds();
-    const [solutionStatuses, publishers] = await Promise.all([
-      deriveNeedSolutionStatuses(rows).catch(() => new Map()),
-      resolvePublisherIdentities(
-        rows.map((need) => need.ownerWorkspaceId).filter((id): id is string => Boolean(id)),
-      ).catch(() => new Map()),
-    ]);
+    return await readPublicDiscovery("need-initial", "need", async () => {
+      const rows = await dbListNeeds();
+      const [solutionStatuses, publishers] = await Promise.all([
+        deriveNeedSolutionStatuses(rows).catch(() => new Map()),
+        resolvePublisherIdentities(
+          rows.map((need) => need.ownerWorkspaceId).filter((id): id is string => Boolean(id)),
+        ).catch(() => new Map()),
+      ]);
 
-    return rows.map((need) => {
-      const metadata = asRecord(need.metadata);
-      const solutionStatus = solutionStatuses.get(need.slug) ?? "بدون راه‌حل";
-      const cover = text(metadata.coverImage) || text(metadata.cover) || text(metadata.image) || null;
-      const summary = text(metadata.summary) || text(metadata.subtitle) || null;
+      return rows.map((need) => {
+        const metadata = asRecord(need.metadata);
+        const solutionStatus = solutionStatuses.get(need.slug) ?? "بدون راه‌حل";
+        const cover = text(metadata.coverImage) || text(metadata.cover) || text(metadata.image) || null;
+        const summary = text(metadata.summary) || text(metadata.subtitle) || null;
 
-      return {
-        slug: need.slug,
-        title: need.title,
-        description: need.description,
-        summary,
-        category: need.category ?? null,
-        cover,
-        supportCount: need.wantsCount,
-        readyCount: need.testersCount,
-        collectedAmount: need.collectedAmount,
-        rank: null,
-        rankScore: 0,
-        hasSolution: solutionStatus !== "بدون راه‌حل",
-        hasRelatedProduct: solutionStatus === "محصول مرتبط دارد",
-        solutionStatus,
-        publicNeedBadge: readPublicNeedBadge(metadata),
-        supported: false,
-        loggedIn: false,
-        reviewStatus: need.status,
-        isOwner: false,
-        visibility: "public",
-        createdAt: need.createdAt.toISOString(),
-        publisher: need.ownerWorkspaceId && publishers.get(need.ownerWorkspaceId)
-          ? toPublicPublisherSummary(publishers.get(need.ownerWorkspaceId)!)
-          : null,
-      };
+        return {
+          slug: need.slug,
+          title: need.title,
+          description: need.description,
+          summary,
+          category: need.category ?? null,
+          cover,
+          supportCount: need.wantsCount,
+          readyCount: need.testersCount,
+          collectedAmount: need.collectedAmount,
+          rank: null,
+          rankScore: 0,
+          hasSolution: solutionStatus !== "بدون راه‌حل",
+          hasRelatedProduct: solutionStatus === "محصول مرتبط دارد",
+          solutionStatus,
+          publicNeedBadge: readPublicNeedBadge(metadata),
+          supported: false,
+          loggedIn: false,
+          reviewStatus: need.status,
+          isOwner: false,
+          visibility: "public",
+          createdAt: need.createdAt.toISOString(),
+          publisher: need.ownerWorkspaceId && publishers.get(need.ownerWorkspaceId)
+            ? toPublicPublisherSummary(publishers.get(need.ownerWorkspaceId)!)
+            : null,
+        };
+      });
     });
   } catch (error) {
     console.error("[needs:page] initial server render failed", error);

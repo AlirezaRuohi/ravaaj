@@ -1,3 +1,4 @@
+import { mutatePublicDiscovery } from "@/lib/cache/public-discovery";
 import { kickNotificationDispatch, persistContentReviewDecision } from "@/lib/notifications/business-events";
 import { PaymentStatus, Prisma, ReviewStatus, RiskLevel } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
@@ -957,172 +958,178 @@ export async function getAdminNeed(idOrSlug: string) {
 }
 
 export async function createAdminNeed(payload: ContentSavePayload, ctx: ContentAdminContext): Promise<AdminResult> {
-  const title = str(payload.title ?? payload.name);
-  const contentKind = normalizeNeedContentKind(payload.contentKind ?? payload.sourceKind);
-  if (!title) return { ok: false, status: 400, error: "عنوان نیاز الزامی است." };
-  if (!str(payload.description)) return { ok: false, status: 400, error: contentKind === "idea" ? "توضیح ایده الزامی است." : "زمینه و تجربه مسئله الزامی است." };
-  if (!str(payload.category)) return { ok: false, status: 400, error: "دسته‌بندی نیاز الزامی است." };
-  if (!str(payload.problem)) return { ok: false, status: 400, error: contentKind === "idea" ? "مسئله ایده الزامی است." : "صورت مسئله برای نیاز الزامی است." };
-  if (contentKind === "idea" && !str(payload.solution)) return { ok: false, status: 400, error: "راه‌حل پیشنهادی برای ایده الزامی است." };
-  const ownerId = str(payload.ownerId ?? payload.authorUserId);
-  if (!ownerId) return { ok: false, status: 400, error: "برای ثبت نیاز به نام کاربر، کاربر مالک را انتخاب کن." };
-  const owner = await prisma.user.findUnique({ where: { id: ownerId }, select: { id: true, name: true, username: true, phone: true, email: true } });
-  if (!owner) return { ok: false, status: 404, error: "کاربر مالک پیدا نشد." };
+  return mutatePublicDiscovery<AdminResult>(["product", "need", "campaign"], async () => {
+    const title = str(payload.title ?? payload.name);
+    const contentKind = normalizeNeedContentKind(payload.contentKind ?? payload.sourceKind);
+    if (!title) return { ok: false, status: 400, error: "عنوان نیاز الزامی است." };
+    if (!str(payload.description)) return { ok: false, status: 400, error: contentKind === "idea" ? "توضیح ایده الزامی است." : "زمینه و تجربه مسئله الزامی است." };
+    if (!str(payload.category)) return { ok: false, status: 400, error: "دسته‌بندی نیاز الزامی است." };
+    if (!str(payload.problem)) return { ok: false, status: 400, error: contentKind === "idea" ? "مسئله ایده الزامی است." : "صورت مسئله برای نیاز الزامی است." };
+    if (contentKind === "idea" && !str(payload.solution)) return { ok: false, status: 400, error: "راه‌حل پیشنهادی برای ایده الزامی است." };
+    const ownerId = str(payload.ownerId ?? payload.authorUserId);
+    if (!ownerId) return { ok: false, status: 400, error: "برای ثبت نیاز به نام کاربر، کاربر مالک را انتخاب کن." };
+    const owner = await prisma.user.findUnique({ where: { id: ownerId }, select: { id: true, name: true, username: true, phone: true, email: true } });
+    if (!owner) return { ok: false, status: 404, error: "کاربر مالک پیدا نشد." };
 
-  const scheduledApprovalAt = isoOrEmpty(payload.scheduledApprovalAt);
-  const status = normalizeStatus(payload.status, scheduledApprovalAt);
-  const requestedSlug = makeSlug(str(payload.slug) || title, "need");
-  const referenceError = await validateNeedReferenceSlugs(payload, requestedSlug);
-  if (referenceError) return { ok: false, status: 400, error: referenceError };
-  const slug = await uniqueNeedSlug(requestedSlug);
-  const ownerName = str(payload.ownerName ?? payload.authorName) || owner.name || owner.username || owner.phone || owner.email || "کاربر رواج";
-  const gallery = galleryFrom(payload, {}, title);
-  const coverImage = str(payload.coverImage ?? payload.image) || gallery[0]?.src || "";
-  const meta = buildNeedMeta({ ...payload, contentKind }, {}, { title, slug, status, ownerName, coverImage, gallery });
-  const publishAt = dateOrNull(payload.publishedAt) ?? (["approved", "published"].includes(status) ? new Date() : null);
+    const scheduledApprovalAt = isoOrEmpty(payload.scheduledApprovalAt);
+    const status = normalizeStatus(payload.status, scheduledApprovalAt);
+    const requestedSlug = makeSlug(str(payload.slug) || title, "need");
+    const referenceError = await validateNeedReferenceSlugs(payload, requestedSlug);
+    if (referenceError) return { ok: false, status: 400, error: referenceError };
+    const slug = await uniqueNeedSlug(requestedSlug);
+    const ownerName = str(payload.ownerName ?? payload.authorName) || owner.name || owner.username || owner.phone || owner.email || "کاربر رواج";
+    const gallery = galleryFrom(payload, {}, title);
+    const coverImage = str(payload.coverImage ?? payload.image) || gallery[0]?.src || "";
+    const meta = buildNeedMeta({ ...payload, contentKind }, {}, { title, slug, status, ownerName, coverImage, gallery });
+    const publishAt = dateOrNull(payload.publishedAt) ?? (["approved", "published"].includes(status) ? new Date() : null);
 
-  const row = await prisma.need.create({
-    data: {
-      slug,
-      title,
-      description: str(payload.description),
-      category: normalizeContentCategory(payload.category),
-      audience: nullable(payload.audience ?? payload.targetAudience),
-      currentSolution: nullable(payload.currentSolution ?? payload.problemContext),
-      status: status as ReviewStatus,
-      riskLevel: normalizeRisk(payload.riskLevel) as RiskLevel,
-      contentKind,
-      stage: nullable(payload.stage),
-      problem: nullable(payload.problem),
-      solution: nullable(payload.solution),
-      demoUrl: nullable(payload.demoUrl),
-      readinessScore: intOrNull(payload.readinessScore),
-      authorUserId: ownerId,
-      wantsCount: 0,
-      testersCount: 0,
-      willingToPayCount: 0,
-      followerCount: 0,
-      commentCount: 0,
-      collectedAmount: 0,
-      metadata: meta,
-      publishedAt: publishAt,
-    },
-    select: { id: true },
+    const row = await prisma.need.create({
+      data: {
+        slug,
+        title,
+        description: str(payload.description),
+        category: normalizeContentCategory(payload.category),
+        audience: nullable(payload.audience ?? payload.targetAudience),
+        currentSolution: nullable(payload.currentSolution ?? payload.problemContext),
+        status: status as ReviewStatus,
+        riskLevel: normalizeRisk(payload.riskLevel) as RiskLevel,
+        contentKind,
+        stage: nullable(payload.stage),
+        problem: nullable(payload.problem),
+        solution: nullable(payload.solution),
+        demoUrl: nullable(payload.demoUrl),
+        readinessScore: intOrNull(payload.readinessScore),
+        authorUserId: ownerId,
+        wantsCount: 0,
+        testersCount: 0,
+        willingToPayCount: 0,
+        followerCount: 0,
+        commentCount: 0,
+        collectedAmount: 0,
+        metadata: meta,
+        publishedAt: publishAt,
+      },
+      select: { id: true },
+    });
+
+    await writeContentAudit(ctx, "needs", {
+      actionType: contentKind === "idea" ? "idea_create_as_user" : "need_create_as_user",
+      targetId: row.id,
+      after: { id: row.id, slug, title, ownerId, status, scheduledApprovalAt },
+      reason: str(payload.reason) || (contentKind === "idea" ? "ثبت ایده توسط ادمین به نام کاربر" : "ثبت نیاز توسط ادمین به نام کاربر"),
+    });
+    return { ok: true, message: contentKind === "idea" ? "ایده به نام کاربر ثبت شد." : "نیاز به نام کاربر ثبت شد.", data: await getAdminNeed(row.id) };
   });
-
-  await writeContentAudit(ctx, "needs", {
-    actionType: contentKind === "idea" ? "idea_create_as_user" : "need_create_as_user",
-    targetId: row.id,
-    after: { id: row.id, slug, title, ownerId, status, scheduledApprovalAt },
-    reason: str(payload.reason) || (contentKind === "idea" ? "ثبت ایده توسط ادمین به نام کاربر" : "ثبت نیاز توسط ادمین به نام کاربر"),
-  });
-  return { ok: true, message: contentKind === "idea" ? "ایده به نام کاربر ثبت شد." : "نیاز به نام کاربر ثبت شد.", data: await getAdminNeed(row.id) };
 }
 
 export async function updateAdminNeed(idOrSlug: string, payload: ContentSavePayload, ctx: ContentAdminContext): Promise<AdminResult> {
-  const lookup = decodeSlug(idOrSlug);
-  const current = await prisma.need.findFirst({ where: { OR: [{ id: lookup }, { slug: lookup }] }, select: adminNeedSelect });
-  if (!current) return { ok: false, status: 404, error: "نیاز پیدا نشد." };
-  const currentMeta = asRecord(current.metadata);
-  const title = str(payload.title ?? payload.name) || current.title;
-  const requestedSlug = str(payload.slug) || current.slug;
-  const slug = requestedSlug !== current.slug ? await uniqueNeedSlug(requestedSlug, current.id) : current.slug;
-  const hasReferencePayload = Object.prototype.hasOwnProperty.call(payload, "relatedProducts") || Object.prototype.hasOwnProperty.call(payload, "relatedProductSlugs") || Object.prototype.hasOwnProperty.call(payload, "similarNeeds") || Object.prototype.hasOwnProperty.call(payload, "similarNeedSlugs");
-  if (hasReferencePayload) {
-    const referenceError = await validateNeedReferenceSlugs(payload, slug);
-    if (referenceError) return { ok: false, status: 400, error: referenceError };
-  }
-  const scheduledApprovalAt = isoOrEmpty(payload.scheduledApprovalAt ?? currentMeta.scheduledApprovalAt);
-  const status = normalizeStatus(payload.status ?? current.status, scheduledApprovalAt);
-  const ownerId = str(payload.ownerId ?? payload.authorUserId) || current.authorUserId || "";
-  const ownerName = str(payload.ownerName ?? payload.authorName) || (ownerId ? await userLabel(ownerId, str(currentMeta.ownerName)) : str(currentMeta.ownerName));
-  const gallery = galleryFrom(payload, currentMeta, title);
-  const hasExplicitCover = Object.prototype.hasOwnProperty.call(payload, "coverImage") || Object.prototype.hasOwnProperty.call(payload, "image");
-  const coverImage = hasExplicitCover
-    ? str(payload.coverImage ?? payload.image)
-    : str(currentMeta.coverImage ?? currentMeta.cover ?? currentMeta.image) || gallery[0]?.src || "";
-  const contentKind = Object.prototype.hasOwnProperty.call(payload, "contentKind") || Object.prototype.hasOwnProperty.call(payload, "sourceKind")
-    ? normalizeNeedContentKind(payload.contentKind ?? payload.sourceKind)
-    : normalizeNeedContentKind(current.contentKind ?? currentMeta.contentKind ?? currentMeta.sourceKind);
-  const nextProblem = payload.problem !== undefined ? str(payload.problem) : str(current.problem);
-  const nextSolution = payload.solution !== undefined ? str(payload.solution) : str(current.solution);
-  if (!nextProblem) return { ok: false, status: 400, error: contentKind === "idea" ? "مسئله ایده الزامی است." : "صورت مسئله برای نیاز الزامی است." };
-  if (contentKind === "idea" && !nextSolution) return { ok: false, status: 400, error: "راه‌حل پیشنهادی برای ایده الزامی است." };
-  const meta = buildNeedMeta({ ...payload, contentKind }, current.metadata, { title, slug, status, ownerName, coverImage, gallery });
-  const publishAt = dateOrNull(payload.publishedAt) ?? (["approved", "published"].includes(status) ? current.publishedAt ?? new Date() : current.publishedAt);
+  return mutatePublicDiscovery<AdminResult>(["product", "need", "campaign"], async () => {
+    const lookup = decodeSlug(idOrSlug);
+    const current = await prisma.need.findFirst({ where: { OR: [{ id: lookup }, { slug: lookup }] }, select: adminNeedSelect });
+    if (!current) return { ok: false, status: 404, error: "نیاز پیدا نشد." };
+    const currentMeta = asRecord(current.metadata);
+    const title = str(payload.title ?? payload.name) || current.title;
+    const requestedSlug = str(payload.slug) || current.slug;
+    const slug = requestedSlug !== current.slug ? await uniqueNeedSlug(requestedSlug, current.id) : current.slug;
+    const hasReferencePayload = Object.prototype.hasOwnProperty.call(payload, "relatedProducts") || Object.prototype.hasOwnProperty.call(payload, "relatedProductSlugs") || Object.prototype.hasOwnProperty.call(payload, "similarNeeds") || Object.prototype.hasOwnProperty.call(payload, "similarNeedSlugs");
+    if (hasReferencePayload) {
+      const referenceError = await validateNeedReferenceSlugs(payload, slug);
+      if (referenceError) return { ok: false, status: 400, error: referenceError };
+    }
+    const scheduledApprovalAt = isoOrEmpty(payload.scheduledApprovalAt ?? currentMeta.scheduledApprovalAt);
+    const status = normalizeStatus(payload.status ?? current.status, scheduledApprovalAt);
+    const ownerId = str(payload.ownerId ?? payload.authorUserId) || current.authorUserId || "";
+    const ownerName = str(payload.ownerName ?? payload.authorName) || (ownerId ? await userLabel(ownerId, str(currentMeta.ownerName)) : str(currentMeta.ownerName));
+    const gallery = galleryFrom(payload, currentMeta, title);
+    const hasExplicitCover = Object.prototype.hasOwnProperty.call(payload, "coverImage") || Object.prototype.hasOwnProperty.call(payload, "image");
+    const coverImage = hasExplicitCover
+      ? str(payload.coverImage ?? payload.image)
+      : str(currentMeta.coverImage ?? currentMeta.cover ?? currentMeta.image) || gallery[0]?.src || "";
+    const contentKind = Object.prototype.hasOwnProperty.call(payload, "contentKind") || Object.prototype.hasOwnProperty.call(payload, "sourceKind")
+      ? normalizeNeedContentKind(payload.contentKind ?? payload.sourceKind)
+      : normalizeNeedContentKind(current.contentKind ?? currentMeta.contentKind ?? currentMeta.sourceKind);
+    const nextProblem = payload.problem !== undefined ? str(payload.problem) : str(current.problem);
+    const nextSolution = payload.solution !== undefined ? str(payload.solution) : str(current.solution);
+    if (!nextProblem) return { ok: false, status: 400, error: contentKind === "idea" ? "مسئله ایده الزامی است." : "صورت مسئله برای نیاز الزامی است." };
+    if (contentKind === "idea" && !nextSolution) return { ok: false, status: 400, error: "راه‌حل پیشنهادی برای ایده الزامی است." };
+    const meta = buildNeedMeta({ ...payload, contentKind }, current.metadata, { title, slug, status, ownerName, coverImage, gallery });
+    const publishAt = dateOrNull(payload.publishedAt) ?? (["approved", "published"].includes(status) ? current.publishedAt ?? new Date() : current.publishedAt);
 
-  await prisma.$transaction(async (tx) => {
-    await tx.need.update({
-      where: { id: current.id },
-    data: {
-      slug,
-      title,
-      description: payload.description !== undefined ? str(payload.description) : current.description,
-      category: payload.category !== undefined ? normalizeContentCategory(payload.category) : current.category,
-      audience: payload.audience !== undefined || payload.targetAudience !== undefined ? nullable(payload.audience ?? payload.targetAudience) : current.audience,
-      currentSolution: payload.currentSolution !== undefined || payload.problemContext !== undefined ? nullable(payload.currentSolution ?? payload.problemContext) : current.currentSolution,
-      status: status as ReviewStatus,
-      riskLevel: normalizeRisk(payload.riskLevel ?? current.riskLevel) as RiskLevel,
-      contentKind,
-      stage: payload.stage !== undefined ? nullable(payload.stage) : current.stage,
-      problem: payload.problem !== undefined ? nullable(payload.problem) : current.problem,
-      solution: payload.solution !== undefined ? nullable(payload.solution) : current.solution,
-      demoUrl: payload.demoUrl !== undefined ? nullable(payload.demoUrl) : current.demoUrl,
-      readinessScore: payload.readinessScore !== undefined ? intOrNull(payload.readinessScore) : current.readinessScore,
-      authorUserId: ownerId || null,
-      // شمارنده‌ها دادهٔ سیستمی‌اند و از فرم مدیریت قابل بازنویسی نیستند.
-      wantsCount: current.wantsCount,
-      testersCount: current.testersCount,
-      willingToPayCount: current.willingToPayCount,
-      followerCount: current.followerCount,
-      commentCount: current.commentCount,
-      collectedAmount: current.collectedAmount,
-      metadata: meta,
-      publishedAt: publishAt,
-    },
-      select: { id: true },
+    await prisma.$transaction(async (tx) => {
+      await tx.need.update({
+        where: { id: current.id },
+      data: {
+        slug,
+        title,
+        description: payload.description !== undefined ? str(payload.description) : current.description,
+        category: payload.category !== undefined ? normalizeContentCategory(payload.category) : current.category,
+        audience: payload.audience !== undefined || payload.targetAudience !== undefined ? nullable(payload.audience ?? payload.targetAudience) : current.audience,
+        currentSolution: payload.currentSolution !== undefined || payload.problemContext !== undefined ? nullable(payload.currentSolution ?? payload.problemContext) : current.currentSolution,
+        status: status as ReviewStatus,
+        riskLevel: normalizeRisk(payload.riskLevel ?? current.riskLevel) as RiskLevel,
+        contentKind,
+        stage: payload.stage !== undefined ? nullable(payload.stage) : current.stage,
+        problem: payload.problem !== undefined ? nullable(payload.problem) : current.problem,
+        solution: payload.solution !== undefined ? nullable(payload.solution) : current.solution,
+        demoUrl: payload.demoUrl !== undefined ? nullable(payload.demoUrl) : current.demoUrl,
+        readinessScore: payload.readinessScore !== undefined ? intOrNull(payload.readinessScore) : current.readinessScore,
+        authorUserId: ownerId || null,
+        // شمارنده‌ها دادهٔ سیستمی‌اند و از فرم مدیریت قابل بازنویسی نیستند.
+        wantsCount: current.wantsCount,
+        testersCount: current.testersCount,
+        willingToPayCount: current.willingToPayCount,
+        followerCount: current.followerCount,
+        commentCount: current.commentCount,
+        collectedAmount: current.collectedAmount,
+        metadata: meta,
+        publishedAt: publishAt,
+      },
+        select: { id: true },
+      });
+      await persistContentReviewDecision(tx, {
+        kind: "need",
+        entityId: current.id,
+        entitySlug: slug,
+        title,
+        ownerUserId: ownerId || null,
+        ownerWorkspaceId: current.ownerWorkspaceId,
+        actorAdminId: ctx.actorAdminId ?? null,
+        beforeStatus: current.status,
+        afterStatus: status,
+        publicReason: str(payload.publicReason) || null,
+        targetHref: `/me/needs/${encodeURIComponent(slug)}`,
+      });
     });
-    await persistContentReviewDecision(tx, {
-      kind: "need",
-      entityId: current.id,
-      entitySlug: slug,
-      title,
-      ownerUserId: ownerId || null,
-      ownerWorkspaceId: current.ownerWorkspaceId,
-      actorAdminId: ctx.actorAdminId ?? null,
-      beforeStatus: current.status,
-      afterStatus: status,
-      publicReason: str(payload.publicReason) || null,
-      targetHref: `/me/needs/${encodeURIComponent(slug)}`,
-    });
-  });
-  await kickNotificationDispatch();
+    await kickNotificationDispatch();
 
-  await writeContentAudit(ctx, "needs", {
-    actionType: contentKind === "idea" ? "idea_update" : "need_update",
-    targetId: current.id,
-    before: { slug: current.slug, title: current.title, status: current.status, authorUserId: current.authorUserId },
-    after: { slug, title, status, ownerId, scheduledApprovalAt },
-    reason: str(payload.reason) || (contentKind === "idea" ? "ویرایش ایده از پنل ادمین" : "ویرایش نیاز از پنل ادمین"),
+    await writeContentAudit(ctx, "needs", {
+      actionType: contentKind === "idea" ? "idea_update" : "need_update",
+      targetId: current.id,
+      before: { slug: current.slug, title: current.title, status: current.status, authorUserId: current.authorUserId },
+      after: { slug, title, status, ownerId, scheduledApprovalAt },
+      reason: str(payload.reason) || (contentKind === "idea" ? "ویرایش ایده از پنل ادمین" : "ویرایش نیاز از پنل ادمین"),
+    });
+    return { ok: true, message: contentKind === "idea" ? "ایده ذخیره شد." : "نیاز ذخیره شد.", data: await getAdminNeed(current.id) };
   });
-  return { ok: true, message: contentKind === "idea" ? "ایده ذخیره شد." : "نیاز ذخیره شد.", data: await getAdminNeed(current.id) };
 }
 
 export async function deleteAdminNeed(idOrSlug: string, ctx: ContentAdminContext): Promise<AdminResult> {
-  const lookup = decodeSlug(idOrSlug);
-  const current = await prisma.need.findFirst({ where: { OR: [{ id: lookup }, { slug: lookup }] }, select: adminNeedSelect });
-  if (!current) return { ok: false, status: 404, error: "نیاز پیدا نشد." };
-  const before = { id: current.id, slug: current.slug, title: current.title, status: current.status };
-  const mode = "soft" as const;
-  await prisma.need.update({ where: { id: current.id }, data: { status: ReviewStatus.removed }, select: { id: true } });
-  await writeContentAudit(ctx, "needs", {
-    actionType: "need_soft_delete",
-    targetId: current.id,
-    before,
-    after: { deleted: false, status: "removed" },
-    reason: "حذف نیاز از پنل ادمین",
+  return mutatePublicDiscovery<AdminResult>(["product", "need", "campaign"], async () => {
+    const lookup = decodeSlug(idOrSlug);
+    const current = await prisma.need.findFirst({ where: { OR: [{ id: lookup }, { slug: lookup }] }, select: adminNeedSelect });
+    if (!current) return { ok: false, status: 404, error: "نیاز پیدا نشد." };
+    const before = { id: current.id, slug: current.slug, title: current.title, status: current.status };
+    const mode = "soft" as const;
+    await prisma.need.update({ where: { id: current.id }, data: { status: ReviewStatus.removed }, select: { id: true } });
+    await writeContentAudit(ctx, "needs", {
+      actionType: "need_soft_delete",
+      targetId: current.id,
+      before,
+      after: { deleted: false, status: "removed" },
+      reason: "حذف نیاز از پنل ادمین",
+    });
+    return { ok: true, message: "نیاز به حالت حذف‌شده منتقل شد و تاریخچه آن حفظ شد.", data: { mode } };
   });
-  return { ok: true, message: "نیاز به حالت حذف‌شده منتقل شد و تاریخچه آن حفظ شد.", data: { mode } };
 }
 
 export async function listAdminCampaigns(params?: { q?: string; status?: string; risk?: string; sort?: string; page?: number; pageSize?: number }) {
@@ -1166,345 +1173,351 @@ export async function getAdminCampaign(idOrSlug: string) {
 }
 
 export async function createAdminCampaign(payload: ContentSavePayload, ctx: ContentAdminContext): Promise<AdminResult> {
-  if (payload.bankAccountIban !== undefined) return { ok: false, status: 400, error: "شماره شبا فقط از مسیر اختصاصی حساب تسویه سازنده قابل تغییر است." };
-  const title = str(payload.title ?? payload.name);
-  if (!title) return { ok: false, status: 400, error: "عنوان همراهی الزامی است." };
-  if (!str(payload.summary ?? payload.subtitle ?? payload.description)) return { ok: false, status: 400, error: "خلاصه/توضیح همراهی الزامی است." };
-  const ownerId = str(payload.ownerId ?? payload.creatorId);
-  if (!ownerId) return { ok: false, status: 400, error: "برای ثبت همراهی به نام کاربر، کاربر مالک را انتخاب کن." };
-  const owner = await prisma.user.findUnique({ where: { id: ownerId }, select: { id: true, name: true, username: true, phone: true, email: true } });
-  if (!owner) return { ok: false, status: 404, error: "کاربر مالک پیدا نشد." };
+  return mutatePublicDiscovery<AdminResult>(["product", "need", "campaign"], async () => {
+    if (payload.bankAccountIban !== undefined) return { ok: false, status: 400, error: "شماره شبا فقط از مسیر اختصاصی حساب تسویه سازنده قابل تغییر است." };
+    const title = str(payload.title ?? payload.name);
+    if (!title) return { ok: false, status: 400, error: "عنوان همراهی الزامی است." };
+    if (!str(payload.summary ?? payload.subtitle ?? payload.description)) return { ok: false, status: 400, error: "خلاصه/توضیح همراهی الزامی است." };
+    const ownerId = str(payload.ownerId ?? payload.creatorId);
+    if (!ownerId) return { ok: false, status: 400, error: "برای ثبت همراهی به نام کاربر، کاربر مالک را انتخاب کن." };
+    const owner = await prisma.user.findUnique({ where: { id: ownerId }, select: { id: true, name: true, username: true, phone: true, email: true } });
+    if (!owner) return { ok: false, status: 404, error: "کاربر مالک پیدا نشد." };
 
-  const scheduledApprovalAt = isoOrEmpty(payload.scheduledApprovalAt);
-  const status = normalizeStatus(payload.status, scheduledApprovalAt);
-  const slug = await uniqueCampaignSlug(str(payload.slug) || title);
-  const creatorName = str(payload.ownerName ?? payload.creatorName) || owner.name || owner.username || owner.phone || owner.email || "کاربر رواج";
-  const gallery = galleryFrom(payload, {}, title);
-  const coverImage = str(payload.coverImage ?? payload.image) || gallery[0]?.src || "";
-  const goal = parseCampaignAmount(payload.targetAmount);
-  const campaignType = normalizeCampaignType(payload.campaignType);
-  const fundingModel = normalizeFundingModel(payload.fundingModel);
-  const allowOpenSupport = payload.allowOpenSupport !== undefined
-    ? bool(payload.allowOpenSupport)
-    : parseCampaignAmount(payload.openSupportMinAmount ?? payload.minPledge) > 0;
-  const openSupportMinAmount = allowOpenSupport ? parseCampaignAmount(payload.openSupportMinAmount ?? payload.minPledge) : 0;
-  const paymentEnabled = bool(payload.paymentEnabled, false);
-  const settlementAccount = await creatorSettlementForUser(ownerId);
-  if (!coverImage) return { ok: false, status: 400, error: "کاور همراهی الزامی است." };
-  if (paymentEnabled && !settlementAccount.verified) return { ok: false, status: 400, error: "برای فعال‌کردن پرداخت، حساب تسویه سازنده باید از تنظیمات حساب ثبت و توسط مدیریت تأیید شده باشد." };
-  const [product, need] = await Promise.all([resolveCampaignProduct(payload.productId), resolveCampaignNeed(payload.needId)]);
-  if (str(payload.productId) && !product) return { ok: false, status: 400, error: "محصول مرتبط پیدا نشد." };
-  if (str(payload.needId) && !need) return { ok: false, status: 400, error: "نیاز مرتبط پیدا نشد." };
-  const financial = validateCampaignFinancialTerms({
-    campaignType, fundingModel, targetAmount: goal, allowOpenSupport, openSupportMinAmount, rewards: payload.rewards, hasProduct: Boolean(product),
-  });
-  if (!financial.ok) return { ok: false, status: 400, error: financial.errors[0] || "شرایط مالی همراهی معتبر نیست." };
-  const refundPolicyNote = str(payload.refundPolicyNote ?? payload.refundPolicy);
-  const normalizedPayload = { ...payload, campaignType, fundingModel, allowOpenSupport: financial.allowOpenSupport, openSupportMinAmount: financial.openSupportMinAmount, refundPolicyNote, rewards: financial.rewards };
-  const metaBase = buildCampaignMeta(normalizedPayload, {}, { title, slug, status, creatorName, coverImage, gallery, goal });
-  const scheduleAt = dateOrNull(scheduledApprovalAt);
-  const publishAt = scheduleAt && scheduleAt > new Date() ? null : dateOrNull(payload.publishedAt) ?? (["approved", "published"].includes(status) ? new Date() : null);
-  const wantsSchedule = Boolean(scheduleAt && scheduleAt > new Date() && ["approved", "published"].includes(str(payload.status)));
-  const lifecycleStatus = wantsSchedule ? "scheduled" : ["approved", "published"].includes(status) ? "active" : status === "draft" ? "draft" : "pending_review";
-  const durationDays = normalizeCampaignDuration(payload.durationDays);
-  const endAt = lifecycleStatus === "active" || lifecycleStatus === "scheduled" ? calculateEndAt((wantsSchedule ? scheduleAt : publishAt) ?? new Date(), durationDays) : null;
-  const deliveryDate = dateOrNull(payload.deliveryDate);
-  if (campaignType === "pre-order" && !deliveryDate) return { ok: false, status: 400, error: "برای پیش‌خرید، زمان تقریبی تکمیل پروژه الزامی است." };
-  const deliveryBoundary = endAt ?? calculateEndAt(new Date(), durationDays);
-  if (deliveryDate && !deliveryDateIsAfterEnd(deliveryDate, deliveryBoundary)) return { ok: false, status: 400, error: "تاریخ تحویل باید حداقل از روز بعد از پایان همراهی باشد." };
-  const meta = {
-    ...(metaBase as unknown as Record<string, unknown>),
-    deliveryLeadDays: campaignDeliveryLeadDays(deliveryDate, deliveryBoundary),
-    enablePaymentsOnPublish: payload.enablePaymentsOnPublish !== undefined ? bool(payload.enablePaymentsOnPublish) : paymentEnabled,
-  } as Prisma.InputJsonValue;
-  const refundPolicy = [campaignFundingPolicyText(fundingModel), refundPolicyNote].filter(Boolean).join("\n\n");
-
-  const row = await prisma.campaign.create({
-    data: {
-      slug,
-      title,
-      summary: nullable(payload.summary ?? payload.subtitle),
-      description: nullable(payload.description ?? payload.summary ?? payload.subtitle),
-      type: "hamrahi",
-      status: status as ReviewStatus,
-      lifecycleStatus,
-      fundingModel,
-      fundStatus: campaignInitialFundStatus(fundingModel),
-      scheduledPublishAt: wantsSchedule ? scheduleAt : null,
-      endAt,
-      riskLevel: normalizeRisk(payload.riskLevel) as RiskLevel,
-      creatorId: ownerId,
-      productId: product?.id ?? null,
-      needId: need?.id ?? null,
-      targetAmount: goal,
-      currentAmount: 0,
-      supporterCount: 0,
-      feePercent: payload.feePercent !== undefined ? normalizeCampaignFeePercent(payload.feePercent) : campaignPlatformFeePercent(),
-      paymentEnabled: paymentEnabled && lifecycleStatus === "active",
-      refundPolicy: nullable(refundPolicy),
-      deliveryDate,
-      rewards: safeJson(normalizedPayload.rewards) as Prisma.InputJsonValue,
-      milestones: safeJson(normalizedPayload.milestones) as Prisma.InputJsonValue,
-      metadata: meta,
-      publishedAt: publishAt,
-      rewardTiers: { create: financial.rewards.map((reward, index) => ({
-        legacyId: reward.id,
-        title: reward.title,
-        description: reward.description || null,
-        kind: reward.kind,
-        amount: reward.amount,
-        capacity: reward.limit,
-        deliveryEstimate: reward.deliveryEstimate || null,
-        deliveryDaysAfterEnd: reward.deliveryDaysAfterEnd,
-        requiresShipping: reward.requiresShipping,
-        addressRequired: reward.addressRequired,
-        perUserLimit: reward.perUserLimit,
-        shippingCost: reward.shippingCost,
-        pickupInstructions: reward.pickupInstructions || null,
-        sortOrder: index,
-      })) },
-      mediaItems: { create: adminCampaignMediaRows(gallery, coverImage, str(payload.videoUrl)).map((media) => ({
-        type: media.type, role: media.role, url: media.url, posterUrl: media.posterUrl, title: media.title, alt: media.alt, sortOrder: media.sortOrder,
-      })) },
-    },
-    select: { id: true },
-  });
-
-  await writeContentAudit(ctx, "campaigns", {
-    actionType: "campaign_create_as_user",
-    targetId: row.id,
-    after: { id: row.id, slug, title, ownerId, status, scheduledApprovalAt },
-    reason: str(payload.reason) || "ثبت همراهی توسط ادمین به نام کاربر",
-  });
-  return { ok: true, message: "همراهی به نام کاربر ثبت شد.", data: await getAdminCampaign(row.id) };
-}
-
-export async function updateAdminCampaign(idOrSlug: string, payload: ContentSavePayload, ctx: ContentAdminContext): Promise<AdminResult> {
-  if (payload.bankAccountIban !== undefined) return { ok: false, status: 400, error: "شماره شبا فقط از مسیر اختصاصی حساب تسویه سازنده قابل تغییر است." };
-  const lookup = decodeSlug(idOrSlug);
-  const current = await prisma.campaign.findFirst({ where: { OR: [{ id: lookup }, { slug: lookup }] }, select: adminCampaignSelect });
-  if (!current) return { ok: false, status: 404, error: "همراهی پیدا نشد." };
-  const currentMeta = asRecord(current.metadata);
-  const title = str(payload.title ?? payload.name) || current.title;
-  const requestedSlug = str(payload.slug) || current.slug;
-  const slug = requestedSlug !== current.slug ? await uniqueCampaignSlug(requestedSlug, current.id) : current.slug;
-  const scheduledApprovalAt = isoOrEmpty(payload.scheduledApprovalAt ?? currentMeta.scheduledApprovalAt);
-  const status = normalizeStatus(payload.status ?? current.status, scheduledApprovalAt);
-  const ownerId = str(payload.ownerId ?? payload.creatorId) || current.creatorId || "";
-  if (ownerId) {
-    const ownerExists = await prisma.user.findUnique({ where: { id: ownerId }, select: { id: true } });
-    if (!ownerExists) return { ok: false, status: 404, error: "کاربر مالک پیدا نشد." };
-  }
-  const creatorName = str(payload.ownerName ?? payload.creatorName) || (ownerId ? await userLabel(ownerId, str(currentMeta.maker ?? currentMeta.ownerName)) : str(currentMeta.maker ?? currentMeta.ownerName));
-  const gallery = galleryFrom(payload, currentMeta, title);
-  const coverImage = str(payload.coverImage ?? payload.image ?? currentMeta.coverImage ?? currentMeta.image) || gallery[0]?.src || "";
-  const goal = payload.targetAmount !== undefined ? parseCampaignAmount(payload.targetAmount) : current.targetAmount ?? parseCampaignAmount(currentMeta.goal);
-  const campaignType = normalizeCampaignType(payload.campaignType ?? currentMeta.campaignType);
-  const fundingModel = normalizeFundingModel(payload.fundingModel ?? current.fundingModel);
-  const allowOpenSupport = payload.allowOpenSupport !== undefined
-    ? bool(payload.allowOpenSupport)
-    : currentMeta.allowOpenSupport !== undefined
-      ? bool(currentMeta.allowOpenSupport)
-      : parseCampaignAmount(payload.openSupportMinAmount ?? payload.minPledge ?? currentMeta.openSupportMinAmount ?? currentMeta.minPledge) > 0;
-  const openSupportMinAmount = allowOpenSupport
-    ? parseCampaignAmount(payload.openSupportMinAmount ?? payload.minPledge ?? currentMeta.openSupportMinAmount ?? currentMeta.minPledge)
-    : 0;
-  const paymentEnabled = payload.paymentEnabled !== undefined ? bool(payload.paymentEnabled) : current.paymentEnabled;
-  const settlementAccount = ownerId ? await creatorSettlementForUser(ownerId) : { iban: "", status: "missing", verified: false };
-  if (paymentEnabled && !settlementAccount.verified) return { ok: false, status: 400, error: "برای فعال‌کردن پرداخت، حساب تسویه سازنده باید از تنظیمات حساب ثبت و توسط مدیریت تأیید شده باشد." };
-  const [product, need, context] = await Promise.all([
-    payload.productId !== undefined ? resolveCampaignProduct(payload.productId) : Promise.resolve(undefined),
-    payload.needId !== undefined ? resolveCampaignNeed(payload.needId) : Promise.resolve(undefined),
-    campaignAdminContext([current]),
-  ]);
-  if (payload.productId !== undefined && str(payload.productId) && !product) return { ok: false, status: 400, error: "محصول مرتبط پیدا نشد." };
-  if (payload.needId !== undefined && str(payload.needId) && !need) return { ok: false, status: 400, error: "نیاز مرتبط پیدا نشد." };
-  const stats = context.stats.get(current.id) ?? { amount: 0, supporters: 0, paymentCount: 0 };
-  const rewardInput = payload.rewards !== undefined ? payload.rewards : current.rewardTiers.map((reward) => ({
-    id: reward.legacyId ?? reward.id, title: reward.title, description: reward.description ?? "", amount: reward.amount, limit: reward.capacity, kind: reward.kind, deliveryEstimate: reward.deliveryEstimate ?? "", deliveryDaysAfterEnd: reward.deliveryDaysAfterEnd ?? 14, requiresShipping: reward.requiresShipping, addressRequired: reward.addressRequired, perUserLimit: reward.perUserLimit, shippingCost: reward.shippingCost, pickupInstructions: reward.pickupInstructions ?? "", deliveryMethod: reward.kind === "physical" && !reward.requiresShipping ? "pickup" : reward.kind === "physical" ? "shipping" : "digital",
-  }));
-  const effectiveProductId = payload.productId !== undefined ? product?.id ?? null : current.productId;
-  const financial = validateCampaignFinancialTerms({
-    campaignType, fundingModel, targetAmount: goal, allowOpenSupport, openSupportMinAmount, rewards: rewardInput, hasProduct: Boolean(effectiveProductId),
-  });
-  if (!financial.ok) return { ok: false, status: 400, error: financial.errors[0] || "شرایط مالی همراهی معتبر نیست." };
-  const refundPolicyNote = payload.refundPolicyNote !== undefined || payload.refundPolicy !== undefined
-    ? str(payload.refundPolicyNote ?? payload.refundPolicy)
-    : str(currentMeta.refundPolicyNote);
-  const normalizedPayload = { ...payload, campaignType, fundingModel, allowOpenSupport: financial.allowOpenSupport, openSupportMinAmount: financial.openSupportMinAmount, refundPolicyNote, rewards: financial.rewards };
-  const metaBase = buildCampaignMeta(normalizedPayload, current.metadata, { title, slug, status, creatorName, coverImage, gallery, goal });
-  const scheduleAt = dateOrNull(scheduledApprovalAt);
-  const publishAt = scheduleAt && scheduleAt > new Date() ? current.publishedAt : dateOrNull(payload.publishedAt) ?? (["approved", "published"].includes(status) ? current.publishedAt ?? new Date() : current.publishedAt);
-  const wantsSchedule = Boolean(scheduleAt && scheduleAt > new Date() && (["approved", "published"].includes(str(payload.status)) || current.lifecycleStatus === "scheduled"));
-  const lifecycleStatus = wantsSchedule ? "scheduled" : ["approved", "published"].includes(status) ? (current.lifecycleStatus === "paused" ? "paused" : "active") : status === "draft" ? "draft" : "pending_review";
-  const durationDays = normalizeCampaignDuration(payload.durationDays ?? currentMeta.durationDays);
-  const endAt = lifecycleStatus === "active" || lifecycleStatus === "scheduled" ? calculateEndAt((wantsSchedule ? scheduleAt : publishAt) ?? current.createdAt, durationDays) : null;
-  const deliveryDate = payload.deliveryDate !== undefined ? dateOrNull(payload.deliveryDate) : current.deliveryDate;
-  if (campaignType === "pre-order" && !deliveryDate) return { ok: false, status: 400, error: "برای پیش‌خرید، زمان تقریبی تکمیل پروژه الزامی است." };
-  const deliveryBoundary = endAt ?? calculateEndAt(new Date(), durationDays);
-  if (deliveryDate && !deliveryDateIsAfterEnd(deliveryDate, deliveryBoundary)) return { ok: false, status: 400, error: "تاریخ تحویل باید حداقل از روز بعد از پایان همراهی باشد." };
-  const meta = {
-    ...(metaBase as unknown as Record<string, unknown>),
-    deliveryLeadDays: campaignDeliveryLeadDays(deliveryDate, deliveryBoundary),
-    enablePaymentsOnPublish: payload.enablePaymentsOnPublish !== undefined
-      ? bool(payload.enablePaymentsOnPublish)
-      : currentMeta.enablePaymentsOnPublish !== false,
-  } as Prisma.InputJsonValue;
-  const rewards = payload.rewards !== undefined ? financial.rewards : undefined;
-  const refundPolicy = [campaignFundingPolicyText(fundingModel), refundPolicyNote].filter(Boolean).join("\n\n");
-
-  if (stats.paymentCount > 0) {
-    const currentFinancial = validateCampaignFinancialTerms({
-      campaignType: normalizeCampaignType(currentMeta.campaignType),
-      fundingModel: normalizeFundingModel(current.fundingModel),
-      targetAmount: current.targetAmount ?? 0,
-      allowOpenSupport: currentMeta.allowOpenSupport !== undefined
-        ? bool(currentMeta.allowOpenSupport)
-        : parseCampaignAmount(currentMeta.openSupportMinAmount ?? currentMeta.minPledge) > 0,
-      openSupportMinAmount: currentMeta.openSupportMinAmount ?? currentMeta.minPledge,
-      rewards: current.rewardTiers.map((reward) => ({
-        id: reward.legacyId ?? reward.id,
-        title: reward.title,
-        description: reward.description ?? "",
-        amount: reward.amount,
-        limit: reward.capacity,
-        kind: reward.kind,
-        deliveryEstimate: reward.deliveryEstimate ?? "",
-        deliveryDaysAfterEnd: reward.deliveryDaysAfterEnd ?? 14,
-        requiresShipping: reward.requiresShipping,
-        addressRequired: reward.addressRequired,
-        perUserLimit: reward.perUserLimit,
-        shippingCost: reward.shippingCost,
-        pickupInstructions: reward.pickupInstructions ?? "",
-        deliveryMethod: reward.kind === "physical" && !reward.requiresShipping ? "pickup" : reward.kind === "physical" ? "shipping" : "digital",
-      })),
-      hasProduct: Boolean(current.productId),
+    const scheduledApprovalAt = isoOrEmpty(payload.scheduledApprovalAt);
+    const status = normalizeStatus(payload.status, scheduledApprovalAt);
+    const slug = await uniqueCampaignSlug(str(payload.slug) || title);
+    const creatorName = str(payload.ownerName ?? payload.creatorName) || owner.name || owner.username || owner.phone || owner.email || "کاربر رواج";
+    const gallery = galleryFrom(payload, {}, title);
+    const coverImage = str(payload.coverImage ?? payload.image) || gallery[0]?.src || "";
+    const goal = parseCampaignAmount(payload.targetAmount);
+    const campaignType = normalizeCampaignType(payload.campaignType);
+    const fundingModel = normalizeFundingModel(payload.fundingModel);
+    const allowOpenSupport = payload.allowOpenSupport !== undefined
+      ? bool(payload.allowOpenSupport)
+      : parseCampaignAmount(payload.openSupportMinAmount ?? payload.minPledge) > 0;
+    const openSupportMinAmount = allowOpenSupport ? parseCampaignAmount(payload.openSupportMinAmount ?? payload.minPledge) : 0;
+    const paymentEnabled = bool(payload.paymentEnabled, false);
+    const settlementAccount = await creatorSettlementForUser(ownerId);
+    if (!coverImage) return { ok: false, status: 400, error: "کاور همراهی الزامی است." };
+    if (paymentEnabled && !settlementAccount.verified) return { ok: false, status: 400, error: "برای فعال‌کردن پرداخت، حساب تسویه سازنده باید از تنظیمات حساب ثبت و توسط مدیریت تأیید شده باشد." };
+    const [product, need] = await Promise.all([resolveCampaignProduct(payload.productId), resolveCampaignNeed(payload.needId)]);
+    if (str(payload.productId) && !product) return { ok: false, status: 400, error: "محصول مرتبط پیدا نشد." };
+    if (str(payload.needId) && !need) return { ok: false, status: 400, error: "نیاز مرتبط پیدا نشد." };
+    const financial = validateCampaignFinancialTerms({
+      campaignType, fundingModel, targetAmount: goal, allowOpenSupport, openSupportMinAmount, rewards: payload.rewards, hasProduct: Boolean(product),
     });
-    const beforeFinancial = {
-      targetAmount: current.targetAmount ?? 0,
-      campaignType: normalizeCampaignType(currentMeta.campaignType),
-      fundingModel: normalizeFundingModel(current.fundingModel),
-      durationDays: normalizeCampaignDuration(currentMeta.durationDays),
-      feePercent: current.feePercent,
-      allowOpenSupport: currentFinancial.allowOpenSupport,
-      openSupportMinAmount: currentFinancial.openSupportMinAmount,
-      rewards: currentFinancial.rewards,
-      refundPolicyNote: str(currentMeta.refundPolicyNote),
-      deliveryDate: current.deliveryDate?.toISOString() ?? null,
-    };
-    const afterFinancial = {
-      targetAmount: goal,
-      campaignType,
-      fundingModel,
-      durationDays,
-      feePercent: payload.feePercent !== undefined ? normalizeCampaignFeePercent(payload.feePercent, current.feePercent) : current.feePercent,
-      allowOpenSupport: financial.allowOpenSupport,
-      openSupportMinAmount: financial.openSupportMinAmount,
-      rewards: financial.rewards,
-      refundPolicyNote,
-      deliveryDate: deliveryDate?.toISOString() ?? null,
-    };
-    if (JSON.stringify(beforeFinancial) !== JSON.stringify(afterFinancial)) {
-      return { ok: false, status: 409, error: "پس از اولین پرداخت موفق، هدف، مدل مالی، کارمزد، مدت، سطح‌ها و شرایط تحویل حتی از پنل ادمین قابل تغییر نیستند. برای اصلاح استثنایی باید همراهی متوقف و پرونده مالی جداگانه ثبت شود." };
-    }
-  }
+    if (!financial.ok) return { ok: false, status: 400, error: financial.errors[0] || "شرایط مالی همراهی معتبر نیست." };
+    const refundPolicyNote = str(payload.refundPolicyNote ?? payload.refundPolicy);
+    const normalizedPayload = { ...payload, campaignType, fundingModel, allowOpenSupport: financial.allowOpenSupport, openSupportMinAmount: financial.openSupportMinAmount, refundPolicyNote, rewards: financial.rewards };
+    const metaBase = buildCampaignMeta(normalizedPayload, {}, { title, slug, status, creatorName, coverImage, gallery, goal });
+    const scheduleAt = dateOrNull(scheduledApprovalAt);
+    const publishAt = scheduleAt && scheduleAt > new Date() ? null : dateOrNull(payload.publishedAt) ?? (["approved", "published"].includes(status) ? new Date() : null);
+    const wantsSchedule = Boolean(scheduleAt && scheduleAt > new Date() && ["approved", "published"].includes(str(payload.status)));
+    const lifecycleStatus = wantsSchedule ? "scheduled" : ["approved", "published"].includes(status) ? "active" : status === "draft" ? "draft" : "pending_review";
+    const durationDays = normalizeCampaignDuration(payload.durationDays);
+    const endAt = lifecycleStatus === "active" || lifecycleStatus === "scheduled" ? calculateEndAt((wantsSchedule ? scheduleAt : publishAt) ?? new Date(), durationDays) : null;
+    const deliveryDate = dateOrNull(payload.deliveryDate);
+    if (campaignType === "pre-order" && !deliveryDate) return { ok: false, status: 400, error: "برای پیش‌خرید، زمان تقریبی تکمیل پروژه الزامی است." };
+    const deliveryBoundary = endAt ?? calculateEndAt(new Date(), durationDays);
+    if (deliveryDate && !deliveryDateIsAfterEnd(deliveryDate, deliveryBoundary)) return { ok: false, status: 400, error: "تاریخ تحویل باید حداقل از روز بعد از پایان همراهی باشد." };
+    const meta = {
+      ...(metaBase as unknown as Record<string, unknown>),
+      deliveryLeadDays: campaignDeliveryLeadDays(deliveryDate, deliveryBoundary),
+      enablePaymentsOnPublish: payload.enablePaymentsOnPublish !== undefined ? bool(payload.enablePaymentsOnPublish) : paymentEnabled,
+    } as Prisma.InputJsonValue;
+    const refundPolicy = [campaignFundingPolicyText(fundingModel), refundPolicyNote].filter(Boolean).join("\n\n");
 
-  const mediaChanged = payload.gallery !== undefined || payload.coverImage !== undefined || payload.image !== undefined || payload.videoUrl !== undefined;
-  await prisma.$transaction(async (tx) => {
-    await tx.campaign.update({
-      where: { id: current.id },
+    const row = await prisma.campaign.create({
       data: {
         slug,
         title,
-        summary: payload.summary !== undefined || payload.subtitle !== undefined ? nullable(payload.summary ?? payload.subtitle) : current.summary,
-        description: payload.description !== undefined ? nullable(payload.description) : current.description,
+        summary: nullable(payload.summary ?? payload.subtitle),
+        description: nullable(payload.description ?? payload.summary ?? payload.subtitle),
         type: "hamrahi",
         status: status as ReviewStatus,
         lifecycleStatus,
         fundingModel,
-        fundStatus: stats.paymentCount === 0 ? campaignInitialFundStatus(fundingModel) : current.fundStatus,
+        fundStatus: campaignInitialFundStatus(fundingModel),
         scheduledPublishAt: wantsSchedule ? scheduleAt : null,
         endAt,
-        riskLevel: normalizeRisk(payload.riskLevel ?? current.riskLevel) as RiskLevel,
-        creatorId: ownerId || null,
-        productId: payload.productId !== undefined ? product?.id ?? null : current.productId,
-        needId: payload.needId !== undefined ? need?.id ?? null : current.needId,
+        riskLevel: normalizeRisk(payload.riskLevel) as RiskLevel,
+        creatorId: ownerId,
+        productId: product?.id ?? null,
+        needId: need?.id ?? null,
         targetAmount: goal,
-        currentAmount: stats.amount,
-        supporterCount: stats.supporters,
-        feePercent: payload.feePercent !== undefined ? normalizeCampaignFeePercent(payload.feePercent, current.feePercent) : current.feePercent,
+        currentAmount: 0,
+        supporterCount: 0,
+        feePercent: payload.feePercent !== undefined ? normalizeCampaignFeePercent(payload.feePercent) : campaignPlatformFeePercent(),
         paymentEnabled: paymentEnabled && lifecycleStatus === "active",
         refundPolicy: nullable(refundPolicy),
         deliveryDate,
-        rewards: payload.rewards !== undefined ? (financial.rewards as Prisma.InputJsonValue) : undefined,
-        milestones: payload.milestones !== undefined ? (safeJson(payload.milestones) as Prisma.InputJsonValue) : undefined,
+        rewards: safeJson(normalizedPayload.rewards) as Prisma.InputJsonValue,
+        milestones: safeJson(normalizedPayload.milestones) as Prisma.InputJsonValue,
         metadata: meta,
         publishedAt: publishAt,
+        rewardTiers: { create: financial.rewards.map((reward, index) => ({
+          legacyId: reward.id,
+          title: reward.title,
+          description: reward.description || null,
+          kind: reward.kind,
+          amount: reward.amount,
+          capacity: reward.limit,
+          deliveryEstimate: reward.deliveryEstimate || null,
+          deliveryDaysAfterEnd: reward.deliveryDaysAfterEnd,
+          requiresShipping: reward.requiresShipping,
+          addressRequired: reward.addressRequired,
+          perUserLimit: reward.perUserLimit,
+          shippingCost: reward.shippingCost,
+          pickupInstructions: reward.pickupInstructions || null,
+          sortOrder: index,
+        })) },
+        mediaItems: { create: adminCampaignMediaRows(gallery, coverImage, str(payload.videoUrl)).map((media) => ({
+          type: media.type, role: media.role, url: media.url, posterUrl: media.posterUrl, title: media.title, alt: media.alt, sortOrder: media.sortOrder,
+        })) },
       },
       select: { id: true },
     });
-    if (rewards) {
-      await syncCampaignRewards(tx, current.id, rewards.map((reward, index) => ({
-        legacyId: reward.id,
-        title: reward.title,
-        description: reward.description || null,
-        kind: reward.kind,
-        amount: reward.amount,
-        capacity: reward.limit,
-        deliveryEstimate: reward.deliveryEstimate || null,
-        deliveryDaysAfterEnd: reward.deliveryDaysAfterEnd,
-        requiresShipping: reward.requiresShipping,
-        addressRequired: reward.addressRequired,
-        perUserLimit: reward.perUserLimit,
-        shippingCost: reward.shippingCost,
-        pickupInstructions: reward.pickupInstructions || null,
-        sortOrder: index,
-      })));
-    }
-    if (mediaChanged) {
-      await syncCampaignMedia(tx, current.id, adminCampaignMediaRows(gallery, coverImage, str(payload.videoUrl ?? currentMeta.videoUrl)));
-    }
-    if (!wantsSchedule) {
-      await persistContentReviewDecision(tx, {
-        kind: "campaign",
-        entityId: current.id,
-        entitySlug: slug,
-        title,
-        ownerUserId: ownerId || null,
-        ownerWorkspaceId: current.ownerWorkspaceId,
-        actorAdminId: ctx.actorAdminId ?? null,
-        beforeStatus: current.status,
-        afterStatus: status,
-        publicReason: str(payload.publicReason) || null,
-        targetHref: `/me/campaigns/${encodeURIComponent(slug)}`,
-      });
-    }
-  });
-  await kickNotificationDispatch();
 
-  await writeContentAudit(ctx, "campaigns", {
-    actionType: "campaign_update",
-    targetId: current.id,
-    before: { slug: current.slug, title: current.title, status: current.status, creatorId: current.creatorId },
-    after: { slug, title, status, ownerId, scheduledApprovalAt },
-    reason: str(payload.reason) || "ویرایش همراهی از پنل ادمین",
+    await writeContentAudit(ctx, "campaigns", {
+      actionType: "campaign_create_as_user",
+      targetId: row.id,
+      after: { id: row.id, slug, title, ownerId, status, scheduledApprovalAt },
+      reason: str(payload.reason) || "ثبت همراهی توسط ادمین به نام کاربر",
+    });
+    return { ok: true, message: "همراهی به نام کاربر ثبت شد.", data: await getAdminCampaign(row.id) };
   });
-  return { ok: true, message: "همراهی ذخیره شد.", data: await getAdminCampaign(current.id) };
+}
+
+export async function updateAdminCampaign(idOrSlug: string, payload: ContentSavePayload, ctx: ContentAdminContext): Promise<AdminResult> {
+  return mutatePublicDiscovery<AdminResult>(["product", "need", "campaign"], async () => {
+    if (payload.bankAccountIban !== undefined) return { ok: false, status: 400, error: "شماره شبا فقط از مسیر اختصاصی حساب تسویه سازنده قابل تغییر است." };
+    const lookup = decodeSlug(idOrSlug);
+    const current = await prisma.campaign.findFirst({ where: { OR: [{ id: lookup }, { slug: lookup }] }, select: adminCampaignSelect });
+    if (!current) return { ok: false, status: 404, error: "همراهی پیدا نشد." };
+    const currentMeta = asRecord(current.metadata);
+    const title = str(payload.title ?? payload.name) || current.title;
+    const requestedSlug = str(payload.slug) || current.slug;
+    const slug = requestedSlug !== current.slug ? await uniqueCampaignSlug(requestedSlug, current.id) : current.slug;
+    const scheduledApprovalAt = isoOrEmpty(payload.scheduledApprovalAt ?? currentMeta.scheduledApprovalAt);
+    const status = normalizeStatus(payload.status ?? current.status, scheduledApprovalAt);
+    const ownerId = str(payload.ownerId ?? payload.creatorId) || current.creatorId || "";
+    if (ownerId) {
+      const ownerExists = await prisma.user.findUnique({ where: { id: ownerId }, select: { id: true } });
+      if (!ownerExists) return { ok: false, status: 404, error: "کاربر مالک پیدا نشد." };
+    }
+    const creatorName = str(payload.ownerName ?? payload.creatorName) || (ownerId ? await userLabel(ownerId, str(currentMeta.maker ?? currentMeta.ownerName)) : str(currentMeta.maker ?? currentMeta.ownerName));
+    const gallery = galleryFrom(payload, currentMeta, title);
+    const coverImage = str(payload.coverImage ?? payload.image ?? currentMeta.coverImage ?? currentMeta.image) || gallery[0]?.src || "";
+    const goal = payload.targetAmount !== undefined ? parseCampaignAmount(payload.targetAmount) : current.targetAmount ?? parseCampaignAmount(currentMeta.goal);
+    const campaignType = normalizeCampaignType(payload.campaignType ?? currentMeta.campaignType);
+    const fundingModel = normalizeFundingModel(payload.fundingModel ?? current.fundingModel);
+    const allowOpenSupport = payload.allowOpenSupport !== undefined
+      ? bool(payload.allowOpenSupport)
+      : currentMeta.allowOpenSupport !== undefined
+        ? bool(currentMeta.allowOpenSupport)
+        : parseCampaignAmount(payload.openSupportMinAmount ?? payload.minPledge ?? currentMeta.openSupportMinAmount ?? currentMeta.minPledge) > 0;
+    const openSupportMinAmount = allowOpenSupport
+      ? parseCampaignAmount(payload.openSupportMinAmount ?? payload.minPledge ?? currentMeta.openSupportMinAmount ?? currentMeta.minPledge)
+      : 0;
+    const paymentEnabled = payload.paymentEnabled !== undefined ? bool(payload.paymentEnabled) : current.paymentEnabled;
+    const settlementAccount = ownerId ? await creatorSettlementForUser(ownerId) : { iban: "", status: "missing", verified: false };
+    if (paymentEnabled && !settlementAccount.verified) return { ok: false, status: 400, error: "برای فعال‌کردن پرداخت، حساب تسویه سازنده باید از تنظیمات حساب ثبت و توسط مدیریت تأیید شده باشد." };
+    const [product, need, context] = await Promise.all([
+      payload.productId !== undefined ? resolveCampaignProduct(payload.productId) : Promise.resolve(undefined),
+      payload.needId !== undefined ? resolveCampaignNeed(payload.needId) : Promise.resolve(undefined),
+      campaignAdminContext([current]),
+    ]);
+    if (payload.productId !== undefined && str(payload.productId) && !product) return { ok: false, status: 400, error: "محصول مرتبط پیدا نشد." };
+    if (payload.needId !== undefined && str(payload.needId) && !need) return { ok: false, status: 400, error: "نیاز مرتبط پیدا نشد." };
+    const stats = context.stats.get(current.id) ?? { amount: 0, supporters: 0, paymentCount: 0 };
+    const rewardInput = payload.rewards !== undefined ? payload.rewards : current.rewardTiers.map((reward) => ({
+      id: reward.legacyId ?? reward.id, title: reward.title, description: reward.description ?? "", amount: reward.amount, limit: reward.capacity, kind: reward.kind, deliveryEstimate: reward.deliveryEstimate ?? "", deliveryDaysAfterEnd: reward.deliveryDaysAfterEnd ?? 14, requiresShipping: reward.requiresShipping, addressRequired: reward.addressRequired, perUserLimit: reward.perUserLimit, shippingCost: reward.shippingCost, pickupInstructions: reward.pickupInstructions ?? "", deliveryMethod: reward.kind === "physical" && !reward.requiresShipping ? "pickup" : reward.kind === "physical" ? "shipping" : "digital",
+    }));
+    const effectiveProductId = payload.productId !== undefined ? product?.id ?? null : current.productId;
+    const financial = validateCampaignFinancialTerms({
+      campaignType, fundingModel, targetAmount: goal, allowOpenSupport, openSupportMinAmount, rewards: rewardInput, hasProduct: Boolean(effectiveProductId),
+    });
+    if (!financial.ok) return { ok: false, status: 400, error: financial.errors[0] || "شرایط مالی همراهی معتبر نیست." };
+    const refundPolicyNote = payload.refundPolicyNote !== undefined || payload.refundPolicy !== undefined
+      ? str(payload.refundPolicyNote ?? payload.refundPolicy)
+      : str(currentMeta.refundPolicyNote);
+    const normalizedPayload = { ...payload, campaignType, fundingModel, allowOpenSupport: financial.allowOpenSupport, openSupportMinAmount: financial.openSupportMinAmount, refundPolicyNote, rewards: financial.rewards };
+    const metaBase = buildCampaignMeta(normalizedPayload, current.metadata, { title, slug, status, creatorName, coverImage, gallery, goal });
+    const scheduleAt = dateOrNull(scheduledApprovalAt);
+    const publishAt = scheduleAt && scheduleAt > new Date() ? current.publishedAt : dateOrNull(payload.publishedAt) ?? (["approved", "published"].includes(status) ? current.publishedAt ?? new Date() : current.publishedAt);
+    const wantsSchedule = Boolean(scheduleAt && scheduleAt > new Date() && (["approved", "published"].includes(str(payload.status)) || current.lifecycleStatus === "scheduled"));
+    const lifecycleStatus = wantsSchedule ? "scheduled" : ["approved", "published"].includes(status) ? (current.lifecycleStatus === "paused" ? "paused" : "active") : status === "draft" ? "draft" : "pending_review";
+    const durationDays = normalizeCampaignDuration(payload.durationDays ?? currentMeta.durationDays);
+    const endAt = lifecycleStatus === "active" || lifecycleStatus === "scheduled" ? calculateEndAt((wantsSchedule ? scheduleAt : publishAt) ?? current.createdAt, durationDays) : null;
+    const deliveryDate = payload.deliveryDate !== undefined ? dateOrNull(payload.deliveryDate) : current.deliveryDate;
+    if (campaignType === "pre-order" && !deliveryDate) return { ok: false, status: 400, error: "برای پیش‌خرید، زمان تقریبی تکمیل پروژه الزامی است." };
+    const deliveryBoundary = endAt ?? calculateEndAt(new Date(), durationDays);
+    if (deliveryDate && !deliveryDateIsAfterEnd(deliveryDate, deliveryBoundary)) return { ok: false, status: 400, error: "تاریخ تحویل باید حداقل از روز بعد از پایان همراهی باشد." };
+    const meta = {
+      ...(metaBase as unknown as Record<string, unknown>),
+      deliveryLeadDays: campaignDeliveryLeadDays(deliveryDate, deliveryBoundary),
+      enablePaymentsOnPublish: payload.enablePaymentsOnPublish !== undefined
+        ? bool(payload.enablePaymentsOnPublish)
+        : currentMeta.enablePaymentsOnPublish !== false,
+    } as Prisma.InputJsonValue;
+    const rewards = payload.rewards !== undefined ? financial.rewards : undefined;
+    const refundPolicy = [campaignFundingPolicyText(fundingModel), refundPolicyNote].filter(Boolean).join("\n\n");
+
+    if (stats.paymentCount > 0) {
+      const currentFinancial = validateCampaignFinancialTerms({
+        campaignType: normalizeCampaignType(currentMeta.campaignType),
+        fundingModel: normalizeFundingModel(current.fundingModel),
+        targetAmount: current.targetAmount ?? 0,
+        allowOpenSupport: currentMeta.allowOpenSupport !== undefined
+          ? bool(currentMeta.allowOpenSupport)
+          : parseCampaignAmount(currentMeta.openSupportMinAmount ?? currentMeta.minPledge) > 0,
+        openSupportMinAmount: currentMeta.openSupportMinAmount ?? currentMeta.minPledge,
+        rewards: current.rewardTiers.map((reward) => ({
+          id: reward.legacyId ?? reward.id,
+          title: reward.title,
+          description: reward.description ?? "",
+          amount: reward.amount,
+          limit: reward.capacity,
+          kind: reward.kind,
+          deliveryEstimate: reward.deliveryEstimate ?? "",
+          deliveryDaysAfterEnd: reward.deliveryDaysAfterEnd ?? 14,
+          requiresShipping: reward.requiresShipping,
+          addressRequired: reward.addressRequired,
+          perUserLimit: reward.perUserLimit,
+          shippingCost: reward.shippingCost,
+          pickupInstructions: reward.pickupInstructions ?? "",
+          deliveryMethod: reward.kind === "physical" && !reward.requiresShipping ? "pickup" : reward.kind === "physical" ? "shipping" : "digital",
+        })),
+        hasProduct: Boolean(current.productId),
+      });
+      const beforeFinancial = {
+        targetAmount: current.targetAmount ?? 0,
+        campaignType: normalizeCampaignType(currentMeta.campaignType),
+        fundingModel: normalizeFundingModel(current.fundingModel),
+        durationDays: normalizeCampaignDuration(currentMeta.durationDays),
+        feePercent: current.feePercent,
+        allowOpenSupport: currentFinancial.allowOpenSupport,
+        openSupportMinAmount: currentFinancial.openSupportMinAmount,
+        rewards: currentFinancial.rewards,
+        refundPolicyNote: str(currentMeta.refundPolicyNote),
+        deliveryDate: current.deliveryDate?.toISOString() ?? null,
+      };
+      const afterFinancial = {
+        targetAmount: goal,
+        campaignType,
+        fundingModel,
+        durationDays,
+        feePercent: payload.feePercent !== undefined ? normalizeCampaignFeePercent(payload.feePercent, current.feePercent) : current.feePercent,
+        allowOpenSupport: financial.allowOpenSupport,
+        openSupportMinAmount: financial.openSupportMinAmount,
+        rewards: financial.rewards,
+        refundPolicyNote,
+        deliveryDate: deliveryDate?.toISOString() ?? null,
+      };
+      if (JSON.stringify(beforeFinancial) !== JSON.stringify(afterFinancial)) {
+        return { ok: false, status: 409, error: "پس از اولین پرداخت موفق، هدف، مدل مالی، کارمزد، مدت، سطح‌ها و شرایط تحویل حتی از پنل ادمین قابل تغییر نیستند. برای اصلاح استثنایی باید همراهی متوقف و پرونده مالی جداگانه ثبت شود." };
+      }
+    }
+
+    const mediaChanged = payload.gallery !== undefined || payload.coverImage !== undefined || payload.image !== undefined || payload.videoUrl !== undefined;
+    await prisma.$transaction(async (tx) => {
+      await tx.campaign.update({
+        where: { id: current.id },
+        data: {
+          slug,
+          title,
+          summary: payload.summary !== undefined || payload.subtitle !== undefined ? nullable(payload.summary ?? payload.subtitle) : current.summary,
+          description: payload.description !== undefined ? nullable(payload.description) : current.description,
+          type: "hamrahi",
+          status: status as ReviewStatus,
+          lifecycleStatus,
+          fundingModel,
+          fundStatus: stats.paymentCount === 0 ? campaignInitialFundStatus(fundingModel) : current.fundStatus,
+          scheduledPublishAt: wantsSchedule ? scheduleAt : null,
+          endAt,
+          riskLevel: normalizeRisk(payload.riskLevel ?? current.riskLevel) as RiskLevel,
+          creatorId: ownerId || null,
+          productId: payload.productId !== undefined ? product?.id ?? null : current.productId,
+          needId: payload.needId !== undefined ? need?.id ?? null : current.needId,
+          targetAmount: goal,
+          currentAmount: stats.amount,
+          supporterCount: stats.supporters,
+          feePercent: payload.feePercent !== undefined ? normalizeCampaignFeePercent(payload.feePercent, current.feePercent) : current.feePercent,
+          paymentEnabled: paymentEnabled && lifecycleStatus === "active",
+          refundPolicy: nullable(refundPolicy),
+          deliveryDate,
+          rewards: payload.rewards !== undefined ? (financial.rewards as Prisma.InputJsonValue) : undefined,
+          milestones: payload.milestones !== undefined ? (safeJson(payload.milestones) as Prisma.InputJsonValue) : undefined,
+          metadata: meta,
+          publishedAt: publishAt,
+        },
+        select: { id: true },
+      });
+      if (rewards) {
+        await syncCampaignRewards(tx, current.id, rewards.map((reward, index) => ({
+          legacyId: reward.id,
+          title: reward.title,
+          description: reward.description || null,
+          kind: reward.kind,
+          amount: reward.amount,
+          capacity: reward.limit,
+          deliveryEstimate: reward.deliveryEstimate || null,
+          deliveryDaysAfterEnd: reward.deliveryDaysAfterEnd,
+          requiresShipping: reward.requiresShipping,
+          addressRequired: reward.addressRequired,
+          perUserLimit: reward.perUserLimit,
+          shippingCost: reward.shippingCost,
+          pickupInstructions: reward.pickupInstructions || null,
+          sortOrder: index,
+        })));
+      }
+      if (mediaChanged) {
+        await syncCampaignMedia(tx, current.id, adminCampaignMediaRows(gallery, coverImage, str(payload.videoUrl ?? currentMeta.videoUrl)));
+      }
+      if (!wantsSchedule) {
+        await persistContentReviewDecision(tx, {
+          kind: "campaign",
+          entityId: current.id,
+          entitySlug: slug,
+          title,
+          ownerUserId: ownerId || null,
+          ownerWorkspaceId: current.ownerWorkspaceId,
+          actorAdminId: ctx.actorAdminId ?? null,
+          beforeStatus: current.status,
+          afterStatus: status,
+          publicReason: str(payload.publicReason) || null,
+          targetHref: `/me/campaigns/${encodeURIComponent(slug)}`,
+        });
+      }
+    });
+    await kickNotificationDispatch();
+
+    await writeContentAudit(ctx, "campaigns", {
+      actionType: "campaign_update",
+      targetId: current.id,
+      before: { slug: current.slug, title: current.title, status: current.status, creatorId: current.creatorId },
+      after: { slug, title, status, ownerId, scheduledApprovalAt },
+      reason: str(payload.reason) || "ویرایش همراهی از پنل ادمین",
+    });
+    return { ok: true, message: "همراهی ذخیره شد.", data: await getAdminCampaign(current.id) };
+  });
 }
 
 export async function deleteAdminCampaign(idOrSlug: string, ctx: ContentAdminContext): Promise<AdminResult> {
-  const lookup = decodeSlug(idOrSlug);
-  const current = await prisma.campaign.findFirst({ where: { OR: [{ id: lookup }, { slug: lookup }] }, select: adminCampaignSelect });
-  if (!current) return { ok: false, status: 404, error: "همراهی پیدا نشد." };
-  const before = { id: current.id, slug: current.slug, title: current.title, status: current.status };
-  const mode = "soft" as const;
-  await prisma.campaign.update({ where: { id: current.id }, data: { status: ReviewStatus.removed, lifecycleStatus: "archived", paymentEnabled: false }, select: { id: true } });
-  await writeContentAudit(ctx, "campaigns", {
-    actionType: "campaign_soft_delete",
-    targetId: current.id,
-    before,
-    after: { deleted: false, status: "removed" },
-    reason: "حذف همراهی از پنل ادمین",
+  return mutatePublicDiscovery<AdminResult>(["product", "need", "campaign"], async () => {
+    const lookup = decodeSlug(idOrSlug);
+    const current = await prisma.campaign.findFirst({ where: { OR: [{ id: lookup }, { slug: lookup }] }, select: adminCampaignSelect });
+    if (!current) return { ok: false, status: 404, error: "همراهی پیدا نشد." };
+    const before = { id: current.id, slug: current.slug, title: current.title, status: current.status };
+    const mode = "soft" as const;
+    await prisma.campaign.update({ where: { id: current.id }, data: { status: ReviewStatus.removed, lifecycleStatus: "archived", paymentEnabled: false }, select: { id: true } });
+    await writeContentAudit(ctx, "campaigns", {
+      actionType: "campaign_soft_delete",
+      targetId: current.id,
+      before,
+      after: { deleted: false, status: "removed" },
+      reason: "حذف همراهی از پنل ادمین",
+    });
+    return { ok: true, message: "همراهی به حالت حذف‌شده منتقل شد و تاریخچه مالی آن حفظ شد.", data: { mode } };
   });
-  return { ok: true, message: "همراهی به حالت حذف‌شده منتقل شد و تاریخچه مالی آن حفظ شد.", data: { mode } };
 }

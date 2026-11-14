@@ -1,3 +1,4 @@
+import { mutatePublicDiscovery } from "@/lib/cache/public-discovery";
 import { Prisma } from "@prisma/client";
 import { createAdminProvisionalUser } from "@/lib/admin/provisional-owners";
 import { revalidateTag } from "next/cache";
@@ -394,141 +395,145 @@ export async function updateAdminCampaignOrder(
 }
 
 export async function updateAdminComment(id: string, body: Record<string, unknown>, ctx: AdminRecordMutationContext): Promise<MutationResult> {
-  const inputError = validateDashboardTextFields(body, {
-    body: { label: "متن کامنت", min: 1, max: 5000, multiline: true },
-    title: { label: "عنوان کامنت", max: 140 },
-    entityType: { label: "نوع مقصد", max: 40 },
-    entityId: { label: "شناسه مقصد", min: 1, max: 240 },
-    authorUserId: { label: "شناسه نویسنده", max: 240 },
-    userId: { label: "شناسه کاربر", max: 240 },
-    tag: { label: "برچسب", max: 40 },
-    adminNote: { label: "یادداشت داخلی", max: 1200, multiline: true },
-    reason: { label: "دلیل ویرایش", max: 1200, multiline: true },
-  });
-  if (inputError) return { ok: false, status: 400, error: inputError };
-  if (body.reportCount !== undefined && !isValidIntegerInput(body.reportCount, { min: 0, max: 1_000_000 })) {
-    return { ok: false, status: 400, error: "تعداد گزارش باید عدد صحیح بین صفر تا یک میلیون باشد." };
-  }
-  const recordId = cleanStr(id);
-  if (!recordId) return { ok: false, status: 400, error: "شناسه کامنت معتبر نیست." };
+  return mutatePublicDiscovery<MutationResult>(["product", "need", "campaign"], async () => {
+    const inputError = validateDashboardTextFields(body, {
+      body: { label: "متن کامنت", min: 1, max: 5000, multiline: true },
+      title: { label: "عنوان کامنت", max: 140 },
+      entityType: { label: "نوع مقصد", max: 40 },
+      entityId: { label: "شناسه مقصد", min: 1, max: 240 },
+      authorUserId: { label: "شناسه نویسنده", max: 240 },
+      userId: { label: "شناسه کاربر", max: 240 },
+      tag: { label: "برچسب", max: 40 },
+      adminNote: { label: "یادداشت داخلی", max: 1200, multiline: true },
+      reason: { label: "دلیل ویرایش", max: 1200, multiline: true },
+    });
+    if (inputError) return { ok: false, status: 400, error: inputError };
+    if (body.reportCount !== undefined && !isValidIntegerInput(body.reportCount, { min: 0, max: 1_000_000 })) {
+      return { ok: false, status: 400, error: "تعداد گزارش باید عدد صحیح بین صفر تا یک میلیون باشد." };
+    }
+    const recordId = cleanStr(id);
+    if (!recordId) return { ok: false, status: 400, error: "شناسه کامنت معتبر نیست." };
 
-  const core = await prisma.discussion.findUnique({
-    where: { id: recordId },
-    include: {
-      product: { select: { id: true, title: true, slug: true } },
-      campaign: { select: { id: true, title: true, slug: true } },
-      need: { select: { id: true, title: true, slug: true } },
-    },
-  });
-  if (core) {
-    const status = body.status !== undefined || body.moderationStatus !== undefined ? normalizeCommentStatus(body.status ?? body.moderationStatus) : core.moderationStatus;
-    const question = body.body !== undefined ? cleanStr(body.body) : core.question;
-    if (!question) return { ok: false, status: 400, error: "متن کامنت نمی‌تواند خالی باشد." };
-    const beforeTarget = core.campaign ? { entityType: "campaign", entityId: core.campaign.id, entityTitle: core.campaign.title, entitySlug: core.campaign.slug } : core.product ? { entityType: "product", entityId: core.product.id, entityTitle: core.product.title, entitySlug: core.product.slug } : core.need ? { entityType: "need", entityId: core.need.id, entityTitle: core.need.title, entitySlug: core.need.slug } : null;
-    const before = coreDiscussionAdminRow(core, beforeTarget);
-    const updated = await prisma.discussion.update({
-      where: { id: core.id },
-      data: {
-        question,
-        tag: body.tag !== undefined ? cleanStr(body.tag) || null : core.tag,
-        moderationStatus: status,
-        reportCount: body.reportCount !== undefined ? Math.max(0, toSafeNumber(body.reportCount, core.reportCount)) : core.reportCount,
-        editedAt: question !== core.question ? new Date() : core.editedAt,
-        deletedAt: status === "removed" ? (core.deletedAt ?? new Date()) : null,
+    const core = await prisma.discussion.findUnique({
+      where: { id: recordId },
+      include: {
+        product: { select: { id: true, title: true, slug: true } },
+        campaign: { select: { id: true, title: true, slug: true } },
+        need: { select: { id: true, title: true, slug: true } },
       },
     });
-    const data = coreDiscussionAdminRow(updated, beforeTarget);
-    await writeAdminRecordAudit(ctx, { actionType: "comment_update", targetEntity: "comments", targetId: recordId, before, after: data, reason: cleanStr(body.adminNote) || cleanStr(body.reason) || "مدیریت گفت‌وگو توسط ادمین" });
-    return { ok: true, message: "گفت‌وگو با موفقیت ویرایش شد.", data };
-  }
+    if (core) {
+      const status = body.status !== undefined || body.moderationStatus !== undefined ? normalizeCommentStatus(body.status ?? body.moderationStatus) : core.moderationStatus;
+      const question = body.body !== undefined ? cleanStr(body.body) : core.question;
+      if (!question) return { ok: false, status: 400, error: "متن کامنت نمی‌تواند خالی باشد." };
+      const beforeTarget = core.campaign ? { entityType: "campaign", entityId: core.campaign.id, entityTitle: core.campaign.title, entitySlug: core.campaign.slug } : core.product ? { entityType: "product", entityId: core.product.id, entityTitle: core.product.title, entitySlug: core.product.slug } : core.need ? { entityType: "need", entityId: core.need.id, entityTitle: core.need.title, entitySlug: core.need.slug } : null;
+      const before = coreDiscussionAdminRow(core, beforeTarget);
+      const updated = await prisma.discussion.update({
+        where: { id: core.id },
+        data: {
+          question,
+          tag: body.tag !== undefined ? cleanStr(body.tag) || null : core.tag,
+          moderationStatus: status,
+          reportCount: body.reportCount !== undefined ? Math.max(0, toSafeNumber(body.reportCount, core.reportCount)) : core.reportCount,
+          editedAt: question !== core.question ? new Date() : core.editedAt,
+          deletedAt: status === "removed" ? (core.deletedAt ?? new Date()) : null,
+        },
+      });
+      const data = coreDiscussionAdminRow(updated, beforeTarget);
+      await writeAdminRecordAudit(ctx, { actionType: "comment_update", targetEntity: "comments", targetId: recordId, before, after: data, reason: cleanStr(body.adminNote) || cleanStr(body.reason) || "مدیریت گفت‌وگو توسط ادمین" });
+      return { ok: true, message: "گفت‌وگو با موفقیت ویرایش شد.", data };
+    }
 
-  const rec = await prisma.adminRecord.findFirst({ where: { entity: "comments", recordId: { equals: recordId, mode: "insensitive" } } });
-  if (!rec) return { ok: false, status: 404, error: "کامنت پیدا نشد." };
+    const rec = await prisma.adminRecord.findFirst({ where: { entity: "comments", recordId: { equals: recordId, mode: "insensitive" } } });
+    if (!rec) return { ok: false, status: 404, error: "کامنت پیدا نشد." };
 
-  const before = rec.data as AnyRecord;
-  const next: AnyRecord = { ...before };
+    const before = rec.data as AnyRecord;
+    const next: AnyRecord = { ...before };
 
-  if (body.title !== undefined) next.title = cleanStr(body.title) || next.title;
-  if (body.entityType !== undefined) next.entityType = normalizeEntityType(body.entityType);
-  if (body.entityId !== undefined) {
-    const entityId = cleanStr(body.entityId);
-    if (!entityId) return { ok: false, status: 400, error: "شناسه موجودیت مقصد الزامی است." };
-    next.entityId = entityId;
-  }
-  if (body.authorUserId !== undefined || body.userId !== undefined) next.authorUserId = cleanStr(body.authorUserId ?? body.userId) || "ADMIN";
-  if (body.body !== undefined) {
-    const commentBody = cleanStr(body.body);
-    if (!commentBody) return { ok: false, status: 400, error: "متن کامنت نمی‌تواند خالی باشد." };
-    if (!next.originalBody) next.originalBody = before.body ?? commentBody;
-    next.body = commentBody;
-    next.adminEdited = true;
-    next.adminEditedAt = fa(new Date());
-    next.adminEditReason = cleanStr(body.adminNote) || cleanStr(body.reason) || undefined;
-  }
-  if (body.status !== undefined || body.moderationStatus !== undefined) {
-    const status = normalizeCommentStatus(body.status ?? body.moderationStatus);
-    next.status = status;
-    next.moderationStatus = status;
-  }
-  if (body.riskLevel !== undefined) next.riskLevel = normalizeRiskLevel(body.riskLevel);
-  if (body.reportCount !== undefined) next.reportCount = Math.max(0, toSafeNumber(body.reportCount, 0));
-  if (body.adminNote !== undefined) next.adminNote = cleanStr(body.adminNote) || undefined;
-  next.updatedAt = fa(new Date());
+    if (body.title !== undefined) next.title = cleanStr(body.title) || next.title;
+    if (body.entityType !== undefined) next.entityType = normalizeEntityType(body.entityType);
+    if (body.entityId !== undefined) {
+      const entityId = cleanStr(body.entityId);
+      if (!entityId) return { ok: false, status: 400, error: "شناسه موجودیت مقصد الزامی است." };
+      next.entityId = entityId;
+    }
+    if (body.authorUserId !== undefined || body.userId !== undefined) next.authorUserId = cleanStr(body.authorUserId ?? body.userId) || "ADMIN";
+    if (body.body !== undefined) {
+      const commentBody = cleanStr(body.body);
+      if (!commentBody) return { ok: false, status: 400, error: "متن کامنت نمی‌تواند خالی باشد." };
+      if (!next.originalBody) next.originalBody = before.body ?? commentBody;
+      next.body = commentBody;
+      next.adminEdited = true;
+      next.adminEditedAt = fa(new Date());
+      next.adminEditReason = cleanStr(body.adminNote) || cleanStr(body.reason) || undefined;
+    }
+    if (body.status !== undefined || body.moderationStatus !== undefined) {
+      const status = normalizeCommentStatus(body.status ?? body.moderationStatus);
+      next.status = status;
+      next.moderationStatus = status;
+    }
+    if (body.riskLevel !== undefined) next.riskLevel = normalizeRiskLevel(body.riskLevel);
+    if (body.reportCount !== undefined) next.reportCount = Math.max(0, toSafeNumber(body.reportCount, 0));
+    if (body.adminNote !== undefined) next.adminNote = cleanStr(body.adminNote) || undefined;
+    next.updatedAt = fa(new Date());
 
-  const status = String(next.status ?? "published");
-  const riskLevel = normalizeRiskLevel(next.riskLevel);
-  const cleanNext = stripUndefined(next);
-  await prisma.adminRecord.update({ where: { id: rec.id }, data: { data: cleanNext, status, riskLevel } });
-  await writeAdminRecordAudit(ctx, {
-    actionType: "comment_update",
-    targetEntity: "comments",
-    targetId: recordId,
-    before,
-    after: cleanNext,
-    reason: cleanStr(body.adminNote) || cleanStr(body.reason) || "ویرایش کامنت توسط ادمین",
+    const status = String(next.status ?? "published");
+    const riskLevel = normalizeRiskLevel(next.riskLevel);
+    const cleanNext = stripUndefined(next);
+    await prisma.adminRecord.update({ where: { id: rec.id }, data: { data: cleanNext, status, riskLevel } });
+    await writeAdminRecordAudit(ctx, {
+      actionType: "comment_update",
+      targetEntity: "comments",
+      targetId: recordId,
+      before,
+      after: cleanNext,
+      reason: cleanStr(body.adminNote) || cleanStr(body.reason) || "ویرایش کامنت توسط ادمین",
+    });
+
+    return { ok: true, message: "کامنت با موفقیت ویرایش شد.", data: cleanNext };
   });
-
-  return { ok: true, message: "کامنت با موفقیت ویرایش شد.", data: cleanNext };
 }
 
 export async function deleteAdminComment(id: string, ctx: AdminRecordMutationContext, reason?: string): Promise<MutationResult> {
-  if (reason !== undefined && !isValidTextInput(reason, { max: 1200, multiline: true })) {
-    return { ok: false, status: 400, error: "دلیل حذف حداکثر می‌تواند ۱۲۰۰ نویسه باشد." };
-  }
-  const recordId = cleanStr(id);
-  if (!recordId) return { ok: false, status: 400, error: "شناسه کامنت معتبر نیست." };
-  const core = await prisma.discussion.findUnique({
-    where: { id: recordId },
-    include: {
-      product: { select: { id: true, title: true, slug: true } },
-      campaign: { select: { id: true, title: true, slug: true } },
-      need: { select: { id: true, title: true, slug: true } },
-    },
+  return mutatePublicDiscovery<MutationResult>(["product", "need", "campaign"], async () => {
+    if (reason !== undefined && !isValidTextInput(reason, { max: 1200, multiline: true })) {
+      return { ok: false, status: 400, error: "دلیل حذف حداکثر می‌تواند ۱۲۰۰ نویسه باشد." };
+    }
+    const recordId = cleanStr(id);
+    if (!recordId) return { ok: false, status: 400, error: "شناسه کامنت معتبر نیست." };
+    const core = await prisma.discussion.findUnique({
+      where: { id: recordId },
+      include: {
+        product: { select: { id: true, title: true, slug: true } },
+        campaign: { select: { id: true, title: true, slug: true } },
+        need: { select: { id: true, title: true, slug: true } },
+      },
+    });
+    if (core) {
+      const target = core.campaign ? { entityType: "campaign", entityId: core.campaign.id, entityTitle: core.campaign.title, entitySlug: core.campaign.slug } : core.product ? { entityType: "product", entityId: core.product.id, entityTitle: core.product.title, entitySlug: core.product.slug } : core.need ? { entityType: "need", entityId: core.need.id, entityTitle: core.need.title, entitySlug: core.need.slug } : null;
+      const before = coreDiscussionAdminRow(core, target);
+      await prisma.discussion.update({ where: { id: core.id }, data: { moderationStatus: "removed", deletedAt: new Date(), editedAt: new Date() } });
+      await writeAdminRecordAudit(ctx, { actionType: "comment_remove", targetEntity: "comments", targetId: recordId, before, after: { ...before, status: "removed", moderationStatus: "removed", deleted: true }, reason: cleanStr(reason) || "حذف گفت‌وگو توسط ادمین" });
+      return { ok: true, message: "گفت‌وگو از نمایش عمومی حذف شد.", data: { id: recordId, deleted: true } };
+    }
+
+    const rec = await prisma.adminRecord.findFirst({ where: { entity: "comments", recordId: { equals: recordId, mode: "insensitive" } } });
+    if (!rec) return { ok: false, status: 404, error: "کامنت پیدا نشد." };
+
+    const before = rec.data as AnyRecord;
+    const after = { ...before, status: "removed", moderationStatus: "removed", deletedAt: new Date().toISOString() };
+    await prisma.adminRecord.update({ where: { id: rec.id }, data: { status: "removed", data: after } });
+    await writeAdminRecordAudit(ctx, {
+      actionType: "comment_delete",
+      targetEntity: "comments",
+      targetId: recordId,
+      before,
+      after,
+      reason: cleanStr(reason) || "حذف کامنت توسط ادمین",
+    });
+
+    return { ok: true, message: "کامنت از نمایش عمومی حذف شد.", data: { id: recordId, deleted: true } };
   });
-  if (core) {
-    const target = core.campaign ? { entityType: "campaign", entityId: core.campaign.id, entityTitle: core.campaign.title, entitySlug: core.campaign.slug } : core.product ? { entityType: "product", entityId: core.product.id, entityTitle: core.product.title, entitySlug: core.product.slug } : core.need ? { entityType: "need", entityId: core.need.id, entityTitle: core.need.title, entitySlug: core.need.slug } : null;
-    const before = coreDiscussionAdminRow(core, target);
-    await prisma.discussion.update({ where: { id: core.id }, data: { moderationStatus: "removed", deletedAt: new Date(), editedAt: new Date() } });
-    await writeAdminRecordAudit(ctx, { actionType: "comment_remove", targetEntity: "comments", targetId: recordId, before, after: { ...before, status: "removed", moderationStatus: "removed", deleted: true }, reason: cleanStr(reason) || "حذف گفت‌وگو توسط ادمین" });
-    return { ok: true, message: "گفت‌وگو از نمایش عمومی حذف شد.", data: { id: recordId, deleted: true } };
-  }
-
-  const rec = await prisma.adminRecord.findFirst({ where: { entity: "comments", recordId: { equals: recordId, mode: "insensitive" } } });
-  if (!rec) return { ok: false, status: 404, error: "کامنت پیدا نشد." };
-
-  const before = rec.data as AnyRecord;
-  const after = { ...before, status: "removed", moderationStatus: "removed", deletedAt: new Date().toISOString() };
-  await prisma.adminRecord.update({ where: { id: rec.id }, data: { status: "removed", data: after } });
-  await writeAdminRecordAudit(ctx, {
-    actionType: "comment_delete",
-    targetEntity: "comments",
-    targetId: recordId,
-    before,
-    after,
-    reason: cleanStr(reason) || "حذف کامنت توسط ادمین",
-  });
-
-  return { ok: true, message: "کامنت از نمایش عمومی حذف شد.", data: { id: recordId, deleted: true } };
 }
 
 function normalizeUserStatus(value: unknown): string {
@@ -1158,45 +1163,47 @@ export async function updateAdminUser(id: string, body: Record<string, unknown>,
 }
 
 export async function deleteAdminUser(id: string, ctx: AdminRecordMutationContext, reason?: string, mode: "soft" | "hard" = "soft"): Promise<MutationResult> {
-  const recordId = cleanStr(id);
-  if (!recordId) return { ok: false, status: 400, error: "شناسه کاربر معتبر نیست." };
-  const before = await getMergedUser(recordId) ?? await findUserProfile(recordId);
-  if (!before) return { ok: false, status: 404, error: "کاربر پیدا نشد." };
-  if (await isAdminLinkedUser(recordId)) return { ok: false, status: 409, error: ADMIN_LINKED_USER_ERROR };
-  if (mode === "hard") {
-    return {
-      ok: false,
-      status: 409,
-      error: "حذف دائمی کاربر مجاز نیست؛ حساب باید به‌صورت نمایشی حذف شود تا ارتباطات و سوابق Audit حفظ شوند.",
-    };
-  }
-  const deleteReason = cleanStr(reason) || "حذف نمایشی کاربر توسط ادمین";
-
-  const next = buildUserProfileRecord(recordId, { ...before, status: "removed", restrictionReason: deleteReason }, before);
-  const coreUser = await prisma.user.findUnique({ where: { id: recordId }, select: { id: true } });
-  if (coreUser) {
-    try {
-      await prisma.user.update({ where: { id: recordId }, data: { status: "removed" } });
-    } catch (error) {
-      return adminUserMutationFailure(
-        "soft-delete",
-        ctx,
-        error,
-        "حذف نمایشی کاربر انجام نشد. دوباره تلاش کنید؛ جزئیات فنی فقط در لاگ سرور ثبت شده است.",
-      );
+  return mutatePublicDiscovery<MutationResult>(["product", "need", "campaign"], async () => {
+    const recordId = cleanStr(id);
+    if (!recordId) return { ok: false, status: 400, error: "شناسه کاربر معتبر نیست." };
+    const before = await getMergedUser(recordId) ?? await findUserProfile(recordId);
+    if (!before) return { ok: false, status: 404, error: "کاربر پیدا نشد." };
+    if (await isAdminLinkedUser(recordId)) return { ok: false, status: 409, error: ADMIN_LINKED_USER_ERROR };
+    if (mode === "hard") {
+      return {
+        ok: false,
+        status: 409,
+        error: "حذف دائمی کاربر مجاز نیست؛ حساب باید به‌صورت نمایشی حذف شود تا ارتباطات و سوابق Audit حفظ شوند.",
+      };
     }
-  }
-  await revokeUserSessions(recordId).catch(() => undefined);
-  await upsertUserProfile(recordId, next);
-  await writeAdminRecordAudit(ctx, {
-    actionType: "user_soft_delete",
-    targetEntity: "users",
-    targetId: recordId,
-    before,
-    after: next,
-    reason: deleteReason,
+    const deleteReason = cleanStr(reason) || "حذف نمایشی کاربر توسط ادمین";
+
+    const next = buildUserProfileRecord(recordId, { ...before, status: "removed", restrictionReason: deleteReason }, before);
+    const coreUser = await prisma.user.findUnique({ where: { id: recordId }, select: { id: true } });
+    if (coreUser) {
+      try {
+        await prisma.user.update({ where: { id: recordId }, data: { status: "removed" } });
+      } catch (error) {
+        return adminUserMutationFailure(
+          "soft-delete",
+          ctx,
+          error,
+          "حذف نمایشی کاربر انجام نشد. دوباره تلاش کنید؛ جزئیات فنی فقط در لاگ سرور ثبت شده است.",
+        );
+      }
+    }
+    await revokeUserSessions(recordId).catch(() => undefined);
+    await upsertUserProfile(recordId, next);
+    await writeAdminRecordAudit(ctx, {
+      actionType: "user_soft_delete",
+      targetEntity: "users",
+      targetId: recordId,
+      before,
+      after: next,
+      reason: deleteReason,
+    });
+    return { ok: true, message: "کاربر به حذف نمایشی منتقل شد.", data: next };
   });
-  return { ok: true, message: "کاربر به حذف نمایشی منتقل شد.", data: next };
 }
 
 
@@ -1827,59 +1834,361 @@ async function currentActionStatus(entity: EntityKind, id: string) {
 }
 
 export async function applyAction(params: ActionParams) {
-  const { entity, id } = params;
-  if (entity === "settlements") {
-    throw new Error("تسویه فقط از مسیر اختصاصی و با مرجع مالی قابل تغییر است.");
-  }
-  if (["products", "needs", "campaigns", "productEditRequests"].includes(String(entity))) {
-    const rejecting = ["reject", "request_edit", "request_changes"].includes(params.decisionType ?? "")
-      || ["rejected", "needs_edit", "needs_changes"].includes(params.nextStatus ?? "");
-    if (rejecting && (params.publicMessage?.trim().length ?? 0) < 8) {
-      throw new Error("برای رد یا درخواست اصلاح، دلیل قابل نمایش برای کاربر را با حداقل ۸ کاراکتر ثبت کن.");
+  return mutatePublicDiscovery(["product", "need", "campaign"], async () => {
+    const { entity, id } = params;
+    if (entity === "settlements") {
+      throw new Error("تسویه فقط از مسیر اختصاصی و با مرجع مالی قابل تغییر است.");
     }
-  }
-  if (params.decisionType === "reject" && !params.nextStatus) params.nextStatus = "rejected";
-  if (params.decisionType === "request_edit" && !params.nextStatus) params.nextStatus = "needs_edit";
-  let beforeStatus = "active";
-  let afterStatus = params.nextStatus ?? "";
-
-  if (params.bypassSecondApproval && params.expectedStatus) {
-    const current = await currentActionStatus(entity, id);
-    if (!current) return { notFound: true as const };
-    if (current.status !== params.expectedStatus) {
-      throw new Error("وضعیت هدف از زمان ثبت درخواست تغییر کرده است؛ درخواست تأیید باید دوباره ساخته شود.");
+    if (["products", "needs", "campaigns", "productEditRequests"].includes(String(entity))) {
+      const rejecting = ["reject", "request_edit", "request_changes"].includes(params.decisionType ?? "")
+        || ["rejected", "needs_edit", "needs_changes"].includes(params.nextStatus ?? "");
+      if (rejecting && (params.publicMessage?.trim().length ?? 0) < 8) {
+        throw new Error("برای رد یا درخواست اصلاح، دلیل قابل نمایش برای کاربر را با حداقل ۸ کاراکتر ثبت کن.");
+      }
     }
-  }
+    if (params.decisionType === "reject" && !params.nextStatus) params.nextStatus = "rejected";
+    if (params.decisionType === "request_edit" && !params.nextStatus) params.nextStatus = "needs_edit";
+    let beforeStatus = "active";
+    let afterStatus = params.nextStatus ?? "";
 
-  if (params.secondApprovalRequired && !params.bypassSecondApproval) {
-    const current = await currentActionStatus(entity, id);
-    if (!current) return { notFound: true as const };
-    beforeStatus = current.status;
-    const actionPermission = permissionRequirementForEntityAction(entity, params.decisionType);
-    const approval = await createApprovalRequest({
-      actionKind: "admin.entity_action",
-      targetEntity: String(entity),
-      targetId: id,
-      actionType: params.decisionType ?? "admin_decision",
-      payload: {
-        entity,
-        id,
-        decisionType: params.decisionType,
-        reasonCode: params.reasonCode,
-        internalNote: params.internalNote,
-        publicMessage: params.publicMessage,
-        nextStatus: params.nextStatus,
-        expectedStatus: beforeStatus,
-      },
-      requiredPermissions: actionPermission.required,
-      permissionMode: actionPermission.mode,
-      requestedByAdminId: params.actorAdminId ?? "unknown",
-      requestedByEmail: params.actorEmail ?? "unknown",
-      requestIp: params.ipAddress,
-      requestUserAgent: params.userAgent,
-      title: `تأیید دوم ${params.decisionType ?? "عملیات"} روی ${String(entity)}`,
-      riskLevel: "high",
-    });
+    if (params.bypassSecondApproval && params.expectedStatus) {
+      const current = await currentActionStatus(entity, id);
+      if (!current) return { notFound: true as const };
+      if (current.status !== params.expectedStatus) {
+        throw new Error("وضعیت هدف از زمان ثبت درخواست تغییر کرده است؛ درخواست تأیید باید دوباره ساخته شود.");
+      }
+    }
+
+    if (params.secondApprovalRequired && !params.bypassSecondApproval) {
+      const current = await currentActionStatus(entity, id);
+      if (!current) return { notFound: true as const };
+      beforeStatus = current.status;
+      const actionPermission = permissionRequirementForEntityAction(entity, params.decisionType);
+      const approval = await createApprovalRequest({
+        actionKind: "admin.entity_action",
+        targetEntity: String(entity),
+        targetId: id,
+        actionType: params.decisionType ?? "admin_decision",
+        payload: {
+          entity,
+          id,
+          decisionType: params.decisionType,
+          reasonCode: params.reasonCode,
+          internalNote: params.internalNote,
+          publicMessage: params.publicMessage,
+          nextStatus: params.nextStatus,
+          expectedStatus: beforeStatus,
+        },
+        requiredPermissions: actionPermission.required,
+        permissionMode: actionPermission.mode,
+        requestedByAdminId: params.actorAdminId ?? "unknown",
+        requestedByEmail: params.actorEmail ?? "unknown",
+        requestIp: params.ipAddress,
+        requestUserAgent: params.userAgent,
+        title: `تأیید دوم ${params.decisionType ?? "عملیات"} روی ${String(entity)}`,
+        riskLevel: "high",
+      });
+      const audit = await writeAdminRecordAudit(
+        {
+          actorAdminId: params.actorAdminId,
+          actorEmail: params.actorEmail,
+          ipAddress: params.ipAddress,
+          userAgent: params.userAgent,
+        },
+        {
+          actionType: "second_approval_requested",
+          targetEntity: String(entity),
+          targetId: id,
+          before: { status: beforeStatus },
+          after: { status: beforeStatus, approvalId: approval.id },
+          reason: params.internalNote ?? params.reasonCode,
+        },
+      );
+      return {
+        notFound: false as const,
+        pendingApproval: true as const,
+        before: { id, status: beforeStatus },
+        after: { id, status: beforeStatus },
+        audit: { ...audit, beforeValue: JSON.stringify(audit.beforeValue), afterValue: JSON.stringify(audit.afterValue), createdAt: audit.createdAt.toISOString() },
+        decision: null,
+        approvalId: approval.id,
+      };
+    }
+
+    if (params.nextStatus === "removed" && params.decisionType !== "delete") {
+      throw new Error("برای حذف رکورد باید مسیر بایگانی و مجوز حذف استفاده شود.");
+    }
+    if (params.decisionType === "delete") {
+      const ok = await deleteRecord(entity, id, params);
+      if (!ok) return { notFound: true as const };
+      afterStatus = "deleted";
+    } else if (CORE_ENTITIES.includes(entity)) {
+      if (entity === "campaigns" && params.decisionType === "publish") {
+        const current = await prisma.campaign.findUnique({ where: { id }, select: { status: true, lifecycleStatus: true } });
+        if (!current) return { notFound: true as const };
+        beforeStatus = current.status;
+        const result = current.lifecycleStatus === "paused"
+          ? await prisma.$transaction(
+              (tx) => resumeCampaignLifecycle(tx, id, {
+                resumedAt: new Date(),
+                actor: params.actorAdminId ?? params.actorEmail,
+              }),
+              { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+            )
+          : await prisma.$transaction(
+              (tx) => publishCampaignLifecycle(tx, id, {
+                publishedAt: new Date(),
+                expectedLifecycle: ["draft", "pending_review", "scheduled"],
+              }),
+              { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+            );
+        if (!result) return { notFound: true as const };
+        if ("expired" in result && result.expired) {
+          throw new Error("مدت باقی‌مانده همراهی تمام شده است و قابل ادامه نیست.");
+        }
+        afterStatus = "published";
+      } else if (entity === "campaigns" && params.decisionType === "pause") {
+        const current = await prisma.campaign.findUnique({ where: { id }, select: { status: true, lifecycleStatus: true } });
+        if (!current) return { notFound: true as const };
+        if (!["active", "stop_requested"].includes(current.lifecycleStatus)) {
+          throw new Error("فقط همراهی فعال یا دارای درخواست توقف را می‌توان متوقف کرد.");
+        }
+        beforeStatus = current.status;
+        const result = await prisma.$transaction(
+          (tx) => pauseCampaignLifecycle(tx, id, {
+            reason: params.internalNote ?? params.reasonCode,
+            actor: params.actorAdminId ?? params.actorEmail,
+          }),
+          { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+        );
+        if (!result) return { notFound: true as const };
+        afterStatus = "paused";
+      } else if (entity === "organizations" && params.decisionType === "verify") {
+        const current = await prisma.workspace.findFirst({
+          where: { id, type: "organization" },
+          select: { status: true, organization: { select: { verificationStatus: true } } },
+        });
+        if (!current) return { notFound: true as const };
+        beforeStatus = current.organization?.verificationStatus ?? "unverified";
+        await prisma.$transaction(async (tx) => {
+          await tx.organizationProfile.updateMany({
+            where: { workspaceId: id },
+            data: { verificationStatus: "verified", verifiedAt: new Date() },
+          });
+          await tx.creator.updateMany({
+            where: { workspaceId: id },
+            data: { verification: "verified", status: "active" },
+          });
+        });
+        afterStatus = "verified";
+      } else if (entity === "organizations" && ["verify_settlement", "reject_settlement"].includes(params.decisionType ?? "")) {
+        const workspace = await prisma.workspace.findFirst({ where: { id, type: "organization" }, select: { id: true, status: true } });
+        if (!workspace) return { notFound: true as const };
+        const payout = await prisma.payoutAccount.findFirst({
+          where: { workspaceId: id },
+          orderBy: [{ isDefault: "desc" }, { updatedAt: "desc" }],
+          select: { id: true, iban: true, status: true, metadata: true },
+        });
+        if (!payout) throw new Error("برای این سازمان حساب تسویه‌ای ثبت نشده است.");
+        beforeStatus = payout.status;
+        const verifying = params.decisionType === "verify_settlement";
+        if (verifying && !isValidIranIban(normalizeIranIban(payout.iban))) throw new Error("شماره شبای حساب تسویه معتبر نیست.");
+        const rejectionReason = String(params.internalNote ?? params.reasonCode ?? "").trim();
+        if (!verifying && rejectionReason.length < 3) throw new Error("برای رد حساب تسویه، علت را ثبت کن.");
+        await prisma.payoutAccount.update({
+          where: { id: payout.id },
+          data: {
+            status: verifying ? "verified" : "rejected",
+            verifiedAt: verifying ? new Date() : null,
+            metadata: {
+              ...campaignJsonRecord(payout.metadata),
+              reviewedAt: new Date().toISOString(),
+              reviewedBy: params.actorAdminId ?? params.actorEmail ?? null,
+              rejectionReason: verifying ? null : rejectionReason,
+            } as Prisma.InputJsonValue,
+          },
+        });
+        afterStatus = verifying ? "verified" : "rejected";
+      } else if (entity === "organizations" && ["restrict", "activate"].includes(params.decisionType ?? "")) {
+        const current = await prisma.workspace.findFirst({ where: { id, type: "organization" }, select: { status: true } });
+        if (!current) return { notFound: true as const };
+        beforeStatus = current.status;
+        afterStatus = params.decisionType === "restrict" ? "suspended" : "active";
+        await prisma.workspace.update({ where: { id }, data: { status: afterStatus as never } });
+
+      } else if (entity === "creators" && ["verify_settlement", "reject_settlement"].includes(params.decisionType ?? "")) {
+        const current = await prisma.creator.findUnique({
+          where: { id },
+          select: { userId: true, status: true, verification: true, metadata: true },
+        });
+        if (!current) return { notFound: true as const };
+        const metadata = campaignJsonRecord(current.metadata);
+        const settlementIban = normalizeIranIban(metadata.settlementIban);
+        beforeStatus = String(metadata.settlementIbanStatus ?? (settlementIban ? "pending" : "missing"));
+        const now = new Date();
+        const verifying = params.decisionType === "verify_settlement";
+        if (verifying && !isValidIranIban(settlementIban)) {
+          throw new Error("شماره شبای معتبر برای این سازنده ثبت نشده است.");
+        }
+        const rejectionReason = String(params.internalNote ?? params.reasonCode ?? "").trim();
+        if (!verifying && rejectionReason.length < 3) {
+          throw new Error("برای رد حساب تسویه، علت را ثبت کن.");
+        }
+        await prisma.$transaction(async (tx) => {
+          const activeCampaigns = await tx.campaign.findMany({
+            where: { creatorId: current.userId, lifecycleStatus: "active" },
+            select: { id: true, endAt: true, paymentEnabled: true, metadata: true },
+            orderBy: { id: "asc" },
+          });
+          for (const campaign of activeCampaigns) {
+            await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`campaign-finance:${campaign.id}`}))`;
+          }
+          await tx.creator.update({
+            where: { id },
+            data: {
+              metadata: {
+                ...metadata,
+                settlementIban,
+                settlementIbanStatus: verifying ? "verified" : "rejected",
+                settlementIbanReviewedAt: now.toISOString(),
+                settlementIbanReviewedBy: params.actorAdminId ?? params.actorEmail ?? null,
+                settlementIbanVerifiedAt: verifying ? now.toISOString() : null,
+                settlementIbanVerifiedBy: verifying ? (params.actorAdminId ?? params.actorEmail ?? null) : null,
+                settlementIbanRejectedAt: verifying ? null : now.toISOString(),
+                settlementIbanRejectedBy: verifying ? null : (params.actorAdminId ?? params.actorEmail ?? null),
+                settlementIbanRejectionReason: verifying ? null : rejectionReason,
+              } as Prisma.InputJsonValue,
+            },
+            select: { id: true },
+          });
+          for (const campaign of activeCampaigns) {
+            const campaignMetadata = campaignJsonRecord(campaign.metadata);
+            if (verifying) {
+              if (
+                campaignMetadata.paymentBlockedBySettlement === true
+                && campaignPaymentsOnPublishEnabled(campaignMetadata)
+                && campaignMetadata.paymentPausedByAdmin !== true
+                && (!campaign.endAt || campaign.endAt > now)
+              ) {
+                const nextMetadata = { ...campaignMetadata };
+                delete nextMetadata.paymentBlockedBySettlement;
+                delete nextMetadata.paymentBlockedReason;
+                delete nextMetadata.paymentBlockedAt;
+                await tx.campaign.updateMany({
+                  where: { id: campaign.id, lifecycleStatus: "active", paymentEnabled: false },
+                  data: {
+                    paymentEnabled: true,
+                    metadata: {
+                      ...nextMetadata,
+                      paymentResumedAfterSettlementAt: now.toISOString(),
+                    } as Prisma.InputJsonValue,
+                  },
+                });
+              }
+            } else if (campaign.paymentEnabled || campaignMetadata.paymentBlockedBySettlement !== true) {
+              await tx.campaign.update({
+                where: { id: campaign.id },
+                data: {
+                  paymentEnabled: false,
+                  metadata: {
+                    ...campaignMetadata,
+                    paymentBlockedBySettlement: true,
+                    paymentBlockedReason: "settlement_account_rejected",
+                    paymentBlockedAt: now.toISOString(),
+                  } as Prisma.InputJsonValue,
+                },
+              });
+            }
+          }
+        }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
+        afterStatus = verifying ? "verified" : "rejected";
+      } else if (entity === "creators" && params.decisionType === "verify") {
+        const current = await prisma.creator.findUnique({ where: { id }, select: { status: true, verification: true, metadata: true } });
+        if (!current) return { notFound: true as const };
+        beforeStatus = current.status;
+        const metadata = campaignJsonRecord(current.metadata);
+        await prisma.creator.update({
+          where: { id },
+          data: {
+            status: "active",
+            verification: "verified",
+            metadata: {
+              ...metadata,
+              creatorVerifiedAt: new Date().toISOString(),
+              creatorVerifiedBy: params.actorAdminId ?? params.actorEmail ?? null,
+            } as Prisma.InputJsonValue,
+          },
+          select: { id: true },
+        });
+        afterStatus = "active";
+      } else {
+        const delegate = CORE_DELEGATE[entity];
+        if (!delegate) throw new Error("unknown core entity");
+        const current = await delegate.find(id);
+        if (!current) return { notFound: true as const };
+        beforeStatus = current.status;
+        afterStatus = params.nextStatus || nextStatusFor(entity, beforeStatus);
+        if (validStatusFor(entity, afterStatus)) {
+          if (entity === "payments") {
+            const transition = canAdminTransitionPaymentStatus({ from: beforeStatus, to: afterStatus });
+            if (!transition.ok) throw new Error(transition.reason);
+            if (!transition.idempotent && afterStatus === "refunded") {
+              await prisma.$transaction(
+                (tx) => refundPaymentAndReconcile(tx, id, { reason: params.reasonCode || params.internalNote || "admin_refund" }),
+                { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+              );
+            } else if (!transition.idempotent) {
+              await delegate.update(id, afterStatus);
+            }
+          } else {
+            await delegate.update(id, afterStatus);
+          }
+          if (entity === "users" && afterStatus !== "active") {
+            await revokeUserSessions(id).catch(() => undefined);
+          }
+        } else {
+          afterStatus = beforeStatus;
+        }
+      }
+    } else {
+      const rec = await prisma.adminRecord.findFirst({
+        where: { entity: String(entity), recordId: { equals: id, mode: "insensitive" } },
+      });
+      if (!rec) return { notFound: true as const };
+      beforeStatus = getStatus(rec.data as AnyRecord);
+      afterStatus = params.nextStatus || nextStatusFor(entity, beforeStatus);
+      const data: AnyRecord = { ...(rec.data as AnyRecord), status: afterStatus, updatedAt: fa(new Date()) };
+      if (
+        entity === "productEditRequests" &&
+        ["approved", "published"].includes(afterStatus) &&
+        !data.appliedAt
+      ) {
+        const ownerUserId = cleanStr(data.ownerUserId);
+        const proposedFields = data.proposedFields && typeof data.proposedFields === "object" && !Array.isArray(data.proposedFields)
+          ? data.proposedFields as Record<string, unknown>
+          : null;
+        const contentType = cleanStr(data.contentType) || (data.productSlug ? "product" : data.needSlug ? "need" : data.campaignSlug ? "campaign" : "");
+        const contentSlug = cleanStr(data.contentSlug ?? data.productSlug ?? data.needSlug ?? data.campaignSlug);
+        if (!contentType || !contentSlug || !ownerUserId || !proposedFields) {
+          throw new Error("اطلاعات درخواست ویرایش محتوا ناقص است.");
+        }
+        const applied = contentType === "need"
+          ? await dbApplyApprovedNeedEdit({ needSlug: contentSlug, ownerUserId, proposedFields })
+          : contentType === "campaign"
+            ? await dbApplyApprovedCampaignEdit({ campaignSlug: contentSlug, ownerUserId, proposedFields })
+            : await dbApplyApprovedProductEdit({ productSlug: contentSlug, ownerUserId, proposedFields });
+        if (!applied.ok) throw new Error(applied.error);
+        await markManagedMediaAttachedFromValue(proposedFields);
+        data.appliedAt = new Date().toISOString();
+        data.appliedBy = params.actorEmail ?? params.actorAdminId ?? "admin";
+        data.appliedContentType = contentType;
+      }
+      await prisma.adminRecord.update({ where: { id: rec.id }, data: { data, status: afterStatus } });
+      if (["banners", "todayItems", "promotions"].includes(String(entity))) {
+        revalidateTag("homepage-cms", "max");
+      }
+    }
+
     const audit = await writeAdminRecordAudit(
       {
         actorAdminId: params.actorAdminId,
@@ -1888,353 +2197,53 @@ export async function applyAction(params: ActionParams) {
         userAgent: params.userAgent,
       },
       {
-        actionType: "second_approval_requested",
+        actionType: params.decisionType ?? "admin_decision",
         targetEntity: String(entity),
         targetId: id,
         before: { status: beforeStatus },
-        after: { status: beforeStatus, approvalId: approval.id },
-        reason: params.internalNote ?? params.reasonCode,
+        after: { status: afterStatus, approvalId: params.approvalId },
+        reason: params.internalNote ?? params.reasonCode ?? null,
       },
     );
+
+    const now = new Date().toISOString();
+    const decisionId = `DEC-${Date.now()}`;
+    const decision = {
+      id: decisionId, actorAdminId: params.actorEmail ?? params.actorAdminId ?? "admin",
+      entityType: String(entity), entityId: id, decisionType: params.decisionType ?? "approve",
+      reasonCode: params.reasonCode ?? "quality_review", internalNote: params.internalNote ?? "بدون یادداشت",
+      publicMessage: params.publicMessage ?? "", evidenceIds: [], systemEffect: `status:${beforeStatus}->${afterStatus}`,
+      secondApprovalRequired: Boolean(params.secondApprovalRequired || params.approvalId), auditLogId: audit.id, approvalId: params.approvalId, createdAt: now,
+    };
+    await prisma.adminRecord.create({
+      data: { entity: "adminDecisions", recordId: decisionId, data: decision, status: afterStatus },
+    });
+
+    const approvalId = params.approvalId;
+
+    const eventId = `EVT-${Date.now()}`;
+    await prisma.adminRecord.create({
+      data: {
+        entity: "events", recordId: eventId,
+        data: { id: eventId, eventType: `${String(entity)}.${params.decisionType ?? "decision"}`, entityType: String(entity), entityId: id, payload: { before: beforeStatus, after: afterStatus, approvalId }, createdAt: now },
+      },
+    });
+
+    await emitAdminDecisionNotice({
+      entity: String(entity), id, beforeStatus, afterStatus,
+      actionId: audit.id, decisionType: params.decisionType,
+      publicMessage: params.publicMessage, actorAdminId: params.actorAdminId,
+    });
+
     return {
       notFound: false as const,
-      pendingApproval: true as const,
       before: { id, status: beforeStatus },
-      after: { id, status: beforeStatus },
+      after: { id, status: afterStatus },
       audit: { ...audit, beforeValue: JSON.stringify(audit.beforeValue), afterValue: JSON.stringify(audit.afterValue), createdAt: audit.createdAt.toISOString() },
-      decision: null,
-      approvalId: approval.id,
+      decision,
+      approvalId,
     };
-  }
-
-  if (params.nextStatus === "removed" && params.decisionType !== "delete") {
-    throw new Error("برای حذف رکورد باید مسیر بایگانی و مجوز حذف استفاده شود.");
-  }
-  if (params.decisionType === "delete") {
-    const ok = await deleteRecord(entity, id, params);
-    if (!ok) return { notFound: true as const };
-    afterStatus = "deleted";
-  } else if (CORE_ENTITIES.includes(entity)) {
-    if (entity === "campaigns" && params.decisionType === "publish") {
-      const current = await prisma.campaign.findUnique({ where: { id }, select: { status: true, lifecycleStatus: true } });
-      if (!current) return { notFound: true as const };
-      beforeStatus = current.status;
-      const result = current.lifecycleStatus === "paused"
-        ? await prisma.$transaction(
-            (tx) => resumeCampaignLifecycle(tx, id, {
-              resumedAt: new Date(),
-              actor: params.actorAdminId ?? params.actorEmail,
-            }),
-            { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
-          )
-        : await prisma.$transaction(
-            (tx) => publishCampaignLifecycle(tx, id, {
-              publishedAt: new Date(),
-              expectedLifecycle: ["draft", "pending_review", "scheduled"],
-            }),
-            { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
-          );
-      if (!result) return { notFound: true as const };
-      if ("expired" in result && result.expired) {
-        throw new Error("مدت باقی‌مانده همراهی تمام شده است و قابل ادامه نیست.");
-      }
-      afterStatus = "published";
-    } else if (entity === "campaigns" && params.decisionType === "pause") {
-      const current = await prisma.campaign.findUnique({ where: { id }, select: { status: true, lifecycleStatus: true } });
-      if (!current) return { notFound: true as const };
-      if (!["active", "stop_requested"].includes(current.lifecycleStatus)) {
-        throw new Error("فقط همراهی فعال یا دارای درخواست توقف را می‌توان متوقف کرد.");
-      }
-      beforeStatus = current.status;
-      const result = await prisma.$transaction(
-        (tx) => pauseCampaignLifecycle(tx, id, {
-          reason: params.internalNote ?? params.reasonCode,
-          actor: params.actorAdminId ?? params.actorEmail,
-        }),
-        { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
-      );
-      if (!result) return { notFound: true as const };
-      afterStatus = "paused";
-    } else if (entity === "organizations" && params.decisionType === "verify") {
-      const current = await prisma.workspace.findFirst({
-        where: { id, type: "organization" },
-        select: { status: true, organization: { select: { verificationStatus: true } } },
-      });
-      if (!current) return { notFound: true as const };
-      beforeStatus = current.organization?.verificationStatus ?? "unverified";
-      await prisma.$transaction(async (tx) => {
-        await tx.organizationProfile.updateMany({
-          where: { workspaceId: id },
-          data: { verificationStatus: "verified", verifiedAt: new Date() },
-        });
-        await tx.creator.updateMany({
-          where: { workspaceId: id },
-          data: { verification: "verified", status: "active" },
-        });
-      });
-      afterStatus = "verified";
-    } else if (entity === "organizations" && ["verify_settlement", "reject_settlement"].includes(params.decisionType ?? "")) {
-      const workspace = await prisma.workspace.findFirst({ where: { id, type: "organization" }, select: { id: true, status: true } });
-      if (!workspace) return { notFound: true as const };
-      const payout = await prisma.payoutAccount.findFirst({
-        where: { workspaceId: id },
-        orderBy: [{ isDefault: "desc" }, { updatedAt: "desc" }],
-        select: { id: true, iban: true, status: true, metadata: true },
-      });
-      if (!payout) throw new Error("برای این سازمان حساب تسویه‌ای ثبت نشده است.");
-      beforeStatus = payout.status;
-      const verifying = params.decisionType === "verify_settlement";
-      if (verifying && !isValidIranIban(normalizeIranIban(payout.iban))) throw new Error("شماره شبای حساب تسویه معتبر نیست.");
-      const rejectionReason = String(params.internalNote ?? params.reasonCode ?? "").trim();
-      if (!verifying && rejectionReason.length < 3) throw new Error("برای رد حساب تسویه، علت را ثبت کن.");
-      await prisma.payoutAccount.update({
-        where: { id: payout.id },
-        data: {
-          status: verifying ? "verified" : "rejected",
-          verifiedAt: verifying ? new Date() : null,
-          metadata: {
-            ...campaignJsonRecord(payout.metadata),
-            reviewedAt: new Date().toISOString(),
-            reviewedBy: params.actorAdminId ?? params.actorEmail ?? null,
-            rejectionReason: verifying ? null : rejectionReason,
-          } as Prisma.InputJsonValue,
-        },
-      });
-      afterStatus = verifying ? "verified" : "rejected";
-    } else if (entity === "organizations" && ["restrict", "activate"].includes(params.decisionType ?? "")) {
-      const current = await prisma.workspace.findFirst({ where: { id, type: "organization" }, select: { status: true } });
-      if (!current) return { notFound: true as const };
-      beforeStatus = current.status;
-      afterStatus = params.decisionType === "restrict" ? "suspended" : "active";
-      await prisma.workspace.update({ where: { id }, data: { status: afterStatus as never } });
-
-    } else if (entity === "creators" && ["verify_settlement", "reject_settlement"].includes(params.decisionType ?? "")) {
-      const current = await prisma.creator.findUnique({
-        where: { id },
-        select: { userId: true, status: true, verification: true, metadata: true },
-      });
-      if (!current) return { notFound: true as const };
-      const metadata = campaignJsonRecord(current.metadata);
-      const settlementIban = normalizeIranIban(metadata.settlementIban);
-      beforeStatus = String(metadata.settlementIbanStatus ?? (settlementIban ? "pending" : "missing"));
-      const now = new Date();
-      const verifying = params.decisionType === "verify_settlement";
-      if (verifying && !isValidIranIban(settlementIban)) {
-        throw new Error("شماره شبای معتبر برای این سازنده ثبت نشده است.");
-      }
-      const rejectionReason = String(params.internalNote ?? params.reasonCode ?? "").trim();
-      if (!verifying && rejectionReason.length < 3) {
-        throw new Error("برای رد حساب تسویه، علت را ثبت کن.");
-      }
-      await prisma.$transaction(async (tx) => {
-        const activeCampaigns = await tx.campaign.findMany({
-          where: { creatorId: current.userId, lifecycleStatus: "active" },
-          select: { id: true, endAt: true, paymentEnabled: true, metadata: true },
-          orderBy: { id: "asc" },
-        });
-        for (const campaign of activeCampaigns) {
-          await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`campaign-finance:${campaign.id}`}))`;
-        }
-        await tx.creator.update({
-          where: { id },
-          data: {
-            metadata: {
-              ...metadata,
-              settlementIban,
-              settlementIbanStatus: verifying ? "verified" : "rejected",
-              settlementIbanReviewedAt: now.toISOString(),
-              settlementIbanReviewedBy: params.actorAdminId ?? params.actorEmail ?? null,
-              settlementIbanVerifiedAt: verifying ? now.toISOString() : null,
-              settlementIbanVerifiedBy: verifying ? (params.actorAdminId ?? params.actorEmail ?? null) : null,
-              settlementIbanRejectedAt: verifying ? null : now.toISOString(),
-              settlementIbanRejectedBy: verifying ? null : (params.actorAdminId ?? params.actorEmail ?? null),
-              settlementIbanRejectionReason: verifying ? null : rejectionReason,
-            } as Prisma.InputJsonValue,
-          },
-          select: { id: true },
-        });
-        for (const campaign of activeCampaigns) {
-          const campaignMetadata = campaignJsonRecord(campaign.metadata);
-          if (verifying) {
-            if (
-              campaignMetadata.paymentBlockedBySettlement === true
-              && campaignPaymentsOnPublishEnabled(campaignMetadata)
-              && campaignMetadata.paymentPausedByAdmin !== true
-              && (!campaign.endAt || campaign.endAt > now)
-            ) {
-              const nextMetadata = { ...campaignMetadata };
-              delete nextMetadata.paymentBlockedBySettlement;
-              delete nextMetadata.paymentBlockedReason;
-              delete nextMetadata.paymentBlockedAt;
-              await tx.campaign.updateMany({
-                where: { id: campaign.id, lifecycleStatus: "active", paymentEnabled: false },
-                data: {
-                  paymentEnabled: true,
-                  metadata: {
-                    ...nextMetadata,
-                    paymentResumedAfterSettlementAt: now.toISOString(),
-                  } as Prisma.InputJsonValue,
-                },
-              });
-            }
-          } else if (campaign.paymentEnabled || campaignMetadata.paymentBlockedBySettlement !== true) {
-            await tx.campaign.update({
-              where: { id: campaign.id },
-              data: {
-                paymentEnabled: false,
-                metadata: {
-                  ...campaignMetadata,
-                  paymentBlockedBySettlement: true,
-                  paymentBlockedReason: "settlement_account_rejected",
-                  paymentBlockedAt: now.toISOString(),
-                } as Prisma.InputJsonValue,
-              },
-            });
-          }
-        }
-      }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
-      afterStatus = verifying ? "verified" : "rejected";
-    } else if (entity === "creators" && params.decisionType === "verify") {
-      const current = await prisma.creator.findUnique({ where: { id }, select: { status: true, verification: true, metadata: true } });
-      if (!current) return { notFound: true as const };
-      beforeStatus = current.status;
-      const metadata = campaignJsonRecord(current.metadata);
-      await prisma.creator.update({
-        where: { id },
-        data: {
-          status: "active",
-          verification: "verified",
-          metadata: {
-            ...metadata,
-            creatorVerifiedAt: new Date().toISOString(),
-            creatorVerifiedBy: params.actorAdminId ?? params.actorEmail ?? null,
-          } as Prisma.InputJsonValue,
-        },
-        select: { id: true },
-      });
-      afterStatus = "active";
-    } else {
-      const delegate = CORE_DELEGATE[entity];
-      if (!delegate) throw new Error("unknown core entity");
-      const current = await delegate.find(id);
-      if (!current) return { notFound: true as const };
-      beforeStatus = current.status;
-      afterStatus = params.nextStatus || nextStatusFor(entity, beforeStatus);
-      if (validStatusFor(entity, afterStatus)) {
-        if (entity === "payments") {
-          const transition = canAdminTransitionPaymentStatus({ from: beforeStatus, to: afterStatus });
-          if (!transition.ok) throw new Error(transition.reason);
-          if (!transition.idempotent && afterStatus === "refunded") {
-            await prisma.$transaction(
-              (tx) => refundPaymentAndReconcile(tx, id, { reason: params.reasonCode || params.internalNote || "admin_refund" }),
-              { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
-            );
-          } else if (!transition.idempotent) {
-            await delegate.update(id, afterStatus);
-          }
-        } else {
-          await delegate.update(id, afterStatus);
-        }
-        if (entity === "users" && afterStatus !== "active") {
-          await revokeUserSessions(id).catch(() => undefined);
-        }
-      } else {
-        afterStatus = beforeStatus;
-      }
-    }
-  } else {
-    const rec = await prisma.adminRecord.findFirst({
-      where: { entity: String(entity), recordId: { equals: id, mode: "insensitive" } },
-    });
-    if (!rec) return { notFound: true as const };
-    beforeStatus = getStatus(rec.data as AnyRecord);
-    afterStatus = params.nextStatus || nextStatusFor(entity, beforeStatus);
-    const data: AnyRecord = { ...(rec.data as AnyRecord), status: afterStatus, updatedAt: fa(new Date()) };
-    if (
-      entity === "productEditRequests" &&
-      ["approved", "published"].includes(afterStatus) &&
-      !data.appliedAt
-    ) {
-      const ownerUserId = cleanStr(data.ownerUserId);
-      const proposedFields = data.proposedFields && typeof data.proposedFields === "object" && !Array.isArray(data.proposedFields)
-        ? data.proposedFields as Record<string, unknown>
-        : null;
-      const contentType = cleanStr(data.contentType) || (data.productSlug ? "product" : data.needSlug ? "need" : data.campaignSlug ? "campaign" : "");
-      const contentSlug = cleanStr(data.contentSlug ?? data.productSlug ?? data.needSlug ?? data.campaignSlug);
-      if (!contentType || !contentSlug || !ownerUserId || !proposedFields) {
-        throw new Error("اطلاعات درخواست ویرایش محتوا ناقص است.");
-      }
-      const applied = contentType === "need"
-        ? await dbApplyApprovedNeedEdit({ needSlug: contentSlug, ownerUserId, proposedFields })
-        : contentType === "campaign"
-          ? await dbApplyApprovedCampaignEdit({ campaignSlug: contentSlug, ownerUserId, proposedFields })
-          : await dbApplyApprovedProductEdit({ productSlug: contentSlug, ownerUserId, proposedFields });
-      if (!applied.ok) throw new Error(applied.error);
-      await markManagedMediaAttachedFromValue(proposedFields);
-      data.appliedAt = new Date().toISOString();
-      data.appliedBy = params.actorEmail ?? params.actorAdminId ?? "admin";
-      data.appliedContentType = contentType;
-    }
-    await prisma.adminRecord.update({ where: { id: rec.id }, data: { data, status: afterStatus } });
-    if (["banners", "todayItems", "promotions"].includes(String(entity))) {
-      revalidateTag("homepage-cms", "max");
-    }
-  }
-
-  const audit = await writeAdminRecordAudit(
-    {
-      actorAdminId: params.actorAdminId,
-      actorEmail: params.actorEmail,
-      ipAddress: params.ipAddress,
-      userAgent: params.userAgent,
-    },
-    {
-      actionType: params.decisionType ?? "admin_decision",
-      targetEntity: String(entity),
-      targetId: id,
-      before: { status: beforeStatus },
-      after: { status: afterStatus, approvalId: params.approvalId },
-      reason: params.internalNote ?? params.reasonCode ?? null,
-    },
-  );
-
-  const now = new Date().toISOString();
-  const decisionId = `DEC-${Date.now()}`;
-  const decision = {
-    id: decisionId, actorAdminId: params.actorEmail ?? params.actorAdminId ?? "admin",
-    entityType: String(entity), entityId: id, decisionType: params.decisionType ?? "approve",
-    reasonCode: params.reasonCode ?? "quality_review", internalNote: params.internalNote ?? "بدون یادداشت",
-    publicMessage: params.publicMessage ?? "", evidenceIds: [], systemEffect: `status:${beforeStatus}->${afterStatus}`,
-    secondApprovalRequired: Boolean(params.secondApprovalRequired || params.approvalId), auditLogId: audit.id, approvalId: params.approvalId, createdAt: now,
-  };
-  await prisma.adminRecord.create({
-    data: { entity: "adminDecisions", recordId: decisionId, data: decision, status: afterStatus },
   });
-
-  const approvalId = params.approvalId;
-
-  const eventId = `EVT-${Date.now()}`;
-  await prisma.adminRecord.create({
-    data: {
-      entity: "events", recordId: eventId,
-      data: { id: eventId, eventType: `${String(entity)}.${params.decisionType ?? "decision"}`, entityType: String(entity), entityId: id, payload: { before: beforeStatus, after: afterStatus, approvalId }, createdAt: now },
-    },
-  });
-
-  await emitAdminDecisionNotice({
-    entity: String(entity), id, beforeStatus, afterStatus,
-    actionId: audit.id, decisionType: params.decisionType,
-    publicMessage: params.publicMessage, actorAdminId: params.actorAdminId,
-  });
-
-  return {
-    notFound: false as const,
-    before: { id, status: beforeStatus },
-    after: { id, status: afterStatus },
-    audit: { ...audit, beforeValue: JSON.stringify(audit.beforeValue), afterValue: JSON.stringify(audit.afterValue), createdAt: audit.createdAt.toISOString() },
-    decision,
-    approvalId,
-  };
 }
 
 export async function revealSensitive(body: {

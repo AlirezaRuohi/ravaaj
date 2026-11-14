@@ -1,3 +1,4 @@
+import { readPublicDiscovery } from "@/lib/cache/public-discovery";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { listQualifiedProductCategoryHubs } from "@/lib/seo/product-category-data";
@@ -35,26 +36,28 @@ async function getInitialProducts(category?: string): Promise<{
   totalPages: number;
 }> {
   try {
-    const options = {
-      page: 1,
-      pageSize: PRODUCTS_PER_PAGE,
-      sort: "popular" as const,
-      category,
-    };
-    const [products, total] = await Promise.all([
-      dbListProducts(options),
-      dbCountProducts(options),
-    ]);
-    return {
-      products,
-      topProducts: products.slice(0, 3),
-      // تا زمان اتصال به پنل ادمین، چند محصول عمومی بعد از سه رتبه برتر به‌صورت خودکار انتخاب می‌شوند.
-      sponsoredProducts: FEATURED_PLACEMENT_ENABLED
-        ? products.slice(3, 3 + FEATURED_PLACEMENT_AUTO_LIMIT)
-        : [],
-      total,
-      totalPages: Math.max(1, Math.ceil(total / PRODUCTS_PER_PAGE)),
-    };
+    return await readPublicDiscovery(JSON.stringify(["products-initial", category ?? null]), "product", async () => {
+      const options = {
+        page: 1,
+        pageSize: PRODUCTS_PER_PAGE,
+        sort: "popular" as const,
+        category,
+      };
+      const [products, total] = await Promise.all([
+        dbListProducts(options),
+        dbCountProducts(options),
+      ]);
+      return {
+        products,
+        topProducts: products.slice(0, 3),
+        // تا زمان اتصال به پنل ادمین، چند محصول عمومی بعد از سه رتبه برتر به‌صورت خودکار انتخاب می‌شوند.
+        sponsoredProducts: FEATURED_PLACEMENT_ENABLED
+          ? products.slice(3, 3 + FEATURED_PLACEMENT_AUTO_LIMIT)
+          : [],
+        total,
+        totalPages: Math.max(1, Math.ceil(total / PRODUCTS_PER_PAGE)),
+      };
+    });
   } catch (error) {
     console.error("[products:page] initial server render failed", error);
     return {

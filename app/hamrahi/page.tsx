@@ -1,3 +1,4 @@
+import { readPublicDiscovery } from "@/lib/cache/public-discovery";
 import HamrahiListClient, { type Invitation } from "./HamrahiListClient";
 import { dbListHamrahiPage } from "@/lib/data/campaigns";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
@@ -11,31 +12,33 @@ async function getInitialHamrahi(): Promise<{
   pages: number;
 }> {
   try {
-    const result = await dbListHamrahiPage({
-      page: 1,
-      limit: 8,
-      sort: "suggested",
-    });
-    const allowedBadges = new Set([
-      "همراهی فعال",
-      "نزدیک هدف",
-      "تازه",
-      "زمان رو به پایان",
-      "دارای دمو",
-      "سازنده تاییدشده",
-    ]);
-    const items: Invitation[] = result.items.map((item) => ({
-      ...item,
-      badges: item.badges
-        .map((badge) => (badge === "دعوت فعال" ? "همراهی فعال" : badge))
-        .filter((badge) => allowedBadges.has(badge)) as Invitation["badges"],
-    }));
+    return await readPublicDiscovery("campaign-initial", "campaign", async () => {
+      const result = await dbListHamrahiPage({
+        page: 1,
+        limit: 8,
+        sort: "suggested",
+      });
+      const allowedBadges = new Set([
+        "همراهی فعال",
+        "نزدیک هدف",
+        "تازه",
+        "زمان رو به پایان",
+        "دارای دمو",
+        "سازنده تاییدشده",
+      ]);
+      const items: Invitation[] = result.items.map((item) => ({
+        ...item,
+        badges: item.badges
+          .map((badge) => (badge === "دعوت فعال" ? "همراهی فعال" : badge))
+          .filter((badge) => allowedBadges.has(badge)) as Invitation["badges"],
+      }));
 
-    return {
-      items,
-      total: result.total,
-      pages: result.pages,
-    };
+      return {
+        items,
+        total: result.total,
+        pages: result.pages,
+      };
+    });
   } catch (error) {
     console.error("[hamrahi:page] initial server render failed", error);
     return { items: [], total: 0, pages: 1 };

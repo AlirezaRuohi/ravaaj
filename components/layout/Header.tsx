@@ -11,6 +11,7 @@ import { IdentityAvatar } from "@/components/identity/IdentityAvatar";
 import { useHasMounted } from "@/lib/hooks/useHasMounted";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import dynamic from "next/dynamic";
+import { syncMakerNotificationActivity, resetMakerNotificationActivity } from "@/lib/notifications/maker-client-sync";
 import { startHeaderNotificationPolling } from "@/lib/notifications/header-polling";
 
 const AuthModal = dynamic(() => import("@/components/auth/AuthModal"), { ssr: false });
@@ -312,6 +313,10 @@ export default function RavajHeader({
   };
 
   useEffect(() => {
+    if (!isLoggedIn) resetMakerNotificationActivity();
+  }, [isLoggedIn]);
+
+  useEffect(() => {
     if (authPending || !isLoggedIn) return;
     return startHeaderNotificationPolling({
       enabled: true,
@@ -330,6 +335,7 @@ export default function RavajHeader({
               publishNotificationSnapshot([], 0);
               return;
             }
+            void syncMakerNotificationActivity();
             const items = (d.notifications ?? [])
               .filter((n: HeaderNotif) => !n.read)
               .sort((a: HeaderNotif, b: HeaderNotif) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
@@ -1284,4 +1290,3 @@ export default function RavajHeader({
     </>
   );
 }
-

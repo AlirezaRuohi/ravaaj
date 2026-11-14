@@ -1,3 +1,4 @@
+import { publicDiscoveryTag } from "@/lib/cache/public-discovery";
 import { withApiErrors } from "@/lib/http/api-errors";
 import { NextResponse } from "next/server";
 import { readBoundedJsonObject } from "@/lib/http/bounded-json";
@@ -61,6 +62,7 @@ export async function GET(request: Request) {
       },
       {
         headers: {
+          ...(!referrerCategory ? { "Vercel-Cache-Tag": publicDiscoveryTag("product") } : {}),
           "Cache-Control": referrerCategory
             ? "private, no-store"
             : "public, s-maxage=60, stale-while-revalidate=300",

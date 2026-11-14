@@ -1,3 +1,4 @@
+import { mutatePublicDiscovery } from "@/lib/cache/public-discovery";
 import { kickNotificationDispatch, persistContentSubmittedEvents } from "@/lib/notifications/business-events";
 import { PublicRequestError } from "@/lib/http/public-request-error";
 import { PaymentStatus, Prisma, ReviewStatus, type Need } from "@prisma/client";
@@ -980,116 +981,118 @@ export async function dbUpdateNeed(
   fields: Partial<NeedSubmission> & { coverUrl?: string },
   options?: { bypassReview?: boolean },
 ) {
-  const n = await prisma.need.findUnique({
-    where: { slug },
-    select: { id: true, slug: true, authorUserId: true, ownerWorkspaceId: true, status: true, metadata: true, title: true, description: true, category: true, contentKind: true, problem: true, solution: true },
-  });
-  if (!n) return { ok: false as const, status: 404, error: "Need not found" };
-  if (!(await userCanManageOwnedEntity({ userId, ownerWorkspaceId: n.ownerWorkspaceId, legacyOwnerUserId: n.authorUserId }))) return { ok: false as const, status: 403, error: "Not your need" };
-  if (fields.contentKind !== undefined && fields.contentKind !== n.contentKind) {
-    throw new NeedValidationError("نوع محتوای ثبت‌شده قابل تغییر نیست.");
-  }
-  const validationIssues = validateNeedSubmission(fields as unknown as Record<string, unknown>, {
-    contentKind: n.contentKind === "idea" ? "idea" : "need",
-  });
-  if (validationIssues.length) throw new NeedValidationError(validationIssues[0].message);
-
-  const meta = asRecord(n.metadata);
-  const nextTitle = fields.title !== undefined ? str(fields.title) : n.title;
-  const nextSummary = fields.summary !== undefined || fields.subtitle !== undefined
-    ? str(fields.summary ?? fields.subtitle)
-    : str(meta.summary ?? meta.subtitle);
-  const nextCategory = fields.category !== undefined ? str(fields.category) : str(n.category);
-  const nextProblem = fields.problem !== undefined ? str(fields.problem) : str(n.problem);
-  const nextSolution = fields.solution !== undefined ? str(fields.solution) : str(n.solution);
-  const nextDescription = fields.description !== undefined ? str(fields.description) : n.description;
-  const summaryWasProvided = Object.prototype.hasOwnProperty.call(fields, "summary") || Object.prototype.hasOwnProperty.call(fields, "subtitle");
-  const missingRequiredField =
-    (Object.prototype.hasOwnProperty.call(fields, "title") && !nextTitle) ||
-    (summaryWasProvided && !nextSummary) ||
-    (Object.prototype.hasOwnProperty.call(fields, "category") && !nextCategory) ||
-    (Object.prototype.hasOwnProperty.call(fields, "problem") && !nextProblem) ||
-    (Object.prototype.hasOwnProperty.call(fields, "description") && !nextDescription) ||
-    (n.contentKind === "idea" && !nextSolution);
-  if (missingRequiredField) {
-    throw new NeedValidationError(n.contentKind === "idea" && !nextSolution
-      ? "راه‌حل پیشنهادی ایده نباید خالی باشد."
-      : "فیلدهای ضروری نیاز نباید خالی باشند.");
-  }
-
-  const data: Prisma.NeedUpdateInput = {};
-  let metaChanged = false;
-  const markMeta = () => { metaChanged = true; };
-
-  if (fields.title !== undefined) data.title = nextTitle;
-  if (fields.description !== undefined) data.description = nextDescription;
-  if (fields.category !== undefined) data.category = normalizeContentCategory(nextCategory);
-  if (typeof fields.targetAudience === "string" || typeof fields.audience === "string") data.audience = str(fields.targetAudience ?? fields.audience) || null;
-  if (fields.problem !== undefined) data.problem = nextProblem;
-  if (typeof fields.solution === "string") data.solution = nextSolution || null;
-  if (typeof fields.demoUrl === "string") data.demoUrl = fields.demoUrl.trim() || null;
-
-  if (typeof fields.summary === "string" || typeof fields.subtitle === "string") {
-    const summary = str(fields.summary ?? fields.subtitle);
-    meta.summary = summary || null; meta.subtitle = summary || null; markMeta();
-  }
-  if (typeof fields.expectedPrice === "string" || typeof fields.expectedPrice === "number") {
-    meta.expectedPrice = positiveNumber(fields.expectedPrice); markMeta();
-  }
-  if (typeof fields.urgency === "string") { meta.urgency = normalizeNeedUrgency(fields.urgency); markMeta(); }
-  if (typeof fields.referenceUrl === "string") { meta.referenceUrl = fields.referenceUrl.trim() || null; markMeta(); }
-  if (fields.tags !== undefined) { meta.tags = normalizeNeedTags(fields.tags); markMeta(); }
-  if (typeof fields.allowPublic === "boolean") { meta.allowPublic = fields.allowPublic; markMeta(); }
-  if (typeof fields.showTimeline === "boolean") { meta.showTimeline = fields.showTimeline; markMeta(); }
-  if (fields.currentSolutions !== undefined) {
-    meta.currentSolutions = normalizedCurrentSolutions(fields as NeedSubmission) as unknown as Prisma.InputJsonValue; markMeta();
-  }
-  if (typeof fields.ideaMaturity === "string") { meta.ideaMaturity = fields.ideaMaturity.trim() || null; markMeta(); }
-
-  if (fields.relatedProducts !== undefined || fields.relatedProductSlugs !== undefined) {
-    const refs = await validateReferenceSlugs({ relatedProducts: fields.relatedProducts, relatedProductSlugs: fields.relatedProductSlugs });
-    meta.relatedProducts = refs.productSlugs.map((item) => ({ slug: item })) as unknown as Prisma.InputJsonValue;
-    meta.relatedProductSlugs = refs.productSlugs; markMeta();
-  }
-  if (fields.similarNeeds !== undefined || fields.similarNeedSlugs !== undefined) {
-    const refs = await validateReferenceSlugs({ similarNeeds: fields.similarNeeds, similarNeedSlugs: fields.similarNeedSlugs }, slug);
-    meta.similarNeeds = refs.needSlugs.map((item) => ({ slug: item })) as unknown as Prisma.InputJsonValue;
-    meta.similarNeedSlugs = refs.needSlugs; markMeta();
-  }
-  if (fields.timelineSteps !== undefined) { meta.timelineSteps = parseTimelineSteps(fields.timelineSteps).slice(0, 10) as unknown as Prisma.InputJsonValue; markMeta(); }
-
-  if (fields.builderUpdateText !== undefined || fields.builderUpdate !== undefined) {
-    const updateRecord = asRecord(fields.builderUpdate);
-    const nextText = str(fields.builderUpdateText ?? updateRecord.text ?? updateRecord.description);
-    const previousText = str(meta.builderUpdateText ?? asRecord(meta.builderUpdate).text);
-    if (nextText !== previousText) {
-      meta.builderUpdateText = nextText || null;
-      meta.builderUpdateAt = nextText ? new Date().toISOString() : null;
-      markMeta();
-    }
-  }
-
-  if (typeof fields.coverUrl === "string" || typeof fields.coverImageUrl === "string") {
-    const cover = validatedNeedMediaUrl(fields.coverUrl ?? fields.coverImageUrl, "کاور");
-    meta.cover = cover || null; meta.coverImage = cover || null; meta.image = cover || null; markMeta();
-  }
-
-  if (metaChanged) data.metadata = meta as Prisma.InputJsonValue;
-  if (PUBLIC_REVIEW_STATUSES.includes(n.status) && !options?.bypassReview) {
-    const queued = await queueContentEditRequest({
-      contentType: "need",
-      contentId: n.id,
-      contentSlug: n.slug,
-      contentTitle: n.title,
-      ownerUserId: userId,
-      proposedFields: fields as Record<string, unknown>,
-      currentSnapshot: { title: n.title, description: n.description, category: n.category, problem: n.problem, metadata: n.metadata },
-      highRiskFields: ["coverUrl", "coverImageUrl", "demoUrl", "referenceUrl", "allowPublic", "relatedProducts", "similarNeeds"],
+  return mutatePublicDiscovery(["product", "need", "campaign"], async () => {
+    const n = await prisma.need.findUnique({
+      where: { slug },
+      select: { id: true, slug: true, authorUserId: true, ownerWorkspaceId: true, status: true, metadata: true, title: true, description: true, category: true, contentKind: true, problem: true, solution: true },
     });
-    return { ok: true as const, pendingReview: true as const, requestId: queued.requestId };
-  }
-  if (Object.keys(data).length > 0) await prisma.need.update({ where: { slug }, data });
-  return { ok: true as const, pendingReview: false as const };
+    if (!n) return { ok: false as const, status: 404, error: "Need not found" };
+    if (!(await userCanManageOwnedEntity({ userId, ownerWorkspaceId: n.ownerWorkspaceId, legacyOwnerUserId: n.authorUserId }))) return { ok: false as const, status: 403, error: "Not your need" };
+    if (fields.contentKind !== undefined && fields.contentKind !== n.contentKind) {
+      throw new NeedValidationError("نوع محتوای ثبت‌شده قابل تغییر نیست.");
+    }
+    const validationIssues = validateNeedSubmission(fields as unknown as Record<string, unknown>, {
+      contentKind: n.contentKind === "idea" ? "idea" : "need",
+    });
+    if (validationIssues.length) throw new NeedValidationError(validationIssues[0].message);
+
+    const meta = asRecord(n.metadata);
+    const nextTitle = fields.title !== undefined ? str(fields.title) : n.title;
+    const nextSummary = fields.summary !== undefined || fields.subtitle !== undefined
+      ? str(fields.summary ?? fields.subtitle)
+      : str(meta.summary ?? meta.subtitle);
+    const nextCategory = fields.category !== undefined ? str(fields.category) : str(n.category);
+    const nextProblem = fields.problem !== undefined ? str(fields.problem) : str(n.problem);
+    const nextSolution = fields.solution !== undefined ? str(fields.solution) : str(n.solution);
+    const nextDescription = fields.description !== undefined ? str(fields.description) : n.description;
+    const summaryWasProvided = Object.prototype.hasOwnProperty.call(fields, "summary") || Object.prototype.hasOwnProperty.call(fields, "subtitle");
+    const missingRequiredField =
+      (Object.prototype.hasOwnProperty.call(fields, "title") && !nextTitle) ||
+      (summaryWasProvided && !nextSummary) ||
+      (Object.prototype.hasOwnProperty.call(fields, "category") && !nextCategory) ||
+      (Object.prototype.hasOwnProperty.call(fields, "problem") && !nextProblem) ||
+      (Object.prototype.hasOwnProperty.call(fields, "description") && !nextDescription) ||
+      (n.contentKind === "idea" && !nextSolution);
+    if (missingRequiredField) {
+      throw new NeedValidationError(n.contentKind === "idea" && !nextSolution
+        ? "راه‌حل پیشنهادی ایده نباید خالی باشد."
+        : "فیلدهای ضروری نیاز نباید خالی باشند.");
+    }
+
+    const data: Prisma.NeedUpdateInput = {};
+    let metaChanged = false;
+    const markMeta = () => { metaChanged = true; };
+
+    if (fields.title !== undefined) data.title = nextTitle;
+    if (fields.description !== undefined) data.description = nextDescription;
+    if (fields.category !== undefined) data.category = normalizeContentCategory(nextCategory);
+    if (typeof fields.targetAudience === "string" || typeof fields.audience === "string") data.audience = str(fields.targetAudience ?? fields.audience) || null;
+    if (fields.problem !== undefined) data.problem = nextProblem;
+    if (typeof fields.solution === "string") data.solution = nextSolution || null;
+    if (typeof fields.demoUrl === "string") data.demoUrl = fields.demoUrl.trim() || null;
+
+    if (typeof fields.summary === "string" || typeof fields.subtitle === "string") {
+      const summary = str(fields.summary ?? fields.subtitle);
+      meta.summary = summary || null; meta.subtitle = summary || null; markMeta();
+    }
+    if (typeof fields.expectedPrice === "string" || typeof fields.expectedPrice === "number") {
+      meta.expectedPrice = positiveNumber(fields.expectedPrice); markMeta();
+    }
+    if (typeof fields.urgency === "string") { meta.urgency = normalizeNeedUrgency(fields.urgency); markMeta(); }
+    if (typeof fields.referenceUrl === "string") { meta.referenceUrl = fields.referenceUrl.trim() || null; markMeta(); }
+    if (fields.tags !== undefined) { meta.tags = normalizeNeedTags(fields.tags); markMeta(); }
+    if (typeof fields.allowPublic === "boolean") { meta.allowPublic = fields.allowPublic; markMeta(); }
+    if (typeof fields.showTimeline === "boolean") { meta.showTimeline = fields.showTimeline; markMeta(); }
+    if (fields.currentSolutions !== undefined) {
+      meta.currentSolutions = normalizedCurrentSolutions(fields as NeedSubmission) as unknown as Prisma.InputJsonValue; markMeta();
+    }
+    if (typeof fields.ideaMaturity === "string") { meta.ideaMaturity = fields.ideaMaturity.trim() || null; markMeta(); }
+
+    if (fields.relatedProducts !== undefined || fields.relatedProductSlugs !== undefined) {
+      const refs = await validateReferenceSlugs({ relatedProducts: fields.relatedProducts, relatedProductSlugs: fields.relatedProductSlugs });
+      meta.relatedProducts = refs.productSlugs.map((item) => ({ slug: item })) as unknown as Prisma.InputJsonValue;
+      meta.relatedProductSlugs = refs.productSlugs; markMeta();
+    }
+    if (fields.similarNeeds !== undefined || fields.similarNeedSlugs !== undefined) {
+      const refs = await validateReferenceSlugs({ similarNeeds: fields.similarNeeds, similarNeedSlugs: fields.similarNeedSlugs }, slug);
+      meta.similarNeeds = refs.needSlugs.map((item) => ({ slug: item })) as unknown as Prisma.InputJsonValue;
+      meta.similarNeedSlugs = refs.needSlugs; markMeta();
+    }
+    if (fields.timelineSteps !== undefined) { meta.timelineSteps = parseTimelineSteps(fields.timelineSteps).slice(0, 10) as unknown as Prisma.InputJsonValue; markMeta(); }
+
+    if (fields.builderUpdateText !== undefined || fields.builderUpdate !== undefined) {
+      const updateRecord = asRecord(fields.builderUpdate);
+      const nextText = str(fields.builderUpdateText ?? updateRecord.text ?? updateRecord.description);
+      const previousText = str(meta.builderUpdateText ?? asRecord(meta.builderUpdate).text);
+      if (nextText !== previousText) {
+        meta.builderUpdateText = nextText || null;
+        meta.builderUpdateAt = nextText ? new Date().toISOString() : null;
+        markMeta();
+      }
+    }
+
+    if (typeof fields.coverUrl === "string" || typeof fields.coverImageUrl === "string") {
+      const cover = validatedNeedMediaUrl(fields.coverUrl ?? fields.coverImageUrl, "کاور");
+      meta.cover = cover || null; meta.coverImage = cover || null; meta.image = cover || null; markMeta();
+    }
+
+    if (metaChanged) data.metadata = meta as Prisma.InputJsonValue;
+    if (PUBLIC_REVIEW_STATUSES.includes(n.status) && !options?.bypassReview) {
+      const queued = await queueContentEditRequest({
+        contentType: "need",
+        contentId: n.id,
+        contentSlug: n.slug,
+        contentTitle: n.title,
+        ownerUserId: userId,
+        proposedFields: fields as Record<string, unknown>,
+        currentSnapshot: { title: n.title, description: n.description, category: n.category, problem: n.problem, metadata: n.metadata },
+        highRiskFields: ["coverUrl", "coverImageUrl", "demoUrl", "referenceUrl", "allowPublic", "relatedProducts", "similarNeeds"],
+      });
+      return { ok: true as const, pendingReview: true as const, requestId: queued.requestId };
+    }
+    if (Object.keys(data).length > 0) await prisma.need.update({ where: { slug }, data });
+    return { ok: true as const, pendingReview: false as const };
+  });
 }
 
 export async function dbApplyApprovedNeedEdit(input: { needSlug: string; ownerUserId: string; proposedFields: Record<string, unknown> }) {
@@ -1101,20 +1104,22 @@ export async function dbApplyApprovedNeedEdit(input: { needSlug: string; ownerUs
 }
 
 export async function dbDeleteNeed(slug: string, userId: string) {
-  const n = await prisma.need.findUnique({ where: { slug }, select: { authorUserId: true, ownerWorkspaceId: true, status: true, metadata: true } });
-  if (!n) return { ok: false as const, status: 404, error: "Need not found" };
-  if (!(await userCanManageOwnedEntity({ userId, ownerWorkspaceId: n.ownerWorkspaceId, legacyOwnerUserId: n.authorUserId }))) return { ok: false as const, status: 403, error: "Not your need" };
-  if (PUBLIC_REVIEW_STATUSES.includes(n.status)) {
-    const meta = asRecord(n.metadata);
-    await prisma.need.update({
-      where: { slug },
-      data: {
-        status: ReviewStatus.removed,
-        metadata: { ...meta, removedAt: new Date().toISOString(), removedByUserId: userId, previousStatus: n.status } as Prisma.InputJsonValue,
-      },
-    });
-    return { ok: true as const, softDeleted: true as const };
-  }
-  await prisma.need.delete({ where: { slug } });
-  return { ok: true as const, softDeleted: false as const };
+  return mutatePublicDiscovery(["product", "need", "campaign"], async () => {
+    const n = await prisma.need.findUnique({ where: { slug }, select: { authorUserId: true, ownerWorkspaceId: true, status: true, metadata: true } });
+    if (!n) return { ok: false as const, status: 404, error: "Need not found" };
+    if (!(await userCanManageOwnedEntity({ userId, ownerWorkspaceId: n.ownerWorkspaceId, legacyOwnerUserId: n.authorUserId }))) return { ok: false as const, status: 403, error: "Not your need" };
+    if (PUBLIC_REVIEW_STATUSES.includes(n.status)) {
+      const meta = asRecord(n.metadata);
+      await prisma.need.update({
+        where: { slug },
+        data: {
+          status: ReviewStatus.removed,
+          metadata: { ...meta, removedAt: new Date().toISOString(), removedByUserId: userId, previousStatus: n.status } as Prisma.InputJsonValue,
+        },
+      });
+      return { ok: true as const, softDeleted: true as const };
+    }
+    await prisma.need.delete({ where: { slug } });
+    return { ok: true as const, softDeleted: false as const };
+  });
 }
