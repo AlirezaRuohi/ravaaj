@@ -95,7 +95,7 @@
         ],
         "summary": "اعلان‌های کاربر",
         "operationId": "panel2_1_GET",
-        "description": "مسیر واقعی پنل کاربری؛ دسترسی طبق نشست و مجوزهای سرور کنترل می‌شود.",
+        "description": "فقط اعلان‌های موجود را می‌خواند؛ ساخت اعلان‌های فعالیت سازندگان از مسیر همگام‌سازی جداگانه انجام می‌شود. پاسخ خصوصی و بدون کش است.",
         "security": [
           {
             "rawagSession": []
@@ -1045,6 +1045,67 @@
           },
           "403": {
             "description": "مجوز ناکافی"
+          }
+        }
+      }
+    },
+    "/api/me/notifications/sync": {
+      "post": {
+        "tags": [
+          "پنل کاربری"
+        ],
+        "summary": "همگام‌سازی اعلان‌های فعالیت سازندگان",
+        "operationId": "panel2_maker_notifications_sync_POST",
+        "description": "عملیات بدون بدنه برای کاربر واردشده؛ Origin یا Fetch Metadata باید همان مبدأ باشد. همگام‌سازی هر کاربر با قفل توزیع‌شده حداکثر یک‌بار در پنج دقیقه انجام می‌شود. خواندن صندوق اعلان‌ها مستقل است. پاسخ خصوصی و بدون کش است.",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "همگام‌سازی انجام شد یا به‌دلیل اجرای همزمان/اخیر نیاز نبود.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "status",
+                    "created"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "synced",
+                        "recent",
+                        "running"
+                      ]
+                    },
+                    "created": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "نیازمند ورود"
+          },
+          "403": {
+            "description": "مبدأ درخواست نامعتبر است"
+          },
+          "429": {
+            "description": "تعداد درخواست بیش از حد مجاز است"
+          },
+          "503": {
+            "description": "همگام‌سازی موقتاً در دسترس نیست؛ خواندن صندوق همچنان مستقل است"
           }
         }
       }
