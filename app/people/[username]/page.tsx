@@ -9,6 +9,7 @@ import { PlusBadge } from "@/components/identity/PlusBadge";
 import { RuntimeImage } from "@/components/media/RuntimeImage";
 import { getPublicPersonProfileByUsername } from "@/lib/public-profiles/people";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
+import { getPublicSiteUrl } from "@/lib/site-url";
 
 export const dynamic = "force-dynamic";
 
@@ -63,7 +64,7 @@ export default async function PersonProfilePage({ params }: Props) {
   const person = await getPublicPersonProfileByUsername(username);
   if (!person) notFound();
 
-  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").replace(/\/$/, "");
+  const siteUrl = getPublicSiteUrl();
   const canonical = `${siteUrl}/people/${encodeURIComponent(person.username)}`;
   const structuredData = {
     "@context": "https://schema.org",

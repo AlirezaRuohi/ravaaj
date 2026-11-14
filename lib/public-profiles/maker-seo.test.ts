@@ -63,13 +63,16 @@ const profile: PublicMakerProfileData = {
   viewerState: { loggedIn: false, following: false, canFollow: false, canManage: false },
 };
 
-test("maker SEO URLs fail closed and keep canonical paths encoded", () => {
-  assert.equal(getPublicSiteUrl("javascript:alert(1)"), "https://rawag.ir");
-  assert.equal(getMakerCanonicalPath("atelier one"), "/makers/atelier%20one");
-  assert.equal(toAbsolutePublicUrl("/people/mina", "https://rawag.ir"), "https://rawag.ir/people/mina");
-  assert.equal(toAbsolutePublicUrl("javascript:alert(1)", "https://rawag.ir"), null);
-  assert.equal(toAbsolutePublicUrl("data:text/html,unsafe", "https://rawag.ir"), null);
-  assert.equal(toAbsolutePublicUrl("http://127.0.0.1/private", "https://rawag.ir"), null);
+test("maker SEO URLs normalize legacy origins and keep canonical paths encoded", () => {
+  assert.equal(getPublicSiteUrl("javascript:alert(1)"), "https://ravaaj.ir");
+  assert.equal(getPublicSiteUrl("https://rawag.ir/path"), "https://ravaaj.ir");
+  assert.equal(getPublicSiteUrl("https://www.rawag.ir"), "https://ravaaj.ir");
+  assert.equal(getPublicSiteUrl("https://www.ravaaj.ir/path"), "https://ravaaj.ir");
+  assert.equal(getMakerCanonicalPath("atelier one"), "/creators/atelier%20one");
+  assert.equal(toAbsolutePublicUrl("/people/mina", getPublicSiteUrl("https://rawag.ir")), "https://ravaaj.ir/people/mina");
+  assert.equal(toAbsolutePublicUrl("javascript:alert(1)", "https://ravaaj.ir"), null);
+  assert.equal(toAbsolutePublicUrl("data:text/html,unsafe", "https://ravaaj.ir"), null);
+  assert.equal(toAbsolutePublicUrl("http://127.0.0.1/private", "https://ravaaj.ir"), null);
 });
 
 test("maker descriptions are compact and bounded", () => {
@@ -91,8 +94,8 @@ test("organization JSON-LD exposes public identity without unsafe sameAs/member 
     "https://atelier.example/about",
     "https://linkedin.com/company/atelier-one",
   ]);
-  assert.deepEqual(members[0].worksFor, { "@id": "https://rawag.ir/makers/atelier%20one#maker" });
-  assert.equal(members[0].url, "https://rawag.ir/people/mina");
+  assert.deepEqual(members[0].worksFor, { "@id": "https://ravaaj.ir/creators/atelier%20one#maker" });
+  assert.equal(members[0].url, "https://ravaaj.ir/people/mina");
   assert.equal(members[1].url, undefined);
   assert.doesNotMatch(JSON.stringify(data), /javascript:|data:text|127\.0\.0\.1/);
 });

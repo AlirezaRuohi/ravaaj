@@ -14,8 +14,9 @@ import {
 import RavajFooter from "@/components/layout/Footer";
 import RavajHeader from "@/components/layout/PublicHeader";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
+import { getPublicSiteUrl } from "@/lib/site-url";
 
-const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.ravaaj.ir").replace(/\/$/, "");
+const SITE_URL = getPublicSiteUrl();
 const PAGE_PATH = "/launch";
 const PAGE_URL = `${SITE_URL}${PAGE_PATH}`;
 const TITLE = "لانچ و رشد محصول در ایران | MVP، معرفی و جذب کاربر — رواج";

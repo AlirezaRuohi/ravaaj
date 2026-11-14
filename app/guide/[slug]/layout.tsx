@@ -1,8 +1,11 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
+import { getPublicSiteUrl } from "@/lib/site-url";
+
+const SITE_URL = getPublicSiteUrl();
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://www.ravaaj.ir"),
+  metadataBase: new URL(SITE_URL),
   title: {
     default: "آموزش‌های رواج",
     template: "%s | رواج",

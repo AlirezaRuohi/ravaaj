@@ -14,6 +14,9 @@ import {
   Users,
 } from "lucide-react";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
+import { getPublicSiteUrl } from "@/lib/site-url";
+
+const SITE_URL = getPublicSiteUrl();
 
 export const metadata: Metadata = {
   title: "نحوه محاسبه امتیاز رواج",
@@ -82,11 +85,11 @@ const jsonLd = [
     description:
       "راهنمای محاسبه امتیاز هفتگی رواج بر پایه فعالیت کاربران و نرمال‌سازی داخل هر نوع محتوا.",
     inLanguage: "fa-IR",
-    url: "https://www.ravaaj.ir/guide/ranking-score",
+    url: `${SITE_URL}/guide/ranking-score`,
     isPartOf: {
       "@type": "WebSite",
       name: "رواج",
-      url: "https://www.ravaaj.ir",
+      url: SITE_URL,
     },
   },
   {
@@ -97,19 +100,19 @@ const jsonLd = [
         "@type": "ListItem",
         position: 1,
         name: "خانه",
-        item: "https://www.ravaaj.ir",
+        item: SITE_URL,
       },
       {
         "@type": "ListItem",
         position: 2,
         name: "راهنمای رواج",
-        item: "https://www.ravaaj.ir/guide",
+        item: `${SITE_URL}/guide`,
       },
       {
         "@type": "ListItem",
         position: 3,
         name: "نحوه محاسبه امتیاز",
-        item: "https://www.ravaaj.ir/guide/ranking-score",
+        item: `${SITE_URL}/guide/ranking-score`,
       },
     ],
   },

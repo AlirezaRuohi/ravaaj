@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import type { LucideIcon } from "lucide-react";
 import { ArrowRight, BarChart3, BookOpen, Check, CheckCircle2, ClipboardCheck, Eye, Gift, ImageIcon, Lightbulb, MessageCircle, Plus, Rocket, ShieldCheck, ShoppingBag, Star, UserPlus, UsersRound, WalletCards } from "lucide-react";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
+import { getPublicSiteUrl } from "@/lib/site-url";
 
 type VisualType =
   | "form"
@@ -67,6 +68,7 @@ type GuideData = {
   };
 };
 
+const SITE_URL = getPublicSiteUrl();
 const heroImage = "/images/guide/details/training-hero.webp";
 
 const commonBadges = [
@@ -635,7 +637,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   // برندِ تکراری را از تایتل حذف می‌کنیم تا قالبِ «%s | رواج» فقط یک‌بار «رواج» بگذارد.
   const cleanTitle = guide.seo.title.replace(/\s*\|\s*رواج\s*$/u, "").replace(/\s+در رواج\s*$/u, "").trim();
   return {
-    metadataBase: new URL("https://www.ravaaj.ir"),
+    metadataBase: new URL(SITE_URL),
     title: cleanTitle,
     description: guide.seo.description,
     keywords: guide.seo.keywords,
@@ -880,11 +882,11 @@ export default async function GuideTrainingPage({ params }: PageProps) {
       name: guide.seo.title,
       description: guide.seo.description,
       inLanguage: "fa-IR",
-      url: `https://www.ravaaj.ir${guide.seo.canonical}`,
+      url: `${SITE_URL}${guide.seo.canonical}`,
       isPartOf: {
         "@type": "WebSite",
         name: "رواج",
-        url: "https://www.ravaaj.ir",
+        url: SITE_URL,
       },
     },
     {
@@ -892,7 +894,7 @@ export default async function GuideTrainingPage({ params }: PageProps) {
       "@type": "HowTo",
       name: guide.seo.title,
       description: guide.seo.description,
-      image: `https://www.ravaaj.ir${guide.heroImage}`,
+      image: `${SITE_URL}${guide.heroImage}`,
       totalTime: "PT7M",
       step: guide.steps.map((step, index) => ({
         "@type": "HowToStep",
@@ -909,19 +911,19 @@ export default async function GuideTrainingPage({ params }: PageProps) {
           "@type": "ListItem",
           position: 1,
           name: "خانه",
-          item: "https://www.ravaaj.ir",
+          item: SITE_URL,
         },
         {
           "@type": "ListItem",
           position: 2,
           name: "راهنمای رواج",
-          item: "https://www.ravaaj.ir/guide",
+          item: `${SITE_URL}/guide`,
         },
         {
           "@type": "ListItem",
           position: 3,
           name: guide.seo.title,
-          item: `https://www.ravaaj.ir${guide.seo.canonical}`,
+          item: `${SITE_URL}${guide.seo.canonical}`,
         },
       ],
     },

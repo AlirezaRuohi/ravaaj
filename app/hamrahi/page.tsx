@@ -1,6 +1,9 @@
 import HamrahiListClient, { type Invitation } from "./HamrahiListClient";
 import { dbListHamrahiPage } from "@/lib/data/campaigns";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
+import { getPublicSiteUrl } from "@/lib/site-url";
+
+const SITE_URL = getPublicSiteUrl();
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -65,7 +68,7 @@ export default async function HamrahiPage() {
   const faqJsonLd = {
     "@context": "https://schema.org",
     "@type": "FAQPage",
-    "@id": "https://www.ravaaj.ir/hamrahi#crowdfunding-faq",
+    "@id": `${SITE_URL}/hamrahi#crowdfunding-faq`,
     mainEntity: crowdfundingFaq.map((item) => ({
       "@type": "Question",
       name: item.question,

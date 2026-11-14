@@ -3,8 +3,9 @@ import RavajHeader from "@/components/layout/PublicHeader";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
+import { getPublicSiteUrl } from "@/lib/site-url";
 
-const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://rawag.ir").replace(/\/$/, "");
+const SITE_URL = getPublicSiteUrl();
 const RANKING_PATH = "/ranking";
 const OG_IMAGE = "/images/rawag-og.webp";
 
