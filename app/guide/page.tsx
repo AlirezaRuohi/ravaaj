@@ -7,6 +7,7 @@ import {
   ArrowLeft,
   BarChart3,
   CheckCircle2,
+  Compass,
   Headphones,
   HelpCircle,
   ImageIcon,
@@ -67,6 +68,14 @@ const guideCards: GuideCard[] = [
     href: "/guide/signup",
     steps: "۱۰ مرحله",
     tone: "green",
+  },
+  {
+    title: "راهنمای کشف محصولات دیجیتال",
+    description: "با معیارهای کاربردی، محصولات دیجیتال ایرانی مناسب نیازت را پیدا و مقایسه کن.",
+    icon: Compass,
+    href: "/guide/discover-iranian-digital-tools",
+    steps: "راهنمای کاربردی",
+    tone: "teal",
   },
   {
     title: "ثبت نیاز",

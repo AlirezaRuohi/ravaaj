@@ -205,6 +205,19 @@ function ProductsSeoContent({ qualifiedHubs }: { qualifiedHubs: Awaited<ReturnTy
             </article>
           </div>
 
+          <div className="mt-7 rounded-[1.25rem] border border-violet-100 bg-violet-50/70 p-5 sm:p-6">
+            <h3 className="text-lg font-black text-slate-950">برای انتخاب محصول مناسب نیازت، از این راهنما شروع کن</h3>
+            <p className="mt-2 text-sm font-semibold leading-7 text-slate-600">
+              معیارهای تناسب با نیاز، امکانات، هزینه، امنیت و مقایسه ابزارهای دیجیتال ایرانی را در یک راهنمای کاربردی مرور کن.
+            </p>
+            <Link
+              href="/guide/discover-iranian-digital-tools"
+              className="mt-3 inline-flex font-black text-violet-700 underline decoration-violet-200 underline-offset-4 hover:text-violet-900"
+            >
+              راهنمای انتخاب و مقایسه محصولات دیجیتال ایرانی
+            </Link>
+          </div>
+
           <div className="mt-9 border-t border-slate-100 pt-8">
             <h2 className="text-2xl font-black tracking-[-0.03em] text-slate-950">
               سوال‌های رایج درباره کشف و معرفی محصول در رواج
