@@ -2,13 +2,15 @@ import RavajFooter from "@/components/layout/Footer";
 import RavajHeader from "@/components/layout/PublicHeader";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { getPublicSiteUrl } from "@/lib/site-url";
 
+const SITE_URL = getPublicSiteUrl();
 const title = "حریم خصوصی رواج | سیاست حفظ حریم خصوصی";
 const description =
   "صفحه حریم خصوصی رواج؛ توضیح شفاف درباره داده‌های جمع‌آوری‌شده، شیوه استفاده، اشتراک‌گذاری، امنیت، کوکی‌ها و حقوق کاربران.";
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://rawag.ir"),
+  metadataBase: new URL(SITE_URL),
   title,
   description,
   applicationName: "رواج",
