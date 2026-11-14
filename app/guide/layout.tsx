@@ -2,9 +2,12 @@ import RavajFooter from "@/components/layout/Footer";
 import RavajHeader from "@/components/layout/PublicHeader";
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
+import { getPublicSiteUrl } from "@/lib/site-url";
+
+const SITE_URL = getPublicSiteUrl();
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://www.ravaaj.ir"),
+  metadataBase: new URL(SITE_URL),
   title: {
     default: "راهنمای رواج",
     template: "%s | رواج",
