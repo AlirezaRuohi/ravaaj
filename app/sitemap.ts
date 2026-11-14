@@ -30,6 +30,7 @@ function staticEntries(): MetadataRoute.Sitemap {
     { url: `${SITE_URL}/ranking`, changeFrequency: "weekly", priority: 0.8 },
     { url: `${SITE_URL}/launch`, changeFrequency: "weekly", priority: 0.9 },
     { url: `${SITE_URL}/guide`, changeFrequency: "weekly", priority: 0.8 },
+    { url: `${SITE_URL}/guide/discover-iranian-digital-tools`, changeFrequency: "monthly", priority: 0.75 },
     ...["signup", "needs", "products", "hamrahi", "campaign-management", "messages", "support-products", "payments"].map((slug) => ({
       url: `${SITE_URL}/guide/${slug}`,
       changeFrequency: "monthly" as const,
