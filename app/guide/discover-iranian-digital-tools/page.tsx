@@ -94,7 +94,7 @@ export default async function DigitalProductDiscoveryGuidePage() {
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(articleJsonLd) }}
       />
 
-      <div className="mx-auto w-full max-w-5xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
+      <div className="mx-auto w-full max-w-5xl px-4 pt-[104px] pb-10 sm:px-6 sm:pt-[128px] sm:pb-14 lg:px-8 xl:pt-[140px]">
         <nav aria-label="مسیر صفحه" className="mb-7 text-sm font-semibold text-slate-500">
           <ol className="flex flex-wrap items-center gap-2">
             <li><Link href="/" className="hover:text-violet-700">رواج</Link></li>
