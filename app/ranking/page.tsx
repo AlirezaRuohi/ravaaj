@@ -3,6 +3,7 @@ import RankingHistory from "./RankingHistory";
 import { dbGetWeeklyDiscoverySnapshot } from "@/lib/data/weekly";
 import { getCurrentWeeklyPeriod } from "@/lib/data/weekly-period";
 import { dbListProducts } from "@/lib/data/products";
+import { getPublicSiteUrl } from "@/lib/site-url";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -10,8 +11,9 @@ export const runtime = "nodejs";
 // Preview deployments can intentionally have restricted database access. Keep
 // the page useful there by reading the same public weekly feed from production
 // only when the local snapshot is unavailable. Production still prefers the DB.
-const PRODUCTION_WEEKLY_API = "https://rawag.ir/api/weekly-discovery";
-const PRODUCTION_PRODUCTS_API = "https://rawag.ir/api/products?page=1&pageSize=12&sort=popular";
+const SITE_URL = getPublicSiteUrl();
+const PRODUCTION_WEEKLY_API = `${SITE_URL}/api/weekly-discovery`;
+const PRODUCTION_PRODUCTS_API = `${SITE_URL}/api/products?page=1&pageSize=12&sort=popular`;
 
 type WeeklyApiResponse = {
   status?: string;
