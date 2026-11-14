@@ -1,13 +1,15 @@
 import type { PublicMakerProfileData } from "@/lib/public-profiles/types";
 import { normalizePublicHttpUrl } from "@/lib/public-profiles/validation";
+import { getPublicSiteUrl as getCanonicalPublicSiteUrl } from "@/lib/site-url";
 
-const DEFAULT_SITE_URL = "https://rawag.ir";
+const DEFAULT_SITE_URL = getCanonicalPublicSiteUrl();
 
 export function getPublicSiteUrl(value: string | null | undefined) {
   try {
     const parsed = new URL(value?.trim() || DEFAULT_SITE_URL);
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return DEFAULT_SITE_URL;
     if (parsed.username || parsed.password) return DEFAULT_SITE_URL;
+    if (["www.ravaaj.ir", "rawag.ir", "www.rawag.ir"].includes(parsed.hostname.toLowerCase())) return DEFAULT_SITE_URL;
     return parsed.origin;
   } catch {
     return DEFAULT_SITE_URL;
