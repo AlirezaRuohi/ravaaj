@@ -264,7 +264,7 @@ export default async function DigitalProductDiscoveryGuidePage() {
               <article className="rounded-2xl border border-slate-200 p-5">
                 <span className="text-xs font-black text-violet-700">تور و نمایشگاه مجازی</span>
                 <h3 className="mt-2 text-lg font-black text-slate-950">
-                  <Link href="/products/toranj-virtual-exhibition" className="hover:text-violet-700">نمایشگاه مجازی ترنج | TPAN</Link>
+                  <Link href={SITE_URL + "/products/toranj-virtual-exhibition"} className="hover:text-violet-700">نمایشگاه مجازی ترنج | TPAN</Link>
                 </h3>
                 <p className="mt-3 text-sm font-medium leading-7 text-slate-600">
                   نمونه‌ای برای بررسی ساخت تور و نمایشگاه مجازی و معرفی آنلاین کسب‌وکارها.
@@ -273,7 +273,7 @@ export default async function DigitalProductDiscoveryGuidePage() {
               <article className="rounded-2xl border border-slate-200 p-5">
                 <span className="text-xs font-black text-violet-700">بازی و سرگرمی</span>
                 <h3 className="mt-2 text-lg font-black text-slate-950">
-                  <Link href="/products/کوییز-آف-ترونز-quiz-of-thrones" className="hover:text-violet-700">کوییز آف ترونز | Quiz of Thrones</Link>
+                  <Link href={SITE_URL + "/products/کوییز-آف-ترونز-quiz-of-thrones"} className="hover:text-violet-700">کوییز آف ترونز | Quiz of Thrones</Link>
                 </h3>
                 <p className="mt-3 text-sm font-medium leading-7 text-slate-600">
                   نمونه‌ای از یک بازی آنلاین و رقابتی در سبک بازی‌های دانستنی.
@@ -282,7 +282,7 @@ export default async function DigitalProductDiscoveryGuidePage() {
               <article className="rounded-2xl border border-slate-200 p-5">
                 <span className="text-xs font-black text-violet-700">ابزار کار با تصویر</span>
                 <h3 className="mt-2 text-lg font-black text-slate-950">
-                  <Link href="/products/پیکسبان-pixban" className="hover:text-violet-700">پیکسبان | Pixban</Link>
+                  <Link href={SITE_URL + "/products/پیکسبان-pixban"} className="hover:text-violet-700">پیکسبان | Pixban</Link>
                 </h3>
                 <p className="mt-3 text-sm font-medium leading-7 text-slate-600">
                   نمونه‌ای برای بررسی ابزار پنهان‌کردن اطلاعات حساس تصاویر با خروجی آفلاین.
