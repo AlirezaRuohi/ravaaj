@@ -1,8 +1,7 @@
 import type { PublicMakerProfileData } from "@/lib/public-profiles/types";
 import { normalizePublicHttpUrl } from "@/lib/public-profiles/validation";
-import { getPublicSiteUrl as getCanonicalPublicSiteUrl } from "@/lib/site-url";
 
-const DEFAULT_SITE_URL = getCanonicalPublicSiteUrl();
+const DEFAULT_SITE_URL = "https://ravaaj.ir";
 
 export function getPublicSiteUrl(value: string | null | undefined) {
   try {
