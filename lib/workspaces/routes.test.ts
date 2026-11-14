@@ -33,6 +33,7 @@ function loadRoute(file: string, prisma: unknown, access: () => Promise<unknown>
     "@/lib/products/submission-validation": { validateProductSubmission },
     "@/lib/products/submission-policy": { isProductSubmissionCategory, isProductSubmissionStage },
     "@/lib/product-categories": { resolveProductCategoryQuery },
+    "@/lib/cache/public-discovery": { publicDiscoveryTag: (kind: string) => `test-discovery:${kind}` },
     "@/lib/products/presentation": { PRODUCT_LANDING_KIND_DB_VALUES },
     "@/lib/auth/session": { getSessionUserId: async () => "user-1" },
     "@/lib/db/prisma": { prisma },
@@ -68,7 +69,7 @@ function loadRoute(file: string, prisma: unknown, access: () => Promise<unknown>
   const source = readFileSync(file, "utf8");
   const output = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   runInNewContext(output, {
-    module: testModule, exports: testModule.exports, Request, Response, console,
+    module: testModule, exports: testModule.exports, Request, Response, URL, console,
     require: (id: string) => {
       if (id in bindings) return bindings[id];
       if (id.startsWith("@/")) throw new Error("Unexpected dependency: " + id);
@@ -80,6 +81,26 @@ function loadRoute(file: string, prisma: unknown, access: () => Promise<unknown>
 const context = () => ({ params: Promise.resolve({ id: "workspace-1" }) });
 const request = (body: unknown, method = "PATCH") => new Request("http://localhost/api/me/workspaces/workspace-1/billing", {
   method, headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+});
+
+test("public product GET tags shared responses while referrer-derived filters stay private", async () => {
+  const route = loadRoute("app/api/products/route.ts", {}, undefined, {
+    "@/lib/auth/session": {},
+    "@/lib/data/products": { dbListProducts: async () => [], dbCountProducts: async () => 0 },
+    "@/lib/security/rate-limit": {},
+    "@/lib/workspaces/context": {},
+    "@/lib/workspaces/types": {},
+  });
+  const shared = await route.GET(new Request("http://localhost/api/products"), context());
+  assert.equal(shared.status, 200);
+  assert.equal(shared.headers.get("Vercel-Cache-Tag"), "test-discovery:product");
+  assert.match(shared.headers.get("Cache-Control") ?? "", /public, s-maxage=60/);
+  const privateResponse = await route.GET(new Request("http://localhost/api/products", {
+    headers: { Referer: "http://localhost/products?category=tools" },
+  }), context());
+  assert.equal(privateResponse.status, 200);
+  assert.equal(privateResponse.headers.get("Vercel-Cache-Tag"), null);
+  assert.equal(privateResponse.headers.get("Cache-Control"), "private, no-store");
 });
 
 test("partial billing PATCH retains omitted stored fields and allows explicit clearing", async () => {
