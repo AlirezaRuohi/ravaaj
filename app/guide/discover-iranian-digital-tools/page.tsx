@@ -15,7 +15,7 @@ const ARTICLE_DESCRIPTION =
   "راهنمای کاربردی انتخاب و مقایسه محصولات دیجیتال ایرانی؛ از وب‌سایت‌ها و سرویس‌های SaaS تا ابزارهای آنلاین و اپلیکیشن‌ها، با معیارهای تناسب، هزینه، امنیت و پشتیبانی.";
 
 export const metadata: Metadata = {
-  title: ARTICLE_TITLE + " | رواج",
+  title: ARTICLE_TITLE,
   description: ARTICLE_DESCRIPTION,
   alternates: { canonical: ARTICLE_URL },
   robots: { index: true, follow: true },
