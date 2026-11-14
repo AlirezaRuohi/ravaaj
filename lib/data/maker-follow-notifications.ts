@@ -49,7 +49,11 @@ function needIsPublic(metadata: unknown) {
  * publication paths all converge here and cannot silently miss followers.
  * Notification.dedupeKey makes repeated polling idempotent.
  */
-export async function dbSyncMakerFollowNotifications(userId: string) {
+export async function dbSyncMakerFollowNotifications(
+  userId: string,
+  options: { createNotification?: typeof dbCreateNotification } = {},
+) {
+  const createNotification = options.createNotification ?? dbCreateNotification;
   const [user, follows] = await Promise.all([
     prisma.user.findUnique({
       where: { id: userId },
@@ -67,7 +71,7 @@ export async function dbSyncMakerFollowNotifications(userId: string) {
     }),
   ]);
 
-  if (!user || follows.length === 0) return;
+  if (!user || follows.length === 0) return 0;
 
   const typedFollows = follows as FollowRow[];
   const followByWorkspace = new Map(typedFollows.map((follow) => [follow.workspaceId, follow]));
@@ -219,8 +223,19 @@ export async function dbSyncMakerFollowNotifications(userId: string) {
     .sort((a, b) => a.occurredAt.getTime() - b.occurredAt.getTime())
     .slice(-MAX_NOTIFICATIONS_PER_SYNC);
 
+  // One indexed lookup replaces repeated event transactions/dispatch attempts
+  // for every historical activity on every reconciliation.
+  if (!selected.length) return 0;
+  const dedupeKey = (event: FollowEvent) => `maker-follow:${userId}:${event.workspaceId}:${event.dedupeSuffix}`;
+  const existing = await prisma.notificationEvent.findMany({
+    where: { eventKey: { in: selected.map((event) => `legacy:${userId}:${dedupeKey(event)}`) } },
+    select: { eventKey: true },
+  });
+  const known = new Set(existing.map((event) => event.eventKey));
+  let created = 0;
   for (const event of selected) {
-    await dbCreateNotification({
+    if (known.has(`legacy:${userId}:${dedupeKey(event)}`)) continue;
+    await createNotification({
       userId,
       type: event.type,
       actorName: event.actorName,
@@ -229,7 +244,9 @@ export async function dbSyncMakerFollowNotifications(userId: string) {
       entityType: event.entityType,
       entitySlug: event.entitySlug,
       targetHref: event.targetHref,
-      dedupeKey: `maker-follow:${userId}:${event.workspaceId}:${event.dedupeSuffix}`,
+      dedupeKey: dedupeKey(event),
     });
+    created++;
   }
+  return created;
 }

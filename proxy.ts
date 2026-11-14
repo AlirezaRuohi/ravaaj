@@ -225,7 +225,7 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!api|_next/static|_next/image|sitemap.xml|robots.txt|74277773\\.txt|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
+    "/((?!api|_next/static|_next/image|sitemap.xml|robots.txt|74277773\\.txt|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|woff2?|ttf|otf)$).*)",
     "/api-reference/:path*",
     "/api/system/admin-session",
     "/api/admin/auth/login",

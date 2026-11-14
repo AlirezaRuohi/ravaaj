@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { readProductAnalyticsContext } from "@/lib/product-analytics/browser";
+import { loadInteractionSnapshot } from "@/lib/interactions/batch-loader";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 
 export type InteractionType = "save" | "support" | "follow" | "vote";
@@ -180,18 +181,7 @@ export function useEntityInteraction(entityType: EntityType, slug: string, init?
     if (hasSeededAuth) return;
     let active = true;
     const controller = new AbortController();
-    const timeout = window.setTimeout(() => controller.abort(), 12000);
-    fetch(`/api/interactions?entityType=${entityType}&slug=${encodeURIComponent(slug)}`, {
-      credentials: "include",
-      cache: "no-store",
-      signal: controller.signal,
-    })
-      .then(async (response) => {
-        if (!response.ok) throw new Error("Interaction state unavailable");
-        const data = await response.json();
-        if (typeof data.loggedIn !== "boolean" || !data.state) throw new Error("Incomplete interaction state");
-        return data;
-      })
+    loadInteractionSnapshot(entityType, slug, controller.signal)
       .then((data) => {
         if (!active) return;
         setState({ ...EMPTY_STATE, ...data.state });
@@ -204,11 +194,9 @@ export function useEntityInteraction(entityType: EntityType, slug: string, init?
       })
       .catch(() => {
         if (active) setStatus("error");
-      })
-      .finally(() => window.clearTimeout(timeout));
+      });
     return () => {
       active = false;
-      window.clearTimeout(timeout);
       controller.abort();
     };
   }, [entityType, hasSeededAuth, retryKey, slug]);

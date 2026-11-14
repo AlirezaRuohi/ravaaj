@@ -112,6 +112,27 @@ function getAnonymousId() {
   }
 }
 
+// Storage has lifecycle fields that must never cross the ingestion boundary.
+function publicAnalyticsContext(value: ProductAnalyticsContext): ProductAnalyticsContext {
+  return {
+    anonymousId: value.anonymousId,
+    sessionId: value.sessionId,
+    entryPath: value.entryPath,
+    entryAt: value.entryAt,
+    referrerHost: value.referrerHost,
+    acquisitionChannel: value.acquisitionChannel,
+    utmSource: value.utmSource,
+    utmMedium: value.utmMedium,
+    utmCampaign: value.utmCampaign,
+    utmContent: value.utmContent,
+    utmTerm: value.utmTerm,
+    discoveryPlacement: value.discoveryPlacement,
+    discoveryPath: value.discoveryPath,
+    placementId: value.placementId,
+    discoveryAt: value.discoveryAt,
+  };
+}
+
 type StoredSession = ProductAnalyticsContext & { lastActivityAt: number };
 
 function createSession(now: number, campaign: ReturnType<typeof readCampaign>, referrerHost: string | null): StoredSession {
@@ -147,7 +168,7 @@ export function ensureAnalyticsSession(): ProductAnalyticsContext {
         const next = { ...parsed, lastActivityAt: now };
         localStorage.setItem(SESSION_KEY, JSON.stringify(next));
         documentSessionInitialized = true;
-        return next;
+        return publicAnalyticsContext(next);
       }
     }
   } catch {}
@@ -157,7 +178,7 @@ export function ensureAnalyticsSession(): ProductAnalyticsContext {
     localStorage.setItem(SESSION_KEY, JSON.stringify(next));
   } catch {}
   documentSessionInitialized = true;
-  return next;
+  return publicAnalyticsContext(next);
 }
 
 type StoredDiscovery = {
@@ -313,7 +334,7 @@ export function createProductAnalyticsEvent(input: {
   promotionOrderId?: string;
   context?: ProductAnalyticsContext;
 }): ProductAnalyticsBrowserEvent {
-  const base = input.context ?? ensureAnalyticsSession();
+  const base = publicAnalyticsContext(input.context ?? ensureAnalyticsSession());
   const discovery =
     input.eventType === "view_product"
       ? consumeDiscovery(input.productId, input.productSlug)
@@ -321,7 +342,7 @@ export function createProductAnalyticsEvent(input: {
   const context: ProductAnalyticsContext =
     input.eventType === "view_product"
       ? discovery
-        ? { ...base, ...discovery }
+        ? publicAnalyticsContext({ ...base, ...discovery })
         : {
             ...base,
             discoveryPlacement: "direct",
@@ -454,7 +475,8 @@ async function deliverProductAnalyticsEvent(event: ProductAnalyticsBrowserEvent)
     headers: { "Content-Type": "application/json" },
     credentials: "include",
     keepalive: true,
-    body: JSON.stringify(event),
+    // Also repair events queued by older clients, preserving their event IDs.
+    body: JSON.stringify({ ...event, context: publicAnalyticsContext(event.context) }),
   });
 }
 
