@@ -1,5 +1,5 @@
 import { get } from "@vercel/blob";
-import { getManagedMediaById } from "@/lib/admin/media-management";
+import { getManagedMediaById } from "@/lib/media/records";
 import { writeAdminAudit } from "@/lib/admin/audit-service";
 import { getAdminSession } from "@/lib/auth/admin-auth";
 import { getSessionUserId } from "@/lib/auth/session";

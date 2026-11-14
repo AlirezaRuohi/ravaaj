@@ -41,6 +41,7 @@ run(yarn, ["typecheck"]);
 run(yarn, ["test:unit"]);
 run(yarn, ["quality:phase6"]);
 run(executable("next"), ["build"]);
+run(process.execPath, ["scripts/check-function-traces.mjs"]);
 
 if (isProductionDeployment) {
   // A historical admin repair was previously applied to Production without its
@@ -100,3 +101,4 @@ if (process.env.BLOG_CMS_ISOLATED_STAGING_BOOTSTRAP === "approved-ravaaj-isolate
   run(process.execPath, ["scripts/blog-cms-isolated-staging-seed.mjs"]);
   run(yarn, ["blog:release:preflight"]);
 }
+

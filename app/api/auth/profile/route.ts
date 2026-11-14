@@ -5,7 +5,7 @@ import { prisma } from "@/lib/db/prisma";
 import { getSessionUserId } from "@/lib/auth/session";
 import { publicUser } from "@/lib/auth/user-payload";
 import { isTrustedPersistedMediaUrl } from "@/lib/media/public-url";
-import { validateUserOwnedMediaUrl } from "@/lib/admin/media-management";
+import { validateUserOwnedMediaUrl } from "@/lib/media/records";
 import { consumeRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
 import { validateUsernamePolicy } from "@/lib/auth/username-policy";
 import { normalizeReadyAvatarId } from "@/lib/avatars";
@@ -283,3 +283,4 @@ export async function POST(request: Request) {
     return NextResponse.json({ message: "ذخیره تغییرات ناموفق بود." }, { status: 500 });
   }
 }
+

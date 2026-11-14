@@ -2,6 +2,13 @@ import type { NextConfig } from "next";
 
 const production = process.env.NODE_ENV === "production";
 
+// This app generates the native Prisma library engine (see schema.prisma).
+// The other database/edge WASM engines are not runtime dependencies of it.
+const nativePrismaTraceExcludes = [
+  "node_modules/@prisma/client/runtime/query_*_bg.*.wasm-base64.*",
+  "node_modules/@prisma/client/runtime/*.map",
+];
+
 // Content-Security-Policy is generated per request in proxy.ts so every page
 // receives a fresh script nonce. Static security headers remain here.
 const securityHeaders = [
@@ -17,6 +24,7 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  outputFileTracingExcludes: { "/*": nativePrismaTraceExcludes },
   // Playwright exercises the real dashboard controls in Next dev. The built-in
   // dev indicator is a framework overlay that can cover the bottom navigation
   // on 320/390px viewports, so disable it only for the explicit E2E fixture.
@@ -25,7 +33,6 @@ const nextConfig: NextConfig = {
     : {}),
   // Weekly share cards are rendered client-side; no Chromium runtime bundle is needed.
   experimental: {
-    inlineCss: true,
     cssChunking: {
       type: "graph",
       requestCost: 20000,
@@ -52,3 +59,4 @@ const nextConfig: NextConfig = {
 };
 
 export default nextConfig;
+
