@@ -33,6 +33,7 @@ async function getInitialProducts(category?: string): Promise<{
   sponsoredProducts: ApiProduct[];
   total: number;
   totalPages: number;
+  loaded: boolean;
 }> {
   try {
     const options = {
@@ -46,6 +47,7 @@ async function getInitialProducts(category?: string): Promise<{
       dbCountProducts(options),
     ]);
     return {
+      loaded: true,
       products,
       topProducts: products.slice(0, 3),
       // تا زمان اتصال به پنل ادمین، چند محصول عمومی بعد از سه رتبه برتر به‌صورت خودکار انتخاب می‌شوند.
@@ -58,6 +60,7 @@ async function getInitialProducts(category?: string): Promise<{
   } catch (error) {
     console.error("[products:page] initial server render failed", error);
     return {
+      loaded: false,
       products: [],
       topProducts: [],
       sponsoredProducts: [],
@@ -93,6 +96,7 @@ export default async function ProductsPage({
         initialSponsoredProducts={initial.sponsoredProducts}
         initialTotal={initial.total}
         initialTotalPages={initial.totalPages}
+        initialDataLoaded={initial.loaded}
       />
       <ProductsSeoContent qualifiedHubs={qualifiedHubs} />
     </>

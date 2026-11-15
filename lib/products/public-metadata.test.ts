@@ -1,0 +1,81 @@
+import assert from "node:assert/strict";
+import { after, before, test } from "node:test";
+import type { PrismaClient } from "@prisma/client";
+import { publicProductIndexingDecision } from "@/lib/seo/product-content-quality";
+
+const fixture = () => ({
+  id: "p1", slug: "محصول", title: "محصول واقعی", status: "approved",
+  tagline: null, description: "توضیح واقعی و کامل محصول برای آشنایی با کاربرد و امکانات آن",
+  category: "ابزار دیجیتال", kind: "website" as string | null, gallery: [{ src: "/images/second.webp" }],
+  coverImage: "/images/cover.webp" as string | null, createdAt: new Date("2026-11-01"), updatedAt: new Date("2026-11-14"),
+  creator: null, creatorId: null, ownerWorkspace: null, ownerWorkspaceId: null,
+  metadata: { tagline: "شعار ذخیره‌شده", icon: "/images/icon.webp", gallery: [{ url: "/images/third.webp" }],
+    creator: { name: "private legacy name", email: "private@example.test" },
+  } as Record<string, unknown>,
+});
+let row: ReturnType<typeof fixture> | null = fixture();
+let reads: unknown[] = [];
+let detailQueriesAllowed = false;
+const detailRead = <T>(value: T) => async () => {
+  assert.equal(detailQueriesAllowed, true, "metadata must not load detail enrichment");
+  return value;
+};
+const fake = {
+  product: {
+    findUnique: async (query: unknown) => { reads.push(query); return row; },
+    findMany: detailRead([]),
+  },
+  discussion: { findMany: detailRead([]) }, reaction: { groupBy: detailRead([]) },
+  entityInteraction: { count: detailRead(0) },
+};
+const singleton = globalThis as typeof globalThis & { prisma?: PrismaClient };
+const original = singleton.prisma;
+let data: typeof import("@/lib/data/products");
+before(async () => {
+  singleton.prisma = fake as unknown as PrismaClient;
+  data = await import("@/lib/data/products");
+});
+after(() => { if (original) singleton.prisma = original; else delete singleton.prisma; });
+
+test("public metadata uses one narrow query, decodes Persian slugs and excludes private fields", async () => {
+  row = fixture(); reads = []; detailQueriesAllowed = false;
+  const metadata = await data.dbGetPublicProductMetadata(encodeURIComponent(row.slug));
+  assert.ok(metadata);
+  assert.equal(reads.length, 1);
+  const query = reads[0] as { where: { slug: string }; select: Record<string, boolean>; include?: unknown };
+  assert.equal(query.where.slug, row.slug);
+  assert.equal(query.include, undefined);
+  assert.deepEqual(Object.keys(query.select).sort(), ["category", "coverImage", "description", "gallery", "kind", "metadata", "slug", "status", "tagline", "title"].sort());
+  assert.equal(metadata.tagline, "شعار ذخیره‌شده");
+  assert.deepEqual(metadata.gallery.map((image) => image.src), ["/images/cover.webp", "/images/second.webp", "/images/third.webp"]);
+  assert.equal("creator" in metadata, false);
+  assert.equal(JSON.stringify(metadata).includes("private@example.test"), false);
+});
+
+test("missing and every nonpublic status stay out of metadata even if a viewer owns the product", async () => {
+  detailQueriesAllowed = false;
+  for (const status of ["draft", "pending_review", "needs_edit", "paused", "rejected", "removed"]) {
+    row = { ...fixture(), status };
+    assert.equal(await data.dbGetPublicProductMetadata(row.slug), undefined);
+  }
+  row = null;
+  assert.equal(await data.dbGetPublicProductMetadata("missing"), undefined);
+});
+
+test("lean metadata matches rendered public detail, including noindex, media and legacy fallbacks", async () => {
+  for (const overrides of [
+    {},
+    { status: "published", metadata: { seoNoIndex: true, tagline: "legacy", kind: "app", gallery: [{ src: "/images/meta.webp" }] }, kind: null },
+    { title: "محصول نمونه آزمایشی", description: "کوتاه", coverImage: null, gallery: [] },
+  ]) {
+    row = { ...fixture(), ...overrides };
+    detailQueriesAllowed = false;
+    const metadata = await data.dbGetPublicProductMetadata(row.slug);
+    detailQueriesAllowed = true;
+    const detail = await data.dbGetProductBySlug(row.slug);
+    assert.ok(metadata); assert.ok(detail);
+    for (const key of Object.keys(metadata) as (keyof typeof metadata)[]) assert.deepEqual(metadata[key], detail[key], key);
+    assert.deepEqual(publicProductIndexingDecision(metadata), publicProductIndexingDecision(detail));
+  }
+  detailQueriesAllowed = false;
+});
