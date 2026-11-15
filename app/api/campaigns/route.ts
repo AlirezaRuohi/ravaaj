@@ -1,3 +1,4 @@
+import { withPublicDiscoveryMutation } from "@/lib/cache/public-discovery";
 import { withApiErrors } from "@/lib/http/api-errors";
 import { NextResponse } from "next/server";
 import { readBoundedJsonObject } from "@/lib/http/bounded-json";
@@ -11,6 +12,7 @@ import { resolvePublisherIdentity } from "@/lib/public-profiles/publisher-identi
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
+  return withPublicDiscoveryMutation(async () => {
   return withApiErrors("app/api/campaigns/route.ts:POST", "ثبت همراهی", async () => {
     const user = await getCurrentUser();
     if (!user) return NextResponse.json({ message: "برای ثبت همراهی ابتدا وارد شو." }, { status: 401 });
@@ -40,6 +42,8 @@ export async function POST(request: Request) {
     } catch (error) {
       throw error;
     }
+  });
+
   });
 }
 

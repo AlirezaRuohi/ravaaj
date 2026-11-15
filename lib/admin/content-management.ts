@@ -1,3 +1,5 @@
+import { ensurePersonalWorkspaceForUser } from "@/lib/workspaces/service";
+import { enqueueMakerPublication } from "@/lib/notifications/maker-publication";
 import { kickNotificationDispatch, persistContentReviewDecision } from "@/lib/notifications/business-events";
 import { PaymentStatus, Prisma, ReviewStatus, RiskLevel } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
@@ -981,7 +983,9 @@ export async function createAdminNeed(payload: ContentSavePayload, ctx: ContentA
   const meta = buildNeedMeta({ ...payload, contentKind }, {}, { title, slug, status, ownerName, coverImage, gallery });
   const publishAt = dateOrNull(payload.publishedAt) ?? (["approved", "published"].includes(status) ? new Date() : null);
 
-  const row = await prisma.need.create({
+  const row = await prisma.$transaction(async (tx) => {
+    const ownerWorkspaceId = (await ensurePersonalWorkspaceForUser(ownerId, tx)).id;
+    const row = await tx.need.create({
     data: {
       slug,
       title,
@@ -998,6 +1002,7 @@ export async function createAdminNeed(payload: ContentSavePayload, ctx: ContentA
       demoUrl: nullable(payload.demoUrl),
       readinessScore: intOrNull(payload.readinessScore),
       authorUserId: ownerId,
+      ownerWorkspaceId,
       wantsCount: 0,
       testersCount: 0,
       willingToPayCount: 0,
@@ -1009,7 +1014,11 @@ export async function createAdminNeed(payload: ContentSavePayload, ctx: ContentA
     },
     select: { id: true },
   });
+    if (["approved", "published"].includes(status)) await enqueueMakerPublication(tx, "need", row.id);
+    return row;
+  });
 
+  await kickNotificationDispatch();
   await writeContentAudit(ctx, "needs", {
     actionType: contentKind === "idea" ? "idea_create_as_user" : "need_create_as_user",
     targetId: row.id,
@@ -1219,7 +1228,9 @@ export async function createAdminCampaign(payload: ContentSavePayload, ctx: Cont
   } as Prisma.InputJsonValue;
   const refundPolicy = [campaignFundingPolicyText(fundingModel), refundPolicyNote].filter(Boolean).join("\n\n");
 
-  const row = await prisma.campaign.create({
+  const row = await prisma.$transaction(async (tx) => {
+    const ownerWorkspaceId = (await ensurePersonalWorkspaceForUser(ownerId, tx)).id;
+    const row = await tx.campaign.create({
     data: {
       slug,
       title,
@@ -1234,6 +1245,7 @@ export async function createAdminCampaign(payload: ContentSavePayload, ctx: Cont
       endAt,
       riskLevel: normalizeRisk(payload.riskLevel) as RiskLevel,
       creatorId: ownerId,
+      ownerWorkspaceId,
       productId: product?.id ?? null,
       needId: need?.id ?? null,
       targetAmount: goal,
@@ -1269,7 +1281,11 @@ export async function createAdminCampaign(payload: ContentSavePayload, ctx: Cont
     },
     select: { id: true },
   });
+    if (["approved", "published"].includes(status)) await enqueueMakerPublication(tx, "campaign", row.id);
+    return row;
+  });
 
+  await kickNotificationDispatch();
   await writeContentAudit(ctx, "campaigns", {
     actionType: "campaign_create_as_user",
     targetId: row.id,

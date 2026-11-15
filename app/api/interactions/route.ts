@@ -1,4 +1,6 @@
+import { withPublicDiscoveryMutation } from "@/lib/cache/public-discovery";
 import { NextResponse } from "next/server";
+import { readBoundedJsonObject } from "@/lib/http/bounded-json";
 import { getSessionUserId } from "@/lib/auth/session";
 import {
   getEntityCounts,
@@ -34,6 +36,7 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
+  return withPublicDiscoveryMutation(async () => {
   const userId = await getSessionUserId();
   if (!userId) {
     return NextResponse.json({ message: "برای این کار ابتدا وارد شو." }, { status: 401 });
@@ -41,7 +44,9 @@ export async function POST(req: Request) {
   const limit = await consumeRateLimit({ namespace: "interaction-user", identifier: userId, limit: 60, windowSeconds: 10 * 60 });
   if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
 
-  const body = (await req.json().catch(() => ({}))) as { entityType?: string; slug?: string; type?: string; desiredState?: boolean; requestId?: string; analyticsContext?: { sessionId?: string; anonymousId?: string; acquisitionChannel?: string; discoveryPlacement?: string } };
+  const parsed = await readBoundedJsonObject(req, 16 * 1024);
+  if (!parsed.ok) return NextResponse.json({ message: parsed.message }, { status: parsed.status });
+  const body = parsed.value as { entityType?: string; slug?: string; type?: string; desiredState?: boolean; requestId?: string; analyticsContext?: { sessionId?: string; anonymousId?: string; acquisitionChannel?: string; discoveryPlacement?: string } };
   if (!isEntityType(body.entityType) || !body.slug || !isInteractionType(body.type)) {
     return NextResponse.json({ message: "درخواست نامعتبر است." }, { status: 400 });
   }
@@ -81,4 +86,6 @@ export async function POST(req: Request) {
     }
     throw error;
   }
+
+  });
 }

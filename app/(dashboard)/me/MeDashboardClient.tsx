@@ -26,7 +26,7 @@ import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import DatePicker, { DateObject } from "react-multi-date-picker";
+import type DateObject from "react-date-object";
 import persian from "react-date-object/calendars/persian";
 import persian_fa from "react-date-object/locales/persian_fa";
 import { type MouseEvent as ReactMouseEvent, type ReactNode, type SyntheticEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -120,6 +120,11 @@ import { showDashboardToast } from "@/components/dashboard/DashboardToast";
 import { ResilientImage } from "@/components/media/ResilientImage";
 import { CardGridSkeleton, DashboardCollectionToolbar, Paginator, usePaginated, usePersistentCollectionView, type DashboardCollectionView } from "./_components/DashboardCollectionUi";
 import { normalizeLegacyNotificationSettingsParams } from "@/lib/notifications/dashboard-settings-navigation";
+
+const DatePicker = dynamic(() => import("react-multi-date-picker"), {
+  ssr: false,
+  loading: () => <span aria-hidden="true" className="block h-11 w-full rounded-2xl border border-violet-100" />,
+});
 
 const dashboardFormLoading = () => (
   <div className="dashboard-card p-8 text-center text-sm font-black text-slate-400">در حال بارگذاری فرم…</div>

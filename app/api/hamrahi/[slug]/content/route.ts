@@ -1,3 +1,4 @@
+import { withPublicDiscoveryMutation } from "@/lib/cache/public-discovery";
 import { NextResponse } from "next/server";
 import { dbGetCampaignContent, dbMutateCampaignSubcontent, type CampaignContentKind } from "@/lib/data/campaigns";
 import { getSessionUserId } from "@/lib/auth/session";
@@ -22,6 +23,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
 }
 
 export async function POST(request: Request, { params }: { params: Promise<{ slug: string }> }) {
+  return withPublicDiscoveryMutation(async () => {
   const { slug } = await params;
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ error: "ابتدا وارد شو." }, { status: 401 });
@@ -32,9 +34,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
   const result = await dbMutateCampaignSubcontent(slug, userId, { operation: "content.add", kind: body.kind, item: body });
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
   return NextResponse.json({ ...result, message: result.pendingReview ? "تغییر برای بررسی ادمین ارسال شد." : undefined }, { status: result.pendingReview ? 202 : 200 });
+
+  });
 }
 
 export async function DELETE(request: Request, { params }: { params: Promise<{ slug: string }> }) {
+  return withPublicDiscoveryMutation(async () => {
   const { slug } = await params;
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ error: "ابتدا وارد شو." }, { status: 401 });
@@ -45,9 +50,12 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ s
   const result = await dbMutateCampaignSubcontent(slug, userId, { operation: "content.remove", kind: body.kind, id: String(body.id) });
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
   return NextResponse.json({ ...result, message: result.pendingReview ? "حذف برای بررسی ادمین ارسال شد." : undefined }, { status: result.pendingReview ? 202 : 200 });
+
+  });
 }
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ slug: string }> }) {
+  return withPublicDiscoveryMutation(async () => {
   const { slug } = await params;
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ error: "ابتدا وارد شو." }, { status: 401 });
@@ -58,9 +66,12 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ sl
   const result = await dbMutateCampaignSubcontent(slug, userId, { operation: "content.update", kind: body.kind, id: String(body.id), item: body });
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
   return NextResponse.json({ ...result, message: result.pendingReview ? "ویرایش برای بررسی ادمین ارسال شد." : undefined }, { status: result.pendingReview ? 202 : 200 });
+
+  });
 }
 
 export async function PUT(request: Request, { params }: { params: Promise<{ slug: string }> }) {
+  return withPublicDiscoveryMutation(async () => {
   const { slug } = await params;
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ error: "ابتدا وارد شو." }, { status: 401 });
@@ -71,4 +82,6 @@ export async function PUT(request: Request, { params }: { params: Promise<{ slug
   const result = await dbMutateCampaignSubcontent(slug, userId, { operation: "content.reorder", kind: body.kind, ids: body.ids.map(String) });
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
   return NextResponse.json({ ...result, message: result.pendingReview ? "ترتیب جدید برای بررسی ادمین ارسال شد." : undefined }, { status: result.pendingReview ? 202 : 200 });
+
+  });
 }

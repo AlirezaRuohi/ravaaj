@@ -87,7 +87,6 @@ export default async function HamrahiPage() {
       <HamrahiListClient
         initialItems={initial.items}
         initialTotal={initial.total}
-        initialPages={initial.pages}
         initialDataLoaded={initial.loaded}
       />
 

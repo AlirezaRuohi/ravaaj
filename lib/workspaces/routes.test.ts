@@ -1,3 +1,4 @@
+import { withPublicDiscoveryMutation } from "../cache/public-discovery";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -24,6 +25,7 @@ type Handler = (request: Request, context: { params: Promise<{ id: string }> }) 
 // Execute the actual route source with isolated auth/storage dependencies.
 function loadRoute(file: string, prisma: unknown, access: () => Promise<unknown> = async () => undefined, extra: Record<string, unknown> = {}) {
   const bindings: Record<string, unknown> = {
+    "@/lib/cache/public-discovery": { withPublicDiscoveryMutation },
     "@/lib/workspaces/errors": { withWorkspaceErrors },
     "@/lib/http/api-errors": { withApiErrors },
     "@/lib/products/mutation-errors": { productMutationFailure },

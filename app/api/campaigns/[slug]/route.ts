@@ -1,3 +1,4 @@
+import { withPublicDiscoveryMutation } from "@/lib/cache/public-discovery";
 import { withApiErrors } from "@/lib/http/api-errors";
 import { NextResponse } from "next/server";
 import { readBoundedJsonObject } from "@/lib/http/bounded-json";
@@ -20,6 +21,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ slu
 }
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ slug: string }> }) {
+  return withPublicDiscoveryMutation(async () => {
   return withApiErrors("app/api/campaigns/[slug]/route.ts:PATCH", "ویرایش همراهی", async () => {
     const { slug: rawSlug } = await params;
     const userId = await getSessionUserId();
@@ -39,9 +41,12 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ sl
       message: result.pendingReview ? "تغییرات همراهی برای بررسی ادمین ارسال شد." : "تغییرات همراهی ذخیره شد.",
     });
   });
+
+  });
 }
 
 export async function DELETE(_request: Request, { params }: { params: Promise<{ slug: string }> }) {
+  return withPublicDiscoveryMutation(async () => {
   return withApiErrors("app/api/campaigns/[slug]/route.ts:DELETE", "حذف همراهی", async () => {
     const { slug: rawSlug } = await params;
     const userId = await getSessionUserId();
@@ -51,5 +56,7 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
     const result = await dbDeleteCampaign(decodeSlug(rawSlug), userId);
     if (!result.ok) return NextResponse.json({ message: result.error }, { status: result.status });
     return NextResponse.json({ ok: true });
+  });
+
   });
 }

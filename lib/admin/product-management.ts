@@ -1,4 +1,5 @@
 import { kickNotificationDispatch, persistContentReviewDecision } from "@/lib/notifications/business-events";
+import { enqueueMakerPublication } from "@/lib/notifications/maker-publication";
 import { Prisma, ReviewStatus, RiskLevel } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { slugify as makeSlug, decodeSlug } from "@/lib/slugify";
@@ -866,6 +867,7 @@ export async function createAdminProduct(payload: ProductSavePayload, ctx: Produ
         },
         select: { id: true },
       });
+      if (["approved", "published"].includes(status)) await enqueueMakerPublication(tx, "product", product.id);
       if (requestKey) await tx.adminRecord.create({
         data: {
           entity: "adminProductSaveRequests", recordId: requestKey, status: "completed",
@@ -874,6 +876,7 @@ export async function createAdminProduct(payload: ProductSavePayload, ctx: Produ
       });
       return { productId: product.id, creatorId, workspaceId, createdOwnerId: owner?.userId ?? null };
     });
+    await kickNotificationDispatch();
     await markManagedMediaAttachedFromValue({ coverImage, iconImage, gallery, videoUrl: payload.videoUrl, badges: payload.badges, ownerAvatar: newOwner?.avatarUrl }).catch((error) => console.error("[admin:product-media-attachment]", error));
     await writeProductAudit(ctx, {
       actionType: newOwner ? "product_create_with_provisional_owner" : "product_create_as_user",

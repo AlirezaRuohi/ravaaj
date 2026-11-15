@@ -1,3 +1,4 @@
+import { withPublicDiscoveryMutation } from "@/lib/cache/public-discovery";
 import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { readBoundedJsonObject } from "@/lib/http/bounded-json";
@@ -124,6 +125,7 @@ function isPublicReviewStatus(status: ReviewStatus) {
 }
 
 export async function POST(request: Request) {
+  return withPublicDiscoveryMutation(async () => {
   if (!isSameOriginMutation(request)) return NextResponse.json({ message: "درخواست باید از خود سایت رواج ارسال شود." }, { status: 403 });
   const bodyResult = await readBoundedJsonObject(request, 128 * 1024);
   if (!bodyResult.ok) return NextResponse.json({ message: bodyResult.message }, { status: bodyResult.status });
@@ -1064,4 +1066,6 @@ export async function POST(request: Request) {
   await Promise.allSettled(notificationTasks);
 
   return NextResponse.json({ ok: true, demo: sandboxGateway, orderCode: payment.orderCode, status: payment.status, redirectTo: manualTransferId ? `/payment/card-to-card/${encodeURIComponent(manualTransferId)}` : receiptHref(payment.status, payment.orderCode) });
+
+  });
 }

@@ -1,3 +1,4 @@
+import { withPublicDiscoveryMutation } from "@/lib/cache/public-discovery";
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { Prisma, PublicProfileVisibility } from "@prisma/client";
@@ -37,6 +38,7 @@ export async function GET() {
 
 
 export async function POST(request: Request) {
+  return withPublicDiscoveryMutation(async () => {
   const userId = await getSessionUserId();
   if (!userId) {
     return NextResponse.json({ message: "ابتدا وارد شو." }, { status: 401 });
@@ -282,5 +284,7 @@ export async function POST(request: Request) {
     }
     return NextResponse.json({ message: "ذخیره تغییرات ناموفق بود." }, { status: 500 });
   }
+
+  });
 }
 

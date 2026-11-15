@@ -1,3 +1,4 @@
+import { withPublicDiscoveryMutation } from "@/lib/cache/public-discovery";
 import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth/session";
 import { readBoundedJsonObject } from "@/lib/http/bounded-json";
@@ -8,6 +9,7 @@ import { GrowthToolError, submitProductFeedback } from "@/lib/revenue/growth-too
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request, { params }: { params: Promise<{ slug: string }> }) {
+  return withPublicDiscoveryMutation(async () => {
   const userId = await getSessionUserId();
   const slug = decodeURIComponent((await params).slug);
   const limited = await consumeRateLimit({
@@ -31,4 +33,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
     console.error("[public-product-feedback] failed", error);
     return NextResponse.json({ ok: false, message: "ثبت بازخورد ناموفق بود." }, { status: 500 });
   }
+
+  });
 }

@@ -1,4 +1,6 @@
 "use client";
+import { discussionAnchorId, readDiscussionDeepLinkId, scrollToDiscussionDeepLink } from "@/lib/discussion-deep-link";
+import { DiscussionPager } from "@/components/discussions/DiscussionPager";
 import { StableActionLabel } from "@/components/ui/StableActionLabel";
 
 import MoneyInput from "@/components/forms/MoneyInput";
@@ -194,6 +196,8 @@ type NeedDiscussionApiReply = {
 };
 
 type NeedDiscussionApiItem = {
+  replyCount?: number;
+  repliesNextCursor?: string | null;
   id: string;
   user: string;
   avatar?: string | null;
@@ -207,6 +211,8 @@ type NeedDiscussionApiItem = {
 };
 
 type Comment = {
+  replyCount?: number;
+  repliesNextCursor?: string | null;
   id: number;
   dbId?: string; // شناسه‌ی واقعی گفت‌وگو در DB (برای persist لایک/ویرایش/حذف)
   isMine?: boolean;
@@ -369,7 +375,7 @@ function tagClasses(tag: DiscussionTag) {
 }
 
 function getTotalReplies(items: Comment[]) {
-  return items.reduce((total, item) => total + item.replies.length, 0);
+  return items.reduce((total, item) => total + (item.replyCount ?? item.replies.length), 0);
 }
 
 function Icon({
@@ -1297,9 +1303,14 @@ function DiscussionCommentCard({
   onToggleReplying: (commentId: number) => void;
   onToggleReplies: (commentId: number) => void;
 }) {
+  const params = useParams<{ slug: string }>();
+  const [olderReplies, setOlderReplies] = useState<DiscussionReply[]>([]);
+  const visibleReplies = [...olderReplies, ...comment.replies];
+
   return (
     <article
-      id={!disableAnchor && comment.dbId ? `discussion-${comment.dbId}` : undefined}
+      id={!disableAnchor && comment.dbId ? discussionAnchorId(comment.dbId) : undefined}
+      tabIndex={highlighted ? -1 : undefined}
       className={cn(
         "group/comment scroll-mt-28 rounded-[20px] border bg-white p-3 transition-all duration-500 hover:border-violet-200 hover:bg-violet-50/[0.22] sm:rounded-[24px] sm:p-4",
         compact && "p-3",
@@ -1332,9 +1343,9 @@ function DiscussionCommentCard({
               <MessageCircle className="h-4 w-4" strokeWidth={1.9} />
               پاسخ
             </button>
-            {comment.replies.length > 0 && (
+            {visibleReplies.length > 0 && (
               <button type="button" onClick={() => onToggleReplies(comment.id)} className="comment-action inline-flex items-center gap-1.5 transition-colors duration-300 hover:text-violet-700">
-                {repliesOpen ? "بستن پاسخ‌ها" : `مشاهده ${toPersianDigits(comment.replies.length)} پاسخ`}
+                {repliesOpen ? "بستن پاسخ‌ها" : `مشاهده ${toPersianDigits(comment.replyCount ?? visibleReplies.length)} پاسخ`}
               </button>
             )}
           </div>
@@ -1347,9 +1358,9 @@ function DiscussionCommentCard({
               </div>
             </div>
           )}
-          {repliesOpen && comment.replies.length > 0 && (
+          {repliesOpen && visibleReplies.length > 0 && (
             <div className="mt-3 space-y-2 border-r-2 border-violet-100 pr-3">
-              {comment.replies.map((reply) => (
+              {visibleReplies.map((reply) => (
                 <div key={reply.id} className="rounded-2xl bg-slate-50/80 p-3">
                   <div className="flex items-center gap-2">
                     <IdentityAvatar
@@ -1374,11 +1385,47 @@ function DiscussionCommentCard({
           )}
         </div>
       </div>
+
+      {repliesOpen && comment.dbId ? <DiscussionPager<NeedDiscussionApiReply>
+        endpoint={`/api/needs/${encodeURIComponent(params.slug)}/discussions/${encodeURIComponent(comment.dbId)}/replies`}
+        initialCursor={comment.repliesNextCursor} field="replies" label="پاسخ‌های بیشتر"
+        onPage={(items) => setOlderReplies((current) => [...items.map((reply) => ({ id: reply.id, name: reply.user, avatar: reply.user.slice(0, 1), avatarUrl: reply.avatar, plusBadge: reply.plusBadge, time: reply.time, text: reply.text, likes: 0, liked: false })), ...current])}
+      /> : null}
     </article>
   );
 }
 
-export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDetail }) {
+function discussionApiToComment(x: NeedDiscussionApiItem, id: number): Comment {
+  return {
+          id,
+          replyCount: x.replyCount,
+          repliesNextCursor: x.repliesNextCursor,
+          dbId: x.id,
+          isMine: x.isMine,
+          name: x.user,
+          badge: asDiscussionTag(x.tags?.[0]),
+          time: "همین حالا",
+          avatar: x.user.slice(0, 1),
+          avatarUrl: x.avatar ?? null,
+          plusBadge: x.plusBadge === true,
+          text: x.question,
+          likes: x.likes,
+          liked: x.likedByMe,
+          replies: (x.replies ?? []).map((reply) => ({
+            id: reply.id,
+            name: reply.user,
+            avatar: reply.user.slice(0, 1),
+            avatarUrl: reply.avatar ?? null,
+            plusBadge: reply.plusBadge === true,
+            time: reply.time,
+            text: reply.text,
+            likes: 0,
+            liked: false,
+          })),
+        };
+}
+
+export default function NeedDetailsClient({ initialNeed, initialViewer }: { initialNeed: NeedDetail; initialViewer?: { isTester: boolean } }) {
   const params = useParams();
   const rawSlug = params?.slug;
   const routeSlug = Array.isArray(rawSlug) ? rawSlug[0] : rawSlug;
@@ -1388,7 +1435,7 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
   const [isNeedLoading, setIsNeedLoading] = useState(false);
   const [needNotFound, setNeedNotFound] = useState(false);
   const [needRank, setNeedRank] = useState<{ rank: number; total: number } | null>(null);
-  const [isTester, setIsTester] = useState(false);
+  const [isTester, setIsTester] = useState(initialViewer?.isTester ?? false);
   const [testerPending, setTesterPending] = useState(false);
   const [testerError, setTesterError] = useState("");
   const [testerCountOverride, setTesterCountOverride] = useState<number | null>(null);
@@ -1399,7 +1446,7 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
 
   // اطلاعات عمومی نیاز و وضعیت‌های وابسته به کاربر را یکجا دریافت می‌کنیم.
   useEffect(() => {
-    if (!slug) return;
+    if (!slug || hasInitialNeed) return;
     let active = true;
     const cancelInitialState = scheduleEffectTask(() => {
       if (!hasInitialNeed) setIsNeedLoading(true);
@@ -1598,7 +1645,13 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
       active = false;
     };
   }, [slug]);
+  const [highlightDbId, setHighlightDbId] = useState<string | null>(null);
   const [discussionItems, setDiscussionItems] = useState<Comment[]>([]);
+  const [discussionTotal, setDiscussionTotal] = useState<number | null>(null);
+  const [replyTotal, setReplyTotal] = useState<number | null>(null);
+  const [discussionCursor, setDiscussionCursor] = useState<string | null>(null);
+  const hasHighlightedDiscussion = Boolean(highlightDbId && discussionItems.some((item) => item.dbId === highlightDbId));
+  const nextServerDiscussionId = useRef(-1);
   const [isComposerOpen, setIsComposerOpen] = useState(false);
   const [isDiscussionDrawerOpen, setIsDiscussionDrawerOpen] = useState(false);
   const [newCommentText, setNewCommentText] = useState("");
@@ -1692,8 +1745,8 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
     return managed;
   }, [need.currentSolutions]);
   const payerCount = formatNumber(paidUsers);
-  const discussionCount = discussionItems.length;
-  const replyCount = getTotalReplies(discussionItems);
+  const discussionCount = Math.max(discussionTotal ?? 0, discussionItems.length);
+  const replyCount = Math.max(replyTotal ?? 0, getTotalReplies(discussionItems));
 
   const filteredDiscussionItems = useMemo(() => {
     const normalizedQuery = discussionQuery.trim().toLowerCase();
@@ -1818,8 +1871,15 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
     };
   }, [discussionItems, isComposerOpen, isDesktopDiscussionPreview]);
 
-  const previewDiscussionItems = discussionItems.slice(0, visibleDiscussionCount);
-  const hasHiddenDiscussions = discussionItems.length > previewDiscussionItems.length;
+  const previewDiscussionItems = useMemo(() => {
+    const highlightedDiscussion = discussionItems.find((item) => item.dbId === highlightDbId);
+    if (highlightedDiscussion) return [
+      highlightedDiscussion,
+      ...discussionItems.filter((item) => item !== highlightedDiscussion),
+    ].slice(0, visibleDiscussionCount);
+    return discussionItems.slice(0, visibleDiscussionCount);
+  }, [discussionItems, highlightDbId, visibleDiscussionCount]);
+  const hasHiddenDiscussions = discussionItems.length > previewDiscussionItems.length || Boolean(discussionCursor);
 
   const toggleTester = async () => {
     if (need.ownerPreview || !slug || testerPending) return;
@@ -1924,32 +1984,11 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
       .then((r) => r.json())
       .then((d) => {
         if (!active) return;
-        const real: Comment[] = ((d.discussions ?? []) as NeedDiscussionApiItem[]).map((x, i) => ({
-          id: -(i + 1),
-          dbId: x.id,
-          isMine: x.isMine,
-          name: x.user,
-          badge: asDiscussionTag(x.tags?.[0]),
-          time: "همین حالا",
-          avatar: x.user.slice(0, 1),
-          avatarUrl: x.avatar ?? null,
-          plusBadge: x.plusBadge === true,
-          text: x.question,
-          likes: x.likes,
-          liked: x.likedByMe,
-          replies: (x.replies ?? []).map((reply) => ({
-            id: reply.id,
-            name: reply.user,
-            avatar: reply.user.slice(0, 1),
-            avatarUrl: reply.avatar ?? null,
-            plusBadge: reply.plusBadge === true,
-            time: reply.time,
-            text: reply.text,
-            likes: 0,
-            liked: false,
-          })),
-        }));
+        const real: Comment[] = ((d.discussions ?? []) as NeedDiscussionApiItem[]).map((x) => discussionApiToComment(x, nextServerDiscussionId.current--));
         setDiscussionItems(real);
+        setDiscussionTotal(typeof d.totalCount === "number" ? d.totalCount : null);
+        setReplyTotal(typeof d.totalReplyCount === "number" ? d.totalReplyCount : null);
+        setDiscussionCursor(typeof d.nextCursor === "string" ? d.nextCursor : null);
       })
       .catch(() => {});
     return () => {
@@ -1958,15 +1997,25 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
   }, [slug]);
 
   // باز/هایلایت‌کردن یک گفت‌وگوی مشخص وقتی از داشبورد/اعلان آمده‌ایم (?discussion=ID)
-  const [highlightDbId, setHighlightDbId] = useState<string | null>(null);
   useEffect(() => scheduleEffectTask(() => {
-    const id = new URLSearchParams(window.location.search).get("discussion");
+    const id = readDiscussionDeepLinkId();
     if (id) setHighlightDbId(id);
   }), [slug]);
   useEffect(() => {
-    if (!highlightDbId) return;
-    // فقط هایلایت کن؛ هنگام ورود به صفحه جزئیات، صفحه باید از بالا باز شود.
-  }, [highlightDbId, discussionItems.length]);
+    if (!highlightDbId || hasHighlightedDiscussion) return;
+    const controller = new AbortController();
+    fetch(`/api/needs/${encodeURIComponent(slug)}/discussions?discussion=${encodeURIComponent(highlightDbId)}`, { credentials: "include", signal: controller.signal })
+      .then((response) => response.json())
+      .then((data: { discussions?: NeedDiscussionApiItem[] }) => {
+        if (controller.signal.aborted || !data.discussions?.length) return;
+        setDiscussionItems((current) => [...current, ...(data.discussions ?? []).filter((item) => !current.some((existing) => existing.dbId === item.id)).map((item) => discussionApiToComment(item, nextServerDiscussionId.current--))]);
+      }).catch(() => undefined);
+    return () => controller.abort();
+  }, [highlightDbId, hasHighlightedDiscussion, slug]);
+  useEffect(() => {
+    if (!highlightDbId || !hasHighlightedDiscussion) return;
+    return scrollToDiscussionDeepLink(highlightDbId);
+  }, [highlightDbId, hasHighlightedDiscussion]);
 
   const addDiscussion = async () => {
     const text = newCommentText.trim();
@@ -1993,6 +2042,7 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
       }
       const data = await res.json();
       if (res.ok && data.discussion) {
+        setDiscussionTotal((current) => current === null ? null : current + 1);
         setDiscussionItems((current) => current.map((c) => (c.id === tempId ? {
           ...c,
           dbId: data.discussion.id,
@@ -2076,9 +2126,10 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
       };
       setDiscussionItems((current) =>
         current.map((comment) =>
-          comment.id === commentId ? { ...comment, replies: [...comment.replies, nextReply] } : comment,
+          comment.id === commentId ? { ...comment, replyCount: (comment.replyCount ?? comment.replies.length) + 1, replies: [...comment.replies, nextReply] } : comment,
         ),
       );
+      setReplyTotal((current) => current === null ? null : current + 1);
       setReplyText("");
       setReplyingToId(null);
       setOpenReplyIds((current) => (current.includes(commentId) ? current : [...current, commentId]));
@@ -2148,7 +2199,7 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
     <main dir="rtl" className="persian-ui min-h-screen bg-[#f9f7fe] text-[#151126]">
       <GlobalAnimations />
 
-      <div className="mx-auto mt-17 w-full max-w-[1560px] px-3 py-4 sm:px-5 sm:py-6 lg:px-8 lg:py-8">
+      <div className="mx-auto mt-7 w-full max-w-[1560px] px-3 py-4 sm:px-5 sm:py-6 lg:px-8 lg:py-8">
         <EntityBreadcrumb
           className="mb-3 sm:mb-4"
           items={[
@@ -2966,6 +3017,10 @@ export default function NeedDetailsClient({ initialNeed }: { initialNeed: NeedDe
                   <p className="mt-2 text-xs font-bold text-slate-500">فیلترها را تغییر بده یا اولین گفت‌وگوی مرتبط را ثبت کن.</p>
                 </div>
               )}
+                <DiscussionPager<NeedDiscussionApiItem> endpoint={`/api/needs/${encodeURIComponent(slug)}/discussions`}
+                  initialCursor={discussionCursor} onCursor={setDiscussionCursor} field="discussions" label="گفت‌وگوهای بیشتر"
+                  onPage={(items) => setDiscussionItems((current) => [...current, ...items.filter((item) => !current.some((existing) => existing.dbId === item.id)).map((item) => discussionApiToComment(item, nextServerDiscussionId.current--))])} />
+
             </div>
           </div>
         </div>

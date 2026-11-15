@@ -1,3 +1,4 @@
+import { withPublicDiscoveryMutation } from "@/lib/cache/public-discovery";
 import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth/session";
 import { readBoundedJsonObject } from "@/lib/http/bounded-json";
@@ -23,6 +24,7 @@ export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string; memberId: string }> },
 ) {
+  return withPublicDiscoveryMutation(async () => {
   return withWorkspaceErrors(
     "app/api/me/workspaces/[id]/members/[memberId]/route.ts:PATCH",
     "تغییر نقش دسترسی",
@@ -47,12 +49,15 @@ export async function PATCH(
       return json({ ok: true, member });
     },
   );
+
+  });
 }
 
 export async function DELETE(
   request: Request,
   { params }: { params: Promise<{ id: string; memberId: string }> },
 ) {
+  return withPublicDiscoveryMutation(async () => {
   return withWorkspaceErrors(
     "app/api/me/workspaces/[id]/members/[memberId]/route.ts:DELETE",
     "لغو دسترسی",
@@ -76,4 +81,6 @@ export async function DELETE(
       });
     },
   );
+
+  });
 }

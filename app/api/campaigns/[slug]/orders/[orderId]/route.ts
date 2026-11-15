@@ -1,3 +1,4 @@
+import { withPublicDiscoveryMutation } from "@/lib/cache/public-discovery";
 import { readBoundedJsonObject } from "@/lib/http/bounded-json";
 import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
@@ -35,6 +36,7 @@ function statusLabel(value: string) {
 const MAX_BODY_BYTES = 8192;
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ slug: string; orderId: string }> }) {
+  return withPublicDiscoveryMutation(async () => {
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ error: "ابتدا وارد شو." }, { status: 401 });
   const limited = await authenticatedWriteRateLimit("campaign-order-update", userId, { limit: 60 });
@@ -142,5 +144,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ sl
         requiresShipping: order.rewardKind != null ? order.rewardRequiresShipping : Boolean(order.reward?.requiresShipping),
       },
     },
+  });
+
   });
 }

@@ -1,0 +1,590 @@
+{
+  "reviewedAt": "2026-11-15",
+  "projectRef": "gwsamcgoxpszwkfhfbzk",
+  "readOnly": true,
+  "scope": "Representative bounded SELECT plans and cumulative PostgreSQL metadata, not a load test or post-release benchmark",
+  "tables": [
+    {
+      "rows": 13,
+      "table": "products",
+      "seq_scans": 271288,
+      "index_scans": 391249
+    },
+    {
+      "rows": 2,
+      "table": "discussions",
+      "seq_scans": 51293,
+      "index_scans": 5110
+    },
+    {
+      "rows": 0,
+      "table": "discussion_replies",
+      "seq_scans": 1420,
+      "index_scans": 2845
+    },
+    {
+      "rows": 4,
+      "table": "needs",
+      "seq_scans": 180913,
+      "index_scans": 449240
+    },
+    {
+      "rows": 2,
+      "table": "campaigns",
+      "seq_scans": 167777,
+      "index_scans": 38663
+    },
+    {
+      "rows": 34,
+      "table": "entity_interactions",
+      "seq_scans": 1106599,
+      "index_scans": 32088
+    },
+    {
+      "rows": 629,
+      "table": "background_jobs",
+      "seq_scans": 127,
+      "index_scans": 18945
+    },
+    {
+      "rows": 90,
+      "table": "media_upload_sessions",
+      "seq_scans": 74,
+      "index_scans": 1919
+    },
+    {
+      "rows": 0,
+      "table": "workspace_followers",
+      "seq_scans": 61,
+      "index_scans": 34468
+    },
+    {
+      "rows": 156,
+      "table": "notification_events",
+      "seq_scans": 67,
+      "index_scans": 3818
+    }
+  ],
+  "indexes": [
+    {
+      "name": "background_jobs_pkey",
+      "table": "background_jobs",
+      "definition": "CREATE UNIQUE INDEX background_jobs_pkey ON public.background_jobs USING btree (id)"
+    },
+    {
+      "name": "background_jobs_dedupeKey_key",
+      "table": "background_jobs",
+      "definition": "CREATE UNIQUE INDEX \"background_jobs_dedupeKey_key\" ON public.background_jobs USING btree (\"dedupeKey\")"
+    },
+    {
+      "name": "background_jobs_status_runAt_priority_createdAt_idx",
+      "table": "background_jobs",
+      "definition": "CREATE INDEX \"background_jobs_status_runAt_priority_createdAt_idx\" ON public.background_jobs USING btree (status, \"runAt\", priority DESC, \"createdAt\")"
+    },
+    {
+      "name": "background_jobs_type_status_runAt_idx",
+      "table": "background_jobs",
+      "definition": "CREATE INDEX \"background_jobs_type_status_runAt_idx\" ON public.background_jobs USING btree (type, status, \"runAt\")"
+    },
+    {
+      "name": "background_jobs_lockedAt_idx",
+      "table": "background_jobs",
+      "definition": "CREATE INDEX \"background_jobs_lockedAt_idx\" ON public.background_jobs USING btree (\"lockedAt\")"
+    },
+    {
+      "name": "campaigns_pkey",
+      "table": "campaigns",
+      "definition": "CREATE UNIQUE INDEX campaigns_pkey ON public.campaigns USING btree (id)"
+    },
+    {
+      "name": "campaigns_slug_key",
+      "table": "campaigns",
+      "definition": "CREATE UNIQUE INDEX campaigns_slug_key ON public.campaigns USING btree (slug)"
+    },
+    {
+      "name": "campaigns_status_idx",
+      "table": "campaigns",
+      "definition": "CREATE INDEX campaigns_status_idx ON public.campaigns USING btree (status)"
+    },
+    {
+      "name": "campaigns_lifecycleStatus_endAt_idx",
+      "table": "campaigns",
+      "definition": "CREATE INDEX \"campaigns_lifecycleStatus_endAt_idx\" ON public.campaigns USING btree (\"lifecycleStatus\", \"endAt\")"
+    },
+    {
+      "name": "campaigns_scheduledPublishAt_idx",
+      "table": "campaigns",
+      "definition": "CREATE INDEX \"campaigns_scheduledPublishAt_idx\" ON public.campaigns USING btree (\"scheduledPublishAt\")"
+    },
+    {
+      "name": "campaigns_productId_idx",
+      "table": "campaigns",
+      "definition": "CREATE INDEX \"campaigns_productId_idx\" ON public.campaigns USING btree (\"productId\")"
+    },
+    {
+      "name": "campaigns_needId_idx",
+      "table": "campaigns",
+      "definition": "CREATE INDEX \"campaigns_needId_idx\" ON public.campaigns USING btree (\"needId\")"
+    },
+    {
+      "name": "campaigns_metadata_gin_idx",
+      "table": "campaigns",
+      "definition": "CREATE INDEX campaigns_metadata_gin_idx ON public.campaigns USING gin (metadata)"
+    },
+    {
+      "name": "campaigns_search_document_gin_idx",
+      "table": "campaigns",
+      "definition": "CREATE INDEX campaigns_search_document_gin_idx ON public.campaigns USING gin (search_document)"
+    },
+    {
+      "name": "campaigns_search_title_trgm_idx",
+      "table": "campaigns",
+      "definition": "CREATE INDEX campaigns_search_title_trgm_idx ON public.campaigns USING gin (search_title_normalized gin_trgm_ops)"
+    },
+    {
+      "name": "campaigns_search_text_trgm_idx",
+      "table": "campaigns",
+      "definition": "CREATE INDEX campaigns_search_text_trgm_idx ON public.campaigns USING gin (search_text_normalized gin_trgm_ops)"
+    },
+    {
+      "name": "campaigns_ownerWorkspaceId_lifecycleStatus_updatedAt_idx",
+      "table": "campaigns",
+      "definition": "CREATE INDEX \"campaigns_ownerWorkspaceId_lifecycleStatus_updatedAt_idx\" ON public.campaigns USING btree (\"ownerWorkspaceId\", \"lifecycleStatus\", \"updatedAt\")"
+    },
+    {
+      "name": "campaigns_createdByUserId_createdAt_idx",
+      "table": "campaigns",
+      "definition": "CREATE INDEX \"campaigns_createdByUserId_createdAt_idx\" ON public.campaigns USING btree (\"createdByUserId\", \"createdAt\")"
+    },
+    {
+      "name": "discussion_replies_discussionId_idx",
+      "table": "discussion_replies",
+      "definition": "CREATE INDEX \"discussion_replies_discussionId_idx\" ON public.discussion_replies USING btree (\"discussionId\")"
+    },
+    {
+      "name": "discussion_replies_pkey",
+      "table": "discussion_replies",
+      "definition": "CREATE UNIQUE INDEX discussion_replies_pkey ON public.discussion_replies USING btree (id)"
+    },
+    {
+      "name": "discussions_pkey",
+      "table": "discussions",
+      "definition": "CREATE UNIQUE INDEX discussions_pkey ON public.discussions USING btree (id)"
+    },
+    {
+      "name": "discussions_productId_idx",
+      "table": "discussions",
+      "definition": "CREATE INDEX \"discussions_productId_idx\" ON public.discussions USING btree (\"productId\")"
+    },
+    {
+      "name": "discussions_campaignId_idx",
+      "table": "discussions",
+      "definition": "CREATE INDEX \"discussions_campaignId_idx\" ON public.discussions USING btree (\"campaignId\")"
+    },
+    {
+      "name": "discussions_needId_idx",
+      "table": "discussions",
+      "definition": "CREATE INDEX \"discussions_needId_idx\" ON public.discussions USING btree (\"needId\")"
+    },
+    {
+      "name": "discussions_createdAt_brin_idx",
+      "table": "discussions",
+      "definition": "CREATE INDEX \"discussions_createdAt_brin_idx\" ON public.discussions USING brin (\"createdAt\")"
+    },
+    {
+      "name": "discussions_workspaceId_idx",
+      "table": "discussions",
+      "definition": "CREATE INDEX \"discussions_workspaceId_idx\" ON public.discussions USING btree (\"workspaceId\")"
+    },
+    {
+      "name": "entity_interactions_pkey",
+      "table": "entity_interactions",
+      "definition": "CREATE UNIQUE INDEX entity_interactions_pkey ON public.entity_interactions USING btree (id)"
+    },
+    {
+      "name": "entity_interactions_entityType_slug_type_idx",
+      "table": "entity_interactions",
+      "definition": "CREATE INDEX \"entity_interactions_entityType_slug_type_idx\" ON public.entity_interactions USING btree (\"entityType\", slug, type)"
+    },
+    {
+      "name": "entity_interactions_userId_entityType_slug_type_key",
+      "table": "entity_interactions",
+      "definition": "CREATE UNIQUE INDEX \"entity_interactions_userId_entityType_slug_type_key\" ON public.entity_interactions USING btree (\"userId\", \"entityType\", slug, type)"
+    },
+    {
+      "name": "entity_interactions_createdAt_brin_idx",
+      "table": "entity_interactions",
+      "definition": "CREATE INDEX \"entity_interactions_createdAt_brin_idx\" ON public.entity_interactions USING brin (\"createdAt\")"
+    },
+    {
+      "name": "entity_interactions_productId_type_createdAt_idx",
+      "table": "entity_interactions",
+      "definition": "CREATE INDEX \"entity_interactions_productId_type_createdAt_idx\" ON public.entity_interactions USING btree (\"productId\", type, \"createdAt\")"
+    },
+    {
+      "name": "entity_interactions_product_user_type_key",
+      "table": "entity_interactions",
+      "definition": "CREATE UNIQUE INDEX entity_interactions_product_user_type_key ON public.entity_interactions USING btree (\"userId\", \"productId\", type) WHERE ((\"entityType\" = 'product'::text) AND (\"productId\" IS NOT NULL))"
+    },
+    {
+      "name": "needs_pkey",
+      "table": "needs",
+      "definition": "CREATE UNIQUE INDEX needs_pkey ON public.needs USING btree (id)"
+    },
+    {
+      "name": "needs_slug_key",
+      "table": "needs",
+      "definition": "CREATE UNIQUE INDEX needs_slug_key ON public.needs USING btree (slug)"
+    },
+    {
+      "name": "needs_status_idx",
+      "table": "needs",
+      "definition": "CREATE INDEX needs_status_idx ON public.needs USING btree (status)"
+    },
+    {
+      "name": "needs_metadata_gin_idx",
+      "table": "needs",
+      "definition": "CREATE INDEX needs_metadata_gin_idx ON public.needs USING gin (metadata)"
+    },
+    {
+      "name": "needs_search_document_gin_idx",
+      "table": "needs",
+      "definition": "CREATE INDEX needs_search_document_gin_idx ON public.needs USING gin (search_document)"
+    },
+    {
+      "name": "needs_contentKind_status_updatedAt_idx",
+      "table": "needs",
+      "definition": "CREATE INDEX \"needs_contentKind_status_updatedAt_idx\" ON public.needs USING btree (\"contentKind\", status, \"updatedAt\" DESC)"
+    },
+    {
+      "name": "needs_search_title_trgm_idx",
+      "table": "needs",
+      "definition": "CREATE INDEX needs_search_title_trgm_idx ON public.needs USING gin (search_title_normalized gin_trgm_ops)"
+    },
+    {
+      "name": "needs_search_text_trgm_idx",
+      "table": "needs",
+      "definition": "CREATE INDEX needs_search_text_trgm_idx ON public.needs USING gin (search_text_normalized gin_trgm_ops)"
+    },
+    {
+      "name": "needs_ownerWorkspaceId_status_updatedAt_idx",
+      "table": "needs",
+      "definition": "CREATE INDEX \"needs_ownerWorkspaceId_status_updatedAt_idx\" ON public.needs USING btree (\"ownerWorkspaceId\", status, \"updatedAt\")"
+    },
+    {
+      "name": "needs_createdByUserId_createdAt_idx",
+      "table": "needs",
+      "definition": "CREATE INDEX \"needs_createdByUserId_createdAt_idx\" ON public.needs USING btree (\"createdByUserId\", \"createdAt\")"
+    },
+    {
+      "name": "needs_submissionKey_key",
+      "table": "needs",
+      "definition": "CREATE UNIQUE INDEX \"needs_submissionKey_key\" ON public.needs USING btree (\"submissionKey\")"
+    },
+    {
+      "name": "notification_events_pkey",
+      "table": "notification_events",
+      "definition": "CREATE UNIQUE INDEX notification_events_pkey ON public.notification_events USING btree (id)"
+    },
+    {
+      "name": "notification_events_eventKey_key",
+      "table": "notification_events",
+      "definition": "CREATE UNIQUE INDEX \"notification_events_eventKey_key\" ON public.notification_events USING btree (\"eventKey\")"
+    },
+    {
+      "name": "notification_events_type_occurredAt_idx",
+      "table": "notification_events",
+      "definition": "CREATE INDEX \"notification_events_type_occurredAt_idx\" ON public.notification_events USING btree (type, \"occurredAt\")"
+    },
+    {
+      "name": "notification_events_entityType_entityId_occurredAt_idx",
+      "table": "notification_events",
+      "definition": "CREATE INDEX \"notification_events_entityType_entityId_occurredAt_idx\" ON public.notification_events USING btree (\"entityType\", \"entityId\", \"occurredAt\")"
+    },
+    {
+      "name": "notification_events_ownerUserId_occurredAt_idx",
+      "table": "notification_events",
+      "definition": "CREATE INDEX \"notification_events_ownerUserId_occurredAt_idx\" ON public.notification_events USING btree (\"ownerUserId\", \"occurredAt\")"
+    },
+    {
+      "name": "products_pkey",
+      "table": "products",
+      "definition": "CREATE UNIQUE INDEX products_pkey ON public.products USING btree (id)"
+    },
+    {
+      "name": "products_slug_key",
+      "table": "products",
+      "definition": "CREATE UNIQUE INDEX products_slug_key ON public.products USING btree (slug)"
+    },
+    {
+      "name": "products_status_idx",
+      "table": "products",
+      "definition": "CREATE INDEX products_status_idx ON public.products USING btree (status)"
+    },
+    {
+      "name": "products_gallery_gin_idx",
+      "table": "products",
+      "definition": "CREATE INDEX products_gallery_gin_idx ON public.products USING gin (gallery)"
+    },
+    {
+      "name": "products_metadata_gin_idx",
+      "table": "products",
+      "definition": "CREATE INDEX products_metadata_gin_idx ON public.products USING gin (metadata)"
+    },
+    {
+      "name": "products_search_title_trgm_idx",
+      "table": "products",
+      "definition": "CREATE INDEX products_search_title_trgm_idx ON public.products USING gin (search_title_normalized gin_trgm_ops)"
+    },
+    {
+      "name": "products_ownerWorkspaceId_status_updatedAt_idx",
+      "table": "products",
+      "definition": "CREATE INDEX \"products_ownerWorkspaceId_status_updatedAt_idx\" ON public.products USING btree (\"ownerWorkspaceId\", status, \"updatedAt\")"
+    },
+    {
+      "name": "products_createdByUserId_createdAt_idx",
+      "table": "products",
+      "definition": "CREATE INDEX \"products_createdByUserId_createdAt_idx\" ON public.products USING btree (\"createdByUserId\", \"createdAt\")"
+    },
+    {
+      "name": "products_status_publishedAt_id_idx",
+      "table": "products",
+      "definition": "CREATE INDEX \"products_status_publishedAt_id_idx\" ON public.products USING btree (status, \"publishedAt\", id)"
+    },
+    {
+      "name": "products_category_status_updatedAt_id_idx",
+      "table": "products",
+      "definition": "CREATE INDEX \"products_category_status_updatedAt_id_idx\" ON public.products USING btree (category, status, \"updatedAt\", id)"
+    },
+    {
+      "name": "products_scheduledApprovalAt_id_idx",
+      "table": "products",
+      "definition": "CREATE INDEX \"products_scheduledApprovalAt_id_idx\" ON public.products USING btree (((metadata ->> 'scheduledApprovalAt'::text)), id) WHERE (COALESCE((metadata ->> 'scheduledApprovalAt'::text), ''::text) <> ''::text)"
+    },
+    {
+      "name": "products_search_document_gin_idx",
+      "table": "products",
+      "definition": "CREATE INDEX products_search_document_gin_idx ON public.products USING gin (search_document)"
+    },
+    {
+      "name": "products_search_text_trgm_idx",
+      "table": "products",
+      "definition": "CREATE INDEX products_search_text_trgm_idx ON public.products USING gin (search_text_normalized gin_trgm_ops)"
+    },
+    {
+      "name": "workspace_followers_pkey",
+      "table": "workspace_followers",
+      "definition": "CREATE UNIQUE INDEX workspace_followers_pkey ON public.workspace_followers USING btree (id)"
+    },
+    {
+      "name": "workspace_followers_workspaceId_userId_key",
+      "table": "workspace_followers",
+      "definition": "CREATE UNIQUE INDEX \"workspace_followers_workspaceId_userId_key\" ON public.workspace_followers USING btree (\"workspaceId\", \"userId\")"
+    },
+    {
+      "name": "workspace_followers_userId_createdAt_idx",
+      "table": "workspace_followers",
+      "definition": "CREATE INDEX \"workspace_followers_userId_createdAt_idx\" ON public.workspace_followers USING btree (\"userId\", \"createdAt\")"
+    },
+    {
+      "name": "workspace_followers_workspaceId_createdAt_idx",
+      "table": "workspace_followers",
+      "definition": "CREATE INDEX \"workspace_followers_workspaceId_createdAt_idx\" ON public.workspace_followers USING btree (\"workspaceId\", \"createdAt\")"
+    }
+  ],
+  "plans": {
+    "products": {
+      "planningMs": 24.87,
+      "executionMs": 2.289,
+      "sharedReadBlocks": 0,
+      "tempWrittenBlocks": 0,
+      "nodes": [
+        {
+          "node": "Limit",
+          "rows": 8
+        },
+        {
+          "node": "Sort",
+          "rows": 8
+        },
+        {
+          "node": "Nested Loop",
+          "rows": 8
+        },
+        {
+          "node": "Hash Join",
+          "rows": 8
+        },
+        {
+          "node": "Bitmap Heap Scan",
+          "relation": "products",
+          "rows": 8
+        },
+        {
+          "node": "Bitmap Index Scan",
+          "index": "products_status_publishedAt_id_idx",
+          "rows": 8
+        },
+        {
+          "node": "Hash",
+          "rows": 9
+        },
+        {
+          "node": "Subquery Scan",
+          "rows": 9
+        },
+        {
+          "node": "Aggregate",
+          "rows": 9,
+          "diskUsage": 0
+        },
+        {
+          "node": "Seq Scan",
+          "relation": "entity_interactions",
+          "rows": 28
+        },
+        {
+          "node": "Materialize",
+          "rows": 1
+        },
+        {
+          "node": "Subquery Scan",
+          "rows": 1
+        },
+        {
+          "node": "Aggregate",
+          "rows": 1,
+          "diskUsage": 0
+        },
+        {
+          "node": "Seq Scan",
+          "relation": "discussions",
+          "rows": 1
+        }
+      ]
+    },
+    "needs": {
+      "planningMs": 14.698,
+      "executionMs": 2.818,
+      "sharedReadBlocks": 0,
+      "tempWrittenBlocks": 0,
+      "nodes": [
+        {
+          "node": "Limit",
+          "rows": 4
+        },
+        {
+          "node": "Sort",
+          "rows": 4
+        },
+        {
+          "node": "Index Scan",
+          "relation": "needs",
+          "index": "needs_contentKind_status_updatedAt_idx",
+          "rows": 4
+        }
+      ]
+    },
+    "interactions": {
+      "planningMs": 6.536,
+      "executionMs": 0.793,
+      "sharedReadBlocks": 0,
+      "tempWrittenBlocks": 0,
+      "nodes": [
+        {
+          "node": "Aggregate",
+          "rows": 20,
+          "diskUsage": 0
+        },
+        {
+          "node": "Seq Scan",
+          "relation": "entity_interactions",
+          "rows": 28
+        }
+      ]
+    }
+  },
+  "queryStatistics": [
+    {
+      "category": "interaction-queries",
+      "calls": 1138564,
+      "total_exec_ms": "37918.11",
+      "weighted_mean_ms": "0.0333"
+    },
+    {
+      "category": "maker-followers",
+      "calls": 34481,
+      "total_exec_ms": "2995.43",
+      "weighted_mean_ms": "0.0869"
+    },
+    {
+      "category": "schema-capabilities",
+      "calls": 12276,
+      "total_exec_ms": "87789.42",
+      "weighted_mean_ms": "7.1513"
+    }
+  ],
+  "largestRelations": [
+    {
+      "table_name": "admin_audit_logs",
+      "estimated_rows": 2873,
+      "total_bytes": 9388032
+    },
+    {
+      "table_name": "admin_records",
+      "estimated_rows": 195,
+      "total_bytes": 1589248
+    },
+    {
+      "table_name": "product_analytics_coverage_problem_signals",
+      "estimated_rows": 1693,
+      "total_bytes": 1335296
+    },
+    {
+      "table_name": "background_jobs",
+      "estimated_rows": 629,
+      "total_bytes": 1007616
+    },
+    {
+      "table_name": "campaigns",
+      "estimated_rows": 2,
+      "total_bytes": 843776
+    },
+    {
+      "table_name": "needs",
+      "estimated_rows": 4,
+      "total_bytes": 786432
+    },
+    {
+      "table_name": "products",
+      "estimated_rows": 13,
+      "total_bytes": 786432
+    },
+    {
+      "table_name": "notification_deliveries",
+      "estimated_rows": 905,
+      "total_bytes": 737280
+    },
+    {
+      "table_name": "media_assets",
+      "estimated_rows": 85,
+      "total_bytes": 393216
+    },
+    {
+      "table_name": "product_analytics_ingestion_stats",
+      "estimated_rows": 669,
+      "total_bytes": 352256
+    },
+    {
+      "table_name": "analytics_events",
+      "estimated_rows": 205,
+      "total_bytes": 319488
+    },
+    {
+      "table_name": "media_upload_sessions",
+      "estimated_rows": 90,
+      "total_bytes": 294912
+    }
+  ],
+  "decision": "Retain existing indexes. No evidence justifies index DDL or data pruning at current volume."
+}

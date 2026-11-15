@@ -1,3 +1,4 @@
+import { withPublicDiscoveryMutation } from "@/lib/cache/public-discovery";
 import { NextResponse } from "next/server";
 import { readBoundedJsonObject } from "@/lib/http/bounded-json";
 import { isValidTextInput } from "@/lib/validation/input-validation";
@@ -70,6 +71,7 @@ async function listPromotions(userId: string, requestedWorkspaceId: string | nul
 }
 
 export async function POST(request: Request) {
+  return withPublicDiscoveryMutation(async () => {
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ ok: false, message: "ابتدا وارد حساب شو." }, { status: 401 });
   const limited = await authenticatedWriteRateLimit("promotion-order", userId, { limit: 20, windowSeconds: 60 * 60 });
@@ -100,6 +102,8 @@ export async function POST(request: Request) {
     }
     throw error;
   }
+
+  });
 }
 
 async function createPromotionOrder({

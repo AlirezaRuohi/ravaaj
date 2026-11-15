@@ -2,7 +2,7 @@ import { Prisma } from "@prisma/client";
 import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/db/prisma";
 import {
-  buildLiveSystemStatus,
+  getSharedLiveSystemStatus,
   type PublicServiceStatus,
   type PublicSystemStatus,
 } from "@/lib/observability/public-system-status";
@@ -61,7 +61,7 @@ const ACTIVE_INCIDENT_WINDOW_MS = 30 * 24 * 60 * 60_000;
 const ADMIN_LIVE_REVALIDATE_SECONDS = 30;
 
 const getCachedAdminLiveSystemStatus = unstable_cache(
-  buildLiveSystemStatus,
+  getSharedLiveSystemStatus,
   ["admin-system-live-v1"],
   { revalidate: ADMIN_LIVE_REVALIDATE_SECONDS },
 );

@@ -1,3 +1,4 @@
+import { withPublicDiscoveryMutation } from "@/lib/cache/public-discovery";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
 import { getSessionUserId } from "@/lib/auth/session";
@@ -19,6 +20,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
 }
 
 export async function POST(_req: Request, { params }: { params: Promise<{ slug: string }> }) {
+  return withPublicDiscoveryMutation(async () => {
   const { slug: rawSlug } = await params;
   const slug = decodeSlug(rawSlug);
   if (!(await publicEntityExists("need", slug))) return NextResponse.json({ message: "نیاز عمومی پیدا نشد." }, { status: 404 });
@@ -37,4 +39,6 @@ export async function POST(_req: Request, { params }: { params: Promise<{ slug: 
   });
 
   return NextResponse.json({ ok: true, ...result });
+
+  });
 }

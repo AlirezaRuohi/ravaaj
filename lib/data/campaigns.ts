@@ -3,6 +3,10 @@ import { PublicRequestError } from "@/lib/http/public-request-error";
 import { PaymentStatus, Prisma, ReviewStatus } from "@prisma/client";
 import type { HamrahiAudienceItem, HamrahiMedia, HamrahiSummary, HamrahiSupportPackage } from "@/lib/ravaj-hamrahi";
 import { prisma } from "@/lib/db/prisma";
+import { publicReadCache } from "@/lib/cache/public-discovery";
+import { retainPublicDiscovery } from "@/lib/data/discovery-visibility";
+import { enqueueMakerPublication } from "@/lib/notifications/maker-publication";
+import { PUBLIC_CAMPAIGN_LIFECYCLES } from "@/lib/campaign-access-policy";
 import { isDatabaseSchemaDriftError } from "@/lib/db/schema-compat";
 import { dbDiscussionLikeInfo, resolveUserDisplay } from "@/lib/data/products";
 import { resolvePersonalUserPlusBadges } from "@/lib/public-profiles/plus-badge";
@@ -484,7 +488,7 @@ export type CampaignListQuery = {
   includeTotal?: boolean;
 };
 
-export async function dbListHamrahiPage(query: CampaignListQuery) {
+async function loadPublicHamrahiPage(query: CampaignListQuery) {
   const page = Math.max(1, Math.trunc(query.page || 1));
   const limit = Math.min(48, Math.max(1, Math.trunc(query.limit || 12)));
   const offset = (page - 1) * limit;
@@ -576,8 +580,8 @@ export async function dbListHamrahiPage(query: CampaignListQuery) {
   }
 
   const rows: CampaignRow[] = workspaceAware
-    ? await prisma.campaign.findMany({ where: { id: { in: ids } }, include: campaignOwnerInclude })
-    : (await prisma.campaign.findMany({ where: { id: { in: ids } }, select: legacyPublicCampaignSelect })).map(hydrateLegacyCampaignRow);
+    ? await prisma.campaign.findMany({ where: { id: { in: ids }, status: { in: PUBLIC_CAMPAIGN_STATUSES }, lifecycleStatus: { in: [...PUBLIC_CAMPAIGN_LIFECYCLES] } }, include: campaignOwnerInclude })
+    : (await prisma.campaign.findMany({ where: { id: { in: ids }, status: { in: PUBLIC_CAMPAIGN_STATUSES }, lifecycleStatus: { in: [...PUBLIC_CAMPAIGN_LIFECYCLES] } }, select: legacyPublicCampaignSelect })).map(hydrateLegacyCampaignRow);
 
   const rowById = new Map(rows.map((row) => [row.id, row] as const));
   const orderedRows = ids.flatMap((id) => rowById.get(id) ? [rowById.get(id)!] : []);
@@ -611,6 +615,19 @@ export async function dbListHamrahiPage(query: CampaignListQuery) {
   }));
   const total = countRows[0]?.count ? Number(countRows[0].count) : 0;
   return { items, total, page, limit, pages: Math.max(1, Math.ceil(total / limit)) };
+}
+
+const cachedPublicHamrahi = publicReadCache("campaign-list", loadPublicHamrahiPage);
+export async function dbListHamrahiPage(query: CampaignListQuery) {
+  query = { page: Number.isFinite(query.page) ? Math.max(1, Math.trunc(query.page!)) : 1,
+    limit: Number.isFinite(query.limit) ? Math.min(48, Math.max(1, Math.trunc(query.limit!))) : 12,
+    q: query.q?.trim() || "", category: query.category === "همه دسته‌بندی‌ها" ? "" : query.category?.trim() || "",
+    stage: query.stage === "همه مرحله‌ها" ? "" : query.stage?.trim() || "", gift: query.gift === "همه هدیه‌ها" ? "" : query.gift?.trim() || "",
+    quick: query.quick ?? "all", sort: query.sort ?? "suggested", includeTotal: query.includeTotal !== false };
+  if (query.q?.trim() || (query.page ?? 1) > 10) return loadPublicHamrahiPage(query);
+  const result = await cachedPublicHamrahi(query);
+  const visible = await retainPublicDiscovery("campaign", result.items);
+  return visible.length === result.items.length ? result : loadPublicHamrahiPage(query);
 }
 
 export async function dbGetHamrahiBySlug(rawSlug: string): Promise<HamrahiSummary | null> {
@@ -1813,8 +1830,11 @@ export async function dbAddCampaignUpdate(slug: string, userId: string, input: {
   if (!title || !body) return { ok: false as const, status: 400, error: "عنوان و متن آپدیت لازم است." };
   const update = await prisma.$transaction(async (tx) => {
     await tx.campaignUpdate.updateMany({ where: { campaignId: c.id }, data: { sortOrder: { increment: 1 } } });
-    return tx.campaignUpdate.create({ data: { campaignId: c.id, title, body, sortOrder: 0 } });
+    const update = await tx.campaignUpdate.create({ data: { campaignId: c.id, title, body, sortOrder: 0 } });
+    await enqueueMakerPublication(tx, "campaign-update", update.id);
+    return update;
   });
+  await kickNotificationDispatch();
   return { ok: true as const, update: { id: update.id, title: update.title, body: update.body, timeAgo: "همین حالا", createdAt: update.publishedAt.toISOString(), sortOrder: update.sortOrder } };
 }
 

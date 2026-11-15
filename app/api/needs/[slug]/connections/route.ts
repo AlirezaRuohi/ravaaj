@@ -1,3 +1,4 @@
+import { withPublicDiscoveryMutation } from "@/lib/cache/public-discovery";
 import { NextResponse } from "next/server";
 import { ReviewStatus, WorkspaceMemberRole } from "@prisma/client";
 import { getSessionUserId } from "@/lib/auth/session";
@@ -328,6 +329,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
 }
 
 export async function POST(request: Request, { params }: { params: Promise<{ slug: string }> }) {
+  return withPublicDiscoveryMutation(async () => {
   const actor = await getActor();
   if (!actor.userId && !actor.isAdmin) return NextResponse.json({ message: "برای افزودن مورد ابتدا وارد شو." }, { status: 401 });
   const limit = await consumeRateLimit({ namespace: "need-connection-write", identifier: actor.userId ?? getClientIp(request), limit: 40, windowSeconds: 10 * 60 });
@@ -348,9 +350,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
     ...result,
     message: pendingReview ? "درخواست اتصال برای بررسی ادمین ثبت شد." : "اتصال ثبت شد.",
   }, { status: pendingReview ? 202 : 200 });
+
+  });
 }
 
 export async function DELETE(request: Request, { params }: { params: Promise<{ slug: string }> }) {
+  return withPublicDiscoveryMutation(async () => {
   const actor = await getActor();
   if (!actor.userId && !actor.isAdmin) return NextResponse.json({ message: "برای مدیریت اتصال ابتدا وارد شو." }, { status: 401 });
   const limit = await consumeRateLimit({ namespace: "need-connection-write", identifier: actor.userId ?? getClientIp(request), limit: 40, windowSeconds: 10 * 60 });
@@ -371,4 +376,6 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ s
     ...result,
     message: pendingReview ? "درخواست جداسازی برای بررسی ادمین ثبت شد." : "اتصال حذف شد.",
   }, { status: pendingReview ? 202 : 200 });
+
+  });
 }

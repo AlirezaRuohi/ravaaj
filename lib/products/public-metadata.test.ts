@@ -25,7 +25,7 @@ const fake = {
     findUnique: async (query: unknown) => { reads.push(query); return row; },
     findMany: detailRead([]),
   },
-  discussion: { findMany: detailRead([]) }, reaction: { groupBy: detailRead([]) },
+  discussion: { findMany: detailRead([]), count: detailRead(0) }, reaction: { groupBy: detailRead([]) },
   entityInteraction: { count: detailRead(0) },
 };
 const singleton = globalThis as typeof globalThis & { prisma?: PrismaClient };

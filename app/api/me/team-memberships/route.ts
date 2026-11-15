@@ -1,3 +1,4 @@
+import { withPublicDiscoveryMutation } from "@/lib/cache/public-discovery";
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth/session";
@@ -25,6 +26,7 @@ export async function GET() {
 }
 
 export async function PATCH(request: Request) {
+  return withPublicDiscoveryMutation(async () => {
   if (!isSameOriginMutation(request)) return json({ message: "Origin درخواست معتبر نیست." }, 403);
   const userId = await getSessionUserId();
   if (!userId) return json({ message: "ابتدا وارد رواج شو." }, 401);
@@ -46,4 +48,6 @@ export async function PATCH(request: Request) {
     const response = publicTeamErrorResponse(error);
     return json(response.body, response.status);
   }
+
+  });
 }

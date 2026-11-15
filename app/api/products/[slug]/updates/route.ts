@@ -1,3 +1,4 @@
+import { withPublicDiscoveryMutation } from "@/lib/cache/public-discovery";
 import { NextResponse } from "next/server";
 import { readBoundedJsonObject } from "@/lib/http/bounded-json";
 import { isValidTextInput } from "@/lib/validation/input-validation";
@@ -8,6 +9,7 @@ import { authenticatedWriteRateLimit } from "@/lib/security/rate-limit";
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request, { params }: { params: Promise<{ slug: string }> }) {
+  return withPublicDiscoveryMutation(async () => {
   const { slug } = await params;
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ message: "ابتدا وارد شو." }, { status: 401 });
@@ -33,5 +35,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
     pendingReview: result.pendingReview,
     requestId: result.requestId,
     message: result.pendingReview ? "به‌روزرسانی برای بررسی ادمین ارسال شد." : "به‌روزرسانی منتشر شد.",
+  });
+
   });
 }
