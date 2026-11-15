@@ -12,10 +12,13 @@ playwright-report
 .env.production
 .env.development
 .env.rawag.docker
-.env.rawag.docker.example
+# Keep the non-secret Docker env template available to build-time release tests.
+!.env.rawag.docker.example
 Dockerfile*
 !Dockerfile.rawag.local
 compose*.yml
 compose*.yaml
+# This local-only Compose file uses placeholders and is inspected by release tests.
+!compose.rawag.local.yml
 *.zip
 .DS_Store
