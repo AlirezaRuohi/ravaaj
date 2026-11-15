@@ -1,3 +1,4 @@
+import { withPublicDiscoveryMutation } from "@/lib/cache/public-discovery";
 import { withWorkspaceErrors } from "@/lib/workspaces/errors";
 import { NextResponse } from "next/server";
 import { readBoundedJsonObject } from "@/lib/http/bounded-json";
@@ -61,6 +62,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  return withPublicDiscoveryMutation(async () => {
   return withWorkspaceErrors("app/api/me/workspaces/route.ts:POST", "ساخت فضای کاری", async () => {
     const userId = await getSessionUserId();
     if (!userId) return noStore({ message: "ابتدا وارد رواج شو." }, 401);
@@ -96,5 +98,7 @@ export async function POST(request: Request) {
       }
       throw error;
     }
+  });
+
   });
 }

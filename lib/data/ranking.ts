@@ -2,6 +2,8 @@ import { PaymentStatus, ReviewStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { campaignPaymentContributionAmount } from "@/lib/payments/reconciliation";
 import { getNeedSignalCountsForSlugs } from "@/lib/data/interactions";
+import { publicReadCache } from "@/lib/cache/public-discovery";
+import { retainPublicDiscovery } from "@/lib/data/discovery-visibility";
 
 const PUBLIC_REVIEW_STATUSES: ReviewStatus[] = [ReviewStatus.approved, ReviewStatus.published];
 
@@ -87,7 +89,7 @@ async function interactionTotals(entityType: "product" | "need" | "campaign"): P
 // ─── محصولات ───────────────────────────────────────────────
 const PRODUCT_WEIGHTS = { vote: 5, support: 4, discussion: 3, follow: 2, reaction: 1.5 } as const;
 
-export async function computeRanking(): Promise<Map<string, RankInfo>> {
+async function loadProductRanking(): Promise<Map<string, RankInfo>> {
   const products = await prisma.product.findMany({
     where: { status: { in: PUBLIC_REVIEW_STATUSES } },
     select: { id: true, slug: true, reactionCount: true, createdAt: true, publishedAt: true },
@@ -165,7 +167,7 @@ function compressedScore(value: number, factor: number) {
   return Math.log1p(Math.max(0, value)) * factor;
 }
 
-export async function computeProductGrowth(): Promise<Map<string, ProductGrowthInfo>> {
+async function loadProductGrowth(): Promise<Map<string, ProductGrowthInfo>> {
   const now = new Date();
   const sevenDaysAgo = new Date(now.getTime() - 7 * 86_400_000);
   const thirtyDaysAgo = new Date(now.getTime() - 30 * 86_400_000);
@@ -244,9 +246,10 @@ export async function computeProductGrowth(): Promise<Map<string, ProductGrowthI
 
 export async function listProductGrowth(): Promise<{ slug: string; growthRank: number; growthScore: number; growthPercent: number }[]> {
   const map = await computeProductGrowth();
-  return [...map.entries()]
+  const rows = [...map.entries()]
     .map(([slug, info]) => ({ slug, growthRank: info.growthRank, growthScore: info.growthScore, growthPercent: info.growthPercent }))
     .sort((a, b) => a.growthRank - b.growthRank);
+  return retainPublicDiscovery("product", rows);
 }
 
 export async function getProductRank(slug: string): Promise<RankInfo | null> {
@@ -255,7 +258,7 @@ export async function getProductRank(slug: string): Promise<RankInfo | null> {
 
 export async function listRankedProducts(): Promise<{ slug: string; rank: number; score: number }[]> {
   const map = await computeRanking();
-  return [...map.entries()].map(([slug, info]) => ({ slug, rank: info.rank, score: info.score })).sort((a, b) => a.rank - b.rank);
+  return retainPublicDiscovery("product", [...map.entries()].map(([slug, info]) => ({ slug, rank: info.rank, score: info.score })).sort((a, b) => a.rank - b.rank));
 }
 
 // ─── نیازها («کاش یکی می‌ساخت») ─────────────────────────────
@@ -277,7 +280,7 @@ function freshnessBonus(createdAt: Date, now = new Date()) {
   return Math.max(0, 18 - Math.log1p(age) * NEED_WEIGHTS.freshness);
 }
 
-export async function computeNeedRanking(): Promise<Map<string, RankInfo>> {
+async function loadNeedRanking(): Promise<Map<string, RankInfo>> {
   const allNeeds = await prisma.need.findMany({
     where: { contentKind: "need", status: { in: PUBLIC_REVIEW_STATUSES } },
     select: {
@@ -333,14 +336,14 @@ export async function getNeedRank(slug: string): Promise<RankInfo | null> {
 
 export async function listRankedNeeds(): Promise<{ slug: string; rank: number; score: number }[]> {
   const map = await computeNeedRanking();
-  return [...map.entries()].map(([slug, info]) => ({ slug, rank: info.rank, score: Number(info.score.toFixed(2)) })).sort((a, b) => a.rank - b.rank);
+  return retainPublicDiscovery("need", [...map.entries()].map(([slug, info]) => ({ slug, rank: info.rank, score: Number(info.score.toFixed(2)) })).sort((a, b) => a.rank - b.rank));
 }
 
 // ─── همراهی‌ها (campaign) ───────────────────────────────────
 // پیشرفت مالی و تعداد همراهان واقعی محرک اصلی رتبه‌اند.
 const CAMPAIGN_WEIGHTS = { support: 4, supporter: 3, follow: 2, save: 1, progress: 0.2 } as const;
 
-export async function computeCampaignRanking(): Promise<Map<string, RankInfo>> {
+async function loadCampaignRanking(): Promise<Map<string, RankInfo>> {
   const campaigns = await prisma.campaign.findMany({
     where: { status: { in: PUBLIC_REVIEW_STATUSES } },
     select: { id: true, slug: true, targetAmount: true, createdAt: true },
@@ -392,5 +395,10 @@ export async function getCampaignRank(slug: string): Promise<RankInfo | null> {
 
 export async function listRankedCampaigns(): Promise<{ slug: string; rank: number; score: number }[]> {
   const map = await computeCampaignRanking();
-  return [...map.entries()].map(([slug, info]) => ({ slug, rank: info.rank, score: info.score })).sort((a, b) => a.rank - b.rank);
+  return retainPublicDiscovery("campaign", [...map.entries()].map(([slug, info]) => ({ slug, rank: info.rank, score: info.score })).sort((a, b) => a.rank - b.rank));
 }
+
+export const computeRanking = publicReadCache("product-ranking", loadProductRanking, 15);
+export const computeProductGrowth = publicReadCache("product-growth", loadProductGrowth, 15);
+export const computeNeedRanking = publicReadCache("need-ranking", loadNeedRanking, 15);
+export const computeCampaignRanking = publicReadCache("campaign-ranking", loadCampaignRanking, 15);

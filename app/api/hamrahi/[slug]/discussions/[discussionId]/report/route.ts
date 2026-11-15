@@ -1,3 +1,4 @@
+import { withPublicDiscoveryMutation } from "@/lib/cache/public-discovery";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
 import { getSessionUserId } from "@/lib/auth/session";
@@ -6,6 +7,7 @@ import { dbGetCampaignAccess } from "@/lib/data/campaign-access";
 import { consumeRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
 
 export async function POST(request: Request, { params }: { params: Promise<{ slug: string; discussionId: string }> }) {
+  return withPublicDiscoveryMutation(async () => {
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ error: "ابتدا وارد شو." }, { status: 401 });
   const limit = await consumeRateLimit({ namespace: "campaign-discussion-report", identifier: userId, limit: 12, windowSeconds: 60 * 60 });
@@ -30,4 +32,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
     throw error;
   }
   return NextResponse.json({ ok: true });
+
+  });
 }

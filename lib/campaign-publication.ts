@@ -1,4 +1,5 @@
 import { Prisma, ReviewStatus } from "@prisma/client";
+import { enqueueMakerPublication } from "@/lib/notifications/maker-publication";
 import { calculateEndAt } from "@/lib/campaign-finance";
 import { normalizeCampaignDuration, normalizeFundingModel } from "@/lib/campaign-taxonomy";
 import { isCreatorSettlementVerified } from "@/lib/campaign-settlement";
@@ -190,6 +191,7 @@ export async function publishCampaignLifecycle(
       metadata: nextMetadata as Prisma.InputJsonValue,
     },
   });
+  await enqueueMakerPublication(tx, "campaign", campaign.id);
   return { campaign: updated, paymentEnabled, settlementVerified, paymentPreference };
 }
 

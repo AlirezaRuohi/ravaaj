@@ -6,6 +6,7 @@ import { RuntimeImage } from "@/components/media/RuntimeImage";
 import { ResilientImage } from "@/components/media/ResilientImage";
 import Link from "next/link";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
+import { LIST_SEARCH_DELAY_MS, startListRequest } from "@/lib/http/list-request";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ArrowLeft,
@@ -244,7 +245,9 @@ function useResponsivePageSize() {
   return pageSize;
 }
 
-export default function Needs({ initialNeeds }: { initialNeeds: ApiNeed[] }) {
+export default function Needs({ initialNeeds, initialDataLoaded = true, initialTotal = initialNeeds.length, initialStatuses = [] }: {
+  initialNeeds: ApiNeed[]; initialDataLoaded?: boolean; initialTotal?: number; initialStatuses?: string[];
+}) {
   const [activeCategory, setActiveCategory] = useState<NeedCategory>("همه نیازها");
   const [activeStatuses, setActiveStatuses] = useState<NeedStatus[]>([]);
   const [sort, setSort] = useState<SortKey>("today");
@@ -255,66 +258,35 @@ export default function Needs({ initialNeeds }: { initialNeeds: ApiNeed[] }) {
   // نیازها فقط از دیتابیس خوانده می‌شوند؛ داده نمونه یا fallback نمایشی نداریم.
   const [realNeeds, setRealNeeds] = useState<Need[]>(() => initialNeeds.map(apiToNeed));
   const [isLoadingNeeds, setIsLoadingNeeds] = useState(false);
-  const isInitialHydrationRef = useRef(true);
+  const [totalNeeds, setTotalNeeds] = useState(initialTotal);
+  const totalPages = Math.max(1, Math.ceil(totalNeeds / itemsPerPage));
+  const [needStatuses, setNeedStatuses] = useState<NeedStatus[]>(initialStatuses);
+  const hasRequested = useRef(false);
   useEffect(() => {
-    let active = true;
-    const isInitialHydration = isInitialHydrationRef.current;
-    isInitialHydrationRef.current = false;
-    const cancelLoadingUpdate = isInitialHydration
-      ? () => undefined
-      : scheduleEffectTask(() => setIsLoadingNeeds(true));
-    fetch("/api/needs?includeMine=1", { cache: "no-store", credentials: "include" })
-      .then(async (response) => {
+    if (initialDataLoaded && !hasRequested.current && currentPage === 1 && itemsPerPage <= 12 &&
+      activeCategory === "همه نیازها" && activeStatuses.length === 0 && !searchQuery.trim() && sort === "today") return;
+    const params = new URLSearchParams({ includeMine: "1", page: String(currentPage), limit: String(itemsPerPage),
+      q: searchQuery.trim(), category: activeCategory, status: activeStatuses.join(","), sort });
+    return startListRequest({
+      delayMs: searchQuery.trim() ? LIST_SEARCH_DELAY_MS : 0,
+      onStart: () => { hasRequested.current = true; setIsLoadingNeeds(true); },
+      request: async (signal) => {
+        const response = await fetch(`/api/needs?${params}`, { cache: "no-store", credentials: "include", signal });
         if (!response.ok) throw new Error("دریافت نیازها ناموفق بود.");
-        return response.json();
-      })
-      .then((d) => {
-        if (active) setRealNeeds(Array.isArray(d.needs) ? (d.needs as ApiNeed[]).map(apiToNeed) : []);
-      })
-      .catch(() => {
-        // محتوای عمومی رندرشده روی سرور را در خطای موقت API حفظ می‌کنیم.
-      })
-      .finally(() => { if (active) setIsLoadingNeeds(false); });
-    return () => {
-      active = false;
-      cancelLoadingUpdate();
-    };
-  }, []);
-  const needs = realNeeds;
-  const needStatuses: NeedStatus[] = [...new Set(needs.map((need) => need.status).filter(Boolean))];
-
-  const filteredNeeds = useMemo(() => {
-    const normalizedSearch = searchQuery.trim().toLowerCase();
-
-    return needs
-      .filter((need) => activeCategory === "همه نیازها" || need.category === activeCategory)
-      .filter((need) => activeStatuses.length === 0 || activeStatuses.includes(need.status))
-      .filter((need) => {
-        if (!normalizedSearch) return true;
-
-        return [need.title, need.description, need.fullDescription, need.category, need.status]
-          .join(" ")
-          .toLowerCase()
-          .includes(normalizedSearch);
-      })
-      .sort((a, b) => {
-        if (sort === "support") return b.supportCount - a.supportCount;
-        if (sort === "fund") return b.collectedAmount - a.collectedAmount;
-        if (sort === "ready") return b.readyCount - a.readyCount;
-        if (sort === "newest") {
-          return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
-        }
-
-        return (b.rankScore || 0) - (a.rankScore || 0);
-      });
-  }, [needs, activeCategory, activeStatuses, searchQuery, sort]);
-
-  const totalPages = Math.max(1, Math.ceil(filteredNeeds.length / itemsPerPage));
+        return response.json() as Promise<{ needs?: ApiNeed[]; availableStatuses?: string[]; pagination?: { total: number; pages: number; page: number } }>;
+      },
+      onSuccess: (data) => {
+        setRealNeeds((data.needs ?? []).map(apiToNeed));
+        setTotalNeeds(data.pagination?.total ?? 0);
+        setNeedStatuses(data.availableStatuses ?? []);
+        if (data.pagination && currentPage > data.pagination.pages) setCurrentPage(data.pagination.page);
+      },
+      onError: () => { /* Keep the last usable page on a transient failure. */ },
+      onSettled: () => setIsLoadingNeeds(false),
+    });
+  }, [activeCategory, activeStatuses, currentPage, initialDataLoaded, itemsPerPage, searchQuery, sort]);
   const safeCurrentPage = Math.min(currentPage, totalPages);
-  const paginatedNeeds = useMemo(() => {
-    const startIndex = (safeCurrentPage - 1) * itemsPerPage;
-    return filteredNeeds.slice(startIndex, startIndex + itemsPerPage);
-  }, [safeCurrentPage, filteredNeeds, itemsPerPage]);
+  const paginatedNeeds = realNeeds.slice(0, itemsPerPage);
 
   useEffect(() => scheduleEffectTask(() => {
     setCurrentPage(1);
@@ -386,7 +358,7 @@ export default function Needs({ initialNeeds }: { initialNeeds: ApiNeed[] }) {
           setSort={setSort}
           searchQuery={searchQuery}
           setSearchQuery={setSearchQuery}
-          resultCount={filteredNeeds.length}
+          resultCount={totalNeeds}
         />
 
         <section id="needs-list" aria-labelledby="needs-list-title" className="relative z-0 mt-4 scroll-mt-28">
@@ -402,7 +374,7 @@ export default function Needs({ initialNeeds }: { initialNeeds: ApiNeed[] }) {
             </div>
           )}
 
-          {!isLoadingNeeds && filteredNeeds.length === 0 ? (
+          {!isLoadingNeeds && totalNeeds === 0 ? (
             <EmptyState
               onReset={() => {
                 setActiveCategory("همه نیازها");
@@ -412,12 +384,12 @@ export default function Needs({ initialNeeds }: { initialNeeds: ApiNeed[] }) {
             />
           ) : null}
 
-          {!isLoadingNeeds && filteredNeeds.length > 0 ? (
+          {!isLoadingNeeds && totalNeeds > 0 ? (
             <PaginationControls
               currentPage={safeCurrentPage}
               totalPages={totalPages}
               itemsPerPage={itemsPerPage}
-              totalItems={filteredNeeds.length}
+              totalItems={totalNeeds}
               onPageChange={setCurrentPage}
             />
           ) : null}

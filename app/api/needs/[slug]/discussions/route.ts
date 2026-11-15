@@ -1,3 +1,5 @@
+import { getEntityDiscussionPage } from "@/lib/data/entity-discussions";
+import { withPublicDiscoveryMutation } from "@/lib/cache/public-discovery";
 import { NextResponse } from "next/server";
 import { readBoundedJsonObject } from "@/lib/http/bounded-json";
 import { isValidTextInput } from "@/lib/validation/input-validation";
@@ -7,14 +9,17 @@ import { consumeRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(_req: Request, { params }: { params: Promise<{ slug: string }> }) {
+export async function GET(request: Request, { params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const userId = await getSessionUserId();
-  const discussions = await dbGetNeedDiscussions(slug, userId ?? undefined);
-  return NextResponse.json({ discussions, loggedIn: Boolean(userId) });
+  const search = new URL(request.url).searchParams;
+  const result = await getEntityDiscussionPage("need", slug, { userId: userId ?? undefined,
+    cursor: search.get("cursor"), id: search.get("discussion")?.slice(0, 180) });
+  return NextResponse.json({ ...result, loggedIn: Boolean(userId) }, { headers: { "Cache-Control": "private, no-store" } });
 }
 
 export async function POST(request: Request, { params }: { params: Promise<{ slug: string }> }) {
+  return withPublicDiscoveryMutation(async () => {
   const { slug } = await params;
   const bodyResult = await readBoundedJsonObject(request, 16 * 1024);
   if (!bodyResult.ok) return NextResponse.json({ message: bodyResult.message }, { status: bodyResult.status });
@@ -31,4 +36,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
   const result = await dbAddNeedDiscussion(slug, { question: body.question as string, tag: typeof body.tag === "string" ? body.tag : undefined, userId });
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
   return NextResponse.json({ discussion: result.data }, { status: 201 });
+
+  });
 }

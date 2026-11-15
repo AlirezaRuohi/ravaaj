@@ -1,3 +1,4 @@
+import { withPublicDiscoveryMutation } from "@/lib/cache/public-discovery";
 import { readBoundedJsonObject } from "@/lib/http/bounded-json";
 import { NextResponse } from "next/server";
 import { getAdminSession } from "@/lib/auth/admin-auth";
@@ -83,6 +84,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  return withPublicDiscoveryMutation(async () => {
   const session = await getAdminSession();
   if (!session) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
 
@@ -181,4 +183,6 @@ export async function POST(request: Request) {
     const status = message.includes("FORBIDDEN") ? 403 : message.includes("NOT_FOUND") ? 404 : 400;
     return NextResponse.json({ error: message }, { status });
   }
+
+  });
 }

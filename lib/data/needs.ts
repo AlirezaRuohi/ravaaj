@@ -2,6 +2,10 @@ import { kickNotificationDispatch, persistContentSubmittedEvents } from "@/lib/n
 import { PublicRequestError } from "@/lib/http/public-request-error";
 import { PaymentStatus, Prisma, ReviewStatus, type Need } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
+import { publicReadCache } from "@/lib/cache/public-discovery";
+import { requestMemo } from "@/lib/cache/request-memo";
+import { readBatches } from "@/lib/pagination/read-batches";
+import { retainPublicDiscovery } from "@/lib/data/discovery-visibility";
 import { isDatabaseSchemaDriftError } from "@/lib/db/schema-compat";
 import { slugify as makeSlug, decodeSlug } from "@/lib/slugify";
 import { getNeedRank } from "@/lib/data/ranking";
@@ -495,7 +499,7 @@ async function findPublicNeedDetailRow(slug: string): Promise<PublicNeedDetailRo
   }
 }
 
-export async function dbGetNeedDetailBySlug(
+async function loadNeedDetailBySlug(
   rawSlug: string,
   options?: { viewerUserId?: string | null },
 ): Promise<NeedDetailView | null> {
@@ -589,6 +593,11 @@ function validatedNeedMediaUrl(value: unknown, label = "رسانه"): string {
 }
 
 function slugify(value: string): string { return makeSlug(value, "need"); }
+
+const memoNeedDetail = requestMemo((slug: string, viewerUserId?: string | null) => loadNeedDetailBySlug(slug, { viewerUserId }));
+export async function dbGetNeedDetailBySlug(rawSlug: string, options?: { viewerUserId?: string | null }) {
+  return memoNeedDetail(decodeSlug(rawSlug), options?.viewerUserId ?? null);
+}
 
 async function uniqueSlug(base: string): Promise<string> {
   let slug = base;
@@ -719,6 +728,8 @@ const NEED_RUNTIME_COLUMNS = [
   "demoUrl",
   "readinessScore",
   "authorUserId",
+  "ownerWorkspaceId",
+  "createdByUserId",
   "wantsCount",
   "testersCount",
   "willingToPayCount",
@@ -731,7 +742,7 @@ const NEED_RUNTIME_COLUMNS = [
   "updatedAt",
 ] as const;
 
-async function readNeedSchemaCapabilities(): Promise<NeedSchemaCapabilities> {
+async function loadNeedSchemaCapabilities(): Promise<NeedSchemaCapabilities> {
   const rows = await prisma.$queryRaw<Array<{ columnName: string }>>(Prisma.sql`
     SELECT column_name AS "columnName"
     FROM information_schema.columns
@@ -744,6 +755,8 @@ async function readNeedSchemaCapabilities(): Promise<NeedSchemaCapabilities> {
   };
 }
 
+const readNeedSchemaCapabilities = publicReadCache("need-schema-capabilities", loadNeedSchemaCapabilities, 60, ["need-schema-capabilities-v1"]);
+
 function needColumn(capabilities: NeedSchemaCapabilities, name: (typeof NEED_RUNTIME_COLUMNS)[number]) {
   return capabilities.columns.has(name);
 }
@@ -753,6 +766,7 @@ async function listLegacyNeedsFromAdminRecords(options: {
   includeOwnerNonPublic: boolean;
   ownerOnly?: boolean;
   limit?: number;
+  after?: { id: string; createdAt: Date };
 }): Promise<Need[]> {
   const [table] = await prisma.$queryRaw<Array<{ exists: boolean }>>(Prisma.sql`
     SELECT to_regclass(current_schema() || '.admin_records') IS NOT NULL AS "exists"
@@ -805,7 +819,8 @@ async function listLegacyNeedsFromAdminRecords(options: {
     FROM "admin_records"
     WHERE "entity" = 'needs'
       AND ${visibilityPredicate}
-    ORDER BY "createdAt" DESC
+      ${options.after ? Prisma.sql`AND ("createdAt", 'legacy_need_' || md5("id")) < (${options.after.createdAt}, ${options.after.id})` : Prisma.empty}
+    ORDER BY "createdAt" DESC, ('legacy_need_' || md5("id")) DESC
     LIMIT ${rowLimit}
   `);
 }
@@ -822,8 +837,9 @@ async function listNeedsWithSchemaCompatibility(options: {
   includeOwnerNonPublic: boolean;
   ownerOnly?: boolean;
   limit?: number;
-}): Promise<Need[]> {
-  const capabilities = await readNeedSchemaCapabilities();
+  after?: { id: string; createdAt: Date };
+}, refreshSchema = false): Promise<Need[]> {
+  const capabilities = await (refreshSchema ? loadNeedSchemaCapabilities() : readNeedSchemaCapabilities());
   const essentialColumns = ["id", "slug", "title"];
   if (!capabilities.tableExists || essentialColumns.some((column) => !capabilities.columns.has(column))) {
     console.error("[needs:list] normalized needs table is missing essential columns; using legacy fallback", {
@@ -874,7 +890,7 @@ async function listNeedsWithSchemaCompatibility(options: {
     ? Prisma.sql`LIMIT 100`
     : requestedLimit
       ? Prisma.sql`LIMIT ${requestedLimit}`
-      : Prisma.empty;
+      : Prisma.sql`LIMIT 100`;
   const orderExpression = has("createdAt") ? Prisma.sql`"createdAt"` : Prisma.sql`"id"`;
 
   return prisma.$queryRaw<Need[]>(Prisma.sql`
@@ -895,6 +911,8 @@ async function listNeedsWithSchemaCompatibility(options: {
       ${has("demoUrl") ? Prisma.sql`"demoUrl"` : Prisma.sql`NULL::text`} AS "demoUrl",
       ${has("readinessScore") ? Prisma.sql`"readinessScore"` : Prisma.sql`NULL::integer`} AS "readinessScore",
       ${authorExpression} AS "authorUserId",
+      ${has("ownerWorkspaceId") ? Prisma.sql`"ownerWorkspaceId"` : Prisma.sql`NULL::text`} AS "ownerWorkspaceId",
+      ${has("createdByUserId") ? Prisma.sql`"createdByUserId"` : Prisma.sql`NULL::text`} AS "createdByUserId",
       ${has("wantsCount") ? Prisma.sql`"wantsCount"` : Prisma.sql`0::integer`} AS "wantsCount",
       ${has("testersCount") ? Prisma.sql`"testersCount"` : Prisma.sql`0::integer`} AS "testersCount",
       ${has("willingToPayCount") ? Prisma.sql`"willingToPayCount"` : Prisma.sql`0::integer`} AS "willingToPayCount",
@@ -908,36 +926,44 @@ async function listNeedsWithSchemaCompatibility(options: {
     FROM "needs"
     WHERE ${contentKindPredicate}
       AND ${visibilityPredicate}
-    ORDER BY ${orderExpression} DESC
+      ${options.after ? has("createdAt")
+        ? Prisma.sql`AND ("createdAt", "id") < (${options.after.createdAt}, ${options.after.id})`
+        : Prisma.sql`AND "id" < ${options.after.id}` : Prisma.empty}
+    ORDER BY ${orderExpression} DESC, "id" DESC
     ${limitClause}
-  `);
+  `).catch((error: unknown) => {
+    if (!refreshSchema && isDatabaseSchemaDriftError(error)) return listNeedsWithSchemaCompatibility(options, true);
+    throw error;
+  });
 }
 
 export async function dbListNeedsForOwner(userId: string) {
   const viewerUserId = str(userId);
   if (!viewerUserId) return [];
 
-  return listNeedsWithSchemaCompatibility({
-    viewerUserId,
-    includeOwnerNonPublic: true,
-    ownerOnly: true,
-  });
+  return readBatches<Need>((after, limit) => listNeedsWithSchemaCompatibility({
+    viewerUserId, includeOwnerNonPublic: true, ownerOnly: true, after, limit,
+  }));
 }
 
 export async function dbListNeedsForWorkspace(workspaceId: string, legacyOwnerUserId?: string | null) {
   const cleanWorkspaceId = str(workspaceId);
   if (!cleanWorkspaceId) return [];
   try {
-    return await prisma.need.findMany({
+    const rows = await readBatches<Need>((after, limit) => prisma.need.findMany({
       where: {
+        ...(after ? { OR: [{ createdAt: { lt: after.createdAt } }, { createdAt: after.createdAt, id: { lt: after.id } }] } : {}),
+        AND: {
         contentKind: "need",
         OR: [
           { ownerWorkspaceId: cleanWorkspaceId },
           ...(legacyOwnerUserId ? [{ ownerWorkspaceId: null, authorUserId: legacyOwnerUserId }] : []),
         ],
+        },
       },
-      orderBy: { updatedAt: "desc" },
-    });
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: limit,
+    }));
+    return rows.sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
   } catch (error) {
     if (!isDatabaseSchemaDriftError(error)) throw error;
     if (!legacyOwnerUserId) return [];
@@ -946,14 +972,16 @@ export async function dbListNeedsForWorkspace(workspaceId: string, legacyOwnerUs
   }
 }
 
-export async function dbListNeeds(options?: {
+async function loadNeeds(options?: {
   viewerUserId?: string | null;
   includeOwnerNonPublic?: boolean;
   limit?: number;
 }) {
   const viewerUserId = str(options?.viewerUserId);
   const includeOwnerNonPublic = Boolean(viewerUserId && options?.includeOwnerNonPublic);
-  const rows = await listNeedsWithSchemaCompatibility({ viewerUserId, includeOwnerNonPublic, limit: options?.limit });
+  const rows = options?.limit
+    ? await listNeedsWithSchemaCompatibility({ viewerUserId, includeOwnerNonPublic, limit: options.limit })
+    : await readBatches<Need>((after, limit) => listNeedsWithSchemaCompatibility({ viewerUserId, includeOwnerNonPublic, after, limit }));
   const visibleRows = rows.filter((row) => {
     const isPublic = PUBLIC_REVIEW_STATUSES.includes(row.status) && metadataIsPublic(asRecord(row.metadata));
     const isOwner = includeOwnerNonPublic && row.authorUserId === viewerUserId;
@@ -971,6 +999,19 @@ export async function dbListNeeds(options?: {
   } catch (error) {
     console.error("[needs:list] interaction enrichment failed; returning stored counters", error);
     return visibleRows;
+  }
+}
+
+const cachedPublicNeeds = publicReadCache("need-list", (limit?: number) => loadNeeds({ limit }));
+export async function dbListNeeds(options?: Parameters<typeof loadNeeds>[0]) {
+  if (options?.includeOwnerNonPublic) return loadNeeds(options);
+  const rows = await cachedPublicNeeds(options?.limit);
+  try {
+    const visible = await retainPublicDiscovery("need", rows);
+    return visible.length === rows.length ? visible : loadNeeds(options);
+  } catch (error) {
+    if (!isDatabaseSchemaDriftError(error)) throw error;
+    return loadNeeds(options);
   }
 }
 

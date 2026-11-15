@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 import { redis } from "@/lib/redis";
-import { dbSyncMakerFollowNotifications } from "@/lib/data/maker-follow-notifications";
 import { MAKER_SYNC_INTERVAL_SECONDS, runThrottledMakerSync, type MakerSyncStore } from "./maker-sync-policy";
 
 const prefix = `rawag:maker-notifications:${process.env.VERCEL_ENV ?? "local"}`;
@@ -19,5 +18,8 @@ const store: MakerSyncStore = {
 };
 
 export function syncMakerNotifications(userId: string) {
-  return runThrottledMakerSync(userId, store, dbSyncMakerFollowNotifications, randomUUID());
+  return runThrottledMakerSync(userId, store, async () => {
+    const { drainNotificationDispatch } = await import("./worker");
+    return (await drainNotificationDispatch({ maxJobs: 4, runtimeMs: 1_500 })).processed;
+  }, randomUUID());
 }

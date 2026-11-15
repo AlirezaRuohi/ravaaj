@@ -239,12 +239,10 @@ function invitationCardText(invitation: Invitation) {
 export default function RavajHamrahiPage({
   initialItems,
   initialTotal,
-  initialPages,
   initialDataLoaded = true,
 }: {
   initialItems: Invitation[];
   initialTotal: number;
-  initialPages: number;
   initialDataLoaded?: boolean;
 }) {
   const [invitations, setInvitations] = useState<Invitation[]>(initialItems);
@@ -257,7 +255,6 @@ export default function RavajHamrahiPage({
   const [sort, setSort] = useState<SortKey>("suggested");
   const [currentPage, setCurrentPage] = useState(1);
   const [serverTotal, setServerTotal] = useState(initialTotal);
-  const [serverPages, setServerPages] = useState(Math.max(1, initialPages));
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState("");
   const [retryKey, setRetryKey] = useState(0);
@@ -266,7 +263,7 @@ export default function RavajHamrahiPage({
   const hasRequestedRef = useRef(false);
 
   useEffect(() => {
-    if (initialDataLoaded && !hasRequestedRef.current && currentPage === 1 && itemsPerPage === 8 &&
+    if (initialDataLoaded && !hasRequestedRef.current && currentPage === 1 && itemsPerPage <= 8 &&
         !search.trim() && category === "همه دسته‌بندی‌ها" && stage === "همه مرحله‌ها" &&
         gift === "همه هدیه‌ها" && quickFilter === "همه" && sort === "suggested" && retryKey === 0) return;
     const params = new URLSearchParams({ page: String(currentPage), limit: String(itemsPerPage), q: search.trim(), category, stage, gift, quick: quickFilterApiKey[quickFilter], sort });
@@ -300,7 +297,6 @@ export default function RavajHamrahiPage({
         setInvitations(Array.isArray(data.items) ? data.items : []);
         setServerTotal(Number(data.total) || 0);
         const nextPages = Math.max(1, Number(data.pages) || 1);
-        setServerPages(nextPages);
         if (currentPage > nextPages) setCurrentPage(nextPages);
       },
       onError: (cause) => {
@@ -375,11 +371,11 @@ export default function RavajHamrahiPage({
       });
   }, [invitations, category, gift, quickFilter, search, sort, stage]);
 
-  const totalPages = serverPages;
+  const totalPages = Math.max(1, Math.ceil(serverTotal / itemsPerPage));
 
   const paginatedInvitations = useMemo(() => {
-    return visibleInvitations;
-  }, [visibleInvitations]);
+    return visibleInvitations.slice(0, itemsPerPage);
+  }, [itemsPerPage, visibleInvitations]);
 
   useEffect(() => scheduleEffectTask(() => {
     setCurrentPage(1);

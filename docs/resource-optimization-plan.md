@@ -27,4 +27,6 @@ Each implementation stage records its focused tests, TypeScript, ESLint, build r
 
 Round 1 was merged into master in PR #259 (`e563f9403280502fa8741761aee2e6ddd691c449`). F01/F03, the F04 mitigation, F05 and F13 are implemented; F12 needed no additional change.
 
-Round 2 addresses F10, the Hamrahi hydration portion of F06, failed-SSR recovery for both paginated lists, and the lean metadata portion of F07. See `resource-optimization-round2-2026-11-15.md` for scope and verification. F02, the Needs portion of F06, ranking caching and the other documented follow-ups remain open. The current user request is GitHub-only; deployment/platform checks are outside this round.
+Round 2 was merged in PR #260 (`a56cf3c0deda3e0f3b9a57f2d9847db7f6492361`). It completed F10 and partially addressed F06/F07.
+
+Round 3 completes the ten remaining implementation/review actions: F02, F04, F06, F07, F08, F09, F11, F14, F15 and F16. See `resource-optimization-round3-2026-11-15.md` for behavior, verification, measured database evidence and operational boundaries. F15 ends with a measured decision to retain existing indexes; F16 preserves audit data and documents existing retention rather than introducing speculative deletion. All 16 original audit items are now implemented, reviewed with a documented disposition, or (F12) already satisfied. This does not assert that every possible future optimization is exhausted. The user's current instruction is GitHub-only; hosting-platform checks and deployment remain outside scope.

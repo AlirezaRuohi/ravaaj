@@ -39,6 +39,7 @@ export type ProductFaqItem = {
 };
 
 export type DiscussionReply = {
+  id?: string;
   user: string;
   avatar?: string | null;
   plusBadge?: boolean;
@@ -49,6 +50,8 @@ export type DiscussionReply = {
 };
 
 export type Discussion = {
+  replyCount?: number;
+  repliesNextCursor?: string | null;
   id?: string;
   user: string;
   avatar?: string | null;
@@ -135,6 +138,7 @@ export type ProductDetail = {
   reactions: ProductReaction[];
   updates: ProductUpdate[];
   discussions: Discussion[];
+  discussionsNextCursor?: string | null;
   similarProducts: SimilarProduct[];
 };
 

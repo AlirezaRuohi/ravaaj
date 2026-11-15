@@ -1,3 +1,4 @@
+import { withPublicDiscoveryMutation } from "@/lib/cache/public-discovery";
 import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth/session";
 import { authenticatedWriteRateLimit } from "@/lib/security/rate-limit";
@@ -55,6 +56,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
 }
 
 export async function POST(request: Request, { params }: { params: Promise<{ slug: string }> }) {
+  return withPublicDiscoveryMutation(async () => {
   const userId = await getSessionUserId();
   if (!userId) return privateJson({ ok: false, message: "ابتدا وارد حساب شو." }, 401);
   const limited = await authenticatedWriteRateLimit("growth-tools-create", userId, { limit: 30 });
@@ -74,9 +76,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
     });
     return privateJson({ ok: true, result }, 201);
   } catch (error) { return errorResponse(error); }
+
+  });
 }
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ slug: string }> }) {
+  return withPublicDiscoveryMutation(async () => {
   const userId = await getSessionUserId();
   if (!userId) return privateJson({ ok: false, message: "ابتدا وارد حساب شو." }, 401);
   const limited = await authenticatedWriteRateLimit("growth-tools-update", userId, { limit: 60 });
@@ -115,9 +120,12 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ sl
       }),
     });
   } catch (error) { return errorResponse(error); }
+
+  });
 }
 
 export async function DELETE(request: Request, { params }: { params: Promise<{ slug: string }> }) {
+  return withPublicDiscoveryMutation(async () => {
   const userId = await getSessionUserId();
   if (!userId) return privateJson({ ok: false, message: "ابتدا وارد حساب شو." }, 401);
   const limited = await authenticatedWriteRateLimit("growth-tools-archive", userId, { limit: 40 });
@@ -138,4 +146,6 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ s
       }),
     });
   } catch (error) { return errorResponse(error); }
+
+  });
 }

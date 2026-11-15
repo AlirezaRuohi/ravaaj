@@ -1,3 +1,4 @@
+import { withPublicDiscoveryMutation } from "@/lib/cache/public-discovery";
 import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth/session";
 
@@ -15,8 +16,11 @@ export async function GET() {
 }
 
 export async function POST() {
+  return withPublicDiscoveryMutation(async () => {
   return NextResponse.json({
     code: "NEED_WILLINGNESS_RETIRED",
     message: "ثبت تمایل به پرداخت دیگر فعال نیست. از گزینه حمایت مالی در صفحه نیاز استفاده کن.",
   }, { status: 410 });
+
+  });
 }

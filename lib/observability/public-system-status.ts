@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { list } from "@vercel/blob";
 import { unstable_cache } from "next/cache";
+import { publicReadCache } from "@/lib/cache/public-discovery";
 import { prisma } from "@/lib/db/prisma";
 import { redis } from "@/lib/redis";
 import { getSmsIrConfig } from "@/lib/communications/sms-ir-config";
@@ -364,8 +365,10 @@ export async function buildLiveSystemStatus(): Promise<LiveSystemStatus> {
   };
 }
 
+export const getSharedLiveSystemStatus = publicReadCache("shared-live-status", buildLiveSystemStatus, 30, ["shared-live-status-v1"]);
+
 const getCachedLiveSystemStatus = unstable_cache(
-  buildLiveSystemStatus,
+  getSharedLiveSystemStatus,
   ["public-system-live-v4"],
   { revalidate: LIVE_REVALIDATE_SECONDS },
 );

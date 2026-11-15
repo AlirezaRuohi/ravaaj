@@ -1,3 +1,4 @@
+import { withPublicDiscoveryMutation } from "@/lib/cache/public-discovery";
 import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth/session";
 import { readBoundedJsonObject } from "@/lib/http/bounded-json";
@@ -13,6 +14,7 @@ function json(body: unknown, status = 200) {
 }
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ memberId: string }> }) {
+  return withPublicDiscoveryMutation(async () => {
   if (!isSameOriginMutation(request)) return json({ message: "Origin درخواست معتبر نیست." }, 403);
   const userId = await getSessionUserId();
   if (!userId) return json({ message: "ابتدا وارد رواج شو." }, 401);
@@ -31,4 +33,6 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ me
     const response = publicTeamErrorResponse(error);
     return json(response.body, response.status);
   }
+
+  });
 }

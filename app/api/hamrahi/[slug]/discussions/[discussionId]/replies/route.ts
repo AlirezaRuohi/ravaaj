@@ -1,3 +1,4 @@
+import { withPublicDiscoveryMutation } from "@/lib/cache/public-discovery";
 import { readBoundedJsonObject } from "@/lib/http/bounded-json";
 import { NextResponse } from "next/server";
 import { dbAddReply } from "@/lib/data/products";
@@ -63,6 +64,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
 }
 
 export async function POST(request: Request, { params }: { params: Promise<{ slug: string; discussionId: string }> }) {
+  return withPublicDiscoveryMutation(async () => {
   const { slug, discussionId } = await params;
   const bodyResult = await readBoundedJsonObject(request, MAX_BODY_BYTES);
   if (!bodyResult.ok) return NextResponse.json({ message: bodyResult.message }, { status: bodyResult.status });
@@ -84,4 +86,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
   const result = await dbAddReply(slug, discussionId, { ...body, userId });
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
   return NextResponse.json({ reply: result.data }, { status: 201 });
+
+  });
 }

@@ -1,3 +1,4 @@
+import { withPublicDiscoveryMutation } from "@/lib/cache/public-discovery";
 import { NextResponse } from "next/server";
 import { dbToggleDiscussionLike } from "@/lib/data/products";
 import { getSessionUserId } from "@/lib/auth/session";
@@ -7,6 +8,7 @@ import type { ProductMutationAnalyticsContext } from "@/lib/product-analytics/se
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request, { params }: { params: Promise<{ slug: string; discussionId: string }> }) {
+  return withPublicDiscoveryMutation(async () => {
   const { slug, discussionId } = await params;
   const userId = await getSessionUserId();
   if (!userId) {
@@ -27,4 +29,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     return NextResponse.json({ error: result.error }, { status: result.status });
   }
   return NextResponse.json({ ok: true, liked: result.liked, likes: result.likes });
+
+  });
 }

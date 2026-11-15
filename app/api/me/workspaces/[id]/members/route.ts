@@ -1,3 +1,4 @@
+import { withPublicDiscoveryMutation } from "@/lib/cache/public-discovery";
 import { readBoundedJsonObject } from "@/lib/http/bounded-json";
 import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth/session";
@@ -33,6 +34,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
 }
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  return withPublicDiscoveryMutation(async () => {
   return withWorkspaceErrors(
     "app/api/me/workspaces/[id]/members/route.ts:POST",
     "ثبت دعوت دسترسی",
@@ -60,4 +62,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       return json({ ok: true, invite }, 201);
     },
   );
+
+  });
 }

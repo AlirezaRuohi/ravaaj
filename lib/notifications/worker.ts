@@ -30,6 +30,7 @@ import {
 } from "@/lib/notifications/web-push";
 
 const TYPE = "notification.dispatch";
+const MAKER_TYPE = "notification.maker-fanout";
 const RETRY_SECONDS = [60, 300, 900, 3600] as const;
 
 function object(value: unknown): Record<string, unknown> {
@@ -542,14 +543,16 @@ export async function drainNotificationDispatch(input?: {
   let processed = 0;
   let requeued = 0;
   while (processed < maxJobs && Date.now() < deadline) {
-    const job = await claimNextBackgroundJob({ workerId, allowedTypes: [TYPE] });
+    const job = await claimNextBackgroundJob({ workerId, allowedTypes: [TYPE, MAKER_TYPE] });
     if (!job) break;
     try {
-      const result = await processJob(job, workerId);
+      const result = job.type === MAKER_TYPE
+        ? await (await import("./maker-publication")).processMakerPublicationJob(job, workerId)
+        : await processJob(job, workerId);
       processed += 1;
       if (result.requeued) {
         requeued += 1;
-        break;
+        if (job.type !== MAKER_TYPE) break;
       }
     } catch (error) {
       await failBackgroundJob({ job, workerId, error, retryDelaySeconds: retryDelay(job.attempts) });
