@@ -2,13 +2,13 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 const source = `
-const VERSION = "rawag-public-v9";
+const VERSION = "rawag-public-v10";
 const NAVIGATION_TIMEOUT_MS = 12000;
 const STATIC_CACHE = VERSION + "-static";
 const OFFLINE_URL = "/offline";
 const CORE_ASSETS = [
   OFFLINE_URL,
-  "/icons/ravaj.svg",
+  "/images/brand/pwa-512.png",
   "/font/Vazir.woff2",
   "/font/Vazir-Bold.woff2"
 ];
@@ -37,7 +37,7 @@ const isStaticAsset = (url) =>
   /\\.(?:css|js|woff2?|png|jpe?g|webp|avif|svg|ico)$/i.test(url.pathname);
 
 const fallbackDocument = () => new Response(
-  "<!doctype html><html lang='fa' dir='rtl'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1,viewport-fit=cover'><title>دسترسی به رواج برقرار نشد</title><body style='margin:0;overflow:hidden;font-family:Tahoma,Arial,sans-serif;background:#f8f5ff;color:#24163d'><main style='position:fixed;inset:0;box-sizing:border-box;display:grid;place-items:center;overflow:hidden;padding:18px;background:radial-gradient(circle at 20% 15%,rgba(139,92,246,.18),transparent 34%),linear-gradient(145deg,#fbfaff,#f4efff)'><section style='box-sizing:border-box;width:min(440px,100%);border:1px solid #e9ddff;border-radius:28px;background:white;padding:28px;text-align:center;box-shadow:0 24px 70px rgba(76,29,149,.12)'><img src='/icons/ravaj.svg' alt='رواج' width='82' height='82' style='display:block;margin:0 auto'><h1 style='margin:16px 0 0;font-size:24px'>فعلاً به رواج دسترسی نداریم</h1><p style='margin:10px 0 0;line-height:1.9;color:#6b617c'>ممکن است اتصال اینترنت ناپایدار باشد یا ارتباط با رواج موقتاً پاسخ ندهد.</p><button onclick='location.reload()' style='width:100%;margin-top:20px;border:0;border-radius:16px;background:#6d28d9;color:white;padding:12px 18px;font:inherit;font-weight:700'>بررسی دوباره</button></section></main></body></html>",
+  "<!doctype html><html lang='fa' dir='rtl'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1,viewport-fit=cover'><title>دسترسی به رواج برقرار نشد</title><body style='margin:0;overflow:hidden;font-family:Tahoma,Arial,sans-serif;background:#f8f5ff;color:#24163d'><main style='position:fixed;inset:0;box-sizing:border-box;display:grid;place-items:center;overflow:hidden;padding:18px;background:radial-gradient(circle at 20% 15%,rgba(139,92,246,.18),transparent 34%),linear-gradient(145deg,#fbfaff,#f4efff)'><section style='box-sizing:border-box;width:min(440px,100%);border:1px solid #e9ddff;border-radius:28px;background:white;padding:28px;text-align:center;box-shadow:0 24px 70px rgba(76,29,149,.12)'><img src='/images/brand/pwa-512.png' alt='رواج' width='82' height='82' style='display:block;margin:0 auto'><h1 style='margin:16px 0 0;font-size:24px'>فعلاً به رواج دسترسی نداریم</h1><p style='margin:10px 0 0;line-height:1.9;color:#6b617c'>ممکن است اتصال اینترنت ناپایدار باشد یا ارتباط با رواج موقتاً پاسخ ندهد.</p><button onclick='location.reload()' style='width:100%;margin-top:20px;border:0;border-radius:16px;background:#6d28d9;color:white;padding:12px 18px;font:inherit;font-weight:700'>بررسی دوباره</button></section></main></body></html>",
   {
     status: 503,
     headers: {

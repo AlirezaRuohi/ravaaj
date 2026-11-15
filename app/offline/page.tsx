@@ -160,7 +160,7 @@ export default function OfflinePage() {
           }}
         >
           <ResilientImage
-            src="/icons/ravaj.svg"
+            src="/images/brand/pwa-512.png"
             alt=""
             aria-hidden="true"
             reportFailure={false}
