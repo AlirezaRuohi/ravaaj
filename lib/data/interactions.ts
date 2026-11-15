@@ -20,7 +20,8 @@ const PUBLIC_REVIEW_STATUSES: ReviewStatus[] = [ReviewStatus.approved, ReviewSta
 
 function metadataIsPublic(value: unknown): boolean {
   if (!value || typeof value !== "object" || Array.isArray(value)) return true;
-  return (value as Record<string, unknown>).allowPublic !== false;
+  const visibility = (value as Record<string, unknown>).allowPublic;
+  return visibility !== false && visibility !== "false";
 }
 
 export async function publicEntityExists(entityType: EntityType, rawSlug: string): Promise<boolean> {
@@ -379,4 +380,33 @@ export async function listUserInteractions(userId: string) {
     if (card && isInteractionType(interactionType)) grouped[interactionType].push(card);
   }
   return grouped;
+}
+
+/** Bounded, public-only snapshots; session and viewer state stay request-scoped. */
+export async function getPublicEntityInteractionBatch(entityType: EntityType, rawSlugs: string[], userId: string | null) {
+  if (rawSlugs.length > 40) throw new Error("Interaction batch too large");
+  const slugs = [...new Set(rawSlugs.map(decodeSlug).filter(Boolean))];
+  let publicSlugs: string[];
+  if (entityType === "product") {
+    publicSlugs = (await prisma.product.findMany({ where: { slug: { in: slugs }, status: { in: PUBLIC_REVIEW_STATUSES } }, select: { slug: true } })).map((row) => row.slug);
+  } else if (entityType === "need") {
+    publicSlugs = (await prisma.need.findMany({ where: { slug: { in: slugs }, status: { in: PUBLIC_REVIEW_STATUSES } }, select: { slug: true, metadata: true } })).filter((row) => metadataIsPublic(row.metadata)).map((row) => row.slug);
+  } else {
+    publicSlugs = (await prisma.campaign.findMany({ where: { slug: { in: slugs }, status: { in: PUBLIC_REVIEW_STATUSES } }, select: { slug: true } })).map((row) => row.slug);
+  }
+  if (!publicSlugs.length) return {};
+  const [counts, states] = await Promise.all([
+    prisma.entityInteraction.groupBy({ by: ["slug", "type"], where: { entityType, slug: { in: publicSlugs } }, _count: { _all: true } }),
+    userId ? getEntityStatesForSlugs(userId, entityType, publicSlugs) : Promise.resolve({} as Record<string, InteractionState>),
+  ]);
+  const result: Record<string, { state: InteractionState; counts: InteractionCounts }> = Object.create(null);
+  for (const slug of publicSlugs) result[slug] = {
+    state: states[slug] ?? { save: false, support: false, follow: false, vote: false },
+    counts: { save: 0, support: 0, follow: 0, vote: 0 },
+  };
+  for (const row of counts) {
+    if (result[row.slug] && isInteractionType(row.type)) result[row.slug].counts[row.type] = row._count._all;
+  }
+  // Preserve input spelling for encoded Persian slugs while querying normalized slugs.
+  return Object.fromEntries(rawSlugs.flatMap((raw) => { const value = result[decodeSlug(raw)]; return value ? [[raw, value]] : []; }));
 }

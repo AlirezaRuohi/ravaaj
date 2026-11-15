@@ -5,7 +5,9 @@ import test from "node:test";
 test("public product and need discussions only expose published rows", () => {
   const source = readFileSync(new URL("./products.ts", import.meta.url), "utf8");
   assert.match(source, /productId: p\.id, moderationStatus: "published", deletedAt: null/);
-  assert.match(source, /needId: need\.id, moderationStatus: "published", deletedAt: null/);
+  const reader = readFileSync(new URL("./entity-discussions.ts", import.meta.url), "utf8");
+  assert.match(reader, /needId: row\.id/);
+  assert.match(reader, /moderationStatus: "published", deletedAt: null/);
 });
 
 test("discussion roles are derived from workspace ownership instead of request bodies", () => {

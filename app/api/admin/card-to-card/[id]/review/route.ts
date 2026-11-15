@@ -1,3 +1,4 @@
+import { withPublicDiscoveryMutation } from "@/lib/cache/public-discovery";
 import { NextResponse } from "next/server";
 import { isSameOriginMutation } from "@/lib/http/same-origin";
 import { Prisma, PaymentPurpose, PaymentMethod, PaymentStatus } from "@prisma/client";
@@ -15,6 +16,7 @@ import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  return withPublicDiscoveryMutation(async () => {
   if (!isSameOriginMutation(request)) return NextResponse.json({ message: "درخواست باید از خود سایت رواج ارسال شود." }, { status: 403 });
   const admin = await getAdminSession();
   if (!admin) return NextResponse.json({ message: "ابتدا وارد پنل ادمین شو." }, { status: 401 });
@@ -129,4 +131,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     }
     throw error;
   }
+
+  });
 }

@@ -1,3 +1,4 @@
+import { withPublicDiscoveryMutation } from "@/lib/cache/public-discovery";
 import { readBoundedJsonObject } from "@/lib/http/bounded-json";
 import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
@@ -28,6 +29,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ slu
 }
 
 export async function POST(request: Request, { params }: { params: Promise<{ slug: string }> }) {
+  return withPublicDiscoveryMutation(async () => {
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ error: "ابتدا وارد شو." }, { status: 401 });
   const limited = await authenticatedWriteRateLimit("campaign-stop-request", userId, { limit: 5, windowSeconds: 60 * 60 });
@@ -140,4 +142,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
   }
 
   return NextResponse.json({ ok: true, request: result.stopRequest, existing: !result.created });
+
+  });
 }

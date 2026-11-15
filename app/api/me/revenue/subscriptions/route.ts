@@ -1,3 +1,4 @@
+import { withPublicDiscoveryMutation } from "@/lib/cache/public-discovery";
 import { NextResponse } from "next/server";
 import { readBoundedJsonObject } from "@/lib/http/bounded-json";
 import { SubscriptionStatus } from "@prisma/client";
@@ -218,6 +219,7 @@ async function listSubscriptions(userId: string, requestedWorkspaceId: string | 
 }
 
 export async function PATCH(request: Request) {
+  return withPublicDiscoveryMutation(async () => {
   const userId = await getSessionUserId();
   if (!userId) return privateJson({ ok: false, message: "ابتدا وارد حساب شو." }, 401);
   const bodyResult = await readBoundedJsonObject(request, 16 * 1024);
@@ -238,6 +240,8 @@ export async function PATCH(request: Request) {
   } catch (error) {
     return errorResponse(error);
   }
+
+  });
 }
 
 async function updateSubscriptionRenewal(input: {

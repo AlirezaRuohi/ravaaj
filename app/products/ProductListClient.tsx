@@ -4,11 +4,11 @@ import { StableActionLabel } from "@/components/ui/StableActionLabel";
 import Link from "next/link";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { readJsonResponse } from "@/lib/http/read-json-response";
+import { LIST_SEARCH_DELAY_MS, startListRequest } from "@/lib/http/list-request";
 import {
   memo,
   type ReactNode,
   useCallback,
-  useDeferredValue,
   useEffect,
   useMemo,
   useRef,
@@ -186,6 +186,7 @@ type ProductListClientProps = {
   initialSponsoredProducts?: ApiProduct[];
   initialTotal?: number;
   initialTotalPages?: number;
+  initialDataLoaded?: boolean;
 };
 
 export default function ProductListClient({
@@ -194,6 +195,7 @@ export default function ProductListClient({
   initialSponsoredProducts = [],
   initialTotal = 0,
   initialTotalPages = 1,
+  initialDataLoaded = true,
 }: ProductListClientProps) {
   const [activeType, setActiveType] = useState<ProductType>("همه");
   const [activeStatuses, setActiveStatuses] = useState<ProductStatus[]>([]);
@@ -205,28 +207,20 @@ export default function ProductListClient({
   const [serverTotalPages, setServerTotalPages] = useState(Math.max(1, initialTotalPages));
   const [isLoadingProducts, setIsLoadingProducts] = useState(initialProducts.length === 0 && initialTotal > 0);
   const [productsLoadError, setProductsLoadError] = useState("");
-  const initialRequestRef = useRef(true);
-  const deferredSearch = useDeferredValue(search);
+  const hasRequestedRef = useRef(false);
 
   // محصولات فقط از دیتابیس خوانده می‌شوند؛ داده نمونه یا fallback نمایشی نداریم.
   useEffect(() => {
     if (
-      initialRequestRef.current &&
+      initialDataLoaded && !hasRequestedRef.current &&
       currentPage === 1 &&
       activeType === "همه" &&
       activeStatuses.length === 0 &&
       sort === "hot" &&
-      deferredSearch.trim() === ""
+      search.trim() === ""
     ) {
-      initialRequestRef.current = false;
       return;
     }
-    initialRequestRef.current = false;
-    let active = true;
-    const cancelPendingStateUpdate = scheduleEffectTask(() => {
-      setIsLoadingProducts(true);
-      setProductsLoadError("");
-    });
     const typeToKind: Partial<Record<ProductType, string>> = {
       "وب‌سایت": "website",
       "اپلیکیشن": "app",
@@ -245,11 +239,18 @@ export default function ProductListClient({
       pageSize: String(PRODUCTS_PER_PAGE),
       sort: sort === "newest" ? "newest" : sort === "support" ? "support" : "popular",
     });
-    if (deferredSearch.trim()) params.set("q", deferredSearch.trim());
+    if (search.trim()) params.set("q", search.trim());
     if (activeType !== "همه" && typeToKind[activeType]) params.set("kind", typeToKind[activeType]!);
     if (activeStatuses.length) params.set("status", activeStatuses.map((status) => statusToGroup[status]).filter(Boolean).join(","));
-    fetch(`/api/products?${params.toString()}`, { credentials: "include", cache: "no-store" })
-      .then(async (response) => {
+    return startListRequest({
+      delayMs: search.trim() ? LIST_SEARCH_DELAY_MS : 0,
+      onStart: () => {
+        hasRequestedRef.current = true;
+        setIsLoadingProducts(true);
+        setProductsLoadError("");
+      },
+      request: async (signal) => {
+        const response = await fetch(`/api/products?${params.toString()}`, { credentials: "include", cache: "no-store", signal });
         const payload = await readJsonResponse<{
           products?: ApiProduct[];
           pagination?: { total?: number; totalPages?: number };
@@ -257,26 +258,21 @@ export default function ProductListClient({
         }>(response, "دریافت محصولات");
         if (!response.ok) throw new Error(payload.message || "دریافت محصولات ناموفق بود.");
         return payload;
-      })
-      .then((data) => {
-        if (!active) return;
+      },
+      onSuccess: (data) => {
         setProducts(Array.isArray(data.products) ? data.products.map(apiToProduct) : []);
         setTotalProducts(Number(data.pagination?.total ?? 0));
         const nextTotalPages = Math.max(1, Number(data.pagination?.totalPages ?? 1));
         setServerTotalPages(nextTotalPages);
         setProductsLoadError("");
         if (currentPage > nextTotalPages) setCurrentPage(nextTotalPages);
-      })
-      .catch((error) => {
-        if (!active) return;
+      },
+      onError: (error) => {
         setProductsLoadError(error instanceof Error ? error.message : "دریافت محصولات ناموفق بود.");
-      })
-      .finally(() => { if (active) setIsLoadingProducts(false); });
-    return () => {
-      active = false;
-      cancelPendingStateUpdate();
-    };
-  }, [activeStatuses, activeType, currentPage, deferredSearch, sort]);
+      },
+      onSettled: () => setIsLoadingProducts(false),
+    });
+  }, [activeStatuses, activeType, currentPage, initialDataLoaded, search, sort]);
 
   const activeFilterLabels = useMemo(() => {
     const labels: string[] = [];
@@ -688,7 +684,7 @@ export default function ProductListClient({
             <>
               <section className="mt-5 grid grid-cols-1 gap-3 sm:mt-8 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
                 {paginatedProducts.map((product) => (
-                  <ProductCard key={product.id} product={product} placement={deferredSearch.trim() ? "search" : "products"} onRankingSignalChange={refreshTopProducts} />
+                  <ProductCard key={product.id} product={product} placement={search.trim() ? "search" : "products"} onRankingSignalChange={refreshTopProducts} />
                 ))}
               </section>
 

@@ -1,3 +1,4 @@
+import { withPublicDiscoveryMutation } from "@/lib/cache/public-discovery";
 import { withApiErrors } from "@/lib/http/api-errors";
 import { NextResponse } from "next/server";
 import { readBoundedJsonObject } from "@/lib/http/bounded-json";
@@ -29,11 +30,14 @@ export async function GET(_request: Request, { params }: { params: Promise<{ slu
 }
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ slug: string }> }) {
+  return withPublicDiscoveryMutation(async () => {
   try {
     return await updateProduct(request, params);
   } catch (error) {
     return productMutationFailure(error, "update");
   }
+
+  });
 }
 
 async function updateProduct(request: Request, params: Promise<{ slug: string }>) {
@@ -134,6 +138,7 @@ async function updateProduct(request: Request, params: Promise<{ slug: string }>
 }
 
 export async function DELETE(_req: Request, { params }: { params: Promise<{ slug: string }> }) {
+  return withPublicDiscoveryMutation(async () => {
   return withApiErrors("app/api/products/[slug]/route.ts:DELETE", "حذف محصول", async () => {
     const { slug } = await params;
     const userId = await getSessionUserId();
@@ -143,5 +148,7 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ slug
     const result = await dbDeleteProduct(slug, userId);
     if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ ok: true });
+  });
+
   });
 }

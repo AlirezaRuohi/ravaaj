@@ -1,4 +1,11 @@
+import { discussionLikeInfo } from "@/lib/data/discussion-likes";
+import { DISCUSSION_PAGE_SIZE, discussionPageInclude, getEntityDiscussionPage, mapDiscussionPage } from "@/lib/data/entity-discussions";
+import { encodeDateIdCursor } from "@/lib/pagination/date-id-cursor";
+import { enqueueMakerPublication } from "@/lib/notifications/maker-publication";
 import { Prisma, ReviewStatus } from "@prisma/client";
+import { requestMemo } from "@/lib/cache/request-memo";
+import { publicReadCache } from "@/lib/cache/public-discovery";
+import { retainPublicDiscovery } from "@/lib/data/discovery-visibility";
 import { prisma } from "@/lib/db/prisma";
 import { reassignUserManagedMediaOwnerFromValue } from "@/lib/media/records";
 import { isDatabaseSchemaDriftError } from "@/lib/db/schema-compat";
@@ -525,7 +532,7 @@ export async function dbCountProducts(options: ProductListOptions = {}) {
   return prisma.product.count({ where: publicProductWhere(options) });
 }
 
-export async function dbListProducts(options: ProductListOptions = {}): Promise<ProductSummary[]> {
+async function loadPublicProducts(options: ProductListOptions = {}): Promise<ProductSummary[]> {
   const page = Math.max(1, Math.floor(options.page || 1));
   const pageSize = Math.min(60, Math.max(1, Math.floor(options.pageSize || 24)));
   let orderedIds: Array<{ id: string }>;
@@ -552,7 +559,7 @@ export async function dbListProducts(options: ProductListOptions = {}): Promise<
   // This keeps the landing readable during a rolling deploy where application code
   // may reach production before the Workspace ownership migration is applied.
   const rows = await prisma.product.findMany({
-    where: { id: { in: orderedIds.map((row) => row.id) } },
+    where: { id: { in: orderedIds.map((row) => row.id) }, status: { in: PUBLIC_REVIEW_STATUSES } },
     select: publicProductListSelect,
   });
   rows.sort((a, b) => (position.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (position.get(b.id) ?? Number.MAX_SAFE_INTEGER));
@@ -660,6 +667,20 @@ export async function dbListProducts(options: ProductListOptions = {}): Promise<
     });
 }
 
+const cachedPublicProducts = publicReadCache("product-list", loadPublicProducts);
+export async function dbListProducts(options: ProductListOptions = {}): Promise<ProductSummary[]> {
+  options = { page: Number.isFinite(options.page) ? Math.max(1, Math.trunc(options.page!)) : 1,
+    pageSize: Number.isFinite(options.pageSize) ? Math.min(60, Math.max(1, Math.trunc(options.pageSize!))) : 24,
+    query: options.query?.trim() || undefined, category: options.category?.trim() || undefined,
+    kindGroup: options.kindGroup, primaryKind: options.primaryKind, ownerWorkspaceId: options.ownerWorkspaceId?.trim() || undefined,
+    statusGroups: [...new Set(options.statusGroups ?? [])].sort(), sort: options.sort ?? "popular" };
+  // Search traffic and deep pagination must not create unbounded cache keys.
+  if (options.query?.trim() || (options.page ?? 1) > 10) return loadPublicProducts(options);
+  const rows = await cachedPublicProducts(options);
+  const visible = await retainPublicDiscovery("product", rows);
+  return visible.length === rows.length ? visible : loadPublicProducts(options);
+}
+
 const publicProductDetailInclude = {
   creator: { select: { username: true, _count: { select: { products: true } } } },
   ownerWorkspace: {
@@ -670,6 +691,42 @@ const publicProductDetailInclude = {
     },
   },
 } satisfies Prisma.ProductInclude;
+
+const publicProductMetadataSelect = {
+  slug: true, title: true, tagline: true, description: true, category: true,
+  kind: true, status: true, gallery: true, coverImage: true, metadata: true,
+} satisfies Prisma.ProductSelect;
+
+type ProductMetadataRow = Prisma.ProductGetPayload<{ select: typeof publicProductMetadataSelect }>;
+export type ProductMetadata = Pick<ProductDetail,
+  "name" | "slug" | "tagline" | "description" | "category" | "kind" | "seoNoIndex" | "icon" | "gallery"
+>;
+
+// Keep SEO and the rendered detail on the same text, media and indexing contract.
+function projectProductMetadata(p: ProductMetadataRow): ProductMetadata {
+  const rawMeta = (p.metadata ?? {}) as Record<string, unknown>;
+  const meta = rawMeta as ProductDetail;
+  return {
+    name: p.title,
+    slug: p.slug,
+    seoNoIndex: rawMeta.seoNoIndex === true,
+    tagline: p.tagline ?? meta.tagline ?? "",
+    description: p.description ?? meta.description ?? "",
+    category: p.category ?? meta.category ?? "",
+    kind: resolveProductDiscoveryKind(p.kind ?? meta.kind, p.category ?? meta.category) as ProductKind,
+    icon: resolveProductIcon(rawMeta as PublicProductMetadata),
+    gallery: mergeGallerySources(p.gallery, rawMeta.gallery, p.coverImage, p.title) as ProductDetail["gallery"],
+  };
+}
+
+/** Public SEO reads never load discussions, ranking, identities or viewer state. */
+async function loadPublicProductMetadata(rawSlug: string): Promise<ProductMetadata | undefined> {
+  const product = await prisma.product.findUnique({
+    where: { slug: decodeSlug(rawSlug) }, select: publicProductMetadataSelect,
+  });
+  if (!product || !PUBLIC_REVIEW_STATUSES.includes(product.status)) return undefined;
+  return projectProductMetadata(product);
+}
 
 const legacyPublicProductDetailSelect = {
   id: true, slug: true, title: true, tagline: true, description: true, category: true, kind: true, stage: true, status: true, riskLevel: true,
@@ -708,7 +765,7 @@ export async function dbIncrementProductView(rawSlug: string, viewerId?: string)
   }
 }
 
-export async function dbGetProductBySlug(rawSlug: string, userId?: string): Promise<ProductDetail | undefined> {
+async function loadProductBySlug(rawSlug: string, userId?: string): Promise<ProductDetail | undefined> {
   const slug = decodeSlug(rawSlug); // پارامترِ مسیر ممکن است percent-encoded باشد (اسلاگ فارسی)
   const p = await findPublicProductDetailRow(slug);
   if (!p) return undefined;
@@ -721,7 +778,6 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
 
   const rawMeta = (p.metadata ?? {}) as Record<string, unknown>;
   const meta = rawMeta as ProductDetail;
-  const detailGallery = mergeGallerySources(p.gallery, rawMeta.gallery, p.coverImage, p.title);
   const detailVideoUrl = p.videoUrl ?? textValue(rawMeta.videoUrl);
   const makerMemberRows = p.ownerWorkspaceId
     ? await prisma.workspaceMember.findMany({
@@ -734,14 +790,10 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
     ...(p.creatorId ? [p.creatorId] : []),
   ]);
 
-  const [discussions, reactionCounts, rankInfo, resolvedSimilarProducts, supportCount, followerCount, voteCount, publisherIdentity, legacyPublicCreator] = await Promise.all([
+  const [discussions, reactionCounts, rankInfo, resolvedSimilarProducts, supportCount, followerCount, voteCount, publisherIdentity, legacyPublicCreator, discussionTotal] = await Promise.all([
     prisma.discussion.findMany({
       where: { productId: p.id, moderationStatus: "published", deletedAt: null },
-      orderBy: { createdAt: "desc" },
-      include: {
-        user: { select: { avatar: true } },
-        replies: { orderBy: { createdAt: "asc" }, include: { user: { select: { avatar: true } } } },
-      },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: DISCUSSION_PAGE_SIZE + 1, include: discussionPageInclude,
     }),
     prisma.reaction.groupBy({ by: ["reactionType"], where: { productId: p.id }, _count: { _all: true } }),
     getProductRank(p.slug),
@@ -753,44 +805,11 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
     !p.ownerWorkspaceId && p.creator?.username
       ? getPublicPersonProfileByUsername(p.creator.username)
       : Promise.resolve(null),
+    prisma.discussion.count({ where: { productId: p.id, moderationStatus: "published", deletedAt: null } }),
   ]);
 
   const isUserCreated = rawMeta._userCreated === true || meta.lastUpdate === "همین حالا";
-  const [likeInfo, personalPlusBadges] = await Promise.all([
-    dbDiscussionLikeInfo(discussions.map((discussion) => discussion.id), userId),
-    resolvePersonalUserPlusBadges(
-      discussions.flatMap((discussion) => [
-        ...(discussion.userId ? [discussion.userId] : []),
-        ...discussion.replies.flatMap((reply) => reply.userId ? [reply.userId] : []),
-      ]),
-    ),
-  ]);
-
-  const liveDiscussions = discussions.map((d) => {
-    const li = likeInfo.get(d.id);
-    return {
-      id: d.id,
-      user: d.userName ?? "کاربر رواج",
-      avatar: d.user?.avatar ?? undefined,
-      plusBadge: Boolean(d.userId) && personalPlusBadges.get(d.userId ?? "") === true,
-      role: d.userId && makerUserIds.has(d.userId) ? "سازنده" : "کاربر",
-      question: d.question,
-      tags: d.tag ? [d.tag] : ["سوال"],
-      likes: li?.likes ?? 0,
-      likedByMe: li?.likedByMe ?? false,
-      isMine: Boolean(userId) && d.userId === userId,
-      time: "همین الان",
-      replies: d.replies.map((r) => ({
-        user: r.userName ?? "کاربر رواج",
-        avatar: r.user?.avatar ?? undefined,
-        plusBadge: Boolean(r.userId) && personalPlusBadges.get(r.userId ?? "") === true,
-        role: r.userId && makerUserIds.has(r.userId) ? "سازنده" : "کاربر",
-        text: r.text,
-        time: "همین الان",
-        isMine: Boolean(userId) && r.userId === userId,
-      })),
-    };
-  });
+  const liveDiscussions = await mapDiscussionPage(discussions.slice(0, DISCUSSION_PAGE_SIZE), makerUserIds, userId);
 
   // نوع واکنش‌ها ثابت است، اما شمار آن‌ها همیشه فقط از رکوردهای واقعی دیتابیس می‌آید.
   const reactions = BASE_REACTIONS.map((reaction) => {
@@ -802,7 +821,7 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
     votes: new Intl.NumberFormat("fa-IR").format(voteCount),
     supporters: new Intl.NumberFormat("fa-IR").format(supportCount),
     followers: new Intl.NumberFormat("fa-IR").format(followerCount),
-    discussions: new Intl.NumberFormat("fa-IR").format(discussions.length),
+    discussions: new Intl.NumberFormat("fa-IR").format(discussionTotal),
     rank: rankInfo ? String(rankInfo.rank) : "—",
   };
 
@@ -864,24 +883,17 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
 
   return {
     ...meta,
-    name: p.title,
-    slug: p.slug,
-    seoNoIndex: rawMeta.seoNoIndex === true,
-    tagline: p.tagline ?? meta.tagline ?? "",
+    ...projectProductMetadata(p),
     shortDescription: textValue(rawMeta.shortDescription ?? rawMeta.heroDescription ?? rawMeta.summary),
-    description: p.description ?? meta.description ?? "",
-    category: p.category ?? meta.category ?? "",
-    kind: resolveProductDiscoveryKind(p.kind ?? meta.kind, p.category ?? meta.category) as ProductKind,
     status: normalizeProductDetailStatus(p.stage ?? meta.status ?? p.status ?? "active"),
     officialUrl: p.website ?? meta.officialUrl ?? "",
     demoUrl: p.demoUrl ?? meta.demoUrl ?? "",
     primaryCtaLabel: "مشاهده محصول",
     primaryCtaUrl: p.demoUrl || textValue(meta.demoUrl) || textValue(meta.primaryCtaUrl) || p.website || "",
-    icon: resolveProductIcon(rawMeta as PublicProductMetadata),
-    gallery: detailGallery as ProductDetail["gallery"],
     videoUrl: detailVideoUrl,
     creator,
     discussions: liveDiscussions,
+    discussionsNextCursor: discussions.length > DISCUSSION_PAGE_SIZE ? encodeDateIdCursor(discussions[DISCUSSION_PAGE_SIZE - 1]) : null,
     reactions,
     stats,
     badges: normalizeProductBadges(rawMeta.badges ?? meta.badges, p.tags),
@@ -889,6 +901,17 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
     similarProducts: resolvedSimilarProducts,
     ...liveInfo,
   };
+}
+
+const memoProductDetail = requestMemo(loadProductBySlug);
+const memoPublicMetadata = requestMemo(loadPublicProductMetadata);
+
+export async function dbGetProductBySlug(rawSlug: string, userId?: string) {
+  return memoProductDetail(decodeSlug(rawSlug), userId);
+}
+
+export async function dbGetPublicProductMetadata(rawSlug: string) {
+  return memoPublicMetadata(decodeSlug(rawSlug));
 }
 
 async function productGalleryLimitForWorkspace(workspaceId?: string | null) {
@@ -1169,6 +1192,7 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
       kind,
       stage: input.stage,
       status: options.status ?? ReviewStatus.pending_review,
+      publishedAt: options.status && PUBLIC_REVIEW_STATUSES.includes(options.status) ? new Date() : null,
       priceLabel: textValue(input.price) || null,
       priceNote: textValue(input.priceNote) || null,
       website: input.website || null,
@@ -1249,6 +1273,7 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
         adminTargetHref: `/admin/products/${encodeURIComponent(product.id)}`,
       });
     }
+    if (PUBLIC_REVIEW_STATUSES.includes(product.status)) await enqueueMakerPublication(tx, "product", product.id);
     return product;
   });
   await kickNotificationDispatch();
@@ -2109,20 +2134,7 @@ export async function dbToggleDiscussionLike(
 
 // شمار لایک هر گفت‌وگو + لایک‌شدن توسط کاربر فعلی
 export async function dbDiscussionLikeInfo(discussionIds: string[], userId?: string) {
-  const info = new Map<string, { likes: number; likedByMe: boolean }>();
-  for (const id of discussionIds) info.set(id, { likes: 0, likedByMe: false });
-  if (discussionIds.length === 0) return info;
-  const counts = await prisma.entityInteraction.groupBy({
-    by: ["slug"],
-    where: { ...DISCUSSION_LIKE, slug: { in: discussionIds } },
-    _count: { _all: true },
-  });
-  for (const c of counts) { const e = info.get(c.slug); if (e) e.likes = c._count._all; }
-  if (userId) {
-    const mine = await prisma.entityInteraction.findMany({ where: { userId, ...DISCUSSION_LIKE, slug: { in: discussionIds } }, select: { slug: true } });
-    for (const m of mine) { const e = info.get(m.slug); if (e) e.likedByMe = true; }
-  }
-  return info;
+  return discussionLikeInfo(discussionIds, userId);
 }
 
 export async function dbProductDiscussionMatches(productSlug: string, discussionId: string) {
@@ -2253,75 +2265,10 @@ export async function dbListWorkspaceProductBadges(workspaceId: string, limit = 
 }
 
 // ── گفت‌وگوهای نیاز (DB-backed، مثل محصول/کمپین) ──────────────────────
-export type EntityDiscussion = {
-  id: string;
-  user: string;
-  avatar?: string | null;
-  plusBadge?: boolean;
-  role: string;
-  question: string;
-  tags: string[];
-  likes: number;
-  likedByMe: boolean;
-  isMine: boolean;
-  time: string;
-  replies: { id: string; user: string; avatar?: string | null; plusBadge?: boolean; role: string; text: string; time: string; isMine?: boolean }[];
-};
+export type EntityDiscussion = Awaited<ReturnType<typeof getEntityDiscussionPage>>["discussions"][number];
 
 export async function dbGetNeedDiscussions(slug: string, userId?: string): Promise<EntityDiscussion[]> {
-  const need = await prisma.need.findUnique({ where: { slug }, select: { id: true, authorUserId: true, ownerWorkspaceId: true, status: true, metadata: true } });
-  const needMeta = need?.metadata && typeof need.metadata === "object" && !Array.isArray(need.metadata) ? need.metadata as Record<string, unknown> : {};
-  if (!need || !PUBLIC_REVIEW_STATUSES.includes(need.status) || needMeta.allowPublic === false || needMeta.allowDiscussions === false) return [];
-  const makerMembers = need.ownerWorkspaceId
-    ? await prisma.workspaceMember.findMany({ where: { workspaceId: need.ownerWorkspaceId, status: "active" }, select: { userId: true } })
-    : [];
-  const makerUserIds = new Set([
-    ...makerMembers.map((item) => item.userId),
-    ...(need.authorUserId ? [need.authorUserId] : []),
-  ]);
-  const rows = await prisma.discussion.findMany({
-    where: { needId: need.id, moderationStatus: "published", deletedAt: null },
-    orderBy: { createdAt: "desc" },
-    include: {
-      user: { select: { avatar: true } },
-      replies: { orderBy: { createdAt: "asc" }, include: { user: { select: { avatar: true } } } },
-    },
-  });
-  const [likeInfo, personalPlusBadges] = await Promise.all([
-    dbDiscussionLikeInfo(rows.map((d) => d.id), userId),
-    resolvePersonalUserPlusBadges(
-      rows.flatMap((discussion) => [
-        ...(discussion.userId ? [discussion.userId] : []),
-        ...discussion.replies.flatMap((reply) => reply.userId ? [reply.userId] : []),
-      ]),
-    ),
-  ]);
-  return rows.map((d) => {
-    const li = likeInfo.get(d.id);
-    return {
-      id: d.id,
-      user: d.userName ?? "کاربر رواج",
-      avatar: d.user?.avatar ?? undefined,
-      plusBadge: Boolean(d.userId) && personalPlusBadges.get(d.userId ?? "") === true,
-      role: d.userId && makerUserIds.has(d.userId) ? "سازنده" : "کاربر",
-      question: d.question,
-      tags: d.tag ? [d.tag] : ["سوال"],
-      likes: li?.likes ?? 0,
-      likedByMe: li?.likedByMe ?? false,
-      isMine: Boolean(userId) && d.userId === userId,
-      time: "همین الان",
-      replies: d.replies.map((r) => ({
-        id: r.id,
-        user: r.userName ?? "کاربر رواج",
-        avatar: r.user?.avatar ?? undefined,
-        plusBadge: Boolean(r.userId) && personalPlusBadges.get(r.userId ?? "") === true,
-        role: r.userId && makerUserIds.has(r.userId) ? "سازنده" : "کاربر",
-        text: r.text,
-        time: "همین الان",
-        isMine: Boolean(userId) && r.userId === userId,
-      })),
-    };
-  });
+  return (await getEntityDiscussionPage("need", slug, { userId })).discussions;
 }
 
 export async function dbAddNeedDiscussion(

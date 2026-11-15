@@ -1,3 +1,4 @@
+import { withPublicDiscoveryMutation } from "@/lib/cache/public-discovery";
 import { findManagedMediaByUrl, getManagedMediaById } from "@/lib/media/records";
 import { isArchiveKind, stageDeletion } from "@/lib/admin/deletion-archive";
 import { databaseFailure } from "@/lib/db/error-policy";
@@ -1545,26 +1546,35 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
+  return withPublicDiscoveryMutation(async () => {
   try {
     return await handlePOST(req);
   } catch (error) {
     return adminRequestFailure(req, error);
   }
+
+  });
 }
 
 export async function PATCH(req: Request) {
+  return withPublicDiscoveryMutation(async () => {
   try {
     return await handlePATCH(req);
   } catch (error) {
     return adminRequestFailure(req, error);
   }
+
+  });
 }
 
 export async function DELETE(req: Request) {
+  return withPublicDiscoveryMutation(async () => {
   try {
     return await handleDELETE(req);
   } catch (error) {
     return adminRequestFailure(req, error);
   }
+
+  });
 }
 

@@ -1,3 +1,4 @@
+import { withPublicDiscoveryMutation } from "@/lib/cache/public-discovery";
 import { withWorkspaceErrors } from "@/lib/workspaces/errors";
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
@@ -14,6 +15,7 @@ import { persistIdentityAccessChanged } from "@/lib/notifications/phase4-events"
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
+  return withPublicDiscoveryMutation(async () => {
   return withWorkspaceErrors("app/api/me/workspaces/invites/route.ts:POST", "پذیرش دعوت", async () => {
     if (!isSameOriginMutation(request)) return NextResponse.json({ message: "Origin درخواست معتبر نیست." }, { status: 403 });
     const userId = await getSessionUserId();
@@ -80,5 +82,7 @@ export async function POST(request: Request) {
 
     await setActiveWorkspaceCookie(invite.workspaceId);
     return NextResponse.json({ ok: true, workspaceId: invite.workspaceId, workspaceName: invite.workspace.displayName });
+  });
+
   });
 }

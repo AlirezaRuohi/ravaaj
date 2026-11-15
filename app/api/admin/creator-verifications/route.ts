@@ -1,3 +1,4 @@
+import { withPublicDiscoveryMutation } from "@/lib/cache/public-discovery";
 import { NextResponse } from "next/server";
 import { Prisma, VerificationStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
@@ -69,6 +70,7 @@ export async function GET(request: Request) {
 }
 
 export async function PATCH(request: Request) {
+  return withPublicDiscoveryMutation(async () => {
   if (!isSameOriginMutation(request)) return send({ error: "درخواست از مبدأ معتبر نیست." }, 403);
   const session = await getAdminSession();
   if (!session) return send({error:"ابتدا وارد پنل مدیریت شو."},401);
@@ -157,4 +159,6 @@ export async function PATCH(request: Request) {
     await kickNotificationDispatch();
     return send({ok:true,message:"تصمیم ذخیره و در سابقه ممیزی ثبت شد.",...result});
   }catch(error){return send({error:error instanceof Error?error.message:"ثبت تصمیم ناموفق بود."},400);}
+
+  });
 }

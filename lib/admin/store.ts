@@ -1,3 +1,4 @@
+import { enqueueMakerPublication } from "@/lib/notifications/maker-publication";
 import { Prisma } from "@prisma/client";
 import { createAdminProvisionalUser } from "@/lib/admin/provisional-owners";
 import { revalidateTag } from "next/cache";
@@ -1772,10 +1773,26 @@ function validStatusFor(entity: EntityKind, status: string): boolean {
 
 // status is validated against the entity's enum (validStatusFor) before update,
 // so the runtime value is always a legal enum member; cast to satisfy Prisma types.
+async function updatePublishedReviewStatus(kind: "product" | "need" | "campaign", id: string, status: string) {
+  return prisma.$transaction(async (tx) => {
+    const select = { status: true, publishedAt: true } as const;
+    const current = kind === "product" ? await tx.product.findUnique({ where: { id }, select })
+      : kind === "need" ? await tx.need.findUnique({ where: { id }, select })
+      : await tx.campaign.findUnique({ where: { id }, select });
+    if (!current) throw new Error("content-not-found");
+    const enteringPublic = ["approved", "published"].includes(status) && !["approved", "published"].includes(current.status);
+    const data = { status: status as never, ...(enteringPublic ? { publishedAt: current.publishedAt ?? new Date() } : {}) };
+    const row = kind === "product" ? await tx.product.update({ where: { id }, data })
+      : kind === "need" ? await tx.need.update({ where: { id }, data }) : await tx.campaign.update({ where: { id }, data });
+    if (enteringPublic) await enqueueMakerPublication(tx, kind, id);
+    return row;
+  });
+}
+
 const CORE_DELEGATE: Partial<Record<EntityKind, { update: (id: string, status: string) => Promise<unknown>; find: (id: string) => Promise<{ status: string } | null> }>> = {
-  products: { find: (id) => prisma.product.findUnique({ where: { id }, select: { status: true } }) as never, update: (id, status) => prisma.product.update({ where: { id }, data: { status: status as never } }) },
-  needs: { find: (id) => prisma.need.findUnique({ where: { id }, select: { status: true } }) as never, update: (id, status) => prisma.need.update({ where: { id }, data: { status: status as never } }) },
-  campaigns: { find: (id) => prisma.campaign.findUnique({ where: { id }, select: { status: true } }) as never, update: (id, status) => prisma.campaign.update({ where: { id }, data: { status: status as never } }) },
+  products: { find: (id) => prisma.product.findUnique({ where: { id }, select: { status: true } }) as never, update: (id, status) => updatePublishedReviewStatus("product", id, status) },
+  needs: { find: (id) => prisma.need.findUnique({ where: { id }, select: { status: true } }) as never, update: (id, status) => updatePublishedReviewStatus("need", id, status) },
+  campaigns: { find: (id) => prisma.campaign.findUnique({ where: { id }, select: { status: true } }) as never, update: (id, status) => updatePublishedReviewStatus("campaign", id, status) },
   payments: { find: (id) => prisma.payment.findUnique({ where: { id }, select: { status: true } }) as never, update: (id, status) => prisma.payment.update({ where: { id }, data: { status: status as never } }) },
   users: { find: (id) => prisma.user.findUnique({ where: { id }, select: { status: true } }) as never, update: (id, status) => prisma.user.update({ where: { id }, data: { status } }) },
   organizations: { find: (id) => prisma.workspace.findFirst({ where: { id, type: "organization" }, select: { status: true } }) as never, update: (id, status) => prisma.workspace.update({ where: { id }, data: { status: status as never }, select: { status: true } }) },

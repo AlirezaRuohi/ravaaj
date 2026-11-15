@@ -1,3 +1,5 @@
+import { getEntityDiscussionReplies } from "@/lib/data/entity-discussions";
+import { withPublicDiscoveryMutation } from "@/lib/cache/public-discovery";
 import { readBoundedJsonObject } from "@/lib/http/bounded-json";
 import { NextResponse } from "next/server";
 import { dbAddReply } from "@/lib/data/products";
@@ -13,6 +15,7 @@ export async function POST(
   request: Request,
   { params }: { params: Promise<{ slug: string; discussionId: string }> },
 ) {
+  return withPublicDiscoveryMutation(async () => {
   const { slug, discussionId } = await params;
   const bodyResult = await readBoundedJsonObject(request, MAX_BODY_BYTES);
   if (!bodyResult.ok) return NextResponse.json({ message: bodyResult.message }, { status: bodyResult.status });
@@ -25,4 +28,13 @@ export async function POST(
   const result = await dbAddReply(slug, discussionId, { ...body, userId });
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
   return NextResponse.json({ reply: result.data }, { status: 201 });
+
+  });
+}
+
+export async function GET(request: Request, { params }: { params: Promise<{ slug: string; discussionId: string }> }) {
+  const { slug, discussionId } = await params;
+  const userId = await getSessionUserId();
+  const result = await getEntityDiscussionReplies("need", slug, discussionId, { userId: userId ?? undefined, cursor: new URL(request.url).searchParams.get("cursor") });
+  return NextResponse.json(result, { headers: { "Cache-Control": "private, no-store" } });
 }

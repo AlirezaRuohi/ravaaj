@@ -1,3 +1,4 @@
+import { withPublicDiscoveryMutation } from "@/lib/cache/public-discovery";
 import { NextResponse } from "next/server";
 import { readBoundedJsonObject } from "@/lib/http/bounded-json";
 import { getSessionUserId } from "@/lib/auth/session";
@@ -8,6 +9,7 @@ export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ slug: string }> },
 ) {
+  return withPublicDiscoveryMutation(async () => {
   const userId = await getSessionUserId();
   if (!userId) {
     return NextResponse.json({ error: "ابتدا وارد شو." }, { status: 401 });
@@ -38,4 +40,6 @@ export async function PATCH(
     },
     { status: result.pendingReview ? 202 : 200 },
   );
+
+  });
 }

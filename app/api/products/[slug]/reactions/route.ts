@@ -1,3 +1,4 @@
+import { withPublicDiscoveryMutation } from "@/lib/cache/public-discovery";
 import { NextResponse } from "next/server";
 import { dbAddReaction, dbGetUserReaction } from "@/lib/data/products";
 import { getSessionUserId } from "@/lib/auth/session";
@@ -15,6 +16,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
 }
 
 export async function POST(request: Request, { params }: { params: Promise<{ slug: string }> }) {
+  return withPublicDiscoveryMutation(async () => {
   const { slug } = await params;
   const body = (await request.json().catch(() => ({}))) as { reactionKey?: string; analyticsContext?: ProductMutationAnalyticsContext };
   const userId = (await getSessionUserId()) ?? undefined;
@@ -28,4 +30,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
   }
 
   return NextResponse.json({ ok: true, alreadyReacted: result.alreadyReacted, reactionKey: result.reactionKey });
+
+  });
 }

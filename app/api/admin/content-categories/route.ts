@@ -1,3 +1,4 @@
+import { withPublicDiscoveryMutation } from "@/lib/cache/public-discovery";
 import { NextResponse } from "next/server";
 import { stageDeletion } from "@/lib/admin/deletion-archive";
 import { z } from "zod";
@@ -163,6 +164,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  return withPublicDiscoveryMutation(async () => {
   const auth = await requirePermission("write");
   if (!auth.ok) return auth.response;
   try {
@@ -173,9 +175,12 @@ export async function POST(request: Request) {
     const parsed = parseError(error);
     return json(parsed.body, { status: parsed.status });
   }
+
+  });
 }
 
 export async function PATCH(request: Request) {
+  return withPublicDiscoveryMutation(async () => {
   const auth = await requirePermission("write");
   if (!auth.ok) return auth.response;
   try {
@@ -187,9 +192,12 @@ export async function PATCH(request: Request) {
     const parsed = parseError(error);
     return json(parsed.body, { status: parsed.status });
   }
+
+  });
 }
 
 export async function DELETE(request: Request) {
+  return withPublicDiscoveryMutation(async () => {
   const auth = await requirePermission("write");
   if (!auth.ok) return auth.response;
   try {
@@ -201,4 +209,6 @@ export async function DELETE(request: Request) {
     const parsed = parseError(error);
     return json(parsed.body, { status: parsed.status });
   }
+
+  });
 }

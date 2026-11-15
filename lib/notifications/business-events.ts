@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db/prisma";
 import { hasPermission, isSuperAdmin } from "@/lib/auth/admin-rbac";
 import { persistNotificationEvent } from "@/lib/notifications/events";
 import type { NotificationRecipient } from "@/lib/notifications/events";
+import { enqueueMakerPublication } from "@/lib/notifications/maker-publication";
 
 export type ReviewEntityKind = "product" | "need" | "campaign";
 
@@ -172,6 +173,9 @@ export async function persistContentReviewDecision(
     targetHref: string;
   },
 ) {
+  if (["approved", "published"].includes(input.afterStatus)) {
+    await enqueueMakerPublication(tx, input.kind, input.entityId);
+  }
   if (input.beforeStatus === input.afterStatus && !input.force) return null;
   const type = reviewEventType(input.kind, input.afterStatus);
   if (!type) return null;

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth/session";
-import { dbSyncMakerFollowNotifications } from "@/lib/data/maker-follow-notifications";
+import { syncMakerNotifications } from "@/lib/notifications/maker-sync";
 import { dbListNotifications, dbMarkNotificationsRead } from "@/lib/data/notifications";
 import { authenticatedWriteRateLimit } from "@/lib/security/rate-limit";
 
@@ -14,9 +14,11 @@ export async function GET(request: Request) {
   const unreadOnly = url.searchParams.get("scope") !== "all";
 
   try {
-    // Follow notifications are materialized from public Maker activity before
-    // reading the bell. The sync is idempotent through Notification.dedupeKey.
-    await dbSyncMakerFollowNotifications(userId);
+    // Reconcile at most once per five minutes across tabs and instances. A failed
+    // reconciliation must not hide already-delivered notifications.
+    await syncMakerNotifications(userId).catch((error) => {
+      console.error("[notifications:maker-sync] failed", error);
+    });
     const data = await dbListNotifications(userId, { unreadOnly });
     return NextResponse.json({ ...data, loggedIn: true }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {

@@ -9,6 +9,7 @@ import type { PublicPublisherSummary } from "@/lib/public-profiles/publisher-typ
 import { useEntityInteraction } from "@/lib/hooks/useEntityInteraction";
 import { CAMPAIGN_CATEGORIES, CAMPAIGN_STAGE_OPTIONS } from "@/lib/campaign-taxonomy";
 import { readJsonResponse } from "@/lib/http/read-json-response";
+import { LIST_SEARCH_DELAY_MS, startListRequest } from "@/lib/http/list-request";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { ArrowLeft, BarChart3, Bookmark, BookOpenText, Box, CalendarDays, Car, CheckCircle2, ChevronDown, Code2, Gift, GraduationCap, Heart, Leaf, Loader2, MapPin, PackageCheck, Plus, BadgePlus, Search, ShoppingBag, Star, Target, Users, X, type LucideIcon } from "lucide-react";
 
@@ -238,11 +239,11 @@ function invitationCardText(invitation: Invitation) {
 export default function RavajHamrahiPage({
   initialItems,
   initialTotal,
-  initialPages,
+  initialDataLoaded = true,
 }: {
   initialItems: Invitation[];
   initialTotal: number;
-  initialPages: number;
+  initialDataLoaded?: boolean;
 }) {
   const [invitations, setInvitations] = useState<Invitation[]>(initialItems);
   const [search, setSearch] = useState("");
@@ -254,27 +255,27 @@ export default function RavajHamrahiPage({
   const [sort, setSort] = useState<SortKey>("suggested");
   const [currentPage, setCurrentPage] = useState(1);
   const [serverTotal, setServerTotal] = useState(initialTotal);
-  const [serverPages, setServerPages] = useState(Math.max(1, initialPages));
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState("");
   const [retryKey, setRetryKey] = useState(0);
   const [metricsSnapshotAt] = useState(() => Date.now());
   const itemsPerPage = useResponsiveInvitationPageSize();
-  const isInitialHydrationRef = useRef(true);
+  const hasRequestedRef = useRef(false);
 
   useEffect(() => {
-    const controller = new AbortController();
+    if (initialDataLoaded && !hasRequestedRef.current && currentPage === 1 && itemsPerPage <= 8 &&
+        !search.trim() && category === "همه دسته‌بندی‌ها" && stage === "همه مرحله‌ها" &&
+        gift === "همه هدیه‌ها" && quickFilter === "همه" && sort === "suggested" && retryKey === 0) return;
     const params = new URLSearchParams({ page: String(currentPage), limit: String(itemsPerPage), q: search.trim(), category, stage, gift, quick: quickFilterApiKey[quickFilter], sort });
-    const isInitialHydration = isInitialHydrationRef.current;
-    isInitialHydrationRef.current = false;
-    const cancelPendingState = isInitialHydration
-      ? () => undefined
-      : scheduleEffectTask(() => {
-          setLoading(true);
-          setLoadError("");
-        });
-    fetch(`/api/hamrahi?${params}`, { credentials: "include", signal: controller.signal })
-      .then(async (response) => {
+    return startListRequest({
+      delayMs: search.trim() ? LIST_SEARCH_DELAY_MS : 0,
+      onStart: () => {
+        hasRequestedRef.current = true;
+        setLoading(true);
+        setLoadError("");
+      },
+      request: async (signal) => {
+        const response = await fetch(`/api/hamrahi?${params}`, { credentials: "include", signal });
         const data = await readJsonResponse<{
           items?: Invitation[];
           total?: number;
@@ -290,23 +291,21 @@ export default function RavajHamrahiPage({
               : data.error || data.message || "دریافت همراهی‌ها ناموفق بود.",
           );
         }
+        return data;
+      },
+      onSuccess: (data) => {
         setInvitations(Array.isArray(data.items) ? data.items : []);
         setServerTotal(Number(data.total) || 0);
         const nextPages = Math.max(1, Number(data.pages) || 1);
-        setServerPages(nextPages);
         if (currentPage > nextPages) setCurrentPage(nextPages);
-      })
-      .catch((cause) => {
-        if (cause instanceof DOMException && cause.name === "AbortError") return;
+      },
+      onError: (cause) => {
         // کارت‌های عمومی رندرشده روی سرور را در خطای موقت API حفظ می‌کنیم.
         setLoadError(cause instanceof Error ? cause.message : "دریافت همراهی‌ها ناموفق بود.");
-      })
-      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
-    return () => {
-      cancelPendingState();
-      controller.abort();
-    };
-  }, [category, currentPage, gift, itemsPerPage, quickFilter, retryKey, search, sort, stage]);
+      },
+      onSettled: () => setLoading(false),
+    });
+  }, [category, currentPage, gift, initialDataLoaded, itemsPerPage, quickFilter, retryKey, search, sort, stage]);
 
   const featured = invitations[0];
   const giftKinds = useMemo<GiftKind[]>(() => [
@@ -372,11 +371,11 @@ export default function RavajHamrahiPage({
       });
   }, [invitations, category, gift, quickFilter, search, sort, stage]);
 
-  const totalPages = serverPages;
+  const totalPages = Math.max(1, Math.ceil(serverTotal / itemsPerPage));
 
   const paginatedInvitations = useMemo(() => {
-    return visibleInvitations;
-  }, [visibleInvitations]);
+    return visibleInvitations.slice(0, itemsPerPage);
+  }, [itemsPerPage, visibleInvitations]);
 
   useEffect(() => scheduleEffectTask(() => {
     setCurrentPage(1);

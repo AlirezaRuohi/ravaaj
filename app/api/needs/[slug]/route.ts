@@ -1,3 +1,4 @@
+import { withPublicDiscoveryMutation } from "@/lib/cache/public-discovery";
 import { withApiErrors } from "@/lib/http/api-errors";
 import { NextResponse } from "next/server";
 import { readBoundedJsonObject } from "@/lib/http/bounded-json";
@@ -36,6 +37,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
 }
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ slug: string }> }) {
+  return withPublicDiscoveryMutation(async () => {
   return withApiErrors("app/api/needs/[slug]/route.ts:PATCH", "ویرایش نیاز", async () => {
     const { slug } = await params;
     const userId = await getSessionUserId();
@@ -58,9 +60,12 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ sl
       throw error;
     }
   });
+
+  });
 }
 
 export async function DELETE(_req: Request, { params }: { params: Promise<{ slug: string }> }) {
+  return withPublicDiscoveryMutation(async () => {
   return withApiErrors("app/api/needs/[slug]/route.ts:DELETE", "حذف نیاز", async () => {
     const { slug } = await params;
     const userId = await getSessionUserId();
@@ -70,5 +75,7 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ slug
     const result = await dbDeleteNeed(slug, userId);
     if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ ok: true });
+  });
+
   });
 }

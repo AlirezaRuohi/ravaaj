@@ -1,3 +1,4 @@
+import { withPublicDiscoveryMutation } from "@/lib/cache/public-discovery";
 import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth/session";
 import { readBoundedJsonObject } from "@/lib/http/bounded-json";
@@ -23,6 +24,7 @@ export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string; inviteId: string }> },
 ) {
+  return withPublicDiscoveryMutation(async () => {
   return withWorkspaceErrors(
     "app/api/me/workspaces/[id]/members/invites/[inviteId]/route.ts:POST",
     "مدیریت دعوت دسترسی",
@@ -56,4 +58,6 @@ export async function POST(
       return json({ message: "عملیات دعوت معتبر نیست." }, 400);
     },
   );
+
+  });
 }

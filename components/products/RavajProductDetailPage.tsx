@@ -1,4 +1,5 @@
 "use client";
+import { DiscussionPager } from "@/components/discussions/DiscussionPager";
 import { StableActionLabel } from "@/components/ui/StableActionLabel";
 
 
@@ -95,6 +96,8 @@ export type ProductFaqItem = {
 };
 
 export type Discussion = {
+  replyCount?: number;
+  repliesNextCursor?: string | null;
   id?: string;
   user: string;
   avatar?: string | null;
@@ -111,6 +114,7 @@ export type Discussion = {
 };
 
 export type DiscussionReply = {
+  id?: string;
   user: string;
   avatar?: string | null;
   plusBadge?: boolean;
@@ -189,6 +193,7 @@ export type ProductDetail = {
   reactions: ProductReaction[];
   updates: ProductUpdate[];
   discussions: Discussion[];
+  discussionsNextCursor?: string | null;
   similarProducts: SimilarProduct[];
 };
 
@@ -1360,7 +1365,7 @@ function getVisibleDiscussionTags(tags?: string[]) {
   return visibleTags.length > 0 ? visibleTags : ["سوال"];
 }
 
-function DiscussionsTab({ discussions, slug, onDiscussionAdded, onDiscussionRemoved, highlightId }: { discussions: Discussion[]; slug: string; onDiscussionAdded?: () => void; onDiscussionRemoved?: () => void; highlightId?: string }) {
+function DiscussionsTab({ discussions, initialCursor, slug, onDiscussionAdded, onDiscussionRemoved, highlightId }: { discussions: Discussion[]; initialCursor?: string | null; slug: string; onDiscussionAdded?: () => void; onDiscussionRemoved?: () => void; highlightId?: string }) {
   const defaultDiscussionTags = useMemo(
     () => ["سوال", "تجربه استفاده", "امکانات", "پشتیبانی"],
     [],
@@ -1372,6 +1377,7 @@ function DiscussionsTab({ discussions, slug, onDiscussionAdded, onDiscussionRemo
   const [selectedTag, setSelectedTag] = useState("سوال");
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
   const [discussionReplies, setDiscussionReplies] = useState<Record<string, DiscussionReply[]>>({});
+  const [olderReplies, setOlderReplies] = useState<Record<string, DiscussionReply[]>>({});
   const [openReplyComposer, setOpenReplyComposer] = useState<string | null>(null);
   const [editingKey, setEditingKey] = useState<string | null>(null);
   const [editText, setEditText] = useState("");
@@ -1383,6 +1389,7 @@ function DiscussionsTab({ discussions, slug, onDiscussionAdded, onDiscussionRemo
     setSelectedTag("سوال");
     setReplyDrafts({});
     setDiscussionReplies({});
+    setOlderReplies({});
     setOpenReplyComposer(null);
   }), [discussions]);
 
@@ -1394,11 +1401,11 @@ function DiscussionsTab({ discussions, slug, onDiscussionAdded, onDiscussionRemo
   useEffect(() => {
     if (!highlightId || hasHighlightedDiscussion) return;
     let active = true;
-    fetch(`/api/products/${encodeURIComponent(slug)}/discussions`, { credentials: "include" })
+    fetch(`/api/products/${encodeURIComponent(slug)}/discussions?discussion=${encodeURIComponent(highlightId)}`, { credentials: "include" })
       .then((response) => response.json())
       .then((payload) => {
         if (!active || !Array.isArray(payload.discussions)) return;
-        setLocalDiscussions(payload.discussions as Discussion[]);
+        setLocalDiscussions((current) => [...current, ...(payload.discussions as Discussion[]).filter((item) => !current.some((existing) => existing.id === item.id))]);
         setActiveFilter("همه");
       })
       .catch(() => undefined);
@@ -1695,8 +1702,8 @@ function DiscussionsTab({ discussions, slug, onDiscussionAdded, onDiscussionRemo
         ) : filteredDiscussions.length > 0 ? (
           filteredDiscussions.map((discussion) => {
             const discussionKey = getDiscussionKey(discussion);
-            const extraReplies = [...(discussion.replies ?? []), ...(discussionReplies[discussionKey] ?? [])];
-            const totalReplies = (discussion.answer ? 1 : 0) + extraReplies.length;
+            const extraReplies = [...(olderReplies[discussionKey] ?? []), ...(discussion.replies ?? []), ...(discussionReplies[discussionKey] ?? [])];
+            const totalReplies = (discussion.answer ? 1 : 0) + (discussion.replyCount ?? (discussion.replies?.length ?? 0)) + (discussionReplies[discussionKey]?.length ?? 0);
 
             const isHighlighted = Boolean(highlightId && discussion.id === highlightId);
             return (
@@ -1835,6 +1842,12 @@ function DiscussionsTab({ discussions, slug, onDiscussionAdded, onDiscussionRemo
                       </button>
                     </div>
 
+                    {discussion.id ? <DiscussionPager<DiscussionReply>
+                      endpoint={`/api/products/${encodeURIComponent(slug)}/discussions/${encodeURIComponent(discussion.id)}/replies`}
+                      initialCursor={discussion.repliesNextCursor} field="replies" label="پاسخ‌های بیشتر"
+                      onPage={(items) => setOlderReplies((current) => ({ ...current, [discussionKey]: [...items, ...(current[discussionKey] ?? [])] }))}
+                    /> : null}
+
                     {openReplyComposer === discussionKey && (
                       <div className="mt-3 rounded-2xl border border-violet-100 bg-violet-50/40 p-2.5">
                         <div className="flex flex-col gap-2 md:flex-row md:items-center">
@@ -1874,6 +1887,9 @@ function DiscussionsTab({ discussions, slug, onDiscussionAdded, onDiscussionRemo
           </div>
         )}
       </div>
+      <DiscussionPager<Discussion> endpoint={`/api/products/${encodeURIComponent(slug)}/discussions`}
+        initialCursor={initialCursor} field="discussions" label="گفت‌وگوهای بیشتر"
+        onPage={(items) => setLocalDiscussions((current) => [...current, ...items.filter((item) => !current.some((existing) => existing.id === item.id))])} />
     </Card>
   );
 }
@@ -2286,7 +2302,7 @@ export default function RavajProductDetailPage({ product, initialInteraction }: 
 
   const tabsContent = useMemo(() => {
     if (activeTab === "intro") return <IntroTab product={product} onCreatorChat={goToDiscussions} />;
-    if (activeTab === "discussions") return <DiscussionsTab discussions={product.discussions} slug={product.slug} onDiscussionAdded={() => setExtraDiscussions((n) => n + 1)} onDiscussionRemoved={() => setExtraDiscussions((n) => n - 1)} highlightId={highlightDiscussion} />;
+    if (activeTab === "discussions") return <DiscussionsTab discussions={product.discussions} initialCursor={product.discussionsNextCursor} slug={product.slug} onDiscussionAdded={() => setExtraDiscussions((n) => n + 1)} onDiscussionRemoved={() => setExtraDiscussions((n) => n - 1)} highlightId={highlightDiscussion} />;
     if (activeTab === "badges") return <BadgesTab product={product} />;
     return <IntroTab product={product} onCreatorChat={goToDiscussions} />;
      

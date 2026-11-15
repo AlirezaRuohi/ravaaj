@@ -1,3 +1,4 @@
+import { withPublicDiscoveryMutation } from "@/lib/cache/public-discovery";
 import { withWorkspaceErrors } from "@/lib/workspaces/errors";
 import { NextResponse } from "next/server";
 import { readBoundedJsonObject } from "@/lib/http/bounded-json";
@@ -20,6 +21,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
 }
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  return withPublicDiscoveryMutation(async () => {
   return withWorkspaceErrors("app/api/me/workspaces/[id]/billing/route.ts:PATCH", "ذخیره اطلاعات صورتحساب", async () => {
     const userId = await getSessionUserId();
     if (!userId) return NextResponse.json({ message: "ابتدا وارد رواج شو." }, { status: 401 });
@@ -60,5 +62,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       },
     });
     return NextResponse.json({ ok: true, billingProfile: profile });
+  });
+
   });
 }

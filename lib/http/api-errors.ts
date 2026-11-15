@@ -2,10 +2,11 @@ import { NextResponse } from "next/server";
 import { databaseFailure } from "@/lib/db/error-policy";
 import { PublicRequestError } from "./public-request-error";
 import { logServerError } from "@/lib/observability/safe-log";
+import { withRequestMemo } from "@/lib/cache/request-memo";
 
 export async function withApiErrors(scope: string, operation: string, run: () => Promise<Response>): Promise<Response> {
   try {
-    return await run();
+    return await withRequestMemo(run);
   } catch (error) {
     if (error instanceof PublicRequestError) {
       return NextResponse.json({ ok: false, code: error.code, message: error.message, error: error.message }, {

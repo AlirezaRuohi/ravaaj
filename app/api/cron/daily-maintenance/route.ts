@@ -1,3 +1,4 @@
+import { withPublicDiscoveryMutation } from "@/lib/cache/public-discovery";
 import { NextResponse } from "next/server";
 import { runDailyMaintenance } from "@/lib/maintenance/daily-maintenance";
 import { recordCronRun, reportOperationalError } from "@/lib/observability/operations";
@@ -6,6 +7,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 export async function GET(request: Request) {
+  return withPublicDiscoveryMutation(async () => {
   const secret = process.env.CRON_SECRET?.trim();
   if (!secret || request.headers.get("authorization") !== `Bearer ${secret}`) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -42,4 +44,6 @@ export async function GET(request: Request) {
       { status: 500 },
     );
   }
+
+  });
 }

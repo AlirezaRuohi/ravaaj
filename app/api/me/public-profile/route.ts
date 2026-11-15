@@ -1,3 +1,4 @@
+import { withPublicDiscoveryMutation } from "@/lib/cache/public-discovery";
 import { NextResponse } from "next/server";
 import { Prisma, PublicProfileVisibility } from "@prisma/client";
 import { revalidatePath } from "next/cache";
@@ -181,6 +182,7 @@ function strictOptionalUrl(value: unknown, label: string) {
 }
 
 export async function PATCH(request: Request) {
+  return withPublicDiscoveryMutation(async () => {
   if (!isSameOriginMutation(request)) return privateJson({ ok: false, message: "درخواست نامعتبر است." }, { status: 403 });
 
   const userId = await getSessionUserId();
@@ -345,5 +347,7 @@ export async function PATCH(request: Request) {
     profile: publicProfilePayload(saved),
     publicUrl: user.username && isPublicCreatorProfileComplete({ visibility, followAccountIdentity, displayName, accountName: user.name, bio }) ? `/people/${encodeURIComponent(user.username)}` : null,
     message: visibility === PublicProfileVisibility.private ? "پیش‌نویس خصوصی ذخیره شد." : visibility === PublicProfileVisibility.unlisted ? "پروفایل با لینک قابل مشاهده است و برای موتورهای جستجو منتشر نمی‌شود." : "پروفایل عمومی منتشر شد.",
+  });
+
   });
 }

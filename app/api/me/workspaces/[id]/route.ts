@@ -1,3 +1,4 @@
+import { withPublicDiscoveryMutation } from "@/lib/cache/public-discovery";
 import { withWorkspaceErrors } from "@/lib/workspaces/errors";
 import { NextResponse } from "next/server";
 import { OrganizationType, Prisma, PublicProfileVisibility } from "@prisma/client";
@@ -38,6 +39,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
 }
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  return withPublicDiscoveryMutation(async () => {
   return withWorkspaceErrors("app/api/me/workspaces/[id]/route.ts:PATCH", "ذخیره تغییرات فضای کاری", async () => {
     const userId = await getSessionUserId();
     if (!userId) return NextResponse.json({ message: "ابتدا وارد رواج شو." }, { status: 401 });
@@ -137,5 +139,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       if (code === "P2002") return NextResponse.json({ message: "این شناسه عمومی قبلاً گرفته شده است." }, { status: 409 });
       throw error;
     }
+  });
+
   });
 }

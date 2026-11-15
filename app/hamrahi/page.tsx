@@ -12,6 +12,7 @@ async function getInitialHamrahi(): Promise<{
   items: Invitation[];
   total: number;
   pages: number;
+  loaded: boolean;
 }> {
   try {
     const result = await dbListHamrahiPage({
@@ -35,13 +36,14 @@ async function getInitialHamrahi(): Promise<{
     }));
 
     return {
+      loaded: true,
       items,
       total: result.total,
       pages: result.pages,
     };
   } catch (error) {
     console.error("[hamrahi:page] initial server render failed", error);
-    return { items: [], total: 0, pages: 1 };
+    return { items: [], total: 0, pages: 1, loaded: false };
   }
 }
 
@@ -85,7 +87,7 @@ export default async function HamrahiPage() {
       <HamrahiListClient
         initialItems={initial.items}
         initialTotal={initial.total}
-        initialPages={initial.pages}
+        initialDataLoaded={initial.loaded}
       />
 
       <section

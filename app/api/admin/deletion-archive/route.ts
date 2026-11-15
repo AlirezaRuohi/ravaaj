@@ -1,3 +1,4 @@
+import { withPublicDiscoveryMutation } from "@/lib/cache/public-discovery";
 import { NextResponse } from "next/server";
 import { getAdminSession } from "@/lib/auth/admin-auth";
 import { checkSlugAccess, isSuperAdmin } from "@/lib/auth/admin-rbac";
@@ -51,6 +52,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(req: Request) {
+  return withPublicDiscoveryMutation(async () => {
   const session = await getAdminSession();
   if (!session) return NextResponse.json({ error: "دسترسی نیازمند ورود ادمین است." }, { status: 401 });
   const limit = await consumeRateLimit({ namespace: "admin-write", identifier: session.adminId, limit: 240, windowSeconds: 600 });
@@ -92,4 +94,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: result.error }, { status: result.status, headers: { "Cache-Control": "private, no-store" } });
   }
   return NextResponse.json({ message: result.message }, { headers: { "Cache-Control": "no-store" } });
+
+  });
 }

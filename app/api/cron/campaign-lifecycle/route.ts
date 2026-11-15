@@ -1,8 +1,10 @@
+import { withPublicDiscoveryMutation } from "@/lib/cache/public-discovery";
 import { NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
+  return withPublicDiscoveryMutation(async () => {
   return NextResponse.json(
     {
       ok: false,
@@ -10,4 +12,6 @@ export async function GET() {
     },
     { status: 410, headers: { "Cache-Control": "no-store" } },
   );
+
+  });
 }
