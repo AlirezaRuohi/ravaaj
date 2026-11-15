@@ -22,3 +22,9 @@ Baseline: GitHub master `b10a14df27375dd8382742e511877939eb0fe0b8`, audited 2026
 | LOW F16 | Document retention and function-hardening follow-up | audit/media telemetry and migrations | No data pruning or production schema changes; preserve audit hash chain |
 
 Each implementation stage records its focused tests, TypeScript, ESLint, build results and measurements. Existing tests stay enabled; stale implementation-specific assertions are updated only alongside behavior tests. Baseline and candidate must use the same dependency versions and local test environment. Runtime CPU/RAM and monthly Vercel costs are not claimed from synthetic request-count tests. Release checks that need external services or real database fixtures are reported explicitly.
+
+## Current implementation status (2026-11-15)
+
+Round 1 was merged into master in PR #259 (`e563f9403280502fa8741761aee2e6ddd691c449`). F01/F03, the F04 mitigation, F05 and F13 are implemented; F12 needed no additional change.
+
+Round 2 addresses F10, the Hamrahi hydration portion of F06, failed-SSR recovery for both paginated lists, and the lean metadata portion of F07. See `resource-optimization-round2-2026-11-15.md` for scope and verification. F02, the Needs portion of F06, ranking caching and the other documented follow-ups remain open. The current user request is GitHub-only; deployment/platform checks are outside this round.

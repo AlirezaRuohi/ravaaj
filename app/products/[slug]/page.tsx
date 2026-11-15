@@ -1,5 +1,5 @@
 import RavajProductDetailPage from "@/components/products/RavajProductDetailPage";
-import { dbGetProductBySlug } from "@/lib/data/products";
+import { dbGetProductBySlug, dbGetPublicProductMetadata } from "@/lib/data/products";
 import { getEntityCounts, getEntityState } from "@/lib/data/interactions";
 import { getSessionUserId } from "@/lib/auth/session";
 import { decodeSlug } from "@/lib/slugify";
@@ -31,7 +31,7 @@ type ProductPageProps = {
 
 export async function generateMetadata({ params }: ProductPageProps) {
   const { slug } = await params;
-  const product = await dbGetProductBySlug(decodeSlug(slug));
+  const product = await dbGetPublicProductMetadata(decodeSlug(slug));
 
   if (!product) {
     // قالبِ سکشن «| رواج» را اضافه می‌کند؛ پس اینجا فقط بخشِ مخصوصِ صفحه را می‌دهیم.

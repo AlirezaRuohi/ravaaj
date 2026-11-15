@@ -671,6 +671,42 @@ const publicProductDetailInclude = {
   },
 } satisfies Prisma.ProductInclude;
 
+const publicProductMetadataSelect = {
+  slug: true, title: true, tagline: true, description: true, category: true,
+  kind: true, status: true, gallery: true, coverImage: true, metadata: true,
+} satisfies Prisma.ProductSelect;
+
+type ProductMetadataRow = Prisma.ProductGetPayload<{ select: typeof publicProductMetadataSelect }>;
+export type ProductMetadata = Pick<ProductDetail,
+  "name" | "slug" | "tagline" | "description" | "category" | "kind" | "seoNoIndex" | "icon" | "gallery"
+>;
+
+// Keep SEO and the rendered detail on the same text, media and indexing contract.
+function projectProductMetadata(p: ProductMetadataRow): ProductMetadata {
+  const rawMeta = (p.metadata ?? {}) as Record<string, unknown>;
+  const meta = rawMeta as ProductDetail;
+  return {
+    name: p.title,
+    slug: p.slug,
+    seoNoIndex: rawMeta.seoNoIndex === true,
+    tagline: p.tagline ?? meta.tagline ?? "",
+    description: p.description ?? meta.description ?? "",
+    category: p.category ?? meta.category ?? "",
+    kind: resolveProductDiscoveryKind(p.kind ?? meta.kind, p.category ?? meta.category) as ProductKind,
+    icon: resolveProductIcon(rawMeta as PublicProductMetadata),
+    gallery: mergeGallerySources(p.gallery, rawMeta.gallery, p.coverImage, p.title) as ProductDetail["gallery"],
+  };
+}
+
+/** Public SEO reads never load discussions, ranking, identities or viewer state. */
+export async function dbGetPublicProductMetadata(rawSlug: string): Promise<ProductMetadata | undefined> {
+  const product = await prisma.product.findUnique({
+    where: { slug: decodeSlug(rawSlug) }, select: publicProductMetadataSelect,
+  });
+  if (!product || !PUBLIC_REVIEW_STATUSES.includes(product.status)) return undefined;
+  return projectProductMetadata(product);
+}
+
 const legacyPublicProductDetailSelect = {
   id: true, slug: true, title: true, tagline: true, description: true, category: true, kind: true, stage: true, status: true, riskLevel: true,
   priceType: true, priceLabel: true, priceAmount: true, priceNote: true, website: true, demoUrl: true, videoUrl: true, coverImage: true,
@@ -721,7 +757,6 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
 
   const rawMeta = (p.metadata ?? {}) as Record<string, unknown>;
   const meta = rawMeta as ProductDetail;
-  const detailGallery = mergeGallerySources(p.gallery, rawMeta.gallery, p.coverImage, p.title);
   const detailVideoUrl = p.videoUrl ?? textValue(rawMeta.videoUrl);
   const makerMemberRows = p.ownerWorkspaceId
     ? await prisma.workspaceMember.findMany({
@@ -864,21 +899,13 @@ export async function dbGetProductBySlug(rawSlug: string, userId?: string): Prom
 
   return {
     ...meta,
-    name: p.title,
-    slug: p.slug,
-    seoNoIndex: rawMeta.seoNoIndex === true,
-    tagline: p.tagline ?? meta.tagline ?? "",
+    ...projectProductMetadata(p),
     shortDescription: textValue(rawMeta.shortDescription ?? rawMeta.heroDescription ?? rawMeta.summary),
-    description: p.description ?? meta.description ?? "",
-    category: p.category ?? meta.category ?? "",
-    kind: resolveProductDiscoveryKind(p.kind ?? meta.kind, p.category ?? meta.category) as ProductKind,
     status: normalizeProductDetailStatus(p.stage ?? meta.status ?? p.status ?? "active"),
     officialUrl: p.website ?? meta.officialUrl ?? "",
     demoUrl: p.demoUrl ?? meta.demoUrl ?? "",
     primaryCtaLabel: "مشاهده محصول",
     primaryCtaUrl: p.demoUrl || textValue(meta.demoUrl) || textValue(meta.primaryCtaUrl) || p.website || "",
-    icon: resolveProductIcon(rawMeta as PublicProductMetadata),
-    gallery: detailGallery as ProductDetail["gallery"],
     videoUrl: detailVideoUrl,
     creator,
     discussions: liveDiscussions,
