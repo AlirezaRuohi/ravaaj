@@ -39,7 +39,7 @@ export function SiteNoticeAdminPanel() {
 
   useEffect(() => scheduleEffectTask(load), [load]);
 
-  async function save() {
+  async function save(nextForm: SiteNoticeInput = form) {
     if (saving) return;
     setSaving(true);
     setError("");
@@ -48,7 +48,7 @@ export function SiteNoticeAdminPanel() {
       const res = await fetch("/api/admin/site-notice", {
         method: "PUT", credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify(nextForm),
       });
       const data = await res.json() as { notice?: SiteNoticeInput; error?: string; message?: string };
       if (!res.ok) throw new Error(data.error || "ذخیره اطلاعیه انجام نشد.");
@@ -114,7 +114,7 @@ export function SiteNoticeAdminPanel() {
           {error ? <p role="alert" className="rounded-xl bg-rose-50 p-3 text-xs font-bold text-rose-700">{error}</p> : null}
           {success ? <p role="status" className="rounded-xl bg-emerald-50 p-3 text-xs font-bold text-emerald-700">{success}</p> : null}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <button type="button" onClick={() => setForm({ ...form, enabled: false })} disabled={saving} className="min-h-11 rounded-xl border border-rose-200 px-4 text-xs font-bold text-rose-700">غیرفعال‌کردن</button>
+            <button type="button" onClick={() => void save({ ...form, enabled: false })} disabled={saving || !form.enabled} className="min-h-11 rounded-xl border border-rose-200 px-4 text-xs font-bold text-rose-700">غیرفعال‌کردن</button>
             <button type="button" disabled={saving} onClick={() => void save()} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-violet-700 px-4 text-xs font-bold text-white disabled:opacity-50"><Save className="h-4 w-4" />{saving ? "در حال ذخیره…" : "ذخیره و انتشار"}</button>
           </div>
         </div>
