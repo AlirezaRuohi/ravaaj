@@ -3,7 +3,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [master, main]
+    branches: [master, main, deploy/railway-20261115]
 
 jobs:
   quality:
