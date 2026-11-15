@@ -1,0 +1,14 @@
+{
+  "$schema": "https://railway.com/railway.schema.json",
+  "build": {
+    "builder": "RAILPACK",
+    "buildCommand": "yarn vercel-build"
+  },
+  "deploy": {
+    "startCommand": "sh -c 'node_modules/.bin/next start -H 0.0.0.0 -p ${PORT:-3005}'",
+    "healthcheckPath": "/api/health",
+    "healthcheckTimeout": 300,
+    "restartPolicyType": "ON_FAILURE",
+    "restartPolicyMaxRetries": 5
+  }
+}
