@@ -47,8 +47,8 @@ export async function PUT(request: Request) {
     const before = await tx.adminRecord.findUnique({ where, select: { data: true } });
     const row = await tx.adminRecord.upsert({
       where,
-      create: { entity: ENTITY, recordId: RECORD_ID, status: parsed.data.enabled ? "active" : "inactive", data: parsed.data as Prisma.InputJsonValue },
-      update: { status: parsed.data.enabled ? "active" : "inactive", data: parsed.data as Prisma.InputJsonValue },
+      create: { entity: ENTITY, recordId: RECORD_ID, status: parsed.data.enabled ? "active" : "inactive", data: { ...parsed.data } },
+      update: { status: parsed.data.enabled ? "active" : "inactive", data: { ...parsed.data } },
     });
     await appendAdminAudit(
       tx,
