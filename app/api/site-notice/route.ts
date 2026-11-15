@@ -5,12 +5,22 @@ import { isSiteNoticeVisible, readStoredSiteNotice } from "@/lib/notifications/s
 
 export const dynamic = "force-dynamic";
 
+// One lightweight database read per instance per 30 seconds, not per visitor.
+async function readNoticeRow() {
+  return prisma.adminRecord.findUnique({
+    where: { entity_recordId: { entity: "site-notice", recordId: "current" } },
+    select: { data: true, updatedAt: true },
+  });
+}
+let cached: { row: Awaited<ReturnType<typeof readNoticeRow>>; expiresAt: number } | null = null;
+
 export async function GET() {
   try {
-    const row = await prisma.adminRecord.findUnique({
-      where: { entity_recordId: { entity: "site-notice", recordId: "current" } },
-      select: { data: true, updatedAt: true },
-    });
+    if (!cached || cached.expiresAt <= Date.now()) {
+      const row = await readNoticeRow();
+      cached = { row, expiresAt: Date.now() + 30_000 };
+    }
+    const row = cached.row;
     const notice = row ? readStoredSiteNotice(row.data, row.updatedAt) : null;
     if (!notice || !notice.enabled) {
       return NextResponse.json({ notice: null }, { headers: { "Cache-Control": "no-store" } });
