@@ -162,7 +162,7 @@ export function DashboardToastHost() {
       const toast: DashboardToastItem = {
         id: `toast-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         title, description, type,
-        duration: detail.duration ?? (type === "error" || type === "warning" ? 0 : 4800),
+        duration: detail.duration ?? (type === "error" || type === "warning" ? 6500 : 4800),
         actionLabel: detail.actionLabel?.trim() || undefined,
         actionHref: typeof detail.actionHref === "string" && detail.actionHref.startsWith("/") && !detail.actionHref.startsWith("//") && !detail.actionHref.startsWith("/\\")
           ? detail.actionHref
