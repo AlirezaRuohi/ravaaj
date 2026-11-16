@@ -15,7 +15,10 @@ export const dynamic = "force-dynamic";
 export async function GET(_request: Request, { params }: { params: Promise<{ slug: string }> }) {
   return withApiErrors("app/api/products/[slug]/route.ts:GET", "دریافت محصول", async () => {
     const { slug } = await params;
-    const product = await dbGetProductBySlug(slug);
+    // Allow the authenticated owner/team to view draft and pending-review
+    // products while preserving the public visibility rules for other users.
+    const userId = await getSessionUserId();
+    const product = await dbGetProductBySlug(slug, userId ?? undefined);
 
     if (!product) {
       const existing = await prisma.product.findUnique({ where: { slug }, select: { status: true } });
