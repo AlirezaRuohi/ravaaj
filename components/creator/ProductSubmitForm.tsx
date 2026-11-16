@@ -1778,14 +1778,14 @@ function Step3({ form, setForm, busy, setBusy, errors }: { form: ProductFormData
   const gallerySequenceRef = useRef(0);
   const activeUploadsRef = useRef(new Set<ProductMediaKind>());
 
+  const completedGalleryBatchId = galleryBatch && !galleryBatch.active ? galleryBatch.id : null;
   useEffect(() => {
-    if (!galleryBatch || galleryBatch.active) return;
-    const completedId = galleryBatch.id;
+    if (completedGalleryBatchId === null) return;
     const timer = window.setTimeout(() => {
-      setGalleryBatch((current) => current?.id === completedId ? null : current);
+      setGalleryBatch((current) => current?.id === completedGalleryBatchId ? null : current);
     }, 8000);
     return () => window.clearTimeout(timer);
-  }, [galleryBatch?.active, galleryBatch?.id]);
+  }, [completedGalleryBatchId]);
 
   function beginUpload(kind: ProductMediaKind) {
     // Synchronous per-field lock prevents duplicate requests before React re-renders.
