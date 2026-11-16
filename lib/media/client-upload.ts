@@ -367,7 +367,7 @@ export async function uploadManagedMedia(
     );
   }
 
-  if (process.env.NODE_ENV !== "production") {
+  if (process.env.NODE_ENV !== "production" || serverCapabilities.transport === "server") {
     options.onStatus?.("uploading");
     const response = await fetch("/api/upload", {
       method: "POST",
