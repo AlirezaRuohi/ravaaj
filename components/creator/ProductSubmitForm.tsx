@@ -50,6 +50,7 @@ import {
 import { showDashboardToast } from "@/components/dashboard/DashboardToast";
 import { PublisherIdentitySelector, PublisherReviewCard, type PublisherWorkspace } from "@/components/identity/PublisherIdentitySelector";
 import { RelatedProductsEditor } from "@/components/creator/RelatedProductsEditor";
+import { RequiredFieldsTooltip } from "@/components/forms/RequiredFieldsTooltip";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { requestProductMutation } from "@/lib/products/mutation-client";
 import {
@@ -921,6 +922,8 @@ function TagEditorCard({
 
 function WizardActions({
   step,
+  canNext,
+  missingFields,
   loading,
   onBack,
   onNext,
@@ -930,6 +933,8 @@ function WizardActions({
   showDraft = true,
 }: {
   step: number;
+  canNext: boolean;
+  missingFields: string[];
   loading: boolean;
   onBack: () => void;
   onNext: () => void;
@@ -939,6 +944,15 @@ function WizardActions({
   showDraft?: boolean;
 }) {
   const isFinal = step === STEPS.length - 1;
+  // Re-arm the tooltip every time a new step loads, so no stale focus/hover
+  // causes a popover to flash before the new step is rendered.
+  const [tooltipReady, setTooltipReady] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setTooltipReady(true), 2000);
+    return () => window.clearTimeout(timer);
+  }, []);
+  const effectiveMissingFields = tooltipReady && !loading ? missingFields : [];
+
   return (
     <div className={classNames("mt-6 grid gap-3", showDraft ? "sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1fr)_minmax(0,1.45fr)]" : "sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1.45fr)]")} dir="rtl">
       <button
@@ -961,15 +975,21 @@ function WizardActions({
           ذخیره پیش‌نویس
         </button>
       ) : null}
-      <button
-        type="button"
-        onClick={isFinal ? onSubmit : onNext}
-        disabled={loading}
-        className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-violet-600 px-6 text-sm font-black text-white shadow-lg shadow-violet-200 transition hover:-translate-y-0.5 hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-45 sm:h-14 sm:w-auto"
+      <RequiredFieldsTooltip
+        missingFields={effectiveMissingFields}
+        disabled={loading || !canNext || (isFinal && missingFields.length > 0)}
+        className="w-full"
       >
-        {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : isFinal ? <Send className="h-5 w-5" /> : <ArrowLeft className="h-5 w-5" />}
-        {loading ? "در حال ارسال..." : isFinal ? finalLabel : "ادامه"}
-      </button>
+        <button
+          type="button"
+          onClick={isFinal ? onSubmit : onNext}
+          disabled={loading || !canNext || (isFinal && missingFields.length > 0)}
+          className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-violet-600 px-6 text-sm font-black text-white shadow-lg shadow-violet-200 transition hover:-translate-y-0.5 hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-45 sm:h-14 sm:w-auto"
+        >
+          {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : isFinal ? <Send className="h-5 w-5" /> : <ArrowLeft className="h-5 w-5" />}
+          {loading ? "در حال ارسال..." : isFinal ? finalLabel : "ادامه"}
+        </button>
+      </RequiredFieldsTooltip>
     </div>
   );
 }
@@ -1388,7 +1408,7 @@ function Step2({ form, setForm, errors }: { form: ProductFormData; setForm: Disp
             <TextInput
               value={form.demoUrl}
               onChange={(value) => setForm((current) => ({ ...current, demoUrl: value }))}
-              placeholder="test.com/product"
+              placeholder="test.com"
               dir="ltr"
               icon={<ExternalLink className="h-4 w-4" />}
               fieldName="demoUrl"
@@ -1989,14 +2009,14 @@ function Step3({ form, setForm, busy, setBusy, errors }: { form: ProductFormData
             </div>
           ))}
           {form.galleryUrls.length < 10 ? (
-            <FileDropPasteArea ariaLabel="گالری محصول" multiple disabled={busy === "gallery"} onFiles={(files) => { void uploadGallery(files); }} className="rounded-2xl">
+            <FileDropPasteArea ariaLabel="گالری محصول" multiple disabled={busy === "gallery"} onFiles={(files) => { void uploadGallery(files); }} className="min-w-0 rounded-2xl sm:col-span-2">
             <button
               type="button"
               onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.gallery, () => galleryInputRef.current?.click())}
-              className="flex aspect-square flex-col items-center justify-center rounded-2xl border border-dashed border-violet-300 bg-violet-50/30 text-xs font-black text-violet-700 transition hover:border-violet-500 hover:bg-violet-50"
+              className="flex min-h-36 h-full w-full min-w-0 flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-violet-300 bg-violet-50/30 px-3 py-5 text-center text-sm font-black leading-6 text-violet-700 transition hover:border-violet-500 hover:bg-violet-50"
             >
-              {busy === "gallery" ? <Loader2 className="mb-2 h-6 w-6 animate-spin" /> : <Upload className="mb-2 h-6 w-6" />}
-              افزودن تصویر
+              {busy === "gallery" ? <Loader2 className="h-7 w-7 animate-spin" /> : <Upload className="h-7 w-7" />}
+              <span className="whitespace-nowrap">افزودن تصویر</span>
             </button>
             </FileDropPasteArea>
           ) : null}
@@ -2775,6 +2795,18 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
     changeStep(step - 1);
   }
 
+  function getActionMissingFields() {
+    const missing = validateProductSubmissionStep(
+      submissionPayloadForValidation(),
+      step,
+      { requirePublicationFields: true },
+    ).map((issue) => issue.message);
+    if (step === STEPS.length - 1 && !isEditMode && !ownerWorkspaceId) {
+      missing.push("هویت منتشرکننده را انتخاب کن.");
+    }
+    return missing;
+  }
+
   async function handleSubmit() {
     if (mediaBusy) {
       setError("تا پایان آپلود فایل‌ها صبر کن.");
@@ -2963,7 +2995,10 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
           ) : null}
 
           <WizardActions
+            key={step}
             step={step}
+            canNext={canNextStep()}
+            missingFields={getActionMissingFields()}
             loading={loading || draftSaving || Boolean(mediaBusy)}
             onBack={handleBack}
             onNext={handleNext}
