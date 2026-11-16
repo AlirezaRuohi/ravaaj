@@ -1719,6 +1719,7 @@ function UploadDropZone({
   title,
   description,
   busy,
+  disabled = busy,
   onClick,
   onDrop,
   compact = false,
@@ -1726,16 +1727,17 @@ function UploadDropZone({
   title: string;
   description: string;
   busy: boolean;
+  disabled?: boolean;
   onClick: () => void;
   onDrop: (files: File[]) => void;
   compact?: boolean;
 }) {
   return (
-    <FileDropPasteArea ariaLabel={title} disabled={busy} onFiles={onDrop} className="rounded-3xl">
+    <FileDropPasteArea ariaLabel={title} disabled={disabled} onFiles={onDrop} className="rounded-3xl">
     <button
       type="button"
       onClick={onClick}
-      disabled={busy}
+      disabled={disabled}
       className={classNames(
         "group flex w-full flex-col items-center justify-center rounded-3xl border border-dashed border-violet-300 bg-violet-50/30 text-center transition hover:border-violet-500 hover:bg-violet-50 disabled:opacity-60",
         compact ? "min-h-32 p-5" : "min-h-44 p-7",
@@ -1953,7 +1955,8 @@ function Step3({ form, setForm, busy, setBusy, errors }: { form: ProductFormData
               <UploadDropZone
                 title="آپلود آیکون"
                 description="JPG، PNG، WEBP — حداکثر ۲MB — پیشنهاد: ۵۱۲×۵۱۲"
-                busy={Boolean(busy)}
+                busy={busy === "icon"}
+                disabled={Boolean(busy)}
                 onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.icon, () => iconInputRef.current?.click())}
                 onDrop={(files) => void uploadIcon(files[0])}
               />
@@ -2014,7 +2017,8 @@ function Step3({ form, setForm, busy, setBusy, errors }: { form: ProductFormData
               <UploadDropZone
                 title="آپلود تصویر کاور"
                 description="JPG، PNG، WEBP — حداکثر ۵MB — پیشنهاد: ۱۲۸۰×۷۲۰"
-                busy={Boolean(busy)}
+                busy={busy === "cover"}
+                disabled={Boolean(busy)}
                 onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.cover, () => coverInputRef.current?.click())}
                 onDrop={(files) => void uploadCover(files[0])}
               />
