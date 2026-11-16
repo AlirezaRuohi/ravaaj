@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth/session";
 import { saveMediaUpload } from "@/lib/admin/media-management";
 import { isProductionRuntime } from "@/lib/media/public-url";
+import { publicBlobToken } from "@/lib/media/blob-config";
+import { isPrivateMediaUsage } from "@/lib/media/upload-policy";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
 import {
   commitMediaUploadQuota,
@@ -22,13 +24,16 @@ function json(data: unknown, init?: ResponseInit) {
 }
 
 export async function POST(req: Request) {
-  if (isProductionRuntime()) {
+  // Production direct uploads require an explicit non-Vercel transport choice
+  // and durable public Blob storage. Ephemeral filesystem storage is forbidden.
+  const directProductionUpload =
+    process.env.VERCEL !== "1" &&
+    process.env.MEDIA_UPLOAD_TRANSPORT?.trim().toLowerCase() === "server" &&
+    Boolean(publicBlobToken());
+  if (isProductionRuntime() && !directProductionUpload) {
     return json(
-      {
-        ok: false,
-        message: "آپلود مستقیم سرور در Production غیرفعال است؛ از جریان قرنطینه خصوصی استفاده کن.",
-      },
-      { status: 410 },
+      { ok: false, message: "سرویس آپلود این محیط آماده نیست." },
+      { status: 503 },
     );
   }
 
@@ -56,6 +61,9 @@ export async function POST(req: Request) {
   const form = await req.formData().catch(() => null);
   const file = form?.get("file");
   if (!(file instanceof File)) return json({ ok: false, message: "فایلی ارسال نشد." }, { status: 400 });
+  if (isProductionRuntime() && isPrivateMediaUsage(form?.get("usage") ?? form?.get("usageContext"))) {
+    return json({ ok: false, message: "این فایل به جریان آپلود خصوصی نیاز دارد." }, { status: 503 });
+  }
   const policyError = mediaUploadPolicyError({
     mimeType: file.type,
     bytes: file.size,
