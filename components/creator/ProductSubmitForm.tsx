@@ -2827,7 +2827,7 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
                 disabled={loading || draftSaving || Boolean(mediaBusy)}
               />
               <p className="mt-2 text-[11px] font-bold leading-5 text-slate-400">
-                نام، تصویر و تاج Plus عمومی محصول از همین هویت گرفته می‌شود؛ اطلاعات حساب ورود یا اعضای خصوصی منتشر نمی‌شوند.
+                نام و تصویر شما در صفحه عمومی این مورد به دیگران نمایش داده می‌شود.
               </p>
             </div>
           ) : null}
