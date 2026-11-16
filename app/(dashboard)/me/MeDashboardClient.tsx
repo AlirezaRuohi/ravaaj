@@ -717,7 +717,7 @@ export default function RavajDashboardTabletHeadersFixedPage({
   };
 
   return (
-    <main dir="rtl" className="min-h-screen overflow-x-hidden bg-[#fbf9ff] text-slate-950 [&_button:not(:disabled)]:cursor-pointer [font-family:var(--font-vazirmatn),var(--font-iransans),Tahoma,sans-serif]">
+    <main dir="rtl" className="min-h-screen overflow-x-hidden rounded-[30px] bg-[#fbf9ff] text-slate-950 [&_button:not(:disabled)]:cursor-pointer [font-family:var(--font-vazirmatn),var(--font-iransans),Tahoma,sans-serif]">
       {!embedded ? <DashboardSidebar activeView={activeView} badges={navBadges} onViewChange={handleViewChange} onLogoutClick={() => setLogoutModalOpen(true)} /> : null}
       {!embedded ? (
         <MobileDrawer
@@ -733,7 +733,7 @@ export default function RavajDashboardTabletHeadersFixedPage({
         />
       ) : null}
 
-      <div className={embedded ? "" : "lg:pr-[304px] xl:pr-[320px]"}>
+      <div className={embedded ? "rounded-[30px]" : "rounded-[30px] lg:pr-[304px] xl:pr-[320px]"}>
         {!embedded ? (
           <DashboardTopbar
             activeView={activeView}
