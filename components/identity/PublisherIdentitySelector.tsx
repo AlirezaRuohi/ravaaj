@@ -83,7 +83,6 @@ export function PublisherIdentitySelector({
     onIdentityChange?.(selected);
   }, [onIdentityChange, selected]);
 
-  const planLabel = (item: PublisherWorkspace) => item.plusBadge ? "رواج پلاس" : "رایگان";
 
   if (loading) {
     return (
@@ -122,7 +121,7 @@ export function PublisherIdentitySelector({
             <span className="block text-[10px] font-black text-slate-400">انتشار به نام</span>
             <strong className="mt-0.5 block truncate text-sm font-black text-slate-900">{only.displayName}</strong>
             <small className="mt-1 block text-[10px] font-bold text-slate-400">
-              {only.displayType === "person" || only.type === "personal" ? "هویت شخصی" : "هویت مستقل"} · {planLabel(only)}
+              {only.displayType === "person" || only.type === "personal" ? "هویت شخصی" : "هویت مستقل"}
             </small>
           </span>
           <Link
@@ -201,7 +200,7 @@ export function PublisherIdentitySelector({
                   <span className="min-w-0 flex-1">
                     <strong className="block truncate text-xs font-black text-slate-900">{item.displayName}</strong>
                     <small className="mt-0.5 block text-[10px] font-bold text-slate-400">
-                      {item.displayType === "person" || item.type === "personal" ? "هویت شخصی" : "هویت مستقل"} · {planLabel(item)} · {item.role}
+                      {item.displayType === "person" || item.type === "personal" ? "هویت شخصی" : "هویت مستقل"} · {item.role}
                     </small>
                   </span>
                   {active ? <Check className="h-4 w-4 shrink-0 text-violet-700" /> : null}
@@ -251,9 +250,6 @@ export function PublisherReviewCard({
         <div className="min-w-0 flex-1">
           <p className="text-sm font-black leading-7 text-slate-900">
             این {contentLabel} با نام <strong>{identity.displayName}</strong> منتشر می‌شود.
-          </p>
-          <p className="mt-0.5 text-[10px] font-bold text-slate-400">
-            {identity.plusBadge ? "رواج پلاس" : "رایگان"} · مالکیت همین هویت روی رکورد ذخیره می‌شود.
           </p>
         </div>
         <Link
