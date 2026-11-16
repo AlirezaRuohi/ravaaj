@@ -50,6 +50,7 @@ import {
 } from "@/components/media/UploadRulesDialog";
 import { showDashboardToast } from "@/components/dashboard/DashboardToast";
 import { PublisherIdentitySelector, PublisherReviewCard, type PublisherWorkspace } from "@/components/identity/PublisherIdentitySelector";
+import { RelatedProductsEditor } from "@/components/creator/RelatedProductsEditor";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { requestProductMutation } from "@/lib/products/mutation-client";
 import {
@@ -1118,7 +1119,6 @@ function Step2({ form, setForm, errors }: { form: ProductFormData; setForm: Disp
   const [badgeImageName, setBadgeImageName] = useState("");
   const [badgeUploading, setBadgeUploading] = useState(false);
   const [editingBadgeIndex, setEditingBadgeIndex] = useState<number | null>(null);
-  const [relatedProductInput, setRelatedProductInput] = useState("");
   const [faqQuestionInput, setFaqQuestionInput] = useState("");
   const [faqAnswerInput, setFaqAnswerInput] = useState("");
   const [uploadRule, setUploadRule] = useState<{ rule: UploadRule; onContinue: () => void } | null>(null);
@@ -1129,7 +1129,7 @@ function Step2({ form, setForm, errors }: { form: ProductFormData; setForm: Disp
   const showLanguage = hasLanguageField(form.kind);
   const showAccessModel = hasAccessModelField(form.kind);
   const activeBadgeImageUrl = badgeImageInput;
-  const badgeSubmitDisabled = badgeUploading || !normalizeText(badgeTitleInput) || !normalizeText(badgeTypeInput) || (form.badges.length >= 8 && editingBadgeIndex === null);
+  const badgeSubmitDisabled = badgeUploading || !normalizeText(badgeTitleInput) || !activeBadgeImageUrl.trim() || !normalizeText(badgeTypeInput) || (form.badges.length >= 8 && editingBadgeIndex === null);
 
   useEffect(() => scheduleEffectTask(() => {
     setForm((current) => {
@@ -1210,7 +1210,10 @@ function Step2({ form, setForm, errors }: { form: ProductFormData; setForm: Disp
   function saveBadge() {
     const title = normalizeText(badgeTitleInput);
     const type = normalizeText(badgeTypeInput || DEFAULT_BADGE_TYPE);
-    if (!title || !type) return;
+    if (!title || !type || !activeBadgeImageUrl.trim()) {
+      showDashboardToast({ type: "warning", title: "عنوان و تصویر نشان الزامی است", description: "ثبت نشان اختیاری است؛ اما برای افزودن هر نشان باید عنوان و تصویر آن را وارد کنی." });
+      return;
+    }
     const duplicate = form.badges.some((badge, index) => normalizeText(badge.title) === title && index !== editingBadgeIndex);
     if (duplicate) {
       showDashboardToast({ type: "warning", title: "این نشان قبلاً اضافه شده است" });
@@ -1239,13 +1242,6 @@ function Step2({ form, setForm, errors }: { form: ProductFormData; setForm: Disp
     setForm((current) => ({ ...current, badges: current.badges.filter((_, itemIndex) => itemIndex !== index) }));
     if (editingBadgeIndex === index) resetBadgeEditor();
     else if (editingBadgeIndex !== null && index < editingBadgeIndex) setEditingBadgeIndex(editingBadgeIndex - 1);
-  }
-
-  function addRelatedProduct() {
-    const product = normalizeText(relatedProductInput);
-    if (!product || form.relatedProducts.includes(product) || form.relatedProducts.length >= 8) return;
-    setForm((current) => ({ ...current, relatedProducts: [...current.relatedProducts, product] }));
-    setRelatedProductInput("");
   }
 
   function addFaq() {
@@ -1434,7 +1430,7 @@ function Step2({ form, setForm, errors }: { form: ProductFormData; setForm: Disp
 
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
               <div className="min-w-0">
-                <FieldLabel required>عنوان نشان</FieldLabel>
+                <FieldLabel>عنوان نشان</FieldLabel>
                 <TextInput
                   value={badgeTitleInput}
                   onChange={setBadgeTitleInput}
@@ -1468,7 +1464,7 @@ function Step2({ form, setForm, errors }: { form: ProductFormData; setForm: Disp
             </div>
 
             <div className="mt-4">
-              <FieldLabel>تصویر نشان (اختیاری)</FieldLabel>
+              <FieldLabel>تصویر نشان</FieldLabel>
               <FileDropPasteArea
                 ariaLabel="آپلود تصویر نشان محصول"
                 disabled={badgeUploading}
@@ -1521,6 +1517,7 @@ function Step2({ form, setForm, errors }: { form: ProductFormData; setForm: Disp
               >
                 {editingBadgeIndex === null ? <Plus className="h-4 w-4" /> : <Save className="h-4 w-4" />}
                 {editingBadgeIndex === null ? "افزودن نشان" : "ذخیره ویرایش نشان"}
+                <span aria-hidden="true" className="mr-0.5 text-rose-200">*</span>
               </button>
               <button
                 type="button"
@@ -1530,6 +1527,7 @@ function Step2({ form, setForm, errors }: { form: ProductFormData; setForm: Disp
                 {editingBadgeIndex === null ? "پاک‌سازی" : "انصراف"}
               </button>
             </div>
+            <p className="mt-2 text-[11px] font-semibold leading-5 text-slate-500">ثبت نشان اختیاری است؛ برای افزودن نشان، عنوان و تصویر آن را تکمیل کن.</p>
           </div>
 
           {form.badges.length > 0 ? (
@@ -1590,45 +1588,11 @@ function Step2({ form, setForm, errors }: { form: ProductFormData; setForm: Disp
         </div>
       </SectionCard>
 
-      <SectionCard title="محصولات مرتبط" icon={<Link2 className="h-5 w-5" />}>
-        <div className="space-y-3">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <p className="text-[12px] font-black text-slate-900">انتخاب محصولات مرتبط</p>
-            </div>
-            {form.relatedProducts.length ? <span className="rounded-full bg-blue-600 px-3 py-1 text-[10px] font-black text-white shadow-lg shadow-blue-100">{form.relatedProducts.length.toLocaleString("fa-IR")} انتخاب</span> : null}
-          </div>
-          <label className="mb-3 flex h-12 items-center gap-2 rounded-2xl bg-white px-3 text-right ring-1 ring-blue-100 transition focus-within:ring-4 focus-within:ring-blue-100">
-            <Search className="h-4 w-4 shrink-0 text-blue-500" />
-            <input
-              value={relatedProductInput}
-              onChange={(event) => setRelatedProductInput(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") {
-                  event.preventDefault();
-                  addRelatedProduct();
-                }
-              }}
-              placeholder="نام یا slug محصول مرتبط را وارد کنید…"
-              className="h-full min-w-0 flex-1 bg-transparent text-[12px] font-bold text-slate-700 outline-none placeholder:text-slate-400"
-            />
-            <button type="button" onClick={addRelatedProduct} disabled={!normalizeText(relatedProductInput) || form.relatedProducts.length >= 8} className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl bg-blue-600 px-3 text-[11px] font-black text-white transition hover:bg-blue-700 disabled:opacity-50">
-              <Plus className="h-3.5 w-3.5" />
-              افزودن
-            </button>
-          </label>
-          <div className="flex flex-wrap gap-2">
-            {form.relatedProducts.length ? form.relatedProducts.map((product) => (
-              <div key={product} className="group inline-flex max-w-full items-center gap-2 rounded-full border border-blue-100 bg-blue-50/60 px-3 py-2 text-right text-xs font-black text-slate-700 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600">
-                <span className="min-w-0 truncate">{product}</span>
-                <button type="button" onClick={() => setForm((current) => ({ ...current, relatedProducts: current.relatedProducts.filter((item) => item !== product) }))} className="grid h-5 w-5 shrink-0 place-items-center rounded-full text-slate-300 transition group-hover:text-rose-500">
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            )) : <p className="w-full rounded-2xl border border-dashed border-blue-100 bg-blue-50/40 p-4 text-center text-xs font-black text-slate-400">هنوز محصول مرتبطی اضافه نشده است.</p>}
-          </div>
-        </div>
-      </SectionCard>
+      <RelatedProductsEditor
+        value={form.relatedProducts}
+        onChange={(relatedProducts) => setForm((current) => ({ ...current, relatedProducts }))}
+        currentProductName={form.name}
+      />
 
       <SectionCard title="پرسش‌های متداول" icon={<FileText className="h-5 w-5" />}>
         <div className="space-y-3">
