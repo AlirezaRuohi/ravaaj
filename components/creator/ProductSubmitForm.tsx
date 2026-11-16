@@ -50,6 +50,14 @@ import {
 import { showDashboardToast } from "@/components/dashboard/DashboardToast";
 import { PublisherIdentitySelector, PublisherReviewCard, type PublisherWorkspace } from "@/components/identity/PublisherIdentitySelector";
 import { RelatedProductsEditor } from "@/components/creator/RelatedProductsEditor";
+import {
+  PRODUCT_FIELD_BASE_STYLE,
+  PRODUCT_FIELD_DEFAULT_STYLE,
+  PRODUCT_FIELD_ERROR_STYLE,
+  PRODUCT_FIELD_INPUT_STYLE,
+  PRODUCT_FIELD_SELECT_STYLE,
+  PRODUCT_FIELD_TEXTAREA_STYLE,
+} from "@/components/creator/product-form-field-styles";
 import { RequiredFieldsTooltip } from "@/components/forms/RequiredFieldsTooltip";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { requestProductMutation } from "@/lib/products/mutation-client";
@@ -534,14 +542,6 @@ function StepBar({
   );
 }
 
-// Keep the product submission input palette consistent across all steps.
-const PRODUCT_FIELD_BASE_STYLE =
-  "w-full rounded-2xl border bg-white outline-none transition placeholder:text-slate-500 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400";
-const PRODUCT_FIELD_DEFAULT_STYLE =
-  "border-violet-200 hover:border-violet-300 focus:border-violet-500 focus:ring-4 focus:ring-violet-100";
-const PRODUCT_FIELD_ERROR_STYLE =
-  "border-rose-400 hover:border-rose-500 focus:border-rose-500 focus:ring-4 focus:ring-rose-100";
-
 function FieldLabel({ children, required }: { children: ReactNode; required?: boolean }) {
   return (
     <label className="mb-2 block text-right text-xs font-black text-slate-900 sm:text-sm">
@@ -587,8 +587,9 @@ function TextInput({
         className={classNames(
           PRODUCT_FIELD_BASE_STYLE,
           error ? PRODUCT_FIELD_ERROR_STYLE : PRODUCT_FIELD_DEFAULT_STYLE,
-          "h-12 px-4 text-base font-bold text-slate-900 sm:text-sm",
-          icon ? "pr-10" : "",
+          PRODUCT_FIELD_INPUT_STYLE,
+          icon ? "pl-4 pr-11" : "px-4",
+          dir === "rtl" ? "text-right" : "text-left",
         )}
         dir={dir}
       />
@@ -628,7 +629,7 @@ function TextArea({
         className={classNames(
           PRODUCT_FIELD_BASE_STYLE,
           error ? PRODUCT_FIELD_ERROR_STYLE : PRODUCT_FIELD_DEFAULT_STYLE,
-          "resize-none px-4 py-3 text-base font-bold leading-7 text-slate-900 sm:text-sm",
+          PRODUCT_FIELD_TEXTAREA_STYLE,
         )}
         dir="rtl"
       />
@@ -679,7 +680,7 @@ function SelectInput({
         onClick={() => setOpen((current) => !current)}
         className={classNames(
           PRODUCT_FIELD_BASE_STYLE,
-          "flex h-12 items-center justify-between gap-3 px-4 text-right text-sm font-bold",
+          PRODUCT_FIELD_SELECT_STYLE,
           error
             ? "border-rose-400 hover:border-rose-500 focus-visible:border-rose-500 focus-visible:ring-4 focus-visible:ring-rose-100"
             : open
@@ -1104,7 +1105,7 @@ function Step1({ form, setForm, errors }: { form: ProductFormData; setForm: Disp
 
         <div className="mt-4">
           <FieldLabel>برچسب‌ها</FieldLabel>
-          <div className="rounded-3xl border border-violet-200 bg-white p-3 transition hover:border-violet-300 focus-within:border-violet-500 focus-within:ring-4 focus-within:ring-violet-100">
+          <div className="min-h-12 rounded-2xl border border-violet-200 bg-white p-3 transition hover:border-violet-300 focus-within:border-violet-500 focus-within:ring-4 focus-within:ring-violet-100 sm:min-h-14">
             <input
               value={tagInput}
               disabled={form.tags.length >= PRODUCT_MAX_TAGS}
@@ -2271,7 +2272,7 @@ function PersianSchedulePicker({ value, onChange }: { value: string; onChange: (
             placeholder="انتخاب تاریخ"
             editable={false}
             portal
-            inputClass="h-12 w-full cursor-pointer select-none rounded-2xl border border-violet-200 bg-white px-4 pr-12 text-right text-base font-black text-slate-950 caret-transparent outline-none transition placeholder:text-slate-500 hover:border-violet-300 focus:border-violet-500 focus:ring-4 focus:ring-violet-100"
+            inputClass={[PRODUCT_FIELD_BASE_STYLE, PRODUCT_FIELD_DEFAULT_STYLE, PRODUCT_FIELD_INPUT_STYLE, "cursor-pointer select-none pl-4 pr-12 text-right font-black caret-transparent"].join(" ")}
             containerClassName="w-full"
           />
         </div>
@@ -2289,7 +2290,12 @@ function PersianSchedulePicker({ value, onChange }: { value: string; onChange: (
             pattern="[0-9]*"
             maxLength={5}
             placeholder="09:30"
-            className="h-12 w-full rounded-2xl border border-violet-200 bg-white px-4 pr-12 text-center font-mono text-xl font-black tabular-nums text-slate-950 outline-none transition placeholder:text-slate-500 hover:border-violet-300 focus:border-violet-500 focus:ring-4 focus:ring-violet-100"
+            className={classNames(
+              PRODUCT_FIELD_BASE_STYLE,
+              PRODUCT_FIELD_DEFAULT_STYLE,
+              PRODUCT_FIELD_INPUT_STYLE,
+              "pl-4 pr-12 text-center font-mono font-black tabular-nums",
+            )}
             dir="ltr"
             aria-label="ساعت انتشار"
           />
