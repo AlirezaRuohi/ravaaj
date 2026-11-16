@@ -542,10 +542,7 @@ export async function uploadManagedMedia(
         code: "network",
         sessionId,
         retryable: true,
-        message:
-          error instanceof Error && error.message
-            ? error.message
-            : "ارتباط آپلود قطع شد؛ تلاش دوباره از همین Session ادامه می‌یابد.",
+        message: "ارتباط آپلود برقرار نشد. لطفاً دوباره تلاش کن.",
       },
       503,
     );
