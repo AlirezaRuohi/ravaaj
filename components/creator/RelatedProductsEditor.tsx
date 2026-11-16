@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { Box, Info, Layers, Link2, ListPlus, Loader2, Plus, Search, Trash2 } from "lucide-react";
+import { Box, Info, Layers, Link2, ListPlus, Loader2, Plus, Search, Trash2, X } from "lucide-react";
 import { RuntimeImage } from "@/components/media/RuntimeImage";
 import { showDashboardToast } from "@/components/dashboard/DashboardToast";
 
@@ -179,7 +179,7 @@ export function RelatedProductsEditor({
             <Search className="pointer-events-none absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2 text-violet-500" aria-hidden="true" />
             <input
               ref={searchInputRef}
-              type="search"
+              type="text"
               value={query}
               onChange={(event) => updateQuery(event.target.value)}
               onKeyDown={handleSearchKeyDown}
@@ -188,8 +188,22 @@ export function RelatedProductsEditor({
               aria-label="جست‌وجوی محصولات مرتبط"
               aria-controls="related-product-search-results"
               placeholder="نام یا slug محصول مرتبط را جست‌وجو کنید…"
-              className="h-12 w-full min-w-0 rounded-2xl border border-violet-200 bg-white pr-12 pl-4 text-right text-sm font-bold text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-violet-400 focus:ring-4 focus:ring-violet-100 disabled:cursor-not-allowed disabled:opacity-50 sm:h-14"
+              className="h-12 w-full min-w-0 rounded-2xl border border-violet-200 bg-white pr-12 pl-12 text-right text-sm font-bold text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-violet-400 focus:ring-4 focus:ring-violet-100 disabled:cursor-not-allowed disabled:opacity-50 sm:h-14"
             />
+            {query ? (
+              <button
+                type="button"
+                aria-label="پاک‌کردن جست‌وجو"
+                title="پاک‌کردن جست‌وجو"
+                onClick={() => {
+                  updateQuery("");
+                  searchInputRef.current?.focus();
+                }}
+                className="absolute left-3 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-xl bg-violet-50 text-violet-600 transition hover:bg-violet-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            ) : null}
           </div>
           <button
             type="button"
