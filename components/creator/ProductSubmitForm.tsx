@@ -2,7 +2,8 @@
 import { FileDropPasteArea } from "@/components/media/FileDropPasteArea";
 
 import { RuntimeImage } from "@/components/media/RuntimeImage";
-import { uploadManagedMedia } from "@/lib/media/client-upload";
+import { uploadManagedMedia, type ManagedUploadOptions } from "@/lib/media/client-upload";
+import { GalleryBatchUploadToast, type GalleryUploadBatch, type GalleryUploadItemStatus } from "@/components/creator/GalleryBatchUploadToast";
 import Link from "next/link";
 import DatePicker, { DateObject } from "react-multi-date-picker";
 import persian from "react-date-object/calendars/persian";
@@ -94,6 +95,7 @@ async function uploadToServer(
   file: File,
   kind: "image" | "video" | "document",
   usage?: string,
+  options?: ManagedUploadOptions,
 ): Promise<{ url: string; name: string }> {
   const fd = new FormData();
   fd.append("file", file);
@@ -102,7 +104,7 @@ async function uploadToServer(
 
   let res: Response;
   try {
-    res = await uploadManagedMedia(fd);
+    res = await uploadManagedMedia(fd, options);
   } catch {
     throw new Error("اتصال آپلود برقرار نشد. اتصال اینترنت را بررسی کن و دوباره تلاش کن.");
   }
@@ -1772,7 +1774,18 @@ function Step3({ form, setForm, busy, setBusy, errors }: { form: ProductFormData
   const videoInputRef = useRef<HTMLInputElement>(null);
   const docsInputRef = useRef<HTMLInputElement>(null);
   const [uploadRule, setUploadRule] = useState<{ rule: UploadRule; onContinue: () => void } | null>(null);
+  const [galleryBatch, setGalleryBatch] = useState<GalleryUploadBatch | null>(null);
+  const gallerySequenceRef = useRef(0);
   const activeUploadsRef = useRef(new Set<ProductMediaKind>());
+
+  const completedGalleryBatchId = galleryBatch && !galleryBatch.active ? galleryBatch.id : null;
+  useEffect(() => {
+    if (completedGalleryBatchId === null) return;
+    const timer = window.setTimeout(() => {
+      setGalleryBatch((current) => current?.id === completedGalleryBatchId ? null : current);
+    }, 8000);
+    return () => window.clearTimeout(timer);
+  }, [completedGalleryBatchId]);
 
   function beginUpload(kind: ProductMediaKind) {
     // Synchronous per-field lock prevents duplicate requests before React re-renders.
@@ -1839,40 +1852,59 @@ function Step3({ form, setForm, busy, setBusy, errors }: { form: ProductFormData
     const room = Math.max(0, 10 - form.galleryUrls.length);
     const selected = files.slice(0, room);
     if (!selected.length) return;
-
     if (!beginUpload("gallery")) return;
-    let successful = 0;
-    const failedFiles: string[] = [];
+
+    const batchId = ++gallerySequenceRef.current;
+    const total = selected.length;
+    setGalleryBatch({
+      id: batchId,
+      items: selected.map((file) => ({ name: file.name, status: "waiting" })),
+      percentage: 0,
+      active: true,
+    });
+
+    function updateItem(index: number, status: GalleryUploadItemStatus, progress = 0) {
+      setGalleryBatch((current) => {
+        if (!current || current.id !== batchId) return current;
+        return {
+          ...current,
+          items: current.items.map((item, itemIndex) => itemIndex === index ? { ...item, status } : item),
+          // The single progress bar represents the entire serial queue.
+          // Keep upload transfer under 100% until the server confirms the file.
+          percentage: Math.min(100, ((index + (status === "uploading" ? Math.min(progress, 95) / 100 : 1)) / total) * 100),
+        };
+      });
+    }
+
     try {
-      // Upload one file at a time. A single failed request must not discard the
-      // successfully uploaded images or trigger a burst of presigned requests.
-      for (const file of selected) {
+      // One active request at a time, with all file statuses visible in one toast.
+      // Successfully uploaded images survive failures of later files.
+      for (const [index, file] of selected.entries()) {
+        updateItem(index, "uploading", 0);
         const validationError = validateUploadFile(file, MEDIA_UPLOAD_RULES.gallery);
         if (validationError) {
-          failedFiles.push(file.name);
+          updateItem(index, "failed");
           continue;
         }
         try {
-          const data = await uploadToServer(file, "image", "gallery");
+          const data = await uploadToServer(file, "image", "gallery", {
+            suppressGlobalProgress: true,
+            onProgress: (progress) => updateItem(index, "uploading", progress.percentage),
+          });
           setForm((current) => ({
             ...current,
             galleryUrls: [...current.galleryUrls, data.url].slice(0, 10),
             galleryNames: [...current.galleryNames, data.name || file.name].slice(0, 10),
           }));
-          successful += 1;
+          updateItem(index, "success");
         } catch {
-          failedFiles.push(file.name);
+          updateItem(index, "failed");
         }
       }
-      if (failedFiles.length) {
-        showDashboardToast({
-          type: "warning",
-          title: successful ? "بعضی تصاویر آپلود نشدند" : "آپلود تصاویر ناموفق بود",
-          description: `${failedFiles.length.toLocaleString("fa-IR")} تصویر آپلود نشد. تصاویر موفق ذخیره شدند؛ فایل‌های ناموفق را جداگانه دوباره امتحان کن.`,
-          duration: 6500,
-        });
-      }
     } finally {
+      setGalleryBatch((current) => current?.id === batchId
+        ? { ...current, percentage: 100, active: false }
+        : current);
       endUpload("gallery");
     }
   }
@@ -1918,6 +1950,10 @@ function Step3({ form, setForm, busy, setBusy, errors }: { form: ProductFormData
 
   return (
     <div className="space-y-5" dir="rtl">
+      <GalleryBatchUploadToast
+        batch={galleryBatch}
+        onDismiss={() => setGalleryBatch(null)}
+      />
       <UploadRulesDialog
         rule={uploadRule?.rule ?? null}
         onClose={() => setUploadRule(null)}
@@ -2071,11 +2107,12 @@ function Step3({ form, setForm, busy, setBusy, errors }: { form: ProductFormData
             </div>
           ))}
           {form.galleryUrls.length < 10 ? (
-            <FileDropPasteArea ariaLabel="گالری محصول" multiple disabled={busy.gallery} onFiles={(files) => { void uploadGallery(files); }} className="min-w-0 rounded-2xl sm:col-span-2">
+            <FileDropPasteArea ariaLabel="گالری محصول" multiple disabled={busy.gallery} onFiles={(files) => { void uploadGallery(files); }} className="min-w-0 rounded-2xl">
             <button
               type="button"
+              disabled={busy.gallery}
               onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.gallery, () => galleryInputRef.current?.click())}
-              className="flex min-h-36 h-full w-full min-w-0 flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-violet-300 bg-violet-50/30 px-3 py-5 text-center text-sm font-black leading-6 text-violet-700 transition hover:border-violet-500 hover:bg-violet-50"
+              className="flex aspect-square h-full w-full min-w-0 flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-violet-300 bg-violet-50/30 px-2 py-3 text-center text-xs font-black leading-5 text-violet-700 transition hover:border-violet-500 hover:bg-violet-50 disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm"
             >
               {busy.gallery ? <Loader2 className="h-7 w-7 animate-spin" /> : <Upload className="h-7 w-7" />}
               <span className="whitespace-nowrap">افزودن تصویر</span>
