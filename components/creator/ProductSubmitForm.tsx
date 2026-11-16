@@ -1867,78 +1867,108 @@ function Step3({ form, setForm, busy, setBusy, errors }: { form: ProductFormData
       <input ref={videoInputRef} type="file" accept="video/mp4,video/webm" className="hidden" onChange={(event) => { void uploadVideo(event.target.files?.[0]); event.currentTarget.value = ""; }} />
       <input ref={docsInputRef} type="file" multiple className="hidden" disabled aria-disabled="true" onChange={(event) => { void uploadDocs(Array.from(event.target.files ?? [])); event.currentTarget.value = ""; }} />
 
-      <SectionCard title="آیکون محصول" description="لوگو یا آیکون مربعی محصول در کارت‌ها و هدر صفحه محصول نمایش داده می‌شود." icon={<Box className="h-5 w-5" />}>
-        <div className="grid gap-4 lg:grid-cols-[160px_minmax(0,1fr)]">
-          <button
-            type="button"
-            onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.icon, () => iconInputRef.current?.click())}
-            className="group relative grid aspect-square place-items-center overflow-hidden rounded-[2rem] border border-violet-100 bg-violet-50/70 text-violet-600 transition hover:border-violet-300 hover:bg-violet-50"
-            aria-label="انتخاب آیکون محصول"
-          >
-            {form.iconImageUrl ? (
-              <>
-                <RuntimeImage src={form.iconImageUrl} alt={form.iconImageName || form.name || "آیکون محصول"} className="h-full w-full object-cover" />
-                {busy === "icon" ? <span className="absolute inset-0 grid place-items-center bg-slate-950/45 text-white"><Loader2 className="h-8 w-8 animate-spin" /></span> : null}
-                <span className="absolute inset-0 grid place-items-center bg-slate-950/0 text-xs font-black text-white opacity-0 transition group-hover:bg-slate-950/45 group-hover:opacity-100">تغییر آیکون</span>
-              </>
-            ) : (
-              <span className="flex flex-col items-center gap-2 text-center text-xs font-black">
-                {busy === "icon" ? <Loader2 className="h-7 w-7 animate-spin" /> : <Upload className="h-7 w-7" />}
-                آیکون محصول
+      <SectionCard title="تصاویر محصول" description="آیکون و تصویر کاور محصول را بارگذاری کنید." icon={<ImageIcon className="h-5 w-5" />}>
+        <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+          <div className="min-w-0 rounded-[1.6rem] border border-violet-100 bg-violet-50/20 p-4 sm:p-5">
+            <div className="mb-4 flex items-start justify-between gap-3">
+              <div className="min-w-0 text-right">
+                <h4 className="text-sm font-black text-slate-950 sm:text-base">آیکون محصول</h4>
+                <p className="mt-1 text-[11px] font-bold leading-6 text-slate-500">
+                  لوگو یا آیکون مربعی محصول در کارت‌ها نمایش داده می‌شود.
+                </p>
+              </div>
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-violet-100 text-violet-600">
+                <Box className="h-5 w-5" />
               </span>
-            )}
-          </button>
-          <UploadDropZone
-            title="آپلود آیکون محصول"
-            description="فرمت‌های مجاز: JPG، PNG، WEBP — حداکثر حجم ۲MB — پیشنهاد: تصویر مربعی ۵۱۲×۵۱۲"
-            busy={busy === "icon"}
-            onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.icon, () => iconInputRef.current?.click())}
-            onDrop={(files) => void uploadIcon(files[0])}
-            compact
-          />
-        </div>
-      </SectionCard>
-
-      <SectionCard title="تصویر کاور (الزامی)" description="برای ارسال محصول، بارگذاری تصویر اصلی الزامی است." icon={<ImageIcon className="h-5 w-5" />}>
-        {errors.coverImageUrl ? <p id="product-error-coverImageUrl" role="alert" className="mb-3 text-xs font-black text-rose-600">{errors.coverImageUrl}</p> : null}
-        <div data-product-field="coverImageUrl" tabIndex={-1} aria-invalid={Boolean(errors.coverImageUrl)} aria-describedby={errors.coverImageUrl ? "product-error-coverImageUrl" : undefined} className="grid gap-4 lg:grid-cols-[220px_minmax(0,1fr)]">
-          <div className="overflow-hidden rounded-3xl border border-slate-200 bg-slate-50">
-            {form.coverImageUrl ? (
-              <div className="group relative aspect-[4/3]">
-                <RuntimeImage src={form.coverImageUrl} alt={form.coverImageName || form.name || "تصویر کاور"} className="h-full w-full object-cover" />
-                {busy === "cover" ? <span className="absolute inset-0 grid place-items-center bg-slate-950/45 text-white"><Loader2 className="h-8 w-8 animate-spin" /></span> : null}
-                <button
-                  type="button"
-                  onClick={() => setForm((current) => ({ ...current, coverImageName: "", coverImageUrl: "" }))}
-                  className="absolute right-3 top-3 grid h-8 w-8 place-items-center rounded-full bg-white/90 text-slate-500 shadow transition hover:bg-rose-50 hover:text-rose-500"
-                  aria-label="حذف تصویر کاور"
-                >
-                  <X className="h-4 w-4" />
-                </button>
+            </div>
+            <div className="grid min-w-0 items-stretch gap-3 sm:grid-cols-[minmax(0,1fr)_132px] lg:grid-cols-1 xl:grid-cols-[minmax(0,1fr)_132px]">
+              <UploadDropZone
+                title={form.iconImageUrl ? "تغییر آیکون" : "آپلود آیکون"}
+                description="JPG، PNG، WEBP — حداکثر ۲MB — پیشنهاد: ۵۱۲×۵۱۲"
+                busy={busy === "icon"}
+                onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.icon, () => iconInputRef.current?.click())}
+                onDrop={(files) => void uploadIcon(files[0])}
+                compact
+              />
+              <div className="relative mx-auto grid h-32 w-32 place-items-center overflow-hidden rounded-[1.35rem] border border-violet-100 bg-white text-violet-400 sm:mx-0">
+                {form.iconImageUrl ? (
+                  <RuntimeImage src={form.iconImageUrl} alt={form.iconImageName || form.name || "آیکون محصول"} className="h-full w-full object-contain" />
+                ) : (
+                  <Box className="h-9 w-9" aria-hidden="true" />
+                )}
+                {form.iconImageUrl && busy !== "icon" ? (
+                  <button
+                    type="button"
+                    onClick={() => setForm((current) => ({ ...current, iconImageUrl: "", iconImageName: "" }))}
+                    aria-label="حذف آیکون محصول"
+                    className="absolute right-2 top-2 grid h-8 w-8 place-items-center rounded-full bg-white/95 text-slate-500 shadow-sm ring-1 ring-slate-200 transition hover:bg-rose-50 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                ) : null}
+                {busy === "icon" ? (
+                  <span className="absolute inset-0 grid place-items-center bg-white/75 text-violet-600">
+                    <Loader2 className="h-6 w-6 animate-spin" />
+                  </span>
+                ) : null}
               </div>
-            ) : (
-              <div className="grid aspect-[4/3] place-items-center text-center text-slate-400">
-                <div>
-                  <ImageIcon className="mx-auto h-9 w-9" />
-                  <p className="mt-2 text-xs font-black">پیش‌نمایش</p>
-                </div>
-              </div>
-            )}
-            <button
-              type="button"
-              onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.cover, () => coverInputRef.current?.click())}
-              className="h-12 w-full border-t border-slate-200 bg-white text-xs font-black text-violet-700 transition hover:bg-violet-50"
-            >
-              {form.coverImageUrl ? "تغییر تصویر" : "انتخاب تصویر"}
-            </button>
+            </div>
           </div>
-          <UploadDropZone
-            title="آپلود تصویر کاور"
-            description="فرمت‌های مجاز: JPG، PNG، WEBP — حداکثر حجم ۵MB — ابعاد پیشنهادی 1280×720"
-            busy={busy === "cover"}
-            onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.cover, () => coverInputRef.current?.click())}
-            onDrop={(files) => void uploadCover(files[0])}
-          />
+
+          <div
+            data-product-field="coverImageUrl"
+            tabIndex={-1}
+            aria-invalid={Boolean(errors.coverImageUrl)}
+            aria-describedby={errors.coverImageUrl ? "product-error-coverImageUrl" : undefined}
+            className="min-w-0 scroll-mt-24 rounded-[1.6rem] border border-violet-100 bg-violet-50/20 p-4 sm:p-5"
+          >
+            <div className="mb-4 flex items-start justify-between gap-3">
+              <div className="min-w-0 text-right">
+                <h4 className="text-sm font-black text-slate-950 sm:text-base">کاور محصول <span className="text-rose-500">(الزامی)</span></h4>
+                <p className="mt-1 text-[11px] font-bold leading-6 text-slate-500">
+                  تصویر اصلی محصول در صفحه معرفی نمایش داده می‌شود.
+                </p>
+              </div>
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-violet-100 text-violet-600">
+                <ImageIcon className="h-5 w-5" />
+              </span>
+            </div>
+            {errors.coverImageUrl ? (
+              <p id="product-error-coverImageUrl" role="alert" className="mb-3 text-xs font-black leading-6 text-rose-600">{errors.coverImageUrl}</p>
+            ) : null}
+            <div className="grid min-w-0 items-stretch gap-3 sm:grid-cols-[minmax(0,1fr)_160px] lg:grid-cols-1 xl:grid-cols-[minmax(0,1fr)_160px]">
+              <UploadDropZone
+                title={form.coverImageUrl ? "تغییر تصویر کاور" : "آپلود تصویر کاور"}
+                description="JPG، PNG، WEBP — حداکثر ۵MB — پیشنهاد: ۱۲۸۰×۷۲۰"
+                busy={busy === "cover"}
+                onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.cover, () => coverInputRef.current?.click())}
+                onDrop={(files) => void uploadCover(files[0])}
+                compact
+              />
+              <div className="relative mx-auto grid h-32 w-40 place-items-center overflow-hidden rounded-[1.35rem] border border-violet-100 bg-white text-slate-400 sm:mx-0">
+                {form.coverImageUrl ? (
+                  <RuntimeImage src={form.coverImageUrl} alt={form.coverImageName || form.name || "تصویر کاور"} className="h-full w-full object-cover" />
+                ) : (
+                  <ImageIcon className="h-9 w-9" aria-hidden="true" />
+                )}
+                {form.coverImageUrl && busy !== "cover" ? (
+                  <button
+                    type="button"
+                    onClick={() => setForm((current) => ({ ...current, coverImageUrl: "", coverImageName: "" }))}
+                    aria-label="حذف تصویر کاور"
+                    className="absolute right-2 top-2 grid h-8 w-8 place-items-center rounded-full bg-white/95 text-slate-500 shadow-sm ring-1 ring-slate-200 transition hover:bg-rose-50 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                ) : null}
+                {busy === "cover" ? (
+                  <span className="absolute inset-0 grid place-items-center bg-white/75 text-violet-600">
+                    <Loader2 className="h-6 w-6 animate-spin" />
+                  </span>
+                ) : null}
+              </div>
+            </div>
+          </div>
         </div>
       </SectionCard>
 
