@@ -745,15 +745,18 @@ function SelectInput({
 
 function SectionCard({ title, description, icon, children }: { title: string; description?: string; icon?: ReactNode; children: ReactNode }) {
   return (
-    <section className="relative overflow-visible rounded-[1.7rem] border border-slate-200/80 bg-white p-4 shadow-[0_18px_60px_rgba(15,23,42,0.05)] transition-colors duration-300 hover:border-violet-200 sm:p-6" dir="rtl">
-      <div className={classNames("flex items-start justify-between gap-4", description ? "mb-5" : "mb-4")}>
-        <div className="text-right">
+    <section
+      className="relative min-w-0 rounded-[30px] border border-violet-200 bg-white shadow-[0_14px_44px_rgba(76,29,149,0.045)]"
+      dir="rtl"
+    >
+      <header className="flex flex-wrap items-center justify-between gap-3 rounded-t-[29px] bg-gradient-to-l from-violet-50/80 via-white to-violet-50/45 p-4 sm:px-6 sm:py-5">
+        <div className="min-w-0 text-right">
           <h3 className="text-base font-black text-slate-950 sm:text-lg">{title}</h3>
           {description ? <p className="mt-1 text-xs font-bold leading-6 text-slate-500">{description}</p> : null}
         </div>
-        {icon ? <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-600 ring-1 ring-violet-100">{icon}</span> : null}
-      </div>
-      {children}
+        {icon ? <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-violet-100/80 text-violet-700">{icon}</span> : null}
+      </header>
+      <div className="min-w-0 p-4 sm:p-6">{children}</div>
     </section>
   );
 }
@@ -1469,7 +1472,7 @@ function Step2({ form, setForm, errors }: { form: ProductFormData; setForm: Disp
         <BadgeTypeButtonGroup value={badgeTypeInput} onChange={setBadgeTypeInput} />
 
         <div className={classNames("mt-5 grid items-start gap-4", form.badges.length > 0 && "xl:grid-cols-[minmax(0,1.3fr)_minmax(0,0.9fr)]")}>
-          <div ref={badgeEditorRef} className="min-w-0 scroll-mt-28 rounded-[24px] border border-slate-200 bg-white p-4 shadow-[0_10px_32px_rgba(15,23,42,0.04)] sm:p-5">
+          <div ref={badgeEditorRef} className="min-w-0 scroll-mt-28 rounded-[24px] border border-violet-200 bg-white p-4 shadow-[0_10px_32px_rgba(76,29,149,0.045)] sm:p-5">
             <div className="flex items-center gap-3">
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-violet-50 text-violet-700">
                 {editingBadgeIndex === null ? <Plus className="h-5 w-5" /> : <Pencil className="h-4 w-4" />}
@@ -1573,7 +1576,7 @@ function Step2({ form, setForm, errors }: { form: ProductFormData; setForm: Disp
               <button
                 type="button"
                 onClick={resetBadgeEditor}
-                className="inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-600 transition hover:border-violet-200 hover:text-violet-700"
+                className="inline-flex min-h-11 items-center justify-center rounded-xl border border-violet-200 bg-white px-4 text-xs font-bold text-slate-700 transition hover:border-violet-300 hover:text-violet-700"
               >
                 {editingBadgeIndex === null ? "پاک‌سازی" : "انصراف"}
               </button>
@@ -1582,7 +1585,7 @@ function Step2({ form, setForm, errors }: { form: ProductFormData; setForm: Disp
           </div>
 
           {form.badges.length > 0 ? (
-            <aside className="min-w-0 rounded-[24px] border border-slate-200 bg-slate-50/40 p-4 shadow-[0_10px_32px_rgba(15,23,42,0.04)] sm:p-5" aria-label="نشان‌های ثبت‌شده">
+            <aside className="min-w-0 rounded-[24px] border border-violet-200 bg-violet-50/20 p-4 shadow-[0_10px_32px_rgba(76,29,149,0.045)] sm:p-5" aria-label="نشان‌های ثبت‌شده">
               <div className="mb-4 flex items-center justify-between gap-3">
                 <h4 className="text-sm font-black text-slate-950 sm:text-base">نشان‌های ثبت‌شده</h4>
                 <span className="rounded-full bg-violet-50 px-3 py-1.5 text-[11px] font-black text-violet-700">
@@ -1595,7 +1598,7 @@ function Step2({ form, setForm, errors }: { form: ProductFormData; setForm: Disp
                     key={badge.title + "-" + index}
                     className={classNames(
                       "rounded-2xl border bg-white p-3 shadow-sm transition-colors",
-                      editingBadgeIndex === index ? "border-violet-300 ring-2 ring-violet-100" : "border-slate-200 hover:border-violet-200",
+                      editingBadgeIndex === index ? "border-violet-400 ring-2 ring-violet-100" : "border-violet-200 hover:border-violet-300",
                     )}
                   >
                     <div className="flex items-start gap-3">
@@ -1608,7 +1611,7 @@ function Step2({ form, setForm, errors }: { form: ProductFormData; setForm: Disp
                         {badge.type ? <span className="mt-2 inline-flex rounded-full bg-violet-50 px-2.5 py-1 text-[10px] font-black text-violet-700">{badge.type}</span> : null}
                       </div>
                     </div>
-                    <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
+                    <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-violet-100 pt-3">
                       <button
                         type="button"
                         onClick={() => editBadge(index)}
@@ -1676,7 +1679,7 @@ function Step2({ form, setForm, errors }: { form: ProductFormData; setForm: Disp
           {form.faq.length ? (
             <div className="mt-4 grid gap-3">
               {form.faq.map((item, index) => (
-                <div key={`${item.question}-${index}`} className="group overflow-hidden rounded-2xl border border-violet-100 bg-violet-50/30 transition duration-300 hover:border-violet-200 hover:bg-white">
+                <div key={`${item.question}-${index}`} className="group overflow-hidden rounded-2xl border border-violet-200 bg-violet-50/20 transition duration-300 hover:border-violet-300 hover:bg-white">
                   <div className="flex items-start gap-3 p-3">
                     <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-violet-600 text-xs font-black text-white shadow-lg shadow-violet-100">{(index + 1).toLocaleString("fa-IR")}</span>
                     <div className="min-w-0 flex-1 text-right">
@@ -1701,7 +1704,7 @@ function Step2({ form, setForm, errors }: { form: ProductFormData; setForm: Disp
 
       <SectionCard title="نکات تکمیلی" icon={<FileText className="h-5 w-5" />}>
         <div className="space-y-3">
-          <details className="group rounded-2xl border border-slate-200 bg-slate-50/40 p-4 open:bg-white">
+          <details className="group rounded-2xl border border-violet-200 bg-violet-50/20 p-4 transition hover:border-violet-300 open:bg-white open:ring-2 open:ring-violet-100">
             <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-black text-slate-900">
               یادداشت‌های اضافی
               <ChevronDown className="h-4 w-4 text-slate-400 transition group-open:rotate-180" />
@@ -2375,7 +2378,7 @@ function LaunchDateModal({
 
 function ReviewRow({ title, summary, icon, onEdit }: { title: string; summary: string; icon: ReactNode; onEdit: () => void }) {
   return (
-    <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-right transition-all duration-300 hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-[0_16px_38px_rgba(124,58,237,0.10)] sm:flex-row sm:items-center sm:justify-between" dir="rtl">
+    <div className="flex flex-col gap-3 rounded-2xl border border-violet-200 bg-white p-4 text-right transition-all duration-300 hover:-translate-y-0.5 hover:border-violet-300 hover:shadow-[0_16px_38px_rgba(124,58,237,0.10)] sm:flex-row sm:items-center sm:justify-between" dir="rtl">
       <div className="flex min-w-0 flex-1 items-center gap-3">
         <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-600 ring-1 ring-violet-100">{icon}</span>
         <div className="min-w-0 text-right">
@@ -2514,7 +2517,7 @@ function Step4({ form, setForm, goToStep, errors }: { form: ProductFormData; set
               })}
             </div>
 
-            <div className="rounded-[1.5rem] border border-slate-200 bg-white p-4 text-right transition-all duration-300 hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-[0_16px_38px_rgba(124,58,237,0.10)]">
+            <div className="rounded-[1.5rem] border border-violet-200 bg-white p-4 text-right transition-all duration-300 hover:-translate-y-0.5 hover:border-violet-300 hover:shadow-[0_16px_38px_rgba(124,58,237,0.10)]">
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex min-w-0 items-start gap-3">
                     <span className={classNames("grid h-11 w-11 shrink-0 place-items-center rounded-2xl ring-1", selectedLaunchAt ? "bg-violet-600 text-white shadow-lg shadow-violet-200 ring-violet-200" : "bg-violet-50 text-violet-600 ring-violet-100")}>
@@ -2553,7 +2556,7 @@ function Step4({ form, setForm, goToStep, errors }: { form: ProductFormData; set
         </SectionCard>
 
         <SectionCard title="قوانین و شرایط انتشار" icon={<FileText className="h-5 w-5" />}>
-          <div className="space-y-3 rounded-[1.4rem] border border-slate-200 bg-gradient-to-l from-slate-50 to-white p-4 text-right">
+          <div className="space-y-3 rounded-[1.4rem] border border-violet-200 bg-gradient-to-l from-violet-50/30 to-white p-4 text-right">
             <p className="text-xs font-bold leading-7 text-slate-600">با ثبت محصول، اطلاعات واردشده برای بررسی در اختیار تیم رواج قرار می‌گیرد. محصول باید متعلق به شما یا تیم شما باشد و توضیحات، تصاویر، فایل‌ها و لینک‌ها نباید گمراه‌کننده یا ناقض حقوق دیگران باشند.</p>
             <ul className="grid gap-2 text-xs font-bold leading-6 text-slate-500">
               <li className="flex items-start gap-2"><Check className="mt-1 h-4 w-4 shrink-0 text-emerald-500" /> اطلاعات محصول دقیق، قابل بررسی و بدون ادعای نادرست باشد.</li>
