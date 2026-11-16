@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { CheckCircle2, Circle, Image as ImageIcon, Loader2, X, XCircle } from "lucide-react";
+import { useHasMounted } from "@/lib/hooks/useHasMounted";
 
 export type GalleryUploadItemStatus = "waiting" | "uploading" | "success" | "failed";
 
@@ -25,8 +25,7 @@ export function GalleryBatchUploadToast({
   batch: GalleryUploadBatch | null;
   onDismiss: () => void;
 }) {
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+  const mounted = useHasMounted();
   if (!mounted || !batch) return null;
 
   const completed = batch.items.filter((item) => item.status === "success").length;
