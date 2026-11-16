@@ -103,8 +103,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <SiteNoticeBanner />
         <SessionExpiryToast />
         <GlobalTooltip />
-        <Analytics />
-        <SpeedInsights />
+        {process.env.VERCEL === "1" ? (
+          <>
+            <Analytics />
+            <SpeedInsights />
+          </>
+        ) : null}
       </body>
     </html>
   );
