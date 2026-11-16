@@ -275,7 +275,7 @@ export function RelatedProductsEditor({
                 return (
                   <article key={entry} className="flex min-w-0 items-center gap-3 rounded-2xl border border-violet-200 bg-white p-3 transition hover:border-violet-300 sm:p-4">
                     <span className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-xl bg-violet-100 text-violet-700">
-                      {hasImageUrl(item?.icon) ? <RuntimeImage src={item.icon} alt="" className="h-full w-full object-contain" /> : <Box className="h-5 w-5" />}
+                      {item && hasImageUrl(item.icon) ? <RuntimeImage src={item.icon} alt="" className="h-full w-full object-contain" /> : <Box className="h-5 w-5" />}
                     </span>
                     <span className="min-w-0 flex-1">
                       <strong className="block truncate text-sm font-black text-slate-900">{item?.name || entry}</strong>
