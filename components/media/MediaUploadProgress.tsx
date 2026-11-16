@@ -141,7 +141,7 @@ export function MediaUploadProgress() {
         } else if (next.phase === "completed") {
           scheduleDismiss(sessionId, 1200, true);
         } else if (next.phase === "failed" || next.phase === "rejected") {
-          scheduleDismiss(sessionId, 12000, true);
+          scheduleDismiss(sessionId, 8000, true);
         }
         return { ...current, [sessionId]: next };
       });
@@ -186,11 +186,11 @@ export function MediaUploadProgress() {
             ...existing,
             phase: "failed",
             retryable: body.retryable !== false && response.status !== 410,
-            message: body.message || "تلاش دوباره ناموفق بود.",
+            message: "آپلود دوباره ناموفق بود؛ اتصال را بررسی کن.",
           },
         };
       });
-      scheduleDismiss(sessionId, 12000, true);
+      scheduleDismiss(sessionId, 8000, true);
     } catch (error) {
       setUploads((current) => {
         const existing = current[sessionId];
@@ -201,11 +201,11 @@ export function MediaUploadProgress() {
             ...existing,
             phase: "failed",
             retryable: true,
-            message: error instanceof Error ? error.message : "تلاش دوباره ناموفق بود.",
+            message: "ارتباط آپلود برقرار نشد؛ دوباره تلاش کن.",
           },
         };
       });
-      scheduleDismiss(sessionId, 12000, true);
+      scheduleDismiss(sessionId, 8000, true);
     }
   }, [clearDismissTimer, scheduleDismiss]);
 
