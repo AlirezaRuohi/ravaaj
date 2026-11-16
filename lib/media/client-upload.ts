@@ -31,6 +31,8 @@ export type ManagedUploadOptions = {
   signal?: AbortSignal;
   onProgress?: (progress: ManagedUploadProgress) => void;
   onStatus?: (phase: ManagedUploadPhase) => void;
+  /** Suppress standard per-file toast events when a batch owns the progress UI. */
+  suppressGlobalProgress?: boolean;
 };
 
 type PendingUpload = {
@@ -156,12 +158,14 @@ function updatePhase(
   pending.updatedAt = new Date().toISOString();
   savePending(pending);
   options.onStatus?.(phase);
-  emitUploadEvent({
-    sessionId: pending.sessionId,
-    fileName: pending.fileName,
-    phase,
-    percentage: phase === "completed" ? 100 : undefined,
-  });
+  if (!options.suppressGlobalProgress) {
+    emitUploadEvent({
+      sessionId: pending.sessionId,
+      fileName: pending.fileName,
+      phase,
+      percentage: phase === "completed" ? 100 : undefined,
+    });
+  }
 }
 
 export async function cancelManagedMediaUpload(sessionId: string) {
@@ -325,6 +329,61 @@ async function finalizeUpload(
   );
 }
 
+/**
+ * A server-upload transport with real byte progress. Used only when a caller
+ * requests progress (for example the sequential product gallery batch).
+ */
+function uploadToServerWithProgress(
+  form: FormData,
+  file: File,
+  options: ManagedUploadOptions,
+): Promise<Response> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    const startedAt = performance.now();
+    let settled = false;
+    const stop = () => options.signal?.removeEventListener("abort", abortUpload);
+    function settleFailure() {
+      if (settled) return;
+      settled = true;
+      stop();
+      reject(new Error("UPLOAD_CONNECTION_LOST"));
+    }
+    function abortUpload() { xhr.abort(); }
+    if (options.signal?.aborted) {
+      settleFailure();
+      return;
+    }
+    xhr.open("POST", "/api/upload");
+    xhr.withCredentials = true;
+    xhr.upload.onprogress = (event) => {
+      if (!event.lengthComputable) return;
+      const elapsed = Math.max(0.25, (performance.now() - startedAt) / 1000);
+      options.onProgress?.({
+        sessionId: "server",
+        phase: "uploading",
+        loaded: event.loaded,
+        total: event.total || file.size,
+        percentage: Math.min(100, (event.loaded / (event.total || file.size || 1)) * 100),
+        bytesPerSecond: Math.round(event.loaded / elapsed),
+      });
+    };
+    xhr.onerror = settleFailure;
+    xhr.onabort = settleFailure;
+    xhr.onload = () => {
+      if (settled) return;
+      settled = true;
+      stop();
+      resolve(new Response(xhr.responseText, {
+        status: xhr.status >= 200 && xhr.status <= 599 ? xhr.status : 500,
+        headers: { "content-type": xhr.getResponseHeader("content-type") || "application/json" },
+      }));
+    };
+    options.signal?.addEventListener("abort", abortUpload, { once: true });
+    xhr.send(form);
+  });
+}
+
 export async function uploadManagedMedia(
   form: FormData,
   options: ManagedUploadOptions = {},
@@ -369,12 +428,14 @@ export async function uploadManagedMedia(
 
   if (process.env.NODE_ENV !== "production" || serverCapabilities.transport === "server") {
     options.onStatus?.("uploading");
-    const response = await fetch("/api/upload", {
-      method: "POST",
-      credentials: "include",
-      body: form,
-      signal: options.signal,
-    });
+    const response = options.onProgress
+      ? await uploadToServerWithProgress(form, file, options)
+      : await fetch("/api/upload", {
+          method: "POST",
+          credentials: "include",
+          body: form,
+          signal: options.signal,
+        });
     options.onStatus?.(response.ok ? "completed" : "failed");
     return response;
   }
@@ -507,7 +568,7 @@ export async function uploadManagedMedia(
           bytesPerSecond: Math.round(loaded / elapsed),
         } satisfies ManagedUploadProgress;
         effectiveOptions.onProgress?.(progress);
-        emitUploadEvent({ ...progress, fileName: file.name });
+        if (!effectiveOptions.suppressGlobalProgress) emitUploadEvent({ ...progress, fileName: file.name });
       },
     });
     updatePhase(pending, "uploaded", effectiveOptions);
@@ -529,13 +590,15 @@ export async function uploadManagedMedia(
     // finalize an upload that reached Blob just before a network interruption.
     savePending(pending);
     activeControllers.delete(sessionId);
-    emitUploadEvent({
-      sessionId,
-      fileName: file.name,
-      phase: "failed",
-      retryable: true,
-      message: "ارتباط آپلود قطع شد؛ می‌توانی دوباره تلاش کنی.",
-    });
+    if (!effectiveOptions.suppressGlobalProgress) {
+      emitUploadEvent({
+        sessionId,
+        fileName: file.name,
+        phase: "failed",
+        retryable: true,
+        message: "ارتباط آپلود قطع شد؛ می‌توانی دوباره تلاش کنی.",
+      });
+    }
     return jsonResponse(
       {
         ok: false,
