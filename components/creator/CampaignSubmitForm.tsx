@@ -1388,7 +1388,7 @@ export default function CampaignSubmitForm({
               flat
               disabled={loading || uploadingCover || uploadingGallery || uploadingVideo}
             />
-            <p className="mx-auto mt-3 max-w-xl text-center text-xs font-medium leading-6 text-slate-500">بعد از تأیید و انتشار همراهی، نام و تصویر این هویت در صفحه عمومی آن نمایش داده می‌شود.</p>
+            <p className="mx-auto mt-3 max-w-xl text-center text-xs font-medium leading-6 text-slate-500">نام و تصویر شما در صفحه عمومی این مورد به دیگران نمایش داده می‌شود.</p>
           </div>
         ) : null}
 
