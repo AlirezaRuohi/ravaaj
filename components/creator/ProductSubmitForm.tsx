@@ -801,7 +801,7 @@ function StageChoiceGroup({ value, onChange }: { value: ProductStage; onChange: 
             )}
           >
             <span className="text-sm font-black">{stage}</span>
-            <span className={classNames("grid h-6 w-6 shrink-0 place-items-center rounded-full border", active ? "border-violet-600 bg-violet-600 text-white" : "border-slate-200 bg-white text-transparent")}>
+            <span className={classNames("grid h-6 w-6 shrink-0 place-items-center rounded-full border", active ? "border-violet-600 bg-violet-600 text-white" : "border-violet-200 bg-white text-transparent")}>
               <Check className="h-3.5 w-3.5" />
             </span>
           </button>
@@ -881,22 +881,22 @@ function TagEditorCard({
 }) {
   const toneClasses = {
     violet: {
-      shell: "border-violet-100 bg-violet-50/35",
+      shell: "border-violet-200 bg-violet-50/20",
       icon: "bg-violet-50 text-violet-600 ring-violet-100",
       button: "bg-violet-700 text-white hover:bg-violet-800 disabled:bg-violet-300",
-      chip: "border-violet-100 bg-white text-slate-700 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600",
+      chip: "border-violet-200 bg-white text-slate-700 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600",
     },
     blue: {
-      shell: "border-blue-100 bg-blue-50/35",
-      icon: "bg-blue-50 text-blue-600 ring-blue-100",
-      button: "bg-blue-600 text-white hover:bg-blue-700 disabled:bg-blue-300",
-      chip: "border-blue-100 bg-white text-slate-700 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600",
+      shell: "border-violet-200 bg-violet-50/20",
+      icon: "bg-violet-50 text-violet-600 ring-violet-100",
+      button: "bg-violet-700 text-white hover:bg-violet-800 disabled:bg-violet-300",
+      chip: "border-violet-200 bg-white text-slate-700 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600",
     },
     emerald: {
-      shell: "border-emerald-100 bg-emerald-50/35",
-      icon: "bg-emerald-50 text-emerald-600 ring-emerald-100",
-      button: "bg-emerald-600 text-white hover:bg-emerald-700 disabled:bg-emerald-300",
-      chip: "border-emerald-100 bg-white text-slate-700 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600",
+      shell: "border-violet-200 bg-violet-50/20",
+      icon: "bg-violet-50 text-violet-600 ring-violet-100",
+      button: "bg-violet-700 text-white hover:bg-violet-800 disabled:bg-violet-300",
+      chip: "border-violet-200 bg-white text-slate-700 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600",
     },
   }[tone];
 
@@ -907,7 +907,7 @@ function TagEditorCard({
           <span className={classNames("grid h-9 w-9 shrink-0 place-items-center rounded-xl ring-1", toneClasses.icon)}>{icon}</span>
           <p className="text-sm font-black text-slate-950">{title}</p>
         </div>
-        {items.length ? <span className="rounded-full bg-white px-2.5 py-1 text-[10px] font-black text-slate-400 ring-1 ring-slate-200">{items.length.toLocaleString("fa-IR")}</span> : null}
+        {items.length ? <span className="rounded-full bg-violet-50 px-2.5 py-1 text-[10px] font-black text-violet-700 ring-1 ring-violet-100">{items.length.toLocaleString("fa-IR")}</span> : null}
       </div>
 
       <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
@@ -1654,7 +1654,7 @@ function Step2({ form, setForm, errors }: { form: ProductFormData; setForm: Disp
             <div>
               <p className="text-[12px] font-black text-slate-900">افزودن پرسش و پاسخ</p>
             </div>
-            <span className="rounded-full bg-violet-600 px-3 py-1 text-[10px] font-black text-white shadow-lg shadow-violet-100">{form.faq.length.toLocaleString("fa-IR")} / ۸ پرسش</span>
+            <span className="rounded-full bg-violet-50 px-3 py-2 text-[11px] font-black text-violet-700 ring-1 ring-violet-100">{form.faq.length.toLocaleString("fa-IR")} / ۸ پرسش</span>
           </div>
           <div className="grid gap-3 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
             <div>
@@ -2085,7 +2085,7 @@ function Step3({ form, setForm, busy, setBusy, errors }: { form: ProductFormData
                 onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.video, () => videoInputRef.current?.click())}
                 onDrop={(files) => void uploadVideo(files[0])}
               />
-              <div className="rounded-3xl border border-slate-200 bg-slate-50 p-4 text-right">
+              <div className="rounded-3xl border border-violet-200 bg-violet-50/20 p-4 text-right">
                 <h4 className="text-sm font-black text-slate-900">پیشنهاد برای ویدیو</h4>
                 <ul className="mt-3 space-y-2 text-xs font-bold leading-6 text-slate-500">
                   <li>• کمتر از ۹۰ ثانیه باشد.</li>
@@ -2098,7 +2098,7 @@ function Step3({ form, setForm, busy, setBusy, errors }: { form: ProductFormData
           <button
             type="button"
             onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.video, () => videoInputRef.current?.click())}
-            className="group relative overflow-hidden rounded-3xl border border-slate-200 bg-slate-950 text-white shadow-sm"
+            className="group relative overflow-hidden rounded-3xl border border-violet-200 bg-slate-950 text-white shadow-sm"
           >
             {form.videoFileUrl ? (
               <video src={form.videoFileUrl} className="aspect-video h-full w-full object-cover" controls />
@@ -2126,7 +2126,7 @@ function Step3({ form, setForm, busy, setBusy, errors }: { form: ProductFormData
         {form.documents.length ? (
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
             {form.documents.map((document, index) => (
-              <div key={`${document.url}-${index}`} className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-3 py-2">
+              <div key={`${document.url}-${index}`} className="flex items-center justify-between gap-3 rounded-2xl border border-violet-200 bg-white px-3 py-2">
                 <a href={document.url} target="_blank" rel="noreferrer" className="min-w-0 truncate text-xs font-black text-slate-700 hover:text-violet-700">
                   {document.name}
                 </a>
@@ -2544,7 +2544,7 @@ function Step4({ form, setForm, goToStep, errors }: { form: ProductFormData; set
                       <button
                         type="button"
                         onClick={clearLaunchDate}
-                        className="inline-flex h-10 items-center justify-center rounded-2xl border border-slate-200 bg-white px-4 text-xs font-black text-slate-500 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
+                        className="inline-flex h-10 items-center justify-center rounded-2xl border border-violet-200 bg-white px-4 text-xs font-black text-slate-500 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
                       >
                         حذف تاریخ
                       </button>
