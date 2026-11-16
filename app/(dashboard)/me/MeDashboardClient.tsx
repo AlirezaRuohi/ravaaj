@@ -2319,12 +2319,26 @@ function ProductManageDetail({
       .catch(() => {})
       .finally(() => { if (active) setLoadingDisc(false); });
     // وضعیتِ مدیا (ویدیو + تصویر) را از جزئیاتِ محصول می‌خوانیم
-    fetch(`/api/products/${encodeURIComponent(item.slug)}`, { credentials: "include" })
-      .then((r) => r.json())
+    fetch(`/api/products/${encodeURIComponent(item.slug)}`, {
+      credentials: "include",
+      cache: "no-store",
+    })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("PRODUCT_DETAIL_UNAVAILABLE");
+        const data = await response.json();
+        if (!data?.product || typeof data.product !== "object" || Array.isArray(data.product)) {
+          throw new Error("PRODUCT_DETAIL_INVALID");
+        }
+        return data as { product: Record<string, unknown> };
+      })
       .then((d) => {
         if (!active) return;
-        const p = (d.product ?? {}) as Record<string, unknown>;
-        const gallery = normalizeProductGallery(p.gallery, item.name);
+        const p = d.product;
+        // Never replace an existing list gallery with an empty array merely
+        // because a detail projection omitted the gallery property.
+        const gallery = Array.isArray(p.gallery)
+          ? normalizeProductGallery(p.gallery, item.name)
+          : (item.gallery ?? []);
         const firstImage = gallery[0];
         const v = (p.videoUrl as string) || ((p.video as { src?: string; url?: string })?.src ?? (p.video as { src?: string; url?: string })?.url) || "";
         const c = (p.cover as string) || firstImage?.src || item.cover || "";
@@ -2351,7 +2365,17 @@ function ProductManageDetail({
         setUpdates(normalizeProductUpdatesForDashboard(p.updates));
         resetProductUpdateEditor();
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!active) return;
+        // Keep gallery initialized from /api/me/products, which is already
+        // authorized and includes drafts. A failing detail request must not
+        // be mistaken for an empty gallery or delete saved images.
+        showDashboardToast({
+          type: "warning",
+          title: "دریافت جزئیات محصول ناموفق بود",
+          description: "تصاویر موجود حفظ شدند. برای دریافت آخرین اطلاعات، صفحه را دوباره بارگذاری کن.",
+        });
+      });
 
     const cancelRelatedLoading = scheduleEffectTask(() => setRelatedProductsLoading(true));
     fetch("/api/products", { credentials: "include", cache: "no-store" })
