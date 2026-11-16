@@ -80,7 +80,15 @@ import {
   type ProductSubmissionKind,
 } from "@/lib/products/submission-policy";
 
-type ProductMediaBusy = "" | "icon" | "cover" | "gallery" | "video" | "docs";
+type ProductMediaKind = "icon" | "cover" | "gallery" | "video" | "docs";
+type ProductMediaBusy = Record<ProductMediaKind, boolean>;
+const INITIAL_MEDIA_BUSY: ProductMediaBusy = {
+  icon: false,
+  cover: false,
+  gallery: false,
+  video: false,
+  docs: false,
+};
 
 async function uploadToServer(
   file: File,
@@ -1764,6 +1772,21 @@ function Step3({ form, setForm, busy, setBusy, errors }: { form: ProductFormData
   const videoInputRef = useRef<HTMLInputElement>(null);
   const docsInputRef = useRef<HTMLInputElement>(null);
   const [uploadRule, setUploadRule] = useState<{ rule: UploadRule; onContinue: () => void } | null>(null);
+  const activeUploadsRef = useRef(new Set<ProductMediaKind>());
+
+  function beginUpload(kind: ProductMediaKind) {
+    // Synchronous per-field lock prevents duplicate requests before React re-renders.
+    if (activeUploadsRef.current.has(kind)) return false;
+    activeUploadsRef.current.add(kind);
+    setBusy((current) => ({ ...current, [kind]: true }));
+    return true;
+  }
+
+  function endUpload(kind: ProductMediaKind) {
+    activeUploadsRef.current.delete(kind);
+    // Only clear the completed upload; never reset the other active fields.
+    setBusy((current) => ({ ...current, [kind]: false }));
+  }
 
   function openUploadRule(rule: UploadRule, onContinue: () => void) {
     setUploadRule({
@@ -1782,14 +1805,14 @@ function Step3({ form, setForm, busy, setBusy, errors }: { form: ProductFormData
       showDashboardToast({ type: "error", title: "فایل مناسب نیست", description: error });
       return;
     }
-    setBusy("icon");
+    if (!beginUpload("icon")) return;
     try {
       const data = await uploadToServer(file, "image", "icon");
       setForm((current) => ({ ...current, iconImageUrl: data.url, iconImageName: data.name || file.name }));
     } catch (error) {
       showDashboardToast({ type: "error", title: "آپلود ناموفق بود", description: error instanceof Error ? error.message : "آیکون محصول آپلود نشد." });
     } finally {
-      setBusy("");
+      endUpload("icon");
     }
   }
 
@@ -1800,24 +1823,24 @@ function Step3({ form, setForm, busy, setBusy, errors }: { form: ProductFormData
       showDashboardToast({ type: "error", title: "فایل مناسب نیست", description: error });
       return;
     }
-    setBusy("cover");
+    if (!beginUpload("cover")) return;
     try {
       const data = await uploadToServer(file, "image", "cover");
       setForm((current) => ({ ...current, coverImageUrl: data.url, coverImageName: data.name || file.name }));
     } catch (error) {
       showDashboardToast({ type: "error", title: "آپلود ناموفق بود", description: error instanceof Error ? error.message : "تصویر کاور آپلود نشد." });
     } finally {
-      setBusy("");
+      endUpload("cover");
     }
   }
 
   async function uploadGallery(files: File[]) {
-    if (busy) return;
+    if (busy.gallery) return;
     const room = Math.max(0, 10 - form.galleryUrls.length);
     const selected = files.slice(0, room);
     if (!selected.length) return;
 
-    setBusy("gallery");
+    if (!beginUpload("gallery")) return;
     let successful = 0;
     const failedFiles: string[] = [];
     try {
@@ -1850,7 +1873,7 @@ function Step3({ form, setForm, busy, setBusy, errors }: { form: ProductFormData
         });
       }
     } finally {
-      setBusy("");
+      endUpload("gallery");
     }
   }
 
@@ -1861,14 +1884,14 @@ function Step3({ form, setForm, busy, setBusy, errors }: { form: ProductFormData
       showDashboardToast({ type: "error", title: "فایل مناسب نیست", description: error });
       return;
     }
-    setBusy("video");
+    if (!beginUpload("video")) return;
     try {
       const data = await uploadToServer(file, "video", "video");
       setForm((current) => ({ ...current, videoFileUrl: data.url }));
     } catch (error) {
       showDashboardToast({ type: "error", title: "آپلود ناموفق بود", description: error instanceof Error ? error.message : "ویدیو آپلود نشد." });
     } finally {
-      setBusy("");
+      endUpload("video");
     }
   }
 
@@ -1879,7 +1902,7 @@ function Step3({ form, setForm, busy, setBusy, errors }: { form: ProductFormData
       showDashboardToast({ type: "error", title: "فایل مناسب نیست", description: error });
       return;
     }
-    setBusy("docs");
+    if (!beginUpload("docs")) return;
     try {
       const uploaded = await Promise.all(files.map((file) => uploadToServer(file, "document", "document")));
       setForm((current) => ({
@@ -1889,7 +1912,7 @@ function Step3({ form, setForm, busy, setBusy, errors }: { form: ProductFormData
     } catch (error) {
       showDashboardToast({ type: "error", title: "آپلود ناموفق بود", description: error instanceof Error ? error.message : "فایل‌ها آپلود نشد." });
     } finally {
-      setBusy("");
+      endUpload("docs");
     }
   }
 
@@ -1930,7 +1953,7 @@ function Step3({ form, setForm, busy, setBusy, errors }: { form: ProductFormData
               <div className="min-w-0 overflow-hidden rounded-[1.5rem] border border-violet-200 bg-white">
                 <div className="relative grid h-56 place-items-center overflow-hidden bg-violet-50/40 sm:h-64">
                   <RuntimeImage src={form.iconImageUrl} alt={form.iconImageName || form.name || "آیکون محصول"} className="h-full w-full object-contain" />
-                  {busy === "icon" ? (
+                  {busy.icon ? (
                     <span className="absolute inset-0 grid place-items-center bg-white/70 text-violet-600" aria-label="در حال تغییر آیکون">
                       <Loader2 className="h-7 w-7 animate-spin" />
                     </span>
@@ -1947,7 +1970,7 @@ function Step3({ form, setForm, busy, setBusy, errors }: { form: ProductFormData
                 </div>
                 <button
                   type="button"
-                  disabled={Boolean(busy)}
+                  disabled={busy.icon}
                   onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.icon, () => iconInputRef.current?.click())}
                   className="flex min-h-12 w-full items-center justify-center gap-2 border-t border-violet-200 bg-violet-100/80 px-4 py-3 text-sm font-black text-violet-700 transition hover:bg-violet-200/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-violet-500 disabled:cursor-not-allowed disabled:opacity-60"
                 >
@@ -1959,8 +1982,8 @@ function Step3({ form, setForm, busy, setBusy, errors }: { form: ProductFormData
               <UploadDropZone
                 title="آپلود آیکون"
                 description="JPG، PNG، WEBP — حداکثر ۲MB — پیشنهاد: ۵۱۲×۵۱۲"
-                busy={busy === "icon"}
-                disabled={Boolean(busy)}
+                busy={busy.icon}
+                disabled={busy.icon}
                 onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.icon, () => iconInputRef.current?.click())}
                 onDrop={(files) => void uploadIcon(files[0])}
               />
@@ -1992,7 +2015,7 @@ function Step3({ form, setForm, busy, setBusy, errors }: { form: ProductFormData
               <div className="min-w-0 overflow-hidden rounded-[1.5rem] border border-violet-200 bg-white">
                 <div className="relative grid h-56 place-items-center overflow-hidden bg-violet-50/40 sm:h-64">
                   <RuntimeImage src={form.coverImageUrl} alt={form.coverImageName || form.name || "تصویر کاور"} className="h-full w-full object-contain" />
-                  {busy === "cover" ? (
+                  {busy.cover ? (
                     <span className="absolute inset-0 grid place-items-center bg-white/70 text-violet-600" aria-label="در حال تغییر کاور">
                       <Loader2 className="h-7 w-7 animate-spin" />
                     </span>
@@ -2009,7 +2032,7 @@ function Step3({ form, setForm, busy, setBusy, errors }: { form: ProductFormData
                 </div>
                 <button
                   type="button"
-                  disabled={Boolean(busy)}
+                  disabled={busy.cover}
                   onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.cover, () => coverInputRef.current?.click())}
                   className="flex min-h-12 w-full items-center justify-center gap-2 border-t border-violet-200 bg-violet-100/80 px-4 py-3 text-sm font-black text-violet-700 transition hover:bg-violet-200/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-violet-500 disabled:cursor-not-allowed disabled:opacity-60"
                 >
@@ -2021,8 +2044,8 @@ function Step3({ form, setForm, busy, setBusy, errors }: { form: ProductFormData
               <UploadDropZone
                 title="آپلود تصویر کاور"
                 description="JPG، PNG، WEBP — حداکثر ۵MB — پیشنهاد: ۱۲۸۰×۷۲۰"
-                busy={busy === "cover"}
-                disabled={Boolean(busy)}
+                busy={busy.cover}
+                disabled={busy.cover}
                 onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.cover, () => coverInputRef.current?.click())}
                 onDrop={(files) => void uploadCover(files[0])}
               />
@@ -2048,13 +2071,13 @@ function Step3({ form, setForm, busy, setBusy, errors }: { form: ProductFormData
             </div>
           ))}
           {form.galleryUrls.length < 10 ? (
-            <FileDropPasteArea ariaLabel="گالری محصول" multiple disabled={busy === "gallery"} onFiles={(files) => { void uploadGallery(files); }} className="min-w-0 rounded-2xl sm:col-span-2">
+            <FileDropPasteArea ariaLabel="گالری محصول" multiple disabled={busy.gallery} onFiles={(files) => { void uploadGallery(files); }} className="min-w-0 rounded-2xl sm:col-span-2">
             <button
               type="button"
               onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.gallery, () => galleryInputRef.current?.click())}
               className="flex min-h-36 h-full w-full min-w-0 flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-violet-300 bg-violet-50/30 px-3 py-5 text-center text-sm font-black leading-6 text-violet-700 transition hover:border-violet-500 hover:bg-violet-50"
             >
-              {busy === "gallery" ? <Loader2 className="h-7 w-7 animate-spin" /> : <Upload className="h-7 w-7" />}
+              {busy.gallery ? <Loader2 className="h-7 w-7 animate-spin" /> : <Upload className="h-7 w-7" />}
               <span className="whitespace-nowrap">افزودن تصویر</span>
             </button>
             </FileDropPasteArea>
@@ -2080,7 +2103,7 @@ function Step3({ form, setForm, busy, setBusy, errors }: { form: ProductFormData
               <UploadDropZone
                 title={form.videoFileUrl ? "تغییر فایل ویدیو" : "آپلود فایل ویدیو"}
                 description="MP4 یا WEBM — حداکثر ۵۰MB"
-                busy={busy === "video"}
+                busy={busy.video}
                 compact
                 onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.video, () => videoInputRef.current?.click())}
                 onDrop={(files) => void uploadVideo(files[0])}
@@ -2614,7 +2637,8 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [draftSaving, setDraftSaving] = useState(false);
-  const [mediaBusy, setMediaBusy] = useState<ProductMediaBusy>("");
+  const [mediaBusy, setMediaBusy] = useState<ProductMediaBusy>(() => ({ ...INITIAL_MEDIA_BUSY }));
+  const anyMediaBusy = Object.values(mediaBusy).some(Boolean);
   const [draftSlug, setDraftSlug] = useState("");
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<ProductSubmissionValidationField, string>>>({});
@@ -2852,7 +2876,7 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
   }
 
   async function handleSubmit() {
-    if (mediaBusy) {
+    if (anyMediaBusy) {
       setError("تا پایان آپلود فایل‌ها صبر کن.");
       return;
     }
@@ -3009,7 +3033,7 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
                 value={ownerWorkspaceId}
                 onChange={setOwnerWorkspaceId}
                 onIdentityChange={setPublisherIdentity}
-                disabled={loading || draftSaving || Boolean(mediaBusy)}
+                disabled={loading || draftSaving || anyMediaBusy}
               />
               <p className="mt-2 text-[11px] font-bold leading-5 text-slate-400">
                 نام و تصویر شما در صفحه عمومی این مورد به دیگران نمایش داده می‌شود.
@@ -3043,13 +3067,13 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
             step={step}
             canNext={canNextStep()}
             missingFields={getActionMissingFields()}
-            loading={loading || draftSaving || Boolean(mediaBusy)}
+            loading={loading || draftSaving || anyMediaBusy}
             onBack={handleBack}
             onNext={handleNext}
             onDraft={() => saveDraft(true)}
             onSubmit={handleSubmit}
             showDraft={!isEditMode}
-            finalLabel={mediaBusy ? "در حال آپلود فایل…" : isEditMode ? "ذخیره تغییرات" : form.publishMode === "draft" ? "ذخیره پیش‌نویس" : "ارسال برای بررسی"}
+            finalLabel={anyMediaBusy ? "در حال آپلود فایل…" : isEditMode ? "ذخیره تغییرات" : form.publishMode === "draft" ? "ذخیره پیش‌نویس" : "ارسال برای بررسی"}
           />
         </div>
       </div>
