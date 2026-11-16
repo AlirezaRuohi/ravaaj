@@ -697,7 +697,7 @@ export default function NeedSubmitForm({ embedded = false, onSuccess }: NeedSubm
               onIdentityChange={setPublisherIdentity}
               disabled={isSubmitting || isUploading}
             />
-            <p className="mt-2 text-[11px] font-bold leading-5 text-slate-400">نام، تصویر و تاج Plus نیاز از هویت انتخاب‌شده گرفته می‌شود.</p>
+            <p className="mt-2 text-[11px] font-bold leading-5 text-slate-400">نام و تصویر شما در صفحه عمومی این مورد به دیگران نمایش داده می‌شود.</p>
           </div>
           <div className="mt-7">
             <StepBar step={step} completed={completedSteps} onSelect={selectStep} />
