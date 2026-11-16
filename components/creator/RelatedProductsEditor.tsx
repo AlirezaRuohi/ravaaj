@@ -4,6 +4,11 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Box, Info, Layers, Link2, ListPlus, Loader2, Plus, Search, Trash2, X } from "lucide-react";
 import { RuntimeImage } from "@/components/media/RuntimeImage";
 import { showDashboardToast } from "@/components/dashboard/DashboardToast";
+import {
+  PRODUCT_FIELD_BASE_STYLE,
+  PRODUCT_FIELD_DEFAULT_STYLE,
+  PRODUCT_FIELD_INPUT_STYLE,
+} from "@/components/creator/product-form-field-styles";
 
 const MAX_RELATED_PRODUCTS = 8;
 const SEARCH_SUGGESTIONS = ["مدیریت پروژه", "ابزار تیمی", "اتوماسیون", "فروش"];
@@ -188,7 +193,7 @@ export function RelatedProductsEditor({
               aria-label="جست‌وجوی محصولات مرتبط"
               aria-controls="related-product-search-results"
               placeholder="نام یا slug محصول مرتبط را جست‌وجو کنید…"
-              className="h-12 w-full min-w-0 rounded-2xl border border-violet-200 bg-white pr-12 pl-12 text-right text-sm font-bold text-slate-900 outline-none transition placeholder:text-slate-500 hover:border-violet-300 focus:border-violet-500 focus:ring-4 focus:ring-violet-100 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:opacity-50 sm:h-14"
+              className={[PRODUCT_FIELD_BASE_STYLE, PRODUCT_FIELD_DEFAULT_STYLE, PRODUCT_FIELD_INPUT_STYLE, "pr-12 pl-12 text-right"].join(" ")}
             />
             {query ? (
               <button
