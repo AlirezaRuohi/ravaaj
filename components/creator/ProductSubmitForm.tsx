@@ -779,33 +779,35 @@ function getSuggestedTags(category: ProductCategory, kind: ProductKind, selected
 function BadgeTypeButtonGroup({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   const selectedValue = value.trim();
   return (
-    <div className="rounded-2xl border border-violet-100 bg-white/70 p-2">
-      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-        {PRODUCT_BADGE_TYPE_OPTIONS.map((option) => {
-          const selected = selectedValue === option.label;
-          const Icon = option.icon;
-          return (
-            <button
-              key={option.label}
-              type="button"
-              onClick={() => onChange(option.label)}
-              className={classNames(
-                "group flex items-center gap-2 rounded-2xl border px-2.5 py-2 text-right shadow-sm ring-1 ring-transparent transition duration-300 hover:-translate-y-0.5 hover:shadow-md",
-                selected ? option.active : option.inactive,
-              )}
-            >
-              <span className={classNames("grid h-9 w-9 shrink-0 place-items-center rounded-xl transition duration-300 group-hover:rotate-6 group-hover:scale-105", selected ? option.iconClass : "bg-slate-50 text-slate-300 group-hover:bg-white")}>
-                <Icon className="h-4 w-4" />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-[11px] font-black">{option.label}</span>
-                <span className="mt-0.5 block truncate text-[9px] font-bold opacity-70">{option.hint}</span>
-              </span>
-              {selected ? <CheckCircle2 className="h-4 w-4 shrink-0" /> : null}
-            </button>
-          );
-        })}
-      </div>
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" role="group" aria-label="نوع نشان">
+      {PRODUCT_BADGE_TYPE_OPTIONS.map((option) => {
+        const selected = selectedValue === option.label;
+        const Icon = option.icon;
+        return (
+          <button
+            key={option.label}
+            type="button"
+            onClick={() => onChange(option.label)}
+            aria-pressed={selected}
+            className={classNames(
+              "group flex min-h-20 items-center gap-3 rounded-2xl border px-3 py-3 text-right shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-100",
+              selected ? "border-violet-400 bg-violet-50/80 text-violet-900 ring-1 ring-violet-200" : "border-slate-200 bg-white text-slate-700 hover:border-violet-200 hover:bg-violet-50/30",
+            )}
+          >
+            <span className={classNames(
+              "grid h-11 w-11 shrink-0 place-items-center rounded-xl",
+              selected ? "bg-violet-100 text-violet-700" : "bg-slate-50 text-slate-400",
+            )}>
+              <Icon className="h-5 w-5" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-xs font-black">{option.label}</span>
+              <span className="mt-1 block text-[10px] font-semibold leading-5 text-slate-500">{option.hint}</span>
+            </span>
+            {selected ? <CheckCircle2 className="h-4 w-4 shrink-0 text-violet-600" /> : null}
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -1113,7 +1115,6 @@ function Step2({ form, setForm, errors }: { form: ProductFormData; setForm: Disp
   const [badgeDescriptionInput, setBadgeDescriptionInput] = useState("");
   const [badgeLinkInput, setBadgeLinkInput] = useState("");
   const [badgeImageInput, setBadgeImageInput] = useState("");
-  const [badgeImageSource, setBadgeImageSource] = useState<"upload" | "url">("upload");
   const [badgeImageName, setBadgeImageName] = useState("");
   const [badgeUploading, setBadgeUploading] = useState(false);
   const [editingBadgeIndex, setEditingBadgeIndex] = useState<number | null>(null);
@@ -1122,12 +1123,13 @@ function Step2({ form, setForm, errors }: { form: ProductFormData; setForm: Disp
   const [faqAnswerInput, setFaqAnswerInput] = useState("");
   const [uploadRule, setUploadRule] = useState<{ rule: UploadRule; onContinue: () => void } | null>(null);
   const badgeUploadInputRef = useRef<HTMLInputElement>(null);
+  const badgeEditorRef = useRef<HTMLDivElement>(null);
   const platformOptions = getPlatformOptions(form.kind);
   const showPlatform = hasPlatformField(form.kind);
   const showLanguage = hasLanguageField(form.kind);
   const showAccessModel = hasAccessModelField(form.kind);
-  const activeBadgeImageUrl = badgeImageSource === "url" ? badgeImageInput.trim() : badgeImageInput;
-  const badgeSubmitDisabled = !normalizeText(badgeTitleInput) || !normalizeText(badgeTypeInput) || form.badges.length >= 8 && editingBadgeIndex === null;
+  const activeBadgeImageUrl = badgeImageInput;
+  const badgeSubmitDisabled = badgeUploading || !normalizeText(badgeTitleInput) || !normalizeText(badgeTypeInput) || (form.badges.length >= 8 && editingBadgeIndex === null);
 
   useEffect(() => scheduleEffectTask(() => {
     setForm((current) => {
@@ -1159,7 +1161,6 @@ function Step2({ form, setForm, errors }: { form: ProductFormData; setForm: Disp
     setBadgeUploading(true);
     try {
       const data = await uploadToServer(file, "image", "badge");
-      setBadgeImageSource("upload");
       setBadgeImageInput(data.url);
       setBadgeImageName(data.name || file.name);
     } catch (error) {
@@ -1190,7 +1191,6 @@ function Step2({ form, setForm, errors }: { form: ProductFormData; setForm: Disp
     setBadgeDescriptionInput("");
     setBadgeLinkInput("");
     setBadgeImageInput("");
-    setBadgeImageSource("upload");
     setBadgeImageName("");
   }
 
@@ -1203,8 +1203,8 @@ function Step2({ form, setForm, errors }: { form: ProductFormData; setForm: Disp
     setBadgeDescriptionInput(badge.description || "");
     setBadgeLinkInput(badge.link || "");
     setBadgeImageInput(badge.imageUrl || "");
-    setBadgeImageSource(badge.imageUrl ? "url" : "upload");
     setBadgeImageName(badge.imageUrl ? mediaFileNameFromUrl(badge.imageUrl) : "");
+    badgeEditorRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
 
   function saveBadge() {
@@ -1238,6 +1238,7 @@ function Step2({ form, setForm, errors }: { form: ProductFormData; setForm: Disp
   function removeBadge(index: number) {
     setForm((current) => ({ ...current, badges: current.badges.filter((_, itemIndex) => itemIndex !== index) }));
     if (editingBadgeIndex === index) resetBadgeEditor();
+    else if (editingBadgeIndex !== null && index < editingBadgeIndex) setEditingBadgeIndex(editingBadgeIndex - 1);
   }
 
   function addRelatedProduct() {
@@ -1406,89 +1407,185 @@ function Step2({ form, setForm, errors }: { form: ProductFormData; setForm: Disp
         </div>
       </SectionCard>
 
-      <SectionCard title="نشان‌ها، رتبه‌ها و مجوزها" icon={<Award className="h-5 w-5" />}>
-        <div className="space-y-3">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <p className="text-[12px] font-black text-slate-900">{editingBadgeIndex === null ? "ثبت نشان جدید" : `ویرایش نشان «${form.badges[editingBadgeIndex]?.title || badgeTitleInput || "انتخاب‌شده"}»`}</p>
+      <SectionCard
+        title="نشان‌ها و مجوزها"
+        description="برای افزایش اعتماد، مجوزها، گواهی‌ها، رتبه‌ها و افتخارات محصول را اضافه کنید."
+        icon={<ShieldCheck className="h-5 w-5" />}
+      >
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <h4 className="text-sm font-black text-slate-900">نوع نشان را انتخاب کنید</h4>
+          <span className="inline-flex items-center gap-2 rounded-full bg-violet-50 px-3 py-2 text-[11px] font-black text-violet-700 ring-1 ring-violet-100">
+            <Award className="h-4 w-4" />
+            {form.badges.length.toLocaleString("fa-IR")} / ۸ نشان
+          </span>
+        </div>
+        <BadgeTypeButtonGroup value={badgeTypeInput} onChange={setBadgeTypeInput} />
+
+        <div className={classNames("mt-5 grid items-start gap-4", form.badges.length > 0 && "xl:grid-cols-[minmax(0,1.3fr)_minmax(0,0.9fr)]")}>
+          <div ref={badgeEditorRef} className="min-w-0 scroll-mt-28 rounded-[24px] border border-slate-200 bg-white p-4 shadow-[0_10px_32px_rgba(15,23,42,0.04)] sm:p-5">
+            <div className="flex items-center gap-3">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-violet-50 text-violet-700">
+                {editingBadgeIndex === null ? <Plus className="h-5 w-5" /> : <Pencil className="h-4 w-4" />}
+              </span>
+              <h4 className="text-sm font-black text-slate-950 sm:text-base">
+                {editingBadgeIndex === null ? "افزودن نشان جدید" : "ویرایش نشان"}
+              </h4>
             </div>
-            <span className="rounded-full bg-violet-600 px-3 py-1 text-[10px] font-black text-white shadow-lg shadow-violet-100">{form.badges.length.toLocaleString("fa-IR")} / ۸ نشان</span>
-          </div>
-          <div className="grid gap-3">
-            <TextInput value={badgeTitleInput} onChange={setBadgeTitleInput} placeholder="عنوان نشان؛ مثل مجوز دانش‌بنیان یا رتبه ۱ جشنواره" />
-            <BadgeTypeButtonGroup value={badgeTypeInput} onChange={setBadgeTypeInput} />
-            <div className="space-y-2 rounded-2xl border border-violet-100 bg-white/70 p-2">
-              <div className="grid gap-2 sm:grid-cols-2">
-                <button type="button" onClick={() => { setBadgeImageSource("upload"); setBadgeImageInput(""); setBadgeImageName(""); }} className={classNames("rounded-xl px-3 py-2 text-[11px] font-black ring-1 transition", badgeImageSource === "upload" ? "bg-violet-700 text-white ring-violet-700 shadow-lg shadow-violet-100" : "bg-white text-slate-500 ring-violet-100 hover:bg-violet-50 hover:text-violet-700")}>
-                  آپلود تصویر
-                </button>
-                <button type="button" onClick={() => { setBadgeImageSource("url"); setBadgeImageInput(""); setBadgeImageName(""); }} className={classNames("rounded-xl px-3 py-2 text-[11px] font-black ring-1 transition", badgeImageSource === "url" ? "bg-violet-700 text-white ring-violet-700 shadow-lg shadow-violet-100" : "bg-white text-slate-500 ring-violet-100 hover:bg-violet-50 hover:text-violet-700")}>
-                  لینک مستقیم تصویر
-                </button>
+
+            <div className="mt-5 grid gap-4 sm:grid-cols-2">
+              <div className="min-w-0">
+                <FieldLabel required>عنوان نشان</FieldLabel>
+                <TextInput
+                  value={badgeTitleInput}
+                  onChange={setBadgeTitleInput}
+                  placeholder="مثلاً: مجوز فعالیت یا گواهی کیفیت"
+                  maxLength={120}
+                />
               </div>
-              {badgeImageSource === "url" ? (
-                <TextInput value={badgeImageInput} onChange={setBadgeImageInput} placeholder="https://example.com/badge.png" dir="ltr" />
-              ) : (
-                <FileDropPasteArea ariaLabel="تصویر نشان محصول" disabled={badgeUploading} onFiles={(files) => { void uploadBadgeImage(files[0]); }} className="rounded-xl">
-                <button type="button" disabled={badgeUploading} onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.badge, () => badgeUploadInputRef.current?.click())} className={classNames("inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-violet-100 bg-white px-3 py-2 text-[11px] font-black text-violet-700 transition hover:bg-violet-50", badgeUploading && "opacity-60")}>
-                  {badgeUploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ImagePlus className="h-3.5 w-3.5" />}
-                  {badgeUploading ? "آپلود…" : activeBadgeImageUrl ? "تغییر عکس" : "آپلود عکس"}
-                </button>
-                </FileDropPasteArea>
-              )}
-              {activeBadgeImageUrl ? (
-                <div className="flex items-center gap-2 rounded-xl border border-violet-100 bg-white p-2">
-                  <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-xl bg-violet-50 ring-1 ring-violet-100">
-                    <RuntimeImage src={activeBadgeImageUrl} alt={badgeTitleInput || "تصویر نشان"} className="h-full w-full object-cover" />
+              <div className="min-w-0">
+                <FieldLabel>لینک مرجع (اختیاری)</FieldLabel>
+                <TextInput
+                  value={badgeLinkInput}
+                  onChange={setBadgeLinkInput}
+                  placeholder="آدرس صفحه مرجع یا استعلام"
+                  dir="ltr"
+                  icon={<Link2 className="h-4 w-4" />}
+                  fieldName="badges"
+                  error={errors.badges}
+                />
+              </div>
+            </div>
+
+            <div className="mt-4">
+              <FieldLabel>توضیح کوتاه</FieldLabel>
+              <TextArea
+                value={badgeDescriptionInput}
+                onChange={setBadgeDescriptionInput}
+                rows={2}
+                maxLength={240}
+                placeholder="توضیحی کوتاه درباره این نشان…"
+              />
+            </div>
+
+            <div className="mt-4">
+              <FieldLabel>تصویر نشان (اختیاری)</FieldLabel>
+              <FileDropPasteArea
+                ariaLabel="آپلود تصویر نشان محصول"
+                disabled={badgeUploading}
+                onFiles={(files) => { void uploadBadgeImage(files[0]); }}
+                className="rounded-2xl border border-dashed border-violet-200 bg-violet-50/40 p-3 transition-colors hover:border-violet-300 hover:bg-violet-50 sm:p-4"
+              >
+                <button
+                  type="button"
+                  disabled={badgeUploading}
+                  onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.badge, () => badgeUploadInputRef.current?.click())}
+                  className="flex min-h-28 w-full flex-col items-center justify-center gap-2 rounded-xl border border-violet-100 bg-white/80 px-4 py-5 text-center text-violet-700 transition hover:bg-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200 disabled:cursor-wait disabled:opacity-60"
+                >
+                  {badgeUploading ? <Loader2 className="h-6 w-6 animate-spin" /> : <Upload className="h-6 w-6" />}
+                  <span className="text-xs font-black sm:text-sm">
+                    {badgeUploading ? "در حال آپلود تصویر…" : activeBadgeImageUrl ? "تغییر تصویر نشان" : "آپلود تصویر"}
                   </span>
-                  <span className="min-w-0 flex-1 truncate text-right text-[11px] font-black text-slate-500">{badgeImageSource === "upload" ? (badgeImageName || mediaFileNameFromUrl(activeBadgeImageUrl)) : "لینک تصویر ثبت شده"}</span>
-                  <button type="button" onClick={() => { setBadgeImageInput(""); setBadgeImageName(""); }} className="group grid h-7 w-7 place-items-center rounded-lg text-slate-300 transition hover:bg-rose-50 hover:text-rose-500"><X className="h-3.5 w-3.5 transition-transform duration-300 group-hover:rotate-90" /></button>
+                  <span className="text-[11px] font-bold text-slate-500">
+                    انتخاب فایل یا کشیدن و رها کردن تصویر
+                  </span>
+                </button>
+              </FileDropPasteArea>
+              <p className="mt-2 text-[11px] font-semibold text-slate-400">فرمت‌های PNG، JPG و WEBP تا ۲ مگابایت</p>
+
+              {activeBadgeImageUrl ? (
+                <div className="mt-3 flex items-center gap-3 rounded-2xl border border-violet-100 bg-violet-50/30 p-3">
+                  <span className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-xl bg-white ring-1 ring-violet-100">
+                    <RuntimeImage src={activeBadgeImageUrl} alt={badgeTitleInput || "تصویر نشان"} className="h-full w-full object-contain" />
+                  </span>
+                  <span className="min-w-0 flex-1 truncate text-xs font-bold text-slate-600">
+                    {badgeImageName || mediaFileNameFromUrl(activeBadgeImageUrl)}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => { setBadgeImageInput(""); setBadgeImageName(""); }}
+                    className="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
+                    aria-label="حذف تصویر نشان"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
                 </div>
               ) : null}
             </div>
-            <TextInput value={badgeLinkInput} onChange={setBadgeLinkInput} placeholder="لینک مدرک یا صفحه مرجع" dir="ltr" icon={<Link2 className="h-4 w-4" />} fieldName="badges" error={errors.badges} />
-            <TextArea value={badgeDescriptionInput} onChange={setBadgeDescriptionInput} rows={2} maxLength={240} placeholder="توضیح کوتاه زیر نشان…" />
-          </div>
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <button type="button" onClick={saveBadge} disabled={badgeSubmitDisabled} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-violet-700 px-4 text-[11px] font-black text-white transition hover:bg-violet-800 disabled:opacity-50">
-              {editingBadgeIndex === null ? <Plus className="h-3.5 w-3.5" /> : <Pencil className="h-3.5 w-3.5" />}
-              {editingBadgeIndex === null ? "افزودن نشان" : "ذخیره ویرایش نشان"}
-            </button>
-            {editingBadgeIndex !== null ? (
-              <button type="button" onClick={resetBadgeEditor} className="inline-flex min-h-11 items-center rounded-xl bg-white px-4 text-[11px] font-black text-slate-500 ring-1 ring-violet-100 transition hover:bg-violet-50 hover:text-violet-700">انصراف از ویرایش</button>
-            ) : null}
+
+            <div className="mt-5 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={saveBadge}
+                disabled={badgeSubmitDisabled}
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-violet-700 px-5 text-xs font-black text-white shadow-sm transition hover:bg-violet-800 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {editingBadgeIndex === null ? <Plus className="h-4 w-4" /> : <Save className="h-4 w-4" />}
+                {editingBadgeIndex === null ? "افزودن نشان" : "ذخیره ویرایش نشان"}
+              </button>
+              <button
+                type="button"
+                onClick={resetBadgeEditor}
+                className="inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-600 transition hover:border-violet-200 hover:text-violet-700"
+              >
+                {editingBadgeIndex === null ? "پاک‌سازی" : "انصراف"}
+              </button>
+            </div>
           </div>
 
-          {form.badges.length ? (
-            <div className="mt-4 grid gap-2 sm:grid-cols-2">
-              {form.badges.map((badge, index) => (
-                <article
-                  key={`${badge.title}-${index}`}
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => editBadge(index)}
-                  onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") editBadge(index); }}
-                  className={classNames("cursor-pointer rounded-2xl border bg-gradient-to-l p-3 transition hover:-translate-y-0.5 hover:shadow-[0_16px_36px_rgba(124,58,237,0.10)]", editingBadgeIndex === index ? "border-violet-300 from-violet-50 to-white ring-2 ring-violet-100" : "border-amber-100 from-amber-50 to-white")}
-                >
-                  <div className="flex items-start gap-3">
-                    <span className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-2xl bg-white text-lg ring-1 ring-amber-100">
-                      {badge.imageUrl ? <RuntimeImage src={badge.imageUrl} alt={badge.title} className="h-full w-full object-cover" /> : "🏆"}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <p className="truncate text-[12px] font-black text-slate-900">{badge.title}</p>
-                        </div>
-                        <button type="button" onClick={(event) => { event.stopPropagation(); removeBadge(index); }} className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-slate-300 transition hover:bg-rose-50 hover:text-rose-500"><X className="h-3.5 w-3.5" /></button>
+          {form.badges.length > 0 ? (
+            <aside className="min-w-0 rounded-[24px] border border-slate-200 bg-slate-50/40 p-4 shadow-[0_10px_32px_rgba(15,23,42,0.04)] sm:p-5" aria-label="نشان‌های ثبت‌شده">
+              <div className="mb-4 flex items-center justify-between gap-3">
+                <h4 className="text-sm font-black text-slate-950 sm:text-base">نشان‌های ثبت‌شده</h4>
+                <span className="rounded-full bg-violet-50 px-3 py-1.5 text-[11px] font-black text-violet-700">
+                  {form.badges.length.toLocaleString("fa-IR")} نشان
+                </span>
+              </div>
+              <div className="space-y-3">
+                {form.badges.map((badge, index) => (
+                  <article
+                    key={badge.title + "-" + index}
+                    className={classNames(
+                      "rounded-2xl border bg-white p-3 shadow-sm transition-colors",
+                      editingBadgeIndex === index ? "border-violet-300 ring-2 ring-violet-100" : "border-slate-200 hover:border-violet-200",
+                    )}
+                  >
+                    <div className="flex items-start gap-3">
+                      <span className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-xl bg-violet-50 text-violet-600 ring-1 ring-violet-100">
+                        {badge.imageUrl ? <RuntimeImage src={badge.imageUrl} alt={badge.title} className="h-full w-full object-contain" /> : <Award className="h-6 w-6" />}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="break-words text-sm font-black text-slate-900">{badge.title}</p>
+                        {badge.description ? <p className="mt-1 line-clamp-2 text-[11px] font-semibold leading-5 text-slate-500">{badge.description}</p> : null}
+                        {badge.type ? <span className="mt-2 inline-flex rounded-full bg-violet-50 px-2.5 py-1 text-[10px] font-black text-violet-700">{badge.type}</span> : null}
                       </div>
-                      {badge.type ? <span className="mt-1 inline-block rounded-full bg-violet-50 px-2 py-0.5 text-[10px] font-black text-violet-700">{badge.type}</span> : null}
-                      {badge.description ? <p className="mt-1 line-clamp-2 text-[11px] font-semibold leading-6 text-slate-500">{badge.description}</p> : null}
-                      {badge.link ? <a href={badge.link} target="_blank" rel="noreferrer" onClick={(event) => event.stopPropagation()} className="mt-2 inline-flex items-center gap-1 text-[10px] font-black text-violet-600"><ExternalLink className="h-3.5 w-3.5" /> مشاهده مرجع</a> : null}
                     </div>
-                  </div>
-                </article>
-              ))}
-            </div>
+                    <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
+                      <button
+                        type="button"
+                        onClick={() => editBadge(index)}
+                        className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-violet-50 px-3 text-[11px] font-black text-violet-700 transition hover:bg-violet-100"
+                        aria-label={"ویرایش نشان " + badge.title}
+                      >
+                        <Pencil className="h-3.5 w-3.5" /> ویرایش
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => removeBadge(index)}
+                        className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 text-[11px] font-bold text-slate-500 transition hover:bg-rose-50 hover:text-rose-600"
+                        aria-label={"حذف نشان " + badge.title}
+                      >
+                        <X className="h-3.5 w-3.5" /> حذف
+                      </button>
+                      {badge.link ? (
+                        <a href={badge.link} target="_blank" rel="noopener noreferrer" className="mr-auto inline-flex min-h-9 items-center gap-1 text-[11px] font-black text-violet-700 hover:underline">
+                          <ExternalLink className="h-3.5 w-3.5" /> مشاهده مرجع
+                        </a>
+                      ) : null}
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </aside>
           ) : null}
         </div>
       </SectionCard>
