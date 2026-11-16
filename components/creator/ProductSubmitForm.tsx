@@ -84,10 +84,29 @@ async function uploadToServer(
   fd.append("kind", kind);
   if (usage) fd.append("usage", usage);
 
-  const res = await uploadManagedMedia(fd);
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.message || "آپلود ناموفق بود.");
-  return { url: data.url as string, name: data.name as string };
+  let res: Response;
+  try {
+    res = await uploadManagedMedia(fd);
+  } catch {
+    throw new Error("اتصال آپلود برقرار نشد. اتصال اینترنت را بررسی کن و دوباره تلاش کن.");
+  }
+  const data = (await res.json().catch(() => ({}))) as { url?: unknown; name?: unknown; code?: unknown };
+  if (!res.ok) {
+    const message = res.status === 401 || res.status === 403
+      ? "برای آپلود، دوباره وارد حساب کاربری خود شو."
+      : res.status === 413
+        ? "حجم تصویر بیشتر از حد مجاز است."
+        : res.status === 429
+          ? "تعداد آپلودها زیاد است؛ کمی بعد دوباره تلاش کن."
+          : res.status >= 500
+            ? "سرویس آپلود تصویر در دسترس نیست. لطفاً کمی بعد دوباره تلاش کن."
+            : "تصویر آپلود نشد. فرمت و حجم فایل را بررسی کن.";
+    throw new Error(message);
+  }
+  if (typeof data.url !== "string" || !data.url.trim()) {
+    throw new Error("فایل آپلود شد، اما نشانی تصویر دریافت نشد. دوباره تلاش کن.");
+  }
+  return { url: data.url, name: typeof data.name === "string" ? data.name : file.name };
 }
 
 export type ProductStage =
@@ -947,7 +966,7 @@ function WizardActions({
           ذخیره پیش‌نویس
         </button>
       ) : null}
-      <RequiredFieldsTooltip missingFields={missingFields} disabled={loading || !canNext || (isFinal && missingFields.length > 0)} className="w-full">
+      <RequiredFieldsTooltip key={step} missingFields={missingFields} disabled={loading || !canNext || (isFinal && missingFields.length > 0)} className="w-full">
       <button
         type="button"
         onClick={isFinal ? onSubmit : onNext}
@@ -1382,7 +1401,6 @@ function Step2({ form, setForm, errors }: { form: ProductFormData; setForm: Disp
               fieldName="demoUrl"
               error={errors.demoUrl}
             />
-            <p className="mt-2 text-xs font-bold leading-6 text-slate-500">آدرس را می‌توانی بدون http یا https وارد کنی؛ هنگام ذخیره به لینک امن HTTPS تبدیل می‌شود. این لینک دکمه اصلی «مشاهده محصول» است.</p>
           </div>
           <div>
             <FieldLabel>ایمیل تماس</FieldLabel>
@@ -1756,24 +1774,43 @@ function Step3({ form, setForm, busy, setBusy, errors }: { form: ProductFormData
   }
 
   async function uploadGallery(files: File[]) {
+    if (busy) return;
     const room = Math.max(0, 10 - form.galleryUrls.length);
     const selected = files.slice(0, room);
     if (!selected.length) return;
-    const error = selected.map((file) => validateUploadFile(file, MEDIA_UPLOAD_RULES.gallery)).find(Boolean);
-    if (error) {
-      showDashboardToast({ type: "error", title: "فایل مناسب نیست", description: error });
-      return;
-    }
+
     setBusy("gallery");
+    let successful = 0;
+    const failedFiles: string[] = [];
     try {
-      const uploaded = await Promise.all(selected.map((file) => uploadToServer(file, "image", "gallery")));
-      setForm((current) => ({
-        ...current,
-        galleryUrls: [...current.galleryUrls, ...uploaded.map((item) => item.url)].slice(0, 10),
-        galleryNames: [...current.galleryNames, ...uploaded.map((item, index) => item.name || selected[index]?.name || "تصویر")].slice(0, 10),
-      }));
-    } catch (error) {
-      showDashboardToast({ type: "error", title: "آپلود ناموفق بود", description: error instanceof Error ? error.message : "تصاویر گالری آپلود نشد." });
+      // Upload one file at a time. A single failed request must not discard the
+      // successfully uploaded images or trigger a burst of presigned requests.
+      for (const file of selected) {
+        const validationError = validateUploadFile(file, MEDIA_UPLOAD_RULES.gallery);
+        if (validationError) {
+          failedFiles.push(file.name);
+          continue;
+        }
+        try {
+          const data = await uploadToServer(file, "image", "gallery");
+          setForm((current) => ({
+            ...current,
+            galleryUrls: [...current.galleryUrls, data.url].slice(0, 10),
+            galleryNames: [...current.galleryNames, data.name || file.name].slice(0, 10),
+          }));
+          successful += 1;
+        } catch {
+          failedFiles.push(file.name);
+        }
+      }
+      if (failedFiles.length) {
+        showDashboardToast({
+          type: "warning",
+          title: successful ? "بعضی تصاویر آپلود نشدند" : "آپلود تصاویر ناموفق بود",
+          description: `${failedFiles.length.toLocaleString("fa-IR")} تصویر آپلود نشد. تصاویر موفق ذخیره شدند؛ فایل‌های ناموفق را جداگانه دوباره امتحان کن.`,
+          duration: 6500,
+        });
+      }
     } finally {
       setBusy("");
     }
