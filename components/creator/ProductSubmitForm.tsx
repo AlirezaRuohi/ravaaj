@@ -1901,38 +1901,44 @@ function Step3({ form, setForm, busy, setBusy, errors }: { form: ProductFormData
                 <Box className="h-5 w-5" />
               </span>
             </div>
-            <div className="grid min-w-0 items-stretch gap-3 sm:grid-cols-[minmax(0,1fr)_132px] lg:grid-cols-1 xl:grid-cols-[minmax(0,1fr)_132px]">
+            {form.iconImageUrl ? (
+              <div className="min-w-0 overflow-hidden rounded-[1.5rem] border border-violet-200 bg-white">
+                <div className="relative grid h-56 place-items-center overflow-hidden bg-violet-50/40 sm:h-64">
+                  <RuntimeImage src={form.iconImageUrl} alt={form.iconImageName || form.name || "آیکون محصول"} className="h-full w-full object-contain" />
+                  {busy === "icon" ? (
+                    <span className="absolute inset-0 grid place-items-center bg-white/70 text-violet-600" aria-label="در حال تغییر آیکون">
+                      <Loader2 className="h-7 w-7 animate-spin" />
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setForm((current) => ({ ...current, iconImageUrl: "", iconImageName: "" }))}
+                      aria-label="حذف آیکون محصول"
+                      className="absolute right-3 top-3 grid h-9 w-9 place-items-center rounded-full bg-white/95 text-rose-500 shadow-sm ring-1 ring-slate-200 transition hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  disabled={Boolean(busy)}
+                  onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.icon, () => iconInputRef.current?.click())}
+                  className="flex min-h-12 w-full items-center justify-center gap-2 border-t border-violet-200 bg-violet-100/80 px-4 py-3 text-sm font-black text-violet-700 transition hover:bg-violet-200/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-violet-500 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  <Pencil className="h-4 w-4" />
+                  تغییر تصویر
+                </button>
+              </div>
+            ) : (
               <UploadDropZone
-                title={form.iconImageUrl ? "تغییر آیکون" : "آپلود آیکون"}
+                title="آپلود آیکون"
                 description="JPG، PNG، WEBP — حداکثر ۲MB — پیشنهاد: ۵۱۲×۵۱۲"
-                busy={busy === "icon"}
+                busy={Boolean(busy)}
                 onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.icon, () => iconInputRef.current?.click())}
                 onDrop={(files) => void uploadIcon(files[0])}
-                compact
               />
-              <div className="relative mx-auto grid h-32 w-32 place-items-center overflow-hidden rounded-[1.35rem] border border-violet-100 bg-white text-violet-400 sm:mx-0">
-                {form.iconImageUrl ? (
-                  <RuntimeImage src={form.iconImageUrl} alt={form.iconImageName || form.name || "آیکون محصول"} className="h-full w-full object-contain" />
-                ) : (
-                  <Box className="h-9 w-9" aria-hidden="true" />
-                )}
-                {form.iconImageUrl && busy !== "icon" ? (
-                  <button
-                    type="button"
-                    onClick={() => setForm((current) => ({ ...current, iconImageUrl: "", iconImageName: "" }))}
-                    aria-label="حذف آیکون محصول"
-                    className="absolute right-2 top-2 grid h-8 w-8 place-items-center rounded-full bg-white/95 text-slate-500 shadow-sm ring-1 ring-slate-200 transition hover:bg-rose-50 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                ) : null}
-                {busy === "icon" ? (
-                  <span className="absolute inset-0 grid place-items-center bg-white/75 text-violet-600">
-                    <Loader2 className="h-6 w-6 animate-spin" />
-                  </span>
-                ) : null}
-              </div>
-            </div>
+            )}
           </div>
 
           <div
@@ -1956,38 +1962,44 @@ function Step3({ form, setForm, busy, setBusy, errors }: { form: ProductFormData
             {errors.coverImageUrl ? (
               <p id="product-error-coverImageUrl" role="alert" className="mb-3 text-xs font-black leading-6 text-rose-600">{errors.coverImageUrl}</p>
             ) : null}
-            <div className="grid min-w-0 items-stretch gap-3 sm:grid-cols-[minmax(0,1fr)_160px] lg:grid-cols-1 xl:grid-cols-[minmax(0,1fr)_160px]">
+            {form.coverImageUrl ? (
+              <div className="min-w-0 overflow-hidden rounded-[1.5rem] border border-violet-200 bg-white">
+                <div className="relative grid h-56 place-items-center overflow-hidden bg-violet-50/40 sm:h-64">
+                  <RuntimeImage src={form.coverImageUrl} alt={form.coverImageName || form.name || "تصویر کاور"} className="h-full w-full object-contain" />
+                  {busy === "cover" ? (
+                    <span className="absolute inset-0 grid place-items-center bg-white/70 text-violet-600" aria-label="در حال تغییر کاور">
+                      <Loader2 className="h-7 w-7 animate-spin" />
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setForm((current) => ({ ...current, coverImageUrl: "", coverImageName: "" }))}
+                      aria-label="حذف تصویر کاور"
+                      className="absolute right-3 top-3 grid h-9 w-9 place-items-center rounded-full bg-white/95 text-rose-500 shadow-sm ring-1 ring-slate-200 transition hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  disabled={Boolean(busy)}
+                  onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.cover, () => coverInputRef.current?.click())}
+                  className="flex min-h-12 w-full items-center justify-center gap-2 border-t border-violet-200 bg-violet-100/80 px-4 py-3 text-sm font-black text-violet-700 transition hover:bg-violet-200/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-violet-500 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  <Pencil className="h-4 w-4" />
+                  تغییر تصویر
+                </button>
+              </div>
+            ) : (
               <UploadDropZone
-                title={form.coverImageUrl ? "تغییر تصویر کاور" : "آپلود تصویر کاور"}
+                title="آپلود تصویر کاور"
                 description="JPG، PNG، WEBP — حداکثر ۵MB — پیشنهاد: ۱۲۸۰×۷۲۰"
-                busy={busy === "cover"}
+                busy={Boolean(busy)}
                 onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.cover, () => coverInputRef.current?.click())}
                 onDrop={(files) => void uploadCover(files[0])}
-                compact
               />
-              <div className="relative mx-auto grid h-32 w-40 place-items-center overflow-hidden rounded-[1.35rem] border border-violet-100 bg-white text-slate-400 sm:mx-0">
-                {form.coverImageUrl ? (
-                  <RuntimeImage src={form.coverImageUrl} alt={form.coverImageName || form.name || "تصویر کاور"} className="h-full w-full object-cover" />
-                ) : (
-                  <ImageIcon className="h-9 w-9" aria-hidden="true" />
-                )}
-                {form.coverImageUrl && busy !== "cover" ? (
-                  <button
-                    type="button"
-                    onClick={() => setForm((current) => ({ ...current, coverImageUrl: "", coverImageName: "" }))}
-                    aria-label="حذف تصویر کاور"
-                    className="absolute right-2 top-2 grid h-8 w-8 place-items-center rounded-full bg-white/95 text-slate-500 shadow-sm ring-1 ring-slate-200 transition hover:bg-rose-50 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                ) : null}
-                {busy === "cover" ? (
-                  <span className="absolute inset-0 grid place-items-center bg-white/75 text-violet-600">
-                    <Loader2 className="h-6 w-6 animate-spin" />
-                  </span>
-                ) : null}
-              </div>
-            </div>
+            )}
           </div>
         </div>
       </SectionCard>
