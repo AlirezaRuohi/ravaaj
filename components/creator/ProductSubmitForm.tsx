@@ -534,9 +534,17 @@ function StepBar({
   );
 }
 
+// Keep the product submission input palette consistent across all steps.
+const PRODUCT_FIELD_BASE_STYLE =
+  "w-full rounded-2xl border bg-white outline-none transition placeholder:text-slate-500 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400";
+const PRODUCT_FIELD_DEFAULT_STYLE =
+  "border-violet-200 hover:border-violet-300 focus:border-violet-500 focus:ring-4 focus:ring-violet-100";
+const PRODUCT_FIELD_ERROR_STYLE =
+  "border-rose-400 hover:border-rose-500 focus:border-rose-500 focus:ring-4 focus:ring-rose-100";
+
 function FieldLabel({ children, required }: { children: ReactNode; required?: boolean }) {
   return (
-    <label className="mb-2 block text-right text-xs font-black text-slate-800 sm:text-sm">
+    <label className="mb-2 block text-right text-xs font-black text-slate-900 sm:text-sm">
       {children}
       {required ? <span className="mr-1 text-rose-500">*</span> : null}
     </label>
@@ -566,7 +574,7 @@ function TextInput({
 }) {
   return (
     <div className="relative">
-      {icon ? <span className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400">{icon}</span> : null}
+      {icon ? <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-violet-500">{icon}</span> : null}
       <input
         type={type}
         value={value}
@@ -577,7 +585,9 @@ function TextInput({
         placeholder={placeholder}
         maxLength={maxLength}
         className={classNames(
-          "h-12 w-full rounded-2xl border border-slate-200 bg-white px-4 text-base font-bold text-slate-800 outline-none transition sm:text-sm placeholder:text-slate-400 hover:border-violet-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-100",
+          PRODUCT_FIELD_BASE_STYLE,
+          error ? PRODUCT_FIELD_ERROR_STYLE : PRODUCT_FIELD_DEFAULT_STYLE,
+          "h-12 px-4 text-base font-bold text-slate-900 sm:text-sm",
           icon ? "pr-10" : "",
         )}
         dir={dir}
@@ -615,7 +625,11 @@ function TextArea({
         placeholder={placeholder}
         rows={rows}
         maxLength={maxLength}
-        className="w-full resize-none rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base font-bold leading-7 text-slate-800 outline-none transition sm:text-sm placeholder:text-slate-400 hover:border-violet-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-100"
+        className={classNames(
+          PRODUCT_FIELD_BASE_STYLE,
+          error ? PRODUCT_FIELD_ERROR_STYLE : PRODUCT_FIELD_DEFAULT_STYLE,
+          "resize-none px-4 py-3 text-base font-bold leading-7 text-slate-900 sm:text-sm",
+        )}
         dir="rtl"
       />
       {maxLength ? (
@@ -664,9 +678,14 @@ function SelectInput({
         aria-describedby={error && fieldName ? `product-error-${fieldName}` : undefined}
         onClick={() => setOpen((current) => !current)}
         className={classNames(
-          "flex h-12 w-full items-center justify-between gap-3 rounded-2xl border bg-white px-4 text-right text-sm font-bold outline-none transition",
-          open ? "border-violet-400 ring-4 ring-violet-100" : "border-slate-200 hover:border-violet-200",
-          value ? "text-slate-800" : "text-slate-400",
+          PRODUCT_FIELD_BASE_STYLE,
+          "flex h-12 items-center justify-between gap-3 px-4 text-right text-sm font-bold",
+          error
+            ? "border-rose-400 hover:border-rose-500 focus-visible:border-rose-500 focus-visible:ring-4 focus-visible:ring-rose-100"
+            : open
+              ? "border-violet-500 ring-4 ring-violet-100"
+              : "border-violet-200 hover:border-violet-300 focus-visible:border-violet-500 focus-visible:ring-4 focus-visible:ring-violet-100",
+          value ? "text-slate-900" : "text-slate-500",
         )}
         aria-haspopup="listbox"
         aria-expanded={open}
@@ -774,7 +793,7 @@ function StageChoiceGroup({ value, onChange }: { value: ProductStage; onChange: 
               "flex min-h-16 items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-right transition hover:-translate-y-0.5",
               active
                 ? "border-violet-300 bg-violet-50 text-violet-700 shadow-[0_14px_32px_rgba(124,58,237,0.12)] ring-2 ring-violet-100"
-                : "border-slate-200 bg-white text-slate-600 hover:border-violet-200 hover:bg-violet-50/50",
+                : "border-violet-200 bg-white text-slate-700 hover:border-violet-300 hover:bg-violet-50/50",
             )}
           >
             <span className="text-sm font-black">{stage}</span>
@@ -811,7 +830,7 @@ function BadgeTypeButtonGroup({ value, onChange }: { value: string; onChange: (v
             aria-pressed={selected}
             className={classNames(
               "group flex min-h-20 items-center gap-3 rounded-2xl border px-3 py-3 text-right shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-100",
-              selected ? "border-violet-400 bg-violet-50/80 text-violet-900 ring-1 ring-violet-200" : "border-slate-200 bg-white text-slate-700 hover:border-violet-200 hover:bg-violet-50/30",
+              selected ? "border-violet-400 bg-violet-50/80 text-violet-900 ring-1 ring-violet-200" : "border-violet-200 bg-white text-slate-700 hover:border-violet-300 hover:bg-violet-50/30",
             )}
           >
             <span className={classNames(
@@ -1085,7 +1104,7 @@ function Step1({ form, setForm, errors }: { form: ProductFormData; setForm: Disp
 
         <div className="mt-4">
           <FieldLabel>برچسب‌ها</FieldLabel>
-          <div className="rounded-3xl border border-slate-200 bg-white p-3 transition focus-within:border-violet-400 focus-within:ring-4 focus-within:ring-violet-100">
+          <div className="rounded-3xl border border-violet-200 bg-white p-3 transition hover:border-violet-300 focus-within:border-violet-500 focus-within:ring-4 focus-within:ring-violet-100">
             <input
               value={tagInput}
               disabled={form.tags.length >= PRODUCT_MAX_TAGS}
@@ -1097,7 +1116,7 @@ function Step1({ form, setForm, errors }: { form: ProductFormData; setForm: Disp
                 }
               }}
               placeholder="برچسب را بنویسید و Enter بزنید"
-              className="mb-3 w-full border-none bg-transparent text-sm font-bold text-slate-800 outline-none placeholder:text-slate-400"
+              className="mb-3 w-full border-none bg-transparent text-sm font-bold text-slate-900 outline-none placeholder:text-slate-500"
               dir="rtl"
             />
             <div data-product-field="tags" tabIndex={-1} aria-invalid={Boolean(errors.tags)} className="flex flex-wrap gap-2">
@@ -2234,7 +2253,7 @@ function PersianSchedulePicker({ value, onChange }: { value: string; onChange: (
 
   return (
     <div className="grid gap-3" dir="rtl">
-      <label className="block rounded-2xl border border-slate-200 bg-slate-50/70 p-3 transition focus-within:border-violet-300 focus-within:bg-white focus-within:ring-4 focus-within:ring-violet-100/70">
+      <label className="block rounded-2xl border border-violet-200 bg-violet-50/20 p-3 transition focus-within:border-violet-500 focus-within:bg-white focus-within:ring-4 focus-within:ring-violet-100/70">
         <span className="mb-2 block text-xs font-black text-slate-700">تاریخ انتشار</span>
         <div className="relative">
           <CalendarDays className="pointer-events-none absolute right-4 top-1/2 z-10 h-5 w-5 -translate-y-1/2 text-violet-500" />
@@ -2248,13 +2267,13 @@ function PersianSchedulePicker({ value, onChange }: { value: string; onChange: (
             placeholder="انتخاب تاریخ"
             editable={false}
             portal
-            inputClass="h-12 w-full cursor-pointer select-none rounded-2xl border border-slate-200 bg-white px-4 pr-12 text-right text-base font-black text-slate-950 caret-transparent outline-none transition placeholder:text-slate-400 hover:border-violet-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-100"
+            inputClass="h-12 w-full cursor-pointer select-none rounded-2xl border border-violet-200 bg-white px-4 pr-12 text-right text-base font-black text-slate-950 caret-transparent outline-none transition placeholder:text-slate-500 hover:border-violet-300 focus:border-violet-500 focus:ring-4 focus:ring-violet-100"
             containerClassName="w-full"
           />
         </div>
       </label>
 
-      <label className="block rounded-2xl border border-slate-200 bg-slate-50/70 p-3 transition focus-within:border-violet-300 focus-within:bg-white focus-within:ring-4 focus-within:ring-violet-100/70" dir="rtl">
+      <label className="block rounded-2xl border border-violet-200 bg-violet-50/20 p-3 transition focus-within:border-violet-500 focus-within:bg-white focus-within:ring-4 focus-within:ring-violet-100/70" dir="rtl">
         <span className="mb-2 block text-xs font-black text-slate-700">ساعت انتشار</span>
         <div className="relative">
           <Clock3 className="pointer-events-none absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2 text-violet-500" />
@@ -2266,7 +2285,7 @@ function PersianSchedulePicker({ value, onChange }: { value: string; onChange: (
             pattern="[0-9]*"
             maxLength={5}
             placeholder="09:30"
-            className="h-12 w-full rounded-2xl border border-slate-200 bg-white px-4 pr-12 text-center font-mono text-xl font-black tabular-nums text-slate-950 outline-none transition placeholder:text-slate-300 hover:border-violet-200 focus:border-violet-400 focus:ring-4 focus:ring-violet-100"
+            className="h-12 w-full rounded-2xl border border-violet-200 bg-white px-4 pr-12 text-center font-mono text-xl font-black tabular-nums text-slate-950 outline-none transition placeholder:text-slate-500 hover:border-violet-300 focus:border-violet-500 focus:ring-4 focus:ring-violet-100"
             dir="ltr"
             aria-label="ساعت انتشار"
           />
@@ -2464,7 +2483,7 @@ function Step4({ form, setForm, goToStep, errors }: { form: ProductFormData; set
                       "group relative overflow-hidden rounded-[1.45rem] border p-4 text-right transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_18px_42px_rgba(124,58,237,0.14)]",
                       active
                         ? "border-violet-300 bg-gradient-to-br from-violet-50 to-white ring-2 ring-violet-100"
-                        : "border-slate-200 bg-white hover:border-violet-200 hover:bg-violet-50/60",
+                        : "border-violet-200 bg-white hover:border-violet-300 hover:bg-violet-50/60",
                     )}
                   >
                     <span className={classNames("absolute inset-x-4 bottom-0 h-1 rounded-t-full transition-all", active ? "bg-violet-600" : "bg-transparent group-hover:bg-violet-200")} />
@@ -2533,14 +2552,14 @@ function Step4({ form, setForm, goToStep, errors }: { form: ProductFormData; set
               <li className="flex items-start gap-2"><Check className="mt-1 h-4 w-4 shrink-0 text-emerald-500" /> تیم بررسی می‌تواند قبل از تأیید، محصول را برای اصلاح به شما برگرداند.</li>
             </ul>
           </div>
-          <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 text-right transition hover:border-violet-200 hover:bg-violet-50/40">
+          <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-2xl border border-violet-200 bg-violet-50/20 p-4 text-right transition hover:border-violet-300 hover:bg-violet-50/40 focus-within:border-violet-500 focus-within:ring-4 focus-within:ring-violet-100">
             <input
               type="checkbox"
               data-product-field="acceptedTerms"
               aria-invalid={Boolean(errors.acceptedTerms)}
               checked={form.acceptedTerms}
               onChange={(event) => setForm((current) => ({ ...current, acceptedTerms: event.target.checked }))}
-              className="mt-1 h-5 w-5 rounded border-slate-300 text-violet-600 focus:ring-violet-500"
+              className="mt-1 h-5 w-5 rounded border-violet-300 text-violet-600 focus:ring-violet-500"
             />
             <span className="text-xs font-bold leading-7 text-slate-600">اینجانب قوانین و شرایط انتشار را مطالعه کرده‌ام و تأیید می‌کنم که اطلاعات واردشده صحیح و متعلق به من است.</span>
           </label>
