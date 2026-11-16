@@ -380,6 +380,7 @@ function productListSqlConditions(options: ProductListOptions) {
     const contains = `%${query}%`;
     conditions.push(Prisma.sql`(
       p.title ILIKE ${contains}
+      OR p.slug ILIKE ${contains}
       OR COALESCE(p.tagline, '') ILIKE ${contains}
       OR COALESCE(p.description, '') ILIKE ${contains}
       OR COALESCE(p.category, '') ILIKE ${contains}
@@ -472,6 +473,7 @@ function publicProductWhere(options: ProductListOptions): Prisma.ProductWhereInp
     and.push({
       OR: [
         { title: { contains: query, mode: "insensitive" } },
+        { slug: { contains: query, mode: "insensitive" } },
         { tagline: { contains: query, mode: "insensitive" } },
         { description: { contains: query, mode: "insensitive" } },
         { category: { contains: query, mode: "insensitive" } },
