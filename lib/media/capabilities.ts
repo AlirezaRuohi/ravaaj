@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db/prisma";
+import { publicBlobToken } from "@/lib/media/blob-config";
 import {
   IMAGE_UPLOAD_MAX_BYTES,
   VIDEO_UPLOAD_MAX_BYTES,
@@ -12,6 +13,7 @@ export type MediaUploadCapabilities = {
   gif: boolean;
   maxImageBytes: number;
   maxVideoBytes: number;
+  transport?: "presigned" | "server";
   reason?: string;
 };
 
@@ -71,7 +73,14 @@ export async function getMediaUploadCapabilities(options: {
     .findUnique({ where: { key: "uploads" } })
     .catch(() => null);
 
-  const uploads = env.uploads && (config?.uploadsEnabled ?? true);
+  // Direct server uploads are an explicit opt-in for non-Vercel hosts.
+  // Only enable them when a durable PUBLIC Blob token is available; never
+  // fall back silently to ephemeral container storage.
+  const requestedServerTransport =
+    process.env.VERCEL !== "1" &&
+    process.env.MEDIA_UPLOAD_TRANSPORT?.trim().toLowerCase() === "server";
+  const serverStorageReady = !requestedServerTransport || Boolean(publicBlobToken());
+  const uploads = env.uploads && serverStorageReady && (config?.uploadsEnabled ?? true);
   const images = uploads && env.images && (config?.imagesEnabled ?? true);
   // An explicit deployment flag must be able to enable video even when an
   // older database row still carries the historical videosEnabled=false
@@ -99,9 +108,12 @@ export async function getMediaUploadCapabilities(options: {
       VIDEO_UPLOAD_MAX_BYTES,
       VIDEO_UPLOAD_MAX_BYTES,
     ),
-    ...(!uploads
-      ? { reason: "آپلود رسانه موقتاً توسط مدیریت غیرفعال شده است." }
-      : {}),
+    transport: requestedServerTransport ? "server" : "presigned",
+    ...(!serverStorageReady
+      ? { reason: "فضای ذخیره‌سازی آپلود روی سرور آماده نیست." }
+      : !uploads
+        ? { reason: "آپلود رسانه موقتاً توسط مدیریت غیرفعال شده است." }
+        : {}),
   };
   cached = { value, expiresAt: Date.now() + CACHE_MS };
   return value;
