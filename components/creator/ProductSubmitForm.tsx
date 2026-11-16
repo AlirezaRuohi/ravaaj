@@ -1,7 +1,6 @@
 "use client";
 import { FileDropPasteArea } from "@/components/media/FileDropPasteArea";
 
-import { RequiredFieldsTooltip } from "@/components/forms/RequiredFieldsTooltip";
 import { RuntimeImage } from "@/components/media/RuntimeImage";
 import { uploadManagedMedia } from "@/lib/media/client-upload";
 import Link from "next/link";
@@ -922,8 +921,6 @@ function TagEditorCard({
 
 function WizardActions({
   step,
-  canNext,
-  missingFields,
   loading,
   onBack,
   onNext,
@@ -933,8 +930,6 @@ function WizardActions({
   showDraft = true,
 }: {
   step: number;
-  canNext: boolean;
-  missingFields: string[];
   loading: boolean;
   onBack: () => void;
   onNext: () => void;
@@ -966,17 +961,15 @@ function WizardActions({
           ذخیره پیش‌نویس
         </button>
       ) : null}
-      <RequiredFieldsTooltip key={step} missingFields={missingFields} disabled={loading || !canNext || (isFinal && missingFields.length > 0)} className="w-full">
       <button
         type="button"
         onClick={isFinal ? onSubmit : onNext}
-        disabled={loading || !canNext || (isFinal && missingFields.length > 0)}
+        disabled={loading}
         className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-violet-600 px-6 text-sm font-black text-white shadow-lg shadow-violet-200 transition hover:-translate-y-0.5 hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-45 sm:h-14 sm:w-auto"
       >
         {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : isFinal ? <Send className="h-5 w-5" /> : <ArrowLeft className="h-5 w-5" />}
         {loading ? "در حال ارسال..." : isFinal ? finalLabel : "ادامه"}
       </button>
-      </RequiredFieldsTooltip>
     </div>
   );
 }
@@ -2752,18 +2745,6 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
     changeStep(step - 1);
   }
 
-  function getActionMissingFields() {
-    const missing = validateProductSubmissionStep(
-      submissionPayloadForValidation(),
-      step,
-      { requirePublicationFields: true },
-    ).map((issue) => issue.message);
-    if (step === STEPS.length - 1 && !isEditMode && !ownerWorkspaceId) {
-      missing.push("هویت منتشرکننده را انتخاب کن.");
-    }
-    return missing;
-  }
-
   async function handleSubmit() {
     if (mediaBusy) {
       setError("تا پایان آپلود فایل‌ها صبر کن.");
@@ -2953,8 +2934,6 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
 
           <WizardActions
             step={step}
-            canNext={canNextStep()}
-            missingFields={getActionMissingFields()}
             loading={loading || draftSaving || Boolean(mediaBusy)}
             onBack={handleBack}
             onNext={handleNext}
