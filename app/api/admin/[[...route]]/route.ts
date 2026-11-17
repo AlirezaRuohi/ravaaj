@@ -188,8 +188,9 @@ async function executeApprovedAdminUpdate(
     userAgent: request.headers.get("user-agent") ?? undefined,
   };
   if (payload.slug === "users") return updateAdminUser(payload.id, payload.body, context);
-  if (payload.slug === "products" && (payload.body.launchDecision === "scheduled" || payload.body.launchDecision === "immediate")) {
-    return decideAdminProductLaunch(payload.id, payload.body.launchDecision, context);
+  const approvedLaunchDecision = payload.body.launchDecision;
+  if (payload.slug === "products" && (approvedLaunchDecision === "scheduled" || approvedLaunchDecision === "immediate")) {
+    return decideAdminProductLaunch(payload.id, approvedLaunchDecision, context);
   }
   if (payload.slug === "products") return updateAdminProduct(payload.id, payload.body, context);
   if (payload.slug === "needs") return updateAdminNeed(payload.id, payload.body, context);
@@ -1328,8 +1329,9 @@ async function handlePATCH(req: Request) {
       return json({ request_id: crypto.randomUUID(), status: "ok", message: "تغییر حساس محصول برای تأیید ادمین دوم ثبت شد.", data: { pendingApproval: true, approvalId: approval.id, sensitiveFields } }, { status: 202 });
     }
     const context = { actorEmail: session.email, actorAdminId: session.adminId, ipAddress: getClientIp(req), userAgent: req.headers.get("user-agent") ?? undefined };
-    const result = body.launchDecision === "scheduled" || body.launchDecision === "immediate"
-      ? await decideAdminProductLaunch(id, body.launchDecision, context)
+    const requestedLaunchDecision = body.launchDecision;
+    const result = requestedLaunchDecision === "scheduled" || requestedLaunchDecision === "immediate"
+      ? await decideAdminProductLaunch(id, requestedLaunchDecision, context)
       : await updateAdminProduct(id, body, context);
     if (!result.ok) return json({ status: "error", error_code: "PRODUCT_UPDATE_FAILED", error: result.error }, { status: result.status });
     return json({ request_id: crypto.randomUUID(), status: "ok", message: result.message, data: result.data });
