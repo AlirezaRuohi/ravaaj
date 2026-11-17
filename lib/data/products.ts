@@ -21,7 +21,7 @@ import { getProductRank, computeRanking, computeProductGrowth } from "@/lib/data
 import { dbCreateNotification, dbUnreadReplyDiscussionIds } from "@/lib/data/notifications";
 import { slugify as makeSlug, decodeSlug } from "@/lib/slugify";
 import { queueContentEditRequest } from "@/lib/data/content-review";
-import { kickNotificationDispatch, persistContentSubmittedEvents } from "@/lib/notifications/business-events";
+import { kickNotificationDispatch, persistContentSubmittedEvents, persistContentEditSubmittedEvent } from "@/lib/notifications/business-events";
 import { userCanManageOwnedEntity } from "@/lib/workspaces/service";
 import { ProductValidationError } from "@/lib/products/mutation-errors";
 import { getWorkspaceEntitlementState } from "@/lib/revenue/entitlements";
@@ -1571,24 +1571,48 @@ export async function dbUpdateProduct(
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
-    const pendingRows = await prisma.adminRecord.findMany({
-      where: { entity: "productEditRequests", status: { in: ["submitted", "in_review"] } },
-      orderBy: { updatedAt: "desc" },
-      take: 100,
+    const outcome = await prisma.$transaction(async (tx) => {
+      // Preserve legacy PER request ids and pending-record matching.
+      const pendingRows = await tx.adminRecord.findMany({
+        where: { entity: "productEditRequests", status: { in: ["submitted", "in_review"] } },
+        orderBy: { updatedAt: "desc" },
+        take: 100,
+      });
+      const pending = pendingRows.find((row) => {
+        const value = (row.data ?? {}) as Record<string, unknown>;
+        return value.productSlug === slug && value.ownerUserId === userId;
+      });
+      const pendingData = (pending?.data ?? {}) as Record<string, unknown>;
+      if (pending && JSON.stringify(pendingData.proposedFields ?? {}) === JSON.stringify(safeFields)) {
+        // Same pending submission: don't email the admins again.
+        return { id: pending.recordId, notify: false };
+      }
+      const finalId = pending?.recordId ?? requestId;
+      if (pending) {
+        await tx.adminRecord.update({
+          where: { id: pending.id },
+          data: { data: { ...requestData, id: finalId, createdAt: pendingData.createdAt ?? requestData.createdAt } as Prisma.InputJsonValue, status: "submitted" },
+        });
+      } else {
+        await tx.adminRecord.create({
+          data: { entity: "productEditRequests", recordId: requestId, status: "submitted", data: requestData as Prisma.InputJsonValue },
+        });
+      }
+      // Queueing the event and saving the review request must succeed together.
+      await persistContentEditSubmittedEvent(tx, {
+        kind: "product",
+        entityId: p.id,
+        entitySlug: slug,
+        title: p.title,
+        ownerUserId: userId,
+        actorUserId: userId,
+        requestId: finalId,
+        changedFields,
+      });
+      return { id: finalId, notify: true };
     });
-    const pending = pendingRows.find((row) => {
-      const value = (row.data ?? {}) as Record<string, unknown>;
-      return value.productSlug === slug && value.ownerUserId === userId;
-    });
-    const pendingData = (pending?.data ?? {}) as Record<string, unknown>;
-    if (pending && pendingData.productSlug === slug && pendingData.ownerUserId === userId) {
-      await prisma.adminRecord.update({ where: { id: pending.id }, data: { data: { ...requestData, id: pending.recordId } as Prisma.InputJsonValue, status: "submitted" } });
-      return { ok: true as const, pendingReview: true as const, requestId: pending.recordId };
-    }
-    await prisma.adminRecord.create({
-      data: { entity: "productEditRequests", recordId: requestId, status: "submitted", data: requestData as Prisma.InputJsonValue },
-    });
-    return { ok: true as const, pendingReview: true as const, requestId };
+    if (outcome.notify) await kickNotificationDispatch();
+    return { ok: true as const, pendingReview: true as const, requestId: outcome.id };
   }
 
   await prisma.product.update({ where: { slug }, data: { ...data, metadata: meta as Prisma.InputJsonValue } });
