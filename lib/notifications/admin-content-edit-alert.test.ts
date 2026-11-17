@@ -75,9 +75,11 @@ test("edit notification is durably queued only for configured admin recipients",
   });
 
   assert.equal(result.created, true);
-  assert.equal(notification?.type, "admin.content.campaign.edited");
-  assert.ok(String(notification?.eventKey).includes("CER-123"));
-  assert.equal((notification?.payload as Record<string, unknown>).targetHref, "/admin/product-edits/CER-123");
+  const saved = notification as Record<string, unknown> | null;
+  assert.ok(saved);
+  assert.equal(saved.type, "admin.content.campaign.edited");
+  assert.ok(String(saved.eventKey).includes("CER-123"));
+  assert.equal((saved.payload as Record<string, unknown>).targetHref, "/admin/product-edits/CER-123");
   assert.equal(deliveredTo.length, 4);
   assert.equal(deliveredTo.filter((row) => row.channel === "email" && row.adminId === "admin-1").length, 1);
   assert.equal(jobQueued, true);
