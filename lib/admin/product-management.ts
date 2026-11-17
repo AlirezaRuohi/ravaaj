@@ -406,10 +406,12 @@ export async function runDueProductSchedules(
       creatorId: string | null;
       metadata: Prisma.JsonValue | null;
       status: ReviewStatus;
+      updatedAt: Date;
     }>>(Prisma.sql`
-      SELECT p."id", p."slug", p."title", p."creatorId", p."metadata", p."status"
+      SELECT p."id", p."slug", p."title", p."creatorId", p."metadata", p."status", p."updatedAt"
       FROM "products" p
-      WHERE p."status" IN ('draft', 'pending_review', 'needs_edit', 'paused')
+      WHERE p."status" = 'pending_review'
+        AND p."metadata"->>'launchDecision' = 'scheduled'
         AND COALESCE(p."metadata"->>'scheduledApprovalAt', '') <> ''
         AND p."metadata"->>'scheduledApprovalAt' <= ${nowIso}
       ORDER BY p."metadata"->>'scheduledApprovalAt' ASC, p."id" ASC
@@ -427,7 +429,7 @@ export async function runDueProductSchedules(
 
       const metadata = asRecord(product.metadata);
       const dueAt = dateOrNull(metadata.scheduledApprovalAt);
-      if (!dueAt || dueAt > now) continue;
+      if (!dueAt || dueAt > now || metadata.launchDecision !== "scheduled") continue;
 
       const approvedAt = new Date();
       const changed = await prisma.$transaction(async (tx) => {
@@ -435,6 +437,7 @@ export async function runDueProductSchedules(
           where: {
             id: product.id,
             status: product.status,
+            updatedAt: product.updatedAt,
           },
           data: {
             status: ReviewStatus.approved,
@@ -444,6 +447,8 @@ export async function runDueProductSchedules(
               scheduledApprovalAt: "",
               approvedByScheduleAt: approvedAt.toISOString(),
               previousScheduledStatus: product.status,
+              status: "active",
+              launchedAt: approvedAt.toISOString(),
             } as Prisma.InputJsonValue,
           },
         });
