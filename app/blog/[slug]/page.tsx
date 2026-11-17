@@ -29,6 +29,36 @@ const LEGACY_SEO_TITLES: Record<string, string> = {
   "validate-problem-before-mvp": "اعتبارسنجی مسئله پیش از ساخت MVP",
 };
 
+const VERIFIED_PRODUCT_EXAMPLES = {
+  "introduce-your-product-clearly": {
+    heading: "دو مثال واقعی از معرفی شفاف محصول",
+    note: "این مثال‌ها از اطلاعات عمومی محصولات منتشرشده در رواج انتخاب شده‌اند، نه ارزیابی مستقل کیفیت.",
+    entries: [
+      {
+        name: "پیکسبان | Pixban",
+        href: "/products/پیکسبان-pixban",
+        text: "در معرفی پیکسبان، مسئله روشن است: پیش از انتشار تصویر یا اسکرین‌شات، اطلاعات حساس را پنهان کن. راه‌حل معرفی‌شده تشخیص متن و پوشاندن بخش‌های انتخابی با پردازش آفلاین روی دستگاه است.",
+      },
+      {
+        name: "نمایشگاه مجازی ترنج | TPAN",
+        href: "/products/toranj-virtual-exhibition",
+        text: "ترنج به‌جای توصیف کلیِ یک پلتفرم، کاربرد مشخصی را نشان می‌دهد: ساخت تور و نمایشگاه مجازی برای معرفی بصری فضا و محصولات کسب‌وکار.",
+      },
+    ],
+  },
+  "validate-problem-before-mvp": {
+    heading: "چطور مسئله یک محصول واقعی را به فرضیه آزمون‌پذیر تبدیل کنیم؟",
+    note: "مثال زیر یک تمرین آموزشی بر اساس کاربرد اعلام‌شده محصول است؛ به معنای انجام مصاحبه یا اعتبارسنجی واقعی توسط سازنده نیست.",
+    entries: [
+      {
+        name: "پیکسبان | Pixban",
+        href: "/products/پیکسبان-pixban",
+        text: "برای مسئله پنهان‌کردن داده حساس در تصویر، می‌توان از چند کاربر پرسید آخرین بار قبل از اشتراک‌گذاری اسکرین‌شات چه اطلاعاتی را پوشاندند، از چه روشی استفاده کردند و کجا خطا داشتند. سپس با یک تصویر نمونه، کیفیت و زمان انجام همان کار را سنجید.",
+      },
+    ],
+  },
+} as const;
+
 export const dynamic = "force-dynamic";
 
 function absoluteUrl(path: string) {
@@ -112,6 +142,7 @@ export default async function BlogArticlePage({
   const allArticles = await listPublishedBlogArticles();
   const associatedHubSlug = blogCategoryHubSlug(article.categoryKey);
   const qualifiedHub = associatedHubSlug ? await getQualifiedProductCategoryHub(associatedHubSlug) : null;
+  const verifiedProductExamples = VERIFIED_PRODUCT_EXAMPLES[article.slug as keyof typeof VERIFIED_PRODUCT_EXAMPLES] ?? null;
   const relatedArticles = [
     ...allArticles.filter(
       (candidate) =>
@@ -199,6 +230,28 @@ export default async function BlogArticlePage({
           <div className={styles.articleBody} data-article-reading-body>
             <ArticleRichContent document={article.richDocument} />
           </div>
+
+          {verifiedProductExamples ? (
+            <aside className="mt-10 rounded-3xl border border-violet-100 bg-violet-50/50 p-5 sm:p-8" aria-labelledby="blog-verified-product-examples-title">
+              <h2 id="blog-verified-product-examples-title" className="text-xl font-black text-slate-950">
+                {verifiedProductExamples.heading}
+              </h2>
+              <p className="mt-3 text-sm leading-8 text-slate-600">{verifiedProductExamples.note}</p>
+              <div className="mt-5 grid gap-3 sm:grid-cols-2">
+                {verifiedProductExamples.entries.map((example) => (
+                  <div key={example.href} className="rounded-2xl border border-violet-100 bg-white p-5">
+                    <h3 className="text-sm font-black text-violet-800">
+                      <Link href={example.href} className="underline underline-offset-4 hover:text-violet-600">{example.name}</Link>
+                    </h3>
+                    <p className="mt-3 text-sm font-medium leading-8 text-slate-700">{example.text}</p>
+                  </div>
+                ))}
+              </div>
+              <Link href="/guide/discover-iranian-digital-tools#verified-product-examples" className="mt-5 inline-flex text-sm font-black text-violet-700 underline underline-offset-4">
+                مقایسه کاربرد، هزینه و نکات بررسی محصولات دیجیتال
+              </Link>
+            </aside>
+          ) : null}
 
           {qualifiedHub ? (
             <aside className="mt-10 rounded-3xl border border-violet-100 bg-violet-50/50 p-5 sm:p-8" aria-labelledby="blog-related-products-title">

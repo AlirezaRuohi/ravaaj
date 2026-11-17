@@ -46,6 +46,8 @@ const productExamples = [
       "لینک‌های ارتباطی، آمار تفکیکی و نمایش سازگار با موبایل",
     ],
     check: "پیش از انتخاب، یک نمونه تور را روی موبایل و دسکتاپ ببین و کیفیت نمایش، روش ساخت غرفه، جزئیات آمار و شرایط استفاده را از وب‌سایت رسمی بررسی کن.",
+    access: "هزینه و شرایط استفاده در معرفی رواج مشخص نشده است.",
+    caveat: "شرایط ساخت غرفه، خروجی و امکانات هر طرح را از سازنده بپرس.",
   },
   {
     name: "کوییز آف ترونز | Quiz of Thrones",
@@ -58,6 +60,8 @@ const productExamples = [
       "پاسخ‌گویی زمان‌دار، امتیازدهی و نمایش آمار عملکرد",
     ],
     check: "پیش از انتخاب، تنوع موضوع‌ها، امکان پیدا کردن حریف در زمان استفاده، کیفیت اجرای مسابقه و شرایط دسترسی را با استفاده واقعی بررسی کن.",
+    access: "قیمت و شرایط دسترسی در معرفی رواج مشخص نشده است.",
+    caveat: "کیفیت رقابت آنلاین، روش ورود و محدودیت‌های دسترسی را تجربه کن.",
   },
   {
     name: "پیکسبان | Pixban",
@@ -70,6 +74,8 @@ const productExamples = [
       "پردازش آفلاین روی دستگاه؛ نسخه معرفی‌شده رایگان برای Android",
     ],
     check: "روی چند تصویر واقعی خودت دقت تشخیص فارسی، پوشش کامل اطلاعات، خوانایی خروجی و سازگاری با دستگاه را آزمایش کن.",
+    access: "طبق معرفی رواج، رایگان و قابل دریافت برای اندروید است.",
+    caveat: "دقت تشخیص و کیفیت خروجی را روی نمونه‌های واقعی خودت بررسی کن.",
   },
 ];
 
@@ -106,7 +112,7 @@ const articleJsonLd = {
       description: ARTICLE_DESCRIPTION,
       inLanguage: "fa-IR",
       datePublished: "2026-11-14",
-      dateModified: "2026-11-16",
+      dateModified: "2026-11-17",
       mainEntityOfPage: { "@type": "WebPage", "@id": ARTICLE_URL },
       author: { "@id": SITE_URL + "#organization" },
       publisher: { "@id": SITE_URL + "#organization" },
@@ -364,6 +370,34 @@ export default async function DigitalProductDiscoveryGuidePage() {
               این سه محصول مسئله‌ها و دسته‌های متفاوتی دارند؛ بنابراین رقیب مستقیم یکدیگر یا رتبه‌بندی کیفیت نیستند.
               اطلاعات زیر از صفحه عمومی هر محصول در رواج بازبینی شده است. این معرفی‌ها آزمون مستقل کیفیت یا امنیت محسوب نمی‌شوند.
             </p>
+            <div className="mt-5 overflow-x-auto rounded-2xl border border-slate-200" aria-label="جدول مقایسه کاربرد، دسترسی و موارد نیازمند بررسی">
+              <table className="w-full min-w-[760px] border-collapse text-right text-sm">
+                <caption className="p-4 text-right text-xs font-semibold leading-6 text-slate-600">
+                  مقایسه بر اساس اطلاعات ثبت‌شده در رواج؛ این محصولات جایگزین مستقیم یکدیگر نیستند.
+                  «نامشخص» به معنی رایگان یا فاقد محدودیت بودن نیست.
+                </caption>
+                <thead className="bg-slate-50">
+                  <tr>
+                    <th scope="col" className="p-3 font-black text-slate-900">محصول و منبع</th>
+                    <th scope="col" className="p-3 font-black text-slate-900">مناسب چه کاری؟</th>
+                    <th scope="col" className="p-3 font-black text-slate-900">هزینه و دسترسی اعلام‌شده</th>
+                    <th scope="col" className="p-3 font-black text-slate-900">پیش از استفاده چه چیزی را بررسی کنیم؟</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {productExamples.map((example) => (
+                    <tr key={example.href} className="border-t border-slate-200 align-top">
+                      <th scope="row" className="p-3 font-black leading-7 text-violet-800">
+                        <Link href={example.href} className="underline underline-offset-4 hover:text-violet-600">{example.name}</Link>
+                      </th>
+                      <td className="p-3 font-medium leading-7 text-slate-700">{example.need}</td>
+                      <td className="p-3 font-medium leading-7 text-slate-700">{example.access}</td>
+                      <td className="p-3 font-medium leading-7 text-slate-700">{example.caveat}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
             <div className="mt-5 grid gap-4 md:grid-cols-2">
               {productExamples.map((example) => (
                 <article key={example.href} className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
@@ -401,7 +435,7 @@ export default async function DigitalProductDiscoveryGuidePage() {
               اگر اطلاعاتی منتشر نشده، آن را «نامشخص» در نظر بگیر؛ از نبود اطلاعات، رایگان‌بودن یا امنیت محصول را نتیجه نگیر.
             </p>
             <p className="mt-3 text-xs font-semibold text-slate-500">
-              تاریخ بازبینی اطلاعات این نمونه‌ها در صفحه‌های عمومی رواج: ۱۶ نوامبر ۲۰۲۶.
+              تاریخ بازبینی اطلاعات این نمونه‌ها در صفحه‌های عمومی رواج: ۱۷ نوامبر ۲۰۲۶.
             </p>
           </section>
 
