@@ -587,7 +587,7 @@ function BlogEditor({ id, isNew, basePath, canPublish }: { id?: string; isNew: b
             <div className="p-4"><h2 className="text-sm font-black text-slate-900">تصویر کاور</h2><p className="mt-1 text-xs font-bold leading-6 text-slate-500">URL یا مسیر رسانه را بدهید؛ خالی باشد رواج کاور خودکار می‌سازد.</p></div>
             {coverPreview ? <RuntimeImage src={coverPreview} alt="پیش‌نمایش کاور مقاله" width={1200} height={630} className="aspect-[1200/630] w-full object-cover" /> : <div className="grid aspect-[1200/630] place-items-center bg-violet-50 text-violet-300"><BookOpenText className="h-10 w-10" /></div>}
             <div className="p-4"><input value={draft.coverImage} onChange={(event) => setDraft((current) => ({ ...current, coverImage: event.target.value }))} placeholder="/media/... یا https://..." className="admin-search-input" dir="ltr" /></div>
-            {articleEditingLocked ? (
+            {articleEditingLocked && canPublish ? (
               <div className="px-4 pb-4">
                 <Button
                   className="w-full"
@@ -614,7 +614,7 @@ function BlogEditor({ id, isNew, basePath, canPublish }: { id?: string; isNew: b
             {article && !isNew ? <Link href={`${basePath}/${encodeURIComponent(article.id)}/preview`} target="_blank" className="mt-3 flex w-full justify-center rounded-xl border border-violet-200 p-3 text-xs font-black text-violet-700">پیش‌نمایش خصوصی مقاله</Link> : null}
             <Button className="mt-4 w-full" onClick={save} disabled={saving || deleting || articleEditingLocked} >{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}{isNew ? "ساخت مقاله" : "ذخیره تغییرات"}</Button>
             {article && !isNew ? <div className="mt-4 space-y-2 border-t border-violet-100 pt-4">
-              <p className="text-xs font-bold leading-6 text-slate-500">ویرایش متن مقاله‌های در حال بررسی یا منتشرشده همچنان محدود است. برای عوض‌کردن تصویر بدون توقف انتشار، از دکمه «ذخیره تصویر کاور» در بخش تصویر کاور استفاده کن.</p>
+              <p className="text-xs font-bold leading-6 text-slate-500">ویرایش متن مقاله‌های در حال بررسی یا منتشرشده همچنان محدود است. {canPublish ? "برای عوض‌کردن تصویر بدون توقف انتشار، از دکمه «ذخیره تصویر کاور» در بخش تصویر کاور استفاده کن." : "تغییر کاور مقاله منتشرشده به مجوز انتشار مقالات نیاز دارد."}</p>
               {(["draft","paused"].includes(article.status))?<Button className="w-full" variant="secondary" onClick={()=>void workflow("submit_review")} disabled={!!workflowing}>ارسال برای بررسی</Button>:null}
               {article.status==="in_review"?<div className="flex gap-2">{canPublish?<Button className="flex-1" onClick={()=>void workflow("approve")} disabled={!!workflowing}>تأیید مقاله</Button>:null}{canPublish?<Button className="flex-1" variant="secondary" onClick={()=>void workflow("reject")} disabled={!!workflowing}>بازگشت برای اصلاح</Button>:null}<Button className="flex-1" variant="ghost" onClick={()=>void workflow("withdraw")} disabled={!!workflowing}>انصراف</Button></div>:null}
               {["approved","scheduled"].includes(article.status) && canPublish?<label className="block text-xs font-bold text-slate-600">زمان انتشار (منطقه زمانی مرورگر شما)<input type="datetime-local" className="admin-search-input mt-1" value={scheduleLocal} onChange={e=>setScheduleLocal(e.target.value)}/></label>:null}
