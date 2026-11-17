@@ -49,9 +49,22 @@ export async function GET(request:Request){
   const jobs:Array<Promise<void>>=[];
   for(const c of active){
     if(c.key==="products")jobs.push((async()=>{
-      const where:Prisma.ProductWhereInput={status:"pending_review",...(needle?{OR:[{title:{contains:needle,mode:"insensitive"}},{slug:{contains:needle,mode:"insensitive"}}]}:{})};
-      const [rows,count]=await Promise.all([prisma.product.findMany({where,select:{id:true,title:true,creatorName:true,status:true,updatedAt:true,riskLevel:true},orderBy:[{updatedAt:"desc"},{id:"asc"}],take:limit}),prisma.product.count({where})]);
-      counts[c.key]=count;for(const r of rows)tasks.push(make(c,r.id,r.title,r.creatorName||"محصول جدید منتظر بررسی",r.status,r.updatedAt,high(r.riskLevel)));
+      // An approved scheduled launch is not awaiting a second editorial review.
+      const searchCondition = needle
+        ? Prisma.sql`AND (p.title ILIKE ${`%${needle}%`} OR p.slug ILIKE ${`%${needle}%`})`
+        : Prisma.empty;
+      const where = Prisma.sql`p.status = 'pending_review'
+        AND COALESCE(p.metadata->>'launchDecision', '') <> 'scheduled'
+        ${searchCondition}`;
+      const [rows, counter] = await Promise.all([
+        prisma.$queryRaw<Array<{id:string;title:string;creatorName:string|null;status:string;updatedAt:Date;riskLevel:string}>>(Prisma.sql`
+          SELECT p.id, p.title, p."creatorName", p.status::text AS status, p."updatedAt", p."riskLevel"::text AS "riskLevel"
+          FROM products p WHERE ${where} ORDER BY p."updatedAt" DESC, p.id ASC LIMIT ${limit}
+        `),
+        prisma.$queryRaw<Array<{total:bigint}>>(Prisma.sql`SELECT COUNT(*)::bigint AS total FROM products p WHERE ${where}`),
+      ]);
+      counts[c.key]=Number(counter[0]?.total??0);
+      for(const r of rows)tasks.push(make(c,r.id,r.title,r.creatorName||"محصول جدید منتظر بررسی",r.status,r.updatedAt,high(r.riskLevel)));
     })());
     else if(c.key==="needs")jobs.push((async()=>{
       const where:Prisma.NeedWhereInput={status:"pending_review",...(needle?{OR:[{title:{contains:needle,mode:"insensitive"}},{slug:{contains:needle,mode:"insensitive"}}]}:{})};

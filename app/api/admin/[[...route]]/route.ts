@@ -13,7 +13,7 @@ import { applyAction, createAdminComment, createAdminComplaint, createAdminTicke
 import { runOperation } from "@/lib/admin/operations";
 import { getAdminSession } from "@/lib/auth/admin-auth";
 import { accessSummary, checkEntityActionAccess, checkOperationAccess, checkSlugAccess, hasEveryPermission, hasPermission, isGenericAdminActionEntity, isSuperAdmin, requiredPermissionsForSlug } from "@/lib/auth/admin-rbac";
-import { ADMIN_PRODUCT_SORTS, createAdminProduct, getAdminProduct, listAdminProducts, listProductOwners, saveAdminUpload, updateAdminProduct } from "@/lib/admin/product-management";
+import { ADMIN_PRODUCT_SORTS, createAdminProduct, getAdminProduct, listAdminProducts, listProductOwners, saveAdminUpload, updateAdminProduct, decideAdminProductLaunch } from "@/lib/admin/product-management";
 import { ADMIN_CONTENT_SORTS, createAdminCampaign, createAdminNeed, getAdminCampaign, getAdminNeed, listAdminCampaigns, listAdminNeeds, listContentOwners, updateAdminCampaign, updateAdminNeed } from "@/lib/admin/content-management";
 import { dbGetWeeklyDiscoveryCandidates } from "@/lib/data/weekly";
 import { getWeeklyDiscoverySettings, saveWeeklyDiscoverySettings } from "@/lib/data/weekly-discovery-settings";
@@ -188,6 +188,10 @@ async function executeApprovedAdminUpdate(
     userAgent: request.headers.get("user-agent") ?? undefined,
   };
   if (payload.slug === "users") return updateAdminUser(payload.id, payload.body, context);
+  const approvedLaunchDecision = payload.body.launchDecision;
+  if (payload.slug === "products" && (approvedLaunchDecision === "scheduled" || approvedLaunchDecision === "immediate")) {
+    return decideAdminProductLaunch(payload.id, approvedLaunchDecision, context);
+  }
   if (payload.slug === "products") return updateAdminProduct(payload.id, payload.body, context);
   if (payload.slug === "needs") return updateAdminNeed(payload.id, payload.body, context);
   if (payload.slug === "campaigns") return updateAdminCampaign(payload.id, payload.body, context);
@@ -272,7 +276,12 @@ async function loadDashboardSummary(session: Awaited<ReturnType<typeof requireAd
   ]);
   const counts = Object.fromEntries(operationalCounts.map((row) => [row.entity, Number(row.count)]));
   const openCounts = await Promise.all([
-    allowed.has("queues") && hasPermission(session, "products.view") ? prisma.product.count({ where: { status: "pending_review" } }) : Promise.resolve(0),
+    allowed.has("queues") && hasPermission(session, "products.view")
+      ? prisma.$queryRaw<Array<{ total: bigint }>>(Prisma.sql`
+          SELECT COUNT(*)::bigint AS total FROM products p
+          WHERE p.status = 'pending_review' AND COALESCE(p.metadata->>'launchDecision', '') <> 'scheduled'
+        `).then((rows) => Number(rows[0]?.total ?? 0))
+      : Promise.resolve(0),
     allowed.has("queues") && hasPermission(session, "needs.view") ? prisma.need.count({ where: { status: "pending_review" } }) : Promise.resolve(0),
     allowed.has("queues") && hasPermission(session, "campaigns.view") ? prisma.campaign.count({ where: { status: "pending_review" } }) : Promise.resolve(0),
     allowed.has("queues") && hasPermission(session, "organizations.verify") ? prisma.creator.count({ where: { verification: "pending" } }) : Promise.resolve(0),
@@ -1289,6 +1298,15 @@ async function handlePATCH(req: Request) {
     const body = await req.json().catch(() => ({})) as Record<string, unknown>;
     const current = await getAdminProduct(id) as Record<string, unknown> | null;
     if (!current) return json({ status: "error", error_code: "ENTITY_NOT_FOUND", error: "محصول پیدا نشد." }, { status: 404 });
+    if (Object.prototype.hasOwnProperty.call(body, "launchDecision")) {
+      const validDecision = (body.launchDecision === "scheduled" || body.launchDecision === "immediate")
+        && body.status === "approved"
+        && Object.keys(body).every((key) => key === "launchDecision" || key === "status");
+      if (!validDecision) return json({ error: "درخواست تصمیم انتشار نامعتبر است." }, { status: 400 });
+      if (!hasPermission(session, "products.approve")) {
+        return forbidden({ error: "برای تأیید انتشار مجوز لازم است.", required: ["products.approve"] });
+      }
+    }
     if (body?.newOwner && checkSlugAccess(session, "users", "create") !== true) return forbidden({ error: "برای ساخت صاحب محصول جدید، دسترسی ثبت کاربر لازم است.", required: ["users.create"] });
     const sensitiveFields = changedSensitiveFields(body, current, SENSITIVE_PRODUCT_UPDATE_FIELDS);
     if (body?.newOwner && !sensitiveFields.includes("creatorId")) sensitiveFields.push("creatorId");
@@ -1310,7 +1328,11 @@ async function handlePATCH(req: Request) {
       });
       return json({ request_id: crypto.randomUUID(), status: "ok", message: "تغییر حساس محصول برای تأیید ادمین دوم ثبت شد.", data: { pendingApproval: true, approvalId: approval.id, sensitiveFields } }, { status: 202 });
     }
-    const result = await updateAdminProduct(id, body, { actorEmail: session.email, actorAdminId: session.adminId, ipAddress: getClientIp(req), userAgent: req.headers.get("user-agent") ?? undefined });
+    const context = { actorEmail: session.email, actorAdminId: session.adminId, ipAddress: getClientIp(req), userAgent: req.headers.get("user-agent") ?? undefined };
+    const requestedLaunchDecision = body.launchDecision;
+    const result = requestedLaunchDecision === "scheduled" || requestedLaunchDecision === "immediate"
+      ? await decideAdminProductLaunch(id, requestedLaunchDecision, context)
+      : await updateAdminProduct(id, body, context);
     if (!result.ok) return json({ status: "error", error_code: "PRODUCT_UPDATE_FAILED", error: result.error }, { status: result.status });
     return json({ request_id: crypto.randomUUID(), status: "ok", message: result.message, data: result.data });
   }

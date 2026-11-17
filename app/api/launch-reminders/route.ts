@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import crypto from "crypto";
 import { Prisma, ReviewStatus } from "@prisma/client";
+import { isAdminApprovedScheduledLaunch } from "@/lib/products/launch-review";
 import { prisma } from "@/lib/db/prisma";
 import { getCurrentUser } from "@/lib/auth/session";
 import { validatePhone } from "@/lib/auth/phone";
@@ -58,7 +59,12 @@ export async function POST(req: Request) {
     ? product.metadata as Record<string, unknown>
     : {};
   const launchAt = typeof productMeta.launchAt === "string" ? new Date(productMeta.launchAt) : null;
-  if (!product || (product.status !== ReviewStatus.approved && product.status !== ReviewStatus.published) || !launchAt || !Number.isFinite(launchAt.getTime()) || launchAt <= new Date()) {
+  const allowedUpcoming = product && (
+    product.status === ReviewStatus.approved
+    || product.status === ReviewStatus.published
+    || isAdminApprovedScheduledLaunch(product.status, productMeta)
+  );
+  if (!allowedUpcoming || !launchAt || !Number.isFinite(launchAt.getTime()) || launchAt <= new Date()) {
     return NextResponse.json({ message: "این رونمایی عمومی یا قابل یادآوری نیست." }, { status: 404 });
   }
 
