@@ -42,7 +42,6 @@ const publicSearchProductSelect = {
   coverImage: true,
   gallery: true,
   tags: true,
-  viewCount: true,
   reactionCount: true,
   saveCount: true,
   followCount: true,
@@ -275,7 +274,7 @@ function matchesFilters(item: SearchableItem, options: PublicSearchOptions): boo
 }
 
 function candidateOrder(sort: PublicSearchOptions["sort"], hasQuery: boolean) {
-  if (sort === "views") return Prisma.sql`views DESC, sort_date DESC, id ASC`;
+  if (sort === "engagement") return Prisma.sql`popularity DESC, sort_date DESC, id ASC`;
   if (sort === "growth") return Prisma.sql`growth DESC, sort_date DESC, id ASC`;
   if (sort === "popular") return Prisma.sql`popularity DESC, sort_date DESC, id ASC`;
   if (sort === "newest") return Prisma.sql`sort_date DESC, id ASC`;
@@ -324,7 +323,6 @@ async function candidateRows(options: PublicSearchOptions, offset: number, take:
         'products'::text AS kind,
         p.id,
         COALESCE(p."publishedAt", p."createdAt") AS sort_date,
-        p."viewCount"::double precision AS views,
         (p."followCount" + p."saveCount")::double precision AS growth,
         (p."reactionCount" + p."saveCount" + p."followCount")::double precision AS popularity,
         CASE
@@ -363,7 +361,6 @@ async function candidateRows(options: PublicSearchOptions, offset: number, take:
         'ideas'::text AS kind,
         n.id,
         COALESCE(n."publishedAt", n."createdAt") AS sort_date,
-        (n."wantsCount" + n."followerCount")::double precision AS views,
         (n."testersCount" + n."willingToPayCount")::double precision AS growth,
         (n."wantsCount" + n."testersCount" + n."willingToPayCount")::double precision AS popularity,
         CASE
@@ -402,7 +399,6 @@ async function candidateRows(options: PublicSearchOptions, offset: number, take:
         'campaigns'::text AS kind,
         c.id,
         COALESCE(c."publishedAt", c."createdAt") AS sort_date,
-        c."supporterCount"::double precision AS views,
         CASE WHEN COALESCE(c."targetAmount", 0) > 0
           THEN LEAST(100, ROUND((c."currentAmount"::numeric / c."targetAmount") * 100))
           ELSE 0 END::double precision AS growth,
@@ -642,7 +638,6 @@ async function hydrateCandidates(candidates: CandidateRow[]): Promise<Searchable
       tags,
       keywords: [p.title, p.tagline, p.description, p.category, ...tags].filter(Boolean).map(String),
       priceLabel: p.priceLabel ?? (p.priceAmount ? p.priceAmount.toLocaleString("fa-IR") : ""),
-      views: p.viewCount,
       comments,
       growth: p.followCount + p.saveCount,
       popularity,
@@ -690,7 +685,6 @@ async function hydrateCandidates(candidates: CandidateRow[]): Promise<Searchable
       tags,
       keywords: [n.title, n.description, n.category, n.audience, n.problem, n.solution, ...tags].filter(Boolean).map(String),
       priceLabel: n.collectedAmount ? n.collectedAmount.toLocaleString("fa-IR") : "",
-      views: n.wantsCount + n.followerCount,
       comments,
       growth: n.testersCount + n.willingToPayCount,
       popularity,
@@ -780,7 +774,6 @@ async function hydrateCandidates(candidates: CandidateRow[]): Promise<Searchable
       tags,
       keywords: [c.title, c.summary, c.description, campaignCategory, c.type, ...tags].filter(Boolean).map(String),
       priceLabel: raised ? raised.toLocaleString("fa-IR") : "",
-      views: c.supporterCount + comments,
       comments,
       growth: percent,
       popularity,
