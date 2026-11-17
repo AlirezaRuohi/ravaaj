@@ -1303,6 +1303,15 @@ export async function dbUpdateProduct(
 
   const beforeMeta = structuredClone((p.metadata ?? {}) as Record<string, unknown>);
   const meta = structuredClone(beforeMeta);
+  // A new owner edit or resubmission invalidates a previous editorial launch
+  // approval. The next public preview requires a fresh admin decision.
+  if (p.status === ReviewStatus.pending_review && meta.launchDecision === "scheduled") {
+    meta.launchDecision = "";
+    meta.scheduledApprovalAt = "";
+    delete meta.launchApprovedAt;
+    delete meta.launchApprovedByAdminId;
+    delete meta.requestedLaunchAt;
+  }
   const galleryLimit = await productGalleryLimitForWorkspace(p.ownerWorkspaceId);
   const currentGalleryCount = countProductGalleryImages(
     mergeGallerySources(p.gallery, beforeMeta.gallery, p.coverImage, p.title),
@@ -1656,6 +1665,7 @@ export type UpcomingLaunch = {
   cover: string;
   launchAt: string; // ISO
   waiters: number; // تعداد کسانی که یادآوریِ این لانچ را فعال کرده‌اند
+  previewOnly: boolean; // محصول هنوز در صفحه عمومی فهرست نمی‌شود
 };
 
 // محصول‌های تأیید/منتشرشده‌ای که تاریخِ رونمایی‌شان در آینده است؛ مرتب بر اساس نزدیک‌ترین لانچ.
@@ -1672,6 +1682,7 @@ export async function dbListUpcomingLaunches(limit = 8): Promise<UpcomingLaunch[
     metadata: Prisma.JsonValue;
     launchAt: Date;
     waiters: bigint;
+    status: ReviewStatus;
   }>>(Prisma.sql`
     SELECT
       p.slug,
@@ -1681,13 +1692,22 @@ export async function dbListUpcomingLaunches(limit = 8): Promise<UpcomingLaunch[
       p.category,
       p."coverImage",
       p.metadata,
+      p.status,
       (p.metadata->>'launchAt')::timestamptz AS "launchAt",
       COUNT(r.id)::bigint AS waiters
     FROM products p
     LEFT JOIN launch_reminders r
       ON r."launchKey" = p.slug
      AND r.status IN ('active', 'retry', 'processing')
-    WHERE p.status IN ('approved'::"ReviewStatus", 'published'::"ReviewStatus")
+    WHERE (
+        p.status IN ('approved'::"ReviewStatus", 'published'::"ReviewStatus")
+        OR (
+          p.status = 'pending_review'::"ReviewStatus"
+          AND p.metadata->>'launchDecision' = 'scheduled'
+          AND COALESCE(p.metadata->>'scheduledApprovalAt', '') = COALESCE(p.metadata->>'launchAt', '')
+          AND COALESCE(p.metadata->>'scheduledApprovalAt', '') <> ''
+        )
+      )
       AND COALESCE(p.metadata->>'launchAt', '') ~ '^\d{4}-\d{2}-\d{2}T'
       AND (p.metadata->>'launchAt')::timestamptz > NOW()
     GROUP BY p.id
@@ -1705,6 +1725,7 @@ export async function dbListUpcomingLaunches(limit = 8): Promise<UpcomingLaunch[
       cover: p.coverImage ?? (typeof meta.coverImage === "string" ? meta.coverImage : ""),
       launchAt: p.launchAt.toISOString(),
       waiters: Number(p.waiters),
+      previewOnly: p.status === ReviewStatus.pending_review,
     };
   });
 }
