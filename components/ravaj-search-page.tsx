@@ -153,7 +153,7 @@ export default function RavajSearchPage({
   );
   const selectedContentType = getContentMeta(contentType);
   const category = isCategoryKey(params?.category) ? params.category : "all";
-  const sort = isSortKey(params?.sort) ? params.sort : "relevant";
+  const sort = params?.sort === "views" ? "engagement" : isSortKey(params?.sort) ? params.sort : "relevant";
   const view = isViewMode(params?.view) ? params.view : "grid";
   const onlyIranian = contentType === "products" && params?.iranian === "1";
   const onlyFree = contentType === "products" && params?.free === "1";
@@ -504,7 +504,7 @@ export default function RavajSearchPage({
             new Date(b.item.createdAt).getTime() -
             new Date(a.item.createdAt).getTime()
           );
-        if (sort === "views") return b.item.views - a.item.views;
+        if (sort === "engagement") return b.item.popularity - a.item.popularity;
         if (sort === "growth") return b.item.growth - a.item.growth;
         if (sort === "popular") return b.item.popularity - a.item.popularity;
         return b.score - a.score;
