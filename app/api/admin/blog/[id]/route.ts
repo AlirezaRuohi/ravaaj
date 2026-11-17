@@ -129,6 +129,11 @@ export async function PATCH(
     const { id } = await params;
     const payload = await request.json();
     const coverOnly = blogArticleCoverUpdateSchema.safeParse(payload).success;
+    // A cover change on a live/reviewed article is a public editorial change:
+    // require publishing rights in addition to general article management.
+    if (coverOnly && !hasPermission(auth.session, "articles.publish")) {
+      return json({ error: "برای تغییر تصویر کاور مقاله منتشرشده، مجوز انتشار مقالات لازم است." }, { status: 403 });
+    }
     const article = coverOnly
       ? await updateBlogArticleCover(id, payload, auditContext(request, auth.session))
       : await updateBlogArticle(id, payload, auditContext(request, auth.session));
