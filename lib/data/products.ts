@@ -1303,6 +1303,15 @@ export async function dbUpdateProduct(
 
   const beforeMeta = structuredClone((p.metadata ?? {}) as Record<string, unknown>);
   const meta = structuredClone(beforeMeta);
+  // A new owner edit or resubmission invalidates a previous editorial launch
+  // approval. The next public preview requires a fresh admin decision.
+  if (p.status === ReviewStatus.pending_review && meta.launchDecision === "scheduled") {
+    meta.launchDecision = "";
+    meta.scheduledApprovalAt = "";
+    delete meta.launchApprovedAt;
+    delete meta.launchApprovedByAdminId;
+    delete meta.requestedLaunchAt;
+  }
   const galleryLimit = await productGalleryLimitForWorkspace(p.ownerWorkspaceId);
   const currentGalleryCount = countProductGalleryImages(
     mergeGallerySources(p.gallery, beforeMeta.gallery, p.coverImage, p.title),
