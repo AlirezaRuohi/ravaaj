@@ -111,11 +111,6 @@ function fa(value: number) {
   return new Intl.NumberFormat("fa-IR").format(value);
 }
 
-function compact(value: number) {
-  if (value >= 1000) return `${(value / 1000).toFixed(1)}K`;
-  return String(value);
-}
-
 function growthLabel(item: WeeklyItem) {
   const value = Number.isFinite(item.growth)
     ? Math.min(100, Math.max(0, Math.round(item.growth)))
