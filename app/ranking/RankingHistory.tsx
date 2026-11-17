@@ -5,13 +5,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   CalendarDays,
   ChevronDown,
-  Eye,
+  Activity,
   Loader2,
   Trophy,
 } from "lucide-react";
 import { RankingVisualMedia } from "@/components/ranking/RankingVisualMedia";
 import type { RankingItem } from "./RankingClient";
-import type { RankingHistoryWeek } from "@/lib/data/ranking-history";
+import type { PublicRankingHistoryWeek } from "@/lib/data/public-discovery-metrics";
 import type { RankingArchiveRange } from "@/lib/data/ranking-archive-range";
 
 const PAGE_SIZE = 4;
@@ -24,15 +24,15 @@ const RANGE_OPTIONS: Array<{ value: RankingArchiveRange; label: string }> = [
 const TOP_PRODUCTS_PER_WEEK = 4;
 
 type HistoryResponse = {
-  weeks?: RankingHistoryWeek[];
+  weeks?: PublicRankingHistoryWeek[];
   nextOffset?: number;
   hasMore?: boolean;
   message?: string;
 };
 
-type HistoryItem = RankingHistoryWeek["items"][number];
+type HistoryItem = PublicRankingHistoryWeek["items"][number];
 
-type DisplayWeek = RankingHistoryWeek & {
+type DisplayWeek = PublicRankingHistoryWeek & {
   template: boolean;
 };
 
@@ -65,7 +65,7 @@ function productSlug(item: RankingItem) {
 function buildTemplateItems(source: RankingItem[], offset: number): HistoryItem[] {
   const products = source
     .filter((item) => item.type === "product")
-    .sort((a, b) => b.score - a.score || b.views - a.views);
+    .sort((a, b) => b.score - a.score || b.likes - a.likes);
 
   if (products.length === 0) return [];
 
@@ -81,7 +81,6 @@ function buildTemplateItems(source: RankingItem[], offset: number): HistoryItem[
     creator: item.creator,
     description: item.description,
     likes: item.likes,
-    views: item.views,
     comments: item.comments,
     buyIntent: item.buyIntent,
     growth: item.growth,
@@ -99,7 +98,7 @@ export default function RankingHistory({
   templateItems?: RankingItem[];
 }) {
   const [range, setRange] = useState<RankingArchiveRange>("1m");
-  const [weeks, setWeeks] = useState<RankingHistoryWeek[]>([]);
+  const [weeks, setWeeks] = useState<PublicRankingHistoryWeek[]>([]);
   const [nextOffset, setNextOffset] = useState(1);
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -345,8 +344,8 @@ export default function RankingHistory({
                               <p className="mt-1 truncate text-xs font-bold text-slate-400">{item.creator || "سازنده رواج"}</p>
                               <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-slate-100 pt-3 text-[10px] font-bold sm:mt-auto sm:pt-2 xl:mt-3 xl:pt-3 xl:text-[11px]">
                                 <span className="inline-flex items-center gap-1 text-slate-400">
-                                  <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                                  {compact(item.views)} بازدید
+                                  <Activity className="h-3.5 w-3.5" aria-hidden="true" />
+                                  {compact(item.likes)} تعامل
                                 </span>
                                 <span className="font-black text-[#6426f3]">{fa(Math.round(item.score))} امتیاز</span>
                               </div>
