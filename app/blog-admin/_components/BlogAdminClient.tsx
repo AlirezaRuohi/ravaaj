@@ -441,6 +441,8 @@ function BlogEditor({ id, isNew, basePath, canPublish }: { id?: string; isNew: b
   },[draft,draftReady,loading,saving,storageKey]);
 
   const coverPreview = draft.coverImage.trim() || (draft.slug.trim() ? getBlogArticleImagePath(normalizeSlug(draft.slug)) : "");
+  const articleEditingLocked = Boolean(article && ["in_review", "approved", "scheduled", "published"].includes(article.status));
+  const coverChanged = Boolean(article && draft.coverImage.trim() !== article.coverImage.trim());
 
   async function save() {
     setSaving(true);
@@ -465,6 +467,33 @@ function BlogEditor({ id, isNew, basePath, canPublish }: { id?: string; isNew: b
       router.refresh();
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : "ذخیره مقاله انجام نشد.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function saveCover() {
+    if (!article || !id || !coverChanged || saving || deleting || workflowing) return;
+    setSaving(true);
+    setError("");
+    setMessage("");
+    try {
+      // Never send the rest of the draft: publication status, text and SEO
+      // must remain unchanged for this action.
+      const response = await fetch(`/api/admin/blog/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ coverImage: draft.coverImage.trim() }),
+      });
+      const body = await response.json();
+      if (!response.ok) throw new Error(errorMessage(body));
+      const saved = body.data as AdminBlogArticle;
+      setArticle(saved);
+      setDraft(current => ({ ...current, coverImage: saved.coverImage }));
+      setMessage(String(body.message ?? "تصویر کاور ذخیره شد."));
+      router.refresh();
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "ذخیره تصویر کاور انجام نشد.");
     } finally {
       setSaving(false);
     }
@@ -558,6 +587,21 @@ function BlogEditor({ id, isNew, basePath, canPublish }: { id?: string; isNew: b
             <div className="p-4"><h2 className="text-sm font-black text-slate-900">تصویر کاور</h2><p className="mt-1 text-xs font-bold leading-6 text-slate-500">URL یا مسیر رسانه را بدهید؛ خالی باشد رواج کاور خودکار می‌سازد.</p></div>
             {coverPreview ? <RuntimeImage src={coverPreview} alt="پیش‌نمایش کاور مقاله" width={1200} height={630} className="aspect-[1200/630] w-full object-cover" /> : <div className="grid aspect-[1200/630] place-items-center bg-violet-50 text-violet-300"><BookOpenText className="h-10 w-10" /></div>}
             <div className="p-4"><input value={draft.coverImage} onChange={(event) => setDraft((current) => ({ ...current, coverImage: event.target.value }))} placeholder="/media/... یا https://..." className="admin-search-input" dir="ltr" /></div>
+            {articleEditingLocked && canPublish ? (
+              <div className="px-4 pb-4">
+                <Button
+                  className="w-full"
+                  onClick={saveCover}
+                  disabled={!coverChanged || saving || deleting || Boolean(workflowing)}
+                >
+                  {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                  ذخیره تصویر کاور
+                </Button>
+                <p className="mt-2 text-xs font-bold leading-6 text-slate-500">
+                  فقط تصویر شاخص ذخیره می‌شود؛ مقاله منتشرشده باقی می‌ماند و متن، آدرس و اطلاعات SEO تغییر نمی‌کنند.
+                </p>
+              </div>
+            ) : null}
           </Card>
 
           <ArticleMediaLibrary
@@ -568,9 +612,9 @@ function BlogEditor({ id, isNew, basePath, canPublish }: { id?: string; isNew: b
             <h2 className="text-sm font-black text-slate-900">انتشار و بررسی</h2>
             {article ? <div className="mt-3 flex flex-wrap gap-2"><StatusBadge status={article.status} /><Badge tone={article.source === "legacy" ? "slate" : "blue"}>{article.source === "legacy" ? "محتوای فعلی" : "CMS"}</Badge></div> : null}
             {article && !isNew ? <Link href={`${basePath}/${encodeURIComponent(article.id)}/preview`} target="_blank" className="mt-3 flex w-full justify-center rounded-xl border border-violet-200 p-3 text-xs font-black text-violet-700">پیش‌نمایش خصوصی مقاله</Link> : null}
-            <Button className="mt-4 w-full" onClick={save} disabled={saving || deleting || ["in_review","approved","scheduled","published"].includes(article?.status??"")} >{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}{isNew ? "ساخت مقاله" : "ذخیره تغییرات"}</Button>
+            <Button className="mt-4 w-full" onClick={save} disabled={saving || deleting || articleEditingLocked} >{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}{isNew ? "ساخت مقاله" : "ذخیره تغییرات"}</Button>
             {article && !isNew ? <div className="mt-4 space-y-2 border-t border-violet-100 pt-4">
-              <p className="text-xs font-bold leading-6 text-slate-500">متن را پیش از تغییر وضعیت ذخیره کنید. ویرایش محتوای تأییدشده یا زمان‌بندی‌شده فقط پس از بازگشت به پیش‌نویس ممکن است.</p>
+              <p className="text-xs font-bold leading-6 text-slate-500">ویرایش متن مقاله‌های در حال بررسی یا منتشرشده همچنان محدود است. {canPublish ? "برای عوض‌کردن تصویر بدون توقف انتشار، از دکمه «ذخیره تصویر کاور» در بخش تصویر کاور استفاده کن." : "تغییر کاور مقاله منتشرشده به مجوز انتشار مقالات نیاز دارد."}</p>
               {(["draft","paused"].includes(article.status))?<Button className="w-full" variant="secondary" onClick={()=>void workflow("submit_review")} disabled={!!workflowing}>ارسال برای بررسی</Button>:null}
               {article.status==="in_review"?<div className="flex gap-2">{canPublish?<Button className="flex-1" onClick={()=>void workflow("approve")} disabled={!!workflowing}>تأیید مقاله</Button>:null}{canPublish?<Button className="flex-1" variant="secondary" onClick={()=>void workflow("reject")} disabled={!!workflowing}>بازگشت برای اصلاح</Button>:null}<Button className="flex-1" variant="ghost" onClick={()=>void workflow("withdraw")} disabled={!!workflowing}>انصراف</Button></div>:null}
               {["approved","scheduled"].includes(article.status) && canPublish?<label className="block text-xs font-bold text-slate-600">زمان انتشار (منطقه زمانی مرورگر شما)<input type="datetime-local" className="admin-search-input mt-1" value={scheduleLocal} onChange={e=>setScheduleLocal(e.target.value)}/></label>:null}

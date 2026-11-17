@@ -68,6 +68,12 @@ export const blogArticleCreateSchema = z.object({
 }).strict();
 
 export const blogArticleUpdateSchema = blogArticleCreateSchema.partial().strict();
+
+// A cover-only update is safe across editorial states: it never changes the
+// article body, slug, SEO fields, or publication workflow.
+export const blogArticleCoverUpdateSchema = z.object({
+  coverImage: urlSchema,
+}).strict();
 export type BlogArticleWriteInput = z.infer<typeof blogArticleCreateSchema>;
 export type BlogArticleUpdateInput = z.infer<typeof blogArticleUpdateSchema>;
 
@@ -388,6 +394,42 @@ export async function updateBlogArticle(idValue: string, rawChanges: unknown, co
       targetId: current.id, before: previous, after: snapshot(row),
     });
     return toPublicArticle(row);
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
+}
+
+/**
+ * Save only the cover of an existing article, even when it is published.
+ * General article editing remains locked by workflow status.
+ */
+export async function updateBlogArticleCover(idValue: string, rawChanges: unknown, context: AdminAuditContext) {
+  const { coverImage } = blogArticleCoverUpdateSchema.parse(rawChanges);
+  return prisma.$transaction(async (tx) => {
+    const current = await resolveArticle(tx, decodeURIComponent(idValue));
+    if (!current || current.status === "removed") throw new Error("مقاله پیدا نشد.");
+    if (coverImage === current.coverImage) return toPublicArticle(current);
+
+    const before = snapshot(current);
+    const applied = await tx.article.updateMany({
+      where: { id: current.id, version: current.version, status: current.status },
+      data: {
+        coverImage,
+        updatedByAdminId: context.actorAdminId,
+        version: { increment: 1 },
+      },
+    });
+    if (applied.count !== 1) throw new Error("مقاله هم‌زمان توسط مدیر دیگری تغییر کرده است؛ صفحه را تازه‌سازی کنید.");
+
+    const updated = await tx.article.findUniqueOrThrow({ where: { id: current.id } });
+    await revision(tx, updated, context.actorAdminId);
+    await syncCoverMedia(tx, updated.id, current.coverImage, updated.coverImage, updated.title);
+    await appendAdminAudit(tx, context, {
+      actionType: "blog.article.cover.update",
+      targetEntity: BLOG_ARTICLE_ENTITY,
+      targetId: updated.id,
+      before,
+      after: snapshot(updated),
+    });
+    return toPublicArticle(updated);
   }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
 }
 
