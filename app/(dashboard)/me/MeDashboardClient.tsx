@@ -3861,7 +3861,7 @@ function ProductsDashboardPanel() {
         : "/api/me/products";
       fetch(productsUrl, { credentials: "include", cache: "no-store" })
       .then(async (response) => {
-        const body = await response.json().catch(() => ({})) as { message?: string; workspaceId?: string | null; products?: Array<{ slug: string; title: string; tagline?: string; shortDescription?: string; description?: string; category?: string; stage?: string; status: string; needsEditNote?: string; voteCount?: number; saveCount?: number; reactionCount?: number; discussionCount?: number; supportCount?: number; followerCount?: number; cover?: string; icon?: string; videoUrl?: string; gallery?: ProductGalleryItem[]; badges?: unknown; relatedProducts?: string[]; updates?: unknown; features?: unknown; suitableFor?: unknown; faq?: unknown; tags?: unknown; contactMethods?: unknown; email?: string; telegram?: string; socialNetwork?: string; socialUrl?: string; phone?: string; allowVotes?: boolean; allowDiscussions?: boolean; allowSupport?: boolean; website?: string; demoUrl?: string; purchaseUrl?: string; platform?: string; language?: string; accessModel?: string; launchAt?: string; scheduledAt?: string; price?: string; priceNote?: string; problem?: string; solution?: string; competitiveAdvantage?: string; businessModel?: string; targetMarkets?: string; relatedLinks?: string; notes?: string; createdAt?: string }> };
+        const body = await response.json().catch(() => ({})) as { message?: string; workspaceId?: string | null; products?: Array<{ slug: string; title: string; tagline?: string; shortDescription?: string; description?: string; category?: string; stage?: string; status: string; needsEditNote?: string; voteCount?: number; saveCount?: number; reactionCount?: number; discussionCount?: number; supportCount?: number; followerCount?: number; cover?: string; icon?: string; videoUrl?: string; gallery?: ProductGalleryItem[]; badges?: unknown; relatedProducts?: string[]; updates?: unknown; features?: unknown; suitableFor?: unknown; faq?: unknown; tags?: unknown; contactMethods?: unknown; email?: string; telegram?: string; socialNetwork?: string; socialUrl?: string; phone?: string; allowVotes?: boolean; allowDiscussions?: boolean; allowSupport?: boolean; website?: string; demoUrl?: string; purchaseUrl?: string; platform?: string; language?: string; accessModel?: string; launchAt?: string; launchDecision?: string; scheduledApprovalAt?: string; scheduledAt?: string; price?: string; priceNote?: string; problem?: string; solution?: string; competitiveAdvantage?: string; businessModel?: string; targetMarkets?: string; relatedLinks?: string; notes?: string; createdAt?: string }> };
         if (!response.ok) throw new Error(body.message || "دریافت محصولات این هویت انجام نشد.");
         if (workspaceId && body.workspaceId !== workspaceId) {
           throw new Error("پاسخ محصولات با هویت انتخاب‌شده هم‌خوان نیست.");
@@ -3871,7 +3871,10 @@ function ProductsDashboardPanel() {
       .then((d) => {
         if (!active) return;
         const mapped: ProductDashboardItem[] = (d.products ?? []).map((p, i) => {
-          const s = STATUS_FA[p.status] ?? { label: p.status, tone: "violet" as Tone, action: "مشاهده" };
+          const scheduled = p.status === "pending_review" && p.launchDecision === "scheduled" && Boolean(p.scheduledApprovalAt);
+          const s = scheduled
+            ? { label: "تأییدشده؛ در انتظار تاریخ لانچ", tone: "violet" as Tone, action: "مشاهده زمان لانچ" }
+            : STATUS_FA[p.status] ?? { label: p.status, tone: "violet" as Tone, action: "مشاهده" };
           return {
             title: p.title,
             subtitle: p.tagline || p.category || "محصول رواج",
