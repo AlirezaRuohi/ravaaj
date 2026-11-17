@@ -1102,14 +1102,18 @@ export function ProductAdminClient({ initialId, mode = "list", analyticsEnabled 
     setMessage(null);
     setLaunchDecisionBusyId(product.id);
     try {
-      const res = await fetch(`/api/admin/products/${encodeURIComponent(product.id)}/launch-decision`, {
-        method: "POST",
+      const res = await fetch(`/api/admin/products/${encodeURIComponent(product.id)}`, {
+        method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ decision }),
+        body: JSON.stringify({ status: "approved", launchDecision: decision }),
       });
       const data = await readJson(res);
-      setMessage({ type: "ok", text: data.message || "تصمیم انتشار محصول ثبت شد." });
-      await load();
+      const pendingApproval = Boolean(data?.data?.pendingApproval);
+      setMessage({
+        type: pendingApproval ? "warning" : "ok",
+        text: data.message || (pendingApproval ? "تصمیم برای تأیید دوم ثبت شد." : "تصمیم انتشار محصول ثبت شد."),
+      });
+      if (!pendingApproval) await load();
     } catch (err) {
       setMessage({ type: "error", text: err instanceof Error ? err.message : "ثبت تصمیم انتشار انجام نشد." });
     } finally {
