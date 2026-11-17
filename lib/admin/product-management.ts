@@ -821,6 +821,8 @@ function toAdminProduct(p: AdminProductRow) {
     language: str(meta.language),
     accessModel: str(meta.accessModel),
     launchAt,
+    requestedLaunchAt: str(meta.requestedLaunchAt) || launchAt,
+    launchDecision: str(meta.launchDecision),
     scheduledApprovalAt,
     documents: objectArray(meta.documents),
     publishedAt: p.publishedAt?.toISOString() ?? "",
