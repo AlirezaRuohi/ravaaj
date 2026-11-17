@@ -275,7 +275,12 @@ async function loadDashboardSummary(session: Awaited<ReturnType<typeof requireAd
   ]);
   const counts = Object.fromEntries(operationalCounts.map((row) => [row.entity, Number(row.count)]));
   const openCounts = await Promise.all([
-    allowed.has("queues") && hasPermission(session, "products.view") ? prisma.product.count({ where: { status: "pending_review" } }) : Promise.resolve(0),
+    allowed.has("queues") && hasPermission(session, "products.view")
+      ? prisma.$queryRaw<Array<{ total: bigint }>>(Prisma.sql`
+          SELECT COUNT(*)::bigint AS total FROM products p
+          WHERE p.status = 'pending_review' AND COALESCE(p.metadata->>'launchDecision', '') <> 'scheduled'
+        `).then((rows) => Number(rows[0]?.total ?? 0))
+      : Promise.resolve(0),
     allowed.has("queues") && hasPermission(session, "needs.view") ? prisma.need.count({ where: { status: "pending_review" } }) : Promise.resolve(0),
     allowed.has("queues") && hasPermission(session, "campaigns.view") ? prisma.campaign.count({ where: { status: "pending_review" } }) : Promise.resolve(0),
     allowed.has("queues") && hasPermission(session, "organizations.verify") ? prisma.creator.count({ where: { verification: "pending" } }) : Promise.resolve(0),
