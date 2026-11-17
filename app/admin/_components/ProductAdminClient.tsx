@@ -1560,7 +1560,7 @@ function ProductListCard({ product, onQuickStatus, onDecideLaunch, launchDecisio
             </div>
             <div className="flex flex-wrap gap-1.5">
               <Badge tone={statusTone(product.status)}>{product.statusLabel}</Badge>
-              {product.scheduledApprovalAt ? <Badge tone="violet"><CalendarClock className="h-3 w-3" /> زمان‌دار</Badge> : null}
+              {product.launchDecision === "scheduled" && product.scheduledApprovalAt ? <Badge tone="violet"><CalendarClock className="h-3 w-3" /> تأییدشده برای لانچ</Badge> : null}
             </div>
           </div>
 
@@ -1570,6 +1570,7 @@ function ProductListCard({ product, onQuickStatus, onDecideLaunch, launchDecisio
             </Link>
             <span dir="ltr" className="truncate text-right">/{product.slug}</span>
             <span>مدیا: {product.mediaCount.toLocaleString("fa-IR")} · گفت‌وگو: {product.discussionCount.toLocaleString("fa-IR")}</span>
+            {product.requestedLaunchAt ? <span className="font-black text-violet-700">تاریخ درخواستی سازنده: {faDate(product.requestedLaunchAt)}</span> : null}
             <span>آپدیت: {product.updatedAtFa}</span>
           </div>
 
@@ -1686,7 +1687,7 @@ function ProductDetail({ product, analyticsEnabled, onDelete, onQuickStatus, onD
                 <Badge tone={statusTone(product.status)}>{product.statusLabel}</Badge>
                 <Badge tone={product.riskLevel === "high" || product.riskLevel === "critical" ? "rose" : product.riskLevel === "medium" ? "amber" : "emerald"}>{riskLabel(product.riskLevel)}</Badge>
                 {product.category ? <Badge tone="violet">{product.category}</Badge> : null}
-                {product.scheduledApprovalAt ? <Badge tone="amber"><CalendarClock className="h-3 w-3" /> زمان‌بندی: {faDate(product.scheduledApprovalAt)}</Badge> : null}
+                {product.launchDecision === "scheduled" && product.scheduledApprovalAt ? <Badge tone="amber"><CalendarClock className="h-3 w-3" /> تأیید برای لانچ: {faDate(product.scheduledApprovalAt)}</Badge> : null}
               </div>
               <h1 className="break-words text-2xl font-black leading-tight text-slate-950">{product.title}</h1>
               <p className="mt-2 max-w-4xl text-sm font-bold leading-7 text-slate-500">{product.tagline || product.description || "توضیح کوتاهی ثبت نشده است."}</p>
@@ -1756,7 +1757,9 @@ function ProductDetail({ product, analyticsEnabled, onDelete, onQuickStatus, onD
               <InfoRow label="دسته‌بندی" value={product.category} />
               <InfoRow label="نوع فنی" value={product.kind} />
               <InfoRow label="مرحله" value={product.stage} />
-              <InfoRow label="وضعیت" value={product.statusLabel} />
+              <InfoRow label="وضعیت" value={product.launchDecision === "scheduled" && product.scheduledApprovalAt ? "تأیید شده، در انتظار لانچ" : product.statusLabel} />
+              {product.requestedLaunchAt ? <InfoRow label="تاریخ انتشار درخواستی سازنده" value={faDate(product.requestedLaunchAt)} /> : null}
+              {product.launchDecision === "scheduled" && product.scheduledApprovalAt ? <InfoRow label="زمان انتشار تأییدشده" value={faDate(product.scheduledApprovalAt)} /> : null}
               <InfoRow label="مدل دسترسی" value={product.accessModel} />
               <InfoRow label="پلتفرم" value={product.platform} />
               <InfoRow label="زبان" value={product.language} />
