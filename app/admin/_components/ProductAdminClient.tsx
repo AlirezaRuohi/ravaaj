@@ -163,6 +163,8 @@ type AdminProduct = {
   language: string;
   accessModel: string;
   launchAt: string;
+  requestedLaunchAt: string;
+  launchDecision: string;
   scheduledApprovalAt: string;
   publishedAt: string;
   updatedAtFa: string;
@@ -899,6 +901,7 @@ export function ProductAdminClient({ initialId, mode = "list", analyticsEnabled 
   const [correctionReason, setCorrectionReason] = useState("");
   const [correctionRequestKey, setCorrectionRequestKey] = useState("");
   const [correctionSubmitting, setCorrectionSubmitting] = useState(false);
+  const [launchDecisionBusyId, setLaunchDecisionBusyId] = useState("");
 
   const filtered = products;
 
@@ -906,7 +909,7 @@ export function ProductAdminClient({ initialId, mode = "list", analyticsEnabled 
     const scheduled = products.filter((p) => p.scheduledApprovalAt && new Date(p.scheduledApprovalAt).getTime() > metricsSnapshotAt).length;
     return {
       total: mode === "list" ? total : products.length,
-      pending: products.filter((p) => ["pending_review", "needs_edit", "draft"].includes(p.status)).length,
+      pending: products.filter((p) => ["pending_review", "needs_edit", "draft"].includes(p.status) && p.launchDecision !== "scheduled").length,
       live: products.filter((p) => ["approved", "published"].includes(p.status)).length,
       scheduled,
     };
@@ -1091,6 +1094,26 @@ export function ProductAdminClient({ initialId, mode = "list", analyticsEnabled 
     } catch (err) {
       setMessage({ type: "error", text: err instanceof Error ? err.message : "تغییر وضعیت ناموفق بود." });
       return false;
+    }
+  }
+
+  async function decideLaunch(product: AdminProduct, decision: "scheduled" | "immediate"): Promise<void> {
+    if (launchDecisionBusyId) return;
+    setMessage(null);
+    setLaunchDecisionBusyId(product.id);
+    try {
+      const res = await fetch(`/api/admin/products/${encodeURIComponent(product.id)}/launch-decision`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ decision }),
+      });
+      const data = await readJson(res);
+      setMessage({ type: "ok", text: data.message || "تصمیم انتشار محصول ثبت شد." });
+      await load();
+    } catch (err) {
+      setMessage({ type: "error", text: err instanceof Error ? err.message : "ثبت تصمیم انتشار انجام نشد." });
+    } finally {
+      setLaunchDecisionBusyId("");
     }
   }
 
@@ -1280,7 +1303,7 @@ export function ProductAdminClient({ initialId, mode = "list", analyticsEnabled 
       <div className="admin-product-layout mx-auto w-full min-w-0 max-w-[1280px] space-y-4">
         {common}
         {loading ? <LoadingState text="در حال دریافت جزئیات محصول…" /> : selectedProduct ? (
-          <ProductDetail product={selectedProduct} analyticsEnabled={analyticsEnabled} onDelete={requestDeleteProduct} onQuickStatus={quickStatus} onRequestCorrection={requestCorrection} />
+          <ProductDetail product={selectedProduct} analyticsEnabled={analyticsEnabled} onDelete={requestDeleteProduct} onQuickStatus={quickStatus} onDecideLaunch={decideLaunch} launchDecisionBusy={Boolean(launchDecisionBusyId)} onRequestCorrection={requestCorrection} />
         ) : <EmptyProductState />}
       </div>
     );
@@ -1366,7 +1389,7 @@ export function ProductAdminClient({ initialId, mode = "list", analyticsEnabled 
           {!loading && filtered.length === 0 ? <div className="rounded-2xl bg-slate-50 p-8 text-center text-sm font-black text-slate-400">محصولی با این فیلترها پیدا نشد.</div> : null}
           <div className={cn("grid min-w-0 max-w-full grid-cols-[minmax(0,1fr)] gap-3 transition-all duration-300", viewMode === "double" && "xl:grid-cols-2")}>
             {filtered.map((p) => (
-              <ProductListCard key={p.id} product={p} onQuickStatus={quickStatus} onDelete={requestDeleteProduct} onRequestCorrection={requestCorrection} />
+              <ProductListCard key={p.id} product={p} onQuickStatus={quickStatus} onDecideLaunch={decideLaunch} launchDecisionBusy={Boolean(launchDecisionBusyId)} onDelete={requestDeleteProduct} onRequestCorrection={requestCorrection} />
             ))}
           </div>
         </div>
@@ -1519,7 +1542,7 @@ function Metric({ title, value, hint, tone = "slate" }: { title: string; value: 
   );
 }
 
-function ProductListCard({ product, onQuickStatus, onDelete, onRequestCorrection }: { product: AdminProduct; onQuickStatus: (product: AdminProduct, nextStatus: string, reason?: string) => Promise<boolean>; onDelete: (product: AdminProduct) => void; onRequestCorrection: (product: AdminProduct) => void }) {
+function ProductListCard({ product, onQuickStatus, onDecideLaunch, launchDecisionBusy, onDelete, onRequestCorrection }: { product: AdminProduct; onQuickStatus: (product: AdminProduct, nextStatus: string, reason?: string) => Promise<boolean>; onDecideLaunch: (product: AdminProduct, decision: "scheduled" | "immediate") => Promise<void>; launchDecisionBusy: boolean; onDelete: (product: AdminProduct) => void; onRequestCorrection: (product: AdminProduct) => void }) {
   return (
     <article className="group relative min-w-0 max-w-full overflow-hidden rounded-[1.4rem] border border-slate-100 bg-white p-3 transition duration-300 hover:-translate-y-1 hover:border-violet-200 hover:shadow-[0_18px_50px_rgba(76,29,149,0.10)] sm:p-4">
       <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-violet-600 opacity-0 transition duration-300 group-hover:opacity-100" />
@@ -1554,7 +1577,7 @@ function ProductListCard({ product, onQuickStatus, onDelete, onRequestCorrection
             <Link href={`/admin/products/${encodeURIComponent(product.id)}`} className="admin-soft-link bg-violet-50 text-violet-700 ring-violet-100 hover:bg-violet-100">
               <Eye className="h-3.5 w-3.5" /> جزئیات محصول
             </Link>
-            <SmartReviewActions product={product} onQuickStatus={onQuickStatus} onRequestCorrection={() => onRequestCorrection(product)} />
+            <SmartReviewActions product={product} onQuickStatus={onQuickStatus} onDecideLaunch={onDecideLaunch} launchDecisionBusy={launchDecisionBusy} onRequestCorrection={() => onRequestCorrection(product)} />
             <Link href={`/products/${encodeURIComponent(product.slug)}`} target="_blank" className="admin-soft-link bg-blue-50 text-blue-700 ring-blue-100 hover:bg-blue-100">
               <ExternalLink className="h-3.5 w-3.5" /> نمای عمومی
             </Link>
@@ -1590,7 +1613,7 @@ function SmartReviewActions({ product, onQuickStatus, onRequestCorrection }: { p
   );
 }
 
-function ProductDetail({ product, analyticsEnabled, onDelete, onQuickStatus, onRequestCorrection }: { product: AdminProduct; analyticsEnabled: boolean; onDelete: (product: AdminProduct) => void; onQuickStatus: (product: AdminProduct, nextStatus: string, reason?: string) => Promise<boolean>; onRequestCorrection: (product: AdminProduct) => void }) {
+function ProductDetail({ product, analyticsEnabled, onDelete, onQuickStatus, onDecideLaunch, launchDecisionBusy, onRequestCorrection }: { product: AdminProduct; analyticsEnabled: boolean; onDelete: (product: AdminProduct) => void; onQuickStatus: (product: AdminProduct, nextStatus: string, reason?: string) => Promise<boolean>; onDecideLaunch: (product: AdminProduct, decision: "scheduled" | "immediate") => Promise<void>; launchDecisionBusy: boolean; onRequestCorrection: (product: AdminProduct) => void }) {
   const [inlineDiscussionCount, setInlineDiscussionCount] = useState<number | null>(null);
   const [activeTab, setActiveTab] = useState<"overview" | "content" | "media" | "engagement" | "technical">("overview");
   const [audienceType, setAudienceType] = useState("all");
@@ -1751,7 +1774,7 @@ function ProductDetail({ product, analyticsEnabled, onDelete, onQuickStatus, onR
 
             <Section title="اقدامات مدیریتی" subtitle="فقط برای تغییر وضعیت یا حذف محصول استفاده کن." icon={ShieldCheck}>
               <div className="flex flex-wrap gap-2">
-                <SmartReviewActions product={product} onQuickStatus={onQuickStatus} onRequestCorrection={() => onRequestCorrection(product)} />
+                <SmartReviewActions product={product} onQuickStatus={onQuickStatus} onDecideLaunch={onDecideLaunch} launchDecisionBusy={launchDecisionBusy} onRequestCorrection={() => onRequestCorrection(product)} />
               </div>
               <div className="mt-4 border-t border-slate-100 pt-4">
                 <button type="button" onClick={() => onDelete(product)} className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-rose-50 px-4 text-xs font-black text-rose-700 ring-1 ring-rose-100 transition hover:bg-rose-100">
