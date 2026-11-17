@@ -6,7 +6,6 @@ import {
   MessageCircle,
   Lightbulb,
   TrendingUp,
-  Zap,
 } from "lucide-react";
 import type { CategoryKey, SearchSortKey, SearchViewMode } from "@/lib/search-types";
 import { normalizePublicSearchText, publicSearchTokens, searchTextSimilarity } from "@/lib/search/normalization";
