@@ -458,7 +458,7 @@ function makeNeedFromSearchItem(slug: string): NeedDetail | undefined {
     supportCount: ideaMetrics.interestedCount ?? item.popularity * 12,
     testers: ideaMetrics.testerCount ?? (item.isTestable ? item.comments : Math.max(8, Math.round(item.comments / 2))),
     payers: ideaMetrics.willingToPayCount ?? Math.max(4, Math.round(item.popularity / 3)),
-    followers: item.views,
+    followers: item.views ?? 0,
     expectedPrice: 24000 + item.growth * 1200,
     weeklyGrowth: item.growth,
   };
