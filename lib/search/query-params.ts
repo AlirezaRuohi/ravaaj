@@ -24,7 +24,7 @@ type PublicSearchParamRecord = Record<string, string | string[] | undefined>;
 type PublicSearchParamReader = { get(key: string): string | null };
 export type PublicSearchParamSource = PublicSearchParamRecord | PublicSearchParamReader | undefined;
 
-const sortKeys = ["relevant", "newest", "views", "growth", "popular"] as const satisfies readonly SearchSortKey[];
+const sortKeys = ["relevant", "newest", "engagement", "growth", "popular"] as const satisfies readonly SearchSortKey[];
 const viewKeys = ["grid", "list"] as const satisfies readonly SearchViewMode[];
 const contentTypeKeys = ["all", "products", "ideas", "campaigns"] as const satisfies readonly ContentTypeKey[];
 const ideaStageKeys = ["all", "raw", "mockup", "prototype", "testable", "launch"] as const satisfies readonly IdeaStageKey[];
@@ -73,7 +73,7 @@ export function cleanPublicSearchParams(source?: PublicSearchParamSource): Searc
   return {
     q: pickString(source, "q")?.slice(0, MAX_PUBLIC_SEARCH_QUERY_LENGTH),
     category: normalizeSearchCategoryKey(pickString(source, "category")),
-    sort: pickEnum(source, "sort", sortKeys),
+    sort: pickString(source, "sort") === "views" ? "engagement" : pickEnum(source, "sort", sortKeys),
     view: pickEnum(source, "view", viewKeys),
     iranian: pickFlag(source, "iranian"),
     free: pickFlag(source, "free"),
