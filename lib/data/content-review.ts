@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
+import { kickNotificationDispatch, persistContentEditSubmittedEvent } from "@/lib/notifications/business-events";
 
 export type ReviewableContentType = "product" | "need" | "campaign";
 
@@ -68,47 +69,71 @@ export async function queueContentEditRequest(input: QueueEditInput) {
     updatedAt: now,
   };
 
-  const pending = input.dedupePending === false
-    ? null
-    : await prisma.adminRecord.findFirst({
-        where: {
-          entity: "productEditRequests",
-          status: { in: ["submitted", "in_review"] },
-          AND: [
-            { data: { path: ["contentType"], equals: input.contentType } },
-            { data: { path: ["contentSlug"], equals: input.contentSlug } },
-            { data: { path: ["ownerUserId"], equals: input.ownerUserId } },
-            { data: { path: ["requestScope"], equals: input.requestScope ?? "main" } },
-          ],
-        },
-        orderBy: { updatedAt: "desc" },
-      });
+  // Persist the review request and its email/in-app notification atomically:
+  // a provider outage must never cause the user's review submission to vanish.
+  const outcome = await prisma.$transaction(async (tx) => {
+    const pending = input.dedupePending === false
+      ? null
+      : await tx.adminRecord.findFirst({
+          where: {
+            entity: "productEditRequests",
+            status: { in: ["submitted", "in_review"] },
+            AND: [
+              { data: { path: ["contentType"], equals: input.contentType } },
+              { data: { path: ["contentSlug"], equals: input.contentSlug } },
+              { data: { path: ["ownerUserId"], equals: input.ownerUserId } },
+              { data: { path: ["requestScope"], equals: input.requestScope ?? "main" } },
+            ],
+          },
+          orderBy: { updatedAt: "desc" },
+        });
 
-  if (pending) {
-    await prisma.adminRecord.update({
-      where: { id: pending.id },
-      data: {
-        status: "submitted",
-        riskLevel,
+    const previous = pending?.data && typeof pending.data === "object" && !Array.isArray(pending.data)
+      ? pending.data as Record<string, unknown>
+      : {};
+    if (pending && JSON.stringify(previous.proposedFields ?? {}) === JSON.stringify(proposedFields)) {
+      // Re-submitting the exact same pending changes should not spam admins.
+      return { requestId: pending.recordId, riskLevel, notify: false };
+    }
+
+    const finalRequestId = pending?.recordId ?? requestId;
+    if (pending) {
+      await tx.adminRecord.update({
+        where: { id: pending.id },
         data: {
-          ...requestData,
-          id: pending.recordId,
-          createdAt:
-            ((pending.data ?? {}) as Record<string, unknown>).createdAt ?? now,
-        } as Prisma.InputJsonValue,
-      },
-    });
-    return { requestId: pending.recordId, riskLevel };
-  }
+          status: "submitted",
+          riskLevel,
+          data: {
+            ...requestData,
+            id: finalRequestId,
+            createdAt: previous.createdAt ?? now,
+          } as Prisma.InputJsonValue,
+        },
+      });
+    } else {
+      await tx.adminRecord.create({
+        data: {
+          entity: "productEditRequests",
+          recordId: requestId,
+          status: "submitted",
+          riskLevel,
+          data: requestData as Prisma.InputJsonValue,
+        },
+      });
+    }
 
-  await prisma.adminRecord.create({
-    data: {
-      entity: "productEditRequests",
-      recordId: requestId,
-      status: "submitted",
-      riskLevel,
-      data: requestData as Prisma.InputJsonValue,
-    },
+    await persistContentEditSubmittedEvent(tx, {
+      kind: input.contentType,
+      entityId: input.contentId,
+      entitySlug: input.contentSlug,
+      title: input.contentTitle,
+      ownerUserId: input.ownerUserId,
+      actorUserId: input.ownerUserId,
+      requestId: finalRequestId,
+      changedFields,
+    });
+    return { requestId: finalRequestId, riskLevel, notify: true };
   });
-  return { requestId, riskLevel };
+  if (outcome.notify) await kickNotificationDispatch();
+  return { requestId: outcome.requestId, riskLevel: outcome.riskLevel };
 }

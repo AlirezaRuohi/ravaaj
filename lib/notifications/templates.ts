@@ -88,6 +88,20 @@ export function buildNotificationCopy(
       pushBody: "برای دیدن نتیجه و اقدام بعدی وارد رواج شو.",
     };
   }
+  if (eventType.startsWith("admin.content.") && eventType.endsWith(".edited")) {
+    const contentLabel = eventType.includes(".product.") ? "محصول" : eventType.includes(".need.") ? "نیاز" : "همراهی";
+    const changedCount = typeof payload.changedFieldCount === "number" && Number.isFinite(payload.changedFieldCount)
+      ? Math.max(0, Math.trunc(payload.changedFieldCount))
+      : 0;
+    return {
+      title: `درخواست ویرایش ${contentLabel}: ${title}`,
+      body: `سازنده اطلاعات ${contentLabel} را ویرایش کرده و درخواست بررسی جدید ثبت شده است.${changedCount ? ` تعداد فیلدهای ارسال‌شده: ${changedCount.toLocaleString("fa-IR")}.` : ""} برای مشاهده تفاوت‌ها و تأیید یا رد تغییرات، وارد پنل مدیریت رواج شوید.`,
+      ctaLabel: "بررسی درخواست ویرایش",
+      targetHref,
+      pushTitle: `ویرایش ${contentLabel} در انتظار بررسی`,
+      pushBody: "یک درخواست ویرایش جدید برای بررسی ثبت شده است.",
+    };
+  }
   if (eventType.includes(".submitted")) {
     const entityLabel = eventType.includes(".product.") ? "محصول" : eventType.includes(".need.") ? "نیاز" : "همراهی";
     return recipientType === "ADMIN"
