@@ -4,7 +4,7 @@ import { databaseFailure } from "@/lib/db/error-policy";
 import { getAdminSession } from "@/lib/auth/admin-auth";
 import { hasPermission } from "@/lib/auth/admin-rbac";
 import { getClientIp } from "@/lib/security/rate-limit";
-import { getAdminBlogArticle, updateBlogArticle } from "@/lib/blog/article-store";
+import { blogArticleCoverUpdateSchema, getAdminBlogArticle, updateBlogArticle, updateBlogArticleCover } from "@/lib/blog/article-store";
 import { stageDeletion } from "@/lib/admin/deletion-archive";
 
 export const dynamic = "force-dynamic";
@@ -127,8 +127,15 @@ export async function PATCH(
   if (!auth.ok) return auth.response;
   try {
     const { id } = await params;
-    const article = await updateBlogArticle(id, await request.json(), auditContext(request, auth.session));
-    return json({ data: article, message: "تغییرات مقاله ذخیره شد." });
+    const payload = await request.json();
+    const coverOnly = blogArticleCoverUpdateSchema.safeParse(payload).success;
+    const article = coverOnly
+      ? await updateBlogArticleCover(id, payload, auditContext(request, auth.session))
+      : await updateBlogArticle(id, payload, auditContext(request, auth.session));
+    return json({
+      data: article,
+      message: coverOnly ? "تصویر کاور بدون تغییر وضعیت انتشار ذخیره شد." : "تغییرات مقاله ذخیره شد.",
+    });
   } catch (error) {
     const parsed = parseError(error);
     return json(parsed.body, { status: parsed.status });
