@@ -1665,6 +1665,7 @@ export type UpcomingLaunch = {
   cover: string;
   launchAt: string; // ISO
   waiters: number; // تعداد کسانی که یادآوریِ این لانچ را فعال کرده‌اند
+  previewOnly: boolean; // محصول هنوز در صفحه عمومی فهرست نمی‌شود
 };
 
 // محصول‌های تأیید/منتشرشده‌ای که تاریخِ رونمایی‌شان در آینده است؛ مرتب بر اساس نزدیک‌ترین لانچ.
@@ -1681,6 +1682,7 @@ export async function dbListUpcomingLaunches(limit = 8): Promise<UpcomingLaunch[
     metadata: Prisma.JsonValue;
     launchAt: Date;
     waiters: bigint;
+    status: ReviewStatus;
   }>>(Prisma.sql`
     SELECT
       p.slug,
@@ -1690,6 +1692,7 @@ export async function dbListUpcomingLaunches(limit = 8): Promise<UpcomingLaunch[
       p.category,
       p."coverImage",
       p.metadata,
+      p.status,
       (p.metadata->>'launchAt')::timestamptz AS "launchAt",
       COUNT(r.id)::bigint AS waiters
     FROM products p
@@ -1722,6 +1725,7 @@ export async function dbListUpcomingLaunches(limit = 8): Promise<UpcomingLaunch[
       cover: p.coverImage ?? (typeof meta.coverImage === "string" ? meta.coverImage : ""),
       launchAt: p.launchAt.toISOString(),
       waiters: Number(p.waiters),
+      previewOnly: p.status === ReviewStatus.pending_review,
     };
   });
 }
