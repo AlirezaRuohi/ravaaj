@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { hasPermission, isSuperAdmin } from "@/lib/auth/admin-rbac";
@@ -12,6 +13,11 @@ export const ADMIN_NOTIFICATION_PERMISSIONS: Record<string, string> = {
   "admin.content.product.submitted": "products.view",
   "admin.content.need.submitted": "needs.view",
   "admin.content.campaign.submitted": "campaigns.view",
+  // The shared edit-review inbox currently requires products.edit_review for
+  // decisions, regardless of the underlying product/need/campaign type.
+  "admin.content.product.edited": "products.edit_review",
+  "admin.content.need.edited": "products.edit_review",
+  "admin.content.campaign.edited": "products.edit_review",
   "admin.support.needs_attention": "tickets.manage",
   "admin.finance.review_required": "payments.view",
   "admin.delivery.degraded": "system_status.view",
@@ -144,6 +150,45 @@ export async function persistContentSubmittedEvents(
       targetHref: input.adminTargetHref,
     },
     recipients: adminRecipients,
+  });
+}
+
+/**
+ * Queue a durable, deduplicated-per-submission admin alert in the same
+ * transaction as a newly submitted/updated content edit request.
+ * Email delivery is delegated to the existing Resend notification worker.
+ */
+export async function persistContentEditSubmittedEvent(
+  tx: Prisma.TransactionClient,
+  input: {
+    kind: ReviewEntityKind;
+    entityId: string;
+    entitySlug: string;
+    title: string;
+    ownerUserId: string;
+    actorUserId: string;
+    requestId: string;
+    changedFields: string[];
+  },
+) {
+  const eventType = `admin.content.${input.kind}.edited`;
+  const recipients = await resolveSelectedAdminRecipients(tx, eventType);
+  const requestTarget = `/admin/product-edits/${encodeURIComponent(input.requestId)}`;
+  return persistNotificationEvent(tx, {
+    eventKey: `content:${input.kind}:${input.entityId}:edit:${input.requestId}:${crypto.randomUUID()}`,
+    type: eventType,
+    entityType: input.kind,
+    entityId: input.entityId,
+    entitySlug: input.entitySlug,
+    ownerUserId: input.ownerUserId,
+    actorUserId: input.actorUserId,
+    payload: {
+      title: input.title,
+      editRequestId: input.requestId,
+      changedFieldCount: input.changedFields.length,
+      targetHref: requestTarget,
+    },
+    recipients,
   });
 }
 
