@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getRankingHistoryWeeks, getRankingHistoryFirstActivity } from "@/lib/data/ranking-history";
+import { publicRankingWeeks } from "@/lib/data/public-discovery-metrics";
 import {
   getRankingArchiveOldestActivityOffset,
   getRankingArchiveRangeMaxOffset,
@@ -38,7 +39,7 @@ export async function GET(request: NextRequest) {
     const nextOffset = offset + weeks.length;
 
     return NextResponse.json(
-      { weeks, nextOffset, hasMore: nextOffset <= maxOffset },
+      { weeks: publicRankingWeeks(weeks), nextOffset, hasMore: nextOffset <= maxOffset },
       { headers: { "Cache-Control": "private, no-store" } },
     );
   } catch (error) {
