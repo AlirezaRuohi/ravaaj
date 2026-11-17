@@ -1,6 +1,7 @@
 import RankingClient, { type RankingItem } from "./RankingClient";
 import RankingHistory from "./RankingHistory";
 import { dbGetWeeklyDiscoverySnapshot } from "@/lib/data/weekly";
+import { publicWeeklyItems } from "@/lib/data/public-discovery-metrics";
 import { getCurrentWeeklyPeriod } from "@/lib/data/weekly-period";
 import { dbListProducts } from "@/lib/data/products";
 
@@ -50,7 +51,6 @@ function mapProductsToRanking(products: PublicProductFallback[]): RankingItem[] 
       creator: "محصول رواج",
       description: product.tagline?.trim() || product.description?.trim() || "محصول ثبت‌شده در رواج",
       likes: Math.max(0, Number(product.supportCount || 0) + Number(product.voteCount || 0)),
-      views: 0,
       comments: Math.max(0, Number(product.discussionCount || 0)),
       buyIntent: Math.max(0, Number(product.supportCount || 0)),
       growth: Number.isFinite(Number(product.growthPercent)) ? Math.min(100, Math.max(0, Math.round(Number(product.growthPercent)))) : 0,
@@ -132,7 +132,7 @@ async function loadRankingData() {
       const snapshot = await dbGetWeeklyDiscoverySnapshot();
       if (snapshot.primarySourcesAvailable > 0 && snapshot.items.length > 0) {
         return {
-          items: snapshot.items as RankingItem[],
+          items: publicWeeklyItems(snapshot.items) as RankingItem[],
           period: {
             label: currentPeriod.label,
             dateRange: currentPeriod.dateRange,
