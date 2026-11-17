@@ -1591,9 +1591,19 @@ function ProductListCard({ product, onQuickStatus, onDecideLaunch, launchDecisio
   );
 }
 
-function SmartReviewActions({ product, onQuickStatus, onRequestCorrection }: { product: AdminProduct; onQuickStatus: (product: AdminProduct, nextStatus: string, reason?: string) => Promise<boolean>; onRequestCorrection?: () => void }) {
+function SmartReviewActions({ product, onQuickStatus, onDecideLaunch, launchDecisionBusy, onRequestCorrection }: {
+  product: AdminProduct;
+  onQuickStatus: (product: AdminProduct, nextStatus: string, reason?: string) => Promise<boolean>;
+  onDecideLaunch: (product: AdminProduct, decision: "scheduled" | "immediate") => Promise<void>;
+  launchDecisionBusy: boolean;
+  onRequestCorrection?: () => void;
+}) {
   const isLive = product.status === "approved" || product.status === "published";
   const isRemoved = product.status === "removed";
+  const scheduled = product.launchDecision === "scheduled" && Boolean(product.scheduledApprovalAt);
+  const requested = product.requestedLaunchAt || product.launchAt;
+  const futureDate = requested && Number.isFinite(new Date(requested).getTime()) && new Date(requested).getTime() > Date.now();
+
   if (isRemoved) {
     return <button type="button" onClick={() => void onQuickStatus(product, "pending_review")} className="admin-soft-link bg-amber-50 text-amber-700 ring-amber-100 hover:bg-amber-100"><RefreshCw className="h-3.5 w-3.5" /> بازگشت به بررسی</button>;
   }
@@ -1605,12 +1615,30 @@ function SmartReviewActions({ product, onQuickStatus, onRequestCorrection }: { p
       </>
     );
   }
-  return (
-    <>
-      <button type="button" onClick={() => void onQuickStatus(product, "approved")} className="admin-soft-link bg-emerald-50 text-emerald-700 ring-emerald-100 hover:bg-emerald-100"><ShieldCheck className="h-3.5 w-3.5" /> تأیید</button>
-      {onRequestCorrection ? <button type="button" onClick={onRequestCorrection} className="admin-soft-link bg-amber-50 text-amber-700 ring-amber-100 hover:bg-amber-100"><AlertTriangle className="h-3.5 w-3.5" /> {product.status === "needs_edit" ? "ارسال اصلاحیه مجدد" : "درخواست اصلاح"}</button> : null}
-    </>
-  );
+  if (product.status === "pending_review") {
+    return (
+      <>
+        {scheduled ? (
+          <span className="admin-soft-link cursor-default bg-violet-50 text-violet-800 ring-violet-100">
+            <CalendarClock className="h-3.5 w-3.5" /> تأیید شد؛ انتشار {faDate(product.scheduledApprovalAt)}
+          </span>
+        ) : futureDate ? (
+          <button type="button" disabled={launchDecisionBusy} onClick={() => void onDecideLaunch(product, "scheduled")} className="admin-soft-link bg-violet-50 text-violet-700 ring-violet-100 hover:bg-violet-100 disabled:opacity-50">
+            <CalendarClock className="h-3.5 w-3.5" /> تأیید برای تاریخ درخواستی
+          </button>
+        ) : null}
+        <button type="button" disabled={launchDecisionBusy} onClick={() => void onDecideLaunch(product, "immediate")} className="admin-soft-link bg-emerald-50 text-emerald-700 ring-emerald-100 hover:bg-emerald-100 disabled:opacity-50">
+          <ShieldCheck className="h-3.5 w-3.5" /> تأیید و انتشار فوری
+        </button>
+        {!scheduled && onRequestCorrection ? <button type="button" onClick={onRequestCorrection} className="admin-soft-link bg-amber-50 text-amber-700 ring-amber-100 hover:bg-amber-100"><AlertTriangle className="h-3.5 w-3.5" /> درخواست اصلاح</button> : null}
+      </>
+    );
+  }
+  return onRequestCorrection ? (
+    <button type="button" onClick={onRequestCorrection} className="admin-soft-link bg-amber-50 text-amber-700 ring-amber-100 hover:bg-amber-100">
+      <AlertTriangle className="h-3.5 w-3.5" /> {product.status === "needs_edit" ? "ارسال اصلاحیه مجدد" : "درخواست اصلاح"}
+    </button>
+  ) : null;
 }
 
 function ProductDetail({ product, analyticsEnabled, onDelete, onQuickStatus, onDecideLaunch, launchDecisionBusy, onRequestCorrection }: { product: AdminProduct; analyticsEnabled: boolean; onDelete: (product: AdminProduct) => void; onQuickStatus: (product: AdminProduct, nextStatus: string, reason?: string) => Promise<boolean>; onDecideLaunch: (product: AdminProduct, decision: "scheduled" | "immediate") => Promise<void>; launchDecisionBusy: boolean; onRequestCorrection: (product: AdminProduct) => void }) {
