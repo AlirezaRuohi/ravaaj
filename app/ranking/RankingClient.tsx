@@ -603,7 +603,11 @@ function PodiumCard({
       >
         <MiniStat label="گفت‌وگو" value={compact(item.comments)} />
         <MiniStat label="تعامل" value={compact(item.likes)} />
-        <MiniStat label={metric.label} value={metric.value} accent />
+        {mode === "engagement" ? (
+          <MiniStat label="اقدام جدی" value={compact(item.buyIntent)} accent />
+        ) : (
+          <MiniStat label={metric.label} value={metric.value} accent />
+        )}
       </div>
     </Link>
   );
@@ -655,7 +659,7 @@ function RankingRow({
           <span>{compact(item.comments)} گفت‌وگو</span>
           <span>{compact(item.likes)} تعامل</span>
           <span className="text-[#6426f3]">
-            {metric.value} {metric.label}
+            {mode === "engagement" ? `${compact(item.buyIntent)} اقدام جدی` : `${metric.value} ${metric.label}`}
           </span>
         </div>
       </div>
@@ -669,10 +673,10 @@ function RankingRow({
         />
         <div className="min-w-[76px] rounded-[14px] bg-violet-50 px-2.5 py-2 text-center xl:min-w-[88px] xl:px-3">
           <div className="text-sm font-black text-[#6426f3]">
-            {metric.value}
+            {mode === "engagement" ? compact(item.buyIntent) : metric.value}
           </div>
           <div className="mt-0.5 text-[10px] font-bold text-violet-500">
-            {metric.label}
+            {mode === "engagement" ? "اقدام جدی" : metric.label}
           </div>
         </div>
         <ArrowLeft
