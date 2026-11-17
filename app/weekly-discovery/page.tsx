@@ -1,5 +1,6 @@
 import WeeklyDiscoveryClient, { type WeeklyItem } from "./WeeklyDiscoveryClient";
 import { dbGetWeeklyDiscoverySnapshot } from "@/lib/data/weekly";
+import { publicWeeklyItems } from "@/lib/data/public-discovery-metrics";
 import { getWeeklyDiscoverySettings } from "@/lib/data/weekly-discovery-settings";
 import { getCurrentWeeklyPeriod } from "@/lib/data/weekly-period";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
@@ -11,7 +12,7 @@ const SITE_URL = getPublicSiteUrl();
 const weeklyDiscoveryUrl = `${SITE_URL}/weekly-discovery`;
 const weeklyDiscoveryTitle = "کشف هفتگی رواج؛ محصولات تازه، لانچ‌ها و ترندهای رشد";
 const weeklyDiscoveryDescription =
-  "محصولات تازه، نیازها و همراهی‌های در حال رشد رواج را بر اساس بازدید و تعامل واقعی این هفته کشف کنید و لانچ‌های تازه را زودتر ببینید.";
+  "محصولات تازه، نیازها و همراهی‌های در حال رشد رواج را بر اساس تعامل، گفت‌وگو و امتیاز این هفته کشف کنید و لانچ‌های تازه را زودتر ببینید.";
 
 function typeLabel(type: WeeklyItem["type"]) {
   if (type === "product") return "محصول";
@@ -76,11 +77,6 @@ function weeklyDiscoveryJsonLd(items: WeeklyItem[]) {
               interactionStatistic: [
                 {
                   "@type": "InteractionCounter",
-                  interactionType: { "@type": "ViewAction" },
-                  userInteractionCount: item.views,
-                },
-                {
-                  "@type": "InteractionCounter",
                   interactionType: { "@type": "CommentAction" },
                   userInteractionCount: item.comments,
                 },
@@ -115,7 +111,7 @@ export default async function WeeklyDiscoveryPage() {
 
     settings = loadedSettings;
     initialItems = snapshot.primarySourcesAvailable > 0
-      ? snapshot.items
+      ? publicWeeklyItems(snapshot.items)
       : [];
     initialDisplayLimit = settings.displayLimit;
     initialError = snapshot.primarySourcesAvailable > 0
