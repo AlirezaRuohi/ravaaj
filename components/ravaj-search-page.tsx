@@ -153,7 +153,7 @@ export default function RavajSearchPage({
   );
   const selectedContentType = getContentMeta(contentType);
   const category = isCategoryKey(params?.category) ? params.category : "all";
-  const sort = params?.sort === "views" ? "engagement" : isSortKey(params?.sort) ? params.sort : "relevant";
+  const sort = isSortKey(params?.sort) ? params.sort : "relevant";
   const view = isViewMode(params?.view) ? params.view : "grid";
   const onlyIranian = contentType === "products" && params?.iranian === "1";
   const onlyFree = contentType === "products" && params?.free === "1";
