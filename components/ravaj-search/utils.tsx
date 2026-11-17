@@ -93,7 +93,7 @@ export function isCategoryKey(value?: string): value is CategoryKey {
 }
 
 export function isSortKey(value?: string): value is SearchSortKey {
-  return ["relevant", "newest", "views", "growth", "popular"].includes(
+  return ["relevant", "newest", "engagement", "growth", "popular"].includes(
     value ?? "",
   );
 }
@@ -510,10 +510,10 @@ export function getCardMetrics(item: RavajSearchItem) {
 
   return [
     {
-      key: "views",
-      value: numberFa.format(item.views),
-      label: "بازدید",
-      icon: <Zap className="mx-auto mb-1 h-4 w-4 text-violet-700" />,
+      key: "engagement",
+      value: numberFa.format(item.popularity),
+      label: "تعامل",
+      icon: <HeartHandshake className="mx-auto mb-1 h-4 w-4 text-violet-700" />,
       tone: "rounded-2xl bg-slate-50 p-1.5 text-slate-600",
     },
     {
