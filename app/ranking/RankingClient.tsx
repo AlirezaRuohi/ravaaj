@@ -6,7 +6,6 @@ import type { LucideIcon } from "lucide-react";
 import {
   ArrowLeft,
   Box,
-  Eye,
   Flame,
   Lightbulb,
   Megaphone,
@@ -28,7 +27,6 @@ export type RankingItem = {
   creator: string;
   description: string;
   likes: number;
-  views: number;
   comments: number;
   buyIntent: number;
   growth: number;
@@ -603,7 +601,7 @@ function PodiumCard({
           first ? "md:col-start-2 md:row-start-5 md:mt-4 xl:col-auto xl:row-auto xl:mt-auto" : ""
         }`}
       >
-        <MiniStat label="بازدید" value={compact(item.views)} />
+        <MiniStat label="گفت‌وگو" value={compact(item.comments)} />
         <MiniStat label="تعامل" value={compact(item.likes)} />
         <MiniStat label={metric.label} value={metric.value} accent />
       </div>
@@ -654,7 +652,7 @@ function RankingRow({
           {item.description}
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] font-bold text-slate-400 min-[390px]:text-[11px] lg:hidden">
-          <span>{compact(item.views)} بازدید</span>
+          <span>{compact(item.comments)} گفت‌وگو</span>
           <span>{compact(item.likes)} تعامل</span>
           <span className="text-[#6426f3]">
             {metric.value} {metric.label}
@@ -663,7 +661,7 @@ function RankingRow({
       </div>
 
       <div className="col-span-2 hidden items-center gap-3 lg:col-span-1 lg:flex xl:gap-5">
-        <RowMetric icon={Eye} value={compact(item.views)} label="بازدید" />
+        <RowMetric icon={Users} value={compact(item.likes)} label="تعامل" />
         <RowMetric
           icon={MessageCircle}
           value={compact(item.comments)}
