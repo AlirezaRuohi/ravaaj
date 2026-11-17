@@ -13,9 +13,11 @@ export const ADMIN_NOTIFICATION_PERMISSIONS: Record<string, string> = {
   "admin.content.product.submitted": "products.view",
   "admin.content.need.submitted": "needs.view",
   "admin.content.campaign.submitted": "campaigns.view",
+  // The shared edit-review inbox currently requires products.edit_review for
+  // decisions, regardless of the underlying product/need/campaign type.
   "admin.content.product.edited": "products.edit_review",
-  "admin.content.need.edited": "needs.approve",
-  "admin.content.campaign.edited": "campaigns.approve",
+  "admin.content.need.edited": "products.edit_review",
+  "admin.content.campaign.edited": "products.edit_review",
   "admin.support.needs_attention": "tickets.manage",
   "admin.finance.review_required": "payments.view",
   "admin.delivery.degraded": "system_status.view",
