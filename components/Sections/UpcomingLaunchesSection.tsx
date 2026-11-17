@@ -100,7 +100,7 @@ function cn(...classes: Array<string | false | null | undefined>) {
 }
 
 // لانچِ واقعیِ زمان‌بندی‌شده (با تاریخِ رونمایی و تعداد منتظران) از /api/launches.
-type ApiLaunch = { slug: string; name: string; tagline: string; description: string; cover: string; launchAt: string; waiters: number };
+type ApiLaunch = { slug: string; name: string; tagline: string; description: string; cover: string; launchAt: string; waiters: number; previewOnly?: boolean };
 
 const faNum = (n: number) => new Intl.NumberFormat("fa-IR").format(n);
 
@@ -120,7 +120,8 @@ function launchToItem(slot: LaunchItem, real: ApiLaunch, index: number, now: num
     ...slot,
     title: real.name,
     description: real.tagline || real.description || slot.description,
-    href: `/products/${encodeURIComponent(real.slug)}`,
+    // An approved prelaunch is intentionally not a public product detail yet.
+    href: real.previewOnly ? "" : `/products/${encodeURIComponent(real.slug)}`,
     iconSrc: real.cover || slot.iconSrc,
     iconAlt: real.name,
     waiters: faNum(real.waiters),
@@ -269,7 +270,7 @@ function FeaturedLaunchCard({
       <meta itemProp="position" content={String(position)} />
       <meta itemProp="name" content={launch.title} />
       <meta itemProp="description" content={launch.description} />
-      <meta itemProp="url" content={launch.href} />
+      {launch.href ? <meta itemProp="url" content={launch.href} /> : null}
       {launch.iconSrc ? <meta itemProp="image" content={launch.iconSrc} /> : null}
       <DecorativeGlow accent="purple" />
 
@@ -352,7 +353,7 @@ function LaunchCard({
       <meta itemProp="position" content={String(position)} />
       <meta itemProp="name" content={launch.title} />
       <meta itemProp="description" content={launch.description} />
-      <meta itemProp="url" content={launch.href} />
+      {launch.href ? <meta itemProp="url" content={launch.href} /> : null}
       {launch.iconSrc ? <meta itemProp="image" content={launch.iconSrc} /> : null}
       <DecorativeGlow accent={launch.accent} />
 
