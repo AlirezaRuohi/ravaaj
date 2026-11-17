@@ -8,7 +8,6 @@ import {
   Box,
   CalendarDays,
   Download,
-  Eye,
   Activity,
   Lightbulb,
   LoaderCircle,
@@ -50,7 +49,6 @@ export type WeeklyItem = {
   publisher?: PublicPublisherSummary | null;
   description: string;
   likes: number;
-  views: number;
   comments: number;
   buyIntent: number;
   growth: number;
@@ -549,7 +547,7 @@ export default function WeeklyDiscoveryClient({
             <div className="flex min-h-56 flex-col items-center justify-center gap-2 rounded-[24px] border border-slate-100 bg-slate-50/70 px-5 text-center">
               <Box className="h-8 w-8 text-slate-300" />
               <p className="text-base font-black text-slate-700">هنوز فعالیت کافی برای رتبه‌بندی این هفته ثبت نشده است.</p>
-              <p className="text-sm font-bold text-slate-400">با ثبت بازدید و تعامل واقعی در این هفته، رتبه‌بندی اینجا شکل می‌گیرد.</p>
+              <p className="text-sm font-bold text-slate-400">با تعامل، گفت‌وگو و اقدام‌های واقعی در این هفته، رتبه‌بندی اینجا شکل می‌گیرد.</p>
             </div>
           ) : (
             <>
@@ -652,7 +650,7 @@ function HeroSection({
         </h1>
 
         <p id="weekly-discovery-description" itemProp="description" className="mt-3 max-w-[700px] text-base font-semibold leading-8 text-slate-600 sm:text-lg md:max-w-[520px] md:text-[16px] md:leading-8 lg:max-w-[560px] lg:text-[17px] lg:leading-8 xl:mt-4 xl:max-w-[760px] xl:text-[21px] xl:leading-9">
-          محصول‌ها، نیازها و همراهی‌هایی که در همین هفته بیشترین بازدید، تعامل و اقدام واقعی را داشته‌اند،
+          محصول‌ها، نیازها و همراهی‌هایی که در همین هفته بیشترین تعامل، گفت‌وگو و اقدام واقعی را داشته‌اند،
           اینجا با یک <span className="font-black text-[#7c3aed]">امتیاز هفتگی منصفانه</span> رتبه‌بندی می‌شوند.
         </p>
 
@@ -957,7 +955,7 @@ function TopRankCard({ item, rank, featured, isCompact }: { item: WeeklyItem; ra
           </div>
 
           <div className="grid grid-cols-3 gap-2 rounded-[22px] bg-slate-50/80 p-2 ring-1 ring-slate-100">
-            <CardStat icon={Eye} value={compact(item.views)} label="بازدید" />
+            <CardStat icon={Trophy} value={fa(Math.round(item.score))} label="امتیاز هفته" />
             <CardStat icon={ShoppingCart} value={item.buyIntent ? fa(item.buyIntent) : "—"} label="اقدام جدی" />
             <CardStat icon={MessageCircle} value={fa(item.comments)} label="نظر" />
           </div>
@@ -1017,8 +1015,8 @@ function SmallRankCard({ item, rank, className }: { item: WeeklyItem; rank: numb
 
           <div className="mt-2 grid grid-cols-3 gap-1.5 text-[10.5px] font-black text-slate-400">
             <span className="inline-flex items-center justify-center gap-1 rounded-xl bg-white px-2 py-1.5 ring-1 ring-slate-100">
-              <Eye className="h-3 w-3" />
-              {compact(item.views)}
+              <Trophy className="h-3 w-3" />
+              {fa(Math.round(item.score))}
             </span>
             <span className="inline-flex items-center justify-center gap-1 rounded-xl bg-white px-2 py-1.5 ring-1 ring-slate-100">
               <ShoppingCart className="h-3 w-3" />
@@ -1433,7 +1431,7 @@ function ExportFeaturedWinner({
 
           <div className="mt-4 grid grid-cols-4 gap-2">
             <ExportMetric icon={Activity} label="تعامل" value={fa(item.likes)} tone="rose" />
-            <ExportMetric icon={Eye} label="بازدید" value={fa(item.views)} tone="violet" />
+            <ExportMetric icon={MessageCircle} label="گفت‌وگو" value={fa(item.comments)} tone="violet" />
             <ExportMetric icon={ShoppingCart} label="اقدام جدی" value={item.buyIntent ? fa(item.buyIntent) : '—'} tone="amber" />
             <ExportMetric icon={TrendingUp} label="روند فعالیت" value={growthLabel(item)} tone="emerald" />
           </div>
@@ -1486,7 +1484,7 @@ function ExportCompactWinner({
           <div className="mt-0.5 text-[12px] font-black text-slate-400">{item.creator}</div>
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[12px] font-black">
             <span className="inline-flex items-center gap-1 text-rose-500"><Activity className="h-3.5 w-3.5 fill-current" />{fa(item.likes)}</span>
-            <span className="inline-flex items-center gap-1 text-slate-500"><Eye className="h-3.5 w-3.5" />{fa(item.views)}</span>
+            <span className="inline-flex items-center gap-1 text-slate-500"><MessageCircle className="h-3.5 w-3.5" />{fa(item.comments)}</span>
             <span className={cn("inline-flex items-center gap-1", growthTone(item))}><TrendingUp className="h-3.5 w-3.5" />{growthLabel(item)}</span>
           </div>
         </div>
