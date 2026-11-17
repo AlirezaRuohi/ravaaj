@@ -1687,7 +1687,15 @@ export async function dbListUpcomingLaunches(limit = 8): Promise<UpcomingLaunch[
     LEFT JOIN launch_reminders r
       ON r."launchKey" = p.slug
      AND r.status IN ('active', 'retry', 'processing')
-    WHERE p.status IN ('approved'::"ReviewStatus", 'published'::"ReviewStatus")
+    WHERE (
+        p.status IN ('approved'::"ReviewStatus", 'published'::"ReviewStatus")
+        OR (
+          p.status = 'pending_review'::"ReviewStatus"
+          AND p.metadata->>'launchDecision' = 'scheduled'
+          AND COALESCE(p.metadata->>'scheduledApprovalAt', '') = COALESCE(p.metadata->>'launchAt', '')
+          AND COALESCE(p.metadata->>'scheduledApprovalAt', '') <> ''
+        )
+      )
       AND COALESCE(p.metadata->>'launchAt', '') ~ '^\d{4}-\d{2}-\d{2}T'
       AND (p.metadata->>'launchAt')::timestamptz > NOW()
     GROUP BY p.id
