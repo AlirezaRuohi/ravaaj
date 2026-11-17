@@ -1020,6 +1020,18 @@ export async function updateAdminProduct(idOrSlug: string, payload: ProductSaveP
   const current = await prisma.product.findFirst({ where: { OR: [{ id: decodeSlug(idOrSlug) }, { slug: decodeSlug(idOrSlug) }] }, select: adminProductSelect });
   if (!current) return { ok: false as const, status: 404, error: "محصول پیدا نشد." };
   const currentMeta = asRecord(current.metadata);
+  const requestedLaunch = readRequestedLaunchDate(currentMeta);
+  if (
+    current.status === ReviewStatus.pending_review
+    && (payload.status === "approved" || payload.status === "published")
+    && (currentMeta.launchDecision === "scheduled" || (requestedLaunch && requestedLaunch.getTime() > Date.now()))
+  ) {
+    return {
+      ok: false as const,
+      status: 409,
+      error: "برای تأیید این محصول، نوع انتشار فوری یا در تاریخ درخواستی را از بخش بررسی انتخاب کن.",
+    };
+  }
   const title = str(payload.title ?? payload.name) || current.title;
   const requestedSlug = str(payload.slug) || current.slug;
   const slug = requestedSlug !== current.slug ? await uniqueSlug(requestedSlug, current.id) : current.slug;
