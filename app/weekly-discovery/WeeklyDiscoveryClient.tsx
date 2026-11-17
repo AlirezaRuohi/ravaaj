@@ -957,7 +957,7 @@ function TopRankCard({ item, rank, featured, isCompact }: { item: WeeklyItem; ra
           <div className="grid grid-cols-3 gap-2 rounded-[22px] bg-slate-50/80 p-2 ring-1 ring-slate-100">
             <CardStat icon={Trophy} value={fa(Math.round(item.score))} label="امتیاز هفته" />
             <CardStat icon={ShoppingCart} value={item.buyIntent ? fa(item.buyIntent) : "—"} label="اقدام جدی" />
-            <CardStat icon={MessageCircle} value={fa(item.comments)} label="نظر" />
+            <CardStat icon={MessageCircle} value={fa(item.comments)} label="گفت‌وگو" />
           </div>
         </div>
       </div>
