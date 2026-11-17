@@ -151,6 +151,8 @@ export async function GET(request: Request) {
         language: textValue(meta.language),
         accessModel: textValue(meta.accessModel),
         launchAt: textValue(meta.launchAt),
+        launchDecision: textValue(meta.launchDecision),
+        scheduledApprovalAt: textValue(meta.scheduledApprovalAt),
         scheduledAt: textValue(meta.scheduledAt),
         price: p.priceLabel ?? "",
         priceNote: p.priceNote ?? "",
