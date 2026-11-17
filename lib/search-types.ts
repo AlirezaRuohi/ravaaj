@@ -9,7 +9,7 @@ export type ContentTypeKey = "all" | "products" | "ideas" | "campaigns";
 export type SearchSortKey =
   | "relevant"
   | "newest"
-  | "views"
+  | "engagement"
   | "growth"
   | "popular";
 
@@ -93,7 +93,8 @@ export type SearchableItem = {
   tags: string[];
   keywords: string[];
   priceLabel: string;
-  views: number;
+  /** Legacy compatibility only; public search responses do not send view counts. */
+  views?: number;
   comments: number;
   growth: number;
   popularity: number;
