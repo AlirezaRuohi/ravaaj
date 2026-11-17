@@ -68,7 +68,7 @@ export const sidebarPopular = [
 export const sortItems: { key: SearchSortKey; label: string }[] = [
   { key: "relevant", label: "مرتبط‌ترین" },
   { key: "newest", label: "جدیدترین" },
-  { key: "views", label: "بیشترین بازدید" },
+  { key: "engagement", label: "بیشترین تعامل" },
   { key: "growth", label: "بیشترین رشد" },
   { key: "popular", label: "محبوب‌ترین" },
 ];
