@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { dbGetWeeklyDiscoverySnapshot } from "@/lib/data/weekly";
+import { publicWeeklyItems } from "@/lib/data/public-discovery-metrics";
 import { getWeeklyDiscoverySettings } from "@/lib/data/weekly-discovery-settings";
 import { getCurrentWeeklyPeriod } from "@/lib/data/weekly-period";
 
@@ -66,7 +67,7 @@ export async function GET() {
       status: "ok",
       // Ranking is already normalized and ordered on the server. The client
       // only applies the administrator's display limit and visual filters.
-      items: snapshot.items,
+      items: publicWeeklyItems(snapshot.items),
       settings: { displayLimit: settings.displayLimit },
       period: getCurrentWeeklyPeriod(),
       generatedAt: snapshot.generatedAt,
