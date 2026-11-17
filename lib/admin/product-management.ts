@@ -8,6 +8,7 @@ import { writeAdminAudit } from "@/lib/admin/audit-service";
 import { markManagedMediaAttachedFromValue } from "@/lib/admin/media-management";
 import { ensurePersonalWorkspaceForUser } from "@/lib/workspaces/service";
 import { createProvisionalOwnerInTransaction, validateProvisionalOwner, type ProvisionalOwnerInput } from "@/lib/admin/provisional-owners";
+import { readRequestedLaunchDate, type ProductLaunchDecision } from "@/lib/products/launch-review";
 
 export type ProductAdminContext = { actorEmail?: string; actorAdminId?: string; ipAddress?: string; userAgent?: string };
 
@@ -280,6 +281,99 @@ async function writeProductAudit(
   });
 }
 
+export async function decideAdminProductLaunch(
+  idOrSlug: string,
+  decision: ProductLaunchDecision,
+  ctx: ProductAdminContext,
+) {
+  const lookup = decodeSlug(idOrSlug);
+  const result = await prisma.$transaction(async (tx) => {
+    const current = await tx.product.findFirst({
+      where: { OR: [{ id: lookup }, { slug: lookup }] },
+      select: {
+        id: true, slug: true, title: true, creatorId: true, ownerWorkspaceId: true,
+        status: true, metadata: true, updatedAt: true,
+      },
+    });
+    if (!current || current.status === ReviewStatus.removed) {
+      return { ok: false as const, status: 404, error: "محصول پیدا نشد." };
+    }
+    if (current.status !== ReviewStatus.pending_review) {
+      return { ok: false as const, status: 409, error: "فقط درخواست‌های در انتظار بررسی قابل تأیید هستند." };
+    }
+    const metadata = asRecord(current.metadata);
+    const now = new Date();
+    const requestedAt = readRequestedLaunchDate(metadata);
+    if (decision === "scheduled" && (!requestedAt || requestedAt.getTime() <= now.getTime())) {
+      return { ok: false as const, status: 400, error: "تاریخ درخواستی لانچ معتبر نیست یا گذشته است؛ انتشار فوری را انتخاب کن." };
+    }
+    const future = decision === "scheduled";
+    const launchAt = future ? requestedAt!.toISOString() : now.toISOString();
+    const updated = await tx.product.updateMany({
+      where: { id: current.id, status: ReviewStatus.pending_review, updatedAt: current.updatedAt },
+      data: {
+        status: future ? ReviewStatus.pending_review : ReviewStatus.approved,
+        publishedAt: future ? null : now,
+        metadata: {
+          ...metadata,
+          requestedLaunchAt: str(metadata.requestedLaunchAt) || str(metadata.launchAt),
+          launchAt,
+          scheduledApprovalAt: future ? launchAt : "",
+          launchDecision: decision,
+          launchApprovedAt: now.toISOString(),
+          launchApprovedByAdminId: ctx.actorAdminId ?? null,
+          status: future ? "building" : "active",
+        } as Prisma.InputJsonValue,
+      },
+    });
+    if (!updated.count) {
+      return { ok: false as const, status: 409, error: "محصول هم‌زمان تغییر کرده است؛ صفحه را تازه‌سازی کن." };
+    }
+    if (!future) {
+      await persistContentReviewDecision(tx, {
+        kind: "product",
+        entityId: current.id,
+        entitySlug: current.slug,
+        title: current.title,
+        ownerUserId: current.creatorId,
+        ownerWorkspaceId: current.ownerWorkspaceId,
+        actorAdminId: ctx.actorAdminId ?? null,
+        beforeStatus: current.status,
+        afterStatus: ReviewStatus.approved,
+        targetHref: `/me/products/${encodeURIComponent(current.slug)}`,
+      });
+    }
+    return {
+      ok: true as const,
+      id: current.id,
+      beforeStatus: current.status,
+      launchAt,
+      requestedLaunchAt: str(metadata.requestedLaunchAt) || str(metadata.launchAt),
+      decision,
+    };
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
+  if (!result.ok) return result;
+  await writeProductAudit(ctx, {
+    actionType: result.decision === "scheduled" ? "product_approve_scheduled_launch" : "product_approve_immediate",
+    targetId: result.id,
+    before: { status: result.beforeStatus, requestedLaunchAt: result.requestedLaunchAt },
+    after: {
+      status: result.decision === "scheduled" ? ReviewStatus.pending_review : ReviewStatus.approved,
+      launchDecision: result.decision,
+      launchAt: result.launchAt,
+    },
+    reason: result.decision === "scheduled" ? "تأیید رونمایی در تاریخ درخواستی سازنده" : "تأیید انتشار فوری محصول",
+  });
+  if (result.decision === "immediate") await kickNotificationDispatch();
+  return {
+    ok: true as const,
+    message: result.decision === "scheduled"
+      ? "محصول تأیید شد و تا تاریخ انتشار فقط در لانچ‌های بعدی نمایش داده می‌شود."
+      : "محصول تأیید و فوراً منتشر شد.",
+    data: await getAdminProduct(result.id),
+  };
+}
+
 export async function runDueProductSchedules(
   now = new Date(),
   options: {
@@ -312,10 +406,12 @@ export async function runDueProductSchedules(
       creatorId: string | null;
       metadata: Prisma.JsonValue | null;
       status: ReviewStatus;
+      updatedAt: Date;
     }>>(Prisma.sql`
-      SELECT p."id", p."slug", p."title", p."creatorId", p."metadata", p."status"
+      SELECT p."id", p."slug", p."title", p."creatorId", p."metadata", p."status", p."updatedAt"
       FROM "products" p
-      WHERE p."status" IN ('draft', 'pending_review', 'needs_edit', 'paused')
+      WHERE p."status" = 'pending_review'
+        AND p."metadata"->>'launchDecision' = 'scheduled'
         AND COALESCE(p."metadata"->>'scheduledApprovalAt', '') <> ''
         AND p."metadata"->>'scheduledApprovalAt' <= ${nowIso}
       ORDER BY p."metadata"->>'scheduledApprovalAt' ASC, p."id" ASC
@@ -333,7 +429,7 @@ export async function runDueProductSchedules(
 
       const metadata = asRecord(product.metadata);
       const dueAt = dateOrNull(metadata.scheduledApprovalAt);
-      if (!dueAt || dueAt > now) continue;
+      if (!dueAt || dueAt > now || metadata.launchDecision !== "scheduled") continue;
 
       const approvedAt = new Date();
       const changed = await prisma.$transaction(async (tx) => {
@@ -341,6 +437,7 @@ export async function runDueProductSchedules(
           where: {
             id: product.id,
             status: product.status,
+            updatedAt: product.updatedAt,
           },
           data: {
             status: ReviewStatus.approved,
@@ -350,6 +447,8 @@ export async function runDueProductSchedules(
               scheduledApprovalAt: "",
               approvedByScheduleAt: approvedAt.toISOString(),
               previousScheduledStatus: product.status,
+              status: "active",
+              launchedAt: approvedAt.toISOString(),
             } as Prisma.InputJsonValue,
           },
         });
@@ -722,6 +821,8 @@ function toAdminProduct(p: AdminProductRow) {
     language: str(meta.language),
     accessModel: str(meta.accessModel),
     launchAt,
+    requestedLaunchAt: str(meta.requestedLaunchAt) || launchAt,
+    launchDecision: str(meta.launchDecision),
     scheduledApprovalAt,
     documents: objectArray(meta.documents),
     publishedAt: p.publishedAt?.toISOString() ?? "",
@@ -919,6 +1020,18 @@ export async function updateAdminProduct(idOrSlug: string, payload: ProductSaveP
   const current = await prisma.product.findFirst({ where: { OR: [{ id: decodeSlug(idOrSlug) }, { slug: decodeSlug(idOrSlug) }] }, select: adminProductSelect });
   if (!current) return { ok: false as const, status: 404, error: "محصول پیدا نشد." };
   const currentMeta = asRecord(current.metadata);
+  const requestedLaunch = readRequestedLaunchDate(currentMeta);
+  if (
+    current.status === ReviewStatus.pending_review
+    && (payload.status === "approved" || payload.status === "published")
+    && (currentMeta.launchDecision === "scheduled" || (requestedLaunch && requestedLaunch.getTime() > Date.now()))
+  ) {
+    return {
+      ok: false as const,
+      status: 409,
+      error: "برای تأیید این محصول، نوع انتشار فوری یا در تاریخ درخواستی را از بخش بررسی انتخاب کن.",
+    };
+  }
   const title = str(payload.title ?? payload.name) || current.title;
   const requestedSlug = str(payload.slug) || current.slug;
   const slug = requestedSlug !== current.slug ? await uniqueSlug(requestedSlug, current.id) : current.slug;
