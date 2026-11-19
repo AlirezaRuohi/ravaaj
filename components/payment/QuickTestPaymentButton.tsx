@@ -1,5 +1,7 @@
 "use client";
 
+import { dashboardFetch as fetch } from "@/lib/dashboard/client-request";
+
 import { useState } from "react";
 import { FlaskConical, Loader2 } from "lucide-react";
 

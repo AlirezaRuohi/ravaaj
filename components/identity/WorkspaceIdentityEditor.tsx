@@ -1,5 +1,7 @@
 "use client";
 
+import { dashboardFetch as fetch } from "@/lib/dashboard/client-request";
+
 import Link from "next/link";
 import { ExternalLink, Globe2, Link2, Loader2, MapPin, Save } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";

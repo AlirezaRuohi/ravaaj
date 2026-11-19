@@ -13,24 +13,25 @@ export type OverviewActivity = {
 
 const PREFIX: Record<string, string> = { product: "/products/", need: "/needs/", campaign: "/hamrahi/" };
 
-async function safeDb<T>(label: string, fallback: T, run: () => Promise<T>): Promise<T> {
-  try {
-    return await run();
-  } catch (error) {
-    console.error(`dbGetUserOverview ${label} failed`, error);
-    return fallback;
-  }
-}
-
 export async function dbGetUserOverview(userId: string, options: { workspaceId?: string | null; includeLegacyUserOwned?: boolean } = {}) {
-  const [products, needs, campaigns, payAgg, paySuccess, discussions, replies, interactions, unread] = await Promise.all([
+  let degraded = false;
+  async function safeDb<T>(label: string, fallback: T, run: () => Promise<T>): Promise<T> {
+    try {
+      return await run();
+    } catch (error) {
+      degraded = true;
+      console.error(`dbGetUserOverview ${label} failed`, error);
+      return fallback;
+    }
+  }
+
+  const counters = Promise.all([
     safeDb("products-count", 0, () => prisma.product.count({ where: options.workspaceId ? { OR: [{ ownerWorkspaceId: options.workspaceId }, ...(options.includeLegacyUserOwned ? [{ ownerWorkspaceId: null, creatorId: userId }] : [])] } : { creatorId: userId } })),
     safeDb("needs-count", 0, () => prisma.need.count({ where: options.workspaceId ? { OR: [{ ownerWorkspaceId: options.workspaceId }, ...(options.includeLegacyUserOwned ? [{ ownerWorkspaceId: null, authorUserId: userId }] : [])] } : { authorUserId: userId } })),
     safeDb("campaigns-count", 0, () => prisma.campaign.count({ where: options.workspaceId ? { OR: [{ ownerWorkspaceId: options.workspaceId }, ...(options.includeLegacyUserOwned ? [{ ownerWorkspaceId: null, creatorId: userId }] : [])] } : { creatorId: userId } })),
     safeDb("payments-aggregate", { _sum: { amount: 0 as number | null }, _count: { _all: 0 } }, () =>
       prisma.payment.aggregate({ where: { userId, status: PaymentStatus.success }, _sum: { amount: true }, _count: { _all: true } }),
     ),
-    safeDb("payments-count", 0, () => prisma.payment.count({ where: { userId, status: PaymentStatus.success } })),
     safeDb("discussions-count", 0, () => prisma.discussion.count({ where: { userId } })),
     safeDb("replies-count", 0, () => prisma.discussionReply.count({ where: { userId } })),
     safeDb("interactions-count", 0, () => prisma.entityInteraction.count({ where: { userId } })),
@@ -40,23 +41,22 @@ export async function dbGetUserOverview(userId: string, options: { workspaceId?:
   // «اتفاق‌های امروز» — رویدادهای واقعیِ مرتبط با کاربر از ابتدای امروزِ تهران تا الان.
   // هر شمارنده جداگانه امن شده تا خرابی یک جدول کل داشبورد را در loading نگه ندارد.
   const dayStart = startOfTehranDay();
-  const [todayNotifs, todayPayments, todayDiscussions, todayReplies] = await Promise.all([
+  const today = Promise.all([
     safeDb("today-notifications", 0, () => prisma.notification.count({ where: { userId, createdAt: { gte: dayStart } } })),
     safeDb("today-payments", 0, () => prisma.payment.count({ where: { userId, createdAt: { gte: dayStart } } })),
     safeDb("today-discussions", 0, () => prisma.discussion.count({ where: { userId, createdAt: { gte: dayStart } } })),
     safeDb("today-replies", 0, () => prisma.discussionReply.count({ where: { userId, createdAt: { gte: dayStart } } })),
   ]);
-  const todayCount = todayNotifs + todayPayments + todayDiscussions + todayReplies;
 
   // فید فعالیت اخیر از منابع واقعی. در صورت خطای هر منبع، همان منبع خالی می‌شود نه کل API.
-  const [recentPayments, recentDiscussions, recentNotifs] = await Promise.all([
+  const recent = Promise.all([
     safeDb("recent-payments", [] as Array<{ status: PaymentStatus; title: string; orderCode: string; createdAt: Date }>, () => prisma.payment.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, take: 12, select: { status: true, title: true, orderCode: true, createdAt: true } })),
     safeDb("recent-discussions", [] as Array<{ id: string; question: string; createdAt: Date; product: { slug: string } | null; need: { slug: string } | null; campaign: { slug: string } | null }>, () =>
       prisma.discussion.findMany({
         where: { userId },
         orderBy: { createdAt: "desc" },
         take: 12,
-        include: { product: { select: { slug: true, title: true } }, need: { select: { slug: true, title: true } }, campaign: { select: { slug: true, title: true } } },
+        select: { id: true, question: true, createdAt: true, product: { select: { slug: true } }, need: { select: { slug: true } }, campaign: { select: { slug: true } } },
       }),
     ),
     safeDb("recent-notifications", [] as Array<{ title: string; body: string | null; entityType: string | null; entitySlug: string | null; createdAt: Date }>, () =>
@@ -69,6 +69,12 @@ export async function dbGetUserOverview(userId: string, options: { workspaceId?:
     ),
   ]);
 
+  const [
+    [products, needs, campaigns, payAgg, discussions, replies, interactions, unread],
+    [todayNotifs, todayPayments, todayDiscussions, todayReplies],
+    [recentPayments, recentDiscussions, recentNotifs],
+  ] = await Promise.all([counters, today, recent]);
+  const todayCount = todayNotifs + todayPayments + todayDiscussions + todayReplies;
   const activity: OverviewActivity[] = [];
   for (const p of recentPayments) {
     activity.push({
@@ -107,7 +113,7 @@ export async function dbGetUserOverview(userId: string, options: { workspaceId?:
       products,
       needs,
       campaigns,
-      paymentsCount: paySuccess,
+      paymentsCount: payAgg._count._all,
       paymentsTotal: payAgg._sum.amount ?? 0,
       discussions,
       replies,
@@ -116,5 +122,6 @@ export async function dbGetUserOverview(userId: string, options: { workspaceId?:
       todayCount,
     },
     activity: activity.slice(0, 24),
+    degraded,
   };
 }

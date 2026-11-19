@@ -1,3 +1,5 @@
+import { dashboardFetch as fetch } from "@/lib/dashboard/client-request";
+
 export type ProductMutationResult = {
   ok: true;
   slug?: string;

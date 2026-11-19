@@ -1,0 +1,124 @@
+{
+  "variant": "candidate",
+  "clicks": [
+    {
+      "group": "cold",
+      "view": "products",
+      "clickToVisibleMs": 134.1,
+      "commits": 5,
+      "resourceReads": 1,
+      "meApiReads": 1,
+      "rscRequests": 0
+    },
+    {
+      "group": "cold",
+      "view": "messages",
+      "clickToVisibleMs": 59.1,
+      "commits": 4,
+      "resourceReads": 1,
+      "meApiReads": 1,
+      "rscRequests": 0
+    },
+    {
+      "group": "warm",
+      "view": "products",
+      "clickToVisibleMs": 23.7,
+      "commits": 3,
+      "resourceReads": 0,
+      "meApiReads": 0,
+      "rscRequests": 0
+    },
+    {
+      "group": "warm",
+      "view": "messages",
+      "clickToVisibleMs": 20.9,
+      "commits": 3,
+      "resourceReads": 0,
+      "meApiReads": 0,
+      "rscRequests": 0
+    },
+    {
+      "group": "warm",
+      "view": "products",
+      "clickToVisibleMs": 22.5,
+      "commits": 3,
+      "resourceReads": 0,
+      "meApiReads": 0,
+      "rscRequests": 0
+    },
+    {
+      "group": "warm",
+      "view": "messages",
+      "clickToVisibleMs": 26.8,
+      "commits": 3,
+      "resourceReads": 0,
+      "meApiReads": 0,
+      "rscRequests": 0
+    },
+    {
+      "group": "warm",
+      "view": "products",
+      "clickToVisibleMs": 28.9,
+      "commits": 3,
+      "resourceReads": 0,
+      "meApiReads": 0,
+      "rscRequests": 0
+    },
+    {
+      "group": "warm",
+      "view": "messages",
+      "clickToVisibleMs": 26,
+      "commits": 3,
+      "resourceReads": 0,
+      "meApiReads": 0,
+      "rscRequests": 0
+    },
+    {
+      "group": "warm",
+      "view": "products",
+      "clickToVisibleMs": 27.3,
+      "commits": 3,
+      "resourceReads": 0,
+      "meApiReads": 0,
+      "rscRequests": 0
+    },
+    {
+      "group": "warm",
+      "view": "messages",
+      "clickToVisibleMs": 23.2,
+      "commits": 3,
+      "resourceReads": 0,
+      "meApiReads": 0,
+      "rscRequests": 0
+    },
+    {
+      "group": "warm",
+      "view": "products",
+      "clickToVisibleMs": 24.9,
+      "commits": 3,
+      "resourceReads": 0,
+      "meApiReads": 0,
+      "rscRequests": 0
+    },
+    {
+      "group": "warm",
+      "view": "messages",
+      "clickToVisibleMs": 25.6,
+      "commits": 3,
+      "resourceReads": 0,
+      "meApiReads": 0,
+      "rscRequests": 0
+    }
+  ],
+  "checks": {
+    "warmReadReuse": true,
+    "backForward": true,
+    "rapidSwitchWithSlowRead": true,
+    "offlineWarmVisit": true,
+    "invalidationAfterRemove": true,
+    "workspaceAndViewerIsolation": true,
+    "lazyProductManagement": true,
+    "logoutAndSecondAccount": true
+  },
+  "errors": []
+}

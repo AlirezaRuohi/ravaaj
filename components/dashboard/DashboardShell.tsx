@@ -3,9 +3,12 @@
 import { startHeaderNotificationPolling } from "@/lib/notifications/header-polling";
 
 import Image from "next/image";
-import Link from "next/link";
+import NextLink from "next/link";
+import { navigateDashboardTab } from "@/lib/dashboard/navigation";
+import { useDashboardResource } from "@/lib/dashboard/resource-context";
+import { dashboardFetch as fetch } from "@/lib/dashboard/client-request";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import {
   Award,
   BarChart3,
@@ -39,6 +42,15 @@ import {
 import { IdentityAvatar } from "@/components/identity/IdentityAvatar";
 import { useCurrentUser } from "@/lib/hooks/useCurrentUser";
 import { clearHeaderUserSnapshot, primeHeaderUserSnapshot } from "@/lib/hooks/useHeaderUser";
+
+function Link(props: ComponentProps<typeof NextLink>) {
+  const href = props.href;
+  const tabLink = typeof href === "string" && /^\/me(?:\?|$)/.test(href);
+  return <NextLink {...props} prefetch={tabLink ? false : props.prefetch} onClick={event => {
+    props.onClick?.(event);
+    if (tabLink) navigateDashboardTab(event, href);
+  }} />;
+}
 
 type DashboardNavItem = {
   label: string;
@@ -673,6 +685,7 @@ function DashboardTopbar({
   const [notificationBusyId, setNotificationBusyId] = useState<string | null>(null);
   const [notificationMarkAllBusy, setNotificationMarkAllBusy] = useState(false);
   const [notificationError, setNotificationError] = useState("");
+  const notificationSignature = useRef<string | null>(null);
   const rootRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -686,8 +699,15 @@ function DashboardTopbar({
         .then((data) => {
           if (!active) return;
           const unreadItems = (data.notifications ?? []).filter((item) => !item.read);
-          setNotifications(unreadItems);
-          setUnreadTotal(typeof data.unread === "number" ? data.unread : unreadItems.length);
+          const count = typeof data.unread === "number" ? data.unread : unreadItems.length;
+          const signature = JSON.stringify([count, unreadItems]);
+          const previous = notificationSignature.current;
+          notificationSignature.current = signature;
+          if (previous !== signature) {
+            setNotifications(unreadItems);
+            setUnreadTotal(count);
+            if (previous !== null) window.dispatchEvent(new CustomEvent("ravaj:notifications-sync", { detail: { notifications: unreadItems, unread: count } }));
+          }
           setNotificationError("");
         })
         .catch(() => {
@@ -723,6 +743,7 @@ function DashboardTopbar({
   const messagesActive = pathname === "/me" && view === "messages";
 
   const publishNotificationReadState = (items: HeaderNotification[], count: number) => {
+    notificationSignature.current = JSON.stringify([count, items]);
     setNotifications(items);
     setUnreadTotal(count);
     window.dispatchEvent(new CustomEvent("ravaj:notifications-sync", {
@@ -1002,7 +1023,8 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   const view = searchParams.get("view") ?? (pathname === "/me" ? "for-me" : "");
   const workspaceId = searchParams.get("workspace")?.trim() || "";
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [badges, setBadges] = useState<Record<string, number>>({});
+  const resource = useDashboardResource<{ badges?: Record<string, number> }>("/api/me/nav-badges");
+  const badges = resource.data?.badges ?? {};
   const mobileCloseRef = useRef<HTMLButtonElement | null>(null);
   const lastMobileTriggerRef = useRef<HTMLButtonElement | null>(null);
   const navigationKey = `${pathname}::${view}`;
@@ -1026,28 +1048,16 @@ export function DashboardShell({ children }: { children: ReactNode }) {
     window.scrollTo({ top: 0, left: 0, behavior: "auto" });
   }, [navigationKey]);
 
+  const refreshBadges = resource.reload;
   useEffect(() => {
-    let active = true;
-    const refresh = () => {
-      fetch("/api/me/nav-badges", { credentials: "include", cache: "no-store" })
-        .then(async (response) => response.ok ? response.json() : { badges: {} })
-        .then((data: { badges?: Record<string, number> }) => {
-          if (active) setBadges(data.badges ?? {});
-        })
-        .catch(() => {
-          if (active) setBadges({});
-        });
-    };
-    const initialRefresh = window.setTimeout(refresh, 0);
+    const refresh = () => { void refreshBadges(); };
     window.addEventListener("ravaj:notifications-changed", refresh);
     window.addEventListener("ravaj:notifications-sync", refresh);
     return () => {
-      active = false;
-      window.clearTimeout(initialRefresh);
       window.removeEventListener("ravaj:notifications-changed", refresh);
       window.removeEventListener("ravaj:notifications-sync", refresh);
     };
-  }, [pathname, view]);
+  }, [refreshBadges]);
 
   useEffect(() => {
     if (!mobileOpen) return;

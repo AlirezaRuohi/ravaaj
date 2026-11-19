@@ -1,5 +1,7 @@
 "use client";
 
+import { navigateDashboardTab } from "@/lib/dashboard/navigation";
+
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
@@ -117,20 +119,7 @@ function withWorkspace(href: string, workspaceId: string) {
 }
 
 function navigateDashboard(href: string, event: MouseEvent<HTMLAnchorElement>) {
-  if (
-    event.defaultPrevented ||
-    event.button !== 0 ||
-    event.metaKey ||
-    event.ctrlKey ||
-    event.shiftKey ||
-    event.altKey
-  ) {
-    return;
-  }
-  event.preventDefault();
-  window.history.pushState(null, "", href);
-  window.dispatchEvent(new PopStateEvent("popstate"));
-  window.scrollTo({ top: 0, behavior: "auto" });
+  navigateDashboardTab(event, href);
 }
 
 function OverviewSkeleton() {

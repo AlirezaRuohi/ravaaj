@@ -116,6 +116,7 @@ export default async function PaymentSuccessPage({ searchParams }: { searchParam
 
       <PaymentSuccess
         orderCode={receipt.orderCode}
+        confirmedPayment={Boolean(userId) && receipt.status === "success"}
         date={receipt.date}
         amount={receipt.amount}
         paymentMethod={receipt.method}

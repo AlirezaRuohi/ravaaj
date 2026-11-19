@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import { cache } from "react";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redis } from "@/lib/redis";
 import { prisma } from "@/lib/db/prisma";
 import { isUnclaimedProvisionalUser } from "@/lib/auth/provisional-access";
@@ -202,6 +202,9 @@ async function resolveSessionUserId(): Promise<string | null> {
     await forgetSession(id, parsed.userId);
     return null;
   }
+
+  const expectedViewer = (await headers()).get("x-ravaaj-dashboard-viewer");
+  if (expectedViewer !== null && expectedViewer !== user.id) return null;
 
   if (now - lastSeenAt >= LAST_SEEN_WRITE_INTERVAL_MS) {
     const remainingSeconds = Math.max(1, Math.ceil((expiresAt - now) / 1000));

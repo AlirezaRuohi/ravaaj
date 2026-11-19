@@ -23,7 +23,7 @@
     "media:repair": "tsx scripts/media-audit.ts --apply",
     "media:inventory": "tsx scripts/media-inventory.ts",
     "test": "yarn test:unit && yarn test:payments",
-    "test:unit": "yarn test:blog && yarn test:campaigns && yarn test:auth && yarn test:validation && yarn test:notifications && yarn test:media && yarn test:maintenance && yarn test:payments-unit && yarn test:release && yarn test:database-contracts && yarn test:product-analytics && yarn test:revenue && yarn test:seo && yarn test:product-seo && yarn test:interactions && yarn test:resource",
+    "test:unit": "yarn test:blog && yarn test:campaigns && yarn test:auth && yarn test:validation && yarn test:notifications && yarn test:media && yarn test:maintenance && yarn test:payments-unit && yarn test:release && yarn test:database-contracts && yarn test:product-analytics && yarn test:revenue && yarn test:seo && yarn test:product-seo && yarn test:interactions && yarn test:resource && yarn test:dashboard",
     "test:campaigns": "node --import tsx --test lib/campaign-finance.test.ts lib/campaign-publication.test.ts lib/campaign-rules.test.ts lib/campaign-schema.test.ts lib/campaign-operations.test.ts lib/campaign-access-policy.test.ts lib/admin/campaign-stop-policy.test.ts lib/campaign-submission-validation.test.ts",
     "test:auth": "node --import tsx --test lib/auth/identity.test.ts lib/auth/email-otp-template.test.ts lib/auth/otp.test.ts lib/auth/password-policy.test.ts lib/auth/admin-entry-path.test.ts lib/auth/admin-session-cookie.test.ts lib/auth/admin-rbac.test.ts lib/auth/admin-session-side-effects.test.ts lib/auth/admin-mfa-resend-contract.test.ts lib/admin/provisional-owners.test.ts lib/invitations/personal.test.ts lib/site-url.test.ts lib/auth/referral-analytics.test.ts lib/public-profiles/portfolio-links.test.ts lib/public-profiles/maker-seo.test.ts lib/communications/newsletter.test.ts lib/communications/normalized-storage.test.ts lib/data/discussion-security.test.ts app/manifest.test.ts",
     "test:media": "node --import tsx --test lib/media/*.test.ts lib/products/submission-validation.test.ts tests/integration/media-upload-flow.test.ts",
@@ -83,7 +83,8 @@
     "blog:release:preflight:production": "tsx scripts/blog-cms-release-preflight.ts --production",
     "test:blog-e2e": "playwright test tests/blog",
     "test:interactions": "node --import tsx --test lib/interactions/*.test.ts",
-    "test:resource": "node --experimental-test-module-mocks --import tsx --test lib/cache/*.test.ts lib/needs/list-query.test.ts lib/pagination/read-batches.test.ts lib/data/discovery-visibility.test.ts lib/data/entity-discussions.test.ts lib/data/need-workspace-paging.test.ts"
+    "test:resource": "node --experimental-test-module-mocks --import tsx --test lib/cache/*.test.ts lib/needs/list-query.test.ts lib/pagination/read-batches.test.ts lib/data/discovery-visibility.test.ts lib/data/entity-discussions.test.ts lib/data/need-workspace-paging.test.ts",
+    "test:dashboard": "node --import tsx --test lib/dashboard/resource-store.test.ts"
   },
   "dependencies": {
     "@prisma/client": "6.19.3",
@@ -93,7 +94,7 @@
     "bcryptjs": "3.0.3",
     "ioredis": "5.11.1",
     "lucide-react": "1.16.0",
-    "next": "16.4.2",
+    "next": "16.4.6",
     "prisma": "6.19.3",
     "react": "19.2.4",
     "react-dom": "19.2.4",
@@ -132,7 +133,7 @@
     "@playwright/test": "^1.54.1",
     "dotenv": "17.4.2",
     "eslint": "9.39.4",
-    "eslint-config-next": "16.4.2",
+    "eslint-config-next": "16.4.6",
     "tailwindcss": "4.3.0",
     "tsx": "4.22.4",
     "typescript": "5.9.3",

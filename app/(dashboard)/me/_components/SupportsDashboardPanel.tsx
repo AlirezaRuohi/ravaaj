@@ -1,10 +1,14 @@
 "use client";
 
+import { goToDashboardView } from "@/lib/dashboard/navigation";
+
+import { useDashboardResourceState } from "@/lib/dashboard/resource-context";
+
 
 
 import Link from "next/link";
 
-import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 
 
 import { emojiFor } from "@/lib/emoji-icon";
@@ -15,7 +19,6 @@ import { ResilientImage } from "@/components/media/ResilientImage";
 import { ModalPortal } from "@/components/dashboard/ModalPortal";
 import { showDashboardToast } from "@/components/dashboard/DashboardToast";
 import { fetchDashboardJson } from "@/lib/dashboard/client-request";
-import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { CardGridSkeleton, DashboardCollectionToolbar, Paginator, usePaginated, usePersistentCollectionView, type DashboardCollectionView } from "./DashboardCollectionUi";
 
 type Tone = "violet" | "emerald" | "sky" | "orange" | "rose" | "slate";
@@ -99,17 +102,6 @@ const toneClasses: Record<Tone, {
     dot: "bg-slate-400",
   },
 };
-
-function goToDashboardView(view: DashboardView, extraQuery?: string) {
-  if (typeof window === "undefined") return;
-  const base = view === "for-me" ? "/me" : `/me?view=${view}`;
-  const url = extraQuery ? `${base}${view === "for-me" ? "?" : "&"}${extraQuery}` : base;
-  // به ScrollManager بگو این popstateِ مصنوعی forward است (back نیست) تا موقعیت را بازنگرداند.
-  (window as unknown as { __ravajSkipScrollPop?: boolean }).__ravajSkipScrollPop = true;
-  window.history.pushState(null, "", url);
-  window.dispatchEvent(new PopStateEvent("popstate"));
-  window.scrollTo(0, 0); // viewِ جدیدِ داشبورد → بالای صفحه
-}
 
 function cn(...classes: Array<string | false | null | undefined>) {
   return classes.filter(Boolean).join(" ");
@@ -296,28 +288,13 @@ type RemovableType = "save" | "support" | "follow";
 
 const LIST_KEY: Record<RemovableType, "saved" | "supported" | "following"> = { save: "saved", support: "supported", follow: "following" };
 
+function decodeInteractions(data: Partial<MyInteractions>): MyInteractions {
+  return { saved: data.saved ?? [], supported: data.supported ?? [], following: data.following ?? [], voted: data.voted ?? [], reminders: data.reminders ?? [] };
+}
+
 function useMyInteractions() {
-  const [data, setData] = useState<MyInteractions>(EMPTY_INTERACTIONS);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState("");
-
-  const reload = useCallback(async () => {
-    setLoading(true);
-    setLoadError("");
-    try {
-      const payload = await fetchDashboardJson<Partial<MyInteractions>>("/api/me/interactions", {}, { dedupe: false });
-      setData({
-        saved: payload.saved ?? [], supported: payload.supported ?? [],
-        following: payload.following ?? [], voted: payload.voted ?? [], reminders: payload.reminders ?? [],
-      });
-    } catch (error) {
-      setLoadError(error instanceof Error ? error.message : "دریافت تعامل‌ها انجام نشد.");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => scheduleEffectTask(() => { void reload(); }), [reload]);
+  const resource = useDashboardResourceState("/api/me/interactions", EMPTY_INTERACTIONS, decodeInteractions);
+  const { value: data, setValue: setData, loading, errorMessage: loadError, reload } = resource;
 
   const removeInteraction = async (type: RemovableType, item: InteractionItem) => {
     try {

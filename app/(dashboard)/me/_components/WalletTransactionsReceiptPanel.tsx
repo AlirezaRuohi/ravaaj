@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+import { useDashboardResource } from "@/lib/dashboard/resource-context";
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -36,7 +37,6 @@ type WalletTransaction = {
 
 type WalletPayload = {
   transactions?: WalletTransaction[];
-  message?: string;
 };
 
 type FilterKey = "all" | "credit" | "debit" | "reserved" | "refund" | "pending" | "failed";
@@ -66,38 +66,15 @@ function statusClass(status: string) {
   return "bg-slate-100 text-slate-700";
 }
 
+const EMPTY_TRANSACTIONS: WalletTransaction[] = [];
+
 export function WalletTransactionsReceiptPanel() {
-  const [rows, setRows] = useState<WalletTransaction[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const resource = useDashboardResource<WalletPayload>("/api/me/wallet?take=100", 5_000);
+  const { loading, errorMessage: error } = resource;
+  const rows = resource.data?.transactions ?? EMPTY_TRANSACTIONS;
   const [filter, setFilter] = useState<FilterKey>("all");
   const [query, setQuery] = useState("");
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [reloadVersion, setReloadVersion] = useState(0);
-
-  useEffect(() => {
-    const controller = new AbortController();
-
-    fetch("/api/me/wallet?take=100", {
-      credentials: "include",
-      cache: "no-store",
-      signal: controller.signal,
-    })
-      .then(async (response) => {
-        const payload = (await response.json().catch(() => ({}))) as WalletPayload;
-        if (!response.ok) throw new Error(payload.message || "گردش کیف پول دریافت نشد.");
-        setRows(Array.isArray(payload.transactions) ? payload.transactions : []);
-      })
-      .catch((cause) => {
-        if (!controller.signal.aborted) {
-          setError(cause instanceof Error ? cause.message : "گردش کیف پول دریافت نشد.");
-        }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
-      });
-    return () => controller.abort();
-  }, [reloadVersion]);
 
   const transactions = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
@@ -165,7 +142,7 @@ export function WalletTransactionsReceiptPanel() {
       {loading ? (
         <div className="grid min-h-40 place-items-center"><Loader2 className="h-6 w-6 animate-spin text-violet-600" /></div>
       ) : error ? (
-        <div role="alert" className="mt-4 rounded-2xl bg-rose-50 px-4 py-5 text-center text-xs font-black leading-6 text-rose-600"><p>{error}</p><button type="button" onClick={() => { setLoading(true); setError(""); setReloadVersion((v) => v + 1); }} className="mt-3 min-h-11 rounded-xl bg-white px-4 text-rose-700">تلاش دوباره</button></div>
+        <div role="alert" className="mt-4 rounded-2xl bg-rose-50 px-4 py-5 text-center text-xs font-black leading-6 text-rose-600"><p>{error}</p><button type="button" onClick={() => void resource.reload()} className="mt-3 min-h-11 rounded-xl bg-white px-4 text-rose-700">تلاش دوباره</button></div>
       ) : transactions.length === 0 ? (
         <p className="mt-4 rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-7 text-center text-sm font-bold text-slate-400">
           گردش کیف پولی با این فیلتر پیدا نشد.
