@@ -1,5 +1,9 @@
 "use client";
 
+import { goToDashboardView } from "@/lib/dashboard/navigation";
+
+import { useDashboardResourceState } from "@/lib/dashboard/resource-context";
+
 
 
 
@@ -45,7 +49,7 @@ import {
 } from "lucide-react";
 
 import { showDashboardToast } from "@/components/dashboard/DashboardToast";
-import { fetchDashboardJson } from "@/lib/dashboard/client-request";
+import { dashboardFetch as fetch, fetchDashboardJson } from "@/lib/dashboard/client-request";
 import { ModalPortal } from "@/components/dashboard/ModalPortal";
 
 type Tone = "violet" | "emerald" | "sky" | "orange" | "rose" | "slate";
@@ -129,17 +133,6 @@ const toneClasses: Record<Tone, {
     dot: "bg-slate-400",
   },
 };
-
-function goToDashboardView(view: DashboardView, extraQuery?: string) {
-  if (typeof window === "undefined") return;
-  const base = view === "for-me" ? "/me" : `/me?view=${view}`;
-  const url = extraQuery ? `${base}${view === "for-me" ? "?" : "&"}${extraQuery}` : base;
-  // به ScrollManager بگو این popstateِ مصنوعی forward است (back نیست) تا موقعیت را بازنگرداند.
-  (window as unknown as { __ravajSkipScrollPop?: boolean }).__ravajSkipScrollPop = true;
-  window.history.pushState(null, "", url);
-  window.dispatchEvent(new PopStateEvent("popstate"));
-  window.scrollTo(0, 0); // viewِ جدیدِ داشبورد → بالای صفحه
-}
 
 function cn(...classes: Array<string | false | null | undefined>) {
   return classes.filter(Boolean).join(" ");
@@ -548,14 +541,15 @@ function CampaignManageDetail({ item, onBack, onEdit, onDelete }: { item: MyCamp
 type CampaignCollectionView = "grid" | "list";
 const CAMPAIGN_VIEW_STORAGE_KEY = "rawag:dashboard:campaign-view";
 
+const EMPTY_CAMPAIGNS: MyCampaign[] = [];
+function decodeCampaigns(data: { campaigns?: MyCampaign[] }) { return data.campaigns ?? EMPTY_CAMPAIGNS; }
+
 function CampaignsDashboardPanel() {
   const searchParams = useSearchParams();
   const workspaceId = searchParams.get("workspace")?.trim() || "";
   const campaignPanelActiveRef = useRef(true);
-  const [campaigns, setCampaigns] = useState<MyCampaign[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState("");
-  const [reloadVersion, setReloadVersion] = useState(0);
+  const resource = useDashboardResourceState("/api/me/campaigns", EMPTY_CAMPAIGNS, decodeCampaigns, 30_000, workspaceId);
+  const { value: campaigns, setValue: setCampaigns, loading, errorMessage: loadError } = resource;
   const [confirmDel, setConfirmDel] = useState<MyCampaign | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
   const [campaignView, setCampaignView] = useState<CampaignCollectionView>(() => {
@@ -567,32 +561,10 @@ function CampaignsDashboardPanel() {
 
   // وقتی وضعیتِ هدیه از صفحهٔ مدیریت عوض می‌شود، فهرست و آیتمِ انتخاب‌شده را هم‌گام نگه می‌داریم.
 
-  useEffect(() => () => {
-    campaignPanelActiveRef.current = false;
-  }, []);
-
   useEffect(() => {
-    let active = true;
-    const query = workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : "";
-    fetch("/api/me/campaigns" + query, { credentials: "include", cache: "no-store" })
-      .then(async (r) => {
-        const data = await r.json().catch(() => ({})) as { campaigns?: MyCampaign[]; workspaceId?: string | null; message?: string };
-        if (!r.ok) throw new Error(data.message || "دریافت همراهی‌های این هویت انجام نشد.");
-        if (workspaceId && data.workspaceId !== workspaceId) throw new Error("پاسخ همراهی‌ها با هویت انتخاب‌شده هم‌خوان نیست.");
-        return data;
-      })
-      .then((d) => {
-        if (!active) return;
-        const nextCampaigns = (d.campaigns ?? []) as MyCampaign[];
-        setCampaigns(nextCampaigns);
-        setLoadError("");
-        setLoading(false);
-      })
-      .catch((cause) => { if (active) { setLoadError(cause instanceof Error ? cause.message : "دریافت همراهی‌ها انجام نشد."); setLoading(false); } });
-    return () => {
-      active = false;
-    };
-  }, [workspaceId, reloadVersion]);
+    campaignPanelActiveRef.current = true;
+    return () => { campaignPanelActiveRef.current = false; };
+  }, []);
 
   const doDelete = async () => {
     if (!confirmDel || removing) return;
@@ -676,7 +648,7 @@ function CampaignsDashboardPanel() {
           <button type="button" onClick={() => window.location.assign(dashboardQuery)} className="mt-3 min-h-10 rounded-xl border border-amber-200 bg-white px-4 text-xs font-black text-amber-900">بازگشت به همراهی‌های من</button>
         </div>
       ) : null}
-      {loadError ? <div role="alert" className="dashboard-card rounded-2xl border border-rose-100 bg-rose-50 p-5 text-center"><p className="text-sm font-black text-rose-700">{loadError}</p><button type="button" onClick={() => { setLoading(true); setLoadError(""); setReloadVersion((v) => v + 1); }} className="mt-3 min-h-11 rounded-xl bg-white px-4 text-xs font-black text-rose-700">تلاش دوباره</button></div> : <>
+      {loadError ? <div role="alert" className="dashboard-card rounded-2xl border border-rose-100 bg-rose-50 p-5 text-center"><p className="text-sm font-black text-rose-700">{loadError}</p><button type="button" onClick={() => void resource.reload()} className="mt-3 min-h-11 rounded-xl bg-white px-4 text-xs font-black text-rose-700">تلاش دوباره</button></div> : <>
       {loading ? <CardGridSkeleton compact /> : <DashboardMetricCards
         items={[
           { label: "همراهی‌ها", value: toFa(campaigns.length), detail: "ثبت‌شده توسط تو", icon: Rocket, tone: "violet" },

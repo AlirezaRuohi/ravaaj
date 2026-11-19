@@ -1,5 +1,7 @@
 "use client";
 
+import { dashboardFetch as fetch } from "@/lib/dashboard/client-request";
+
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import SlugField from "@/components/forms/SlugField";

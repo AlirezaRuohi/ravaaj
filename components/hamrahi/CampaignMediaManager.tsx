@@ -1,4 +1,6 @@
 "use client";
+
+import { dashboardFetch as fetch } from "@/lib/dashboard/client-request";
 import { FileDropPasteArea } from "@/components/media/FileDropPasteArea";
 
 import { uploadManagedMedia } from "@/lib/media/client-upload";

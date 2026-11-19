@@ -1,5 +1,7 @@
 "use client";
 
+import { useDashboardResource } from "@/lib/dashboard/resource-context";
+
 import Link from "next/link";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -313,9 +315,8 @@ function campaignHasDeliveryInProgress(campaign: TrackedCampaign) {
 
 function CampaignTrackingDashboardPanel() {
   const returnStateRef = useRef<ReturnType<typeof readTrackingReturnState> | null>(null);
-  const [campaigns, setCampaigns] = useState<TrackedCampaign[] | null>(null);
-  const [loadError, setLoadError] = useState("");
-  const [reloadVersion, setReloadVersion] = useState(0);
+  const resource = useDashboardResource<{ campaigns?: TrackedCampaign[] }>("/api/me/campaign-tracking", 15_000);
+  const campaigns = resource.data?.campaigns;
   const [query, setQuery] = useState("");
   const [activeTab, setActiveTab] = useState<CampaignTrackingTab>("all");
   const [view, setView] = usePersistentCollectionView("rawag-supported-campaign-layout");
@@ -331,20 +332,8 @@ function CampaignTrackingDashboardPanel() {
     });
   }, []);
 
-  useEffect(() => {
-    let active = true;
-    fetch("/api/me/campaign-tracking", { credentials: "include" })
-      .then(async (response) => {
-        const body = await response.json().catch(() => ({})) as { campaigns?: TrackedCampaign[]; message?: string; error?: string; ok?: boolean };
-        if (!response.ok || body.ok === false) throw new Error(body.message || body.error || "دریافت همراهی‌های پیگیری‌شده ناموفق بود.");
-        if (active) setCampaigns(Array.isArray(body.campaigns) ? body.campaigns : []);
-      })
-      .catch((cause) => { if (active) setLoadError(cause instanceof Error ? cause.message : "دریافت پیگیری‌ها ناموفق بود."); });
-    return () => { active = false; };
-  }, [reloadVersion]);
-
   const list = campaigns ?? [];
-  const loading = campaigns === null && !loadError;
+  const { loading, errorMessage: loadError } = resource;
   const totalContribution = useMemo(
     () => list.reduce((sum, campaign) => sum + campaign.myContribution, 0),
     [list],
@@ -408,7 +397,7 @@ function CampaignTrackingDashboardPanel() {
   return (
     <div className="dashboard-panel-enter space-y-5">
       <TabPageHeader />
-      {loadError ? <div role="alert" className="dashboard-card rounded-2xl border border-rose-100 bg-rose-50 p-5 text-center"><p className="text-sm font-black text-rose-700">{loadError}</p><button type="button" onClick={() => { setCampaigns(null); setLoadError(""); setReloadVersion((v) => v + 1); }} className="mt-3 min-h-11 rounded-xl bg-white px-4 text-xs font-black text-rose-700">تلاش دوباره</button></div> : null}
+      {loadError ? <div role="alert" className="dashboard-card rounded-2xl border border-rose-100 bg-rose-50 p-5 text-center"><p className="text-sm font-black text-rose-700">{loadError}</p><button type="button" onClick={() => void resource.reload()} className="mt-3 min-h-11 rounded-xl bg-white px-4 text-xs font-black text-rose-700">تلاش دوباره</button></div> : null}
       {!loadError ? <>
       <DashboardMetricCards
         items={[

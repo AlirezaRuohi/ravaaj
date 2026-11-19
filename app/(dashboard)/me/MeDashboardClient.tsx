@@ -1,5 +1,10 @@
 "use client";
 
+import { type Tone, toFa, cn, toneClasses, type WorkItem, type ProductGalleryItem, type ProductDashboardItem, normalizeProductGallery, normalizeProductBadgesForDashboard, normalizeProductUpdatesForDashboard, dashboardStringList, normalizeProductFaqForDashboard, PRODUCT_SHORT_DESCRIPTION_MAX_LENGTH, PRODUCT_DESCRIPTION_MAX_LENGTH, ConfirmDeleteModal, DashboardEditTextArea, DashboardEditInput, DashboardEditSelect } from "./_components/DashboardShared";
+
+
+import { useDashboardResource, useDashboardResourceState } from "@/lib/dashboard/resource-context";
+
 import MoneyInput from "@/components/forms/MoneyInput";
 import { isValidTextInput } from "@/lib/validation/input-validation";
 import { getPublicSiteUrl } from "@/lib/site-url";
@@ -39,7 +44,8 @@ import { clearHeaderUserSnapshot } from "@/lib/hooks/useHeaderUser";
 import { useHasMounted } from "@/lib/hooks/useHasMounted";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
 import { discussionAnchorId } from "@/lib/discussion-deep-link";
-import { DashboardRequestError, fetchDashboardJson } from "@/lib/dashboard/client-request";
+import { dashboardViewUrl, goToDashboardView, updateDashboardQuery } from "@/lib/dashboard/navigation";
+import { DashboardRequestError, dashboardFetch, fetchDashboardJson } from "@/lib/dashboard/client-request";
 import { emojiFor } from "@/lib/emoji-icon";
 import { IdentityAvatar } from "@/components/identity/IdentityAvatar";
 import { CONTENT_CATEGORIES, NEED_TAG_LIMIT, NEED_TAG_SUGGESTIONS, NEED_URGENCY_OPTIONS, normalizeNeedTags, normalizeNeedUrgency } from "@/lib/content-taxonomy";
@@ -216,8 +222,6 @@ type RemovableType = "save" | "support" | "follow";
 const LIST_KEY: Record<RemovableType, "saved" | "supported" | "following"> = { save: "saved", support: "supported", follow: "following" };
 
 
-type Tone = "violet" | "emerald" | "sky" | "orange" | "rose" | "slate";
-
 type DashboardView =
   | "for-me"
   | "products"
@@ -352,68 +356,8 @@ type SidebarNavGroup = {
 };
 
 
-
-
-
 const MASCOT_IMAGE_SRC = "/images/me/cheerful-purple-mascot.webp";
 
-const toneClasses: Record<Tone, {
-  soft: string;
-  text: string;
-  border: string;
-  icon: string;
-  glow: string;
-  dot: string;
-}> = {
-  violet: {
-    soft: "bg-violet-50",
-    text: "text-violet-700",
-    border: "border-violet-100",
-    icon: "bg-violet-600 text-white",
-    glow: "shadow-violet-100",
-    dot: "bg-violet-600",
-  },
-  emerald: {
-    soft: "bg-emerald-50",
-    text: "text-emerald-700",
-    border: "border-emerald-100",
-    icon: "bg-emerald-500 text-white",
-    glow: "shadow-emerald-100",
-    dot: "bg-emerald-500",
-  },
-  sky: {
-    soft: "bg-sky-50",
-    text: "text-sky-700",
-    border: "border-sky-100",
-    icon: "bg-sky-500 text-white",
-    glow: "shadow-sky-100",
-    dot: "bg-sky-500",
-  },
-  orange: {
-    soft: "bg-orange-50",
-    text: "text-orange-700",
-    border: "border-orange-100",
-    icon: "bg-orange-500 text-white",
-    glow: "shadow-orange-100",
-    dot: "bg-orange-500",
-  },
-  rose: {
-    soft: "bg-rose-50",
-    text: "text-rose-700",
-    border: "border-rose-100",
-    icon: "bg-rose-500 text-white",
-    glow: "shadow-rose-100",
-    dot: "bg-rose-500",
-  },
-  slate: {
-    soft: "bg-slate-50",
-    text: "text-slate-700",
-    border: "border-slate-100",
-    icon: "bg-slate-700 text-white",
-    glow: "shadow-slate-100",
-    dot: "bg-slate-400",
-  },
-};
 
 const sidebarHomeItem: NavItem = { id: "for-me", title: "نمای کلی", icon: Home };
 const sidebarAccountItem: NavItem = { id: "account", title: "حساب من", icon: User };
@@ -494,32 +438,6 @@ function goToDashboardRoute(href: string) {
   window.location.assign(target.pathname + target.search + target.hash);
 }
 
-// ناوبری داخلیِ داشبورد از هر کامپوننتی، بدون prop-drilling: URL را عوض می‌کند و
-// همان listenerِ popstate که در صفحه ثبت شده، تبِ فعال را همگام می‌کند. (کلیکِ
-// <Link> به همان مسیرِ /me به‌تنهایی تبِ فعال را عوض نمی‌کرد چون فقط روی mount/popstate سینک می‌شود.)
-function goToDashboardView(view: DashboardView, extraQuery?: string) {
-  if (typeof window === "undefined") return;
-  const currentParams = new URLSearchParams(window.location.search);
-  const nextParams = new URLSearchParams();
-  if (view !== "for-me") nextParams.set("view", view);
-
-  const workspaceId = currentParams.get("workspace")?.trim();
-  if (workspaceId) nextParams.set("workspace", workspaceId);
-
-  if (extraQuery) {
-    const extra = new URLSearchParams(extraQuery);
-    extra.forEach((value, key) => nextParams.set(key, value));
-  }
-
-  const query = nextParams.toString();
-  const url = `/me${query ? `?${query}` : ""}`;
-  // به ScrollManager بگو این popstateِ مصنوعی forward است (back نیست) تا موقعیت را بازنگرداند.
-  (window as unknown as { __ravajSkipScrollPop?: boolean }).__ravajSkipScrollPop = true;
-  window.history.pushState(null, "", url);
-  window.dispatchEvent(new PopStateEvent("popstate"));
-  window.scrollTo(0, 0); // viewِ جدیدِ داشبورد → بالای صفحه
-}
-
 function dashboardViewFromHref(href: string): DashboardView | null {
   if (typeof window === "undefined") return null;
 
@@ -579,9 +497,6 @@ const SHORTCUT_META: Record<ShortcutView, { label: string; description: string; 
   support: { label: "پشتیبانی", description: "درخواست‌ها و پاسخ‌های پشتیبانی", icon: LifeBuoy, tone: "rose" },
 };
 
-function cn(...classes: Array<string | false | null | undefined>) {
-  return classes.filter(Boolean).join(" ");
-}
 
 function MascotImage() {
   const [hasError, setHasError] = useState(false);
@@ -693,7 +608,7 @@ export default function RavajDashboardTabletHeadersFixedPage({
       window.removeEventListener("ravaj:notifications-changed", loadBadges);
       window.removeEventListener("ravaj:notifications-sync", handleNotificationSync as EventListener);
     };
-  }, [activeView, embedded]);
+  }, [embedded]);
 
   // فقط اسکلتِ بارگذاری (پیش از رسیدنِ متریک واقعی) — هیچ عددِ فیکی نشان داده نمی‌شود.
   const todayStats = useMemo(
@@ -754,13 +669,12 @@ export default function RavajDashboardTabletHeadersFixedPage({
       </div>
 
 
-
       <LogoutConfirmModal
         open={logoutModalOpen}
         onClose={() => setLogoutModalOpen(false)}
         onConfirm={async () => {
           try {
-            await fetch("/api/auth/logout", { method: "POST", credentials: "include" });
+            await dashboardFetch("/api/auth/logout", { method: "POST", credentials: "include" });
           } finally {
             clearHeaderUserSnapshot();
             window.location.href = "/";
@@ -934,6 +848,13 @@ function DashboardTabContent({
   }
 }
 
+function DashboardLoadError({ message, retry }: { message: string; retry: () => Promise<unknown> }) {
+  return message ? <div role="alert" className="dashboard-card rounded-2xl border border-rose-100 bg-rose-50 p-5 text-center">
+    <p className="text-sm font-black text-rose-700">{message}</p>
+    <button type="button" onClick={() => void retry()} className="mt-3 min-h-11 rounded-xl bg-white px-4 text-xs font-black text-rose-700">تلاش دوباره</button>
+  </div> : null;
+}
+
 type OverviewMetrics = { products: number; needs: number; campaigns: number; paymentsCount: number; paymentsTotal: number; discussions: number; replies: number; interactions: number; unreadNotifications: number };
 type OverviewActivity = { kind: string; title: string; detail: string; href: string | null; orderCode?: string | null; createdAt: string };
 
@@ -954,37 +875,22 @@ function ForMeDashboardPanel({
 }: {
   todayStats: Array<{ label: string; value: string; icon: LucideIcon; tone: Tone }>;
 }) {
-  const [metrics, setMetrics] = useState<OverviewMetrics | null>(null);
-  const [activity, setActivity] = useState<OverviewActivity[]>([]);
-
-  const loadOverview = useCallback(() => {
-    return fetchDashboardJson<{ metrics?: OverviewMetrics; activity?: OverviewActivity[] }>("/api/me/overview")
-      .then((data) => {
-        setMetrics(data.metrics ?? EMPTY_OVERVIEW_METRICS);
-        setActivity(Array.isArray(data.activity) ? data.activity : []);
-      })
-      .catch(() => {
-        setMetrics(EMPTY_OVERVIEW_METRICS);
-        setActivity([]);
-      });
-  }, []);
-
+  const workspaceId = useSearchParams().get("workspace")?.trim();
+  const overview = useDashboardResource<{ metrics?: OverviewMetrics; activity?: OverviewActivity[] }>("/api/me/overview", 30_000, workspaceId);
+  const [unreadUpdate, setUnreadUpdate] = useState<{ source: typeof overview.data; unread: number }>();
   useEffect(() => {
-    let active = true;
-    const run = () => {
-      if (!active) return;
-      void loadOverview();
+    const sync = (event: Event) => {
+      const unread = (event as CustomEvent<{ unread?: number }>).detail?.unread;
+      if (typeof unread === "number") setUnreadUpdate(current =>
+        current?.source === overview.data && current?.unread === unread ? current : { source: overview.data, unread });
     };
-    const cancelInitialLoad = scheduleEffectTask(run);
-    window.addEventListener("ravaj:notifications-changed", run);
-    window.addEventListener("ravaj:notifications-sync", run);
-    return () => {
-      active = false;
-      cancelInitialLoad();
-      window.removeEventListener("ravaj:notifications-changed", run);
-      window.removeEventListener("ravaj:notifications-sync", run);
-    };
-  }, [loadOverview]);
+    window.addEventListener("ravaj:notifications-sync", sync);
+    return () => window.removeEventListener("ravaj:notifications-sync", sync);
+  }, [overview.data]);
+  const original = overview.data?.metrics;
+  const metrics = original && unreadUpdate && unreadUpdate.source === overview.data
+    ? { ...original, unreadNotifications: unreadUpdate.unread } : original ?? null;
+  const activity = overview.data?.activity ?? [];
 
   const realStats = metrics
     ? [
@@ -997,6 +903,7 @@ function ForMeDashboardPanel({
 
   return (
     <div className="dashboard-panel-enter space-y-6">
+      <DashboardLoadError message={overview.errorMessage} retry={overview.reload} />
       <WelcomeHero stats={realStats} />
 
       <ForMeCompactActions />
@@ -1080,25 +987,16 @@ function ForMeActivityFeed({ activity }: { activity: OverviewActivity[] }) {
 }
 
 
+function decodeShortcuts(data: { shortcuts?: ShortcutView[] }) {
+  return Array.isArray(data.shortcuts) && data.shortcuts.length > 0 ? data.shortcuts : DEFAULT_SHORTCUTS;
+}
+
 function ForMeCompactActions() {
   // میان‌برهای «دسترسی سریع» را از سرور می‌خوانیم؛ کاربر خودش می‌تواند تا MAX_SHORTCUTS مورد انتخاب کند.
-  const [views, setViews] = useState<ShortcutView[] | null>(null);
+  const resource = useDashboardResourceState("/api/me/shortcuts", null as ShortcutView[] | null, decodeShortcuts, 300_000);
+  const views = resource.value ?? (resource.loading ? null : DEFAULT_SHORTCUTS);
+  const setViews = resource.setValue;
   const [editing, setEditing] = useState(false);
-
-  useEffect(() => {
-    let active = true;
-    fetchDashboardJson<{ shortcuts?: ShortcutView[] }>("/api/me/shortcuts")
-      .then((data) => {
-        if (!active) return;
-        setViews(Array.isArray(data.shortcuts) && data.shortcuts.length > 0 ? data.shortcuts : DEFAULT_SHORTCUTS);
-      })
-      .catch(() => {
-        if (active) setViews(DEFAULT_SHORTCUTS);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
 
   return (
     <section className="dashboard-card p-3 sm:p-4">
@@ -1208,7 +1106,7 @@ function QuickAccessEditor({
     setSaving(true);
     setError(null);
     try {
-      const res = await fetch("/api/me/shortcuts", {
+      const res = await dashboardFetch("/api/me/shortcuts", {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
@@ -1354,16 +1252,6 @@ function ForMeSidePanel() {
   );
 }
 
-
-type WorkItem = {
-  title: string;
-  subtitle: string;
-  status: string;
-  meta: string;
-  icon: LucideIcon;
-  tone: Tone;
-  action: string;
-};
 
 function TabPageHeader({
   eyebrow,
@@ -1532,381 +1420,7 @@ type ProductSortMode = "latest" | "needsAction" | "published" | "requests";
 type ProductCollectionTab = "all" | "live" | "review" | "action";
 
 const PRODUCT_TAGLINE_MAX_LENGTH = 60;
-const PRODUCT_SHORT_DESCRIPTION_MAX_LENGTH = 180;
-const PRODUCT_DESCRIPTION_MAX_LENGTH = 2000;
 
-type ProductDashboardItem = WorkItem & {
-  updatedAt: number;
-  requests: number;
-  priority: number;
-  slug: string;
-  name: string;
-  tagline: string;
-  shortDescription: string;
-  category: string;
-  stage: string;
-  description: string;
-  rawStatus: string;
-  needsEditNote: string;
-  votes: number;
-  saves: number;
-  reactions: number;
-  discussions: number;
-  supports: number;
-  followers: number;
-  cover: string;
-  iconImage: string;
-  videoUrl: string;
-  gallery: ProductGalleryItem[];
-  badges: ProductBadgeItem[];
-  updates: ProductUpdateItem[];
-  relatedProducts: string[];
-  website: string;
-  demoUrl: string;
-  purchaseUrl: string;
-  platform: string;
-  language: string;
-  accessModel: string;
-  launchAt: string;
-  scheduledAt: string;
-  price: string;
-  priceNote: string;
-  problem: string;
-  solution: string;
-  competitiveAdvantage: string;
-  businessModel: string;
-  targetMarkets: string;
-  tags: string[];
-  contactMethods: string[];
-  email: string;
-  telegram: string;
-  socialNetwork: string;
-  socialUrl: string;
-  phone: string;
-  allowVotes: boolean;
-  allowDiscussions: boolean;
-  allowSupport: boolean;
-  features: string[];
-  suitableFor: string[];
-  faq: ProductFaqItem[];
-  relatedLinks: string;
-  notes: string;
-  createdAtISO: string;
-};
-
-type ProductManageDiscussion = {
-  id: string;
-  user: string;
-  role: string;
-  question: string;
-  likes: number;
-  time: string;
-  replies: Array<{ user: string; role: string; text: string }>;
-};
-
-type ProductGalleryItem = { src: string; alt?: string; title?: string; type?: string };
-type ProductBadgeItem = { title: string; description?: string; imageUrl?: string; link?: string; type?: string };
-type ProductUpdateItem = { id?: string; title: string; type: string; date: string; description: string };
-type ProductFaqItem = { question: string; answer: string };
-type ProductEditValues = {
-  name: string;
-  tagline: string;
-  shortDescription: string;
-  description: string;
-  category: string;
-  stage: string;
-  platform: string;
-  language: string;
-  accessModel: string;
-  website: string;
-  demoUrl: string;
-  purchaseUrl: string;
-  launchAt: string;
-  scheduledAt: string;
-  price: string;
-  priceNote: string;
-  problem: string;
-  solution: string;
-  competitiveAdvantage: string;
-  businessModel: string;
-  targetMarkets: string;
-  tags: string[];
-  contactMethods: string[];
-  email: string;
-  telegram: string;
-  socialNetwork: string;
-  socialUrl: string;
-  phone: string;
-  allowVotes: boolean;
-  allowDiscussions: boolean;
-  allowSupport: boolean;
-  features: string[];
-  suitableFor: string[];
-  faq: ProductFaqItem[];
-  badges: ProductBadgeItem[];
-  relatedProducts: string[];
-  relatedLinks: string;
-  notes: string;
-};
-type ProductOptionItem = { slug: string; name: string; tagline?: string; cover?: string; icon?: string; category?: string };
-
-
-const PRODUCT_EDIT_CATEGORIES = ["کسب‌وکار و بهره‌وری", "بازاریابی و فروش", "برنامه‌نویسی و فناوری", "طراحی و تولید محتوا", "آموزش و یادگیری", "مالی و حسابداری", "سلامت و سبک زندگی", "بازی و سرگرمی", "ارتباطات و شبکه‌های اجتماعی", "ابزارها و خدمات آنلاین"];
-const PRODUCT_EDIT_STAGES = ["ایده اولیه", "در حال ساخت", "نسخه آزمایشی", "آماده عرضه"];
-const PRODUCT_EDIT_LANGUAGES = ["فارسی", "انگلیسی", "فارسی و انگلیسی", "چندزبانه", "وابسته به بازار هدف"];
-const PRODUCT_EDIT_ACCESS_MODELS = ["رایگان", "پرداخت یک‌باره", "اشتراک ماهانه", "فریمیوم", "دعوت‌نامه‌ای", "سفارشی"];
-const PRODUCT_EDIT_BUSINESS_MODELS = ["فروش مستقیم", "اشتراک", "فریمیوم", "کمیسیون", "تبلیغات", "درآمد هنوز مشخص نیست"];
-const PRODUCT_EDIT_TARGET_MARKETS = ["ایران", "فارسی‌زبانان", "خاورمیانه", "بازار جهانی", "بازار محلی"];
-const PRODUCT_EDIT_SOCIAL_NETWORKS = ["تلگرام", "واتساپ", "اینستاگرام", "ایتا", "بله", "روبیکا"];
-const PRODUCT_EDIT_PLATFORMS = ["وب", "SaaS", "Android", "iOS", "Android و iOS", "PWA", "دسکتاپ", "موبایل", "افزونه مرورگر", "بات تلگرام", "API", "ویدیو", "متن", "صوت", "دوره آنلاین"];
-const PRODUCT_EDIT_DEFAULT_TAGS = ["نوآوری", "کسب‌وکار", "کاربردی"];
-const PRODUCT_EDIT_TAG_SUGGESTIONS: Record<string, string[]> = {
-  "اپلیکیشن موبایل": ["اپلیکیشن", "موبایل", "اندروید"],
-  "وب‌سایت و SaaS": ["SaaS", "اتوماسیون", "ابزار کسب‌وکار"],
-  "ابزار دیجیتال": ["ابزار دیجیتال", "بهره‌وری", "تحلیل داده"],
-  "محصول فیزیکی": ["محصول فیزیکی", "طراحی صنعتی", "روزمره"],
-  "خدمات": ["خدمات", "مشاوره", "پشتیبانی"],
-  "سخت‌افزار": ["سخت‌افزار", "IoT", "نمونه اولیه"],
-};
-
-type ProductUpdateTypeTone = "slate" | "violet" | "sky" | "rose" | "amber" | "indigo" | "blue" | "fuchsia";
-
-const PRODUCT_UPDATE_TYPE_OPTIONS: Array<{ label: string; icon: LucideIcon; tone: ProductUpdateTypeTone }> = [
-  { label: "گزارش پیشرفت", icon: ClipboardList, tone: "slate" },
-  { label: "ویژگی جدید", icon: Plus, tone: "violet" },
-  { label: "بهبود عملکرد", icon: Gauge, tone: "sky" },
-  { label: "رفع باگ", icon: ShieldCheck, tone: "rose" },
-  { label: "انتشار نسخه", icon: Rocket, tone: "indigo" },
-  { label: "خبر مهم", icon: Bell, tone: "amber" },
-  { label: "رشد کاربران", icon: TrendingUp, tone: "blue" },
-  { label: "رویداد/لانچ", icon: CalendarRange, tone: "fuchsia" },
-];
-
-const PRODUCT_UPDATE_TYPE_TONE_CLASSES: Record<ProductUpdateTypeTone, { icon: string; option: string; selected: string; check: string }> = {
-  slate: { icon: "bg-slate-100 text-slate-600", option: "hover:border-slate-200 hover:bg-slate-50", selected: "border-slate-300 bg-slate-100 text-slate-900 shadow-slate-100", check: "bg-slate-700 text-white" },
-  violet: { icon: "bg-violet-50 text-violet-600", option: "hover:border-violet-200 hover:bg-violet-50", selected: "border-violet-300 bg-violet-50 text-violet-800 shadow-violet-100", check: "bg-violet-600 text-white" },
-  sky: { icon: "bg-sky-50 text-sky-600", option: "hover:border-sky-200 hover:bg-sky-50", selected: "border-sky-300 bg-sky-50 text-sky-800 shadow-sky-100", check: "bg-sky-600 text-white" },
-  rose: { icon: "bg-rose-50 text-rose-600", option: "hover:border-rose-200 hover:bg-rose-50", selected: "border-rose-300 bg-rose-50 text-rose-800 shadow-rose-100", check: "bg-rose-600 text-white" },
-  amber: { icon: "bg-amber-50 text-amber-600", option: "hover:border-amber-200 hover:bg-amber-50", selected: "border-amber-300 bg-amber-50 text-amber-800 shadow-amber-100", check: "bg-amber-500 text-white" },
-  indigo: { icon: "bg-indigo-50 text-indigo-600", option: "hover:border-indigo-200 hover:bg-indigo-50", selected: "border-indigo-300 bg-indigo-50 text-indigo-800 shadow-indigo-100", check: "bg-indigo-600 text-white" },
-  blue: { icon: "bg-blue-50 text-blue-600", option: "hover:border-blue-200 hover:bg-blue-50", selected: "border-blue-300 bg-blue-50 text-blue-800 shadow-blue-100", check: "bg-blue-600 text-white" },
-  fuchsia: { icon: "bg-fuchsia-50 text-fuchsia-600", option: "hover:border-fuchsia-200 hover:bg-fuchsia-50", selected: "border-fuchsia-300 bg-fuchsia-50 text-fuchsia-800 shadow-fuchsia-100", check: "bg-fuchsia-600 text-white" },
-};
-
-const PRODUCT_UPDATE_BADGE_CLASSES: Record<string, string> = {
-  "گزارش پیشرفت": "bg-emerald-50 text-emerald-700 ring-emerald-100 group-hover:bg-emerald-600 group-hover:text-white",
-  "ویژگی جدید": "bg-violet-50 text-violet-700 ring-violet-100 group-hover:bg-violet-600 group-hover:text-white",
-  "بهبود عملکرد": "bg-sky-50 text-sky-700 ring-sky-100 group-hover:bg-sky-600 group-hover:text-white",
-  "رفع باگ": "bg-rose-50 text-rose-700 ring-rose-100 group-hover:bg-rose-600 group-hover:text-white",
-  "انتشار نسخه": "bg-indigo-50 text-indigo-700 ring-indigo-100 group-hover:bg-indigo-600 group-hover:text-white",
-  "خبر مهم": "bg-amber-50 text-amber-700 ring-amber-100 group-hover:bg-amber-500 group-hover:text-white",
-  "رشد کاربران": "bg-blue-50 text-blue-700 ring-blue-100 group-hover:bg-blue-600 group-hover:text-white",
-  "رویداد/لانچ": "bg-fuchsia-50 text-fuchsia-700 ring-fuchsia-100 group-hover:bg-fuchsia-600 group-hover:text-white",
-};
-
-const PRODUCT_BADGE_TYPE_OPTIONS: Array<{ label: string; hint: string; icon: LucideIcon; active: string; inactive: string; iconClass: string }> = [
-  { label: "مجوز", hint: "تأیید رسمی یا قانونی", icon: ShieldCheck, active: "border-emerald-300 bg-emerald-50 text-emerald-800 ring-emerald-100 shadow-emerald-100", inactive: "border-slate-100 bg-white text-slate-500 hover:border-emerald-200 hover:bg-emerald-50/70 hover:text-emerald-700", iconClass: "bg-emerald-100 text-emerald-700" },
-  { label: "گواهی", hint: "گواهی فنی، آموزشی یا تخصصی", icon: ClipboardList, active: "border-sky-300 bg-sky-50 text-sky-800 ring-sky-100 shadow-sky-100", inactive: "border-slate-100 bg-white text-slate-500 hover:border-sky-200 hover:bg-sky-50/70 hover:text-sky-700", iconClass: "bg-sky-100 text-sky-700" },
-  { label: "افتخار", hint: "دستاورد، جایزه یا انتخاب ویژه", icon: Award, active: "border-violet-300 bg-violet-50 text-violet-800 ring-violet-100 shadow-violet-100", inactive: "border-slate-100 bg-white text-slate-500 hover:border-violet-200 hover:bg-violet-50/70 hover:text-violet-700", iconClass: "bg-violet-100 text-violet-700" },
-];
-
-function getProductUpdateBadgeClass(value: string) {
-  return PRODUCT_UPDATE_BADGE_CLASSES[value.trim()] ?? "bg-slate-100 text-slate-600 ring-slate-200 group-hover:bg-slate-700 group-hover:text-white";
-}
-
-function BadgeTypeButtonGroup({ value, onChange }: { value: string; onChange: (value: string) => void }) {
-  const selectedValue = value.trim();
-  return (
-    <div className="rounded-2xl border border-violet-100 bg-white/70 p-2">
-      <p className="mb-2 text-[10px] font-black text-slate-500">نوع نشان را انتخاب کن</p>
-      <div className="grid gap-2 sm:grid-cols-3">
-        {PRODUCT_BADGE_TYPE_OPTIONS.map((option) => {
-          const selected = selectedValue === option.label;
-          const Icon = option.icon;
-          return (
-            <button
-              key={option.label}
-              type="button"
-              onClick={() => onChange(option.label)}
-              className={cn(
-                "group flex items-center gap-2 rounded-2xl border px-2.5 py-2 text-right shadow-sm ring-1 ring-transparent transition duration-300 hover:-translate-y-0.5 hover:shadow-md",
-                selected ? option.active : option.inactive,
-              )}
-            >
-              <span className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-xl transition duration-300 group-hover:rotate-6 group-hover:scale-105", selected ? option.iconClass : "bg-slate-50 text-slate-300 group-hover:bg-white")}>
-                <Icon className="h-4 w-4" />
-              </span>
-              <span className="min-w-0">
-                <span className="block text-[11px] font-black">{option.label}</span>
-                <span className="mt-0.5 block truncate text-[9px] font-bold opacity-70">{option.hint}</span>
-              </span>
-              {selected ? <CheckCircle2 className="mr-auto h-4 w-4 shrink-0" /> : null}
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-function getProductUpdateTypeMeta(value: string) {
-  return PRODUCT_UPDATE_TYPE_OPTIONS.find((option) => option.label === value.trim()) ?? { label: value.trim() || "انتخاب نوع آپدیت", icon: Star, tone: "slate" as ProductUpdateTypeTone };
-}
-
-function persianTodayDate() {
-  return new Date().toLocaleDateString("fa-IR", { year: "numeric", month: "long", day: "numeric" });
-}
-
-function normalizeProductOptionsForDashboard(value: unknown, currentSlug: string): ProductOptionItem[] {
-  const list = Array.isArray(value) ? value : [];
-  return list
-    .map((item): ProductOptionItem | null => {
-      if (!item || typeof item !== "object") return null;
-      const record = item as Record<string, unknown>;
-      const slug = typeof record.slug === "string" ? record.slug.trim() : "";
-      const name = typeof record.name === "string" ? record.name.trim() : typeof record.title === "string" ? record.title.trim() : "";
-      if (!slug || !name || slug === currentSlug) return null;
-      return {
-        slug,
-        name,
-        tagline: typeof record.tagline === "string" ? record.tagline.trim() : undefined,
-        cover: typeof record.cover === "string" ? record.cover.trim() : typeof record.coverImage === "string" ? record.coverImage.trim() : undefined,
-        icon: typeof record.icon === "string" ? record.icon.trim() : typeof record.iconImage === "string" ? record.iconImage.trim() : undefined,
-        category: typeof record.category === "string" ? record.category.trim() : undefined,
-      };
-    })
-    .filter((item): item is ProductOptionItem => item !== null);
-}
-
-function ProductUpdateTypePicker({ value, onChange }: { value: string; onChange: (value: string) => void }) {
-  const [open, setOpen] = useState(false);
-  const pickerRef = useRef<HTMLDivElement | null>(null);
-  const selectedValue = value.trim();
-  const selectedMeta = getProductUpdateTypeMeta(selectedValue);
-  const TriggerIcon = ClipboardList;
-
-  useEffect(() => {
-    if (!open) return;
-    const handlePointerDown = (event: PointerEvent) => {
-      if (!pickerRef.current?.contains(event.target as Node)) setOpen(false);
-    };
-    document.addEventListener("pointerdown", handlePointerDown);
-    return () => document.removeEventListener("pointerdown", handlePointerDown);
-  }, [open]);
-
-  return (
-    <div ref={pickerRef} className="relative rounded-2xl border border-slate-100 bg-slate-50/70 p-2">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        className={cn(
-          "group inline-flex w-full items-center justify-between gap-2 rounded-xl bg-white px-3 py-2 text-right text-[12px] font-black shadow-sm ring-1 ring-slate-100 transition duration-300 hover:-translate-y-0.5 hover:shadow-lg",
-          selectedValue ? "text-slate-900" : "text-slate-400",
-        )}
-      >
-        <span className="inline-flex items-center gap-2">
-          <span className={cn("grid h-7 w-7 place-items-center rounded-lg transition duration-300 group-hover:rotate-6 group-hover:scale-110", PRODUCT_UPDATE_TYPE_TONE_CLASSES[selectedMeta.tone].icon)}>
-            <TriggerIcon className="h-3.5 w-3.5" />
-          </span>
-          {selectedValue || "انتخاب نوع آپدیت"}
-        </span>
-        <ChevronDown className={cn("h-4 w-4 text-slate-400 transition duration-300", open && "rotate-180")} />
-      </button>
-      {open ? (
-        <div className="absolute inset-x-0 top-[calc(100%+8px)] z-30 overflow-hidden rounded-3xl border border-white/80 bg-white p-2 shadow-[0_24px_70px_rgba(15,23,42,0.18)] ring-1 ring-slate-100">
-          <div className="grid gap-1.5 sm:grid-cols-2">
-            {PRODUCT_UPDATE_TYPE_OPTIONS.map((option) => {
-              const selected = selectedValue === option.label;
-              const toneClass = PRODUCT_UPDATE_TYPE_TONE_CLASSES[option.tone];
-              return (
-                <button
-                  key={option.label}
-                  type="button"
-                  onClick={() => { onChange(option.label); setOpen(false); }}
-                  className={cn(
-                    "group inline-flex items-center justify-between gap-2 rounded-2xl border border-slate-100 bg-white px-3 py-2.5 text-[11px] font-black text-slate-700 shadow-sm ring-1 ring-transparent transition duration-300 hover:-translate-y-0.5 hover:shadow-md",
-                    selected ? toneClass.selected : toneClass.option,
-                  )}
-                >
-                  <span className="min-w-0 truncate">{option.label}</span>
-                  <span className={cn("grid h-6 w-6 shrink-0 place-items-center rounded-full transition duration-300", selected ? toneClass.check : "bg-slate-50 text-slate-300 group-hover:bg-white")}>
-                    <CheckCircle2 className={cn("h-3.5 w-3.5 transition duration-300", selected ? "scale-110 opacity-100" : "opacity-0 group-hover:opacity-60")} />
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-function hasExplicitProductBadgeFields(record: Record<string, unknown>): boolean {
-  return ["description", "desc", "imageUrl", "image", "src", "url", "link", "href", "type"].some((key) => Object.prototype.hasOwnProperty.call(record, key));
-}
-
-function normalizeProductBadgesForDashboard(value: unknown): ProductBadgeItem[] {
-  if (!Array.isArray(value)) return [];
-  return value
-    .map((item): ProductBadgeItem | null => {
-      // رشته‌ها و آبجکت‌های فقط-title از تگ‌های قدیمی محصول می‌آیند و نشان واقعی نیستند.
-      if (!item || typeof item !== "object" || Array.isArray(item)) return null;
-      const record = item as Record<string, unknown>;
-      const title = typeof record.title === "string" ? record.title.trim() : typeof record.name === "string" ? record.name.trim() : "";
-      if (!title || !hasExplicitProductBadgeFields(record)) return null;
-      return {
-        title,
-        description: typeof record.description === "string" ? record.description.trim() : undefined,
-        imageUrl: typeof record.imageUrl === "string" ? record.imageUrl.trim() : undefined,
-        link: typeof record.link === "string" ? record.link.trim() : undefined,
-        type: typeof record.type === "string" && record.type.trim() ? record.type.trim() : "نشان",
-      };
-    })
-    .filter((item): item is ProductBadgeItem => item !== null);
-}
-
-function normalizeProductUpdatesForDashboard(value: unknown): ProductUpdateItem[] {
-  if (!Array.isArray(value)) return [];
-  return value
-    .map((item): ProductUpdateItem | null => {
-      if (!item || typeof item !== "object") return null;
-      const record = item as Record<string, unknown>;
-      const title = typeof record.title === "string" ? record.title.trim() : "";
-      const description = typeof record.description === "string" ? record.description.trim() : typeof record.body === "string" ? record.body.trim() : "";
-      if (!title || !description) return null;
-      return {
-        id: typeof record.id === "string" ? record.id : undefined,
-        title,
-        type: typeof record.type === "string" && record.type.trim() ? record.type.trim() : "آپدیت",
-        date: typeof record.date === "string" && record.date.trim() ? record.date.trim() : "امروز",
-        description,
-      };
-    })
-    .filter((item): item is ProductUpdateItem => item !== null);
-}
-
-
-function normalizeProductFaqForDashboard(value: unknown): ProductFaqItem[] {
-  if (!Array.isArray(value)) return [];
-  return value
-    .map((item): ProductFaqItem | null => {
-      if (!item || typeof item !== "object" || Array.isArray(item)) return null;
-      const record = item as Record<string, unknown>;
-      const question = typeof record.question === "string" ? record.question.trim() : "";
-      const answer = typeof record.answer === "string" ? record.answer.trim() : "";
-      if (!question || !answer) return null;
-      return { question, answer };
-    })
-    .filter((item): item is ProductFaqItem => item !== null);
-}
-
-function dashboardListFromText(value: string): string[] {
-  return value
-    .split(/[\n\r،,؛;]/g)
-    .map((item) => item.trim())
-    .filter(Boolean);
-}
 
 function dashboardTextFromList(value: string[]): string {
   return value.join("\n");
@@ -1919,1929 +1433,16 @@ function dashboardNumericText(value: string): string {
     .replace(/\D/g, "");
 }
 
-function dashboardBoolean(value: unknown, fallback = false): boolean {
-  return typeof value === "boolean" ? value : fallback;
-}
-
-function dashboardStringList(value: unknown): string[] {
-  if (Array.isArray(value)) return value.map((item) => (typeof item === "string" ? item.trim() : String(item ?? "").trim())).filter(Boolean);
-  if (typeof value === "string") return dashboardListFromText(value);
-  return [];
-}
-
-function dashboardTextValue(value: unknown): string {
-  return typeof value === "string" ? value.trim() : "";
-}
-
-
-function uniqueStringList(values: string[]) {
-  return Array.from(new Set(values.map((item) => item.trim()).filter(Boolean)));
-}
-
-function normalizeProductEditValues(values: ProductEditValues): ProductEditValues {
-  return {
-    ...values,
-    name: values.name.trim(),
-    tagline: values.tagline.trim(),
-    shortDescription: values.shortDescription.trim(),
-    description: values.description.trim(),
-    category: values.category.trim(),
-    stage: values.stage.trim(),
-    platform: values.platform.trim(),
-    language: values.language.trim(),
-    accessModel: values.accessModel.trim(),
-    website: values.website.trim(),
-    demoUrl: values.demoUrl.trim(),
-    purchaseUrl: "",
-    launchAt: values.launchAt.trim(),
-    scheduledAt: values.scheduledAt.trim(),
-    price: "",
-    priceNote: "",
-    problem: values.problem.trim(),
-    solution: values.solution.trim(),
-    competitiveAdvantage: values.competitiveAdvantage.trim(),
-    businessModel: values.businessModel.trim(),
-    targetMarkets: values.targetMarkets.trim(),
-    tags: uniqueStringList(values.tags),
-    contactMethods: uniqueStringList(values.contactMethods),
-    socialNetwork: values.socialNetwork.trim(),
-    socialUrl: values.socialUrl.trim(),
-    features: uniqueStringList(values.features),
-    suitableFor: uniqueStringList(values.suitableFor),
-    relatedProducts: uniqueStringList(values.relatedProducts),
-    faq: values.faq.map((item) => ({ question: item.question.trim(), answer: item.answer.trim() })).filter((item) => item.question && item.answer).slice(0, 8),
-    badges: values.badges.map((item) => ({
-      title: item.title.trim(),
-      type: item.type?.trim() || "",
-      description: item.description?.trim() || "",
-      imageUrl: item.imageUrl?.trim() || "",
-      link: item.link?.trim() || "",
-    })).filter((item) => item.title).slice(0, 8),
-    notes: values.notes.trim(),
-  };
-}
-
-function productEditValuesFromItem(item: ProductDashboardItem): ProductEditValues {
-  return {
-    name: item.name ?? "",
-    tagline: item.tagline ?? "",
-    shortDescription: item.shortDescription ?? "",
-    description: item.description ?? "",
-    category: item.category ?? "",
-    stage: item.stage ?? "",
-    platform: item.platform ?? "",
-    language: item.language ?? "",
-    accessModel: item.accessModel ?? "",
-    website: item.website ?? "",
-    demoUrl: item.demoUrl ?? "",
-    purchaseUrl: item.purchaseUrl ?? "",
-    launchAt: item.launchAt ?? "",
-    scheduledAt: item.scheduledAt ?? "",
-    price: item.price ?? "",
-    priceNote: item.priceNote ?? "",
-    problem: item.problem ?? "",
-    solution: item.solution ?? "",
-    competitiveAdvantage: item.competitiveAdvantage ?? "",
-    businessModel: item.businessModel ?? "",
-    targetMarkets: item.targetMarkets ?? "",
-    tags: item.tags ?? [],
-    contactMethods: item.contactMethods ?? [],
-    email: item.email ?? "",
-    telegram: item.telegram ?? item.socialUrl ?? "",
-    socialNetwork: item.socialNetwork ?? "",
-    socialUrl: item.socialUrl ?? item.telegram ?? "",
-    phone: item.phone ?? "",
-    allowVotes: item.allowVotes ?? true,
-    allowDiscussions: item.allowDiscussions ?? true,
-    allowSupport: item.allowSupport ?? false,
-    features: item.features ?? [],
-    suitableFor: item.suitableFor ?? [],
-    faq: item.faq ?? [],
-    badges: item.badges ?? [],
-    relatedProducts: item.relatedProducts ?? [],
-    relatedLinks: "",
-    notes: item.notes ?? "",
-  };
-}
-
-function productEditValuesFromRecord(record: Record<string, unknown>, fallback: ProductDashboardItem): ProductEditValues {
-  const contact = (record.contact && typeof record.contact === "object" && !Array.isArray(record.contact) ? record.contact : {}) as Record<string, unknown>;
-  const engagement = (record.engagement && typeof record.engagement === "object" && !Array.isArray(record.engagement) ? record.engagement : {}) as Record<string, unknown>;
-  return normalizeProductEditValues({
-    ...productEditValuesFromItem(fallback),
-    name: dashboardTextValue(record.name) || fallback.name,
-    tagline: dashboardTextValue(record.tagline) || fallback.tagline,
-    shortDescription: dashboardTextValue(record.shortDescription ?? record.heroDescription ?? record.summary) || fallback.shortDescription,
-    description: dashboardTextValue(record.description) || fallback.description,
-    category: dashboardTextValue(record.category) || fallback.category,
-    stage: dashboardTextValue(record.stage) || fallback.stage,
-    platform: dashboardTextValue(record.platform) || fallback.platform,
-    language: dashboardTextValue(record.language) || fallback.language,
-    accessModel: dashboardTextValue(record.accessModel) || fallback.accessModel,
-    website: dashboardTextValue(record.officialUrl ?? record.website) || fallback.website,
-    demoUrl: dashboardTextValue(record.demoUrl) || fallback.demoUrl,
-    purchaseUrl: dashboardTextValue(contact.purchaseUrl ?? record.purchaseUrl) || fallback.purchaseUrl,
-    launchAt: dashboardTextValue(record.launchAt) || fallback.launchAt,
-    scheduledAt: dashboardTextValue(record.scheduledAt) || fallback.scheduledAt,
-    price: dashboardTextValue(record.price ?? record.priceLabel) || fallback.price,
-    priceNote: dashboardTextValue(record.priceNote) || fallback.priceNote,
-    problem: dashboardTextValue(record.problem) || fallback.problem,
-    solution: dashboardTextValue(record.solution) || fallback.solution,
-    competitiveAdvantage: dashboardTextValue(record.competitiveAdvantage) || fallback.competitiveAdvantage,
-    businessModel: dashboardTextValue(record.businessModel) || fallback.businessModel,
-    targetMarkets: dashboardTextValue(record.targetMarkets) || fallback.targetMarkets,
-    tags: dashboardStringList(record.tags).length ? dashboardStringList(record.tags) : fallback.tags,
-    contactMethods: dashboardStringList(contact.methods ?? record.contactMethods).length ? dashboardStringList(contact.methods ?? record.contactMethods) : fallback.contactMethods,
-    email: dashboardTextValue(contact.email ?? record.email) || fallback.email,
-    telegram: dashboardTextValue(contact.telegram ?? contact.socialUrl ?? record.telegram ?? record.socialUrl) || fallback.telegram,
-    socialNetwork: dashboardTextValue(contact.socialNetwork ?? record.socialNetwork) || fallback.socialNetwork,
-    socialUrl: dashboardTextValue(contact.socialUrl ?? contact.telegram ?? record.socialUrl ?? record.telegram) || fallback.socialUrl,
-    phone: dashboardTextValue(contact.phone ?? record.phone) || fallback.phone,
-    allowVotes: dashboardBoolean(engagement.allowVotes ?? record.allowVotes, fallback.allowVotes),
-    allowDiscussions: dashboardBoolean(engagement.allowDiscussions ?? record.allowDiscussions, fallback.allowDiscussions),
-    allowSupport: dashboardBoolean(engagement.allowSupport ?? record.allowSupport, fallback.allowSupport),
-    features: dashboardStringList(record.features).length ? dashboardStringList(record.features) : fallback.features,
-    suitableFor: dashboardStringList(record.suitableFor).length ? dashboardStringList(record.suitableFor) : fallback.suitableFor,
-    faq: normalizeProductFaqForDashboard(record.faq).length ? normalizeProductFaqForDashboard(record.faq) : fallback.faq,
-    badges: normalizeProductBadgesForDashboard(record.badges).length ? normalizeProductBadgesForDashboard(record.badges) : fallback.badges,
-    relatedProducts: dashboardStringList(record.relatedProducts).length ? dashboardStringList(record.relatedProducts) : fallback.relatedProducts,
-    relatedLinks: "",
-    notes: dashboardTextValue(record.notes) || fallback.notes,
-  });
-}
-
-function productListFromText(value: string): string[] {
-  return value
-    .split(/[،,\n]/g)
-    .map((item) => item.trim())
-    .filter(Boolean);
-}
-
-
-function normalizeProductGallery(value: unknown, fallbackTitle: string): ProductGalleryItem[] {
-  if (!Array.isArray(value)) return [];
-  const seen = new Set<string>();
-  const next: ProductGalleryItem[] = [];
-  value.forEach((item, index) => {
-    if (!item || typeof item !== "object") return;
-    const record = item as { src?: unknown; url?: unknown; alt?: unknown; title?: unknown; type?: unknown };
-    const src = typeof record.src === "string" ? record.src.trim() : typeof record.url === "string" ? record.url.trim() : "";
-    if (!src || seen.has(src)) return;
-    seen.add(src);
-    next.push({
-      src,
-      alt: typeof record.alt === "string" && record.alt.trim() ? record.alt.trim() : fallbackTitle,
-      title: typeof record.title === "string" && record.title.trim() ? record.title.trim() : `تصویر ${index + 1}`,
-      type: typeof record.type === "string" && record.type.trim() ? record.type.trim() : "image",
-    });
-  });
-  return next;
-}
-
-function appendProductGallery(current: ProductGalleryItem[], incoming: ProductGalleryItem[]): ProductGalleryItem[] {
-  const seen = new Set<string>();
-  const next: ProductGalleryItem[] = [];
-  [...current, ...incoming].forEach((item) => {
-    const src = item.src.trim();
-    if (!src || seen.has(src)) return;
-    seen.add(src);
-    next.push({ ...item, src });
-  });
-  return next;
-}
-
-function formatDashboardVideoTime(seconds: number) {
-  if (!Number.isFinite(seconds) || seconds <= 0) return "۰:۰۰";
-  const total = Math.floor(seconds);
-  const minutes = Math.floor(total / 60);
-  const secs = total % 60;
-  return `${minutes.toLocaleString("fa-IR")}:${secs.toString().padStart(2, "0").replace(/\d/g, (d) => Number(d).toLocaleString("fa-IR"))}`;
-}
-
-function DashboardProductVideoPlayer({ src, title, compact = false }: { src?: string; title: string; compact?: boolean }) {
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const frameRef = useRef<HTMLDivElement | null>(null);
-  const [playing, setPlaying] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const [duration, setDuration] = useState(0);
-  const [currentTime, setCurrentTime] = useState(0);
-  const [fullscreen, setFullscreen] = useState(false);
-
-  useEffect(() => {
-    function syncFullscreen() {
-      setFullscreen(document.fullscreenElement === frameRef.current);
-    }
-    document.addEventListener("fullscreenchange", syncFullscreen);
-    return () => document.removeEventListener("fullscreenchange", syncFullscreen);
-  }, []);
-
-  if (!src) {
-    return (
-      <div className="rounded-3xl border border-dashed border-white/10 bg-white/5 p-6 text-center text-sm font-black text-slate-400">
-        هنوز ویدیویی برای این محصول ثبت نشده است.
-      </div>
-    );
-  }
-
-  async function togglePlay() {
-    const video = videoRef.current;
-    if (!video) return;
-    if (video.paused) await video.play().catch(() => setFailed(true));
-    else video.pause();
-  }
-
-  async function toggleFullscreen() {
-    const target = frameRef.current;
-    if (!target) return;
-    if (document.fullscreenElement) await document.exitFullscreen().catch(() => undefined);
-    else if (target.requestFullscreen) await target.requestFullscreen().catch(() => undefined);
-  }
-
-  function seek(value: string) {
-    const video = videoRef.current;
-    const next = Number(value);
-    if (!video || !Number.isFinite(next)) return;
-    video.currentTime = next;
-    setCurrentTime(next);
-  }
-
-  return (
-    <div ref={frameRef} className="group overflow-hidden rounded-[1.4rem] bg-slate-950 ring-1 ring-slate-900/10 shadow-[0_18px_50px_rgba(15,23,42,0.18)]">
-      <div className={cn("relative bg-black", fullscreen ? "h-screen" : compact ? "h-52" : "h-72")}>
-        <video
-          ref={videoRef}
-          src={src}
-          className="h-full w-full object-contain"
-          playsInline
-          preload="metadata"
-          onLoadedMetadata={(e) => setDuration(e.currentTarget.duration || 0)}
-          onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime || 0)}
-          onPlay={() => setPlaying(true)}
-          onPause={() => setPlaying(false)}
-          onEnded={() => setPlaying(false)}
-          onError={() => setFailed(true)}
-        />
-        <button type="button" onClick={togglePlay} className="absolute inset-0 cursor-pointer" aria-label={playing ? "توقف ویدیو" : "پخش ویدیو"} />
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-black/85 via-black/45 to-transparent opacity-90" />
-        <div className="absolute inset-x-3 bottom-3 space-y-3">
-          <div className="flex items-center gap-2 text-[11px] font-black text-white/85">
-            <span>{formatDashboardVideoTime(currentTime)}</span>
-            <input
-              type="range"
-              min="0"
-              max={duration || 0}
-              step="0.1"
-              value={Math.min(currentTime, duration || currentTime)}
-              onChange={(e) => seek(e.target.value)}
-              className="h-1 flex-1 cursor-pointer appearance-none rounded-full bg-white/25 accent-violet-500"
-              aria-label="جابه‌جایی در تایم‌لاین ویدیو"
-            />
-            <span>{formatDashboardVideoTime(duration)}</span>
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="max-w-[58%] truncate text-xs font-black text-white">{title}</p>
-            <div className="flex gap-2">
-              <button type="button" onClick={togglePlay} className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-2xl bg-white/95 px-3 text-xs font-black text-slate-950 shadow-lg transition duration-300 hover:-translate-y-0.5 hover:bg-white">
-                {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-                {playing ? "توقف" : "پخش"}
-              </button>
-              <button type="button" onClick={toggleFullscreen} className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-2xl bg-violet-600 px-3 text-xs font-black text-white shadow-lg transition duration-300 hover:-translate-y-0.5 hover:bg-violet-700">
-                {fullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
-                {fullscreen ? "بازگشت" : "تمام‌صفحه"}
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-      {failed ? <div className="bg-amber-50 px-4 py-3 text-xs font-bold leading-6 text-amber-800">ویدیو در مرورگر قابل پخش نشد. برای پخش مستقیم، فایل باید MP4 یا WEBM معتبر باشد.</div> : null}
-    </div>
-  );
-}
 
 // صفحهٔ مدیریتِ واقعیِ یک محصول (جایگزینِ EntityDetailPanelِ ساختگی) — آمار، فیلدها،
 // چک‌لیستِ کاملی و گفت‌وگوهای واقعیِ همان محصول را نشان می‌دهد.
-function ProductManageDetail({
-  item,
-  onBack,
-  onDelete,
-  onMediaSaved,
-}: {
-  item: ProductDashboardItem;
-  onBack: () => void;
-  onDelete: () => void;
-  onMediaSaved?: (changes: Partial<ProductDashboardItem>) => void;
-}) {
-  const { user } = useCurrentUser();
-  const [discussions, setDiscussions] = useState<ProductManageDiscussion[]>([]);
-  const [loadingDisc, setLoadingDisc] = useState(true);
-  const [cover, setCover] = useState(item.cover);
-  const [iconImage, setIconImage] = useState(item.iconImage ?? "");
-  const [iconCropFile, setIconCropFile] = useState<File | null>(null);
-  const iconUploadInputRef = useRef<HTMLInputElement>(null);
-  const coverUploadInputRef = useRef<HTMLInputElement>(null);
-  const galleryUploadInputRef = useRef<HTMLInputElement>(null);
-  const videoUploadInputRef = useRef<HTMLInputElement>(null);
-  const badgeUploadInputRef = useRef<HTMLInputElement>(null);
-  const [uploadRule, setUploadRule] = useState<{ rule: UploadRule; onContinue: () => void } | null>(null);
-  const [videoUrl, setVideoUrl] = useState(item.videoUrl ?? "");
-  const [gallery, setGallery] = useState<ProductGalleryItem[]>(item.gallery ?? []);
-  const [badges, setBadges] = useState<ProductBadgeItem[]>(item.badges ?? []);
-  const [badgeDraft, setBadgeDraft] = useState<ProductBadgeItem>({ title: "", description: "", imageUrl: "", link: "", type: "" });
-  const [badgeImageSource, setBadgeImageSource] = useState<"upload" | "url">("upload");
-  const [badgeImageName, setBadgeImageName] = useState("");
-  const [editingBadgeIndex, setEditingBadgeIndex] = useState<number | null>(null);
-  const [badgeDeleteCandidate, setBadgeDeleteCandidate] = useState<{ badge: ProductBadgeItem; index: number } | null>(null);
-  const [, setRelatedProducts] = useState<string[]>(item.relatedProducts ?? []);
-  const [relatedProductsDraft, setRelatedProductsDraft] = useState<string[]>(item.relatedProducts ?? []);
-  const [relatedProductSearch, setRelatedProductSearch] = useState("");
-  const [relatedProductOptions, setRelatedProductOptions] = useState<ProductOptionItem[]>([]);
-  const [relatedProductsLoading, setRelatedProductsLoading] = useState(true);
-  const [updates, setUpdates] = useState<ProductUpdateItem[]>(item.updates ?? []);
-  const [updateTitle, setUpdateTitle] = useState("");
-  const [updateType, setUpdateType] = useState("");
-  const [updateBody, setUpdateBody] = useState("");
-  const [editingUpdateIndex, setEditingUpdateIndex] = useState<number | null>(null);
-  const [updateDeleteCandidate, setUpdateDeleteCandidate] = useState<{ update: ProductUpdateItem; index: number } | null>(null);
-  const [postingProductUpdate, setPostingProductUpdate] = useState(false);
-  const [manualGalleryUrls, setManualGalleryUrls] = useState("");
-  const [savingMedia, setSavingMedia] = useState<null | "icon" | "image" | "gallery" | "video" | "badge">(null);
-  const [mediaError, setMediaError] = useState<string | null>(null);
-  const [replyOpen, setReplyOpen] = useState<string | null>(null);
-  const [replyText, setReplyText] = useState("");
-  const [sendingReply, setSendingReply] = useState(false);
-  const [confirmDelMsg, setConfirmDelMsg] = useState<string | null>(null);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [savedEditValues, setSavedEditValues] = useState<ProductEditValues>(() => normalizeProductEditValues(productEditValuesFromItem(item)));
-  const [editValues, setEditValues] = useState<ProductEditValues>(() => normalizeProductEditValues(productEditValuesFromItem(item)));
-  const [savingProductChanges, setSavingProductChanges] = useState(false);
-  const [productEditError, setProductEditError] = useState<string | null>(null);
-  const [faqQuestionDraft, setFaqQuestionDraft] = useState("");
-  const [faqAnswerDraft, setFaqAnswerDraft] = useState("");
-  const [editingFaqIndex, setEditingFaqIndex] = useState<number | null>(null);
-  const [productTagDraft, setProductTagDraft] = useState("");
 
-  useEffect(() => {
-    if (!mediaError) return;
-    showDashboardToast({ type: "error", title: "عملیات ناموفق بود", description: mediaError });
-  }, [mediaError]);
 
-  function openUploadRule(rule: UploadRule, onContinue: () => void) {
-    setUploadRule({
-      rule,
-      onContinue: () => {
-        setUploadRule(null);
-        window.setTimeout(onContinue, 0);
-      },
-    });
-  }
+type DashboardProductsResponse = { message?: string; workspaceId?: string | null; products?: Array<{ slug: string; title: string; tagline?: string; shortDescription?: string; description?: string; category?: string; stage?: string; status: string; needsEditNote?: string; voteCount?: number; saveCount?: number; reactionCount?: number; discussionCount?: number; supportCount?: number; followerCount?: number; cover?: string; icon?: string; videoUrl?: string; gallery?: ProductGalleryItem[]; badges?: unknown; relatedProducts?: string[]; updates?: unknown; features?: unknown; suitableFor?: unknown; faq?: unknown; tags?: unknown; contactMethods?: unknown; email?: string; telegram?: string; socialNetwork?: string; socialUrl?: string; phone?: string; allowVotes?: boolean; allowDiscussions?: boolean; allowSupport?: boolean; website?: string; demoUrl?: string; purchaseUrl?: string; platform?: string; language?: string; accessModel?: string; launchAt?: string; launchDecision?: string; scheduledApprovalAt?: string; scheduledAt?: string; price?: string; priceNote?: string; problem?: string; solution?: string; competitiveAdvantage?: string; businessModel?: string; targetMarkets?: string; relatedLinks?: string; notes?: string; createdAt?: string }> };
 
-  function validateProductUploadFile(file: File | undefined, rule: UploadRule) {
-    if (!file) return false;
-    const error = validateUploadFile(file, rule);
-    if (error) {
-      setMediaError(error);
-      return false;
-    }
-    return true;
-  }
+const EMPTY_PRODUCTS: ProductDashboardItem[] = [];
 
-  function setBadgeImageFromUpload(url: string, name?: string) {
-    setBadgeImageSource("upload");
-    setBadgeDraft((b) => ({ ...b, imageUrl: url }));
-    setBadgeImageName(name || mediaFileNameFromUrl(url));
-  }
-
-  useEffect(() => {
-    let active = true;
-    fetch(`/api/products/${encodeURIComponent(item.slug)}/discussions`, { credentials: "include" })
-      .then((r) => r.json())
-      .then((d) => { if (active) setDiscussions(d.discussions ?? []); })
-      .catch(() => {})
-      .finally(() => { if (active) setLoadingDisc(false); });
-    // وضعیتِ مدیا (ویدیو + تصویر) را از جزئیاتِ محصول می‌خوانیم
-    fetch(`/api/products/${encodeURIComponent(item.slug)}`, {
-      credentials: "include",
-      cache: "no-store",
-    })
-      .then(async (response) => {
-        if (!response.ok) throw new Error("PRODUCT_DETAIL_UNAVAILABLE");
-        const data = await response.json();
-        if (!data?.product || typeof data.product !== "object" || Array.isArray(data.product)) {
-          throw new Error("PRODUCT_DETAIL_INVALID");
-        }
-        return data as { product: Record<string, unknown> };
-      })
-      .then((d) => {
-        if (!active) return;
-        const p = d.product;
-        // Never replace an existing list gallery with an empty array merely
-        // because a detail projection omitted the gallery property.
-        const gallery = Array.isArray(p.gallery)
-          ? normalizeProductGallery(p.gallery, item.name)
-          : (item.gallery ?? []);
-        const firstImage = gallery[0];
-        const v = (p.videoUrl as string) || ((p.video as { src?: string; url?: string })?.src ?? (p.video as { src?: string; url?: string })?.url) || "";
-        const c = (p.cover as string) || firstImage?.src || item.cover || "";
-        const i = (p.icon as string) || item.iconImage || "";
-        setVideoUrl(typeof v === "string" ? v : "");
-        setCover(typeof c === "string" ? c : "");
-        setIconImage(typeof i === "string" ? i : "");
-        setGallery(gallery);
-        setBadges(normalizeProductBadgesForDashboard(p.badges));
-        setBadgeDraft({ title: "", description: "", imageUrl: "", link: "", type: "" });
-        setBadgeImageSource("upload");
-        setBadgeImageName("");
-        setEditingBadgeIndex(null);
-        setBadgeDeleteCandidate(null);
-        const normalizedRelatedProducts = Array.isArray(p.relatedProducts) ? p.relatedProducts.filter((x): x is string => typeof x === "string" && x.trim().length > 0) : item.relatedProducts ?? [];
-        setRelatedProducts(normalizedRelatedProducts);
-        setRelatedProductsDraft(normalizedRelatedProducts);
-        const nextEditValues = productEditValuesFromRecord(p, item);
-        setEditValues(nextEditValues);
-        setSavedEditValues(nextEditValues);
-        setFaqQuestionDraft("");
-        setFaqAnswerDraft("");
-        setEditingFaqIndex(null);
-        setUpdates(normalizeProductUpdatesForDashboard(p.updates));
-        resetProductUpdateEditor();
-      })
-      .catch(() => {
-        if (!active) return;
-        // Keep gallery initialized from /api/me/products, which is already
-        // authorized and includes drafts. A failing detail request must not
-        // be mistaken for an empty gallery or delete saved images.
-        showDashboardToast({
-          type: "warning",
-          title: "دریافت جزئیات محصول ناموفق بود",
-          description: "تصاویر موجود حفظ شدند. برای دریافت آخرین اطلاعات، صفحه را دوباره بارگذاری کن.",
-        });
-      });
-
-    const cancelRelatedLoading = scheduleEffectTask(() => setRelatedProductsLoading(true));
-    fetch("/api/products", { credentials: "include", cache: "no-store" })
-      .then((r) => r.json())
-      .then((d) => {
-        if (!active) return;
-        setRelatedProductOptions(normalizeProductOptionsForDashboard((d as { products?: unknown }).products, item.slug));
-      })
-      .catch(() => {
-        if (active) setRelatedProductOptions([]);
-      })
-      .finally(() => {
-        if (active) setRelatedProductsLoading(false);
-      });
-    return () => {
-      active = false;
-      cancelRelatedLoading();
-    };
-  }, [item.slug]);
-
-  function setEditField<K extends keyof ProductEditValues>(key: K, value: ProductEditValues[K]) {
-    setEditValues((current) => ({ ...current, [key]: value }));
-  }
-
-  function setProductSummaryField(value: string) {
-    setEditValues((current) => ({ ...current, shortDescription: value, tagline: value }));
-  }
-
-  function addProductTag(value = productTagDraft) {
-    const tag = value.trim();
-    if (!tag || editValues.tags.includes(tag) || editValues.tags.length >= 8) return;
-    setEditField("tags", [...editValues.tags, tag]);
-    setProductTagDraft("");
-  }
-
-  function removeProductTag(tag: string) {
-    setEditField("tags", editValues.tags.filter((item) => item !== tag));
-  }
-
-  function resetFaqDraft() {
-    setFaqQuestionDraft("");
-    setFaqAnswerDraft("");
-    setEditingFaqIndex(null);
-  }
-
-  async function submitFaqDraft() {
-    const question = faqQuestionDraft.trim();
-    const answer = faqAnswerDraft.trim();
-    if (!question || !answer || savingProductChanges) return;
-    if (editingFaqIndex === null && editValues.faq.length >= 8) return;
-    const nextFaq = editingFaqIndex === null
-      ? [...editValues.faq, { question, answer }]
-      : editValues.faq.map((faq, itemIndex) => (itemIndex === editingFaqIndex ? { question, answer } : faq));
-    setEditField("faq", nextFaq);
-    resetFaqDraft();
-  }
-
-  function startEditFaqDraft(index: number) {
-    if (savingProductChanges) return;
-    const faq = editValues.faq[index];
-    if (!faq) return;
-    setFaqQuestionDraft(faq.question);
-    setFaqAnswerDraft(faq.answer);
-    setEditingFaqIndex(index);
-  }
-
-  async function removeFaqDraft(index: number) {
-    if (savingProductChanges) return;
-    const nextFaq = editValues.faq.filter((_, itemIndex) => itemIndex !== index);
-    setEditField("faq", nextFaq);
-    if (editingFaqIndex === index) resetFaqDraft();
-    else if (editingFaqIndex !== null && editingFaqIndex > index) setEditingFaqIndex(editingFaqIndex - 1);
-  }
-
-  function resetProductInfoFields() {
-    setEditValues((current) => normalizeProductEditValues({
-      ...current,
-      name: savedEditValues.name,
-      tagline: savedEditValues.tagline,
-      shortDescription: savedEditValues.shortDescription,
-      description: savedEditValues.description,
-      category: savedEditValues.category,
-      platform: savedEditValues.platform,
-      language: savedEditValues.language,
-      accessModel: savedEditValues.accessModel,
-      website: savedEditValues.website,
-      stage: savedEditValues.stage,
-      price: savedEditValues.price,
-      priceNote: savedEditValues.priceNote,
-      problem: savedEditValues.problem,
-      solution: savedEditValues.solution,
-      competitiveAdvantage: savedEditValues.competitiveAdvantage,
-      businessModel: savedEditValues.businessModel,
-      targetMarkets: savedEditValues.targetMarkets,
-      tags: savedEditValues.tags,
-      demoUrl: savedEditValues.demoUrl,
-      purchaseUrl: savedEditValues.purchaseUrl,
-      launchAt: savedEditValues.launchAt,
-      scheduledAt: savedEditValues.scheduledAt,
-      contactMethods: savedEditValues.contactMethods,
-      email: savedEditValues.email,
-      telegram: savedEditValues.telegram,
-      socialNetwork: savedEditValues.socialNetwork,
-      socialUrl: savedEditValues.socialUrl,
-      phone: savedEditValues.phone,
-      allowVotes: savedEditValues.allowVotes,
-      allowDiscussions: savedEditValues.allowDiscussions,
-      allowSupport: savedEditValues.allowSupport,
-      features: savedEditValues.features,
-      suitableFor: savedEditValues.suitableFor,
-      faq: savedEditValues.faq,
-      badges: savedEditValues.badges,
-      relatedProducts: savedEditValues.relatedProducts,
-      relatedLinks: savedEditValues.relatedLinks,
-      notes: savedEditValues.notes,
-    }));
-    setProductTagDraft("");
-    setProductEditError(null);
-  }
-
-  async function saveProductInfoChanges() {
-    if (savingProductChanges) return;
-    const normalized = normalizeProductEditValues(editValues);
-    const summary = normalized.shortDescription || normalized.tagline;
-    if (!normalized.name) {
-      setProductEditError("نام محصول را وارد کن.");
-      showDashboardToast({ type: "warning", title: "نام محصول را وارد کن" });
-      return;
-    }
-    const previousValues = savedEditValues;
-    setSavingProductChanges(true);
-    setProductEditError(null);
-    try {
-      const res = await fetch(`/api/products/${encodeURIComponent(item.slug)}`, {
-        method: "PATCH",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: normalized.name,
-          tagline: summary,
-          shortDescription: summary,
-          description: normalized.description,
-          category: normalized.category,
-          platform: normalized.platform,
-          language: normalized.language,
-          accessModel: normalized.accessModel,
-          website: normalized.website,
-          price: normalized.price,
-          priceNote: normalized.priceNote,
-          problem: normalized.problem,
-          solution: normalized.solution,
-          competitiveAdvantage: normalized.competitiveAdvantage,
-          businessModel: normalized.businessModel,
-          targetMarkets: normalized.targetMarkets,
-          tags: normalized.tags,
-          demoUrl: normalized.demoUrl,
-          purchaseUrl: normalized.purchaseUrl,
-          launchAt: normalized.launchAt,
-          scheduledAt: normalized.scheduledAt,
-          contactMethods: normalized.contactMethods,
-          email: normalized.email,
-          telegram: normalized.socialUrl || normalized.telegram,
-          socialNetwork: normalized.socialNetwork,
-          socialUrl: normalized.socialUrl || normalized.telegram,
-          phone: normalized.phone,
-          allowVotes: normalized.allowVotes,
-          allowDiscussions: normalized.allowDiscussions,
-          allowSupport: normalized.allowSupport,
-          features: normalized.features,
-          suitableFor: normalized.suitableFor,
-          faq: normalized.faq,
-          badges: normalized.badges,
-          relatedProducts: normalized.relatedProducts,
-          relatedLinks: normalized.relatedLinks,
-          notes: normalized.notes,
-        }),
-      });
-      const responseBody = await res.json().catch(() => null) as { error?: string } | null;
-      if (!res.ok) throw new Error(responseBody?.error || "ذخیره تغییرات نیاز ناموفق بود.");
-      const nextSavedValues = normalizeProductEditValues({
-        ...previousValues,
-        name: normalized.name,
-        tagline: summary,
-        shortDescription: summary,
-        description: normalized.description,
-        category: normalized.category,
-        platform: normalized.platform,
-        language: normalized.language,
-        accessModel: normalized.accessModel,
-        website: normalized.website,
-        price: normalized.price,
-        priceNote: normalized.priceNote,
-        problem: normalized.problem,
-        solution: normalized.solution,
-        competitiveAdvantage: normalized.competitiveAdvantage,
-        businessModel: normalized.businessModel,
-        targetMarkets: normalized.targetMarkets,
-        tags: normalized.tags,
-        demoUrl: normalized.demoUrl,
-        purchaseUrl: normalized.purchaseUrl,
-        launchAt: normalized.launchAt,
-        scheduledAt: normalized.scheduledAt,
-        contactMethods: normalized.contactMethods,
-        email: normalized.email,
-        telegram: normalized.socialUrl || normalized.telegram,
-        socialNetwork: normalized.socialNetwork,
-        socialUrl: normalized.socialUrl || normalized.telegram,
-        phone: normalized.phone,
-        allowVotes: normalized.allowVotes,
-        allowDiscussions: normalized.allowDiscussions,
-        allowSupport: normalized.allowSupport,
-        features: normalized.features,
-        suitableFor: normalized.suitableFor,
-        faq: normalized.faq,
-        badges: normalized.badges,
-        relatedProducts: normalized.relatedProducts,
-        relatedLinks: normalized.relatedLinks,
-        notes: normalized.notes,
-      });
-      setSavedEditValues(nextSavedValues);
-      setEditValues((current) => normalizeProductEditValues({
-        ...current,
-        name: nextSavedValues.name,
-        tagline: nextSavedValues.tagline,
-        shortDescription: nextSavedValues.shortDescription,
-        description: nextSavedValues.description,
-        category: nextSavedValues.category,
-        stage: nextSavedValues.stage,
-        platform: nextSavedValues.platform,
-        language: nextSavedValues.language,
-        accessModel: nextSavedValues.accessModel,
-        website: nextSavedValues.website,
-        price: nextSavedValues.price,
-        priceNote: nextSavedValues.priceNote,
-        problem: nextSavedValues.problem,
-        solution: nextSavedValues.solution,
-        competitiveAdvantage: nextSavedValues.competitiveAdvantage,
-        businessModel: nextSavedValues.businessModel,
-        targetMarkets: nextSavedValues.targetMarkets,
-        tags: nextSavedValues.tags,
-        demoUrl: nextSavedValues.demoUrl,
-        purchaseUrl: nextSavedValues.purchaseUrl,
-        launchAt: nextSavedValues.launchAt,
-        scheduledAt: nextSavedValues.scheduledAt,
-        contactMethods: nextSavedValues.contactMethods,
-        email: nextSavedValues.email,
-        telegram: nextSavedValues.telegram,
-        socialNetwork: nextSavedValues.socialNetwork,
-        socialUrl: nextSavedValues.socialUrl,
-        phone: nextSavedValues.phone,
-        allowVotes: nextSavedValues.allowVotes,
-        allowDiscussions: nextSavedValues.allowDiscussions,
-        allowSupport: nextSavedValues.allowSupport,
-        features: nextSavedValues.features,
-        suitableFor: nextSavedValues.suitableFor,
-        faq: nextSavedValues.faq,
-        badges: nextSavedValues.badges,
-        relatedProducts: nextSavedValues.relatedProducts,
-        relatedLinks: nextSavedValues.relatedLinks,
-        notes: nextSavedValues.notes,
-      }));
-      setProductTagDraft("");
-      setRelatedProducts(nextSavedValues.relatedProducts);
-      setRelatedProductsDraft(nextSavedValues.relatedProducts);
-      onMediaSaved?.({
-        title: nextSavedValues.name,
-        name: nextSavedValues.name,
-        subtitle: nextSavedValues.shortDescription || nextSavedValues.category || "محصول رواج",
-        tagline: nextSavedValues.tagline,
-        shortDescription: nextSavedValues.shortDescription,
-        description: nextSavedValues.description,
-        category: nextSavedValues.category,
-        stage: nextSavedValues.stage,
-        platform: nextSavedValues.platform,
-        language: nextSavedValues.language,
-        accessModel: nextSavedValues.accessModel,
-        website: nextSavedValues.website,
-        price: nextSavedValues.price,
-        priceNote: nextSavedValues.priceNote,
-        problem: nextSavedValues.problem,
-        solution: nextSavedValues.solution,
-        competitiveAdvantage: nextSavedValues.competitiveAdvantage,
-        businessModel: nextSavedValues.businessModel,
-        targetMarkets: nextSavedValues.targetMarkets,
-        tags: nextSavedValues.tags,
-        demoUrl: nextSavedValues.demoUrl,
-        purchaseUrl: nextSavedValues.purchaseUrl,
-        launchAt: nextSavedValues.launchAt,
-        scheduledAt: nextSavedValues.scheduledAt,
-        contactMethods: nextSavedValues.contactMethods,
-        email: nextSavedValues.email,
-        telegram: nextSavedValues.telegram,
-        socialNetwork: nextSavedValues.socialNetwork,
-        socialUrl: nextSavedValues.socialUrl,
-        phone: nextSavedValues.phone,
-        allowVotes: nextSavedValues.allowVotes,
-        allowDiscussions: nextSavedValues.allowDiscussions,
-        allowSupport: nextSavedValues.allowSupport,
-        features: nextSavedValues.features,
-        suitableFor: nextSavedValues.suitableFor,
-        faq: nextSavedValues.faq,
-        badges: nextSavedValues.badges,
-        relatedProducts: nextSavedValues.relatedProducts,
-        relatedLinks: nextSavedValues.relatedLinks,
-        notes: nextSavedValues.notes,
-      });
-      showDashboardToast({ type: "success", title: "تغییرات محصول ذخیره شد" });
-    } catch {
-      setProductEditError("ذخیره تغییرات محصول ناموفق بود. دوباره تلاش کن.");
-      showDashboardToast({ type: "error", title: "ذخیره محصول ناموفق بود" });
-    } finally {
-      setSavingProductChanges(false);
-    }
-  }
-
-  async function uploadMedia(file: File | undefined, kind: "image" | "video") {
-    if (!file) return;
-    if (!validateProductUploadFile(file, kind === "image" ? MEDIA_UPLOAD_RULES.cover : MEDIA_UPLOAD_RULES.video)) return;
-    setMediaError(null);
-    setSavingMedia(kind);
-    try {
-      const fd = new FormData();
-      fd.append("file", file);
-      fd.append("kind", kind);
-      const up = await uploadManagedMedia(fd);
-      const upData = await up.json();
-      if (!up.ok) { setMediaError(upData.message ?? "خطا در آپلود."); return; }
-      const url = upData.url as string;
-      const res = await fetch(`/api/products/${encodeURIComponent(item.slug)}`, {
-        method: "PATCH",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(kind === "image" ? { coverUrl: url } : { videoUrl: url }),
-      });
-      if (!res.ok) { setMediaError("ذخیرهٔ مدیا ناموفق بود."); return; }
-      if (kind === "image") {
-        const nextGallery = appendProductGallery(gallery, [{ src: url, alt: item.name, title: "کاور", type: "image" }]);
-        setCover(url);
-        setGallery(nextGallery);
-        onMediaSaved?.({ cover: url, gallery: nextGallery });
-        showDashboardToast({ type: "success", title: "کاور محصول ذخیره شد" });
-      } else {
-        setVideoUrl(url);
-        onMediaSaved?.({ videoUrl: url });
-        showDashboardToast({ type: "success", title: "ویدیوی محصول ذخیره شد" });
-      }
-    } catch {
-      setMediaError("خطا در ارتباط با سرور.");
-    } finally {
-      setSavingMedia(null);
-    }
-  }
-
-  async function uploadCroppedIcon(blob: Blob) {
-    const fileSizeError = blob.size > MEDIA_UPLOAD_RULES.icon.maxBytes ? `حجم آیکون بیشتر از حد مجاز ${MEDIA_UPLOAD_RULES.icon.maxSizeLabel} است.` : "";
-    if (fileSizeError) { setMediaError(fileSizeError); return; }
-    setMediaError(null);
-    setSavingMedia("icon");
-    try {
-      const fd = new FormData();
-      fd.append("file", new File([blob], "product-icon.jpg", { type: "image/jpeg" }));
-      fd.append("kind", "image");
-      fd.append("usage", "icon");
-      const up = await uploadManagedMedia(fd);
-      const upData = await up.json();
-      if (!up.ok) { setMediaError(upData.message ?? "خطا در آپلود آیکون."); return; }
-      const url = upData.url as string;
-      const res = await fetch(`/api/products/${encodeURIComponent(item.slug)}`, {
-        method: "PATCH",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ iconUrl: url }),
-      });
-      if (!res.ok) { setMediaError("ذخیرهٔ آیکون ناموفق بود."); return; }
-      setIconImage(url);
-      setIconCropFile(null);
-      onMediaSaved?.({ iconImage: url });
-      showDashboardToast({ type: "success", title: "آیکون محصول ذخیره شد" });
-    } catch {
-      setMediaError("خطا در ارتباط با سرور.");
-    } finally {
-      setSavingMedia(null);
-    }
-  }
-
-  async function clearMedia(kind: "icon" | "image" | "video") {
-    setMediaError(null);
-    setSavingMedia(kind);
-    try {
-      const res = await fetch(`/api/products/${encodeURIComponent(item.slug)}`, {
-        method: "PATCH",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(kind === "icon" ? { iconUrl: "" } : kind === "image" ? { coverUrl: "" } : { videoUrl: "" }),
-      });
-      if (!res.ok) { setMediaError("خالی کردن مدیا ناموفق بود."); return; }
-      if (kind === "icon") { setIconImage(""); onMediaSaved?.({ iconImage: "" }); showDashboardToast({ type: "success", title: "آیکون محصول حذف شد" }); }
-      else if (kind === "image") {
-        const nextGallery = gallery.filter((g) => g.src !== cover);
-        setCover("");
-        setGallery(nextGallery);
-        onMediaSaved?.({ cover: "", gallery: nextGallery });
-        showDashboardToast({ type: "success", title: "کاور محصول حذف شد" });
-      } else { setVideoUrl(""); onMediaSaved?.({ videoUrl: "" }); showDashboardToast({ type: "success", title: "ویدیوی محصول حذف شد" }); }
-    } catch {
-      setMediaError("خطا در ارتباط با سرور.");
-    } finally {
-      setSavingMedia(null);
-    }
-  }
-
-  async function saveGallery(nextGallery: ProductGalleryItem[]) {
-    setMediaError(null);
-    setSavingMedia("gallery");
-    try {
-      const res = await fetch(`/api/products/${encodeURIComponent(item.slug)}`, {
-        method: "PATCH",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ gallery: nextGallery }),
-      });
-      if (!res.ok) { setMediaError("ذخیرهٔ گالری ناموفق بود."); return; }
-      setGallery(nextGallery);
-      onMediaSaved?.({ gallery: nextGallery });
-      showDashboardToast({ type: "success", title: "تصاویر گالری ذخیره شدند" });
-    } catch {
-      setMediaError("خطا در ارتباط با سرور.");
-    } finally {
-      setSavingMedia(null);
-    }
-  }
-
-  async function uploadGallery(files?: FileList | null) {
-    const list = Array.from(files ?? []);
-    if (!list.length) return;
-    const invalid = list.map((file) => validateUploadFile(file, MEDIA_UPLOAD_RULES.gallery)).find(Boolean);
-    if (invalid) { setMediaError(invalid); return; }
-    setMediaError(null);
-    setSavingMedia("gallery");
-    try {
-      const uploaded: ProductGalleryItem[] = [];
-      for (const file of list) {
-        const fd = new FormData();
-        fd.append("file", file);
-        fd.append("kind", "image");
-        fd.append("usage", "gallery");
-        const up = await uploadManagedMedia(fd);
-        const upData = await up.json();
-        if (!up.ok) { setMediaError(upData.message ?? "خطا در آپلود تصویر گالری."); return; }
-        uploaded.push({ src: upData.url as string, alt: item.name, title: file.name || item.name, type: "image" });
-      }
-      const nextGallery = appendProductGallery(gallery, uploaded);
-      const res = await fetch(`/api/products/${encodeURIComponent(item.slug)}`, {
-        method: "PATCH",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ gallery: nextGallery }),
-      });
-      if (!res.ok) { setMediaError("ذخیرهٔ گالری ناموفق بود."); return; }
-      setGallery(nextGallery);
-      onMediaSaved?.({ gallery: nextGallery });
-    } catch {
-      setMediaError("خطا در ارتباط با سرور.");
-    } finally {
-      setSavingMedia(null);
-    }
-  }
-
-  function addManualGalleryUrls() {
-    const incoming = productListFromText(manualGalleryUrls).map((src, index) => ({ src, alt: item.name, title: `تصویر دستی ${index + 1}`, type: "image" }));
-    if (!incoming.length) return;
-    const nextGallery = appendProductGallery(gallery, incoming);
-    setManualGalleryUrls("");
-    void saveGallery(nextGallery);
-  }
-
-  function removeGalleryImage(src: string) {
-    const nextGallery = gallery.filter((g) => g.src !== src);
-    void saveGallery(nextGallery);
-  }
-
-  async function uploadBadgeImage(file?: File) {
-    if (!file) return;
-    if (!validateProductUploadFile(file, MEDIA_UPLOAD_RULES.badge)) return;
-    setMediaError(null);
-    setSavingMedia("badge");
-    try {
-      const fd = new FormData();
-      fd.append("file", file);
-      fd.append("kind", "image");
-      fd.append("usage", "badge");
-      fd.append("entityType", "product");
-      fd.append("entityId", item.slug);
-      fd.append("title", badgeDraft.title || file.name || "نشان محصول");
-      fd.append("altText", badgeDraft.title || item.name || "نشان محصول");
-      const up = await uploadManagedMedia(fd);
-      const upData = await up.json();
-      if (!up.ok) { setMediaError(upData.message ?? "خطا در آپلود تصویر نشان."); return; }
-      setBadgeImageFromUpload(upData.url as string, (upData.name as string | undefined) || file.name);
-      showDashboardToast({ type: "success", title: "تصویر نشان آپلود شد" });
-    } catch {
-      setMediaError("خطا در ارتباط با سرور.");
-    } finally {
-      setSavingMedia(null);
-    }
-  }
-
-  function resetBadgeEditor() {
-    setBadgeDraft({ title: "", description: "", imageUrl: "", link: "", type: "" });
-    setBadgeImageSource("upload");
-    setBadgeImageName("");
-    setEditingBadgeIndex(null);
-  }
-
-  function editProductBadge(index: number) {
-    const badge = editValues.badges[index];
-    if (!badge) return;
-    const imageUrl = badge.imageUrl ?? "";
-    const uploaded = isProbablyUploadedMediaUrl(imageUrl);
-    setBadgeDraft({
-      title: badge.title ?? "",
-      description: badge.description ?? "",
-      imageUrl,
-      link: badge.link ?? "",
-      type: badge.type ?? "",
-    });
-    setBadgeImageSource(uploaded || !imageUrl ? "upload" : "url");
-    setBadgeImageName(uploaded ? mediaFileNameFromUrl(imageUrl) : "");
-    setEditingBadgeIndex(index);
-  }
-
-  function saveProductBadge() {
-    const title = badgeDraft.title.trim();
-    if (!title) return;
-    const duplicate = editValues.badges.some((badge, index) => badge.title === title && index !== editingBadgeIndex);
-    if (duplicate) {
-      setMediaError("نشانی با همین عنوان قبلاً ثبت شده است.");
-      return;
-    }
-    if (editingBadgeIndex === null && editValues.badges.length >= 8) return;
-    const normalizedBadge: ProductBadgeItem = {
-      title,
-      description: badgeDraft.description?.trim() || "",
-      imageUrl: badgeDraft.imageUrl?.trim() || "",
-      link: badgeDraft.link?.trim() || "",
-      type: badgeDraft.type?.trim() || "",
-    };
-    const next = editingBadgeIndex === null
-      ? [...editValues.badges, normalizedBadge]
-      : editValues.badges.map((badge, index) => (index === editingBadgeIndex ? normalizedBadge : badge));
-    setEditField("badges", next);
-    setBadges(next);
-    resetBadgeEditor();
-  }
-
-  function requestRemoveProductBadge(badge: ProductBadgeItem, index: number) {
-    setBadgeDeleteCandidate({ badge, index });
-  }
-
-  function confirmRemoveProductBadge() {
-    if (!badgeDeleteCandidate) return;
-    const targetIndex = badgeDeleteCandidate.index;
-    const next = editValues.badges.filter((_, index) => index !== targetIndex);
-    if (editingBadgeIndex === targetIndex) resetBadgeEditor();
-    setBadgeDeleteCandidate(null);
-    setEditField("badges", next);
-    setBadges(next);
-  }
-
-  function toggleRelatedProduct(slug: string) {
-    const clean = slug.trim();
-    if (!clean) return;
-    setRelatedProductsDraft((current) => {
-      const exists = current.includes(clean);
-      const next = exists ? current.filter((item) => item !== clean) : [...current, clean];
-      setEditField("relatedProducts", next);
-      return next;
-    });
-  }
-
-  function resetProductUpdateEditor() {
-    setUpdateTitle("");
-    setUpdateBody("");
-    setUpdateType("");
-    setEditingUpdateIndex(null);
-  }
-
-  async function saveProductUpdates(nextUpdates: ProductUpdateItem[]) {
-    setUpdates(nextUpdates);
-    onMediaSaved?.({ updates: nextUpdates });
-    try {
-      const res = await fetch(`/api/products/${encodeURIComponent(item.slug)}`, {
-        method: "PATCH",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ updates: nextUpdates }),
-      });
-      if (!res.ok) {
-        setMediaError("ذخیره آپدیت‌ها ناموفق بود.");
-        return false;
-      }
-      showDashboardToast({ type: "success", title: "آپدیت‌های محصول ذخیره شدند" });
-      return true;
-    } catch {
-      setMediaError("خطا در ذخیره آپدیت‌ها.");
-      return false;
-    }
-  }
-
-  function editProductUpdate(index: number) {
-    const update = updates[index];
-    if (!update) return;
-    setUpdateTitle(update.title ?? "");
-    setUpdateType(update.type || "");
-    setUpdateBody(update.description ?? "");
-    setEditingUpdateIndex(index);
-  }
-
-  async function postProductUpdate() {
-    const title = updateTitle.trim();
-    const description = updateBody.trim();
-    if (!title || !description || !updateType.trim() || postingProductUpdate) return;
-    setPostingProductUpdate(true);
-    const normalized: ProductUpdateItem = {
-      id: editingUpdateIndex === null ? `upd-${Date.now().toString(36)}` : updates[editingUpdateIndex]?.id ?? `upd-${Date.now().toString(36)}`,
-      title,
-      type: updateType.trim(),
-      date: editingUpdateIndex === null ? persianTodayDate() : updates[editingUpdateIndex]?.date || persianTodayDate(),
-      description,
-    };
-    const next = editingUpdateIndex === null
-      ? [normalized, ...updates]
-      : updates.map((update, index) => (index === editingUpdateIndex ? normalized : update));
-    const ok = await saveProductUpdates(next);
-    if (ok) resetProductUpdateEditor();
-    setPostingProductUpdate(false);
-  }
-
-  function requestRemoveProductUpdate(update: ProductUpdateItem, index: number) {
-    setUpdateDeleteCandidate({ update, index });
-  }
-
-  function confirmRemoveProductUpdate() {
-    if (!updateDeleteCandidate) return;
-    const targetIndex = updateDeleteCandidate.index;
-    const next = updates.filter((_, index) => index !== targetIndex);
-    if (editingUpdateIndex === targetIndex) resetProductUpdateEditor();
-    setUpdateDeleteCandidate(null);
-    void saveProductUpdates(next);
-  }
-
-  async function sendReply(discussionId: string) {
-    const text = replyText.trim();
-    if (!text || sendingReply) return;
-    setSendingReply(true);
-    try {
-      await fetchDashboardJson(`/api/products/${encodeURIComponent(item.slug)}/discussions/${discussionId}/replies`, {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text, user: user?.name ?? "سازنده", role: "سازنده" }),
-      }, { requireOk: true });
-      setDiscussions((items) => items.map((discussion) => discussion.id === discussionId
-        ? { ...discussion, replies: [...discussion.replies, { user: user?.name ?? "سازنده", role: "سازنده", text }] }
-        : discussion));
-      setReplyText("");
-      setReplyOpen(null);
-      showDashboardToast({ type: "success", title: "پاسخ ارسال شد" });
-    } catch (error) {
-      showDashboardToast({ type: "error", title: "ارسال پاسخ ناموفق بود", description: error instanceof Error ? error.message : "دوباره تلاش کن." });
-    } finally {
-      setSendingReply(false);
-    }
-  }
-
-  async function deleteMessage(discussionId: string) {
-    if (deletingId) return;
-    setDeletingId(discussionId);
-    try {
-      await fetchDashboardJson(`/api/products/${encodeURIComponent(item.slug)}/discussions/${discussionId}`, { method: "DELETE" }, { requireOk: true });
-      setDiscussions((items) => items.filter((discussion) => discussion.id !== discussionId));
-      setConfirmDelMsg(null);
-      showDashboardToast({ type: "success", title: "گفت‌وگو حذف شد" });
-    } catch (error) {
-      showDashboardToast({ type: "error", title: "حذف گفت‌وگو ناموفق بود", description: error instanceof Error ? error.message : "دوباره تلاش کن." });
-    } finally {
-      setDeletingId(null);
-    }
-  }
-
-  const tone = toneClasses[item.tone];
-  const isLive = item.rawStatus === "published" || item.rawStatus === "approved";
-
-  const checklist = [
-    { ok: Boolean(iconImage), title: "آیکون محصول", desc: iconImage ? "آیکون محصول ثبت شده است." : "برای لندینگ و هدر محصول، آیکون مستقل اضافه کن." },
-    { ok: Boolean(cover), title: "تصویر اصلی محصول", desc: cover ? "تصویر بارگذاری شده است." : "هنوز تصویری بارگذاری نشده." },
-    { ok: item.tagline.trim().length >= 8, title: "جملهٔ معرفی (Tagline)", desc: item.tagline.trim() ? "ثبت شده است." : "یک جملهٔ کوتاهِ جذاب اضافه کن." },
-    { ok: item.description.trim().length >= 60, title: "توضیح کامل", desc: item.description.trim().length >= 60 ? "به‌اندازهٔ کافی کامل است." : "توضیحِ کامل‌تری بنویس." },
-    { ok: Boolean(item.category), title: "دسته‌بندی", desc: item.category || "یک دسته‌بندی انتخاب کن." },
-  ];
-  const completeness = Math.round((checklist.filter((c) => c.ok).length / checklist.length) * 100);
-
-  const stats = [
-    { label: "رأی", value: toFa(item.votes), icon: ThumbsUp, tone: "violet" as Tone },
-    { label: "ذخیره", value: toFa(item.saves), icon: Bookmark, tone: "sky" as Tone },
-    { label: "حمایت", value: toFa(item.supports), icon: Heart, tone: "rose" as Tone },
-    { label: "گفت‌وگو", value: toFa(item.discussions), icon: MessageCircle, tone: "emerald" as Tone },
-    { label: "دنبال‌کننده", value: toFa(item.followers), icon: Users, tone: "orange" as Tone },
-    { label: "واکنش", value: toFa(item.reactions), icon: ThumbsUp, tone: "violet" as Tone },
-  ];
-
-  const createdFa = item.createdAtISO ? new Date(item.createdAtISO).toLocaleDateString("fa-IR", { year: "numeric", month: "long", day: "numeric" }) : "—";
-  const filteredRelatedProductOptions = (() => {
-    const query = relatedProductSearch.trim().toLowerCase();
-    const filtered = relatedProductOptions.filter((option) => {
-      if (!query) return true;
-      return [option.name, option.tagline, option.category, option.slug].filter(Boolean).join(" ").toLowerCase().includes(query);
-    });
-    return query ? filtered : filtered.slice(0, 4);
-  })();
-  const productInfoSignature = (values: ProductEditValues) => JSON.stringify({
-    name: values.name.trim(),
-    summary: (values.shortDescription || values.tagline).trim(),
-    description: values.description.trim(),
-    category: values.category.trim(),
-    platform: values.platform.trim(),
-    language: values.language.trim(),
-    accessModel: values.accessModel.trim(),
-    website: values.website.trim(),
-    price: values.price.trim(),
-    priceNote: values.priceNote.trim(),
-    problem: values.problem.trim(),
-    solution: values.solution.trim(),
-    competitiveAdvantage: values.competitiveAdvantage.trim(),
-    businessModel: values.businessModel.trim(),
-    targetMarkets: values.targetMarkets.trim(),
-    tags: uniqueStringList(values.tags).sort(),
-    demoUrl: values.demoUrl.trim(),
-    purchaseUrl: values.purchaseUrl.trim(),
-    launchAt: values.launchAt.trim(),
-    scheduledAt: values.scheduledAt.trim(),
-    contactMethods: [...values.contactMethods].sort(),
-    email: values.email.trim(),
-    telegram: values.telegram.trim(),
-    socialNetwork: values.socialNetwork.trim(),
-    socialUrl: values.socialUrl.trim(),
-    phone: values.phone.trim(),
-    allowVotes: values.allowVotes,
-    allowDiscussions: values.allowDiscussions,
-    allowSupport: values.allowSupport,
-    features: uniqueStringList(values.features).sort(),
-    suitableFor: uniqueStringList(values.suitableFor).sort(),
-    faq: values.faq,
-    badges: values.badges,
-    relatedProducts: uniqueStringList(values.relatedProducts).sort(),
-    notes: values.notes.trim(),
-  });
-  const productInfoChanged = productInfoSignature(editValues) !== productInfoSignature(savedEditValues);
-  const productTagSuggestions = (PRODUCT_EDIT_TAG_SUGGESTIONS[editValues.category] ?? PRODUCT_EDIT_DEFAULT_TAGS).filter((tag) => !editValues.tags.includes(tag));
-
-  return (
-    <div data-product-dashboard className="dashboard-product-layout dashboard-panel-enter mx-auto w-full min-w-0 max-w-[calc(100vw-24px)] space-y-4 sm:max-w-[1280px] sm:space-y-5">
-      <UploadRulesDialog rule={uploadRule?.rule ?? null} onClose={() => setUploadRule(null)} onContinue={() => uploadRule?.onContinue()} />
-      <section className="dashboard-card overflow-hidden p-4 sm:p-5 lg:p-6">
-        <button type="button" onClick={onBack} className="ravaj-back-link mb-4">
-          <ArrowRight className="h-4 w-4" /> بازگشت به لیست
-        </button>
-        <div className="flex min-w-0 flex-col justify-between gap-4 xl:flex-row xl:items-center">
-          <div className="flex min-w-0 items-start gap-3 sm:gap-4">
-            <span className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-[26px] bg-violet-50 text-violet-700">
-              {iconImage ? (
-                <RuntimeImage src={iconImage} alt={`آیکون ${item.name}`} className="h-full w-full object-cover" />
-              ) : (
-                <span className="grid h-full w-full place-items-center bg-gradient-to-br from-violet-700 via-fuchsia-600 to-indigo-500 text-lg font-black text-white">{item.name.trim().slice(0, 2) || "ر"}</span>
-              )}
-            </span>
-            <div className="min-w-0">
-              <div className="mb-1 flex flex-wrap items-center gap-2">
-                <span className={cn("inline-flex rounded-full px-3 py-1 text-[11px] font-black", tone.soft, tone.text)}>{item.status}</span>
-                <span className="text-[11px] font-bold text-slate-400">{item.category || "محصول"}</span>
-              </div>
-              <h1 className="break-words text-xl font-black leading-tight text-slate-950 sm:text-2xl">{item.name}</h1>
-              <p className="mt-1 line-clamp-2 max-w-3xl text-sm font-bold leading-7 text-slate-500">{item.tagline || item.description}</p>
-            </div>
-          </div>
-          <div className="grid w-full gap-2.5 sm:w-auto sm:grid-cols-2 xl:flex">
-            {isLive ? (
-              <Link href={`/products/${encodeURIComponent(item.slug)}`} className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-violet-100 bg-white px-4 text-xs font-black text-violet-700 transition hover:bg-violet-50">
-                <Globe2 className="h-4 w-4" /> مشاهده صفحهٔ عمومی
-              </Link>
-            ) : (
-              <span className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-slate-100 bg-slate-50 px-4 text-xs font-black text-slate-400">
-                <Clock className="h-4 w-4" /> در انتظار تأیید
-              </span>
-            )}
-            <button type="button" onClick={onDelete} className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-rose-100 bg-white px-4 text-xs font-black text-rose-500 transition hover:bg-rose-50">
-              <Trash2 className="h-4 w-4" /> حذف
-            </button>
-          </div>
-        </div>
-      </section>
-
-      <section className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 xl:grid-cols-6">
-        {stats.map((st) => {
-          const t = toneClasses[st.tone];
-          const StIcon = st.icon;
-          return (
-            <article key={st.label} className="dashboard-card min-w-0 p-3 text-right sm:p-4">
-              <span className={cn("mb-3 grid h-10 w-10 place-items-center rounded-2xl", t.soft, t.text)}><StIcon className="h-5 w-5" /></span>
-              <p className="break-words text-xl font-black text-slate-950 sm:text-2xl [overflow-wrap:anywhere]">{st.value}</p>
-              <p className="mt-1 text-xs font-bold text-slate-500">{st.label}</p>
-            </article>
-          );
-        })}
-      </section>
-
-      <section className="grid w-full min-w-0 max-w-full grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-[minmax(0,1fr)_360px] xl:gap-5">
-        <div className="min-w-0 max-w-full space-y-5">
-          <SectionShell title="ویرایش اطلاعات محصول" icon={ClipboardList}>
-            <div className="space-y-4">
-              {productEditError ? <p className="rounded-2xl bg-rose-50 px-3 py-2.5 text-[11px] font-black text-rose-600 ring-1 ring-rose-100">{productEditError}</p> : null}
-
-              <div className="grid min-w-0 max-w-full grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-2">
-                  <DashboardEditInput label="نام محصول" value={editValues.name} onChange={(v) => setEditField("name", v)} />
-                  <DashboardEditSelect label="دسته‌بندی" value={editValues.category} onChange={(v) => setEditField("category", v)} options={editValues.category && !PRODUCT_EDIT_CATEGORIES.includes(editValues.category) ? [editValues.category, ...PRODUCT_EDIT_CATEGORIES] : PRODUCT_EDIT_CATEGORIES} placeholder="انتخاب حوزه کاربرد" />
-
-                  <div className="md:col-span-2">
-                    <DashboardEditTextArea label="توضیح زیر عنوان" value={editValues.shortDescription || editValues.tagline} onChange={setProductSummaryField} maxLength={PRODUCT_SHORT_DESCRIPTION_MAX_LENGTH} rows={2} />
-                  </div>
-                  <div className="md:col-span-2">
-                    <DashboardEditTextArea label="معرفی کامل محصول" value={editValues.description} onChange={(v) => setEditField("description", v)} maxLength={PRODUCT_DESCRIPTION_MAX_LENGTH} rows={5} />
-                  </div>
-
-                  <DashboardEditTextArea label="مسئله‌ای که حل می‌کند" value={editValues.problem} onChange={(v) => setEditField("problem", v)} rows={3} />
-                  <DashboardEditTextArea label="راه‌حل و ارزش پیشنهادی" value={editValues.solution} onChange={(v) => setEditField("solution", v)} rows={3} />
-                  <DashboardEditSelect label="مدل کسب‌وکار" value={editValues.businessModel} onChange={(v) => setEditField("businessModel", v)} options={PRODUCT_EDIT_BUSINESS_MODELS} placeholder="انتخاب مدل کسب‌وکار" />
-                  <DashboardEditSelect label="بازار هدف" value={editValues.targetMarkets} onChange={(v) => setEditField("targetMarkets", v)} options={PRODUCT_EDIT_TARGET_MARKETS} placeholder="انتخاب بازار هدف" />
-                  <div className="md:col-span-2">
-                    <DashboardEditInput label="مزیت رقابتی" value={editValues.competitiveAdvantage} onChange={(v) => setEditField("competitiveAdvantage", v)} />
-                  </div>
-              </div>
-
-<p className="border-t border-slate-100 pt-3 text-[10px] font-bold text-slate-400">تغییرات این بخش با دکمه اصلی بالای ستون کناری ثبت می‌شود.</p>
-            </div>
-          </SectionShell>
-
-          <SectionShell title="مدیریت مدیا" icon={Video}>
-            <div className="grid min-w-0 max-w-full grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-2">
-              <div className="rounded-3xl border border-violet-100 bg-violet-50/60 p-3 text-right ring-1 ring-violet-100/60">
-                <div className="mb-3 flex items-start justify-between gap-3">
-                  <div>
-                    <p className="text-xs font-black text-slate-800">آیکون محصول</p>
-                  </div>
-                  <span className="rounded-full bg-white px-2 py-1 text-[10px] font-black text-violet-700 ring-1 ring-violet-100">Icon</span>
-                </div>
-                {iconCropFile ? (
-                  <SquareImageCropper
-                    file={iconCropFile}
-                    busy={savingMedia === "icon"}
-                    viewport={210}
-                    output={320}
-                    title="تنظیم آیکون محصول"
-                    hint="تصویر را داخل کادر جابه‌جا کن؛ همین خروجی در لندینگ و کنار نام محصول دیده می‌شود."
-                    confirmLabel="ذخیره آیکون"
-                    onCancel={() => setIconCropFile(null)}
-                    onConfirm={(blob) => { void uploadCroppedIcon(blob); }}
-                  />
-                ) : (
-                  <>
-                    <div className="grid h-40 place-items-center overflow-hidden rounded-2xl border border-violet-100 bg-white shadow-inner shadow-violet-50">
-                      {iconImage ? (
-                        <RuntimeImage src={iconImage} alt={`آیکون ${item.name}`} className="h-24 w-24 rounded-[28px] object-cover shadow-lg shadow-violet-100" />
-                      ) : (
-                        <div className="grid h-24 w-24 place-items-center rounded-[28px] bg-gradient-to-br from-violet-700 via-fuchsia-600 to-indigo-500 text-2xl font-black text-white shadow-lg shadow-violet-100">{item.name.trim().slice(0, 2) || "ر"}</div>
-                      )}
-                    </div>
-                    <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                      <button type="button" disabled={savingMedia !== null} onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.icon, () => iconUploadInputRef.current?.click())} className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-violet-100 bg-white px-3 py-2 text-[11px] font-black text-violet-700 transition hover:bg-violet-100 disabled:opacity-60">
-                        <Upload className={cn("h-3.5 w-3.5", savingMedia === "icon" && "animate-pulse")} />
-                        {savingMedia === "icon" ? "در حال ذخیره…" : iconImage ? "تغییر آیکون" : "بارگذاری آیکون"}
-                      </button>
-                      <input ref={iconUploadInputRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" disabled={savingMedia !== null} onChange={(e) => { const file = e.target.files?.[0]; if (file && validateProductUploadFile(file, MEDIA_UPLOAD_RULES.icon)) setIconCropFile(file); e.currentTarget.value = ""; }} />
-                      {iconImage ? (
-                        <button type="button" disabled={savingMedia !== null} onClick={() => { void clearMedia("icon"); }} className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-rose-100 bg-rose-50 px-3 py-2 text-[11px] font-black text-rose-600 transition hover:bg-rose-100 disabled:opacity-60">
-                          <Trash2 className="h-3.5 w-3.5" /> حذف/خالی
-                        </button>
-                      ) : null}
-                    </div>
-                  </>
-                )}
-              </div>
-
-              <div className="rounded-3xl border border-slate-100 bg-white p-3 text-right ring-1 ring-slate-100/70">
-                <div className="mb-3 flex items-start justify-between gap-3">
-                  <div>
-                    <p className="text-xs font-black text-slate-800">کاور محصول</p>
-                    <p className="mt-1 text-[11px] font-bold leading-5 text-slate-500">تصویر اصلی برای کارت‌ها و گالری محصول.</p>
-                  </div>
-                  <span className="rounded-full bg-violet-50 px-2 py-1 text-[10px] font-black text-violet-700 ring-1 ring-violet-100">Cover</span>
-                </div>
-                <div className="overflow-hidden rounded-2xl border border-slate-100 bg-slate-50">
-                  {cover ? (
-                     
-                    <ResilientImage src={cover} alt={item.name} className="h-40 w-full object-cover" fallback={<div className="grid h-40 w-full place-items-center bg-violet-50 text-xs font-black text-violet-400">تصویر در دسترس نیست</div>} />
-                  ) : (
-                    <div className="grid h-40 w-full place-items-center text-slate-300"><Box className="h-10 w-10" /></div>
-                  )}
-                </div>
-                <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                  <button type="button" disabled={savingMedia !== null} onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.cover, () => coverUploadInputRef.current?.click())} className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-violet-100 bg-violet-50 px-3 py-2 text-[11px] font-black text-violet-700 transition hover:bg-violet-100 disabled:opacity-60">
-                    <Upload className={cn("h-3.5 w-3.5", savingMedia === "image" && "animate-pulse")} />
-                    {savingMedia === "image" ? "در حال آپلود…" : cover ? "تغییر کاور" : "بارگذاری کاور"}
-                  </button>
-                  <input ref={coverUploadInputRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" disabled={savingMedia !== null} onChange={(e) => { void uploadMedia(e.target.files?.[0], "image"); e.currentTarget.value = ""; }} />
-                  {cover ? (
-                    <button type="button" disabled={savingMedia !== null} onClick={() => { void clearMedia("image"); }} className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-rose-100 bg-rose-50 px-3 py-2 text-[11px] font-black text-rose-600 transition hover:bg-rose-100 disabled:opacity-60">
-                      <Trash2 className="h-3.5 w-3.5" /> حذف/خالی
-                    </button>
-                  ) : null}
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-4 rounded-3xl border border-slate-100 bg-slate-50/80 p-3 text-right ring-1 ring-slate-100/70">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <p className="text-xs font-black text-slate-800">مدیریت گالری محصول</p>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <button type="button" disabled={savingMedia !== null} onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.gallery, () => galleryUploadInputRef.current?.click())} className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-violet-100 bg-white px-3 py-2 text-[11px] font-black text-violet-700 transition hover:bg-violet-50 disabled:opacity-60">
-                    <ImagePlus className={cn("h-3.5 w-3.5", savingMedia === "gallery" && "animate-pulse")} />
-                    {savingMedia === "gallery" ? "در حال ذخیره…" : "آپلود تصویر"}
-                  </button>
-                  <input ref={galleryUploadInputRef} type="file" multiple accept="image/png,image/jpeg,image/webp" className="hidden" disabled={savingMedia !== null} onChange={(e) => { void uploadGallery(e.target.files); e.currentTarget.value = ""; }} />
-                  {gallery.length ? (
-                    <button type="button" disabled={savingMedia !== null} onClick={() => { void saveGallery([]); }} className="inline-flex items-center justify-center gap-2 rounded-xl border border-rose-100 bg-white px-3 py-2 text-[11px] font-black text-rose-600 transition hover:bg-rose-50 disabled:opacity-60">
-                      <Trash2 className="h-3.5 w-3.5" /> خالی کردن گالری
-                    </button>
-                  ) : null}
-                </div>
-              </div>
-              <div className="grid min-w-0 max-w-full grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
-                <input dir="ltr" value={manualGalleryUrls} onChange={(e) => setManualGalleryUrls(e.target.value)} placeholder="https://example.com/one.webp, https://example.com/two.jpg" className="h-11 rounded-2xl border border-slate-200 bg-white px-3 text-left text-xs font-bold text-slate-700 outline-none transition focus:border-violet-300 focus:ring-4 focus:ring-violet-100" />
-                <button type="button" disabled={savingMedia !== null || !manualGalleryUrls.trim()} onClick={addManualGalleryUrls} className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-violet-700 px-4 text-xs font-black text-white transition hover:bg-violet-800 disabled:opacity-50">
-                  <Plus className="h-4 w-4" /> افزودن URL
-                </button>
-              </div>
-              <div className="mt-3 grid min-w-0 max-w-full grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
-                {gallery.length ? gallery.map((g) => (
-                  <div key={g.src} className="group relative overflow-hidden rounded-2xl bg-white ring-1 ring-slate-100">
-                    <RuntimeImage src={g.src} alt={g.alt || item.name} className="h-28 w-full object-cover transition duration-500 group-hover:scale-105" />
-                    <button type="button" disabled={savingMedia !== null} onClick={() => removeGalleryImage(g.src)} className="group absolute left-2 top-2 grid h-7 w-7 place-items-center rounded-full bg-white/90 text-rose-600 opacity-0 shadow transition group-hover:opacity-100 disabled:opacity-50"><X className="h-4 w-4 transition-transform duration-300 group-hover:rotate-90" /></button>
-                  </div>
-                )) : <p className="col-span-full rounded-2xl border border-dashed border-slate-200 bg-white px-4 py-6 text-center text-xs font-black text-slate-400">هنوز تصویری در گالری ثبت نشده است.</p>}
-              </div>
-            </div>
-
-            <div className="mt-4 rounded-3xl bg-slate-950/95 p-3 text-right ring-1 ring-slate-900/10">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <p className="text-xs font-black text-white">ویدیوی محصول</p>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <button type="button" disabled={savingMedia !== null} onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.video, () => videoUploadInputRef.current?.click())} className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-white px-3 py-2 text-[11px] font-black text-slate-950 transition hover:bg-slate-100 disabled:opacity-60">
-                    <Upload className={cn("h-3.5 w-3.5", savingMedia === "video" && "animate-pulse")} />
-                    {savingMedia === "video" ? "در حال آپلود…" : videoUrl ? "تغییر ویدیو" : "بارگذاری ویدیو"}
-                  </button>
-                  <input ref={videoUploadInputRef} type="file" accept="video/mp4,video/webm" className="hidden" disabled={savingMedia !== null} onChange={(e) => { void uploadMedia(e.target.files?.[0], "video"); e.currentTarget.value = ""; }} />
-                  {videoUrl ? (
-                    <button type="button" disabled={savingMedia !== null} onClick={() => { void clearMedia("video"); }} className="inline-flex items-center justify-center gap-2 rounded-xl border border-rose-400/20 bg-rose-500/15 px-3 py-2 text-[11px] font-black text-rose-100 transition hover:bg-rose-500/25 disabled:opacity-60">
-                      <Trash2 className="h-3.5 w-3.5" /> حذف ویدیو
-                    </button>
-                  ) : null}
-                </div>
-              </div>
-              <DashboardProductVideoPlayer src={videoUrl} title={item.name || "ویدیوی محصول"} compact />
-            </div>
-            {mediaError ? <p className="mt-2 text-xs font-black text-rose-600">{mediaError}</p> : null}
-          </SectionShell>
-
-          <SectionShell title="گفت‌وگوها و پیام‌های کاربران" icon={MessageCircle}>
-            {loadingDisc ? (
-              <p className="text-center text-sm font-bold text-slate-400">در حال بارگذاری…</p>
-            ) : discussions.length === 0 ? (
-              <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm font-bold text-slate-400">هنوز گفت‌وگویی روی این محصول ثبت نشده است.</p>
-            ) : (
-              <div className="space-y-3">
-                {discussions.map((d) => (
-                  <div key={d.id} className="rounded-2xl border border-slate-100 bg-white p-3.5 text-right">
-                    <div className="mb-1.5 flex items-center justify-between gap-2">
-                      <p className="truncate text-sm font-black text-slate-800">{d.user}</p>
-                      <div className="flex shrink-0 items-center gap-2">
-                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-400"><Heart className="h-3.5 w-3.5" /> {toFa(d.likes)}</span>
-                        {confirmDelMsg === d.id ? (
-                          <span className="inline-flex items-center gap-1">
-                            <button type="button" onClick={() => deleteMessage(d.id)} disabled={deletingId === d.id} className="rounded-lg bg-rose-600 px-2 py-1 text-[10px] font-black text-white transition hover:bg-rose-700 disabled:opacity-60">{deletingId === d.id ? "…" : "حذف"}</button>
-                            <button type="button" onClick={() => setConfirmDelMsg(null)} className="rounded-lg bg-slate-100 px-2 py-1 text-[10px] font-black text-slate-500 transition hover:bg-slate-200">لغو</button>
-                          </span>
-                        ) : (
-                          <button type="button" onClick={() => setConfirmDelMsg(d.id)} aria-label="حذف پیام" className="grid h-7 w-7 place-items-center rounded-lg text-slate-300 transition hover:bg-rose-50 hover:text-rose-500"><Trash2 className="h-3.5 w-3.5" /></button>
-                        )}
-                      </div>
-                    </div>
-                    <p className="text-sm font-semibold leading-7 text-slate-600">{d.question}</p>
-                    {d.replies.length > 0 ? (
-                      <div className="mt-2 space-y-2 border-r-2 border-violet-100 pr-3">
-                        {d.replies.map((r, ri) => (
-                          <div key={ri}>
-                            <p className="text-[11px] font-black text-violet-700">{r.user}</p>
-                            <p className="text-xs font-semibold leading-6 text-slate-500">{r.text}</p>
-                          </div>
-                        ))}
-                      </div>
-                    ) : null}
-                    {replyOpen === d.id ? (
-                      <div className="mt-2.5 flex min-w-0 max-w-full flex-wrap items-end gap-2 sm:flex-nowrap">
-                        <textarea value={replyText} onChange={(e) => setReplyText(e.target.value)} rows={2} placeholder="پاسخت را بنویس…" className="min-h-[44px] min-w-0 flex-[1_1_180px] resize-none rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs font-semibold leading-6 text-slate-700 outline-none transition focus:border-violet-300 focus:bg-white focus:ring-4 focus:ring-violet-100" />
-                        <button type="button" onClick={() => sendReply(d.id)} disabled={sendingReply || !replyText.trim()} className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-violet-700 px-3 text-xs font-black text-white transition hover:bg-violet-800 disabled:opacity-50">
-                          <Send className={cn("h-3.5 w-3.5", sendingReply && "animate-pulse")} /> ارسال
-                        </button>
-                      </div>
-                    ) : (
-                      <button type="button" onClick={() => { setReplyOpen(d.id); setReplyText(""); }} className="mt-2 inline-flex items-center gap-1 text-[11px] font-black text-violet-600 transition hover:text-violet-800"><Send className="h-3.5 w-3.5" /> پاسخ بده</button>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </SectionShell>
-
-          <SectionShell title="نشان‌ها، رتبه‌ها و مجوزها" icon={Award}>
-            <div className="space-y-3">
-              <div className="rounded-2xl border border-violet-100 bg-violet-50/50 p-3">
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <p className="text-[12px] font-black text-slate-900">{editingBadgeIndex === null ? "ثبت نشان جدید" : `ویرایش نشان «${badges[editingBadgeIndex]?.title || badgeDraft.title || "انتخاب‌شده"}»`}</p>
-                    
-                  </div>
-                  {editingBadgeIndex !== null ? (
-                    <button type="button" onClick={resetBadgeEditor} className="rounded-xl bg-white px-3 py-1.5 text-[10px] font-black text-slate-500 ring-1 ring-violet-100 transition hover:bg-violet-50 hover:text-violet-700">انصراف از ویرایش</button>
-                  ) : null}
-                </div>
-                <div className="grid gap-2">
-                  <input value={badgeDraft.title} onChange={(e) => setBadgeDraft((b) => ({ ...b, title: e.target.value }))} placeholder="عنوان نشان؛ مثل مجوز دانش‌بنیان" className="w-full rounded-xl border border-violet-100 bg-white px-3 py-2 text-[12px] font-black text-slate-700 outline-none transition focus:border-violet-300 focus:ring-4 focus:ring-violet-100" />
-                  <BadgeTypeButtonGroup value={badgeDraft.type ?? ""} onChange={(value) => setBadgeDraft((b) => ({ ...b, type: value }))} />
-                  <div className="space-y-2 rounded-2xl border border-violet-100 bg-white/70 p-2">
-                    <div className="grid gap-2 sm:grid-cols-2">
-                      <button type="button" onClick={() => { setBadgeImageSource("upload"); setBadgeDraft((b) => ({ ...b, imageUrl: "" })); setBadgeImageName(""); }} className={cn("rounded-xl px-3 py-2 text-[11px] font-black ring-1 transition", badgeImageSource === "upload" ? "bg-violet-700 text-white ring-violet-700 shadow-lg shadow-violet-100" : "bg-white text-slate-500 ring-violet-100 hover:bg-violet-50 hover:text-violet-700")}>
-                        آپلود تصویر
-                      </button>
-                      <button type="button" onClick={() => { setBadgeImageSource("url"); setBadgeDraft((b) => ({ ...b, imageUrl: "" })); setBadgeImageName(""); }} className={cn("rounded-xl px-3 py-2 text-[11px] font-black ring-1 transition", badgeImageSource === "url" ? "bg-violet-700 text-white ring-violet-700 shadow-lg shadow-violet-100" : "bg-white text-slate-500 ring-violet-100 hover:bg-violet-50 hover:text-violet-700")}>
-                        لینک مستقیم تصویر
-                      </button>
-                    </div>
-                    {badgeImageSource === "url" ? (
-                      <input value={badgeDraft.imageUrl ?? ""} onChange={(e) => { setBadgeImageName(""); setBadgeDraft((b) => ({ ...b, imageUrl: e.target.value })); }} placeholder="https://example.com/badge.png" dir="ltr" className="w-full rounded-xl border border-violet-100 bg-white px-3 py-2 text-[12px] font-bold text-slate-700 outline-none transition focus:border-violet-300 focus:ring-4 focus:ring-violet-100" />
-                    ) : (
-                      <>
-                        <button type="button" disabled={savingMedia !== null} onClick={() => openUploadRule(MEDIA_UPLOAD_RULES.badge, () => badgeUploadInputRef.current?.click())} className={cn("inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-violet-100 bg-white px-3 py-2 text-[11px] font-black text-violet-700 transition hover:bg-violet-50", savingMedia !== null && "opacity-60")}>
-                          {savingMedia === "badge" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ImagePlus className="h-3.5 w-3.5" />}
-                          {savingMedia === "badge" ? "آپلود…" : badgeDraft.imageUrl ? "تغییر عکس" : "آپلود عکس"}
-                        </button>
-                        <input ref={badgeUploadInputRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" disabled={savingMedia !== null} onChange={(e) => { void uploadBadgeImage(e.target.files?.[0]); e.currentTarget.value = ""; }} />
-                      </>
-                    )}
-                  </div>
-                  {badgeDraft.imageUrl ? (
-                    <div className="flex items-center gap-2 rounded-xl border border-violet-100 bg-white p-2">
-                      <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-xl bg-violet-50 ring-1 ring-violet-100">
-                        <RuntimeImage src={badgeDraft.imageUrl} alt={badgeDraft.title || "تصویر نشان"} className="h-full w-full object-cover" />
-                      </span>
-                      <span className="min-w-0 flex-1 truncate text-right text-[11px] font-black text-slate-500">{badgeImageSource === "upload" ? (badgeImageName || mediaFileNameFromUrl(badgeDraft.imageUrl)) : "لینک تصویر ثبت شده"}</span>
-                      <button type="button" onClick={() => { setBadgeDraft((b) => ({ ...b, imageUrl: "" })); setBadgeImageName(""); }} className="group grid h-7 w-7 place-items-center rounded-lg text-slate-300 transition hover:bg-rose-50 hover:text-rose-500"><X className="h-3.5 w-3.5 transition-transform duration-300 group-hover:rotate-90" /></button>
-                    </div>
-                  ) : null}
-                  <input value={badgeDraft.link ?? ""} onChange={(e) => setBadgeDraft((b) => ({ ...b, link: e.target.value }))} placeholder="لینک مدرک یا صفحه مرجع" dir="ltr" className="w-full rounded-xl border border-violet-100 bg-white px-3 py-2 text-[12px] font-bold text-slate-700 outline-none transition focus:border-violet-300 focus:ring-4 focus:ring-violet-100" />
-                  <textarea value={badgeDraft.description ?? ""} onChange={(e) => setBadgeDraft((b) => ({ ...b, description: e.target.value }))} rows={2} placeholder="توضیح کوتاه زیر نشان…" className="w-full resize-none rounded-xl border border-violet-100 bg-white px-3 py-2 text-[12px] font-bold leading-6 text-slate-700 outline-none transition focus:border-violet-300 focus:ring-4 focus:ring-violet-100" />
-                </div>
-                <button type="button" onClick={saveProductBadge} disabled={!badgeDraft.title.trim() || !badgeDraft.type?.trim()} className="mt-2 inline-flex items-center gap-1.5 rounded-xl bg-violet-700 px-4 py-2 text-[11px] font-black text-white transition hover:bg-violet-800 disabled:opacity-50">
-                  {editingBadgeIndex === null ? <Plus className="h-3.5 w-3.5" /> : <Pencil className="h-3.5 w-3.5" />}
-                  {editingBadgeIndex === null ? "افزودن نشان" : "ذخیره ویرایش نشان"}
-                </button>
-              </div>
-
-              {badges.length ? (
-                <div className="grid gap-2">
-                  {badges.map((badge, index) => (
-                    <article
-                      key={`${badge.title}-${index}`}
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => editProductBadge(index)}
-                      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") editProductBadge(index); }}
-                      className={cn("cursor-pointer rounded-2xl border bg-gradient-to-l p-3 transition hover:-translate-y-0.5 hover:shadow-[0_16px_36px_rgba(124,58,237,0.10)]", editingBadgeIndex === index ? "border-violet-300 from-violet-50 to-white ring-2 ring-violet-100" : "border-amber-100 from-amber-50 to-white")}
-                    >
-                      <div className="flex items-start gap-3">
-                        <span className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-2xl bg-white text-lg ring-1 ring-amber-100">
-                          {badge.imageUrl ? <RuntimeImage src={badge.imageUrl} alt={badge.title} className="h-full w-full object-cover" /> : "🏆"}
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="min-w-0">
-                              <p className="text-[12px] font-black text-slate-900">{badge.title}</p>
-                              <p className="mt-0.5 text-[10px] font-bold text-violet-500">برای ویرایش انتخاب کن</p>
-                            </div>
-                            <button type="button" onClick={(e) => { e.stopPropagation(); requestRemoveProductBadge(badge, index); }} className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-slate-300 transition hover:bg-rose-50 hover:text-rose-500"><Trash2 className="h-3.5 w-3.5" /></button>
-                          </div>
-                          {badge.type ? <span className="mt-1 inline-block rounded-full bg-violet-50 px-2 py-0.5 text-[10px] font-black text-violet-700">{badge.type}</span> : null}
-                          {badge.description ? <p className="mt-1 text-[11px] font-semibold leading-6 text-slate-500">{badge.description}</p> : null}
-                          {badge.link ? <a href={badge.link} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="mt-2 inline-flex items-center gap-1 text-[10px] font-black text-violet-600"><ExternalLink className="h-3.5 w-3.5" /> مشاهده مرجع</a> : null}
-                        </div>
-                      </div>
-                    </article>
-                  ))}
-                </div>
-              ) : null}
-            </div>
-          </SectionShell>
-
-          <SectionShell title="محصولات مرتبط" icon={Link2}>
-            <div className="rounded-3xl border border-blue-100 bg-gradient-to-br from-blue-50 via-white to-slate-50 p-3 ring-1 ring-blue-100/70">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <p className="text-[12px] font-black text-slate-900">انتخاب محصولات مرتبط</p>
-                </div>
-                {relatedProductsDraft.length ? <span className="rounded-full bg-blue-600 px-3 py-1 text-[10px] font-black text-white shadow-lg shadow-blue-100">{relatedProductsDraft.length.toLocaleString("fa-IR")} انتخاب</span> : null}
-              </div>
-              <label className="mb-3 flex h-11 items-center gap-2 rounded-2xl bg-white px-3 text-right ring-1 ring-blue-100 transition focus-within:ring-4 focus-within:ring-blue-100">
-                <Search className="h-4 w-4 shrink-0 text-blue-500" />
-                <input
-                  value={relatedProductSearch}
-                  onChange={(e) => setRelatedProductSearch(e.target.value)}
-                  placeholder="جست‌وجوی محصول برای انتخاب…"
-                  className="h-full min-w-0 flex-1 bg-transparent text-[12px] font-bold text-slate-700 outline-none placeholder:text-slate-400"
-                />
-                {relatedProductSearch ? (
-                  <button type="button" onClick={() => setRelatedProductSearch("")} className="group grid h-7 w-7 place-items-center rounded-full text-slate-300 transition hover:bg-slate-100 hover:text-slate-600">
-                    <X className="h-3.5 w-3.5 transition-transform duration-300 group-hover:rotate-90" />
-                  </button>
-                ) : null}
-              </label>
-              <div className="max-h-80 space-y-2 overflow-auto rounded-2xl bg-white/80 p-2 ring-1 ring-blue-100 ravaj-scroll">
-                {relatedProductsLoading ? (
-                  <div className="flex items-center justify-center gap-2 rounded-2xl bg-white p-5 text-xs font-black text-blue-500"><Loader2 className="h-4 w-4 animate-spin" /> در حال دریافت محصولات…</div>
-                ) : filteredRelatedProductOptions.length ? filteredRelatedProductOptions.map((option) => {
-                  const checked = relatedProductsDraft.includes(option.slug);
-                  const thumb = option.icon || option.cover;
-                  return (
-                    <button
-                      key={option.slug}
-                      type="button"
-                      onClick={() => toggleRelatedProduct(option.slug)}
-                      className={cn("group flex w-full items-center gap-3 rounded-2xl p-2.5 text-right ring-1 transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_18px_42px_rgba(37,99,235,0.13)]", checked ? "bg-blue-50 ring-blue-200" : "bg-white ring-slate-100 hover:bg-blue-50/60 hover:ring-blue-100")}
-                    >
-                      <span className={cn("grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-2xl text-[11px] font-black transition duration-300 group-hover:scale-105", checked ? "bg-blue-600 text-white shadow-lg shadow-blue-100" : "bg-slate-100 text-slate-500")}>
-                        {thumb ? <RuntimeImage src={thumb} alt={option.name} className="h-full w-full object-cover" /> : option.name.slice(0, 2)}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[12px] font-black text-slate-900">{option.name}</span>
-                        <span className="mt-0.5 block truncate text-[10px] font-bold text-slate-400">{option.tagline || option.category || option.slug}</span>
-                      </span>
-                      <span className={cn("grid h-8 w-8 shrink-0 place-items-center rounded-xl transition duration-300 group-hover:rotate-6", checked ? "bg-blue-600 text-white" : "bg-slate-50 text-slate-300 group-hover:bg-white group-hover:text-blue-500")}>
-                        <CheckCircle2 className="h-4 w-4" />
-                      </span>
-                    </button>
-                  );
-                }) : <p className="rounded-2xl border border-dashed border-blue-100 bg-white p-5 text-center text-xs font-black text-slate-400">محصولی مطابق جست‌وجو پیدا نشد.</p>}
-              </div>
-            </div>
-          </SectionShell>
-          <section className="scroll-mt-24 rounded-[1.7rem] border border-violet-100 bg-white p-4 shadow-[0_14px_38px_rgba(88,28,135,0.05)]">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2 text-right">
-                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-violet-50 text-violet-700 ring-1 ring-violet-100">
-                  <HelpCircle className="h-4 w-4" />
-                </span>
-                <div>
-                  <h2 className="text-sm font-black text-slate-950">پرسش‌های متداول محصول</h2>
-                </div>
-              </div>
-              <span className="rounded-full bg-violet-50 px-3 py-1 text-[10px] font-black text-violet-700 ring-1 ring-violet-100">{editValues.faq.length.toLocaleString("fa-IR")} / ۸</span>
-            </div>
-
-            <div className="space-y-3">
-              {productEditError ? <p className="rounded-2xl bg-rose-50 px-3 py-2.5 text-[11px] font-black text-rose-600 ring-1 ring-rose-100">{productEditError}</p> : null}
-
-              <div className="rounded-2xl bg-slate-50/70 p-3 ring-1 ring-slate-100">
-                <div className="grid min-w-0 max-w-full grid-cols-[minmax(0,1fr)] gap-2.5 md:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)]">
-                  <DashboardEditInput label="سؤال" value={faqQuestionDraft} onChange={setFaqQuestionDraft} />
-                  <DashboardEditTextArea label="پاسخ" value={faqAnswerDraft} onChange={setFaqAnswerDraft} rows={1} />
-                </div>
-                <div className="mt-2.5 flex flex-wrap items-center gap-2">
-                  <button type="button" onClick={submitFaqDraft} disabled={!faqQuestionDraft.trim() || !faqAnswerDraft.trim() || (editingFaqIndex === null && editValues.faq.length >= 8) || savingProductChanges} className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-violet-700 px-3 text-[11px] font-black text-white transition hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-50">
-                    {savingProductChanges ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : editingFaqIndex === null ? <Plus className="h-3.5 w-3.5" /> : <Pencil className="h-3.5 w-3.5" />}
-                    {editingFaqIndex === null ? "افزودن پرسش" : "ذخیره ویرایش پرسش"}
-                  </button>
-                  {editingFaqIndex !== null ? (
-                    <button type="button" onClick={resetFaqDraft} disabled={savingProductChanges} className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-white px-3 text-[11px] font-black text-slate-500 ring-1 ring-slate-200 transition hover:bg-slate-50 hover:text-slate-700 disabled:cursor-not-allowed disabled:opacity-50">
-                      <X className="h-3.5 w-3.5" /> انصراف از ویرایش
-                    </button>
-                  ) : null}
-                  {editValues.faq.length >= 8 && editingFaqIndex === null ? <span className="text-[10px] font-black text-amber-600">حداکثر ۸ پرسش قابل ثبت است.</span> : null}
-                </div>
-              </div>
-
-              {editValues.faq.length ? (
-                <div className="space-y-2">
-                  {editValues.faq.map((faq, index) => (
-                    <article key={`${faq.question}-${faq.answer}-${index}`} className={cn("group rounded-2xl border bg-white p-3 transition hover:border-violet-100 hover:shadow-[0_12px_28px_rgba(76,29,149,0.07)]", editingFaqIndex === index ? "border-violet-200 ring-4 ring-violet-50" : "border-slate-100")}>
-                      <div className="flex items-start justify-between gap-3">
-                        <button type="button" onClick={() => startEditFaqDraft(index)} disabled={savingProductChanges} className="min-w-0 flex-1 text-right disabled:cursor-not-allowed disabled:opacity-70" aria-label="ویرایش پرسش متداول">
-                          <p className="text-[11px] font-black leading-6 text-slate-900">{faq.question}</p>
-                          <p className="mt-1.5 whitespace-pre-line border-t border-slate-100 pt-1.5 text-[11px] font-bold leading-6 text-slate-500">{faq.answer}</p>
-                        </button>
-                        <div className="flex shrink-0 items-center gap-1">
-                          <button type="button" onClick={() => startEditFaqDraft(index)} disabled={savingProductChanges} className="grid h-7 w-7 place-items-center rounded-lg text-slate-300 transition hover:bg-violet-50 hover:text-violet-600 disabled:cursor-not-allowed disabled:opacity-50" aria-label="ویرایش پرسش">
-                            <Pencil className="h-3.5 w-3.5" />
-                          </button>
-                          <button type="button" onClick={() => removeFaqDraft(index)} disabled={savingProductChanges} className="grid h-7 w-7 place-items-center rounded-lg text-slate-300 transition hover:bg-rose-50 hover:text-rose-500 disabled:cursor-not-allowed disabled:opacity-50" aria-label="حذف پرسش">
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
-                      </div>
-                    </article>
-                  ))}
-                </div>
-              ) : (
-                <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-5 text-center text-[11px] font-black text-slate-400">هنوز پرسش متداولی برای این محصول ثبت نشده است.</p>
-              )}
-            </div>
-          </section>
-        </div>
-
-        <div className="min-w-0 max-w-full space-y-5">
-          <SectionShell title="ثبت تغییرات محصول" icon={Save}>
-            <div className="space-y-3">
-              <p className="text-xs font-bold leading-6 text-slate-500">تمام تغییرات اطلاعات، نشان‌ها، محصولات مرتبط و پرسش‌های متداول فقط با همین دکمه ذخیره می‌شود.</p>
-              {(item.rawStatus === "needs_edit" || item.status === "نیازمند اصلاح") ? (
-                <div className="rounded-2xl border border-amber-100 bg-amber-50 px-3 py-2.5 text-[11px] font-bold leading-6 text-amber-700">
-                  {item.needsEditNote ? `درخواست اصلاح: ${item.needsEditNote}` : "این محصول نیازمند اصلاح است. بخش‌هایی که تغییر می‌دهی با دکمه «ارسال برای بررسی مجدد» دوباره برای ادمین ارسال می‌شود."}
-                </div>
-              ) : null}
-              {productEditError ? <p className="rounded-2xl bg-rose-50 px-3 py-2.5 text-[11px] font-black text-rose-600 ring-1 ring-rose-100">{productEditError}</p> : null}
-              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1">
-                <button type="button" onClick={() => { void saveProductInfoChanges(); }} disabled={savingProductChanges || !productInfoChanged} className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-violet-700 px-5 text-xs font-black text-white shadow-[0_14px_30px_rgba(109,40,217,0.18)] transition hover:-translate-y-0.5 hover:bg-violet-800 disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50">
-                  {savingProductChanges ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
-                  {savingProductChanges ? "در حال ثبت…" : (item.rawStatus === "needs_edit" || item.status === "نیازمند اصلاح" ? "ارسال برای بررسی مجدد" : "ثبت تغییرات محصول")}
-                </button>
-                <button type="button" onClick={resetProductInfoFields} disabled={savingProductChanges || !productInfoChanged} className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-white px-5 text-xs font-black text-slate-500 ring-1 ring-slate-200 transition hover:bg-slate-50 hover:text-slate-700 disabled:cursor-not-allowed disabled:opacity-50">
-                  <X className="h-4 w-4" /> انصراف
-                </button>
-              </div>
-            </div>
-          </SectionShell>
-
-          <SectionShell title="کاملیِ صفحهٔ محصول" icon={Gauge}>
-            <div className="mb-3 rounded-2xl bg-violet-50/70 p-3 text-center">
-              <p className="text-2xl font-black text-violet-700">{toFa(completeness)}٪</p>
-              <div className="mt-2 h-2 overflow-hidden rounded-full bg-white">
-                <div className="h-full rounded-full bg-violet-700 transition-all" style={{ width: `${completeness}%` }} />
-              </div>
-            </div>
-            <div className="space-y-2">
-              {checklist.map((c) => (
-                <div key={c.title} className="flex items-start gap-2.5 rounded-2xl border border-slate-100 bg-white p-3 text-right">
-                  <span className={cn("mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full", c.ok ? "bg-emerald-50 text-emerald-600" : "bg-orange-50 text-orange-500")}>
-                    {c.ok ? <CheckCircle2 className="h-4 w-4" /> : <Clock className="h-3.5 w-3.5" />}
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-xs font-black text-slate-800">{c.title}</p>
-                    <p className="mt-0.5 text-[11px] font-bold text-slate-400">{c.desc}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </SectionShell>
-
-          <SectionShell title="آپدیت‌های محصول" icon={Bell}>
-            <div className="space-y-3 rounded-3xl border border-slate-100 bg-gradient-to-br from-slate-50 via-white to-violet-50/50 p-3.5 ring-1 ring-slate-100/80">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <p className="text-[12px] font-black text-slate-900">{editingUpdateIndex === null ? "ثبت آپدیت جدید" : `ویرایش آپدیت «${updates[editingUpdateIndex]?.title || updateTitle || "انتخاب‌شده"}»`}</p>
-                  <p className="mt-0.5 text-[10px] font-bold text-slate-500">برای ویرایش، روی کارت آپدیت کلیک کن؛ نوع آپدیت را از تگ‌های آماده انتخاب کن.</p>
-                </div>
-                {editingUpdateIndex !== null ? (
-                  <button type="button" onClick={resetProductUpdateEditor} className="group inline-flex items-center gap-1.5 rounded-xl bg-white px-3 py-1.5 text-[10px] font-black text-slate-500 ring-1 ring-slate-100 transition duration-300 hover:-translate-y-0.5 hover:bg-violet-50 hover:text-violet-700">
-                    <X className="h-3.5 w-3.5 transition group-hover:rotate-90" /> انصراف از ویرایش
-                  </button>
-                ) : null}
-              </div>
-              <input value={updateTitle} onChange={(e) => setUpdateTitle(e.target.value)} placeholder="عنوان آپدیت" className="w-full rounded-xl border border-slate-100 bg-white px-3 py-2.5 text-[12px] font-black text-slate-700 outline-none transition focus:border-violet-300 focus:ring-4 focus:ring-violet-100" />
-              <ProductUpdateTypePicker value={updateType} onChange={setUpdateType} />
-              <textarea value={updateBody} onChange={(e) => setUpdateBody(e.target.value)} rows={3} placeholder="متن آپدیت…" className="w-full resize-none rounded-xl border border-slate-100 bg-white px-3 py-2.5 text-[12px] font-bold leading-7 text-slate-700 outline-none transition focus:border-violet-300 focus:ring-4 focus:ring-violet-100" />
-              <button type="button" onClick={postProductUpdate} disabled={postingProductUpdate || !updateTitle.trim() || !updateType.trim() || !updateBody.trim()} className="group inline-flex items-center gap-1.5 rounded-xl bg-violet-600 px-4 py-2.5 text-[12px] font-black text-white shadow-lg shadow-violet-100 transition duration-300 hover:-translate-y-0.5 hover:bg-violet-700 hover:shadow-xl disabled:translate-y-0 disabled:opacity-50">
-                {postingProductUpdate ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4 transition duration-300 group-hover:-translate-x-0.5 group-hover:-translate-y-0.5" />} {postingProductUpdate ? "در حال ذخیره…" : editingUpdateIndex === null ? "ثبت آپدیت" : "ذخیره ویرایش آپدیت"}
-              </button>
-            </div>
-            {updates.length ? (
-              <div className="mt-3 space-y-2.5">
-                {updates.map((u, index) => (
-                  <article
-                    key={u.id ?? `${u.title}-${index}`}
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => editProductUpdate(index)}
-                    onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") editProductUpdate(index); }}
-                    className={cn("group cursor-pointer rounded-2xl border bg-white p-3 transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_18px_42px_rgba(124,58,237,0.12)]", editingUpdateIndex === index ? "border-violet-300 ring-2 ring-violet-100" : "border-slate-100")}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-black ring-1 transition", getProductUpdateBadgeClass(u.type))}>{u.type}</span>
-                          <span className="shrink-0 text-[10px] font-bold text-slate-400">{u.date}</span>
-                        </div>
-                        <p className="mt-2 text-[12px] font-black text-slate-900">{u.title}</p>
-                        <p className="mt-1 whitespace-pre-wrap text-[11px] font-semibold leading-6 text-slate-500">{u.description}</p>
-                      </div>
-                      <div className="flex shrink-0 gap-1">
-                        <button type="button" onClick={(e) => { e.stopPropagation(); editProductUpdate(index); }} className="grid h-8 w-8 place-items-center rounded-xl text-slate-300 transition duration-300 hover:-translate-y-0.5 hover:bg-violet-50 hover:text-violet-600"><Pencil className="h-3.5 w-3.5" /></button>
-                        <button type="button" onClick={(e) => { e.stopPropagation(); requestRemoveProductUpdate(u, index); }} className="grid h-8 w-8 place-items-center rounded-xl text-slate-300 transition duration-300 hover:-translate-y-0.5 hover:bg-rose-50 hover:text-rose-500"><Trash2 className="h-3.5 w-3.5" /></button>
-                      </div>
-                    </div>
-                  </article>
-                ))}
-              </div>
-            ) : null}
-          </SectionShell>
-
-          {badgeDeleteCandidate ? (
-            <ConfirmDeleteModal
-              title="حذف نشان محصول"
-              message={`نشان «${badgeDeleteCandidate.badge.title}» از صفحه محصول حذف شود؟ این کار فقط بعد از تایید تو انجام می‌شود.`}
-              confirmLabel="بله، حذف شود"
-              onConfirm={confirmRemoveProductBadge}
-              onCancel={() => setBadgeDeleteCandidate(null)}
-            />
-          ) : null}
-
-          {updateDeleteCandidate ? (
-            <ConfirmDeleteModal
-              title="حذف آپدیت محصول"
-              message={`آپدیت «${updateDeleteCandidate.update.title}» حذف شود؟ بعد از حذف، از صفحه محصول هم برداشته می‌شود.`}
-              confirmLabel="بله، حذف آپدیت"
-              onConfirm={confirmRemoveProductUpdate}
-              onCancel={() => setUpdateDeleteCandidate(null)}
-            />
-          ) : null}
-
-          <SectionShell title="اطلاعات محصول" icon={LayoutGrid}>
-            <div className="space-y-2.5">
-              {[
-                { label: "دسته‌بندی", value: item.category || "—" },
-                { label: "وضعیت", value: item.status },
-                { label: "تاریخ ثبت", value: createdFa },
-                { label: "نشانی صفحه", value: `/products/${item.slug}` },
-              ].map((f) => (
-                <div key={f.label} className="flex min-w-0 max-w-full items-center justify-between gap-3 rounded-2xl border border-slate-100 bg-white px-3.5 py-2.5">
-                  <span className="shrink-0 text-xs font-bold text-slate-400">{f.label}</span>
-                  <span className="min-w-0 max-w-full flex-1 truncate text-xs font-black text-slate-800" dir={f.label === "نشانی صفحه" ? "ltr" : "rtl"} title={f.value}>{f.value}</span>
-                </div>
-              ))}
-            </div>
-
-            <div className="mt-4 space-y-3 border-t border-slate-100 pt-4">
-              <div className="flex items-center gap-2 text-right">
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-700"><Gauge className="h-4 w-4" /></span>
-                <h3 className="text-sm font-black text-slate-950">وضعیت و دسترسی</h3>
-              </div>
-              <DashboardEditSelect label="وضعیت توسعه" value={editValues.stage} onChange={(v) => setEditField("stage", v)} options={PRODUCT_EDIT_STAGES} placeholder="انتخاب وضعیت" />
-              <DashboardEditSelect label="پلتفرم" value={editValues.platform} onChange={(v) => setEditField("platform", v)} options={PRODUCT_EDIT_PLATFORMS} placeholder="انتخاب پلتفرم" />
-              <DashboardEditSelect label="زبان" value={editValues.language} onChange={(v) => setEditField("language", v)} options={PRODUCT_EDIT_LANGUAGES} placeholder="انتخاب زبان" />
-              <DashboardEditSelect label="نوع دسترسی" value={editValues.accessModel} onChange={(v) => setEditField("accessModel", v)} options={PRODUCT_EDIT_ACCESS_MODELS} placeholder="انتخاب نوع دسترسی" />
-              <DashboardEditInput label="لینک رسمی" value={editValues.website} onChange={(v) => setEditField("website", v)} dir="ltr" />
-              <DashboardEditInput label="لینک مشاهده محصول" value={editValues.demoUrl} onChange={(v) => setEditField("demoUrl", v)} dir="ltr" />
-                  <DashboardEditInput label="ایمیل تماس" value={editValues.email} onChange={(v) => setEditField("email", v)} dir="ltr" />
-                  <DashboardEditInput label="تلفن تماس" value={editValues.phone} onChange={(v) => setEditField("phone", v)} dir="ltr" />
-                  <DashboardEditSelect label="نوع شبکه اجتماعی" value={editValues.socialNetwork} onChange={(v) => setEditField("socialNetwork", v)} options={PRODUCT_EDIT_SOCIAL_NETWORKS} placeholder="انتخاب شبکه" />
-                  <DashboardEditInput label="لینک یا آیدی شبکه اجتماعی" value={editValues.socialUrl || editValues.telegram} onChange={(v) => { setEditField("socialUrl", v); setEditField("telegram", v); }} dir="ltr" />
-            </div>
-
-            <div className="mt-4 border-t border-slate-100 pt-4">
-              <div className="mb-3 flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-right">
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-2xl bg-amber-50 text-amber-600"><Tag className="h-4 w-4" /></span>
-                  <h3 className="text-sm font-black text-slate-950">برچسب‌ها</h3>
-                </div>
-                <span className="rounded-full bg-slate-50 px-2.5 py-1 text-[10px] font-black text-slate-500 ring-1 ring-slate-100">{editValues.tags.length.toLocaleString("fa-IR")} / ۸</span>
-              </div>
-              <div className="flex h-11 items-center gap-2 rounded-2xl bg-white px-3 ring-1 ring-slate-200 transition focus-within:ring-4 focus-within:ring-violet-100">
-                <input
-                  value={productTagDraft}
-                  onChange={(e) => setProductTagDraft(e.target.value)}
-                  onKeyDown={(e) => {
-                    e.stopPropagation();
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      addProductTag();
-                    }
-                  }}
-                  placeholder="برچسب را بنویس و Enter بزن"
-                  className="h-full min-w-0 flex-1 bg-transparent text-xs font-bold text-slate-700 outline-none placeholder:text-slate-400"
-                />
-                <button type="button" onClick={() => addProductTag()} disabled={!productTagDraft.trim() || editValues.tags.length >= 8} className="grid h-8 w-8 place-items-center rounded-xl bg-violet-700 text-white transition hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-40"><Plus className="h-4 w-4" /></button>
-              </div>
-              <div className="mt-3 flex flex-wrap gap-2">
-                {editValues.tags.map((tag) => (
-                  <span key={tag} className="group inline-flex items-center gap-2 rounded-full bg-violet-50 px-3 py-1.5 text-[11px] font-black text-violet-700 ring-1 ring-violet-100">
-                    {tag}
-                    <button type="button" onClick={() => removeProductTag(tag)} className="grid h-5 w-5 place-items-center rounded-full text-violet-300 transition group-hover:bg-white group-hover:text-rose-500"><X className="h-3.5 w-3.5" /></button>
-                  </span>
-                ))}
-                {!editValues.tags.length ? <span className="rounded-full bg-slate-50 px-3 py-1.5 text-[11px] font-black text-slate-400 ring-1 ring-slate-100">برچسبی ثبت نشده</span> : null}
-              </div>
-              {productTagSuggestions.length ? (
-                <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3">
-                  {productTagSuggestions.slice(0, 4).map((tag) => (
-                    <button key={tag} type="button" onClick={() => addProductTag(tag)} disabled={editValues.tags.length >= 8} className="rounded-full bg-white px-3 py-1.5 text-[10px] font-black text-slate-500 ring-1 ring-slate-100 transition hover:bg-violet-50 hover:text-violet-700 disabled:opacity-40">+ {tag}</button>
-                  ))}
-                </div>
-              ) : null}
-            </div>
-          </SectionShell>
-        </div>
-      </section>
-
-    </div>
-  );
-}
-
-function ProductsDashboardPanel() {
-  const searchParams = useSearchParams();
-  const workspaceId = searchParams.get("workspace")?.trim() || "";
-  const requestedProductTab = searchParams.get("tab");
-  const requestedProductSlug = searchParams.get("product")?.trim() || "";
-  const [sortMode, setSortMode] = useState<ProductSortMode>("needsAction");
-  const [productQuery, setProductQuery] = useState("");
-  const [productTab, setProductTab] = useState<ProductCollectionTab>(() =>
-    requestedProductTab && ["all", "live", "review", "action"].includes(requestedProductTab)
-      ? requestedProductTab as ProductCollectionTab
-      : "all",
-  );
-  const [productView, setProductView] = usePersistentCollectionView("rawag-dashboard-products-view");
-  const [page, setPage] = useState(1);
-  const [editing, setEditing] = useState<ProductDashboardItem | null>(null);
-  const [confirmDel, setConfirmDel] = useState<ProductDashboardItem | null>(null);
-  const [removing, setRemoving] = useState<string | null>(null);
-  const [selectedProduct, setSelectedProduct] = useState<ProductDashboardItem | null>(null);
-  const perPage = 6;
-
-  const [products, setProducts] = useState<ProductDashboardItem[]>([]);
-  const [productsLoading, setProductsLoading] = useState(true);
-  const [productsError, setProductsError] = useState("");
-  const [productsReloadKey, setProductsReloadKey] = useState(0);
-  const productPanelActiveRef = useRef(true);
-
-  useEffect(() => () => {
-    productPanelActiveRef.current = false;
-  }, []);
-
-  useEffect(() => {
-    if (!selectedProduct) return;
-    window.requestAnimationFrame(() => {
-      window.scrollTo({ top: 0, behavior: "auto" });
-    });
-  }, [selectedProduct]);
-
-  useEffect(() => {
-    let active = true;
+function decodeDashboardProducts(d: DashboardProductsResponse): ProductDashboardItem[] {
     const STATUS_FA: Record<string, { label: string; tone: Tone; action: string }> = {
       published: { label: "منتشر شده", tone: "emerald", action: "مشاهده محصول" },
       approved: { label: "تأییدشده", tone: "emerald", action: "مشاهده محصول" },
@@ -3852,25 +1453,7 @@ function ProductsDashboardPanel() {
       rejected: { label: "ردشده", tone: "rose", action: "مشاهده دلیل" },
       removed: { label: "حذف‌شده", tone: "rose", action: "مشاهده" },
     };
-    const loadProducts = () => {
-      setProductsLoading(true);
-      setProductsError("");
-      setSelectedProduct(null);
-      const productsUrl = workspaceId
-        ? `/api/me/products?workspaceId=${encodeURIComponent(workspaceId)}`
-        : "/api/me/products";
-      fetch(productsUrl, { credentials: "include", cache: "no-store" })
-      .then(async (response) => {
-        const body = await response.json().catch(() => ({})) as { message?: string; workspaceId?: string | null; products?: Array<{ slug: string; title: string; tagline?: string; shortDescription?: string; description?: string; category?: string; stage?: string; status: string; needsEditNote?: string; voteCount?: number; saveCount?: number; reactionCount?: number; discussionCount?: number; supportCount?: number; followerCount?: number; cover?: string; icon?: string; videoUrl?: string; gallery?: ProductGalleryItem[]; badges?: unknown; relatedProducts?: string[]; updates?: unknown; features?: unknown; suitableFor?: unknown; faq?: unknown; tags?: unknown; contactMethods?: unknown; email?: string; telegram?: string; socialNetwork?: string; socialUrl?: string; phone?: string; allowVotes?: boolean; allowDiscussions?: boolean; allowSupport?: boolean; website?: string; demoUrl?: string; purchaseUrl?: string; platform?: string; language?: string; accessModel?: string; launchAt?: string; launchDecision?: string; scheduledApprovalAt?: string; scheduledAt?: string; price?: string; priceNote?: string; problem?: string; solution?: string; competitiveAdvantage?: string; businessModel?: string; targetMarkets?: string; relatedLinks?: string; notes?: string; createdAt?: string }> };
-        if (!response.ok) throw new Error(body.message || "دریافت محصولات این هویت انجام نشد.");
-        if (workspaceId && body.workspaceId !== workspaceId) {
-          throw new Error("پاسخ محصولات با هویت انتخاب‌شده هم‌خوان نیست.");
-        }
-        return body;
-      })
-      .then((d) => {
-        if (!active) return;
-        const mapped: ProductDashboardItem[] = (d.products ?? []).map((p, i) => {
+        return (d.products ?? []).map((p, i) => {
           const scheduled = p.status === "pending_review" && p.launchDecision === "scheduled" && Boolean(p.scheduledApprovalAt);
           const s = scheduled
             ? { label: "تأییدشده؛ در انتظار تاریخ لانچ", tone: "violet" as Tone, action: "مشاهده زمان لانچ" }
@@ -3941,26 +1524,35 @@ function ProductsDashboardPanel() {
             createdAtISO: p.createdAt ?? "",
           };
         });
-        setProducts(mapped);
-        if (requestedProductSlug) {
-          const target = mapped.find((product) => product.slug === requestedProductSlug);
-          if (target) setSelectedProduct(target);
-        }
-        setProductsLoading(false);
-      })
-      .catch((error) => {
-        if (!active) return;
-        setProducts([]);
-        setProductsError(error instanceof Error ? error.message : "دریافت محصولات این هویت انجام نشد.");
-        setProductsLoading(false);
-      });
-    };
-    const cancelLoad = scheduleEffectTask(loadProducts);
-    return () => {
-      active = false;
-      cancelLoad();
-    };
-  }, [productsReloadKey, requestedProductSlug, workspaceId]);
+}
+
+const ProductManageDetail = dynamic(() => import("./_components/ProductManagementPanel"), { ssr: false });
+
+function ProductsDashboardPanel() {
+  const searchParams = useSearchParams();
+  const workspaceId = searchParams.get("workspace")?.trim() || "";
+  const requestedProductTab = searchParams.get("tab");
+  const requestedProductSlug = searchParams.get("product")?.trim() || "";
+  const [sortMode, setSortMode] = useState<ProductSortMode>("needsAction");
+  const [productQuery, setProductQuery] = useState("");
+  const productTab: ProductCollectionTab =
+    requestedProductTab === "live" || requestedProductTab === "review" || requestedProductTab === "action"
+      ? requestedProductTab : "all";
+  const [productView, setProductView] = usePersistentCollectionView("rawag-dashboard-products-view");
+  const [page, setPage] = useState(1);
+  const [editing, setEditing] = useState<ProductDashboardItem | null>(null);
+  const [confirmDel, setConfirmDel] = useState<ProductDashboardItem | null>(null);
+  const [removing, setRemoving] = useState<string | null>(null);
+  const perPage = 6;
+
+  const resource = useDashboardResourceState("/api/me/products", EMPTY_PRODUCTS, decodeDashboardProducts, 30_000, workspaceId);
+  const { value: products, setValue: setProducts, loading: productsLoading, errorMessage: productsError } = resource;
+  const selectedProduct = products.find(item => item.slug === requestedProductSlug);
+  const productPanelActiveRef = useRef(true);
+  useEffect(() => {
+    productPanelActiveRef.current = true;
+    return () => { productPanelActiveRef.current = false; };
+  }, []);
 
   const sortOptions: Array<{ value: ProductSortMode; label: string; hint: string }> = [
     { value: "needsAction", label: "نیازمند اقدام", hint: "اول نقص‌ها" },
@@ -4037,7 +1629,6 @@ function ProductsDashboardPanel() {
       if (result.ok === false) throw new Error(result.message || result.error || "ذخیره محصول تأیید نشد.");
       if (!productPanelActiveRef.current) return;
       setProducts((items) => items.map((item) => item.slug === slug ? patchFields(item, vals) : item));
-      setSelectedProduct((item) => item?.slug === slug ? patchFields(item, vals) : item);
       setEditing(null);
       showDashboardToast({ type: "success", title: "تغییرات محصول ذخیره شد" });
     } catch (error) {
@@ -4057,7 +1648,9 @@ function ProductsDashboardPanel() {
       if (result.ok === false) throw new Error(result.message || result.error || "حذف محصول تأیید نشد.");
       if (!productPanelActiveRef.current) return;
       setProducts((items) => items.filter((item) => item.slug !== slug));
-      setSelectedProduct((item) => item?.slug === slug ? null : item);
+      if (new URLSearchParams(window.location.search).get("product") === slug) {
+        updateDashboardQuery({ product: null }, true);
+      }
       setConfirmDel(null);
       showDashboardToast({ type: "success", title: "محصول حذف شد" });
     } catch (error) {
@@ -4103,18 +1696,18 @@ function ProductsDashboardPanel() {
     </>
   );
 
-  if (selectedProduct) {
+  if (selectedProduct && resource.data) {
     return (
       <>
         <ProductManageDetail
+          key={selectedProduct.slug}
           item={selectedProduct}
-          onBack={() => setSelectedProduct(null)}
+          onBack={() => updateDashboardQuery({ product: null })}
           onDelete={() => setConfirmDel(selectedProduct)}
           onMediaSaved={(media) => {
             if (!productPanelActiveRef.current) return;
             const slug = selectedProduct.slug;
             setProducts((ps) => ps.map((p) => (p.slug === slug ? { ...p, ...media } : p)));
-            setSelectedProduct((sp) => (sp ? { ...sp, ...media } : sp));
           }}
         />
         {productModals}
@@ -4155,7 +1748,7 @@ function ProductsDashboardPanel() {
             { value: "action", label: "نیازمند اقدام", count: products.filter((product) => ["needs_edit", "draft", "rejected", "paused"].includes(product.rawStatus)).length },
           ]}
           activeTab={productTab}
-          onTabChange={(tab) => { setProductTab(tab as ProductCollectionTab); setPage(1); }}
+          onTabChange={(tab) => { updateDashboardQuery({ tab: tab === "all" ? null : tab }); setPage(1); }}
           view={productView}
           onViewChange={(nextView) => { setProductView(nextView); setPage(1); }}
           resultCount={sortedProducts.length}
@@ -4176,7 +1769,7 @@ function ProductsDashboardPanel() {
           <div className="rounded-[1.4rem] border border-rose-100 bg-rose-50/60 px-4 py-8 text-center">
             <AlertCircle className="mx-auto h-7 w-7 text-rose-500" />
             <p className="mt-3 text-sm font-black text-rose-700">{productsError}</p>
-            <button type="button" onClick={() => setProductsReloadKey((value) => value + 1)} className="mt-3 rounded-2xl bg-white px-4 py-2 text-xs font-black text-rose-700 ring-1 ring-rose-100">تلاش دوباره</button>
+            <button type="button" onClick={() => void resource.reload()} className="mt-3 rounded-2xl bg-white px-4 py-2 text-xs font-black text-rose-700 ring-1 ring-rose-100">تلاش دوباره</button>
           </div>
         ) : products.length === 0 ? (
           <div className="rounded-[1.4rem] border border-dashed border-violet-200 bg-violet-50/40 px-4 py-10 text-center">
@@ -4187,14 +1780,14 @@ function ProductsDashboardPanel() {
           <div className="rounded-[1.4rem] border border-dashed border-violet-200 bg-violet-50/40 px-4 py-10 text-center">
             <Search className="mx-auto h-8 w-8 text-violet-300" />
             <p className="mt-3 text-sm font-black text-slate-700">محصولی مطابق جست‌وجو یا تب انتخاب‌شده پیدا نشد.</p>
-            <button type="button" onClick={() => { setProductQuery(""); setProductTab("all"); setPage(1); }} className="mt-3 text-xs font-black text-violet-700 hover:underline">پاک کردن فیلترها</button>
+            <button type="button" onClick={() => { setProductQuery(""); updateDashboardQuery({ tab: null }); setPage(1); }} className="mt-3 text-xs font-black text-violet-700 hover:underline">پاک کردن فیلترها</button>
           </div>
         ) : (
           <div className={productView === "grid" ? "grid min-w-0 max-w-full grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 xl:grid-cols-3" : "min-w-0 max-w-full space-y-3"}>
             {pagedProducts.map((item) => (
               <div key={item.slug || item.title} className={cn("group relative min-w-0 max-w-full transition-all duration-200 ease-out", removing === item.slug && "scale-95 opacity-0")}>
-                {productView === "grid" ? <WorkItemCard item={item} onOpen={() => setSelectedProduct(item)} /> : <WorkItemListRow item={item} onOpen={() => setSelectedProduct(item)} />}
-                <CardHoverActions editLabel="مدیریت محصول" onEdit={(e) => { e.stopPropagation(); setSelectedProduct(item); }} onDelete={(e) => { e.stopPropagation(); setConfirmDel(item); }} />
+                {productView === "grid" ? <WorkItemCard item={item} onOpen={() => updateDashboardQuery({ product: item.slug })} /> : <WorkItemListRow item={item} onOpen={() => updateDashboardQuery({ product: item.slug })} />}
+                <CardHoverActions editLabel="مدیریت محصول" onEdit={(e) => { e.stopPropagation(); updateDashboardQuery({ product: item.slug }); }} onDelete={(e) => { e.stopPropagation(); setConfirmDel(item); }} />
               </div>
             ))}
           </div>
@@ -4647,17 +2240,7 @@ function needEditValuesSignature(values: NeedEditValues) {
 
 type MyNeedsResponse = { needs?: MyNeed[]; degraded?: boolean; workspaceId?: string | null };
 
-function requestDashboardNeeds() {
-  const workspaceId = typeof window === "undefined"
-    ? ""
-    : new URLSearchParams(window.location.search).get("workspace")?.trim() || "";
-  const query = workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : "";
-  return fetchDashboardJson<MyNeedsResponse>(
-    "/api/me/needs" + query,
-    {},
-    { timeoutMs: 12_000, dedupe: false },
-  );
-}
+const EMPTY_NEEDS: MyNeed[] = [];
 
 function normalizeDashboardNeeds(payload: MyNeedsResponse) {
   return (payload.needs ?? []).map((need) => ({ ...need, cover: need.cover ?? "" }));
@@ -4667,10 +2250,8 @@ function NeedsDashboardPanel() {
   const searchParams = useSearchParams();
   const workspaceId = searchParams.get("workspace")?.trim() || "";
   const needsPanelActiveRef = useRef(true);
-  const [needs, setNeeds] = useState<MyNeed[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState("");
-  const loadRequestId = useRef(0);
+  const resource = useDashboardResourceState("/api/me/needs", EMPTY_NEEDS, normalizeDashboardNeeds, 30_000, workspaceId);
+  const { value: needs, setValue: setNeeds, loading, errorMessage: loadError, reload: loadNeeds } = resource;
   const [editing, setEditing] = useState<MyNeed | null>(null);
   const [confirmDel, setConfirmDel] = useState<MyNeed | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
@@ -4679,68 +2260,10 @@ function NeedsDashboardPanel() {
   const [needStatus, setNeedStatus] = useState<"all" | "live" | "review">("all");
   const [needView, setNeedView] = usePersistentCollectionView("rawag-dashboard-needs-view");
 
-  useEffect(() => () => {
-    needsPanelActiveRef.current = false;
-  }, []);
-
-  const loadNeeds = useCallback(async () => {
-    const requestId = ++loadRequestId.current;
-    setLoading(true);
-    setLoadError("");
-
-    try {
-      const payload = await requestDashboardNeeds();
-      if (loadRequestId.current !== requestId) return;
-      if (workspaceId && payload.workspaceId !== workspaceId) {
-        throw new Error("پاسخ نیازها با هویت انتخاب‌شده هم‌خوان نیست.");
-      }
-      setNeeds(normalizeDashboardNeeds(payload));
-    } catch (error) {
-      if (loadRequestId.current !== requestId) return;
-      const message = error instanceof Error ? error.message : "ارتباط با سرور برقرار نشد.";
-      setLoadError(message);
-      showDashboardToast({
-        type: "error",
-        title: "دریافت نیازها ناموفق بود",
-        description: message,
-      });
-    } finally {
-      if (loadRequestId.current === requestId) setLoading(false);
-    }
-  }, [workspaceId]);
-
   useEffect(() => {
-    const requestId = ++loadRequestId.current;
-    let active = true;
-
-    requestDashboardNeeds()
-      .then((payload) => {
-        if (!active || loadRequestId.current !== requestId) return;
-        if (workspaceId && payload.workspaceId !== workspaceId) {
-          throw new Error("پاسخ نیازها با هویت انتخاب‌شده هم‌خوان نیست.");
-        }
-        setNeeds(normalizeDashboardNeeds(payload));
-        setLoadError("");
-      })
-      .catch((error: unknown) => {
-        if (!active || loadRequestId.current !== requestId) return;
-        const message = error instanceof Error ? error.message : "ارتباط با سرور برقرار نشد.";
-        setLoadError(message);
-        showDashboardToast({
-          type: "error",
-          title: "دریافت نیازها ناموفق بود",
-          description: message,
-        });
-      })
-      .finally(() => {
-        if (active && loadRequestId.current === requestId) setLoading(false);
-      });
-
-    return () => {
-      active = false;
-      if (loadRequestId.current === requestId) loadRequestId.current += 1;
-    };
-  }, [workspaceId]);
+    needsPanelActiveRef.current = true;
+    return () => { needsPanelActiveRef.current = false; };
+  }, []);
 
   const saveEdit = async (vals: Record<string, string>) => {
     if (!editing) return;
@@ -5313,7 +2836,7 @@ function NeedConnectionsManager({ needSlug }: { needSlug: string }) {
     setLoading(true);
     setError("");
     try {
-      const response = await fetch(`/api/needs/${encodeURIComponent(needSlug)}/connections`, {
+      const response = await dashboardFetch(`/api/needs/${encodeURIComponent(needSlug)}/connections`, {
         credentials: "include",
         cache: "no-store",
       });
@@ -5335,7 +2858,7 @@ function NeedConnectionsManager({ needSlug }: { needSlug: string }) {
     setBusyKey(key);
     setError("");
     try {
-      const response = await fetch(`/api/needs/${encodeURIComponent(needSlug)}/connections`, {
+      const response = await dashboardFetch(`/api/needs/${encodeURIComponent(needSlug)}/connections`, {
         method,
         credentials: "include",
         headers: { "Content-Type": "application/json" },
@@ -5529,7 +3052,7 @@ function NeedManageDetail({
     setSavingNeedChanges(true);
     setNeedEditError(null);
     try {
-      const res = await fetch(`/api/needs/${encodeURIComponent(item.slug)}`, {
+      const res = await dashboardFetch(`/api/needs/${encodeURIComponent(item.slug)}`, {
         method: "PATCH",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
@@ -5601,7 +3124,7 @@ function NeedManageDetail({
     setSavingCover(true);
     setCoverError("");
     try {
-      const res = await fetch(`/api/needs/${encodeURIComponent(item.slug)}`, {
+      const res = await dashboardFetch(`/api/needs/${encodeURIComponent(item.slug)}`, {
         method: "PATCH",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
@@ -5874,7 +3397,6 @@ function GiftCodeChip({ code }: { code: string }) {
 }
 
 
-
 type SupportPaymentGatewayState = "loading" | "unavailable" | "sandbox" | "live";
 
 function supportPaymentFaqAnswer(state: SupportPaymentGatewayState) {
@@ -6001,12 +3523,19 @@ type SupportThreadMsg = { id: string; sender: "user" | "support"; body: string; 
 
 const TICKET_CATEGORY_LABEL: Record<string, string> = { products: "محصولات", needs: "نیازها", campaigns: "همراهی‌ها", payments: "پرداخت و پاداش", account: "حساب کاربری" };
 
+const EMPTY_TICKETS: MyTicket[] = [];
+function decodeTickets(payload: { tickets?: MyTicket[] }) { return payload.tickets ?? EMPTY_TICKETS; }
+
 function SupportDashboardPanel() {
   const [supportMode, setSupportMode] = useState<"overview" | "create" | "detail">("overview");
-  const [tickets, setTickets] = useState<MyTicket[]>([]);
+  const ticketResource = useDashboardResourceState("/api/me/support", EMPTY_TICKETS, decodeTickets, 15_000);
+  const { value: tickets, setValue: setTickets } = ticketResource;
+  const threadRequest = useRef<AbortController | null>(null);
+  useEffect(() => () => threadRequest.current?.abort(), []);
   const [selectedTicketId, setSelectedTicketId] = useState<string | null>(null);
   const [thread, setThread] = useState<SupportThreadMsg[]>([]);
   const [threadLoading, setThreadLoading] = useState(false);
+  const [threadError, setThreadError] = useState("");
   const [replyText, setReplyText] = useState("");
   const [sendingMsg, setSendingMsg] = useState(false);
   const [reopenNote, setReopenNote] = useState(false);
@@ -6052,13 +3581,6 @@ function SupportDashboardPanel() {
     if (el) el.scrollTop = el.scrollHeight;
   }, [thread, threadLoading]);
 
-  const loadTickets = () => {
-    fetch("/api/me/support", { credentials: "include" })
-      .then((r) => r.json())
-      .then((d) => setTickets(d.tickets ?? []))
-      .catch(() => {});
-  };
-  useEffect(() => scheduleEffectTask(loadTickets), []);
   const closedCount = tickets.filter((t) => t.status === "closed").length;
   const openCount = tickets.filter((t) => t.status !== "closed").length;
   const selectedTicket = tickets.find((t) => t.id === selectedTicketId) ?? null;
@@ -6082,18 +3604,30 @@ function SupportDashboardPanel() {
   const faqItems = supportFaqItems(paymentGatewayState);
   const filteredFaq = faqItems.filter((item) => `${item.q} ${item.a}`.includes(query.trim()));
 
-  function openTicket(ticketId: string) {
+  async function openTicket(ticketId: string) {
+    threadRequest.current?.abort();
+    const controller = new AbortController();
+    threadRequest.current = controller;
     setSelectedTicketId(ticketId);
     setSupportMode("detail");
     setThread([]);
     setReplyText("");
     setReopenNote(false);
     setThreadLoading(true);
-    fetch(`/api/me/support/${ticketId}`, { credentials: "include" })
-      .then((r) => r.json())
-      .then((d) => setThread(d.messages ?? []))
-      .catch(() => {})
-      .finally(() => setThreadLoading(false));
+    setThreadError("");
+    try {
+      const data = await fetchDashboardJson<{ messages: SupportThreadMsg[] }>(
+        `/api/me/support/${encodeURIComponent(ticketId)}`,
+        { signal: controller.signal },
+        { requireOk: true },
+      );
+      if (!Array.isArray(data?.messages)) throw new Error("پاسخ گفت‌وگو معتبر نیست.");
+      if (!controller.signal.aborted) setThread(data.messages);
+    } catch (error) {
+      if (!controller.signal.aborted) setThreadError(error instanceof Error ? error.message : "گفت‌وگو دریافت نشد.");
+    } finally {
+      if (!controller.signal.aborted) setThreadLoading(false);
+    }
   }
 
   const sendMessage = async () => {
@@ -6103,6 +3637,7 @@ function SupportDashboardPanel() {
       showDashboardToast({ type: "warning", title: "متن پیام معتبر نیست", description: "پیام باید حداکثر ۵۰۰۰ نویسه و غیرخالی باشد." });
       return;
     }
+    const request = threadRequest.current;
     setSendingMsg(true);
     try {
       const data = await fetchDashboardJson<{ message?: SupportThreadMsg; reopened?: boolean }>(
@@ -6111,6 +3646,7 @@ function SupportDashboardPanel() {
           body: JSON.stringify({ body: text }),
         }, { requireOk: true });
       if (!data.message || typeof data.message !== "object") throw new Error("ثبت پیام توسط سرور تأیید نشد.");
+      if (request?.signal.aborted || threadRequest.current !== request) return;
       setThread((items) => [...items, data.message!]);
       setReplyText("");
       if (data.reopened) {
@@ -6119,7 +3655,6 @@ function SupportDashboardPanel() {
           ? { ...ticket, status: "open", statusLabel: "در انتظار پاسخ" } : ticket));
       }
       showDashboardToast({ type: "success", title: data.reopened ? "تیکت دوباره باز شد" : "پیام ارسال شد" });
-      loadTickets();
     } catch (error) {
       showDashboardToast({ type: "error", title: "ارسال پیام ناموفق بود", description: error instanceof Error ? error.message : "دوباره تلاش کن." });
     } finally { setSendingMsg(false); }
@@ -6149,7 +3684,6 @@ function SupportDashboardPanel() {
       setTicketSubject("");
       setTicketMessage("");
       showDashboardToast({ type: "success", title: "تیکت ثبت شد" });
-      loadTickets();
       setSupportMode("overview");
     } catch (error) {
       if (error instanceof DashboardRequestError && error.status === 401) {
@@ -6176,6 +3710,7 @@ function SupportDashboardPanel() {
   if (supportMode === "create") {
     return (
       <div className="dashboard-panel-enter space-y-5">
+      <DashboardLoadError message={ticketResource.errorMessage} retry={ticketResource.reload} />
         <section className="dashboard-card overflow-hidden p-4 sm:p-5 lg:p-6">
           <div className="flex flex-col justify-between gap-4 xl:flex-row xl:items-center">
             <div className="flex min-w-0 items-start gap-3 text-right sm:gap-4">
@@ -6352,6 +3887,8 @@ function SupportDashboardPanel() {
             <div ref={threadScrollRef} dir="rtl" className="ravaj-scroll flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overflow-x-hidden px-2 py-3 text-right sm:px-4">
               {threadLoading ? (
                 <p className="py-8 text-center text-sm font-bold text-slate-400">در حال بارگذاری گفت‌وگو…</p>
+              ) : threadError ? (
+                <DashboardLoadError message={threadError} retry={() => openTicket(selectedTicket.id)} />
               ) : (
                 thread.map((m) =>
                   m.sender === "user" ? (
@@ -6389,7 +3926,7 @@ function SupportDashboardPanel() {
                 <button
                   type="button"
                   onClick={sendMessage}
-                  disabled={sendingMsg || !replyText.trim()}
+                  disabled={sendingMsg || threadLoading || Boolean(threadError) || !replyText.trim()}
                   className="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-2xl bg-violet-700 px-5 text-sm font-black text-white transition hover:bg-violet-800 disabled:opacity-50"
                 >
                   <Send className={cn("h-4 w-4", sendingMsg && "animate-pulse")} /> ارسال
@@ -6675,31 +4212,16 @@ function MessageCollectionCard({ item, view }: { item: MessagesCollectionItem; v
   );
 }
 
+const EMPTY_DISCUSSIONS: MyDiscussion[] = [];
+const EMPTY_REPLIES: MyReply[] = [];
+
 function MessagesDashboardPanel() {
-  const [discussions, setDiscussions] = useState<MyDiscussion[]>([]);
-  const [liked, setLiked] = useState<MyDiscussion[]>([]);
-  const [myReplies, setMyReplies] = useState<MyReply[]>([]);
-  const [loading, setLoading] = useState(true);
+  const resource = useDashboardResource<{ discussions?: MyDiscussion[]; liked?: MyDiscussion[]; replies?: MyReply[] }>("/api/me/discussions", 15_000);
+  const { discussions = EMPTY_DISCUSSIONS, liked = EMPTY_DISCUSSIONS, replies: myReplies = EMPTY_REPLIES } = resource.data ?? {};
+  const loading = resource.loading;
   const [query, setQuery] = useState("");
   const [activeTab, setActiveTab] = useState<MessagesCollectionTab>("all");
   const [view, setView] = usePersistentCollectionView("rawag-dashboard-messages-view");
-
-  useEffect(() => {
-    let active = true;
-    fetch("/api/me/discussions", { credentials: "include" })
-      .then((r) => r.json())
-      .then((d) => {
-        if (!active) return;
-        setDiscussions(d.discussions ?? []);
-        setLiked(d.liked ?? []);
-        setMyReplies(d.replies ?? []);
-        setLoading(false);
-      })
-      .catch(() => active && setLoading(false));
-    return () => {
-      active = false;
-    };
-  }, []);
 
   const allItems = useMemo<MessagesCollectionItem[]>(() => [
     ...discussions.map((discussion) => ({ key: `discussion:${discussion.id}`, kind: "discussion" as const, createdAt: discussion.createdAt, discussion })),
@@ -6739,6 +4261,7 @@ function MessagesDashboardPanel() {
 
   return (
     <div className="dashboard-panel-enter space-y-5">
+      <DashboardLoadError message={resource.errorMessage} retry={resource.reload} />
       <TabPageHeader
         eyebrow="مرکز گفت‌وگو"
         title="گفت‌وگوهای من"
@@ -6794,31 +4317,14 @@ function MessagesDashboardPanel() {
   );
 }
 
-function toFa(n: number) {
-  return n.toLocaleString("fa-IR");
+
+function decodeInteractions(data: Partial<MyInteractions>): MyInteractions {
+  return { saved: data.saved ?? [], supported: data.supported ?? [], following: data.following ?? [], voted: data.voted ?? [], reminders: data.reminders ?? [] };
 }
 
 function useMyInteractions() {
-  const [data, setData] = useState<MyInteractions>(EMPTY_INTERACTIONS);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState("");
-  const reload = useCallback(async () => {
-    setLoading(true);
-    setLoadError("");
-    try {
-      const result = await fetchDashboardJson<Partial<MyInteractions>>("/api/me/interactions", {}, { dedupe: false });
-      setData({
-        saved: result.saved ?? [], supported: result.supported ?? [],
-        following: result.following ?? [], voted: result.voted ?? [], reminders: result.reminders ?? [],
-      });
-    } catch (error) {
-      setLoadError(error instanceof Error ? error.message : "دریافت فهرست‌ها انجام نشد.");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => scheduleEffectTask(() => { void reload(); }), [reload]);
+  const resource = useDashboardResourceState("/api/me/interactions", EMPTY_INTERACTIONS, decodeInteractions);
+  const { value: data, setValue: setData, loading, errorMessage: loadError, reload } = resource;
 
   const removeInteraction = async (type: RemovableType, item: InteractionItem) => {
     try {
@@ -6857,167 +4363,7 @@ function useMyInteractions() {
 // مودال تأیید حذف — قابل استفاده مجدد در داشبورد
 // مودالِ پایه: با Portal به body می‌رود تا از والدِ transform‌دارِ پنل خارج شود (وگرنه `fixed`
 // نسبت به همان والد جا می‌گیرد، تمام‌صفحه نمی‌شود و کاربر باید اسکرول کند). اسکرولِ پس‌زمینه هم قفل می‌شود.
-function ConfirmDeleteModal({ message, title = "حذف از داشبورد", confirmLabel = "حذف", onConfirm, onCancel, busy = false }: { message: string; title?: string; confirmLabel?: string; onConfirm: () => void; onCancel: () => void; busy?: boolean }) {
-  return (
-    <ModalPortal onClose={onCancel}>
-      <div className="dashboard-panel-enter w-full max-w-sm overflow-hidden rounded-[1.8rem] border border-rose-100 bg-white text-right shadow-[0_30px_90px_rgba(76,29,149,0.18)]" onClick={(e) => e.stopPropagation()}>
-        <div className="relative bg-gradient-to-l from-rose-50 via-white to-violet-50 p-5">
-          <button type="button" onClick={onCancel} disabled={busy} className="group absolute left-4 top-4 grid h-8 w-8 place-items-center rounded-full bg-white/80 text-slate-400 ring-1 ring-slate-100 transition hover:bg-white hover:text-slate-700"><X className="h-4 w-4 transition-transform duration-300 group-hover:rotate-90" /></button>
-          <div className="flex items-center gap-3">
-            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-rose-100 text-rose-600 shadow-sm"><Trash2 className="h-5 w-5" /></span>
-            <div>
-              <h3 className="text-base font-black text-slate-900">{title}</h3>
-              <p className="mt-1 text-[11px] font-bold text-rose-500">این عملیات بدون تایید انجام نمی‌شود.</p>
-            </div>
-          </div>
-        </div>
-        <div className="p-5 pt-4">
-          <p className="text-sm font-bold leading-7 text-slate-500">{message}</p>
-          <div className="mt-5 flex gap-2">
-            <button type="button" onClick={onConfirm} disabled={busy} className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-2xl bg-rose-600 px-4 text-sm font-black text-white shadow-lg shadow-rose-100 transition hover:-translate-y-0.5 hover:bg-rose-700">
-              <Trash2 className="h-4 w-4" /> {confirmLabel}
-            </button>
-            <button type="button" onClick={onCancel} className="inline-flex h-11 items-center justify-center rounded-2xl bg-slate-100 px-5 text-sm font-black text-slate-600 transition hover:bg-slate-200">انصراف</button>
-          </div>
-        </div>
-      </div>
-    </ModalPortal>
-  );
-}
 
-
-function DashboardEditInput({ label, value, onChange, placeholder, maxLength, dir = "rtl", money = false }: { label: string; value: string; onChange: (value: string) => void; placeholder?: string; maxLength?: number; dir?: "rtl" | "ltr"; money?: boolean }) {
-  return (
-    <label className="block min-w-0 max-w-full">
-      <span className="mb-1.5 block text-xs font-black text-slate-600">{label}</span>
-      <div className="relative min-w-0 max-w-full">
-        {money ? (
-          <MoneyInput value={value} onValueChange={onChange} placeholder={placeholder} onKeyDown={(event) => event.stopPropagation()} className="h-11 w-full min-w-0 max-w-full rounded-2xl border border-slate-200 bg-white px-3 text-sm font-bold text-slate-800 outline-none transition placeholder:text-slate-300 focus:border-violet-300 focus:ring-4 focus:ring-violet-100" />
-        ) : (
-        <input
-          value={value}
-          maxLength={maxLength}
-          dir={dir}
-          placeholder={placeholder}
-          onChange={(e) => onChange(e.target.value)}
-          onKeyDown={(e) => e.stopPropagation()}
-          className="h-11 w-full min-w-0 max-w-full rounded-2xl border border-slate-200 bg-white px-3 text-sm font-bold text-slate-800 outline-none transition placeholder:text-slate-300 focus:border-violet-300 focus:ring-4 focus:ring-violet-100"
-        /> 
-        )}
-        {maxLength ? <span className="pointer-events-none absolute bottom-1.5 left-2 rounded-full bg-white/85 px-2 py-0.5 text-[10px] font-black text-slate-400">{value.length}/{maxLength}</span> : null}
-      </div>
-    </label>
-  );
-}
-
-type DashboardSelectOption = string | { value: string; label: string };
-
-function DashboardEditSelect({ label, value, onChange, options, placeholder = "انتخاب کن" }: { label: string; value: string; onChange: (value: string) => void; options: DashboardSelectOption[]; placeholder?: string }) {
-  const [open, setOpen] = useState(false);
-  const wrapRef = useRef<HTMLDivElement | null>(null);
-  const normalizedOptions = options.map((option) => typeof option === "string" ? { value: option, label: option } : option);
-  const selectedLabel = normalizedOptions.find((option) => option.value === value)?.label || placeholder;
-
-  useEffect(() => {
-    if (!open) return;
-    const handlePointerDown = (event: PointerEvent) => {
-      if (wrapRef.current && !wrapRef.current.contains(event.target as Node)) setOpen(false);
-    };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("pointerdown", handlePointerDown);
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", handlePointerDown);
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [open]);
-
-  const choose = (nextValue: string) => {
-    onChange(nextValue);
-    setOpen(false);
-  };
-
-  return (
-    <div ref={wrapRef} className="relative min-w-0 max-w-full">
-      <span className="mb-1.5 block text-xs font-black text-slate-600">{label}</span>
-      <button
-        type="button"
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        onClick={() => setOpen((current) => !current)}
-        onKeyDown={(e) => e.stopPropagation()}
-        className={cn(
-          "group flex h-11 w-full min-w-0 max-w-full items-center justify-between gap-3 rounded-2xl border bg-white px-3 text-right text-sm font-bold outline-none transition",
-          open ? "border-violet-300 ring-4 ring-violet-100" : "border-slate-200 hover:border-violet-200 hover:bg-violet-50/40",
-          value ? "text-slate-800" : "text-slate-400",
-        )}
-      >
-        <span className="min-w-0 flex-1 truncate">{selectedLabel}</span>
-        <span className={cn("grid h-7 w-7 shrink-0 place-items-center rounded-xl bg-slate-50 text-slate-400 transition group-hover:bg-white group-hover:text-violet-600", open && "rotate-180 bg-violet-50 text-violet-700")}>
-          <ChevronDown className="h-4 w-4" />
-        </span>
-      </button>
-      {open ? (
-        <div className="absolute left-0 right-0 max-w-full top-[calc(100%+8px)] z-[80] overflow-hidden rounded-2xl border border-violet-100 bg-white p-1.5 text-right shadow-[0_24px_70px_rgba(49,32,105,0.18)] ring-1 ring-violet-50" role="listbox">
-          <button
-            type="button"
-            onClick={() => choose("")}
-            className={cn("flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-xs font-black transition", !value ? "bg-violet-50 text-violet-700" : "text-slate-400 hover:bg-slate-50 hover:text-slate-600")}
-            role="option"
-            aria-selected={!value}
-          >
-            <span>{placeholder}</span>
-            {!value ? <CheckCircle2 className="h-4 w-4" /> : null}
-          </button>
-          <div className="max-h-60 overflow-y-auto py-1">
-            {normalizedOptions.map((option) => {
-              const selected = option.value === value;
-              return (
-                <button
-                  key={option.value}
-                  type="button"
-                  onClick={() => choose(option.value)}
-                  className={cn(
-                    "flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-xs font-black transition",
-                    selected ? "bg-violet-600 text-white shadow-sm shadow-violet-100" : "text-slate-600 hover:bg-violet-50 hover:text-violet-700",
-                  )}
-                  role="option"
-                  aria-selected={selected}
-                >
-                  <span className="truncate">{option.label}</span>
-                  {selected ? <CheckCircle2 className="h-4 w-4" /> : null}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-function DashboardEditTextArea({ label, value, onChange, placeholder, maxLength, rows = 3, hint }: { label: string; value: string; onChange: (value: string) => void; placeholder?: string; maxLength?: number; rows?: number; hint?: string }) {
-  return (
-    <label className="block min-w-0 max-w-full">
-      <span className="mb-1.5 block text-xs font-black text-slate-600">{label}</span>
-      {hint ? <span className="mb-1.5 block text-[11px] font-bold leading-5 text-slate-400">{hint}</span> : null}
-      <div className="relative min-w-0 max-w-full">
-        <textarea
-          value={value}
-          rows={rows}
-          maxLength={maxLength}
-          placeholder={placeholder}
-          onChange={(e) => onChange(e.target.value)}
-          onKeyDown={(e) => e.stopPropagation()}
-          className="w-full min-w-0 max-w-full resize-none rounded-2xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold leading-7 text-slate-700 outline-none transition placeholder:text-slate-300 focus:border-violet-300 focus:ring-4 focus:ring-violet-100"
-        />
-        {maxLength ? <span className="pointer-events-none absolute bottom-2 left-3 rounded-full bg-white/85 px-2 py-0.5 text-[10px] font-black text-slate-400">{value.length}/{maxLength}</span> : null}
-      </div>
-    </label>
-  );
-}
 
 // مودال ویرایش موجودیت‌های خود کاربر (نیاز/محصول/کمپین)
 type EditField = { key: string; label: string; type?: "input" | "textarea" | "select"; options?: { value: string; label: string }[]; maxLength?: number; hint?: string };
@@ -7411,20 +4757,12 @@ type ReferralData = {
 };
 
 function InviteFriendsDashboardPanel() {
-  const [data, setData] = useState<ReferralData | null>(null);
-  const [loading, setLoading] = useState(true);
+  const resource = useDashboardResource<ReferralData>("/api/me/referrals");
+  const { data, loading } = resource;
   const [copied, setCopied] = useState(false);
   const [inviteTo, setInviteTo] = useState("");
   const [sendingInvite, setSendingInvite] = useState(false);
   const [inviteNotice, setInviteNotice] = useState<{ tone: "success" | "error"; text: string } | null>(null);
-
-  useEffect(() => {
-    fetch("/api/me/referrals", { credentials: "include" })
-      .then((r) => r.json())
-      .then((d) => { if (d?.code) setData(d as ReferralData); })
-      .catch(() => {})
-      .finally(() => setLoading(false));
-  }, []);
 
   const referralCode = data?.code ?? "------";
   const referralLink = data?.code ? `${getPublicSiteUrl()}/?ref=${encodeURIComponent(data.code)}` : "";
@@ -7453,7 +4791,7 @@ function InviteFriendsDashboardPanel() {
     setSendingInvite(true);
     setInviteNotice(null);
     try {
-      const response = await fetch("/api/me/referrals/invite", {
+      const response = await dashboardFetch("/api/me/referrals/invite", {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
@@ -7483,6 +4821,7 @@ function InviteFriendsDashboardPanel() {
 
   return (
     <div className="dashboard-panel-enter space-y-5">
+      <DashboardLoadError message={resource.errorMessage} retry={resource.reload} />
       <section className="dashboard-card relative overflow-hidden p-4 sm:p-5 lg:p-7">
         <div className="pointer-events-none absolute -left-20 -top-24 h-56 w-56 rounded-full bg-violet-100/45 blur-2xl" />
         <div className="pointer-events-none absolute -bottom-24 right-20 h-52 w-52 rounded-full bg-orange-100/40 blur-2xl" />
@@ -7688,21 +5027,13 @@ type RewardItem = {
 type RewardCollectionTab = "all" | "ready" | "pending";
 
 function RewardsDashboardPanel() {
-  const [campaigns, setCampaigns] = useState<TrackedCampaign[] | null>(null);
+  const resource = useDashboardResource<{ campaigns?: TrackedCampaign[] }>("/api/me/campaign-tracking", 15_000);
+  const campaigns = resource.data?.campaigns;
+  const loading = resource.loading;
   const [query, setQuery] = useState("");
   const [activeTab, setActiveTab] = useState<RewardCollectionTab>("all");
   const [view, setView] = usePersistentCollectionView("rawag-dashboard-rewards-view", "list");
 
-  useEffect(() => {
-    let active = true;
-    fetch("/api/me/campaign-tracking", { credentials: "include" })
-      .then((r) => r.json())
-      .then((d) => { if (active) setCampaigns(Array.isArray(d.campaigns) ? (d.campaigns as TrackedCampaign[]) : []); })
-      .catch(() => active && setCampaigns([]));
-    return () => { active = false; };
-  }, []);
-
-  const loading = campaigns === null;
   // هر پرداخت موفق همراهی یک پاداش مستقل با کد هدیه خودش است.
   const rewards: RewardItem[] = (campaigns ?? []).flatMap((campaign) =>
     campaign.myPayments
@@ -7734,6 +5065,7 @@ function RewardsDashboardPanel() {
 
   return (
     <div className="dashboard-panel-enter space-y-5">
+      <DashboardLoadError message={resource.errorMessage} retry={resource.reload} />
       <TabPageHeader
         eyebrow="پاداش‌های من"
         title="پاداش‌ها"
@@ -7843,48 +5175,39 @@ function paymentTone(s: string): Tone {
 
 type PaymentCollectionTab = "all" | "success" | "pending" | "failed" | "refunded" | "needs";
 
+const EMPTY_PAYMENTS: MyPayment[] = [];
+
 function PaymentsDashboardPanel() {
-  const [payments, setPayments] = useState<MyPayment[]>([]);
-  const [loading, setLoading] = useState(true);
+  const receiptResource = useDashboardResource<{ payments?: MyPayment[] }>("/api/me/payments", 5_000);
+  const { loading, errorMessage } = receiptResource;
+  const payments = receiptResource.data?.payments ?? EMPTY_PAYMENTS;
+  const requestedPayment = useSearchParams().get("payment")?.trim() || null;
   const [highlight, setHighlight] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [activeTab, setActiveTab] = useState<PaymentCollectionTab>("all");
   const [refundBusy, setRefundBusy] = useState<string | null>(null);
   const [view, setView] = usePersistentCollectionView("rawag-dashboard-payments-view", "list");
 
-  useEffect(() => {
-    let active = true;
-    fetch("/api/me/payments", { credentials: "include" })
-      .then((r) => r.json())
-      .then((d) => {
-        if (!active) return;
-        setPayments(d.payments ?? []);
-        setLoading(false);
-      })
-      .catch(() => active && setLoading(false));
-    return () => { active = false; };
-  }, []);
-
   useEffect(() => scheduleEffectTask(() => {
-    const order = new URLSearchParams(window.location.search).get("payment");
-    if (!order) return;
-    setHighlight(order);
-    const url = new URL(window.location.href);
-    url.searchParams.delete("payment");
-    window.history.replaceState(null, "", url.pathname + url.search);
-  }), []);
+    setHighlight(requestedPayment);
+    if (requestedPayment) {
+      setActiveTab("all");
+      setQuery("");
+    }
+  }), [requestedPayment]);
 
   async function requestNeedRefund(orderCode: string) {
     if (refundBusy || !window.confirm("درخواست بررسی بازپرداخت ثبت شود؟ این اقدام وجه را خودکار به حساب تو برنمی‌گرداند.")) return;
     setRefundBusy(orderCode);
     try {
-      const response = await fetch("/api/me/need-refund-requests", {
+      const response = await dashboardFetch("/api/me/need-refund-requests", {
         method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ orderCode }),
       });
       const data = await response.json().catch(() => ({})) as { message?: string };
       if (!response.ok) throw new Error(data.message || "ثبت درخواست بازپرداخت ناموفق بود.");
-      showDashboardToast({ type: "info", title: "درخواست بازپرداخت ثبت شد", description: data.message || "برای پیگیری به پشتیبانی مراجعه کن.", actionLabel: "پیگیری درخواست", actionHref: "/me?view=support" });
+      const supportUrl = dashboardViewUrl(new URL(window.location.href), "support");
+      showDashboardToast({ type: "info", title: "درخواست بازپرداخت ثبت شد", description: data.message || "برای پیگیری به پشتیبانی مراجعه کن.", actionLabel: "پیگیری درخواست", actionHref: supportUrl.pathname + supportUrl.search });
     } catch (cause) {
       showDashboardToast({ type: "error", title: "ثبت درخواست بازپرداخت ناموفق بود", description: cause instanceof Error ? cause.message : "دوباره تلاش کن." });
     } finally {
@@ -7973,6 +5296,8 @@ function PaymentsDashboardPanel() {
 
         {loading ? (
           view === "grid" ? <CardGridSkeleton count={6} /> : <CardGridSkeleton count={4} compact />
+        ) : errorMessage && !receiptResource.data ? (
+          <DashboardLoadError message={errorMessage} retry={receiptResource.reload} />
         ) : payments.length === 0 ? (
           <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm font-bold text-slate-400">هنوز پرداختی نداشته‌ای.</p>
         ) : filteredPayments.length === 0 ? (
@@ -8120,7 +5445,6 @@ const AccountDashboardPanel = dynamic(() => import("./_components/AccountDashboa
   ssr: false,
   loading: () => <div className="dashboard-card p-8 text-center text-sm font-black text-slate-400">در حال بارگذاری تنظیمات حساب…</div>,
 });
-
 
 
 function LogoutConfirmModal({
@@ -8329,7 +5653,7 @@ function DashboardTopbar({
     setNotifs(nextNotifs);
     setUnread(nextUnread);
     publishNotificationSnapshot(nextNotifs, nextUnread, true);
-    fetch("/api/me/notifications", {
+    dashboardFetch("/api/me/notifications", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "include",
@@ -9220,9 +6544,6 @@ function WelcomeHero({
 }
 
 
-
-
-
 function ProfileProgress({ large = false }: { large?: boolean }) {
   const { user } = useCurrentUser();
   const profileProgress = user?.profileCompletion ?? 0;
@@ -9271,7 +6592,5 @@ function ProfileProgress({ large = false }: { large?: boolean }) {
     </div>
   );
 }
-
-
 
 

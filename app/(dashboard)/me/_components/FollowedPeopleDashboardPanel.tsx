@@ -1,12 +1,14 @@
 "use client";
 
+import { useDashboardResourceState } from "@/lib/dashboard/resource-context";
+
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { BellOff, Loader2, Search, Users } from "lucide-react";
 import { UserAvatar } from "@/components/UserAvatar";
 import { DashboardPageHeader } from "@/components/dashboard/DashboardPageHeader";
 import { showDashboardToast } from "@/components/dashboard/DashboardToast";
-import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
+import { dashboardFetch as fetch } from "@/lib/dashboard/client-request";
 
 type FollowedPerson = {
   username: string;
@@ -17,32 +19,14 @@ type FollowedPerson = {
   followedAt: string;
 };
 
+const EMPTY_PEOPLE: FollowedPerson[] = [];
+function decodePeople(data: { items?: FollowedPerson[] }) { return data.items ?? EMPTY_PEOPLE; }
+
 export default function FollowedPeopleDashboardPanel() {
-  const [items, setItems] = useState<FollowedPerson[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const resource = useDashboardResourceState("/api/me/followed-people", EMPTY_PEOPLE, decodePeople);
+  const { value: items, setValue: setItems, loading, errorMessage: error, reload } = resource;
   const [query, setQuery] = useState("");
   const [busyUsername, setBusyUsername] = useState<string | null>(null);
-
-  const reload = useCallback(async () => {
-    setLoading(true);
-    setError("");
-    try {
-      const response = await fetch("/api/me/followed-people", {
-        credentials: "include",
-        cache: "no-store",
-      });
-      if (!response.ok) throw new Error("دریافت پروفایل‌های دنبال‌شده ناموفق بود.");
-      const payload = await response.json() as { items?: FollowedPerson[] };
-      setItems(Array.isArray(payload.items) ? payload.items : []);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "دریافت اطلاعات انجام نشد.");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => scheduleEffectTask(() => { void reload(); }), [reload]);
 
   const results = useMemo(() => {
     const search = query.trim().toLocaleLowerCase("fa-IR");

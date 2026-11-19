@@ -1,0 +1,106 @@
+{
+  "postgres": "18.6",
+  "database": "local fixtures",
+  "samples": [
+    {
+      "wallMs": 11.37,
+      "statements": 16,
+      "prismaQueryMs": 22
+    },
+    {
+      "wallMs": 11.59,
+      "statements": 16,
+      "prismaQueryMs": 18
+    },
+    {
+      "wallMs": 10.53,
+      "statements": 16,
+      "prismaQueryMs": 14
+    },
+    {
+      "wallMs": 17.29,
+      "statements": 16,
+      "prismaQueryMs": 50
+    },
+    {
+      "wallMs": 8.67,
+      "statements": 16,
+      "prismaQueryMs": 8
+    },
+    {
+      "wallMs": 7.6,
+      "statements": 16,
+      "prismaQueryMs": 8
+    },
+    {
+      "wallMs": 10.05,
+      "statements": 16,
+      "prismaQueryMs": 7
+    },
+    {
+      "wallMs": 7.57,
+      "statements": 16,
+      "prismaQueryMs": 7
+    },
+    {
+      "wallMs": 11.79,
+      "statements": 16,
+      "prismaQueryMs": 10
+    },
+    {
+      "wallMs": 10.24,
+      "statements": 16,
+      "prismaQueryMs": 11
+    },
+    {
+      "wallMs": 7.67,
+      "statements": 16,
+      "prismaQueryMs": 5
+    },
+    {
+      "wallMs": 9.89,
+      "statements": 16,
+      "prismaQueryMs": 13
+    },
+    {
+      "wallMs": 8.16,
+      "statements": 16,
+      "prismaQueryMs": 8
+    },
+    {
+      "wallMs": 6.92,
+      "statements": 16,
+      "prismaQueryMs": 2
+    },
+    {
+      "wallMs": 6.86,
+      "statements": 16,
+      "prismaQueryMs": 2
+    },
+    {
+      "wallMs": 6.58,
+      "statements": 16,
+      "prismaQueryMs": 1
+    },
+    {
+      "wallMs": 10.27,
+      "statements": 16,
+      "prismaQueryMs": 8
+    },
+    {
+      "wallMs": 14.14,
+      "statements": 16,
+      "prismaQueryMs": 4
+    },
+    {
+      "wallMs": 10.27,
+      "statements": 16,
+      "prismaQueryMs": 1
+    },
+    {
+      "wallMs": 8.93,
+      "statements": 16,
+      "prismaQueryMs": 2
+    }
+  ]
+}

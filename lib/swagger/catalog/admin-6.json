@@ -686,6 +686,118 @@
           }
         }
       }
+    },
+    "/api/admin/direct-messages": {
+      "get": {
+        "tags": [
+          "ارتباطات"
+        ],
+        "summary": "جستجوی کاربر برای پیام اختصاصی",
+        "description": "مجوز سمت سرور الزامی است. مرجع صرفاً خواندنی است.",
+        "operationId": "api_admin_direct_messages_get",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ عملیات"
+          },
+          "401": {
+            "description": "ورود لازم است"
+          },
+          "403": {
+            "description": "دسترسی ناکافی"
+          }
+        },
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 100
+            }
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "ارتباطات"
+        ],
+        "summary": "ارسال پیام اختصاصی",
+        "description": "مجوز سمت سرور الزامی است. مرجع صرفاً خواندنی است.",
+        "operationId": "api_admin_direct_messages_post",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ عملیات"
+          },
+          "401": {
+            "description": "ورود لازم است"
+          },
+          "403": {
+            "description": "دسترسی ناکافی"
+          }
+        }
+      }
+    },
+    "/api/admin/site-notice": {
+      "get": {
+        "tags": [
+          "ارتباطات"
+        ],
+        "summary": "خواندن اطلاعیه سایت",
+        "description": "مجوز سمت سرور الزامی است. مرجع صرفاً خواندنی است.",
+        "operationId": "api_admin_site_notice_get",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ عملیات"
+          },
+          "401": {
+            "description": "ورود لازم است"
+          },
+          "403": {
+            "description": "دسترسی ناکافی"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "ارتباطات"
+        ],
+        "summary": "به‌روزرسانی اطلاعیه سایت",
+        "description": "مجوز سمت سرور الزامی است. مرجع صرفاً خواندنی است.",
+        "operationId": "api_admin_site_notice_put",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ عملیات"
+          },
+          "401": {
+            "description": "ورود لازم است"
+          },
+          "403": {
+            "description": "دسترسی ناکافی"
+          }
+        }
+      }
     }
   }
 }

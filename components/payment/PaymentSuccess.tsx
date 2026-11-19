@@ -2,7 +2,8 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { publishDashboardMutation } from "@/lib/dashboard/mutation-policy";
 import {
   ArrowRight,
   CalendarDays,
@@ -24,6 +25,7 @@ import {
 
 export type PaymentSuccessProps = {
   orderCode: string;
+  confirmedPayment?: boolean;
   date: string;
   amount: string;
   paymentMethod: string;
@@ -54,6 +56,7 @@ export type PaymentSuccessProps = {
 
 export default function PaymentSuccess({
   orderCode,
+  confirmedPayment = false,
   date,
   amount,
   paymentMethod,
@@ -80,6 +83,9 @@ export default function PaymentSuccess({
   flowKind = "demo"
 }: PaymentSuccessProps) {
   const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (confirmedPayment) publishDashboardMutation("/api/payments");
+  }, [confirmedPayment, orderCode]);
 
   const supportMessage = useMemo(
     () => "اگر سوالی دارید، تیم پشتیبانی ما در تمام روزهای هفته در کنار شماست.",

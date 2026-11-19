@@ -1,5 +1,7 @@
 "use client";
 
+import { useDashboardResource } from "@/lib/dashboard/resource-context";
+
 import {
   Activity,
   Bell,
@@ -18,8 +20,8 @@ import {
   WalletCards,
   type LucideIcon,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
-import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
+import { useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Paginator } from "./DashboardCollectionUi";
 
 type ActivityItem = {
@@ -132,49 +134,14 @@ function activityVisual(kind: string): {
 }
 
 export default function RecentAccountActivityPanel() {
-  const [metrics, setMetrics] = useState<OverviewMetrics>(EMPTY_METRICS);
-  const [activity, setActivity] = useState<ActivityItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const workspaceId = useSearchParams().get("workspace")?.trim();
+  const resource = useDashboardResource<OverviewPayload>("/api/me/overview", 30_000, workspaceId);
+  const metrics = useMemo(() => ({ ...EMPTY_METRICS, ...resource.data?.metrics }), [resource.data]);
+  const activity = resource.data?.activity ?? [];
+  const { loading, errorMessage: error } = resource;
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<ActivityFilter>("all");
   const [page, setPage] = useState(1);
-  const [reloadVersion, setReloadVersion] = useState(0);
-
-  useEffect(() => {
-    let active = true;
-    const cancel = scheduleEffectTask(() => {
-      setLoading(true);
-      setError("");
-      fetch("/api/me/overview", {
-        credentials: "include",
-        cache: "no-store",
-      })
-        .then(async (response) => {
-          const payload = (await response.json().catch(() => ({}))) as OverviewPayload;
-          if (!response.ok || payload.loggedIn === false) {
-            throw new Error(payload.message || payload.error || (payload.loggedIn === false ? "برای دیدن فعالیت‌ها وارد حساب شو." : "دریافت فعالیت‌ها انجام نشد."));
-          }
-          if (!active) return;
-          setMetrics({ ...EMPTY_METRICS, ...(payload.metrics ?? {}) });
-          setActivity(Array.isArray(payload.activity) ? payload.activity : []);
-          setPage(1);
-        })
-        .catch((cause) => {
-          if (!active) return;
-          setError(cause instanceof Error ? cause.message : "فعالیت‌ها دریافت نشدند. دوباره تلاش کن.");
-        })
-        .finally(() => {
-          if (active) setLoading(false);
-        });
-    });
-
-    return () => {
-      active = false;
-      cancel();
-    };
-  }, [reloadVersion]);
-
   const filteredActivity = useMemo(() => {
     const normalizedQuery = normalizeSearch(query);
     return activity.filter((item) => {
@@ -225,7 +192,7 @@ export default function RecentAccountActivityPanel() {
           </div>
           <button
             type="button"
-            onClick={() => setReloadVersion((value) => value + 1)}
+            onClick={() => void resource.reload()}
             disabled={loading}
             className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl border border-violet-100 bg-white px-4 text-xs font-black text-violet-700 transition hover:bg-violet-50 disabled:cursor-not-allowed disabled:opacity-60"
           >
@@ -316,7 +283,7 @@ export default function RecentAccountActivityPanel() {
               <p className="text-sm font-black text-rose-700">{error}</p>
               <button
                 type="button"
-                onClick={() => setReloadVersion((value) => value + 1)}
+                onClick={() => void resource.reload()}
                 className="mt-4 inline-flex h-10 items-center gap-2 rounded-2xl bg-white px-4 text-xs font-black text-rose-700"
               >
                 <RefreshCw className="h-4 w-4" />

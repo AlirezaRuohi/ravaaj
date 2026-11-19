@@ -1,5 +1,7 @@
 "use client";
 
+import { dashboardFetch as fetch } from "@/lib/dashboard/client-request";
+
 
 import { RuntimeImage } from "@/components/media/RuntimeImage";
 import Link from "next/link";

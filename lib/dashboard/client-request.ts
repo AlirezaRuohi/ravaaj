@@ -1,5 +1,7 @@
 "use client";
 
+import { notifyDashboardMutation } from "./mutation-policy";
+
 const pendingDashboardRequests = new Map<string, Promise<unknown>>();
 
 export class DashboardRequestError extends Error {
@@ -33,12 +35,15 @@ export function fetchDashboardJson<T>(
   options: DashboardRequestOptions = {},
 ): Promise<T> {
   const method = (init.method ?? "GET").toUpperCase();
-  const shouldDedupe = method === "GET" && options.dedupe !== false;
+  const shouldDedupe = method === "GET" && options.dedupe !== false && !init.signal;
   const requestKey = `${method}:${input}`;
   const existing = shouldDedupe ? pendingDashboardRequests.get(requestKey) : undefined;
   if (existing) return existing as Promise<T>;
 
   const controller = new AbortController();
+  const abort = () => controller.abort(init.signal?.reason);
+  if (init.signal?.aborted) abort();
+  else init.signal?.addEventListener("abort", abort, { once: true });
   const timeout = window.setTimeout(() => controller.abort(), options.timeoutMs ?? 10_000);
 
   const request = fetch(input, {
@@ -48,8 +53,9 @@ export function fetchDashboardJson<T>(
     signal: controller.signal,
   })
     .then(async (response) => {
-      const payload = await response.json().catch(() => ({}));
+      const payload = await response.json().catch(() => null);
       const details = payload && typeof payload === "object" ? payload as Record<string, unknown> : {};
+      notifyDashboardMutation(input, method, response, details.ok !== false);
       if (!response.ok || (options.requireOk === true && details.ok === false)) {
         const message = typeof details.message === "string" && details.message.trim() ? details.message
           : typeof details.error === "string" && details.error.trim() ? details.error
@@ -70,6 +76,7 @@ export function fetchDashboardJson<T>(
     })
     .finally(() => {
       window.clearTimeout(timeout);
+      init.signal?.removeEventListener("abort", abort);
       if (pendingDashboardRequests.get(requestKey) === request) {
         pendingDashboardRequests.delete(requestKey);
       }
@@ -77,4 +84,10 @@ export function fetchDashboardJson<T>(
 
   if (shouldDedupe) pendingDashboardRequests.set(requestKey, request);
   return request;
+}
+
+export async function dashboardFetch(input: string, init: RequestInit = {}) {
+  const response = await globalThis.fetch(input, init);
+  notifyDashboardMutation(input, (init.method ?? "GET").toUpperCase(), response);
+  return response;
 }

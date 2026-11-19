@@ -1,3 +1,4 @@
+import { DashboardDataProvider } from "@/lib/dashboard/resource-context";
 import type { ReactNode } from "react";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -17,5 +18,5 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   }
   if (user.passwordCredential?.mustChangePassword) redirect("/auth/password/change");
   if (!user.profileCompleted) redirect("/complete-profile");
-  return <>{children}</>;
+  return <DashboardDataProvider userId={user.id}>{children}</DashboardDataProvider>;
 }

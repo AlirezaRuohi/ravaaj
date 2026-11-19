@@ -3,42 +3,31 @@ import { WorkspaceType } from "@prisma/client";
 import { getSessionUserId } from "@/lib/auth/session";
 import { dbGetUserOverview } from "@/lib/data/overview";
 import { tryGetActiveWorkspaceForUser } from "@/lib/workspaces/context";
+import { getWorkspaceMembership } from "@/lib/workspaces/service";
 
 export const dynamic = "force-dynamic";
+const privateHeaders = { "Cache-Control": "private, no-store" };
 
-const EMPTY_OVERVIEW = {
-  metrics: {
-    products: 0,
-    needs: 0,
-    campaigns: 0,
-    paymentsCount: 0,
-    paymentsTotal: 0,
-    discussions: 0,
-    replies: 0,
-    interactions: 0,
-    unreadNotifications: 0,
-    todayCount: 0,
-  },
-  activity: [],
-};
-
-export async function GET() {
+export async function GET(request: Request) {
   const userId = await getSessionUserId();
-  if (!userId) return NextResponse.json({ loggedIn: false });
+  if (!userId) return NextResponse.json({ loggedIn: false }, { status: 401, headers: privateHeaders });
 
   try {
-    // Without the workspace tables the counters fall back to the legacy
-    // `creatorId`/`authorUserId` ownership `dbGetUserOverview` already supports,
-    // so the dashboard shows real numbers instead of an all-zero page.
-    const membership = await tryGetActiveWorkspaceForUser(userId);
+    const workspaceId = new URL(request.url).searchParams.get("workspaceId")?.trim();
+    const membership = workspaceId
+      ? await getWorkspaceMembership(userId, workspaceId)
+      : await tryGetActiveWorkspaceForUser(userId);
+    if (workspaceId && (!membership || membership.status !== "active" || membership.workspace.status !== "active")) {
+      return NextResponse.json({ ok: false, message: "به این هویت دسترسی نداری." }, { status: 403, headers: privateHeaders });
+    }
+
     const data = await dbGetUserOverview(userId, {
       workspaceId: membership?.workspace.id ?? null,
       includeLegacyUserOwned: !membership || membership.workspace.type === WorkspaceType.personal,
     });
-    return NextResponse.json({ ...data, loggedIn: true }, { headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json({ ...data, loggedIn: true, workspaceId: membership?.workspace.id ?? null }, { headers: privateHeaders });
   } catch (error) {
     console.error("/api/me/overview failed", error);
-    // صفحه «برای من» نباید در حالت سه‌نقطه بماند؛ در خطای سرور حداقل UI را از loading خارج می‌کنیم.
-    return NextResponse.json({ ...EMPTY_OVERVIEW, loggedIn: true }, { headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json({ ok: false, message: "دریافت نمای کلی انجام نشد." }, { status: 503, headers: privateHeaders });
   }
 }

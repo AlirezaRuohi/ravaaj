@@ -1,0 +1,115 @@
+{
+  "variant": "baseline",
+  "clicks": [
+    {
+      "group": "cold",
+      "view": "products",
+      "clickToVisibleMs": 154.3,
+      "commits": 7,
+      "resourceReads": 1,
+      "meApiReads": 2,
+      "rscRequests": 1
+    },
+    {
+      "group": "cold",
+      "view": "messages",
+      "clickToVisibleMs": 124.8,
+      "commits": 6,
+      "resourceReads": 1,
+      "meApiReads": 2,
+      "rscRequests": 1
+    },
+    {
+      "group": "warm",
+      "view": "products",
+      "clickToVisibleMs": 92.5,
+      "commits": 7,
+      "resourceReads": 1,
+      "meApiReads": 2,
+      "rscRequests": 1
+    },
+    {
+      "group": "warm",
+      "view": "messages",
+      "clickToVisibleMs": 107.3,
+      "commits": 6,
+      "resourceReads": 1,
+      "meApiReads": 2,
+      "rscRequests": 1
+    },
+    {
+      "group": "warm",
+      "view": "products",
+      "clickToVisibleMs": 151.3,
+      "commits": 7,
+      "resourceReads": 1,
+      "meApiReads": 2,
+      "rscRequests": 1
+    },
+    {
+      "group": "warm",
+      "view": "messages",
+      "clickToVisibleMs": 90.7,
+      "commits": 7,
+      "resourceReads": 1,
+      "meApiReads": 2,
+      "rscRequests": 1
+    },
+    {
+      "group": "warm",
+      "view": "products",
+      "clickToVisibleMs": 92.5,
+      "commits": 7,
+      "resourceReads": 1,
+      "meApiReads": 2,
+      "rscRequests": 1
+    },
+    {
+      "group": "warm",
+      "view": "messages",
+      "clickToVisibleMs": 222.8,
+      "commits": 6,
+      "resourceReads": 1,
+      "meApiReads": 2,
+      "rscRequests": 1
+    },
+    {
+      "group": "warm",
+      "view": "products",
+      "clickToVisibleMs": 117.3,
+      "commits": 7,
+      "resourceReads": 1,
+      "meApiReads": 2,
+      "rscRequests": 1
+    },
+    {
+      "group": "warm",
+      "view": "messages",
+      "clickToVisibleMs": 92.7,
+      "commits": 6,
+      "resourceReads": 1,
+      "meApiReads": 2,
+      "rscRequests": 1
+    },
+    {
+      "group": "warm",
+      "view": "products",
+      "clickToVisibleMs": 92.5,
+      "commits": 7,
+      "resourceReads": 1,
+      "meApiReads": 2,
+      "rscRequests": 1
+    },
+    {
+      "group": "warm",
+      "view": "messages",
+      "clickToVisibleMs": 139.6,
+      "commits": 8,
+      "resourceReads": 1,
+      "meApiReads": 2,
+      "rscRequests": 1
+    }
+  ],
+  "checks": {},
+  "errors": []
+}

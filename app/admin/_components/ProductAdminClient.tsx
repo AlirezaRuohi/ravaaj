@@ -1607,7 +1607,20 @@ function SmartReviewActions({ product, onQuickStatus, onDecideLaunch, launchDeci
   const isRemoved = product.status === "removed";
   const scheduled = product.launchDecision === "scheduled" && Boolean(product.scheduledApprovalAt);
   const requested = product.requestedLaunchAt || product.launchAt;
-  const futureDate = requested && Number.isFinite(new Date(requested).getTime()) && new Date(requested).getTime() > Date.now();
+  const launchTime = requested ? Date.parse(requested) : NaN;
+  const [futureDate, setFutureDate] = useState(false);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const cancel = scheduleEffectTask(() => {
+      const update = () => {
+        const remaining = launchTime - Date.now();
+        setFutureDate(remaining > 0);
+        if (remaining > 0) timer = setTimeout(update, Math.min(remaining, 2_147_483_647));
+      };
+      update();
+    });
+    return () => { cancel(); clearTimeout(timer); };
+  }, [launchTime]);
 
   if (isRemoved) {
     return <button type="button" onClick={() => void onQuickStatus(product, "pending_review")} className="admin-soft-link bg-amber-50 text-amber-700 ring-amber-100 hover:bg-amber-100"><RefreshCw className="h-3.5 w-3.5" /> بازگشت به بررسی</button>;

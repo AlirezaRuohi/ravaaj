@@ -1,5 +1,7 @@
 "use client";
 
+import { dashboardFetch as fetch } from "@/lib/dashboard/client-request";
+
 import { Loader2, UsersRound } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";

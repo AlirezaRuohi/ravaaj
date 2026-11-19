@@ -1,6 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { dashboardFetch as fetch } from "@/lib/dashboard/client-request";
+
+import { useState } from "react";
+import { useDashboardResource } from "@/lib/dashboard/resource-context";
 import {
   CircleDollarSign,
   Gift,
@@ -67,50 +70,17 @@ function faMoney(value: number) {
 }
 
 export function WalletDashboardPanel() {
-  const [data, setData] = useState<WalletPayload>({ wallet: null });
-  const [cardTopups, setCardTopups] = useState<CardTopup[]>([]);
-  const [loading, setLoading] = useState(true);
+  const walletResource = useDashboardResource<WalletPayload>("/api/me/wallet?summary=1", 5_000);
+  const topupsResource = useDashboardResource<{ topups?: CardTopup[] }>("/api/me/wallet/card-to-card", 5_000);
+  const { loading, errorMessage: loadError } = walletResource;
+  const cardTopups = topupsResource.data?.topups ?? [];
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [loadError, setLoadError] = useState("");
-  const [reloadVersion, setReloadVersion] = useState(0);
   const [amountInput, setAmountInput] = useState("250000");
   const amount = parseLocalizedIntegerAmount(amountInput, {
     min: CAMPAIGN_PAYMENT_MIN,
     max: CAMPAIGN_PAYMENT_MAX,
   });
-
-  useEffect(() => {
-    const controller = new AbortController();
-
-    fetch("/api/me/wallet/card-to-card", { credentials: "include", cache: "no-store", signal: controller.signal })
-      .then(async (response) => {
-        if (!response.ok) return;
-        const body = await response.json() as { topups?: CardTopup[] };
-        if (!controller.signal.aborted) setCardTopups(Array.isArray(body.topups) ? body.topups : []);
-      })
-      .catch(() => undefined);
-
-    fetch("/api/me/wallet?take=10", {
-      credentials: "include",
-      cache: "no-store",
-      signal: controller.signal,
-    })
-      .then(async (response) => {
-        const payload = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(payload.message || "کیف پول دریافت نشد.");
-        setData(payload);
-      })
-      .catch((cause) => {
-        if (!controller.signal.aborted) {
-          setLoadError(cause instanceof Error ? cause.message : "کیف پول دریافت نشد.");
-        }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
-      });
-    return () => controller.abort();
-  }, [reloadVersion]);
 
   async function startTopup() {
     if (amount === null) {
@@ -145,7 +115,7 @@ export function WalletDashboardPanel() {
     }
   }
 
-  const wallet = data.wallet ?? {
+  const wallet = walletResource.data?.wallet ?? {
     cashBalance: 0,
     bonusBalance: 0,
     reservedCash: 0,
@@ -177,7 +147,7 @@ export function WalletDashboardPanel() {
           ))}
         </div>
       ) : loadError ? (
-        <div role="alert" className="dashboard-card rounded-2xl border border-rose-100 bg-rose-50 p-5 text-center"><p className="text-sm font-black text-rose-700">{loadError}</p><button type="button" onClick={() => { setLoading(true); setLoadError(""); setReloadVersion((v) => v + 1); }} className="mt-3 min-h-11 rounded-xl bg-white px-4 text-xs font-black text-rose-700">تلاش دوباره</button></div>
+        <div role="alert" className="dashboard-card rounded-2xl border border-rose-100 bg-rose-50 p-5 text-center"><p className="text-sm font-black text-rose-700">{loadError}</p><button type="button" onClick={() => void walletResource.reload()} className="mt-3 min-h-11 rounded-xl bg-white px-4 text-xs font-black text-rose-700">تلاش دوباره</button></div>
       ) : (
         <div className="grid gap-3 min-[520px]:grid-cols-2 xl:grid-cols-4">
           {BALANCE_CARDS.map(({ label, key, icon: Icon, tone }) => {
@@ -300,6 +270,12 @@ export function WalletDashboardPanel() {
         </div>
       </section>
 
+      {topupsResource.errorMessage && !topupsResource.data ? (
+        <div role="alert" className="dashboard-card rounded-2xl border border-rose-100 bg-rose-50 p-5 text-center">
+          <p className="text-sm font-black text-rose-700">{topupsResource.errorMessage}</p>
+          <button type="button" onClick={() => void topupsResource.reload()} className="mt-3 min-h-11 rounded-xl bg-white px-4 text-xs font-black text-rose-700">تلاش دوباره</button>
+        </div>
+      ) : null}
       {cardTopups.length > 0 ? (
         <section className="dashboard-card p-4 sm:p-5">
           <h2 className="text-base font-black text-slate-950">پیگیری شارژهای کارت‌به‌کارت</h2>

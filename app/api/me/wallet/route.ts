@@ -23,10 +23,28 @@ const TYPE_LABELS: Record<string, string> = {
   seed_bonus: "اعتبار هدیه اولیه",
 };
 
+function projectWallet(wallet: Awaited<ReturnType<typeof getWalletSnapshot>>) {
+  return {
+      cashBalance: wallet.cashBalance,
+      bonusBalance: wallet.bonusBalance,
+      reservedCash: wallet.reservedCash,
+      reservedBonus: wallet.reservedBonus,
+      availableCash: wallet.availableCash,
+      availableBonus: wallet.availableBonus,
+      availableTotal: wallet.availableTotal,
+      totalBalance: wallet.totalBalance,
+      reservedTotal: wallet.reservedTotal,
+    };
+}
+
 export async function GET(request: Request) {
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ loggedIn: false, wallet: null, transactions: [] }, { status: 401 });
   const url = new URL(request.url);
+  if (url.searchParams.get("summary") === "1") {
+    const wallet = await getWalletSnapshot(userId);
+    return NextResponse.json({ loggedIn: true, wallet: projectWallet(wallet) }, { headers: { "Cache-Control": "private, no-store" } });
+  }
   const take = Math.min(100, Math.max(10, Number(url.searchParams.get("take")) || 50));
   const [wallet, transactions, topupAttempts] = await Promise.all([
     getWalletSnapshot(userId),
@@ -66,17 +84,7 @@ export async function GET(request: Request) {
   ]);
   return NextResponse.json({
     loggedIn: true,
-    wallet: {
-      cashBalance: wallet.cashBalance,
-      bonusBalance: wallet.bonusBalance,
-      reservedCash: wallet.reservedCash,
-      reservedBonus: wallet.reservedBonus,
-      availableCash: wallet.availableCash,
-      availableBonus: wallet.availableBonus,
-      availableTotal: wallet.availableTotal,
-      totalBalance: wallet.totalBalance,
-      reservedTotal: wallet.reservedTotal,
-    },
+    wallet: projectWallet(wallet),
     transactions: [
       ...transactions.map((row) => ({
         id: row.id,
