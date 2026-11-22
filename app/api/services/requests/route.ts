@@ -6,6 +6,7 @@ import { sendContactNotification } from "@/lib/communications/email";
 import { requirePrivateBlobCommandOptions } from "@/lib/media/blob-config";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
 import { isValidTextInput } from "@/lib/validation/input-validation";
+import { automaticSlotFromId, SERVICE_AUTOMATIC_SLOT_PREFIX, SERVICE_BOOKING_HORIZON_MS } from "@/lib/services/availability";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -73,7 +74,10 @@ export async function POST(request: Request) {
     bytes = new Uint8Array(await attachment.arrayBuffer());
     if (bytes.byteLength !== attachment.size || !signature(bytes, attachment.type)) return reject("فرمت واقعی فایل معتبر نیست.");
   }
-  if (slotId && !/^c[a-z0-9]{20,40}$/.test(slotId)) return reject("زمان انتخابی معتبر نیست.");
+  const isAutomaticSlot = slotId.startsWith(SERVICE_AUTOMATIC_SLOT_PREFIX);
+  if (slotId && !(isAutomaticSlot
+    ? automaticSlotFromId(slotId) !== null
+    : /^c[a-z0-9]{20,40}$/.test(slotId))) return reject("زمان انتخابی معتبر نیست.");
   const id = "SV-" + Date.now() + "-" + crypto.randomBytes(3).toString("hex").toUpperCase();
   let uploadedPath: string | null = null;
   let selectedStartsAt: Date | null = null;
@@ -85,8 +89,35 @@ export async function POST(request: Request) {
       uploadedPath = blob.pathname;
     }
     await prisma.$transaction(async (tx) => {
-      const preferred = slotId ? await tx.serviceConsultationSlot.findUnique({ where: { id: slotId }, select: { startsAt: true, endsAt: true } }) : null;
-      if (slotId && !preferred) throw new Error("SLOT_UNAVAILABLE");
+      const automatic = isAutomaticSlot ? automaticSlotFromId(slotId) : null;
+      if (isAutomaticSlot && !automatic) throw new Error("SLOT_UNAVAILABLE");
+
+      if (automatic) {
+        // Admin-defined slots always take priority. Never accept virtual slots
+        // once the admin has configured a future schedule, even from an old tab.
+        const now = new Date();
+        const manual = await tx.serviceConsultationSlot.findFirst({
+          where: {
+            id: { not: { startsWith: SERVICE_AUTOMATIC_SLOT_PREFIX } },
+            startsAt: { gte: now, lte: new Date(now.getTime() + SERVICE_BOOKING_HORIZON_MS) },
+          },
+          select: { id: true },
+        });
+        if (manual) throw new Error("SLOT_UNAVAILABLE");
+      }
+
+      const existing = slotId ? await tx.serviceConsultationSlot.findUnique({
+        where: { id: slotId },
+        select: { startsAt: true, endsAt: true },
+      }) : null;
+      if (slotId && !automatic && !existing) throw new Error("SLOT_UNAVAILABLE");
+      if (automatic && existing &&
+        (existing.startsAt.getTime() !== automatic.startsAt.getTime() ||
+         existing.endsAt.getTime() !== automatic.endsAt.getTime())) {
+        throw new Error("SLOT_UNAVAILABLE");
+      }
+
+      const preferred = automatic ?? existing;
       selectedStartsAt = preferred?.startsAt ?? null;
       await tx.serviceRequest.create({
         data: {
@@ -98,16 +129,35 @@ export async function POST(request: Request) {
         },
       });
       if (slotId) {
-        const result = await tx.serviceConsultationSlot.updateMany({
-          where: { id: slotId, requestId: null, active: true, startsAt: { gte: new Date(Date.now() + 2 * 60 * 60 * 1000) } },
-          data: { requestId: id },
-        });
-        if (result.count !== 1) throw new Error("SLOT_UNAVAILABLE");
+        if (automatic && !existing) {
+          // Only the chosen automatic slot is persisted; a unique start time/id
+          // and the exclusion constraint prevent concurrent double booking.
+          await tx.serviceConsultationSlot.create({
+            data: {
+              id: automatic.id, localDay: automatic.day, localTime: automatic.time,
+              startsAt: automatic.startsAt, endsAt: automatic.endsAt,
+              active: true, requestId: id,
+            },
+          });
+        } else {
+          const result = await tx.serviceConsultationSlot.updateMany({
+            where: {
+              id: slotId, requestId: null, active: true,
+              startsAt: { gte: new Date(Date.now() + 2 * 60 * 60 * 1000) },
+            },
+            data: { requestId: id },
+          });
+          if (result.count !== 1) throw new Error("SLOT_UNAVAILABLE");
+        }
       }
     });
   } catch (error) {
     if (uploadedPath) await del(uploadedPath, { ...requirePrivateBlobCommandOptions() }).catch(() => undefined);
-    if (error instanceof Error && error.message === "SLOT_UNAVAILABLE") return reject("این زمان دیگر قابل انتخاب نیست؛ زمان دیگری انتخاب کن.", 409);
+    const prismaCode = error && typeof error === "object" && "code" in error ? String(error.code) : "";
+    if ((error instanceof Error && error.message === "SLOT_UNAVAILABLE")
+      || ["P2002", "P2004", "P2010"].includes(prismaCode)) {
+      return reject("این زمان دیگر قابل انتخاب نیست؛ زمان دیگری انتخاب کن.", 409);
+    }
     console.error("Service request persistence failed", error);
     return reject("ثبت درخواست انجام نشد. لطفاً دوباره تلاش کن.", 503);
   }
