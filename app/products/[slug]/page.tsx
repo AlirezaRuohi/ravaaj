@@ -14,15 +14,11 @@ import { getPublicProductGrowthTools } from "@/lib/revenue/growth-tools";
 import { publicProductIndexingDecision } from "@/lib/seo/product-content-quality";
 import { getPublicSiteUrl } from "@/lib/site-url";
 import { getCanonicalProductUrl } from "@/lib/seo/product-url";
+import { getVerifiedProductSearchSnippet } from "@/lib/seo/featured-product-intent";
 import { getQualifiedProductCategoryHub } from "@/lib/seo/product-category-data";
 import { productCategoryHubForLabel } from "@/lib/seo/product-category-hubs";
 import { listPublishedBlogArticles } from "@/lib/blog/article-store";
 import Link from "next/link";
-
-// Use a verified search-intent snippet only for the exact published product.
-function isQuizOfThronesProduct(slug: string, name: string): boolean {
-  return slug === "کوییز-آف-ترونز-quiz-of-thrones" && name.includes("کوییز آف ترونز");
-}
 
 export const dynamic = "force-dynamic";
 
@@ -43,14 +39,10 @@ export async function generateMetadata({ params }: ProductPageProps) {
     return { title: "محصول پیدا نشد", robots: { index: false, follow: false } };
   }
 
-  const quizOfThrones = isQuizOfThronesProduct(product.slug, product.name);
-  const desc = quizOfThrones
-    ? "کوییز آف ترونز یک بازی دانستنی آنلاین با دوئل یک‌به‌یک، تورنمنت چندنفره و رقابت موضوعی است؛ ویژگی‌ها و راه دسترسی به بازی را در رواج بررسی کنید."
-    : product.tagline || product.description?.slice(0, 160) || `«${product.name}» در رواج`;
+  const searchSnippet = getVerifiedProductSearchSnippet(product);
+  const desc = searchSnippet?.description || product.tagline || product.description?.slice(0, 160) || `«${product.name}» در رواج`;
   const canonical = getCanonicalProductUrl(product.slug);
-  const title = quizOfThrones
-    ? "کوییز آف ترونز (Quiz of Thrones) | بازی دانستنی آنلاین | رواج"
-    : `${product.name} | معرفی و بررسی محصول در رواج`;
+  const title = searchSnippet?.title || `${product.name} | معرفی و بررسی محصول در رواج`;
   const socialImage = product.gallery?.[0]?.src || product.icon || undefined;
   const indexable = publicProductIndexingDecision(product).indexable;
   const keywords = Array.from(new Set([
@@ -137,6 +129,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
 
   const siteUrl = getPublicSiteUrl();
   const productUrl = getCanonicalProductUrl(product.slug);
+  const searchSnippet = getVerifiedProductSearchSnippet(product);
   const productImages = product.gallery.map((image) => image.src).filter(Boolean);
   if (!productImages.length && product.icon) productImages.push(product.icon);
   const structuredData = {
@@ -197,15 +190,15 @@ export default async function ProductPage({ params }: ProductPageProps) {
         offers={growthTools.offers}
         feedbackForm={growthTools.feedbackForm}
       />
-      {(qualifiedHub || relevantArticles.length || isQuizOfThronesProduct(product.slug, product.name)) ? (
+      {(qualifiedHub || relevantArticles.length || searchSnippet) ? (
         <section dir="rtl" aria-label="مطالعه و کشف مرتبط با محصول" className="mx-auto mb-10 mt-6 max-w-6xl rounded-3xl border border-violet-100 bg-white p-5 sm:p-8">
           <h2 className="text-xl font-black text-slate-950">مسیرهای مرتبط برای شناخت بهتر این حوزه</h2>
           <p className="mt-2 text-sm leading-8 text-slate-600">برای بررسی گزینه‌های واقعی و آشنایی با نکته‌های ساخت و رشد محصول می‌توانید این مسیرها را دنبال کنید.</p>
           <div className="mt-5 flex flex-wrap gap-3 text-sm font-black text-violet-700">
             {qualifiedHub ? <Link className="rounded-xl bg-violet-50 px-4 py-3" href={qualifiedHub.hub.href}>محصولات {qualifiedHub.hub.title}</Link> : null}
-            {isQuizOfThronesProduct(product.slug, product.name) ? (
+            {searchSnippet ? (
               <Link className="rounded-xl bg-violet-50 px-4 py-3" href="/guide/discover-iranian-digital-tools#verified-product-examples">
-                راهنمای مقایسه بازی‌ها و محصولات دیجیتال
+                {searchSnippet.guideLabel}
               </Link>
             ) : null}
             {relevantArticles.map((article) => (
