@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type M
 import { ArrowLeft, Check, CheckCircle2, ChevronDown, FilePlus2, Grid2X2, LoaderCircle, Plus, Search, X } from "lucide-react";
 import styles from "./services.module.css";
 import { loadServiceIdentity, submitServiceIntake, type ServiceIdentity } from "@/lib/services/client-intake";
+import { ServiceConsultationFields } from "@/components/services/ServiceConsultationFields";
 
 type ServiceCategory = {
   id: string;
@@ -46,6 +47,8 @@ export default function ServicesClient() {
   const [identity,setIdentity] = useState<ServiceIdentity|null>(null);
   const [identityError,setIdentityError] = useState("");
   const [productId,setProductId] = useState("");
+  const [slotId,setSlotId] = useState("");
+  const [attachment,setAttachment] = useState<File|null>(null);
   const [dashboardTracking,setDashboardTracking] = useState(false);
   useEffect(()=>{let alive=true;loadServiceIdentity().then(v=>{if(alive)setIdentity(v)}).catch(e=>{if(alive)setIdentityError(e instanceof Error?e.message:"امکان بررسی حساب نیست.")});return()=>{alive=false}},[]);
 
@@ -118,6 +121,7 @@ export default function ServicesClient() {
     setTrackingId(null);
     setDashboardTracking(false);
     setError("");
+    setSlotId(""); setAttachment(null);
     if (!dialogRef.current?.open) dialogRef.current?.showModal();
   }
 
@@ -157,7 +161,7 @@ export default function ServicesClient() {
       if(!identity)throw new Error(identityError||"لطفاً صبر کن تا حساب بررسی شود.");
       const submitted=await submitServiceIntake({
         identity,serviceId:selectedService,productId,serviceName,
-        description,name:String(data.get("name")||"").trim(),contact:String(data.get("contact")||"").trim(),
+        description,name:String(data.get("name")||"").trim(),contact:String(data.get("contact")||"").trim(),slotId,attachment,
       });
       setDashboardTracking(submitted.dashboard);
       setTrackingId(submitted.id);
@@ -362,6 +366,7 @@ export default function ServicesClient() {
                 <input id="service-contact" name="contact" autoComplete="email" placeholder="شماره تماس یا ایمیل" maxLength={160} required />
                 <label htmlFor="service-description">شرح درخواست</label>
                 <textarea id="service-description" name="description" rows={4} placeholder="چه خدمتی نیاز داری و چه نتیجه‌ای می‌خواهی؟" maxLength={3500} required />
+                <ServiceConsultationFields slotId={slotId} onSlotIdChange={setSlotId} attachment={attachment} onAttachmentChange={setAttachment} disabled={submitting} />
                 {identityError&&<p className={styles.formError} role="alert">{identityError}</p>}
                 {error ? <p className={styles.formError} role="alert">{error}</p> : null}
                 <button type="submit" className={styles.submitButton} disabled={submitting||!identity}>
