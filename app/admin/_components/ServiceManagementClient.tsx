@@ -135,6 +135,7 @@ export function ServiceManagementClient() {
     } finally { setBusy(false); }
   }
 
+  const manualSlots = slots.filter((slot) => !slot.id.startsWith("auto-"));
   const field = "w-full rounded-xl border border-violet-200 bg-white px-3 py-3 text-sm text-slate-900 outline-none focus:border-violet-500";
   return (
     <main dir="rtl" className="mx-auto max-w-[1350px] space-y-6 px-3 py-6 text-right text-slate-900 md:px-6">
@@ -206,7 +207,7 @@ export function ServiceManagementClient() {
         <section className="space-y-5">
           <div className="flex items-start gap-3 rounded-2xl border border-violet-100 bg-violet-50 p-4 text-sm leading-7 text-violet-900">
             <ShieldCheck className="mt-1 shrink-0" size={21} />
-            تنها روزها و ساعت‌هایی که اینجا فعال باشند در تقویم شمسی کاربران نمایش داده می‌شوند. بازه‌های رزروشده را نمی‌توان غیرفعال کرد. منطقه زمانی: تهران (ایران).
+            تا زمانی که برای ۹۰ روز آینده بازه‌ای تعریف نکرده باشید، تمام روزها و ساعت‌ها در بازه‌های ۳۰ دقیقه‌ای به‌صورت پیش‌فرض قابل انتخاب‌اند (با حداقل ۲ ساعت فاصله از زمان فعلی). به محض تعریف بازه دستی، فقط زمان‌های فعال تعیین‌شده توسط شما نمایش داده می‌شوند. زمان رزروشده دوباره قابل رزرو نیست. منطقه زمانی: تهران.
           </div>
           <form onSubmit={addSlots} className="grid gap-4 rounded-2xl border border-slate-200 bg-white p-5 md:grid-cols-4">
             <label className="space-y-2 text-xs font-semibold text-slate-700">
@@ -233,9 +234,9 @@ export function ServiceManagementClient() {
               <Save size={17} /> افزودن زمان‌های آزاد
             </button>
           </form>
-          <h2 className="text-base font-bold">بازه‌های تعریف‌شده ({slots.length})</h2>
+          <h2 className="text-base font-bold">بازه‌های دستی تعریف‌شده ({manualSlots.length})</h2>
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {slots.map((slot) => (
+            {manualSlots.map((slot) => (
               <div key={slot.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4">
                 <div>
                   <p className="text-sm font-semibold">{formatDate(slot.localDay)}، ساعت {slot.localTime}</p>
@@ -247,7 +248,7 @@ export function ServiceManagementClient() {
                 </button>
               </div>
             ))}
-            {!loading && slots.length === 0 ? <p className="rounded-xl bg-slate-50 p-6 text-sm text-slate-500">هنوز زمان آزادی تعریف نشده است.</p> : null}
+            {!loading && manualSlots.length === 0 ? <p className="rounded-xl bg-slate-50 p-6 text-sm text-slate-500">هنوز بازه دستی تعریف نشده؛ زمان‌های پیش‌فرض به‌صورت خودکار در اختیار کاربران هستند.</p> : null}
           </div>
         </section>
       )}
