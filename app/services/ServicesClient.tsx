@@ -394,13 +394,16 @@ export default function ServicesClient() {
                     {identityError ? <p className={ui.error} role="alert">{identityError}</p> : null}
                     {error ? <p className={ui.error} role="alert">{error}</p> : null}
                   </div>
-                  <button type="submit" className={ui.submit} disabled={submitting || !identity}>
-                    {submitting ? "در حال ثبت..." : "ثبت درخواست"}
-                  </button>
+
                 </div>
                 <aside className={ui.schedule} aria-label="انتخاب زمان مشاوره">
                   <ServiceConsultationSchedule slotId={slotId} onSlotIdChange={setSlotId} disabled={submitting} />
                 </aside>
+              </div>
+              <div className={ui.formFooter}>
+                <button type="submit" className={ui.submit} disabled={submitting || !identity}>
+                  {submitting ? "در حال ثبت..." : "ثبت درخواست"}
+                </button>
               </div>
             </form>
           )}
