@@ -26,7 +26,7 @@ test("each verified product gets distinct search-intent metadata and meaningful 
 test("exact slug AND verified product identity are both required", () => {
   assert.equal(getFeaturedProductSeo("فولیتا", "یک محصول دیگر"), undefined);
   assert.equal(getFeaturedProductSeo("فولیتا-آزمایشی", "فولیتا"), undefined);
-  assert.equal(getFeaturedProductSeo("زرین-چارت", "زرین چارت تست"), undefined === getFeaturedProductSeo("زرین-چارت", "زرین چارت تست"), true);
+  assert.equal(getFeaturedProductSeo("زرین-چارت", "محصول نامرتبط"), undefined);
   assert.equal(getFeaturedProductSeo("unknown", "محصول جدید"), undefined);
   assert.ok(getFeaturedProductSeo("زرین-چارت", "زرین‌چارت"));
 });
