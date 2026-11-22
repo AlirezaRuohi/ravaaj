@@ -871,16 +871,17 @@ function ProductInfoCard({ product }: { product: ProductDetail }) {
     <section className="w-full min-w-0 overflow-hidden rounded-[1.5rem] border border-violet-100 bg-gradient-to-br from-white via-violet-50/45 to-sky-50/35 p-3.5 text-right shadow-[0_14px_38px_rgba(88,28,135,0.06)] ring-1 ring-violet-100/70 sm:rounded-[1.75rem] sm:p-4 sm:shadow-[0_18px_55px_rgba(88,28,135,0.07)]" dir="rtl">
       <h2 className="mb-3 text-base font-black text-slate-950">اطلاعات محصول</h2>
       <div>
-        {product.productInfo.map((item) => (
-          <ProductInfoRow key={item.label} item={item} product={product} />
-        ))}
+        {product.productInfo
+          .filter((item) => item.label !== "وضعیت")
+          .map((item) => (
+            <ProductInfoRow key={item.label} item={item} product={product} />
+          ))}
       </div>
     </section>
   );
 }
 
 function ProductInfoRow({ item, product }: { item: ProductDetail["productInfo"][number]; product: ProductDetail }) {
-  const isStatus = item.label === "وضعیت";
   const isDate = isProductInfoDate(item.label);
   const isEmail = item.label === "ایمیل";
   const isSocial = item.label.startsWith("شبکه اجتماعی");
@@ -903,26 +904,7 @@ function ProductInfoRow({ item, product }: { item: ProductDetail["productInfo"][
   return (
     <div className="grid w-full min-w-0 grid-cols-1 items-center gap-1.5 overflow-hidden border-b border-slate-200/70 px-2.5 py-3 last:border-b-0 sm:grid-cols-[minmax(0,0.9fr)_minmax(0,1.5fr)] sm:gap-3 sm:px-3">
       <span className="min-w-0 break-words text-xs font-black leading-6 text-slate-400 [overflow-wrap:anywhere]">{item.label}</span>
-      {isStatus ? (
-        <span
-          className={cn(
-            "inline-flex items-center gap-1.5 text-xs font-black sm:text-[13px]",
-            product.status === "active" && "text-emerald-600",
-            product.status === "beta" && "text-sky-600",
-            product.status === "ready" && "text-violet-600",
-            product.status === "launched" && "text-emerald-600",
-            product.status === "building" && "text-amber-600",
-            product.status === "preorder" && "text-fuchsia-600",
-            product.status === "out-of-stock" && "text-slate-500",
-            product.status === "prototype" && "text-orange-600",
-            product.status === "stopped" && "text-rose-600",
-            product.status === "unknown" && "text-slate-500",
-          )}
-        >
-          <CheckCircle2 className="h-4 w-4" />
-          {item.value}
-        </span>
-      ) : isEmail || isSocial || isLink ? (
+      {isEmail || isSocial || isLink ? (
         <PublicExternalValue
           className="min-w-0 w-full max-w-full sm:w-full sm:max-w-full"
           value={externalValue}
