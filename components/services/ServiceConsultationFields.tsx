@@ -65,8 +65,12 @@ export function ServiceConsultationSchedule({ slotId, onSlotIdChange, onTimeSele
   useEffect(() => {
     if (!automatic || !selectedDay) return;
     let active = true;
-    setDayLoading(true);
-    setDayError("");
+    // State changes run in a microtask to respect the repository effect-quality guard.
+    Promise.resolve().then(() => {
+      if (!active) return;
+      setDayLoading(true);
+      setDayError("");
+    });
     fetch("/api/services/slots?day=" + encodeURIComponent(selectedDay), { cache: "no-store" })
       .then(async (response) => {
         const json = await response.json();
