@@ -10,7 +10,7 @@ import ui from "./ServiceRequestDialog.module.css";
 import "react-multi-date-picker/styles/colors/purple.css";
 
 type Slot = { id: string; day: string; time: string; startsAt: string; endsAt: string };
-type ScheduleProps = { slotId: string; onSlotIdChange: (id: string) => void; disabled?: boolean };
+type ScheduleProps = { slotId: string; onSlotIdChange: (id: string) => void; onTimeSelected?: (slot: Slot) => void; disabled?: boolean };
 type AttachmentProps = { attachment: File | null; onAttachmentChange: (file: File | null) => void; disabled?: boolean };
 type LegacyProps = ScheduleProps & AttachmentProps;
 
@@ -24,7 +24,7 @@ function toPersianDigits(value: string) {
   return value.replace(/[0-9]/g, (digit) => "۰۱۲۳۴۵۶۷۸۹"[Number(digit)]);
 }
 
-export function ServiceConsultationSchedule({ slotId, onSlotIdChange, disabled = false }: ScheduleProps) {
+export function ServiceConsultationSchedule({ slotId, onSlotIdChange, onTimeSelected, disabled = false }: ScheduleProps) {
   const [slots, setSlots] = useState<Slot[]>([]);
   const [selectedDay, setSelectedDay] = useState("");
   const [loading, setLoading] = useState(true);
@@ -87,16 +87,12 @@ export function ServiceConsultationSchedule({ slotId, onSlotIdChange, disabled =
         <div className={ui.times} role="group" aria-label="ساعت‌های پیشنهادی تماس">
           {daySlots.map((slot) => (
             <button key={slot.id} type="button" className={ui.time} aria-pressed={slotId === slot.id}
-              disabled={disabled} onClick={() => onSlotIdChange(slot.id)} dir="ltr">
+              disabled={disabled} onClick={() => { onSlotIdChange(slot.id); onTimeSelected?.(slot); }} dir="ltr">
               {toPersianDigits(slot.time)}
             </button>
           ))}
         </div>
       ) : null}
-      <div className={ui.infoNote}>
-        <ShieldCheck size={18} aria-hidden="true" />
-        <span>اطلاعات شما فقط برای بررسی درخواست و هماهنگی استفاده می‌شود.</span>
-      </div>
     </>
   );
 }
