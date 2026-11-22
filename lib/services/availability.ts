@@ -46,3 +46,72 @@ export function permittedSlot(startsAt: Date, now = new Date()) {
   const delta = startsAt.getTime() - now.getTime();
   return delta >= SERVICE_MIN_NOTICE_MS && delta <= SERVICE_BOOKING_HORIZON_MS;
 }
+
+
+/**
+ * Default availability when there are no future admin-defined consultation slots.
+ * Slots are virtual until booked, so opening the calendar never creates database rows.
+ */
+export const SERVICE_AUTOMATIC_SLOT_PREFIX = "auto-";
+export const SERVICE_AUTOMATIC_SLOT_MINUTES = 30;
+
+export type AutomaticConsultationSlot = {
+  id: string;
+  day: string;
+  time: string;
+  startsAt: Date;
+  endsAt: Date;
+};
+
+function dateKeyPlusDays(day: string, offset: number): string {
+  const [year, month, date] = day.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, date + offset)).toISOString().slice(0, 10);
+}
+
+export function automaticSlotForDayTime(
+  day: string, time: string, now = new Date()
+): AutomaticConsultationSlot | null {
+  if (!/^([01]\d|2[0-3]):(00|30)$/.test(time)) return null;
+  const startsAt = iranLocalToUtc(day, time);
+  if (!startsAt || !permittedSlot(startsAt, now)) return null;
+  const endsAt = new Date(startsAt.getTime() + SERVICE_AUTOMATIC_SLOT_MINUTES * 60_000);
+  return {
+    id: SERVICE_AUTOMATIC_SLOT_PREFIX + day + "-" + time,
+    day, time, startsAt, endsAt,
+  };
+}
+
+export function automaticSlotFromId(id: string, now = new Date()): AutomaticConsultationSlot | null {
+  const match = /^auto-(\d{4}-\d{2}-\d{2})-([01]\d|2[0-3]):(00|30)$/.exec(id);
+  if (!match) return null;
+  return automaticSlotForDayTime(match[1], match[2] + ":" + match[3], now);
+}
+
+export function automaticSlotsForDay(day: string, now = new Date()): AutomaticConsultationSlot[] {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return [];
+  const slots: AutomaticConsultationSlot[] = [];
+  for (let h = 0; h < 24; h++) {
+    for (const minute of ["00", "30"]) {
+      const time = String(h).padStart(2, "0") + ":" + minute;
+      const candidate = automaticSlotForDayTime(day, time, now);
+      if (candidate) slots.push(candidate);
+    }
+  }
+  return slots;
+}
+
+export function automaticAvailableDays(now = new Date()): string[] {
+  const today = iranDayTime(now).day;
+  const days: string[] = [];
+  for (let offset = 0; offset <= 90; offset++) {
+    const day = dateKeyPlusDays(today, offset);
+    // No need to construct all 48 intervals just to know if a day has eligible hours.
+    const first = iranLocalToUtc(day, "00:00");
+    const last = iranLocalToUtc(day, "23:30");
+    if (!first || !last) continue;
+    const earliest = now.getTime() + SERVICE_MIN_NOTICE_MS;
+    const latest = now.getTime() + SERVICE_BOOKING_HORIZON_MS;
+    if (last.getTime() >= earliest && first.getTime() <= latest) days.push(day);
+  }
+  return days;
+}
