@@ -18,11 +18,7 @@ import { getQualifiedProductCategoryHub } from "@/lib/seo/product-category-data"
 import { productCategoryHubForLabel } from "@/lib/seo/product-category-hubs";
 import { listPublishedBlogArticles } from "@/lib/blog/article-store";
 import Link from "next/link";
-
-// Use a verified search-intent snippet only for the exact published product.
-function isQuizOfThronesProduct(slug: string, name: string): boolean {
-  return slug === "کوییز-آف-ترونز-quiz-of-thrones" && name.includes("کوییز آف ترونز");
-}
+import { getFeaturedProductSeo } from "@/lib/seo/featured-product-seo";
 
 export const dynamic = "force-dynamic";
 
@@ -43,14 +39,11 @@ export async function generateMetadata({ params }: ProductPageProps) {
     return { title: "محصول پیدا نشد", robots: { index: false, follow: false } };
   }
 
-  const quizOfThrones = isQuizOfThronesProduct(product.slug, product.name);
-  const desc = quizOfThrones
-    ? "کوییز آف ترونز یک بازی دانستنی آنلاین با دوئل یک‌به‌یک، تورنمنت چندنفره و رقابت موضوعی است؛ ویژگی‌ها و راه دسترسی به بازی را در رواج بررسی کنید."
-    : product.tagline || product.description?.slice(0, 160) || `«${product.name}» در رواج`;
+  const featuredSeo = getFeaturedProductSeo(product.slug, product.name);
+  const desc = featuredSeo?.description
+    || product.tagline || product.description?.slice(0, 160) || `«${product.name}» در رواج`;
   const canonical = getCanonicalProductUrl(product.slug);
-  const title = quizOfThrones
-    ? "کوییز آف ترونز (Quiz of Thrones) | بازی دانستنی آنلاین | رواج"
-    : `${product.name} | معرفی و بررسی محصول در رواج`;
+  const title = featuredSeo?.title || `${product.name} | معرفی و بررسی محصول در رواج`;
   const socialImage = product.gallery?.[0]?.src || product.icon || undefined;
   const indexable = publicProductIndexingDecision(product).indexable;
   const keywords = Array.from(new Set([
@@ -117,6 +110,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
     notFound();
   }
 
+  const featuredSeo = getFeaturedProductSeo(product.slug, product.name);
 
   const [counts, state, growthTools] = await Promise.all([
     getEntityCounts("product", slug),
@@ -147,7 +141,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
         "@id": `${productUrl}#webpage`,
         url: productUrl,
         name: product.name,
-        description: product.description || product.tagline,
+        description: featuredSeo?.description || product.description || product.tagline,
         inLanguage: "fa-IR",
         isPartOf: { "@id": `${siteUrl}#website` },
         publisher: { "@id": `${siteUrl}#organization` },
@@ -197,17 +191,28 @@ export default async function ProductPage({ params }: ProductPageProps) {
         offers={growthTools.offers}
         feedbackForm={growthTools.feedbackForm}
       />
-      {(qualifiedHub || relevantArticles.length || isQuizOfThronesProduct(product.slug, product.name)) ? (
+      {featuredSeo ? (
+        <section dir="rtl" aria-labelledby="featured-product-seo-heading" className="mx-auto mb-6 max-w-6xl rounded-3xl border border-violet-100 bg-white p-5 sm:p-8">
+          <h2 id="featured-product-seo-heading" className="text-xl font-black leading-9 text-slate-950">{featuredSeo.heading}</h2>
+          <p className="mt-3 text-sm leading-8 text-slate-700">{featuredSeo.summary}</p>
+          <h3 className="mt-5 text-base font-black text-slate-900">امکاناتی که در معرفی محصول آمده است</h3>
+          <ul className="mt-2 list-disc space-y-1 pr-6 text-sm leading-8 text-slate-700">
+            {featuredSeo.benefits.map((benefit) => <li key={benefit}>{benefit}</li>)}
+          </ul>
+          <h3 className="mt-5 text-base font-black text-slate-900">پیش از انتخاب چه چیزی را بررسی کنیم؟</h3>
+          <p className="mt-2 text-sm leading-8 text-slate-700">{featuredSeo.evaluation}</p>
+          <nav aria-label="راهنمای انتخاب و کشف محصول" className="mt-5 flex flex-wrap gap-3 text-sm font-black text-violet-700">
+            <Link className="rounded-xl bg-violet-50 px-4 py-3" href="/guide/discover-iranian-digital-tools#verified-product-examples">راهنمای انتخاب محصولات دیجیتال</Link>
+            <Link className="rounded-xl bg-violet-50 px-4 py-3" href="/products">کشف محصولات دیگر در رواج</Link>
+          </nav>
+        </section>
+      ) : null}
+      {(qualifiedHub || relevantArticles.length) ? (
         <section dir="rtl" aria-label="مطالعه و کشف مرتبط با محصول" className="mx-auto mb-10 mt-6 max-w-6xl rounded-3xl border border-violet-100 bg-white p-5 sm:p-8">
           <h2 className="text-xl font-black text-slate-950">مسیرهای مرتبط برای شناخت بهتر این حوزه</h2>
           <p className="mt-2 text-sm leading-8 text-slate-600">برای بررسی گزینه‌های واقعی و آشنایی با نکته‌های ساخت و رشد محصول می‌توانید این مسیرها را دنبال کنید.</p>
           <div className="mt-5 flex flex-wrap gap-3 text-sm font-black text-violet-700">
             {qualifiedHub ? <Link className="rounded-xl bg-violet-50 px-4 py-3" href={qualifiedHub.hub.href}>محصولات {qualifiedHub.hub.title}</Link> : null}
-            {isQuizOfThronesProduct(product.slug, product.name) ? (
-              <Link className="rounded-xl bg-violet-50 px-4 py-3" href="/guide/discover-iranian-digital-tools#verified-product-examples">
-                راهنمای مقایسه بازی‌ها و محصولات دیجیتال
-              </Link>
-            ) : null}
             {relevantArticles.map((article) => (
               <Link className="rounded-xl bg-violet-50 px-4 py-3" key={article.slug} href={`/blog/${encodeURIComponent(article.slug)}`}>{article.title}</Link>
             ))}
