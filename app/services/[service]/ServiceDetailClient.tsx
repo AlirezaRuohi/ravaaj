@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { loadServiceIdentity, submitServiceIntake, type ServiceIdentity } from "@/lib/services/client-intake";
-import { ServiceConsultationFields } from "@/components/services/ServiceConsultationFields";
+import { ServiceConsultationSchedule, ServiceConsultationAttachment } from "@/components/services/ServiceConsultationFields";
+import { useServiceRequestDialog } from "@/components/services/useServiceRequestDialog";
+import ui from "@/components/services/ServiceRequestDialog.module.css";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -44,7 +46,7 @@ const heroIcons = {
 export default function ServiceDetailClient({ service }: { service: ServiceDetail }) {
   const HeroIcon = heroIcons[service.id as keyof typeof heroIcons] || BriefcaseBusiness;
   const isDevelopment = service.id === "development";
-  const dialogRef = useRef<HTMLDialogElement>(null);
+  const { dialogRef, openDialog, closeDialog } = useServiceRequestDialog();
   const [subcategory, setSubcategory] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [trackingId, setTrackingId] = useState<string | null>(null);
@@ -70,10 +72,11 @@ export default function ServiceDetailClient({ service }: { service: ServiceDetai
     setDashboardTracking(false);
     setError("");
     setSlotId(""); setAttachment(null);
-    if (!dialogRef.current?.open) dialogRef.current?.showModal();
+    dialogRef.current?.querySelector("form")?.reset();
+    openDialog();
   }
   function closeRequest() {
-    if (!submitting) dialogRef.current?.close();
+    if (!submitting) closeDialog();
   }
   function exploreServices() {
     const section = document.getElementById("service-options");
@@ -215,49 +218,81 @@ export default function ServiceDetailClient({ service }: { service: ServiceDetai
         </section>
       </div>
 
-      <dialog ref={dialogRef} className={styles.dialog} aria-labelledby="service-detail-dialog-title"
+      <dialog ref={dialogRef} className={[styles.dialog, ui.modal].join(" ")} aria-labelledby="service-detail-dialog-title"
         onClick={(event) => { if (event.target === event.currentTarget) closeRequest(); }}
-        onCancel={(event) => { if (submitting) event.preventDefault(); }}>
-        <div className={styles.dialogPanel} dir="rtl">
-          <button className={styles.dialogClose} type="button" aria-label="بستن فرم" onClick={closeRequest} disabled={submitting}><X size={21} aria-hidden="true" /></button>
+        onCancel={(event) => { event.preventDefault(); if (!submitting) closeRequest(); }}>
+        <div className={ui.frame} dir="rtl">
+          <header className={ui.header}>
+            <div className={ui.titleGroup}>
+              <span className={ui.titleIcon} aria-hidden="true"><ClipboardCheck size={23} /></span>
+              <h2 className={ui.title} id="service-detail-dialog-title">ثبت درخواست خدمات</h2>
+            </div>
+            <button className={ui.close} type="button" aria-label="بستن فرم" onClick={closeRequest} disabled={submitting}>
+              <X size={20} aria-hidden="true" />
+            </button>
+          </header>
           {trackingId ? (
-            <div className={styles.dialogSuccess} role="status">
-              <CheckCircle2 size={43} aria-hidden="true" />
-              <h2 id="service-detail-dialog-title">درخواست ثبت شد</h2>
-              <p>کد پیگیری تو:</p><strong dir="ltr">{trackingId}</strong>
+            <div className={ui.success} role="status">
+              <CheckCircle2 className={ui.successIcon} size={65} aria-hidden="true" />
+              <h3>درخواست ثبت شد</h3>
+              <p>کد پیگیری تو:</p>
+              <strong className={ui.track}>{trackingId}</strong>
               <p>بعد از بررسی برای هماهنگی تماس می‌گیریم.</p>
-              {dashboardTracking&&<Link href="/me/services" className={styles.dialogSubmit}>پیگیری در خدمات من <ArrowLeft size={17}/></Link>}
-              <button type="button" className={styles.dialogSubmit} onClick={closeRequest}>بستن</button>
+              {dashboardTracking && <Link href="/me/services" className={ui.successAction}>پیگیری در خدمات من</Link>}
+              <button type="button" className={ui.successAction} onClick={closeRequest}>بستن</button>
             </div>
           ) : (
-            <>
-              <h2 id="service-detail-dialog-title" className={styles.dialogTitle}>درخواست {service.title}</h2>
-              <form className={styles.requestForm} onSubmit={submitRequest}>
-                <div className={styles.serviceLabel}><span>دسته خدمات</span><strong>{service.title}</strong></div>
-                <ServiceSubcategoryPicker value={subcategory} onChange={setSubcategory} options={service.offers.map((offer) => ({ value: offer.title, label: offer.title }))} disabled={submitting} />
-                {identity?.mode==="member"&&<div className={styles.formField}><label htmlFor="service-linked-product">محصول مرتبط</label><select id="service-linked-product" value={productId} onChange={event=>setProductId(event.target.value)}><option value="">پروژه مستقل، بدون محصول</option>{identity.products.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}</select></div>}
-                <div className={styles.formFields}>
-                  <div className={styles.formField}>
-                    <label htmlFor="detail-name">نام شما</label>
-                    <input id="detail-name" name="name" autoComplete="name" maxLength={120} placeholder="نام و نام خانوادگی" required />
+            <form className={ui.form} onSubmit={submitRequest}>
+              <div className={ui.columns}>
+                <div className={ui.details}>
+                  <div className={ui.field}>
+                    <span className={ui.fieldLabel}>چه خدمتی نیاز دارید؟</span>
+                    <div className={[ui.fieldInput, ui.readOnlyService].join(" ")}><HeroIcon size={18} aria-hidden="true" />{service.title}</div>
                   </div>
-                  <div className={styles.formField}>
-                    <label htmlFor="detail-contact">راه ارتباطی</label>
-                    <input id="detail-contact" name="contact" maxLength={160} placeholder="شماره تماس یا ایمیل" required />
+                  <ServiceSubcategoryPicker value={subcategory} onChange={setSubcategory}
+                    options={service.offers.map((offer) => ({ value: offer.title, label: offer.title }))} disabled={submitting} />
+                  {identity?.mode === "member" && (
+                    <div className={ui.field}>
+                      <label className={ui.fieldLabel} htmlFor="service-linked-product">محصول مرتبط (اختیاری)</label>
+                      <select className={ui.fieldInput} id="service-linked-product" value={productId}
+                        onChange={(event) => setProductId(event.target.value)}>
+                        <option value="">پروژه مستقل، بدون محصول</option>
+                        {identity.products.map((product) => <option key={product.id} value={product.id}>{product.title}</option>)}
+                      </select>
+                    </div>
+                  )}
+                  <div className={ui.contactGrid}>
+                    <div className={ui.field}>
+                      <label className={ui.fieldLabel} htmlFor="detail-name">نام و نام خانوادگی <em className={ui.required}>*</em></label>
+                      <input className={ui.fieldInput} id="detail-name" name="name" autoComplete="name"
+                        maxLength={120} placeholder="نام و نام خانوادگی خودت" required />
+                    </div>
+                    <div className={ui.field}>
+                      <label className={ui.fieldLabel} htmlFor="detail-contact">شماره تماس یا ایمیل <em className={ui.required}>*</em></label>
+                      <input className={ui.fieldInput} id="detail-contact" name="contact" autoComplete="email"
+                        maxLength={160} placeholder="شماره تماس یا ایمیل" required />
+                    </div>
                   </div>
+                  <div className={ui.field}>
+                    <label className={ui.fieldLabel} htmlFor="detail-description">درباره پروژه یا نیازت بنویس <em className={ui.required}>*</em></label>
+                    <textarea className={[ui.fieldInput, ui.textarea].join(" ")} id="detail-description" name="description"
+                      minLength={5} maxLength={3500} rows={4}
+                      placeholder="دنبال چه نتیجه‌ای هستی؟ الان در چه مرحله‌ای هستی و چه کمکی لازم داری؟" required />
+                  </div>
+                  <ServiceConsultationAttachment attachment={attachment} onAttachmentChange={setAttachment} disabled={submitting} />
+                  <div className={ui.errors}>
+                    {identityError ? <p className={ui.error} role="alert">{identityError}</p> : null}
+                    {error ? <p className={ui.error} role="alert">{error}</p> : null}
+                  </div>
+                  <button type="submit" disabled={submitting || !identity} className={ui.submit}>
+                    {submitting ? "در حال ثبت..." : "ثبت درخواست"}
+                  </button>
                 </div>
-                <div className={styles.formField}>
-                  <label htmlFor="detail-description">شرح درخواست</label>
-                  <textarea id="detail-description" name="description" maxLength={3500} rows={3} placeholder="چه چیزی می‌خواهی ساخته، اصلاح یا انجام شود؟" required />
-                  <ServiceConsultationFields slotId={slotId} onSlotIdChange={setSlotId} attachment={attachment} onAttachmentChange={setAttachment} disabled={submitting} />
-                </div>
-                {identityError&&<p className={styles.formError} role="alert">{identityError}</p>}
-                {error ? <p className={styles.formError} role="alert">{error}</p> : null}
-                <button type="submit" disabled={submitting||!identity} className={styles.dialogSubmit}>
-                  {submitting ? <><LoaderCircle size={19} className={styles.spinner} aria-hidden="true" /> در حال ثبت...</> : <>ثبت درخواست <ArrowLeft size={19} aria-hidden="true" /></>}
-                </button>
-              </form>
-            </>
+                <aside className={ui.schedule} aria-label="انتخاب زمان مشاوره">
+                  <ServiceConsultationSchedule slotId={slotId} onSlotIdChange={setSlotId} disabled={submitting} />
+                </aside>
+              </div>
+            </form>
           )}
         </div>
       </dialog>

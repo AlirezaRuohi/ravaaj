@@ -85,3 +85,6 @@
 @media(max-width:850px){.modal.modal{max-width:670px}.columns{grid-template-columns:minmax(0,1fr)}.details{padding:22px 24px}.schedule{border-right:0;border-top:1px solid #eee7f7;padding:22px 24px}.infoNote{margin-top:18px}.header{padding:14px 24px;min-height:74px}}
 @media(max-width:540px){.modal.modal{width:calc(100vw - 16px);max-height:calc(100dvh - 16px);border-radius:20px}.frame{max-height:calc(100dvh - 16px)}.header{padding:13px 17px;min-height:66px}.titleIcon{width:40px;height:40px;border-radius:12px}.title{font-size:17px}.close{width:34px;height:34px}.details,.schedule{padding:18px 17px 21px}.details{gap:15px}.contactGrid{grid-template-columns:minmax(0,1fr);gap:14px}.uploadBox{gap:8px;padding:11px 9px;flex-wrap:wrap}.uploadPick{margin-inline-start:auto}.calendarSurface :global(.rmdp-day){height:40px}.submit{min-height:53px}}
 @media(prefers-reduced-motion:reduce){.modal.modal,.modal.modal::backdrop,.modal.modal[data-closing="true"],.modal.modal[data-closing="true"]::backdrop{animation-duration:.01ms!important}.submit,.close,.uploadBox,.fieldInput{transition:none!important}}
+
+.readOnlyService{display:flex;align-items:center;gap:10px;background:#fcfaff;color:#5d2698;font-weight:850;border-color:#d9c4f5}
+.readOnlyService svg{flex-shrink:0;color:#7135d5}
