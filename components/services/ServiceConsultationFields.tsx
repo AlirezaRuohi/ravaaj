@@ -27,6 +27,10 @@ function toPersianDigits(value: string) {
 export function ServiceConsultationSchedule({ slotId, onSlotIdChange, onTimeSelected, disabled = false }: ScheduleProps) {
   const [slots, setSlots] = useState<Slot[]>([]);
   const [selectedDay, setSelectedDay] = useState("");
+  const [automatic, setAutomatic] = useState(false);
+  const [defaultDays, setDefaultDays] = useState<string[]>([]);
+  const [dayLoading, setDayLoading] = useState(false);
+  const [dayError, setDayError] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -36,17 +40,58 @@ export function ServiceConsultationSchedule({ slotId, onSlotIdChange, onTimeSele
       .then(async (response) => {
         const json = await response.json();
         if (!response.ok) throw new Error(json.message || "دریافت زمان‌ها ناموفق بود.");
-        const available: Slot[] = Array.isArray(json.slots) ? json.slots : [];
         if (!active) return;
-        setSlots(available);
-        setSelectedDay((old) => available.some((slot) => slot.day === old) ? old : (available[0]?.day ?? ""));
+        if (json.mode === "automatic") {
+          const days: string[] = Array.isArray(json.availableDays) ? json.availableDays : [];
+          setAutomatic(true);
+          setDefaultDays(days);
+          setSlots([]);
+          setSelectedDay((previous) => days.includes(previous) ? previous : (days[0] ?? ""));
+        } else {
+          const available: Slot[] = Array.isArray(json.slots) ? json.slots : [];
+          setAutomatic(false);
+          setDefaultDays([]);
+          setSlots(available);
+          setSelectedDay((previous) => available.some((slot) => slot.day === previous) ? previous : (available[0]?.day ?? ""));
+        }
       })
       .catch(() => { if (active) setError("دریافت زمان‌های آزاد فعلاً ممکن نیست."); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, []);
 
-  const availableDays = useMemo(() => new Set(slots.map((slot) => slot.day)), [slots]);
+  // Default mode loads only 48 possible intervals for the selected day.
+  // Do not transfer thousands of slots for the entire three-month calendar.
+  useEffect(() => {
+    if (!automatic || !selectedDay) return;
+    let active = true;
+    setDayLoading(true);
+    setDayError("");
+    fetch("/api/services/slots?day=" + encodeURIComponent(selectedDay), { cache: "no-store" })
+      .then(async (response) => {
+        const json = await response.json();
+        if (!response.ok) throw new Error(json.message || "دریافت ساعت‌ها ناموفق بود.");
+        if (!active) return;
+        const available: Slot[] = Array.isArray(json.slots) ? json.slots : [];
+        if (json.mode === "managed") {
+          setAutomatic(false);
+          setDefaultDays([]);
+          setSlots(available);
+          setSelectedDay(available[0]?.day ?? "");
+          onSlotIdChange("");
+        } else {
+          setSlots(available);
+        }
+      })
+      .catch(() => { if (active) { setSlots([]); setDayError("دریافت ساعت‌های این روز ناموفق بود."); } })
+      .finally(() => { if (active) setDayLoading(false); });
+    return () => { active = false; };
+  }, [automatic, selectedDay, onSlotIdChange]);
+
+  const availableDays = useMemo(
+    () => new Set(automatic ? defaultDays : slots.map((slot) => slot.day)),
+    [automatic, defaultDays, slots]
+  );
   const daySlots = useMemo(() => slots.filter((slot) => slot.day === selectedDay), [slots, selectedDay]);
 
   return (
@@ -55,7 +100,7 @@ export function ServiceConsultationSchedule({ slotId, onSlotIdChange, onTimeSele
         <span className={ui.scheduleTitle}>چه زمانی برایتان مناسب‌تره؟ <span className={ui.optional}>اختیاری</span></span>
         <span className={ui.clock} aria-hidden="true"><Clock3 size={19} /></span>
       </div>
-      {slots.length > 0 ? <div className={ui.calendarSurface} aria-label="تقویم شمسی برای انتخاب زمان تماس">
+      {availableDays.size > 0 ? <div className={ui.calendarSurface} aria-label="تقویم شمسی برای انتخاب زمان تماس">
         <Calendar
           calendar={persian}
           locale={persianFa}
@@ -82,8 +127,10 @@ export function ServiceConsultationSchedule({ slotId, onSlotIdChange, onTimeSele
           {loading ? "در حال دریافت زمان‌های آزاد..." : error || "فعلاً زمان آزادی برای انتخاب ثبت نشده است."}
         </p>
       )}
-      {slots.length > 0 ? <p className={ui.timesTitle}>ساعت‌های پیشنهادی</p> : null}
-      {daySlots.length > 0 ? (
+      {availableDays.size > 0 ? <p className={ui.timesTitle}>ساعت‌های پیشنهادی</p> : null}
+      {dayLoading ? <p className={ui.timeMessage} role="status">در حال دریافت ساعت‌های آزاد...</p> : null}
+      {dayError ? <p className={ui.timeMessage} role="alert">{dayError}</p> : null}
+      {!dayLoading && !dayError && daySlots.length > 0 ? (
         <div className={ui.times} role="group" aria-label="ساعت‌های پیشنهادی تماس">
           {daySlots.map((slot) => (
             <button key={slot.id} type="button" className={ui.time} aria-pressed={slotId === slot.id}
@@ -93,6 +140,7 @@ export function ServiceConsultationSchedule({ slotId, onSlotIdChange, onTimeSele
           ))}
         </div>
       ) : null}
+      {!dayLoading && !dayError && automatic && selectedDay && daySlots.length === 0 ? <p className={ui.timeMessage}>همه زمان‌های این روز انتخاب شده‌اند؛ روز دیگری را انتخاب کن.</p> : null}
     </>
   );
 }
