@@ -265,3 +265,189 @@
   .formFooter { min-height: 65px; padding-block: 8px; }
   .formFooter .submit { min-height: 47px; }
 }
+
+
+/* Scheduling is now a separate optional interaction rather than a permanent column. */
+.modal.modal {
+  width: min(760px, calc(100vw - 28px));
+  max-width: 760px;
+  height: min(728px, calc(100dvh - 24px));
+}
+.columns {
+  display: block;
+  overflow-x: hidden;
+  overflow-y: auto;
+  min-width: 0;
+}
+.details {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  height: auto;
+  min-height: 0;
+  overflow: visible;
+  padding: 22px 27px 25px;
+  gap: 15px;
+}
+.formFooter {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 10px 27px 12px;
+}
+.privacyCompact {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 7px;
+  color: #7d728e;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.8;
+  text-align: right;
+}
+.privacyCompact svg { color: #7640cc; flex-shrink: 0; }
+.pickerField { width: 100%; min-width: 0; }
+.pickerTrigger {
+  display: flex;
+  width: 100%;
+  min-height: 72px;
+  align-items: center;
+  gap: 13px;
+  padding: 12px 16px;
+  border: 1px solid #ded0f1;
+  border-radius: 15px;
+  background: linear-gradient(105deg, #fff, #fbf8ff);
+  color: #342447;
+  cursor: pointer;
+  font: inherit;
+  text-align: right;
+  transition: background .2s, border-color .2s, box-shadow .2s;
+}
+.pickerTrigger:hover:not(:disabled), .pickerTrigger:focus-visible {
+  border-color: #9e73e4;
+  background: #faf6ff;
+  box-shadow: 0 0 0 3px rgba(109,40,217,.07);
+  outline: 0;
+}
+.pickerTrigger:disabled { opacity: .55; cursor: wait; }
+.pickerTriggerIcon {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  flex: 0 0 auto;
+  border-radius: 13px;
+  background: #efe6ff;
+  color: #6d28d9;
+}
+.pickerTriggerCopy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.pickerTriggerCopy strong { font-size: 13px; font-weight: 850; line-height: 1.6; }
+.pickerTriggerCopy span { color: #77678e; font-size: 11px; font-weight: 650; line-height: 1.6; }
+.pickerTriggerChevron { color: #8755d2; flex-shrink: 0; }
+.scheduleDialog {
+  box-sizing: border-box;
+  position: fixed;
+  inset: 0;
+  width: min(500px, calc(100vw - 28px));
+  max-width: 500px;
+  max-height: min(90dvh, 690px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid #e8dafa;
+  border-radius: 25px;
+  background: #fff;
+  color: #261937;
+  box-shadow: 0 34px 95px rgba(25, 14, 55, .31);
+  overflow: hidden;
+  animation: service-modal-in .25s cubic-bezier(.2,.8,.2,1) both;
+}
+.scheduleDialog::backdrop {
+  background: rgba(21, 12, 45, .48);
+  backdrop-filter: blur(4px);
+  animation: service-backdrop-in .25s ease both;
+}
+.scheduleDialog[data-closing="true"] { animation: service-modal-out .23s cubic-bezier(.4,0,1,1) both; }
+.scheduleDialog[data-closing="true"]::backdrop { animation: service-backdrop-out .23s ease both; }
+.scheduleDialogFrame { display: flex; flex-direction: column; max-height: min(90dvh, 690px); overflow: hidden; }
+.scheduleDialogHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 19px;
+  border-bottom: 1px solid #efe8f7;
+  flex: 0 0 auto;
+}
+.scheduleDialogHeader h3 { margin: 0; font-size: 18px; font-weight: 900; }
+.scheduleDialogBody {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 17px 22px 20px;
+  overflow-y: auto;
+  min-height: 0;
+  scrollbar-width: thin;
+  scrollbar-color: #e2d5ee transparent;
+}
+.scheduleDialogBody .calendarSurface { max-width: none; width: 100%; }
+.scheduleDialogFooter {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex: 0 0 auto;
+  padding: 13px 22px 16px;
+  border-top: 1px solid #f0eaf8;
+  background: #fff;
+}
+.scheduleConfirm {
+  flex: 1;
+  min-height: 46px;
+  border: 1px solid #6d28d9;
+  border-radius: 12px;
+  background: #6d28d9;
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 850;
+  cursor: pointer;
+}
+.scheduleConfirm:disabled { opacity: .48; cursor: not-allowed; }
+.scheduleClear {
+  min-height: 46px;
+  padding: 10px 15px;
+  border: 1px solid #e5d9f2;
+  border-radius: 12px;
+  background: #fff;
+  color: #6d28d9;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+@media(max-width:850px) {
+  .modal.modal { width: min(760px, calc(100vw - 20px)); height: min(728px, calc(100dvh - 16px)); }
+  .columns { display: block; overflow-y: auto; }
+  .details { overflow: visible; padding: 19px 21px; }
+}
+@media(max-width:540px) {
+  .modal.modal { width: calc(100vw - 16px); height: calc(100dvh - 16px); }
+  .details { padding: 17px 16px 20px; }
+  .formFooter { padding: 10px 15px 12px; gap: 7px; }
+  .privacyCompact { font-size: 10px; }
+  .pickerTrigger { min-height: 66px; padding: 9px 12px; }
+  .scheduleDialog { width: calc(100vw - 18px); max-height: calc(100dvh - 22px); border-radius: 18px; }
+  .scheduleDialogFrame { max-height: calc(100dvh - 22px); }
+  .scheduleDialogHeader { padding: 12px 15px; }
+  .scheduleDialogBody { padding: 13px 15px 16px; }
+  .scheduleDialogFooter { padding: 11px 15px 13px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .scheduleDialog, .scheduleDialog::backdrop, .scheduleDialog[data-closing="true"], .scheduleDialog[data-closing="true"]::backdrop { animation-duration: .01ms!important; }
+}
