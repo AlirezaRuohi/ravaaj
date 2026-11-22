@@ -76,6 +76,7 @@ export async function POST(request: Request) {
   if (slotId && !/^c[a-z0-9]{20,40}$/.test(slotId)) return reject("زمان انتخابی معتبر نیست.");
   const id = "SV-" + Date.now() + "-" + crypto.randomBytes(3).toString("hex").toUpperCase();
   let uploadedPath: string | null = null;
+  let selectedStartsAt: Date | null = null;
   try {
     if (bytes && attachment) {
       const blob = await put("service-attachments/" + id + "/" + crypto.randomUUID() + extension, Buffer.from(bytes), {
@@ -86,6 +87,7 @@ export async function POST(request: Request) {
     await prisma.$transaction(async (tx) => {
       const preferred = slotId ? await tx.serviceConsultationSlot.findUnique({ where: { id: slotId }, select: { startsAt: true, endsAt: true } }) : null;
       if (slotId && !preferred) throw new Error("SLOT_UNAVAILABLE");
+      selectedStartsAt = preferred?.startsAt ?? null;
       await tx.serviceRequest.create({
         data: {
           id, serviceId, serviceName: services[serviceId], subcategory: subcategory || null,
@@ -110,9 +112,8 @@ export async function POST(request: Request) {
     return reject("ثبت درخواست انجام نشد. لطفاً دوباره تلاش کن.", 503);
   }
 
-  const requestedSlot = slotId ? await prisma.serviceRequest.findUnique({ where: { id }, select: { preferredStartsAt: true } }) : null;
-  const preferredLabel = requestedSlot?.preferredStartsAt
-    ? new Intl.DateTimeFormat("fa-IR-u-ca-persian", { timeZone: "Asia/Tehran", dateStyle: "full", timeStyle: "short" }).format(requestedSlot.preferredStartsAt)
+  const preferredLabel = selectedStartsAt
+    ? new Intl.DateTimeFormat("fa-IR-u-ca-persian", { timeZone: "Asia/Tehran", dateStyle: "full", timeStyle: "short" }).format(selectedStartsAt)
     : "بدون زمان مشخص";
   await sendContactNotification({
     trackingId: id, name, contact, subject: "درخواست خدمات رواج",

@@ -124,7 +124,8 @@
     "@tiptap/extension-code-block": "3.31.3",
     "lowlight": "3.3.0",
     "highlight.js": "11.11.1",
-    "@floating-ui/dom": "1.7.5"
+    "@floating-ui/dom": "1.7.5",
+    "react-date-object": "^2.1.9"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "4.3.0",

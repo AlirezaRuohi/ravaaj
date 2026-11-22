@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import DatePicker from "react-multi-date-picker";
 import DateObject from "react-date-object";
 import persian from "react-date-object/calendars/persian";
@@ -106,7 +106,7 @@ export function ServiceManagementClient() {
     } finally { setBusy(false); }
   }
 
-  async function addSlots(event: React.FormEvent<HTMLFormElement>) {
+  async function addSlots(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true); setError(""); setSuccess("");
     try {
