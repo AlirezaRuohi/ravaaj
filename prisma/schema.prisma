@@ -1018,6 +1018,8 @@ model ServiceRequest {
   attachmentName  String?
   attachmentMime  String?
   attachmentBytes Int?
+  preferredStartsAt DateTime?
+  preferredEndsAt DateTime?
   consultationSlot ServiceConsultationSlot?
   createdAt       DateTime                 @default(now())
   updatedAt       DateTime                 @updatedAt

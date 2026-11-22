@@ -27,7 +27,7 @@
     "test:campaigns": "node --import tsx --test lib/campaign-finance.test.ts lib/campaign-publication.test.ts lib/campaign-rules.test.ts lib/campaign-schema.test.ts lib/campaign-operations.test.ts lib/campaign-access-policy.test.ts lib/admin/campaign-stop-policy.test.ts lib/campaign-submission-validation.test.ts",
     "test:auth": "node --import tsx --test lib/auth/identity.test.ts lib/auth/email-otp-template.test.ts lib/auth/otp.test.ts lib/auth/password-policy.test.ts lib/auth/admin-entry-path.test.ts lib/auth/admin-session-cookie.test.ts lib/auth/admin-rbac.test.ts lib/auth/admin-session-side-effects.test.ts lib/auth/admin-mfa-resend-contract.test.ts lib/admin/provisional-owners.test.ts lib/invitations/personal.test.ts lib/site-url.test.ts lib/auth/referral-analytics.test.ts lib/public-profiles/portfolio-links.test.ts lib/public-profiles/maker-seo.test.ts lib/communications/newsletter.test.ts lib/communications/normalized-storage.test.ts lib/data/discussion-security.test.ts app/manifest.test.ts",
     "test:media": "node --import tsx --test lib/media/*.test.ts lib/products/submission-validation.test.ts tests/integration/media-upload-flow.test.ts",
-    "test:validation": "node --import tsx --test lib/validation/*.test.ts lib/needs/submission-validation.test.ts lib/http/*.test.ts",
+    "test:validation": "node --import tsx --test lib/validation/*.test.ts lib/needs/submission-validation.test.ts lib/http/*.test.ts lib/services/availability.test.ts",
     "test:payments": "playwright test tests/payment",
     "test:payments-unit": "node --import tsx --test lib/payments/*.test.ts",
     "test:auth-e2e": "playwright test tests/auth",

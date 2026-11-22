@@ -29,7 +29,7 @@ export async function GET(request: Request) {
     select: {
       id: true, serviceName: true, serviceId: true, subcategory: true,
       name: true, contact: true, description: true, status: true,
-      attachmentName: true, createdAt: true, updatedAt: true,
+      attachmentName: true, preferredStartsAt: true, preferredEndsAt: true, createdAt: true, updatedAt: true,
       consultationSlot: { select: { startsAt: true, endsAt: true, localDay: true, localTime: true } },
     },
   });

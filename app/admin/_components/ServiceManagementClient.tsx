@@ -20,6 +20,8 @@ type ServiceRequest = {
   status: Status;
   attachmentName: string | null;
   createdAt: string;
+  preferredStartsAt: string | null;
+  preferredEndsAt: string | null;
   consultationSlot: { startsAt: string; endsAt: string; localDay: string; localTime: string } | null;
 };
 type ConsultationSlot = {
@@ -55,6 +57,7 @@ export function ServiceManagementClient() {
   const [slots, setSlots] = useState<ConsultationSlot[]>([]);
   const [status, setStatus] = useState("all");
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [day, setDay] = useState("");
   const [from, setFrom] = useState("09:00");
   const [to, setTo] = useState("12:00");
@@ -64,12 +67,17 @@ export function ServiceManagementClient() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search), 350);
+    return () => clearTimeout(timer);
+  }, [search]);
+
   const refresh = useCallback(async () => {
     setLoading(true); setError("");
     try {
       const params = new URLSearchParams();
       if (status !== "all") params.set("status", status);
-      if (search.trim()) params.set("q", search.trim());
+      if (debouncedSearch.trim()) params.set("q", debouncedSearch.trim());
       const [requestsData, slotsData] = await Promise.all([
         readJson("/api/admin/services?" + params.toString()),
         readJson("/api/admin/services/slots"),
@@ -81,7 +89,7 @@ export function ServiceManagementClient() {
     } finally {
       setLoading(false);
     }
-  }, [status, search]);
+  }, [status, debouncedSearch]);
 
   useEffect(() => { void refresh(); }, [refresh]);
 
@@ -179,9 +187,9 @@ export function ServiceManagementClient() {
                 <div><span className="text-slate-500">راه ارتباطی: </span><strong dir="auto">{item.contact}</strong></div>
               </div>
               <p className="whitespace-pre-wrap rounded-xl bg-slate-50 p-3 text-sm leading-7">{item.description}</p>
-              {item.consultationSlot ? (
+              {item.preferredStartsAt ? (
                 <p className="inline-flex items-center gap-2 text-sm font-semibold text-violet-700">
-                  <Clock3 size={16} /> زمان درخواستی: {formatInstant(item.consultationSlot.startsAt)} (ایران)
+                  <Clock3 size={16} /> زمان درخواستی: {formatInstant(item.preferredStartsAt)} (ایران)
                 </p>
               ) : <p className="text-xs text-slate-500">زمان مشخص نشده؛ نیازمند هماهنگی تلفنی</p>}
               {item.attachmentName ? (

@@ -2,12 +2,10 @@ import { NextResponse } from "next/server";
 import { del, put } from "@vercel/blob";
 import crypto from "node:crypto";
 import { prisma } from "@/lib/db/prisma";
-import { getCurrentUser } from "@/lib/auth/session";
 import { sendContactNotification } from "@/lib/communications/email";
 import { requirePrivateBlobCommandOptions } from "@/lib/media/blob-config";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
 import { isValidTextInput } from "@/lib/validation/input-validation";
-import { permittedSlot } from "@/lib/services/availability";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -86,12 +84,15 @@ export async function POST(request: Request) {
       uploadedPath = blob.pathname;
     }
     await prisma.$transaction(async (tx) => {
+      const preferred = slotId ? await tx.serviceConsultationSlot.findUnique({ where: { id: slotId }, select: { startsAt: true, endsAt: true } }) : null;
+      if (slotId && !preferred) throw new Error("SLOT_UNAVAILABLE");
       await tx.serviceRequest.create({
         data: {
           id, serviceId, serviceName: services[serviceId], subcategory: subcategory || null,
           name, contact, description, status: "new",
           attachmentPath: uploadedPath, attachmentName: cleanName,
           attachmentMime: attachment?.type ?? null, attachmentBytes: attachment?.size ?? null,
+          preferredStartsAt: preferred?.startsAt ?? null, preferredEndsAt: preferred?.endsAt ?? null,
         },
       });
       if (slotId) {
@@ -109,12 +110,14 @@ export async function POST(request: Request) {
     return reject("ثبت درخواست انجام نشد. لطفاً دوباره تلاش کن.", 503);
   }
 
-  const user = await getCurrentUser().catch(() => null);
-  void user; // Service intake is intentionally available to guests.
+  const requestedSlot = slotId ? await prisma.serviceRequest.findUnique({ where: { id }, select: { preferredStartsAt: true } }) : null;
+  const preferredLabel = requestedSlot?.preferredStartsAt
+    ? new Intl.DateTimeFormat("fa-IR-u-ca-persian", { timeZone: "Asia/Tehran", dateStyle: "full", timeStyle: "short" }).format(requestedSlot.preferredStartsAt)
+    : "بدون زمان مشخص";
   await sendContactNotification({
     trackingId: id, name, contact, subject: "درخواست خدمات رواج",
     message: "دسته: " + services[serviceId] + "\nزیرگروه: " + (subcategory || "—") +
-      "\nشرح درخواست: " + description + "\nزمان انتخابی: " + (slotId || "بدون زمان") +
+      "\nشرح درخواست: " + description + "\nزمان انتخابی: " + preferredLabel +
       (uploadedPath ? "\nپیوست: /api/admin/services/files/" + id : ""),
   }).catch((error) => console.error("Service notification failed", error));
   return NextResponse.json({ ok: true, trackingId: id }, { status: 201, headers: { "Cache-Control": "no-store" } });

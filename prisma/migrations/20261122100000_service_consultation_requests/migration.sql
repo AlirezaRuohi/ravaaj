@@ -11,6 +11,8 @@ CREATE TABLE "service_requests" (
   "attachmentName" TEXT,
   "attachmentMime" TEXT,
   "attachmentBytes" INTEGER,
+  "preferredStartsAt" TIMESTAMP(3),
+  "preferredEndsAt" TIMESTAMP(3),
   "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
   "updatedAt" TIMESTAMP(3) NOT NULL,
   CONSTRAINT "service_requests_pkey" PRIMARY KEY ("id")
@@ -37,3 +39,6 @@ ALTER TABLE "service_consultation_slots"
   ADD CONSTRAINT "service_consultation_slots_requestId_fkey"
   FOREIGN KEY ("requestId") REFERENCES "service_requests"("id")
   ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Prevent any overlapping consultation slots, including simultaneous administrative inserts.
+ALTER TABLE "service_consultation_slots" ADD CONSTRAINT "service_slots_no_overlap" EXCLUDE USING GIST (tsrange("startsAt", "endsAt", '[)') WITH &&);
