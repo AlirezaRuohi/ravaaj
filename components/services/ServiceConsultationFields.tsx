@@ -55,7 +55,7 @@ export function ServiceConsultationSchedule({ slotId, onSlotIdChange, disabled =
         <span className={ui.scheduleTitle}>چه زمانی برایتان مناسب‌تره؟ <span className={ui.optional}>اختیاری</span></span>
         <span className={ui.clock} aria-hidden="true"><Clock3 size={19} /></span>
       </div>
-      <div className={ui.calendarSurface} aria-label="تقویم شمسی برای انتخاب زمان تماس">
+      {slots.length > 0 ? <div className={ui.calendarSurface} aria-label="تقویم شمسی برای انتخاب زمان تماس">
         <Calendar
           calendar={persian}
           locale={persianFa}
@@ -77,11 +77,12 @@ export function ServiceConsultationSchedule({ slotId, onSlotIdChange, disabled =
           shadow={false}
           weekStartDayIndex={0}
         />
-      </div>
-      <p className={ui.timesTitle}>ساعت‌های پیشنهادی</p>
-      {loading ? <p className={ui.timeMessage} role="status">در حال دریافت زمان‌های آزاد...</p> : null}
-      {error ? <p className={ui.timeMessage} role="status">{error}</p> : null}
-      {!loading && !error && slots.length === 0 ? <p className={ui.timeMessage}>فعلاً زمان آزادی برای انتخاب ثبت نشده است.</p> : null}
+      </div> : (
+        <p className={ui.emptySchedule} role="status">
+          {loading ? "در حال دریافت زمان‌های آزاد..." : error || "فعلاً زمان آزادی برای انتخاب ثبت نشده است."}
+        </p>
+      )}
+      {slots.length > 0 ? <p className={ui.timesTitle}>ساعت‌های پیشنهادی</p> : null}
       {daySlots.length > 0 ? (
         <div className={ui.times} role="group" aria-label="ساعت‌های پیشنهادی تماس">
           {daySlots.map((slot) => (

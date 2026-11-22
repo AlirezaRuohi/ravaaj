@@ -88,3 +88,180 @@
 
 .readOnlyService{display:flex;align-items:center;gap:10px;background:#fcfaff;color:#5d2698;font-weight:850;border-color:#d9c4f5}
 .readOnlyService svg{flex-shrink:0;color:#7135d5}
+
+
+/* Viewport-safe modal: the action stays visible; only the content may scroll. */
+.modal.modal {
+  height: min(758px, calc(100dvh - 24px));
+  max-height: calc(100dvh - 24px);
+}
+.frame {
+  height: 100%;
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.header {
+  flex: 0 0 auto;
+  position: relative;
+  z-index: 12;
+  min-height: 75px;
+  padding: 13px 23px;
+}
+.form {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+}
+.columns {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+.details,
+.schedule {
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #e8def4 transparent;
+  gap: 12px;
+  padding: 18px 22px;
+}
+.formFooter {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  padding: 12px 22px;
+  min-height: 77px;
+  border-top: 1px solid #eee8f6;
+  background: #fff;
+  box-shadow: 0 -9px 26px rgba(50, 25, 86, .035);
+  z-index: 5;
+}
+.formFooter .submit {
+  margin: 0;
+  width: 100%;
+  min-height: 51px;
+}
+
+/* Keep the Jalali calendar proportional to its column; never stretch day rows. */
+.calendarSurface {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 410px;
+  padding: 7px;
+  margin-inline: auto;
+  flex: 0 0 auto;
+}
+.calendarSurface :global(.rmdp-wrapper) {
+  box-sizing: border-box;
+  width: 100% !important;
+  max-width: 100% !important;
+  height: auto !important;
+}
+.calendarSurface :global(.rmdp-calendar),
+.calendarSurface :global(.rmdp-day-picker) {
+  height: auto !important;
+  min-height: 0 !important;
+  width: 100%;
+}
+.calendarSurface :global(.rmdp-week) {
+  display: grid !important;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  justify-items: center;
+  align-items: center;
+  width: 100%;
+  gap: 0;
+  height: 36px !important;
+  max-height: 36px !important;
+  min-height: 36px !important;
+}
+.calendarSurface :global(.rmdp-week-day) {
+  display: grid !important;
+  place-items: center;
+  flex: none !important;
+  width: 100% !important;
+  height: 30px !important;
+  line-height: 30px !important;
+}
+.calendarSurface :global(.rmdp-day) {
+  display: grid !important;
+  place-items: center;
+  flex: none !important;
+  position: relative;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  height: 34px !important;
+  min-height: 34px !important;
+  max-height: 34px !important;
+}
+.calendarSurface :global(.rmdp-day span) {
+  display: grid !important;
+  place-items: center;
+  position: static !important;
+  inset: auto !important;
+  margin: auto;
+  width: 30px !important;
+  height: 30px !important;
+  line-height: 30px !important;
+}
+.calendarSurface :global(.rmdp-header) {
+  height: 36px;
+  min-height: 36px;
+  margin-bottom: 3px;
+}
+.calendarSurface :global(.rmdp-day-picker) { padding: 0; }
+.schedule { gap: 10px; }
+.scheduleHeader { flex: 0 0 auto; }
+.times { gap: 7px; flex: 0 0 auto; }
+.time { min-height: 35px; }
+.infoNote { padding-top: 13px; margin-top: auto; }
+.emptySchedule {
+  display: grid;
+  place-items: center;
+  min-height: 142px;
+  margin: 0;
+  padding: 18px;
+  border: 1px dashed #d9c9ed;
+  border-radius: 16px;
+  background: #fff;
+  color: #71637d;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.9;
+}
+@media (max-width: 850px) {
+  .modal.modal { height: min(780px, calc(100dvh - 16px)); }
+  .columns { display: block; overflow-x: hidden; overflow-y: auto; }
+  .details, .schedule { overflow: visible; }
+  .schedule { border-right: 0; border-top: 1px solid #eee7f7; }
+}
+@media (max-width: 540px) {
+  .modal.modal { height: calc(100dvh - 16px); }
+  .header { min-height: 65px; padding: 11px 16px; }
+  .details, .schedule { padding: 17px 16px; }
+  .formFooter { padding: 10px 15px; min-height: 70px; }
+  .formFooter .submit { min-height: 49px; }
+  .calendarSurface { max-width: 390px; }
+}
+@media (max-height: 700px) and (min-width: 851px) {
+  .header { min-height: 61px; padding-block: 9px; }
+  .details, .schedule { gap: 9px; padding: 12px 18px; }
+  .fieldInput { height: 42px; }
+  .categoryButton.categoryButton { min-height: 44px; height: 44px; }
+  .textarea.textarea { height: 83px; min-height: 83px; }
+  .uploadBox { min-height: 63px; padding-block: 8px; }
+  .calendarSurface :global(.rmdp-week) { min-height: 31px !important; height: 31px !important; max-height: 31px !important; }
+  .calendarSurface :global(.rmdp-day) { height: 30px !important; min-height: 30px !important; max-height: 30px !important; }
+  .infoNote { padding-top: 9px; }
+  .formFooter { min-height: 65px; padding-block: 8px; }
+  .formFooter .submit { min-height: 47px; }
+}
