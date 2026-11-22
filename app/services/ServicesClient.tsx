@@ -3,10 +3,12 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent } from "react";
-import { ArrowLeft, Check, CheckCircle2, ChevronDown, FilePlus2, Grid2X2, LoaderCircle, Plus, Search, X } from "lucide-react";
+import { ArrowLeft, Check, CheckCircle2, ChevronDown, ClipboardList, FilePlus2, Grid2X2, LoaderCircle, Plus, Search, X } from "lucide-react";
 import styles from "./services.module.css";
 import { loadServiceIdentity, submitServiceIntake, type ServiceIdentity } from "@/lib/services/client-intake";
-import { ServiceConsultationFields } from "@/components/services/ServiceConsultationFields";
+import { ServiceConsultationSchedule, ServiceConsultationAttachment } from "@/components/services/ServiceConsultationFields";
+import { useServiceRequestDialog } from "@/components/services/useServiceRequestDialog";
+import ui from "@/components/services/ServiceRequestDialog.module.css";
 
 type ServiceCategory = {
   id: string;
@@ -35,7 +37,7 @@ const SERVICE_OPTIONS = [
 ];
 
 export default function ServicesClient() {
-  const dialogRef = useRef<HTMLDialogElement>(null);
+  const { dialogRef, openDialog, closeDialog } = useServiceRequestDialog();
   const categoryRef = useRef<HTMLDivElement>(null);
   const categoryTriggerRef = useRef<HTMLButtonElement>(null);
   const [selectedService, setSelectedService] = useState(OTHER_SERVICE);
@@ -122,13 +124,14 @@ export default function ServicesClient() {
     setDashboardTracking(false);
     setError("");
     setSlotId(""); setAttachment(null);
-    if (!dialogRef.current?.open) dialogRef.current?.showModal();
+    dialogRef.current?.querySelector("form")?.reset();
+    openDialog();
   }
 
   function closeRequest() {
     if (!submitting) {
       setCategoryOpen(false);
-      dialogRef.current?.close();
+      closeDialog();
     }
   }
 
@@ -284,43 +287,41 @@ export default function ServicesClient() {
         </div>
       </section>
 
-      <dialog
-        ref={dialogRef}
-        className={styles.dialog}
+      <dialog ref={dialogRef} className={[styles.dialog, ui.modal].join(" ")}
         aria-labelledby="service-request-title"
         onClick={(event) => { if (event.target === event.currentTarget) closeRequest(); }}
-        onCancel={(event) => {
-          if (submitting || categoryOpen) {
-            event.preventDefault();
-            if (categoryOpen) setCategoryOpen(false);
-          }
-        }}
-      >
-        <div className={styles.dialogContent} dir="rtl">
-          <button type="button" className={styles.closeDialog} onClick={closeRequest} aria-label="بستن پنجره">
-            <X size={21} aria-hidden="true" />
-          </button>
+        onCancel={(event) => { event.preventDefault(); if (submitting) return; if (categoryOpen) { setCategoryOpen(false); return; } closeRequest(); }}>
+        <div className={ui.frame} dir="rtl">
+          <header className={ui.header}>
+            <div className={ui.titleGroup}>
+              <span className={ui.titleIcon} aria-hidden="true"><ClipboardList size={23} /></span>
+              <h2 className={ui.title} id="service-request-title">ثبت درخواست خدمات</h2>
+            </div>
+            <button type="button" className={ui.close} onClick={closeRequest} disabled={submitting} aria-label="بستن فرم">
+              <X size={20} aria-hidden="true" />
+            </button>
+          </header>
           {trackingId ? (
-            <div className={styles.success}>
-              <span className={styles.successIcon}><Check size={28} aria-hidden="true" /></span>
-              <h2 id="service-request-title">درخواستت ثبت شد</h2>
+            <div className={ui.success} role="status">
+              <CheckCircle2 className={ui.successIcon} size={65} aria-hidden="true" />
+              <h3>درخواستت ثبت شد</h3>
               <p>درخواستت به دست ما رسید. کد پیگیری:</p>
-              <strong dir="ltr" className={styles.trackingId}>{trackingId}</strong>
-              <p>بعد از بررسی درخواست، برای هماهنگی با تو در تماس خواهیم بود.</p>
-              {dashboardTracking&&<Link href="/me/services" className={styles.submitButton}>پیگیری در خدمات من <ArrowLeft size={17}/></Link>}
-              <button type="button" className={styles.primaryButton} onClick={closeRequest}>متوجه شدم</button>
+              <strong className={ui.track}>{trackingId}</strong>
+              <p>بعد از بررسی درخواست برای هماهنگی با تو تماس می‌گیریم.</p>
+              {dashboardTracking && <Link href="/me/services" className={ui.successAction}>پیگیری در خدمات من</Link>}
+              <button type="button" className={ui.successAction} onClick={closeRequest}>بستن</button>
             </div>
           ) : (
-            <>
-              <h2 id="service-request-title" className={styles.dialogTitle}>چه کاری برات انجام بدهیم؟</h2>
-              <form onSubmit={submitRequest} className={styles.requestForm}>
-                <div className={styles.categoryField} ref={categoryRef}>
-                  <label id="service-category-label" htmlFor="service-category">دسته خدمات</label>
+            <form onSubmit={submitRequest} className={ui.form}>
+              <div className={ui.columns}>
+                <div className={ui.details}>
+                <div className={[styles.categoryField, ui.field].join(" ")} ref={categoryRef}>
+                  <label id="service-category-label" htmlFor="service-category">چه خدمتی نیاز دارید؟ <em className={ui.required}>*</em></label>
                   <button
                     id="service-category"
                     ref={categoryTriggerRef}
                     type="button"
-                    className={`${styles.categoryTrigger} ${categoryOpen ? styles.categoryTriggerOpen : ""}`}
+                    className={[styles.categoryTrigger, ui.categoryButton, categoryOpen ? styles.categoryTriggerOpen : ""].join(" ")}
                     role="combobox"
                     aria-labelledby="service-category-label service-category-value"
                     aria-haspopup="listbox"
@@ -359,23 +360,49 @@ export default function ServicesClient() {
                     </div>
                   )}
                 </div>
-                {identity?.mode==="member"&&<><label htmlFor="landing-linked-product">محصول مرتبط</label><select id="landing-linked-product" className={styles.linkedProductSelect} value={productId} onChange={e=>setProductId(e.target.value)}><option value="">پروژه مستقل، بدون محصول</option>{identity.products.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}</select></>}
-                <label htmlFor="service-name">نام شما</label>
-                <input id="service-name" name="name" autoComplete="name" placeholder="نام و نام خانوادگی" maxLength={120} required />
-                <label htmlFor="service-contact">راه ارتباطی</label>
-                <input id="service-contact" name="contact" autoComplete="email" placeholder="شماره تماس یا ایمیل" maxLength={160} required />
-                <label htmlFor="service-description">شرح درخواست</label>
-                <textarea id="service-description" name="description" rows={4} placeholder="چه خدمتی نیاز داری و چه نتیجه‌ای می‌خواهی؟" maxLength={3500} required />
-                <ServiceConsultationFields slotId={slotId} onSlotIdChange={setSlotId} attachment={attachment} onAttachmentChange={setAttachment} disabled={submitting} />
-                {identityError&&<p className={styles.formError} role="alert">{identityError}</p>}
-                {error ? <p className={styles.formError} role="alert">{error}</p> : null}
-                <button type="submit" className={styles.submitButton} disabled={submitting||!identity}>
-                  {submitting ? <LoaderCircle className={styles.spinner} size={20} aria-hidden="true" /> : <ArrowLeft size={19} aria-hidden="true" />}
-                  {submitting ? "در حال ارسال..." : "ارسال درخواست"}
-                </button>
-                <p className={styles.formNote}>زمان و هزینه بعد از مشخص شدن محدوده کار برآورد می‌شود.</p>
-              </form>
-            </>
+
+                  {identity?.mode === "member" && (
+                    <div className={ui.field}>
+                      <label className={ui.fieldLabel} htmlFor="landing-linked-product">محصول مرتبط (اختیاری)</label>
+                      <select id="landing-linked-product" className={ui.fieldInput} value={productId}
+                        onChange={(event) => setProductId(event.target.value)}>
+                        <option value="">پروژه مستقل، بدون محصول</option>
+                        {identity.products.map((product) => <option key={product.id} value={product.id}>{product.title}</option>)}
+                      </select>
+                    </div>
+                  )}
+                  <div className={ui.contactGrid}>
+                    <div className={ui.field}>
+                      <label className={ui.fieldLabel} htmlFor="service-name">نام و نام خانوادگی <em className={ui.required}>*</em></label>
+                      <input className={ui.fieldInput} id="service-name" name="name" autoComplete="name"
+                        placeholder="نام و نام خانوادگی خودت" maxLength={120} required />
+                    </div>
+                    <div className={ui.field}>
+                      <label className={ui.fieldLabel} htmlFor="service-contact">شماره تماس یا ایمیل <em className={ui.required}>*</em></label>
+                      <input className={ui.fieldInput} id="service-contact" name="contact" autoComplete="email"
+                        placeholder="شماره تماس یا ایمیل" maxLength={160} required />
+                    </div>
+                  </div>
+                  <div className={ui.field}>
+                    <label className={ui.fieldLabel} htmlFor="service-description">درباره پروژه یا نیازت بنویس <em className={ui.required}>*</em></label>
+                    <textarea className={[ui.fieldInput, ui.textarea].join(" ")} id="service-description" name="description"
+                      rows={4} placeholder="دنبال چه نتیجه‌ای هستی؟ الان در چه مرحله‌ای هستی و چه کمکی لازم داری؟"
+                      minLength={5} maxLength={3500} required />
+                  </div>
+                  <ServiceConsultationAttachment attachment={attachment} onAttachmentChange={setAttachment} disabled={submitting} />
+                  <div className={ui.errors}>
+                    {identityError ? <p className={ui.error} role="alert">{identityError}</p> : null}
+                    {error ? <p className={ui.error} role="alert">{error}</p> : null}
+                  </div>
+                  <button type="submit" className={ui.submit} disabled={submitting || !identity}>
+                    {submitting ? "در حال ثبت..." : "ثبت درخواست"}
+                  </button>
+                </div>
+                <aside className={ui.schedule} aria-label="انتخاب زمان مشاوره">
+                  <ServiceConsultationSchedule slotId={slotId} onSlotIdChange={setSlotId} disabled={submitting} />
+                </aside>
+              </div>
+            </form>
           )}
         </div>
       </dialog>
