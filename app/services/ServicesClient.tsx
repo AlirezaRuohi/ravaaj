@@ -6,7 +6,8 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type M
 import { ArrowLeft, Check, CheckCircle2, ChevronDown, ClipboardList, FilePlus2, Grid2X2, LoaderCircle, Plus, Search, X } from "lucide-react";
 import styles from "./services.module.css";
 import { loadServiceIdentity, submitServiceIntake, type ServiceIdentity } from "@/lib/services/client-intake";
-import { ServiceConsultationSchedule, ServiceConsultationAttachment } from "@/components/services/ServiceConsultationFields";
+import { ServiceConsultationAttachment } from "@/components/services/ServiceConsultationFields";
+import { ServiceConsultationPicker, ServiceRequestPrivacyNote } from "@/components/services/ServiceConsultationPicker";
 import { useServiceRequestDialog } from "@/components/services/useServiceRequestDialog";
 import ui from "@/components/services/ServiceRequestDialog.module.css";
 
@@ -389,6 +390,7 @@ export default function ServicesClient() {
                       rows={4} placeholder="دنبال چه نتیجه‌ای هستی؟ الان در چه مرحله‌ای هستی و چه کمکی لازم داری؟"
                       minLength={5} maxLength={3500} required />
                   </div>
+                  <ServiceConsultationPicker slotId={slotId} onSlotIdChange={setSlotId} disabled={submitting} />
                   <ServiceConsultationAttachment attachment={attachment} onAttachmentChange={setAttachment} disabled={submitting} />
                   <div className={ui.errors}>
                     {identityError ? <p className={ui.error} role="alert">{identityError}</p> : null}
@@ -396,11 +398,10 @@ export default function ServicesClient() {
                   </div>
 
                 </div>
-                <aside className={ui.schedule} aria-label="انتخاب زمان مشاوره">
-                  <ServiceConsultationSchedule slotId={slotId} onSlotIdChange={setSlotId} disabled={submitting} />
-                </aside>
+
               </div>
               <div className={ui.formFooter}>
+                <ServiceRequestPrivacyNote />
                 <button type="submit" className={ui.submit} disabled={submitting || !identity}>
                   {submitting ? "در حال ثبت..." : "ثبت درخواست"}
                 </button>

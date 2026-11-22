@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { loadServiceIdentity, submitServiceIntake, type ServiceIdentity } from "@/lib/services/client-intake";
-import { ServiceConsultationSchedule, ServiceConsultationAttachment } from "@/components/services/ServiceConsultationFields";
+import { ServiceConsultationAttachment } from "@/components/services/ServiceConsultationFields";
+import { ServiceConsultationPicker, ServiceRequestPrivacyNote } from "@/components/services/ServiceConsultationPicker";
 import { useServiceRequestDialog } from "@/components/services/useServiceRequestDialog";
 import ui from "@/components/services/ServiceRequestDialog.module.css";
 import Image from "next/image";
@@ -279,6 +280,7 @@ export default function ServiceDetailClient({ service }: { service: ServiceDetai
                       minLength={5} maxLength={3500} rows={4}
                       placeholder="دنبال چه نتیجه‌ای هستی؟ الان در چه مرحله‌ای هستی و چه کمکی لازم داری؟" required />
                   </div>
+                  <ServiceConsultationPicker slotId={slotId} onSlotIdChange={setSlotId} disabled={submitting} />
                   <ServiceConsultationAttachment attachment={attachment} onAttachmentChange={setAttachment} disabled={submitting} />
                   <div className={ui.errors}>
                     {identityError ? <p className={ui.error} role="alert">{identityError}</p> : null}
@@ -286,11 +288,10 @@ export default function ServiceDetailClient({ service }: { service: ServiceDetai
                   </div>
 
                 </div>
-                <aside className={ui.schedule} aria-label="انتخاب زمان مشاوره">
-                  <ServiceConsultationSchedule slotId={slotId} onSlotIdChange={setSlotId} disabled={submitting} />
-                </aside>
+
               </div>
               <div className={ui.formFooter}>
+                <ServiceRequestPrivacyNote />
                 <button type="submit" disabled={submitting || !identity} className={ui.submit}>
                   {submitting ? "در حال ثبت..." : "ثبت درخواست"}
                 </button>
