@@ -1004,6 +1004,47 @@ model LaunchReminder {
   @@map("launch_reminders")
 }
 
+
+model ServiceRequest {
+  id              String                   @id
+  serviceId       String
+  serviceName     String
+  subcategory     String?
+  name            String
+  contact         String
+  description     String
+  status          String                   @default("new")
+  attachmentPath  String?
+  attachmentName  String?
+  attachmentMime  String?
+  attachmentBytes Int?
+  preferredStartsAt DateTime?
+  preferredEndsAt DateTime?
+  consultationSlot ServiceConsultationSlot?
+  createdAt       DateTime                 @default(now())
+  updatedAt       DateTime                 @updatedAt
+
+  @@index([status, createdAt])
+  @@index([createdAt])
+  @@map("service_requests")
+}
+
+model ServiceConsultationSlot {
+  id        String          @id @default(cuid())
+  localDay  String
+  localTime String
+  startsAt  DateTime        @unique
+  endsAt    DateTime
+  active    Boolean         @default(true)
+  requestId String?         @unique
+  request   ServiceRequest? @relation(fields: [requestId], references: [id], onDelete: SetNull)
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+
+  @@index([active, startsAt])
+  @@map("service_consultation_slots")
+}
+
 model ContactMessage {
   id        String   @id
   userId    String?

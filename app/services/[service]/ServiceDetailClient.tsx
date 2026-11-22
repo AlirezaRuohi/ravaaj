@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { loadServiceIdentity, submitServiceIntake, type ServiceIdentity } from "@/lib/services/client-intake";
+import { ServiceConsultationFields } from "@/components/services/ServiceConsultationFields";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -51,6 +52,8 @@ export default function ServiceDetailClient({ service }: { service: ServiceDetai
   const [identity,setIdentity] = useState<ServiceIdentity|null>(null);
   const [identityError,setIdentityError] = useState("");
   const [productId,setProductId] = useState("");
+  const [slotId,setSlotId] = useState("");
+  const [attachment,setAttachment] = useState<File|null>(null);
   const [dashboardTracking,setDashboardTracking] = useState(false);
   useEffect(()=>{let alive=true;loadServiceIdentity().then(result=>{if(!alive)return;setIdentity(result);const slug=new URLSearchParams(window.location.search).get("product");const p=result.products.find(p=>p.slug===slug);if(p)setProductId(p.id);}).catch(e=>{if(alive)setIdentityError(e instanceof Error?e.message:"امکان بررسی حساب نیست.");});return()=>{alive=false}},[]);
 
@@ -66,6 +69,7 @@ export default function ServiceDetailClient({ service }: { service: ServiceDetai
     setTrackingId(null);
     setDashboardTracking(false);
     setError("");
+    setSlotId(""); setAttachment(null);
     if (!dialogRef.current?.open) dialogRef.current?.showModal();
   }
   function closeRequest() {
@@ -98,7 +102,7 @@ export default function ServiceDetailClient({ service }: { service: ServiceDetai
       const submitted=await submitServiceIntake({
         identity,serviceId:service.id,subcategory:selected,productId,
         name:String(data.get("name")||"").trim(),contact:String(data.get("contact")||"").trim(),
-        description,serviceName:service.title,
+        description,serviceName:service.title,slotId,attachment,
       });
       setDashboardTracking(submitted.dashboard);
       setTrackingId(submitted.id);
@@ -245,6 +249,7 @@ export default function ServiceDetailClient({ service }: { service: ServiceDetai
                 <div className={styles.formField}>
                   <label htmlFor="detail-description">شرح درخواست</label>
                   <textarea id="detail-description" name="description" maxLength={3500} rows={3} placeholder="چه چیزی می‌خواهی ساخته، اصلاح یا انجام شود؟" required />
+                  <ServiceConsultationFields slotId={slotId} onSlotIdChange={setSlotId} attachment={attachment} onAttachmentChange={setAttachment} disabled={submitting} />
                 </div>
                 {identityError&&<p className={styles.formError} role="alert">{identityError}</p>}
                 {error ? <p className={styles.formError} role="alert">{error}</p> : null}

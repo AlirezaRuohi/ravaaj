@@ -1,11 +1,11 @@
 export type ServiceProductOption = { id: string; slug: string; title: string };
 export type ServiceIdentity = { mode: "guest" | "member"; products: ServiceProductOption[]; workspaceId?: string };
 
-// Public preview: the service-order infrastructure is not enabled on the Railway branch.
-// Route every request through the existing validated contact endpoint.
 export async function loadServiceIdentity(): Promise<ServiceIdentity> {
   return { mode: "guest", products: [] };
 }
+
+/** Public services requests are stored separately, never in generic contact messages. */
 export async function submitServiceIntake(params: {
   identity: ServiceIdentity;
   serviceId: string;
@@ -15,18 +15,21 @@ export async function submitServiceIntake(params: {
   contact: string;
   description: string;
   serviceName: string;
+  slotId?: string;
+  attachment?: File | null;
 }): Promise<{ id: string; dashboard: boolean }> {
-  const message = ["دسته خدمات: " + params.serviceName,
-    params.subcategory ? "زیرگروه: " + params.subcategory : "",
-    "", "شرح درخواست:", params.description].filter(Boolean).join("\n");
-  const response = await fetch("/api/contact", {
+  const form = new FormData();
+  form.set("serviceId", params.serviceId);
+  form.set("subcategory", params.subcategory ?? "");
+  form.set("name", params.name);
+  form.set("contact", params.contact);
+  form.set("description", params.description);
+  form.set("slotId", params.slotId ?? "");
+  if (params.attachment) form.set("attachment", params.attachment, params.attachment.name);
+  const response = await fetch("/api/services/requests", {
     method: "POST",
     credentials: "include",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      name: params.name, contact: params.contact,
-      subject: "درخواست خدمات رواج", message,
-    }),
+    body: form,
   });
   const data = await response.json().catch(() => ({})) as { trackingId?: string; message?: string };
   if (!response.ok) throw new Error(data.message || "درخواست ثبت نشد. لطفاً دوباره تلاش کن.");
