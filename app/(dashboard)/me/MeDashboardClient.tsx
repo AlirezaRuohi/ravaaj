@@ -1346,10 +1346,10 @@ function HoverActionButton({ label, icon: Icon, onClick, danger }: { label: stri
 }
 
 // لایهٔ شناورِ اکشن‌ها که زیرِ نشانِ وضعیت (بالا-چپ کارت) و با انیمیشن وارد می‌شود.
-function CardHoverActions({ onEdit, onDelete, editLabel = "مدیریت" }: { onEdit: (e: ReactMouseEvent<HTMLButtonElement>) => void; onDelete: (e: ReactMouseEvent<HTMLButtonElement>) => void; editLabel?: string }) {
+function CardHoverActions({ onEdit, onDelete, editLabel = "مدیریت" }: { onEdit?: (e: ReactMouseEvent<HTMLButtonElement>) => void; onDelete: (e: ReactMouseEvent<HTMLButtonElement>) => void; editLabel?: string }) {
   return (
     <div className="absolute left-5 top-14 z-20 flex -translate-x-2 translate-y-1 scale-95 gap-2 opacity-0 transition-all duration-300 ease-out focus-within:translate-x-0 focus-within:translate-y-0 focus-within:scale-100 focus-within:opacity-100 group-hover:translate-x-0 group-hover:translate-y-0 group-hover:scale-100 group-hover:opacity-100">
-      <HoverActionButton label={editLabel} icon={Pencil} onClick={onEdit} />
+      {onEdit ? <HoverActionButton label={editLabel} icon={Pencil} onClick={onEdit} /> : null}
       <HoverActionButton label="حذف" icon={Trash2} onClick={onDelete} danger />
     </div>
   );
@@ -1438,7 +1438,7 @@ function dashboardNumericText(value: string): string {
 // چک‌لیستِ کاملی و گفت‌وگوهای واقعیِ همان محصول را نشان می‌دهد.
 
 
-type DashboardProductsResponse = { message?: string; workspaceId?: string | null; products?: Array<{ slug: string; title: string; tagline?: string; shortDescription?: string; description?: string; category?: string; stage?: string; status: string; needsEditNote?: string; voteCount?: number; saveCount?: number; reactionCount?: number; discussionCount?: number; supportCount?: number; followerCount?: number; cover?: string; icon?: string; videoUrl?: string; gallery?: ProductGalleryItem[]; badges?: unknown; relatedProducts?: string[]; updates?: unknown; features?: unknown; suitableFor?: unknown; faq?: unknown; tags?: unknown; contactMethods?: unknown; email?: string; telegram?: string; socialNetwork?: string; socialUrl?: string; phone?: string; allowVotes?: boolean; allowDiscussions?: boolean; allowSupport?: boolean; website?: string; demoUrl?: string; purchaseUrl?: string; platform?: string; language?: string; accessModel?: string; launchAt?: string; launchDecision?: string; scheduledApprovalAt?: string; scheduledAt?: string; price?: string; priceNote?: string; problem?: string; solution?: string; competitiveAdvantage?: string; businessModel?: string; targetMarkets?: string; relatedLinks?: string; notes?: string; createdAt?: string }> };
+type DashboardProductsResponse = { message?: string; workspaceId?: string | null; products?: Array<{ slug: string; title: string; tagline?: string; shortDescription?: string; description?: string; category?: string; stage?: string; status: string; needsEditNote?: string; rejectionReason?: string; voteCount?: number; saveCount?: number; reactionCount?: number; discussionCount?: number; supportCount?: number; followerCount?: number; cover?: string; icon?: string; videoUrl?: string; gallery?: ProductGalleryItem[]; badges?: unknown; relatedProducts?: string[]; updates?: unknown; features?: unknown; suitableFor?: unknown; faq?: unknown; tags?: unknown; contactMethods?: unknown; email?: string; telegram?: string; socialNetwork?: string; socialUrl?: string; phone?: string; allowVotes?: boolean; allowDiscussions?: boolean; allowSupport?: boolean; website?: string; demoUrl?: string; purchaseUrl?: string; platform?: string; language?: string; accessModel?: string; launchAt?: string; launchDecision?: string; scheduledApprovalAt?: string; scheduledAt?: string; price?: string; priceNote?: string; problem?: string; solution?: string; competitiveAdvantage?: string; businessModel?: string; targetMarkets?: string; relatedLinks?: string; notes?: string; createdAt?: string }> };
 
 const EMPTY_PRODUCTS: ProductDashboardItem[] = [];
 
@@ -1478,6 +1478,7 @@ function decodeDashboardProducts(d: DashboardProductsResponse): ProductDashboard
             description: p.description ?? "",
             rawStatus: p.status,
             needsEditNote: p.needsEditNote ?? "",
+             rejectionReason: p.rejectionReason ?? "",
             votes: p.voteCount ?? 0,
             saves: p.saveCount ?? 0,
             reactions: p.reactionCount ?? 0,
@@ -1787,7 +1788,7 @@ function ProductsDashboardPanel() {
             {pagedProducts.map((item) => (
               <div key={item.slug || item.title} className={cn("group relative min-w-0 max-w-full transition-all duration-200 ease-out", removing === item.slug && "scale-95 opacity-0")}>
                 {productView === "grid" ? <WorkItemCard item={item} onOpen={() => updateDashboardQuery({ product: item.slug })} /> : <WorkItemListRow item={item} onOpen={() => updateDashboardQuery({ product: item.slug })} />}
-                <CardHoverActions editLabel="مدیریت محصول" onEdit={(e) => { e.stopPropagation(); updateDashboardQuery({ product: item.slug }); }} onDelete={(e) => { e.stopPropagation(); setConfirmDel(item); }} />
+                <CardHoverActions editLabel="مدیریت محصول" onEdit={item.rawStatus === "rejected" ? undefined : (e) => { e.stopPropagation(); updateDashboardQuery({ product: item.slug }); }} onDelete={(e) => { e.stopPropagation(); setConfirmDel(item); }} />
               </div>
             ))}
           </div>
