@@ -96,6 +96,7 @@ export type ProductDashboardItem = WorkItem & {
   description: string;
   rawStatus: string;
   needsEditNote: string;
+  rejectionReason?: string;
   votes: number;
   saves: number;
   reactions: number;

@@ -132,6 +132,7 @@ export async function GET(request: Request) {
         stage: p.stage ?? textValue(meta.stage),
         status: p.status,
         needsEditNote: textValue(meta.needsEditNote ?? meta.editReason ?? meta.reviewNote),
+        rejectionReason: p.status === ReviewStatus.rejected ? textValue((meta as Record<string, unknown>).rejectionReason ?? meta.reviewNote ?? meta.needsEditNote) : "",
         tags: stringListFromUnknown(p.tags ?? meta.tags),
         reactionCount: p.reactionCount,
         saveCount: p.saveCount,

@@ -14,6 +14,7 @@ import { runOperation } from "@/lib/admin/operations";
 import { getAdminSession } from "@/lib/auth/admin-auth";
 import { accessSummary, checkEntityActionAccess, checkOperationAccess, checkSlugAccess, hasEveryPermission, hasPermission, isGenericAdminActionEntity, isSuperAdmin, requiredPermissionsForSlug } from "@/lib/auth/admin-rbac";
 import { ADMIN_PRODUCT_SORTS, createAdminProduct, getAdminProduct, listAdminProducts, listProductOwners, saveAdminUpload, updateAdminProduct, decideAdminProductLaunch } from "@/lib/admin/product-management";
+import { normalizeProductRejectionReason } from "@/lib/products/rejection-policy";
 import { ADMIN_CONTENT_SORTS, createAdminCampaign, createAdminNeed, getAdminCampaign, getAdminNeed, listAdminCampaigns, listAdminNeeds, listContentOwners, updateAdminCampaign, updateAdminNeed } from "@/lib/admin/content-management";
 import { dbGetWeeklyDiscoveryCandidates } from "@/lib/data/weekly";
 import { getWeeklyDiscoverySettings, saveWeeklyDiscoverySettings } from "@/lib/data/weekly-discovery-settings";
@@ -1298,6 +1299,14 @@ async function handlePATCH(req: Request) {
     const body = await req.json().catch(() => ({})) as Record<string, unknown>;
     const current = await getAdminProduct(id) as Record<string, unknown> | null;
     if (!current) return json({ status: "error", error_code: "ENTITY_NOT_FOUND", error: "محصول پیدا نشد." }, { status: 404 });
+    if (body.status === "rejected") {
+      if (!hasPermission(session, "products.approve")) {
+        return forbidden({ error: "برای رد نهایی محصول مجوز بررسی و تأیید لازم است.", required: ["products.approve"] });
+      }
+      if (!normalizeProductRejectionReason(body.publicReason)) {
+        return json({ status: "error", error_code: "REJECTION_REASON_REQUIRED", error: "رد محصول بدون دلیل روشن و قابل نمایش به کاربر امکان‌پذیر نیست (۱۲ تا ۱۰۰۰ نویسه)." }, { status: 400 });
+      }
+    }
     if (Object.prototype.hasOwnProperty.call(body, "launchDecision")) {
       const validDecision = (body.launchDecision === "scheduled" || body.launchDecision === "immediate")
         && body.status === "approved"

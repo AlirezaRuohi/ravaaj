@@ -2,6 +2,7 @@ import { discussionLikeInfo } from "@/lib/data/discussion-likes";
 import { DISCUSSION_PAGE_SIZE, discussionPageInclude, getEntityDiscussionPage, mapDiscussionPage } from "@/lib/data/entity-discussions";
 import { encodeDateIdCursor } from "@/lib/pagination/date-id-cursor";
 import { enqueueMakerPublication } from "@/lib/notifications/maker-publication";
+import { isOwnerProductLocked } from "@/lib/products/rejection-policy";
 import { Prisma, ReviewStatus } from "@prisma/client";
 import { requestMemo } from "@/lib/cache/request-memo";
 import { publicReadCache } from "@/lib/cache/public-discovery";
@@ -1292,6 +1293,7 @@ export async function dbUpdateProduct(
   const p = await prisma.product.findUnique({ where: { slug }, select: { id: true, creatorId: true, ownerWorkspaceId: true, status: true, metadata: true, coverImage: true, gallery: true, title: true, tags: true, contact: true, website: true, demoUrl: true } });
   if (!p) return { ok: false as const, status: 404, error: "Product not found" };
   if (!(await userCanManageOwnedEntity({ userId, ownerWorkspaceId: p.ownerWorkspaceId, legacyOwnerUserId: p.creatorId }))) return { ok: false as const, status: 403, error: "Not your product" };
+  if (isOwnerProductLocked(p.status)) return { ok: false as const, status: 409, error: "این محصول رد شده است و برای مالک فقط امکان حذف آن وجود دارد." };
 
   if (typeof fields.demoUrl === "string") {
     fields = { ...fields, demoUrl: normalizeProductViewingUrl(fields.demoUrl) };
@@ -1647,6 +1649,7 @@ export async function dbAddProductUpdate(
   const p = await prisma.product.findUnique({ where: { slug }, select: { id: true, creatorId: true, ownerWorkspaceId: true, status: true, title: true, metadata: true } });
   if (!p) return { ok: false as const, status: 404, error: "Product not found" };
   if (!(await userCanManageOwnedEntity({ userId, ownerWorkspaceId: p.ownerWorkspaceId, legacyOwnerUserId: p.creatorId }))) return { ok: false as const, status: 403, error: "Not your product" };
+  if (isOwnerProductLocked(p.status)) return { ok: false as const, status: 409, error: "این محصول رد شده و ثبت به‌روزرسانی آن برای مالک ممنوع است." };
 
   const title = textValue(input.title);
   const description = textValue(input.description ?? input.body);
@@ -1758,7 +1761,7 @@ export async function dbDeleteProduct(slug: string, userId: string) {
   const p = await prisma.product.findUnique({ where: { slug }, select: { creatorId: true, ownerWorkspaceId: true, status: true, metadata: true } });
   if (!p) return { ok: false as const, status: 404, error: "Product not found" };
   if (!(await userCanManageOwnedEntity({ userId, ownerWorkspaceId: p.ownerWorkspaceId, legacyOwnerUserId: p.creatorId }))) return { ok: false as const, status: 403, error: "Not your product" };
-  if (PUBLIC_REVIEW_STATUSES.includes(p.status)) {
+  if (PUBLIC_REVIEW_STATUSES.includes(p.status) || isOwnerProductLocked(p.status)) {
     const meta = (p.metadata ?? {}) as Record<string, unknown>;
     await prisma.product.update({
       where: { slug },

@@ -25,6 +25,8 @@ type ProductEditApiItem = {
   category?: string | null;
   stage?: string | null;
   status?: string;
+  rejectionReason?: string;
+  needsEditNote?: string;
   tags?: unknown;
   badges?: unknown;
   relatedProducts?: unknown;
@@ -277,6 +279,25 @@ export default function ProductEditPageClient({ slug }: { slug: string }) {
               بازگشت به محصولات من
             </Link>
           </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (product.status === "rejected") {
+    return (
+      <div className="min-h-screen bg-slate-50 px-4 py-20" dir="rtl">
+        <div className="mx-auto max-w-xl rounded-[2rem] border border-rose-100 bg-white p-7 text-right shadow-[0_24px_70px_rgba(15,23,42,.07)]">
+          <h1 className="text-xl font-black text-rose-800">ویرایش این محصول مسدود شده است</h1>
+          <p className="mt-3 text-sm font-bold leading-8 text-slate-700">
+            این محصول توسط تیم بررسی رواج رد شده است و امکان ویرایش یا ارسال مجدد آن وجود ندارد.
+          </p>
+          <p className="mt-4 whitespace-pre-wrap rounded-xl bg-rose-50 p-4 text-sm leading-7 text-slate-800">
+            {product.rejectionReason || product.needsEditNote || "دلیل رد برای این محصول ثبت نشده است."}
+          </p>
+          <Link href="/me?view=products" className="mt-6 inline-flex rounded-xl bg-violet-700 px-5 py-3 text-sm font-black text-white">
+            بازگشت به محصولات من (برای حذف محصول)
+          </Link>
         </div>
       </div>
     );

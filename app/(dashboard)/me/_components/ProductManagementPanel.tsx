@@ -539,7 +539,7 @@ function DashboardProductVideoPlayer({ src, title, compact = false }: { src?: st
   );
 }
 
-export default function ProductManageDetail({
+function EditableProductManageDetail({
   item,
   onBack,
   onDelete,
@@ -2118,6 +2118,55 @@ export default function ProductManageDetail({
         </div>
       </section>
 
+    </div>
+  );
+}
+
+
+/**
+ * A refused product is read-only in the creator dashboard. The only product
+ * mutation exposed to the owner is removal; the API independently enforces it.
+ */
+export default function ProductManageDetail(props: {
+  item: ProductDashboardItem;
+  onBack: () => void;
+  onDelete: () => void;
+  onMediaSaved?: (changes: Partial<ProductDashboardItem>) => void;
+}) {
+  if (props.item.rawStatus !== "rejected") {
+    return <EditableProductManageDetail {...props} />;
+  }
+
+  const reason = props.item.rejectionReason?.trim() || props.item.needsEditNote?.trim();
+  return (
+    <div className="mx-auto w-full max-w-3xl space-y-5 px-2 py-5 text-right" dir="rtl">
+      <button type="button" onClick={props.onBack}
+        className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-violet-200 bg-white px-4 text-xs font-black text-violet-700 transition hover:bg-violet-50">
+        <ArrowRight className="h-4 w-4" aria-hidden="true" /> بازگشت به محصولات من
+      </button>
+      <section className="overflow-hidden rounded-[1.75rem] border border-rose-100 bg-white shadow-[0_18px_55px_rgba(15,23,42,.06)]">
+        <header className="border-b border-rose-100 bg-rose-50 px-5 py-6 sm:px-7">
+          <span className="mb-3 inline-flex items-center gap-2 rounded-full bg-white px-3 py-1.5 text-xs font-black text-rose-700 ring-1 ring-rose-100">
+            <ShieldCheck className="h-4 w-4" aria-hidden="true" /> ردشده
+          </span>
+          <h1 className="text-xl font-black text-slate-950 sm:text-2xl">{props.item.name}</h1>
+          <p className="mt-2 text-sm font-bold leading-7 text-slate-600">
+            بررسی محصول پایان یافته است. امکان ویرایش، ارسال دوباره یا افزودن آپدیت به این محصول وجود ندارد.
+          </p>
+        </header>
+        <div className="space-y-5 px-5 py-6 sm:px-7">
+          <div className="rounded-2xl border border-rose-100 bg-rose-50/60 p-5">
+            <h2 className="mb-3 text-sm font-black text-rose-800">دلیل رد محصول</h2>
+            <p className="whitespace-pre-wrap text-sm font-bold leading-8 text-slate-700">
+              {reason || "دلیل رد در اطلاعات ثبت‌شده برای این محصول موجود نیست."}
+            </p>
+          </div>
+          <button type="button" onClick={props.onDelete}
+            className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-rose-700 px-4 text-sm font-black text-white transition hover:bg-rose-800">
+            <Trash2 className="h-4 w-4" aria-hidden="true" /> حذف محصول
+          </button>
+        </div>
+      </section>
     </div>
   );
 }
