@@ -400,6 +400,7 @@ export async function markGrowthFeedbackSeenForManager(
   requestedWorkspaceId?: string | null,
 ) {
   const { product, workspaceId } = await resolveManagedProduct(userId, slug, requestedWorkspaceId);
+  if (product.status === ReviewStatus.rejected) throw new GrowthToolError("PRODUCT_REJECTED", "ابزارهای این محصول ردشده قابل تغییر نیستند.", 409);
   try {
     const result = await prisma.growthFeedbackResponse.updateMany({
       where: {
@@ -424,6 +425,7 @@ export async function markGrowthFeedbackSeenForManager(
 export async function createGrowthTool(input: { userId: string; slug: string; tool: ToolName; body: Record<string, unknown>; requestedWorkspaceId?: string | null }) {
   validateGrowthToolPayload(input.tool, input.body, "create");
   const { product, workspaceId } = await resolveManagedProduct(input.userId, input.slug, input.requestedWorkspaceId);
+  if (product.status === ReviewStatus.rejected) throw new GrowthToolError("PRODUCT_REJECTED", "این محصول رد شده و برای مالک فقط امکان حذف آن وجود دارد.", 409);
   try {
     return await runGrowthSerializableTransaction(async (tx) => {
       await acquireTransactionAdvisoryLock(tx, `rawag-growth:${workspaceId}:${input.tool}:${product.id}`);
@@ -487,6 +489,7 @@ export async function updateGrowthTool(input: { userId: string; slug: string; to
   validateGrowthToolPayload(input.tool, input.body, "update");
   if (input.body.id !== input.id) throw new GrowthToolError("INVALID_INPUT", "شناسه ابزار در مسیر و بدنه درخواست یکسان نیست.", 400);
   const { product, workspaceId } = await resolveManagedProduct(input.userId, input.slug, input.requestedWorkspaceId);
+  if (product.status === ReviewStatus.rejected) throw new GrowthToolError("PRODUCT_REJECTED", "این محصول رد شده و برای مالک فقط امکان حذف آن وجود دارد.", 409);
   try {
     return await runGrowthSerializableTransaction(async (tx) => {
       await acquireTransactionAdvisoryLock(tx, `rawag-growth:${workspaceId}:${input.tool}:${product.id}`);
@@ -560,6 +563,7 @@ export async function updateGrowthTool(input: { userId: string; slug: string; to
 
 export async function archiveGrowthTool(input: { userId: string; slug: string; tool: ToolName; id: string; requestedWorkspaceId?: string | null }) {
   const { product, workspaceId } = await resolveManagedProduct(input.userId, input.slug, input.requestedWorkspaceId);
+  if (product.status === ReviewStatus.rejected) throw new GrowthToolError("PRODUCT_REJECTED", "این محصول رد شده و برای مالک فقط امکان حذف آن وجود دارد.", 409);
   try {
     return await runGrowthSerializableTransaction(async (tx) => {
       await acquireTransactionAdvisoryLock(tx, `rawag-growth:${workspaceId}:${input.tool}:${product.id}`);
