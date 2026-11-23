@@ -9,6 +9,7 @@ import { markManagedMediaAttachedFromValue } from "@/lib/admin/media-management"
 import { ensurePersonalWorkspaceForUser } from "@/lib/workspaces/service";
 import { createProvisionalOwnerInTransaction, validateProvisionalOwner, type ProvisionalOwnerInput } from "@/lib/admin/provisional-owners";
 import { readRequestedLaunchDate, type ProductLaunchDecision } from "@/lib/products/launch-review";
+import { normalizeProductRejectionReason } from "@/lib/products/rejection-policy";
 
 export type ProductAdminContext = { actorEmail?: string; actorAdminId?: string; ipAddress?: string; userAgent?: string };
 
@@ -1037,6 +1038,11 @@ export async function updateAdminProduct(idOrSlug: string, payload: ProductSaveP
   const slug = requestedSlug !== current.slug ? await uniqueSlug(requestedSlug, current.id) : current.slug;
   const scheduledApprovalAt = isoOrEmpty(payload.scheduledApprovalAt ?? currentMeta.scheduledApprovalAt);
   const status = normalizeStatus(payload.status ?? current.status, scheduledApprovalAt);
+  const rejecting = status === "rejected" && current.status !== ReviewStatus.rejected;
+  const rejectionReason = normalizeProductRejectionReason(payload.publicReason);
+  if (rejecting && !rejectionReason) {
+    return { ok: false as const, status: 400, error: "برای رد محصول، دلیل مشخصی با حداقل ۱۲ و حداکثر ۱۰۰۰ نویسه وارد کن." };
+  }
   const newOwner = payload.newOwner && typeof payload.newOwner === "object" && !Array.isArray(payload.newOwner) ? payload.newOwner : null;
   if (newOwner) validateProvisionalOwner(newOwner);
   const creatorId = str(payload.creatorId) || current.creatorId || "";
@@ -1054,6 +1060,16 @@ export async function updateAdminProduct(idOrSlug: string, payload: ProductSaveP
     ? str(payload.iconImage)
     : str(currentMeta.iconImage ?? currentMeta.icon ?? currentMeta.logo);
   const meta = buildMetadata({ payload, existingMeta: current.metadata, title, slug, status, category, kind, stage, creatorName, contact, coverImage, gallery, iconImage });
+  if (rejecting && rejectionReason) {
+    // Retain the user-visible reason and cancel any prior scheduled release.
+    meta.rejectionReason = rejectionReason;
+    meta.rejectedAt = new Date().toISOString();
+    meta.reviewNote = rejectionReason;
+    meta.needsEditNote = rejectionReason;
+    meta.editReason = rejectionReason;
+    meta.launchDecision = "";
+    meta.scheduledApprovalAt = "";
+  }
   const publishAt = dateOrNull(payload.publishedAt) ?? (["approved", "published"].includes(status) ? current.publishedAt ?? new Date() : current.publishedAt);
 
   const ownership = await prisma.$transaction(async (tx) => {
@@ -1114,7 +1130,7 @@ export async function updateAdminProduct(idOrSlug: string, payload: ProductSaveP
       actorAdminId: ctx.actorAdminId ?? null,
       beforeStatus: current.status,
       afterStatus: status,
-      publicReason: str(payload.publicReason) || null,
+      publicReason: rejecting ? rejectionReason : str(payload.publicReason) || null,
       force: payload.resendCorrection === true,
       targetHref: `/me/products/${encodeURIComponent(slug)}`,
     });
