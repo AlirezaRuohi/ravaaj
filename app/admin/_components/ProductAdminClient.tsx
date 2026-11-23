@@ -70,6 +70,7 @@ import {
   type AdminGalleryItem as GalleryItem,
 } from "../_lib/admin-form-utils";
 import { AdminInlineComments } from "./AdminInlineComments";
+import { ProductRejectionDialog } from "./ProductRejectionDialog";
 import { SquareImageCropper } from "@/components/forms/SquareImageCropper";
 import { MEDIA_UPLOAD_RULES, UploadRulesDialog, isProbablyUploadedMediaUrl, mediaFileNameFromUrl, validateUploadFile, type UploadRule } from "@/components/media/UploadRulesDialog";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
@@ -901,6 +902,9 @@ export function ProductAdminClient({ initialId, mode = "list", analyticsEnabled 
   const [correctionReason, setCorrectionReason] = useState("");
   const [correctionRequestKey, setCorrectionRequestKey] = useState("");
   const [correctionSubmitting, setCorrectionSubmitting] = useState(false);
+  const [rejectionCandidate, setRejectionCandidate] = useState<AdminProduct | null>(null);
+  const [rejectionReason, setRejectionReason] = useState("");
+  const [rejectionSubmitting, setRejectionSubmitting] = useState(false);
   const [launchDecisionBusyId, setLaunchDecisionBusyId] = useState("");
 
   const filtered = products;
@@ -1059,9 +1063,12 @@ export function ProductAdminClient({ initialId, mode = "list", analyticsEnabled 
     setMessage(null);
     try {
       const isCorrectionRequest = nextStatus === "needs_edit";
+      const isRejection = nextStatus === "rejected";
       const publicReason = auditReason?.trim().replace(/^درخواست اصلاح:\s*/i, "").trim();
       const reason = auditReason?.trim() || `تغییر سریع وضعیت به ${nextStatus}`;
-      const body = isCorrectionRequest
+      const body = isRejection
+        ? { status: "rejected", reason: "رد محصول: " + (auditReason?.trim() || ""), publicReason: auditReason?.trim() || "" }
+        : isCorrectionRequest
         ? {
             status: nextStatus,
             reason,
@@ -1148,6 +1155,27 @@ export function ProductAdminClient({ initialId, mode = "list", analyticsEnabled 
       }
     } finally {
       setCorrectionSubmitting(false);
+    }
+  }
+
+  function requestRejection(product: AdminProduct) {
+    setRejectionCandidate(product);
+    setRejectionReason("");
+  }
+
+  async function submitRejection() {
+    const product = rejectionCandidate;
+    const reason = rejectionReason.trim();
+    if (!product || reason.length < 12 || reason.length > 1000 || rejectionSubmitting) return;
+    setRejectionSubmitting(true);
+    try {
+      const success = await quickStatus(product, "rejected", reason);
+      if (success) {
+        setRejectionCandidate(null);
+        setRejectionReason("");
+      }
+    } finally {
+      setRejectionSubmitting(false);
     }
   }
 
@@ -1291,6 +1319,14 @@ export function ProductAdminClient({ initialId, mode = "list", analyticsEnabled 
         onClose={() => setDeleteCandidate(null)}
         onConfirm={() => void confirmDeleteProduct()}
       />
+      <ProductRejectionDialog
+        product={rejectionCandidate}
+        reason={rejectionReason}
+        submitting={rejectionSubmitting}
+        onReasonChange={setRejectionReason}
+        onClose={() => { if (!rejectionSubmitting) { setRejectionCandidate(null); setRejectionReason(""); } }}
+        onSubmit={() => void submitRejection()}
+      />
       <ProductCorrectionDialog
         product={correctionCandidate}
         reason={correctionReason}
@@ -1307,7 +1343,7 @@ export function ProductAdminClient({ initialId, mode = "list", analyticsEnabled 
       <div className="admin-product-layout mx-auto w-full min-w-0 max-w-[1280px] space-y-4">
         {common}
         {loading ? <LoadingState text="در حال دریافت جزئیات محصول…" /> : selectedProduct ? (
-          <ProductDetail product={selectedProduct} analyticsEnabled={analyticsEnabled} onDelete={requestDeleteProduct} onQuickStatus={quickStatus} onDecideLaunch={decideLaunch} launchDecisionBusy={Boolean(launchDecisionBusyId)} onRequestCorrection={requestCorrection} />
+          <ProductDetail product={selectedProduct} analyticsEnabled={analyticsEnabled} onDelete={requestDeleteProduct} onQuickStatus={quickStatus} onDecideLaunch={decideLaunch} launchDecisionBusy={Boolean(launchDecisionBusyId)} onRequestCorrection={requestCorrection} onRequestRejection={requestRejection} />
         ) : <EmptyProductState />}
       </div>
     );
@@ -1393,7 +1429,7 @@ export function ProductAdminClient({ initialId, mode = "list", analyticsEnabled 
           {!loading && filtered.length === 0 ? <div className="rounded-2xl bg-slate-50 p-8 text-center text-sm font-black text-slate-400">محصولی با این فیلترها پیدا نشد.</div> : null}
           <div className={cn("grid min-w-0 max-w-full grid-cols-[minmax(0,1fr)] gap-3 transition-all duration-300", viewMode === "double" && "xl:grid-cols-2")}>
             {filtered.map((p) => (
-              <ProductListCard key={p.id} product={p} onQuickStatus={quickStatus} onDecideLaunch={decideLaunch} launchDecisionBusy={Boolean(launchDecisionBusyId)} onDelete={requestDeleteProduct} onRequestCorrection={requestCorrection} />
+              <ProductListCard key={p.id} product={p} onQuickStatus={quickStatus} onDecideLaunch={decideLaunch} launchDecisionBusy={Boolean(launchDecisionBusyId)} onDelete={requestDeleteProduct} onRequestCorrection={requestCorrection} onRequestRejection={requestRejection} />
             ))}
           </div>
         </div>
