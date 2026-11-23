@@ -1103,7 +1103,7 @@ export async function updateAdminProduct(idOrSlug: string, payload: ProductSaveP
         creatorId: resolvedCreatorId,
         ownerWorkspaceId,
         creatorName,
-        metadata: meta,
+        metadata: meta as Prisma.InputJsonValue,
         publishedAt: publishAt,
       },
       select: { id: true },
