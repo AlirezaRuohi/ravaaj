@@ -1060,7 +1060,7 @@ export async function updateAdminProduct(idOrSlug: string, payload: ProductSaveP
   const iconImage = Object.prototype.hasOwnProperty.call(payload, "iconImage")
     ? str(payload.iconImage)
     : str(currentMeta.iconImage ?? currentMeta.icon ?? currentMeta.logo);
-  const meta = buildMetadata({ payload, existingMeta: current.metadata, title, slug, status, category, kind, stage, creatorName, contact, coverImage, gallery, iconImage });
+  const meta = { ...(buildMetadata({ payload, existingMeta: current.metadata, title, slug, status, category, kind, stage, creatorName, contact, coverImage, gallery, iconImage }) as JsonRecord) };
   if (rejecting && rejectionReason) {
     // Retain the user-visible reason and cancel any prior scheduled release.
     meta.rejectionReason = rejectionReason;
