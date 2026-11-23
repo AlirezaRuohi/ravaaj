@@ -1133,7 +1133,7 @@ export async function updateAdminProduct(idOrSlug: string, payload: ProductSaveP
       afterStatus: status,
       publicReason: rejecting ? rejectionReason : str(payload.publicReason) || null,
       force: payload.resendCorrection === true,
-      targetHref: `/me/products/${encodeURIComponent(slug)}`,
+      targetHref: rejecting ? `/me?view=products&product=${encodeURIComponent(slug)}` : `/me/products/${encodeURIComponent(slug)}`,
     });
     if (requestKey) await tx.adminRecord.create({
       data: {
