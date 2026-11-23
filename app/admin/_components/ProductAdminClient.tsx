@@ -117,6 +117,7 @@ type AdminProduct = {
   stage: string;
   status: string;
   statusLabel: string;
+  rejectionReason?: string;
   riskLevel: string;
   priceType: string;
   priceLabel: string;
@@ -1870,6 +1871,9 @@ function ProductDetail({ product, analyticsEnabled, onDelete, onQuickStatus, onD
               <div className="flex flex-wrap gap-2">
                 <SmartReviewActions product={product} onQuickStatus={onQuickStatus} onDecideLaunch={onDecideLaunch} launchDecisionBusy={launchDecisionBusy} onRequestCorrection={() => onRequestCorrection(product)} onRequestRejection={() => onRequestRejection(product)} />
               </div>
+              {product.status === "rejected" && product.rejectionReason ? (
+                <p className="mt-3 whitespace-pre-wrap rounded-xl border border-rose-100 bg-rose-50 p-3 text-xs font-bold leading-7 text-rose-800">دلیل رد ثبت‌شده: {product.rejectionReason}</p>
+              ) : null}
               <div className="mt-4 border-t border-slate-100 pt-4">
                 <button type="button" onClick={() => onDelete(product)} className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-rose-50 px-4 text-xs font-black text-rose-700 ring-1 ring-rose-100 transition hover:bg-rose-100">
                   <Trash2 className="h-4 w-4" /> انتقال به حذف‌شده

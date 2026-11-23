@@ -774,6 +774,7 @@ function toAdminProduct(p: AdminProductRow) {
     stage: p.stage ?? "",
     status: p.status,
     statusLabel: statusFa(p.status),
+    rejectionReason: str(meta.rejectionReason),
     riskLevel: p.riskLevel,
     priceType: p.priceType ?? "",
     priceLabel: p.priceLabel ?? "",
