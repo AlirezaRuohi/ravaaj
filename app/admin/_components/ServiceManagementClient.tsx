@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { scheduleAdminServiceRefresh } from "@/lib/services/schedule-admin-refresh";
 import DatePicker from "react-multi-date-picker";
 import DateObject from "react-date-object";
 import persian from "react-date-object/calendars/persian";
@@ -72,26 +73,27 @@ export function ServiceManagementClient() {
     return () => clearTimeout(timer);
   }, [search]);
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (signal?: AbortSignal) => {
     setLoading(true); setError("");
     try {
       const params = new URLSearchParams();
       if (status !== "all") params.set("status", status);
       if (debouncedSearch.trim()) params.set("q", debouncedSearch.trim());
       const [requestsData, slotsData] = await Promise.all([
-        readJson("/api/admin/services?" + params.toString()),
-        readJson("/api/admin/services/slots"),
+        readJson("/api/admin/services?" + params.toString(), { signal }),
+        readJson("/api/admin/services/slots", { signal }),
       ]);
+      if (signal?.aborted) return;
       setRequests(requestsData.requests || []);
       setSlots(slotsData.slots || []);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "دریافت داده‌ها انجام نشد.");
+      if (!signal?.aborted) setError(cause instanceof Error ? cause.message : "دریافت داده‌ها انجام نشد.");
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, [status, debouncedSearch]);
 
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => scheduleAdminServiceRefresh(refresh), [refresh]);
 
   async function changeRequest(id: string, next: Status) {
     setBusy(true); setError(""); setSuccess("");

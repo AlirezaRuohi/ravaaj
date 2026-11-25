@@ -86,7 +86,7 @@
     "test:resource": "node --experimental-test-module-mocks --import tsx --test lib/cache/*.test.ts lib/needs/list-query.test.ts lib/pagination/read-batches.test.ts lib/data/discovery-visibility.test.ts lib/data/entity-discussions.test.ts lib/data/need-workspace-paging.test.ts",
     "test:unit:raw": "yarn test:blog && yarn test:campaigns && yarn test:auth && yarn test:validation && yarn test:notifications && yarn test:media && yarn test:maintenance && yarn test:payments-unit && yarn test:release && yarn test:database-contracts && yarn test:product-analytics && yarn test:revenue && yarn test:seo && yarn test:product-seo && yarn test:interactions && yarn test:resource && yarn test:dashboard",
     "test:dashboard": "node --import tsx --test lib/dashboard/resource-store.test.ts",
-    "build:railway": "yarn pwa:icons && yarn auth:normalize && prisma generate && yarn quality:phase5 && yarn quality:phase6 && next build && node scripts/check-function-traces.mjs"
+    "build:railway": "yarn build"
   },
   "dependencies": {
     "@prisma/client": "6.19.3",

@@ -798,6 +798,324 @@
           }
         }
       }
+    },
+    "/api/admin/services": {
+      "get": {
+        "tags": [
+          "خدمات و مشاوره"
+        ],
+        "summary": "نمایش درخواست‌های خدمات",
+        "description": "دسترسی از طریق نشست ادمین و مجوز خدمات بررسی می‌شود.",
+        "operationId": "admin_services_list",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "new",
+                "reviewing",
+                "contacted",
+                "scheduled",
+                "completed",
+                "cancelled"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 80
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق"
+          },
+          "403": {
+            "description": "دسترسی ناکافی"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "خدمات و مشاوره"
+        ],
+        "summary": "تغییر وضعیت درخواست خدمات",
+        "description": "دسترسی از طریق نشست ادمین و مجوز خدمات بررسی می‌شود.",
+        "operationId": "admin_services_update_request",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "id",
+                  "status"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "new",
+                      "reviewing",
+                      "contacted",
+                      "scheduled",
+                      "completed",
+                      "cancelled"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق"
+          },
+          "403": {
+            "description": "دسترسی ناکافی"
+          },
+          "400": {
+            "description": "اطلاعات نامعتبر"
+          },
+          "409": {
+            "description": "درخواست پیدا نشد یا انتقال وضعیت مجاز نیست"
+          }
+        }
+      }
+    },
+    "/api/admin/services/slots": {
+      "get": {
+        "tags": [
+          "خدمات و مشاوره"
+        ],
+        "summary": "نمایش بازه‌های مشاوره",
+        "description": "دسترسی از طریق نشست ادمین و مجوز خدمات بررسی می‌شود.",
+        "operationId": "admin_services_list_slots",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق"
+          },
+          "403": {
+            "description": "دسترسی ناکافی"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "خدمات و مشاوره"
+        ],
+        "summary": "ساخت بازه‌های دستی مشاوره",
+        "description": "دسترسی از طریق نشست ادمین و مجوز خدمات بررسی می‌شود.",
+        "operationId": "admin_services_create_slots",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "day",
+                  "from",
+                  "to",
+                  "duration"
+                ],
+                "properties": {
+                  "day": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "from": {
+                    "type": "string",
+                    "description": "زمان شروع محلی به شکل HH:mm"
+                  },
+                  "to": {
+                    "type": "string",
+                    "description": "زمان پایان محلی به شکل HH:mm"
+                  },
+                  "duration": {
+                    "type": "integer",
+                    "enum": [
+                      15,
+                      30,
+                      45,
+                      60,
+                      90
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "پاسخ موفق"
+          },
+          "403": {
+            "description": "دسترسی ناکافی"
+          },
+          "400": {
+            "description": "زمان یا مدت نامعتبر"
+          },
+          "409": {
+            "description": "تداخل بازه‌ها یا خطای ثبت"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "خدمات و مشاوره"
+        ],
+        "summary": "فعال یا غیرفعال‌کردن بازهٔ دستی",
+        "description": "دسترسی از طریق نشست ادمین و مجوز خدمات بررسی می‌شود.",
+        "operationId": "admin_services_update_slot",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "id",
+                  "active"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "description": "شناسهٔ بازهٔ دستی"
+                  },
+                  "active": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق"
+          },
+          "403": {
+            "description": "دسترسی ناکافی"
+          },
+          "400": {
+            "description": "اطلاعات نامعتبر"
+          },
+          "409": {
+            "description": "بازه رزرو شده یا پیدا نشد"
+          }
+        }
+      }
+    },
+    "/api/admin/services/files/{id}": {
+      "get": {
+        "tags": [
+          "خدمات و مشاوره"
+        ],
+        "summary": "دانلود پیوست خصوصی درخواست خدمات",
+        "description": "دسترسی از طریق نشست ادمین و مجوز خدمات بررسی می‌شود.",
+        "operationId": "admin_services_download",
+        "security": [
+          {
+            "rawagAdminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "پاسخ موفق",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "دسترسی ناکافی"
+          },
+          "400": {
+            "description": "شناسه نامعتبر"
+          },
+          "404": {
+            "description": "پیوست پیدا نشد"
+          }
+        }
+      }
     }
   }
 }
