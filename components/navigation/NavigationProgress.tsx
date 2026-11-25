@@ -2,10 +2,21 @@
 
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
+import { RouteLoading } from "./RouteLoading";
 import { isPageNavigation, NAVIGATION_FINISH, NAVIGATION_START } from "@/lib/dashboard/navigation-progress";
 
 const SHOW_DELAY = 110;
 const FINISH_TIMEOUT = 12_000;
+const STREAMING_PLACEHOLDER = "[data-route-loading]:not([data-navigation-placeholder] *)";
+
+// These routes await critical server data before committing. Show their
+// pending UI outside Suspense so it never holds a ready route in fallback.
+function publicPlaceholder(path: string) {
+  if (path === "/products") return { kind: "list", label: "در حال بارگذاری محصولات…" } as const;
+  if (path === "/needs") return { kind: "list", label: "در حال بارگذاری نیازها…" } as const;
+  if (/^\/hamrahi\/[^/]+$/.test(path)) return { kind: "detail", label: "در حال بارگذاری جزئیات همراهی…" } as const;
+  return null;
+}
 
 export function NavigationProgress() {
   const pathname = usePathname();
@@ -13,7 +24,7 @@ export function NavigationProgress() {
   const current = pathname + (search ? `?${search}` : "");
   const route = useRef(current);
   const finish = useRef<() => void>(() => {});
-  const [visible, setVisible] = useState(false);
+  const [visiblePath, setVisiblePath] = useState<string | null>(null);
   const [retryHref, setRetryHref] = useState<string | null>(null);
 
   useEffect(() => {
@@ -42,7 +53,7 @@ export function NavigationProgress() {
 
     function end() {
       clear();
-      setVisible(false);
+      setVisiblePath(null);
       setRetryHref(null);
     }
 
@@ -55,7 +66,8 @@ export function NavigationProgress() {
       setRetryHref(null);
       window.clearTimeout(show);
       window.clearTimeout(expire);
-      show = window.setTimeout(() => setVisible(true), SHOW_DELAY);
+      setVisiblePath((path) => path ? destination.pathname : null);
+      show = window.setTimeout(() => setVisiblePath(destination.pathname), SHOW_DELAY);
       expire = window.setTimeout(() => {
         setRetryHref(destination.pathname + destination.search + destination.hash);
       }, FINISH_TIMEOUT);
@@ -80,13 +92,13 @@ export function NavigationProgress() {
     }
 
     function onCommit() {
-      if (!target || !document.querySelector("[data-route-loading]")) {
+      if (!target || !document.querySelector(STREAMING_PLACEHOLDER)) {
         end();
         return;
       }
       pendingBoundary?.disconnect();
       pendingBoundary = new MutationObserver(() => {
-        if (!document.querySelector("[data-route-loading]")) end();
+        if (!document.querySelector(STREAMING_PLACEHOLDER)) end();
       });
       pendingBoundary.observe(document.body, { childList: true, subtree: true });
     }
@@ -109,12 +121,18 @@ export function NavigationProgress() {
     };
   }, []);
 
-  return visible ? (
+  const placeholder = visiblePath ? publicPlaceholder(visiblePath) : null;
+  return visiblePath ? (
     <>
     <div data-navigation-progress role="status" className="pointer-events-none fixed inset-x-0 top-0 z-[1000] h-[3px] overflow-hidden bg-violet-200">
       <span className="sr-only">در حال باز کردن صفحه…</span>
       <div className="h-full w-full bg-violet-700 motion-safe:animate-pulse" />
     </div>
+    {placeholder ? (
+      <div data-navigation-placeholder className="pointer-events-none fixed inset-x-0 bottom-0 top-20 z-[990] overflow-hidden bg-white/95">
+        <RouteLoading {...placeholder} />
+      </div>
+    ) : null}
     {retryHref ? (
       <aside data-navigation-delay role="alert" dir="rtl" className="fixed inset-x-4 bottom-4 z-[1001] mx-auto flex max-w-lg flex-wrap items-center justify-between gap-3 rounded-2xl border border-violet-200 bg-white p-4 text-sm text-slate-900 shadow-xl">
         <span>باز کردن صفحه بیش از حد معمول طول کشیده است.</span>
