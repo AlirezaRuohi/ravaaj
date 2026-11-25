@@ -65,8 +65,8 @@ const footerColumns: FooterColumn[] = [
     links: [
       { label: "لانچ و رشد محصول", href: "/launch" },
       { label: "ثبت محصول", href: "/me?view=product-submit" },
-      { label: "ثبت همراهی", href: "/creator/campaigns/new" },
-      { label: "ثبت نیاز", href: "/needs/submit" },
+      { label: "ثبت همراهی", href: "/me?view=hamrahi-submit" },
+      { label: "ثبت نیاز", href: "/me?view=need-submit" },
       { label: "داشبورد", href: "/me" },
     ],
   },
@@ -294,7 +294,7 @@ function FooterNeedsCta({ hasTopGap }: { hasTopGap: boolean }) {
 
         <div className="grid gap-3 sm:grid-cols-2 lg:min-w-[390px]">
           <Link
-            href="/needs/submit"
+            href="/me?view=need-submit"
             dir="ltr"
             className="group/button relative flex h-[52px] w-full items-center justify-center gap-3 overflow-hidden rounded-[1.25rem] border border-violet-700 bg-violet-700 px-6 text-base font-black text-white no-underline shadow-[0_16px_34px_rgba(109,40,217,.26)] transition-all duration-300 ease-out hover:-translate-y-0.5 hover:bg-violet-800 hover:shadow-[0_22px_48px_rgba(109,40,217,.36)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-200 active:scale-[.98] sm:h-[58px] sm:px-7 sm:text-[16px]"
           >
@@ -436,15 +436,16 @@ function LinksBlock() {
                   key={`${column.title}-${link.label}-${link.href}`}
                   className="min-w-0"
                 >
-                  <a
+                  <Link
                     href={link.href}
+                    prefetch={false}
                     className="group relative inline-flex max-w-full items-center text-[12px] font-bold text-slate-500 no-underline transition-colors duration-300 hover:text-violet-700 sm:text-[12.5px]"
                   >
                     <ChevronLeft className="pointer-events-none absolute right-0 top-1/2 h-3.5 w-3.5 -translate-y-1/2 opacity-0 transition-all duration-300 group-hover:opacity-100" />
                     <span className="truncate transition-transform duration-300 group-hover:-translate-x-5">
                       {link.label}
                     </span>
-                  </a>
+                  </Link>
                 </li>
               ))}
             </ul>

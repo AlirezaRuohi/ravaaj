@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import { RouteLoading } from "@/components/navigation/RouteLoading";
 import { prisma } from "@/lib/db/prisma";
 import { decodeSlug } from "@/lib/slugify";
 import { getNeedViewerSignalState } from "@/lib/data/interactions";
@@ -18,6 +20,17 @@ export default async function NeedPage({ params }: { params: Promise<{ slug: str
     if (removed) redirect(`/removed/needs/${encodeURIComponent(decodeSlug(slug))}`);
     notFound();
   }
+  return (
+    <Suspense fallback={<RouteLoading kind="detail" label="در حال بارگذاری جزئیات نیاز…" />}>
+      <NeedPageContent need={need} viewerUserId={viewerUserId} />
+    </Suspense>
+  );
+}
+
+async function NeedPageContent({ need, viewerUserId }: {
+  need: NonNullable<Awaited<ReturnType<typeof dbGetNeedDetailBySlug>>>;
+  viewerUserId: string | null;
+}) {
   const signals = viewerUserId ? await getNeedViewerSignalState(viewerUserId, need.slug) : { tester: false };
   return <><AnalyticsTracker eventType="NEED_VIEW" entityType="need" entitySlug={need.slug} /><NeedDetailsClient initialNeed={need} key={need.slug} initialViewer={{ isTester: signals.tester }} /></>;
 }

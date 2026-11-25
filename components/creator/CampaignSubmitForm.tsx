@@ -47,10 +47,10 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { showDashboardToast } from "@/components/dashboard/DashboardToast";
+import { useDashboardResource } from "@/lib/dashboard/resource-context";
 import { PublisherIdentitySelector, PublisherReviewCard, type PublisherWorkspace } from "@/components/identity/PublisherIdentitySelector";
 import { CampaignCreatorVerificationGate } from "@/components/creator/CampaignCreatorVerificationGate";
 import { scheduleEffectTask } from "@/lib/hooks/scheduleEffectTask";
-import { DEFAULT_CAMPAIGN_FEE_PERCENT } from "@/lib/campaign-platform-constants";
 import { validateCampaignSubmission } from "@/lib/campaign-submission-validation";
 import {
   CAMPAIGN_CATEGORIES,
@@ -844,8 +844,6 @@ export default function CampaignSubmitForm({
   const isEditing = Boolean(editSlug);
   const [form, setForm] = useState<CampaignForm>(INITIAL);
   const [initialLoading, setInitialLoading] = useState(isEditing);
-  const [availableProducts, setAvailableProducts] = useState<Array<{ slug: string; title: string }>>([]);
-  const [availableNeeds, setAvailableNeeds] = useState<Array<{ slug: string; title: string }>>([]);
   const [step, setStep] = useState(0);
   const [submitted, setSubmitted] = useState(false);
   const [submittedSlug, setSubmittedSlug] = useState("");
@@ -859,41 +857,45 @@ export default function CampaignSubmitForm({
   const [ownerWorkspaceId, setOwnerWorkspaceId] = useState<string | null>(null);
   const [publisherIdentity, setPublisherIdentity] = useState<PublisherWorkspace | null>(null);
   const [financialTermsLocked, setFinancialTermsLocked] = useState(false);
-  const [platformFeePercent, setPlatformFeePercent] = useState(DEFAULT_CAMPAIGN_FEE_PERCENT);
-  const [settlementAccount, setSettlementAccount] = useState<{ status: "loading" | "missing" | "pending" | "verified" | "rejected"; maskedIban: string }>({ status: "loading", maskedIban: "" });
+  type RelatedItem = { slug?: string; title?: string; status?: string; allowPublic?: boolean };
+  const workspaceId = ownerWorkspaceId ?? undefined;
+  const identities = useDashboardResource<{ activeWorkspaceId?: string }>("/api/me/workspaces", 30_000, undefined, step >= 1);
+  const resourceWorkspaceId = identities.data?.activeWorkspaceId === workspaceId ? undefined : workspaceId;
+  const relatedProducts = useDashboardResource<{ workspaceId?: string; products?: RelatedItem[] }>("/api/me/products", 30_000, resourceWorkspaceId, Boolean(workspaceId && step >= 1 && identities.data));
+  const relatedNeeds = useDashboardResource<{ workspaceId?: string; needs?: RelatedItem[] }>("/api/me/needs", 30_000, resourceWorkspaceId, Boolean(workspaceId && step >= 1 && identities.data));
+  const platform = useDashboardResource<{ campaignFeePercent?: number }>("/api/campaign-platform", 60_000, undefined, step >= 2);
+  const availableProducts = ((relatedProducts.data?.workspaceId === workspaceId ? relatedProducts.data?.products : undefined) ?? [])
+    .filter((item) => item.slug && item.title && !["removed", "rejected"].includes(item.status ?? ""));
+  const availableNeeds = ((relatedNeeds.data?.workspaceId === workspaceId ? relatedNeeds.data?.needs : undefined) ?? [])
+    .filter((item) => item.slug && item.title && (item.status === "approved" || item.status === "published") && item.allowPublic !== false);
+  const platformFeePercent = Number(platform.data?.campaignFeePercent);
+  const settlementNeeded = Boolean(workspaceId && step >= 2 && form.goalAmount);
+  const [settlementAttempt, setSettlementAttempt] = useState(0);
+  const [settlement, setSettlement] = useState<{ workspaceId: string; attempt: number; label: string; error?: boolean }>();
+  const settlementAccount = settlementNeeded && settlement?.workspaceId === workspaceId && settlement?.attempt === settlementAttempt ? settlement : undefined;
   const sourceNeedSlug = (needSlugProp ?? "").trim();
 
-
   useEffect(() => {
-    let active = true;
-    Promise.all([
-      fetch("/api/me/products", { credentials: "include", cache: "no-store" }).then((response) => response.json()),
-      fetch("/api/me/needs", { credentials: "include", cache: "no-store" }).then((response) => response.json()),
-      fetch("/api/me/settlement-account", { credentials: "include", cache: "no-store" }).then((response) => response.json().catch(() => ({}))),
-      fetch("/api/campaign-platform", { cache: "no-store" }).then((response) => response.json().catch(() => ({}))),
-    ])
-      .then(([productData, needData, settlementData, platformData]) => {
-        if (!active) return;
-        const products = Array.isArray(productData?.products) ? productData.products : [];
-        setAvailableProducts(products
-          .filter((product: { status?: string }) => !["removed", "rejected"].includes(String(product.status ?? "")))
-          .map((product: { slug?: string; title?: string }) => ({ slug: String(product.slug ?? ""), title: String(product.title ?? "") }))
-          .filter((product: { slug: string; title: string }) => product.slug && product.title));
-        const needs = Array.isArray(needData?.needs) ? needData.needs : [];
-        setAvailableNeeds(needs
-          .filter((need: { status?: string; allowPublic?: boolean }) => (need.status === "approved" || need.status === "published") && need.allowPublic !== false)
-          .map((need: { slug?: string; title?: string }) => ({ slug: String(need.slug ?? ""), title: String(need.title ?? "") }))
-          .filter((need: { slug: string; title: string }) => need.slug && need.title));
-        const settlementStatus = ["missing", "pending", "verified", "rejected"].includes(String(settlementData?.status))
-          ? settlementData.status as "missing" | "pending" | "verified" | "rejected"
-          : "missing";
-        setSettlementAccount({ status: settlementStatus, maskedIban: typeof settlementData?.maskedIban === "string" ? settlementData.maskedIban : "" });
-        const fee = Number(platformData?.campaignFeePercent);
-        if (Number.isFinite(fee) && fee >= 0 && fee <= 30) setPlatformFeePercent(fee);
+    if (!settlementNeeded || !workspaceId) return;
+    const controller = new AbortController();
+    fetch(`/api/me/settlement-account?workspaceId=${encodeURIComponent(workspaceId)}`, {
+      credentials: "include", cache: "no-store", signal: controller.signal,
+    })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("SETTLEMENT_UNAVAILABLE");
+        const data = await response.json();
+        if (data.workspaceId !== workspaceId) throw new Error("SETTLEMENT_SCOPE");
+        const status = data.status === "verified" ? "تأیید شده"
+          : data.status === "pending" ? "در حال بررسی"
+          : data.status === "rejected" ? "نیازمند اصلاح" : "ثبت نشده";
+        const masked = typeof data.maskedIban === "string" && data.maskedIban ? ` — ${data.maskedIban}` : "";
+        if (!controller.signal.aborted) setSettlement({ workspaceId, attempt: settlementAttempt, label: status + masked });
       })
-      .catch(() => setSettlementAccount({ status: "missing", maskedIban: "" }));
-    return () => { active = false; };
-  }, []);
+      .catch(() => {
+        if (!controller.signal.aborted) setSettlement({ workspaceId, attempt: settlementAttempt, label: "دریافت نشد", error: true });
+      });
+    return () => controller.abort();
+  }, [settlementAttempt, settlementNeeded, workspaceId]);
 
   useEffect(() => {
     if (!sourceNeedSlug || isEditing) return;
@@ -977,6 +979,8 @@ export default function CampaignSubmitForm({
   const resolvedSuccessPrimaryIsBack = resolvedSuccessPrimaryLabel.includes("بازگشت") || resolvedSuccessPrimaryLabel.includes("برگشت");
   const resolvedSuccessSecondaryHref = resolvedNeedSlug ? "/me?view=campaigns" : successSecondaryHref;
   const resolvedSuccessSecondaryLabel = resolvedNeedSlug ? "همراهی‌های من" : successSecondaryLabel;
+  const submissionKey = useRef<string | null>(null);
+  const submittingNow = useRef(false);
   const topRef = useRef<HTMLDivElement>(null);
   const stageTypeWarning = useMemo(() => campaignStageTypeWarning(form.stage, form.campaignType), [form.campaignType, form.stage]);
   const fundingSetupValidation = useMemo(() => validateCampaignFinancialTerms({
@@ -1079,6 +1083,7 @@ export default function CampaignSubmitForm({
 
   function changeStep(next: number) {
     if (next < 0 || next >= STEPS.length || !canNavigateTo(next)) return;
+    if (next < 2) setSettlement(undefined);
     setStep(next);
     window.setTimeout(() => topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 30);
   }
@@ -1227,6 +1232,7 @@ export default function CampaignSubmitForm({
   }
 
   async function handleSubmit() {
+    if (submittingNow.current) return;
     if (!isValid()) {
       setError("اطلاعات ضروری همراهی کامل نیست.");
       return;
@@ -1276,12 +1282,16 @@ export default function CampaignSubmitForm({
       return;
     }
 
+    submittingNow.current = true;
     setLoading(true);
     setError("");
     try {
       const res = await fetch(isEditing ? `/api/campaigns/${encodeURIComponent(editSlug)}` : "/api/campaigns", {
         method: isEditing ? "PATCH" : "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(!isEditing ? { "Idempotency-Key": submissionKey.current ??= crypto.randomUUID() } : {}),
+        },
         credentials: "include",
         body: JSON.stringify(payload),
       });
@@ -1298,6 +1308,7 @@ export default function CampaignSubmitForm({
     } catch {
       setError("ثبت همراهی ناموفق بود. اتصال اینترنت را بررسی کن.");
     } finally {
+      submittingNow.current = false;
       setLoading(false);
     }
   }
@@ -1385,7 +1396,12 @@ export default function CampaignSubmitForm({
             <h2 className="mb-3 text-sm font-black text-violet-800">هویت نمایشی همراهی</h2>
             <PublisherIdentitySelector
               value={ownerWorkspaceId}
-              onChange={setOwnerWorkspaceId}
+              onChange={(id) => {
+                if (id === ownerWorkspaceId) return;
+                setSettlement(undefined);
+                if (ownerWorkspaceId) patch({ productId: "" });
+                setOwnerWorkspaceId(id);
+              }}
               onIdentityChange={setPublisherIdentity}
               flat
               disabled={loading || uploadingCover || uploadingGallery || uploadingVideo}
@@ -1560,9 +1576,11 @@ export default function CampaignSubmitForm({
                     <SelectInput
                       value={form.productId}
                       onChange={(productId) => patch({ productId })}
-                      options={[{ value: "", label: "بدون محصول متصل" }, ...availableProducts.map((product) => ({ value: product.slug, label: product.title, description: product.slug }))]}
+                      options={[{ value: "", label: "بدون محصول متصل" }, ...availableProducts.flatMap(({ slug, title }) => slug && title ? [{ value: slug, label: title, description: slug }] : [])]}
                       placeholder="یکی از محصولات خودت را انتخاب کن"
                     />
+                    {relatedProducts.loading ? <p role="status" className="text-xs text-slate-500">در حال دریافت محصولات…</p> : null}
+                    {relatedProducts.error ? <button type="button" className="text-xs text-rose-700 underline" onClick={() => void relatedProducts.reload()}>دریافت دوباره محصولات</button> : null}
                     <FieldHint>برای پیش‌خرید، اتصال محصول الزامی است؛ پیش‌نویس و محصول در حال بررسی خودت هم قابل انتخاب است.</FieldHint>
                   </div>
                   <div>
@@ -1575,10 +1593,12 @@ export default function CampaignSubmitForm({
                         ...(form.needSlug && !availableNeeds.some((need) => need.slug === form.needSlug)
                           ? [{ value: form.needSlug, label: "نیاز مبنای این همراهی", description: form.needSlug }]
                           : []),
-                        ...availableNeeds.map((need) => ({ value: need.slug, label: need.title, description: need.slug })),
+                        ...availableNeeds.flatMap(({ slug, title }) => slug && title ? [{ value: slug, label: title, description: slug }] : []),
                       ]}
                       placeholder="یک نیاز منتشرشده را انتخاب کن"
                     />
+                    {relatedNeeds.loading ? <p role="status" className="text-xs text-slate-500">در حال دریافت نیازها…</p> : null}
+                    {relatedNeeds.error ? <button type="button" className="text-xs text-rose-700 underline" onClick={() => void relatedNeeds.reload()}>دریافت دوباره نیازها</button> : null}
                     <FieldHint>اتصال باعث می‌شود همراهی پس از تأیید در صفحه همان نیاز نمایش داده شود.</FieldHint>
                   </div>
                 </div>
@@ -1655,7 +1675,7 @@ export default function CampaignSubmitForm({
                 ) : null}
                 <div className="flex items-start gap-3 rounded-2xl border border-sky-100 bg-sky-50 p-4 text-xs font-bold leading-6 text-sky-700">
                   <Info className="mt-0.5 h-4 w-4 shrink-0" />
-                  <span>حساب تسویه از تنظیمات حساب سازنده خوانده می‌شود. وضعیت فعلی: <strong>{settlementAccount.status === "verified" ? "تأیید شده" : settlementAccount.status === "pending" ? "در حال بررسی" : settlementAccount.status === "rejected" ? "نیازمند اصلاح" : settlementAccount.status === "loading" ? "در حال دریافت" : "ثبت نشده"}</strong>{settlementAccount.maskedIban ? ` — ${settlementAccount.maskedIban}` : ""}. ثبت همراهی ممکن است، اما پرداخت تا تأیید حساب تسویه توسط مدیریت فعال نمی‌شود.</span>
+                  <span>حساب تسویه از تنظیمات حساب سازنده خوانده می‌شود. وضعیت فعلی: <strong>{settlementAccount?.label ?? (settlementNeeded ? "در حال دریافت" : "—")}</strong>. ثبت همراهی ممکن است، اما پرداخت تا تأیید حساب تسویه توسط مدیریت فعال نمی‌شود.</span>
                 </div>
               </SectionCard>
             </div>
@@ -1675,13 +1695,15 @@ export default function CampaignSubmitForm({
                   <ReviewItem label="هدف مالی" value={form.goalAmount ? `${Number(form.goalAmount).toLocaleString("fa-IR")} تومان` : "—"} />
                   <ReviewItem label="مدت" value={`${Number(form.durationDays).toLocaleString("fa-IR")} روز از زمان انتشار`} />
                   <ReviewItem label="مدل تأمین مالی" value={FUNDING_MODELS.find((item) => item.key === form.fundingModel)?.label} />
-                  <ReviewItem label="کارمزد موفقیت رواج" value={`${platformFeePercent.toLocaleString("fa-IR")}٪ از مبلغ تأمین مالی موفق؛ هزینه ارسال مشمول کارمزد نیست`} />
+                  {platform.error ? <button type="button" className="text-xs text-rose-700 underline" onClick={() => void platform.reload()}>دریافت دوباره کارمزد</button> : null}
+                  <ReviewItem label="کارمزد موفقیت رواج" value={platformFeePercent >= 0 && platformFeePercent <= 30 ? `${platformFeePercent.toLocaleString("fa-IR")}٪ از مبلغ تأمین مالی موفق؛ هزینه ارسال مشمول کارمزد نیست` : platform.loading ? "در حال دریافت…" : "دریافت نشد"} />
                   <ReviewItem label="حمایت آزاد" value={form.allowOpenSupport ? `از ${Number(form.openSupportMinAmount || 0).toLocaleString("fa-IR")} تومان` : "غیرفعال"} />
                   <ReviewItem label="مرحله ساخت" value={campaignStageLabel(form.stage)} />
                   <ReviewItem label="زمان تکمیل پروژه" value={form.deliveryDate || "ثبت نشده"} />
                   <ReviewItem label="سطح‌های همراهی" value={`${form.rewards.length.toLocaleString("fa-IR")} سطح${form.allowOpenSupport ? " + حمایت آزاد" : ""}`} />
                   <ReviewItem label="حداکثر قابل جمع‌آوری از سطح‌های محدود" value={financialValidation.maximumFromRewards == null ? "نامحدود یا وابسته به حمایت آزاد" : `${financialValidation.maximumFromRewards.toLocaleString("fa-IR")} تومان`} />
-                  <ReviewItem label="حساب تسویه" value={`${settlementAccount.status === "verified" ? "تأیید شده" : settlementAccount.status === "pending" ? "در حال بررسی" : settlementAccount.status === "rejected" ? "نیازمند اصلاح" : "ثبت نشده"}${settlementAccount.maskedIban ? ` — ${settlementAccount.maskedIban}` : ""}`} />
+                  {settlementAccount?.error ? <button type="button" className="text-xs text-rose-700 underline" onClick={() => setSettlementAttempt((attempt) => attempt + 1)}>دریافت دوباره حساب تسویه</button> : null}
+                  <ReviewItem label="حساب تسویه" value={settlementAccount?.label ?? (settlementNeeded ? "در حال دریافت" : "—")} />
                   <ReviewItem label="رسانه‌ها" value={`${form.gallery.filter((item) => item.type === "image").length.toLocaleString("fa-IR")} تصویر${form.videoUrl ? " + ویدیو" : ""}`} />
                   <ReviewItem label="نیاز مبنا" value={availableNeeds.find((item) => item.slug === form.needSlug)?.title || form.needSlug || "بدون اتصال"} />
                   <ReviewItem label="محصول مرتبط" value={availableProducts.find((item) => item.slug === form.productId)?.title || form.productId || "بدون اتصال"} />

@@ -1,3 +1,4 @@
+import { dispatchServiceNotification, SERVICE_NOTIFICATION_JOB } from "@/lib/services/notification-outbox";
 import { Prisma, type BackgroundJob } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { cleanupOrphanMediaAssets } from "@/lib/admin/media-management";
@@ -57,6 +58,7 @@ type DailyTaskResult = {
 };
 
 const JOBS = ([
+  { type: SERVICE_NOTIFICATION_JOB, name: "serviceRequestEmail", priority: 140, budgetMs: 10_500 },
   { type: "maintenance.notification-dispatch", name: "notificationDispatch", priority: 130, budgetMs: 10_000 },
   { type: "maintenance.plus-notifications", name: "plusNotifications", priority: 125, budgetMs: 6_000 },
   { type: "maintenance.status-snapshot", name: "statusSnapshot", priority: 120, budgetMs: 10_000 },
@@ -173,7 +175,7 @@ async function persistCheckpointCursors(
 async function enqueueDailyMaintenanceJobs(now: Date) {
   const runKey = now.toISOString().slice(0, 10);
   await Promise.all(
-    JOBS.map((job) =>
+    JOBS.filter((job) => job.type !== SERVICE_NOTIFICATION_JOB).map((job) =>
       enqueueBackgroundJob({
         type: job.type,
         dedupeKey: `${CHECKPOINT_JOB}:${runKey}:${job.type}`,
@@ -194,6 +196,11 @@ async function executeDailyJob(input: {
 }) {
   const { job, now, deadlineAt, lease, checkpoint } = input;
   switch (job.type as DailyJobType) {
+    case SERVICE_NOTIFICATION_JOB: {
+      const requestId = object(job.payload).requestId;
+      if (typeof requestId !== "string") throw new Error("Service notification job has no request ID");
+      return dispatchServiceNotification(requestId, deadlineAt);
+    }
     case "maintenance.notification-dispatch":
       return drainNotificationDispatch({
         maxJobs: boundedEnv("DAILY_CRON_NOTIFICATION_LIMIT", 100, 1, 500),

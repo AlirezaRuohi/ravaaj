@@ -1,4 +1,5 @@
 import type { MouseEvent } from "react";
+import { clientDashboardDestination, NAVIGATION_START } from "./navigation-progress";
 
 export function navigateDashboardTab(event: MouseEvent<HTMLAnchorElement>, href: string) {
   if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -49,4 +50,17 @@ function pushDashboardUrl(target: URL, replace = false) {
   window.history[method](null, "", target.pathname + target.search + target.hash);
   window.dispatchEvent(new PopStateEvent("popstate", { state: window.history.state }));
   if (!replace) window.scrollTo(0, 0);
+}
+
+export function navigateDashboardDestination(href: string, push: (path: string) => void) {
+  const current = new URL(window.location.href);
+  const target = new URL(href, current);
+  const clientPath = clientDashboardDestination(current, target);
+  if (clientPath) {
+    if (target.href === current.href) return;
+    window.dispatchEvent(new CustomEvent(NAVIGATION_START, { detail: clientPath }));
+    push(clientPath);
+  } else {
+    window.location.assign(target.href);
+  }
 }

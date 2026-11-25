@@ -645,3 +645,8 @@ button:focus-visible svg.lucide-x {
     max-width: calc(100vw - 24px);
   }
 }
+
+@keyframes navigation-progress {
+  from { transform: translateX(105%); }
+  to { transform: translateX(-250%); }
+}

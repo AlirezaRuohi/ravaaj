@@ -428,7 +428,7 @@ function HeroBanner() {
             </a>
 
             <Link
-              href="/needs/submit"
+              href="/me?view=need-submit"
               dir="ltr"
               className="group relative flex h-[52px] w-full items-center justify-center gap-3 overflow-hidden rounded-[1.25rem] border border-violet-700 bg-violet-700 px-6 text-base font-black text-white shadow-[0_16px_34px_rgba(109,40,217,.22)] transition-all duration-300 hover:-translate-y-0.5 hover:bg-violet-800 hover:shadow-[0_22px_48px_rgba(109,40,217,.32)] active:scale-[.98] sm:h-[58px] sm:w-auto sm:min-w-[168px] sm:px-8 sm:text-[17px]"
               aria-label="ثبت نیاز جدید"

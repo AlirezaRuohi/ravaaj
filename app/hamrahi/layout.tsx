@@ -1,19 +1,12 @@
 import RavajFooter from "@/components/layout/Footer";
 import RavajHeader from "@/components/layout/PublicHeader";
-import { dbListHamrahiPage } from "@/lib/data/campaigns";
-import { serializeJsonLd } from "@/lib/seo/json-ld";
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
+import { pageTitle, pageDescription } from "./seo";
 import { getPublicSiteUrl } from "@/lib/site-url";
-
-export const dynamic = "force-dynamic";
 
 const SITE_URL = getPublicSiteUrl();
 const PAGE_PATH = "/hamrahi";
-const PAGE_URL = `${SITE_URL}${PAGE_PATH}`;
-const pageTitle = "کرادفاندینگ و همراهی با محصولات دیجیتال | رواج";
-const pageDescription =
-  "همراهی‌های رواج برای کرادفاندینگ محصول، پیش‌خرید، پیش‌دسترسی و حمایت جمعی از ساخت و عرضه محصول؛ همراه با کاربران اولیه و بازخورد واقعی.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -48,50 +41,9 @@ export const viewport: Viewport = {
   colorScheme: "light",
 };
 
-export default async function Layout({ children }: { children: ReactNode }) {
-  const hamrahiItems = await dbListHamrahiPage({ page: 1, limit: 24, sort: "newest" }).catch(() => ({ items: [], total: 0 }));
-  const structuredData = {
-    "@context": "https://schema.org",
-    "@graph": [
-      {
-        "@type": ["WebPage", "CollectionPage"],
-        "@id": `${PAGE_URL}#webpage`,
-        url: PAGE_URL,
-        name: pageTitle,
-        description: pageDescription,
-        inLanguage: "fa-IR",
-        isPartOf: { "@id": `${SITE_URL}#website` },
-        about: { "@id": `${SITE_URL}#organization` },
-        mainEntity: { "@id": `${PAGE_URL}#item-list` },
-        keywords: ["کرادفاندینگ محصول", "کرادفاندینگ استارتاپ", "crowdfunding", "تامین مالی جمعی محصول", "حمایت مالی جمعی", "حمایت جمعی از محصول", "حمایت از ساخت محصول", "پیش‌خرید محصول", "پیش‌فروش محصول", "پیش‌دسترسی محصول", "حمایت با هدیه", "کمپین حمایت مالی", "کاربران اولیه", "بازخورد واقعی", "رشد محصول", "پیش‌لانچ", "تست محصول"],
-      },
-      {
-        "@type": "ItemList",
-        "@id": `${PAGE_URL}#item-list`,
-        name: "همراهی‌های رواج",
-        numberOfItems: hamrahiItems.total,
-        itemListElement: hamrahiItems.items.map((item, index) => ({
-          "@type": "ListItem",
-          position: index + 1,
-          url: `${PAGE_URL}/${item.slug}`,
-          name: item.title,
-          description: item.description,
-        })),
-      },
-      {
-        "@type": "BreadcrumbList",
-        "@id": `${PAGE_URL}#breadcrumb`,
-        itemListElement: [
-          { "@type": "ListItem", position: 1, name: "رواج", item: SITE_URL },
-          { "@type": "ListItem", position: 2, name: "همراهی‌ها", item: PAGE_URL },
-        ],
-      },
-    ],
-  };
-
+export default function Layout({ children }: { children: ReactNode }) {
   return (
     <section dir="rtl" className="relative min-h-screen bg-[#f9f7fe] text-[#151126]">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(structuredData) }} />
       <RavajHeader />
       <main className="relative z-10">{children}</main>
       <RavajFooter showCta={false} showHamrahiCta />

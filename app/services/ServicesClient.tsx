@@ -44,6 +44,8 @@ export default function ServicesClient() {
   const [selectedService, setSelectedService] = useState(OTHER_SERVICE);
   const [categoryOpen, setCategoryOpen] = useState(false);
   const [activeCategoryIndex, setActiveCategoryIndex] = useState(0);
+  const submissionKey = useRef<string | null>(null);
+  const submittingNow = useRef(false);
   const [submitting, setSubmitting] = useState(false);
   const [trackingId, setTrackingId] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -150,7 +152,7 @@ export default function ServicesClient() {
 
   async function submitRequest(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (submitting) return;
+    if (submittingNow.current) return;
     const data = new FormData(event.currentTarget);
     const serviceName = SERVICES.find((service) => service.id === selectedService)?.title || "نیاز به راهنمایی";
     const description = String(data.get("description") || "").trim();
@@ -159,19 +161,23 @@ export default function ServicesClient() {
       return;
     }
 
+    submittingNow.current = true;
     setSubmitting(true);
     setError("");
     try {
       if(!identity)throw new Error(identityError||"لطفاً صبر کن تا حساب بررسی شود.");
       const submitted=await submitServiceIntake({
+        idempotencyKey: submissionKey.current ??= crypto.randomUUID(),
         identity,serviceId:selectedService,productId,serviceName,
         description,name:String(data.get("name")||"").trim(),contact:String(data.get("contact")||"").trim(),slotId,attachment,
       });
+      submissionKey.current = null;
       setDashboardTracking(submitted.dashboard);
       setTrackingId(submitted.id);
     } catch (cause) {
       setError(cause instanceof Error?cause.message:"ارسال درخواست انجام نشد.");
     } finally {
+      submittingNow.current = false;
       setSubmitting(false);
     }
   }

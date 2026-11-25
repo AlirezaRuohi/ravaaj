@@ -54,7 +54,7 @@ function DashboardScope({ children, userId }: { children: ReactNode; userId: str
   return <Context.Provider value={context}>{children}</Context.Provider>;
 }
 
-export function useDashboardResource<T>(path: string, staleTime = 30_000, workspaceId?: string) {
+export function useDashboardResource<T>(path: string, staleTime = 30_000, workspaceId?: string, enabled = true) {
   const shared = useContext(Context);
   const [standalone] = useState(() => new DashboardResourceStore());
   const store = shared?.store ?? standalone;
@@ -65,8 +65,8 @@ export function useDashboardResource<T>(path: string, staleTime = 30_000, worksp
     url.searchParams.sort();
     return url.pathname + url.search;
   }, [path, workspaceId]);
-  const subscribe = useCallback((listener: () => void) => store.subscribe(key, listener), [key, store]);
-  const snapshot = useSyncExternalStore(subscribe, () => store.snapshot<T>(key), serverSnapshot);
+  const subscribe = useCallback((listener: () => void) => enabled ? store.subscribe(key, listener) : () => {}, [enabled, key, store]);
+  const snapshot = useSyncExternalStore(subscribe, () => enabled ? store.snapshot<T>(key) : EMPTY_SNAPSHOT, serverSnapshot);
   const loader = useCallback(async (signal: AbortSignal) => {
     const data = await fetchDashboardJson<T & { loggedIn?: boolean; workspaceId?: string; degraded?: boolean }>(
       key, { signal, headers: userId ? { "x-ravaaj-dashboard-viewer": userId } : undefined }, { dedupe: false, requireOk: true, timeoutMs: 12_000 },
@@ -78,10 +78,10 @@ export function useDashboardResource<T>(path: string, staleTime = 30_000, worksp
     return data as T;
   }, [key, path, userId, workspaceId]);
   useEffect(() => {
-    void store.read(key, loader, staleTime).catch(() => {});
-  }, [store, key, loader, staleTime]);
+    if (enabled) void store.read(key, loader, staleTime).catch(() => {});
+  }, [enabled, store, key, loader, staleTime]);
   const reload = useCallback(() => store.read(key, loader, staleTime, true).catch(() => {}), [store, key, loader, staleTime]);
-  return { ...snapshot, loading: snapshot.data === undefined && !snapshot.error, errorMessage: snapshot.error instanceof Error ? snapshot.error.message : "", reload };
+  return { ...snapshot, loading: enabled && snapshot.data === undefined && !snapshot.error, errorMessage: snapshot.error instanceof Error ? snapshot.error.message : "", reload };
 }
 
 export function useDashboardResourceState<T, Raw>(

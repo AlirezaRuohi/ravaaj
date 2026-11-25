@@ -1,3 +1,5 @@
+import { isUniqueSubmissionError, readSubmissionReceipt, submissionReplay } from "@/lib/http/submission-idempotency";
+import { prisma } from "@/lib/db/prisma";
 import { withPublicDiscoveryMutation } from "@/lib/cache/public-discovery";
 import { withApiErrors } from "@/lib/http/api-errors";
 import { NextResponse } from "next/server";
@@ -130,6 +132,24 @@ async function createProduct(request: Request) {
     tags: Array.isArray(body.tags) ? body.tags : [],
   } satisfies ProductSubmission;
 
+  const parsedReceipt = readSubmissionReceipt(request, ["product", user.id, activeWorkspace.id], body);
+  if (parsedReceipt.error) return parsedReceipt.error;
+  const receipt = parsedReceipt.receipt;
+  const saved = (slug: string, status: number) => NextResponse.json(
+    { ok: true, slug, message: isDraft ? "پیش‌نویس ذخیره شد." : "محصول ثبت شد و برای بررسی ارسال شد." },
+    { status },
+  );
+  const replay = async () => {
+    if (!receipt) return null;
+    const row = await prisma.product.findUnique({
+      where: { submissionKey: receipt.submissionKey },
+      select: { submissionPayloadHash: true, slug: true },
+    });
+    return row ? submissionReplay(receipt, row, (value) => saved(value.slug, 200)) : null;
+  };
+  const previous = await replay();
+  if (previous) return previous;
+
   const draftSlug = body.draftSlug?.trim();
   if (draftSlug) {
     const updated = await dbUpdateProduct(draftSlug, user.id, { ...submission, publishMode: body.publishMode });
@@ -144,13 +164,18 @@ async function createProduct(request: Request) {
     }
   }
 
-  const product = await dbCreateProduct(
-    submission,
-    { id: user.id, name: publisher.displayName, avatar: publisher.image, bio: publisher.bio, workspaceId: activeWorkspace.id, workspaceName: publisher.displayName },
-    { status: isDraft ? ReviewStatus.draft : ReviewStatus.pending_review },
-  );
-  return NextResponse.json(
-    { ok: true, slug: product.slug, message: isDraft ? "پیش‌نویس ذخیره شد." : "محصول ثبت شد و برای بررسی ارسال شد." },
-    { status: 201 }
-  );
+  try {
+    const product = await dbCreateProduct(
+      submission,
+      { id: user.id, name: publisher.displayName, avatar: publisher.image, bio: publisher.bio, workspaceId: activeWorkspace.id, workspaceName: publisher.displayName },
+      { status: isDraft ? ReviewStatus.draft : ReviewStatus.pending_review, receipt },
+    );
+    return saved(product.slug, 201);
+  } catch (error) {
+    if (receipt && isUniqueSubmissionError(error)) {
+      const concurrent = await replay();
+      if (concurrent) return concurrent;
+    }
+    throw error;
+  }
 }

@@ -7,6 +7,7 @@ export async function loadServiceIdentity(): Promise<ServiceIdentity> {
 
 /** Public services requests are stored separately, never in generic contact messages. */
 export async function submitServiceIntake(params: {
+  idempotencyKey: string;
   identity: ServiceIdentity;
   serviceId: string;
   subcategory?: string | null;
@@ -29,6 +30,7 @@ export async function submitServiceIntake(params: {
   const response = await fetch("/api/services/requests", {
     method: "POST",
     credentials: "include",
+    headers: { "Idempotency-Key": params.idempotencyKey },
     body: form,
   });
   const data = await response.json().catch(() => ({})) as { trackingId?: string; message?: string };

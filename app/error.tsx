@@ -4,6 +4,7 @@
 import { RuntimeImage } from "@/components/media/RuntimeImage";
 import Image from "next/image";
 import Link from "next/link";
+import { NAVIGATION_FINISH } from "@/lib/dashboard/navigation-progress";
 import { useEffect, type ReactNode } from "react";
 
 /**
@@ -34,6 +35,7 @@ export default function ErrorPage({
   const retry = unstable_retry ?? reset;
 
   useEffect(() => {
+    window.dispatchEvent(new Event(NAVIGATION_FINISH));
     console.error(error);
   }, [error]);
 
