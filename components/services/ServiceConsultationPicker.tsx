@@ -2,17 +2,23 @@
 
 import { useEffect, useState } from "react";
 import { CalendarDays, ChevronLeft, ShieldCheck, X } from "lucide-react";
-import dynamic from "next/dynamic";
 import { RouteLoading } from "@/components/navigation/RouteLoading";
 import { useServiceRequestDialog } from "./useServiceRequestDialog";
 import ui from "./ServiceRequestDialog.module.css";
 import { fetchConsultationAvailability } from "./consultation-availability";
 
-const loadSchedule = () => import("./ServiceConsultationSchedule").then((module) => module.ServiceConsultationSchedule);
-const ServiceConsultationSchedule = dynamic(
-  loadSchedule,
-  { ssr: false, loading: () => <RouteLoading kind="calendar" label="در حال آماده‌سازی تقویم شمسی…" embedded /> },
-);
+type Schedule = typeof import("./ServiceConsultationSchedule").ServiceConsultationSchedule;
+let pendingSchedule: Promise<Schedule> | undefined;
+
+function loadSchedule() {
+  pendingSchedule ??= import("./ServiceConsultationSchedule")
+    .then((module) => module.ServiceConsultationSchedule)
+    .catch((error: unknown) => {
+      pendingSchedule = undefined;
+      throw error;
+    });
+  return pendingSchedule;
+}
 
 type Props = { slotId: string; onSlotIdChange: (id: string) => void; disabled?: boolean };
 
@@ -24,15 +30,23 @@ export function ServiceConsultationPicker({ slotId, onSlotIdChange, disabled = f
   } | null>(null);
   useEffect(() => () => availability?.controller.abort(), [availability]);
   const [selectedLabel, setSelectedLabel] = useState("");
+  const [Schedule, setSchedule] = useState<Schedule | null>(null);
+  const [scheduleError, setScheduleError] = useState(false);
   const hasSelection = Boolean(slotId && selectedLabel);
 
   function preparePicker() {
-    void loadSchedule().catch(() => {});
+    if (Schedule) return;
+    setScheduleError(false);
+    void loadSchedule().then(
+      (component) => setSchedule(() => component),
+      () => setScheduleError(true),
+    );
   }
 
   function openPicker() {
     if (disabled) return;
     if (dialogRef.current?.open) return;
+    preparePicker();
     const controller = new AbortController();
     const promise = fetchConsultationAvailability(controller.signal);
     // The scheduler chunk may still be downloading when an HTTP error arrives.
@@ -74,8 +88,8 @@ export function ServiceConsultationPicker({ slotId, onSlotIdChange, disabled = f
             </button>
           </header>
           <div className={ui.scheduleDialogBody}>
-            {availability ? (
-              <ServiceConsultationSchedule
+            {availability && Schedule ? (
+              <Schedule
                 availability={availability.promise}
                 slotId={slotId}
                 onSlotIdChange={onSlotIdChange}
@@ -87,6 +101,13 @@ export function ServiceConsultationPicker({ slotId, onSlotIdChange, disabled = f
                   setSelectedLabel(dateLabel + "، ساعت " + timeLabel);
                 }}
               />
+            ) : availability && scheduleError ? (
+              <div role="alert">
+                <p>بارگذاری تقویم شمسی ممکن نشد.</p>
+                <button type="button" className={ui.scheduleClear} onClick={preparePicker}>بارگذاری دوبارهٔ تقویم</button>
+              </div>
+            ) : availability ? (
+              <RouteLoading kind="calendar" label="در حال آماده‌سازی تقویم شمسی…" embedded />
             ) : null}
           </div>
           <footer className={ui.scheduleDialogFooter}>
