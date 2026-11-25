@@ -1,3 +1,5 @@
+import { prisma } from "@/lib/db/prisma";
+import { isUniqueSubmissionError, readSubmissionReceipt, submissionReplay } from "@/lib/http/submission-idempotency";
 import { withPublicDiscoveryMutation } from "@/lib/cache/public-discovery";
 import { withApiErrors } from "@/lib/http/api-errors";
 import { NextResponse } from "next/server";
@@ -26,8 +28,24 @@ export async function POST(request: Request) {
     const activeMembership = await resolveContentWorkspaceForUser(user.id, body.ownerWorkspaceId);
     const activeWorkspace = activeMembership.workspace;
     const publisher = await resolvePublisherIdentity(activeWorkspace.id);
+    const parsedReceipt = readSubmissionReceipt(request, ["campaign", user.id, activeWorkspace.id], body);
+    if (parsedReceipt.error) return parsedReceipt.error;
+    const receipt = parsedReceipt.receipt;
+    const saved = (slug: string, status: number) => NextResponse.json({
+      ok: true, slug, message: "همراهی ثبت شد و برای بررسی ارسال شد.",
+    }, { status });
+    const replay = async () => {
+      if (!receipt) return null;
+      const row = await prisma.campaign.findUnique({
+        where: { submissionKey: receipt.submissionKey },
+        select: { submissionPayloadHash: true, slug: true },
+      });
+      return row ? submissionReplay(receipt, row, (value) => saved(value.slug, 200)) : null;
+    };
+    const previous = await replay();
+    if (previous) return previous;
     try {
-      const campaign = await dbCreateCampaign(body as CampaignSubmission, { id: user.id, name: publisher.displayName, workspaceId: activeWorkspace.id, workspaceName: publisher.displayName });
+      const campaign = await dbCreateCampaign(body as CampaignSubmission, { id: user.id, name: publisher.displayName, workspaceId: activeWorkspace.id, workspaceName: publisher.displayName }, receipt);
       try {
         await reassignUserManagedMediaOwnerFromValue({
           value: body,
@@ -38,8 +56,12 @@ export async function POST(request: Request) {
       } catch (mediaOwnerError) {
         console.error("Campaign media ownership reassignment failed", mediaOwnerError);
       }
-      return NextResponse.json({ ok: true, slug: campaign.slug, message: "همراهی ثبت شد و برای بررسی ارسال شد." }, { status: 201 });
+      return saved(campaign.slug, 201);
     } catch (error) {
+      if (receipt && isUniqueSubmissionError(error)) {
+        const concurrent = await replay();
+        if (concurrent) return concurrent;
+      }
       throw error;
     }
   });

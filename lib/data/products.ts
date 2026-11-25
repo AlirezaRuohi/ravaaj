@@ -1,3 +1,4 @@
+import type { SubmissionReceipt } from "@/lib/http/submission-idempotency";
 import { discussionLikeInfo } from "@/lib/data/discussion-likes";
 import { DISCUSSION_PAGE_SIZE, discussionPageInclude, getEntityDiscussionPage, mapDiscussionPage } from "@/lib/data/entity-discussions";
 import { encodeDateIdCursor } from "@/lib/pagination/date-id-cursor";
@@ -1073,7 +1074,7 @@ async function uniqueSlug(base: string): Promise<string> {
   return slug;
 }
 
-export async function dbCreateProduct(input: ProductSubmission, owner: { id: string; name: string | null; avatar?: string | null; bio?: string | null; workspaceId?: string | null; workspaceName?: string | null }, options: { status?: ReviewStatus } = {}) {
+export async function dbCreateProduct(input: ProductSubmission, owner: { id: string; name: string | null; avatar?: string | null; bio?: string | null; workspaceId?: string | null; workspaceName?: string | null }, options: { status?: ReviewStatus; receipt?: SubmissionReceipt } = {}) {
   input = {
     ...input,
     name: textValue(input.name) || "پیش‌نویس بدون عنوان",
@@ -1187,6 +1188,7 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
   const created = await prisma.$transaction(async (tx) => {
     const product = await tx.product.create({
     data: {
+      ...options.receipt,
       slug,
       title: input.name,
       tagline: input.tagline,

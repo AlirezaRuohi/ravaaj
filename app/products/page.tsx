@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import { RouteLoading } from "@/components/navigation/RouteLoading";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { listQualifiedProductCategoryHubs } from "@/lib/seo/product-category-data";
@@ -70,7 +72,7 @@ async function getInitialProducts(category?: string): Promise<{
   }
 }
 
-export default async function ProductsPage({
+async function ProductsPageContent({
   searchParams,
 }: {
   searchParams: Promise<{ category?: string | string[] }>;
@@ -248,5 +250,13 @@ function ProductsSeoContent({ qualifiedHubs }: { qualifiedHubs: Awaited<ReturnTy
         </div>
       </div>
     </section>
+  );
+}
+
+export default function ProductsPage(props: Parameters<typeof ProductsPageContent>[0]) {
+  return (
+    <Suspense fallback={<RouteLoading kind="list" label="در حال بارگذاری محصولات…" />}>
+      <ProductsPageContent {...props} />
+    </Suspense>
   );
 }

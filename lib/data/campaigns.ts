@@ -1,3 +1,4 @@
+import type { SubmissionReceipt } from "@/lib/http/submission-idempotency";
 import { kickNotificationDispatch, nextReviewRound, persistContentSubmittedEvents } from "@/lib/notifications/business-events";
 import { PublicRequestError } from "@/lib/http/public-request-error";
 import { PaymentStatus, Prisma, ReviewStatus } from "@prisma/client";
@@ -833,7 +834,7 @@ function normalizeFaqContent(value: unknown): CampaignFaqItem[] {
     })
     .filter((item): item is CampaignFaqItem => item !== null);
 }
-export async function dbCreateCampaign(input: CampaignSubmission, creator?: string | { id: string; name?: string | null; workspaceId?: string | null; workspaceName?: string | null }) {
+export async function dbCreateCampaign(input: CampaignSubmission, creator?: string | { id: string; name?: string | null; workspaceId?: string | null; workspaceName?: string | null }, receipt?: SubmissionReceipt) {
   const creatorId = typeof creator === "string" ? creator : creator?.id;
   const ownerWorkspaceId = typeof creator === "object" ? creator?.workspaceId ?? null : null;
   const creatorName = (typeof creator === "object" ? creator?.workspaceName?.trim() || creator?.name : null) || "سازنده رواج";
@@ -878,6 +879,7 @@ export async function dbCreateCampaign(input: CampaignSubmission, creator?: stri
   const created = await prisma.$transaction(async (tx) => {
     const campaign = await tx.campaign.create({
     data: {
+      ...receipt,
       slug,
       title: valid.title,
       summary: cleanText(input.subtitle ?? input.summary) || null,

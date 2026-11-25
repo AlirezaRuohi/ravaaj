@@ -3,6 +3,7 @@
 import { type Tone, toFa, cn, toneClasses, type WorkItem, type ProductGalleryItem, type ProductDashboardItem, normalizeProductGallery, normalizeProductBadgesForDashboard, normalizeProductUpdatesForDashboard, dashboardStringList, normalizeProductFaqForDashboard, PRODUCT_SHORT_DESCRIPTION_MAX_LENGTH, PRODUCT_DESCRIPTION_MAX_LENGTH, ConfirmDeleteModal, DashboardEditTextArea, DashboardEditInput, DashboardEditSelect } from "./_components/DashboardShared";
 
 
+import { RouteLoading } from "@/components/navigation/RouteLoading";
 import { useDashboardResource, useDashboardResourceState } from "@/lib/dashboard/resource-context";
 
 import MoneyInput from "@/components/forms/MoneyInput";
@@ -30,7 +31,8 @@ import { uploadManagedMedia } from "@/lib/media/client-upload";
 import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { navigateDashboardDestination } from "@/lib/dashboard/navigation";
 import type DateObject from "react-date-object";
 import persian from "react-date-object/calendars/persian";
 import persian_fa from "react-date-object/locales/persian_fa";
@@ -133,12 +135,12 @@ const DatePicker = dynamic(() => import("react-multi-date-picker"), {
 });
 
 const dashboardFormLoading = () => (
-  <div className="dashboard-card p-8 text-center text-sm font-black text-slate-400">در حال بارگذاری فرم…</div>
+  <RouteLoading kind="dashboard" label="در حال باز کردن بخش داشبورد…" embedded />
 );
-const ProductSubmitForm = dynamic(() => import("@/components/creator/ProductSubmitForm"), { ssr: false, loading: dashboardFormLoading });
-const NeedSubmitForm = dynamic(() => import("@/components/needs/NeedSubmitForm"), { ssr: false, loading: dashboardFormLoading });
+const ProductSubmitForm = dynamic(() => import("@/components/creator/ProductSubmitForm"), { ssr: false, loading: () => <RouteLoading kind="product" label="در حال آماده‌سازی فرم محصول…" embedded /> });
+const NeedSubmitForm = dynamic(() => import("@/components/needs/NeedSubmitForm"), { ssr: false, loading: () => <RouteLoading kind="need" label="در حال آماده‌سازی فرم نیاز…" embedded /> });
 const IdeaSubmitForm = dynamic(() => import("@/components/creator/IdeaSubmitForm"), { ssr: false, loading: dashboardFormLoading });
-const CampaignSubmitForm = dynamic(() => import("@/components/creator/CampaignSubmitForm"), { ssr: false, loading: dashboardFormLoading });
+const CampaignSubmitForm = dynamic(() => import("@/components/creator/CampaignSubmitForm"), { ssr: false, loading: () => <RouteLoading kind="campaign" label="در حال آماده‌سازی فرم همراهی…" embedded /> });
 const CampaignsDashboardPanel = dynamic(
   () => import("./_components/CampaignsDashboardPanel").then((module) => module.CampaignsDashboardPanel),
   { ssr: false, loading: dashboardFormLoading },
@@ -429,13 +431,13 @@ function getSidebarGroupId(view: DashboardView): SidebarGroupId | null {
   return group?.id ?? null;
 }
 
-function goToDashboardRoute(href: string) {
+function goToDashboardRoute(href: string, push: (path: string) => void) {
   if (typeof window === "undefined") return;
   const currentParams = new URLSearchParams(window.location.search);
   const target = new URL(href, window.location.origin);
   const workspaceId = currentParams.get("workspace")?.trim();
   if (workspaceId) target.searchParams.set("workspace", workspaceId);
-  window.location.assign(target.pathname + target.search + target.hash);
+  navigateDashboardDestination(target.href, push);
 }
 
 function dashboardViewFromHref(href: string): DashboardView | null {
@@ -452,28 +454,17 @@ function dashboardViewFromHref(href: string): DashboardView | null {
   }
 }
 
-function navigateFromDashboard(href: string) {
-  if (typeof window === "undefined") return;
-
-  const view = dashboardViewFromHref(href);
-  if (view) {
-    const url = new URL(href, window.location.origin);
-    url.searchParams.delete("view");
-    const extraQuery = url.searchParams.toString();
-    goToDashboardView(view, extraQuery || undefined);
-    return;
-  }
-
-  window.location.assign(href);
-}
-
 function handleDashboardLinkClick(href: string, event: ReactMouseEvent<HTMLAnchorElement>) {
   if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-
+  if (event.currentTarget.target && event.currentTarget.target !== "_self") return;
+  const view = dashboardViewFromHref(href);
+  if (!view) return;
+  const url = new URL(href, window.location.origin);
+  if (url.hash || url.searchParams.has("workspace")) return;
   event.preventDefault();
-  navigateFromDashboard(href);
+  url.searchParams.delete("view");
+  goToDashboardView(view, url.searchParams.toString() || undefined);
 }
-
 
 // نمایشِ هر مقصدِ قابل‌انتخاب برای «دسترسی سریع» (برچسب/آیکون/رنگ). کلیدها = ShortcutView.
 const SHORTCUT_META: Record<ShortcutView, { label: string; description: string; icon: LucideIcon; tone: Tone }> = {
@@ -5565,6 +5556,7 @@ function DashboardTopbar({
   onViewChange: (view: DashboardView) => void;
   onLogoutClick: () => void;
 }) {
+  const router = useRouter();
   const [openPanel, setOpenPanel] = useState<"messages" | "notifications" | "profile" | null>(null);
   const [notifs, setNotifs] = useState<TopbarNotif[]>([]);
   const [unread, setUnread] = useState(0);
@@ -5669,8 +5661,8 @@ function DashboardTopbar({
       window.location.assign(paymentDashboardHref);
       return;
     }
-    if (n.targetHref?.startsWith("/")) {
-      window.location.assign(n.targetHref);
+    if (n.targetHref?.startsWith("/") && !n.targetHref.startsWith("//")) {
+      navigateDashboardDestination(n.targetHref, router.push);
       return;
     }
 
@@ -5679,16 +5671,17 @@ function DashboardTopbar({
       : null;
 
     if (view === "messages" && entityHref) {
-      window.location.assign(
+      navigateDashboardDestination(
         n.discussionId
           ? `${entityHref}?discussion=${encodeURIComponent(n.discussionId)}#discussions`
           : entityHref,
+        router.push,
       );
       return;
     }
 
     if ((view === "products" || view === "needs" || view === "campaign-tracking") && entityHref) {
-      window.location.assign(entityHref);
+      navigateDashboardDestination(entityHref, router.push);
       return;
     }
 
@@ -5698,7 +5691,7 @@ function DashboardTopbar({
     }
 
     if (entityHref) {
-      window.location.assign(entityHref);
+      navigateDashboardDestination(entityHref, router.push);
       return;
     }
 
@@ -6052,6 +6045,7 @@ function SidebarContent({
   onClose?: () => void;
   onLogoutClick: () => void;
 }) {
+  const router = useRouter();
   const activeGroupId = getSidebarGroupId(activeView);
   const [openGroupId, setOpenGroupId] = useState<SidebarGroupId | null>(activeGroupId);
 
@@ -6063,7 +6057,7 @@ function SidebarContent({
 
   function activateItem(item: NavItem) {
     if (item.href) {
-      goToDashboardRoute(item.href);
+      goToDashboardRoute(item.href, router.push);
       onClose?.();
       return;
     }

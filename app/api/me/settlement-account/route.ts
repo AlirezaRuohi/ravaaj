@@ -10,8 +10,10 @@ import { creatorSettlementAccount } from "@/lib/campaign-settlement";
 import {
   getActiveWorkspaceForUser,
   withWorkspaceSchemaFallback,
+  workspaceSchemaPendingResponse,
   WORKSPACE_SCHEMA_PENDING_CODE,
 } from "@/lib/workspaces/context";
+import { getWorkspaceMembership } from "@/lib/workspaces/service";
 import { canManageWorkspaceFinance } from "@/lib/workspaces/types";
 
 export const dynamic = "force-dynamic";
@@ -95,9 +97,11 @@ async function suspendCampaignPayments(
   return disabledCampaigns;
 }
 
-async function activeFinanceContext(userId: string) {
-  const membership = await getActiveWorkspaceForUser(userId);
-  if (!canManageWorkspaceFinance(membership.role)) return { membership, forbidden: true as const };
+async function activeFinanceContext(userId: string, workspaceId?: string) {
+  const membership = workspaceId
+    ? await getWorkspaceMembership(userId, workspaceId)
+    : await getActiveWorkspaceForUser(userId);
+  if (!membership || membership.status !== "active" || membership.workspace.status !== "active" || !canManageWorkspaceFinance(membership.role)) return { membership, forbidden: true as const };
   const workspace = await prisma.workspace.findUnique({
     where: { id: membership.workspace.id },
     include: { organization: true, creatorProfile: true },
@@ -106,20 +110,28 @@ async function activeFinanceContext(userId: string) {
   return { membership, workspace, forbidden: false as const };
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   const userId = await getSessionUserId();
   if (!userId) return privateJson({ ok: false, message: "ابتدا وارد حساب شو." }, { status: 401 });
-  return withWorkspaceSchemaFallback("me:settlement-account", () => readWorkspaceSettlement(userId), () => readLegacySettlement(userId));
+  const workspaceId = new URL(request.url).searchParams.get("workspaceId")?.trim();
+  return withWorkspaceSchemaFallback(
+    "me:settlement-account",
+    () => readWorkspaceSettlement(userId, workspaceId),
+    () => workspaceId ? workspaceSchemaPendingResponse() : readLegacySettlement(userId),
+  );
 }
 
-async function readWorkspaceSettlement(userId: string) {
-  const context = await activeFinanceContext(userId);
+async function readWorkspaceSettlement(userId: string, workspaceId?: string) {
+  const context = await activeFinanceContext(userId, workspaceId);
   if (context.forbidden) return privateJson({ ok: false, message: "در این حساب دسترسی مالی نداری." }, { status: 403 });
 
   const account = await prisma.payoutAccount.findFirst({
     where: { workspaceId: context.workspace.id },
     orderBy: [{ isDefault: "desc" }, { updatedAt: "desc" }],
   });
+  if (workspaceId) {
+    return privateJson({ ok: true, workspaceId, maskedIban: maskIban(account?.iban ?? ""), status: account?.status ?? "unverified" });
+  }
   const creator = context.workspace.creatorProfile ?? (context.workspace.type === WorkspaceType.personal
     ? await prisma.creator.findUnique({ where: { userId }, select: { verification: true, status: true } })
     : null);

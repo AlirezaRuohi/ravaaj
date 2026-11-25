@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import { RouteLoading } from "@/components/navigation/RouteLoading";
 import RavajProductDetailPage from "@/components/products/RavajProductDetailPage";
 import { dbGetProductBySlug, dbGetPublicProductMetadata } from "@/lib/data/products";
 import { getEntityCounts, getEntityState } from "@/lib/data/interactions";
@@ -110,6 +112,18 @@ export default async function ProductPage({ params }: ProductPageProps) {
     notFound();
   }
 
+  return (
+    <Suspense fallback={<RouteLoading kind="detail" label="در حال بارگذاری جزئیات محصول…" />}>
+      <ProductPageContent slug={slug} userId={userId} product={product} />
+    </Suspense>
+  );
+}
+
+async function ProductPageContent({ slug, userId, product }: {
+  slug: string;
+  userId: string | null;
+  product: NonNullable<Awaited<ReturnType<typeof dbGetProductBySlug>>>;
+}) {
   const featuredSeo = getFeaturedProductSeo(product.slug, product.name);
 
   const [counts, state, growthTools] = await Promise.all([

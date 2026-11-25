@@ -4,10 +4,10 @@ import { startHeaderNotificationPolling } from "@/lib/notifications/header-polli
 
 import Image from "next/image";
 import NextLink from "next/link";
-import { navigateDashboardTab } from "@/lib/dashboard/navigation";
+import { navigateDashboardDestination, navigateDashboardTab } from "@/lib/dashboard/navigation";
 import { useDashboardResource } from "@/lib/dashboard/resource-context";
 import { dashboardFetch as fetch } from "@/lib/dashboard/client-request";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import {
   Award,
@@ -672,6 +672,7 @@ function DashboardTopbar({
   onOpenNav: (trigger: HTMLButtonElement) => void;
   onLogout: () => void;
 }) {
+  const router = useRouter();
   const { user } = useCurrentUser();
   const userName = user?.name?.trim() || "رواجی";
 
@@ -801,10 +802,10 @@ function DashboardTopbar({
     if (!(await markNotificationRead(item.id))) return;
     setOpenPanel(null);
     if (item.targetHref?.startsWith("/") && !item.targetHref.startsWith("//")) {
-      window.location.assign(item.targetHref);
+      navigateDashboardDestination(item.targetHref, router.push);
       return;
     }
-    window.location.assign(resolveDashboardHref("/me?view=for-me", workspaceId));
+    navigateDashboardDestination(resolveDashboardHref("/me?view=for-me", workspaceId), router.push);
   };
 
   return (

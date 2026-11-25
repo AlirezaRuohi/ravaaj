@@ -1007,6 +1007,8 @@ model LaunchReminder {
 
 model ServiceRequest {
   id              String                   @id
+  submissionKey String? @unique
+  submissionPayloadHash String?
   serviceId       String
   serviceName     String
   subcategory     String?
@@ -1106,6 +1108,8 @@ model Creator {
 
 model Product {
   id          String       @id @default(cuid())
+  submissionKey String? @unique
+  submissionPayloadHash String?
   slug        String       @unique
   title       String
   tagline     String?
@@ -1410,6 +1414,8 @@ model NeedDemandSignal {
 
 model Campaign {
   id          String       @id @default(cuid())
+  submissionKey String? @unique
+  submissionPayloadHash String?
   slug        String       @unique
   title       String
   summary     String?

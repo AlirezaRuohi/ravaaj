@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import ReferralCapture from "@/components/ReferralCapture";
+import { NavigationProgress } from "@/components/navigation/NavigationProgress";
 import GlobalTooltip from "@/components/GlobalTooltip";
 import ScrollManager from "@/components/ScrollManager";
 import SmoothScroll from "@/components/SmoothScroll";
@@ -91,6 +92,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteSchema) }} />
       </head>
       <body>
+        <Suspense fallback={null}><NavigationProgress /></Suspense>
         <Suspense fallback={null}><ReferralCapture /></Suspense>
         <ProductAnalyticsRuntime />
         <SmoothScroll />

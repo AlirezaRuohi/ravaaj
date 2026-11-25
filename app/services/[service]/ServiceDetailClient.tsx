@@ -49,6 +49,8 @@ export default function ServiceDetailClient({ service }: { service: ServiceDetai
   const isDevelopment = service.id === "development";
   const { dialogRef, openDialog, closeDialog } = useServiceRequestDialog();
   const [subcategory, setSubcategory] = useState("");
+  const submissionKey = useRef<string | null>(null);
+  const submittingNow = useRef(false);
   const [submitting, setSubmitting] = useState(false);
   const [trackingId, setTrackingId] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -91,7 +93,7 @@ export default function ServiceDetailClient({ service }: { service: ServiceDetai
   }
   async function submitRequest(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (submitting) return;
+    if (submittingNow.current) return;
     const data = new FormData(event.currentTarget);
     const description = String(data.get("description") || "").trim();
     if (!description) {
@@ -99,20 +101,24 @@ export default function ServiceDetailClient({ service }: { service: ServiceDetai
       return;
     }
     const selected = service.offers.some((item) => item.title === subcategory) || subcategory === "سایر" ? subcategory : "";
+    submittingNow.current = true;
     setSubmitting(true);
     setError("");
     try {
       if(!identity)throw new Error(identityError||"لطفاً صبر کن تا اطلاعات حساب بررسی شود.");
       const submitted=await submitServiceIntake({
+        idempotencyKey: submissionKey.current ??= crypto.randomUUID(),
         identity,serviceId:service.id,subcategory:selected,productId,
         name:String(data.get("name")||"").trim(),contact:String(data.get("contact")||"").trim(),
         description,serviceName:service.title,slotId,attachment,
       });
+      submissionKey.current = null;
       setDashboardTracking(submitted.dashboard);
       setTrackingId(submitted.id);
     } catch (cause) {
       setError(cause instanceof Error?cause.message:"اتصال برقرار نشد. لطفاً دوباره تلاش کن.");
     } finally {
+      submittingNow.current = false;
       setSubmitting(false);
     }
   }

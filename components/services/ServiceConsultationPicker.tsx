@@ -2,21 +2,32 @@
 
 import { useState } from "react";
 import { CalendarDays, ChevronLeft, ShieldCheck, X } from "lucide-react";
-import { ServiceConsultationSchedule } from "./ServiceConsultationFields";
+import dynamic from "next/dynamic";
+import { RouteLoading } from "@/components/navigation/RouteLoading";
 import { useServiceRequestDialog } from "./useServiceRequestDialog";
 import ui from "./ServiceRequestDialog.module.css";
+
+const loadSchedule = () => import("./ServiceConsultationSchedule").then((module) => module.ServiceConsultationSchedule);
+const ServiceConsultationSchedule = dynamic(
+  loadSchedule,
+  { ssr: false, loading: () => <RouteLoading kind="calendar" label="در حال آماده‌سازی تقویم شمسی…" embedded /> },
+);
 
 type Props = { slotId: string; onSlotIdChange: (id: string) => void; disabled?: boolean };
 
 export function ServiceConsultationPicker({ slotId, onSlotIdChange, disabled = false }: Props) {
   const { dialogRef, openDialog, closeDialog } = useServiceRequestDialog();
-  const [hasOpened, setHasOpened] = useState(false);
+  const [showSchedule, setShowSchedule] = useState(false);
   const [selectedLabel, setSelectedLabel] = useState("");
   const hasSelection = Boolean(slotId && selectedLabel);
 
+  function preparePicker() {
+    void loadSchedule().catch(() => {});
+  }
+
   function openPicker() {
     if (disabled) return;
-    setHasOpened(true);
+    setShowSchedule(true);
     openDialog();
   }
 
@@ -27,7 +38,7 @@ export function ServiceConsultationPicker({ slotId, onSlotIdChange, disabled = f
 
   return (
     <div className={ui.pickerField}>
-      <button type="button" className={ui.pickerTrigger} onClick={openPicker} disabled={disabled}
+      <button type="button" className={ui.pickerTrigger} onClick={openPicker} onPointerEnter={preparePicker} onFocus={preparePicker} disabled={disabled}
         aria-haspopup="dialog" aria-label={hasSelection ? "تغییر زمان تماس انتخاب‌شده" : "انتخاب زمان مناسب تماس"}>
         <span className={ui.pickerTriggerIcon} aria-hidden="true"><CalendarDays size={21} /></span>
         <span className={ui.pickerTriggerCopy}>
@@ -39,6 +50,7 @@ export function ServiceConsultationPicker({ slotId, onSlotIdChange, disabled = f
 
       <dialog ref={dialogRef} className={ui.scheduleDialog}
         aria-labelledby="service-schedule-title"
+        onClose={() => setShowSchedule(false)}
         onCancel={(event) => { event.preventDefault(); event.stopPropagation(); closeDialog(); }}
         onClick={(event) => { if (event.target === event.currentTarget) closeDialog(); }}>
         <div className={ui.scheduleDialogFrame} dir="rtl">
@@ -52,7 +64,7 @@ export function ServiceConsultationPicker({ slotId, onSlotIdChange, disabled = f
             </button>
           </header>
           <div className={ui.scheduleDialogBody}>
-            {hasOpened ? (
+            {showSchedule ? (
               <ServiceConsultationSchedule
                 slotId={slotId}
                 onSlotIdChange={onSlotIdChange}

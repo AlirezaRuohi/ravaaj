@@ -84,7 +84,7 @@
     "test:blog-e2e": "playwright test tests/blog",
     "test:interactions": "node --import tsx --test lib/interactions/*.test.ts",
     "test:resource": "node --experimental-test-module-mocks --import tsx --test lib/cache/*.test.ts lib/needs/list-query.test.ts lib/pagination/read-batches.test.ts lib/data/discovery-visibility.test.ts lib/data/entity-discussions.test.ts lib/data/need-workspace-paging.test.ts",
-    "test:dashboard": "node --import tsx --test lib/dashboard/resource-store.test.ts"
+    "test:dashboard": "node --import tsx --test lib/dashboard/resource-store.test.ts lib/dashboard/navigation-progress.test.ts"
   },
   "dependencies": {
     "@prisma/client": "6.19.3",

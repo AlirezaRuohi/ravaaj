@@ -7,6 +7,8 @@ type ContactNotification = {
   contact: string;
   subject: string;
   message: string;
+  idempotencyKey?: string;
+  timeoutMs?: number;
 };
 
 export async function sendContactNotification(data: ContactNotification) {
@@ -19,6 +21,7 @@ export async function sendContactNotification(data: ContactNotification) {
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${apiKey}`,
+      ...(data.idempotencyKey ? { "Idempotency-Key": data.idempotencyKey } : {}),
     },
     body: JSON.stringify({
       from: normalizeRavaajEmailSender(process.env.EMAIL_OTP_FROM?.trim() || "رواج <login@ravaaj.ir>"),
@@ -27,7 +30,7 @@ export async function sendContactNotification(data: ContactNotification) {
       text: `نام: ${data.name}\nراه ارتباطی: ${data.contact}\nموضوع: ${data.subject}\n\n${data.message}`,
       reply_to: data.contact.includes("@") ? data.contact : getRavaajSupportEmailAddress(),
     }),
-    signal: AbortSignal.timeout(10_000),
+    signal: AbortSignal.timeout(Math.min(10_000, data.timeoutMs ?? 10_000)),
   });
 
   if (!response.ok) throw new Error(`Contact notification failed with ${response.status}`);

@@ -1,9 +1,13 @@
+import { Suspense } from "react";
+import { RouteLoading } from "@/components/navigation/RouteLoading";
 import HamrahiListClient, { type Invitation } from "./HamrahiListClient";
 import { dbListHamrahiPage } from "@/lib/data/campaigns";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
+import { pageTitle, pageDescription } from "./seo";
 import { getPublicSiteUrl } from "@/lib/site-url";
 
 const SITE_URL = getPublicSiteUrl();
+const PAGE_URL = `${SITE_URL}/hamrahi`;
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -65,8 +69,47 @@ const crowdfundingFaq = [
   },
 ];
 
-export default async function HamrahiPage() {
+async function HamrahiPageContent() {
   const initial = await getInitialHamrahi();
+  const structuredData = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": ["WebPage", "CollectionPage"],
+        "@id": `${PAGE_URL}#webpage`,
+        url: PAGE_URL,
+        name: pageTitle,
+        description: pageDescription,
+        inLanguage: "fa-IR",
+        isPartOf: { "@id": `${SITE_URL}#website` },
+        about: { "@id": `${SITE_URL}#organization` },
+        mainEntity: { "@id": `${PAGE_URL}#item-list` },
+        keywords: ["کرادفاندینگ محصول", "کرادفاندینگ استارتاپ", "crowdfunding", "تامین مالی جمعی محصول", "حمایت مالی جمعی", "حمایت جمعی از محصول", "حمایت از ساخت محصول", "پیش‌خرید محصول", "پیش‌فروش محصول", "پیش‌دسترسی محصول", "حمایت با هدیه", "کمپین حمایت مالی", "کاربران اولیه", "بازخورد واقعی", "رشد محصول", "پیش‌لانچ", "تست محصول"],
+      },
+      {
+        "@type": "ItemList",
+        "@id": `${PAGE_URL}#item-list`,
+        name: "همراهی‌های رواج",
+        numberOfItems: initial.total,
+        itemListElement: initial.items.map((item, index) => ({
+          "@type": "ListItem",
+          position: index + 1,
+          url: `${PAGE_URL}/${item.slug}`,
+          name: item.title,
+          description: item.description,
+        })),
+      },
+      {
+        "@type": "BreadcrumbList",
+        "@id": `${PAGE_URL}#breadcrumb`,
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "رواج", item: SITE_URL },
+          { "@type": "ListItem", position: 2, name: "همراهی‌ها", item: PAGE_URL },
+        ],
+      },
+    ],
+  };
+
   const faqJsonLd = {
     "@context": "https://schema.org",
     "@type": "FAQPage",
@@ -80,6 +123,7 @@ export default async function HamrahiPage() {
 
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(structuredData) }} />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(faqJsonLd) }}
@@ -140,5 +184,13 @@ export default async function HamrahiPage() {
         </div>
       </section>
     </>
+  );
+}
+
+export default function HamrahiPage() {
+  return (
+    <Suspense fallback={<RouteLoading kind="list" label="در حال بارگذاری همراهی‌ها…" />}>
+      <HamrahiPageContent />
+    </Suspense>
   );
 }

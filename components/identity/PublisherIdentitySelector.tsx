@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Check, ChevronDown, Loader2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { useDashboardResource } from "@/lib/dashboard/resource-context";
 import { IdentityAvatar } from "@/components/identity/IdentityAvatar";
 
 export type PublisherWorkspace = {
@@ -39,40 +40,18 @@ export function PublisherIdentitySelector({
 }) {
   const searchParams = useSearchParams();
   const preferredWorkspaceId = searchParams.get("workspace")?.trim() || null;
-  const [items, setItems] = useState<PublisherWorkspace[]>([]);
-  const [loading, setLoading] = useState(true);
+  const resource = useDashboardResource<WorkspacesPayload>("/api/me/workspaces");
   const [open, setOpen] = useState(false);
+  const items = useMemo(() => (resource.data?.workspaces ?? []).filter((item) => CONTENT_ROLES.has(item.role)), [resource.data]);
 
   useEffect(() => {
-    let alive = true;
-    fetch("/api/me/workspaces", { credentials: "include", cache: "no-store" })
-      .then(async (response) => {
-        if (!response.ok) throw new Error("WORKSPACES_UNAVAILABLE");
-        return response.json() as Promise<WorkspacesPayload>;
-      })
-      .then((data) => {
-        if (!alive) return;
-        const allowed = (data.workspaces ?? []).filter((item) => CONTENT_ROLES.has(item.role));
-        setItems(allowed);
-        if (!value) {
-          const preferred =
-            allowed.find((item) => item.id === preferredWorkspaceId) ??
-            allowed.find((item) => item.id === data.activeWorkspaceId) ??
-            allowed.find((item) => item.type === "personal") ??
-            allowed[0];
-          if (preferred) onChange(preferred.id);
-        }
-      })
-      .catch(() => {
-        if (alive) setItems([]);
-      })
-      .finally(() => {
-        if (alive) setLoading(false);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [onChange, preferredWorkspaceId, value]);
+    if (items.some((item) => item.id === value)) return;
+    const preferred = items.find((item) => item.id === preferredWorkspaceId)
+      ?? items.find((item) => item.id === resource.data?.activeWorkspaceId)
+      ?? items.find((item) => item.type === "personal")
+      ?? items[0];
+    if (preferred) onChange(preferred.id);
+  }, [items, onChange, preferredWorkspaceId, resource.data?.activeWorkspaceId, value]);
 
   const selected = useMemo(
     () => items.find((item) => item.id === value) ?? null,
@@ -84,11 +63,22 @@ export function PublisherIdentitySelector({
   }, [onIdentityChange, selected]);
 
 
-  if (loading) {
+  if (resource.loading) {
     return (
-      <div className="flex min-h-12 items-center gap-2 rounded-2xl border border-violet-100 bg-white px-4 text-xs font-black text-slate-400">
-        <Loader2 className="h-4 w-4 animate-spin" />
+      <div role="status" aria-busy="true" className="flex min-h-12 items-center gap-2 rounded-2xl border border-violet-100 bg-white px-4 text-xs font-black text-slate-400">
+        <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />
         در حال دریافت هویت‌های قابل انتشار…
+      </div>
+    );
+  }
+
+  if (resource.error) {
+    return (
+      <div role="alert" className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs font-bold text-amber-800">
+        دریافت هویت‌های قابل انتشار ناموفق بود.
+        <button type="button" className="ms-2 underline" onClick={() => void resource.reload()}>
+          تلاش دوباره
+        </button>
       </div>
     );
   }
@@ -155,7 +145,7 @@ export function PublisherIdentitySelector({
           />
         ) : (
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-violet-50 text-violet-700">
-            <Loader2 className="h-4 w-4 animate-spin" />
+            <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />
           </span>
         )}
         <span className="min-w-0 flex-1">

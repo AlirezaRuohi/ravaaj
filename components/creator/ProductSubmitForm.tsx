@@ -2683,6 +2683,9 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
   const [publisherIdentity, setPublisherIdentity] = useState<PublisherWorkspace | null>(null);
   const sourceNeedSlug = (needSlugProp ?? "").trim();
   const sourceNeedHref = sourceNeedSlug ? `/needs/${encodeURIComponent(sourceNeedSlug)}` : "";
+  const draftSubmissionKey = useRef<string | null>(null);
+  const finalSubmissionKey = useRef<string | null>(null);
+  const submittingNow = useRef(false);
   const formTopRef = useRef<HTMLDivElement>(null);
 
   // فرم ثبت محصول جدید همیشه خالی شروع می‌شود.
@@ -2860,7 +2863,7 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
   }
 
   async function saveDraft(showToast = true) {
-    if (isEditMode) return;
+    if (isEditMode || submittingNow.current) return;
     if (!ownerWorkspaceId) {
       if (showToast) showDashboardToast({ type: "error", title: "هویت منتشرکننده را انتخاب کن" });
       return;
@@ -2871,9 +2874,11 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
       // local backup is best-effort; server draft still runs.
     }
 
+    submittingNow.current = true;
     setDraftSaving(true);
     try {
-      const data = await requestProductMutation("/api/products", "POST", buildSubmissionPayload("draft"));
+      const data = await requestProductMutation("/api/products", "POST", buildSubmissionPayload("draft"), draftSubmissionKey.current ??= crypto.randomUUID());
+      draftSubmissionKey.current = null;
       if (data.slug) {
         setDraftSlug(data.slug);
         try {
@@ -2886,6 +2891,7 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
     } catch (error) {
       if (showToast) showDashboardToast({ type: "error", title: "پیش‌نویس ذخیره نشد", description: error instanceof Error ? error.message : undefined });
     } finally {
+      submittingNow.current = false;
       setDraftSaving(false);
     }
   }
@@ -2913,6 +2919,7 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
   }
 
   async function handleSubmit() {
+    if (submittingNow.current) return;
     if (anyMediaBusy) {
       setError("تا پایان آپلود فایل‌ها صبر کن.");
       return;
@@ -2929,6 +2936,7 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
         setError("شناسه محصول برای ویرایش پیدا نشد.");
         return;
       }
+      submittingNow.current = true;
       setLoading(true);
       setError("");
       try {
@@ -2947,6 +2955,7 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
         setError(message);
         showDashboardToast({ type: "error", title: "ویرایش محصول انجام نشد", description: message });
       } finally {
+        submittingNow.current = false;
         setLoading(false);
       }
       return;
@@ -2962,12 +2971,18 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
       return;
     }
 
+    if (draftSubmissionKey.current && !draftSlug) {
+      setError("نتیجهٔ ذخیرهٔ پیش‌نویس مشخص نیست. ابتدا دوباره پیش‌نویس را ذخیره کن.");
+      return;
+    }
+
+    submittingNow.current = true;
     setLoading(true);
     setError("");
     try {
       const payload = buildSubmissionPayload(form.publishMode);
 
-      await requestProductMutation("/api/products", "POST", payload);
+      await requestProductMutation("/api/products", "POST", payload, finalSubmissionKey.current ??= crypto.randomUUID());
       try {
         window.localStorage.removeItem(DRAFT_STORAGE_KEY);
         window.localStorage.removeItem(DRAFT_SLUG_STORAGE_KEY);
@@ -2979,6 +2994,7 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
     } catch (error) {
       setError(error instanceof Error ? error.message : "ثبت محصول ناموفق بود.");
     } finally {
+      submittingNow.current = false;
       setLoading(false);
     }
   }

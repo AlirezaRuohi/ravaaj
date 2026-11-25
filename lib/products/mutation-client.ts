@@ -30,6 +30,7 @@ export async function requestProductMutation(
   url: string,
   method: "POST" | "PATCH",
   payload: unknown,
+  idempotencyKey?: string,
 ): Promise<ProductMutationResult> {
   // Serialization errors are local errors, not network failures.
   const body = JSON.stringify(payload);
@@ -37,7 +38,7 @@ export async function requestProductMutation(
   try {
     response = await fetch(url, {
       method,
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}) },
       credentials: "include",
       body,
     });

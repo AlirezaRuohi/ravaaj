@@ -23,7 +23,7 @@ const entities: EntityCard[] = [
     description:
       "اگر برای یک مسئله یا خواسته راه‌حل مناسبی پیدا نکرده‌ای، آن را ثبت کن تا دیگران هم بتوانند درباره آن نظر بدهند و همراه شوند.",
     cta: "ثبت نیاز",
-    href: "/needs/submit",
+    href: "/me?view=need-submit",
     icon: Lightbulb,
   },
   {

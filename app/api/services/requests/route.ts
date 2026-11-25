@@ -2,7 +2,9 @@ import { NextResponse } from "next/server";
 import { del, put } from "@vercel/blob";
 import crypto from "node:crypto";
 import { prisma } from "@/lib/db/prisma";
-import { sendContactNotification } from "@/lib/communications/email";
+import { isUniqueSubmissionError, readSubmissionReceipt, submissionReplay } from "@/lib/http/submission-idempotency";
+import { isDatabaseSchemaDriftError } from "@/lib/db/schema-compat";
+import { sendServiceNotification, serviceNotificationOutboxEnabled, SERVICE_NOTIFICATION_JOB } from "@/lib/services/notification-outbox";
 import { requirePrivateBlobCommandOptions } from "@/lib/media/blob-config";
 import { consumeRateLimit, getClientIp, rateLimitResponse } from "@/lib/security/rate-limit";
 import { isValidTextInput } from "@/lib/validation/input-validation";
@@ -74,6 +76,29 @@ export async function POST(request: Request) {
     bytes = new Uint8Array(await attachment.arrayBuffer());
     if (bytes.byteLength !== attachment.size || !signature(bytes, attachment.type)) return reject("فرمت واقعی فایل معتبر نیست.");
   }
+  const parsedReceipt = readSubmissionReceipt(request, ["service-request"], [
+    serviceId, subcategory, name, contact, description, slotId, cleanName,
+    attachment?.type ?? null, bytes ? crypto.createHash("sha256").update(bytes).digest("hex") : null,
+  ]);
+  if (parsedReceipt.error) return parsedReceipt.error;
+  const receipt = parsedReceipt.receipt;
+  const saved = (trackingId: string, status: number) =>
+    NextResponse.json({ ok: true, trackingId }, { status, headers: { "Cache-Control": "no-store" } });
+  const replay = async () => {
+    if (!receipt) return null;
+    const row = await prisma.serviceRequest.findUnique({
+      where: { submissionKey: receipt.submissionKey },
+      select: { id: true, submissionPayloadHash: true },
+    });
+    return row ? submissionReplay(receipt, row, (value) => saved(value.id, 200)) : null;
+  };
+  try {
+    const previous = await replay();
+    if (previous) return previous;
+  } catch (error) {
+    if (!isDatabaseSchemaDriftError(error)) throw error;
+    return reject("ثبت درخواست موقتاً در دسترس نیست. دوباره تلاش کن.", 503);
+  }
   const isAutomaticSlot = slotId.startsWith(SERVICE_AUTOMATIC_SLOT_PREFIX);
   if (slotId && !(isAutomaticSlot
     ? automaticSlotFromId(slotId) !== null
@@ -81,6 +106,7 @@ export async function POST(request: Request) {
   const id = "SV-" + Date.now() + "-" + crypto.randomBytes(3).toString("hex").toUpperCase();
   let uploadedPath: string | null = null;
   let selectedStartsAt: Date | null = null;
+  const useOutbox = serviceNotificationOutboxEnabled();
   try {
     if (bytes && attachment) {
       const blob = await put("service-attachments/" + id + "/" + crypto.randomUUID() + extension, Buffer.from(bytes), {
@@ -121,6 +147,7 @@ export async function POST(request: Request) {
       selectedStartsAt = preferred?.startsAt ?? null;
       await tx.serviceRequest.create({
         data: {
+          ...receipt,
           id, serviceId, serviceName: services[serviceId], subcategory: subcategory || null,
           name, contact, description, status: "new",
           attachmentPath: uploadedPath, attachmentName: cleanName,
@@ -128,6 +155,11 @@ export async function POST(request: Request) {
           preferredStartsAt: preferred?.startsAt ?? null, preferredEndsAt: preferred?.endsAt ?? null,
         },
       });
+      if (useOutbox) {
+        await tx.backgroundJob.create({ data: {
+          type: SERVICE_NOTIFICATION_JOB, dedupeKey: `service-email:${id}`, payload: { requestId: id }, priority: 140, maxAttempts: 6,
+        } });
+      }
       if (slotId) {
         if (automatic && !existing) {
           // Only the chosen automatic slot is persisted; a unique start time/id
@@ -153,6 +185,11 @@ export async function POST(request: Request) {
     });
   } catch (error) {
     if (uploadedPath) await del(uploadedPath, { ...requirePrivateBlobCommandOptions() }).catch(() => undefined);
+    if (receipt && isUniqueSubmissionError(error)) {
+      const concurrent = await replay();
+      if (concurrent) return concurrent;
+    }
+    if (isDatabaseSchemaDriftError(error)) return reject("ثبت درخواست موقتاً در دسترس نیست. دوباره تلاش کن.", 503);
     const prismaCode = error && typeof error === "object" && "code" in error ? String(error.code) : "";
     if ((error instanceof Error && error.message === "SLOT_UNAVAILABLE")
       || ["P2002", "P2004", "P2010"].includes(prismaCode)) {
@@ -162,14 +199,11 @@ export async function POST(request: Request) {
     return reject("ثبت درخواست انجام نشد. لطفاً دوباره تلاش کن.", 503);
   }
 
-  const preferredLabel = selectedStartsAt
-    ? new Intl.DateTimeFormat("fa-IR-u-ca-persian", { timeZone: "Asia/Tehran", dateStyle: "full", timeStyle: "short" }).format(selectedStartsAt)
-    : "بدون زمان مشخص";
-  await sendContactNotification({
-    trackingId: id, name, contact, subject: "درخواست خدمات رواج",
-    message: "دسته: " + services[serviceId] + "\nزیرگروه: " + (subcategory || "—") +
-      "\nشرح درخواست: " + description + "\nزمان انتخابی: " + preferredLabel +
-      (uploadedPath ? "\nپیوست: /api/admin/services/files/" + id : ""),
-  }).catch((error) => console.error("Service notification failed", error));
-  return NextResponse.json({ ok: true, trackingId: id }, { status: 201, headers: { "Cache-Control": "no-store" } });
+  if (!useOutbox) {
+    await sendServiceNotification({
+      id, name, contact, serviceName: services[serviceId], subcategory, description,
+      preferredStartsAt: selectedStartsAt, attachmentPath: uploadedPath,
+    }).catch((error) => console.error("Service notification failed", error));
+  }
+  return saved(id, 201);
 }
