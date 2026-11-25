@@ -315,19 +315,16 @@ export function NotificationsDashboardPanel() {
       </section>
 
       {selected ? (
-        <ModalPortal>
-          <div
-            className="fixed inset-0 z-[130] grid place-items-center bg-slate-950/40 px-4 py-6 backdrop-blur-sm"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="notification-detail-title"
-            onClick={() => setSelected(null)}
-          >
+        <ModalPortal onClose={() => setSelected(null)}>
             <section
-              className="dashboard-panel-enter w-full max-w-[560px] rounded-[30px] border border-violet-100 bg-white p-5 text-right shadow-[0_30px_100px_rgba(30,20,70,.22)] sm:p-6"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="notification-detail-title"
+              className="dashboard-panel-enter flex max-h-[calc(100dvh-2rem)] min-h-0 w-full max-w-[560px] flex-col overflow-hidden rounded-[30px] border border-violet-100 bg-white p-5 text-right shadow-[0_30px_100px_rgba(30,20,70,.22)] sm:p-6"
               onClick={(event) => event.stopPropagation()}
+              onKeyDown={(event) => { if (event.key === "Escape") setSelected(null); }}
             >
-              <div className="flex items-start justify-between gap-3">
+              <div className="flex shrink-0 items-start justify-between gap-3">
                 <div className="flex min-w-0 items-start gap-3">
                   <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-violet-100 text-violet-700">
                     <Bell className="h-5 w-5" />
@@ -349,8 +346,9 @@ export function NotificationsDashboardPanel() {
                 </button>
               </div>
 
+              <div data-testid="notification-detail-scroll" className="mt-5 min-h-0 overflow-y-auto overscroll-contain touch-pan-y">
               {selected.body ? (
-                <p className="mt-5 whitespace-pre-wrap rounded-2xl bg-slate-50 p-4 text-sm font-bold leading-8 text-slate-600">
+                <p className="whitespace-pre-wrap rounded-2xl bg-slate-50 p-4 text-sm font-bold leading-8 text-slate-600 [overflow-wrap:anywhere]">
                   {selected.body}
                 </p>
               ) : null}
@@ -372,8 +370,8 @@ export function NotificationsDashboardPanel() {
                   <ExternalLink className="h-4 w-4" />
                 </Link>
               ) : null}
+              </div>
             </section>
-          </div>
         </ModalPortal>
       ) : null}
     </div>

@@ -590,3 +590,36 @@ for (const viewport of [
     });
   });
 }
+
+test("long notification detail scrolls on mobile and keeps close visible", async ({ page }) => {
+  await mockGlobalApis(page);
+  const lastLine = "پایان متن اعلان آزمایشی";
+  const notification = {
+    id: "long-notification-fixture", type: "content.product.review.rejected",
+    actorName: null, title: "بررسی محصول آزمایشی به تأیید نرسید",
+    body: Array.from({ length: 24 }, (_, index) => "بند " + (index + 1) + " — توضیحات طولانی برای بررسی امکان پیمایش اعلان در صفحه کوچک.").join("\n\n") + "\n\n" + lastLine,
+    entityType: "product", entitySlug: "fixture", discussionId: null,
+    targetHref: "/me?view=products", read: true, createdAt: "2026-11-25T08:00:00.000Z",
+  };
+  await page.route(/\/api\/me\/notifications(?:\?.*)?$/, (route) => route.fulfill({
+    status: 200, contentType: "application/json",
+    body: JSON.stringify({ notifications: [notification], unread: 0, loggedIn: true }),
+  }));
+  for (const viewport of [{ width: 360, height: 640 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto("/e2e-fixtures/notification-settings?panel=inbox");
+    await page.getByRole("button", { name: /بررسی محصول آزمایشی به تأیید نرسید/ }).click();
+    const dialog = page.getByRole("dialog", { name: notification.title });
+    const scroll = dialog.getByTestId("notification-detail-scroll");
+    const close = dialog.getByRole("button", { name: "بستن جزئیات اعلان" });
+    await expect(dialog).toBeVisible();
+    await expect(close).toBeInViewport();
+    const dimensions = await scroll.evaluate((el) => ({ height: el.clientHeight, scrollHeight: el.scrollHeight }));
+    expect(dimensions.scrollHeight).toBeGreaterThan(dimensions.height);
+    await scroll.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+    await expect(dialog.getByRole("link", { name: "رفتن به بخش مرتبط" })).toBeInViewport();
+    await expect(close).toBeInViewport();
+    await close.click();
+    await expect(dialog).toHaveCount(0);
+  }
+});

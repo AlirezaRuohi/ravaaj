@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import AccountDashboardPanel from "@/app/(dashboard)/me/_components/AccountDashboardPanel";
-import { NotificationSettingsDashboardPanel } from "@/app/(dashboard)/me/_components/NotificationCenterPanel";
+import { NotificationsDashboardPanel, NotificationSettingsDashboardPanel } from "@/app/(dashboard)/me/_components/NotificationCenterPanel";
 import LegacyNotificationNavigationFixture from "./LegacyNotificationNavigationFixture";
 import { DashboardShell } from "@/components/dashboard/DashboardShell";
 
@@ -18,7 +18,7 @@ export default async function NotificationSettingsFixturePage({ searchParams }: 
   if (process.env.DASHBOARD_MOBILE_E2E_FIXTURE_ENABLED !== "true") notFound();
   const params = (await searchParams) ?? {};
   const panelParam = first(params.panel);
-  const panel = panelParam === "account" ? "account" : panelParam === "legacy" ? "legacy" : "notifications";
+  const panel = panelParam === "account" ? "account" : panelParam === "legacy" ? "legacy" : panelParam === "inbox" ? "inbox" : "notifications";
 
   return (
     <main
@@ -32,7 +32,7 @@ export default async function NotificationSettingsFixturePage({ searchParams }: 
         </div>
       ) : (
         <DashboardShell>
-          {panel === "account" ? <AccountDashboardPanel /> : <NotificationSettingsDashboardPanel />}
+          {panel === "account" ? <AccountDashboardPanel /> : panel === "inbox" ? <NotificationsDashboardPanel /> : <NotificationSettingsDashboardPanel />}
         </DashboardShell>
       )}
     </main>
