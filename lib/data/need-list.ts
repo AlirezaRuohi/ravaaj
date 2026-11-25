@@ -11,17 +11,19 @@ import { withRequestMemo } from "@/lib/cache/request-memo";
 
 export function getNeedListData(options: NeedListQuery & { includeMine?: boolean } = {}) {
   return withRequestMemo(async () => {
-  const user = await getCurrentUser();
-  const includeMine = Boolean(options.includeMine && user);
-  // The listing itself is drift-tolerant (`listNeedsWithSchemaCompatibility`),
-  // so a missing workspace table must only cost the "mine" enrichment — not the
-  // whole public list.
-  const activeMembership = user && includeMine ? await tryGetActiveWorkspaceForUser(user.id) : null;
-  const [baseRows, activeWorkspaceRows] = await Promise.all([
+  const viewer = getCurrentUser().then(async (user) => {
+    const includeMine = Boolean(options.includeMine && user);
+    // Workspace schema drift only affects the private enrichment.
+    const activeMembership = user && includeMine ? await tryGetActiveWorkspaceForUser(user.id) : null;
+    const activeWorkspaceRows = activeMembership
+      ? await dbListNeedsForWorkspace(activeMembership.workspace.id, activeMembership.workspace.type === "personal" ? user?.id : null)
+      : [];
+    return { user, activeMembership, activeWorkspaceRows };
+  });
+  const [{ user, activeMembership, activeWorkspaceRows }, baseRows, rankingResult] = await Promise.all([
+    viewer,
     dbListNeeds(),
-    activeMembership && includeMine
-      ? dbListNeedsForWorkspace(activeMembership.workspace.id, activeMembership.workspace.type === "personal" ? user?.id : null)
-      : Promise.resolve([]),
+    Promise.allSettled([listRankedNeeds()]),
   ]);
   const rows = [...new Map([...baseRows, ...activeWorkspaceRows]
     .filter((row) => row.status !== "removed")
@@ -29,7 +31,6 @@ export function getNeedListData(options: NeedListQuery & { includeMine?: boolean
 
   // Ranking, viewer reactions and solution labels improve the cards, but none
   // of them is authoritative enough to turn a healthy needs table into a 500.
-  const rankingResult = await Promise.allSettled([listRankedNeeds()]);
   const ranking = rankingResult[0].status === "fulfilled" ? rankingResult[0].value : [];
   const degradedReasons: string[] = [];
   if (rankingResult[0].status === "rejected") {

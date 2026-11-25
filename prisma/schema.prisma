@@ -1172,8 +1172,22 @@ model Product {
   @@index([category, status, updatedAt, id])
   @@index([ownerWorkspaceId, status, updatedAt])
   @@index([createdByUserId, createdAt])
+  draftMutationReceipts ProductDraftMutationReceipt[]
+
   @@map("products")
 }
+
+model ProductDraftMutationReceipt {
+  submissionKey         String   @id
+  submissionPayloadHash String
+  productId             String
+  product               Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  createdAt             DateTime @default(now())
+
+  @@index([productId])
+  @@map("product_draft_mutation_receipts")
+}
+
 
 model GrowthFeedbackForm {
   id              String    @id @default(cuid())

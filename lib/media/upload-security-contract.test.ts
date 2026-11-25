@@ -12,6 +12,7 @@ test("uploadManagedMedia sends the actual File through the managed endpoint", as
   form.set("file", file);
   form.set("kind", "image");
   let received: File | null = null;
+  const owners: Array<[FormDataEntryValue | null, FormDataEntryValue | null]> = [];
   globalThis.fetch = (async (input, init) => {
     const url = String(input);
     if (url === "/api/upload/capabilities") {
@@ -28,6 +29,7 @@ test("uploadManagedMedia sends the actual File through the managed endpoint", as
     assert.equal(url, "/api/upload");
     assert.equal(init?.method, "POST");
     assert.ok(init?.body instanceof FormData);
+    owners.push([init.body.get("entityType") ?? init.body.get("ownerType"), init.body.get("entityId") ?? init.body.get("ownerId")]);
     const candidate = init.body.get("file");
     received = candidate instanceof File ? candidate : null;
     return Response.json({ ok: true, media: { id: "MED-1" } });
@@ -40,6 +42,15 @@ test("uploadManagedMedia sends the actual File through the managed endpoint", as
     const response = await uploadManagedMedia(form);
     assert.equal(response.ok, true);
     assert.equal(received, file);
+    assert.deepEqual(owners, [["user", "self"]]);
+
+    const explicit = new FormData();
+    explicit.set("file", file);
+    explicit.set("kind", "image");
+    explicit.set("ownerType", "product");
+    explicit.set("ownerId", "known-product");
+    assert.equal((await uploadManagedMedia(explicit)).ok, true);
+    assert.deepEqual(owners[1], ["product", "known-product"]);
   } finally {
     globalThis.fetch = originalFetch;
     if (originalNodeEnv === undefined) {

@@ -14,6 +14,7 @@ export function NavigationProgress() {
   const route = useRef(current);
   const finish = useRef<() => void>(() => {});
   const [visible, setVisible] = useState(false);
+  const [retryHref, setRetryHref] = useState<string | null>(null);
 
   useEffect(() => {
     if (route.current === current) return;
@@ -42,6 +43,7 @@ export function NavigationProgress() {
     function end() {
       clear();
       setVisible(false);
+      setRetryHref(null);
     }
 
     function start(href: string) {
@@ -50,10 +52,13 @@ export function NavigationProgress() {
       pendingBoundary?.disconnect();
       pendingBoundary = undefined;
       target = destination.href;
+      setRetryHref(null);
       window.clearTimeout(show);
       window.clearTimeout(expire);
       show = window.setTimeout(() => setVisible(true), SHOW_DELAY);
-      expire = window.setTimeout(end, FINISH_TIMEOUT);
+      expire = window.setTimeout(() => {
+        setRetryHref(destination.pathname + destination.search + destination.hash);
+      }, FINISH_TIMEOUT);
     }
 
     function onClick(event: MouseEvent) {
@@ -105,9 +110,17 @@ export function NavigationProgress() {
   }, []);
 
   return visible ? (
+    <>
     <div data-navigation-progress role="status" className="pointer-events-none fixed inset-x-0 top-0 z-[1000] h-[3px] overflow-hidden bg-violet-200">
       <span className="sr-only">در حال باز کردن صفحه…</span>
-      <div className="h-full w-2/5 rounded-full bg-violet-700 motion-safe:animate-[navigation-progress_1.35s_ease-in-out_infinite]" />
+      <div className="h-full w-full bg-violet-700 motion-safe:animate-pulse" />
     </div>
+    {retryHref ? (
+      <aside data-navigation-delay role="alert" dir="rtl" className="fixed inset-x-4 bottom-4 z-[1001] mx-auto flex max-w-lg flex-wrap items-center justify-between gap-3 rounded-2xl border border-violet-200 bg-white p-4 text-sm text-slate-900 shadow-xl">
+        <span>باز کردن صفحه بیش از حد معمول طول کشیده است.</span>
+        <a href={retryHref} className="rounded-lg bg-violet-700 px-3 py-2 font-bold text-white">تلاش دوباره</a>
+      </aside>
+    ) : null}
+    </>
   ) : null;
 }

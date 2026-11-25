@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CalendarDays, ChevronLeft, ShieldCheck, X } from "lucide-react";
 import dynamic from "next/dynamic";
 import { RouteLoading } from "@/components/navigation/RouteLoading";
 import { useServiceRequestDialog } from "./useServiceRequestDialog";
 import ui from "./ServiceRequestDialog.module.css";
+import { fetchConsultationAvailability } from "./consultation-availability";
 
 const loadSchedule = () => import("./ServiceConsultationSchedule").then((module) => module.ServiceConsultationSchedule);
 const ServiceConsultationSchedule = dynamic(
@@ -17,7 +18,11 @@ type Props = { slotId: string; onSlotIdChange: (id: string) => void; disabled?: 
 
 export function ServiceConsultationPicker({ slotId, onSlotIdChange, disabled = false }: Props) {
   const { dialogRef, openDialog, closeDialog } = useServiceRequestDialog();
-  const [showSchedule, setShowSchedule] = useState(false);
+  const [availability, setAvailability] = useState<{
+    promise: ReturnType<typeof fetchConsultationAvailability>;
+    controller: AbortController;
+  } | null>(null);
+  useEffect(() => () => availability?.controller.abort(), [availability]);
   const [selectedLabel, setSelectedLabel] = useState("");
   const hasSelection = Boolean(slotId && selectedLabel);
 
@@ -27,7 +32,12 @@ export function ServiceConsultationPicker({ slotId, onSlotIdChange, disabled = f
 
   function openPicker() {
     if (disabled) return;
-    setShowSchedule(true);
+    if (dialogRef.current?.open) return;
+    const controller = new AbortController();
+    const promise = fetchConsultationAvailability(controller.signal);
+    // The scheduler chunk may still be downloading when an HTTP error arrives.
+    void promise.catch(() => {});
+    setAvailability({ promise, controller });
     openDialog();
   }
 
@@ -50,7 +60,7 @@ export function ServiceConsultationPicker({ slotId, onSlotIdChange, disabled = f
 
       <dialog ref={dialogRef} className={ui.scheduleDialog}
         aria-labelledby="service-schedule-title"
-        onClose={() => setShowSchedule(false)}
+        onClose={() => { if (!dialogRef.current?.open) setAvailability(null); }}
         onCancel={(event) => { event.preventDefault(); event.stopPropagation(); closeDialog(); }}
         onClick={(event) => { if (event.target === event.currentTarget) closeDialog(); }}>
         <div className={ui.scheduleDialogFrame} dir="rtl">
@@ -64,8 +74,9 @@ export function ServiceConsultationPicker({ slotId, onSlotIdChange, disabled = f
             </button>
           </header>
           <div className={ui.scheduleDialogBody}>
-            {showSchedule ? (
+            {availability ? (
               <ServiceConsultationSchedule
+                availability={availability.promise}
                 slotId={slotId}
                 onSlotIdChange={onSlotIdChange}
                 onTimeSelected={(slot) => {

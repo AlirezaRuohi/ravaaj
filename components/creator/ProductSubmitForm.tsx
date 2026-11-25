@@ -3046,6 +3046,8 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
                     setCompletedSteps(STEPS.map(() => false));
                     changeStep(0);
                     setDraftSlug("");
+                    finalSubmissionKey.current = null;
+                    draftSubmissionKey.current = null;
                     setForm(INITIAL_FORM);
                   }}
                   className="inline-flex h-12 items-center justify-center rounded-2xl border border-violet-200 bg-white text-sm font-black text-violet-700 transition hover:bg-violet-50"

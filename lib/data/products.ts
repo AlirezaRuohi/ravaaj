@@ -1265,6 +1265,9 @@ export async function dbCreateProduct(input: ProductSubmission, owner: { id: str
       } as Prisma.InputJsonValue,
     },
     });
+    if (options.receipt) {
+      await tx.productDraftMutationReceipt.create({ data: { ...options.receipt, productId: product.id } });
+    }
     if ((options.status ?? ReviewStatus.pending_review) === ReviewStatus.pending_review) {
       await persistContentSubmittedEvents(tx, {
         kind: "product",
@@ -1290,12 +1293,22 @@ export async function dbUpdateProduct(
   slug: string,
   userId: string,
   fields: { name?: string; tagline?: string; shortDescription?: string; description?: string; kind?: string; category?: string; stage?: string; tags?: unknown; iconUrl?: string; iconImageUrl?: string; iconImageName?: string; coverUrl?: string; coverImageUrl?: string; coverImageName?: string; videoUrl?: string; videoFileUrl?: string; gallery?: unknown; galleryUrls?: unknown; galleryNames?: unknown; documents?: unknown; features?: unknown; suitableFor?: unknown; problem?: string; solution?: string; competitiveAdvantage?: string; businessModel?: string; targetMarkets?: string; faq?: unknown; relatedLinks?: string; notes?: string; allowVotes?: boolean; allowDiscussions?: boolean; allowSupport?: boolean; publishMode?: string; scheduledAt?: string; price?: string; priceLabel?: string; priceNote?: string; badges?: unknown; relatedProducts?: unknown; updates?: unknown; website?: string; demoUrl?: string; email?: string; telegram?: string; socialNetwork?: string; socialUrl?: string; phone?: string; purchaseUrl?: string; contactMethods?: unknown; platform?: string; language?: string; accessModel?: string; launchAt?: string; needSlug?: string; acceptedTerms?: boolean },
-  options?: { bypassReview?: boolean },
+  options?: { bypassReview?: boolean; draftMutation?: { workspaceId: string; allowLegacy: boolean; receipt?: SubmissionReceipt } },
 ) {
   const p = await prisma.product.findUnique({ where: { slug }, select: { id: true, creatorId: true, ownerWorkspaceId: true, status: true, metadata: true, coverImage: true, gallery: true, title: true, tags: true, contact: true, website: true, demoUrl: true } });
   if (!p) return { ok: false as const, status: 404, error: "Product not found" };
   if (!(await userCanManageOwnedEntity({ userId, ownerWorkspaceId: p.ownerWorkspaceId, legacyOwnerUserId: p.creatorId }))) return { ok: false as const, status: 403, error: "Not your product" };
   if (isOwnerProductLocked(p.status)) return { ok: false as const, status: 409, error: "این محصول رد شده است و برای مالک فقط امکان حذف آن وجود دارد." };
+
+  if (options?.draftMutation) {
+    const { workspaceId, allowLegacy } = options.draftMutation;
+    if (p.ownerWorkspaceId !== workspaceId && !(allowLegacy && !p.ownerWorkspaceId && p.creatorId === userId)) {
+      return { ok: false as const, status: 403, error: "پیش‌نویس به هویت دیگری تعلق دارد." };
+    }
+    if (PUBLIC_REVIEW_STATUSES.includes(p.status)) {
+      return { ok: false as const, status: 409, error: "برای تغییر محصول منتشرشده از فرم ویرایش استفاده کن." };
+    }
+  }
 
   if (typeof fields.demoUrl === "string") {
     fields = { ...fields, demoUrl: normalizeProductViewingUrl(fields.demoUrl) };
@@ -1619,7 +1632,16 @@ export async function dbUpdateProduct(
     return { ok: true as const, pendingReview: true as const, requestId: outcome.id };
   }
 
-  await prisma.product.update({ where: { slug }, data: { ...data, metadata: meta as Prisma.InputJsonValue } });
+  const productData = { ...data, metadata: meta as Prisma.InputJsonValue };
+  const draftReceipt = options?.draftMutation?.receipt;
+  if (draftReceipt) {
+    await prisma.$transaction([
+      prisma.productDraftMutationReceipt.create({ data: { ...draftReceipt, productId: p.id } }),
+      prisma.product.update({ where: { id: p.id, status: p.status, ownerWorkspaceId: p.ownerWorkspaceId }, data: productData }),
+    ]);
+  } else {
+    await prisma.product.update({ where: { slug }, data: productData });
+  }
   await reassignUserManagedMediaOwnerFromValue({
     value: fields,
     userId,
