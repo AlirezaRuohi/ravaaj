@@ -28,12 +28,13 @@ test("slow navigation has prompt feedback and clears it on arrival", async ({ pa
   await page.goto("/");
   await publicLink(page, "/products").click({ noWaitAfter: true });
   try {
-    await expect(page.locator("[data-navigation-progress], [data-route-loading]").first()).toBeVisible({ timeout: 1500 });
+    await expect(page.locator("[data-navigation-progress]")).toBeVisible({ timeout: 1500 });
+    await expect(page.locator('[data-navigation-placeholder] [data-route-loading="list"]')).toBeVisible();
   } finally {
     allow();
   }
   await expect(page).toHaveURL(/\/products(?:\?|$)/);
-  await expect(page.locator("[data-navigation-progress], [data-route-loading]")).toHaveCount(0);
+  await expect(page.locator("[data-navigation-progress], [data-navigation-placeholder], [data-route-loading]")).toHaveCount(0);
 });
 
 test("public navigation preserves history and refresh under reduced motion", async ({ page }) => {
