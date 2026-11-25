@@ -3,6 +3,7 @@
 import { createPortal } from "react-dom";
 import { CheckCircle2, Circle, Image as ImageIcon, Loader2, X, XCircle } from "lucide-react";
 import { useHasMounted } from "@/lib/hooks/useHasMounted";
+import { galleryUploadDisplay } from "@/lib/media/gallery-upload-display";
 
 export type GalleryUploadItemStatus = "waiting" | "uploading" | "success" | "failed";
 
@@ -30,9 +31,11 @@ export function GalleryBatchUploadToast({
 
   const completed = batch.items.filter((item) => item.status === "success").length;
   const failed = batch.items.filter((item) => item.status === "failed").length;
-  const processed = completed + failed;
   const percentage = Math.max(0, Math.min(100, batch.percentage));
   const currentIndex = batch.items.findIndex((item) => item.status === "uploading");
+  const display = galleryUploadDisplay({
+    total: batch.items.length, completed, failed, active: batch.active, currentIndex, percentage,
+  });
 
   return createPortal(
     <section
@@ -47,12 +50,9 @@ export function GalleryBatchUploadToast({
         </span>
         <div className="min-w-0 flex-1 text-right">
           <h3 className="text-sm font-black text-slate-950">
-            {batch.active ? "در حال آپلود تصاویر گالری" : failed ? "آپلود تصاویر پایان یافت" : "تصاویر گالری آپلود شدند"}
+            {display.title}
           </h3>
-          <p className="mt-1 text-xs font-semibold text-slate-500">
-            {processed.toLocaleString("fa-IR")} از {batch.items.length.toLocaleString("fa-IR")} تصویر بررسی شد
-            {failed ? ` · ${failed.toLocaleString("fa-IR")} ناموفق` : ""}
-          </p>
+          {display.summary ? <p className="mt-1 text-xs font-semibold text-slate-500">{display.summary}</p> : null}
         </div>
         <button
           type="button"
@@ -67,11 +67,9 @@ export function GalleryBatchUploadToast({
       <div className="px-4 pb-4 pt-3">
         <div className="mb-2 flex items-center justify-between gap-3 text-xs font-black">
           <span className="text-slate-700">
-            {batch.active && currentIndex >= 0
-              ? `در حال ارسال تصویر ${(currentIndex + 1).toLocaleString("fa-IR")}`
-              : batch.active ? "آماده‌سازی تصویر…" : failed ? "برای فایل‌های ناموفق دوباره تلاش کنید" : "آپلود تکمیل شد"}
+            {display.progressLabel}
           </span>
-          <span className="tabular-nums text-violet-700">{Math.round(percentage).toLocaleString("fa-IR")}٪</span>
+          {display.percentageLabel ? <span className="tabular-nums text-violet-700">{display.percentageLabel}</span> : null}
         </div>
 
         <div
