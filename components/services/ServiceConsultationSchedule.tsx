@@ -9,8 +9,15 @@ import { ChevronLeft, ChevronRight, Clock3 } from "lucide-react";
 import ui from "./ServiceRequestDialog.module.css";
 import "react-multi-date-picker/styles/colors/purple.css";
 
-type Slot = { id: string; day: string; time: string; startsAt: string; endsAt: string };
-type ScheduleProps = { slotId: string; onSlotIdChange: (id: string) => void; onTimeSelected?: (slot: Slot) => void; disabled?: boolean };
+import { fetchConsultationAvailability, type ConsultationSlot as Slot } from "./consultation-availability";
+
+type ScheduleProps = {
+  availability: ReturnType<typeof fetchConsultationAvailability>;
+  slotId: string;
+  onSlotIdChange: (id: string) => void;
+  onTimeSelected?: (slot: Slot) => void;
+  disabled?: boolean;
+};
 
 function jalali(day: string) {
   return new DateObject({ date: new Date(day + "T12:00:00Z"), calendar: gregorian }).convert(persian, persianFa);
@@ -22,7 +29,7 @@ function toPersianDigits(value: string) {
   return value.replace(/[0-9]/g, (digit) => "۰۱۲۳۴۵۶۷۸۹"[Number(digit)]);
 }
 
-export function ServiceConsultationSchedule({ slotId, onSlotIdChange, onTimeSelected, disabled = false }: ScheduleProps) {
+export function ServiceConsultationSchedule({ availability, slotId, onSlotIdChange, onTimeSelected, disabled = false }: ScheduleProps) {
   const [slots, setSlots] = useState<Slot[]>([]);
   const [selectedDay, setSelectedDay] = useState("");
   const [automatic, setAutomatic] = useState(false);
@@ -37,10 +44,9 @@ export function ServiceConsultationSchedule({ slotId, onSlotIdChange, onTimeSele
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch("/api/services/slots", { cache: "no-store", signal: controller.signal })
-      .then(async (response) => {
-        const json = await response.json();
-        if (!response.ok) throw new Error(json.message || "دریافت زمان‌ها ناموفق بود.");
+    const request = retry === 0 ? availability : fetchConsultationAvailability(controller.signal);
+    request
+      .then((json) => {
         if (controller.signal.aborted) return;
         if (json.mode === "automatic") {
           const days: string[] = Array.isArray(json.availableDays) ? json.availableDays : [];
@@ -61,7 +67,7 @@ export function ServiceConsultationSchedule({ slotId, onSlotIdChange, onTimeSele
       .catch(() => { if (!controller.signal.aborted) setError("دریافت زمان‌های آزاد فعلاً ممکن نیست."); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [retry]);
+  }, [availability, retry]);
 
   // Default mode loads only 48 possible intervals for the selected day.
   // Do not transfer thousands of slots for the entire three-month calendar.

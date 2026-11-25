@@ -427,6 +427,11 @@ export async function uploadManagedMedia(
   }
 
   if (process.env.NODE_ENV !== "production" || serverCapabilities.transport === "server") {
+    // Scoped drafts use the same temporary user ownership as direct Blob uploads.
+    if (!value(form, "entityType", "ownerType") && !value(form, "entityId", "ownerId")) {
+      form.set("entityType", "user");
+      form.set("entityId", "self");
+    }
     options.onStatus?.("uploading");
     const response = options.onProgress
       ? await uploadToServerWithProgress(form, file, options)

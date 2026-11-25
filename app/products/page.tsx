@@ -82,7 +82,7 @@ async function ProductsPageContent({
     ? params.category[0]
     : params.category;
   const category = resolveProductCategoryQuery(rawCategory);
-  const [initial, qualifiedHubs] = await Promise.all([getInitialProducts(category), listQualifiedProductCategoryHubs()]);
+  const initial = await getInitialProducts(category);
 
   return (
     <>
@@ -100,12 +100,13 @@ async function ProductsPageContent({
         initialTotalPages={initial.totalPages}
         initialDataLoaded={initial.loaded}
       />
-      <ProductsSeoContent qualifiedHubs={qualifiedHubs} />
+      <Suspense fallback={null}><ProductsSeoContent /></Suspense>
     </>
   );
 }
 
-function ProductsSeoContent({ qualifiedHubs }: { qualifiedHubs: Awaited<ReturnType<typeof listQualifiedProductCategoryHubs>> }) {
+async function ProductsSeoContent() {
+  const qualifiedHubs = await listQualifiedProductCategoryHubs();
   return (
     <section
       aria-labelledby="products-seo-heading"

@@ -135,36 +135,41 @@ async function createProduct(request: Request) {
   const parsedReceipt = readSubmissionReceipt(request, ["product", user.id, activeWorkspace.id], body);
   if (parsedReceipt.error) return parsedReceipt.error;
   const receipt = parsedReceipt.receipt;
+  const draftSlug = body.draftSlug?.trim();
   const saved = (slug: string, status: number) => NextResponse.json(
     { ok: true, slug, message: isDraft ? "پیش‌نویس ذخیره شد." : "محصول ثبت شد و برای بررسی ارسال شد." },
     { status },
   );
+  const belongsToPublisher = (product: { ownerWorkspaceId: string | null; creatorId: string | null }) =>
+    product.ownerWorkspaceId === activeWorkspace.id ||
+    (activeWorkspace.type === "personal" && !product.ownerWorkspaceId && product.creatorId === user.id);
+  const moved = () => NextResponse.json({ message: "پیش‌نویس به هویت دیگری تعلق دارد." }, { status: 403 });
   const replay = async () => {
     if (!receipt) return null;
     const row = await prisma.product.findUnique({
       where: { submissionKey: receipt.submissionKey },
-      select: { submissionPayloadHash: true, slug: true },
+      select: { submissionPayloadHash: true, slug: true, ownerWorkspaceId: true, creatorId: true },
     });
-    return row ? submissionReplay(receipt, row, (value) => saved(value.slug, 200)) : null;
+    if (row) return belongsToPublisher(row) ? submissionReplay(receipt, row, (value) => saved(value.slug, 200)) : moved();
+    const draft = await prisma.productDraftMutationReceipt.findUnique({
+      where: { submissionKey: receipt.submissionKey },
+      select: { submissionPayloadHash: true, product: { select: { slug: true, ownerWorkspaceId: true, creatorId: true } } },
+    });
+    if (!draft) return null;
+    return belongsToPublisher(draft.product) ? submissionReplay(receipt, draft, (value) => saved(value.product.slug, 200)) : moved();
   };
   const previous = await replay();
   if (previous) return previous;
 
-  const draftSlug = body.draftSlug?.trim();
-  if (draftSlug) {
-    const updated = await dbUpdateProduct(draftSlug, user.id, { ...submission, publishMode: body.publishMode });
-    if (updated.ok) {
-      return NextResponse.json(
-        { ok: true, slug: draftSlug, message: isDraft ? "پیش‌نویس ذخیره شد." : "محصول برای بررسی ارسال شد." },
-        { status: 200 },
-      );
-    }
-    if (updated.status !== 404) {
-      return NextResponse.json({ message: updated.error }, { status: updated.status });
-    }
-  }
-
   try {
+    if (draftSlug) {
+      const updated = await dbUpdateProduct(draftSlug, user.id, { ...submission, publishMode: body.publishMode }, {
+        draftMutation: { workspaceId: activeWorkspace.id, allowLegacy: activeWorkspace.type === "personal", receipt },
+      });
+      if (updated.ok) return saved(draftSlug, 200);
+      if (updated.status !== 404) return NextResponse.json({ message: updated.error }, { status: updated.status });
+    }
+
     const product = await dbCreateProduct(
       submission,
       { id: user.id, name: publisher.displayName, avatar: publisher.image, bio: publisher.bio, workspaceId: activeWorkspace.id, workspaceName: publisher.displayName },
