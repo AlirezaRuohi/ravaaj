@@ -126,14 +126,11 @@ async function ProductPageContent({ slug, userId, product }: {
 }) {
   const featuredSeo = getFeaturedProductSeo(product.slug, product.name);
 
-  const [counts, state, growthTools] = await Promise.all([
+  const linkedHub = productCategoryHubForLabel(product.category);
+  const [counts, state, growthTools, qualifiedHub, publicArticles] = await Promise.all([
     getEntityCounts("product", slug),
     userId ? getEntityState(userId, "product", slug) : Promise.resolve(undefined),
     getPublicProductGrowthTools(slug),
-  ]);
-
-  const linkedHub = productCategoryHubForLabel(product.category);
-  const [qualifiedHub, publicArticles] = await Promise.all([
     linkedHub && publicProductIndexingDecision(product).indexable
       ? getQualifiedProductCategoryHub(linkedHub.slug)
       : Promise.resolve(null),
