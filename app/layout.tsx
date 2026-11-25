@@ -93,7 +93,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteSchema) }} />
       </head>
       <body>
-        <Suspense fallback={null}><NavigationProgress /></Suspense>
+        <NavigationProgress />
         <Suspense fallback={null}><ReferralCapture /></Suspense>
         <ProductAnalyticsRuntime />
         <SmoothScroll />

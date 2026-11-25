@@ -171,6 +171,7 @@ type RavajLogoIconProps = {
 const SITE_NAME = "رواج";
 const SITE_TAGLINE = "شروع دیده‌شدن محصول‌های نو";
 const SEARCH_PATH = "/search";
+const DISCOVERY_PREFETCH = new Set(["/products", "/needs", "/hamrahi"]);
 const DEFAULT_LOGO_SRC = "/icons/ravaj-header.webp";
 
 const navItems: NavItem[] = [
@@ -430,6 +431,25 @@ export default function RavajHeader({
 
   const pathname = usePathname();
   const router = useRouter();
+  const discoveryTimer = useRef<number | undefined>(undefined);
+  const recentPrefetch = useRef(new Map<string, number>());
+  const stopDiscoveryPrefetch = useCallback(() => window.clearTimeout(discoveryTimer.current), []);
+  useEffect(() => stopDiscoveryPrefetch, [stopDiscoveryPrefetch]);
+
+  function prefetchDiscovery(href: string) {
+    if (!DISCOVERY_PREFETCH.has(href) || href === pathname) return;
+    if (href === "/needs" && (isLoggedIn || authPending)) return;
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+    if (connection?.saveData || connection?.effectiveType?.endsWith("2g")) return;
+    stopDiscoveryPrefetch();
+    discoveryTimer.current = window.setTimeout(() => {
+      const last = recentPrefetch.current.get(href);
+      if (last !== undefined && performance.now() - last < 30_000) return;
+      recentPrefetch.current.set(href, performance.now());
+      router.prefetch(href);
+    }, 120);
+  }
+
   const showScrollProgress = ![
     "/me",
     "/admin",
@@ -848,6 +868,12 @@ export default function RavajHeader({
                     >
                       <Link
                         href={item.href}
+                        prefetch={DISCOVERY_PREFETCH.has(item.href) ? false : undefined}
+                        onMouseEnter={() => prefetchDiscovery(item.href)}
+                        onMouseLeave={stopDiscoveryPrefetch}
+                        onFocus={() => prefetchDiscovery(item.href)}
+                        onBlur={stopDiscoveryPrefetch}
+                        onNavigate={stopDiscoveryPrefetch}
                         data-tooltip={item.title}
                         aria-label={item.ariaLabel}
                         aria-current={isActive ? "page" : undefined}
@@ -1194,6 +1220,12 @@ export default function RavajHeader({
                         <Link
                           href={item.href}
                           onClick={() => setIsMenuOpen(false)}
+                          prefetch={DISCOVERY_PREFETCH.has(item.href) ? false : undefined}
+                          onMouseEnter={() => prefetchDiscovery(item.href)}
+                          onMouseLeave={stopDiscoveryPrefetch}
+                          onFocus={() => prefetchDiscovery(item.href)}
+                          onBlur={stopDiscoveryPrefetch}
+                          onNavigate={stopDiscoveryPrefetch}
                           data-tooltip={item.title}
                           aria-label={item.ariaLabel}
                           aria-current={isActive ? "page" : undefined}
