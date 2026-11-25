@@ -178,14 +178,22 @@ test(
     const { coverageStateForRange } = await import(
       "@/lib/product-analytics/coverage"
     );
+    const range = {
+      dataStartAt: d("2026-09-28T09:00:00.000Z"),
+      to: d("2026-09-28T10:05:00.000Z"),
+      incidents: [incident],
+    };
+    assert.equal(incident.startedAt.toISOString(), "2026-09-28T10:01:00.000Z");
+    assert.equal(incident.endedAt, null);
+    // The window includes one minute of coverage before the open outage.
     assert.equal(
-      coverageStateForRange({
-        dataStartAt: d("2026-09-28T09:00:00.000Z"),
-        from: d("2026-09-28T10:03:00.000Z"),
-        to: d("2026-09-28T10:05:00.000Z"),
-        incidents: [incident],
-      }),
+      coverageStateForRange({ ...range, from: d("2026-09-28T10:00:00.000Z") }),
       "partial",
+    );
+    // The original window falls wholly within the same unresolved outage.
+    assert.equal(
+      coverageStateForRange({ ...range, from: d("2026-09-28T10:03:00.000Z") }),
+      "no_data",
     );
 
     await record("accepted", acceptedReason, "2026-09-28T10:06:00.000Z");
