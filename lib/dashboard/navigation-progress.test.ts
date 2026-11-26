@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { navigationSkeleton } from "./navigation-skeleton";
 import { clientDashboardDestination, isPageNavigation } from "./navigation-progress";
 
 const origin = "https://ravaaj.test";
@@ -20,4 +21,20 @@ test("client dashboard navigation preserves path, query and hash and guards auth
   for (const value of ["/me?workspace=b", "/auth/logout", "/payment/gateway", "https://other.test/products"]) {
     assert.equal(clientDashboardDestination(current, new URL(value, origin)), null);
   }
+});
+
+test("each public destination selects its own skeleton and detail pages never share a generic placeholder", () => {
+  const destinations = {
+    "/": "home", "/products": "list", "/products/demo": "product-detail",
+    "/needs": "needs-list", "/needs/demo": "need-detail",
+    "/hamrahi": "campaigns", "/hamrahi/demo": "campaign-detail",
+    "/blog": "blog-list", "/blog/demo": "article", "/services": "services",
+    "/categories": "categories", "/search?q=demo": "search", "/weekly-discovery": "weekly",
+  };
+  for (const [path, kind] of Object.entries(destinations)) assert.equal(navigationSkeleton(new URL(path, origin))?.kind, kind);
+  assert.equal(new Set(Object.values(destinations)).size, Object.keys(destinations).length);
+  assert.equal(navigationSkeleton(new URL("/blog/", origin))?.kind, "blog-list");
+  assert.equal(navigationSkeleton(new URL("/needs/submit", origin))?.kind, "need");
+  assert.equal(navigationSkeleton(new URL("/me?view=product-submit", origin))?.kind, "product");
+  assert.equal(navigationSkeleton(new URL("/me?view=hamrahi-submit", origin))?.kind, "campaign");
 });
