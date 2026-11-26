@@ -3,11 +3,11 @@ import type { ReactNode } from "react";
 type Kind = "dashboard" | "product" | "need" | "campaign" | "list" | "detail" | "services" | "calendar" | "needs-list" | "campaigns" | "article" | "categories" | "search" | "auth";
 
 function Block({ className }: { className: string }) {
-  return <div className={`rounded-xl bg-violet-100/80 dark:bg-slate-800 motion-safe:animate-pulse ${className}`} />;
+  return <div className={`rounded-xl bg-violet-100/80 motion-safe:animate-pulse ${className}`} />;
 }
 
 function Surface({ children }: { children: ReactNode }) {
-  return <div className="space-y-4 rounded-3xl border border-violet-100 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-6">{children}</div>;
+  return <div className="space-y-4 rounded-3xl border border-violet-100 bg-white p-4 sm:p-6">{children}</div>;
 }
 
 export function RouteLoading({ kind, label, embedded = false }: { kind: Kind; label: string; embedded?: boolean }) {
