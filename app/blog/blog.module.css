@@ -422,8 +422,8 @@
 .articleIntro {
   margin-top: 18px;
   color: #647087;
-  font-size: 16px;
-  font-weight: 650;
+  font-size: 18px;
+  font-weight: 500;
   line-height: 2;
 }
 
@@ -439,8 +439,44 @@
 }
 
 .articleBody {
-  padding-top: 38px;
+  margin-top: 28px;
+  padding: clamp(20px, 5vw, 48px);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: #fff;
+  box-shadow: 0 12px 36px rgba(45, 29, 79, .045);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: #334155;
+  font-size: 18px;
+  font-weight: 400;
+  line-height: 2.05;
 }
+
+.articleBody :is(p, li) { font-size: inherit; line-height: inherit; }
+.articleBody :is(h2, h3, h4, h5, h6) {
+  color: #241d30;
+  font-weight: 800;
+  line-height: 1.65;
+  margin-top: 1.5em;
+  margin-bottom: .5em;
+}
+.articleBody h2 { font-size: 1.55em; }
+.articleBody h3 { font-size: 1.3em; }
+.articleBody :is(h4, h5, h6) { font-size: 1.1em; }
+.articleBody :is(ul, ol) { padding-inline-start: 1.5em; }
+.articleBody li + li { margin-top: .35em; }
+.articleBody blockquote { padding-block: 12px; padding-inline-end: 12px; background: #f8f5ff; border-radius: 10px; }
+.articleBody pre { overflow-x: auto; padding: 16px; background: #f1f5f9; border-radius: 12px; font-size: .85em; white-space: pre; }
+.articleBody :not(pre) > code { background: #f1f5f9; border-radius: 4px; padding: 2px 4px; }
+.articleBody figcaption { font-size: .85em; color: #64748b; text-align: center; }
+.articleBody img { max-width: 100%; height: auto; }
+.articleBody table { font-size: .9em; }
+.articleBody hr { border-color: var(--line); }
+.articleBody a { text-underline-offset: 4px; }
+.articleBody [dir="ltr"] { text-align: left; }
+.relatedMeta { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 8px; color: #64748b; font-size: 12px; font-weight: 500; }
+
 
 .articleSection + .articleSection {
   margin-top: 34px;
@@ -561,6 +597,7 @@
 
   .articleIntro,
   .articleSection p {
-    font-size: 15px;
+    font-size: 17px;
   }
+  .articleBody { font-size: 17px; padding: 20px; border-radius: 18px; }
 }
