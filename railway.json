@@ -5,7 +5,7 @@
     "buildCommand": "yarn build:railway"
   },
   "deploy": {
-    "preDeployCommand": ["node scripts/check-service-consultation-schema.mjs"],
+    "preDeployCommand": ["node scripts/check-service-consultation-schema.mjs", "node scripts/check-article-discussions-schema.mjs"],
     "startCommand": "yarn start",
     "healthcheckPath": "/api/health",
     "healthcheckTimeout": 300,
