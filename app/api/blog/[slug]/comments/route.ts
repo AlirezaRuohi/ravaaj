@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
+import { isDatabaseSchemaDriftError } from "@/lib/db/schema-compat";
 import { normalizeBlogSlug } from "@/lib/blog/article-store";
 import { articlePublicWhere } from "@/lib/blog/article-workflow";
 import { getSessionUserId } from "@/lib/auth/session";
@@ -12,6 +13,15 @@ export const dynamic = "force-dynamic";
 const pageSize = 20;
 const headers = { "Cache-Control": "private, no-store" };
 type Context = { params: Promise<{ slug: string }> };
+
+function unavailable(error: unknown, operation: "list" | "submit") {
+  const schemaPending = isDatabaseSchemaDriftError(error);
+  console.error("[blog:comments] " + operation + " failed", { schemaPending, error });
+  return NextResponse.json({
+    code: schemaPending ? "ARTICLE_COMMENTS_SCHEMA_PENDING" : "ARTICLE_COMMENTS_UNAVAILABLE",
+    message: operation === "list" ? "دریافت دیدگاه‌ها انجام نشد. دوباره تلاش کن." : "ثبت دیدگاه انجام نشد. دوباره تلاش کن.",
+  }, { status: 503, headers });
+}
 
 export async function GET(request: Request, { params }: Context) {
   try {
@@ -31,8 +41,7 @@ export async function GET(request: Request, { params }: Context) {
       nextCursor: rows.length > pageSize ? encodeDateIdCursor(page[page.length - 1]) : null,
     }, { headers });
   } catch (error) {
-    console.error("[blog:comments] list failed", error);
-    return NextResponse.json({ message: "دریافت دیدگاه‌ها انجام نشد. دوباره تلاش کن." }, { status: 503, headers });
+    return unavailable(error, "list");
   }
 }
 
@@ -56,7 +65,6 @@ export async function POST(request: Request, { params }: Context) {
     }, select: { id: true } });
     return NextResponse.json({ message: "دیدگاهت ثبت شد و پس از تأیید منتشر می‌شود." }, { status: 201, headers });
   } catch (error) {
-    console.error("[blog:comments] submit failed", error);
-    return NextResponse.json({ message: "ثبت دیدگاه انجام نشد. دوباره تلاش کن." }, { status: 503, headers });
+    return unavailable(error, "submit");
   }
 }
