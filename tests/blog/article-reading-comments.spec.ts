@@ -48,7 +48,7 @@ test("article card date, duration and read action stay on one line at desktop an
   }
 });
 
-test("article content edges match the public header panel on desktop and mobile", async ({ page }) => {
+test("article content is centered and constrained to a comfortable width on desktop and mobile", async ({ page }) => {
   for (const width of [1600, 1280, 768, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/blog");
@@ -59,7 +59,10 @@ test("article content edges match the public header panel on desktop and mobile"
     await expect(body).toBeVisible();
     await expect.poll(async () => {
       const [h, b] = await Promise.all([panel.boundingBox(), body.boundingBox()]);
-      return h && b ? Math.max(Math.abs(h.x - b.x), Math.abs(h.x + h.width - b.x - b.width)) : Infinity;
+      if (!h || !b) return Infinity;
+      const centered = Math.abs(h.x + h.width / 2 - (b.x + b.width / 2));
+      const maxWidth = width >= 1024 ? 1136 : width >= 640 ? width - 40 : width - 24;
+      return Math.max(centered, Math.abs(b.width - Math.min(h.width, maxWidth)));
     }).toBeLessThanOrEqual(1);
   }
 });
