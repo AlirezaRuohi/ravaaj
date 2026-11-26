@@ -104,11 +104,14 @@ test.describe("mobile and reduced motion", () => {
     await visibleLink(page, "/needs").click({ noWaitAfter: true });
       const pending = page.locator(`${skeleton}[data-route-loading="needs-list"]`);
       await expect(pending).toBeVisible();
+      await expect(page.locator("[data-navigation-placeholder]")).toHaveCSS("background-color", "rgb(251, 249, 255)");
+      await expect(pending.locator(".bg-white").first()).toHaveCSS("background-color", "rgb(255, 255, 255)");
       await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
       await expect(page.locator(progress)).toHaveCSS("animation-name", "none");
       expect(await pending.evaluate((el) => el.getBoundingClientRect().width)).toBeLessThanOrEqual(393);
       await page.evaluate(() => window.dispatchEvent(new Event("offline")));
       await expect(page.locator("[data-navigation-delay]")).toContainText("ارتباط اینترنت قطع شد");
+      await expect(page.locator("[data-navigation-delay]")).toHaveCSS("background-color", "rgb(255, 255, 255)");
       await expect(pending).toHaveCount(0);
       await expect(page.locator(progress)).toHaveCount(0);
     } finally {
@@ -159,4 +162,15 @@ test("the footer opens the magazine without replacing the document", async ({ pa
   await expect(page).toHaveURL(/\/blog$/);
   await expect(page.locator("main h1, h1").first()).toBeVisible();
   expect(await page.evaluate(() => performance.timeOrigin)).toBe(documentTime);
+});
+
+test("public hamrahi API returns real list data with pagination", async ({ request }) => {
+  const response = await request.get("/api/hamrahi?page=1&limit=8&sort=suggested");
+  expect(response.status()).toBe(200);
+  const data = await response.json();
+  expect(Array.isArray(data.items)).toBe(true);
+  expect(typeof data.total).toBe("number");
+  expect(data.total).toBeGreaterThanOrEqual(data.items.length);
+  expect(data.items.length).toBeLessThanOrEqual(8);
+  if (data.total > 0) expect(data.items.length).toBeGreaterThan(0);
 });
