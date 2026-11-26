@@ -3,22 +3,13 @@ import { NextResponse } from "next/server";
 import { dbListHamrahiPage } from "@/lib/data/campaigns";
 import { getEntityStatesForSlugs } from "@/lib/data/interactions";
 import { getSessionUserId } from "@/lib/auth/session";
+import { isDatabaseSchemaDriftError } from "@/lib/db/schema-compat";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-function isMigrationError(error: unknown) {
-  const code =
-    error && typeof error === "object" && "code" in error
-      ? String(error.code)
-      : "";
-  if (["P2010", "P2021", "P2022"].includes(code)) return true;
-  const message = error instanceof Error ? error.message : String(error ?? "");
-  return /does not exist|unknown column|undefined column|relation .* does not exist/i.test(message);
-}
-
 function errorResponse(error: unknown, requestId: string) {
-  const migrationRequired = isMigrationError(error);
+  const migrationRequired = isDatabaseSchemaDriftError(error);
   console.error("GET /api/hamrahi failed", {
     requestId,
     migrationRequired,
@@ -30,7 +21,7 @@ function errorResponse(error: unknown, requestId: string) {
       ok: false,
       code: migrationRequired ? "DATABASE_MIGRATION_REQUIRED" : "HAMRAHI_LIST_FAILED",
       error: migrationRequired
-        ? "سرویس همراهی در حال به‌روزرسانی دیتابیس است. لطفاً چند دقیقه دیگر دوباره تلاش کن."
+        ? "در حال حاضر دریافت همراهی‌ها ممکن نیست. لطفاً دوباره تلاش کن."
         : "دریافت همراهی‌ها از سرور ناموفق بود.",
       requestId,
     },
