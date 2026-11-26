@@ -57,10 +57,12 @@ function normalizedCommentType(value: string | null | undefined) {
   if (["products", "product"].includes(text)) return "product";
   if (["campaigns", "campaign", "hamrahi"].includes(text)) return "campaign";
   if (["needs", "need", "ideas", "idea"].includes(text)) return "need";
+  if (["articles", "article", "blog"].includes(text)) return "article";
   return text;
 }
 
-function discussionEntity(row: { productId: string | null; campaignId: string | null; needId: string | null }) {
+function discussionEntity(row: { productId: string | null; campaignId: string | null; needId: string | null; articleId: string | null }) {
+  if (row.articleId) return { entityType: "article", entityId: row.articleId };
   if (row.campaignId) return { entityType: "campaign", entityId: row.campaignId };
   if (row.productId) return { entityType: "product", entityId: row.productId };
   if (row.needId) return { entityType: "need", entityId: row.needId };
@@ -564,6 +566,7 @@ async function discussionPage(options: QueryOptions): Promise<AdminCorePage> {
             { product: { is: { title: { contains: q, mode: "insensitive" } } } },
             { campaign: { is: { title: { contains: q, mode: "insensitive" } } } },
             { need: { is: { title: { contains: q, mode: "insensitive" } } } },
+            { article: { is: { title: { contains: q, mode: "insensitive" } } } },
           ],
         }
       : {}),
@@ -571,8 +574,9 @@ async function discussionPage(options: QueryOptions): Promise<AdminCorePage> {
     ...(entityType === "product" ? { productId: options.entityId || { not: null } } : {}),
     ...(entityType === "campaign" ? { campaignId: options.entityId || { not: null } } : {}),
     ...(entityType === "need" ? { needId: options.entityId || { not: null } } : {}),
+    ...(entityType === "article" ? { articleId: options.entityId || { not: null } } : {}),
     ...(!entityType && options.entityId
-      ? { OR: [{ productId: options.entityId }, { campaignId: options.entityId }, { needId: options.entityId }] }
+      ? { OR: [{ productId: options.entityId }, { campaignId: options.entityId }, { needId: options.entityId }, { articleId: options.entityId }] }
       : {}),
   };
   const [rows, total] = await Promise.all([
@@ -583,6 +587,7 @@ async function discussionPage(options: QueryOptions): Promise<AdminCorePage> {
         product: { select: { title: true, slug: true } },
         campaign: { select: { title: true, slug: true } },
         need: { select: { title: true, slug: true } },
+        article: { select: { title: true, slug: true } },
         replies: {
           orderBy: { createdAt: "desc" },
           take: 5,
@@ -610,7 +615,7 @@ async function discussionPage(options: QueryOptions): Promise<AdminCorePage> {
     pageSize: options.pageSize,
     data: rows.map((row) => {
       const relation = discussionEntity(row);
-      const entity = row.campaign ?? row.product ?? row.need;
+      const entity = row.article ?? row.campaign ?? row.product ?? row.need;
       return {
         id: row.id,
         title: `${row.tag || "گفت‌وگو"} · ${entity?.title || relation.entityId || "بدون مقصد"}`,
