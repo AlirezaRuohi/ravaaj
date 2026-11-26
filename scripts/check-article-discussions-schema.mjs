@@ -20,7 +20,7 @@ export async function checkArticleDiscussionsSchema(prisma) {
           AND confrelid = to_regclass(format('%I.articles', current_schema()))
           AND conname = 'discussions_articleId_fkey' AND contype = 'f' AND convalidated
       ) AS "articleForeignKey",
-      to_regclass(format('%I.discussions_articleId_moderationStatus_createdAt_id_idx', current_schema())) IS NOT NULL AS "articleIndex"
+      to_regclass(format('%I.%I', current_schema(), 'discussions_articleId_moderationStatus_createdAt_id_idx')) IS NOT NULL AS "articleIndex"
   `;
   if (!schema?.history || !schema.articleColumn || !schema.articleForeignKey || !schema.articleIndex) {
     return { ready: false, reason: "article-discussion-schema-incomplete" };
