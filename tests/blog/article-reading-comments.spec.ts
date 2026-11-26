@@ -26,3 +26,24 @@ test("blog cards show publication date and reading time; article has a readable 
   const unauthorized = await request.post(endpoint, { data: { text: "دیدگاه آزمایشی مهمان" } });
   expect(unauthorized.status()).toBe(401);
 });
+
+test("article card date, duration and read action stay on one line at desktop and mobile widths", async ({ page }) => {
+  for (const width of [1280, 768, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/blog");
+    const footer = page.locator("[data-article-card-details]").first();
+    await expect(footer).toBeVisible();
+    await expect(footer.locator("[data-article-card-read]")).toBeVisible();
+    const geometry = await footer.evaluate((element) => {
+      const bounds = element.getBoundingClientRect();
+      const children = Array.from(element.children).map((child) => child.getBoundingClientRect());
+      const centers = children.map((rect) => rect.top + rect.height / 2);
+      return {
+        count: children.length,
+        aligned: Math.max(...centers) - Math.min(...centers) <= 1,
+        fits: children.every((rect) => rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1),
+      };
+    });
+    expect(geometry).toEqual({ count: 3, aligned: true, fits: true });
+  }
+});
