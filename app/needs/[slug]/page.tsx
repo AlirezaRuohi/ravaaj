@@ -21,7 +21,7 @@ export default async function NeedPage({ params }: { params: Promise<{ slug: str
     notFound();
   }
   return (
-    <Suspense fallback={<RouteLoading kind="detail" label="در حال بارگذاری جزئیات نیاز…" />}>
+    <Suspense fallback={<RouteLoading kind="need-detail" label="در حال بارگذاری جزئیات نیاز…" />}>
       <NeedPageContent need={need} viewerUserId={viewerUserId} />
     </Suspense>
   );
