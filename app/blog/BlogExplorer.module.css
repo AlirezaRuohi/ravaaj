@@ -335,7 +335,7 @@
 
 .articleCard {
   display: flex;
-  min-height: 480px;
+  min-height: 0;
   flex-direction: column;
   overflow: hidden;
   border: 1px solid var(--category-border);
@@ -396,17 +396,17 @@
 .articleCard p {
   margin: 12px 0 0;
   color: var(--muted);
-  font-size: 13px;
-  font-weight: 650;
-  line-height: 1.95;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.9;
 }
 
 .cardFooter {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-top: auto;
-  padding-top: 24px;
+  margin-top: 0;
+  padding-top: 16px;
   color: var(--category-strong);
   font-size: 12px;
   font-weight: 900;
@@ -690,4 +690,22 @@
   .pageNumber:active {
     transform: none;
   }
+}
+
+.cardDetails {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: auto;
+  padding-top: 20px;
+  color: #475569;
+  font-size: 13px;
+  font-weight: 600;
+}
+.cardDetails > span { display: inline-flex; align-items: center; gap: 6px; }
+.cardDetails svg { width: 16px; height: 16px; flex: none; }
+@media (max-width: 420px) {
+  .cardContent { padding: 16px; }
+  .cardDetails { gap: 8px 12px; }
 }
