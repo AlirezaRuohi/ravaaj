@@ -50,5 +50,5 @@ function renderNode(node:RichNode,key:number):React.ReactNode{
 }
 export function ArticleRichContent({document}:{document:RichNode}){
   const safe=validateRichDoc(document);
-  return <div dir="rtl" lang="fa" className="space-y-5 leading-9 [&_a]:text-violet-700 [&_a]:underline [&_img]:mx-auto">{renderNode(safe,0)}</div>;
+  return <div dir="rtl" lang="fa" className="space-y-5 leading-[inherit] [&_a]:text-violet-700 [&_a]:underline [&_img]:mx-auto">{renderNode(safe,0)}</div>;
 }
