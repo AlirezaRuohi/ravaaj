@@ -38,6 +38,7 @@ test("slow navigation shows feedback, retains the header and clears on commit", 
     await visibleLink(page, "/products").click({ noWaitAfter: true });
     await expect(page.locator(progress)).toBeVisible();
     await expect(page.locator(`${skeleton}[data-route-loading="list"]`)).toBeVisible();
+    await expect(page.locator(`${skeleton} [data-skeleton-layout="products-grid"]`)).toBeVisible();
     await expect(page.locator("header").first()).toBeVisible();
     await expect.poll(hold.requests).toBeGreaterThan(0);
     hold.unblock();
@@ -173,4 +174,22 @@ test("public hamrahi API returns real list data with pagination", async ({ reque
   expect(data.total).toBeGreaterThanOrEqual(data.items.length);
   expect(data.items.length).toBeLessThanOrEqual(8);
   if (data.total > 0) expect(data.items.length).toBeGreaterThan(0);
+});
+
+test("public destinations use distinct layouts under slow navigation", async ({ page }) => {
+  for (const [path, layout] of [["/products", "products-grid"], ["/needs", "needs-grid"], ["/hamrahi", "campaign-grid"], ["/blog", "magazine-grid"], ["/weekly-discovery", "weekly-ranking"]]) {
+    const hold = await pausePageResponse(page, path);
+    try {
+      await page.goto("/");
+      await waitForLinkHydration(page, path);
+      await visibleLink(page, path).click({ noWaitAfter: true });
+      await expect(page.locator(`[data-navigation-placeholder] [data-skeleton-layout="${layout}"], main [data-skeleton-layout="${layout}"]`).first()).toBeVisible();
+      hold.unblock();
+      await expect(page).toHaveURL((url) => url.pathname === path);
+      await expect(page.locator(progress)).toHaveCount(0);
+    } finally {
+      hold.unblock();
+      await page.unrouteAll({ behavior: "wait" });
+    }
+  }
 });
