@@ -390,8 +390,8 @@
 }
 
 .articleShell {
-  /* Match the shared header: max-w-[1500px] px-3 sm:px-5 lg:px-8. */
-  width: min(100%, 1500px);
+  /* Center a comfortable reading column; retain responsive site gutters. */
+  width: min(100%, 1200px);
   margin-inline: auto;
   padding: 138px 12px 90px;
 }
