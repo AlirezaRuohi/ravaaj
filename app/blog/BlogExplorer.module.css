@@ -401,21 +401,6 @@
   line-height: 1.9;
 }
 
-.cardFooter {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 0;
-  padding-top: 16px;
-  color: var(--category-strong);
-  font-size: 12px;
-  font-weight: 900;
-}
-
-.cardFooter svg {
-  width: 16px;
-  height: 16px;
-}
 
 .emptyState {
   display: grid;
@@ -692,20 +677,42 @@
   }
 }
 
+.cardContent {
+  container-type: inline-size;
+}
+
 .cardDetails {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 8px 16px;
+  justify-content: space-between;
+  gap: 6px;
   margin-top: auto;
-  padding-top: 20px;
+  padding-top: 14px;
   color: #475569;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
 }
-.cardDetails > span { display: inline-flex; align-items: center; gap: 6px; }
-.cardDetails svg { width: 16px; height: 16px; flex: none; }
+.articleCard p { margin-bottom: 16px; }
+.cardDetails { border-top: 1px solid #ebe7f3; }
+.cardDetails > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+.cardDetails svg { width: 14px; height: 14px; flex: none; }
+.cardDetails .cardFooter { color: var(--category-strong); font-weight: 900; margin-inline-start: auto; }
+@container (max-width: 340px) {
+  .cardDetails { font-size: 11px; gap: 5px; }
+  .cardDetails > span { gap: 3px; }
+  .cardDetails svg { width: 12px; height: 12px; }
+  .cardDetails .cardFooter svg { display: none; }
+}
+@container (max-width: 265px) {
+  .cardDetails svg { display: none; }
+}
 @media (max-width: 420px) {
-  .cardContent { padding: 16px; }
-  .cardDetails { gap: 8px 12px; }
+  .cardContent { padding: 12px; }
 }
