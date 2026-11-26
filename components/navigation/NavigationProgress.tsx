@@ -153,17 +153,17 @@ export function NavigationProgress() {
     <>
       <Suspense fallback={null}><NavigationCommit onCommit={notifyCommit} /></Suspense>
       {bar ? (
-        <div data-navigation-progress role="status" className="pointer-events-none fixed inset-x-0 top-0 z-[1000] h-[3px] bg-violet-700 motion-safe:animate-pulse dark:bg-violet-400">
+        <div data-navigation-progress role="status" className="pointer-events-none fixed inset-x-0 top-0 z-[1000] h-[3px] bg-violet-700 motion-safe:animate-pulse">
           {!placeholder ? <span className="sr-only">در حال باز کردن صفحه…</span> : null}
         </div>
       ) : null}
       {placeholder ? (
-        <div data-navigation-placeholder className="pointer-events-none fixed inset-x-0 bottom-0 top-16 z-40 overflow-hidden bg-[#fbf9ff] sm:top-[72px] xl:top-[84px] dark:bg-slate-950">
+        <div data-navigation-placeholder className="pointer-events-none fixed inset-x-0 bottom-0 top-16 z-40 overflow-hidden bg-[#fbf9ff] sm:top-[72px] xl:top-[84px]">
           <RouteLoading {...placeholder} />
         </div>
       ) : null}
       {failure ? (
-        <aside data-navigation-delay role="alert" dir="rtl" className="fixed inset-x-4 bottom-4 z-[1001] mx-auto flex max-w-lg flex-wrap items-center justify-between gap-3 rounded-2xl border border-violet-200 bg-white p-4 text-sm text-slate-900 shadow-xl dark:border-violet-900 dark:bg-slate-900 dark:text-slate-100">
+        <aside data-navigation-delay role="alert" dir="rtl" className="fixed inset-x-4 bottom-4 z-[1001] mx-auto flex max-w-lg flex-wrap items-center justify-between gap-3 rounded-2xl border border-violet-200 bg-white p-4 text-sm text-slate-900 shadow-xl">
           <span>{failure.offline ? "ارتباط اینترنت قطع شد." : "باز کردن صفحه بیش از حد معمول طول کشیده است."}</span>
           <a href={failure.href} className="rounded-lg bg-violet-700 px-3 py-2 font-bold text-white">تلاش دوباره</a>
           <button type="button" onClick={() => setFailure(null)}>بستن</button>
