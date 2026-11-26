@@ -1839,6 +1839,10 @@ async function deleteRecord(entity: EntityKind, id: string, params: ActionParams
 }
 
 async function currentActionStatus(entity: EntityKind, id: string) {
+  if (entity === "comments") {
+    const comment = await prisma.discussion.findUnique({ where: { id }, select: { moderationStatus: true } });
+    if (comment) return { status: comment.moderationStatus };
+  }
   if (CORE_ENTITIES.includes(entity)) {
     const delegate = CORE_DELEGATE[entity];
     return delegate ? delegate.find(id) : null;
@@ -1937,6 +1941,12 @@ export async function applyAction(params: ActionParams) {
     const ok = await deleteRecord(entity, id, params);
     if (!ok) return { notFound: true as const };
     afterStatus = "deleted";
+  } else if (entity === "comments" && await prisma.discussion.findUnique({ where: { id }, select: { id: true } })) {
+    const current = await prisma.discussion.findUnique({ where: { id }, select: { moderationStatus: true } });
+    if (!current) return { notFound: true as const };
+    beforeStatus = current.moderationStatus;
+    afterStatus = normalizeCommentStatus(params.nextStatus || nextStatusFor(entity, beforeStatus));
+    await prisma.discussion.update({ where: { id }, data: { moderationStatus: afterStatus, deletedAt: afterStatus === "removed" ? new Date() : null } });
   } else if (CORE_ENTITIES.includes(entity)) {
     if (entity === "campaigns" && params.decisionType === "publish") {
       const current = await prisma.campaign.findUnique({ where: { id }, select: { status: true, lifecycleStatus: true } });
