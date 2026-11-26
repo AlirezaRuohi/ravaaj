@@ -51,6 +51,7 @@ if (isProductionDeployment) {
   run(process.execPath, ["scripts/reconcile-production-migrations.mjs"]);
   run(executable("prisma"), ["migrate", "deploy"]);
   run(process.execPath, ["scripts/check-service-consultation-schema.mjs"]);
+  run(process.execPath, ["scripts/check-article-discussions-schema.mjs"]);
   run(executable("tsx"), ["scripts/verify-public-data-api-lockdown.ts"]);
   run(executable("tsx"), ["scripts/repair-personal-workspace-provisioning.ts"]);
   run(executable("tsx"), ["scripts/repair-legacy-card-transfer-billing-workspaces.ts"]);
