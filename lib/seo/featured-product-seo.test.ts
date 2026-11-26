@@ -6,6 +6,7 @@ const cases = [
   ["کوییز-آف-ترونز-quiz-of-thrones", "کوییز آف ترونز | Quiz of thrones", "دانستنی"],
   ["زرین-چارت", "زرین چارت", "طلا"],
   ["فولیتا", "فولیتا", "هوش مصنوعی"],
+  ["تمشک-فلو", "تمشک فلو", "اتوماسیون"],
 ] as const;
 
 test("each verified product gets distinct search-intent metadata and meaningful copy", () => {
@@ -29,4 +30,14 @@ test("exact slug AND verified product identity are both required", () => {
   assert.equal(getFeaturedProductSeo("زرین-چارت", "محصول نامرتبط"), undefined);
   assert.equal(getFeaturedProductSeo("unknown", "محصول جدید"), undefined);
   assert.ok(getFeaturedProductSeo("زرین-چارت", "زرین‌چارت"));
+});
+
+test("Tameshk Flow metadata describes automation and distinguishes product identity", () => {
+  const item = getFeaturedProductSeo("تمشک-فلو", "تمشک‌فلو");
+  assert.ok(item);
+  assert.ok(item.title.includes("n8n"));
+  assert.ok(item.description.includes("Tameshk Flow"));
+  assert.ok(item.description.includes("بدون نیاز به سرور شخصی"));
+  assert.equal(getFeaturedProductSeo("تمشک-فلو", "محصول دیگر"), undefined);
+  assert.equal(getFeaturedProductSeo("تمشک-فلو-آزمایشی", "تمشک فلو"), undefined);
 });
