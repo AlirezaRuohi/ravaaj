@@ -220,17 +220,16 @@ export default function BlogExplorer({ articles, categories }: BlogExplorerProps
               <div className={styles.cardContent}>
                 <div className={styles.cardMeta}>
                   <span className={styles.cardCategory}>{article.category}</span>
-                  
                 </div>
                 <h3>{article.title}</h3>
                 <p>{article.excerpt}</p>
                 <div className={styles.cardDetails} data-article-card-details>
                   <span><CalendarDays aria-hidden="true" /><time dateTime={article.publishedAt}>{new Intl.DateTimeFormat("fa-IR", { year: "numeric", month: "long", day: "numeric", timeZone: "Asia/Tehran" }).format(new Date(article.publishedAt))}</time></span>
                   <span><Clock aria-hidden="true" />{article.readTime}</span>
-                </div>
-                <div className={styles.cardFooter}>
-                  خواندن مقاله
-                  <ArrowLeft aria-hidden="true" />
+                  <span className={styles.cardFooter} data-article-card-read>
+                    خواندن مقاله
+                    <ArrowLeft aria-hidden="true" />
+                  </span>
                 </div>
               </div>
             </Link>
