@@ -78,7 +78,7 @@ function normalizeRiskLevel(value: unknown): string {
 }
 function normalizeEntityType(value: unknown): string {
   const type = cleanStr(value) || "product";
-  return ["product", "campaign", "need", "idea", "user", "creator"].includes(type) ? type : "product";
+  return ["product", "campaign", "need", "idea", "user", "creator", "article"].includes(type) ? type : "product";
 }
 function stripUndefined(record: AnyRecord): AnyRecord {
   return Object.fromEntries(Object.entries(record).filter(([, value]) => value !== undefined));
@@ -95,7 +95,11 @@ export async function writeAdminRecordAudit(
 async function resolveCoreDiscussionTarget(entityTypeValue: unknown, entityIdValue: unknown) {
   const entityType = normalizeEntityType(entityTypeValue);
   const entityId = cleanStr(entityIdValue);
-  if (!entityId || !["product", "campaign", "need"].includes(entityType)) return null;
+  if (!entityId || !["product", "campaign", "need", "article"].includes(entityType)) return null;
+  if (entityType === "article") {
+    const row = await prisma.article.findFirst({ where: { OR: [{ id: entityId }, { slug: entityId }] }, select: { id: true, title: true, slug: true } });
+    return row ? { entityType, entityId: row.id, entityTitle: row.title, entitySlug: row.slug, relation: { articleId: row.id } } : null;
+  }
   if (entityType === "product") {
     const row = await prisma.product.findFirst({ where: { OR: [{ id: entityId }, { slug: entityId }] }, select: { id: true, title: true, slug: true } });
     return row ? { entityType, entityId: row.id, entityTitle: row.title, entitySlug: row.slug, relation: { productId: row.id } } : null;
@@ -167,8 +171,8 @@ export async function createAdminComment(body: Record<string, unknown>, ctx: Adm
   if (!entityId) return { ok: false, status: 400, error: "شناسه موجودیت مقصد الزامی است." };
 
   const coreTarget = await resolveCoreDiscussionTarget(body.entityType, entityId);
-  if (["product", "campaign", "need"].includes(normalizeEntityType(body.entityType)) && !coreTarget) {
-    return { ok: false, status: 404, error: "محصول، نیاز یا همراهی مقصد پیدا نشد." };
+  if (["product", "campaign", "need", "article"].includes(normalizeEntityType(body.entityType)) && !coreTarget) {
+    return { ok: false, status: 404, error: "موجودیت مقصد پیدا نشد." };
   }
   if (coreTarget) {
     const authorId = cleanStr(body.authorUserId ?? body.userId);
@@ -419,13 +423,14 @@ export async function updateAdminComment(id: string, body: Record<string, unknow
       product: { select: { id: true, title: true, slug: true } },
       campaign: { select: { id: true, title: true, slug: true } },
       need: { select: { id: true, title: true, slug: true } },
+      article: { select: { id: true, title: true, slug: true } },
     },
   });
   if (core) {
     const status = body.status !== undefined || body.moderationStatus !== undefined ? normalizeCommentStatus(body.status ?? body.moderationStatus) : core.moderationStatus;
     const question = body.body !== undefined ? cleanStr(body.body) : core.question;
     if (!question) return { ok: false, status: 400, error: "متن کامنت نمی‌تواند خالی باشد." };
-    const beforeTarget = core.campaign ? { entityType: "campaign", entityId: core.campaign.id, entityTitle: core.campaign.title, entitySlug: core.campaign.slug } : core.product ? { entityType: "product", entityId: core.product.id, entityTitle: core.product.title, entitySlug: core.product.slug } : core.need ? { entityType: "need", entityId: core.need.id, entityTitle: core.need.title, entitySlug: core.need.slug } : null;
+    const beforeTarget = core.article ? { entityType: "article", entityId: core.article.id, entityTitle: core.article.title, entitySlug: core.article.slug } : core.campaign ? { entityType: "campaign", entityId: core.campaign.id, entityTitle: core.campaign.title, entitySlug: core.campaign.slug } : core.product ? { entityType: "product", entityId: core.product.id, entityTitle: core.product.title, entitySlug: core.product.slug } : core.need ? { entityType: "need", entityId: core.need.id, entityTitle: core.need.title, entitySlug: core.need.slug } : null;
     const before = coreDiscussionAdminRow(core, beforeTarget);
     const updated = await prisma.discussion.update({
       where: { id: core.id },
@@ -504,10 +509,11 @@ export async function deleteAdminComment(id: string, ctx: AdminRecordMutationCon
       product: { select: { id: true, title: true, slug: true } },
       campaign: { select: { id: true, title: true, slug: true } },
       need: { select: { id: true, title: true, slug: true } },
+      article: { select: { id: true, title: true, slug: true } },
     },
   });
   if (core) {
-    const target = core.campaign ? { entityType: "campaign", entityId: core.campaign.id, entityTitle: core.campaign.title, entitySlug: core.campaign.slug } : core.product ? { entityType: "product", entityId: core.product.id, entityTitle: core.product.title, entitySlug: core.product.slug } : core.need ? { entityType: "need", entityId: core.need.id, entityTitle: core.need.title, entitySlug: core.need.slug } : null;
+    const target = core.article ? { entityType: "article", entityId: core.article.id, entityTitle: core.article.title, entitySlug: core.article.slug } : core.campaign ? { entityType: "campaign", entityId: core.campaign.id, entityTitle: core.campaign.title, entitySlug: core.campaign.slug } : core.product ? { entityType: "product", entityId: core.product.id, entityTitle: core.product.title, entitySlug: core.product.slug } : core.need ? { entityType: "need", entityId: core.need.id, entityTitle: core.need.title, entitySlug: core.need.slug } : null;
     const before = coreDiscussionAdminRow(core, target);
     await prisma.discussion.update({ where: { id: core.id }, data: { moderationStatus: "removed", deletedAt: new Date(), editedAt: new Date() } });
     await writeAdminRecordAudit(ctx, { actionType: "comment_remove", targetEntity: "comments", targetId: recordId, before, after: { ...before, status: "removed", moderationStatus: "removed", deleted: true }, reason: cleanStr(reason) || "حذف گفت‌وگو توسط ادمین" });
