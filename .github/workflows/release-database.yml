@@ -83,6 +83,8 @@ jobs:
         run: yarn db:release
       - name: Check service schema on the runtime database
         run: node scripts/check-service-consultation-schema.mjs
+      - name: Check article discussion schema on the runtime database
+        run: node scripts/check-article-discussions-schema.mjs
       - name: Rawag Plus production preflight
         run: yarn rawag-plus:preflight:production
       - name: Confirm database migration status
