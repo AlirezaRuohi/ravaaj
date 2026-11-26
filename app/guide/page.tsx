@@ -78,6 +78,14 @@ const guideCards: GuideCard[] = [
     tone: "teal",
   },
   {
+    title: "مقایسه تمشک فلو و n8n",
+    description: "اتوماسیون ابری و نصب شخصی را با معیارهای هزینه، نگهداری، اتصال‌ها و کنترل داده مقایسه کن.",
+    icon: Compass,
+    href: "/guide/tameshk-flow-vs-n8n",
+    steps: "مقایسه مستند",
+    tone: "teal",
+  },
+  {
     title: "ثبت نیاز",
     description: "نیازت را ثبت کن تا دیگران درباره آن نظر بدهند و همراه شوند.",
     icon: Lightbulb,
