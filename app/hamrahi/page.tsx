@@ -189,7 +189,7 @@ async function HamrahiPageContent() {
 
 export default function HamrahiPage() {
   return (
-    <Suspense fallback={<RouteLoading kind="list" label="در حال بارگذاری همراهی‌ها…" />}>
+    <Suspense fallback={<RouteLoading kind="campaigns" label="در حال بارگذاری همراهی‌ها…" />}>
       <HamrahiPageContent />
     </Suspense>
   );
