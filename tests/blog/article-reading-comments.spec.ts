@@ -47,3 +47,19 @@ test("article card date, duration and read action stay on one line at desktop an
     expect(geometry).toEqual({ count: 3, aligned: true, fits: true });
   }
 });
+
+test("article content edges match the public header panel on desktop and mobile", async ({ page }) => {
+  for (const width of [1600, 1280, 768, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/blog");
+    await page.locator("a").filter({ has: page.locator("[data-article-card-details]") }).first().click();
+    const panel = page.locator("#site-header .ravaj-header-panel");
+    const body = page.locator("[data-article-reading-body]");
+    await expect(panel).toBeVisible();
+    await expect(body).toBeVisible();
+    await expect.poll(async () => {
+      const [h, b] = await Promise.all([panel.boundingBox(), body.boundingBox()]);
+      return h && b ? Math.max(Math.abs(h.x - b.x), Math.abs(h.x + h.width - b.x - b.width)) : Infinity;
+    }).toBeLessThanOrEqual(1);
+  }
+});

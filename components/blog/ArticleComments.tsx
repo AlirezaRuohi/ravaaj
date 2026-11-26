@@ -7,9 +7,13 @@ type CommentPage = { comments: Comment[]; nextCursor: string | null };
 const dateFormat = new Intl.DateTimeFormat("fa-IR", { year: "numeric", month: "long", day: "numeric", timeZone: "Asia/Tehran" });
 
 async function fetchComments(endpoint: string, signal?: AbortSignal): Promise<CommentPage> {
-  const response = await fetch(endpoint, { cache: "no-store", signal });
-  if (!response.ok) throw new Error("دریافت دیدگاه‌ها انجام نشد.");
-  return response.json();
+  const timeout = AbortSignal.timeout(12_000);
+  const response = await fetch(endpoint, { cache: "no-store", signal: signal ? AbortSignal.any([signal, timeout]) : timeout });
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !Array.isArray(data?.comments) || (data.nextCursor !== null && typeof data.nextCursor !== "string")) {
+    throw new Error("دریافت دیدگاه‌ها انجام نشد.");
+  }
+  return data as CommentPage;
 }
 
 export function ArticleComments({ slug }: { slug: string }) {
@@ -51,7 +55,7 @@ export function ArticleComments({ slug }: { slug: string }) {
     setFeedback("");
     setSubmitError("");
     try {
-      const response = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: text.trim() }) });
+      const response = await fetch(endpoint, { method: "POST", signal: AbortSignal.timeout(15_000), headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: text.trim() }) });
       const result = await response.json();
       if (!response.ok) throw new Error(result.message || "ثبت دیدگاه انجام نشد.");
       setText("");

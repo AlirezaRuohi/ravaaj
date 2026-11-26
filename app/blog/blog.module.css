@@ -390,9 +390,10 @@
 }
 
 .articleShell {
-  width: min(100% - 40px, 920px);
+  /* Match the shared header: max-w-[1500px] px-3 sm:px-5 lg:px-8. */
+  width: min(100%, 1500px);
   margin-inline: auto;
-  padding: 138px 0 90px;
+  padding: 138px 12px 90px;
 }
 
 .backLink {
@@ -548,8 +549,7 @@
 @media (max-width: 640px) {
   .hero,
   .categorySection,
-  .articlesSection,
-  .articleShell {
+  .articlesSection {
     width: min(100% - 28px, 1280px);
   }
 
@@ -600,4 +600,11 @@
     font-size: 17px;
   }
   .articleBody { font-size: 17px; padding: 20px; border-radius: 18px; }
+}
+
+@media (min-width: 640px) {
+  .articleShell { padding-inline: 20px; }
+}
+@media (min-width: 1024px) {
+  .articleShell { padding-inline: 32px; }
 }
