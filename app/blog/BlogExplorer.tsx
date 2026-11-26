@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useDeferredValue, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Search, X } from "lucide-react";
+import { ArrowLeft, CalendarDays, Clock, Search, X } from "lucide-react";
 import { RuntimeImage } from "@/components/media/RuntimeImage";
 import { getBlogArticleImagePath } from "./articleSeo";
 import type { BlogCategory, BlogCategoryKey } from "./articles";
@@ -15,6 +15,7 @@ export type BlogArticleCard = {
   category: string;
   categoryKey: BlogCategoryKey;
   readTime: string;
+  publishedAt: string;
   coverImage?: string;
 };
 
@@ -219,10 +220,14 @@ export default function BlogExplorer({ articles, categories }: BlogExplorerProps
               <div className={styles.cardContent}>
                 <div className={styles.cardMeta}>
                   <span className={styles.cardCategory}>{article.category}</span>
-                  <span>{article.readTime}</span>
+                  
                 </div>
                 <h3>{article.title}</h3>
                 <p>{article.excerpt}</p>
+                <div className={styles.cardDetails} data-article-card-details>
+                  <span><CalendarDays aria-hidden="true" /><time dateTime={article.publishedAt}>{new Intl.DateTimeFormat("fa-IR", { year: "numeric", month: "long", day: "numeric", timeZone: "Asia/Tehran" }).format(new Date(article.publishedAt))}</time></span>
+                  <span><Clock aria-hidden="true" />{article.readTime}</span>
+                </div>
                 <div className={styles.cardFooter}>
                   خواندن مقاله
                   <ArrowLeft aria-hidden="true" />
