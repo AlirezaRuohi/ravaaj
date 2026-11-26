@@ -49,7 +49,7 @@ import { validateCampaignSubmission } from "@/lib/campaign-submission-validation
 
 export const PUBLIC_CAMPAIGN_STATUSES: ReviewStatus[] = [ReviewStatus.approved, ReviewStatus.published];
 type JsonRecord = Record<string, unknown>;
-type CampaignRow = Prisma.CampaignGetPayload<{ include: { creator: { select: { name: true; avatar: true; creator: { select: { verification: true; status: true } } } }; ownerWorkspace: { include: { organization: true; creatorProfile: true } }; rewardTiers: true; mediaItems: true } }>;
+type CampaignRow = Prisma.CampaignGetPayload<{ select: typeof publicCampaignSelect }>;
 type PaymentSignal = { campaignId: string | null; userId: string | null; amount: number; createdAt: Date; metadata?: Prisma.JsonValue | null; campaignOrder?: { rewardShippingCost: number } | null; user?: { name: string | null } | null };
 type CampaignLinkedItems = Pick<HamrahiSummary, "linkedNeed" | "linkedProduct">;
 type LinkedNeedRow = {
@@ -409,8 +409,6 @@ async function buildHamrahi(
   };
 }
 
-const campaignOwnerInclude = { creator: { select: { name: true, avatar: true, creator: { select: { verification: true, status: true } } } }, ownerWorkspace: { include: { organization: true, creatorProfile: true } }, rewardTiers: { where: { active: true }, orderBy: { sortOrder: "asc" } }, mediaItems: { orderBy: { sortOrder: "asc" } } } satisfies Prisma.CampaignInclude;
-
 // Public Hamrahi pages must survive rolling deployments where the application
 // is newer than the database migration. Keep a legacy projection that never
 // asks PostgreSQL for Workspace/revenue columns introduced by the new schema.
@@ -454,21 +452,25 @@ const legacyPublicCampaignSelect = {
   mediaItems: { orderBy: { sortOrder: "asc" } },
 } satisfies Prisma.CampaignSelect;
 
+// Public reads must not select newly added submission/idempotency or fee columns.
+const publicCampaignSelect = {
+  ...legacyPublicCampaignSelect,
+  ownerWorkspaceId: true,
+  ownerWorkspace: { select: {
+    displayName: true,
+    avatar: true,
+    organization: { select: { organizationType: true } },
+    creatorProfile: { select: { verification: true, status: true } },
+  } },
+} satisfies Prisma.CampaignSelect;
+
 function hydrateLegacyCampaignRow(row: Prisma.CampaignGetPayload<{ select: typeof legacyPublicCampaignSelect }>): CampaignRow {
-  return {
-    ...row,
-    ownerWorkspaceId: null,
-    ownerWorkspace: null,
-    createdByUserId: null,
-    platformFeeBps: Math.max(0, Math.round((row.feePercent || 0) * 100)),
-    feePolicyVersion: null,
-    feeAcceptedAt: null,
-  } as CampaignRow;
+  return { ...row, ownerWorkspaceId: null, ownerWorkspace: null };
 }
 
 async function findPublicCampaignBySlugCompat(slug: string): Promise<CampaignRow | null> {
   try {
-    return await prisma.campaign.findUnique({ where: { slug }, include: campaignOwnerInclude });
+    return await prisma.campaign.findUnique({ where: { slug }, select: publicCampaignSelect });
   } catch (error) {
     if (!isDatabaseSchemaDriftError(error)) throw error;
     console.warn("[hamrahi:detail] workspace schema unavailable; using legacy campaign projection");
@@ -567,6 +569,7 @@ async function loadPublicHamrahiPage(query: CampaignListQuery) {
   try {
     [idRows, countRows] = await queryIds(true);
   } catch (error) {
+    if (!isDatabaseSchemaDriftError(error)) throw error;
     // During a rolling deploy the new app can briefly reach the old DB schema.
     // Public discovery should fall back to legacy ownership instead of becoming empty.
     console.warn("[hamrahi:list] workspace columns unavailable; using legacy public ownership query", error);
@@ -581,7 +584,7 @@ async function loadPublicHamrahiPage(query: CampaignListQuery) {
   }
 
   const rows: CampaignRow[] = workspaceAware
-    ? await prisma.campaign.findMany({ where: { id: { in: ids }, status: { in: PUBLIC_CAMPAIGN_STATUSES }, lifecycleStatus: { in: [...PUBLIC_CAMPAIGN_LIFECYCLES] } }, include: campaignOwnerInclude })
+    ? await prisma.campaign.findMany({ where: { id: { in: ids }, status: { in: PUBLIC_CAMPAIGN_STATUSES }, lifecycleStatus: { in: [...PUBLIC_CAMPAIGN_LIFECYCLES] } }, select: publicCampaignSelect })
     : (await prisma.campaign.findMany({ where: { id: { in: ids }, status: { in: PUBLIC_CAMPAIGN_STATUSES }, lifecycleStatus: { in: [...PUBLIC_CAMPAIGN_LIFECYCLES] } }, select: legacyPublicCampaignSelect })).map(hydrateLegacyCampaignRow);
 
   const rowById = new Map(rows.map((row) => [row.id, row] as const));
