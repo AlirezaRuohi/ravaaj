@@ -1284,6 +1284,8 @@ model Discussion {
   campaign         Campaign? @relation(fields: [campaignId], references: [id], onDelete: Cascade)
   needId           String?
   need             Need?     @relation(fields: [needId], references: [id], onDelete: Cascade)
+  articleId        String?
+  article          Article?  @relation(fields: [articleId], references: [id], onDelete: Cascade)
   workspaceId      String?
   workspace        Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   userId           String?
@@ -1305,6 +1307,7 @@ model Discussion {
   @@index([campaignId])
   @@index([needId])
   @@index([workspaceId])
+  @@index([articleId, moderationStatus, createdAt, id])
   @@map("discussions")
 }
 
@@ -2628,6 +2631,7 @@ model Article {
   slugAliases      ArticleSlugAlias[]
   media            ArticleMedia[]
   analyticsVisits  ArticleAnalyticsVisit[]
+  discussions      Discussion[]
 
   @@index([status, publishedAt])
   @@index([status, scheduledAt])

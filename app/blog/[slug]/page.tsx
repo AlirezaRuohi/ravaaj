@@ -6,6 +6,7 @@ import RavajFooter from "@/components/layout/Footer";
 import RavajHeader from "@/components/layout/PublicHeader";
 import { RuntimeImage } from "@/components/media/RuntimeImage";
 import { ArticleRichContent } from "@/components/blog/ArticleRichContent";
+import { ArticleComments } from "@/components/blog/ArticleComments";
 import { ArticleReadingTracker } from "@/components/blog/ArticleReadingTracker";
 import {
   getBlogArticleCoverPath,
@@ -268,6 +269,8 @@ export default async function BlogArticlePage({
             </aside>
           ) : null}
 
+          <ArticleComments key={article.id} slug={article.slug} />
+
           <aside className="mt-14 border-t border-[#ebe7f3] pt-9" aria-labelledby="related-articles-title">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
@@ -288,6 +291,7 @@ export default async function BlogArticlePage({
                   className="rounded-2xl border border-violet-100 bg-white p-4 text-sm font-black leading-7 text-slate-800 shadow-[0_10px_28px_rgba(43,31,93,.04)] transition hover:-translate-y-0.5 hover:border-violet-300 hover:text-violet-700"
                 >
                   {related.title}
+                  <span className={styles.relatedMeta}><time dateTime={related.publishedAt}>{new Intl.DateTimeFormat("fa-IR", { year: "numeric", month: "long", day: "numeric", timeZone: "Asia/Tehran" }).format(new Date(related.publishedAt))}</time><span>{related.readTime}</span></span>
                 </Link>
               ))}
             </div>

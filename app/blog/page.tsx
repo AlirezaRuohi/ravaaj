@@ -68,6 +68,7 @@ export default async function BlogPage() {
     category: article.category,
     categoryKey: article.categoryKey,
     readTime: article.readTime,
+    publishedAt: article.publishedAt,
     coverImage: article.coverImage,
   }));
 
