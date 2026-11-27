@@ -21,6 +21,7 @@ import { productCategoryHubForLabel } from "@/lib/seo/product-category-hubs";
 import { listPublishedBlogArticles } from "@/lib/blog/article-store";
 import Link from "next/link";
 import { getFeaturedProductSeo } from "@/lib/seo/featured-product-seo";
+import { declaredProductUrl, directoryProductMarkup } from "@/lib/seo/directory-product-markup";
 
 export const dynamic = "force-dynamic";
 
@@ -144,6 +145,8 @@ async function ProductPageContent({ slug, userId, product }: {
   const productUrl = getCanonicalProductUrl(product.slug);
   const productImages = product.gallery.map((image) => image.src).filter(Boolean);
   if (!productImages.length && product.icon) productImages.push(product.icon);
+  const officialSource = declaredProductUrl(product.officialUrl);
+  const entityMarkup = directoryProductMarkup(product);
   const structuredData = {
     "@context": "https://schema.org",
     "@graph": [
@@ -160,14 +163,14 @@ async function ProductPageContent({ slug, userId, product }: {
         breadcrumb: { "@id": `${productUrl}#breadcrumb` },
       },
       {
-        "@type": "Product",
+        ...entityMarkup,
         "@id": `${productUrl}#product`,
         name: product.name,
         description: product.description || product.tagline,
         url: productUrl,
         identifier: product.slug,
         image: productImages.length ? productImages : undefined,
-        category: product.category || product.kind || undefined,
+        ...(entityMarkup["@type"] === "Product" ? { category: product.category || product.kind || undefined } : {}),
         mainEntityOfPage: { "@id": `${productUrl}#webpage` },
         disambiguatingDescription:
           [product.category, product.kind].filter(Boolean).join(" — ") || undefined,
@@ -216,6 +219,24 @@ async function ProductPageContent({ slug, userId, product }: {
             <Link className="rounded-xl bg-violet-50 px-4 py-3" href="/guide/discover-iranian-digital-tools#verified-product-examples">راهنمای انتخاب محصولات دیجیتال</Link>
             <Link className="rounded-xl bg-violet-50 px-4 py-3" href="/products">کشف محصولات دیگر در رواج</Link>
           </nav>
+        </section>
+      ) : null}
+      {publicProductIndexingDecision(product).indexable ? (
+        <section dir="rtl" aria-labelledby="product-source-heading" className="mx-auto mb-6 max-w-6xl rounded-3xl border border-violet-100 bg-white p-5 sm:p-8">
+          <h2 id="product-source-heading" className="text-xl font-black text-slate-950">منابع و راهنمای بررسی {product.name}</h2>
+          <p className="mt-3 text-sm leading-8 text-slate-700">اطلاعات معرفی و امکانات این صفحه بر پایه اطلاعات ثبت‌شده برای محصول است. انتشار در رواج به معنی آزمون مستقل، تأیید قیمت یا تضمین عملکرد نیست.</p>
+          {product.lastUpdate && product.lastUpdate !== "—" ? <p className="mt-2 text-sm leading-8 text-slate-700">آخرین به‌روزرسانی ثبت‌شده محصول در رواج: {product.lastUpdate} (نه تاریخ تأیید مستقل منابع).</p> : null}
+          <h3 className="mt-4 text-base font-black text-slate-900">از کجا شرایط فعلی محصول را بررسی کنیم؟</h3>
+          {officialSource ? (
+            <p className="mt-2 text-sm leading-8 text-slate-700">برای قیمت، محدودیت‌ها و شرایط دسترسی به <a href={officialSource} rel="nofollow ugc" className="font-bold text-violet-700 underline underline-offset-4">وب‌سایت اعلام‌شده محصول</a> مراجعه کنید. مالکیت و محتوای این نشانی مستقلاً تأیید نشده است.</p>
+          ) : <p className="mt-2 text-sm leading-8 text-slate-700">نشانی رسمی قابل استفاده در اطلاعات ثبت‌شده موجود نیست؛ قیمت و شرایط دسترسی را از سازنده بپرسید.</p>}
+          {featuredSeo?.slug === "تمشک-فلو" ? (
+            <div className="mt-4 space-y-2 text-sm leading-8 text-slate-700">
+              <h3 className="text-base font-black text-slate-900">آیا تمشک فلو جایگزین کامل n8n است؟</h3>
+              <p>برابری امکانات تأیید نشده است. برای انتخاب، هزینه اجرا، اتصال‌ها، مدیریت خطا و کنترل داده را با یک سناریوی واقعی بسنجید.</p>
+              <p><Link href="/guide/tameshk-flow-vs-n8n" className="font-bold text-violet-700 underline underline-offset-4">مقایسه تمشک فلو و n8n با منابع و محدودیت‌های بررسی</Link></p>
+            </div>
+          ) : null}
         </section>
       ) : null}
       {(qualifiedHub || relevantArticles.length) ? (
