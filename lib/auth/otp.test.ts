@@ -3,6 +3,7 @@ import test, { after, beforeEach } from "node:test";
 import { redis } from "@/lib/redis";
 import { prisma } from "@/lib/db/prisma";
 import { POST as requestOtp } from "../../app/api/auth/request-otp/route";
+import { POST as verifyOtpRoute } from "../../app/api/auth/verify-otp/route";
 import { consumeRateLimit } from "@/lib/security/rate-limit";
 import { OTP_POLICY, OTP_TIMING_SECONDS } from "@/lib/auth/otp-policy";
 import {
@@ -12,6 +13,7 @@ import {
   getOtpSendBlock,
   releaseOtpSend,
   reserveOtpSend,
+  verifyOtp,
 } from "./otp";
 
 type Entry = { value: string; expiresAt: number | null };
@@ -47,6 +49,12 @@ class FakeRedis {
     return Promise.resolve(this.ttlValue(String(key)));
   }
 
+  pttl(key: unknown) {
+    this.removeExpired();
+    const entry = this.entries.get(String(key));
+    return Promise.resolve(entry?.expiresAt != null ? entry.expiresAt - this.now : entry ? -1 : -2);
+  }
+
   get(key: unknown) {
     this.removeExpired();
     return Promise.resolve(this.entries.get(String(key))?.value ?? null);
@@ -69,6 +77,7 @@ class FakeRedis {
 
     // createOtp: create a challenge once, then reuse its challengeId + TTL.
     if (script.includes("data.challengeId") && script.includes("codeHash = ARGV[2]")) {
+      if (this.entries.has(keys[1])) return Promise.resolve([-1, "", this.ttlValue(keys[1])]);
       const existing = this.entries.get(keys[0]);
       if (existing) {
         const data = JSON.parse(existing.value) as { challengeId?: string };
@@ -76,6 +85,27 @@ class FakeRedis {
       }
       this.put(keys[0], JSON.stringify({ challengeId: argv[0], codeHash: argv[1], attempts: 0 }), Number(argv[2]));
       return Promise.resolve([1, argv[0], Number(argv[2])]);
+    }
+
+    if (script.includes("'KEEPTTL'") && script.includes("data.codeHash")) {
+      if (this.entries.has(keys[1])) return Promise.resolve([-2, this.ttlValue(keys[1])]);
+      const entry = this.entries.get(keys[0]);
+      if (!entry) return Promise.resolve([0, 0]);
+      const data = JSON.parse(entry.value) as { attempts: number; codeHash: string };
+      const matches = data.codeHash === argv[0];
+      const limit = Number(argv[1]);
+      if (data.attempts >= limit || (!matches && data.attempts + 1 >= limit)) {
+        this.entries.delete(keys[0]);
+        this.put(keys[1], "1", Number(argv[2]));
+        return Promise.resolve([-2, Number(argv[2])]);
+      }
+      if (!matches) {
+        data.attempts += 1;
+        entry.value = JSON.stringify(data);
+        return Promise.resolve([-1, 0]);
+      }
+      if (argv[3] === "1") this.entries.delete(keys[0]);
+      return Promise.resolve([1, 0]);
     }
 
     // reserveOtpSend: fixed block/cooldown/uncertainty + delivery budgets + NX lease.
@@ -207,6 +237,7 @@ const fakeRedis = new FakeRedis();
 type RedisMethods = {
   set: (key: unknown, value: unknown, ...args: unknown[]) => unknown;
   ttl: (key: unknown) => unknown;
+  pttl: (key: unknown) => unknown;
   get: (key: unknown) => unknown;
   del: (...keys: unknown[]) => unknown;
   eval: (script: string, numKeys: number, ...args: unknown[]) => unknown;
@@ -215,6 +246,7 @@ const redisMethods = redis as unknown as RedisMethods;
 const originalMethods = {
   set: redisMethods.set,
   ttl: redisMethods.ttl,
+  pttl: redisMethods.pttl,
   get: redisMethods.get,
   del: redisMethods.del,
   eval: redisMethods.eval,
@@ -224,6 +256,7 @@ beforeEach(() => {
   fakeRedis.reset();
   redisMethods.set = fakeRedis.set.bind(fakeRedis);
   redisMethods.ttl = fakeRedis.ttl.bind(fakeRedis);
+  redisMethods.pttl = fakeRedis.pttl.bind(fakeRedis);
   redisMethods.get = fakeRedis.get.bind(fakeRedis);
   redisMethods.del = fakeRedis.del.bind(fakeRedis);
   redisMethods.eval = fakeRedis.eval.bind(fakeRedis);
@@ -232,6 +265,7 @@ beforeEach(() => {
 after(() => {
   redisMethods.set = originalMethods.set;
   redisMethods.ttl = originalMethods.ttl;
+  redisMethods.pttl = originalMethods.pttl;
   redisMethods.get = originalMethods.get;
   redisMethods.del = originalMethods.del;
   redisMethods.eval = originalMethods.eval;
@@ -291,6 +325,47 @@ test("authentication OTP timing is one clean 90-second lifecycle", async () => {
   const fresh = await createOtp("09120000005");
   assert.equal(fresh.createdNew, true);
   assert.notEqual(fresh.code, first.code);
+});
+
+test("the fourth wrong OTP locks verification and resend for two minutes", async () => {
+  const identifier = "09120001234";
+  const { code } = await createOtp(identifier);
+  const wrongCode = code === "11111" ? "22222" : "11111";
+  const request = (operation: "request" | "verify", value?: string) => new Request(`http://localhost/api/auth/${operation}-otp`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-forwarded-for": "198.51.100.214" },
+    body: JSON.stringify({ identifier, channel: "sms", code: value }),
+  });
+
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const wrong = await verifyOtpRoute(request("verify", wrongCode));
+    assert.equal(wrong.status, 400);
+    assert.equal((await wrong.json()).code, "OTP_INVALID_CODE");
+  }
+
+  const locked = await verifyOtpRoute(request("verify", wrongCode));
+  assert.equal(locked.status, 429);
+  assert.equal(locked.headers.get("Retry-After"), "120");
+  assert.equal((await locked.json()).code, "OTP_VERIFICATION_LOCKED");
+  await assert.rejects(createOtp(identifier), { name: "OtpVerificationLockedError" });
+
+  fakeRedis.advance(91);
+  const resend = await requestOtp(request("request"));
+  assert.equal(resend.status, 429);
+  assert.equal(resend.headers.get("Retry-After"), "29");
+  assert.equal((await resend.json()).code, "OTP_VERIFICATION_LOCKED");
+  const correctDuringLock = await verifyOtpRoute(request("verify", code));
+  assert.equal(correctDuringLock.status, 429);
+  assert.equal(correctDuringLock.headers.get("Retry-After"), "29");
+
+  const other = "09120001235";
+  const otherOtp = await createOtp(other);
+  assert.deepEqual(await verifyOtp(other, otherOtp.code), { ok: true });
+  fakeRedis.advance(29);
+  const expired = await verifyOtp(identifier, code);
+  assert.ok(!expired.ok && expired.reason === "expired");
+  const fresh = await createOtp(identifier);
+  assert.deepEqual(await verifyOtp(identifier, fresh.code), { ok: true });
 });
 
 test("accepted sends create a fixed 90-second cooldown that rejected retries do not extend", async () => {

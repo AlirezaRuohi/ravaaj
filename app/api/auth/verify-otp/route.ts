@@ -45,6 +45,9 @@ export async function POST(request: Request) {
 
     const otpResult = await verifyOtp(identityResult.identifier, codeResult.code);
     if (!otpResult.ok) {
+      if (otpResult.reason === "attempts_exhausted") {
+        return rateLimitResponse(otpResult.retryAfter, otpResult.message, "OTP_VERIFICATION_LOCKED");
+      }
       return NextResponse.json({ message: otpResult.message, code: otpResult.reason === "invalid_code" ? "OTP_INVALID_CODE" : undefined }, { status: 400 });
     }
 

@@ -32,10 +32,11 @@ test("exact slug AND verified product identity are both required", () => {
   assert.ok(getFeaturedProductSeo("زرین-چارت", "زرین‌چارت"));
 });
 
-test("Tameshk Flow metadata describes automation and distinguishes product identity", () => {
+test("Tameshk Flow metadata describes the product without the retired comparison", () => {
   const item = getFeaturedProductSeo("تمشک-فلو", "تمشک‌فلو");
   assert.ok(item);
-  assert.ok(item.title.includes("n8n"));
+  assert.ok(item.title.includes("اتوماسیون"));
+  assert.doesNotMatch(item.title, /\bn8n\b/i);
   assert.ok(item.description.includes("Tameshk Flow"));
   assert.ok(item.description.includes("بدون نیاز به سرور شخصی"));
   assert.equal(getFeaturedProductSeo("تمشک-فلو", "محصول دیگر"), undefined);

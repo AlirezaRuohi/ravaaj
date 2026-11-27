@@ -28,6 +28,23 @@ function challengeKey(identifier: string) {
   return `otp:${digest}`;
 }
 
+function verificationLockKey(key: string) {
+  // Keep both keys in the challenge's existing Redis Cluster hash slot.
+  return `{${key}}:verification-lock`;
+}
+
+export class OtpVerificationLockedError extends Error {
+  constructor(readonly retryAfter: number) {
+    super("به‌دلیل چند تلاش ناموفق، دریافت و تأیید کد موقتاً متوقف شده است.");
+    this.name = "OtpVerificationLockedError";
+  }
+}
+
+export async function getOtpVerificationLock(identifier: string) {
+  const ttl = await redis.pttl(verificationLockKey(challengeKey(identifier)));
+  return ttl >= 0 ? new OtpVerificationLockedError(Math.max(1, Math.ceil(ttl / 1000))) : null;
+}
+
 function deliveryDigest(recipient: string) {
   return crypto.createHash("sha256").update(recipient).digest("hex");
 }
@@ -83,10 +100,13 @@ function deriveOtpCode(identifier: string, challengeId: string) {
  * that may still be in transit from the provider.
  */
 export async function createOtp(identifier: string) {
+  const key = challengeKey(identifier);
   const proposedChallengeId = crypto.randomBytes(24).toString("hex");
   const proposedCode = deriveOtpCode(identifier, proposedChallengeId);
   const result = (await redis.eval(
     `
+      local lockedFor = redis.call('PTTL', KEYS[2])
+      if lockedFor >= 0 then return {-1, '', math.max(1, math.ceil(lockedFor / 1000))} end
       local raw = redis.call('GET', KEYS[1])
       if raw then
         local ok, data = pcall(cjson.decode, raw)
@@ -103,13 +123,15 @@ export async function createOtp(identifier: string) {
       }), 'EX', ARGV[3])
       return {1, ARGV[1], tonumber(ARGV[3])}
     `,
-    1,
-    challengeKey(identifier),
+    2,
+    key,
+    verificationLockKey(key),
     proposedChallengeId,
     hash(identifier, proposedCode),
     OTP_TTL_SECONDS,
   )) as [number | string, string, number | string];
 
+  if (Number(result[0]) === -1) throw new OtpVerificationLockedError(Number(result[2]));
   const createdNew = Number(result?.[0] ?? 0) === 1;
   const challengeId = String(result?.[1] || proposedChallengeId);
   const expiresIn = Math.max(1, Number(result?.[2] ?? OTP_TTL_SECONDS));
@@ -363,44 +385,53 @@ export async function verifyOtp(
   identifier: string,
   code: string,
   options?: { consume?: boolean },
-): Promise<{ ok: true } | { ok: false; reason: "invalid_code" | "attempts_exhausted" | "expired"; message: string }> {
+): Promise<
+  | { ok: true }
+  | { ok: false; reason: "invalid_code" | "expired"; message: string }
+  | { ok: false; reason: "attempts_exhausted"; message: string; retryAfter: number }
+> {
+  const key = challengeKey(identifier);
   const consume = options?.consume !== false;
-  const result = Number(await redis.eval(
+  const [status, retry] = (await redis.eval(
     `
+      local lockedFor = redis.call('PTTL', KEYS[2])
+      if lockedFor >= 0 then return {-2, math.max(1, math.ceil(lockedFor / 1000))} end
       local raw = redis.call('GET', KEYS[1])
-      if not raw then return 0 end
+      if not raw then return {0, 0} end
       local data = cjson.decode(raw)
-      if tonumber(data.attempts or 0) >= tonumber(ARGV[2]) then
+      local attempts = tonumber(data.attempts or 0)
+      local limit = tonumber(ARGV[2])
+      local matches = data.codeHash == ARGV[1]
+      if attempts >= limit or (not matches and attempts + 1 >= limit) then
         redis.call('DEL', KEYS[1])
-        return -2
+        redis.call('SET', KEYS[2], '1', 'EX', ARGV[3])
+        return {-2, tonumber(ARGV[3])}
       end
-      if data.codeHash ~= ARGV[1] then
-        data.attempts = tonumber(data.attempts or 0) + 1
-        if data.attempts >= tonumber(ARGV[2]) then
-          redis.call('DEL', KEYS[1])
-          return -2
-        end
-        local ttl = redis.call('TTL', KEYS[1])
-        if ttl < 1 then ttl = tonumber(ARGV[3]) end
-        redis.call('SET', KEYS[1], cjson.encode(data), 'EX', ttl)
-        return -1
+      if not matches then
+        data.attempts = attempts + 1
+        redis.call('SET', KEYS[1], cjson.encode(data), 'KEEPTTL')
+        return {-1, 0}
       end
       if ARGV[4] == '1' then
         redis.call('DEL', KEYS[1])
       end
-      return 1
+      return {1, 0}
     `,
-    1,
-    challengeKey(identifier),
+    2,
+    key,
+    verificationLockKey(key),
     hash(identifier, code),
     MAX_ATTEMPTS,
-    OTP_TTL_SECONDS,
+    OTP_POLICY.verificationLockSeconds,
     consume ? "1" : "0",
-  ));
-
+  )) as [number | string, number | string];
+  const result = Number(status);
   if (result === 1) return { ok: true };
   if (result === -1) return { ok: false, reason: "invalid_code", message: "کد واردشده درست نیست." };
-  if (result === -2) return { ok: false, reason: "attempts_exhausted", message: "تعداد تلاش‌ها زیاد شد. لطفاً دوباره کد بگیر." };
+  if (result === -2) {
+    const lock = new OtpVerificationLockedError(Number(retry));
+    return { ok: false, reason: "attempts_exhausted", message: lock.message, retryAfter: lock.retryAfter };
+  }
   return { ok: false, reason: "expired", message: "کد تایید پیدا نشد یا منقضی شده. لطفاً دوباره کد بگیر." };
 }
 

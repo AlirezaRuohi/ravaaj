@@ -1,5 +1,7 @@
 "use client";
 
+import { OtpVerificationLockMessage, useOtpVerificationLock } from "@/components/auth/OtpVerificationLock";
+import { applyOtpInput } from "@/components/auth/otp-input";
 import Image from "next/image";
 import { createPortal } from "react-dom";
 import Link from "next/link";
@@ -20,7 +22,7 @@ import {
   RefreshCw,
   User,
 } from "lucide-react";
-import { normalizeIranPhone, toEnglishDigits, validatePhone } from "@/lib/auth/phone";
+import { normalizeIranPhone, validatePhone } from "@/lib/auth/phone";
 import { normalizeEmail, validateEmail } from "@/lib/auth/identity";
 import { validateUsernamePolicy } from "@/lib/auth/username-policy";
 import {
@@ -279,6 +281,7 @@ export default function AuthFlowClient({ initialStep = "login", initialProfile, 
   const [redirectTo] = useState(initialRedirectTarget);
   const otpInputRefs = useRef<Array<HTMLInputElement | null>>([]);
   const requestOtpInFlightRef = useRef(false);
+  const verifyInFlightRef = useRef(false);
 
   useEffect(() => {
     if (!emailEnabled || initialStep !== "login") return;
@@ -306,9 +309,10 @@ export default function AuthFlowClient({ initialStep = "login", initialProfile, 
   const isSuccess = step === "success";
   const normalizedPhone = normalizeIranPhone(phone);
   const normalizedIdentifier = mode === "email" ? normalizeEmail(email) : normalizedPhone;
+  const { lockedFor, acceptLock } = useOtpVerificationLock(normalizedIdentifier);
 
   async function requestOtp() {
-    if (requestOtpInFlightRef.current) return;
+    if (lockedFor > 0 || requestOtpInFlightRef.current) return;
 
     const valid = mode === "email" ? validateEmail(email) : validatePhone(phone);
     if (!valid.ok) {
@@ -330,7 +334,13 @@ export default function AuthFlowClient({ initialStep = "login", initialProfile, 
         }),
       });
       const data = await res.json();
-      if (!res.ok || !data.ok) throw new Error(data.message || "ارسال کد با خطا روبه‌رو شد.");
+      if (!res.ok || !data.ok) {
+        if (acceptLock(data)) {
+          setError("برای ادامه، کد تازه بگیر.");
+          return;
+        }
+        throw new Error(data.message || "ارسال کد با خطا روبه‌رو شد.");
+      }
       const now = Date.now();
       const expiresIn = Math.max(60, Number(data.expiresIn) || 90);
       const resendAfter = Math.max(1, Number(data.resendAfter) || 90);
@@ -348,7 +358,6 @@ export default function AuthFlowClient({ initialStep = "login", initialProfile, 
       } else {
         clearPendingEmailCodeSession(SIGN_IN_EMAIL_CODE_SESSION_KEY);
       }
-      window.setTimeout(() => otpInputRefs.current[0]?.focus(), 50);
     } catch (err) {
       setError(err instanceof Error ? err.message : "ارسال کد با خطا روبه‌رو شد.");
     } finally {
@@ -357,21 +366,11 @@ export default function AuthFlowClient({ initialStep = "login", initialProfile, 
     }
   }
 
-  function setOtpValue(index: number, rawValue: string) {
-    const digits = toEnglishDigits(rawValue).replace(/\D/g, "");
-    if (!digits) {
-      const next = [...code];
-      next[index] = "";
-      setCode(next);
-      return;
-    }
-    const next = [...code];
-    digits.slice(0, OTP_LENGTH - index).split("").forEach((digit, offset) => {
-      next[index + offset] = digit;
-    });
+  function setOtpValue(index: number, value: string) {
+    if (lockedFor > 0) return;
+    const { next, focusIndex } = applyOtpInput(code, index, value);
     setCode(next);
-    const nextIndex = Math.min(index + digits.length, OTP_LENGTH - 1);
-    otpInputRefs.current[nextIndex]?.focus();
+    if (focusIndex !== index) otpInputRefs.current[focusIndex]?.focus();
     if (error) setError("");
   }
 
@@ -387,11 +386,13 @@ export default function AuthFlowClient({ initialStep = "login", initialProfile, 
   }
 
   async function verify() {
+    if (lockedFor > 0 || verifyInFlightRef.current) return;
     const value = code.join("");
     if (value.length !== OTP_LENGTH) {
       setError("کد ۵ رقمی را کامل وارد کن.");
       return;
     }
+    verifyInFlightRef.current = true;
     setLoading(true);
     setError("");
     try {
@@ -407,6 +408,12 @@ export default function AuthFlowClient({ initialStep = "login", initialProfile, 
       });
       const data = await res.json();
       if (!res.ok) {
+        if (acceptLock(data)) {
+          setCode(Array(OTP_LENGTH).fill(""));
+          setDevCode("");
+          setError("برای ادامه، کد تازه بگیر.");
+          return;
+        }
         if (data.code === "OTP_INVALID_CODE") {
           setCode(Array(OTP_LENGTH).fill(""));
           window.requestAnimationFrame(() => otpInputRefs.current[0]?.focus());
@@ -434,6 +441,7 @@ export default function AuthFlowClient({ initialStep = "login", initialProfile, 
     } catch (err) {
       setError(err instanceof Error ? err.message : "کد واردشده صحیح نیست.");
     } finally {
+      verifyInFlightRef.current = false;
       setLoading(false);
     }
   }
@@ -526,11 +534,12 @@ export default function AuthFlowClient({ initialStep = "login", initialProfile, 
                   </div>
                 )}
 
-                <button type="button" dir="ltr" onClick={requestOtp} disabled={loading} className="group relative mt-6 inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-l from-violet-900 via-violet-700 to-purple-600 px-6 text-sm font-black text-white shadow-xl shadow-violet-200 transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-60">
+                <button type="button" dir="ltr" onClick={requestOtp} disabled={loading || lockedFor > 0} className="group relative mt-6 inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-l from-violet-900 via-violet-700 to-purple-600 px-6 text-sm font-black text-white shadow-xl shadow-violet-200 transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-60">
                   {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowLeft className="h-5 w-5" />}<span dir="rtl">دریافت کد ورود</span>
                 </button>
                 <Link href="/auth/password" className="ravaj-back-link ravaj-back-link--violet mx-auto mt-5"><ArrowRight className="h-3.5 w-3.5" aria-hidden="true" /> ورود با رمز عبور</Link>
-                <ErrorBox error={error} />
+                <OtpVerificationLockMessage seconds={lockedFor} />
+                <ErrorBox error={lockedFor > 0 ? "" : error} />
                 <p className="mt-5 text-center text-[11px] font-bold leading-5 text-slate-400">با ادامه دادن، قوانین استفاده و حریم خصوصی رواج را می‌پذیری.</p>
               </div>
             ) : null}
@@ -540,13 +549,13 @@ export default function AuthFlowClient({ initialStep = "login", initialProfile, 
                 {devCode ? (
                   <div className="mb-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-center">
                     <p className="text-[11px] font-bold text-amber-700">حالت توسعه: کد تایید برای تست محلی نمایش داده شده است.</p>
-                    <button type="button" dir="ltr" onClick={() => { setCode(devCode.split("").slice(0, OTP_LENGTH)); setError(""); }} className="mt-1 inline-block cursor-pointer rounded-xl bg-white px-4 py-1 text-2xl font-black tracking-[0.4em] text-amber-700 shadow-sm transition hover:bg-amber-100" title="برای وارد کردن خودکار کلیک کن">
+                    <button type="button" dir="ltr" disabled={loading || lockedFor > 0} onClick={() => { setCode(devCode.split("").slice(0, OTP_LENGTH)); setError(""); }} className="mt-1 inline-block cursor-pointer rounded-xl bg-white px-4 py-1 text-2xl font-black tracking-[0.4em] text-amber-700 shadow-sm transition hover:bg-amber-100" title="برای وارد کردن خودکار کلیک کن">
                       {devCode}
                     </button>
                   </div>
                 ) : null}
 
-                <div className="grid grid-cols-5 gap-2 sm:gap-3" dir="ltr" onPaste={(event) => { event.preventDefault(); setOtpValue(0, event.clipboardData.getData("text")); }}>
+                <div className="grid grid-cols-5 gap-2 sm:gap-3" dir="ltr">
                   {code.map((value, index) => (
                     <input
                       key={index}
@@ -554,29 +563,37 @@ export default function AuthFlowClient({ initialStep = "login", initialProfile, 
                       aria-label={`رقم ${index + 1} کد تایید`}
                       inputMode="numeric"
                       autoComplete={index === 0 ? "one-time-code" : "off"}
-                      maxLength={1}
+                      autoFocus={index === 0}
                       value={value}
-                      disabled={loading}
+                      disabled={loading || lockedFor > 0}
+                      onFocus={(event) => event.currentTarget.select()}
                       onChange={(event) => setOtpValue(index, event.target.value)}
+                      onPaste={(event) => {
+                        const pasted = event.clipboardData.getData("text");
+                        if (!pasted) return;
+                        event.preventDefault();
+                        setOtpValue(index, pasted);
+                      }}
                       onKeyDown={(event) => handleOtpKeyDown(index, event.key)}
                       className="h-12 rounded-2xl border border-violet-200 bg-white text-center text-xl font-black text-slate-950 shadow-sm shadow-violet-100 outline-none focus:border-violet-600 focus:ring-4 focus:ring-violet-100 sm:h-14"
                     />
                   ))}
                 </div>
 
-                <button type="button" dir="ltr" onClick={verify} disabled={loading} className="group relative mt-4 inline-flex w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-l from-violet-900 via-violet-700 to-purple-600 px-6 py-3.5 text-sm font-black text-white shadow-xl shadow-violet-200 transition hover:-translate-y-0.5 disabled:opacity-60">
+                <button type="button" dir="ltr" onClick={verify} disabled={loading || lockedFor > 0} className="group relative mt-4 inline-flex w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-l from-violet-900 via-violet-700 to-purple-600 px-6 py-3.5 text-sm font-black text-white shadow-xl shadow-violet-200 transition hover:-translate-y-0.5 disabled:opacity-60">
                   {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowLeft className="h-5 w-5" />}<span dir="rtl">تایید و ادامه</span>
                 </button>
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                   <button type="button" onClick={() => { if (mode === "email") clearPendingEmailCodeSession(SIGN_IN_EMAIL_CODE_SESSION_KEY); setCode(Array(OTP_LENGTH).fill("")); setStep("login"); setError(""); }} className="ravaj-back-link">
                     {mode === "email" ? "تغییر ایمیل" : "تغییر شماره"}
                   </button>
-                  <button type="button" onClick={requestOtp} disabled={loading || resendIn > 0} className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-violet-200 bg-violet-50 px-4 py-2.5 text-xs font-extrabold text-violet-700 transition hover:bg-violet-100 disabled:cursor-not-allowed disabled:opacity-55">
+                  <button type="button" onClick={requestOtp} disabled={loading || resendIn > 0 || lockedFor > 0} className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-violet-200 bg-violet-50 px-4 py-2.5 text-xs font-extrabold text-violet-700 transition hover:bg-violet-100 disabled:cursor-not-allowed disabled:opacity-55">
                     <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
                     {resendIn > 0 ? `ارسال دوباره تا ${resendIn} ثانیه` : "ارسال دوباره کد"}
                   </button>
                 </div>
-                <ErrorBox error={error} />
+                <OtpVerificationLockMessage seconds={lockedFor} />
+                <ErrorBox error={lockedFor > 0 ? "" : error} />
               </div>
             ) : null}
 

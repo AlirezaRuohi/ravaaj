@@ -5,7 +5,7 @@ import { validateAuthIdentity } from "@/lib/auth/identity";
 import { checkIdentityLoginEligibility } from "@/lib/auth/users";
 import { canExposeDevelopmentOtp, deliverOtp } from "@/lib/auth/delivery";
 import { issueOtpChallenge } from "@/lib/auth/otp-challenge";
-import { completeOtpSend, createOtp, reserveOtpSend } from "@/lib/auth/otp";
+import { completeOtpSend, createOtp, getOtpVerificationLock, OtpVerificationLockedError, releaseOtpSend, reserveOtpSend } from "@/lib/auth/otp";
 import {
   consumeLocalBurstLimit,
   consumeRateLimit,
@@ -51,6 +51,10 @@ function challengeFailureResponse(
   retryAfter: number | undefined,
   identityLabel: string,
 ) {
+  if (reason === "verification-locked") {
+    const lock = new OtpVerificationLockedError(retryAfter ?? OTP_POLICY.verificationLockSeconds);
+    return rateLimitResponse(lock.retryAfter, lock.message, "OTP_VERIFICATION_LOCKED");
+  }
   if (reason === "provider-circuit") {
     console.warn("OTP provider circuit breaker is open");
     return dependencyResponse(
@@ -141,6 +145,11 @@ export async function POST(request: Request) {
     });
     if (!ipLimit.allowed) return rateLimitResponse(ipLimit.retryAfter);
 
+    const verificationLock = await getOtpVerificationLock(result.identifier);
+    if (verificationLock) {
+      return challengeFailureResponse("verification-locked", verificationLock.retryAfter, identityLabel);
+    }
+
     // Account state is checked only after anti-abuse controls to avoid turning
     // this endpoint into a cheap account-enumeration oracle.
     const eligibility = await checkIdentityLoginEligibility({
@@ -160,7 +169,10 @@ export async function POST(request: Request) {
           identityLabel,
         );
       }
-      const decoyChallenge = await createOtp(result.identifier);
+      const decoyChallenge = await createOtp(result.identifier).catch(async (error) => {
+        await releaseOtpSend(recipient, reservation.token).catch(() => undefined);
+        throw error;
+      });
       await completeOtpSend(recipient, reservation.token, "accepted");
       const requestId = crypto.randomUUID();
       console.warn("OTP request suppressed for ineligible account", {
@@ -201,6 +213,9 @@ export async function POST(request: Request) {
       ...(exposeDevCode ? { devCode: issued.code } : {}),
     });
   } catch (error) {
+    if (error instanceof OtpVerificationLockedError) {
+      return rateLimitResponse(error.retryAfter, error.message, "OTP_VERIFICATION_LOCKED");
+    }
     if (isRedisDependencyError(error)) {
       console.warn("OTP request blocked by Redis dependency", error instanceof Error ? error.message : String(error));
       return redisUnavailableResponse({
