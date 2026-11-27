@@ -1,6 +1,7 @@
 import { Prisma, WorkspaceMemberRole } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { dbCreateNotification } from "@/lib/data/notifications";
+import { discussionContentSelect } from "@/lib/data/entity-discussions";
 import { dbDiscussionLikeInfo, resolveUserDisplay } from "@/lib/data/products";
 import { getPublicMakerIdentity } from "@/lib/public-profiles/makers";
 import { resolvePersonalUserPlusBadges } from "@/lib/public-profiles/plus-badge";
@@ -64,7 +65,8 @@ export async function dbGetCreatorDiscussions(rawSlug: string, userId?: string):
     where: { workspaceId: maker.id, moderationStatus: "published", deletedAt: null },
     orderBy: { createdAt: "desc" },
     take: MAX_DISCUSSIONS,
-    include: {
+    select: {
+      ...discussionContentSelect,
       user: { select: { avatar: true } },
       replies: { orderBy: { createdAt: "asc" }, include: { user: { select: { avatar: true } } } },
     },
@@ -139,6 +141,7 @@ export async function dbAddCreatorDiscussion(
       tag,
       moderationStatus: "published",
     },
+    select: { ...discussionContentSelect, userRole: true },
   });
   const plusBadge = (await resolvePersonalUserPlusBadges([userId])).get(userId) === true;
 
@@ -302,6 +305,7 @@ export async function dbDeleteCreatorDiscussion(userId: string, rawSlug: string,
         moderationStatus: "removed",
         deletedAt: new Date(),
       },
+      select: { id: true },
     }),
     prisma.entityInteraction.deleteMany({ where: { ...DISCUSSION_LIKE, slug: discussionId } }),
   ]);

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, beforeEach, test } from "node:test";
-import type { PrismaClient } from "@prisma/client";
+import type { Prisma, PrismaClient } from "@prisma/client";
 
 const date = new Date("2026-11-15T10:00:00Z");
 const replies = Array.from({ length: 9 }, (_, index) => ({ id: `r${String(index).padStart(3, "0")}`, createdAt: date,
@@ -25,9 +25,11 @@ const fake = {
     count: async ({ where }: { where: Record<string, unknown> }) => {
       assert.equal(where.moderationStatus, "published"); assert.equal(where.deletedAt, null); return rows.length;
     },
-    findMany: async (query: { where: Record<string, unknown>; take: number }) => {
+    findMany: async (query: { where: Record<string, unknown>; take: number; select?: Prisma.DiscussionSelect }) => {
       queries.push(query); assert.ok(query.take <= 21);
       assert.equal(query.where.moderationStatus, "published"); assert.equal(query.where.deletedAt, null);
+      assert.ok(query.select, "Existing discussion pages must select their fields explicitly");
+      assert.ok(!query.select.articleId && !query.select.article, "Article schema must not be needed for other discussions");
       return selected(query.where.productId === "p2" ? [] : rows, query.where, query.take);
     },
     findFirst: async ({ where }: { where: Record<string, unknown> }) => rows.find((row) => row.id === where.id && where.productId !== "p2") ?? null,
