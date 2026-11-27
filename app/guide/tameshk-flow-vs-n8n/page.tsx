@@ -11,8 +11,8 @@ const productPath = "/products/تمشک-فلو";
 const sources = [
   { label: "معرفی تمشک فلو در رواج (اطلاعات اعلام‌شده محصول)", href: productPath },
   { label: "وب‌سایت تمشک فلو (برای بررسی شرایط به‌روز؛ در زمان بررسی در دسترس ابزار نبود)", href: "https://tameshkflow.ir/" },
-  { label: "مستندات رسمی نصب و میزبانی n8n", href: "https://docs.n8n.io/deploy/host-n8n.md" },
-  { label: "مستندات رسمی n8n Cloud", href: "https://docs.n8n.io/deploy/use-n8n-cloud.md" },
+  { label: "مستندات رسمی نصب و میزبانی n8n", href: "https://docs.n8n.io/hosting/" },
+  { label: "مستندات رسمی n8n Cloud", href: "https://docs.n8n.io/manage-cloud/overview/" },
   { label: "پلن‌ها و قیمت‌گذاری رسمی n8n", href: "https://n8n.io/pricing/" },
 ] as const;
 const rows = [
@@ -43,7 +43,7 @@ export default function AutomationComparisonPage() {
   const jsonLd = {
     "@context": "https://schema.org",
     "@graph": [
-      { "@type": "Article", "@id": `${URL}#article`, url: URL, headline: TITLE, description: DESCRIPTION, inLanguage: "fa-IR", author: { "@id": `${origin}#organization` }, publisher: { "@id": `${origin}#organization` }, mainEntityOfPage: URL, dateModified: "2026-11-27", citation: sources.filter((source) => !source.href.includes("tameshkflow.ir")).map((source) => source.href.startsWith("/") ? origin + source.href : source.href) },
+      { "@type": "Article", "@id": `${URL}#article`, url: URL, headline: TITLE, description: DESCRIPTION, inLanguage: "fa-IR", author: { "@id": `${origin}#organization` }, publisher: { "@id": `${origin}#organization` }, mainEntityOfPage: URL, citation: sources.filter((source) => !source.href.includes("tameshkflow.ir")).map((source) => source.href.startsWith("/") ? origin + source.href : source.href) },
       { "@type": "BreadcrumbList", "@id": `${URL}#breadcrumb`, itemListElement: [
         { "@type": "ListItem", position: 1, name: "رواج", item: origin },
         { "@type": "ListItem", position: 2, name: "راهنمای رواج", item: origin + "/guide" },
@@ -60,7 +60,7 @@ export default function AutomationComparisonPage() {
           <p className="text-sm font-bold text-violet-600">راهنمای مقایسه محصولات دیجیتال</p>
           <h1 className="text-3xl font-black leading-relaxed sm:text-4xl">مقایسه تمشک فلو و n8n؛ کدام ابزار اتوماسیون مناسب شماست؟</h1>
           <p>برای خودکارسازی کارهای تکراری، تمشک فلو طبق معرفی محصول یک گزینه ابری بومی است. n8n هم نسخه ابری و هم امکان نصب شخصی دارد. تفاوت اصلی را در مسئولیت نگهداری، هزینه کل، اتصال‌ها و کنترل داده بررسی کنید؛ نه صرفاً نام ابزار.</p>
-          <p className="text-sm opacity-80">تاریخ بررسی منابع: ۶ آذر ۱۴۰۵ (۲۷ نوامبر ۲۰۲۶). این مطلب مقایسه مستند اطلاعات عمومی است، نه آزمون عملی یا تبلیغ برتری یک محصول. اطلاعات تمشک فلو از معرفی محصول در رواج است؛ وب‌سایت رسمی در این بررسی قابل دریافت نبود.</p>
+          <p className="text-sm opacity-80">تاریخ بررسی منابع: ۵ آذر ۱۴۰۵ (۲۶ نوامبر ۲۰۲۶). این مطلب مقایسه مستند اطلاعات عمومی است، نه آزمون عملی یا تبلیغ برتری یک محصول. اطلاعات تمشک فلو از معرفی محصول در رواج است؛ وب‌سایت رسمی در این بررسی قابل دریافت نبود.</p>
         </header>
         <section className="space-y-3" aria-labelledby="quick-answer">
           <h2 id="quick-answer" className="text-2xl font-black">پاسخ کوتاه: چه زمانی هر گزینه را بررسی کنیم؟</h2>
@@ -88,7 +88,7 @@ export default function AutomationComparisonPage() {
         <section className="space-y-3" aria-labelledby="sources">
           <h2 id="sources" className="text-2xl font-black">منابع و محدودیت‌های بررسی</h2>
           <ul className="list-disc space-y-2 pr-6">{sources.map(({ label, href }) => <li key={href}>{href.startsWith("/") ? <Link href={href} className="text-violet-600 underline underline-offset-4">{label}</Link> : <a href={href} className="text-violet-600 underline underline-offset-4">{label}</a>}</li>)}</ul>
-          <p>در مرور ۲۷ نوامبر، مستندات میزبانی و نسخه ابری و صفحه قیمت‌گذاری n8n قابل دریافت بودند؛ وب‌سایت اعلام‌شده تمشک فلو در ابزار بررسی قابل دریافت نبود. قیمت دقیق، تعداد اتصال‌ها، مجوز تمشک فلو و محل نگهداری داده تأیید نشده است. وجود گزینه در جدول به معنی توصیه خرید یا تضمین امنیت، عملکرد یا دسترسی نیست.</p>
+          <p>قیمت دقیق، تعداد اتصال‌ها، مجوز تمشک فلو و محل نگهداری داده در این بررسی تأیید نشده است. وجود گزینه در جدول به معنی توصیه خرید یا تضمین امنیت، عملکرد یا دسترسی نیست.</p>
         </section>
         <nav aria-label="مطالعه مرتبط" className="flex flex-wrap gap-4 border-t border-slate-300/60 pt-5">
           <Link href={productPath} className="font-bold text-violet-600 underline underline-offset-4">معرفی تمشک فلو در رواج</Link>
