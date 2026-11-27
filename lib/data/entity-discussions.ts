@@ -7,13 +7,24 @@ import { discussionLikeInfo } from "./discussion-likes";
 
 export const DISCUSSION_PAGE_SIZE = 20;
 export const DISCUSSION_REPLY_PAGE_SIZE = 5;
-export const discussionPageInclude = {
+// Non-article discussions must remain readable during the article schema rollout.
+export const discussionContentSelect = {
+  id: true,
+  userId: true,
+  userName: true,
+  question: true,
+  tag: true,
+  createdAt: true,
+} satisfies Prisma.DiscussionSelect;
+
+export const discussionPageSelect = {
+  ...discussionContentSelect,
   user: { select: { avatar: true } },
   replies: { orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: DISCUSSION_REPLY_PAGE_SIZE + 1,
     include: { user: { select: { avatar: true } } } },
   _count: { select: { replies: true } },
-} satisfies Prisma.DiscussionInclude;
-type Row = Prisma.DiscussionGetPayload<{ include: typeof discussionPageInclude }>;
+} satisfies Prisma.DiscussionSelect;
+type Row = Prisma.DiscussionGetPayload<{ select: typeof discussionPageSelect }>;
 
 export async function mapDiscussionPage(rows: Row[], makers: Set<string>, userId?: string) {
   const [likes, badges] = await Promise.all([
@@ -57,7 +68,7 @@ export async function getEntityDiscussionPage(type: "product" | "need", slug: st
   const rows = await prisma.discussion.findMany({
     where: { ...context.where, moderationStatus: "published", deletedAt: null,
       ...(options.id ? { id: options.id } : cursor ? descDateIdWhere(cursor) : {}) },
-    orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: DISCUSSION_PAGE_SIZE + 1, include: discussionPageInclude,
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: DISCUSSION_PAGE_SIZE + 1, select: discussionPageSelect,
   });
   const page = rows.slice(0, DISCUSSION_PAGE_SIZE);
   const publicWhere = { ...context.where, moderationStatus: "published" as const, deletedAt: null };

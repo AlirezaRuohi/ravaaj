@@ -1,6 +1,6 @@
 import type { SubmissionReceipt } from "@/lib/http/submission-idempotency";
 import { discussionLikeInfo } from "@/lib/data/discussion-likes";
-import { DISCUSSION_PAGE_SIZE, discussionPageInclude, getEntityDiscussionPage, mapDiscussionPage } from "@/lib/data/entity-discussions";
+import { DISCUSSION_PAGE_SIZE, discussionContentSelect, discussionPageSelect, getEntityDiscussionPage, mapDiscussionPage } from "@/lib/data/entity-discussions";
 import { encodeDateIdCursor } from "@/lib/pagination/date-id-cursor";
 import { enqueueMakerPublication } from "@/lib/notifications/maker-publication";
 import { isOwnerProductLocked } from "@/lib/products/rejection-policy";
@@ -685,17 +685,6 @@ export async function dbListProducts(options: ProductListOptions = {}): Promise<
   return visible.length === rows.length ? visible : loadPublicProducts(options);
 }
 
-const publicProductDetailInclude = {
-  creator: { select: { username: true, _count: { select: { products: true } } } },
-  ownerWorkspace: {
-    include: {
-      organization: { select: { organizationType: true } },
-      creatorProfile: { select: { bio: true } },
-      _count: { select: { products: true } },
-    },
-  },
-} satisfies Prisma.ProductInclude;
-
 const publicProductMetadataSelect = {
   slug: true, title: true, tagline: true, description: true, category: true,
   kind: true, status: true, gallery: true, coverImage: true, metadata: true,
@@ -740,17 +729,23 @@ const legacyPublicProductDetailSelect = {
   creator: { select: { username: true, _count: { select: { products: true } } } },
 } satisfies Prisma.ProductSelect;
 
-type PublicProductDetailRow = Prisma.ProductGetPayload<{ include: typeof publicProductDetailInclude }>;
+const publicProductDetailSelect = {
+  ...legacyPublicProductDetailSelect,
+  ownerWorkspaceId: true,
+  ownerWorkspace: { select: { _count: { select: { products: true } } } },
+} satisfies Prisma.ProductSelect;
+
+type PublicProductDetailRow = Prisma.ProductGetPayload<{ select: typeof publicProductDetailSelect }>;
 
 async function findPublicProductDetailRow(slug: string): Promise<PublicProductDetailRow | null> {
   try {
-    return await prisma.product.findUnique({ where: { slug }, include: publicProductDetailInclude });
+    return await prisma.product.findUnique({ where: { slug }, select: publicProductDetailSelect });
   } catch (error) {
     if (!isDatabaseSchemaDriftError(error)) throw error;
     console.warn("[products:detail] workspace schema unavailable; using legacy product projection");
     const legacy = await prisma.product.findUnique({ where: { slug }, select: legacyPublicProductDetailSelect });
     if (!legacy) return null;
-    return { ...legacy, ownerWorkspaceId: null, ownerWorkspace: null, createdByUserId: null } as PublicProductDetailRow;
+    return { ...legacy, ownerWorkspaceId: null, ownerWorkspace: null };
   }
 }
 
@@ -797,7 +792,7 @@ async function loadProductBySlug(rawSlug: string, userId?: string): Promise<Prod
   const [discussions, reactionCounts, rankInfo, resolvedSimilarProducts, supportCount, followerCount, voteCount, publisherIdentity, legacyPublicCreator, discussionTotal] = await Promise.all([
     prisma.discussion.findMany({
       where: { productId: p.id, moderationStatus: "published", deletedAt: null },
-      orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: DISCUSSION_PAGE_SIZE + 1, include: discussionPageInclude,
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: DISCUSSION_PAGE_SIZE + 1, select: discussionPageSelect,
     }),
     prisma.reaction.groupBy({ by: ["reactionType"], where: { productId: p.id }, _count: { _all: true } }),
     getProductRank(p.slug),
@@ -2075,11 +2070,17 @@ function resolveDiscussionEntity(d: DiscussionEntityRow): { entityType: "product
   return null;
 }
 
-const DISCUSSION_ENTITY_INCLUDE = {
+const discussionEntitySelect = {
   product: { select: { slug: true, title: true, creatorId: true, ownerWorkspaceId: true, status: true, metadata: true } },
   need: { select: { slug: true, title: true, authorUserId: true, ownerWorkspaceId: true, status: true, metadata: true } },
   campaign: { select: { slug: true, title: true, creatorId: true, ownerWorkspaceId: true, status: true, lifecycleStatus: true, discussionsClosed: true } },
-} as const;
+} satisfies Prisma.DiscussionSelect;
+
+const discussionActivitySelect = {
+  ...discussionContentSelect,
+  ...discussionEntitySelect,
+  replies: { select: { id: true } },
+} satisfies Prisma.DiscussionSelect;
 
 export async function dbListUserDiscussions(userId: string) {
   const [rows, unreadMap] = await Promise.all([
@@ -2087,7 +2088,7 @@ export async function dbListUserDiscussions(userId: string) {
       where: { userId },
       orderBy: { createdAt: "desc" },
       take: 50,
-      include: { ...DISCUSSION_ENTITY_INCLUDE, replies: { select: { id: true } } },
+      select: discussionActivitySelect,
     }),
     dbUnreadReplyDiscussionIds(userId),
   ]);
@@ -2230,7 +2231,7 @@ export async function dbUpdateDiscussion(userId: string, discussionId: string, q
   if (d.userId !== userId) return { ok: false as const, status: 403, error: "Not your discussion" };
   const q = question.trim();
   if (q.length < 3 || q.length > 1000) return { ok: false as const, status: 400, error: "متن گفت‌وگو باید بین ۳ تا ۱۰۰۰ نویسه باشد." };
-  await prisma.discussion.update({ where: { id: discussionId }, data: { question: q } });
+  await prisma.discussion.update({ where: { id: discussionId }, data: { question: q }, select: { id: true } });
   return { ok: true as const };
 }
 
@@ -2255,6 +2256,7 @@ export async function dbDeleteDiscussion(userId: string, discussionId: string) {
         moderationStatus: "removed",
         deletedAt: new Date(),
       },
+      select: { id: true },
     }),
     prisma.entityInteraction.deleteMany({ where: { ...DISCUSSION_LIKE, slug: discussionId } }),
   ]);
@@ -2273,7 +2275,7 @@ export async function dbListUserLikedDiscussions(userId: string) {
   if (ids.length === 0) return [];
   const rows = await prisma.discussion.findMany({
     where: { id: { in: ids } },
-    include: { ...DISCUSSION_ENTITY_INCLUDE, replies: { select: { id: true } } },
+    select: discussionActivitySelect,
   });
   const byId = new Map(rows.map((d) => [d.id, d]));
   return ids
@@ -2293,7 +2295,7 @@ export async function dbListUserReplies(userId: string) {
     where: { userId },
     orderBy: { createdAt: "desc" },
     take: 50,
-    include: { discussion: { include: DISCUSSION_ENTITY_INCLUDE } },
+    include: { discussion: { select: { id: true, question: true, ...discussionEntitySelect } } },
   });
   return rows
     .map((r) => {
@@ -2364,6 +2366,7 @@ export async function dbAddNeedDiscussion(
   });
   const d = await prisma.discussion.create({
     data: { needId: need.id, userId: input.userId ?? null, userName, userRole: isMaker ? "سازنده" : "کاربر", question, tag: input.tag?.trim().slice(0, 40) || "سوال", moderationStatus: "published" },
+    select: { ...discussionContentSelect, userRole: true },
   });
   const plusBadge = input.userId
     ? (await resolvePersonalUserPlusBadges([input.userId])).get(input.userId) === true
@@ -2397,7 +2400,7 @@ export async function dbAddReply(
   if (!text || text.length < 2 || text.length > 1000) return { ok: false as const, error: "متن پاسخ باید بین ۲ تا ۱۰۰۰ نویسه باشد.", status: 400 };
   const discussion = await prisma.discussion.findUnique({
     where: { id: discussionId },
-    include: DISCUSSION_ENTITY_INCLUDE,
+    select: { ...discussionEntitySelect, userId: true, deletedAt: true, moderationStatus: true },
   });
   if (!discussion) return { ok: false as const, error: "گفت‌وگو پیدا نشد.", status: 404 };
   if (discussion.deletedAt || discussion.moderationStatus !== "published") return { ok: false as const, error: "این گفت‌وگو قابل پاسخ نیست.", status: 409 };

@@ -10,6 +10,7 @@ import { enqueueMakerPublication } from "@/lib/notifications/maker-publication";
 import { PUBLIC_CAMPAIGN_LIFECYCLES } from "@/lib/campaign-access-policy";
 import { isDatabaseSchemaDriftError } from "@/lib/db/schema-compat";
 import { dbDiscussionLikeInfo, resolveUserDisplay } from "@/lib/data/products";
+import { discussionContentSelect } from "@/lib/data/entity-discussions";
 import { resolvePersonalUserPlusBadges } from "@/lib/public-profiles/plus-badge";
 import { dbCreateNotification } from "@/lib/data/notifications";
 import { dbGetCampaignAccess, resolveCampaignAccess } from "@/lib/data/campaign-access";
@@ -1480,7 +1481,8 @@ export async function dbGetCampaignDiscussions(
     },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: limit + 1,
-    include: {
+    select: {
+      ...discussionContentSelect,
       user: { select: { avatar: true } },
       replies: {
         orderBy: { createdAt: "desc" },
@@ -1551,7 +1553,10 @@ export async function dbAddCampaignDiscussion(slug: string, input: { question?: 
   if (duplicate) return { ok: false as const, error: "این پیام قبلاً ثبت شده است.", status: 409 };
   const userDisplay = await resolveUserDisplay(input.userId, input.user);
   const userName = userDisplay.name;
-  const discussion = await prisma.discussion.create({ data: { campaignId: campaign.id, userId: input.userId, userName, userRole: input.isAdmin ? "ادمین" : actorCanManage ? "سازنده" : "کاربر", question, tag: cleanText(input.tag).slice(0, 40) || "سوال", moderationStatus: "published" } });
+  const discussion = await prisma.discussion.create({
+    data: { campaignId: campaign.id, userId: input.userId, userName, userRole: input.isAdmin ? "ادمین" : actorCanManage ? "سازنده" : "کاربر", question, tag: cleanText(input.tag).slice(0, 40) || "سوال", moderationStatus: "published" },
+    select: { ...discussionContentSelect, userRole: true },
+  });
   if (!actorCanManage) {
     const recipients = campaign.ownerWorkspaceId
       ? (await prisma.workspaceMember.findMany({ where: { workspaceId: campaign.ownerWorkspaceId, status: "active", role: { in: ["owner", "admin", "content"] }, userId: { not: input.userId ?? undefined } }, select: { userId: true } })).map((item) => item.userId)

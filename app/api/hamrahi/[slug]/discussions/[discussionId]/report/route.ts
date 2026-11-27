@@ -24,7 +24,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
   try {
     await prisma.$transaction([
       prisma.discussionReport.create({ data: { discussionId, reporterId: userId, reason: reason.slice(0, 80), note: String(body.note ?? "").trim().slice(0, 600) || null } }),
-      prisma.discussion.update({ where: { id: discussionId }, data: { reportCount: { increment: 1 } } }),
+      prisma.discussion.update({ where: { id: discussionId }, data: { reportCount: { increment: 1 } }, select: { id: true } }),
     ]);
   } catch (error) {
     const code = error && typeof error === "object" && "code" in error ? String(error.code) : "";
