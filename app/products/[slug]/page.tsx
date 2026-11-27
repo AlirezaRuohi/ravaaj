@@ -237,13 +237,6 @@ async function ProductPageContent({ slug, userId, product }: {
           {officialSource ? (
             <p className="mt-2 text-sm leading-8 text-slate-700">برای قیمت، محدودیت‌ها و شرایط دسترسی به <a href={officialSource} rel="nofollow ugc" className="font-bold text-violet-700 underline underline-offset-4">وب‌سایت اعلام‌شده محصول</a> مراجعه کنید. مالکیت و محتوای این نشانی مستقلاً تأیید نشده است.</p>
           ) : <p className="mt-2 text-sm leading-8 text-slate-700">نشانی رسمی قابل استفاده در اطلاعات ثبت‌شده موجود نیست؛ قیمت و شرایط دسترسی را از سازنده بپرسید.</p>}
-          {featuredSeo?.slug === "تمشک-فلو" ? (
-            <div className="mt-4 space-y-2 text-sm leading-8 text-slate-700">
-              <h3 className="text-base font-black text-slate-900">آیا تمشک فلو جایگزین کامل n8n است؟</h3>
-              <p>برابری امکانات تأیید نشده است. برای انتخاب، هزینه اجرا، اتصال‌ها، مدیریت خطا و کنترل داده را با یک سناریوی واقعی بسنجید.</p>
-              <p><Link href="/guide/tameshk-flow-vs-n8n" className="font-bold text-violet-700 underline underline-offset-4">مقایسه تمشک فلو و n8n با منابع و محدودیت‌های بررسی</Link></p>
-            </div>
-          ) : null}
         </section>
       ) : null}
       {(qualifiedHub || relevantArticles.length) ? (
