@@ -32,7 +32,8 @@ export const OTP_POLICY = Object.freeze({
   // If a serverless invocation dies after starting provider delivery, keep the
   // reservation for the same user-facing window to avoid duplicate messages.
   sendReservationSeconds: OTP_TIMING_SECONDS,
-  maxVerificationAttempts: 5,
+  maxVerificationAttempts: 4,
+  verificationLockSeconds: 120,
 
   // Cheap Edge/serverless shields. These run before Redis and cost no network I/O.
   requestProxyBurstLimit: 6,

@@ -6,6 +6,7 @@ import {
   releaseOtpSend,
   reserveOtpProviderCapacity,
   reserveOtpSend,
+  OtpVerificationLockedError,
   OTP_DELIVERY_UNCERTAIN_SECONDS,
   OTP_SEND_COOLDOWN_SECONDS,
 } from "@/lib/auth/otp";
@@ -28,6 +29,7 @@ export type OtpChallengeIssueResult =
         | "delivery-unknown"
         | "recipient-limit"
         | "provider-circuit"
+        | "verification-locked"
         | "delivery-failed"
         | "delivery-uncertain";
       retryAfter?: number;
@@ -138,6 +140,9 @@ export async function issueOtpChallenge({
       await deleteOtp(challengeIdentifier).catch(() => undefined);
     }
     await releaseOtpSend(recipient, reservation.token).catch(() => undefined);
+    if (error instanceof OtpVerificationLockedError) {
+      return { ok: false, reason: "verification-locked", retryAfter: error.retryAfter };
+    }
     throw error;
   }
 }

@@ -2,12 +2,13 @@
 
 // v3: tablet compacted to fit without modal scrolling while keeping desktop-like two-column layout.
 
+import { OtpVerificationLockMessage, useOtpVerificationLock } from "@/components/auth/OtpVerificationLock";
+import { applyOtpInput } from "@/components/auth/otp-input";
 import {
   useEffect,
   useMemo,
   useRef,
   useState,
-  type ClipboardEvent,
   type KeyboardEvent,
 } from "react";
 import Image from "next/image";
@@ -51,6 +52,8 @@ type VerifyResponse = {
 
 type RequestOtpResponse = {
   ok: boolean;
+  code?: string;
+  retryAfter?: number;
   requestId?: string;
   expiresIn?: number;
   resendAfter?: number;
@@ -136,13 +139,14 @@ export default function AuthModal({
   const normalizedPhone = useMemo(() => normalizeIranPhone(phone), [phone]);
   const normalizedEmail = useMemo(() => email.trim().toLowerCase(), [email]);
   const normalizedIdentifier = mode === "email" ? normalizedEmail : normalizedPhone;
+  const { lockedFor, acceptLock } = useOtpVerificationLock(normalizedIdentifier);
   const otpValue = otp.join("");
   const canRequestOtp =
     (mode === "email"
       ? /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/i.test(normalizedEmail)
       : isValidIranPhone(phone))
-    && !loading;
-  const canVerifyOtp = otpValue.length === OTP_LENGTH && !loading;
+    && !loading && lockedFor === 0;
+  const canVerifyOtp = otpValue.length === OTP_LENGTH && !loading && lockedFor === 0;
 
   useEffect(() => {
     queueMicrotask(() => setMounted(true));
@@ -240,7 +244,7 @@ export default function AuthModal({
   if (!mounted || !shouldRender) return null;
 
   async function requestOtp() {
-    if (requestOtpInFlightRef.current) return;
+    if (lockedFor > 0 || requestOtpInFlightRef.current) return;
 
     if (mode === "email") {
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/i.test(normalizedEmail)) {
@@ -272,6 +276,10 @@ export default function AuthModal({
       const data = (await response.json()) as RequestOtpResponse;
 
       if (!response.ok || !data.ok) {
+        if (acceptLock(data)) {
+          setError("برای ادامه، کد تازه بگیر.");
+          return;
+        }
         throw new Error(data.message || "ارسال کد با خطا روبه‌رو شد.");
       }
 
@@ -304,6 +312,7 @@ export default function AuthModal({
   }
 
   async function verifyOtp(valueOverride?: string, automatic = false) {
+    if (lockedFor > 0 || autoVerifyInFlightRef.current) return;
     const value = valueOverride ?? otpValue;
 
     if (value.length !== OTP_LENGTH) {
@@ -312,11 +321,11 @@ export default function AuthModal({
     }
 
     if (automatic) {
-      if (!autoVerifyAvailableRef.current || autoVerifyInFlightRef.current) return;
+      if (!autoVerifyAvailableRef.current) return;
       autoVerifyAvailableRef.current = false;
-      autoVerifyInFlightRef.current = true;
     }
 
+    autoVerifyInFlightRef.current = true;
     setLoading(true);
     setError("");
 
@@ -338,9 +347,16 @@ export default function AuthModal({
       const data = (await response.json()) as VerifyResponse & {
         message?: string;
         code?: string;
+        retryAfter?: number;
       };
 
       if (!response.ok) {
+        if (acceptLock(data)) {
+          setOtp(Array(OTP_LENGTH).fill(""));
+          setDevCode("");
+          setError("برای ادامه، کد تازه بگیر.");
+          return;
+        }
         if (data.code === "OTP_INVALID_CODE") {
           setOtp(Array(OTP_LENGTH).fill(""));
           autoVerifyAvailableRef.current = true;
@@ -363,7 +379,7 @@ export default function AuthModal({
     } catch (err) {
       setError(err instanceof Error ? err.message : "کد واردشده صحیح نیست.");
     } finally {
-      if (automatic) autoVerifyInFlightRef.current = false;
+      autoVerifyInFlightRef.current = false;
       setLoading(false);
     }
   }
@@ -407,14 +423,11 @@ export default function AuthModal({
   }
 
   function updateOtp(index: number, value: string) {
-    const digit = toEnglishDigits(value).replace(/\D/g, "").slice(-1);
-    const next = [...otp];
-    next[index] = digit;
+    if (lockedFor > 0) return;
+    const { next, focusIndex } = applyOtpInput(otp, index, value);
     setOtp(next);
-
-    if (digit && index < OTP_LENGTH - 1) {
-      otpRefs.current[index + 1]?.focus();
-    }
+    if (focusIndex !== index) otpRefs.current[focusIndex]?.focus();
+    if (error) setError("");
 
     const completeCode = next.join("");
     if (completeCode.length === OTP_LENGTH) {
@@ -437,32 +450,6 @@ export default function AuthModal({
 
     if (event.key === "Enter" && otpValue.length === OTP_LENGTH) {
       void verifyOtp();
-    }
-  }
-
-  function pasteOtp(event: ClipboardEvent<HTMLInputElement>) {
-    event.preventDefault();
-
-    const pasted = toEnglishDigits(event.clipboardData.getData("text"))
-      .replace(/\D/g, "")
-      .slice(0, OTP_LENGTH);
-
-    if (!pasted) return;
-
-    const digits = pasted.split("");
-    const next = Array.from(
-      { length: OTP_LENGTH },
-      (_, index) => digits[index] || "",
-    );
-    setOtp(next);
-
-    window.setTimeout(() => {
-      otpRefs.current[Math.min(digits.length, OTP_LENGTH) - 1]?.focus();
-    }, 20);
-
-    const completeCode = next.join("");
-    if (completeCode.length === OTP_LENGTH) {
-      void verifyOtp(completeCode, true);
     }
   }
 
@@ -728,6 +715,7 @@ export default function AuthModal({
                       </p>
                       <button
                         type="button"
+                        disabled={lockedFor > 0 || loading}
                         onClick={() => {
                           const next = Array.from(
                             { length: OTP_LENGTH },
@@ -754,17 +742,22 @@ export default function AuthModal({
                         ref={(node) => {
                           otpRefs.current[index] = node;
                         }}
+                        aria-label={`رقم ${index + 1} کد تایید`}
                         value={digit}
-                        disabled={loading}
+                        disabled={loading || lockedFor > 0}
+                        onFocus={(event) => event.currentTarget.select()}
                         onChange={(event) => {
                           updateOtp(index, event.target.value);
-                          if (error) setError("");
                         }}
                         onKeyDown={(event) => handleOtpKeyDown(index, event)}
-                        onPaste={pasteOtp}
+                        onPaste={(event) => {
+                          const pasted = event.clipboardData.getData("text");
+                          if (!pasted) return;
+                          event.preventDefault();
+                          updateOtp(index, pasted);
+                        }}
                         inputMode="numeric"
                         autoComplete={index === 0 ? "one-time-code" : "off"}
-                        maxLength={1}
                         className="h-14 w-11 rounded-[20px] border border-slate-200 bg-white text-center text-[22px] font-black text-slate-950 outline-none shadow-[0_10px_28px_rgba(43,31,93,0.05)] transition-all duration-300 focus:border-violet-300 focus:ring-4 focus:ring-violet-100 sm:h-16 sm:w-14 sm:rounded-[22px] md:h-12 md:w-11 md:rounded-[18px] md:text-[20px] lg:h-16 lg:w-14 lg:rounded-[22px] lg:text-[22px]"
                       />
                     ))}
@@ -789,7 +782,7 @@ export default function AuthModal({
                     <button
                       type="button"
                       onClick={requestOtp}
-                      disabled={secondsLeft > 0 || loading}
+                      disabled={secondsLeft > 0 || loading || lockedFor > 0}
                       className="inline-flex cursor-pointer items-center gap-1.5 border-0 bg-transparent text-[12px] font-black text-violet-700 transition-colors duration-300 hover:text-violet-900 disabled:cursor-not-allowed disabled:text-slate-400"
                     >
                       <RotateCcw className="h-4 w-4" />
@@ -815,7 +808,8 @@ export default function AuthModal({
               )}
             </div>
 
-            {error ? (
+            {step !== "password" ? <OtpVerificationLockMessage seconds={lockedFor} /> : null}
+            {error && (step === "password" || lockedFor === 0) ? (
               <div className="mt-4 rounded-2xl border border-rose-100 bg-rose-50 px-4 py-3 text-[12px] font-bold leading-6 text-rose-600">
                 {error}
               </div>

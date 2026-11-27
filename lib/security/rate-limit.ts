@@ -172,9 +172,13 @@ export function consumeLocalBurstLimit({
   };
 }
 
-export function rateLimitResponse(retryAfter: number, message = "تعداد درخواست‌ها زیاد است. کمی بعد دوباره تلاش کن.") {
+export function rateLimitResponse(
+  retryAfter: number,
+  message = "تعداد درخواست‌ها زیاد است. کمی بعد دوباره تلاش کن.",
+  code?: string,
+) {
   return Response.json(
-    { ok: false, message, retryAfter },
+    { ok: false, message, retryAfter, ...(code ? { code } : {}) },
     { status: 429, headers: { "Retry-After": String(retryAfter), "Cache-Control": "no-store" } }
   );
 }
