@@ -226,6 +226,13 @@ async function ProductPageContent({ slug, userId, product }: {
           <h2 id="product-source-heading" className="text-xl font-black text-slate-950">منابع و راهنمای بررسی {product.name}</h2>
           <p className="mt-3 text-sm leading-8 text-slate-700">اطلاعات معرفی و امکانات این صفحه بر پایه اطلاعات ثبت‌شده برای محصول است. انتشار در رواج به معنی آزمون مستقل، تأیید قیمت یا تضمین عملکرد نیست.</p>
           {product.lastUpdate && product.lastUpdate !== "—" ? <p className="mt-2 text-sm leading-8 text-slate-700">آخرین به‌روزرسانی ثبت‌شده محصول در رواج: {product.lastUpdate} (نه تاریخ تأیید مستقل منابع).</p> : null}
+          {featuredSeo ? (
+            <div className="mt-4 space-y-2 text-sm leading-8 text-slate-700">
+              <p>تاریخ مرور نسخه عمومی معرفی محصول: <time dateTime={featuredSeo.reviewedAt}>۶ آذر ۱۴۰۵ (۲۷ نوامبر ۲۰۲۶)</time>. این مرور به معنی آزمون مستقل امکانات نیست.</p>
+              <h3 className="text-base font-black text-slate-900">{featuredSeo.answer.question}</h3>
+              <p>{featuredSeo.answer.text}</p>
+            </div>
+          ) : null}
           <h3 className="mt-4 text-base font-black text-slate-900">از کجا شرایط فعلی محصول را بررسی کنیم؟</h3>
           {officialSource ? (
             <p className="mt-2 text-sm leading-8 text-slate-700">برای قیمت، محدودیت‌ها و شرایط دسترسی به <a href={officialSource} rel="nofollow ugc" className="font-bold text-violet-700 underline underline-offset-4">وب‌سایت اعلام‌شده محصول</a> مراجعه کنید. مالکیت و محتوای این نشانی مستقلاً تأیید نشده است.</p>
