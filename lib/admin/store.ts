@@ -1786,6 +1786,9 @@ async function updatePublishedReviewStatus(kind: "product" | "need" | "campaign"
       : kind === "need" ? await tx.need.findUnique({ where: { id }, select })
       : await tx.campaign.findUnique({ where: { id }, select });
     if (!current) throw new Error("content-not-found");
+    if (kind === "product" && current.status === "draft" && ["pending_review", "approved", "published", "paused"].includes(status)) {
+      throw new Error("پیش‌نویس محصول را پس از دریافت اجازهٔ مالک از صفحهٔ بررسی منتشر کن.");
+    }
     const enteringPublic = ["approved", "published"].includes(status) && !["approved", "published"].includes(current.status);
     const data = { status: status as never, ...(enteringPublic ? { publishedAt: current.publishedAt ?? new Date() } : {}) };
     const row = kind === "product" ? await tx.product.update({ where: { id }, data })

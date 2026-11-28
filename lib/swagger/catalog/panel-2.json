@@ -327,6 +327,81 @@
         }
       }
     },
+    "/api/me/products/{slug}/publication-consent": {
+      "post": {
+        "tags": [
+          "پنل کاربری"
+        ],
+        "summary": "پاسخ مالک به درخواست اجازهٔ انتشار پیش‌نویس",
+        "operationId": "submitProductDraftPublicationConsent",
+        "description": "پاسخ به درخواست همان نسخه با نشست مالک و از مبدأ رواج ثبت می‌شود.",
+        "security": [
+          {
+            "rawagSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "requestId",
+                  "choice"
+                ],
+                "properties": {
+                  "requestId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "choice": {
+                    "type": "string",
+                    "enum": [
+                      "allowed",
+                      "declined"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "پاسخ ثبت شد"
+          },
+          "400": {
+            "description": "درخواست نامعتبر"
+          },
+          "401": {
+            "description": "نیازمند ورود"
+          },
+          "403": {
+            "description": "مبدأ نامعتبر"
+          },
+          "404": {
+            "description": "درخواست برای این حساب پیدا نشد"
+          },
+          "409": {
+            "description": "نسخه تغییر کرده یا پاسخ ثبت شده است"
+          },
+          "413": {
+            "description": "بدنهٔ درخواست بیش از حد بزرگ است"
+          }
+        }
+      }
+    },
     "/api/me/products/{slug}/growth": {
       "get": {
         "tags": [

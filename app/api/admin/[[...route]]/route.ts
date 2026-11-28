@@ -13,7 +13,7 @@ import { applyAction, createAdminComment, createAdminComplaint, createAdminTicke
 import { runOperation } from "@/lib/admin/operations";
 import { getAdminSession } from "@/lib/auth/admin-auth";
 import { accessSummary, checkEntityActionAccess, checkOperationAccess, checkSlugAccess, hasEveryPermission, hasPermission, isGenericAdminActionEntity, isSuperAdmin, requiredPermissionsForSlug } from "@/lib/auth/admin-rbac";
-import { ADMIN_PRODUCT_SORTS, createAdminProduct, getAdminProduct, listAdminProducts, listProductOwners, saveAdminUpload, updateAdminProduct, decideAdminProductLaunch } from "@/lib/admin/product-management";
+import { ADMIN_PRODUCT_SORTS, approveAdminProductDraft, createAdminProduct, getAdminProduct, listAdminProducts, listProductOwners, saveAdminUpload, updateAdminProduct, decideAdminProductLaunch } from "@/lib/admin/product-management";
 import { normalizeProductRejectionReason } from "@/lib/products/rejection-policy";
 import { ADMIN_CONTENT_SORTS, createAdminCampaign, createAdminNeed, getAdminCampaign, getAdminNeed, listAdminCampaigns, listAdminNeeds, listContentOwners, updateAdminCampaign, updateAdminNeed } from "@/lib/admin/content-management";
 import { dbGetWeeklyDiscoveryCandidates } from "@/lib/data/weekly";
@@ -191,7 +191,8 @@ async function executeApprovedAdminUpdate(
   if (payload.slug === "users") return updateAdminUser(payload.id, payload.body, context);
   const approvedLaunchDecision = payload.body.launchDecision;
   if (payload.slug === "products" && (approvedLaunchDecision === "scheduled" || approvedLaunchDecision === "immediate")) {
-    return decideAdminProductLaunch(payload.id, approvedLaunchDecision, context);
+    const version = payload.body.expectedDraftVersion;
+    return decideAdminProductLaunch(payload.id, approvedLaunchDecision, context, typeof version === "string" ? version : undefined);
   }
   if (payload.slug === "products") return updateAdminProduct(payload.id, payload.body, context);
   if (payload.slug === "needs") return updateAdminNeed(payload.id, payload.body, context);
@@ -1299,6 +1300,19 @@ async function handlePATCH(req: Request) {
     const body = await req.json().catch(() => ({})) as Record<string, unknown>;
     const current = await getAdminProduct(id) as Record<string, unknown> | null;
     if (!current) return json({ status: "error", error_code: "ENTITY_NOT_FOUND", error: "محصول پیدا نشد." }, { status: 404 });
+    const context = { actorEmail: session.email, actorAdminId: session.adminId, ipAddress: getClientIp(req), userAgent: req.headers.get("user-agent") ?? undefined };
+    if (Object.prototype.hasOwnProperty.call(body, "approveDraft")) {
+      if (!hasPermission(session, "products.approve")) {
+        return forbidden({ error: "برای تأیید پیش‌نویس محصول مجوز بررسی لازم است.", required: ["products.approve"] });
+      }
+      if (body.approveDraft !== true || typeof body.expectedDraftVersion !== "string"
+        || Object.keys(body).some((key) => key !== "approveDraft" && key !== "expectedDraftVersion")) {
+        return json({ error: "درخواست تأیید پیش‌نویس نامعتبر است." }, { status: 400 });
+      }
+      const result = await approveAdminProductDraft(id, body.expectedDraftVersion, context);
+      if (!result.ok) return json({ status: "error", error_code: "PRODUCT_UPDATE_FAILED", error: result.error }, { status: result.status });
+      return json({ request_id: crypto.randomUUID(), status: "ok", message: result.message, data: result.data });
+    }
     if (body.status === "rejected") {
       if (!hasPermission(session, "products.approve")) {
         return forbidden({ error: "برای رد نهایی محصول مجوز بررسی و تأیید لازم است.", required: ["products.approve"] });
@@ -1310,10 +1324,15 @@ async function handlePATCH(req: Request) {
     if (Object.prototype.hasOwnProperty.call(body, "launchDecision")) {
       const validDecision = (body.launchDecision === "scheduled" || body.launchDecision === "immediate")
         && body.status === "approved"
-        && Object.keys(body).every((key) => key === "launchDecision" || key === "status");
+        && Object.keys(body).every((key) => ["launchDecision", "status", "expectedDraftVersion"].includes(key));
       if (!validDecision) return json({ error: "درخواست تصمیم انتشار نامعتبر است." }, { status: 400 });
       if (!hasPermission(session, "products.approve")) {
         return forbidden({ error: "برای تأیید انتشار مجوز لازم است.", required: ["products.approve"] });
+      }
+      if (current.status === "draft"
+        ? current.draftConsentState !== "allowed" || body.expectedDraftVersion !== current.updatedAt
+        : body.expectedDraftVersion !== undefined) {
+        return json({ error: "برای انتشار این نسخه، اجازهٔ مالک باید ثبت شده باشد." }, { status: 409 });
       }
     }
     if (body?.newOwner && checkSlugAccess(session, "users", "create") !== true) return forbidden({ error: "برای ساخت صاحب محصول جدید، دسترسی ثبت کاربر لازم است.", required: ["users.create"] });
@@ -1337,10 +1356,10 @@ async function handlePATCH(req: Request) {
       });
       return json({ request_id: crypto.randomUUID(), status: "ok", message: "تغییر حساس محصول برای تأیید ادمین دوم ثبت شد.", data: { pendingApproval: true, approvalId: approval.id, sensitiveFields } }, { status: 202 });
     }
-    const context = { actorEmail: session.email, actorAdminId: session.adminId, ipAddress: getClientIp(req), userAgent: req.headers.get("user-agent") ?? undefined };
     const requestedLaunchDecision = body.launchDecision;
+    const version = body.expectedDraftVersion;
     const result = requestedLaunchDecision === "scheduled" || requestedLaunchDecision === "immediate"
-      ? await decideAdminProductLaunch(id, requestedLaunchDecision, context)
+      ? await decideAdminProductLaunch(id, requestedLaunchDecision, context, typeof version === "string" ? version : undefined)
       : await updateAdminProduct(id, body, context);
     if (!result.ok) return json({ status: "error", error_code: "PRODUCT_UPDATE_FAILED", error: result.error }, { status: result.status });
     return json({ request_id: crypto.randomUUID(), status: "ok", message: result.message, data: result.data });

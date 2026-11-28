@@ -1,3 +1,4 @@
+export const PRODUCT_DRAFT_PUBLICATION_REQUESTED = "content.product.draft.publication_requested";
 export const NOTIFICATION_CHANNELS = ["in_app", "email", "push", "sms"] as const;
 export type NotificationChannel = (typeof NOTIFICATION_CHANNELS)[number];
 export type NotificationRecipientType = "USER" | "ADMIN";
@@ -27,6 +28,7 @@ const channels = (
 });
 
 export const NOTIFICATION_EVENT_CATALOG = {
+  [PRODUCT_DRAFT_PUBLICATION_REQUESTED]: { label: "درخواست اجازهٔ انتشار پیش‌نویس", category: "content_review", defaultChannels: channels({ in_app: true, email: true }), ttlSeconds: 7 * 86400, pushSensitivity: "private" },
   "content.product.review.approved": { label: "تأیید محصول", category: "content_review", defaultChannels: channels({ in_app: true, email: true, push: true }), ttlSeconds: 7 * 86400, pushSensitivity: "title_allowed" },
   "content.product.published": { label: "انتشار محصول", category: "content_review", defaultChannels: channels({ in_app: true, email: true, push: true }), ttlSeconds: 7 * 86400, pushSensitivity: "title_allowed" },
   "content.product.review.needs_changes": { label: "اصلاح محصول", category: "content_review", defaultChannels: channels({ in_app: true, email: true, push: true }), ttlSeconds: 7 * 86400, pushSensitivity: "title_allowed" },

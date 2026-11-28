@@ -1,6 +1,7 @@
 import { Prisma, type PrismaClient } from "@prisma/client";
 import {
   NOTIFICATION_CHANNELS,
+  PRODUCT_DRAFT_PUBLICATION_REQUESTED,
   notificationEventDefinition,
   type NotificationCategory,
   type NotificationChannel,
@@ -271,6 +272,10 @@ export function notificationPreferenceAllows(
   eventType: string,
   channel: NotificationChannel,
 ) {
+  // An approval request requires an explicit response from the owner.
+  if (eventType === PRODUCT_DRAFT_PUBLICATION_REQUESTED) {
+    return recipientType === "USER" && (channel === "email" || channel === "in_app");
+  }
   if (channel === "sms" || !settings.channels[channel]) return false;
   const definition = notificationEventDefinition(eventType);
   const eventOverride = settings.events[eventType]?.[channel];

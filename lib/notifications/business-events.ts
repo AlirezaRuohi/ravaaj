@@ -215,6 +215,7 @@ export async function persistContentReviewDecision(
     afterStatus: string;
     publicReason?: string | null;
     force?: boolean;
+    publishedNow?: boolean;
     targetHref: string;
   },
 ) {
@@ -222,7 +223,8 @@ export async function persistContentReviewDecision(
     await enqueueMakerPublication(tx, input.kind, input.entityId);
   }
   if (input.beforeStatus === input.afterStatus && !input.force) return null;
-  const type = reviewEventType(input.kind, input.afterStatus);
+  const notificationStatus = input.publishedNow ? "published" : input.afterStatus;
+  const type = reviewEventType(input.kind, notificationStatus);
   if (!type) return null;
   const recipients = await resolveReviewRecipients(tx, input);
   if (!recipients.length) return null;
@@ -234,7 +236,7 @@ export async function persistContentReviewDecision(
     },
   });
   return persistNotificationEvent(tx, {
-    eventKey: `content:${input.kind}:${input.entityId}:${input.afterStatus}:${priorCount + 1}`,
+    eventKey: `content:${input.kind}:${input.entityId}:${notificationStatus}:${priorCount + 1}`,
     type,
     entityType: input.kind,
     entityId: input.entityId,

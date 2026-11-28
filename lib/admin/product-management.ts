@@ -1,15 +1,23 @@
+import { randomUUID } from "node:crypto";
 import { kickNotificationDispatch, persistContentReviewDecision } from "@/lib/notifications/business-events";
 import { enqueueMakerPublication } from "@/lib/notifications/maker-publication";
 import { Prisma, ReviewStatus, RiskLevel } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { slugify as makeSlug, decodeSlug } from "@/lib/slugify";
 import { saveMediaUpload } from "@/lib/admin/media-management";
-import { writeAdminAudit } from "@/lib/admin/audit-service";
+import { appendAdminAudit, writeAdminAudit } from "@/lib/admin/audit-service";
 import { markManagedMediaAttachedFromValue } from "@/lib/admin/media-management";
 import { ensurePersonalWorkspaceForUser } from "@/lib/workspaces/service";
 import { createProvisionalOwnerInTransaction, validateProvisionalOwner, type ProvisionalOwnerInput } from "@/lib/admin/provisional-owners";
 import { readRequestedLaunchDate, type ProductLaunchDecision } from "@/lib/products/launch-review";
 import { normalizeProductRejectionReason } from "@/lib/products/rejection-policy";
+import { validateProductSubmission } from "@/lib/products/submission-validation";
+import { PRODUCT_DRAFT_PUBLICATION_REQUESTED } from "@/lib/notifications/catalog";
+import { persistNotificationEvent } from "@/lib/notifications/events";
+import {
+  draftPublicationEventKey, draftPublicationHref, draftPublicationKey, findDraftPublicationOwner,
+  lockDraftVersion, readDraftPublicationRequest,
+} from "@/lib/products/draft-publication";
 
 export type ProductAdminContext = { actorEmail?: string; actorAdminId?: string; ipAddress?: string; userAgent?: string };
 
@@ -282,10 +290,76 @@ async function writeProductAudit(
   });
 }
 
+export async function approveAdminProductDraft(idOrSlug: string, expectedVersion: string, ctx: ProductAdminContext) {
+  const lookup = decodeSlug(idOrSlug);
+  const result = await prisma.$transaction(async (tx) => {
+    const current = await tx.product.findFirst({
+      where: { OR: [{ id: lookup }, { slug: lookup }] },
+      select: adminProductSelect,
+    });
+    if (!current) return { ok: false as const, status: 404, error: "محصول پیدا نشد." };
+    if (current.status !== ReviewStatus.draft || current.updatedAt.toISOString() !== expectedVersion) {
+      return { ok: false as const, status: 409, error: "پیش‌نویس تغییر کرده است. نسخهٔ تازه را دوباره بررسی کن." };
+    }
+    const product = toAdminProduct(current);
+    const issues = validateProductSubmission({
+      ...product,
+      shortDescription: product.shortDescription || product.tagline,
+      coverImageUrl: product.coverImage,
+      galleryUrls: product.gallery.filter((item) => item.type === "image" && item.src !== product.coverImage).map((item) => item.src),
+    }, { requirePublicationFields: true }).filter((issue) => issue.field !== "acceptedTerms");
+    if (issues.length) return { ok: false as const, status: 400, error: issues[0].message };
+    if (!await lockDraftVersion(tx, current)) {
+      return { ok: false as const, status: 409, error: "پیش‌نویس هم‌زمان تغییر کرده است." };
+    }
+    const prior = await readDraftPublicationRequest(tx, current.id);
+    if (prior?.version === expectedVersion && await findDraftPublicationOwner(tx, current, prior.ownerUserId)) {
+      return { ok: true as const, id: current.id, queued: false };
+    }
+    const owner = await findDraftPublicationOwner(tx, current);
+    if (!owner) return { ok: false as const, status: 409, error: "مالک فعال محصول برای دریافت درخواست پیدا نشد." };
+    const requestId = randomUUID();
+    const key = draftPublicationKey(current.id);
+    const data = { version: expectedVersion, requestId, ownerUserId: owner.id, state: "pending" };
+    await tx.adminRecord.upsert({ where: { entity_recordId: key }, create: { ...key, data }, update: { data } });
+    if (prior) await tx.notificationEvent.updateMany({
+      where: { eventKey: draftPublicationEventKey(prior.requestId), supersededAt: null },
+      data: { supersededAt: new Date() },
+    });
+    await persistNotificationEvent(tx, {
+      eventKey: draftPublicationEventKey(requestId),
+      type: PRODUCT_DRAFT_PUBLICATION_REQUESTED,
+      entityType: "product",
+      entityId: current.id,
+      entitySlug: current.slug,
+      ownerUserId: owner.id,
+      actorAdminId: ctx.actorAdminId,
+      payload: { title: current.title, requestId, targetHref: draftPublicationHref(current.slug, requestId) },
+      recipients: [{ id: owner.id, type: "USER" }],
+    });
+    await appendAdminAudit(tx, ctx, {
+      actionType: "product_draft_approved",
+      targetEntity: "products",
+      targetId: current.id,
+      after: { status: current.status, version: expectedVersion, requestId },
+      reason: "تأیید پیش‌نویس و درخواست اجازهٔ انتشار از مالک",
+    });
+    return { ok: true as const, id: current.id, queued: true };
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
+  if (!result.ok) return result;
+  if (result.queued) await kickNotificationDispatch();
+  return {
+    ok: true as const,
+    message: result.queued ? "پیش‌نویس تأیید و درخواست اجازه در صف اعلان مالک ثبت شد." : "درخواست اجازهٔ این نسخه قبلاً ثبت شده است.",
+    data: await getAdminProduct(result.id),
+  };
+}
+
 export async function decideAdminProductLaunch(
   idOrSlug: string,
   decision: ProductLaunchDecision,
   ctx: ProductAdminContext,
+  expectedDraftVersion?: string,
 ) {
   const lookup = decodeSlug(idOrSlug);
   const result = await prisma.$transaction(async (tx) => {
@@ -299,7 +373,15 @@ export async function decideAdminProductLaunch(
     if (!current || current.status === ReviewStatus.removed) {
       return { ok: false as const, status: 404, error: "محصول پیدا نشد." };
     }
-    if (current.status !== ReviewStatus.pending_review) {
+    const isDraft = current.status === ReviewStatus.draft;
+    if (isDraft) {
+      const consent = await readDraftPublicationRequest(tx, current.id);
+      if (decision !== "immediate" || !expectedDraftVersion || consent?.state !== "allowed"
+        || consent.version !== expectedDraftVersion || consent.version !== current.updatedAt.toISOString()
+        || !await findDraftPublicationOwner(tx, current, consent.ownerUserId)) {
+        return { ok: false as const, status: 409, error: "برای انتشار این نسخه، اجازهٔ مالک باید ثبت شده باشد." };
+      }
+    } else if (current.status !== ReviewStatus.pending_review || expectedDraftVersion !== undefined) {
       return { ok: false as const, status: 409, error: "فقط درخواست‌های در انتظار بررسی قابل تأیید هستند." };
     }
     const metadata = asRecord(current.metadata);
@@ -311,12 +393,13 @@ export async function decideAdminProductLaunch(
     const future = decision === "scheduled";
     const launchAt = future ? requestedAt!.toISOString() : now.toISOString();
     const updated = await tx.product.updateMany({
-      where: { id: current.id, status: ReviewStatus.pending_review, updatedAt: current.updatedAt },
+      where: { id: current.id, status: current.status, updatedAt: current.updatedAt },
       data: {
         status: future ? ReviewStatus.pending_review : ReviewStatus.approved,
         publishedAt: future ? null : now,
         metadata: {
           ...metadata,
+          ...(isDraft ? { publishMode: "review" } : {}),
           requestedLaunchAt: str(metadata.requestedLaunchAt) || str(metadata.launchAt),
           launchAt,
           scheduledApprovalAt: future ? launchAt : "",
@@ -341,7 +424,8 @@ export async function decideAdminProductLaunch(
         actorAdminId: ctx.actorAdminId ?? null,
         beforeStatus: current.status,
         afterStatus: ReviewStatus.approved,
-        targetHref: `/me/products/${encodeURIComponent(current.slug)}`,
+        publishedNow: isDraft,
+        targetHref: isDraft ? `/products/${encodeURIComponent(current.slug)}` : `/me/products/${encodeURIComponent(current.slug)}`,
       });
     }
     return {
@@ -901,7 +985,17 @@ export async function getAdminProduct(idOrSlug: string) {
     where: { OR: [{ id: lookup }, { slug: lookup }] },
     select: adminProductSelect,
   });
-  return p ? toAdminProduct(p) : null;
+  if (!p) return null;
+  const product = toAdminProduct(p);
+  if (p.status !== ReviewStatus.draft) return product;
+  const request = await readDraftPublicationRequest(prisma, p.id);
+  if (request?.version !== product.updatedAt || !await findDraftPublicationOwner(prisma, p, request.ownerUserId)) return product;
+
+  const email = await prisma.notificationDelivery.findFirst({
+    where: { channel: "email", userId: request.ownerUserId, event: { eventKey: draftPublicationEventKey(request.requestId) } },
+    select: { status: true, skipReason: true },
+  });
+  return { ...product, draftConsentState: request.state, draftConsentEmail: email };
 }
 
 export async function createAdminProduct(payload: ProductSavePayload, ctx: ProductAdminContext) {
@@ -1039,6 +1133,10 @@ export async function updateAdminProduct(idOrSlug: string, payload: ProductSaveP
   const slug = requestedSlug !== current.slug ? await uniqueSlug(requestedSlug, current.id) : current.slug;
   const scheduledApprovalAt = isoOrEmpty(payload.scheduledApprovalAt ?? currentMeta.scheduledApprovalAt);
   const status = normalizeStatus(payload.status ?? current.status, scheduledApprovalAt);
+  if (current.status === ReviewStatus.draft && (["pending_review", "approved", "published", "paused"].includes(status)
+    || payload.status === "approved" || payload.status === "published")) {
+    return { ok: false as const, status: 409, error: "پیش‌نویس را پس از دریافت اجازهٔ مالک از صفحهٔ بررسی منتشر کن." };
+  }
   const rejecting = status === "rejected" && current.status !== ReviewStatus.rejected;
   const rejectionReason = normalizeProductRejectionReason(payload.publicReason);
   if (rejecting && !rejectionReason) {
