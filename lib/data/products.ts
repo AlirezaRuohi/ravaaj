@@ -24,6 +24,7 @@ import { dbCreateNotification, dbUnreadReplyDiscussionIds } from "@/lib/data/not
 import { slugify as makeSlug, decodeSlug } from "@/lib/slugify";
 import { queueContentEditRequest } from "@/lib/data/content-review";
 import { kickNotificationDispatch, persistContentSubmittedEvents, persistContentEditSubmittedEvent } from "@/lib/notifications/business-events";
+import { PublicRequestError } from "@/lib/http/public-request-error";
 import { userCanManageOwnedEntity } from "@/lib/workspaces/service";
 import { ProductValidationError } from "@/lib/products/mutation-errors";
 import { getWorkspaceEntitlementState } from "@/lib/revenue/entitlements";
@@ -1290,10 +1291,14 @@ export async function dbUpdateProduct(
   fields: { name?: string; tagline?: string; shortDescription?: string; description?: string; kind?: string; category?: string; stage?: string; tags?: unknown; iconUrl?: string; iconImageUrl?: string; iconImageName?: string; coverUrl?: string; coverImageUrl?: string; coverImageName?: string; videoUrl?: string; videoFileUrl?: string; gallery?: unknown; galleryUrls?: unknown; galleryNames?: unknown; documents?: unknown; features?: unknown; suitableFor?: unknown; problem?: string; solution?: string; competitiveAdvantage?: string; businessModel?: string; targetMarkets?: string; faq?: unknown; relatedLinks?: string; notes?: string; allowVotes?: boolean; allowDiscussions?: boolean; allowSupport?: boolean; publishMode?: string; scheduledAt?: string; price?: string; priceLabel?: string; priceNote?: string; badges?: unknown; relatedProducts?: unknown; updates?: unknown; website?: string; demoUrl?: string; email?: string; telegram?: string; socialNetwork?: string; socialUrl?: string; phone?: string; purchaseUrl?: string; contactMethods?: unknown; platform?: string; language?: string; accessModel?: string; launchAt?: string; needSlug?: string; acceptedTerms?: boolean },
   options?: { bypassReview?: boolean; draftMutation?: { workspaceId: string; allowLegacy: boolean; receipt?: SubmissionReceipt } },
 ) {
-  const p = await prisma.product.findUnique({ where: { slug }, select: { id: true, creatorId: true, ownerWorkspaceId: true, status: true, metadata: true, coverImage: true, gallery: true, title: true, tags: true, contact: true, website: true, demoUrl: true } });
+  const p = await prisma.product.findUnique({ where: { slug }, select: { id: true, creatorId: true, ownerWorkspaceId: true, status: true, updatedAt: true, metadata: true, coverImage: true, gallery: true, title: true, tags: true, contact: true, website: true, demoUrl: true } });
   if (!p) return { ok: false as const, status: 404, error: "Product not found" };
   if (!(await userCanManageOwnedEntity({ userId, ownerWorkspaceId: p.ownerWorkspaceId, legacyOwnerUserId: p.creatorId }))) return { ok: false as const, status: 403, error: "Not your product" };
   if (isOwnerProductLocked(p.status)) return { ok: false as const, status: 409, error: "این محصول رد شده است و برای مالک فقط امکان حذف آن وجود دارد." };
+
+  if (fields.publishMode === "draft" && p.status !== ReviewStatus.draft && !options?.bypassReview) {
+    return { ok: false as const, status: 409, error: "وضعیت محصول تغییر کرده است. صفحه را دوباره باز کن." };
+  }
 
   if (options?.draftMutation) {
     const { workspaceId, allowLegacy } = options.draftMutation;
@@ -1629,7 +1634,29 @@ export async function dbUpdateProduct(
 
   const productData = { ...data, metadata: meta as Prisma.InputJsonValue };
   const draftReceipt = options?.draftMutation?.receipt;
-  if (draftReceipt) {
+  const submittingDraft = p.status === ReviewStatus.draft && data.status === ReviewStatus.pending_review;
+  if (p.status === ReviewStatus.draft) {
+    await prisma.$transaction(async (tx) => {
+      if (draftReceipt) await tx.productDraftMutationReceipt.create({ data: { ...draftReceipt, productId: p.id } });
+      const updated = await tx.product.updateMany({
+        where: { id: p.id, status: p.status, updatedAt: p.updatedAt, ownerWorkspaceId: p.ownerWorkspaceId },
+        data: productData,
+      });
+      if (!updated.count) throw new PublicRequestError("پیش‌نویس هم‌زمان تغییر کرده است. صفحه را دوباره باز کن.", "PRODUCT_DRAFT_CHANGED", 409);
+      if (submittingDraft) {
+        await persistContentSubmittedEvents(tx, {
+          kind: "product",
+          entityId: p.id,
+          entitySlug: slug,
+          title: typeof data.title === "string" ? data.title : p.title,
+          ownerUserId: p.creatorId,
+          submittedByUserId: userId,
+          targetHref: "/me/products/" + encodeURIComponent(slug),
+          adminTargetHref: "/admin/products/" + encodeURIComponent(p.id),
+        });
+      }
+    });
+  } else if (draftReceipt) {
     await prisma.$transaction([
       prisma.productDraftMutationReceipt.create({ data: { ...draftReceipt, productId: p.id } }),
       prisma.product.update({ where: { id: p.id, status: p.status, ownerWorkspaceId: p.ownerWorkspaceId }, data: productData }),
@@ -1643,6 +1670,7 @@ export async function dbUpdateProduct(
     ownerType: "product",
     ownerId: p.id,
   });
+  if (submittingDraft) await kickNotificationDispatch();
   return { ok: true as const, pendingReview: false as const };
 }
 

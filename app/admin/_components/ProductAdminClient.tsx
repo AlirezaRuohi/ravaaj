@@ -117,6 +117,8 @@ type AdminProduct = {
   stage: string;
   status: string;
   statusLabel: string;
+  draftConsentState?: "pending" | "allowed" | "declined";
+  draftConsentEmail?: { status: string; skipReason: string | null } | null;
   rejectionReason?: string;
   riskLevel: string;
   priceType: string;
@@ -879,7 +881,7 @@ function JalaliDateTimeInput({ value, onChange }: { value: string; onChange: (va
 
 const PRODUCT_ADMIN_PAGE_SIZE = 12;
 
-export function ProductAdminClient({ initialId, mode = "list", analyticsEnabled = false }: { initialId?: string; mode?: "list" | "detail" | "edit" | "new"; analyticsEnabled?: boolean }) {
+export function ProductAdminClient({ initialId, mode = "list", analyticsEnabled = false, canApproveDraft = false }: { initialId?: string; mode?: "list" | "detail" | "edit" | "new"; analyticsEnabled?: boolean; canApproveDraft?: boolean }) {
   const router = useRouter();
   const [products, setProducts] = useState<AdminProduct[]>([]);
   const [owners, setOwners] = useState<Owner[]>([]);
@@ -1113,7 +1115,7 @@ export function ProductAdminClient({ initialId, mode = "list", analyticsEnabled 
       const res = await fetch(`/api/admin/products/${encodeURIComponent(product.id)}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: "approved", launchDecision: decision }),
+        body: JSON.stringify({ status: "approved", launchDecision: decision, expectedDraftVersion: product.status === "draft" ? product.updatedAt : undefined }),
       });
       const data = await readJson(res);
       const pendingApproval = Boolean(data?.data?.pendingApproval);
@@ -1124,6 +1126,26 @@ export function ProductAdminClient({ initialId, mode = "list", analyticsEnabled 
       if (!pendingApproval) await load();
     } catch (err) {
       setMessage({ type: "error", text: err instanceof Error ? err.message : "ثبت تصمیم انتشار انجام نشد." });
+    } finally {
+      setLaunchDecisionBusyId("");
+    }
+  }
+
+  async function approveDraft(product: AdminProduct) {
+    if (launchDecisionBusyId) return;
+    setLaunchDecisionBusyId(product.id);
+    setMessage(null);
+    try {
+      const res = await fetch("/api/admin/products/" + encodeURIComponent(product.id), {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ approveDraft: true, expectedDraftVersion: product.updatedAt }),
+      });
+      const data = await readJson(res);
+      setMessage({ type: "ok", text: data.message });
+      await load();
+    } catch (error) {
+      setMessage({ type: "error", text: error instanceof Error ? error.message : "تأیید پیش‌نویس انجام نشد." });
     } finally {
       setLaunchDecisionBusyId("");
     }
@@ -1344,7 +1366,7 @@ export function ProductAdminClient({ initialId, mode = "list", analyticsEnabled 
       <div className="admin-product-layout mx-auto w-full min-w-0 max-w-[1280px] space-y-4">
         {common}
         {loading ? <LoadingState text="در حال دریافت جزئیات محصول…" /> : selectedProduct ? (
-          <ProductDetail product={selectedProduct} analyticsEnabled={analyticsEnabled} onDelete={requestDeleteProduct} onQuickStatus={quickStatus} onDecideLaunch={decideLaunch} launchDecisionBusy={Boolean(launchDecisionBusyId)} onRequestCorrection={requestCorrection} onRequestRejection={requestRejection} />
+          <ProductDetail product={selectedProduct} analyticsEnabled={analyticsEnabled} onApproveDraft={canApproveDraft ? approveDraft : undefined} onDelete={requestDeleteProduct} onQuickStatus={quickStatus} onDecideLaunch={decideLaunch} launchDecisionBusy={Boolean(launchDecisionBusyId)} onRequestCorrection={requestCorrection} onRequestRejection={requestRejection} />
         ) : <EmptyProductState />}
       </div>
     );
@@ -1706,7 +1728,45 @@ function SmartReviewActions({ product, onQuickStatus, onDecideLaunch, launchDeci
   );
 }
 
-function ProductDetail({ product, analyticsEnabled, onDelete, onQuickStatus, onDecideLaunch, launchDecisionBusy, onRequestCorrection, onRequestRejection }: { product: AdminProduct; analyticsEnabled: boolean; onDelete: (product: AdminProduct) => void; onQuickStatus: (product: AdminProduct, nextStatus: string, reason?: string) => Promise<boolean>; onDecideLaunch: (product: AdminProduct, decision: "scheduled" | "immediate") => Promise<void>; launchDecisionBusy: boolean; onRequestCorrection: (product: AdminProduct) => void; onRequestRejection: (product: AdminProduct) => void }) {
+function DraftPublicationActions({ product, busy, onApprove, onPublish }: {
+  product: AdminProduct;
+  busy: boolean;
+  onApprove: (product: AdminProduct) => Promise<void>;
+  onPublish: () => Promise<void>;
+}) {
+  if (product.draftConsentState === "allowed") return (
+    <div className="mb-3 space-y-2">
+      <p className="text-xs font-bold text-emerald-800">مالک اجازهٔ انتشار این نسخه را داده است.</p>
+      <button type="button" disabled={busy} onClick={() => void onPublish()} className="admin-soft-link bg-emerald-50 text-emerald-700 ring-emerald-100 disabled:opacity-50">انتشار فوری پیش‌نویس</button>
+    </div>
+  );
+  if (product.draftConsentState === "declined") {
+    return <p className="mb-3 text-xs font-bold text-rose-800">مالک به انتشار این نسخه اجازه نداده است.</p>;
+  }
+  if (product.draftConsentState === "pending") {
+    const email = product.draftConsentEmail;
+    const emailMessage = email?.status === "accepted" || email?.status === "delivered"
+      ? "ایمیل درخواست به سرویس ایمیل تحویل داده شد."
+      : email?.skipReason === "no_verified_email"
+        ? "مالک ایمیل تأییدشده ندارد. درخواست در اعلان‌های حسابش ثبت شده است."
+        : email?.status === "skipped" || email?.status === "failed" || email?.status === "bounced" || email?.status === "complained"
+          ? "ایمیل به مقصد نرسید. مالک می‌تواند از اعلان‌های حسابش پاسخ دهد."
+          : "ایمیل درخواست در صف ارسال است.";
+    return (
+      <div className="mb-3 space-y-1 text-xs">
+        <p className="font-bold text-amber-800">پیش‌نویس تأیید شد. منتظر پاسخ مالک هستیم.</p>
+        <p className="text-slate-600">{emailMessage}</p>
+      </div>
+    );
+  }
+  return (
+    <button type="button" disabled={busy} onClick={() => void onApprove(product)} className="admin-soft-link mb-3 bg-violet-50 text-violet-700 ring-violet-100 disabled:opacity-50">
+      <ShieldCheck className="h-3.5 w-3.5" /> تأیید پیش‌نویس و درخواست اجازه
+    </button>
+  );
+}
+
+function ProductDetail({ product, analyticsEnabled, onApproveDraft, onDelete, onQuickStatus, onDecideLaunch, launchDecisionBusy, onRequestCorrection, onRequestRejection }: { product: AdminProduct; analyticsEnabled: boolean; onApproveDraft?: (product: AdminProduct) => Promise<void>; onDelete: (product: AdminProduct) => void; onQuickStatus: (product: AdminProduct, nextStatus: string, reason?: string) => Promise<boolean>; onDecideLaunch: (product: AdminProduct, decision: "scheduled" | "immediate") => Promise<void>; launchDecisionBusy: boolean; onRequestCorrection: (product: AdminProduct) => void; onRequestRejection: (product: AdminProduct) => void }) {
   const [inlineDiscussionCount, setInlineDiscussionCount] = useState<number | null>(null);
   const [activeTab, setActiveTab] = useState<"overview" | "content" | "media" | "engagement" | "technical">("overview");
   const [audienceType, setAudienceType] = useState("all");
@@ -1868,6 +1928,14 @@ function ProductDetail({ product, analyticsEnabled, onDelete, onQuickStatus, onD
             </Section>
 
             <Section title="اقدامات مدیریتی" subtitle="فقط برای تغییر وضعیت یا حذف محصول استفاده کن." icon={ShieldCheck}>
+              {product.status === "draft" && onApproveDraft ? (
+                <DraftPublicationActions
+                  product={product}
+                  busy={launchDecisionBusy}
+                  onApprove={onApproveDraft}
+                  onPublish={() => onDecideLaunch(product, "immediate")}
+                />
+              ) : null}
               <div className="flex flex-wrap gap-2">
                 <SmartReviewActions product={product} onQuickStatus={onQuickStatus} onDecideLaunch={onDecideLaunch} launchDecisionBusy={launchDecisionBusy} onRequestCorrection={() => onRequestCorrection(product)} onRequestRejection={() => onRequestRejection(product)} />
               </div>

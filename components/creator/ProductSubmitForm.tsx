@@ -137,7 +137,7 @@ export type ProductStage =
 export type ProductCategory = "" | ProductSubmissionCategoryTitle;
 export type ProductKind = "" | ProductSubmissionKind;
 
-export type PublishMode = "draft" | "review";
+type PublishMode = "draft" | "review";
 
 export type ProductFaqItem = {
   question: string;
@@ -201,7 +201,6 @@ export interface ProductFormData {
   allowVotes: boolean;
   allowDiscussions: boolean;
   allowSupport: boolean;
-  publishMode: PublishMode;
   scheduledAt: string;
   acceptedTerms: boolean;
 }
@@ -257,7 +256,6 @@ const INITIAL_FORM: ProductFormData = {
   allowVotes: true,
   allowDiscussions: true,
   allowSupport: false,
-  publishMode: "review",
   scheduledAt: "",
   acceptedTerms: false,
 };
@@ -963,6 +961,7 @@ function WizardActions({
   onDraft,
   onSubmit,
   finalLabel = "ارسال برای بررسی",
+  loadingLabel: pendingLabel,
   showDraft = true,
 }: {
   step: number;
@@ -974,6 +973,7 @@ function WizardActions({
   onDraft: () => void;
   onSubmit: () => void;
   finalLabel?: string;
+  loadingLabel: string;
   showDraft?: boolean;
 }) {
   const isFinal = step === STEPS.length - 1;
@@ -1020,7 +1020,7 @@ function WizardActions({
           className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-violet-600 px-6 text-sm font-black text-white shadow-lg shadow-violet-200 transition hover:-translate-y-0.5 hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-45 sm:h-14 sm:w-auto"
         >
           {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : isFinal ? <Send className="h-5 w-5" /> : <ArrowLeft className="h-5 w-5" />}
-          {loading ? "در حال ارسال..." : isFinal ? finalLabel : "ادامه"}
+          {loading ? pendingLabel : isFinal ? finalLabel : "ادامه"}
         </button>
       </RequiredFieldsTooltip>
     </div>
@@ -2535,48 +2535,6 @@ function Step4({ form, setForm, goToStep, errors }: { form: ProductFormData; set
       <div className="grid gap-5 xl:grid-cols-2">
         <SectionCard title="تنظیمات انتشار" icon={<CalendarDays className="h-5 w-5" />}>
           <div className="space-y-4">
-            <div className="rounded-[1.5rem] border border-violet-100 bg-gradient-to-l from-violet-50/90 to-white p-4 text-right">
-              <p className="text-sm font-black text-slate-950">وضعیت ثبت محصول</p>
-              <p className="mt-1 text-xs font-bold leading-6 text-slate-500">محصول را پیش‌نویس نگه دارید یا برای بررسی ارسال کنید. تاریخ انتشار مستقل و اختیاری است.</p>
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-2">
-              {[
-                { key: "draft" as const, title: "ذخیره پیش‌نویس", description: "فعلاً فقط ذخیره شود و برای ادمین ارسال نشود", icon: FileText },
-                { key: "review" as const, title: "ارسال برای بررسی", description: "محصول برای بررسی ادمین ارسال شود", icon: Send },
-              ].map((option) => {
-                const active = form.publishMode === option.key;
-                const OptionIcon = option.icon;
-                return (
-                  <button
-                    key={option.key}
-                    type="button"
-                    onClick={() => setForm((current) => ({ ...current, publishMode: option.key }))}
-                    className={classNames(
-                      "group relative overflow-hidden rounded-[1.45rem] border p-4 text-right transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_18px_42px_rgba(124,58,237,0.14)]",
-                      active
-                        ? "border-violet-300 bg-gradient-to-br from-violet-50 to-white ring-2 ring-violet-100"
-                        : "border-violet-200 bg-white hover:border-violet-300 hover:bg-violet-50/60",
-                    )}
-                  >
-                    <span className={classNames("absolute inset-x-4 bottom-0 h-1 rounded-t-full transition-all", active ? "bg-violet-600" : "bg-transparent group-hover:bg-violet-200")} />
-                    <span className="flex items-start justify-between gap-3">
-                      <span className={classNames("grid h-11 w-11 shrink-0 place-items-center rounded-2xl transition-all duration-300", active ? "bg-violet-600 text-white shadow-lg shadow-violet-200" : "bg-violet-50 text-violet-500 group-hover:scale-105 group-hover:bg-white") }>
-                        <OptionIcon className="h-5 w-5" />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className={classNames("block text-sm font-black", active ? "text-violet-700" : "text-slate-900 group-hover:text-violet-700")}>{option.title}</span>
-                        <span className="mt-1 block text-[11px] font-bold leading-5 text-slate-500">{option.description}</span>
-                      </span>
-                    </span>
-                    <span className={classNames("mt-4 flex h-8 items-center justify-center rounded-full border text-[11px] font-black transition", active ? "border-violet-200 bg-white text-violet-700" : "border-slate-200 bg-slate-50 text-slate-400 group-hover:border-violet-200 group-hover:bg-white group-hover:text-violet-600")}>
-                      {active ? "انتخاب شده" : "انتخاب"}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
             <div className="rounded-[1.5rem] border border-violet-200 bg-white p-4 text-right transition-all duration-300 hover:-translate-y-0.5 hover:border-violet-300 hover:shadow-[0_16px_38px_rgba(124,58,237,0.10)]">
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex min-w-0 items-start gap-3">
@@ -2662,11 +2620,12 @@ type ProductSubmitFormProps = {
   mode?: ProductSubmitFormMode;
   initialData?: ProductSubmitInitialData;
   productSlug?: string;
+  editingDraft?: boolean;
   backHref?: string;
   needSlug?: string;
 };
 
-export default function ProductSubmitForm({ embedded = false, mode = "create", initialData, productSlug, backHref = "/me?view=products", needSlug: needSlugProp }: ProductSubmitFormProps) {
+export default function ProductSubmitForm({ embedded = false, mode = "create", initialData, productSlug, editingDraft = false, backHref = "/me?view=products", needSlug: needSlugProp }: ProductSubmitFormProps) {
   const isEditMode = mode === "edit";
   const [step, setStep] = useState(0);
   const [completedSteps, setCompletedSteps] = useState<boolean[]>(() => STEPS.map((_, index) => isEditMode && index < 3));
@@ -2723,10 +2682,10 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
     scrollToFormTop();
   }
 
-  function submissionPayloadForValidation(mode: PublishMode = form.publishMode) {
+  function submissionPayloadForValidation() {
     return {
       ...form,
-      publishMode: mode,
+      publishMode: "review",
       shortDescription: normalizeText(form.shortDescription || form.tagline),
       purchaseUrl: "",
     } as unknown as Record<string, unknown>;
@@ -2824,7 +2783,7 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
     });
   }, [form.name, form.kind, form.category, form.tagline, form.description, form.stage]);
 
-  function buildSubmissionPayload(mode: PublishMode = form.publishMode) {
+  function buildSubmissionPayload(mode: PublishMode) {
     const description = buildDescription(form);
     return {
       ...form,
@@ -2863,13 +2822,13 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
   }
 
   async function saveDraft(showToast = true) {
-    if (isEditMode || submittingNow.current) return;
-    if (!ownerWorkspaceId) {
+    if (submittingNow.current || anyMediaBusy || (isEditMode && (!editingDraft || !productSlug))) return;
+    if (!isEditMode && !ownerWorkspaceId) {
       if (showToast) showDashboardToast({ type: "error", title: "هویت منتشرکننده را انتخاب کن" });
       return;
     }
     try {
-      window.localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(form));
+      if (!isEditMode) window.localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(form));
     } catch {
       // local backup is best-effort; server draft still runs.
     }
@@ -2877,6 +2836,11 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
     submittingNow.current = true;
     setDraftSaving(true);
     try {
+      if (isEditMode && productSlug) {
+        await requestProductMutation("/api/products/" + encodeURIComponent(productSlug), "PATCH", buildSubmissionPayload("draft"));
+        if (showToast) showDashboardToast({ type: "success", title: "پیش‌نویس ذخیره شد" });
+        return;
+      }
       const data = await requestProductMutation("/api/products", "POST", buildSubmissionPayload("draft"), draftSubmissionKey.current ??= crypto.randomUUID());
       draftSubmissionKey.current = null;
       if (data.slug) {
@@ -2926,10 +2890,10 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
     }
 
     const publicationIssues = validateProductSubmission(
-      submissionPayloadForValidation(form.publishMode),
-      { requirePublicationFields: form.publishMode !== "draft" },
+      submissionPayloadForValidation(),
+      { requirePublicationFields: true },
     );
-    if (form.publishMode !== "draft" && presentValidationIssues(publicationIssues)) return;
+    if (presentValidationIssues(publicationIssues)) return;
 
     if (isEditMode) {
       if (!productSlug) {
@@ -2940,13 +2904,13 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
       setLoading(true);
       setError("");
       try {
-        const payload = buildSubmissionPayload(form.publishMode) as Record<string, unknown>;
+        const payload = buildSubmissionPayload("review") as Record<string, unknown>;
         delete payload.draftSlug;
         delete payload.ownerWorkspaceId;
         const data = await requestProductMutation(`/api/products/${encodeURIComponent(productSlug)}`, "PATCH", payload);
         showDashboardToast({
           type: "success",
-          title: data.pendingReview ? "درخواست ویرایش ثبت شد" : "تغییرات محصول ذخیره شد",
+          title: editingDraft ? "محصول برای بررسی ارسال شد" : data.pendingReview ? "درخواست ویرایش ثبت شد" : "تغییرات محصول ذخیره شد",
           description: data.message,
         });
         setSubmitted(true);
@@ -2966,11 +2930,6 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
       return;
     }
 
-    if (form.publishMode === "draft") {
-      await saveDraft(true);
-      return;
-    }
-
     if (draftSubmissionKey.current && !draftSlug) {
       setError("نتیجهٔ ذخیرهٔ پیش‌نویس مشخص نیست. ابتدا دوباره پیش‌نویس را ذخیره کن.");
       return;
@@ -2980,7 +2939,7 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
     setLoading(true);
     setError("");
     try {
-      const payload = buildSubmissionPayload(form.publishMode);
+      const payload = buildSubmissionPayload("review");
 
       await requestProductMutation("/api/products", "POST", payload, finalSubmissionKey.current ??= crypto.randomUUID());
       try {
@@ -3006,9 +2965,9 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
           <span className="mx-auto grid h-20 w-20 place-items-center rounded-full bg-emerald-100 text-emerald-600">
             <Check className="h-10 w-10" />
           </span>
-          <h1 className="mt-5 text-2xl font-black text-slate-950">{isEditMode ? "تغییرات محصول ذخیره شد" : "محصول با موفقیت ثبت شد"}</h1>
+          <h1 className="mt-5 text-2xl font-black text-slate-950">{editingDraft ? "محصول برای بررسی ارسال شد" : isEditMode ? "تغییرات محصول ذخیره شد" : "محصول با موفقیت ثبت شد"}</h1>
           <p className="mt-3 text-sm font-bold leading-7 text-slate-500">
-            {isEditMode
+            {isEditMode && !editingDraft
               ? "ویرایش‌های محصول ثبت شد و می‌توانی نتیجه را در داشبورد بررسی کنی."
               : sourceNeedSlug
                 ? "اتصال محصول به نیاز هم ثبت شد. پس از تأیید و انتشار محصول، کارت آن به‌صورت خودکار در صفحه نیاز نمایش داده می‌شود."
@@ -3127,8 +3086,9 @@ export default function ProductSubmitForm({ embedded = false, mode = "create", i
             onNext={handleNext}
             onDraft={() => saveDraft(true)}
             onSubmit={handleSubmit}
-            showDraft={!isEditMode}
-            finalLabel={anyMediaBusy ? "در حال آپلود فایل…" : isEditMode ? "ذخیره تغییرات" : form.publishMode === "draft" ? "ذخیره پیش‌نویس" : "ارسال برای بررسی"}
+            showDraft={!isEditMode || editingDraft}
+            finalLabel={isEditMode && !editingDraft ? "ارسال تغییرات برای بررسی" : "ارسال برای بررسی"}
+            loadingLabel={anyMediaBusy ? "در حال آپلود فایل…" : draftSaving ? "در حال ذخیرهٔ پیش‌نویس…" : "در حال ارسال…"}
           />
         </div>
       </div>

@@ -1,4 +1,4 @@
-import { notificationEventDefinition, type NotificationRecipientType } from "@/lib/notifications/catalog";
+import { notificationEventDefinition, PRODUCT_DRAFT_PUBLICATION_REQUESTED, type NotificationRecipientType } from "@/lib/notifications/catalog";
 
 type Payload = Record<string, unknown>;
 
@@ -29,6 +29,28 @@ export function buildNotificationCopy(
   const publicReason = text(payload.publicReason) || text(payload.publicReasons);
   const targetHref = text(payload.targetHref) || (recipientType === "ADMIN" ? "/admin" : "/me");
   const definition = notificationEventDefinition(eventType);
+
+  if (eventType === PRODUCT_DRAFT_PUBLICATION_REQUESTED) {
+    return {
+      title: `${title} را در رواج منتشر کنیم؟`,
+      body: `سلام،\n\nبرای ${title} یک صفحه در رواج آماده است. با انتشارش، کسانی که دنبال ابزارهای تازه‌اند می‌توانند محصولت را پیدا کنند، با آن آشنا شوند و از همان صفحه به آن سر بزنند. تو هم می‌توانی لینک صفحه را برای معرفی محصولت به اشتراک بگذاری.\n\nپیش‌نویس معرفی را ببین. اگر از آن راضی بودی، اجازه بده همین نسخه را منتشر کنیم.`,
+      ctaLabel: "دیدن پیش‌نویس و ثبت پاسخ",
+      targetHref,
+      pushTitle: "درخواست اجازهٔ انتشار",
+      pushBody: "پاسخت را در حساب رواج ثبت کن.",
+    };
+  }
+
+  if (eventType === "content.product.published") {
+    return {
+      title: `${title} در رواج منتشر شد`,
+      body: "سلام،\n\nتبریک! صفحهٔ محصولت حالا برای همه قابل دیدن است. می‌توانی از دکمهٔ زیر صفحه را باز کنی و لینک آن را با دیگران به اشتراک بگذاری.",
+      ctaLabel: "دیدن صفحهٔ محصول",
+      targetHref,
+      pushTitle: "محصولت در رواج منتشر شد",
+      pushBody: "صفحهٔ محصولت حالا برای همه قابل دیدن است.",
+    };
+  }
 
   if (eventType.startsWith("identity.creator.review.") || eventType.startsWith("identity.settlement.review.")) {
     const kind = eventType.startsWith("identity.creator.") ? "احراز سازنده" : "حساب تسویه";

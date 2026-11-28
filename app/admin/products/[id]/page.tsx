@@ -15,5 +15,5 @@ export default async function Page({ params }: DetailPageProps) {
     session && productAnalyticsAdminEnabled() &&
     hasPermission(session, "products.view") && hasPermission(session, "view.analytics.products"),
   );
-  return <ProductAdminClient initialId={id} mode="detail" analyticsEnabled={analyticsEnabled} />;
+  return <ProductAdminClient initialId={id} mode="detail" analyticsEnabled={analyticsEnabled} canApproveDraft={hasPermission(session, "products.approve")} />;
 }

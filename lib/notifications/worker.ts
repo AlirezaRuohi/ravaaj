@@ -9,7 +9,8 @@ import {
   deferBackgroundJob,
   failBackgroundJob,
 } from "@/lib/jobs/background-queue";
-import { notificationEventDefinition, type NotificationChannel, type NotificationRecipientType } from "@/lib/notifications/catalog";
+import { getDraftPublicationForOwner } from "@/lib/products/draft-publication";
+import { notificationEventDefinition, PRODUCT_DRAFT_PUBLICATION_REQUESTED, type NotificationChannel, type NotificationRecipientType } from "@/lib/notifications/catalog";
 import {
   getNotificationPreference,
   notificationPolicyDecision,
@@ -153,6 +154,16 @@ async function dispatchDelivery(deliveryId: string): Promise<{ retry: boolean; d
   }
 
   const payload = object(delivery.event.payload);
+  if (delivery.event.type === PRODUCT_DRAFT_PUBLICATION_REQUESTED) {
+    const { entitySlug } = delivery.event;
+    const request = entitySlug && typeof payload.requestId === "string"
+      ? await getDraftPublicationForOwner(entitySlug, payload.requestId, recipientId)
+      : null;
+    if (request?.state !== "pending") {
+      await skip(delivery.id, "superseded");
+      return { retry: false };
+    }
+  }
   let copy = buildNotificationCopy(delivery.event.type, payload, recipientType);
   const templatePolicy = await prisma.notificationPolicy.findUnique({
     where: { key: `template:${delivery.event.type}` },

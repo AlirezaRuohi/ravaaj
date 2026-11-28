@@ -68,7 +68,6 @@ type ProductEditApiItem = {
   allowVotes?: boolean;
   allowDiscussions?: boolean;
   allowSupport?: boolean;
-  publishMode?: string;
 };
 
 type ProductEditApiResponse = {
@@ -208,8 +207,7 @@ function mapProductToInitialData(product: ProductEditApiItem): ProductSubmitInit
     allowVotes: typeof product.allowVotes === "boolean" ? product.allowVotes : true,
     allowDiscussions: typeof product.allowDiscussions === "boolean" ? product.allowDiscussions : true,
     allowSupport: typeof product.allowSupport === "boolean" ? product.allowSupport : false,
-    publishMode: product.publishMode === "draft" ? "draft" : "review",
-    acceptedTerms: true,
+    acceptedTerms: product.status !== "draft",
   };
 }
 
@@ -325,6 +323,7 @@ export default function ProductEditPageClient({ slug }: { slug: string }) {
       </div>
       <ProductSubmitForm
         mode="edit"
+        editingDraft={product.status === "draft"}
         productSlug={product.slug}
         initialData={mapProductToInitialData(product)}
         backHref="/me?view=products"
