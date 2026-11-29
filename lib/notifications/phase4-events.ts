@@ -94,7 +94,7 @@ export async function persistSupportReplyNotification(
     ownerUserId: input.userId,
     payload: {
       title: input.subject,
-      targetHref: `/me/support/${encodeURIComponent(input.ticketId)}`,
+      targetHref: `/me?view=support&ticket=${encodeURIComponent(input.ticketId)}`,
     },
     recipients: [{ type: "USER", id: input.userId }],
   });

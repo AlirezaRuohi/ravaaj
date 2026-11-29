@@ -582,7 +582,9 @@ async function handleGET(req: Request) {
     loadTargetedOperationalDetail(entity, id),
   ]);
   if (coreRecord || targeted) {
-    const record = { ...(coreRecord ?? {}), ...(targeted?.record ?? {}) };
+    const record = entity === "tickets" && coreRecord
+      ? { ...(targeted?.record ?? {}), ...coreRecord }
+      : { ...(coreRecord ?? {}), ...(targeted?.record ?? {}) };
     const related = targeted?.related ?? {
       auditLogs: (await prisma.adminAuditLog.findMany({
         where: { targetEntity: String(entity), targetId: id },

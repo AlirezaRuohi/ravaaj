@@ -1,9 +1,12 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth/session";
 import { readBoundedJsonObject } from "@/lib/http/bounded-json";
 import { dbCreateSupportTicket, dbListMyTickets, dbCloseTicket } from "@/lib/data/support";
 import { consumeRateLimit, rateLimitResponse } from "@/lib/security/rate-limit";
 import { isValidTextInput } from "@/lib/validation/input-validation";
+import { readTicketPayload } from "@/lib/support/attachments";
+import { isSameOriginMutation } from "@/lib/http/same-origin";
+import { kickNotificationDispatch } from "@/lib/notifications/business-events";
 
 export const dynamic = "force-dynamic";
 
@@ -15,18 +18,16 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  if (!isSameOriginMutation(request)) return NextResponse.json({ error: "درخواست نامعتبر است." }, { status: 403 });
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ error: "ابتدا وارد شو." }, { status: 401 });
   const limit = await consumeRateLimit({ namespace: "support-ticket-create", identifier: userId, limit: 8, windowSeconds: 60 * 60 });
   if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
-  const bodyResult = await readBoundedJsonObject(request, 24 * 1024);
+  const bodyResult = await readTicketPayload(request, ["subject", "message", "category", "priority"]);
   if (!bodyResult.ok) return NextResponse.json({ error: bodyResult.message }, { status: bodyResult.status });
-  const body = bodyResult.value;
-  if (Object.keys(body).some((key) => !["subject", "message", "category"].includes(key))) {
-    return NextResponse.json({ error: "درخواست تیکت شامل فیلد ناشناخته است." }, { status: 400 });
-  }
-  const result = await dbCreateSupportTicket(userId, body);
+  const result = await dbCreateSupportTicket(userId, bodyResult.fields, bodyResult.attachment);
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
+  after(kickNotificationDispatch);
   return NextResponse.json({ ok: true, id: result.id });
 }
 

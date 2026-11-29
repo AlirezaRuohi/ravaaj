@@ -4,6 +4,8 @@ import { type Tone, toFa, cn, toneClasses, type WorkItem, type ProductGalleryIte
 
 
 import { RouteLoading } from "@/components/navigation/RouteLoading";
+import { TicketAttachmentField, TicketAttachmentLink } from "@/components/support/TicketAttachmentField";
+import { ticketRequest, ticketPriorityLabel, TICKET_FILE_LIMIT, type TicketAttachment } from "@/lib/support/ticket-files";
 import { useDashboardResource, useDashboardResourceState } from "@/lib/dashboard/resource-context";
 
 import MoneyInput from "@/components/forms/MoneyInput";
@@ -98,7 +100,6 @@ import {
   Link2,
   Globe2,
   Pencil,
-  UploadCloud,
   LogOut,
   Menu,
   MessageCircle,
@@ -3511,8 +3512,8 @@ function StyledTicketSelect({
   );
 }
 
-type MyTicket = { id: string; subject: string; message: string; category: string | null; status: string; statusLabel: string; reply: string | null; createdAt: string; lastActivityAt: string; messageCount: number };
-type SupportThreadMsg = { id: string; sender: "user" | "support"; body: string; createdAt: string };
+type MyTicket = { id: string; subject: string; message: string; category: string | null; priority?: string; status: string; statusLabel: string; reply: string | null; createdAt: string; lastActivityAt: string; messageCount: number };
+type SupportThreadMsg = { id: string; sender: "user" | "support"; body: string; createdAt: string; attachment?: TicketAttachment };
 
 const TICKET_CATEGORY_LABEL: Record<string, string> = { products: "محصولات", needs: "نیازها", campaigns: "همراهی‌ها", payments: "پرداخت و پاداش", account: "حساب کاربری" };
 
@@ -3527,6 +3528,10 @@ function SupportDashboardPanel() {
   useEffect(() => () => threadRequest.current?.abort(), []);
   const [selectedTicketId, setSelectedTicketId] = useState<string | null>(null);
   const [thread, setThread] = useState<SupportThreadMsg[]>([]);
+  const [threadTicket, setThreadTicket] = useState<MyTicket | null>(null);
+  const [newAttachment, setNewAttachment] = useState<File | null>(null);
+  const [replyAttachment, setReplyAttachment] = useState<File | null>(null);
+  const ticketFromLink = useSearchParams().get("ticket");
   const [threadLoading, setThreadLoading] = useState(false);
   const [threadError, setThreadError] = useState("");
   const [replyText, setReplyText] = useState("");
@@ -3576,7 +3581,7 @@ function SupportDashboardPanel() {
 
   const closedCount = tickets.filter((t) => t.status === "closed").length;
   const openCount = tickets.filter((t) => t.status !== "closed").length;
-  const selectedTicket = tickets.find((t) => t.id === selectedTicketId) ?? null;
+  const selectedTicket = tickets.find((t) => t.id === selectedTicketId) ?? threadTicket;
 
   const closeTicket = async (id: string) => {
     if (closingTicketId) return;
@@ -3597,35 +3602,44 @@ function SupportDashboardPanel() {
   const faqItems = supportFaqItems(paymentGatewayState);
   const filteredFaq = faqItems.filter((item) => `${item.q} ${item.a}`.includes(query.trim()));
 
-  async function openTicket(ticketId: string) {
+  const openTicket = useCallback(async (ticketId: string) => {
     threadRequest.current?.abort();
     const controller = new AbortController();
     threadRequest.current = controller;
     setSelectedTicketId(ticketId);
     setSupportMode("detail");
     setThread([]);
+    setThreadTicket(null);
+    setReplyAttachment(null);
     setReplyText("");
     setReopenNote(false);
     setThreadLoading(true);
     setThreadError("");
     try {
-      const data = await fetchDashboardJson<{ messages: SupportThreadMsg[] }>(
+      const data = await fetchDashboardJson<{ ticket: MyTicket; messages: SupportThreadMsg[] }>(
         `/api/me/support/${encodeURIComponent(ticketId)}`,
         { signal: controller.signal },
         { requireOk: true },
       );
       if (!Array.isArray(data?.messages)) throw new Error("پاسخ گفت‌وگو معتبر نیست.");
-      if (!controller.signal.aborted) setThread(data.messages);
+      if (!controller.signal.aborted) {
+        setThreadTicket(data.ticket);
+        setThread(data.messages);
+      }
     } catch (error) {
       if (!controller.signal.aborted) setThreadError(error instanceof Error ? error.message : "گفت‌وگو دریافت نشد.");
     } finally {
       if (!controller.signal.aborted) setThreadLoading(false);
     }
-  }
+  }, []);
+
+  useEffect(() => {
+    if (ticketFromLink) return scheduleEffectTask(() => openTicket(ticketFromLink));
+  }, [ticketFromLink, openTicket]);
 
   const sendMessage = async () => {
     const text = replyText.trim();
-    if (!selectedTicketId || sendingMsg) return;
+    if (!selectedTicketId || sendingMsg || (replyAttachment && replyAttachment.size > TICKET_FILE_LIMIT)) return;
     if (!isValidTextInput(text, { min: 1, max: 5000, multiline: true })) {
       showDashboardToast({ type: "warning", title: "متن پیام معتبر نیست", description: "پیام باید حداکثر ۵۰۰۰ نویسه و غیرخالی باشد." });
       return;
@@ -3635,18 +3649,15 @@ function SupportDashboardPanel() {
     try {
       const data = await fetchDashboardJson<{ message?: SupportThreadMsg; reopened?: boolean }>(
         `/api/me/support/${selectedTicketId}/messages`, {
-          method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ body: text }),
-        }, { requireOk: true });
+          method: "POST", ...ticketRequest({ body: text }, replyAttachment),
+        }, { requireOk: true, timeoutMs: replyAttachment ? 45_000 : undefined });
       if (!data.message || typeof data.message !== "object") throw new Error("ثبت پیام توسط سرور تأیید نشد.");
       if (request?.signal.aborted || threadRequest.current !== request) return;
       setThread((items) => [...items, data.message!]);
       setReplyText("");
-      if (data.reopened) {
-        setReopenNote(true);
-        setTickets((items) => items.map((ticket) => ticket.id === selectedTicketId
-          ? { ...ticket, status: "open", statusLabel: "در انتظار پاسخ" } : ticket));
-      }
+      setReplyAttachment(null);
+      if (data.reopened) setReopenNote(true);
+      void ticketResource.reload();
       showDashboardToast({ type: "success", title: data.reopened ? "تیکت دوباره باز شد" : "پیام ارسال شد" });
     } catch (error) {
       showDashboardToast({ type: "error", title: "ارسال پیام ناموفق بود", description: error instanceof Error ? error.message : "دوباره تلاش کن." });
@@ -3654,7 +3665,7 @@ function SupportDashboardPanel() {
   };
 
   const submitTicket = async () => {
-    if (submitting) return;
+    if (submitting || (newAttachment && newAttachment.size > TICKET_FILE_LIMIT)) return;
     const subject = ticketSubject.trim();
     const message = ticketMessage.trim();
     if (!isValidTextInput(subject, { min: 3, max: 120 })) {
@@ -3668,14 +3679,17 @@ function SupportDashboardPanel() {
     setSubmitting(true);
     try {
       await fetchDashboardJson("/api/me/support", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+        method: "POST", ...ticketRequest({
           subject, message,
           category: TICKET_CATEGORY_LABEL[ticketCategory] ?? ticketCategory,
-        }),
-      }, { requireOk: true });
+          priority: ticketPriority,
+        }, newAttachment),
+      }, { requireOk: true, timeoutMs: newAttachment ? 45_000 : undefined });
       setTicketSubject("");
       setTicketMessage("");
+      setNewAttachment(null);
+      setTicketPriority("normal");
+      void ticketResource.reload();
       showDashboardToast({ type: "success", title: "تیکت ثبت شد" });
       setSupportMode("overview");
     } catch (error) {
@@ -3795,14 +3809,9 @@ function SupportDashboardPanel() {
                 />
               </label>
 
-              <label className="flex min-h-[86px] cursor-pointer items-center justify-center gap-3 rounded-[22px] border border-dashed border-violet-200 bg-violet-50/45 p-4 text-center transition hover:bg-violet-50 md:col-span-2">
-                <input type="file" className="hidden" />
-                <UploadCloud className="h-6 w-6 shrink-0 text-violet-700" />
-                <span className="text-right">
-                  <span className="block text-sm font-black text-slate-700">افزودن فایل یا تصویر</span>
-                  <span className="mt-1 block text-xs font-bold text-slate-400">اختیاری، برای خطاها یا رسید پرداخت مفید است.</span>
-                </span>
-              </label>
+              <div className="md:col-span-2">
+                <TicketAttachmentField file={newAttachment} onChange={setNewAttachment} disabled={submitting} />
+              </div>
             </div>
 
             <div className="mt-5 flex flex-col gap-3 sm:flex-row">
@@ -3817,7 +3826,7 @@ function SupportDashboardPanel() {
               <button
                 type="button"
                 onClick={submitTicket}
-                disabled={submitting || !ticketSubject.trim() || !ticketMessage.trim()}
+                disabled={submitting || !ticketSubject.trim() || !ticketMessage.trim() || Boolean(newAttachment && newAttachment.size > TICKET_FILE_LIMIT)}
                 className="group relative min-h-[50px] flex-1 overflow-hidden rounded-[20px] bg-gradient-to-l from-violet-700 to-purple-500 text-sm font-black text-white shadow-[0_18px_38px_rgba(124,58,237,0.20)] transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <span className="absolute inset-0 bg-[linear-gradient(110deg,transparent,rgba(255,255,255,0.24),transparent)] opacity-0 transition duration-700 group-hover:translate-x-[-130%] group-hover:opacity-100" />
@@ -3866,7 +3875,7 @@ function SupportDashboardPanel() {
         </section>
 
         <section className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_300px] 2xl:grid-cols-[minmax(0,1fr)_320px]">
-          <div className="dashboard-card flex h-[620px] max-h-[calc(100vh-160px)] flex-col overflow-hidden p-4 sm:p-5 lg:h-[680px] lg:p-6">
+          <div className="dashboard-card flex min-h-[560px] flex-col overflow-hidden p-4 sm:p-5 lg:h-[680px] lg:max-h-[calc(100vh-120px)] lg:p-6">
             <div className="mb-4 flex shrink-0 items-center gap-3 text-right">
               <span className="grid h-11 w-11 place-items-center rounded-[18px] bg-violet-50 text-violet-700"><MessageCircle className="h-5 w-5" /></span>
               <div>
@@ -3888,12 +3897,14 @@ function SupportDashboardPanel() {
                     <div key={m.id} dir="rtl" className="w-fit max-w-[min(86%,720px)] self-start rounded-3xl rounded-tr-md bg-violet-600 px-4 py-3.5 text-right text-white shadow-[0_8px_22px_rgba(124,58,237,0.18)] sm:px-5 sm:py-4">
                       <p className="text-[11px] font-black text-violet-100">شما</p>
                       <p className="mt-1.5 whitespace-pre-wrap break-words text-sm font-bold leading-7 [overflow-wrap:anywhere]">{m.body}</p>
+                      <TicketAttachmentLink attachment={m.attachment} />
                       <p className="mt-2 text-[10px] font-bold text-violet-200">{faDate(m.createdAt)}</p>
                     </div>
                   ) : (
                     <div key={m.id} dir="rtl" className="w-fit max-w-[min(86%,720px)] self-end rounded-3xl rounded-tl-md bg-white px-4 py-3.5 text-right shadow-sm ring-1 ring-slate-100 sm:px-5 sm:py-4">
                       <p className="text-[11px] font-black text-emerald-600">پشتیبانی رواج</p>
                       <p className="mt-1.5 whitespace-pre-wrap break-words text-sm font-bold leading-7 text-slate-600 [overflow-wrap:anywhere]">{m.body}</p>
+                      <TicketAttachmentLink attachment={m.attachment} />
                       <p className="mt-2 text-[10px] font-bold text-slate-400">{faDate(m.createdAt)}</p>
                     </div>
                   ),
@@ -3919,12 +3930,13 @@ function SupportDashboardPanel() {
                 <button
                   type="button"
                   onClick={sendMessage}
-                  disabled={sendingMsg || threadLoading || Boolean(threadError) || !replyText.trim()}
+                  disabled={sendingMsg || threadLoading || Boolean(threadError) || !replyText.trim() || Boolean(replyAttachment && replyAttachment.size > TICKET_FILE_LIMIT)}
                   className="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-2xl bg-violet-700 px-5 text-sm font-black text-white transition hover:bg-violet-800 disabled:opacity-50"
                 >
-                  <Send className={cn("h-4 w-4", sendingMsg && "animate-pulse")} /> ارسال
+                  <Send className={cn("h-4 w-4", sendingMsg && "animate-pulse")} /> {sendingMsg ? "در حال ارسال…" : "ارسال پیام"}
                 </button>
               </div>
+              <div className="mt-2"><TicketAttachmentField file={replyAttachment} onChange={setReplyAttachment} disabled={sendingMsg || threadLoading || Boolean(threadError)} /></div>
             </div>
           </div>
 
@@ -3935,6 +3947,7 @@ function SupportDashboardPanel() {
                 {[
                   ["شماره تیکت", `#${selectedTicket.id.slice(-6).toUpperCase()}`],
                   ["بخش مرتبط", selectedTicket.category ?? "—"],
+                  ["اولویت", ticketPriorityLabel(selectedTicket.priority)],
                   ["وضعیت", selectedTicket.statusLabel],
                   ["تعداد پیام‌ها", toFa(thread.length || selectedTicket.messageCount)],
                   ["ثبت", faDate(selectedTicket.createdAt)],
@@ -3997,38 +4010,18 @@ function SupportDashboardPanel() {
         </div>
       </section>
 
-      <div className="relative z-20 mx-auto !-mt-5 mb-10 flex w-full max-w-[520px] justify-center px-4">
-        <button
-          type="button"
-          onClick={() => setSupportMode("create")}
-          className="group relative -translate-y-px flex min-h-[76px] w-full items-stretch overflow-hidden rounded-b-[34px] rounded-t-none border-x border-b border-violet-200 bg-white text-right shadow-[0_24px_60px_rgba(124,58,237,0.16)] transition duration-300 hover:shadow-[0_28px_74px_rgba(124,58,237,0.22)]"
-        >
-          <span className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(124,58,237,0.10)_0%,rgba(255,255,255,0.96)_45%,rgba(255,255,255,1)_100%)]" />
-          <span className="pointer-events-none absolute inset-x-8 top-0 h-px bg-violet-200" />
-          <span className="pointer-events-none absolute -bottom-16 right-1/2 h-28 w-56 translate-x-1/2 rounded-full bg-violet-200/35 blur-2xl transition group-hover:bg-violet-300/40" />
-
-          <span className="relative flex w-[92px] shrink-0 items-center justify-center rounded-br-[34px] bg-gradient-to-b from-violet-500 to-violet-700 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] sm:w-[108px]">
-            <Plus className="h-7 w-7 transition duration-300 group-hover:rotate-90 group-hover:scale-110" />
-          </span>
-
-          <span className="relative flex min-w-0 flex-1 flex-col justify-center px-4 sm:px-5">
-            <span className="text-base font-black text-slate-950 sm:text-lg">ثبت تیکت جدید</span>
-            <span className="mt-1 text-xs font-bold leading-5 text-slate-500">موضوعت را بنویس و درخواستت را ثبت کن</span>
-          </span>
-
-          <span className="relative ml-4 hidden items-center text-violet-700 sm:flex">
-            <ArrowLeft className="h-5 w-5 transition group-hover:-translate-x-1" />
-          </span>
-        </button>
-      </div>
-
       <section className="dashboard-card p-4 sm:p-5 lg:p-6">
-        <div className="mb-4 flex items-center gap-3 text-right">
-          <span className="grid h-12 w-12 place-items-center rounded-[20px] bg-violet-50 text-violet-700"><Ticket className="h-6 w-6" /></span>
-          <div>
-            <h2 className="text-xl font-black text-slate-950">تیکت‌های من</h2>
-            <p className="mt-0.5 text-xs font-bold text-slate-500">برای دیدن پاسخ‌ها یا فرستادن پیام جدید، تیکت موردنظرت را باز کن.</p>
+        <div className="mb-4 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+          <div className="flex items-center gap-3 text-right">
+            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-700"><Ticket className="h-6 w-6" /></span>
+            <div>
+              <h2 className="text-xl font-black text-slate-950">تیکت‌های من</h2>
+              <p className="mt-1 text-xs font-bold text-slate-600">برای دیدن پاسخ‌ها یا فرستادن پیام جدید، تیکت موردنظرت را باز کن.</p>
+            </div>
           </div>
+          <button type="button" onClick={() => setSupportMode("create")} className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-2xl bg-violet-700 px-4 py-2.5 text-sm font-black text-white hover:bg-violet-800 focus-visible:ring-4 focus-visible:ring-violet-200">
+            <Plus className="h-4 w-4" aria-hidden="true" /> ثبت تیکت جدید
+          </button>
         </div>
 
         <DashboardCollectionToolbar
@@ -4074,6 +4067,7 @@ function SupportDashboardPanel() {
                       <h3 className="truncate text-sm font-black text-slate-950">{ticket.subject}</h3>
                       <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[10px] font-black">
                         <span className={cn("rounded-full px-2 py-0.5", tone)}>{ticket.statusLabel}</span>
+                        {ticket.priority && ticket.priority !== "normal" ? <span className="rounded-full bg-amber-50 px-2 py-0.5 text-amber-700">{ticketPriorityLabel(ticket.priority)}</span> : null}
                         {ticket.category ? <span className="rounded-full bg-slate-50 px-2 py-0.5 text-slate-500">{ticket.category}</span> : null}
                         <span className="inline-flex items-center gap-1 text-slate-400"><MessageCircle className="h-3 w-3" /> {toFa(ticket.messageCount)}</span>
                         <span className="text-slate-400">· {faDate(ticket.lastActivityAt)}</span>
