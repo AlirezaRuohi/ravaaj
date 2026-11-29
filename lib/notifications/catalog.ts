@@ -1,4 +1,5 @@
 export const PRODUCT_DRAFT_PUBLICATION_REQUESTED = "content.product.draft.publication_requested";
+export const ADMIN_PRODUCT_DRAFT_PUBLICATION_ALLOWED = "admin.content.product.draft.publication_allowed";
 export const NOTIFICATION_CHANNELS = ["in_app", "email", "push", "sms"] as const;
 export type NotificationChannel = (typeof NOTIFICATION_CHANNELS)[number];
 export type NotificationRecipientType = "USER" | "ADMIN";
@@ -75,6 +76,7 @@ export const NOTIFICATION_EVENT_CATALOG = {
 
   "admin.user.registered": { label: "ثبت‌نام کاربر", category: "admin_operations", defaultChannels: channels({}, { in_app: true, email: true, push: true }), ttlSeconds: 2 * 86400, pushSensitivity: "private" },
   "admin.content.product.submitted": { label: "محصول آماده بررسی", category: "admin_operations", defaultChannels: channels({}, { in_app: true, email: true, push: true }), ttlSeconds: 3 * 86400, pushSensitivity: "title_allowed" },
+  [ADMIN_PRODUCT_DRAFT_PUBLICATION_ALLOWED]: { label: "اجازهٔ مالک برای انتشار پیش‌نویس محصول", category: "admin_operations", defaultChannels: channels({}, { in_app: true, email: true }), ttlSeconds: 3 * 86400, pushSensitivity: "private" },
   "admin.content.need.submitted": { label: "نیاز آماده بررسی", category: "admin_operations", defaultChannels: channels({}, { in_app: true, email: true, push: true }), ttlSeconds: 3 * 86400, pushSensitivity: "title_allowed" },
   "admin.content.campaign.submitted": { label: "همراهی آماده بررسی", category: "admin_operations", defaultChannels: channels({}, { in_app: true, email: true, push: true }), ttlSeconds: 3 * 86400, pushSensitivity: "title_allowed" },
   "admin.content.product.edited": { label: "ویرایش محصول نیازمند بررسی", category: "admin_operations", defaultChannels: channels({}, { in_app: true, email: true, push: false }), ttlSeconds: 3 * 86400, pushSensitivity: "private" },

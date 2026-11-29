@@ -1,4 +1,4 @@
-import { notificationEventDefinition, PRODUCT_DRAFT_PUBLICATION_REQUESTED, type NotificationRecipientType } from "@/lib/notifications/catalog";
+import { ADMIN_PRODUCT_DRAFT_PUBLICATION_ALLOWED, notificationEventDefinition, PRODUCT_DRAFT_PUBLICATION_REQUESTED, type NotificationRecipientType } from "@/lib/notifications/catalog";
 
 type Payload = Record<string, unknown>;
 
@@ -29,6 +29,17 @@ export function buildNotificationCopy(
   const publicReason = text(payload.publicReason) || text(payload.publicReasons);
   const targetHref = text(payload.targetHref) || (recipientType === "ADMIN" ? "/admin" : "/me");
   const definition = notificationEventDefinition(eventType);
+
+  if (eventType === ADMIN_PRODUCT_DRAFT_PUBLICATION_ALLOWED) {
+    return {
+      title: `مالک ${title} اجازهٔ انتشار داد`,
+      body: "مالک اجازهٔ انتشار نسخهٔ بررسی‌شده را ثبت کرد. برای دیدن وضعیت پیش‌نویس و انتشار آن وارد پنل مدیریت شو.",
+      ctaLabel: "بازکردن محصول در پنل مدیریت",
+      targetHref,
+      pushTitle: "مالک محصول اجازهٔ انتشار داد",
+      pushBody: "وضعیت پیش‌نویس در پنل مدیریت قابل بررسی است.",
+    };
+  }
 
   if (eventType === PRODUCT_DRAFT_PUBLICATION_REQUESTED) {
     return {

@@ -10,7 +10,8 @@ import {
   failBackgroundJob,
 } from "@/lib/jobs/background-queue";
 import { getDraftPublicationForOwner } from "@/lib/products/draft-publication";
-import { notificationEventDefinition, PRODUCT_DRAFT_PUBLICATION_REQUESTED, type NotificationChannel, type NotificationRecipientType } from "@/lib/notifications/catalog";
+import { adminCanReceiveNotification } from "@/lib/notifications/business-events";
+import { ADMIN_PRODUCT_DRAFT_PUBLICATION_ALLOWED, notificationEventDefinition, PRODUCT_DRAFT_PUBLICATION_REQUESTED, type NotificationChannel, type NotificationRecipientType } from "@/lib/notifications/catalog";
 import {
   getNotificationPreference,
   notificationPolicyDecision,
@@ -80,7 +81,7 @@ async function eligibleRecipient(delivery: {
   if (delivery.recipientType === "ADMIN" && delivery.adminId) {
     return prisma.adminUser.findUnique({
       where: { id: delivery.adminId },
-      select: { id: true, status: true, email: true },
+      select: { id: true, status: true, email: true, role: true, permissions: true },
     });
   }
   return null;
@@ -116,7 +117,9 @@ async function dispatchDelivery(deliveryId: string): Promise<{ retry: boolean; d
   }
 
   const recipient = await eligibleRecipient(delivery);
-  if (!recipient || recipient.status !== "active") {
+  if (!recipient || recipient.status !== "active"
+    || (delivery.event.type === ADMIN_PRODUCT_DRAFT_PUBLICATION_ALLOWED
+      && (!("role" in recipient) || !adminCanReceiveNotification(recipient, delivery.event.type)))) {
     await skip(delivery.id, "access_revoked");
     return { retry: false };
   }

@@ -1,7 +1,8 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth/session";
 import { readBoundedJsonObject } from "@/lib/http/bounded-json";
 import { isSameOriginMutation } from "@/lib/http/same-origin";
+import { kickNotificationDispatch } from "@/lib/notifications/business-events";
 import { isDraftPublicationRequestId, respondToDraftPublication } from "@/lib/products/draft-publication";
 
 export async function POST(request: Request, { params }: { params: Promise<{ slug: string }> }) {
@@ -16,5 +17,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
   }
   const { slug } = await params;
   const result = await respondToDraftPublication(slug, requestId, userId, choice);
-  return NextResponse.json(result, { status: result.ok ? 200 : result.status });
+  if (!result.ok) return NextResponse.json(result, { status: result.status });
+  if (result.adminNotificationQueued) after(kickNotificationDispatch);
+  return NextResponse.json({ ok: true, state: result.state });
 }

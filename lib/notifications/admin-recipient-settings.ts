@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { isSuperAdmin } from "@/lib/auth/admin-rbac";
+import { ADMIN_PRODUCT_DRAFT_PUBLICATION_ALLOWED } from "@/lib/notifications/catalog";
 import {
   ADMIN_NOTIFICATION_PERMISSIONS,
   adminCanReceiveNotification,
@@ -9,6 +10,7 @@ import {
 export const PHASE2_ADMIN_RECIPIENT_EVENTS = [
   { type: "admin.user.registered", label: "ثبت‌نام کاربر جدید" },
   { type: "admin.content.product.submitted", label: "محصول جدید برای بررسی" },
+  { type: ADMIN_PRODUCT_DRAFT_PUBLICATION_ALLOWED, label: "اجازهٔ مالک برای انتشار پیش‌نویس محصول" },
   { type: "admin.content.need.submitted", label: "نیاز جدید برای بررسی" },
   { type: "admin.content.campaign.submitted", label: "همراهی جدید برای بررسی" },
   { type: "admin.content.product.edited", label: "ویرایش محصول برای بررسی" },

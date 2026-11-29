@@ -1,13 +1,15 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, test } from "node:test";
-import { PRODUCT_DRAFT_PUBLICATION_REQUESTED } from "@/lib/notifications/catalog";
+import { ADMIN_PRODUCT_DRAFT_PUBLICATION_ALLOWED, PRODUCT_DRAFT_PUBLICATION_REQUESTED } from "@/lib/notifications/catalog";
 import { buildNotificationCopy } from "@/lib/notifications/templates";
 import { PRODUCT_PRIMARY_CATEGORIES } from "@/lib/products/submission-policy";
 
 const enabled = process.env.RUN_DB_INTEGRATION_TESTS === "1";
 const products: string[] = [];
 const users: string[] = [];
+const admins: string[] = [];
+const adminRecipientPolicyKey = `admin-recipients:${ADMIN_PRODUCT_DRAFT_PUBLICATION_ALLOWED}`;
 let db: typeof import("@/lib/db/prisma").prisma;
 
 async function user() {
@@ -22,16 +24,55 @@ after(async () => {
   if (!db) return;
   await db.adminRecord.deleteMany({ where: { entity: "productDraftApproval", recordId: { in: products } } });
   await db.notificationEvent.deleteMany({ where: { entityType: "product", entityId: { in: products } } });
+  await db.notificationPolicy.deleteMany({ where: { key: adminRecipientPolicyKey } });
+  await db.adminUser.deleteMany({ where: { id: { in: admins } } });
   await db.product.deleteMany({ where: { id: { in: products } } });
   await db.user.deleteMany({ where: { id: { in: users } } });
   await db.$disconnect();
 });
 
-test("draft consent is requested once and publication requires the current owner's explicit permission", { skip: !enabled }, async () => {
+test("draft consent, admin email, and publication require the current owner's explicit permission", { skip: !enabled }, async (t) => {
   ({ prisma: db } = await import("@/lib/db/prisma"));
   const { approveAdminProductDraft, decideAdminProductLaunch, getAdminProduct, updateAdminProduct } = await import("@/lib/admin/product-management");
   const { getDraftPublicationForOwner, readDraftPublicationRequest, respondToDraftPublication } = await import("@/lib/products/draft-publication");
   const { dbGetProductBySlug } = await import("@/lib/data/products");
+  const { drainNotificationDispatch } = await import("@/lib/notifications/worker");
+
+  const createReviewer = async () => {
+    const reviewer = await db.adminUser.create({ data: {
+      name: "Test reviewer", email: `${randomUUID()}@example.test`, passwordHash: "test-only",
+      role: "test_reviewer", permissions: ["products.view", "products.approve"],
+    } });
+    admins.push(reviewer.id);
+    return reviewer;
+  };
+  const [reviewer, revokedReviewer] = await Promise.all([createReviewer(), createReviewer()]);
+  await db.notificationPolicy.create({ data: {
+    key: adminRecipientPolicyKey, eventType: adminRecipientPolicyKey, channel: "control",
+    settings: { adminRecipientIds: [reviewer.id, revokedReviewer.id] },
+  } });
+  const emailEnv = {
+    RESEND_API_KEY: "test-only",
+    NOTIFICATION_EMAIL_FROM: "test@ravaaj.ir",
+    NOTIFICATION_EMAIL_ENABLED: "true",
+  };
+  const originalEmailEnv = Object.entries(emailEnv).map(([key, value]) => {
+    const original = process.env[key];
+    process.env[key] = value;
+    return { key, original };
+  });
+  t.after(() => {
+    for (const { key, original } of originalEmailEnv) {
+      if (original === undefined) delete process.env[key];
+      else process.env[key] = original;
+    }
+  });
+  const sentEmails: { to: string[]; subject: string; html: string }[] = [];
+  t.mock.method(globalThis, "fetch", async (url: string, options: RequestInit) => {
+    assert.equal(url, "https://api.resend.com/emails");
+    sentEmails.push(JSON.parse(String(options.body)));
+    return Response.json({ id: "mock-email-delivery" });
+  });
 
   const owner = await user();
   const outsider = await user();
@@ -48,6 +89,7 @@ test("draft consent is requested once and publication requires the current owner
     },
   });
   products.push(product.id);
+  const consentEvent = { entityId: product.id, type: ADMIN_PRODUCT_DRAFT_PUBLICATION_ALLOWED };
   const context = { actorEmail: "draft-consent-test@example.test" };
   let version = product.updatedAt.toISOString();
 
@@ -80,6 +122,7 @@ test("draft consent is requested once and publication requires the current owner
   assert.equal((await respondToDraftPublication(product.slug, initial.requestId, owner.id, "declined")).ok, true);
   assert.equal((await respondToDraftPublication(product.slug, initial.requestId, owner.id, "allowed")).ok, false);
   assert.equal((await decideAdminProductLaunch(product.id, "immediate", context, version)).ok, false);
+  assert.equal(await db.notificationEvent.count({ where: consentEvent }), 0);
 
   const revised = await db.product.update({ where: { id: product.id }, data: {
     title: "نسخهٔ تازهٔ پیش‌نویس", updatedAt: new Date(product.updatedAt.getTime() + 1000),
@@ -89,7 +132,25 @@ test("draft consent is requested once and publication requires the current owner
   assert.equal((await approveAdminProductDraft(product.id, version, context)).ok, true);
   const current = await readDraftPublicationRequest(db, product.id);
   assert.ok(current && current.requestId !== initial.requestId);
-  assert.equal((await respondToDraftPublication(product.slug, current.requestId, owner.id, "allowed")).ok, true);
+  const responses = await Promise.all([
+    respondToDraftPublication(product.slug, current.requestId, owner.id, "allowed"),
+    respondToDraftPublication(product.slug, current.requestId, owner.id, "allowed"),
+  ]);
+  assert.ok(responses.every((response) => response.ok));
+  assert.equal(responses.filter((response) => response.ok && response.adminNotificationQueued).length, 1);
+  assert.equal(await db.notificationEvent.count({ where: consentEvent }), 1);
+  assert.equal(await db.notificationDelivery.count({ where: { channel: "email", event: consentEvent } }), 2);
+  await db.adminUser.update({ where: { id: revokedReviewer.id }, data: { permissions: ["products.view"] } });
+  await drainNotificationDispatch({ maxJobs: 20, runtimeMs: 8_000 });
+  const adminEmails = sentEmails.filter((mail) => mail.to.includes(reviewer.email) || mail.to.includes(revokedReviewer.email));
+  assert.equal(adminEmails.length, 1);
+  assert.deepEqual(adminEmails[0].to, [reviewer.email]);
+  assert.equal(adminEmails[0].subject, `مالک «${revised.title}» اجازهٔ انتشار داد`);
+  assert.ok(adminEmails[0].html.includes(`/admin/products/${encodeURIComponent(product.id)}`));
+  const revokedDelivery = await db.notificationDelivery.findFirstOrThrow({
+    where: { adminId: revokedReviewer.id, channel: "email", event: consentEvent },
+  });
+  assert.equal(revokedDelivery.skipReason, "access_revoked");
   assert.equal((await decideAdminProductLaunch(product.id, "immediate", context, initial.version)).ok, false);
   assert.equal(await dbGetProductBySlug(product.slug), undefined);
   const publicationEvent = { entityId: product.id, type: "content.product.published" };
