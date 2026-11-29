@@ -104,7 +104,37 @@ export async function sendUserAlertEmail(data: UserAlertEmail) {
         reply_to: getRavaajSupportEmailAddress(),
         subject,
         text: `${subject}\n\n${body}\n\n${ctaLabel}: ${absoluteTarget}\n\nرواج — ${siteHost}`,
-        html: `<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"></head><body style="margin:0;background:#f6f4f9;font-family:Tahoma,'Segoe UI',Arial,sans-serif;color:#18151f"><table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center" style="padding:24px 12px"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#fff;border:1px solid #e7e1ed;border-radius:20px;overflow:hidden"><tr><td style="height:4px;background:#6d28d9;font-size:0;line-height:0">&nbsp;</td></tr><tr><td style="padding:26px;text-align:right"><div style="font-size:18px;font-weight:900;color:#6d28d9">رواج</div><div style="margin-top:2px;font-size:11px;color:#91899a">${siteHost}</div><h1 style="margin:20px 0 8px;font-size:21px;line-height:1.9;color:#18151f">${safeTitle}</h1><p style="margin:0;color:#6b6472;font-size:14px;line-height:2.1;white-space:pre-wrap">${safeBody}</p><a href="${absoluteTarget}" style="display:inline-block;margin-top:22px;background:#6d28d9;color:#fff;text-decoration:none;border-radius:12px;padding:11px 18px;font-size:13px;font-weight:900">${safeCta}</a><p style="margin:22px 0 0;border-top:1px solid #eee9f2;padding-top:16px;color:#958d9d;font-size:11px;line-height:1.9">این پیام برای اطلاع‌رسانی حساب رواج ارسال شده است. تنظیمات دریافت را از حساب خودت می‌توانی تغییر بدهی.</p></td></tr></table></td></tr></table></body></html>`,
+        html: `<!doctype html>
+<html lang="fa" dir="rtl">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light">
+  </head>
+  <body dir="rtl" style="direction:rtl;margin:0;background:#f6f4f9;font-family:Tahoma,'Segoe UI',Arial,sans-serif;color:#18151f">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+      <tr>
+        <td align="center" style="padding:24px 12px">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#fff;border:1px solid #e7e1ed;border-radius:20px;overflow:hidden">
+            <tr>
+              <td style="height:4px;background:#6d28d9;font-size:0;line-height:0">&nbsp;</td>
+            </tr>
+            <tr>
+              <td lang="fa" dir="rtl" align="right" style="direction:rtl;padding:26px;text-align:right">
+                <div style="font-size:18px;font-weight:900;color:#6d28d9">رواج</div>
+                <div dir="ltr" style="direction:ltr;text-align:right;margin-top:2px;font-size:11px;color:#91899a">${siteHost}</div>
+                <h1 dir="rtl" style="direction:rtl;margin:20px 0 8px;font-size:21px;line-height:1.9;color:#18151f">${safeTitle}</h1>
+                <p dir="rtl" style="direction:rtl;margin:0;color:#6b6472;font-size:14px;line-height:2.1;white-space:pre-wrap">${safeBody}</p>
+                <a href="${absoluteTarget}" dir="rtl" style="direction:rtl;display:inline-block;margin-top:22px;background:#6d28d9;color:#fff;text-decoration:none;border-radius:12px;padding:11px 18px;font-size:13px;font-weight:900">${safeCta}</a>
+                <p dir="rtl" style="direction:rtl;margin:22px 0 0;border-top:1px solid #eee9f2;padding-top:16px;color:#958d9d;font-size:11px;line-height:1.9">این پیام برای اطلاع‌رسانی حساب رواج ارسال شده است. تنظیمات دریافت را از حساب خودت می‌توانی تغییر بدهی.</p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>`,
         tags: data.deliveryId ? [{ name: "rawag_delivery_id", value: data.deliveryId.slice(0, 256) }] : undefined,
       }),
       signal: AbortSignal.timeout(10_000),

@@ -35,7 +35,7 @@ async function sendEmail(input: { email: string; subject: string; body: string; 
       reply_to: getRavaajSupportEmailAddress(),
       subject: input.subject,
       text: `${input.body}\n\nلغو عضویت: ${input.unsubscribeUrl}`,
-      html: `<div dir="rtl" style="font-family:Tahoma,Arial,sans-serif;line-height:2;color:#172033"><div>${escapeHtml(input.body).replaceAll("\n", "<br>")}</div><hr style="border:0;border-top:1px solid #eee;margin:24px 0"><p style="font-size:12px"><a href="${escapeHtml(input.unsubscribeUrl)}">لغو عضویت از خبرنامه رواج</a></p></div>`,
+      html: `<div lang="fa" dir="rtl" style="direction:rtl;text-align:right;font-family:Tahoma,Arial,sans-serif;line-height:2;color:#172033"><div>${escapeHtml(input.body).replaceAll("\n", "<br>")}</div><hr style="border:0;border-top:1px solid #eee;margin:24px 0"><p style="font-size:12px"><a href="${escapeHtml(input.unsubscribeUrl)}">لغو عضویت از خبرنامه رواج</a></p></div>`,
     }),
     signal: AbortSignal.timeout(10_000),
   });

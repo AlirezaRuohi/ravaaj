@@ -309,6 +309,7 @@ const NOTIFICATION_BADGE_KEYWORDS: Array<{ view: DashboardView; keys: string[] }
 ];
 
 function notificationViewKey(item: NotificationBadgeSource): DashboardView | undefined {
+  if (item.type?.trim().toLowerCase().startsWith("content.product.")) return "products";
   const haystack = [item.type, item.entityType, item.entitySlug, item.title, item.body]
     .filter(Boolean)
     .join(" ")
