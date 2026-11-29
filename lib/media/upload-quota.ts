@@ -35,10 +35,14 @@ export type MediaQuotaReservation = {
 export class MediaQuotaDeniedError extends Error {
   readonly status = 429 as const;
 
-  constructor(message: string) {
+  constructor(message: string, readonly code = "upload_quota_exceeded") {
     super(message);
     this.name = "MediaQuotaDeniedError";
   }
+}
+
+export function openMediaUploadLimit() {
+  return positiveLimit(process.env.MEDIA_OPEN_UPLOADS_PER_USER, 3);
 }
 
 type QuotaTransaction = Pick<
@@ -176,7 +180,7 @@ export async function reserveMediaUploadQuotaInTransaction(
       Number(config?.dailySystemBytes ?? BigInt(Number.MAX_SAFE_INTEGER)),
     ),
     pendingUser: positiveLimit(process.env.MEDIA_PENDING_USER_QUOTA_BYTES, 200 * 1024 * 1024),
-    openUser: positiveLimit(process.env.MEDIA_OPEN_UPLOADS_PER_USER, 3),
+    openUser: openMediaUploadLimit(),
     dailyFiles: config?.dailySystemFiles ?? positiveLimit(process.env.MEDIA_DAILY_SYSTEM_FILE_LIMIT, 10_000),
     incomingBytes: Number(
       config?.privateIncomingMaxBytes ??
@@ -184,6 +188,9 @@ export async function reserveMediaUploadQuotaInTransaction(
     ),
   };
 
+  if (openUser >= limits.openUser) {
+    throw new MediaQuotaDeniedError("سقف آپلود هم‌زمان پر شده", "open_upload_limit");
+  }
   const checks: Array<[number, number, string]> = [
     [userDay._sum.reservedBytes ?? 0, limits.dailyUser, "سهمیه روزانه رسانه"],
     [userMonth._sum.reservedBytes ?? 0, limits.monthlyUser, "سهمیه ماهانه رسانه"],
@@ -198,9 +205,6 @@ export async function reserveMediaUploadQuotaInTransaction(
         `${label} تکمیل شده است. آپلودهای باز را کامل یا لغو کن و بعداً دوباره تلاش کن.`,
       );
     }
-  }
-  if (openUser >= limits.openUser) {
-    throw new MediaQuotaDeniedError("تعداد آپلودهای هم‌زمان تکمیل شده است.");
   }
   if (systemDayFiles + 1 > limits.dailyFiles) {
     throw new MediaQuotaDeniedError("سقف تعداد فایل روزانه سامانه تکمیل شده است.");
@@ -217,7 +221,7 @@ export async function reserveMediaUploadQuotaInTransaction(
   return { reservation: reservationFrom(row), reused: false };
 }
 
-async function serializable<T>(operation: (tx: Prisma.TransactionClient) => Promise<T>) {
+export async function withSerializableUploadTransaction<T>(operation: (tx: Prisma.TransactionClient) => Promise<T>) {
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
       return await prisma.$transaction(operation, {
@@ -244,13 +248,13 @@ export async function reserveMediaUploadQuota(input: {
   reservationKey?: string;
 }): Promise<
   | { ok: true; reservation: MediaQuotaReservation; reused: boolean }
-  | { ok: false; status: 400 | 429; message: string }
+  | { ok: false; status: 400 | 429; message: string; code?: string }
 > {
   if (!Number.isSafeInteger(input.bytes) || input.bytes <= 0) {
     return { ok: false, status: 400, message: "فایل خالی یا اندازه اعلام‌شده نامعتبر است." };
   }
   try {
-    const result = await serializable((tx) =>
+    const result = await withSerializableUploadTransaction((tx) =>
       reserveMediaUploadQuotaInTransaction(tx, {
         ...input,
         reservationKey: input.reservationKey ?? crypto.randomUUID(),
@@ -259,7 +263,7 @@ export async function reserveMediaUploadQuota(input: {
     return { ok: true, ...result };
   } catch (error) {
     if (error instanceof MediaQuotaDeniedError) {
-      return { ok: false, status: error.status, message: error.message };
+      return { ok: false, status: error.status, message: error.message, code: error.code };
     }
     throw error;
   }

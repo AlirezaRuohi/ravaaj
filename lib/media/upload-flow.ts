@@ -10,7 +10,7 @@ export type UploadBlobDescriptor = {
 export async function authorizeUploadToken<TToken>(input: {
   createSession: () => Promise<
     | { ok: true; session: SecureUploadSession; reused: boolean }
-    | { ok: false; status: number; message: string }
+    | { ok: false; status: number; message: string; code?: string }
   >;
   issueToken: (session: SecureUploadSession) => Promise<TToken>;
   markUploading?: (id: string) => Promise<unknown>;

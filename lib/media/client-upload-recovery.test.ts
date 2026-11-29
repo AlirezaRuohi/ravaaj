@@ -4,6 +4,7 @@ import { listPendingManagedUploads, uploadManagedMedia } from "./client-upload";
 
 const originalFetch = globalThis.fetch;
 const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+const originalLocation = Object.getOwnPropertyDescriptor(globalThis, "location");
 const originalNodeEnv = process.env.NODE_ENV;
 const sessionId = "123e4567-e89b-42d3-a456-426614174000";
 const storageKey = "rawag-pending-media-uploads-v2";
@@ -27,6 +28,10 @@ beforeEach(() => {
       dispatchEvent: () => true,
     },
   });
+  Object.defineProperty(globalThis, "location", {
+    configurable: true,
+    value: { href: "https://example.test/products/new" },
+  });
   globalThis.fetch = (async (input, init) => {
     const url = String(input);
     if (url === "/api/upload/capabilities") {
@@ -41,6 +46,8 @@ afterEach(() => {
   globalThis.fetch = originalFetch;
   if (originalWindow) Object.defineProperty(globalThis, "window", originalWindow);
   else Reflect.deleteProperty(globalThis, "window");
+  if (originalLocation) Object.defineProperty(globalThis, "location", originalLocation);
+  else Reflect.deleteProperty(globalThis, "location");
   if (originalNodeEnv === undefined) Reflect.deleteProperty(process.env, "NODE_ENV");
   else Reflect.set(process.env, "NODE_ENV", originalNodeEnv);
 });
@@ -126,4 +133,19 @@ test("polling a retryable recovery error exits without deleting the pending uplo
   assert.equal(response.status, 503);
   assert.equal(polls, 2);
   assert.equal(listPendingManagedUploads()[0]?.sessionId, sessionId);
+});
+
+test("a discarded Blob SDK error is reported as a concurrent limit only when the account is at capacity", async () => {
+  const form = pendingForm();
+  storage.delete(storageKey);
+  const open = { atCapacity: true, uploads: [{ sessionId, fileName: "earlier.png" }] };
+  respond = async (url) => {
+    if (url.endsWith("/api/upload/client")) return Response.json({ code: "open_upload_limit" }, { status: 429 });
+    assert.equal(url, "/api/upload/open");
+    return Response.json(open);
+  };
+  const response = await uploadManagedMedia(form);
+  assert.equal(response.status, 429);
+  assert.deepEqual((await response.json()).openUploads, open);
+  assert.deepEqual(listPendingManagedUploads(), []);
 });
