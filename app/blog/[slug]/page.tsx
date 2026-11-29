@@ -269,6 +269,37 @@ export default async function BlogArticlePage({
             </aside>
           ) : null}
 
+          {article.slug === "get-first-100-users" ? (
+            <aside dir="rtl" aria-labelledby="first-users-cta-title" className="my-10 overflow-hidden rounded-2xl border-2 border-[#202020] bg-[#fbf5e8] p-5 text-[#202020] shadow-[5px_5px_0_#202020] sm:p-8">
+              <div className="flex flex-col items-center gap-5 text-center sm:flex-row sm:gap-8 sm:text-right">
+                <svg aria-hidden="true" viewBox="0 0 180 130" fill="none" className="h-auto w-40 shrink-0 sm:w-44">
+                  <path d="M90 65 23 23M90 65 23 105M90 65 157 23M90 65 157 105" stroke="#202020" strokeWidth="2" strokeDasharray="5 4"/>
+                  {[ [23,23],[23,105],[157,23],[157,105] ].map(([x,y],i) => (
+                    <g key={i}>
+                      <circle cx={x+3} cy={y+3} r="15" fill="#202020"/>
+                      <circle cx={x} cy={y} r="15" fill={i%2===0?"#f7ce65":"#caddae"} stroke="#202020" strokeWidth="2"/>
+                      <circle cx={x} cy={y-4} r="4" fill="#202020"/>
+                      <path d={`M ${x-7} ${y+7} Q ${x} ${y-4} ${x+7} ${y+7} Z`} fill="#202020"/>
+                    </g>
+                  ))}
+                  <rect x="60" y="38" width="65" height="64" rx="8" fill="#202020"/>
+                  <rect x="55" y="33" width="65" height="64" rx="8" fill="#caddae" stroke="#202020" strokeWidth="2.5"/>
+                  <path d="m66 82 13-16 10 7 18-24m-11 0h11v11" stroke="#202020" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/>
+                </svg>
+                <div className="min-w-0 flex-1">
+                  <span className="text-sm font-bold text-[#46563b]">از ساختن تا دیده‌شدن</span>
+                  <h2 id="first-users-cta-title" className="mt-2 text-xl font-black leading-relaxed sm:text-2xl">محصولت را ساخته‌ای. حالا وقت دیده‌شدن است.</h2>
+                  <p className="mt-3 text-sm leading-8 text-[#404940]">محصول دیجیتال خودت را در رواج معرفی کن و فرصتی برای دیده‌شدن و دریافت بازخورد از کاربران ایجاد کن.</p>
+                  <Link href="/me?view=product-submit" className="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg border-2 border-[#202020] bg-[#caddae] px-5 py-3 text-sm font-black text-[#202020] shadow-[3px_3px_0_#202020] transition hover:bg-[#d8e8be] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#202020] sm:w-auto">
+                    محصولم را معرفی می‌کنم
+                    <ArrowLeft aria-hidden="true" className="h-4 w-4" />
+                  </Link>
+                  <p className="mt-4 text-xs leading-6 text-[#565656]">رواج؛ مرجع معرفی و کشف محصولات دیجیتال ایران</p>
+                </div>
+              </div>
+            </aside>
+          ) : null}
+
           <ArticleComments key={article.id} slug={article.slug} />
 
           <aside className="mt-14 border-t border-[#ebe7f3] pt-9" aria-labelledby="related-articles-title">
